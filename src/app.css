@@ -7,6 +7,8 @@
   --mg-radius: 2px;
   --mf-rim: rgba(170, 182, 200, 0.2);
   --mf-rim-here: rgba(170, 182, 200, 0.36);
+  --mf-scroll: rgba(170, 182, 200, 0.42);
+  --mf-scroll-here: rgba(200, 212, 230, 0.75);
   --mg-line: rgba(220, 232, 255, 0.07);
   --mg-line-strong: rgba(220, 232, 255, 0.16);
   --mg-bg: #080d16;
@@ -20,6 +22,9 @@
   --mg-accent-ink: #0b1220;
   --mg-glass: transparent;
   --mf-veil: rgba(5, 10, 19, 0.48);
+  --mg-drawer-bg: rgba(13, 19, 30, 0.96);
+  --mg-drawer-filter: none;
+  --mg-palette-bg: rgba(13, 19, 30, 0.97);
   --mg-glass-filter: none;
   --mg-depth: none;
   --mg-focus-depth: none;
@@ -52,8 +57,12 @@
   --mg-accent-2: #8a4a3a;
   --mg-accent-ink: #ffffff;
   --mf-veil: rgba(250, 252, 254, 0.42);
+  --mg-drawer-bg: rgba(247, 250, 252, 0.97);
+  --mg-palette-bg: rgba(247, 250, 252, 0.98);
   --mf-rim: rgba(70, 86, 108, 0.22);
   --mf-rim-here: rgba(70, 86, 108, 0.42);
+  --mf-scroll: rgba(70, 86, 108, 0.46);
+  --mf-scroll-here: rgba(50, 64, 84, 0.78);
   --mg-control-bg: rgba(20, 40, 70, 0.07);
   --mg-go: #0a6038;
   --mg-error: #a3242c;
@@ -68,6 +77,43 @@ body {
 
 html {
   background: radial-gradient(90% 60% at 70% 0%, color-mix(in srgb, var(--mg-accent) 18%, transparent), transparent 70%), var(--mg-bg);
+}
+
+/* Scroll bars: a thin grey line with no track and no arrows, wider and clearer as it is pointed at or dragged. Its lane is wide
+   enough to be caught. A browser that is told by `scrollbar-color` draws its own arrows, so that is said only where the bar
+   cannot be drawn from here (moonglass-271 is to give this to every app). */
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::-webkit-scrollbar-button {
+  display: none;
+}
+
+::-webkit-scrollbar-thumb {
+  min-height: 36px;
+  border: 4px solid transparent;
+  border-radius: 6px;
+  background: var(--mf-scroll) padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:active {
+  border-width: 3px;
+  background-color: var(--mf-scroll-here);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--mf-scroll) transparent;
+  }
 }
 
 /* One veil for the whole window, and no panel with a ground of its own. */
@@ -124,6 +170,11 @@ html {
 .mg-workbench .mg-tab:hover,
 .mg-workbench .mg-tab[aria-selected='true'] {
   color: var(--mg-text);
+}
+
+/* The + level with the names. */
+.mg-workbench .mg-tabs-new {
+  margin-top: 0;
 }
 
 .mg-workbench .mg-tab-close {
@@ -239,7 +290,7 @@ html {
   height: 100%;
 }
 
-.mf-code > :first-child {
+.mf-code > .mg-code {
   flex: 1;
   min-height: 0;
   overflow: auto;
@@ -247,18 +298,18 @@ html {
 
 .mf-run {
   flex: none;
-  padding: 10px 18px 14px;
+  padding: 4px 18px 12px;
 }
 
 .mf-says {
   min-height: 1.5em;
-  margin: 0 0 10px;
+  margin: 8px 6px 0;
   font-size: calc(14px * var(--mg-size));
   line-height: 1.5;
 }
 
-.mf-run .mf-says:last-child {
-  margin: 0;
+.mf-run .mf-says:first-child {
+  margin: 0 6px;
   color: var(--mg-dim);
 }
 
@@ -296,4 +347,28 @@ html {
   margin: 0;
   padding: 18px 22px;
   color: var(--mg-dim);
+}
+
+.mf-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding: 6px 2px 10px;
+}
+
+.mf-setting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+}
+
+.mf-setting p {
+  margin: 0;
+}
+
+.mf-setting-says {
+  color: var(--mg-faint);
+  font-size: calc(12px * var(--mg-size));
 }

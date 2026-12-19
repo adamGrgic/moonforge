@@ -45,14 +45,14 @@ export function AssemblyCode({ app, bench }: { app: MoonGlass; bench: Bench }) {
   const line = program && now && now.stopped === null ? program.instructions[now.pc / 4]!.line : null;
   return (
     <div class="mf-code">
-      {/* The kit's colours know no assembly yet: the shell's are borrowed, for its comments and numbers. */}
-      <CodeView key={assembly.id} look="page" lang="shell" label="Your assembly" editable text={bench.codeOf(assembly)} onChange={(code) => bench.write(assembly, code)} problems={problems} marks={line === null ? [] : [{ line, says: 'Runs next' }]} />
       <div class="mf-run">
+        <TransportBar model={bench.transport} app={app} label="The run" />
         <p class="mf-says" role="status" data-failed={now?.failed ? '' : undefined}>
           {program && now ? explained(program, now) : 'Mend the marked line, and it can be run.'}
         </p>
-        <TransportBar model={bench.transport} app={app} label="The run" />
       </div>
+      {/* The kit's colours know no assembly yet: the shell's are borrowed, for its comments and numbers. */}
+      <CodeView key={assembly.id} look="page" lang="shell" label="Your assembly" editable text={bench.codeOf(assembly)} onChange={(code) => bench.write(assembly, code)} problems={problems} marks={line === null ? [] : [{ line, says: 'Runs next' }]} />
     </div>
   );
 }
@@ -62,12 +62,12 @@ export function ShaderCode({ bench, onCode }: { bench: Bench; onCode: (code: str
   const { shader, shaderProblems } = bench;
   return (
     <div class="mf-code">
-      <CodeView look="page" lang="glsl" label="Your shader" editable text={bench.codeOf(shader)} onChange={onCode} problems={shaderProblems} />
       <div class="mf-run">
         <p class="mf-says" role="status">
           {shaderProblems.length ? 'The picture is the last one that worked.' : 'The picture follows as you type.'}
         </p>
       </div>
+      <CodeView look="page" lang="glsl" label="Your shader" editable text={bench.codeOf(shader)} onChange={onCode} problems={shaderProblems} />
     </div>
   );
 }

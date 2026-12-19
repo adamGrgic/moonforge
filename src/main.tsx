@@ -2,11 +2,13 @@
 //
 //   info.ts    its panels and how they lie       labs.ts    the labs: lesson, code, and what an answer is
 //   bench.ts   what it holds and may do          riscv.ts   the simulated processor and its assembler
+//   settings.tsx what a person chooses once
 //   panels.tsx what each panel draws             shader.ts  the live shader       skies.ts  what is behind it all
 // This file puts them together: the panels, every command with its key, the menus, and the look.
 
 import type { ComponentType } from 'preact';
 import { mountBackdrop } from '../../moonglass/src/backdrop/index.ts';
+import { groupOf, move } from '../../moonglass/src/core/dock.ts';
 import { panel as controls } from '../../moonglass/src/core/immediate.ts';
 import { firstShownStop, focusLater } from '../../moonglass/src/core/keyboard.ts';
 import { keptStore } from '../../moonglass/src/core/kept.ts';
@@ -14,11 +16,13 @@ import { transportCommands } from '../../moonglass/src/core/transport.ts';
 import type { Template } from '../../moonglass/src/templates/kit.tsx';
 import { mountTemplate } from '../../moonglass/src/templates/kit.tsx';
 import { Bench } from './bench.ts';
-import { info } from './info.ts';
+import { homed } from './homes.ts';
+import { info, places } from './info.ts';
 import { LABS } from './labs.ts';
 import type { Lab } from './labs.ts';
 import { AssemblyCode, Lesson, OverTime, Registers, ShaderCode } from './panels.tsx';
 import { Picture } from './shader.ts';
+import { keptMotion, Settings } from './settings.tsx';
 import { SKIES, skyOf, skyScene } from './skies.ts';
 
 const kept = keptStore();
@@ -39,7 +43,7 @@ const app: Template = {
   parts(app, _options, { bind, say }) {
     const picture = new Picture(
       bench.codeOf(bench.shader),
-      () => ({ size: slid('size', 0.4), glow: slid('glow', 0.6), moving: slid('time goes on', true) && document.documentElement.dataset.motion !== 'calm' }),
+      () => ({ size: slid('size', 0.4), glow: slid('glow', 0.6), moving: slid('time goes on', true) }),
       (problems) => {
         bench.shaderProblems = problems;
         bench.tell();
@@ -66,9 +70,12 @@ const app: Template = {
     app.views.add({ id: 'picture', title: 'Picture', home: 'see', body: { kind: 'surface', mount: picture.surface(app.frames, tier, noPicture) } });
 
     /** The panels a lab is done in, brought to the front; where the person put them is left alone. */
+    let brought: string[] = [];
     const show = (lab: Lab) => {
-      // The code last, which leaves the keyboard there: it is where one goes on.
-      for (const id of lab.kind === 'shader' ? ['sliders', 'picture', 'shader'] : ['time', 'registers', 'assembly']) app.openView(id);
+      // What another lab brought goes with it; what the person opened stays.
+      for (const id of brought) if (!lab.shows.includes(id)) app.closeTab(id);
+      brought = lab.shows.filter((id) => brought.includes(id) || !groupOf(app.dock.root, id));
+      for (const id of lab.shows) app.openView(id);
       // Opening a view gives the keyboard to the first thing in it a frame later; here it is the code that is wanted.
       requestAnimationFrame(() => focusLater(() => firstShownStop(document.body, '.mf-code textarea')));
     };
@@ -102,22 +109,66 @@ const app: Template = {
     transportCommands(app, bench.transport, 'transport');
     app.commands.add({ id: 'transport.start', name: 'Back to the start', run: () => bench.transport.timeline!.seek(0, true) });
     bind({ 'mod+enter': 'lab.check', 'alt+n': 'lab.next', 'alt+b': 'lab.back', 'alt+shift+r': 'lab.fresh', 'alt+p': 'transport.play', 'alt+.': 'transport.step', 'alt+,': 'transport.back', 'alt+home': 'transport.start', 'alt+=': 'transport.faster', 'alt+-': 'transport.slower' });
-    requestAnimationFrame(() => show(bench.lab));
+    // The layout as it was left is left alone; a first visit begins with the lab's own panels in front.
+    if (kept.read(`moonglass.template.${info.id}.layout`) === null) requestAnimationFrame(() => show(bench.lab));
+
+    // However a closed panel is opened again (its key, the Window menu, the palette, the +), it stands where it stood.
+    const opens = app.openView.bind(app);
+    app.openView = (id) => {
+      const place = info.panels.find((one) => one.id === id)?.home;
+      if (place) app.setDock((was) => homed(was, id, place, places()));
+      opens(id);
+    };
+    app.toggleView = (id) => void (groupOf(app.dock.root, id) ? app.closeTab(id) : app.openView(id));
+
+    // A + after the tabs of each group lists every panel there is: one that is closed opens here, one open elsewhere is shown.
+    app.menus.add({
+      id: 'panels',
+      title: 'Panels',
+      items: (into) =>
+        info.panels.map(({ id, title }) => ({
+          id,
+          label: title,
+          checked: groupOf(app.dock.root, id) !== null,
+          run: () => {
+            const closed = !groupOf(app.dock.root, id);
+            app.openView(id);
+            if (closed && into) app.setDock((was) => move(was, id, into, 'center'));
+          },
+        })),
+    });
+    app.commands.add({ id: 'tabs.new', name: 'Open a panel', paletteOnly: true, run: () => {
+      const plus = document.activeElement?.closest<HTMLElement>('.mg-tabs-new') ?? document.querySelector<HTMLElement>('.mg-tabs-new');
+      if (!plus) return;
+      const { left, bottom } = plus.getBoundingClientRect();
+      app.menus.show('panels', { x: left, y: bottom + 2 }, plus.closest<HTMLElement>('[data-group]')?.dataset.group ?? null, plus.matches(':focus-visible'), { from: plus });
+    } });
     const choose = (id: typeof sky) => {
       sky = id;
       kept.write('moonforge.sky', id);
       wear();
+      bench.tell();
       say(SKIES.find((one) => one.id === id)!.name);
     };
     for (const { id, name } of SKIES) app.commands.add({ id: `sky.${id}`, name, run: () => choose(id), checked: () => sky === id, paletteOnly: true });
     app.commands.add({ id: 'sky.next', name: 'Next background', run: () => choose(SKIES[(SKIES.findIndex((one) => one.id === sky) + 1) % SKIES.length]!.id) });
     bind({ 'alt+k': 'sky.next' });
+    // A picture that moves by itself stops with the animations; its own switch can set it going again.
+    const motion = keptMotion(app, kept, (moves) => sliders.state.set('time goes on', moves));
+    app.commands.add({ id: 'motion.turn', name: 'Turn animations on or off', run: () => {
+      const off = document.documentElement.dataset.motion !== 'calm';
+      motion(off ? 'off' : 'on');
+      say(off ? 'Animations are off' : 'Animations are on');
+    } });
+    bind({ 'alt+shift+a': 'motion.turn' });
+    app.dialogs.add({ id: 'settings', title: 'Settings', key: 'mod+,', width: 620 });
+    app.dialogs.addSection('settings', { id: 'looks', title: 'Settings', body: () => <Settings app={app} bench={bench} sky={() => sky} onMotion={motion} onSky={choose} /> });
     if (!kept.lasting) say('What you write here is gone when the page is closed.');
     return {
       menus: [
         { name: 'Labs', items: [...LABS.map((lab) => `lab.${lab.id}`), '-', 'lab.check', 'lab.fresh'] },
         { name: 'Run', items: ['transport.play', 'transport.step', 'transport.back', 'transport.start', '-', 'transport.faster', 'transport.slower'] },
-        { name: 'View', items: ['sky.next', ...SKIES.map((one) => `sky.${one.id}`)] },
+        { name: 'View', items: ['dialog.settings', 'motion.turn', '-', 'sky.next', ...SKIES.map((one) => `sky.${one.id}`)] },
       ],
     };
   },

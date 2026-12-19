@@ -253,6 +253,8 @@ export function skyScene(options: SkyOptions): BackdropScene<SkyOptions> {
   return { name: options.sky, options, build: (device) => engine(device, options), remake: skyScene };
 }
 
+const still = (pace: Pace) => pace.speed <= CALM_SPEED;
+
 function engine(device: Device, first: SkyOptions): SceneEngine {
   let { day } = first;
   let time = 40;
@@ -286,9 +288,10 @@ function engine(device: Device, first: SkyOptions): SceneEngine {
       }
       room += (wanted - room) * Math.min(1, dt * 2.5);
     },
-    draw() {
+    // Drawn once and left so, nothing in it can dim as words come over it: it shines for nobody then.
+    draw(pace) {
       if (!size || !half) return;
-      device.pass(drawn[first.sky], { into: half, uniforms: [time, size.width / Math.max(1, size.height), day ? 1 : 0, room] });
+      device.pass(drawn[first.sky], { into: half, uniforms: [time, size.width / Math.max(1, size.height), day ? 1 : 0, still(pace) ? 0 : room] });
       device.pass(laid, { into: 'screen', inputs: [half] });
     },
     configure(scene) {
@@ -297,7 +300,7 @@ function engine(device: Device, first: SkyOptions): SceneEngine {
       ({ day } = next);
       return true;
     },
-    still: (pace: Pace) => pace.speed <= CALM_SPEED,
+    still,
     clearInside: () => false,
     stats: () => ({ things: 1 }),
     dispose: () => half?.dispose(),

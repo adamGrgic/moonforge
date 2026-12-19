@@ -2,7 +2,12 @@
 // Alt and its number, the palette, `?`, dark and light, and the layout as the person left it.
 
 import { dock, group, split } from '../../moonglass/src/core/dock.ts';
+import type { Dock } from '../../moonglass/src/core/dock.ts';
 import type { TemplateInfo } from '../../moonglass/src/core/templates.ts';
+
+const LEFT = { firstPx: 340 };
+const left = () => split('side', 'column', { ratio: 0.5 }, group('lesson', ['lesson']), group('registers', ['registers']));
+const code = () => group('code', ['assembly', 'shader']);
 
 export const info: TemplateInfo = {
   id: 'moonforge',
@@ -13,21 +18,16 @@ export const info: TemplateInfo = {
     { id: 'lesson', title: 'Lesson', kind: 'text', home: 'lesson' },
     { id: 'assembly', title: 'Assembly', kind: 'text', home: 'code' },
     { id: 'shader', title: 'Shader', kind: 'text', home: 'code' },
-    { id: 'registers', title: 'Registers and memory', kind: 'grid', home: 'see' },
+    { id: 'registers', title: 'Registers and memory', kind: 'grid', home: 'registers' },
     { id: 'picture', title: 'Picture', kind: 'canvas', home: 'see' },
-    { id: 'time', title: 'Over time', kind: 'chart', home: 'below' },
-    { id: 'sliders', title: 'Sliders', kind: 'props', home: 'below' },
+    { id: 'time', title: 'Over time', kind: 'chart', home: 'see' },
+    { id: 'sliders', title: 'Sliders', kind: 'props', home: 'more' },
   ] as TemplateInfo['panels'],
   chrome: { bar: true },
   defaults: { title: 'Moonforge', label: '', viewport: 'beside', tier: 'full', density: 'comfortable' },
-  dock: () =>
-    dock(
-      split(
-        'whole',
-        'row',
-        { firstPx: 340 },
-        group('lesson', ['lesson']),
-        split('work', 'row', { ratio: 0.56 }, split('middle', 'column', { ratio: 0.64 }, group('code', ['assembly', 'shader']), group('below', ['time', 'sliders'])), group('see', ['registers', 'picture'])),
-      ),
-    ),
+  // The lesson over the registers, and the code with all the rest of the window.
+  dock: () => dock(split('whole', 'row', LEFT, left(), code())),
 };
+
+/** Where every panel stands once it is open, those that are closed to begin with in a column of their own on the right. */
+export const places = (): Dock => dock(split('whole', 'row', LEFT, left(), split('work', 'row', { ratio: 0.614 }, code(), split('came', 'column', { ratio: 0.5 }, group('see', ['picture', 'time']), group('more', ['sliders'])))));
