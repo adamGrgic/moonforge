@@ -1,6 +1,6 @@
 // The skies behind the bench: backdrop scenes on moonglass's layer, which decides how often one draws, rests it while nobody
-// looks and keeps it still with reduced motion. Each is one shader of noise, with no picture in it: a moon through thin cloud
-// over still water, the ground of the moon going by under a low orbit, and clouds seen in water. Each has a night and a day.
+// looks and keeps it still with reduced motion. Each is one shader of noise, with no picture in it: moonlight through thin cloud
+// on still water, the ground of the moon going by under a low orbit, and clouds seen in water. Each has a night and a day.
 // They are drawn at half the size and laid over the window, since nothing in them is sharp.
 
 import type { Pace } from '../../moonglass/src/core/backdrop.ts';
@@ -81,50 +81,30 @@ void main() {
 }`;
 
 const MOONLIGHT = `
-// Where the moon stands, in window heights from the top left corner, and how large it is.
-vec2 moon() { return vec2(aspect * 0.83, 0.46); }
-const float ROUND = 0.150;
+// Where the light comes from, in window heights from the top left corner: a moon over the window, never seen itself.
+vec2 moon() { return vec2(aspect * 0.76, -0.20); }
 
 // Everything over the water, at a place in window heights.
 vec3 above(vec2 p, float sharp) {
   vec2 from = p - moon();
-  float d = length(from) / ROUND;
+  float d = length(from * vec2(0.72, 1.0));
 
   vec3 top = mix(vec3(0.012, 0.018, 0.034), vec3(0.70, 0.765, 0.835), day);
   vec3 low = mix(vec3(0.055, 0.080, 0.125), vec3(0.885, 0.895, 0.905), day);
   vec3 c = mix(top, low, smoothstep(0.0, 0.80, p.y));
-  c += stars(p) * sharp * (1.0 - day) * smoothstep(0.62, 0.1, p.y) * smoothstep(1.4, 3.2, d) * 0.8;
+  c += stars(p) * sharp * (1.0 - day) * smoothstep(0.62, 0.1, p.y) * smoothstep(0.35, 0.95, d) * 0.8;
 
-  // Light scattered round it: a tight glow, a wide one, and the faint ring that ice makes in thin cloud.
-  vec3 cool = mix(vec3(0.52, 0.60, 0.74), vec3(0.16, 0.15, 0.13), day);
-  c += cool * (0.34 * exp(-max(d - 1.0, 0.0) * 1.9) + 0.17 * exp(-max(d - 1.0, 0.0) * 0.55));
-  c += cool * 0.050 * exp(-pow((d - 3.1) / 0.20, 2.0));
+  // Its light in the air, falling off over the whole sky.
+  vec3 cool = mix(vec3(0.40, 0.48, 0.62), vec3(0.17, 0.16, 0.14), day);
+  c += cool * (0.62 * exp(-d * 3.4) + 0.20 * exp(-d * 1.3));
 
-  // The disc: grey seas, brighter highlands, a few young craters, and an edge that curves away.
-  if (d < 1.02) {
-    vec2 q = from / ROUND;
-    vec2 ball = q * (1.0 + 0.28 * dot(q, q));
-    float seas = smoothstep(0.40, 0.63, cloud(ball * 0.95 + vec2(4.3, 2.3)));
-    float rough = cloud(ball * 4.2 + 9.0);
-    float rays = 0.0;
-    for (int k = 0; k < 4; k++) {
-      vec2 at = vec2(hash(vec2(float(k), 2.1)), hash(vec2(float(k), 8.4))) * 1.3 - 0.65;
-      float far = length(ball - at);
-      rays += smoothstep(0.26, 0.0, far) * 0.12 + smoothstep(0.05, 0.0, far) * 0.08;
-    }
-    float bright = mix(0.80, 0.50, seas) + (rough - 0.5) * 0.24 + rays;
-    float ball2 = sqrt(max(0.0, 1.0 - min(1.0, d * d)));
-    bright *= mix(0.62, 1.0, pow(ball2, 0.5));
-    vec3 face = mix(bright * vec3(0.70, 0.715, 0.745), mix(c, vec3(1.0, 0.995, 0.985), 0.42 + bright * 0.5), day);
-    c = mix(c, face, smoothstep(1.0 + 0.010 / max(sharp, 0.2), 1.0 - 0.012 / max(sharp, 0.2), d));
-  }
-
-  // Thin high cloud going by, lit from behind where it is near the moon.
+  // Thin high cloud going by, its edges silver where the light comes through, more of it nearer the light.
   vec2 w = vec2(p.x * 1.1 + time * 0.0075, p.y * 3.1);
   float veil = smoothstep(0.44, 0.78, cloud(w + (cloud(w * 1.6 + 2.0) - 0.5) * 1.1));
-  float back = exp(-max(d - 0.6, 0.0) * 0.85);
-  vec3 wisp = mix(mix(vec3(0.085, 0.110, 0.160), vec3(0.50, 0.53, 0.60), back), mix(vec3(0.90, 0.91, 0.925), vec3(1.0), back), day);
-  return mix(c, wisp, veil * mix(0.50, 0.66, back));
+  float back = exp(-d * 1.55);
+  float thin = veil * (1.0 - veil) * 4.0;
+  vec3 wisp = mix(mix(vec3(0.085, 0.115, 0.175), vec3(0.66, 0.71, 0.82), back * (0.60 + thin * 0.80)), mix(vec3(0.90, 0.91, 0.925), vec3(1.0), back), day);
+  return mix(c, wisp, veil * mix(0.60, 0.80, back));
 }
 
 void main() {
@@ -142,13 +122,12 @@ void main() {
     vec2 mirrored = vec2(p.x + tilt * (0.020 + near * 0.085), HORIZON - (uv.y - HORIZON) * 1.75 - abs(tilt) * (0.05 + near * 0.30));
     c = above(mirrored, 0.15) * mix(vec3(0.70, 0.74, 0.80), vec3(0.95, 0.965, 0.98), day);
     // The path of light on it: ripples that happen to lean the right way.
-    float path = exp(-pow((p.x - moon().x) / (0.055 + near * 0.16), 2.0));
-    c += path * smoothstep(0.10, 0.36, tilt + 0.08) * mix(vec3(0.30, 0.32, 0.36), vec3(0.10), day) * (1.0 - near * 0.45);
+    float path = exp(-pow((p.x - moon().x) / (0.10 + near * 0.26), 2.0));
+    c += path * smoothstep(0.10, 0.36, tilt + 0.08) * mix(vec3(0.46, 0.49, 0.56), vec3(0.10), day) * (1.0 - near * 0.45);
   }
-  float shines = pow(smoothstep(2.1, 0.95, length(p - moon()) / ROUND), 2.2);
   // Mist where the two meet.
   c = mix(c, mix(vec3(0.115, 0.145, 0.200), vec3(0.93, 0.935, 0.94), day), 0.55 * exp(-abs(uv.y - HORIZON) * 26.0));
-  outColour = vec4(kept(c, shines) + grain(), 1.0);
+  outColour = vec4(kept(c, 0.0) + grain(), 1.0);
 }`;
 
 const ORBIT = `
@@ -239,9 +218,9 @@ void main() {
 
 /** The skies there are, in the order they are offered. */
 export const SKIES = [
-  // `shines`: where the moon or the Earth stands (a share of the width, a share of the height) and how far its
+  // `shines`: where the Earth stands (a share of the width, a share of the height) and how far its
   // brightness reaches, in heights: words nearer than that dim it.
-  { id: 'moonlight', name: 'Moonlight', glsl: MOONLIGHT, shines: [0.83, 0.46, 0.22] },
+  { id: 'moonlight', name: 'Moonlight', glsl: MOONLIGHT, shines: null },
   { id: 'orbit', name: 'Low orbit', glsl: ORBIT, shines: [0.6, 0.135, 0.08] },
   { id: 'clouds', name: 'Clouds in water', glsl: CLOUDS, shines: null },
 ] as const;
@@ -266,7 +245,7 @@ export interface SkyOptions {
   sky: SkyId;
   /** By day, or by night. */
   day: boolean;
-  /** What the words stand on now, as boxes in the window: the moon dims while one of them is over it. */
+  /** What the words stand on now, as boxes in the window: what shines dims while one of them is over it. */
   words?: () => Iterable<DOMRect>;
 }
 
