@@ -7,3 +7,4 @@
 | [0003](0003-a-simulated-risc-v-processor-first.md) | A simulated RISC-V processor first | accepted | 2026-12-19 |
 | [0004](0004-a-server-of-the-apps-own.md) | A server of the app's own, with Mythwright beside it for the agent | accepted | 2026-12-19 |
 | [0005](0005-a-project-is-a-tree-and-all-that-is-seen-is-of-it.md) | A project is a tree of components, and all that is seen is one of them | accepted | 2026-12-19 |
+| [0006](0006-rocketfactory-runs-in-the-page-as-recipes.md) | rocketfactory runs in the page, as recipes | accepted | 2026-12-19 |

@@ -14,6 +14,7 @@ use serde_json::{Value, json};
 
 use crate::agent::Agent;
 use crate::client::Refused;
+use crate::code::Code;
 use crate::engine::keep;
 use crate::http::{self, Answer, Request};
 use crate::kept::Kept;
@@ -90,12 +91,12 @@ impl Server {
             Ok(Some(request)) => request,
             Ok(None) => return Ok(()),
             Err(error) if error.kind() == io::ErrorKind::InvalidData => {
-                return Answer::refused(400, &error.to_string()).send(stream);
+                return Answer::refused(400, Code::AskedWrongly, &error.to_string()).send(stream);
             }
             Err(error) => return Err(error),
         };
         if !self.ours(&request) {
-            return Answer::refused(403, "This is asked from somewhere else.").send(stream);
+            return Answer::refused(403, Code::AskedFromElsewhere, "This is asked from somewhere else.").send(stream);
         }
         let path = request.path.split('?').next().unwrap_or_default();
         if path == "/api/ask/events" && request.method == "GET" && self.signed(&request) {
@@ -106,9 +107,9 @@ impl Server {
             Answer::json(&json!({ "stopped": true })).send(stream)?;
             std::process::exit(0);
         }
-        let said = self
-            .route(&request, path)
-            .unwrap_or_else(|refused| Answer::refused(if refused.status == 400 { 400 } else { 409 }, &refused.says));
+        let said = self.route(&request, path).unwrap_or_else(|refused| {
+            Answer::refused(if refused.code == Code::AskedWrongly { 400 } else { 409 }, refused.code, &refused.says)
+        });
         said.send(stream)
     }
 
@@ -139,7 +140,7 @@ impl Server {
         if !path.starts_with("/api/") {
             return Ok(match (method, path.strip_prefix("/made/")) {
                 ("GET", Some(at)) => self.agent.made(at).map_or_else(
-                    || Answer::refused(404, "That page is not shown any more."),
+                    || Answer::refused(404, Code::NotThere, "That page is not shown any more."),
                     |html| {
                         Answer::new(200, "text/html; charset=utf-8", html)
                             .with("content-security-policy", MADE_POLICY)
@@ -147,7 +148,7 @@ impl Server {
                     },
                 ),
                 ("GET", None) => page::answer(&self.app, path),
-                _ => Answer::refused(404, "There is nothing here by that name."),
+                _ => Answer::refused(404, Code::NotThere, "There is nothing here by that name."),
             });
         }
         match (method, path) {
@@ -162,7 +163,11 @@ impl Server {
                 let once = body()["once"].as_str().unwrap_or_default().to_string();
                 if self.links.lock().expect("links lock").remove(&once).is_none_or(|made| made.elapsed() >= LINK_LASTS)
                 {
-                    return Ok(Answer::refused(403, "That link was used already, or is too old. Open the app again."));
+                    return Ok(Answer::refused(
+                        403,
+                        Code::LinkUsed,
+                        "That link was used already, or is too old. Open the app again.",
+                    ));
                 }
                 let key = secret();
                 let mut pages = self.pages.lock().expect("pages lock");
@@ -183,11 +188,14 @@ impl Server {
             _ => {}
         }
         if !self.signed(request) {
-            return Ok(Answer::refused(401, "Nobody is signed in here."));
+            return Ok(Answer::refused(401, Code::SignedOut, "Nobody is signed in here."));
         }
         // The app's project a chat is of, said after the path.
         let project = request.path.split_once("?in=").map_or("", |(_, one)| one);
-        let failed = |error: io::Error| Refused { status: 400, says: error.to_string() };
+        let failed = |error: io::Error| {
+            let code = if error.kind() == io::ErrorKind::InvalidInput { Code::AskedWrongly } else { Code::NotKept };
+            Refused::new(code, error.to_string())
+        };
         Ok(Answer::json(&match (method, path) {
             ("GET", "/api/kept") => self.kept.all().map_err(failed)?,
             ("PUT", _) if path.starts_with("/api/kept/") => {
@@ -208,7 +216,8 @@ impl Server {
             ("POST", "/api/ask/say") => self.agent.say(project, &request.text())?,
             ("PUT", "/api/ask/screen") => self.agent.screen(project, &request.text())?,
             ("POST", _) if path.starts_with("/api/ask/show/") => self.agent.show(&path["/api/ask/show/".len()..])?,
-            _ => return Ok(Answer::refused(404, "There is nothing here by that name.")),
+            ("GET", _) if path.starts_with("/api/ask/read/") => self.agent.read(&path["/api/ask/read/".len()..])?,
+            _ => return Ok(Answer::refused(404, Code::NotThere, "There is nothing here by that name.")),
         }))
     }
 

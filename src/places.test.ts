@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { Kept } from '../../moonglass/src/core/kept.ts';
 import { Bench } from './bench.ts';
 import { LABS } from './labs.ts';
-import { keptIn, Places } from './places.ts';
+import { keptIn, Places, treeIn } from './places.ts';
 
 const store = (held = new Map<string, string>()): Kept => ({ read: (key) => held.get(key) ?? null, write: (key, value) => void held.set(key, value), lasting: true });
 
@@ -21,7 +21,7 @@ test('a workspace is gone back to where it was left, also the next time', () => 
   places.go('learning');
   assert.equal(places.project.name, 'Sorting');
   const again = new Places(kept);
-  assert.deepEqual(again.workspaces.map((one) => [one.name, ...one.projects.map((each) => each.name)]), [['Learning', 'First steps', 'Sorting'], ['Work', 'First project', 'Shaders']]);
+  assert.deepEqual(again.workspaces.map((one) => [one.name, ...one.projects.map((each) => each.name)]), [['Learning', 'First steps', 'rocketfactory', 'Sorting'], ['Work', 'First project', 'Shaders']]);
   assert.equal(again.project.name, 'Sorting');
   again.go(again.workspaces[1]!.id, again.workspaces[1]!.projects[0]!.id);
   assert.equal(again.project.name, 'First project');
@@ -52,6 +52,7 @@ test('each project has its own code and its own lab, and what was there before p
   const bench = new Bench(keptIn(kept, places.project.id));
   assert.equal(bench.codeOf('loop'), 'li t0, 7');
   places.addProject('Other');
+  assert.deepEqual(treeIn(kept, places.project).children(null).map((one) => one.name), ['Conversation'], 'a new project has nothing in it yet');
   bench.enter(keptIn(kept, places.project.id));
   assert.equal(bench.codeOf('loop'), LABS[0]!.start);
   bench.write('loop', 'li t0, 9');
@@ -60,4 +61,32 @@ test('each project has its own code and its own lab, and what was there before p
   bench.enter(keptIn(kept, places.project.id));
   assert.deepEqual([bench.codeOf('loop'), bench.code?.id, bench.steps], ['li t0, 7', 'loop', 1]);
   assert.equal(held.get('moonforge.code.loop'), 'li t0, 7');
+});
+
+test('whoever was here before rocketfactory had a project is given it once, beside what they have', () => {
+  const held = new Map([['moonforge.places', JSON.stringify({ at: 'mine', all: [{ id: 'learning', name: 'Learning', projects: [{ id: 'first', name: 'First steps' }, { id: 'a', name: 'Sorting' }], last: 'a' }, { id: 'mine', name: 'Mine', projects: [{ id: 'b', name: 'B' }], last: 'b' }] })]]);
+  const places = new Places(store(held));
+  assert.deepEqual(places.workspaces.map((one) => one.projects.map((each) => each.name)), [['First steps', 'Sorting', 'rocketfactory'], ['B']]);
+  assert.equal(places.project.name, 'B');
+  places.go('learning', 'rocketfactory');
+  const again = new Places(store(held));
+  assert.equal(again.workspace.projects.length, 3);
+  assert.equal(again.project.begins, 'rocketfactory');
+  assert.deepEqual(treeIn(store(), again.project).children(null).map((one) => one.name), ['Layers and blending', 'Painting', 'Selecting', 'Light and colour', 'An effect it does not have', 'Conversation']);
+});
+
+test('a project is deleted and put back with all that was in it, and the last one of a workspace stays', () => {
+  const kept = store();
+  const places = new Places(kept);
+  places.addProject('rf');
+  const { id } = places.project;
+  treeIn(kept, places.project).add('assembly', 'mine', null);
+  const back = places.removeProject();
+  assert.deepEqual([places.project.name, places.workspace.projects.length], ['First steps', 2]);
+  assert.ok(typeof back !== 'string');
+  back();
+  assert.equal(places.project.id, id);
+  assert.ok(treeIn(kept, places.project).all.some((one) => one.name === 'mine.s'));
+  places.addWorkspace('Work');
+  assert.match(String(places.removeProject()), /at least one project/);
 });

@@ -1,5 +1,5 @@
 // What the bench shows and what may be done to it, with no page in it: which components of the project are open, the run of the
-// assembly among them, and where in it we are.
+// assembly among them and of the recipe, and where in each we are.
 
 import type { CodeProblem } from '../../moonglass/src/core/code.ts';
 import type { Kept } from '../../moonglass/src/core/kept.ts';
@@ -7,46 +7,64 @@ import type { TransportModel } from '../../moonglass/src/core/transport.ts';
 import type { Answer, AssemblyLab, Lab } from './labs.ts';
 import type { Machine, Program } from './riscv.ts';
 import { assemble, REGISTERS, runOf } from './riscv.ts';
-import type { Component } from './tree.ts';
-import { isCode, Tree } from './tree.ts';
+import { Kitchen } from './engine/kitchen.ts';
+import { Playhead, whichever } from './playhead.ts';
+import type { Begins, Code, Component } from './tree.ts';
+import { CODES, isCode, Tree } from './tree.ts';
 
 export class Bench {
   /** The project that is open: all that is shown is something of it. */
   tree!: Tree;
   /** What was opened last, marked in the tree. */
   chosen: string | null = null;
-  /** The code being worked on, the assembly and the shader each shown last, and the lesson beside the one worked on. */
+  /** The code being worked on, and the file of each kind shown last. */
   code: Component | null = null;
-  assembly: Component | null = null;
-  shader: Component | null = null;
+  readonly shown: Record<Code, Component | null> = { assembly: null, shader: null, recipe: null };
   simulation: Component | null = null;
   program: Program | null = null;
   problems: CodeProblem[] = [];
   shaderProblems: CodeProblem[] = [];
   /** Every state of the run, from its beginning to its end. */
   states: Machine[] = [];
-  at = 0;
   answer: Answer | null = null;
   /** A line somebody points at in the code being worked on, with a few words: until the code or the step is another. */
   pointed: { line: number; says: string } | null = null;
-  /** Steps a second while it plays. */
-  private pace = 2;
-  private timer: ReturnType<typeof setTimeout> | null = null;
   private readonly heard = new Set<() => void>();
   private kept!: Kept;
   private unheard = () => {};
 
-  constructor(kept: Kept) {
-    this.enter(kept);
+  /** Where in the assembly's run we are, and the recipe with its own. */
+  private readonly play = new Playhead(() => this.steps, (sought) => (sought && (this.pointed = null), this.tell()), (heard) => this.listen(heard));
+  readonly kitchen: Kitchen;
+  private cooked: string | null = null;
+
+  constructor(kept: Kept, begins?: Begins, kitchen?: () => Worker) {
+    this.kitchen = new Kitchen(() => this.tell(), (heard) => this.listen(heard), kitchen);
+    this.enter(kept, begins);
+  }
+
+  get assembly(): Component | null {
+    return this.shown.assembly;
+  }
+  get shader(): Component | null {
+    return this.shown.shader;
+  }
+  get recipe(): Component | null {
+    return this.shown.recipe;
+  }
+  get at(): number {
+    return this.play.at;
   }
 
   /** Another project: its tree, and what was open in it. */
-  enter(kept: Kept): void {
+  enter(kept: Kept, begins?: Begins): void {
     this.unheard();
     this.kept = kept;
-    this.tree = new Tree(kept);
+    this.tree = new Tree(kept, begins);
     this.unheard = this.tree.listen(() => this.changed());
-    this.code = this.assembly = this.shader = this.simulation = null;
+    this.code = this.simulation = null;
+    for (const kind of CODES) this.shown[kind] = null;
+    this.cooked = null;
     this.shaderProblems = [];
     // Before there was a tree, the lab that was open was kept, whose code has the same id.
     const was = this.tree.get(kept.read('moonforge.open') ?? kept.read('moonforge.lab'));
@@ -58,14 +76,16 @@ export class Bench {
   private changed(): void {
     const still = (one: Component | null) => (one ? this.tree.get(one.id) : null);
     const had = this.assembly?.id;
-    this.assembly = still(this.assembly) ?? this.tree.listed().find((one) => one.kind === 'assembly') ?? null;
-    this.shader = still(this.shader) ?? this.tree.listed().find((one) => one.kind === 'shader') ?? null;
-    this.code = still(this.code) ?? this.assembly ?? this.shader;
+    for (const kind of CODES) this.shown[kind] = still(this.shown[kind]) ?? this.first(kind);
+    this.code = still(this.code) ?? this.tree.get(CODES.map((kind) => this.shown[kind]?.id).find(Boolean) ?? null);
     this.simulation = still(this.simulation);
     if (!this.tree.get(this.chosen)) this.chosen = this.code?.id ?? null;
     if (had !== this.assembly?.id) this.read();
+    this.cook();
     this.tell();
   }
+
+  private first = (kind: Code): Component | null => this.tree.listed().find((each) => each.kind === kind) ?? null;
 
   private put(one: Component | null): void {
     this.chosen = one?.id ?? null;
@@ -73,15 +93,23 @@ export class Bench {
     this.pointed = null;
     // A lesson is opened with the code it is about.
     if (one?.kind === 'simulation') this.simulation = one;
-    const code = isCode(one) ? one : one?.kind === 'lesson' ? this.tree.beside(one, ['assembly', 'shader']) : null;
-    if (code) this.code = code;
-    const now: Component | null = this.code;
+    const code = isCode(one) ? one : one?.kind === 'lesson' ? this.tree.beside(one, CODES) : null;
     const had = this.assembly?.id;
-    const first = (kind: string) => this.tree.listed().find((each) => each.kind === kind) ?? null;
-    this.assembly = now?.kind === 'assembly' ? now : (this.assembly ?? first('assembly'));
-    this.shader = now?.kind === 'shader' ? now : (this.shader ?? first('shader'));
-    this.code ??= this.assembly ?? this.shader;
+    if (isCode(code)) {
+      this.code = code;
+      this.shown[code.kind] = code;
+    }
+    for (const kind of CODES) this.shown[kind] ??= this.first(kind);
+    this.code ??= this.assembly ?? this.shader ?? this.recipe;
     if (had !== this.assembly?.id || !this.states.length) this.read();
+    this.cook();
+  }
+
+  /** The recipe is carried out as it is now, also for a shader that reads its picture. */
+  private cook(): void {
+    if (!this.recipe) return;
+    this.kitchen.cook(this.codeOf(this.recipe.id), this.recipe.id !== this.cooked);
+    this.cooked = this.recipe.id;
   }
 
   /** The lab of the code being worked on, where it has one: its lesson, and what an answer is. */
@@ -150,7 +178,7 @@ export class Bench {
   go(by: number): void {
     const all = this.lessons;
     const to = all[all.findIndex((one) => one.id === this.lesson?.id) + by];
-    if (to) this.open(this.tree.beside(to, ['assembly', 'shader'])?.id ?? to.id);
+    if (to) this.open(this.tree.beside(to, CODES)?.id ?? to.id);
   }
 
   write(id: string, code: string): void {
@@ -158,6 +186,7 @@ export class Bench {
     this.answer = null;
     this.pointed = null;
     if (id === this.assembly?.id) this.read();
+    if (id === this.recipe?.id) this.cook();
     this.tell();
   }
 
@@ -179,66 +208,15 @@ export class Bench {
   }
 
   private read(): void {
-    this.pause();
+    this.play.pause();
     const { program, problems } = assemble(this.assembly ? this.codeOf(this.assembly.id) : '');
     this.program = program;
     this.problems = problems;
     this.states = program ? runOf(program) : [];
-    this.at = 0;
+    this.play.at = 0;
   }
 
-  private seek(at: number): void {
-    this.at = Math.max(0, Math.min(this.steps, Math.round(at)));
-    this.pointed = null;
-    this.tell();
-  }
-
-  private pause(): void {
-    if (this.timer !== null) clearTimeout(this.timer);
-    this.timer = null;
-  }
-
-  private tick = (): void => {
-    this.timer = this.at + 1 < this.steps ? setTimeout(this.tick, 1000 / this.pace) : null;
-    this.seek(this.at + 1);
-  };
-
-  /** The run as moonglass's play bar and its keys drive it. */
-  readonly transport: TransportModel = {
-    playing: () => this.timer !== null,
-    play: (on) => {
-      this.pause();
-      if (on && this.steps) {
-        if (this.at >= this.steps) this.at = 0;
-        this.timer = setTimeout(this.tick, 1000 / this.pace);
-      }
-      this.tell();
-    },
-    step: () => {
-      this.pause();
-      this.seek(this.at + 1);
-    },
-    back: () => {
-      this.pause();
-      this.seek(this.at - 1);
-    },
-    speeds: [1, 4, 16],
-    speed: () => this.pace / 2,
-    setSpeed: (speed) => {
-      this.pace = speed * 2;
-      this.tell();
-    },
-    timeline: {
-      from: () => 0,
-      to: () => this.steps,
-      at: () => this.at,
-      step: 1,
-      label: (at) => `Step ${Math.round(at)} of ${this.steps}`,
-      seek: (at) => {
-        this.pause();
-        this.seek(at);
-      },
-    },
-    listen: this.listen,
-  };
+  /** The assembly's run as moonglass's play bar drives it, and the recipe's; and for the keys, that of the code worked on. */
+  readonly transport: TransportModel = this.play.transport;
+  readonly run: TransportModel = whichever(() => (this.code?.kind === 'recipe' ? this.kitchen.play : this.play).transport);
 }

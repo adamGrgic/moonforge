@@ -196,7 +196,7 @@ fn the_app_is_whole_with_no_mythwright_and_says_so_only_where_an_agent_is_wanted
     assert_eq!(rig.ask("GET", "/api/app", &page, "").json(), json!({ "app": "shop", "in": true, "agent": false }));
     let got = rig.ask("GET", "/api/ask", &page, "");
     assert_eq!(got.status, 409);
-    assert!(got.body.contains("there is no Mythwright at"), "{}", got.body);
+    assert!(got.body.contains("There is no Mythwright at"), "{}", got.body);
 }
 
 #[test]
@@ -261,4 +261,33 @@ fn a_page_the_app_keeps_is_shown_at_an_address_of_its_own_that_reaches_nothing()
     assert!(got.head.contains("sandbox allow-scripts; default-src 'none'"), "{}", got.head);
     assert_eq!(rig.ask("GET", "/made/guessed", "", "").status, 404);
     assert_eq!(rig.ask("POST", "/api/show", "", "<p>x").status, 401);
+}
+
+#[test]
+fn once_told_to_stop_the_part_that_runs_the_agent_is_not_started_again() {
+    let folder = std::env::temp_dir().join(app_server::secret());
+    let engine = app_server::engine::Engine::new("/nowhere".into(), folder.clone(), "shop", &[], Vec::new());
+    assert!(engine.up().unwrap_err().code == app_server::code::Code::NoMythwright, "it is tried before");
+    engine.stop();
+    assert_eq!(engine.up().unwrap_err().code, app_server::code::Code::StartingAgain);
+    assert!(!folder.join("data").exists());
+}
+
+#[test]
+fn every_error_has_a_number_of_its_own_that_is_written_down_with_what_to_do() {
+    let written = include_str!("../../../docs/errors.md");
+    let mut numbers: Vec<u16> = app_server::code::ALL.iter().map(|one| *one as u16).collect();
+    for one in &numbers {
+        let line = written.lines().find(|line| line.starts_with(&format!("| {one} |"))).unwrap_or_default();
+        assert!(line.split('|').filter(|cell| cell.trim().len() > 3).count() == 3, "{one} is not written down: {line}");
+    }
+    numbers.sort_unstable();
+    numbers.dedup();
+    // 1001 is the page's own to say: then this server does not answer.
+    assert_eq!(
+        numbers.len() + 1,
+        written.lines().filter(|line| line.starts_with("| ") && line[2..3].parse::<u8>().is_ok()).count()
+    );
+    let refused = rig().ask("GET", "/api/ask", "", "");
+    assert_eq!((refused.status, refused.json()["code"].as_u64()), (401, Some(1002)));
 }

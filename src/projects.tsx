@@ -2,15 +2,15 @@
 // the editor shows. It is the kit's outline; this says what its lines are and what is done as one is pressed, moved or asked of.
 
 import type { ComponentChildren } from 'preact';
-import { useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import type { Kept } from '../../moonglass/src/core/kept.ts';
 import type { OutlineNode, OutlineSource } from '../../moonglass/src/core/outline.ts';
 import { Outline, useHeard } from '../../moonglass/src/preact/index.ts';
 import type { Bench } from './bench.ts';
 import type { Places } from './places.ts';
-import { keptIn } from './places.ts';
-import { Tree } from './tree.ts';
+import { treeIn } from './places.ts';
+import type { Tree } from './tree.ts';
 
 /** A line of the tree: a project (`p:…`), or a component of one (`c:project:component`). */
 export const lineOf = (project: string, component?: string): string => (component === undefined ? `p:${project}` : `c:${project}:${component}`);
@@ -25,6 +25,7 @@ const SIGNS: Readonly<Record<string, string>> = {
   lesson: 'M3.5 3h9M3.5 6.5h9M3.5 10h6',
   assembly: 'M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5',
   shader: 'M8 2.5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0-11M8 2.5v11',
+  recipe: 'M2.5 4h6M11.5 4h2M2.5 8h2M7.5 8h6M2.5 12h7M12.5 12h1M10 2.5v3M6 6.5v3M11 10.5v3',
   simulation: 'M5 3.5l7 4.5l-7 4.5z',
   conversation: 'M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z',
   project: 'M2.5 2.5h11v11h-11zM2.5 6h11',
@@ -64,12 +65,19 @@ export function Projects({ app, places, bench, kept, onOpen }: ProjectsProps) {
   };
   const turn = (line: string, on = !unfolded.includes(line)) => unfold(on ? [...new Set([...unfolded, line])] : unfolded.filter((one) => one !== line));
 
+  // The project gone to is open in the tree, however it was gone to.
+  const was = useRef(here);
+  useEffect(() => {
+    if (was.current !== here) turn(lineOf(here), true);
+    was.current = here;
+  }, [here]);
+
   const source = useMemo((): OutlineSource => {
     const lines = (project: string, tree: Tree, from: string | null): OutlineNode[] =>
       tree.children(from).map((one) => ({ id: lineOf(project, one.id), name: one.name, kind: one.kind, ...(one.kind === 'folder' ? { children: lines(project, tree, one.id) } : {}) }));
     return {
       nodes: () =>
-        places.workspace.projects.map(({ id, name }) => ({ id: lineOf(id), name, kind: 'project', strong: id === places.project.id, children: lines(id, id === places.project.id ? bench.tree : new Tree(keptIn(kept, id)), null) })),
+        places.workspace.projects.map(({ id, name, ...rest }) => ({ id: lineOf(id), name, kind: 'project', strong: id === places.project.id, children: lines(id, id === places.project.id ? bench.tree : treeIn(kept, { id, name, ...rest }), null) })),
       listen: (heard) => {
         const all = [places.listen(heard), bench.listen(heard)];
         return () => all.forEach((one) => one());

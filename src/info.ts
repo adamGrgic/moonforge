@@ -6,8 +6,8 @@ import type { Dock } from '../../moonglass/src/core/dock.ts';
 import type { TemplateInfo } from '../../moonglass/src/core/templates.ts';
 
 const LEFT = { firstPx: 340 };
-const left = () => split('side', 'column', { ratio: 0.5 }, group('lesson', ['lesson', 'projects']), group('registers', ['registers']));
-const code = () => group('code', ['assembly', 'shader']);
+const left = (under = ['registers']) => split('side', 'column', { ratio: 0.5 }, group('lesson', ['lesson', 'projects']), group('registers', under));
+const code = (all = ['assembly', 'shader']) => group('code', all);
 
 export const info: TemplateInfo = {
   id: 'moonforge',
@@ -25,6 +25,10 @@ export const info: TemplateInfo = {
     { id: 'made', title: 'Made for you', kind: 'canvas', home: 'see' },
     { id: 'ask', title: 'Ask', kind: 'text', home: 'ask' },
     { id: 'projects', title: 'Projects', kind: 'text', home: 'lesson' },
+    { id: 'recipe', title: 'Recipe', kind: 'text', home: 'code' },
+    { id: 'steps', title: 'Steps', kind: 'grid', home: 'registers' },
+    { id: 'canvas', title: 'rocketfactory', kind: 'canvas', home: 'see' },
+    { id: 'tune', title: 'This step', kind: 'props', home: 'more' },
   ] as TemplateInfo['panels'],
   chrome: { bar: true },
   defaults: { title: 'Moonforge', label: '', viewport: 'beside', tier: 'full', density: 'comfortable' },
@@ -32,5 +36,6 @@ export const info: TemplateInfo = {
   dock: () => dock(split('whole', 'row', LEFT, left(), code())),
 };
 
-/** Where every panel stands once it is open, those that are closed to begin with in a column of their own on the right. */
-export const places = (): Dock => dock(split('whole', 'row', LEFT, left(), split('beside', 'row', { secondPx: 400 }, split('work', 'row', { ratio: 0.614 }, code(), split('came', 'column', { ratio: 0.5 }, group('see', ['picture', 'time', 'made']), group('more', ['sliders']))), group('ask', ['ask']))));
+/** Where every panel stands once it is open, those that are closed to begin with in a column of their own on the right. Beside a recipe
+ *  that column is as wide as the recipe: what is looked at most is its picture. */
+export const places = (picture = false): Dock => dock(split('whole', 'row', LEFT, left(['registers', 'steps']), split('beside', 'row', { secondPx: 400 }, split('work', 'row', { ratio: picture ? 0.5 : 0.614 }, code(['assembly', 'shader', 'recipe']), split('came', 'column', { ratio: 0.5 }, group('see', ['canvas', 'picture', 'time', 'made']), group('more', ['tune', 'sliders']))), group('ask', ['ask']))));

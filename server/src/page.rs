@@ -3,6 +3,7 @@
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
+use crate::code::Code;
 use crate::http::Answer;
 
 /// A frame the page makes (a simulation an agent wrote) is a page of its own with no origin, held by a policy of its own.
@@ -51,6 +52,6 @@ pub fn answer(root: &Path, path: &str) -> Answer {
             .with("content-security-policy", POLICY)
             .with("cache-control", "no-cache")
             .with("referrer-policy", "no-referrer"),
-        None => Answer::refused(404, "There is nothing here by that name."),
+        None => Answer::refused(404, Code::NotThere, "There is nothing here by that name."),
     }
 }

@@ -4,6 +4,8 @@
 use std::collections::HashMap;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
+
+use crate::code::Code;
 use std::time::Duration;
 
 /// The most a request's head and body may come to: a lab's code is a few kilobytes.
@@ -115,8 +117,8 @@ impl Answer {
     }
 
     /// Why not, in a sentence.
-    pub fn refused(status: u16, says: &str) -> Self {
-        Self::new(status, "application/json", serde_json::json!({ "says": says }).to_string())
+    pub fn refused(status: u16, code: Code, says: &str) -> Self {
+        Self::new(status, "application/json", serde_json::json!({ "code": code as u16, "says": says }).to_string())
             .with("cache-control", "no-store")
     }
 

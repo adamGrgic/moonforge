@@ -7,7 +7,7 @@
 
 import type { DoingStep } from '../../../moonglass/src/core/doing.ts';
 import type { Message, MessageSource } from '../../../moonglass/src/core/messages.ts';
-import { call, follow } from './link.ts';
+import { call, follow, Refused } from './link.ts';
 import type { Arrived, Heard, Said } from './link.ts';
 
 /** Something the agent may do in the app. */
@@ -32,6 +32,8 @@ export interface AskedApp {
   /** Called when that may have changed. */
   listen: (changed: () => void) => () => void;
   acts: readonly Act[];
+  /** What else it may make here, as lines of their own. */
+  makes?: string;
 }
 
 export interface Program {
@@ -44,6 +46,8 @@ export interface Program {
 export interface Made {
   id: string;
   name: string;
+  /** A lesson, and not a page to open. */
+  lesson: boolean;
 }
 
 /** Who answers: what it runs on, whether the person brought it themselves, and whether it is there now. */
@@ -60,6 +64,17 @@ export interface Invitation {
   lines: string;
   app: { join: string; config: string; say: string };
 }
+
+/** What went wrong: its number, and what there is to know of it behind that. */
+export interface Trouble {
+  code: number | null;
+  says: string;
+}
+const troubled = (error: unknown): Trouble => ({ code: error instanceof Refused ? error.code : null, says: (error as Error).message });
+
+/** It in a few words: whose it is, as its number says, and that number. */
+export const inShort = ({ code, says }: Trouble): string =>
+  code === null ? says : code < 3000 ? `Service disconnected: error ${code}` : code === 3002 ? `No answer from the agent: error ${code}` : `Refused: error ${code}`;
 
 export type Standing = 'opening' | 'none' | 'out' | 'alone' | 'ready';
 
@@ -82,7 +97,7 @@ WHAT YOU MAY MAKE
 - Code: put it in a fenced block with its language, whole and ready to run. The person gets a button that puts it in the editor.
   Never change their code in any other way.
 - A simulation or a picture: write one .html file that needs nothing else, and attach it to a message (${mw} post <channel>
-  "words" --attach file.html, the channel that screen.md names). It opens beside their work. Make it dark, with no title of its own, and with something to press or drag.
+  "words" --attach file.html, the channel that screen.md names). It opens beside their work. Make it dark, with no title of its own, and with something to press or drag.${app.makes ? `\n${app.makes}` : ''}
 
 HOW YOU ANSWER
 ${own ? `In the app, where they read: ${mw} post <channel> "your answer", the channel that screen.md names. ` : ''}Short and plain, for somebody learning: what it is, then why, then one thing to try. Use a word only after you have
@@ -94,7 +109,7 @@ export class Helper {
   programs: Program[] = [];
   on: On | null = null;
   /** What went wrong last, said where the person asked for it. */
-  trouble: string | null = null;
+  trouble: Trouble | null = null;
   busy = false;
   steps: DoingStep[] = [];
   private said: Message[] = [];
@@ -107,6 +122,8 @@ export class Helper {
   private later: ReturnType<typeof setTimeout> | undefined;
   private here: Arrived['how'] = 'none';
   private begun = false;
+  /** Whether what went wrong is that it was not reached. */
+  private lost = false;
   private readonly heard = new Set<() => void>();
   readonly app: AskedApp;
 
@@ -171,6 +188,8 @@ export class Helper {
       // Gone on to another while this was asked: that one's is on its way.
       if (project !== this.app.project()) return;
       this.room = room;
+      // What was said of not reaching it is over, now that it is reached.
+      if (this.lost) [this.lost, this.trouble] = [false, null];
       this.on = on;
       this.programs = programs;
       this.said = [];
@@ -178,11 +197,14 @@ export class Helper {
       this.stand(on ? 'ready' : 'alone');
       this.look();
     } catch (error) {
-      this.trouble = (error as Error).message;
-      this.stand('alone');
+      [this.lost, this.trouble] = [true, troubled(error)];
+      this.stand(this.on ? 'ready' : 'alone');
       throw error;
     }
   }
+
+  /** Reaches for it again, because the person pressed it. */
+  again = (): Promise<unknown> => this.pressed(() => this.read());
 
   private stand(now: Standing): void {
     this.standing = now;
@@ -198,7 +220,7 @@ export class Helper {
     try {
       return await work();
     } catch (error) {
-      this.trouble = (error as Error).message;
+      this.trouble = troubled(error);
       return null;
     } finally {
       this.busy = false;
@@ -259,7 +281,11 @@ export class Helper {
       this.tell();
       return true;
     } catch (error) {
-      return (error as Error).message;
+      // Said under the box by the kit, which takes a sentence: it is the short one, and what there is to know stands above it.
+      this.trouble = troubled(error);
+      if (this.trouble.code !== null && this.trouble.code < 3000) this.lost = true;
+      this.tell();
+      return inShort(this.trouble);
     }
   };
 
@@ -287,7 +313,7 @@ export class Helper {
   private add(one: Said): void {
     if (this.said.some((each) => each.id === one.id)) return;
     this.said = [...this.said, { id: one.id, author: one.agent ? one.name : 'you', at: one.at, text: one.text, name: one.agent ? one.name : 'You', ...(one.agent ? { kind: 'agent', faceKind: 'agent' as const } : {}) }];
-    if (one.pages.length) this.made.set(one.id, one.pages.map(({ id, name }) => ({ id, name: name.replace(/\.html?$/i, '').replace(/[-_]+/g, ' ') })));
+    if (one.pages.length) this.made.set(one.id, one.pages.map(({ id, name, lesson = false }) => ({ id, lesson, name: name.replace(/\.(html?|md)$/i, '').replace(/[-_]+/g, ' ') })));
   }
 
   private hear = (one: Heard): void => {
@@ -304,7 +330,7 @@ export class Helper {
       if (!this.steps.some((each) => each.id.startsWith('task-'))) this.step(one.text);
     } else {
       this.steps = [];
-      this.trouble = one.ok ? null : (one.says ?? 'It could not answer.');
+      this.trouble = one.ok ? null : { code: one.code ?? null, says: one.says ?? 'It could not answer.' };
     }
     this.tell();
   };

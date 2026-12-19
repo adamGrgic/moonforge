@@ -2,10 +2,14 @@
 // was asked there are kept apart from every other's. Pure but for where it is kept.
 
 import type { Kept } from '../../moonglass/src/core/kept.ts';
+import type { Begins } from './tree.ts';
+import { Tree } from './tree.ts';
 
 export interface Project {
   id: string;
   name: string;
+  /** What it begins with; the labs where nothing is said. */
+  begins?: Begins;
 }
 export interface Workspace {
   id: string;
@@ -18,17 +22,26 @@ export interface Workspace {
 const KEY = 'moonforge.places';
 /** The project there is from the first: what was made before there were projects is in it. */
 export const FIRST = 'first';
-const BEGINS: { at: string; all: Workspace[] } = { at: 'learning', all: [{ id: 'learning', name: 'Learning', projects: [{ id: FIRST, name: 'First steps' }], last: FIRST }] };
+/** Where parts of rocketfactory are tried. It came later than the first: whoever was here before is given it once. */
+const ENGINE: Project = { id: 'rocketfactory', name: 'rocketfactory', begins: 'rocketfactory' };
+interface All {
+  at: string;
+  all: Workspace[];
+  /** The projects that came with the app and were put in, so that none is put in twice. */
+  came?: string[];
+}
+const BEGINS: All = { at: 'learning', all: [{ id: 'learning', name: 'Learning', projects: [{ id: FIRST, name: 'First steps' }, ENGINE], last: FIRST }], came: [ENGINE.id] };
 
 /** An id nobody sees: letters and digits alone, since it names files and a channel. */
 const fresh = (): string => Array.from(crypto.getRandomValues(new Uint8Array(10)), (one) => (one % 36).toString(36)).join('');
 
 const isOne = (one: unknown): one is Project => typeof (one as Project)?.id === 'string' && /^[a-z0-9]{1,24}$/.test((one as Project).id) && typeof (one as Project).name === 'string';
-function read(text: string | null): typeof BEGINS {
+function read(text: string | null): All {
   try {
-    const said = JSON.parse(text ?? '') as typeof BEGINS;
-    const all = said.all.filter((one) => isOne(one) && Array.isArray(one.projects) && one.projects.length > 0 && one.projects.every(isOne));
-    if (all.length) return { at: all.some((one) => one.id === said.at) ? said.at : all[0]!.id, all };
+    const said = JSON.parse(text ?? '') as All;
+    let all = said.all.filter((one) => isOne(one) && Array.isArray(one.projects) && one.projects.length > 0 && one.projects.every(isOne));
+    if (!said.came?.includes(ENGINE.id)) all = all.map((one, at) => (at === 0 ? { ...one, projects: [...one.projects, ENGINE] } : one));
+    if (all.length) return { at: all.some((one) => one.id === said.at) ? said.at : all[0]!.id, all, came: [ENGINE.id] };
   } catch {
     /* nothing kept, or nothing that can be read: it begins as it does the first time */
   }
@@ -36,7 +49,7 @@ function read(text: string | null): typeof BEGINS {
 }
 
 export class Places {
-  private now: typeof BEGINS;
+  private now: All;
   private readonly kept: Kept;
   private readonly heard = new Set<() => void>();
 
@@ -61,13 +74,13 @@ export class Places {
     return projects.find((one) => one.id === last) ?? projects[0]!;
   }
 
-  private become(next: typeof BEGINS): void {
+  private become(next: All): void {
     this.now = next;
     this.kept.write(KEY, JSON.stringify(next));
     for (const one of this.heard) one();
   }
   private changed(id: string, change: (one: Workspace) => Workspace, at = this.now.at): void {
-    this.become({ at, all: this.now.all.map((one) => (one.id === id ? change(one) : one)) });
+    this.become({ ...this.now, at, all: this.now.all.map((one) => (one.id === id ? change(one) : one)) });
   }
 
   /** Goes to a workspace, where it was left, or to one of its projects. */
@@ -78,15 +91,24 @@ export class Places {
   }
 
   addProject(name: string): void {
-    const made = { id: fresh(), name: name.trim() };
+    const made: Project = { id: fresh(), name: name.trim(), begins: 'empty' };
     this.changed(this.now.at, (one) => ({ ...one, projects: [...one.projects, made], last: made.id }));
   }
 
   /** A workspace begins with one project, since there is always one open. */
   addWorkspace(name: string): void {
-    const first = { id: fresh(), name: 'First project' };
+    const first: Project = { id: fresh(), name: 'First project', begins: 'empty' };
     const made = { id: fresh(), name: name.trim(), projects: [first], last: first.id };
-    this.become({ at: made.id, all: [...this.now.all, made] });
+    this.become({ ...this.now, at: made.id, all: [...this.now.all, made] });
+  }
+
+  /** Takes out the project that is open; what is in it is kept, so that it can be put back. How to, or why not. */
+  removeProject(): (() => void) | string {
+    const { now, project, workspace } = this;
+    if (workspace.projects.length === 1) return 'A workspace has at least one project. Add another first.';
+    const rest = workspace.projects.filter((one) => one.id !== project.id);
+    this.changed(now.at, (one) => ({ ...one, projects: rest, last: rest[0]!.id }));
+    return () => this.changed(workspace.id, () => workspace, workspace.id);
   }
 
   renameProject(name: string): void {
@@ -106,3 +128,6 @@ export const keptIn = (kept: Kept, project: string): Kept => {
   const at = (key: string) => (project === FIRST ? key : key.replace(/^moonforge\./, `moonforge.p.${project}.`));
   return { read: (key) => kept.read(at(key)), write: (key, value) => kept.write(at(key), value), lasting: kept.lasting };
 };
+
+/** The tree of any project, also of one that is not open. */
+export const treeIn = (kept: Kept, { id, begins }: Project): Tree => new Tree(keptIn(kept, id), begins);

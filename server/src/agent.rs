@@ -9,6 +9,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use crate::client::{self, Refused};
+use crate::code::Code;
 use crate::engine::{Engine, Way};
 
 /// Its channel there, where each project of the app has one; the name of one started for the person, and of one they brought themselves.
@@ -95,7 +96,7 @@ impl Agent {
             || project.len() > 24
             || !project.bytes().all(|one| one.is_ascii_lowercase() || one.is_ascii_digit())
         {
-            return Err(Refused { status: 400, says: "That names no project.".into() });
+            return Err(Refused::new(Code::AskedWrongly, "That names no project."));
         }
         let mut rooms = self.rooms.lock().expect("rooms lock");
         if let Some((room, _)) = rooms.iter().find(|(_, one)| *one == project) {
@@ -115,7 +116,7 @@ impl Agent {
         };
         let room = one["id"]
             .as_str()
-            .ok_or_else(|| Refused { status: 0, says: "It has no place to talk.".into() })?
+            .ok_or_else(|| Refused::new(Code::NotUnderstood, "It has no place to talk."))?
             .to_string();
         let agents = self.get(way, "/api/agents")?;
         for name in [NAME, OWN] {
@@ -192,10 +193,10 @@ impl Agent {
         let look = self.look(project)?;
         let chosen = found(&look["programs"], "name", program).filter(|one| one["here"] == true);
         let Some(chosen) = chosen else {
-            return Err(Refused {
-                status: 400,
-                says: format!("There is no program called {program} on this machine."),
-            });
+            return Err(Refused::new(
+                Code::NoProgram,
+                format!("There is no program called {program} on this machine."),
+            ));
         };
         let way = self.open()?;
         if chosen["installed"] == false {
@@ -224,9 +225,8 @@ impl Agent {
         self.bring_everywhere(&way, OWN)?;
         self.send(&way, "PUT", &format!("/api/projects/{}/file", self.id), &json!({ "path": TOLD, "content": told }))?;
         let plain = |one: &str| one.bytes().all(|one| one.is_ascii_alphanumeric() || b"_.~-".contains(&one));
-        let invitation = invited["invitation"].as_str().filter(|one| plain(one)).ok_or_else(|| Refused {
-            status: 0,
-            says: "The invitation it gave cannot be written in a command.".into(),
+        let invitation = invited["invitation"].as_str().filter(|one| plain(one)).ok_or_else(|| {
+            Refused::new(Code::NotUnderstood, "The invitation it gave cannot be written in a command.")
         })?;
         Ok(invitation_words(
             &self.title,
@@ -270,11 +270,20 @@ impl Agent {
     /// An address for a page it attached, which shows that page and is good for nothing else.
     pub fn show(self: &Arc<Self>, attachment: &str) -> Result<Value, Refused> {
         if attachment.is_empty() || !attachment.bytes().all(|one| one.is_ascii_alphanumeric() || one == b'_') {
-            return Err(Refused { status: 400, says: "That names no page.".into() });
+            return Err(Refused::new(Code::AskedWrongly, "That names no page."));
         }
         let way = self.open()?;
         let html = client::text(way.port, &way.token, "GET", &format!("/api/attachments/{attachment}/view"), None)?;
         Ok(self.place(html))
+    }
+
+    /// The words of a file it attached, as they are.
+    pub fn read(self: &Arc<Self>, attachment: &str) -> Result<Value, Refused> {
+        if attachment.is_empty() || !attachment.bytes().all(|one| one.is_ascii_alphanumeric() || one == b'_') {
+            return Err(Refused::new(Code::AskedWrongly, "That names no file."));
+        }
+        let way = self.open()?;
+        Ok(json!({ "text": client::text(way.port, &way.token, "GET", &format!("/api/attachments/{attachment}"), None)? }))
     }
 
     /// The same for a page the app keeps itself.
@@ -351,8 +360,13 @@ fn message(one: &Value) -> Value {
         .as_array()
         .into_iter()
         .flatten()
-        .filter(|one| one["name"].as_str().is_some_and(|name| name.to_ascii_lowercase().ends_with(".html")));
-    json!({ "id": one["id"], "agent": agent, "name": one["author_name"], "text": one["body"], "at": one["created"], "pages": pages.map(|one| json!({ "id": one["id"], "name": one["name"] })).collect::<Vec<_>>() })
+        .filter_map(|one| {
+            let name = one["name"].as_str()?.to_ascii_lowercase();
+            let lesson = name.ends_with(".md");
+            (lesson || name.ends_with(".html"))
+                .then(|| json!({ "id": one["id"], "name": one["name"], "lesson": lesson }))
+        });
+    json!({ "id": one["id"], "agent": agent, "name": one["author_name"], "text": one["body"], "at": one["created"], "pages": pages.collect::<Vec<_>>() })
 }
 
 /// The channel of one of the app's projects: the first has the plain name.
@@ -387,7 +401,9 @@ pub fn passed(event: &Value, rooms: &HashMap<String, String>, seen: &str, act: &
         "agent.turn.queued" => json!({ "kind": "asked", "in": project }),
         "agent.output" => json!({ "kind": "doing", "in": project, "text": data["text"] }),
         "agent.planned" => json!({ "kind": "planned", "in": project, "tasks": data["tasks"] }),
-        "agent.turn.finished" => json!({ "kind": "over", "in": project, "ok": data["ok"], "says": data["error"] }),
+        "agent.turn.finished" => {
+            json!({ "kind": "over", "in": project, "ok": data["ok"], "says": data["error"], "code": Code::TurnFailed as u16 })
+        }
         _ => return None,
     })
 }

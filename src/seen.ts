@@ -3,6 +3,7 @@
 
 import type { Act } from './ask/helper.ts';
 import type { Bench } from './bench.ts';
+import type { Param } from './engine/recipe.ts';
 import { explained, MEMORY_FROM, REGISTERS, wordAt } from './riscv.ts';
 
 const numbered = (code: string, marks: ReadonlyMap<number, string>) => code.split('\n').map((line, at) => `${String(at + 1).padStart(2)} ${marks.get(at + 1) ?? ' '} ${line}`).join('\n');
@@ -14,19 +15,32 @@ const treeOf = ({ tree, chosen }: Bench): string => {
   return lines(null, 0).join('\n');
 };
 
+/** A recipe as the agent reads it: its lines, what each step did, the layers there are now, and everything that may be put in a line. */
+function recipeOf({ kitchen, codeOf }: Bench, id: string): string {
+  const { steps, done, step, now, commands, none } = kitchen;
+  const param = (one: Param) => `${one.name}=${one.of ? one.of.join('|') : one.type === 'scalar' ? `${one.min}…${one.max}` : one.type}`;
+  return [
+    `## Their recipe (a language of this app's: rocketfactory's engine does each line in turn)\n\n${step ? 'The picture they see is after the line marked >.' : 'Nothing is done yet.'}\n\n\`\`\`rf\n${numbered(codeOf(id), new Map(step ? [[step.line, '>']] : []))}\n\`\`\`\n${wrong(kitchen.problems)}`,
+    none ? `The engine is not here: ${none}` : `Step ${kitchen.play.at} of ${done.length}.\n\n| Step | Command | It said | Took, ms | Its picture, ms |\n|---|---|---|---|---|\n${done.map((one, at) => `| ${at + 1} | ${steps[at]?.id} | ${one.said} | ${one.took.toFixed(1)} | ${one.made.toFixed(1)} |`).join('\n')}`,
+    ...(now ? [`The picture is ${now.width} by ${now.height}. Its layers, the top one first: ${now.layers.map((one) => `${one.name} (number ${one.id}, ${one.blend}, opacity ${one.opacity}${one.id === now.active ? ', chosen' : ''})`).join('; ')}. ${now.selected ? 'Something is selected.' : 'Nothing is selected.'}`] : []),
+    `## What a line may say\n\nA command, then \`name=value\` for whatever is not as usual, with a space between. A stroke (\`paint.…\`) also takes \`path=x,y;x,y\`, with a third number for how hard it is pressed. A # with a space before it begins a remark. Offer changes as a whole recipe in a block marked \`rf\`.\n\n${commands.map((one) => `- \`${[one.id, ...one.params.map(param)].join(' ')}\`: ${one.summary}`).join('\n')}`,
+  ].join('\n\n');
+}
+
 /** The screen in Markdown: the project, the lesson, the code with the line that runs next, and every number beside it. */
 export function screenOf(bench: Bench, { open, chosen, sliders, where }: { open: readonly string[]; chosen: string; sliders: string; where: string }): string {
   const { code, assembly, uses, now, before, program } = bench;
-  const lab = bench.tree.labOf(bench.lesson);
+  const { lesson } = bench;
   const said = [`# What the person sees in Moonforge\n\n${where}\nThey work on ${code ? `**${code.name}** (\`${code.id}\`)` : 'nothing yet'}.\nOpen panels: ${open.join(', ') || 'none'}.\n\n${treeOf(bench)}`];
   if (chosen) said.push(`## What they have selected\n\nA question about "this" is about it.\n\n\`\`\`\n${chosen}\n\`\`\``);
-  if (lab) said.push(`## The lesson beside it: ${lab.title}\n\n${lab.lesson}`);
+  if (lesson) said.push(`## The lesson beside it: ${bench.tree.titleOf(lesson)}\n\n${bench.codeOf(lesson.id)}`);
   if (bench.answer) said.push(`They last pressed Check my answer: ${bench.answer.right ? 'right' : 'not yet'}. It said: ${bench.answer.says}`);
   if (!code) return said.join('\n\n');
   if (code.kind === 'shader') {
-    said.push(`## Their shader (GLSL; a function \`colour\`, with \`time\`, \`size\` and \`glow\` at hand)\n\n\`\`\`glsl\n${numbered(bench.codeOf(code.id), new Map())}\n\`\`\`\n${wrong(bench.shaderProblems)}\nSliders: ${sliders}.`);
+    said.push(`## Their shader (GLSL; a function \`colour\`, with \`time\`, \`size\` and \`glow\` at hand; \`picture(p)\` is the colour at p of what the project's recipe made, and \`pixel\` how far one of its pixels is from the next)\n\n\`\`\`glsl\n${numbered(bench.codeOf(code.id), new Map())}\n\`\`\`\n${wrong(bench.shaderProblems)}\nSliders: ${sliders}.`);
     return said.join('\n\n');
   }
+  if (code.kind === 'recipe') return [...said, recipeOf(bench, code.id)].join('\n\n');
   const next = program && now && now.stopped === null ? program.instructions[now.pc / 4]!.line : 0;
   said.push(`## Their code (RISC-V, 32 bits; a simulated processor with memory from 1000 to 1999)\n\n${next ? 'The line marked > runs next.' : 'Nothing runs next.'}\n\n\`\`\`asm\n${numbered(bench.codeOf((assembly ?? code).id), new Map([[next, '>']]))}\n\`\`\`\n${wrong(bench.problems)}`);
   if (!now || !program) {
@@ -49,7 +63,7 @@ export function screenOf(bench: Bench, { open, chosen, sliders, where }: { open:
 }
 
 /** The same in a few words, for the person: what it is shown of them. */
-export const seenIn = (bench: Bench, chosen: string): string => [bench.code?.name ?? 'nothing yet', ...(bench.code?.kind === 'assembly' && bench.program ? [`step ${bench.at} of ${bench.steps}`] : []), ...(chosen ? [`“${chosen.replace(/\s+/g, ' ').trim().slice(0, 24)}${chosen.trim().length > 24 ? '…' : ''}”`] : [])].join(' · ');
+export const seenIn = (bench: Bench, chosen: string): string => [bench.code?.name ?? 'nothing yet', ...(bench.code?.kind === 'assembly' && bench.program ? [`step ${bench.at} of ${bench.steps}`] : bench.code?.kind === 'recipe' ? [`step ${bench.kitchen.play.at} of ${bench.kitchen.done.length}`] : []), ...(chosen ? [`“${chosen.replace(/\s+/g, ' ').trim().slice(0, 24)}${chosen.trim().length > 24 ? '…' : ''}”`] : [])].join(' · ');
 
 export interface Hands {
   open: (panel: string) => void;
@@ -72,9 +86,10 @@ export const actsOn = (bench: Bench, hands: Hands): Act[] => [
     takes: 'to=9',
     says: 'Takes the run to that step, forward or back: 0 is before the first line.',
     run: ({ to }) => {
-      if (!bench.program) return 'The program cannot be run until what is wrong in it is mended.';
-      bench.transport.timeline!.seek(whole(to, 0, bench.steps, 'The step'), true);
-      hands.open('assembly');
+      const run = bench.run.timeline!;
+      if (!run.to()) return 'It cannot be run until what is wrong in it is mended.';
+      run.seek(whole(to, 0, run.to(), 'The step'), true);
+      hands.open(bench.code?.kind === 'recipe' ? 'recipe' : 'assembly');
     },
   },
   {

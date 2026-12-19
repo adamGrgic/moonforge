@@ -4,8 +4,8 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { askSure, Composer, Doing, MessageList, Prose, useHeard } from '../../../moonglass/src/preact/index.ts';
-import type { Helper, Invitation, Made } from './helper.ts';
-import { blocksOf } from './helper.ts';
+import type { Helper, Invitation, Made, Trouble } from './helper.ts';
+import { blocksOf, inShort } from './helper.ts';
 
 /** Where code of a language goes in the app: the button's words, and what pressing it does. */
 export interface Place {
@@ -66,7 +66,7 @@ export function Chat({ helper, places, onMade, sees, none, out }: ChatProps) {
                   ))}
                   {made.map((one) => (
                     <button key={one.id} type="button" class="mg-control mg-button" onClick={() => onMade(one)}>
-                      Open “{one.name}”
+                      {one.lesson ? 'Add the lesson' : 'Open'} “{one.name}”
                     </button>
                   ))}
                 </div>
@@ -78,11 +78,7 @@ export function Chat({ helper, places, onMade, sees, none, out }: ChatProps) {
       {on ? (
         <div class="ask-write">
           {steps.length > 0 && <Doing name={<strong>{title}</strong>} steps={steps} label={`What ${title} is doing`} sinceAfter={60_000} />}
-          {trouble && (
-            <p class="ask-trouble" role="alert">
-              {trouble}
-            </p>
-          )}
+          {trouble && <Wrong helper={helper} trouble={trouble} />}
           <Composer look="flush" label="Ask" placeholder="Ask about what you see" rows={8} clearAtOnce recall={helper.source.messages().filter((one) => one.author === 'you').map((one) => one.text)} onSend={({ text }) => (text.trim() ? helper.send(text.trim()) : false)} />
           {on.own && !on.there && on.wake && <Quiet helper={helper} title={title ?? ''} wake={on.wake} />}
           <p class="ask-sees">
@@ -102,6 +98,31 @@ export function Chat({ helper, places, onMade, sees, none, out }: ChatProps) {
       ) : (
         <Connect helper={helper} />
       )}
+    </div>
+  );
+}
+
+/** What went wrong, as one line with its number. What there is to know of it opens under it. */
+function Wrong({ helper, trouble }: { helper: Helper; trouble: Trouble }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div class="ask-wrong">
+      <p class="ask-trouble" role="alert">
+        {inShort(trouble)}
+      </p>
+      {trouble.code !== null && (
+        <>
+          <button type="button" class="mg-control mg-button quiet" aria-expanded={open} onClick={() => setOpen(!open)}>
+            Why
+          </button>
+          {trouble.code < 3000 && (
+            <button type="button" class="mg-control mg-button quiet" disabled={helper.busy} onClick={() => void helper.again()}>
+              Try again
+            </button>
+          )}
+        </>
+      )}
+      {open && <p class="ask-why">{trouble.says}</p>}
     </div>
   );
 }
@@ -177,11 +198,7 @@ function Connect({ helper }: { helper: Helper }) {
       )}
       {invited && <p role="status">Waiting for it to join. The invitation works once, within the hour.</p>}
       {busy && <p role="status">One moment…</p>}
-      {trouble && (
-        <p class="ask-trouble" role="alert">
-          {trouble}
-        </p>
-      )}
+      {trouble && <Wrong helper={helper} trouble={trouble} />}
     </div>
   );
 }

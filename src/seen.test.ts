@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { blocksOf } from './ask/helper.ts';
+import { blocksOf, inShort } from './ask/helper.ts';
 import { Bench } from './bench.ts';
 import { actsOn, screenOf, seenIn } from './seen.ts';
 
@@ -94,4 +94,11 @@ test('the project is there as its tree, with the id each is opened by', () => {
   const said = screenOf(on, about);
   assert.match(said, new RegExp(`- Add up with a loop \\(folder, id f-loop\\)\\n  - Lesson \\(lesson, id l-loop\\)\\n  - loop\\.s \\(assembly, id loop\\)\\n  - mine\\.s \\(assembly, id ${mine.id}\\), open`));
   assert.match(said, /The lesson beside it: Add up with a loop/);
+});
+
+test('what went wrong is said short, by whose it is, with its number', () => {
+  assert.equal(inShort({ code: 2002, says: 'long words' }), 'Service disconnected: error 2002');
+  assert.equal(inShort({ code: 3002, says: 'long words' }), 'No answer from the agent: error 3002');
+  assert.equal(inShort({ code: 3001, says: 'long words' }), 'Refused: error 3001');
+  assert.equal(inShort({ code: null, says: 'A name is needed.' }), 'A name is needed.');
 });

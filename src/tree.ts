@@ -4,9 +4,14 @@
 
 import type { Kept } from '../../moonglass/src/core/kept.ts';
 import type { Lab } from './labs.ts';
+import type { Lesson } from './lessons.ts';
+import { PARTS } from './engine/parts.ts';
 import { LABS } from './labs.ts';
 
-export type Kind = 'folder' | 'lesson' | 'assembly' | 'shader' | 'simulation' | 'conversation';
+export type Kind = 'folder' | 'lesson' | Code | 'simulation' | 'conversation';
+/** What is written and run. */
+export type Code = 'assembly' | 'shader' | 'recipe';
+export const CODES: readonly Code[] = ['assembly', 'shader', 'recipe'];
 export interface Component {
   id: string;
   kind: Kind;
@@ -25,19 +30,25 @@ export interface Taken {
 }
 
 const KEY = 'moonforge.tree';
-const KINDS: readonly Kind[] = ['folder', 'lesson', 'assembly', 'shader', 'simulation', 'conversation'];
-export const isCode = (one: Component | null | undefined): one is Component & { kind: 'assembly' | 'shader' } => one?.kind === 'assembly' || one?.kind === 'shader';
+const KINDS: readonly Kind[] = ['folder', 'lesson', ...CODES, 'simulation', 'conversation'];
+export const isCode = (one: Component | null | undefined): one is Component & { kind: Code } => (CODES as readonly (string | undefined)[]).includes(one?.kind);
+
+/** What a project begins with: the labs for somebody learning, parts of rocketfactory to try, or nothing but its conversation. */
+export type Begins = 'labs' | 'rocketfactory' | 'empty';
+const SETS: Readonly<Record<Begins, readonly Lab[]>> = { labs: LABS, rocketfactory: PARTS, empty: [] };
+const ALL: readonly Lab[] = [...LABS, ...PARTS];
 
 /** What a new file of each kind begins with, so that it runs at once. */
 const STARTS: Partial<Record<Kind, string>> = {
   assembly: `li   t0, 1         # put a number in a register\n`,
   shader: `vec3 colour(vec2 p) {\n  return vec3(p.x, p.y, 0.5);\n}\n`,
+  recipe: `raster.document.open-test-image width=1024 height=768 seed=7`,
 };
-const ENDS: Partial<Record<Kind, string>> = { assembly: '.s', shader: '.glsl' };
+const ENDS: Partial<Record<Kind, string>> = { assembly: '.s', shader: '.glsl', recipe: '.rf' };
 
 /** A project as it begins: a folder for each lab, and its conversation. A lab's code has the lab's own id. */
-const begins = (): Component[] => [
-  ...LABS.flatMap((lab): Component[] => [
+const begins = (of: Begins): Component[] => [
+  ...SETS[of].flatMap((lab): Component[] => [
     { id: `f-${lab.id}`, kind: 'folder', name: lab.title, in: null, lab: lab.id },
     { id: `l-${lab.id}`, kind: 'lesson', name: 'Lesson', in: `f-${lab.id}`, lab: lab.id },
     { id: lab.id, kind: lab.kind, name: `${lab.id}${ENDS[lab.kind]}`, in: `f-${lab.id}`, lab: lab.id },
@@ -45,7 +56,7 @@ const begins = (): Component[] => [
   { id: 'talk', kind: 'conversation', name: 'Conversation', in: null },
 ];
 
-function read(text: string | null): Component[] {
+function read(text: string | null, of: Begins): Component[] {
   try {
     const all = (JSON.parse(text ?? '') as Component[]).filter((one) => /^[a-z0-9-]{1,40}$/.test(one.id) && KINDS.includes(one.kind) && typeof one.name === 'string');
     const folders = new Set(all.filter((one) => one.kind === 'folder').map((one) => one.id));
@@ -54,7 +65,7 @@ function read(text: string | null): Component[] {
   } catch {
     /* nothing kept yet, or nothing that can be read */
   }
-  return begins();
+  return begins(of);
 }
 
 const fresh = (): string => Array.from(crypto.getRandomValues(new Uint8Array(10)), (one) => (one % 36).toString(36)).join('');
@@ -64,9 +75,9 @@ export class Tree {
   private readonly kept: Kept;
   private readonly heard = new Set<() => void>();
 
-  constructor(kept: Kept) {
+  constructor(kept: Kept, of: Begins = 'labs') {
     this.kept = kept;
-    this.now = read(kept.read(KEY));
+    this.now = read(kept.read(KEY), of);
   }
 
   listen = (heard: () => void): (() => void) => {
@@ -90,7 +101,7 @@ export class Tree {
 
   /** The lab something is of: its own, or that of the folder it stands in, however deep. */
   labOf(one: Component | null): Lab | null {
-    for (let at = one; at; at = this.get(at.in)) if (at.lab) return LABS.find((lab) => lab.id === at.lab) ?? null;
+    for (let at = one; at; at = this.get(at.in)) if (at.lab) return ALL.find((lab) => lab.id === at.lab) ?? null;
     return null;
   }
   /** The first of these kinds beside something, in the folder it stands in. */
@@ -101,8 +112,11 @@ export class Tree {
   /** What it came with: the lab's code for the lab's own file, a first line for any other. */
   came(id: string): string {
     const one = this.get(id);
-    return LABS.find((lab) => lab.id === id)?.start ?? (one && STARTS[one.kind]) ?? '';
+    if (one?.kind === 'lesson') return ALL.find((lab) => lab.id === one.lab)?.lesson ?? '';
+    return ALL.find((lab) => lab.id === id)?.start ?? (one && STARTS[one.kind]) ?? '';
   }
+  /** The first lines a new file of a kind runs with. */
+  begins = (kind: Kind): string => STARTS[kind] ?? '';
   write(id: string, text: string): void {
     this.kept.write(`moonforge.code.${id}`, text);
   }
@@ -122,12 +136,22 @@ export class Tree {
   /** Adds one, in a folder or at the top, and answers it. A file's name is given its ending where it has none. */
   add(kind: Kind, name: string, into: string | null, more: { from?: string; text?: string } = {}): Component {
     const end = ENDS[kind] ?? '';
-    const whole = name.trim() || { folder: 'Folder', assembly: 'program', shader: 'picture' }[kind as string] || kind;
+    const whole = name.trim() || { folder: 'Folder', assembly: 'program', shader: 'picture', recipe: 'recipe' }[kind as string] || kind;
     const made: Component = { id: fresh(), kind, name: this.free(whole.toLowerCase().endsWith(end) ? whole : whole + end, into), in: into, ...(more.from ? { from: more.from } : {}) };
     if (more.text !== undefined) this.write(made.id, more.text);
     this.become([...this.now, made]);
     return made;
   }
+  /** A lesson as a folder of its own, with the files it begins with beside it. What is to be opened of it is answered. */
+  addLesson({ title, text, files }: Lesson, from?: string): Component {
+    const folder = this.add('folder', title, null, from ? { from } : {});
+    const lesson = this.add('lesson', 'Lesson', folder.id, { text });
+    const made = files.map((one) => this.add(one.kind, '', folder.id, { text: one.text }));
+    return made[0] ?? lesson;
+  }
+  /** What a lesson is called: its folder, or itself where it stands in none. */
+  titleOf = (lesson: Component): string => this.get(lesson.in)?.name ?? lesson.name;
+
   rename(id: string, name: string): void {
     this.become(this.now.map((one) => (one.id === id ? { ...one, name: name.trim() } : one)));
   }

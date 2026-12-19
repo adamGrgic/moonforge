@@ -35,10 +35,16 @@ export interface AssemblyLab extends Common {
 
 export interface ShaderLab extends Common {
   kind: 'shader';
-  check(dots: Dots): Answer;
+  /** None where there is nothing to get right. */
+  check?(dots: Dots): Answer;
 }
 
-export type Lab = AssemblyLab | ShaderLab;
+/** Steps of rocketfactory's engine, to be changed and looked at: there is no one answer. */
+export interface RecipeLab extends Common {
+  kind: 'recipe';
+}
+
+export type Lab = AssemblyLab | ShaderLab | RecipeLab;
 
 const register = (end: Machine, name: string) => end.registers[(REGISTERS as readonly string[]).indexOf(name)]!;
 
@@ -113,7 +119,7 @@ Step through it and watch \`t0\` move along the memory.
   },
 };
 
-const dots: ShaderLab = {
+const dots: ShaderLab & { check: NonNullable<ShaderLab['check']> } = {
   kind: 'shader',
   id: 'dots',
   title: 'A picture from a few lines',

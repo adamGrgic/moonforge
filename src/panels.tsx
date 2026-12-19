@@ -1,21 +1,40 @@
 // The panels: each reads the bench, is drawn again as it changes (`useHeard`), and asks for every change through it.
 
+import { useState } from 'preact/hooks';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
-import { CodeView, FigureTable, Plot, Prose, TransportBar, useHeard } from '../../moonglass/src/preact/index.ts';
+import { CodeView, FigureTable, MarkdownEditor, Plot, Prose, TransportBar, useHeard } from '../../moonglass/src/preact/index.ts';
 import type { Bench } from './bench.ts';
+import type { Code } from './tree.ts';
 import { explained, MEMORY_FROM, MEMORY_SIZE, REGISTERS, wordAt } from './riscv.ts';
 
 export function Lesson({ app, bench }: { app: MoonGlass; bench: Bench }) {
   useHeard(bench.listen);
   const { answer, lessons, lesson } = bench;
   const lab = bench.tree.labOf(lesson);
-  if (!lesson || !lab) return <p class="mf-none">No lesson goes with this file. Put it in a lab's folder, and that one's lesson stands here.</p>;
+  const [writing, setWriting] = useState<string | null>(null);
+  if (!lesson && !bench.code)
+    return (
+      <div class="mf-empty">
+        <h2>Nothing here yet</h2>
+        <p>Begin with one of these, or ask for a lesson: “Teach me how a loop works”.</p>
+        <div class="ask-row">
+          {([['new.lesson', 'A lesson'], ['new.assembly', 'Assembly'], ['new.shader', 'A shader'], ['new.recipe', 'A recipe']] as const).map(([id, label]) => (
+            <button key={id} type="button" class="mg-control mg-button" onClick={() => app.run(id)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  if (!lesson) return <p class="mf-none">No lesson goes with this file. Add one under Projects, by New, or ask for one: “Teach me how a loop works”.</p>;
+  const text = bench.codeOf(lesson.id);
+  const edits = writing === lesson.id || !text;
   const at = lessons.findIndex((one) => one.id === lesson.id);
   return (
     <div class="mf-lesson" key={lesson.id}>
       <div class="mf-which">
         <span>
-          Lab {at + 1} of {lessons.length}
+          Lesson {at + 1} of {lessons.length}
         </span>
         <button type="button" class="mg-control mg-button ghost" disabled={at === 0} onClick={() => app.run('lab.back')}>
           Back
@@ -23,12 +42,17 @@ export function Lesson({ app, bench }: { app: MoonGlass; bench: Bench }) {
         <button type="button" class="mg-control mg-button ghost" disabled={at === lessons.length - 1} onClick={() => app.run('lab.next')}>
           Next
         </button>
+        <button type="button" class="mg-control mg-button ghost" aria-pressed={edits} disabled={!text} onClick={() => setWriting(edits ? null : lesson.id)}>
+          {edits ? 'Done' : 'Edit'}
+        </button>
       </div>
-      <h2>{lab.title}</h2>
-      <Prose source={lab.lesson} look="article" />
-      <button type="button" class="mg-control mg-button mf-check" onClick={() => app.run('lab.check')}>
-        Check my answer
-      </button>
+      <h2>{bench.tree.titleOf(lesson)}</h2>
+      {edits ? <MarkdownEditor label="The lesson" value={text} onChange={(said) => (setWriting(lesson.id), bench.write(lesson.id, said))} groups={[]} kinds={[]} placeholder="What is it, why is it so, and what is there to try?" /> : <Prose source={text} look="article" />}
+      {!edits && lab && 'check' in lab && (
+        <button type="button" class="mg-control mg-button mf-check" onClick={() => app.run('lab.check')}>
+          Check my answer
+        </button>
+      )}
       <p class="mf-answer" role="status" data-right={answer ? String(answer.right) : undefined}>
         {answer && (
           <>
@@ -41,7 +65,7 @@ export function Lesson({ app, bench }: { app: MoonGlass; bench: Bench }) {
 }
 
 /** The words of whoever points at a line, over the code and in the colour of its mark. */
-function Pointed({ bench, in: kind }: { bench: Bench; in: 'assembly' | 'shader' }) {
+export function Pointed({ bench, in: kind }: { bench: Bench; in: Code }) {
   const { pointed, code } = bench;
   return pointed && code?.kind === kind && pointed.says ? (
     <p class="mf-pointed" role="status">

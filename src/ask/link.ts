@@ -3,20 +3,24 @@
 
 import type { Kept } from '../../../moonglass/src/core/kept.ts';
 
+/** The server did not answer, or not in its own words: the one number the page itself gives. */
+const UNANSWERED = 1001;
+
 export class Refused extends Error {
-  readonly status: number;
-  constructor(status: number, says: string) {
+  /** Its number, which docs/errors.md says the meaning of. */
+  readonly code: number;
+  constructor(code: number, says: string) {
     super(says);
-    this.status = status;
+    this.code = code;
   }
 }
 
 /** One request: what is said is words, or JSON where it is not. */
 export async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   const answer = await fetch(`/api${path}`, { method, credentials: 'same-origin', body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body) }).catch(() => null);
-  if (!answer) throw new Refused(0, 'The app’s server does not answer. Open the app again.');
-  const said = (await answer.json().catch(() => null)) as ({ says?: string } & T) | null;
-  if (!answer.ok || said === null) throw new Refused(answer.status, said?.says ?? `It was refused (${answer.status}).`);
+  if (!answer) throw new Refused(UNANSWERED, 'The app’s server does not answer. It may be starting again; if this stays, open the app again.');
+  const said = (await answer.json().catch(() => null)) as ({ says?: string; code?: number } & T) | null;
+  if (!answer.ok || said === null) throw new Refused(said?.code ?? UNANSWERED, said?.says ?? `It was refused (${answer.status}).`);
   return said;
 }
 
@@ -77,7 +81,7 @@ type Happened =
   | { kind: 'act'; given: Record<string, unknown> }
   | { kind: 'doing'; text: string }
   | { kind: 'planned'; tasks: { words: string; state: string }[] }
-  | { kind: 'over'; ok: boolean; says: string | null };
+  | { kind: 'over'; ok: boolean; says: string | null; code?: number };
 
 export interface Said {
   id: string;
@@ -85,7 +89,7 @@ export interface Said {
   name: string;
   text: string;
   at: number;
-  pages: { id: string; name: string }[];
+  pages: { id: string; name: string; lesson?: boolean }[];
 }
 
 /** Follows what happens; `again` where some of it may have been missed. */

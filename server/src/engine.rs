@@ -6,11 +6,13 @@ use std::net::{Ipv4Addr, TcpListener};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
 use crate::client::{self, Refused};
+use crate::code::Code;
 
 const STARTS_WITHIN: Duration = Duration::from_secs(30);
 
@@ -29,15 +31,25 @@ pub struct Engine {
     /// Said to it as it starts, after its own: a program of the person's own for the agent, for one.
     more: Vec<String>,
     up: Mutex<Option<(Way, Option<Child>)>>,
+    /// Told to stop: whoever still asks for it as the app ends does not start it again.
+    over: AtomicBool,
 }
 
 fn broke(says: impl std::fmt::Display) -> Refused {
-    Refused { status: 0, says: format!("The part that runs the agent could not be started: {says}") }
+    Refused::new(Code::DidNotStart, format!("The Mythwright that runs the agent could not be started: {says}"))
 }
 
 impl Engine {
     pub fn new(program: PathBuf, folder: PathBuf, id: &str, scopes: &[String], more: Vec<String>) -> Self {
-        Self { program, folder, id: id.into(), scopes: scopes.to_vec(), more, up: Mutex::new(None) }
+        Self {
+            program,
+            folder,
+            id: id.into(),
+            scopes: scopes.to_vec(),
+            more,
+            up: Mutex::new(None),
+            over: AtomicBool::new(false),
+        }
     }
 
     /// Whether it was ever wanted here: then an agent may be waiting in it.
@@ -48,6 +60,9 @@ impl Engine {
     /// The way to it, started where it is not running.
     pub fn up(&self) -> Result<Way, Refused> {
         let mut up = self.up.lock().expect("engine lock");
+        if self.over.load(Ordering::SeqCst) {
+            return Err(Refused::new(Code::StartingAgain, "The app is starting again. One moment."));
+        }
         if let Some((way, child)) = up.as_mut() {
             if child.as_mut().is_none_or(|one| matches!(one.try_wait(), Ok(None)))
                 && client::json(way.port, &way.token, "GET", "/api/me", None).is_ok()
@@ -99,10 +114,13 @@ impl Engine {
 
     fn start(&self) -> Result<(u16, Option<Child>), Refused> {
         if !self.program.is_file() {
-            return Err(broke(format!(
-                "there is no Mythwright at {}. Install it, or say where it is with --engine.",
-                self.program.display()
-            )));
+            return Err(Refused::new(
+                Code::NoMythwright,
+                format!(
+                    "There is no Mythwright at {}. Install it, or say where it is with --engine.",
+                    self.program.display()
+                ),
+            ));
         }
         fs::create_dir_all(self.folder.join("settings")).map_err(broke)?;
         let port = self.port().map_err(broke)?;
@@ -135,7 +153,10 @@ impl Engine {
             if began.elapsed() > STARTS_WITHIN {
                 let _ = child.kill();
                 let _ = child.wait();
-                return Err(broke("it took too long"));
+                return Err(Refused::new(
+                    Code::TookTooLong,
+                    "The Mythwright that runs the agent took too long to start.",
+                ));
             }
             std::thread::sleep(Duration::from_millis(15));
         }
@@ -150,7 +171,7 @@ impl Engine {
         if let Some(token) = kept.split_once('\n').filter(|(_, had)| *had == may).map(|(token, _)| token) {
             match client::json(port, token, "GET", "/api/me", None) {
                 Ok(_) => return Ok(token.into()),
-                Err(refused) if refused.status == 401 || refused.status == 403 => {}
+                Err(refused) if refused.code == Code::KeyRefused => {}
                 Err(refused) => return Err(refused),
             }
         }
@@ -191,6 +212,7 @@ impl Engine {
     }
 
     pub fn stop(&self) {
+        self.over.store(true, Ordering::SeqCst);
         let Some((way, child)) = self.up.lock().expect("engine lock").take() else { return };
         let _ = self
             .as_owner(way.port, |owner| client::json(way.port, owner, "POST", "/api/system/stop", Some(&json!({}))));

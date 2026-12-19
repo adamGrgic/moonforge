@@ -24,8 +24,8 @@ test('a lab as it comes is not answered yet, and its answer is right', () => {
 
 test('the sun on the right is the answer, in the middle and on the left is not', () => {
   const picture = (x: number, y: number) => ({ size: 64, bright: Float32Array.from({ length: 4096 }, (_, at) => (Math.hypot(((at % 64) + 0.5) / 32 - 1 - x, 1 - (Math.floor(at / 64) + 0.5) / 32 - y) < 0.4 ? 0.7 : 0.1)) });
-  assert.deepEqual([picture(0.5, 0), picture(0, 0), picture(-0.5, 0), picture(0.5, 0.5)].map((one) => dots.check(one).right), [true, false, false, false]);
-  assert.equal(dots.check({ size: 64, bright: new Float32Array(4096) }).right, false);
+  assert.deepEqual([picture(0.5, 0), picture(0, 0), picture(-0.5, 0), picture(0.5, 0.5)].map((one) => dots.check!(one).right), [true, false, false, false]);
+  assert.equal(dots.check!({ size: 64, bright: new Float32Array(4096) }).right, false);
 });
 
 test('the code is there the next time, and as it came when that is asked', () => {
@@ -38,9 +38,8 @@ test('the code is there the next time, and as it came when that is asked', () =>
 });
 
 test('it goes on and back a step, never past either end', () => {
-  const { transport, ...bench } = new Bench(store());
   const run = new Bench(store());
-  assert.equal(bench.at, 0);
+  assert.equal(run.at, 0);
   run.transport.back!();
   assert.equal(run.at, 0);
   run.transport.timeline!.seek(99, true);
@@ -49,7 +48,7 @@ test('it goes on and back a step, never past either end', () => {
   assert.equal(run.at, 17);
   run.transport.back!();
   assert.equal(run.at, 16);
-  assert.equal(transport.playing(), false);
+  assert.equal(run.transport.playing(), false);
 });
 
 test('a program with a mistake has nothing to run, and the last lab is open the next time', () => {

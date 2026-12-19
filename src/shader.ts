@@ -3,7 +3,7 @@
 
 import type { CodeProblem } from '../../moonglass/src/core/code.ts';
 import { gpuSurface, shader } from '../../moonglass/src/gpu/index.ts';
-import type { Device, GpuHandle, Shader } from '../../moonglass/src/gpu/index.ts';
+import type { Device, GpuHandle, Shader, Texture } from '../../moonglass/src/gpu/index.ts';
 import type { FrameScheduler } from '../../moonglass/src/core/frames.ts';
 import type { Dots } from './labs.ts';
 
@@ -12,6 +12,22 @@ precision highp float;
 in vec2 uv;
 out vec4 mfOut;
 layout(std140) uniform U { float time; float mfAspect; float size; float glow; };
+uniform sampler2D input0;
+vec2 mfHalf() { return vec2(max(mfAspect, 1.0), 1.0 / min(mfAspect, 1.0)); }
+// The engine's picture lies whole in the middle, as large as there is room for.
+vec2 mfLies() {
+  vec2 of = vec2(textureSize(input0, 0));
+  vec2 one = of / min(of.x, of.y);
+  vec2 room = mfHalf() / one;
+  return one * min(room.x, room.y);
+}
+vec3 picture(vec2 p) {
+  vec2 at = p / mfLies();
+  if (max(abs(at.x), abs(at.y)) > 1.0) return vec3(0.0);
+  vec4 of = textureLod(input0, vec2(at.x, -at.y) * 0.5 + 0.5, 0.0);
+  return of.rgb * of.a;
+}
+#define pixel (2.0 * mfLies().y / float(textureSize(input0, 0).y))
 #line 1
 `;
 const AFTER = `
@@ -22,7 +38,7 @@ void main() {
 }`;
 
 let made = 0;
-export const shaderOf = (code: string): Shader => shader({ name: `yours ${(made += 1)}`, inputs: 0, uniforms: 4, glsl: BEFORE + code + AFTER });
+export const shaderOf = (code: string): Shader => shader({ name: `yours ${(made += 1)}`, inputs: 1, uniforms: 4, glsl: BEFORE + code + AFTER });
 
 /** What the compiler said, as mistakes on the learner's own lines. */
 export function mistakes(said: string, code: string): CodeProblem[] {
@@ -64,6 +80,9 @@ export class Picture {
   private time = 0;
   private device: Device | null = null;
   private handle: GpuHandle | null = null;
+  /** What `picture` reads: a black dot where there is nothing. */
+  private read: ImageData | null = null;
+  private texture: Texture | null = null;
   private readonly told: (problems: CodeProblem[]) => void;
   private readonly light: () => Light;
   private code: string;
@@ -92,6 +111,13 @@ export class Picture {
     }
   }
 
+  /** The picture a shader may read, as the engine made it. */
+  reads(one: { width: number; height: number; data: ArrayBuffer } | null): void {
+    this.read = one ? new ImageData(new Uint8ClampedArray(one.data), one.width, one.height) : null;
+    if (this.read) this.texture?.update(this.read);
+    this.again();
+  }
+
   again(): void {
     this.handle?.invalidate();
   }
@@ -103,7 +129,7 @@ export class Picture {
     const size = 64;
     const target = device.target(size, size);
     try {
-      device.pass(good, { into: target, uniforms: [0, 1, 0.4, 0] });
+      device.pass(good, { into: target, inputs: [this.texture!], uniforms: [0, 1, 0.4, 0] });
       const { data } = await device.read(target);
       return { size, bright: Float32Array.from({ length: size * size }, (_, at) => (data[at * 4]! + data[at * 4 + 1]! + data[at * 4 + 2]!) / 765) };
     } finally {
@@ -127,13 +153,14 @@ export class Picture {
         build: async (device) => {
           this.device = device;
           this.good = null;
+          this.texture = device.texture(this.read ?? new ImageData(1, 1));
           await this.write(this.code);
           return {
             draw: (width, height, _tier, dt) => {
               if (!this.good) return;
               const { size, glow, moving } = this.light();
               if (moving) this.time += dt;
-              device.pass(this.good, { into: 'screen', uniforms: [this.time, width / height, size, glow] });
+              device.pass(this.good, { into: 'screen', inputs: [this.texture!], uniforms: [this.time, width / height, size, glow] });
             },
           };
         },

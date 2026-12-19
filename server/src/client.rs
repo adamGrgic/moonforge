@@ -6,16 +6,26 @@ use std::time::Duration;
 
 use serde_json::Value;
 
+use crate::code::Code;
+
 /// A refusal of its, in its own words, or that it did not answer.
 #[derive(Debug, Clone)]
 pub struct Refused {
+    pub code: Code,
+    /// What it answered with, where it answered.
     pub status: u16,
     pub says: String,
 }
 
+impl Refused {
+    pub fn new(code: Code, says: impl Into<String>) -> Self {
+        Self { code, status: 0, says: says.into() }
+    }
+}
+
 impl From<io::Error> for Refused {
     fn from(error: io::Error) -> Self {
-        Self { status: 0, says: format!("Mythwright did not answer ({error}).") }
+        Self::new(Code::DoesNotAnswer, format!("Mythwright did not answer ({error})."))
     }
 }
 
@@ -110,11 +120,14 @@ fn whole(port: u16, who: &Who, method: &str, path: &str, body: Option<&Value>) -
     if (200..300).contains(&head.status) {
         return Ok(said);
     }
-    let says =
-        serde_json::from_str::<Value>(&said).ok().and_then(|one| one["error"]["message"].as_str().map(str::to_string));
+    let error = serde_json::from_str::<Value>(&said).map(|mut one| one["error"].take()).unwrap_or_default();
+    let kind = error["kind"].as_str().map(|kind| format!(" ({kind})")).unwrap_or_default();
     Err(Refused {
+        code: if head.status == 401 || head.status == 403 { Code::KeyRefused } else { Code::ItRefused },
         status: head.status,
-        says: says.unwrap_or_else(|| format!("Mythwright refused it ({}).", head.status)),
+        says: error["message"]
+            .as_str()
+            .map_or_else(|| format!("Mythwright refused it ({}).", head.status), |says| format!("{says}{kind}")),
     })
 }
 
@@ -123,14 +136,14 @@ pub fn json(port: u16, token: &str, method: &str, path: &str, body: Option<&Valu
     if said.is_empty() {
         return Ok(Value::Null);
     }
-    serde_json::from_str(&said).map_err(|_| Refused { status: 0, says: "What answered is not Mythwright.".into() })
+    serde_json::from_str(&said).map_err(|_| Refused::new(Code::NotUnderstood, "What answered is not Mythwright."))
 }
 
 /// Asks this app's own server, as whoever can read its folder.
 pub fn proved(port: u16, secret: &str, path: &str, body: &Value) -> Result<Value, Refused> {
     let said = whole(port, &Who::Secret(secret), "POST", path, Some(body))?;
     serde_json::from_str(&said)
-        .map_err(|_| Refused { status: 0, says: "What answered is not this app's server.".into() })
+        .map_err(|_| Refused::new(Code::NotUnderstood, "What answered is not this app's server."))
 }
 
 /// Follows its events, each handed on as it comes, until the stream ends. It says something now and then even when nothing
