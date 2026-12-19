@@ -40,8 +40,11 @@ if [ -n "$menu" ]; then
   "$here/moonforge" build
   # One that is open goes on as it was; the next one opened is the new one.
   "$here/moonforge" stop >/dev/null 2>&1 || true
-  # Started with no console of its own: 0 is a window nobody sees.
-  printf 'CreateObject("WScript.Shell").Run "wsl.exe -d %s --exec /bin/sh ""%s/moonforge"" window", 0, False\r\n' "$WSL_DISTRO_NAME" "$here" >"$to/Moonforge.vbs"
+  # Started with no console of its own (0 is a window nobody sees), and held until the window closes. What goes wrong is said.
+  {
+    printf 'code = CreateObject("WScript.Shell").Run("wsl.exe -d %s --exec /bin/sh ""%s/moonforge"" window", 0, True)\r\n' "$WSL_DISTRO_NAME" "$here"
+    printf 'If code <> 0 Then MsgBox "Moonforge could not open (" & code & "). In a Linux terminal, this says why:" & vbCrLf & vbCrLf & "%s/moonforge window", 48, "Moonforge"\r\n' "$here"
+  } >"$to/Moonforge.vbs"
   MOONFORGE=$(wslpath -w "$to") WSLENV="MOONFORGE${WSLENV:+:$WSLENV}" powershell.exe -NoProfile -NonInteractive -Command '
     $at = $env:MOONFORGE
     $link = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath("Programs")) "Moonforge.lnk"))

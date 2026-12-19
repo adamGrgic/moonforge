@@ -2,7 +2,7 @@
 # Moonforge from a checkout: its page, its own server (server/, Rust), and an agent beside you where you ask for one.
 #
 #   ./moonforge open     start it where it is not running, and print a link that opens it (once, within two minutes)
-#   ./moonforge window   in its own window on Windows, as desktop/windows.sh last built it: nothing is built as it opens
+#   ./moonforge window   in its own window on Windows, as desktop/windows.sh last built it; ends as the window closes
 #   ./moonforge stop     stop it, and the Mythwright that runs its agent; what you made and what was said stay
 #
 # Everything of it is in one folder, MOONFORGE_DATA. An agent takes an installed Mythwright's program, or the one MOONFORGE_ENGINE
@@ -47,10 +47,19 @@ case ${1:-} in
     local=$(cd /mnt/c && cmd.exe /c 'echo %LOCALAPPDATA%' 2>/dev/null | tr -d '\r')
     window=$(wslpath "$local")/Programs/Moonforge
     [ -f "$window/Moonforge.exe" ] || { echo "moonforge: the window is not on this Windows yet: desktop/windows.sh puts it there." >&2; exit 1; }
-    link=$("$server" open --data "$data")
+    # Windows reaches a new address here only a moment after it is there: asked from its side until it answers.
+    tries=0
+    until (cd /mnt/c && curl.exe -s -o NUL --max-time 2 "http://127.0.0.1:$(cat "$data/port")/") 2>/dev/null; do
+      tries=$((tries + 1))
+      [ $tries -lt 100 ] || { echo "moonforge: Windows does not reach its server at 127.0.0.1:$(cat "$data/port")." >&2; exit 1; }
+      sleep 0.1
+    done
+    id=moonforge
+    [ -z "${MOONFORGE_PROBE:-}" ] || id=moonforge-probe
+    set -- --url "$("$server" open --data "$data")" --id $id --title Moonforge --icon "$(wslpath -w "$window/icon.png")" ${MOONFORGE_PROBE:+--probe}
     cd "$window"
-    if [ -n "${MOONFORGE_PROBE:-}" ]; then exec ./Moonforge.exe --url "$link" --id moonforge-probe --probe; fi
-    setsid nohup ./Moonforge.exe --url "$link" --id moonforge --title Moonforge --icon "$(wslpath -w "$window/icon.png")" >/dev/null 2>&1 </dev/null &
+    # Held until the window closes: Windows ends a program whose starter here has gone before it is up.
+    exec ./Moonforge.exe "$@" >"$data/window.log" 2>&1
     ;;
   stop) "$server" stop --data "$data" ;;
   *) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
