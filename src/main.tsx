@@ -2,7 +2,7 @@
 //
 //   info.ts    its panels and how they lie       labs.ts    the labs: lesson, code, and what an answer is
 //   bench.ts   what it holds and may do          riscv.ts   the simulated processor and its assembler
-//   panels.tsx what each panel draws             shader.ts  the live shader       water.ts  the sky behind it all
+//   panels.tsx what each panel draws             shader.ts  the live shader       skies.ts  what is behind it all
 // This file puts them together: the panels, every command with its key, the menus, and the look.
 
 import type { ComponentType } from 'preact';
@@ -19,7 +19,7 @@ import { LABS } from './labs.ts';
 import type { Lab } from './labs.ts';
 import { AssemblyCode, Lesson, OverTime, Registers, ShaderCode } from './panels.tsx';
 import { Picture } from './shader.ts';
-import { water } from './water.ts';
+import { SKIES, skyOf, skyScene } from './skies.ts';
 
 const kept = keptStore();
 const bench = new Bench(kept);
@@ -29,6 +29,9 @@ const sliders = controls('Sliders', (ui) => {
   ui.slider('glow', 0, 1, { init: 0.6, step: 0.01 });
   ui.toggle('time goes on', true);
 });
+let sky = skyOf(kept.read('moonforge.sky'));
+/** Told once the backdrop is there: wears the sky chosen. */
+let wear = () => {};
 const slid = <T,>(label: string, usual: T): T => sliders.state.get(label, usual);
 
 const app: Template = {
@@ -100,11 +103,21 @@ const app: Template = {
     app.commands.add({ id: 'transport.start', name: 'Back to the start', run: () => bench.transport.timeline!.seek(0, true) });
     bind({ 'mod+enter': 'lab.check', 'alt+n': 'lab.next', 'alt+b': 'lab.back', 'alt+shift+r': 'lab.fresh', 'alt+p': 'transport.play', 'alt+.': 'transport.step', 'alt+,': 'transport.back', 'alt+home': 'transport.start', 'alt+=': 'transport.faster', 'alt+-': 'transport.slower' });
     requestAnimationFrame(() => show(bench.lab));
+    const choose = (id: typeof sky) => {
+      sky = id;
+      kept.write('moonforge.sky', id);
+      wear();
+      say(SKIES.find((one) => one.id === id)!.name);
+    };
+    for (const { id, name } of SKIES) app.commands.add({ id: `sky.${id}`, name, run: () => choose(id), checked: () => sky === id, paletteOnly: true });
+    app.commands.add({ id: 'sky.next', name: 'Next background', run: () => choose(SKIES[(SKIES.findIndex((one) => one.id === sky) + 1) % SKIES.length]!.id) });
+    bind({ 'alt+k': 'sky.next' });
     if (!kept.lasting) say('What you write here is gone when the page is closed.');
     return {
       menus: [
         { name: 'Labs', items: [...LABS.map((lab) => `lab.${lab.id}`), '-', 'lab.check', 'lab.fresh'] },
         { name: 'Run', items: ['transport.play', 'transport.step', 'transport.back', 'transport.start', '-', 'transport.faster', 'transport.slower'] },
+        { name: 'View', items: ['sky.next', ...SKIES.map((one) => `sky.${one.id}`)] },
       ],
     };
   },
@@ -113,8 +126,17 @@ const app: Template = {
 const { app: running } = mountTemplate(app, document.getElementById('root')!);
 (window as unknown as { app: typeof running }).app = running; // for the look: it asks which commands no key reaches
 
-// The sky in the water, by day in the light look and by night in the dark one.
+// The sky, by day in the light look and by night in the dark one.
 const html = document.documentElement;
-const scene = () => water({ day: html.hasAttribute('data-light') });
+/** Whatever may have words or lines of its own over the sky. */
+const WORDS = '.mf-lesson > *, .mf-see tr, .mf-says, .mf-none, .mg-code-text, .mg-transport, .mg-plot, .mg-control, .mg-tab, .tpl .mg-menu, .mg-surface canvas';
+const words = () => [...document.querySelectorAll(WORDS)].filter((one) => one.checkVisibility()).map((one) => {
+  // A line of code is as wide as its panel; its words are not.
+  const range = document.createRange();
+  range.selectNodeContents(one);
+  return one.matches('.mg-code-text') ? range.getBoundingClientRect() : one.getBoundingClientRect();
+});
+const scene = () => skyScene({ sky, day: html.hasAttribute('data-light'), words });
 const backdrop = mountBackdrop({ scene: scene(), frames: running.frames, ask: { force: 'webgl2' }, inspect: false });
-new MutationObserver(() => backdrop.scene(scene())).observe(html, { attributeFilter: ['data-light', 'data-theme'] });
+wear = () => backdrop.scene(scene());
+new MutationObserver(wear).observe(html, { attributeFilter: ['data-light', 'data-theme'] });

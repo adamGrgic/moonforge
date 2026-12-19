@@ -8,7 +8,7 @@ ordinary code.
 **This is the first drawing.** On the branch `prototype` there is a first look that runs: three labs, a simulated processor
 and a live shader.
 
-![The prototype: the assembly lab over a sky seen in still water](docs/pictures/prototype.png)
+![The prototype: the assembly lab under a moon over still water](docs/pictures/prototype.png)
 
 With moonglass beside this folder and its `npm ci` done:
 

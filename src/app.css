@@ -1,9 +1,12 @@
 /* The frame's styles and every look first, then Moonforge's own: nearly nothing. The sky in the water is the ground, one thin
-   veil over it makes words easy to read, and there are no frames: what belongs together stands together. */
+   veil over it makes words easy to read, and a hairline is all that stands round a group of panels. */
 @import '../../moonglass/src/templates/templates.css';
 
 :root:root:root {
-  --mg-dock-rim: 0px;
+  --mg-dock-rim: 1px;
+  --mg-radius: 2px;
+  --mf-rim: rgba(170, 182, 200, 0.2);
+  --mf-rim-here: rgba(170, 182, 200, 0.36);
   --mg-line: rgba(220, 232, 255, 0.07);
   --mg-line-strong: rgba(220, 232, 255, 0.16);
   --mg-bg: #080d16;
@@ -49,6 +52,8 @@
   --mg-accent-2: #8a4a3a;
   --mg-accent-ink: #ffffff;
   --mf-veil: rgba(250, 252, 254, 0.42);
+  --mf-rim: rgba(70, 86, 108, 0.22);
+  --mf-rim-here: rgba(70, 86, 108, 0.42);
   --mg-control-bg: rgba(20, 40, 70, 0.07);
   --mg-go: #0a6038;
   --mg-error: #a3242c;
@@ -68,6 +73,15 @@ html {
 /* One veil for the whole window, and no panel with a ground of its own. */
 .tpl {
   background: var(--mf-veil);
+}
+
+/* A hairline round each group of panels, a little clearer round the one with the keyboard. */
+.mg-workbench .mg-group {
+  border-color: var(--mf-rim);
+}
+
+.mg-workbench .mg-group:focus-within {
+  border-color: var(--mf-rim-here);
 }
 
 /* A picture stands a little in from what is round it. Its corner is also what keeps the sky whole: for a square one the browser
