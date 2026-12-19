@@ -5,3 +5,4 @@
 | [0001](0001-labs-and-runners.md) | Labs and runners, and no tool named in the core | accepted | 2026-12-19 |
 | [0002](0002-the-newest-of-the-three-it-stands-on.md) | Lean on the three it stands on, at their newest | accepted | 2026-12-19 |
 | [0003](0003-a-simulated-risc-v-processor-first.md) | A simulated RISC-V processor first | accepted | 2026-12-19 |
+| [0004](0004-a-server-of-the-apps-own.md) | A server of the app's own, with Mythwright beside it for the agent | accepted | 2026-12-19 |

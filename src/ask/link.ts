@@ -1,5 +1,7 @@
-// The way to the Mythwright an app is served by: its API with the page's own key, a link that signs the page in once, and its
-// stream of events. Nothing here knows which app it is in.
+// The page's way to the app's own server, and to nothing else: let in by a link that works once, after which a cookie the page
+// itself cannot read says who it is.
+
+import type { Kept } from '../../../moonglass/src/core/kept.ts';
 
 export class Refused extends Error {
   readonly status: number;
@@ -9,97 +11,88 @@ export class Refused extends Error {
   }
 }
 
-const KEY = 'page-key';
-const SHOWS = 'page-shows';
-const held = (name: string): string | null => {
-  try {
-    return localStorage.getItem(name);
-  } catch {
-    return null;
-  }
-};
-const hold = (name: string, value: string | undefined): void => {
-  try {
-    if (value) localStorage.setItem(name, value);
-  } catch {
-    /* kept nowhere: the page is signed in again when it is opened again */
-  }
-};
-
+/** One request: what is said is words, or JSON where it is not. */
 export async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const key = held(KEY);
-  const answer = await fetch(`/api${path}`, {
-    method,
-    credentials: 'same-origin',
-    headers: { ...(key ? { 'x-page-key': key } : {}), ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  }).catch(() => null);
-  if (!answer) throw new Refused(0, 'Mythwright is not answering. Is it still running?');
-  const text = await answer.text();
-  let said: unknown = null;
-  try {
-    said = text ? JSON.parse(text) : null;
-  } catch {
-    throw new Refused(answer.status, 'What answered is not Mythwright.');
-  }
-  if (!answer.ok) throw new Refused(answer.status, (said as { error?: { message?: string } } | null)?.error?.message ?? `It was refused (${answer.status}).`);
-  return said as T;
+  const answer = await fetch(`/api${path}`, { method, credentials: 'same-origin', body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body) }).catch(() => null);
+  if (!answer) throw new Refused(0, 'The app’s server does not answer. Open the app again.');
+  const said = (await answer.json().catch(() => null)) as ({ says?: string } & T) | null;
+  if (!answer.ok || said === null) throw new Refused(answer.status, said?.says ?? `It was refused (${answer.status}).`);
+  return said;
 }
 
-/** A page somebody attached, as its HTML: shown in a frame of no origin, which has no sign-in of its own to fetch it with. */
-export async function pageOf(attachment: string): Promise<string | null> {
-  const key = held(KEY);
-  const answer = await fetch(`/api/attachments/${attachment}/view`, { credentials: 'same-origin', headers: key ? { 'x-page-key': key } : {} }).catch(() => null);
-  return answer?.ok ? answer.text() : null;
+/** `none`: the page is only files, with no server of the app's. `out`: there is one, and it does not know this page. */
+export interface Arrived {
+  how: 'none' | 'out' | 'in';
+  /** Whether an agent was here before, and may be waiting. */
+  agent: boolean;
+  kept: Kept | null;
 }
 
-/** An address the browser fetches by itself (the events), which cannot carry the page's key. */
-const shown = (address: string): string => {
-  const by = held(SHOWS);
-  return by ? `${address}${address.includes('?') ? '&' : '?'}by=${encodeURIComponent(by)}` : address;
-};
-
-/** `none`: the page is not served by a Mythwright. `out`: it is, and nobody is signed in. `in`: somebody is. */
-export async function arrive(): Promise<'none' | 'out' | 'in'> {
-  if (!location.protocol.startsWith('http')) return 'none';
+export async function arrive(): Promise<Arrived> {
+  const none: Arrived = { how: 'none', agent: false, kept: null };
+  if (!location.protocol.startsWith('http')) return none;
   // The link's secret is after the #, which a browser sends nowhere; it is taken out of the address at once.
-  const once = /^#once=([A-Za-z0-9_]+)$/.exec(location.hash)?.[1];
-  if (once) history.replaceState(null, '', location.pathname + location.search);
-  const meta = await call<{ signed_in?: boolean }>('GET', '/meta').catch(() => null);
-  if (!meta || typeof meta.signed_in !== 'boolean') return 'none';
+  const once = /^#once=([a-z0-9]+)$/.exec(location.hash)?.[1];
   if (once) {
-    const signed = await call<{ page?: string; shows?: string }>('POST', '/auth/link', { once, page: true }).catch(() => null);
-    if (signed) {
-      hold(KEY, signed.page);
-      hold(SHOWS, signed.shows);
-      return 'in';
-    }
+    history.replaceState(null, '', location.pathname + location.search);
+    await call('POST', '/enter', { once }).catch(() => {});
   }
-  return (await call('GET', '/me').then(() => true, () => false)) ? 'in' : 'out';
+  const said = await call<{ in?: boolean; agent?: boolean }>('GET', '/app').catch(() => null);
+  if (typeof said?.in !== 'boolean') return none;
+  if (!said.in) return { how: 'out', agent: false, kept: null };
+  return { how: 'in', agent: said.agent === true, kept: keptThere(await call<Record<string, string>>('GET', '/kept')) };
 }
 
-export interface Heard {
-  topic: string;
-  data: Record<string, unknown>;
-  source?: { actor?: string };
+/** What a person makes, kept by the server for every page of theirs: read once, and each change sent on in its turn. */
+function keptThere(all: Record<string, string>): Kept {
+  const held = new Map(Object.entries(all));
+  const waiting = new Set<string>();
+  let sending: Promise<void> | null = null;
+  const send = async () => {
+    for (const key of waiting) {
+      waiting.delete(key);
+      await call('PUT', `/kept/${key}`, held.get(key) ?? '').catch(() => {});
+    }
+    sending = null;
+  };
+  return {
+    read: (key) => held.get(key) ?? null,
+    write: (key, value) => {
+      if (held.get(key) === value) return;
+      held.set(key, value);
+      waiting.add(key);
+      sending ??= Promise.resolve().then(send);
+    },
+    lasting: true,
+  };
 }
 
-/** Follows some topics. `again` is called where some may have been missed, to read what is shown once more. */
-export function follow(topics: readonly string[], heard: (event: Heard) => void, again: () => void): () => void {
-  const stream = new EventSource(shown(`/api/events?topics=${encodeURIComponent(topics.join(','))}`), { withCredentials: true });
+export type Heard =
+  | { kind: 'again' }
+  | { kind: 'asked' }
+  | { kind: 'message'; message: Said }
+  | { kind: 'act'; given: Record<string, unknown> }
+  | { kind: 'doing'; text: string }
+  | { kind: 'planned'; tasks: { words: string; state: string }[] }
+  | { kind: 'over'; ok: boolean; says: string | null };
+
+export interface Said {
+  id: string;
+  agent: boolean;
+  name: string;
+  text: string;
+  at: number;
+  pages: { id: string; name: string }[];
+}
+
+/** Follows what happens; `again` where some of it may have been missed. */
+export function follow(heard: (one: Heard) => void, again: () => void): void {
+  const stream = new EventSource('/api/ask/events');
   let lost = false;
   stream.onopen = () => {
     if (lost) again();
     lost = false;
   };
   stream.onerror = () => (lost = true);
-  stream.addEventListener('behind', again);
-  stream.onmessage = (message) => {
-    try {
-      heard(JSON.parse(message.data) as Heard);
-    } catch {
-      /* a line that is no event */
-    }
-  };
-  return () => stream.close();
+  stream.onmessage = (message) => heard(JSON.parse(message.data) as Heard);
 }

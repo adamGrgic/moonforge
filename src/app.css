@@ -121,6 +121,19 @@ html {
   background: var(--mf-veil);
 }
 
+/* The speed chosen is a pill in its own ground, with no line under it. */
+.mg-workbench .mg-speeds button {
+  border-radius: 999px;
+}
+
+.mg-workbench .mg-speeds button[aria-checked='true'] {
+  box-shadow: none;
+}
+
+.mg-workbench .mg-speeds button[aria-checked='true']:focus-visible {
+  box-shadow: var(--mg-focus-glow, 0 0 #0000);
+}
+
 /* A hairline round each group of panels, a little clearer round the one with the keyboard. */
 .mg-workbench .mg-group {
   border-color: var(--mf-rim);
@@ -411,6 +424,8 @@ html {
   flex-direction: column;
   align-items: flex-start;
   gap: 10px;
+  overflow: auto;
+  max-height: 100%;
   padding: 0 8px 8px;
 }
 
@@ -421,8 +436,42 @@ html {
   font-weight: 500;
 }
 
-.ask-connect p {
+.ask-connect :is(p, pre) {
   margin: 0;
+}
+
+.ask-connect h4 {
+  margin: 8px 0 0;
+  color: var(--mg-text);
+  font-weight: 600;
+}
+
+.ask-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ask-copy {
+  align-self: stretch;
+  min-width: 0;
+}
+
+.ask-copy > p {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ask-copy pre {
+  max-height: 11em;
+  overflow: auto;
+  padding: 8px 10px;
+  border: 1px solid var(--mf-rim);
+  color: var(--mg-text);
+  font: calc(12px * var(--mg-size)) / 1.5 var(--mg-mono, ui-monospace, monospace);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .ask-write {

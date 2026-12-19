@@ -20,7 +20,7 @@ import { PageFrame, useHeard } from '../../moonglass/src/preact/index.ts';
 import { Chat } from './ask/chat.tsx';
 import { Helper } from './ask/helper.ts';
 import type { Made } from './ask/helper.ts';
-import { pageOf } from './ask/link.ts';
+import { arrive, call } from './ask/link.ts';
 import { Bench } from './bench.ts';
 import { homed } from './homes.ts';
 import { info, places } from './info.ts';
@@ -32,7 +32,9 @@ import { actsOn, screenOf, seenIn } from './seen.ts';
 import { keptMotion, Settings } from './settings.tsx';
 import { SKIES, skyOf, skyScene } from './skies.ts';
 
-const kept = keptStore();
+// What is kept is the app's server's where there is one, the same for every page and window; else this browser's.
+const arrived = await arrive();
+const kept = arrived.kept ?? keptStore();
 const bench = new Bench(kept);
 
 const sliders = controls('Sliders', (ui) => {
@@ -46,10 +48,12 @@ let wear = () => {};
 const slid = <T,>(label: string, usual: T): T => sliders.state.get(label, usual);
 
 /** A page the agent made, in a frame of no origin: it runs, and reaches nothing of the app's. */
-function MadeFor({ bench, made }: { bench: Bench; made: () => { one: Made; html: string | null | undefined } | null }) {
+function MadeFor({ bench, made }: { bench: Bench; made: () => { one: Made; at: string | null | undefined } | null }) {
   useHeard(bench.listen);
   const now = made();
-  return now ? <PageFrame key={now.one.id} id={now.one.id} html={now.html} label={now.one.name} tallest={4000} fill /> : <p class="mf-none">Ask for a simulation, and it opens here.</p>;
+  if (!now) return <p class="mf-none">Ask for a simulation, and it opens here.</p>;
+  if (!now.at) return <p class="mf-none">{now.at === null ? 'That page could not be opened.' : 'Opening…'}</p>;
+  return <PageFrame key={now.at} id={now.one.id} src={now.at} label={now.one.name} tallest={4000} fill />;
 }
 
 const app: Template = {
@@ -98,10 +102,7 @@ const app: Template = {
     const slidersSaid = () => `size ${slid('size', 0.4)}, glow ${slid('glow', 0.6)}`;
     const openNow = () => info.panels.filter((one) => shownIn(app.dock.root).includes(one.id)).map((one) => one.title);
     const helper = new Helper({
-      project: info.id,
-      title: 'Moonforge',
-      channel: 'ask',
-      agent: 'guide',
+      id: info.id,
       role: 'You are the guide in Moonforge, an app where somebody who is new to it learns assembly, GPUs, AI and maths by writing code, running it and watching what happens. You sit beside them and look at the same screen.',
       screen: () => screenOf(bench, { open: openNow(), chosen, sliders: slidersSaid() }),
       listen: (changed) => {
@@ -110,7 +111,7 @@ const app: Template = {
       },
       acts: actsOn(bench, { open: (id) => app.openView(id), lab: (id) => app.run(`lab.${id}`), panels: info.panels.filter((one) => one.id !== 'ask') }),
     });
-    let made: { one: Made; html: string | null | undefined } | null = null;
+    let made: { one: Made; at: string | null | undefined } | null = null;
     const put = (kind: Lab['kind']) => (code: string) => {
       const lab = kind === 'shader' ? bench.shader : bench.assembly;
       const was = bench.codeOf(lab);
@@ -129,18 +130,18 @@ const app: Template = {
         ]}
         sees={() => seenIn(bench, chosen)}
         onMade={(one) => {
-          const now = { one, html: undefined as string | null | undefined };
+          const now = { one, at: undefined as string | null | undefined };
           made = now;
           bench.tell();
           app.openView('made');
-          void pageOf(one.id).then((html) => ((now.html = html), bench.tell()));
+          void call<{ at: string }>('POST', `/ask/show/${one.id}`).then(({ at }) => (now.at = at), () => (now.at = null)).then(() => bench.tell());
         }}
-        none={<p>This copy has no Mythwright behind it, and that is what runs an agent. Start Moonforge with its own command: <code>./moonforge open</code>.</p>}
+        none={<p>This is the page alone, with no server behind it, so there is nobody to ask. Open Moonforge with its own command: <code>./moonforge open</code>.</p>}
         out={<p>Open Moonforge again with <code>./moonforge open</code>: it signs this page in.</p>}
       />
     ));
     panel('made', () => <MadeFor bench={bench} made={() => made} />);
-    void helper.open();
+    helper.arrived(arrived);
 
     /** The panels a lab is done in, brought to the front; where the person put them is left alone. */
     let brought: string[] = [];

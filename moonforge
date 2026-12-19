@@ -1,57 +1,57 @@
 #!/bin/sh
-# Moonforge with an agent beside it: the app served by a Mythwright of its own, which runs the agent and keeps what is said.
+# Moonforge from a checkout: its page, its own server (server/, Rust), and an agent beside you where you ask for one.
 #
-#   ./moonforge open     start it where it is not running, and print a link that opens the app signed in (once, within a minute)
-#   ./moonforge window   the same, in the app's own window on Windows (desktop/windows.sh puts it there first)
-#   ./moonforge stop     stop it; what was said, and the agent, are there the next time
+#   ./moonforge open     start it where it is not running, and print a link that opens it (once, within two minutes)
+#   ./moonforge window   in its own window on Windows, as desktop/windows.sh last built it: nothing is built as it opens
+#   ./moonforge stop     stop it, and the Mythwright that runs its agent; what you made and what was said stay
 #
-# It is a factory of Moonforge's own, with its data, settings and address apart from any other on this machine. Only the program
-# is shared: the installed Mythwright's, or the one MOONFORGE_ENGINE names.
+# Everything of it is in one folder, MOONFORGE_DATA. An agent takes an installed Mythwright's program, or the one MOONFORGE_ENGINE
+# names: a Mythwright of Moonforge's own is started with it, with nothing of any other on this machine.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 data=${MOONFORGE_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/moonforge}
 port=${MOONFORGE_PORT:-7710}
-at=http://127.0.0.1:$port
-program=${MOONFORGE_ENGINE:-$HOME/.local/lib/mythwright/factory}
-[ -x "$program" ] || { echo "moonforge: there is no Mythwright at $program: install it, or name its program in MOONFORGE_ENGINE." >&2; exit 1; }
+engine=${MOONFORGE_ENGINE:-$HOME/.local/lib/mythwright/factory}
+server=${MOONFORGE_SERVER:-$here/server/target/release/moonforge-server}
 
-# Nothing that points at another Mythwright, or signs in to one, reaches this one.
-for one in $(env | sed -n 's/^\(MW_[A-Za-z0-9_]*\)=.*/\1/p'); do unset "$one"; done
-own() { XDG_CONFIG_HOME=$data/settings MW_URL=$at "$program" "$@"; }
-answers() { own status >/dev/null 2>&1; }
-
+build() {
+  mkdir -p "$data/app"
+  [ -n "${MOONFORGE_SERVER:-}" ] || (cd "$here/server" && CARGO_NET_OFFLINE=true cargo build --offline --release --quiet)
+  # Built again each time, so that what is served is what is here.
+  node "$here/../moonglass/scripts/panel.mjs" page "$here/src" --out "$here/dist/index.html" >/dev/null
+  node "$here/desktop/pack.mjs" "$here/dist/index.html" "$here/dist/desktop"
+  cp "$here"/dist/desktop/* "$data/app/"
+  # Where an agent's programs are found here: opened from Windows, nothing of this shell's is known.
+  printf '%s' "$PATH" >"$data/path"
+}
 start() {
-  mkdir -p "$data/settings" "$data/app"
-  chmod 700 "$data"
-  if [ -n "${MOONFORGE_APP:-}" ]; then app=$MOONFORGE_APP; else
-    # Built again each time from a checkout, so that what is served is what is here.
-    node "$here/../moonglass/scripts/panel.mjs" page "$here/src" --out "$here/dist/index.html" >/dev/null
-    node "$here/desktop/pack.mjs" "$here/dist/index.html" "$here/dist/desktop"
-    app=$here/dist/desktop
-  fi
-  cp "$app"/* "$data/app/"
-  answers && return
+  "$server" open --data "$data" >/dev/null 2>&1 && return
+  # The program is run from a copy, so that building a newer one does not touch the one that runs.
+  cp "$server" "$data/server.new" && mv "$data/server.new" "$data/server"
   # shellcheck disable=SC2086
-  XDG_CONFIG_HOME=$data/settings setsid nohup "$program" serve --kept --data "$data/engine" --listen "127.0.0.1:$port" --workspace off --ui "$data/app" ${MOONFORGE_SERVE:-} >"$data/engine.log" 2>&1 </dev/null &
+  setsid nohup "$data/server" serve --id moonforge --title Moonforge --app "$data/app" --data "$data" --port "$port" --engine "$engine" -- ${MOONFORGE_SERVE:-} >"$data/server.log" 2>&1 </dev/null &
   tries=0
-  until grep -q 'is running at' "$data/engine.log" 2>/dev/null; do
+  until "$server" open --data "$data" >/dev/null 2>&1; do
     tries=$((tries + 1))
-    [ $tries -lt 300 ] || { echo "moonforge: it did not start:" >&2; tail -5 "$data/engine.log" >&2; exit 1; }
-    sleep 0.1
+    [ $tries -lt 200 ] || { echo "moonforge: it did not start:" >&2; tail -5 "$data/server.log" >&2; exit 1; }
+    sleep 0.05
   done
 }
-link() { own login --here --data "$data/engine" >/dev/null && own open --link; }
 
 case ${1:-} in
-  open) start; link ;;
+  build) build ;;
+  open) build; start; "$server" open --data "$data" ;;
   window)
+    [ -f "$data/path" ] && PATH=$(cat "$data/path") && export PATH
     start
     local=$(cd /mnt/c && cmd.exe /c 'echo %LOCALAPPDATA%' 2>/dev/null | tr -d '\r')
     window=$(wslpath "$local")/Programs/Moonforge
     [ -f "$window/Moonforge.exe" ] || { echo "moonforge: the window is not on this Windows yet: desktop/windows.sh puts it there." >&2; exit 1; }
+    link=$("$server" open --data "$data")
     cd "$window"
-    setsid nohup ./Moonforge.exe --url "$(link)" --id moonforge --title Moonforge --icon "$(wslpath -w "$window/icon.png")" >/dev/null 2>&1 </dev/null &
+    if [ -n "${MOONFORGE_PROBE:-}" ]; then exec ./Moonforge.exe --url "$link" --id moonforge-probe --probe; fi
+    setsid nohup ./Moonforge.exe --url "$link" --id moonforge --title Moonforge --icon "$(wslpath -w "$window/icon.png")" >/dev/null 2>&1 </dev/null &
     ;;
-  stop) own login --here --data "$data/engine" >/dev/null && own down ;;
-  *) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  stop) "$server" stop --data "$data" ;;
+  *) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

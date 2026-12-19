@@ -1,0 +1,239 @@
+//! The server as a page and a stranger meet it: asked over a real connection, with no Mythwright at all.
+
+use std::fs;
+use std::io::{Read, Write};
+use std::net::{Ipv4Addr, TcpStream};
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use app_server::agent::{Agent, passed, scopes};
+use app_server::engine::Engine;
+use app_server::kept::is_name;
+use app_server::served::Server;
+use serde_json::{Value, json};
+
+struct Rig {
+    server: Arc<Server>,
+    folder: PathBuf,
+}
+
+impl Drop for Rig {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.folder);
+    }
+}
+
+fn rig() -> Rig {
+    let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(app_server::secret());
+    fs::create_dir_all(folder.join("app")).unwrap();
+    fs::write(folder.join("app/index.html"), "<p>the app").unwrap();
+    fs::write(folder.join("outside.txt"), "not yours").unwrap();
+    let data = folder.join("data");
+    let engine = Engine::new(folder.join("no-such-program"), data.join("engine"), "shop", &scopes("shop"), Vec::new());
+    let (server, listener) =
+        Server::open("shop", folder.join("app"), data, 0, Agent::new(engine, "shop", "Shop")).unwrap();
+    let serving = server.clone();
+    std::thread::spawn(move || serving.serve(&listener));
+    Rig { server, folder }
+}
+
+struct Got {
+    status: u16,
+    head: String,
+    body: String,
+}
+
+impl Got {
+    fn json(&self) -> Value {
+        serde_json::from_str(&self.body).unwrap()
+    }
+}
+
+impl Rig {
+    fn raw(&self, said: &str) -> Got {
+        let mut to = TcpStream::connect((Ipv4Addr::LOCALHOST, self.server.port)).unwrap();
+        to.write_all(said.as_bytes()).unwrap();
+        let mut all = String::new();
+        to.read_to_string(&mut all).unwrap();
+        let (head, body) = all.split_once("\r\n\r\n").unwrap_or((&all, ""));
+        Got {
+            status: head.split(' ').nth(1).and_then(|one| one.parse().ok()).unwrap_or(0),
+            head: head.to_string(),
+            body: body.to_string(),
+        }
+    }
+
+    fn ask(&self, method: &str, path: &str, headers: &str, body: &str) -> Got {
+        self.raw(&format!(
+            "{method} {path} HTTP/1.1\r\nhost: 127.0.0.1:{}\r\n{headers}content-length: {}\r\n\r\n{body}",
+            self.server.port,
+            body.len()
+        ))
+    }
+
+    fn link(&self) -> String {
+        let proof = fs::read_to_string(self.folder.join("data/secret")).unwrap();
+        let link = self.ask("POST", "/api/link", &format!("x-secret: {proof}\r\n"), "").json()["link"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        link.split_once("#once=").unwrap().1.to_string()
+    }
+
+    /// The cookie of a page let in, as a header.
+    fn page(&self) -> String {
+        let got = self.ask("POST", "/api/enter", "", &json!({ "once": self.link() }).to_string());
+        assert_eq!(got.status, 200);
+        let cookie = got.head.lines().find_map(|line| line.strip_prefix("set-cookie: ")).unwrap();
+        assert!(cookie.contains("HttpOnly") && cookie.contains("SameSite=Strict"), "{cookie}");
+        format!("cookie: {}\r\n", cookie.split(';').next().unwrap())
+    }
+}
+
+#[test]
+fn the_page_is_served_with_a_policy_that_reaches_nothing_else() {
+    let rig = rig();
+    let got = rig.ask("GET", "/", "", "");
+    assert_eq!((got.status, got.body.as_str()), (200, "<p>the app"));
+    assert!(
+        got.head.contains("script-src 'self' 'wasm-unsafe-eval';")
+            && got.head.contains("connect-src 'self';")
+            && got.head.contains("nosniff")
+    );
+}
+
+#[test]
+fn no_path_leads_out_of_the_apps_folder() {
+    let rig = rig();
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(rig.folder.join("outside.txt"), rig.folder.join("app/link.txt")).unwrap();
+    for path in [
+        "/../outside.txt",
+        "/%2e%2e/outside.txt",
+        "//../outside.txt",
+        "/..\\outside.txt",
+        "/link.txt",
+        "/C:/outside.txt",
+        "/../data/secret",
+    ] {
+        let got = rig.ask("GET", path, "", "");
+        assert_eq!(got.status, 404, "{path}");
+        assert!(!got.body.contains("not yours"), "{path}");
+    }
+}
+
+#[test]
+fn a_page_of_another_site_and_a_name_pointed_here_are_refused() {
+    let rig = rig();
+    let page = rig.page();
+    let port = rig.server.port;
+    assert_eq!(rig.ask("GET", "/api/kept", &page, "").status, 200);
+    for origin in ["https://example.com", "null", "http://127.0.0.1:1", &format!("http://127.0.0.1:{port}.example.com")]
+    {
+        assert_eq!(rig.ask("GET", "/api/kept", &format!("{page}origin: {origin}\r\n"), "").status, 403, "{origin}");
+    }
+    assert_eq!(rig.raw(&format!("GET /api/kept HTTP/1.1\r\nhost: example.com:{port}\r\n{page}\r\n")).status, 403);
+    assert_eq!(rig.raw(&format!("GET /api/kept HTTP/1.1\r\n{page}\r\n")).status, 403);
+}
+
+#[test]
+fn a_link_lets_one_page_in_once_and_nobody_else_is() {
+    let rig = rig();
+    let once = json!({ "once": rig.link() }).to_string();
+    assert_eq!(rig.ask("POST", "/api/enter", "", &once).status, 200);
+    assert_eq!(rig.ask("POST", "/api/enter", "", &once).status, 403);
+    assert_eq!(rig.ask("POST", "/api/enter", "", "{}").status, 403);
+    assert_eq!(rig.ask("POST", "/api/link", "x-secret: guessed\r\n", "").status, 401);
+    for (method, path) in [
+        ("GET", "/api/kept"),
+        ("PUT", "/api/kept/a"),
+        ("GET", "/api/ask"),
+        ("GET", "/api/ask/events"),
+        ("POST", "/api/ask/say"),
+        ("POST", "/api/stop"),
+    ] {
+        assert_eq!(rig.ask(method, path, "", "").status, 401, "{path}");
+        assert_eq!(
+            rig.ask(method, path, &format!("cookie: shop-{}=guessed\r\n", rig.server.port), "").status,
+            401,
+            "{path}"
+        );
+    }
+}
+
+#[test]
+fn what_is_kept_is_there_for_every_page_and_no_name_leads_elsewhere() {
+    let rig = rig();
+    let (one, other) = (rig.page(), rig.page());
+    assert_eq!(rig.ask("PUT", "/api/kept/shop.code.loop", &one, "li t0, 5 # ä\n").status, 200);
+    assert_eq!(rig.ask("GET", "/api/kept", &other, "").json(), json!({ "shop.code.loop": "li t0, 5 # ä\n" }));
+    for name in ["..", "../x", ".hidden", "a/b", "a%2fb", "", "a..b"] {
+        assert_ne!(rig.ask("PUT", &format!("/api/kept/{name}"), &one, "x").status, 200, "{name}");
+        assert!(!is_name(name));
+    }
+    assert_eq!(fs::read_dir(rig.folder.join("data/kept")).unwrap().count(), 1);
+}
+
+#[test]
+fn a_request_that_could_be_read_two_ways_is_refused() {
+    let rig = rig();
+    let host = format!("host: 127.0.0.1:{}", rig.server.port);
+    for said in [
+        format!("POST /api/enter HTTP/1.1\r\n{host}\r\ncontent-length: 2\r\ncontent-length: 5\r\n\r\n{{}}abc"),
+        format!("POST /api/enter HTTP/1.1\r\n{host}\r\ntransfer-encoding: chunked\r\n\r\n0\r\n\r\n"),
+        format!("POST /api/enter HTTP/1.1\r\n{host}\r\ncontent-length: 99999999\r\n\r\n"),
+        "nonsense\r\n\r\n".to_string(),
+    ] {
+        assert_eq!(rig.raw(&said).status, 400, "{said}");
+    }
+}
+
+#[test]
+fn the_app_is_whole_with_no_mythwright_and_says_so_only_where_an_agent_is_wanted() {
+    let rig = rig();
+    let page = rig.page();
+    assert_eq!(rig.ask("GET", "/api/app", &page, "").json(), json!({ "app": "shop", "in": true, "agent": false }));
+    let got = rig.ask("GET", "/api/ask", &page, "");
+    assert_eq!(got.status, 409);
+    assert!(got.body.contains("there is no Mythwright at"), "{}", got.body);
+}
+
+#[test]
+fn only_the_agent_itself_moves_the_app_and_only_its_own_channel_is_heard() {
+    let act =
+        |who: &str| json!({ "topic": "shop.act", "data": { "act": "step", "to": 9 }, "source": { "actor": who } });
+    assert_eq!(passed(&act("agent:guide"), "ch_1", "shop.act").unwrap()["given"]["to"], 9);
+    for who in ["agent:other", "user:acct_1", "key:key_1"] {
+        assert!(passed(&act(who), "ch_1", "shop.act").is_none(), "{who}");
+    }
+    let said = |room: &str| json!({ "topic": "channel.message", "data": { "channel": room, "id": "m", "author": "agent:guide", "author_name": "guide", "body": "hello", "created": 5, "attachments": [{ "id": "a", "name": "ball.html" }, { "id": "b", "name": "x.txt" }] } });
+    assert!(passed(&said("ch_2"), "ch_1", "shop.act").is_none());
+    let heard = passed(&said("ch_1"), "ch_1", "shop.act").unwrap();
+    assert_eq!(
+        heard["message"],
+        json!({ "id": "m", "agent": true, "name": "guide", "text": "hello", "at": 5, "pages": [{ "id": "a", "name": "ball.html" }] })
+    );
+    assert!(
+        passed(&json!({ "topic": "agent.output", "data": { "slot": "other", "text": "x" } }), "ch_1", "shop.act")
+            .is_none()
+    );
+}
+
+#[test]
+fn an_agent_of_the_persons_own_is_given_words_that_run_as_they_stand() {
+    let words = app_server::agent::invitation_words("Shop", "shop", "mw", "http://127.0.0.1:7001", "inv_abc");
+    let lines = words["lines"].as_str().unwrap();
+    assert_eq!(lines.lines().count(), 4);
+    assert!(lines.contains("printf '%s' 'inv_abc' | mw agent join --url 'http://127.0.0.1:7001'"), "{lines}");
+    assert!(lines.contains("mw --as my-agent --url 'http://127.0.0.1:7001' file read shop told.md"), "{lines}");
+    let config: Value = serde_json::from_str(words["app"]["config"].as_str().unwrap()).unwrap();
+    assert_eq!(
+        config["mcpServers"]["shop"]["args"],
+        json!(["mcp", "--as", "my-agent", "--url", "http://127.0.0.1:7001"])
+    );
+    // The invitation is in the one command that hands it over, and nowhere else.
+    assert!(
+        !words["app"]["config"].as_str().unwrap().contains("inv_abc")
+            && !words["app"]["say"].as_str().unwrap().contains("inv_abc")
+    );
+}

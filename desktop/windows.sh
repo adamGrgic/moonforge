@@ -1,9 +1,10 @@
 #!/bin/sh
-# Puts Moonforge on a Windows machine as an app of its own, from Linux beside it (WSL): moonglass's window, the app's page as a
-# folder, and a shortcut in the Start menu. Run it again for a newer version: what was kept in the app stays.
+# Puts Moonforge on a Windows machine as an app of its own, from Linux beside it (WSL): moonglass's window, and a shortcut in the
+# Start menu that starts Moonforge's server here, where an agent's programs are, and opens the window on it. Run it again for a
+# newer version, with the app closed: what was made in it stays.
 #
 #   desktop/windows.sh            into %LOCALAPPDATA%\Programs\Moonforge, with the shortcut
-#   desktop/windows.sh --to DIR   into a folder, with no shortcut
+#   desktop/windows.sh --to DIR   the window alone into a folder, with the page beside it: no server, so no agent
 #
 # It needs moonglass beside this folder, with its window built for Windows (moonglass/desktop/build-windows.sh). Nothing is fetched.
 set -eu
@@ -36,11 +37,16 @@ for one in "$here"/dist/desktop/*; do put "$one" "$to/app/$(basename "$one")"; d
 echo "put into $to"
 
 if [ -n "$menu" ]; then
+  "$here/moonforge" build
+  # One that is open goes on as it was; the next one opened is the new one.
+  "$here/moonforge" stop >/dev/null 2>&1 || true
+  # Started with no console of its own: 0 is a window nobody sees.
+  printf 'CreateObject("WScript.Shell").Run "wsl.exe -d %s --exec /bin/sh ""%s/moonforge"" window", 0, False\r\n' "$WSL_DISTRO_NAME" "$here" >"$to/Moonforge.vbs"
   MOONFORGE=$(wslpath -w "$to") WSLENV="MOONFORGE${WSLENV:+:$WSLENV}" powershell.exe -NoProfile -NonInteractive -Command '
     $at = $env:MOONFORGE
     $link = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath("Programs")) "Moonforge.lnk"))
-    $link.TargetPath = Join-Path $at "Moonforge.exe"
-    $link.Arguments = "--dist `"$at\app`" --id moonforge --title Moonforge --icon `"$at\icon.png`""
+    $link.TargetPath = "wscript.exe"
+    $link.Arguments = "`"$at\Moonforge.vbs`""
     $link.WorkingDirectory = $at
     $link.IconLocation = Join-Path $at "icon.ico"
     $link.Description = "Write something, run it, see what happened, and understand why."
