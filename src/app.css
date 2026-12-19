@@ -1,0 +1,285 @@
+/* The frame's styles and every look first, then Moonforge's own: nearly nothing. The sky in the water is the ground, one thin
+   veil over it makes words easy to read, and there are no frames: what belongs together stands together. */
+@import '../../moonglass/src/templates/templates.css';
+
+:root:root:root {
+  --mg-dock-rim: 0px;
+  --mg-line: rgba(220, 232, 255, 0.07);
+  --mg-line-strong: rgba(220, 232, 255, 0.16);
+  --mg-bg: #080d16;
+  --mg-panel-solid: #101722;
+  --mg-raised-solid: #18212f;
+  --mg-text: #eef3fa;
+  --mg-dim: #b9c5d6;
+  --mg-faint: #a9b7ca;
+  --mg-accent: #cfe2ff;
+  --mg-accent-2: #f0d8cf;
+  --mg-accent-ink: #0b1220;
+  --mg-glass: transparent;
+  --mf-veil: rgba(5, 10, 19, 0.48);
+  --mg-glass-filter: none;
+  --mg-depth: none;
+  --mg-focus-depth: none;
+  --mg-focus-border: transparent;
+  --mg-head-bg: transparent;
+  --mg-control-bg: rgba(220, 232, 255, 0.07);
+  --mg-chosen-glow: 0 0 #0000;
+  --mg-hover-glow: 0 0 #0000;
+  --mg-thumb-glow: none;
+  --mg-mark: var(--mg-accent);
+  --mg-mark-glow: none;
+  --mg-text-glow: none;
+  --mg-backdrop-image: none;
+  --mg-drift: none;
+  --mg-go: #8be0b0;
+  --mg-error: #ffb3ad;
+  --mf-new: #ffd9a8;
+}
+
+:root:root:root[data-light] {
+  --mg-line: rgba(20, 40, 70, 0.08);
+  --mg-line-strong: rgba(20, 40, 70, 0.2);
+  --mg-bg: #e9eff5;
+  --mg-panel-solid: #f7fafc;
+  --mg-raised-solid: #e8eef4;
+  --mg-text: #101a28;
+  --mg-dim: #34445a;
+  --mg-faint: #46566c;
+  --mg-accent: #1f4e86;
+  --mg-accent-2: #8a4a3a;
+  --mg-accent-ink: #ffffff;
+  --mf-veil: rgba(250, 252, 254, 0.42);
+  --mg-control-bg: rgba(20, 40, 70, 0.07);
+  --mg-go: #0a6038;
+  --mg-error: #a3242c;
+  --mf-new: #8a4200;
+}
+
+/* Where the sky cannot be drawn, or is turned off with the flat look, a still one stands in. It is the root's: the layer lies
+   over the root's ground and under the page's, which has none. */
+body {
+  background: none;
+}
+
+html {
+  background: radial-gradient(90% 60% at 70% 0%, color-mix(in srgb, var(--mg-accent) 18%, transparent), transparent 70%), var(--mg-bg);
+}
+
+/* One veil for the whole window, and no panel with a ground of its own. */
+.tpl {
+  background: var(--mf-veil);
+}
+
+/* A picture stands a little in from what is round it. Its corner is also what keeps the sky whole: for a square one the browser
+   leaves out the sky it thinks is covered, and takes that place upside down. */
+.mg-workbench .mg-surface {
+  inset: 10px 16px 18px;
+  border-radius: 2px;
+}
+
+/* The caret says where the keyboard is, as in any page one writes on. */
+.mg-workbench .mg-code-box:focus-within,
+.mg-workbench .mg-code-area:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+/* No boxes: a tab is its name, the one shown brighter; the play bar, the tables and the gutter have no lines. */
+.mg-workbench .mg-tabbar,
+.mg-workbench .mg-tabs {
+  border: 0;
+  background: none;
+}
+
+.mg-workbench .mg-tabs {
+  padding-left: 10px;
+}
+
+.mg-workbench .mg-tab-mark,
+.mg-workbench .mg-tab,
+.mg-workbench .mg-tab:hover,
+.mg-workbench .mg-tab[aria-selected='true'] {
+  border-color: transparent;
+  background: none;
+}
+
+.mg-workbench .mg-tab {
+  color: var(--mg-faint);
+}
+
+.mg-workbench .mg-tab:hover,
+.mg-workbench .mg-tab[aria-selected='true'] {
+  color: var(--mg-text);
+}
+
+.mg-workbench .mg-tab-close {
+  opacity: 0;
+}
+
+.mg-workbench .mg-tab:hover .mg-tab-close,
+.mg-workbench .mg-tab:focus-within .mg-tab-close {
+  opacity: 1;
+}
+
+.mg-code[data-look='page'] .mg-code-num,
+.mg-code[data-look='page'] .mg-code-space::before,
+.mg-code[data-look='page'] > .mg-code-box {
+  border-color: transparent;
+  background: none;
+}
+
+.mg-workbench .mg-transport,
+.mg-workbench .mg-speeds {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.mg-workbench .mg-scrub {
+  flex: 1;
+}
+
+.mg-workbench .mg-scrub input {
+  flex: 1;
+  width: auto;
+  min-width: 80px;
+}
+
+.mg-workbench .mg-figures :is(th, td) {
+  border-color: transparent;
+  background: none;
+}
+
+.mg-workbench .mg-figures th {
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.tpl .mg-topbar :is(button, input) {
+  border-color: transparent;
+}
+
+.mg-workbench .mg-immediate .mg-control {
+  border-color: transparent;
+  background: none;
+}
+
+.mg-workbench .mg-button:disabled {
+  opacity: 0.35;
+}
+
+.mf-lesson {
+  box-sizing: border-box;
+  height: 100%;
+  overflow: auto;
+  padding: 6px 22px 28px;
+}
+
+.mf-lesson h2 {
+  margin: 10px 0 14px;
+  font-size: calc(22px * var(--mg-size));
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.mf-which {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--mg-faint);
+  font-size: calc(12px * var(--mg-size));
+}
+
+.mf-which span {
+  margin-right: auto;
+}
+
+.mf-lesson blockquote {
+  margin: 18px 0;
+  padding: 0 0 0 14px;
+  border-left: 2px solid var(--mg-accent);
+  background: none;
+  color: var(--mg-text);
+}
+
+.mf-answer {
+  min-height: 3em;
+  margin: 14px 0 0;
+  color: var(--mg-dim);
+  line-height: 1.55;
+}
+
+.mf-answer strong {
+  color: var(--mg-text);
+}
+
+.mf-answer[data-right='true'] strong {
+  color: var(--mg-go);
+}
+
+.mf-code {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.mf-code > :first-child {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.mf-run {
+  flex: none;
+  padding: 10px 18px 14px;
+}
+
+.mf-says {
+  min-height: 1.5em;
+  margin: 0 0 10px;
+  font-size: calc(14px * var(--mg-size));
+  line-height: 1.5;
+}
+
+.mf-run .mf-says:last-child {
+  margin: 0;
+  color: var(--mg-dim);
+}
+
+.mf-says[data-failed] {
+  color: var(--mg-error);
+}
+
+.mf-see {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  box-sizing: border-box;
+  height: 100%;
+  overflow: auto;
+  padding: 10px 16px 20px;
+}
+
+.mf-value {
+  font-family: var(--mg-mono, ui-monospace, monospace);
+  font-size: calc(14px * var(--mg-size));
+}
+
+.mf-value.is-new {
+  color: var(--mf-new);
+  font-weight: 600;
+}
+
+.mf-time {
+  box-sizing: border-box;
+  height: 100%;
+  padding: 10px 16px 12px;
+}
+
+.mf-none {
+  margin: 0;
+  padding: 18px 22px;
+  color: var(--mg-dim);
+}

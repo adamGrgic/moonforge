@@ -5,8 +5,19 @@ ordinary code.
 
 ![A drawing of the assembly lab: the lesson, the code, the registers and a tutor](docs/pictures/bench.png)
 
-**Nothing works yet.** The picture is a drawing. This repository holds the plan and the decisions, and the code comes here
-as it is built.
+**This is the first drawing.** On the branch `prototype` there is a first look that runs: three labs, a simulated processor
+and a live shader.
+
+![The prototype: the assembly lab over a sky seen in still water](docs/pictures/prototype.png)
+
+With moonglass beside this folder and its `npm ci` done:
+
+```sh
+node --test src/*.test.ts                                              # its tests
+node ../moonglass/scripts/panel.mjs page src --out dist/index.html    # one page, which opens by itself
+```
+
+Last checked with moonglass 0.260.0.
 
 ## The idea
 

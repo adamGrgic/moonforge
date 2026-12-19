@@ -1,0 +1,136 @@
+// The panels: each reads the bench, is drawn again as it changes (`useHeard`), and asks for every change through it.
+
+import type { MoonGlass } from '../../moonglass/src/core/app.ts';
+import { CodeView, FigureTable, Plot, Prose, TransportBar, useHeard } from '../../moonglass/src/preact/index.ts';
+import type { Bench } from './bench.ts';
+import { LABS } from './labs.ts';
+import { explained, MEMORY_FROM, MEMORY_SIZE, REGISTERS, wordAt } from './riscv.ts';
+
+export function Lesson({ app, bench }: { app: MoonGlass; bench: Bench }) {
+  useHeard(bench.listen);
+  const { lab, answer } = bench;
+  const at = LABS.indexOf(lab);
+  return (
+    <div class="mf-lesson" key={lab.id}>
+      <div class="mf-which">
+        <span>
+          Lab {at + 1} of {LABS.length}
+        </span>
+        <button type="button" class="mg-control mg-button ghost" disabled={at === 0} onClick={() => app.run('lab.back')}>
+          Back
+        </button>
+        <button type="button" class="mg-control mg-button ghost" disabled={at === LABS.length - 1} onClick={() => app.run('lab.next')}>
+          Next
+        </button>
+      </div>
+      <h2>{lab.title}</h2>
+      <Prose source={lab.lesson} look="article" />
+      <button type="button" class="mg-control mg-button mf-check" onClick={() => app.run('lab.check')}>
+        Check my answer
+      </button>
+      <p class="mf-answer" role="status" data-right={answer ? String(answer.right) : undefined}>
+        {answer && (
+          <>
+            <strong>{answer.right ? 'That is it.' : 'Not yet.'}</strong> {answer.says}
+          </>
+        )}
+      </p>
+    </div>
+  );
+}
+
+export function AssemblyCode({ app, bench }: { app: MoonGlass; bench: Bench }) {
+  useHeard(bench.listen);
+  const { assembly, program, now, problems } = bench;
+  const line = program && now && now.stopped === null ? program.instructions[now.pc / 4]!.line : null;
+  return (
+    <div class="mf-code">
+      {/* The kit's colours know no assembly yet: the shell's are borrowed, for its comments and numbers. */}
+      <CodeView key={assembly.id} look="page" lang="shell" label="Your assembly" editable text={bench.codeOf(assembly)} onChange={(code) => bench.write(assembly, code)} problems={problems} marks={line === null ? [] : [{ line, says: 'Runs next' }]} />
+      <div class="mf-run">
+        <p class="mf-says" role="status" data-failed={now?.failed ? '' : undefined}>
+          {program && now ? explained(program, now) : 'Mend the marked line, and it can be run.'}
+        </p>
+        <TransportBar model={bench.transport} app={app} label="The run" />
+      </div>
+    </div>
+  );
+}
+
+export function ShaderCode({ bench, onCode }: { bench: Bench; onCode: (code: string) => void }) {
+  useHeard(bench.listen);
+  const { shader, shaderProblems } = bench;
+  return (
+    <div class="mf-code">
+      <CodeView look="page" lang="glsl" label="Your shader" editable text={bench.codeOf(shader)} onChange={onCode} problems={shaderProblems} />
+      <div class="mf-run">
+        <p class="mf-says" role="status">
+          {shaderProblems.length ? 'The picture is the last one that worked.' : 'The picture follows as you type.'}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// No commas below ten thousand: an address reads the same in the code, the lesson and here.
+const said = (n: number) => (Math.abs(n) < 10_000 ? String(n) : n.toLocaleString('en')).replace('-', '−');
+
+export function Registers({ bench }: { bench: Bench }) {
+  useHeard(bench.listen);
+  const { now, before, assembly, program } = bench;
+  if (!now || !program) return <p class="mf-none">There is nothing to show until the code can be read.</p>;
+  const touched = new Set(program.instructions.flatMap((one) => [one.rd, one.rs1, one.rs2]));
+  const rows = REGISTERS.map((name, at) => ({ name, at, value: now.registers[at]!, was: before?.registers[at] ?? null }))
+    .filter(({ name, at }) => at !== 0 && (name in assembly.uses || touched.has(at)))
+    .map(({ name, value, was }) => ({ name, value, for: assembly.uses[name] ?? '', was: was !== null && was !== value ? was : null }));
+  // Where the program keeps things: its data, and whatever it has written since.
+  const first = program.data;
+  let end = program.named.size ? Math.max(...program.named.values()) - MEMORY_FROM + 4 : 0;
+  for (let at = 0; at < MEMORY_SIZE; at += 1) if (now.memory[at] !== first[at] || first[at]) end = Math.max(end, at + 1);
+  const pointed = new Map(rows.filter(({ value }) => value >= MEMORY_FROM && value < MEMORY_FROM + MEMORY_SIZE).map(({ name, value }) => [value & ~3, name]));
+  const words = Array.from({ length: Math.min(24, Math.ceil(end / 4)) }, (_, k) => MEMORY_FROM + k * 4).map((address) => ({ address, value: wordAt(now.memory, address), at: pointed.get(address) ?? '', was: before && wordAt(before.memory, address) !== wordAt(now.memory, address) }));
+  return (
+    <div class="mf-see">
+      <FigureTable
+        label="Registers"
+        rowsAs="middle"
+        keyOf={(row) => String(row.name)}
+        columns={[
+          { key: 'name', name: 'Register', said: (value) => <code>{String(value)}</code> },
+          { key: 'for', name: 'What it is for' },
+          { key: 'was', name: 'Before', numeric: true, said: (value) => (value === null ? '' : said(value as number)), quiet: () => true },
+          { key: 'value', name: 'Now', numeric: true, said: (value, row) => <span class={row.was === null ? 'mf-value' : 'mf-value is-new'}>{said(value as number)}</span> },
+        ]}
+        rows={rows}
+      />
+      {words.length > 0 && (
+        <FigureTable
+          label="Memory"
+          rowsAs="middle"
+          keyOf={(row) => String(row.address)}
+          columns={[
+            { key: 'address', name: 'Address', said: (value) => <code>{String(value)}</code> },
+            { key: 'at', name: 'Pointed to by', said: (value) => (value ? <code>{String(value)}</code> : '') },
+            { key: 'value', name: 'Holds', numeric: true, said: (value, row) => <span class={row.was ? 'mf-value is-new' : 'mf-value'}>{said(value as number)}</span> },
+          ]}
+          rows={words}
+        />
+      )}
+    </div>
+  );
+}
+
+const MOST_SHOWN = 400;
+export function OverTime({ bench }: { bench: Bench }) {
+  useHeard(bench.listen);
+  const { assembly, states, at } = bench;
+  const index = (REGISTERS as readonly string[]).indexOf(assembly.watch);
+  if (!states.length) return <p class="mf-none">There is nothing to show until the code can be read.</p>;
+  const from = Math.max(0, at - MOST_SHOWN);
+  const shown = states.slice(from, at + 1);
+  return (
+    <div class="mf-time">
+      <Plot title={`${assembly.watch}: ${assembly.uses[assembly.watch]}, after each step`} width="fill" height="fill" labels={shown.map((one) => String(one.steps))} series={[{ name: assembly.watch, values: shown.map((one) => one.registers[index]!) }]} legend="words" labelsAt="ends" />
+    </div>
+  );
+}
