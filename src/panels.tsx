@@ -1,9 +1,12 @@
 // The panels: each reads the bench, is drawn again as it changes (`useHeard`), and asks for every change through it.
 
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
+import type { Kept } from '../../moonglass/src/core/kept.ts';
 import { CodeView, FigureTable, Plot, Prose, TransportBar, useHeard } from '../../moonglass/src/preact/index.ts';
 import type { Bench } from './bench.ts';
 import { LABS } from './labs.ts';
+import { keptIn } from './places.ts';
+import type { Places } from './places.ts';
 import { explained, MEMORY_FROM, MEMORY_SIZE, REGISTERS, wordAt } from './riscv.ts';
 
 export function Lesson({ app, bench }: { app: MoonGlass; bench: Bench }) {
@@ -128,6 +131,33 @@ export function Registers({ bench }: { bench: Bench }) {
           rows={words}
         />
       )}
+    </div>
+  );
+}
+
+/** The projects of the workspace that is open, each with the lab it was left in: one is opened by a press. */
+export function Projects({ app, places, kept }: { app: MoonGlass; places: Places; kept: Kept }) {
+  useHeard(places.listen);
+  const { workspace, project } = places;
+  return (
+    <div class="mf-projects">
+      <p>In {workspace.name}</p>
+      <ul>
+        {workspace.projects.map(({ id, name }) => {
+          const lab = LABS.find((one) => one.id === keptIn(kept, id).read('moonforge.lab')) ?? LABS[0]!;
+          return (
+            <li key={id}>
+              <button type="button" aria-current={id === project.id ? 'true' : undefined} onClick={() => places.go(workspace.id, id)}>
+                <span>{name}</span>
+                <span>{lab.title}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <button type="button" class="mg-control mg-button quiet" onClick={() => app.run('project.new')}>
+        New project…
+      </button>
     </div>
   );
 }

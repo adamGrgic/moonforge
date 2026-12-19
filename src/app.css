@@ -422,6 +422,59 @@ html {
   max-width: 320px;
 }
 
+/* The projects of a workspace, a line each: its name, and the lab it was left in. */
+.mf-projects {
+  box-sizing: border-box;
+  height: 100%;
+  overflow: auto;
+  padding: 10px 16px 16px;
+}
+
+.mf-projects > p {
+  margin: 0 8px 8px;
+  color: var(--mg-faint);
+  font-size: calc(12px * var(--mg-size));
+}
+
+.mf-projects ul {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.mf-projects li button {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  color: var(--mg-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mf-projects li button > :last-child {
+  color: var(--mg-faint);
+  font-size: calc(12px * var(--mg-size));
+}
+
+.mf-projects li button:hover {
+  background: var(--mg-hover, color-mix(in srgb, var(--mg-text) 5%, transparent));
+}
+
+.mf-projects li button[aria-current] {
+  background: var(--mg-control-bg);
+  font-weight: 600;
+}
+
+.mf-projects li button[aria-current] > :last-child {
+  font-weight: 400;
+}
+
 /* An agent beside the person (ask/chat.tsx). */
 .ask {
   display: flex;

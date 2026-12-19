@@ -27,7 +27,7 @@ import { homed } from './homes.ts';
 import { info, places as homes } from './info.ts';
 import { LABS } from './labs.ts';
 import type { Lab } from './labs.ts';
-import { AssemblyCode, Lesson, OverTime, Registers, ShaderCode } from './panels.tsx';
+import { AssemblyCode, Lesson, OverTime, Projects, Registers, ShaderCode } from './panels.tsx';
 import { keptIn, Places } from './places.ts';
 import { Picture } from './shader.ts';
 import { actsOn, screenOf, seenIn } from './seen.ts';
@@ -95,6 +95,7 @@ const app: Template = {
     panel('assembly', () => <AssemblyCode app={app} bench={bench} />);
     panel('shader', () => <ShaderCode bench={bench} onCode={onCode} />);
     panel('registers', () => <Registers bench={bench} />);
+    panel('projects', () => <Projects app={app} places={places} kept={kept} />);
     panel('time', () => <OverTime bench={bench} />);
     app.views.add({ id: 'sliders', title: 'Sliders', home: 'below', body: { kind: 'immediate', panel: sliders } });
     const tier = () => (document.documentElement.dataset.tier as 'full' | 'reduced' | 'flat') ?? 'full';
@@ -136,7 +137,8 @@ const app: Template = {
         chosen = '';
         bench.enter(keptIn(kept, open));
         void picture.write(bench.codeOf(bench.shader));
-        show(bench.lab);
+        // The list one was chosen from stays in front.
+        show(bench.lab, 'registers');
         helper.entered();
       }
       bench.tell();
@@ -200,11 +202,11 @@ const app: Template = {
 
     /** The panels a lab is done in, brought to the front; where the person put them is left alone. */
     let brought: string[] = [];
-    const show = (lab: Lab) => {
+    const show = (lab: Lab, but = '') => {
       // What another lab brought goes with it; what the person opened stays.
       for (const id of brought) if (!lab.shows.includes(id)) app.closeTab(id);
       brought = lab.shows.filter((id) => brought.includes(id) || !groupOf(app.dock.root, id));
-      for (const id of lab.shows) app.openView(id);
+      for (const id of lab.shows) if (id !== but) app.openView(id);
       // Opening a view gives the keyboard to the first thing in it a frame later; here it is the code that is wanted.
       requestAnimationFrame(() => focusLater(() => firstShownStop(document.body, '.mf-code textarea')));
     };
@@ -232,7 +234,7 @@ const app: Template = {
     app.commands.add({ id: 'lab.check', name: 'Check my answer', run: () => void check().catch((error: Error) => app.toasts.add(error.message, { kind: 'error' })) });
     app.commands.add({ id: 'lab.fresh', name: 'Begin this lab again', run: fresh });
     app.commands.add({ id: 'ask.open', name: 'Ask an agent', run: () => app.openView('ask') });
-    bind({ 'alt+a': 'ask.open' });
+    bind({ 'alt+a': 'ask.open', 'alt+j': 'panel.projects' });
     LABS.forEach((lab, at) => {
       app.commands.add({ id: `lab.${lab.id}`, name: lab.title, run: () => (bench.open(lab), show(lab)) });
       bind({ [`alt+shift+${at + 1}`]: `lab.${lab.id}` });
@@ -240,8 +242,16 @@ const app: Template = {
     transportCommands(app, bench.transport, 'transport');
     app.commands.add({ id: 'transport.start', name: 'Back to the start', run: () => bench.transport.timeline!.seek(0, true) });
     bind({ 'mod+enter': 'lab.check', 'alt+n': 'lab.next', 'alt+b': 'lab.back', 'alt+shift+r': 'lab.fresh', 'alt+p': 'transport.play', 'alt+.': 'transport.step', 'alt+,': 'transport.back', 'alt+home': 'transport.start', 'alt+=': 'transport.faster', 'alt+-': 'transport.slower' });
-    // The layout as it was left is left alone; a first visit begins with the lab's own panels in front.
-    if (kept.read(`moonglass.template.${info.id}.layout`) === null) requestAnimationFrame(() => show(bench.lab));
+    // The layout as it was left is left alone, but for a panel that has come since: it is put in its place once, in front.
+    const here = keptStore();
+    if (here.read('moonforge.layout') !== '2') {
+      here.write('moonforge.layout', '2');
+      requestAnimationFrame(() => {
+        if (groupOf(app.dock.root, 'projects')) return;
+        app.openView('projects');
+        app.setDock((was) => move(was, 'projects', groupOf(was.root, 'projects')!.id, 'center', 0));
+      });
+    }
 
     // However a closed panel is opened again (its key, the Window menu, the palette, the +), it stands where it stood.
     const opens = app.openView.bind(app);

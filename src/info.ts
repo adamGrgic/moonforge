@@ -6,7 +6,7 @@ import type { Dock } from '../../moonglass/src/core/dock.ts';
 import type { TemplateInfo } from '../../moonglass/src/core/templates.ts';
 
 const LEFT = { firstPx: 340 };
-const left = () => split('side', 'column', { ratio: 0.5 }, group('lesson', ['lesson']), group('registers', ['registers']));
+const left = () => split('side', 'column', { ratio: 0.5 }, group('lesson', ['lesson']), group('registers', ['projects', 'registers']));
 const code = () => group('code', ['assembly', 'shader']);
 
 export const info: TemplateInfo = {
@@ -24,10 +24,11 @@ export const info: TemplateInfo = {
     { id: 'sliders', title: 'Sliders', kind: 'props', home: 'more' },
     { id: 'made', title: 'Made for you', kind: 'canvas', home: 'see' },
     { id: 'ask', title: 'Ask', kind: 'text', home: 'ask' },
+    { id: 'projects', title: 'Projects', kind: 'text', home: 'registers' },
   ] as TemplateInfo['panels'],
   chrome: { bar: true },
   defaults: { title: 'Moonforge', label: '', viewport: 'beside', tier: 'full', density: 'comfortable' },
-  // The lesson over the registers, and the code with all the rest of the window.
+  // The lesson over the projects and the registers, and the code with all the rest of the window.
   dock: () => dock(split('whole', 'row', LEFT, left(), code())),
 };
 

@@ -38,8 +38,10 @@ echo "put into $to"
 
 if [ -n "$menu" ]; then
   "$here/moonforge" build
-  # One that is open goes on as it was; the next one opened is the new one.
-  "$here/moonforge" stop >/dev/null 2>&1 || true
+  # A newer page is there the next time it is opened. Only a newer server has the one that runs stopped, which the app open on it
+  # would notice.
+  kept=${MOONFORGE_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/moonforge}
+  cmp -s "$here/server/target/release/moonforge-server" "$kept/server" || "$here/moonforge" stop >/dev/null 2>&1 || true
   # Started with no console of its own (0 is a window nobody sees), and held until the window closes. What goes wrong is said.
   {
     printf 'code = CreateObject("WScript.Shell").Run("wsl.exe -d %s --exec /bin/sh ""%s/moonforge"" window", 0, True)\r\n' "$WSL_DISTRO_NAME" "$here"
