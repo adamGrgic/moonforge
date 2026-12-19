@@ -274,13 +274,18 @@ impl Agent {
         }
         let way = self.open()?;
         let html = client::text(way.port, &way.token, "GET", &format!("/api/attachments/{attachment}/view"), None)?;
+        Ok(self.place(html))
+    }
+
+    /// The same for a page the app keeps itself.
+    pub fn place(&self, html: String) -> Value {
         let at = crate::secret();
         let mut shown = self.shown.lock().expect("shown lock");
         if shown.len() > 50 {
             shown.clear();
         }
         shown.insert(at.clone(), html);
-        Ok(json!({ "at": format!("/made/{at}") }))
+        json!({ "at": format!("/made/{at}") })
     }
 
     pub fn made(&self, at: &str) -> Option<String> {

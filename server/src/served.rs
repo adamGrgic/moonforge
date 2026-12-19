@@ -193,6 +193,7 @@ impl Server {
             ("PUT", _) if path.starts_with("/api/kept/") => {
                 self.kept.write(&path["/api/kept/".len()..], &request.text()).map(|()| json!({})).map_err(failed)?
             }
+            ("POST", "/api/show") => self.agent.place(request.text()),
             ("GET", "/api/ask") => self.agent.look(project)?,
             ("POST", "/api/ask/connect") => {
                 let said = body();

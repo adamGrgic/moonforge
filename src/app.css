@@ -121,17 +121,45 @@ html {
   background: var(--mf-veil);
 }
 
-/* The speed chosen is a pill in its own ground, with no line under it. */
+/* The speed chosen is a pill in its own ground, with no line under it, and glides as the tabs' does. */
+.mg-workbench .mg-speeds {
+  position: relative;
+  isolation: isolate;
+}
+
 .mg-workbench .mg-speeds button {
   border-radius: 999px;
 }
 
 .mg-workbench .mg-speeds button[aria-checked='true'] {
+  background: var(--mg-control-bg);
   box-shadow: none;
 }
 
 .mg-workbench .mg-speeds button[aria-checked='true']:focus-visible {
   box-shadow: var(--mg-focus-glow, 0 0 #0000);
+}
+
+@supports (anchor-name: --speed) {
+  .mg-workbench .mg-speeds button[aria-checked='true'] {
+    anchor-name: --speed;
+    background: none;
+  }
+
+  .mg-workbench .mg-speeds::before {
+    content: '';
+    position: absolute;
+    position-anchor: --speed;
+    inset: anchor(top) anchor(right) anchor(bottom) anchor(left);
+    z-index: -1;
+    border-radius: 999px;
+    background: var(--mg-control-bg);
+    transition: inset 220ms var(--mg-ease, ease);
+  }
+
+  :root[data-motion='calm'] .mg-workbench .mg-speeds::before {
+    transition: none;
+  }
 }
 
 /* A hairline round each group of panels, a little clearer round the one with the keyboard. */
@@ -157,7 +185,7 @@ html {
   box-shadow: none;
 }
 
-/* No boxes: a tab is its name, the one shown brighter; the play bar, the tables and the gutter have no lines. */
+/* No boxes: a tab is its name, the one shown brighter on a pill that glides to the next; the play bar, the tables and the gutter have no lines. */
 .mg-workbench .mg-tabbar,
 .mg-workbench .mg-tabs {
   border: 0;
@@ -168,7 +196,13 @@ html {
   padding-left: 10px;
 }
 
-.mg-workbench .mg-tab-mark,
+/* The kit's own mark, which it moves; the clear edge keeps the pill off the row's. */
+.mg-workbench .mg-tab-mark {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: var(--mg-control-bg) padding-box;
+}
+
 .mg-workbench .mg-tab,
 .mg-workbench .mg-tab:hover,
 .mg-workbench .mg-tab[aria-selected='true'] {
@@ -422,57 +456,28 @@ html {
   max-width: 320px;
 }
 
-/* The projects of a workspace, a line each: its name, and the lab it was left in. */
+/* The projects of the workspace as a tree. */
 .mf-projects {
-  box-sizing: border-box;
-  height: 100%;
-  overflow: auto;
-  padding: 10px 16px 16px;
-}
-
-.mf-projects > p {
-  margin: 0 8px 8px;
-  color: var(--mg-faint);
-  font-size: calc(12px * var(--mg-size));
-}
-
-.mf-projects ul {
-  margin: 0 0 8px;
-  padding: 0;
-  list-style: none;
-}
-
-.mf-projects li button {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  width: 100%;
-  padding: 7px 8px;
-  border: 0;
-  border-radius: 2px;
-  background: none;
-  color: var(--mg-text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
+  box-sizing: border-box;
+  height: 100%;
+  padding: 4px 8px 10px;
 }
 
-.mf-projects li button > :last-child {
+.mf-projects-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px 4px 12px;
   color: var(--mg-faint);
   font-size: calc(12px * var(--mg-size));
 }
 
-.mf-projects li button:hover {
-  background: var(--mg-hover, color-mix(in srgb, var(--mg-text) 5%, transparent));
-}
-
-.mf-projects li button[aria-current] {
-  background: var(--mg-control-bg);
-  font-weight: 600;
-}
-
-.mf-projects li button[aria-current] > :last-child {
-  font-weight: 400;
+.mf-projects > :last-child {
+  flex: 1;
+  min-height: 0;
 }
 
 /* An agent beside the person (ask/chat.tsx). */

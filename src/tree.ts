@@ -1,0 +1,170 @@
+// A project is a tree of components: folders, lessons, code, simulations and its conversation. Everything the editor shows is one
+// of them, or what one of them comes to as it runs. Pure but for where it is kept: the tree in one place, what is in each component
+// beside it under its own id.
+
+import type { Kept } from '../../moonglass/src/core/kept.ts';
+import type { Lab } from './labs.ts';
+import { LABS } from './labs.ts';
+
+export type Kind = 'folder' | 'lesson' | 'assembly' | 'shader' | 'simulation' | 'conversation';
+export interface Component {
+  id: string;
+  kind: Kind;
+  name: string;
+  /** The folder it is in; null at the top of the project. */
+  in: string | null;
+  /** The lab it came with, whose lesson, words for its registers and answer go with whatever is in the folder. */
+  lab?: string;
+  /** Where a simulation came from: what it was attached to as it was made. */
+  from?: string;
+}
+
+/** What is taken out, whole, so that it can be put back as it was. */
+export interface Taken {
+  was: readonly Component[];
+}
+
+const KEY = 'moonforge.tree';
+const KINDS: readonly Kind[] = ['folder', 'lesson', 'assembly', 'shader', 'simulation', 'conversation'];
+export const isCode = (one: Component | null | undefined): one is Component & { kind: 'assembly' | 'shader' } => one?.kind === 'assembly' || one?.kind === 'shader';
+
+/** What a new file of each kind begins with, so that it runs at once. */
+const STARTS: Partial<Record<Kind, string>> = {
+  assembly: `li   t0, 1         # put a number in a register\n`,
+  shader: `vec3 colour(vec2 p) {\n  return vec3(p.x, p.y, 0.5);\n}\n`,
+};
+const ENDS: Partial<Record<Kind, string>> = { assembly: '.s', shader: '.glsl' };
+
+/** A project as it begins: a folder for each lab, and its conversation. A lab's code has the lab's own id. */
+const begins = (): Component[] => [
+  ...LABS.flatMap((lab): Component[] => [
+    { id: `f-${lab.id}`, kind: 'folder', name: lab.title, in: null, lab: lab.id },
+    { id: `l-${lab.id}`, kind: 'lesson', name: 'Lesson', in: `f-${lab.id}`, lab: lab.id },
+    { id: lab.id, kind: lab.kind, name: `${lab.id}${ENDS[lab.kind]}`, in: `f-${lab.id}`, lab: lab.id },
+  ]),
+  { id: 'talk', kind: 'conversation', name: 'Conversation', in: null },
+];
+
+function read(text: string | null): Component[] {
+  try {
+    const all = (JSON.parse(text ?? '') as Component[]).filter((one) => /^[a-z0-9-]{1,40}$/.test(one.id) && KINDS.includes(one.kind) && typeof one.name === 'string');
+    const folders = new Set(all.filter((one) => one.kind === 'folder').map((one) => one.id));
+    // One whose folder is not there is at the top, and not lost.
+    if (all.some((one) => one.kind === 'conversation')) return all.map((one) => (one.in !== null && !folders.has(one.in) ? { ...one, in: null } : one));
+  } catch {
+    /* nothing kept yet, or nothing that can be read */
+  }
+  return begins();
+}
+
+const fresh = (): string => Array.from(crypto.getRandomValues(new Uint8Array(10)), (one) => (one % 36).toString(36)).join('');
+
+export class Tree {
+  private now: readonly Component[];
+  private readonly kept: Kept;
+  private readonly heard = new Set<() => void>();
+
+  constructor(kept: Kept) {
+    this.kept = kept;
+    this.now = read(kept.read(KEY));
+  }
+
+  listen = (heard: () => void): (() => void) => {
+    this.heard.add(heard);
+    return () => this.heard.delete(heard);
+  };
+
+  private become(next: readonly Component[]): void {
+    this.now = next;
+    this.kept.write(KEY, JSON.stringify(next));
+    for (const one of this.heard) one();
+  }
+
+  get all(): readonly Component[] {
+    return this.now;
+  }
+  get = (id: string | null): Component | null => this.now.find((one) => one.id === id) ?? null;
+  children = (id: string | null): Component[] => this.now.filter((one) => one.in === id);
+  /** Every component as it is listed, each folder's after it. */
+  listed = (from: string | null = null): Component[] => this.children(from).flatMap((one) => [one, ...this.listed(one.id)]);
+
+  /** The lab something is of: its own, or that of the folder it stands in, however deep. */
+  labOf(one: Component | null): Lab | null {
+    for (let at = one; at; at = this.get(at.in)) if (at.lab) return LABS.find((lab) => lab.id === at.lab) ?? null;
+    return null;
+  }
+  /** The first of these kinds beside something, in the folder it stands in. */
+  beside = (one: Component, kinds: readonly Kind[]): Component | null => this.children(one.in).find((each) => kinds.includes(each.kind)) ?? null;
+
+  /** What is in a component: what was written there, else what it came with. */
+  words = (id: string): string => this.kept.read(`moonforge.code.${id}`) ?? this.came(id);
+  /** What it came with: the lab's code for the lab's own file, a first line for any other. */
+  came(id: string): string {
+    const one = this.get(id);
+    return LABS.find((lab) => lab.id === id)?.start ?? (one && STARTS[one.kind]) ?? '';
+  }
+  write(id: string, text: string): void {
+    this.kept.write(`moonforge.code.${id}`, text);
+  }
+
+  /** A name nothing beside it has: `program.s`, then `program 2.s`. */
+  private free(name: string, beside: string | null): string {
+    const taken = new Set(this.children(beside).map((one) => one.name.toLowerCase()));
+    const [, stem, end] = /^(.*?)(\.[a-z]+)?$/.exec(name)!;
+    let free = name;
+    for (let n = 2; taken.has(free.toLowerCase()); n += 1) free = `${stem} ${n}${end ?? ''}`;
+    return free;
+  }
+  /** Why a name cannot be given there, in a sentence. */
+  refuses = (name: string, beside: string | null, but = ''): string | null =>
+    !name.trim() ? 'It needs a name.' : this.children(beside).some((one) => one.id !== but && one.name.toLowerCase() === name.trim().toLowerCase()) ? `There is one called ${name.trim()} here already.` : null;
+
+  /** Adds one, in a folder or at the top, and answers it. A file's name is given its ending where it has none. */
+  add(kind: Kind, name: string, into: string | null, more: { from?: string; text?: string } = {}): Component {
+    const end = ENDS[kind] ?? '';
+    const whole = name.trim() || { folder: 'Folder', assembly: 'program', shader: 'picture' }[kind as string] || kind;
+    const made: Component = { id: fresh(), kind, name: this.free(whole.toLowerCase().endsWith(end) ? whole : whole + end, into), in: into, ...(more.from ? { from: more.from } : {}) };
+    if (more.text !== undefined) this.write(made.id, more.text);
+    this.become([...this.now, made]);
+    return made;
+  }
+  rename(id: string, name: string): void {
+    this.become(this.now.map((one) => (one.id === id ? { ...one, name: name.trim() } : one)));
+  }
+  /** Another of a file, with what is in it now. */
+  copy(id: string): Component | null {
+    const one = this.get(id);
+    if (!isCode(one)) return null;
+    const made = this.add(one.kind, one.name, one.in, { text: this.words(id) });
+    return made;
+  }
+
+  /** Puts something in a folder (null: the top) at a place among what is there without it: nothing, or why not. */
+  move(id: string, into: string | null, index: number): string | void {
+    const one = this.get(id);
+    if (!one) return 'That is not here any more.';
+    if (into !== null && this.get(into)?.kind !== 'folder') return 'Only a folder holds other things.';
+    for (let at = this.get(into); at; at = this.get(at.in)) if (at.id === id) return 'A folder cannot be put in itself.';
+    const why = this.refuses(one.name, into, id);
+    if (why) return why;
+    const rest = this.now.filter((each) => each.id !== id);
+    const among = rest.filter((each) => each.in === into);
+    const before = among[index];
+    const at = before ? rest.indexOf(before) : rest.length;
+    this.become([...rest.slice(0, at), { ...one, in: into }, ...rest.slice(at)]);
+  }
+
+  /** Takes one out, a folder with all that is in it. What was in them is kept, for as long as it may be put back. */
+  remove(id: string): Taken | string {
+    const one = this.get(id);
+    if (!one) return 'That is not here any more.';
+    const gone = new Set([id, ...this.listed(id).map((each) => each.id)]);
+    if (this.now.some((each) => gone.has(each.id) && each.kind === 'conversation')) return 'A project has its one conversation, which stays with it.';
+    const was = this.now;
+    this.become(this.now.filter((each) => !gone.has(each.id)));
+    return { was };
+  }
+  putBack({ was }: Taken): void {
+    this.become(was);
+  }
+}

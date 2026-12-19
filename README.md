@@ -28,6 +28,9 @@ any agent:
 **Workspaces and projects** are at the top right. A workspace is divided into projects, and each project has its own code, its
 own place in the labs and its own conversation.
 
+A project is a tree: folders, lessons, code, simulations and its conversation. Whatever the editor shows is something of it
+([decision 0005](docs/decisions/0005-a-project-is-a-tree-and-all-that-is-seen-is-of-it.md)).
+
 **With an agent beside you**: press **Ask**. Have one started for you, or connect your own: by a few lines pasted to it, or from
 an app over MCP. It sees what you see, can step and point in the app, and what it writes goes in by your press. The server runs a
 Mythwright of Moonforge's own for that, and starts it only then.

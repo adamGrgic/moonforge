@@ -31,10 +31,10 @@ test('the sun on the right is the answer, in the middle and on the left is not',
 test('the code is there the next time, and as it came when that is asked', () => {
   const kept = store();
   const bench = new Bench(kept);
-  bench.write(loop, 'li t0, 1');
-  assert.equal(new Bench(kept).codeOf(loop), 'li t0, 1');
-  assert.equal(bench.fresh(loop), 'li t0, 1');
-  assert.equal(bench.codeOf(loop), loop.start);
+  bench.write('loop', 'li t0, 1');
+  assert.equal(new Bench(kept).codeOf('loop'), 'li t0, 1');
+  bench.write('loop', bench.tree.came('loop'));
+  assert.equal(bench.codeOf('loop'), loop.start);
 });
 
 test('it goes on and back a step, never past either end', () => {
@@ -55,17 +55,51 @@ test('it goes on and back a step, never past either end', () => {
 test('a program with a mistake has nothing to run, and the last lab is open the next time', () => {
   const kept = store();
   const bench = new Bench(kept);
-  bench.write(loop, 'ad t0, t0, t0');
+  bench.write('loop', 'ad t0, t0, t0');
   assert.equal(bench.steps, 0);
   assert.equal(bench.problems.length, 1);
   bench.checkProgram();
   assert.equal(bench.answer!.right, false);
   bench.go(1);
   assert.equal(new Bench(kept).lab, list);
+  assert.equal(new Bench(kept).code?.id, 'list');
 });
 
 test("a compiler's words are said on the learner's line", () => {
   const code = 'vec3 colour(vec2 p) {\n  return vec3(siz);\n}\n';
   assert.deepEqual(mistakes("ERROR: 0:2: 'siz' : undeclared identifier\n", code), [{ line: 2, says: 'Nothing is called siz here. Is it spelled as it was made?' }]);
   assert.equal(mistakes("ERROR: 0:100002: '' : syntax error", code)[0]!.line, 3);
+});
+
+test('what is shown follows what is opened in the tree: a lesson brings its code, and code its lesson', () => {
+  const bench = new Bench(store());
+  bench.open('l-list');
+  assert.deepEqual([bench.chosen, bench.assembly?.id, bench.lesson?.id, bench.steps], ['l-list', 'list', 'l-list', 23]);
+  bench.open('dots');
+  assert.deepEqual([bench.code?.kind, bench.assembly?.id, bench.lesson?.id], ['shader', 'list', 'l-dots']);
+  bench.open('f-loop');
+  assert.equal(bench.chosen, 'dots');
+  bench.go(-1);
+  assert.equal(bench.code?.id, 'list');
+});
+
+test('a file of one’s own runs with no lesson, and the register it ends on is drawn', () => {
+  const bench = new Bench(store());
+  const mine = bench.tree.add('assembly', 'mine', null, { text: 'li t0, 2\nadd a0, t0, t0' });
+  bench.open(mine.id);
+  assert.deepEqual([bench.lab, bench.lesson, bench.watch, bench.steps], [null, null, 'a0', 2]);
+  bench.checkProgram();
+  assert.equal(bench.answer, null);
+});
+
+test('what is deleted while it is open gives way to the next, and an empty project shows nothing', () => {
+  const bench = new Bench(store());
+  const taken = bench.tree.remove('f-loop');
+  assert.deepEqual([bench.code?.id, bench.steps], ['list', 23]);
+  bench.tree.remove('f-list');
+  bench.tree.remove('f-dots');
+  assert.deepEqual([bench.code, bench.assembly, bench.shader, bench.program?.instructions.length], [null, null, null, 0]);
+  assert.ok(typeof taken !== 'string');
+  bench.tree.putBack(taken);
+  assert.deepEqual([bench.code?.id, bench.steps], ['loop', 17]);
 });

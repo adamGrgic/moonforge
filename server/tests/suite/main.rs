@@ -246,3 +246,15 @@ fn an_agent_of_the_persons_own_is_given_words_that_run_as_they_stand() {
             && !words["app"]["say"].as_str().unwrap().contains("inv_abc")
     );
 }
+
+#[test]
+fn a_page_the_app_keeps_is_shown_at_an_address_of_its_own_that_reaches_nothing() {
+    let rig = rig();
+    let page = rig.page();
+    let at = rig.ask("POST", "/api/show", &page, "<p>a ball").json()["at"].as_str().unwrap().to_string();
+    let got = rig.ask("GET", &at, "", "");
+    assert_eq!((got.status, got.body.as_str()), (200, "<p>a ball"));
+    assert!(got.head.contains("sandbox allow-scripts; default-src 'none'"), "{}", got.head);
+    assert_eq!(rig.ask("GET", "/made/guessed", "", "").status, 404);
+    assert_eq!(rig.ask("POST", "/api/show", "", "<p>x").status, 401);
+}

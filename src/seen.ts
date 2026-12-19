@@ -3,25 +3,32 @@
 
 import type { Act } from './ask/helper.ts';
 import type { Bench } from './bench.ts';
-import { LABS } from './labs.ts';
 import { explained, MEMORY_FROM, REGISTERS, wordAt } from './riscv.ts';
 
 const numbered = (code: string, marks: ReadonlyMap<number, string>) => code.split('\n').map((line, at) => `${String(at + 1).padStart(2)} ${marks.get(at + 1) ?? ' '} ${line}`).join('\n');
 const wrong = (problems: readonly { line: number; says: string }[]) => (problems.length ? `\nMarked as wrong:\n${problems.map((one) => `- line ${one.line}: ${one.says}`).join('\n')}\n` : '');
 
-/** The screen in Markdown: the lab, the lesson, the code with the line that runs next, and every number beside it. */
+/** The project as its tree, each line with the id a component is opened by. */
+const treeOf = ({ tree, chosen }: Bench): string => {
+  const lines = (from: string | null, deep: number): string[] => tree.children(from).flatMap((one) => [`${'  '.repeat(deep)}- ${one.name} (${one.kind}, id ${one.id})${one.id === chosen ? ', open' : ''}`, ...lines(one.id, deep + 1)]);
+  return lines(null, 0).join('\n');
+};
+
+/** The screen in Markdown: the project, the lesson, the code with the line that runs next, and every number beside it. */
 export function screenOf(bench: Bench, { open, chosen, sliders, where }: { open: readonly string[]; chosen: string; sliders: string; where: string }): string {
-  const { lab, assembly, now, before, program } = bench;
-  const said = [`# What the person sees in Moonforge\n\n${where}\nLab ${LABS.indexOf(lab) + 1} of ${LABS.length}: **${lab.title}** (\`${lab.id}\`).\nOpen panels: ${open.join(', ') || 'none'}.`];
+  const { code, assembly, uses, now, before, program } = bench;
+  const lab = bench.tree.labOf(bench.lesson);
+  const said = [`# What the person sees in Moonforge\n\n${where}\nThey work on ${code ? `**${code.name}** (\`${code.id}\`)` : 'nothing yet'}.\nOpen panels: ${open.join(', ') || 'none'}.\n\n${treeOf(bench)}`];
   if (chosen) said.push(`## What they have selected\n\nA question about "this" is about it.\n\n\`\`\`\n${chosen}\n\`\`\``);
-  said.push(`## The lesson they read\n\n${lab.lesson}`);
+  if (lab) said.push(`## The lesson beside it: ${lab.title}\n\n${lab.lesson}`);
   if (bench.answer) said.push(`They last pressed Check my answer: ${bench.answer.right ? 'right' : 'not yet'}. It said: ${bench.answer.says}`);
-  if (lab.kind === 'shader') {
-    said.push(`## Their shader (GLSL; a function \`colour\`, with \`time\`, \`size\` and \`glow\` at hand)\n\n\`\`\`glsl\n${numbered(bench.codeOf(lab), new Map())}\n\`\`\`\n${wrong(bench.shaderProblems)}\nSliders: ${sliders}.`);
+  if (!code) return said.join('\n\n');
+  if (code.kind === 'shader') {
+    said.push(`## Their shader (GLSL; a function \`colour\`, with \`time\`, \`size\` and \`glow\` at hand)\n\n\`\`\`glsl\n${numbered(bench.codeOf(code.id), new Map())}\n\`\`\`\n${wrong(bench.shaderProblems)}\nSliders: ${sliders}.`);
     return said.join('\n\n');
   }
   const next = program && now && now.stopped === null ? program.instructions[now.pc / 4]!.line : 0;
-  said.push(`## Their code (RISC-V, 32 bits; a simulated processor with memory from 1000 to 1999)\n\n${next ? 'The line marked > runs next.' : 'Nothing runs next.'}\n\n\`\`\`asm\n${numbered(bench.codeOf(assembly), new Map([[next, '>']]))}\n\`\`\`\n${wrong(bench.problems)}`);
+  said.push(`## Their code (RISC-V, 32 bits; a simulated processor with memory from 1000 to 1999)\n\n${next ? 'The line marked > runs next.' : 'Nothing runs next.'}\n\n\`\`\`asm\n${numbered(bench.codeOf((assembly ?? code).id), new Map([[next, '>']]))}\n\`\`\`\n${wrong(bench.problems)}`);
   if (!now || !program) {
     said.push('It cannot be run until what is wrong is mended.');
     return said.join('\n\n');
@@ -30,8 +37,8 @@ export function screenOf(bench: Bench, { open, chosen, sliders, where }: { open:
   const used = new Set(program.instructions.flatMap((one) => [one.rd, one.rs1, one.rs2]));
   said.push(
     `| Register | For | Before the last step | Now |\n|---|---|---|---|\n${REGISTERS.map((name, at) => ({ name, at }))
-      .filter(({ name, at }) => at && (used.has(at) || name in assembly.uses))
-      .map(({ name, at }) => `| ${name} | ${assembly.uses[name] ?? ''} | ${before?.registers[at] ?? ''} | ${now.registers[at]} |`)
+      .filter(({ at }) => at && used.has(at))
+      .map(({ name, at }) => `| ${name} | ${uses[name] ?? ''} | ${before?.registers[at] ?? ''} | ${now.registers[at]} |`)
       .join('\n')}`,
   );
   if (program.named.size) {
@@ -42,11 +49,12 @@ export function screenOf(bench: Bench, { open, chosen, sliders, where }: { open:
 }
 
 /** The same in a few words, for the person: what it is shown of them. */
-export const seenIn = (bench: Bench, chosen: string): string => [bench.lab.title, ...(bench.lab.kind === 'assembly' && bench.program ? [`step ${bench.at} of ${bench.steps}`] : []), ...(chosen ? [`“${chosen.replace(/\s+/g, ' ').trim().slice(0, 24)}${chosen.trim().length > 24 ? '…' : ''}”`] : [])].join(' · ');
+export const seenIn = (bench: Bench, chosen: string): string => [bench.code?.name ?? 'nothing yet', ...(bench.code?.kind === 'assembly' && bench.program ? [`step ${bench.at} of ${bench.steps}`] : []), ...(chosen ? [`“${chosen.replace(/\s+/g, ' ').trim().slice(0, 24)}${chosen.trim().length > 24 ? '…' : ''}”`] : [])].join(' · ');
 
 export interface Hands {
   open: (panel: string) => void;
-  lab: (id: string) => void;
+  /** Opens a component of the project. */
+  go: (id: string) => void;
   panels: readonly { id: string; title: string }[];
 }
 
@@ -58,7 +66,7 @@ const whole = (given: unknown, least: number, most: number, what: string): numbe
 
 /** What the agent may do here. None of it changes what the person wrote. */
 export const actsOn = (bench: Bench, hands: Hands): Act[] => [
-  { name: 'lab', takes: 'id=loop', says: `Opens a lab: ${LABS.map((one) => `${one.id} (${one.title})`).join(', ')}.`, run: ({ id }) => (LABS.some((one) => one.id === id) ? hands.lab(String(id)) : `There is no lab called ${String(id)}. There are ${LABS.map((one) => one.id).join(', ')}.`) },
+  { name: 'go', takes: 'id=loop', says: 'Opens a component of the project, by the id the tree in screen.md gives it.', run: ({ id }) => { const one = bench.tree.get(String(id)); if (!one) return `There is nothing in the project with the id ${String(id)}.`; if (one.kind === 'folder') return `${one.name} is a folder. Open something in it.`; hands.go(one.id); } },
   {
     name: 'step',
     takes: 'to=9',
@@ -74,10 +82,11 @@ export const actsOn = (bench: Bench, hands: Hands): Act[] => [
     takes: 'line=4 says="the sum grows here"',
     says: 'Marks a line of the code being worked on and writes a few words by it, until they go on. line=0 takes it away.',
     run: ({ line, says }) => {
-      const lines = bench.codeOf(bench.lab).split('\n').length;
+      if (!bench.code) return 'There is no code open.';
+      const lines = bench.codeOf(bench.code.id).split('\n').length;
       const at = whole(line, 0, lines, 'The line');
       bench.point(at ? { line: at, says: String(says ?? '').slice(0, 120) } : null);
-      hands.open(bench.lab.kind === 'shader' ? 'shader' : 'assembly');
+      hands.open(bench.code.kind);
     },
   },
   { name: 'open', takes: 'panel=time', says: `Opens a panel: ${hands.panels.map((one) => `${one.id} (${one.title})`).join(', ')}.`, run: ({ panel }) => (hands.panels.some((one) => one.id === panel) ? hands.open(String(panel)) : `There is no panel called ${String(panel)}. There are ${hands.panels.map((one) => one.id).join(', ')}.`) },

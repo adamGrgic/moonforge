@@ -1,21 +1,25 @@
-// What the bench holds and what may be done to it, with no page in it: which lab is open, the code of each as it was left,
-// the run of the program, and where in it we are.
+// What the bench shows and what may be done to it, with no page in it: which components of the project are open, the run of the
+// assembly among them, and where in it we are.
 
 import type { CodeProblem } from '../../moonglass/src/core/code.ts';
 import type { Kept } from '../../moonglass/src/core/kept.ts';
 import type { TransportModel } from '../../moonglass/src/core/transport.ts';
-import type { Answer, AssemblyLab, Lab, ShaderLab } from './labs.ts';
-import { LABS } from './labs.ts';
+import type { Answer, AssemblyLab, Lab } from './labs.ts';
 import type { Machine, Program } from './riscv.ts';
-import { assemble, runOf } from './riscv.ts';
-
-const isAssembly = (lab: Lab): lab is AssemblyLab => lab.kind === 'assembly';
+import { assemble, REGISTERS, runOf } from './riscv.ts';
+import type { Component } from './tree.ts';
+import { isCode, Tree } from './tree.ts';
 
 export class Bench {
-  lab: Lab = LABS[0]!;
-  /** The assembly lab last open: what its code, registers and chart go on showing beside a shader. */
-  assembly: AssemblyLab = LABS.find(isAssembly)!;
-  readonly shader: ShaderLab = LABS.find((one): one is ShaderLab => one.kind === 'shader')!;
+  /** The project that is open: all that is shown is something of it. */
+  tree!: Tree;
+  /** What was opened last, marked in the tree. */
+  chosen: string | null = null;
+  /** The code being worked on, the assembly and the shader each shown last, and the lesson beside the one worked on. */
+  code: Component | null = null;
+  assembly: Component | null = null;
+  shader: Component | null = null;
+  simulation: Component | null = null;
   program: Program | null = null;
   problems: CodeProblem[] = [];
   shaderProblems: CodeProblem[] = [];
@@ -29,23 +33,85 @@ export class Bench {
   private pace = 2;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private readonly heard = new Set<() => void>();
-  private kept: Kept;
+  private kept!: Kept;
+  private unheard = () => {};
 
   constructor(kept: Kept) {
-    this.kept = kept;
     this.enter(kept);
   }
 
-  /** Another project: its lab, its code and its run in place of what was there. */
+  /** Another project: its tree, and what was open in it. */
   enter(kept: Kept): void {
+    this.unheard();
     this.kept = kept;
-    this.lab = LABS.find((one) => one.id === kept.read('moonforge.lab')) ?? LABS[0]!;
-    this.assembly = isAssembly(this.lab) ? this.lab : LABS.find(isAssembly)!;
+    this.tree = new Tree(kept);
+    this.unheard = this.tree.listen(() => this.changed());
+    this.code = this.assembly = this.shader = this.simulation = null;
+    this.shaderProblems = [];
+    // Before there was a tree, the lab that was open was kept, whose code has the same id.
+    const was = this.tree.get(kept.read('moonforge.open') ?? kept.read('moonforge.lab'));
+    this.put(was && was.kind !== 'folder' ? was : (this.tree.listed().find(isCode) ?? null));
+    this.tell();
+  }
+
+  /** The tree is another: what was shown and is gone gives way to the next there is. */
+  private changed(): void {
+    const still = (one: Component | null) => (one ? this.tree.get(one.id) : null);
+    const had = this.assembly?.id;
+    this.assembly = still(this.assembly) ?? this.tree.listed().find((one) => one.kind === 'assembly') ?? null;
+    this.shader = still(this.shader) ?? this.tree.listed().find((one) => one.kind === 'shader') ?? null;
+    this.code = still(this.code) ?? this.assembly ?? this.shader;
+    this.simulation = still(this.simulation);
+    if (!this.tree.get(this.chosen)) this.chosen = this.code?.id ?? null;
+    if (had !== this.assembly?.id) this.read();
+    this.tell();
+  }
+
+  private put(one: Component | null): void {
+    this.chosen = one?.id ?? null;
     this.answer = null;
     this.pointed = null;
-    this.shaderProblems = [];
-    this.read();
-    this.tell();
+    // A lesson is opened with the code it is about.
+    if (one?.kind === 'simulation') this.simulation = one;
+    const code = isCode(one) ? one : one?.kind === 'lesson' ? this.tree.beside(one, ['assembly', 'shader']) : null;
+    if (code) this.code = code;
+    const now: Component | null = this.code;
+    const had = this.assembly?.id;
+    const first = (kind: string) => this.tree.listed().find((each) => each.kind === kind) ?? null;
+    this.assembly = now?.kind === 'assembly' ? now : (this.assembly ?? first('assembly'));
+    this.shader = now?.kind === 'shader' ? now : (this.shader ?? first('shader'));
+    this.code ??= this.assembly ?? this.shader;
+    if (had !== this.assembly?.id || !this.states.length) this.read();
+  }
+
+  /** The lab of the code being worked on, where it has one: its lesson, and what an answer is. */
+  get lab(): Lab | null {
+    return this.tree.labOf(this.code);
+  }
+  /** What the registers of the assembly are for, where its lab says, and the one drawn over time. */
+  get uses(): AssemblyLab['uses'] {
+    const lab = this.tree.labOf(this.assembly);
+    return lab?.kind === 'assembly' ? lab.uses : {};
+  }
+  get watch(): string {
+    const lab = this.tree.labOf(this.assembly);
+    if (lab?.kind === 'assembly') return lab.watch;
+    // Else the one the program writes last before it ends, which is mostly what it was for.
+    const last = this.program?.instructions.findLast((one) => one.rd);
+    return REGISTERS[last?.rd ?? 5]!;
+  }
+  /** The lessons of the project in their order, and which is beside what is open. */
+  get lessons(): Component[] {
+    return this.tree.listed().filter((one) => one.kind === 'lesson');
+  }
+  get lesson(): Component | null {
+    const chosen = this.tree.get(this.chosen);
+    if (chosen?.kind === 'lesson') return chosen;
+    for (let at = this.code; at; at = this.tree.get(at.in)) {
+      const one = this.tree.beside(at, ['lesson']);
+      if (one && at.in !== null) return one;
+    }
+    return null;
   }
 
   listen = (heard: () => void): (() => void) => {
@@ -57,7 +123,7 @@ export class Bench {
     for (const one of this.heard) one();
   }
 
-  codeOf = (lab: Lab): string => this.kept.read(`moonforge.code.${lab.id}`) ?? lab.start;
+  codeOf = (id: string): string => this.tree.words(id);
 
   get now(): Machine | null {
     return this.states[this.at] ?? null;
@@ -71,42 +137,34 @@ export class Bench {
     return Math.max(0, this.states.length - 1);
   }
 
-  open(lab: Lab): void {
-    this.lab = lab;
-    this.answer = null;
-    this.pointed = null;
-    this.kept.write('moonforge.lab', lab.id);
-    if (isAssembly(lab) && lab !== this.assembly) {
-      this.assembly = lab;
-      this.read();
-    }
+  /** Opens something of the project; what is not there changes nothing. A folder is no thing to look at. */
+  open(id: string): void {
+    const one = this.tree.get(id);
+    if (!one || one.kind === 'folder') return;
+    this.kept.write('moonforge.open', id);
+    this.put(one);
     this.tell();
   }
 
-  /** The lab so many places on or back, held to the first and the last. */
+  /** The lesson so many places on or back, with its code, held to the first and the last. */
   go(by: number): void {
-    const to = LABS[LABS.indexOf(this.lab) + by];
-    if (to) this.open(to);
+    const all = this.lessons;
+    const to = all[all.findIndex((one) => one.id === this.lesson?.id) + by];
+    if (to) this.open(this.tree.beside(to, ['assembly', 'shader'])?.id ?? to.id);
   }
 
-  write(lab: Lab, code: string): void {
-    this.kept.write(`moonforge.code.${lab.id}`, code);
+  write(id: string, code: string): void {
+    this.tree.write(id, code);
     this.answer = null;
     this.pointed = null;
-    if (lab === this.assembly) this.read();
+    if (id === this.assembly?.id) this.read();
     this.tell();
-  }
-
-  /** Its code as it came. What was there is handed back, to be put back by whoever asks. */
-  fresh(lab: Lab): string {
-    const was = this.codeOf(lab);
-    this.write(lab, lab.start);
-    return was;
   }
 
   checkProgram(): void {
     const end = this.states.at(-1);
-    this.answer = !this.program || !end ? { right: false, says: 'Mend what is marked in the code first, and then it can be run.' } : this.assembly.check(end);
+    const { lab } = this;
+    this.answer = !this.program || !end ? { right: false, says: 'Mend what is marked in the code first, and then it can be run.' } : lab?.kind === 'assembly' ? lab.check(end) : null;
     this.tell();
   }
 
@@ -122,7 +180,7 @@ export class Bench {
 
   private read(): void {
     this.pause();
-    const { program, problems } = assemble(this.codeOf(this.assembly));
+    const { program, problems } = assemble(this.assembly ? this.codeOf(this.assembly.id) : '');
     this.program = program;
     this.problems = problems;
     this.states = program ? runOf(program) : [];

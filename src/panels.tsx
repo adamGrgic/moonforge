@@ -1,28 +1,26 @@
 // The panels: each reads the bench, is drawn again as it changes (`useHeard`), and asks for every change through it.
 
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
-import type { Kept } from '../../moonglass/src/core/kept.ts';
 import { CodeView, FigureTable, Plot, Prose, TransportBar, useHeard } from '../../moonglass/src/preact/index.ts';
 import type { Bench } from './bench.ts';
-import { LABS } from './labs.ts';
-import { keptIn } from './places.ts';
-import type { Places } from './places.ts';
 import { explained, MEMORY_FROM, MEMORY_SIZE, REGISTERS, wordAt } from './riscv.ts';
 
 export function Lesson({ app, bench }: { app: MoonGlass; bench: Bench }) {
   useHeard(bench.listen);
-  const { lab, answer } = bench;
-  const at = LABS.indexOf(lab);
+  const { answer, lessons, lesson } = bench;
+  const lab = bench.tree.labOf(lesson);
+  if (!lesson || !lab) return <p class="mf-none">No lesson goes with this file. Put it in a lab's folder, and that one's lesson stands here.</p>;
+  const at = lessons.findIndex((one) => one.id === lesson.id);
   return (
-    <div class="mf-lesson" key={lab.id}>
+    <div class="mf-lesson" key={lesson.id}>
       <div class="mf-which">
         <span>
-          Lab {at + 1} of {LABS.length}
+          Lab {at + 1} of {lessons.length}
         </span>
         <button type="button" class="mg-control mg-button ghost" disabled={at === 0} onClick={() => app.run('lab.back')}>
           Back
         </button>
-        <button type="button" class="mg-control mg-button ghost" disabled={at === LABS.length - 1} onClick={() => app.run('lab.next')}>
+        <button type="button" class="mg-control mg-button ghost" disabled={at === lessons.length - 1} onClick={() => app.run('lab.next')}>
           Next
         </button>
       </div>
@@ -44,8 +42,8 @@ export function Lesson({ app, bench }: { app: MoonGlass; bench: Bench }) {
 
 /** The words of whoever points at a line, over the code and in the colour of its mark. */
 function Pointed({ bench, in: kind }: { bench: Bench; in: 'assembly' | 'shader' }) {
-  const { pointed, lab } = bench;
-  return pointed && lab.kind === kind && pointed.says ? (
+  const { pointed, code } = bench;
+  return pointed && code?.kind === kind && pointed.says ? (
     <p class="mf-pointed" role="status">
       Line {pointed.line}: {pointed.says}
     </p>
@@ -55,6 +53,7 @@ function Pointed({ bench, in: kind }: { bench: Bench; in: 'assembly' | 'shader' 
 export function AssemblyCode({ app, bench }: { app: MoonGlass; bench: Bench }) {
   useHeard(bench.listen);
   const { assembly, program, now, problems, pointed } = bench;
+  if (!assembly) return <p class="mf-none">This project has no assembly. Add a file under Projects, by New.</p>;
   const line = program && now && now.stopped === null ? program.instructions[now.pc / 4]!.line : null;
   return (
     <div class="mf-code">
@@ -66,14 +65,15 @@ export function AssemblyCode({ app, bench }: { app: MoonGlass; bench: Bench }) {
         <Pointed bench={bench} in="assembly" />
       </div>
       {/* The kit's colours know no assembly yet: the shell's are borrowed, for its comments and numbers. */}
-      <CodeView key={assembly.id} look="page" lang="shell" label="Your assembly" editable text={bench.codeOf(assembly)} onChange={(code) => bench.write(assembly, code)} problems={problems} marks={[...(pointed && bench.lab === assembly ? [{ line: pointed.line, says: pointed.says, tone: 2 }] : []), ...(line === null ? [] : [{ line, says: 'Runs next' }])]} />
+      <CodeView key={assembly.id} look="page" lang="shell" label={assembly.name} editable text={bench.codeOf(assembly.id)} onChange={(code) => bench.write(assembly.id, code)} problems={problems} marks={[...(pointed && bench.code?.id === assembly.id ? [{ line: pointed.line, says: pointed.says, tone: 2 }] : []), ...(line === null ? [] : [{ line, says: 'Runs next' }])]} />
     </div>
   );
 }
 
 export function ShaderCode({ bench, onCode }: { bench: Bench; onCode: (code: string) => void }) {
   useHeard(bench.listen);
-  const { shader, shaderProblems } = bench;
+  const { shader, shaderProblems, pointed, code } = bench;
+  if (!shader) return <p class="mf-none">This project has no shader. Add a file under Projects, by New.</p>;
   return (
     <div class="mf-code">
       <div class="mf-run">
@@ -82,7 +82,7 @@ export function ShaderCode({ bench, onCode }: { bench: Bench; onCode: (code: str
         </p>
         <Pointed bench={bench} in="shader" />
       </div>
-      <CodeView look="page" lang="glsl" label="Your shader" editable text={bench.codeOf(shader)} onChange={onCode} problems={shaderProblems} marks={bench.pointed && bench.lab === shader ? [{ ...bench.pointed, tone: 2 }] : []} />
+      <CodeView key={shader.id} look="page" lang="glsl" label={shader.name} editable text={bench.codeOf(shader.id)} onChange={onCode} problems={shaderProblems} marks={pointed && code?.id === shader.id ? [{ ...pointed, tone: 2 }] : []} />
     </div>
   );
 }
@@ -92,12 +92,13 @@ const said = (n: number) => (Math.abs(n) < 10_000 ? String(n) : n.toLocaleString
 
 export function Registers({ bench }: { bench: Bench }) {
   useHeard(bench.listen);
-  const { now, before, assembly, program } = bench;
+  const { now, before, uses, assembly, program } = bench;
+  if (!assembly) return <p class="mf-none">This project has no assembly to run.</p>;
   if (!now || !program) return <p class="mf-none">There is nothing to show until the code can be read.</p>;
   const touched = new Set(program.instructions.flatMap((one) => [one.rd, one.rs1, one.rs2]));
   const rows = REGISTERS.map((name, at) => ({ name, at, value: now.registers[at]!, was: before?.registers[at] ?? null }))
-    .filter(({ name, at }) => at !== 0 && (name in assembly.uses || touched.has(at)))
-    .map(({ name, value, was }) => ({ name, value, for: assembly.uses[name] ?? '', was: was !== null && was !== value ? was : null }));
+    .filter(({ at }) => at !== 0 && touched.has(at))
+    .map(({ name, value, was }) => ({ name, value, for: uses[name] ?? '', was: was !== null && was !== value ? was : null }));
   // Where the program keeps things: its data, and whatever it has written since.
   const first = program.data;
   let end = program.named.size ? Math.max(...program.named.values()) - MEMORY_FROM + 4 : 0;
@@ -135,44 +136,17 @@ export function Registers({ bench }: { bench: Bench }) {
   );
 }
 
-/** The projects of the workspace that is open, each with the lab it was left in: one is opened by a press. */
-export function Projects({ app, places, kept }: { app: MoonGlass; places: Places; kept: Kept }) {
-  useHeard(places.listen);
-  const { workspace, project } = places;
-  return (
-    <div class="mf-projects">
-      <p>In {workspace.name}</p>
-      <ul>
-        {workspace.projects.map(({ id, name }) => {
-          const lab = LABS.find((one) => one.id === keptIn(kept, id).read('moonforge.lab')) ?? LABS[0]!;
-          return (
-            <li key={id}>
-              <button type="button" aria-current={id === project.id ? 'true' : undefined} onClick={() => places.go(workspace.id, id)}>
-                <span>{name}</span>
-                <span>{lab.title}</span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-      <button type="button" class="mg-control mg-button quiet" onClick={() => app.run('project.new')}>
-        New project…
-      </button>
-    </div>
-  );
-}
-
 const MOST_SHOWN = 400;
 export function OverTime({ bench }: { bench: Bench }) {
   useHeard(bench.listen);
-  const { assembly, states, at } = bench;
-  const index = (REGISTERS as readonly string[]).indexOf(assembly.watch);
+  const { uses, watch, states, at } = bench;
+  const index = (REGISTERS as readonly string[]).indexOf(watch);
   if (!states.length) return <p class="mf-none">There is nothing to show until the code can be read.</p>;
   const from = Math.max(0, at - MOST_SHOWN);
   const shown = states.slice(from, at + 1);
   return (
     <div class="mf-time">
-      <Plot title={`${assembly.watch}: ${assembly.uses[assembly.watch]}, after each step`} width="fill" height="fill" labels={shown.map((one) => String(one.steps))} series={[{ name: assembly.watch, values: shown.map((one) => one.registers[index]!) }]} legend="words" labelsAt="ends" />
+      <Plot title={`${watch}${uses[watch] ? `: ${uses[watch]}` : ''}, after each step`} width="fill" height="fill" labels={shown.map((one) => String(one.steps))} series={[{ name: watch, values: shown.map((one) => one.registers[index]!) }]} legend="words" labelsAt="ends" />
     </div>
   );
 }

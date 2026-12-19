@@ -5,12 +5,15 @@
 //   settings.tsx what a person chooses once   seen.ts    what an agent is told of it, and may do
 //   places.ts  workspaces, and the projects each is divided into
 //   ask/       an agent beside the person, for any app: the chat, what it sees, what it does
+//   tree.ts    a project as its tree of components, which all that is seen is one of
+//   projects.tsx that tree, drawn
 //   panels.tsx what each panel draws             shader.ts  the live shader       skies.ts  what is behind it all
 // This file puts them together: the panels, every command with its key, the menus, and the look.
 
 import type { ComponentType } from 'preact';
+import { useEffect, useState } from 'preact/hooks';
 import { mountBackdrop } from '../../moonglass/src/backdrop/index.ts';
-import { groupOf, move, views as shownIn } from '../../moonglass/src/core/dock.ts';
+import { activate, groupOf, move, views as shownIn } from '../../moonglass/src/core/dock.ts';
 import { panel as controls } from '../../moonglass/src/core/immediate.ts';
 import { firstShownStop, focusLater } from '../../moonglass/src/core/keyboard.ts';
 import { keptStore } from '../../moonglass/src/core/kept.ts';
@@ -20,15 +23,14 @@ import { mountTemplate } from '../../moonglass/src/templates/kit.tsx';
 import { askWords, PageFrame, useHeard, WorkspaceSwitcher } from '../../moonglass/src/preact/index.ts';
 import { Chat } from './ask/chat.tsx';
 import { Helper } from './ask/helper.ts';
-import type { Made } from './ask/helper.ts';
 import { arrive, call } from './ask/link.ts';
 import { Bench } from './bench.ts';
 import { homed } from './homes.ts';
 import { info, places as homes } from './info.ts';
-import { LABS } from './labs.ts';
-import type { Lab } from './labs.ts';
-import { AssemblyCode, Lesson, OverTime, Projects, Registers, ShaderCode } from './panels.tsx';
+import { AssemblyCode, Lesson, OverTime, Registers, ShaderCode } from './panels.tsx';
 import { keptIn, Places } from './places.ts';
+import type { Component, Kind } from './tree.ts';
+import { ofLine, Projects } from './projects.tsx';
 import { Picture } from './shader.ts';
 import { actsOn, screenOf, seenIn } from './seen.ts';
 import { keptMotion, Settings } from './settings.tsx';
@@ -61,20 +63,26 @@ function Where({ places }: { places: Places }) {
   );
 }
 
-/** A page the agent made, in a frame of no origin: it runs, and reaches nothing of the app's. */
-function MadeFor({ bench, made }: { bench: Bench; made: () => { one: Made; at: string | null | undefined } | null }) {
+/** The simulation that is open, in a frame of no origin: it runs, and reaches nothing of the app's. */
+function Simulation({ bench }: { bench: Bench }) {
   useHeard(bench.listen);
-  const now = made();
-  if (!now) return <p class="mf-none">Ask for a simulation, and it opens here.</p>;
-  if (!now.at) return <p class="mf-none">{now.at === null ? 'That page could not be opened.' : 'Opening…'}</p>;
-  return <PageFrame key={now.at} id={now.one.id} src={now.at} label={now.one.name} tallest={4000} fill />;
+  const { simulation } = bench;
+  const [at, setAt] = useState<{ id: string; at: string | null } | null>(null);
+  useEffect(() => {
+    if (!simulation) return;
+    const { id } = simulation;
+    void call<{ at: string }>('POST', '/show', bench.codeOf(id)).then((said) => setAt({ id, at: said.at }), () => setAt({ id, at: null }));
+  }, [simulation?.id]);
+  if (!simulation) return <p class="mf-none">Ask for a simulation, and it opens here. It is kept in the project.</p>;
+  if (at?.id !== simulation.id) return <p class="mf-none">Opening…</p>;
+  return at.at ? <PageFrame key={at.at} id={simulation.id} src={at.at} label={simulation.name} tallest={4000} fill /> : <p class="mf-none">That page could not be opened.</p>;
 }
 
 const app: Template = {
   ...info,
   parts(app, _options, { bind, say }) {
     const picture = new Picture(
-      bench.codeOf(bench.shader),
+      bench.shader ? bench.codeOf(bench.shader.id) : '',
       () => ({ size: slid('size', 0.4), glow: slid('glow', 0.6), moving: slid('time goes on', true) }),
       (problems) => {
         bench.shaderProblems = problems;
@@ -84,18 +92,27 @@ const app: Template = {
     sliders.state.listen(() => picture.again());
     let waiting: ReturnType<typeof setTimeout> | undefined;
     const onCode = (code: string) => {
-      bench.write(bench.shader, code);
+      if (!bench.shader) return;
+      bench.write(bench.shader.id, code);
       clearTimeout(waiting);
       waiting = setTimeout(() => void picture.write(code), 120);
     };
 
     const home = (id: string) => info.panels.find((one) => one.id === id)!;
-    const panel = (id: string, draw: ComponentType) => app.views.add({ id, title: home(id).title, home: home(id).home, body: { kind: 'custom', component: draw } });
+    // A panel of a file says the file's name on its tab, by the same panel under another title.
+    const drawn = new Map<string, ComponentType>();
+    const titled = (id: string, title = home(id).title) => {
+      if (app.views.get(id)?.title !== title) app.views.add({ id, title, home: home(id).home, body: { kind: 'custom', component: drawn.get(id) } });
+    };
+    const panel = (id: string, draw: ComponentType) => {
+      drawn.set(id, draw);
+      titled(id);
+    };
     panel('lesson', () => <Lesson app={app} bench={bench} />);
     panel('assembly', () => <AssemblyCode app={app} bench={bench} />);
     panel('shader', () => <ShaderCode bench={bench} onCode={onCode} />);
     panel('registers', () => <Registers bench={bench} />);
-    panel('projects', () => <Projects app={app} places={places} kept={kept} />);
+    panel('projects', () => <Projects app={app} places={places} bench={bench} kept={kept} onOpen={(project, component) => (places.go(places.workspace.id, project), reveal(component))} />);
     panel('time', () => <OverTime bench={bench} />);
     app.views.add({ id: 'sliders', title: 'Sliders', home: 'below', body: { kind: 'immediate', panel: sliders } });
     const tier = () => (document.documentElement.dataset.tier as 'full' | 'reduced' | 'flat') ?? 'full';
@@ -125,20 +142,16 @@ const app: Template = {
         const all = [bench.listen(changed), sliders.state.listen(changed), app.listen(changed)];
         return () => all.forEach((one) => one());
       },
-      acts: actsOn(bench, { open: (id) => app.openView(id), lab: (id) => app.run(`lab.${id}`), panels: info.panels.filter((one) => one.id !== 'ask') }),
+      acts: actsOn(bench, { open: (id) => app.openView(id), go: (id) => reveal(id), panels: info.panels.filter((one) => one.id !== 'ask') }),
     });
-    let made: { one: Made; at: string | null | undefined } | null = null;
-    // Another project: its code, its lab and what was said in it take the place of what was there.
+    // Another project: its components and what was said in it take the place of what was there.
     let open = places.project.id;
     places.listen(() => {
       if (places.project.id !== open) {
         open = places.project.id;
-        made = null;
         chosen = '';
         bench.enter(keptIn(kept, open));
-        void picture.write(bench.codeOf(bench.shader));
-        // The list one was chosen from stays in front.
-        show(bench.lab, 'registers');
+        show(bench.code);
         helper.entered();
       }
       bench.tell();
@@ -169,14 +182,87 @@ const app: Template = {
         { id: 'rename-workspace', command: 'workspace.rename' },
       ],
     });
-    const put = (kind: Lab['kind']) => (code: string) => {
-      const lab = kind === 'shader' ? bench.shader : bench.assembly;
-      const was = bench.codeOf(lab);
-      const write = (text: string) => (kind === 'shader' ? onCode(text) : bench.write(lab, text));
-      if (bench.lab.kind !== kind) app.run(`lab.${lab.id}`);
+    // Something new of the project: it is named, put beside what is open or in the folder asked for, and opened.
+    const WHAT: Partial<Record<Kind, [string, string]>> = { folder: ['A new folder', 'Folder'], assembly: ['A new assembly file', 'program.s'], shader: ['A new shader', 'picture.glsl'] };
+    const create = async (kind: Kind, into = bench.tree.get(bench.chosen)?.in ?? null) => {
+      const [title, value] = WHAT[kind]!;
+      const name = await askWords({ title, label: 'Name', value, does: 'Create', refuse: (one) => bench.tree.refuses(one, into) });
+      if (!name) return;
+      const made = bench.tree.add(kind, name, into);
+      if (kind !== 'folder') reveal(made.id);
+    };
+    const rename = async (one: Component | null) => {
+      if (!one) return say('Choose something in the project first.');
+      const name = await askWords({ title: `Rename ${one.name}`, label: 'Name', value: one.name, does: 'Rename', refuse: (said) => bench.tree.refuses(said, one.in, one.id) });
+      if (name) bench.tree.rename(one.id, name);
+    };
+    const copy = (one: Component | null) => {
+      const made = one && bench.tree.copy(one.id);
+      if (made) reveal(made.id);
+      else say('Only code is copied.');
+    };
+    const remove = (one: Component | null) => {
+      if (!one) return say('Choose something in the project first.');
+      const { tree } = bench;
+      const taken = tree.remove(one.id);
+      if (typeof taken === 'string') app.toasts.add(taken, { kind: 'error' });
+      else app.toasts.add(`${one.name} was deleted`, { action: { label: 'Undo', run: () => tree.putBack(taken) } });
+    };
+    const chosenNow = () => bench.tree.get(bench.chosen);
+    app.commands.add({ id: 'new.assembly', name: 'New assembly file…', run: () => void create('assembly') });
+    app.commands.add({ id: 'new.shader', name: 'New shader…', run: () => void create('shader') });
+    app.commands.add({ id: 'new.folder', name: 'New folder…', run: () => void create('folder') });
+    app.commands.add({ id: 'component.rename', name: 'Rename what is open…', run: () => void rename(chosenNow()) });
+    app.commands.add({ id: 'component.copy', name: 'Copy what is open', run: () => copy(chosenNow()) });
+    app.commands.add({ id: 'component.remove', name: 'Delete what is open', run: () => remove(chosenNow()) });
+    bind({ 'alt+shift+1': 'new.assembly', 'alt+shift+2': 'new.shader', 'alt+shift+3': 'new.folder', 'alt+shift+d': 'component.copy' });
+    bind({ f2: 'component.rename', delete: 'component.remove' }, 'not-typing');
+    const newIn = (into?: string | null) => (['assembly', 'shader', 'folder'] as const).map((kind) => ({ id: `new-${kind}`, label: { assembly: 'New assembly file…', shader: 'New shader…', folder: 'New folder…' }[kind], run: () => void create(kind, into) }));
+    app.menus.add({ id: 'new', title: 'New', items: () => [...newIn(), { kind: 'separator' }, { id: 'new-project', command: 'project.new' }] });
+    // A line of another project is of that one: it is gone to first.
+    const lineMenu = (line: string | null) => {
+      const { project, component } = ofLine(line ?? '');
+      return { component, there: (work: (one: Component | null) => void) => () => (places.go(places.workspace.id, project), work(bench.tree.get(component))) };
+    };
+    app.menus.add({
+      id: 'component',
+      title: 'A component',
+      items: (line) => {
+        const { component, there } = lineMenu(line);
+        const one = ofLine(line ?? '').project === places.project.id ? bench.tree.get(component) : null;
+        const folder = one?.kind === 'folder';
+        return [
+          ...(folder ? newIn(component) : [{ id: 'open', label: 'Open', run: there((each) => each && reveal(each.id)) }]),
+          { kind: 'separator' },
+          { id: 'rename', label: 'Rename…', run: there((each) => void rename(each)) },
+          ...(one?.kind === 'assembly' || one?.kind === 'shader' ? [{ id: 'copy', label: 'Copy', run: there(copy) }] : []),
+          ...(one?.kind === 'conversation' ? [] : [{ id: 'remove', label: 'Delete', danger: true, run: there(remove) }]),
+        ];
+      },
+    });
+    app.menus.add({
+      id: 'project',
+      title: 'A project',
+      items: (line) => {
+        const { there } = lineMenu(line);
+        return [
+          ...(['assembly', 'shader', 'folder'] as const).map((kind) => ({ id: `new-${kind}`, label: { assembly: 'New assembly file…', shader: 'New shader…', folder: 'New folder…' }[kind], run: there(() => void create(kind, null)) })),
+          { kind: 'separator' },
+          { id: 'rename', label: 'Rename…', run: there(() => app.run('project.rename')) },
+        ];
+      },
+    });
+    // Code from an answer goes into the file of its kind that is open, or into a new one where there is none.
+    const put = (kind: 'assembly' | 'shader') => (code: string) => {
+      const into = bench[kind] ?? bench.tree.add(kind, '', null);
+      const was = bench.codeOf(into.id);
+      const write = (text: string) => {
+        bench.write(into.id, text);
+        if (bench.shader?.id === into.id) void picture.write(text);
+      };
+      reveal(into.id);
       write(code);
-      app.openView(kind);
-      app.toasts.add('The code is in your editor', { action: { label: 'Undo', run: () => write(was) } });
+      app.toasts.add(`The code is in ${into.name}`, { action: { label: 'Undo', run: () => write(was) } });
     };
     panel('ask', () => (
       <Chat
@@ -187,69 +273,89 @@ const app: Template = {
         ]}
         sees={() => seenIn(bench, chosen)}
         onMade={(one) => {
-          const now = { one, at: undefined as string | null | undefined };
-          made = now;
-          bench.tell();
-          app.openView('made');
-          void call<{ at: string }>('POST', `/ask/show/${one.id}`).then(({ at }) => (now.at = at), () => (now.at = null)).then(() => bench.tell());
+          // It becomes part of the project as it is first opened, and is there from then on.
+          const had = bench.tree.all.find((each) => each.from === one.id);
+          if (had) return reveal(had.id);
+          void call<{ at: string }>('POST', `/ask/show/${one.id}`)
+            .then(({ at }) => fetch(at))
+            .then((page) => (page.ok ? page.text() : Promise.reject(new Error('That page could not be opened.'))))
+            .then((text) => reveal(bench.tree.add('simulation', one.name, null, { from: one.id, text }).id))
+            .catch((error: Error) => app.toasts.add(error.message, { kind: 'error' }));
         }}
         none={<p>This is the page alone, with no server behind it, so there is nobody to ask. Open Moonforge from the Start menu, or with <code>./moonforge open</code>.</p>}
         out={<p>This page is not signed in. Open Moonforge from the Start menu, or with <code>./moonforge open</code>.</p>}
       />
     ));
-    panel('made', () => <MadeFor bench={bench} made={() => made} />);
+    panel('made', () => <Simulation bench={bench} />);
     helper.arrived(arrived);
 
-    /** The panels a lab is done in, brought to the front; where the person put them is left alone. */
+    /** The panels each kind of component is seen in, brought to the front as it is opened; where they stand is left alone. */
+    const SEEN: Readonly<Record<Kind, readonly string[]>> = { folder: [], lesson: ['lesson'], assembly: ['registers', 'assembly'], shader: ['sliders', 'picture', 'shader'], simulation: ['made'], conversation: ['ask'] };
     let brought: string[] = [];
-    const show = (lab: Lab, but = '') => {
-      // What another lab brought goes with it; what the person opened stays.
-      for (const id of brought) if (!lab.shows.includes(id)) app.closeTab(id);
-      brought = lab.shows.filter((id) => brought.includes(id) || !groupOf(app.dock.root, id));
-      for (const id of lab.shows) if (id !== but) app.openView(id);
-      // Opening a view gives the keyboard to the first thing in it a frame later; here it is the code that is wanted.
-      requestAnimationFrame(() => focusLater(() => firstShownStop(document.body, '.mf-code textarea')));
+    let pictured = bench.shader?.id;
+    const show = (one: Component | null) => {
+      if (!one) return;
+      const shows = one.kind === 'lesson' && bench.code ? [...SEEN[bench.code.kind], 'lesson'] : SEEN[one.kind];
+      // What another brought goes with it; what the person opened stays.
+      if (one.kind !== 'conversation') for (const id of brought) if (!shows.includes(id)) app.closeTab(id);
+      brought = [...brought.filter((id) => groupOf(app.dock.root, id)), ...shows.filter((id) => !groupOf(app.dock.root, id))];
+      for (const id of shows) app.openView(id);
+      // Opening a view gives the keyboard to the first thing in it a frame later; with code, it is the code that is wanted.
+      if (one.kind === 'assembly' || one.kind === 'shader') requestAnimationFrame(() => focusLater(() => firstShownStop(document.body, '.mf-code textarea')));
     };
+    function reveal(id: string): void {
+      bench.open(id);
+      show(bench.tree.get(id));
+    }
+    bench.listen(() => {
+      titled('assembly', bench.assembly?.name);
+      titled('shader', bench.shader?.name);
+      titled('made', bench.simulation?.name);
+      if (bench.shader?.id === pictured) return;
+      pictured = bench.shader?.id;
+      if (bench.shader) void picture.write(bench.codeOf(bench.shader.id));
+    });
+    bench.tell();
     const go = (by: number) => {
       bench.go(by);
-      show(bench.lab);
+      show(bench.code);
     };
     const check = async () => {
-      if (bench.lab.kind === 'assembly') return bench.checkProgram();
+      const { lab, code } = bench;
+      if (!lab) return say('There is nothing to check: this file has no lesson beside it.');
+      if (lab.kind === 'assembly') return bench.checkProgram();
       if (bench.shaderProblems.length) return bench.said({ right: false, says: 'Mend what is marked in the code first.' });
-      show(bench.lab);
+      show(code);
       const dots = await picture.dots();
-      bench.said(dots ? bench.lab.check(dots) : { right: false, says: 'There is no picture yet to look at. Open the Picture panel and try again.' });
+      bench.said(dots ? lab.check(dots) : { right: false, says: 'There is no picture yet to look at. Open the Picture panel and try again.' });
     };
     const fresh = () => {
-      const { lab } = bench;
-      const put = (code: string) => (lab.kind === 'shader' ? onCode(code) : bench.write(lab, code));
-      const was = bench.codeOf(lab);
-      put(lab.start);
-      app.toasts.add('The code is as it came', { action: { label: 'Undo', run: () => put(was) } });
+      const { code } = bench;
+      if (!code) return say('There is no code open.');
+      const put = (text: string) => (code.kind === 'shader' ? onCode(text) : bench.write(code.id, text));
+      const was = bench.codeOf(code.id);
+      put(bench.tree.came(code.id));
+      app.toasts.add(`${code.name} is as it came`, { action: { label: 'Undo', run: () => put(was) } });
     };
 
     app.commands.add({ id: 'lab.next', name: 'Next lab', run: () => go(1) });
     app.commands.add({ id: 'lab.back', name: 'Lab before', run: () => go(-1) });
     app.commands.add({ id: 'lab.check', name: 'Check my answer', run: () => void check().catch((error: Error) => app.toasts.add(error.message, { kind: 'error' })) });
-    app.commands.add({ id: 'lab.fresh', name: 'Begin this lab again', run: fresh });
+    app.commands.add({ id: 'lab.fresh', name: 'Put this file back as it came', run: fresh });
     app.commands.add({ id: 'ask.open', name: 'Ask an agent', run: () => app.openView('ask') });
     bind({ 'alt+a': 'ask.open', 'alt+j': 'panel.projects' });
-    LABS.forEach((lab, at) => {
-      app.commands.add({ id: `lab.${lab.id}`, name: lab.title, run: () => (bench.open(lab), show(lab)) });
-      bind({ [`alt+shift+${at + 1}`]: `lab.${lab.id}` });
-    });
     transportCommands(app, bench.transport, 'transport');
     app.commands.add({ id: 'transport.start', name: 'Back to the start', run: () => bench.transport.timeline!.seek(0, true) });
     bind({ 'mod+enter': 'lab.check', 'alt+n': 'lab.next', 'alt+b': 'lab.back', 'alt+shift+r': 'lab.fresh', 'alt+p': 'transport.play', 'alt+.': 'transport.step', 'alt+,': 'transport.back', 'alt+home': 'transport.start', 'alt+=': 'transport.faster', 'alt+-': 'transport.slower' });
     // The layout as it was left is left alone, but for a panel that has come since: it is put in its place once, in front.
     const here = keptStore();
-    if (here.read('moonforge.layout') !== '2') {
-      here.write('moonforge.layout', '2');
+    if (here.read('moonforge.layout') !== '3') {
+      here.write('moonforge.layout', '3');
       requestAnimationFrame(() => {
-        if (groupOf(app.dock.root, 'projects')) return;
-        app.openView('projects');
-        app.setDock((was) => move(was, 'projects', groupOf(was.root, 'projects')!.id, 'center', 0));
+        if (!groupOf(app.dock.root, 'projects')) app.openView('projects');
+        // Beside the lesson, which stays in front; a layout with no lesson open has it where it is.
+        const beside = groupOf(app.dock.root, 'lesson');
+        if (beside) app.setDock((was) => activate(move(was, 'projects', beside.id, 'center', 1), 'lesson'));
       });
     }
 
@@ -315,7 +421,8 @@ const app: Template = {
         </div>
       ),
       menus: [
-        { name: 'Labs', items: [...LABS.map((lab) => `lab.${lab.id}`), '-', 'lab.check', 'lab.fresh'] },
+        { name: 'Project', items: ['new.assembly', 'new.shader', 'new.folder', '-', 'component.rename', 'component.copy', 'component.remove', '-', 'project.new', 'project.rename'] },
+        { name: 'Lab', items: ['lab.next', 'lab.back', '-', 'lab.check', 'lab.fresh'] },
         { name: 'Run', items: ['transport.play', 'transport.step', 'transport.back', 'transport.start', '-', 'transport.faster', 'transport.slower'] },
         { name: 'View', items: ['dialog.settings', 'motion.turn', '-', 'sky.next', ...SKIES.map((one) => `sky.${one.id}`)] },
       ],

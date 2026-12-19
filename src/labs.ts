@@ -19,8 +19,6 @@ export interface Dots {
 interface Common {
   id: string;
   title: string;
-  /** The panels it is done in, brought to the front as it is opened, the code last. */
-  shows: readonly string[];
   /** The lesson, in Markdown. */
   lesson: string;
   start: string;
@@ -48,7 +46,6 @@ const loop: AssemblyLab = {
   kind: 'assembly',
   id: 'loop',
   title: 'Add up with a loop',
-  shows: ['registers', 'assembly'],
   uses: { t0: 'how many are left', t1: 'the sum so far' },
   watch: 't1',
   start: `li   t0, 5         # how many are left
@@ -80,7 +77,6 @@ const list: AssemblyLab = {
   kind: 'assembly',
   id: 'list',
   title: 'A list in memory',
-  shows: ['registers', 'assembly'],
   uses: { t0: 'where in the list it is', t1: 'how many are left', t2: 'the sum so far', t3: 'the number just read' },
   watch: 't2',
   start: `.data
@@ -121,7 +117,6 @@ const dots: ShaderLab = {
   kind: 'shader',
   id: 'dots',
   title: 'A picture from a few lines',
-  shows: ['sliders', 'picture', 'shader'],
   start: `// Runs once for every dot of the picture, all at once.
 // p is where the dot is: (0, 0) is the middle.
 vec3 colour(vec2 p) {

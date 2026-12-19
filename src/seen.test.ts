@@ -2,7 +2,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { blocksOf } from './ask/helper.ts';
 import { Bench } from './bench.ts';
-import { LABS } from './labs.ts';
 import { actsOn, screenOf, seenIn } from './seen.ts';
 
 const bench = () => {
@@ -10,7 +9,7 @@ const bench = () => {
   return new Bench({ read: (key) => held.get(key) ?? null, write: (key, value) => void held.set(key, value), lasting: true });
 };
 const about = { open: ['Lesson', 'Assembly'], chosen: '', sliders: 'size 0.4', where: 'Project First steps.' };
-const hands = (done: string[] = []) => ({ open: (id: string) => void done.push(`open ${id}`), lab: (id: string) => void done.push(`lab ${id}`), panels: [{ id: 'time', title: 'Over time' }] });
+const hands = (done: string[] = []) => ({ open: (id: string) => void done.push(`open ${id}`), go: (id: string) => void done.push(`go ${id}`), panels: [{ id: 'time', title: 'Over time' }] });
 const act = (on: Bench, name: string, given: Record<string, unknown>, done: string[] = []) => {
   try {
     return actsOn(on, hands(done)).find((one) => one.name === name)!.run(given);
@@ -31,7 +30,7 @@ test('the screen says the lab, the step, the line that runs next and every regis
 
 test('it says what is wrong in the code, what is selected and how an answer went', () => {
   const on = bench();
-  on.write(LABS[0]!, 'ad t0, t0, t0');
+  on.write('loop', 'ad t0, t0, t0');
   on.checkProgram();
   const said = screenOf(on, { ...about, chosen: 'bnez t0, loop' });
   assert.match(said, /line 1: There is no instruction called ad/);
@@ -42,25 +41,25 @@ test('it says what is wrong in the code, what is selected and how an answer went
 
 test('the memory of the list is there, and the shader is its own screen', () => {
   const on = bench();
-  on.open(LABS[1]!);
+  on.open('list');
   assert.match(screenOf(on, about), /1000: 10, 1004: 20, 1008: 5, 1012: 7\. `list` is 1000/);
-  on.open(LABS[2]!);
+  on.open('dots');
   assert.match(screenOf(on, about), /vec3 colour\(vec2 p\)/);
   assert.doesNotMatch(screenOf(on, about), /Register/);
 });
 
-test('what it is shown is said to the person in a few words', () => assert.equal(seenIn(bench(), 'bnez t0, loop  # not zero yet? go round again'), 'Add up with a loop · step 0 of 17 · “bnez t0, loop # not zero…”'));
+test('what it is shown is said to the person in a few words', () => assert.equal(seenIn(bench(), 'bnez t0, loop  # not zero yet? go round again'), 'loop.s · step 0 of 17 · “bnez t0, loop # not zero…”'));
 
-test('it goes to a step, opens a lab and a panel, and points at a line', () => {
+test('it goes to a step, opens a component and a panel, and points at a line', () => {
   const on = bench();
   const done: string[] = [];
   assert.equal(act(on, 'step', { to: 9 }, done), undefined);
   assert.equal(on.at, 9);
-  act(on, 'lab', { id: 'list' }, done);
+  act(on, 'go', { id: 'list' }, done);
   act(on, 'open', { panel: 'time' }, done);
   act(on, 'point', { line: 4, says: 'here' }, done);
   assert.deepEqual(on.pointed, { line: 4, says: 'here' });
-  assert.deepEqual(done, ['open assembly', 'lab list', 'open time', 'open assembly']);
+  assert.deepEqual(done, ['open assembly', 'go list', 'open time', 'open assembly']);
   act(on, 'point', { line: 0 });
   assert.equal(on.pointed, null);
 });
@@ -68,10 +67,11 @@ test('it goes to a step, opens a lab and a panel, and points at a line', () => {
 test('what cannot be done is said with what can, and changes nothing', () => {
   const on = bench();
   assert.match(String(act(on, 'step', { to: 99 })), /from 0 to 17, and not 99/);
-  assert.match(String(act(on, 'lab', { id: 'x' })), /no lab called x\. There are loop, list, dots/);
+  assert.match(String(act(on, 'go', { id: 'x' })), /nothing in the project with the id x/);
+  assert.match(String(act(on, 'go', { id: 'f-loop' })), /is a folder/);
   assert.match(String(act(on, 'open', { panel: 'x' })), /There are time/);
   assert.match(String(act(on, 'point', { line: 'six' })), /whole number/);
-  on.write(LABS[0]!, 'ad t0');
+  on.write('loop', 'ad t0');
   assert.match(String(act(on, 'step', { to: 1 })), /cannot be run/);
   assert.equal(on.at, 0);
 });
@@ -85,4 +85,13 @@ test('what was pointed at is let go as the person goes on', () => {
 
 test('the code in an answer is found with its language, whole', () => {
   assert.deepEqual(blocksOf('Try this:\n\n```asm\nli t0, 10\nloop:\n```\n\nand\n```\nplain\n```'), [{ lang: 'asm', code: 'li t0, 10\nloop:' }, { lang: '', code: 'plain' }]);
+});
+
+test('the project is there as its tree, with the id each is opened by', () => {
+  const on = bench();
+  const mine = on.tree.add('assembly', 'mine', 'f-loop');
+  on.open(mine.id);
+  const said = screenOf(on, about);
+  assert.match(said, new RegExp(`- Add up with a loop \\(folder, id f-loop\\)\\n  - Lesson \\(lesson, id l-loop\\)\\n  - loop\\.s \\(assembly, id loop\\)\\n  - mine\\.s \\(assembly, id ${mine.id}\\), open`));
+  assert.match(said, /The lesson beside it: Add up with a loop/);
 });
