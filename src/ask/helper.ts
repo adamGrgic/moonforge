@@ -51,6 +51,8 @@ export interface On {
   program: string;
   own: boolean;
   there: boolean;
+  /** For one of their own: the words that wake it once it has stopped listening. */
+  wake?: string;
 }
 
 /** What brings in an agent of the person's own: lines for one that runs commands; for an app that cannot, three things. */
@@ -215,6 +217,30 @@ export class Helper {
   /** What brings in one of the person's own. */
   invite = (): Promise<Invitation | null> => this.pressed(() => call<Invitation>('POST', this.at('/invite'), told(this.app, true)));
 
+  /** The program here that one of the person's own says it is, where it can be started for them instead. */
+  get instead(): Program | null {
+    const own = this.on?.own ? this.on.program.toLowerCase() : '';
+    const first = (one: string) => one.toLowerCase().split(/\W+/)[0]!;
+    return (own && this.programs.find((one) => one.here && (own.includes(first(one.title)) || own.includes(first(one.name))))) || null;
+  }
+
+  /** Starts that program for the person in place of their own, and asks it what nobody has answered. */
+  takeOver = (): Promise<unknown> => {
+    const { instead } = this;
+    const last = this.said.at(-1);
+    return this.pressed(async () => {
+      if (!instead) return;
+      await call('POST', '/ask/leave');
+      await call('POST', this.at('/connect'), { program: instead.name, told: told(this.app, false) });
+      this.written = '';
+      this.steps = [];
+      await this.read();
+      if (last?.author !== 'you') return;
+      const why = await this.send(last.text);
+      if (typeof why === 'string') throw new Error(why);
+    });
+  };
+
   leave = (): Promise<unknown> =>
     this.pressed(async () => {
       await call('POST', '/ask/leave');
@@ -229,7 +255,7 @@ export class Helper {
       await this.write();
       await call('POST', this.at('/say'), text);
       // One of their own says nothing until it answers.
-      if (this.on?.own) this.steps = [{ id: 'own', text: this.on.there ? 'It has your question' : 'It is not listening now, and gets this when it is', state: 'doing', since: Date.now() }];
+      if (this.on?.own) this.steps = [{ id: 'own', text: this.on.there ? 'It has your question' : 'Kept until it listens again', state: 'doing', since: Date.now() }];
       this.tell();
       return true;
     } catch (error) {

@@ -165,7 +165,7 @@ impl Agent {
             (Some(one), _) => json!({ "program": one["adapter"], "own": false, "there": true }),
             // Invited and not come yet is nobody yet.
             (None, Some(one)) if one["external"]["joined"] == true => {
-                json!({ "program": one["program"].as_str().unwrap_or("Your agent"), "own": true, "there": !one["external"]["connected"].is_null() })
+                json!({ "program": one["program"].as_str().unwrap_or("Your agent"), "own": true, "there": !one["external"]["connected"].is_null(), "wake": waking_words(&self.title, &self.id, &self.engine.command_word(), &format!("http://127.0.0.1:{}", way.port)) })
             }
             _ => Value::Null,
         };
@@ -392,6 +392,22 @@ pub fn passed(event: &Value, rooms: &HashMap<String, String>, seen: &str, act: &
     })
 }
 
+/// How one of the person's own waits. Only some programs are woken by a command that ends in the background; any other has to stay in
+/// its turn, waiting in front, or it hears nothing more.
+fn waiting(mw: &str, at: &str) -> String {
+    format!(
+        "{mw} --as {OWN} --url '{at}' agent connect --wait 110\nIt ends with my next question, or after 110 seconds with none. If you are Claude Code, run it in the background: you are woken as it ends. Any other program is not woken, and that is so for Codex: run it in the foreground, give it the 110 seconds, and run it again each time it ends, whether or not there was a question. Do not end your turn and do not tell me that you are waiting: a turn that ends leaves me with nobody to ask. Go on until I say stop."
+    )
+}
+
+/// What wakes one that has stopped, pasted into the same conversation of its own, which still knows the rest.
+pub fn waking_words(title: &str, id: &str, mw: &str, at: &str) -> String {
+    format!(
+        "There is a question for you in {title}. Read what I see with {mw} --as {OWN} --url '{at}' file read {id} screen.md, answer me there as you were told, and then go on waiting: {}",
+        waiting(mw, at)
+    )
+}
+
 /// The words that bring in an agent of the person's own: lines for one that runs commands, and for an app that cannot, the
 /// command to run once, what goes in its settings and what to say to it.
 pub fn invitation_words(title: &str, id: &str, mw: &str, at: &str, invitation: &str) -> Value {
@@ -403,15 +419,13 @@ pub fn invitation_words(title: &str, id: &str, mw: &str, at: &str, invitation: &
         ),
         format!("Join as {OWN} (the invitation works once, within the hour): {}", join("<the program you are>")),
         format!("Then read everything you are told: {mw} --as {OWN} --url '{at}' file read {id} {TOLD}"),
-        format!(
-            "Between my questions keep {mw} --as {OWN} --url '{at}' agent connect --wait 110 running in the background, so that they wake you, and never end your turn without it."
-        ),
+        format!("Then wait for my questions, and after each answer wait again: {}", waiting(mw, at)),
     ];
     let config = json!({ "mcpServers": { id: { "command": mw, "args": ["mcp", "--as", OWN, "--url", at] } } });
     let say = [
         format!("Help me in {title}, an app I have open, through your mw tool: see what I see there and answer my questions in it. Change none of my files."),
         format!("First read everything you are told: the mw tool with [\"file\", \"read\", \"{id}\", \"{TOLD}\"]. Where it names a command, give the tool its words after mw, leaving out --as and --url."),
-        "For my questions call it with [\"agent\", \"connect\", \"--wait\", \"110\"], which gives the next one; call it again after each answer.".to_string(),
+        "For my questions call it with [\"agent\", \"connect\", \"--wait\", \"110\"], which gives the next one; call it again after each answer, and each time it gives none. Do not end your turn while I have not said stop: nothing can wake you once it has ended.".to_string(),
     ];
     json!({ "lines": lines.join("\n"), "app": { "join": join("<the app's name>"), "config": serde_json::to_string_pretty(&config).unwrap_or_default(), "say": say.join("\n") } })
 }

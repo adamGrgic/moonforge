@@ -232,7 +232,11 @@ fn only_the_agent_itself_moves_the_app_and_only_its_own_channels_are_heard() {
 fn an_agent_of_the_persons_own_is_given_words_that_run_as_they_stand() {
     let words = app_server::agent::invitation_words("Shop", "shop", "mw", "http://127.0.0.1:7001", "inv_abc");
     let lines = words["lines"].as_str().unwrap();
-    assert_eq!(lines.lines().count(), 4);
+    assert_eq!(lines.lines().count(), 5);
+    // Nothing wakes most programs once their turn has ended, so they are told to wait in front and not to end it.
+    assert!(lines.contains("agent connect --wait 110\n") && lines.contains("Do not end your turn"), "{lines}");
+    let wake = app_server::agent::waking_words("Shop", "shop", "mw", "http://127.0.0.1:7001");
+    assert!(wake.contains("file read shop screen.md") && wake.contains("agent connect --wait 110"), "{wake}");
     assert!(lines.contains("printf '%s' 'inv_abc' | mw agent join --url 'http://127.0.0.1:7001'"), "{lines}");
     assert!(lines.contains("mw --as my-agent --url 'http://127.0.0.1:7001' file read shop told.md"), "{lines}");
     let config: Value = serde_json::from_str(words["app"]["config"].as_str().unwrap()).unwrap();
