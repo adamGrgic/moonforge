@@ -23,6 +23,8 @@ export class Bench {
   states: Machine[] = [];
   at = 0;
   answer: Answer | null = null;
+  /** A line somebody points at in the code being worked on, with a few words: until the code or the step is another. */
+  pointed: { line: number; says: string } | null = null;
   /** Steps a second while it plays. */
   private pace = 2;
   private timer: ReturnType<typeof setTimeout> | null = null;
@@ -63,6 +65,7 @@ export class Bench {
   open(lab: Lab): void {
     this.lab = lab;
     this.answer = null;
+    this.pointed = null;
     this.kept.write('moonforge.lab', lab.id);
     if (isAssembly(lab) && lab !== this.assembly) {
       this.assembly = lab;
@@ -80,6 +83,7 @@ export class Bench {
   write(lab: Lab, code: string): void {
     this.kept.write(`moonforge.code.${lab.id}`, code);
     this.answer = null;
+    this.pointed = null;
     if (lab === this.assembly) this.read();
     this.tell();
   }
@@ -94,6 +98,11 @@ export class Bench {
   checkProgram(): void {
     const end = this.states.at(-1);
     this.answer = !this.program || !end ? { right: false, says: 'Mend what is marked in the code first, and then it can be run.' } : this.assembly.check(end);
+    this.tell();
+  }
+
+  point(at: { line: number; says: string } | null): void {
+    this.pointed = at;
     this.tell();
   }
 
@@ -113,6 +122,7 @@ export class Bench {
 
   private seek(at: number): void {
     this.at = Math.max(0, Math.min(this.steps, Math.round(at)));
+    this.pointed = null;
     this.tell();
   }
 

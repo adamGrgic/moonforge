@@ -1,0 +1,57 @@
+#!/bin/sh
+# Moonforge with an agent beside it: the app served by a Mythwright of its own, which runs the agent and keeps what is said.
+#
+#   ./moonforge open     start it where it is not running, and print a link that opens the app signed in (once, within a minute)
+#   ./moonforge window   the same, in the app's own window on Windows (desktop/windows.sh puts it there first)
+#   ./moonforge stop     stop it; what was said, and the agent, are there the next time
+#
+# It is a factory of Moonforge's own, with its data, settings and address apart from any other on this machine. Only the program
+# is shared: the installed Mythwright's, or the one MOONFORGE_ENGINE names.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+data=${MOONFORGE_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/moonforge}
+port=${MOONFORGE_PORT:-7710}
+at=http://127.0.0.1:$port
+program=${MOONFORGE_ENGINE:-$HOME/.local/lib/mythwright/factory}
+[ -x "$program" ] || { echo "moonforge: there is no Mythwright at $program: install it, or name its program in MOONFORGE_ENGINE." >&2; exit 1; }
+
+# Nothing that points at another Mythwright, or signs in to one, reaches this one.
+for one in $(env | sed -n 's/^\(MW_[A-Za-z0-9_]*\)=.*/\1/p'); do unset "$one"; done
+own() { XDG_CONFIG_HOME=$data/settings MW_URL=$at "$program" "$@"; }
+answers() { own status >/dev/null 2>&1; }
+
+start() {
+  mkdir -p "$data/settings" "$data/app"
+  chmod 700 "$data"
+  if [ -n "${MOONFORGE_APP:-}" ]; then app=$MOONFORGE_APP; else
+    # Built again each time from a checkout, so that what is served is what is here.
+    node "$here/../moonglass/scripts/panel.mjs" page "$here/src" --out "$here/dist/index.html" >/dev/null
+    node "$here/desktop/pack.mjs" "$here/dist/index.html" "$here/dist/desktop"
+    app=$here/dist/desktop
+  fi
+  cp "$app"/* "$data/app/"
+  answers && return
+  # shellcheck disable=SC2086
+  XDG_CONFIG_HOME=$data/settings setsid nohup "$program" serve --kept --data "$data/engine" --listen "127.0.0.1:$port" --workspace off --ui "$data/app" ${MOONFORGE_SERVE:-} >"$data/engine.log" 2>&1 </dev/null &
+  tries=0
+  until grep -q 'is running at' "$data/engine.log" 2>/dev/null; do
+    tries=$((tries + 1))
+    [ $tries -lt 300 ] || { echo "moonforge: it did not start:" >&2; tail -5 "$data/engine.log" >&2; exit 1; }
+    sleep 0.1
+  done
+}
+link() { own login --here --data "$data/engine" >/dev/null && own open --link; }
+
+case ${1:-} in
+  open) start; link ;;
+  window)
+    start
+    local=$(cd /mnt/c && cmd.exe /c 'echo %LOCALAPPDATA%' 2>/dev/null | tr -d '\r')
+    window=$(wslpath "$local")/Programs/Moonforge
+    [ -f "$window/Moonforge.exe" ] || { echo "moonforge: the window is not on this Windows yet: desktop/windows.sh puts it there." >&2; exit 1; }
+    cd "$window"
+    setsid nohup ./Moonforge.exe --url "$(link)" --id moonforge --title Moonforge --icon "$(wslpath -w "$window/icon.png")" >/dev/null 2>&1 </dev/null &
+    ;;
+  stop) own login --here --data "$data/engine" >/dev/null && own down ;;
+  *) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac

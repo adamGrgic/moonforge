@@ -2,19 +2,25 @@
 //
 //   info.ts    its panels and how they lie       labs.ts    the labs: lesson, code, and what an answer is
 //   bench.ts   what it holds and may do          riscv.ts   the simulated processor and its assembler
-//   settings.tsx what a person chooses once
+//   settings.tsx what a person chooses once   seen.ts    what an agent is told of it, and may do
+//   ask/       an agent beside the person, for any app: the chat, what it sees, what it does
 //   panels.tsx what each panel draws             shader.ts  the live shader       skies.ts  what is behind it all
 // This file puts them together: the panels, every command with its key, the menus, and the look.
 
 import type { ComponentType } from 'preact';
 import { mountBackdrop } from '../../moonglass/src/backdrop/index.ts';
-import { groupOf, move } from '../../moonglass/src/core/dock.ts';
+import { groupOf, move, views as shownIn } from '../../moonglass/src/core/dock.ts';
 import { panel as controls } from '../../moonglass/src/core/immediate.ts';
 import { firstShownStop, focusLater } from '../../moonglass/src/core/keyboard.ts';
 import { keptStore } from '../../moonglass/src/core/kept.ts';
 import { transportCommands } from '../../moonglass/src/core/transport.ts';
 import type { Template } from '../../moonglass/src/templates/kit.tsx';
 import { mountTemplate } from '../../moonglass/src/templates/kit.tsx';
+import { PageFrame, useHeard } from '../../moonglass/src/preact/index.ts';
+import { Chat } from './ask/chat.tsx';
+import { Helper } from './ask/helper.ts';
+import type { Made } from './ask/helper.ts';
+import { pageOf } from './ask/link.ts';
 import { Bench } from './bench.ts';
 import { homed } from './homes.ts';
 import { info, places } from './info.ts';
@@ -22,6 +28,7 @@ import { LABS } from './labs.ts';
 import type { Lab } from './labs.ts';
 import { AssemblyCode, Lesson, OverTime, Registers, ShaderCode } from './panels.tsx';
 import { Picture } from './shader.ts';
+import { actsOn, screenOf, seenIn } from './seen.ts';
 import { keptMotion, Settings } from './settings.tsx';
 import { SKIES, skyOf, skyScene } from './skies.ts';
 
@@ -37,6 +44,13 @@ let sky = skyOf(kept.read('moonforge.sky'));
 /** Told once the backdrop is there: wears the sky chosen. */
 let wear = () => {};
 const slid = <T,>(label: string, usual: T): T => sliders.state.get(label, usual);
+
+/** A page the agent made, in a frame of no origin: it runs, and reaches nothing of the app's. */
+function MadeFor({ bench, made }: { bench: Bench; made: () => { one: Made; html: string | null | undefined } | null }) {
+  useHeard(bench.listen);
+  const now = made();
+  return now ? <PageFrame key={now.one.id} id={now.one.id} html={now.html} label={now.one.name} tallest={4000} fill /> : <p class="mf-none">Ask for a simulation, and it opens here.</p>;
+}
 
 const app: Template = {
   ...info,
@@ -68,6 +82,65 @@ const app: Template = {
     const tier = () => (document.documentElement.dataset.tier as 'full' | 'reduced' | 'flat') ?? 'full';
     const noPicture = (why: string | null) => void (why && app.toasts.add(`The picture cannot be drawn here. ${why}`, { kind: 'error' }));
     app.views.add({ id: 'picture', title: 'Picture', home: 'see', body: { kind: 'surface', mount: picture.surface(app.frames, tier, noPicture) } });
+
+    // What the person has selected, so that "what does this mean?" can be asked of it. It stays while they write the question.
+    let chosen = '';
+    document.addEventListener('selectionchange', () => {
+      const at = document.activeElement;
+      const typed = at instanceof HTMLTextAreaElement ? (at.closest('.mf-code') ? at.value.slice(at.selectionStart, at.selectionEnd) : null) : null;
+      const picked = getSelection();
+      const read = picked?.anchorNode?.parentElement?.closest('.mf-lesson, .mf-see') ? picked.toString() : null;
+      const now = typed ?? read;
+      if (now === null || now.trim() === chosen) return;
+      chosen = now.trim().slice(0, 2000);
+      bench.tell();
+    });
+    const slidersSaid = () => `size ${slid('size', 0.4)}, glow ${slid('glow', 0.6)}`;
+    const openNow = () => info.panels.filter((one) => shownIn(app.dock.root).includes(one.id)).map((one) => one.title);
+    const helper = new Helper({
+      project: info.id,
+      title: 'Moonforge',
+      channel: 'ask',
+      agent: 'guide',
+      role: 'You are the guide in Moonforge, an app where somebody who is new to it learns assembly, GPUs, AI and maths by writing code, running it and watching what happens. You sit beside them and look at the same screen.',
+      screen: () => screenOf(bench, { open: openNow(), chosen, sliders: slidersSaid() }),
+      listen: (changed) => {
+        const all = [bench.listen(changed), sliders.state.listen(changed), app.listen(changed)];
+        return () => all.forEach((one) => one());
+      },
+      acts: actsOn(bench, { open: (id) => app.openView(id), lab: (id) => app.run(`lab.${id}`), panels: info.panels.filter((one) => one.id !== 'ask') }),
+    });
+    let made: { one: Made; html: string | null | undefined } | null = null;
+    const put = (kind: Lab['kind']) => (code: string) => {
+      const lab = kind === 'shader' ? bench.shader : bench.assembly;
+      const was = bench.codeOf(lab);
+      const write = (text: string) => (kind === 'shader' ? onCode(text) : bench.write(lab, text));
+      if (bench.lab.kind !== kind) app.run(`lab.${lab.id}`);
+      write(code);
+      app.openView(kind);
+      app.toasts.add('The code is in your editor', { action: { label: 'Undo', run: () => write(was) } });
+    };
+    panel('ask', () => (
+      <Chat
+        helper={helper}
+        places={[
+          { langs: ['asm', 'assembly', 'riscv', 'risc-v', 's'], label: 'Put this in Assembly', put: put('assembly') },
+          { langs: ['glsl', 'shader'], label: 'Put this in Shader', put: put('shader') },
+        ]}
+        sees={() => seenIn(bench, chosen)}
+        onMade={(one) => {
+          const now = { one, html: undefined as string | null | undefined };
+          made = now;
+          bench.tell();
+          app.openView('made');
+          void pageOf(one.id).then((html) => ((now.html = html), bench.tell()));
+        }}
+        none={<p>This copy has no Mythwright behind it, and that is what runs an agent. Start Moonforge with its own command: <code>./moonforge open</code>.</p>}
+        out={<p>Open Moonforge again with <code>./moonforge open</code>: it signs this page in.</p>}
+      />
+    ));
+    panel('made', () => <MadeFor bench={bench} made={() => made} />);
+    void helper.open();
 
     /** The panels a lab is done in, brought to the front; where the person put them is left alone. */
     let brought: string[] = [];
@@ -102,6 +175,8 @@ const app: Template = {
     app.commands.add({ id: 'lab.back', name: 'Lab before', run: () => go(-1) });
     app.commands.add({ id: 'lab.check', name: 'Check my answer', run: () => void check().catch((error: Error) => app.toasts.add(error.message, { kind: 'error' })) });
     app.commands.add({ id: 'lab.fresh', name: 'Begin this lab again', run: fresh });
+    app.commands.add({ id: 'ask.open', name: 'Ask an agent', run: () => app.openView('ask') });
+    bind({ 'alt+a': 'ask.open' });
     LABS.forEach((lab, at) => {
       app.commands.add({ id: `lab.${lab.id}`, name: lab.title, run: () => (bench.open(lab), show(lab)) });
       bind({ [`alt+shift+${at + 1}`]: `lab.${lab.id}` });
@@ -165,6 +240,11 @@ const app: Template = {
     app.dialogs.addSection('settings', { id: 'looks', title: 'Settings', body: () => <Settings app={app} bench={bench} sky={() => sky} onMotion={motion} onSky={choose} /> });
     if (!kept.lasting) say('What you write here is gone when the page is closed.');
     return {
+      bar: () => (
+        <button type="button" class="mg-control mg-button quiet mf-ask" onClick={() => app.run('ask.open')}>
+          Ask
+        </button>
+      ),
       menus: [
         { name: 'Labs', items: [...LABS.map((lab) => `lab.${lab.id}`), '-', 'lab.check', 'lab.fresh'] },
         { name: 'Run', items: ['transport.play', 'transport.step', 'transport.back', 'transport.start', '-', 'transport.faster', 'transport.slower'] },

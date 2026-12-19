@@ -372,3 +372,98 @@ html {
   color: var(--mg-faint);
   font-size: calc(12px * var(--mg-size));
 }
+
+.mf-pointed {
+  margin: 6px 6px 0;
+  color: var(--mf-new);
+}
+
+/* A page the agent made stands in from its panel's edge, with the corner that keeps the sky whole (as a picture's does). */
+[data-view='made'] iframe {
+  box-sizing: border-box;
+  border-radius: 2px;
+  clip-path: inset(0 round 2px);
+}
+
+/* An agent beside the person (ask/chat.tsx). */
+.ask {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 100%;
+  padding: 0 14px 14px;
+}
+
+.ask-said {
+  flex: 1;
+  min-height: 0;
+}
+
+.ask-says,
+.ask-connect {
+  padding: 8px 18px;
+  color: var(--mg-dim);
+  line-height: 1.55;
+}
+
+.ask-connect {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 0 8px 8px;
+}
+
+.ask-connect h3 {
+  margin: 0;
+  color: var(--mg-text);
+  font-size: calc(16px * var(--mg-size));
+  font-weight: 500;
+}
+
+.ask-connect p {
+  margin: 0;
+}
+
+.ask-write {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--mf-rim);
+}
+
+.ask-brought {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.ask-sees {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  font-size: calc(12px * var(--mg-size));
+}
+
+.ask-sees > :first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ask-screen {
+  max-height: 34vh;
+  overflow: auto;
+  padding: 4px 10px;
+  border: 1px solid var(--mf-rim);
+  font-size: calc(12px * var(--mg-size));
+}
+
+.ask-trouble {
+  margin: 0;
+  color: var(--mg-error);
+}

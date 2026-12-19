@@ -39,9 +39,19 @@ export function Lesson({ app, bench }: { app: MoonGlass; bench: Bench }) {
   );
 }
 
+/** The words of whoever points at a line, over the code and in the colour of its mark. */
+function Pointed({ bench, in: kind }: { bench: Bench; in: 'assembly' | 'shader' }) {
+  const { pointed, lab } = bench;
+  return pointed && lab.kind === kind && pointed.says ? (
+    <p class="mf-pointed" role="status">
+      Line {pointed.line}: {pointed.says}
+    </p>
+  ) : null;
+}
+
 export function AssemblyCode({ app, bench }: { app: MoonGlass; bench: Bench }) {
   useHeard(bench.listen);
-  const { assembly, program, now, problems } = bench;
+  const { assembly, program, now, problems, pointed } = bench;
   const line = program && now && now.stopped === null ? program.instructions[now.pc / 4]!.line : null;
   return (
     <div class="mf-code">
@@ -50,9 +60,10 @@ export function AssemblyCode({ app, bench }: { app: MoonGlass; bench: Bench }) {
         <p class="mf-says" role="status" data-failed={now?.failed ? '' : undefined}>
           {program && now ? explained(program, now) : 'Mend the marked line, and it can be run.'}
         </p>
+        <Pointed bench={bench} in="assembly" />
       </div>
       {/* The kit's colours know no assembly yet: the shell's are borrowed, for its comments and numbers. */}
-      <CodeView key={assembly.id} look="page" lang="shell" label="Your assembly" editable text={bench.codeOf(assembly)} onChange={(code) => bench.write(assembly, code)} problems={problems} marks={line === null ? [] : [{ line, says: 'Runs next' }]} />
+      <CodeView key={assembly.id} look="page" lang="shell" label="Your assembly" editable text={bench.codeOf(assembly)} onChange={(code) => bench.write(assembly, code)} problems={problems} marks={[...(pointed && bench.lab === assembly ? [{ line: pointed.line, says: pointed.says, tone: 2 }] : []), ...(line === null ? [] : [{ line, says: 'Runs next' }])]} />
     </div>
   );
 }
@@ -66,8 +77,9 @@ export function ShaderCode({ bench, onCode }: { bench: Bench; onCode: (code: str
         <p class="mf-says" role="status">
           {shaderProblems.length ? 'The picture is the last one that worked.' : 'The picture follows as you type.'}
         </p>
+        <Pointed bench={bench} in="shader" />
       </div>
-      <CodeView look="page" lang="glsl" label="Your shader" editable text={bench.codeOf(shader)} onChange={onCode} problems={shaderProblems} />
+      <CodeView look="page" lang="glsl" label="Your shader" editable text={bench.codeOf(shader)} onChange={onCode} problems={shaderProblems} marks={bench.pointed && bench.lab === shader ? [{ ...bench.pointed, tone: 2 }] : []} />
     </div>
   );
 }

@@ -22,6 +22,8 @@ export const info: TemplateInfo = {
     { id: 'picture', title: 'Picture', kind: 'canvas', home: 'see' },
     { id: 'time', title: 'Over time', kind: 'chart', home: 'see' },
     { id: 'sliders', title: 'Sliders', kind: 'props', home: 'more' },
+    { id: 'made', title: 'Made for you', kind: 'canvas', home: 'see' },
+    { id: 'ask', title: 'Ask', kind: 'text', home: 'ask' },
   ] as TemplateInfo['panels'],
   chrome: { bar: true },
   defaults: { title: 'Moonforge', label: '', viewport: 'beside', tier: 'full', density: 'comfortable' },
@@ -30,4 +32,4 @@ export const info: TemplateInfo = {
 };
 
 /** Where every panel stands once it is open, those that are closed to begin with in a column of their own on the right. */
-export const places = (): Dock => dock(split('whole', 'row', LEFT, left(), split('work', 'row', { ratio: 0.614 }, code(), split('came', 'column', { ratio: 0.5 }, group('see', ['picture', 'time']), group('more', ['sliders'])))));
+export const places = (): Dock => dock(split('whole', 'row', LEFT, left(), split('beside', 'row', { secondPx: 400 }, split('work', 'row', { ratio: 0.614 }, code(), split('came', 'column', { ratio: 0.5 }, group('see', ['picture', 'time', 'made']), group('more', ['sliders']))), group('ask', ['ask']))));

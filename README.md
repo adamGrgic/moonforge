@@ -17,6 +17,10 @@ node --test src/*.test.ts                                              # its tes
 node ../moonglass/scripts/panel.mjs page src --out dist/index.html    # one page, which opens by itself
 ```
 
+**With an agent beside you**: `./moonforge open` starts a Mythwright of Moonforge's own, which runs the agent, and prints a link
+that opens the app signed in. Press **Ask**, choose the agent, and ask about what you see. For now that Mythwright serves the
+page too; a small server of Moonforge's own is to do that.
+
 **As an app of its own on Windows**, from Linux beside it (WSL), once moonglass's window is built for Windows
 (`moonglass/desktop/build-windows.sh`):
 
