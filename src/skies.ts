@@ -1,6 +1,6 @@
 // The skies behind the bench: backdrop scenes on moonglass's layer, which decides how often one draws, rests it while nobody
-// looks and keeps it still with reduced motion. Each is one shader of noise, with no picture in it: moonlight through thin cloud
-// on still water, the ground of the moon going by under a low orbit, and clouds seen in water. Each has a night and a day.
+// looks and keeps it still with reduced motion. Each is one shader of noise, with no picture in it: moonlight in a clear sky
+// over still water, the ground of the moon going by under a low orbit, and clouds seen in water. Each has a night and a day.
 // They are drawn at half the size and laid over the window, since nothing in them is sharp.
 
 import type { Pace } from '../../moonglass/src/core/backdrop.ts';
@@ -92,19 +92,19 @@ vec3 above(vec2 p, float sharp) {
   vec3 top = mix(vec3(0.012, 0.018, 0.034), vec3(0.70, 0.765, 0.835), day);
   vec3 low = mix(vec3(0.055, 0.080, 0.125), vec3(0.885, 0.895, 0.905), day);
   vec3 c = mix(top, low, smoothstep(0.0, 0.80, p.y));
-  c += stars(p) * sharp * (1.0 - day) * smoothstep(0.62, 0.1, p.y) * smoothstep(0.35, 0.95, d) * 0.8;
+  c += stars(p) * sharp * (1.0 - day) * smoothstep(0.74, 0.30, p.y) * smoothstep(0.22, 0.75, d) * 1.1;
 
   // Its light in the air, falling off over the whole sky.
   vec3 cool = mix(vec3(0.40, 0.48, 0.62), vec3(0.17, 0.16, 0.14), day);
   c += cool * (0.62 * exp(-d * 3.4) + 0.20 * exp(-d * 1.3));
 
-  // Thin high cloud going by, its edges silver where the light comes through, more of it nearer the light.
-  vec2 w = vec2(p.x * 1.1 + time * 0.0075, p.y * 3.1);
-  float veil = smoothstep(0.44, 0.78, cloud(w + (cloud(w * 1.6 + 2.0) - 0.5) * 1.1));
-  float back = exp(-d * 1.55);
-  float thin = veil * (1.0 - veil) * 4.0;
-  vec3 wisp = mix(mix(vec3(0.085, 0.115, 0.175), vec3(0.66, 0.71, 0.82), back * (0.60 + thin * 0.80)), mix(vec3(0.90, 0.91, 0.925), vec3(1.0), back), day);
-  return mix(c, wisp, veil * mix(0.60, 0.80, back));
+  // No air to speak of, and no cloud: a thin sheet of dust, seen through, thickest low over the horizon and drifting slowly.
+  vec2 w = vec2(p.x * 0.75 + time * 0.005, p.y * 2.3 - time * 0.0012);
+  float sheet = noise(w) * 0.68 + noise(w * 2.3 + 5.0) * 0.32;
+  float settled = exp(-max(0.755 - p.y, 0.0) * 3.2);
+  float dust = smoothstep(0.22, 0.85, sheet) * (0.10 + 0.90 * settled);
+  vec3 lit = mix(mix(vec3(0.130, 0.148, 0.185), vec3(0.42, 0.45, 0.52), exp(-d * 1.5)), vec3(0.955, 0.950, 0.940), day);
+  return mix(c, lit, dust * mix(0.26, 0.40, day));
 }
 
 void main() {

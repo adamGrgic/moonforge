@@ -17,6 +17,13 @@ node --test src/*.test.ts                                              # its tes
 node ../moonglass/scripts/panel.mjs page src --out dist/index.html    # one page, which opens by itself
 ```
 
+**As an app of its own on Windows**, from Linux beside it (WSL), once moonglass's window is built for Windows
+(`moonglass/desktop/build-windows.sh`):
+
+```sh
+desktop/windows.sh    # puts it under your programs, with a shortcut in the Start menu; again for a newer version
+```
+
 Last checked with moonglass 0.260.0.
 
 ## The idea

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1426"/><stop offset="0.66" stop-color="#2a3d5f"/><stop offset="0.67" stop-color="#16233a"/><stop offset="1" stop-color="#070c16"/></linearGradient>
+    <radialGradient id="light" cx="0.62" cy="0.3" r="0.6"><stop offset="0" stop-color="#9fc0f5" stop-opacity="0.75"/><stop offset="1" stop-color="#9fc0f5" stop-opacity="0"/></radialGradient>
+    <mask id="thin"><rect width="256" height="256" fill="#000"/><circle cx="140" cy="84" r="50" fill="#fff"/><circle cx="118" cy="72" r="47" fill="#000"/></mask>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="14" fill="url(#sky)"/>
+  <rect x="8" y="8" width="240" height="163" rx="14" fill="url(#light)"/>
+  <rect width="256" height="256" mask="url(#thin)" fill="#f3f8ff"/>
+  <g fill="#dbe9ff"><rect x="112" y="178" width="84" height="7" rx="3.5"/><rect x="88" y="196" width="112" height="8" rx="4" opacity="0.8"/><rect x="118" y="216" width="66" height="8" rx="4" opacity="0.6"/></g>
+</svg>

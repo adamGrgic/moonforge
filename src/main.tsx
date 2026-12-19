@@ -175,6 +175,7 @@ const app: Template = {
 };
 
 const { app: running } = mountTemplate(app, document.getElementById('root')!);
+document.title = info.defaults.title!; // the kit writes the app's few words after it, and this one has none
 (window as unknown as { app: typeof running }).app = running; // for the look: it asks which commands no key reaches
 
 // The sky, by day in the light look and by night in the dark one.
