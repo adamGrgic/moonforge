@@ -23,6 +23,8 @@ export interface Act {
 export interface AskedApp {
   /** Its id, as its server was started with it. */
   id: string;
+  /** The project that is open: each has a conversation of its own. */
+  project: () => string;
   /** Who the agent is here and how it is to help, in the app's words. */
   role: string;
   /** What the person sees now, in Markdown. */
@@ -77,11 +79,11 @@ Read screen.md again after it: it says where the app is now, or why it was not d
 WHAT YOU MAY MAKE
 - Code: put it in a fenced block with its language, whole and ready to run. The person gets a button that puts it in the editor.
   Never change their code in any other way.
-- A simulation or a picture: write one .html file that needs nothing else, and attach it to a message (${mw} post ask "words"
-  --attach file.html). It opens beside their work. Make it dark, with no title of its own, and with something to press or drag.
+- A simulation or a picture: write one .html file that needs nothing else, and attach it to a message (${mw} post <channel>
+  "words" --attach file.html, the channel that screen.md names). It opens beside their work. Make it dark, with no title of its own, and with something to press or drag.
 
 HOW YOU ANSWER
-${own ? `In the app, where they read: ${mw} post ask "your answer". ` : ''}Short and plain, for somebody learning: what it is, then why, then one thing to try. Use a word only after you have
+${own ? `In the app, where they read: ${mw} post <channel> "your answer", the channel that screen.md names. ` : ''}Short and plain, for somebody learning: what it is, then why, then one thing to try. Use a word only after you have
 said what it means. ${own ? 'Say nothing of how you found out.' : 'Your last message is what they read, so do not tell what you did to find out.'}`;
 }
 
@@ -96,6 +98,8 @@ export class Helper {
   private said: Message[] = [];
   private made = new Map<string, Made[]>();
   private outcome = '';
+  /** The channel of the project that is open, which the agent is told of. */
+  private room = 'ask';
   private written = '';
   private writing: Promise<unknown> = Promise.resolve();
   private later: ReturnType<typeof setTimeout> | undefined;
@@ -122,7 +126,7 @@ export class Helper {
   madeIn = (message: string): readonly Made[] => this.made.get(message) ?? [];
 
   /** What the agent reads, whole: the app's own words, and what came of the last thing it asked for. */
-  screen = (): string => `${this.app.screen().trim()}\n${this.outcome ? `\n## The last thing you did here\n\n${this.outcome}\n` : ''}`;
+  screen = (): string => `${this.app.screen().trim()}\n\nYou talk with them in the channel \`${this.room}\`.\n${this.outcome ? `\n## The last thing you did here\n\n${this.outcome}\n` : ''}`;
 
   /** Where the page stands. An agent that was here before is gone on with; else nothing is started until somebody asks. */
   arrived({ how, agent }: Arrived): void {
@@ -130,6 +134,19 @@ export class Helper {
     if (how !== 'in') this.stand(how);
     else if (agent) this.open();
   }
+
+  /** Another project is open: what was said in it, in place of what was there. */
+  entered(): void {
+    this.said = [];
+    this.made.clear();
+    this.steps = [];
+    this.outcome = '';
+    this.written = '';
+    this.tell();
+    if (this.begun) void this.read().catch(() => {});
+  }
+
+  private at = (path: string): string => `/ask${path}?in=${this.app.project()}`;
 
   /** Begins, the first time somebody looks at the chat. */
   open = (): void => {
@@ -146,8 +163,12 @@ export class Helper {
 
   /** Reads what is there: who answers, the programs there are, and what was said. */
   private async read(): Promise<void> {
+    const project = this.app.project();
     try {
-      const { on, programs, messages } = await call<{ on: On | null; programs: Program[]; messages: Said[] }>('GET', '/ask');
+      const { on, programs, messages, room } = await call<{ on: On | null; programs: Program[]; messages: Said[]; room: string }>('GET', this.at(''));
+      // Gone on to another while this was asked: that one's is on its way.
+      if (project !== this.app.project()) return;
+      this.room = room;
       this.on = on;
       this.programs = programs;
       this.said = [];
@@ -186,13 +207,13 @@ export class Helper {
   /** An agent on one of the programs here, started because the person pressed it. */
   connect = (program: string): Promise<unknown> =>
     this.pressed(async () => {
-      await call('POST', '/ask/connect', { program, told: told(this.app, false) });
+      await call('POST', this.at('/connect'), { program, told: told(this.app, false) });
       this.written = '';
       await this.read();
     });
 
   /** What brings in one of the person's own. */
-  invite = (): Promise<Invitation | null> => this.pressed(() => call<Invitation>('POST', '/ask/invite', told(this.app, true)));
+  invite = (): Promise<Invitation | null> => this.pressed(() => call<Invitation>('POST', this.at('/invite'), told(this.app, true)));
 
   leave = (): Promise<unknown> =>
     this.pressed(async () => {
@@ -206,7 +227,7 @@ export class Helper {
     try {
       clearTimeout(this.later);
       await this.write();
-      await call('POST', '/ask/say', text);
+      await call('POST', this.at('/say'), text);
       // One of their own says nothing until it answers.
       if (this.on?.own) this.steps = [{ id: 'own', text: this.on.there ? 'It has your question' : 'It is not listening now, and gets this when it is', state: 'doing', since: Date.now() }];
       this.tell();
@@ -226,10 +247,11 @@ export class Helper {
     const content = this.screen();
     if (content === this.written || !this.on) return this.writing;
     this.written = content;
+    const to = this.at('/screen');
     // One after another, so that the last to be written is the last that stands.
     return (this.writing = this.writing
       .catch(() => {})
-      .then(() => call('PUT', '/ask/screen', content))
+      .then(() => call('PUT', to, content))
       .catch((error) => {
         this.written = '';
         throw error;
@@ -244,6 +266,7 @@ export class Helper {
 
   private hear = (one: Heard): void => {
     if (one.kind === 'again') return void this.read().catch(() => {});
+    if (one.in && one.in !== this.app.project()) return;
     if (one.kind === 'message') {
       this.add({ ...one.message, at: one.message.at ?? Date.now() });
       if (one.message.agent && this.on?.own) this.steps = [];

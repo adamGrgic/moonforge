@@ -3,6 +3,7 @@
 //   info.ts    its panels and how they lie       labs.ts    the labs: lesson, code, and what an answer is
 //   bench.ts   what it holds and may do          riscv.ts   the simulated processor and its assembler
 //   settings.tsx what a person chooses once   seen.ts    what an agent is told of it, and may do
+//   places.ts  workspaces, and the projects each is divided into
 //   ask/       an agent beside the person, for any app: the chat, what it sees, what it does
 //   panels.tsx what each panel draws             shader.ts  the live shader       skies.ts  what is behind it all
 // This file puts them together: the panels, every command with its key, the menus, and the look.
@@ -16,17 +17,18 @@ import { keptStore } from '../../moonglass/src/core/kept.ts';
 import { transportCommands } from '../../moonglass/src/core/transport.ts';
 import type { Template } from '../../moonglass/src/templates/kit.tsx';
 import { mountTemplate } from '../../moonglass/src/templates/kit.tsx';
-import { PageFrame, useHeard } from '../../moonglass/src/preact/index.ts';
+import { askWords, PageFrame, useHeard, WorkspaceSwitcher } from '../../moonglass/src/preact/index.ts';
 import { Chat } from './ask/chat.tsx';
 import { Helper } from './ask/helper.ts';
 import type { Made } from './ask/helper.ts';
 import { arrive, call } from './ask/link.ts';
 import { Bench } from './bench.ts';
 import { homed } from './homes.ts';
-import { info, places } from './info.ts';
+import { info, places as homes } from './info.ts';
 import { LABS } from './labs.ts';
 import type { Lab } from './labs.ts';
 import { AssemblyCode, Lesson, OverTime, Registers, ShaderCode } from './panels.tsx';
+import { keptIn, Places } from './places.ts';
 import { Picture } from './shader.ts';
 import { actsOn, screenOf, seenIn } from './seen.ts';
 import { keptMotion, Settings } from './settings.tsx';
@@ -35,7 +37,8 @@ import { SKIES, skyOf, skyScene } from './skies.ts';
 // What is kept is the app's server's where there is one, the same for every page and window; else this browser's.
 const arrived = await arrive();
 const kept = arrived.kept ?? keptStore();
-const bench = new Bench(kept);
+const places = new Places(kept);
+const bench = new Bench(keptIn(kept, places.project.id));
 
 const sliders = controls('Sliders', (ui) => {
   ui.slider('size', 0, 1, { init: 0.4, step: 0.01 });
@@ -46,6 +49,17 @@ let sky = skyOf(kept.read('moonforge.sky'));
 /** Told once the backdrop is there: wears the sky chosen. */
 let wear = () => {};
 const slid = <T,>(label: string, usual: T): T => sliders.state.get(label, usual);
+
+/** Which workspace is open and which project of it, at the top right, and the menu of them all. */
+function Where({ places }: { places: Places }) {
+  useHeard(places.listen);
+  const { workspace, project } = places;
+  return (
+    <div class="mf-places">
+      <WorkspaceSwitcher id={workspace.id} name={`${workspace.name} / ${project.name}`} menu="places" letters={1} />
+    </div>
+  );
+}
 
 /** A page the agent made, in a frame of no origin: it runs, and reaches nothing of the app's. */
 function MadeFor({ bench, made }: { bench: Bench; made: () => { one: Made; at: string | null | undefined } | null }) {
@@ -103,8 +117,9 @@ const app: Template = {
     const openNow = () => info.panels.filter((one) => shownIn(app.dock.root).includes(one.id)).map((one) => one.title);
     const helper = new Helper({
       id: info.id,
+      project: () => places.project.id,
       role: 'You are the guide in Moonforge, an app where somebody who is new to it learns assembly, GPUs, AI and maths by writing code, running it and watching what happens. You sit beside them and look at the same screen.',
-      screen: () => screenOf(bench, { open: openNow(), chosen, sliders: slidersSaid() }),
+      screen: () => screenOf(bench, { open: openNow(), chosen, sliders: slidersSaid(), where: `Workspace ${places.workspace.name}, project ${places.project.name}.` }),
       listen: (changed) => {
         const all = [bench.listen(changed), sliders.state.listen(changed), app.listen(changed)];
         return () => all.forEach((one) => one());
@@ -112,6 +127,46 @@ const app: Template = {
       acts: actsOn(bench, { open: (id) => app.openView(id), lab: (id) => app.run(`lab.${id}`), panels: info.panels.filter((one) => one.id !== 'ask') }),
     });
     let made: { one: Made; at: string | null | undefined } | null = null;
+    // Another project: its code, its lab and what was said in it take the place of what was there.
+    let open = places.project.id;
+    places.listen(() => {
+      if (places.project.id !== open) {
+        open = places.project.id;
+        made = null;
+        chosen = '';
+        bench.enter(keptIn(kept, open));
+        void picture.write(bench.codeOf(bench.shader));
+        show(bench.lab);
+        helper.entered();
+      }
+      bench.tell();
+    });
+    const named = async (title: string, does: string, value: string, among: readonly { id: string; name: string }[], but: string, then: (name: string) => void) => {
+      const name = await askWords({ title, label: 'Name', value, does, refuse: (one) => places.refuses(one, among, but) });
+      if (name) then(name);
+    };
+    app.commands.add({ id: 'project.new', name: 'New project…', run: () => void named(`A new project in ${places.workspace.name}`, 'Create', '', places.workspace.projects, '', (name) => places.addProject(name)) });
+    app.commands.add({ id: 'project.rename', name: 'Rename this project…', run: () => void named('Rename this project', 'Rename', places.project.name, places.workspace.projects, places.project.id, (name) => places.renameProject(name)) });
+    app.commands.add({ id: 'workspace.new', name: 'New workspace…', run: () => void named('A new workspace', 'Create', '', places.workspaces, '', (name) => places.addWorkspace(name)) });
+    app.commands.add({ id: 'workspace.rename', name: 'Rename this workspace…', run: () => void named('Rename this workspace', 'Rename', places.workspace.name, places.workspaces, places.workspace.id, (name) => places.renameWorkspace(name)) });
+    app.commands.add({ id: 'places.open', name: 'Workspaces and projects', run: () => document.querySelector<HTMLElement>('.mf-places button')?.click() });
+    bind({ 'alt+w': 'places.open', 'alt+shift+n': 'project.new', 'alt+shift+m': 'project.rename', 'alt+shift+s': 'workspace.new', 'alt+shift+e': 'workspace.rename' });
+    app.menus.add({
+      id: 'places',
+      title: 'Workspaces and projects',
+      items: () => [
+        { kind: 'heading', label: 'Workspaces' },
+        ...places.workspaces.map(({ id, name }) => ({ id: `w-${id}`, label: name, checked: id === places.workspace.id, run: () => places.go(id) })),
+        { id: 'new-workspace', command: 'workspace.new', quiet: true },
+        { kind: 'separator' },
+        { kind: 'heading', label: `Projects in ${places.workspace.name}` },
+        ...places.workspace.projects.map(({ id, name }) => ({ id: `p-${id}`, label: name, checked: id === places.project.id, run: () => places.go(places.workspace.id, id) })),
+        { id: 'new-project', command: 'project.new', quiet: true },
+        { kind: 'separator' },
+        { id: 'rename-project', command: 'project.rename' },
+        { id: 'rename-workspace', command: 'workspace.rename' },
+      ],
+    });
     const put = (kind: Lab['kind']) => (code: string) => {
       const lab = kind === 'shader' ? bench.shader : bench.assembly;
       const was = bench.codeOf(lab);
@@ -136,8 +191,8 @@ const app: Template = {
           app.openView('made');
           void call<{ at: string }>('POST', `/ask/show/${one.id}`).then(({ at }) => (now.at = at), () => (now.at = null)).then(() => bench.tell());
         }}
-        none={<p>This is the page alone, with no server behind it, so there is nobody to ask. Open Moonforge with its own command: <code>./moonforge open</code>.</p>}
-        out={<p>Open Moonforge again with <code>./moonforge open</code>: it signs this page in.</p>}
+        none={<p>This is the page alone, with no server behind it, so there is nobody to ask. Open Moonforge from the Start menu, or with <code>./moonforge open</code>.</p>}
+        out={<p>This page is not signed in. Open Moonforge from the Start menu, or with <code>./moonforge open</code>.</p>}
       />
     ));
     panel('made', () => <MadeFor bench={bench} made={() => made} />);
@@ -192,7 +247,7 @@ const app: Template = {
     const opens = app.openView.bind(app);
     app.openView = (id) => {
       const place = info.panels.find((one) => one.id === id)?.home;
-      if (place) app.setDock((was) => homed(was, id, place, places()));
+      if (place) app.setDock((was) => homed(was, id, place, homes()));
       opens(id);
     };
     app.toggleView = (id) => void (groupOf(app.dock.root, id) ? app.closeTab(id) : app.openView(id));
@@ -242,9 +297,12 @@ const app: Template = {
     if (!kept.lasting) say('What you write here is gone when the page is closed.');
     return {
       bar: () => (
-        <button type="button" class="mg-control mg-button quiet mf-ask" onClick={() => app.run('ask.open')}>
-          Ask
-        </button>
+        <div class="mf-bar">
+          <button type="button" class="mg-control mg-button quiet" onClick={() => app.run('ask.open')}>
+            Ask
+          </button>
+          <Where places={places} />
+        </div>
       ),
       menus: [
         { name: 'Labs', items: [...LABS.map((lab) => `lab.${lab.id}`), '-', 'lab.check', 'lab.fresh'] },

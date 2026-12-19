@@ -398,6 +398,30 @@ html {
   clip-path: inset(0 round 2px);
 }
 
+/* A menu lies over words, and none of them shine through it. */
+.mg-menu {
+  background: var(--mg-panel-solid);
+  backdrop-filter: none;
+}
+
+/* Where one is stands at the top right, in the place of the search, which Ctrl+K and the Help menu still open. */
+.tpl .mg-topbar .mg-search {
+  display: none;
+}
+
+.mf-bar {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.mf-places {
+  min-width: 0;
+  max-width: 320px;
+}
+
 /* An agent beside the person (ask/chat.tsx). */
 .ask {
   display: flex;

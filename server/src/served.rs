@@ -185,22 +185,27 @@ impl Server {
         if !self.signed(request) {
             return Ok(Answer::refused(401, "Nobody is signed in here."));
         }
+        // The app's project a chat is of, said after the path.
+        let project = request.path.split_once("?in=").map_or("", |(_, one)| one);
         let failed = |error: io::Error| Refused { status: 400, says: error.to_string() };
         Ok(Answer::json(&match (method, path) {
             ("GET", "/api/kept") => self.kept.all().map_err(failed)?,
             ("PUT", _) if path.starts_with("/api/kept/") => {
                 self.kept.write(&path["/api/kept/".len()..], &request.text()).map(|()| json!({})).map_err(failed)?
             }
-            ("GET", "/api/ask") => self.agent.look()?,
+            ("GET", "/api/ask") => self.agent.look(project)?,
             ("POST", "/api/ask/connect") => {
                 let said = body();
-                self.agent
-                    .connect(said["program"].as_str().unwrap_or_default(), said["told"].as_str().unwrap_or_default())?
+                self.agent.connect(
+                    project,
+                    said["program"].as_str().unwrap_or_default(),
+                    said["told"].as_str().unwrap_or_default(),
+                )?
             }
-            ("POST", "/api/ask/invite") => self.agent.invite(&request.text())?,
+            ("POST", "/api/ask/invite") => self.agent.invite(project, &request.text())?,
             ("POST", "/api/ask/leave") => self.agent.leave()?,
-            ("POST", "/api/ask/say") => self.agent.say(&request.text())?,
-            ("PUT", "/api/ask/screen") => self.agent.screen(&request.text())?,
+            ("POST", "/api/ask/say") => self.agent.say(project, &request.text())?,
+            ("PUT", "/api/ask/screen") => self.agent.screen(project, &request.text())?,
             ("POST", _) if path.starts_with("/api/ask/show/") => self.agent.show(&path["/api/ask/show/".len()..])?,
             _ => return Ok(Answer::refused(404, "There is nothing here by that name.")),
         }))

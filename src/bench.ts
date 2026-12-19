@@ -29,14 +29,23 @@ export class Bench {
   private pace = 2;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private readonly heard = new Set<() => void>();
-  private readonly kept: Kept;
+  private kept: Kept;
 
   constructor(kept: Kept) {
     this.kept = kept;
-    const last = LABS.find((one) => one.id === kept.read('moonforge.lab'));
-    if (last) this.lab = last;
-    if (isAssembly(this.lab)) this.assembly = this.lab;
+    this.enter(kept);
+  }
+
+  /** Another project: its lab, its code and its run in place of what was there. */
+  enter(kept: Kept): void {
+    this.kept = kept;
+    this.lab = LABS.find((one) => one.id === kept.read('moonforge.lab')) ?? LABS[0]!;
+    this.assembly = isAssembly(this.lab) ? this.lab : LABS.find(isAssembly)!;
+    this.answer = null;
+    this.pointed = null;
+    this.shaderProblems = [];
     this.read();
+    this.tell();
   }
 
   listen = (heard: () => void): (() => void) => {

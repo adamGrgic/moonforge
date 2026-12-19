@@ -67,7 +67,10 @@ function keptThere(all: Record<string, string>): Kept {
   };
 }
 
-export type Heard =
+/** What happens, and in which of the app's projects; in none where it is of them all. */
+export type Heard = { in?: string | null } & Happened;
+
+type Happened =
   | { kind: 'again' }
   | { kind: 'asked' }
   | { kind: 'message'; message: Said }

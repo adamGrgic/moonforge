@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use crate::client::{self, Refused};
 use crate::engine::{Engine, Way};
 
-/// Its channel there; the name of one started for the person, and of one they brought themselves.
+/// Its channel there, where each project of the app has one; the name of one started for the person, and of one they brought themselves.
 const ROOM: &str = "ask";
 const NAME: &str = "guide";
 const OWN: &str = "my-agent";
@@ -22,7 +22,10 @@ pub struct Agent {
     engine: Engine,
     id: String,
     title: String,
-    room: Mutex<Option<String>>,
+    /// The channel of each project of the app, by the channel's id.
+    rooms: Mutex<HashMap<String, String>>,
+    /// The project whose screen was written last: what the agent does in the app is done there.
+    seen: Mutex<String>,
     following: Mutex<bool>,
     hearers: Mutex<Vec<Sender<String>>>,
     /// Pages it made, each at an address made for one look.
@@ -58,7 +61,8 @@ impl Agent {
             engine,
             id: id.into(),
             title: title.into(),
-            room: Mutex::default(),
+            rooms: Mutex::default(),
+            seen: Mutex::default(),
             following: Mutex::new(false),
             hearers: Mutex::default(),
             shown: Mutex::default(),
@@ -73,31 +77,73 @@ impl Agent {
         self.engine.stop();
     }
 
-    /// The way to its Mythwright and the id of its channel, each made the first time.
-    fn open(self: &Arc<Self>) -> Result<(Way, String), Refused> {
+    /// The way to its Mythwright, where the app's project there is made the first time.
+    fn open(self: &Arc<Self>) -> Result<Way, Refused> {
         let way = self.engine.up()?;
-        let mut room = self.room.lock().expect("room lock");
-        if room.is_none() {
-            if found(&self.get(&way, "/api/projects")?["projects"], "id", &self.id).is_none() {
-                self.send(&way, "POST", "/api/projects", &json!({ "name": self.title, "set_up": false }))?;
-            }
-            let channels = self.get(&way, "/api/channels")?;
-            let had = found(&channels["channels"], "name", ROOM).cloned();
-            let one = match had {
-                Some(one) => one,
-                None => self.send(
-                    &way,
-                    "POST",
-                    "/api/channels",
-                    &json!({ "name": ROOM, "project": self.id, "topic": format!("Questions asked in {}", self.title) }),
-                )?,
-            };
-            *room = one["id"].as_str().map(str::to_string);
+        if !*self.following.lock().expect("following lock")
+            && found(&self.get(&way, "/api/projects")?["projects"], "id", &self.id).is_none()
+        {
+            self.send(&way, "POST", "/api/projects", &json!({ "name": self.title, "set_up": false }))?;
         }
-        let id = room.clone().ok_or_else(|| Refused { status: 0, says: "It has no place to talk.".into() })?;
-        drop(room);
-        self.follow(id.clone());
-        Ok((way, id))
+        self.follow();
+        Ok(way)
+    }
+
+    /// The channel of one of the app's projects, made the first time it is talked in, with whoever answers in it.
+    fn room(self: &Arc<Self>, way: &Way, project: &str) -> Result<String, Refused> {
+        if project.is_empty()
+            || project.len() > 24
+            || !project.bytes().all(|one| one.is_ascii_lowercase() || one.is_ascii_digit())
+        {
+            return Err(Refused { status: 400, says: "That names no project.".into() });
+        }
+        let mut rooms = self.rooms.lock().expect("rooms lock");
+        if let Some((room, _)) = rooms.iter().find(|(_, one)| *one == project) {
+            return Ok(room.clone());
+        }
+        let name = room_name(project);
+        let channels = self.get(way, "/api/channels")?;
+        let had = found(&channels["channels"], "name", &name).cloned();
+        let one = match had {
+            Some(one) => one,
+            None => self.send(
+                way,
+                "POST",
+                "/api/channels",
+                &json!({ "name": name, "project": self.id, "topic": format!("Questions asked in {}", self.title) }),
+            )?,
+        };
+        let room = one["id"]
+            .as_str()
+            .ok_or_else(|| Refused { status: 0, says: "It has no place to talk.".into() })?
+            .to_string();
+        let agents = self.get(way, "/api/agents")?;
+        for name in [NAME, OWN] {
+            if found(&agents["agents"], "name", name).is_some_and(|one| one["active"] == true) {
+                self.bring(way, &room, name)?;
+            }
+        }
+        rooms.insert(room.clone(), project.into());
+        Ok(room)
+    }
+
+    /// Brings an agent into a channel; one that is in it already stays.
+    fn bring(&self, way: &Way, room: &str, name: &str) -> Result<(), Refused> {
+        match self.send(
+            way,
+            "POST",
+            &format!("/api/channels/{room}/members"),
+            &json!({ "actor": format!("agent:{name}") }),
+        ) {
+            Err(refused) if refused.status != 409 => Err(refused),
+            _ => Ok(()),
+        }
+    }
+
+    /// Brings an agent into every channel there is.
+    fn bring_everywhere(self: &Arc<Self>, way: &Way, name: &str) -> Result<(), Refused> {
+        let rooms: Vec<String> = self.rooms.lock().expect("rooms lock").keys().cloned().collect();
+        rooms.iter().try_for_each(|room| self.bring(way, room, name))
     }
 
     fn get(&self, way: &Way, path: &str) -> Result<Value, Refused> {
@@ -109,8 +155,9 @@ impl Agent {
     }
 
     /// All a chat shows as it opens.
-    pub fn look(self: &Arc<Self>) -> Result<Value, Refused> {
-        let (way, room) = self.open()?;
+    pub fn look(self: &Arc<Self>, project: &str) -> Result<Value, Refused> {
+        let way = self.open()?;
+        let room = self.room(&way, project)?;
         let agents = self.get(&way, "/api/agents")?;
         let packages = self.get(&way, "/api/packages")?;
         let slot = |name: &str| found(&agents["agents"], "name", name).filter(|one| one["active"] == true);
@@ -136,13 +183,13 @@ impl Agent {
         }
         let said = self.get(&way, &format!("/api/channels/{room}/messages?limit=200"))?;
         Ok(
-            json!({ "on": on, "programs": programs, "messages": said["messages"].as_array().into_iter().flatten().map(message).collect::<Vec<_>>() }),
+            json!({ "on": on, "room": room_name(project), "programs": programs, "messages": said["messages"].as_array().into_iter().flatten().map(message).collect::<Vec<_>>() }),
         )
     }
 
     /// Brings one in on a program the person chose. Its package is installed as it is first chosen, which takes the owner.
-    pub fn connect(self: &Arc<Self>, program: &str, told: &str) -> Result<Value, Refused> {
-        let look = self.look()?;
+    pub fn connect(self: &Arc<Self>, project: &str, program: &str, told: &str) -> Result<Value, Refused> {
+        let look = self.look(project)?;
         let chosen = found(&look["programs"], "name", program).filter(|one| one["here"] == true);
         let Some(chosen) = chosen else {
             return Err(Refused {
@@ -150,21 +197,23 @@ impl Agent {
                 says: format!("There is no program called {program} on this machine."),
             });
         };
-        let (way, _) = self.open()?;
+        let way = self.open()?;
         if chosen["installed"] == false {
             self.engine.as_owner(way.port, |owner| {
                 client::json(way.port, owner, "POST", "/api/packages", Some(&json!({ "name": program })))
             })?;
         }
         let scopes = ["channels".to_string(), format!("emit:{}.act", self.id)];
-        self.send(&way, "POST", "/api/agents", &json!({ "name": NAME, "adapter": program, "project": self.id, "channel": ROOM, "scopes": scopes, "permission_mode": "edit", "instructions": told }))?;
+        self.send(&way, "POST", "/api/agents", &json!({ "name": NAME, "adapter": program, "project": self.id, "channel": room_name(project), "scopes": scopes, "permission_mode": "edit", "instructions": told }))?;
+        self.bring_everywhere(&way, NAME)?;
         Ok(json!({ "on": program }))
     }
 
     /// Invites one the person runs themselves: what is pasted to an agent that runs commands, and what an app that cannot is
     /// given. The invitation works once, within the hour.
-    pub fn invite(self: &Arc<Self>, told: &str) -> Result<Value, Refused> {
-        let (way, room) = self.open()?;
+    pub fn invite(self: &Arc<Self>, project: &str, told: &str) -> Result<Value, Refused> {
+        let way = self.open()?;
+        self.room(&way, project)?;
         let scopes = ["channels".to_string(), "projects:read".into(), "inbox".into(), format!("emit:{}.act", self.id)];
         let invited = self.send(
             &way,
@@ -172,7 +221,7 @@ impl Agent {
             "/api/agent/invite",
             &json!({ "name": OWN, "project": self.id, "scopes": scopes }),
         )?;
-        self.send(&way, "POST", &format!("/api/channels/{room}/members"), &json!({ "actor": format!("agent:{OWN}") }))?;
+        self.bring_everywhere(&way, OWN)?;
         self.send(&way, "PUT", &format!("/api/projects/{}/file", self.id), &json!({ "path": TOLD, "content": told }))?;
         let plain = |one: &str| one.bytes().all(|one| one.is_ascii_alphanumeric() || b"_.~-".contains(&one));
         let invitation = invited["invitation"].as_str().filter(|one| plain(one)).ok_or_else(|| Refused {
@@ -190,7 +239,7 @@ impl Agent {
 
     /// Lets go of whichever there is.
     pub fn leave(self: &Arc<Self>) -> Result<Value, Refused> {
-        let (way, _) = self.open()?;
+        let way = self.open()?;
         let agents = self.get(&way, "/api/agents")?;
         for name in [NAME, OWN] {
             if found(&agents["agents"], "name", name).is_some_and(|one| one["active"] == true) {
@@ -200,14 +249,16 @@ impl Agent {
         Ok(json!({}))
     }
 
-    pub fn say(self: &Arc<Self>, text: &str) -> Result<Value, Refused> {
-        let (way, room) = self.open()?;
+    pub fn say(self: &Arc<Self>, project: &str, text: &str) -> Result<Value, Refused> {
+        let way = self.open()?;
+        let room = self.room(&way, project)?;
         self.send(&way, "POST", &format!("/api/channels/{room}/messages"), &json!({ "body": text }))
     }
 
     /// What the person sees, written where the agent works: it looks by reading it.
-    pub fn screen(self: &Arc<Self>, text: &str) -> Result<Value, Refused> {
-        let (way, _) = self.open()?;
+    pub fn screen(self: &Arc<Self>, project: &str, text: &str) -> Result<Value, Refused> {
+        let way = self.open()?;
+        *self.seen.lock().expect("seen lock") = project.into();
         self.send(
             &way,
             "PUT",
@@ -221,7 +272,7 @@ impl Agent {
         if attachment.is_empty() || !attachment.bytes().all(|one| one.is_ascii_alphanumeric() || one == b'_') {
             return Err(Refused { status: 400, says: "That names no page.".into() });
         }
-        let (way, _) = self.open()?;
+        let way = self.open()?;
         let html = client::text(way.port, &way.token, "GET", &format!("/api/attachments/{attachment}/view"), None)?;
         let at = crate::secret();
         let mut shown = self.shown.lock().expect("shown lock");
@@ -250,7 +301,7 @@ impl Agent {
 
     /// One follower for every page that is open, for as long as this runs. A stream that ends is opened again, and whoever
     /// listens is told to look again, since something may have been missed.
-    fn follow(self: &Arc<Self>, room: String) {
+    fn follow(self: &Arc<Self>) {
         let mut following = self.following.lock().expect("following lock");
         if std::mem::replace(&mut *following, true) {
             return;
@@ -274,7 +325,9 @@ impl Agent {
                         }
                     },
                     |event| {
-                        if let Some(said) = passed(&event, &room, &act) {
+                        let rooms = this.rooms.lock().expect("rooms lock").clone();
+                        let seen = this.seen.lock().expect("seen lock").clone();
+                        if let Some(said) = passed(&event, &rooms, &seen, &act) {
                             this.tell(&said);
                         }
                     },
@@ -297,17 +350,25 @@ fn message(one: &Value) -> Value {
     json!({ "id": one["id"], "agent": agent, "name": one["author_name"], "text": one["body"], "at": one["created"], "pages": pages.map(|one| json!({ "id": one["id"], "name": one["name"] })).collect::<Vec<_>>() })
 }
 
-/// What of an event is the page's to hear: of this channel and this agent alone, and an act only where the agent itself said it.
-pub fn passed(event: &Value, room: &str, act: &str) -> Option<Value> {
+/// The channel of one of the app's projects: the first has the plain name.
+fn room_name(project: &str) -> String {
+    if project == "first" { ROOM.into() } else { format!("{ROOM}-{project}") }
+}
+
+/// What of an event is a page's to hear, and in which project (`in`): of the app's own channels and agents alone, and an act only
+/// where the agent itself said it, done in the project whose screen it was last shown.
+pub fn passed(event: &Value, rooms: &HashMap<String, String>, seen: &str, act: &str) -> Option<Value> {
     let (topic, data) = (event["topic"].as_str()?, &event["data"]);
+    let of = |room: &Value| rooms.get(room.as_str()?.trim_start_matches("channel:"));
     if topic == act {
         return [NAME, OWN]
             .iter()
             .any(|one| event["source"]["actor"] == format!("agent:{one}"))
-            .then(|| json!({ "kind": "act", "given": data }));
+            .then(|| json!({ "kind": "act", "in": seen, "given": data }));
     }
     if topic == "channel.message" {
-        return (data["channel"] == room).then(|| json!({ "kind": "message", "message": message(data) }));
+        return of(&data["channel"])
+            .map(|project| json!({ "kind": "message", "in": project, "message": message(data) }));
     }
     if data["slot"] != NAME && data["slot"] != OWN {
         return None;
@@ -316,11 +377,12 @@ pub fn passed(event: &Value, room: &str, act: &str) -> Option<Value> {
     if topic.starts_with("agent.slot.") {
         return Some(json!({ "kind": "again" }));
     }
+    let project = of(&data["channel"]).or_else(|| of(&data["thread"]));
     Some(match topic {
-        "agent.turn.queued" => json!({ "kind": "asked" }),
-        "agent.output" => json!({ "kind": "doing", "text": data["text"] }),
-        "agent.planned" => json!({ "kind": "planned", "tasks": data["tasks"] }),
-        "agent.turn.finished" => json!({ "kind": "over", "ok": data["ok"], "says": data["error"] }),
+        "agent.turn.queued" => json!({ "kind": "asked", "in": project }),
+        "agent.output" => json!({ "kind": "doing", "in": project, "text": data["text"] }),
+        "agent.planned" => json!({ "kind": "planned", "in": project, "tasks": data["tasks"] }),
+        "agent.turn.finished" => json!({ "kind": "over", "in": project, "ok": data["ok"], "says": data["error"] }),
         _ => return None,
     })
 }

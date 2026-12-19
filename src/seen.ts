@@ -10,9 +10,9 @@ const numbered = (code: string, marks: ReadonlyMap<number, string>) => code.spli
 const wrong = (problems: readonly { line: number; says: string }[]) => (problems.length ? `\nMarked as wrong:\n${problems.map((one) => `- line ${one.line}: ${one.says}`).join('\n')}\n` : '');
 
 /** The screen in Markdown: the lab, the lesson, the code with the line that runs next, and every number beside it. */
-export function screenOf(bench: Bench, { open, chosen, sliders }: { open: readonly string[]; chosen: string; sliders: string }): string {
+export function screenOf(bench: Bench, { open, chosen, sliders, where }: { open: readonly string[]; chosen: string; sliders: string; where: string }): string {
   const { lab, assembly, now, before, program } = bench;
-  const said = [`# What the person sees in Moonforge\n\nLab ${LABS.indexOf(lab) + 1} of ${LABS.length}: **${lab.title}** (\`${lab.id}\`).\nOpen panels: ${open.join(', ') || 'none'}.`];
+  const said = [`# What the person sees in Moonforge\n\n${where}\nLab ${LABS.indexOf(lab) + 1} of ${LABS.length}: **${lab.title}** (\`${lab.id}\`).\nOpen panels: ${open.join(', ') || 'none'}.`];
   if (chosen) said.push(`## What they have selected\n\nA question about "this" is about it.\n\n\`\`\`\n${chosen}\n\`\`\``);
   said.push(`## The lesson they read\n\n${lab.lesson}`);
   if (bench.answer) said.push(`They last pressed Check my answer: ${bench.answer.right ? 'right' : 'not yet'}. It said: ${bench.answer.says}`);

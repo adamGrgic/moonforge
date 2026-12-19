@@ -1,5 +1,6 @@
 //! The server as a page and a stranger meet it: asked over a real connection, with no Mythwright at all.
 
+use std::collections::HashMap;
 use std::fs;
 use std::io::{Read, Write};
 use std::net::{Ipv4Addr, TcpStream};
@@ -199,24 +200,32 @@ fn the_app_is_whole_with_no_mythwright_and_says_so_only_where_an_agent_is_wanted
 }
 
 #[test]
-fn only_the_agent_itself_moves_the_app_and_only_its_own_channel_is_heard() {
+fn only_the_agent_itself_moves_the_app_and_only_its_own_channels_are_heard() {
+    let rooms = HashMap::from([("ch_1".to_string(), "first".to_string()), ("ch_3".to_string(), "abc".to_string())]);
+    let passed = |event: Value| passed(&event, &rooms, "abc", "shop.act");
     let act =
         |who: &str| json!({ "topic": "shop.act", "data": { "act": "step", "to": 9 }, "source": { "actor": who } });
-    assert_eq!(passed(&act("agent:guide"), "ch_1", "shop.act").unwrap()["given"]["to"], 9);
+    for who in ["agent:guide", "agent:my-agent"] {
+        // Done where it was last shown the screen, and in no other window.
+        assert_eq!(
+            passed(act(who)).unwrap(),
+            json!({ "kind": "act", "in": "abc", "given": { "act": "step", "to": 9 } })
+        );
+    }
     for who in ["agent:other", "user:acct_1", "key:key_1"] {
-        assert!(passed(&act(who), "ch_1", "shop.act").is_none(), "{who}");
+        assert!(passed(act(who)).is_none(), "{who}");
     }
     let said = |room: &str| json!({ "topic": "channel.message", "data": { "channel": room, "id": "m", "author": "agent:guide", "author_name": "guide", "body": "hello", "created": 5, "attachments": [{ "id": "a", "name": "ball.html" }, { "id": "b", "name": "x.txt" }] } });
-    assert!(passed(&said("ch_2"), "ch_1", "shop.act").is_none());
-    let heard = passed(&said("ch_1"), "ch_1", "shop.act").unwrap();
+    assert!(passed(said("ch_2")).is_none());
+    let heard = passed(said("ch_3")).unwrap();
+    assert_eq!(heard["in"], "abc");
     assert_eq!(
         heard["message"],
         json!({ "id": "m", "agent": true, "name": "guide", "text": "hello", "at": 5, "pages": [{ "id": "a", "name": "ball.html" }] })
     );
-    assert!(
-        passed(&json!({ "topic": "agent.output", "data": { "slot": "other", "text": "x" } }), "ch_1", "shop.act")
-            .is_none()
-    );
+    let output = |who: &str, thread: &str| json!({ "topic": "agent.output", "data": { "slot": who, "text": "x", "thread": thread } });
+    assert!(passed(output("other", "channel:ch_1")).is_none());
+    assert_eq!(passed(output("guide", "channel:ch_1")).unwrap()["in"], "first");
 }
 
 #[test]
