@@ -283,7 +283,9 @@ impl Agent {
             return Err(Refused::new(Code::AskedWrongly, "That names no file."));
         }
         let way = self.open()?;
-        Ok(json!({ "text": client::text(way.port, &way.token, "GET", &format!("/api/attachments/{attachment}"), None)? }))
+        Ok(
+            json!({ "text": client::text(way.port, &way.token, "GET", &format!("/api/attachments/{attachment}"), None)? }),
+        )
     }
 
     /// The same for a page the app keeps itself.
@@ -356,16 +358,11 @@ impl Agent {
 /// A message as the page takes it.
 fn message(one: &Value) -> Value {
     let agent = one["author"].as_str().is_some_and(|who| who.starts_with("agent:"));
-    let pages = one["attachments"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|one| {
-            let name = one["name"].as_str()?.to_ascii_lowercase();
-            let lesson = name.ends_with(".md");
-            (lesson || name.ends_with(".html"))
-                .then(|| json!({ "id": one["id"], "name": one["name"], "lesson": lesson }))
-        });
+    let pages = one["attachments"].as_array().into_iter().flatten().filter_map(|one| {
+        let name = one["name"].as_str()?.to_ascii_lowercase();
+        let lesson = name.ends_with(".md");
+        (lesson || name.ends_with(".html")).then(|| json!({ "id": one["id"], "name": one["name"], "lesson": lesson }))
+    });
     json!({ "id": one["id"], "agent": agent, "name": one["author_name"], "text": one["body"], "at": one["created"], "pages": pages.collect::<Vec<_>>() })
 }
 

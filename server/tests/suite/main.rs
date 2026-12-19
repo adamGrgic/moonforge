@@ -221,7 +221,7 @@ fn only_the_agent_itself_moves_the_app_and_only_its_own_channels_are_heard() {
     assert_eq!(heard["in"], "abc");
     assert_eq!(
         heard["message"],
-        json!({ "id": "m", "agent": true, "name": "guide", "text": "hello", "at": 5, "pages": [{ "id": "a", "name": "ball.html" }] })
+        json!({ "id": "m", "agent": true, "name": "guide", "text": "hello", "at": 5, "pages": [{ "id": "a", "name": "ball.html", "lesson": false }] })
     );
     let output = |who: &str, thread: &str| json!({ "topic": "agent.output", "data": { "slot": who, "text": "x", "thread": thread } });
     assert!(passed(output("other", "channel:ch_1")).is_none());

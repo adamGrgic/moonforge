@@ -281,11 +281,11 @@ export class Helper {
       this.tell();
       return true;
     } catch (error) {
-      // Said under the box by the kit, which takes a sentence: it is the short one, and what there is to know stands above it.
       this.trouble = troubled(error);
       if (this.trouble.code !== null && this.trouble.code < 3000) this.lost = true;
       this.tell();
-      return inShort(this.trouble);
+      // It stands over the box with its number: the words are kept, and nothing is said of it twice.
+      return false;
     }
   };
 
