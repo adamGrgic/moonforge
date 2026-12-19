@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Kept } from '../../moonglass/src/core/kept.ts';
+import type { Shared } from './shared.ts';
 import { Bench } from './bench.ts';
 import { LABS } from './labs.ts';
 import type { AssemblyLab, ShaderLab } from './labs.ts';
@@ -101,4 +102,36 @@ test('what is deleted while it is open gives way to the next, and an empty proje
   assert.ok(typeof taken !== 'string');
   bench.tree.putBack(taken);
   assert.deepEqual([bench.code?.id, bench.steps], ['loop', 17]);
+});
+
+test('two windows of a project share what is written and where we are, and neither is told of its own', () => {
+  const held = new Map<string, string>();
+  const heard = new Map<number, Set<(key: string, value: string) => void>>();
+  const window = (me: number): Shared => {
+    heard.set(me, new Set());
+    return {
+      read: (key) => held.get(key) ?? null,
+      write: (key, value) => {
+        if (held.get(key) === value) return;
+        held.set(key, value);
+        for (const [who, all] of heard) if (who !== me) for (const one of all) one(key, value);
+      },
+      lasting: true,
+      listen: (one) => (heard.get(me)!.add(one), () => heard.get(me)!.delete(one)),
+    };
+  };
+  const whole = new Bench(window(1));
+  whole.transport.timeline!.seek(5, true);
+  const apart = new Bench(window(2), undefined, { follows: true });
+  assert.equal(apart.at, 5);
+  whole.transport.step();
+  assert.equal(apart.at, 6);
+  whole.write('loop', 'li t0, 1');
+  assert.deepEqual([apart.steps, apart.at], [1, 1]);
+  apart.write('loop', 'li t0, 1\nli t0, 2');
+  assert.equal(whole.steps, 2);
+  whole.open('list');
+  assert.equal(apart.code?.id, 'list');
+  apart.open('dots');
+  assert.equal(whole.code?.id, 'list', 'a whole window stays with the file it has open');
 });

@@ -22,6 +22,7 @@ export class Kitchen {
   private waits = false;
   private toEnd = true;
   private toLine = 0;
+  private toStep: number | null = null;
   private running: { run: number; steps: readonly Step[]; problems: readonly CodeProblem[] } | null = null;
   private runs = 0;
   private worker: Worker | null = null;
@@ -29,10 +30,11 @@ export class Kitchen {
   private readonly start: () => Worker;
   readonly play: Playhead;
 
-  constructor(tell: () => void, listen: (heard: () => void) => () => void, start = () => new Worker(new URL('engine/worker.js', document.baseURI), { type: 'module' })) {
+  /** `moved` is told each step the person goes to. */
+  constructor(tell: () => void, listen: (heard: () => void) => () => void, start = () => new Worker(new URL('engine/worker.js', document.baseURI), { type: 'module' }), moved: () => void = () => {}) {
     this.tell = tell;
     this.start = start;
-    this.play = new Playhead(() => this.done.length, tell, listen);
+    this.play = new Playhead(() => this.done.length, (sought) => (sought && moved(), tell()), listen);
   }
 
   /** The step whose picture is seen, and what came of it; null before the first. */
@@ -110,8 +112,9 @@ export class Kitchen {
       this.worker?.terminate();
       this.worker = null;
     }
-    this.play.at = this.toLine ? this.until(this.toLine) : atEnd ? this.done.length : Math.min(this.play.at, this.done.length);
+    this.play.at = this.toStep !== null ? Math.min(this.toStep, this.done.length) : this.toLine ? this.until(this.toLine) : atEnd ? this.done.length : Math.min(this.play.at, this.done.length);
     this.toLine = 0;
+    this.toStep = null;
     if (this.waits) {
       const text = this.text!;
       this.text = null;
@@ -125,6 +128,15 @@ export class Kitchen {
   /** The next words it is given are looked at as they are after this line. */
   goTo(line: number): void {
     this.toLine = line;
+  }
+
+  /** Goes to a step another window is at, once it is done here too. */
+  follow(step: number): void {
+    if (this.running) this.toStep = step;
+    else {
+      this.play.pause();
+      this.play.at = Math.min(step, this.done.length);
+    }
   }
 
   /** Looks at the step a line of the recipe is, or at the last before it. */

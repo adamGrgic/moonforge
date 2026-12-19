@@ -12,7 +12,7 @@ use app_server::served::Server;
 use serde_json::{Value, json};
 
 const HELP: &str =
-    "moonforge-server serve --id ID --title TITLE --app DIR --data DIR --port PORT --engine PROGRAM [-- MORE FOR IT]
+    "moonforge-server serve --id ID --title TITLE --app DIR --data DIR --port PORT --engine PROGRAM [--opens PROGRAM] [-- MORE FOR IT]
 moonforge-server open --data DIR     prints a link that opens the app, once, within two minutes
 moonforge-server stop --data DIR     stops it, and the Mythwright it runs the agent with";
 
@@ -44,8 +44,15 @@ fn run() -> Result<(), String> {
             let port: u16 = given("--port")?.parse().map_err(|_| "--port is a number from 0 to 65535")?;
             let engine = Engine::new(given("--engine")?.into(), data.join("engine"), &id, &scopes(&id), more);
             let agent = Agent::new(engine, &id, &given("--title")?);
-            let (server, listener) = Server::open(&id, given("--app")?.into(), data.clone(), port, agent)
-                .map_err(|error| format!("it cannot listen at 127.0.0.1:{port}: {error}"))?;
+            let (server, listener) = Server::open(
+                &id,
+                given("--app")?.into(),
+                data.clone(),
+                port,
+                agent,
+                given("--opens").ok().map(Into::into),
+            )
+            .map_err(|error| format!("it cannot listen at 127.0.0.1:{port}: {error}"))?;
             fs::write(data.join("port"), server.port.to_string()).map_err(|error| error.to_string())?;
             println!("serving at http://127.0.0.1:{}", server.port);
             server.serve(&listener);

@@ -19,6 +19,7 @@ Mythwright numbers none of its own errors yet. It gives each a kind, such as `no
 | 1005 | The window asked for something in a way the server does not take. | This is a fault of Moonforge's: report it with its number. |
 | 1006 | Another page asked Moonforge's server for something, and was refused. | Nothing. |
 | 1007 | What you made could not be written to the disk. | Look whether the disk is full. |
+| 1008 | Another window could not be opened. | What was tried is behind the press. The browser may do it where a window does not. |
 | 2001 | There is no Mythwright on this machine. | Install it. Everything but the agent works without. |
 | 2002 | Mythwright did not start. | Press Try again. The end of `engine/engine.log` in Moonforge's folder says why. |
 | 2003 | Mythwright took longer than half a minute to start. | Press Try again. |

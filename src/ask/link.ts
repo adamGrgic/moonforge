@@ -1,7 +1,7 @@
 // The page's way to the app's own server, and to nothing else: let in by a link that works once, after which a cookie the page
 // itself cannot read says who it is.
 
-import type { Kept } from '../../../moonglass/src/core/kept.ts';
+import type { Shared } from '../shared.ts';
 
 /** The server did not answer, or not in its own words: the one number the page itself gives. */
 const UNANSWERED = 1001;
@@ -17,7 +17,7 @@ export class Refused extends Error {
 
 /** One request: what is said is words, or JSON where it is not. */
 export async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const answer = await fetch(`/api${path}`, { method, credentials: 'same-origin', body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body) }).catch(() => null);
+  const answer = await fetch(`/api${path}`, { method, credentials: 'same-origin', headers: { 'x-page': PAGE }, body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body) }).catch(() => null);
   if (!answer) throw new Refused(UNANSWERED, 'The app’s server does not answer. It may be starting again; if this stays, open the app again.');
   const said = (await answer.json().catch(() => null)) as ({ says?: string; code?: number } & T) | null;
   if (!answer.ok || said === null) throw new Refused(said?.code ?? UNANSWERED, said?.says ?? `It was refused (${answer.status}).`);
@@ -29,7 +29,7 @@ export interface Arrived {
   how: 'none' | 'out' | 'in';
   /** Whether an agent was here before, and may be waiting. */
   agent: boolean;
-  kept: Kept | null;
+  kept: Shared | null;
 }
 
 export async function arrive(): Promise<Arrived> {
@@ -48,9 +48,17 @@ export async function arrive(): Promise<Arrived> {
 }
 
 /** What a person makes, kept by the server for every page of theirs: read once, and each change sent on in its turn. */
-function keptThere(all: Record<string, string>): Kept {
+function keptThere(all: Record<string, string>): Shared {
   const held = new Map(Object.entries(all));
   const waiting = new Set<string>();
+  const heard = new Set<(key: string, value: string) => void>();
+  // Another page of the same app that changes something is heard; what this one wrote is not heard again.
+  new EventSource('/api/kept/events').onmessage = ({ data }) => {
+    const { key, value, by } = JSON.parse(data as string) as { key: string; value: string; by: string };
+    if (by === PAGE || waiting.has(key) || held.get(key) === value) return;
+    held.set(key, value);
+    for (const one of heard) one(key, value);
+  };
   let sending: Promise<void> | null = null;
   const send = async () => {
     for (const key of waiting) {
@@ -68,8 +76,13 @@ function keptThere(all: Record<string, string>): Kept {
       sending ??= Promise.resolve().then(send);
     },
     lasting: true,
+    listen: (one) => {
+      heard.add(one);
+      return () => heard.delete(one);
+    },
   };
 }
+const PAGE = crypto.randomUUID();
 
 /** What happens, and in which of the app's projects; in none where it is of them all. */
 export type Heard = { in?: string | null } & Happened;

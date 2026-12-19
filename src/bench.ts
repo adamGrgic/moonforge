@@ -2,7 +2,7 @@
 // assembly among them and of the recipe, and where in each we are.
 
 import type { CodeProblem } from '../../moonglass/src/core/code.ts';
-import type { Kept } from '../../moonglass/src/core/kept.ts';
+import type { Shared } from './shared.ts';
 import type { TransportModel } from '../../moonglass/src/core/transport.ts';
 import type { Answer, AssemblyLab, Lab } from './labs.ts';
 import type { Machine, Program } from './riscv.ts';
@@ -11,6 +11,8 @@ import { Kitchen } from './engine/kitchen.ts';
 import { Playhead, whichever } from './playhead.ts';
 import type { Begins, Code, Component } from './tree.ts';
 import { CODES, isCode, Tree } from './tree.ts';
+
+const WHERE = 'moonforge.where';
 
 export class Bench {
   /** The project that is open: all that is shown is something of it. */
@@ -30,16 +32,21 @@ export class Bench {
   /** A line somebody points at in the code being worked on, with a few words: until the code or the step is another. */
   pointed: { line: number; says: string } | null = null;
   private readonly heard = new Set<() => void>();
-  private kept!: Kept;
+  private kept!: Shared;
+  /** A window of one panel goes wherever the others go; any other hears what was written and stays with the file it has open. */
+  private readonly follows: boolean;
+  /** Told the code of a file another window wrote, for what is not drawn from the bench. */
+  onWritten: (id: string, text: string) => void = () => {};
   private unheard = () => {};
 
   /** Where in the assembly's run we are, and the recipe with its own. */
-  private readonly play = new Playhead(() => this.steps, (sought) => (sought && (this.pointed = null), this.tell()), (heard) => this.listen(heard));
+  private readonly play = new Playhead(() => this.steps, (sought) => this.moved(sought), (heard) => this.listen(heard));
   readonly kitchen: Kitchen;
   private cooked: string | null = null;
 
-  constructor(kept: Kept, begins?: Begins, kitchen?: () => Worker) {
-    this.kitchen = new Kitchen(() => this.tell(), (heard) => this.listen(heard), kitchen);
+  constructor(kept: Shared, begins?: Begins, { follows = false, kitchen }: { follows?: boolean; kitchen?: () => Worker } = {}) {
+    this.follows = follows;
+    this.kitchen = new Kitchen(() => this.tell(), (heard) => this.listen(heard), kitchen, () => this.sayWhere());
     this.enter(kept, begins);
   }
 
@@ -57,11 +64,12 @@ export class Bench {
   }
 
   /** Another project: its tree, and what was open in it. */
-  enter(kept: Kept, begins?: Begins): void {
+  enter(kept: Shared, begins?: Begins): void {
     this.unheard();
     this.kept = kept;
     this.tree = new Tree(kept, begins);
-    this.unheard = this.tree.listen(() => this.changed());
+    const all = [this.tree.listen(() => this.changed()), kept.listen?.((key, value) => this.came(key, value))];
+    this.unheard = () => all.forEach((one) => one?.());
     this.code = this.simulation = null;
     for (const kind of CODES) this.shown[kind] = null;
     this.cooked = null;
@@ -69,6 +77,49 @@ export class Bench {
     // Before there was a tree, the lab that was open was kept, whose code has the same id.
     const was = this.tree.get(kept.read('moonforge.open') ?? kept.read('moonforge.lab'));
     this.put(was && was.kind !== 'folder' ? was : (this.tree.listed().find(isCode) ?? null));
+    if (this.follows) this.goWhere(kept.read(WHERE));
+    this.tell();
+  }
+
+  private moved(sought: boolean): void {
+    if (sought) {
+      this.pointed = null;
+      this.sayWhere();
+    }
+    this.tell();
+  }
+  /** Where in each run we are, for the other windows: said as the person goes there, and not as a run begins. */
+  private sayWhere(): void {
+    this.kept.write(WHERE, JSON.stringify({ assembly: [this.assembly?.id, this.at], recipe: [this.recipe?.id, this.kitchen.play.at] }));
+  }
+  private goWhere(said: string | null): void {
+    try {
+      const { assembly, recipe } = JSON.parse(said ?? '') as { assembly: [string?, number?]; recipe: [string?, number?] };
+      if (assembly[0] && assembly[0] === this.assembly?.id) {
+        this.play.pause();
+        this.play.at = Math.max(0, Math.min(this.steps, Number(assembly[1]) || 0));
+      }
+      if (recipe[0] && recipe[0] === this.recipe?.id) this.kitchen.follow(Number(recipe[1]) || 0);
+    } catch {
+      /* nothing said yet */
+    }
+  }
+
+  /** Something of this project that another window wrote. */
+  private came(key: string, value: string): void {
+    const code = /^moonforge\.code\.(.+)$/.exec(key)?.[1];
+    if (code) {
+      if (code === this.assembly?.id) {
+        const { at } = this;
+        this.read();
+        this.play.at = Math.min(at, this.steps);
+      }
+      if (code === this.recipe?.id) this.cook();
+      this.onWritten(code, value);
+    } else if (key === 'moonforge.tree') return this.tree.again();
+    else if (key === WHERE) this.goWhere(value);
+    else if (key === 'moonforge.open' && this.follows) this.put(this.tree.get(value));
+    else return;
     this.tell();
   }
 

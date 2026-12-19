@@ -166,7 +166,7 @@ function Connect({ helper }: { helper: Helper }) {
       <h4>Run one for me</h4>
       {here.length ? (
         <>
-          <p>Started on this machine for each question, so it always answers. Signed in as you, and shown this app’s folder and nothing else of yours.</p>
+          <p>Started on this machine for each question, so it always answers, and costs nothing between them. Signed in as you, and shown this app’s folder and nothing else of yours.</p>
           <div class="ask-row">
             {here.map((one) => (
               <button key={one.name} type="button" class="mg-control mg-button" disabled={busy} onClick={() => void helper.connect(one.name)}>
@@ -179,7 +179,7 @@ function Connect({ helper }: { helper: Helper }) {
         <p>No agent’s program was found on this machine.</p>
       )}
       <h4>Connect your own</h4>
-      <p>One you have open already, in a terminal or an app. It answers for as long as it keeps waiting for you.</p>
+      <p>One you have open already, in a terminal or an app. It answers for as long as it keeps waiting for you, and waiting costs it some tokens all the while.</p>
       <div class="ask-row">
         <button type="button" class="mg-control mg-button" disabled={busy} aria-pressed={invited?.as === 'lines'} onClick={() => void invite('lines')}>
           Instructions to paste

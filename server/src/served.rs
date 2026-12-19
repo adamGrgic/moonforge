@@ -3,10 +3,11 @@
 
 use std::collections::HashMap;
 use std::fs;
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::net::{Ipv4Addr, TcpListener, TcpStream};
 use std::path::PathBuf;
-use std::sync::mpsc::RecvTimeoutError;
+use std::process::{Command, Stdio};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -34,6 +35,8 @@ pub struct Server {
     data: PathBuf,
     kept: Kept,
     pub agent: Arc<Agent>,
+    /// What opens another window on this machine, or its browser; none where nobody said.
+    opens: Option<PathBuf>,
     /// What the command line proves itself with: whoever can read the folder.
     secret: String,
     links: Mutex<HashMap<String, Instant>>,
@@ -50,6 +53,7 @@ impl Server {
         data: PathBuf,
         port: u16,
         agent: Arc<Agent>,
+        opens: Option<PathBuf>,
     ) -> io::Result<(Arc<Self>, TcpListener)> {
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port))?;
         let port = listener.local_addr()?.port();
@@ -68,12 +72,18 @@ impl Server {
                 data,
                 kept,
                 agent,
+                opens,
                 secret: proof,
                 links: Mutex::default(),
                 pages: Mutex::new(pages),
             }),
             listener,
         ))
+    }
+
+    /// What any page keeps, as it is kept.
+    pub fn kept_hears(&self) -> Receiver<String> {
+        self.kept.hear()
     }
 
     /// Answers until it is told to stop.
@@ -100,7 +110,10 @@ impl Server {
         }
         let path = request.path.split('?').next().unwrap_or_default();
         if path == "/api/ask/events" && request.method == "GET" && self.signed(&request) {
-            return self.events(stream);
+            return Self::events(stream, &self.agent.hear());
+        }
+        if path == "/api/kept/events" && request.method == "GET" && self.signed(&request) {
+            return Self::events(stream, &self.kept.hear());
         }
         if path == "/api/stop" && self.proved(&request) {
             self.agent.stop();
@@ -169,6 +182,10 @@ impl Server {
                         "That link was used already, or is too old. Open the app again.",
                     ));
                 }
+                // One that is signed in already stays who it is: each window that is opened comes with a link.
+                if self.signed(request) {
+                    return Ok(Answer::json(&json!({ "in": true })));
+                }
                 let key = secret();
                 let mut pages = self.pages.lock().expect("pages lock");
                 pages.push(key.clone());
@@ -198,8 +215,14 @@ impl Server {
         };
         Ok(Answer::json(&match (method, path) {
             ("GET", "/api/kept") => self.kept.all().map_err(failed)?,
-            ("PUT", _) if path.starts_with("/api/kept/") => {
-                self.kept.write(&path["/api/kept/".len()..], &request.text()).map(|()| json!({})).map_err(failed)?
+            ("PUT", _) if path.starts_with("/api/kept/") => self
+                .kept
+                .write(&path["/api/kept/".len()..], &request.text(), request.header("x-page").unwrap_or_default())
+                .map(|()| json!({}))
+                .map_err(failed)?,
+            ("POST", "/api/see") => {
+                let said = body();
+                self.see(said["panel"].as_str().unwrap_or_default(), said["in"].as_str().unwrap_or_default())?
             }
             ("POST", "/api/show") => self.agent.place(request.text()),
             ("GET", "/api/ask") => self.agent.look(project)?,
@@ -221,9 +244,43 @@ impl Server {
         }))
     }
 
+    /// Opens one panel in a window of its own or in the browser, by the program this was started with. It is held for as long as the
+    /// window is open, and one that ends at once with an error did not open.
+    fn see(&self, panel: &str, way: &str) -> Result<Value, Refused> {
+        if !(1..=24).contains(&panel.len())
+            || !panel.bytes().all(|one| one.is_ascii_lowercase())
+            || !["window", "browser"].contains(&way)
+        {
+            return Err(Refused::new(Code::AskedWrongly, "That names no panel, or no way to open one."));
+        }
+        let broke = |says: String| Refused::new(Code::NotOpened, says);
+        let opens = self.opens.as_ref().ok_or_else(|| broke("This server opens no windows.".into()))?;
+        let mut child = Command::new(opens)
+            .args(["see", way, panel])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .spawn()
+            .map_err(|error| broke(error.to_string()))?;
+        let mut said = child.stderr.take();
+        let (to, from) = channel();
+        std::thread::spawn(move || {
+            let mut words = String::new();
+            if let Some(said) = said.as_mut() {
+                let _ = said.take(2000).read_to_string(&mut words);
+            }
+            let _ = to.send((child.wait().is_ok_and(|one| one.success()), words));
+        });
+        match from.recv_timeout(Duration::from_millis(1500)) {
+            Ok((false, words)) => {
+                Err(broke(words.trim().lines().last().unwrap_or("It ended, and said nothing.").to_string()))
+            }
+            _ => Ok(json!({})),
+        }
+    }
+
     /// The stream a page follows, a word now and then so that one that has gone is noticed.
-    fn events(&self, mut stream: &TcpStream) -> io::Result<()> {
-        let from = self.agent.hear();
+    fn events(mut stream: &TcpStream, from: &Receiver<String>) -> io::Result<()> {
         http::stream(stream)?;
         stream.write_all(b": here\n\n")?;
         loop {

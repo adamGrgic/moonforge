@@ -14,14 +14,16 @@
 import type { ComponentType } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { mountBackdrop } from '../../moonglass/src/backdrop/index.ts';
-import { activate, groupOf, move, views as shownIn } from '../../moonglass/src/core/dock.ts';
+import { activate, dock, group, groupOf, move, views as shownIn } from '../../moonglass/src/core/dock.ts';
 import { panel as controls } from '../../moonglass/src/core/immediate.ts';
 import { firstShownStop, focusLater } from '../../moonglass/src/core/keyboard.ts';
+import { isDesktop } from '../../moonglass/src/core/desktop.ts';
 import { keptStore } from '../../moonglass/src/core/kept.ts';
 import { transportCommands } from '../../moonglass/src/core/transport.ts';
 import type { Template } from '../../moonglass/src/templates/kit.tsx';
 import { mountTemplate } from '../../moonglass/src/templates/kit.tsx';
-import { askWords, PageFrame, useHeard, WorkspaceSwitcher } from '../../moonglass/src/preact/index.ts';
+import { askWords, PageFrame, tooltip, useHeard, WorkspaceSwitcher } from '../../moonglass/src/preact/index.ts';
+import { GRAPHIC, openApart, seeing } from './apart.ts';
 import { Chat } from './ask/chat.tsx';
 import { Helper } from './ask/helper.ts';
 import { arrive, call } from './ask/link.ts';
@@ -38,24 +40,49 @@ import { CODES, isCode } from './tree.ts';
 import { ofLine, Projects } from './projects.tsx';
 import { Picture } from './shader.ts';
 import { actsOn, screenOf, seenIn } from './seen.ts';
+import { sharedHere } from './shared.ts';
 import { keptMotion, Settings } from './settings.tsx';
 import { SKIES, skyOf, skyScene } from './skies.ts';
 
 // What is kept is the app's server's where there is one, the same for every page and window; else this browser's.
 const arrived = await arrive();
-const kept = arrived.kept ?? keptStore();
+const kept = arrived.kept ?? sharedHere(keptStore());
+/** The one panel this window is of, where it is no whole one. */
+const SEE = seeing(info.panels);
 const places = new Places(kept);
-const bench = new Bench(keptIn(kept, places.project.id), places.project.begins);
+const bench = new Bench(keptIn(kept, places.project.id), places.project.begins, { follows: SEE !== null });
 
 const sliders = controls('Sliders', (ui) => {
   ui.slider('size', 0, 1, { init: 0.4, step: 0.01 });
   ui.slider('glow', 0, 1, { init: 0.6, step: 0.01 });
   ui.toggle('time goes on', true);
 });
+// Where the sliders stand is one thing for every window.
+const SLID = 'moonforge.sliders';
+const slide = (said: string | null, all: boolean) => {
+  try {
+    for (const [label, value] of Object.entries(JSON.parse(said ?? '{}') as Record<string, unknown>)) if (all || typeof value === 'number') sliders.state.set(label, value);
+  } catch {
+    /* none kept yet */
+  }
+};
+slide(kept.read(SLID), SEE !== null);
+sliders.state.listen(() => kept.write(SLID, JSON.stringify({ size: slid('size', 0.4), glow: slid('glow', 0.6), 'time goes on': slid('time goes on', true) })));
+kept.listen?.((key, value) => {
+  if (key === SLID) slide(value, true);
+  if (key === 'moonforge.places' && SEE) places.again();
+});
 let sky = skyOf(kept.read('moonforge.sky'));
 /** Told once the backdrop is there: wears the sky chosen. */
 let wear = () => {};
 const slid = <T,>(label: string, usual: T): T => sliders.state.get(label, usual);
+
+/** A sign before words, or in their place. */
+const Sign = ({ of }: { of: string }) => (
+  <svg class="mf-sign" viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+    <path d={of} />
+  </svg>
+);
 
 /** Which workspace is open and which project of it, at the top right, and the menu of them all. */
 function Where({ places }: { places: Places }) {
@@ -85,6 +112,7 @@ function Simulation({ bench }: { bench: Bench }) {
 
 const app: Template = {
   ...info,
+  ...(SEE ? { dock: () => dock(group('only', [SEE])), chrome: { bar: true } } : {}),
   parts(app, _options, { bind, say }) {
     const picture = new Picture(
       bench.shader ? bench.codeOf(bench.shader.id) : '',
@@ -355,7 +383,8 @@ const app: Template = {
       />
     ));
     panel('made', () => <Simulation bench={bench} />);
-    helper.arrived(arrived);
+    if (!SEE || SEE === 'ask') helper.arrived(arrived);
+    bench.onWritten = (id, text) => void (id === bench.shader?.id && picture.write(text));
 
     /** The panels each kind of component is seen in, brought to the front as it is opened; where they stand is left alone. */
     const SEEN: Readonly<Record<Kind, readonly string[]>> = { folder: [], lesson: ['lesson'], assembly: ['registers', 'assembly'], shader: ['sliders', 'picture', 'shader'], recipe: ['steps', 'tune', 'canvas', 'recipe'], simulation: ['made'], conversation: ['ask'] };
@@ -421,9 +450,28 @@ const app: Template = {
     transportCommands(app, bench.run, 'transport');
     app.commands.add({ id: 'transport.start', name: 'Back to the start', run: () => bench.run.timeline!.seek(0, true) });
     bind({ 'mod+enter': 'lab.check', 'alt+n': 'lab.next', 'alt+b': 'lab.back', 'alt+shift+r': 'lab.fresh', 'alt+p': 'transport.play', 'alt+.': 'transport.step', 'alt+,': 'transport.back', 'alt+home': 'transport.start', 'alt+=': 'transport.faster', 'alt+-': 'transport.slower' });
+    const apart = (panel: string, way: 'window' | 'browser') => void openApart(panel, way).catch((error: Error) => app.toasts.add(error.message, { kind: 'error' }));
+    const lines = (panel: string) => [
+      { id: `${panel}-window`, label: 'Open in its own window', run: () => apart(panel, 'window') },
+      { id: `${panel}-browser`, label: 'Open in the browser', run: () => apart(panel, 'browser') },
+    ];
+    app.tabLines.add({ id: 'apart', items: (view) => (info.panels.some((one) => one.id === view) ? lines(view) : []) });
+    // What there is to see of what is open, and then every panel that is.
+    const graphic = () => (bench.code?.kind === 'recipe' ? 'canvas' : bench.chosen === bench.simulation?.id && bench.simulation ? 'made' : bench.shader ? 'picture' : bench.recipe ? 'canvas' : 'made');
+    app.menus.add({
+      id: 'apart',
+      title: 'Open in another window',
+      items: () => {
+        const open = info.panels.filter((one) => one.id !== graphic() && shownIn(app.dock.root).includes(one.id) && !GRAPHIC.includes(one.id));
+        return [graphic(), ...GRAPHIC.filter((one) => one !== graphic() && shownIn(app.dock.root).includes(one)), ...open.map((one) => one.id)].flatMap((id) => [{ kind: 'heading' as const, label: home(id).title }, ...lines(id)]);
+      },
+    });
+    app.commands.add({ id: 'see.window', name: 'Open the picture in its own window', run: () => apart(graphic(), 'window') });
+    app.commands.add({ id: 'see.browser', name: 'Open the picture in the browser', run: () => apart(graphic(), 'browser') });
+    bind({ 'alt+o': 'see.window', 'alt+shift+o': 'see.browser' });
     // The layout as it was left is left alone, but for a panel that has come since: it is put in its place once, in front.
     const here = keptStore();
-    if (here.read('moonforge.layout') !== '3') {
+    if (!SEE && here.read('moonforge.layout') !== '3') {
       here.write('moonforge.layout', '3');
       requestAnimationFrame(() => {
         if (!groupOf(app.dock.root, 'projects')) app.openView('projects');
@@ -440,6 +488,10 @@ const app: Template = {
       if (place) app.setDock((was) => homed(was, id, place, homes(bench.code?.kind === 'recipe')));
       opens(id);
     };
+    if (SEE) app.openView = () => {};
+    const closes = app.closeTab.bind(app);
+    if (SEE) app.closeTab = () => false;
+    else app.closeTab = closes;
     app.toggleView = (id) => void (groupOf(app.dock.root, id) ? app.closeTab(id) : app.openView(id));
 
     // A + after the tabs of each group lists every panel there is: one that is closed opens here, one open elsewhere is shown.
@@ -486,10 +538,17 @@ const app: Template = {
     app.dialogs.addSection('settings', { id: 'looks', title: 'Settings', body: () => <Settings app={app} bench={bench} sky={() => sky} onMotion={motion} onSky={choose} /> });
     if (!kept.lasting) say('What you write here is gone when the page is closed.');
     return {
-      bar: () => (
+      bar: () => SEE ? <div class="mf-bar">{home(SEE).title}</div> : (
         <div class="mf-bar">
           <button type="button" class="mg-control mg-button quiet" onClick={() => app.run('ask.open')}>
+            <Sign of="M2.5 3.5h11v7.5h-6l-3 2.5v-2.5h-2z" />
             Ask
+          </button>
+          <button type="button" class="mg-control mg-button quiet" aria-label="Open in another window" aria-haspopup="menu" {...tooltip('Open in another window')} onClick={(event) => {
+            const { left, bottom } = event.currentTarget.getBoundingClientRect();
+            app.menus.show('apart', { x: left, y: bottom + 2 }, null, event.currentTarget.matches(':focus-visible'), { from: event.currentTarget });
+          }}>
+            <Sign of="M6.5 3.5h-4v10h10v-4M9 2.5h4.5v4.5M13.5 2.5l-6 6" />
           </button>
           <Where places={places} />
         </div>
@@ -498,14 +557,15 @@ const app: Template = {
         { name: 'Project', items: ['new.lesson', 'new.assembly', 'new.shader', 'new.recipe', 'new.folder', '-', 'component.rename', 'component.copy', 'component.remove', '-', 'project.new', 'project.rename', 'project.remove'] },
         { name: 'Lesson', items: ['lab.next', 'lab.back', '-', 'lab.check', 'lab.fresh'] },
         { name: 'Run', items: ['transport.play', 'transport.step', 'transport.back', 'transport.start', '-', 'transport.faster', 'transport.slower'] },
-        { name: 'View', items: ['dialog.settings', 'motion.turn', '-', 'sky.next', ...SKIES.map((one) => `sky.${one.id}`)] },
+        { name: 'View', items: ['see.window', 'see.browser', '-', 'dialog.settings', 'motion.turn', '-', 'sky.next', ...SKIES.map((one) => `sky.${one.id}`)] },
       ],
     };
   },
 };
 
-const { app: running } = mountTemplate(app, document.getElementById('root')!);
-document.title = info.defaults.title!; // the kit writes the app's few words after it, and this one has none
+if (SEE) document.documentElement.dataset.see = [SEE, ...(GRAPHIC.includes(SEE) ? ['graphic'] : []), ...(isDesktop() ? ['desktop'] : [])].join(' ');
+const { app: running } = mountTemplate(app, document.getElementById('root')!, { keep: !SEE });
+document.title = SEE ? `${info.panels.find((one) => one.id === SEE)!.title}, Moonforge` : info.defaults.title!; // the kit writes the app's few words after it, and this one has none
 (window as unknown as { app: typeof running }).app = running; // for the look: it asks which commands no key reaches
 
 // The sky, by day in the light look and by night in the dark one.
@@ -519,6 +579,7 @@ const words = () => [...document.querySelectorAll(WORDS)].filter((one) => one.ch
   return one.matches('.mg-code-text') ? range.getBoundingClientRect() : one.getBoundingClientRect();
 });
 const scene = () => skyScene({ sky, day: html.hasAttribute('data-light'), words });
-const backdrop = mountBackdrop({ scene: scene(), frames: running.frames, ask: { force: 'webgl2' }, inspect: false });
-wear = () => backdrop.scene(scene());
+// A picture in a window of its own has nothing behind it.
+const backdrop = SEE && GRAPHIC.includes(SEE) ? null : mountBackdrop({ scene: scene(), frames: running.frames, ask: { force: 'webgl2' }, inspect: false });
+wear = () => void backdrop?.scene(scene());
 new MutationObserver(wear).observe(html, { attributeFilter: ['data-light', 'data-theme'] });

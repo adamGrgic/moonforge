@@ -3,6 +3,7 @@
 #
 #   ./moonforge open     start it where it is not running, and print a link that opens it (once, within two minutes)
 #   ./moonforge window   in its own window on Windows, as desktop/windows.sh last built it; ends as the window closes
+#   ./moonforge see window|browser PANEL    one panel, such as picture, in a window of its own or in the browser
 #   ./moonforge stop     stop it, and the Mythwright that runs its agent; what you made and what was said stay
 #
 # Everything of it is in one folder, MOONFORGE_DATA. An agent takes an installed Mythwright's program, or the one MOONFORGE_ENGINE
@@ -35,7 +36,7 @@ start() {
   # The program is run from a copy, so that building a newer one does not touch the one that runs.
   cp "$server" "$data/server.new" && mv "$data/server.new" "$data/server"
   # shellcheck disable=SC2086
-  setsid nohup "$data/server" serve --id moonforge --title Moonforge --app "$data/app" --data "$data" --port "$port" --engine "$engine" -- ${MOONFORGE_SERVE:-} >"$data/server.log" 2>&1 </dev/null &
+  setsid nohup "$data/server" serve --id moonforge --title Moonforge --app "$data/app" --data "$data" --port "$port" --engine "$engine" --opens "$here/moonforge" -- ${MOONFORGE_SERVE:-} >"$data/server.log" 2>&1 </dev/null &
   tries=0
   until "$server" open --data "$data" >/dev/null 2>&1; do
     tries=$((tries + 1))
@@ -47,12 +48,22 @@ start() {
 case ${1:-} in
   build) build ;;
   open) build; start; "$server" open --data "$data" ;;
-  window)
+  window|see)
+    # The whole app, or one panel of it: `see window picture`, `see browser picture`.
+    way=window panel="" id=moonforge title=Moonforge
+    if [ "$1" = see ]; then
+      way=${2:?see window or browser} panel=${3:?which panel}
+      id=moonforge-$panel title="Moonforge: $panel"
+    fi
     [ -f "$data/path" ] && PATH=$(cat "$data/path") && export PATH
     start
-    local=$(cd /mnt/c && cmd.exe /c 'echo %LOCALAPPDATA%' 2>/dev/null | tr -d '\r')
-    window=$(wslpath "$local")/Programs/Moonforge
-    [ -f "$window/Moonforge.exe" ] || { echo "moonforge: the window is not on this Windows yet: desktop/windows.sh puts it there." >&2; exit 1; }
+    link=$("$server" open --data "$data")
+    [ -z "$panel" ] || link=$(printf '%s' "$link" | sed "s|/#|/?see=$panel#|")
+    command -v cmd.exe >/dev/null 2>&1 || {
+      [ "$way" = browser ] && command -v xdg-open >/dev/null 2>&1 && exec xdg-open "$link"
+      echo "moonforge: there is no Windows here to open a window on, and no browser that is known." >&2
+      exit 1
+    }
     # Windows reaches a new address here only a moment after it is there: asked from its side until it answers.
     tries=0
     until (cd /mnt/c && curl.exe -s -o NUL --max-time 2 "http://127.0.0.1:$(cat "$data/port")/") 2>/dev/null; do
@@ -60,12 +71,21 @@ case ${1:-} in
       [ $tries -lt 100 ] || { echo "moonforge: Windows does not reach its server at 127.0.0.1:$(cat "$data/port")." >&2; exit 1; }
       sleep 0.1
     done
-    id=moonforge
-    [ -z "${MOONFORGE_PROBE:-}" ] || id=moonforge-probe
-    set -- --url "$("$server" open --data "$data")" --id $id --title Moonforge --icon "$(wslpath -w "$window/icon.png")" ${MOONFORGE_PROBE:+--probe}
+    if [ "$way" = browser ]; then
+      # With MOONFORGE_PROBE nothing is shown on the screen: what would be opened is written down.
+      [ -z "${MOONFORGE_PROBE:-}" ] || { printf '%s\n' "$link" >"$data/browser.log"; exit 0; }
+      # It ends with an error though it has opened it.
+      (cd /mnt/c && explorer.exe "$link") || true
+      exit 0
+    fi
+    local=$(cd /mnt/c && cmd.exe /c 'echo %LOCALAPPDATA%' 2>/dev/null | tr -d '\r')
+    window=$(wslpath "$local")/Programs/Moonforge
+    [ -f "$window/Moonforge.exe" ] || { echo "moonforge: the window is not on this Windows yet: desktop/windows.sh puts it there." >&2; exit 1; }
+    [ -z "${MOONFORGE_PROBE:-}" ] || id=$id-probe
+    set -- --url "$link" --id "$id" --title "$title" --icon "$(wslpath -w "$window/icon.png")" ${MOONFORGE_PROBE:+--probe}
     cd "$window"
     # Held until the window closes: Windows ends a program whose starter here has gone before it is up.
-    exec ./Moonforge.exe "$@" >"$data/window.log" 2>&1
+    exec ./Moonforge.exe "$@" >"$data/$id.log" 2>&1
     ;;
   stop) "$server" stop --data "$data" ;;
   *) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;

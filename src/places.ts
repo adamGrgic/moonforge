@@ -2,6 +2,7 @@
 // was asked there are kept apart from every other's. Pure but for where it is kept.
 
 import type { Kept } from '../../moonglass/src/core/kept.ts';
+import type { Shared } from './shared.ts';
 import type { Begins } from './tree.ts';
 import { Tree } from './tree.ts';
 
@@ -74,6 +75,12 @@ export class Places {
     return projects.find((one) => one.id === last) ?? projects[0]!;
   }
 
+  /** What another window made of it. */
+  again(): void {
+    this.now = read(this.kept.read(KEY));
+    for (const one of this.heard) one();
+  }
+
   private become(next: All): void {
     this.now = next;
     this.kept.write(KEY, JSON.stringify(next));
@@ -124,9 +131,18 @@ export class Places {
 }
 
 /** What is kept, as one project sees it: the same names, each its own. */
-export const keptIn = (kept: Kept, project: string): Kept => {
-  const at = (key: string) => (project === FIRST ? key : key.replace(/^moonforge\./, `moonforge.p.${project}.`));
-  return { read: (key) => kept.read(at(key)), write: (key, value) => kept.write(at(key), value), lasting: kept.lasting };
+export const keptIn = (kept: Shared, project: string): Shared => {
+  const own = `moonforge.p.${project}.`;
+  const at = (key: string) => (project === FIRST ? key : key.replace(/^moonforge\./, own));
+  return {
+    read: (key) => kept.read(at(key)),
+    write: (key, value) => kept.write(at(key), value),
+    lasting: kept.lasting,
+    listen: (heard) =>
+      kept.listen?.((key, value) => {
+        if (project === FIRST ? !key.startsWith('moonforge.p.') : key.startsWith(own)) heard(project === FIRST ? key : `moonforge.${key.slice(own.length)}`, value);
+      }) ?? (() => {}),
+  };
 };
 
 /** The tree of any project, also of one that is not open. */

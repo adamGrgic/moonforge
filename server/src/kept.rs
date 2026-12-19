@@ -5,12 +5,14 @@ use std::fs;
 use std::io;
 use std::path::PathBuf;
 use std::sync::Mutex;
+use std::sync::mpsc::{Receiver, Sender, channel};
 
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 pub struct Kept {
     folder: PathBuf,
-    writing: Mutex<()>,
+    /// Whoever is told of each change, and the turn to write one.
+    hearers: Mutex<Vec<Sender<String>>>,
 }
 
 /// A name is the app's, such as `moonforge.code.loop`: letters, digits, dots and dashes, and no way out of the folder.
@@ -24,7 +26,7 @@ pub fn is_name(name: &str) -> bool {
 impl Kept {
     pub fn open(folder: PathBuf) -> io::Result<Self> {
         fs::create_dir_all(&folder)?;
-        Ok(Self { folder, writing: Mutex::new(()) })
+        Ok(Self { folder, hearers: Mutex::default() })
     }
 
     pub fn all(&self) -> io::Result<Value> {
@@ -38,16 +40,27 @@ impl Kept {
         Ok(Value::Object(all))
     }
 
-    pub fn write(&self, name: &str, text: &str) -> io::Result<()> {
+    /// Every change from now on, a line each, in the order they were written.
+    pub fn hear(&self) -> Receiver<String> {
+        let (to, from) = channel();
+        self.hearers.lock().expect("kept lock").push(to);
+        from
+    }
+
+    /// `by` is the page that writes, which needs no telling.
+    pub fn write(&self, name: &str, text: &str, by: &str) -> io::Result<()> {
         if !is_name(name) {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
                 format!("`{name}` is no name to keep something by"),
             ));
         }
-        let _turn = self.writing.lock().expect("kept lock");
+        let mut hearers = self.hearers.lock().expect("kept lock");
         let beside = self.folder.join(format!(".{name}.new"));
         fs::write(&beside, text)?;
-        fs::rename(beside, self.folder.join(name))
+        fs::rename(beside, self.folder.join(name))?;
+        let line = json!({ "key": name, "value": text, "by": by }).to_string();
+        hearers.retain(|one| one.send(line.clone()).is_ok());
+        Ok(())
     }
 }

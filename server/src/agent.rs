@@ -409,7 +409,7 @@ pub fn passed(event: &Value, rooms: &HashMap<String, String>, seen: &str, act: &
 /// its turn, waiting in front, or it hears nothing more.
 fn waiting(mw: &str, at: &str) -> String {
     format!(
-        "{mw} --as {OWN} --url '{at}' agent connect --wait 110\nIt ends with my next question, or after 110 seconds with none. If you are Claude Code, run it in the background: you are woken as it ends. Any other program is not woken, and that is so for Codex: run it in the foreground, give it the 110 seconds, and run it again each time it ends, whether or not there was a question. Do not end your turn and do not tell me that you are waiting: a turn that ends leaves me with nobody to ask. Go on until I say stop."
+        "{mw} --as {OWN} --url '{at}' agent connect --wait 1800\nIt ends with my next question, or after half an hour with none. If you are Claude Code, run it in the background: you are woken as it ends. Any other program is not woken, and that is so for Codex: run it in the foreground, let it run as long as your program lets a command run, and run it again each time it ends, whether or not there was a question. Each time costs tokens, so do not ask sooner whether it has ended. Do not end your turn and do not tell me that you are waiting: a turn that ends leaves me with nobody to ask. Go on until I say stop."
     )
 }
 

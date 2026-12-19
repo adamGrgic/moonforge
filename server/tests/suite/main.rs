@@ -32,7 +32,7 @@ fn rig() -> Rig {
     let data = folder.join("data");
     let engine = Engine::new(folder.join("no-such-program"), data.join("engine"), "shop", &scopes("shop"), Vec::new());
     let (server, listener) =
-        Server::open("shop", folder.join("app"), data, 0, Agent::new(engine, "shop", "Shop")).unwrap();
+        Server::open("shop", folder.join("app"), data, 0, Agent::new(engine, "shop", "Shop"), None).unwrap();
     let serving = server.clone();
     std::thread::spawn(move || serving.serve(&listener));
     Rig { server, folder }
@@ -234,9 +234,9 @@ fn an_agent_of_the_persons_own_is_given_words_that_run_as_they_stand() {
     let lines = words["lines"].as_str().unwrap();
     assert_eq!(lines.lines().count(), 5);
     // Nothing wakes most programs once their turn has ended, so they are told to wait in front and not to end it.
-    assert!(lines.contains("agent connect --wait 110\n") && lines.contains("Do not end your turn"), "{lines}");
+    assert!(lines.contains("agent connect --wait 1800\n") && lines.contains("Do not end your turn"), "{lines}");
     let wake = app_server::agent::waking_words("Shop", "shop", "mw", "http://127.0.0.1:7001");
-    assert!(wake.contains("file read shop screen.md") && wake.contains("agent connect --wait 110"), "{wake}");
+    assert!(wake.contains("file read shop screen.md") && wake.contains("agent connect --wait 1800"), "{wake}");
     assert!(lines.contains("printf '%s' 'inv_abc' | mw agent join --url 'http://127.0.0.1:7001'"), "{lines}");
     assert!(lines.contains("mw --as my-agent --url 'http://127.0.0.1:7001' file read shop told.md"), "{lines}");
     let config: Value = serde_json::from_str(words["app"]["config"].as_str().unwrap()).unwrap();
@@ -290,4 +290,27 @@ fn every_error_has_a_number_of_its_own_that_is_written_down_with_what_to_do() {
     );
     let refused = rig().ask("GET", "/api/ask", "", "");
     assert_eq!((refused.status, refused.json()["code"].as_u64()), (401, Some(1002)));
+}
+
+#[test]
+fn every_page_hears_what_another_kept_and_who_wrote_it() {
+    let rig = rig();
+    let page = rig.page();
+    let hears = rig.server.kept_hears();
+    let wrote = rig.ask("PUT", "/api/kept/moonforge.code.loop", &format!("{page}x-page: one\r\n"), "li t0, 1");
+    assert_eq!(wrote.status, 200, "{}", wrote.body);
+    let line: Value = serde_json::from_str(&hears.recv_timeout(std::time::Duration::from_secs(5)).unwrap()).unwrap();
+    assert_eq!(line, json!({ "key": "moonforge.code.loop", "value": "li t0, 1", "by": "one" }));
+    assert_eq!(rig.ask("GET", "/api/kept/events", "", "").status, 401);
+}
+
+#[test]
+fn a_panel_is_opened_by_its_name_alone_and_why_not_is_said() {
+    let rig = rig();
+    let page = rig.page();
+    let see = |body: &str| rig.ask("POST", "/api/see", &page, body).json()["code"].as_u64();
+    assert_eq!(see(r#"{"panel":"picture; rm","in":"window"}"#), Some(1005));
+    assert_eq!(see(r#"{"panel":"picture","in":"nowhere"}"#), Some(1005));
+    // This one was started with nothing that opens windows.
+    assert_eq!(see(r#"{"panel":"picture","in":"window"}"#), Some(1008));
 }

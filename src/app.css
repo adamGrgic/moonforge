@@ -731,3 +731,47 @@ html {
   color: var(--mg-dim);
   line-height: 1.5;
 }
+
+.mf-sign {
+  flex: none;
+}
+
+.mf-bar .mg-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+/* One panel in a window of its own: no tabs, no menus, and for a picture nothing round it. In a browser there is no bar either. */
+html[data-see] :is(.mg-tabbar, .tpl-menubar) {
+  display: none;
+}
+
+html[data-see]:not([data-see~='desktop']) .tpl > :first-child {
+  display: none;
+}
+
+html[data-see~='graphic'],
+html[data-see~='graphic'] body {
+  background: #05070c;
+}
+
+html[data-see~='graphic'] .mg-surface {
+  inset: 0;
+  border-radius: 0;
+}
+
+html[data-see~='graphic'] :is(.tpl-dock, .mg-workbench, .mg-group, .mf-canvas) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.mf-bar > .mg-button + .mg-button {
+  margin-left: -6px;
+}
+
+.mf-bar > .mf-places {
+  margin-left: auto;
+}

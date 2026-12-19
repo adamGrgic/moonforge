@@ -85,6 +85,12 @@ export class Tree {
     return () => this.heard.delete(heard);
   };
 
+  /** What another window made of it. */
+  again(): void {
+    this.now = read(this.kept.read(KEY), 'empty');
+    for (const one of this.heard) one();
+  }
+
   private become(next: readonly Component[]): void {
     this.now = next;
     this.kept.write(KEY, JSON.stringify(next));
