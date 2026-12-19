@@ -1,0 +1,44 @@
+# Moonforge
+
+One place to write something, run it, see what happened, and understand why: assembly, GPUs, AI, maths, simulations and
+ordinary code.
+
+![A drawing of the assembly lab: the lesson, the code, the registers and a tutor](docs/pictures/bench.png)
+
+**Nothing works yet.** The picture is a drawing. This repository holds the plan and the decisions, and the code comes here
+as it is built.
+
+## The idea
+
+Every subject is the same loop: write, run, see, check, and read why.
+
+- **A lab** is a folder: a lesson, some code to start from, tests, and a view. Anybody can write one.
+- **A runner** is what runs the code. Each is a package of its own, so Moonforge itself names no company and no tool.
+- **What is hard to see is made slow enough to see.** A simulated processor goes forward and back one step at a time, and
+  nothing in it can break your computer.
+
+## What it stands on
+
+| | What it does here |
+|---|---|
+| [moonglass](https://github.com/MythwrightAI/moonglass) | draws everything you see |
+| [Mythwright](https://github.com/MythwrightAI/mythwright) | keeps lessons, notes, quizzes and progress, and the channel where you ask the tutor |
+| [rocketfactory](https://github.com/MythwrightAI/rocketfactory) | does the heavy computing |
+
+Moonforge writes only what none of them has, and follows the newest released version of all three
+([decision 0002](docs/decisions/0002-the-newest-of-the-three-it-stands-on.md)).
+
+## Where next
+
+- [docs/plan.md](docs/plan.md): what is built, in which order, and when each part counts as done.
+- [docs/decisions/](docs/decisions/README.md): what was decided, and why.
+- [AGENTS.md](AGENTS.md): how to work on it.
+
+## Licence
+
+Dual-licensed under either of
+
+- the MIT licence ([LICENSE-MIT](LICENSE-MIT)), or
+- the Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE)),
+
+at your option.
