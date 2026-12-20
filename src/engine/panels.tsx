@@ -12,7 +12,7 @@ import { Pointed } from '../panels.tsx';
 import type { Command, Param } from './recipe.ts';
 import { byHand, drawnAs, given, saying } from './recipe.ts';
 
-const NONE = 'This part has no recipe. Add one under Projects, with +.';
+const NONE = 'This part has no recipe. Add one under Projects, from ⋯.';
 
 export function RecipeCode({ app, bench }: { app: MoonGlass; bench: Bench }) {
   useHeard(bench.listen);

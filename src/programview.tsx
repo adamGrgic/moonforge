@@ -25,7 +25,7 @@ const failed = ({ came, refused, busy }: Ran): boolean => !busy && (refused !== 
 export function ProgramCode({ app, bench }: { app: MoonGlass; bench: Bench }) {
   useHeard(bench.listen);
   const { source, pointed, code, stepped } = bench;
-  if (!source) return <p class="mf-none">This part has no program. Add a file under Projects, with +.</p>;
+  if (!source) return <p class="mf-none">This part has no program. Add a file under Projects, from ⋯.</p>;
   const ran = bench.programs.of(source.id);
   const { name, colours } = languageNamed(source.name);
   return (

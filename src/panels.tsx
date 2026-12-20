@@ -39,7 +39,7 @@ export function Lesson({ app, bench, onOpen }: { app: MoonGlass; bench: Bench; o
         </div>
       </div>
     );
-  if (!lesson) return <p class="mf-none">No lesson goes with this file. Add one under Projects, with +, or ask for one: “Teach me how a loop works”.</p>;
+  if (!lesson) return <p class="mf-none">No lesson goes with this file. Add one under Projects, from ⋯, or ask for one: “Teach me how a loop works”.</p>;
   const text = bench.codeOf(lesson.id);
   const edits = writing === lesson.id || !text;
   const at = lessons.findIndex((one) => one.id === lesson.id);
@@ -93,7 +93,7 @@ export function Pointed({ bench, in: kind }: { bench: Bench; in: Code }) {
 export function AssemblyCode({ app, bench }: { app: MoonGlass; bench: Bench }) {
   useHeard(bench.listen);
   const { assembly, program, now, problems, pointed } = bench;
-  if (!assembly) return <p class="mf-none">This part has no assembly. Add a file under Projects, with +.</p>;
+  if (!assembly) return <p class="mf-none">This part has no assembly. Add a file under Projects, from ⋯.</p>;
   const line = program && now && now.stopped === null ? program.instructions[now.pc / 4]!.line : null;
   return (
     <div class="mf-code" data-mf-lang="assembly">
@@ -113,7 +113,7 @@ export function AssemblyCode({ app, bench }: { app: MoonGlass; bench: Bench }) {
 export function ShaderCode({ bench, onCode }: { bench: Bench; onCode: (code: string) => void }) {
   useHeard(bench.listen);
   const { shader, shaderProblems, pointed, code } = bench;
-  if (!shader) return <p class="mf-none">This part has no shader. Add a file under Projects, with +.</p>;
+  if (!shader) return <p class="mf-none">This part has no shader. Add a file under Projects, from ⋯.</p>;
   return (
     <div class="mf-code" data-mf-lang="shader">
       <div class="mf-run">

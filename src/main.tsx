@@ -391,8 +391,8 @@ const app: Template = {
       items: (line) => {
         const of = places.projects.find(({ id }) => id === projectOf(line)) ?? places.project;
         return [
-          { id: 'new-part', label: 'New part…', run: () => (staying(() => places.go(of.id)), app.commands.get('part.new')!.run()) },
           { id: 'rename', label: 'Rename…', run: () => renameProject(of) },
+          { id: 'add', label: 'Add', items: [adding(() => staying(() => places.go(of.id)), 'part.new', 'Part…'), { kind: 'separator' }, ...addIn(() => staying(() => places.go(of.id))), { kind: 'separator' }, adding(() => {}, 'project.new', 'Project…')] },
           { kind: 'separator' },
           { id: 'remove', label: 'Delete…', danger: true, run: () => void removeProject(of) },
         ];
@@ -451,10 +451,12 @@ const app: Template = {
     app.commands.add({ id: 'component.remove', name: 'Delete what is open', run: () => remove(chosenNow()) });
     bind({ 'alt+shift+1': 'new.assembly', 'alt+shift+2': 'new.shader', 'alt+shift+3': 'new.folder', 'alt+shift+4': 'new.recipe', 'alt+shift+x': 'new.program', 'alt+shift+9': 'new.lesson', 'alt+shift+0': 'new.notebook', 'alt+m': 'notebook.open', 'alt+shift+h': 'panel.notebook', 'alt+shift+i': 'panel.artifacts', 'alt+shift+d': 'component.copy' });
     bind({ f2: 'component.rename', delete: 'component.remove' }, 'not-typing');
-    const NEW = { assembly: 'New assembly file…', shader: 'New shader…', recipe: 'New recipe…', program: 'New program…', folder: 'New folder…' } as const;
+    const NEW = { assembly: 'Assembly file…', shader: 'Shader…', recipe: 'Recipe…', program: 'Program…', folder: 'Folder…' } as const;
     const KINDS = ['assembly', 'shader', 'recipe', 'program', 'folder'] as const;
     const newIn = (into?: string | null) => KINDS.map((kind) => ({ id: `new-${kind}`, label: NEW[kind], run: () => void create(kind, into) }));
-    app.menus.add({ id: 'new', title: 'New', items: () => [{ id: 'new-lesson', command: 'new.lesson' }, { id: 'new-notebook', command: 'new.notebook' }, ...newIn(), { kind: 'separator' }, { id: 'new-part', command: 'part.new' }, { id: 'new-project', command: 'project.new' }] });
+    /** A line that adds something, where `first` has gone to: a project, or a part of one. */
+    const adding = (first: () => void, command: string, label: string) => ({ id: command.replace('.', '-'), label, run: () => (first(), app.commands.get(command)!.run()) });
+    const addIn = (first: () => void) => [adding(first, 'new.lesson', 'Lesson…'), adding(first, 'new.notebook', 'Notebook…'), ...KINDS.map((kind) => ({ id: `new-${kind}`, label: NEW[kind], run: () => (first(), void create(kind, null)) }))];
     // A line of another part is of that one: it is gone to first.
     const lineMenu = (line: string | null) => {
       const { part, component } = ofLine(line ?? '');
@@ -474,7 +476,7 @@ const app: Template = {
             bench.open(first.id);
             app.openView('notebook');
           }) }] : []),
-          ...(folder ? newIn(component) : [{ id: 'open', label: 'Open', run: there((each) => each && reveal(each.id)) }]),
+          ...(folder ? [{ id: 'add', label: 'Add', items: newIn(component) }] : [{ id: 'open', label: 'Open', run: there((each) => each && reveal(each.id)) }]),
           { kind: 'separator' },
           { id: 'rename', label: 'Rename…', run: there((each) => void rename(each)) },
           ...(isCode(one) ? [{ id: 'copy', label: 'Copy', run: there(copy) }] : []),
@@ -488,9 +490,9 @@ const app: Template = {
       items: (line) => {
         const { there } = lineMenu(line);
         return [
-          ...KINDS.map((kind) => ({ id: `new-${kind}`, label: NEW[kind], run: there(() => void create(kind, null)) })),
-          { kind: 'separator' },
           { id: 'rename', label: 'Rename…', run: () => renamePart(ofLine(line ?? '').part) },
+          { id: 'add', label: 'Add', items: [...addIn(there(() => {})), { kind: 'separator' }, adding(there(() => {}), 'part.new', 'Part…')] },
+          { kind: 'separator' },
           { id: 'remove', label: 'Delete', danger: true, run: () => removePart(ofLine(line ?? '').part) },
         ];
       },

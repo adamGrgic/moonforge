@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import type { Kept } from '../../moonglass/src/core/kept.ts';
 import type { OutlineNode, OutlineSource } from '../../moonglass/src/core/outline.ts';
-import { Glyph, Outline, tooltip, useHeard } from '../../moonglass/src/preact/index.ts';
+import { Outline, useHeard } from '../../moonglass/src/preact/index.ts';
 import type { Bench } from './bench.ts';
 import type { Places } from './places.ts';
 import { treeIn } from './places.ts';
@@ -135,11 +135,6 @@ export function Projects({ app, places, bench, kept, onOpen, onSee }: ProjectsPr
     };
   }, []);
 
-  /** Opens a menu under the button that was pressed. */
-  const under = (event: { currentTarget: HTMLElement }, menu: string) => {
-    const { left, bottom } = event.currentTarget.getBoundingClientRect();
-    app.menus.show(menu, { x: left, y: bottom + 2 }, null, event.currentTarget.matches(':focus-visible'), { from: event.currentTarget });
-  };
   return (
     <div class="mf-projects">
       <Outline
@@ -154,13 +149,6 @@ export function Projects({ app, places, bench, kept, onOpen, onSee }: ProjectsPr
         current={bench.chosen === null ? lineOf(here) : lineOf(here, bench.chosenOutput ?? bench.chosen)}
         currentFill
         cursorMark="focus"
-        endOf={(node) =>
-          projectOf(node.id) === places.project.id && (
-            <button type="button" class="mg-control mg-button quiet mf-projects-new" aria-haspopup="menu" aria-label="New" {...tooltip('New')} onClick={(event) => under(event, 'new')} onKeyDown={(event) => event.stopPropagation()}>
-              <Glyph name="plus" />
-            </button>
-          )
-        }
         lineMenu={(node) => (node.kind === 'project' || node.kind === 'part' ? node.kind : ofLine(node.id).output ? null : 'component')}
         onRefused={(why) => void app.toasts.add(why, { kind: 'error' })}
         onOpen={(node) => {
