@@ -155,6 +155,24 @@ export class Places {
     return () => this.changed(workspace.id, () => workspace, workspace.id === now.at ? workspace.id : this.now.at);
   }
 
+  /** Takes out a workspace with its projects; what is in them is kept, so that it can be put back. How to, or why not. Where it was the
+   *  open one, the one beside it is open then. */
+  removeWorkspace(id = this.now.at): (() => void) | string {
+    const { now } = this;
+    if (now.all.length === 1) return 'There is always one workspace. Add another first.';
+    const at = now.all.findIndex((one) => one.id === id);
+    if (at < 0) return 'That workspace is not here any more.';
+    const rest = now.all.filter((one) => one.id !== id);
+    this.become({ ...now, at: now.at === id ? rest[Math.max(0, at - 1)]!.id : now.at, all: rest });
+    // What was done since stays: it goes back among what there is, at its place.
+    return () => {
+      const all = [...this.now.all];
+      if (all.some((one) => one.id === id)) return;
+      all.splice(Math.min(at, all.length), 0, now.all[at]!);
+      this.become({ ...this.now, at: now.at === id ? id : this.now.at, all });
+    };
+  }
+
   renameProject(name: string, id = this.project.id): void {
     this.changed(this.ownerOf(id).id, (one) => ({ ...one, projects: one.projects.map((each) => (each.id === id ? { ...each, name: name.trim() } : each)) }));
   }

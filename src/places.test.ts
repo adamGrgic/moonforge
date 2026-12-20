@@ -153,3 +153,28 @@ test('the one that held both is two, once, with all that was made in them', () =
   assert.deepEqual(are(new Places(from([both({ projects: [{ id: 'first', name: 'First steps' }], last: 'first' })]))), [['Assembly', 'First steps']], 'one that was deleted does not come back');
   assert.deepEqual(are(new Places(from([both(), { id: 'mine', name: 'Rocketfactory', projects: [{ id: 'b', name: 'B' }], last: 'b' }]))), [['Assembly', 'First steps', 'rocketfactory'], ['Rocketfactory', 'B']], 'nor is there a second of the name');
 });
+
+test('a workspace is deleted with its projects and put back with all that was in them, and the last one stays', () => {
+  const kept = store();
+  const places = new Places(kept);
+  places.addWorkspace('School');
+  const school = places.workspace.id;
+  treeIn(kept, places.project).add('assembly', 'mine', null);
+  const back = places.removeWorkspace(school);
+  assert.deepEqual(places.workspaces.map((one) => one.name), ['Assembly', 'rocketfactory']);
+  assert.equal(places.workspace.name, 'rocketfactory', 'the one beside it is open');
+  assert.ok(typeof back !== 'string');
+  places.addWorkspace('Work');
+  back();
+  assert.deepEqual(places.workspaces.map((one) => one.name), ['Assembly', 'rocketfactory', 'School', 'Work'], 'what was made since stays');
+  assert.ok(treeIn(kept, places.project).all.some((one) => one.name === 'mine.s'));
+  back();
+  assert.equal(places.workspaces.length, 4, 'and it comes back once');
+  // One that is not open goes without going anywhere.
+  places.go('learning');
+  places.removeWorkspace('rocketfactory');
+  assert.equal(places.workspace.name, 'Assembly');
+  assert.deepEqual(new Places(kept).workspaces.map((one) => one.name), ['Assembly', 'School', 'Work'], 'one that was deleted does not come back by itself');
+  for (const { id } of places.workspaces.slice(1)) places.removeWorkspace(id);
+  assert.match(String(places.removeWorkspace()), /always one workspace/);
+});

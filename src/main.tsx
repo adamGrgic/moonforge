@@ -26,7 +26,7 @@ import { transportCommands } from '../../moonglass/src/core/transport.ts';
 import type { Template } from '../../moonglass/src/templates/kit.tsx';
 import { mountTemplate } from '../../moonglass/src/templates/kit.tsx';
 import { ViewBody } from '../../moonglass/src/preact/viewbody.tsx';
-import { askWords, ImmediateView, tooltip, useHeard, WorkspaceSwitcher } from '../../moonglass/src/preact/index.ts';
+import { askSure, askWords, ImmediateView, tooltip, useHeard, WorkspaceSwitcher } from '../../moonglass/src/preact/index.ts';
 import { GRAPHIC, openApart, seeing } from './apart.ts';
 import { Chat } from './ask/chat.tsx';
 import { AskButton } from './ask/button.tsx';
@@ -322,6 +322,15 @@ const app: Template = {
     app.commands.add({ id: 'project.remove', name: 'Delete this project', run: () => removeProject() });
     app.commands.add({ id: 'workspace.new', name: 'New workspace…', run: () => void named('A new workspace', 'Create', '', places.workspaces, '', (name) => staying(() => places.addWorkspace(name))) });
     const renameWorkspace = ({ id, name: was } = places.workspace) => void named(`Rename ${was}`, 'Rename', was, places.workspaces, id, (name) => places.renameWorkspace(name, id));
+    /** With all its projects, so it is asked of first. It can be put back for as long as that is offered. */
+    const removeWorkspace = async ({ id, name, projects } = places.workspace) => {
+      if (places.workspaces.length > 1 && !(await askSure({ title: `Delete ${name}?`, says: `${projects.length === 1 ? 'Its project goes' : `Its ${projects.length} projects go`} with it. You can undo it right after.`, does: 'Delete', cancel: 'Keep it', danger: true }))) return;
+      let back: (() => void) | string = '';
+      staying(() => (back = places.removeWorkspace(id)));
+      if (typeof back === 'string') app.toasts.add(back, { kind: 'error' });
+      else app.toasts.add(`${name} was deleted`, { action: { label: 'Undo', run: () => staying(back as () => void) } });
+    };
+    app.commands.add({ id: 'workspace.remove', name: 'Delete this workspace…', paletteOnly: true, run: () => void removeWorkspace() });
     app.commands.add({ id: 'workspace.rename', name: 'Rename this workspace…', run: () => renameWorkspace() });
     app.commands.add({ id: 'places.open', name: 'Workspaces and projects', run: () => document.querySelector<HTMLElement>('.mf-places button')?.click() });
     bind({ 'alt+w': 'places.open', 'alt+shift+n': 'project.new', 'alt+shift+m': 'project.rename', 'alt+shift+delete': 'project.remove', 'alt+shift+s': 'workspace.new', 'alt+shift+e': 'workspace.rename' });
@@ -349,6 +358,8 @@ const app: Template = {
         return [
           { id: 'new-project', label: 'New project…', run: () => (staying(() => places.go(of.id)), app.commands.get('project.new')!.run()) },
           { id: 'rename', label: 'Rename…', run: () => renameWorkspace(of) },
+          { kind: 'separator' },
+          { id: 'remove', label: 'Delete…', danger: true, run: () => void removeWorkspace(of) },
         ];
       },
     });
