@@ -121,14 +121,14 @@ html {
   background: var(--mf-veil);
 }
 
-/* The speed chosen is a pill in its own ground, with no line under it, and glides as the mark of the tabs does. */
+/* The speed chosen has a ground of its own, with no line under it, and glides as the mark of the tabs does. */
 .mg-workbench .mg-speeds {
   position: relative;
   isolation: isolate;
 }
 
 .mg-workbench .mg-speeds button {
-  border-radius: 999px;
+  border-radius: var(--mg-radius);
 }
 
 .mg-workbench .mg-speeds button[aria-checked='true'] {
@@ -152,7 +152,7 @@ html {
     position-anchor: --speed;
     inset: anchor(top) anchor(right) anchor(bottom) anchor(left);
     z-index: -1;
-    border-radius: 999px;
+    border-radius: var(--mg-radius);
     background: var(--mg-control-bg);
     transition: inset 220ms var(--mg-ease, ease);
   }
@@ -185,14 +185,36 @@ html {
   box-shadow: none;
 }
 
-/* The kit's tabs. No panel has a ground here for the one that is shown to join, so it has a little of its own. */
+/* Tabs are names on one line, the open one over a bright stretch of it, which is the kit's own mark and glides to the next. No boxes. */
 .mg-workbench .mg-tabbar {
+  border-bottom-color: var(--mf-rim);
   background: none;
 }
 
+.mg-workbench .mg-tabs {
+  gap: 0;
+  padding: 0 6px;
+}
+
+.mg-workbench .mg-tab {
+  gap: 4px;
+  height: calc(38px * var(--mg-tall));
+  padding: 0 4px 0 10px;
+  border: 0;
+  color: var(--mg-faint);
+}
+
+.mg-workbench .mg-tab:hover,
+.mg-workbench .mg-tab[aria-selected='true'] {
+  color: var(--mg-text);
+  background: none;
+}
+
+/* As long as the name is: what is after it is the room of the ×. */
 .mg-workbench .mg-tab-mark {
-  border-color: var(--mf-rim-here);
-  background: color-mix(in srgb, var(--mg-text) 8%, transparent);
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(var(--mg-accent), var(--mg-accent)) 10px 100% / calc(100% - 38px) 2px no-repeat;
 }
 
 /* The + level with the names. */
@@ -468,6 +490,9 @@ html {
 
 /* The projects of the workspace as a tree. */
 .mf-projects {
+  /* The line that is open: the app's light on it, and not the kit's grey. */
+  --mg-switch-off: color-mix(in srgb, var(--mg-accent) 16%, transparent);
+
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
