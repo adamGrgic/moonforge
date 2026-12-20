@@ -99,13 +99,14 @@ const Sign = ({ of }: { of: string }) => (
   </svg>
 );
 
-/** Which workspace is open and which project of it, at the top right, and the menu of them all. */
+/** Which workspace is open, at the top right, and the menu of them all. */
 function Where({ places }: { places: Places }) {
   useHeard(places.listen);
   const { workspace, project } = places;
+  // It is called what it is called; which of its projects is open is in its tip, and in the tree.
   return (
-    <div class="mf-places">
-      <WorkspaceSwitcher id={workspace.id} name={`${workspace.name} / ${project.name}`} menu="places" letters={1} />
+    <div class="mf-places" {...tooltip(`${workspace.name} / ${project.name}`)}>
+      <WorkspaceSwitcher id={workspace.id} name={workspace.name} menu="places" letters={1} />
     </div>
   );
 }
