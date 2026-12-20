@@ -647,6 +647,19 @@ html {
   border-top: 1px solid var(--mf-rim);
 }
 
+/* A file put into the box: its picture, its name and its size beside each other. The kit's rule for the × takes them for one too, and
+   squeezes them into its size; this goes once it does not (moonglass-288). */
+.ask-write .mg-composer-chip > .mg-composer-chip-open {
+  display: flex;
+  flex: 0 1 auto;
+  gap: 8px;
+  place-items: center;
+  width: auto;
+  min-width: 0;
+  height: auto;
+  color: inherit;
+}
+
 .ask-brought {
   display: flex;
   flex-wrap: wrap;
