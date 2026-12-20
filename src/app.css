@@ -652,6 +652,9 @@ html {
 .mf-projects .mf-projects-new {
   display: grid;
   flex: none;
+  /* The kit's button has a second column, for its keys, and a gap before it: a sign alone stands in the middle of one. */
+  grid-template-columns: 1fr;
+  gap: 0;
   place-items: center;
   width: 24px;
   height: 24px;
