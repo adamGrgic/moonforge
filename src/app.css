@@ -279,6 +279,19 @@ html {
   background: none;
 }
 
+/* Every other row a little lighter than the one over it, so that a long line is read across (moonglass-280). */
+.mg-workbench :is(.mg-figures, .mg-prose table) tbody tr:nth-child(even) td {
+  background: color-mix(in srgb, var(--mg-text) 5%, transparent);
+}
+
+.mg-workbench .mg-figures tbody tr:nth-child(even) td:first-child {
+  border-radius: 2px 0 0 2px;
+}
+
+.mg-workbench .mg-figures tbody tr:nth-child(even) td:last-child {
+  border-radius: 0 2px 2px 0;
+}
+
 .mg-workbench .mg-figures th {
   font-weight: 400;
   letter-spacing: 0;
