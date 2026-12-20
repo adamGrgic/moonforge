@@ -25,8 +25,8 @@ export const ofLine = (line: string): { project: string; component: string | nul
 };
 
 const OPEN = 'moonforge.unfolded';
-/** Among the branches that are open: that they were kept since workspaces are branches too. */
-const WITH_WORKSPACES = 'workspaces';
+/** Among the branches that are open: that they were kept since rocketfactory has a workspace of its own. */
+const WITH_WORKSPACES = 'workspaces apart';
 export const SIGNS: Readonly<Record<string, string>> = {
   folder: 'M2 4.5h4l1.5 1.5H14v7H2z',
   lesson: 'M3.5 3h9M3.5 6.5h9M3.5 10h6',
@@ -74,7 +74,7 @@ export function Projects({ app, places, bench, kept, onOpen, onSee }: ProjectsPr
       const was = JSON.parse(kept.read(OPEN) ?? '') as unknown;
       if (Array.isArray(was)) {
         const open = was.filter((one): one is string => typeof one === 'string');
-        return open.includes(WITH_WORKSPACES) ? open : [...open, WITH_WORKSPACES, workspaceLine(places.workspace.id)];
+        return open.includes(WITH_WORKSPACES) ? open : [...new Set([...open, WITH_WORKSPACES, ...places.workspaces.map((one) => workspaceLine(one.id))])];
       }
     } catch {
       /* none kept yet */

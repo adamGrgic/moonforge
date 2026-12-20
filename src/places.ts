@@ -24,25 +24,48 @@ const KEY = 'moonforge.places';
 /** The project there is from the first: what was made before there were projects is in it. */
 export const FIRST = 'first';
 /** Where parts of rocketfactory are tried. It came later than the first: whoever was here before is given it once. */
-const ENGINE: Project = { id: 'rocketfactory', name: 'rocketfactory', begins: 'rocketfactory' };
+const ENGINE: Project = { id: 'rocketfactory', name: 'First steps', begins: 'rocketfactory' };
+const ENGINES: Workspace = { id: 'rocketfactory', name: 'rocketfactory', projects: [ENGINE], last: ENGINE.id };
+/** Said among what came, once that has a workspace of its own: before, the two stood in one, called Learning. */
+const APART = 'apart';
+const CAME: string[] = [ENGINE.id, APART];
 interface All {
   at: string;
   all: Workspace[];
   /** The projects that came with the app and were put in, so that none is put in twice. */
   came?: string[];
 }
-const BEGINS: All = { at: 'learning', all: [{ id: 'learning', name: 'Learning', projects: [{ id: FIRST, name: 'First steps' }, ENGINE], last: FIRST }], came: [ENGINE.id] };
+const BEGINS: All = { at: 'learning', all: [{ id: 'learning', name: 'Assembly', projects: [{ id: FIRST, name: 'First steps' }], last: FIRST }, ENGINES], came: CAME };
 
 /** An id nobody sees: letters and digits alone, since it names files and a channel. */
 const fresh = (): string => Array.from(crypto.getRandomValues(new Uint8Array(10)), (one) => (one % 36).toString(36)).join('');
 
 const isOne = (one: unknown): one is Project => typeof (one as Project)?.id === 'string' && /^[a-z0-9]{1,24}$/.test((one as Project).id) && typeof (one as Project).name === 'string';
+
+/** The one that held both, as two: the first is what it is of, and rocketfactory goes to its own with all that was made in it. Once, and
+ *  only as far as they still are as they came: what somebody has named or moved stays so. */
+function apart({ at, all }: All): All {
+  const named = (name: string) => all.some((one) => one.name.toLowerCase() === name.toLowerCase());
+  const called = all.map((one) => (one.id === 'learning' && one.name === 'Learning' && !named('Assembly') ? { ...one, name: 'Assembly' } : one));
+  const from = called.find((one) => one.projects.some((each) => each.id === ENGINE.id));
+  if (!from || from.projects.length === 1 || named(ENGINES.name) || all.some((one) => one.id === ENGINES.id)) return { at, all: called };
+  const engine = from.projects.find((one) => one.id === ENGINE.id)!;
+  const rest = from.projects.filter((one) => one !== engine);
+  const left = from.last === engine.id;
+  return {
+    at: at === from.id && left ? ENGINES.id : at,
+    all: called.flatMap((one) => (one === from ? [{ ...one, projects: rest, last: left ? rest[0]!.id : one.last }, { ...ENGINES, projects: [{ ...engine, name: engine.name === ENGINES.name ? ENGINE.name : engine.name }] }] : [one])),
+  };
+}
+
 function read(text: string | null): All {
   try {
     const said = JSON.parse(text ?? '') as All;
     let all = said.all.filter((one) => isOne(one) && Array.isArray(one.projects) && one.projects.length > 0 && one.projects.every(isOne));
-    if (!said.came?.includes(ENGINE.id)) all = all.map((one, at) => (at === 0 ? { ...one, projects: [...one.projects, ENGINE] } : one));
-    if (all.length) return { at: all.some((one) => one.id === said.at) ? said.at : all[0]!.id, all, came: [ENGINE.id] };
+    if (!said.came?.includes(ENGINE.id)) all = all.map((one, at) => (at === 0 ? { ...one, projects: [...one.projects, { ...ENGINE, name: ENGINES.name }] } : one));
+    if (!all.length) return BEGINS;
+    const now = { at: all.some((one) => one.id === said.at) ? said.at : all[0]!.id, all };
+    return { ...(said.came?.includes(APART) ? now : apart(now)), came: CAME };
   } catch {
     /* nothing kept, or nothing that can be read: it begins as it does the first time */
   }
