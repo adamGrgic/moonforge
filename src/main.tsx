@@ -45,6 +45,7 @@ import { actsOn, screenOf, seenIn } from './seen.ts';
 import { sharedHere } from './shared.ts';
 import { keptMotion, Settings } from './settings.tsx';
 import { SKIES, skyOf, skyScene } from './skies.ts';
+import { nameWidgets, withWidgets } from './widgets.ts';
 
 // What is kept is the app's server's where there is one, the same for every page and window; else this browser's.
 const arrived = await arrive();
@@ -524,7 +525,7 @@ const app: Template = {
     // A + after the tabs of each group lists every panel there is: one that is closed opens here, one open elsewhere is shown.
     app.menus.add({
       id: 'panels',
-      title: 'Panels',
+      title: 'Widgets',
       items: (into) =>
         info.panels.map(({ id, title }) => ({
           id,
@@ -537,7 +538,7 @@ const app: Template = {
           },
         })),
     });
-    app.commands.add({ id: 'tabs.new', name: 'Open a panel', paletteOnly: true, run: () => {
+    app.commands.add({ id: 'tabs.new', name: 'Open a widget', paletteOnly: true, run: () => {
       const plus = document.activeElement?.closest<HTMLElement>('.mg-tabs-new') ?? document.querySelector<HTMLElement>('.mg-tabs-new');
       if (!plus) return;
       const { left, bottom } = plus.getBoundingClientRect();
@@ -580,18 +581,19 @@ const app: Template = {
           <Where places={places} />
         </div>
       ),
-      menus: [
+      menus: withWidgets([
         { name: 'Project', items: ['new.lesson', 'new.notebook', 'new.assembly', 'new.shader', 'new.recipe', 'new.folder', '-', 'component.rename', 'component.copy', 'component.remove', '-', 'project.new', 'project.rename', 'project.remove'] },
         { name: 'Lesson', items: ['notebook.open', '-', 'lab.next', 'lab.back', '-', 'lab.check', 'lab.fresh'] },
         { name: 'Run', items: ['transport.play', 'transport.step', 'transport.back', 'transport.start', '-', 'transport.faster', 'transport.slower'] },
-        { name: 'View', items: ['see.window', 'see.browser', '-', 'dialog.settings', 'motion.turn', '-', 'sky.next', ...SKIES.map((one) => `sky.${one.id}`)] },
-      ],
+        { name: 'View', items: ['see.window', 'see.browser', '-', 'dialog.settings', 'motion.turn', '-', 'sky.next', ...SKIES.map((one) => `sky.${one.id}`), '-', 'look.tier'] },
+      ], info.panels),
     };
   },
 };
 
 if (SEE) document.documentElement.dataset.see = [SEE, ...(GRAPHIC.includes(SEE) ? ['graphic'] : []), ...(isDesktop() ? ['desktop'] : [])].join(' ');
 const { app: running } = mountTemplate(app, document.getElementById('root')!, { keep: !SEE });
+nameWidgets(running, info.panels);
 document.title = SEE ? `${info.panels.find((one) => one.id === SEE)!.title}, Moonforge` : info.defaults.title!; // the kit writes the app's few words after it, and this one has none
 (window as unknown as { app: typeof running }).app = running; // for the look: it asks which commands no key reaches
 
