@@ -363,10 +363,18 @@ html {
   outline: 2px solid var(--mg-focus-ring, var(--mg-accent));
 }
 
+/* Written in, a box of code keeps the edge it had at rest: the caret alone says where the keyboard is. */
+.mg-code .mg-code-box:is(:focus-within, :focus-visible) {
+  border-color: var(--mg-line);
+  outline: none;
+  box-shadow: none;
+}
+
 /* The play bar, the tables and the gutter have no lines. */
 .mg-code[data-look='page'] .mg-code-num,
 .mg-code[data-look='page'] .mg-code-space::before,
-.mg-code[data-look='page'] > .mg-code-box {
+.mg-code[data-look='page'] > .mg-code-box,
+.mg-code[data-look='page'] > .mg-code-box:is(:focus-within, :focus-visible) {
   border-color: transparent;
   background: none;
 }
