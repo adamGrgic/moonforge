@@ -21,6 +21,7 @@ export const LANGUAGES: Readonly<Record<string, Language>> = {
   cpp: { id: 'cpp', name: 'C++', colours: 'cpp' },
   rs: { id: 'rust', name: 'Rust', colours: 'rust' },
   go: { id: 'go', name: 'Go', colours: 'go' },
+  wgsl: { id: 'wgsl', name: 'WGSL', colours: 'wgsl' },
 };
 /** A language a course brings, by the ending of its files. One that is here already stays as it is. */
 export const speak = (ending: string, language: Language): void => void ((LANGUAGES as Record<string, Language>)[ending] ??= language);

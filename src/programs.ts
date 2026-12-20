@@ -36,6 +36,8 @@ export class Programs {
   private file = '';
   private runs = new Map<string, number>();
   runner: Runner | null = null;
+  /** Languages the page runs itself, where nothing can be reached but what is in it: nobody has to be asked. */
+  here: Readonly<Record<string, (code: string) => Promise<Came>>> = {};
   /** What stands in for a language that cannot be run here, by its ending. */
   stands: Readonly<Record<string, Stand>> = {};
   readonly play: Playhead;
@@ -83,6 +85,12 @@ export class Programs {
     this.tell();
   }
 
+  private keep(id: string, code: string, came: Came): void {
+    this.set(id, { busy: false, came, read: readOutput(came.output), code, refused: null });
+    const line = JSON.stringify({ code, came });
+    if (line.length < MOST) this.kept.write(`moonforge.ran.${id}`, line);
+  }
+
   /** Runs a file, with what looks at its answer after it where `whole` has that. Null where nothing came of it. */
   async run({ id, name }: { id: string; name: string }, code: string, whole = code): Promise<Came | null> {
     const { held, kept, runner } = this;
@@ -95,6 +103,14 @@ export class Programs {
       if (!over()) this.set(id, { ...before, busy: false, refused: says });
       return null;
     };
+    const ours = Object.hasOwn(this.here, languageNamed(name).id) ? this.here[languageNamed(name).id] : undefined;
+    if (ours) {
+      this.set(id, { ...before, busy: true, refused: null });
+      const came = await ours(whole);
+      if (over()) return null;
+      this.keep(id, code, came);
+      return came;
+    }
     if (!runner) return refuse('Programs are run by the app, and this is its page alone.');
     if (kept.read(MAY) !== 'yes') {
       if (!(await runner.ask('first', 'It runs behind a wall: it sees a folder of its own and none of your files, it has no network, and it is stopped after ten seconds. You are asked once.'))) return null;
@@ -119,9 +135,7 @@ export class Programs {
         if (!outcome) return refuse('Nothing came of it.');
         const came: Came = stood ? { ...outcome, stood: stood.says } : outcome;
         if (over()) return null;
-        this.set(id, { busy: false, came, read: readOutput(came.output), code, refused: null });
-        const line = JSON.stringify({ code, came });
-        if (line.length < MOST) kept.write(`moonforge.ran.${id}`, line);
+        this.keep(id, code, came);
         return came;
       }
     } catch (error) {

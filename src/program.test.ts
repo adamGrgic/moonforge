@@ -140,3 +140,12 @@ test('a program that says its steps is gone through from the first, and the line
 test('a stand-in may take the program as words it reads, and then nothing is put between them', () => {
   assert.equal(stoodIn('x', 'a.ll', { as: 'py', says: 's', swap: [], before: "S = r'''", after: "'''\ngo(S)" }), "S = r'''\nx\n'''\ngo(S)");
 });
+
+test('a language the page runs itself asks nobody, and needs no server', async () => {
+  const programs = new Programs(() => {}, () => () => {});
+  programs.enter(store());
+  programs.here = { wgsl: (code) => Promise.resolve(came({ output: code, gpu: 'a card' })) };
+  assert.equal((await programs.run({ id: 'f', name: 'f.wgsl' }, 'x'))?.output, 'x');
+  assert.equal(await programs.run({ id: 'g', name: 'g.py' }, 'x'), null);
+  assert.match(programs.of('g').refused ?? '', /run by the app/);
+});

@@ -1,15 +1,15 @@
-// Courses that come as data: each a workspace, its parts the projects in it, and every lesson of a part a page of words with a program.
+// Courses that come as data: each a workspace, its parts the projects in it, and every lesson of a part a page of words with a program or a shader.
 // They are written in Markdown (courses/, and any folder beside it) and made into one file as the app is built (scripts/courses.mjs), so a
 // course can be added with no change to the app. What cannot be read is left out.
 
-import type { ProgramLab } from '../labs.ts';
+import type { ProgramLab, ShaderLab } from '../labs.ts';
 import type { Language, Stand } from '../program.ts';
 import { endingOf, LANGUAGES, speak } from '../program.ts';
 
 export interface Part {
   id: string;
   name: string;
-  lessons: ProgramLab[];
+  lessons: (ProgramLab | ShaderLab)[];
 }
 export interface Pack {
   id: string;
@@ -30,7 +30,7 @@ export function packsOf(said: unknown): Pack[] {
           parts: pack.parts.filter((part) => id(part?.id) && words(part.name) && Array.isArray(part.lessons)).map((part) => ({
             id: part.id,
             name: part.name,
-            lessons: part.lessons.filter((one) => /^[a-z0-9-]{1,38}$/.test(one?.id) && words(one.title) && words(one.lesson) && words(one.start) && words(one.file) && endingOf(one.file) in LANGUAGES).map((one) => ({ ...one, kind: 'program' as const })),
+            lessons: part.lessons.filter((one) => /^[a-z0-9-]{1,38}$/.test(one?.id) && words(one.title) && words(one.lesson) && words(one.start) && words(one.file) && (endingOf(one.file!) in LANGUAGES || endingOf(one.file!) === 'glsl')).map((one) => (endingOf(one.file!) === 'glsl' ? { kind: 'shader' as const, id: one.id, title: one.title, lesson: one.lesson, start: one.start, file: one.file! } : { ...(one as ProgramLab), kind: 'program' as const })),
           })),
         }]
       : [],

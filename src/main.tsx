@@ -48,6 +48,8 @@ import type { Code, Component, Kind } from './tree.ts';
 import { CODES, isCode, teach } from './tree.ts';
 import { ofLine, Projects, workspaceOf } from './projects.tsx';
 import { REGISTERS } from './riscv.ts';
+import { card } from './card.ts';
+import { compute } from './compute.ts';
 import { packs } from './course/packs.ts';
 import { answerOf, LANGUAGES } from './program.ts';
 import { Output, ProgramCode } from './programview.tsx';
@@ -589,6 +591,7 @@ const app: Template = {
     app.commands.add({ id: 'lab.back', name: 'Lesson before', run: () => go(-1) });
     app.commands.add({ id: 'lab.check', name: 'Check my answer', run: () => void check().catch((error: Error) => app.toasts.add(error.message, { kind: 'error' })) });
     bench.programs.stands = stands;
+    bench.programs.here = { wgsl: (code) => compute(code, card) };
     let able: Promise<string[]> | null = null;
     bench.programs.runner = arrived.how === 'in' ? {
       // Looked at anew each time the app is opened, so that what is installed meanwhile is used.

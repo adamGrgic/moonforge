@@ -151,8 +151,10 @@ async function check(parts, only) {
       if (!/\n\n> \*\*Try it\.\*\* [^\n]+$/.test(one.lesson)) say('does not end with "> **Try it.**" and one thing to do');
       if (/[—\t]/.test(one.lesson + one.start)) say('has a long dash or a tab');
       for (const line of one.start.split('\n')) if (line.length > 100) say(`a line of ${line.length} letters: ${line.slice(0, 50)}…`);
+      // What a page runs is played in one (the browser checks), and not here.
       const first = await ran(one.file, one.start);
       if (!first) {
+        if ((one.tests || one.expect) && !one.answer) say('has checks and no answer to hold them to');
         unrun += 1;
         continue;
       }
