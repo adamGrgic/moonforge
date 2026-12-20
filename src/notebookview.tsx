@@ -18,7 +18,7 @@ import type { Light } from './shader.ts';
 import type { Code } from './tree.ts';
 
 const NAMES: Readonly<Record<Code, string>> = { assembly: 'Assembly', shader: 'Shader', recipe: 'Recipe' };
-const LANG: Readonly<Record<Code, string>> = { assembly: 'shell', shader: 'glsl', recipe: 'shell' };
+const LANG: Readonly<Record<Code, string>> = { assembly: 'shell', shader: 'glsl', recipe: '' };
 
 /** What came of a piece of a recipe: the picture after its last line. */
 interface Cooked {
@@ -157,7 +157,7 @@ export function Notebook({ app, bench, sliders, light, onOpen }: NotebookProps) 
         {pieces.length > 0 && <Add after={-1} />}
         {Writing({ after: -1 })}
         {pieces.map((piece, at) => (
-          <div key={`${lesson?.id}:${piece.file ?? at}`} class="nb-piece" data-kind={piece.kind}>
+          <div key={`${lesson?.id}:${piece.file ?? at}`} class="nb-piece" data-kind={piece.kind} data-mf-lang={piece.kind === 'words' ? undefined : piece.kind}>
             {piece.kind === 'words' ? (
               <Words text={piece.text} writing={editing === at} onWriting={(on) => setEditing(on ? at : null)} onWrite={(body) => (body.trim() ? write(piece, body) : change((now) => without(now, piece)))} />
             ) : (

@@ -96,7 +96,7 @@ export function AssemblyCode({ app, bench }: { app: MoonGlass; bench: Bench }) {
   if (!assembly) return <p class="mf-none">This project has no assembly. Add a file under Projects, with +.</p>;
   const line = program && now && now.stopped === null ? program.instructions[now.pc / 4]!.line : null;
   return (
-    <div class="mf-code">
+    <div class="mf-code" data-mf-lang="assembly">
       <div class="mf-run">
         <TransportBar model={bench.transport} app={app} label="The run" />
         <p class="mf-says" role="status" data-failed={now?.failed ? '' : undefined}>
@@ -115,7 +115,7 @@ export function ShaderCode({ bench, onCode }: { bench: Bench; onCode: (code: str
   const { shader, shaderProblems, pointed, code } = bench;
   if (!shader) return <p class="mf-none">This project has no shader. Add a file under Projects, with +.</p>;
   return (
-    <div class="mf-code">
+    <div class="mf-code" data-mf-lang="shader">
       <div class="mf-run">
         <p class="mf-says" role="status">
           {shaderProblems.length ? 'The picture is the last one that worked.' : 'The picture follows as you type.'}

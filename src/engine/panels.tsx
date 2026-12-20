@@ -21,7 +21,7 @@ export function RecipeCode({ app, bench }: { app: MoonGlass; bench: Bench }) {
   if (!recipe) return <p class="mf-none">{NONE}</p>;
   const says = none ? `rocketfactory’s engine is not here, so nothing is run. ${none}` : problems.length && kitchen.play.at === done.length ? `The picture is as far as it got: line ${problems[0]!.line} is marked.` : step && now ? `${kitchen.command(step.id)?.title ?? step.id}: ${now.said}` : done.length ? 'Nothing is done yet.' : bench.codeOf(recipe.id).trim() ? 'Opening…' : 'Nothing is written yet. Write a step, or add one under This step.';
   return (
-    <div class="mf-code">
+    <div class="mf-code" data-mf-lang="recipe">
       <div class="mf-run">
         <TransportBar model={kitchen.play.transport} app={app} label="The recipe" />
         <p class="mf-says" role="status" data-failed={none || problems.length ? '' : undefined}>
@@ -29,7 +29,7 @@ export function RecipeCode({ app, bench }: { app: MoonGlass; bench: Bench }) {
         </p>
         <Pointed bench={bench} in="recipe" />
       </div>
-      <CodeView key={recipe.id} look="page" lang="shell" label={recipe.name} editable text={bench.codeOf(recipe.id)} onChange={(text) => bench.write(recipe.id, text)} problems={[...problems]} marks={[...(pointed && bench.code?.id === recipe.id ? [{ line: pointed.line, says: pointed.says, tone: 2 }] : []), ...(step ? [{ line: step.line, says: 'The picture is after this line' }] : [])]} />
+      <CodeView key={recipe.id} look="page" label={recipe.name} editable text={bench.codeOf(recipe.id)} onChange={(text) => bench.write(recipe.id, text)} problems={[...problems]} marks={[...(pointed && bench.code?.id === recipe.id ? [{ line: pointed.line, says: pointed.says, tone: 2 }] : []), ...(step ? [{ line: step.line, says: 'The picture is after this line' }] : [])]} />
     </div>
   );
 }

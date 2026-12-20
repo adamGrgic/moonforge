@@ -44,6 +44,60 @@
   --mf-new: #ffd9a8;
 }
 
+/* What each word of the app's own languages is (colours.ts), each read on every ground code has here. */
+:root {
+  --mf-op: #9ecbff;
+  --mf-jump: #cbb4ff;
+  --mf-register: #8be0d0;
+  --mf-label: #ffd59a;
+  --mf-number: #ffab66;
+  --mf-text: #a9e0a0;
+}
+
+:root:root:root[data-light] {
+  --mf-op: #184f96;
+  --mf-jump: #6938b0;
+  --mf-register: #075a4e;
+  --mf-label: #744500;
+  --mf-number: #8c3a00;
+  --mf-text: #205a24;
+}
+
+::highlight(mf-op) {
+  color: var(--mf-op);
+}
+
+::highlight(mf-jump) {
+  color: var(--mf-jump);
+}
+
+::highlight(mf-register),
+::highlight(mf-type),
+::highlight(mf-name) {
+  color: var(--mf-register);
+}
+
+::highlight(mf-label),
+::highlight(mf-given) {
+  color: var(--mf-label);
+}
+
+::highlight(mf-number) {
+  color: var(--mf-number);
+}
+
+::highlight(mf-text) {
+  color: var(--mf-text);
+}
+
+::highlight(mf-directive) {
+  color: var(--mg-dim);
+}
+
+::highlight(mf-comment) {
+  color: var(--mg-faint);
+}
+
 :root:root:root[data-light] {
   --mg-line: rgba(20, 40, 70, 0.08);
   --mg-line-strong: rgba(20, 40, 70, 0.2);

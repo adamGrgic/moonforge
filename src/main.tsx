@@ -53,6 +53,7 @@ import { sharedHere } from './shared.ts';
 import { Artifacts } from './artifactsview.tsx';
 import { keptMotion, Settings } from './settings.tsx';
 import { SKIES, skyOf, skyScene } from './skies.ts';
+import { paintCode } from './painted.ts';
 import { nameWidgets, withWidgets } from './widgets.ts';
 
 // What is kept is the app's server's where there is one, the same for every page and window; else this browser's.
@@ -208,14 +209,15 @@ const app: Template = {
     });
     // The line of a recipe the caret is put in is the step that is looked at.
     let line = 0;
+    let within: Element | null = null;
     document.addEventListener('selectionchange', () => {
       const at = document.activeElement;
       if (!(at instanceof HTMLTextAreaElement) || !bench.recipe || at.getAttribute('aria-label') !== bench.recipe.name) return void (line = 0);
       const now = at.value.slice(0, at.selectionStart).split('\n').length;
       if (now === line) return;
-      // Where the keyboard is first put is nobody's choice of a line.
-      if (line) bench.kitchen.lookAt(now);
-      line = now;
+      // Where the keyboard is first put is nobody's choice of a line, nor is it in another file that came in its place.
+      if (line && at === within) bench.kitchen.lookAt(now);
+      [line, within] = [now, at];
     });
     // Everything the engine can do, by what it is done to, put in as the line after the step that is looked at.
     const GROUPS: readonly [RegExp, string][] = [[/^raster\.document/, 'The picture'], [/^raster\.layer/, 'Layers'], [/^raster\.adjust/, 'Light and colour'], [/^paint\./, 'Painting'], [/^raster\.select/, 'Selecting'], [/^raster\.history/, 'Going back'], [/./, 'Others']];
@@ -672,6 +674,7 @@ const app: Template = {
 
 if (SEE) document.documentElement.dataset.see = [SEE, ...(GRAPHIC.includes(SEE) ? ['graphic'] : []), ...(isDesktop() ? ['desktop'] : [])].join(' ');
 const { app: running } = mountTemplate(app, document.getElementById('root')!, { keep: !SEE });
+paintCode(document.body);
 nameWidgets(running, info.panels);
 document.title = SEE ? `${info.panels.find((one) => one.id === SEE)!.title}, Moonforge` : info.defaults.title!; // the kit writes the app's few words after it, and this one has none
 (window as unknown as { app: typeof running }).app = running; // for the look: it asks which commands no key reaches

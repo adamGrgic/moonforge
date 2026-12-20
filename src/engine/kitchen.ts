@@ -106,8 +106,9 @@ export class Kitchen {
     this.running = null;
     const all = this.coming;
     const failed = all.find((one) => !one.ok);
-    const atEnd = this.toEnd || this.play.at >= this.done.length;
-    this.toEnd = false;
+    // Where it is to be looked at was said of the newest words: while those still wait, this run is of others and leaves it to them.
+    const newest = !this.waits;
+    const atEnd = (newest && this.toEnd) || this.play.at >= this.done.length;
     this.steps = steps;
     this.done = all.filter((one) => one.ok);
     const bad = stopped ? { at: all.length, said: `The engine stopped in the middle of this: ${stopped}` } : failed;
@@ -116,9 +117,10 @@ export class Kitchen {
       this.worker?.terminate();
       this.worker = null;
     }
-    this.play.at = this.toStep !== null ? Math.min(this.toStep, this.done.length) : this.toLine ? this.until(this.toLine) : atEnd ? this.done.length : Math.min(this.play.at, this.done.length);
-    this.toLine = 0;
-    this.toStep = null;
+    const toStep = newest ? this.toStep : null;
+    const toLine = newest ? this.toLine : 0;
+    this.play.at = toStep !== null ? Math.min(toStep, this.done.length) : toLine ? this.until(toLine) : atEnd ? this.done.length : Math.min(this.play.at, this.done.length);
+    if (newest) [this.toEnd, this.toLine, this.toStep] = [false, 0, null];
     if (this.waits) {
       const text = this.text!;
       this.text = null;

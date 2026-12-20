@@ -131,3 +131,28 @@ test('every recipe that comes is done by the engine whole, and every command the
   const large = run('raster.document.open-test-image width=4096 height=2048')[0]!;
   assert.deepEqual([large.width, large.picture!.width, large.picture!.height], [4096, SIDE, SIDE / 2]);
 });
+
+test('a recipe opened while the one before is still being carried out is seen at its end, whatever was looked at in between', () => {
+  const { kitchen, over } = rig();
+  kitchen.cook(recipe(4));
+  over();
+  kitchen.cook(`${recipe(4)}\nmore`);
+  // Another is opened before that is over, and the keyboard is put in its first line.
+  kitchen.cook(recipe(7), true);
+  over();
+  kitchen.lookAt(0);
+  over();
+  assert.deepEqual([kitchen.play.at, kitchen.done.length], [7, 7]);
+});
+
+test('the line a step is put in at is of the words it was put into, and not of those still being carried out', () => {
+  const { kitchen, over } = rig();
+  kitchen.cook(recipe(4));
+  over();
+  kitchen.cook(`# two lines\n# of why\n${recipe(4)}`);
+  kitchen.goTo(2);
+  kitchen.cook(`step.0\nnew\n${recipe(4)}`);
+  over();
+  over();
+  assert.equal(kitchen.play.at, 2);
+});
