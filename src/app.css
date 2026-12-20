@@ -224,6 +224,23 @@ html {
   margin-top: 0;
 }
 
+/* What is behind it is a circle, as what is behind a tab is a pill; so is the line round it by the keyboard. */
+.mg-workbench .mg-tabs-new::before {
+  inset: auto;
+  width: calc(26px * var(--mg-tall));
+  height: calc(26px * var(--mg-tall));
+  border-radius: 50%;
+}
+
+.mg-workbench .mg-tabs-new:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.mg-workbench .mg-tabs-new:focus-visible::before {
+  outline: 2px solid var(--mg-focus-ring, var(--mg-accent));
+}
+
 .mg-workbench .mg-tab-close {
   opacity: 0;
 }
