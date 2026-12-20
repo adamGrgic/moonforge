@@ -219,12 +219,35 @@ function recipe(line: string, word: Word, about: About): Meaning | null {
   return { title: one.label.toLowerCase() === one.name.toLowerCase() ? one.name : `${one.name}: ${one.label}`, says: says + usual };
 }
 
+/** The words of a compiler's own language. */
+const IR: Readonly<Record<string, readonly [string, string]>> = {
+  define: ['a function', 'What it gives back, its name, and what it is given. Its blocks stand between the braces.'], declare: ['a function that is elsewhere', 'Only what it is called and what it takes.'],
+  ret: ['give back', 'The function ends here, with this value.'], br: ['go to another block', 'With one label it always goes there. With a value of one bit and two labels: the first where it is 1, else the second.'], switch: ['go by a number', 'A label for each number, and one for all others.'], unreachable: ['nobody comes here', 'A promise, which the compiler builds on.'],
+  call: ['use a function', 'Goes there, and comes back with what it gives.'],
+  add: ['a + b', 'Whole numbers.'], sub: ['a − b', 'Whole numbers.'], mul: ['a × b', 'Whole numbers.'], sdiv: ['a ÷ b, without what is left', 'The s says that the numbers may be below 0.'], udiv: ['a ÷ b, never below 0', 'The u says unsigned.'], srem: ['what is left over', '7 srem 3 is 1.'], urem: ['what is left over, never below 0', 'The u says unsigned.'],
+  shl: ['shift left', 'Each place doubles the number.'], lshr: ['shift right, zeros come in', 'Each place halves it.'], ashr: ['shift right, the sign stays', 'Each place halves it, rounded down.'], and: ['and, bit by bit', '1 where both are 1.'], or: ['or, bit by bit', '1 where either is 1.'], xor: ['one or the other, bit by bit', '1 where they differ.'],
+  fadd: ['a + b', 'Numbers with a point.'], fsub: ['a − b', 'Numbers with a point.'], fmul: ['a × b', 'Numbers with a point.'], fdiv: ['a ÷ b', 'Numbers with a point.'],
+  icmp: ['compare whole numbers', 'Gives one bit: 1 for yes.'], fcmp: ['compare numbers with a point', 'Gives one bit: 1 for yes.'], select: ['one of two, without going anywhere', 'The first where the bit is 1, else the second.'],
+  phi: ['which way did we come?', 'For each block that leads here, the value to take. It is how a name that may be given once has another value each time round.'],
+  alloca: ['a place in memory', 'Good until the function ends. Gives its address.'], load: ['read from memory', 'The type, then the address.'], store: ['write to memory', 'The value, then the address.'], getelementptr: ['work out an address', 'From a first address, so many things on. It reads nothing.'],
+  zext: ['make it wider with zeros', 'For numbers that are never below 0.'], sext: ['make it wider, the sign stays', 'For numbers that may be below 0.'], trunc: ['make it narrower', 'The upper bits are lost.'], sitofp: ['from whole to a point', 'i32 3 becomes 3.0.'], fptosi: ['from a point to whole', 'What is after the point is lost.'],
+  i1: ['one bit', 'Yes or no.'], i8: ['eight bits', 'A byte, or a letter.'], i32: ['32 bits', 'A whole number, int in C.'], i64: ['64 bits', 'A large whole number, or an address.'], float: ['32 bits with a point', 'About seven digits.'], double: ['64 bits with a point', 'About sixteen digits.'], ptr: ['an address', 'It does not say of what.'], void: ['nothing', 'The function gives nothing back.'],
+  nsw: ['never too large', 'A promise that the result fits, with its sign. The compiler builds on it: x + 1 > x is then always so.'], nuw: ['never too large, unsigned', 'A promise that the result fits.'], inbounds: ['inside the thing', 'A promise that the address stays within it.'],
+  eq: ['equal', ''], ne: ['not equal', ''], slt: ['less, with the sign', ''], sle: ['less or equal, with the sign', ''], sgt: ['greater, with the sign', ''], sge: ['greater or equal, with the sign', ''], ult: ['less, never below 0', ''], ugt: ['greater, never below 0', ''], olt: ['less', 'And neither is nothing that can be worked out.'], ogt: ['greater', 'And neither is nothing that can be worked out.'],
+  global: ['there for the whole run', 'Its name is the address.'], constant: ['there for the whole run, and never changed', 'Its name is the address.'], label: ['the name of a block', ''], align: ['its address can be divided by this', ''], to: ['into this type', ''],
+};
+
 /** What a word of a line means, where there is something to say of it. */
 export function meaningOf(language: Language, line: string, word: Word, about: About = {}): Meaning | null {
   if (word.sort === 'comment' || word.sort === 'text' && language !== 'recipe') return null;
   if (language === 'assembly') return assembly(line, word, about);
   if (language === 'recipe') return recipe(line, word, about);
   const text = line.slice(word.from, word.to);
+  if (language === 'ir') {
+    const says = Object.hasOwn(IR, text) ? IR[text] : undefined;
+    if (says) return { title: `${text}: ${says[0]}`, says: says[1] };
+    return word.sort === 'register' ? { title: `${text}: a value`, says: 'It is given once, and never changed. % says that it is the function’s own.' } : word.sort === 'name' ? { title: `${text}: known everywhere`, says: '@ says that it is of the whole program: a function, or something in memory.' } : null;
+  }
   const known = Object.hasOwn(SHADER, text) ? SHADER[text] : undefined;
   return known && word.sort !== 'number' ? { title: `${text}: ${known[0]}`, says: known[1] } : null;
 }

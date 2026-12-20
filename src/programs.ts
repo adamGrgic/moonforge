@@ -59,7 +59,9 @@ export class Programs {
   }
   private toEnd(): void {
     this.play.pause();
-    this.play.at = stepsOf(this.of(this.file).read?.drawings ?? []);
+    const drawings = this.of(this.file).read?.drawings ?? [];
+    // A picture is seen as it ends; a program that says its steps is gone through from the first.
+    this.play.at = drawings.some((one) => one.kind === 'steps') ? 0 : stepsOf(drawings);
   }
 
   of(file: string): Ran {

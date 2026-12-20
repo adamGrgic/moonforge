@@ -1,4 +1,4 @@
-// What each word of a line of code is, in the languages of the app: its assembly, its shaders and its recipes. A word that is none of
+// What each word of a line of code is, in the languages of the app: its assembly, its shaders, its recipes and a compiler's own. A word that is none of
 // these is left as it is written, so that one spelled wrong looks like nothing that is known. Pure: a line at a time.
 
 import { REGISTERS } from './riscv.ts';
@@ -10,10 +10,10 @@ export interface Word {
   to: number;
   sort: Sort;
 }
-export type Language = 'assembly' | 'shader' | 'recipe';
+export type Language = 'assembly' | 'shader' | 'recipe' | 'ir';
 
 /** The names a language goes by at the head of a block of code in an answer or a lesson. */
-const CALLED: Readonly<Record<string, Language>> = { asm: 'assembly', assembly: 'assembly', riscv: 'assembly', 'risc-v': 'assembly', s: 'assembly', glsl: 'shader', shader: 'shader', frag: 'shader', rf: 'recipe', recipe: 'recipe', rocketfactory: 'recipe' };
+const CALLED: Readonly<Record<string, Language>> = { asm: 'assembly', assembly: 'assembly', riscv: 'assembly', 'risc-v': 'assembly', s: 'assembly', glsl: 'shader', shader: 'shader', frag: 'shader', rf: 'recipe', recipe: 'recipe', rocketfactory: 'recipe', ir: 'ir', llvm: 'ir', ll: 'ir' };
 export const languageOf = (name: string): Language | null => CALLED[name.toLowerCase()] ?? null;
 
 const words = (said: string): ReadonlySet<string> => new Set(said.split(/\s+/).filter(Boolean));
@@ -97,5 +97,29 @@ function recipe(line: string): Word[] {
   return out;
 }
 
-const READ: Readonly<Record<Language, (line: string) => Word[]>> = { assembly, shader, recipe };
+const IR_FLOW = words('br ret switch unreachable call');
+const IR_DOES = words(`add sub mul sdiv udiv srem urem shl lshr ashr and or xor fadd fsub fmul fdiv frem fneg icmp fcmp select phi alloca load store getelementptr
+  zext sext trunc sitofp uitofp fptosi fptoui fpext fptrunc bitcast ptrtoint inttoptr`);
+const IR_SAYS = words('define declare global constant private unnamed_addr align nsw nuw exact inbounds to x eq ne slt sle sgt sge ult ule ugt uge oeq one olt ole ogt oge label');
+/** What a compiler works in between the language somebody writes and the instructions of a machine. */
+function ir(line: string): Word[] {
+  const out: Word[] = [];
+  for (const one of line.matchAll(/;.*$|c?"[^"]*"?|[%@][\w.$-]+|-?\b\d+\.\d+(?:e[-+]?\d+)?|-?\b\d+\b(?!:)|[A-Za-z_.][\w.]*\s*:|\d+:|[A-Za-z_][\w.]*/g)) {
+    const [text] = one;
+    const from = one.index;
+    if (text.startsWith(';')) out.push(held(from, text, 'comment'));
+    else if (/^c?"/.test(text)) out.push(held(from, text, 'text'));
+    else if (text.startsWith('%')) out.push(held(from, text, /\blabel\s+$/.test(line.slice(0, from)) ? 'label' : 'register'));
+    else if (text.startsWith('@')) out.push(held(from, text, 'name'));
+    else if (text.endsWith(':')) out.push(held(from, text.slice(0, -1).trimEnd(), 'label'));
+    else if (/^-?\d/.test(text) || /^(true|false|null|undef|poison)$/.test(text)) out.push(held(from, text, 'number'));
+    else if (IR_FLOW.has(text)) out.push(held(from, text, 'jump'));
+    else if (IR_DOES.has(text)) out.push(held(from, text, 'op'));
+    else if (/^(i\d+|float|double|half|ptr|void)$/.test(text)) out.push(held(from, text, 'type'));
+    else if (IR_SAYS.has(text)) out.push(held(from, text, 'directive'));
+  }
+  return out;
+}
+
+const READ: Readonly<Record<Language, (line: string) => Word[]>> = { assembly, shader, recipe, ir };
 export const wordsOf = (language: Language, line: string): Word[] => READ[language](line);

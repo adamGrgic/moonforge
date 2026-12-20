@@ -9,7 +9,7 @@ import { Programs } from './programs.ts';
 const came = (more: Partial<Came> = {}): Came => ({ stage: 'run', output: '', errors: '', exit: 0, ms: 12, stopped: null, ...more });
 
 test('the ending of a file says its language, and a language named in an answer its ending', () => {
-  assert.deepEqual(['a.py', 'b.cpp', 'c.rs', 'd.cu', 'no ending'].map((one) => languageNamed(one).id), ['python', 'cpp', 'rust', 'cuda', 'python']);
+  assert.deepEqual(['a.py', 'b.cpp', 'c.rs', 'd.go', 'no ending'].map((one) => languageNamed(one).id), ['python', 'cpp', 'rust', 'go', 'python']);
   assert.deepEqual(['python', 'c++', 'C', 'rs', 'cobol', 'constructor'].map(endingFor), ['py', 'cpp', 'c', 'rs', null, null]);
 });
 
@@ -80,7 +80,7 @@ test('what Mythwright asks first is asked, and a no runs nothing', async () => {
   const sent: string[][] = [];
   let answer = true;
   programs.runner = { ready: () => Promise.resolve(true), ask: () => Promise.resolve(answer), send: ({ allow }) => (sent.push([...allow]), Promise.resolve(allow.includes('gpu') ? { run: { outcome: came() } } : { asks: 'gpu', said: 'It runs on the GPU.' })) };
-  assert.ok(await programs.run({ id: 'f', name: 'f.cu' }, 'x'));
+  assert.ok(await programs.run({ id: 'f', name: 'f.c' }, 'x'));
   assert.deepEqual(sent, [[], ['gpu']]);
   answer = false;
   assert.equal(await programs.run({ id: 'f', name: 'f.cu' }, 'x'), null);
@@ -104,8 +104,9 @@ test('an agent’s lesson may begin with a program', () => {
   assert.deepEqual(lessonOf('# Sums\nWords.\n```python start\nprint(1)\n```\n', 'x').files, [{ kind: 'program', name: 'program.py', text: 'print(1)' }]);
 });
 
-const STAND = { as: 'cpp', says: 'on something else', before: '#define fast\n', swap: [['go<<<(\\d+)>>>\\(', 'go($1, ']] as [string, string][] };
+const STAND = { language: { id: 'cuda', name: 'CUDA', colours: 'cpp' }, as: 'cpp', says: 'on something else', before: '#define fast\n', swap: [['go<<<(\\d+)>>>\\(', 'go($1, ']] as [string, string][] };
 test('a language whose tool is not here is run by its stand-in, which says so', async () => {
+  standsOf({ cu: STAND });
   const programs = new Programs(() => {}, () => () => {});
   programs.enter(store(new Map([['moonforge.programs', 'yes']])));
   programs.stands = { cu: STAND };
@@ -123,7 +124,19 @@ test('a language whose tool is not here is run by its stand-in, which says so', 
 });
 
 test('a stand-in that is not whole is left out', () => {
-  assert.deepEqual(Object.keys(standsOf({ cu: STAND, xx: STAND, rs: { ...STAND, as: 'xx' }, c: { ...STAND, swap: [['a']] }, go: null })), ['cu']);
+  assert.deepEqual(Object.keys(standsOf({ cu: STAND, xx: { ...STAND, language: undefined }, rs: { ...STAND, as: 'xx' }, c: { ...STAND, swap: [['a']] }, go: null })), ['cu']);
   assert.deepEqual(standsOf(undefined), {});
   assert.equal(stoodIn('a', 'b.cu', { ...STAND, swap: [] }).split('\n').at(-1), 'a');
+});
+
+test('a program that says its steps is gone through from the first, and the line and the values of each are there', () => {
+  const { drawings, words } = readOutput('@step 2 {"%a": 1} it adds\n@step 3 {"%a": 1, "%b": 2.5}\n@step x {}\nend');
+  assert.equal(words, '@step x {}\nend');
+  const [steps] = drawings;
+  assert.deepEqual(steps?.kind === 'steps' && steps.frames, [{ line: 2, says: 'it adds', values: { '%a': '1' } }, { line: 3, says: '', values: { '%a': '1', '%b': '2.5' } }]);
+  assert.equal(stepsOf(drawings), 1);
+});
+
+test('a stand-in may take the program as words it reads, and then nothing is put between them', () => {
+  assert.equal(stoodIn('x', 'a.ll', { as: 'py', says: 's', swap: [], before: "S = r'''", after: "'''\ngo(S)" }), "S = r'''\nx\n'''\ngo(S)");
 });

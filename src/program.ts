@@ -1,7 +1,7 @@
 // A program in an ordinary language, as a file of a project: which language its name says, how its answer is looked at, and how what it
-// prints is read. Most of what it prints is words. A line that begins with one of five marks is drawn instead: `@line` and `@dot` put a
+// prints is read. Most of what it prints is words. A line that begins with one of these marks is drawn instead: `@line` and `@dot` put a
 // point in a chart, `@bars` and `@grid` are one picture of a row or a table of numbers, and several of one name are gone through like the
-// steps of a run. `@ok` and `@no` say how a check went. Any language can print them, so nothing has to be brought in. Pure.
+// steps of a run. `@step` is a line of the program and the values after it. `@ok` and `@no` say how a check went. Any language can print them, so nothing has to be brought in. Pure.
 
 import type { Answer, ProgramLab } from './labs.ts';
 
@@ -9,7 +9,7 @@ export interface Language {
   /** What whoever runs it knows it by. */
   id: string;
   name: string;
-  /** What the kit colours it as. */
+  /** What the kit colours it as, or the app itself where `colours.ts` knows it. */
   colours: string;
 }
 const C = { id: 'c', name: 'C', colours: 'c' };
@@ -21,8 +21,9 @@ export const LANGUAGES: Readonly<Record<string, Language>> = {
   cpp: { id: 'cpp', name: 'C++', colours: 'cpp' },
   rs: { id: 'rust', name: 'Rust', colours: 'rust' },
   go: { id: 'go', name: 'Go', colours: 'go' },
-  cu: { id: 'cuda', name: 'CUDA', colours: 'cpp' },
 };
+/** A language a course brings, by the ending of its files. One that is here already stays as it is. */
+export const speak = (ending: string, language: Language): void => void ((LANGUAGES as Record<string, Language>)[ending] ??= language);
 export const endingOf = (name: string): string => /\.([a-z]+)$/.exec(name.toLowerCase())?.[1] ?? '';
 export const languageNamed = (name: string): Language => LANGUAGES[endingOf(name)] ?? LANGUAGES['py']!;
 /** The ending of a language named at the head of a block: `python`, `py` or `c++`. */
@@ -58,9 +59,14 @@ export interface Stand {
   says: string;
   swap: (readonly [string, string])[];
   before: string;
+  /** What follows the program. Then it stands between the two as words that are read, and not as code of that language. */
+  after?: string;
 }
 /** The program as its stand-in takes it. The lines keep their numbers in what a compiler says of them. */
-export const stoodIn = (code: string, name: string, { swap, before }: Stand): string => `${before.trimEnd()}\n#line 1 "${name}"\n${swap.reduce((now, [find, put]) => now.replace(new RegExp(find, 'gm'), put), code)}`;
+export function stoodIn(code: string, name: string, { swap, before, after }: Stand): string {
+  const swapped = swap.reduce((now, [find, put]) => now.replace(new RegExp(find, 'gm'), put), code);
+  return after === undefined ? `${before.trimEnd()}\n#line 1 "${name}"\n${swapped}` : `${before.trimEnd()}\n${swapped}\n${after}`;
+}
 
 export interface Chart {
   kind: 'chart';
@@ -74,7 +80,13 @@ export interface Frames {
   name: string;
   frames: { rows: number[][]; marked: number[] }[];
 }
-export type Drawing = Chart | Frames;
+/** What a program stands at, step by step: the line that was done, and every value there was after it. */
+export interface Steps {
+  kind: 'steps';
+  name: string;
+  frames: { line: number; says: string; values: Readonly<Record<string, string>> }[];
+}
+export type Drawing = Chart | Frames | Steps;
 export interface Case {
   ok: boolean;
   says: string;
@@ -96,7 +108,7 @@ export function readOutput(output: string): Read {
   const cases: Case[] = [];
   const drawings = new Map<string, Drawing>();
   for (const line of output.split('\n')) {
-    const [, mark, rest = ''] = /^@(ok|no|line|dot|bars|grid)\b[ \t]*(.*)$/.exec(line) ?? [];
+    const [, mark, rest = ''] = /^@(ok|no|line|dot|bars|grid|step)\b[ \t]*(.*)$/.exec(line) ?? [];
     if (mark === 'ok' || mark === 'no') {
       cases.push({ ok: mark === 'ok', says: rest.trim() });
       continue;
@@ -128,9 +140,25 @@ export function readOutput(output: string): Read {
       if (said && Array.isArray(rows) && rows.length > 0 && rows.length <= LARGEST && rows.every(isRow)) {
         const key = `${mark} ${said[1]}`;
         const had = drawings.get(key);
-        const all: Frames = had && had.kind !== 'chart' ? had : { kind: mark, name: said[1]!, frames: [] };
+        const all: Frames = had && (had.kind === 'bars' || had.kind === 'grid') ? had : { kind: mark, name: said[1]!, frames: [] };
         drawings.set(key, all);
         if (all.frames.length < MOST_FRAMES) all.frames.push({ rows, marked: (said[3] ?? '').split(/\s+/).filter(Boolean).map(Number) });
+        continue;
+      }
+    }
+    if (mark === 'step') {
+      const said = /^(\d+)\s+(\{.*\})\s*(.*)$/.exec(rest);
+      let values: unknown = null;
+      try {
+        values = JSON.parse(said?.[2] ?? '');
+      } catch {
+        /* it is words after all */
+      }
+      if (said && values && typeof values === 'object') {
+        const had = drawings.get('steps');
+        const all: Steps = had?.kind === 'steps' ? had : { kind: 'steps', name: 'steps', frames: [] };
+        drawings.set('steps', all);
+        if (all.frames.length < MOST_FRAMES) all.frames.push({ line: Number(said[1]), says: said[3]!, values: Object.fromEntries(Object.entries(values).map(([name, one]) => [name, String(one)])) });
         continue;
       }
     }

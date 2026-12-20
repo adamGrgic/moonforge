@@ -1,0 +1,6 @@
+{
+  "language": { "id": "llvm-ir", "name": "LLVM", "colours": "ir" },
+  "as": "py",
+  "says": "step by step, by a small interpreter of Moonforge’s",
+  "swap": [["'''", "' ' '"]]
+}

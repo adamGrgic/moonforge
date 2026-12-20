@@ -1,10 +1,11 @@
 // A program and what came of it: its code with Run over it, and what it printed, with its charts and pictures drawn.
 
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
-import { CellGrid, CodeView, Plot, TransportBar, useHeard } from '../../moonglass/src/preact/index.ts';
+import { CellGrid, CodeView, FigureTable, Plot, TransportBar, useHeard } from '../../moonglass/src/preact/index.ts';
 import type { Bench } from './bench.ts';
 import { Pointed } from './panels.tsx';
-import type { Drawing, Frames } from './program.ts';
+import type { Drawing, Frames, Steps } from './program.ts';
+import { languageOf } from './colours.ts';
 import { languageNamed, linesOf, stepsOf } from './program.ts';
 import type { Ran } from './programs.ts';
 
@@ -23,12 +24,12 @@ const failed = ({ came, refused, busy }: Ran): boolean => !busy && (refused !== 
 
 export function ProgramCode({ app, bench }: { app: MoonGlass; bench: Bench }) {
   useHeard(bench.listen);
-  const { source, pointed, code } = bench;
+  const { source, pointed, code, stepped } = bench;
   if (!source) return <p class="mf-none">This project has no program. Add a file under Projects, with +.</p>;
   const ran = bench.programs.of(source.id);
   const { name, colours } = languageNamed(source.name);
   return (
-    <div class="mf-code">
+    <div class="mf-code" data-mf-lang={languageOf(colours) ?? undefined}>
       <div class="mf-run">
         <div class="mf-go">
           <button type="button" class="mg-control mg-button" disabled={ran.busy} onClick={() => app.run('program.run')}>
@@ -41,7 +42,7 @@ export function ProgramCode({ app, bench }: { app: MoonGlass; bench: Bench }) {
         </div>
         <Pointed bench={bench} in="program" />
       </div>
-      <CodeView key={source.id} look="page" lang={colours} label={source.name} editable text={bench.codeOf(source.id)} onChange={(text) => bench.write(source.id, text)} marks={pointed && code?.id === source.id ? [{ ...pointed, tone: 2 }] : []} />
+      <CodeView key={source.id} look="page" lang={colours} label={source.name} editable text={bench.codeOf(source.id)} onChange={(text) => bench.write(source.id, text)} marks={[...(pointed && code?.id === source.id ? [{ ...pointed, tone: 2 }] : []), ...(stepped ? [{ line: stepped.line, says: stepped.says || 'Done last' }] : [])]} />
     </div>
   );
 }
@@ -74,6 +75,31 @@ function Grid({ name, frame }: { name: string; frame: Frames['frames'][number] }
   return <CellGrid label={name} rows={rows.length} columns={wide} size={[4, 30]} cell={(row, column) => (rows[row]?.[column] === undefined ? null : { value: rows[row]![column]!, says: said(rows[row]![column]!) })} />;
 }
 
+/** Every value there is at a step, those that this step made or changed in their own colour. */
+function Values({ one, at }: { one: Steps; at: number }) {
+  const [now, before] = [one.frames[at]!, one.frames[at - 1]?.values ?? {}];
+  const names = Object.keys(now.values);
+  return (
+    <figure class="mf-figure mf-values">
+      <figcaption>
+        Line {now.line}
+        {now.says && `: ${now.says}`}
+      </figcaption>
+      {names.length > 0 && (
+        <FigureTable
+          label="The values after this step"
+          rowsAs="middle"
+          columns={[
+            { key: 'name', name: 'Value', said: (value) => <code>{String(value)}</code> },
+            { key: 'now', name: 'Now', numeric: true, said: (value, row) => <span class={row.fresh ? 'mf-value is-new' : 'mf-value'}>{String(value)}</span> },
+          ]}
+          rows={names.map((name) => ({ name, now: now.values[name]!, fresh: before[name] !== now.values[name] }))}
+        />
+      )}
+    </figure>
+  );
+}
+
 function Draw({ one, at }: { one: Drawing; at: number }) {
   if (one.kind === 'chart') {
     if (one.dots)
@@ -88,6 +114,7 @@ function Draw({ one, at }: { one: Drawing; at: number }) {
       </div>
     );
   }
+  if (one.kind === 'steps') return <Values one={one} at={Math.min(at, one.frames.length - 1)} />;
   const frame = one.frames[Math.min(at, one.frames.length - 1)]!;
   return (
     <figure class="mf-figure">

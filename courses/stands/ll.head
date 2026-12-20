@@ -1,0 +1,436 @@
+# A small interpreter of LLVM's language, for lessons: whole numbers, numbers with a point, blocks, phi, memory, arrays, calls and printf.
+# It looks at the program as a whole first, then runs main, or each line of the form "; run name(1, 2)", and says every step of the first.
+import json
+import re
+import struct
+import sys
+
+STEPS = 400
+MOST = 3_000_000
+NAME = r'[%@][\w.$-]+'
+
+
+def stop(line, says):
+    sys.stdout.flush()
+    print(f'line {line}: {says}' if line else says, file=sys.stderr)
+    sys.exit(1)
+
+
+def parts(text):
+    """Cut at the commas that stand outside of brackets and quotes."""
+    out, deep, now, quoted = [], 0, '', False
+    for one in text:
+        if one == '"':
+            quoted = not quoted
+        if not quoted:
+            deep += (one in '([{') - (one in ')]}')
+            if one == ',' and deep == 0:
+                out.append(now.strip())
+                now = ''
+                continue
+        now += one
+    return out + [now.strip()] if now.strip() else out
+
+
+def typed(text, line):
+    """A type at the beginning of some words, and the rest: `[3 x i32] %a` is the array, and `%a`."""
+    text = text.strip()
+    if text.startswith('['):
+        deep = 0
+        for at, one in enumerate(text):
+            deep += (one == '[') - (one == ']')
+            if deep == 0:
+                return re.sub(r'\s+', ' ', text[:at + 1]), text[at + 1:].strip()
+    said = re.match(r'(i\d+|float|double|ptr|void)\b', text)
+    if not said:
+        stop(line, f'there should be a type before "{text[:30]}", such as i32')
+    rest = re.sub(r'^(noundef|signext|zeroext|nocapture|readonly)\s+', '', text[said.end():].strip())
+    return said.group(1), rest
+
+
+def array(type):
+    said = re.match(r'\[(\d+) x (.+)\]$', type)
+    return (int(said.group(1)), said.group(2)) if said else None
+
+
+def size(type):
+    if array(type):
+        return array(type)[0] * size(array(type)[1])
+    if type[0] == 'i':
+        return max(1, (int(type[1:]) + 7) // 8)
+    return {'float': 4, 'double': 8, 'ptr': 8}[type]
+
+
+def fit(type, value):
+    """A whole number in so many bits, with its sign."""
+    if type[0] != 'i':
+        return struct.unpack('f', struct.pack('f', value))[0] if type == 'float' else value
+    bits = int(type[1:])
+    value &= (1 << bits) - 1
+    return value - (1 << bits) if bits > 1 and value >> bits - 1 else value
+
+
+class Function:
+    def __init__(self, name, gives, takes, line):
+        self.name, self.gives, self.takes, self.line = name, gives, takes, line
+        self.blocks = {}
+
+
+def read(source):
+    functions, kept, runs, now, block = {}, [], [], None, None
+    for number, whole in enumerate(source.split('\n')):
+        said = re.match(r'\s*;\s*run\s+@?([\w.]+)\((.*)\)\s*$', whole)
+        if said:
+            runs.append((number, said.group(1), parts(said.group(2))))
+        line = re.sub(r';.*$', '', whole) if '"' not in whole else re.sub(r';[^"]*$', '', whole)
+        line = line.strip()
+        if not line or line.startswith(('declare', 'target', 'source_filename', 'attributes', '!')):
+            continue
+        if line.startswith('define'):
+            said = re.match(r'define\s+(?:\w+\s+)*?(i\d+|float|double|ptr|void)\s+@([\w.]+)\((.*?)\)[^{]*\{$', line)
+            if not said:
+                stop(number, 'a function is written as: define i32 @name(i32 %a) {')
+            takes = [typed(one, number) for one in parts(said.group(3))]
+            now = functions[said.group(2)] = Function(said.group(2), said.group(1), takes, number)
+            block = None
+        elif line == '}' and now:
+            now = None
+        elif now:
+            said = re.match(r'([\w.$-]+):$', line)
+            if said:
+                block = said.group(1)
+                if block in now.blocks:
+                    stop(number, f'there is a block called {block} already')
+                now.blocks[block] = []
+            else:
+                if block is None:
+                    block = 'entry'
+                    now.blocks[block] = []
+                made = re.match(r'(%[\w.$-]+)\s*=\s*(.*)$', line)
+                now.blocks[block].append((number, made.group(1) if made else None, made.group(2) if made else line))
+        elif line.startswith('@'):
+            said = re.match(r'(@[\w.]+)\s*=\s*(?:\w+\s+)*?(?:global|constant)\s+(.*?)(?:,\s*align \d+)?$', line)
+            if not said:
+                stop(number, 'what is there for the whole run is written as: @name = global i32 0')
+            kept.append((number, said.group(1), *typed(said.group(2), number)))
+        else:
+            stop(number, f'"{line[:40]}" stands outside of any function')
+    if now:
+        stop(now.line, f'@{now.name} is never closed with a }}')
+    return functions, kept, runs
+
+
+ENDS = ('ret', 'br', 'unreachable')
+
+
+def look(function):
+    """What can be said to be wrong without running it."""
+    made = {name: function.line for _, name in function.takes}
+    for lines in function.blocks.values():
+        for number, name, _ in lines:
+            if name and name in made:
+                stop(number, f'{name} is given a value a second time (first on line {made[name]}). Each name is given one once: take a new name')
+            if name:
+                made[name] = number
+    for block, lines in function.blocks.items():
+        if not lines or lines[-1][2].split()[0] not in ENDS:
+            stop(lines[-1][0] if lines else function.line, f'the block {block} does not end with br or ret')
+        for at, (number, _, does) in enumerate(lines):
+            if does.split()[0] in ENDS and at < len(lines) - 1:
+                stop(lines[at + 1][0], f'nothing comes here: the block {block} ended on line {number}')
+            if does.startswith('phi') and at and not lines[at - 1][2].startswith('phi'):
+                stop(number, 'a phi stands at the very beginning of its block')
+            for label in re.findall(r'label %([\w.$-]+)', does):
+                if label not in function.blocks:
+                    stop(number, f'there is no block called {label}')
+            words = re.sub(r'label %[\w.$-]+|, %[\w.$-]+ \]', '', does) if does.startswith(('br', 'phi')) else does
+            for name in re.findall(r'%[\w.$-]+', words):
+                if name not in made:
+                    stop(number, f'{name} is never given a value')
+
+
+class Machine:
+    def __init__(self, functions, kept):
+        self.functions = functions
+        self.memory = bytearray(1 << 20)
+        self.top, self.regions, self.names = 16, [], {}
+        self.told, self.done, self.trace = 0, 0, True
+        for number, name, type, value in kept:
+            self.names[name] = self.room(type, name)
+            self.fill(self.names[name], type, value, number)
+
+    def room(self, type, name):
+        at = self.top = (self.top + 7) // 8 * 8
+        self.top += max(1, size(type))
+        if self.top > len(self.memory):
+            stop(0, 'It has used up all its memory.')
+        self.regions.append((at, self.top, type, name))
+        return at
+
+    def fill(self, at, type, value, number):
+        if value.startswith('c"'):
+            text = re.sub(rb'\\([0-9A-Fa-f]{2})', lambda said: bytes([int(said.group(1), 16)]), value[2:-1].encode())
+            if len(text) != size(type):
+                stop(number, f'the words are {len(text)} bytes long, and the type says {size(type)}')
+            self.memory[at:at + len(text)] = text
+        elif value == 'zeroinitializer':
+            pass
+        elif array(type):
+            count, inner = array(type)
+            each = parts(value.strip()[1:-1])
+            if len(each) != count:
+                stop(number, f'the type says {count} numbers, and there are {len(each)}')
+            for k, one in enumerate(each):
+                self.fill(at + k * size(inner), *typed(one, number), number)
+        else:
+            self.put(at, type, float(value) if type in ('float', 'double') else int(value), number)
+
+    def within(self, at, length, number, what):
+        for begin, end, type, name in self.regions:
+            if begin <= at and at + length <= end:
+                return
+        near = next((name for begin, end, _, name in reversed(self.regions) if begin - 64 <= at < end + 64), None)
+        stop(number, f'it {what} outside of its memory' + (f', just beside {near}' if near else ''))
+
+    def put(self, at, type, value, number):
+        self.within(at, size(type), number, 'writes')
+        self.memory[at:at + size(type)] = struct.pack({'float': '<f', 'double': '<d'}[type], value) if type in ('float', 'double') else (value & (1 << 8 * size(type)) - 1).to_bytes(size(type), 'little')
+
+    def get(self, at, type, number=None):
+        if number is not None:
+            self.within(at, size(type), number, 'reads')
+        raw = bytes(self.memory[at:at + size(type)])
+        return struct.unpack({'float': '<f', 'double': '<d'}[type], raw)[0] if type in ('float', 'double') else fit(type, int.from_bytes(raw, 'little'))
+
+    def shown(self, type, value):
+        if type != 'ptr':
+            return f'{value:g}' if isinstance(value, float) else str(value)
+        for begin, end, kind, _ in self.regions:
+            if begin <= value < end:
+                inner = array(kind)
+                if inner and value == begin:
+                    if inner[1] == 'i8':
+                        return '→ ' + json.dumps(bytes(self.memory[begin:end]).split(b'\0')[0].decode(errors='replace'))
+                    return '→ ' + ', '.join(self.shown(inner[1], self.get(begin + k * size(inner[1]), inner[1])) for k in range(min(inner[0], 12)))
+                kind = inner[1] if inner else kind
+                return '→ ' + (self.shown(kind, self.get(value, kind)) if kind != 'ptr' else 'an address')
+        return 'an address'
+
+    def call(self, name, given, number=0, deep=0):
+        if name == 'printf':
+            return self.printf(given)
+        function = self.functions.get(name)
+        if not function:
+            stop(number, f'there is no function called @{name}')
+        if len(given) != len(function.takes):
+            stop(number, f'@{name} takes {len(function.takes)}, and is given {len(given)}')
+        if deep > 200:
+            stop(number, f'@{name} calls itself without end')
+        frame = {name: (type, fit(type, value)) for (type, name), (_, value) in zip(function.takes, given)}
+        top, regions = self.top, len(self.regions)
+        block, came = next(iter(function.blocks)), None
+        while True:
+            phis = []
+            for number, name_, does in function.blocks[block]:
+                if does.startswith('phi') and came is not None:
+                    phis.append((number, name_, *self.phi(does, came, frame, number)))
+            for number, name_, type, value in phis:
+                frame[name_] = (type, value)
+                self.step(number, frame, function, deep, f'came from {came}')
+            for number, name_, does in function.blocks[block]:
+                word = does.split()[0]
+                if word == 'phi':
+                    continue
+                self.done += 1
+                if self.done > MOST:
+                    stop(number, 'it went on for three million steps. Is there a loop that never ends?')
+                if word == 'ret':
+                    type, value = typed(does[3:], number) if does[3:].strip() != 'void' else ('void', '')
+                    if type != function.gives:
+                        stop(number, f'@{function.name} gives {function.gives}, and this is {type}')
+                    back = None if type == 'void' else self.value(type, value, frame, number)
+                    self.step(number, frame, function, deep, f'gives back {self.shown(type, back)}' if type != 'void' else 'ends')
+                    self.top = top
+                    del self.regions[regions:]
+                    return type, back
+                if word == 'br':
+                    labels = re.findall(r'label %([\w.$-]+)', does)
+                    if len(labels) == 2:
+                        type, value = typed(parts(does[2:])[0], number)
+                        yes = self.value(type, value, frame, number)
+                        self.step(number, frame, function, deep, f'{value} is {yes}, so on to {labels[0] if yes else labels[1]}')
+                        came, block = block, labels[0] if yes else labels[1]
+                    else:
+                        self.step(number, frame, function, deep, f'on to {labels[0]}')
+                        came, block = block, labels[0]
+                    break
+                if word == 'unreachable':
+                    stop(number, 'it came where nobody was ever to come')
+                got = self.does(word, does, frame, number, deep, name_)
+                if name_:
+                    if got is None or got[0] == 'void':
+                        stop(number, f'"{word}" gives nothing that {name_} could be')
+                    frame[name_] = got
+                self.step(number, frame, function, deep, f'in @{function.name}, {deep} calls deep' if deep else '')
+
+    def phi(self, does, came, frame, number):
+        type, rest = typed(does[3:], number)
+        for value, label in re.findall(r'\[\s*(.+?)\s*,\s*%([\w.$-]+)\s*\]', rest):
+            if label == came:
+                return type, self.value(type, value, frame, number)
+        stop(number, f'it came from {came}, and the phi says nothing of that block')
+
+    def value(self, type, text, frame, number):
+        if text.startswith('%'):
+            if text not in frame:
+                stop(number, f'{text} has no value yet when it comes here')
+            had, value = frame[text]
+            if had != type:
+                stop(number, f'{text} is {had}, and here it is said to be {type}')
+            return value
+        if text.startswith('@'):
+            if text not in self.names:
+                stop(number, f'there is no {text}')
+            return self.names[text]
+        if text in ('true', 'false'):
+            return int(text == 'true')
+        if text in ('null', 'undef', 'poison'):
+            return 0.0 if type in ('float', 'double') else 0
+        try:
+            if type in ('float', 'double'):
+                return fit(type, float(text))
+            return fit(type, int(text))
+        except ValueError:
+            stop(number, f'"{text}" is no value of the type {type}')
+
+    def does(self, word, does, frame, number, deep, into):
+        rest = re.sub(r'^\w+\s+((nsw|nuw|exact|fast|nnan|contract)\s+)*', '', does)
+        each = parts(rest)
+        if word in WHOLE or word in POINT:
+            type, first = typed(each[0], number)
+            if (type[0] == 'i') != (word in WHOLE):
+                stop(number, f'{word} is for {"whole numbers" if word in WHOLE else "numbers with a point"}, and this is {type}')
+            if len(each) != 2:
+                stop(number, f'{word} takes two values of one type: {word} {type} %a, %b')
+            a, b = self.value(type, first, frame, number), self.value(type, each[1], frame, number)
+            if word in ('sdiv', 'srem', 'udiv', 'urem') and b == 0:
+                stop(number, 'it divides by 0')
+            if word[0] == 'u' or word == 'lshr':
+                a, b = a & (1 << int(type[1:])) - 1, b & (1 << int(type[1:])) - 1
+            return type, fit(type, (WHOLE.get(word) or POINT[word])(a, b))
+        if word in ('icmp', 'fcmp'):
+            how, rest = rest.split(None, 1)
+            type, first = typed(parts(rest)[0], number)
+            a, b = self.value(type, first, frame, number), self.value(type, parts(rest)[1], frame, number)
+            if how[0] == 'u' and word == 'icmp' and type != 'ptr':
+                a, b = a & (1 << int(type[1:])) - 1, b & (1 << int(type[1:])) - 1
+            if how not in COMPARE:
+                stop(number, f'"{how}" is no way to compare: eq, ne, slt, sle, sgt or sge')
+            return 'i1', int(COMPARE[how](a, b))
+        if word == 'select':
+            _, bit = typed(each[0], number)
+            type, a = typed(each[1], number)
+            _, b = typed(each[2], number)
+            return type, self.value(type, a if self.value('i1', bit, frame, number) else b, frame, number)
+        if word in ('zext', 'sext', 'trunc', 'sitofp', 'uitofp', 'fptosi', 'fptoui', 'fpext', 'fptrunc'):
+            first, to = rest.rsplit(' to ', 1)
+            type, text = typed(first, number)
+            value = self.value(type, text, frame, number)
+            if word in ('zext', 'uitofp'):
+                value &= (1 << int(type[1:])) - 1
+            to = to.strip()
+            return to, fit(to, float(value) if to in ('float', 'double') else int(value))
+        if word == 'fneg':
+            type, text = typed(each[0], number)
+            return type, -self.value(type, text, frame, number)
+        if word == 'alloca':
+            return 'ptr', self.room(typed(each[0], number)[0], into)
+        if word == 'load':
+            type = typed(each[0], number)[0]
+            return type, self.get(self.value('ptr', typed(each[1], number)[1], frame, number), type, number)
+        if word == 'store':
+            type, text = typed(each[0], number)
+            self.put(self.value('ptr', typed(each[1], number)[1], frame, number), type, self.value(type, text, frame, number), number)
+            return None
+        if word == 'getelementptr':
+            rest = re.sub(r'^inbounds\s+', '', rest)
+            each = parts(rest)
+            type = typed(each[0], number)[0]
+            at = self.value('ptr', typed(each[1], number)[1], frame, number)
+            for k, one in enumerate(each[2:]):
+                kind, text = typed(one, number)
+                if k:
+                    if not array(type):
+                        stop(number, f'{type} has nothing inside to go to')
+                    type = array(type)[1]
+                at += self.value(kind, text, frame, number) * size(type)
+            return 'ptr', at
+        if word == 'call':
+            said = re.match(r'call\s+(i\d+|float|double|ptr|void)\s*(?:\([^)]*\)\s*)?@([\w.]+)\((.*)\)$', does)
+            if not said:
+                stop(number, 'a call is written as: %x = call i32 @name(i32 %a)')
+            given = []
+            for one in parts(said.group(3)):
+                type, text = typed(one, number)
+                given.append((type, self.value(type, text, frame, number)))
+            got = self.call(said.group(2), given, number, deep + 1)
+            if got and got[0] != said.group(1):
+                stop(number, f'@{said.group(2)} gives {got[0]}, and not {said.group(1)}')
+            return got
+        stop(number, f'"{word}" is nothing this interpreter knows')
+
+    def printf(self, given):
+        text = bytes(self.memory[given[0][1]:]).split(b'\0')[0].decode()
+        rest = [bytes(self.memory[value:]).split(b'\0')[0].decode() if type == 'ptr' else value for type, value in given[1:]]
+        said = re.sub(r'%(l+)', '%', text) % tuple(rest)
+        sys.stdout.write(said)
+        return 'i32', len(said)
+
+    def step(self, number, frame, function, deep, says):
+        if not self.trace or self.told >= STEPS:
+            return
+        self.told += 1
+        print('@step', number, json.dumps({name: self.shown(*one) for name, one in frame.items()}, ensure_ascii=False), says)
+
+
+def div(a, b):
+    return int(a / b) if abs(a) < 1 << 50 else (abs(a) // abs(b)) * (1 if (a < 0) == (b < 0) else -1)
+
+
+WHOLE = {'add': lambda a, b: a + b, 'sub': lambda a, b: a - b, 'mul': lambda a, b: a * b, 'sdiv': div, 'udiv': lambda a, b: a // b,
+         'srem': lambda a, b: a - div(a, b) * b, 'urem': lambda a, b: a % b, 'shl': lambda a, b: a << b, 'lshr': lambda a, b: a >> b,
+         'ashr': lambda a, b: a >> b, 'and': lambda a, b: a & b, 'or': lambda a, b: a | b, 'xor': lambda a, b: a ^ b}
+POINT = {'fadd': lambda a, b: a + b, 'fsub': lambda a, b: a - b, 'fmul': lambda a, b: a * b, 'fdiv': lambda a, b: a / b if b else float('inf')}
+COMPARE = {}
+for _word, _how in {'eq': lambda a, b: a == b, 'ne': lambda a, b: a != b, 'lt': lambda a, b: a < b, 'le': lambda a, b: a <= b, 'gt': lambda a, b: a > b, 'ge': lambda a, b: a >= b}.items():
+    for _sign in ('', 's', 'u', 'o'):
+        COMPARE[_sign + _word] = _how
+
+
+def go(source):
+    functions, kept, runs = read(source)
+    for function in functions.values():
+        look(function)
+    if not runs and 'main' not in functions:
+        stop(0, 'There is nothing to run: write a function @main, or a line such as "; run add(2, 3)".')
+    for at, (number, name, given) in enumerate(runs or [(0, 'main', [])]):
+        machine = Machine(functions, kept)
+        machine.trace = at == 0
+        function = functions.get(name) or stop(number, f'there is no function called @{name}')
+        values = []
+        for (type, _), one in zip(function.takes, given):
+            if type == 'ptr':
+                numbers = [int(each) for each in re.findall(r'-?\d+', one)]
+                values.append((type, machine.room(f'[{len(numbers)} x i32]', one)))
+                for k, each in enumerate(numbers):
+                    machine.put(values[-1][1] + 4 * k, 'i32', each, number)
+            else:
+                values.append((type, machine.value(type, one, {}, number)))
+        if len(values) != len(given):
+            stop(number, f'@{name} takes {len(function.takes)}, and is given {len(given)}')
+        got = machine.call(name, values, number)
+        said = '' if got[0] == 'void' else machine.shown(*got)
+        print(f'{name}({", ".join(given)}) = {said}' if runs else f'main gives {said}')
+
+
+SOURCE = r'''

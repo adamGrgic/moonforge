@@ -370,6 +370,15 @@ export class Bench {
     return came;
   }
 
+  /** The line of the program that was done last at the step that is looked at, where it was gone through step by step. */
+  get stepped(): { line: number; says: string } | null {
+    const { source } = this;
+    const ran = source && this.programs.of(source.id);
+    if (!ran?.read || ran.busy || ran.code !== this.codeOf(source!.id)) return null;
+    const steps = ran.read.drawings.find((one) => one.kind === 'steps');
+    return steps?.kind === 'steps' ? (steps.frames[Math.min(this.programs.play.at, steps.frames.length - 1)] ?? null) : null;
+  }
+
   point(at: { line: number; says: string } | null): void {
     this.pointed = at;
     this.tell();

@@ -14,7 +14,8 @@
 //   ```done                        what is said once it is right
 //   ```python answer               an answer, which the check runs and the app is never given
 //
-// stands/<ending>.json and .head beside them say how a language whose own tool is not here is run by another (src/program.ts, Stand).
+// stands/<ending>.json and .head (and .foot) beside them say how a language whose own tool is not here is run by another, and what
+// language it is where the app does not know it (src/program.ts, Stand).
 
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -80,7 +81,7 @@ export function standsIn(folders) {
   for (const folder of folders.map((one) => join(one, 'stands')).filter((one) => existsSync(one)))
     for (const file of readdirSync(folder).filter((one) => one.endsWith('.json'))) {
       const ending = file.slice(0, -5);
-      found[ending] = { ...JSON.parse(readFileSync(join(folder, file), 'utf8')), before: readFileSync(join(folder, `${ending}.head`), 'utf8') };
+      found[ending] = { ...JSON.parse(readFileSync(join(folder, file), 'utf8')), before: readFileSync(join(folder, `${ending}.head`), 'utf8'), ...(existsSync(join(folder, `${ending}.foot`)) ? { after: readFileSync(join(folder, `${ending}.foot`), 'utf8') } : {}) };
     }
   return found;
 }
@@ -136,6 +137,7 @@ async function ran(file, code) {
 async function check(parts, only) {
   const { answerOf, joined, readOutput, ...more } = await import('../src/program.ts');
   stoodIn = more.stoodIn;
+  for (const [ending, { language }] of Object.entries(stands)) if (language) more.speak(ending, language);
   packed(parts);
   const all = parts.flatMap(({ part }) => part.lessons).filter((one) => !only || one.id.includes(only));
   const wrong = [];
@@ -158,7 +160,7 @@ async function check(parts, only) {
       const hopes = one.tests || one.expect;
       // Where the fault is the lesson, it may break as it begins.
       if (!hopes && first.exit !== 0) say(`does not run as it begins: ${first.errors.trim().split('\n').at(-1)}`);
-      if (first.output.split('\n').some((line) => /^@(line|dot|bars|grid)\b/.test(line) && readOutput(line).words)) say('prints a line for a picture that cannot be read');
+      if (first.output.split('\n').some((line) => /^@(line|dot|bars|grid|step)\b/.test(line) && readOutput(line).words)) say('prints a line for a picture that cannot be read');
       if (!hopes) continue;
       if (!one.answer) {
         say('has checks and no answer to hold them to');
