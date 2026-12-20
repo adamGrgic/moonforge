@@ -13,6 +13,8 @@
 //   ```expect                      or lines it has to print, in their order
 //   ```done                        what is said once it is right
 //   ```python answer               an answer, which the check runs and the app is never given
+//
+// stands/<ending>.json and .head beside them say how a language whose own tool is not here is run by another (src/program.ts, Stand).
 
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -72,6 +74,17 @@ export function partsIn(folders) {
   return files.map((file) => partOf(readFileSync(file, 'utf8'), file));
 }
 
+/** What stands in for a language, from the folders that say so. */
+export function standsIn(folders) {
+  const found = {};
+  for (const folder of folders.map((one) => join(one, 'stands')).filter((one) => existsSync(one)))
+    for (const file of readdirSync(folder).filter((one) => one.endsWith('.json'))) {
+      const ending = file.slice(0, -5);
+      found[ending] = { ...JSON.parse(readFileSync(join(folder, file), 'utf8')), before: readFileSync(join(folder, `${ending}.head`), 'utf8') };
+    }
+  return found;
+}
+
 function packed(parts) {
   const all = new Map();
   for (const { workspace, part } of parts) {
@@ -97,8 +110,15 @@ const started = ([program, ...args], cwd, seconds) =>
     child.on('close', (exit, signal) => done({ stage: 'run', output, errors, exit, ms: performance.now() - began, stopped: signal === 'SIGKILL' ? `It ran longer than ${seconds} seconds.` : null }));
   });
 
+let stands = {};
+let stoodIn;
+/** Where a card and its compiler are here, they run it; else its stand-in does. */
+if ((process.env.PATH ?? '').split(':').some((one) => existsSync(join(one, 'nvcc')))) RUN.cu = ['main.cu', ['nvcc', '-O2', '-o', 'main', 'main.cu'], ['./main']];
 async function ran(file, code) {
-  const how = RUN[/\.([a-z]+)$/.exec(file)?.[1]];
+  const ending = /\.([a-z]+)$/.exec(file)?.[1];
+  const stand = RUN[ending] ? null : stands[ending];
+  if (stand) return ran(`main.${stand.as}`, stoodIn(code, file, stand));
+  const how = RUN[ending];
   if (!how) return null;
   const folder = mkdtempSync(join(tmpdir(), 'course-'));
   try {
@@ -114,7 +134,8 @@ async function ran(file, code) {
 }
 
 async function check(parts, only) {
-  const { answerOf, joined, readOutput } = await import('../src/program.ts');
+  const { answerOf, joined, readOutput, ...more } = await import('../src/program.ts');
+  stoodIn = more.stoodIn;
   packed(parts);
   const all = parts.flatMap(({ part }) => part.lessons).filter((one) => !only || one.id.includes(only));
   const wrong = [];
@@ -162,10 +183,12 @@ if (process.argv[1]?.endsWith('courses.mjs')) {
   if (way === 'pack') {
     const [into, ...folders] = rest;
     mkdirSync(join(into, '..'), { recursive: true });
-    writeFileSync(into, JSON.stringify(packed(partsIn(folders))));
+    writeFileSync(into, JSON.stringify({ courses: packed(partsIn(folders)), stands: standsIn(folders) }));
   } else if (way === 'check') {
     const at = rest.indexOf('--only');
-    await check(partsIn(at < 0 ? rest : rest.slice(0, at)), at < 0 ? '' : rest[at + 1]);
+    const folders = at < 0 ? rest : rest.slice(0, at);
+    stands = standsIn(folders);
+    await check(partsIn(folders), at < 0 ? '' : rest[at + 1]);
   } else {
     console.error('courses.mjs pack <index.json> <folder…>, or courses.mjs check <folder…> [--only words]');
     process.exitCode = 2;

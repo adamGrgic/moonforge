@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { lessonOf } from './lessons.ts';
 import type { Came } from './program.ts';
-import { answerOf, endingFor, joined, languageNamed, linesOf, readOutput, stepsOf } from './program.ts';
+import { answerOf, endingFor, joined, languageNamed, linesOf, readOutput, stepsOf, stoodIn } from './program.ts';
+import { standsOf } from './course/packs.ts';
 import { Programs } from './programs.ts';
 
 const came = (more: Partial<Came> = {}): Came => ({ stage: 'run', output: '', errors: '', exit: 0, ms: 12, stopped: null, ...more });
@@ -60,7 +61,7 @@ test('whoever is here is asked once before anything is run, and what came of a f
   let yes = false;
   const programs = new Programs(() => {}, () => () => {});
   programs.enter(kept);
-  programs.runner = { ask: (what) => (asked.push(what), Promise.resolve(yes)), send: ({ language }) => Promise.resolve({ run: { outcome: came({ output: language }) } }) };
+  programs.runner = { ready: () => Promise.resolve(true), ask: (what) => (asked.push(what), Promise.resolve(yes)), send: ({ language }) => Promise.resolve({ run: { outcome: came({ output: language }) } }) };
   const file = { id: 'f', name: 'f.py' };
   assert.equal(await programs.run(file, '1'), null);
   yes = true;
@@ -78,7 +79,7 @@ test('what Mythwright asks first is asked, and a no runs nothing', async () => {
   programs.enter(kept);
   const sent: string[][] = [];
   let answer = true;
-  programs.runner = { ask: () => Promise.resolve(answer), send: ({ allow }) => (sent.push([...allow]), Promise.resolve(allow.includes('gpu') ? { run: { outcome: came() } } : { asks: 'gpu', said: 'It runs on the GPU.' })) };
+  programs.runner = { ready: () => Promise.resolve(true), ask: () => Promise.resolve(answer), send: ({ allow }) => (sent.push([...allow]), Promise.resolve(allow.includes('gpu') ? { run: { outcome: came() } } : { asks: 'gpu', said: 'It runs on the GPU.' })) };
   assert.ok(await programs.run({ id: 'f', name: 'f.cu' }, 'x'));
   assert.deepEqual(sent, [[], ['gpu']]);
   answer = false;
@@ -90,7 +91,7 @@ test('a run that another has overtaken says nothing', async () => {
   const programs = new Programs(() => {}, () => () => {});
   programs.enter(store(new Map([['moonforge.programs', 'yes']])));
   const waiting: (() => void)[] = [];
-  programs.runner = { ask: () => Promise.resolve(true), send: ({ code }) => new Promise((done) => waiting.push(() => done({ run: { outcome: came({ output: code }) } }))) };
+  programs.runner = { ready: () => Promise.resolve(true), ask: () => Promise.resolve(true), send: ({ code }) => new Promise((done) => waiting.push(() => done({ run: { outcome: came({ output: code }) } }))) };
   const both = [programs.run({ id: 'f', name: 'f.py' }, 'old'), programs.run({ id: 'f', name: 'f.py' }, 'new')];
   waiting[1]!();
   await both[1];
@@ -101,4 +102,28 @@ test('a run that another has overtaken says nothing', async () => {
 
 test('an agent’s lesson may begin with a program', () => {
   assert.deepEqual(lessonOf('# Sums\nWords.\n```python start\nprint(1)\n```\n', 'x').files, [{ kind: 'program', name: 'program.py', text: 'print(1)' }]);
+});
+
+const STAND = { as: 'cpp', says: 'on something else', before: '#define fast\n', swap: [['go<<<(\\d+)>>>\\(', 'go($1, ']] as [string, string][] };
+test('a language whose tool is not here is run by its stand-in, which says so', async () => {
+  const programs = new Programs(() => {}, () => () => {});
+  programs.enter(store(new Map([['moonforge.programs', 'yes']])));
+  programs.stands = { cu: STAND };
+  const sent: { code: string; language: string }[] = [];
+  let here = false;
+  programs.runner = { ready: () => Promise.resolve(here), ask: () => Promise.resolve(true), send: (said) => (sent.push(said), Promise.resolve({ run: { outcome: came() } })) };
+  const file = { id: 'f', name: 'f.cu' };
+  assert.equal((await programs.run(file, 'go<<<4>>>(x);'))?.stood, 'on something else');
+  assert.deepEqual([sent[0]?.language, sent[0]?.code], ['cpp', '#define fast\n#line 1 "f.cu"\ngo(4, x);']);
+  here = true;
+  assert.equal((await programs.run(file, 'go<<<4>>>(x);'))?.stood, undefined);
+  assert.deepEqual([sent[1]?.language, sent[1]?.code], ['cuda', 'go<<<4>>>(x);']);
+  await programs.run({ id: 'g', name: 'g.py' }, 'x');
+  assert.equal(sent[2]?.language, 'python');
+});
+
+test('a stand-in that is not whole is left out', () => {
+  assert.deepEqual(Object.keys(standsOf({ cu: STAND, xx: STAND, rs: { ...STAND, as: 'xx' }, c: { ...STAND, swap: [['a']] }, go: null })), ['cu']);
+  assert.deepEqual(standsOf(undefined), {});
+  assert.equal(stoodIn('a', 'b.cu', { ...STAND, swap: [] }).split('\n').at(-1), 'a');
 });

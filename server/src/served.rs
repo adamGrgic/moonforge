@@ -235,6 +235,7 @@ impl Server {
                 )?
             }
             ("POST", "/api/ask/invite") => self.agent.invite(project, &request.text())?,
+            ("GET", "/api/run") => self.agent.runs()?,
             ("POST", "/api/run") => self.agent.run(&body())?,
             ("POST", "/api/ask/leave") => self.agent.leave()?,
             ("POST", "/api/ask/say") => self.agent.say(project, &request.text())?,

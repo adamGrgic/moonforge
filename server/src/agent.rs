@@ -261,12 +261,8 @@ impl Agent {
         self.send(&way, "POST", &format!("/api/channels/{room}/messages"), &json!({ "body": text }))
     }
 
-    /// Runs a program somebody wrote, as Mythwright runs a page's code: what came of it, or what they are to be asked first (`asks`).
-    /// Nothing of it is kept as the page's own, so it is the person's, who typed it.
-    pub fn run(self: &Arc<Self>, said: &Value) -> Result<Value, Refused> {
-        let (Some(code), Some(language)) = (said["code"].as_str(), said["language"].as_str()) else {
-            return Err(Refused::new(Code::AskedWrongly, "That says no program, or not its language."));
-        };
+    /// The way to its Mythwright with programs run there: looked at before the first, and turned on.
+    fn able(self: &Arc<Self>) -> Result<Way, Refused> {
         let way = self.open()?;
         let mut runs = self.runs.lock().expect("runs lock");
         if !*runs {
@@ -285,6 +281,30 @@ impl Agent {
             *runs = true;
         }
         drop(runs);
+        Ok(way)
+    }
+
+    /// The languages whose own tool is on this machine, by their names.
+    pub fn runs(self: &Arc<Self>) -> Result<Value, Refused> {
+        let way = self.able()?;
+        let said = self.get(&way, "/api/code")?;
+        let ready: Vec<&Value> = said["runners"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|one| one["ready"] == true)
+            .flat_map(|one| one["languages"].as_array().into_iter().flatten())
+            .collect();
+        Ok(json!({ "ready": ready }))
+    }
+
+    /// Runs a program somebody wrote, as Mythwright runs a page's code: what came of it, or what they are to be asked first (`asks`).
+    /// Nothing of it is kept as the page's own, so it is the person's, who typed it.
+    pub fn run(self: &Arc<Self>, said: &Value) -> Result<Value, Refused> {
+        let (Some(code), Some(language)) = (said["code"].as_str(), said["language"].as_str()) else {
+            return Err(Refused::new(Code::AskedWrongly, "That says no program, or not its language."));
+        };
+        let way = self.able()?;
         let asked = json!({ "page": format!("file:{}:{PAGE}", self.id), "block": 0, "code": code, "language": language, "allow": said["allow"] });
         self.send(&way, "POST", "/api/code/run", &asked)
     }

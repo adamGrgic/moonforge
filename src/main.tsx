@@ -68,7 +68,7 @@ const kept = arrived.kept ?? sharedHere(keptStore());
 /** The one panel this window is of, where it is no whole one. */
 const SEE = seeing(info.panels);
 // Courses that came as data are there before any project is opened.
-const courses = arrived.how === 'in' ? await packs() : [];
+const { courses, stands } = arrived.how === 'in' ? await packs() : { courses: [], stands: {} };
 teach(courses);
 const places = new Places(kept, courses);
 const bench = new Bench(keptIn(kept, places.project.id), places.project.begins, { follows: SEE !== null });
@@ -588,7 +588,11 @@ const app: Template = {
     app.commands.add({ id: 'lab.next', name: 'Next lesson', run: () => go(1) });
     app.commands.add({ id: 'lab.back', name: 'Lesson before', run: () => go(-1) });
     app.commands.add({ id: 'lab.check', name: 'Check my answer', run: () => void check().catch((error: Error) => app.toasts.add(error.message, { kind: 'error' })) });
+    bench.programs.stands = stands;
+    let able: Promise<string[]> | null = null;
     bench.programs.runner = arrived.how === 'in' ? {
+      // Looked at anew each time the app is opened, so that what is installed meanwhile is used.
+      ready: async (language) => (await (able ??= call<{ ready: string[] }>('GET', '/run').then(({ ready }) => ready).catch((error) => ((able = null), Promise.reject(error as Error))))).includes(language),
       send: (said) => call('POST', '/run', said),
       ask: (what, says) => askSure({ title: what === 'first' ? 'Run programs on this computer?' : what === 'gpu' ? 'Let it use the graphics card?' : 'Run it with no wall?', says, does: 'Run it' }),
     } : null;

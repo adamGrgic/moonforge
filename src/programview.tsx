@@ -17,7 +17,7 @@ export function went({ came, refused, busy }: Ran): string {
   if (!came) return 'Not run yet.';
   if (came.stage === 'build') return 'It could not be built.';
   if (came.stopped) return `Stopped after ${time(came.ms)}.`;
-  return `${came.exit === 0 ? 'Ran' : 'It broke'} in ${time(came.ms)}${came.built_ms ? `, after ${time(came.built_ms)} of building` : ''}${came.gpu ? `, on ${came.gpu}` : ''}.`;
+  return `${came.exit === 0 ? 'Ran' : 'It broke'} in ${time(came.ms)}${came.built_ms ? `, after ${time(came.built_ms)} of building` : ''}${came.gpu ? `, on ${came.gpu}` : came.stood ? `, ${came.stood}` : ''}.`;
 }
 const failed = ({ came, refused, busy }: Ran): boolean => !busy && (refused !== null || (came !== null && (came.exit !== 0 || came.stopped !== null || came.stage === 'build')));
 

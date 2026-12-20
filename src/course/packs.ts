@@ -3,6 +3,7 @@
 // course can be added with no change to the app. What cannot be read is left out.
 
 import type { ProgramLab } from '../labs.ts';
+import type { Stand } from '../program.ts';
 import { LANGUAGES, endingOf } from '../program.ts';
 
 export interface Part {
@@ -36,5 +37,14 @@ export function packsOf(said: unknown): Pack[] {
   );
 }
 
+/** What stands in for a language whose own tool is not here, by the ending of its files. */
+export function standsOf(said: unknown): Record<string, Stand> {
+  const good = (one: Stand): boolean => words(one?.says) && typeof one.before === 'string' && one.as in LANGUAGES && Array.isArray(one.swap) && one.swap.every((pair) => Array.isArray(pair) && pair.length === 2 && pair.every((each) => typeof each === 'string'));
+  return Object.fromEntries(Object.entries((said ?? {}) as Record<string, Stand>).filter(([ending, one]) => ending in LANGUAGES && good(one)));
+}
+
 /** Those that came with the app; none where its page is alone. */
-export const packs = async (): Promise<Pack[]> => packsOf(await fetch('courses/index.json').then((one) => (one.ok ? one.json() : []), () => []).catch(() => []));
+export async function packs(): Promise<{ courses: Pack[]; stands: Record<string, Stand> }> {
+  const said = (await fetch('courses/index.json').then((one) => (one.ok ? one.json() : {}), () => ({})).catch(() => ({}))) as { courses?: unknown; stands?: unknown };
+  return { courses: packsOf(said.courses), stands: standsOf(said.stands) };
+}

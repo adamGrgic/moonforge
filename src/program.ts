@@ -46,7 +46,21 @@ export interface Came {
   /** More was printed than is kept. */
   cut?: boolean;
   gpu?: string | null;
+  /** What did it where its own language could not be run here, in words: `on the processor, which stands in for …`. */
+  stood?: string;
 }
+
+/** How a language whose own tool is not on this computer is run by another that is: a few words swapped, and what they stand for put
+ *  before it. It comes with the course that needs it. */
+export interface Stand {
+  /** The ending of the language that does it. */
+  as: string;
+  says: string;
+  swap: (readonly [string, string])[];
+  before: string;
+}
+/** The program as its stand-in takes it. The lines keep their numbers in what a compiler says of them. */
+export const stoodIn = (code: string, name: string, { swap, before }: Stand): string => `${before.trimEnd()}\n#line 1 "${name}"\n${swap.reduce((now, [find, put]) => now.replace(new RegExp(find, 'gm'), put), code)}`;
 
 export interface Chart {
   kind: 'chart';

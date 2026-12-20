@@ -3,8 +3,8 @@
 // file is kept with it.
 
 import type { TransportModel } from '../../moonglass/src/core/transport.ts';
-import type { Came, Read } from './program.ts';
-import { languageNamed, readOutput, stepsOf } from './program.ts';
+import type { Came, Read, Stand } from './program.ts';
+import { endingOf, LANGUAGES, languageNamed, readOutput, stepsOf, stoodIn } from './program.ts';
 import { Playhead } from './playhead.ts';
 import type { Shared } from './shared.ts';
 
@@ -20,6 +20,8 @@ export interface Ran {
 type Answered = { asks?: string; said?: string; run?: { outcome: Came } };
 export interface Runner {
   send: (said: { code: string; language: string; allow: string[] }) => Promise<Answered>;
+  /** Whether a language can be run here as it is. */
+  ready: (language: string) => Promise<boolean>;
   /** Asks whoever is here, in words, whether it may be done. */
   ask: (what: 'first' | string, said: string) => Promise<boolean>;
 }
@@ -34,6 +36,8 @@ export class Programs {
   private file = '';
   private runs = new Map<string, number>();
   runner: Runner | null = null;
+  /** What stands in for a language that cannot be run here, by its ending. */
+  stands: Readonly<Record<string, Stand>> = {};
   readonly play: Playhead;
   private readonly tell: () => void;
 
@@ -97,16 +101,21 @@ export class Programs {
     if (over()) return null;
     this.set(id, { ...before, busy: true, refused: null });
     const allow: string[] = [];
+    const own = languageNamed(name).id;
+    const stand = this.stands[endingOf(name)];
     try {
+      const stood = stand && !(await runner.ready(own)) ? stand : null;
+      const sent = { code: stood ? stoodIn(whole, name, stood) : whole, language: stood ? LANGUAGES[stood.as]!.id : own };
       for (;;) {
-        const said = await runner.send({ code: whole, language: languageNamed(name).id, allow });
+        const said = await runner.send({ ...sent, allow });
         if (said.asks && !allow.includes(said.asks)) {
           if (!(await runner.ask(said.asks, said.said ?? ''))) return refuse('It was not run.');
           allow.push(said.asks);
           continue;
         }
-        const came = said.run?.outcome;
-        if (!came) return refuse('Nothing came of it.');
+        const outcome = said.run?.outcome;
+        if (!outcome) return refuse('Nothing came of it.');
+        const came: Came = stood ? { ...outcome, stood: stood.says } : outcome;
         if (over()) return null;
         this.set(id, { busy: false, came, read: readOutput(came.output), code, refused: null });
         const line = JSON.stringify({ code, came });
