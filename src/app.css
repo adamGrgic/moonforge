@@ -279,6 +279,11 @@ html {
   background: none;
 }
 
+/* A tab and a line of a tree are pressed as a button is, and the pointer says so. One that is carried says that (the kit's own). */
+.mg-workbench :is(.mg-tab, .mg-outline-line) {
+  cursor: pointer;
+}
+
 /* Every other row a little lighter than the one over it, so that a long line is read across (moonglass-280). */
 .mg-workbench :is(.mg-figures, .mg-prose table) tbody tr:nth-child(even) td {
   background: color-mix(in srgb, var(--mg-text) 5%, transparent);
