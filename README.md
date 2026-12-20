@@ -25,7 +25,7 @@ any agent:
 ./moonforge stop
 ```
 
-**Workspaces and projects** are at the top right. A workspace is divided into projects, and each project has its own code, its
+**Workspaces and projects** are at the top left. A workspace is divided into projects, and each project has its own code, its
 own place in the labs and its own conversation.
 
 A project is a tree: folders, lessons, code, simulations and its conversation. Whatever the editor shows is something of it

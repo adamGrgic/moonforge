@@ -13,8 +13,8 @@
 //   panels.tsx what each panel draws             shader.ts  the live shader       skies.ts  what is behind it all
 // This file puts them together: the panels, every command with its key, the menus, and the look.
 
-import type { ComponentType } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { type ComponentChildren, type ComponentType, render } from 'preact';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { mountBackdrop } from '../../moonglass/src/backdrop/index.ts';
 import { activate, dock, group, groupOf, move, views as shownIn } from '../../moonglass/src/core/dock.ts';
 import { panel as controls } from '../../moonglass/src/core/immediate.ts';
@@ -107,7 +107,7 @@ const Sign = ({ of }: { of: string }) => (
   </svg>
 );
 
-/** Which workspace is open, at the top right, and the menu of them all. */
+/** Which workspace is open, first in the bar where the app's name would stand, and the menu of them all. */
 function Where({ places }: { places: Places }) {
   useHeard(places.listen);
   const { workspace, project } = places;
@@ -117,6 +117,21 @@ function Where({ places }: { places: Places }) {
       <WorkspaceSwitcher id={workspace.id} name={workspace.name} menu="places" letters={1} />
     </div>
   );
+}
+
+/** What stands at the right of the menus. It puts the workspace in the kit's place for the app's name, so that it comes first by the keys too. */
+function TopLine({ places, children }: { places: Places; children: ComponentChildren }) {
+  useLayoutEffect(() => {
+    const named = document.createElement('div');
+    named.className = 'mf-named';
+    document.querySelector('.tpl .mg-brand')!.append(named);
+    render(<Where places={places} />, named);
+    return () => {
+      render(null, named);
+      named.remove();
+    };
+  }, []);
+  return <div class="mf-top">{children}</div>;
 }
 
 /** The simulation that is open, in a frame of no origin: it runs, and reaches nothing of the app's. */
@@ -713,8 +728,8 @@ const app: Template = {
     app.dialogs.addSection('settings', { id: 'looks', title: 'Settings', body: () => <Settings app={app} bench={bench} sky={() => sky} onMotion={motion} onSky={choose} /> });
     if (!kept.lasting) say('What you write here is gone when the page is closed.');
     return {
-      bar: () => SEE ? <div class="mf-bar">{home(SEE).title}</div> : (
-        <div class="mf-bar">
+      bar: () => SEE ? <div class="mf-top">{home(SEE).title}</div> : (
+        <TopLine places={places}>
           <AskButton helper={helper} onOpen={() => app.run('ask.open')}>
             <Sign of="M2.5 3.5h11v7.5h-6l-3 2.5v-2.5h-2z" />
             Ask
@@ -725,8 +740,7 @@ const app: Template = {
           }}>
             <Sign of="M6.5 3.5h-4v10h10v-4M9 2.5h4.5v4.5M13.5 2.5l-6 6" />
           </button>
-          <Where places={places} />
-        </div>
+        </TopLine>
       ),
       menus: withWidgets([
         { name: 'Project', items: ['new.lesson', 'new.notebook', 'new.assembly', 'new.shader', 'new.recipe', 'new.program', 'new.folder', '-', 'component.rename', 'component.copy', 'component.remove', '-', 'project.new', 'project.rename', 'project.remove'] },

@@ -594,16 +594,31 @@ html {
   backdrop-filter: none;
 }
 
-/* Where one is stands at the top right, in the place of the search, which Ctrl+K and the Help menu still open. */
+/* Where one is stands first in the bar, where the app's name would, and stays in a narrow window. */
+.tpl .mg-brand:has(.mf-named) {
+  display: block;
+  min-width: 0;
+}
+
+/* Its tile, and not the room round it, stands where the name began. */
+.mf-named {
+  margin-left: calc(-6px * var(--mg-density));
+}
+
+.mg-brand:has(.mf-named) > :not(.mf-named) {
+  display: none;
+}
+
+/* Ctrl+K and the Help menu open the search. */
 .tpl .mg-topbar .mg-search {
   display: none;
 }
 
-.mf-bar {
+.mf-top {
   display: flex;
   flex: 1;
   align-items: center;
-  justify-content: space-between;
+  gap: 12px;
   min-width: 0;
 }
 
@@ -917,7 +932,7 @@ html {
   flex: none;
 }
 
-.mf-bar .mg-button {
+.mf-top .mg-button {
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -954,12 +969,8 @@ html[data-see~='graphic'] :is(.tpl-dock, .mg-workbench, .mg-group, .mg-group > .
   background: none;
 }
 
-.mf-bar > .mg-button + .mg-button {
+.mf-top > .mg-button + .mg-button {
   margin-left: -6px;
-}
-
-.mf-bar > .mf-places {
-  margin-left: auto;
 }
 
 /* A notebook: one column of words and code, what came of each piece close under it. */
