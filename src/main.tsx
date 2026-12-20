@@ -14,7 +14,7 @@
 // This file puts them together: the panels, every command with its key, the menus, and the look.
 
 import type { ComponentType } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { mountBackdrop } from '../../moonglass/src/backdrop/index.ts';
 import { activate, dock, group, groupOf, move, views as shownIn } from '../../moonglass/src/core/dock.ts';
 import { panel as controls } from '../../moonglass/src/core/immediate.ts';
@@ -25,14 +25,15 @@ import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import { transportCommands } from '../../moonglass/src/core/transport.ts';
 import type { Template } from '../../moonglass/src/templates/kit.tsx';
 import { mountTemplate } from '../../moonglass/src/templates/kit.tsx';
-import { askWords, tooltip, useHeard, WorkspaceSwitcher } from '../../moonglass/src/preact/index.ts';
+import { ViewBody } from '../../moonglass/src/preact/viewbody.tsx';
+import { askWords, ImmediateView, tooltip, useHeard, WorkspaceSwitcher } from '../../moonglass/src/preact/index.ts';
 import { GRAPHIC, openApart, seeing } from './apart.ts';
 import { Chat } from './ask/chat.tsx';
 import { AskButton } from './ask/button.tsx';
 import { Helper } from './ask/helper.ts';
 import { arrive, call } from './ask/link.ts';
 import { Bench } from './bench.ts';
-import { enterBig } from './big.tsx';
+import { Big, enterBig } from './big.tsx';
 import { answering } from './fit.ts';
 import { EnginePicture, RecipeCode, Steps, ThisStep } from './engine/panels.tsx';
 import { putIn } from './engine/recipe.ts';
@@ -125,6 +126,24 @@ function Simulation({ app, bench }: { app: MoonGlass; bench: Bench }) {
   ) : <p class="mf-none">That page could not be opened.</p>;
 }
 
+/** The shader's picture, which is drawn only where it is in sight, and its sliders with it on the whole screen. */
+function Drawn({ app, view }: { app: MoonGlass; view: Parameters<typeof ViewBody>[0]['view'] }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [shown, setShown] = useState(true);
+  useEffect(() => {
+    const watch = new IntersectionObserver(([one]) => one && setShown(one.isIntersecting));
+    watch.observe(box.current!);
+    return () => watch.disconnect();
+  }, []);
+  return (
+    <Big inFull={{ side: <ImmediateView panel={sliders} /> }}>
+      <div class="mf-drawn" ref={box}>
+        <ViewBody app={app} view={view} shown={shown} />
+      </div>
+    </Big>
+  );
+}
+
 const app: Template = {
   ...info,
   ...(SEE ? { dock: () => dock(group('only', [SEE])), chrome: { bar: true } } : {}),
@@ -161,7 +180,7 @@ const app: Template = {
     panel('assembly', () => <AssemblyCode app={app} bench={bench} />);
     panel('shader', () => <ShaderCode bench={bench} onCode={onCode} />);
     panel('recipe', () => <RecipeCode app={app} bench={bench} />);
-    panel('canvas', () => <EnginePicture bench={bench} />);
+    panel('canvas', () => <EnginePicture app={app} bench={bench} />);
     panel('steps', () => <Steps bench={bench} />);
     panel('tune', () => <ThisStep app={app} bench={bench} />);
     panel('artifacts', () => <Artifacts app={app} bench={bench} light={light} page={() => <Simulation app={app} bench={bench} />} />);
@@ -172,7 +191,8 @@ const app: Template = {
     app.views.add({ id: 'sliders', title: 'Sliders', home: home('sliders').home, body: { kind: 'immediate', panel: sliders } });
     const tier = () => (document.documentElement.dataset.tier as 'full' | 'reduced' | 'flat') ?? 'full';
     const noPicture = (why: string | null) => void (why && app.toasts.add(`The picture cannot be drawn here. ${why}`, { kind: 'error' }));
-    app.views.add({ id: 'picture', title: 'Picture', home: 'see', body: { kind: 'surface', mount: picture.surface(app.frames, tier, noPicture) } });
+    const surface = { title: 'Picture', body: { kind: 'surface' as const, mount: picture.surface(app.frames, tier, noPicture) } };
+    panel('picture', () => <Drawn app={app} view={surface} />);
 
     // What the person has selected, so that "what does this mean?" can be asked of it. It stays while they write the question.
     let chosen = '';

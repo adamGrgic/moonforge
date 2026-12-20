@@ -796,6 +796,11 @@ html[data-see~='graphic'] .mg-surface {
   border-radius: 0;
 }
 
+/* In a window of its own a picture is all there is; Alt+Enter still puts it on the whole screen, with its sliders. */
+html[data-see~='picture'] .big-box:not(:fullscreen) .big-foot {
+  display: none;
+}
+
 html[data-see~='graphic'] :is(.tpl-dock, .mg-workbench, .mg-group, .mf-canvas) {
   margin: 0;
   padding: 0;
@@ -1281,6 +1286,11 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
   gap: 2px;
 }
 
+.mf-drawn {
+  position: relative;
+  height: 100%;
+}
+
 .played-bar {
   display: flex;
   align-items: center;
@@ -1305,8 +1315,23 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
   font-size: calc(12px * var(--mg-size));
 }
 
-.big-box:fullscreen :is(.big-foot:not([data-page]), .big-enter) {
+.big-box:fullscreen :is(.big-foot:not([data-keeps]), .big-enter) {
   display: none;
+}
+
+/* Looked at from a chair, what plays it is in the middle, and as large as what it plays. */
+.big-box:fullscreen .big-foot {
+  gap: 4px 20px;
+  justify-content: center;
+  padding: 8px;
+  border-top: 1px solid var(--mg-line);
+  color: var(--mg-text);
+  background: var(--mg-panel-solid, #0b0f18);
+  zoom: 1.25;
+}
+
+.big-box:fullscreen .big-foot :is(.mg-tbtn, .mg-speeds button, .big-ways button) {
+  color: var(--mg-text);
 }
 
 .big-box:fullscreen .mf-canvas {

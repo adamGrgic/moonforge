@@ -45,7 +45,7 @@ function Output({ what, kind, ...with_ }: ArtifactsProps & { what: string | null
   if (what === 'steps') return <Steps bench={bench} />;
   if (what === 'registers') return <Registers bench={bench} />;
   if (what === 'time') return <OverTime bench={bench} />;
-  return kind === 'shader' ? <ShaderPicture {...with_} /> : <EnginePicture bench={bench} />;
+  return kind === 'shader' ? <ShaderPicture {...with_} /> : <EnginePicture {...with_} />;
 }
 
 /** One that is kept, as it was. */

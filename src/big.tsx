@@ -3,7 +3,7 @@
 // of it under the edge of the screen.
 
 import type { ComponentChildren } from 'preact';
-import { useEffect } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { FullBox, tooltip, useFullScreen } from '../../moonglass/src/preact/index.ts';
 import { widest, zoomFor } from './fit.ts';
 
@@ -29,11 +29,12 @@ function laidOut(box: HTMLElement, frame: HTMLIFrameElement): () => void {
     const { clientWidth: width, clientHeight: height } = box;
     const zoom = zoomFor(width, height);
     const room = Math.floor(height / zoom);
-    Object.assign(frame.style, { zoom: String(zoom), height: `${room}px`, display: 'block', margin: '0 auto', border: '0' });
+    Object.assign(frame.style, { zoom: String(zoom), height: `${room}px`, display: 'block', margin: '0 auto', border: '0', borderRadius: '0' });
     const set = async (wide: number) => {
       frame.style.width = `${wide}px`;
       const { tall, ground } = await ask();
-      if (ground && !over) whole.style.background = ground;
+      // Its own ground is behind it too: where it ends between two dots of the screen, the white of an empty frame would show.
+      if (ground && !over) whole.style.background = frame.style.background = ground;
       return tall;
     };
     const best = await widest(Math.floor(width / zoom), room, set);
@@ -61,11 +62,16 @@ export interface BigProps {
   side?: ComponentChildren;
   /** A page of somebody else's, which is laid out for the whole screen, with what plays it still under it. */
   page?: boolean;
+  /** On the whole screen alone: what is elsewhere in the window when it is small, what plays it and what is changed in it. */
+  inFull?: { said?: ComponentChildren; side?: ComponentChildren };
 }
 
 /** Something to see, with its way onto the whole screen under it. */
-export function Big({ children, said, more, side, page = false }: BigProps) {
+export function Big({ children, said, more, side, page = false, inFull }: BigProps) {
   const full = useFullScreen();
+  const [open, setOpen] = useState(true);
+  const own = full.on ? inFull : undefined;
+  const beside = own?.side ? open && own.side : side;
   useEffect(() => {
     const box = full.box.current?.querySelector<HTMLElement>('.big-stage');
     const frame = box?.querySelector('iframe');
@@ -76,12 +82,17 @@ export function Big({ children, said, more, side, page = false }: BigProps) {
       <FullBox full={full} class="big-box">
         <div class="big-view">
           <div class="big-stage">{children}</div>
-          {side && <div class="big-side">{side}</div>}
+          {beside && <div class="big-side">{beside}</div>}
         </div>
-        <div class="big-foot" data-page={page ? '' : undefined}>
-          <span>{said}</span>
+        <div class="big-foot" data-keeps={page || inFull ? '' : undefined}>
+          <span>{own ? own.said : said}</span>
           <span class="big-ways">
             {more}
+            {own?.side && (
+              <button type="button" class="mg-control mg-button quiet" aria-expanded={open} onClick={() => setOpen(!open)}>
+                Controls
+              </button>
+            )}
             <button type="button" class="mg-control mg-button quiet big-enter" {...tooltip('Full screen', 'Alt+Enter')} onClick={full.enter}>
               Full screen
             </button>

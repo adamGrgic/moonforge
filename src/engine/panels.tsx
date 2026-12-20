@@ -38,7 +38,7 @@ export function RecipeCode({ app, bench }: { app: MoonGlass; bench: Bench }) {
 const APART = 5;
 const SAYS = { stroke: 'Draw on the picture to give this stroke its path.', box: 'Drag on the picture to say what is selected.', outline: 'Draw round what is to be selected.', spot: 'Press on the picture to say where.' } as const;
 
-export function EnginePicture({ bench }: { bench: Bench }) {
+export function EnginePicture({ app, bench }: { app: MoonGlass; bench: Bench }) {
   useHeard(bench.listen);
   const canvas = useRef<HTMLCanvasElement>(null);
   const places = useRef<[number, number][] | null>(null);
@@ -63,7 +63,10 @@ export function EnginePicture({ bench }: { bench: Bench }) {
     if (values && step) bench.write(recipe.id, saying(bench.codeOf(recipe.id), step.line, values));
   };
   return (
-    <Big said={how ? SAYS[how] : `${now.width} × ${now.height}`}>
+    <Big
+      said={how ? SAYS[how] : `${now.width} × ${now.height}`}
+      inFull={{ said: <TransportBar model={kitchen.play.transport} app={app} label="The recipe" />, side: <ThisStep app={app} bench={bench} alone /> }}
+    >
       <div class="mf-canvas">
       <div
         class="mf-sheet"
@@ -172,7 +175,7 @@ const saysOf = (line: string, one: Param): number | boolean | string => {
 };
 
 /** A step's values as controls, each kept the same as its line: either is changed, and the other is. */
-function Values({ bench, recipe, at, command, size }: { bench: Bench; recipe: string; at: number; command: Command; size: { width: number; height: number } }) {
+function Values({ bench, recipe, at, command, size, alone }: { bench: Bench; recipe: string; at: number; command: Command; size: { width: number; height: number }; alone: boolean }) {
   const line = bench.codeOf(recipe).split('\n')[at - 1] ?? '';
   const set = (name: string, value: string) => bench.write(recipe, saying(bench.codeOf(recipe), at, { [name]: value }));
   const by = (is: (one: Param) => boolean) => command.params.filter(is);
@@ -202,7 +205,11 @@ function Values({ bench, recipe, at, command, size }: { bench: Bench; recipe: st
     <>
       {by((one) => one.type === 'colour').map((one) => (
         <Field key={one.name} label={one.label}>
-          <ColourField label={one.label} value={String(saysOf(line, one))} onChange={(value) => /^#[0-9a-f]{6}$/i.test(value) && set(one.name, value.toLowerCase())} />
+          {alone ? (
+            <input type="color" class="mg-control" aria-label={one.label} value={String(saysOf(line, one))} onInput={(event) => set(one.name, event.currentTarget.value)} />
+          ) : (
+            <ColourField label={one.label} value={String(saysOf(line, one))} onChange={(value) => /^#[0-9a-f]{6}$/i.test(value) && set(one.name, value.toLowerCase())} />
+          )}
         </Field>
       ))}
       {slid.length > 0 && <ImmediateView panel={panel} />}
@@ -221,7 +228,8 @@ function Values({ bench, recipe, at, command, size }: { bench: Bench; recipe: st
   );
 }
 
-export function ThisStep({ app, bench }: { app: MoonGlass; bench: Bench }) {
+/** `alone`: on the whole screen, over which nothing that is not in it can be opened, such as a menu. */
+export function ThisStep({ app, bench, alone = false }: { app: MoonGlass; bench: Bench; alone?: boolean }) {
   useHeard(bench.listen);
   const { recipe, kitchen } = bench;
   const { step, now } = kitchen;
@@ -231,22 +239,24 @@ export function ThisStep({ app, bench }: { app: MoonGlass; bench: Bench }) {
     <div class="mf-tune">
       <div class="mf-projects-head">
         <span>{step && command ? `Step ${kitchen.play.at}: ${command.title}` : 'Before the first step'}</span>
-        <button
-          type="button"
-          class="mg-control mg-button quiet"
-          aria-haspopup="menu"
-          onClick={(event) => {
-            const { left, bottom } = event.currentTarget.getBoundingClientRect();
-            app.menus.show('commands', { x: left, y: bottom + 2 }, null, event.currentTarget.matches(':focus-visible'), { from: event.currentTarget });
-          }}
-        >
-          Add a step
-        </button>
+        {!alone && (
+          <button
+            type="button"
+            class="mg-control mg-button quiet"
+            aria-haspopup="menu"
+            onClick={(event) => {
+              const { left, bottom } = event.currentTarget.getBoundingClientRect();
+              app.menus.show('commands', { x: left, y: bottom + 2 }, null, event.currentTarget.matches(':focus-visible'), { from: event.currentTarget });
+            }}
+          >
+            Add a step
+          </button>
+        )}
       </div>
       {step && command && (
         <>
           <p>{command.summary}</p>
-          <Values key={`${recipe.id}:${step.line}:${command.id}`} bench={bench} recipe={recipe.id} at={step.line} command={command} size={now ?? { width: 1024, height: 768 }} />
+          <Values key={`${recipe.id}:${step.line}:${command.id}`} bench={bench} recipe={recipe.id} at={step.line} command={command} size={now ?? { width: 1024, height: 768 }} alone={alone} />
         </>
       )}
     </div>
