@@ -94,7 +94,16 @@ export function Notebook({ app, bench, sliders, light, onOpen }: NotebookProps) 
   useEffect(() => works.prints.again(), [JSON.stringify(light())]);
 
   const [editing, setEditing] = useState<number | null>(null);
-  useEffect(() => setEditing(null), [lesson?.id, folder?.id]);
+  /** Words being written that are not there yet, after which piece; and the piece of code just put in, for the keyboard. */
+  const [adding, setAdding] = useState<number | null>(null);
+  const [fresh, setFresh] = useState<number | null>(null);
+  const page = useRef<HTMLDivElement>(null);
+  useEffect(() => (setEditing(null), setAdding(null)), [lesson?.id, folder?.id]);
+  useEffect(() => {
+    if (fresh === null) return;
+    page.current?.querySelectorAll<HTMLElement>('.nb-piece')[fresh]?.querySelector('textarea')?.focus();
+    setFresh(null);
+  }, [fresh, pieces]);
   /** The lesson's text becomes another; a folder that has no lesson yet is given one. */
   const change = (to: (text: string) => string) => {
     const into = lesson ?? tree.lessonFor(folder, files[0] ?? null);
@@ -107,8 +116,9 @@ export function Notebook({ app, bench, sliders, light, onOpen }: NotebookProps) 
     bench.onWritten(piece.file, body);
   };
   const put = (after: number, kind: 'words' | Code) => {
-    change((now) => putAfter(now, pieces, after, kind, kind === 'words' ? 'Write here.' : tree.begins(kind).trimEnd()));
-    if (kind === 'words') setEditing(after + 1);
+    if (kind === 'words') return setAdding(after);
+    change((now) => putAfter(now, pieces, after, kind, ''));
+    setFresh(after + 1);
   };
   const remove = (piece: Piece) => {
     const was = text;
@@ -129,13 +139,14 @@ export function Notebook({ app, bench, sliders, light, onOpen }: NotebookProps) 
       ))}
     </div>
   );
+  const Writing = ({ after }: { after: number }) => adding === after ? <Words text="" writing onWriting={() => setAdding(null)} onWrite={(body) => body.trim() && change((now) => putAfter(now, pieces, after, 'words', body))} /> : null;
   const slid = pieces.findIndex((one) => one.kind === 'shader' && /\b(size|glow)\b/.test(one.text));
 
   return (
     <div class="nb">
-      <div class="nb-page">
+      <div class="nb-page" ref={page}>
         <div class="nb-head">
-          <h2>{folder?.name ?? files[0]?.name ?? 'Nothing here yet'}</h2>
+          <h2>{folder?.name ?? lesson?.name ?? files[0]?.name ?? 'Nothing here yet'}</h2>
           {pieces.some((one) => one.kind !== 'words') && (
             <span class="nb-way">
               <span>Each piece</span>
@@ -143,8 +154,8 @@ export function Notebook({ app, bench, sliders, light, onOpen }: NotebookProps) 
             </span>
           )}
         </div>
-        {pieces.length === 0 && <p class="nb-none">Words, and code that runs where it stands. Begin with either.</p>}
         {pieces.length > 0 && <Add after={-1} />}
+        {Writing({ after: -1 })}
         {pieces.map((piece, at) => (
           <div key={`${lesson?.id}:${piece.file ?? at}`} class="nb-piece" data-kind={piece.kind}>
             {piece.kind === 'words' ? (
@@ -182,9 +193,9 @@ export function Notebook({ app, bench, sliders, light, onOpen }: NotebookProps) 
                     </span>
                   }
                 />
-                {piece.kind === 'assembly' && <Came ran={ran[at]!} />}
+                {piece.kind === 'assembly' && piece.text.trim() && <Came ran={ran[at]!} />}
                 {piece.kind === 'recipe' && <Cook cooked={cooked.get(at)!} />}
-                {piece.kind === 'shader' && (works.prints.none ? <p class="nb-wrong">{works.prints.none}</p> : <canvas class="nb-picture" ref={usePlace(works.prints, at)} width={WIDE} height={TALL} role="img" aria-label={`The picture of piece ${at + 1}`} />)}
+                {piece.kind === 'shader' && piece.text.trim() && (works.prints.none ? <p class="nb-wrong">{works.prints.none}</p> : <canvas class="nb-picture" ref={usePlace(works.prints, at)} width={WIDE} height={TALL} role="img" aria-label={`The picture of piece ${at + 1}`} />)}
                 {at === slid && (
                   <div class="nb-slid">
                     <ImmediateView panel={sliders} />
@@ -193,6 +204,7 @@ export function Notebook({ app, bench, sliders, light, onOpen }: NotebookProps) 
               </>
             )}
             <Add after={at} />
+            {Writing({ after: at })}
           </div>
         ))}
         {pieces.length === 0 && <Add after={-1} />}

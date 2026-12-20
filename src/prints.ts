@@ -96,6 +96,10 @@ export class Prints {
     const { device } = this;
     if (!device) return;
     for (const { at, code } of this.prints) {
+      if (!code.trim()) {
+        this.good.delete(at);
+        continue;
+      }
       if (!this.made.has(code)) {
         const one = shaderOf(code);
         try {

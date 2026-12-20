@@ -22,9 +22,11 @@ export const ofLine = (line: string): { project: string; component: string | nul
 };
 
 const OPEN = 'moonforge.unfolded';
-const SIGNS: Readonly<Record<string, string>> = {
+export const SIGNS: Readonly<Record<string, string>> = {
   folder: 'M2 4.5h4l1.5 1.5H14v7H2z',
   lesson: 'M3.5 3h9M3.5 6.5h9M3.5 10h6',
+  // Bound at its edge, with words on its page.
+  notebook: 'M4.5 2.5h9v11h-9zM2.5 5h3.5M2.5 8h3.5M2.5 11h3.5M8 6h3M8 9h3',
   assembly: 'M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5',
   shader: 'M8 2.5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0-11M8 2.5v11',
   recipe: 'M2.5 4h6M11.5 4h2M2.5 8h2M7.5 8h6M2.5 12h7M12.5 12h1M10 2.5v3M6 6.5v3M11 10.5v3',
@@ -86,13 +88,13 @@ export function Projects({ app, places, bench, kept, onOpen, onSee }: ProjectsPr
   }, [here]);
 
   const source = useMemo((): OutlineSource => {
-    const line = (project: string, one: Component): OutlineNode => ({ id: lineOf(project, one.id), name: one.name, kind: one.kind === 'artifact' ? (one.type ?? 'picture') : one.kind });
+    const line = (project: string, tree: Tree, one: Component): OutlineNode => ({ id: lineOf(project, one.id), name: one.name, kind: one.kind === 'artifact' ? (one.type ?? 'picture') : tree.isBook(one) ? 'notebook' : one.kind });
     // Under a file stand its outputs, as they are now, and what was kept of them.
     const lines = (project: string, tree: Tree, from: string | null): OutlineNode[] =>
       tree.shownIn(from).map((one) => {
-        if (one.kind === 'folder') return { ...line(project, one), children: lines(project, tree, one.id) };
-        if (!isCode(one)) return line(project, one);
-        return { ...line(project, one), children: [...outputsOf(one).map(({ id, name, type }) => ({ id: lineOf(project, id), name, kind: type, small: true })), ...tree.keptOf(one).map((each) => ({ ...line(project, each), small: true }))] };
+        if (one.kind === 'folder') return { ...line(project, tree, one), children: lines(project, tree, one.id) };
+        if (!isCode(one)) return line(project, tree, one);
+        return { ...line(project, tree, one), children: [...outputsOf(one).map(({ id, name, type }) => ({ id: lineOf(project, id), name, kind: type, small: true })), ...tree.keptOf(one).map((each) => ({ ...line(project, tree, each), small: true }))] };
       });
     return {
       nodes: () =>

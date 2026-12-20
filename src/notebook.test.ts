@@ -5,7 +5,7 @@ import { Bench } from './bench.ts';
 import { sharedWorker } from './engine/shared.ts';
 import type { File, Piece } from './notebook.ts';
 import { screenOf } from './seen.ts';
-import { chainsOf, going, piecesOf, putAfter, ranAll, readsFrom, without, written } from './notebook.ts';
+import { chainsOf, going, isNotebook, piecesOf, putAfter, ranAll, readsFrom, without, written } from './notebook.ts';
 
 const FILE: File = { id: 'f', kind: 'assembly', name: 'loop.s', text: 'addi t0, t0, 1' };
 const TEXT = 'Put a number in.\n\n```asm\nli t0, 5\n```\n\nThen the file:\n\n```file\nloop.s\n```\n\n```python\nno\n```\n\nEnd.\n';
@@ -137,4 +137,23 @@ test('many recipes share one worker, each hearing only what it asked, also after
   late.onmessage = ({ data }) => void told.push(data);
   await Promise.resolve();
   assert.deepEqual(told, [{ commands: [] }]);
+});
+
+test('a lesson with something in it that runs is a notebook, and one with code only to be read is not', () => {
+  assert.deepEqual([TEXT, '```asm anew\nnop\n```', '```file\nloop.s\n```', 'Words.\n```python\nx\n```', 'Say ```asm``` here.', ''].map(isNotebook), [true, true, true, false, false, false]);
+  // Asked again and again it answers the same.
+  assert.deepEqual([TEXT, TEXT, TEXT].map(isNotebook), [true, true, true]);
+});
+
+test('a notebook is made as one thing with its own name, empty, and is nobody else’s lesson', () => {
+  const kept = store();
+  const bench = new Bench(kept);
+  const made = bench.tree.add('lesson', 'assembly', 'f-loop', { text: '', book: true });
+  bench.open(made.id);
+  assert.deepEqual([bench.folder.lesson?.id, bench.folder.files, bench.tree.titleOf(made), bench.tree.isBook(made)], [made.id, [], 'assembly', true]);
+  assert.deepEqual(piecesOf(bench.codeOf(made.id), []), []);
+  const again = new Bench(kept);
+  assert.equal(again.folder.lesson?.id, made.id);
+  again.open('loop');
+  assert.deepEqual([again.lesson?.id, again.folder.lesson?.id, again.tree.isBook(again.lesson!)], ['l-loop', 'l-loop', false]);
 });

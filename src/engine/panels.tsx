@@ -18,7 +18,7 @@ export function RecipeCode({ app, bench }: { app: MoonGlass; bench: Bench }) {
   const { recipe, pointed, kitchen } = bench;
   const { step, now, problems, none, done } = kitchen;
   if (!recipe) return <p class="mf-none">{NONE}</p>;
-  const says = none ? `rocketfactory’s engine is not here, so nothing is run. ${none}` : problems.length && kitchen.play.at === done.length ? `The picture is as far as it got: line ${problems[0]!.line} is marked.` : step && now ? `${kitchen.command(step.id)?.title ?? step.id}: ${now.said}` : done.length ? 'Nothing is done yet.' : 'Opening…';
+  const says = none ? `rocketfactory’s engine is not here, so nothing is run. ${none}` : problems.length && kitchen.play.at === done.length ? `The picture is as far as it got: line ${problems[0]!.line} is marked.` : step && now ? `${kitchen.command(step.id)?.title ?? step.id}: ${now.said}` : done.length ? 'Nothing is done yet.' : bench.codeOf(recipe.id).trim() ? 'Opening…' : 'Nothing is written yet. Write a step, or add one under This step.';
   return (
     <div class="mf-code">
       <div class="mf-run">

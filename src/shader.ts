@@ -99,6 +99,12 @@ export class Picture {
     const { device } = this;
     if (!device) return;
     const asked = (this.asked += 1);
+    // Nothing written yet is no mistake: there is nothing to draw.
+    if (!code.trim()) {
+      this.good = null;
+      this.told([]);
+      return;
+    }
     const next = shaderOf(code);
     try {
       await device.prepare(next);

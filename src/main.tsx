@@ -283,7 +283,6 @@ const app: Template = {
       const title = await askWords({ title: 'A new lesson', label: 'What is it about?', value: '', does: 'Create', refuse: (one) => bench.tree.refuses(one, null) });
       if (!title) return;
       const made = bench.tree.addLesson({ title, text: '', files: [{ kind: bench.code && isCode(bench.code) ? bench.code.kind : 'assembly', text: '' }] });
-      if (made.kind !== 'lesson') bench.write(made.id, bench.tree.begins(made.kind));
       reveal(made.id);
       app.openView('lesson');
     };
@@ -312,9 +311,7 @@ const app: Template = {
     app.commands.add({ id: 'new.notebook', name: 'New notebook…', run: () => void (async () => {
       const title = await askWords({ title: 'A new notebook', label: 'What is it about?', value: '', does: 'Create', refuse: (one) => bench.tree.refuses(one, null) });
       if (!title) return;
-      const kind = bench.code && isCode(bench.code) ? bench.code.kind : 'assembly';
-      const lang = { assembly: 'asm', shader: 'glsl', recipe: 'rf' }[kind];
-      const made = bench.tree.addLesson({ title, text: `Write what it is about here.\n\n\`\`\`${lang}\n${bench.tree.begins(kind).trimEnd()}\n\`\`\`\n`, files: [] });
+      const made = bench.tree.add('lesson', title, null, { text: '', book: true });
       bench.open(made.id);
       app.openView('notebook');
     })() });
@@ -424,6 +421,8 @@ const app: Template = {
     const show = (one: Component | null, apart = false) => {
       if (!one) return;
       if (!apart && inNotebook() && (isCode(one) || one.kind === 'lesson')) return;
+      // A notebook is opened as what it is, and its line in the tree says which that is.
+      if (!apart && bench.tree.isBook(one)) return app.openView('notebook');
       const shows = one.kind === 'lesson' && bench.code ? [...SEEN[bench.code.kind], 'lesson'] : SEEN[one.kind];
       // What is open stays open: only the person closes a widget, or going to a project that has nothing for it.
       for (const id of shows) app.openView(id);
@@ -439,6 +438,8 @@ const app: Template = {
       titled('assembly', bench.assembly?.name);
       titled('shader', bench.shader?.name);
       titled('recipe', bench.recipe?.name);
+      const { folder, lesson: read, files } = bench.folder;
+      titled('notebook', folder?.name ?? read?.name ?? files[0]?.name);
       titled('made', bench.simulation?.name);
       // The picture after the step that is looked at, for a shader to read.
       const seen = bench.kitchen.now?.picture ?? null;

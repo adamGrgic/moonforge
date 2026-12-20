@@ -26,7 +26,7 @@ test('a file is added with its ending and a name of its own, and is there the ne
   tree.write(one.id, 'nop');
   const again = new Tree(kept);
   assert.equal(again.words(one.id), 'nop');
-  assert.match(again.words(two.id), /^li/);
+  assert.equal(again.words(two.id), '', 'it begins with nothing in it');
 });
 
 test('whatever stands in a lab’s folder has its lab, however deep, and what stands elsewhere has none', () => {

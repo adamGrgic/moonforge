@@ -28,6 +28,9 @@ export const LANGS: Readonly<Record<string, Code>> = { asm: 'assembly', glsl: 's
 const WORDS: Readonly<Record<Code, string>> = { assembly: 'asm', shader: 'glsl', recipe: 'rf' };
 const FENCE = /^```(asm|glsl|rf|file)(?:[ \t]+(on|anew))?[ \t]*\n((?:(?!```)[^\n]*\n)*)```[ \t]*(?:\n|$)/gm;
 
+/** Whether a lesson is a notebook: something in it runs where it stands. */
+export const isNotebook = (text: string): boolean => new RegExp(FENCE.source, 'm').test(text);
+
 export interface File {
   id: string;
   kind: Code;
