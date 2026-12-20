@@ -12,6 +12,7 @@ import { Glyph, ImmediateView, PageFrame, tooltip, TransportBar, useHeard } from
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import { Big } from './big.tsx';
 import { partsHeard, WORD } from './clock.ts';
+import type { Hud } from './hud.ts';
 import { hudHeard } from './hud.ts';
 
 /** The page that plays, as it last said of itself. */
@@ -26,7 +27,7 @@ export class Playing {
   shown = { small: false, full: true };
   full = false;
   /** Whether its picture has all the room there is, with the rest laid over it, and whether that is of our doing. */
-  hud = { able: false, laid: false, on: false, about: '' };
+  hud: Hud = { able: false, laid: false, on: false, about: '', buttons: [] };
   /** When somebody was last about, in it or over it. */
   near = 0;
   private room = 0;
@@ -65,6 +66,10 @@ export class Playing {
   }
   press(name: string): void {
     this.send({ [WORD]: 'sim', do: 'press', name });
+  }
+  /** Presses one of the buttons its page came with. */
+  pressIts(press: number): void {
+    this.send({ [WORD]: 'hud', press });
   }
   /** As a picture with all the room, or as the page it was made as. */
   turnHud(): void {
@@ -171,6 +176,7 @@ export function Played({ app, id, name, src }: { app: MoonGlass; id: string; nam
   useHeard((heard) => one.listen(heard));
   const [telling, tells] = useState(false);
   const { on: over, about } = one.hud;
+  const its = over ? one.hud.buttons : [];
   const quiet = useQuiet(one) && over;
   useEffect(() => {
     one.come();
@@ -193,8 +199,13 @@ export function Played({ app, id, name, src }: { app: MoonGlass; id: string; nam
       words={telling && about ? about : null}
       side={side}
       said={
-        (one.moves || one.presses.length > 0) && (
+        (one.moves || one.presses.length > 0 || its.length > 0) && (
           <span class="played-bar">
+            {its.map(({ name, off }, at) => (
+              <button key={at} type="button" class="mg-control mg-button" disabled={off} onClick={() => one.pressIts(at)}>
+                {name}
+              </button>
+            ))}
             {one.presses.map((name) => (
               <button key={name} type="button" class="mg-control mg-button" onClick={() => one.press(name)}>
                 {name}

@@ -17,8 +17,11 @@ export function hud(w: any, word: string): void {
   let laid = false;
   let on = true;
   let about = '';
+  /** What can be done in it, by the buttons its page has for that: they stand with what plays it, and are pressed from there. */
+  const its: HTMLButtonElement[] = [];
+  const named = (one: Element) => (one.textContent ?? '').replace(/\s+/g, ' ').trim() || (one.getAttribute('aria-label') ?? '').trim();
 
-  const say = () => w.parent.postMessage({ [word]: 'hud', able, laid, on: able && on, about }, '*');
+  const say = () => w.parent.postMessage({ [word]: 'hud', able, laid, on: able && on, about, buttons: its.map((one) => ({ name: named(one), off: one.disabled })) }, '*');
   const clear = (colour: string) => !colour || colour === 'transparent' || /, 0\)$/.test(colour);
   const wear = () => {
     root.toggleAttribute('data-mf-hud', laid && on);
@@ -55,6 +58,13 @@ export function hud(w: any, word: string): void {
         if (/^(SCRIPT|STYLE|LINK|META|TITLE|TEMPLATE|DIALOG)$/.test(one.tagName) || /^(absolute|fixed)$/.test(w.getComputedStyle(one).position)) continue;
         one.setAttribute('data-mf-over', after && first ? 'first' : '');
         if (after) first = false;
+        for (const each of one.matches('button,select') ? [one] : [...one.querySelectorAll('button,select')]) {
+          // What plays it has these already: to hold it, to begin again, how fast.
+          const again = each.tagName === 'SELECT' ? [...each.options].every((of) => /^[\d.]+ ?[×x]$/.test(named(of))) : /^(\W*)(pause|restart|reset|replay|start again|start over|[\d.]+ ?[×x])(\W*)$/i.test(named(each));
+          const moved = !again && each.tagName === 'BUTTON' && its.length < 6 && named(each).length > 0 && named(each).length < 24;
+          if (moved) its.push(each);
+          if (again || moved) each.setAttribute('data-mf-own', '');
+        }
         // How it is played is told when it is asked for, and does not lie on the picture.
         for (const each of [one, ...one.querySelectorAll('p,li,small,figcaption')]) if (long(each) && !each.closest('[data-mf-about]') && (each !== one || /^(P|SMALL|FIGCAPTION|UL|OL)$/.test(each.tagName))) each.setAttribute('data-mf-about', ''), words.push((each.textContent ?? '').replace(/\s+/g, ' ').trim());
       }
@@ -74,8 +84,11 @@ ${here} [data-mf-stage] { position: fixed !important; inset: 0 !important; z-ind
 ${here} [data-mf-over] { position: relative !important; z-index: 1 !important; flex: none !important; max-width: none !important; margin-block: 0 !important; pointer-events: none !important; }
 ${here} [data-mf-over='first'] { margin-top: auto !important; }
 ${here} [data-mf-over]:is(${PRESSED}), ${here} [data-mf-over] :is(${PRESSED}) { pointer-events: auto !important; }
-${here} [data-mf-about] { display: none !important; }`;
+${here} :is([data-mf-about], [data-mf-own]) { display: none !important; }`;
     d.head.append(sheet);
+    // A button that says something else now, or may not be pressed for a while, says so there too.
+    const heard = new w.MutationObserver(say);
+    for (const one of its) heard.observe(one, { attributes: true, attributeFilter: ['disabled', 'aria-label'], childList: true, characterData: true, subtree: true });
     wear();
   };
   const looked = () => {
@@ -98,6 +111,7 @@ ${here} [data-mf-about] { display: none !important; }`;
   w.addEventListener('message', ({ source, data }: { source: unknown; data: Record<string, unknown> | null }) => {
     if (source !== w.parent || !data || data[word] !== 'hud') return;
     if (typeof data.room === 'number') root.style.setProperty('--mf-room', `${data.room}px`);
+    if (typeof data.press === 'number') its[data.press]?.click();
     if (typeof data.on === 'boolean' && data.on !== on) {
       on = data.on;
       if (laid) wear();
@@ -106,10 +120,20 @@ ${here} [data-mf-about] { display: none !important; }`;
   });
 }
 
+/** How a page is shown, as it said. */
+export interface Hud {
+  able: boolean;
+  laid: boolean;
+  on: boolean;
+  about: string;
+  buttons: { name: string; off: boolean }[];
+}
+
 /** What a page said of how it is shown; null where that is not what it said. */
-export function hudHeard(data: unknown, word: string): { able: boolean; laid: boolean; on: boolean; about: string } | null {
+export function hudHeard(data: unknown, word: string): Hud | null {
   if (!data || typeof data !== 'object') return null;
   const said = data as Record<string, unknown>;
   if (said[word] !== 'hud') return null;
-  return { able: said.able === true, laid: said.laid === true, on: said.on === true, about: typeof said.about === 'string' ? said.about.slice(0, 1500) : '' };
+  const buttons = (Array.isArray(said.buttons) ? said.buttons.slice(0, 6) : []).map((one) => ({ name: String(one?.name ?? '').slice(0, 24), off: one?.off === true }));
+  return { buttons, able: said.able === true, laid: said.laid === true, on: said.on === true, about: typeof said.about === 'string' ? said.about.slice(0, 1500) : '' };
 }

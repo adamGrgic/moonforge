@@ -1411,6 +1411,10 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
   align-items: center;
 }
 
+.played-bar > .mg-button {
+  margin-right: 8px;
+}
+
 /* The kit fills what stands on its play buttons; this one is a line. */
 .played-bar > .mg-tbtn svg {
   fill: none;
