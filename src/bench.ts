@@ -7,9 +7,13 @@ import type { TransportModel } from '../../moonglass/src/core/transport.ts';
 import type { Answer, AssemblyLab, Lab } from './labs.ts';
 import type { Machine, Program } from './riscv.ts';
 import { assemble, REGISTERS, runOf } from './riscv.ts';
+import type { Artifact } from './artifacts.ts';
+import { artifactsOf } from './artifacts.ts';
 import { Kitchen } from './engine/kitchen.ts';
 import { Playhead, whichever } from './playhead.ts';
 import type { Folder } from './notebook.ts';
+import type { Run } from './runs.ts';
+import { Runs } from './runs.ts';
 import type { Begins, Code, Component } from './tree.ts';
 import { CODES, isCode, Tree } from './tree.ts';
 
@@ -24,6 +28,15 @@ export class Bench {
   code: Component | null = null;
   readonly shown: Record<Code, Component | null> = { assembly: null, shader: null, recipe: null };
   simulation: Component | null = null;
+  /** The runs there have been of each file, and the one that is compared with what there is now. */
+  runs!: Runs;
+  private compared: { file: string; at: number } | null = null;
+  private readonly settles: number;
+  private settling: ReturnType<typeof setTimeout> | undefined;
+  /** The artifact somebody chose to see. */
+  private seen: string | null = null;
+  /** The output that was chosen last, marked in the tree; null once something else is. */
+  chosenOutput: string | null = null;
   program: Program | null = null;
   problems: CodeProblem[] = [];
   shaderProblems: CodeProblem[] = [];
@@ -45,9 +58,11 @@ export class Bench {
   readonly kitchen: Kitchen;
   private cooked: string | null = null;
 
-  constructor(kept: Shared, begins?: Begins, { follows = false, kitchen }: { follows?: boolean; kitchen?: () => Worker } = {}) {
+  constructor(kept: Shared, begins?: Begins, { follows = false, kitchen, settles = 1200 }: { follows?: boolean; kitchen?: () => Worker; settles?: number } = {}) {
     this.follows = follows;
+    this.settles = settles;
     this.kitchen = new Kitchen(() => this.tell(), (heard) => this.listen(heard), kitchen, () => this.sayWhere());
+    this.kitchen.onDone = () => this.settle();
     this.enter(kept, begins);
   }
 
@@ -68,7 +83,10 @@ export class Bench {
   enter(kept: Shared, begins?: Begins): void {
     this.unheard();
     this.kept = kept;
+    clearTimeout(this.settling);
     this.tree = new Tree(kept, begins);
+    this.runs = new Runs(kept);
+    this.compared = null;
     const all = [this.tree.listen(() => this.changed()), kept.listen?.((key, value) => this.came(key, value))];
     this.unheard = () => all.forEach((one) => one?.());
     this.code = this.simulation = null;
@@ -91,11 +109,12 @@ export class Bench {
   }
   /** Where in each run we are, for the other windows: said as the person goes there, and not as a run begins. */
   private sayWhere(): void {
-    this.kept.write(WHERE, JSON.stringify({ assembly: [this.assembly?.id, this.at], recipe: [this.recipe?.id, this.kitchen.play.at] }));
+    this.kept.write(WHERE, JSON.stringify({ assembly: [this.assembly?.id, this.at], recipe: [this.recipe?.id, this.kitchen.play.at], seen: this.seen }));
   }
   private goWhere(said: string | null): void {
     try {
-      const { assembly, recipe } = JSON.parse(said ?? '') as { assembly: [string?, number?]; recipe: [string?, number?] };
+      const { assembly, recipe, seen } = JSON.parse(said ?? '') as { assembly: [string?, number?]; recipe: [string?, number?]; seen?: string | null };
+      if (this.follows) this.seen = seen ?? null;
       if (assembly[0] && assembly[0] === this.assembly?.id) {
         this.play.pause();
         this.play.at = Math.max(0, Math.min(this.steps, Number(assembly[1]) || 0));
@@ -117,7 +136,8 @@ export class Bench {
       }
       if (code === this.recipe?.id) this.cook();
       this.onWritten(code, value);
-    } else if (key === 'moonforge.tree') return this.tree.again();
+    } else if (key.startsWith('moonforge.runs.')) this.runs.again(key.slice(15));
+    else if (key === 'moonforge.tree') return this.tree.again();
     else if (key === WHERE) this.goWhere(value);
     else if (key === 'moonforge.open' && this.follows) this.put(this.tree.get(value));
     else return;
@@ -141,10 +161,12 @@ export class Bench {
 
   private put(one: Component | null): void {
     this.chosen = one?.id ?? null;
+    this.chosenOutput = null;
     this.answer = null;
     this.pointed = null;
     // A lesson is opened with the code it is about.
     if (one?.kind === 'simulation') this.simulation = one;
+    if (one?.kind === 'simulation' || one?.kind === 'artifact') this.seen = one.id;
     const code = isCode(one) ? one : one?.kind === 'lesson' ? this.tree.beside(one, CODES) : null;
     const had = this.assembly?.id;
     if (isCode(code)) {
@@ -202,6 +224,67 @@ export class Bench {
     return null;
   }
 
+  /** The artifact that is seen: the one chosen; once another file is worked on, the same kind of output of that, or its first. */
+  get artifact(): Artifact | null {
+    const all = artifactsOf(this);
+    const had = all.find((one) => one.id === this.seen);
+    if (had && (!had.what || had.of?.id === this.code?.id)) return had;
+    const own = all.filter((one) => one.what && one.of?.id === this.code?.id);
+    return own.find((one) => one.type === had?.type) ?? own[0] ?? all[0] ?? null;
+  }
+  /** Sees one: an output with the file it is of, since what is run is what is open; or one that is kept, with nothing else changed. */
+  see(id: string): void {
+    const one = artifactsOf(this).find((each) => each.id === id);
+    if (!one) return;
+    this.open(one.what ? one.of!.id : one.id);
+    this.seen = id;
+    this.chosenOutput = one.what ? id : null;
+    this.sayWhere();
+    this.tell();
+  }
+
+  /** What a file comes to now, as a run: with its times, where it is the recipe that has just been carried out. */
+  private runOfNow(id: string): Omit<Run, 'at'> {
+    const code = this.codeOf(id);
+    const { kitchen } = this;
+    if (id !== this.recipe?.id || !kitchen.doneWith(code) || !kitchen.done.length) return { code };
+    return { code, took: kitchen.done.map((one) => Number(one.took.toFixed(2))), ...(kitchen.engine ? { engine: kitchen.engine } : {}) };
+  }
+
+  /** Notes the run of the file that is open, once it has been left alone for a moment and where it worked. */
+  private settle(): void {
+    clearTimeout(this.settling);
+    const { code } = this;
+    if (!code || this.follows) return;
+    this.settling = setTimeout(() => {
+      if (this.code?.id !== code.id) return;
+      const text = this.codeOf(code.id);
+      const before = this.runs.of(code.id);
+      if (code.kind === 'recipe') {
+        if (!this.kitchen.doneWith(text) || this.kitchen.problems.length) return;
+        this.runs.note(code.id, this.runOfNow(code.id));
+      } else if (code.kind === 'shader' ? this.shaderProblems.length : !this.program) return;
+      else this.runs.note(code.id, { code: text });
+      if (this.runs.of(code.id) !== before) this.tell();
+    }, this.settles);
+  }
+  /** The run that is compared with what the file that is open comes to now. */
+  get earlier(): Run | null {
+    return this.compared && this.compared.file === this.code?.id ? (this.runs.of(this.compared.file).find((one) => one.at === this.compared!.at) ?? null) : null;
+  }
+  compare(at: number | null): void {
+    this.compared = at === null || !this.code ? null : { file: this.code.id, at };
+    this.tell();
+  }
+
+  /** Sees a kept one with the file it is of open, to be looked at beside what that comes to now. */
+  beside(id: string): void {
+    const one = artifactsOf(this).find((each) => each.id === id);
+    if (!one?.of) return;
+    this.open(one.of.id);
+    this.see(id);
+  }
+
   listen = (heard: () => void): (() => void) => {
     this.heard.add(heard);
     return () => this.heard.delete(heard);
@@ -242,7 +325,11 @@ export class Bench {
   }
 
   write(id: string, code: string): void {
+    const one = this.tree.get(id);
+    // What there was before the first change is the first run there is to go back to.
+    if (isCode(one) && !this.runs.of(id).length && code !== this.codeOf(id)) this.runs.note(id, this.runOfNow(id));
     this.tree.write(id, code);
+    if (isCode(one)) this.settle();
     this.answer = null;
     this.pointed = null;
     if (id === this.assembly?.id) this.read();

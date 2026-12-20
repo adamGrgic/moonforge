@@ -4,11 +4,12 @@
 
 import type { Kept } from '../../moonglass/src/core/kept.ts';
 import type { Lab } from './labs.ts';
+import type { Type } from './artifacts.ts';
 import type { Lesson } from './lessons.ts';
 import { PARTS } from './engine/parts.ts';
 import { LABS } from './labs.ts';
 
-export type Kind = 'folder' | 'lesson' | Code | 'simulation' | 'conversation';
+export type Kind = 'folder' | 'lesson' | Code | 'simulation' | 'artifact' | 'conversation';
 /** What is written and run. */
 export type Code = 'assembly' | 'shader' | 'recipe';
 export const CODES: readonly Code[] = ['assembly', 'shader', 'recipe'];
@@ -20,8 +21,10 @@ export interface Component {
   in: string | null;
   /** The lab it came with, whose lesson, words for its registers and answer go with whatever is in the folder. */
   lab?: string;
-  /** Where a simulation came from: what it was attached to as it was made. */
+  /** Where a simulation came from: what it was attached to as it was made. Of an artifact, the file it was an output of. */
   from?: string;
+  /** Of an artifact: what kind of output was kept. */
+  type?: Type;
   /** Of a lesson seen as a notebook: each piece begins anew, and does not go on from the one above. */
   anew?: boolean;
 }
@@ -32,7 +35,7 @@ export interface Taken {
 }
 
 const KEY = 'moonforge.tree';
-const KINDS: readonly Kind[] = ['folder', 'lesson', ...CODES, 'simulation', 'conversation'];
+const KINDS: readonly Kind[] = ['folder', 'lesson', ...CODES, 'simulation', 'artifact', 'conversation'];
 export const isCode = (one: Component | null | undefined): one is Component & { kind: Code } => (CODES as readonly (string | undefined)[]).includes(one?.kind);
 
 /** What a project begins with: the labs for somebody learning, parts of rocketfactory to try, or nothing but its conversation. */
@@ -150,6 +153,18 @@ export class Tree {
     this.become([...this.now, made]);
     return made;
   }
+  /** Keeps an output of a file as it is now, beside the file it is of. */
+  keep(of: Component, type: Type, name: string, content: string): Component {
+    const made: Component = { id: fresh(), kind: 'artifact', name: this.free(name, of.in), in: of.in, from: of.id, type };
+    this.write(made.id, content);
+    this.become([...this.now, made]);
+    return made;
+  }
+  /** What was kept of a file and stands beside it still. */
+  keptOf = (of: Component): Component[] => this.children(of.in).filter((one) => one.kind === 'artifact' && one.from === of.id);
+  /** What is listed in a folder: all in it but what is listed under the file it was kept of. */
+  shownIn = (id: string | null): Component[] => this.children(id).filter((one, _, all) => !(one.kind === 'artifact' && all.some((each) => each.id === one.from)));
+
   /** A lesson as a folder of its own, with the files it begins with beside it. What is to be opened of it is answered. */
   addLesson({ title, text, files }: Lesson, from?: string): Component {
     const folder = this.add('folder', title, null, from ? { from } : {});

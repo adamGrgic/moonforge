@@ -30,6 +30,7 @@ export const info: TemplateInfo = {
     { id: 'canvas', title: 'rocketfactory', kind: 'canvas', home: 'see' },
     { id: 'tune', title: 'This step', kind: 'props', home: 'more' },
     { id: 'notebook', title: 'Notebook', kind: 'text', home: 'code' },
+    { id: 'artifacts', title: 'Artifacts', kind: 'canvas', home: 'see' },
   ] as TemplateInfo['panels'],
   chrome: { bar: true },
   defaults: { title: 'Moonforge', label: '', viewport: 'beside', tier: 'full', density: 'comfortable' },
@@ -39,4 +40,4 @@ export const info: TemplateInfo = {
 
 /** Where every panel stands once it is open, those that are closed to begin with in a column of their own on the right. Beside a recipe
  *  that column is as wide as the recipe: what is looked at most is its picture. */
-export const places = (picture = false): Dock => dock(split('whole', 'row', LEFT, left(['registers', 'steps']), split('beside', 'row', { secondPx: 400 }, split('work', 'row', { ratio: picture ? 0.5 : 0.614 }, code(['assembly', 'shader', 'recipe', 'notebook']), split('came', 'column', { ratio: 0.5 }, group('see', ['canvas', 'picture', 'time', 'made']), group('more', ['tune', 'sliders']))), group('ask', ['ask']))));
+export const places = (picture = false): Dock => dock(split('whole', 'row', LEFT, left(['registers', 'steps']), split('beside', 'row', { secondPx: 400 }, split('work', 'row', { ratio: picture ? 0.5 : 0.614 }, code(['assembly', 'shader', 'recipe', 'notebook']), split('came', 'column', { ratio: 0.5 }, group('see', ['artifacts', 'canvas', 'picture', 'time', 'made']), group('more', ['tune', 'sliders']))), group('ask', ['ask']))));

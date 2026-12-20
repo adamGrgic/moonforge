@@ -41,6 +41,9 @@ export class Prints {
   private readonly light: () => Light;
   private readonly told: () => void;
   private readonly letGo: (() => void)[];
+  /** Told as a frame has been drawn; `owes` says it was not looked at, and asks for another. */
+  onDrawn: () => void = () => {};
+  owes = false;
   /** Why there are none, where there can be none. */
   none: string | null = null;
 
@@ -140,6 +143,9 @@ export class Prints {
       device.pass(COPY, { into: 'screen', inputs: [target] });
       to.drawImage(this.canvas, 0, 0);
     }
+    this.owes = false;
+    this.onDrawn();
+    if (this.owes) (this.due = true, setTimeout(this.frames.invalidate, 60));
   }
 
   dispose(): void {

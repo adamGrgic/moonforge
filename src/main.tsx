@@ -6,6 +6,7 @@
 //   places.ts  workspaces, and the projects each is divided into
 //   ask/       an agent beside the person, for any app: the chat, what it sees, what it does
 //   notebook.ts  a lesson and its files read as one page that runs   notebookview.tsx  that page   prints.ts  its pictures
+//   artifacts.ts  what its files come to, and what is kept of it   artifactsview.tsx  that, drawn
 //   tree.ts    a project as its tree of components, which all that is seen is one of
 //   projects.tsx that tree, drawn
 //   engine/    rocketfactory's engine: its recipes, the worker it runs in, and what is seen of it
@@ -43,6 +44,7 @@ import { ofLine, Projects } from './projects.tsx';
 import { Picture } from './shader.ts';
 import { actsOn, screenOf, seenIn } from './seen.ts';
 import { sharedHere } from './shared.ts';
+import { Artifacts } from './artifactsview.tsx';
 import { keptMotion, Settings } from './settings.tsx';
 import { SKIES, skyOf, skyScene } from './skies.ts';
 import { nameWidgets, withWidgets } from './widgets.ts';
@@ -152,9 +154,10 @@ const app: Template = {
     panel('canvas', () => <EnginePicture bench={bench} />);
     panel('steps', () => <Steps bench={bench} />);
     panel('tune', () => <ThisStep app={app} bench={bench} />);
+    panel('artifacts', () => <Artifacts app={app} bench={bench} light={light} page={() => <Simulation bench={bench} />} />);
     panel('notebook', () => <Notebook app={app} bench={bench} sliders={sliders} light={light} onOpen={(id) => reveal(id, true)} />);
     panel('registers', () => <Registers bench={bench} />);
-    panel('projects', () => <Projects app={app} places={places} bench={bench} kept={kept} onOpen={(project, component) => (places.go(places.workspace.id, project), reveal(component))} />);
+    panel('projects', () => <Projects app={app} places={places} bench={bench} kept={kept} onOpen={(project, component) => (places.go(places.workspace.id, project), reveal(component))} onSee={(project, artifact) => (places.go(places.workspace.id, project), bench.see(artifact), app.openView('artifacts'))} />);
     panel('time', () => <OverTime bench={bench} />);
     app.views.add({ id: 'sliders', title: 'Sliders', home: home('sliders').home, body: { kind: 'immediate', panel: sliders } });
     const tier = () => (document.documentElement.dataset.tier as 'full' | 'reduced' | 'flat') ?? 'full';
@@ -225,7 +228,7 @@ const app: Template = {
         chosen = '';
         bench.enter(keptIn(kept, open), places.project.begins);
         // What is seen of a kind of file this project has none of goes away with the project that had it.
-        for (const kind of CODES) if (!bench.shown[kind]) for (const id of SEEN[kind]) app.closeTab(id);
+        for (const kind of CODES) if (!bench.shown[kind]) for (const id of OF[kind]) app.closeTab(id);
         if (bench.code) show(bench.code);
         else app.openView('lesson');
         helper.entered();
@@ -320,7 +323,7 @@ const app: Template = {
     app.commands.add({ id: 'component.rename', name: 'Rename what is open…', run: () => void rename(chosenNow()) });
     app.commands.add({ id: 'component.copy', name: 'Copy what is open', run: () => copy(chosenNow()) });
     app.commands.add({ id: 'component.remove', name: 'Delete what is open', run: () => remove(chosenNow()) });
-    bind({ 'alt+shift+1': 'new.assembly', 'alt+shift+2': 'new.shader', 'alt+shift+3': 'new.folder', 'alt+shift+4': 'new.recipe', 'alt+shift+9': 'new.lesson', 'alt+shift+0': 'new.notebook', 'alt+m': 'notebook.open', 'alt+shift+h': 'panel.notebook', 'alt+shift+d': 'component.copy' });
+    bind({ 'alt+shift+1': 'new.assembly', 'alt+shift+2': 'new.shader', 'alt+shift+3': 'new.folder', 'alt+shift+4': 'new.recipe', 'alt+shift+9': 'new.lesson', 'alt+shift+0': 'new.notebook', 'alt+m': 'notebook.open', 'alt+shift+h': 'panel.notebook', 'alt+shift+i': 'panel.artifacts', 'alt+shift+d': 'component.copy' });
     bind({ f2: 'component.rename', delete: 'component.remove' }, 'not-typing');
     const NEW = { assembly: 'New assembly file…', shader: 'New shader…', recipe: 'New recipe…', folder: 'New folder…' } as const;
     const KINDS = ['assembly', 'shader', 'recipe', 'folder'] as const;
@@ -339,7 +342,7 @@ const app: Template = {
         const one = ofLine(line ?? '').project === places.project.id ? bench.tree.get(component) : null;
         const folder = one?.kind === 'folder';
         return [
-          ...(one && one.kind !== 'conversation' && one.kind !== 'simulation' ? [{ id: 'notebook', label: 'See as a notebook', run: there((each) => {
+          ...(one && (folder || isCode(one) || one.kind === 'lesson') ? [{ id: 'notebook', label: 'See as a notebook', run: there((each) => {
             const first = each?.kind === 'folder' ? bench.tree.children(each.id).find((inside) => inside.kind === 'lesson' || isCode(inside)) : each;
             if (!first) return say('There is nothing in this folder yet.');
             bench.open(first.id);
@@ -410,10 +413,12 @@ const app: Template = {
     if (!SEE || SEE === 'ask') helper.arrived(arrived);
     bench.onWritten = (id, text) => void (id === bench.shader?.id && picture.write(text));
 
-    /** The panels each kind of component is seen in, brought to the front as it is opened; where they stand is left alone. */
-    const SEEN: Readonly<Record<Kind, readonly string[]>> = { folder: [], lesson: ['lesson'], assembly: ['registers', 'assembly'], shader: ['sliders', 'picture', 'shader'], recipe: ['steps', 'tune', 'canvas', 'recipe'], simulation: ['made'], conversation: ['ask'] };
+    /** The widget each kind of component is itself in. What a file comes to is opened by whoever wants to see it, and not with the file. */
+    const SEEN: Readonly<Record<Kind, readonly string[]>> = { folder: [], lesson: ['lesson'], assembly: ['assembly'], shader: ['shader'], recipe: ['recipe'], simulation: ['made'], artifact: ['artifacts'], conversation: ['ask'] };
     let pictured = bench.shader?.id;
     let reads: Parameters<Picture['reads']>[0] = null;
+    /** Every widget that has something of a kind of file in it, and nothing where a project has none of that kind. */
+    const OF: Readonly<Record<Code, readonly string[]>> = { assembly: ['registers', 'time', 'assembly'], shader: ['sliders', 'picture', 'shader'], recipe: ['steps', 'tune', 'canvas', 'recipe'] };
     /** Whether a notebook is in front: then what is chosen in the project is seen in it, and not beside it. */
     const inNotebook = () => groupOf(app.dock.root, 'notebook')?.active === 'notebook';
     const show = (one: Component | null, apart = false) => {
@@ -453,6 +458,8 @@ const app: Template = {
       if (lab.kind === 'assembly') return bench.checkProgram();
       if (bench.shaderProblems.length) return bench.said({ right: false, says: 'Mend what is marked in the code first.' });
       show(code);
+      // The picture is drawn where it is seen: it is looked at there.
+      if (lab.kind === 'shader') app.openView('picture');
       const dots = lab.kind === 'shader' && lab.check ? await picture.dots() : null;
       if (lab.kind !== 'shader' || !lab.check) return say('There is nothing to get right here: try it and look.');
       bench.said(dots ? lab.check(dots) : { right: false, says: 'There is no picture yet to look at. Open the Picture panel and try again.' });

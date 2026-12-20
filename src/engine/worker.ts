@@ -6,7 +6,7 @@ import { cook } from './cook.ts';
 import type { Command, Step } from './recipe.ts';
 
 export type ToWorker = { run: number; steps: readonly Step[] };
-export type FromWorker = { commands: readonly Command[] } | { none: string } | { run: number; done: Done } | { run: number; over: true; stopped?: string };
+export type FromWorker = { commands: readonly Command[]; engine: string | null } | { none: string } | { run: number; done: Done } | { run: number; over: true; stopped?: string };
 
 interface Module {
   default(): Promise<unknown>;
@@ -26,8 +26,10 @@ const module = (async () => {
   await made.default();
   return made;
 })();
-module.then(
-  (made) => page.postMessage({ commands: (JSON.parse(made.manifest()) as { handle: Command[] }).handle.filter((one) => !ELSEWHERE.test(one.id)) }),
+/** The build, as the commit it was made from, which stands in a file beside it. */
+const build = fetch(new URL('./from', self.location.href)).then(async (one) => (one.ok ? /^[0-9a-f]{7,40}$/.exec((await one.text()).trim())?.[0].slice(0, 7) ?? null : null)).catch(() => null);
+Promise.all([module, build]).then(
+  ([made, engine]) => page.postMessage({ engine, commands: (JSON.parse(made.manifest()) as { handle: Command[] }).handle.filter((one) => !ELSEWHERE.test(one.id)) }),
   (error: Error) => page.postMessage({ none: error.message }),
 );
 

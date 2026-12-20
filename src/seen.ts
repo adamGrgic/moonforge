@@ -4,6 +4,7 @@
 import type { Act } from './ask/helper.ts';
 import type { Bench } from './bench.ts';
 import type { Param } from './engine/recipe.ts';
+import { artifactsOf, contentOf, csvOf, taken } from './artifacts.ts';
 import type { Way } from './notebook.ts';
 import { goesOn, piecesOf, ranAll } from './notebook.ts';
 import type { Code } from './tree.ts';
@@ -17,6 +18,14 @@ const treeOf = ({ tree, chosen }: Bench): string => {
   const lines = (from: string | null, deep: number): string[] => tree.children(from).flatMap((one) => [`${'  '.repeat(deep)}- ${one.name} (${one.kind}, id ${one.id})${one.id === chosen ? ', open' : ''}`, ...lines(one.id, deep + 1)]);
   return lines(null, 0).join('\n');
 };
+
+/** What they look at among the artifacts. A picture cannot be read here; what it was made of can. */
+function artifactOf(bench: Bench): string {
+  const one = bench.artifact!;
+  const content = one.what ? taken(bench, one.what) : contentOf(bench.codeOf(one.id));
+  const csv = content && csvOf(content);
+  return `## The artifact they look at: ${one.name} (${one.type}, id ${one.id}${one.of && one.of.id !== one.id ? `, of ${one.of.name}` : ''}${one.what ? ', as it is now' : one.type === 'page' ? '' : ', kept from before'})${csv ? `\n\n\`\`\`csv\n${csv.slice(0, 2000)}\`\`\`` : ''}`;
+}
 
 /** The notebook as the agent reads it: its pieces in their order, and what came of those it can be told of. */
 function notebookOf(bench: Bench): string {
@@ -52,6 +61,7 @@ export function screenOf(bench: Bench, { open, chosen, sliders, where }: { open:
   if (chosen) said.push(`## What they have selected\n\nA question about "this" is about it.\n\n\`\`\`\n${chosen}\n\`\`\``);
   if (lesson) said.push(`## The lesson beside it: ${bench.tree.titleOf(lesson)}\n\n${bench.codeOf(lesson.id)}`);
   if (open.includes('Notebook')) said.push(notebookOf(bench));
+  if (open.includes('Artifacts') && bench.artifact) said.push(artifactOf(bench));
   if (bench.answer) said.push(`They last pressed Check my answer: ${bench.answer.right ? 'right' : 'not yet'}. It said: ${bench.answer.says}`);
   if (!code) return said.join('\n\n');
   if (code.kind === 'shader') {
@@ -99,6 +109,7 @@ const whole = (given: unknown, least: number, most: number, what: string): numbe
 /** What the agent may do here. None of it changes what the person wrote. */
 export const actsOn = (bench: Bench, hands: Hands): Act[] => [
   { name: 'go', takes: 'id=loop', says: 'Opens a component of the project, by the id the tree in screen.md gives it.', run: ({ id }) => { const one = bench.tree.get(String(id)); if (!one) return `There is nothing in the project with the id ${String(id)}.`; if (one.kind === 'folder') return `${one.name} is a folder. Open something in it.`; hands.go(one.id); } },
+  { name: 'see', takes: 'id=loop:time', says: 'Shows an artifact: an output of a file, by the file\'s id and registers, time, steps or picture; or one that was kept, by its own id.', run: ({ id }) => { const one = artifactsOf(bench).find((each) => each.id === String(id)); if (!one) return `There is no artifact ${String(id)}. There are ${artifactsOf(bench).map((each) => each.id).join(', ')}.`; bench.see(one.id); hands.open('artifacts'); } },
   {
     name: 'step',
     takes: 'to=9',

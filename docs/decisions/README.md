@@ -10,3 +10,4 @@
 | [0006](0006-rocketfactory-runs-in-the-page-as-recipes.md) | rocketfactory runs in the page, as recipes | accepted | 2026-12-19 |
 | [0007](0007-any-panel-has-a-window-of-its-own.md) | Any panel has a window of its own, and all windows are one | accepted | 2026-12-19 |
 | [0008](0008-a-notebook-is-the-lesson-seen-another-way.md) | A notebook is the lesson, seen another way | accepted | 2026-12-19 |
+| [0009](0009-what-a-file-comes-to-is-asked-for.md) | What a file comes to is asked for, and every run of it can be gone back to | accepted | 2026-12-19 |

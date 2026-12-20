@@ -1,6 +1,6 @@
 // The skies behind the bench: backdrop scenes on moonglass's layer, which decides how often one draws, rests it while nobody
 // looks and keeps it still with reduced motion. Each is one shader of noise, with no picture in it: moonlight in a clear sky
-// over still water, the ground of the moon going by under a low orbit, and clouds seen in water. Each has a night and a day.
+// with a trace of dust, the ground of the moon going by under a low orbit, and clouds seen in water. Each has a night and a day.
 // They are drawn at half the size and laid over the window, since nothing in them is sharp.
 
 import type { Pace } from '../../moonglass/src/core/backdrop.ts';
@@ -84,49 +84,25 @@ const MOONLIGHT = `
 // Where the light comes from, in window heights from the top left corner: a moon over the window, never seen itself.
 vec2 moon() { return vec2(aspect * 0.76, -0.20); }
 
-// Everything over the water, at a place in window heights.
-vec3 above(vec2 p, float sharp) {
-  vec2 from = p - moon();
-  float d = length(from * vec2(0.72, 1.0));
+void main() {
+  vec2 p = vec2(uv.x * aspect, uv.y);
+  float d = length((p - moon()) * vec2(0.72, 1.0));
 
   vec3 top = mix(vec3(0.012, 0.018, 0.034), vec3(0.70, 0.765, 0.835), day);
-  vec3 low = mix(vec3(0.055, 0.080, 0.125), vec3(0.885, 0.895, 0.905), day);
-  vec3 c = mix(top, low, smoothstep(0.0, 0.80, p.y));
-  c += stars(p) * sharp * (1.0 - day) * smoothstep(0.74, 0.30, p.y) * smoothstep(0.22, 0.75, d) * 1.1;
+  vec3 low = mix(vec3(0.040, 0.058, 0.092), vec3(0.885, 0.895, 0.905), day);
+  vec3 c = mix(top, low, smoothstep(0.0, 1.1, p.y));
+  c += stars(p) * (1.0 - day) * mix(1.0, 0.45, p.y) * smoothstep(0.22, 0.75, d) * 1.1;
 
   // Its light in the air, falling off over the whole sky.
   vec3 cool = mix(vec3(0.40, 0.48, 0.62), vec3(0.17, 0.16, 0.14), day);
   c += cool * (0.62 * exp(-d * 3.4) + 0.20 * exp(-d * 1.3));
 
-  // No air to speak of, and no cloud: a thin sheet of dust, seen through, thickest low over the horizon and drifting slowly.
-  vec2 w = vec2(p.x * 0.75 + time * 0.005, p.y * 2.3 - time * 0.0012);
+  // No air to speak of, and no cloud: a thin sheet of dust, seen through, a little thicker towards the foot and drifting slowly.
+  vec2 w = vec2(p.x * 0.75 + time * 0.005, p.y * 1.5 - time * 0.0012);
   float sheet = noise(w) * 0.68 + noise(w * 2.3 + 5.0) * 0.32;
-  float settled = exp(-max(0.755 - p.y, 0.0) * 3.2);
-  float dust = smoothstep(0.22, 0.85, sheet) * (0.10 + 0.90 * settled);
+  float dust = smoothstep(0.22, 0.85, sheet) * mix(0.08, 0.50, smoothstep(0.1, 1.0, p.y));
   vec3 lit = mix(mix(vec3(0.130, 0.148, 0.185), vec3(0.42, 0.45, 0.52), exp(-d * 1.5)), vec3(0.955, 0.950, 0.940), day);
-  return mix(c, lit, dust * mix(0.26, 0.40, day));
-}
-
-void main() {
-  const float HORIZON = 0.755;
-  vec2 p = vec2(uv.x * aspect, uv.y);
-  vec3 c;
-  if (uv.y < HORIZON) c = above(p, 1.0);
-  else {
-    // Water: the sky upside down, pulled about by ripples that grow as they come nearer.
-    float near = (uv.y - HORIZON) / (1.0 - HORIZON);
-    float deep = 1.0 / (near + 0.05);
-    float a = noise(vec2(p.x * deep * 1.5 + time * 0.10, deep * 7.0 + time * 0.55)) - 0.5;
-    float b = noise(vec2(p.x * deep * 4.5 - time * 0.16, deep * 19.0 + time * 0.9)) - 0.5;
-    float tilt = a * 0.7 + b * 0.5;
-    vec2 mirrored = vec2(p.x + tilt * (0.020 + near * 0.085), HORIZON - (uv.y - HORIZON) * 1.75 - abs(tilt) * (0.05 + near * 0.30));
-    c = above(mirrored, 0.15) * mix(vec3(0.70, 0.74, 0.80), vec3(0.95, 0.965, 0.98), day);
-    // The path of light on it: ripples that happen to lean the right way.
-    float path = exp(-pow((p.x - moon().x) / (0.10 + near * 0.26), 2.0));
-    c += path * smoothstep(0.10, 0.36, tilt + 0.08) * mix(vec3(0.46, 0.49, 0.56), vec3(0.10), day) * (1.0 - near * 0.45);
-  }
-  // Mist where the two meet.
-  c = mix(c, mix(vec3(0.115, 0.145, 0.200), vec3(0.93, 0.935, 0.94), day), 0.55 * exp(-abs(uv.y - HORIZON) * 26.0));
+  c = mix(c, lit, dust * mix(0.26, 0.40, day));
   outColour = vec4(kept(c, 0.0) + grain(), 1.0);
 }`;
 

@@ -940,3 +940,169 @@ html[data-see~='graphic'] :is(.tpl-dock, .mg-workbench, .mg-group, .mf-canvas) {
 .nb .mg-code-where {
   display: none;
 }
+
+/* Artifacts: the types, the ones of that type, the one that is seen with all the room there is, and what may be done with it. */
+.af {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 100%;
+  padding: 6px 12px 8px;
+}
+
+.af-head,
+.af-foot {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.af-list {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  max-height: 4.6em;
+  margin: 8px 4px;
+  overflow: auto;
+}
+
+.af-list button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mg-dim);
+  font: inherit;
+  font-size: calc(12px * var(--mg-size));
+  line-height: 1.8;
+  cursor: pointer;
+}
+
+.af-list button:is(:hover, :focus-visible) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.af-list button[aria-selected='true'] {
+  color: var(--mg-text);
+  font-weight: 600;
+}
+
+.af-stage {
+  display: flex;
+  flex: 1;
+  gap: 12px;
+  min-height: 0;
+}
+
+.af-one {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.af-one > :first-child {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.af-one > .mf-none {
+  flex: none;
+}
+
+.af-picture {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+
+/* A picture is as tall as it is, so that what is said of it stands under it. */
+.af-one:has(> .af-picture) {
+  justify-content: center;
+}
+
+.af-one > .af-picture:first-child {
+  flex: 0 1 auto;
+}
+
+.af .mf-canvas {
+  padding: 0;
+}
+
+/* Two in a widget that is taller than it is wide stand one over the other: each is larger so. */
+.af {
+  container-type: size;
+}
+
+@container (max-aspect-ratio: 1 / 1) {
+  .af-stage:has(> .af-one + .af-one) {
+    flex-direction: column;
+  }
+}
+
+/* Earlier runs, a line each, and one of them beside what there is now. */
+.af-runs {
+  flex: none;
+  margin-top: 6px;
+  padding-top: 4px;
+  border-top: 1px solid var(--mf-rim);
+  color: var(--mg-faint);
+  font-size: calc(12px * var(--mg-size));
+}
+
+.af-runs-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 28px;
+  padding-left: 4px;
+}
+
+.af-runs .af-list {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 0;
+  max-height: 8em;
+  margin: 0 4px;
+}
+
+.af-runs .af-list button {
+  flex: none;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.af-when {
+  color: var(--mg-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.cp {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cp-head {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  color: var(--mg-dim);
+  font-size: calc(12px * var(--mg-size));
+}
+
+.cp-note {
+  margin: 0;
+  color: var(--mg-dim);
+  font-size: calc(12px * var(--mg-size));
+  line-height: 1.6;
+}

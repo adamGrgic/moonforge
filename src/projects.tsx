@@ -2,7 +2,7 @@
 // the editor shows. It is the kit's outline; this says what its lines are and what is done as one is pressed, moved or asked of.
 
 import type { ComponentChildren } from 'preact';
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import type { Kept } from '../../moonglass/src/core/kept.ts';
 import type { OutlineNode, OutlineSource } from '../../moonglass/src/core/outline.ts';
@@ -10,13 +10,15 @@ import { Outline, useHeard } from '../../moonglass/src/preact/index.ts';
 import type { Bench } from './bench.ts';
 import type { Places } from './places.ts';
 import { treeIn } from './places.ts';
-import type { Tree } from './tree.ts';
+import { outputsOf } from './artifacts.ts';
+import type { Component, Tree } from './tree.ts';
+import { isCode } from './tree.ts';
 
-/** A line of the tree: a project (`p:…`), or a component of one (`c:project:component`). */
+/** A line of the tree: a project (`p:…`), a component of one (`c:project:component`), or an output of that (`c:project:component:what`). */
 export const lineOf = (project: string, component?: string): string => (component === undefined ? `p:${project}` : `c:${project}:${component}`);
-export const ofLine = (line: string): { project: string; component: string | null } => {
-  const [, project = '', component = null] = line.split(':');
-  return { project, component };
+export const ofLine = (line: string): { project: string; component: string | null; output: string | null } => {
+  const [, project = '', component = null, output = null] = line.split(':');
+  return { project, component, output };
 };
 
 const OPEN = 'moonforge.unfolded';
@@ -27,6 +29,10 @@ const SIGNS: Readonly<Record<string, string>> = {
   shader: 'M8 2.5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0-11M8 2.5v11',
   recipe: 'M2.5 4h6M11.5 4h2M2.5 8h2M7.5 8h6M2.5 12h7M12.5 12h1M10 2.5v3M6 6.5v3M11 10.5v3',
   simulation: 'M5 3.5l7 4.5l-7 4.5z',
+  picture: 'M2.5 3h11v10h-11zM2.5 11l3.5-3.5 2.5 2.5 1.5-1.5 3.5 3.5M10.5 5.8h.1',
+  table: 'M2.5 3h11v10h-11zM2.5 6.3h11M2.5 9.7h11M6.5 3v10',
+  chart: 'M2.5 2.5v11h11M4.5 10.5l3-4 2.5 2 3-4.5',
+  page: 'M5 3.5l7 4.5l-7 4.5z',
   conversation: 'M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z',
   project: 'M2.5 2.5h11v11h-11zM2.5 6h11',
 };
@@ -43,9 +49,14 @@ export interface ProjectsProps {
   kept: Kept;
   /** Opens a component, in the project it is of. */
   onOpen: (project: string, component: string) => void;
+  /** Shows an output of a file, or one that was kept. */
+  onSee: (project: string, artifact: string) => void;
 }
 
-export function Projects({ app, places, bench, kept, onOpen }: ProjectsProps) {
+/** The project the tree was last drawn with. Kept apart from the tree, which is made anew where the widgets round it come and go. */
+let last: { here: string; workspace: string } | null = null;
+
+export function Projects({ app, places, bench, kept, onOpen, onSee }: ProjectsProps) {
   useHeard(places.listen);
   useHeard(bench.listen);
   const here = places.project.id;
@@ -67,17 +78,22 @@ export function Projects({ app, places, bench, kept, onOpen }: ProjectsProps) {
 
   // The project somebody goes to is open in the tree, however it was gone to. One that is only open now because the one before it was
   // deleted is left as it was.
-  const was = useRef({ here, workspace: places.workspace.id });
   useEffect(() => {
-    const before = was.current;
+    const before = last ?? { here, workspace: places.workspace.id };
     const left = before.workspace === places.workspace.id && !places.workspace.projects.some((one) => one.id === before.here);
     if (before.here !== here && !left) turn(lineOf(here), true);
-    was.current = { here, workspace: places.workspace.id };
+    last = { here, workspace: places.workspace.id };
   }, [here]);
 
   const source = useMemo((): OutlineSource => {
+    const line = (project: string, one: Component): OutlineNode => ({ id: lineOf(project, one.id), name: one.name, kind: one.kind === 'artifact' ? (one.type ?? 'picture') : one.kind });
+    // Under a file stand its outputs, as they are now, and what was kept of them.
     const lines = (project: string, tree: Tree, from: string | null): OutlineNode[] =>
-      tree.children(from).map((one) => ({ id: lineOf(project, one.id), name: one.name, kind: one.kind, ...(one.kind === 'folder' ? { children: lines(project, tree, one.id) } : {}) }));
+      tree.shownIn(from).map((one) => {
+        if (one.kind === 'folder') return { ...line(project, one), children: lines(project, tree, one.id) };
+        if (!isCode(one)) return line(project, one);
+        return { ...line(project, one), children: [...outputsOf(one).map(({ id, name, type }) => ({ id: lineOf(project, id), name, kind: type, small: true })), ...tree.keptOf(one).map((each) => ({ ...line(project, each), small: true }))] };
+      });
     return {
       nodes: () =>
         places.workspace.projects.map(({ id, name, ...rest }) => ({ id: lineOf(id), name, kind: 'project', strong: id === places.project.id, children: lines(id, id === places.project.id ? bench.tree : treeIn(kept, { id, name, ...rest }), null) })),
@@ -90,7 +106,13 @@ export function Projects({ app, places, bench, kept, onOpen }: ProjectsProps) {
         if (from.component === null) return 'Projects stand in the order they were made.';
         if (!into || into.project !== from.project) return 'A component stays in its own project.';
         if (from.project !== places.project.id) return 'Open that project first.';
-        return bench.tree.move(from.component, into.component, index);
+        if (from.output) return 'An output stays with its file. Keep it, and it is a thing of its own.';
+        if (into.output || isCode(bench.tree.get(into.component))) return 'Only a folder holds other things.';
+        // The place is counted among the lines that are seen, and some that stand there are listed under their files.
+        const { tree } = bench;
+        const seen = tree.shownIn(into.component).filter((one) => one.id !== from.component);
+        const among = tree.children(into.component).filter((one) => one.id !== from.component);
+        return tree.move(from.component, into.component, seen[index] ? among.indexOf(seen[index]) : among.length);
       },
     };
   }, []);
@@ -120,18 +142,19 @@ export function Projects({ app, places, bench, kept, onOpen }: ProjectsProps) {
         icon={sign}
         expanded={unfolded}
         onExpanded={unfold}
-        current={bench.chosen === null ? lineOf(here) : lineOf(here, bench.chosen)}
+        current={bench.chosen === null ? lineOf(here) : lineOf(here, bench.chosenOutput ?? bench.chosen)}
         currentFill
         cursorMark="focus"
-        lineMenu={(node) => (node.kind === 'project' ? 'project' : 'component')}
+        lineMenu={(node) => (node.kind === 'project' ? 'project' : ofLine(node.id).output ? null : 'component')}
         onRefused={(why) => void app.toasts.add(why, { kind: 'error' })}
         onOpen={(node) => {
-          const { project, component } = ofLine(node.id);
+          const { project, component, output } = ofLine(node.id);
           if (component === null) {
             if (project === here) return turn(node.id);
             turn(node.id, true);
             places.go(places.workspace.id, project);
-          } else if (node.kind === 'folder') turn(node.id);
+          } else if (output) onSee(project, `${component}:${output}`);
+          else if (node.kind === 'folder') turn(node.id);
           else onOpen(project, component);
         }}
       />

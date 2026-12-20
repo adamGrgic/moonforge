@@ -13,6 +13,10 @@ export class Kitchen {
   commands: readonly Command[] = [];
   /** Why there is no engine, where there is none. */
   none: string | null = null;
+  /** Which build of the engine this is, as its commit; null until it is known. */
+  engine: string | null = null;
+  /** Told as a recipe has been carried out. */
+  onDone: () => void = () => {};
   steps: readonly Step[] = [];
   problems: readonly CodeProblem[] = [];
   /** What came of the steps, as many as were done. */
@@ -89,7 +93,7 @@ export class Kitchen {
   }
 
   private heard(said: FromWorker): void {
-    if ('commands' in said) this.commands = said.commands;
+    if ('commands' in said) [this.commands, this.engine] = [said.commands, said.engine];
     else if ('none' in said) return this.gone(said.none);
     else if (said.run !== this.running?.run) return;
     else if ('done' in said) return void this.coming.push(said.done);
@@ -119,8 +123,18 @@ export class Kitchen {
       const text = this.text!;
       this.text = null;
       this.cook(text);
-    }
+    } else this.onDone();
   }
+
+  /** Lets the engine go. */
+  close(): void {
+    this.worker?.terminate();
+    this.worker = null;
+    this.running = null;
+  }
+
+  /** Whether what is here is what came of this text. */
+  doneWith = (text: string): boolean => this.text === text && !this.running;
 
   /** How many steps are done by a line. */
   private until = (line: number): number => this.steps.filter((one, at) => one.line <= line && at < this.done.length).length;

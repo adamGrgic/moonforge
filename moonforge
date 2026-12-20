@@ -26,7 +26,7 @@ build() {
   "$here/src/engine/build.sh"
   if [ -f "$here/dist/engine/rocketfactory_wasm.js" ]; then
     mkdir -p "$data/app/engine"
-    cp "$here"/dist/engine/*.js "$here"/dist/engine/*.wasm "$data/app/engine/"
+    cp "$here"/dist/engine/*.js "$here"/dist/engine/*.wasm "$here/dist/engine/from" "$data/app/engine/"
   fi
   # Where an agent's programs are found here: opened from Windows, nothing of this shell's is known.
   printf '%s' "$PATH" >"$data/path"
