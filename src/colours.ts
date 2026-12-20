@@ -48,14 +48,14 @@ function assembly(line: string): Word[] {
   return out;
 }
 
-const FLOW = words('if else for while do switch case default break continue return discard');
-const TYPES = words(`void bool int uint float vec2 vec3 vec4 ivec2 ivec3 ivec4 uvec2 uvec3 uvec4 bvec2 bvec3 bvec4 mat2 mat3 mat4 sampler2D
+export const FLOW = words('if else for while do switch case default break continue return discard');
+export const TYPES = words(`void bool int uint float vec2 vec3 vec4 ivec2 ivec3 ivec4 uvec2 uvec3 uvec4 bvec2 bvec3 bvec4 mat2 mat3 mat4 sampler2D
   const in out inout uniform struct highp mediump lowp precision`);
-const DOES = words(`radians degrees sin cos tan asin acos atan sinh cosh tanh pow exp log exp2 log2 sqrt inversesqrt abs sign floor trunc round
+export const DOES = words(`radians degrees sin cos tan asin acos atan sinh cosh tanh pow exp log exp2 log2 sqrt inversesqrt abs sign floor trunc round
   ceil fract mod min max clamp mix step smoothstep length distance dot cross normalize faceforward reflect refract texture texelFetch
   dFdx dFdy fwidth any all not lessThan greaterThan equal matrixCompMult transpose inverse determinant isnan isinf`);
 /** What Moonforge gives a shader. */
-const GIVEN = words('time size glow picture pixel');
+export const GIVEN = words('time size glow picture pixel');
 
 function shader(line: string): Word[] {
   const out: Word[] = [];

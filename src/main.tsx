@@ -47,12 +47,15 @@ import { keptIn, Places } from './places.ts';
 import type { Code, Component, Kind } from './tree.ts';
 import { CODES, isCode } from './tree.ts';
 import { ofLine, Projects, workspaceOf } from './projects.tsx';
+import { REGISTERS } from './riscv.ts';
 import { Picture } from './shader.ts';
 import { actsOn, screenOf, seenIn } from './seen.ts';
 import { sharedHere } from './shared.ts';
 import { Artifacts } from './artifactsview.tsx';
 import { keptMotion, Settings } from './settings.tsx';
 import { SKIES, skyOf, skyScene } from './skies.ts';
+import { explainCode } from './explain.ts';
+import { ownName } from './meanings.ts';
 import { paintCode } from './painted.ts';
 import { nameWidgets, withWidgets } from './widgets.ts';
 
@@ -219,6 +222,22 @@ const app: Template = {
       if (line && at === within) bench.kitchen.lookAt(now);
       [line, within] = [now, at];
     });
+    // What a word of code means. Where the program is gone through, what its registers hold and where its labels are is said with it.
+    const explained = explainCode((code, text) => {
+      const runs = code.closest('#view-assembly') !== null;
+      return {
+        register: (name) => (runs ? { now: bench.now?.registers[(REGISTERS as readonly string[]).indexOf(ownName(name))], uses: bench.uses[name] } : {}),
+        label: (name) => {
+          const line = text.split('\n').findIndex((one) => one.replace(/(#|\/\/).*$/, '').split(':').slice(0, -1).some((each) => each.trim() === name)) + 1;
+          const address = runs ? bench.program?.named.get(name) : undefined;
+          return { ...(line ? { line } : {}), ...(address === undefined ? {} : { address }) };
+        },
+        command: (id) => bench.kitchen.command(id),
+      };
+    });
+    bench.listen(() => explained.again());
+    app.commands.add({ id: 'code.says', name: 'What is this word?', run: () => void (explained.atCaret() || say('Put the caret in a word of code first')) });
+    bind({ 'alt+q': 'code.says' });
     // Everything the engine can do, by what it is done to, put in as the line after the step that is looked at.
     const GROUPS: readonly [RegExp, string][] = [[/^raster\.document/, 'The picture'], [/^raster\.layer/, 'Layers'], [/^raster\.adjust/, 'Light and colour'], [/^paint\./, 'Painting'], [/^raster\.select/, 'Selecting'], [/^raster\.history/, 'Going back'], [/./, 'Others']];
     app.menus.add({
@@ -664,7 +683,7 @@ const app: Template = {
       ),
       menus: withWidgets([
         { name: 'Project', items: ['new.lesson', 'new.notebook', 'new.assembly', 'new.shader', 'new.recipe', 'new.folder', '-', 'component.rename', 'component.copy', 'component.remove', '-', 'project.new', 'project.rename', 'project.remove'] },
-        { name: 'Lesson', items: ['notebook.open', '-', 'lab.next', 'lab.back', '-', 'lab.check', 'lab.fresh'] },
+        { name: 'Lesson', items: ['code.says', 'notebook.open', '-', 'lab.next', 'lab.back', '-', 'lab.check', 'lab.fresh'] },
         { name: 'Run', items: ['transport.play', 'transport.step', 'transport.back', 'transport.start', '-', 'transport.faster', 'transport.slower', '-', ...PLAYED_ITEMS] },
         { name: 'View', items: ['see.full', 'see.window', 'see.browser', '-', 'dialog.settings', 'motion.turn', '-', 'sky.next', ...SKIES.map((one) => `sky.${one.id}`), '-', 'look.tier'] },
       ], info.panels),

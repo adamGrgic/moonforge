@@ -63,6 +63,56 @@
   --mf-text: #205a24;
 }
 
+/* What a word means, beside it: the kit's tip, with more to say. */
+.mf-meaning {
+  flex-direction: column;
+  gap: 5px;
+  align-items: flex-start;
+  width: max-content;
+  max-width: min(340px, calc(100vw - 16px));
+  padding: 9px 12px;
+  line-height: 1.45;
+}
+
+.mf-meaning[hidden] {
+  display: none;
+}
+
+.mf-meaning-title {
+  color: var(--mf-op);
+  font-weight: 600;
+}
+
+.mf-meaning-title[data-sort='jump'] {
+  color: var(--mf-jump);
+}
+
+.mf-meaning-title:is([data-sort='register'], [data-sort='type'], [data-sort='name']) {
+  color: var(--mf-register);
+}
+
+.mf-meaning-title:is([data-sort='label'], [data-sort='given']) {
+  color: var(--mf-label);
+}
+
+.mf-meaning-title[data-sort='number'] {
+  color: var(--mf-number);
+}
+
+.mf-meaning-title:is([data-sort='text'], [data-sort='directive']) {
+  color: var(--mg-text);
+}
+
+.mf-meaning-says {
+  color: var(--mg-dim);
+}
+
+.mf-meaning-here,
+.mf-meaning-now {
+  color: var(--mg-text);
+  font-family: var(--mg-mono, ui-monospace, monospace);
+}
+
 ::highlight(mf-op) {
   color: var(--mf-op);
 }
