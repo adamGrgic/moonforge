@@ -46,7 +46,7 @@ import { AssemblyCode, Lesson, OverTime, Registers, ShaderCode } from './panels.
 import { keptIn, Places } from './places.ts';
 import type { Code, Component, Kind } from './tree.ts';
 import { CODES, isCode } from './tree.ts';
-import { ofLine, Projects } from './projects.tsx';
+import { ofLine, Projects, workspaceOf } from './projects.tsx';
 import { Picture } from './shader.ts';
 import { actsOn, screenOf, seenIn } from './seen.ts';
 import { sharedHere } from './shared.ts';
@@ -186,7 +186,7 @@ const app: Template = {
     panel('artifacts', () => <Artifacts app={app} bench={bench} light={light} page={() => <Simulation app={app} bench={bench} />} />);
     panel('notebook', () => <Notebook app={app} bench={bench} sliders={sliders} light={light} onOpen={(id) => reveal(id, true)} />);
     panel('registers', () => <Registers bench={bench} />);
-    panel('projects', () => <Projects app={app} places={places} bench={bench} kept={kept} onOpen={(project, component) => (places.go(places.workspace.id, project), reveal(component))} onSee={(project, artifact) => (places.go(places.workspace.id, project), bench.see(artifact), app.openView('artifacts'))} />);
+    panel('projects', () => <Projects app={app} places={places} bench={bench} kept={kept} onOpen={(project, component) => (places.goTo(project), reveal(component))} onSee={(project, artifact) => (places.goTo(project), bench.see(artifact), app.openView('artifacts'))} />);
     panel('time', () => <OverTime bench={bench} />);
     app.views.add({ id: 'sliders', title: 'Sliders', home: home('sliders').home, body: { kind: 'immediate', panel: sliders } });
     const tier = () => (document.documentElement.dataset.tier as 'full' | 'reduced' | 'flat') ?? 'full';
@@ -287,8 +287,8 @@ const app: Template = {
       go();
       if (there) app.openView('projects');
     };
-    const projectOf = (id: string) => places.workspace.projects.find((one) => one.id === id) ?? places.project;
-    const renameProject = (id = places.project.id) => void named(`Rename ${projectOf(id).name}`, 'Rename', projectOf(id).name, places.workspace.projects, id, (name) => places.renameProject(name, id));
+    const projectOf = (id: string) => places.ownerOf(id).projects.find((one) => one.id === id) ?? places.project;
+    const renameProject = (id = places.project.id) => void named(`Rename ${projectOf(id).name}`, 'Rename', projectOf(id).name, places.ownerOf(id).projects, id, (name) => places.renameProject(name, id));
     const removeProject = (id = places.project.id) => {
       const { name } = projectOf(id);
       const back = places.removeProject(id);
@@ -299,7 +299,8 @@ const app: Template = {
     app.commands.add({ id: 'project.rename', name: 'Rename this project…', run: () => renameProject() });
     app.commands.add({ id: 'project.remove', name: 'Delete this project', run: () => removeProject() });
     app.commands.add({ id: 'workspace.new', name: 'New workspace…', run: () => void named('A new workspace', 'Create', '', places.workspaces, '', (name) => staying(() => places.addWorkspace(name))) });
-    app.commands.add({ id: 'workspace.rename', name: 'Rename this workspace…', run: () => void named('Rename this workspace', 'Rename', places.workspace.name, places.workspaces, places.workspace.id, (name) => places.renameWorkspace(name)) });
+    const renameWorkspace = ({ id, name: was } = places.workspace) => void named(`Rename ${was}`, 'Rename', was, places.workspaces, id, (name) => places.renameWorkspace(name, id));
+    app.commands.add({ id: 'workspace.rename', name: 'Rename this workspace…', run: () => renameWorkspace() });
     app.commands.add({ id: 'places.open', name: 'Workspaces and projects', run: () => document.querySelector<HTMLElement>('.mf-places button')?.click() });
     bind({ 'alt+w': 'places.open', 'alt+shift+n': 'project.new', 'alt+shift+m': 'project.rename', 'alt+shift+delete': 'project.remove', 'alt+shift+s': 'workspace.new', 'alt+shift+e': 'workspace.rename' });
     app.menus.add({
@@ -320,13 +321,14 @@ const app: Template = {
     });
     app.menus.add({
       id: 'workspace',
-      title: 'Workspaces',
-      items: () => [
-        ...places.workspaces.map(({ id, name }) => ({ id: `w-${id}`, label: name, checked: id === places.workspace.id, run: () => staying(() => places.go(id)) })),
-        { kind: 'separator' },
-        { id: 'new-workspace', command: 'workspace.new' },
-        { id: 'rename-workspace', command: 'workspace.rename' },
-      ],
+      title: 'A workspace',
+      items: (line) => {
+        const of = places.workspaces.find(({ id }) => id === workspaceOf(line)) ?? places.workspace;
+        return [
+          { id: 'new-project', label: 'New project…', run: () => (staying(() => places.go(of.id)), app.commands.get('project.new')!.run()) },
+          { id: 'rename', label: 'Rename…', run: () => renameWorkspace(of) },
+        ];
+      },
     });
     // Something new of the project: it is named, put beside what is open or in the folder asked for, and opened.
     const WHAT: Partial<Record<Kind, [string, string]>> = { folder: ['A new folder', 'Folder'], assembly: ['A new assembly file', 'program.s'], shader: ['A new shader', 'picture.glsl'], recipe: ['A new recipe', 'recipe.rf'] };
@@ -383,11 +385,11 @@ const app: Template = {
     const NEW = { assembly: 'New assembly file…', shader: 'New shader…', recipe: 'New recipe…', folder: 'New folder…' } as const;
     const KINDS = ['assembly', 'shader', 'recipe', 'folder'] as const;
     const newIn = (into?: string | null) => KINDS.map((kind) => ({ id: `new-${kind}`, label: NEW[kind], run: () => void create(kind, into) }));
-    app.menus.add({ id: 'new', title: 'New', items: () => [{ id: 'new-lesson', command: 'new.lesson' }, { id: 'new-notebook', command: 'new.notebook' }, ...newIn(), { kind: 'separator' }, { id: 'new-project', command: 'project.new' }] });
+    app.menus.add({ id: 'new', title: 'New', items: () => [{ id: 'new-lesson', command: 'new.lesson' }, { id: 'new-notebook', command: 'new.notebook' }, ...newIn(), { kind: 'separator' }, { id: 'new-project', command: 'project.new' }, { id: 'new-workspace', command: 'workspace.new' }] });
     // A line of another project is of that one: it is gone to first.
     const lineMenu = (line: string | null) => {
       const { project, component } = ofLine(line ?? '');
-      return { component, there: (work: (one: Component | null) => void) => () => (places.go(places.workspace.id, project), work(bench.tree.get(component))) };
+      return { component, there: (work: (one: Component | null) => void) => () => (places.goTo(project), work(bench.tree.get(component))) };
     };
     app.menus.add({
       id: 'component',

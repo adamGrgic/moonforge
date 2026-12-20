@@ -107,3 +107,25 @@ test('deleting a project that is not open leaves the open one open, and the one 
   places.renameProject('Steps', 'first');
   assert.deepEqual([places.project.id, places.workspace.projects[0]!.name], ['rocketfactory', 'Steps']);
 });
+
+test('a project in a workspace that is not open is named, taken out and gone to where it is', () => {
+  const places = new Places(store());
+  const [first] = places.workspaces;
+  places.addWorkspace('School');
+  const school = places.workspace;
+  places.addProject('Maths');
+  const maths = places.project.id;
+  places.go(first!.id);
+  places.renameProject('Sums', maths);
+  assert.deepEqual(places.ownerOf(maths).projects.map((one) => one.name), ['First project', 'Sums']);
+  assert.equal(places.workspace.id, first!.id, 'and it is not gone to for that');
+  const back = places.removeProject(maths);
+  assert.equal(places.workspaces.at(-1)!.projects.length, 1);
+  if (typeof back === 'string') throw new Error(back);
+  back();
+  assert.equal(places.workspace.id, first!.id);
+  places.goTo(maths);
+  assert.deepEqual([places.workspace.id, places.project.name], [school.id, 'Sums']);
+  places.renameWorkspace('Home', first!.id);
+  assert.deepEqual(places.workspaces.map((one) => one.name), ['Home', 'School']);
+});

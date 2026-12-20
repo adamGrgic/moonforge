@@ -1,4 +1,4 @@
-// The projects of the workspace that is open, as a tree: each project with its folders, and in them the components everything in
+// The workspaces as a tree: in each its projects, in a project its folders, and in them the components everything in
 // the editor shows. It is the kit's outline; this says what its lines are and what is done as one is pressed, moved or asked of.
 
 import type { ComponentChildren } from 'preact';
@@ -14,14 +14,19 @@ import { outputsOf } from './artifacts.ts';
 import type { Component, Tree } from './tree.ts';
 import { isCode } from './tree.ts';
 
-/** A line of the tree: a project (`p:…`), a component of one (`c:project:component`), or an output of that (`c:project:component:what`). */
+/** A line of the tree: a workspace (`w:…`), a project (`p:…`), a component of one (`c:project:component`), or an output of that (`c:project:component:what`). */
 export const lineOf = (project: string, component?: string): string => (component === undefined ? `p:${project}` : `c:${project}:${component}`);
+export const workspaceLine = (workspace: string): string => `w:${workspace}`;
+/** The workspace a line is, and null where it is something in one. */
+export const workspaceOf = (line: string | null): string | null => (line?.startsWith('w:') ? line.slice(2) : null);
 export const ofLine = (line: string): { project: string; component: string | null; output: string | null } => {
   const [, project = '', component = null, output = null] = line.split(':');
   return { project, component, output };
 };
 
 const OPEN = 'moonforge.unfolded';
+/** Among the branches that are open: that they were kept since workspaces are branches too. */
+const WITH_WORKSPACES = 'workspaces';
 export const SIGNS: Readonly<Record<string, string>> = {
   folder: 'M2 4.5h4l1.5 1.5H14v7H2z',
   lesson: 'M3.5 3h9M3.5 6.5h9M3.5 10h6',
@@ -37,6 +42,7 @@ export const SIGNS: Readonly<Record<string, string>> = {
   page: 'M5 3.5l7 4.5l-7 4.5z',
   conversation: 'M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z',
   project: 'M2.5 2.5h11v11h-11zM2.5 6h11',
+  workspace: 'M2.5 5.5h8v8h-8zM5.5 5.5v-3h8v8h-3',
 };
 const sign = (node: OutlineNode): ComponentChildren => (
   <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
@@ -66,24 +72,28 @@ export function Projects({ app, places, bench, kept, onOpen, onSee }: ProjectsPr
   const [unfolded, setUnfolded] = useState<readonly string[]>(() => {
     try {
       const was = JSON.parse(kept.read(OPEN) ?? '') as unknown;
-      if (Array.isArray(was)) return was.filter((one): one is string => typeof one === 'string');
+      if (Array.isArray(was)) {
+        const open = was.filter((one): one is string => typeof one === 'string');
+        return open.includes(WITH_WORKSPACES) ? open : [...open, WITH_WORKSPACES, workspaceLine(places.workspace.id)];
+      }
     } catch {
       /* none kept yet */
     }
-    return [lineOf(here), lineOf(here, bench.tree.get(bench.chosen)?.in ?? '')];
+    return [WITH_WORKSPACES, workspaceLine(places.workspace.id), lineOf(here), lineOf(here, bench.tree.get(bench.chosen)?.in ?? '')];
   });
   const unfold = (next: readonly string[]) => {
     setUnfolded(next);
     kept.write(OPEN, JSON.stringify(next));
   };
-  const turn = (line: string, on = !unfolded.includes(line)) => unfold(on ? [...new Set([...unfolded, line])] : unfolded.filter((one) => one !== line));
+  const open = (...lines: string[]) => unfold([...new Set([...unfolded, ...lines])]);
+  const turn = (line: string) => (unfolded.includes(line) ? unfold(unfolded.filter((one) => one !== line)) : open(line));
 
   // The project somebody goes to is open in the tree, however it was gone to. One that is only open now because the one before it was
   // deleted is left as it was.
   useEffect(() => {
     const before = last ?? { here, workspace: places.workspace.id };
     const left = before.workspace === places.workspace.id && !places.workspace.projects.some((one) => one.id === before.here);
-    if (before.here !== here && !left) turn(lineOf(here), true);
+    if (before.here !== here && !left) open(workspaceLine(places.workspace.id), lineOf(here));
     last = { here, workspace: places.workspace.id };
   }, [here]);
 
@@ -98,14 +108,14 @@ export function Projects({ app, places, bench, kept, onOpen, onSee }: ProjectsPr
       });
     return {
       nodes: () =>
-        places.workspace.projects.map(({ id, name, ...rest }) => ({ id: lineOf(id), name, kind: 'project', strong: id === places.project.id, children: lines(id, id === places.project.id ? bench.tree : treeIn(kept, { id, name, ...rest }), null) })),
+        places.workspaces.map((of) => ({ id: workspaceLine(of.id), name: of.name, kind: 'workspace', strong: of.id === places.workspace.id, children: of.projects.map(({ id, name, ...rest }) => ({ id: lineOf(id), name, kind: 'project', strong: id === places.project.id, children: lines(id, id === places.project.id ? bench.tree : treeIn(kept, { id, name, ...rest }), null) })) })),
       listen: (heard) => {
         const all = [places.listen(heard), bench.listen(heard)];
         return () => all.forEach((one) => one());
       },
       move: (line, parent, index) => {
         const [from, into] = [ofLine(line), parent === null ? null : ofLine(parent)];
-        if (from.component === null) return 'Projects stand in the order they were made.';
+        if (from.component === null) return 'Workspaces and projects stand in the order they were made.';
         if (!into || into.project !== from.project) return 'A component stays in its own project.';
         if (from.project !== places.project.id) return 'Open that project first.';
         if (from.output) return 'An output stays with its file. Keep it, and it is a thing of its own.';
@@ -126,15 +136,6 @@ export function Projects({ app, places, bench, kept, onOpen, onSee }: ProjectsPr
   };
   return (
     <div class="mf-projects">
-      <div class="mf-projects-head">
-        <button type="button" class="mg-control mg-button quiet mf-projects-where" aria-haspopup="menu" aria-label={`Workspace: ${places.workspace.name}`} {...tooltip('Switch workspace')} onClick={(event) => under(event, 'workspace')}>
-          <span>{places.workspace.name}</span>
-          <Glyph name="down" />
-        </button>
-        <button type="button" class="mg-control mg-button quiet mf-projects-new" aria-haspopup="menu" aria-label="New" {...tooltip('New')} onClick={(event) => under(event, 'new')}>
-          <Glyph name="plus" />
-        </button>
-      </div>
       <Outline
         source={source}
         label="Projects"
@@ -147,14 +148,23 @@ export function Projects({ app, places, bench, kept, onOpen, onSee }: ProjectsPr
         current={bench.chosen === null ? lineOf(here) : lineOf(here, bench.chosenOutput ?? bench.chosen)}
         currentFill
         cursorMark="focus"
-        lineMenu={(node) => (node.kind === 'project' ? 'project' : ofLine(node.id).output ? null : 'component')}
+        endOf={(node) =>
+          workspaceOf(node.id) === places.workspace.id && (
+            <button type="button" class="mg-control mg-button quiet mf-projects-new" aria-haspopup="menu" aria-label="New" {...tooltip('New')} onClick={(event) => under(event, 'new')} onKeyDown={(event) => event.stopPropagation()}>
+              <Glyph name="plus" />
+            </button>
+          )
+        }
+        lineMenu={(node) => (node.kind === 'project' || node.kind === 'workspace' ? node.kind : ofLine(node.id).output ? null : 'component')}
         onRefused={(why) => void app.toasts.add(why, { kind: 'error' })}
         onOpen={(node) => {
           const { project, component, output } = ofLine(node.id);
+          if (node.kind === 'workspace') return turn(node.id);
           if (component === null) {
             if (project === here) return turn(node.id);
-            turn(node.id, true);
-            places.go(places.workspace.id, project);
+            places.goTo(project);
+            // It was gone to from here, so this is still what is looked at.
+            app.openView('projects');
           } else if (output) onSee(project, `${component}:${output}`);
           else if (node.kind === 'folder') turn(node.id);
           else onOpen(project, component);

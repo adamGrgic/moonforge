@@ -97,6 +97,15 @@ export class Places {
     this.changed(workspace, (one) => ({ ...one, last: project ?? one.last }), workspace);
   }
 
+  /** The workspace a project is in. */
+  ownerOf(project: string): Workspace {
+    return this.now.all.find((one) => one.projects.some((each) => each.id === project)) ?? this.workspace;
+  }
+  /** Goes to a project, whichever workspace it is in. */
+  goTo(project: string): void {
+    this.go(this.ownerOf(project).id, project);
+  }
+
   addProject(name: string): void {
     const made: Project = { id: fresh(), name: name.trim(), begins: 'empty' };
     this.changed(this.now.at, (one) => ({ ...one, projects: [...one.projects, made], last: made.id }));
@@ -112,20 +121,22 @@ export class Places {
   /** Takes out a project, the one that is open where none is said; what is in it is kept, so that it can be put back. How to, or why
    *  not. Where it was the open one, the one beside it is open then. */
   removeProject(id = this.project.id): (() => void) | string {
-    const { now, project, workspace } = this;
+    const { now } = this;
+    const workspace = this.ownerOf(id);
+    const open = workspace.projects.find((one) => one.id === workspace.last) ?? workspace.projects[0]!;
     if (workspace.projects.length === 1) return 'A workspace has at least one project. Add another first.';
     const at = workspace.projects.findIndex((one) => one.id === id);
     if (at < 0) return 'That project is not here any more.';
     const rest = workspace.projects.filter((one) => one.id !== id);
-    this.changed(now.at, (one) => ({ ...one, projects: rest, last: project.id === id ? rest[Math.max(0, at - 1)]!.id : project.id }));
-    return () => this.changed(workspace.id, () => workspace, workspace.id);
+    this.changed(workspace.id, (one) => ({ ...one, projects: rest, last: open.id === id ? rest[Math.max(0, at - 1)]!.id : open.id }));
+    return () => this.changed(workspace.id, () => workspace, workspace.id === now.at ? workspace.id : this.now.at);
   }
 
   renameProject(name: string, id = this.project.id): void {
-    this.changed(this.now.at, (one) => ({ ...one, projects: one.projects.map((each) => (each.id === id ? { ...each, name: name.trim() } : each)) }));
+    this.changed(this.ownerOf(id).id, (one) => ({ ...one, projects: one.projects.map((each) => (each.id === id ? { ...each, name: name.trim() } : each)) }));
   }
-  renameWorkspace(name: string): void {
-    this.changed(this.now.at, (one) => ({ ...one, name: name.trim() }));
+  renameWorkspace(name: string, id = this.now.at): void {
+    this.changed(id, (one) => ({ ...one, name: name.trim() }));
   }
 
   /** Why a name cannot be given, in a sentence: another beside it has it. */

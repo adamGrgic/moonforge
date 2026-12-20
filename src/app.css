@@ -517,35 +517,20 @@ html {
   font-size: calc(12px * var(--mg-size));
 }
 
-.mf-projects-where {
-  display: flex;
-  gap: 4px;
-  align-items: center;
-  min-width: 0;
-  padding-inline: 8px 6px;
-}
-
-.mf-projects-where > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.mf-projects-head .mg-icon {
-  flex: none;
-  width: 14px;
-  height: 14px;
-}
-
-.mf-projects-head > .mf-projects-new {
+.mf-projects .mf-projects-new {
   display: grid;
   flex: none;
   place-items: center;
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   min-height: 0;
   padding: 0;
   border-radius: 50%;
+}
+
+.mf-projects-new .mg-icon {
+  width: 14px;
+  height: 14px;
 }
 
 .mf-projects > :last-child {
