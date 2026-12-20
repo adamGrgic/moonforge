@@ -121,7 +121,7 @@ html {
   background: var(--mf-veil);
 }
 
-/* The speed chosen is a pill in its own ground, with no line under it, and glides as the tabs' does. */
+/* The speed chosen is a pill in its own ground, with no line under it, and glides as the mark of the tabs does. */
 .mg-workbench .mg-speeds {
   position: relative;
   isolation: isolate;
@@ -185,38 +185,14 @@ html {
   box-shadow: none;
 }
 
-/* No boxes: a tab is its name, the one shown brighter on a pill that glides to the next; the play bar, the tables and the gutter have no lines. */
-.mg-workbench .mg-tabbar,
-.mg-workbench .mg-tabs {
-  border: 0;
+/* The kit's tabs. No panel has a ground here for the one that is shown to join, so it has a little of its own. */
+.mg-workbench .mg-tabbar {
   background: none;
 }
 
-.mg-workbench .mg-tabs {
-  padding-left: 10px;
-}
-
-/* The kit's own mark, which it moves; the clear edge keeps the pill off the row's. */
 .mg-workbench .mg-tab-mark {
-  border: 3px solid transparent;
-  border-radius: 999px;
-  background: var(--mg-control-bg) padding-box;
-}
-
-.mg-workbench .mg-tab,
-.mg-workbench .mg-tab:hover,
-.mg-workbench .mg-tab[aria-selected='true'] {
-  border-color: transparent;
-  background: none;
-}
-
-.mg-workbench .mg-tab {
-  color: var(--mg-faint);
-}
-
-.mg-workbench .mg-tab:hover,
-.mg-workbench .mg-tab[aria-selected='true'] {
-  color: var(--mg-text);
+  border-color: var(--mf-rim-here);
+  background: color-mix(in srgb, var(--mg-text) 8%, transparent);
 }
 
 /* The + level with the names. */
@@ -224,7 +200,7 @@ html {
   margin-top: 0;
 }
 
-/* What is behind it is a circle, as what is behind a tab is a pill; so is the line round it by the keyboard. */
+/* What is behind it is a circle, and so is the line round it by the keyboard. */
 .mg-workbench .mg-tabs-new::before {
   inset: auto;
   width: calc(26px * var(--mg-tall));
@@ -241,15 +217,7 @@ html {
   outline: 2px solid var(--mg-focus-ring, var(--mg-accent));
 }
 
-.mg-workbench .mg-tab-close {
-  opacity: 0;
-}
-
-.mg-workbench .mg-tab:hover .mg-tab-close,
-.mg-workbench .mg-tab:focus-within .mg-tab-close {
-  opacity: 1;
-}
-
+/* The play bar, the tables and the gutter have no lines. */
 .mg-code[data-look='page'] .mg-code-num,
 .mg-code[data-look='page'] .mg-code-space::before,
 .mg-code[data-look='page'] > .mg-code-box {
