@@ -1041,10 +1041,13 @@ html[data-see~='graphic'] :is(.tpl-dock, .mg-workbench, .mg-group, .mg-group > .
   color: var(--mg-text);
 }
 
-.nb-edit {
-  position: absolute;
-  top: 0;
-  right: 0;
+/* The words go round it, so that it lies over none of them, and none moves as it shows. */
+.nb-words .nb-edit {
+  float: right;
+  min-height: 0;
+  margin: 0 0 4px 16px;
+  padding: 2px 8px;
+  font-size: calc(12px * var(--mg-size));
 }
 
 .nb-words.is-written {

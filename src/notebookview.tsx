@@ -256,10 +256,10 @@ function Words({ text, writing, onWriting, onWrite }: { text: string; writing: b
   if (!writing)
     return (
       <div class="nb-words" onDblClick={() => onWriting(true)}>
-        <Prose source={text} look="article" />
         <button type="button" class="mg-control mg-button quiet nb-edit" onClick={() => onWriting(true)}>
           Edit
         </button>
+        <Prose source={text} look="article" />
       </div>
     );
   return (
