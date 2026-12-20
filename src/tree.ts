@@ -9,6 +9,7 @@ import type { Lesson } from './lessons.ts';
 import { isNotebook } from './notebook.ts';
 import { PARTS } from './engine/parts.ts';
 import { LABS } from './labs.ts';
+import { GPU_1, GPU_2 } from './course/gpu.ts';
 
 export type Kind = 'folder' | 'lesson' | Code | 'simulation' | 'artifact' | 'conversation';
 /** What is written and run. */
@@ -41,10 +42,11 @@ const KEY = 'moonforge.tree';
 const KINDS: readonly Kind[] = ['folder', 'lesson', ...CODES, 'simulation', 'artifact', 'conversation'];
 export const isCode = (one: Component | null | undefined): one is Component & { kind: Code } => (CODES as readonly (string | undefined)[]).includes(one?.kind);
 
-/** What a project begins with: the labs for somebody learning, parts of rocketfactory to try, or nothing but its conversation. */
-export type Begins = 'labs' | 'rocketfactory' | 'empty';
-const SETS: Readonly<Record<Begins, readonly Lab[]>> = { labs: LABS, rocketfactory: PARTS, empty: [] };
-const ALL: readonly Lab[] = [...LABS, ...PARTS];
+/** What a project begins with: the labs for somebody learning, parts of rocketfactory to try, a part of a course, or nothing but its
+ *  conversation. */
+export type Begins = 'labs' | 'rocketfactory' | 'gpu1' | 'gpu2' | 'empty';
+export const SETS: Readonly<Record<Begins, readonly Lab[]>> = { labs: LABS, rocketfactory: PARTS, gpu1: GPU_1, gpu2: GPU_2, empty: [] };
+const ALL: readonly Lab[] = Object.values(SETS).flat();
 
 const ENDS: Partial<Record<Kind, string>> = { assembly: '.s', shader: '.glsl', recipe: '.rf' };
 
@@ -53,7 +55,7 @@ const begins = (of: Begins): Component[] => [
   ...SETS[of].flatMap((lab): Component[] => [
     { id: `f-${lab.id}`, kind: 'folder', name: lab.title, in: null, lab: lab.id },
     { id: `l-${lab.id}`, kind: 'lesson', name: 'Lesson', in: `f-${lab.id}`, lab: lab.id },
-    { id: lab.id, kind: lab.kind, name: `${lab.id}${ENDS[lab.kind]}`, in: `f-${lab.id}`, lab: lab.id },
+    { id: lab.id, kind: lab.kind, name: `${lab.file ?? lab.id}${ENDS[lab.kind]}`, in: `f-${lab.id}`, lab: lab.id },
   ]),
   { id: 'talk', kind: 'conversation', name: 'Conversation', in: null },
 ];

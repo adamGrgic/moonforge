@@ -24,9 +24,9 @@ test('a lab as it comes is not answered yet, and its answer is right', () => {
 });
 
 test('the sun on the right is the answer, in the middle and on the left is not', () => {
-  const picture = (x: number, y: number) => ({ size: 64, bright: Float32Array.from({ length: 4096 }, (_, at) => (Math.hypot(((at % 64) + 0.5) / 32 - 1 - x, 1 - (Math.floor(at / 64) + 0.5) / 32 - y) < 0.4 ? 0.7 : 0.1)) });
+  const picture = (x: number, y: number) => ({ size: 64, bright: Float32Array.from({ length: 4096 }, (_, at) => (Math.hypot(((at % 64) + 0.5) / 32 - 1 - x, 1 - (Math.floor(at / 64) + 0.5) / 32 - y) < 0.4 ? 0.7 : 0.1)), rgb: new Float32Array(4096 * 3) });
   assert.deepEqual([picture(0.5, 0), picture(0, 0), picture(-0.5, 0), picture(0.5, 0.5)].map((one) => dots.check!(one).right), [true, false, false, false]);
-  assert.equal(dots.check!({ size: 64, bright: new Float32Array(4096) }).right, false);
+  assert.equal(dots.check!({ size: 64, bright: new Float32Array(4096), rgb: new Float32Array(4096 * 3) }).right, false);
 });
 
 test('the code is there the next time, and as it came when that is asked', () => {

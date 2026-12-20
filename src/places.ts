@@ -28,14 +28,28 @@ const ENGINE: Project = { id: 'rocketfactory', name: 'First steps', begins: 'roc
 const ENGINES: Workspace = { id: 'rocketfactory', name: 'rocketfactory', projects: [ENGINE], last: ENGINE.id };
 /** Said among what came, once that has a workspace of its own: before, the two stood in one, called Learning. */
 const APART = 'apart';
-const CAME: string[] = [ENGINE.id, APART];
+/** What has come since, each put in once: a project with the workspace it is for. Whoever deleted that workspace is not given it again. */
+const SINCE: readonly { workspace: { id: string; name: string }; project: Project }[] = [
+  { workspace: { id: 'gpus', name: 'GPUs' }, project: { id: 'gpu1', name: '1 · What a GPU is', begins: 'gpu1' } },
+  { workspace: { id: 'gpus', name: 'GPUs' }, project: { id: 'gpu2', name: '2 · Thinking in parallel', begins: 'gpu2' } },
+];
+const CAME: string[] = [ENGINE.id, APART, ...SINCE.map(({ project }) => project.id)];
+function since(all: readonly Workspace[], came: readonly string[] = []): Workspace[] {
+  let now = [...all];
+  for (const { workspace, project } of SINCE) {
+    if (came.includes(project.id)) continue;
+    if (now.some((one) => one.id === workspace.id)) now = now.map((one) => (one.id === workspace.id ? { ...one, projects: [...one.projects, project] } : one));
+    else if (!SINCE.some((one) => one.workspace.id === workspace.id && came.includes(one.project.id))) now.push({ ...workspace, projects: [project], last: project.id });
+  }
+  return now;
+}
 interface All {
   at: string;
   all: Workspace[];
   /** The projects that came with the app and were put in, so that none is put in twice. */
   came?: string[];
 }
-const BEGINS: All = { at: 'learning', all: [{ id: 'learning', name: 'Assembly', projects: [{ id: FIRST, name: 'First steps' }], last: FIRST }, ENGINES], came: CAME };
+const BEGINS: All = { at: 'learning', all: since([{ id: 'learning', name: 'Assembly', projects: [{ id: FIRST, name: 'First steps' }], last: FIRST }, ENGINES]), came: CAME };
 
 /** An id nobody sees: letters and digits alone, since it names files and a channel. */
 const fresh = (): string => Array.from(crypto.getRandomValues(new Uint8Array(10)), (one) => (one % 36).toString(36)).join('');
@@ -65,7 +79,8 @@ function read(text: string | null): All {
     if (!said.came?.includes(ENGINE.id)) all = all.map((one, at) => (at === 0 ? { ...one, projects: [...one.projects, { ...ENGINE, name: ENGINES.name }] } : one));
     if (!all.length) return BEGINS;
     const now = { at: all.some((one) => one.id === said.at) ? said.at : all[0]!.id, all };
-    return { ...(said.came?.includes(APART) ? now : apart(now)), came: CAME };
+    const own = said.came?.includes(APART) ? now : apart(now);
+    return { at: own.at, all: since(own.all, said.came), came: CAME };
   } catch {
     /* nothing kept, or nothing that can be read: it begins as it does the first time */
   }

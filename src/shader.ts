@@ -137,7 +137,7 @@ export class Picture {
     try {
       device.pass(good, { into: target, inputs: [this.texture!], uniforms: [0, 1, 0.4, 0] });
       const { data } = await device.read(target);
-      return { size, bright: Float32Array.from({ length: size * size }, (_, at) => (data[at * 4]! + data[at * 4 + 1]! + data[at * 4 + 2]!) / 765) };
+      return { size, bright: Float32Array.from({ length: size * size }, (_, at) => (data[at * 4]! + data[at * 4 + 1]! + data[at * 4 + 2]!) / 765), rgb: Float32Array.from({ length: size * size * 3 }, (_, at) => data[Math.floor(at / 3) * 4 + (at % 3)]! / 255) };
     } finally {
       target.dispose();
     }

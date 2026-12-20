@@ -14,10 +14,14 @@ export interface Answer {
 export interface Dots {
   size: number;
   bright: Float32Array;
+  /** Its three lights, dot by dot. */
+  rgb: Float32Array;
 }
 
 interface Common {
   id: string;
+  /** What its file is called, where that is not its id. */
+  file?: string;
   title: string;
   /** The lesson, in Markdown. */
   lesson: string;
