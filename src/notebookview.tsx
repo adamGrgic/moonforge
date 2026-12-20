@@ -1,0 +1,292 @@
+// The notebook on the page: a folder's lesson from top to bottom, each piece of code with what came of it under it. Everything is worked
+// out again as it is written, so that what stands under a piece is always what the pieces above it come to now.
+
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import type { MoonGlass } from '../../moonglass/src/core/app.ts';
+import type { CodeProblem } from '../../moonglass/src/core/code.ts';
+import type { ImmediatePanel } from '../../moonglass/src/core/immediate.ts';
+import { CodeView, ImmediateView, MarkdownEditor, Prose, Segmented, useHeard } from '../../moonglass/src/preact/index.ts';
+import type { Bench } from './bench.ts';
+import type { Done } from './engine/cook.ts';
+import { Kitchen } from './engine/kitchen.ts';
+import { sharedWorker } from './engine/shared.ts';
+import type { Piece, Ran, Way } from './notebook.ts';
+import { chainsOf, going, goesOn, piecesOf, putAfter, ranAll, readsFrom, without, written } from './notebook.ts';
+import type { Print } from './prints.ts';
+import { Prints, TALL, WIDE } from './prints.ts';
+import type { Light } from './shader.ts';
+import type { Code } from './tree.ts';
+
+const NAMES: Readonly<Record<Code, string>> = { assembly: 'Assembly', shader: 'Shader', recipe: 'Recipe' };
+const LANG: Readonly<Record<Code, string>> = { assembly: 'shell', shader: 'glsl', recipe: 'shell' };
+
+/** What came of a piece of a recipe: the picture after its last line. */
+interface Cooked {
+  done: Done | null;
+  problems: CodeProblem[];
+  wrong: string | null;
+}
+
+/** What a notebook has that outlasts one drawing of it: its kitchens and its prints. */
+class Works {
+  private readonly heard = new Set<() => void>();
+  private readonly start = sharedWorker(() => new Worker(new URL('engine/worker.js', document.baseURI), { type: 'module' }));
+  private readonly kitchens: Kitchen[] = [];
+  readonly prints: Prints;
+  constructor(app: MoonGlass, light: () => Light) {
+    this.prints = new Prints(app.frames, light, this.tell);
+  }
+  listen = (heard: () => void): (() => void) => (this.heard.add(heard), () => void this.heard.delete(heard));
+  private tell = (): void => {
+    for (const one of this.heard) one();
+  };
+  kitchen = (at: number): Kitchen => (this.kitchens[at] ??= new Kitchen(this.tell, this.listen, this.start));
+}
+
+export interface NotebookProps {
+  app: MoonGlass;
+  bench: Bench;
+  /** The sliders a shader reads, and what they say. */
+  sliders: ImmediatePanel;
+  light: () => Light;
+  /** Opens a file by itself. */
+  onOpen: (file: string) => void;
+}
+
+export function Notebook({ app, bench, sliders, light, onOpen }: NotebookProps) {
+  const works = useMemo(() => new Works(app, light), []);
+  useHeard(bench.listen);
+  useHeard(works.listen);
+  useHeard((heard) => sliders.state.listen(heard));
+  useEffect(() => () => works.prints.dispose(), []);
+  const { tree } = bench;
+  const { folder, lesson, files } = bench.folder;
+  const text = lesson ? bench.codeOf(lesson.id) : '';
+  const all = files.map(({ id, kind, name }) => ({ id, kind: kind as Code, name, text: bench.codeOf(id) }));
+  const rest: Way = lesson?.anew ? 'anew' : 'on';
+  const key = JSON.stringify([text, all, rest]);
+  const { pieces, ran, chains } = useMemo(() => {
+    const pieces = piecesOf(text, all);
+    return { pieces, ran: ranAll(pieces, rest), chains: chainsOf(pieces, rest) };
+  }, [key]);
+  useEffect(() => chains.forEach((chain, at) => works.kitchen(at).cook(chain.text, true)), [chains]);
+
+  const cooked = new Map<number, Cooked>();
+  chains.forEach((chain, at) => {
+    const { steps, done, problems, none } = works.kitchen(at);
+    for (const one of chain.pieces) {
+      const to = one.from + one.lines;
+      const last = steps.findLastIndex((step, k) => step.line <= to && k < done.length);
+      const above = problems.some((each) => each.line <= one.from);
+      cooked.set(one.at, {
+        done: done[last] ?? null,
+        problems: problems.filter((each) => each.line > one.from && each.line <= to).map((each) => ({ ...each, line: each.line - one.from })),
+        wrong: none ? `rocketfactory’s engine is not here. ${none}` : above ? 'This goes on from the piece above, which has to be mended first.' : null,
+      });
+    }
+  });
+  const prints = pieces.flatMap((piece, at): Print[] => {
+    if (piece.kind !== 'shader') return [];
+    const from = readsFrom(pieces, at, rest);
+    return [{ at, code: piece.text, reads: from === null ? null : pieces[from]!.kind === 'shader' ? { print: from } : (cooked.get(from)?.done?.picture ?? null) }];
+  });
+  useEffect(() => works.prints.set(prints), [key, ...prints.map((one) => one.reads && 'data' in one.reads && one.reads.data)]);
+  useEffect(() => works.prints.again(), [JSON.stringify(light())]);
+
+  const [editing, setEditing] = useState<number | null>(null);
+  useEffect(() => setEditing(null), [lesson?.id, folder?.id]);
+  /** The lesson's text becomes another; a folder that has no lesson yet is given one. */
+  const change = (to: (text: string) => string) => {
+    const into = lesson ?? tree.lessonFor(folder, files[0] ?? null);
+    bench.write(into.id, to(text));
+    if (!lesson) bench.open(files[0]?.id ?? into.id);
+  };
+  const write = (piece: Piece, body: string) => {
+    if (!piece.file) return change((now) => written(now, piece, body));
+    bench.write(piece.file, body);
+    bench.onWritten(piece.file, body);
+  };
+  const put = (after: number, kind: 'words' | Code) => {
+    change((now) => putAfter(now, pieces, after, kind, kind === 'words' ? 'Write here.' : tree.begins(kind).trimEnd()));
+    if (kind === 'words') setEditing(after + 1);
+  };
+  const remove = (piece: Piece) => {
+    const was = text;
+    change((now) => without(now, piece));
+    app.toasts.add('That piece was deleted', { action: { label: 'Undo', run: () => change(() => was) } });
+  };
+  const turn = (at: number) => {
+    const to: Way = goesOn(pieces[at]!, rest) ? 'anew' : 'on';
+    change((now) => going(now, pieces, at, to === rest ? null : to));
+  };
+  const Add = ({ after }: { after: number }) => (
+    <div class="nb-add" data-end={after === pieces.length - 1 || undefined}>
+      <span aria-hidden="true">Add</span>
+      {(['words', 'assembly', 'shader', 'recipe'] as const).map((kind) => (
+        <button key={kind} type="button" class="mg-control mg-button quiet" aria-label={`Add ${kind === 'words' ? 'words' : NAMES[kind].toLowerCase()} here`} onClick={() => put(after, kind)}>
+          {kind === 'words' ? 'Words' : NAMES[kind]}
+        </button>
+      ))}
+    </div>
+  );
+  const slid = pieces.findIndex((one) => one.kind === 'shader' && /\b(size|glow)\b/.test(one.text));
+
+  return (
+    <div class="nb">
+      <div class="nb-page">
+        <div class="nb-head">
+          <h2>{folder?.name ?? files[0]?.name ?? 'Nothing here yet'}</h2>
+          {pieces.some((one) => one.kind !== 'words') && (
+            <span class="nb-way">
+              <span>Each piece</span>
+              <Segmented label="Each piece" options={['on', 'anew'] as const} names={{ on: 'Goes on', anew: 'Begins anew' }} value={rest} onChange={(to: Way) => tree.goOn((lesson ?? tree.lessonFor(folder, files[0] ?? null)).id, to === 'on')} />
+            </span>
+          )}
+        </div>
+        {pieces.length === 0 && <p class="nb-none">Words, and code that runs where it stands. Begin with either.</p>}
+        {pieces.length > 0 && <Add after={-1} />}
+        {pieces.map((piece, at) => (
+          <div key={`${lesson?.id}:${piece.file ?? at}`} class="nb-piece" data-kind={piece.kind}>
+            {piece.kind === 'words' ? (
+              <Words text={piece.text} writing={editing === at} onWriting={(on) => setEditing(on ? at : null)} onWrite={(body) => (body.trim() ? write(piece, body) : change((now) => without(now, piece)))} />
+            ) : (
+              <>
+                <CodeView
+                  text={piece.text}
+                  lang={LANG[piece.kind]}
+                  label={piece.file ? piece.name : `${NAMES[piece.kind]}, piece ${at + 1}`}
+                  editable
+                  find={false}
+                  tall="60vh"
+                  onChange={(body) => write(piece, body)}
+                  problems={piece.kind === 'assembly' ? (ran[at]?.problems ?? []) : piece.kind === 'recipe' ? (cooked.get(at)?.problems ?? []) : works.prints.problems(piece.text)}
+                  head={
+                    <span class="nb-bar">
+                      {piece.file ? (
+                        <button type="button" class="mf-step" onClick={() => onOpen(piece.file!)}>
+                          {piece.name}
+                        </button>
+                      ) : (
+                        <span>{NAMES[piece.kind]}</span>
+                      )}
+                      {pieces.slice(0, at).some((one) => one.kind === piece.kind || (piece.kind === 'shader' && one.kind === 'recipe')) && (
+                        <button type="button" class="mg-control mg-button quiet" aria-pressed={goesOn(piece, rest)} onClick={() => turn(at)}>
+                          {goesOn(piece, rest) ? 'Goes on from above' : 'Begins anew'}
+                        </button>
+                      )}
+                      {!piece.file && (
+                        <button type="button" class="mg-control mg-button quiet nb-remove" onClick={() => remove(piece)}>
+                          Delete
+                        </button>
+                      )}
+                    </span>
+                  }
+                />
+                {piece.kind === 'assembly' && <Came ran={ran[at]!} />}
+                {piece.kind === 'recipe' && <Cook cooked={cooked.get(at)!} />}
+                {piece.kind === 'shader' && (works.prints.none ? <p class="nb-wrong">{works.prints.none}</p> : <canvas class="nb-picture" ref={usePlace(works.prints, at)} width={WIDE} height={TALL} role="img" aria-label={`The picture of piece ${at + 1}`} />)}
+                {at === slid && (
+                  <div class="nb-slid">
+                    <ImmediateView panel={sliders} />
+                  </div>
+                )}
+              </>
+            )}
+            <Add after={at} />
+          </div>
+        ))}
+        {pieces.length === 0 && <Add after={-1} />}
+      </div>
+    </div>
+  );
+}
+
+/** One way to hand a canvas over for each piece, the same each time it is drawn. */
+const placed = new WeakMap<Prints, Map<number, (canvas: HTMLCanvasElement | null) => void>>();
+function usePlace(prints: Prints, at: number): (canvas: HTMLCanvasElement | null) => void {
+  let all = placed.get(prints);
+  if (!all) placed.set(prints, (all = new Map()));
+  let one = all.get(at);
+  if (!one) all.set(at, (one = prints.place(at)));
+  return one;
+}
+
+/** Words, read until they are to be written: by Edit, or a double press on them. They are kept as they are left. */
+function Words({ text, writing, onWriting, onWrite }: { text: string; writing: boolean; onWriting: (on: boolean) => void; onWrite: (text: string) => void }) {
+  const draft = useRef<string | null>(null);
+  const done = () => {
+    const now = draft.current;
+    draft.current = null;
+    onWriting(false);
+    if (now !== null && now !== text) onWrite(now);
+  };
+  if (!writing)
+    return (
+      <div class="nb-words" onDblClick={() => onWriting(true)}>
+        <Prose source={text} look="article" />
+        <button type="button" class="mg-control mg-button quiet nb-edit" onClick={() => onWriting(true)}>
+          Edit
+        </button>
+      </div>
+    );
+  return (
+    <div
+      class="nb-words is-written"
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) (event.preventDefault(), event.stopPropagation(), done());
+      }}
+    >
+      <Written text={text} draft={draft} height={Math.max(140, Math.min(460, 60 + text.split('\n').length * 24))} />
+      <button type="button" class="mg-control mg-button" onClick={done}>
+        Done
+      </button>
+    </div>
+  );
+}
+function Written({ text, draft, height }: { text: string; draft: { current: string | null }; height: number }) {
+  const [now, setNow] = useState(draft.current ?? text);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => box.current?.querySelector('textarea')?.focus(), []);
+  return (
+    <div ref={box}>
+      <MarkdownEditor label="These words" value={now} height={height} onChange={(to) => (setNow(to), (draft.current = to))} />
+    </div>
+  );
+}
+
+const said = (n: number) => String(n).replace('-', '−');
+function Came({ ran }: { ran: Ran }) {
+  const { registers, memory, steps, wrong, problems } = ran;
+  if (wrong) return <p class="nb-wrong">{wrong}</p>;
+  if (problems.length) return null;
+  if (!registers.length && !memory.length) return <p class="nb-came">{steps ? 'It ran, and wrote nothing.' : 'Nothing is run here.'}</p>;
+  const change = (name: string, was: number, now: number) => (
+    <span key={name}>
+      <code>{name}</code> {was !== now && <s>{said(was)}</s>} <strong>{said(now)}</strong>
+    </span>
+  );
+  return (
+    <p class="nb-came">
+      {registers.map((one) => change(one.name, one.was, one.now))}
+      {memory.slice(0, 16).map((one) => change(String(one.address), one.was, one.now))}
+      {memory.length > 16 && <span>and {memory.length - 16} more places in memory</span>}
+    </p>
+  );
+}
+
+function Cook({ cooked: { done, wrong, problems } }: { cooked: Cooked }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const picture = done?.picture ?? null;
+  useEffect(() => {
+    if (!picture || !canvas.current) return;
+    [canvas.current.width, canvas.current.height] = [picture.width, picture.height];
+    canvas.current.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(picture.data), picture.width, picture.height), 0, 0);
+  }, [picture]);
+  return (
+    <>
+      {wrong && <p class="nb-wrong">{wrong}</p>}
+      {picture && <canvas class="nb-picture" ref={canvas} role="img" aria-label={done!.said} data-old={wrong || problems.length ? '' : undefined} />}
+      {done && !wrong && <p class="nb-came">{done.said}</p>}
+    </>
+  );
+}

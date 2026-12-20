@@ -9,6 +9,7 @@ import type { Machine, Program } from './riscv.ts';
 import { assemble, REGISTERS, runOf } from './riscv.ts';
 import { Kitchen } from './engine/kitchen.ts';
 import { Playhead, whichever } from './playhead.ts';
+import type { Folder } from './notebook.ts';
 import type { Begins, Code, Component } from './tree.ts';
 import { CODES, isCode, Tree } from './tree.ts';
 
@@ -182,6 +183,14 @@ export class Bench {
   /** The lessons of the project in their order, and which is beside what is open. */
   get lessons(): Component[] {
     return this.tree.listed().filter((one) => one.kind === 'lesson');
+  }
+  /** The folder of what is open, as it is read as a notebook. */
+  get folder(): Folder {
+    const chosen = this.tree.get(this.chosen);
+    const one = chosen && (isCode(chosen) || chosen.kind === 'lesson') ? chosen : (this.code ?? this.lessons[0] ?? null);
+    const folder = one ? this.tree.get(one.in) : null;
+    const all = folder ? this.tree.children(folder.id) : one ? [one] : [];
+    return { folder, lesson: all.find((each) => each.kind === 'lesson') ?? null, files: all.filter(isCode) };
   }
   get lesson(): Component | null {
     const chosen = this.tree.get(this.chosen);

@@ -22,6 +22,8 @@ export interface Component {
   lab?: string;
   /** Where a simulation came from: what it was attached to as it was made. */
   from?: string;
+  /** Of a lesson seen as a notebook: each piece begins anew, and does not go on from the one above. */
+  anew?: boolean;
 }
 
 /** What is taken out, whole, so that it can be put back as it was. */
@@ -157,6 +159,21 @@ export class Tree {
   }
   /** What a lesson is called: its folder, or itself where it stands in none. */
   titleOf = (lesson: Component): string => this.get(lesson.in)?.name ?? lesson.name;
+
+  /** How the pieces of a lesson go on from each other, seen as a notebook. */
+  goOn(id: string, on: boolean): void {
+    this.become(this.now.map((one) => (one.id === id ? { ...one, anew: !on } : one)));
+  }
+  /** The lesson of a folder, made where it has none; one of a file that stands in no folder is made with a folder round both. */
+  lessonFor(folder: Component | null, file: Component | null): Component {
+    let into = folder;
+    if (!into && file) {
+      into = this.add('folder', file.name.replace(/\.[a-z]+$/, ''), null);
+      this.move(file.id, into.id, 0);
+    }
+    const had = into && this.children(into.id).find((one) => one.kind === 'lesson');
+    return had || this.add('lesson', 'Lesson', into?.id ?? null, { text: '' });
+  }
 
   rename(id: string, name: string): void {
     this.become(this.now.map((one) => (one.id === id ? { ...one, name: name.trim() } : one)));

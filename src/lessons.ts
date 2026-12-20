@@ -30,4 +30,7 @@ export const HOW = `- A lesson: where they ask to be taught something, write one
   their project. Its first line is "# " and its title. Then at most 150 words in short plain sentences: what it is, why it is so,
   two or three things to look at, and last "> **Try it.**" with one change to make and what to guess before they make it. The code
   it begins with stands in a block that begins \`\`\`asm start (or glsl start, or rf start): it becomes a file beside the lesson and runs at
-  once, so it has to work as it stands. Say in your message only what it is about.`;
+  once, so it has to work as it stands.
+  It can be read as a notebook too: every other block that begins \`\`\`asm, \`\`\`glsl or \`\`\`rf runs where it stands, with what came of it
+  under it. Each goes on from the one above (registers, memory, the picture), and one that begins \`\`\`asm anew does not. Use this to show
+  a thing a step at a time. Say in your message only what it is about.`;

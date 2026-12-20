@@ -65,11 +65,14 @@ export function Projects({ app, places, bench, kept, onOpen }: ProjectsProps) {
   };
   const turn = (line: string, on = !unfolded.includes(line)) => unfold(on ? [...new Set([...unfolded, line])] : unfolded.filter((one) => one !== line));
 
-  // The project gone to is open in the tree, however it was gone to.
-  const was = useRef(here);
+  // The project somebody goes to is open in the tree, however it was gone to. One that is only open now because the one before it was
+  // deleted is left as it was.
+  const was = useRef({ here, workspace: places.workspace.id });
   useEffect(() => {
-    if (was.current !== here) turn(lineOf(here), true);
-    was.current = here;
+    const before = was.current;
+    const left = before.workspace === places.workspace.id && !places.workspace.projects.some((one) => one.id === before.here);
+    if (before.here !== here && !left) turn(lineOf(here), true);
+    was.current = { here, workspace: places.workspace.id };
   }, [here]);
 
   const source = useMemo((): OutlineSource => {

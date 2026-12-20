@@ -4,10 +4,23 @@ import { useState } from 'preact/hooks';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import { CodeView, FigureTable, MarkdownEditor, Plot, Prose, TransportBar, useHeard } from '../../moonglass/src/preact/index.ts';
 import type { Bench } from './bench.ts';
-import type { Code } from './tree.ts';
+import type { Code, Component } from './tree.ts';
+import { isCode } from './tree.ts';
 import { explained, MEMORY_FROM, MEMORY_SIZE, REGISTERS, wordAt } from './riscv.ts';
 
-export function Lesson({ app, bench }: { app: MoonGlass; bench: Bench }) {
+/** A file named in a lesson, where a notebook has it whole: its name, which opens it. */
+function FileName({ bench, lesson, name, onOpen }: { bench: Bench; lesson: Component; name: string; onOpen: (id: string) => void }) {
+  const file = bench.tree.children(lesson.in).find((one) => isCode(one) && one.name.toLowerCase() === name.toLowerCase());
+  return file ? (
+    <p>
+      <button type="button" class="mf-step mf-file" onClick={() => onOpen(file.id)}>
+        {file.name}
+      </button>
+    </p>
+  ) : null;
+}
+
+export function Lesson({ app, bench, onOpen }: { app: MoonGlass; bench: Bench; onOpen: (id: string) => void }) {
   useHeard(bench.listen);
   const { answer, lessons, lesson } = bench;
   const lab = bench.tree.labOf(lesson);
@@ -18,7 +31,7 @@ export function Lesson({ app, bench }: { app: MoonGlass; bench: Bench }) {
         <h2>Nothing here yet</h2>
         <p>Begin with one of these, or ask for a lesson: “Teach me how a loop works”.</p>
         <div class="ask-row">
-          {([['new.lesson', 'A lesson'], ['new.assembly', 'Assembly'], ['new.shader', 'A shader'], ['new.recipe', 'A recipe']] as const).map(([id, label]) => (
+          {([['new.lesson', 'A lesson'], ['new.notebook', 'A notebook'], ['new.assembly', 'Assembly'], ['new.shader', 'A shader'], ['new.recipe', 'A recipe']] as const).map(([id, label]) => (
             <button key={id} type="button" class="mg-control mg-button" onClick={() => app.run(id)}>
               {label}
             </button>
@@ -34,7 +47,7 @@ export function Lesson({ app, bench }: { app: MoonGlass; bench: Bench }) {
     <div class="mf-lesson" key={lesson.id}>
       <div class="mf-which">
         <span>
-          Lesson {at + 1} of {lessons.length}
+          {at + 1} of {lessons.length}
         </span>
         <button type="button" class="mg-control mg-button ghost" disabled={at === 0} onClick={() => app.run('lab.back')}>
           Back
@@ -45,9 +58,12 @@ export function Lesson({ app, bench }: { app: MoonGlass; bench: Bench }) {
         <button type="button" class="mg-control mg-button ghost" aria-pressed={edits} disabled={!text} onClick={() => setWriting(edits ? null : lesson.id)}>
           {edits ? 'Done' : 'Edit'}
         </button>
+        <button type="button" class="mg-control mg-button ghost" onClick={() => app.run('notebook.open')}>
+          Notebook
+        </button>
       </div>
       <h2>{bench.tree.titleOf(lesson)}</h2>
-      {edits ? <MarkdownEditor label="The lesson" value={text} onChange={(said) => (setWriting(lesson.id), bench.write(lesson.id, said))} groups={[]} kinds={[]} placeholder="What is it, why is it so, and what is there to try?" /> : <Prose source={text} look="article" />}
+      {edits ? <MarkdownEditor label="The lesson" value={text} onChange={(said) => (setWriting(lesson.id), bench.write(lesson.id, said))} groups={[]} kinds={[]} placeholder="What is it, why is it so, and what is there to try?" /> : <Prose source={text} look="article" fences={{ file: ({ text: name }) => <FileName bench={bench} lesson={lesson} name={name.trim()} onOpen={onOpen} /> }} />}
       {!edits && lab && 'check' in lab && (
         <button type="button" class="mg-control mg-button mf-check" onClick={() => app.run('lab.check')}>
           Check my answer

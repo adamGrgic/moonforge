@@ -775,3 +775,168 @@ html[data-see~='graphic'] :is(.tpl-dock, .mg-workbench, .mg-group, .mf-canvas) {
 .mf-bar > .mf-places {
   margin-left: auto;
 }
+
+/* A notebook: one column of words and code, what came of each piece close under it. */
+.nb {
+  box-sizing: border-box;
+  height: 100%;
+  overflow: auto;
+  padding: 10px 24px 60px;
+}
+
+.nb-page {
+  max-width: 860px;
+  margin: 0 auto;
+}
+
+.nb-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+}
+
+.nb-head h2 {
+  margin: 8px 0;
+  color: var(--mg-text);
+  font-size: calc(24px * var(--mg-size));
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.nb-way,
+.nb-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--mg-faint);
+  font-size: calc(12px * var(--mg-size));
+}
+
+.nb-bar .mg-button {
+  min-height: 0;
+  padding: 2px 6px;
+  font-size: calc(12px * var(--mg-size));
+}
+
+.nb-none {
+  color: var(--mg-dim);
+}
+
+.nb .mg-code {
+  border-color: var(--mf-rim);
+  background: none;
+}
+
+.nb-words {
+  position: relative;
+}
+
+.nb-words blockquote {
+  margin: 12px 0;
+  padding: 0 0 0 14px;
+  border-left: 2px solid var(--mg-accent);
+  background: none;
+  color: var(--mg-text);
+}
+
+.nb-edit {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
+.nb-words.is-written {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.nb-words.is-written > div {
+  width: 100%;
+}
+
+/* What is done to a piece shows as it is pointed at or holds the keyboard; at the end it stands there. */
+.nb-edit,
+.nb-remove,
+.nb-add {
+  opacity: 0;
+}
+
+.nb-piece:is(:hover, :focus-within) > :is(.nb-words, .mg-code) :is(.nb-edit, .nb-remove),
+.nb-add:is(:hover, :focus-within, [data-end]) {
+  opacity: 1;
+}
+
+.nb-add {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 26px;
+  color: var(--mg-faint);
+  font-size: calc(12px * var(--mg-size));
+}
+
+.nb-add .mg-button {
+  min-height: 0;
+  padding: 2px 8px;
+  font-size: calc(12px * var(--mg-size));
+}
+
+.nb-came {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 8px 0 0 12px;
+  color: var(--mg-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.nb-came strong {
+  color: var(--mg-text);
+  font-weight: 600;
+}
+
+.nb-came s {
+  color: var(--mg-faint);
+  text-decoration: none;
+}
+
+.nb-came s::after {
+  content: ' →';
+}
+
+.nb-wrong {
+  margin: 8px 0 0 12px;
+  color: var(--mg-error);
+}
+
+.nb-picture {
+  display: block;
+  max-width: 100%;
+  max-height: 60vh;
+  margin: 10px 0 0;
+}
+
+.nb-picture[data-old] {
+  opacity: 0.45;
+}
+
+.nb-slid {
+  max-width: 420px;
+  margin-top: 8px;
+}
+
+.mf-file {
+  font-family: var(--mg-mono, ui-monospace, monospace);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* A short piece of code needs no count of its lines, and its language is said already. */
+.nb .mg-code-where {
+  display: none;
+}

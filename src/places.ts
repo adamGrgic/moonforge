@@ -109,17 +109,19 @@ export class Places {
     this.become({ ...this.now, at: made.id, all: [...this.now.all, made] });
   }
 
-  /** Takes out the project that is open; what is in it is kept, so that it can be put back. How to, or why not. */
-  removeProject(): (() => void) | string {
+  /** Takes out a project, the one that is open where none is said; what is in it is kept, so that it can be put back. How to, or why
+   *  not. Where it was the open one, the one beside it is open then. */
+  removeProject(id = this.project.id): (() => void) | string {
     const { now, project, workspace } = this;
     if (workspace.projects.length === 1) return 'A workspace has at least one project. Add another first.';
-    const rest = workspace.projects.filter((one) => one.id !== project.id);
-    this.changed(now.at, (one) => ({ ...one, projects: rest, last: rest[0]!.id }));
+    const at = workspace.projects.findIndex((one) => one.id === id);
+    if (at < 0) return 'That project is not here any more.';
+    const rest = workspace.projects.filter((one) => one.id !== id);
+    this.changed(now.at, (one) => ({ ...one, projects: rest, last: project.id === id ? rest[Math.max(0, at - 1)]!.id : project.id }));
     return () => this.changed(workspace.id, () => workspace, workspace.id);
   }
 
-  renameProject(name: string): void {
-    const { id } = this.project;
+  renameProject(name: string, id = this.project.id): void {
     this.changed(this.now.at, (one) => ({ ...one, projects: one.projects.map((each) => (each.id === id ? { ...each, name: name.trim() } : each)) }));
   }
   renameWorkspace(name: string): void {

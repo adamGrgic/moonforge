@@ -4,6 +4,9 @@
 import type { Act } from './ask/helper.ts';
 import type { Bench } from './bench.ts';
 import type { Param } from './engine/recipe.ts';
+import type { Way } from './notebook.ts';
+import { goesOn, piecesOf, ranAll } from './notebook.ts';
+import type { Code } from './tree.ts';
 import { explained, MEMORY_FROM, REGISTERS, wordAt } from './riscv.ts';
 
 const numbered = (code: string, marks: ReadonlyMap<number, string>) => code.split('\n').map((line, at) => `${String(at + 1).padStart(2)} ${marks.get(at + 1) ?? ' '} ${line}`).join('\n');
@@ -14,6 +17,20 @@ const treeOf = ({ tree, chosen }: Bench): string => {
   const lines = (from: string | null, deep: number): string[] => tree.children(from).flatMap((one) => [`${'  '.repeat(deep)}- ${one.name} (${one.kind}, id ${one.id})${one.id === chosen ? ', open' : ''}`, ...lines(one.id, deep + 1)]);
   return lines(null, 0).join('\n');
 };
+
+/** The notebook as the agent reads it: its pieces in their order, and what came of those it can be told of. */
+function notebookOf(bench: Bench): string {
+  const { lesson, files } = bench.folder;
+  const rest: Way = lesson?.anew ? 'anew' : 'on';
+  const pieces = piecesOf(lesson ? bench.codeOf(lesson.id) : '', files.map(({ id, kind, name }) => ({ id, kind: kind as Code, name, text: bench.codeOf(id) })));
+  const ran = ranAll(pieces, rest);
+  const lines = pieces.map((one, at) => {
+    const came = ran[at];
+    const what = came ? (came.wrong ?? (came.problems.length ? `wrong: ${came.problems.map((each) => `line ${each.line}: ${each.says}`).join(' ')}` : came.registers.map((each) => `${each.name} ${each.was} → ${each.now}`).join(', '))) : '';
+    return `${at + 1}. ${one.kind === 'words' ? `words: ${one.text.replace(/\s+/g, ' ').slice(0, 60)}` : `${one.kind}${one.file ? ` (${one.name})` : ''}, ${goesOn(one, rest) ? 'goes on from above' : 'begins anew'}${what ? `. ${what}` : ''}`}`;
+  });
+  return `## They see it as a notebook\n\nThe lesson from top to bottom, its blocks \`asm\`, \`glsl\` and \`rf\` run where they stand, and the folder's files among them.\n\n${lines.join('\n')}`;
+}
 
 /** A recipe as the agent reads it: its lines, what each step did, the layers there are now, and everything that may be put in a line. */
 function recipeOf({ kitchen, codeOf }: Bench, id: string): string {
@@ -34,6 +51,7 @@ export function screenOf(bench: Bench, { open, chosen, sliders, where }: { open:
   const said = [`# What the person sees in Moonforge\n\n${where}\nThey work on ${code ? `**${code.name}** (\`${code.id}\`)` : 'nothing yet'}.\nOpen panels: ${open.join(', ') || 'none'}.\n\n${treeOf(bench)}`];
   if (chosen) said.push(`## What they have selected\n\nA question about "this" is about it.\n\n\`\`\`\n${chosen}\n\`\`\``);
   if (lesson) said.push(`## The lesson beside it: ${bench.tree.titleOf(lesson)}\n\n${bench.codeOf(lesson.id)}`);
+  if (open.includes('Notebook')) said.push(notebookOf(bench));
   if (bench.answer) said.push(`They last pressed Check my answer: ${bench.answer.right ? 'right' : 'not yet'}. It said: ${bench.answer.says}`);
   if (!code) return said.join('\n\n');
   if (code.kind === 'shader') {

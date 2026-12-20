@@ -32,6 +32,14 @@ export interface Program {
   data: Uint8Array;
   /** Each label of the data, with its address. */
   named: ReadonlyMap<string, number>;
+  /** How many bytes of the memory are taken by data: what goes on from this puts its own after them. */
+  filled: number;
+}
+
+/** What a program goes on from: the one before it, and where that ended. */
+export interface Before {
+  program: Program;
+  end: Machine;
 }
 
 export interface Machine {
@@ -121,24 +129,27 @@ function loaded(rd: number, n: number, line: number): Instruction[] {
   return low ? [lui, { op: 'addi', rd, rs1: rd, rs2: 0, imm: low, line }] : [lui];
 }
 
-/** Reads a program. What cannot be read is said, each on its line; a program with something wrong has nothing to run. */
-export function assemble(text: string): { program: Program | null; problems: CodeProblem[] } {
+/** Reads a program. What cannot be read is said, each on its line; a program with something wrong has nothing to run. One that goes
+ *  on from another finds its memory as that left it, and its data by the names given there; its own names come first. */
+export function assemble(text: string, before: Before | null = null): { program: Program | null; problems: CodeProblem[] } {
   const problems: CodeProblem[] = [];
-  const data = new Uint8Array(MEMORY_SIZE);
-  const named = new Map<string, number>();
+  const data = before ? before.end.memory.slice() : new Uint8Array(MEMORY_SIZE);
+  const named = new Map(before?.program.named);
+  const own = new Set<string>();
   const places = new Map<string, number>();
   const jumps: { instruction: Instruction; at: number; label: Word }[] = [];
   const addresses: { instruction: Instruction; label: Word }[] = [];
   const instructions: Instruction[] = [];
   let inData = false;
-  let filled = 0;
+  let filled = before?.program.filled ?? 0;
 
   const read = (written: string, line: number) => {
     let words = written.replace(/(#|\/\/).*$/, '');
     let from = 1;
     for (let label = /^(\s*)([A-Za-z_.][\w.]*)\s*:/.exec(words); label; label = /^(\s*)([A-Za-z_.][\w.]*)\s*:/.exec(words)) {
       const name = { text: label[2]!, from: from + label[1]!.length };
-      if (places.has(name.text) || named.has(name.text)) throw new Wrong(`There are two labels called ${name.text}. Give one another name.`, name);
+      if (own.has(name.text)) throw new Wrong(`There are two labels called ${name.text}. Give one another name.`, name);
+      own.add(name.text);
       if (inData) named.set(name.text, MEMORY_FROM + filled);
       else places.set(name.text, instructions.length * 4);
       words = words.slice(label[0].length);
@@ -278,12 +289,12 @@ export function assemble(text: string): { program: Program | null; problems: Cod
   }
   if (instructions.length > MOST_INSTRUCTIONS) problems.push({ line: instructions[MOST_INSTRUCTIONS]!.line, says: `A program here has at most ${MOST_INSTRUCTIONS} instructions.` });
   problems.sort((a, b) => a.line - b.line);
-  return { program: problems.length ? null : { instructions, data, named }, problems };
+  return { program: problems.length ? null : { instructions, data, named, filled }, problems };
 }
 
-export const begun = (program: Program): Machine => ({
+export const begun = (program: Program, before: Before | null = null): Machine => ({
   pc: 0,
-  registers: REGISTERS.map((name) => (name === 'sp' ? MEMORY_FROM + MEMORY_SIZE : 0)),
+  registers: before?.end.registers ?? REGISTERS.map((name) => (name === 'sp' ? MEMORY_FROM + MEMORY_SIZE : 0)),
   memory: program.data,
   steps: 0,
   stopped: program.instructions.length ? null : 'There is nothing to run yet.',
@@ -382,8 +393,8 @@ export const modelOf = (program: Program): SimModel<Machine> => ({
 export const MOST_STEPS = 10_000;
 
 /** Every state from its beginning to its end. One that does not end is stopped, and says so. */
-export function runOf(program: Program): Machine[] {
-  const states = [begun(program)];
+export function runOf(program: Program, before: Before | null = null): Machine[] {
+  const states = [begun(program, before)];
   while (states.at(-1)!.stopped === null) {
     const last = states.at(-1)!;
     if (last.steps >= MOST_STEPS) {

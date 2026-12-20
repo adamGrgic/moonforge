@@ -1,0 +1,185 @@
+// A folder read as a notebook: its lesson from top to bottom, every block of code in it run where it stands, and the folder's files
+// among them. It is the lesson's own text and the files themselves, seen another way: what is changed here is changed there. Pure.
+//
+// In the text a block that runs begins ```asm, ```glsl or ```rf. A block ```file holds a file's name, and stands where that file is
+// seen; a file that is named nowhere stands at the end. After any of them `anew` or `on` says whether that piece goes on from the
+// ones above, where it is not as the rest of the notebook.
+
+import type { CodeProblem } from '../../moonglass/src/core/code.ts';
+import type { Machine, Program } from './riscv.ts';
+import { assemble, REGISTERS, runOf } from './riscv.ts';
+import type { Code, Component } from './tree.ts';
+
+export type Way = 'on' | 'anew';
+export interface Piece {
+  kind: 'words' | Code;
+  text: string;
+  /** The file it is, where it is one and not a block of the lesson. */
+  file: string | null;
+  name: string;
+  /** What it says of itself; null where it is as the rest. */
+  way: Way | null;
+  /** Where it stands in the lesson's text, whole and what is in it; null for a file that is named nowhere. */
+  whole: readonly [number, number] | null;
+  inside: readonly [number, number] | null;
+}
+
+export const LANGS: Readonly<Record<string, Code>> = { asm: 'assembly', glsl: 'shader', rf: 'recipe' };
+const WORDS: Readonly<Record<Code, string>> = { assembly: 'asm', shader: 'glsl', recipe: 'rf' };
+const FENCE = /^```(asm|glsl|rf|file)(?:[ \t]+(on|anew))?[ \t]*\n((?:(?!```)[^\n]*\n)*)```[ \t]*(?:\n|$)/gm;
+
+export interface File {
+  id: string;
+  kind: Code;
+  name: string;
+  text: string;
+}
+
+export function piecesOf(text: string, files: readonly File[]): Piece[] {
+  const pieces: Piece[] = [];
+  const seen = new Set<string>();
+  const words = (from: number, to: number) => {
+    const said = text.slice(from, to);
+    if (said.trim()) pieces.push({ kind: 'words', text: said.trim(), file: null, name: '', way: null, whole: [from, to], inside: [from, to] });
+  };
+  let after = 0;
+  for (const match of text.matchAll(FENCE)) {
+    const [whole, lang, way = null, body] = match as unknown as [string, string, Way | undefined, string];
+    const from = match.index;
+    const begins = from + whole.indexOf('\n') + 1;
+    words(after, from);
+    after = from + whole.length;
+    const place = { way: way as Way | null, whole: [from, after] as const, inside: [begins, begins + body.length] as const };
+    if (lang !== 'file') pieces.push({ kind: LANGS[lang]!, text: body.replace(/\n$/, ''), file: null, name: '', ...place });
+    else {
+      const file = files.find((one) => one.name.toLowerCase() === body.trim().toLowerCase() && !seen.has(one.id));
+      if (file) pieces.push({ kind: file.kind, text: file.text, file: file.id, name: file.name, ...place });
+      else pieces.push({ kind: 'words', text: `*There is no file called ${body.trim() || 'that'} in this folder.*`, file: null, name: '', ...place });
+      if (file) seen.add(file.id);
+    }
+  }
+  words(after, text.length);
+  for (const { id, kind, name, text } of files) if (!seen.has(id)) pieces.push({ kind, text, file: id, name, way: null, whole: null, inside: null });
+  return pieces;
+}
+
+const cut = (text: string, [from, to]: readonly [number, number], into: string) => text.slice(0, from) + into + text.slice(to);
+/** A block ends at a line that begins with three of these, so none in it may. */
+const held = (body: string) => body.replace(/^```/gm, ' ```');
+
+/** The lesson's text with other words, or other code, in one of its pieces. */
+export function written(text: string, piece: Piece, body: string): string {
+  if (!piece.inside) return text;
+  if (piece.kind !== 'words') return cut(text, piece.inside, body ? `${held(body)}\n` : '');
+  const was = text.slice(...piece.inside);
+  // What is round the words stays, so that they do not run into what they stand beside.
+  return cut(text, piece.inside, (/^\s*/.exec(was)?.[0] ?? '') + body.trim() + (/\s*$/.exec(was)?.[0] ?? ''));
+}
+
+const blockOf = (head: string, body: string) => `\`\`\`${head}\n${body ? `${body}\n` : ''}\`\`\`\n`;
+/** Puts something in on lines of its own, with an empty one to either side. */
+function among(text: string, at: number, into: string): string {
+  const [before, after] = [text.slice(0, at).trimEnd(), text.slice(at).trimStart()];
+  return [before, into.trim(), after].filter(Boolean).join('\n\n') + '\n';
+}
+
+/** The text with a place in it for every file down to a piece, which keeps the order they are seen in as something is put below. */
+function settled(text: string, pieces: readonly Piece[], at: number): string {
+  return pieces.slice(0, at + 1).reduce((now, one) => (one.whole ? now : among(now, now.length, blockOf('file', one.name))), text);
+}
+
+/** Says of a piece whether it goes on from those above; null for as the rest. A file gets its place in the text by it. */
+export function going(text: string, pieces: readonly Piece[], index: number, way: Way | null): string {
+  const piece = pieces[index]!;
+  if (piece.kind === 'words') return text;
+  if (!piece.whole) text = settled(text, pieces, index - 1);
+  const head = `${piece.file ? 'file' : WORDS[piece.kind]}${way ? ` ${way}` : ''}`;
+  const block = blockOf(head, piece.file ? piece.name : held(piece.text));
+  return piece.whole ? cut(text, piece.whole, block) : among(text, text.length, block);
+}
+
+/** The text with something new after a piece (−1: before them all). */
+export function putAfter(text: string, pieces: readonly Piece[], after: number, kind: 'words' | Code, body: string): string {
+  const piece = pieces[after];
+  if (piece && !piece.whole) text = settled(text, pieces, after);
+  return among(text, piece ? (piece.whole?.[1] ?? text.length) : 0, kind === 'words' ? body : blockOf(WORDS[kind], held(body)));
+}
+
+/** The text without a piece. A file only loses its place, and is at the end then. */
+export const without = (text: string, piece: Piece): string => (piece.whole ? among(text.slice(0, piece.whole[0]), piece.whole[0], text.slice(piece.whole[1])).replace(/^\n+/, '') : text);
+
+/** Whether a piece goes on from those above it. */
+export const goesOn = (piece: Piece, rest: Way): boolean => (piece.way ?? rest) === 'on';
+
+/** What came of a piece of assembly. */
+export interface Ran {
+  kind: 'assembly';
+  problems: CodeProblem[];
+  /** The registers it wrote, each before and after; and what it left in memory that was not so before. */
+  registers: { name: string; was: number; now: number }[];
+  memory: { address: number; was: number; now: number }[];
+  steps: number;
+  /** Why it did not end as it should, or could not begin. */
+  wrong: string | null;
+}
+
+/** Runs the assembly of a notebook, each piece from where the one above it ended, or from nothing. */
+export function ranAll(pieces: readonly Piece[], rest: Way): (Ran | null)[] {
+  let before: { program: Program; end: Machine } | 'broken' | null = null;
+  return pieces.map((piece) => {
+    if (piece.kind !== 'assembly') return null;
+    const from = goesOn(piece, rest) ? before : null;
+    const none = { kind: 'assembly' as const, registers: [], memory: [], steps: 0 };
+    if (from === 'broken') return { ...none, problems: [], wrong: 'This goes on from the piece above, which has to be mended first.' };
+    const { program, problems } = assemble(piece.text, from);
+    if (!program) {
+      before = 'broken';
+      return { ...none, problems, wrong: null };
+    }
+    // A piece that says nothing to be run, its data alone or nothing yet, leaves everything as it was.
+    if (!program.instructions.length) {
+      before = { program, end: { ...(from?.end ?? runOf(program)[0]!), memory: program.data } };
+      return { ...none, problems, wrong: null };
+    }
+    const states = runOf(program, from);
+    const [first, end] = [states[0]!, states.at(-1)!];
+    before = end.failed ? 'broken' : { program, end };
+    const wrote = new Set(program.instructions.map((one) => one.rd));
+    const registers = REGISTERS.map((name, at) => ({ name, was: first.registers[at]!, now: end.registers[at]! })).filter((_, at) => at !== 0 && wrote.has(at));
+    const word = (memory: Uint8Array, at: number) => new DataView(memory.buffer, memory.byteOffset).getInt32(at, true);
+    const memory = Array.from({ length: end.memory.length / 4 }, (_, at) => ({ address: 1000 + at * 4, was: word(first.memory, at * 4), now: word(end.memory, at * 4) })).filter((one) => one.was !== one.now);
+    return { kind: 'assembly', problems, registers, memory, steps: end.steps, wrong: end.failed ? end.stopped : null };
+  });
+}
+
+/** The recipes that go on from each other as one, since the engine does a recipe whole: its text, and at which line each piece begins. */
+export interface Chain {
+  text: string;
+  pieces: { at: number; from: number; lines: number }[];
+}
+export function chainsOf(pieces: readonly Piece[], rest: Way): Chain[] {
+  const chains: Chain[] = [];
+  pieces.forEach((piece, at) => {
+    if (piece.kind !== 'recipe') return;
+    const lines = piece.text.split('\n').length;
+    const last = goesOn(piece, rest) ? chains.at(-1) : undefined;
+    if (!last) return void chains.push({ text: piece.text, pieces: [{ at, from: 0, lines }] });
+    last.pieces.push({ at, from: last.text.split('\n').length, lines });
+    last.text += `\n${piece.text}`;
+  });
+  return chains;
+}
+
+/** Which piece's picture a shader reads: the nearest above it that has one, where it goes on; null for none. */
+export function readsFrom(pieces: readonly Piece[], at: number, rest: Way): number | null {
+  if (!goesOn(pieces[at]!, rest)) return null;
+  for (let k = at - 1; k >= 0; k -= 1) if (pieces[k]!.kind === 'recipe' || pieces[k]!.kind === 'shader') return k;
+  return null;
+}
+
+/** The folder something is read as a notebook in, with its lesson and its files: that of the thing itself, or the thing alone. */
+export interface Folder {
+  folder: Component | null;
+  lesson: Component | null;
+  files: Component[];
+}

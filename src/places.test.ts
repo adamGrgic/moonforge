@@ -82,11 +82,28 @@ test('a project is deleted and put back with all that was in it, and the last on
   const { id } = places.project;
   treeIn(kept, places.project).add('assembly', 'mine', null);
   const back = places.removeProject();
-  assert.deepEqual([places.project.name, places.workspace.projects.length], ['First steps', 2]);
+  assert.deepEqual([places.project.name, places.workspace.projects.length], ['rocketfactory', 2]);
   assert.ok(typeof back !== 'string');
   back();
   assert.equal(places.project.id, id);
   assert.ok(treeIn(kept, places.project).all.some((one) => one.name === 'mine.s'));
   places.addWorkspace('Work');
   assert.match(String(places.removeProject()), /at least one project/);
+});
+
+test('deleting a project that is not open leaves the open one open, and the one beside takes the place of one that was', () => {
+  const places = new Places(store());
+  places.addProject('rf');
+  const { id } = places.project;
+  places.go('learning', 'first');
+  const back = places.removeProject(id);
+  assert.equal(places.project.id, 'first');
+  assert.ok(typeof back !== 'string');
+  back();
+  assert.deepEqual([places.project.id, places.workspace.projects.length], ['first', 3]);
+  places.go('learning', id);
+  places.removeProject();
+  assert.equal(places.project.id, 'rocketfactory');
+  places.renameProject('Steps', 'first');
+  assert.deepEqual([places.project.id, places.workspace.projects[0]!.name], ['rocketfactory', 'Steps']);
 });

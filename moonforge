@@ -74,9 +74,9 @@ case ${1:-} in
     if [ "$way" = browser ]; then
       # With MOONFORGE_PROBE nothing is shown on the screen: what would be opened is written down.
       [ -z "${MOONFORGE_PROBE:-}" ] || { printf '%s\n' "$link" >"$data/browser.log"; exit 0; }
-      # It ends with an error though it has opened it.
-      (cd /mnt/c && explorer.exe "$link") || true
-      exit 0
+      # By what opens an address on Windows, which is the browser somebody chose. The file explorer is not asked: given an address with
+      # a ? or a = in it, it shows a folder. Nothing in the address means anything to cmd: it is of letters, digits and :/.?=#.
+      cd /mnt/c && exec cmd.exe /c start "" "$link"
     fi
     local=$(cd /mnt/c && cmd.exe /c 'echo %LOCALAPPDATA%' 2>/dev/null | tr -d '\r')
     window=$(wslpath "$local")/Programs/Moonforge
