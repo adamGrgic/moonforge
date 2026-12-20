@@ -11,3 +11,5 @@
 | [0007](0007-any-panel-has-a-window-of-its-own.md) | Any panel has a window of its own, and all windows are one | accepted | 2026-12-19 |
 | [0008](0008-a-notebook-is-the-lesson-seen-another-way.md) | A notebook is the lesson, seen another way | accepted | 2026-12-19 |
 | [0009](0009-what-a-file-comes-to-is-asked-for.md) | What a file comes to is asked for, and every run of it can be gone back to | accepted | 2026-12-19 |
+| [0010](0010-programs-are-run-by-mythwright-or-by-the-page.md) | Programs are run by Mythwright, or by the page itself | accepted | 2026-12-20 |
+| [0011](0011-a-course-is-markdown-and-brings-what-it-needs.md) | A course is Markdown, and brings the language it needs | accepted | 2026-12-20 |

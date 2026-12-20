@@ -36,6 +36,8 @@ to install.
 | Simulated processor | Assembly, step by step, forward and back | In the browser |
 | Browser GPU | Shaders, live as you type | In the browser |
 | rocketfactory | Any of its parts, two versions side by side | In the app, and some in the browser |
+| Programs | Python, C, C++, Rust, Go and JavaScript, behind Mythwright's wall | In the app |
+| Compute | WGSL on your own card | In the browser |
 | A graphics card | Code for your own card | In the app, a separate package |
 | Real processor | Assembly, and what a compiler makes of your code | In the app |
 | Notebooks | Languages with a notebook kernel | In the app, only if you want it |
