@@ -162,13 +162,21 @@ html {
   }
 }
 
-/* A hairline round each group of panels, a little clearer round the one with the keyboard. */
+/* A hairline round each panel, a little clearer round the one with the keyboard. It goes round what is in the panel and up round the
+   tab that is open, which stands on it: over the other tabs there is none. */
 .mg-workbench .mg-group {
-  border-color: var(--mf-rim);
+  --mf-edge: var(--mf-rim);
+
+  border: 0;
 }
 
 .mg-workbench .mg-group:focus-within {
-  border-color: var(--mf-rim-here);
+  --mf-edge: var(--mf-rim-here);
+}
+
+.mg-workbench .mg-group > .mg-body {
+  border: 1px solid var(--mf-edge);
+  border-top: 0;
 }
 
 /* A picture stands a little in from what is round it. Its corner is also what keeps the sky whole: for a square one the browser
@@ -185,21 +193,22 @@ html {
   box-shadow: none;
 }
 
-/* Tabs are names on one line, the open one over a bright stretch of it, which is the kit's own mark and glides to the next. No boxes. */
+/* Tabs are names, and the open one is in the panel's own line, with nothing behind it and nothing between it and the panel. */
 .mg-workbench .mg-tabbar {
-  border-bottom-color: var(--mf-rim);
+  border: 0;
   background: none;
 }
 
 .mg-workbench .mg-tabs {
   gap: 0;
-  padding: 0 6px;
+  margin: 0;
+  padding: 0;
 }
 
 .mg-workbench .mg-tab {
   gap: 4px;
-  height: calc(38px * var(--mg-tall));
-  padding: 0 4px 0 10px;
+  height: calc(36px * var(--mg-tall));
+  padding: 0 8px 0 16px;
   border: 0;
   color: var(--mg-faint);
 }
@@ -210,11 +219,22 @@ html {
   background: none;
 }
 
-/* As long as the name is: what is after it is the room of the ×. */
+/* The kit's own mark, which glides to the tab shown next. The panel's top line goes with it, to both sides and not under it: drawn as
+   the outside of a border, it makes nothing to scroll to. */
 .mg-workbench .mg-tab-mark {
-  border: 0;
+  border: 1px solid var(--mf-edge);
+  border-bottom: 0;
   border-radius: 0;
-  background: linear-gradient(var(--mg-accent), var(--mg-accent)) 10px 100% / calc(100% - 38px) 2px no-repeat;
+  background: none;
+}
+
+.mg-workbench .mg-tab-mark::before {
+  content: '';
+  position: absolute;
+  inset: 0 -1px;
+  border: 0 solid transparent;
+  border-bottom-width: 1px;
+  border-image: linear-gradient(90deg, var(--mf-edge) 4000px, transparent 4000px calc(100% - 4000px), var(--mf-edge) calc(100% - 4000px)) 0 0 1 0 / 0 0 1px 0 / 0 4000px stretch;
 }
 
 /* The + level with the names. */
@@ -537,7 +557,7 @@ html {
   flex-direction: column;
   box-sizing: border-box;
   height: 100%;
-  padding: 0 14px 14px;
+  padding: 10px 14px 14px;
 }
 
 .ask-said {
@@ -810,7 +830,7 @@ html[data-see~='picture'] .big-box:not(:fullscreen) .big-foot {
   display: none;
 }
 
-html[data-see~='graphic'] :is(.tpl-dock, .mg-workbench, .mg-group, .mf-canvas) {
+html[data-see~='graphic'] :is(.tpl-dock, .mg-workbench, .mg-group, .mg-group > .mg-body, .mf-canvas) {
   margin: 0;
   padding: 0;
   border: 0;
