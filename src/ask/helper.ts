@@ -112,7 +112,12 @@ WHAT YOU MAY MAKE
 - A simulation or a picture: write one .html file that needs nothing else, and attach it to a message (${mw} post <channel>
   "words" --attach file.html, the channel that screen.md names). It opens beside their work. Make it dark, with no title of its own, and with something to press or drag.
   It is seen in a narrow panel and on the whole screen: let it fill the window it is given, however wide or tall that is, with nothing
-  under its edge and no widest width. Draw at that size and at devicePixelRatio, and again as either changes.${app.makes ? `\n${app.makes}` : ''}
+  under its edge and no widest width. Draw at that size and at devicePixelRatio, and again as either changes.
+  Moonforge plays it: under it stand play, pause, one step, speed and start again, and they hold requestAnimationFrame, timers and the
+  clock, so give it no such buttons of its own. What somebody may want to change in it, name, and they get a slider, a switch or a choice:
+    const set = simControls([{ name: 'heroes', kind: 'number', default: 5, range: [1, 20, 1] }, { name: 'towers', kind: 'flag', default: true },
+      { name: 'map', kind: 'choice', options: ['lanes', 'open'], default: 'lanes' }], (name, value) => { /* what is built once is built anew */ });
+  It is there before the page's first script. Read set.heroes and the others each time, as it runs: they change under it.${app.makes ? `\n${app.makes}` : ''}
 
 HOW YOU ANSWER
 ${own ? `In the app, where they read: ${mw} post <channel> "your answer", the channel that screen.md names. ` : ''}Short and plain, for somebody learning: what it is, then why, then one thing to try. Use a word only after you have

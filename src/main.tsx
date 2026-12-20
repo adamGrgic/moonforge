@@ -21,20 +21,22 @@ import { panel as controls } from '../../moonglass/src/core/immediate.ts';
 import { firstShownStop, focusLater } from '../../moonglass/src/core/keyboard.ts';
 import { isDesktop } from '../../moonglass/src/core/desktop.ts';
 import { keptStore } from '../../moonglass/src/core/kept.ts';
+import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import { transportCommands } from '../../moonglass/src/core/transport.ts';
 import type { Template } from '../../moonglass/src/templates/kit.tsx';
 import { mountTemplate } from '../../moonglass/src/templates/kit.tsx';
-import { askWords, PageFrame, tooltip, useHeard, WorkspaceSwitcher } from '../../moonglass/src/preact/index.ts';
+import { askWords, tooltip, useHeard, WorkspaceSwitcher } from '../../moonglass/src/preact/index.ts';
 import { GRAPHIC, openApart, seeing } from './apart.ts';
 import { Chat } from './ask/chat.tsx';
 import { AskButton } from './ask/button.tsx';
 import { Helper } from './ask/helper.ts';
 import { arrive, call } from './ask/link.ts';
 import { Bench } from './bench.ts';
-import { Big, enterBig } from './big.tsx';
+import { enterBig } from './big.tsx';
 import { answering } from './fit.ts';
 import { EnginePicture, RecipeCode, Steps, ThisStep } from './engine/panels.tsx';
 import { putIn } from './engine/recipe.ts';
+import { Played, PLAYED_ITEMS, PLAYED_KEYS, playedCommands } from './played.tsx';
 import { homed } from './homes.ts';
 import { info, places as homes } from './info.ts';
 import { HOW, lessonOf } from './lessons.ts';
@@ -104,7 +106,7 @@ function Where({ places }: { places: Places }) {
 }
 
 /** The simulation that is open, in a frame of no origin: it runs, and reaches nothing of the app's. */
-function Simulation({ bench }: { bench: Bench }) {
+function Simulation({ app, bench }: { app: MoonGlass; bench: Bench }) {
   useHeard(bench.listen);
   const { simulation } = bench;
   const [at, setAt] = useState<{ id: string; at: string | null } | null>(null);
@@ -118,9 +120,7 @@ function Simulation({ bench }: { bench: Bench }) {
   return at.at ? (
     // Its name is for whoever cannot see it. The kit would show it as a tip all over the page (moonglass-282), so it is told there is none.
     <div class="mf-page" ref={(box) => box?.querySelector('iframe')?.setAttribute('data-tip', '')}>
-      <Big key={at.at} page>
-        <PageFrame id={simulation.id} src={at.at} label={simulation.name} tallest={4000} fill />
-      </Big>
+      <Played key={at.at} app={app} id={simulation.id} name={simulation.name} src={at.at} />
     </div>
   ) : <p class="mf-none">That page could not be opened.</p>;
 }
@@ -164,7 +164,7 @@ const app: Template = {
     panel('canvas', () => <EnginePicture bench={bench} />);
     panel('steps', () => <Steps bench={bench} />);
     panel('tune', () => <ThisStep app={app} bench={bench} />);
-    panel('artifacts', () => <Artifacts app={app} bench={bench} light={light} page={() => <Simulation bench={bench} />} />);
+    panel('artifacts', () => <Artifacts app={app} bench={bench} light={light} page={() => <Simulation app={app} bench={bench} />} />);
     panel('notebook', () => <Notebook app={app} bench={bench} sliders={sliders} light={light} onOpen={(id) => reveal(id, true)} />);
     panel('registers', () => <Registers bench={bench} />);
     panel('projects', () => <Projects app={app} places={places} bench={bench} kept={kept} onOpen={(project, component) => (places.go(places.workspace.id, project), reveal(component))} onSee={(project, artifact) => (places.go(places.workspace.id, project), bench.see(artifact), app.openView('artifacts'))} />);
@@ -428,7 +428,7 @@ const app: Template = {
         out={<p>This page is not signed in. Open Moonforge from the Start menu, or with <code>./moonforge open</code>.</p>}
       />
     ));
-    panel('made', () => <Simulation bench={bench} />);
+    panel('made', () => <Simulation app={app} bench={bench} />);
     if (!SEE || SEE === 'ask') helper.arrived(arrived);
     bench.onWritten = (id, text) => void (id === bench.shader?.id && picture.write(text));
 
@@ -503,6 +503,8 @@ const app: Template = {
     app.commands.add({ id: 'ask.open', name: 'Ask an agent', run: () => app.openView('ask') });
     bind({ 'alt+a': 'ask.open', 'alt+j': 'panel.projects', 'alt+shift+5': 'panel.recipe', 'alt+shift+6': 'panel.canvas', 'alt+shift+7': 'panel.steps', 'alt+shift+8': 'panel.tune' });
     transportCommands(app, bench.run, 'transport');
+    playedCommands(app, say);
+    bind(PLAYED_KEYS);
     app.commands.add({ id: 'transport.start', name: 'Back to the start', run: () => bench.run.timeline!.seek(0, true) });
     bind({ 'mod+enter': 'lab.check', 'alt+n': 'lab.next', 'alt+b': 'lab.back', 'alt+shift+r': 'lab.fresh', 'alt+p': 'transport.play', 'alt+.': 'transport.step', 'alt+,': 'transport.back', 'alt+home': 'transport.start', 'alt+=': 'transport.faster', 'alt+-': 'transport.slower' });
     const apart = (panel: string, way: 'window' | 'browser') => void openApart(panel, way).catch((error: Error) => app.toasts.add(error.message, { kind: 'error' }));
@@ -623,7 +625,7 @@ const app: Template = {
       menus: withWidgets([
         { name: 'Project', items: ['new.lesson', 'new.notebook', 'new.assembly', 'new.shader', 'new.recipe', 'new.folder', '-', 'component.rename', 'component.copy', 'component.remove', '-', 'project.new', 'project.rename', 'project.remove'] },
         { name: 'Lesson', items: ['notebook.open', '-', 'lab.next', 'lab.back', '-', 'lab.check', 'lab.fresh'] },
-        { name: 'Run', items: ['transport.play', 'transport.step', 'transport.back', 'transport.start', '-', 'transport.faster', 'transport.slower'] },
+        { name: 'Run', items: ['transport.play', 'transport.step', 'transport.back', 'transport.start', '-', 'transport.faster', 'transport.slower', '-', ...PLAYED_ITEMS] },
         { name: 'View', items: ['see.full', 'see.window', 'see.browser', '-', 'dialog.settings', 'motion.turn', '-', 'sky.next', ...SKIES.map((one) => `sky.${one.id}`), '-', 'look.tier'] },
       ], info.panels),
     };

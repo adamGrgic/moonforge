@@ -9,6 +9,7 @@ import { widest, zoomFor } from './fit.ts';
 
 /** Lays a page out for the whole screen, and again as that changes; what is handed back puts it as it was. */
 function laidOut(box: HTMLElement, frame: HTMLIFrameElement): () => void {
+  const whole = box.closest<HTMLElement>('.big-box')!;
   const was = frame.style.cssText;
   let nth = 0;
   let over = false;
@@ -32,12 +33,12 @@ function laidOut(box: HTMLElement, frame: HTMLIFrameElement): () => void {
     const set = async (wide: number) => {
       frame.style.width = `${wide}px`;
       const { tall, ground } = await ask();
-      if (ground && !over) box.style.background = ground;
+      if (ground && !over) whole.style.background = ground;
       return tall;
     };
     const best = await widest(Math.floor(width / zoom), room, set);
     if (!over) frame.style.width = `${best}px`;
-    box.dataset.laid = String(best);
+    if (!over) whole.dataset.laid = String(best);
   };
   const size = new ResizeObserver(() => void lay());
   size.observe(box);
@@ -45,30 +46,48 @@ function laidOut(box: HTMLElement, frame: HTMLIFrameElement): () => void {
     over = true;
     size.disconnect();
     frame.style.cssText = was;
-    box.style.background = '';
-    delete box.dataset.laid;
+    whole.style.background = '';
+    delete whole.dataset.laid;
   };
 }
 
-/** Something to see with its way onto the whole screen under it; `said` stands beside that. */
-export function Big({ children, said, page = false }: { children: ComponentChildren; said?: ComponentChildren; page?: boolean }) {
+export interface BigProps {
+  children: ComponentChildren;
+  /** Under it, at the left: what plays it, or a word of it. */
+  said?: ComponentChildren;
+  /** Before Full screen, at the right. */
+  more?: ComponentChildren;
+  /** What is changed in it: beside it where there is room, else under it. */
+  side?: ComponentChildren;
+  /** A page of somebody else's, which is laid out for the whole screen, with what plays it still under it. */
+  page?: boolean;
+}
+
+/** Something to see, with its way onto the whole screen under it. */
+export function Big({ children, said, more, side, page = false }: BigProps) {
   const full = useFullScreen();
   useEffect(() => {
-    const box = full.box.current;
+    const box = full.box.current?.querySelector<HTMLElement>('.big-stage');
     const frame = box?.querySelector('iframe');
     if (full.on && page && box && frame) return laidOut(box, frame);
   }, [full.on]);
   return (
     <div class="big">
       <FullBox full={full} class="big-box">
-        {children}
+        <div class="big-view">
+          <div class="big-stage">{children}</div>
+          {side && <div class="big-side">{side}</div>}
+        </div>
+        <div class="big-foot" data-page={page ? '' : undefined}>
+          <span>{said}</span>
+          <span class="big-ways">
+            {more}
+            <button type="button" class="mg-control mg-button quiet big-enter" {...tooltip('Full screen', 'Alt+Enter')} onClick={full.enter}>
+              Full screen
+            </button>
+          </span>
+        </div>
       </FullBox>
-      <div class="big-foot">
-        <span>{said}</span>
-        <button type="button" class="mg-control mg-button quiet big-enter" {...tooltip('Full screen', 'Alt+Enter')} onClick={full.enter}>
-          Full screen
-        </button>
-      </div>
     </div>
   );
 }

@@ -16,4 +16,4 @@ test('it is as wide as it may be with nothing of it under the edge', async () =>
   assert.equal(await widest(300, 100, game), 300);
 });
 
-test('what is put into a page to ask its size changes nothing of it', () => assert.ok(answering('<p>a').startsWith('<p>a<script>')));
+test('what is put into a page to ask its size changes nothing of it', () => assert.match(answering('<p>a'), /<p>a<script>addEventListener/));

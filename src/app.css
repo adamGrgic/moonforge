@@ -1228,14 +1228,76 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
 }
 
 .big-box {
+  display: flex;
   flex: 1 1 0;
+  flex-direction: column;
   min-height: 0;
+  container-type: inline-size;
+}
+
+.big-view {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.big-stage {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* What can be changed in it: under it, or beside it where there is room for both. */
+.big-side {
+  flex: none;
+  box-sizing: border-box;
+  max-height: 42%;
+  overflow: auto;
+  padding: 8px 14px;
+  border-top: 1px solid var(--mg-line);
+}
+
+@container (min-width: 760px) {
+  .big-view {
+    flex-direction: row;
+  }
+
+  .big-side {
+    width: 280px;
+    max-height: none;
+    border-top: 0;
+    border-left: 1px solid var(--mg-line);
+  }
+}
+
+.big-box:fullscreen .big-side {
+  padding-top: 56px;
+}
+
+.big-ways {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+
+.played-bar {
+  display: flex;
+  align-items: center;
+}
+
+/* The kit fills what stands on its play buttons; this one is a line. */
+.played-bar > .mg-tbtn svg {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2px;
 }
 
 .big-foot {
   display: flex;
   flex: none;
   align-items: center;
+  flex-wrap: wrap;
   justify-content: space-between;
   min-height: 30px;
   padding: 0 8px 4px 14px;
@@ -1243,8 +1305,8 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
   font-size: calc(12px * var(--mg-size));
 }
 
-.big-box:fullscreen {
-  overflow: auto;
+.big-box:fullscreen :is(.big-foot:not([data-page]), .big-enter) {
+  display: none;
 }
 
 .big-box:fullscreen .mf-canvas {
