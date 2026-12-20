@@ -66,7 +66,7 @@ export function screenOf(bench: Bench, { open, chosen, sliders, where }: { open:
   if (bench.answer) said.push(`They last pressed Check my answer: ${bench.answer.right ? 'right' : 'not yet'}. It said: ${bench.answer.says}`);
   if (!code) return said.join('\n\n');
   if (code.kind === 'shader') {
-    said.push(`## Their shader (GLSL; a function \`colour\`, with \`time\`, \`size\` and \`glow\` at hand; \`picture(p)\` is the colour at p of what the project's recipe made, and \`pixel\` how far one of its pixels is from the next)\n\n\`\`\`glsl\n${numbered(bench.codeOf(code.id), new Map())}\n\`\`\`\n${wrong(bench.shaderProblems)}\nSliders: ${sliders}.`);
+    said.push(`## Their shader (GLSL; a function \`colour\`, with \`time\`, \`size\` and \`glow\` at hand; \`picture(p)\` is the colour at p of what the recipe beside it made, and \`pixel\` how far one of its pixels is from the next)\n\n\`\`\`glsl\n${numbered(bench.codeOf(code.id), new Map())}\n\`\`\`\n${wrong(bench.shaderProblems)}\nSliders: ${sliders}.`);
     return said.join('\n\n');
   }
   if (code.kind === 'recipe') return [...said, recipeOf(bench, code.id)].join('\n\n');
@@ -117,7 +117,7 @@ const whole = (given: unknown, least: number, most: number, what: string): numbe
 
 /** What the agent may do here. None of it changes what the person wrote. */
 export const actsOn = (bench: Bench, hands: Hands): Act[] => [
-  { name: 'go', takes: 'id=loop', says: 'Opens a component of the project, by the id the tree in screen.md gives it.', run: ({ id }) => { const one = bench.tree.get(String(id)); if (!one) return `There is nothing in the project with the id ${String(id)}.`; if (one.kind === 'folder') return `${one.name} is a folder. Open something in it.`; hands.go(one.id); } },
+  { name: 'go', takes: 'id=loop', says: 'Opens a component of the part that is open, by the id the tree in screen.md gives it.', run: ({ id }) => { const one = bench.tree.get(String(id)); if (!one) return `There is nothing in this part with the id ${String(id)}.`; if (one.kind === 'folder') return `${one.name} is a folder. Open something in it.`; hands.go(one.id); } },
   { name: 'see', takes: 'id=loop:time', says: 'Shows an artifact: an output of a file, by the file\'s id and registers, time, steps or picture; or one that was kept, by its own id.', run: ({ id }) => { const one = artifactsOf(bench).find((each) => each.id === String(id)); if (!one) return `There is no artifact ${String(id)}. There are ${artifactsOf(bench).map((each) => each.id).join(', ')}.`; bench.see(one.id); hands.open('artifacts'); } },
   {
     name: 'step',

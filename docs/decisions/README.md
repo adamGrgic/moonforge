@@ -13,3 +13,4 @@
 | [0009](0009-what-a-file-comes-to-is-asked-for.md) | What a file comes to is asked for, and every run of it can be gone back to | accepted | 2026-12-19 |
 | [0010](0010-programs-are-run-by-mythwright-or-by-the-page.md) | Programs are run by Mythwright, or by the page itself | accepted | 2026-12-20 |
 | [0011](0011-a-course-is-markdown-and-brings-what-it-needs.md) | A course is Markdown, and brings the language it needs | accepted | 2026-12-20 |
+| [0012](0012-a-workspace-holds-projects-and-a-project-its-parts.md) | A workspace holds projects, and a project its parts | accepted | 2026-12-20 |

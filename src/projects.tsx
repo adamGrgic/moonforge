@@ -1,5 +1,5 @@
-// The workspaces as a tree: in each its projects, in a project its folders, and in them the components everything in
-// the editor shows. It is the kit's outline; this says what its lines are and what is done as one is pressed, moved or asked of.
+// The projects of the workspace that is open, as a tree: in each its parts, in a part its folders, and in them the components
+// everything in the editor shows. Which workspace is open is said at the top left, and nothing pressed here changes it. It is the kit's outline; this says what its lines are and what is done as one is pressed, moved or asked of.
 
 import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useState } from 'preact/hooks';
@@ -14,18 +14,22 @@ import { outputsOf } from './artifacts.ts';
 import type { Component, Tree } from './tree.ts';
 import { isCode } from './tree.ts';
 
-/** A line of the tree: a workspace (`w:…`), a project (`p:…`), a component of one (`c:project:component`), or an output of that (`c:project:component:what`). */
-export const lineOf = (project: string, component?: string): string => (component === undefined ? `p:${project}` : `c:${project}:${component}`);
-export const workspaceLine = (workspace: string): string => `w:${workspace}`;
-/** The workspace a line is, and null where it is something in one. */
-export const workspaceOf = (line: string | null): string | null => (line?.startsWith('w:') ? line.slice(2) : null);
-export const ofLine = (line: string): { project: string; component: string | null; output: string | null } => {
-  const [, project = '', component = null, output = null] = line.split(':');
-  return { project, component, output };
+/**
+ * A line of the tree: a project (`w:…`), a part of one (`p:…`), a component of that (`c:part:component`), or an output of it
+ * (`c:part:component:what`). The letters are from when a project was called a workspace, and a part a project: which lines are
+ * open is kept by them.
+ */
+export const lineOf = (part: string, component?: string): string => (component === undefined ? `p:${part}` : `c:${part}:${component}`);
+export const projectLine = (project: string): string => `w:${project}`;
+/** The project a line is, and null where it is something in one. */
+export const projectOf = (line: string | null): string | null => (line?.startsWith('w:') ? line.slice(2) : null);
+export const ofLine = (line: string): { part: string; component: string | null; output: string | null } => {
+  const [, part = '', component = null, output = null] = line.split(':');
+  return { part, component, output };
 };
 
 const OPEN = 'moonforge.unfolded';
-/** Among the branches that are open: that they were kept since rocketfactory has a workspace of its own. */
+/** Among the branches that are open: that they were kept since rocketfactory is a project of its own. */
 const WITH_WORKSPACES = 'workspaces apart';
 export const SIGNS: Readonly<Record<string, string>> = {
   folder: 'M2 4.5h4l1.5 1.5H14v7H2z',
@@ -43,8 +47,8 @@ export const SIGNS: Readonly<Record<string, string>> = {
   chart: 'M2.5 2.5v11h11M4.5 10.5l3-4 2.5 2 3-4.5',
   page: 'M5 3.5l7 4.5l-7 4.5z',
   conversation: 'M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z',
-  project: 'M2.5 2.5h11v11h-11zM2.5 6h11',
-  workspace: 'M2.5 5.5h8v8h-8zM5.5 5.5v-3h8v8h-3',
+  part: 'M2.5 2.5h11v11h-11zM2.5 6h11',
+  project: 'M2.5 5.5h8v8h-8zM5.5 5.5v-3h8v8h-3',
 };
 const sign = (node: OutlineNode): ComponentChildren => (
   <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
@@ -57,31 +61,31 @@ export interface ProjectsProps {
   places: Places;
   bench: Bench;
   kept: Kept;
-  /** Opens a component, in the project it is of. */
-  onOpen: (project: string, component: string) => void;
+  /** Opens a component, in the part it is of. */
+  onOpen: (part: string, component: string) => void;
   /** Shows an output of a file, or one that was kept. */
-  onSee: (project: string, artifact: string) => void;
+  onSee: (part: string, artifact: string) => void;
 }
 
-/** The project the tree was last drawn with. Kept apart from the tree, which is made anew where the widgets round it come and go. */
-let last: { here: string; workspace: string } | null = null;
+/** The part the tree was last drawn with. Kept apart from the tree, which is made anew where the widgets round it come and go. */
+let last: { here: string; project: string } | null = null;
 
 export function Projects({ app, places, bench, kept, onOpen, onSee }: ProjectsProps) {
   useHeard(places.listen);
   useHeard(bench.listen);
-  const here = places.project.id;
-  // Which branches are open is kept; a first look has the project one is in open, and the folder of what is open in it.
+  const here = places.part.id;
+  // Which branches are open is kept; a first look has the project and the part one is in open, and the folder of what is open in it.
   const [unfolded, setUnfolded] = useState<readonly string[]>(() => {
     try {
       const was = JSON.parse(kept.read(OPEN) ?? '') as unknown;
       if (Array.isArray(was)) {
         const open = was.filter((one): one is string => typeof one === 'string');
-        return open.includes(WITH_WORKSPACES) ? open : [...new Set([...open, WITH_WORKSPACES, ...places.workspaces.map((one) => workspaceLine(one.id))])];
+        return open.includes(WITH_WORKSPACES) ? open : [...new Set([...open, WITH_WORKSPACES, ...places.projects.map((one) => projectLine(one.id))])];
       }
     } catch {
       /* none kept yet */
     }
-    return [WITH_WORKSPACES, workspaceLine(places.workspace.id), lineOf(here), lineOf(here, bench.tree.get(bench.chosen)?.in ?? '')];
+    return [WITH_WORKSPACES, projectLine(places.project.id), lineOf(here), lineOf(here, bench.tree.get(bench.chosen)?.in ?? '')];
   });
   const unfold = (next: readonly string[]) => {
     setUnfolded(next);
@@ -90,36 +94,36 @@ export function Projects({ app, places, bench, kept, onOpen, onSee }: ProjectsPr
   const open = (...lines: string[]) => unfold([...new Set([...unfolded, ...lines])]);
   const turn = (line: string) => (unfolded.includes(line) ? unfold(unfolded.filter((one) => one !== line)) : open(line));
 
-  // The project somebody goes to is open in the tree, however it was gone to. One that is only open now because the one before it was
+  // The part somebody goes to is open in the tree, however it was gone to. One that is only open now because the one before it was
   // deleted is left as it was.
   useEffect(() => {
-    const before = last ?? { here, workspace: places.workspace.id };
-    const left = before.workspace === places.workspace.id && !places.workspace.projects.some((one) => one.id === before.here);
-    if (before.here !== here && !left) open(workspaceLine(places.workspace.id), lineOf(here));
-    last = { here, workspace: places.workspace.id };
+    const before = last ?? { here, project: places.project.id };
+    const left = before.project === places.project.id ? !places.project.parts.some((one) => one.id === before.here) : !places.projects.some((one) => one.id === before.project);
+    if (before.here !== here && !left) open(projectLine(places.project.id), lineOf(here));
+    last = { here, project: places.project.id };
   }, [here]);
 
   const source = useMemo((): OutlineSource => {
-    const line = (project: string, tree: Tree, one: Component): OutlineNode => ({ id: lineOf(project, one.id), name: one.name, kind: one.kind === 'artifact' ? (one.type ?? 'picture') : tree.isBook(one) ? 'notebook' : one.kind });
+    const line = (part: string, tree: Tree, one: Component): OutlineNode => ({ id: lineOf(part, one.id), name: one.name, kind: one.kind === 'artifact' ? (one.type ?? 'picture') : tree.isBook(one) ? 'notebook' : one.kind });
     // Under a file stand its outputs, as they are now, and what was kept of them.
-    const lines = (project: string, tree: Tree, from: string | null): OutlineNode[] =>
+    const lines = (part: string, tree: Tree, from: string | null): OutlineNode[] =>
       tree.shownIn(from).map((one) => {
-        if (one.kind === 'folder') return { ...line(project, tree, one), children: lines(project, tree, one.id) };
-        if (!isCode(one)) return line(project, tree, one);
-        return { ...line(project, tree, one), children: [...outputsOf(one).map(({ id, name, type }) => ({ id: lineOf(project, id), name, kind: type, small: true })), ...tree.keptOf(one).map((each) => ({ ...line(project, tree, each), small: true }))] };
+        if (one.kind === 'folder') return { ...line(part, tree, one), children: lines(part, tree, one.id) };
+        if (!isCode(one)) return line(part, tree, one);
+        return { ...line(part, tree, one), children: [...outputsOf(one).map(({ id, name, type }) => ({ id: lineOf(part, id), name, kind: type, small: true })), ...tree.keptOf(one).map((each) => ({ ...line(part, tree, each), small: true }))] };
       });
     return {
       nodes: () =>
-        places.workspaces.map((of) => ({ id: workspaceLine(of.id), name: of.name, kind: 'workspace', strong: of.id === places.workspace.id, children: of.projects.map(({ id, name, ...rest }) => ({ id: lineOf(id), name, kind: 'project', strong: id === places.project.id, children: lines(id, id === places.project.id ? bench.tree : treeIn(kept, { id, name, ...rest }), null) })) })),
+        places.projects.map((of) => ({ id: projectLine(of.id), name: of.name, kind: 'project', strong: of.id === places.project.id, children: of.parts.map(({ id, name, ...rest }) => ({ id: lineOf(id), name, kind: 'part', strong: id === places.part.id, children: lines(id, id === places.part.id ? bench.tree : treeIn(kept, { id, name, ...rest }), null) })) })),
       listen: (heard) => {
         const all = [places.listen(heard), bench.listen(heard)];
         return () => all.forEach((one) => one());
       },
       move: (line, parent, index) => {
         const [from, into] = [ofLine(line), parent === null ? null : ofLine(parent)];
-        if (from.component === null) return 'Workspaces and projects stand in the order they were made.';
-        if (!into || into.project !== from.project) return 'A component stays in its own project.';
-        if (from.project !== places.project.id) return 'Open that project first.';
+        if (from.component === null) return 'Projects and their parts stand in the order they were made.';
+        if (!into || into.part !== from.part) return 'A component stays in its own part.';
+        if (from.part !== places.part.id) return 'Open that part first.';
         if (from.output) return 'An output stays with its file. Keep it, and it is a thing of its own.';
         if (into.output || isCode(bench.tree.get(into.component))) return 'Only a folder holds other things.';
         // The place is counted among the lines that are seen, and some that stand there are listed under their files.
@@ -151,25 +155,25 @@ export function Projects({ app, places, bench, kept, onOpen, onSee }: ProjectsPr
         currentFill
         cursorMark="focus"
         endOf={(node) =>
-          workspaceOf(node.id) === places.workspace.id && (
+          projectOf(node.id) === places.project.id && (
             <button type="button" class="mg-control mg-button quiet mf-projects-new" aria-haspopup="menu" aria-label="New" {...tooltip('New')} onClick={(event) => under(event, 'new')} onKeyDown={(event) => event.stopPropagation()}>
               <Glyph name="plus" />
             </button>
           )
         }
-        lineMenu={(node) => (node.kind === 'project' || node.kind === 'workspace' ? node.kind : ofLine(node.id).output ? null : 'component')}
+        lineMenu={(node) => (node.kind === 'project' || node.kind === 'part' ? node.kind : ofLine(node.id).output ? null : 'component')}
         onRefused={(why) => void app.toasts.add(why, { kind: 'error' })}
         onOpen={(node) => {
-          const { project, component, output } = ofLine(node.id);
-          if (node.kind === 'workspace') return turn(node.id);
+          const { part, component, output } = ofLine(node.id);
+          if (node.kind === 'project') return turn(node.id);
           if (component === null) {
-            if (project === here) return turn(node.id);
-            places.goTo(project);
+            if (part === here) return turn(node.id);
+            places.goTo(part);
             // It was gone to from here, so this is still what is looked at.
             app.openView('projects');
-          } else if (output) onSee(project, `${component}:${output}`);
+          } else if (output) onSee(part, `${component}:${output}`);
           else if (node.kind === 'folder') turn(node.id);
-          else onOpen(project, component);
+          else onOpen(part, component);
         }}
       />
     </div>

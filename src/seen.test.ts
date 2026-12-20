@@ -67,7 +67,7 @@ test('it goes to a step, opens a component and a panel, and points at a line', (
 test('what cannot be done is said with what can, and changes nothing', () => {
   const on = bench();
   assert.match(String(act(on, 'step', { to: 99 })), /from 0 to 17, and not 99/);
-  assert.match(String(act(on, 'go', { id: 'x' })), /nothing in the project with the id x/);
+  assert.match(String(act(on, 'go', { id: 'x' })), /nothing in this part with the id x/);
   assert.match(String(act(on, 'go', { id: 'f-loop' })), /is a folder/);
   assert.match(String(act(on, 'open', { panel: 'x' })), /There are time/);
   assert.match(String(act(on, 'point', { line: 'six' })), /whole number/);

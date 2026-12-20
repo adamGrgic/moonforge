@@ -228,7 +228,7 @@ export class Tree {
     const one = this.get(id);
     if (!one) return 'That is not here any more.';
     const gone = new Set([id, ...this.listed(id).map((each) => each.id)]);
-    if (this.now.some((each) => gone.has(each.id) && each.kind === 'conversation')) return 'A project has its one conversation, which stays with it.';
+    if (this.now.some((each) => gone.has(each.id) && each.kind === 'conversation')) return 'A part has its one conversation, which stays with it.';
     const was = this.now;
     this.become(this.now.filter((each) => !gone.has(each.id)));
     return { was };

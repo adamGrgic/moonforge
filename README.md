@@ -25,10 +25,11 @@ any agent:
 ./moonforge stop
 ```
 
-**Workspaces and projects** are at the top left. A workspace is divided into projects, and each project has its own code, its
-own place in the labs and its own conversation.
+**A workspace** is at the top left: Learning, as it comes. It holds **projects**, such as Assembly and GPUs, which stand in the
+Projects tree, and a project is divided into **parts**. Each part has its own code, its own place in the labs and its own
+conversation ([decision 0012](docs/decisions/0012-a-workspace-holds-projects-and-a-project-its-parts.md)).
 
-A project is a tree: folders, lessons, code, simulations and its conversation. Whatever the editor shows is something of it
+A part is a tree: folders, lessons, code, simulations and its conversation. Whatever the editor shows is something of it
 ([decision 0005](docs/decisions/0005-a-project-is-a-tree-and-all-that-is-seen-is-of-it.md)).
 
 **With an agent beside you**: press **Ask**. Have one started for you, or connect your own: by a few lines pasted to it, or from

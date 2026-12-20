@@ -25,7 +25,7 @@ const failed = ({ came, refused, busy }: Ran): boolean => !busy && (refused !== 
 export function ProgramCode({ app, bench }: { app: MoonGlass; bench: Bench }) {
   useHeard(bench.listen);
   const { source, pointed, code, stepped } = bench;
-  if (!source) return <p class="mf-none">This project has no program. Add a file under Projects, with +.</p>;
+  if (!source) return <p class="mf-none">This part has no program. Add a file under Projects, with +.</p>;
   const ran = bench.programs.of(source.id);
   const { name, colours } = languageNamed(source.name);
   return (
@@ -154,7 +154,7 @@ export function Outcome({ app, bench, ran }: { app: MoonGlass; bench: Bench; ran
 export function Output({ app, bench }: { app: MoonGlass; bench: Bench }) {
   useHeard(bench.listen);
   const { source } = bench;
-  if (!source) return <p class="mf-none">This project has no program to run.</p>;
+  if (!source) return <p class="mf-none">This part has no program to run.</p>;
   const ran = bench.programs.of(source.id);
   const old = ran.came !== null && ran.code !== bench.codeOf(source.id);
   const nothing = ran.came?.exit === 0 && ran.read && !ran.read.words && !ran.read.drawings.length && !ran.read.cases.length;

@@ -1,4 +1,4 @@
-// A course on graphics cards, from one coloured dot to how they are made quick. Each part is a project of its own in the workspace GPUs.
+// A course on graphics cards, from one coloured dot to how they are made quick. Each is a part of the project GPUs.
 // A lesson is at most 150 words: what it is, why it is so, what to look at, and one thing to try. What it begins with runs as it stands.
 
 import type { Answer, Dots, ShaderLab } from '../labs.ts';

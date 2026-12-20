@@ -25,7 +25,7 @@ export interface Act {
 export interface AskedApp {
   /** Its id, as its server was started with it. */
   id: string;
-  /** The project that is open: each has a conversation of its own. */
+  /** The part of a project that is open: each has a conversation of its own. */
   project: () => string;
   /** Who the agent is here and how it is to help, in the app's words. */
   role: string;

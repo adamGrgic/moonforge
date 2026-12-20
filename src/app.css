@@ -627,7 +627,7 @@ html {
   max-width: 320px;
 }
 
-/* The projects of the workspace as a tree. */
+/* The projects of the workspace, each with its parts, as a tree. */
 .mf-projects {
   /* The line that is open: the app's light on it, and not the kit's grey. */
   --mg-switch-off: color-mix(in srgb, var(--mg-accent) 16%, transparent);

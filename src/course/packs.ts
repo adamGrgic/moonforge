@@ -1,4 +1,4 @@
-// Courses that come as data: each a workspace, its parts the projects in it, and every lesson of a part a page of words with a program or a shader.
+// Courses that come as data: each a project with its parts, and every lesson of a part a page of words with a program or a shader.
 // They are written in Markdown (courses/, and any folder beside it) and made into one file as the app is built (scripts/courses.mjs), so a
 // course can be added with no change to the app. What cannot be read is left out.
 

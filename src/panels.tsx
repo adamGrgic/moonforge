@@ -93,7 +93,7 @@ export function Pointed({ bench, in: kind }: { bench: Bench; in: Code }) {
 export function AssemblyCode({ app, bench }: { app: MoonGlass; bench: Bench }) {
   useHeard(bench.listen);
   const { assembly, program, now, problems, pointed } = bench;
-  if (!assembly) return <p class="mf-none">This project has no assembly. Add a file under Projects, with +.</p>;
+  if (!assembly) return <p class="mf-none">This part has no assembly. Add a file under Projects, with +.</p>;
   const line = program && now && now.stopped === null ? program.instructions[now.pc / 4]!.line : null;
   return (
     <div class="mf-code" data-mf-lang="assembly">
@@ -113,7 +113,7 @@ export function AssemblyCode({ app, bench }: { app: MoonGlass; bench: Bench }) {
 export function ShaderCode({ bench, onCode }: { bench: Bench; onCode: (code: string) => void }) {
   useHeard(bench.listen);
   const { shader, shaderProblems, pointed, code } = bench;
-  if (!shader) return <p class="mf-none">This project has no shader. Add a file under Projects, with +.</p>;
+  if (!shader) return <p class="mf-none">This part has no shader. Add a file under Projects, with +.</p>;
   return (
     <div class="mf-code" data-mf-lang="shader">
       <div class="mf-run">
@@ -133,7 +133,7 @@ const said = (n: number) => (Math.abs(n) < 10_000 ? String(n) : n.toLocaleString
 export function Registers({ bench }: { bench: Bench }) {
   useHeard(bench.listen);
   const { now, before, uses, assembly, program } = bench;
-  if (!assembly) return <p class="mf-none">This project has no assembly to run.</p>;
+  if (!assembly) return <p class="mf-none">This part has no assembly to run.</p>;
   if (!now || !program) return <p class="mf-none">There is nothing to show until the code can be read.</p>;
   const touched = new Set(program.instructions.flatMap((one) => [one.rd, one.rs1, one.rs2]));
   const rows = REGISTERS.map((name, at) => ({ name, at, value: now.registers[at]!, was: before?.registers[at] ?? null }))
