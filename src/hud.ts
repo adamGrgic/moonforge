@@ -1,0 +1,115 @@
+// A page that is one picture with a few things round it, shown as that picture alone: it has the whole of its window, and what stood over
+// and under it lies on it. The page is not rewritten. What is in it is marked, a sheet of ours lays out what is marked, and with the mark
+// taken off it is as it was made. One that is more than that, words with pictures among them, is left as it is.
+
+/** Run in the page before anything of it: it is sent there as it is written, so it uses nothing that is outside it. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function hud(w: any, word: string): void {
+  if (w.parent === w) return;
+  const d = w.document;
+  const root = d.documentElement;
+  const frame = w.requestAnimationFrame.bind(w);
+  const wait = w.setTimeout.bind(w);
+  const now = w.performance.now.bind(w.performance);
+  const PRESSED = 'button,a,input,select,textarea,label,summary,[role=button],[onclick]';
+  /** Whether it can be shown so, whether it had to be laid out for it, and whether it is. */
+  let able = false;
+  let laid = false;
+  let on = true;
+  let about = '';
+
+  const say = () => w.parent.postMessage({ [word]: 'hud', able, laid, on: able && on, about }, '*');
+  const clear = (colour: string) => !colour || colour === 'transparent' || /, 0\)$/.test(colour);
+  const wear = () => {
+    root.toggleAttribute('data-mf-hud', laid && on);
+    // It is told that its window is another, and draws for the room it has now.
+    w.dispatchEvent(new w.Event('resize'));
+  };
+  const look = () => {
+    if (able || !d.body) return;
+    const size = (one: Element) => one.getBoundingClientRect();
+    const all = [...d.querySelectorAll('canvas,svg')].filter((one) => !one.parentElement?.closest('svg')).map((one) => ({ one, at: size(one) }));
+    all.sort((a, b) => b.at.width * b.at.height - a.at.width * a.at.height);
+    const [most, next] = all;
+    if (!most || most.at.width < 200 || most.at.height < 120) return;
+    // Two pictures to look at, or much to read: a page, and not a picture.
+    if (next && next.at.width * next.at.height > 0.25 * most.at.width * most.at.height) return;
+    if ((d.body.innerText ?? '').length > 900) return;
+    able = true;
+    if (most.at.width >= 0.95 * w.innerWidth && most.at.height >= 0.9 * w.innerHeight && root.scrollHeight <= 1.05 * w.innerHeight) return;
+    laid = true;
+    let ground = '';
+    for (let one = most.one; one; one = one.parentElement) ground ||= ((of) => (clear(of) ? '' : of))(one === most.one ? '' : w.getComputedStyle(one).backgroundColor);
+    const words: string[] = [];
+    const long = (one: Element) => (one.textContent ?? '').trim().length > 70 && !one.querySelector(PRESSED);
+    for (let way = most.one; way !== d.body; way = way.parentElement) {
+      const round = way.parentElement;
+      round.setAttribute('data-mf-way', '');
+      let after = false;
+      let first = true;
+      for (const one of [...round.children]) {
+        if (one === way) {
+          after = true;
+          continue;
+        }
+        if (/^(SCRIPT|STYLE|LINK|META|TITLE|TEMPLATE|DIALOG)$/.test(one.tagName) || /^(absolute|fixed)$/.test(w.getComputedStyle(one).position)) continue;
+        one.setAttribute('data-mf-over', after && first ? 'first' : '');
+        if (after) first = false;
+        // How it is played is told when it is asked for, and does not lie on the picture.
+        for (const each of [one, ...one.querySelectorAll('p,li,small,figcaption')]) if (long(each) && !each.closest('[data-mf-about]') && (each !== one || /^(P|SMALL|FIGCAPTION|UL|OL)$/.test(each.tagName))) each.setAttribute('data-mf-about', ''), words.push((each.textContent ?? '').replace(/\s+/g, ' ').trim());
+      }
+    }
+    about = words.join('\n\n').slice(0, 1500);
+    most.one.setAttribute('data-mf-stage', '');
+    root.style.setProperty('--mf-wide', String(most.at.width / most.at.height));
+    root.style.setProperty('--mf-ground', ground || 'transparent');
+    const sheet = d.createElement('style');
+    const here = 'html[data-mf-hud]';
+    sheet.textContent = `
+${here}, ${here} body { height: 100% !important; margin: 0 !important; overflow: hidden !important; background-color: var(--mf-ground) !important; }
+${here} [data-mf-way] { position: static !important; display: flex !important; flex: 1 1 0 !important; flex-flow: column nowrap !important; align-items: stretch !important; justify-content: flex-start !important; gap: 6px !important; box-sizing: border-box !important; width: auto !important; min-width: 0 !important; max-width: none !important; height: auto !important; min-height: 0 !important; max-height: none !important; margin: 0 !important; padding: 0 !important; overflow: visible !important; border: 0 !important; box-shadow: none !important; transform: none !important; filter: none !important; backdrop-filter: none !important; contain: none !important; pointer-events: none !important; }
+${here} [data-mf-way]:not(body) { background: none !important; }
+${here} body[data-mf-way] { height: 100% !important; padding: 12px 16px calc(var(--mf-room, 0px) + 12px) !important; }
+${here} [data-mf-stage] { position: fixed !important; inset: 0 !important; z-index: 0 !important; width: min(100vw, calc(100vh * var(--mf-wide))) !important; min-width: 0 !important; max-width: none !important; height: min(100vh, calc(100vw / var(--mf-wide))) !important; min-height: 0 !important; max-height: none !important; margin: auto !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; transform: none !important; pointer-events: auto !important; }
+${here} [data-mf-over] { position: relative !important; z-index: 1 !important; flex: none !important; max-width: none !important; margin-block: 0 !important; pointer-events: none !important; }
+${here} [data-mf-over='first'] { margin-top: auto !important; }
+${here} [data-mf-over]:is(${PRESSED}), ${here} [data-mf-over] :is(${PRESSED}) { pointer-events: auto !important; }
+${here} [data-mf-about] { display: none !important; }`;
+    d.head.append(sheet);
+    wear();
+  };
+  const looked = () => {
+    look();
+    say();
+  };
+  w.addEventListener('load', () => {
+    frame(() => frame(looked));
+    // A picture that is made by the page as it runs may come a little after it.
+    wait(() => !able && looked(), 700);
+  });
+  let told = -1000;
+  const near = () => {
+    if (now() - told < 200) return;
+    told = now();
+    w.parent.postMessage({ [word]: 'near' }, '*');
+  };
+  w.addEventListener('pointermove', near, { passive: true, capture: true });
+  w.addEventListener('pointerdown', near, { passive: true, capture: true });
+  w.addEventListener('message', ({ source, data }: { source: unknown; data: Record<string, unknown> | null }) => {
+    if (source !== w.parent || !data || data[word] !== 'hud') return;
+    if (typeof data.room === 'number') root.style.setProperty('--mf-room', `${data.room}px`);
+    if (typeof data.on === 'boolean' && data.on !== on) {
+      on = data.on;
+      if (laid) wear();
+    }
+    say();
+  });
+}
+
+/** What a page said of how it is shown; null where that is not what it said. */
+export function hudHeard(data: unknown, word: string): { able: boolean; laid: boolean; on: boolean; about: string } | null {
+  if (!data || typeof data !== 'object') return null;
+  const said = data as Record<string, unknown>;
+  if (said[word] !== 'hud') return null;
+  return { able: said.able === true, laid: said.laid === true, on: said.on === true, about: typeof said.about === 'string' ? said.about.slice(0, 1500) : '' };
+}

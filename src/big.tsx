@@ -3,7 +3,7 @@
 // of it under the edge of the screen.
 
 import type { ComponentChildren } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { FullBox, tooltip, useFullScreen } from '../../moonglass/src/preact/index.ts';
 import { widest, zoomFor } from './fit.ts';
 
@@ -64,10 +64,16 @@ export interface BigProps {
   page?: boolean;
   /** On the whole screen alone: what is elsewhere in the window when it is small, what plays it and what is changed in it. */
   inFull?: { said?: ComponentChildren; side?: ComponentChildren };
+  /** It has all the room, and the rest lies over it: gone while it is quiet, told as somebody comes near, and how tall its foot is. */
+  over?: { quiet: boolean; near: () => void; room: (tall: number) => void };
+  /** Told as it goes onto the whole screen and off it. */
+  onFull?: (full: boolean) => void;
+  /** Said over it, where there is something to say. */
+  words?: string | null;
 }
 
 /** Something to see, with its way onto the whole screen under it. */
-export function Big({ children, said, more, side, page = false, inFull }: BigProps) {
+export function Big({ children, said, more, side, page = false, inFull, over, onFull, words }: BigProps) {
   const full = useFullScreen();
   const [open, setOpen] = useState(true);
   const own = full.on ? inFull : undefined;
@@ -76,15 +82,35 @@ export function Big({ children, said, more, side, page = false, inFull }: BigPro
     const box = full.box.current?.querySelector<HTMLElement>('.big-stage');
     const frame = box?.querySelector('iframe');
     if (full.on && page && box && frame) return laidOut(box, frame);
-  }, [full.on]);
+  }, [full.on, over !== undefined]);
+  useEffect(() => onFull?.(full.on), [full.on]);
+  const foot = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!over) return;
+    // In the page's own measure: on the whole screen it is drawn larger than it is laid out.
+    const its = foot.current!;
+    const tell = () => over.room((its.getBoundingClientRect().height + 14) / (Number(full.box.current?.querySelector('iframe')?.style.zoom) || 1));
+    const size = new ResizeObserver(tell);
+    size.observe(its);
+    size.observe(full.box.current!);
+    return () => {
+      size.disconnect();
+      over.room(0);
+    };
+  }, [over !== undefined, full.on]);
   return (
-    <div class="big">
+    <div class="big" data-over={over ? '' : undefined} data-quiet={over?.quiet ? '' : undefined} onPointerMove={over?.near}>
       <FullBox full={full} class="big-box">
         <div class="big-view">
           <div class="big-stage">{children}</div>
           {beside && <div class="big-side">{beside}</div>}
         </div>
-        <div class="big-foot" data-keeps={page || inFull ? '' : undefined}>
+        {words && (
+          <p class="big-words" role="status">
+            {words}
+          </p>
+        )}
+        <div class="big-foot" ref={foot} data-keeps={page || inFull ? '' : undefined}>
           <span>{own ? own.said : said}</span>
           <span class="big-ways">
             {more}
@@ -96,6 +122,11 @@ export function Big({ children, said, more, side, page = false, inFull }: BigPro
             <button type="button" class="mg-control mg-button quiet big-enter" {...tooltip('Full screen', 'Alt+Enter')} onClick={full.enter}>
               Full screen
             </button>
+            {over && full.on && (
+              <button type="button" class="mg-control mg-button quiet" {...tooltip('Exit full screen', 'Esc')} onClick={full.leave}>
+                Exit full screen
+              </button>
+            )}
           </span>
         </div>
       </FullBox>

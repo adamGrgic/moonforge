@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import type { Kept } from '../../moonglass/src/core/kept.ts';
 import type { OutlineNode, OutlineSource } from '../../moonglass/src/core/outline.ts';
-import { Outline, useHeard } from '../../moonglass/src/preact/index.ts';
+import { Glyph, Outline, tooltip, useHeard } from '../../moonglass/src/preact/index.ts';
 import type { Bench } from './bench.ts';
 import type { Places } from './places.ts';
 import { treeIn } from './places.ts';
@@ -119,20 +119,20 @@ export function Projects({ app, places, bench, kept, onOpen, onSee }: ProjectsPr
     };
   }, []);
 
+  /** Opens a menu under the button that was pressed. */
+  const under = (event: { currentTarget: HTMLElement }, menu: string) => {
+    const { left, bottom } = event.currentTarget.getBoundingClientRect();
+    app.menus.show(menu, { x: left, y: bottom + 2 }, null, event.currentTarget.matches(':focus-visible'), { from: event.currentTarget });
+  };
   return (
     <div class="mf-projects">
       <div class="mf-projects-head">
-        <span>{places.workspace.name}</span>
-        <button
-          type="button"
-          class="mg-control mg-button quiet"
-          aria-haspopup="menu"
-          onClick={(event) => {
-            const { left, bottom } = event.currentTarget.getBoundingClientRect();
-            app.menus.show('new', { x: left, y: bottom + 2 }, null, event.currentTarget.matches(':focus-visible'), { from: event.currentTarget });
-          }}
-        >
-          New
+        <button type="button" class="mg-control mg-button quiet mf-projects-where" aria-haspopup="menu" aria-label={`Workspace: ${places.workspace.name}`} {...tooltip('Switch workspace')} onClick={(event) => under(event, 'workspace')}>
+          <span>{places.workspace.name}</span>
+          <Glyph name="down" />
+        </button>
+        <button type="button" class="mg-control mg-button quiet mf-projects-new" aria-haspopup="menu" aria-label="New" {...tooltip('New')} onClick={(event) => under(event, 'new')}>
+          <Glyph name="plus" />
         </button>
       </div>
       <Outline

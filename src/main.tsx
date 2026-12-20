@@ -281,6 +281,12 @@ const app: Template = {
       const name = await askWords({ title, label: 'Name', value, does, refuse: (one) => places.refuses(one, among, but) });
       if (name) then(name);
     };
+    /** Another workspace, chosen in Projects: that is still what is looked at. */
+    const staying = (go: () => void) => {
+      const there = document.getElementById('view-projects')?.checkVisibility();
+      go();
+      if (there) app.openView('projects');
+    };
     const projectOf = (id: string) => places.workspace.projects.find((one) => one.id === id) ?? places.project;
     const renameProject = (id = places.project.id) => void named(`Rename ${projectOf(id).name}`, 'Rename', projectOf(id).name, places.workspace.projects, id, (name) => places.renameProject(name, id));
     const removeProject = (id = places.project.id) => {
@@ -292,7 +298,7 @@ const app: Template = {
     app.commands.add({ id: 'project.new', name: 'New project…', run: () => void named(`A new project in ${places.workspace.name}`, 'Create', '', places.workspace.projects, '', (name) => places.addProject(name)) });
     app.commands.add({ id: 'project.rename', name: 'Rename this project…', run: () => renameProject() });
     app.commands.add({ id: 'project.remove', name: 'Delete this project', run: () => removeProject() });
-    app.commands.add({ id: 'workspace.new', name: 'New workspace…', run: () => void named('A new workspace', 'Create', '', places.workspaces, '', (name) => places.addWorkspace(name)) });
+    app.commands.add({ id: 'workspace.new', name: 'New workspace…', run: () => void named('A new workspace', 'Create', '', places.workspaces, '', (name) => staying(() => places.addWorkspace(name))) });
     app.commands.add({ id: 'workspace.rename', name: 'Rename this workspace…', run: () => void named('Rename this workspace', 'Rename', places.workspace.name, places.workspaces, places.workspace.id, (name) => places.renameWorkspace(name)) });
     app.commands.add({ id: 'places.open', name: 'Workspaces and projects', run: () => document.querySelector<HTMLElement>('.mf-places button')?.click() });
     bind({ 'alt+w': 'places.open', 'alt+shift+n': 'project.new', 'alt+shift+m': 'project.rename', 'alt+shift+delete': 'project.remove', 'alt+shift+s': 'workspace.new', 'alt+shift+e': 'workspace.rename' });
@@ -309,6 +315,16 @@ const app: Template = {
         { id: 'new-project', command: 'project.new', quiet: true },
         { kind: 'separator' },
         { id: 'rename-project', command: 'project.rename' },
+        { id: 'rename-workspace', command: 'workspace.rename' },
+      ],
+    });
+    app.menus.add({
+      id: 'workspace',
+      title: 'Workspaces',
+      items: () => [
+        ...places.workspaces.map(({ id, name }) => ({ id: `w-${id}`, label: name, checked: id === places.workspace.id, run: () => staying(() => places.go(id)) })),
+        { kind: 'separator' },
+        { id: 'new-workspace', command: 'workspace.new' },
         { id: 'rename-workspace', command: 'workspace.rename' },
       ],
     });

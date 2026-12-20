@@ -512,9 +512,40 @@ html {
   flex: none;
   align-items: center;
   justify-content: space-between;
-  padding: 0 4px 4px 12px;
+  padding: 0 4px 4px 4px;
   color: var(--mg-faint);
   font-size: calc(12px * var(--mg-size));
+}
+
+.mf-projects-where {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  min-width: 0;
+  padding-inline: 8px 6px;
+}
+
+.mf-projects-where > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mf-projects-head .mg-icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.mf-projects-head > .mf-projects-new {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
 }
 
 .mf-projects > :last-child {
@@ -1284,6 +1315,90 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
   display: flex;
   flex: none;
   gap: 2px;
+}
+
+/* A picture with all the room there is. What plays it and what is changed in it lie over it, and go while it is only watched. */
+.big[data-over] .big-box {
+  position: relative;
+}
+
+.big[data-over] .big-view {
+  display: block;
+}
+
+.big[data-over] .big-stage {
+  height: 100%;
+}
+
+.big[data-over] :is(.big-foot, .big-side, .big-words) {
+  position: absolute;
+  z-index: 2;
+  border: 1px solid color-mix(in srgb, var(--mg-text) 12%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, #070b14 72%, transparent);
+  backdrop-filter: blur(10px);
+}
+
+.big[data-over] .big-foot {
+  right: 0;
+  bottom: 8px;
+  left: 0;
+  gap: 2px 10px;
+  justify-content: center;
+  width: max-content;
+  max-width: calc(100% - 16px);
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: 3px 8px;
+  color: var(--mg-text);
+  transition: opacity 0.35s;
+}
+
+.big[data-over][data-quiet] .big-foot:not(:hover, :focus-within) {
+  opacity: 0;
+}
+
+.big[data-over] .big-side {
+  top: 8px;
+  right: 8px;
+  width: min(250px, calc(100% - 16px));
+  max-height: calc(100% - 80px);
+  padding: 8px 12px;
+}
+
+/* The corners are the picture's: the way out is with what plays it, and Esc. */
+.big[data-over] .mg-full-exit {
+  display: none;
+}
+
+.big[data-over] .big-box:fullscreen .big-side {
+  top: 44px;
+  right: 12px;
+}
+
+.big-words {
+  bottom: 60px;
+  left: 50%;
+  translate: -50% 0;
+  box-sizing: border-box;
+  width: min(56ch, calc(100% - 16px));
+  max-height: 60%;
+  overflow: auto;
+  margin: 0;
+  padding: 10px 14px;
+  color: var(--mg-text);
+  line-height: 1.5;
+  white-space: pre-line;
+}
+
+.big[data-over] .big-box:fullscreen .big-words {
+  bottom: 84px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .big[data-over] .big-foot {
+    transition: none;
+  }
 }
 
 .mf-drawn {

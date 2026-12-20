@@ -4,6 +4,7 @@
 // kit's protocol of a simulation in a frame (`core/simbridge.ts`), and with it the controls, which that has no words for yet.
 // Nothing here is Moonforge's own: it goes to moonglass (moonglass-285).
 
+import { hud } from './hud.ts';
 import type { SimParam, SimValue } from '../../moonglass/src/core/simulation.ts';
 
 /** The word the two know each other by. */
@@ -196,6 +197,7 @@ export function clock(w: any, word: string): void {
     tick(by);
   };
   const fits = (one: (typeof params)[number], value: unknown): unknown => {
+    if (one.kind === 'press') return undefined;
     if (one.kind === 'flag') return typeof value === 'boolean' ? value : undefined;
     if (one.kind === 'choice') return (one.options ?? []).includes(value as string) ? value : undefined;
     if (typeof value !== 'number' || !Number.isFinite(value)) return undefined;
@@ -206,11 +208,11 @@ export function clock(w: any, word: string): void {
   const again = () => void (!playing && frame(() => frame(() => !playing && tick(0))));
 
   w.simControls = (given: typeof params, heard?: typeof changed) => {
-    params = (Array.isArray(given) ? given : []).filter((one) => one && typeof one.name === 'string' && ['number', 'flag', 'choice'].includes(one.kind)).slice(0, 24);
+    params = (Array.isArray(given) ? given : []).filter((one) => one && typeof one.name === 'string' && ['number', 'flag', 'choice', 'press'].includes(one.kind)).slice(0, 24);
     changed = heard;
     // The same object for as long as the page is there: it is read as the page runs.
     values = {};
-    for (const one of params) values[one.name] = fits(one, kept.values[one.name]) ?? one.default;
+    for (const one of params) if (one.kind !== 'press') values[one.name] = fits(one, kept.values[one.name]) ?? one.default;
     say();
     return values;
   };
@@ -232,6 +234,10 @@ export function clock(w: any, word: string): void {
       keep();
       w.location.reload();
       return;
+    } else if (data.do === 'press') {
+      const one = params.find(({ name, kind }) => name === data.name && kind === 'press');
+      if (one && changed) safely(() => changed!(one.name, true));
+      again();
     } else if (data.do === 'set') {
       const one = params.find(({ name }) => name === data.name);
       const value = one && fits(one, data.to);
@@ -249,22 +255,25 @@ export function clock(w: any, word: string): void {
 /** The page with its time held: after its doctype, so that it is read as it was, and before anything of it runs. */
 export function clocked(html: string): string {
   const [doctype] = /^\s*(<!doctype[^>]*>)?/i.exec(html)!;
-  const script = `(${clock.toString()})(window,${JSON.stringify(WORD)})`.replace(/<\/(script)/gi, '<\\/$1');
+  // How it is shown comes first: it goes by the real clock, whatever the page's is held at.
+  const script = [hud, clock].map((one) => `(${one.toString()})(window,${JSON.stringify(WORD)})`).join(';').replace(/<\/(script)/gi, '<\\/$1');
   return `${doctype}<meta charset="utf-8"><script>${script}</script>${html.slice(doctype.length)}`;
 }
 
 /** What a page said of itself beside its state, each part looked at: it is somebody else's page. */
-export function partsHeard(data: unknown): { moves: boolean; params: SimParam[]; values: Record<string, SimValue> } {
+export function partsHeard(data: unknown): { moves: boolean; params: SimParam[]; values: Record<string, SimValue>; presses: string[] } {
   const said = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>;
   const number = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
   const params: SimParam[] = [];
   const values: Record<string, SimValue> = {};
+  const presses: string[] = [];
   const given = said.values && typeof said.values === 'object' ? (said.values as Record<string, unknown>) : {};
   for (const one of Array.isArray(said.params) ? said.params.slice(0, 24) : []) {
     if (!one || typeof one.name !== 'string' || !one.name || one.name.length > 60 || params.some(({ name }) => name === one.name)) continue;
     const { name, kind } = one;
     const says = typeof one.says === 'string' ? one.says.slice(0, 200) : undefined;
     const value = given[name] ?? one.default;
+    if (kind === 'press' && presses.length < 6 && !presses.includes(name)) presses.push(name);
     if (kind === 'flag') {
       params.push({ name, kind, default: one.default === true, says });
       values[name] = value === true;
@@ -279,5 +288,5 @@ export function partsHeard(data: unknown): { moves: boolean; params: SimParam[];
       values[name] = number(value) ? value : least!;
     }
   }
-  return { moves: said.moves === true, params, values };
+  return { moves: said.moves === true, params, values, presses };
 }

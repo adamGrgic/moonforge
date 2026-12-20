@@ -150,6 +150,15 @@ test('a page names what can be changed in it, reads it as it runs, and has it st
   assert.equal(next.said.at(-1)!.state.speed, 2);
 });
 
+test('what can be pressed in it is named as well, and told as it is pressed', () => {
+  const { its, ask, said } = page();
+  const told: unknown[] = [];
+  const now = its.simControls([{ name: 'Pulse', kind: 'press' }], (...one: unknown[]) => told.push(one));
+  ask({ do: 'press', name: 'Pulse' });
+  ask({ do: 'press', name: 'Other' });
+  assert.deepEqual([told, now, partsHeard(said.at(-1)).presses], [[['Pulse', true]], {}, ['Pulse']]);
+});
+
 test('whether it moves at all is said', () => {
   const { its, ask, said } = page();
   ask({});
@@ -166,7 +175,7 @@ test('only whoever is round it is heard', () => {
 });
 
 test('what a page says of its controls is looked at before it is drawn', () => {
-  assert.deepEqual(partsHeard(null), { moves: false, params: [], values: {} });
+  assert.deepEqual(partsHeard(null), { moves: false, params: [], values: {}, presses: [] });
   const odd = partsHeard({ moves: 'yes', params: [null, { name: 'a', kind: 'number', range: [2, 1] }, { name: 'b', kind: 'choice', options: [] }, { name: 'c', kind: 'script' }, { name: 'd', kind: 'number', range: [0, 4], default: 'x' }], values: { d: Number.NaN } });
   assert.deepEqual(odd.params.map((one) => one.name), ['d']);
   assert.deepEqual(odd.values, { d: 0 });
@@ -174,7 +183,7 @@ test('what a page says of its controls is looked at before it is drawn', () => {
 
 test('it is put after the doctype and before the rest of the page', () => {
   const made = clocked('<!DOCTYPE html>\n<html lang="en"><p>$1 $& a');
-  assert.match(made, /^<!DOCTYPE html><meta charset="utf-8"><script>\(function clock/);
+  assert.match(made, /^<!DOCTYPE html><meta charset="utf-8"><script>\(function hud/);
   assert.ok(made.endsWith('</script>\n<html lang="en"><p>$1 $& a'));
   assert.equal(made.match(/<\/script>/g)!.length, 1);
   assert.match(clocked('<p>a'), /^<meta charset="utf-8"><script>/);

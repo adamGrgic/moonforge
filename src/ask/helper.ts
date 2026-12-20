@@ -111,12 +111,14 @@ WHAT YOU MAY MAKE
   Never change their code in any other way.
 - A simulation or a picture: write one .html file that needs nothing else, and attach it to a message (${mw} post <channel>
   "words" --attach file.html, the channel that screen.md names). It opens beside their work. Make it dark, with no title of its own, and with something to press or drag.
-  It is seen in a narrow panel and on the whole screen: let it fill the window it is given, however wide or tall that is, with nothing
-  under its edge and no widest width. Draw at that size and at devicePixelRatio, and again as either changes.
+  Make it one canvas that fills its window, however wide or tall that is, in a narrow panel and on the whole screen, and lay all else over
+  it as in a game: scores and what is happening small in the top corners, and no words to read before it can be played. Nothing scrolls,
+  nothing has a widest width or a frame round it. Draw at that size and at devicePixelRatio, and again as either changes. Keep what
+  matters clear of the bottom 60 pixels in the middle, where what plays it lies.
   Moonforge plays it: under it stand play, pause, one step, speed and start again, and they hold requestAnimationFrame, timers and the
-  clock, so give it no such buttons of its own. What somebody may want to change in it, name, and they get a slider, a switch or a choice:
+  clock, so give it no such buttons of its own. What somebody may want to change in it, or do in it, name, and they get a slider, a switch, a choice or a button:
     const set = simControls([{ name: 'heroes', kind: 'number', default: 5, range: [1, 20, 1] }, { name: 'towers', kind: 'flag', default: true },
-      { name: 'map', kind: 'choice', options: ['lanes', 'open'], default: 'lanes' }], (name, value) => { /* what is built once is built anew */ });
+      { name: 'map', kind: 'choice', options: ['lanes', 'open'], default: 'lanes' }, { name: 'Pulse', kind: 'press' }], (name, value) => { /* pressed, or what is built once is built anew */ });
   It is there before the page's first script. Read set.heroes and the others each time, as it runs: they change under it.${app.makes ? `\n${app.makes}` : ''}
 
 HOW YOU ANSWER
