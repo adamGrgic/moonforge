@@ -45,7 +45,7 @@ test('a line of a recipe: the command, its names and what they are', () => {
 });
 
 test('no two words lie over each other, and none past its line, in all that came with the app', () => {
-  for (const lab of LABS) for (const line of lab.start.split('\n')) {
+  for (const lab of LABS) if (lab.kind !== 'program') for (const line of lab.start.split('\n')) {
     let last = 0;
     for (const one of wordsOf(lab.kind, line)) {
       assert.ok(one.from >= last && one.to > one.from && one.to <= line.length, `${lab.id}: ${line}`);

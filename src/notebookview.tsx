@@ -15,10 +15,12 @@ import { chainsOf, going, goesOn, piecesOf, putAfter, ranAll, readsFrom, without
 import type { Print } from './prints.ts';
 import { Prints, TALL, WIDE } from './prints.ts';
 import type { Light } from './shader.ts';
+import { languageNamed } from './program.ts';
+import { Outcome, went } from './programview.tsx';
 import type { Code } from './tree.ts';
 
-const NAMES: Readonly<Record<Code, string>> = { assembly: 'Assembly', shader: 'Shader', recipe: 'Recipe' };
-const LANG: Readonly<Record<Code, string>> = { assembly: 'shell', shader: 'glsl', recipe: '' };
+const NAMES: Readonly<Record<Code, string>> = { assembly: 'Assembly', shader: 'Shader', recipe: 'Recipe', program: 'Program' };
+const LANG: Readonly<Record<Code, string>> = { assembly: 'shell', shader: 'glsl', recipe: '', program: 'python' };
 
 /** What came of a piece of a recipe: the picture after its last line. */
 interface Cooked {
@@ -164,13 +166,13 @@ export function Notebook({ app, bench, sliders, light, onOpen }: NotebookProps) 
               <>
                 <CodeView
                   text={piece.text}
-                  lang={LANG[piece.kind]}
+                  lang={piece.kind === 'program' ? languageNamed(piece.name).colours : LANG[piece.kind]}
                   label={piece.file ? piece.name : `${NAMES[piece.kind]}, piece ${at + 1}`}
                   editable
                   find={false}
                   tall="60vh"
                   onChange={(body) => write(piece, body)}
-                  problems={piece.kind === 'assembly' ? (ran[at]?.problems ?? []) : piece.kind === 'recipe' ? (cooked.get(at)?.problems ?? []) : works.prints.problems(piece.text)}
+                  problems={piece.kind === 'assembly' ? (ran[at]?.problems ?? []) : piece.kind === 'recipe' ? (cooked.get(at)?.problems ?? []) : piece.kind === 'program' ? [] : works.prints.problems(piece.text)}
                   head={
                     <span class="nb-bar">
                       {piece.file ? (
@@ -194,6 +196,7 @@ export function Notebook({ app, bench, sliders, light, onOpen }: NotebookProps) 
                   }
                 />
                 {piece.kind === 'assembly' && piece.text.trim() && <Came ran={ran[at]!} />}
+                {piece.kind === 'program' && piece.file && <Programmed app={app} bench={bench} file={piece.file} name={piece.name} />}
                 {piece.kind === 'recipe' && <Cook cooked={cooked.get(at)!} />}
                 {piece.kind === 'shader' && piece.text.trim() && (works.prints.none ? <p class="nb-wrong">{works.prints.none}</p> : <canvas class="nb-picture" ref={usePlace(works.prints, at)} width={WIDE} height={TALL} role="img" aria-label={`The picture of piece ${at + 1}`} />)}
                 {at === slid && (
@@ -209,6 +212,24 @@ export function Notebook({ app, bench, sliders, light, onOpen }: NotebookProps) 
         ))}
         {pieces.length === 0 && <Add after={-1} />}
       </div>
+    </div>
+  );
+}
+
+/** A program is run when it is asked for, and not as it is written: what is under it is what came of it last. */
+function Programmed({ app, bench, file, name }: { app: MoonGlass; bench: Bench; file: string; name: string }) {
+  const ran = bench.programs.of(file);
+  return (
+    <div class="nb-ran">
+      <div class="mf-go">
+        <button type="button" class="mg-control mg-button" disabled={ran.busy} onClick={() => void bench.programs.run({ id: file, name }, bench.codeOf(file))}>
+          Run
+        </button>
+        <p class="mf-says" role="status">
+          {went(ran)}
+        </p>
+      </div>
+      <Outcome app={app} bench={bench} ran={ran} />
     </div>
   );
 }

@@ -45,9 +45,12 @@ import { Notebook } from './notebookview.tsx';
 import { AssemblyCode, Lesson, OverTime, Registers, ShaderCode } from './panels.tsx';
 import { keptIn, Places } from './places.ts';
 import type { Code, Component, Kind } from './tree.ts';
-import { CODES, isCode } from './tree.ts';
+import { CODES, isCode, teach } from './tree.ts';
 import { ofLine, Projects, workspaceOf } from './projects.tsx';
 import { REGISTERS } from './riscv.ts';
+import { packs } from './course/packs.ts';
+import { answerOf, LANGUAGES } from './program.ts';
+import { Output, ProgramCode } from './programview.tsx';
 import { Picture } from './shader.ts';
 import { actsOn, screenOf, seenIn } from './seen.ts';
 import { sharedHere } from './shared.ts';
@@ -64,7 +67,10 @@ const arrived = await arrive();
 const kept = arrived.kept ?? sharedHere(keptStore());
 /** The one panel this window is of, where it is no whole one. */
 const SEE = seeing(info.panels);
-const places = new Places(kept);
+// Courses that came as data are there before any project is opened.
+const courses = arrived.how === 'in' ? await packs() : [];
+teach(courses);
+const places = new Places(kept, courses);
 const bench = new Bench(keptIn(kept, places.project.id), places.project.begins, { follows: SEE !== null });
 
 const sliders = controls('Sliders', (ui) => {
@@ -185,6 +191,8 @@ const app: Template = {
     panel('assembly', () => <AssemblyCode app={app} bench={bench} />);
     panel('shader', () => <ShaderCode bench={bench} onCode={onCode} />);
     panel('recipe', () => <RecipeCode app={app} bench={bench} />);
+    panel('program', () => <ProgramCode app={app} bench={bench} />);
+    panel('output', () => <Output app={app} bench={bench} />);
     panel('canvas', () => <EnginePicture app={app} bench={bench} />);
     panel('steps', () => <Steps bench={bench} />);
     panel('tune', () => <ThisStep app={app} bench={bench} />);
@@ -364,7 +372,7 @@ const app: Template = {
       },
     });
     // Something new of the project: it is named, put beside what is open or in the folder asked for, and opened.
-    const WHAT: Partial<Record<Kind, [string, string]>> = { folder: ['A new folder', 'Folder'], assembly: ['A new assembly file', 'program.s'], shader: ['A new shader', 'picture.glsl'], recipe: ['A new recipe', 'recipe.rf'] };
+    const WHAT: Partial<Record<Kind, [string, string]>> = { folder: ['A new folder', 'Folder'], assembly: ['A new assembly file', 'program.s'], shader: ['A new shader', 'picture.glsl'], recipe: ['A new recipe', 'recipe.rf'], program: ['A new program', 'program.py'] };
     const create = async (kind: Kind, into = bench.tree.get(bench.chosen)?.in ?? null) => {
       const [title, value] = WHAT[kind]!;
       const name = await askWords({ title, label: 'Name', value, does: 'Create', refuse: (one) => bench.tree.refuses(one, into) });
@@ -400,6 +408,7 @@ const app: Template = {
     app.commands.add({ id: 'new.assembly', name: 'New assembly file…', run: () => void create('assembly') });
     app.commands.add({ id: 'new.shader', name: 'New shader…', run: () => void create('shader') });
     app.commands.add({ id: 'new.recipe', name: 'New recipe…', run: () => void create('recipe') });
+    app.commands.add({ id: 'new.program', name: 'New program…', run: () => void create('program') });
     app.commands.add({ id: 'new.lesson', name: 'New lesson…', run: () => void lesson() });
     app.commands.add({ id: 'new.notebook', name: 'New notebook…', run: () => void (async () => {
       const title = await askWords({ title: 'A new notebook', label: 'What is it about?', value: '', does: 'Create', refuse: (one) => bench.tree.refuses(one, null) });
@@ -413,10 +422,10 @@ const app: Template = {
     app.commands.add({ id: 'component.rename', name: 'Rename what is open…', run: () => void rename(chosenNow()) });
     app.commands.add({ id: 'component.copy', name: 'Copy what is open', run: () => copy(chosenNow()) });
     app.commands.add({ id: 'component.remove', name: 'Delete what is open', run: () => remove(chosenNow()) });
-    bind({ 'alt+shift+1': 'new.assembly', 'alt+shift+2': 'new.shader', 'alt+shift+3': 'new.folder', 'alt+shift+4': 'new.recipe', 'alt+shift+9': 'new.lesson', 'alt+shift+0': 'new.notebook', 'alt+m': 'notebook.open', 'alt+shift+h': 'panel.notebook', 'alt+shift+i': 'panel.artifacts', 'alt+shift+d': 'component.copy' });
+    bind({ 'alt+shift+1': 'new.assembly', 'alt+shift+2': 'new.shader', 'alt+shift+3': 'new.folder', 'alt+shift+4': 'new.recipe', 'alt+shift+x': 'new.program', 'alt+shift+9': 'new.lesson', 'alt+shift+0': 'new.notebook', 'alt+m': 'notebook.open', 'alt+shift+h': 'panel.notebook', 'alt+shift+i': 'panel.artifacts', 'alt+shift+d': 'component.copy' });
     bind({ f2: 'component.rename', delete: 'component.remove' }, 'not-typing');
-    const NEW = { assembly: 'New assembly file…', shader: 'New shader…', recipe: 'New recipe…', folder: 'New folder…' } as const;
-    const KINDS = ['assembly', 'shader', 'recipe', 'folder'] as const;
+    const NEW = { assembly: 'New assembly file…', shader: 'New shader…', recipe: 'New recipe…', program: 'New program…', folder: 'New folder…' } as const;
+    const KINDS = ['assembly', 'shader', 'recipe', 'program', 'folder'] as const;
     const newIn = (into?: string | null) => KINDS.map((kind) => ({ id: `new-${kind}`, label: NEW[kind], run: () => void create(kind, into) }));
     app.menus.add({ id: 'new', title: 'New', items: () => [{ id: 'new-lesson', command: 'new.lesson' }, { id: 'new-notebook', command: 'new.notebook' }, ...newIn(), { kind: 'separator' }, { id: 'new-project', command: 'project.new' }, { id: 'new-workspace', command: 'workspace.new' }] });
     // A line of another project is of that one: it is gone to first.
@@ -460,8 +469,9 @@ const app: Template = {
       },
     });
     // Code from an answer goes into the file of its kind that is open, or into a new one where there is none.
-    const put = (kind: Code) => (code: string) => {
-      const into = bench.shown[kind] ?? bench.tree.add(kind, '', null);
+    const put = (kind: Code, ending?: string) => (code: string) => {
+      const open = bench.shown[kind];
+      const into = open && (!ending || open.name.endsWith(`.${ending}`)) ? open : bench.tree.add(kind, ending ? `program.${ending}` : '', open?.in ?? null);
       const was = bench.codeOf(into.id);
       const write = (text: string) => {
         bench.write(into.id, text);
@@ -478,6 +488,7 @@ const app: Template = {
           { langs: ['asm', 'assembly', 'riscv', 'risc-v', 's'], label: 'Put this in Assembly', put: put('assembly') },
           { langs: ['glsl', 'shader'], label: 'Put this in Shader', put: put('shader') },
           { langs: ['rf', 'recipe', 'rocketfactory'], label: 'Put this in the recipe', put: put('recipe') },
+          ...Object.entries(LANGUAGES).map(([ending, { id }]) => ({ langs: [id, ending, ...(ending === 'cpp' ? ['c++'] : [])], label: 'Put this in a program', put: put('program', ending) })),
         ]}
         sees={() => seenIn(bench, chosen)}
         onMade={(one) => {
@@ -504,11 +515,11 @@ const app: Template = {
     bench.onWritten = (id, text) => void (id === bench.shader?.id && picture.write(text));
 
     /** The widget each kind of component is itself in. What a file comes to is opened by whoever wants to see it, and not with the file. */
-    const SEEN: Readonly<Record<Kind, readonly string[]>> = { folder: [], lesson: ['lesson'], assembly: ['assembly'], shader: ['shader'], recipe: ['recipe'], simulation: ['made'], artifact: ['artifacts'], conversation: ['ask'] };
+    const SEEN: Readonly<Record<Kind, readonly string[]>> = { folder: [], lesson: ['lesson'], assembly: ['assembly'], shader: ['shader'], recipe: ['recipe'], program: ['program'], simulation: ['made'], artifact: ['artifacts'], conversation: ['ask'] };
     let pictured = bench.shader?.id;
     let reads: Parameters<Picture['reads']>[0] = null;
     /** Every widget that has something of a kind of file in it, and nothing where a project has none of that kind. */
-    const OF: Readonly<Record<Code, readonly string[]>> = { assembly: ['registers', 'time', 'assembly'], shader: ['sliders', 'picture', 'shader'], recipe: ['steps', 'tune', 'canvas', 'recipe'] };
+    const OF: Readonly<Record<Code, readonly string[]>> = { assembly: ['registers', 'time', 'assembly'], shader: ['sliders', 'picture', 'shader'], recipe: ['steps', 'tune', 'canvas', 'recipe'], program: ['output', 'program'] };
     /** Whether a notebook is in front: then what is chosen in the project is seen in it, and not beside it. */
     const inNotebook = () => groupOf(app.dock.root, 'notebook')?.active === 'notebook';
     const show = (one: Component | null, apart = false) => {
@@ -531,6 +542,7 @@ const app: Template = {
       titled('assembly', bench.assembly?.name);
       titled('shader', bench.shader?.name);
       titled('recipe', bench.recipe?.name);
+      titled('program', bench.source?.name);
       const { folder, lesson: read, files } = bench.folder;
       titled('notebook', folder?.name ?? read?.name ?? files[0]?.name);
       titled('made', bench.simulation?.name);
@@ -550,6 +562,12 @@ const app: Template = {
       const { lab, code } = bench;
       if (!lab) return say('There is nothing to check: this file has no lesson beside it.');
       if (lab.kind === 'assembly') return bench.checkProgram();
+      if (lab.kind === 'program') {
+        if (!lab.tests && !lab.expect) return say('There is nothing to get right here: run it and look.');
+        const came = await bench.runProgram(true);
+        if (came && bench.lab === lab) bench.said(answerOf(lab, came));
+        return;
+      }
       if (bench.shaderProblems.length) return bench.said({ right: false, says: 'Mend what is marked in the code first.' });
       show(code);
       // The picture is drawn where it is seen: it is looked at there.
@@ -570,6 +588,16 @@ const app: Template = {
     app.commands.add({ id: 'lab.next', name: 'Next lesson', run: () => go(1) });
     app.commands.add({ id: 'lab.back', name: 'Lesson before', run: () => go(-1) });
     app.commands.add({ id: 'lab.check', name: 'Check my answer', run: () => void check().catch((error: Error) => app.toasts.add(error.message, { kind: 'error' })) });
+    bench.programs.runner = arrived.how === 'in' ? {
+      send: (said) => call('POST', '/run', said),
+      ask: (what, says) => askSure({ title: what === 'first' ? 'Run programs on this computer?' : what === 'gpu' ? 'Let it use the graphics card?' : 'Run it with no wall?', says, does: 'Run it' }),
+    } : null;
+    app.commands.add({ id: 'program.run', name: 'Run the program', run: () => {
+      if (!bench.source) return say('This project has no program to run.');
+      app.openView('output');
+      void bench.runProgram();
+    } });
+    bind({ 'alt+r': 'program.run', 'alt+shift+y': 'panel.program', 'alt+shift+u': 'panel.output' });
     app.commands.add({ id: 'lab.fresh', name: 'Put this file back as it came', run: fresh });
     app.commands.add({ id: 'ask.open', name: 'Ask an agent', run: () => app.openView('ask') });
     bind({ 'alt+a': 'ask.open', 'alt+j': 'panel.projects', 'alt+shift+5': 'panel.recipe', 'alt+shift+6': 'panel.canvas', 'alt+shift+7': 'panel.steps', 'alt+shift+8': 'panel.tune' });
@@ -694,9 +722,9 @@ const app: Template = {
         </div>
       ),
       menus: withWidgets([
-        { name: 'Project', items: ['new.lesson', 'new.notebook', 'new.assembly', 'new.shader', 'new.recipe', 'new.folder', '-', 'component.rename', 'component.copy', 'component.remove', '-', 'project.new', 'project.rename', 'project.remove'] },
+        { name: 'Project', items: ['new.lesson', 'new.notebook', 'new.assembly', 'new.shader', 'new.recipe', 'new.program', 'new.folder', '-', 'component.rename', 'component.copy', 'component.remove', '-', 'project.new', 'project.rename', 'project.remove'] },
         { name: 'Lesson', items: ['code.says', 'notebook.open', '-', 'lab.next', 'lab.back', '-', 'lab.check', 'lab.fresh'] },
-        { name: 'Run', items: ['transport.play', 'transport.step', 'transport.back', 'transport.start', '-', 'transport.faster', 'transport.slower', '-', ...PLAYED_ITEMS] },
+        { name: 'Run', items: ['program.run', '-', 'transport.play', 'transport.step', 'transport.back', 'transport.start', '-', 'transport.faster', 'transport.slower', '-', ...PLAYED_ITEMS] },
         { name: 'View', items: ['see.full', 'see.window', 'see.browser', '-', 'dialog.settings', 'motion.turn', '-', 'sky.next', ...SKIES.map((one) => `sky.${one.id}`), '-', 'look.tier'] },
       ], info.panels),
     };

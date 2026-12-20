@@ -49,7 +49,8 @@ fn ask(
     body: Option<&[u8]>,
 ) -> io::Result<(Head, BufReader<TcpStream>)> {
     let mut to = TcpStream::connect((Ipv4Addr::LOCALHOST, port))?;
-    to.set_read_timeout(Some(Duration::from_secs(60)))?;
+    // A program may take a minute to build and then run.
+    to.set_read_timeout(Some(Duration::from_secs(100)))?;
     let mut head = format!(
         "{method} {path} HTTP/1.1\r\nhost: 127.0.0.1:{port}\r\nconnection: close\r\n{}\r\n",
         match who {

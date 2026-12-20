@@ -3,6 +3,7 @@
 
 import type { Kept } from '../../moonglass/src/core/kept.ts';
 import type { Shared } from './shared.ts';
+import type { Pack } from './course/packs.ts';
 import type { Begins } from './tree.ts';
 import { Tree } from './tree.ts';
 
@@ -33,13 +34,15 @@ const SINCE: readonly { workspace: { id: string; name: string }; project: Projec
   { workspace: { id: 'gpus', name: 'GPUs' }, project: { id: 'gpu1', name: '1 · What a GPU is', begins: 'gpu1' } },
   { workspace: { id: 'gpus', name: 'GPUs' }, project: { id: 'gpu2', name: '2 · Thinking in parallel', begins: 'gpu2' } },
 ];
-const CAME: string[] = [ENGINE.id, APART, ...SINCE.map(({ project }) => project.id)];
-function since(all: readonly Workspace[], came: readonly string[] = []): Workspace[] {
+/** What somebody has been given, with what they had before: the project's ids. */
+const cameWith = (offered: typeof SINCE, before: readonly string[] = []): string[] => [...new Set([ENGINE.id, APART, ...before, ...offered.map(({ project }) => project.id)])];
+const ofPacks = (packs: readonly Pack[]): typeof SINCE => packs.flatMap(({ id, name, parts }) => parts.map((part) => ({ workspace: { id, name }, project: { id: part.id, name: part.name, begins: part.id } })));
+function since(all: readonly Workspace[], offered: typeof SINCE, came: readonly string[] = []): Workspace[] {
   let now = [...all];
-  for (const { workspace, project } of SINCE) {
+  for (const { workspace, project } of offered) {
     if (came.includes(project.id)) continue;
     if (now.some((one) => one.id === workspace.id)) now = now.map((one) => (one.id === workspace.id ? { ...one, projects: [...one.projects, project] } : one));
-    else if (!SINCE.some((one) => one.workspace.id === workspace.id && came.includes(one.project.id))) now.push({ ...workspace, projects: [project], last: project.id });
+    else if (!offered.some((one) => one.workspace.id === workspace.id && came.includes(one.project.id))) now.push({ ...workspace, projects: [project], last: project.id });
   }
   return now;
 }
@@ -49,7 +52,7 @@ interface All {
   /** The projects that came with the app and were put in, so that none is put in twice. */
   came?: string[];
 }
-const BEGINS: All = { at: 'learning', all: since([{ id: 'learning', name: 'Assembly', projects: [{ id: FIRST, name: 'First steps' }], last: FIRST }, ENGINES]), came: CAME };
+const beginsWith = (offered: typeof SINCE): All => ({ at: 'learning', all: since([{ id: 'learning', name: 'Assembly', projects: [{ id: FIRST, name: 'First steps' }], last: FIRST }, ENGINES], offered), came: cameWith(offered) });
 
 /** An id nobody sees: letters and digits alone, since it names files and a channel. */
 const fresh = (): string => Array.from(crypto.getRandomValues(new Uint8Array(10)), (one) => (one % 36).toString(36)).join('');
@@ -72,19 +75,19 @@ function apart({ at, all }: All): All {
   };
 }
 
-function read(text: string | null): All {
+function read(text: string | null, offered: typeof SINCE): All {
   try {
     const said = JSON.parse(text ?? '') as All;
     let all = said.all.filter((one) => isOne(one) && Array.isArray(one.projects) && one.projects.length > 0 && one.projects.every(isOne));
     if (!said.came?.includes(ENGINE.id)) all = all.map((one, at) => (at === 0 ? { ...one, projects: [...one.projects, { ...ENGINE, name: ENGINES.name }] } : one));
-    if (!all.length) return BEGINS;
+    if (!all.length) return beginsWith(offered);
     const now = { at: all.some((one) => one.id === said.at) ? said.at : all[0]!.id, all };
     const own = said.came?.includes(APART) ? now : apart(now);
-    return { at: own.at, all: since(own.all, said.came), came: CAME };
+    return { at: own.at, all: since(own.all, offered, said.came), came: cameWith(offered, said.came) };
   } catch {
     /* nothing kept, or nothing that can be read: it begins as it does the first time */
   }
-  return BEGINS;
+  return beginsWith(offered);
 }
 
 export class Places {
@@ -92,9 +95,13 @@ export class Places {
   private readonly kept: Kept;
   private readonly heard = new Set<() => void>();
 
-  constructor(kept: Kept) {
+  private readonly offered: typeof SINCE;
+
+  /** `packs` are the courses that came as data: each a workspace, given once. */
+  constructor(kept: Kept, packs: readonly Pack[] = []) {
     this.kept = kept;
-    this.now = read(kept.read(KEY));
+    this.offered = [...SINCE, ...ofPacks(packs)];
+    this.now = read(kept.read(KEY), this.offered);
   }
 
   listen = (heard: () => void): (() => void) => {
@@ -115,7 +122,7 @@ export class Places {
 
   /** What another window made of it. */
   again(): void {
-    this.now = read(this.kept.read(KEY));
+    this.now = read(this.kept.read(KEY), this.offered);
     for (const one of this.heard) one();
   }
 

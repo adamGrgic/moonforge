@@ -79,6 +79,6 @@ test('a recipe says what its command does, and what each name takes', () => {
 
 test('what came with the app is explained word by word', () => {
   let said = 0;
-  for (const lab of LABS) for (const line of lab.start.split('\n')) for (const word of wordsOf(lab.kind, line)) if (meaningOf(lab.kind, line, word)) said += 1;
+  for (const lab of LABS) if (lab.kind !== 'program') for (const line of lab.start.split('\n')) for (const word of wordsOf(lab.kind, line)) if (meaningOf(lab.kind, line, word)) said += 1;
   assert.ok(said > 60, String(said));
 });

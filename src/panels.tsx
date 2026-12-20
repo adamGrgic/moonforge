@@ -64,7 +64,7 @@ export function Lesson({ app, bench, onOpen }: { app: MoonGlass; bench: Bench; o
       </div>
       <h2>{bench.tree.titleOf(lesson)}</h2>
       {edits ? <MarkdownEditor label="The lesson" value={text} onChange={(said) => (setWriting(lesson.id), bench.write(lesson.id, said))} groups={[]} kinds={[]} placeholder="What is it, why is it so, and what is there to try?" /> : <Prose source={text} look="article" fences={{ file: ({ text: name }) => <FileName bench={bench} lesson={lesson} name={name.trim()} onOpen={onOpen} /> }} />}
-      {!edits && lab && 'check' in lab && (
+      {!edits && lab && ('check' in lab || (lab.kind === 'program' && (lab.tests || lab.expect))) && (
         <button type="button" class="mg-control mg-button mf-check" onClick={() => app.run('lab.check')}>
           Check my answer
         </button>

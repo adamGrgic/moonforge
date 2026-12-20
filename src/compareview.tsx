@@ -186,5 +186,5 @@ function Programs({ bench, one, run }: CompareProps) {
 
 export function Compared(props: CompareProps) {
   const kind = props.one.of?.kind;
-  return kind === 'recipe' ? <Recipes {...props} /> : kind === 'shader' ? <Shaders {...props} /> : <Programs {...props} />;
+  return kind === 'recipe' ? <Recipes {...props} /> : kind === 'shader' ? <Shaders {...props} /> : kind === 'program' ? null : <Programs {...props} />;
 }

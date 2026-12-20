@@ -10,11 +10,13 @@ import { isNotebook } from './notebook.ts';
 import { PARTS } from './engine/parts.ts';
 import { LABS } from './labs.ts';
 import { GPU_1, GPU_2 } from './course/gpu.ts';
+import type { Pack } from './course/packs.ts';
+import { endingOf, LANGUAGES } from './program.ts';
 
 export type Kind = 'folder' | 'lesson' | Code | 'simulation' | 'artifact' | 'conversation';
 /** What is written and run. */
-export type Code = 'assembly' | 'shader' | 'recipe';
-export const CODES: readonly Code[] = ['assembly', 'shader', 'recipe'];
+export type Code = 'assembly' | 'shader' | 'recipe' | 'program';
+export const CODES: readonly Code[] = ['assembly', 'shader', 'recipe', 'program'];
 export interface Component {
   id: string;
   kind: Kind;
@@ -42,20 +44,27 @@ const KEY = 'moonforge.tree';
 const KINDS: readonly Kind[] = ['folder', 'lesson', ...CODES, 'simulation', 'artifact', 'conversation'];
 export const isCode = (one: Component | null | undefined): one is Component & { kind: Code } => (CODES as readonly (string | undefined)[]).includes(one?.kind);
 
-/** What a project begins with: the labs for somebody learning, parts of rocketfactory to try, a part of a course, or nothing but its
- *  conversation. */
-export type Begins = 'labs' | 'rocketfactory' | 'gpu1' | 'gpu2' | 'empty';
-export const SETS: Readonly<Record<Begins, readonly Lab[]>> = { labs: LABS, rocketfactory: PARTS, gpu1: GPU_1, gpu2: GPU_2, empty: [] };
-const ALL: readonly Lab[] = Object.values(SETS).flat();
+/** What a project begins with: the labs for somebody learning, parts of rocketfactory to try, a part of a course by its id, or
+ *  nothing but its conversation. */
+export type Begins = string;
+export const SETS: Record<Begins, readonly Lab[]> = { labs: LABS, rocketfactory: PARTS, gpu1: GPU_1, gpu2: GPU_2, empty: [] };
+let ALL: readonly Lab[] = Object.values(SETS).flat();
+/** Courses that came as data, before any project is opened: a part by the id of the project it is. */
+export function teach(packs: readonly Pack[]): void {
+  for (const part of packs.flatMap((one) => one.parts)) SETS[part.id] ??= part.lessons;
+  ALL = Object.values(SETS).flat();
+}
 
-const ENDS: Partial<Record<Kind, string>> = { assembly: '.s', shader: '.glsl', recipe: '.rf' };
+const ENDS: Partial<Record<Kind, string>> = { assembly: '.s', shader: '.glsl', recipe: '.rf', program: '.py' };
+/** A file's name with the ending of its kind, where it has none that is one: a program's says its language. */
+const ended = (kind: Kind, name: string): string => (name.toLowerCase().endsWith(ENDS[kind] ?? '') || (kind === 'program' && endingOf(name) in LANGUAGES) ? name : name + (ENDS[kind] ?? ''));
 
 /** A project as it begins: a folder for each lab, and its conversation. A lab's code has the lab's own id. */
 const begins = (of: Begins): Component[] => [
-  ...SETS[of].flatMap((lab): Component[] => [
+  ...(SETS[of] ?? []).flatMap((lab): Component[] => [
     { id: `f-${lab.id}`, kind: 'folder', name: lab.title, in: null, lab: lab.id },
     { id: `l-${lab.id}`, kind: 'lesson', name: 'Lesson', in: `f-${lab.id}`, lab: lab.id },
-    { id: lab.id, kind: lab.kind, name: `${lab.file ?? lab.id}${ENDS[lab.kind]}`, in: `f-${lab.id}`, lab: lab.id },
+    { id: lab.id, kind: lab.kind, name: ended(lab.kind, lab.file ?? lab.id), in: `f-${lab.id}`, lab: lab.id },
   ]),
   { id: 'talk', kind: 'conversation', name: 'Conversation', in: null },
 ];
@@ -143,9 +152,8 @@ export class Tree {
 
   /** Adds one, in a folder or at the top, and answers it. A file's name is given its ending where it has none. */
   add(kind: Kind, name: string, into: string | null, more: { from?: string; text?: string; book?: boolean } = {}): Component {
-    const end = ENDS[kind] ?? '';
     const whole = name.trim() || { folder: 'Folder', assembly: 'program', shader: 'picture', recipe: 'recipe' }[kind as string] || kind;
-    const made: Component = { id: fresh(), kind, name: this.free(whole.toLowerCase().endsWith(end) ? whole : whole + end, into), in: into, ...(more.from ? { from: more.from } : {}), ...(more.book ? { book: true } : {}) };
+    const made: Component = { id: fresh(), kind, name: this.free(ended(kind, whole), into), in: into, ...(more.from ? { from: more.from } : {}), ...(more.book ? { book: true } : {}) };
     if (more.text !== undefined) this.write(made.id, more.text);
     this.become([...this.now, made]);
     return made;
@@ -166,7 +174,7 @@ export class Tree {
   addLesson({ title, text, files }: Lesson, from?: string): Component {
     const folder = this.add('folder', title, null, from ? { from } : {});
     const lesson = this.add('lesson', 'Lesson', folder.id, { text });
-    const made = files.map((one) => this.add(one.kind, '', folder.id, { text: one.text }));
+    const made = files.map((one) => this.add(one.kind, one.name ?? '', folder.id, { text: one.text }));
     return made[0] ?? lesson;
   }
   /** What a lesson is called: its folder, or itself where it stands in none. */

@@ -22,6 +22,9 @@ build() {
   node "$here/../moonglass/scripts/panel.mjs" page "$here/src" --out "$here/dist/index.html" >/dev/null
   node "$here/desktop/pack.mjs" "$here/dist/index.html" "$here/dist/desktop"
   cp "$here"/dist/desktop/* "$data/app/"
+  # Courses: those that come with this, those of a package beside it, and those somebody put in the data folder.
+  mkdir -p "$data/app/courses"
+  node "$here/scripts/courses.mjs" pack "$data/app/courses/index.json" "$here/courses" "$here"/../moonforge-*/courses "$data/courses"
   # rocketfactory's engine, where it is beside this: what a recipe is carried out by.
   "$here/src/engine/build.sh"
   if [ -f "$here/dist/engine/rocketfactory_wasm.js" ]; then

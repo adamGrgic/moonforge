@@ -1,6 +1,7 @@
 // What an agent beside the person is told of Moonforge: what is on the screen, as words, and what it may do here. Pure but for
 // what it is handed, so that what the agent reads is held by tests.
 
+import { languageNamed } from './program.ts';
 import type { Act } from './ask/helper.ts';
 import type { Bench } from './bench.ts';
 import type { Param } from './engine/recipe.ts';
@@ -69,6 +70,14 @@ export function screenOf(bench: Bench, { open, chosen, sliders, where }: { open:
     return said.join('\n\n');
   }
   if (code.kind === 'recipe') return [...said, recipeOf(bench, code.id)].join('\n\n');
+  if (code.kind === 'program') {
+    const { name, id } = languageNamed(code.name);
+    const { came, code: ran } = bench.programs.of(code.id);
+    const cut = (text: string) => (text.length > 6000 ? `${text.slice(0, 3000)}\n…\n${text.slice(-3000)}` : text).trimEnd();
+    said.push(`## Their program (${name}; run on their computer behind a wall, with no network and only what comes with the language)\n\n\`\`\`${id}\n${numbered(bench.codeOf(code.id), new Map())}\n\`\`\``);
+    said.push(came ? `## Its last run${ran === bench.codeOf(code.id) ? '' : ', of the code before they changed it'}\n\n${came.stopped ?? `It ended with ${came.exit} after ${came.ms} ms.`}\n\n\`\`\`\n${cut(came.output)}\n\`\`\`${came.errors.trim() ? `\n\nErrors:\n\n\`\`\`\n${cut(came.errors)}\n\`\`\`` : ''}` : 'They have not run it yet.');
+    return said.join('\n\n');
+  }
   const next = program && now && now.stopped === null ? program.instructions[now.pc / 4]!.line : 0;
   said.push(`## Their code (RISC-V, 32 bits; a simulated processor with memory from 1000 to 1999)\n\n${next ? 'The line marked > runs next.' : 'Nothing runs next.'}\n\n\`\`\`asm\n${numbered(bench.codeOf((assembly ?? code).id), new Map([[next, '>']]))}\n\`\`\`\n${wrong(bench.problems)}`);
   if (!now || !program) {

@@ -16,9 +16,9 @@ test('a lesson’s first line is its title, and the block marked start is the fi
 });
 
 test('with no title it has its file’s name, and a block in a language nobody runs stays in it', () => {
-  const { title, text, files } = lessonOf('Words first.\n# Later\n```python start\nx\n```', 'my lesson');
+  const { title, text, files } = lessonOf('Words first.\n# Later\n```cobol start\nx\n```', 'my lesson');
   assert.deepEqual([title, files.length], ['my lesson', 0]);
-  assert.match(text, /# Later\n```python start/);
+  assert.match(text, /# Later\n```cobol start/);
 });
 
 test('an added lesson is a folder of the project, opens with its code, is written in, and is there the next time', () => {

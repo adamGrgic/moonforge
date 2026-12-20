@@ -25,7 +25,7 @@ export interface Piece {
 }
 
 export const LANGS: Readonly<Record<string, Code>> = { asm: 'assembly', glsl: 'shader', rf: 'recipe' };
-const WORDS: Readonly<Record<Code, string>> = { assembly: 'asm', shader: 'glsl', recipe: 'rf' };
+const WORDS: Readonly<Record<Code, string>> = { assembly: 'asm', shader: 'glsl', recipe: 'rf', program: 'program' };
 const FENCE = /^```(asm|glsl|rf|file)(?:[ \t]+(on|anew))?[ \t]*\n((?:(?!```)[^\n]*\n)*)```[ \t]*(?:\n|$)/gm;
 
 /** Whether a lesson is a notebook: something in it runs where it stands. */

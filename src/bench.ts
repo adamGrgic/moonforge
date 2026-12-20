@@ -13,6 +13,9 @@ import { Kitchen } from './engine/kitchen.ts';
 import { Playhead, whichever } from './playhead.ts';
 import type { Folder } from './notebook.ts';
 import type { Run } from './runs.ts';
+import type { Came } from './program.ts';
+import { joined } from './program.ts';
+import { Programs } from './programs.ts';
 import { Runs } from './runs.ts';
 import type { Begins, Code, Component } from './tree.ts';
 import { CODES, isCode, Tree } from './tree.ts';
@@ -26,7 +29,7 @@ export class Bench {
   chosen: string | null = null;
   /** The code being worked on, and the file of each kind shown last. */
   code: Component | null = null;
-  readonly shown: Record<Code, Component | null> = { assembly: null, shader: null, recipe: null };
+  readonly shown: Record<Code, Component | null> = { assembly: null, shader: null, recipe: null, program: null };
   simulation: Component | null = null;
   /** The runs there have been of each file, and the one that is compared with what there is now. */
   runs!: Runs;
@@ -56,6 +59,8 @@ export class Bench {
   /** Where in the assembly's run we are, and the recipe with its own. */
   private readonly play = new Playhead(() => this.steps, (sought) => this.moved(sought), (heard) => this.listen(heard));
   readonly kitchen: Kitchen;
+  /** The programs of the project, and what came of each. */
+  readonly programs = new Programs(() => this.tell(), (heard) => this.listen(heard));
   private cooked: string | null = null;
 
   constructor(kept: Shared, begins?: Begins, { follows = false, kitchen, settles = 1200 }: { follows?: boolean; kitchen?: () => Worker; settles?: number } = {}) {
@@ -75,6 +80,9 @@ export class Bench {
   get recipe(): Component | null {
     return this.shown.recipe;
   }
+  get source(): Component | null {
+    return this.shown.program;
+  }
   get at(): number {
     return this.play.at;
   }
@@ -86,6 +94,7 @@ export class Bench {
     clearTimeout(this.settling);
     this.tree = new Tree(kept, begins);
     this.runs = new Runs(kept);
+    this.programs.enter(kept);
     this.compared = null;
     const all = [this.tree.listen(() => this.changed()), kept.listen?.((key, value) => this.came(key, value))];
     this.unheard = () => all.forEach((one) => one?.());
@@ -152,6 +161,7 @@ export class Bench {
     this.code = still(this.code) ?? this.tree.get(CODES.map((kind) => this.shown[kind]?.id).find(Boolean) ?? null);
     this.simulation = still(this.simulation);
     if (!this.tree.get(this.chosen)) this.chosen = this.code?.id ?? null;
+    this.programs.look(this.source?.id ?? '');
     if (had !== this.assembly?.id) this.read();
     this.cook();
     this.tell();
@@ -174,7 +184,8 @@ export class Bench {
       this.shown[code.kind] = code;
     }
     for (const kind of CODES) this.shown[kind] ??= this.first(kind);
-    this.code ??= this.assembly ?? this.shader ?? this.recipe;
+    this.code ??= this.assembly ?? this.shader ?? this.recipe ?? this.source;
+    this.programs.look(this.source?.id ?? '');
     if (had !== this.assembly?.id || !this.states.length) this.read();
     this.cook();
   }
@@ -264,7 +275,9 @@ export class Bench {
       if (code.kind === 'recipe') {
         if (!this.kitchen.doneWith(text) || this.kitchen.problems.length) return;
         this.runs.note(code.id, this.runOfNow(code.id));
-      } else if (code.kind === 'shader' ? this.shaderProblems.length : !this.program) return;
+        // A program is run when somebody says so, and that is what is noted.
+      } else if (code.kind === 'program') return;
+      else if (code.kind === 'shader' ? this.shaderProblems.length : !this.program) return;
       else this.runs.note(code.id, { code: text });
       if (this.runs.of(code.id) !== before) this.tell();
     }, this.settles);
@@ -345,6 +358,18 @@ export class Bench {
     this.tell();
   }
 
+  /** Runs the program that is open, and answers what came of it; `checked` with what looks at its lesson's answer after it. */
+  async runProgram(checked = false): Promise<Came | null> {
+    const { source } = this;
+    if (!source) return null;
+    const { runs } = this;
+    const code = this.codeOf(source.id);
+    const lab = this.tree.labOf(source);
+    const came = await this.programs.run(source, code, checked && lab?.kind === 'program' ? joined(code, lab) : code);
+    if (came && came.exit === 0) runs.note(source.id, { code });
+    return came;
+  }
+
   point(at: { line: number; says: string } | null): void {
     this.pointed = at;
     this.tell();
@@ -366,5 +391,5 @@ export class Bench {
 
   /** The assembly's run as moonglass's play bar drives it, and the recipe's; and for the keys, that of the code worked on. */
   readonly transport: TransportModel = this.play.transport;
-  readonly run: TransportModel = whichever(() => (this.code?.kind === 'recipe' ? this.kitchen.play : this.play).transport);
+  readonly run: TransportModel = whichever(() => (this.code?.kind === 'recipe' ? this.kitchen.play : this.code?.kind === 'program' ? this.programs.play : this.play).transport);
 }

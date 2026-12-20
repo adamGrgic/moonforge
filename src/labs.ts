@@ -48,7 +48,20 @@ export interface RecipeLab extends Common {
   kind: 'recipe';
 }
 
-export type Lab = AssemblyLab | ShaderLab | RecipeLab;
+/** A program in an ordinary language, run on this computer. */
+export interface ProgramLab extends Common {
+  kind: 'program';
+  /** Its ending says which language it is in. */
+  file: string;
+  /** Put after the program to look at its answer, in its own language: each check prints how it went. */
+  tests?: string;
+  /** Lines it has to print, in this order. */
+  expect?: string[];
+  /** What is said once it is right. */
+  done?: string;
+}
+
+export type Lab = AssemblyLab | ShaderLab | RecipeLab | ProgramLab;
 
 const register = (end: Machine, name: string) => end.registers[(REGISTERS as readonly string[]).indexOf(name)]!;
 

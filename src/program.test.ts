@@ -1,0 +1,104 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { lessonOf } from './lessons.ts';
+import type { Came } from './program.ts';
+import { answerOf, endingFor, joined, languageNamed, linesOf, readOutput, stepsOf } from './program.ts';
+import { Programs } from './programs.ts';
+
+const came = (more: Partial<Came> = {}): Came => ({ stage: 'run', output: '', errors: '', exit: 0, ms: 12, stopped: null, ...more });
+
+test('the ending of a file says its language, and a language named in an answer its ending', () => {
+  assert.deepEqual(['a.py', 'b.cpp', 'c.rs', 'd.cu', 'no ending'].map((one) => languageNamed(one).id), ['python', 'cpp', 'rust', 'cuda', 'python']);
+  assert.deepEqual(['python', 'c++', 'C', 'rs', 'cobol', 'constructor'].map(endingFor), ['py', 'cpp', 'c', 'rs', null, null]);
+});
+
+test('a line with a mark is drawn, and any other is words', () => {
+  const read = readOutput('hello\n@line loss 1 0.5\n@line loss 2 0.25\n@bars list [3, 1] 0\n@bars list [1, 3] 1\n@grid w [[1, 2], [3, 4]]\n@ok one\n@no two: 3\nbye\n');
+  assert.equal(read.words, 'hello\nbye');
+  assert.deepEqual(read.cases, [{ ok: true, says: 'one' }, { ok: false, says: 'two: 3' }]);
+  assert.deepEqual(read.drawings.map((one) => [one.kind, one.name]), [['chart', 'loss'], ['bars', 'list'], ['grid', 'w']]);
+  assert.equal(stepsOf(read.drawings), 1);
+});
+
+test('what cannot be drawn is words, and nothing it says is lost', () => {
+  for (const line of ['@line loss nan 1', '@bars list [1, "a"]', '@bars list [', '@grid g [[], []]', '@dot', '@someone hello', '@liner a 1 2']) assert.equal(readOutput(line).words, line);
+});
+
+test('lines of one chart share what is along the bottom, with a gap where one has nothing', () => {
+  const [chart] = readOutput('@line c/a 1 10\n@line c/b 2 20\n@line c/a 3 30').drawings;
+  assert.deepEqual(chart?.kind === 'chart' && linesOf(chart), { labels: ['1', '2', '3'], series: [{ name: 'a', values: [10, null, 30] }, { name: 'b', values: [null, 20, null] }] });
+});
+
+test('an answer is right where every check is, and else the first that is not is said', () => {
+  const lab = { tests: 'check()', done: 'Well.' };
+  assert.deepEqual(answerOf(lab, came({ output: '@ok a\n@ok b' })), { right: true, says: 'Well.' });
+  assert.deepEqual(answerOf(lab, came({ output: '@ok a\n@no b. It gave 2, and should give 3' })), { right: false, says: 'b. It gave 2, and should give 3. 1 of 2 are right.' });
+  assert.match(answerOf(lab, came({ exit: 1, errors: 'Traceback:\n  File "main.py", line 2\nNameError: name \'x\' is not defined\n' })).says, /^It broke before it ended\. NameError: name 'x' is not defined$/);
+  assert.match(answerOf(lab, came({ stopped: 'It ran longer than 10 seconds.', exit: null })).says, /never ends\?$/);
+  assert.equal(answerOf(lab, came()).right, false);
+  assert.match(answerOf(lab, came({ stage: 'build', exit: 1, errors: 'main.c:3:5: error: expected a ;\n   3 | x\n' })).says, /^It could not be built\. main\.c:3:5: error: expected a ;$/);
+});
+
+test('lines that have to be printed are looked for in their order', () => {
+  const lab = { expect: ['one  two', 'three'] };
+  assert.equal(answerOf(lab, came({ output: 'one two\nx\nthree\n' })).right, true);
+  assert.match(answerOf(lab, came({ output: 'three\none two\n' })).says, /too early/);
+  assert.match(answerOf(lab, came({ output: 'one two\n' })).says, /“three”, and does not yet/);
+});
+
+test('what looks at an answer stands after it, so that its lines keep their numbers', () => {
+  const whole = joined('a = 1\nb = 2\n', { file: 'x.py', tests: 'check("a", a, 1)' });
+  assert.ok(whole.startsWith('a = 1\nb = 2\n\n'));
+  assert.ok(whole.trimEnd().endsWith('check("a", a, 1)'));
+  assert.equal(joined('a = 1', { file: 'x.py' }), 'a = 1');
+});
+
+const store = (held = new Map<string, string>()) => ({ held, read: (key: string) => held.get(key) ?? null, write: (key: string, value: string) => void held.set(key, value), lasting: true });
+test('whoever is here is asked once before anything is run, and what came of a file is there the next time', async () => {
+  const kept = store();
+  const asked: string[] = [];
+  let yes = false;
+  const programs = new Programs(() => {}, () => () => {});
+  programs.enter(kept);
+  programs.runner = { ask: (what) => (asked.push(what), Promise.resolve(yes)), send: ({ language }) => Promise.resolve({ run: { outcome: came({ output: language }) } }) };
+  const file = { id: 'f', name: 'f.py' };
+  assert.equal(await programs.run(file, '1'), null);
+  yes = true;
+  assert.equal((await programs.run(file, '1'))?.output, 'python');
+  await programs.run(file, '2');
+  assert.deepEqual(asked, ['first', 'first']);
+  const later = new Programs(() => {}, () => () => {});
+  later.enter(kept);
+  assert.deepEqual([later.of('f').code, later.of('f').came?.output], ['2', 'python']);
+});
+
+test('what Mythwright asks first is asked, and a no runs nothing', async () => {
+  const kept = store(new Map([['moonforge.programs', 'yes']]));
+  const programs = new Programs(() => {}, () => () => {});
+  programs.enter(kept);
+  const sent: string[][] = [];
+  let answer = true;
+  programs.runner = { ask: () => Promise.resolve(answer), send: ({ allow }) => (sent.push([...allow]), Promise.resolve(allow.includes('gpu') ? { run: { outcome: came() } } : { asks: 'gpu', said: 'It runs on the GPU.' })) };
+  assert.ok(await programs.run({ id: 'f', name: 'f.cu' }, 'x'));
+  assert.deepEqual(sent, [[], ['gpu']]);
+  answer = false;
+  assert.equal(await programs.run({ id: 'f', name: 'f.cu' }, 'x'), null);
+  assert.equal(programs.of('f').refused, 'It was not run.');
+});
+
+test('a run that another has overtaken says nothing', async () => {
+  const programs = new Programs(() => {}, () => () => {});
+  programs.enter(store(new Map([['moonforge.programs', 'yes']])));
+  const waiting: (() => void)[] = [];
+  programs.runner = { ask: () => Promise.resolve(true), send: ({ code }) => new Promise((done) => waiting.push(() => done({ run: { outcome: came({ output: code }) } }))) };
+  const both = [programs.run({ id: 'f', name: 'f.py' }, 'old'), programs.run({ id: 'f', name: 'f.py' }, 'new')];
+  waiting[1]!();
+  await both[1];
+  waiting[0]!();
+  assert.equal(await both[0], null);
+  assert.equal(programs.of('f').came?.output, 'new');
+});
+
+test('an agent’s lesson may begin with a program', () => {
+  assert.deepEqual(lessonOf('# Sums\nWords.\n```python start\nprint(1)\n```\n', 'x').files, [{ kind: 'program', name: 'program.py', text: 'print(1)' }]);
+});

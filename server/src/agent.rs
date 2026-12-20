@@ -18,6 +18,9 @@ const NAME: &str = "guide";
 const OWN: &str = "my-agent";
 /// What one of the person's own is told, as a file it reads.
 const TOLD: &str = "told.md";
+/// Mythwright's package that runs code behind a wall, and the page of the app's there that what is run is said to be of.
+const RUNS: &str = "run-blocks";
+const PAGE: &str = "programs.md";
 
 pub struct Agent {
     engine: Engine,
@@ -28,6 +31,8 @@ pub struct Agent {
     /// The project whose screen was written last: what the agent does in the app is done there.
     seen: Mutex<String>,
     following: Mutex<bool>,
+    /// Whether programs can be run there: looked at before the first.
+    runs: Mutex<bool>,
     hearers: Mutex<Vec<Sender<String>>>,
     /// Pages it made, each at an address made for one look.
     shown: Mutex<HashMap<String, String>>,
@@ -48,7 +53,7 @@ pub fn scopes(id: &str) -> Vec<String> {
     ]
     .iter()
     .map(|one| one.to_string())
-    .chain([format!("emit:{id}.act")])
+    .chain([format!("emit:{id}.act"), format!("extensions:{RUNS}")])
     .collect()
 }
 
@@ -65,6 +70,7 @@ impl Agent {
             rooms: Mutex::default(),
             seen: Mutex::default(),
             following: Mutex::new(false),
+            runs: Mutex::new(false),
             hearers: Mutex::default(),
             shown: Mutex::default(),
         })
@@ -253,6 +259,34 @@ impl Agent {
         let way = self.open()?;
         let room = self.room(&way, project)?;
         self.send(&way, "POST", &format!("/api/channels/{room}/messages"), &json!({ "body": text }))
+    }
+
+    /// Runs a program somebody wrote, as Mythwright runs a page's code: what came of it, or what they are to be asked first (`asks`).
+    /// Nothing of it is kept as the page's own, so it is the person's, who typed it.
+    pub fn run(self: &Arc<Self>, said: &Value) -> Result<Value, Refused> {
+        let (Some(code), Some(language)) = (said["code"].as_str(), said["language"].as_str()) else {
+            return Err(Refused::new(Code::AskedWrongly, "That says no program, or not its language."));
+        };
+        let way = self.open()?;
+        let mut runs = self.runs.lock().expect("runs lock");
+        if !*runs {
+            if self.get(&way, "/api/code")?["off"].is_string() {
+                self.engine.as_owner(way.port, |owner| {
+                    client::json(way.port, owner, "POST", "/api/packages", Some(&json!({ "name": RUNS })))
+                })?;
+            }
+            let words = "What is run here is written in the app.\n";
+            self.send(
+                &way,
+                "PUT",
+                &format!("/api/projects/{}/file", self.id),
+                &json!({ "path": PAGE, "content": words }),
+            )?;
+            *runs = true;
+        }
+        drop(runs);
+        let asked = json!({ "page": format!("file:{}:{PAGE}", self.id), "block": 0, "code": code, "language": language, "allow": said["allow"] });
+        self.send(&way, "POST", "/api/code/run", &asked)
     }
 
     /// What the person sees, written where the agent works: it looks by reading it.

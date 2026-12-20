@@ -1,0 +1,120 @@
+// Running the programs of a project. The app's own server has Mythwright do it, behind a wall with no network and held to a time, so nothing
+// is run in the page; whoever is here is asked once before anything is run on their computer at all. What came of the last run of each
+// file is kept with it.
+
+import type { TransportModel } from '../../moonglass/src/core/transport.ts';
+import type { Came, Read } from './program.ts';
+import { languageNamed, readOutput, stepsOf } from './program.ts';
+import { Playhead } from './playhead.ts';
+import type { Shared } from './shared.ts';
+
+export interface Ran {
+  busy: boolean;
+  came: Came | null;
+  read: Read | null;
+  /** The code it came of: once another stands there, what is shown is of before. */
+  code: string;
+  /** Why it was not run. */
+  refused: string | null;
+}
+type Answered = { asks?: string; said?: string; run?: { outcome: Came } };
+export interface Runner {
+  send: (said: { code: string; language: string; allow: string[] }) => Promise<Answered>;
+  /** Asks whoever is here, in words, whether it may be done. */
+  ask: (what: 'first' | string, said: string) => Promise<boolean>;
+}
+const NOTHING: Ran = { busy: false, came: null, read: null, code: '', refused: null };
+const MAY = 'moonforge.programs';
+/** What is kept of a run. A long one is seen until the app is closed. */
+const MOST = 200_000;
+
+export class Programs {
+  private held = new Map<string, Ran>();
+  private kept!: Shared;
+  private file = '';
+  private runs = new Map<string, number>();
+  runner: Runner | null = null;
+  readonly play: Playhead;
+  private readonly tell: () => void;
+
+  constructor(tell: () => void, hears: TransportModel['listen']) {
+    this.tell = tell;
+    this.play = new Playhead(() => stepsOf(this.of(this.file).read?.drawings ?? []), () => tell(), hears);
+  }
+
+  enter(kept: Shared): void {
+    this.kept = kept;
+    this.held = new Map();
+    this.look('');
+  }
+  /** The file that is looked at, whose pictures are gone through. */
+  look(file: string): void {
+    if (file === this.file) return;
+    this.file = file;
+    this.toEnd();
+  }
+  private toEnd(): void {
+    this.play.pause();
+    this.play.at = stepsOf(this.of(this.file).read?.drawings ?? []);
+  }
+
+  of(file: string): Ran {
+    const had = this.held.get(file);
+    if (had) return had;
+    let now = NOTHING;
+    try {
+      const said = JSON.parse(this.kept.read(`moonforge.ran.${file}`) ?? '') as { code: string; came: Came };
+      if (typeof said.came.output === 'string') now = { ...NOTHING, code: said.code, came: said.came, read: readOutput(said.came.output) };
+    } catch {
+      /* never run */
+    }
+    this.held.set(file, now);
+    return now;
+  }
+  private set(file: string, now: Ran): void {
+    this.held.set(file, now);
+    if (file === this.file) this.toEnd();
+    this.tell();
+  }
+
+  /** Runs a file, with what looks at its answer after it where `whole` has that. Null where nothing came of it. */
+  async run({ id, name }: { id: string; name: string }, code: string, whole = code): Promise<Came | null> {
+    const { held, kept, runner } = this;
+    const turn = (this.runs.get(id) ?? 0) + 1;
+    this.runs.set(id, turn);
+    const before = this.of(id);
+    // Another project is open, or it was run again since: this one has nothing to say any more.
+    const over = () => held !== this.held || this.runs.get(id) !== turn;
+    const refuse = (says: string): null => {
+      if (!over()) this.set(id, { ...before, busy: false, refused: says });
+      return null;
+    };
+    if (!runner) return refuse('Programs are run by the app, and this is its page alone.');
+    if (kept.read(MAY) !== 'yes') {
+      if (!(await runner.ask('first', 'It runs behind a wall: it sees a folder of its own and none of your files, it has no network, and it is stopped after ten seconds. You are asked once.'))) return null;
+      kept.write(MAY, 'yes');
+    }
+    if (over()) return null;
+    this.set(id, { ...before, busy: true, refused: null });
+    const allow: string[] = [];
+    try {
+      for (;;) {
+        const said = await runner.send({ code: whole, language: languageNamed(name).id, allow });
+        if (said.asks && !allow.includes(said.asks)) {
+          if (!(await runner.ask(said.asks, said.said ?? ''))) return refuse('It was not run.');
+          allow.push(said.asks);
+          continue;
+        }
+        const came = said.run?.outcome;
+        if (!came) return refuse('Nothing came of it.');
+        if (over()) return null;
+        this.set(id, { busy: false, came, read: readOutput(came.output), code, refused: null });
+        const line = JSON.stringify({ code, came });
+        if (line.length < MOST) kept.write(`moonforge.ran.${id}`, line);
+        return came;
+      }
+    } catch (error) {
+      return refuse((error as Error).message);
+    }
+  }
+}

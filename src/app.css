@@ -1575,3 +1575,145 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
 .mg-view:fullscreen {
   background: #05070c;
 }
+
+/* A program: Run beside how the last one went, and what it printed. */
+.mf-go {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+}
+
+.mf-go .mf-says {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: var(--mg-dim);
+}
+
+.mf-go .mf-says[data-failed],
+.mf-output > .mf-says[data-failed] {
+  color: var(--mg-error);
+}
+
+.mf-lang {
+  flex: none;
+  color: var(--mg-faint);
+}
+
+.mf-output {
+  gap: 16px;
+}
+
+.mf-output > .mf-says {
+  margin: 0;
+  color: var(--mg-dim);
+}
+
+.mf-output > * {
+  flex: none;
+}
+
+.mf-printed {
+  margin: 0;
+  color: var(--mg-text);
+  font: calc(13px * var(--mg-size)) / 1.6 var(--mg-mono, ui-monospace, monospace);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.mf-printed.is-wrong {
+  color: var(--mg-error);
+}
+
+.mf-figure {
+  margin: 0;
+}
+
+.mf-figure figcaption {
+  margin-bottom: 8px;
+  color: var(--mg-dim);
+}
+
+.mf-bars {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  height: 180px;
+}
+
+.mf-bars[data-close] {
+  gap: 0;
+}
+
+.mf-bars > div {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 1px;
+  max-width: 64px;
+}
+
+.mf-bar {
+  position: relative;
+  flex: 1;
+}
+
+.mf-bar i {
+  position: absolute;
+  right: 0;
+  left: 0;
+  min-height: 1px;
+  background: var(--mg-line-strong, var(--mg-faint));
+}
+
+.mf-bars > div[data-marked] i {
+  background: var(--mg-accent);
+}
+
+.mf-bar-says {
+  padding-top: 5px;
+  color: var(--mg-dim);
+  font-size: 12px;
+  text-align: center;
+}
+
+.mf-bars > div[data-marked] .mf-bar-says {
+  color: var(--mg-text);
+}
+
+.mf-cases {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mf-cases li::before {
+  display: inline-block;
+  width: 1.4em;
+  color: var(--mg-go);
+  content: '✓';
+}
+
+.mf-cases li[data-ok='false']::before {
+  color: var(--mg-error);
+  content: '×';
+}
+
+.nb-ran {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 10px;
+}
+
+/* In a narrow panel the line gives way before the words beside it do. */
+.mf-output .mg-transport input[type='range'] {
+  flex: 1 1 60px;
+  min-width: 40px;
+  width: 60px;
+}

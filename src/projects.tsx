@@ -35,6 +35,8 @@ export const SIGNS: Readonly<Record<string, string>> = {
   assembly: 'M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5',
   shader: 'M8 2.5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0-11M8 2.5v11',
   recipe: 'M2.5 4h6M11.5 4h2M2.5 8h2M7.5 8h6M2.5 12h7M12.5 12h1M10 2.5v3M6 6.5v3M11 10.5v3',
+  // A prompt, and what is written after it.
+  program: 'M2 3h12v10h-12zM4.5 6l2 2-2 2M8.5 10h3',
   simulation: 'M5 3.5l7 4.5l-7 4.5z',
   picture: 'M2.5 3h11v10h-11zM2.5 11l3.5-3.5 2.5 2.5 1.5-1.5 3.5 3.5M10.5 5.8h.1',
   table: 'M2.5 3h11v10h-11zM2.5 6.3h11M2.5 9.7h11M6.5 3v10',

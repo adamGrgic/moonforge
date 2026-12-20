@@ -1,0 +1,173 @@
+// courses.mjs pack <index.json> <folder…>     makes the courses in these folders into the one file the app reads
+// courses.mjs check <folder…> [--only words]  runs every lesson: as it begins it must run and not be right, and its answer must be right
+//
+// A course is a folder of Markdown files, each a part of it:
+//
+//   workspace: dsa | Data Structures and Algorithms
+//   project: dsa1 | 1 · What things cost
+//
+//   # The title of a lesson
+//   Its words, at most 150, and last "> **Try it.**" with one thing to do.
+//   ```python start pairs.py       the program it begins with, and the name of its file
+//   ```python tests                put after it to look at the answer: check('what it says', lambda: f(1), 2)
+//   ```expect                      or lines it has to print, in their order
+//   ```done                        what is said once it is right
+//   ```python answer               an answer, which the check runs and the app is never given
+
+import { spawn } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { availableParallelism, tmpdir } from 'node:os';
+import { basename, join } from 'node:path';
+
+const OWN = /^(?:(\S+)[ \t]+(start|tests|answer)(?:[ \t]+(\S+))?|(expect|done))$/;
+
+export function partOf(text, named) {
+  const wrong = (says) => {
+    throw new Error(`${named}: ${says}`);
+  };
+  const head = (word) => /^(\S+)\s*\|\s*(.+)$/.exec(new RegExp(`^${word}:\\s*(.+)$`, 'm').exec(text)?.[1] ?? '') ?? wrong(`no line "${word}: id | Name"`);
+  const [, workspace, workspaceName] = head('workspace');
+  const [, project, projectName] = head('project');
+  for (const id of [workspace, project]) if (!/^[a-z0-9]{1,24}$/.test(id)) wrong(`${id} is no id: small letters and digits`);
+  const lessons = [];
+  let now = null;
+  let block = null;
+  for (const line of text.split('\n')) {
+    if (block) {
+      if (line === block.ends) {
+        const { way, lang, file, lines } = block;
+        const body = lines.join('\n');
+        if (way === 'words') now.lesson += `${block.head}\n${body}\n${line}\n`;
+        else if (way === 'expect') now.expect = lines.filter((one) => one.trim());
+        else if (way === 'done') now.done = lines.join(' ').trim();
+        else {
+          now[way] = body;
+          if (way === 'start') (now.file = file), (now.lang = lang);
+        }
+        block = null;
+      } else block.lines.push(line);
+      continue;
+    }
+    const fence = /^(`{3,})(.*)$/.exec(line);
+    if (fence && now) {
+      const own = OWN.exec(fence[2].trim());
+      block = { ends: fence[1], head: line, lines: [], way: own ? (own[2] ?? own[4]) : 'words', lang: own?.[1], file: own?.[3] };
+    } else if (line.startsWith('# ')) {
+      const at = String(lessons.length + 1).padStart(2, '0');
+      lessons.push((now = { title: `${at} · ${line.slice(2).trim()}`, lesson: '' }));
+    } else if (now) now.lesson += `${line}\n`;
+  }
+  if (block) wrong('a block that does not end');
+  for (const one of lessons) {
+    if (!one.start || !one.file) wrong(`"${one.title}" has no program that says the name of its file`);
+    one.id = `${project}-${one.file.replace(/\.[a-z]+$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`.slice(0, 38);
+    one.lesson = one.lesson.replace(/\n{3,}/g, '\n\n').trim();
+  }
+  return { workspace: { id: workspace, name: workspaceName.trim() }, part: { id: project, name: projectName.trim(), lessons } };
+}
+
+/** Every part in these folders, a course after the other in the order of their names. */
+export function partsIn(folders) {
+  const files = folders.filter((one) => existsSync(one)).flatMap((folder) => readdirSync(folder, { recursive: true }).filter((one) => one.endsWith('.md') && basename(one) !== 'README.md').sort().map((one) => join(folder, one)));
+  return files.map((file) => partOf(readFileSync(file, 'utf8'), file));
+}
+
+function packed(parts) {
+  const all = new Map();
+  for (const { workspace, part } of parts) {
+    if (!all.has(workspace.id)) all.set(workspace.id, { ...workspace, parts: [] });
+    all.get(workspace.id).parts.push({ ...part, lessons: part.lessons.map(({ id, title, lesson, file, start, tests, expect, done }) => ({ id, title, lesson, file, start, ...(tests ? { tests } : {}), ...(expect ? { expect } : {}), ...(done ? { done } : {}) })) });
+  }
+  const ids = [...all.values()].flatMap((one) => one.parts).flatMap((one) => [one.id, ...one.lessons.map((each) => each.id)]);
+  const twice = ids.find((one, at) => ids.indexOf(one) !== at);
+  if (twice) throw new Error(`two lessons or parts are called ${twice}`);
+  return [...all.values()];
+}
+
+const RUN = { py: ['main.py', null, ['python3', 'main.py']], js: ['main.js', null, ['node', 'main.js']], c: ['main.c', ['gcc', '-O2', '-o', 'main', 'main.c', '-lm'], ['./main']], cpp: ['main.cpp', ['g++', '-O2', '-o', 'main', 'main.cpp'], ['./main']], rs: ['main.rs', ['rustc', '-O', '-o', 'main', 'main.rs'], ['./main']], go: ['main.go', ['go', 'build', '-o', 'main', 'main.go'], ['./main']] };
+const SECONDS = 10;
+const started = ([program, ...args], cwd, seconds) =>
+  new Promise((done) => {
+    const began = performance.now();
+    const child = spawn(program, args, { cwd, timeout: seconds * 1000, killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'pipe'] });
+    let [output, errors] = ['', ''];
+    child.stdout.on('data', (one) => output.length < 65536 && (output += one));
+    child.stderr.on('data', (one) => errors.length < 65536 && (errors += one));
+    child.on('error', (error) => done({ stage: 'run', output, errors: String(error), exit: 127, ms: 0, stopped: null }));
+    child.on('close', (exit, signal) => done({ stage: 'run', output, errors, exit, ms: performance.now() - began, stopped: signal === 'SIGKILL' ? `It ran longer than ${seconds} seconds.` : null }));
+  });
+
+async function ran(file, code) {
+  const how = RUN[/\.([a-z]+)$/.exec(file)?.[1]];
+  if (!how) return null;
+  const folder = mkdtempSync(join(tmpdir(), 'course-'));
+  try {
+    writeFileSync(join(folder, how[0]), code);
+    if (how[1]) {
+      const built = await started(how[1], folder, 60);
+      if (built.exit !== 0) return { ...built, stage: 'build' };
+    }
+    return await started(how[2], folder, SECONDS);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+async function check(parts, only) {
+  const { answerOf, joined, readOutput } = await import('../src/program.ts');
+  packed(parts);
+  const all = parts.flatMap(({ part }) => part.lessons).filter((one) => !only || one.id.includes(only));
+  const wrong = [];
+  let [unrun, slowest, waiting] = [0, [0, ''], 0];
+  const next = async () => {
+    while (waiting < all.length) {
+      const one = all[waiting++];
+      const say = (says) => wrong.push(`${one.id}: ${says}`);
+      const words = one.lesson.replace(/[`*>#|]/g, ' ').split(/\s+/).filter(Boolean).length;
+      if (words > 150) say(`${words} words, and at most 150 are read`);
+      if (!/\n\n> \*\*Try it\.\*\* [^\n]+$/.test(one.lesson)) say('does not end with "> **Try it.**" and one thing to do');
+      if (/[—\t]/.test(one.lesson + one.start)) say('has a long dash or a tab');
+      for (const line of one.start.split('\n')) if (line.length > 100) say(`a line of ${line.length} letters: ${line.slice(0, 50)}…`);
+      const first = await ran(one.file, one.start);
+      if (!first) {
+        unrun += 1;
+        continue;
+      }
+      if (first.ms > slowest[0]) slowest = [first.ms, one.id];
+      const hopes = one.tests || one.expect;
+      // Where the fault is the lesson, it may break as it begins.
+      if (!hopes && first.exit !== 0) say(`does not run as it begins: ${first.errors.trim().split('\n').at(-1)}`);
+      if (first.output.split('\n').some((line) => /^@(line|dot|bars|grid)\b/.test(line) && readOutput(line).words)) say('prints a line for a picture that cannot be read');
+      if (!hopes) continue;
+      if (!one.answer) {
+        say('has checks and no answer to hold them to');
+        continue;
+      }
+      const [before, after] = await Promise.all([ran(one.file, joined(one.start, one)), ran(one.file, joined(one.answer, one))]);
+      if (answerOf(one, before).right) say('is right as it begins');
+      const said = answerOf(one, after);
+      if (!said.right) say(`its answer is not right: ${said.says}`);
+      if (after.ms > slowest[0]) slowest = [after.ms, one.id];
+    }
+  };
+  // Half the processors: each lesson runs up to two at once.
+  await Promise.all(Array.from({ length: Math.max(2, Math.floor(availableParallelism() / 2)) }, next));
+  for (const one of wrong.sort()) console.log(`wrong: ${one}`);
+  console.log(`${all.length} lessons in ${parts.length} parts, ${wrong.length} wrong${unrun ? `, ${unrun} not run: nothing here runs their language` : ''}. The slowest: ${slowest[1]}, ${Math.round(slowest[0])} ms.`);
+  process.exitCode = wrong.length ? 1 : 0;
+}
+
+if (process.argv[1]?.endsWith('courses.mjs')) {
+  const [way, ...rest] = process.argv.slice(2);
+  if (way === 'pack') {
+    const [into, ...folders] = rest;
+    mkdirSync(join(into, '..'), { recursive: true });
+    writeFileSync(into, JSON.stringify(packed(partsIn(folders))));
+  } else if (way === 'check') {
+    const at = rest.indexOf('--only');
+    await check(partsIn(at < 0 ? rest : rest.slice(0, at)), at < 0 ? '' : rest[at + 1]);
+  } else {
+    console.error('courses.mjs pack <index.json> <folder…>, or courses.mjs check <folder…> [--only words]');
+    process.exitCode = 2;
+  }
+}
