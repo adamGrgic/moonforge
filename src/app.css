@@ -1041,11 +1041,12 @@ html[data-see~='graphic'] :is(.tpl-dock, .mg-workbench, .mg-group, .mg-group > .
   color: var(--mg-text);
 }
 
-/* The words go round it, so that it lies over none of them, and none moves as it shows. */
+/* In the empty row over the words, at its right end: it takes none of their width, and lies over none of them. */
 .nb-words .nb-edit {
-  float: right;
+  position: absolute;
+  right: 0;
+  bottom: 100%;
   min-height: 0;
-  margin: 0 0 4px 16px;
   padding: 2px 8px;
   font-size: calc(12px * var(--mg-size));
 }
@@ -1117,10 +1118,11 @@ html[data-see~='graphic'] :is(.tpl-dock, .mg-workbench, .mg-group, .mg-group > .
   color: var(--mg-error);
 }
 
+/* As wide as the code it is of, whatever its own size, so that the edges of a piece are one line. */
 .nb-picture {
   display: block;
-  max-width: 100%;
-  max-height: 60vh;
+  width: 100%;
+  height: auto;
   margin: 10px 0 0;
 }
 
