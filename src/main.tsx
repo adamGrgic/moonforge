@@ -156,7 +156,7 @@ const app: Template = {
     panel('registers', () => <Registers bench={bench} />);
     panel('projects', () => <Projects app={app} places={places} bench={bench} kept={kept} onOpen={(project, component) => (places.go(places.workspace.id, project), reveal(component))} />);
     panel('time', () => <OverTime bench={bench} />);
-    app.views.add({ id: 'sliders', title: 'Sliders', home: 'below', body: { kind: 'immediate', panel: sliders } });
+    app.views.add({ id: 'sliders', title: 'Sliders', home: home('sliders').home, body: { kind: 'immediate', panel: sliders } });
     const tier = () => (document.documentElement.dataset.tier as 'full' | 'reduced' | 'flat') ?? 'full';
     const noPicture = (why: string | null) => void (why && app.toasts.add(`The picture cannot be drawn here. ${why}`, { kind: 'error' }));
     app.views.add({ id: 'picture', title: 'Picture', home: 'see', body: { kind: 'surface', mount: picture.surface(app.frames, tier, noPicture) } });
@@ -412,7 +412,6 @@ const app: Template = {
 
     /** The panels each kind of component is seen in, brought to the front as it is opened; where they stand is left alone. */
     const SEEN: Readonly<Record<Kind, readonly string[]>> = { folder: [], lesson: ['lesson'], assembly: ['registers', 'assembly'], shader: ['sliders', 'picture', 'shader'], recipe: ['steps', 'tune', 'canvas', 'recipe'], simulation: ['made'], conversation: ['ask'] };
-    let brought: string[] = [];
     let pictured = bench.shader?.id;
     let reads: Parameters<Picture['reads']>[0] = null;
     /** Whether a notebook is in front: then what is chosen in the project is seen in it, and not beside it. */
@@ -421,9 +420,7 @@ const app: Template = {
       if (!one) return;
       if (!apart && inNotebook() && (isCode(one) || one.kind === 'lesson')) return;
       const shows = one.kind === 'lesson' && bench.code ? [...SEEN[bench.code.kind], 'lesson'] : SEEN[one.kind];
-      // What another brought goes with it; what the person opened stays.
-      if (one.kind !== 'conversation') for (const id of brought) if (!shows.includes(id)) app.closeTab(id);
-      brought = [...brought.filter((id) => groupOf(app.dock.root, id)), ...shows.filter((id) => !groupOf(app.dock.root, id))];
+      // What is open stays open: only the person closes a widget, or going to a project that has nothing for it.
       for (const id of shows) app.openView(id);
       // Opening a view gives the keyboard to the first thing in it a frame later; with code, it is the code that is wanted.
       if (isCode(one)) requestAnimationFrame(() => focusLater(() => firstShownStop(document.body, '.mf-code textarea')));
