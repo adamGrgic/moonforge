@@ -27,9 +27,12 @@ import { mountTemplate } from '../../moonglass/src/templates/kit.tsx';
 import { askWords, PageFrame, tooltip, useHeard, WorkspaceSwitcher } from '../../moonglass/src/preact/index.ts';
 import { GRAPHIC, openApart, seeing } from './apart.ts';
 import { Chat } from './ask/chat.tsx';
+import { AskButton } from './ask/button.tsx';
 import { Helper } from './ask/helper.ts';
 import { arrive, call } from './ask/link.ts';
 import { Bench } from './bench.ts';
+import { Big, enterBig } from './big.tsx';
+import { answering } from './fit.ts';
 import { EnginePicture, RecipeCode, Steps, ThisStep } from './engine/panels.tsx';
 import { putIn } from './engine/recipe.ts';
 import { homed } from './homes.ts';
@@ -108,11 +111,18 @@ function Simulation({ bench }: { bench: Bench }) {
   useEffect(() => {
     if (!simulation) return;
     const { id } = simulation;
-    void call<{ at: string }>('POST', '/show', bench.codeOf(id)).then((said) => setAt({ id, at: said.at }), () => setAt({ id, at: null }));
+    void call<{ at: string }>('POST', '/show', answering(bench.codeOf(id))).then((said) => setAt({ id, at: said.at }), () => setAt({ id, at: null }));
   }, [simulation?.id]);
   if (!simulation) return <p class="mf-none">Ask for a simulation, and it opens here. It is kept in the project.</p>;
   if (at?.id !== simulation.id) return <p class="mf-none">Opening…</p>;
-  return at.at ? <PageFrame key={at.at} id={simulation.id} src={at.at} label={simulation.name} tallest={4000} fill /> : <p class="mf-none">That page could not be opened.</p>;
+  return at.at ? (
+    // Its name is for whoever cannot see it. The kit would show it as a tip all over the page (moonglass-282), so it is told there is none.
+    <div class="mf-page" ref={(box) => box?.querySelector('iframe')?.setAttribute('data-tip', '')}>
+      <Big key={at.at} page>
+        <PageFrame id={simulation.id} src={at.at} label={simulation.name} tallest={4000} fill />
+      </Big>
+    </div>
+  ) : <p class="mf-none">That page could not be opened.</p>;
 }
 
 const app: Template = {
@@ -214,6 +224,12 @@ const app: Template = {
       role: 'You are the guide in Moonforge, an app where somebody who is new to it learns assembly, GPUs, AI and maths by writing code, running it and watching what happens. You sit beside them and look at the same screen.',
       screen: () => screenOf(bench, { open: openNow(), chosen, sliders: slidersSaid(), where: `Workspace ${places.workspace.name}, project ${places.project.name}.` }),
       makes: HOW,
+      seen: () => !document.hidden && groupOf(app.dock.root, 'ask')?.active === 'ask',
+      onAnswer: (text) => {
+        const words = text.replace(/```[\s\S]*?```/g, '').replace(/[*_`#>]/g, '').replace(/\s+/g, ' ').trim();
+        const { title, program } = { title: helper.programs.find((one) => one.name === helper.on?.program)?.title, program: helper.on?.program ?? 'The agent' };
+        app.toasts.add(`${title ?? program} answered${words ? `: ${words.length > 90 ? `${words.slice(0, 89)}…` : words}` : ''}`, { action: { label: 'Read it', run: () => app.openView('ask') } });
+      },
       listen: (changed) => {
         const all = [bench.listen(changed), sliders.state.listen(changed), app.listen(changed)];
         return () => all.forEach((one) => one());
@@ -235,6 +251,12 @@ const app: Template = {
       }
       bench.tell();
     });
+    // Once the conversation is before the person again nothing in it is news; until then the window's own name says so too.
+    const looked = () => helper.app.seen?.() && helper.noticed();
+    app.listen(looked);
+    document.addEventListener('visibilitychange', looked);
+    const called = document.title;
+    helper.listen(() => (document.title = helper.unread ? `(${helper.unread}) ${document.title.replace(/^\(\d+\) /, '')}` : document.title.replace(/^\(\d+\) /, '') || called));
     const named = async (title: string, does: string, value: string, among: readonly { id: string; name: string }[], but: string, then: (name: string) => void) => {
       const name = await askWords({ title, label: 'Name', value, does, refuse: (one) => places.refuses(one, among, but) });
       if (name) then(name);
@@ -484,7 +506,16 @@ const app: Template = {
     app.commands.add({ id: 'transport.start', name: 'Back to the start', run: () => bench.run.timeline!.seek(0, true) });
     bind({ 'mod+enter': 'lab.check', 'alt+n': 'lab.next', 'alt+b': 'lab.back', 'alt+shift+r': 'lab.fresh', 'alt+p': 'transport.play', 'alt+.': 'transport.step', 'alt+,': 'transport.back', 'alt+home': 'transport.start', 'alt+=': 'transport.faster', 'alt+-': 'transport.slower' });
     const apart = (panel: string, way: 'window' | 'browser') => void openApart(panel, way).catch((error: Error) => app.toasts.add(error.message, { kind: 'error' }));
+    const big = (panel: string) => {
+      const seen = () => document.getElementById(`view-${panel}`);
+      const there = seen()?.checkVisibility() ?? false;
+      if (!there) app.openView(panel);
+      // Only a press may put something on the whole screen, and this one is over by the time a closed widget is there.
+      if (there) enterBig(seen());
+      else say('It is open now: press it once more for the whole screen');
+    };
     const lines = (panel: string) => [
+      ...(GRAPHIC.includes(panel) ? [{ id: `${panel}-full`, label: 'Full screen', run: () => big(panel) }] : []),
       { id: `${panel}-window`, label: 'Open in its own window', run: () => apart(panel, 'window') },
       { id: `${panel}-browser`, label: 'Open in the browser', run: () => apart(panel, 'browser') },
     ];
@@ -499,9 +530,12 @@ const app: Template = {
         return [graphic(), ...GRAPHIC.filter((one) => one !== graphic() && shownIn(app.dock.root).includes(one)), ...open.map((one) => one.id)].flatMap((id) => [{ kind: 'heading' as const, label: home(id).title }, ...lines(id)]);
       },
     });
+    // The one that is before the person, where one is: a simulation stays in sight while something else is worked on.
+    const inSight = () => [graphic(), ...GRAPHIC].find((one) => document.getElementById(`view-${one}`)?.checkVisibility()) ?? graphic();
+    app.commands.add({ id: 'see.full', name: 'Full screen', run: () => big(inSight()) });
     app.commands.add({ id: 'see.window', name: 'Open the picture in its own window', run: () => apart(graphic(), 'window') });
     app.commands.add({ id: 'see.browser', name: 'Open the picture in the browser', run: () => apart(graphic(), 'browser') });
-    bind({ 'alt+o': 'see.window', 'alt+shift+o': 'see.browser' });
+    bind({ 'alt+enter': 'see.full', 'alt+o': 'see.window', 'alt+shift+o': 'see.browser' });
     // The layout as it was left is left alone, but for a panel that has come since: it is put in its place once, in front.
     const here = keptStore();
     if (!SEE && here.read('moonforge.layout') !== '3') {
@@ -573,10 +607,10 @@ const app: Template = {
     return {
       bar: () => SEE ? <div class="mf-bar">{home(SEE).title}</div> : (
         <div class="mf-bar">
-          <button type="button" class="mg-control mg-button quiet" onClick={() => app.run('ask.open')}>
+          <AskButton helper={helper} onOpen={() => app.run('ask.open')}>
             <Sign of="M2.5 3.5h11v7.5h-6l-3 2.5v-2.5h-2z" />
             Ask
-          </button>
+          </AskButton>
           <button type="button" class="mg-control mg-button quiet" aria-label="Open in another window" aria-haspopup="menu" {...tooltip('Open in another window')} onClick={(event) => {
             const { left, bottom } = event.currentTarget.getBoundingClientRect();
             app.menus.show('apart', { x: left, y: bottom + 2 }, null, event.currentTarget.matches(':focus-visible'), { from: event.currentTarget });
@@ -590,7 +624,7 @@ const app: Template = {
         { name: 'Project', items: ['new.lesson', 'new.notebook', 'new.assembly', 'new.shader', 'new.recipe', 'new.folder', '-', 'component.rename', 'component.copy', 'component.remove', '-', 'project.new', 'project.rename', 'project.remove'] },
         { name: 'Lesson', items: ['notebook.open', '-', 'lab.next', 'lab.back', '-', 'lab.check', 'lab.fresh'] },
         { name: 'Run', items: ['transport.play', 'transport.step', 'transport.back', 'transport.start', '-', 'transport.faster', 'transport.slower'] },
-        { name: 'View', items: ['see.window', 'see.browser', '-', 'dialog.settings', 'motion.turn', '-', 'sky.next', ...SKIES.map((one) => `sky.${one.id}`), '-', 'look.tier'] },
+        { name: 'View', items: ['see.full', 'see.window', 'see.browser', '-', 'dialog.settings', 'motion.turn', '-', 'sky.next', ...SKIES.map((one) => `sky.${one.id}`), '-', 'look.tier'] },
       ], info.panels),
     };
   },

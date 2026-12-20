@@ -3,9 +3,11 @@
 
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
+import { Presence } from '../../../moonglass/src/preact/presence.tsx';
 import { askSure, Composer, Doing, MessageList, Prose, useHeard } from '../../../moonglass/src/preact/index.ts';
 import type { Helper, Invitation, Made, Trouble } from './helper.ts';
 import { blocksOf, inShort } from './helper.ts';
+import { lasted } from './standing.ts';
 
 /** Where code of a language goes in the app: the button's words, and what pressing it does. */
 export interface Place {
@@ -31,6 +33,15 @@ export function Chat({ helper, places, onMade, sees, none, out }: ChatProps) {
   useEffect(helper.open, []);
   const [looking, setLooking] = useState(false);
   const { standing, programs, on, trouble, steps } = helper;
+  const { how } = helper;
+  // How it stands changes with time alone: it is looked at again while it does not listen.
+  const [, again] = useState(0);
+  const passes = Boolean(on?.own) && how !== 'listening';
+  useEffect(() => {
+    if (!passes) return;
+    const timer = setInterval(() => document.hidden || again((n) => n + 1), 5000);
+    return () => clearInterval(timer);
+  }, [passes]);
   if (standing === 'opening') return <p class="ask-says">Opening…</p>;
   if (standing === 'none' || standing === 'out') return <div class="ask-says">{standing === 'none' ? none : out}</div>;
   const title = on && (programs.find((one) => one.name === on.program)?.title ?? on.program);
@@ -77,13 +88,13 @@ export function Chat({ helper, places, onMade, sees, none, out }: ChatProps) {
       )}
       {on ? (
         <div class="ask-write">
-          {steps.length > 0 && <Doing name={<strong>{title}</strong>} steps={steps} label={`What ${title} is doing`} sinceAfter={60_000} />}
+          {steps.length > 1 ? <Doing name={<strong>{title}</strong>} steps={steps} label={`What ${title} is doing`} sinceAfter={20_000} /> : <AtIt helper={helper} title={title ?? ''} />}
           {trouble && <Wrong helper={helper} trouble={trouble} />}
           <Composer look="flush" label="Ask" placeholder="Ask about what you see" rows={8} clearAtOnce recall={helper.source.messages().filter((one) => one.author === 'you').map((one) => one.text)} onSend={({ text }) => (text.trim() ? helper.send(text.trim()) : false)} />
-          {on.own && !on.there && on.wake && <Quiet helper={helper} title={title ?? ''} wake={on.wake} />}
+          {on.own && on.wake && (how === 'kept' || how === 'silent' || how === 'stopped') && <Quiet helper={helper} title={title ?? ''} wake={on.wake} />}
           <p class="ask-sees">
             <button type="button" class="mg-control mg-button quiet" aria-expanded={looking} onClick={() => setLooking(!looking)}>
-              {on.own && !on.there ? `${title} is not listening` : `${title} sees: ${sees()}`}
+              {how === 'resting' ? `${title} has answered, and is not listening just now` : how === 'kept' || how === 'silent' || how === 'stopped' ? `${title} is not listening` : `${title} sees: ${sees()}`}
             </button>
             <button type="button" class="mg-control mg-button quiet" onClick={() => void leave()}>
               Disconnect
@@ -127,14 +138,54 @@ function Wrong({ helper, trouble }: { helper: Helper; trouble: Trouble }) {
   );
 }
 
+/** That it is at work, and for how long: said from the moment it is asked until it answers, also where nothing more is known of it. */
+function AtIt({ helper, title }: { helper: Helper; title: string }) {
+  const { how, steps, began } = helper;
+  const shown = how === 'working' || how === 'picking';
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!shown) return;
+    const timer = setInterval(() => document.hidden || tick((n) => n + 1), 1000);
+    return () => clearInterval(timer);
+  }, [shown]);
+  const since = steps.at(-1)?.since ?? began;
+  const words = how === 'picking' ? `Waiting for ${title} to take it up` : (steps.at(-1)?.text ?? `${title} is working on it`);
+  return (
+    <Presence show={shown} kind="fade">
+      <div class="ask-at">
+        <span class="ask-dots" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+        </span>
+        <span role="status">{words}</span>
+        {since !== null && since !== undefined && <span class="ask-since">{lasted(Date.now() - since)}</span>}
+      </div>
+    </Presence>
+  );
+}
+
 /** One of the person's own that has stopped listening: nothing here can wake it, so the two ways on are said and offered. */
 function Quiet({ helper, title, wake }: { helper: Helper; title: string; wake: string }) {
   const [copied, setCopied] = useState(false);
-  const { instead, busy } = helper;
+  const { instead, busy, how, on } = helper;
+  const heard = on?.sign ? ` last heard from ${lasted(Date.now() - on.sign)} ago` : '';
   return (
     <div class="ask-quiet" role="status">
       <p>
-        <strong>{title} has stopped listening.</strong> One you opened yourself hears you only while it keeps waiting, and cannot be woken from here.
+        {how === 'kept' ? (
+          <>
+            <strong>{title} has not taken this up.</strong> It is busy elsewhere, or has stopped listening{heard}. Your question is kept for it.
+          </>
+        ) : how === 'silent' ? (
+          <>
+            <strong>Nothing is heard from {title}.</strong> It took your question{heard ? `, and was${heard}` : ''}. It may still be at work, or have stopped.
+          </>
+        ) : (
+          <>
+            <strong>{title} is not listening{heard && `, and was${heard}`}.</strong> It may be at work still, or have stopped. One you opened yourself hears you only while it keeps waiting.
+          </>
+        )}
       </p>
       <div class="ask-row">
         {instead && (

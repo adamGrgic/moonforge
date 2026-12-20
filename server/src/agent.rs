@@ -163,10 +163,10 @@ impl Agent {
         let packages = self.get(&way, "/api/packages")?;
         let slot = |name: &str| found(&agents["agents"], "name", name).filter(|one| one["active"] == true);
         let on = match (slot(NAME), slot(OWN)) {
-            (Some(one), _) => json!({ "program": one["adapter"], "own": false, "there": true }),
+            (Some(one), _) => json!({ "program": one["adapter"], "own": false, "state": "listening" }),
             // Invited and not come yet is nobody yet.
             (None, Some(one)) if one["external"]["joined"] == true => {
-                json!({ "program": one["program"].as_str().unwrap_or("Your agent"), "own": true, "there": !one["external"]["connected"].is_null(), "wake": waking_words(&self.title, &self.id, &self.engine.command_word(), &format!("http://127.0.0.1:{}", way.port)) })
+                json!({ "program": one["program"].as_str().unwrap_or("Your agent"), "own": true, "state": standing(&one["external"]).0, "sign": standing(&one["external"]).1, "wake": waking_words(&self.title, &self.id, &self.engine.command_word(), &format!("http://127.0.0.1:{}", way.port)) })
             }
             _ => Value::Null,
         };
@@ -353,6 +353,21 @@ impl Agent {
             *this.following.lock().expect("following lock") = false;
         });
     }
+}
+
+/// How one of the person's own stands, and when anything was last heard of it: it listens, it has asked for something lately and so is
+/// at work somewhere, or nothing has come of it for a while.
+pub fn standing(external: &Value) -> (&'static str, Option<i64>) {
+    let sign =
+        ["connected", "working", "last_connected", "last_worked"].iter().filter_map(|one| external[one].as_i64()).max();
+    let state = if !external["connected"].is_null() {
+        "listening"
+    } else if !external["working"].is_null() {
+        "working"
+    } else {
+        "away"
+    };
+    (state, sign)
 }
 
 /// A message as the page takes it.

@@ -687,7 +687,7 @@ html {
 .mf-sheet {
   position: relative;
   flex: none;
-  width: min(100%, calc((100cqh - 30px) * var(--mf-wide)));
+  width: min(100%, calc(100cqh * var(--mf-wide)));
   margin: auto;
 }
 
@@ -1140,4 +1140,117 @@ html[data-see~='graphic'] :is(.tpl-dock, .mg-workbench, .mg-group, .mf-canvas) {
   color: var(--mg-dim);
   font-size: calc(12px * var(--mg-size));
   line-height: 1.6;
+}
+
+/* An agent at work: three dots that come and go, what it is at, and for how long. */
+.ask-at {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 24px;
+  color: var(--mg-text);
+}
+
+.ask-since {
+  margin-left: auto;
+  color: var(--mg-faint);
+  font-size: calc(12px * var(--mg-size));
+  font-variant-numeric: tabular-nums;
+}
+
+.ask-dots {
+  display: inline-flex;
+  flex: none;
+  gap: 4px;
+}
+
+.ask-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--mg-accent);
+  animation: ask-dot 1.2s ease-in-out infinite;
+}
+
+.ask-dots i:nth-child(2) {
+  animation-delay: 0.16s;
+}
+
+.ask-dots i:nth-child(3) {
+  animation-delay: 0.32s;
+}
+
+@keyframes ask-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.25;
+  }
+
+  30% {
+    opacity: 1;
+  }
+}
+
+/* The same on the button that leads there: a dot that breathes while it works, and one that stays once it has answered. */
+.ask-button {
+  position: relative;
+}
+
+.ask-button[data-state]::after {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mg-accent);
+  content: '';
+}
+
+.ask-button[data-state='works']::after {
+  animation: ask-dot 1.6s ease-in-out infinite;
+}
+
+html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
+  opacity: 1;
+  animation: none;
+}
+
+.mf-page {
+  display: contents;
+}
+
+/* Something to see, and under it the way onto the whole screen. */
+.big {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 0;
+}
+
+.big-box {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.big-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 30px;
+  padding: 0 8px 4px 14px;
+  color: var(--mg-dim);
+  font-size: calc(12px * var(--mg-size));
+}
+
+.big-box:fullscreen {
+  overflow: auto;
+}
+
+.big-box:fullscreen .mf-canvas {
+  padding: 0;
+}
+
+.mg-view:fullscreen {
+  background: #05070c;
 }

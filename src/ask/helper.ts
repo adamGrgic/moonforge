@@ -9,6 +9,8 @@ import type { DoingStep } from '../../../moonglass/src/core/doing.ts';
 import type { Message, MessageSource } from '../../../moonglass/src/core/messages.ts';
 import { call, follow, Refused } from './link.ts';
 import type { Arrived, Heard, Said } from './link.ts';
+import type { How } from './standing.ts';
+import { howOf, TAKEN_UP_WITHIN } from './standing.ts';
 
 /** Something the agent may do in the app. */
 export interface Act {
@@ -32,6 +34,10 @@ export interface AskedApp {
   /** Called when that may have changed. */
   listen: (changed: () => void) => () => void;
   acts: readonly Act[];
+  /** Whether the person has the conversation before them: an answer that comes meanwhile is no news. */
+  seen?: () => boolean;
+  /** Told an answer that came while they looked elsewhere. */
+  onAnswer?: (text: string) => void;
   /** What else it may make here, as lines of their own. */
   makes?: string;
 }
@@ -54,7 +60,9 @@ export interface Made {
 export interface On {
   program: string;
   own: boolean;
-  there: boolean;
+  /** It listens, is at work somewhere, or has not been heard of for a while; and when it was last heard of. */
+  state: 'listening' | 'working' | 'away';
+  sign?: number | null;
   /** For one of their own: the words that wake it once it has stopped listening. */
   wake?: string;
 }
@@ -93,11 +101,18 @@ Each is one command. It is done at once, in front of them, so do it only where i
 ${app.acts.map((one) => `  ${mw} emit ${app.id}.act act=${one.name}${one.takes ? ` ${one.takes}` : ''}\n      ${one.says}`).join('\n')}
 Read screen.md again after it: it says where the app is now, or why it was not done.
 
+A LONG TASK
+Whatever takes you more than half a minute, say it as you begin, and again at each new part of it, in a few words:
+  ${mw} emit ${app.id}.act act=doing says="drawing the three lanes"
+They see it at once, with how long it has gone on. Until then they see only that you are working. Your answer ends it.
+
 WHAT YOU MAY MAKE
 - Code: put it in a fenced block with its language, whole and ready to run. The person gets a button that puts it in the editor.
   Never change their code in any other way.
 - A simulation or a picture: write one .html file that needs nothing else, and attach it to a message (${mw} post <channel>
-  "words" --attach file.html, the channel that screen.md names). It opens beside their work. Make it dark, with no title of its own, and with something to press or drag.${app.makes ? `\n${app.makes}` : ''}
+  "words" --attach file.html, the channel that screen.md names). It opens beside their work. Make it dark, with no title of its own, and with something to press or drag.
+  It is seen in a narrow panel and on the whole screen: let it fill the window it is given, however wide or tall that is, with nothing
+  under its edge and no widest width. Draw at that size and at devicePixelRatio, and again as either changes.${app.makes ? `\n${app.makes}` : ''}
 
 HOW YOU ANSWER
 ${own ? `In the app, where they read: ${mw} post <channel> "your answer", the channel that screen.md names. ` : ''}Short and plain, for somebody learning: what it is, then why, then one thing to try. Use a word only after you have
@@ -112,6 +127,11 @@ export class Helper {
   trouble: Trouble | null = null;
   busy = false;
   steps: DoingStep[] = [];
+  /** Since when it has been at what was asked last; null while nothing is asked of it. */
+  began: number | null = null;
+  /** Answers that came while the person looked elsewhere. */
+  unread = 0;
+  private due: ReturnType<typeof setTimeout> | undefined;
   private said: Message[] = [];
   private made = new Map<string, Made[]>();
   private outcome = '';
@@ -158,7 +178,8 @@ export class Helper {
   entered(): void {
     this.said = [];
     this.made.clear();
-    this.steps = [];
+    [this.steps, this.began] = [[], null];
+    this.unread = 0;
     this.outcome = '';
     this.written = '';
     this.tell();
@@ -194,6 +215,8 @@ export class Helper {
       this.programs = programs;
       this.said = [];
       for (const one of messages) this.add(one);
+      const last = this.said.at(-1);
+      if (on?.own) this.began = last?.author === 'you' ? last.at : null;
       this.stand(on ? 'ready' : 'alone');
       this.look();
     } catch (error) {
@@ -201,6 +224,30 @@ export class Helper {
       this.stand(this.on ? 'ready' : 'alone');
       throw error;
     }
+  }
+
+  /** How it stands with what was asked last. One that is started for the person says itself what it is at. */
+  get how(): How {
+    if (!this.on) return 'stopped';
+    const last = this.said.at(-1);
+    const asked = last?.author === 'you' ? last.at : null;
+    if (!this.on.own) return this.began !== null ? 'working' : 'listening';
+    return howOf({ state: this.on.state, sign: this.on.sign ?? null, asked, doing: this.steps.length > 0 }, Date.now());
+  }
+  /** The person has looked: nothing is news any more. */
+  noticed(): void {
+    if (!this.unread) return;
+    this.unread = 0;
+    this.tell();
+  }
+  /** Something was heard of one of their own just now. */
+  private sign(): void {
+    if (this.on?.own) this.on = { ...this.on, state: this.on.state === 'away' ? 'working' : this.on.state, sign: Date.now() };
+  }
+  /** Looks once more when a question has lain long enough for it to be said. */
+  private lookLater(): void {
+    clearTimeout(this.due);
+    this.due = setTimeout(() => void this.read().catch(() => {}), TAKEN_UP_WITHIN + 500);
   }
 
   /** Reaches for it again, because the person pressed it. */
@@ -276,8 +323,9 @@ export class Helper {
       clearTimeout(this.later);
       await this.write();
       await call('POST', this.at('/say'), text);
-      // One of their own says nothing until it answers.
-      if (this.on?.own) this.steps = [{ id: 'own', text: this.on.there ? 'It has your question' : 'Kept until it listens again', state: 'doing', since: Date.now() }];
+      this.steps = [];
+      this.began = Date.now();
+      if (this.on?.own) this.lookLater();
       this.tell();
       return true;
     } catch (error) {
@@ -321,15 +369,24 @@ export class Helper {
     if (one.in && one.in !== this.app.project()) return;
     if (one.kind === 'message') {
       this.add({ ...one.message, at: one.message.at ?? Date.now() });
-      if (one.message.agent && this.on?.own) this.steps = [];
-    } else if (one.kind === 'act') this.act(one.given);
-    else if (one.kind === 'asked') this.steps = [{ id: 'asked', text: 'Reading your question', state: 'doing', since: Date.now() }];
+      if (one.message.agent) {
+        if (this.on?.own) [this.steps, this.began] = [[], null];
+        this.sign();
+        if (this.app.seen?.() === false) {
+          this.unread += 1;
+          this.app.onAnswer?.(one.message.text);
+        }
+      }
+    } else if (one.kind === 'act') {
+      this.sign();
+      this.act(one.given);
+    } else if (one.kind === 'asked') [this.steps, this.began] = [[], Date.now()];
     else if (one.kind === 'planned') this.steps = one.tasks.map(({ words, state }, at) => ({ id: `task-${at}`, text: words, state: state === 'pending' ? 'waiting' : state === 'done' ? 'done' : 'doing' }));
     else if (one.kind === 'doing') {
       // Its own list of tasks says more than what its program prints.
       if (!this.steps.some((each) => each.id.startsWith('task-'))) this.step(one.text);
     } else {
-      this.steps = [];
+      [this.steps, this.began] = [[], null];
       this.trouble = one.ok ? null : { code: one.code ?? null, says: one.says ?? 'It could not answer.' };
     }
     this.tell();
@@ -343,6 +400,13 @@ export class Helper {
   }
 
   private act(data: Readonly<Record<string, unknown>>): void {
+    // What it is at, said by itself: it changes nothing in the app, and with no words it is done.
+    if (data.act === 'doing') {
+      const says = typeof data.says === 'string' ? data.says : '';
+      if (says.trim()) this.step(says);
+      else this.steps = [];
+      return;
+    }
     const act = this.app.acts.find((one) => one.name === data.act);
     let wrong: string | void;
     try {

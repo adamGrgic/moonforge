@@ -314,3 +314,15 @@ fn a_panel_is_opened_by_its_name_alone_and_why_not_is_said() {
     // This one was started with nothing that opens windows.
     assert_eq!(see(r#"{"panel":"picture","in":"window"}"#), Some(1008));
 }
+
+#[test]
+fn an_agent_of_the_persons_own_that_is_at_work_is_not_said_to_have_stopped() {
+    let of = |said: Value| app_server::agent::standing(&said);
+    assert_eq!(of(json!({ "connected": 9, "working": null, "last_connected": 4 })), ("listening", Some(9)));
+    assert_eq!(of(json!({ "connected": null, "working": 7, "last_connected": 8 })), ("working", Some(8)));
+    assert_eq!(
+        of(json!({ "connected": null, "working": null, "last_connected": 3, "last_worked": 5 })),
+        ("away", Some(5))
+    );
+    assert_eq!(of(json!({})), ("away", None));
+}

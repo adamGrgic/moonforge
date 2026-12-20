@@ -7,6 +7,7 @@ import { panel as controls } from '../../../moonglass/src/core/immediate.ts';
 import { propertyGrid } from '../../../moonglass/src/core/props.ts';
 import { CodeView, ColourField, Field, FigureTable, ImmediateView, PropertyView, TransportBar, useHeard } from '../../../moonglass/src/preact/index.ts';
 import type { Bench } from '../bench.ts';
+import { Big } from '../big.tsx';
 import { Pointed } from '../panels.tsx';
 import type { Command, Param } from './recipe.ts';
 import { byHand, drawnAs, given, saying } from './recipe.ts';
@@ -62,7 +63,8 @@ export function EnginePicture({ bench }: { bench: Bench }) {
     if (values && step) bench.write(recipe.id, saying(bench.codeOf(recipe.id), step.line, values));
   };
   return (
-    <div class="mf-canvas">
+    <Big said={how ? SAYS[how] : `${now.width} × ${now.height}`}>
+      <div class="mf-canvas">
       <div
         class="mf-sheet"
         data-hand={how ?? undefined}
@@ -94,8 +96,8 @@ export function EnginePicture({ bench }: { bench: Bench }) {
           </svg>
         )}
       </div>
-      <p class="mf-hint">{how ? SAYS[how] : `${now.width} × ${now.height}`}</p>
-    </div>
+      </div>
+    </Big>
   );
 }
 
