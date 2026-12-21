@@ -1,0 +1,91 @@
+// Tidy names: the renames that would put a person's names into the convention (src/names.ts), each to be accepted or left. Nothing is
+// renamed by itself: what is not accepted stays as it was typed. It is offered once, where there is something to offer. Pure but for
+// the places and trees it is handed.
+
+import type { Kept } from '../../moonglass/src/core/kept.ts';
+import { faultsOf, nextIn, seriesOf, tidied } from './names.ts';
+import type { Part, Places } from './places.ts';
+import type { Component, Tree } from './tree.ts';
+import { isOwn } from './tree.ts';
+
+/** What a rename is of: a workspace, a project or a part by its id, or a component of a part. */
+export type Named = { kind: 'workspace' | 'project' | 'part'; id: string } | { kind: 'component'; part: string; id: string };
+export interface Rename {
+  /** Its own, among the others. */
+  key: string;
+  of: Named;
+  /** Where it stands, from its workspace. */
+  where: string;
+  was: string;
+  now: string;
+}
+
+/** Whether something of a part is a lesson of its series: one of its own, or a folder that holds a lesson or came with a lab. */
+export const isLessonLike = (tree: Tree, one: Component): boolean =>
+  isOwn(one) || (one.kind === 'folder' && (one.lab !== undefined || tree.children(one.id).some((each) => each.kind === 'lesson' && !isOwn(each))));
+/** The lessons that stand in one place of a part, at its top or in a folder, in their order. */
+export const lessonsAt = (tree: Tree, into: string | null): Component[] => tree.children(into).filter((one) => isLessonLike(tree, one));
+
+/** What the name of a lesson the agent made is, put at the end of the lessons where it goes. */
+export const lessonNamed = (tree: Tree, into: string | null, title: string): string => nextIn(title, lessonsAt(tree, into).map((one) => one.name));
+
+/** Renames of one group of things side by side: none that would give two of them one name. */
+function among(all: readonly { of: Named; name: string; now: string }[], where: string): Rename[] {
+  const taken = (one: (typeof all)[number]) => all.some((each) => each !== one && each.now.toLowerCase() === one.now.toLowerCase());
+  return all.filter((one) => one.now !== one.name && !taken(one)).map((one) => ({ key: `${one.of.kind}:${'part' in one.of ? `${one.of.part}:` : ''}${one.of.id}`, of: one.of, where, was: one.name, now: one.now }));
+}
+
+/** Every rename the convention would make of what there is, in the order it stands. */
+export function tidyNames(places: Places, treeOf: (part: Part) => Tree): Rename[] {
+  const all: Rename[] = [];
+  all.push(...among(places.workspaces.map((one) => ({ of: { kind: 'workspace' as const, id: one.id }, name: one.name, now: tidied(one.name) })), ''));
+  for (const space of places.workspaces) {
+    all.push(...among(space.projects.map((one) => ({ of: { kind: 'project' as const, id: one.id }, name: one.name, now: tidied(one.name) })), tidied(space.name)));
+    for (const project of space.projects) {
+      const parts = seriesOf(project.parts.map((one) => one.name));
+      const at = `${tidied(space.name)} › ${tidied(project.name)}`;
+      all.push(...among(project.parts.map((one, n) => ({ of: { kind: 'part' as const, id: one.id }, name: one.name, now: parts[n]! })), at));
+      for (const [n, part] of project.parts.entries()) {
+        const tree = treeOf(part);
+        const level = (into: string | null, where: string) => {
+          const here = tree.children(into);
+          const lessons = here.filter((one) => isLessonLike(tree, one));
+          const series = seriesOf(lessons.map((one) => one.name));
+          const now = (one: Component) => (lessons.includes(one) ? series[lessons.indexOf(one)]! : tidied(one.name));
+          all.push(...among(here.filter((one) => one.kind === 'folder' || isOwn(one)).map((one) => ({ of: { kind: 'component' as const, part: part.id, id: one.id }, name: one.name, now: now(one) })), where));
+          for (const folder of here.filter((one) => one.kind === 'folder')) level(folder.id, `${where} › ${now(folder)}`);
+        };
+        level(null, `${at} › ${parts[n]!}`);
+      }
+    }
+  }
+  return all;
+}
+
+/** Makes the renames chosen, and answers what puts them back. */
+export function applyTidy(places: Places, treeOf: (part: Part) => Tree, chosen: readonly Rename[]): () => void {
+  const name = (renames: readonly Rename[], as: 'now' | 'was') => {
+    for (const { of, [as]: to } of renames) {
+      if (of.kind === 'component') {
+        const part = places.partOf(of.part);
+        if (part) treeOf(part).rename(of.id, to);
+      } else if (of.kind === 'workspace') places.renameWorkspace(to, of.id);
+      else if (of.kind === 'project') places.renameProject(to, of.id);
+      else places.renamePart(to, of.id);
+    }
+  };
+  name(chosen, 'now');
+  return () => name(chosen, 'was');
+}
+
+/** Said once it was offered, so that it is offered once. */
+const OFFERED = 'moonforge.names.offered';
+/** Whether to offer it now: never before, and with something to offer. It is then said to have been. */
+export function offerOnce(kept: Kept, renames: readonly Rename[]): boolean {
+  if (kept.read(OFFERED) || !renames.length) return false;
+  kept.write(OFFERED, '1');
+  return true;
+}
+
+/** Why one is offered, in a few words: the first thing wrong with its name, or its place in a series. */
+export const whyOf = ({ was, now }: Rename): string => faultsOf(was)[0] ?? (now.replace(/^\d+ · /, '') === was.replace(/^\d+ · /, '') ? 'is numbered by its place among the others' : 'is put into the convention');

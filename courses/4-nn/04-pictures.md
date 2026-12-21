@@ -1,4 +1,4 @@
-workspace: nn | Neural Networks
+workspace: nn | Neural networks
 project: nn4 | 4 · Seeing
 
 # A small window

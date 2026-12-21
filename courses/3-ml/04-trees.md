@@ -1,4 +1,4 @@
-workspace: ml | Machine Learning
+workspace: ml | Machine learning
 project: ml4 | 4 · Trees and crowds
 
 # Twenty questions

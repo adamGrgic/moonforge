@@ -19,7 +19,7 @@ const lesson = (id: string, title: string, start: string, says: string, check?: 
 
 /** 1 · What a GPU is. */
 export const GPU_1: readonly ShaderLab[] = [
-  lesson('one', '01 · One small program, a million dots', `// This runs once for every dot of the picture.
+  lesson('one', '1 · One small program, a million dots', `// This runs once for every dot of the picture.
 vec3 colour(vec2 p) {
   return vec3(0.1, 0.3, 0.8);   // red, green and blue, from 0 to 1
 }`, `The processor of your computer is a few very quick workers. A graphics card is **thousands of slower ones**, who all do the same thing at the same time.
@@ -38,7 +38,7 @@ It gives back one colour: how much red, green and blue light.
       if (b > 0.4) return no('There is blue in it still. That is the third number.');
       return no(`The middle has ${r.toFixed(1)} red and ${g.toFixed(1)} green. Yellow takes much of both.`);
     }),
-  lesson('place', '02 · Each one knows its place', `vec3 colour(vec2 p) {
+  lesson('place', '2 · Each one knows its place', `vec3 colour(vec2 p) {
   // p.x is -1 at the left, 0 in the middle and 1 at the right.
   float across = p.x * 0.5 + 0.5;       // now 0 to 1
   return vec3(across);                  // the same for all three lights
@@ -57,7 +57,7 @@ It gives back one colour: how much red, green and blue light.
       if (Math.abs(right - left) > 0.3) return no('It still changes from left to right. Which part of p says how far up a dot is?');
       return no('Top and bottom are much the same yet.');
     }),
-  lesson('if', '03 · One question, two answers', `vec3 colour(vec2 p) {
+  lesson('if', '3 · One question, two answers', `vec3 colour(vec2 p) {
   vec3 dark = vec3(0.05, 0.07, 0.15);
   vec3 bright = vec3(1.0, 0.7, 0.3);
 
@@ -79,7 +79,7 @@ Here each dot asks whether it is right of the middle. Half of them say yes.
       if (on(a) && on(b)) return no('Too much is lit. With || one true answer is enough; with && it takes both.');
       return no('The top right is not lit. Right is where p.x is above 0, and top is where p.y is.');
     }),
-  lesson('circle', '04 · A circle that nobody draws', `vec3 colour(vec2 p) {
+  lesson('circle', '4 · A circle that nobody draws', `vec3 colour(vec2 p) {
   float far = length(p);        // how far this dot is from the middle
 
   if (far < 0.5) return vec3(1.0, 0.75, 0.3);
@@ -99,7 +99,7 @@ So a dot need not know anything of circles. It measures how far it is from the m
       if (out > 0.4) return no('It is lit outside the ring. It has to be nearer than 0.6 too.');
       return no('There is no light at 0.5 from the middle, where the ring should be.');
     }),
-  lesson('edge', '05 · Soft edges', `vec3 colour(vec2 p) {
+  lesson('edge', '5 · Soft edges', `vec3 colour(vec2 p) {
   float far = length(p);
 
   // step gives 1 where far is below 0.5, and 0 everywhere else.
@@ -127,7 +127,7 @@ The way out is to let an answer be **between yes and no**.
       if (part <= 0.1) return no('The edge is sharp still. Use smoothstep, with two numbers that are well apart.');
       return no(out >= 0.15 ? 'There is light left outside 0.8.' : 'The middle is not full. The first number is where it begins to fade.');
     }),
-  lesson('time', '06 · Sixty pictures a second', `vec3 colour(vec2 p) {
+  lesson('time', '6 · Sixty pictures a second', `vec3 colour(vec2 p) {
   // time is how many seconds have gone by.
   vec2 ball = vec2(0.6 * cos(time), 0.0);
 
@@ -149,7 +149,7 @@ Count what that takes. A full screen is 1920 × 1080 dots. At sixty pictures a s
 
 /** 2 · Thinking in parallel. */
 export const GPU_2: readonly ShaderLab[] = [
-  lesson('repeat', '01 · Many, for the price of one', `vec3 colour(vec2 p) {
+  lesson('repeat', '1 · Many, for the price of one', `vec3 colour(vec2 p) {
   // fract keeps only what is after the point: 1.7 becomes 0.7.
   vec2 cell = fract(p * 2.0) - 0.5;     // each cell has a middle of its own
 
@@ -177,7 +177,7 @@ export const GPU_2: readonly ShaderLab[] = [
       if (most === 10) return yes('Ten across, and as many rows as there is room for. No dot drew more than one.');
       return no(`There are ${most} in a row. The picture is 2 wide, so a number n in p * n gives 2 times n of them.`);
     }),
-  lesson('chance', '02 · Chance without a memory', `// Scrambles two numbers into one between 0 and 1.
+  lesson('chance', '2 · Chance without a memory', `// Scrambles two numbers into one between 0 and 1.
 float chance(vec2 cell) {
   return fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
 }
@@ -205,7 +205,7 @@ It looks like luck and is not. The same cell gives the same number, every time a
       if (part > 0.12 && part < 0.42) return yes(`${Math.round(part * 100)} in a hundred are white. Nobody handed out the luck, and all the dots of a cell agree.`);
       return no(`${Math.round(part * 100)} in a hundred are white. One in four has a number above 0.75.`);
     }),
-  lesson('loop', '03 · A loop in every dot', `vec3 colour(vec2 p) {
+  lesson('loop', '3 · A loop in every dot', `vec3 colour(vec2 p) {
   const int MOST = 12;
 
   vec2 c = p * 1.3 - vec2(0.6, 0.0);
@@ -226,7 +226,7 @@ It is the Mandelbrot set, from three lines of sums.
 - The workers of a card go **in step, in groups**. One that is done early waits for the slowest of its group. So the edge of the shape costs the most.
 
 > **Try it.** Set \`MOST\` to 200. What becomes sharper, and what stays as it was?`),
-  lesson('noise', '04 · Clouds', `float chance(vec2 cell) {
+  lesson('noise', '4 · Clouds', `float chance(vec2 cell) {
   return fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
 }
 
@@ -250,7 +250,7 @@ So give luck only to the corners of each cell. A dot asks all four corners, and 
 - Four dots side by side ask much the same corners, and each works them out for itself. On a card that is often quicker than sharing.
 
 > **Try it.** Add a second noise at twice the size, \`p * 8.0\`, half as strong. Then a third, at \`p * 16.0\`. When does it look like a cloud?`),
-  lesson('distance', '05 · Shapes are distances', `float disc(vec2 p, float r) {
+  lesson('distance', '5 · Shapes are distances', `float disc(vec2 p, float r) {
   return length(p) - r;                 // below 0 inside, above 0 outside
 }
 float box(vec2 p, float r) {
@@ -285,7 +285,7 @@ Whole worlds are made so, and letters on a map stay sharp by it at any size.
       if (!on(disc) && on(box)) return no('That is the box with the disc cut out. Turn the other one round.');
       return no('There is little left of it. It should be in the disc, and not in the box.');
     }),
-  lesson('neighbour', '06 · No dot can see another', `float height(vec2 p) {
+  lesson('neighbour', '6 · No dot can see another', `float height(vec2 p) {
   return sin(p.x * 7.0) * sin(p.y * 7.0);
 }
 
@@ -305,7 +305,7 @@ So it works out the neighbour's height itself. Each height is then made twice, a
 That is the second habit: on a graphics card, **doing a thing again is often cheaper than waiting for it**.
 
 > **Try it.** The light comes from the left. Let it come from above. Which neighbour does a dot need now?`),
-  lesson('ray', '07 · Into the picture', `float world(vec3 at) {
+  lesson('ray', '7 · Into the picture', `float world(vec3 at) {
   float ball = length(at - vec3(0.0, 0.0, 3.0)) - 1.0;
   float floor_ = at.y + 1.0;
   return min(ball, floor_);             // how far to whatever is nearest

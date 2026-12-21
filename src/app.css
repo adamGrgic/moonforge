@@ -1756,3 +1756,57 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
   min-width: 40px;
   width: 60px;
 }
+
+/* Tidy names: a line for each rename, its box at its left, what it was and what it becomes, and why under them. */
+.mf-tidy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  list-style: none;
+  margin: 0;
+  max-height: 50vh;
+  overflow: auto;
+  padding: 0;
+}
+
+.mf-tidy label {
+  border-radius: 2px;
+  column-gap: 10px;
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  padding: 5px 6px;
+}
+
+.mf-tidy label:hover {
+  background: color-mix(in srgb, var(--mg-text) 6%, transparent);
+}
+
+.mf-tidy input {
+  grid-row: span 2;
+  margin: 2px 0 0;
+}
+
+.mf-tidy-names {
+  color: var(--mg-text);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mf-tidy-was {
+  color: var(--mg-dim);
+}
+
+.mf-tidy-to {
+  color: var(--mg-faint);
+}
+
+.mf-tidy-why {
+  color: var(--mg-faint);
+  font-size: calc(var(--mg-size) * 0.9);
+}
+
+.mf-tidy-gap {
+  flex: 1;
+}

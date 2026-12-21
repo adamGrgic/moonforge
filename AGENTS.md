@@ -22,6 +22,23 @@ Read [README.md](README.md) for what it is, [docs/plan.md](docs/plan.md) for the
 - **A lab that runs on the real machine asks first.** One that runs in the browser reaches nothing else.
 - **Nothing is downloaded or installed without the word of whoever runs it.**
 
+## Names in a workspace's tree
+
+One convention for every name a person sees in the Projects tree: of a workspace, a project, a part, a folder and a lesson
+([0015](docs/decisions/0015-names-follow-one-convention.md), `src/names.ts`).
+
+- **Plain words in sentence case**: a capital at the start and for names alone, never joined or in code style ("Beginner lessons",
+  not "BeginnerLessons" or "beginner_lessons").
+- **Numbered `N · Title`**, from 1, with no zero before it ("1 · What things cost", not "01 · " or "00 · "). The parts of a project
+  and the lessons of a part or a folder are a series: each is numbered by its place in it, or none of them is.
+- **No state in a name** ("revised", "new", "draft"): what changed goes in the lesson's history or a note.
+- **A lab among lessons is numbered in their series**, or kept in a part of its own.
+
+What ships is held to it by `node scripts/courses.mjs check courses/*` and by the tests of the app's own lessons. A course's lessons
+are numbered as the courses are packed, so a lesson's `# ` title has no number of its own. The agent's acts put every name it gives
+into the convention, and say where they changed one. A person's own names are never changed by themselves: Tidy names, in the Project
+menu and offered once by itself, lists each rename to be chosen or left, and what they type is kept as typed.
+
 ## How it is written
 
 - Tests are the specification. A test's name is a sentence that says what is true.

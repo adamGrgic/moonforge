@@ -1,4 +1,4 @@
-workspace: history | A History of Mathematics
+workspace: history | A history of mathematics
 project: hist6 | 6 · Infinity, and what cannot be done
 
 # Cantor's diagonal

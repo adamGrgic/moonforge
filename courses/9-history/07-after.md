@@ -1,4 +1,4 @@
-workspace: history | A History of Mathematics
+workspace: history | A history of mathematics
 project: hist7 | 7 · After
 
 # Topology: what stays when shapes bend

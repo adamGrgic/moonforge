@@ -1,4 +1,4 @@
-workspace: systems | System Design
+workspace: systems | System design
 project: sd4 | 4 · When things fail
 
 # Try again, but gently

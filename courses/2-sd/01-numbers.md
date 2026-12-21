@@ -1,4 +1,4 @@
-workspace: systems | System Design
+workspace: systems | System design
 project: sd1 | 1 · Numbers first
 
 # How long things take

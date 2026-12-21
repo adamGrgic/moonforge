@@ -1,4 +1,4 @@
-workspace: dsa | Data Structures and Algorithms
+workspace: dsa | Data structures and algorithms
 project: dsa6 | 6 · Trees and heaps
 
 # A tree, and how to think of it

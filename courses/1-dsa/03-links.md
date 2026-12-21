@@ -1,4 +1,4 @@
-workspace: dsa | Data Structures and Algorithms
+workspace: dsa | Data structures and algorithms
 project: dsa3 | 3 · Links, stacks and queues
 
 # A chain

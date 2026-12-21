@@ -1,4 +1,4 @@
-workspace: history | A History of Mathematics
+workspace: history | A history of mathematics
 project: hist3 | 3 · Zero and algebra
 
 # Zero, and the digits we write

@@ -68,7 +68,7 @@ const register = (end: Machine, name: string) => end.registers[(REGISTERS as rea
 const loop: AssemblyLab = {
   kind: 'assembly',
   id: 'loop',
-  title: 'Add up with a loop',
+  title: '1 · Add up with a loop',
   uses: { t0: 'how many are left', t1: 'the sum so far' },
   watch: 't1',
   start: `li   t0, 5         # how many are left
@@ -99,7 +99,7 @@ This program adds 5 + 4 + 3 + 2 + 1.
 const list: AssemblyLab = {
   kind: 'assembly',
   id: 'list',
-  title: 'A list in memory',
+  title: '2 · A list in memory',
   uses: { t0: 'where in the list it is', t1: 'how many are left', t2: 'the sum so far', t3: 'the number just read' },
   watch: 't2',
   start: `.data
@@ -139,7 +139,7 @@ Step through it and watch \`t0\` move along the memory.
 const dots: ShaderLab & { check: NonNullable<ShaderLab['check']> } = {
   kind: 'shader',
   id: 'dots',
-  title: 'A picture from a few lines',
+  title: '3 · A picture from a few lines',
   start: `// Runs once for every dot of the picture, all at once.
 // p is where the dot is: (0, 0) is the middle.
 vec3 colour(vec2 p) {

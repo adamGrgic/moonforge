@@ -1,4 +1,4 @@
-workspace: nn | Neural Networks
+workspace: nn | Neural networks
 project: nn2 | 2 · How it learns
 
 # Gears

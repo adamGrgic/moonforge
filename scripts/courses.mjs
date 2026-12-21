@@ -1,15 +1,16 @@
 // courses.mjs pack <index.json> <folder…> [--apart <folder…>]
 //                                             makes the courses in these folders into the one file the app reads: those after --apart
 //                                             (the packages beside the app) are each a workspace of its own, and the others in Learning
-// courses.mjs check <folder…> [--only words]  runs every lesson: as it begins it must run and not be right, and its answer must be right
+// courses.mjs check <folder…> [--only words]  holds every name to the convention (src/names.ts), and runs every lesson: as it begins it
+//                                             must run and not be right, and its answer must be right
 //
 // A course is a folder of Markdown files, each a part of it:
 //
-//   workspace: dsa | Data Structures and Algorithms
+//   workspace: dsa | Data structures and algorithms
 //   project: dsa1 | 1 · What things cost
 //   in: road | Road to a job                        the workspace it is in, where that is not the one --apart or Learning gives
 //
-//   # The title of a lesson
+//   # The title of a lesson                     in words, with no number: it is numbered "1 · The title of a lesson" in its part
 //   Its words, at most 150, and last "> **Try it.**" with one thing to do.
 //   ```python start pairs.py       the program it begins with, and the name of its file
 //   ```python tests                put after it to look at the answer: check('what it says', lambda: f(1), 2)
@@ -24,6 +25,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
+import { faultsOf, numberOf, seriesFaults } from '../src/names.ts';
 
 const OWN = /^(?:(\S+)[ \t]+(start|tests|answer)(?:[ \t]+(\S+))?|(expect|done))$/;
 
@@ -61,8 +63,8 @@ export function partOf(text, named) {
       const own = OWN.exec(fence[2].trim());
       block = { ends: fence[1], head: line, lines: [], way: own ? (own[2] ?? own[4]) : 'words', lang: own?.[1], file: own?.[3] };
     } else if (line.startsWith('# ')) {
-      const at = String(lessons.length + 1).padStart(2, '0');
-      lessons.push((now = { title: `${at} · ${line.slice(2).trim()}`, lesson: '' }));
+      const heading = line.slice(2).trim();
+      lessons.push((now = { title: `${lessons.length + 1} · ${heading}`, heading, lesson: '' }));
     } else if (now) now.lesson += `${line}\n`;
   }
   if (block) wrong('a block that does not end');
@@ -71,7 +73,35 @@ export function partOf(text, named) {
     one.id = `${project}-${one.file.replace(/\.[a-z]+$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`.slice(0, 38);
     one.lesson = one.lesson.replace(/\n{3,}/g, '\n\n').trim();
   }
-  return { workspace: { id: workspace, name: workspaceName.trim() }, part: { id: project, name: projectName.trim(), lessons }, ...(own ? { in: { id: own[1], name: own[2].trim() } } : {}) };
+  return { file: named, workspace: { id: workspace, name: workspaceName.trim() }, part: { id: project, name: projectName.trim(), lessons }, ...(own ? { in: { id: own[1], name: own[2].trim() } } : {}) };
+}
+
+/** Every name of these parts that breaks the convention, each said with the file it is in. A course's parts are numbered from 1, or from
+ *  after the parts the app gives it itself (`given`, by the course's id); its lessons are numbered by their place, so a title has none. */
+export function namesWrong(parts, given = {}) {
+  const wrong = [];
+  const said = (file, name, says) => wrong.push(`${file}: "${name}" ${says}`);
+  const seen = new Set();
+  for (const { file, workspace, part, in: space } of parts) {
+    for (const one of [workspace, ...(space ? [space] : [])]) {
+      if (seen.has(`${one.id}|${one.name}`)) continue;
+      seen.add(`${one.id}|${one.name}`);
+      for (const says of faultsOf(one.name)) said(file, one.name, says);
+    }
+    for (const says of faultsOf(part.name)) said(file, part.name, says);
+    if (!numberOf(part.name)) said(file, part.name, 'has no number: the parts of a course are numbered, "1 · Title"');
+    for (const { heading } of part.lessons) {
+      for (const says of faultsOf(heading)) said(file, heading, says);
+      if (numberOf(heading)) said(file, heading, 'has a number of its own: a lesson is numbered by its place in its part, so its title has none');
+    }
+  }
+  const courses = [...new Set(parts.map(({ workspace }) => workspace.id))];
+  for (const course of courses) {
+    const of = parts.filter(({ workspace }) => workspace.id === course);
+    const files = new Map(of.map(({ part, file }) => [part.name, file]));
+    for (const { name, says } of seriesFaults(of.map(({ part }) => part.name), (given[course]?.length ?? 0) + 1)) said(files.get(name), name, says);
+  }
+  return wrong;
 }
 
 /** Numbers in names count as numbers: 2-sd comes before 10-cuda. */
@@ -145,11 +175,12 @@ async function ran(file, code) {
 
 async function check(parts, only) {
   const { answerOf, joined, readOutput, ...more } = await import('../src/program.ts');
+  const { GIVEN } = await import('../src/places.ts');
   stoodIn = more.stoodIn;
   for (const [ending, { language }] of Object.entries(stands)) if (language) more.speak(ending, language);
   packed(parts);
   const all = parts.flatMap(({ part }) => part.lessons).filter((one) => !only || one.id.includes(only));
-  const wrong = [];
+  const wrong = only ? [] : namesWrong(parts, GIVEN);
   let [unrun, slowest, waiting] = [0, [0, ''], 0];
   const next = async () => {
     while (waiting < all.length) {

@@ -1,4 +1,4 @@
-workspace: nn | Neural Networks
+workspace: nn | Neural networks
 project: nn1 | 1 · A neuron, and a few more
 
 # One neuron

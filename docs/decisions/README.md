@@ -16,3 +16,4 @@
 | [0012](0012-a-workspace-holds-projects-and-a-project-its-parts.md) | A workspace holds projects, and a project its parts | accepted | 2026-12-20 |
 | [0013](0013-moonforge-is-called-pluto.md) | Moonforge is called Pluto, and its id stays | accepted | 2026-12-21 |
 | [0014](0014-it-comes-with-learning-and-packages-are-workspaces.md) | It comes with Learning, and a package beside it is a workspace of its own | accepted | 2026-12-21 |
+| [0015](0015-names-follow-one-convention.md) | Names in a workspace's tree follow one convention | accepted | 2026-12-21 |

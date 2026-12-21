@@ -18,8 +18,12 @@ export interface Act {
   /** What it takes, as it is written after the name: `to=9`. */
   takes: string;
   says: string;
-  /** Does it: nothing, or a sentence where it cannot be done. */
-  run: (given: Readonly<Record<string, unknown>>) => string | void;
+  /** Does it: nothing, a sentence where it cannot be done, or what it did that the agent did not ask for, said as it is done. */
+  run: (given: Readonly<Record<string, unknown>>) => string | void | Done;
+}
+/** Done, with something to say of it: a name put into the app's convention, say. */
+export interface Done {
+  done: string;
 }
 
 export interface AskedApp {
@@ -415,13 +419,13 @@ export class Helper {
       return;
     }
     const act = this.app.acts.find((one) => one.name === data.act);
-    let wrong: string | void;
+    let wrong: string | void | Done;
     try {
       wrong = act ? act.run(data) : `There is nothing here called ${String(data.act)}. There are ${this.app.acts.map((one) => one.name).join(', ')}.`;
     } catch (error) {
       wrong = (error as Error).message;
     }
-    this.outcome = wrong ? `Not done: ${wrong}` : `Done: ${String(data.act)}.`;
+    this.outcome = typeof wrong === 'object' ? `Done: ${String(data.act)}. ${wrong.done}` : wrong ? `Not done: ${wrong}` : `Done: ${String(data.act)}.`;
     this.look();
   }
 }

@@ -1,4 +1,4 @@
-workspace: linalg | Linear Algebra
+workspace: linalg | Linear algebra
 project: la1 | 1 · Vectors
 
 # Arrows that are lists

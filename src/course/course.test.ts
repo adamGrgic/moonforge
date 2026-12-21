@@ -18,7 +18,7 @@ test('a lesson is short, ends with one thing to try, and is numbered in its part
     const words = one.lesson.replace(/[`*>#]/g, ' ').split(/\s+/).filter(Boolean).length;
     assert.ok(words <= 150, `${one.id}: ${words} words`);
     assert.match(one.lesson, /\n\n> \*\*Try it\.\*\* [^\n]+$/, one.id);
-    assert.ok(one.title.startsWith(`${String(at + 1).padStart(2, '0')} · `), one.title);
+    assert.ok(one.title.startsWith(`${at + 1} · `), one.title);
     assert.doesNotMatch(one.lesson + one.start, /—|\t/, one.id);
   });
 });

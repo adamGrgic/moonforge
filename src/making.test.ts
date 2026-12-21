@@ -59,13 +59,13 @@ test('a folder is added empty at the top of a part, or in a folder of it, also o
 test('what cannot be made is said in one sentence, and nothing is made', () => {
   const { places, act } = made();
   const before = JSON.stringify(places.workspaces);
-  assert.equal(act('project', { name: 'assembly' }), 'There is one called assembly already.');
+  assert.equal(act('project', { name: 'assembly' }), 'There is one called Assembly already.', 'its name is put into the convention before it is looked for');
   assert.equal(act('project', { name: '  ' }), 'The project needs a name: name="…".');
   assert.equal(act('part', { project: 'nowhere', name: 'x' }), 'There is no project with the id nowhere in this workspace.');
   assert.equal(act('part', { project: places.project.id, name: 'First steps' }), 'There is one called First steps already.');
   assert.equal(act('folder', { part: 'nowhere', name: 'x' }), 'There is no part with the id nowhere in this workspace.');
   assert.equal(act('folder', { part: places.part.id, name: 'x', in: 'loop' }), 'There is no folder with the id loop in First steps.');
-  assert.equal(act('folder', { part: places.part.id, name: 'Add up with a loop' }), 'There is one called Add up with a loop here already.');
+  assert.equal(act('folder', { part: places.part.id, name: '1 · Add up with a loop' }), 'There is one called 1 · Add up with a loop here already.');
   assert.equal(JSON.stringify(places.workspaces), before);
 });
 
@@ -115,4 +115,28 @@ test('the agent is told each act that makes, how a lesson names its place, that 
   assert.match(said, /<!-- in part=ID -->/);
   assert.match(said, /nothing here runs \(Lean, say\) is words to read[\s\S]*nothing runs it/);
   assert.match(said, /You only add\. Never rename, move or remove anything of theirs/);
+});
+
+test('each name the agent gives is put into the convention before it is written, and it is told where one was changed', () => {
+  const { places, act, treeOf } = made();
+  const said = act('project', { name: 'BeginnerLessons', part: '00 · Why assembly exists (revised)' }) as { done: string };
+  const beginner = places.projects.at(-1)!;
+  assert.deepEqual([beginner.name, beginner.parts.map((one) => one.name)], ['Beginner lessons', ['1 · Why assembly exists']]);
+  assert.equal(said.done, '"BeginnerLessons" is called "Beginner lessons", and "00 · Why assembly exists (revised)" is called "1 · Why assembly exists", as names are written here: plain words in sentence case, numbered "1 · Title", with nothing of what state it is in.');
+  assert.deepEqual(act('part', { project: beginner.id, name: '08 · Build a running score' }), { done: '"08 · Build a running score" is called "2 · Build a running score", as names are written here: plain words in sentence case, numbered "1 · Title", with nothing of what state it is in.' }, 'a part is numbered by its place among the others');
+  assert.equal(act('part', { project: beginner.id, name: 'Loops' }) && places.projects.at(-1)!.parts.at(-1)!.name, '3 · Loops', 'numbered where the others are');
+  assert.equal(act('part', { project: beginner.id, name: '4 · Memory' }), undefined, 'a name as it should be is made and nothing more is said');
+  act('folder', { part: beginner.parts[0]!.id, name: 'extra_exercises' });
+  assert.ok(treeOf(beginner.parts[0]!).all.some((one) => one.name === 'Extra exercises'));
+});
+
+test('a lesson the agent made is numbered by its place at the end of the lessons where it goes', async () => {
+  const { lessonNamed } = await import('./tidy.ts');
+  const { places, act, treeOf, bench } = made();
+  act('project', { name: 'Lean' });
+  const empty = treeOf(places.projects.at(-1)!.parts[0]!);
+  assert.equal(lessonNamed(empty, null, '00 · Why assembly exists (revised)'), '1 · Why assembly exists');
+  assert.equal(lessonNamed(empty, null, 'Why assembly exists'), 'Why assembly exists', 'where nothing is numbered, it is not either');
+  assert.equal(lessonNamed(bench.tree, null, '00 · Why assembly exists (revised)'), '4 · Why assembly exists', 'after the three labs of the first steps');
+  assert.equal(lessonNamed(bench.tree, null, 'Why assembly exists'), '4 · Why assembly exists');
 });

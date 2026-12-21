@@ -1,4 +1,4 @@
-workspace: systems | System Design
+workspace: systems | System design
 project: sd2 | 2 · From one machine to many
 
 # Who takes the next one?

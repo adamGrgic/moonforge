@@ -1,4 +1,4 @@
-workspace: linalg | Linear Algebra
+workspace: linalg | Linear algebra
 project: la5 | 5 · Where it is used
 
 # The best line through points

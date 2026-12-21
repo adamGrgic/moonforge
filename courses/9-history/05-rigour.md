@@ -1,4 +1,4 @@
-workspace: history | A History of Mathematics
+workspace: history | A history of mathematics
 project: hist5 | 5 · Rigour and new worlds
 
 # What a limit is

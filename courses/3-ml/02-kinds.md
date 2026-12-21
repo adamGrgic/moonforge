@@ -1,4 +1,4 @@
-workspace: ml | Machine Learning
+workspace: ml | Machine learning
 project: ml2 | 2 · Which kind is it?
 
 # Ask the neighbours

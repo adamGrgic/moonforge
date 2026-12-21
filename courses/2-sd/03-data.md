@@ -1,4 +1,4 @@
-workspace: systems | System Design
+workspace: systems | System design
 project: sd3 | 3 · Where the data lives
 
 # The book and its index

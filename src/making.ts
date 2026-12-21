@@ -1,8 +1,10 @@
 // What an agent beside the person may make of the workspace that is open: a project, a part of one, a folder of a part, each empty
 // and by name, and what it is told of them. It only adds: nothing it does renames, moves or removes what is there, and nothing it
-// makes is opened or unfolded. Pure but for the places and trees it is handed.
+// makes is opened or unfolded. Each name is put into the convention (src/names.ts) before it is written, and the agent is told where
+// it was changed. Pure but for the places and trees it is handed.
 
-import type { Act } from './ask/helper.ts';
+import type { Act, Done } from './ask/helper.ts';
+import { nextIn, tidied } from './names.ts';
 import type { Part, Places } from './places.ts';
 import type { Tree } from './tree.ts';
 
@@ -16,12 +18,18 @@ export interface Making {
 
 /** The longest name it may give. */
 const LONGEST = 60;
-/** A name it was given, or why it cannot be one, in a sentence. */
-const named = (given: unknown, what: string): string | { why: string } => {
-  const name = typeof given === 'string' || typeof given === 'number' ? String(given).trim() : '';
+/** A name it was given, put into the convention by `put`, or why it cannot be one, in a sentence. */
+const named = (given: unknown, what: string, put: (name: string) => string = tidied): string | { why: string } => {
+  const name = typeof given === 'string' || typeof given === 'number' ? put(String(given).trim()) : '';
   if (!name) return { why: `The ${what} needs a name: name="…".` };
   if (name.length > LONGEST) return { why: `A name is at most ${LONGEST} letters long.` };
   return name;
+};
+/** What is said of the names it gave that were changed, where any was. */
+const renamed = (pairs: readonly [unknown, string][]): Done | void => {
+  const changed = pairs.filter(([given, name]) => String(given).trim() !== name);
+  if (!changed.length) return;
+  return { done: `${changed.map(([given, name]) => `"${String(given).trim()}" is called "${name}"`).join(', and ')}, as names are written here: plain words in sentence case, numbered "1 · Title", with nothing of what state it is in.` };
 };
 
 /** The projects of the workspace that is open, each with its parts and the folders of each, with the ids they are named by. */
@@ -45,11 +53,12 @@ export const makesOn = ({ places, treeOf, made }: Making): Act[] => [
     run: ({ name, part }) => {
       const project = named(name, 'project');
       if (typeof project !== 'string') return project.why;
-      const first = part === undefined ? 'Part 1' : named(part, 'part');
+      const first = part === undefined ? 'Part 1' : named(part, 'part', (one) => nextIn(one, []));
       if (typeof first !== 'string') return first.why;
       const why = places.refuses(project, places.projects);
       if (why) return why;
       places.addProject(project, { go: false, part: first });
+      return renamed([[name, project], ...(part === undefined ? [] : [[part, first] as [unknown, string]])]);
     },
   },
   {
@@ -59,11 +68,13 @@ export const makesOn = ({ places, treeOf, made }: Making): Act[] => [
     run: ({ project, name }) => {
       const to = places.projects.find((one) => one.id === String(project));
       if (!to) return `There is no project with the id ${String(project)} in this workspace.`;
-      const part = named(name, 'part');
+      // A part is one of a series: numbered where the others are, by its place at their end.
+      const part = named(name, 'part', (one) => nextIn(one, to.parts.map((each) => each.name)));
       if (typeof part !== 'string') return part.why;
       const why = places.refuses(part, to.parts);
       if (why) return why;
       places.addPart(part, to.id, false);
+      return renamed([[name, part]]);
     },
   },
   {
@@ -82,6 +93,7 @@ export const makesOn = ({ places, treeOf, made }: Making): Act[] => [
       if (why) return why;
       tree.add('folder', folder, into);
       made();
+      return renamed([[name, folder]]);
     },
   },
 ];

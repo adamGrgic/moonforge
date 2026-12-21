@@ -11,20 +11,21 @@ A fresh install opens on one workspace, **Learning**, with these courses in it:
 
 - **Assembly**: a simulated processor, stepped forward and back one instruction at a time.
 - **GPUs**: what a graphics card is, thinking in parallel, and computing on your own card in the browser.
-- **Data Structures and Algorithms**, from what things cost to dynamic programming.
-- **System Design**: numbers first, from one machine to many, where the data lives, failures and whole designs.
-- **Machine Learning**: learning from examples, trees and crowds, and learning without a teacher.
-- **Neural Networks**: a neuron, how it learns, seeing, and memory.
-- **Language Models**: what comes next, inside a transformer, and running one fast.
-- **Reinforcement Learning**: learning by trying.
+- **Data structures and algorithms**, from what things cost to dynamic programming.
+- **System design**: numbers first, from one machine to many, where the data lives, failures and whole designs.
+- **Machine learning**: learning from examples, trees and crowds, and learning without a teacher.
+- **Neural networks**: a neuron, how it learns, seeing, and memory.
+- **Language models**: what comes next, inside a transformer, and running one fast.
+- **Reinforcement learning**: learning by trying.
 - **LLVM**: the language in the middle of a compiler, and what a compiler does with it.
-- **Linear Algebra**, from vectors to multiplying matrices in tiles.
-- **A History of Mathematics**, from counting in sixties to the problems still open.
+- **Linear algebra**, from vectors to multiplying matrices in tiles.
+- **A history of mathematics**, from counting in sixties to the problems still open.
 - **CUDA**, from the first kernel to a model that learns on the card.
 
 Where a course needs a tool that is not installed, such as a CUDA compiler, a small stand-in runs its lessons on the processor. The
 output says which of the two ran it. Courses are Markdown files in [courses/](courses/), and `node scripts/courses.mjs check courses/*`
-runs every lesson as it begins and with its answer.
+holds every name to the convention ([decision 0015](docs/decisions/0015-names-follow-one-convention.md)) and runs every lesson as it begins
+and with its answer.
 
 You can make workspaces of your own and switch between them at the top left. A folder `pluto-…` beside this one, with a `courses/`
 folder in it, is a package: each of its courses comes as a workspace of its own

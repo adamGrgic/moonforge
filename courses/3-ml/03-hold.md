@@ -1,4 +1,4 @@
-workspace: ml | Machine Learning
+workspace: ml | Machine learning
 project: ml3 | 3 · Will it hold?
 
 # Keep some back
