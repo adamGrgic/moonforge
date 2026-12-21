@@ -1,4 +1,4 @@
-workspace: history | A History of Mathematics
+workspace: history | A history of mathematics
 project: hist1 | 1 · The first numbers
 
 # Counting in sixties

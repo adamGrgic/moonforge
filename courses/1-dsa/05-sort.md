@@ -1,4 +1,4 @@
-workspace: dsa | Data Structures and Algorithms
+workspace: dsa | Data structures and algorithms
 project: dsa5 | 5 · Sorting
 
 # Put each in its place

@@ -75,6 +75,10 @@ const SINCE: readonly { project: { id: string; name: string }; part: Part; in?: 
   { project: { id: 'gpus', name: 'GPUs' }, part: { id: 'gpu2', name: '2 · Thinking in parallel', begins: 'gpu2' } },
 ];
 type Offered = typeof SINCE;
+/** The names of the parts the app gives a course itself, by the course's id: its own parts in Markdown are numbered after them. */
+export const GIVEN: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
+  [...new Set(SINCE.map(({ project }) => project.id))].map((id) => [id, SINCE.filter(({ project }) => project.id === id).map(({ part }) => part.name)]),
+);
 /** What somebody has been given, with what they had before: the parts' ids. */
 const cameWith = (offered: Offered, before: readonly string[] = []): string[] => [...new Set([APART, ...before, ...movesOf(offered).map(({ mark }) => mark), ...offered.map(({ part }) => part.id)])];
 const ofPacks = (packs: readonly Pack[]): Offered => packs.flatMap(({ id, name, parts, in: space }) => parts.map((part) => ({ project: { id, name }, part: { id: part.id, name: part.name, begins: part.id }, ...(space ? { in: space } : {}) })));

@@ -1,4 +1,4 @@
-workspace: dsa | Data Structures and Algorithms
+workspace: dsa | Data structures and algorithms
 project: dsa7 | 7 · Graphs
 
 # Things and their links

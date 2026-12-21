@@ -1,4 +1,4 @@
-workspace: rl | Reinforcement Learning
+workspace: rl | Reinforcement learning
 project: rl1 | 1 · Learning by trying
 
 # Three machines

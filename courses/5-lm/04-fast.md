@@ -1,4 +1,4 @@
-workspace: lm | Language Models
+workspace: lm | Language models
 project: lm4 | 4 · Running one fast
 
 # Will it fit?

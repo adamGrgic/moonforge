@@ -1,4 +1,4 @@
-workspace: dsa | Data Structures and Algorithms
+workspace: dsa | Data structures and algorithms
 project: dsa1 | 1 · What things cost
 
 # Count the steps

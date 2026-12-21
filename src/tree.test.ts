@@ -8,7 +8,7 @@ const store = (held = new Map<string, string>()): Kept => ({ read: (key) => held
 const names = (tree: Tree, from: string | null = null): unknown[] => tree.children(from).map((one) => (one.kind === 'folder' ? { [one.name]: names(tree, one.id) } : one.name));
 
 test('a project begins with a folder for each lab, and its conversation', () =>
-  assert.deepEqual(names(new Tree(store())), [{ 'Add up with a loop': ['Lesson', 'loop.s'] }, { 'A list in memory': ['Lesson', 'list.s'] }, { 'A picture from a few lines': ['Lesson', 'dots.glsl'] }, 'Conversation']));
+  assert.deepEqual(names(new Tree(store())), [{ '1 · Add up with a loop': ['Lesson', 'loop.s'] }, { '2 · A list in memory': ['Lesson', 'list.s'] }, { '3 · A picture from a few lines': ['Lesson', 'dots.glsl'] }, 'Conversation']));
 
 test('what was written before there was a tree is in the file of its lab', () => {
   const tree = new Tree(store(new Map([['moonforge.code.loop', 'li t0, 7']])));

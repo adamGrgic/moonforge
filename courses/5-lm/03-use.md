@@ -1,4 +1,4 @@
-workspace: lm | Language Models
+workspace: lm | Language models
 project: lm3 | 3 · Putting one to use
 
 # How bold may it be?

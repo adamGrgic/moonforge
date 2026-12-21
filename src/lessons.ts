@@ -54,5 +54,11 @@ export const HOW = `- A lesson: where they ask to be taught something, write one
 - A course of several lessons: make it a project of its own (act=project), with a part for each stage (act=part) and a folder where
   one helps (act=folder). Read screen.md for their ids, and put a line <!-- in part=ID --> (or <!-- in part=ID folder=ID -->) under each
   lesson's title: its button puts it there and nowhere else. A lesson with no such line goes to the part that is open.
+- Names, of a project, a part, a folder or a lesson: plain words in sentence case, a capital only at the start and for names, never
+  joined or in code style ("Beginner lessons", not "BeginnerLessons"). The parts of a course and the lessons of a part are numbered
+  "1 · Title", from 1 with no zero before it, each by its place: a lab or an exercise among lessons is numbered with them, or goes in a
+  part of its own. Nothing of what state a thing is in goes in its name (revised, new, draft): say what changed in your message.
+  Pluto puts each name you give into this form, and where it changed one, screen.md says so. Names they gave are theirs: where they
+  ask for them to be tidied, Tidy names in the Project menu offers each rename, for them to choose.
 - You only add. Never rename, move or remove anything of theirs, and do not try. Where they ask for it, say they can do it under
   Projects: from the ⋯ at the end of a line, or by dragging it.`;

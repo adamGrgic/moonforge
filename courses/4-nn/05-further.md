@@ -1,4 +1,4 @@
-workspace: nn | Neural Networks
+workspace: nn | Neural networks
 project: nn5 | 5 · Memory, and making things up
 
 # A network with a memory

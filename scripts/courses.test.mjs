@@ -1,16 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { packsOf } from '../src/course/packs.ts';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { partOf, partsIn, standsIn } from './courses.mjs';
+import { GIVEN } from '../src/places.ts';
+import { namesWrong, partOf, partsIn, standsIn } from './courses.mjs';
 
 test('a course is read from its Markdown, and a lesson of it keeps the code that is only words', () => {
   const { workspace, part } = partOf('workspace: w | W\nproject: w1 | 1 · One\n\n# First\nWords.\n```python\nshown\n```\n> **Try it.** Do.\n```python start a_b.py\n# not a title\nx = 1\n```\n```python tests\ncheck("x", x, 2)\n```\n```done\nWell.\n```\n```python answer\nx = 2\n```\n', 'x.md');
   assert.deepEqual([workspace, part.id], [{ id: 'w', name: 'W' }, 'w1']);
   const [one] = part.lessons;
-  assert.deepEqual([one.id, one.title, one.file, one.start, one.done, one.answer], ['w1-a-b', '01 · First', 'a_b.py', '# not a title\nx = 1', 'Well.', 'x = 2']);
+  assert.deepEqual([one.id, one.title, one.file, one.start, one.done, one.answer], ['w1-a-b', '1 · First', 'a_b.py', '# not a title\nx = 1', 'Well.', 'x = 2']);
   assert.match(one.lesson, /```python\nshown\n```/);
   const [pack] = packsOf([{ ...workspace, parts: [part, { id: 'No Id', name: 'x', lessons: [] }] }]);
   assert.deepEqual(pack?.parts.map((each) => [each.id, each.lessons.length]), [['w1', 1]]);
@@ -58,4 +59,31 @@ test('a lesson’s id is its part and the name of its file, and one whose file i
   const [now] = partOf(`${head}# First, renamed\n> **Try it.** Do.\n\`\`\`python start two_sums.py id=w1-pairs\nx\n\`\`\`\n`, 'x.md').part.lessons;
   assert.deepEqual([was.id, now.id, now.file, 'fixed' in now], ['w1-pairs', 'w1-pairs', 'two_sums.py', false]);
   assert.throws(() => partOf(`${head}# First\n\`\`\`python start a.py id=Not.One\nx\n\`\`\`\n`, 'x.md'), /says id=Not\.One/);
+});
+
+test('every name of every course that comes with the app keeps the convention', () => {
+  const folders = readdirSync(join(import.meta.dirname, '..', 'courses')).map((one) => join(import.meta.dirname, '..', 'courses', one));
+  assert.deepEqual(namesWrong(partsIn(folders), GIVEN), []);
+});
+
+test('a course that breaks the convention is named, each name with what is wrong with it', () => {
+  const lesson = (title) => `# ${title}\n> **Try it.** Do.\n\`\`\`python start ${title.length}.py\nx = 1\n\`\`\`\n`;
+  const part = (course, id, name, ...titles) => ({ ...partOf(`workspace: w | ${course}\nproject: ${id} | ${name}\n\n${titles.map(lesson).join('')}`, `${id}.md`) });
+  const wrong = namesWrong([
+    part('Machine Learning', 'a1', '01 · Lists', 'BeginnerLessons', '3 · Loops', 'Sorting (revised)'),
+    part('Machine Learning', 'a2', 'Graphs', 'graphs'),
+    part('Machine Learning', 'a3', '4 · Trees', 'Trees'),
+  ]);
+  assert.deepEqual(wrong, [
+    'a1.md: "Machine Learning" has a capital on every word: only its first word and names have one',
+    'a1.md: "01 · Lists" is numbered as "01 ·": write it "1 · Lists"',
+    'a1.md: "BeginnerLessons" writes "BeginnerLessons" as one word in code style: write it in words, "Beginner lessons"',
+    'a1.md: "3 · Loops" has a number of its own: a lesson is numbered by its place in its part, so its title has none',
+    'a1.md: "Sorting (revised)" says what state it is in ("(revised)"): that belongs in its history or a note',
+    'a2.md: "Graphs" has no number: the parts of a course are numbered, "1 · Title"',
+    'a2.md: "graphs" begins with a small letter',
+    'a2.md: "Graphs" has no number, and the others beside it have: a series is numbered all through, or not at all',
+    'a3.md: "4 · Trees" is numbered 4 and stands 3rd',
+  ]);
+  assert.deepEqual(namesWrong([part('GPUs', 'gpu3', '3 · Computing', 'Kernels')], { w: ['1 · One', '2 · Two'] }), [], 'a course goes on from the parts the app gives it');
 });

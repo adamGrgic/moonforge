@@ -1,4 +1,4 @@
-workspace: linalg | Linear Algebra
+workspace: linalg | Linear algebra
 project: la3 | 3 · Solving
 
 # Equations, by elimination

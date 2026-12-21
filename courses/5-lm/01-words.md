@@ -1,4 +1,4 @@
-workspace: lm | Language Models
+workspace: lm | Language models
 project: lm1 | 1 · What comes next?
 
 # Count what follows

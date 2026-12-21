@@ -1,4 +1,4 @@
-workspace: linalg | Linear Algebra
+workspace: linalg | Linear algebra
 project: la2 | 2 · Matrices move vectors
 
 # A matrix is a function

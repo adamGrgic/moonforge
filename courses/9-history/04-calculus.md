@@ -1,4 +1,4 @@
-workspace: history | A History of Mathematics
+workspace: history | A history of mathematics
 project: hist4 | 4 · The calculus
 
 # Descartes puts numbers on the plane

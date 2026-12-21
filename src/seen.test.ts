@@ -22,7 +22,7 @@ test('the screen says the lab, the step, the line that runs next and every regis
   const on = bench();
   on.transport.timeline!.seek(9, true);
   const said = screenOf(on, about);
-  assert.match(said, /Add up with a loop/);
+  assert.match(said, /1 · Add up with a loop/);
   assert.match(said, /Step 9 of 17\. The next step: t0 becomes 3 − 1 = 2\./);
   assert.match(said, /^ 5 > addi t0, t0, -1/m);
   assert.match(said, /\| t1 \| the sum so far \| 9 \| 12 \|/);
@@ -92,8 +92,8 @@ test('the project is there as its tree, with the id each is opened by', () => {
   const mine = on.tree.add('assembly', 'mine', 'f-loop');
   on.open(mine.id);
   const said = screenOf(on, about);
-  assert.match(said, new RegExp(`- Add up with a loop \\(folder, id f-loop\\)\\n  - Lesson \\(lesson, id l-loop\\)\\n  - loop\\.s \\(assembly, id loop\\)\\n  - mine\\.s \\(assembly, id ${mine.id}\\), open`));
-  assert.match(said, /The lesson beside it: Add up with a loop/);
+  assert.match(said, new RegExp(`- 1 · Add up with a loop \\(folder, id f-loop\\)\\n  - Lesson \\(lesson, id l-loop\\)\\n  - loop\\.s \\(assembly, id loop\\)\\n  - mine\\.s \\(assembly, id ${mine.id}\\), open`));
+  assert.match(said, /The lesson beside it: 1 · Add up with a loop/);
 });
 
 test('what went wrong is said short, by whose it is, with its number', () => {

@@ -1,4 +1,4 @@
-workspace: lm | Language Models
+workspace: lm | Language models
 project: lm2 | 2 · Inside a transformer
 
 # Who should I listen to?

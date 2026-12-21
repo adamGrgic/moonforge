@@ -46,6 +46,8 @@ import { AssemblyCode, Lesson, OverTime, Registers, ShaderCode } from './panels.
 import type { Part } from './places.ts';
 import { keptIn, Places, shipped, treeIn } from './places.ts';
 import { makesOn, placeOf, projectsSaid } from './making.ts';
+import { applyTidy, lessonNamed, offerOnce, tidyNames } from './tidy.ts';
+import { askTidy } from './tidyview.tsx';
 import type { Code, Component, Kind } from './tree.ts';
 import { CODES, isCode, isOwn, teach } from './tree.ts';
 import { ofLine, projectOf, Projects } from './projects.tsx';
@@ -358,6 +360,22 @@ const app: Template = {
       const { name } = partOf(id);
       undone(name, doing(() => places.removePart(id)));
     };
+    // The renames that would put the person's names into the convention, each chosen or left: nothing else renames what they typed.
+    const tidyNow = async () => {
+      const renames = tidyNames(places, treeOf);
+      if (!renames.length) return say('Every name here is written as Pluto writes names');
+      const chosen = await askTidy(renames);
+      if (!chosen) return;
+      const back = applyTidy(places, treeOf, chosen);
+      bench.tell();
+      app.toasts.add(`${chosen.length === 1 ? 'One name was' : `${chosen.length} names were`} renamed`, { action: { label: 'Undo', run: () => (back(), bench.tell()) } });
+    };
+    app.commands.add({ id: 'names.tidy', name: 'Tidy names…', run: () => void tidyNow() });
+    // Offered once, where there is something to offer.
+    if (!SEE) {
+      const renames = tidyNames(places, treeOf);
+      if (offerOnce(kept, renames)) app.toasts.add(`${renames.length === 1 ? 'A name here is' : `${renames.length} names here are`} written another way than Pluto writes names now`, { ms: 0, action: { label: 'Tidy names…', run: () => void tidyNow() } });
+    }
     app.commands.add({ id: 'part.new', name: 'New part…', run: () => void named(`A new part of ${places.project.name}`, 'Create', '', places.project.parts, '', (name) => staying(() => places.addPart(name))) });
     app.commands.add({ id: 'part.rename', name: 'Rename this part…', paletteOnly: true, run: () => renamePart() });
     app.commands.add({ id: 'part.remove', name: 'Delete this part', paletteOnly: true, run: () => removePart() });
@@ -548,7 +566,10 @@ const app: Template = {
                 if (typeof place === 'string') return void app.toasts.add(place, { kind: 'error' });
                 const asked = places.part;
                 places.goTo(place.part.id);
-                opened(place.part, bench.tree.addLesson(lesson, one.id, place.folder), asked);
+                // Its name is put into the convention, numbered by its place at the end of the lessons where it goes.
+                const title = lessonNamed(bench.tree, place.folder, lesson.title);
+                opened(place.part, bench.tree.addLesson({ ...lesson, title }, one.id, place.folder), asked);
+                if (title !== lesson.title) app.toasts.add(`“${lesson.title}” is called “${title}” here, as names are written in Pluto`);
               },
               (error: Error) => app.toasts.add(error.message, { kind: 'error' }),
             );
@@ -802,7 +823,7 @@ const app: Template = {
         </TopLine>
       ),
       menus: withWidgets([
-        { name: 'Project', items: ['new.lesson', 'new.notebook', 'new.assembly', 'new.shader', 'new.recipe', 'new.program', 'new.folder', '-', 'component.rename', 'component.copy', 'component.remove', '-', 'part.new', 'part.rename', 'part.remove', '-', 'project.new', 'project.rename', 'project.remove'] },
+        { name: 'Project', items: ['new.lesson', 'new.notebook', 'new.assembly', 'new.shader', 'new.recipe', 'new.program', 'new.folder', '-', 'component.rename', 'component.copy', 'component.remove', '-', 'part.new', 'part.rename', 'part.remove', '-', 'project.new', 'project.rename', 'project.remove', '-', 'names.tidy'] },
         { name: 'Lesson', items: ['code.says', 'notebook.open', '-', 'lab.next', 'lab.back', '-', 'lab.check', 'lab.fresh'] },
         { name: 'Run', items: ['program.run', '-', 'transport.play', 'transport.step', 'transport.back', 'transport.start', '-', 'transport.faster', 'transport.slower', '-', ...PLAYED_ITEMS] },
         { name: 'View', items: ['see.full', 'see.window', 'see.browser', '-', 'dialog.settings', 'motion.turn', '-', 'sky.next', ...SKIES.map((one) => `sky.${one.id}`), '-', 'look.tier'] },

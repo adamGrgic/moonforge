@@ -17,3 +17,4 @@
 | [0013](0013-moonforge-is-called-pluto.md) | Moonforge is called Pluto, and its id stays | accepted | 2026-12-21 |
 | [0014](0014-it-comes-with-learning-and-packages-are-workspaces.md) | It comes with Learning, and a package beside it is a workspace of its own | accepted | 2026-12-21 |
 | [0015](0015-what-ships-and-what-a-person-changed-are-two-layers.md) | What ships and what a person changed are two layers, merged a lesson at a time | accepted | 2026-12-21 |
+| [0016](0016-names-follow-one-convention.md) | Names in a workspace's tree follow one convention | accepted | 2026-12-21 |

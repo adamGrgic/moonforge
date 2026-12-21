@@ -1,4 +1,4 @@
-workspace: systems | System Design
+workspace: systems | System design
 project: sd5 | 5 · Whole designs
 
 # Short links

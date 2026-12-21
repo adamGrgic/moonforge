@@ -1,4 +1,4 @@
-workspace: linalg | Linear Algebra
+workspace: linalg | Linear algebra
 project: la4 | 4 · Another point of view
 
 # Other rulers

@@ -1,4 +1,4 @@
-workspace: ml | Machine Learning
+workspace: ml | Machine learning
 project: ml1 | 1 · Learning from examples
 
 # A rule with numbers in it

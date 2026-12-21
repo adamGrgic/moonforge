@@ -1,4 +1,4 @@
-workspace: nn | Neural Networks
+workspace: nn | Neural networks
 project: nn3 | 3 · Making it learn well
 
 # Where to begin

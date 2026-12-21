@@ -1,4 +1,4 @@
-workspace: dsa | Data Structures and Algorithms
+workspace: dsa | Data structures and algorithms
 project: dsa9 | 9 · Dynamic programming
 
 # Never work it out twice

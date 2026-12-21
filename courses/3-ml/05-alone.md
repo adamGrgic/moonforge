@@ -1,4 +1,4 @@
-workspace: ml | Machine Learning
+workspace: ml | Machine learning
 project: ml5 | 5 · Without a teacher
 
 # Find the groups

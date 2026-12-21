@@ -1,4 +1,4 @@
-workspace: dsa | Data Structures and Algorithms
+workspace: dsa | Data structures and algorithms
 project: dsa4 | 4 · Hash tables
 
 # A number for every word
@@ -286,7 +286,7 @@ def play():
 check('used ones stay', play, [1, None, 1, 3, None, 9, 4, 2])
 ```
 ```done
-Processors, browsers and databases all have one of these. You meet it again in System Design.
+Processors, browsers and databases all have one of these. You meet it again in the course on system design.
 ```
 ```python answer
 class Cache:
