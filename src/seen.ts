@@ -55,10 +55,11 @@ function recipeOf({ kitchen, codeOf }: Bench, id: string): string {
 }
 
 /** The screen in Markdown: the project, the lesson, the code with the line that runs next, and every number beside it. */
-export function screenOf(bench: Bench, { open, chosen, sliders, where }: { open: readonly string[]; chosen: string; sliders: string; where: string }): string {
+export function screenOf(bench: Bench, { open, chosen, sliders, where, projects = '' }: { open: readonly string[]; chosen: string; sliders: string; where: string; projects?: string }): string {
   const { code, assembly, uses, now, before, program } = bench;
   const { lesson } = bench;
   const said = [`# What the person sees in Moonforge\n\n${where}\nThey work on ${code ? `**${code.name}** (\`${code.id}\`)` : 'nothing yet'}.\nOpen panels: ${open.join(', ') || 'none'}.\n\n${treeOf(bench)}`];
+  if (projects) said.push(projects);
   if (chosen) said.push(`## What they have selected\n\nA question about "this" is about it.\n\n\`\`\`\n${chosen}\n\`\`\``);
   if (lesson) said.push(`## The lesson beside it: ${bench.tree.titleOf(lesson)}\n\n${bench.codeOf(lesson.id)}`);
   if (open.includes('Notebook')) said.push(notebookOf(bench));

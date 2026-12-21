@@ -33,6 +33,8 @@ export interface Component {
   anew?: boolean;
   /** Of a lesson: it was made as a notebook, a thing of its own and not the lesson of the folder it stands in. */
   book?: boolean;
+  /** Of a lesson: it came with no file to run, and is a thing of its own too, read in the Lesson as any other is. */
+  alone?: boolean;
 }
 
 /** What is taken out, whole, so that it can be put back as it was. */
@@ -42,6 +44,8 @@ export interface Taken {
 
 const KEY = 'moonforge.tree';
 const KINDS: readonly Kind[] = ['folder', 'lesson', ...CODES, 'simulation', 'artifact', 'conversation'];
+/** A lesson that is a thing of its own, and not the lesson of the folder it stands in. */
+export const isOwn = (one: Component | null | undefined): boolean => one?.kind === 'lesson' && (one.book === true || one.alone === true);
 export const isCode = (one: Component | null | undefined): one is Component & { kind: Code } => (CODES as readonly (string | undefined)[]).includes(one?.kind);
 
 /** What a project begins with: the labs for somebody learning, parts of rocketfactory to try, a part of a course by its id, or
@@ -124,7 +128,7 @@ export class Tree {
     return null;
   }
   /** The first of these kinds beside something, in the folder it stands in. */
-  beside = (one: Component, kinds: readonly Kind[]): Component | null => this.children(one.in).find((each) => kinds.includes(each.kind) && !each.book) ?? null;
+  beside = (one: Component, kinds: readonly Kind[]): Component | null => this.children(one.in).find((each) => kinds.includes(each.kind) && !isOwn(each)) ?? null;
 
   /** What is in a component: what was written there, else what it came with. */
   words = (id: string): string => this.kept.read(`moonforge.code.${id}`) ?? this.came(id);
@@ -151,9 +155,9 @@ export class Tree {
     !name.trim() ? 'It needs a name.' : this.children(beside).some((one) => one.id !== but && one.name.toLowerCase() === name.trim().toLowerCase()) ? `There is one called ${name.trim()} here already.` : null;
 
   /** Adds one, in a folder or at the top, and answers it. A file's name is given its ending where it has none. */
-  add(kind: Kind, name: string, into: string | null, more: { from?: string; text?: string; book?: boolean } = {}): Component {
+  add(kind: Kind, name: string, into: string | null, more: { from?: string; text?: string; book?: boolean; alone?: boolean } = {}): Component {
     const whole = name.trim() || { folder: 'Folder', assembly: 'program', shader: 'picture', recipe: 'recipe' }[kind as string] || kind;
-    const made: Component = { id: fresh(), kind, name: this.free(ended(kind, whole), into), in: into, ...(more.from ? { from: more.from } : {}), ...(more.book ? { book: true } : {}) };
+    const made: Component = { id: fresh(), kind, name: this.free(ended(kind, whole), into), in: into, ...(more.from ? { from: more.from } : {}), ...(more.book ? { book: true } : {}), ...(more.alone ? { alone: true } : {}) };
     if (more.text !== undefined) this.write(made.id, more.text);
     this.become([...this.now, made]);
     return made;
@@ -170,15 +174,17 @@ export class Tree {
   /** What is listed in a folder: all in it but what is listed under the file it was kept of. */
   shownIn = (id: string | null): Component[] => this.children(id).filter((one, _, all) => !(one.kind === 'artifact' && all.some((each) => each.id === one.from)));
 
-  /** A lesson as a folder of its own, with the files it begins with beside it. What is to be opened of it is answered. */
-  addLesson({ title, text, files }: Lesson, from?: string): Component {
-    const folder = this.add('folder', title, null, from ? { from } : {});
+  /** A lesson as a folder of its own, with the files it begins with beside it; one with no file is a line of its own, which opens it.
+   *  It is put at the top, or in the folder `into`. What is to be opened of it is answered. */
+  addLesson({ title, text, files }: Lesson, from?: string, into: string | null = null): Component {
+    if (!files.length) return this.add('lesson', title, into, { text, alone: true, ...(from ? { from } : {}) });
+    const folder = this.add('folder', title, into, from ? { from } : {});
     const lesson = this.add('lesson', 'Lesson', folder.id, { text });
     const made = files.map((one) => this.add(one.kind, one.name ?? '', folder.id, { text: one.text }));
     return made[0] ?? lesson;
   }
   /** What a lesson is called: its folder, or itself where it stands in none. */
-  titleOf = (lesson: Component): string => (lesson.book ? lesson.name : (this.get(lesson.in)?.name ?? lesson.name));
+  titleOf = (lesson: Component): string => (isOwn(lesson) ? lesson.name : (this.get(lesson.in)?.name ?? lesson.name));
   /** Whether a lesson is a notebook: made as one, or with something in it that runs. */
   isBook = (one: Component): boolean => one.kind === 'lesson' && (one.book === true || isNotebook(this.words(one.id)));
 
@@ -193,7 +199,7 @@ export class Tree {
       into = this.add('folder', file.name.replace(/\.[a-z]+$/, ''), null);
       this.move(file.id, into.id, 0);
     }
-    const had = into && this.children(into.id).find((one) => one.kind === 'lesson' && !one.book);
+    const had = into && this.children(into.id).find((one) => one.kind === 'lesson' && !isOwn(one));
     return had || this.add('lesson', 'Lesson', into?.id ?? null, { text: '' });
   }
 

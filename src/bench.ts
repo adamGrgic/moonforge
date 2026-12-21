@@ -18,7 +18,7 @@ import { joined } from './program.ts';
 import { Programs } from './programs.ts';
 import { Runs } from './runs.ts';
 import type { Begins, Code, Component } from './tree.ts';
-import { CODES, isCode, Tree } from './tree.ts';
+import { CODES, isCode, isOwn, Tree } from './tree.ts';
 
 const WHERE = 'moonforge.where';
 
@@ -177,7 +177,7 @@ export class Bench {
     // A lesson is opened with the code it is about.
     if (one?.kind === 'simulation') this.simulation = one;
     if (one?.kind === 'simulation' || one?.kind === 'artifact') this.seen = one.id;
-    const code = isCode(one) ? one : one?.kind === 'lesson' && !one.book ? this.tree.beside(one, CODES) : null;
+    const code = isCode(one) ? one : one?.kind === 'lesson' && !isOwn(one) ? this.tree.beside(one, CODES) : null;
     const had = this.assembly?.id;
     if (isCode(code)) {
       this.code = code;
@@ -221,10 +221,10 @@ export class Bench {
   get folder(): Folder {
     const chosen = this.tree.get(this.chosen);
     const one = chosen && (isCode(chosen) || chosen.kind === 'lesson') ? chosen : (this.code ?? this.lessons[0] ?? null);
-    if (one?.book) return { folder: null, lesson: one, files: [] };
+    if (isOwn(one)) return { folder: null, lesson: one, files: [] };
     const folder = one ? this.tree.get(one.in) : null;
     const all = folder ? this.tree.children(folder.id) : one ? [one] : [];
-    return { folder, lesson: all.find((each) => each.kind === 'lesson' && !each.book) ?? null, files: all.filter(isCode) };
+    return { folder, lesson: all.find((each) => each.kind === 'lesson' && !isOwn(each)) ?? null, files: all.filter(isCode) };
   }
   get lesson(): Component | null {
     const chosen = this.tree.get(this.chosen);
@@ -335,7 +335,7 @@ export class Bench {
   go(by: number): void {
     const all = this.lessons;
     const to = all[all.findIndex((one) => one.id === this.lesson?.id) + by];
-    if (to) this.open(this.tree.beside(to, CODES)?.id ?? to.id);
+    if (to) this.open((!isOwn(to) && this.tree.beside(to, CODES)?.id) || to.id);
   }
 
   write(id: string, code: string): void {

@@ -1,0 +1,118 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import type { Kept } from '../../moonglass/src/core/kept.ts';
+import { Bench } from './bench.ts';
+import { lessonOf } from './lessons.ts';
+import type { Part } from './places.ts';
+import { keptIn, Places, treeIn } from './places.ts';
+import { makesOn, placeOf, projectsSaid } from './making.ts';
+import { screenOf } from './seen.ts';
+
+const store = (held = new Map<string, string>()): Kept => ({ read: (key) => held.get(key) ?? null, write: (key, value) => void held.set(key, value), lasting: true });
+/** A workspace as the app holds it, with the open part's tree on a bench, and the agent's acts that make things. */
+const made = () => {
+  const kept = store();
+  const places = new Places(kept);
+  const bench = new Bench(keptIn(kept, places.part.id), places.part.begins);
+  let drawn = 0;
+  const treeOf = (part: Part) => (part.id === places.part.id ? bench.tree : treeIn(kept, part));
+  const acts = makesOn({ places, treeOf, made: () => void (drawn += 1) });
+  const act = (name: string, given: Record<string, unknown>) => acts.find((one) => one.name === name)!.run(given);
+  return { kept, places, bench, treeOf, act, drawn: () => drawn };
+};
+const LEAN = '# Proving AND\n<!-- in part=PART -->\n\nTo prove p and q, prove each.\n\n```lean\nexample (p q : Prop) (h : p ∧ q) : q ∧ p := ⟨h.2, h.1⟩\n```\n';
+
+test('a project is made empty at the end of the workspace, with its first part named, and the person stays where they were', () => {
+  const { places, act, treeOf } = made();
+  const was = [places.project.id, places.part.id];
+  assert.equal(act('project', { name: 'Lean', part: '1 · Numbers' }), undefined);
+  const lean = places.projects.at(-1)!;
+  assert.deepEqual([lean.name, lean.parts.map((one) => one.name)], ['Lean', ['1 · Numbers']]);
+  assert.deepEqual([places.project.id, places.part.id], was);
+  assert.deepEqual(treeOf(lean.parts[0]!).all.map((one) => one.kind), ['conversation'], 'it begins with nothing but its conversation');
+  act('project', { name: 'Haskell' });
+  assert.equal(places.projects.at(-1)!.parts[0]!.name, 'Part 1');
+});
+
+test('a part is added at the end of the project named, which is not opened', () => {
+  const { places, act } = made();
+  act('project', { name: 'Lean', part: '1 · Numbers' });
+  const lean = places.projects.at(-1)!;
+  assert.equal(act('part', { project: lean.id, name: '2 · Proofs' }), undefined);
+  assert.deepEqual(places.projects.at(-1)!.parts.map((one) => one.name), ['1 · Numbers', '2 · Proofs']);
+  assert.equal(places.project.name, 'Assembly');
+});
+
+test('a folder is added empty at the top of a part, or in a folder of it, also of a part that is not open', () => {
+  const { places, act, treeOf, bench, drawn } = made();
+  act('project', { name: 'Lean' });
+  const part = places.projects.at(-1)!.parts[0]!;
+  assert.equal(act('folder', { part: part.id, name: 'Exercises' }), undefined);
+  const folder = treeOf(part).all.find((one) => one.name === 'Exercises')!;
+  assert.equal(act('folder', { part: part.id, name: 'Harder', in: folder.id }), undefined);
+  assert.deepEqual(treeOf(part).children(folder.id).map((one) => one.name), ['Harder']);
+  assert.equal(act('folder', { part: places.part.id, name: 'Mine' }), undefined);
+  assert.equal(bench.tree.all.find((one) => one.name === 'Mine')?.kind, 'folder', 'the open part is changed as it is drawn');
+  assert.equal(drawn(), 3);
+});
+
+test('what cannot be made is said in one sentence, and nothing is made', () => {
+  const { places, act } = made();
+  const before = JSON.stringify(places.workspaces);
+  assert.equal(act('project', { name: 'assembly' }), 'There is one called assembly already.');
+  assert.equal(act('project', { name: '  ' }), 'The project needs a name: name="…".');
+  assert.equal(act('part', { project: 'nowhere', name: 'x' }), 'There is no project with the id nowhere in this workspace.');
+  assert.equal(act('part', { project: places.project.id, name: 'First steps' }), 'There is one called First steps already.');
+  assert.equal(act('folder', { part: 'nowhere', name: 'x' }), 'There is no part with the id nowhere in this workspace.');
+  assert.equal(act('folder', { part: places.part.id, name: 'x', in: 'loop' }), 'There is no folder with the id loop in First steps.');
+  assert.equal(act('folder', { part: places.part.id, name: 'Add up with a loop' }), 'There is one called Add up with a loop here already.');
+  assert.equal(JSON.stringify(places.workspaces), before);
+});
+
+test('none of its acts renames, moves or removes anything', () => {
+  for (const name of ['rename', 'move', 'remove', 'delete']) assert.equal(makesOn({ places: new Places(store()), treeOf: () => null!, made: () => {} }).some((one) => one.name === name), false, name);
+});
+
+test('the screen says every project and part of the workspace, and the folders of each, with their ids', () => {
+  const { places, act, bench, treeOf } = made();
+  act('project', { name: 'Lean', part: '1 · Numbers' });
+  const lean = places.projects.at(-1)!;
+  act('folder', { part: lean.parts[0]!.id, name: 'Exercises' });
+  const said = screenOf(bench, { open: [], chosen: '', sliders: '', where: '', projects: projectsSaid(places, treeOf) });
+  assert.match(said, /## The projects of the workspace Learning/);
+  assert.match(said, /- Assembly \(project id learning\)\n {2}- First steps \(part id first\), open: its tree is below/);
+  assert.match(said, new RegExp(`- Lean \\(project id ${lean.id}\\)\\n {2}- 1 · Numbers \\(part id ${lean.parts[0]!.id}\\)\\n {4}- folder Exercises \\(id [a-z0-9]+\\)`));
+});
+
+test('a lesson that names its part goes there, a lesson with no file to run is a line of its own that opens it, and a part that is gone is refused', () => {
+  const { places, act, treeOf, kept } = made();
+  act('project', { name: 'Lean', part: '1 · Numbers' });
+  act('part', { project: places.projects.at(-1)!.id, name: '2 · Proofs' });
+  const second = places.projects.at(-1)!.parts[1]!;
+  const lesson = lessonOf(LEAN.replace('PART', second.id), 'x');
+  assert.deepEqual([lesson.title, lesson.at, lesson.files.length], ['Proving AND', { part: second.id, folder: null }, 0]);
+  assert.doesNotMatch(lesson.text, /<!--/, 'the line that says where it goes is not read as words');
+  const place = placeOf(places, treeOf, lesson.at!);
+  assert.ok(typeof place !== 'string' && place.part.id === second.id);
+  places.goTo(second.id);
+  const bench = new Bench(keptIn(kept, second.id), second.begins);
+  const one = bench.tree.addLesson(lesson, 'att_lean');
+  assert.deepEqual([one.kind, one.in, one.name, one.from], ['lesson', null, 'Proving AND', 'att_lean']);
+  bench.open(one.id);
+  assert.deepEqual([bench.lesson?.id, bench.tree.titleOf(bench.lesson!), bench.code], [one.id, 'Proving AND', null]);
+  assert.match(bench.codeOf(one.id), /```lean\nexample/);
+  assert.equal(placeOf(places, treeOf, { part: 'gone', folder: null }), 'The part this lesson is for is not here any more.');
+  assert.equal(placeOf(places, treeOf, { part: second.id, folder: 'gone' }), 'The folder this lesson is for is not in 2 · Proofs any more.');
+});
+
+test('the agent is told each act that makes, how a lesson names its place, that a language nothing runs stays as words, and that it only adds', async () => {
+  const { told } = await import('./ask/helper.ts');
+  const { HOW } = await import('./lessons.ts');
+  const said = told({ id: 'moonforge', project: () => 'first', role: 'A guide.', screen: () => '', listen: () => () => {}, acts: makesOn({ places: new Places(store()), treeOf: () => null!, made: () => {} }), makes: HOW }, false);
+  assert.match(said, /mw emit moonforge\.act act=project name="Lean" part="1 · Numbers"/);
+  assert.match(said, /act=part project=ID name=/);
+  assert.match(said, /act=folder part=ID name=/);
+  assert.match(said, /<!-- in part=ID -->/);
+  assert.match(said, /nothing here runs \(Lean, say\) is words to read[\s\S]*nothing runs it/);
+  assert.match(said, /You only add\. Never rename, move or remove anything of theirs/);
+});

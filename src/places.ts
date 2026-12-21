@@ -218,19 +218,25 @@ export class Places {
     this.go(this.ownerOf(part).id, part);
   }
 
-  addPart(name: string): void {
+  /** A part, empty, at the end of a project, which is gone to unless `go` is false. */
+  addPart(name: string, project = this.project.id, go = true): Part {
     const made: Part = { id: fresh(), name: name.trim(), begins: 'empty' };
-    this.changedProject(this.project.id, (one) => ({ ...one, parts: [...one.parts, made], last: made.id }));
+    this.changedProject(project, (one) => ({ ...one, parts: [...one.parts, made], last: go ? made.id : one.last }));
+    return made;
   }
   /** A project begins with one part, since there is always one open. */
-  private static begun(name: string): Project {
-    const first: Part = { id: fresh(), name: 'Part 1', begins: 'empty' };
+  private static begun(name: string, part = 'Part 1'): Project {
+    const first: Part = { id: fresh(), name: part.trim(), begins: 'empty' };
     return { id: fresh(), name: name.trim(), parts: [first], last: first.id };
   }
-  addProject(name: string): void {
-    const made = Places.begun(name);
-    this.changed(this.now.at, (one) => ({ ...one, projects: [...one.projects, made], last: made.id }));
+  /** A project, at the end of the workspace that is open, which is gone to unless `go` is false; its one part is called `part`. */
+  addProject(name: string, { go = true, part = 'Part 1' }: { go?: boolean; part?: string } = {}): Project {
+    const made = Places.begun(name, part);
+    this.changed(this.now.at, (one) => ({ ...one, projects: [...one.projects, made], last: go ? made.id : one.last }));
+    return made;
   }
+  /** A part by its id, of any project of any workspace. */
+  partOf = (id: string): Part | null => this.now.all.flatMap((one) => one.projects).flatMap((one) => one.parts).find((one) => one.id === id) ?? null;
   /** A workspace begins with one project. */
   addWorkspace(name: string): void {
     const first = Places.begun('First project');

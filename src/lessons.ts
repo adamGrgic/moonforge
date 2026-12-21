@@ -8,14 +8,19 @@ export interface Lesson {
   title: string;
   text: string;
   files: { kind: Code; text: string; name?: string }[];
+  /** Where it is to go, as the agent named it in a line `<!-- in part=ID folder=ID -->`: a part, and a folder of that part or none. */
+  at?: { part: string; folder: string | null };
 }
 
 const LANGS: Readonly<Record<string, Code>> = { asm: 'assembly', assembly: 'assembly', riscv: 'assembly', s: 'assembly', glsl: 'shader', shader: 'shader', rf: 'recipe', recipe: 'recipe' };
+const AT = /^[ \t]*<!--[ \t]*in[ \t]+part=([a-z0-9]+)(?:[ \t]+folder=([a-z0-9-]+))?[ \t]*-->[ \t]*$\n?/m;
 const START = /^```([\w+-]+)[ \t]+start[ \t]*\n([\s\S]*?)^```[ \t]*$\n?/gm;
 
 export function lessonOf(markdown: string, named: string): Lesson {
   const files: Lesson['files'] = [];
-  const left = markdown.replace(/\r\n/g, '\n').replace(START, (whole, lang: string, text: string) => {
+  const said = markdown.replace(/\r\n/g, '\n');
+  const place = AT.exec(said);
+  const left = said.replace(AT, '').replace(START, (whole, lang: string, text: string) => {
     const kind = LANGS[lang.toLowerCase()];
     const ending = kind ? null : endingFor(lang);
     if (!kind && !ending) return whole;
@@ -24,7 +29,12 @@ export function lessonOf(markdown: string, named: string): Lesson {
   });
   const title = /^\s*# +(.+)$/m.exec(left);
   const first = title && !left.slice(0, title.index).trim() ? title : null;
-  return { title: (first?.[1] ?? named).trim().slice(0, 80) || 'Lesson', text: (first ? left.slice(first.index + first[0].length) : left).replace(/\n{3,}/g, '\n\n').trim(), files };
+  return {
+    title: (first?.[1] ?? named).trim().slice(0, 80) || 'Lesson',
+    text: (first ? left.slice(first.index + first[0].length) : left).replace(/\n{3,}/g, '\n\n').trim(),
+    files,
+    ...(place ? { at: { part: place[1]!, folder: place[2] ?? null } } : {}),
+  };
 }
 
 /** How one is written, for an agent to read. */
@@ -38,4 +48,11 @@ export const HOW = `- A lesson: where they ask to be taught something, write one
   a table in colours; several \`@bars\` or \`@grid\` of one name are gone through step by step.
   It can be read as a notebook too: every other block that begins \`\`\`asm, \`\`\`glsl or \`\`\`rf runs where it stands, with what came of it
   under it. Each goes on from the one above (registers, memory, the picture), and one that begins \`\`\`asm anew does not. Use this to show
-  a thing a step at a time. Say in your message only what it is about.`;
+  a thing a step at a time. Say in your message only what it is about.
+  A lesson in a language nothing here runs (Lean, say) is words to read: put its code in a plain block (\`\`\`lean), never in one
+  marked start. It is shown as it is written, with its code, and nothing runs it. Say so to them, once.
+- A course of several lessons: make it a project of its own (act=project), with a part for each stage (act=part) and a folder where
+  one helps (act=folder). Read screen.md for their ids, and put a line <!-- in part=ID --> (or <!-- in part=ID folder=ID -->) under each
+  lesson's title: its button puts it there and nowhere else. A lesson with no such line goes to the part that is open.
+- You only add. Never rename, move or remove anything of theirs, and do not try. Where they ask for it, say they can do it under
+  Projects: from the ⋯ at the end of a line, or by dragging it.`;

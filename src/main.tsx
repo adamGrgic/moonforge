@@ -43,9 +43,11 @@ import { info, places as homes } from './info.ts';
 import { HOW, lessonOf } from './lessons.ts';
 import { Notebook } from './notebookview.tsx';
 import { AssemblyCode, Lesson, OverTime, Registers, ShaderCode } from './panels.tsx';
-import { keptIn, Places } from './places.ts';
+import type { Part } from './places.ts';
+import { keptIn, Places, treeIn } from './places.ts';
+import { makesOn, placeOf, projectsSaid } from './making.ts';
 import type { Code, Component, Kind } from './tree.ts';
-import { CODES, isCode, teach } from './tree.ts';
+import { CODES, isCode, isOwn, teach } from './tree.ts';
 import { ofLine, projectOf, Projects } from './projects.tsx';
 import { REGISTERS } from './riscv.ts';
 import { card } from './card.ts';
@@ -285,11 +287,13 @@ const app: Template = {
     });
     const slidersSaid = () => `size ${slid('size', 0.4)}, glow ${slid('glow', 0.6)}`;
     const openNow = () => info.panels.filter((one) => shownIn(app.dock.root).includes(one.id)).map((one) => one.title);
+    /** The tree of a part: the one that is open as it is drawn, any other as it is kept. */
+    const treeOf = (part: Part) => (part.id === places.part.id ? bench.tree : treeIn(kept, part));
     const helper = new Helper({
       id: info.id,
       project: () => places.part.id,
       role: 'You are the guide in Moonforge, an app where somebody who is new to it learns assembly, GPUs, AI and maths by writing code, running it and watching what happens. You sit beside them and look at the same screen.',
-      screen: () => screenOf(bench, { open: openNow(), chosen, sliders: slidersSaid(), where: `Workspace ${places.workspace.name}, project ${places.project.name}, part ${places.part.name}.` }),
+      screen: () => screenOf(bench, { open: openNow(), chosen, sliders: slidersSaid(), where: `Workspace ${places.workspace.name}, project ${places.project.name}, part ${places.part.name}.`, projects: projectsSaid(places, treeOf) }),
       makes: HOW,
       seen: () => !document.hidden && groupOf(app.dock.root, 'ask')?.active === 'ask',
       onAnswer: (text) => {
@@ -301,7 +305,7 @@ const app: Template = {
         const all = [bench.listen(changed), sliders.state.listen(changed), app.listen(changed)];
         return () => all.forEach((one) => one());
       },
-      acts: actsOn(bench, { open: (id) => app.openView(id), go: (id) => reveal(id), panels: info.panels.filter((one) => one.id !== 'ask') }),
+      acts: [...actsOn(bench, { open: (id) => app.openView(id), go: (id) => reveal(id), panels: info.panels.filter((one) => one.id !== 'ask') }), ...makesOn({ places, treeOf, made: () => bench.tell() })],
     });
     // Another part: its components and what was said in it take the place of what was there.
     let open = places.part.id;
@@ -521,12 +525,21 @@ const app: Template = {
         ]}
         sees={() => seenIn(bench, chosen)}
         onMade={(one) => {
-          // It becomes part of the project as it is first opened, and is there from then on.
-          const had = bench.tree.all.find((each) => each.from === one.id);
-          if (had) return reveal(had.kind === 'folder' ? (bench.tree.children(had.id).find(isCode) ?? bench.tree.children(had.id)[0] ?? had).id : had.id);
+          // It becomes part of the project as it is first opened, and is there from then on: pressed again, wherever it was put, it
+          // is opened the same way, in the part it is in.
+          const had = madeOf(one.id);
+          if (had) return opened(had.part, had.one);
           if (one.lesson)
             return void call<{ text: string }>('GET', `/ask/read/${one.id}`).then(
-              ({ text }) => (reveal(bench.tree.addLesson(lessonOf(text, one.name), one.id).id), app.openView('lesson')),
+              ({ text }) => {
+                const lesson = lessonOf(text, one.name);
+                // Where the agent named a part, it goes there and nowhere else; where it named none, to the part that is open.
+                const place = lesson.at ? placeOf(places, treeOf, lesson.at) : { part: places.part, folder: null };
+                if (typeof place === 'string') return void app.toasts.add(place, { kind: 'error' });
+                const asked = places.part;
+                places.goTo(place.part.id);
+                opened(place.part, bench.tree.addLesson(lesson, one.id, place.folder), asked);
+              },
               (error: Error) => app.toasts.add(error.message, { kind: 'error' }),
             );
           void call<{ at: string }>('POST', `/ask/show/${one.id}`)
@@ -556,11 +569,35 @@ const app: Template = {
       if (!apart && inNotebook() && (isCode(one) || one.kind === 'lesson')) return;
       // A notebook is opened as what it is, and its line in the tree says which that is.
       if (!apart && bench.tree.isBook(one)) return app.openView('notebook');
-      const shows = one.kind === 'lesson' && bench.code ? [...SEEN[bench.code.kind], 'lesson'] : SEEN[one.kind];
+      // A lesson opens with the code beside it, and one with none, such as one in a language nothing here runs, alone.
+      const own = one.kind === 'lesson' && !isOwn(one) && one.in !== null ? bench.tree.beside(one, CODES) : null;
+      const shows = one.kind === 'lesson' ? [...(own ? SEEN[own.kind] : []), 'lesson'] : SEEN[one.kind];
       // What is open stays open: only the person closes a widget, or going to a project that has nothing for it.
       for (const id of shows) app.openView(id);
       // Opening a view gives the keyboard to the first thing in it a frame later; with code, it is the code that is wanted.
       if (isCode(one)) requestAnimationFrame(() => focusLater(() => firstShownStop(document.body, '.mf-code textarea')));
+    };
+    /** What was made of something the agent attached, in whichever part it is, the open one looked in first. */
+    const madeOf = (from: string): { part: Part; one: Component } | null => {
+      const parts = [places.part, ...places.workspaces.flatMap((each) => each.projects).flatMap((each) => each.parts).filter((each) => each.id !== places.part.id)];
+      for (const part of parts) {
+        const one = treeOf(part).all.find((each) => each.from === from);
+        if (one) return { part, one };
+      }
+      return null;
+    };
+    /** Opens what was made of an attachment, in its part: a lesson in the Lesson with its first file, a page as itself. Where that is
+     *  another part than the one it was asked in, whose conversation has the rest of what was made, the way back is offered. */
+    const opened = (part: Part, one: Component, asked = places.part) => {
+      places.goTo(part.id);
+      const called = one.kind === 'folder' || one.kind === 'simulation' || isOwn(one) ? one.name : (bench.tree.get(one.in)?.name ?? one.name);
+      if (asked.id !== part.id) app.toasts.add(`${called} is in ${places.ownerOf(part.id).name}, ${part.name}`, { action: { label: 'Back to the conversation', run: () => (places.goTo(asked.id), app.openView('ask')) } });
+      const tree = bench.tree;
+      const inside = one.kind === 'folder' ? tree.children(one.id) : [];
+      const first = one.kind === 'folder' ? (inside.find(isCode) ?? inside.find((each) => each.kind === 'lesson') ?? null) : one;
+      if (!first) return say('There is nothing in it any more.');
+      reveal(first.id);
+      if (first.kind === 'lesson' || inside.some((each) => each.kind === 'lesson')) app.openView('lesson');
     };
     /** Opens something of the project; `apart`, by itself also where a notebook is in front. */
     function reveal(id: string, apart = false): void {
