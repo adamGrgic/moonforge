@@ -51,3 +51,11 @@ test('a course says the workspace it is in where it is one of its own, and the a
   assert.deepEqual(pack.in, space);
   assert.equal(packsOf([{ id: 'w', name: 'W', in: { id: 'Bad Id', name: 'x' }, parts: [] }])[0].in, undefined);
 });
+
+test('a lesson’s id is its part and the name of its file, and one whose file is renamed says the id it had, which it keeps', () => {
+  const head = 'workspace: w | W\nproject: w1 | One\n\n';
+  const [was] = partOf(`${head}# First\n> **Try it.** Do.\n\`\`\`python start pairs.py\nx\n\`\`\`\n`, 'x.md').part.lessons;
+  const [now] = partOf(`${head}# First, renamed\n> **Try it.** Do.\n\`\`\`python start two_sums.py id=w1-pairs\nx\n\`\`\`\n`, 'x.md').part.lessons;
+  assert.deepEqual([was.id, now.id, now.file, 'fixed' in now], ['w1-pairs', 'w1-pairs', 'two_sums.py', false]);
+  assert.throws(() => partOf(`${head}# First\n\`\`\`python start a.py id=Not.One\nx\n\`\`\`\n`, 'x.md'), /says id=Not\.One/);
+});

@@ -11,6 +11,8 @@ import { LABS } from './labs.ts';
 import { GPU_1, GPU_2 } from './course/gpu.ts';
 import type { Pack } from './course/packs.ts';
 import { endingOf, LANGUAGES } from './program.ts';
+import type { Differs, Ships, Taken as Took } from './updates.ts';
+import { differs, lessonOf, merge, piecesOf, readTaken, settle, TALK, tookOf, treeOf, upToDate } from './updates.ts';
 
 export type Kind = 'folder' | 'lesson' | Code | 'simulation' | 'artifact' | 'conversation';
 /** What is written and run. */
@@ -42,6 +44,8 @@ export interface Taken {
 }
 
 const KEY = 'moonforge.tree';
+/** What was taken of the lessons that ship, kept beside the tree (updates.ts). */
+const TAKEN = 'moonforge.taken';
 const KINDS: readonly Kind[] = ['folder', 'lesson', ...CODES, 'simulation', 'artifact', 'conversation'];
 /** A lesson that is a thing of its own, and not the lesson of the folder it stands in. */
 export const isOwn = (one: Component | null | undefined): boolean => one?.kind === 'lesson' && (one.book === true || one.alone === true);
@@ -51,27 +55,26 @@ export const isCode = (one: Component | null | undefined): one is Component & { 
 export type Begins = string;
 export const SETS: Record<Begins, readonly Lab[]> = { labs: LABS, gpu1: GPU_1, gpu2: GPU_2, empty: [] };
 let ALL: readonly Lab[] = Object.values(SETS).flat();
-/** Courses that came as data, before any project is opened: a part by the id of the project it is. */
-export function teach(packs: readonly Pack[]): void {
+/** Whether the courses that ship are known: where they could not be read, nothing is taken as no longer shipped. */
+let TAUGHT = false;
+/** Courses that came as data, before any project is opened: a part by the id of the project it is. `known` where they were read. */
+export function teach(packs: readonly Pack[], known = false): void {
   for (const part of packs.flatMap((one) => one.parts)) SETS[part.id] ??= part.lessons;
   ALL = Object.values(SETS).flat();
+  TAUGHT ||= known;
 }
 
 const ENDS: Partial<Record<Kind, string>> = { assembly: '.s', shader: '.glsl', recipe: '.rf', program: '.py' };
 /** A file's name with the ending of its kind, where it has none that is one: a program's says its language. */
 const ended = (kind: Kind, name: string): string => (name.toLowerCase().endsWith(ENDS[kind] ?? '') || (kind === 'program' && endingOf(name) in LANGUAGES) ? name : name + (ENDS[kind] ?? ''));
 
+/** The lessons of what a project begins with, as they ship now: what is merged with what a person made of them. */
+const shipsOf = (labs: readonly Lab[]): Ships[] => labs.map((lab) => ({ id: lab.id, kind: lab.kind, title: lab.title, file: ended(lab.kind, lab.file ?? lab.id), words: lab.lesson, code: lab.start }));
 /** A project as it begins: a folder for each lab, and its conversation. A lab's code has the lab's own id. */
-const begins = (of: Begins): Component[] => [
-  ...(SETS[of] ?? []).flatMap((lab): Component[] => [
-    { id: `f-${lab.id}`, kind: 'folder', name: lab.title, in: null, lab: lab.id },
-    { id: `l-${lab.id}`, kind: 'lesson', name: 'Lesson', in: `f-${lab.id}`, lab: lab.id },
-    { id: lab.id, kind: lab.kind, name: ended(lab.kind, lab.file ?? lab.id), in: `f-${lab.id}`, lab: lab.id },
-  ]),
-  { id: 'talk', kind: 'conversation', name: 'Conversation', in: null },
-];
+const begins = (of: Begins): Component[] => [...shipsOf(SETS[of] ?? []).flatMap(piecesOf), TALK];
 
-function read(text: string | null, of: Begins): Component[] {
+/** The tree as it was kept; null where none was, or none that can be read. */
+function stored(text: string | null): Component[] | null {
   try {
     const all = (JSON.parse(text ?? '') as Component[]).filter((one) => /^[a-z0-9-]{1,40}$/.test(one.id) && KINDS.includes(one.kind) && typeof one.name === 'string');
     const folders = new Set(all.filter((one) => one.kind === 'folder').map((one) => one.id));
@@ -80,8 +83,11 @@ function read(text: string | null, of: Begins): Component[] {
   } catch {
     /* nothing kept yet, or nothing that can be read */
   }
-  return begins(of);
+  return null;
 }
+const read = (text: string | null, of: Begins): Component[] => stored(text) ?? begins(of);
+/** How a lesson that ships stands for a person: new since they last took it, both changed it, or it ships no longer. */
+export type Mark = 'new' | 'update' | 'gone';
 
 const fresh = (): string => Array.from(crypto.getRandomValues(new Uint8Array(10)), (one) => (one % 36).toString(36)).join('');
 
@@ -90,11 +96,96 @@ export class Tree {
   private readonly kept: Kept;
   private readonly heard = new Set<() => void>();
   private readonly of: Begins;
+  /** What was taken of the lessons that ship, where the part is one that ships; null where it is somebody's own. */
+  private taken: Took | null = null;
+  private marked: Map<string, Mark> | null = null;
 
-  constructor(kept: Kept, of: Begins = 'labs') {
+  /** `ships` where it is a part that comes with the app or a package: what is new of it is merged with what is there (updates.ts). */
+  constructor(kept: Kept, of: Begins = 'labs', ships = false) {
     this.kept = kept;
     this.of = of;
     this.now = read(kept.read(KEY), of);
+    if (ships) this.takeUp();
+  }
+
+  /** The lessons as they ship now; null where that is not known. */
+  private ships(): Ships[] | null {
+    const labs = SETS[this.of];
+    return labs ? shipsOf(labs) : TAUGHT && this.of !== 'empty' ? [] : null;
+  }
+  /** What ships now, merged with what was taken and what the person has. The first time, what ships is what was taken. */
+  private takeUp(): void {
+    const ships = this.ships();
+    if (!ships) return;
+    const taken = readTaken(this.kept.read(TAKEN));
+    if (!taken) {
+      this.taken = tookOf(ships);
+      this.kept.write(TAKEN, JSON.stringify(this.taken));
+      return;
+    }
+    this.taken = taken;
+    if (upToDate(taken, ships)) return;
+    const had = stored(this.kept.read(KEY));
+    const { tree, taken: next, writes } = merge(taken, ships, this.layer(had ?? treeOf(taken)), this.of);
+    for (const [id, text] of writes) this.write(id, text);
+    this.taken = next;
+    if (JSON.stringify(next) !== JSON.stringify(taken)) this.kept.write(TAKEN, JSON.stringify(next));
+    this.now = tree;
+    if (JSON.stringify(tree) !== JSON.stringify(had ?? begins(this.of))) this.kept.write(KEY, JSON.stringify(tree));
+  }
+  private layer(tree: readonly Component[] = this.now) {
+    return { tree, mine: (id: string) => this.kept.read(`moonforge.code.${id}`) };
+  }
+
+  /** The lesson that ships a component is of, where it is one. */
+  lessonOf(one: Component | null): string | null {
+    const ships = this.taken && this.ships();
+    return ships ? lessonOf(this.taken!, ships, one, this.of) : null;
+  }
+  /** The file of a lesson that ships. */
+  fileOf = (lesson: string): Component | null => this.now.find((one) => isCode(one) && this.lessonOf(one) === lesson) ?? null;
+  /** What both the person and the newer version changed of a lesson, each as it has it. */
+  update(lesson: string | null): Differs[] {
+    const ships = this.taken && lesson !== null && this.ships();
+    return ships && !upToDate(this.taken!, ships) ? differs(this.taken!, ships, this.layer(), this.of, lesson!) : [];
+  }
+  /** Settles what both changed of a lesson: the newer version taken, or theirs kept. */
+  settle(lesson: string, take: boolean): void {
+    const ships = this.taken && this.ships();
+    if (!ships) return;
+    const { tree, taken, writes } = settle(this.taken!, ships, this.layer(), this.of, lesson, take);
+    for (const [id, text] of writes) this.write(id, text);
+    this.taken = taken;
+    this.kept.write(TAKEN, JSON.stringify(taken));
+    this.become(tree);
+  }
+  /** How each lesson that ships stands, where it is new, changed by both or no longer shipped: by its folder, or itself where it has none. */
+  markOf(one: Component): Mark | null {
+    if (!this.taken) return null;
+    if (!this.marked) {
+      this.marked = new Map();
+      const ships = this.ships();
+      const same = !ships || upToDate(this.taken, ships);
+      for (const id of Object.keys(this.taken.lessons)) {
+        const mark: Mark | null = this.taken.lessons[id]!.gone ? 'gone' : this.taken.fresh.includes(id) ? 'new' : !same && this.update(id).length ? 'update' : null;
+        if (mark) this.marked.set(id, mark);
+      }
+      for (const id of this.taken.fresh) if (!this.marked.has(id)) this.marked.set(id, 'new');
+    }
+    const lesson = this.lessonOf(one);
+    return (lesson !== null && (one.kind === 'folder' || one.in === null) && this.marked.get(lesson)) || null;
+  }
+  /** A lesson that came since is new until it is opened. */
+  seen(lesson: string | null): void {
+    if (!this.taken || lesson === null || !this.taken.fresh.includes(lesson)) return;
+    this.taken = { ...this.taken, fresh: this.taken.fresh.filter((one) => one !== lesson) };
+    this.kept.write(TAKEN, JSON.stringify(this.taken));
+    // Whoever opened it says so: what is drawn of the tree is drawn again then.
+    this.marked = null;
+  }
+  private tell(): void {
+    this.marked = null;
+    for (const one of this.heard) one();
   }
 
   /** A lab by its id. One that came with the app and is a course's now is found by the id it had, in the part of that course. */
@@ -110,13 +201,14 @@ export class Tree {
   /** What another window made of it. */
   again(): void {
     this.now = read(this.kept.read(KEY), 'empty');
-    for (const one of this.heard) one();
+    if (this.taken) this.taken = readTaken(this.kept.read(TAKEN)) ?? this.taken;
+    this.tell();
   }
 
   private become(next: readonly Component[]): void {
     this.now = next;
     this.kept.write(KEY, JSON.stringify(next));
-    for (const one of this.heard) one();
+    this.tell();
   }
 
   get all(): readonly Component[] {
@@ -145,6 +237,7 @@ export class Tree {
   }
   write(id: string, text: string): void {
     this.kept.write(`moonforge.code.${id}`, text);
+    this.marked = null;
   }
 
   /** A name nothing beside it has: `program.s`, then `program 2.s`. */

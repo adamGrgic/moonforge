@@ -11,7 +11,8 @@
 //
 //   # The title of a lesson
 //   Its words, at most 150, and last "> **Try it.**" with one thing to do.
-//   ```python start pairs.py       the program it begins with, and the name of its file
+//   ```python start pairs.py       the program it begins with, and the name of its file; its part and that name are the lesson's id,
+//                                  which never changes: a lesson whose file is renamed says the id it had, `start new.py id=dsa1-pairs`
 //   ```python tests                put after it to look at the answer: check('what it says', lambda: f(1), 2)
 //   ```expect                      or lines it has to print, in their order
 //   ```done                        what is said once it is right
@@ -25,7 +26,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { availableParallelism, tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 
-const OWN = /^(?:(\S+)[ \t]+(start|tests|answer)(?:[ \t]+(\S+))?|(expect|done))$/;
+const OWN = /^(?:(\S+)[ \t]+(start|tests|answer)(?:[ \t]+(?!id=)(\S+))?(?:[ \t]+id=(\S+))?|(expect|done))$/;
 
 export function partOf(text, named) {
   const wrong = (says) => {
@@ -43,14 +44,14 @@ export function partOf(text, named) {
   for (const line of text.split('\n')) {
     if (block) {
       if (line === block.ends) {
-        const { way, lang, file, lines } = block;
+        const { way, lang, file, lines, fixed } = block;
         const body = lines.join('\n');
         if (way === 'words') now.lesson += `${block.head}\n${body}\n${line}\n`;
         else if (way === 'expect') now.expect = lines.filter((one) => one.trim());
         else if (way === 'done') now.done = lines.join(' ').trim();
         else {
           now[way] = body;
-          if (way === 'start') (now.file = file), (now.lang = lang);
+          if (way === 'start') (now.file = file), (now.lang = lang), fixed && (now.fixed = fixed);
         }
         block = null;
       } else block.lines.push(line);
@@ -59,7 +60,7 @@ export function partOf(text, named) {
     const fence = /^(`{3,})(.*)$/.exec(line);
     if (fence && now) {
       const own = OWN.exec(fence[2].trim());
-      block = { ends: fence[1], head: line, lines: [], way: own ? (own[2] ?? own[4]) : 'words', lang: own?.[1], file: own?.[3] };
+      block = { ends: fence[1], head: line, lines: [], way: own ? (own[2] ?? own[5]) : 'words', lang: own?.[1], file: own?.[3], fixed: own?.[4] };
     } else if (line.startsWith('# ')) {
       const at = String(lessons.length + 1).padStart(2, '0');
       lessons.push((now = { title: `${at} · ${line.slice(2).trim()}`, lesson: '' }));
@@ -68,7 +69,9 @@ export function partOf(text, named) {
   if (block) wrong('a block that does not end');
   for (const one of lessons) {
     if (!one.start || !one.file) wrong(`"${one.title}" has no program that says the name of its file`);
-    one.id = `${project}-${one.file.replace(/\.[a-z]+$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`.slice(0, 38);
+    if (one.fixed !== undefined && !/^[a-z0-9-]{1,38}$/.test(one.fixed)) wrong(`"${one.title}" says id=${one.fixed}, and an id is small letters, digits and dashes, at most 38`);
+    one.id = one.fixed ?? `${project}-${one.file.replace(/\.[a-z]+$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`.slice(0, 38);
+    delete one.fixed;
     one.lesson = one.lesson.replace(/\n{3,}/g, '\n\n').trim();
   }
   return { workspace: { id: workspace, name: workspaceName.trim() }, part: { id: project, name: projectName.trim(), lessons }, ...(own ? { in: { id: own[1], name: own[2].trim() } } : {}) };

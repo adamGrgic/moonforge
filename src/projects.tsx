@@ -67,6 +67,11 @@ export interface ProjectsProps {
   onSee: (part: string, artifact: string) => void;
 }
 
+/** What a line that ships says of itself: new since it was last taken, changed both by the person and by a newer version, or no longer
+ *  shipped (updates.ts). */
+const TAGS: Readonly<Record<string, [string, string]>> = { new: ['new', 'New since you last took it'], update: ['update', 'An update is here, and you changed it too'], gone: ['no longer shipped', 'No longer shipped; what you changed is kept'] };
+const tagged = (mark: string | null): Partial<OutlineNode> => (mark && TAGS[mark] ? { tag: TAGS[mark]![0], note: TAGS[mark]![1] } : {});
+
 /** The part the tree was last drawn with. Kept apart from the tree, which is made anew where the widgets round it come and go. */
 let last: { here: string; project: string } | null = null;
 
@@ -104,7 +109,7 @@ export function Projects({ app, places, bench, kept, onOpen, onSee }: ProjectsPr
   }, [here]);
 
   const source = useMemo((): OutlineSource => {
-    const line = (part: string, tree: Tree, one: Component): OutlineNode => ({ id: lineOf(part, one.id), name: one.name, kind: one.kind === 'artifact' ? (one.type ?? 'picture') : tree.isBook(one) ? 'notebook' : one.kind });
+    const line = (part: string, tree: Tree, one: Component): OutlineNode => ({ id: lineOf(part, one.id), name: one.name, kind: one.kind === 'artifact' ? (one.type ?? 'picture') : tree.isBook(one) ? 'notebook' : one.kind, ...tagged(tree.markOf(one)) });
     // Under a file stand its outputs, as they are now, and what was kept of them.
     const lines = (part: string, tree: Tree, from: string | null): OutlineNode[] =>
       tree.shownIn(from).map((one) => {
@@ -114,7 +119,7 @@ export function Projects({ app, places, bench, kept, onOpen, onSee }: ProjectsPr
       });
     return {
       nodes: () =>
-        places.projects.map((of) => ({ id: projectLine(of.id), name: of.name, kind: 'project', strong: of.id === places.project.id, children: of.parts.map(({ id, name, ...rest }) => ({ id: lineOf(id), name, kind: 'part', strong: id === places.part.id, children: lines(id, id === places.part.id ? bench.tree : treeIn(kept, { id, name, ...rest }), null) })) })),
+        places.projects.map((of) => ({ id: projectLine(of.id), name: of.name, kind: 'project', strong: of.id === places.project.id, ...tagged(places.markOf('project', of.id)), children: of.parts.map(({ id, name, ...rest }) => ({ id: lineOf(id), name, kind: 'part', strong: id === places.part.id, ...tagged(places.markOf('part', id)), children: lines(id, id === places.part.id ? bench.tree : treeIn(kept, { id, name, ...rest }), null) })) })),
       listen: (heard) => {
         const all = [places.listen(heard), bench.listen(heard)];
         return () => all.forEach((one) => one());
@@ -148,6 +153,7 @@ export function Projects({ app, places, bench, kept, onOpen, onSee }: ProjectsPr
         onExpanded={unfold}
         current={bench.chosen === null ? lineOf(here) : lineOf(here, bench.chosenOutput ?? bench.chosen)}
         currentFill
+        tagInk="accent"
         cursorMark="focus"
         lineMenu={(node) => (node.kind === 'project' || node.kind === 'part' ? node.kind : ofLine(node.id).output ? null : 'component')}
         onRefused={(why) => void app.toasts.add(why, { kind: 'error' })}

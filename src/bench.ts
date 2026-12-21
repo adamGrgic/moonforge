@@ -18,6 +18,7 @@ import { joined } from './program.ts';
 import { Programs } from './programs.ts';
 import { Runs } from './runs.ts';
 import type { Begins, Code, Component } from './tree.ts';
+import type { Differs } from './updates.ts';
 import { CODES, isCode, isOwn, Tree } from './tree.ts';
 
 const WHERE = 'moonforge.where';
@@ -63,12 +64,13 @@ export class Bench {
   readonly programs = new Programs(() => this.tell(), (heard) => this.listen(heard));
   private cooked: string | null = null;
 
-  constructor(kept: Shared, begins?: Begins, { follows = false, kitchen, settles = 1200 }: { follows?: boolean; kitchen?: () => Worker; settles?: number } = {}) {
+  /** `ships` where the part is one that comes with the app or a package, whose newer versions are merged with what is there. */
+  constructor(kept: Shared, begins?: Begins, { follows = false, kitchen, settles = 1200, ships = false }: { follows?: boolean; kitchen?: () => Worker; settles?: number; ships?: boolean } = {}) {
     this.follows = follows;
     this.settles = settles;
     this.kitchen = new Kitchen(() => this.tell(), (heard) => this.listen(heard), kitchen, () => this.sayWhere());
     this.kitchen.onDone = () => this.settle();
-    this.enter(kept, begins);
+    this.enter(kept, begins, ships);
   }
 
   get assembly(): Component | null {
@@ -88,11 +90,11 @@ export class Bench {
   }
 
   /** Another project: its tree, and what was open in it. */
-  enter(kept: Shared, begins?: Begins): void {
+  enter(kept: Shared, begins?: Begins, ships = false): void {
     this.unheard();
     this.kept = kept;
     clearTimeout(this.settling);
-    this.tree = new Tree(kept, begins);
+    this.tree = new Tree(kept, begins, ships);
     this.runs = new Runs(kept);
     this.programs.enter(kept);
     this.compared = null;
@@ -146,7 +148,7 @@ export class Bench {
       if (code === this.recipe?.id) this.cook();
       this.onWritten(code, value);
     } else if (key.startsWith('moonforge.runs.')) this.runs.again(key.slice(15));
-    else if (key === 'moonforge.tree') return this.tree.again();
+    else if (key === 'moonforge.tree' || key === 'moonforge.taken') return this.tree.again();
     else if (key === WHERE) this.goWhere(value);
     else if (key === 'moonforge.open' && this.follows) this.put(this.tree.get(value));
     else return;
@@ -185,6 +187,8 @@ export class Bench {
     }
     for (const kind of CODES) this.shown[kind] ??= this.first(kind);
     this.code ??= this.assembly ?? this.shader ?? this.recipe ?? this.source;
+    // A lesson that came since it was last taken is new until it is opened.
+    if (!this.follows) this.tree.seen(this.tree.lessonOf(one) ?? this.tree.lessonOf(this.code));
     this.programs.look(this.source?.id ?? '');
     if (had !== this.assembly?.id || !this.states.length) this.read();
     this.cook();
@@ -348,6 +352,29 @@ export class Bench {
     this.pointed = null;
     if (id === this.assembly?.id) this.read();
     if (id === this.recipe?.id) this.cook();
+    this.tell();
+  }
+
+  /** What both the person and a newer version changed of the lesson that is open, each as it has it. */
+  get update(): Differs[] {
+    return this.tree.update(this.tree.lessonOf(this.lesson));
+  }
+  /** Whether the lesson that is open ships no longer, and is kept for what was changed in it. */
+  get gone(): boolean {
+    const { lesson } = this;
+    const folder = lesson && (this.tree.get(lesson.in) ?? lesson);
+    return !!folder && this.tree.markOf(folder) === 'gone';
+  }
+  /** Settles the update of the lesson that is open: theirs, the newer version, taken, or the person's kept. What their file had is noted
+   *  as a run first, so that it can be gone back to. */
+  settleUpdate(take: boolean): void {
+    const lesson = this.tree.lessonOf(this.lesson);
+    if (lesson === null) return;
+    const file = this.tree.fileOf(lesson);
+    const code = this.update.find((one) => one.field === 'code');
+    if (take && file && code) this.write(file.id, code.theirs);
+    this.tree.settle(lesson, take);
+    this.answer = null;
     this.tell();
   }
 

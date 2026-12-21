@@ -485,6 +485,42 @@ html {
   color: var(--mg-text);
 }
 
+/* A lesson both the person and a newer version changed, or one no longer shipped: a line in the accent's margin, and the choice. */
+.mf-update {
+  margin: 12px 0 4px;
+  padding: 2px 0 2px 12px;
+  border-left: 2px solid var(--mg-accent);
+  color: var(--mg-dim);
+  line-height: 1.55;
+}
+
+.mf-update p {
+  margin: 0 0 8px;
+}
+
+.mf-update strong {
+  color: var(--mg-text);
+  font-weight: 600;
+}
+
+.mf-compare {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.mf-sides {
+  margin: 0;
+}
+
+.mf-sides dt {
+  color: var(--mg-text);
+}
+
+.mf-sides dd {
+  margin: 2px 0 0 12px;
+}
+
 .mf-answer {
   min-height: 3em;
   margin: 14px 0 0;

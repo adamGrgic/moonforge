@@ -51,10 +51,11 @@ export function standsOf(said: unknown): Record<string, Stand> {
   return Object.fromEntries(Object.entries((said ?? {}) as Record<string, Stand>).filter(([ending, one]) => ending in LANGUAGES && good(one)));
 }
 
-/** Those that came with the app; none where its page is alone. */
-export async function packs(): Promise<{ courses: Pack[]; stands: Record<string, Stand> }> {
+/** Those that came with the app; none where its page is alone. `known` where they were read: only then is a course that is not among
+ *  them one that ships no longer. */
+export async function packs(): Promise<{ courses: Pack[]; stands: Record<string, Stand>; known: boolean }> {
   const said = (await fetch('courses/index.json').then((one) => (one.ok ? one.json() : {}), () => ({})).catch(() => ({}))) as { courses?: unknown; stands?: unknown };
   // The languages first: a lesson in one nobody knows is left out.
   const stands = standsOf(said.stands);
-  return { courses: packsOf(said.courses), stands };
+  return { courses: packsOf(said.courses), stands, known: Array.isArray(said.courses) };
 }

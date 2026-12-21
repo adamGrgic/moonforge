@@ -44,7 +44,7 @@ import { HOW, lessonOf } from './lessons.ts';
 import { Notebook } from './notebookview.tsx';
 import { AssemblyCode, Lesson, OverTime, Registers, ShaderCode } from './panels.tsx';
 import type { Part } from './places.ts';
-import { keptIn, Places, treeIn } from './places.ts';
+import { keptIn, Places, shipped, treeIn } from './places.ts';
 import { makesOn, placeOf, projectsSaid } from './making.ts';
 import type { Code, Component, Kind } from './tree.ts';
 import { CODES, isCode, isOwn, teach } from './tree.ts';
@@ -72,10 +72,12 @@ const kept = arrived.kept ?? sharedHere(keptStore());
 /** The one panel this window is of, where it is no whole one. */
 const SEE = seeing(info.panels);
 // Courses that came as data are there before any project is opened.
-const { courses, stands } = arrived.how === 'in' ? await packs() : { courses: [], stands: {} };
-teach(courses);
-const places = new Places(kept, courses);
-const bench = new Bench(keptIn(kept, places.part.id), places.part.begins, { follows: SEE !== null });
+const { courses, stands, known } = arrived.how === 'in' ? await packs() : { courses: [], stands: {}, known: false };
+teach(courses, known);
+// What ships now is merged with what was taken of it and what the person made (updates.ts); a window of one panel follows another's.
+const places = new Places(kept, courses, { known: known && SEE === null });
+const bench = new Bench(keptIn(kept, places.part.id), places.part.begins, { follows: SEE !== null, ships: shipped(places.part) });
+places.seen(places.part.id);
 
 const sliders = controls('Sliders', (ui) => {
   ui.slider('size', 0, 1, { init: 0.4, step: 0.01 });
@@ -313,7 +315,8 @@ const app: Template = {
       if (places.part.id !== open) {
         open = places.part.id;
         chosen = '';
-        bench.enter(keptIn(kept, open), places.part.begins);
+        bench.enter(keptIn(kept, open), places.part.begins, shipped(places.part));
+        places.seen(open);
         // What is seen of a kind of file this part has none of goes away with the part that had it.
         for (const kind of CODES) if (!bench.shown[kind]) for (const id of OF[kind]) app.closeTab(id);
         if (bench.code) show(bench.code);
@@ -377,6 +380,11 @@ const app: Template = {
     app.commands.add({ id: 'workspace.rename', name: 'Rename this workspace…', run: () => renameWorkspace() });
     app.commands.add({ id: 'places.open', name: 'Workspaces', run: () => document.querySelector<HTMLElement>('.mf-places button')?.click() });
     bind({ 'alt+w': 'places.open', 'alt+shift+n': 'project.new', 'alt+shift+m': 'project.rename', 'alt+shift+delete': 'project.remove', 'alt+shift+t': 'part.new', 'alt+shift+s': 'workspace.new', 'alt+shift+e': 'workspace.rename' });
+    /** Where both the person and a newer version renamed a project or a part that ships: which of the two names it keeps. */
+    const nameUpdate = (kind: 'part' | 'project', id: string) => {
+      const now = places.renamed(kind, id);
+      return now === null ? [] : [{ id: 'take-name', label: `Take theirs: ${now}`, run: () => places.settleName(kind, id, true) }, { id: 'keep-name', label: 'Keep my name', run: () => places.settleName(kind, id, false) }, { kind: 'separator' as const }];
+    };
     // The projects of the one that is open are in the tree, and here are the workspaces alone.
     app.menus.add({
       id: 'places',
@@ -395,6 +403,7 @@ const app: Template = {
       items: (line) => {
         const of = places.projects.find(({ id }) => id === projectOf(line)) ?? places.project;
         return [
+          ...nameUpdate('project', of.id),
           { id: 'rename', label: 'Rename…', run: () => renameProject(of) },
           { id: 'add', label: 'Add', items: [adding(() => staying(() => places.go(of.id)), 'part.new', 'Part…'), { kind: 'separator' }, ...addIn(() => staying(() => places.go(of.id))), { kind: 'separator' }, adding(() => {}, 'project.new', 'Project…')] },
           { kind: 'separator' },
@@ -494,6 +503,7 @@ const app: Template = {
       items: (line) => {
         const { there } = lineMenu(line);
         return [
+          ...nameUpdate('part', ofLine(line ?? '').part),
           { id: 'rename', label: 'Rename…', run: () => renamePart(ofLine(line ?? '').part) },
           { id: 'add', label: 'Add', items: [...addIn(there(() => {})), { kind: 'separator' }, adding(there(() => {}), 'part.new', 'Part…')] },
           { kind: 'separator' },

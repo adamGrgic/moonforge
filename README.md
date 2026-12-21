@@ -26,6 +26,11 @@ Where a course needs a tool that is not installed, such as a CUDA compiler, a sm
 output says which of the two ran it. Courses are Markdown files in [courses/](courses/), and `node scripts/courses.mjs check courses/*`
 runs every lesson as it begins and with its answer.
 
+Learning keeps changing, and what you change of it stays yours. When a newer version comes, a lesson only it changed is taken as it
+is, and one only you changed stays as you left it. One you both changed keeps yours, and says an update is available, with Compare,
+Keep mine and Take theirs. A new lesson is marked new, and one that ships no longer goes, unless you changed it
+([decision 0015](docs/decisions/0015-what-ships-and-what-a-person-changed-are-two-layers.md)).
+
 You can make workspaces of your own and switch between them at the top left. A folder `pluto-…` beside this one, with a `courses/`
 folder in it, is a package: each of its courses comes as a workspace of its own
 ([decision 0014](docs/decisions/0014-it-comes-with-learning-and-packages-are-workspaces.md)). rocketfactory's labs are such a package,

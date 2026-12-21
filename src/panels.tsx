@@ -2,9 +2,10 @@
 
 import { useState } from 'preact/hooks';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
-import { CodeView, FigureTable, MarkdownEditor, Plot, Prose, TransportBar, useHeard } from '../../moonglass/src/preact/index.ts';
+import { CodeView, Dialog, DiffView, FigureTable, MarkdownEditor, Plot, Prose, TransportBar, useHeard } from '../../moonglass/src/preact/index.ts';
 import type { Bench } from './bench.ts';
 import type { Code, Component } from './tree.ts';
+import type { Field } from './updates.ts';
 import { isCode } from './tree.ts';
 import { explained, MEMORY_FROM, MEMORY_SIZE, REGISTERS, wordAt } from './riscv.ts';
 
@@ -18,6 +19,67 @@ function FileName({ bench, lesson, name, onOpen }: { bench: Bench; lesson: Compo
       </button>
     </p>
   ) : null;
+}
+
+const FIELD_NAMES: Readonly<Record<Field, string>> = { title: 'its name', file: 'the name of its file', words: 'its words', code: 'its code', place: 'where it stands' };
+const listed = (all: readonly string[]) => (all.length < 2 ? (all[0] ?? '') : `${all.slice(0, -1).join(', ')} and ${all.at(-1)}`);
+
+/** A lesson both the person and a newer version changed: theirs is what is seen, and they choose. Compare shows the two side by side, in a
+ *  dialog wide enough for both. */
+function Update({ bench, title }: { bench: Bench; title: string }) {
+  const [comparing, setComparing] = useState(false);
+  const { update, gone } = bench;
+  if (gone)
+    return (
+      <p class="mf-update" role="status">
+        <strong>This lesson is no longer shipped.</strong> You changed it, so it is kept here as you left it.
+      </p>
+    );
+  if (!update.length) return null;
+  const settle = (take: boolean) => (setComparing(false), bench.settleUpdate(take));
+  const choices = (
+    <>
+      <button type="button" class="mg-control mg-button ghost" onClick={() => settle(false)}>
+        Keep mine
+      </button>
+      <button type="button" class={comparing ? 'mg-control mg-button' : 'mg-control mg-button ghost'} onClick={() => settle(true)}>
+        Take theirs
+      </button>
+    </>
+  );
+  const named = (field: Field) => FIELD_NAMES[field].replace(/^./, (first) => first.toUpperCase());
+  return (
+    <div class="mf-update" role="status">
+      <p>
+        <strong>An update to this lesson is available.</strong> You changed {listed(update.map((one) => FIELD_NAMES[one.field]))}, and so did the newer version. What you see is yours.
+      </p>
+      <div class="ask-row">
+        <button type="button" class="mg-control mg-button ghost" onClick={() => setComparing(true)}>
+          Compare
+        </button>
+        {choices}
+      </div>
+      <Dialog open={comparing} onClose={() => setComparing(false)} label={`Compare: ${title}`} size="large" footer={choices}>
+        <div class="mf-compare">
+          {update.map((one) =>
+            one.field === 'words' || one.field === 'code' ? (
+              <DiffView key={one.field} older={one.mine} newer={one.theirs} label={`The two versions of ${FIELD_NAMES[one.field]}`} layout="side" names={['Mine', 'Theirs']} head={<strong>{named(one.field)}</strong>} />
+            ) : (
+              <dl key={one.field} class="mf-sides">
+                <dt>{named(one.field)}</dt>
+                <dd>
+                  Mine: <strong>{one.mine}</strong>
+                </dd>
+                <dd>
+                  Theirs: <strong>{one.theirs}</strong>
+                </dd>
+              </dl>
+            ),
+          )}
+        </div>
+      </Dialog>
+    </div>
+  );
 }
 
 export function Lesson({ app, bench, onOpen }: { app: MoonGlass; bench: Bench; onOpen: (id: string) => void }) {
@@ -62,6 +124,7 @@ export function Lesson({ app, bench, onOpen }: { app: MoonGlass; bench: Bench; o
           Notebook
         </button>
       </div>
+      <Update key={lesson.id} bench={bench} title={bench.tree.titleOf(lesson)} />
       <h2>{bench.tree.titleOf(lesson)}</h2>
       {edits ? <MarkdownEditor label="The lesson" value={text} onChange={(said) => (setWriting(lesson.id), bench.write(lesson.id, said))} groups={[]} kinds={[]} placeholder="What is it, why is it so, and what is there to try?" /> : <Prose source={text} look="article" fences={{ file: ({ text: name }) => <FileName bench={bench} lesson={lesson} name={name.trim()} onOpen={onOpen} /> }} />}
       {!edits && lab && ('check' in lab || (lab.kind === 'program' && (lab.tests || lab.expect))) && (
