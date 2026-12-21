@@ -285,3 +285,23 @@ test('a part that comes later of a course in a workspace of its own goes to it, 
   const places = new Places(kept, PACKS);
   assert.deepEqual(shape(places).at(-1), ['Mine', ['Road', 'nv1', 'nv2']]);
 });
+
+test('a course of a package that was given to Learning goes to its own workspace, once, with all that was made in it', () => {
+  const packs: Pack[] = [
+    { id: 'cuda', name: 'CUDA', parts: [{ id: 'cu1', name: '1 · Kernels', lessons: [] }] },
+    { id: 'nvidia', name: 'Road', in: { id: 'nvidia', name: 'Road' }, parts: [{ id: 'nv1', name: '1 · C++', lessons: [] }, { id: 'nv2', name: '2 · Kernels', lessons: [] }] },
+  ];
+  const road = { id: 'nvidia', name: 'Road', parts: [{ id: 'nv1', name: '1 · C++', begins: 'nv1' }, { id: 'nv2', name: '2 · Kernels', begins: 'nv2' }], last: 'nv2' };
+  const was = (more: object[] = []) => ({ at: 'home', all: [{ id: 'home', name: 'Learning', projects: [{ id: 'learning', name: 'Assembly', parts: [{ id: 'first', name: 'First steps' }], last: 'first' }, { id: 'cuda', name: 'CUDA', parts: [{ id: 'cu1', name: '1 · Kernels', begins: 'cu1' }], last: 'cu1' }, road], last: 'nvidia' }, ...more], came: ['apart', 'rfspace', 'gpu1', 'gpu2', 'cu1', 'nv1', 'nv2'] });
+  const kept = store(new Map([['moonforge.workspaces', JSON.stringify(was())]]));
+  treeIn(kept, { id: 'nv2', name: '', begins: 'nv2' }).add('simulation', 'mine', null);
+  const places = new Places(kept, packs);
+  assert.deepEqual(shape(places), [['Learning', ['Assembly', 'first'], ['CUDA', 'cu1']], ['Road', ['Road', 'nv1', 'nv2']]]);
+  assert.deepEqual([places.workspace.name, places.part.id], ['Road', 'nv2'], 'what was open is open');
+  assert.ok(treeIn(kept, places.part).all.some((one) => one.name === 'mine'));
+  places.goWorkspace('home');
+  places.renameWorkspace('Mine', 'nvidia');
+  assert.deepEqual(shape(new Places(kept, packs)).map((one) => one[0]), ['Learning', 'Mine'], 'and once: what is done with it after stays');
+  const own = new Places(store(new Map([['moonforge.workspaces', JSON.stringify(was([{ id: 'x', name: 'road', projects: [{ id: 'b', name: 'B', parts: [{ id: 'b', name: 'B' }], last: 'b' }], last: 'b' }]))]])), packs);
+  assert.deepEqual(shape(own).map((one) => one.slice(0, 4)), [['Learning', ['Assembly', 'first'], ['CUDA', 'cu1'], ['Road', 'nv1', 'nv2']], ['road', ['B', 'b']]], 'nor where somebody has a workspace of its name');
+});

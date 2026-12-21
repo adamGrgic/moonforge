@@ -47,7 +47,8 @@ are never named.
 - A part already given by an earlier folder is left out of a later one, with a line that says so. A package may still hold a course
   that came into the app since.
 - Whoever had the rocketfactory project in Learning finds it in a workspace of its own, once, with everything made in it. Its labs are
-  read from the package, by the ids they had.
+  read from the package, by the ids they had. A course of a package that was given to Learning before, such as one beside the app under
+  its earlier name, goes to its own workspace the same way, once.
 - The app still runs recipes and draws what rocketfactory makes ([0006](0006-rocketfactory-runs-in-the-page-as-recipes.md)): only the
   labs moved.
 
