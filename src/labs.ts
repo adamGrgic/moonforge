@@ -1,5 +1,5 @@
 // The labs of this first look, as data: a lesson, the code to start from, and what is true once it is answered. How a lab is
-// written as a folder of its own is still to be settled (moonforge-2); this is its shape in one file.
+// written as a folder of its own is still to be settled; this is its shape in one file.
 
 import type { Machine } from './riscv.ts';
 import { MEMORY_FROM, REGISTERS, wordAt } from './riscv.ts';
