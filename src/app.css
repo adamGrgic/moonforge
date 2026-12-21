@@ -390,6 +390,11 @@ html {
   flex: 1;
 }
 
+/* What may be pressed in a play bar shows it by its colour alone, with no ground. */
+.mg-workbench .mg-tbtn:hover {
+  background: none;
+}
+
 .mg-workbench .mg-scrub input {
   flex: 1;
   width: auto;
@@ -1105,6 +1110,27 @@ html[data-see~='graphic'] :is(.tpl-dock, .mg-workbench, .mg-group, .mg-group > .
 
 .nb-came s::after {
   content: ' →';
+}
+
+/* The lab's bar under a piece of assembly, and what the step looked at does. */
+.nb-run {
+  margin: 8px 0 0 6px;
+}
+
+.nb-says {
+  margin: 6px 0 0 12px;
+  color: var(--mg-dim);
+}
+
+/* What the step changed stands out; what it left is quiet. */
+.nb-stood strong {
+  color: var(--mg-dim);
+  font-weight: 400;
+}
+
+.nb-stood [data-new] strong {
+  color: var(--mf-new);
+  font-weight: 600;
 }
 
 .nb-wrong {

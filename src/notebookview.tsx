@@ -5,13 +5,14 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import type { CodeProblem } from '../../moonglass/src/core/code.ts';
 import type { ImmediatePanel } from '../../moonglass/src/core/immediate.ts';
-import { CodeView, ImmediateView, MarkdownEditor, Prose, Segmented, useHeard } from '../../moonglass/src/preact/index.ts';
+import { CodeView, ImmediateView, MarkdownEditor, Prose, Segmented, TransportBar, useHeard } from '../../moonglass/src/preact/index.ts';
 import type { Bench } from './bench.ts';
 import type { Done } from './engine/cook.ts';
 import { Kitchen } from './engine/kitchen.ts';
 import { sharedWorker } from './engine/shared.ts';
-import type { Piece, Ran, Way } from './notebook.ts';
-import { chainsOf, going, goesOn, piecesOf, putAfter, ranAll, readsFrom, without, written } from './notebook.ts';
+import type { Piece, Ran, Standing, Way } from './notebook.ts';
+import { chainsOf, going, goesOn, piecesOf, putAfter, ranAll, readsFrom, standingAt, without, written } from './notebook.ts';
+import { Stepping } from './playhead.ts';
 import type { Print } from './prints.ts';
 import { Prints, TALL, WIDE } from './prints.ts';
 import type { Light } from './shader.ts';
@@ -29,8 +30,11 @@ interface Cooked {
   wrong: string | null;
 }
 
-/** What a notebook has that outlasts one drawing of it: its kitchens and its prints. */
+/** What a notebook has that outlasts one drawing of it: its kitchens, its prints, and where each piece of assembly is stepped to. */
 class Works {
+  /** What came of each piece, as it was drawn last. */
+  ran: readonly (Ran | null)[] = [];
+  private readonly steppings: Stepping[] = [];
   private readonly heard = new Set<() => void>();
   private readonly start = sharedWorker(() => new Worker(new URL('engine/worker.js', document.baseURI), { type: 'module' }));
   private readonly kitchens: Kitchen[] = [];
@@ -43,6 +47,13 @@ class Works {
     for (const one of this.heard) one();
   };
   kitchen = (at: number): Kitchen => (this.kitchens[at] ??= new Kitchen(this.tell, this.listen, this.start));
+  stepping = (at: number): Stepping =>
+    (this.steppings[at] ??= new Stepping(() => {
+      const ran = this.ran[at];
+      return ran?.states.length ? { source: ran.source, steps: ran.states.length - 1 } : null;
+    }, this.tell, this.listen));
+  /** Whether a run is one of this notebook's, which is let go of as it goes. */
+  owns = (run: unknown): boolean => this.steppings.some((one) => one.transport === run);
 }
 
 export interface NotebookProps {
@@ -72,6 +83,13 @@ export function Notebook({ app, bench, sliders, light, onOpen }: NotebookProps) 
     return { pieces, ran: ranAll(pieces, rest), chains: chainsOf(pieces, rest) };
   }, [key]);
   useEffect(() => chains.forEach((chain, at) => works.kitchen(at).cook(chain.text, true)), [chains]);
+  works.ran = ran;
+  // The keys step the piece that has the keyboard, and the lab's run again once none has it.
+  const keys = (at: number | null) => {
+    if (at !== null) bench.keyed = works.stepping(at).transport;
+    else if (works.owns(bench.keyed)) bench.keyed = null;
+  };
+  useEffect(() => () => keys(null), []);
 
   const cooked = new Map<number, Cooked>();
   chains.forEach((chain, at) => {
@@ -142,6 +160,11 @@ export function Notebook({ app, bench, sliders, light, onOpen }: NotebookProps) 
     </div>
   );
   const Writing = ({ after }: { after: number }) => adding === after ? <Words text="" writing onWriting={() => setAdding(null)} onWrite={(body) => body.trim() && change((now) => putAfter(now, pieces, after, 'words', body))} /> : null;
+  /** Where a piece of assembly stands at the step it is stepped to; null before anyone steps, and as it is written. */
+  const stood = (at: number): Standing | null => {
+    const step = ran[at] ? works.stepping(at).at : null;
+    return step === null ? null : standingAt(ran[at]!, step);
+  };
   const slid = pieces.findIndex((one) => one.kind === 'shader' && /\b(size|glow)\b/.test(one.text));
 
   return (
@@ -159,7 +182,14 @@ export function Notebook({ app, bench, sliders, light, onOpen }: NotebookProps) 
         {pieces.length > 0 && <Add after={-1} />}
         {Writing({ after: -1 })}
         {pieces.map((piece, at) => (
-          <div key={`${lesson?.id}:${piece.file ?? at}`} class="nb-piece" data-kind={piece.kind} data-mf-lang={piece.kind === 'words' ? undefined : piece.kind}>
+          <div
+            key={`${lesson?.id}:${piece.file ?? at}`}
+            class="nb-piece"
+            data-kind={piece.kind}
+            data-mf-lang={piece.kind === 'words' ? undefined : piece.kind}
+            onFocusIn={piece.kind === 'assembly' ? () => keys(at) : undefined}
+            onFocusOut={piece.kind === 'assembly' ? (event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && keys(null) : undefined}
+          >
             {piece.kind === 'words' ? (
               <Words text={piece.text} writing={editing === at} onWriting={(on) => setEditing(on ? at : null)} onWrite={(body) => (body.trim() ? write(piece, body) : change((now) => without(now, piece)))} />
             ) : (
@@ -172,6 +202,7 @@ export function Notebook({ app, bench, sliders, light, onOpen }: NotebookProps) 
                   find={false}
                   tall="60vh"
                   onChange={(body) => write(piece, body)}
+                  marks={piece.kind === 'assembly' ? marksOf(stood(at)) : undefined}
                   problems={piece.kind === 'assembly' ? (ran[at]?.problems ?? []) : piece.kind === 'recipe' ? (cooked.get(at)?.problems ?? []) : piece.kind === 'program' ? [] : works.prints.problems(piece.text)}
                   head={
                     <span class="nb-bar">
@@ -195,7 +226,7 @@ export function Notebook({ app, bench, sliders, light, onOpen }: NotebookProps) 
                     </span>
                   }
                 />
-                {piece.kind === 'assembly' && piece.text.trim() && <Came ran={ran[at]!} />}
+                {piece.kind === 'assembly' && piece.text.trim() && <Stepped app={app} at={at} ran={ran[at]!} stepping={works.stepping(at)} standing={stood(at)} />}
                 {piece.kind === 'program' && piece.file && <Programmed app={app} bench={bench} file={piece.file} name={piece.name} />}
                 {piece.kind === 'recipe' && <Cook cooked={cooked.get(at)!} />}
                 {piece.kind === 'shader' && piece.text.trim() && (works.prints.none ? <p class="nb-wrong">{works.prints.none}</p> : <canvas class="nb-picture" ref={usePlace(works.prints, at)} width={WIDE} height={TALL} role="img" aria-label={`The picture of piece ${at + 1}`} />)}
@@ -284,6 +315,45 @@ function Written({ text, draft, height }: { text: string; draft: { current: stri
     <div ref={box}>
       <MarkdownEditor label="These words" value={now} height={height} onChange={(to) => (setNow(to), (draft.current = to))} />
     </div>
+  );
+}
+
+const marksOf = (standing: Standing | null) => (standing?.line ? [{ line: standing.line, says: 'Runs next' }] : []);
+
+/** A piece of assembly with the lab's bar under it: what the whole run came to until somebody steps, and then that step. */
+function Stepped({ app, at, ran, stepping, standing }: { app: MoonGlass; at: number; ran: Ran; stepping: Stepping; standing: Standing | null }) {
+  return (
+    <>
+      {ran.states.length > 1 && (
+        <div class="nb-run">
+          <TransportBar model={stepping.transport} app={app} label={`The run of piece ${at + 1}`} />
+        </div>
+      )}
+      {standing ? <Stood standing={standing} /> : <Came ran={ran} />}
+    </>
+  );
+}
+
+/** The registers and memory at a step, with what that step changed standing out. */
+function Stood({ standing: { says, registers, memory } }: { standing: Standing }) {
+  const one = (name: string, now: number, was: number | null) => (
+    <span key={name} data-new={was === null ? undefined : ''}>
+      <code>{name}</code> {was !== null && <s>{said(was)}</s>} <strong>{said(now)}</strong>
+    </span>
+  );
+  return (
+    <>
+      <p class="mf-says nb-says" role="status">
+        {says}
+      </p>
+      {registers.length + memory.length > 0 && (
+        <p class="nb-came nb-stood">
+          {registers.map((each) => one(each.name, each.now, each.was))}
+          {memory.slice(0, 16).map((each) => one(String(each.address), each.now, each.was))}
+          {memory.length > 16 && <span>and {memory.length - 16} more places in memory</span>}
+        </p>
+      )}
+    </>
   );
 }
 

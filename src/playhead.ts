@@ -88,3 +88,53 @@ export function whichever(now: () => TransportModel): TransportModel {
     listen: (heard) => now().listen(heard),
   };
 }
+
+/** What a run that is worked out again as it is written is now: what it began from, and how many steps it has. */
+export interface Changing {
+  source: string;
+  steps: number;
+}
+
+/** A playhead over a run that is worked out again as it is written. Before anyone steps it is at no step, and it is again once what
+ *  was stepped through is another: what is seen then is the whole run. */
+export class Stepping {
+  private of: string | null = null;
+  private readonly play: Playhead;
+  private readonly run: () => Changing | null;
+  readonly transport: TransportModel;
+
+  constructor(run: () => Changing | null, told: () => void, hears: TransportModel['listen']) {
+    this.run = run;
+    this.play = new Playhead(() => this.run()?.steps ?? 0, (sought) => (this.moved(sought), told()), hears);
+    const { play, step, back, timeline } = this.play.transport;
+    const fresh = <A extends unknown[]>(does: (...said: A) => void) => (...said: A) => (this.fresh(), does(...said));
+    this.transport = {
+      ...this.play.transport,
+      play: fresh(play),
+      step: fresh(step),
+      back: fresh(back!),
+      timeline: { ...timeline!, at: () => this.at ?? 0, seek: fresh(timeline!.seek) },
+    };
+  }
+
+  /** The step looked at; null where nobody has stepped through the run as it is now. */
+  get at(): number | null {
+    const now = this.run();
+    return now && this.of === now.source ? Math.min(this.play.at, now.steps) : null;
+  }
+
+  /** Lets go of a run that is another now, so that what is pressed next begins at its start. */
+  private fresh(): boolean {
+    if (this.of === null || this.of === this.run()?.source) return false;
+    this.play.pause();
+    this.play.at = 0;
+    this.of = null;
+    return true;
+  }
+
+  /** A step that was still to come of a run that is another now changes nothing; any other is the run looked at step by step. */
+  private moved(sought: boolean): void {
+    if (this.fresh()) return;
+    if (this.of === null && (sought || this.play.transport.playing())) this.of = this.run()?.source ?? null;
+  }
+}

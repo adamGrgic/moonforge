@@ -398,7 +398,9 @@ export class Bench {
     this.play.at = 0;
   }
 
+  /** The run of a notebook's piece that has the keyboard, which the keys drive while it has it. */
+  keyed: TransportModel | null = null;
   /** The assembly's run as moonglass's play bar drives it, and the recipe's; and for the keys, that of the code worked on. */
   readonly transport: TransportModel = this.play.transport;
-  readonly run: TransportModel = whichever(() => (this.code?.kind === 'recipe' ? this.kitchen.play : this.code?.kind === 'program' ? this.programs.play : this.play).transport);
+  readonly run: TransportModel = whichever(() => this.keyed ?? (this.code?.kind === 'recipe' ? this.kitchen.play : this.code?.kind === 'program' ? this.programs.play : this.play).transport);
 }

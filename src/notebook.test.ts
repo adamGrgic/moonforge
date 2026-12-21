@@ -5,7 +5,8 @@ import { Bench } from './bench.ts';
 import { sharedWorker } from './engine/shared.ts';
 import type { File, Piece } from './notebook.ts';
 import { screenOf } from './seen.ts';
-import { chainsOf, going, isNotebook, piecesOf, putAfter, ranAll, readsFrom, without, written } from './notebook.ts';
+import { chainsOf, going, isNotebook, piecesOf, putAfter, ranAll, readsFrom, standingAt, without, written } from './notebook.ts';
+import { Stepping } from './playhead.ts';
 
 const FILE: File = { id: 'f', kind: 'assembly', name: 'loop.s', text: 'addi t0, t0, 1' };
 const TEXT = 'Put a number in.\n\n```asm\nli t0, 5\n```\n\nThen the file:\n\n```file\nloop.s\n```\n\n```python\nno\n```\n\nEnd.\n';
@@ -73,6 +74,66 @@ test('what goes on from a piece with a mistake says so and does not run, and one
   assert.match(all[1]!.wrong!, /piece above/);
   assert.equal(all[2]!.registers[0]!.now, 2);
   assert.match(ranAll(piecesOf(asm('x: j x', 'nop'), []), 'on')[0]!.wrong!, /Does its loop ever end/);
+});
+
+test('a piece stepped through stands at each step as it is then, the line that runs next marked and what that step changed apart', () => {
+  const ran = last(asm('li t0, 2\nli t1, 3\nadd t2, t0, t1\nsw t2, 1000(zero)'));
+  assert.equal(ran.states.length, 5);
+  const at = (k: number) => standingAt(ran, k)!;
+  assert.deepEqual([at(0).line, at(0).registers.map((one) => [one.name, one.now, one.was])], [1, [['t0', 0, null], ['t1', 0, null], ['t2', 0, null]]]);
+  assert.deepEqual(at(2).registers.map((one) => [one.name, one.now, one.was]), [['t0', 2, null], ['t1', 3, 0], ['t2', 0, null]]);
+  assert.deepEqual([at(3).line, at(3).registers.find((one) => one.name === 't2')], [4, { name: 't2', now: 5, was: 0 }]);
+  assert.match(at(2).says, /t2 becomes|t2 gets/);
+  assert.deepEqual(at(4).memory, [{ address: 1000, now: 5, was: 0 }]);
+  assert.deepEqual([at(4).line, at(3).memory[0]], [null, { address: 1000, now: 0, was: null }]);
+  assert.equal(standingAt(ran, 9), null);
+});
+
+test('a piece that goes on from the one above is stepped from where that one ended, and one that begins anew from nothing', () => {
+  const [one, two, three] = ranAll(piecesOf(asm('li t0, 4', 'addi t0, t0, 1', '!addi t0, t0, 1'), []), 'on');
+  assert.deepEqual(standingAt(one!, 1)!.registers, [{ name: 't0', now: 4, was: 0 }]);
+  assert.deepEqual([standingAt(two!, 0)!.registers, standingAt(two!, 1)!.registers], [[{ name: 't0', now: 4, was: null }], [{ name: 't0', now: 5, was: 4 }]]);
+  assert.deepEqual(standingAt(three!, 0)!.registers, [{ name: 't0', now: 0, was: null }]);
+  assert.notEqual(two!.source, three!.source);
+  const after = ranAll(piecesOf(asm('ad t0', 'li t1, 1'), []), 'on')[1]!;
+  assert.deepEqual([after.states, after.program], [[], null], 'what goes on from a mistake has nothing to step');
+});
+
+test('a piece is at no step until somebody steps it, and an edit of it or of what it goes on from goes back to its whole run', () => {
+  let text = asm('li t0, 1', 'li t1, 2\nli t1, 3');
+  const ran = () => ranAll(piecesOf(text, []), 'on')[1]!;
+  let told = 0;
+  const stepping = new Stepping(() => ({ source: ran().source, steps: ran().states.length - 1 }), () => (told += 1), () => () => {});
+  const { transport } = stepping;
+  assert.equal(stepping.at, null, 'before anyone steps, it is the whole run');
+  transport.setSpeed(4);
+  assert.equal(stepping.at, null, 'a speed chosen is no step');
+  transport.step();
+  transport.step();
+  assert.equal(stepping.at, 2);
+  transport.back!();
+  assert.deepEqual([stepping.at, standingAt(ran(), stepping.at!)!.registers[0]], [1, { name: 't1', now: 2, was: 0 }]);
+  text = asm('li t0, 1', 'li t1, 2\nli t1, 4');
+  assert.equal(stepping.at, null, 'its own code written again');
+  transport.step();
+  assert.equal(stepping.at, 1, 'stepped again, it begins at the start');
+  text = asm('li t0, 9', 'li t1, 2\nli t1, 4');
+  assert.equal(stepping.at, null, 'the piece above written again');
+  transport.timeline!.seek(99, true);
+  assert.equal(stepping.at, 2, 'it goes no further than its end');
+  assert.ok(told > 0);
+});
+
+test('Play plays a piece to its end, and stops there', async () => {
+  const ran = ranAll(piecesOf(asm('li t0, 1\nli t0, 2\nli t0, 3'), []), 'on')[0]!;
+  let ended: () => void = () => {};
+  const end = new Promise<void>((done) => (ended = done));
+  const stepping: Stepping = new Stepping(() => ({ source: ran.source, steps: ran.states.length - 1 }), () => stepping?.at === 3 && ended(), () => () => {});
+  stepping.transport.setSpeed(16);
+  stepping.transport.play(true);
+  assert.equal(stepping.at, 0, 'playing is stepping');
+  await end;
+  assert.deepEqual([stepping.at, stepping.transport.playing()], [3, false]);
 });
 
 test('a file says how it goes on by the place it is given in the text', () => {
@@ -156,4 +217,17 @@ test('a notebook is made as one thing with its own name, empty, and is nobody el
   assert.equal(again.folder.lesson?.id, made.id);
   again.open('loop');
   assert.deepEqual([again.lesson?.id, again.folder.lesson?.id, again.tree.isBook(again.lesson!)], ['l-loop', 'l-loop', false]);
+});
+
+test('the keys step the piece of a notebook that has the keyboard, and the lab’s own run once none has it', () => {
+  const bench = new Bench(store());
+  bench.open('loop');
+  const ran = ranAll(piecesOf(asm('li t0, 1\nli t0, 2'), []), 'on')[0]!;
+  const piece = new Stepping(() => ({ source: ran.source, steps: ran.states.length - 1 }), () => {}, () => () => {});
+  bench.keyed = piece.transport;
+  bench.run.step();
+  assert.deepEqual([piece.at, bench.at], [1, 0]);
+  bench.keyed = null;
+  bench.run.step();
+  assert.deepEqual([piece.at, bench.at], [1, 1]);
 });

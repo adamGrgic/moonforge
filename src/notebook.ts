@@ -7,7 +7,7 @@
 
 import type { CodeProblem } from '../../moonglass/src/core/code.ts';
 import type { Machine, Program } from './riscv.ts';
-import { assemble, REGISTERS, runOf } from './riscv.ts';
+import { assemble, explained, REGISTERS, runOf, wordAt } from './riscv.ts';
 import type { Code, Component } from './tree.ts';
 
 export type Way = 'on' | 'anew';
@@ -124,15 +124,22 @@ export interface Ran {
   steps: number;
   /** Why it did not end as it should, or could not begin. */
   wrong: string | null;
+  /** What it is run as, and the machine after each step from where it began; none where it could not be run. */
+  program: Program | null;
+  states: readonly Machine[];
+  /** What it began from: its own code and that of each piece it goes on from. Where it was stepped to holds while this does. */
+  source: string;
 }
 
 /** Runs the assembly of a notebook, each piece from where the one above it ended, or from nothing. */
 export function ranAll(pieces: readonly Piece[], rest: Way): (Ran | null)[] {
   let before: { program: Program; end: Machine } | 'broken' | null = null;
+  let above = '';
   return pieces.map((piece) => {
     if (piece.kind !== 'assembly') return null;
     const from = goesOn(piece, rest) ? before : null;
-    const none = { kind: 'assembly' as const, registers: [], memory: [], steps: 0 };
+    above = goesOn(piece, rest) ? `${above}\n\u0000${piece.text}` : piece.text;
+    const none = { kind: 'assembly' as const, registers: [], memory: [], steps: 0, program: null, states: [], source: above };
     if (from === 'broken') return { ...none, problems: [], wrong: 'This goes on from the piece above, which has to be mended first.' };
     const { program, problems } = assemble(piece.text, from);
     if (!program) {
@@ -142,7 +149,7 @@ export function ranAll(pieces: readonly Piece[], rest: Way): (Ran | null)[] {
     // A piece that says nothing to be run, its data alone or nothing yet, leaves everything as it was.
     if (!program.instructions.length) {
       before = { program, end: { ...(from?.end ?? runOf(program)[0]!), memory: program.data } };
-      return { ...none, problems, wrong: null };
+      return { ...none, problems, wrong: null, program };
     }
     const states = runOf(program, from);
     const [first, end] = [states[0]!, states.at(-1)!];
@@ -151,8 +158,33 @@ export function ranAll(pieces: readonly Piece[], rest: Way): (Ran | null)[] {
     const registers = REGISTERS.map((name, at) => ({ name, was: first.registers[at]!, now: end.registers[at]! })).filter((_, at) => at !== 0 && wrote.has(at));
     const word = (memory: Uint8Array, at: number) => new DataView(memory.buffer, memory.byteOffset).getInt32(at, true);
     const memory = Array.from({ length: end.memory.length / 4 }, (_, at) => ({ address: 1000 + at * 4, was: word(first.memory, at * 4), now: word(end.memory, at * 4) })).filter((one) => one.was !== one.now);
-    return { kind: 'assembly', problems, registers, memory, steps: end.steps, wrong: end.failed ? end.stopped : null };
+    return { kind: 'assembly', problems, registers, memory, steps: end.steps, wrong: end.failed ? end.stopped : null, program, states, source: above };
   });
+}
+
+/** A piece of assembly at one step of its run: the line that runs next, what that line does, and each register the piece writes
+ *  and place in memory its run changes, as it stands then. `was` is what it held before that step, where the step changed it. */
+export interface Standing {
+  line: number | null;
+  says: string;
+  registers: { name: string; now: number; was: number | null }[];
+  memory: { address: number; now: number; was: number | null }[];
+}
+export function standingAt(ran: Ran, at: number): Standing | null {
+  const { program, states } = ran;
+  const now = states[at];
+  if (!program || !now) return null;
+  const before = states[at - 1] ?? null;
+  const changed = (now: number, was: number | undefined) => ({ now, was: was !== undefined && was !== now ? was : null });
+  return {
+    line: now.stopped === null ? (program.instructions[now.pc / 4]?.line ?? null) : null,
+    says: explained(program, now),
+    registers: ran.registers.map(({ name }) => {
+      const k = (REGISTERS as readonly string[]).indexOf(name);
+      return { name, ...changed(now.registers[k]!, before?.registers[k]) };
+    }),
+    memory: ran.memory.map(({ address }) => ({ address, ...changed(wordAt(now.memory, address), before ? wordAt(before.memory, address) : undefined) })),
+  };
 }
 
 /** The recipes that go on from each other as one, since the engine does a recipe whole: its text, and at which line each piece begins. */
