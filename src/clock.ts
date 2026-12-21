@@ -2,7 +2,7 @@
 // and clocks the page asks for, so that any of them can be held, gone on with a step at a time, slower or faster, and begun again. The
 // page need know nothing of it. One that does may name what can be changed in it, by `simControls`. What is said between the two is the
 // kit's protocol of a simulation in a frame (`core/simbridge.ts`), and with it the controls, which that has no words for yet.
-// Nothing here is Moonforge's own: it goes to moonglass (moonglass-285).
+// Nothing here is Pluto's own: it goes to moonglass (moonglass-285).
 
 import { hud } from './hud.ts';
 import type { SimParam, SimValue } from '../../moonglass/src/core/simulation.ts';

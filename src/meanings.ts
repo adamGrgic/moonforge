@@ -168,7 +168,7 @@ function assembly(line: string, word: Word, about: About): Meaning | null {
   return { title: `${text}: ${known[0]}`, says: known[1], ...(here ? { here } : {}) };
 }
 
-/** The words of a shader: types, what steers it, what it works out, and what Moonforge gives it. */
+/** The words of a shader: types, what steers it, what it works out, and what Pluto gives it. */
 const SHADER: Readonly<Record<string, readonly [string, string]>> = {
   void: ['nothing', 'A function that gives nothing back.'], bool: ['yes or no', 'It is true or false.'], int: ['a whole number', 'With no point in it.'], uint: ['a whole number, never negative', 'With no point in it and no sign.'],
   float: ['a number with a point', 'It is written with one, such as 1.0.'],
@@ -201,8 +201,8 @@ const SHADER: Readonly<Record<string, readonly [string, string]>> = {
   any: ['is one of them true', 'Of a bvec.'], all: ['are they all true', 'Of a bvec.'], not: ['each turned round', 'Of a bvec.'], lessThan: ['less, part by part', 'Gives a bvec.'], greaterThan: ['greater, part by part', 'Gives a bvec.'], equal: ['the same, part by part', 'Gives a bvec.'],
   matrixCompMult: ['multiplied part by part', 'Each place of one table with the same place of the other.'], transpose: ['rows for columns', 'A table turned over its slanted line.'], inverse: ['what undoes it', 'A table that takes back what this one does.'], determinant: ['how much it stretches', 'By how much a table makes areas larger.'],
   isnan: ['is it no number', 'True where something could not be worked out, such as 0.0 / 0.0.'], isinf: ['is it without end', 'True where it is too large to be written.'],
-  time: ['seconds since it began', 'Given by Moonforge. It is what makes a picture move.'], size: ['your slider', 'Given by Moonforge, from 0 to 1.'], glow: ['your slider', 'Given by Moonforge, from 0 to 1.'],
-  picture: ['the recipe’s picture', 'picture(p) is its colour at p. Given by Moonforge.'], pixel: ['one dot of the recipe’s picture', 'How far one is from the next. Given by Moonforge.'], colour: ['what is asked of every dot', 'Moonforge runs this for each dot, with where it is. What it gives back is the dot’s colour.'],
+  time: ['seconds since it began', 'Given by Pluto. It is what makes a picture move.'], size: ['your slider', 'Given by Pluto, from 0 to 1.'], glow: ['your slider', 'Given by Pluto, from 0 to 1.'],
+  picture: ['the recipe’s picture', 'picture(p) is its colour at p. Given by Pluto.'], pixel: ['one dot of the recipe’s picture', 'How far one is from the next. Given by Pluto.'], colour: ['what is asked of every dot', 'Pluto runs this for each dot, with where it is. What it gives back is the dot’s colour.'],
 };
 
 function recipe(line: string, word: Word, about: About): Meaning | null {

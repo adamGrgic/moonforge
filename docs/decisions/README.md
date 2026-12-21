@@ -14,3 +14,4 @@
 | [0010](0010-programs-are-run-by-mythwright-or-by-the-page.md) | Programs are run by Mythwright, or by the page itself | accepted | 2026-12-20 |
 | [0011](0011-a-course-is-markdown-and-brings-what-it-needs.md) | A course is Markdown, and brings the language it needs | accepted | 2026-12-20 |
 | [0012](0012-a-workspace-holds-projects-and-a-project-its-parts.md) | A workspace holds projects, and a project its parts | accepted | 2026-12-20 |
+| [0013](0013-moonforge-is-called-pluto.md) | Moonforge is called Pluto, and its id stays | accepted | 2026-12-21 |

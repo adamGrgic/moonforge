@@ -90,7 +90,8 @@ impl Agent {
         if !*self.following.lock().expect("following lock")
             && found(&self.get(&way, "/api/projects")?["projects"], "id", &self.id).is_none()
         {
-            self.send(&way, "POST", "/api/projects", &json!({ "name": self.title, "set_up": false }))?;
+            // Named by the app's id, which is what it is found by: the title is what people read, and may change.
+            self.send(&way, "POST", "/api/projects", &json!({ "name": self.id, "set_up": false }))?;
         }
         self.follow();
         Ok(way)

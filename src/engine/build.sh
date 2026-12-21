@@ -1,10 +1,10 @@
 #!/bin/sh
 # rocketfactory's engine for the page, into dist/engine: its WebAssembly from the released main of the checkout beside this one
-# (MOONFORGE_ROCKETFACTORY names another), whatever that checkout has open, and the worker that runs it. Nothing is fetched.
+# (PLUTO_ROCKETFACTORY names another), whatever that checkout has open, and the worker that runs it. Nothing is fetched.
 # Where there is no rocketfactory, or no tool for it, the app is whole without: the panels of a recipe say so.
 set -eu
 here=$(cd "$(dirname "$0")/../.." && pwd)
-engine=${MOONFORGE_ROCKETFACTORY:-$here/../rocketfactory}
+engine=${PLUTO_ROCKETFACTORY:-${MOONFORGE_ROCKETFACTORY:-$here/../rocketfactory}}
 into=$here/dist/engine
 commit=$(git -C "$engine" rev-parse --verify --quiet main^0) || { echo "engine: there is no rocketfactory at $engine, so recipes cannot be run." >&2; exit 0; }
 if [ "$(cat "$into/from" 2>/dev/null || true)" != "$commit" ]; then

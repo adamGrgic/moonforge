@@ -1,4 +1,4 @@
-// Moonforge, a first look: write something, run it, see what happened, and understand why.
+// Pluto, a first look: write something, run it, see what happened, and understand why.
 //
 //   info.ts    its panels and how they lie       labs.ts    the labs: lesson, code, and what an answer is
 //   bench.ts   what it holds and may do          riscv.ts   the simulated processor and its assembler
@@ -292,7 +292,7 @@ const app: Template = {
     const helper = new Helper({
       id: info.id,
       project: () => places.part.id,
-      role: 'You are the guide in Moonforge, an app where somebody who is new to it learns assembly, GPUs, AI and maths by writing code, running it and watching what happens. You sit beside them and look at the same screen.',
+      role: 'You are the guide in Pluto, an app where somebody who is new to it learns assembly, GPUs, AI and maths by writing code, running it and watching what happens. You sit beside them and look at the same screen.',
       screen: () => screenOf(bench, { open: openNow(), chosen, sliders: slidersSaid(), where: `Workspace ${places.workspace.name}, project ${places.project.name}, part ${places.part.name}.`, projects: projectsSaid(places, treeOf) }),
       makes: HOW,
       seen: () => !document.hidden && groupOf(app.dock.root, 'ask')?.active === 'ask',
@@ -548,8 +548,8 @@ const app: Template = {
             .then((text) => reveal(bench.tree.add('simulation', one.name, null, { from: one.id, text }).id))
             .catch((error: Error) => app.toasts.add(error.message, { kind: 'error' }));
         }}
-        none={<p>This is the page alone, with no server behind it, so there is nobody to ask. Open Moonforge from the Start menu, or with <code>./moonforge open</code>.</p>}
-        out={<p>This page is not signed in. Open Moonforge from the Start menu, or with <code>./moonforge open</code>.</p>}
+        none={<p>This is the page alone, with no server behind it, so there is nobody to ask. Open Pluto from the Start menu, or with <code>./pluto open</code>.</p>}
+        out={<p>This page is not signed in. Open Pluto from the Start menu, or with <code>./pluto open</code>.</p>}
       />
     ));
     panel('made', () => <Simulation app={app} bench={bench} />);
@@ -805,7 +805,7 @@ if (SEE) document.documentElement.dataset.see = [SEE, ...(GRAPHIC.includes(SEE) 
 const { app: running } = mountTemplate(app, document.getElementById('root')!, { keep: !SEE });
 paintCode(document.body);
 nameWidgets(running, info.panels);
-document.title = SEE ? `${info.panels.find((one) => one.id === SEE)!.title}, Moonforge` : info.defaults.title!; // the kit writes the app's few words after it, and this one has none
+document.title = SEE ? `${info.panels.find((one) => one.id === SEE)!.title}, Pluto` : info.defaults.title!; // the kit writes the app's few words after it, and this one has none
 (window as unknown as { app: typeof running }).app = running; // for the look: it asks which commands no key reaches
 
 // The sky, by day in the light look and by night in the dark one.

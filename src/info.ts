@@ -35,7 +35,7 @@ export const info: TemplateInfo = {
     { id: 'output', title: 'Output', kind: 'canvas', home: 'see' },
   ] as TemplateInfo['panels'],
   chrome: { bar: true },
-  defaults: { title: 'Moonforge', label: '', viewport: 'beside', tier: 'full', density: 'comfortable' },
+  defaults: { title: 'Pluto', label: '', viewport: 'beside', tier: 'full', density: 'comfortable' },
   // The lesson with the projects behind it, over the registers, and the code with all the rest of the window.
   dock: () => dock(split('whole', 'row', LEFT, left(), code())),
 };

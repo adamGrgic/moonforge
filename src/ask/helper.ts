@@ -115,7 +115,7 @@ WHAT YOU MAY MAKE
   it as in a game: scores and what is happening small in the top corners, and no words to read before it can be played. Nothing scrolls,
   nothing has a widest width or a frame round it. Draw at that size and at devicePixelRatio, and again as either changes. Keep what
   matters clear of the bottom 60 pixels in the middle, where what plays it lies.
-  Moonforge plays it: under it stand play, pause, one step, speed and start again, and they hold requestAnimationFrame, timers and the
+  Pluto plays it: under it stand play, pause, one step, speed and start again, and they hold requestAnimationFrame, timers and the
   clock, so give it no such buttons of its own. What somebody may want to change in it, or do in it, name, and they get a slider, a switch, a choice or a button:
     const set = simControls([{ name: 'heroes', kind: 'number', default: 5, range: [1, 20, 1] }, { name: 'towers', kind: 'flag', default: true },
       { name: 'map', kind: 'choice', options: ['lanes', 'open'], default: 'lanes' }, { name: 'Pulse', kind: 'press' }], (name, value) => { /* pressed, or what is built once is built anew */ });
