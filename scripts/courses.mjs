@@ -1,10 +1,13 @@
-// courses.mjs pack <index.json> <folder…>     makes the courses in these folders into the one file the app reads
+// courses.mjs pack <index.json> <folder…> [--apart <folder…>]
+//                                             makes the courses in these folders into the one file the app reads: those after --apart
+//                                             (the packages beside the app) are each a workspace of its own, and the others in Learning
 // courses.mjs check <folder…> [--only words]  runs every lesson: as it begins it must run and not be right, and its answer must be right
 //
 // A course is a folder of Markdown files, each a part of it:
 //
 //   workspace: dsa | Data Structures and Algorithms
 //   project: dsa1 | 1 · What things cost
+//   in: road | Road to a job                        the workspace it is in, where that is not the one --apart or Learning gives
 //
 //   # The title of a lesson
 //   Its words, at most 150, and last "> **Try it.**" with one thing to do.
@@ -31,7 +34,9 @@ export function partOf(text, named) {
   const head = (word) => /^(\S+)\s*\|\s*(.+)$/.exec(new RegExp(`^${word}:\\s*(.+)$`, 'm').exec(text)?.[1] ?? '') ?? wrong(`no line "${word}: id | Name"`);
   const [, workspace, workspaceName] = head('workspace');
   const [, project, projectName] = head('project');
-  for (const id of [workspace, project]) if (!/^[a-z0-9]{1,24}$/.test(id)) wrong(`${id} is no id: small letters and digits`);
+  // The words `workspace` and `project` are from before there were three levels (docs/decisions/0012): they say a project and a part.
+  const own = /^in:\s*(.+?)\s*\|\s*(.+)$/m.exec(text.split(/^# /m)[0]);
+  for (const id of [workspace, project, ...(own ? [own[1]] : [])]) if (!/^[a-z0-9]{1,24}$/.test(id)) wrong(`${id} is no id: small letters and digits`);
   const lessons = [];
   let now = null;
   let block = null;
@@ -66,19 +71,22 @@ export function partOf(text, named) {
     one.id = `${project}-${one.file.replace(/\.[a-z]+$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`.slice(0, 38);
     one.lesson = one.lesson.replace(/\n{3,}/g, '\n\n').trim();
   }
-  return { workspace: { id: workspace, name: workspaceName.trim() }, part: { id: project, name: projectName.trim(), lessons } };
+  return { workspace: { id: workspace, name: workspaceName.trim() }, part: { id: project, name: projectName.trim(), lessons }, ...(own ? { in: { id: own[1], name: own[2].trim() } } : {}) };
 }
+
+/** Numbers in names count as numbers: 2-sd comes before 10-cuda. */
+const inOrder = (all) => [...all].sort((one, other) => one.localeCompare(other, 'en', { numeric: true }));
 
 /** Every part in these folders, a course after the other in the order of their names. */
 export function partsIn(folders) {
-  const files = folders.filter((one) => existsSync(one)).flatMap((folder) => readdirSync(folder, { recursive: true }).filter((one) => one.endsWith('.md') && basename(one) !== 'README.md').sort().map((one) => join(folder, one)));
+  const files = inOrder(folders.filter((one) => existsSync(one))).flatMap((folder) => inOrder(readdirSync(folder, { recursive: true }).filter((one) => one.endsWith('.md') && basename(one) !== 'README.md')).map((one) => join(folder, one)));
   return files.map((file) => partOf(readFileSync(file, 'utf8'), file));
 }
 
-/** What stands in for a language, from the folders that say so. */
+/** What stands in for a language, from the folders that say so: a folder's own stands/, or a folder called stands named by itself. */
 export function standsIn(folders) {
   const found = {};
-  for (const folder of folders.map((one) => join(one, 'stands')).filter((one) => existsSync(one)))
+  for (const folder of [...new Set(folders.map((one) => (basename(one) === 'stands' ? one : join(one, 'stands'))))].filter((one) => existsSync(one)))
     for (const file of readdirSync(folder).filter((one) => one.endsWith('.json'))) {
       const ending = file.slice(0, -5);
       found[ending] = { ...JSON.parse(readFileSync(join(folder, file), 'utf8')), before: readFileSync(join(folder, `${ending}.head`), 'utf8'), ...(existsSync(join(folder, `${ending}.foot`)) ? { after: readFileSync(join(folder, `${ending}.foot`), 'utf8') } : {}) };
@@ -88,8 +96,9 @@ export function standsIn(folders) {
 
 function packed(parts) {
   const all = new Map();
-  for (const { workspace, part } of parts) {
-    if (!all.has(workspace.id)) all.set(workspace.id, { ...workspace, parts: [] });
+  for (const { workspace, part, in: space } of parts) {
+    if (!all.has(workspace.id)) all.set(workspace.id, { ...workspace, ...(space ? { in: space } : {}), parts: [] });
+    if (all.get(workspace.id).in?.id !== space?.id) throw new Error(`the parts of ${workspace.name} do not all say the same "in:", the workspace it is in`);
     all.get(workspace.id).parts.push({ ...part, lessons: part.lessons.map(({ id, title, lesson, file, start, tests, expect, done }) => ({ id, title, lesson, file, start, ...(tests ? { tests } : {}), ...(expect ? { expect } : {}), ...(done ? { done } : {}) })) });
   }
   const ids = [...all.values()].flatMap((one) => one.parts).flatMap((one) => [one.id, ...one.lessons.map((each) => each.id)]);
@@ -185,9 +194,21 @@ async function check(parts, only) {
 if (process.argv[1]?.endsWith('courses.mjs')) {
   const [way, ...rest] = process.argv.slice(2);
   if (way === 'pack') {
-    const [into, ...folders] = rest;
+    const [into, ...all] = rest;
+    const at = all.indexOf('--apart');
+    const [here, apart] = at < 0 ? [all, []] : [all.slice(0, at), all.slice(at + 1)];
+    // A course of a package is a workspace of its own, of its name, unless it says which it is in.
+    const parts = [...partsIn(here), ...partsIn(apart).map((one) => ({ in: { ...one.workspace }, ...one }))];
+    // A part given by an earlier folder is not given again: a package may still have a course that came into the app since.
+    const given = new Set();
+    const kept = parts.filter(({ workspace, part }) => {
+      if (!given.has(part.id)) return given.add(part.id);
+      console.error(`courses: ${part.id} of ${workspace.name} is left out: an earlier folder has it already.`);
+      return false;
+    });
+    const folders = [...here, ...apart];
     mkdirSync(join(into, '..'), { recursive: true });
-    writeFileSync(into, JSON.stringify({ courses: packed(partsIn(folders)), stands: standsIn(folders) }));
+    writeFileSync(into, JSON.stringify({ courses: packed(kept), stands: standsIn(folders) }));
   } else if (way === 'check') {
     const at = rest.indexOf('--only');
     const folders = at < 0 ? rest : rest.slice(0, at);

@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import type { Done, Engine } from './cook.ts';
 import { cook, samplesOf, SIDE } from './cook.ts';
 import { Kitchen } from './kitchen.ts';
-import { PARTS } from './parts.ts';
+import { RECIPES } from './tried.ts';
 import type { Command } from './recipe.ts';
 import { byHand, drawnAs, putIn, saying, stepsOf } from './recipe.ts';
 import type { ToWorker } from './worker.ts';
@@ -106,15 +106,15 @@ test('every recipe that comes is done by the engine whole, and every command the
     return all;
   };
   const sum = (one: Done) => new Uint8Array(one.picture!.data).reduce((all, at) => all + at, 0);
-  for (const { id, kind, start } of PARTS) {
+  for (const { id, kind, start } of RECIPES) {
     if (kind !== 'recipe') continue;
     const all = run(start);
     assert.deepEqual(all.filter((one) => !one.ok).map((one) => `${id}: ${one.said}`), []);
     assert.equal(all.length, stepsOf(start).steps.length);
     assert.notEqual(sum(all.at(-1)!), sum(all[0]!), `${id} changes the picture`);
   }
-  const { steps } = stepsOf(PARTS[2]!.start);
-  assert.ok(steps.length && run(PARTS[2]!.start)[1]!.selected.startsWith('M'));
+  const { steps } = stepsOf(RECIPES[1]!.start);
+  assert.ok(steps.length && run(RECIPES[1]!.start)[1]!.selected.startsWith('M'));
   const open = 'raster.document.open-test-image width=300 height=200';
   const commands = (JSON.parse(module.manifest()) as { handle: Command[] }).handle.filter((one) => /^(raster|paint)\./.test(one.id) && !one.id.endsWith('.export'));
   assert.ok(commands.length >= 25, `${commands.length}`);

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import type { Kept } from '../../moonglass/src/core/kept.ts';
 import { artifactsOf, contentOf, csvOf, keptName, taken } from './artifacts.ts';
 import { Bench } from './bench.ts';
+import './engine/tried.ts';
 
 const store = (held = new Map<string, string>()): Kept => ({ read: (key) => held.get(key) ?? null, write: (key, value) => void held.set(key, value), lasting: true });
 const ids = (bench: Bench) => artifactsOf(bench).map((one) => `${one.type} ${one.id}`);
@@ -12,7 +13,7 @@ test('every file has its outputs, each of a type, and a simulation is one itself
   bench.tree.add('simulation', 'ball', null, { text: '<p>' });
   assert.deepEqual(ids(bench).slice(0, 5), ['table loop:registers', 'chart loop:time', 'table list:registers', 'chart list:time', 'picture dots:picture']);
   assert.match(ids(bench)[5]!, /^page /);
-  assert.deepEqual(ids(new Bench(store(), 'rocketfactory')).slice(0, 2), ['picture layers:picture', 'table layers:steps']);
+  assert.deepEqual(ids(new Bench(store(), 'tried')).slice(0, 2), ['picture tried-layers:picture', 'table tried-layers:steps']);
 });
 
 test('what is seen goes with the file that is worked on, and keeps to its type', () => {

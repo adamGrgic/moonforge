@@ -2,7 +2,7 @@
 
 | | Decision | Status | Date |
 |---|---|---|---|
-| [0001](0001-labs-and-runners.md) | Labs and runners, and no tool named in the core | accepted | 2026-12-19 |
+| [0001](0001-labs-and-runners.md) | Labs and runners, and no tool named in the core | accepted, superseded in part by [0014](0014-it-comes-with-learning-and-packages-are-workspaces.md) | 2026-12-19 |
 | [0002](0002-the-newest-of-the-three-it-stands-on.md) | Lean on the three it stands on, at their newest | accepted | 2026-12-19 |
 | [0003](0003-a-simulated-risc-v-processor-first.md) | A simulated RISC-V processor first | accepted | 2026-12-19 |
 | [0004](0004-a-server-of-the-apps-own.md) | A server of the app's own, with Mythwright beside it for the agent | accepted | 2026-12-19 |
@@ -12,6 +12,7 @@
 | [0008](0008-a-notebook-is-the-lesson-seen-another-way.md) | A notebook is the lesson, seen another way | accepted | 2026-12-19 |
 | [0009](0009-what-a-file-comes-to-is-asked-for.md) | What a file comes to is asked for, and every run of it can be gone back to | accepted | 2026-12-19 |
 | [0010](0010-programs-are-run-by-mythwright-or-by-the-page.md) | Programs are run by Mythwright, or by the page itself | accepted | 2026-12-20 |
-| [0011](0011-a-course-is-markdown-and-brings-what-it-needs.md) | A course is Markdown, and brings the language it needs | accepted | 2026-12-20 |
+| [0011](0011-a-course-is-markdown-and-brings-what-it-needs.md) | A course is Markdown, and brings the language it needs | accepted, superseded in part by [0014](0014-it-comes-with-learning-and-packages-are-workspaces.md) | 2026-12-20 |
 | [0012](0012-a-workspace-holds-projects-and-a-project-its-parts.md) | A workspace holds projects, and a project its parts | accepted | 2026-12-20 |
 | [0013](0013-moonforge-is-called-pluto.md) | Moonforge is called Pluto, and its id stays | accepted | 2026-12-21 |
+| [0014](0014-it-comes-with-learning-and-packages-are-workspaces.md) | It comes with Learning, and a package beside it is a workspace of its own | accepted | 2026-12-21 |

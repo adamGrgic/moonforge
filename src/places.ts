@@ -31,30 +31,44 @@ export interface Workspace {
 const KEY = 'moonforge.workspaces';
 /** Where the projects were kept while each was called a workspace, and its parts projects. It is read once, and left as it is. */
 const BEFORE = 'moonforge.places';
-/** The workspace there is from the first. What comes with the app is put into it. */
+/** The workspace there is from the first, and the one opened. The courses that come with the app are put into it; those of a package
+ *  beside it are each a workspace of their own. */
 const HOME = { id: 'home', name: 'Learning' };
 /** The part there is from the first: what was made before there were projects is in it. */
 export const FIRST = 'first';
-/** Where parts of rocketfactory are tried. It came later than the first: whoever was here before is given it once. */
+/** Where parts of rocketfactory were tried while the app came with it. Its labs are a package of their own now, beside the app, whose
+ *  project and workspace have these ids: what somebody made in the one they had is found there. */
 const ENGINE: Part = { id: 'rocketfactory', name: 'First steps', begins: 'rocketfactory' };
 const ENGINES: Project = { id: 'rocketfactory', name: 'rocketfactory', parts: [ENGINE], last: ENGINE.id };
+const ENGINE_SPACE = { id: 'rocketfactory', name: 'rocketfactory' };
 /** Said among what came, once that is a project of its own: before, the two stood in one, called Learning. */
 const APART = 'apart';
-/** What has come since, each put in once: a part with the project it is of. Whoever deleted that project is not given it again. */
-const SINCE: readonly { project: { id: string; name: string }; part: Part }[] = [
+/** Said among what came, once the rocketfactory project is in a workspace of its own: before, it stood in Learning. */
+const OWN_SPACE = 'rfspace';
+/** What has come since, each put in once: a part with the project it is of, and the workspace that is in where it is not Learning. Whoever
+ *  deleted that project is not given it again. */
+const SINCE: readonly { project: { id: string; name: string }; part: Part; in?: { id: string; name: string } }[] = [
   { project: { id: 'gpus', name: 'GPUs' }, part: { id: 'gpu1', name: '1 · What a GPU is', begins: 'gpu1' } },
   { project: { id: 'gpus', name: 'GPUs' }, part: { id: 'gpu2', name: '2 · Thinking in parallel', begins: 'gpu2' } },
 ];
 type Offered = typeof SINCE;
 /** What somebody has been given, with what they had before: the parts' ids. */
-const cameWith = (offered: Offered, before: readonly string[] = []): string[] => [...new Set([ENGINE.id, APART, ...before, ...offered.map(({ part }) => part.id)])];
-const ofPacks = (packs: readonly Pack[]): Offered => packs.flatMap(({ id, name, parts }) => parts.map((part) => ({ project: { id, name }, part: { id: part.id, name: part.name, begins: part.id } })));
-function since(all: readonly Project[], offered: Offered, came: readonly string[] = []): Project[] {
+const cameWith = (offered: Offered, before: readonly string[] = []): string[] => [...new Set([APART, OWN_SPACE, ...before, ...offered.map(({ part }) => part.id)])];
+const ofPacks = (packs: readonly Pack[]): Offered => packs.flatMap(({ id, name, parts, in: space }) => parts.map((part) => ({ project: { id, name }, part: { id: part.id, name: part.name, begins: part.id }, ...(space ? { in: space } : {}) })));
+/** What came and was not given yet, put in: a part goes to the project it is of, wherever that is, and a new project to the workspace it
+ *  says, made where it is not there, or else to Learning. */
+function since(all: readonly Workspace[], offered: Offered, came: readonly string[] = []): Workspace[] {
   let now = [...all];
-  for (const { project, part } of offered) {
+  const holding = (project: string) => now.find((one) => one.projects.some((each) => each.id === project));
+  for (const { project, part, in: space } of offered) {
     if (came.includes(part.id)) continue;
-    if (now.some((one) => one.id === project.id)) now = now.map((one) => (one.id === project.id ? { ...one, parts: [...one.parts, part] } : one));
-    else if (!offered.some((one) => one.project.id === project.id && came.includes(one.part.id))) now.push({ ...project, parts: [part], last: part.id });
+    const holder = holding(project.id);
+    if (holder) now = now.map((one) => (one === holder ? { ...one, projects: one.projects.map((each) => (each.id === project.id ? { ...each, parts: [...each.parts, part] } : each)) } : one));
+    else if (!offered.some((one) => one.project.id === project.id && came.includes(one.part.id))) {
+      const made: Project = { ...project, parts: [part], last: part.id };
+      const into = now.find((one) => one.id === (space ?? HOME).id) ?? (space ? null : now[0]);
+      now = into ? now.map((one) => (one === into ? { ...one, projects: [...one.projects, made] } : one)) : [...now, { ...space!, projects: [made], last: made.id }];
+    }
   }
   return now;
 }
@@ -70,8 +84,23 @@ interface Projects {
   all: Project[];
 }
 const FIRSTS: Project = { id: 'learning', name: 'Assembly', parts: [{ id: FIRST, name: 'First steps' }], last: FIRST };
-const home = ({ at, all }: Projects, came: string[]): All => ({ at: HOME.id, all: [{ ...HOME, projects: all, last: at }], came });
-const beginsWith = (offered: Offered): All => home({ at: FIRSTS.id, all: since([FIRSTS, ENGINES], offered) }, cameWith(offered));
+const beginsWith = (offered: Offered): All => ({ at: HOME.id, all: since([{ ...HOME, projects: [FIRSTS], last: FIRSTS.id }], offered), came: cameWith(offered) });
+
+/** The rocketfactory project, where it is still in a workspace with others, goes to a workspace of its own with all that was made in it.
+ *  Once, and not where it was deleted or there is a workspace of the name already. Whoever was in it is in it still. */
+function ownSpace({ at, all, came }: All): All {
+  if (came?.includes(OWN_SPACE) || all.some((one) => one.id === ENGINE_SPACE.id || one.name.toLowerCase() === ENGINE_SPACE.name)) return { at, all, came };
+  const from = all.find((one) => one.projects.length > 1 && one.projects.some((each) => each.id === ENGINES.id));
+  if (!from) return { at, all, came };
+  const engines = from.projects.find((one) => one.id === ENGINES.id)!;
+  const rest = from.projects.filter((one) => one !== engines);
+  const was = at === from.id && from.last === engines.id;
+  return {
+    at: was ? ENGINE_SPACE.id : at,
+    all: [...all.map((one) => (one === from ? { ...one, projects: rest, last: one.last === engines.id ? rest[0]!.id : one.last } : one)), { ...ENGINE_SPACE, projects: [engines], last: engines.id }],
+    came,
+  };
+}
 
 /** An id nobody sees: letters and digits alone, since it names files and a channel. */
 const fresh = (): string => Array.from(crypto.getRandomValues(new Uint8Array(10)), (one) => (one % 36).toString(36)).join('');
@@ -99,12 +128,12 @@ function apart({ at, all }: Projects): Projects {
 function readBefore(text: string | null, offered: Offered): All | null {
   try {
     const said = JSON.parse(text ?? '') as { at: string; all: { id: string; name: string; projects: Part[]; last: string }[]; came?: string[] };
-    let all = said.all.map(({ projects, ...one }) => ({ ...one, parts: projects })).filter(isProject);
+    const all = said.all.map(({ projects, ...one }) => ({ ...one, parts: projects })).filter(isProject);
     if (!all.length) return null;
-    if (!said.came?.includes(ENGINE.id)) all = all.map((one, at) => (at === 0 ? { ...one, parts: [...one.parts, { ...ENGINE, name: ENGINES.name }] } : one));
     const now = { at: all.some((one) => one.id === said.at) ? said.at : all[0]!.id, all };
     const own = said.came?.includes(APART) ? now : apart(now);
-    return home({ at: own.at, all: since(own.all, offered, said.came) }, cameWith(offered, said.came));
+    const spaced = ownSpace({ at: HOME.id, all: [{ ...HOME, projects: own.all, last: own.at }], came: said.came });
+    return { ...spaced, all: since(spaced.all, offered, said.came), came: cameWith(offered, said.came) };
   } catch {
     return null;
   }
@@ -115,13 +144,8 @@ function read(kept: Kept, offered: Offered): All {
     const said = JSON.parse(kept.read(KEY) ?? '') as All;
     const all = said.all.filter((one) => isOne(one) && Array.isArray(one.projects)).map((one): Workspace => ({ ...one, projects: one.projects.filter(isProject) })).filter((one) => one.projects.length > 0);
     if (all.length) {
-      // What came since goes to the project it is of, wherever that is, and a new one to the workspace there was from the first.
-      const owner = (id: string) => all.find((one) => one.projects.some((each) => each.id === id)) ?? all.find((one) => one.id === HOME.id) ?? all[0];
-      return {
-        at: all.some((one) => one.id === said.at) ? said.at : all[0]!.id,
-        all: all.map((one) => ({ ...one, projects: since(one.projects, offered.filter(({ project }) => owner(project.id) === one), said.came) })),
-        came: cameWith(offered, said.came),
-      };
+      const spaced = ownSpace({ at: all.some((one) => one.id === said.at) ? said.at : all[0]!.id, all, came: said.came });
+      return { ...spaced, all: since(spaced.all, offered, said.came), came: cameWith(offered, said.came) };
     }
   } catch {
     /* nothing kept so yet, or nothing that can be read */

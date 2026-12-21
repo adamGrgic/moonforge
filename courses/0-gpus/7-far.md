@@ -218,7 +218,8 @@ fn main(@builtin(local_invocation_index) i: u32) {
   if (i == 0) {
     w[0] -= 0.5 * table[0].x / 64.0;
     w[1] -= 0.5 * table[0].y / 64.0;
-    found[0] = round(w[0] * 100.0) / 100.0;        // only for showing: it learns with the whole number
+    // Rounded only for showing: it learns with the whole number.
+    found[0] = round(w[0] * 100.0) / 100.0;
     found[1] = round(w[1] * 100.0) / 100.0;
   }
 }

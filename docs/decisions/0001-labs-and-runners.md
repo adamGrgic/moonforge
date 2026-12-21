@@ -2,7 +2,8 @@
 
 ## Status
 
-accepted
+accepted, superseded in part by [0014](0014-it-comes-with-learning-and-packages-are-workspaces.md): a course may name the makers of the
+tools it teaches, and comes with the app.
 
 ## Date
 

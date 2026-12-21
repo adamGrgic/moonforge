@@ -2,21 +2,25 @@
 // They are written in Markdown (courses/, and any folder beside it) and made into one file as the app is built (scripts/courses.mjs), so a
 // course can be added with no change to the app. What cannot be read is left out.
 
-import type { ProgramLab, ShaderLab } from '../labs.ts';
+import type { ProgramLab, RecipeLab, ShaderLab } from '../labs.ts';
 import type { Language, Stand } from '../program.ts';
 import { endingOf, LANGUAGES, speak } from '../program.ts';
 
 export interface Part {
   id: string;
   name: string;
-  lessons: (ProgramLab | ShaderLab)[];
+  lessons: (ProgramLab | ShaderLab | RecipeLab)[];
 }
 export interface Pack {
   id: string;
   name: string;
+  /** The workspace it is in, where it is one of its own; Learning where nothing is said. */
+  in?: { id: string; name: string };
   parts: Part[];
 }
 
+/** The languages that are the app's own, by the ending of their files: a shader drawn here, and a recipe for rocketfactory's engine. */
+const OWN: Readonly<Record<string, 'shader' | 'recipe'>> = { glsl: 'shader', rf: 'recipe' };
 const words = (one: unknown): one is string => typeof one === 'string' && one !== '';
 const id = (one: unknown): one is string => words(one) && /^[a-z0-9]{1,24}$/.test(one);
 
@@ -27,10 +31,11 @@ export function packsOf(said: unknown): Pack[] {
       ? [{
           id: pack.id,
           name: pack.name,
+          ...(id(pack.in?.id) && words(pack.in.name) ? { in: { id: pack.in.id, name: pack.in.name } } : {}),
           parts: pack.parts.filter((part) => id(part?.id) && words(part.name) && Array.isArray(part.lessons)).map((part) => ({
             id: part.id,
             name: part.name,
-            lessons: part.lessons.filter((one) => /^[a-z0-9-]{1,38}$/.test(one?.id) && words(one.title) && words(one.lesson) && words(one.start) && words(one.file) && (endingOf(one.file!) in LANGUAGES || endingOf(one.file!) === 'glsl')).map((one) => (endingOf(one.file!) === 'glsl' ? { kind: 'shader' as const, id: one.id, title: one.title, lesson: one.lesson, start: one.start, file: one.file! } : { ...(one as ProgramLab), kind: 'program' as const })),
+            lessons: part.lessons.filter((one) => /^[a-z0-9-]{1,38}$/.test(one?.id) && words(one.title) && words(one.lesson) && words(one.start) && words(one.file) && (endingOf(one.file!) in LANGUAGES || endingOf(one.file!) in OWN)).map((one) => (endingOf(one.file!) in OWN ? { kind: OWN[endingOf(one.file!)]!, id: one.id, title: one.title, lesson: one.lesson, start: one.start, file: one.file! } : { ...(one as ProgramLab), kind: 'program' as const })),
           })),
         }]
       : [],

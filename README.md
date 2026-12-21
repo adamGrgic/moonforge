@@ -1,9 +1,35 @@
 # Pluto
 
+Pluto is an editor for learning the building blocks of today's AI and computing. Each lesson is a few short paragraphs and a program
+to change and run. You see what it did, step by step where that helps, and the lesson checks whether you got it right.
+
 It was called Moonforge until 2026-12-21 ([decision 0013](docs/decisions/0013-moonforge-is-called-pluto.md)).
 
-One place to write something, run it, see what happened, and understand why: assembly, GPUs, AI, maths, simulations and
-ordinary code.
+## What it comes with
+
+A fresh install opens on one workspace, **Learning**, with these courses in it:
+
+- **Assembly**: a simulated processor, stepped forward and back one instruction at a time.
+- **GPUs**: what a graphics card is, thinking in parallel, and computing on your own card in the browser.
+- **Data Structures and Algorithms**, from what things cost to dynamic programming.
+- **System Design**: numbers first, from one machine to many, where the data lives, failures and whole designs.
+- **Machine Learning**: learning from examples, trees and crowds, and learning without a teacher.
+- **Neural Networks**: a neuron, how it learns, seeing, and memory.
+- **Language Models**: what comes next, inside a transformer, and running one fast.
+- **Reinforcement Learning**: learning by trying.
+- **LLVM**: the language in the middle of a compiler, and what a compiler does with it.
+- **Linear Algebra**, from vectors to multiplying matrices in tiles.
+- **A History of Mathematics**, from counting in sixties to the problems still open.
+- **CUDA**, from the first kernel to a model that learns on the card.
+
+Where a course needs a tool that is not installed, such as a CUDA compiler, a small stand-in runs its lessons on the processor. The
+output says which of the two ran it. Courses are Markdown files in [courses/](courses/), and `node scripts/courses.mjs check courses/*`
+runs every lesson as it begins and with its answer.
+
+You can make workspaces of your own and switch between them at the top left. A folder `pluto-…` beside this one, with a `courses/`
+folder in it, is a package: each of its courses comes as a workspace of its own
+([decision 0014](docs/decisions/0014-it-comes-with-learning-and-packages-are-workspaces.md)). rocketfactory's labs are such a package,
+and do not come with this repository.
 
 ![A drawing of the assembly lab: the lesson, the code, the registers and a tutor](docs/pictures/bench.png)
 
@@ -49,7 +75,8 @@ Last checked with moonglass 0.260.0.
 
 ## The idea
 
-Every subject is the same loop: write, run, see, check, and read why.
+Every subject is the same loop: write, run, see, check, and read why. One place to do that, for assembly, GPUs, AI, maths,
+simulations and ordinary code.
 
 - **A lab** is a folder: a lesson, some code to start from, tests, and a view. Anybody can write one.
 - **A runner** is what runs the code. Each is a package of its own, so Pluto itself names no company and no tool.

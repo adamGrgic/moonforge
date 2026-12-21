@@ -7,7 +7,6 @@ import type { Lab } from './labs.ts';
 import type { Type } from './artifacts.ts';
 import type { Lesson } from './lessons.ts';
 import { isNotebook } from './notebook.ts';
-import { PARTS } from './engine/parts.ts';
 import { LABS } from './labs.ts';
 import { GPU_1, GPU_2 } from './course/gpu.ts';
 import type { Pack } from './course/packs.ts';
@@ -48,10 +47,9 @@ const KINDS: readonly Kind[] = ['folder', 'lesson', ...CODES, 'simulation', 'art
 export const isOwn = (one: Component | null | undefined): boolean => one?.kind === 'lesson' && (one.book === true || one.alone === true);
 export const isCode = (one: Component | null | undefined): one is Component & { kind: Code } => (CODES as readonly (string | undefined)[]).includes(one?.kind);
 
-/** What a project begins with: the labs for somebody learning, parts of rocketfactory to try, a part of a course by its id, or
- *  nothing but its conversation. */
+/** What a project begins with: the labs for somebody learning, a part of a course by its id, or nothing but its conversation. */
 export type Begins = string;
-export const SETS: Record<Begins, readonly Lab[]> = { labs: LABS, rocketfactory: PARTS, gpu1: GPU_1, gpu2: GPU_2, empty: [] };
+export const SETS: Record<Begins, readonly Lab[]> = { labs: LABS, gpu1: GPU_1, gpu2: GPU_2, empty: [] };
 let ALL: readonly Lab[] = Object.values(SETS).flat();
 /** Courses that came as data, before any project is opened: a part by the id of the project it is. */
 export function teach(packs: readonly Pack[]): void {
@@ -91,10 +89,17 @@ export class Tree {
   private now: readonly Component[];
   private readonly kept: Kept;
   private readonly heard = new Set<() => void>();
+  private readonly of: Begins;
 
   constructor(kept: Kept, of: Begins = 'labs') {
     this.kept = kept;
+    this.of = of;
     this.now = read(kept.read(KEY), of);
+  }
+
+  /** A lab by its id. One that came with the app and is a course's now is found by the id it had, in the part of that course. */
+  private lab(id: string | undefined): Lab | null {
+    return ALL.find((lab) => lab.id === id) ?? (SETS[this.of] ?? []).find((lab) => lab.id === `${this.of}-${id}`.slice(0, 38)) ?? null;
   }
 
   listen = (heard: () => void): (() => void) => {
@@ -124,7 +129,7 @@ export class Tree {
 
   /** The lab something is of: its own, or that of the folder it stands in, however deep. */
   labOf(one: Component | null): Lab | null {
-    for (let at = one; at; at = this.get(at.in)) if (at.lab) return ALL.find((lab) => lab.id === at.lab) ?? null;
+    for (let at = one; at; at = this.get(at.in)) if (at.lab) return this.lab(at.lab);
     return null;
   }
   /** The first of these kinds beside something, in the folder it stands in. */
@@ -135,8 +140,8 @@ export class Tree {
   /** What it came with: the lab's code for the lab's own file, a first line for any other. */
   came(id: string): string {
     const one = this.get(id);
-    if (one?.kind === 'lesson') return ALL.find((lab) => lab.id === one.lab)?.lesson ?? '';
-    return ALL.find((lab) => lab.id === id)?.start ?? '';
+    if (one?.kind === 'lesson') return this.lab(one.lab)?.lesson ?? '';
+    return this.lab(id)?.start ?? '';
   }
   write(id: string, text: string): void {
     this.kept.write(`moonforge.code.${id}`, text);

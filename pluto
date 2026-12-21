@@ -54,9 +54,10 @@ build() {
   node "$here/../moonglass/scripts/panel.mjs" page "$here/src" --out "$here/dist/index.html" >/dev/null
   node "$here/desktop/pack.mjs" "$here/dist/index.html" "$here/dist/desktop"
   cp "$here"/dist/desktop/* "$data/app/"
-  # Courses: those that come with this, those of a package beside it, and those somebody put in the data folder.
+  # Courses: those that come with this and those somebody put in the data folder, in Learning; and those of each package beside it
+  # (a folder pluto-… with courses/ in it), each a workspace of its own.
   mkdir -p "$data/app/courses"
-  node "$here/scripts/courses.mjs" pack "$data/app/courses/index.json" "$here/courses" "$here"/../pluto-*/courses "$data/courses"
+  node "$here/scripts/courses.mjs" pack "$data/app/courses/index.json" "$here/courses" "$data/courses" --apart "$here"/../pluto-*/courses
   # rocketfactory's engine, where it is beside this: what a recipe is carried out by.
   "$here/src/engine/build.sh"
   if [ -f "$here/dist/engine/rocketfactory_wasm.js" ]; then

@@ -9,7 +9,7 @@ see both at once.
 
 ## 2. rocketfactory
 
-A place to try its parts. **Done when** you can try a part by hand, compare two versions, and keep a case as a test.
+A place to try its parts, in the package `pluto-rocketfactory` beside the app, a workspace of its own. **Done when** you can try a part by hand, compare two versions, and keep a case as a test.
 
 ## 3. AI from scratch
 
@@ -21,8 +21,8 @@ One number that learns, one neuron, a small network. **Done when** you have buil
 
 ## 5. A graphics card
 
-**Done when** the same small network runs on a real card, with the times side by side. What a maker's own tools need is in a
-runner with a repository of its own.
+**Done when** the same small network runs on a real card, with the times side by side. A course on one maker's tools comes with
+the app, with a stand-in for where they are not installed ([0014](decisions/0014-it-comes-with-learning-and-packages-are-workspaces.md)).
 
 ## 6. The real processor, then notebooks
 

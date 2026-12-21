@@ -1,0 +1,19 @@
+{
+  "language": {
+    "id": "cuda",
+    "name": "CUDA",
+    "colours": "cpp"
+  },
+  "as": "cpp",
+  "says": "on the processor, which stands in for a graphics card",
+  "swap": [
+    [
+      "^[ \\t]*#[ \\t]*include[ \\t]*<cuda[^>]*>.*$",
+      ""
+    ],
+    [
+      "([A-Za-z_][\\w:]*(?:<[^<>;]*>)?)\\s*<<<([\\s\\S]*?)>>>\\s*\\(([\\s\\S]*?)\\)\\s*;",
+      "here::started(here::Sizes($2), [&](auto... one) { $1(one...); })($3);"
+    ]
+  ]
+}

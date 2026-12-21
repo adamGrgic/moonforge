@@ -4,16 +4,18 @@ import type { Kept } from '../../moonglass/src/core/kept.ts';
 import { Bench } from './bench.ts';
 import { LABS } from './labs.ts';
 import { keptIn, Places, treeIn } from './places.ts';
+import type { Pack } from './course/packs.ts';
+import { RECIPES } from './engine/tried.ts';
 
 const store = (held = new Map<string, string>()): Kept => ({ read: (key) => held.get(key) ?? null, write: (key, value) => void held.set(key, value), lasting: true });
 
-/** What somebody has beside the courses that come with the app. */
-const ours = (places: Places) => places.projects.filter((one) => one.id !== 'gpus');
+/** What somebody has beside the courses that come with the app, in every workspace. */
+const ours = (places: Places) => places.workspaces.flatMap((one) => one.projects).filter((one) => one.id !== 'gpus');
 
 test('there is a project and a part from the first', () => {
   const places = new Places(store());
   assert.deepEqual([places.project.name, places.part.name], ['Assembly', 'First steps']);
-  assert.deepEqual(ours(places).map((one) => one.name), ['Assembly', 'rocketfactory']);
+  assert.deepEqual([places.workspaces.map((one) => one.name), ours(places).map((one) => one.name)], [['Learning'], ['Assembly']]);
 });
 
 test('a project is gone back to where it was left, also the next time', () => {
@@ -25,9 +27,9 @@ test('a project is gone back to where it was left, also the next time', () => {
   places.go('learning');
   assert.equal(places.part.name, 'Sorting');
   const again = new Places(kept);
-  assert.deepEqual(ours(again).map((one) => [one.name, ...one.parts.map((each) => each.name)]), [['Assembly', 'First steps', 'Sorting'], ['rocketfactory', 'First steps'], ['Work', 'Part 1', 'Shaders']]);
+  assert.deepEqual(ours(again).map((one) => [one.name, ...one.parts.map((each) => each.name)]), [['Assembly', 'First steps', 'Sorting'], ['Work', 'Part 1', 'Shaders']]);
   assert.equal(again.part.name, 'Sorting');
-  again.go(ours(again)[2]!.id, ours(again)[2]!.parts[0]!.id);
+  again.go(ours(again)[1]!.id, ours(again)[1]!.parts[0]!.id);
   assert.equal(again.part.name, 'Part 1');
 });
 
@@ -67,16 +69,22 @@ test('each part has its own code and its own lab, and what was there before part
   assert.equal(held.get('moonforge.code.loop'), 'li t0, 7');
 });
 
-test('whoever was here before rocketfactory had a part is given it once, beside what they have', () => {
+test('what was kept before there were workspaces is read with nothing added to it', () => {
   const held = new Map([['moonforge.places', JSON.stringify({ at: 'mine', all: [{ id: 'learning', name: 'Learning', projects: [{ id: 'first', name: 'First steps' }, { id: 'a', name: 'Sorting' }], last: 'a' }, { id: 'mine', name: 'Mine', projects: [{ id: 'b', name: 'B' }], last: 'b' }] })]]);
   const places = new Places(store(held));
-  assert.deepEqual(ours(places).map((one) => one.parts.map((each) => each.name)), [['First steps', 'Sorting'], ['First steps'], ['B']]);
+  assert.deepEqual(ours(places).map((one) => one.parts.map((each) => each.name)), [['First steps', 'Sorting'], ['B']]);
   assert.equal(places.part.name, 'B');
-  places.goTo('rocketfactory');
-  const again = new Places(store(held));
-  assert.deepEqual([ours(again).length, again.project.name], [3, 'rocketfactory']);
-  assert.equal(again.part.begins, 'rocketfactory');
-  assert.deepEqual(treeIn(store(), again.part).children(null).map((one) => one.name), ['Layers and blending', 'Painting', 'Selecting', 'Light and colour', 'An effect it does not have', 'Conversation']);
+});
+
+test('a lab that came with the app and is a course of a package now is found by the id it had, in the part of that course', () => {
+  const kept = store();
+  const was = [{ id: 'f-layers', kind: 'folder', name: 'Layers and blending', in: null, lab: 'layers' }, { id: 'l-layers', kind: 'lesson', name: 'Lesson', in: 'f-layers', lab: 'layers' }, { id: 'layers', kind: 'recipe', name: 'layers.rf', in: 'f-layers', lab: 'layers' }, { id: 'talk', kind: 'conversation', name: 'Conversation', in: null }];
+  kept.write('moonforge.p.tried.tree', JSON.stringify(was));
+  const tree = treeIn(kept, { id: 'tried', name: 'First steps', begins: 'tried' });
+  assert.equal(tree.labOf(tree.get('layers'))?.id, 'tried-layers');
+  assert.equal(tree.came('l-layers'), RECIPES[0]!.lesson);
+  assert.equal(tree.came('layers'), RECIPES[0]!.start);
+  assert.equal(treeIn(kept, { id: 'other', name: '', begins: 'labs' }).labOf({ id: 'x', kind: 'recipe', name: '', in: null, lab: 'layers' }), null, 'and only there');
 });
 
 test('a part is deleted and put back with all that was in it, and the last one of a project stays', () => {
@@ -131,7 +139,7 @@ test('a part in a project that is not open is named, taken out and gone to where
   places.goTo(maths);
   assert.deepEqual([places.project.id, places.part.name], [school.id, 'Sums']);
   places.renameProject('Home', first!.id);
-  assert.deepEqual(ours(places).map((one) => one.name), ['Home', 'rocketfactory', 'School']);
+  assert.deepEqual(ours(places).map((one) => one.name), ['Home', 'School']);
 });
 
 test('the one that held both is two, once, with all that was made in them', () => {
@@ -164,20 +172,20 @@ test('a project is deleted with its parts and put back with all that was in them
   const school = places.project.id;
   treeIn(kept, places.part).add('assembly', 'mine', null);
   const back = places.removeProject(school);
-  assert.deepEqual(ours(places).map((one) => one.name), ['Assembly', 'rocketfactory']);
+  assert.deepEqual(ours(places).map((one) => one.name), ['Assembly']);
   assert.equal(places.project.name, 'GPUs', 'the one beside it is open');
   assert.ok(typeof back !== 'string');
   places.addProject('Work');
   back();
-  assert.deepEqual(ours(places).map((one) => one.name), ['Assembly', 'rocketfactory', 'School', 'Work'], 'what was made since stays');
+  assert.deepEqual(ours(places).map((one) => one.name), ['Assembly', 'School', 'Work'], 'what was made since stays');
   assert.ok(treeIn(kept, places.part).all.some((one) => one.name === 'mine.s'));
   back();
-  assert.equal(ours(places).length, 4, 'and it comes back once');
+  assert.equal(ours(places).length, 3, 'and it comes back once');
   // One that is not open goes without going anywhere.
   places.go('learning');
-  places.removeProject('rocketfactory');
+  places.removeProject(school);
   assert.equal(places.project.name, 'Assembly');
-  assert.deepEqual(ours(new Places(kept)).map((one) => one.name), ['Assembly', 'School', 'Work'], 'one that was deleted does not come back by itself');
+  assert.deepEqual(ours(new Places(kept)).map((one) => one.name), ['Assembly', 'Work'], 'one that was deleted does not come back by itself');
   for (const { id } of places.projects.slice(1)) places.removeProject(id);
   assert.match(String(places.removeProject()), /at least one project/);
 });
@@ -223,18 +231,57 @@ test('a part of any project is opened, and the workspace stays the one it is', (
 test('a workspace has projects of its own, is gone back to where it was left, and is deleted and put back', () => {
   const kept = store();
   const places = new Places(kept);
-  places.go('rocketfactory');
   assert.match(String(places.removeWorkspace()), /always one workspace/);
+  places.go('gpus');
   places.addWorkspace('Work');
   assert.deepEqual([places.workspace.name, places.projects.map((one) => one.name)], ['Work', ['First project']]);
   assert.match(String(places.removeProject()), /at least one project/);
   const work = places.workspace.id;
   places.renameWorkspace('Trials');
   places.goWorkspace('home');
-  assert.deepEqual([places.workspace.name, places.project.name], ['Learning', 'rocketfactory']);
+  assert.deepEqual([places.workspace.name, places.project.name], ['Learning', 'GPUs']);
   const back = places.removeWorkspace(work);
   assert.deepEqual([places.workspaces.length, places.workspace.name], [1, 'Learning']);
   assert.ok(typeof back !== 'string');
   back();
   assert.deepEqual(new Places(kept).workspaces.map((one) => one.name), ['Learning', 'Trials']);
+});
+
+/** Courses as they come: one of the app, in Learning, and one of a package beside it, a workspace of its own. */
+const PACKS: Pack[] = [
+  { id: 'dsa', name: 'Data Structures', parts: [{ id: 'dsa1', name: '1 · Cost', lessons: [] }] },
+  { id: 'nvidia', name: 'Road', in: { id: 'road', name: 'Road' }, parts: [{ id: 'nv1', name: '1 · C++', lessons: [] }, { id: 'nv2', name: '2 · Kernels', lessons: [] }] },
+];
+const shape = (places: Places) => places.workspaces.map((one) => [one.name, ...one.projects.map((each) => [each.name, ...each.parts.map((part) => part.id)])]);
+
+test('a first start opens on Learning, with every course of the app in it, and a package’s course in a workspace of its own', () => {
+  assert.deepEqual(shape(new Places(store(), PACKS.slice(0, 1))), [['Learning', ['Assembly', 'first'], ['GPUs', 'gpu1', 'gpu2'], ['Data Structures', 'dsa1']]]);
+  const places = new Places(store(), PACKS);
+  assert.deepEqual(shape(places), [['Learning', ['Assembly', 'first'], ['GPUs', 'gpu1', 'gpu2'], ['Data Structures', 'dsa1']], ['Road', ['Road', 'nv1', 'nv2']]]);
+  assert.deepEqual([places.workspace.name, places.project.name, places.part.name], ['Learning', 'Assembly', 'First steps']);
+});
+
+test('whoever had rocketfactory in Learning, as the app came with it, has it in a workspace of its own, once, with all that was made in it', () => {
+  const was = { at: 'home', all: [{ id: 'home', name: 'Learning', projects: [{ id: 'learning', name: 'Assembly', parts: [{ id: 'first', name: 'First steps' }], last: 'first' }, { id: 'rocketfactory', name: 'rocketfactory', parts: [{ id: 'rocketfactory', name: 'First steps', begins: 'rocketfactory' }], last: 'rocketfactory' }], last: 'rocketfactory' }], came: ['rocketfactory', 'apart', 'gpu1', 'gpu2', 'dsa1'] };
+  const kept = store(new Map([['moonforge.workspaces', JSON.stringify(was)]]));
+  treeIn(kept, { id: 'rocketfactory', name: '', begins: 'rocketfactory' }).add('simulation', 'particles', null);
+  const places = new Places(kept, PACKS);
+  assert.deepEqual(shape(places), [['Learning', ['Assembly', 'first']], ['rocketfactory', ['rocketfactory', 'rocketfactory']], ['Road', ['Road', 'nv1', 'nv2']]]);
+  assert.deepEqual([places.workspace.name, places.part.id], ['rocketfactory', 'rocketfactory'], 'what was open is open');
+  assert.ok(treeIn(kept, places.part).all.some((one) => one.name === 'particles'));
+  places.goWorkspace('home');
+  assert.equal(places.project.name, 'Assembly');
+  // What is done with them after that is left alone, and a workspace of a course that was deleted does not come back.
+  places.removeWorkspace('road');
+  places.renameWorkspace('Engines', 'rocketfactory');
+  assert.deepEqual(new Places(kept, PACKS).workspaces.map((one) => one.name), ['Learning', 'Engines']);
+  const deleted = { ...was, all: [{ ...was.all[0]!, projects: [was.all[0]!.projects[0]!], last: 'learning' }] };
+  assert.deepEqual(shape(new Places(store(new Map([['moonforge.workspaces', JSON.stringify(deleted)]])))).map((one) => one[0]), ['Learning'], 'nor one that was deleted');
+});
+
+test('a part that comes later of a course in a workspace of its own goes to it, wherever the person moved it', () => {
+  const kept = store();
+  new Places(kept, [{ ...PACKS[1]!, parts: [PACKS[1]!.parts[0]!] }]).renameWorkspace('Mine', 'road');
+  const places = new Places(kept, PACKS);
+  assert.deepEqual(shape(places).at(-1), ['Mine', ['Road', 'nv1', 'nv2']]);
 });

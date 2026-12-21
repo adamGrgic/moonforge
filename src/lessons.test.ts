@@ -4,6 +4,7 @@ import type { Kept } from '../../moonglass/src/core/kept.ts';
 import { Bench } from './bench.ts';
 import { HOW, lessonOf } from './lessons.ts';
 import { screenOf } from './seen.ts';
+import './engine/tried.ts';
 
 const store = (held = new Map<string, string>()): Kept => ({ read: (key) => held.get(key) ?? null, write: (key, value) => void held.set(key, value), lasting: true });
 const TIMES = '# Twice by adding\n\nAdding a number to itself **doubles** it.\n\n```asm start\nli a0, 21\nadd a0, a0, a0\n```\n\nLine 2 is all of it:\n\n```asm\nadd a0, a0, a0\n```\n\n> **Try it.** Make it four times.\n';
@@ -45,11 +46,11 @@ test('a lesson that came is changed too, and what it came with is still known', 
 test('an agent is told how to write one, in the shape it is read in', () => assert.match(HOW, /\.md file[\s\S]*```asm start/));
 
 test('of a recipe the agent sees every line, what may be written in one, and why nothing is run', () => {
-  const bench = new Bench(store(), 'rocketfactory');
-  assert.equal(bench.code?.id, 'layers');
+  const bench = new Bench(store(), 'tried');
+  assert.equal(bench.code?.id, 'tried-layers');
   const said = screenOf(bench, { open: [], chosen: '', sliders: '', where: '' });
-  assert.match(said, / 5 {3}raster\.layer\.blend mode=screen/);
+  assert.match(said, / 4 {3}raster\.layer\.blend mode=screen/);
   assert.match(said, /The engine is not here/);
-  bench.open('edges');
+  bench.open('tried-edges');
   assert.match(screenOf(bench, { open: [], chosen: '', sliders: '', where: '' }), /`picture\(p\)` is the colour/);
 });

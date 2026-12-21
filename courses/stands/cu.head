@@ -1,0 +1,247 @@
+// What CUDA is made of, done by the processor, so that a lesson runs where there is no compiler for a graphics card. Each block is gone
+// through by one of the processor's threads, so what goes wrong between blocks goes wrong here too. The threads of a block take turns, and
+// wait for each other at a barrier as they do on a card. Memory of the card is shut to the host, which on a card cannot reach it either.
+// A loop that writes the same place over and over does so here as often as it says, as many threads of a card would between them.
+#pragma GCC optimize("no-tree-loop-im")
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <cmath>
+#include <csignal>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+#include <sys/mman.h>
+#include <ucontext.h>
+#include <unistd.h>
+#define __global__
+#define __host__
+#define __device__
+#define __constant__ static
+#define __managed__
+#define __shared__ static thread_local
+#define __forceinline__ inline
+struct dim3 {
+  unsigned x, y, z;
+  dim3(unsigned x = 1, unsigned y = 1, unsigned z = 1) : x(x), y(y), z(z) {}
+};
+struct int2 { int x, y; };
+struct int3 { int x, y, z; };
+struct uint3 { unsigned x, y, z; };
+struct float2 { float x, y; };
+struct float3 { float x, y, z; };
+struct float4 { float x, y, z, w; };
+struct uchar4 { unsigned char x, y, z, w; };
+inline int2 make_int2(int x, int y) { return {x, y}; }
+inline int3 make_int3(int x, int y, int z) { return {x, y, z}; }
+inline float2 make_float2(float x, float y) { return {x, y}; }
+inline float3 make_float3(float x, float y, float z) { return {x, y, z}; }
+inline float4 make_float4(float x, float y, float z, float w) { return {x, y, z, w}; }
+typedef int cudaError_t;
+enum { cudaSuccess = 0, cudaErrorInvalidValue = 1, cudaErrorMemoryAllocation = 2, cudaErrorInvalidConfiguration = 9 };
+enum cudaMemcpyKind { cudaMemcpyHostToHost, cudaMemcpyHostToDevice, cudaMemcpyDeviceToHost, cudaMemcpyDeviceToDevice, cudaMemcpyDefault };
+namespace here {
+template <class T> struct Same { typedef T Is; };
+inline thread_local uint3 thread_at, block_at;
+inline thread_local dim3 block_size, grid_size;
+struct Held { void *at; size_t size; };
+inline std::vector<Held> &held() { static std::vector<Held> all; return all; }
+inline cudaError_t &last() { static cudaError_t one = cudaSuccess; return one; }
+inline cudaError_t says(cudaError_t one) { if (one) last() = one; return one; }
+inline void touched(int, siginfo_t *info, void *) {
+  const char *why = "Something reached past its memory.\n";
+  for (auto &one : held())
+    if (info->si_addr >= one.at && info->si_addr < (char *)one.at + one.size) why = "The host touched memory of the card. Copy it with cudaMemcpy first.\n";
+  fflush(stdout);
+  (void)!write(2, why, strlen(why));
+  _exit(139);
+}
+struct Opened {
+  static void all(int how) { for (auto &one : held()) mprotect(one.at, one.size, how); }
+  Opened() { all(PROT_READ | PROT_WRITE); }
+  ~Opened() { all(PROT_NONE); }
+};
+[[noreturn]] inline void stop(const char *why) {
+  fflush(stdout);
+  fprintf(stderr, "%s\n", why);
+  _exit(1);
+}
+struct Sizes {
+  dim3 grid, block;
+  Sizes(dim3 grid, dim3 block, size_t = 0, int = 0) : grid(grid), block(block) {}
+};
+// The threads of one block. They run one after another until one waits; from then on each has a stack of its own, and they take turns.
+struct Fiber { ucontext_t at; std::unique_ptr<char[]> stack; bool over = false; };
+inline thread_local ucontext_t home;
+inline thread_local std::vector<Fiber> fibers;
+inline thread_local int now = -1;
+inline thread_local void (*work)(void *);
+inline thread_local void *with;
+constexpr size_t STACK = 64 * 1024;
+inline void place(unsigned n) { thread_at = {n % block_size.x, n / block_size.x % block_size.y, n / block_size.x / block_size.y}; }
+inline void begin() {
+  work(with);
+  fibers[now].over = true;
+  swapcontext(&fibers[now].at, &home);
+}
+inline void go(unsigned n) {
+  now = (int)n;
+  place(n);
+  swapcontext(&home, &fibers[n].at);
+  now = -1;
+}
+inline void make(unsigned n) {
+  Fiber &one = fibers[n];
+  one.over = false;
+  if (!one.stack) one.stack.reset(new char[STACK]);
+  getcontext(&one.at);
+  one.at.uc_stack.ss_sp = one.stack.get();
+  one.at.uc_stack.ss_size = STACK;
+  one.at.uc_link = nullptr;
+  makecontext(&one.at, begin, 0);
+}
+inline void wait() {
+  if (now < 0) stop("Some threads of a block wait at a barrier that others never come to. On a card this hangs, or worse.");
+  swapcontext(&fibers[now].at, &home);
+}
+inline void block() {
+  const unsigned n = block_size.x * block_size.y * block_size.z;
+  if (fibers.size() < n) fibers.resize(n);
+  make(0);
+  go(0);
+  if (fibers[0].over) {
+    for (unsigned i = 1; i < n; i++) place(i), work(with);
+    return;
+  }
+  for (unsigned i = 1; i < n; i++) make(i), go(i);
+  for (;;) {
+    unsigned over = 0;
+    for (unsigned i = 0; i < n; i++) over += fibers[i].over;
+    if (over == n) return;
+    if (over) stop("Some threads of a block wait at a barrier that others never come to. On a card this hangs, or worse.");
+    for (unsigned i = 0; i < n; i++) go(i);
+  }
+}
+template <class F> void launch(Sizes sizes, F f) {
+  const size_t threads = (size_t)sizes.block.x * sizes.block.y * sizes.block.z, blocks = (size_t)sizes.grid.x * sizes.grid.y * sizes.grid.z;
+  if (!threads || threads > 1024 || !blocks) { says(cudaErrorInvalidConfiguration); return; }
+  Opened opened;
+  const size_t most = std::min<size_t>(blocks, std::min(8u, std::max(1u, std::thread::hardware_concurrency())));
+  std::atomic<size_t> next{0}, here{0};
+  auto take = [&] {
+    // All begin together, as on a card: else the first has done every block before the last is there, and no race is ever seen.
+    here++;
+    while (here < most) std::this_thread::yield();
+    block_size = sizes.block, grid_size = sizes.grid;
+    with = &f, work = [](void *one) { (*(F *)one)(); };
+    for (size_t n; (n = next++) < blocks;) {
+      block_at = {(unsigned)(n % sizes.grid.x), (unsigned)(n / sizes.grid.x % sizes.grid.y), (unsigned)(n / sizes.grid.x / sizes.grid.y)};
+      block();
+    }
+  };
+  std::vector<std::thread> others;
+  for (size_t i = 1; i < most; i++) others.emplace_back(take);
+  take();
+  for (auto &one : others) one.join();
+}
+// What a kernel is given is worked out once, before it starts.
+template <class K> auto started(Sizes sizes, K kernel) {
+  return [=](auto... given) { launch(sizes, [=] { kernel(given...); }); };
+}
+template <class T> T changed(T *at, T with, T (*how)(T, T)) {
+  static_assert(sizeof(T) == 4 || sizeof(T) == 8, "atomics take 4 or 8 bytes");
+  T was, next;
+  __atomic_load(at, &was, __ATOMIC_RELAXED);
+  do next = how(was, with);
+  while (!__atomic_compare_exchange(at, &was, &next, true, __ATOMIC_RELAXED, __ATOMIC_RELAXED));
+  return was;
+}
+inline thread_local unsigned long long slots[1024];
+inline unsigned flat() { return thread_at.x + block_size.x * (thread_at.y + block_size.y * thread_at.z); }
+template <class T> T from(T value, int by) {
+  const unsigned me = flat();
+  memcpy(&slots[me], &value, sizeof value);
+  wait();
+  const int lane = (int)(me % 32) + by, there = (int)(me / 32 * 32) + lane;
+  if (lane >= 0 && lane < 32 && there < (int)(block_size.x * block_size.y * block_size.z)) memcpy(&value, &slots[there], sizeof value);
+  wait();
+  return value;
+}
+struct Ready { Ready() { struct sigaction how {}; how.sa_sigaction = touched; how.sa_flags = SA_SIGINFO; sigaction(SIGSEGV, &how, nullptr); sigaction(SIGBUS, &how, nullptr); } };
+inline Ready ready;
+}  // namespace here
+#define threadIdx here::thread_at
+#define blockIdx here::block_at
+#define blockDim here::block_size
+#define gridDim here::grid_size
+inline void __syncthreads() { here::wait(); }
+inline void __threadfence() { std::atomic_thread_fence(std::memory_order_seq_cst); }
+template <class T> T atomicAdd(T *at, typename here::Same<T>::Is by) { return here::changed<T>(at, by, [](T a, T b) { return (T)(a + b); }); }
+template <class T> T atomicSub(T *at, typename here::Same<T>::Is by) { return here::changed<T>(at, by, [](T a, T b) { return (T)(a - b); }); }
+template <class T> T atomicMin(T *at, typename here::Same<T>::Is by) { return here::changed<T>(at, by, [](T a, T b) { return b < a ? b : a; }); }
+template <class T> T atomicMax(T *at, typename here::Same<T>::Is by) { return here::changed<T>(at, by, [](T a, T b) { return a < b ? b : a; }); }
+template <class T> T atomicExch(T *at, typename here::Same<T>::Is by) { return here::changed<T>(at, by, [](T, T b) { return b; }); }
+template <class T> T atomicCAS(T *at, typename here::Same<T>::Is was, typename here::Same<T>::Is next) { __atomic_compare_exchange(at, &was, &next, false, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST); return was; }
+template <class T> T __shfl_down_sync(unsigned, T value, unsigned by) { return here::from(value, (int)by); }
+template <class T> T __shfl_up_sync(unsigned, T value, unsigned by) { return here::from(value, -(int)by); }
+inline int __popc(unsigned x) { return __builtin_popcount(x); }
+inline int __clz(unsigned x) { return x ? __builtin_clz(x) : 32; }
+inline int __ffs(int x) { return __builtin_ffs(x); }
+using std::max;
+using std::min;
+inline const char *cudaGetErrorString(cudaError_t one) { return one == cudaSuccess ? "no error" : one == cudaErrorInvalidConfiguration ? "invalid configuration argument" : one == cudaErrorMemoryAllocation ? "out of memory" : "invalid argument"; }
+inline cudaError_t cudaGetLastError() { cudaError_t one = here::last(); here::last() = cudaSuccess; return one; }
+inline cudaError_t cudaPeekAtLastError() { return here::last(); }
+inline cudaError_t cudaMalloc(void **at, size_t size) {
+  const size_t whole = (size + 4096) / 4096 * 4096;
+  if (whole > (size_t)1 << 30) return here::says(cudaErrorMemoryAllocation);
+  void *one = mmap(nullptr, whole, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+  if (one == MAP_FAILED) return here::says(cudaErrorMemoryAllocation);
+  // What nobody has written is anything at all on a card, and not zeros.
+  memset(one, 0xA5, whole);
+  mprotect(one, whole, PROT_NONE);
+  here::held().push_back({one, whole});
+  *at = one;
+  return cudaSuccess;
+}
+template <class T> cudaError_t cudaMalloc(T **at, size_t size) { return cudaMalloc((void **)at, size); }
+inline cudaError_t cudaFree(void *at) {
+  auto &all = here::held();
+  for (size_t i = 0; i < all.size(); i++)
+    if (all[i].at == at) { munmap(at, all[i].size); all.erase(all.begin() + (long)i); return cudaSuccess; }
+  free(at);
+  return cudaSuccess;
+}
+template <class T> cudaError_t cudaMallocManaged(T **at, size_t size) { *at = (T *)calloc(1, size); return cudaSuccess; }
+template <class T> cudaError_t cudaMallocHost(T **at, size_t size) { *at = (T *)malloc(size); return cudaSuccess; }
+inline cudaError_t cudaFreeHost(void *at) { free(at); return cudaSuccess; }
+inline cudaError_t cudaMemcpy(void *to, const void *from, size_t size, cudaMemcpyKind kind) {
+  auto card = [](const void *at) { for (auto &one : here::held()) if (at >= one.at && at < (char *)one.at + one.size) return true; return false; };
+  if ((kind == cudaMemcpyHostToDevice && (!card(to) || card(from))) || (kind == cudaMemcpyDeviceToHost && (card(to) || !card(from)))) return here::says(cudaErrorInvalidValue);
+  here::Opened opened;
+  memcpy(to, from, size);
+  return cudaSuccess;
+}
+inline cudaError_t cudaMemset(void *at, int value, size_t size) { here::Opened opened; memset(at, value, size); return cudaSuccess; }
+typedef int cudaStream_t;
+typedef std::chrono::steady_clock::time_point cudaEvent_t;
+inline cudaError_t cudaDeviceSynchronize() { return cudaSuccess; }
+inline cudaError_t cudaStreamCreate(cudaStream_t *one) { *one = 1; return cudaSuccess; }
+inline cudaError_t cudaStreamDestroy(cudaStream_t) { return cudaSuccess; }
+inline cudaError_t cudaStreamSynchronize(cudaStream_t) { return cudaSuccess; }
+inline cudaError_t cudaMemcpyAsync(void *to, const void *from, size_t size, cudaMemcpyKind kind, cudaStream_t = 0) { return cudaMemcpy(to, from, size, kind); }
+inline cudaError_t cudaEventCreate(cudaEvent_t *) { return cudaSuccess; }
+inline cudaError_t cudaEventDestroy(cudaEvent_t) { return cudaSuccess; }
+inline cudaError_t cudaEventRecord(cudaEvent_t &one, cudaStream_t = 0) { one = std::chrono::steady_clock::now(); return cudaSuccess; }
+inline cudaError_t cudaEventSynchronize(cudaEvent_t) { return cudaSuccess; }
+inline cudaError_t cudaEventElapsedTime(float *ms, cudaEvent_t a, cudaEvent_t b) { *ms = std::chrono::duration<float, std::milli>(b - a).count(); return cudaSuccess; }
+inline cudaError_t cudaGetDeviceCount(int *n) { *n = 1; return cudaSuccess; }
+inline cudaError_t cudaSetDevice(int) { return cudaSuccess; }
+struct cudaDeviceProp { char name[256]; size_t totalGlobalMem; int maxThreadsPerBlock, warpSize, multiProcessorCount; };
+inline cudaError_t cudaGetDeviceProperties(cudaDeviceProp *one, int) { *one = {"the processor, standing in", (size_t)1 << 30, 1024, 32, 8}; return cudaSuccess; }
