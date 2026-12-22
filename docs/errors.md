@@ -20,7 +20,7 @@ Mythwright numbers none of its own errors yet. It gives each a kind, such as `no
 | 1006 | Another page asked Pluto's server for something, and was refused. | Nothing. |
 | 1007 | What you made could not be written to the disk. | Look whether the disk is full. |
 | 1008 | Another window could not be opened. | What was tried is behind the press. The browser may do it where a window does not. |
-| 2001 | There is no Mythwright on this machine. | Install it. Everything but the agent works without. |
+| 2001 | There is no Mythwright on this machine. | Install it. Assembly, shaders and what runs on the graphics card work without. Programs in other languages and the agent need it. |
 | 2002 | Mythwright did not start. | Press Try again. The end of `engine/engine.log` in Pluto's folder says why. |
 | 2003 | Mythwright took longer than half a minute to start. | Press Try again. |
 | 2004 | Mythwright was started and does not answer now. | Press Try again: it is started anew. |

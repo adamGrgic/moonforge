@@ -1,7 +1,14 @@
 # Pluto
 
 Pluto is an editor for learning the building blocks of today's AI and computing. Each lesson is a few short paragraphs and a program
-to change and run. You see what it did, step by step where that helps, and the lesson checks whether you got it right.
+to change and run. You see what it did, step by step where that helps, and most lessons check whether you got it right.
+
+![The assembly lab: the projects, the code with its play bar, the registers, a simulation and an agent to ask](docs/pictures/prototype.png)
+
+The picture is from before 2026-12-21, when it was still called Moonforge
+([decision 0013](docs/decisions/0013-moonforge-is-called-pluto.md)), so its corner says the old name.
+
+It is a first look that runs. [Run it](#run-it) says what you need, and what runs with what.
 
 It had another name until 2026-12-21, and another id until 2026-12-22: what was made under them opens as it was ([decision 0017](docs/decisions/0017-its-id-is-pluto-too.md)).
 
@@ -25,7 +32,7 @@ A fresh install opens on one workspace, **Learning**, with these courses in it:
 Where a course needs a tool that is not installed, such as a CUDA compiler, a small stand-in runs its lessons on the processor. The
 output says which of the two ran it. Courses are Markdown files in [courses/](courses/), and `node scripts/courses.mjs check courses/*`
 holds every name to the convention ([decision 0016](docs/decisions/0016-names-follow-one-convention.md)) and runs every lesson as it begins
-and with its answer.
+and with its answer. A lesson whose language is not on the machine is not run, and the check says how many those were.
 
 Learning keeps changing, and what you change of it stays yours. When a newer version comes, a lesson only it changed is taken as it
 is, and one only you changed stays as you left it. One you both changed keeps yours, and says an update is available, with Compare,
@@ -37,27 +44,67 @@ folder in it, is a package: each of its courses comes as a workspace of its own
 ([decision 0014](docs/decisions/0014-it-comes-with-learning-and-packages-are-workspaces.md)). rocketfactory's labs are such a package,
 and do not come with this repository.
 
-![A drawing of the assembly lab: the lesson, the code, the registers and a tutor](docs/pictures/bench.png)
+## Run it
 
-**This is the first drawing.** On the branch `prototype` there is a first look that runs: three labs, a simulated processor
-and a live shader.
+Pluto is built from its source for now. There is no download of it yet, and no copy of it on the web.
 
-![The prototype: the assembly lab in moonlight on still water](docs/pictures/prototype.png)
+**What you need**
 
-With moonglass beside this folder and its `npm ci` done:
+- Linux, or Windows with Linux beside it (WSL).
+- [Node](https://nodejs.org) 24 and [Rust](https://www.rust-lang.org) 1.95 or newer.
+- [moonglass](https://github.com/MythwrightAI/moonglass) in a folder `moonglass` beside this one, with `npm ci` run in it.
+- For the lessons that are programs, and for an agent beside you: [Mythwright](https://github.com/MythwrightAI/mythwright)
+  installed, and Python 3.
+
+Pluto downloads nothing by itself. Its server is built without the network, so what it is built from is fetched once, by your own
+word:
 
 ```sh
-node --test src/*.test.ts                                              # its tests
-node ../moonglass/scripts/panel.mjs page src --out dist/index.html    # one page, which opens by itself
+cargo fetch --manifest-path server/Cargo.toml
 ```
 
-**The app itself** is its page and a small server of its own in Rust (`server/`), which keeps what you make and runs without
-any agent:
+**The app** is its page and a small server of its own in Rust (`server/`), which keeps what you make and runs without any agent:
 
 ```sh
-./pluto open      # starts it, and prints a link that opens it once
+./pluto open      # builds it, starts it, and prints a link that opens it once
 ./pluto stop
 ```
+
+**The page alone** is one file, which opens in a browser by itself, with no server:
+
+```sh
+node ../moonglass/scripts/panel.mjs page src --out dist/index.html
+```
+
+**As an app of its own on Windows**, from Linux beside it (WSL), once moonglass's window is built for Windows
+(`moonglass/desktop/build-windows.sh`):
+
+```sh
+desktop/windows.sh    # puts it under your programs, with a shortcut in the Start menu; again for a newer version
+```
+
+**What runs with what**
+
+| You have | What runs |
+|---|---|
+| The page alone | The lessons that are in the page itself: Assembly's three labs (two on the simulated processor, and a picture from a shader) and the first two parts of GPUs, 13 lessons of shaders. What you write is kept by the browser. |
+| The app | All of the above, and every course to read. The other 26 lessons of GPUs run in the page too, on your own graphics card. What you make is kept on your disk. |
+| The app, and Mythwright | The other 229 lessons, which are programs: 205 in Python, and the rest in C, CUDA and LLVM's language. Each is run behind Mythwright's wall, with no network. And an agent beside you. |
+
+Mythwright is looked for where it installs itself, and `PLUTO_ENGINE` names another. It is started only when a program is first
+run or an agent first asked for. Without it the app says so (error 2001, in [docs/errors.md](docs/errors.md)) and the rest goes on.
+
+**Its tests**, with moonglass beside this folder:
+
+```sh
+node --test "src/**/*.test.ts" "scripts/*.test.mjs"        # the page's, and the courses'
+cargo test --offline --manifest-path server/Cargo.toml     # the server's
+node scripts/courses.mjs check courses/*                   # every name, and every lesson
+```
+
+Last checked with moonglass 0.260.0.
+
+## How it is laid out
 
 **A workspace** is at the top left: Learning, as it comes. It holds **projects**, such as Assembly and GPUs, which stand in the
 Projects tree, and a project is divided into **parts**. Each part has its own code, its own place in the labs and its own
@@ -71,19 +118,14 @@ an app over MCP. It sees what you see and can do in the app whatever you can, fr
 them ([docs/acts.md](docs/acts.md)). What it writes is shown to you and goes in by your press, and it asks before it deletes or renames
 anything. The server runs a Mythwright of Pluto's own for that, and starts it only then.
 
-**As an app of its own on Windows**, from Linux beside it (WSL), once moonglass's window is built for Windows
-(`moonglass/desktop/build-windows.sh`):
-
-```sh
-desktop/windows.sh    # puts it under your programs, with a shortcut in the Start menu; again for a newer version
-```
-
-Last checked with moonglass 0.260.0.
-
 ## The idea
 
 Every subject is the same loop: write, run, see, check, and read why. One place to do that, for assembly, GPUs, AI, maths,
 simulations and ordinary code.
+
+![A drawing of the assembly lab: the lesson, the code, the registers and a tutor](docs/pictures/bench.png)
+
+**This is a drawing**, the first, from before any of it ran.
 
 - **A lab** is a folder: a lesson, some code to start from, tests, and a view. Anybody can write one.
 - **A runner** is what runs the code. Each is a package of its own, so Pluto itself names no company and no tool.
@@ -95,8 +137,8 @@ simulations and ordinary code.
 | | What it does here |
 |---|---|
 | [moonglass](https://github.com/MythwrightAI/moonglass) | draws everything you see |
-| [Mythwright](https://github.com/MythwrightAI/mythwright) | keeps lessons, notes, quizzes and progress, and the channel where you ask the tutor |
-| [rocketfactory](https://github.com/MythwrightAI/rocketfactory) | does the heavy computing |
+| [Mythwright](https://github.com/MythwrightAI/mythwright) | runs your programs behind a wall, and the agent you ask |
+| [rocketfactory](https://github.com/MythwrightAI/rocketfactory) | its engine runs recipes in the page, where it is built beside this folder |
 
 Pluto writes only what none of them has, and follows the newest released version of all three
 ([decision 0002](docs/decisions/0002-the-newest-of-the-three-it-stands-on.md)).
@@ -115,3 +157,6 @@ Dual-licensed under either of
 - the Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE)),
 
 at your option.
+
+What a built Pluto carries of other people's work, and the names in its lessons that belong to others, are in
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
