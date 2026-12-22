@@ -1,5 +1,5 @@
-// What an agent beside the person may make of the workspace that is open: a project, a part of one, a folder of a part, each empty
-// and by name, and what it is told of them. It only adds: nothing it does renames, moves or removes what is there, and nothing it
+// What an agent beside the person may make: a workspace, and in the one that is open a project, a part of one, a folder of a part,
+// each empty and by name, and what it is told of them. It only adds: nothing it does renames, moves or removes what is there, and nothing it
 // makes is opened or unfolded. Each name is put into the convention (src/names.ts) before it is written, and the agent is told where
 // it was changed. Pure but for the places and trees it is handed.
 
@@ -46,6 +46,19 @@ export function projectsSaid(places: Places, treeOf: Making['treeOf']): string {
 
 /** The acts that make things, beside those of seen.ts. */
 export const makesOn = ({ places, treeOf, made }: Making): Act[] => [
+  {
+    name: 'workspace',
+    takes: 'name="Compilers"',
+    says: 'Makes a workspace, with one empty project in it, at the end of the workspaces. It is not opened.',
+    run: ({ name }) => {
+      const workspace = named(name, 'workspace');
+      if (typeof workspace !== 'string') return workspace.why;
+      const why = places.refuses(workspace, places.workspaces);
+      if (why) return why;
+      places.addWorkspace(workspace, false);
+      return renamed([[name, workspace]]);
+    },
+  },
   {
     name: 'project',
     takes: 'name="Lean" part="1 · Numbers"',

@@ -12,7 +12,7 @@ const about = { open: ['Lesson', 'Assembly'], chosen: '', sliders: 'size 0.4', w
 const hands = (done: string[] = []) => ({ open: (id: string) => void done.push(`open ${id}`), go: (id: string) => void done.push(`go ${id}`), panels: [{ id: 'time', title: 'Over time' }] });
 const act = (on: Bench, name: string, given: Record<string, unknown>, done: string[] = []) => {
   try {
-    return actsOn(on, hands(done)).find((one) => one.name === name)!.run(given);
+    return actsOn(on, hands(done)).find((one) => one.name === name)!.run(given, { project: 'first', open: true });
   } catch (error) {
     return (error as Error).message;
   }
@@ -101,4 +101,17 @@ test('what went wrong is said short, by whose it is, with its number', () => {
   assert.equal(inShort({ code: 3002, says: 'long words' }), 'No answer from the agent: error 3002');
   assert.equal(inShort({ code: 3001, says: 'long words' }), 'Refused: error 3001');
   assert.equal(inShort({ code: null, says: 'A name is needed.' }), 'A name is needed.');
+});
+
+test('it goes to the next lesson and the one before, as Next lesson does, and says where there is none', () => {
+  const on = bench();
+  const done: string[] = [];
+  const first = on.lesson?.id;
+  assert.equal(act(on, 'go', { to: 'next' }, done), undefined);
+  assert.notEqual(on.lesson?.id, first);
+  assert.deepEqual(done, [`go ${on.chosen}`]);
+  act(on, 'go', { to: 'back' }, done);
+  assert.equal(on.lesson?.id, first);
+  assert.match(String(act(on, 'go', { to: 'back' })), /There is no lesson before this one/);
+  assert.match(String(act(on, 'go', { to: 'up' })), /to=next or to=back/);
 });

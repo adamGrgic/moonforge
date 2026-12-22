@@ -404,11 +404,12 @@ export class Places {
   }
   /** A part by its id, of any project of any workspace. */
   partOf = (id: string): Part | null => this.now.all.flatMap((one) => one.projects).flatMap((one) => one.parts).find((one) => one.id === id) ?? null;
-  /** A workspace begins with one project. */
-  addWorkspace(name: string): void {
+  /** A workspace begins with one project. It is opened, unless `go` is false. */
+  addWorkspace(name: string, go = true): Workspace {
     const first = Places.begun('First project');
     const made: Workspace = { id: fresh(), name: name.trim(), projects: [first], last: first.id };
-    this.become({ ...this.now, at: made.id, all: [...this.now.all, made] });
+    this.become({ ...this.now, at: go ? made.id : this.now.at, all: [...this.now.all, made] });
+    return made;
   }
 
   // Each is taken out with all that is in it, which is kept, so that it can be put back among what was done since: how to, or why not.

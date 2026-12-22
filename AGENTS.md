@@ -21,6 +21,8 @@ Read [README.md](README.md) for what it is, [docs/plan.md](docs/plan.md) for the
 - **It follows the newest released version of all three**, and says which it was last checked with ([0002](docs/decisions/0002-the-newest-of-the-three-it-stands-on.md)).
 - **A lab that runs on the real machine asks first.** One that runs in the browser reaches nothing else.
 - **Nothing is downloaded or installed without the word of whoever runs it.**
+- **What a person can do, the agent beside them can do.** A new command gets an act, or a line in `src/level.ts` saying why it has
+  none; `node --test src/level.test.ts` fails until it has ([0017](docs/decisions/0017-the-agent-does-what-the-person-does.md)).
 
 ## Names in a workspace's tree
 

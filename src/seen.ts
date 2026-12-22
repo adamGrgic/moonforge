@@ -55,16 +55,17 @@ function recipeOf({ kitchen, codeOf }: Bench, id: string): string {
 }
 
 /** The screen in Markdown: the project, the lesson, the code with the line that runs next, and every number beside it. */
-export function screenOf(bench: Bench, { open, chosen, sliders, where, projects = '' }: { open: readonly string[]; chosen: string; sliders: string; where: string; projects?: string }): string {
+export function screenOf(bench: Bench, { open, chosen, sliders, where, projects = '', also = '' }: { open: readonly string[]; chosen: string; sliders: string; where: string; projects?: string; also?: string }): string {
   const { code, assembly, uses, now, before, program } = bench;
   const { lesson } = bench;
   const said = [`# What the person sees in Pluto\n\n${where}\nThey work on ${code ? `**${code.name}** (\`${code.id}\`)` : 'nothing yet'}.\nOpen panels: ${open.join(', ') || 'none'}.\n\n${treeOf(bench)}`];
   if (projects) said.push(projects);
+  if (also) said.push(also);
   if (chosen) said.push(`## What they have selected\n\nA question about "this" is about it.\n\n\`\`\`\n${chosen}\n\`\`\``);
   if (lesson) said.push(`## The lesson beside it: ${bench.tree.titleOf(lesson)}\n\n${bench.codeOf(lesson.id)}`);
   if (open.includes('Notebook')) said.push(notebookOf(bench));
   if (open.includes('Artifacts') && bench.artifact) said.push(artifactOf(bench));
-  if (bench.answer) said.push(`They last pressed Check my answer: ${bench.answer.right ? 'right' : 'not yet'}. It said: ${bench.answer.says}`);
+  if (bench.answer) said.push(`The last Check my answer: ${bench.answer.right ? 'right' : 'not yet'}. It said: ${bench.answer.says}`);
   if (!code) return said.join('\n\n');
   if (code.kind === 'shader') {
     said.push(`## Their shader (GLSL; a function \`colour\`, with \`time\`, \`size\` and \`glow\` at hand; \`picture(p)\` is the colour at p of what the recipe beside it made, and \`pixel\` how far one of its pixels is from the next)\n\n\`\`\`glsl\n${numbered(bench.codeOf(code.id), new Map())}\n\`\`\`\n${wrong(bench.shaderProblems)}\nSliders: ${sliders}.`);
@@ -116,13 +117,32 @@ const whole = (given: unknown, least: number, most: number, what: string): numbe
   return n;
 };
 
-/** What the agent may do here. None of it changes what the person wrote. */
+/** What the agent may show here. None of it changes what the person wrote. */
 export const actsOn = (bench: Bench, hands: Hands): Act[] => [
-  { name: 'go', takes: 'id=loop', says: 'Opens a component of the part that is open, by the id the tree in screen.md gives it.', run: ({ id }) => { const one = bench.tree.get(String(id)); if (!one) return `There is nothing in this part with the id ${String(id)}.`; if (one.kind === 'folder') return `${one.name} is a folder. Open something in it.`; hands.go(one.id); } },
-  { name: 'see', takes: 'id=loop:time', says: 'Shows an artifact: an output of a file, by the file\'s id and registers, time, steps or picture; or one that was kept, by its own id.', run: ({ id }) => { const one = artifactsOf(bench).find((each) => each.id === String(id)); if (!one) return `There is no artifact ${String(id)}. There are ${artifactsOf(bench).map((each) => each.id).join(', ')}.`; bench.see(one.id); hands.open('artifacts'); } },
+  {
+    name: 'go',
+    takes: 'id=loop',
+    shows: true,
+    says: 'Opens a component of the part that is open, by the id the tree in screen.md gives it; to=next or to=back opens the lesson after or before the one open, as Next lesson does.',
+    run: ({ id, to }) => {
+      if (to !== undefined) {
+        if (to !== 'next' && to !== 'back') return `It goes to=next or to=back, and not ${String(to)}.`;
+        const was = bench.lesson?.id;
+        bench.go(to === 'next' ? 1 : -1);
+        if (bench.lesson?.id === was) return `There is no lesson ${to === 'next' ? 'after' : 'before'} this one.`;
+        return void (bench.chosen && hands.go(bench.chosen));
+      }
+      const one = bench.tree.get(String(id));
+      if (!one) return `There is nothing in this part with the id ${String(id)}.`;
+      if (one.kind === 'folder') return `${one.name} is a folder. Open something in it.`;
+      hands.go(one.id);
+    },
+  },
+  { name: 'see', takes: 'id=loop:time', shows: true, says: 'Shows an artifact: an output of a file, by the file\'s id and registers, time, steps or picture; or one that was kept, by its own id.', run: ({ id }) => { const one = artifactsOf(bench).find((each) => each.id === String(id)); if (!one) return `There is no artifact ${String(id)}. There are ${artifactsOf(bench).map((each) => each.id).join(', ')}.`; bench.see(one.id); hands.open('artifacts'); } },
   {
     name: 'step',
     takes: 'to=9',
+    shows: true,
     says: 'Takes the run to that step, forward or back: 0 is before the first line.',
     run: ({ to }) => {
       const run = bench.run.timeline!;
@@ -134,6 +154,7 @@ export const actsOn = (bench: Bench, hands: Hands): Act[] => [
   {
     name: 'point',
     takes: 'line=4 says="the sum grows here"',
+    shows: true,
     says: 'Marks a line of the code being worked on and writes a few words by it, until they go on. line=0 takes it away.',
     run: ({ line, says }) => {
       if (!bench.code) return 'There is no code open.';
@@ -143,5 +164,5 @@ export const actsOn = (bench: Bench, hands: Hands): Act[] => [
       hands.open(bench.code.kind);
     },
   },
-  { name: 'open', takes: 'panel=time', says: `Opens a panel: ${hands.panels.map((one) => `${one.id} (${one.title})`).join(', ')}.`, run: ({ panel }) => (hands.panels.some((one) => one.id === panel) ? hands.open(String(panel)) : `There is no panel called ${String(panel)}. There are ${hands.panels.map((one) => one.id).join(', ')}.`) },
+  { name: 'open', takes: 'panel=time', shows: true, says: `Opens a panel: ${hands.panels.map((one) => `${one.id} (${one.title})`).join(', ')}.`, run: ({ panel }) => (hands.panels.some((one) => one.id === panel) ? hands.open(String(panel)) : `There is no panel called ${String(panel)}. There are ${hands.panels.map((one) => one.id).join(', ')}.`) },
 ];
