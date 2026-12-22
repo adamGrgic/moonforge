@@ -122,7 +122,7 @@ impl Agent {
                 owner,
                 "PATCH",
                 &format!("/api/projects/{was}"),
-                Some(&json!({ "id": self.id, "move_folder": true })),
+                Some(&json!({ "name": self.id, "id": self.id, "move_folder": true })),
             )
         })?;
         self.engine.again()
