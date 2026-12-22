@@ -18,12 +18,47 @@ export interface Act {
   /** What it takes, as it is written after the name: `to=9`. */
   takes: string;
   says: string;
-  /** Does it: nothing, a sentence where it cannot be done, or what it did that the agent did not ask for, said as it is done. */
-  run: (given: Readonly<Record<string, unknown>>) => string | void | Done;
+  /** It shows something on the person's screen, so it is done only in the project that is before them. */
+  shows?: boolean;
+  /** Does it in `here`, the project whose screen the agent was last shown: nothing, a sentence where it cannot be done, what it did
+   *  that the agent did not ask for, or what the person is asked, with what came of it once they answer. */
+  run: (given: Readonly<Record<string, unknown>>, here: Here) => Outcome;
 }
 /** Done, with something to say of it: a name put into the app's convention, say. */
 export interface Done {
   done: string;
+}
+/** Put to the person first: what they are asked, and what came of it once they answered. */
+export interface Asked {
+  asked: string;
+  then: Promise<string | void | Done>;
+}
+export type Outcome = string | void | Done | Asked;
+/** The project an act is done in, and whether it is the one before the person now. */
+export interface Here {
+  project: string;
+  open: boolean;
+}
+
+const saidOf = (name: string, came: string | void | Done): string =>
+  typeof came === 'object' ? `Done: ${name}. ${came.done}` : came ? `Not done: ${came}` : `Done: ${name}.`;
+const isAsked = (came: Outcome): came is Asked => typeof came === 'object' && 'asked' in came;
+
+/** Does what the agent asked in the project it was last shown, and says what came of it in a line; where the person is asked first,
+ *  what they answered follows in `later`. One that shows something is done only where they are. */
+export function doAct(acts: readonly Act[], given: Readonly<Record<string, unknown>>, here: Here): { said: string; later?: Promise<string> } {
+  const name = String(given.act);
+  const act = acts.find((one) => one.name === given.act);
+  if (!act) return { said: `Not done: There is nothing here called ${name}. There are ${acts.map((one) => one.name).join(', ')}.` };
+  if (act.shows && !here.open) return { said: `Not done: They have gone on to another project since, and ${name} is done only in the one before them. Say it in words instead.` };
+  let came: Outcome;
+  try {
+    came = act.run(given, here);
+  } catch (error) {
+    return { said: `Not done: ${(error as Error).message}` };
+  }
+  if (!isAsked(came)) return { said: saidOf(name, came) };
+  return { said: `Asked: ${came.asked}`, later: came.then.then((answer) => saidOf(name, answer), (error: Error) => `Not done: ${error.message}`) };
 }
 
 export interface AskedApp {
@@ -101,9 +136,14 @@ ${own ? `${mw} file read ${app.id} screen.md says` : 'The file screen.md in your
 changes as they work. Never ask them to describe or paste what it already says.
 
 WHAT YOU MAY DO IN THE APP
-Each is one command. It is done at once, in front of them, so do it only where it helps what they asked, and say that you did.
+Each is one command, done in front of them, so do it only where it helps what they asked, and say that you did.
 ${app.acts.map((one) => `  ${mw} emit ${app.id}.act act=${one.name}${one.takes ? ` ${one.takes}` : ''}\n      ${one.says}`).join('\n')}
-Read screen.md again after it: it says where the app is now, or why it was not done.
+A value with lines or quotes in it, such as code or a lesson, goes as JSON after --data, in single quotes:
+  ${mw} emit ${app.id}.act --data '{"act":"write","id":"loop","code":"li t0, 3\\nret"}'
+Read screen.md again after it: it says where the app is now, or why it was not done. Each is done in the project that screen.md
+was of when you read it, also once they have gone on to another; one that only shows something is done where they are, or not at all.
+What changes their work is put to them first: a change you write is shown to them, and goes in when they press; deleting,
+renaming and putting a file back as it came are asked first. screen.md says what they answered, under "The last thing you did here".
 
 A LONG TASK
 Whatever takes you more than half a minute, say it as you begin, and again at each new part of it, in a few words:
@@ -145,6 +185,7 @@ export class Helper {
   private due: ReturnType<typeof setTimeout> | undefined;
   private said: Message[] = [];
   private made = new Map<string, Made[]>();
+  /** What came of the last act, said in the screen. */
   private outcome = '';
   /** The channel of the project that is open, which the agent is told of. */
   private room = 'ask';
@@ -377,6 +418,12 @@ export class Helper {
 
   private hear = (one: Heard): void => {
     if (one.kind === 'again') return void this.read().catch(() => {});
+    // An act is done in the project whose screen it was last shown, also where that is no longer the one open.
+    if (one.kind === 'act' && one.given.act !== 'doing') {
+      this.sign();
+      this.act(one.given, one.in || this.app.project());
+      return this.tell();
+    }
     if (one.in && one.in !== this.app.project()) return;
     if (one.kind === 'message') {
       this.add({ ...one.message, at: one.message.at ?? Date.now() });
@@ -390,7 +437,7 @@ export class Helper {
       }
     } else if (one.kind === 'act') {
       this.sign();
-      this.act(one.given);
+      this.doing(one.given);
     } else if (one.kind === 'asked') [this.steps, this.began] = [[], Date.now()];
     else if (one.kind === 'planned') this.steps = one.tasks.map(({ words, state }, at) => ({ id: `task-${at}`, text: words, state: state === 'pending' ? 'waiting' : state === 'done' ? 'done' : 'doing' }));
     else if (one.kind === 'doing') {
@@ -410,23 +457,23 @@ export class Helper {
     this.steps = [...this.steps.map((one) => ({ ...one, state: 'done' as const })), { id: `${Date.now()}-${this.steps.length}`, text: line, state: 'doing' as const, since: Date.now() }].slice(-8);
   }
 
-  private act(data: Readonly<Record<string, unknown>>): void {
-    // What it is at, said by itself: it changes nothing in the app, and with no words it is done.
-    if (data.act === 'doing') {
-      const says = typeof data.says === 'string' ? data.says : '';
-      if (says.trim()) this.step(says);
-      else this.steps = [];
-      return;
-    }
-    const act = this.app.acts.find((one) => one.name === data.act);
-    let wrong: string | void | Done;
-    try {
-      wrong = act ? act.run(data) : `There is nothing here called ${String(data.act)}. There are ${this.app.acts.map((one) => one.name).join(', ')}.`;
-    } catch (error) {
-      wrong = (error as Error).message;
-    }
-    this.outcome = typeof wrong === 'object' ? `Done: ${String(data.act)}. ${wrong.done}` : wrong ? `Not done: ${wrong}` : `Done: ${String(data.act)}.`;
+  /** What it is at, said by itself: it changes nothing in the app, and with no words it is done. */
+  private doing(data: Readonly<Record<string, unknown>>): void {
+    const says = typeof data.says === 'string' ? data.says : '';
+    if (says.trim()) this.step(says);
+    else this.steps = [];
+  }
+
+  private act(data: Readonly<Record<string, unknown>>, project: string): void {
+    const { said, later } = doAct(this.app.acts, data, { project, open: project === this.app.project() });
+    this.told(project, said);
+    void later?.then((words) => this.told(project, words));
+  }
+  /** What came of it, in the one screen the agent reads: of the project it was done in, where that is no longer the one open. */
+  private told(project: string, words: string): void {
+    this.outcome = project === this.app.project() ? words : `In the project you were shown before this one: ${words}`;
     this.look();
+    this.tell();
   }
 }
 

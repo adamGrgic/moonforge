@@ -67,8 +67,9 @@ A part is a tree: folders, lessons, code, simulations and its conversation. What
 ([decision 0005](docs/decisions/0005-a-project-is-a-tree-and-all-that-is-seen-is-of-it.md)).
 
 **With an agent beside you**: press **Ask**. Have one started for you, or connect your own: by a few lines pasted to it, or from
-an app over MCP. It sees what you see, can step and point in the app, and what it writes goes in by your press. The server runs a
-Mythwright of Pluto's own for that, and starts it only then.
+an app over MCP. It sees what you see and can do in the app whatever you can, from writing code and lessons to running and checking
+them ([docs/acts.md](docs/acts.md)). What it writes is shown to you and goes in by your press, and it asks before it deletes or renames
+anything. The server runs a Mythwright of Pluto's own for that, and starts it only then.
 
 **As an app of its own on Windows**, from Linux beside it (WSL), once moonglass's window is built for Windows
 (`moonglass/desktop/build-windows.sh`):

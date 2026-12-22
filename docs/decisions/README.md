@@ -19,3 +19,4 @@
 | [0015](0015-what-ships-and-what-a-person-changed-are-two-layers.md) | What ships and what a person changed are two layers, merged a lesson at a time | accepted | 2026-12-21 |
 | [0016](0016-names-follow-one-convention.md) | Names in a workspace's tree follow one convention | accepted | 2026-12-21 |
 | [0017](0017-its-id-is-pluto-too.md) | Its id is pluto too, and what was kept under the old one is carried to it | accepted | 2026-12-22 |
+| [0018](0018-the-agent-does-what-the-person-does.md) | The agent beside the person does what they do, by an act for each command | accepted | 2026-12-22 |

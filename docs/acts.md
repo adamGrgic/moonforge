@@ -1,0 +1,208 @@
+# What a person can do in Pluto, and the agent's act for it
+
+Written by `WRITE_ACTS=1 node --test src/level.test.ts` from the commands the app adds, `src/level.ts` and the acts. Its test fails
+where a command has no act and says no reason, so the agent beside the person can do whatever they can.
+
+A change the agent writes is shown to the person and goes in when they press. Deleting, renaming and putting a file back as it came
+are asked of them first. An act is done in the part whose screen the agent was last shown; one that shows something is done only in
+the part before them.
+
+## Commands
+
+| Command | What it says | Keys | The agent's act |
+|---|---|---|---|
+| `code.says` | What is this word? | `alt+q` | `point` (line=N says="what it means") |
+| `names.tidy` | Tidy names… |  | `tidy` |
+| `part.new` | New part… | `alt+shift+t` | `part` |
+| `part.rename` | Rename this part… |  | `rename` (part=ID) |
+| `part.remove` | Delete this part |  | `remove` (part=ID) |
+| `project.new` | New project… | `alt+shift+n` | `project` |
+| `project.rename` | Rename this project… | `alt+shift+m` | `rename` (project=ID) |
+| `project.remove` | Delete this project… | `alt+shift+delete` | `remove` (project=ID) |
+| `workspace.new` | New workspace… | `alt+shift+s` | `workspace` |
+| `workspace.remove` | Delete this workspace… |  | `remove` (workspace=ID) |
+| `workspace.rename` | Rename this workspace… | `alt+shift+e` | `rename` (workspace=ID) |
+| `places.open` | Workspaces | `alt+w` | none: Which workspace and part is open is the person’s: another takes them away from this conversation. The agent works in any part by its id. |
+| `new.assembly` | New assembly file… | `alt+shift+1` | `file` (kind=assembly) |
+| `new.shader` | New shader… | `alt+shift+2` | `file` (kind=shader) |
+| `new.recipe` | New recipe… | `alt+shift+4` | `file` (kind=recipe) |
+| `new.program` | New program… | `alt+shift+x` | `file` (kind=program) |
+| `new.lesson` | New lesson… | `alt+shift+9` | `lesson` |
+| `new.notebook` | New notebook… | `alt+shift+0` | `lesson` (book=true) |
+| `notebook.open` | See this as a notebook | `alt+m` | `open` (panel=notebook) |
+| `new.folder` | New folder… | `alt+shift+3` | `folder` |
+| `component.rename` | Rename what is open… |  | `rename` (id=ID) |
+| `component.copy` | Copy what is open | `alt+shift+d` | `copy` |
+| `component.remove` | Delete what is open |  | `remove` (id=ID) |
+| `lab.next` | Next lesson | `alt+n` | `go` (to=next) |
+| `lab.back` | Lesson before | `alt+b` | `go` (to=back) |
+| `lab.check` | Check my answer | `mod+enter` | `check` |
+| `program.run` | Run the program | `alt+r` | `run` |
+| `lab.fresh` | Put this file back as it came | `alt+shift+r` | `fresh` |
+| `ask.open` | Ask an agent | `alt+a` | none: The agent is in that conversation already. |
+| `transport.start` | Back to the start | `alt+home` | `step` (to=0) |
+| `see.full` | Full screen | `alt+enter` | none: Only the person’s own press may put something on the whole screen or open a window of its own. |
+| `see.window` | Open the picture in its own window | `alt+o` | none: Only the person’s own press may put something on the whole screen or open a window of its own. |
+| `see.browser` | Open the picture in the browser | `alt+shift+o` | none: Only the person’s own press may put something on the whole screen or open a window of its own. |
+| `tabs.new` | Open a widget |  | `open` |
+| `sky.*` |  |  | none: How Pluto looks is the person’s own choice. |
+| `sky.next` | Next background | `alt+k` | none: How Pluto looks is the person’s own choice. |
+| `motion.turn` | Turn animations on or off | `alt+shift+a` | none: How Pluto looks is the person’s own choice. |
+| `transport.play` | Play or pause | `alt+p` | `play` |
+| `transport.step` | Step forward | `alt+.` | `step` (to=N) |
+| `transport.back` | Step back | `alt+,` | `step` (to=N) |
+| `transport.faster` | Faster | `alt+=` | `speed` (to=faster) |
+| `transport.slower` | Slower | `alt+-` | `speed` (to=slower) |
+| `sim.play` | Play or pause the simulation | `alt+shift+p` | `sim` (do=play, do=pause) |
+| `sim.step` | Simulation: one step on | `alt+shift+j` | `sim` (do=step) |
+| `sim.again` | Simulation: start again | `alt+shift+b` | `sim` (do=again) |
+| `sim.faster` | Simulation: faster | `alt+shift+f` | `sim` (do=faster) |
+| `sim.slower` | Simulation: slower | `alt+shift+g` | `sim` (do=slower) |
+| `sim.page` | Simulation: all of the room, or as its page was made | `alt+shift+v` | `sim` (do=page) |
+| `sim.controls` | Show or hide its controls | `alt+shift+c` | `sim` (do=controls) |
+| `panel.lesson` | Show or hide Lesson |  | `open` |
+| `panel.assembly` | Show or hide Assembly |  | `open` |
+| `panel.shader` | Show or hide Shader |  | `open` |
+| `panel.registers` | Show or hide Registers and memory |  | `open` |
+| `panel.picture` | Show or hide Picture |  | `open` |
+| `panel.time` | Show or hide Over time |  | `open` |
+| `panel.sliders` | Show or hide Sliders |  | `open` |
+| `panel.made` | Show or hide Made for you |  | `open` |
+| `panel.ask` | Show or hide Ask |  | none: The agent is in that conversation already. |
+| `panel.projects` | Show or hide Projects | `alt+j` | `open` |
+| `panel.recipe` | Show or hide Recipe | `alt+shift+5` | `open` |
+| `panel.steps` | Show or hide Steps | `alt+shift+7` | `open` |
+| `panel.canvas` | Show or hide rocketfactory | `alt+shift+6` | `open` |
+| `panel.tune` | Show or hide This step | `alt+shift+8` | `open` |
+| `panel.notebook` | Show or hide Notebook | `alt+shift+h` | `open` |
+| `panel.artifacts` | Show or hide Artifacts | `alt+shift+i` | `open` |
+| `panel.program` | Show or hide Program | `alt+shift+y` | `open` |
+| `panel.output` | Show or hide Output | `alt+shift+u` | `open` |
+| `view.open.lesson` | Open view: Lesson |  | `open` |
+| `view.open.assembly` | Open view: Assembly |  | `open` |
+| `view.open.shader` | Open view: Shader |  | `open` |
+| `view.open.registers` | Open view: Registers and memory |  | `open` |
+| `view.open.picture` | Open view: Picture |  | `open` |
+| `view.open.time` | Open view: Over time |  | `open` |
+| `view.open.sliders` | Open view: Sliders |  | `open` |
+| `view.open.made` | Open view: Made for you |  | `open` |
+| `view.open.ask` | Open view: Ask |  | none: The agent is in that conversation already. |
+| `view.open.projects` | Open view: Projects |  | `open` |
+| `view.open.recipe` | Open view: Recipe |  | `open` |
+| `view.open.steps` | Open view: Steps |  | `open` |
+| `view.open.canvas` | Open view: rocketfactory |  | `open` |
+| `view.open.tune` | Open view: This step |  | `open` |
+| `view.open.notebook` | Open view: Notebook |  | `open` |
+| `view.open.artifacts` | Open view: Artifacts |  | `open` |
+| `view.open.program` | Open view: Program |  | `open` |
+| `view.open.output` | Open view: Output |  | `open` |
+| `layout.reset` | Reset the layout | `alt+0` | none: How the panels lie is the person’s own; the agent opens what it shows (act=open). |
+| `look.tier` | Next look tier (full, reduced, flat) | `alt+t` | none: How Pluto looks is the person’s own choice. |
+| `palette.open` | Show all commands | `mod+k` | none: A list of the person’s commands and keys: the agent is told its acts instead. |
+| `help.shortcuts` | Show keyboard shortcuts |  | none: A list of the person’s commands and keys: the agent is told its acts instead. |
+| `nav.zoom-in` | Zoom in |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
+| `nav.zoom-out` | Zoom out |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
+| `nav.fit` | Zoom to fit |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
+| `nav.actual` | Zoom to 100% |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
+| `nav.frame` | Frame the selection |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
+| `nav.left` | Nudge the selection or pan left |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
+| `nav.left.far` | Nudge the selection or pan left, ten times |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
+| `nav.pan.left` | Pan left |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
+| `nav.right` | Nudge the selection or pan right |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
+| `nav.right.far` | Nudge the selection or pan right, ten times |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
+| `nav.pan.right` | Pan right |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
+| `nav.up` | Nudge the selection or pan up |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
+| `nav.up.far` | Nudge the selection or pan up, ten times |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
+| `nav.pan.up` | Pan up |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
+| `nav.down` | Nudge the selection or pan down |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
+| `nav.down.far` | Nudge the selection or pan down, ten times |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
+| `nav.pan.down` | Pan down |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
+| `tabs.next` | Next tab |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
+| `tabs.previous` | Previous tab |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
+| `tabs.close` | Close the tab showing |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
+| `panel.fold` | Fold or unfold the panel |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
+| `panes.next` | Go to the next pane |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
+| `panes.previous` | Go to the pane before |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
+| `place.back` | Go back |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
+| `place.forward` | Go forward |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
+| `place.up` | Go up the breadcrumb |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
+| `workspace.next` | Go to the next workspace |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
+| `peek.close` | Close the side peek |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
+| `peek.back` | Side peek: go back |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
+| `peek.forward` | Side peek: go forward |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
+| `peek.tab` | Open the side peek as a tab |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
+| `dialog.settings` |  |  | none: How Pluto looks is the person’s own choice. |
+
+## Menus
+
+| Menu | Line | The agent's act |
+|---|---|---|
+| places | w-ID | none: Which workspace and part is open is the person’s: another takes them away from this conversation. The agent works in any part by its id. |
+| places | new-workspace | `workspace` |
+| places | rename-workspace | `rename` (workspace=ID) |
+| places | remove-workspace | `remove` (workspace=ID) |
+| project | take-name | `update` (project=ID take=true) |
+| project | keep-name | `update` (project=ID take=false) |
+| project | rename | `rename` (project=ID) |
+| project | add | `part`, `lesson`, `file`, `folder`, `project` |
+| project | remove | `remove` (project=ID) |
+| part | take-name | `update` (part=ID take=true) |
+| part | keep-name | `update` (part=ID take=false) |
+| part | rename | `rename` (part=ID) |
+| part | add | `lesson`, `file`, `folder`, `part` |
+| part | remove | `remove` (part=ID) |
+| component | notebook | `open` (panel=notebook) |
+| component | add | `file`, `folder` (in=ID) |
+| component | open | `go` |
+| component | rename | `rename` (id=ID) |
+| component | copy | `copy` |
+| component | remove | `remove` (id=ID) |
+| commands | COMMAND | `write` (the recipe with the line in it) |
+| apart | PANEL-full, PANEL-window, PANEL-browser | none: Only the person’s own press may put something on the whole screen or open a window of its own. |
+| panels | PANEL | `open` |
+
+## In the panels
+
+| What the person does | The agent's act |
+|---|---|
+| Typing in a file or a lesson, or in a notebook’s piece | `write` |
+| A slider of Sliders | `slide` |
+| A value of This step, for a recipe | `tune` |
+| A control or a button a simulation names | `sim` (set=NAME value=…, press=NAME) |
+| Keep, in Artifacts | `keep` |
+| Keep mine and Take theirs, of a lesson both changed | `update` (take=false, take=true) |
+| A line of the Projects tree | `go` |
+| An artifact, in Artifacts | `see` |
+
+## The acts
+
+Each is said by `mw emit` of the app's act topic, as the agent is told: `act=NAME` and what it takes.
+
+| Act | Takes | What it does |
+|---|---|---|
+| `go` | `id=loop` | Opens a component of the part that is open, by the id the tree in screen.md gives it; to=next or to=back opens the lesson after or before the one open, as Next lesson does. |
+| `see` | `id=loop:time` | Shows an artifact: an output of a file, by the file's id and registers, time, steps or picture; or one that was kept, by its own id. |
+| `step` | `to=9` | Takes the run to that step, forward or back: 0 is before the first line. |
+| `point` | `line=4 says="the sum grows here"` | Marks a line of the code being worked on and writes a few words by it, until they go on. line=0 takes it away. |
+| `open` | `panel=time` | Opens a panel: lesson (Lesson), assembly (Assembly), shader (Shader), registers (Registers and memory), picture (Picture), time (Over time), sliders (Sliders), made (Made for you), ask (Ask), projects (Projects), recipe (Recipe), steps (Steps), canvas (rocketfactory), tune (This step), notebook (Notebook), artifacts (Artifacts), program (Program), output (Output). |
+| `workspace` | `name="Compilers"` | Makes a workspace, with one empty project in it, at the end of the workspaces. It is not opened. |
+| `project` | `name="Lean" part="1 · Numbers"` | Makes a project, empty, at the end of the workspace that is open, with one part called part (Part 1 where none is named). It is not opened. |
+| `part` | `project=ID name="2 · Proofs"` | Adds a part, empty, at the end of a project of the workspace that is open, by the project id screen.md gives. It is not opened. |
+| `folder` | `part=ID name="Exercises"` | Adds a folder, empty, at the top of a part by its id; with in=ID, in a folder of that part. It is not opened or unfolded. |
+| `write` | `id=loop code="…"` | Offers new words for a file or a lesson, whole, by the id the tree gives it: the code of assembly, a shader, a recipe or a program, or the Markdown of a lesson (a notebook is its lesson, and its pieces are the blocks in it). They see the change, and it goes in when they press Put it in. |
+| `file` | `kind=program name="sum.py" in=ID code="…"` | Makes a file, of a kind of assembly, shader, recipe, program, at the end of the part, or of a folder by in=ID. A program's name ends with its language (.py, .c, .rs). With code="…" they are shown it, and it is made when they press Create it; with none it is made empty at once. It is not opened. |
+| `lesson` | `text="# What a loop is\n…" in=ID` | Offers a lesson, written as a lesson you attach is (its "# " title, its words, and the code it begins with in a block marked start), at the end of the part, or of a folder by in=ID; book=true makes it a notebook, whose blocks marked asm, glsl and rf run where they stand. They see it, and it is added when they press Add the lesson. Its name is put into the convention. |
+| `copy` | `id=loop` | Copies a file, with what is in it now, beside it, as Copy in the Project menu does. It is not opened. |
+| `keep` | `id=loop:time` | Keeps an output of a file as it is now, beside the file, as Keep in Artifacts does, by the id see takes. A picture is kept as it is drawn: show it first (act=see). |
+| `tune` | `line=3 name=opacity value=0.5` | Offers one value of one line of the recipe that is open, as This step sets it: shown to them, and put in when they press Put it in. screen.md lists what each command takes. |
+| `rename` | `id=ID name="Loops"` | Renames something of the part by its id, or a part, a project or a workspace (part=ID, project=ID, workspace=ID, with no id), as Rename does: they are asked first. A name is put into the convention, a file's is not. |
+| `remove` | `id=ID` | Deletes something of the part by its id, a folder with all in it, or a part, a project or a workspace (part=ID, project=ID, workspace=ID, with no id), as Delete does: they are asked first, and can undo it after. |
+| `fresh` | `id=loop` | Puts a file back as it came, as Put this file back as it came does: they see what goes, and it is done when they press Put it back. |
+| `update` | `take=true` | Settles an update of the lesson that is open where both they and a newer version changed it: take=false keeps theirs at once, take=true takes the newer one once they press Take theirs. With part=ID or project=ID, the same of its name. |
+| `tidy` |  | Puts Tidy names before them: each rename that would put their names into the convention, for them to choose or leave. |
+| `play` | `on=true` | Plays the run of the code being worked on (the assembly, the recipe or the program's steps), or pauses it with on=false, as Play or pause does. |
+| `speed` | `to=faster` | Makes the run of the code being worked on faster or slower (to=faster, to=slower, or one of its speeds by its number). |
+| `run` |  | Runs the program that is open on their computer, as Run the program does. The first run asks them first. screen.md says what came of it once it ends. |
+| `check` |  | Checks the answer of the lesson that is open, as Check my answer does. screen.md says what it found once it is done. |
+| `slide` | `name=glow value=0.8` | Moves a slider of the shader's Sliders: . |
+| `sim` | `do=play` | Plays the simulation that is open as its bar does: do=play, pause, step, again (start again), faster, slower, page (all of the room, or as its page was made) or controls (shows or hides them). set=NAME value=… sets what it names, and press=NAME presses what it can be pressed for; screen.md lists both. |

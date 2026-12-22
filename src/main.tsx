@@ -37,7 +37,7 @@ import { Big, enterBig } from './big.tsx';
 import { answering } from './fit.ts';
 import { EnginePicture, RecipeCode, Steps, ThisStep } from './engine/panels.tsx';
 import { putIn } from './engine/recipe.ts';
-import { Played, PLAYED_ITEMS, PLAYED_KEYS, playedCommands } from './played.tsx';
+import { Played, PLAYED_ITEMS, PLAYED_KEYS, playedCommands, playingNow } from './played.tsx';
 import { homed } from './homes.ts';
 import { info, places as homes } from './info.ts';
 import { HOW, lessonOf } from './lessons.ts';
@@ -46,6 +46,9 @@ import { AssemblyCode, Lesson, OverTime, Registers, ShaderCode } from './panels.
 import type { Part } from './places.ts';
 import { keptIn, Places, shipped, treeIn } from './places.ts';
 import { makesOn, placeOf, projectsSaid } from './making.ts';
+import { changesOn } from './changing.ts';
+import { drivesOn, simulationSaid } from './driving.ts';
+import { askChange } from './offerview.tsx';
 import { applyTidy, lessonNamed, offerOnce, tidyNames } from './tidy.ts';
 import { askTidy } from './tidyview.tsx';
 import type { Code, Component, Kind } from './tree.ts';
@@ -300,7 +303,7 @@ const app: Template = {
       id: info.id,
       project: () => places.part.id,
       role: 'You are the guide in Pluto, an app where somebody who is new to it learns assembly, GPUs, AI and maths by writing code, running it and watching what happens. You sit beside them and look at the same screen.',
-      screen: () => screenOf(bench, { open: openNow(), chosen, sliders: slidersSaid(), where: `Workspace ${places.workspace.name}, project ${places.project.name}, part ${places.part.name}.`, projects: projectsSaid(places, treeOf) }),
+      screen: () => screenOf(bench, { open: openNow(), chosen, sliders: slidersSaid(), where: `Workspace ${places.workspace.name}, project ${places.project.name}, part ${places.part.name}.`, projects: projectsSaid(places, treeOf), also: simulationSaid(playingNow()) }),
       makes: HOW,
       seen: () => !document.hidden && groupOf(app.dock.root, 'ask')?.active === 'ask',
       onAnswer: (text) => {
@@ -312,7 +315,39 @@ const app: Template = {
         const all = [bench.listen(changed), sliders.state.listen(changed), app.listen(changed)];
         return () => all.forEach((one) => one());
       },
-      acts: [...actsOn(bench, { open: (id) => app.openView(id), go: (id) => reveal(id), panels: info.panels.filter((one) => one.id !== 'ask') }), ...makesOn({ places, treeOf, made: () => bench.tell() })],
+      // What the person does by a command, the agent does by an act (src/level.ts holds the two level).
+      acts: [
+        ...actsOn(bench, { open: (id) => app.openView(id), go: (id) => reveal(id), panels: info.panels.filter((one) => one.id !== 'ask') }),
+        ...makesOn({ places, treeOf, made: () => bench.tell() }),
+        ...changesOn({
+          places,
+          treeOf,
+          bench,
+          ask: { sure: ({ title, says, does }) => askSure({ title, says, does, danger: does === 'Delete' }), change: askChange },
+          wrote: (part, id, was) => {
+            if (part.id !== places.part.id) return;
+            if (id === bench.shader?.id) void picture.write(bench.codeOf(id));
+            const one = bench.tree.get(id);
+            if (one) app.toasts.add(`The agent’s change is in ${one.name}`, { action: { label: 'Undo', run: () => (bench.write(id, was), id === bench.shader?.id && void picture.write(was)) } });
+          },
+          undone: (name, back) => app.toasts.add(`${name} was deleted`, { action: { label: 'Undo', run: () => staying(back) } }),
+          made: () => bench.tell(),
+          tidy: () => tidyNow(),
+          picture: () => {
+            const canvas = document.querySelector<HTMLCanvasElement>('#view-artifacts canvas');
+            return canvas ? { type: 'picture', image: canvas.toDataURL('image/webp', 0.95), width: canvas.width, height: canvas.height } : null;
+          },
+        }),
+        ...drivesOn({
+          bench,
+          check: () => check(),
+          run: () => app.run('program.run'),
+          sliders: [{ name: 'size', least: 0, most: 1 }, { name: 'glow', least: 0, most: 1 }, { name: 'time goes on', flag: true }],
+          slid: sliders.state,
+          simulation: playingNow,
+          open: (id) => app.openView(id),
+        }),
+      ],
     });
     // Another part: its components and what was said in it take the place of what was there.
     let open = places.part.id;
@@ -364,14 +399,16 @@ const app: Template = {
       undone(name, doing(() => places.removePart(id)));
     };
     // The renames that would put the person's names into the convention, each chosen or left: nothing else renames what they typed.
-    const tidyNow = async () => {
+    /** How many were renamed, or null where none was. */
+    const tidyNow = async (): Promise<number | null> => {
       const renames = tidyNames(places, treeOf);
-      if (!renames.length) return say('Every name here is written as Pluto writes names');
+      if (!renames.length) return (say('Every name here is written as Pluto writes names'), null);
       const chosen = await askTidy(renames);
-      if (!chosen) return;
+      if (!chosen) return null;
       const back = applyTidy(places, treeOf, chosen);
       bench.tell();
       app.toasts.add(`${chosen.length === 1 ? 'One name was' : `${chosen.length} names were`} renamed`, { action: { label: 'Undo', run: () => (back(), bench.tell()) } });
+      return chosen.length;
     };
     app.commands.add({ id: 'names.tidy', name: 'Tidy names…', run: () => void tidyNow() });
     // Offered once, where there is something to offer.

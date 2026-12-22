@@ -17,7 +17,7 @@ const made = () => {
   let drawn = 0;
   const treeOf = (part: Part) => (part.id === places.part.id ? bench.tree : treeIn(kept, part));
   const acts = makesOn({ places, treeOf, made: () => void (drawn += 1) });
-  const act = (name: string, given: Record<string, unknown>) => acts.find((one) => one.name === name)!.run(given);
+  const act = (name: string, given: Record<string, unknown>) => acts.find((one) => one.name === name)!.run(given, { project: 'first', open: true });
   return { kept, places, bench, treeOf, act, drawn: () => drawn };
 };
 const LEAN = '# Proving AND\n<!-- in part=PART -->\n\nTo prove p and q, prove each.\n\n```lean\nexample (p q : Prop) (h : p ∧ q) : q ∧ p := ⟨h.2, h.1⟩\n```\n';
@@ -105,7 +105,7 @@ test('a lesson that names its part goes there, a lesson with no file to run is a
   assert.equal(placeOf(places, treeOf, { part: second.id, folder: 'gone' }), 'The folder this lesson is for is not in 2 · Proofs any more.');
 });
 
-test('the agent is told each act that makes, how a lesson names its place, that a language nothing runs stays as words, and that it only adds', async () => {
+test('the agent is told each act that makes, how a lesson names its place, that a language nothing runs stays as words, and that what is theirs changes by their press', async () => {
   const { told } = await import('./ask/helper.ts');
   const { HOW } = await import('./lessons.ts');
   const said = told({ id: 'pluto', project: () => 'first', role: 'A guide.', screen: () => '', listen: () => () => {}, acts: makesOn({ places: new Places(store()), treeOf: () => null!, made: () => {} }), makes: HOW }, false);
@@ -114,7 +114,8 @@ test('the agent is told each act that makes, how a lesson names its place, that 
   assert.match(said, /act=folder part=ID name=/);
   assert.match(said, /<!-- in part=ID -->/);
   assert.match(said, /nothing here runs \(Lean, say\) is words to read[\s\S]*nothing runs it/);
-  assert.match(said, /You only add\. Never rename, move or remove anything of theirs/);
+  assert.match(said, /act=write puts new code[\s\S]*goes in when they press[\s\S]*act=remove\)[\s\S]*asked of them first/);
+  assert.match(said, /Moving something is theirs alone/);
 });
 
 test('each name the agent gives is put into the convention before it is written, and it is told where one was changed', () => {
@@ -139,4 +140,13 @@ test('a lesson the agent made is numbered by its place at the end of the lessons
   assert.equal(lessonNamed(empty, null, 'Why assembly exists'), 'Why assembly exists', 'where nothing is numbered, it is not either');
   assert.equal(lessonNamed(bench.tree, null, '00 · Why assembly exists (revised)'), '4 · Why assembly exists', 'after the three labs of the first steps');
   assert.equal(lessonNamed(bench.tree, null, 'Why assembly exists'), '4 · Why assembly exists');
+});
+
+test('a workspace is made at the end, with its name in the convention, and the person stays in the one they were in', () => {
+  const { places, act } = made();
+  const was = places.workspace.id;
+  assert.deepEqual(act('workspace', { name: 'compilers_course' }), { done: '"compilers_course" is called "Compilers course", as names are written here: plain words in sentence case, numbered "1 · Title", with nothing of what state it is in.' });
+  assert.equal(places.workspaces.at(-1)!.name, 'Compilers course');
+  assert.equal(places.workspace.id, was);
+  assert.equal(act('workspace', { name: 'Compilers course' }), 'There is one called Compilers course already.');
 });

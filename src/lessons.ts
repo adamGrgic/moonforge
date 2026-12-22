@@ -38,8 +38,8 @@ export function lessonOf(markdown: string, named: string): Lesson {
 }
 
 /** How one is written, for an agent to read. */
-export const HOW = `- A lesson: where they ask to be taught something, write one .md file and attach it the same way. They get a button that adds it to
-  their project. Its first line is "# " and its title. Then at most 150 words in short plain sentences: what it is, why it is so,
+export const HOW = `- A lesson: where they ask to be taught something, write one .md file and attach it the same way, or give it whole by act=lesson
+  text="…". They get a button that adds it to their project. Its first line is "# " and its title. Then at most 150 words in short plain sentences: what it is, why it is so,
   two or three things to look at, and last "> **Try it.**" with one change to make and what to guess before they make it. The code
   it begins with stands in a block that begins \`\`\`asm start (or glsl start, rf start, python start, c start, cpp start, rust start, go start): it
   becomes a file beside the lesson, so it has to work as it stands. A program prints what there is to see, with no network and no library but
@@ -60,5 +60,7 @@ export const HOW = `- A lesson: where they ask to be taught something, write one
   part of its own. Nothing of what state a thing is in goes in its name (revised, new, draft): say what changed in your message.
   Pluto puts each name you give into this form, and where it changed one, screen.md says so. Names they gave are theirs: where they
   ask for them to be tidied, Tidy names in the Project menu offers each rename, for them to choose.
-- You only add. Never rename, move or remove anything of theirs, and do not try. Where they ask for it, say they can do it under
-  Projects: from the ⋯ at the end of a line, or by dragging it.`;
+- What is theirs you change by an act, and they press for it: act=write puts new code in a file or new words in a lesson, act=tune
+  one value of a recipe's line, act=file and act=lesson offer new ones. Each is shown to them as a change, and goes in when they press.
+  Renaming (act=rename), deleting (act=remove) and putting a file back as it came (act=fresh) are asked of them first, so do them only
+  where they asked for it. Moving something is theirs alone: say they can drag it under Projects.`;

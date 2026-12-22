@@ -138,6 +138,8 @@ export class Playing {
 
 /** The one that was opened last: what the keys and the menu play. */
 let last: Playing | null = null;
+/** The one the keys and the menu play now, for the agent's acts. */
+export const playingNow = (): Playing | null => last;
 
 /** Play, step, speed, again and the controls of whichever simulation is there, by name. */
 export function playedCommands(app: MoonGlass, say: (words: string) => void): void {
