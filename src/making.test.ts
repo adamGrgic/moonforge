@@ -108,8 +108,8 @@ test('a lesson that names its part goes there, a lesson with no file to run is a
 test('the agent is told each act that makes, how a lesson names its place, that a language nothing runs stays as words, and that it only adds', async () => {
   const { told } = await import('./ask/helper.ts');
   const { HOW } = await import('./lessons.ts');
-  const said = told({ id: 'moonforge', project: () => 'first', role: 'A guide.', screen: () => '', listen: () => () => {}, acts: makesOn({ places: new Places(store()), treeOf: () => null!, made: () => {} }), makes: HOW }, false);
-  assert.match(said, /mw emit moonforge\.act act=project name="Lean" part="1 · Numbers"/);
+  const said = told({ id: 'pluto', project: () => 'first', role: 'A guide.', screen: () => '', listen: () => () => {}, acts: makesOn({ places: new Places(store()), treeOf: () => null!, made: () => {} }), makes: HOW }, false);
+  assert.match(said, /mw emit pluto\.act act=project name="Lean" part="1 · Numbers"/);
   assert.match(said, /act=part project=ID name=/);
   assert.match(said, /act=folder part=ID name=/);
   assert.match(said, /<!-- in part=ID -->/);

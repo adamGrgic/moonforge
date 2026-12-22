@@ -19,10 +19,10 @@ export function keptMotion(app: MoonGlass, kept: Kept, moved: (moves: boolean) =
     app.setMotion(choice);
     moved(document.documentElement.dataset.motion !== 'calm');
   };
-  const was = kept.read('moonforge.motion');
+  const was = kept.read('pluto.motion');
   wear(CHOICES.find((one) => one === was) ?? 'system');
   return (choice) => {
-    kept.write('moonforge.motion', choice);
+    kept.write('pluto.motion', choice);
     wear(choice);
   };
 }

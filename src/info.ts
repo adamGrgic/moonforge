@@ -10,7 +10,7 @@ const left = (under = ['registers']) => split('side', 'column', { ratio: 0.5 }, 
 const code = (all = ['assembly', 'shader']) => group('code', all);
 
 export const info: TemplateInfo = {
-  id: 'moonforge',
+  id: 'pluto',
   name: '',
   description: 'A place to write something, run it, see what happened and understand why.',
   words: ['lab', 'assembly', 'shader', 'learning'],

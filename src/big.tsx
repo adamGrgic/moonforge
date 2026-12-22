@@ -18,12 +18,12 @@ function laidOut(box: HTMLElement, frame: HTMLIFrameElement): () => void {
       const mine = (nth += 1);
       const end = (said: { tall: number; ground: string }) => (clearTimeout(late), removeEventListener('message', heard), done(said));
       const heard = ({ source, data }: MessageEvent) => {
-        if (source === frame.contentWindow && data?.moonforge === 'size' && data.nth === mine) end({ tall: Number(data.tall) || 0, ground: String(data.ground) });
+        if (source === frame.contentWindow && data?.pluto === 'size' && data.nth === mine) end({ tall: Number(data.tall) || 0, ground: String(data.ground) });
       };
       // One that does not answer is let have all there is.
       const late = setTimeout(() => end({ tall: 0, ground: '' }), 400);
       addEventListener('message', heard);
-      frame.contentWindow?.postMessage({ moonforge: 'size?', nth: mine }, '*');
+      frame.contentWindow?.postMessage({ pluto: 'size?', nth: mine }, '*');
     });
   const lay = async () => {
     const { clientWidth: width, clientHeight: height } = box;

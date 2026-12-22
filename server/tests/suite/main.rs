@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use app_server::agent::{Agent, passed, scopes};
 use app_server::engine::Engine;
-use app_server::kept::is_name;
+use app_server::kept::{carry, is_name};
 use app_server::served::Server;
 use serde_json::{Value, json};
 
@@ -32,7 +32,7 @@ fn rig() -> Rig {
     let data = folder.join("data");
     let engine = Engine::new(folder.join("no-such-program"), data.join("engine"), "shop", &scopes("shop"), Vec::new());
     let (server, listener) =
-        Server::open("shop", folder.join("app"), data, 0, Agent::new(engine, "shop", "Shop"), None).unwrap();
+        Server::open("shop", folder.join("app"), data, 0, Agent::new(engine, "shop", None, "Shop"), None).unwrap();
     let serving = server.clone();
     std::thread::spawn(move || serving.serve(&listener));
     Rig { server, folder }
@@ -176,6 +176,34 @@ fn what_is_kept_is_there_for_every_page_and_no_name_leads_elsewhere() {
 }
 
 #[test]
+fn what_was_kept_under_the_id_the_app_had_before_is_kept_under_the_one_it_has_now() {
+    let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(app_server::secret());
+    fs::create_dir_all(&folder).unwrap();
+    for (name, text) in [
+        ("was.code.loop", "li t0, 1"),
+        ("was.sky", "dusk"),
+        ("shop.sky", "dawn"),
+        ("wasnt.sky", "x"),
+        ("other.tree", "[]"),
+    ] {
+        fs::write(folder.join(name), text).unwrap();
+    }
+    assert_eq!(carry(&folder, "was", "shop").unwrap(), 1);
+    let read = |name: &str| fs::read_to_string(folder.join(name)).ok();
+    assert_eq!(read("shop.code.loop").as_deref(), Some("li t0, 1"), "a person's code comes along");
+    assert_eq!(read("was.code.loop"), None, "by a rename, so nothing is there twice");
+    assert_eq!(read("shop.sky").as_deref(), Some("dawn"), "what the new id has already is left as it is");
+    assert_eq!(read("was.sky").as_deref(), Some("dusk"), "and so is the old one beside it");
+    assert_eq!(read("wasnt.sky").as_deref(), Some("x"), "another id that only begins the same is not the old one");
+    assert_eq!(read("other.tree").as_deref(), Some("[]"));
+    assert_eq!(
+        carry(&folder.join("none"), "was", "shop").unwrap(),
+        0,
+        "where nothing was kept there is nothing to carry"
+    );
+}
+
+#[test]
 fn a_request_that_could_be_read_two_ways_is_refused() {
     let rig = rig();
     let host = format!("host: 127.0.0.1:{}", rig.server.port);
@@ -297,10 +325,10 @@ fn every_page_hears_what_another_kept_and_who_wrote_it() {
     let rig = rig();
     let page = rig.page();
     let hears = rig.server.kept_hears();
-    let wrote = rig.ask("PUT", "/api/kept/moonforge.code.loop", &format!("{page}x-page: one\r\n"), "li t0, 1");
+    let wrote = rig.ask("PUT", "/api/kept/pluto.code.loop", &format!("{page}x-page: one\r\n"), "li t0, 1");
     assert_eq!(wrote.status, 200, "{}", wrote.body);
     let line: Value = serde_json::from_str(&hears.recv_timeout(std::time::Duration::from_secs(5)).unwrap()).unwrap();
-    assert_eq!(line, json!({ "key": "moonforge.code.loop", "value": "li t0, 1", "by": "one" }));
+    assert_eq!(line, json!({ "key": "pluto.code.loop", "value": "li t0, 1", "by": "one" }));
     assert_eq!(rig.ask("GET", "/api/kept/events", "", "").status, 401);
 }
 

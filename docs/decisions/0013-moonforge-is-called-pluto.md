@@ -2,7 +2,7 @@
 
 ## Status
 
-accepted
+accepted, superseded in part by [0017](0017-its-id-is-pluto-too.md)
 
 ## Date
 

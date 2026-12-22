@@ -25,6 +25,8 @@ const PAGE: &str = "programs.md";
 pub struct Agent {
     engine: Engine,
     id: String,
+    /// The id the app had before, whose project there is given the id it has now as it is first opened.
+    was: Option<String>,
     title: String,
     /// The channel of each project of the app, by the channel's id.
     rooms: Mutex<HashMap<String, String>>,
@@ -62,10 +64,11 @@ fn found<'a>(all: &'a Value, field: &str, is: &str) -> Option<&'a Value> {
 }
 
 impl Agent {
-    pub fn new(engine: Engine, id: &str, title: &str) -> Arc<Self> {
+    pub fn new(engine: Engine, id: &str, was: Option<&str>, title: &str) -> Arc<Self> {
         Arc::new(Self {
             engine,
             id: id.into(),
+            was: was.filter(|was| *was != id).map(Into::into),
             title: title.into(),
             rooms: Mutex::default(),
             seen: Mutex::default(),
@@ -86,15 +89,43 @@ impl Agent {
 
     /// The way to its Mythwright, where the app's project there is made the first time.
     fn open(self: &Arc<Self>) -> Result<Way, Refused> {
-        let way = self.engine.up()?;
-        if !*self.following.lock().expect("following lock")
-            && found(&self.get(&way, "/api/projects")?["projects"], "id", &self.id).is_none()
-        {
-            // Named by the app's id, which is what it is found by: the title is what people read, and may change.
-            self.send(&way, "POST", "/api/projects", &json!({ "name": self.id, "set_up": false }))?;
+        let mut way = self.engine.up()?;
+        if !*self.following.lock().expect("following lock") {
+            let projects = self.get(&way, "/api/projects")?;
+            let had = self.was.as_deref().filter(|was| found(&projects["projects"], "id", was).is_some());
+            match (found(&projects["projects"], "id", &self.id), had) {
+                (Some(_), _) => {}
+                (None, Some(was)) => way = self.carry(&way, was)?,
+                // Named by the app's id, which is what it is found by: the title is what people read, and may change.
+                (None, None) => {
+                    self.send(&way, "POST", "/api/projects", &json!({ "name": self.id, "set_up": false }))?;
+                }
+            }
         }
         self.follow();
         Ok(way)
+    }
+
+    /// The project the app had there under the id it had before, given the id it has now, with its channels and what was said
+    /// in them: the id is changed as that Mythwright starts, so it is started again. An agent brought in was told the old id, in
+    /// words this server does not keep, so it is let go first: it is chosen again, and told the new.
+    fn carry(self: &Arc<Self>, way: &Way, was: &str) -> Result<Way, Refused> {
+        let agents = self.get(way, "/api/agents")?;
+        for name in [NAME, OWN] {
+            if found(&agents["agents"], "name", name).is_some() {
+                self.send(way, "DELETE", &format!("/api/agents/{name}"), &json!({}))?;
+            }
+        }
+        self.engine.as_owner(way.port, |owner| {
+            client::json(
+                way.port,
+                owner,
+                "PATCH",
+                &format!("/api/projects/{was}"),
+                Some(&json!({ "id": self.id, "move_folder": true })),
+            )
+        })?;
+        self.engine.again()
     }
 
     /// The channel of one of the app's projects, made the first time it is talked in, with whoever answers in it.
