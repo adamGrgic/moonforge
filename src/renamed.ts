@@ -1,6 +1,7 @@
-// Pluto's id was `moonforge` until decision 0017. What a browser or the window kept under that id, the layout among it, is kept under
-// `pluto` from then on, by one rename each as the page starts: kept here so that what was made then is not left where nothing reads it.
-// The server carries its own files the same way (`--was`). It goes once nobody can still have anything kept under the old id.
+// Moonforge's id was `pluto` from decision 0017 to decision 0019, and `moonforge` before and after. What a browser or the window kept
+// under `pluto`, the layout among it, is kept under `moonforge` again, by one rename each as the page starts: kept here so that what was
+// made then is not left where nothing reads it. What was kept under `moonforge` and never moved is read as it is. The server carries
+// its own files the same way (`--was`). It goes once nobody can still have anything kept under the old id.
 
 /** The few things of a `Storage` this needs. */
 export interface Named {
@@ -11,7 +12,7 @@ export interface Named {
   removeItem(key: string): void;
 }
 
-const WAS = 'moonforge';
+const WAS = 'pluto';
 
 /** The name a kept name of the old id has now, or null where it is none of the old id's. */
 export const renamed = (key: string, id: string): string | null => {

@@ -28,9 +28,9 @@ export interface Workspace {
   last: string;
 }
 
-const KEY = 'pluto.workspaces';
+const KEY = 'moonforge.workspaces';
 /** The names the projects and parts that ship had when they were last taken, and which came since (docs/decisions/0015). */
-const SHIPPED = 'pluto.shipped';
+const SHIPPED = 'moonforge.shipped';
 interface Shipped {
   projects: Record<string, string>;
   parts: Record<string, { name: string; gone?: true }>;
@@ -52,7 +52,7 @@ export const shipped = (part: Part): boolean => (part.id === FIRST ? part.begins
 /** How a project or a part that ships stands for a person. */
 export type PlaceMark = 'new' | 'update' | 'gone';
 /** Where the projects were kept while each was called a workspace, and its parts projects. It is read once, and left as it is. */
-const BEFORE = 'pluto.places';
+const BEFORE = 'moonforge.places';
 /** The workspace there is from the first, and the one opened. The courses that come with the app are put into it; those of a package
  *  beside it are each a workspace of their own. */
 const HOME = { id: 'home', name: 'Learning' };
@@ -271,7 +271,7 @@ export class Places {
       if (offered.has(id) || one.gone) continue;
       const part = parts().find((each) => each.id === id);
       const tree = part && treeIn(this.kept, part);
-      if (part && (tree!.all.some((each) => each.kind !== 'conversation') || keptIn(this.kept, id).read('pluto.open') !== null)) record.parts[id] = { ...one, gone: true };
+      if (part && (tree!.all.some((each) => each.kind !== 'conversation') || keptIn(this.kept, id).read('moonforge.open') !== null)) record.parts[id] = { ...one, gone: true };
       else {
         if (part) this.now = { ...this.now, all: dropped(this.now.all, id) };
         delete record.parts[id];
@@ -471,15 +471,15 @@ export class Places {
 
 /** What is kept, as one part sees it: the same names, each its own. */
 export const keptIn = (kept: Shared, part: string): Shared => {
-  const own = `pluto.p.${part}.`;
-  const at = (key: string) => (part === FIRST ? key : key.replace(/^pluto\./, own));
+  const own = `moonforge.p.${part}.`;
+  const at = (key: string) => (part === FIRST ? key : key.replace(/^moonforge\./, own));
   return {
     read: (key) => kept.read(at(key)),
     write: (key, value) => kept.write(at(key), value),
     lasting: kept.lasting,
     listen: (heard) =>
       kept.listen?.((key, value) => {
-        if (part === FIRST ? !key.startsWith('pluto.p.') : key.startsWith(own)) heard(part === FIRST ? key : `pluto.${key.slice(own.length)}`, value);
+        if (part === FIRST ? !key.startsWith('moonforge.p.') : key.startsWith(own)) heard(part === FIRST ? key : `moonforge.${key.slice(own.length)}`, value);
       }) ?? (() => {}),
   };
 };

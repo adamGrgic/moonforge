@@ -325,10 +325,10 @@ fn every_page_hears_what_another_kept_and_who_wrote_it() {
     let rig = rig();
     let page = rig.page();
     let hears = rig.server.kept_hears();
-    let wrote = rig.ask("PUT", "/api/kept/pluto.code.loop", &format!("{page}x-page: one\r\n"), "li t0, 1");
+    let wrote = rig.ask("PUT", "/api/kept/moonforge.code.loop", &format!("{page}x-page: one\r\n"), "li t0, 1");
     assert_eq!(wrote.status, 200, "{}", wrote.body);
     let line: Value = serde_json::from_str(&hears.recv_timeout(std::time::Duration::from_secs(5)).unwrap()).unwrap();
-    assert_eq!(line, json!({ "key": "pluto.code.loop", "value": "li t0, 1", "by": "one" }));
+    assert_eq!(line, json!({ "key": "moonforge.code.loop", "value": "li t0, 1", "by": "one" }));
     assert_eq!(rig.ask("GET", "/api/kept/events", "", "").status, 401);
 }
 

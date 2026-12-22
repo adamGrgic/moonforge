@@ -21,7 +21,7 @@ import type { Begins, Code, Component } from './tree.ts';
 import type { Differs } from './updates.ts';
 import { CODES, isCode, isOwn, Tree } from './tree.ts';
 
-const WHERE = 'pluto.where';
+const WHERE = 'moonforge.where';
 
 export class Bench {
   /** The project that is open: all that is shown is something of it. */
@@ -105,7 +105,7 @@ export class Bench {
     this.cooked = null;
     this.shaderProblems = [];
     // Before there was a tree, the lab that was open was kept, whose code has the same id.
-    const was = this.tree.get(kept.read('pluto.open') ?? kept.read('pluto.lab'));
+    const was = this.tree.get(kept.read('moonforge.open') ?? kept.read('moonforge.lab'));
     this.put(was && was.kind !== 'folder' ? was : (this.tree.listed().find(isCode) ?? null));
     if (this.follows) this.goWhere(kept.read(WHERE));
     this.tell();
@@ -138,7 +138,7 @@ export class Bench {
 
   /** Something of this project that another window wrote. */
   private came(key: string, value: string): void {
-    const code = /^pluto\.code\.(.+)$/.exec(key)?.[1];
+    const code = /^moonforge\.code\.(.+)$/.exec(key)?.[1];
     if (code) {
       if (code === this.assembly?.id) {
         const { at } = this;
@@ -147,10 +147,10 @@ export class Bench {
       }
       if (code === this.recipe?.id) this.cook();
       this.onWritten(code, value);
-    } else if (key.startsWith('pluto.runs.')) this.runs.again(key.slice('pluto.runs.'.length));
-    else if (key === 'pluto.tree' || key === 'pluto.taken') return this.tree.again();
+    } else if (key.startsWith('moonforge.runs.')) this.runs.again(key.slice('moonforge.runs.'.length));
+    else if (key === 'moonforge.tree' || key === 'moonforge.taken') return this.tree.again();
     else if (key === WHERE) this.goWhere(value);
-    else if (key === 'pluto.open' && this.follows) this.put(this.tree.get(value));
+    else if (key === 'moonforge.open' && this.follows) this.put(this.tree.get(value));
     else return;
     this.tell();
   }
@@ -330,7 +330,7 @@ export class Bench {
   open(id: string): void {
     const one = this.tree.get(id);
     if (!one || one.kind === 'folder') return;
-    this.kept.write('pluto.open', id);
+    this.kept.write('moonforge.open', id);
     this.put(one);
     this.tell();
   }

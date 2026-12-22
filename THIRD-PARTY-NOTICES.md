@@ -1,7 +1,7 @@
-# What Pluto carries of other people's work
+# What Moonforge carries of other people's work
 
-Pluto's own files are under its two licences ([LICENSE-MIT](LICENSE-MIT) and [LICENSE-APACHE](LICENSE-APACHE)). This page says what
-else is in a Pluto once somebody builds it, whose it is, and which names in its lessons belong to others.
+Moonforge's own files are under its two licences ([LICENSE-MIT](LICENSE-MIT) and [LICENSE-APACHE](LICENSE-APACHE)). This page says what
+else is in a Moonforge once somebody builds it, whose it is, and which names in its lessons belong to others.
 
 ## In this repository
 
@@ -50,5 +50,5 @@ The lessons name tools by the names their makers gave them, to teach how they ar
 - Python is a trademark of the Python Software Foundation.
 - Windows and WebView2 are trademarks of Microsoft Corporation.
 
-Pluto is made, endorsed or paid for by none of them. Where one of their tools is not installed, a stand-in written for Pluto runs
+Moonforge is made, endorsed or paid for by none of them. Where one of their tools is not installed, a stand-in written for Moonforge runs
 the lesson, and the output says so.

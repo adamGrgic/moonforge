@@ -20,5 +20,5 @@ export async function openApart(panel: string, way: 'window' | 'browser'): Promi
   at.search = `?see=${panel}`;
   at.hash = '';
   // Named, so that one that is open already is brought back and not opened twice.
-  if (!open(at, `pluto-${panel}-${way}`, way === 'window' ? 'popup,width=960,height=760' : '')) throw new Error('The browser did not let it open. Allow pop-ups for this address, and press it again.');
+  if (!open(at, `moonforge-${panel}-${way}`, way === 'window' ? 'popup,width=960,height=760' : '')) throw new Error('The browser did not let it open. Allow pop-ups for this address, and press it again.');
 }

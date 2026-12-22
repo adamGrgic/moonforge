@@ -1,4 +1,4 @@
-# What a person can do in Pluto, and the agent's act for it
+# What a person can do in Moonforge, and the agent's act for it
 
 Written by `WRITE_ACTS=1 node --test src/level.test.ts` from the commands the app adds, `src/level.ts` and the acts. Its test fails
 where a command has no act and says no reason, so the agent beside the person can do whatever they can.
@@ -45,9 +45,9 @@ the part before them.
 | `see.window` | Open the picture in its own window | `alt+o` | none: Only the person’s own press may put something on the whole screen or open a window of its own. |
 | `see.browser` | Open the picture in the browser | `alt+shift+o` | none: Only the person’s own press may put something on the whole screen or open a window of its own. |
 | `tabs.new` | Open a widget |  | `open` |
-| `sky.*` |  |  | none: How Pluto looks is the person’s own choice. |
-| `sky.next` | Next background | `alt+k` | none: How Pluto looks is the person’s own choice. |
-| `motion.turn` | Turn animations on or off | `alt+shift+a` | none: How Pluto looks is the person’s own choice. |
+| `sky.*` |  |  | none: How Moonforge looks is the person’s own choice. |
+| `sky.next` | Next background | `alt+k` | none: How Moonforge looks is the person’s own choice. |
+| `motion.turn` | Turn animations on or off | `alt+shift+a` | none: How Moonforge looks is the person’s own choice. |
 | `transport.play` | Play or pause | `alt+p` | `play` |
 | `transport.step` | Step forward | `alt+.` | `step` (to=N) |
 | `transport.back` | Step back | `alt+,` | `step` (to=N) |
@@ -97,7 +97,7 @@ the part before them.
 | `view.open.program` | Open view: Program |  | `open` |
 | `view.open.output` | Open view: Output |  | `open` |
 | `layout.reset` | Reset the layout | `alt+0` | none: How the panels lie is the person’s own; the agent opens what it shows (act=open). |
-| `look.tier` | Next look tier (full, reduced, flat) | `alt+t` | none: How Pluto looks is the person’s own choice. |
+| `look.tier` | Next look tier (full, reduced, flat) | `alt+t` | none: How Moonforge looks is the person’s own choice. |
 | `palette.open` | Show all commands | `mod+k` | none: A list of the person’s commands and keys: the agent is told its acts instead. |
 | `help.shortcuts` | Show keyboard shortcuts |  | none: A list of the person’s commands and keys: the agent is told its acts instead. |
 | `nav.zoom-in` | Zoom in |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
@@ -131,7 +131,7 @@ the part before them.
 | `peek.back` | Side peek: go back |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
 | `peek.forward` | Side peek: go forward |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
 | `peek.tab` | Open the side peek as a tab |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
-| `dialog.settings` |  |  | none: How Pluto looks is the person’s own choice. |
+| `dialog.settings` |  |  | none: How Moonforge looks is the person’s own choice. |
 
 ## Menus
 

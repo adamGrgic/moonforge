@@ -11,7 +11,7 @@ test('a project begins with a folder for each lab, and its conversation', () =>
   assert.deepEqual(names(new Tree(store())), [{ '1 · Add up with a loop': ['Lesson', 'loop.s'] }, { '2 · A list in memory': ['Lesson', 'list.s'] }, { '3 · A picture from a few lines': ['Lesson', 'dots.glsl'] }, 'Conversation']));
 
 test('what was written before there was a tree is in the file of its lab', () => {
-  const tree = new Tree(store(new Map([['pluto.code.loop', 'li t0, 7']])));
+  const tree = new Tree(store(new Map([['moonforge.code.loop', 'li t0, 7']])));
   assert.equal(tree.words('loop'), 'li t0, 7');
   assert.equal(tree.words('list'), LABS[1]!.start);
   assert.equal(tree.came('loop'), LABS[0]!.start);
@@ -77,7 +77,7 @@ test('a copy has what is in it now, and a name that is taken is refused', () => 
 });
 
 test('a tree that cannot be read begins again, and one whose folder is gone loses nothing', () => {
-  assert.equal(new Tree(store(new Map([['pluto.tree', '[{"id":"../x"}]']]))).children(null).length, 4);
-  const tree = new Tree(store(new Map([['pluto.tree', JSON.stringify([{ id: 'a', kind: 'assembly', name: 'a.s', in: 'gone' }, { id: 'talk', kind: 'conversation', name: 'Conversation', in: null }])]])));
+  assert.equal(new Tree(store(new Map([['moonforge.tree', '[{"id":"../x"}]']]))).children(null).length, 4);
+  const tree = new Tree(store(new Map([['moonforge.tree', JSON.stringify([{ id: 'a', kind: 'assembly', name: 'a.s', in: 'gone' }, { id: 'talk', kind: 'conversation', name: 'Conversation', in: null }])]])));
   assert.deepEqual(names(tree), ['a.s', 'Conversation']);
 });

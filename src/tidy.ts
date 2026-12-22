@@ -79,7 +79,7 @@ export function applyTidy(places: Places, treeOf: (part: Part) => Tree, chosen: 
 }
 
 /** Said once it was offered, so that it is offered once. */
-const OFFERED = 'pluto.names.offered';
+const OFFERED = 'moonforge.names.offered';
 /** Whether to offer it now: never before, and with something to offer. It is then said to have been. */
 export function offerOnce(kept: Kept, renames: readonly Rename[]): boolean {
   if (kept.read(OFFERED) || !renames.length) return false;

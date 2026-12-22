@@ -30,7 +30,7 @@ export class Runs {
     if (had) return had;
     let all: Run[] = [];
     try {
-      all = (JSON.parse(this.kept.read(`pluto.runs.${file}`) ?? '[]') as Run[]).filter((one) => typeof one.at === 'number' && typeof one.code === 'string');
+      all = (JSON.parse(this.kept.read(`moonforge.runs.${file}`) ?? '[]') as Run[]).filter((one) => typeof one.at === 'number' && typeof one.code === 'string');
     } catch {
       /* none that can be read */
     }
@@ -49,7 +49,7 @@ export class Runs {
     const rest = last && last.code === run.code && !last.engine ? all.slice(1) : all;
     const next = [made, ...rest].slice(0, MOST);
     this.held.set(file, next);
-    this.kept.write(`pluto.runs.${file}`, JSON.stringify(next));
+    this.kept.write(`moonforge.runs.${file}`, JSON.stringify(next));
   }
 
   /** What another window noted. */

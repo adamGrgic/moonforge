@@ -9,7 +9,7 @@ see both at once.
 
 ## 2. rocketfactory
 
-A place to try its parts, in the package `pluto-rocketfactory` beside the app, a workspace of its own. **Done when** you can try a part by hand, compare two versions, and keep a case as a test.
+A place to try its parts, in the package `moonforge-rocketfactory` beside the app, a workspace of its own. **Done when** you can try a part by hand, compare two versions, and keep a case as a test.
 
 ## 3. AI from scratch
 

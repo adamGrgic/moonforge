@@ -1,4 +1,4 @@
-// What a person can do in Pluto, command by command and menu by menu, beside the act that does it for the agent beside them, or why
+// What a person can do in Moonforge, command by command and menu by menu, beside the act that does it for the agent beside them, or why
 // the agent has none. The commands are found where the app adds them; `level.test.ts` fails when one has no line here, or names an act
 // there is not, so the two stay level as the app grows. docs/acts.md is this, written out.
 
@@ -8,7 +8,7 @@ import type { Act } from './ask/helper.ts';
 export type Level = { act: string; given?: string } | { not: string };
 const act = (name: string, given?: string): Level => ({ act: name, ...(given ? { given } : {}) });
 
-const LOOKS: Level = { not: 'How Pluto looks is the person’s own choice.' };
+const LOOKS: Level = { not: 'How Moonforge looks is the person’s own choice.' };
 const LAID: Level = { not: 'How the panels lie is the person’s own; the agent opens what it shows (act=open).' };
 const APART: Level = { not: 'Only the person’s own press may put something on the whole screen or open a window of its own.' };
 const KEYS: Level = { not: 'A list of the person’s commands and keys: the agent is told its acts instead.' };
@@ -181,7 +181,7 @@ export function levelDoc(found: readonly Found[], acts: readonly Act[]): string 
   const menus = Object.entries(MENUS).flatMap(([menu, lines]) => Object.entries(lines).map(([line, level]) => `| ${menu} | ${cell(line)} | ${cell(said(level))} |`));
   const buttons = Object.entries(BUTTONS).map(([what, level]) => `| ${cell(what)} | ${cell(said(level))} |`);
   const listed = acts.map((one) => `| \`${one.name}\` | ${one.takes ? `\`${cell(one.takes)}\`` : ''} | ${cell(one.says)} |`);
-  return `# What a person can do in Pluto, and the agent's act for it
+  return `# What a person can do in Moonforge, and the agent's act for it
 
 Written by \`WRITE_ACTS=1 node --test src/level.test.ts\` from the commands the app adds, \`src/level.ts\` and the acts. Its test fails
 where a command has no act and says no reason, so the agent beside the person can do whatever they can.

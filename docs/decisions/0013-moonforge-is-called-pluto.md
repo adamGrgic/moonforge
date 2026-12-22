@@ -2,7 +2,7 @@
 
 ## Status
 
-accepted, superseded in part by [0017](0017-its-id-is-pluto-too.md)
+accepted, superseded in part by [0017](0017-its-id-is-pluto-too.md) and [0019](0019-the-name-is-moonforge-again.md)
 
 ## Date
 

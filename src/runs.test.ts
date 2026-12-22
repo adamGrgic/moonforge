@@ -18,7 +18,7 @@ test('a run is noted once for each code, and again for the same code by another 
   assert.deepEqual(new Runs(kept).of('a').map((one) => [one.at, one.code, one.engine, one.took?.[0]]), [[51, 'two', 'y', 4], [50, 'one', 'y', 3], [30, 'one', 'x', 1]]);
   for (let k = 0; k < MOST + 5; k += 1) runs.note('b', { code: `${k}` }, k);
   assert.equal(runs.of('b').length, MOST);
-  assert.deepEqual(new Runs(store(new Map([['pluto.runs.a', '{']]))).of('a'), []);
+  assert.deepEqual(new Runs(store(new Map([['moonforge.runs.a', '{']]))).of('a'), []);
 });
 
 test('what changed is said in a few words', () => {

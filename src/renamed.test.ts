@@ -12,23 +12,24 @@ const storage = (held: Map<string, string>): Named => ({
   removeItem: (key) => void held.delete(key),
 });
 
-test('what was kept under the old id, the layout among it, is kept under the new one, once and by a rename', () => {
-  const held = new Map([['moonforge.code.loop', 'li t0, 7'], ['moonforge.p.tried.tree', '[]'], ['moonglass.template.moonforge.layout', '{"a":1}'], ['moonglass.look', 'dark']]);
-  assert.equal(carry(storage(held), 'pluto'), 3);
-  assert.deepEqual([...held.entries()].sort(), [['moonglass.look', 'dark'], ['moonglass.template.pluto.layout', '{"a":1}'], ['pluto.code.loop', 'li t0, 7'], ['pluto.p.tried.tree', '[]']]);
-  assert.equal(carry(storage(held), 'pluto'), 0, 'started again, there is nothing left to carry');
+test('what was kept under the id it had before, the layout among it, is kept under moonforge again, once and by a rename', () => {
+  const held = new Map([['pluto.code.loop', 'li t0, 7'], ['pluto.p.tried.tree', '[]'], ['moonglass.template.pluto.layout', '{"a":1}'], ['moonglass.look', 'dark']]);
+  assert.equal(carry(storage(held), 'moonforge'), 3);
+  assert.deepEqual([...held.entries()].sort(), [['moonforge.code.loop', 'li t0, 7'], ['moonforge.p.tried.tree', '[]'], ['moonglass.look', 'dark'], ['moonglass.template.moonforge.layout', '{"a":1}']]);
+  assert.equal(carry(storage(held), 'moonforge'), 0, 'started again, there is nothing left to carry');
 });
 
-test('what the new id kept already is left as it is, and so is the old one beside it', () => {
-  const held = new Map([['moonforge.sky', 'dusk'], ['pluto.sky', 'dawn']]);
-  assert.equal(carry(storage(held), 'pluto'), 0);
-  assert.equal(held.get('pluto.sky'), 'dawn');
-  assert.equal(held.get('moonforge.sky'), 'dusk');
+test('what was kept under moonforge and never moved is left as it is, and so is the old one beside it', () => {
+  const held = new Map([['pluto.sky', 'dusk'], ['moonforge.sky', 'dawn'], ['moonforge.code.loop', 'li t0, 1']]);
+  assert.equal(carry(storage(held), 'moonforge'), 0);
+  assert.equal(held.get('moonforge.sky'), 'dawn');
+  assert.equal(held.get('pluto.sky'), 'dusk');
+  assert.equal(held.get('moonforge.code.loop'), 'li t0, 1');
 });
 
-test('only the names of the old id are renamed', () => {
-  assert.equal(renamed('moonforge.open', 'pluto'), 'pluto.open');
-  assert.equal(renamed('moonforgeish.open', 'pluto'), null);
-  assert.equal(renamed('moonglass.template.other.layout', 'pluto'), null);
-  assert.equal(renamed('pluto.open', 'pluto'), null);
+test('only the names of the id it had before are renamed', () => {
+  assert.equal(renamed('pluto.open', 'moonforge'), 'moonforge.open');
+  assert.equal(renamed('plutonium.open', 'moonforge'), null);
+  assert.equal(renamed('moonglass.template.other.layout', 'moonforge'), null);
+  assert.equal(renamed('moonforge.open', 'moonforge'), null);
 });

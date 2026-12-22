@@ -1,4 +1,4 @@
-# Pluto: a guide for agents
+# Moonforge: a guide for agents
 
 Read [README.md](README.md) for what it is, [docs/plan.md](docs/plan.md) for the order, and
 [docs/decisions/](docs/decisions/README.md) before you propose new structure.
@@ -10,14 +10,15 @@ Read [README.md](README.md) for what it is, [docs/plan.md](docs/plan.md) for the
   ([0002](docs/decisions/0002-the-newest-of-the-three-it-stands-on.md)). A card that writes something of its own says what
   was looked for and why it did not fit.
 - **Written as if public.** No name, email, local path or key in a file or a commit.
-- **Pluto's code names no company and no tool.** What one needs is in a runner, a package of its own ([0001](docs/decisions/0001-labs-and-runners.md)).
+- **Moonforge's code names no company and no tool.** What one needs is in a runner, a package of its own ([0001](docs/decisions/0001-labs-and-runners.md)).
   A course may name the makers of the tools it teaches ([0014](docs/decisions/0014-it-comes-with-learning-and-packages-are-workspaces.md)).
 - **The repository comes with Learning alone.** What is not for learning, such as rocketfactory's labs, is a package beside it
-  (`../pluto-…`), and each course of one is a workspace of its own ([0014](docs/decisions/0014-it-comes-with-learning-and-packages-are-workspaces.md)).
+  (`../moonforge-…`), and each course of one is a workspace of its own ([0014](docs/decisions/0014-it-comes-with-learning-and-packages-are-workspaces.md)).
 - **As few outside packages as possible.** A new one is a decision of its own, with what it costs and what was tried instead.
-- **Its name is Pluto and its id is `pluto`.** The id names what is kept (keys, its project in Mythwright, the window's storage). The
-  old name is written only where what a person made under it is carried across, and in the decisions ([0017](docs/decisions/0017-its-id-is-pluto-too.md)).
-- **What it stands on does not know it.** moonglass, Mythwright and rocketfactory never depend on Pluto, and never name it.
+- **Its name is Moonforge and its id is `moonforge`.** The id names what is kept (keys, its project in Mythwright, the window's storage). The
+  name it had for a day is written only where what a person made under it is carried across, and in the decisions
+  ([0019](docs/decisions/0019-the-name-is-moonforge-again.md)).
+- **What it stands on does not know it.** moonglass, Mythwright and rocketfactory never depend on Moonforge, and never name it.
 - **It follows the newest released version of all three**, and says which it was last checked with ([0002](docs/decisions/0002-the-newest-of-the-three-it-stands-on.md)).
 - **A lab that runs on the real machine asks first.** One that runs in the browser reaches nothing else.
 - **Nothing is downloaded or installed without the word of whoever runs it.**

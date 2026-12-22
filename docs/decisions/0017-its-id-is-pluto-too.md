@@ -2,7 +2,7 @@
 
 ## Status
 
-accepted
+accepted, superseded in part by [0019](0019-the-name-is-moonforge-again.md)
 
 ## Date
 

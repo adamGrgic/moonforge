@@ -1,32 +1,32 @@
 # Errors by number
 
-When something goes wrong Pluto shows one line, such as "Service disconnected: error 2002". A press on it says more.
+When something goes wrong Moonforge shows one line, such as "Service disconnected: error 2002". A press on it says more.
 
 Whoever makes an error gives it its number:
 
-- **1000 on: Pluto.** The window, and the server Pluto runs for it.
-- **2000 on: Pluto and the Mythwright it runs.** An agent needs a Mythwright. These are about starting it and reaching it.
-- **3000 on: Mythwright.** It was reached, and something went wrong there. Pluto passes on what it said.
+- **1000 on: Moonforge.** The window, and the server Moonforge runs for it.
+- **2000 on: Moonforge and the Mythwright it runs.** An agent needs a Mythwright. These are about starting it and reaching it.
+- **3000 on: Mythwright.** It was reached, and something went wrong there. Moonforge passes on what it said.
 
 Mythwright numbers none of its own errors yet. It gives each a kind, such as `not_found`, which is shown beside 3001.
 
 | Number | What happened | What to do |
 |---|---|---|
-| 1001 | Pluto's server does not answer. | Wait a moment: the window goes on by itself once it is back. Else open Pluto again. |
-| 1002 | The window is not signed in. | Open Pluto again. |
-| 1003 | The link was used already, or is too old. | Open Pluto again. |
+| 1001 | Moonforge's server does not answer. | Wait a moment: the window goes on by itself once it is back. Else open Moonforge again. |
+| 1002 | The window is not signed in. | Open Moonforge again. |
+| 1003 | The link was used already, or is too old. | Open Moonforge again. |
 | 1004 | What was asked for is not there. | Open it again from where it is listed. |
-| 1005 | The window asked for something in a way the server does not take. | This is a fault of Pluto's: report it with its number. |
-| 1006 | Another page asked Pluto's server for something, and was refused. | Nothing. |
+| 1005 | The window asked for something in a way the server does not take. | This is a fault of Moonforge's: report it with its number. |
+| 1006 | Another page asked Moonforge's server for something, and was refused. | Nothing. |
 | 1007 | What you made could not be written to the disk. | Look whether the disk is full. |
 | 1008 | Another window could not be opened. | What was tried is behind the press. The browser may do it where a window does not. |
 | 2001 | There is no Mythwright on this machine. | Install it. Assembly, shaders and what runs on the graphics card work without. Programs in other languages and the agent need it. |
-| 2002 | Mythwright did not start. | Press Try again. The end of `engine/engine.log` in Pluto's folder says why. |
+| 2002 | Mythwright did not start. | Press Try again. The end of `engine/engine.log` in Moonforge's folder says why. |
 | 2003 | Mythwright took longer than half a minute to start. | Press Try again. |
 | 2004 | Mythwright was started and does not answer now. | Press Try again: it is started anew. |
-| 2005 | Pluto is starting again, after an update for one. | Wait a moment. |
-| 2006 | Something answered, and it was not Mythwright. | Open Pluto again. |
+| 2005 | Moonforge is starting again, after an update for one. | Wait a moment. |
+| 2006 | Something answered, and it was not Mythwright. | Open Moonforge again. |
 | 2007 | The program chosen for the agent is not on this machine. | Choose another, or install it. |
 | 3001 | Mythwright was asked for something and refused it. | What it said is behind the press. |
 | 3002 | The agent could not answer. | What its program said is behind the press. Often it is not signed in. |
-| 3003 | Mythwright did not let Pluto do that. | Press Try again: Pluto makes itself a new key. |
+| 3003 | Mythwright did not let Moonforge do that. | Press Try again: Moonforge makes itself a new key. |

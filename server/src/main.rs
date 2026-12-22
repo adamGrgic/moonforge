@@ -13,10 +13,10 @@ use app_server::served::Server;
 use serde_json::{Value, json};
 
 const HELP: &str =
-    "pluto-server serve --id ID --title TITLE --app DIR --data DIR --port PORT --engine PROGRAM [--opens PROGRAM] [--was ID] [-- MORE FOR IT]
+    "moonforge-server serve --id ID --title TITLE --app DIR --data DIR --port PORT --engine PROGRAM [--opens PROGRAM] [--was ID] [-- MORE FOR IT]
     --was: the id the app had before, whose kept names and project are given ID as it starts
-pluto-server open --data DIR     prints a link that opens the app, once, within two minutes
-pluto-server stop --data DIR     stops it, and the Mythwright it runs the agent with";
+moonforge-server open --data DIR     prints a link that opens the app, once, within two minutes
+moonforge-server stop --data DIR     stops it, and the Mythwright it runs the agent with";
 
 fn main() -> ExitCode {
     match run() {

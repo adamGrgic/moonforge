@@ -23,7 +23,7 @@ test('the first start takes what is there as it is: nothing is marked, moved or 
   const [A, B] = abc('u1');
   ships('u1', A, B);
   // What was kept before there was a record of what was taken: a tree arranged, words written.
-  const held = new Map([['pluto.code.l-u1-a', 'My words.']]);
+  const held = new Map([['moonforge.code.l-u1-a', 'My words.']]);
   const kept = store(held);
   const before = new Tree(kept, 'u1');
   before.move('f-u1-b', null, 0);
@@ -32,7 +32,7 @@ test('the first start takes what is there as it is: nothing is marked, moved or 
   assert.equal(tree.words('l-u1-a'), 'My words.');
   assert.deepEqual(tree.all.map((one) => tree.markOf(one)).filter(Boolean), []);
   assert.deepEqual(tree.update('u1-a'), []);
-  assert.deepEqual(Object.keys(JSON.parse(held.get('pluto.taken')!).lessons), ['u1-a', 'u1-b'], 'what ships is what was taken');
+  assert.deepEqual(Object.keys(JSON.parse(held.get('moonforge.taken')!).lessons), ['u1-a', 'u1-b'], 'what ships is what was taken');
 });
 
 test('what only the newer version changed is taken quietly: words, code, names and places', () => {
@@ -169,7 +169,7 @@ test('a part of somebody’s own, or any copy of one that ships, is never touche
   ships('u9', { ...A, lesson: 'Newer.' }, lab('u9-c', '02 · C'));
   const again = new Tree(kept, 'u9');
   assert.deepEqual([shape(again).length, again.words('l-u9-a'), again.update('u9-a'), again.markOf(again.get('f-u9-a')!)], [2, 'Mine.', [], null]);
-  assert.equal(kept.read('pluto.taken'), null);
+  assert.equal(kept.read('moonforge.taken'), null);
   assert.deepEqual([shipped({ id: 'u9', name: 'x', begins: 'u9' }), shipped({ id: 'copy1', name: 'x', begins: 'u9' }), shipped({ id: 'mine', name: 'x', begins: 'empty' }), shipped({ id: 'first', name: 'x' })], [true, false, false, true]);
 });
 

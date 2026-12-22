@@ -10,7 +10,7 @@ const left = (under = ['registers']) => split('side', 'column', { ratio: 0.5 }, 
 const code = (all = ['assembly', 'shader']) => group('code', all);
 
 export const info: TemplateInfo = {
-  id: 'pluto',
+  id: 'moonforge',
   name: '',
   description: 'A place to write something, run it, see what happened and understand why.',
   words: ['lab', 'assembly', 'shader', 'learning'],
@@ -35,7 +35,7 @@ export const info: TemplateInfo = {
     { id: 'output', title: 'Output', kind: 'canvas', home: 'see' },
   ] as TemplateInfo['panels'],
   chrome: { bar: true },
-  defaults: { title: 'Pluto', label: '', viewport: 'beside', tier: 'full', density: 'comfortable' },
+  defaults: { title: 'Moonforge', label: '', viewport: 'beside', tier: 'full', density: 'comfortable' },
   // The lesson with the projects behind it, over the registers, and the code with all the rest of the window.
   dock: () => dock(split('whole', 'row', LEFT, left(), code())),
 };

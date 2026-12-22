@@ -1,4 +1,4 @@
-// What an agent beside the person is told of Pluto: what is on the screen, as words, and what it may do here. Pure but for
+// What an agent beside the person is told of Moonforge: what is on the screen, as words, and what it may do here. Pure but for
 // what it is handed, so that what the agent reads is held by tests.
 
 import { languageNamed } from './program.ts';
@@ -58,7 +58,7 @@ function recipeOf({ kitchen, codeOf }: Bench, id: string): string {
 export function screenOf(bench: Bench, { open, chosen, sliders, where, projects = '', also = '' }: { open: readonly string[]; chosen: string; sliders: string; where: string; projects?: string; also?: string }): string {
   const { code, assembly, uses, now, before, program } = bench;
   const { lesson } = bench;
-  const said = [`# What the person sees in Pluto\n\n${where}\nThey work on ${code ? `**${code.name}** (\`${code.id}\`)` : 'nothing yet'}.\nOpen panels: ${open.join(', ') || 'none'}.\n\n${treeOf(bench)}`];
+  const said = [`# What the person sees in Moonforge\n\n${where}\nThey work on ${code ? `**${code.name}** (\`${code.id}\`)` : 'nothing yet'}.\nOpen panels: ${open.join(', ') || 'none'}.\n\n${treeOf(bench)}`];
   if (projects) said.push(projects);
   if (also) said.push(also);
   if (chosen) said.push(`## What they have selected\n\nA question about "this" is about it.\n\n\`\`\`\n${chosen}\n\`\`\``);

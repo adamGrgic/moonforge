@@ -379,7 +379,7 @@ export const changesOn = ({ places, treeOf, bench, ask, wrote, undone, made, tid
       takes: '',
       says: 'Puts Tidy names before them: each rename that would put their names into the convention, for them to choose or leave.',
       run: (): Outcome => {
-        if (!tidyNames(places, treeOf).length) return { done: 'Every name here is written as Pluto writes names already.' };
+        if (!tidyNames(places, treeOf).length) return { done: 'Every name here is written as Moonforge writes names already.' };
         return {
           asked: 'Tidy names is before them, each rename theirs to choose or leave.',
           then: tidy().then((count) => (count === null ? 'They left their names as they are.' : { done: `They renamed ${count === 1 ? 'one name' : `${count} names`}.` })),

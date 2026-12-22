@@ -1,4 +1,4 @@
-// Pluto, a first look: write something, run it, see what happened, and understand why.
+// Moonforge, a first look: write something, run it, see what happened, and understand why.
 //
 //   info.ts    its panels and how they lie       labs.ts    the labs: lesson, code, and what an answer is
 //   bench.ts   what it holds and may do          riscv.ts   the simulated processor and its assembler
@@ -73,7 +73,7 @@ import { nameWidgets, withWidgets } from './widgets.ts';
 import { carryHere } from './renamed.ts';
 
 // What is kept is the app's server's where there is one, the same for every page and window; else this browser's.
-// What this browser or window kept under the id Pluto had before is under its own first, before anything reads it.
+// What this browser or window kept under the id Moonforge had before is under its own first, before anything reads it.
 carryHere(info.id);
 const arrived = await arrive();
 const kept = arrived.kept ?? sharedHere(keptStore());
@@ -93,7 +93,7 @@ const sliders = controls('Sliders', (ui) => {
   ui.toggle('time goes on', true);
 });
 // Where the sliders stand is one thing for every window.
-const SLID = 'pluto.sliders';
+const SLID = 'moonforge.sliders';
 const slide = (said: string | null, all: boolean) => {
   try {
     for (const [label, value] of Object.entries(JSON.parse(said ?? '{}') as Record<string, unknown>)) if (all || typeof value === 'number') sliders.state.set(label, value);
@@ -105,9 +105,9 @@ slide(kept.read(SLID), SEE !== null);
 sliders.state.listen(() => kept.write(SLID, JSON.stringify({ size: slid('size', 0.4), glow: slid('glow', 0.6), 'time goes on': slid('time goes on', true) })));
 kept.listen?.((key, value) => {
   if (key === SLID) slide(value, true);
-  if (key === 'pluto.workspaces' && SEE) places.again();
+  if (key === 'moonforge.workspaces' && SEE) places.again();
 });
-let sky = skyOf(kept.read('pluto.sky'));
+let sky = skyOf(kept.read('moonforge.sky'));
 /** Told once the backdrop is there: wears the sky chosen. */
 let wear = () => {};
 const slid = <T,>(label: string, usual: T): T => sliders.state.get(label, usual);
@@ -302,7 +302,7 @@ const app: Template = {
     const helper = new Helper({
       id: info.id,
       project: () => places.part.id,
-      role: 'You are the guide in Pluto, an app where somebody who is new to it learns assembly, GPUs, AI and maths by writing code, running it and watching what happens. You sit beside them and look at the same screen.',
+      role: 'You are the guide in Moonforge, an app where somebody who is new to it learns assembly, GPUs, AI and maths by writing code, running it and watching what happens. You sit beside them and look at the same screen.',
       screen: () => screenOf(bench, { open: openNow(), chosen, sliders: slidersSaid(), where: `Workspace ${places.workspace.name}, project ${places.project.name}, part ${places.part.name}.`, projects: projectsSaid(places, treeOf), also: simulationSaid(playingNow()) }),
       makes: HOW,
       seen: () => !document.hidden && groupOf(app.dock.root, 'ask')?.active === 'ask',
@@ -402,7 +402,7 @@ const app: Template = {
     /** How many were renamed, or null where none was. */
     const tidyNow = async (): Promise<number | null> => {
       const renames = tidyNames(places, treeOf);
-      if (!renames.length) return (say('Every name here is written as Pluto writes names'), null);
+      if (!renames.length) return (say('Every name here is written as Moonforge writes names'), null);
       const chosen = await askTidy(renames);
       if (!chosen) return null;
       const back = applyTidy(places, treeOf, chosen);
@@ -414,7 +414,7 @@ const app: Template = {
     // Offered once, where there is something to offer.
     if (!SEE) {
       const renames = tidyNames(places, treeOf);
-      if (offerOnce(kept, renames)) app.toasts.add(`${renames.length === 1 ? 'A name here is' : `${renames.length} names here are`} written another way than Pluto writes names now`, { ms: 0, action: { label: 'Tidy names…', run: () => void tidyNow() } });
+      if (offerOnce(kept, renames)) app.toasts.add(`${renames.length === 1 ? 'A name here is' : `${renames.length} names here are`} written another way than Moonforge writes names now`, { ms: 0, action: { label: 'Tidy names…', run: () => void tidyNow() } });
     }
     app.commands.add({ id: 'part.new', name: 'New part…', run: () => void named(`A new part of ${places.project.name}`, 'Create', '', places.project.parts, '', (name) => staying(() => places.addPart(name))) });
     app.commands.add({ id: 'part.rename', name: 'Rename this part…', paletteOnly: true, run: () => renamePart() });
@@ -609,7 +609,7 @@ const app: Template = {
                 // Its name is put into the convention, numbered by its place at the end of the lessons where it goes.
                 const title = lessonNamed(bench.tree, place.folder, lesson.title);
                 opened(place.part, bench.tree.addLesson({ ...lesson, title }, one.id, place.folder), asked);
-                if (title !== lesson.title) app.toasts.add(`“${lesson.title}” is called “${title}” here, as names are written in Pluto`);
+                if (title !== lesson.title) app.toasts.add(`“${lesson.title}” is called “${title}” here, as names are written in Moonforge`);
               },
               (error: Error) => app.toasts.add(error.message, { kind: 'error' }),
             );
@@ -619,8 +619,8 @@ const app: Template = {
             .then((text) => reveal(bench.tree.add('simulation', one.name, null, { from: one.id, text }).id))
             .catch((error: Error) => app.toasts.add(error.message, { kind: 'error' }));
         }}
-        none={<p>This is the page alone, with no server behind it, so there is nobody to ask. Open Pluto from the Start menu, or with <code>./pluto open</code>.</p>}
-        out={<p>This page is not signed in. Open Pluto from the Start menu, or with <code>./pluto open</code>.</p>}
+        none={<p>This is the page alone, with no server behind it, so there is nobody to ask. Open Moonforge from the Start menu, or with <code>./moonforge open</code>.</p>}
+        out={<p>This page is not signed in. Open Moonforge from the Start menu, or with <code>./moonforge open</code>.</p>}
       />
     ));
     panel('made', () => <Simulation app={app} bench={bench} />);
@@ -781,8 +781,8 @@ const app: Template = {
     bind({ 'alt+enter': 'see.full', 'alt+o': 'see.window', 'alt+shift+o': 'see.browser' });
     // The layout as it was left is left alone, but for a panel that has come since: it is put in its place once, in front.
     const here = keptStore();
-    if (!SEE && here.read('pluto.layout') !== '3') {
-      here.write('pluto.layout', '3');
+    if (!SEE && here.read('moonforge.layout') !== '3') {
+      here.write('moonforge.layout', '3');
       requestAnimationFrame(() => {
         if (!groupOf(app.dock.root, 'projects')) app.openView('projects');
         // Beside the lesson, which stays in front; a layout with no lesson open has it where it is.
@@ -828,7 +828,7 @@ const app: Template = {
     } });
     const choose = (id: typeof sky) => {
       sky = id;
-      kept.write('pluto.sky', id);
+      kept.write('moonforge.sky', id);
       wear();
       bench.tell();
       say(SKIES.find((one) => one.id === id)!.name);
@@ -876,7 +876,7 @@ if (SEE) document.documentElement.dataset.see = [SEE, ...(GRAPHIC.includes(SEE) 
 const { app: running } = mountTemplate(app, document.getElementById('root')!, { keep: !SEE });
 paintCode(document.body);
 nameWidgets(running, info.panels);
-document.title = SEE ? `${info.panels.find((one) => one.id === SEE)!.title}, Pluto` : info.defaults.title!; // the kit writes the app's few words after it, and this one has none
+document.title = SEE ? `${info.panels.find((one) => one.id === SEE)!.title}, Moonforge` : info.defaults.title!; // the kit writes the app's few words after it, and this one has none
 (window as unknown as { app: typeof running }).app = running; // for the look: it asks which commands no key reaches
 
 // The sky, by day in the light look and by night in the dark one.

@@ -43,9 +43,9 @@ export interface Taken {
   was: readonly Component[];
 }
 
-const KEY = 'pluto.tree';
+const KEY = 'moonforge.tree';
 /** What was taken of the lessons that ship, kept beside the tree (updates.ts). */
-const TAKEN = 'pluto.taken';
+const TAKEN = 'moonforge.taken';
 const KINDS: readonly Kind[] = ['folder', 'lesson', ...CODES, 'simulation', 'artifact', 'conversation'];
 /** A lesson that is a thing of its own, and not the lesson of the folder it stands in. */
 export const isOwn = (one: Component | null | undefined): boolean => one?.kind === 'lesson' && (one.book === true || one.alone === true);
@@ -134,7 +134,7 @@ export class Tree {
     if (JSON.stringify(tree) !== JSON.stringify(had ?? begins(this.of))) this.kept.write(KEY, JSON.stringify(tree));
   }
   private layer(tree: readonly Component[] = this.now) {
-    return { tree, mine: (id: string) => this.kept.read(`pluto.code.${id}`) };
+    return { tree, mine: (id: string) => this.kept.read(`moonforge.code.${id}`) };
   }
 
   /** The lesson that ships a component is of, where it is one. */
@@ -228,7 +228,7 @@ export class Tree {
   beside = (one: Component, kinds: readonly Kind[]): Component | null => this.children(one.in).find((each) => kinds.includes(each.kind) && !isOwn(each)) ?? null;
 
   /** What is in a component: what was written there, else what it came with. */
-  words = (id: string): string => this.kept.read(`pluto.code.${id}`) ?? this.came(id);
+  words = (id: string): string => this.kept.read(`moonforge.code.${id}`) ?? this.came(id);
   /** What it came with: the lab's code for the lab's own file, a first line for any other. */
   came(id: string): string {
     const one = this.get(id);
@@ -236,7 +236,7 @@ export class Tree {
     return this.lab(id)?.start ?? '';
   }
   write(id: string, text: string): void {
-    this.kept.write(`pluto.code.${id}`, text);
+    this.kept.write(`moonforge.code.${id}`, text);
     this.marked = null;
   }
 

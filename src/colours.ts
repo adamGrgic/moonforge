@@ -54,7 +54,7 @@ export const TYPES = words(`void bool int uint float vec2 vec3 vec4 ivec2 ivec3 
 export const DOES = words(`radians degrees sin cos tan asin acos atan sinh cosh tanh pow exp log exp2 log2 sqrt inversesqrt abs sign floor trunc round
   ceil fract mod min max clamp mix step smoothstep length distance dot cross normalize faceforward reflect refract texture texelFetch
   dFdx dFdy fwidth any all not lessThan greaterThan equal matrixCompMult transpose inverse determinant isnan isinf`);
-/** What Pluto gives a shader. */
+/** What Moonforge gives a shader. */
 export const GIVEN = words('time size glow picture pixel');
 
 function shader(line: string): Word[] {

@@ -1,4 +1,4 @@
-// The Tidy names list: each rename Pluto would make of a person's names, with why, to be chosen or left. Nothing is chosen until they
+// The Tidy names list: each rename Moonforge would make of a person's names, with why, to be chosen or left. Nothing is chosen until they
 // choose it, and Leave them changes nothing. Drawn in the kit's dialog over the page until it is answered.
 
 import { render } from 'preact';
@@ -37,7 +37,7 @@ function Tidy({ open, renames, answer }: { open: boolean; renames: readonly Rena
         </>
       }
     >
-      <p class="mg-asked-says">These names are written another way than Pluto writes names now. Choose the ones to rename: the others stay as they are.</p>
+      <p class="mg-asked-says">These names are written another way than Moonforge writes names now. Choose the ones to rename: the others stay as they are.</p>
       <ul class="mf-tidy" role="list">
         {renames.map((one) => (
           <li key={one.key}>

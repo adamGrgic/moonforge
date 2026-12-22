@@ -1,0 +1,168 @@
+#!/bin/sh
+# Moonforge from a checkout: its page, its own server (server/, Rust), and an agent beside you where you ask for one.
+#
+#   ./moonforge open     start it where it is not running, and print a link that opens it (once, within two minutes)
+#   ./moonforge window   in its own window on Windows, as desktop/windows.sh last built it; ends as the window closes
+#   ./moonforge see window|browser PANEL    one panel, such as picture, in a window of its own or in the browser
+#   ./moonforge stop     stop it, and the Mythwright that runs its agent; what you made and what was said stay
+#
+# Everything of it is in one folder, MOONFORGE_DATA. An agent takes an installed Mythwright's program, or the one MOONFORGE_ENGINE
+# names: a Mythwright of Moonforge's own is started with it, with nothing of any other on this machine.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+shared=${XDG_DATA_HOME:-$HOME/.local/share}
+data=${MOONFORGE_DATA:-$shared/moonforge}
+port=${MOONFORGE_PORT:-7710}
+engine=${MOONFORGE_ENGINE:-$HOME/.local/lib/mythwright/factory}
+server=${MOONFORGE_SERVER:-$here/server/target/release/moonforge-server}
+
+# Kept, so that what a person made is not lost (decision 0019): from 2026-12-21 to 2026-12-22 it was called pluto, and kept everything
+# in a folder of that name, with a link moonforge to it. That folder is moonforge again, with one rename, before anything else is
+# done here, and the old name is left as a link to it: its Mythwright keeps the folder of its project by its whole path, and so may
+# an agent's worktree. Its own server, where one runs from it, is stopped first: it would go on writing where nothing is any more.
+# A folder moonforge that never moved is used as it is.
+was=pluto
+moved() {
+  [ -z "${MOONFORGE_DATA:-}" ] || return 0
+  old=$shared/$was
+  [ ! -L "$old" ] && [ -d "$old" ] || return 0
+  linked=""
+  if [ -L "$data" ]; then
+    # The link its move left behind is taken away only where it leads to that very folder.
+    [ "$(cd -P "$data" 2>/dev/null && pwd)" = "$(cd -P "$old" && pwd)" ] || {
+      echo "moonforge: $old and $data are both there: $data is used, and $old is left as it is." >&2
+      return 0
+    }
+    linked=$(readlink "$data")
+  elif [ -e "$data" ]; then
+    echo "moonforge: $old and $data are both there: $data is used, and $old is left as it is." >&2
+    return 0
+  fi
+  if [ -x "$old/server" ] && "$old/server" open --data "$old" >/dev/null 2>&1; then
+    "$old/server" stop --data "$old" >/dev/null 2>&1 || true
+    tries=0
+    while "$old/server" open --data "$old" >/dev/null 2>&1; do
+      tries=$((tries + 1))
+      [ $tries -lt 200 ] || { echo "moonforge: the server that runs from $old did not stop, so it is not moved: stop it, and start this again." >&2; exit 1; }
+      sleep 0.05
+    done
+  fi
+  [ -z "$linked" ] || rm "$data"
+  if ! mv "$old" "$data"; then
+    [ -z "$linked" ] || ln -s "$linked" "$data"
+    echo "moonforge: $old could not be moved to $data: it is used where it is, and is moved the next time this starts." >&2
+    data=$old
+    return 0
+  fi
+  ln -s "$(basename "$data")" "$old"
+  echo "moonforge: what was made is moved from $old to $data." >&2
+}
+moved
+
+build() {
+  mkdir -p "$data/app"
+  [ -n "${MOONFORGE_SERVER:-}" ] || (cd "$here/server" && CARGO_NET_OFFLINE=true cargo build --offline --release --quiet)
+  # Built again each time, so that what is served is what is here.
+  node "$here/../moonglass/scripts/panel.mjs" page "$here/src" --out "$here/dist/index.html" >/dev/null
+  node "$here/desktop/pack.mjs" "$here/dist/index.html" "$here/dist/desktop"
+  cp "$here"/dist/desktop/* "$data/app/"
+  # Courses: those that come with this and those somebody put in the data folder, in Learning; and those of each package beside it
+  # (a folder moonforge-… with courses/ in it), each a workspace of its own. Kept, so that no package is lost (decision 0019): one
+  # made while it was called pluto, a folder pluto-…, is found too, where there is no moonforge-… of the same name beside it.
+  mkdir -p "$data/app/courses"
+  set --
+  for one in "$here"/../moonforge-*/courses "$here/../$was"-*/courses; do
+    [ -d "$one" ] || continue
+    package=$(basename "$(dirname "$one")")
+    case $package in "$was"-*) [ ! -d "$here/../moonforge-${package#"$was"-}/courses" ] || continue ;; esac
+    set -- "$@" "$one"
+  done
+  node "$here/scripts/courses.mjs" pack "$data/app/courses/index.json" "$here/courses" "$data/courses" --apart "$@"
+  # rocketfactory's engine, where it is beside this: what a recipe is carried out by.
+  "$here/src/engine/build.sh"
+  if [ -f "$here/dist/engine/rocketfactory_wasm.js" ]; then
+    mkdir -p "$data/app/engine"
+    cp "$here"/dist/engine/*.js "$here"/dist/engine/*.wasm "$here/dist/engine/from" "$data/app/engine/"
+  fi
+  # Where an agent's programs are found here: opened from Windows, nothing of this shell's is known.
+  printf '%s' "$PATH" >"$data/path"
+}
+# The app's id is moonforge: it names what is kept by it (its project in its Mythwright, its key there, the window's place and
+# storage, the cookie). It was pluto from decision 0017 to 0019: `--was` has the server carry what was kept under that id to this one.
+start() {
+  if "$server" open --data "$data" >/dev/null 2>&1; then
+    [ "$(cat "$data/id" 2>/dev/null)" != moonforge ] || return 0
+    # One started under the id it had before carried nothing of what it kept to this one: it is stopped, and started again here.
+    "$server" stop --data "$data" >/dev/null 2>&1 || true
+    tries=0
+    while "$server" open --data "$data" >/dev/null 2>&1; do
+      tries=$((tries + 1))
+      [ $tries -lt 200 ] || { echo "moonforge: the server that runs from $data did not stop: stop it, and start this again." >&2; exit 1; }
+      sleep 0.05
+    done
+  fi
+  # The program is run from a copy, so that building a newer one does not touch the one that runs.
+  cp "$server" "$data/server.new" && mv "$data/server.new" "$data/server"
+  # shellcheck disable=SC2086
+  setsid nohup "$data/server" serve --id moonforge --was "$was" --title Moonforge --app "$data/app" --data "$data" --port "$port" --engine "$engine" --opens "$here/moonforge" -- ${MOONFORGE_SERVE:-} >"$data/server.log" 2>&1 </dev/null &
+  tries=0
+  until "$server" open --data "$data" >/dev/null 2>&1; do
+    tries=$((tries + 1))
+    [ $tries -lt 200 ] || { echo "moonforge: it did not start:" >&2; tail -5 "$data/server.log" >&2; exit 1; }
+    sleep 0.05
+  done
+}
+
+case ${1:-} in
+  build) build ;;
+  open) build; start; "$server" open --data "$data" ;;
+  window|see)
+    # The whole app, or one panel of it: `see window picture`, `see browser picture`.
+    way=window panel="" id=moonforge title=Moonforge
+    if [ "$1" = see ]; then
+      way=${2:?see window or browser} panel=${3:?which panel}
+      id=moonforge-$panel title="Moonforge: $panel"
+    fi
+    [ -f "$data/path" ] && PATH=$(cat "$data/path") && export PATH
+    start
+    link=$("$server" open --data "$data")
+    [ -z "$panel" ] || link=$(printf '%s' "$link" | sed "s|/#|/?see=$panel#|")
+    command -v cmd.exe >/dev/null 2>&1 || {
+      [ "$way" = browser ] && command -v xdg-open >/dev/null 2>&1 && exec xdg-open "$link"
+      echo "moonforge: there is no Windows here to open a window on, and no browser that is known." >&2
+      exit 1
+    }
+    # Windows reaches a new address here only a moment after it is there: asked from its side until it answers.
+    tries=0
+    until (cd /mnt/c && curl.exe -s -o NUL --max-time 2 "http://127.0.0.1:$(cat "$data/port")/") 2>/dev/null; do
+      tries=$((tries + 1))
+      [ $tries -lt 100 ] || { echo "moonforge: Windows does not reach its server at 127.0.0.1:$(cat "$data/port")." >&2; exit 1; }
+      sleep 0.1
+    done
+    if [ "$way" = browser ]; then
+      # With MOONFORGE_PROBE nothing is shown on the screen: what would be opened is written down.
+      [ -z "${MOONFORGE_PROBE:-}" ] || { printf '%s\n' "$link" >"$data/browser.log"; exit 0; }
+      # By what opens an address on Windows, which is the browser somebody chose. The file explorer is not asked: given an address with
+      # a ? or a = in it, it shows a folder. Nothing in the address means anything to cmd: it is of letters, digits and :/.?=#.
+      cd /mnt/c && exec cmd.exe /c start "" "$link"
+    fi
+    local=$(cd /mnt/c && cmd.exe /c 'echo %LOCALAPPDATA%' 2>/dev/null | tr -d '\r')
+    window=$(wslpath "$local")/Programs/Moonforge
+    # Kept, so that the window's place, layout and storage are not lost (decision 0019): the window keeps each by the app's id, in a
+    # folder of its own, and what it kept under the id it had before is renamed to this one, once, where this one has none yet.
+    kept=$(wslpath "$local")/moonglass-window
+    for one in "$kept/$was" "$kept/$was"-*; do
+      [ -d "$one" ] || continue
+      to=$kept/moonforge${one#"$kept/$was"}
+      [ -e "$to" ] || mv "$one" "$to" 2>/dev/null || echo "moonforge: $one could not be renamed to $to: close its window, and open this again." >&2
+    done
+    [ -f "$window/Moonforge.exe" ] || { echo "moonforge: the window is not on this Windows yet: desktop/windows.sh puts it there." >&2; exit 1; }
+    [ -z "${MOONFORGE_PROBE:-}" ] || id=$id-probe
+    set -- --url "$link" --id "$id" --title "$title" --icon "$(wslpath -w "$window/icon.png")" ${MOONFORGE_PROBE:+--probe}
+    cd "$window"
+    # Held until the window closes: Windows ends a program whose starter here has gone before it is up.
+    exec ./Moonforge.exe "$@" >"$data/$id.log" 2>&1
+    ;;
+  stop) "$server" stop --data "$data" ;;
+  *) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac

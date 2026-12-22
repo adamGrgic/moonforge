@@ -219,7 +219,7 @@ test('a value of a recipe’s line is offered, checked as This step checks it, a
 
 test('Tidy names is put before the person, and where there is nothing to tidy the agent is told so', async () => {
   const { act, places, tidied, answered } = changing();
-  assert.deepEqual(act('tidy', {}), { done: 'Every name here is written as Pluto writes names already.' });
+  assert.deepEqual(act('tidy', {}), { done: 'Every name here is written as Moonforge writes names already.' });
   places.addProject('BeginnerLessons', { go: false });
   const said = act('tidy', {}) as Asked;
   assert.match(said.asked, /Tidy names is before them/);

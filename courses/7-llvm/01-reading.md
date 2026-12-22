@@ -8,7 +8,7 @@ So LLVM stands **in the middle**. Every language is turned into one simple langu
 
 - `i32` is a whole number of 32 bits.
 - `%` marks a name of the function's own, `@` one that is known everywhere.
-- `; run add(2, 3)` is only for us: Pluto runs it. Step through with Alt+. and rest on a word to read what it means.
+- `; run add(2, 3)` is only for us: Moonforge runs it. Step through with Alt+. and rest on a word to read what it means.
 
 > **Try it.** Write `@area`: the surface of a box, `2 · (a·b + b·c + a·c)`. One small step a line, each with a name of its own.
 

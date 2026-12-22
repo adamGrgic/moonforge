@@ -6,7 +6,7 @@ A graphics card need not make pictures. Give it a list of numbers, and take anot
 
 This runs **on your own card**. The language is WGSL, which every browser knows. `@compute` marks what runs, and `id.x` says which thread I am. There are as many as there are numbers.
 
-Lines with `//!` are for Pluto: what is in the list, how much is run, and what to show. A page around it would say the same in its own words.
+Lines with `//!` are for Moonforge: what is in the list, how much is run, and what to show. A page around it would say the same in its own words.
 
 - `run main 2` starts 2 groups. Each has 4 threads, as `@workgroup_size(4)` says. Eight in all.
 

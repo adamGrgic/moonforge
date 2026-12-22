@@ -39,7 +39,7 @@ function actsNow(): Act[] {
   ];
 }
 
-/** Every command a person has in Pluto, found where it is added: the app's own, the play bars', the kit's frame and each panel's. */
+/** Every command a person has in Moonforge, found where it is added: the app's own, the play bars', the kit's frame and each panel's. */
 function commandsNow(): Found[] {
   const keys = keysIn(MAIN + PLAYED);
   const found = new Map<string, Found>();
@@ -62,7 +62,7 @@ function commandsNow(): Found[] {
   return [...found.values()];
 }
 
-test('every command a person has in Pluto has an act for the agent, or says why it has none', () => {
+test('every command a person has in Moonforge has an act for the agent, or says why it has none', () => {
   const found = commandsNow();
   assert.ok(found.length > 80, `only ${found.length} commands were found: the way they are added has changed, and commandsNow with it`);
   for (const id of ['new.lesson', 'lab.check', 'program.run', 'transport.play', 'sim.again', 'names.tidy', 'panel.lesson', 'tabs.next', 'dialog.settings']) assert.ok(found.some((one) => one.id === id), `${id} is found`);

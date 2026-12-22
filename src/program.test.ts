@@ -74,7 +74,7 @@ test('whoever is here is asked once before anything is run, and what came of a f
 });
 
 test('what Mythwright asks first is asked, and a no runs nothing', async () => {
-  const kept = store(new Map([['pluto.programs', 'yes']]));
+  const kept = store(new Map([['moonforge.programs', 'yes']]));
   const programs = new Programs(() => {}, () => () => {});
   programs.enter(kept);
   const sent: string[][] = [];
@@ -89,7 +89,7 @@ test('what Mythwright asks first is asked, and a no runs nothing', async () => {
 
 test('a run that another has overtaken says nothing', async () => {
   const programs = new Programs(() => {}, () => () => {});
-  programs.enter(store(new Map([['pluto.programs', 'yes']])));
+  programs.enter(store(new Map([['moonforge.programs', 'yes']])));
   const waiting: (() => void)[] = [];
   programs.runner = { ready: () => Promise.resolve(true), ask: () => Promise.resolve(true), send: ({ code }) => new Promise((done) => waiting.push(() => done({ run: { outcome: came({ output: code }) } }))) };
   const both = [programs.run({ id: 'f', name: 'f.py' }, 'old'), programs.run({ id: 'f', name: 'f.py' }, 'new')];
@@ -108,7 +108,7 @@ const STAND = { language: { id: 'cuda', name: 'CUDA', colours: 'cpp' }, as: 'cpp
 test('a language whose tool is not here is run by its stand-in, which says so', async () => {
   standsOf({ cu: STAND });
   const programs = new Programs(() => {}, () => () => {});
-  programs.enter(store(new Map([['pluto.programs', 'yes']])));
+  programs.enter(store(new Map([['moonforge.programs', 'yes']])));
   programs.stands = { cu: STAND };
   const sent: { code: string; language: string }[] = [];
   let here = false;

@@ -32,7 +32,7 @@ pub fn carry(folder: &Path, was: &str, id: &str) -> io::Result<usize> {
     Ok(carried)
 }
 
-/// A name is the app's, such as `pluto.code.loop`: letters, digits, dots and dashes, and no way out of the folder.
+/// A name is the app's, such as `moonforge.code.loop`: letters, digits, dots and dashes, and no way out of the folder.
 pub fn is_name(name: &str) -> bool {
     (1..=100).contains(&name.len())
         && name.bytes().all(|one| one.is_ascii_alphanumeric() || b".-_".contains(&one))

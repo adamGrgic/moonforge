@@ -1,16 +1,13 @@
-# Pluto
+# Moonforge
 
-Pluto is an editor for learning the building blocks of today's AI and computing. Each lesson is a few short paragraphs and a program
+Moonforge is an editor for learning the building blocks of today's AI and computing. Each lesson is a few short paragraphs and a program
 to change and run. You see what it did, step by step where that helps, and most lessons check whether you got it right.
 
 ![The assembly lab: the projects, the code with its play bar, the registers, a simulation and an agent to ask](docs/pictures/prototype.png)
 
-The picture is from before 2026-12-21, when it was still called Moonforge
-([decision 0013](docs/decisions/0013-moonforge-is-called-pluto.md)), so its corner says the old name.
-
 It is a first look that runs. [Run it](#run-it) says what you need, and what runs with what.
 
-It had another name until 2026-12-21, and another id until 2026-12-22: what was made under them opens as it was ([decision 0017](docs/decisions/0017-its-id-is-pluto-too.md)).
+It had another name and id from 2026-12-21 to 2026-12-22: what was made under them opens as it was ([decision 0019](docs/decisions/0019-the-name-is-moonforge-again.md)).
 
 ## What it comes with
 
@@ -39,14 +36,14 @@ is, and one only you changed stays as you left it. One you both changed keeps yo
 Keep mine and Take theirs. A new lesson is marked new, and one that ships no longer goes, unless you changed it
 ([decision 0015](docs/decisions/0015-what-ships-and-what-a-person-changed-are-two-layers.md)).
 
-You can make workspaces of your own and switch between them at the top left. A folder `pluto-…` beside this one, with a `courses/`
+You can make workspaces of your own and switch between them at the top left. A folder `moonforge-…` beside this one, with a `courses/`
 folder in it, is a package: each of its courses comes as a workspace of its own
 ([decision 0014](docs/decisions/0014-it-comes-with-learning-and-packages-are-workspaces.md)). rocketfactory's labs are such a package,
 and do not come with this repository.
 
 ## Run it
 
-Pluto is built from its source for now. There is no download of it yet, and no copy of it on the web.
+Moonforge is built from its source for now. There is no download of it yet, and no copy of it on the web.
 
 **What you need**
 
@@ -56,7 +53,7 @@ Pluto is built from its source for now. There is no download of it yet, and no c
 - For the lessons that are programs, and for an agent beside you: [Mythwright](https://github.com/MythwrightAI/mythwright)
   installed, and Python 3.
 
-Pluto downloads nothing by itself. Its server is built without the network, so what it is built from is fetched once, by your own
+Moonforge downloads nothing by itself. Its server is built without the network, so what it is built from is fetched once, by your own
 word:
 
 ```sh
@@ -66,8 +63,8 @@ cargo fetch --manifest-path server/Cargo.toml
 **The app** is its page and a small server of its own in Rust (`server/`), which keeps what you make and runs without any agent:
 
 ```sh
-./pluto open      # builds it, starts it, and prints a link that opens it once
-./pluto stop
+./moonforge open      # builds it, starts it, and prints a link that opens it once
+./moonforge stop
 ```
 
 **The page alone** is one file, which opens in a browser by itself, with no server:
@@ -91,7 +88,7 @@ desktop/windows.sh    # puts it under your programs, with a shortcut in the Star
 | The app | All of the above, and every course to read. The other 26 lessons of GPUs run in the page too, on your own graphics card. What you make is kept on your disk. |
 | The app, and Mythwright | The other 229 lessons, which are programs: 205 in Python, and the rest in C, CUDA and LLVM's language. Each is run behind Mythwright's wall, with no network. And an agent beside you. |
 
-Mythwright is looked for where it installs itself, and `PLUTO_ENGINE` names another. It is started only when a program is first
+Mythwright is looked for where it installs itself, and `MOONFORGE_ENGINE` names another. It is started only when a program is first
 run or an agent first asked for. Without it the app says so (error 2001, in [docs/errors.md](docs/errors.md)) and the rest goes on.
 
 **Its tests**, with moonglass beside this folder:
@@ -116,7 +113,7 @@ A part is a tree: folders, lessons, code, simulations and its conversation. What
 **With an agent beside you**: press **Ask**. Have one started for you, or connect your own: by a few lines pasted to it, or from
 an app over MCP. It sees what you see and can do in the app whatever you can, from writing code and lessons to running and checking
 them ([docs/acts.md](docs/acts.md)). What it writes is shown to you and goes in by your press, and it asks before it deletes or renames
-anything. The server runs a Mythwright of Pluto's own for that, and starts it only then.
+anything. The server runs a Mythwright of Moonforge's own for that, and starts it only then.
 
 ## The idea
 
@@ -128,7 +125,7 @@ simulations and ordinary code.
 **This is a drawing**, the first, from before any of it ran.
 
 - **A lab** is a folder: a lesson, some code to start from, tests, and a view. Anybody can write one.
-- **A runner** is what runs the code. Each is a package of its own, so Pluto itself names no company and no tool.
+- **A runner** is what runs the code. Each is a package of its own, so Moonforge itself names no company and no tool.
 - **What is hard to see is made slow enough to see.** A simulated processor goes forward and back one step at a time, and
   nothing in it can break your computer.
 
@@ -140,7 +137,7 @@ simulations and ordinary code.
 | [Mythwright](https://github.com/MythwrightAI/mythwright) | runs your programs behind a wall, and the agent you ask |
 | [rocketfactory](https://github.com/MythwrightAI/rocketfactory) | its engine runs recipes in the page, where it is built beside this folder |
 
-Pluto writes only what none of them has, and follows the newest released version of all three
+Moonforge writes only what none of them has, and follows the newest released version of all three
 ([decision 0002](docs/decisions/0002-the-newest-of-the-three-it-stands-on.md)).
 
 ## Where next
@@ -158,5 +155,5 @@ Dual-licensed under either of
 
 at your option.
 
-What a built Pluto carries of other people's work, and the names in its lessons that belong to others, are in
+What a built Moonforge carries of other people's work, and the names in its lessons that belong to others, are in
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
