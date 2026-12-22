@@ -8,7 +8,7 @@ import { hud } from './hud.ts';
 import type { SimParam, SimValue } from '../../moonglass/src/core/simulation.ts';
 
 /** The word the two know each other by. */
-export const WORD = 'moonforge';
+export const WORD = 'pluto';
 
 /** Run in the page, as its first script: it is sent there as it is written, so it uses nothing that is outside it. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

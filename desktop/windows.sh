@@ -40,7 +40,7 @@ if [ -n "$menu" ]; then
   "$here/pluto" build
   # A newer page is there the next time it is opened. Only a newer server has the one that runs stopped, which the app open on it
   # would notice.
-  kept=${PLUTO_DATA:-${MOONFORGE_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/pluto}}
+  kept=${PLUTO_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/pluto}
   cmp -s "$here/server/target/release/pluto-server" "$kept/server" || "$here/pluto" stop >/dev/null 2>&1 || true
   # Started with no console of its own (0 is a window nobody sees), and held until the window closes. What goes wrong is said.
   {
@@ -50,7 +50,8 @@ if [ -n "$menu" ]; then
   PLUTO=$(wslpath -w "$to") WSLENV="PLUTO${WSLENV:+:$WSLENV}" powershell.exe -NoProfile -NonInteractive -Command '
     $at = $env:PLUTO
     $menu = [Environment]::GetFolderPath("Programs")
-    # It was called Moonforge: its shortcut goes, so that there are not two. Its folder is left, for whoever had it to remove.
+    # Kept for whoever had it under its old name (decision 0017): that shortcut ran a command that is gone, so it is taken out of the
+    # Start menu, and this one is there in its place. Its folder is left, for whoever had it to remove.
     Remove-Item -LiteralPath (Join-Path $menu "Moonforge.lnk") -ErrorAction SilentlyContinue
     $link = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $menu "Pluto.lnk"))
     $link.TargetPath = "wscript.exe"

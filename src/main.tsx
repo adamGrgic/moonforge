@@ -67,8 +67,11 @@ import { explainCode } from './explain.ts';
 import { ownName } from './meanings.ts';
 import { paintCode } from './painted.ts';
 import { nameWidgets, withWidgets } from './widgets.ts';
+import { carryHere } from './renamed.ts';
 
 // What is kept is the app's server's where there is one, the same for every page and window; else this browser's.
+// What this browser or window kept under the id Pluto had before is under its own first, before anything reads it.
+carryHere(info.id);
 const arrived = await arrive();
 const kept = arrived.kept ?? sharedHere(keptStore());
 /** The one panel this window is of, where it is no whole one. */
@@ -87,7 +90,7 @@ const sliders = controls('Sliders', (ui) => {
   ui.toggle('time goes on', true);
 });
 // Where the sliders stand is one thing for every window.
-const SLID = 'moonforge.sliders';
+const SLID = 'pluto.sliders';
 const slide = (said: string | null, all: boolean) => {
   try {
     for (const [label, value] of Object.entries(JSON.parse(said ?? '{}') as Record<string, unknown>)) if (all || typeof value === 'number') sliders.state.set(label, value);
@@ -99,9 +102,9 @@ slide(kept.read(SLID), SEE !== null);
 sliders.state.listen(() => kept.write(SLID, JSON.stringify({ size: slid('size', 0.4), glow: slid('glow', 0.6), 'time goes on': slid('time goes on', true) })));
 kept.listen?.((key, value) => {
   if (key === SLID) slide(value, true);
-  if (key === 'moonforge.workspaces' && SEE) places.again();
+  if (key === 'pluto.workspaces' && SEE) places.again();
 });
-let sky = skyOf(kept.read('moonforge.sky'));
+let sky = skyOf(kept.read('pluto.sky'));
 /** Told once the backdrop is there: wears the sky chosen. */
 let wear = () => {};
 const slid = <T,>(label: string, usual: T): T => sliders.state.get(label, usual);
@@ -741,8 +744,8 @@ const app: Template = {
     bind({ 'alt+enter': 'see.full', 'alt+o': 'see.window', 'alt+shift+o': 'see.browser' });
     // The layout as it was left is left alone, but for a panel that has come since: it is put in its place once, in front.
     const here = keptStore();
-    if (!SEE && here.read('moonforge.layout') !== '3') {
-      here.write('moonforge.layout', '3');
+    if (!SEE && here.read('pluto.layout') !== '3') {
+      here.write('pluto.layout', '3');
       requestAnimationFrame(() => {
         if (!groupOf(app.dock.root, 'projects')) app.openView('projects');
         // Beside the lesson, which stays in front; a layout with no lesson open has it where it is.
@@ -788,7 +791,7 @@ const app: Template = {
     } });
     const choose = (id: typeof sky) => {
       sky = id;
-      kept.write('moonforge.sky', id);
+      kept.write('pluto.sky', id);
       wear();
       bench.tell();
       say(SKIES.find((one) => one.id === id)!.name);

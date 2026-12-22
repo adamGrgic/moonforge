@@ -211,8 +211,18 @@ impl Engine {
         done
     }
 
+    /// Started again, where what it was asked to do is carried as it starts, such as a project given another id.
+    pub fn again(&self) -> Result<Way, Refused> {
+        self.halt();
+        self.up()
+    }
+
     pub fn stop(&self) {
         self.over.store(true, Ordering::SeqCst);
+        self.halt();
+    }
+
+    fn halt(&self) {
         let Some((way, child)) = self.up.lock().expect("engine lock").take() else { return };
         let _ = self
             .as_owner(way.port, |owner| client::json(way.port, owner, "POST", "/api/system/stop", Some(&json!({}))));

@@ -3,7 +3,7 @@
 Pluto is an editor for learning the building blocks of today's AI and computing. Each lesson is a few short paragraphs and a program
 to change and run. You see what it did, step by step where that helps, and the lesson checks whether you got it right.
 
-It was called Moonforge until 2026-12-21 ([decision 0013](docs/decisions/0013-moonforge-is-called-pluto.md)).
+It had another name until 2026-12-21, and another id until 2026-12-22: what was made under them opens as it was ([decision 0017](docs/decisions/0017-its-id-is-pluto-too.md)).
 
 ## What it comes with
 

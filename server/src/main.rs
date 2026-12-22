@@ -8,11 +8,13 @@ use std::process::ExitCode;
 use app_server::agent::{Agent, scopes};
 use app_server::client;
 use app_server::engine::Engine;
+use app_server::kept;
 use app_server::served::Server;
 use serde_json::{Value, json};
 
 const HELP: &str =
-    "pluto-server serve --id ID --title TITLE --app DIR --data DIR --port PORT --engine PROGRAM [--opens PROGRAM] [-- MORE FOR IT]
+    "pluto-server serve --id ID --title TITLE --app DIR --data DIR --port PORT --engine PROGRAM [--opens PROGRAM] [--was ID] [-- MORE FOR IT]
+    --was: the id the app had before, whose kept names and project are given ID as it starts
 pluto-server open --data DIR     prints a link that opens the app, once, within two minutes
 pluto-server stop --data DIR     stops it, and the Mythwright it runs the agent with";
 
@@ -43,7 +45,13 @@ fn run() -> Result<(), String> {
             let (id, data) = (given("--id")?, data()?);
             let port: u16 = given("--port")?.parse().map_err(|_| "--port is a number from 0 to 65535")?;
             let engine = Engine::new(given("--engine")?.into(), data.join("engine"), &id, &scopes(&id), more);
-            let agent = Agent::new(engine, &id, &given("--title")?);
+            let was = given("--was").ok();
+            if let Some(was) = &was {
+                // What a person made under the id the app had before comes along whole.
+                kept::carry(&data.join("kept"), was, &id)
+                    .map_err(|error| format!("what was kept as {was} could not be carried: {error}"))?;
+            }
+            let agent = Agent::new(engine, &id, was.as_deref(), &given("--title")?);
             let (server, listener) = Server::open(
                 &id,
                 given("--app")?.into(),
@@ -54,6 +62,8 @@ fn run() -> Result<(), String> {
             )
             .map_err(|error| format!("it cannot listen at 127.0.0.1:{port}: {error}"))?;
             fs::write(data.join("port"), server.port.to_string()).map_err(|error| error.to_string())?;
+            // Which app it serves, so that one started under another id is known, and started again as this one.
+            fs::write(data.join("id"), &id).map_err(|error| error.to_string())?;
             println!("serving at http://127.0.0.1:{}", server.port);
             server.serve(&listener);
             Ok(())

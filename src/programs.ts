@@ -26,7 +26,7 @@ export interface Runner {
   ask: (what: 'first' | string, said: string) => Promise<boolean>;
 }
 const NOTHING: Ran = { busy: false, came: null, read: null, code: '', refused: null };
-const MAY = 'moonforge.programs';
+const MAY = 'pluto.programs';
 /** What is kept of a run. A long one is seen until the app is closed. */
 const MOST = 200_000;
 
@@ -71,7 +71,7 @@ export class Programs {
     if (had) return had;
     let now = NOTHING;
     try {
-      const said = JSON.parse(this.kept.read(`moonforge.ran.${file}`) ?? '') as { code: string; came: Came };
+      const said = JSON.parse(this.kept.read(`pluto.ran.${file}`) ?? '') as { code: string; came: Came };
       if (typeof said.came.output === 'string') now = { ...NOTHING, code: said.code, came: said.came, read: readOutput(said.came.output) };
     } catch {
       /* never run */
@@ -88,7 +88,7 @@ export class Programs {
   private keep(id: string, code: string, came: Came): void {
     this.set(id, { busy: false, came, read: readOutput(came.output), code, refused: null });
     const line = JSON.stringify({ code, came });
-    if (line.length < MOST) this.kept.write(`moonforge.ran.${id}`, line);
+    if (line.length < MOST) this.kept.write(`pluto.ran.${id}`, line);
   }
 
   /** Runs a file, with what looks at its answer after it where `whole` has that. Null where nothing came of it. */

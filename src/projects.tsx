@@ -28,7 +28,7 @@ export const ofLine = (line: string): { part: string; component: string | null; 
   return { part, component, output };
 };
 
-const OPEN = 'moonforge.unfolded';
+const OPEN = 'pluto.unfolded';
 /** Among the branches that are open: that they were kept since rocketfactory is a project of its own. */
 const WITH_WORKSPACES = 'workspaces apart';
 export const SIGNS: Readonly<Record<string, string>> = {

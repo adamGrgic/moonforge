@@ -1,3 +1,0 @@
-#!/bin/sh
-# Moonforge is called Pluto now (docs/decisions/0013): this old name only forwards to ./pluto, and goes once nothing says it.
-exec "$(dirname "$0")/pluto" "$@"
