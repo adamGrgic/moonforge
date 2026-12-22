@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/logo/lockup-dark.svg">
+  <img alt="Moonforge" src="docs/logo/lockup-light.svg" width="360">
+</picture>
+
 # Moonforge
 
 Moonforge is an editor for learning the building blocks of today's AI and computing. Each lesson is a few short paragraphs and a program
