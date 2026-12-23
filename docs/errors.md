@@ -5,7 +5,8 @@ When something goes wrong Moonforge shows one line, such as "Service disconnecte
 Whoever makes an error gives it its number:
 
 - **1000 on: Moonforge.** The window, and the server Moonforge runs for it.
-- **2000 on: Moonforge and the Mythwright it runs.** An agent needs a Mythwright. These are about starting it and reaching it.
+- **2000 on: Moonforge and the Mythwright it carries.** Programs and the agent run in a Mythwright that comes inside Moonforge. These are
+  about starting it and reaching it.
 - **3000 on: Mythwright.** It was reached, and something went wrong there. Moonforge passes on what it said.
 
 Mythwright numbers none of its own errors yet. It gives each a kind, such as `not_found`, which is shown beside 3001.
@@ -20,13 +21,14 @@ Mythwright numbers none of its own errors yet. It gives each a kind, such as `no
 | 1006 | Another page asked Moonforge's server for something, and was refused. | Nothing. |
 | 1007 | What you made could not be written to the disk. | Look whether the disk is full. |
 | 1008 | Another window could not be opened. | What was tried is behind the press. The browser may do it where a window does not. |
-| 2001 | There is no Mythwright on this machine. | Install it. Assembly, shaders and what runs on the graphics card work without. Programs in other languages and the agent need it. |
+| 2001 | The Mythwright inside Moonforge is missing, so the install is not whole. | Install Moonforge again (`desktop/windows.sh`, or `./moonforge build` in its folder), which carries it. Assembly, shaders and what runs on the graphics card work without it. |
 | 2002 | Mythwright did not start. | Press Try again. The end of `engine/engine.log` in Moonforge's folder says why. |
 | 2003 | Mythwright took longer than half a minute to start. | Press Try again. |
 | 2004 | Mythwright was started and does not answer now. | Press Try again: it is started anew. |
 | 2005 | Moonforge is starting again, after an update for one. | Wait a moment. |
 | 2006 | Something answered, and it was not Mythwright. | Open Moonforge again. |
 | 2007 | The program chosen for the agent is not on this machine. | Choose another, or install it. |
+| 2008 | It takes the owner of the Mythwright you connected, and Moonforge never signs in as them. | Run the command it names there yourself, or `./moonforge connect --off` to use the one inside. |
 | 3001 | Mythwright was asked for something and refused it. | What it said is behind the press. |
 | 3002 | The agent could not answer. | What its program said is behind the press. Often it is not signed in. |
 | 3003 | Mythwright did not let Moonforge do that. | Press Try again: Moonforge makes itself a new key. |

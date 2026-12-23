@@ -35,6 +35,14 @@ The page is built with [moonglass](https://github.com/MythwrightAI/moonglass), a
 `desktop/windows.sh` puts moonglass's window beside the page, and with it `WebView2Loader.dll`, which is Microsoft's and comes
 under the licence of its WebView2 SDK.
 
+## The Mythwright it carries
+
+`./moonforge build` carries a copy of [Mythwright](https://github.com/MythwrightAI/mythwright)'s program and of the packages that
+come with it, in `dist/mythwright/`, and the server puts it beside itself as it starts
+([decision 0023](docs/decisions/0023-it-carries-a-mythwright-of-its-own.md)). Mythwright is under the MIT licence or the Apache
+License 2.0, and its program carries what it is built from. Where the build takes it from Mythwright's package, its `LICENSE-MIT`,
+`LICENSE-APACHE` and `THIRD-PARTY-NOTICES.md` are carried beside it.
+
 ## rocketfactory's engine, where it is built in
 
 Where [rocketfactory](https://github.com/MythwrightAI/rocketfactory) is beside this folder, its engine is built for the page. It

@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 
 use crate::client::{self, Refused};
 use crate::code::Code;
-use crate::engine::{Engine, Way};
+use crate::engine::{Engine, Way, theirs_to_do};
 
 /// Its channel there, where each project of the app has one; the name of one started for the person, and of one they brought themselves.
 const ROOM: &str = "ask";
@@ -92,7 +92,9 @@ impl Agent {
         let mut way = self.engine.up()?;
         if !*self.following.lock().expect("following lock") {
             let projects = self.get(&way, "/api/projects")?;
-            let had = self.was.as_deref().filter(|was| found(&projects["projects"], "id", was).is_some());
+            // What the app kept under the id it had before is carried in the one inside alone: one of the person's is as they keep it.
+            let had =
+                self.was.as_deref().filter(|was| !way.theirs && found(&projects["projects"], "id", was).is_some());
             match (found(&projects["projects"], "id", &self.id), had) {
                 (Some(_), _) => {}
                 (None, Some(was)) => way = self.carry(&way, was)?,
@@ -238,6 +240,9 @@ impl Agent {
         };
         let way = self.open()?;
         if chosen["installed"] == false {
+            if way.theirs {
+                return Err(theirs_to_do(&format!("mw package add {program}")));
+            }
             self.engine.as_owner(way.port, |owner| {
                 client::json(way.port, owner, "POST", "/api/packages", Some(&json!({ "name": program })))
             })?;
@@ -303,6 +308,9 @@ impl Agent {
         let mut runs = self.runs.lock().expect("runs lock");
         if !*runs {
             if self.get(&way, "/api/code")?["off"].is_string() {
+                if way.theirs {
+                    return Err(theirs_to_do(&format!("mw package add {RUNS}")));
+                }
                 self.engine.as_owner(way.port, |owner| {
                     client::json(way.port, owner, "POST", "/api/packages", Some(&json!({ "name": RUNS })))
                 })?;

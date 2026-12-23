@@ -1,5 +1,5 @@
 //! The command: `serve` is the server itself; `open` and `stop` ask the one that is running, proving that they can read its
-//! folder.
+//! folder; `connect` has a Mythwright the person runs used in place of the one the app carries, and `connect --off` undoes it.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -7,7 +7,7 @@ use std::process::ExitCode;
 
 use app_server::agent::{Agent, scopes};
 use app_server::client;
-use app_server::engine::Engine;
+use app_server::engine::{CONNECTED, CONNECTED_KEY, Engine, keep};
 use app_server::kept;
 use app_server::served::Server;
 use serde_json::{Value, json};
@@ -16,7 +16,11 @@ const HELP: &str =
     "moonforge-server serve --id ID --title TITLE --app DIR --data DIR --port PORT --engine PROGRAM [--opens PROGRAM] [--was ID] [-- MORE FOR IT]
     --was: the id the app had before, whose kept names and project are given ID as it starts
 moonforge-server open --data DIR     prints a link that opens the app, once, within two minutes
-moonforge-server stop --data DIR     stops it, and the Mythwright it runs the agent with";
+moonforge-server stop --data DIR     stops it, and the Mythwright it runs the agent with
+moonforge-server connect --data DIR --id ID [--mw PROGRAM] URL
+    has the Mythwright you run at URL (http://127.0.0.1:PORT) used in place of the one the app carries, with a key your own
+    mw makes there (PROGRAM, else mw), holding only what the app needs
+moonforge-server connect --data DIR --off     the one the app carries again";
 
 fn main() -> ExitCode {
     match run() {
@@ -73,8 +77,81 @@ fn run() -> Result<(), String> {
             Ok(())
         }
         Some("stop") => asked(&data()?, "/api/stop").map(|_| println!("stopped")),
+        Some("connect") if said.iter().any(|one| one == "--off") => {
+            let data = data()?;
+            let had = data.join(CONNECTED).exists();
+            for name in [CONNECTED, CONNECTED_KEY] {
+                let _ = fs::remove_file(data.join(name));
+            }
+            if had {
+                println!(
+                    "The Mythwright the app carries is used again. The key it held in yours is still there: `mw keys` there lists it, and `mw key revoke <id>` takes it away."
+                );
+            } else {
+                println!("Nothing was connected: the Mythwright the app carries is the one used.");
+            }
+            Ok(())
+        }
+        Some("connect") => {
+            let (id, data) = (given("--id")?, data()?);
+            let flags = ["--data", "--id", "--mw"];
+            let url = said
+                .iter()
+                .enumerate()
+                .skip(1)
+                .find(|(at, one)| !one.starts_with("--") && !flags.contains(&said[at - 1].as_str()))
+                .map(|(_, one)| one.trim_end_matches('/').to_string())
+                .ok_or_else(|| {
+                    format!("Say the address of the Mythwright to connect, as http://127.0.0.1:<its port>.\n\n{HELP}")
+                })?;
+            connect(&data, &id, &url, &given("--mw").unwrap_or_else(|_| "mw".into()))
+        }
         _ => Err(HELP.into()),
     }
+}
+
+/// A key made by the person's own `mw` in the Mythwright they run, holding only what the app needs there, kept for them alone, and
+/// that Mythwright said to be used from now on. The app never reads their own sign-in.
+fn connect(data: &Path, id: &str, url: &str, mw: &str) -> Result<(), String> {
+    let port = ["http://127.0.0.1:", "http://localhost:"]
+        .iter()
+        .find_map(|start| url.strip_prefix(start)?.parse::<u16>().ok());
+    if port.is_none() {
+        return Err(format!(
+            "{url} is not a Mythwright on this machine: say it as http://127.0.0.1:<its port>. The app reaches nothing else."
+        ));
+    }
+    let may = scopes(id);
+    let made = std::process::Command::new(mw)
+        .args(["key", id])
+        .args(may.iter().flat_map(|one| ["--scope", one.as_str()]))
+        .args(["--url", url])
+        .stdin(std::process::Stdio::null())
+        .output()
+        .map_err(|error| format!("Your `{mw}` could not be run ({error}): run this where the mw of that Mythwright is, or name it with --mw."))?;
+    let key = String::from_utf8_lossy(&made.stdout).trim().to_string();
+    let plain = !key.is_empty() && key.bytes().all(|one| one.is_ascii_alphanumeric() || b"_.~-".contains(&one));
+    if !made.status.success() || !plain {
+        let why = String::from_utf8_lossy(&made.stderr).trim().to_string();
+        return Err(format!(
+            "That Mythwright made no key at {url}{}. Sign in there as yourself first (mw login), then connect again.",
+            if why.is_empty() { String::new() } else { format!(" ({why})") }
+        ));
+    }
+    fs::create_dir_all(data).map_err(|error| error.to_string())?;
+    keep(&data.join(CONNECTED_KEY), &key).map_err(|error| error.to_string())?;
+    fs::write(
+        data.join(CONNECTED),
+        format!(
+            "# A Mythwright of your own, used in place of the one the app carries. Its key is in {CONNECTED_KEY}, for you alone.\n# `connect --off` takes both out, and the one the app carries is used again.\nurl = \"{url}\"\n"
+        ),
+    )
+    .map_err(|error| error.to_string())?;
+    println!(
+        "Connected: programs and the agent use the Mythwright at {url} from now on, with a key named {id} that holds {}. `mw keys` there lists it, and `mw key revoke <id>` takes it away.",
+        may.join(", ")
+    );
+    Ok(())
 }
 
 fn asked(data: &Path, path: &str) -> Result<Value, String> {

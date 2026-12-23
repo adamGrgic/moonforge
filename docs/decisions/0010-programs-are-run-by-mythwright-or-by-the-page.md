@@ -2,7 +2,8 @@
 
 ## Status
 
-accepted
+accepted, superseded in part by [0023](0023-it-carries-a-mythwright-of-its-own.md): the Mythwright that runs programs is the one
+Moonforge carries, and needs none installed.
 
 ## Date
 

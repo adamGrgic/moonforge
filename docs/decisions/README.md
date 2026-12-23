@@ -11,7 +11,7 @@
 | [0007](0007-any-panel-has-a-window-of-its-own.md) | Any panel has a window of its own, and all windows are one | accepted | 2026-12-19 |
 | [0008](0008-a-notebook-is-the-lesson-seen-another-way.md) | A notebook is the lesson, seen another way | accepted | 2026-12-19 |
 | [0009](0009-what-a-file-comes-to-is-asked-for.md) | What a file comes to is asked for, and every run of it can be gone back to | accepted | 2026-12-19 |
-| [0010](0010-programs-are-run-by-mythwright-or-by-the-page.md) | Programs are run by Mythwright, or by the page itself | accepted | 2026-12-20 |
+| [0010](0010-programs-are-run-by-mythwright-or-by-the-page.md) | Programs are run by Mythwright, or by the page itself | accepted, superseded in part by [0023](0023-it-carries-a-mythwright-of-its-own.md) | 2026-12-20 |
 | [0011](0011-a-course-is-markdown-and-brings-what-it-needs.md) | A course is Markdown, and brings the language it needs | accepted, superseded in part by [0014](0014-it-comes-with-learning-and-packages-are-workspaces.md) | 2026-12-20 |
 | [0012](0012-a-workspace-holds-projects-and-a-project-its-parts.md) | A workspace holds projects, and a project its parts | accepted | 2026-12-20 |
 | [0013](0013-moonforge-is-called-pluto.md) | Moonforge is called Pluto, and its id stays | accepted, superseded in part by [0017](0017-its-id-is-pluto-too.md) and [0019](0019-the-name-is-moonforge-again.md) | 2026-12-21 |
@@ -24,3 +24,4 @@
 | [0020](0020-its-mark-is-cells.md) | Its mark is Cells | accepted | 2026-12-22 |
 | [0021](0021-an-agent-changes-the-workspace-at-once-from-the-page-or-the-command-line.md) | An agent changes the workspace at once, from the page or the command line | accepted | 2026-12-22 |
 | [0022](0022-the-history-of-mathematics-is-a-workspace-of-its-own.md) | The history of mathematics is a workspace of its own | accepted | 2026-12-22 |
+| [0023](0023-it-carries-a-mythwright-of-its-own.md) | It carries a Mythwright of its own, and needs none installed | accepted | 2026-12-22 |

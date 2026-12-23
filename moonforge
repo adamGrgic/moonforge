@@ -6,16 +6,24 @@
 #   ./moonforge see window|browser PANEL    one panel, such as picture, in a window of its own or in the browser
 #   ./moonforge stop     stop it, and the Mythwright that runs its agent; what you made and what was said stay
 #   ./moonforge do [--dry] ACT [key=value …]   an act of the agent's on what you made, from the command line: `do acts` lists them
+#   ./moonforge engine   which Mythwright runs its programs and its agent, and its version
+#   ./moonforge connect URL | --off   a Mythwright you run used in place of the one Moonforge carries (http://127.0.0.1:PORT), or not
 #
-# Everything of it is in one folder, MOONFORGE_DATA. An agent takes an installed Mythwright's program, or the one MOONFORGE_ENGINE
-# names: a Mythwright of Moonforge's own is started with it, with nothing of any other on this machine.
+# Everything of it is in one folder, MOONFORGE_DATA. Its programs and its agent run in the Mythwright it carries (decision 0023),
+# beside its server there, with its data in that folder too: nothing of another Mythwright on this machine is looked for or asked.
+# The build carries it, the version checked-with.toml names, from Mythwright's package (MOONFORGE_ENGINE_FROM) or from the copy a
+# Mythwright installed on this machine keeps. MOONFORGE_ENGINE names another program, for checks and developers.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 shared=${XDG_DATA_HOME:-$HOME/.local/share}
 data=${MOONFORGE_DATA:-$shared/moonforge}
 port=${MOONFORGE_PORT:-7710}
-engine=${MOONFORGE_ENGINE:-$HOME/.local/lib/mythwright/factory}
 server=${MOONFORGE_SERVER:-$here/server/target/release/moonforge-server}
+# The Mythwright it carries: as the build keeps it, and beside the server, where it runs from.
+carried=${MOONFORGE_CARRIED:-$here/dist/mythwright}
+inside=$data/mythwright
+engine=${MOONFORGE_ENGINE:-$inside/moonforge-engine}
+from=${MOONFORGE_ENGINE_FROM:-$HOME/.local/lib/mythwright}
 
 # Kept, so that what a person made is not lost (decision 0019): from 2026-12-21 to 2026-12-22 it was called pluto, and kept everything
 # in a folder of that name, with a link moonforge to it. That folder is moonforge again, with one rename, before anything else is
@@ -85,8 +93,24 @@ build() {
     mkdir -p "$data/app/engine"
     cp "$here"/dist/engine/*.js "$here"/dist/engine/*.wasm "$here/dist/engine/from" "$data/app/engine/"
   fi
+  # The Mythwright it carries, where it is not carried already: what it says goes on, and the rest is whole without it.
+  node "$here/scripts/engine.mjs" carry "$from" "$carried" || true
   # Where an agent's programs are found here: opened from Windows, nothing of this shell's is known.
   printf '%s' "$PATH" >"$data/path"
+}
+
+# The Mythwright it carries, put beside the server as it starts, where that is not the very one already: a link to each file where the
+# disk allows, else a copy. Never while one runs from there, which start() sees to, as it does for the server.
+place() {
+  [ -z "${MOONFORGE_ENGINE:-}" ] && [ -f "$carried/carried.toml" ] || return 0
+  ! cmp -s "$carried/carried.toml" "$inside/carried.toml" || return 0
+  mkdir -p "$data"
+  rm -rf "$inside.next"
+  cp -lR "$carried" "$inside.next" 2>/dev/null || { rm -rf "$inside.next"; cp -R "$carried" "$inside.next"; }
+  rm -rf "$inside.old"
+  [ ! -e "$inside" ] || mv "$inside" "$inside.old"
+  mv "$inside.next" "$inside"
+  rm -rf "$inside.old"
 }
 # The app's id is moonforge: it names what is kept by it (its project in its Mythwright, its key there, the window's place and
 # storage, the cookie). It was pluto from decision 0017 to 0019: `--was` has the server carry what was kept under that id to this one.
@@ -104,6 +128,7 @@ start() {
   fi
   # The program is run from a copy, so that building a newer one does not touch the one that runs.
   cp "$server" "$data/server.new" && mv "$data/server.new" "$data/server"
+  place
   # shellcheck disable=SC2086
   setsid nohup "$data/server" serve --id moonforge --was "$was" --title Moonforge --app "$data/app" --data "$data" --port "$port" --engine "$engine" --opens "$here/moonforge" -- ${MOONFORGE_SERVE:-} >"$data/server.log" 2>&1 </dev/null &
   tries=0
@@ -165,11 +190,27 @@ case ${1:-} in
     exec ./Moonforge.exe "$@" >"$data/$id.log" 2>&1
     ;;
   stop) "$server" stop --data "$data" ;;
+  engine)
+    # What start() hands the server, as it would after putting what was carried beside it.
+    shown=$engine
+    [ -n "${MOONFORGE_ENGINE:-}" ] || [ -f "$engine" ] || [ ! -f "$carried/moonforge-engine" ] || shown=$carried/moonforge-engine
+    tested=$(sed -n 's/^mythwright *= *"\([^"]*\)".*/\1/p' "$here/checked-with.toml")
+    [ -f "$shown" ] || { echo "moonforge: the Mythwright it carries is not at $engine, so programs and the agent say error 2001: ./moonforge build carries it." >&2; exit 1; }
+    version=$("$shown" version --json 2>/dev/null | sed -n 's/.*"version": *"\([^"]*\)".*/\1/p')
+    if [ -n "${MOONFORGE_ENGINE:-}" ]; then way="the one MOONFORGE_ENGINE names"; else way="the one it carries"; fi
+    echo "Mythwright ${version:-of no version it says}, $way, at $shown; tested with $tested."
+    [ ! -f "$data/connected.toml" ] || echo "A Mythwright of yours is connected in its place: $(sed -n 's/^url *= *"\([^"]*\)".*/\1/p' "$data/connected.toml") (./moonforge connect --off undoes it)."
+    ;;
+  connect)
+    shift
+    [ -x "$server" ] || { echo "moonforge: its server is not built yet: ./moonforge build builds it." >&2; exit 1; }
+    exec "$server" connect --data "$data" --id moonforge "$@"
+    ;;
   do)
     shift
     # Started where it is not running, as open does; each change goes through it, so that a window that is open hears it.
     { "$server" open --data "$data" >/dev/null 2>&1 && [ "$(cat "$data/id" 2>/dev/null)" = moonforge ]; } || { build; start; }
     exec node "$here/scripts/do.mjs" --data "$data" "$@"
     ;;
-  *) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

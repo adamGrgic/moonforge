@@ -20,6 +20,9 @@ Read [README.md](README.md) for what it is, [docs/plan.md](docs/plan.md) for the
   ([0019](docs/decisions/0019-the-name-is-moonforge-again.md)).
 - **What it stands on does not know it.** moonglass, Mythwright and rocketfactory never depend on Moonforge, and never name it.
 - **It follows the newest released version of all three**, and says which it was last checked with ([0002](docs/decisions/0002-the-newest-of-the-three-it-stands-on.md)).
+- **It carries its own Mythwright, and reaches no other.** Programs and the agent run in the copy the build carries, at the version
+  `checked-with.toml` names; nothing of a Mythwright on the machine is looked for or asked, unless the person connects one
+  (`./moonforge connect`, [0023](docs/decisions/0023-it-carries-a-mythwright-of-its-own.md)). `node --test scripts/engine.test.mjs` holds it.
 - **A lab that runs on the real machine asks first.** One that runs in the browser reaches nothing else.
 - **Nothing is downloaded or installed without the word of whoever runs it.**
 - **What a person can do, the agent beside them can do.** A new command gets an act, or a line in `src/level.ts` saying why it has

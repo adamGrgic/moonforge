@@ -1,0 +1,288 @@
+// The Mythwright Moonforge carries (decision 0023): how the build carries it, which program the app starts, and the server starting
+// it, against a stand-in program (scripts/standin-engine.mjs) and, where the build carried it, the real one. Each on folders of its
+// own and ports the system gives; nothing of another Mythwright on this machine is reached. The server is the one `./moonforge` runs,
+// built first (cargo build --offline --release --manifest-path server/Cargo.toml), or the one MOONFORGE_SERVER names.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { carriedIn, carry, PROGRAM, tested } from './engine.mjs';
+
+const HERE = fileURLToPath(new URL('..', import.meta.url));
+const SERVER = process.env.MOONFORGE_SERVER ?? join(HERE, 'server/target/release/moonforge-server');
+const STANDIN = join(HERE, 'scripts/standin-engine.mjs');
+const CARRIED = join(HERE, 'dist/mythwright', PROGRAM);
+const SCRIPT = join(HERE, 'moonforge');
+const noServer = !existsSync(SERVER) && `there is no server at ${SERVER}: build it first, cargo build --offline --release --manifest-path server/Cargo.toml`;
+
+/** A folder of its own for one test, taken away after it. */
+async function scratch(work) {
+  const at = mkdtempSync(join(tmpdir(), 'engine-'));
+  try {
+    await work(at);
+  } finally {
+    rmSync(at, { recursive: true, force: true });
+  }
+}
+
+/** A Mythwright as an installed copy keeps it: its program (the stand-in, saying `version`), its packages and its revision. */
+function installed(folder, version = tested()) {
+  mkdirSync(join(folder, 'extensions', 'run-blocks'), { recursive: true });
+  mkdirSync(join(folder, 'ui'), { recursive: true });
+  writeFileSync(join(folder, 'extensions', 'run-blocks', 'extension.yaml'), 'extension: run-blocks\n');
+  writeFileSync(join(folder, 'ui', 'index.html'), '<p>its client');
+  writeFileSync(join(folder, 'installed'), 'revision abc1234\n');
+  writeFileSync(join(folder, 'factory'), `#!/bin/sh\nSTANDIN_VERSION=${version} exec node '${STANDIN}' "$@"\n`);
+  chmodSync(join(folder, 'factory'), 0o755);
+  return folder;
+}
+
+const lines = (file) => (existsSync(file) ? readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map((one) => JSON.parse(one)) : []);
+
+/** The server started on folders of its own with the program given as its engine, a page let in, and what it said; stopped after. */
+async function served(at, engine, env, work) {
+  const [app, data] = [join(at, 'app'), join(at, 'data')];
+  mkdirSync(app, { recursive: true });
+  writeFileSync(join(app, 'index.html'), '<p>the app');
+  const server = spawn(SERVER, ['serve', '--id', 'moonforge', '--title', 'Moonforge', '--app', app, '--data', data, '--port', '0', '--engine', engine], { env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+  let said = '';
+  server.stderr.on('data', (one) => (said += one));
+  const ended = new Promise((done) => server.on('exit', done));
+  let stopping = async () => undefined;
+  try {
+    await new Promise((up, failed) => {
+      server.stdout.on('data', (one) => String(one).includes('serving at') && up());
+      server.on('exit', (code) => failed(new Error(`the server ended with ${code}: ${said}`)));
+    });
+    const port = readFileSync(join(data, 'port'), 'utf8').trim();
+    const secret = readFileSync(join(data, 'secret'), 'utf8').trim();
+    const link = await (await fetch(`http://127.0.0.1:${port}/api/link`, { method: 'POST', headers: { 'x-secret': secret } })).json();
+    const entered = await fetch(`http://127.0.0.1:${port}/api/enter`, { method: 'POST', body: JSON.stringify({ once: link.link.split('#once=')[1] }) });
+    const cookie = entered.headers.get('set-cookie').split(';')[0];
+    const ask = async (method, path, body) => {
+      const got = await fetch(`http://127.0.0.1:${port}/api${path}`, { method, headers: { cookie }, body: body && JSON.stringify(body) });
+      return { status: got.status, said: await got.json() };
+    };
+    const stop = async () => {
+      await fetch(`http://127.0.0.1:${port}/api/stop`, { method: 'POST', headers: { 'x-secret': secret } }).catch(() => null);
+      await ended;
+    };
+    stopping = stop;
+    await work({ data, ask, stop, said: () => said });
+  } finally {
+    // Stopped as the app is, so that what it started is stopped with it; then ended, however the test went.
+    await Promise.race([stopping(), new Promise((done) => setTimeout(done, 5000))]);
+    server.kill();
+    await ended;
+  }
+}
+
+/** The stand-in run as a Mythwright of the person's own, on a port the system gives, taking only the key they granted. */
+async function theirs(at, key) {
+  const record = join(at, 'theirs.jsonl');
+  const child = spawn(process.execPath, [STANDIN, 'serve', '--listen', '127.0.0.1:0'], { env: { ...process.env, STANDIN_KEY: key, STANDIN_RECORD: record }, stdio: ['ignore', 'pipe', 'ignore'] });
+  const url = await new Promise((up) => child.stdout.on('data', (one) => up(/http:\/\/127\.0\.0\.1:\d+/.exec(String(one))[0])));
+  return { url, record, child };
+}
+
+test('the build carries Mythwright under its own name, with its packages and its revision, and leaves its client', () =>
+  scratch(async (at) => {
+    const into = join(at, 'carried');
+    const done = carry(installed(join(at, 'installed')), into, tested());
+    assert.equal(done.done, 'carried');
+    assert.match(done.says, new RegExp(`Mythwright ${tested()}, the version it was tested with`));
+    assert.ok(statSync(join(into, PROGRAM)).mode & 0o100, 'its program, named for Moonforge, runs');
+    assert.equal(readFileSync(join(into, 'extensions/run-blocks/extension.yaml'), 'utf8'), 'extension: run-blocks\n');
+    assert.equal(readFileSync(join(into, 'installed'), 'utf8'), 'revision abc1234\n');
+    assert.ok(!existsSync(join(into, 'ui')) && !existsSync(join(into, 'factory')), 'nothing it does not run');
+    assert.equal(carriedIn(into).version, tested());
+    assert.equal(carry(join(at, 'installed'), into, tested()).done, 'same', 'carried again, nothing is done');
+  }));
+
+test('the version checked-with.toml names is the one carried, and one of another version does not take its place', () =>
+  scratch(async (at) => {
+    assert.match(tested(), /^\d+\.\d+\.\d+/, 'checked-with.toml names a version');
+    const into = join(at, 'carried');
+    carry(installed(join(at, 'tested')), into, tested());
+    const newer = carry(installed(join(at, 'newer'), '9.9.9'), into, tested());
+    assert.equal(newer.done, 'kept');
+    assert.match(newer.says, new RegExp(`keeps the Mythwright it carries, ${tested().replaceAll('.', '\\.')}.*is 9\\.9\\.9`));
+    assert.equal(carriedIn(into).version, tested());
+    // With none of the tested version carried, another is carried, and that it differs is said.
+    const alone = join(at, 'alone');
+    const differs = carry(join(at, 'newer'), alone, tested());
+    assert.equal(differs.done, 'carried');
+    assert.match(differs.says, /carries Mythwright 9\.9\.9, and was tested with .*runs all the same/);
+  }));
+
+test('with no Mythwright to carry the build says so and goes on, and keeps what it carries', () =>
+  scratch(async (at) => {
+    const none = carry(join(at, 'nowhere'), join(at, 'carried'), tested());
+    assert.equal(none.done, 'none');
+    assert.match(none.says, /error 2001/);
+    assert.ok(!existsSync(join(at, 'carried')));
+    carry(installed(join(at, 'installed')), join(at, 'carried'), tested());
+    assert.match(carry(join(at, 'nowhere'), join(at, 'carried'), tested()).says, /keeps the one it carries/);
+    const ran = spawnSync(process.execPath, [join(HERE, 'scripts/engine.mjs'), 'carry', join(at, 'nowhere'), join(at, 'elsewhere')], { encoding: 'utf8' });
+    assert.equal(ran.status, 0, 'a build is whole without it');
+  }));
+
+test('./moonforge starts the Mythwright it carries, never the one installed on the machine, and MOONFORGE_ENGINE names another', () =>
+  scratch(async (at) => {
+    const home = join(at, 'home');
+    installed(join(home, '.local/lib/mythwright'));
+    const env = { PATH: process.env.PATH, HOME: home, MOONFORGE_DATA: join(at, 'data'), MOONFORGE_CARRIED: join(at, 'carried') };
+    const engine = (more = {}) => spawnSync('sh', [SCRIPT, 'engine'], { env: { ...env, ...more }, encoding: 'utf8' });
+    const missing = engine();
+    assert.equal(missing.status, 1);
+    assert.match(missing.stderr, /the Mythwright it carries is not at .*\/data\/mythwright\/moonforge-engine.*error 2001/);
+    assert.doesNotMatch(missing.stderr + missing.stdout, /\.local\/lib/, 'the installed one is not looked for');
+    carry(join(home, '.local/lib/mythwright'), join(at, 'carried'), tested());
+    const carried = engine();
+    assert.equal(carried.status, 0, carried.stderr);
+    assert.match(carried.stdout, new RegExp(`Mythwright ${tested()}, the one it carries, at .*/carried/moonforge-engine; tested with ${tested()}`));
+    const named = engine({ MOONFORGE_ENGINE: join(at, 'carried', PROGRAM) });
+    assert.match(named.stdout, /the one MOONFORGE_ENGINE names/);
+  }));
+
+test('the server starts its Mythwright with a data folder, settings and port of its own, and nothing of another Mythwright', { skip: noServer }, () =>
+  scratch(async (at) => {
+    const record = join(at, 'own.jsonl');
+    const theirsSaid = { MW_URL: 'http://127.0.0.1:7700', MW_TOKEN: 'key_of_theirs', MW_DATA_DIR: join(at, 'theirs'), MYTHWRIGHT_PROFILE: 'theirs' };
+    await served(at, STANDIN, { ...theirsSaid, HOME: join(at, 'home'), STANDIN_RECORD: record }, async ({ data, ask, stop, said }) => {
+      assert.ok(!existsSync(join(data, 'engine')), 'nothing of it is started before a program is run');
+      const runs = await ask('GET', '/run');
+      assert.equal(runs.status, 200, JSON.stringify(runs.said));
+      assert.deepEqual(runs.said, { ready: ['python'] });
+      const all = lines(record);
+      assert.deepEqual(all[0].args, ['version', '--json'], 'its version is asked before it starts');
+      const serve = all.find((one) => one.args?.[0] === 'serve');
+      const port = readFileSync(join(data, 'engine/port'), 'utf8').trim();
+      assert.equal(serve.args[serve.args.indexOf('--data') + 1], join(data, 'engine/data'));
+      assert.equal(serve.args[serve.args.indexOf('--listen') + 1], `127.0.0.1:${port}`);
+      assert.notEqual(port, '7700');
+      for (const one of all.filter((each) => each.env)) {
+        assert.deepEqual(Object.keys(one.env).filter((name) => !['HOME', 'XDG_CONFIG_HOME'].includes(name)), [], `nothing of another Mythwright: ${one.args}`);
+        if (one.args[0] !== 'version') assert.equal(one.env.XDG_CONFIG_HOME, join(data, 'engine/settings'), 'its settings are its own');
+      }
+      assert.ok(all.some((one) => one.asked === 'POST /api/packages' && one.token === 'owner-token'), 'code is turned on there by its owner');
+      assert.doesNotMatch(said(), /tested with/, 'the version tested with is nothing to say');
+      await stop();
+      assert.ok(lines(record).some((one) => one.stopped), 'it is stopped with the app');
+    });
+  }));
+
+test('a Mythwright of another version is run all the same, and that it differs is said', { skip: noServer }, () =>
+  scratch(async (at) => {
+    await served(at, STANDIN, { STANDIN_VERSION: '9.9.9', STANDIN_RECORD: join(at, 'own.jsonl') }, async ({ ask, said }) => {
+      assert.equal((await ask('GET', '/run')).status, 200);
+      assert.match(said(), new RegExp(`tested with Mythwright ${tested().replaceAll('.', '\\.')}.*is Mythwright 9\\.9\\.9\\. It runs all the same`));
+    });
+  }));
+
+test('error 2001 says the install is not whole, never to install Mythwright', { skip: noServer }, () =>
+  scratch(async (at) => {
+    await served(at, join(at, 'mythwright', PROGRAM), {}, async ({ ask }) => {
+      const got = await ask('GET', '/run');
+      assert.equal(got.status, 409);
+      assert.equal(got.said.code, 2001);
+      assert.match(got.said.error ?? got.said.message ?? JSON.stringify(got.said), /this install of it is not whole\. Install the app again/);
+      assert.doesNotMatch(JSON.stringify(got.said), /Install it,|--engine/);
+    });
+  }));
+
+test('a Mythwright of the person\'s is used only once they connect it, the one inside is then not started, and nothing is done there as its owner', { skip: noServer }, () =>
+  scratch(async (at) => {
+    const own = join(at, 'own.jsonl');
+    const mine = await theirs(at, 'key_granted');
+    try {
+      const data = join(at, 'data');
+      const connect = (...more) => spawnSync(SERVER, ['connect', '--data', data, ...more], { env: { ...process.env, STANDIN_GRANT: 'key_granted', STANDIN_RECORD: join(at, 'mw.jsonl') }, encoding: 'utf8' });
+      assert.match(connect('--id', 'moonforge', '--mw', STANDIN, 'http://192.168.1.2:7700').stderr, /not a Mythwright on this machine/);
+      const made = connect('--id', 'moonforge', '--mw', STANDIN, mine.url);
+      assert.equal(made.status, 0, made.stderr);
+      assert.match(made.stdout, /Connected: .*a key named moonforge/);
+      const asked = lines(join(at, 'mw.jsonl'))[0].args;
+      assert.deepEqual(asked.slice(0, 2), ['key', 'moonforge']);
+      assert.ok(asked.includes('extensions:run-blocks') && asked.at(-1) === mine.url, asked.join(' '));
+      assert.equal(readFileSync(join(data, 'connected.key'), 'utf8'), 'key_granted');
+      assert.equal(statSync(join(data, 'connected.key')).mode & 0o777, 0o600, 'its key is for the person alone');
+      assert.match(readFileSync(join(data, 'connected.toml'), 'utf8'), new RegExp(`^url = "${mine.url}"$`, 'm'));
+      await served(at, STANDIN, { STANDIN_RECORD: own }, async ({ ask, stop }) => {
+        const got = await ask('GET', '/run');
+        assert.equal(got.status, 409);
+        assert.equal(got.said.code, 2008);
+        assert.match(JSON.stringify(got.said), /Run `mw package add run-blocks` there yourself/);
+        assert.deepEqual(lines(own), [], 'the one inside is not started, nor asked its version');
+        const there = lines(mine.record).filter((one) => one.asked);
+        assert.ok(there.length && there.every((one) => one.token === 'key_granted'), 'only the key granted is used there');
+        assert.ok(!there.some((one) => one.asked === 'POST /api/packages' || one.asked === 'POST /api/system/stop'));
+        await stop();
+        assert.equal(mine.child.exitCode, null, 'theirs goes on as they left it');
+      });
+      const off = connect('--off');
+      assert.match(off.stdout, /used again/);
+      assert.ok(!existsSync(join(data, 'connected.toml')) && !existsSync(join(data, 'connected.key')));
+    } finally {
+      mine.child.kill();
+    }
+  }));
+
+test('the Mythwright the build carried starts on a folder and port of its own, runs a program behind its wall, and ends with the app', { skip: (noServer || (!existsSync(CARRIED) && `the build has carried no Mythwright to ${CARRIED}`)), timeout: 120_000 }, () =>
+  scratch(async (at) => {
+    // A copy of what was carried, as start() puts it beside the server.
+    const inside = join(at, 'mythwright');
+    cpSync(join(HERE, 'dist/mythwright'), inside, { recursive: true });
+    await served(at, join(inside, PROGRAM), { HOME: join(at, 'home'), MW_URL: 'http://127.0.0.1:7700' }, async ({ data, ask, stop }) => {
+      const runs = await ask('GET', '/run');
+      assert.equal(runs.status, 200, JSON.stringify(runs.said));
+      const port = readFileSync(join(data, 'engine/port'), 'utf8').trim();
+      assert.notEqual(port, '7700');
+      assert.ok(existsSync(join(data, 'engine/data')), 'its data is in the app\'s folder');
+      if (runs.said.ready.includes('python')) {
+        let allow = [];
+        for (;;) {
+          const ran = await ask('POST', '/run', { code: 'print(6 * 7)', language: 'python', allow });
+          assert.equal(ran.status, 200, JSON.stringify(ran.said));
+          if (ran.said.asks && !allow.includes(ran.said.asks)) {
+            allow = [...allow, ran.said.asks];
+            continue;
+          }
+          const { outcome } = ran.said.run;
+          assert.equal(outcome.output.trim(), '42', JSON.stringify(ran.said));
+          assert.equal(outcome.walled, true, 'it ran behind the wall');
+          break;
+        }
+      }
+      await stop();
+      const gone = await fetch(`http://127.0.0.1:${port}/api/me`).then(() => false, () => true);
+      assert.ok(gone, 'it ended with the app');
+    });
+  }));
+
+// The copy beside it is a copy: what is carried after it does not change the one that runs.
+test('what start() puts beside the server is the carried copy, and is put again only where it changed', () =>
+  scratch(async (at) => {
+    const carried = join(at, 'carried');
+    carry(installed(join(at, 'installed')), carried, tested());
+    const env = { PATH: process.env.PATH, HOME: join(at, 'home'), MOONFORGE_DATA: join(at, 'data'), MOONFORGE_CARRIED: carried };
+    // place() is start()'s, run alone: the script's own functions, with nothing started.
+    const alone = join(at, 'place.sh');
+    writeFileSync(alone, `${readFileSync(SCRIPT, 'utf8').replace(/\ncase \$\{1:-\} in[\s\S]*$/, '\n')}\nplace\n`);
+    const placed = () => spawnSync('sh', [alone], { env, encoding: 'utf8' });
+    const first = placed();
+    assert.equal(first.status, 0, first.stderr);
+    const inside = join(at, 'data/mythwright');
+    assert.equal(readFileSync(join(inside, 'carried.toml'), 'utf8'), readFileSync(join(carried, 'carried.toml'), 'utf8'));
+    const was = statSync(join(inside, PROGRAM)).ino;
+    placed();
+    assert.equal(statSync(join(inside, PROGRAM)).ino, was, 'the same is not put again');
+    writeFileSync(join(at, 'installed/installed'), 'revision def5678\n');
+    carry(join(at, 'installed'), carried, tested());
+    placed();
+    assert.equal(readFileSync(join(inside, 'installed'), 'utf8'), 'revision def5678\n');
+  }));

@@ -250,7 +250,8 @@ fn the_app_is_whole_with_no_mythwright_and_says_so_only_where_an_agent_is_wanted
     assert_eq!(rig.ask("GET", "/api/app", &page, "").json(), json!({ "app": "shop", "in": true, "agent": false }));
     let got = rig.ask("GET", "/api/ask", &page, "");
     assert_eq!(got.status, 409);
-    assert!(got.body.contains("There is no Mythwright at"), "{}", got.body);
+    assert!(got.body.contains("The Mythwright this app carries is not at"), "{}", got.body);
+    assert!(got.body.contains("Install the app again") && !got.body.contains("--engine"), "{}", got.body);
 }
 
 #[test]
@@ -379,4 +380,69 @@ fn an_agent_of_the_persons_own_that_is_at_work_is_not_said_to_have_stopped() {
         ("away", Some(5))
     );
     assert_eq!(of(json!({})), ("away", None));
+}
+
+#[test]
+fn the_version_it_was_tested_with_is_read_from_the_one_place_it_is_written() {
+    let written = include_str!("../../../checked-with.toml");
+    let line =
+        written.lines().find(|line| line.starts_with("mythwright = ")).expect("checked-with.toml names Mythwright");
+    assert_eq!(format!("mythwright = \"{}\"", app_server::engine::tested()), line);
+    assert!(app_server::engine::tested().split('.').count() >= 3);
+}
+
+#[test]
+fn the_program_is_asked_its_version_before_it_starts_and_another_is_said_and_never_refused() {
+    use app_server::engine::{differs, program_version};
+    let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(app_server::secret());
+    fs::create_dir_all(&folder).unwrap();
+    let program = folder.join("moonforge-engine");
+    fs::write(
+        &program,
+        "#!/bin/sh\n[ \"$1 $2\" = 'version --json' ] && echo '{\"product\":\"Mythwright\",\"version\":\"9.9.9\"}'\n",
+    )
+    .unwrap();
+    #[cfg(unix)]
+    fs::set_permissions(&program, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    assert_eq!(program_version(&program).as_deref(), Some("9.9.9"));
+    assert_eq!(program_version(&folder.join("none")), None);
+    assert_eq!(differs("9.9.9", Some("9.9.9"), &program), None, "the one tested with is nothing to say");
+    let said = differs("0.5.3", Some("9.9.9"), &program).unwrap();
+    assert!(
+        said.contains("tested with Mythwright 0.5.3") && said.contains("is Mythwright 9.9.9. It runs all the same"),
+        "{said}"
+    );
+    assert!(differs("0.5.3", None, &program).unwrap().contains("does not say its version"));
+    let _ = fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn nothing_of_another_mythwright_is_read_unless_the_person_connected_it_on_this_machine() {
+    use app_server::code::Code;
+    use app_server::engine::{CONNECTED, CONNECTED_KEY, connected};
+    let data = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(app_server::secret());
+    fs::create_dir_all(&data).unwrap();
+    assert!(connected(&data).is_none(), "as it comes, nothing is connected");
+    fs::write(data.join(CONNECTED), "# yours\nurl = \"\"\n").unwrap();
+    assert!(connected(&data).is_none(), "an empty address is none");
+    fs::write(data.join(CONNECTED), "url = \"http://192.168.1.2:7700\"\n").unwrap();
+    assert_eq!(connected(&data).unwrap().unwrap_err().code, Code::AskedWrongly, "another machine is never reached");
+    fs::write(data.join(CONNECTED), "url = \"http://127.0.0.1:1/\"\n").unwrap();
+    assert_eq!(connected(&data).unwrap().unwrap_err().code, Code::KeyRefused, "no key kept, none is made by itself");
+    fs::write(data.join(CONNECTED_KEY), "key_granted\n").unwrap();
+    assert_eq!(connected(&data).unwrap().unwrap(), (1, "key_granted".to_string()));
+    // The one inside is not started where one of theirs is connected: its program is not even looked for.
+    let engine = Engine::new("/nowhere".into(), data.join("engine"), "shop", &[], Vec::new());
+    let refused = engine.up().unwrap_err();
+    assert_eq!(refused.code, Code::DoesNotAnswer, "{}", refused.says);
+    assert!(
+        refused.says.contains("The Mythwright you connected does not answer at http://127.0.0.1:1"),
+        "{}",
+        refused.says
+    );
+    assert!(!data.join("engine").exists());
+    assert_eq!(engine.command_word(), "mw");
+    let owner: Result<(), _> = engine.as_owner(1, |_| Ok(()));
+    assert_eq!(owner.unwrap_err().code, Code::OwnersToDo, "nothing is done there as its owner");
+    let _ = fs::remove_dir_all(&data);
 }
