@@ -8,6 +8,8 @@ The simplest one counts. After `q` there was nearly always a `u`. After `t`, oft
 
 - The grid: a row for each letter, and what followed it.
 
+**In practice.** A chat model writes its answer the same way: one piece at a time, each drawn from its guess at what comes next. Models that count, as this one does, were long used to judge which words a speech recogniser most likely heard.
+
 > **Try it.** Write `learn(text)`: a dictionary of dictionaries of counts. Then read what the model writes by itself.
 
 ```python start bigram.py
@@ -68,6 +70,8 @@ What comes after `e`? Hard to say. After `the`? Much easier: a space. The more t
 Look back over **n letters** instead of one, and the text gets better quickly. But with 27 signs there are 27ⁿ possible pasts. For n = 10 that is more than any library holds. Nearly every past is **new**, and counting has nothing to say.
 
 That wall is why language models do not count any more. They have to see that a new past is *like* an old one.
+
+**In practice.** How far back a model looks is its context window, and it is fixed. Longer conversations are cut or summed up to fit.
 
 > **Try it.** Write `learn(text, n)`, with the last n letters as the key. Compare what n = 1, 2 and 4 write.
 
@@ -130,6 +134,8 @@ At each place take the chance the model gave to what really came. The mean of `-
 - Always sure and right: 1.
 - A blind guess among 27 signs: 27.
 
+**In practice.** Perplexity on text held back from training is still a common way to compare language models. The loss inside it, the mean of `-log(chance)`, is just what training makes smaller.
+
 > **Try it.** Write `perplexity(chances)`, for the list of chances it gave to what came.
 
 ```python start surprise.py
@@ -168,6 +174,8 @@ Letters are small, and the model has to take many steps. Whole words are too man
 **Byte pair encoding** finds them. Begin with letters. Which two neighbours are most common? Make them one new piece. Again, and again.
 
 Soon `the`, `ing` and `tion` are one piece each, and a rare word is made of a few. These pieces are the **tokens** you hear of.
+
+**In practice.** Most large language models cut text this way, with byte pair encoding or a close relative. What they cost, and how much they can read, is counted in these tokens, not in words or letters.
 
 > **Try it.** Write `commonest(tokens)`, the pair that is there most often (the first one found, if several are), and `merge(tokens, pair)`.
 
@@ -236,6 +244,8 @@ To see that `cat` and `dog` are alike, give each word a place: a row of numbers,
 How near? Not by distance, but by **direction**: the dot product of the two, divided by how long each is. 1 is the same way, 0 has nothing to do with each other. This is cosine similarity.
 
 Directions can mean something. From `man` to `woman` is the same way as from `king` to `queen`.
+
+**In practice.** Search by meaning works this way: a question and every passage are made into embeddings, and the passages that point most the question's way come first. Cosine similarity is the usual measure there.
 
 > **Try it.** Write `alike(a, b)` and `nearest(place, leave_out)`, the word whose place is most alike. The numbers here are made up by hand.
 

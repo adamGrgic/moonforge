@@ -8,6 +8,8 @@ In **attention** each word asks a question, its **query**. Every word holds up a
 
 Then each word hands over its **value**, and the one who asked gets the mix, by those shares.
 
+**In practice.** Attention is the heart of the transformer, the design behind today's chat models. Every word looks at every word before it, so the work grows with the square of the length, and long texts are costly.
+
 > **Try it.** Write `attend(query, keys, values)`. Divide the fits by `√(length of a key)` before the softmax, so that they do not get too large.
 
 ```python start attend.py
@@ -62,6 +64,8 @@ So each place may look only at **itself and what came before**. Wherever it look
 
 This is worth much: one sentence of 1000 words gives 1000 exercises, all worked out side by side.
 
+**In practice.** Chat models are trained just so, with the triangle, on very large amounts of text. The same rule lets them write one token at a time, since no token needs what comes after it.
+
 > **Try it.** Write `masked(scores)`: the table of shares, with nothing looking ahead.
 
 ```python start mask.py
@@ -111,6 +115,8 @@ To attention, "dog bites man" and "man bites dog" are the same: a bag of words. 
 One way is beautiful. Think of clock hands. The word at place p turns its numbers, two at a time, by `p · speed`. Some pairs turn fast, others slowly.
 
 Now the dot product of two turned arrows depends only on **how far apart** they stand, since turning both by the same changes nothing. This is called rotary position embedding.
+
+**In practice.** Rotary position embedding is used in many open models today. Since only the distance between words counts, it is also where common tricks begin for stretching a model to texts longer than it was trained on.
 
 > **Try it.** Write `turn(v, place)`: the pair `(x, y)` at `i, i + 1` turns by `angle = place / 10000 ** (i / len(v))`.
 
@@ -168,6 +174,8 @@ Many heads cost no more than one: each works on fewer numbers.
 
 What each looks for, nobody says. People have looked, and found some that follow the word before, some that match brackets, and many that nobody understands.
 
+**In practice.** Transformer language models have many heads in each layer. Finding out what single heads do is part of interpretability: the work of learning how a model reaches its answers.
+
 > **Try it.** Write `split(rows, heads)`: for each head, its part of every row, and `join(parts)`, which undoes it.
 
 ```python start heads.py
@@ -212,6 +220,8 @@ Now put together what you know. A **block** of a transformer does two things:
 Both are residual: they only add. Stack a dozen or a hundred, and at the end turn the last word's numbers into a score for every token.
 
 There is no more to it. Where do the numbers lie? Mostly in the second step.
+
+**In practice.** The size quoted for a model, its parameters, is a count like this. It largely decides how much memory the model needs.
 
 > **Try it.** Write `count(width, blocks, tokens)`. Attention has 4 tables of width × width. Thinking has two: width × 4·width, and back. Each token has a row of width numbers. Leave out biases and norms.
 

@@ -12,6 +12,8 @@ A model of 7 thousand million numbers at 2 bytes takes 14 GB. A card with 12 GB 
 
 Leave room for what it works with: say a fifth more.
 
+**In practice.** This sum tells you which models can run on your own computer. Models squeezed to 4 bits are a common way to run large ones on one card.
+
 > **Try it.** Write `needs(billions, bits)` in GB, with the fifth, and `fits(billions, room)`: the most bits of 16, 8 and 4 that fit, or None.
 
 ```python start fit.py
@@ -52,6 +54,8 @@ A weight need not be exact. Find the largest in a row, and call it 127. Then eve
 Each is off by at most half a step. And the row has only to be near enough for its **sum** to come out well.
 
 One huge weight spoils it, since the steps get coarse for all the others. So it is done in small groups.
+
+**In practice.** Open models are often shared already squeezed, at 8 or 4 bits, so that they fit on smaller cards. Working in small groups, each with its own scale, is how the common formats keep the error small.
 
 > **Try it.** Write `squeeze(row, bits)`, giving the whole numbers and the scale, and `back`. With 4 bits the largest is 7.
 
@@ -116,6 +120,8 @@ Without it, writing n words takes about n²/2 steps. With it, n.
 
 It costs memory: for each word, two rows (key and value) of `width` numbers in every layer.
 
+**In practice.** Chat models keep such a cache while they write. With long texts, or many people at once, it can take more memory than the model.
+
 > **Try it.** Write `steps(n, kept)`, how many words are worked through to write n, and `room(words, layers, width)` in MB at 2 bytes a number.
 
 ```python start kept.py
@@ -159,6 +165,8 @@ How many words a second can a card write? Two things may hold it up:
 For one person at a time, each word needs the whole model carried once. A model of 8 GB on a card that carries 500 GB a second: **at most 62 words a second**, however many sums it could do.
 
 For many at once, the model is carried once for **all of them**. That is batching. Now the sums begin to count.
+
+**In practice.** Services batch many people on one card for just this reason. Alone, a card is held up by its memory, not its sums.
 
 > **Try it.** Write `speed(people)`, words a second for all together. A word takes `SUMS` for each person. The slower of the two decides.
 
@@ -205,6 +213,8 @@ Reading four words takes a large model hardly longer than one, since it is carri
 So let a **small** model guess four words ahead. The large one reads them all at once, and keeps those it would have written too, up to the first wrong one. That one it corrects. The text is just what the large one alone would have written. This is **speculative decoding**.
 
 If each guess is right with chance p, a round gives `1 + p + p² + p³ + p⁴` words on the whole.
+
+**In practice.** Many serving systems offer this, to write faster with no loss in quality. It pays most where the next words are easy to guess.
 
 > **Try it.** Write `accept(guessed, wanted)`, the words a round gives, and `gain(p, k)`. `wanted` has one more word than `guessed`.
 

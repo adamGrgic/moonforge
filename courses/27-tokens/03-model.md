@@ -615,6 +615,8 @@ Everything in this part bears on it. A word the tokenizer saw often is cheap. A 
 
 Which word of `The strawberry cost 2001 in Raspberry town` will take the most pieces? Decide, then run.
 
+**In practice.** A model reads only so many tokens. Costly words fill that room sooner.
+
 > **Try it.** Write `wordCosts(text)`, with the tokenizer given and nothing else.
 
 ```js start costs.js

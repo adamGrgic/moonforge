@@ -8,6 +8,8 @@ The model gives a chance to every token. Which one do you take? Always the likel
 
 **Top-k** strikes out all but the k likeliest. **Top-p** keeps the fewest that make up p of the chance together.
 
+**In practice.** Many chat services and model interfaces let you set the temperature and top-p yourself. A low temperature gives steadier answers, and a higher one more varied text.
+
 > **Try it.** Write `heated(scores, temperature)` and `top_p(chances, p)`, which sets the others to 0 and makes the rest add up to 1 again.
 
 ```python start bold.py
@@ -71,6 +73,8 @@ A model knows what was in its training, up to a day. It has not read your own pa
 So look first, and ask after. Cut your papers into pieces. Find the few that fit the question best, and put them in front of it. This is **retrieval**, or RAG.
 
 Here each piece is weighed by its words. A word that is in few pieces says much: its weight is `log(pieces / pieces that have it)`. `the` is everywhere, and weighs nothing.
+
+**In practice.** Assistants that answer from your own documents, or from a web search, mostly work this way. Weighing rare words more, as here, is an old idea of search engines, still used beside embeddings.
 
 > **Try it.** Write `score(question, piece)`: the sum of the weights of the words they share.
 
@@ -141,6 +145,8 @@ That is the whole secret. Three things matter:
 - There is a limit to the rounds.
 
 Here `model` is a stand-in that follows simple rules.
+
+**In practice.** Coding assistants that run commands and read files are loops like this one. The limit on rounds matters there: without it, an agent that keeps failing would go on spending tokens.
 
 > **Try it.** Write the loop. A line `USE tool words` calls a tool; anything else is the answer.
 
@@ -220,6 +226,8 @@ You want a large model to learn one new thing. Correcting all its weights takes 
 
 B begins as zeros, so at first nothing is changed. At the end the two can be multiplied out and added to W, and it costs nothing more to run.
 
+**In practice.** LoRA is a common way to teach an open model one task cheaply. One model can keep many such changes, swapped as needed.
+
 > **Try it.** Write `share(width, r)`, how many numbers are learned compared with W, and `merged(W, B, A)`.
 
 ```python start lora.py
@@ -255,6 +263,8 @@ def merged(W, B, A):
 "It seems better" is no measure. Write down questions with answers **before** you change anything, and count.
 
 And then: 43 of 50 is better than 40 of 50, isn't it? It may well be chance. Draw 50 answers out of your 50 at random, with some twice, and count again. Do that a thousand times. The middle 95 in a hundred of the counts show how far your number may swing. This is the **bootstrap**.
+
+**In practice.** Scores on shared test sets are often given to the decimal, yet a test of a few hundred questions can swing by several points by chance alone. Before you trust that a change helped, see whether the difference is larger than that swing.
 
 > **Try it.** Write `swing(right)`: the lowest and highest share of that middle part, for a list of 0 and 1.
 
