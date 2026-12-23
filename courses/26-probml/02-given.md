@@ -1,5 +1,6 @@
 workspace: probml | Probability for ML
 project: probml2 | 2 · A hat for each last word
+joins: prob | Probability and statistics
 
 # After the last word
 In a text, what comes next depends on what came last. In the text below, after `the` comes `cat` or `rat`, never `the`.

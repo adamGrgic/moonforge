@@ -1,5 +1,5 @@
 workspace: gpus | GPUs
-project: gpu7 | 7 · As far as it goes
+project: gpu7 | 8 · As far as it goes
 
 # Spots and stripes
 How does a leopard get its spots? Alan Turing asked that in 1952, and gave an answer in mathematics.

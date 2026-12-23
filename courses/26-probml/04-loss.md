@@ -1,5 +1,6 @@
 workspace: probml | Probability for ML
 project: probml4 | 4 · Surprise and loss
+joins: prob | Probability and statistics
 
 # How surprising was that?
 A model gave `sat` a chance of 0.2, and `sat` came. How surprised should the model be? More than if it had said 0.9.

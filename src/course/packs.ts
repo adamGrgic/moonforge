@@ -6,10 +6,19 @@ import type { ProgramLab, RecipeLab, ShaderLab } from '../labs.ts';
 import type { Language, Stand } from '../program.ts';
 import { endingOf, LANGUAGES, speak } from '../program.ts';
 
+/** The folder a lesson stands in within its part, where the part is a course of several parts joined as one: one of those parts. */
+export interface Group {
+  id: string;
+  name: string;
+}
+export type Taught = (ProgramLab | ShaderLab | RecipeLab) & { group?: Group };
 export interface Part {
   id: string;
   name: string;
-  lessons: (ProgramLab | ShaderLab | RecipeLab)[];
+  lessons: Taught[];
+  /** The parts it was made of, where it is a course joined to a project as one part (docs/decisions/0024): whoever was given those is
+   *  not given it again, and a part they have of one still finds its lessons. */
+  was?: string[];
 }
 export interface Pack {
   id: string;
@@ -35,7 +44,14 @@ export function packsOf(said: unknown): Pack[] {
           parts: pack.parts.filter((part) => id(part?.id) && words(part.name) && Array.isArray(part.lessons)).map((part) => ({
             id: part.id,
             name: part.name,
-            lessons: part.lessons.filter((one) => /^[a-z0-9-]{1,38}$/.test(one?.id) && words(one.title) && words(one.lesson) && words(one.start) && words(one.file) && (endingOf(one.file!) in LANGUAGES || endingOf(one.file!) in OWN)).map((one) => (endingOf(one.file!) in OWN ? { kind: OWN[endingOf(one.file!)]!, id: one.id, title: one.title, lesson: one.lesson, start: one.start, file: one.file! } : { ...(one as ProgramLab), kind: 'program' as const })),
+            lessons: part.lessons
+              .filter((one) => /^[a-z0-9-]{1,38}$/.test(one?.id) && words(one.title) && words(one.lesson) && words(one.start) && words(one.file) && (endingOf(one.file!) in LANGUAGES || endingOf(one.file!) in OWN))
+              .map((one): Taught => {
+                const { group, ...rest } = one;
+                const lab: Taught = endingOf(one.file!) in OWN ? { kind: OWN[endingOf(one.file!)]!, id: one.id, title: one.title, lesson: one.lesson, start: one.start, file: one.file! } : { ...(rest as ProgramLab), kind: 'program' as const };
+                return id(group?.id) && words(group.name) ? { ...lab, group: { id: group.id, name: group.name } } : lab;
+              }),
+            ...(Array.isArray(part.was) && part.was.length && part.was.every(id) ? { was: [...part.was] } : {}),
           })),
         }]
       : [],

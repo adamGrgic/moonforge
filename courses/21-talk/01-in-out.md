@@ -1,5 +1,6 @@
 workspace: talk | Talking to a model
 project: talk1 | 1 · What goes in and what comes out
+joins: ai | Building with AI
 
 # Reading a program
 Every lab of this course is a short program in JavaScript, the language a web page runs. You change a little of it and run it, and a check says whether it is right. It helps to have written a little code before. This lab shows how these programs read.

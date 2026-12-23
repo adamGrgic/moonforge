@@ -1,5 +1,6 @@
 workspace: cheap | Making models fast and cheap
 project: cheap3 | 3 · Teach it, or tell it
+joins: running | Running models
 
 # A long prompt is paid for each time
 A model knows nothing of your task until you tell it. What you send is the **prompt**: instructions, some worked **examples** of a question with its answer, and then the real question. Examples can help. A test says whether these do.

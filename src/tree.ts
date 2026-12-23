@@ -9,10 +9,11 @@ import type { Lesson } from './lessons.ts';
 import { isNotebook } from './notebook.ts';
 import { LABS } from './labs.ts';
 import { GPU_1, GPU_2 } from './course/gpu.ts';
-import type { Pack } from './course/packs.ts';
+import type { Group, Pack } from './course/packs.ts';
 import { endingOf, LANGUAGES } from './program.ts';
+import { titleOf } from './names.ts';
 import type { Differs, Ships, Taken as Took } from './updates.ts';
-import { differs, lessonOf, merge, piecesOf, readTaken, settle, TALK, tookOf, treeOf, upToDate } from './updates.ts';
+import { differs, laidOut, lessonOf, merge, readTaken, settle, TALK, tookOf, treeOf, upToDate } from './updates.ts';
 
 export type Kind = 'folder' | 'lesson' | Code | 'simulation' | 'artifact' | 'conversation';
 /** What is written and run. */
@@ -59,13 +60,29 @@ export const isCode = (one: Component | null | undefined): one is Component & { 
 
 /** What a project begins with: the labs for somebody learning, a part of a course by its id, or nothing but its conversation. */
 export type Begins = string;
-export const SETS: Record<Begins, readonly Lab[]> = { labs: LABS, gpu1: GPU_1, gpu2: GPU_2, empty: [] };
+/** The first lessons that draw a picture, as GPUs' first steps begin: numbered there by their place, with the ids they have. */
+export const PICTURES = 'pictures';
+const ASSEMBLY = LABS.filter((one) => one.kind === 'assembly');
+export const SETS: Record<Begins, readonly Lab[]> = {
+  labs: LABS,
+  gpu1: GPU_1,
+  gpu2: GPU_2,
+  empty: [],
+  ...Object.fromEntries(ASSEMBLY.map((one) => [one.id, [one]])),
+  [PICTURES]: LABS.filter((one) => one.kind === 'shader').map((one, at) => ({ ...one, title: `${at + 1} · ${titleOf(one.title)}` })),
+};
+/** What a part of Assembly begins with that is one of its first lessons, by the lab's id: the part is that lesson, with no folder. */
+const BARE: ReadonlySet<Begins> = new Set(ASSEMBLY.map((one) => one.id));
 let ALL: readonly Lab[] = Object.values(SETS).flat();
 /** Whether the courses that ship are known: where they could not be read, nothing is taken as no longer shipped. */
 let TAUGHT = false;
 /** Courses that came as data, before any project is opened: a part by the id of the project it is. `known` where they were read. */
 export function teach(packs: readonly Pack[], known = false): void {
-  for (const part of packs.flatMap((one) => one.parts)) SETS[part.id] ??= part.lessons;
+  for (const part of packs.flatMap((one) => one.parts)) {
+    SETS[part.id] ??= part.lessons;
+    // A course joined to a project as one part: each part it was made of is still found by its id, as it was, for whoever has it so.
+    for (const was of part.was ?? []) SETS[was] ??= part.lessons.filter((one) => (one.group?.id ?? part.was![0]) === was).map(({ group: _, ...one }) => one);
+  }
   ALL = Object.values(SETS).flat();
   TAUGHT ||= known;
 }
@@ -75,9 +92,14 @@ const ENDS: Partial<Record<Kind, string>> = { assembly: '.s', shader: '.glsl', r
 const ended = (kind: Kind, name: string): string => (name.toLowerCase().endsWith(ENDS[kind] ?? '') || (kind === 'program' && endingOf(name) in LANGUAGES) ? name : name + (ENDS[kind] ?? ''));
 
 /** The lessons of what a project begins with, as they ship now: what is merged with what a person made of them. */
-const shipsOf = (labs: readonly Lab[]): Ships[] => labs.map((lab) => ({ id: lab.id, kind: lab.kind, title: lab.title, file: ended(lab.kind, lab.file ?? lab.id), words: lab.lesson, code: lab.start }));
-/** A project as it begins: a folder for each lab, and its conversation. A lab's code has the lab's own id. */
-const begins = (of: Begins): Component[] => [...shipsOf(SETS[of] ?? []).flatMap(piecesOf), TALK];
+const shipsOf = (labs: readonly Lab[], bare = false): Ships[] =>
+  labs.map((lab) => {
+    const group = (lab as { group?: Group }).group;
+    return { id: lab.id, kind: lab.kind, title: lab.title, file: ended(lab.kind, lab.file ?? lab.id), words: lab.lesson, code: lab.start, ...(group ? { group } : {}), ...(bare ? { bare: true as const } : {}) };
+  });
+/** A project as it begins: a folder for each lab, each in the folder of its group where it has one, and its conversation. A lab's code has
+ *  the lab's own id. */
+const begins = (of: Begins): Component[] => [...laidOut(shipsOf(SETS[of] ?? [], BARE.has(of))), TALK];
 
 /** The tree as it was kept; null where none was, or none that can be read. */
 function stored(text: string | null): Component[] | null {
@@ -117,7 +139,7 @@ export class Tree {
   /** The lessons as they ship now; null where that is not known. */
   private ships(): Ships[] | null {
     const labs = SETS[this.of];
-    return labs ? shipsOf(labs) : TAUGHT && this.of !== 'empty' ? [] : null;
+    return labs ? shipsOf(labs, BARE.has(this.of)) : TAUGHT && this.of !== 'empty' ? [] : null;
   }
   /** What ships now, merged with what was taken and what the person has. The first time, what ships is what was taken. */
   private takeUp(): void {
@@ -287,8 +309,8 @@ export class Tree {
     const made = files.map((one) => this.add(one.kind, one.name ?? '', folder.id, { text: one.text }));
     return made[0] ?? lesson;
   }
-  /** What a lesson is called: its folder, or itself where it stands in none. */
-  titleOf = (lesson: Component): string => (isOwn(lesson) ? lesson.name : (this.get(lesson.in)?.name ?? lesson.name));
+  /** What a lesson is called: its folder, the lab it is where it is the part's own at its top, or itself where it stands in none. */
+  titleOf = (lesson: Component): string => (isOwn(lesson) ? lesson.name : (this.get(lesson.in)?.name ?? (lesson.in === null ? this.lab(lesson.lab)?.title : undefined) ?? lesson.name));
   /** Whether a lesson is a notebook: made as one, or with something in it that runs. */
   isBook = (one: Component): boolean => one.kind === 'lesson' && (one.book === true || isNotebook(this.words(one.id)));
 

@@ -1,5 +1,6 @@
 workspace: probml | Probability for ML
 project: probml1 | 1 · Drawing by chance
+joins: prob | Probability and statistics
 
 # Draw from a hat
 A model that writes does not know the next word. It gives every word a **chance**, or probability: a number from 0 to 1 that says how often it should come. The chances add up to 1.

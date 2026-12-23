@@ -1,5 +1,5 @@
 workspace: gpus | GPUs
-project: gpu6 | 6 · Light and depth
+project: gpu6 | 7 · Light and depth
 
 # Shadow
 Back to pictures, with what you have learned. At the end of part 2 a ray went out from your eye, and found a ball on a floor.

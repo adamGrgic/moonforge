@@ -1,5 +1,6 @@
 workspace: agents | Tools and agents
 project: agents2 | 2 · Designing a tool
+joins: ai | Building with AI
 
 # A name, and what it takes
 A model never sees the code of a tool. It reads three things you write: the tool's **name**, a sentence on what it **does**, and what it **takes**, its input. From these alone it picks a tool and fills in the input.

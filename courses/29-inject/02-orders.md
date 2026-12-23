@@ -1,5 +1,6 @@
 workspace: inject | Prompt injection and failure modes
 project: inject2 | 2 · Words that give orders
+joins: ai | Building with AI
 
 # Orders and data in one string
 All the text a model is given is its **prompt**. A program writes its orders there, and adds the **data**: here, what a person typed. The model sees one **string** of letters. Real chats mark who wrote each part, and the marks are text too: a model may still follow an order in the wrong part.

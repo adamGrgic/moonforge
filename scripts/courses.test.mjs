@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { GIVEN } from '../src/places.ts';
-import { namesWrong, partOf, partsIn, standsIn } from './courses.mjs';
+import { namesWrong, packed, partOf, partsIn, standsIn } from './courses.mjs';
 
 test('a course is read from its Markdown, and a lesson of it keeps the code that is only words', () => {
   const { workspace, part } = partOf('workspace: w | W\nproject: w1 | 1 · One\n\n# First\nWords.\n```python\nshown\n```\n> **Try it.** Do.\n```python start a_b.py\n# not a title\nx = 1\n```\n```python tests\ncheck("x", x, 2)\n```\n```done\nWell.\n```\n```python answer\nx = 2\n```\n', 'x.md');
@@ -86,4 +86,39 @@ test('a course that breaks the convention is named, each name with what is wrong
     'a3.md: "4 · Trees" is numbered 4 and stands 3rd',
   ]);
   assert.deepEqual(namesWrong([part('GPUs', 'gpu3', '3 · Computing', 'Kernels')], { w: ['1 · One', '2 · Two'] }), [], 'a course goes on from the parts the app gives it');
+});
+
+test('a course that joins a project is one part of it, after its own and those the app gives it, and its parts are folders in it', () => {
+  const lesson = (title, file) => `# ${title}\n> **Try it.** Do.\n\`\`\`python start ${file}.py\nx = 1\n\`\`\`\n`;
+  const part = (course, name, id, partName, joins, ...titles) => partOf(`workspace: ${course} | ${name}\nproject: ${id} | ${partName}\n${joins ? `joins: ${joins}\n` : ''}\n${titles.map((one, at) => lesson(one, `${id}${at}`)).join('')}`, `${id}.md`);
+  const packs = packed(
+    [
+      part('prob', 'Probability', 'prob1', '1 · Chance', null, 'Coins'),
+      part('info', 'Information theory', 'info1', '1 · Surprise', 'prob | Probability', 'Bits'),
+      part('ml', 'Probability for ML', 'ml1', '1 · Drawing', 'prob | Probability', 'Draw', 'Again'),
+      part('ml', 'Probability for ML', 'ml2', '2 · Given', 'prob | Probability', 'Hats'),
+      part('talk', 'Talking to a model', 'talk1', '1 · In and out', 'ai | Building with AI', 'Words'),
+      part('asm', 'Numbers on a machine', 'num1', '1 · Whole numbers', 'learning | Assembly', 'Bits that count'),
+    ],
+    { learning: ['1 · Add up with a loop', '2 · A list in memory'] },
+  );
+  assert.deepEqual(packs.map((one) => [one.id, one.name, one.parts.map((each) => [each.id, each.name, each.was])]), [
+    ['prob', 'Probability', [['prob1', '1 · Chance', undefined], ['info', '2 · Information theory', ['info1']], ['ml', '3 · Probability for ML', ['ml1', 'ml2']]]],
+    ['ai', 'Building with AI', [['talk', '1 · Talking to a model', ['talk1']]]],
+    ['learning', 'Assembly', [['asm', '3 · Numbers on a machine', ['num1']]]],
+  ]);
+  const [, info, ml] = packs[0].parts;
+  assert.deepEqual(info.lessons.map((one) => [one.id, one.title, one.group]), [['info1-info10', '1 · Bits', undefined]], 'a course of one part is one part holding its lessons');
+  assert.deepEqual(ml.lessons.map((one) => [one.id, one.group?.name]), [['ml1-ml10', '1 · Drawing'], ['ml1-ml11', '1 · Drawing'], ['ml2-ml20', '2 · Given']], 'one of several holds its parts as numbered folders, in their order, with the lessons’ ids as they were');
+  assert.equal(packsOf(packs)[0].parts[2].was.join(), 'ml1,ml2');
+  assert.equal(packsOf(packs)[0].parts[2].lessons[2].group.id, 'ml2');
+  assert.throws(() => packed([part('info', 'Information theory', 'info1', '1 · Surprise', 'prob | Probability', 'Bits'), part('prob', 'Probability', 'prob1', '1 · Chance', null, 'Coins')]), /Information theory joins Probability and comes before it/);
+  assert.throws(() => packed([part('prob', 'Probability', 'prob1', '1 · Chance', null, 'Coins'), part('info', 'Information theory', 'info1', '1 · Surprise', 'prob | Chance and more', 'Bits')]), /joins prob as "Chance and more", and it is called Probability/);
+  assert.throws(() => packed([part('ml', 'M', 'ml1', '1 · A', 'prob | P', 'A'), part('ml', 'M', 'ml2', '2 · B', 'nn | N', 'B')]), /do not all say the same "joins:"/);
+  assert.throws(() => partOf('workspace: w | W\nproject: w1 | 1 · One\nin: x | X\njoins: y | Y\n\n# First\n```python start a.py\nx\n```\n', 'x.md'), /both "in:" and "joins:"/);
+});
+
+test('the courses that ship come to fifteen projects of Learning, in their order', () => {
+  const packs = packed(partsIn([join(import.meta.dirname, '..', 'courses')]), GIVEN).filter((one) => !one.in);
+  assert.deepEqual(packs.map((one) => one.name), ['GPUs', 'Data structures and algorithms', 'System design', 'Machine learning', 'Neural networks', 'Language models', 'Reinforcement learning', 'LLVM', 'CUDA', 'Linear algebra', 'Probability and statistics', 'Calculus and optimisation', 'Assembly', 'Building with AI', 'Running models']);
 });

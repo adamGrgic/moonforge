@@ -1,5 +1,6 @@
 workspace: retrieval | Retrieval
 project: ret3 | 3 · Using it
+joins: ai | Building with AI
 
 # Put it in front of the model
 A **language model** is a program that writes an answer to the text it is given, its **prompt**. It can get a fact wrong, and it knows nothing of your handbook.

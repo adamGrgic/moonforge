@@ -1,5 +1,6 @@
 workspace: inject | Prompt injection and failure modes
 project: inject1 | 1 · When it makes things up
+joins: ai | Building with AI
 
 # A sure answer that is wrong
 A language **model** is a program that writes the words most likely to come next. Likely is not the same as true. Asked about something it never learned, it still writes an answer, and in the same sure voice. Such a made-up answer is called a **hallucination**.

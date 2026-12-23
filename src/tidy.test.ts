@@ -5,7 +5,9 @@ import type { Part } from './places.ts';
 import { Places, treeIn } from './places.ts';
 import { applyTidy, offerOnce, tidyNames, whyOf } from './tidy.ts';
 
-const store = (held = new Map<string, string>()): Kept => ({ read: (key) => held.get(key) ?? null, write: (key, value) => void held.set(key, value), lasting: true });
+/** An install from before Assembly's first lessons were parts of their own: its first part, First steps, holds them. */
+const earlier = () => new Map([['moonforge.workspaces', JSON.stringify({ at: 'home', all: [{ id: 'home', name: 'Learning', projects: [{ id: 'learning', name: 'Assembly', parts: [{ id: 'first', name: 'First steps' }], last: 'first' }], last: 'learning' }], came: ['apart', 'rfspace'] })]]);
+const store = (held: Map<string, string> = earlier()): Kept => ({ read: (key) => held.get(key) ?? null, write: (key, value) => void held.set(key, value), lasting: true });
 /** A stand-in of a tree an agent made before names were held to one convention: the names are those it gave. */
 const before = () => {
   const kept = store();
@@ -22,7 +24,7 @@ const before = () => {
 };
 
 test('a fresh install has nothing to tidy', () => {
-  const kept = store();
+  const kept = store(new Map());
   const places = new Places(kept);
   assert.deepEqual(tidyNames(places, (part) => treeIn(kept, part)), []);
   assert.equal(offerOnce(kept, []), false);

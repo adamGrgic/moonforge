@@ -1,5 +1,6 @@
 workspace: patterns | Parallel patterns
 project: pat1 | 1 · Three to begin with
+joins: gpus | GPUs
 
 # Map: each one alone
 A graphics card runs thousands of **threads** at once. That only helps when the work can be cut into pieces that do not wait for each other. A few ways of cutting come back in every parallel program. They are the **patterns** of this course.

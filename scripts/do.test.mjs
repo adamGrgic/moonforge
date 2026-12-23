@@ -9,7 +9,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Places, treeIn } from '../src/places.ts';
+import { GIVEN, Places, treeIn } from '../src/places.ts';
+import { packsOf } from '../src/course/packs.ts';
+import { packed, partsIn } from './courses.mjs';
 
 const HERE = fileURLToPath(new URL('..', import.meta.url));
 const SERVER = process.env.MOONFORGE_SERVER ?? join(HERE, 'server/target/release/moonforge-server');
@@ -19,7 +21,8 @@ const SERVER = process.env.MOONFORGE_SERVER ?? join(HERE, 'server/target/release
 function kept() {
   const held = new Map();
   const at = { read: (key) => held.get(key) ?? null, write: (key, value) => void held.set(key, value), lasting: true };
-  const places = new Places(at);
+  // A fresh install, given the courses that ship: they are not given again beside what is theirs.
+  const places = new Places(at, packsOf(packed(partsIn([join(HERE, 'courses')]), GIVEN)));
   const part = places.addPart('Practice', places.project.id, false);
   const tree = treeIn(at, part);
   const lesson = (title, into = null) => tree.addLesson({ title, text: `# ${title}\n\nWords.`, files: [{ kind: 'assembly', text: 'li t0, 1' }] }, undefined, into);
@@ -95,7 +98,9 @@ test('./moonforge do tidy renames through the running server, and a page that is
     const ran = await run('tidy');
     assert.equal(ran.status, 0, ran.err);
     assert.match(ran.out, /Practice › 4 · Beginner lessons: "08 · Build a running scoreboard \(revised\)" is "9 · Build a running scoreboard"/);
-    assert.match(ran.out, /11 names were renamed\.\n$/);
+    // Practice too, at the end of Assembly's parts, which ship numbered.
+    assert.match(ran.out, /^Learning › Assembly: "Practice" is "5 · Practice"/);
+    assert.match(ran.out, /12 names were renamed\.\n$/);
     const now = await fetch(`http://127.0.0.1:${port}/api/kept`, { headers: { cookie: open.cookie } }).then((one) => one.json());
     const tree = treeIn({ read: (key) => now[key] ?? null, write: () => {}, lasting: true }, part);
     const names = (from) => tree.children(from).map((one) => one.name);
@@ -113,7 +118,7 @@ test('./moonforge do tidy renames through the running server, and a page that is
     assert.match(again.out, /Every name here is written as Moonforge writes names already\./);
     const refused = await run('rename', 'id=nothing', 'name=X');
     assert.equal(refused.status, 1);
-    assert.match(refused.err, /^moonforge: There is nothing in First steps with the id nothing\.\n$/);
+    assert.match(refused.err, /^moonforge: There is nothing in 1 · Add up with a loop with the id nothing\.\n$/);
     open.stop();
   });
 });

@@ -1,5 +1,6 @@
 workspace: cheap | Making models fast and cheap
 project: cheap1 | 1 · Smaller numbers
+joins: running | Running models
 
 # Round to eight bits
 A model is a long list of numbers, its **weights**. You pay for the memory that holds them.

@@ -1,5 +1,6 @@
 workspace: tokens | Tokenizers
 project: tokens2 | 2 · A small encoder
+joins: lm | Language models
 
 # Learn the joins
 One join made the row shorter. Do it again, on the new row.

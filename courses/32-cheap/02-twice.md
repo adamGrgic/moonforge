@@ -1,5 +1,6 @@
 workspace: cheap | Making models fast and cheap
 project: cheap2 | 2 · Do not work twice
+joins: running | Running models
 
 # Count the work of one more word
 A model reads and writes **tokens**: whole words, or pieces of long ones.

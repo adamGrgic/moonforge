@@ -1,5 +1,6 @@
 workspace: talk | Talking to a model
 project: talk2 | 2 · How it chooses the next word
+joins: ai | Building with AI
 
 # A model small enough to read
 Given a text, a language model gives every token a **chance**, or **probability**: a number from 0 to 1 saying how likely it is to come next. All of them add up to 1. One token is taken and put at the end, and the model is asked again.

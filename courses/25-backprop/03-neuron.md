@@ -1,5 +1,6 @@
 workspace: backprop | Backpropagation from scratch
 project: backprop3 | 3 · Train a neuron with it
+joins: nn | Neural networks
 
 # A neuron made of values
 A **neuron** is a small sum with numbers of its own. It takes some numbers in, its **inputs**. It multiplies each by a **weight**, adds the products up, adds one more number, its **bias**, and bends what comes out. With two inputs: `bend(w1 * x1 + w2 * x2 + b)`.

@@ -1,5 +1,6 @@
 workspace: info | Information theory
 project: info1 | 1 · Surprise
+joins: prob | Probability and statistics
 
 # How surprising is it?
 I think of a number from 1 to 8, and you may ask questions that have yes or no for an answer. Halve what is left each time, and you need 3.

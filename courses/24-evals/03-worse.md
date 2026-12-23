@@ -1,5 +1,6 @@
 workspace: evals | Evaluating
 project: evals3 | 3 · A change for the worse
+joins: ai | Building with AI
 
 # Before and after
 You change the **prompt**: the words a model is given, the question and whatever stands before it. Its score goes from 8 of 12 to 9. Is it better?

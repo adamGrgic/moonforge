@@ -1,5 +1,6 @@
 workspace: tokens | Tokenizers
 project: tokens1 | 1 · Bytes first
+joins: lm | Language models
 
 # Text as bytes
 A language model is a program that writes text. It never sees a letter: text reaches it as numbers. This course builds what makes those numbers, a **tokenizer**. What it hands a model is part of why models stumble on spelling and sums.

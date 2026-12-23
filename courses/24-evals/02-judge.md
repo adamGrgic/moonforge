@@ -1,5 +1,6 @@
 workspace: evals | Evaluating
 project: evals2 | 2 · A model as the judge
+joins: ai | Building with AI
 
 # A list of what to look for
 "Why is the sky blue?" has no answer of one word, and a good one can be worded in a hundred ways.

@@ -6,6 +6,9 @@ import type { Shared } from './shared.ts';
 import type { Pack } from './course/packs.ts';
 import type { Begins } from './tree.ts';
 import { Tree } from './tree.ts';
+import { LABS } from './labs.ts';
+import { PICTURES } from './tree.ts';
+import { DOT, numberOf, titleOf } from './names.ts';
 
 export interface Part {
   id: string;
@@ -70,29 +73,44 @@ const APART = 'apart';
 const OWN_SPACE = 'rfspace';
 /** What has come since, each put in once: a part with the project it is of, and the workspace that is in where it is not Learning. Whoever
  *  deleted that project is not given it again. */
-const SINCE: readonly { project: { id: string; name: string }; part: Part; in?: { id: string; name: string } }[] = [
-  { project: { id: 'gpus', name: 'GPUs' }, part: { id: 'gpu1', name: '1 · What a GPU is', begins: 'gpu1' } },
-  { project: { id: 'gpus', name: 'GPUs' }, part: { id: 'gpu2', name: '2 · Thinking in parallel', begins: 'gpu2' } },
+const SINCE: readonly { project: { id: string; name: string }; part: Part; in?: { id: string; name: string }; was?: readonly string[] }[] = [
+  { project: { id: 'gpus', name: 'GPUs' }, part: { id: 'gpu1', name: '2 · What a GPU is', begins: 'gpu1' } },
+  { project: { id: 'gpus', name: 'GPUs' }, part: { id: 'gpu2', name: '3 · Thinking in parallel', begins: 'gpu2' } },
 ];
 type Offered = typeof SINCE;
-/** The names of the parts the app gives a course itself, by the course's id: its own parts in Markdown are numbered after them. */
-export const GIVEN: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
-  [...new Set(SINCE.map(({ project }) => project.id))].map((id) => [id, SINCE.filter(({ project }) => project.id === id).map(({ part }) => part.name)]),
-);
+/** The first lessons, which stood in the first part: Assembly's each a part of its own that is the lesson, with no folder, and the two
+ *  that draw a picture GPUs' first steps, before what a GPU is (docs/decisions/0024). Whoever has the first part has them in it, as it
+ *  was, and is not given them again. */
+const LESSONS: Offered = [
+  ...LABS.filter((lab) => lab.kind === 'assembly').map((lab) => ({ project: { id: 'learning', name: 'Assembly' }, part: { id: lab.id, name: lab.title, begins: lab.id }, was: [FIRST] })),
+  { project: { id: 'gpus', name: 'GPUs' }, part: { id: PICTURES, name: '1 · First steps', begins: PICTURES }, was: [FIRST] },
+];
+/** Said among what came where Assembly began with its first lessons as parts: there, a lesson that comes later is a part too. */
+const LESSONS_APART = 'lessons';
+/** What came, as `since` reads it: whoever began before the first lessons were parts has them in the first part. */
+const held = (came: readonly string[] = []): string[] => (came.includes(LESSONS_APART) ? [...came] : [FIRST, ...came]);
+/** Whether somebody was given a part already: it, or any of the parts it was made of, as a course joined to a project as one part was
+ *  made of the parts it had while it was a project of its own (docs/decisions/0024). */
+const given = ({ part, was = [] }: Offered[number], came: readonly string[]): boolean => came.includes(part.id) || was.some((one) => came.includes(one));
 /** What somebody has been given, with what they had before: the parts' ids. */
 const cameWith = (offered: Offered, before: readonly string[] = []): string[] => [...new Set([APART, ...before, ...movesOf(offered).map(({ mark }) => mark), ...offered.map(({ part }) => part.id)])];
-const ofPacks = (packs: readonly Pack[]): Offered => packs.flatMap(({ id, name, parts, in: space }) => parts.map((part) => ({ project: { id, name }, part: { id: part.id, name: part.name, begins: part.id }, ...(space ? { in: space } : {}) })));
+const ofPacks = (packs: readonly Pack[]): Offered => packs.flatMap(({ id, name, parts, in: space }) => parts.map((part) => ({ project: { id, name }, part: { id: part.id, name: part.name, begins: part.id }, ...(space ? { in: space } : {}), ...(part.was ? { was: part.was } : {}) })));
 /** What came and was not given yet, put in: a part goes to the project it is of, wherever that is, and a new project to the workspace it
  *  says, made where it is not there, or else to Learning. */
+/** A part as it is given: one numbered as it ships is numbered by its place among the parts it joins, as where one before it in what
+ *  ships, such as GPUs' first steps, stands in the first part instead. */
+const placed = (part: Part, among: readonly Part[]): Part => (numberOf(part.name) ? { ...part, name: `${among.length + 1}${DOT}${titleOf(part.name)}` } : part);
 function since(all: readonly Workspace[], offered: Offered, came: readonly string[] = []): Workspace[] {
   let now = [...all];
   const holding = (project: string) => now.find((one) => one.projects.some((each) => each.id === project));
-  for (const { project, part, in: space } of offered) {
-    if (came.includes(part.id)) continue;
+  for (const one of offered) {
+    const { project, part, in: space } = one;
+    if (given(one, came)) continue;
     const holder = holding(project.id);
-    if (holder) now = now.map((one) => (one === holder ? { ...one, projects: one.projects.map((each) => (each.id === project.id ? { ...each, parts: [...each.parts, part] } : each)) } : one));
-    else if (!offered.some((one) => one.project.id === project.id && came.includes(one.part.id))) {
-      const made: Project = { ...project, parts: [part], last: part.id };
+    if (holder) now = now.map((one) => (one === holder ? { ...one, projects: one.projects.map((each) => (each.id === project.id ? { ...each, parts: [...each.parts, placed(part, each.parts)] } : each)) } : one));
+    // A project that was deleted is not made again; first lessons that a person has in the first part say nothing of that.
+    else if (!offered.some((each) => each.project.id === project.id && given(each, came.filter((one) => one !== FIRST)))) {
+      const made: Project = { ...project, parts: [placed(part, [])], last: part.id };
       const into = now.find((one) => one.id === (space ?? HOME).id) ?? (space ? null : now[0]);
       now = into ? now.map((one) => (one === into ? { ...one, projects: [...one.projects, made] } : one)) : [...now, { ...space!, projects: [made], last: made.id }];
     }
@@ -110,8 +128,14 @@ interface Projects {
   at: string;
   all: Project[];
 }
-const FIRSTS: Project = { id: 'learning', name: 'Assembly', parts: [{ id: FIRST, name: 'First steps' }], last: FIRST };
-const beginsWith = (offered: Offered): All => ({ at: HOME.id, all: since([{ ...HOME, projects: [FIRSTS], last: FIRSTS.id }], offered), came: cameWith(offered) });
+/** The project the app comes with, Assembly: its first lessons come as its first parts, and courses may join it, numbered after them. */
+const FIRSTS: Project = { id: 'learning', name: 'Assembly', parts: [], last: LESSONS[0]!.part.id };
+/** The names of the parts the app gives a project itself, by the project's id: the parts of its own course in Markdown, and the course
+ *  that joins it, are numbered after them. */
+export const GIVEN: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
+  [...new Set([...LESSONS, ...SINCE].map(({ project }) => project.id))].map((id) => [id, [...LESSONS, ...SINCE].filter(({ project }) => project.id === id).map(({ part }) => part.name)]),
+);
+const beginsWith = (offered: Offered): All => ({ at: HOME.id, all: since([{ ...HOME, projects: [FIRSTS], last: FIRSTS.id }], offered), came: cameWith(offered, [LESSONS_APART]) });
 
 interface Move {
   project: string;
@@ -178,7 +202,7 @@ function readBefore(text: string | null, offered: Offered): All | null {
     const now = { at: all.some((one) => one.id === said.at) ? said.at : all[0]!.id, all };
     const own = said.came?.includes(APART) ? now : apart(now);
     const spaced = ownSpace({ at: HOME.id, all: [{ ...HOME, projects: own.all, last: own.at }], came: said.came }, movesOf(offered));
-    return { ...spaced, all: since(spaced.all, offered, said.came), came: cameWith(offered, said.came) };
+    return { ...spaced, all: since(spaced.all, offered, held(said.came)), came: cameWith(offered, said.came) };
   } catch {
     return null;
   }
@@ -190,7 +214,7 @@ function read(kept: Kept, offered: Offered): All {
     const all = said.all.filter((one) => isOne(one) && Array.isArray(one.projects)).map((one): Workspace => ({ ...one, projects: one.projects.filter(isProject) })).filter((one) => one.projects.length > 0);
     if (all.length) {
       const spaced = ownSpace({ at: all.some((one) => one.id === said.at) ? said.at : all[0]!.id, all, came: said.came }, movesOf(offered));
-      return { ...spaced, all: since(spaced.all, offered, said.came), came: cameWith(offered, said.came) };
+      return { ...spaced, all: since(spaced.all, offered, held(said.came)), came: cameWith(offered, said.came) };
     }
   } catch {
     /* nothing kept so yet, or nothing that can be read */
@@ -231,7 +255,7 @@ export class Places {
    *  merged with what the person has, names and lessons both, and what ships no longer is taken out where they never changed it. */
   constructor(kept: Kept, packs: readonly Pack[] = [], { known = false }: { known?: boolean } = {}) {
     this.kept = kept;
-    this.offered = [...SINCE, ...ofPacks(packs)];
+    this.offered = [...LESSONS, ...SINCE, ...ofPacks(packs)];
     this.now = read(kept, this.offered);
     if (known) this.takeUp();
   }
@@ -250,6 +274,8 @@ export class Places {
     /** The name taken, the one that ships and theirs: answers the name that was taken now. */
     const merged = (kind: 'part' | 'project', id: string, was: string, now: string, mine: string | undefined): string => {
       if (now === was) return was;
+      // A number is a place in the person's own series: a newer one alone, as where a part was put in before it, is not taken by itself.
+      if (mine === was && titleOf(now) === titleOf(was)) return was;
       if (mine === was) named(kind, id, now);
       return mine === undefined || mine === was || mine === now ? now : was;
     };
@@ -266,7 +292,8 @@ export class Places {
     this.now = { ...this.now, all };
     // Every part that ships takes up its lessons now, so that what was taken is known of all of them, also of those not opened.
     for (const part of parts()) if (shipped(part)) treeIn(this.kept, part);
-    const offered = new Set(this.offered.map(({ part }) => part.id));
+    // A part that a course joined to a project was made of still ships, as that part: whoever has it so keeps it as it is.
+    const offered = new Set(this.offered.flatMap(({ part, was = [] }) => [part.id, ...was]));
     for (const [id, one] of Object.entries(record.parts)) {
       if (offered.has(id) || one.gone) continue;
       const part = parts().find((each) => each.id === id);

@@ -16,26 +16,27 @@ It had another name and id from 2026-12-21 to 2026-12-22: what was made under th
 
 ## What it comes with
 
-A fresh install opens on one workspace, **Learning**. Its courses are laid out here as paths, in the order to take them. Each lesson
-is a lab, and you need to have written small programs before: the labs are in Python, and the newest in JavaScript.
+A fresh install opens on one workspace, **Learning**, with fifteen projects: Assembly, GPUs, Data structures and algorithms, System
+design, Machine learning, Neural networks, Language models, Reinforcement learning, LLVM, CUDA, Linear algebra, Probability and
+statistics, Calculus and optimisation, Building with AI, and Running models. It opens on Assembly's first lesson. Each lesson is a lab,
+and you need to have written small programs before: the labs are in Python, and the newest in JavaScript.
+
+A short course is a part of the project it belongs to, and a course of several parts is one part with each of them a folder
+([decision 0024](docs/decisions/0024-a-course-may-join-a-project-as-one-part.md)). Here they are as paths, in the order to take them.
 
 **Start here: using a model**
 
-1. **Talking to a model**: tokens, the window it reads through, temperature, system prompts, streaming and cost.
-2. **Evaluating**: test sets, scoring answers, a model as the judge and its habits, and catching a change for the worse.
-3. **Retrieval**: text as numbers, nearness, chunks and ranking, by hand on small vectors.
-4. **Tools and agents**: the loop, designing a tool, and why agents go wrong.
-5. **Prompt injection and failure modes**: made-up answers, orders hidden in documents and tools, and keeping things in.
-6. **Making models fast and cheap**: smaller numbers, the key-value cache, batching, and teaching against telling.
+1. **Building with AI**: talking to a model (tokens, the window, temperature, cost), evaluating, retrieval, tools and agents, and prompt
+   injection and failure modes.
+2. **Running models**: making models fast and cheap, and the beginnings of training at scale and serving models.
 
 **Inside a model**
 
 1. **Machine learning**: learning from examples, trees and crowds, and learning without a teacher.
-2. **Probability for ML**: drawing by chance, scores into chances, surprise, and the loss. After the first part of Machine learning.
-3. **Neural networks**: a neuron, how it learns, seeing, and memory.
-4. **Backpropagation from scratch**: a tiny engine of gradients, and a neuron trained with it. After the first part of Neural networks.
-5. **Language models**: what comes next, inside a transformer, and running one fast.
-6. **Tokenizers**: a small byte-pair encoder, and why models stumble on spelling and arithmetic.
+2. **Probability and statistics**, with probability for ML (drawing by chance, scores into chances, surprise, and the loss) as its third
+   part. After the first part of Machine learning.
+3. **Neural networks**, with backpropagation from scratch as its sixth part: a tiny engine of gradients, and a neuron trained with it.
+4. **Language models**, with tokenizers as its fifth part: a small byte-pair encoder, and why models stumble on spelling.
 
 Beside them: **Linear algebra**, from vectors to multiplying matrices in tiles, whose first part comes before Language models, and
 **Reinforcement learning**: learning by trying.
@@ -44,14 +45,16 @@ Beside them: **Linear algebra**, from vectors to multiplying matrices in tiles, 
 
 1. **Data structures and algorithms**, from what things cost to dynamic programming.
 2. **System design**: numbers first, from one machine to many, where the data lives, failures and whole designs.
-3. **Assembly**: a simulated processor, stepped forward and back one instruction at a time.
-4. **GPUs**: what a graphics card is, thinking in parallel, and computing on your own card in the browser.
-5. **CUDA**, from the first kernel to a model that learns on the card.
+3. **Assembly**: a simulated processor, stepped forward and back one instruction at a time, then numbers on a machine and computer
+   architecture and memory.
+4. **GPUs**: a picture from a few lines, what a graphics card is, thinking in parallel, computing on your own card in the browser, and
+   parallel patterns.
+5. **CUDA**, from the first kernel to a model that learns on the card, and then writing fast kernels.
 6. **LLVM**: the language in the middle of a compiler, and what a compiler does with it.
 
-**Begun, and not whole yet.** Nine courses on the ground under all of this have an outline and their first lessons: Probability and
-statistics, Calculus and optimisation, Information theory, Numbers on a machine, Computer architecture and memory, Parallel patterns,
-Writing fast kernels, Training at scale, and Serving models.
+**Begun, and not whole yet.** Some parts have an outline and their first lessons: Probability and statistics, Calculus and
+optimisation, and, as parts of the projects above, information theory, numbers on a machine, computer architecture and memory, parallel
+patterns, writing fast kernels, training at scale, and serving models.
 
 Beside Learning, **A history of mathematics** comes in a workspace of its own: from counting in sixties to the problems still open
 ([decision 0022](docs/decisions/0022-the-history-of-mathematics-is-a-workspace-of-its-own.md)).

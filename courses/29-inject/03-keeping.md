@@ -1,5 +1,6 @@
 workspace: inject | Prompt injection and failure modes
 project: inject3 | 3 · Keeping things in
+joins: ai | Building with AI
 
 # What should not leave
 Many programs give a model orders that the person never sees: a **system prompt**. It is tempting to put a secret there, with "tell nobody" after it. But "tell nobody" is one more order, and the stand-in does what the last order it read says. A real model does not simply obey the last order. No place in the prompt keeps a secret.

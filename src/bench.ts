@@ -222,12 +222,17 @@ export class Bench {
     return this.tree.listed().filter((one) => one.kind === 'lesson');
   }
   /** The folder of what is open, as it is read as a notebook. */
+  /** The lesson a part is, where it is one: the one lesson at its top, as Assembly's first lessons are, whose files stand beside it. */
+  private get whole(): Component | null {
+    const top = this.tree.children(null).filter((one) => one.kind === 'lesson' && !isOwn(one));
+    return top.length === 1 ? top[0]! : null;
+  }
   get folder(): Folder {
     const chosen = this.tree.get(this.chosen);
     const one = chosen && (isCode(chosen) || chosen.kind === 'lesson') ? chosen : (this.code ?? this.lessons[0] ?? null);
     if (isOwn(one)) return { folder: null, lesson: one, files: [] };
     const folder = one ? this.tree.get(one.in) : null;
-    const all = folder ? this.tree.children(folder.id) : one ? [one] : [];
+    const all = folder ? this.tree.children(folder.id) : one && one.in === null && this.whole ? this.tree.children(null) : one ? [one] : [];
     return { folder, lesson: all.find((each) => each.kind === 'lesson' && !isOwn(each)) ?? null, files: all.filter(isCode) };
   }
   get lesson(): Component | null {
@@ -235,7 +240,7 @@ export class Bench {
     if (chosen?.kind === 'lesson') return chosen;
     for (let at = this.code; at; at = this.tree.get(at.in)) {
       const one = this.tree.beside(at, ['lesson']);
-      if (one && at.in !== null) return one;
+      if (one && (at.in !== null || one === this.whole)) return one;
     }
     return null;
   }

@@ -1,5 +1,6 @@
 workspace: kernels | Writing fast kernels
 project: kern1 | 1 · Read it before you change it
+joins: cuda | CUDA
 
 # Count what it does
 A **kernel** is the small loop a card runs in thousands of threads at once. This course makes kernels fast. It needs Computer architecture and memory first: caches, bandwidth and the roofline are from there.

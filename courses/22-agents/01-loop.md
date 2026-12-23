@@ -1,5 +1,6 @@
 workspace: agents | Tools and agents
 project: agents1 | 1 · The loop
+joins: ai | Building with AI
 
 # The model asks, the program does
 A language **model** only writes text. It cannot look at a clock or open a file, and its sums are guesses.

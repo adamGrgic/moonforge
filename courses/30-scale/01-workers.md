@@ -1,5 +1,6 @@
 workspace: scale | Training at scale
 project: scale1 | 1 · Many workers, one model
+joins: running | Running models
 
 # Split the batch
 One step of training runs the model on a batch of examples and finds the **gradient**: the slope of the loss for each weight. Machine learning has it for a line, and you need that course first.

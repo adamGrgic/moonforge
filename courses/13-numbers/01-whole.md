@@ -1,5 +1,6 @@
 workspace: numbers | Numbers on a machine
 project: num1 | 1 · Whole numbers
+joins: learning | Assembly
 
 # Bits that count
 A machine keeps every number in **bits**: switches that are 0 or 1. Eight of them are a **byte**.

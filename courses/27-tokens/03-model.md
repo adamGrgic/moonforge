@@ -1,5 +1,6 @@
 workspace: tokens | Tokenizers
 project: tokens3 | 3 · What a model sees
+joins: lm | Language models
 
 # A word it cannot spell
 This part trains on new texts, so the numbers mean new things: piece 259 was `cat` in part 2, and here it is `berry`.

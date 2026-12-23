@@ -9,6 +9,10 @@
 //   workspace: dsa | Data structures and algorithms
 //   project: dsa1 | 1 · What things cost
 //   in: road | Road to a job                        the workspace it is in, where that is not the one --apart or Learning gives
+//   joins: prob | Probability and statistics        the project it is one part of, where it is not a project of its own: it is one
+//                                                   part there, named after the course and numbered after those before it, and its
+//                                                   own parts are numbered folders in it. A project no course of its own makes is
+//                                                   made of those that join it (docs/decisions/0024)
 //
 //   # The title of a lesson                     in words, with no number: it is numbered "1 · The title of a lesson" in its part
 //   Its words, at most 150, and last "> **Try it.**" with one thing to do.
@@ -39,7 +43,9 @@ export function partOf(text, named) {
   const [, project, projectName] = head('project');
   // The words `workspace` and `project` are from before there were three levels (docs/decisions/0012): they say a project and a part.
   const own = /^in:\s*(.+?)\s*\|\s*(.+)$/m.exec(text.split(/^# /m)[0]);
-  for (const id of [workspace, project, ...(own ? [own[1]] : [])]) if (!/^[a-z0-9]{1,24}$/.test(id)) wrong(`${id} is no id: small letters and digits`);
+  const joins = /^joins:\s*(.+?)\s*\|\s*(.+)$/m.exec(text.split(/^# /m)[0]);
+  for (const id of [workspace, project, ...(own ? [own[1]] : []), ...(joins ? [joins[1]] : [])]) if (!/^[a-z0-9]{1,24}$/.test(id)) wrong(`${id} is no id: small letters and digits`);
+  if (own && joins) wrong('says both "in:" and "joins:": a course that joins a project is in that project\'s workspace');
   const lessons = [];
   let now = null;
   let block = null;
@@ -76,7 +82,7 @@ export function partOf(text, named) {
     delete one.fixed;
     one.lesson = one.lesson.replace(/\n{3,}/g, '\n\n').trim();
   }
-  return { file: named, workspace: { id: workspace, name: workspaceName.trim() }, part: { id: project, name: projectName.trim(), lessons }, ...(own ? { in: { id: own[1], name: own[2].trim() } } : {}) };
+  return { file: named, workspace: { id: workspace, name: workspaceName.trim() }, part: { id: project, name: projectName.trim(), lessons }, ...(own ? { in: { id: own[1], name: own[2].trim() } } : {}), ...(joins ? { joins: { id: joins[1], name: joins[2].trim() } } : {}) };
 }
 
 /** Every name of these parts that breaks the convention, each said with the file it is in. A course's parts are numbered from 1, or from
@@ -85,8 +91,8 @@ export function namesWrong(parts, given = {}) {
   const wrong = [];
   const said = (file, name, says) => wrong.push(`${file}: "${name}" ${says}`);
   const seen = new Set();
-  for (const { file, workspace, part, in: space } of parts) {
-    for (const one of [workspace, ...(space ? [space] : [])]) {
+  for (const { file, workspace, part, in: space, joins } of parts) {
+    for (const one of [workspace, ...(space ? [space] : []), ...(joins ? [joins] : [])]) {
       if (seen.has(`${one.id}|${one.name}`)) continue;
       seen.add(`${one.id}|${one.name}`);
       for (const says of faultsOf(one.name)) said(file, one.name, says);
@@ -127,17 +133,42 @@ export function standsIn(folders) {
   return found;
 }
 
-function packed(parts) {
-  const all = new Map();
-  for (const { workspace, part, in: space } of parts) {
-    if (!all.has(workspace.id)) all.set(workspace.id, { ...workspace, ...(space ? { in: space } : {}), parts: [] });
-    if (all.get(workspace.id).in?.id !== space?.id) throw new Error(`the parts of ${workspace.name} do not all say the same "in:", the workspace it is in`);
-    all.get(workspace.id).parts.push({ ...part, lessons: part.lessons.map(({ id, title, lesson, file, start, tests, expect, done }) => ({ id, title, lesson, file, start, ...(tests ? { tests } : {}), ...(expect ? { expect } : {}), ...(done ? { done } : {}) })) });
+/** A lesson as the app is given it: no answer, and the folder it stands in where its part is one of several joined as one. */
+const handed = ({ id, title, lesson, file, start, tests, expect, done }, group) => ({ id, title, lesson, file, start, ...(tests ? { tests } : {}), ...(expect ? { expect } : {}), ...(done ? { done } : {}), ...(group ? { group } : {}) });
+
+/** The courses as the app is given them, each a project with its parts. A course that joins a project is one part of it, after the parts
+ *  before it there and those the app gives it itself (`gives`, by the project's id): named after the course, holding its lessons, and
+ *  where it has several parts each is a numbered folder of them. That part's id is the course's, and it says the ids of the parts it was
+ *  made of (`was`), so that whoever was given those is not given it again, and a part they have of one still finds its lessons. */
+export function packed(parts, gives = {}) {
+  const courses = new Map();
+  for (const { workspace, part, in: space, joins } of parts) {
+    if (!courses.has(workspace.id)) courses.set(workspace.id, { ...workspace, ...(space ? { in: space } : {}), ...(joins ? { joins } : {}), parts: [] });
+    const one = courses.get(workspace.id);
+    if (one.in?.id !== space?.id) throw new Error(`the parts of ${workspace.name} do not all say the same "in:", the workspace it is in`);
+    if (one.joins?.id !== joins?.id) throw new Error(`the parts of ${workspace.name} do not all say the same "joins:", the project it is a part of`);
+    one.parts.push(part);
   }
-  const ids = [...all.values()].flatMap((one) => one.parts).flatMap((one) => [one.id, ...one.lessons.map((each) => each.id)]);
+  const all = new Map();
+  for (const { joins, parts: own, ...course } of courses.values()) {
+    if (!joins) {
+      if (all.has(course.id)) throw new Error(`${all.get(course.id).joined} joins ${course.name} and comes before it: put its folder after that one's`);
+      all.set(course.id, { ...course, parts: own.map((part) => ({ ...part, lessons: part.lessons.map((one) => handed(one)) })) });
+      continue;
+    }
+    if (courses.has(joins.id) && courses.get(joins.id).joins) throw new Error(`${course.name} joins ${joins.name}, which joins another: a course joins a project that is one of its own`);
+    if (!all.has(joins.id)) all.set(joins.id, { ...joins, parts: [] });
+    const into = all.get(joins.id);
+    if (into.name !== joins.name) throw new Error(`${course.name} joins ${joins.id} as "${joins.name}", and it is called ${into.name}`);
+    into.joined ??= course.name;
+    const lessons = own.flatMap((part) => part.lessons.map((one) => handed(one, own.length > 1 ? { id: part.id, name: part.name } : undefined)));
+    into.parts.push({ id: course.id, name: `${(gives[joins.id]?.length ?? 0) + into.parts.length + 1} · ${course.name}`, was: own.map((part) => part.id), lessons });
+  }
+  const packs = [...all.values()].map(({ joined: _, ...one }) => one);
+  const ids = packs.flatMap((one) => one.parts).flatMap((one) => [one.id, ...one.lessons.map((each) => each.id)]);
   const twice = ids.find((one, at) => ids.indexOf(one) !== at);
   if (twice) throw new Error(`two lessons or parts are called ${twice}`);
-  return [...all.values()];
+  return packs;
 }
 
 const RUN = { py: ['main.py', null, ['python3', 'main.py']], js: ['main.js', null, ['node', 'main.js']], c: ['main.c', ['gcc', '-O2', '-o', 'main', 'main.c', '-lm'], ['./main']], cpp: ['main.cpp', ['g++', '-O2', '-o', 'main', 'main.cpp'], ['./main']], rs: ['main.rs', ['rustc', '-O', '-o', 'main', 'main.rs'], ['./main']], go: ['main.go', ['go', 'build', '-o', 'main', 'main.go'], ['./main']] };
@@ -181,7 +212,7 @@ async function check(parts, only) {
   const { GIVEN } = await import('../src/places.ts');
   stoodIn = more.stoodIn;
   for (const [ending, { language }] of Object.entries(stands)) if (language) more.speak(ending, language);
-  packed(parts);
+  packed(parts, GIVEN);
   const all = parts.flatMap(({ part }) => part.lessons).filter((one) => !only || one.id.includes(only));
   const wrong = only ? [] : namesWrong(parts, GIVEN);
   let [unrun, slowest, waiting] = [0, [0, ''], 0];
@@ -241,8 +272,9 @@ if (process.argv[1]?.endsWith('courses.mjs')) {
       return false;
     });
     const folders = [...here, ...apart];
+    const { GIVEN } = await import('../src/places.ts');
     mkdirSync(join(into, '..'), { recursive: true });
-    writeFileSync(into, JSON.stringify({ courses: packed(kept), stands: standsIn(folders) }));
+    writeFileSync(into, JSON.stringify({ courses: packed(kept, GIVEN), stands: standsIn(folders) }));
   } else if (way === 'check') {
     const at = rest.indexOf('--only');
     const folders = at < 0 ? rest : rest.slice(0, at);

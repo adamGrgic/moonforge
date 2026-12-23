@@ -215,3 +215,43 @@ test('a part no longer shipped goes where nothing of theirs is in it, and stays,
   new Places(unknown, course([['pe1', '1 · One'], ['pe2', '2 · Two']]), { known: true });
   assert.deepEqual(named(new Places(unknown, [], { known: false })), [['Course', '1 · One', '2 · Two']]);
 });
+
+/** Lessons that ship in a group: a folder of the part, as a course of several parts joined to a project as one stands in it. */
+const grouped = (group: string, name: string, ...labs: ProgramLab[]) => labs.map((one) => ({ ...one, group: { id: group, name } }));
+
+test('a part made of a course of several parts begins with each part a folder of its lessons, and is merged in them', () => {
+  const [A, B, C] = abc('g1');
+  ships('g1', ...grouped('g1x', '1 · One', A, B), ...grouped('g1y', '2 · Two', C));
+  const kept = store();
+  const first = new Tree(kept, 'g1', true);
+  assert.deepEqual(shape(first), [{ '1 · One': [{ '01 · A': ['Lesson', 'a.py'] }, { '02 · B': ['Lesson', 'b.py'] }] }, { '2 · Two': [{ '03 · C': ['Lesson', 'c.py'] }] }]);
+  first.move('f-g1-b', 'g-g1x', 0);
+  // Upstream: a lesson comes in each folder, a third part comes, and the second is renamed.
+  const D = lab('g1-d', '04 · D');
+  const E = lab('g1-e', '05 · E');
+  ships('g1', ...grouped('g1x', '1 · One', A, B, D), ...grouped('g1y', '2 · Two, renamed', C), ...grouped('g1z', '3 · Three', E));
+  const tree = new Tree(kept, 'g1', true);
+  assert.deepEqual(shape(tree), [
+    { '1 · One': [{ '02 · B': ['Lesson', 'b.py'] }, { '04 · D': ['Lesson', 'd.py'] }, { '01 · A': ['Lesson', 'a.py'] }] },
+    { '2 · Two, renamed': [{ '03 · C': ['Lesson', 'c.py'] }] },
+    { '3 · Three': [{ '05 · E': ['Lesson', 'e.py'] }] },
+  ]);
+  assert.deepEqual(tree.all.map((one) => tree.markOf(one)).filter(Boolean), ['new', 'new'], 'what came is new, and what they moved in its folder is no update');
+  assert.deepEqual(tree.update('g1-b'), []);
+  // A part no longer shipped goes, with its folder, where nothing of theirs is in it.
+  ships('g1', ...grouped('g1x', '1 · One', A, B, D), ...grouped('g1y', '2 · Two, renamed', C));
+  assert.deepEqual(shape(new Tree(kept, 'g1', true)).map((one) => Object.keys(one as object)[0]), ['1 · One', '2 · Two, renamed']);
+});
+
+test('a part that is one lesson has its words and its file at its top, with no folder, and keeps what the person wrote', () => {
+  const held = new Map<string, string>();
+  const kept = store(held);
+  const tree = new Tree(kept, 'loop', true);
+  assert.deepEqual(tree.children(null).map((one) => [one.kind, one.name]), [['lesson', 'Lesson'], ['assembly', 'loop.s'], ['conversation', 'Conversation']]);
+  assert.equal(tree.titleOf(tree.get('l-loop')!), '1 · Add up with a loop', 'its lesson is called as the lab is');
+  assert.deepEqual(Object.keys(JSON.parse(held.get('moonforge.taken')!).lessons), ['loop'], 'it ships, and is merged as any part that ships');
+  tree.write('loop', 'my code');
+  const again = new Tree(kept, 'loop', true);
+  assert.deepEqual([again.children(null).map((one) => one.name), again.words('loop')], [['Lesson', 'loop.s', 'Conversation'], 'my code']);
+  assert.deepEqual(again.all.map((one) => again.markOf(one)).filter(Boolean), []);
+});

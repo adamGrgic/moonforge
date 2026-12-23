@@ -1,5 +1,6 @@
 workspace: retrieval | Retrieval
 project: ret1 | 1 · Text as places
+joins: ai | Building with AI
 
 # A passage as a few numbers
 **Retrieval** is finding, among many passages, the one that answers a question.

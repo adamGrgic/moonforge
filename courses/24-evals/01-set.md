@@ -1,5 +1,6 @@
 workspace: evals | Evaluating
 project: evals1 | 1 · A test set
+joins: ai | Building with AI
 
 # Questions with known answers
 A language **model** is a program that answers questions in words. You change how you ask it, and its answers seem better. Seeming is no measure.

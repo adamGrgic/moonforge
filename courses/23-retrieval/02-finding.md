@@ -1,5 +1,6 @@
 workspace: retrieval | Retrieval
 project: ret2 | 2 · Finding it
+joins: ai | Building with AI
 
 # Cut into chunks
 A whole handbook has numbers too, and poor ones: the middle of everything it says. A question about the bus is not near it, though the answer is inside.

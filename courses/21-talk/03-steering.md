@@ -1,5 +1,6 @@
 workspace: talk | Talking to a model
 project: talk3 | 3 · Steering it
+joins: ai | Building with AI
 
 # A system prompt comes first
 A model is sent one text, its **prompt**, and writes on from its end. A chat is made into that text: a **system prompt** first, then each turn after its **role**, who speaks, then the place for its reply. Here a word and a colon mark a role. A real model's template has marks of its own.

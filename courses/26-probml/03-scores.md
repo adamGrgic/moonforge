@@ -1,5 +1,6 @@
 workspace: probml | Probability for ML
 project: probml3 | 3 · From scores to chances
+joins: prob | Probability and statistics
 
 # Softmax
 A model does not give chances. It gives each word a **score**: any number, below 0 as well. A higher score means a likelier word. Scores are also called logits.

@@ -25,3 +25,4 @@
 | [0021](0021-an-agent-changes-the-workspace-at-once-from-the-page-or-the-command-line.md) | An agent changes the workspace at once, from the page or the command line | accepted | 2026-12-22 |
 | [0022](0022-the-history-of-mathematics-is-a-workspace-of-its-own.md) | The history of mathematics is a workspace of its own | accepted | 2026-12-22 |
 | [0023](0023-it-carries-a-mythwright-of-its-own.md) | It carries a Mythwright of its own, and needs none installed | accepted | 2026-12-22 |
+| [0024](0024-a-course-may-join-a-project-as-one-part.md) | A course may join a project as one part, and the first lessons are parts of their own | proposed | 2026-12-23 |

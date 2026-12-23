@@ -3,20 +3,34 @@ import assert from 'node:assert/strict';
 import type { Kept } from '../../moonglass/src/core/kept.ts';
 import { Bench } from './bench.ts';
 import { LABS } from './labs.ts';
-import { keptIn, Places, treeIn } from './places.ts';
+import { GIVEN, keptIn, Places, treeIn } from './places.ts';
 import type { Pack } from './course/packs.ts';
 import { RECIPES } from './engine/tried.ts';
-import { partsIn } from '../scripts/courses.mjs';
+import { packed, partsIn } from '../scripts/courses.mjs';
+import { packsOf } from './course/packs.ts';
+import { titleOf } from './names.ts';
+import { teach } from './tree.ts';
 
-const store = (held = new Map<string, string>()): Kept => ({ read: (key) => held.get(key) ?? null, write: (key, value) => void held.set(key, value), lasting: true });
+/** An install from before Assembly's first lessons were parts of their own: its first part, First steps, holds them. */
+const earlier = () => new Map([['moonforge.workspaces', JSON.stringify({ at: 'home', all: [{ id: 'home', name: 'Learning', projects: [{ id: 'learning', name: 'Assembly', parts: [{ id: 'first', name: 'First steps' }], last: 'first' }], last: 'learning' }], came: ['apart', 'rfspace'] })]]);
+const store = (held: Map<string, string> = earlier()): Kept => ({ read: (key) => held.get(key) ?? null, write: (key, value) => void held.set(key, value), lasting: true });
 
 /** What somebody has beside the courses that come with the app, in every workspace. */
 const ours = (places: Places) => places.workspaces.flatMap((one) => one.projects).filter((one) => one.id !== 'gpus');
 
-test('there is a project and a part from the first', () => {
-  const places = new Places(store());
-  assert.deepEqual([places.project.name, places.part.name], ['Assembly', 'First steps']);
+test('there is a project and a part from the first: Assembly, whose first lessons are its first parts', () => {
+  const places = new Places(store(new Map()));
+  assert.deepEqual([places.project.name, places.part.name], ['Assembly', '1 · Add up with a loop']);
   assert.deepEqual([places.workspaces.map((one) => one.name), ours(places).map((one) => one.name)], [['Learning'], ['Assembly']]);
+  assert.deepEqual(places.project.parts.map((one) => [one.id, one.name]), [['loop', '1 · Add up with a loop'], ['list', '2 · A list in memory']]);
+  const gpus = places.projects.find((one) => one.id === 'gpus')!;
+  assert.deepEqual(gpus.parts.map((one) => one.name), ['1 · First steps', '2 · What a GPU is', '3 · Thinking in parallel'], 'the lessons that draw a picture are GPUs’ first steps');
+  assert.deepEqual(treeIn(store(new Map()), gpus.parts[0]!).children(null).map((one) => [one.name, one.lab]), [['1 · A picture from a few lines', 'dots'], ['2 · The moon on the water', 'moon'], ['Conversation', undefined]]);
+  const tree = treeIn(store(new Map()), places.part);
+  assert.deepEqual(tree.children(null).map((one) => [one.kind, one.name]), [['lesson', 'Lesson'], ['assembly', 'loop.s'], ['conversation', 'Conversation']], 'the part is the lesson, with no folder');
+  assert.equal(tree.labOf(tree.get('loop'))?.id, 'loop');
+  const before = new Places(store());
+  assert.deepEqual(before.project.parts.map((one) => one.id), ['first'], 'an install that has First steps keeps it, and is not given its lessons again');
 });
 
 test('a project is gone back to where it was left, also the next time', () => {
@@ -45,7 +59,7 @@ test('names are changed, and one that is taken beside it is refused', () => {
 });
 
 test('what is kept and cannot be read begins again, and a place that is not there is not gone to', () => {
-  for (const text of ['', '{', '{"at":"x","all":[]}', '{"at":"x","all":[{"id":"../x","name":"a","projects":[],"last":""}]}']) assert.equal(new Places(store(new Map([['moonforge.places', text]]))).part.name, 'First steps');
+  for (const text of ['', '{', '{"at":"x","all":[]}', '{"at":"x","all":[{"id":"../x","name":"a","projects":[],"last":""}]}']) assert.equal(new Places(store(new Map([['moonforge.places', text]]))).part.name, '1 · Add up with a loop');
   const places = new Places(store());
   places.go('nowhere');
   places.go('learning', 'nothing');
@@ -53,7 +67,7 @@ test('what is kept and cannot be read begins again, and a place that is not ther
 });
 
 test('each part has its own code and its own lab, and what was there before parts is in the first', () => {
-  const held = new Map([['moonforge.code.loop', 'li t0, 7']]);
+  const held = new Map([...earlier(), ['moonforge.code.loop', 'li t0, 7']]);
   const kept = store(held);
   const places = new Places(kept);
   const bench = new Bench(keptIn(kept, places.part.id));
@@ -256,10 +270,11 @@ const PACKS: Pack[] = [
 const shape = (places: Places) => places.workspaces.map((one) => [one.name, ...one.projects.map((each) => [each.name, ...each.parts.map((part) => part.id)])]);
 
 test('a first start opens on Learning, with every course of the app in it, and a package’s course in a workspace of its own', () => {
-  assert.deepEqual(shape(new Places(store(), PACKS.slice(0, 1))), [['Learning', ['Assembly', 'first'], ['GPUs', 'gpu1', 'gpu2'], ['Data Structures', 'dsa1']]]);
-  const places = new Places(store(), PACKS);
-  assert.deepEqual(shape(places), [['Learning', ['Assembly', 'first'], ['GPUs', 'gpu1', 'gpu2'], ['Data Structures', 'dsa1']], ['Road', ['Road', 'nv1', 'nv2']]]);
-  assert.deepEqual([places.workspace.name, places.project.name, places.part.name], ['Learning', 'Assembly', 'First steps']);
+  const assembly = ['Assembly', 'loop', 'list'];
+  assert.deepEqual(shape(new Places(store(new Map()), PACKS.slice(0, 1))), [['Learning', assembly, ['GPUs', 'pictures', 'gpu1', 'gpu2'], ['Data Structures', 'dsa1']]]);
+  const places = new Places(store(new Map()), PACKS);
+  assert.deepEqual(shape(places), [['Learning', assembly, ['GPUs', 'pictures', 'gpu1', 'gpu2'], ['Data Structures', 'dsa1']], ['Road', ['Road', 'nv1', 'nv2']]]);
+  assert.deepEqual([places.workspace.name, places.project.name, places.part.name], ['Learning', 'Assembly', '1 · Add up with a loop']);
 });
 
 test('whoever had rocketfactory in Learning, as the app came with it, has it in a workspace of its own, once, with all that was made in it', () => {
@@ -315,8 +330,8 @@ const HISTORY: Pack[] = (() => {
 })();
 
 test('the history of mathematics comes in a workspace of its own, and Learning without it', () => {
-  const places = new Places(store(), HISTORY);
-  assert.deepEqual(shape(places), [['Learning', ['Assembly', 'first'], ['GPUs', 'gpu1', 'gpu2']], ['A history of mathematics', ['A history of mathematics', 'hist1', 'hist2', 'hist3', 'hist4', 'hist5', 'hist6', 'hist7']]]);
+  const places = new Places(store(new Map()), HISTORY);
+  assert.deepEqual(shape(places), [['Learning', ['Assembly', 'loop', 'list'], ['GPUs', 'pictures', 'gpu1', 'gpu2']], ['A history of mathematics', ['A history of mathematics', 'hist1', 'hist2', 'hist3', 'hist4', 'hist5', 'hist6', 'hist7']]]);
   assert.equal(places.workspace.name, 'Learning', 'it opens on Learning');
 });
 
@@ -352,4 +367,88 @@ test('a project moved to another workspace takes all its parts, whoever was in i
   places.addProject('First project', { go: false });
   assert.match(String(places.moveProject(places.projects.at(-1)!.id, mine.id)), /^There is a project called First project in Mine already\. Rename one of the two first\./);
   assert.equal(places.moveProject('learning', 'home'), 'Assembly is in Learning already.');
+});
+
+/** The courses as they ship, packed as the app is given them, taught so that a part finds its lessons. */
+const SHIPS: Pack[] = (() => {
+  const packs = packsOf(packed(partsIn([new URL('../courses', import.meta.url).pathname]), GIVEN));
+  teach(packs);
+  return packs;
+})();
+const LEARNING = ['Assembly', 'GPUs', 'Data structures and algorithms', 'System design', 'Machine learning', 'Neural networks', 'Language models', 'Reinforcement learning', 'LLVM', 'CUDA', 'Linear algebra', 'Probability and statistics', 'Calculus and optimisation', 'Building with AI', 'Running models'];
+const named = (places: Places, id: string) => places.workspaces.flatMap((one) => one.projects).find((one) => one.id === id)!.parts.map((one) => one.name);
+
+test('a fresh install has the fifteen projects of Learning in their order, each course that joins another a part of it', () => {
+  const kept = store(new Map());
+  const places = new Places(kept, SHIPS, { known: true });
+  assert.deepEqual(places.workspaces.map((one) => one.name), ['Learning', 'A history of mathematics']);
+  assert.deepEqual(places.projects.map((one) => one.name), LEARNING);
+  assert.deepEqual(named(places, 'learning'), ['1 · Add up with a loop', '2 · A list in memory', '3 · Numbers on a machine', '4 · Computer architecture and memory']);
+  assert.deepEqual(named(places, 'gpus').slice(0, 3), ['1 · First steps', '2 · What a GPU is', '3 · Thinking in parallel']);
+  assert.equal(named(places, 'gpus').at(-1), '9 · Parallel patterns');
+  assert.deepEqual(named(places, 'prob'), ['1 · Chance in numbers', '2 · Information theory', '3 · Probability for ML']);
+  assert.deepEqual(named(places, 'ai'), ['1 · Talking to a model', '2 · Tools and agents', '3 · Retrieval', '4 · Evaluating', '5 · Prompt injection and failure modes']);
+  assert.deepEqual(named(places, 'running'), ['1 · Training at scale', '2 · Serving models', '3 · Making models fast and cheap']);
+  // A course of several parts is one part, whose old parts are numbered folders holding their lessons; one of one part holds its lessons.
+  const talk = treeIn(kept, places.partOf('talk')!);
+  assert.deepEqual(talk.children(null).map((one) => one.name), ['1 · What goes in and what comes out', '2 · How it chooses the next word', '3 · Steering it', 'Conversation']);
+  assert.ok(talk.children(talk.children(null)[0]!.id).every((one) => one.kind === 'folder' && one.lab?.startsWith('talk1-')));
+  const info = treeIn(kept, places.partOf('info')!);
+  assert.ok(info.children(null).filter((one) => one.kind === 'folder').every((one) => one.lab?.startsWith('info1-')));
+  const ids = places.workspaces.flatMap((one) => one.projects).flatMap((one) => one.parts).map((one) => one.id);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.deepEqual(new Places(kept, SHIPS, { known: true }).workspaces, places.workspaces, 'and the next start the same');
+});
+
+/** An install as it was before the courses were regrouped: each course a project of its own, every part of it given. */
+const flat = () => {
+  const old = SHIPS.filter((one) => !one.in).flatMap((pack) => pack.parts.flatMap((part) => (part.was ? part.was.map((was) => ({ project: part.id, name: titleOf(part.name), part: was })) : [{ project: pack.id, name: pack.name, part: part.id }])));
+  const projects = [...new Set(old.map((one) => one.project))].map((id) => ({ id, name: old.find((one) => one.project === id)!.name, parts: old.filter((one) => one.project === id).map((one) => ({ id: one.part, name: one.part, begins: one.part })), last: old.find((one) => one.project === id)!.part }));
+  const all = [{ id: 'home', name: 'Learning', projects: [{ id: 'learning', name: 'Assembly', parts: [{ id: 'first', name: 'First steps' }], last: 'first' }, { id: 'gpus', name: 'GPUs', parts: [{ id: 'gpu1', name: '1 · What a GPU is', begins: 'gpu1' }, { id: 'gpu2', name: '2 · Thinking in parallel', begins: 'gpu2' }], last: 'gpu1' }, ...projects.filter((one) => one.id !== 'gpus' && one.id !== 'learning')], last: 'learning' }];
+  const gpus = old.filter((one) => one.project === 'gpus').map((one) => ({ id: one.part, name: one.part, begins: one.part }));
+  all[0]!.projects[1]!.parts.push(...gpus);
+  return { at: 'home', all, came: ['apart', 'rfspace', 'gpu1', 'gpu2', ...old.map((one) => one.part)] };
+};
+
+test('an install with the courses as they were, each a project of its own, keeps them so: nothing is added, and each part still has its lessons', () => {
+  const was = flat();
+  const kept = store(new Map([['moonforge.workspaces', JSON.stringify(was)]]));
+  const places = new Places(kept, SHIPS, { known: true });
+  const parts = (all: readonly { projects: readonly { id: string; parts: readonly { id: string }[] }[] }[]) => all.flatMap((one) => one.projects.map((each) => [each.id, ...each.parts.map((part) => part.id)]));
+  assert.deepEqual(parts(places.workspaces.filter((one) => one.id === 'home')), parts(was.all), 'its person arranged it, and it is left as it is');
+  for (const id of ['num1', 'info1', 'talk2', 'cheap3']) {
+    const part = places.partOf(id)!;
+    assert.equal(places.markOf('part', id), null, `${id} still ships, as itself`);
+    assert.ok(treeIn(kept, part).all.some((one) => one.kind === 'folder' && one.lab?.startsWith(`${id}-`)), `${id} has its lessons`);
+  }
+  assert.deepEqual(parts(new Places(kept, SHIPS, { known: true }).workspaces.filter((one) => one.id === 'home')), parts(was.all), 'and so it stays');
+});
+
+test('an install regrouped by hand, the old projects deleted and new parts made, is given no second copy of any course', () => {
+  const was = flat();
+  const home = was.all[0]!;
+  // As the owner did it: a part of their own in the project each course joins, its lessons moved there, and the course's project deleted.
+  const own = (id: string, name: string) => ({ id, name, begins: 'empty' });
+  const into: Record<string, string> = { numbers: 'learning', arch: 'learning', patterns: 'gpus', kernels: 'cuda', info: 'prob', probml: 'prob', backprop: 'nn', tokens: 'lm' };
+  const projects = home.projects.filter((one) => !SHIPS.some((pack) => pack.parts.some((part) => part.was && part.id === one.id)));
+  for (const [course, target] of Object.entries(into)) projects.find((one) => one.id === target)!.parts.push(own(`m${course}`, course));
+  projects.push({ id: 'zovc4knft6', name: 'Building with AI', parts: ['talk', 'agents', 'retrieval', 'evals', 'inject'].map((one) => own(`m${one}`, one)), last: 'mtalk' });
+  projects.push({ id: 'tfvamimh12', name: 'Running models', parts: ['scale', 'serving', 'cheap'].map((one) => own(`m${one}`, one)), last: 'mscale' });
+  const regrouped = { ...was, all: [{ ...home, projects }] };
+  const kept = store(new Map([['moonforge.workspaces', JSON.stringify(regrouped)]]));
+  const before = JSON.stringify(regrouped.all);
+  const places = new Places(kept, SHIPS, { known: true });
+  assert.equal(JSON.stringify(places.workspaces.filter((one) => one.id === 'home')), before, 'nothing added, removed or moved');
+  assert.deepEqual(places.projects.map((one) => one.name), LEARNING, 'which is the fifteen, as they made them');
+});
+
+test('a part that ships renumbered, as GPUs’ parts are after its first steps, keeps the number it has where nothing else changed', () => {
+  const was = { at: 'home', all: [{ id: 'home', name: 'Learning', projects: [{ id: 'learning', name: 'Assembly', parts: [{ id: 'first', name: 'First steps' }], last: 'first' }, { id: 'gpus', name: 'GPUs', parts: [{ id: 'gpu1', name: '1 · What a GPU is', begins: 'gpu1' }, { id: 'gpu2', name: '2 · Thinking in parallel', begins: 'gpu2' }, { id: 'gpu3', name: '3 · Computing without pictures', begins: 'gpu3' }], last: 'gpu1' }], last: 'gpus' }], came: ['apart', 'rfspace', 'gpu1', 'gpu2', 'gpu3'] };
+  const shipped = { projects: { gpus: 'GPUs' }, parts: { gpu1: { name: '1 · What a GPU is' }, gpu2: { name: '2 · Thinking in parallel' }, gpu3: { name: '3 · Computing without pictures' } }, fresh: [] };
+  const kept = store(new Map([['moonforge.workspaces', JSON.stringify(was)], ['moonforge.shipped', JSON.stringify(shipped)]]));
+  const gpus = SHIPS.filter((one) => one.id === 'gpus').map((one) => ({ ...one, parts: one.parts.filter((part) => part.id === 'gpu3') }));
+  const places = new Places(kept, gpus, { known: true });
+  assert.deepEqual(named(places, 'gpus'), ['1 · What a GPU is', '2 · Thinking in parallel', '3 · Computing without pictures']);
+  assert.equal(places.markOf('part', 'gpu3'), null);
+  assert.equal(places.markOf('part', 'gpu1'), null);
 });

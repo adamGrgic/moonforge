@@ -1,5 +1,6 @@
 workspace: arch | Computer architecture and memory
 project: arch1 | 1 · Near and far
+joins: learning | Assembly
 
 # What a fetch costs
 A processor adds two numbers in one tick of its clock, a **cycle**: about a third of a thousand-millionth of a second. But first it has to **have** the numbers.

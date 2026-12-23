@@ -7,6 +7,11 @@
 
 import type { Code, Component } from './tree.ts';
 
+/** The folder a lesson ships in within its part, where the part is a course of several joined as one (docs/decisions/0024). */
+export interface Group {
+  id: string;
+  name: string;
+}
 /** A lesson as it ships. */
 export interface Ships {
   id: string;
@@ -15,6 +20,9 @@ export interface Ships {
   file: string;
   words: string;
   code: string;
+  group?: Group;
+  /** Where the part is this one lesson: its words and its file stand at the top of the part, in no folder of their own. */
+  bare?: true;
 }
 /** A lesson as a person last took it. One no longer shipped that they had changed is kept, `gone`. */
 export interface Took extends Omit<Ships, 'id'> {
@@ -47,6 +55,11 @@ export interface Merged {
 }
 
 const CODE = new Set<string>(['assembly', 'shader', 'recipe', 'program']);
+/** What was taken of a lesson, said to ship in a group now, or in none. */
+const grouped = (took: Took, group: Group | undefined): void => {
+  if (group) took.group = group;
+  else delete took.group;
+};
 const before = <T>(order: readonly T[], one: T, among: (each: T) => boolean): T | null => {
   for (let at = order.indexOf(one) - 1; at >= 0; at -= 1) if (among(order[at]!)) return order[at]!;
   return null;
@@ -85,15 +98,34 @@ export const tookOf = (ships: readonly Ships[]): Taken => ({
 
 /** A part's one conversation. */
 export const TALK: Component = { id: 'talk', kind: 'conversation', name: 'Conversation', in: null };
-/** The components a lesson begins as: its folder, its words, its file. */
-export const piecesOf = (one: Pick<Ships, 'id' | 'kind' | 'title' | 'file'>): Component[] => [
-  { id: `f-${one.id}`, kind: 'folder', name: one.title, in: null, lab: one.id },
-  { id: `l-${one.id}`, kind: 'lesson', name: 'Lesson', in: `f-${one.id}`, lab: one.id },
-  { id: one.id, kind: one.kind, name: one.file, in: `f-${one.id}`, lab: one.id },
-];
+/** The folder of a group, which holds the lessons that ship in it; null for the top of the part. */
+export const homeOf = (group: Group | undefined): string | null => (group ? `g-${group.id}` : null);
+const groupFolder = (group: Group): Component => ({ id: homeOf(group)!, kind: 'folder', name: group.name, in: null });
+/** The components a lesson begins as: its folder, in its group's where it has one, its words, its file. Where the part is the one
+ *  lesson, its words and its file stand at the top with no folder. */
+export const piecesOf = (one: Pick<Ships, 'id' | 'kind' | 'title' | 'file' | 'group' | 'bare'>): Component[] =>
+  one.bare
+    ? [
+        { id: `l-${one.id}`, kind: 'lesson', name: 'Lesson', in: null, lab: one.id },
+        { id: one.id, kind: one.kind, name: one.file, in: null, lab: one.id },
+      ]
+    : [
+        { id: `f-${one.id}`, kind: 'folder', name: one.title, in: homeOf(one.group), lab: one.id },
+        { id: `l-${one.id}`, kind: 'lesson', name: 'Lesson', in: `f-${one.id}`, lab: one.id },
+        { id: one.id, kind: one.kind, name: one.file, in: `f-${one.id}`, lab: one.id },
+      ];
 
+/** Lessons as they begin, in their order: each group's folder before the first lesson in it. */
+export function laidOut(all: readonly Pick<Ships, 'id' | 'kind' | 'title' | 'file' | 'group' | 'bare'>[]): Component[] {
+  const made = new Set<string>();
+  return all.flatMap((one) => {
+    const group = one.group && !made.has(one.group.id) ? [groupFolder(one.group)] : [];
+    if (one.group) made.add(one.group.id);
+    return [...group, ...piecesOf(one)];
+  });
+}
 /** The part as it was taken, where they never changed its tree. */
-export const treeOf = (taken: Taken): Component[] => [...taken.order.filter((id) => taken.lessons[id] && !taken.lessons[id]!.gone).flatMap((id) => piecesOf({ id, ...taken.lessons[id]! })), TALK];
+export const treeOf = (taken: Taken): Component[] => [...laidOut(taken.order.filter((id) => taken.lessons[id] && !taken.lessons[id]!.gone).map((id) => ({ id, ...taken.lessons[id]! }))), TALK];
 
 interface Pieces {
   folder?: Component;
@@ -142,18 +174,29 @@ class Look {
   get(id: string): Component | null {
     return this.tree.find((one) => one.id === id) ?? null;
   }
-  /** The shipped lessons whose folders stand at the top of the tree, in its order. */
+  /** Where a lesson's folder stands as it was taken, or as it ships where it was not: at the top, or in its group's folder. */
+  private home(id: string): string | null {
+    return homeOf((this.taken.lessons[id] ?? this.now.get(id))?.group);
+  }
+  /** Every component as it is listed, each folder's after it. */
+  private listed(from: string | null = null): Component[] {
+    return this.tree.filter((one) => one.in === from).flatMap((one) => [one, ...(one.kind === 'folder' ? this.listed(one.id) : [])]);
+  }
+  /** The shipped lessons whose folders stand where they were taken, at the top or in their group's folder, in the order they are listed. */
   private top(): string[] {
-    return this.tree.filter((one) => one.kind === 'folder' && one.in === null).flatMap((one) => [...this.pieces].filter(([, has]) => has.folder?.id === one.id).map(([id]) => id));
+    const folders = new Map([...this.pieces].map(([id, has]) => [has.folder?.id, id]));
+    return this.listed().flatMap((one) => (one.kind === 'folder' && folders.has(one.id) && one.in === this.home(folders.get(one.id)!) ? [folders.get(one.id)!] : []));
   }
   private kept = (id: string) => !!this.taken.lessons[id] && !this.taken.lessons[id]!.gone;
   /** The order they were taken in, of those still taken. */
   private was = (): string[] => this.taken.order.filter(this.kept);
   /** Whether a lesson moved from where it was taken: in the newer version, or in their tree (also where they put it in a folder). */
-  private movedUp = (id: string) => movedIn(this.was(), this.order).has(id);
+  private movedUp = (id: string) => movedIn(this.was(), this.order).has(id) || (!!this.taken.lessons[id] && this.now.has(id) && this.home(id) !== homeOf(this.now.get(id)!.group));
   private movedOwn(id: string): boolean {
     const folder = this.pieces.get(id)?.folder;
-    return !folder || folder.in !== null || movedIn(this.was(), this.top()).has(id);
+    // A lesson that is its part has no folder, and no place among others to be moved from.
+    if (!folder && (this.taken.lessons[id] ?? this.now.get(id))?.bare) return false;
+    return !folder || folder.in !== this.home(id) || movedIn(this.was(), this.top()).has(id);
   }
 
   /** Each field of a lesson that is in both versions and in their tree: as taken, as it ships now and as they have it. */
@@ -164,15 +207,19 @@ class Look {
     const top = this.top();
     const atTop = new Set(top);
     const folder = has.folder;
+    const home = this.home(id);
+    const shipsIn = homeOf(now.group);
     const theirs = before(this.order, id, () => true);
-    const mineAfter = folder && folder.in === null ? before(top, id, (one) => this.now.has(one)) : null;
+    const atHome = !!folder && folder.in === home;
+    const mineAfter = atHome ? before(top, id, (one) => this.now.has(one)) : null;
+    const where = (one: string | null) => (one === null ? 'At the top' : `In ${this.get(one)?.name ?? now.group?.name ?? 'a folder'}`);
     const place: Seen = {
       field: 'place',
       up: this.movedUp(id),
       own: !!folder && this.movedOwn(id),
-      same: !!folder && folder.in === null && mineAfter === before(this.order, id, (one) => atTop.has(one)),
-      mine: folder && folder.in !== null ? `In ${this.get(folder.in)?.name ?? 'a folder'}` : said(mineAfter),
-      theirs: said(theirs),
+      same: atHome && home === shipsIn && mineAfter === before(this.order, id, (one) => atTop.has(one)),
+      mine: folder && !atHome ? where(folder.in) : said(mineAfter),
+      theirs: home === shipsIn ? said(theirs) : `${where(shipsIn)}, ${said(theirs).toLowerCase()}`,
     };
     return [
       text('title', folder?.name ?? was.title),
@@ -220,21 +267,48 @@ class Look {
       if (one && this.layer.mine(one.id) !== null) writes.push([one.id, now[field]]);
     }
   }
-  /** Puts a lesson's folder where it ships: after the nearest one before it that stands at the top, else before the nearest after it. */
+  /** Puts a lesson's folder where it ships, at the top or in its group's folder: after the nearest one before it that stands there, else
+   *  before the nearest after it, else first in its group's folder or last at the top. */
   place(id: string): void {
     const folder = this.pieces.get(id)?.folder;
     if (!folder) return;
+    const group = this.now.get(id)?.group;
+    const home = homeOf(group);
+    if (group) this.grouped(group);
     const rest = this.tree.filter((one) => one.id !== folder.id);
     const at = (other: string) => {
       const one = this.pieces.get(other)?.folder;
-      return one && one.in === null ? rest.findIndex((each) => each.id === one.id) : -1;
+      return one && one.id !== folder.id && one.in === home ? rest.findIndex((each) => each.id === one.id) : -1;
     };
     const after = this.order.slice(0, this.order.indexOf(id)).reverse().map(at).find((one) => one >= 0);
     const next = this.order.slice(this.order.indexOf(id) + 1).map(at).find((one) => one >= 0);
     const talk = rest.findIndex((one) => one.kind === 'conversation' && one.in === null);
-    const index = after !== undefined ? after + 1 : next !== undefined ? next : talk >= 0 ? talk : rest.length;
-    this.tree = [...rest.slice(0, index), { ...folder, in: null }, ...rest.slice(index)];
-    this.pieces.set(id, { ...this.pieces.get(id), folder: { ...folder, in: null } });
+    const first = home === null ? (talk >= 0 ? talk : rest.length) : rest.findIndex((one) => one.id === home) + 1;
+    const index = after !== undefined ? after + 1 : next !== undefined ? next : first;
+    this.tree = [...rest.slice(0, index), { ...folder, in: home }, ...rest.slice(index)];
+    this.pieces.set(id, { ...this.pieces.get(id), folder: { ...folder, in: home } });
+  }
+  /** A group's folder, made where it is not there: at the top, after the folder of the group before it, else before the one after it. */
+  private grouped(group: Group): void {
+    if (this.get(homeOf(group)!)) return;
+    const groups = [...new Set(this.order.flatMap((one) => (this.now.get(one)!.group ? [this.now.get(one)!.group!.id] : [])))];
+    const at = (other: string) => this.tree.findIndex((one) => one.id === `g-${other}` && one.in === null);
+    const before = groups.slice(0, groups.indexOf(group.id)).reverse().map(at).find((one) => one >= 0);
+    const after = groups.slice(groups.indexOf(group.id) + 1).map(at).find((one) => one >= 0);
+    const talk = this.tree.findIndex((one) => one.kind === 'conversation' && one.in === null);
+    const index = before !== undefined ? before + 1 : after !== undefined ? after : talk >= 0 ? talk : this.tree.length;
+    this.tree = [...this.tree.slice(0, index), groupFolder(group), ...this.tree.slice(index)];
+  }
+  /** The folders of the groups as they ship now: one they never renamed takes its new name, and one that ships no longer goes where
+   *  nothing is left in it. */
+  private regroup(): void {
+    const name = (all: Iterable<{ group?: Group }>) => new Map([...all].flatMap((one) => (one.group ? [[homeOf(one.group)!, one.group.name] as const] : [])));
+    const [was, now] = [name(Object.values(this.taken.lessons)), name(this.now.values())];
+    this.tree = this.tree.flatMap((one) => {
+      if (one.kind !== 'folder' || one.in !== null || !was.has(one.id)) return [one];
+      if (now.has(one.id)) return [one.name === was.get(one.id) ? { ...one, name: now.get(one.id)! } : one];
+      return this.tree.some((each) => each.in === one.id) ? [one] : [];
+    });
   }
 
   /** The newer version, merged with what they have. */
@@ -277,6 +351,8 @@ class Look {
         next[seen.field] = this.now.get(id)![seen.field];
         if (seen.field === 'file') next.kind = this.now.get(id)!.kind;
       }
+      // The group it ships in is taken with its place, unless both moved it and it waits to be settled.
+      if (!held.includes(id)) grouped(next, this.now.get(id)!.group);
       lessons[id] = next;
     }
     for (const [id, was] of Object.entries(this.taken.lessons)) {
@@ -298,6 +374,7 @@ class Look {
       lessons[id] = { ...was, gone: true };
     }
     for (const id of this.order) if (placed.has(id)) this.place(id);
+    this.regroup();
     const order = held.reduce((all, id) => putAfter(all, id, this.taken.order), [...this.order]);
     return { tree: this.tree, taken: { order, lessons, fresh: [...fresh].filter((one) => lessons[one]) }, writes };
   }
@@ -310,7 +387,7 @@ class Look {
       { own: (has.code?.name ?? was.file) !== was.file },
       { own: !!has.lesson && (this.layer.mine(has.lesson.id) ?? was.words) !== was.words },
       { own: !!has.code && (this.layer.mine(has.code.id) ?? was.code) !== was.code },
-      { own: this.movedOwn(id) || (!!has.code && has.code.in !== folder?.id) },
+      { own: this.movedOwn(id) || (!!has.code && has.code.in !== (folder?.id ?? (was.bare ? null : undefined))) },
     ];
   }
 
@@ -327,7 +404,7 @@ class Look {
     let { order } = this.taken;
     for (const { field } of this.differs(id)) {
       if (take) this.apply(id, field, writes);
-      if (field === 'place') order = putAfter(order, id, this.order);
+      if (field === 'place') (order = putAfter(order, id, this.order)), grouped(took, this.now.get(id)!.group);
       else took[field] = this.now.get(id)![field];
       if (field === 'file') took.kind = this.now.get(id)!.kind;
     }
@@ -354,7 +431,7 @@ export const upToDate = (taken: Taken, ships: readonly Ships[]): boolean =>
   taken.order.length === ships.length &&
   ships.every((one, at) => {
     const was = taken.lessons[one.id];
-    return taken.order[at] === one.id && !!was && !was.gone && was.kind === one.kind && was.title === one.title && was.file === one.file && was.words === one.words && was.code === one.code;
+    return taken.order[at] === one.id && !!was && !was.gone && was.kind === one.kind && was.title === one.title && was.file === one.file && was.words === one.words && was.code === one.code && was.group?.id === one.group?.id && was.group?.name === one.group?.name && was.bare === one.bare;
   });
 
 /** What was taken, as it was kept; null where nothing was, or nothing that can be read. */
@@ -363,7 +440,8 @@ export function readTaken(text: string | null): Taken | null {
     const said = JSON.parse(text ?? '') as Taken;
     if (!Array.isArray(said.order) || typeof said.lessons !== 'object' || said.lessons === null) return null;
     const good = (one: Took) => typeof one?.title === 'string' && typeof one.file === 'string' && typeof one.words === 'string' && typeof one.code === 'string' && CODE.has(one.kind);
-    const lessons = Object.fromEntries(Object.entries(said.lessons).filter(([, one]) => good(one)));
+    const grouped = (one: Took): Took => (one.group === undefined || (typeof one.group?.id === 'string' && typeof one.group.name === 'string') ? one : (({ group: _, ...rest }) => rest)(one));
+    const lessons = Object.fromEntries(Object.entries(said.lessons).filter(([, one]) => good(one)).map(([id, one]) => [id, grouped(one)]));
     return { order: said.order.filter((one) => typeof one === 'string' && lessons[one]), lessons, fresh: Array.isArray(said.fresh) ? said.fresh.filter((one) => typeof one === 'string') : [] };
   } catch {
     return null;

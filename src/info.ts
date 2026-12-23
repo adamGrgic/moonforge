@@ -37,8 +37,9 @@ export const info: TemplateInfo = {
   ] as TemplateInfo['panels'],
   chrome: { bar: true },
   defaults: { title: 'Moonforge', label: '', viewport: 'beside', tier: 'full', density: 'comfortable' },
-  // The lesson with the projects behind it, over the registers, and the code with all the rest of the window.
-  dock: () => dock(split('whole', 'row', LEFT, left(), code())),
+  // The lesson with the projects behind it, over the registers, and the code with all the rest of the window: the first lesson's,
+  // which is assembly. What a shader needs opens with a shader.
+  dock: () => dock(split('whole', 'row', LEFT, left(), code(['assembly']))),
 };
 
 /** Where every panel stands once it is open, those that are closed to begin with in a column of their own on the right. Beside a recipe

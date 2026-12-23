@@ -1,5 +1,5 @@
 workspace: gpus | GPUs
-project: gpu5 | 5 · What your card is really like
+project: gpu5 | 6 · What your card is really like
 
 # Marching in step
 Now you measure **your own card**. Run each of these a few times: the first is often slow, since the card has to wake up.

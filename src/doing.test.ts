@@ -6,14 +6,16 @@ import type { Part } from './places.ts';
 import { Places, treeIn } from './places.ts';
 import { applyTidy, tidyNames } from './tidy.ts';
 
-const store = (held = new Map<string, string>()): Kept => ({ read: (key) => held.get(key) ?? null, write: (key, value) => void held.set(key, value), lasting: true });
+/** An install from before Assembly's first lessons were parts of their own: its first part, First steps, holds them. */
+const earlier = () => new Map([['moonforge.workspaces', JSON.stringify({ at: 'home', all: [{ id: 'home', name: 'Learning', projects: [{ id: 'learning', name: 'Assembly', parts: [{ id: 'first', name: 'First steps' }], last: 'first' }], last: 'learning' }], came: ['apart', 'rfspace'] })]]);
+const store = (held: Map<string, string> = earlier()): Kept => ({ read: (key) => held.get(key) ?? null, write: (key, value) => void held.set(key, value), lasting: true });
 /** The lessons of the folder an agent made before names were held to one convention, as they stood in a person's tree. */
 const BEGINNER = ['00 · Why assembly exists', '01 · Follow a number (revised)', '02 · Choose a path (revised)', '03 · Build a loop (revised)', '04 · Walk through memory (revised)', '05 · Count empty slots (revised)', '06 · Read individual bits (revised)', '07 · Traverse a grid (revised)', '08 · Build a running scoreboard (revised)'];
 
 /** What is kept by a person whose part has three lessons at its top, its conversation, and a folder of nine more lessons, each a folder
  *  with a Lesson and a program.s. */
 function kept(): { read: Record<string, string>; part: Part } {
-  const held = new Map<string, string>();
+  const held = earlier();
   const at = store(held);
   const places = new Places(at);
   const part = places.addPart('Practice', places.project.id, false);

@@ -53,3 +53,14 @@ test('every panel closed, one opened again is seen', () => {
   for (const id of all) now = close(now, id);
   for (const id of all) assert.ok(views(reopened(now, id).root).includes(id));
 });
+
+test('a fresh start opens what the first lesson needs, its lesson, its code and its registers, and no shader and no picture', async () => {
+  assert.deepEqual([...first].sort(), ['assembly', 'lesson', 'projects', 'registers']);
+  // What it opens on: Assembly's first lesson, a part with nothing in it that draws.
+  const { Places, treeIn } = await import('./places.ts');
+  const held = new Map<string, string>();
+  const kept = { read: (key: string) => held.get(key) ?? null, write: (key: string, value: string) => void held.set(key, value), lasting: true };
+  const places = new Places(kept);
+  assert.deepEqual([places.project.name, places.part.name], ['Assembly', '1 · Add up with a loop']);
+  assert.deepEqual(treeIn(kept, places.part).all.map((one) => one.kind).sort(), ['assembly', 'conversation', 'lesson']);
+});

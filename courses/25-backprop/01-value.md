@@ -1,5 +1,6 @@
 workspace: backprop | Backpropagation from scratch
 project: backprop1 | 1 · A value that remembers
+joins: nn | Neural networks
 
 # A number and where it came from
 In Machine learning you fitted a line to eight flats, `price = 2.976 · size + 0.268`. For that you worked out on paper how the error changes with each of its two numbers. A model with a million numbers needs a million of those.

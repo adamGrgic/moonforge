@@ -1,5 +1,6 @@
 workspace: backprop | Backpropagation from scratch
 project: backprop2 | 2 · The engine
+joins: nn | Neural networks
 
 # The order matters
 Last time `back` was called by hand, the last value first. Call it the other way round and the numbers get nothing: a value would hand back a grad it has not been given yet.

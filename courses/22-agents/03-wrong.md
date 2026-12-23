@@ -1,5 +1,6 @@
 workspace: agents | Tools and agents
 project: agents3 | 3 · Why agents go wrong
+joins: ai | Building with AI
 
 # It calls what is not there
 A model writes what is likely, and a likely name is not always a real one. It may ask for `add`, a tool it met somewhere else, where yours is called `calculator`.

@@ -1,5 +1,5 @@
 workspace: gpus | GPUs
-project: gpu3 | 3 · Computing without pictures
+project: gpu3 | 4 · Computing without pictures
 
 # No picture at all
 A graphics card need not make pictures. Give it a list of numbers, and take another one back.

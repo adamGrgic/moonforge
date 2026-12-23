@@ -1,5 +1,6 @@
 workspace: serving | Serving models
 project: serve1 | 1 · One request, then many
+joins: running | Running models
 
 # Two clocks
 A language model answers in two stages. It **reads** the whole prompt in one pass. Then it **writes** the answer one token at a time, each a pass of its own. Language models shows why, and this course needs it first.
