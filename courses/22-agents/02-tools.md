@@ -4,11 +4,11 @@ project: agents2 | 2 · Designing a tool
 # A name, and what it takes
 A model never sees the code of a tool. It reads three things you write: the tool's **name**, a sentence on what it **does**, and what it **takes**, its input. From these alone it picks a tool and fills in the input.
 
-The stand-in picks the tool whose three texts share the most words with the question. Small words such as `the` do not count. Then it reads `takes`. It knows how to find a `city`, a `sum` or a `thing` in a question. For any other name it has to guess, and sends the whole question.
+A real model reads their meaning. The stand-in only counts the words they share with the question, and whole words at that: `multiplies` is not `times`. Then it reads `takes`. It knows how to find a `city`, a `sum` or a `thing` in a question. For any other name it sends the whole question.
 
 Below are three tools, and two questions for each. How many of the six will be answered? Decide, then run.
 
-> **Try it.** Give `tool2` and `tool3` a name, a `does` and a `takes` that say what they are, until all six questions are answered.
+> **Try it.** Give `tool2` and `tool3` a name, a sentence for `does` and a `takes` that say what they are, until all six questions are answered.
 
 ```javascript start name.js
 const WEATHER = { Oslo: 'snow', Lima: 'sun' };
@@ -18,8 +18,8 @@ const TOOLS = [
   {
     name: 'weather',
     does: 'says whether a city has sun, rain or snow',
-    takes: 'city',
-    run: (city) => (city in WEATHER ? WEATHER[city] : 'error: no city ' + city),
+    takes: 'a city, as Oslo',
+    run: (city) => (Object.hasOwn(WEATHER, city) ? WEATHER[city] : 'error: no city ' + city),
   },
   {
     name: 'tool2',
@@ -38,7 +38,7 @@ const TOOLS = [
     does: 'gets data',
     takes: 'x',
     // 'pencils' gives 40: how many the shop has.
-    run: (thing) => (thing in STOCK ? STOCK[thing] : 'error: nothing called ' + thing),
+    run: (thing) => (Object.hasOwn(STOCK, thing) ? STOCK[thing] : 'error: no ' + thing),
   },
 ];
 
@@ -74,7 +74,7 @@ function model(question, tools) {
 
 function ask(question) {
   const said = model(question, TOOLS);
-  if (said.say) return said.say;
+  if (!said.call) return said.say;
   return TOOLS.find((one) => one.name === said.call).run(said.input);
 }
 
@@ -90,7 +90,7 @@ for (const question of QUESTIONS) {
   // A bar for each tool: how many words it shares with this question.
   console.log('@bars shared ' + JSON.stringify(TOOLS.map((tool) => shared(question, tool))));
   const said = model(question, TOOLS);
-  const came = said.say ? said.say : said.call + '(' + said.input + ') gives ' + ask(question);
+  const came = said.call ? said.call + '(' + said.input + ') gives ' + ask(question) : said.say;
   console.log(question + ' -> ' + came);
 }
 ```
@@ -102,12 +102,16 @@ for (const question of QUESTIONS) {
   check('a question about stock is answered from the stock', () => ask('How many rulers in stock?'), 7);
   check('also where there are none', () => ask('Are any pens in stock?'), 0);
   check('the weather is still found', () => [ask('Is there rain in Lima?'), ask('What is the weather in Oslo?')], ['sun', 'snow']);
+  // A sentence, as far as a check can tell: four words or more, at least four of them different.
+  const sentence = (text) => new Set(String(text).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)).size >= 4;
   check('no tool is still called tool2 or tool3, says "does things" or "gets data", or takes x', () => TOOLS.filter(asBefore).map((one) => one.name), []);
   check('each tool has a name of its own', () => new Set(TOOLS.map((one) => one.name)).size, TOOLS.length);
+  check('each name is a word, or words, of three letters or more', () => TOOLS.filter((one) => !/^[a-z][a-z ]{2,}$/i.test(String(one.name))).map((one) => one.name), []);
+  check('each does is a sentence of four different words or more, not a list of words to match', () => TOOLS.filter((one) => !sentence(one.does)).map((one) => one.name), []);
 }
 ```
 ```done
-A model can only choose by what you wrote. Describe a tool in the words a question would use.
+A real model reads the meaning as well as the words. Say what the tool does, when to use it, and what its input looks like.
 ```
 ```javascript answer
 const WEATHER = { Oslo: 'snow', Lima: 'sun' };
@@ -117,13 +121,13 @@ const TOOLS = [
   {
     name: 'weather',
     does: 'says whether a city has sun, rain or snow',
-    takes: 'city',
-    run: (city) => (city in WEATHER ? WEATHER[city] : 'error: no city ' + city),
+    takes: 'a city, as Oslo',
+    run: (city) => (Object.hasOwn(WEATHER, city) ? WEATHER[city] : 'error: no city ' + city),
   },
   {
     name: 'calculator',
     does: 'works out a sum with plus or times',
-    takes: 'sum',
+    takes: 'a sum, as 6 times 7',
     run(sum) {
       const [a, word, b] = sum.split(' ');
       if (word === 'times') return Number(a) * Number(b);
@@ -133,9 +137,9 @@ const TOOLS = [
   },
   {
     name: 'stock',
-    does: 'says how many of a thing the shop has',
-    takes: 'thing',
-    run: (thing) => (thing in STOCK ? STOCK[thing] : 'error: nothing called ' + thing),
+    does: 'says how many of a thing the shop has in stock',
+    takes: 'a thing, as pencils',
+    run: (thing) => (Object.hasOwn(STOCK, thing) ? STOCK[thing] : 'error: no ' + thing),
   },
 ];
 
@@ -167,7 +171,7 @@ function model(question, tools) {
 
 function ask(question) {
   const said = model(question, TOOLS);
-  if (said.say) return said.say;
+  if (!said.call) return said.say;
   return TOOLS.find((one) => one.name === said.call).run(said.input);
 }
 
@@ -182,7 +186,7 @@ const QUESTIONS = [
 for (const question of QUESTIONS) {
   console.log('@bars shared ' + JSON.stringify(TOOLS.map((tool) => shared(question, tool))));
   const said = model(question, TOOLS);
-  const came = said.say ? said.say : said.call + '(' + said.input + ') gives ' + ask(question);
+  const came = said.call ? said.call + '(' + said.input + ') gives ' + ask(question) : said.say;
   console.log(question + ' -> ' + came);
 }
 ```
@@ -201,8 +205,9 @@ const PRICES = { pencil: 12, pen: 30, ruler: 45 };
 const TOOLS = {
   // 'pencil' gives 12, its price in cents.
   price(input) {
+    // Object.hasOwn(PRICES, 'pen') is true: PRICES itself has a price under that name.
     // Object.keys(PRICES).join(', ') gives the text 'pencil, pen, ruler'.
-    if (!(input in PRICES)) return 'error: not found';
+    if (!Object.hasOwn(PRICES, input)) return 'error: not found';
     return PRICES[input];
   },
 };
@@ -232,11 +237,14 @@ function run(question, model) {
   const talk = [{ from: 'person', text: question }];
   for (let round = 1; round <= 5; round += 1) {
     const said = model(talk);
-    if (said.say) {
+    // A reply with no call is the answer.
+    if (!said.call) {
       talk.push({ from: 'model', text: said.say });
       return talk;
     }
-    talk.push({ from: 'model', text: 'call ' + said.call + ' with ' + said.input });
+    // Words it said beside the call, if any, are kept in the same line.
+    const words = said.say ? said.say + ' ' : '';
+    talk.push({ from: 'model', text: words + 'call ' + said.call + ' with ' + said.input });
     talk.push({ from: 'tool', text: String(TOOLS[said.call](said.input)) });
   }
   talk.push({ from: 'program', text: 'The rounds ran out.' });
@@ -258,6 +266,7 @@ for (const one of talk) console.log(one.from + ': ' + one.text);
   check('the error lists every name there is', () => ['pencil', 'pen', 'ruler'].filter((name) => !error('Glue').includes(name)), []);
   check('a thing that is there has its price as before', () => [TOOLS.price('pencil'), TOOLS.price('ruler')], [12, 45]);
   check('where nothing in the list fits, the model says so', () => answer('What is the price of Glue?'), 'I could not find a price.');
+  check('a name that every object has, as constructor or toString, has no price either', () => [error('constructor').startsWith('error'), error('toString').startsWith('error'), answer('What is the price of constructor?')], [true, true, 'I could not find a price.']);
 }
 ```
 ```done
@@ -268,7 +277,7 @@ const PRICES = { pencil: 12, pen: 30, ruler: 45 };
 const TOOLS = {
   price(input) {
     const names = Object.keys(PRICES).join(', ');
-    if (!(input in PRICES)) return 'error: no price for "' + input + '". There is: ' + names;
+    if (!Object.hasOwn(PRICES, input)) return 'error: no price for "' + input + '". There is: ' + names;
     return PRICES[input];
   },
 };
@@ -294,11 +303,14 @@ function run(question, model) {
   const talk = [{ from: 'person', text: question }];
   for (let round = 1; round <= 5; round += 1) {
     const said = model(talk);
-    if (said.say) {
+    // A reply with no call is the answer.
+    if (!said.call) {
       talk.push({ from: 'model', text: said.say });
       return talk;
     }
-    talk.push({ from: 'model', text: 'call ' + said.call + ' with ' + said.input });
+    // Words it said beside the call, if any, are kept in the same line.
+    const words = said.say ? said.say + ' ' : '';
+    talk.push({ from: 'model', text: words + 'call ' + said.call + ' with ' + said.input });
     talk.push({ from: 'tool', text: String(TOOLS[said.call](said.input)) });
   }
   talk.push({ from: 'program', text: 'The rounds ran out.' });
@@ -325,7 +337,7 @@ const PRICES = { pencil: 12, pen: 30, ruler: 45 };
 
 const SMALL = {
   price(input) {
-    return input in PRICES ? PRICES[input] : 'error: no price for ' + input;
+    return Object.hasOwn(PRICES, input) ? PRICES[input] : 'error: no price for ' + input;
   },
   // It knows + - and *. For anything else it gives an error, as text.
   calculator(input) {
@@ -347,9 +359,13 @@ const LARGER = {
   total(input) {
     let sum = 0;
     for (const piece of input.split(', ')) {
-      // Of the piece 'pencil 3', thing is 'pencil' and count is '3'.
-      const [thing, count] = piece.split(' ');
-      if (!(thing in PRICES)) return 'error: no price for ' + thing;
+      // Of the piece 'pencil 3', thing is 'pencil' and count is '3'. Nothing may come after.
+      const [thing, count, more] = piece.split(' ');
+      if (!Object.hasOwn(PRICES, thing)) return 'error: no price for ' + thing;
+      // How many is a whole number, 0 or more, written in digits.
+      if (!/^\d+$/.test(count) || more !== undefined) {
+        return 'error: "' + piece + '" is no thing and how many. Write it as pencil 3';
+      }
       // Add to sum what that many of the thing cost. Number(count) makes a number of '3'.
 
     }
@@ -382,11 +398,14 @@ function run(question, tools) {
   const talk = [{ from: 'person', text: question }];
   for (let round = 1; round <= 10; round += 1) {
     const said = model(talk, tools);
-    if (said.say) {
+    // A reply with no call is the answer.
+    if (!said.call) {
       talk.push({ from: 'model', text: said.say });
       return talk;
     }
-    talk.push({ from: 'model', text: 'call ' + said.call + ' with ' + said.input });
+    // Words it said beside the call, if any, are kept in the same line.
+    const words = said.say ? said.say + ' ' : '';
+    talk.push({ from: 'model', text: words + 'call ' + said.call + ' with ' + said.input });
     talk.push({ from: 'tool', text: String(tools[said.call](said.input)) });
   }
   return talk;
@@ -413,6 +432,9 @@ console.log('@bars rounds ' + JSON.stringify([rounds(small), rounds(larger)]));
   check('none of a thing costs nothing', () => total('pen 0, pencil 2'), '24');
   check('a thing with no price is still an error', () => [total('pencil 1, glue 2').startsWith('error'), total('tape 1').startsWith('error')], [true, true]);
   check('that names the thing, and no other', () => [total('pencil 1, glue 2').includes('glue'), total('pencil 1, glue 2').includes('pencil')], [true, false]);
+  check('how many that is no whole number in digits is an error that names the item', () => ['pen two', 'pen -1', 'pen 1.5', 'pen'].filter((item) => !(total(item).startsWith('error') && total(item).includes(item))), []);
+  check('and so is an item with more after how many', () => [total('pen 2 extra').startsWith('error'), total('pencil 1, pen 2 extra').includes('pen 2 extra')], [true, true]);
+  check('a name that every object has, as constructor, has no price', () => [total('constructor 1').startsWith('error'), String(SMALL.price('toString')).startsWith('error')], [true, true]);
   check('with total the model answers in two rounds', () => run('What do 3 pencils and 2 pens cost?', LARGER).map((one) => one.text).slice(1), ['call total with pencil 3, pen 2', '96', 'That costs 96 cents.']);
   check('a sign the calculator does not know gives an error, and no wrong number', () => [String(SMALL.calculator('3 / 12')).startsWith('error'), SMALL.calculator('3 - 12')], [true, -9]);
 }
@@ -425,7 +447,7 @@ const PRICES = { pencil: 12, pen: 30, ruler: 45 };
 
 const SMALL = {
   price(input) {
-    return input in PRICES ? PRICES[input] : 'error: no price for ' + input;
+    return Object.hasOwn(PRICES, input) ? PRICES[input] : 'error: no price for ' + input;
   },
   calculator(input) {
     // A sum is a number, a sign and a number, with one space before the sign and one after.
@@ -445,8 +467,11 @@ const LARGER = {
   total(input) {
     let sum = 0;
     for (const piece of input.split(', ')) {
-      const [thing, count] = piece.split(' ');
-      if (!(thing in PRICES)) return 'error: no price for ' + thing;
+      const [thing, count, more] = piece.split(' ');
+      if (!Object.hasOwn(PRICES, thing)) return 'error: no price for ' + thing;
+      if (!/^\d+$/.test(count) || more !== undefined) {
+        return 'error: "' + piece + '" is no thing and how many. Write it as pencil 3';
+      }
       sum = sum + PRICES[thing] * Number(count);
     }
     return sum;
@@ -477,11 +502,14 @@ function run(question, tools) {
   const talk = [{ from: 'person', text: question }];
   for (let round = 1; round <= 10; round += 1) {
     const said = model(talk, tools);
-    if (said.say) {
+    // A reply with no call is the answer.
+    if (!said.call) {
       talk.push({ from: 'model', text: said.say });
       return talk;
     }
-    talk.push({ from: 'model', text: 'call ' + said.call + ' with ' + said.input });
+    // Words it said beside the call, if any, are kept in the same line.
+    const words = said.say ? said.say + ' ' : '';
+    talk.push({ from: 'model', text: words + 'call ' + said.call + ' with ' + said.input });
     talk.push({ from: 'tool', text: String(tools[said.call](said.input)) });
   }
   return talk;
@@ -504,11 +532,11 @@ People keep asking when the shop is open, and no tool can say. Write one, whole.
 
 You know what it needs:
 
-- A name, a `does` and a `takes` in the words a question would use, so that the model picks it. The stand-in knows how to find a `day` in a question.
+- A name, a sentence for `does` and a `takes` that say what it is. The stand-in still matches whole words, and knows how to find a `day` in a question.
 - The size of the question: one call says when the shop opens and closes that day, or `closed`.
-- An error that begins `error`, names what was asked for and lists the days there are, so that the model can mend `Sundays`.
+- An error for whatever is no day in `HOURS`. It begins `error`, names what was asked for and lists the days there are, so that the model can mend `Sundays`.
 
-The stand-in is the one you know. It picks by shared words, and reads an error for a word like the one it asked for.
+The stand-in is the one you know. It reads an error for a word like the one it asked for.
 
 > **Try it.** Add a tool to `TOOLS` that answers from `HOURS`, until all three questions are answered.
 
@@ -530,7 +558,9 @@ const TOOLS = [
     name: 'price',
     does: 'says the cost of a thing in cents',
     takes: 'thing',
-    run: (thing) => PRICES[thing],
+    run(thing) {
+      return Object.hasOwn(PRICES, thing) ? PRICES[thing] : 'error: no price for ' + thing;
+    },
   },
 ];
 
@@ -586,11 +616,14 @@ function run(question, tools) {
   const talk = [{ from: 'person', text: question }];
   for (let round = 1; round <= 5; round += 1) {
     const said = model(talk, tools);
-    if (said.say) {
+    // A reply with no call is the answer.
+    if (!said.call) {
       talk.push({ from: 'model', text: said.say });
       return talk;
     }
-    talk.push({ from: 'model', text: 'call ' + said.call + ' with ' + said.input });
+    // Words it said beside the call, if any, are kept in the same line.
+    const words = said.say ? said.say + ' ' : '';
+    talk.push({ from: 'model', text: words + 'call ' + said.call + ' with ' + said.input });
     const tool = tools.find((one) => one.name === said.call);
     talk.push({ from: 'tool', text: String(tool.run(said.input)) });
   }
@@ -617,8 +650,12 @@ for (const question of QUESTIONS) {
   const days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
   // The whole numbers in a text: 'open from 9 to 19' gives [9, 19].
   const numbers = (text) => (text.match(/\d+/g) ?? []).map(Number);
+  // A sentence, as far as a check can tell: four words or more, at least four of them different.
+  const sentence = (text) => new Set(String(text).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)).size >= 4;
   check('there is one more tool in TOOLS', () => TOOLS.filter((one) => one.name !== 'price').length, 1);
   check('it has a name, a does, a takes and a run', () => [typeof mine().name, typeof mine().does, typeof mine().takes, typeof mine().run], ['string', 'string', 'string', 'function']);
+  check('its name is a word, or words, of three letters or more', () => /^[a-z][a-z ]{2,}$/i.test(mine().name));
+  check('its does is a sentence of four different words or more, not a list of words to match', () => sentence(mine().does));
   check('a question about a day goes to it, and one call answers', () => results('Is the shop open on thursday?').length, 1);
   // Which of the hours 9, 10, 14, 17 and 19 a result has in it.
   const hours = (text) => [9, 10, 14, 17, 19].filter((hour) => numbers(text).includes(hour));
@@ -628,6 +665,7 @@ for (const question of QUESTIONS) {
   check('on sunday it says closed, and gives no hours', () => [answer('Is the shop open on sunday?').toLowerCase().includes('closed'), hours(answer('Is the shop open on sunday?'))], [true, []]);
   check('its error begins with "error" and names what was asked for', () => [error('Funday').startsWith('error'), error('Funday').toLowerCase().includes('funday'), error('Noday').toLowerCase().includes('noday')], [true, true, true]);
   check('its error lists every day there is', () => days.filter((day) => !error('Funday').toLowerCase().includes(day)), []);
+  check('a name that every object has, as constructor or toString, is no day in HOURS either', () => [error('constructor').startsWith('error'), error('toString').startsWith('error')], [true, true]);
   check('Sundays is mended to sunday by the error', () => answer('When is the shop open on Sundays?').toLowerCase().includes('closed'));
   check('and Saturdays to saturday', () => hours(answer('When is the shop open on Saturdays?')), [10, 14]);
   check('a day that is none is not found, and the model says so', () => answer('Is the shop open on Funday?'), 'I could not find it.');
@@ -654,7 +692,9 @@ const TOOLS = [
     name: 'price',
     does: 'says the cost of a thing in cents',
     takes: 'thing',
-    run: (thing) => PRICES[thing],
+    run(thing) {
+      return Object.hasOwn(PRICES, thing) ? PRICES[thing] : 'error: no price for ' + thing;
+    },
   },
   {
     name: 'hours',
@@ -662,7 +702,7 @@ const TOOLS = [
     takes: 'day',
     run(day) {
       const days = Object.keys(HOURS).join(', ');
-      if (!(day in HOURS)) return 'error: no day "' + day + '". There is: ' + days;
+      if (!Object.hasOwn(HOURS, day)) return 'error: no day "' + day + '". There is: ' + days;
       if (HOURS[day] === null) return 'closed';
       return 'open from ' + HOURS[day][0] + ' to ' + HOURS[day][1];
     },
@@ -714,11 +754,14 @@ function run(question, tools) {
   const talk = [{ from: 'person', text: question }];
   for (let round = 1; round <= 5; round += 1) {
     const said = model(talk, tools);
-    if (said.say) {
+    // A reply with no call is the answer.
+    if (!said.call) {
       talk.push({ from: 'model', text: said.say });
       return talk;
     }
-    talk.push({ from: 'model', text: 'call ' + said.call + ' with ' + said.input });
+    // Words it said beside the call, if any, are kept in the same line.
+    const words = said.say ? said.say + ' ' : '';
+    talk.push({ from: 'model', text: words + 'call ' + said.call + ' with ' + said.input });
     const tool = tools.find((one) => one.name === said.call);
     talk.push({ from: 'tool', text: String(tool.run(said.input)) });
   }

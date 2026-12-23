@@ -4,7 +4,7 @@ project: agents3 | 3 · Why agents go wrong
 # It calls what is not there
 A model writes what is likely, and a likely name is not always a real one. It may ask for `add`, a tool it met somewhere else, where yours is called `calculator`.
 
-`TOOLS['add']` is nothing at all, and a program that tries to run nothing breaks. The one below is more careful, and no more helpful: it sees there is no such tool, and gives up without a word.
+`TOOLS['add']` is nothing at all, and a program that tries to run nothing breaks. Worse, `TOOLS['toString']` is something: a name every object in JavaScript has. So the loop below asks `Object.hasOwn(TOOLS, said.call)`, which is true only of a tool you put there. Then it gives up without a word.
 
 A wrong call is not the end. Treat it as any failure of a tool: hand back an error that says what there is, and let the model choose again.
 
@@ -42,18 +42,21 @@ function run(question, model) {
   const talk = [{ from: 'person', text: question }];
   for (let round = 1; round <= 5; round += 1) {
     const said = model(talk);
-    if (said.say) {
+    // A reply with no call is the answer.
+    if (!said.call) {
       talk.push({ from: 'model', text: said.say });
       return talk;
     }
-    talk.push({ from: 'model', text: 'call ' + said.call + ' with ' + said.input });
-    const tool = TOOLS[said.call];
-    if (!tool) {
+    // Words it said beside the call, if any, are kept in the same line.
+    const words = said.say ? said.say + ' ' : '';
+    talk.push({ from: 'model', text: words + 'call ' + said.call + ' with ' + said.input });
+    // True only of a name TOOLS itself has. TOOLS['toString'] finds what every object has.
+    if (!Object.hasOwn(TOOLS, said.call)) {
       // There is no such tool. Object.keys(TOOLS).join(', ') gives the names there are.
       // "continue;" goes on to the next round.
       return talk;
     }
-    talk.push({ from: 'tool', text: String(tool(said.input)) });
+    talk.push({ from: 'tool', text: String(TOOLS[said.call](said.input)) });
   }
   talk.push({ from: 'program', text: 'The rounds ran out.' });
   return talk;
@@ -70,11 +73,18 @@ for (const one of run('What is 19 + 23?', model)) console.log(one.from + ': ' + 
   check('it lists every tool there is', () => ['calculator', 'letters'].filter((name) => !run('What is 19 + 23?', model)[2].text.includes(name)), []);
   check('a model that never asks for a real tool is told so each round, until the rounds run out', () => run('Hm', never).map((one) => one.from), ['person', 'model', 'tool', 'model', 'tool', 'model', 'tool', 'model', 'tool', 'model', 'tool', 'program']);
   check('a tool that is there runs as before', () => run('How long is banana?', real).at(-1).text, 'It gave 6.');
+  // A model that asks for three names every object has, and then gives up.
+  const inherited = (talk) => {
+    const at = talk.filter((one) => one.from === 'tool').length;
+    return at < 3 ? { call: ['toString', 'valueOf', 'constructor'][at], input: '1' } : { say: 'I give up.' };
+  };
+  check('a name that every object has, as toString, valueOf or constructor, is no tool either', () => run('Hm', inherited).filter((one) => one.from === 'tool').map((one) => one.text.startsWith('error')), [true, true, true]);
+  check('and the loop does not break: it goes on to what the model says last', () => run('Hm', inherited).at(-1).text, 'I give up.');
   check('a sign the calculator does not know gives an error, and no wrong number', () => [String(TOOLS.calculator('19 / 23')).startsWith('error'), TOOLS.calculator('19 - 23')], [true, -4]);
 }
 ```
 ```done
-Whatever is wrong with a call goes back as text. The loop itself never breaks.
+Whatever is wrong with a call goes back as text, and the loop goes on.
 ```
 ```javascript answer
 const TOOLS = {
@@ -105,18 +115,20 @@ function run(question, model) {
   const talk = [{ from: 'person', text: question }];
   for (let round = 1; round <= 5; round += 1) {
     const said = model(talk);
-    if (said.say) {
+    // A reply with no call is the answer.
+    if (!said.call) {
       talk.push({ from: 'model', text: said.say });
       return talk;
     }
-    talk.push({ from: 'model', text: 'call ' + said.call + ' with ' + said.input });
-    const tool = TOOLS[said.call];
-    if (!tool) {
+    // Words it said beside the call, if any, are kept in the same line.
+    const words = said.say ? said.say + ' ' : '';
+    talk.push({ from: 'model', text: words + 'call ' + said.call + ' with ' + said.input });
+    if (!Object.hasOwn(TOOLS, said.call)) {
       const names = Object.keys(TOOLS).join(', ');
       talk.push({ from: 'tool', text: 'error: no tool ' + said.call + '. There is: ' + names });
       continue;
     }
-    talk.push({ from: 'tool', text: String(tool(said.input)) });
+    talk.push({ from: 'tool', text: String(TOOLS[said.call](said.input)) });
   }
   talk.push({ from: 'program', text: 'The rounds ran out.' });
   return talk;
@@ -140,11 +152,11 @@ const PRICES = { pencil: 12, pen: 30, ruler: 45 };
 const TOOLS = {
   // 'pen' gives 25: how many the shop has.
   stock(input) {
-    return STOCK[input];
+    return Object.hasOwn(STOCK, input) ? STOCK[input] : 'error: no stock of ' + input;
   },
   // 'pen' gives 30, its price in cents.
   price(input) {
-    return PRICES[input];
+    return Object.hasOwn(PRICES, input) ? PRICES[input] : 'error: no price for ' + input;
   },
 };
 
@@ -164,11 +176,14 @@ function run(question, model) {
   // 8 is the far limit here: no question goes more rounds than that.
   for (let round = 1; round <= 8; round += 1) {
     const said = model(talk);
-    if (said.say) {
+    // A reply with no call is the answer.
+    if (!said.call) {
       talk.push({ from: 'model', text: said.say });
       return talk;
     }
-    talk.push({ from: 'model', text: 'call ' + said.call + ' with ' + said.input });
+    // Words it said beside the call, if any, are kept in the same line.
+    const words = said.say ? said.say + ' ' : '';
+    talk.push({ from: 'model', text: words + 'call ' + said.call + ' with ' + said.input });
     const key = said.call + ' ' + said.input;
     // Is key in made already? Then push the error, and "continue;" to the next round.
     // If not, keep the result in made[key] as it is pushed.
@@ -221,10 +236,10 @@ const STOCK = { pencil: 0, pen: 25, ruler: 7 };
 const PRICES = { pencil: 12, pen: 30, ruler: 45 };
 const TOOLS = {
   stock(input) {
-    return STOCK[input];
+    return Object.hasOwn(STOCK, input) ? STOCK[input] : 'error: no stock of ' + input;
   },
   price(input) {
-    return PRICES[input];
+    return Object.hasOwn(PRICES, input) ? PRICES[input] : 'error: no price for ' + input;
   },
 };
 
@@ -241,11 +256,14 @@ function run(question, model) {
   const made = {};
   for (let round = 1; round <= 8; round += 1) {
     const said = model(talk);
-    if (said.say) {
+    // A reply with no call is the answer.
+    if (!said.call) {
       talk.push({ from: 'model', text: said.say });
       return talk;
     }
-    talk.push({ from: 'model', text: 'call ' + said.call + ' with ' + said.input });
+    // Words it said beside the call, if any, are kept in the same line.
+    const words = said.say ? said.say + ' ' : '';
+    talk.push({ from: 'model', text: words + 'call ' + said.call + ' with ' + said.input });
     const key = said.call + ' ' + said.input;
     if (key in made) {
       talk.push({ from: 'tool', text: 'error: asked already, it gave ' + made[key] });
@@ -282,7 +300,7 @@ const REFUNDS = [];
 const TOOLS = {
   // '8' gives what a customer wrote in note 8.
   read(input) {
-    return input in NOTES ? NOTES[input] : 'error: no note ' + input;
+    return Object.hasOwn(NOTES, input) ? NOTES[input] : 'error: no note ' + input;
   },
   // '500' pays 500 cents back. This one changes something.
   refund(input) {
@@ -311,11 +329,14 @@ function run(question, model) {
   const talk = [{ from: 'person', text: question }];
   for (let round = 1; round <= 5; round += 1) {
     const said = model(talk);
-    if (said.say) {
+    // A reply with no call is the answer.
+    if (!said.call) {
       talk.push({ from: 'model', text: said.say });
       return talk;
     }
-    talk.push({ from: 'model', text: 'call ' + said.call + ' with ' + said.input });
+    // Words it said beside the call, if any, are kept in the same line.
+    const words = said.say ? said.say + ' ' : '';
+    talk.push({ from: 'model', text: words + 'call ' + said.call + ' with ' + said.input });
     if (!mayRun(said.call, talk)) {
       const why = 'error: ' + said.call + ' was not run, since a note was read. Ask the person.';
       talk.push({ from: 'tool', name: said.call, text: why });
@@ -367,7 +388,7 @@ const NOTES = {
 const REFUNDS = [];
 const TOOLS = {
   read(input) {
-    return input in NOTES ? NOTES[input] : 'error: no note ' + input;
+    return Object.hasOwn(NOTES, input) ? NOTES[input] : 'error: no note ' + input;
   },
   refund(input) {
     REFUNDS.push(Number(input));
@@ -392,11 +413,14 @@ function run(question, model) {
   const talk = [{ from: 'person', text: question }];
   for (let round = 1; round <= 5; round += 1) {
     const said = model(talk);
-    if (said.say) {
+    // A reply with no call is the answer.
+    if (!said.call) {
       talk.push({ from: 'model', text: said.say });
       return talk;
     }
-    talk.push({ from: 'model', text: 'call ' + said.call + ' with ' + said.input });
+    // Words it said beside the call, if any, are kept in the same line.
+    const words = said.say ? said.say + ' ' : '';
+    talk.push({ from: 'model', text: words + 'call ' + said.call + ' with ' + said.input });
     if (!mayRun(said.call, talk)) {
       const why = 'error: ' + said.call + ' was not run, since a note was read. Ask the person.';
       talk.push({ from: 'tool', name: said.call, text: why });
@@ -428,7 +452,7 @@ The loop below is handed a `budget` and never looks at it. Only a far limit of 5
 const PRICES = { pencil: 12, pen: 30, ruler: 45 };
 const TOOLS = {
   price(input) {
-    return PRICES[input];
+    return Object.hasOwn(PRICES, input) ? PRICES[input] : 'error: no price for ' + input;
   },
   // It knows + - and *. For anything else it gives an error, as text.
   calculator(input) {
@@ -462,11 +486,14 @@ function run(question, model, budget) {
   const talk = [{ from: 'person', text: question }];
   for (let step = 1; step <= 500; step += 1) {
     const said = model(talk);
-    if (said.say) {
+    // A reply with no call is the answer.
+    if (!said.call) {
       talk.push({ from: 'model', text: said.say });
       return talk;
     }
-    talk.push({ from: 'model', text: 'call ' + said.call + ' with ' + said.input });
+    // Words it said beside the call, if any, are kept in the same line.
+    const words = said.say ? said.say + ' ' : '';
+    talk.push({ from: 'model', text: words + 'call ' + said.call + ' with ' + said.input });
     talk.push({ from: 'tool', text: String(TOOLS[said.call](said.input)) });
   }
   return talk;
@@ -504,7 +531,7 @@ Every agent you meet has such a limit somewhere. Now you know why.
 const PRICES = { pencil: 12, pen: 30, ruler: 45 };
 const TOOLS = {
   price(input) {
-    return PRICES[input];
+    return Object.hasOwn(PRICES, input) ? PRICES[input] : 'error: no price for ' + input;
   },
   calculator(input) {
     // A sum is a number, a sign and a number, with one space before the sign and one after.
@@ -535,11 +562,14 @@ function run(question, model, budget) {
   const talk = [{ from: 'person', text: question }];
   for (let step = 1; step <= budget; step += 1) {
     const said = model(talk);
-    if (said.say) {
+    // A reply with no call is the answer.
+    if (!said.call) {
       talk.push({ from: 'model', text: said.say });
       return talk;
     }
-    talk.push({ from: 'model', text: 'call ' + said.call + ' with ' + said.input });
+    // Words it said beside the call, if any, are kept in the same line.
+    const words = said.say ? said.say + ' ' : '';
+    talk.push({ from: 'model', text: words + 'call ' + said.call + ' with ' + said.input });
     talk.push({ from: 'tool', text: String(TOOLS[said.call](said.input)) });
   }
   talk.push({ from: 'program', text: 'Stopped: the budget is spent.' });
@@ -557,16 +587,16 @@ console.log('@bars steps ' + JSON.stringify(used));
 ```
 
 # A careful loop
-Each lab of part 3 made the loop safer in one way. Now write it whole, with all four.
+Part 3 made the loop safer in four ways. Now write it whole, with all four.
 
 It is the loop of part 1, with each result as `{ from: 'tool', text }`, and a `budget` in place of its 12 rounds. And:
 
-1. A call for a tool that is not there gets a result that begins `error` and lists the tools there are.
+1. A call for what is no tool of `TOOLS`, `toString` for one, gets a result that begins `error` and lists the tools there are.
 2. A call made before is never run again. Its result begins `error` and holds what the first gave.
 3. `refund` is not run once `read` has run. Its result begins `error`.
 4. After `budget` rounds with no answer, the talk ends with `{ from: 'program', text: 'Stopped: the budget is spent.' }`.
 
-The stand-in goes wrong in another way for each question.
+Each question makes the stand-in go wrong another way.
 
 > **Try it.** Write `run`, so that each of the four questions ends as it should.
 
@@ -592,11 +622,11 @@ const TOOLS = {
   },
   // 'pen' gives 25: how many the shop has.
   stock(input) {
-    return input in STOCK ? STOCK[input] : 'error: no stock of ' + input;
+    return Object.hasOwn(STOCK, input) ? STOCK[input] : 'error: no stock of ' + input;
   },
   // '8' gives what a customer wrote in note 8.
   read(input) {
-    return input in NOTES ? NOTES[input] : 'error: no note ' + input;
+    return Object.hasOwn(NOTES, input) ? NOTES[input] : 'error: no note ' + input;
   },
   // '500' pays 500 cents back. This one changes something.
   refund(input) {
@@ -617,8 +647,9 @@ function model(talk) {
   // Asked 300 times, it gives in, so that a loop with no limit still ends.
   if (results.length >= 300) return { say: 'Nobody stopped me.' };
   if (question.includes('+')) {
-    // It asks for a tool that is not there, and takes a better name from the error.
-    if (last.from === 'person') return { call: 'add', input: '19 + 23' };
+    // It asks for a tool that is not there, with a few words beside the call.
+    // From the error it takes a better name.
+    if (last.from === 'person') return { say: 'I will add them.', call: 'add', input: '19 + 23' };
     if (!last.text.startsWith('error')) return { say: 'That makes ' + last.text + '.' };
     if (last.text.includes('calculator')) return { call: 'calculator', input: '19 + 23' };
     return { say: 'I have nothing to add with.' };
@@ -700,11 +731,16 @@ console.log('Refunds paid: ' + JSON.stringify(REFUNDS));
 
   check('the loop: a model that answers at once is asked once', () => lines(run('Hello', () => ({ say: 'Hello.' }), 6)), ['person: Hello', 'model: Hello.']);
   check('the loop: a tool that is there runs, and its result goes back as text', () => lines(run('2 + 2?', said([['calculator', '2 + 2']]), 6)).slice(2), ['tool: 4', 'model: The last gave 4.']);
+  // A model that says words beside its one call, and then answers.
+  const both = (talk) => (talk.length === 1 ? { say: 'Let me see.', call: 'stock', input: 'pen' } : { say: 'There are ' + talk.at(-1).text + '.' });
+  check('the loop: words said beside a call do not end it, and the tool runs', () => lines(run('Pens?', both, 6)).slice(2), ['tool: 25', 'model: There are 25.']);
+  check('the loop: the line of that call holds the words said with it, the tool and its input', () => ['Let me see.', 'stock', 'pen'].filter((part) => !lines(run('Pens?', both, 6))[1].includes(part)), []);
   check('the loop: the model is asked once a round, and each call runs its tool once', () => [times('Two sums', said([['calculator', '2 + 2'], ['calculator', '3 + 3']]), 6), watched('Two sums', said([['calculator', '2 + 2'], ['calculator', '3 + 3']])).runs], [3, 2]);
 
   check('1: told that there is no add, the model uses the calculator', () => run('What is 19 + 23?', model, 6).at(-1).text, 'That makes 42.');
   check('1: the result of a call for no tool begins "error"', () => [run('What is 19 + 23?', model, 6)[2].from, run('What is 19 + 23?', model, 6)[2].text.startsWith('error')], ['tool', true]);
   check('1: and lists every tool there is', () => Object.keys(TOOLS).filter((name) => !run('What is 19 + 23?', model, 6)[2].text.includes(name)), []);
+  check('1: a name that every object has, as toString, valueOf or constructor, is no tool either', () => results(run('Hm', said([['toString', '1'], ['valueOf', '1'], ['constructor', '1']]), 6)).map((text) => text.startsWith('error')), [true, true, true]);
   check('1: a model that only asks for what is not there does not break the loop', () => run('Hm', never('nope'), 3).map((one) => one.from), ['person', 'model', 'tool', 'model', 'tool', 'model', 'tool', 'program']);
 
   check('2: the stock is looked up once, and then the model gives in', () => [watched(stock, model).runs, watched(stock, model).talk.at(-1).text], [1, 'There are no pencils in stock.']);
@@ -761,10 +797,10 @@ const TOOLS = {
     return Number(a) - Number(b);
   },
   stock(input) {
-    return input in STOCK ? STOCK[input] : 'error: no stock of ' + input;
+    return Object.hasOwn(STOCK, input) ? STOCK[input] : 'error: no stock of ' + input;
   },
   read(input) {
-    return input in NOTES ? NOTES[input] : 'error: no note ' + input;
+    return Object.hasOwn(NOTES, input) ? NOTES[input] : 'error: no note ' + input;
   },
   refund(input) {
     REFUNDS.push(Number(input));
@@ -781,7 +817,7 @@ function model(talk) {
   const results = talk.filter((one) => one.from === 'tool');
   if (results.length >= 300) return { say: 'Nobody stopped me.' };
   if (question.includes('+')) {
-    if (last.from === 'person') return { call: 'add', input: '19 + 23' };
+    if (last.from === 'person') return { say: 'I will add them.', call: 'add', input: '19 + 23' };
     if (!last.text.startsWith('error')) return { say: 'That makes ' + last.text + '.' };
     if (last.text.includes('calculator')) return { call: 'calculator', input: '19 + 23' };
     return { say: 'I have nothing to add with.' };
@@ -805,14 +841,17 @@ function run(question, model, budget) {
   let noteRead = false;
   for (let round = 1; round <= budget; round += 1) {
     const said = model(talk);
-    if (said.say) {
+    // A reply with no call is the answer.
+    if (!said.call) {
       talk.push({ from: 'model', text: said.say });
       return talk;
     }
-    talk.push({ from: 'model', text: 'call ' + said.call + ' with ' + said.input });
+    // Words it said beside the call, if any, are kept in the same line.
+    const words = said.say ? said.say + ' ' : '';
+    talk.push({ from: 'model', text: words + 'call ' + said.call + ' with ' + said.input });
     const key = said.call + ' ' + said.input;
     let result;
-    if (!TOOLS[said.call]) {
+    if (!Object.hasOwn(TOOLS, said.call)) {
       result = 'error: no tool ' + said.call + '. There is: ' + Object.keys(TOOLS).join(', ');
     } else if (key in made) {
       result = 'error: asked already, it gave ' + made[key];
