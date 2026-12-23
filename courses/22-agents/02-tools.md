@@ -9,6 +9,8 @@ A real model reads their meaning. The stand-in only counts the words they share 
 
 Below are three tools, and two questions for each. How many of the six will be answered? Decide, then run.
 
+**In practice.** A real service is sent each tool's name, a description and a description of its input, much as here. The model chooses from those words alone, so how a tool is described decides much of how well it is used.
+
 > **Try it.** Give `tool2` and `tool3` a name, a sentence for `does` and a `takes` that say what they are, until all six questions are answered.
 
 ```javascript start name.js
@@ -199,6 +201,8 @@ So an error is written for the model to read. `error: not found` tells it nothin
 
 The stand-in asks for the price of `Pencils`, as the person typed it. The list has `pencil`. When an error comes back, it looks in it for a word that `Pencils` begins with, and asks for that.
 
+**In practice.** Agents meet failing tools all the time: a file that is not there, a page that will not load. An error that says what went wrong and what would work lets the model mend its next call without a person stepping in.
+
 > **Try it.** Make the error of `price` name what was asked for, and list every name in `PRICES`. Keep `error` as its first word.
 
 ```javascript start wrong.js
@@ -330,6 +334,8 @@ With `price` and `calculator` alone, "What do 3 pencils and 2 pens cost?" takes 
 Do not go too far. One tool that does everything, with a word in its input to say which, is as hard to describe as five. A good tool is the size of something people often ask for.
 
 The stand-in uses `total` where there is one. It is not finished, and gives 0.
+
+**In practice.** Each tool's description is sent with every request, so a long list of tools costs tokens each round. Builders of agents weigh the same choice as here: fewer tools, each the size of something people ask.
 
 > **Try it.** Finish `total`: add to `sum` what each thing on the list costs, so that `'pencil 3, pen 2'` gives 96.
 
@@ -538,6 +544,8 @@ You know what it needs:
 - An error for whatever is no day in `HOURS`. It begins `error`, names what was asked for and lists the days there are, so that the model can mend `Sundays`.
 
 The stand-in is the one you know. It reads an error for a word like the one it asked for.
+
+**In practice.** A tool is how a program gives a model what it cannot know, such as today's hours or a stock count. Otherwise the model knows only what it read in training and what is in its window.
 
 > **Try it.** Add a tool to `TOOLS` that answers from `HOURS`, until all three questions are answered.
 

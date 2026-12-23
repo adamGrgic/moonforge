@@ -9,6 +9,8 @@ Whoever made the program writes the system prompt, unseen by you, to say how to 
 
 This small model only echoes words. A word in the window already has four times the weight: its count is multiplied by 4 before chances are made.
 
+**In practice.** Chat assistants are built this way: whoever runs one writes a system prompt that sets its tone and its limits. Because the model was only trained to heed it, a clever message can sometimes talk it out of it.
+
 > **Try it.** Make `sent` begin with a line of `system: ` and the system prompt.
 
 ```js start system.js
@@ -193,6 +195,8 @@ This small model has two habits of real ones. A word that followed `=>` earlier 
 
 It has one example, of `good`. What will it call `it broke in a day`? Decide, then run. Each line is the chance of the right answer, as the examples are added one by one.
 
+**In practice.** Few-shot prompts are a common way to get a model to answer in a fixed shape, such as one word or a line of a table. A program that reads the reply then knows what to expect.
+
 > **Try it.** Add an example to `EXAMPLES` whose answer is `bad`, and run it again.
 
 ```js start examples.js
@@ -347,6 +351,8 @@ The time here is made up: 400 **milliseconds**, thousandths of a second, before 
 
 Run it. The streamed line lies flat, as nothing is put on the screen. Once `show` is written, which reply is whole first? Decide, then run.
 
+**In practice.** Chat programs stream their replies, which is why the words seem to be typed out as you watch. The whole reply takes about as long either way; streaming lets you start reading sooner.
+
 > **Try it.** Write `show`: add the piece to `screen`, and set `first` to the time where it is `null` still.
 
 ```js start stream.js
@@ -462,6 +468,8 @@ Better: always keep the system prompt and the examples, and of the messages the 
 Nothing of `sent` is written for you: this lab ends the course. A word is a token here.
 
 Once it is right, the stand-in does three things at turn 1. Which does it still do at turn 8? Decide, then run.
+
+**In practice.** Chat programs must do this in every long conversation, since the window is fixed. Many keep the system prompt and the newest turns, and some summarise the old ones, as here.
 
 > **Try it.** Write `sent`: the lines for the model, with the newest messages that fit in `size` tokens.
 

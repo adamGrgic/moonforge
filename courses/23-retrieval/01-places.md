@@ -13,6 +13,8 @@ Here they are written by hand: how much a passage is about food, travel and mone
 
 How alike are two lists? Multiply them place by place, and add. That sum is the **dot product**. For the question and the ticket it is 0.01 + 0.42 + 0.56 = 0.99.
 
+**In practice.** Search in many apps, and the retrieval behind many chat assistants, works this way. Passages are turned into embeddings once, and each question when it comes, so a passage can be found by meaning, not only by shared words.
+
 > **Try it.** Write the dot product in `alike(a, b)`, and read which passage wins.
 
 ```js start places.js
@@ -69,6 +71,8 @@ What matters is which way a list points, not its size. So divide the dot product
 What is left is the **cosine**: 1 where two lists point the same way, 0 where they share nothing, and below 0 where they point apart. It is the usual measure of nearness.
 
 - The bars: every passage by the dot product, and by the cosine.
+
+**In practice.** Cosine is the measure most often used to compare embeddings. Many embedding models give lists that all have length 1, and then the dot product and the cosine are the same number.
 
 > **Try it.** Make `cosine(a, b)` give the dot product divided by both lengths, and see which passage wins now.
 
@@ -144,6 +148,8 @@ Work one out on paper first. The question `[0.1, 0.6, 0.8]` and the ticket `[0.1
 This search looks at every passage. With millions of them that can take too long, so an **index** is built: a way of looking at a small part of them. It is quicker, and now and then it misses the nearest.
 
 - The dots: the passages and the three questions, seen from two sides.
+
+**In practice.** Stores built for embeddings, often called vector databases, keep such an index. They trade a little accuracy for speed: the nearest is nearly always found, in a small part of the time.
 
 > **Try it.** Write `nearest(at, list)` whole: the dot product, the cosine, and the search.
 

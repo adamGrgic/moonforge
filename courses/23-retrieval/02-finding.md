@@ -11,6 +11,8 @@ Here a chunk's numbers are the **mean** of its sentences' numbers: added place b
 
 - The line: how near the nearest chunk is to the question, for chunks of 1 to 6 sentences.
 
+**In practice.** Every retrieval system has to choose how to cut its documents. Many cut by paragraphs or headings, or by a number of tokens with a little overlap, and the best size is found by trying.
+
 > **Try it.** Write `chunks(list, size)`: pieces of `size` in order, where `list.slice(at, at + size)` is the piece that begins at `at`.
 
 ```js start chunks.js
@@ -99,6 +101,8 @@ Look at the second place, once it is sorted. The bus and the train are about tra
 
 - The bars: the scores, in their order.
 
+**In practice.** Search systems show results as a ranking, and many rank twice: a quick first pass finds many candidates, then a slower, finer scorer puts the best of them in order.
+
 > **Try it.** Sort `scored` in `rank`, the highest score first.
 
 ```js start rank.js
@@ -184,6 +188,8 @@ A small k misses answers. A large k finds them, and brings much that has nothing
 Nothing of this part is given.
 
 - The lines: for each k, how many answers are found, and how many sentences are brought.
+
+**In practice.** How many passages go into the prompt is a real choice in every retrieval system. More cost tokens and can bury the answer; fewer can miss it.
 
 > **Try it.** Write `bring(at, sentences, size, k)` whole: cut into chunks, score each by the cosine, and give back the k highest.
 

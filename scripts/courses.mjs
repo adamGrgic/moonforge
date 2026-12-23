@@ -221,8 +221,14 @@ async function check(parts, only) {
     while (waiting < all.length) {
       const one = all[waiting++];
       const say = (says) => wrong.push(`${one.id}: ${says}`);
-      const words = one.lesson.replace(/[`*>#|]/g, ' ').split(/\s+/).filter(Boolean).length;
+      // An "In practice" aside, where a lesson has one, is the textbook's box beside the lesson: counted on its own, apart from
+      // the 150 words a learner reads before they act.
+      const count = (text) => text.replace(/[`*>#|]/g, ' ').split(/\s+/).filter(Boolean).length;
+      const asides = one.lesson.match(/^\*\*In practice\.\*\* [^\n]+$/gm) ?? [];
+      const words = count(asides.reduce((rest, aside) => rest.replace(aside, ''), one.lesson));
       if (words > 150) say(`${words} words, and at most 150 are read`);
+      if (asides.length > 1) say('has more than one "**In practice.**" paragraph');
+      for (const aside of asides) if (count(aside) > 62) say(`an "In practice" paragraph of ${count(aside) - 2} words, and at most 60 are read`);
       if (!/\n\n> \*\*Try it\.\*\* [^\n]+$/.test(one.lesson)) say('does not end with "> **Try it.**" and one thing to do');
       if (/[—\t]/.test(one.lesson + one.start)) say('has a long dash or a tab');
       for (const line of one.start.split('\n')) if (line.length > 100) say(`a line of ${line.length} letters: ${line.slice(0, 50)}…`);

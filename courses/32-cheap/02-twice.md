@@ -13,6 +13,8 @@ The toy model below is wasteful on purpose. It counts 1 for every token it works
 
 Decide first how many it works through to write 100 tokens after a prompt of 50. Then run.
 
+**In practice.** A language model writes its answer just so, one token after another, each chosen from all the tokens before it. That is why a long answer takes longer than a short one. It is also why services that sell a model's use count the tokens it writes, and bill for them.
+
 > **Try it.** Write `work(before, n)`: the tokens worked through to write `n` tokens after a prompt of `before`.
 
 ```js start work.js
@@ -113,6 +115,8 @@ Keep them instead. A **cache** is a place where results are kept to be used agai
 Then each token is worked out once. A new one still looks at everything kept, and looking takes time. Keeping takes memory, so some systems limit how much they keep.
 
 The program counts both: tokens worked out, and kept results looked at.
+
+**In practice.** Servers that run language models keep this cache for every request they are working on. It takes a graphics card's memory beside the weights, and a long conversation keeps more of it than a short one. So how many people a card can serve at once often depends on how much cache fits.
 
 > **Try it.** Change `write` so that it works out only the tokens that are not in `kept` yet. The answer it writes must stay the same.
 
@@ -233,6 +237,8 @@ The program's fault: a batch starts before its requests have come.
 
 Decide which batch size waits least. Then mend it and run.
 
+**In practice.** Servers for language models batch requests for this reason, and they choose how long a request may wait for others to join it. Many also let a request join or leave the batch between one token and the next. Then nobody waits for the whole of another's answer.
+
 > **Try it.** Mend `start`: the later of when the card is free and when the batch's last request came.
 
 ```js start batch.js
@@ -314,6 +320,8 @@ The card works out 10 tokens in a tick. So a pass takes a tenth of a tick for ea
 Batches start, and waits are counted, as in the last lesson.
 
 Decide first: without the cache, does any batch size keep the average wait within 30 ticks? Then write it and run.
+
+**In practice.** Servers for language models do both: they keep the cache, and they put requests together. Each saves something different. The cache saves work on every token, and the batch shares the card's time among many people.
 
 > **Try it.** Write `best(target, kept)`: the largest batch of 1, 2, 4, 8 and 16 whose average wait is within `target`, or 0.
 

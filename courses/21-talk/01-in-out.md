@@ -71,6 +71,8 @@ Everything about a model is counted in tokens: how much it can read, and what yo
 
 Each bar is a word of the sentence: its height is its tokens. Read `TABLE`: how many will `unbelievable` be? Decide, then run.
 
+**In practice.** Chat services count and bill by tokens, not by words or letters. Rare words and names are cut into more tokens, so they cost more and fill the window sooner.
+
 > **Try it.** Add one piece to `TABLE` so that `unbelievable` is cut into fewer tokens, and run it again.
 
 ```js start tokens.js
@@ -151,6 +153,8 @@ Everything has to fit in it: what you ask, all that was said before, and the rep
 Here a word counts as one token, to keep it short. The stand-in for a model can do one thing: find a name in what it sees.
 
 Run it. The window is said to be 12 tokens, and still it sees all 31. The bars are how many tokens of each message it sees.
+
+**In practice.** Every model has a fixed context window, given in tokens. A chat that runs long must drop or summarise old turns, which is why a long conversation can seem to forget how it began.
 
 > **Try it.** Write `seen` so that it gives back only the last `size` tokens. What will it say of your name then? Decide, then run.
 
@@ -249,6 +253,8 @@ This chat sends the whole conversation again with every question, as far as it f
 Nothing of `cost` is written for you: this lab ends the part. It needs `cut` and `seen` from the two labs before.
 
 Once `cost` is right, will the line climb through all twelve turns? Decide, then run.
+
+**In practice.** Services that sell a model by the token usually charge more for output than for input. Because the whole conversation is sent again each turn, a question late in a long chat costs more than the same question in a fresh one.
 
 > **Try it.** Write `cost`: the dollars to send a conversation, cut into tokens and held to `INPUT_BUDGET`, and to be written a reply.
 

@@ -11,6 +11,8 @@ Here `model` is a stand-in, not a real one: a few rules you can read.
 
 The loop below never runs the tool, so the result is `nothing`.
 
+**In practice.** Model services offer this as tool use, or function calling: the program sends a list of tools with the question, and the reply can be a call in place of words. The program, never the model, runs it.
+
 > **Try it.** In `run`, set `result` to what the tool gives: find it in `TOOLS` by `said.call`, and call it with `said.input`.
 
 ```javascript start ask.js
@@ -141,6 +143,8 @@ A model remembers nothing from one round to the next. A **round** is one time it
 This question takes two tools. `price` looks up what one thing costs. `calculator` multiplies. The stand-in counts the results in the talk. With none it asks for the price. With one it multiplies. With two it answers.
 
 The loop below runs each tool, and then throws the result away. What will the model ask for in round two? Decide, then run.
+
+**In practice.** A real program sends the whole list of messages with every request, tool results among them. So a task with many tool calls makes each round longer, and dearer, than the one before.
 
 > **Try it.** After the tool has run, push its result onto `talk`, as `{ from: 'tool', text: String(result) }`.
 
@@ -404,6 +408,8 @@ You have mended the loop a line at a time. Now write it whole. Nothing is filled
 - Where the model asks for no tool, its words go into the talk as `{ from: 'model', text }`, and the talk is returned.
 - Where it asks for a tool, the call goes in as one line from `model`. Its text holds any words said with the call, and names the tool and its input. The tool is run, and its result goes in as `{ from: 'tool', text }`, always as text.
 - After 12 rounds with no answer, it returns the talk as it is.
+
+**In practice.** Coding assistants and other agents run a loop like this one: ask, run the tool, hand back the result, ask again. A coding assistant's tools read files, change them and run commands.
 
 > **Try it.** Write `run`, so that the shop's assistant answers all three questions.
 

@@ -13,6 +13,8 @@ Say a token read costs 1 and a token written costs 4. The prices are made up.
 
 A request here is instructions of 30 tokens, examples of 40 tokens each, a question of 20, and an answer of 10.
 
+**In practice.** Services that sell a model's use publish a price for each token read, and usually a higher one for each token written. In a chat, each new message usually sends the whole conversation so far again. So a long chat costs more for each message, and once it outgrows the model's limit, the oldest part is cut or summed up.
+
 > **Try it.** Write `bill(examples, requests)`: what that many requests cost, each with that many examples in its prompt.
 
 ```js start told.js
@@ -78,6 +80,8 @@ The other way is to teach the model, which is called **fine-tuning**. Your examp
 How many examples teaching takes depends on the task. Say 500, of 40 tokens each, gone through 3 times. A token taught costs 20, and that is paid once.
 
 After it a request is short: instructions of 30 tokens and a question of 20 to read, and 10 to write. But a model of your own often costs more for each token: say 2 to read and 8 to write.
+
+**In practice.** Some services that sell a model's use also fine-tune it on your examples, and bill the teaching apart from the requests that come after. It is used most for a fixed form or tone of answer. That is where the same long instructions would otherwise be sent with every request.
 
 > **Try it.** Write `taught(requests)`: the whole bill, which is the teaching and then that many requests.
 
@@ -160,6 +164,8 @@ A short prompt changes it. With few examples, a request that is told can cost le
 The program has both bills from the last two lessons.
 
 Decide first: with 2 examples in the prompt, from how many requests is teaching the cheaper? Then write it and run.
+
+**In practice.** This is a break-even sum, the same one made to choose between renting a thing and buying it. Whoever runs a model makes it with the number of requests they expect. They make it again when the prices or the number of requests change.
 
 > **Try it.** Write `crossing(examples)`: the first number of requests at which the taught bill is the lower of the two, or the word `'never'`.
 
@@ -247,6 +253,8 @@ The rule has three steps, in this order:
 3. Of the ways left, take the lowest bill for the requests you expect.
 
 Decide first: the small model is the cheapest by far. Is it chosen? Then write it and run.
+
+**In practice.** Teams that build on language models keep a set of questions with known answers, often called an evaluation set. Every change of model or prompt is tested against it. Only the ways that pass go on to be compared by speed and by cost.
 
 > **Try it.** Write `choose(ways, requests, least, limit)`: the name of the way that wins, or `'none'`.
 

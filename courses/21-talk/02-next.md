@@ -11,6 +11,8 @@ A reply ends when the token taken means the end, or at a limit set for it. This 
 
 It takes the likeliest each time. What will its twelve words read like? Decide, then run. The bars should be chances, and are counts.
 
+**In practice.** A real model does the same at every step: it gives each token in its table a chance, one is taken, and it is asked again. That is why a reply comes out one token at a time.
+
 > **Try it.** Write `chances` so that each count is divided by the sum of them all.
 
 ```js start small.js
@@ -121,6 +123,8 @@ Always taking the likeliest word goes round in circles. So the next word is **dr
 Step through the bars: a picture and a text for each of five settings.
 
 The last line is for your own setting. After `the`, the cat has a chance of 0.5. Which way must the dial go for it to pass 0.8? Decide, then run.
+
+**In practice.** Most services that sell a model let you set a temperature with each request. A low one suits answers that should not wander; a higher one suits drafts and stories.
 
 > **Try it.** Set `TEMPERATURE` so that the cat's chance after `the` is over 0.8 and under 0.9.
 
@@ -298,6 +302,8 @@ With `k` at 1 the likeliest is always taken. With `k` as large as the table noth
 A setting called **top-p** does nearly the same: it keeps the fewest words whose chances together reach `p`.
 
 Run it. The temperature is 2, and the three texts are the same still: whatever `k` is, every word stays.
+
+**In practice.** Top-k and top-p are settings beside temperature in many model services, and in programs that run a model on your own machine. They keep a long reply from drifting into words that make no sense.
 
 > **Try it.** Write `kept` so that only the `k` likeliest words stay. What will `k` at 1 write? Decide, then run.
 
@@ -481,6 +487,8 @@ A computer's chance is made up. Its dice works every roll out from one number it
 Nothing of `written` is written for you: this lab ends the part, and needs all of it. The chances of a row, the temperature, the likeliest few, and a dice begun from the seed.
 
 Once it is right: at a temperature of 0.1, will seeds 7 and 8 write different texts? Decide, then run.
+
+**In practice.** Some model services accept a seed, and programs that run a model on your own machine usually do. Even so, a service may not promise the very same text every time, so tests of a program built on a model often check what a reply means, not its exact words.
 
 > **Try it.** Write `written`: twelve words that begin with `the`, each drawn with these three settings.
 

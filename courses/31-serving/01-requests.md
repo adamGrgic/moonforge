@@ -14,6 +14,8 @@ This charges the first token a step, to keep the sums plain. In a real model the
 
 Reading is fast, thousands of tokens a second. Writing is slow, tens. A long prompt delays the start, and a long answer the end.
 
+**In practice.** Chat services show an answer token by token as it is written, so a person reads the first words long before the last. That is why the time to the first token is measured on its own, apart from the whole time. A long document pasted into the prompt makes the start slower, just as here.
+
 > **Try it.** Write `first_token(prompt, reads, writes)` and `whole(prompt, answer, reads, writes)`, in seconds. `reads` and `writes` are tokens a second.
 
 ```python start clocks.py
@@ -61,6 +63,8 @@ A pass costs a fixed part, and a little more for each request in it:
 `pass = fixed + each · batch`, in milliseconds.
 
 So a larger batch writes more tokens a second in all, which is its **throughput**. But every request in it waits for the longer pass, which is its **latency**. One is bought with the other, and serving is choosing where to stand.
+
+**In practice.** Servers that run language models put many people's requests into one pass of the model, for this reason. Whoever runs one chooses how large a batch may grow. Larger serves more people on the same cards, and smaller keeps each answer quick.
 
 > **Try it.** Write `throughput(batch, fixed, each)`, in tokens a second, and `largest(limit, fixed, each)`: the largest batch whose pass takes no more than `limit` milliseconds, or 0. How many times the throughput of one request does a batch of 64 have? Decide, then run.
 
@@ -125,6 +129,8 @@ To find it among `n` times, sort them, and take the one at place `p · n / 100`,
 
 Whoever sends many requests meets the slow ones often. So a promise is made as "p99 under 500 ms", and not as a mean.
 
+**In practice.** Services that answer over a network are watched by their p50, p95 and p99, and promises to their users are often written that way. A mean hides the slow requests, and the slow ones are what people notice. A page that waits on many requests is held up by the slowest of them.
+
 > **Try it.** Write `percentile(times, p)`. Two requests in a hundred are slow here. What will p90 be, and p99? Decide, then run.
 
 ```python start percentile.py
@@ -179,6 +185,8 @@ Write three things:
 - `seconds(request, batch)`: the whole time of a request served in a batch of that size, counted as in Two clocks.
 - `p95(requests, batch)`: the time that 95 in 100 of these requests stay within, found as in the lesson before.
 - `largest(requests, promise)`: the largest batch, up to 64, at which that p95 is within the promise, in seconds. 0 if none is.
+
+**In practice.** Whoever runs a model for many people makes this sum: how many requests may share a pass before the slow ones break the promise. The answer depends on the prompts and answers people really send. So it is worked out from requests that were measured, and not from one average request.
 
 > **Try it.** Write them. Of twenty requests, one has an answer ten times as long as the others. Does p95 see it? Decide, then run.
 

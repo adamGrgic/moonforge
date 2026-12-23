@@ -13,6 +13,8 @@ No model runs here: the answers are written by hand.
 
 - The bars: every passage's score, with the two taken marked.
 
+**In practice.** Assistants that answer from a company's documents, or from search results, work this way. Many show numbered sources beside the answer, and as here, a source named does not prove the answer right.
+
 > **Try it.** In `promptOf`, add a line for each passage found: `[1] ` and what it says, then `[2] `, and so on.
 
 ```js start prompt.js
@@ -101,6 +103,8 @@ So a **floor** is set: a score under which nothing counts as found. Then the pro
 
 - The bars: the scores for both questions, with the nearest marked.
 
+**In practice.** A good assistant built on retrieval says it does not know when nothing found fits. Without a floor or something like it, a question about what is not in the documents still hands the model its nearest guess.
+
 > **Try it.** Make `found` give back `null` where the score of the best is under the floor.
 
 ```js start floor.js
@@ -186,6 +190,8 @@ Each question here comes with the claim of an answer a model might give, written
 Nothing of this part is given.
 
 - The bars: the share found, and the share supported.
+
+**In practice.** Teams that build on retrieval keep test sets like this one and run them after each change. Finding the right passage and giving a supported answer are measured apart, because either can fail alone.
 
 > **Try it.** Write `scores(tests, list, floor)` whole: the share of the tests found, and the share supported.
 

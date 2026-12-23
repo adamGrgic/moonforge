@@ -9,7 +9,7 @@ With a large batch that is slow, and the examples do not need each other. So giv
 
 The loss is a mean over examples. So the whole gradient is the mean of the workers' gradients, **each counted as often as it had examples**.
 
-**In practice.** Large models train so on many graphics cards, each taking a share of every batch.
+**In practice.** Large models are trained this way, on many graphics cards at once. Each card holds a copy of the model and works through its own share of every batch. The step is only right if their gradients are put together as this lesson does: the step one machine would have taken.
 
 > **Try it.** Finish `combined(w, shares)`.
 
@@ -87,7 +87,7 @@ After `n - 1` rounds every number has passed every worker once. Every link carri
 
 The reduce of Parallel patterns ends with one total. This ends with one for each.
 
-**In practice.** Training libraries offer all-reduce as one call, sometimes round a ring. It runs every step, so links matter.
+**In practice.** Libraries that train on many graphics cards offer all-reduce as a single call, and a ring is one of the ways they carry it out. It runs at every step of training, so its time is paid again and again. That is why the links between the cards matter to a large run, and not only the cards.
 
 > **Try it.** Write `all_reduce(values)`, moving numbers only with `pass_right`.
 
@@ -160,7 +160,7 @@ All-reduce is one of a family, the **collectives**. Each is a pattern of message
 
 A reduce-scatter and then an all-gather is an all-reduce. Each half is used alone as well, where a model's weights are themselves spread over the workers.
 
-**In practice.** Some training spreads the weights over workers, all-gathering each layer before use.
+**In practice.** Libraries for training on many cards offer these collectives under these same names. Broadcast is how every worker can begin with the same weights. Where a model's weights are spread over the workers, each worker all-gathers a layer's weights just before it uses them, and the gradients are reduce-scattered after.
 
 > **Try it.** Write `all_gather(pieces)` and `reduce_scatter(lists)`. Each gives what every worker ends with.
 
@@ -222,7 +222,7 @@ Write `step(w, shares, rate)`: one step of training on several workers, as this 
 
 It gives the list of what every worker holds as `w` afterwards. A worker sees only its own share, and what its neighbour passes it.
 
-**In practice.** On real machines too, workers whose weights drift apart no longer train one model.
+**In practice.** A real run on many workers is held to the same test: after every step, every worker must hold the same weights. If they drift apart, the workers are no longer training one model. Running a small model both ways, on several workers and on one, is a good way to find such a fault.
 
 > **Try it.** Write it, and hold what the workers end with against one machine that has the whole batch.
 
