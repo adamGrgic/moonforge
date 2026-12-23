@@ -7,7 +7,7 @@ import { Presence } from '../../../moonglass/src/preact/presence.tsx';
 import { askSure, Composer, Doing, MessageList, Prose, useHeard } from '../../../moonglass/src/preact/index.ts';
 import type { Helper, Invitation, Made, Trouble } from './helper.ts';
 import { blocksOf, inShort } from './helper.ts';
-import { lasted } from './standing.ts';
+import { ASK_AGAIN_EVERY, awayShown, lasted, UNREACHED } from './standing.ts';
 
 /** Where code of a language goes in the app: the button's words, and what pressing it does. */
 export interface Place {
@@ -116,6 +116,25 @@ export function Chat({ helper, places, onMade, sees, none, out }: ChatProps) {
 /** What went wrong, as one line with its number. What there is to know of it opens under it. */
 function Wrong({ helper, trouble }: { helper: Helper; trouble: Trouble }) {
   const [open, setOpen] = useState(false);
+  // The server away is most often it starting again: asked again by itself, and said quietly until it has been gone a while.
+  const [since] = useState(() => Date.now());
+  const [, tick] = useState(0);
+  const away = trouble.code === UNREACHED;
+  useEffect(() => {
+    if (!away) return;
+    const timer = setInterval(() => {
+      tick((n) => n + 1);
+      if (!helper.busy) void helper.again().catch(() => {});
+    }, ASK_AGAIN_EVERY);
+    return () => clearInterval(timer);
+  }, [away]);
+  if (awayShown(trouble.code, since, Date.now()) === 'quiet') {
+    return (
+      <div class="ask-wrong">
+        <p class="ask-says" role="status">Reconnecting to Moonforge…</p>
+      </div>
+    );
+  }
   return (
     <div class="ask-wrong">
       <p class="ask-trouble" role="alert">
@@ -226,6 +245,8 @@ function Connect({ helper }: { helper: Helper }) {
             ))}
           </div>
         </>
+      ) : trouble?.code === UNREACHED ? (
+        <p>Looking for agents’ programs on this machine…</p>
       ) : (
         <p>No agent’s program was found on this machine.</p>
       )}

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Known } from './standing.ts';
+import { awayShown, BACK_WITHIN, UNREACHED } from './standing.ts';
 import { howOf, lasted, SILENT_AFTER, TAKEN_UP_WITHIN } from './standing.ts';
 
 const T = 1_000_000;
@@ -30,3 +31,11 @@ test('one that has answered rests before it is said to have gone, and one that s
 });
 
 test('a time is said as somebody would', () => assert.deepEqual([0, 42_900, 60_000, 3_599_000, 3_960_000].map(lasted), ['0 s', '42 s', '1 min', '59 min', '1 h 06 min']));
+
+test('the server away is said quietly while it may be starting again, then with its number, and any other trouble at once', () => {
+  assert.equal(awayShown(UNREACHED, 0, 1_000), 'quiet');
+  assert.equal(awayShown(UNREACHED, 0, BACK_WITHIN - 1), 'quiet');
+  assert.equal(awayShown(UNREACHED, 0, BACK_WITHIN), 'loud');
+  assert.equal(awayShown(2001, 0, 1_000), 'loud', 'another number is said at once');
+  assert.equal(awayShown(null, 0, 1_000), 'loud');
+});

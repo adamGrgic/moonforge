@@ -43,3 +43,17 @@ export function lasted(ms: number): string {
   const minutes = Math.floor(seconds / 60);
   return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')} min`;
 }
+
+/** How long the app's server may be away, as it starts again, before it is said in the error ink: until then the panel says it is
+ *  reconnecting, and asks again by itself. */
+export const BACK_WITHIN = 15_000;
+/** How often it asks again while the server is away. */
+export const ASK_AGAIN_EVERY = 2_000;
+
+/** What is shown of the app's server not answering, `since` when it was first not reached: quiet while it may be starting again,
+ *  then the error with its number. Any other trouble is said at once. */
+export function awayShown(code: number | null, since: number, now: number): 'quiet' | 'loud' {
+  return code === UNREACHED && now - since < BACK_WITHIN ? 'quiet' : 'loud';
+}
+/** The number of the app's server not answering (docs/errors.md). */
+export const UNREACHED = 1001;
