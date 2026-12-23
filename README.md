@@ -176,8 +176,9 @@ A part is a tree: folders, lessons, code, simulations and its conversation. What
 ([decision 0005](docs/decisions/0005-a-project-is-a-tree-and-all-that-is-seen-is-of-it.md)).
 
 **With an agent beside you**: press **Ask**. Have one started for you, or connect your own: by a few lines pasted to it, or from
-an app over MCP. It sees what you see and can do in the app whatever you can, from writing code and lessons to running and checking
-them ([docs/acts.md](docs/acts.md)). What it does is done at once, and you can undo it; turn off *The agent changes things without
+an app over MCP, which connects by an address and a secret alone
+([decision 0025](docs/decisions/0025-an-app-connects-over-mcp-by-an-address.md)). It sees what you see and can do in the app
+whatever you can, from writing code and lessons to running and checking them ([docs/acts.md](docs/acts.md)). What it does is done at once, and you can undo it; turn off *The agent changes things without
 asking* in Settings, and it asks you first. The server runs a Mythwright of Moonforge's own for that, and starts it only then.
 
 **Simulations it makes**: ask for one, and it opens beside your work. One of something that steps, such as a process or an algorithm, is

@@ -8,6 +8,7 @@
 import type { DoingStep } from '../../../moonglass/src/core/doing.ts';
 import type { Message, MessageSource } from '../../../moonglass/src/core/messages.ts';
 import type { Stands } from '../../../moonglass/src/core/stands.ts';
+import type { Door } from './connecting.ts';
 import { call, follow, Refused } from './link.ts';
 import type { Arrived, Heard, Said } from './link.ts';
 import type { How } from './standing.ts';
@@ -395,6 +396,16 @@ export class Helper {
 
   /** What brings in one of the person's own. */
   invite = (): Promise<Invitation | null> => this.pressed(() => call<Invitation>('POST', this.at('/invite'), told(this.app, true)));
+
+  /** Whether all the agent is shown is laid out under the chat, for checking what it is told. */
+  showing = false;
+  showScreen = (on: boolean): void => {
+    this.showing = on;
+    this.tell();
+  };
+
+  /** The address and secret an app over MCP connects with, the same until Disconnect: it is let in as it connects. */
+  door = (): Promise<Door | null> => this.pressed(() => call<Door>('POST', this.at('/door'), told(this.app, true)));
 
   /** The program here that one of the person's own says it is, where it can be started for them instead. */
   get instead(): Program | null {

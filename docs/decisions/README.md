@@ -26,5 +26,6 @@
 | [0022](0022-the-history-of-mathematics-is-a-workspace-of-its-own.md) | The history of mathematics is a workspace of its own | accepted | 2026-12-22 |
 | [0023](0023-it-carries-a-mythwright-of-its-own.md) | It carries a Mythwright of its own, and needs none installed | accepted | 2026-12-22 |
 | [0024](0024-a-course-may-join-a-project-as-one-part.md) | A course may join a project as one part, and the first lessons are parts of their own | proposed | 2026-12-23 |
+| [0025](0025-an-app-connects-over-mcp-by-an-address.md) | An app connects over MCP by an address, from Moonforge's own server for now | proposed | 2026-12-23 |
 | [0027](0027-a-simulation-that-steps-is-written-to-moonglass-s-contract.md) | A simulation that steps is written to moonglass's contract, and played by its Simulation template | proposed | 2026-12-23 |
 | [0028](0028-agents-programs-are-found-each-start-and-offered-once-signed-in.md) | Agents' programs are found afresh at each start, and offered only once they start signed in | proposed | 2026-12-23 |

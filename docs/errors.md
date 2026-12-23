@@ -21,6 +21,7 @@ Mythwright numbers none of its own errors yet. It gives each a kind, such as `no
 | 1006 | Another page asked Moonforge's server for something, and was refused. | Nothing. |
 | 1007 | What you made could not be written to the disk. | Look whether the disk is full. |
 | 1008 | Another window could not be opened. | What was tried is behind the press. The browser may do it where a window does not. |
+| 1009 | An app over MCP was not let in: it sent no secret, or one that is not the app's, or one Disconnect ended. | Press "An app over MCP" in the Ask panel, and give the app the address and secret it shows. |
 | 2001 | The Mythwright inside Moonforge is missing, so the install is not whole. | Install Moonforge again (`desktop/windows.sh`, or `./moonforge build` in its folder), which carries it. Assembly, shaders and what runs on the graphics card work without it. |
 | 2002 | Mythwright did not start. | Press Try again. The end of `engine/engine.log` in Moonforge's folder says why. |
 | 2003 | Mythwright took longer than half a minute to start. | Press Try again. |

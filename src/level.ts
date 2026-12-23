@@ -75,6 +75,7 @@ export const LEVEL: Readonly<Record<string, Level>> = {
   'panel.*': act('open'),
   'view.open.*': act('open'),
   'ask.open': { not: 'The agent is in that conversation already.' },
+  'ask.shown': { not: 'It reads what it is shown already: this lays it out for the person.' },
   'sky.next': LOOKS,
   'sky.*': LOOKS,
   'motion.turn': LOOKS,

@@ -257,6 +257,20 @@ impl Engine {
         if named { "mw".into() } else { format!("'{}'", self.program.display().to_string().replace('\'', "'\\''")) }
     }
 
+    /// Where the agent that came in through the app's MCP door keeps its credential: the settings of the program run as it, apart from
+    /// the owner's and from anything of the person's.
+    pub fn door_folder(&self) -> PathBuf {
+        self.folder.join("door")
+    }
+
+    /// The program as that agent runs it: the one inside, or the person's own `mw` where they connected theirs.
+    pub fn door_command(&self) -> Command {
+        let program = if connected(self.data()).is_some() { PathBuf::from("mw") } else { self.program.clone() };
+        let mut command = clean(&program);
+        command.env("XDG_CONFIG_HOME", self.door_folder());
+        command
+    }
+
     /// The program, with nothing about it that points at another Mythwright or signs in to one, and its settings in its own folder.
     fn command(&self) -> Command {
         let mut command = clean(&self.program);

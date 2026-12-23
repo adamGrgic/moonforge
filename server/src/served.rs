@@ -16,6 +16,7 @@ use serde_json::{Value, json};
 use crate::agent::Agent;
 use crate::client::Refused;
 use crate::code::Code;
+use crate::door::{self, Door};
 use crate::engine::keep;
 use crate::graphics::Graphics;
 use crate::http::{self, Answer, Request};
@@ -36,6 +37,8 @@ pub struct Server {
     data: PathBuf,
     kept: Kept,
     pub agent: Arc<Agent>,
+    /// The app's MCP door over HTTP, for an app that connects by an address alone.
+    pub door: Door,
     /// What opens another window on this machine, or its browser; none where nobody said.
     opens: Option<PathBuf>,
     /// What the command line proves itself with: whoever can read the folder.
@@ -67,6 +70,9 @@ impl Server {
         keep(&data.join("secret"), &proof)?;
         let pages = fs::read_to_string(data.join("pages")).unwrap_or_default().lines().map(str::to_string).collect();
         let kept = Kept::open(data.join("kept"))?;
+        let door = Door::new(data.join("door-secret"), agent.said_over_mcp());
+        let starting = agent.clone();
+        door.starts_with(Box::new(move |app, fresh| starting.door(app, fresh)));
         Ok((
             Arc::new(Self {
                 port,
@@ -75,6 +81,7 @@ impl Server {
                 data,
                 kept,
                 agent,
+                door,
                 opens,
                 secret: proof,
                 links: Mutex::default(),
@@ -113,6 +120,10 @@ impl Server {
             return Answer::refused(403, Code::AskedFromElsewhere, "This is asked from somewhere else.").send(stream);
         }
         let path = request.path.split('?').next().unwrap_or_default();
+        // Asked by an app on this machine with the door's secret, and by its name here (`ours`), never by a page of another site.
+        if path == door::PATH {
+            return self.door.answer(&request).send(stream);
+        }
         if path == "/api/ask/events" && request.method == "GET" && self.signed(&request) {
             return Self::events(stream, &self.agent.hear());
         }
@@ -251,7 +262,16 @@ impl Server {
             ("GET", "/api/graphics") => self.graphics.read(),
             ("GET", "/api/run") => self.agent.runs()?,
             ("POST", "/api/run") => self.agent.run(&body())?,
-            ("POST", "/api/ask/leave") => self.agent.leave()?,
+            ("POST", "/api/ask/door") => {
+                self.agent.ready_door(project, &request.text())?;
+                let secret = self.door.open().map_err(failed)?;
+                json!({ "url": format!("http://127.0.0.1:{}{}", self.port, door::PATH), "secret": secret, "name": self.id, "title": self.agent.title() })
+            }
+            ("POST", "/api/ask/leave") => {
+                // The door is shut first, whether or not its Mythwright answers.
+                self.door.end();
+                self.agent.leave()?
+            }
             ("POST", "/api/ask/say") => self.agent.say(project, &request.text())?,
             ("PUT", "/api/ask/screen") => self.agent.screen(project, &request.text())?,
             ("POST", _) if path.starts_with("/api/ask/show/") => self.agent.show(&path["/api/ask/show/".len()..])?,

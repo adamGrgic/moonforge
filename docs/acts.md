@@ -44,6 +44,7 @@ only in the part before them. `./moonforge do` does the same acts from the comma
 | `program.run` | Run the program | `alt+r` | `run` |
 | `lab.fresh` | Put this file back as it came | `alt+shift+r` | `fresh` |
 | `ask.open` | Ask an agent | `alt+a` | none: The agent is in that conversation already. |
+| `ask.shown` | What the agent is shown |  | none: It reads what it is shown already: this lays it out for the person. |
 | `transport.start` | Back to the start | `alt+home` | `step` (to=0) |
 | `see.full` | Full screen | `alt+enter` | none: Only the person’s own press may put something on the whole screen or open a window of its own. |
 | `see.window` | Open the picture in its own window | `alt+o` | none: Only the person’s own press may put something on the whole screen or open a window of its own. |

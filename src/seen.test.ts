@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { blocksOf, inShort } from './ask/helper.ts';
 import { Bench } from './bench.ts';
-import { actsOn, screenOf, seenIn } from './seen.ts';
+import { actsOn, screenOf, seenIn, seenParts } from './seen.ts';
 
 const bench = () => {
   const held = new Map<string, string>();
@@ -49,6 +49,12 @@ test('the memory of the list is there, and the shader is its own screen', () => 
 });
 
 test('what it is shown is said to the person in a few words', () => assert.equal(seenIn(bench(), 'bnez t0, loop  # not zero yet? go round again'), 'loop.s · step 0 of 17 · “bnez t0, loop # not zero…”'));
+
+test('the file it is shown is named apart from the rest of the line, with the id that goes to it, and the step stays beside it', () => {
+  const on = bench();
+  assert.deepEqual(seenParts(on, ''), { name: 'loop.s', id: on.code!.id, rest: ['step 0 of 17'] });
+  assert.equal(on.tree.get(seenParts(on, '').id!)?.name, 'loop.s', 'the id is the one the Projects tree opens it by');
+});
 
 test('it goes to a step, opens a component and a panel, and points at a line', () => {
   const on = bench();

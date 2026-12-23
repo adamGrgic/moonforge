@@ -63,7 +63,7 @@ import { packs } from './course/packs.ts';
 import { answerOf, LANGUAGES } from './program.ts';
 import { Output, ProgramCode } from './programview.tsx';
 import { Picture } from './shader.ts';
-import { actsOn, screenOf, seenIn } from './seen.ts';
+import { actsOn, screenOf, seenParts } from './seen.ts';
 import { sharedHere } from './shared.ts';
 import { Artifacts } from './artifactsview.tsx';
 import { Graphics } from './graphicsview.tsx';
@@ -696,7 +696,8 @@ const app: Template = {
           { langs: ['rf', 'recipe', 'rocketfactory'], label: 'Put this in the recipe', put: put('recipe') },
           ...Object.entries(LANGUAGES).map(([ending, { id }]) => ({ langs: [id, ending, ...(ending === 'cpp' ? ['c++'] : [])], label: 'Put this in a program', put: put('program', ending) })),
         ]}
-        sees={() => seenIn(bench, chosen)}
+        sees={() => seenParts(bench, chosen)}
+        onSees={() => bench.code && reveal(bench.code.id)}
         onMade={(one) => {
           // It becomes part of the project as it is first opened, and is there from then on: pressed again, wherever it was put, it
           // is opened the same way, in the part it is in.
@@ -847,6 +848,7 @@ const app: Template = {
     bind({ 'alt+r': 'program.run', 'alt+shift+y': 'panel.program', 'alt+shift+u': 'panel.output' });
     app.commands.add({ id: 'lab.fresh', name: 'Put this file back as it came', run: fresh });
     app.commands.add({ id: 'ask.open', name: 'Ask an agent', run: () => app.openView('ask') });
+    app.commands.add({ id: 'ask.shown', name: 'What the agent is shown', run: () => (app.openView('ask'), helper.showScreen(true)) });
     bind({ 'alt+a': 'ask.open', 'alt+j': 'panel.projects', 'alt+shift+5': 'panel.recipe', 'alt+shift+6': 'panel.canvas', 'alt+shift+7': 'panel.steps', 'alt+shift+8': 'panel.tune' });
     transportCommands(app, bench.run, 'transport');
     playedCommands(app, say);

@@ -2,6 +2,9 @@
 //! to do. The page never hears of Mythwright; this is the whole of what passes between them.
 
 use std::collections::HashMap;
+use std::fs;
+use std::io::Write;
+use std::process::{Command, Stdio};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -10,7 +13,7 @@ use serde_json::{Value, json};
 
 use crate::client::{self, Refused};
 use crate::code::Code;
-use crate::engine::{Engine, Way, theirs_to_do};
+use crate::engine::{Engine, Way, keep, theirs_to_do};
 
 /// Its channel there, where each project of the app has one; the name of one started for the person, and of one they brought themselves.
 const ROOM: &str = "ask";
@@ -341,30 +344,114 @@ impl Agent {
         self.room(&way, project)?;
         // As the one started for them, and `projects:read` beside, which reads screen.md and its instructions from the app's project there
         // (it works in a folder of its own), and `inbox`, where it is asked. Nothing of the app is changed by a file there: by the acts.
-        let scopes = ["channels".to_string(), "projects:read".into(), "inbox".into(), format!("emit:{}.act", self.id)];
-        let invited = self.send(
-            &way,
-            "POST",
-            "/api/agent/invite",
-            &json!({ "name": OWN, "project": self.id, "scopes": scopes }),
-        )?;
-        self.bring_everywhere(&way, OWN)?;
-        self.send(&way, "PUT", &format!("/api/projects/{}/file", self.id), &json!({ "path": TOLD, "content": told }))?;
-        let plain = |one: &str| one.bytes().all(|one| one.is_ascii_alphanumeric() || b"_.~-".contains(&one));
-        let invitation = invited["invitation"].as_str().filter(|one| plain(one)).ok_or_else(|| {
-            Refused::new(Code::NotUnderstood, "The invitation it gave cannot be written in a command.")
-        })?;
+        let invitation = self.invitation(&way)?;
+        self.tell_own(&way, told)?;
         Ok(invitation_words(
             &self.title,
             &self.id,
             &self.engine.command_word(),
             &format!("http://127.0.0.1:{}", way.port),
-            invitation,
+            &invitation,
         ))
+    }
+
+    /// An invitation for one of the person's own, which works once, within the hour: the same scopes whichever way it comes in.
+    fn invitation(self: &Arc<Self>, way: &Way) -> Result<String, Refused> {
+        let scopes = ["channels".to_string(), "projects:read".into(), "inbox".into(), format!("emit:{}.act", self.id)];
+        let invited =
+            self.send(way, "POST", "/api/agent/invite", &json!({ "name": OWN, "project": self.id, "scopes": scopes }))?;
+        self.bring_everywhere(way, OWN)?;
+        let plain = |one: &str| one.bytes().all(|one| one.is_ascii_alphanumeric() || b"_.~-".contains(&one));
+        invited["invitation"]
+            .as_str()
+            .filter(|one| plain(one))
+            .map(Into::into)
+            .ok_or_else(|| Refused::new(Code::NotUnderstood, "The invitation it gave cannot be written in a command."))
+    }
+
+    /// What one of the person's own reads first, as a file of the app's project there.
+    fn tell_own(&self, way: &Way, told: &str) -> Result<(), Refused> {
+        self.send(way, "PUT", &format!("/api/projects/{}/file", self.id), &json!({ "path": TOLD, "content": told }))?;
+        Ok(())
+    }
+
+    /// Readies the app's MCP door for a project's chat: the channel there, and what the agent that comes in through it reads first.
+    /// It is let in as an app connects (`door`), not before, so that an app connected days later still comes in.
+    pub fn ready_door(self: &Arc<Self>, project: &str, told: &str) -> Result<(), Refused> {
+        let way = self.open()?;
+        self.room(&way, project)?;
+        self.tell_own(&way, told)
+    }
+
+    /// Mythwright's own MCP door over standard input and output, run as one of the person's own, which the app's door over HTTP
+    /// passes each message to: the same tool, held to the same scopes, as a person's app given the command would have. The agent
+    /// is let in again where `fresh` (an app connected anew) or where no credential is kept for the address it is at now; `app` is the
+    /// name the connecting app gave itself, kept on its seat as the program it works with.
+    pub fn door(self: &Arc<Self>, app: Option<&str>, fresh: bool) -> Result<Command, Refused> {
+        let way = self.open()?;
+        let at = format!("http://127.0.0.1:{}", way.port);
+        let folder = self.engine.door_folder();
+        let marker = folder.join("joined");
+        if fresh || fs::read_to_string(&marker).ok().as_deref() != Some(at.as_str()) {
+            let _ = fs::remove_file(&marker);
+            self.join_door(&way, &at, app)?;
+            keep(&marker, &at).map_err(|error| Refused::new(Code::DidNotStart, error.to_string()))?;
+        }
+        let mut command = self.engine.door_command();
+        command.args(["mcp", "--as", OWN, "--url", &at]);
+        Ok(command)
+    }
+
+    /// Lets one of the person's own in by an invitation it hands over at once, as `agent join` does, its credential kept in the
+    /// door's folder alone.
+    fn join_door(self: &Arc<Self>, way: &Way, at: &str, app: Option<&str>) -> Result<(), Refused> {
+        let invitation = self.invitation(way)?;
+        let folder = self.engine.door_folder();
+        let broke =
+            |says: String| Refused::new(Code::ItRefused, format!("The app over MCP could not be let in: {says}"));
+        fs::create_dir_all(&folder).map_err(|error| broke(error.to_string()))?;
+        #[cfg(unix)]
+        fs::set_permissions(&folder, std::os::unix::fs::PermissionsExt::from_mode(0o700))
+            .map_err(|error| broke(error.to_string()))?;
+        let named = app
+            .map(str::trim)
+            .filter(|one| !one.is_empty() && one.len() <= 60 && one.chars().all(|one| !one.is_control()))
+            .unwrap_or("An app over MCP");
+        let mut child = self
+            .engine
+            .door_command()
+            .args(["agent", "join", "--url", at, "--program", named])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .spawn()
+            .map_err(|error| broke(error.to_string()))?;
+        // On standard input, so that it is in no list of what runs here.
+        if let Some(mut to) = child.stdin.take() {
+            let _ = to.write_all(format!("{invitation}\n").as_bytes());
+        }
+        let out = child.wait_with_output().map_err(|error| broke(error.to_string()))?;
+        if !out.status.success() {
+            let said = String::from_utf8_lossy(&out.stderr);
+            return Err(broke(said.trim().lines().last().unwrap_or("it ended, and said nothing").to_string()));
+        }
+        Ok(())
+    }
+
+    /// The app's name, as people read it.
+    pub fn title(&self) -> &str {
+        &self.title
+    }
+
+    /// What one that comes in through the app's MCP door is told to do, as an app given the command is told to say to it.
+    pub fn said_over_mcp(&self) -> String {
+        say_words(&self.title, &self.id)
     }
 
     /// Lets go of whichever there is.
     pub fn leave(self: &Arc<Self>) -> Result<Value, Refused> {
+        // The credential of one that came in through the door is nobody's once it is let go: what is kept of it goes too.
+        let _ = fs::remove_dir_all(self.engine.door_folder());
         let way = self.open()?;
         let agents = self.get(&way, "/api/agents")?;
         for name in [NAME, OWN] {
@@ -627,10 +714,15 @@ pub fn invitation_words(title: &str, id: &str, mw: &str, at: &str, invitation: &
         format!("Then wait for my questions, and after each answer wait again: {}", waiting(mw, at)),
     ];
     let config = json!({ "mcpServers": { id: { "command": mw, "args": ["mcp", "--as", OWN, "--url", at] } } });
-    let say = [
+    json!({ "lines": lines.join("\n"), "app": { "join": join("<the app's name>"), "config": serde_json::to_string_pretty(&config).unwrap_or_default(), "say": say_words(title, id) } })
+}
+
+/// What an app that reaches the app through the mw tool is to do: said to it by the person, or told it by the app's MCP door.
+pub fn say_words(title: &str, id: &str) -> String {
+    [
         format!("Help me in {title}, an app I have open, through your mw tool: see what I see there and answer my questions in it. Change none of my files."),
         format!("First read everything you are told: the mw tool with [\"file\", \"read\", \"{id}\", \"{TOLD}\"]. Where it names a command, give the tool its words after mw, leaving out --as and --url."),
         "For my questions call it with [\"agent\", \"connect\", \"--wait\", \"110\"], which gives the next one; call it again after each answer, and each time it gives none. Do not end your turn while I have not said stop: nothing can wake you once it has ended.".to_string(),
-    ];
-    json!({ "lines": lines.join("\n"), "app": { "join": join("<the app's name>"), "config": serde_json::to_string_pretty(&config).unwrap_or_default(), "say": say.join("\n") } })
+    ]
+    .join("\n")
 }

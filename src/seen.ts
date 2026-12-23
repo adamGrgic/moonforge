@@ -102,7 +102,17 @@ export function screenOf(bench: Bench, { open, chosen, sliders, where, projects 
 }
 
 /** The same in a few words, for the person: what it is shown of them. */
-export const seenIn = (bench: Bench, chosen: string): string => [bench.code?.name ?? 'nothing yet', ...(bench.code?.kind === 'assembly' && bench.program ? [`step ${bench.at} of ${bench.steps}`] : bench.code?.kind === 'recipe' ? [`step ${bench.kitchen.play.at} of ${bench.kitchen.done.length}`] : []), ...(chosen ? [`“${chosen.replace(/\s+/g, ' ').trim().slice(0, 24)}${chosen.trim().length > 24 ? '…' : ''}”`] : [])].join(' · ');
+/** What it is shown, in a few words: the file or lesson it names, which the person is taken to by pressing it, and the rest of the line. */
+export const seenParts = (bench: Bench, chosen: string): { name: string | null; id: string | null; rest: string[] } => ({
+  name: bench.code?.name ?? null,
+  id: bench.code?.id ?? null,
+  rest: [...(bench.code?.kind === 'assembly' && bench.program ? [`step ${bench.at} of ${bench.steps}`] : bench.code?.kind === 'recipe' ? [`step ${bench.kitchen.play.at} of ${bench.kitchen.done.length}`] : []), ...(chosen ? [`“${chosen.replace(/\s+/g, ' ').trim().slice(0, 24)}${chosen.trim().length > 24 ? '…' : ''}”`] : [])],
+});
+
+export const seenIn = (bench: Bench, chosen: string): string => {
+  const { name, rest } = seenParts(bench, chosen);
+  return [name ?? 'nothing yet', ...rest].join(' · ');
+};
 
 export interface Hands {
   open: (panel: string) => void;

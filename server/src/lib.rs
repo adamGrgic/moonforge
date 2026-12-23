@@ -7,6 +7,7 @@
 pub mod agent;
 pub mod client;
 pub mod code;
+pub mod door;
 pub mod engine;
 pub mod found;
 pub mod graphics;

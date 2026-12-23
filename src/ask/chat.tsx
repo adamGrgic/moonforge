@@ -7,6 +7,8 @@ import { Presence } from '../../../moonglass/src/preact/presence.tsx';
 import { askSure, Composer, Doing, MessageList, Prose, useHeard } from '../../../moonglass/src/preact/index.ts';
 import type { Helper, Invitation, Made, Trouble } from './helper.ts';
 import { blocksOf, inShort, runnable } from './helper.ts';
+import type { Door } from './connecting.ts';
+import { CUSTOM, custom, easy, shown, THEN, WAITING } from './connecting.ts';
 import { ASK_AGAIN_EVERY, awayShown, lasted, UNREACHED } from './standing.ts';
 
 /** Where code of a language goes in the app: the button's words, and what pressing it does. */
@@ -20,18 +22,19 @@ export interface ChatProps {
   helper: Helper;
   places: readonly Place[];
   onMade: (made: Made) => void;
-  /** What the agent sees, in a few words. */
-  sees: () => string;
+  /** What the agent sees, in a few words: the file or lesson it names, and the rest of the line. */
+  sees: () => { name: string | null; rest: string[] };
+  /** Takes the person to the file or lesson it names: its tab where it is open, else opened as the Projects tree opens it. */
+  onSees: () => void;
   /** Said where the page has no Mythwright behind it, and where nobody is signed in. */
   none: ComponentChildren;
   out: ComponentChildren;
 }
 
-export function Chat({ helper, places, onMade, sees, none, out }: ChatProps) {
+export function Chat({ helper, places, onMade, sees, onSees, none, out }: ChatProps) {
   useHeard(helper.listen);
   useHeard(helper.app.listen);
   useEffect(helper.open, []);
-  const [looking, setLooking] = useState(false);
   const { standing, programs, on, trouble, steps } = helper;
   const { how } = helper;
   // How it stands changes with time alone: it is looked at again while it does not listen.
@@ -93,16 +96,18 @@ export function Chat({ helper, places, onMade, sees, none, out }: ChatProps) {
           <Composer look="flush" label="Ask" placeholder="Ask about what you see" rows={8} clearAtOnce recall={helper.source.messages().filter((one) => one.author === 'you').map((one) => one.text)} onSend={({ text }) => (text.trim() ? helper.send(text.trim()) : false)} />
           {on.own && on.wake && (how === 'kept' || how === 'silent' || how === 'stopped') && <Quiet helper={helper} title={title ?? ''} wake={on.wake} />}
           <p class="ask-sees">
-            <button type="button" class="mg-control mg-button quiet" aria-expanded={looking} onClick={() => setLooking(!looking)}>
-              {how === 'resting' ? `${title} has answered, and is not listening just now` : how === 'kept' || how === 'silent' || how === 'stopped' ? `${title} is not listening` : `${title} sees: ${sees()}`}
-            </button>
+            <Sees how={how} title={title ?? ''} sees={sees()} onSees={onSees} />
             <button type="button" class="mg-control mg-button quiet" onClick={() => void leave()}>
               Disconnect
             </button>
           </p>
-          {looking && (
+          {/* All it is shown, for checking what it is told: from the command palette, not from the line above. */}
+          {helper.showing && (
             <div class="ask-screen">
               <Prose source={helper.screen()} compact />
+              <button type="button" class="mg-control mg-button quiet" onClick={() => helper.showScreen(false)}>
+                Close
+              </button>
             </div>
           )}
         </div>
@@ -110,6 +115,26 @@ export function Chat({ helper, places, onMade, sees, none, out }: ChatProps) {
         <Connect helper={helper} />
       )}
     </div>
+  );
+}
+
+/** The line of what it sees: the name of the file or lesson as a link that goes to it, and the step beside it as it is. */
+function Sees({ how, title, sees, onSees }: { how: string; title: string; sees: { name: string | null; rest: string[] }; onSees: () => void }) {
+  if (how === 'resting') return <span>{title} has answered, and is not listening just now</span>;
+  if (how === 'kept' || how === 'silent' || how === 'stopped') return <span>{title} is not listening</span>;
+  const rest = sees.rest.map((one) => ` · ${one}`).join('');
+  return (
+    <span>
+      {title} sees:{' '}
+      {sees.name ? (
+        <button type="button" class="mg-control mg-button link" title={`Go to ${sees.name}`} onClick={onSees}>
+          {sees.name}
+        </button>
+      ) : (
+        'nothing yet'
+      )}
+      {rest}
+    </span>
   );
 }
 
@@ -222,12 +247,30 @@ function Quiet({ helper, title, wake }: { helper: Helper; title: string; wake: s
 
 /** The ways to bring an agent in, as ArgoFab has them: one started for the person, or one of their own. */
 function Connect({ helper }: { helper: Helper }) {
-  const [invited, setInvited] = useState<{ as: 'lines' | 'app'; words: Invitation } | null>(null);
+  const [as, setAs] = useState<'lines' | 'app' | null>(null);
+  const [words, setWords] = useState<Invitation | null>(null);
+  const [door, setDoor] = useState<Door | null>(null);
+  const [open, setOpen] = useState(false);
   const { programs, busy, trouble } = helper;
   const { ready: here, signedOut } = runnable(programs);
-  const invite = async (as: 'lines' | 'app') => {
-    const words = invited?.words ?? (await helper.invite());
-    if (words) setInvited({ as, words });
+  const invited = async (): Promise<Invitation | null> => {
+    const had = words ?? (await helper.invite());
+    if (had) setWords(had);
+    return had;
+  };
+  const paste = async () => {
+    if (await invited()) setAs('lines');
+  };
+  const app = async () => {
+    const had = door ?? (await helper.door());
+    if (!had) return;
+    setDoor(had);
+    setAs('app');
+  };
+  // The manual way is asked for only when it is opened: its invitation works once, within the hour.
+  const unfold = async () => {
+    if (open) return setOpen(false);
+    if (await invited()) setOpen(true);
   };
   return (
     <div class="ask-connect">
@@ -266,22 +309,48 @@ function Connect({ helper }: { helper: Helper }) {
       <h4>Connect your own</h4>
       <p>One you have open already, in a terminal or an app. It answers for as long as it keeps waiting for you, and waiting costs it some tokens all the while.</p>
       <div class="ask-row">
-        <button type="button" class="mg-control mg-button" disabled={busy} aria-pressed={invited?.as === 'lines'} onClick={() => void invite('lines')}>
+        <button type="button" class="mg-control mg-button" disabled={busy} aria-pressed={as === 'lines'} onClick={() => void paste()}>
           Instructions to paste
         </button>
-        <button type="button" class="mg-control mg-button" disabled={busy} aria-pressed={invited?.as === 'app'} onClick={() => void invite('app')}>
+        <button type="button" class="mg-control mg-button" disabled={busy} aria-pressed={as === 'app'} onClick={() => void app()}>
           An app over MCP
         </button>
       </div>
-      {invited?.as === 'lines' && <Copied title="Paste this to your agent" text={invited.words.lines} />}
-      {invited?.as === 'app' && (
+      {as === 'lines' && words && (
         <>
-          <Copied title="1. Run this once in a terminal" text={invited.words.app.join} />
-          <Copied title="2. Put this in the app’s MCP settings" text={invited.words.app.config} />
-          <Copied title="3. Say this to it" text={invited.words.app.say} />
+          <Copied title="Paste this to your agent" text={words.lines} />
+          <p role="status">Waiting for it to join. The invitation works once, within the hour.</p>
         </>
       )}
-      {invited && <p role="status">Waiting for it to join. The invitation works once, within the hour.</p>}
+      {as === 'app' &&
+        door &&
+        shown(open).map((part) =>
+          part === 'easy' ? (
+            <div key={part}>
+              {easy(door).map((one) => (
+                <Copied key={one.title} title={one.title} text={one.text} />
+              ))}
+              <p>{THEN(door.title)}</p>
+              <p role="status">{WAITING}</p>
+            </div>
+          ) : part === 'custom-line' ? (
+            <p key={part}>
+              <button type="button" class="mg-control mg-button link" disabled={busy} aria-expanded={open} onClick={() => void unfold()}>
+                {CUSTOM}
+              </button>
+            </p>
+          ) : (
+            words && (
+              <div key={part}>
+                <p>For an app that only takes a command:</p>
+                {custom(words.app).map((one) => (
+                  <Copied key={one.title} title={one.title} text={one.text} />
+                ))}
+                <p role="status">Waiting for it to join. The invitation works once, within the hour.</p>
+              </div>
+            )
+          ),
+        )}
       {busy && <p role="status">One moment…</p>}
       {trouble && <Wrong helper={helper} trouble={trouble} />}
     </div>
