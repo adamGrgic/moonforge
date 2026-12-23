@@ -37,8 +37,8 @@ test('tidy names offers the renames the convention would make, each with where i
     ['Learning › Assembly › First steps', 'Add up with a loop', '1 · Add up with a loop'],
     ['Learning › Assembly › First steps', 'A list in memory', '2 · A list in memory'],
     ['Learning › Assembly › First steps', 'A picture from a few lines', '3 · A picture from a few lines'],
-    ['Learning › Assembly › First steps', '00 · Why assembly exists (revised)', '4 · Why assembly exists'],
-    ['Learning › Assembly › First steps', '01 · Registers (revised)', '5 · Registers'],
+    ['Learning › Assembly › First steps', '00 · Why assembly exists (revised)', '5 · Why assembly exists'],
+    ['Learning › Assembly › First steps', '01 · Registers (revised)', '6 · Registers'],
     ['Learning › Assembly › First steps', 'my_notes', 'My notes'],
   ]);
   const why = tidyNames(places, treeOf).map(whyOf);
@@ -53,10 +53,10 @@ test('only the renames accepted are made, those left stay as they were typed, an
   const chosen = all.filter((one) => ['BeginnerLessons', '00 · Why assembly exists (revised)'].includes(one.was));
   const back = applyTidy(places, treeOf, chosen);
   const names = () => [places.project.parts.map((one) => one.name), treeOf(places.part).children(null).filter((one) => one.kind === 'folder').map((one) => one.name)];
-  assert.deepEqual(names(), [['First steps', 'Beginner lessons'], ['Add up with a loop', 'A list in memory', 'A picture from a few lines', '4 · Why assembly exists', '01 · Registers (revised)', 'my_notes']]);
+  assert.deepEqual(names(), [['First steps', 'Beginner lessons'], ['Add up with a loop', 'A list in memory', 'A picture from a few lines', '4 · The moon on the water', '5 · Why assembly exists', '01 · Registers (revised)', 'my_notes']]);
   assert.equal(places.projects.at(-1)!.name, 'Data Structures', 'what was left is as it was');
   back();
-  assert.deepEqual(names(), [['First steps', 'BeginnerLessons'], ['Add up with a loop', 'A list in memory', 'A picture from a few lines', '00 · Why assembly exists (revised)', '01 · Registers (revised)', 'my_notes']]);
+  assert.deepEqual(names(), [['First steps', 'BeginnerLessons'], ['Add up with a loop', 'A list in memory', 'A picture from a few lines', '4 · The moon on the water', '00 · Why assembly exists (revised)', '01 · Registers (revised)', 'my_notes']]);
 });
 
 test('it is offered once, and never where there is nothing to offer', () => {

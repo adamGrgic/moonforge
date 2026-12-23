@@ -138,8 +138,8 @@ test('a lesson the agent made is numbered by its place at the end of the lessons
   const empty = treeOf(places.projects.at(-1)!.parts[0]!);
   assert.equal(lessonNamed(empty, null, '00 · Why assembly exists (revised)'), '1 · Why assembly exists');
   assert.equal(lessonNamed(empty, null, 'Why assembly exists'), 'Why assembly exists', 'where nothing is numbered, it is not either');
-  assert.equal(lessonNamed(bench.tree, null, '00 · Why assembly exists (revised)'), '4 · Why assembly exists', 'after the three labs of the first steps');
-  assert.equal(lessonNamed(bench.tree, null, 'Why assembly exists'), '4 · Why assembly exists');
+  assert.equal(lessonNamed(bench.tree, null, '00 · Why assembly exists (revised)'), '5 · Why assembly exists', 'after the four labs of the first steps');
+  assert.equal(lessonNamed(bench.tree, null, 'Why assembly exists'), '5 · Why assembly exists');
 });
 
 test('a workspace is made at the end, with its name in the convention, and the person stays in the one they were in', () => {

@@ -12,7 +12,7 @@ function store(): Kept {
   const held = new Map<string, string>();
   return { read: (key) => held.get(key) ?? null, write: (key, value) => void held.set(key, value), lasting: true };
 }
-const [loop, list, dots] = LABS as [AssemblyLab, AssemblyLab, ShaderLab];
+const [loop, list, dots, moon] = LABS as [AssemblyLab, AssemblyLab, ShaderLab, ShaderLab];
 const checked = (lab: AssemblyLab, code: string) => lab.check(runOf(assemble(code).program!).at(-1)!);
 
 test('a lab as it comes is not answered yet, and its answer is right', () => {
@@ -27,6 +27,27 @@ test('the sun on the right is the answer, in the middle and on the left is not',
   const picture = (x: number, y: number) => ({ size: 64, bright: Float32Array.from({ length: 4096 }, (_, at) => (Math.hypot(((at % 64) + 0.5) / 32 - 1 - x, 1 - (Math.floor(at / 64) + 0.5) / 32 - y) < 0.4 ? 0.7 : 0.1)), rgb: new Float32Array(4096 * 3) });
   assert.deepEqual([picture(0.5, 0), picture(0, 0), picture(-0.5, 0), picture(0.5, 0.5)].map((one) => dots.check!(one).right), [true, false, false, false]);
   assert.equal(dots.check!({ size: 64, bright: new Float32Array(4096), rgb: new Float32Array(4096 * 3) }).right, false);
+});
+
+test('a crescent moon is the answer, with its reflection; the whole moon, a ring, a straight cut and no moon are not', () => {
+  // A night as the moon's lesson draws it at its beginning: a moon in the sky, and a broken road of light in the sea.
+  const night = (lit: (x: number, y: number) => boolean, sea = true) => ({
+    size: 64,
+    bright: Float32Array.from({ length: 4096 }, (_, at) => {
+      const [x, y] = [((at % 64) + 0.5) / 32 - 1, 1 - (Math.floor(at / 64) + 0.5) / 32];
+      if (y > -0.15) return lit(x, y) ? 0.9 : 0.1;
+      return sea && Math.abs(x) < 0.2 && y < -0.4 && Math.sin(y * 40) > 0 ? 0.5 : 0.05;
+    }),
+    rgb: new Float32Array(4096 * 3),
+  });
+  const far = (x: number, y: number, [a, b] = [0, 0.3]) => Math.hypot(x - a, y - b);
+  const whole = (x: number, y: number) => far(x, y) < 0.22;
+  const crescent = (x: number, y: number) => whole(x, y) && far(x, y, [0.1, 0.35]) > 0.22;
+  const ring = (x: number, y: number) => whole(x, y) && far(x, y) > 0.15;
+  const half = (x: number, y: number) => whole(x, y) && x < 0;
+  const said = [night(whole), night(crescent), night(ring), night(half), night(() => false), night(crescent, false)].map((one) => moon.check!(one));
+  assert.deepEqual(said.map((one) => one.right), [false, true, false, false, false, false]);
+  assert.deepEqual(said.map((one) => /whole|crescent: one|hole|straight|no moon|none in the sea/.exec(one.says)?.[0]), ['whole', 'crescent: one', 'hole', 'straight', 'no moon', 'none in the sea']);
 });
 
 test('the code is there the next time, and as it came when that is asked', () => {
@@ -98,6 +119,7 @@ test('what is deleted while it is open gives way to the next, and an empty proje
   assert.deepEqual([bench.code?.id, bench.steps], ['list', 23]);
   bench.tree.remove('f-list');
   bench.tree.remove('f-dots');
+  bench.tree.remove('f-moon');
   assert.deepEqual([bench.code, bench.assembly, bench.shader, bench.program?.instructions.length], [null, null, null, 0]);
   assert.ok(typeof taken !== 'string');
   bench.tree.putBack(taken);

@@ -11,8 +11,8 @@ const ids = (bench: Bench) => artifactsOf(bench).map((one) => `${one.type} ${one
 test('every file has its outputs, each of a type, and a simulation is one itself', () => {
   const bench = new Bench(store());
   bench.tree.add('simulation', 'ball', null, { text: '<p>' });
-  assert.deepEqual(ids(bench).slice(0, 5), ['table loop:registers', 'chart loop:time', 'table list:registers', 'chart list:time', 'picture dots:picture']);
-  assert.match(ids(bench)[5]!, /^page /);
+  assert.deepEqual(ids(bench).slice(0, 6), ['table loop:registers', 'chart loop:time', 'table list:registers', 'chart list:time', 'picture dots:picture', 'picture moon:picture']);
+  assert.match(ids(bench)[6]!, /^page /);
   assert.deepEqual(ids(new Bench(store(), 'tried')).slice(0, 2), ['picture tried-layers:picture', 'table tried-layers:steps']);
 });
 

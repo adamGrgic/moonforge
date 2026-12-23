@@ -135,7 +135,7 @@ It carries the Mythwright the build carried, so that Windows needs nothing more 
 
 | You have | What runs |
 |---|---|
-| The page alone | The lessons that are in the page itself: Assembly's three labs (two on the simulated processor, and a picture from a shader), the first two parts of GPUs, 13 lessons of shaders, and the 112 lessons written in JavaScript. What you write is kept by the browser. |
+| The page alone | The lessons that are in the page itself: Assembly's four labs (two on the simulated processor, and two pictures from shaders), the first two parts of GPUs, 13 lessons of shaders, and the 112 lessons written in JavaScript. What you write is kept by the browser. |
 | The app | All of the above, and every course to read. The other 26 lessons of GPUs run in the page too, on your own graphics card. What you make is kept on your disk. An agent beside you, on an agent program you have. |
 | The app, and what still needs installing | The 266 lessons that are programs: 242 in Python, and the rest in C, CUDA and LLVM's language. Each is run behind the wall of the Mythwright Moonforge carries, with no network. A program whose language has no tool here is not run, and says why. |
 

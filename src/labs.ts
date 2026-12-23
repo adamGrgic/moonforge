@@ -182,4 +182,114 @@ Change a number and the picture follows. Make a mistake, and the last good pictu
   },
 };
 
-export const LABS: readonly Lab[] = [loop, list, dots];
+/** Where a dot of a check's picture is, as `p` is in the shader: (0, 0) is the middle, and y goes up. */
+const placeOf = (size: number, at: number): [number, number] => [((at % size) + 0.5) / size * 2 - 1, 1 - (Math.floor(at / size) + 0.5) / size * 2];
+
+/** Whether a row or a column of these dots has two lit pieces with dark between: a shape with a bite out of its side. */
+function bitten(lit: ReadonlySet<number>, size: number): boolean {
+  const pieces = (line: (step: number) => number) => {
+    let [count, was] = [0, false];
+    for (let step = 0; step < size; step++) {
+      const now = lit.has(line(step));
+      if (now && !was) count += 1;
+      was = now;
+    }
+    return count;
+  };
+  for (let one = 0; one < size; one++) if (pieces((step) => one * size + step) > 1 || pieces((step) => step * size + one) > 1) return true;
+  return false;
+}
+
+/** Whether dark dots lie wholly inside these lit ones, with no way out to the edge of the picture: a hole. */
+function holed(lit: ReadonlySet<number>, size: number): boolean {
+  const out = new Set<number>();
+  const next: number[] = [];
+  const reach = (column: number, row: number) => {
+    const at = row * size + column;
+    if (column < 0 || row < 0 || column >= size || row >= size || lit.has(at) || out.has(at)) return;
+    out.add(at);
+    next.push(at);
+  };
+  for (let one = 0; one < size; one++) [reach(one, 0), reach(one, size - 1), reach(0, one), reach(size - 1, one)];
+  for (let at = next.pop(); at !== undefined; at = next.pop()) {
+    const [column, row] = [at % size, Math.floor(at / size)];
+    [reach(column + 1, row), reach(column - 1, row), reach(column, row + 1), reach(column, row - 1)];
+  }
+  return out.size + lit.size < size * size;
+}
+
+const moon: ShaderLab & { check: NonNullable<ShaderLab['check']> } = {
+  kind: 'shader',
+  id: 'moon',
+  title: '4 · The moon on the water',
+  start: `// The sky: asked of every dot above the sea, and below it.
+vec3 sky(vec2 p) {
+  vec2 moon = vec2(0.0, 0.45 - 0.15 * cos(time * 0.3)); // it rises
+  vec3 light = vec3(1.0, 0.93, 0.78);                   // red, green, blue
+  vec3 night = vec3(0.03, 0.05, 0.15) * (1.4 - p.y);    // lighter low down
+
+  float far = length(p - moon);                         // how far from the moon
+  float edge = 0.1 + size * 0.3;                        // how large it is
+
+  if (far < edge) return light;                         // near enough: moon
+  return night + light * glow * 0.06 / max(far, edge);  // brighter near it
+}
+
+// Runs once for every dot of the picture, all at once.
+vec3 colour(vec2 p) {
+  float horizon = -0.15;                                // where the sea begins
+  if (p.y > horizon) return sky(p);                     // above it: the sky
+
+  float deep = horizon - p.y;                           // how far below the line
+  float swell = sin(30.0 / (deep + 0.3) + time * 2.0);  // closer together far off
+  float ripple = sin(p.y * 100.0 - time * 5.0);         // small and quick
+  float wave = (swell * 0.05 + ripple * 0.02) * deep;   // larger near you
+  float lean = swell * 0.3 * deep;                      // a wave leans
+
+  vec2 seen = vec2(p.x + wave, horizon + deep + lean);  // as far above the line
+  vec3 sea = vec3(0.0, 0.02, 0.05);                     // the water's own colour
+  return sea + sky(seen) * (0.5 + 0.2 * swell);         // it gives back less light
+}`,
+  lesson: `The same question as before, **what colour are you?**, now makes a whole night. Two new ideas do it.
+
+**A mirror.** A dot under the horizon does not work out a colour of its own. It asks the sky, at the place as far above the line as it is below.
+
+- \`deep\` is how far below the line the dot is.
+- \`horizon + deep\` is as far above it. Whatever is in the sky is in the water too, upside down.
+
+**Waves from \`sin\`.** \`sin\` goes up and down between −1 and 1. Give it where a dot is, and it goes up and down across the picture, in stripes.
+
+- \`swell\` is the long waves. \`30.0 / (deep + 0.3)\` grows quickly near the line, so far off they are close together.
+- \`ripple\` is small quick ones. With \`time\` in it, the stripes move.
+- The water asks a little to the side of the mirrored place, by \`wave\`, and so the moon wobbles.
+- A wave leans, and shows a piece of sky a little higher or lower. That breaks the moon into a road of light.
+
+> **Try it.** Make the moon a crescent: a circle with a second circle taken out of it, a little to one side. Only line 10 has to change. \`&&\` joins two questions, and both have to be true. What happens to the moon in the water?`,
+  check({ size, bright }) {
+    const sky = new Set<number>();
+    let water = 0;
+    bright.forEach((one, at) => {
+      const [, y] = placeOf(size, at);
+      if (y > -0.1 && one > 0.5) sky.add(at);
+      if (y < -0.2 && one > 0.2) water += 1;
+    });
+    if (sky.size < 4) return { right: false, says: 'There is no moon to be seen in the sky. Is line 10 still asking how far a dot is from the moon?' };
+    let [left, right, top, low] = [1, -1, -1, 1];
+    for (const at of sky) {
+      const [across, up] = placeOf(size, at);
+      [left, right, top, low] = [Math.min(left, across), Math.max(right, across), Math.max(top, up), Math.min(low, up)];
+    }
+    // How much of a whole moon as wide as this one is lit: a bite leaves it as wide one way or the other.
+    const dot = 2 / size;
+    const half = (Math.max(right - left, top - low) + dot) / 2;
+    const filled = (sky.size * dot * dot) / (Math.PI * half * half);
+    if (filled > 0.85) return { right: false, says: 'The moon is still whole. A dot is moon where it is near the moon && not near a second place a little beside it: length(p - moon - vec2(…, …)) > edge.' };
+    if (holed(sky, size)) return { right: false, says: 'The moon has a hole in it. Move the circle you take away further to one side, so that it bites the edge.' };
+    if (!bitten(sky, size) && filled > 0.6) return { right: false, says: 'Most of the moon is still there. A crescent is thin: move the circle you take away closer to the moon\'s middle.' };
+    if (!bitten(sky, size)) return { right: false, says: 'Part of the moon is cut away along a straight line. The inside of a crescent curves: take away a circle, with length, as line 7 does.' };
+    if (!water) return { right: false, says: 'There is a crescent in the sky, but none in the sea. Change the moon in sky, which the water asks too.' };
+    return { right: true, says: 'A crescent: one circle with another taken out of it. The water shows it too without a word from you, since every dot of the sea asks the sky.' };
+  },
+};
+
+export const LABS: readonly Lab[] = [loop, list, dots, moon];
