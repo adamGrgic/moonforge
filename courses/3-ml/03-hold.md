@@ -8,6 +8,8 @@ So before anything else, put some aside: the **test set**. Learn from the rest o
 
 They must be mixed first. Data often comes sorted, by date or by kind, and the last fifth may be quite unlike the rest. And mix it the same way each time, so that you can repeat it.
 
+**In practice.** Contests for models often keep their test answers hidden, so that nobody can tune a model to them. A score means little unless measured on rows held back.
+
 > **Try it.** Write `split(rows, part, seed)`: two lists, the second with `part` of all rows. Every row is in exactly one, and the given list stays as it was.
 
 ```python start split.py
@@ -54,6 +56,8 @@ The chart shows both losses, as the curve is given more numbers:
 - On new points it falls, and then **rises**.
 
 Where they part is where learning turned into remembering.
+
+**In practice.** People training a network watch both losses as it learns, and often stop when the one on new data starts to rise. Large language models can learn passages of their training text by heart, and repeat them word for word.
 
 > **Try it.** Write `best_degree()`: the degree whose loss on the new points is the least.
 
@@ -149,6 +153,8 @@ For gradient descent it means: each step also pulls every weight a little toward
 
 Here only the first of 20 inputs matters, and there are just 15 examples. Without the pull, the other 19 get weights as well, from mere chance.
 
+**In practice.** Weight decay is a setting in nearly every tool that trains networks. In statistics, a line with this pull is called ridge regression.
+
 > **Try it.** Add the pull to the slope of each weight: `2 * strength * w`. Then look at the bars, and at the loss on new rows.
 
 ```python start ridge.py
@@ -227,6 +233,8 @@ This is **cross-validation**. Every row is tested on once, by a model that never
 
 It costs five times the work. It tells you two things: how good it is, and how much that swings.
 
+**In practice.** Five or ten parts are the usual choice. Large networks are rarely tested this way, since training even once can take days: they keep one set aside instead.
+
 > **Try it.** Write `folds(n, k)`: k pairs of (rows to learn from, rows to test on), as places from 0 to n - 1. Deal them out like cards: row i goes to part `i % k`.
 
 ```python start folds.py
@@ -257,6 +265,8 @@ A model tells from a patient's data who has an illness, and is right 99 times in
 That is a **leak**: something in the data that gives the answer away, and will not be there when it counts. It is the most common reason why a model shines in the lab and fails in use.
 
 A quick test: how well does **each column alone** do? One that is nearly perfect by itself deserves a hard look.
+
+**In practice.** Medical models are known for this trap: one may learn which hospital or machine a scan came from, instead of the illness.
 
 > **Try it.** Write `alone(column)`: the best share that is right, if you say 1 where the column is above some value (or below it). Which column leaks?
 

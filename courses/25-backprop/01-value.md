@@ -404,6 +404,8 @@ Before you run it, look at `a`. On its way to the end lie two slopes: first `b`,
 
 The table holds each grad against the one found by trying.
 
+**In practice.** Libraries for deep learning keep the same record of each step. One call then hands back every grad.
+
 > **Try it.** Write `add`, `mul` and `back`, so that every grad agrees with what trying finds.
 
 ```js start longer.js

@@ -9,6 +9,8 @@ Here are points, and nobody says which belong together. **K-means** finds k grou
 
 Each step can only make the distances smaller, so it comes to rest. Where it rests depends on where it began. So it is run a few times, and the best is kept.
 
+**In practice.** K-means is used to group customers by how they buy, and to cut the colours of a picture down to a few. Common tools run it several times from random starts, and keep the best.
+
 > **Try it.** Write `step(points, centres)`, which does both once, and gives the new centres. One that nobody goes to stays where it is.
 
 ```python start kmeans.py
@@ -71,6 +73,8 @@ Gradient descent needs it as well. Without it the valley is a narrow gorge.
 
 Learn the mean and the spread from the **training rows alone**, and use them for all others.
 
+**In practice.** Forgetting to scale is a common reason a model learns badly. Scaling with the test rows too is a quiet leak.
+
 > **Try it.** Write `scaler(rows)`, which gives back a function that scales a row. A column that never changes becomes 0.
 
 ```python start scale.py
@@ -111,6 +115,8 @@ Things are often described by a hundred numbers that mostly say the same. Can tw
 **PCA** looks for the direction in which the points **spread most**. Along it lies most of what tells them apart.
 
 To find it, multiply any arrow by the table of how the columns vary together. It turns a little towards that direction. Again and again, and it points there. That is **power iteration**.
+
+**In practice.** PCA is often the first look at a table with many columns: it draws the points as a picture in two. It is also used to shrink data before a slower model sees it.
 
 > **Try it.** Write the loop body: the arrow times the table, then made 1 long again. These points lie along a line that rises by 1 for every 2 to the right.
 
@@ -187,6 +193,8 @@ Suppose each film has two hidden numbers, say how funny and how loud it is. And 
 
 Nobody knows those numbers. So begin with random ones, and correct both sides wherever a rating is known. Then multiply out, and the empty places are filled. This won a prize of a million dollars once.
 
+**In practice.** Sites that sell or stream have used this to suggest what to buy or watch next. Their hidden numbers are rarely as plain as funny or loud.
+
 > **Try it.** Write the correction. The slope for a person's number is `error ·` the film's, and the other way round.
 
 ```python start films.py
@@ -257,6 +265,8 @@ A pump has run for months, and its data is all of ordinary days. Nobody has exam
 Learn what is **ordinary**, and watch for what is not. For each new value: how many standard deviations is it from the mean of the last ones? Beyond 3 or 4 it is worth a look.
 
 Going by the **last few** values lets it follow slow changes, such as the warmth of a summer.
+
+**In practice.** Checks like this watch servers, machines and payments, and raise an alarm when a number strays. They are easy to explain, which matters to whoever is woken by the alarm.
 
 > **Try it.** Write `alarms(values, window, limit)`: the places whose value strays more than `limit` deviations from the `window` values before it.
 

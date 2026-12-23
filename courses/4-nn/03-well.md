@@ -8,6 +8,8 @@ Send numbers through 30 layers. Weights a little too small, and everything fades
 
 Each neuron adds up `n` inputs. To keep the size as it is, the weights should have a spread of **√(2/n)** where ReLU is used, since ReLU throws half away.
 
+**In practice.** Libraries begin each layer's weights at random, with a spread worked out from its number of inputs. Without that care, a deep network may not learn at all.
+
 > **Try it.** Set `spread` so that the size stays near 1 through all 30 layers.
 
 ```python start begin.py
@@ -71,6 +73,8 @@ This **vanishing gradient** held up deep learning for twenty years.
 
 ReLU has a slope of 1 where it is on. Whatever comes through, comes through whole.
 
+**In practice.** This is why the sigmoid is rarely used between the layers of a deep network today, and ReLU and its cousins are. The sigmoid is still used at the very end, where a yes or no is wanted as a chance.
+
 > **Try it.** Write `left(slope, layers)`: how much blame is left. Then: how many layers can tanh stand, at an average slope of 0.6, before less than a thousandth is left?
 
 ```python start fades.py
@@ -106,6 +110,8 @@ However deep the network, let there be a way on which nothing is lost. A **resid
 The slope of `x + f(x)` is `1 + f'(x)`. So even if f has a slope of nearly 0, a 1 is there, and the blame walks through.
 
 Before this, 20 layers were many. A year later there were a thousand. Every large network today is built so.
+
+**In practice.** Language models are built of such blocks: each layer adds what it found to what came through. The same idea lets networks for pictures a hundred layers deep be trained well.
 
 > **Try it.** Write both ways back: `plain` and `residual`, for layers whose own slopes are given.
 
@@ -165,6 +171,8 @@ This valley is a gorge: steep from side to side, and hardly falling along its le
 Think of a heavy ball instead. It keeps some of its speed. Going to and fro cancels out, and going along adds up. That is **momentum**.
 
 `v = keep · v + slope`, and then `w = w - rate · v`.
+
+**In practice.** Momentum is built into the methods most networks are trained with, and 0.9 is a common value for `keep`. Adam, in the next lesson, has it inside.
 
 > **Try it.** Write `roll`. The chart shows the loss of both. With `keep = 0.9`, how much sooner is it down?
 
@@ -236,6 +244,8 @@ Some weights get large slopes, others tiny ones. One learning rate cannot suit b
 
 The means begin at 0 and are too small at first. That is mended by dividing by `1 - keep^t`, with t the number of the step.
 
+**In practice.** Adam, or a close variant of it, is the usual first choice for training a network, language models among them. Its two `keep`s are 0.9 and 0.999 unless somebody changes them.
+
 > **Try it.** Write the step: correct both means, then `w -= rate * m / (√v + 1e-8)`.
 
 ```python start adam.py
@@ -286,6 +296,8 @@ How good a guess? Its noise falls with the **square root** of the batch. Four ti
 
 A little noise even helps: it shakes the network out of poor places.
 
+**In practice.** A batch must fit in the memory of the graphics card, and its size is often a power of two such as 32 or 256. Large models are trained on many cards at once, each working on its own part of a batch.
+
 > **Try it.** Write `noise(size)`: the standard deviation of the mean of `size` slopes drawn at random, over 400 tries.
 
 ```python start batch.py
@@ -331,6 +343,8 @@ While a network learns, the numbers each layer gets keep moving: larger today, s
 
 **Layer normalisation** brings them back into shape each time: mean 0, spread 1. Then it lets the network stretch and shift them again by two numbers it learns, `scale` and `shift`, in case it wants to.
 
+**In practice.** Layer normalisation, or a simpler form of it, sits in the blocks of language models. Networks for pictures often use a cousin that works across a batch instead.
+
 > **Try it.** Write `norm(x, scale, shift)`. Add a tiny `1e-5` to the variance before the root, so that nothing is divided by 0.
 
 ```python start norm.py
@@ -368,6 +382,8 @@ def norm(x, scale=1.0, shift=0.0):
 While learning, switch off each neuron with a chance of one half, others each time. That is **dropout**. Nobody can rely on one particular colleague, so each has to be useful by itself. It overfits less.
 
 In use, everyone is there. Then the sums would be twice as large as in training. So in training, those that stay speak **louder**: divided by the chance to stay.
+
+**In practice.** Libraries switch dropout off when a model is put to use, by a setting for training or not. Forgetting that setting is a common mistake: the model then gives a different answer each time.
 
 > **Try it.** Write `dropout(x, away, training)`. On the whole, the mean must stay the same.
 

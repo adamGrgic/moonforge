@@ -8,6 +8,8 @@ Nobody writes the questions. Each is chosen so that it **sorts best**: after it,
 
 How mixed is a group? **Gini** says: take two at random, how likely are they of different kinds? All alike is 0. Half and half is 0.5.
 
+**In practice.** Gini is a common default measure of mixing in tools for growing trees. Another, called entropy, is often offered beside it, and the two usually choose much the same questions.
+
 > **Try it.** Write `gini(kinds)`: 1 less the sum of each kind's share, squared.
 
 ```python start gini.py
@@ -48,6 +50,8 @@ Try every column, and every value in it as the border. After each, how mixed are
 The best question is the one that leaves the least mixing.
 
 It sounds like much work, and it is done with nothing but sorting and counting. That is why trees need no scaling of the columns: for "is it above 3?" it does not matter what it is measured in.
+
+**In practice.** Fast tools for trees sort each column's values into a few hundred bins, so that not every border has to be tried. That is how they keep up with millions of rows.
 
 > **Try it.** Write `best(rows, kinds)`: the column and the border. A row goes left where its value is **at most** the border. Both sides must have somebody.
 
@@ -103,6 +107,8 @@ Here the kinds are two moons that hold each other, which no straight line can pa
 
 - Look at the shape of the border: only steps, since each question goes by one column.
 - Make `deep` larger, and it begins to learn single points by heart.
+
+**In practice.** A single tree is easy to read, so it is used where a decision must be explained to a person. Alone it learns by heart easily, so tools limit its depth, or how few rows a group may hold.
 
 > **Try it.** Write `grow`. An end is just a kind. Anything else is `(column, border, left, right)`.
 
@@ -210,6 +216,8 @@ Trees that all learn from the same rows make the same mistakes. So give each tre
 
 - The chart: each voter is right 60 times in a hundred. How often is the majority?
 
+**In practice.** Random forests need little tuning. They are a common first try on tables.
+
 > **Try it.** Write `majority(n, p)`: n voters, an odd number, each right with chance p. How often is more than half right? `math.comb(n, k)` counts the ways in which k of n are.
 
 ```python start crowd.py
@@ -248,6 +256,8 @@ In a forest all trees learn at once. In **boosting** they learn in turn, and eac
 Begin with the mean. Look at what is left over at each point. Let a tiny tree with one question learn that. Add a tenth of it to the model, and look again.
 
 After a hundred tiny trees there is a fine curve. On tables of data, this still beats neural networks more often than not.
+
+**In practice.** Boosted trees are a usual choice for tables of data, such as payments, loans or sales, and often win contests on them. What is left is the slope of the loss turned round: this too is gradient descent.
 
 > **Try it.** `stump` is there: the best single question. Write the two lines that go round: what is left, and adding a share of the new stump.
 

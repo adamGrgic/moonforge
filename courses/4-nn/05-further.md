@@ -8,6 +8,8 @@ A sentence comes word by word, and what a word means depends on what came before
 
 A task it can do with one neuron: remember whether there was ever a 1. Once on, it must stay on by itself.
 
+**In practice.** For years recurrent networks were the usual way to handle speech, text and other sequences. Most language models now use another design, but carrying a state from step to step is still in use.
+
 > **Try it.** Find `A` and `B`. The state must stay above 0.5 for 20 steps after a single 1, and at 0 where there was none.
 
 ```python start memory.py
@@ -55,6 +57,8 @@ Eight inputs, **three** neurons, eight outputs, and the network has only to give
 But all has to pass through three numbers. So it must find a short way to say which of the eight it was. This is an **autoencoder**.
 
 - Look at the grid `code` at the end: a row for each input. With three switches you can write eight numbers. It has found, or nearly, **counting in twos**.
+
+**In practice.** Autoencoders are used to make data smaller, and to spot odd inputs: what the network never saw, it gives back badly.
 
 > **Try it.** Write the line for `blame`: the errors of the outputs, sent back through the weights `V`, times the slope of the sigmoid, `h · (1 - h)`.
 
@@ -126,6 +130,8 @@ How does a computer paint a picture nobody has painted? Take real ones, and add 
 Begin with pure noise and go that way again and again. This is **diffusion**.
 
 Here the "pictures" are single numbers, near -2 or near 2. `better(x, s)` is the best guess at what x was before noise of size s was added. A trained network would say it.
+
+**In practice.** Many of today's image generators work this way: they start from noise and take many small steps towards a picture. The words a person types steer which way each step goes.
 
 > **Try it.** Write one step: from noise `s` down to `t`, keep `t / s` of the way between the guess and x.
 

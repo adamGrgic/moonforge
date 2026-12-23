@@ -8,6 +8,8 @@ Write that as a small table, a **kernel**: -1 on the left, 0, and 1 on the right
 
 The same nine numbers are used everywhere. An edge is an edge, wherever it is.
 
+**In practice.** Photo editors have long used fixed kernels like this one to blur, sharpen and find edges. Networks for pictures do the same sum, but learn their kernels, as the next lesson shows.
+
 > **Try it.** Write `convolve(picture, kernel)`. The kernel never sticks out, so the result is a little smaller.
 
 ```python start convolve.py
@@ -51,6 +53,8 @@ Here somebody has put a picture through a secret kernel. You have the picture an
 The slope for one number of the kernel: the error at every place, times what lay under that number there, added up.
 
 - Play the grid, and see the secret appear.
+
+**In practice.** The first layer of a network trained on photos ends up with kernels that find edges at different angles, and spots of colour, much like kernels people made by hand. Nobody tells it to; the slope finds them.
 
 > **Try it.** Write the line for `slope`.
 
@@ -117,6 +121,8 @@ This formula is asked for in interviews, and needed whenever a network will not 
 
 And why not connect everything with everything? A colour photo of 224 × 224 to just 64 neurons takes **9.6 million** weights. 64 kernels of 3 × 3 take 1,792.
 
+**In practice.** Having so few weights is much of why networks for pictures can run on a phone. It also leaves far fewer numbers to learn from the same examples.
+
 > **Try it.** Write `comes_out(n, k, p, s)`, `dense(inputs, neurons)` and `windows(k, colours, kernels)`, the last two with their biases.
 
 ```python start sizes.py
@@ -163,6 +169,8 @@ It does two things. It forgives a shift by a dot. And the next window, as small 
 
 Layer upon layer: edges, then corners, then eyes, then faces.
 
+**In practice.** That ladder is really found. When the layers of a trained network are drawn, the early ones answer to edges and the later ones to whole parts, such as eyes or wheels.
+
 > **Try it.** Write `pool(grid, size)`, and `sees(layers)`: how many dots of the picture one number sees, after `layers` times a 3 × 3 window followed by pooling by 2.
 
 ```python start pool.py
@@ -205,6 +213,8 @@ Now a whole one. Here are the letters L, T and X, five dots high, each drawn man
 The slope is as simple as it gets. For each output, its error is **its chance, less 1 if it is the right one**. That times each input.
 
 - Look at the weights at the end: each output has learned **a picture of its letter**.
+
+**In practice.** Reading handwritten postcodes on envelopes and amounts on cheques was one of the first real jobs for such networks. The same softmax and loss are used today to sort photos into thousands of kinds.
 
 > **Try it.** Write the line for `error`.
 

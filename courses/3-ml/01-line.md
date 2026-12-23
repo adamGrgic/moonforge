@@ -9,6 +9,8 @@ Here are flats: how large, and what they cost. The rule is a line: `price = w * 
 - Run it. The dots are the examples, the other dots are what the model says.
 - With w = 1 and b = 0 it says far too little.
 
+**In practice.** Lines like this are still used for forecasts and estimates. Each of their numbers can be read and explained.
+
 > **Try it.** Find a `w` and a `b` by hand, so that the model is never more than 25 off. What does `w` mean in plain words?
 
 ```python start line.py
@@ -51,6 +53,8 @@ The usual one: at each example take the difference, square it, and take the mean
 
 The chart shows the loss for many values of `w`. It is a valley, and the best `w` is at its floor. Learning is finding the floor.
 
+**In practice.** The mean of the squared differences is the usual loss wherever a model guesses a number, such as a price or a temperature. Because big mistakes count most, a few wild examples can pull the whole model towards them.
+
 > **Try it.** Write `loss(w, b)`, the mean of the squared differences.
 
 ```python start loss.py
@@ -90,6 +94,8 @@ The slope can be felt by trying: how much does the loss change if `w` is a tiny 
 
 - A slope above 0: going right goes up. So step left.
 - The step is the slope times a small number, the **learning rate**. Steep slopes make long steps, and near the floor they get short by themselves.
+
+**In practice.** Nearly every neural network, language models among them, is trained by a form of gradient descent. There are only far more parameters.
 
 > **Try it.** Write `slope(w)`: the loss at `w + e` less the loss at `w - e`, over `2 * e`. Then watch `w` walk.
 
@@ -142,6 +148,8 @@ The learning rate is the number people turn most. Run it and look at the three l
 
 On this valley there is an exact border. Above it, every step ends higher.
 
+**In practice.** The learning rate is usually the first thing looked at when training goes wrong. Large models often begin with a small rate, raise it, and then lower it slowly as they near the floor.
+
 > **Try it.** Find a rate for `BEST` that is at the floor within 5 steps, closer than 0.001. Then find the border where it begins to fly away.
 
 ```python start rate.py
@@ -187,6 +195,8 @@ The loss of one example is `(w·x + b - y)²`. Call what is in the brackets `err
 - the slope for `b` is `2 · error`.
 
 Over all examples, take the mean. Read it: a parameter is to blame as much as the mistake is large **and** as its input was.
+
+**In practice.** Real training does not feel its slopes by trying, since that is far too slow. A program works them out, as you did here on paper.
 
 > **Try it.** Write `slopes(w, b)`. It gives back both. `xs` are hundreds of square metres, so that the valley is not too narrow.
 
@@ -241,6 +251,8 @@ A flat has a size, a floor and an age. Each gets a weight of its own, and the mo
 Multiplying two rows of numbers one by one and adding up is the **dot product**. You will meet it everywhere: it is nearly all that a neural network does.
 
 The slope for each weight is as before: the error times that weight's own input.
+
+**In practice.** Models often go by hundreds or thousands of inputs at once, and a dot product does the adding up. Graphics cards are built to do a great many of them at once, which is why models are trained on them.
 
 > **Try it.** Write `dot(a, b)`, and the line that corrects each weight. The true weights are 3, 0.5 and -1: does it find them?
 

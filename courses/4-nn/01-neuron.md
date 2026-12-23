@@ -8,6 +8,8 @@ The simplest decision: say 1 if the sum is above 0, and else 0.
 
 That is enough for logic. With inputs of 0 and 1, weights of 1 and a bias of -0.5, it says 1 as soon as either input is on: OR.
 
+**In practice.** The networks that recognise pictures and speech are built of this same small sum, repeated many times over. There the weights are not set by hand: they are found from examples.
+
 > **Try it.** Find weights and a bias for AND, which says 1 only when both are on, and for NOT, which has one input and turns it round.
 
 ```python start neuron.py
@@ -51,6 +53,8 @@ In 1969 a book proved this, and for years few people wanted to hear of neural ne
 
 The way out is a **second layer**. Two neurons look at the inputs, and a third looks at what those two say. XOR is "either, but not both".
 
+**In practice.** Many real tasks are like XOR: what counts is how the inputs go together, not each one alone. That is why networks for pictures or speech have layers between their inputs and their answer.
+
 > **Try it.** Set the three neurons. The first two see a and b. The last one sees what they said.
 
 ```python start xor.py
@@ -91,6 +95,8 @@ Layers that only multiply and add can be rolled into one: a line of a line is a 
 The one used most is **ReLU**: what is below 0 becomes 0, and the rest stays. One bend, and it costs next to nothing.
 
 Add up a few, each bending elsewhere, and you can draw any curve you like. Here are three that make a tent: up from 1, down from 2, level again from 3.
+
+**In practice.** ReLU, or a smooth cousin of it, sits between the layers of most networks built today. It is chosen because it costs next to nothing and learns well.
 
 > **Try it.** Write `relu(x)`, and find the three weights of the tent. After each bend, what does the slope have to be?
 
@@ -137,6 +143,8 @@ That is why neural networks run on graphics cards. Multiplying tables is the sam
 
 How many numbers has a layer? One weight for every pair of input and neuron, and a bias for each neuron.
 
+**In practice.** A model's size is given as this count of parameters, and every one of them has to be kept in memory. That is why the largest models need many graphics cards to hold them.
+
 > **Try it.** Write `layer(W, b, x)` and `size(sizes)`: how many parameters a network has whose layers are so large, such as `[784, 128, 10]`.
 
 ```python start layer.py
@@ -175,6 +183,8 @@ The last layer gives a score to each answer: cat 2.0, dog 1.0, bird 0.1. We want
 **Softmax**: take e to the power of each score, then divide by the sum. Everything is above 0, the order stays, and what is a little ahead gets **much** ahead.
 
 One trick for real machines: `e^1000` is too large for any number. Taking the largest score away from all of them first changes nothing in the result.
+
+**In practice.** Softmax is the last step of most networks that choose between answers, from labelling a photo to picking a language model's next word. The libraries people use take the largest score away first too, so that nothing overflows.
 
 > **Try it.** Write `softmax(scores)`, with that trick.
 

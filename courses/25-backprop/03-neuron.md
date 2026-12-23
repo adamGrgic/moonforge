@@ -9,6 +9,8 @@ A weight says how much its input counts. The bias moves the whole sum up or down
 
 Made of values, a neuron remembers how its answer came about. Call `backward` on the answer, and every weight has a grad: how many times as far the answer moves as that weight, for a small move.
 
+**In practice.** Large networks are made of many such neurons. Their weights get grads the same way.
+
 > **Try it.** Write the line in `neuron`, and see which weight the answer leans on most.
 
 ```js start neuron.js
@@ -1014,6 +1016,8 @@ The engine is given. The rest does nothing yet, and no comment says how: `neuron
 `lossOf` gives the mean of the misses, as in the last lab. `train` gives back the loss of every round.
 
 It runs 1000 rounds at a rate of 0.3, from a weight and a bias of 0, as Machine learning did. That found `price = 2.976 · size + 0.268`.
+
+**In practice.** Real networks are trained by this same loop. They only have far more weights.
 
 > **Try it.** Write the five, and see which line the engine finds.
 

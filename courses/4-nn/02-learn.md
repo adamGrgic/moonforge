@@ -6,6 +6,8 @@ Turn a gear, and it turns the next one twice as fast, which turns a third three 
 
 A network is such a chain: the weight changes the sum, the sum changes the output, the output changes the loss. How much does the loss change with the weight? **Multiply the slopes along the way.**
 
+**In practice.** Nearly every neural network learns by this rule. A large one has millions of weights, and for each the slopes are multiplied along the way from that weight to the loss.
+
 > **Try it.** Here `loss = (tanh(w · x) - y)²`. Write the slope of each step, and multiply. The slope of `tanh(z)` is `1 - tanh(z)²`.
 
 ```python start gears.py
@@ -60,6 +62,8 @@ Doing this by hand for every network would be misery. So make numbers that **rem
 - In `c = a * b`, a gets the blame of c **times b**, and b times a.
 
 A number used twice gets blame from both sides, and they **add up**. That is why it says `+=`.
+
+**In practice.** The name for this is automatic differentiation. A person writes only how the answer is worked out, and the library finds every slope.
 
 > **Try it.** Write the two `back` functions. This class is the heart of every library for deep learning.
 
@@ -149,6 +153,8 @@ In which order should the blame be handed on? A number may hand it on only once 
 So list the numbers such that each comes after those it was made of. Then go through that list **from the end**. If you did the algorithms course: it is a topological sort.
 
 Going down into what each was made of, and adding it to the list afterwards, gives just that order.
+
+**In practice.** Libraries for deep learning keep such a list as they go, and walk it from the end. Its numbers are kept until the way back reaches them, which is much of why training needs far more memory than using a model.
 
 > **Try it.** Write `backward(end)`. It sets `end.grad` to 1, and calls `back` on each number once.
 
@@ -255,6 +261,8 @@ Two inputs, four neurons that bend, one that answers. The way back is written ou
 
 The grid shows what the network says between the corners, as it learns. Play it.
 
+**In practice.** Real networks learn the same way, only with far more neurons, layers and examples. Nobody sets their weights: they are found, as here.
+
 > **Try it.** Write the line for `blame`, step 2. The slope of tanh is `1 - h[j] ** 2`.
 
 ```python start finds.py
@@ -338,6 +346,8 @@ A mistake in the way back is sly. The network learns anyway, only worse, and you
 So check it, once, on a tiny network. Feel each slope by trying: change the one weight a little each way, and see what the loss does. It must agree with what your way back says.
 
 Compare them **in proportion**: the difference over the size of the two. Below 0.00001 is fine. Above 0.01 something is wrong.
+
+**In practice.** Libraries for deep learning come with a tool for this check, for people who write a new kind of layer. Trying is too slow to train with, since it runs the network again for every weight.
 
 > **Try it.** Write `felt(f, w, i)`, the slope of `f` for the i-th weight, and `apart(a, b)`. One of the two slopes given here is wrong. Which?
 

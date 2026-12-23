@@ -9,6 +9,8 @@ The simplest way learns nothing at all. Keep all the examples. For a new one, lo
 - Run it. The dots are two kinds of flowers, by the length and width of a petal.
 - With k = 1, one odd flower decides alone. A larger k asks more of them.
 
+**In practice.** Finding the nearest is how many search and suggestion systems work: each item becomes a row of numbers, and the closest rows are offered. Chat assistants that look things up often find passages the same way, and put them in the prompt.
+
 > **Try it.** Write `kind(flower, k)`. Sort the examples by their distance, and take the most common kind among the first k.
 
 ```python start neighbours.py
@@ -57,6 +59,8 @@ A line gives any number. For yes or no we want a **chance**, from 0 to 1. So ben
 - A large z comes near 1, one far below 0 near 0. It never gets there.
 
 The model `sigmoid(w·x + b)` is called logistic regression. In spite of its name, it sorts things into kinds. Where `w·x + b` is 0 is the **border** between them.
+
+**In practice.** Logistic regression is still a common choice for yes or no questions, such as whether a loan will be repaid. Its weights can be read.
 
 > **Try it.** Write `sigmoid(z)`. Then set `w` and `b` so that somebody who studied 3 hours has an even chance to pass, and 5 hours give more than 95 in a hundred.
 
@@ -112,6 +116,8 @@ So the loss is **-log(the chance given to what happened)**. It is called **cross
 - Said 0.01: 4.6. Being sure and wrong costs most.
 
 Now the surprise. Work out the slope of all this, and it comes to the same as before: `(chance - truth) · x`.
+
+**In practice.** Cross-entropy is the loss most classifiers are trained with. Language models use it too: at each word, the loss is minus the log of the chance they gave the word that really came next.
 
 > **Try it.** Write `loss(chance, truth)`, and the line that learns `w` and `b`.
 
@@ -182,6 +188,8 @@ Ask two questions instead:
 
 One is easily had at the cost of the other. Call everyone ill, and recall is perfect. **F1** is high only where both are: `2·p·r / (p + r)`.
 
+**In practice.** A spam filter cares most about precision, since a good mail lost is worse than spam let through. Screening for an illness cares most about recall, since a missed case is worse than a second test.
+
 > **Try it.** Write `measure(said, true)`, which gives precision, recall and F1. Where nothing can be divided, it is 0.
 
 ```python start measure.py
@@ -217,6 +225,8 @@ How likely is a mail with the word "win" spam? **Bayes**: how common is spam, ti
 With many words, multiply all their chances. That pretends that words do not go together, which is wrong, and so it is called **naive**. It works well all the same.
 
 Two tricks: add up logarithms, since a product of many small numbers becomes 0. And add 1 to each count, so that a word never seen before does not rule everything out.
+
+**In practice.** Naive Bayes was among the first spam filters in wide use. It is still a quick first model for sorting text.
 
 > **Try it.** Write `score(words, kind)`: the log of how common the kind is, plus the log of each word's chance.
 
