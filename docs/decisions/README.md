@@ -31,3 +31,5 @@
 | [0028](0028-agents-programs-are-found-each-start-and-offered-once-signed-in.md) | Agents' programs are found afresh at each start, and offered only once they start signed in | proposed | 2026-12-23 |
 | [0029](0029-packs-are-fetched-from-their-maker-at-a-press.md) | Packs are fetched from their maker's own copy at the person's press | proposed | 2026-12-23 |
 | [0030](0030-the-mythwright-it-carries-ends-with-its-server.md) | The Mythwright it carries ends with its server, however the server ends | proposed | 2026-12-23 |
+| [0031](0031-a-lesson-may-carry-its-program-in-several-languages.md) | A lesson may carry its program in several languages, each held to the original's answers | proposed | 2026-12-23 |
+| [0032](0032-every-lesson-runs-in-the-page.md) | Every lesson runs in the page, and what is large or a maker's own is a pack | proposed | 2026-12-23 |
