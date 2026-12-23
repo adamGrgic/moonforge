@@ -1,0 +1,54 @@
+# Numbers on a machine: the outline
+
+Thirteen lessons and four labs in four parts, in the order they are done. Part 1 is written, in `01-whole.md`. Parts 2 to 4 are
+outlined here and not written yet.
+
+Parts 1 to 3 need no other course. Where a later lesson needs one, it says which. Every lesson is a program to change and run, with
+its answer checked. Each part ends with a lab, "On your own", which gives no program to begin from and mixes the part's ideas.
+Where a run should surprise, the lesson asks first: "Decide, then run."
+
+## 1 · Whole numbers
+
+1. **Bits that count.** Places worth 1, 2, 4, 8, and so many patterns and no more. *To do:* write `value(bits)` and
+   `bits(n, width)`.
+2. **Below zero.** Two's complement: the top bit is worth minus what it would be. *To do:* write `signed(bits)`.
+3. **Over the edge.** Overflow: a sum that does not fit wraps round, or saturates. *To do:* write `wrap(n, width)` and
+   `saturate(n, width)`.
+4. **On your own: an adder.** The lab of this part. *To do:* from nothing, write `add(a, b)` for two patterns of any one width: the
+   pattern of the sum, and whether the signed sum did not fit.
+
+## 2 · Numbers with a point
+
+1. **Sign, exponent, fraction.** The 32 bits of a floating-point number (fp32) are three fields. *To do:* write `decode(bits)`,
+   from the pattern to the number.
+2. **The gaps between numbers.** With each doubling the numbers lie twice as far apart, and 16 777 217 is not among them.
+   *To do:* write `gap(x)`, and find the first whole number fp32 cannot hold.
+3. **Rounding.** 0.1 is not among them either. The nearest is taken, and the small errors add up. *To do:* add 0.1 ten times, and
+   write `close(a, b)`, the right way to ask whether two such numbers are the same.
+4. **Infinity, and what is not a number.** What a sum past the largest gives, what 0 / 0 gives, and how one bad number spreads
+   through a whole batch. *To do:* find the one example that made the loss of a batch not a number.
+5. **On your own: the nearest number there is.** The lab of this part. *To do:* from nothing, write `nearest(x)`: the pattern of the
+   fp32 number nearest to `x`, how far off it is, and infinity where `x` is too large.
+
+## 3 · Fewer bits
+
+1. **Half precision.** fp16: 5 bits of exponent and 10 of fraction, so nothing above 65 504 and about three digits. *To do:* write
+   `to_half(x)`, and find its largest number and its gap at 1000.
+2. **bf16: range before precision.** The exponent of fp32 with 7 bits of fraction. *To do:* write `to_bf16(x)` by cutting an fp32,
+   and hold it against fp16 on a large number and on a fine one.
+3. **Eight bits.** fp8 in its two layouts, one with more exponent and one with more fraction, and whole numbers of 8 bits with a
+   scale. *To do:* decode the patterns of both layouts, and list what each can hold. It leads to Serving models.
+4. **On your own: which format holds it?** The lab of this part. *To do:* from nothing, put a list of weights into fp16, bf16 and
+   8 bits with a scale, and say for each how far off the worst weight is.
+
+## 4 · Sums that hold
+
+1. **A sum that loses its small numbers.** A hundred million and one is a hundred million. The order of adding matters, and a sum
+   in pairs or one that carries what was lost keeps it. *To do:* write `kahan(numbers)`. Parallel patterns has the sum in pairs.
+2. **Softmax that does not overflow.** `exp(1000)` is infinity. Take the largest score off all of them first. It opens with
+   softmax written again, from its tests alone: its home is Probability for ML. *To do:* write `softmax(scores)` that is right for
+   `[1000, 1001, 1002]`. *Needs:* Probability for ML, part 3.
+3. **The logarithm of a sum.** Log-sum-exp, and why a loss is computed from scores and never from chances. *To do:* write
+   `log_softmax(scores)`. Information theory says what that loss is.
+4. **On your own: a loss that never breaks.** The lab of this part. *To do:* from nothing, write the loss of a batch of scores so
+   that it is right for scores of a thousand, of minus a thousand, and for a hundred thousand small ones added up.
