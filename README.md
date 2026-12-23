@@ -30,6 +30,7 @@ A fresh install opens on one workspace, **Learning**, with these courses in it:
 - **Linear algebra**, from vectors to multiplying matrices in tiles.
 - **A history of mathematics**, from counting in sixties to the problems still open.
 - **CUDA**, from the first kernel to a model that learns on the card.
+- **Retrieval**: how a program finds the passage that answers a question, worked by hand on lists of three numbers.
 
 Where a course needs a tool that is not installed, such as a CUDA compiler, a small stand-in runs its lessons on the processor. The
 output says which of the two ran it. Courses are Markdown files in [courses/](courses/), and `node scripts/courses.mjs check courses/*`
@@ -91,7 +92,7 @@ desktop/windows.sh    # puts it under your programs, with a shortcut in the Star
 |---|---|
 | The page alone | The lessons that are in the page itself: Assembly's three labs (two on the simulated processor, and a picture from a shader) and the first two parts of GPUs, 13 lessons of shaders. What you write is kept by the browser. |
 | The app | All of the above, and every course to read. The other 26 lessons of GPUs run in the page too, on your own graphics card. What you make is kept on your disk. |
-| The app, and Mythwright | The other 229 lessons, which are programs: 205 in Python, and the rest in C, CUDA and LLVM's language. Each is run behind Mythwright's wall, with no network. And an agent beside you. |
+| The app, and Mythwright | The other 238 lessons, which are programs: 205 in Python, 9 in JavaScript, and the rest in C, CUDA and LLVM's language. Each is run behind Mythwright's wall, with no network. And an agent beside you. |
 
 Mythwright is looked for where it installs itself, and `MOONFORGE_ENGINE` names another. It is started only when a program is first
 run or an agent first asked for. Without it the app says so (error 2001, in [docs/errors.md](docs/errors.md)) and the rest goes on.
