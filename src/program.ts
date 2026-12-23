@@ -248,5 +248,6 @@ export function answerOf(lab: Pick<ProgramLab, 'tests' | 'expect' | 'done'>, cam
     if (!Number.isFinite(at)) return no(ways.some((way) => lines.includes(way)) ? `It prints “${wanted}” too early.` : `It should print “${wanted}”${ways.length > 1 ? ` (or ${ways.slice(1).map((way) => `“${way}”`).join(', or ')})` : ''}, and does not yet.`);
     from = at + 1;
   }
-  return { right: true, says: lab.done ?? (cases.length > 1 ? `All ${cases.length} checks are right.` : 'It does what was asked.') };
+  if (lab.done !== undefined) return { right: true, says: lab.done, markdown: true };
+  return { right: true, says: cases.length > 1 ? `All ${cases.length} checks are right.` : 'It does what was asked.' };
 }

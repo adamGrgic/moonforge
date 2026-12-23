@@ -66,6 +66,20 @@ test('every name of every course that comes with the app keeps the convention', 
   assert.deepEqual(namesWrong(partsIn(folders), GIVEN), []);
 });
 
+test('every closing sentence of every course is one line that is whole when it is drawn, a link allowed and no tag, and no check’s name has code marks, for it is shown as it stands', () => {
+  const folders = readdirSync(join(import.meta.dirname, '..', 'courses')).map((one) => join(import.meta.dirname, '..', 'courses', one));
+  const lessons = partsIn(folders).flatMap(({ part }) => part.lessons);
+  const closing = lessons.filter((one) => one.done !== undefined);
+  assert.ok(closing.some((one) => one.done.includes('`')));
+  for (const { id, done } of closing) {
+    assert.ok(done, `${id} closes with nothing`);
+    // A link is drawn as one, and only to an address a page may follow; a tag would be shown as text, so none is written.
+    const words = done.replace(/`[^`]+`/g, 'code').replace(/\*\*[^*]+\*\*/g, 'strong').replace(/\[[^\]]+\]\([^)]+\)/g, 'link');
+    assert.doesNotMatch(words, /`|\*\*|<[a-z/!]|^([-+*>|]|#+|\d+[.)])\s/i, `${id} has a mark that is not closed, a tag, or begins as a list, a heading or a quote does`);
+  }
+  for (const { id, tests = '' } of lessons) for (const [, , name] of tests.matchAll(/\bcheck\(\s*f?(['"])((?:\\.|(?!\1).)*)\1/g)) assert.doesNotMatch(name, /`|\*\*\S+\*\*/, `${id}: a check called ${name}`);
+});
+
 test('a course that breaks the convention is named, each name with what is wrong with it', () => {
   const lesson = (title) => `# ${title}\n> **Try it.** Do.\n\`\`\`python start ${title.length}.py\nx = 1\n\`\`\`\n`;
   const part = (course, id, name, ...titles) => ({ ...partOf(`workspace: w | ${course}\nproject: ${id} | ${name}\n\n${titles.map(lesson).join('')}`, `${id}.md`) });

@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { lessonOf } from './lessons.ts';
 import type { Came } from './program.ts';
@@ -33,7 +34,7 @@ test('lines of one chart share what is along the bottom, with a gap where one ha
 
 test('an answer is right where every check is, and else the first that is not is said', () => {
   const lab = { tests: 'check()', done: 'Well.' };
-  assert.deepEqual(answerOf(lab, came({ output: '@ok a\n@ok b' })), { right: true, says: 'Well.' });
+  assert.deepEqual(answerOf(lab, came({ output: '@ok a\n@ok b' })), { right: true, says: 'Well.', markdown: true });
   assert.deepEqual(answerOf(lab, came({ output: '@ok a\n@no b. It gave 2, and should give 3' })), { right: false, says: 'b. It gave 2, and should give 3. 1 of 2 are right.' });
   assert.match(answerOf(lab, came({ exit: 1, errors: 'Traceback:\n  File "main.py", line 2\nNameError: name \'x\' is not defined\n' })).says, /^It broke before it ended\. NameError: name 'x' is not defined$/);
   assert.match(answerOf(lab, came({ stopped: 'It ran longer than 10 seconds.', exit: null })).says, /never ends\?$/);
@@ -47,6 +48,25 @@ test('a line that may be said two ways, as two versions of a tool say it, is rig
   assert.equal(answerOf(lab, came({ output: 'line 100: invalid configuration argument\ndone' })).right, true);
   assert.equal(answerOf(lab, came({ output: 'done' })).says, 'It should print “line 100: invalid configuration argument” (or “line 100: invalid argument”), and does not yet.');
   assert.equal(answerOf(lab, came({ output: 'done\nline 100: invalid argument' })).right, false);
+});
+
+// The panel itself needs the kit and a page, so how it draws the sentence is read in its code.
+test('a closing sentence with Markdown is drawn, and not shown raw', () => {
+  const done = '`at` comes 9 times, more than `th` or any other pair.';
+  assert.deepEqual(answerOf({ tests: 'check()', done }, came({ output: '@ok a' })), { right: true, says: done, markdown: true });
+  const panel = readFileSync(new URL('./panels.tsx', import.meta.url), 'utf8');
+  const answer = /class="mf-answer"[\s\S]*?<\/div>/.exec(panel)?.[0] ?? '';
+  assert.match(answer, /\{answer\.markdown \? <Prose source=\{answer\.says\} look="article" \/> : answer\.says\}/);
+  assert.equal(answer.match(/answer\.says/g)?.length, 2, 'it is said nowhere else in the panel');
+  assert.doesNotMatch(panel, /innerHTML/i);
+});
+
+test('what a check says of a program is plain, so that a sum, a list or what was printed is shown as it stands', () => {
+  const lab = { tests: 'check()', expect: ['*a*'], done: '`Well.`' };
+  const outputs = [{ output: '@no (2 * -3 + 10) * -2 is -8. It gave "<b>*x*</b>", and should give [[1, 2], [3, 4]]' }, { output: '@ok a' }, { exit: 1, errors: 'TypeError: __init__() takes `2`' }, { stage: 'build' as const, exit: 1, errors: 'main.c:3:5: error: expected `;`' }, { stopped: 'It ran longer than 10 seconds.', exit: null }];
+  for (const one of outputs) assert.deepEqual([answerOf(lab, came(one)).right, answerOf(lab, came(one)).markdown], [false, undefined]);
+  assert.equal(answerOf(lab, came(outputs[0])).says, '(2 * -3 + 10) * -2 is -8. It gave "<b>*x*</b>", and should give [[1, 2], [3, 4]].');
+  assert.deepEqual(answerOf({ tests: 'check()' }, came({ output: '@ok a\n@ok b' })), { right: true, says: 'All 2 checks are right.' });
 });
 
 test('lines that have to be printed are looked for in their order', () => {

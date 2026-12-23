@@ -8,6 +8,9 @@ import { MEMORY_FROM, REGISTERS, wordAt } from './riscv.ts';
 export interface Answer {
   right: boolean;
   says: string;
+  /** Said only where `says` is a lesson's own words, in Markdown. Any other is plain, and shown as it stands: it may hold a sum
+   *  (2 * -3), a list ([1, 2]) or what a program printed, and none of that is Markdown. */
+  markdown?: true;
 }
 
 /** A small picture read back from the GPU: how bright each dot is, 0 to 1, the top row first. */
@@ -57,7 +60,7 @@ export interface ProgramLab extends Common {
   tests?: string;
   /** Lines it has to print, in this order. */
   expect?: string[];
-  /** What is said once it is right. */
+  /** What is said once it is right, in Markdown: a line, as one of the lesson. */
   done?: string;
 }
 

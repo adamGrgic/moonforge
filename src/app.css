@@ -532,8 +532,19 @@ html {
   color: var(--mg-text);
 }
 
-.mf-answer[data-right='true'] strong {
+.mf-answer[data-right='true'] > strong {
   color: var(--mg-go);
+}
+
+/* A closing sentence drawn from Markdown goes on in the line of the verdict, in its size and colour. */
+.mf-lesson .mf-answer > :not(strong),
+.mf-lesson .mf-answer > :not(strong) > p {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
 }
 
 .mf-code {

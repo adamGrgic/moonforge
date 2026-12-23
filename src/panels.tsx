@@ -132,13 +132,14 @@ export function Lesson({ app, bench, onOpen }: { app: MoonGlass; bench: Bench; o
           Check my answer
         </button>
       )}
-      <p class="mf-answer" role="status" data-right={answer ? String(answer.right) : undefined}>
+      {/* No paragraph of its own: what the kit draws from Markdown brings one. */}
+      <div class="mf-answer" role="status" data-right={answer ? String(answer.right) : undefined}>
         {answer && (
           <>
-            <strong>{answer.right ? 'That is it.' : 'Not yet.'}</strong> {answer.says}
+            <strong>{answer.right ? 'That is it.' : 'Not yet.'}</strong> {answer.markdown ? <Prose source={answer.says} look="article" /> : answer.says}
           </>
         )}
-      </p>
+      </div>
     </div>
   );
 }
