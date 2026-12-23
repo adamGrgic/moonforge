@@ -17,6 +17,7 @@ use crate::agent::Agent;
 use crate::client::Refused;
 use crate::code::Code;
 use crate::engine::keep;
+use crate::graphics::Graphics;
 use crate::http::{self, Answer, Request};
 use crate::kept::Kept;
 use crate::{page, same, secret};
@@ -41,6 +42,8 @@ pub struct Server {
     secret: String,
     links: Mutex<HashMap<String, Instant>>,
     pages: Mutex<Vec<String>>,
+    /// The machine's graphics card, as its driver says it.
+    graphics: Graphics,
 }
 
 type Said = Result<Answer, Refused>;
@@ -76,6 +79,7 @@ impl Server {
                 secret: proof,
                 links: Mutex::default(),
                 pages: Mutex::new(pages),
+                graphics: Graphics::here(),
             }),
             listener,
         ))
@@ -243,6 +247,7 @@ impl Server {
                 )?
             }
             ("POST", "/api/ask/invite") => self.agent.invite(project, &request.text())?,
+            ("GET", "/api/graphics") => self.graphics.read(),
             ("GET", "/api/run") => self.agent.runs()?,
             ("POST", "/api/run") => self.agent.run(&body())?,
             ("POST", "/api/ask/leave") => self.agent.leave()?,

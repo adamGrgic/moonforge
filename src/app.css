@@ -1676,6 +1676,50 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
   color: var(--mg-faint);
 }
 
+.mf-graphics {
+  gap: 20px;
+}
+
+.mf-graphics h3 {
+  margin: 0 6px 6px;
+  color: var(--mg-dim);
+  font-size: calc(12px * var(--mg-size));
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.mf-graphics .mf-says {
+  margin: 0 6px;
+}
+
+.mf-graphics-card + .mf-graphics-card {
+  margin-top: 16px;
+}
+
+.mf-graphics-name {
+  margin: 0 6px 10px;
+  font-size: calc(16px * var(--mg-size));
+  font-weight: 600;
+}
+
+.mf-graphics-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px;
+  margin: 0 6px 6px;
+}
+
+.mf-graphics .mg-stat,
+.mf-graphics .mg-props {
+  border-radius: 0;
+}
+
+.mf-graphics .mg-props {
+  padding-left: 6px;
+  padding-right: 6px;
+}
+
 .mf-output {
   gap: 16px;
 }

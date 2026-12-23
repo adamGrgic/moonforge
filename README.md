@@ -60,9 +60,12 @@ The newest courses were written by agents and read by a council of reviewing age
 it went in. A lesson still counts as done only once somebody who is learning has read it.
 
 Where a course needs a tool that is not installed, such as a CUDA compiler, a small stand-in runs its lessons on the processor. The
-output says which of the two ran it. Courses are Markdown files in [courses/](courses/), and `node scripts/courses.mjs check courses/*`
-holds every name to the convention ([decision 0016](docs/decisions/0016-names-follow-one-convention.md)) and runs every lesson as it begins
-and with its answer. A lesson whose language is not on the machine is not run, and the check says how many those were.
+output says which of the two ran it. The Graphics panel says which graphics card the machine has, as its driver tells the server,
+how busy it is, what the page draws with, and whether such a compiler is found.
+
+Courses are Markdown files in [courses/](courses/), and `node scripts/courses.mjs check courses/*` holds every name to the convention
+([decision 0016](docs/decisions/0016-names-follow-one-convention.md)) and runs every lesson as it begins and with its answer. A lesson
+whose language is not on the machine is not run, and the check says how many those were.
 
 Learning keeps changing, and what you change of it stays yours. When a newer version comes, a lesson only it changed is taken as it
 is, and one only you changed stays as you left it. One you both changed keeps yours, and says an update is available, with Compare,

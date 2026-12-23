@@ -64,6 +64,7 @@ import { Picture } from './shader.ts';
 import { actsOn, screenOf, seenIn } from './seen.ts';
 import { sharedHere } from './shared.ts';
 import { Artifacts } from './artifactsview.tsx';
+import { Graphics } from './graphicsview.tsx';
 import { keptMotion, Settings } from './settings.tsx';
 import { SKIES, skyOf, skyScene } from './skies.ts';
 import { explainCode } from './explain.ts';
@@ -232,6 +233,7 @@ const app: Template = {
     panel('artifacts', () => <Artifacts app={app} bench={bench} light={light} page={() => <Simulation app={app} bench={bench} />} />);
     panel('notebook', () => <Notebook app={app} bench={bench} sliders={sliders} light={light} onOpen={(id) => reveal(id, true)} />);
     panel('registers', () => <Registers bench={bench} />);
+    panel('graphics', () => <Graphics />);
     /** The lines chosen together, in the order they are drawn, where the tree lets several be chosen. */
     let chosenLines: readonly string[] = [];
     panel('projects', () => <Projects app={app} places={places} bench={bench} kept={kept} onChosen={(lines) => (chosenLines = lines)} onOpen={(part, component) => (places.goTo(part), reveal(component))} onSee={(part, artifact) => (places.goTo(part), bench.see(artifact), app.openView('artifacts'))} />);

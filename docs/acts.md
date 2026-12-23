@@ -81,6 +81,7 @@ only in the part before them. `./moonforge do` does the same acts from the comma
 | `panel.artifacts` | Show or hide Artifacts | `alt+shift+i` | `open` |
 | `panel.program` | Show or hide Program | `alt+shift+y` | `open` |
 | `panel.output` | Show or hide Output | `alt+shift+u` | `open` |
+| `panel.graphics` | Show or hide Graphics |  | `open` |
 | `view.open.lesson` | Open view: Lesson |  | `open` |
 | `view.open.assembly` | Open view: Assembly |  | `open` |
 | `view.open.shader` | Open view: Shader |  | `open` |
@@ -99,6 +100,7 @@ only in the part before them. `./moonforge do` does the same acts from the comma
 | `view.open.artifacts` | Open view: Artifacts |  | `open` |
 | `view.open.program` | Open view: Program |  | `open` |
 | `view.open.output` | Open view: Output |  | `open` |
+| `view.open.graphics` | Open view: Graphics |  | `open` |
 | `layout.reset` | Reset the layout | `alt+0` | none: How the panels lie is the person’s own; the agent opens what it shows (act=open). |
 | `look.tier` | Next look tier (full, reduced, flat) | `alt+t` | none: How Moonforge looks is the person’s own choice. |
 | `palette.open` | Show all commands | `mod+k` | none: A list of the person’s commands and keys: the agent is told its acts instead. |
@@ -191,7 +193,7 @@ Each is said by `mw emit` of the app's act topic, as the agent is told: `act=NAM
 | `see` | `id=loop:time` | Shows an artifact: an output of a file, by the file's id and registers, time, steps or picture; or one that was kept, by its own id. |
 | `step` | `to=9` | Takes the run to that step, forward or back: 0 is before the first line. |
 | `point` | `line=4 says="the sum grows here"` | Marks a line of the code being worked on and writes a few words by it, until they go on. line=0 takes it away. |
-| `open` | `panel=time` | Opens a panel: lesson (Lesson), assembly (Assembly), shader (Shader), registers (Registers and memory), picture (Picture), time (Over time), sliders (Sliders), made (Made for you), ask (Ask), projects (Projects), recipe (Recipe), steps (Steps), canvas (rocketfactory), tune (This step), notebook (Notebook), artifacts (Artifacts), program (Program), output (Output). |
+| `open` | `panel=time` | Opens a panel: lesson (Lesson), assembly (Assembly), shader (Shader), registers (Registers and memory), picture (Picture), time (Over time), sliders (Sliders), made (Made for you), ask (Ask), projects (Projects), recipe (Recipe), steps (Steps), canvas (rocketfactory), tune (This step), notebook (Notebook), artifacts (Artifacts), program (Program), output (Output), graphics (Graphics). |
 | `workspace` | `name="Compilers"` | Makes a workspace, with one empty project in it, at the end of the workspaces. It is not opened. |
 | `project` | `name="Lean" part="1 · Numbers"` | Makes a project, empty, at the end of the workspace that is open, with one part called part (Part 1 where none is named). It is not opened. |
 | `part` | `project=ID name="2 · Proofs"` | Adds a part, empty, at the end of a project of the workspace that is open, by the project id screen.md gives. It is not opened. |

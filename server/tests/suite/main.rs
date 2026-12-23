@@ -1,5 +1,7 @@
 //! The server as a page and a stranger meet it: asked over a real connection, with no Mythwright at all.
 
+mod graphics;
+
 use std::collections::HashMap;
 use std::fs;
 use std::io::{Read, Write};
@@ -445,4 +447,13 @@ fn nothing_of_another_mythwright_is_read_unless_the_person_connected_it_on_this_
     let owner: Result<(), _> = engine.as_owner(1, |_| Ok(()));
     assert_eq!(owner.unwrap_err().code, Code::OwnersToDo, "nothing is done there as its owner");
     let _ = fs::remove_dir_all(&data);
+}
+
+#[test]
+fn the_graphics_card_is_told_only_to_a_page_that_is_signed_in() {
+    let rig = rig();
+    assert_eq!(rig.ask("GET", "/api/graphics", "", "").status, 401);
+    let told = rig.ask("GET", "/api/graphics", &rig.page(), "").json();
+    assert!(["read", "none", "failed", "garbled", "slow"].contains(&told["driver"].as_str().unwrap()), "{told}");
+    assert!(told["cards"].is_array() && told["compilers"][0]["found"].is_boolean(), "{told}");
 }
