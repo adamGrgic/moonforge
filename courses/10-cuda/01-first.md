@@ -353,6 +353,7 @@ int main() {
 ```
 ```expect
 line 100: invalid configuration argument
+or line 100: invalid argument
 done
 ```
 ```done

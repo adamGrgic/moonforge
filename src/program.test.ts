@@ -41,6 +41,14 @@ test('an answer is right where every check is, and else the first that is not is
   assert.match(answerOf(lab, came({ stage: 'build', exit: 1, errors: 'main.c:3:5: error: expected a ;\n   3 | x\n' })).says, /^It could not be built\. main\.c:3:5: error: expected a ;$/);
 });
 
+test('a line that may be said two ways, as two versions of a tool say it, is right either way and in its place', () => {
+  const lab = { expect: ['line 100: invalid configuration argument\nline 100: invalid argument', 'done'] };
+  assert.equal(answerOf(lab, came({ output: 'line 100: invalid argument\ndone' })).right, true);
+  assert.equal(answerOf(lab, came({ output: 'line 100: invalid configuration argument\ndone' })).right, true);
+  assert.equal(answerOf(lab, came({ output: 'done' })).says, 'It should print “line 100: invalid configuration argument” (or “line 100: invalid argument”), and does not yet.');
+  assert.equal(answerOf(lab, came({ output: 'done\nline 100: invalid argument' })).right, false);
+});
+
 test('lines that have to be printed are looked for in their order', () => {
   const lab = { expect: ['one  two', 'three'] };
   assert.equal(answerOf(lab, came({ output: 'one two\nx\nthree\n' })).right, true);

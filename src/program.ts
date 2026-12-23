@@ -240,10 +240,12 @@ export function answerOf(lab: Pick<ProgramLab, 'tests' | 'expect' | 'done'>, cam
   if (lab.tests && !cases.length) return no('Nothing in it could be looked at.');
   let from = 0;
   const lines = words.split('\n').map((line) => line.trim().replace(/\s+/g, ' '));
+  // A line may be said several ways, one under the other (what one version of a tool says and what another does): any one will do.
   for (const one of lab.expect ?? []) {
-    const wanted = one.trim().replace(/\s+/g, ' ');
-    const at = lines.indexOf(wanted, from);
-    if (at < 0) return no(lines.includes(wanted) ? `It prints “${wanted}” too early.` : `It should print “${wanted}”, and does not yet.`);
+    const ways = one.split('\n').map((way) => way.trim().replace(/\s+/g, ' '));
+    const at = Math.min(...ways.map((way) => lines.indexOf(way, from)).filter((at) => at >= 0));
+    const [wanted] = ways as [string];
+    if (!Number.isFinite(at)) return no(ways.some((way) => lines.includes(way)) ? `It prints “${wanted}” too early.` : `It should print “${wanted}”${ways.length > 1 ? ` (or ${ways.slice(1).map((way) => `“${way}”`).join(', or ')})` : ''}, and does not yet.`);
     from = at + 1;
   }
   return { right: true, says: lab.done ?? (cases.length > 1 ? `All ${cases.length} checks are right.` : 'It does what was asked.') };

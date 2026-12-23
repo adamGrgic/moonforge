@@ -19,7 +19,7 @@
 //   ```python start pairs.py       the program it begins with, and the name of its file; its part and that name are the lesson's id,
 //                                  which never changes: a lesson whose file is renamed says the id it had, `start new.py id=dsa1-pairs`
 //   ```python tests                put after it to look at the answer: check('what it says', lambda: f(1), 2)
-//   ```expect                      or lines it has to print, in their order
+//   ```expect                      or lines it has to print, in their order; a line `or …` is another way the one before may read
 //   ```done                        what is said once it is right
 //   ```python answer               an answer, which the check runs and the app is never given
 //
@@ -55,7 +55,8 @@ export function partOf(text, named) {
         const { way, lang, file, lines, fixed } = block;
         const body = lines.join('\n');
         if (way === 'words') now.lesson += `${block.head}\n${body}\n${line}\n`;
-        else if (way === 'expect') now.expect = lines.filter((one) => one.trim());
+        // A line that begins with `or ` is another way the line before it may read: one of them is printed.
+        else if (way === 'expect') now.expect = lines.filter((one) => one.trim()).reduce((all, one) => (/^or /.test(one) && all.length ? [...all.slice(0, -1), `${all.at(-1)}\n${one.slice(3)}`] : [...all, one]), []);
         else if (way === 'done') now.done = lines.join(' ').trim();
         else {
           now[way] = body;
