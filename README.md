@@ -6,9 +6,12 @@
 # Moonforge
 
 Moonforge is an editor for learning the building blocks of today's AI and computing. Each lesson is a few short paragraphs and a program
-to change and run. You see what it did, step by step where that helps, and most lessons check whether you got it right.
+to change and run. You see what it did, step by step where that helps, and most lessons check whether you got it right. An agent
+of yours can sit beside you, see the lesson you have open, and explain it or add to it.
 
-![The assembly lab: the projects, the code with its play bar, the registers, a simulation and an agent to ask](docs/pictures/prototype.png)
+![Moonforge: the projects, a lesson with its code, what it printed, and an agent beside it](docs/pictures/moonforge-still.png)
+
+[A short video of it in use](docs/pictures/moonforge.webm).
 
 It is a first look that runs. [Run it](#run-it) says what you need, and what runs with what.
 
@@ -18,8 +21,29 @@ It had another name and id from 2026-12-21 to 2026-12-22: what was made under th
 
 A fresh install opens on one workspace, **Learning**, with fifteen projects: Assembly, GPUs, Data structures and algorithms, System
 design, Machine learning, Neural networks, Language models, Reinforcement learning, LLVM, CUDA, Linear algebra, Probability and
-statistics, Calculus and optimisation, Building with AI, and Running models. It opens on Assembly's first lesson. Each lesson is a lab,
-and you need to have written small programs before: the labs are in Python, and the newest in JavaScript.
+statistics, Calculus and optimisation, Building with AI, and Running models. A fresh start opens Assembly's first lesson. Each lesson is a lab,
+and you need to have written small programs before: most are in Python, and the newest in JavaScript.
+
+**Every lesson is a program you run.** There are 404 in the courses, in 89 parts, and 390 of them check whether what you wrote
+is right. Where each runs:
+
+| Lessons | In | Where it runs |
+|---|---|---|
+| 20 | WGSL | in the page, on your own graphics card, through WebGPU |
+| 6 | shaders (GLSL) | in the page, drawn with WebGL2 |
+| 112 | JavaScript | in the page |
+| 242 | Python | in the Mythwright Moonforge carries, behind a wall, with no network |
+| 1 | C | the same |
+| 7 | LLVM's language | the same, step by step, by a small interpreter of Moonforge's in Python |
+| 16 | CUDA | the same: on your NVIDIA card once CUDA is installed, and on the processor until then |
+
+**CUDA's lessons** run on the processor where no CUDA compiler is found, and the output says that it stood in for a card. Where an
+NVIDIA driver is, the lesson and the Graphics panel offer *Install CUDA for your graphics card*. One press shows NVIDIA's licence,
+then fetches NVIDIA's compiler from NVIDIA, 82.8 MB, and checks every file. The lessons then run on your card, and Remove takes it
+away again ([decision 0029](docs/decisions/0029-packs-are-fetched-from-their-maker-at-a-press.md)).
+
+**The Graphics panel** names the graphics card the machine has, as its driver tells the server. It says how busy the card is, what
+the page draws with, and whether a CUDA compiler is found.
 
 A short course is a part of the project it belongs to, and a course of several parts is one part with each of them a folder
 ([decision 0024](docs/decisions/0024-a-course-may-join-a-project-as-one-part.md)). Here they are as paths, in the order to take them.
@@ -62,11 +86,6 @@ Beside Learning, **A history of mathematics** comes in a workspace of its own: f
 The newest courses were written by agents and read by a council of reviewing agents, which sent each back with what was wrong before
 it went in. A lesson still counts as done only once somebody who is learning has read it.
 
-Where a course needs a tool that is not installed, such as a CUDA compiler, a small stand-in runs its lessons on the processor. The
-output says which of the two ran it. The Graphics panel says which graphics card the machine has, as its driver tells the server,
-how busy it is, what the page draws with, and whether such a compiler is found. Where one is not and an NVIDIA driver is, it and
-the CUDA lesson's output offer *Install CUDA for your graphics card*, which fetches NVIDIA's compiler at your press, and Remove after.
-
 Courses are Markdown files in [courses/](courses/), and `node scripts/courses.mjs check courses/*` holds every name to the convention
 ([decision 0016](docs/decisions/0016-names-follow-one-convention.md)) and runs every lesson as it begins and with its answer. A lesson
 whose language is not on the machine is not run, and the check says how many those were.
@@ -83,8 +102,12 @@ and do not come with this repository.
 
 ## Run it
 
-Today Moonforge is built from its source. There is no download of it yet, and no copy of it on the web. A single download, with
-nothing else to install, is what is being made next.
+Today Moonforge is built from its source, on Linux or on Windows with Linux beside it (WSL). There is no download of it yet, and no
+copy of it on the web.
+
+**Next: a single download**, with nothing else to install. Every lesson would run in the page, Python among them, and LLVM's own
+tools and CUDA on your card would be packs of one press each. It is a design, not built yet
+([docs/one-download.md](docs/one-download.md), [decision 0032](docs/decisions/0032-every-lesson-runs-in-the-page.md), proposed).
 
 **What to install, to build and run it today**
 
@@ -92,7 +115,7 @@ nothing else to install, is what is being made next.
 |---|---|
 | Building it | Linux, or Windows with Linux beside it (WSL). [Node](https://nodejs.org) 24 and [Rust](https://www.rust-lang.org) 1.95 or newer. [moonglass](https://github.com/MythwrightAI/moonglass) in a folder `moonglass` beside this one, with `npm ci` run in it. |
 | The lessons that are programs, which is most of them | **bubblewrap** (`bwrap`), which holds the wall a program runs behind. **Python 3**, for the Python lessons and LLVM's. **A C and C++ compiler** (`gcc` and `g++`), for C's lessons and CUDA's. And [Mythwright](https://github.com/MythwrightAI/mythwright) on the machine that builds it: the build puts a copy inside Moonforge, and nothing else ever looks for one. |
-| CUDA's lessons on your own graphics card | **An NVIDIA driver.** Then a CUDA lesson offers *Install CUDA for your graphics card*: one press fetches NVIDIA's compiler from NVIDIA, 83 MB, once you accept NVIDIA's licence ([decision 0029](docs/decisions/0029-packs-are-fetched-from-their-maker-at-a-press.md)). It needs `curl`, `tar` and `xz`. A `nvcc` of your own on the path is used too. Without either they run on the processor, and say so. |
+| CUDA's lessons on your own graphics card | **An NVIDIA driver.** Then a CUDA lesson offers *Install CUDA for your graphics card*: one press fetches NVIDIA's compiler from NVIDIA, 82.8 MB, once you accept NVIDIA's licence ([decision 0029](docs/decisions/0029-packs-are-fetched-from-their-maker-at-a-press.md)). It needs `curl`, `tar` and `xz`. A `nvcc` of your own on the path is used too. Without either they run on the processor, and say so. |
 
 Each of these is the system's own, and Moonforge installs none of them. It downloads nothing by itself either: its server is built
 without the network, so what it is built from is fetched once, by your own word. Then it is built and opened:
@@ -176,16 +199,26 @@ conversation ([decision 0012](docs/decisions/0012-a-workspace-holds-projects-and
 A part is a tree: folders, lessons, code, simulations and its conversation. Whatever the editor shows is something of it
 ([decision 0005](docs/decisions/0005-a-project-is-a-tree-and-all-that-is-seen-is-of-it.md)).
 
-**With an agent beside you**: press **Ask**. Have one started for you, or connect your own: by a few lines pasted to it, or from
-an app over MCP, which connects by an address and a secret alone
-([decision 0025](docs/decisions/0025-an-app-connects-over-mcp-by-an-address.md)). It sees what you see and can do in the app
-whatever you can, from writing code and lessons to running and checking them ([docs/acts.md](docs/acts.md)). What it does is done at once, and you can undo it; turn off *The agent changes things without
-asking* in Settings, and it asks you first. The server runs a Mythwright of Moonforge's own for that, and starts it only then.
+**Search and Add project** are under the Projects tab. Search narrows the tree to the names that match, with where each sits.
+
+**With an agent beside you**: press **Ask**. *Run one for me* offers the agents' programs found on your machine, and only those
+that start signed in as you, looked for afresh at each start
+([decision 0028](docs/decisions/0028-agents-programs-are-found-each-start-and-offered-once-signed-in.md)). Or connect your own: by a
+few lines pasted to it, or from an app over MCP, which connects by an address and a secret alone
+([decision 0025](docs/decisions/0025-an-app-connects-over-mcp-by-an-address.md)).
+
+It sees the lesson you have open, explains it, and can add to it. It can do in the app whatever you can, from writing code and
+lessons to running and checking them ([docs/acts.md](docs/acts.md)). What it does is done at once, and you can undo it; turn off
+*The agent changes things without asking* in Settings, and it asks you first. The server runs a Mythwright of Moonforge's own for
+that, and starts it only then. Moonforge sends nothing anywhere by itself: an agent's program talks to its own service, as it
+does anywhere else.
 
 **Simulations it makes**: ask for one, and it opens beside your work. One of something that steps, such as a process or an algorithm, is
 written to moonglass's simulation contract and played by its player: play, step on and back, a seed that plays the same run again, its
 parameters and its measures charted. A picture is a page of its own, played on, paused and stepped
 ([decision 0027](docs/decisions/0027-a-simulation-that-steps-is-written-to-moonglass-s-contract.md)).
+
+**Its look** is chosen in Settings: light or dark, or as your computer is set, a background, and how much moves.
 
 ## The idea
 
