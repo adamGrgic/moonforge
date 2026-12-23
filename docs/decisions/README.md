@@ -33,3 +33,4 @@
 | [0030](0030-the-mythwright-it-carries-ends-with-its-server.md) | The Mythwright it carries ends with its server, however the server ends | proposed | 2026-12-23 |
 | [0031](0031-a-lesson-may-carry-its-program-in-several-languages.md) | A lesson may carry its program in several languages, each held to the original's answers | proposed | 2026-12-23 |
 | [0032](0032-every-lesson-runs-in-the-page.md) | Every lesson runs in the page, and what is large or a maker's own is a pack | proposed | 2026-12-23 |
+| [0033](0033-the-factory-is-a-workspace-of-its-own-whose-lessons-build-its-ai.md) | The factory is a workspace of its own, whose lessons build the AI that runs it | proposed | 2026-12-23 |
