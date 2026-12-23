@@ -13,7 +13,7 @@ Here they are written by hand: how much a passage is about food, travel and mone
 
 How alike are two lists? Multiply them place by place, and add. That sum is the **dot product**. For the question and the ticket it is 0.01 + 0.42 + 0.56 = 0.99.
 
-**In practice.** Search in many apps, and the retrieval behind many chat assistants, works this way. Passages are turned into embeddings once, and each question when it comes, so a passage can be found by meaning, not only by shared words.
+**In practice.** Search by meaning, and the retrieval behind many chat assistants, works this way. Passages are turned into embeddings once, and each question when it comes, so a passage can be found by meaning, not only by shared words.
 
 > **Try it.** Write the dot product in `alike(a, b)`, and read which passage wins.
 
@@ -149,7 +149,7 @@ This search looks at every passage. With millions of them that can take too long
 
 - The dots: the passages and the three questions, seen from two sides.
 
-**In practice.** Stores built for embeddings, often called vector databases, keep such an index. They trade a little accuracy for speed: the nearest is nearly always found, in a small part of the time.
+**In practice.** Stores built for embeddings, often called vector databases, keep such an index. They trade a little accuracy for speed: the nearest is usually found, in a small part of the time.
 
 > **Try it.** Write `nearest(at, list)` whole: the dot product, the cosine, and the search.
 

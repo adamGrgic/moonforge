@@ -11,7 +11,7 @@ Here `model` is a stand-in, not a real one: a few rules you can read.
 
 The loop below never runs the tool, so the result is `nothing`.
 
-**In practice.** Model services offer this as tool use, or function calling: the program sends a list of tools with the question, and the reply can be a call in place of words. The program, never the model, runs it.
+**In practice.** Model services offer this as tool use, or function calling: the program sends a list of tools with the question, and the reply can be a call in place of words. The model never runs it: code outside the model does.
 
 > **Try it.** In `run`, set `result` to what the tool gives: find it in `TOOLS` by `said.call`, and call it with `said.input`.
 

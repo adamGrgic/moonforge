@@ -103,7 +103,7 @@ So a **floor** is set: a score under which nothing counts as found. Then the pro
 
 - The bars: the scores for both questions, with the nearest marked.
 
-**In practice.** A good assistant built on retrieval says it does not know when nothing found fits. Without a floor or something like it, a question about what is not in the documents still hands the model its nearest guess.
+**In practice.** A good assistant built on retrieval says it does not know when nothing found fits. Without a floor or something like it, a question about what is not in the documents still hands the model the nearest passage, fit or not.
 
 > **Try it.** Make `found` give back `null` where the score of the best is under the floor.
 
@@ -191,7 +191,7 @@ Nothing of this part is given.
 
 - The bars: the share found, and the share supported.
 
-**In practice.** Teams that build on retrieval keep test sets like this one and run them after each change. Finding the right passage and giving a supported answer are measured apart, because either can fail alone.
+**In practice.** Many teams that build on retrieval keep test sets like this one and run them after each change. Finding the right passage and giving a supported answer are measured apart, because either can fail alone.
 
 > **Try it.** Write `scores(tests, list, floor)` whole: the share of the tests found, and the share supported.
 

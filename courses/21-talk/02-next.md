@@ -303,7 +303,7 @@ A setting called **top-p** does nearly the same: it keeps the fewest words whose
 
 Run it. The temperature is 2, and the three texts are the same still: whatever `k` is, every word stays.
 
-**In practice.** Top-k and top-p are settings beside temperature in many model services, and in programs that run a model on your own machine. They keep a long reply from drifting into words that make no sense.
+**In practice.** Top-k and top-p are settings beside temperature in many model services, and in programs that run a model on your own machine. They help keep a reply at a high temperature from drifting into words that make no sense.
 
 > **Try it.** Write `kept` so that only the `k` likeliest words stay. What will `k` at 1 write? Decide, then run.
 

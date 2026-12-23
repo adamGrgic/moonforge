@@ -469,7 +469,7 @@ Nothing of `sent` is written for you: this lab ends the course. A word is a toke
 
 Once it is right, the stand-in does three things at turn 1. Which does it still do at turn 8? Decide, then run.
 
-**In practice.** Chat programs must do this in every long conversation, since the window is fixed. Many keep the system prompt and the newest turns, and some summarise the old ones, as here.
+**In practice.** Chat programs must do this once a conversation outgrows the window, since the window is fixed. Many keep the system prompt and the newest turns, and some summarise the old ones, as here.
 
 > **Try it.** Write `sent`: the lines for the model, with the newest messages that fit in `size` tokens.
 

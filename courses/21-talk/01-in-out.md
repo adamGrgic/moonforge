@@ -71,7 +71,7 @@ Everything about a model is counted in tokens: how much it can read, and what yo
 
 Each bar is a word of the sentence: its height is its tokens. Read `TABLE`: how many will `unbelievable` be? Decide, then run.
 
-**In practice.** Chat services count and bill by tokens, not by words or letters. Rare words and names are cut into more tokens, so they cost more and fill the window sooner.
+**In practice.** Model services count and bill by tokens, not by words or letters. Rare words and names are cut into more tokens, so they cost more and fill the window sooner.
 
 > **Try it.** Add one piece to `TABLE` so that `unbelievable` is cut into fewer tokens, and run it again.
 

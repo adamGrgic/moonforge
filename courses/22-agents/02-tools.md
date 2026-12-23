@@ -9,7 +9,7 @@ A real model reads their meaning. The stand-in only counts the words they share 
 
 Below are three tools, and two questions for each. How many of the six will be answered? Decide, then run.
 
-**In practice.** A real service is sent each tool's name, a description and a description of its input, much as here. The model chooses from those words alone, so how a tool is described decides much of how well it is used.
+**In practice.** A real service is sent each tool's name, a description and a description of its input, much as here. The model never sees the tool's code, so how a tool is described decides much of how well it is used.
 
 > **Try it.** Give `tool2` and `tool3` a name, a sentence for `does` and a `takes` that say what they are, until all six questions are answered.
 
@@ -201,7 +201,7 @@ So an error is written for the model to read. `error: not found` tells it nothin
 
 The stand-in asks for the price of `Pencils`, as the person typed it. The list has `pencil`. When an error comes back, it looks in it for a word that `Pencils` begins with, and asks for that.
 
-**In practice.** Agents meet failing tools all the time: a file that is not there, a page that will not load. An error that says what went wrong and what would work lets the model mend its next call without a person stepping in.
+**In practice.** Agents meet failing tools all the time: a file that is not there, a page that will not load. An error that says what went wrong and what would work often lets the model mend its next call without a person stepping in.
 
 > **Try it.** Make the error of `price` name what was asked for, and list every name in `PRICES`. Keep `error` as its first word.
 
