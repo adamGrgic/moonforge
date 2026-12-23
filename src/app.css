@@ -698,6 +698,22 @@ html {
   font-size: calc(12px * var(--mg-size));
 }
 
+/* The search and Add project stay under the tab, and the tree scrolls under them. */
+.mf-projects .mg-outline {
+  overflow: hidden;
+}
+
+.mf-projects .mg-outline-tree {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* What a search found, on a grey of its own: the accent's light is the open line's. */
+.mf-projects .mg-outline-found {
+  --mg-outline-found: color-mix(in srgb, var(--mg-text) 14%, transparent);
+}
+
 /* Why something was not moved is said in a notice, which goes: here it would stand until the next move. */
 .mf-projects .mg-outline-said {
   display: none;

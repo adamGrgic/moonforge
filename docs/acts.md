@@ -17,7 +17,8 @@ only in the part before them. `./moonforge do` does the same acts from the comma
 | `part.new` | New part… | `alt+shift+t` | `part` |
 | `part.rename` | Rename this part… |  | `rename` (part=ID) |
 | `part.remove` | Delete this part |  | `remove` (part=ID) |
-| `project.new` | New project… | `alt+shift+n` | `project` |
+| `project.new` | New project… | `alt+shift+n` | `project`, `rename` (name=…, then project=ID name=…) |
+| `projects.search` | Search projects | `alt+shift+k` | none: Searching narrows only what the person sees of the tree, and keeps nothing; the agent is told every project, part and folder by its id. |
 | `project.rename` | Rename this project… | `alt+shift+m` | `rename` (project=ID) |
 | `project.remove` | Delete this project… | `alt+shift+delete` | `remove` (project=ID) |
 | `project.move` | Move this project to another workspace… |  | `move` (project=ID workspace=ID) |
@@ -178,6 +179,8 @@ only in the part before them. `./moonforge do` does the same acts from the comma
 | A control or a button a simulation names | `sim` (set=NAME value=…, press=NAME) |
 | Keep, in Artifacts | `keep` |
 | Keep mine and Take theirs, of a lesson both changed | `update` (take=false, take=true) |
+| Add project, beside the search of the Projects tree | `project`, `rename` (name=…, then project=ID name=…) |
+| Typing in the search of the Projects tree | none: It narrows only what the person sees of the tree, and keeps nothing. |
 | A line of the Projects tree | `go` |
 | A line of the Projects tree dragged to another place | `move` (id=ID into=ID at=N, to=ID) |
 | Lines of the Projects tree dropped between the parts of a project | `move` (id=ID to=project at=N) |

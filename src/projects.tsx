@@ -10,10 +10,8 @@ import { Outline, useHeard } from '../../moonglass/src/preact/index.ts';
 import type { Bench } from './bench.ts';
 import type { Part, Places } from './places.ts';
 import { treeIn } from './places.ts';
-import { outputsOf } from './artifacts.ts';
-import type { Component, Tree } from './tree.ts';
-import { isCode } from './tree.ts';
 import { dropIn, lineOf, ofLine, projectLine } from './dropping.ts';
+import { projectNodes } from './projectlines.ts';
 
 export { lineOf, ofLine, projectLine, projectOf } from './dropping.ts';
 
@@ -56,22 +54,25 @@ export interface ProjectsProps {
   onSee: (part: string, artifact: string) => void;
   /** Told which lines are chosen together, in the order they are drawn, where several may be. */
   onChosen?: (lines: readonly string[]) => void;
+  /** Adds a project to the workspace, from the button beside the search (the command `project.new`). */
+  onAdd?: () => void;
 }
+
+/** The Outline's label, by which the command `projects.search` finds its search box. */
+export const LABEL = 'Projects';
+/** The keys said in the search box and beside Add project; main.tsx binds them. */
+export const SEARCH_KEYS = 'Alt+Shift+K';
+export const ADD_KEYS = 'Alt+Shift+N';
 
 /** Whether several lines may be chosen together and moved as one, by moonglass's Outline option `several` (0.271.0): it tells the app
  *  the lines chosen by `onChosen` and moves them by the source's `moveSeveral` with their ids in the order drawn. Off, one line is
  *  moved at a time, as before; nothing else here changes with it. */
 export const SEVERAL = true;
 
-/** What a line that ships says of itself: new since it was last taken, changed both by the person and by a newer version, or no longer
- *  shipped (updates.ts). */
-const TAGS: Readonly<Record<string, [string, string]>> = { new: ['new', 'New since you last took it'], update: ['update', 'An update is here, and you changed it too'], gone: ['no longer shipped', 'No longer shipped; what you changed is kept'] };
-const tagged = (mark: string | null): Partial<OutlineNode> => (mark && TAGS[mark] ? { tag: TAGS[mark]![0], note: TAGS[mark]![1] } : {});
-
 /** The part the tree was last drawn with. Kept apart from the tree, which is made anew where the widgets round it come and go. */
 let last: { here: string; project: string } | null = null;
 
-export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen }: ProjectsProps) {
+export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, onAdd }: ProjectsProps) {
   useHeard(places.listen);
   useHeard(bench.listen);
   const here = places.part.id;
@@ -105,17 +106,9 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen }: 
   }, [here]);
 
   const source = useMemo((): OutlineSource => {
-    const line = (part: string, tree: Tree, one: Component): OutlineNode => ({ id: lineOf(part, one.id), name: one.name, kind: one.kind === 'artifact' ? (one.type ?? 'picture') : tree.isBook(one) ? 'notebook' : one.kind, ...tagged(tree.markOf(one)) });
-    // Under a file stand its outputs, as they are now, and what was kept of them.
-    const lines = (part: string, tree: Tree, from: string | null): OutlineNode[] =>
-      tree.shownIn(from).map((one) => {
-        if (one.kind === 'folder') return { ...line(part, tree, one), children: lines(part, tree, one.id) };
-        if (!isCode(one)) return line(part, tree, one);
-        return { ...line(part, tree, one), children: [...outputsOf(one).map(({ id, name, type }) => ({ id: lineOf(part, id), name, kind: type, small: true })), ...tree.keptOf(one).map((each) => ({ ...line(part, tree, each), small: true }))] };
-      });
+    // The part that is open is drawn as it is now, any other as it is kept.
     return {
-      nodes: () =>
-        places.projects.map((of) => ({ id: projectLine(of.id), name: of.name, kind: 'project', strong: of.id === places.project.id, ...tagged(places.markOf('project', of.id)), children: of.parts.map(({ id, name, ...rest }) => ({ id: lineOf(id), name, kind: 'part', strong: id === places.part.id, ...tagged(places.markOf('part', id)), children: lines(id, id === places.part.id ? bench.tree : treeIn(kept, { id, name, ...rest }), null) })) })),
+      nodes: () => projectNodes(places, (part) => (part.id === places.part.id ? bench.tree : treeIn(kept, part))),
       listen: (heard) => {
         const all = [places.listen(heard), bench.listen(heard)];
         return () => all.forEach((one) => one());
@@ -141,8 +134,11 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen }: 
     <div class="mf-projects">
       <Outline
         source={source}
-        label="Projects"
+        label={LABEL}
         show={{ tools: false, pinned: false, recents: false }}
+        // Under the tab, which names the panel: a search that narrows the tree while it is typed in, and Add project beside it.
+        // Searching changes nothing kept: the folders open stay as they were, and Esc or an empty box shows the tree as it was.
+        head={{ search: { placeholder: 'Search projects', keys: SEARCH_KEYS }, tools: onAdd ? [{ id: 'add-project', label: 'Add project', glyph: 'plus', keys: ADD_KEYS, run: onAdd }] : [] }}
         fold="chevron"
         guides
         icon={sign}

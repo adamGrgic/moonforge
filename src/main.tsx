@@ -26,7 +26,7 @@ import { transportCommands } from '../../moonglass/src/core/transport.ts';
 import type { Template } from '../../moonglass/src/templates/kit.tsx';
 import { mountTemplate } from '../../moonglass/src/templates/kit.tsx';
 import { ViewBody } from '../../moonglass/src/preact/viewbody.tsx';
-import { askSure, askWords, ImmediateView, tooltip, useHeard, WorkspaceSwitcher } from '../../moonglass/src/preact/index.ts';
+import { askSure, askWords, focusOutlineSearch, ImmediateView, tooltip, useHeard, WorkspaceSwitcher } from '../../moonglass/src/preact/index.ts';
 import { GRAPHIC, openApart, seeing } from './apart.ts';
 import { Chat } from './ask/chat.tsx';
 import { AskButton } from './ask/button.tsx';
@@ -53,7 +53,8 @@ import { applyTidy, lessonNamed, offerOnce, tidyNames } from './tidy.ts';
 import { askTidy } from './tidyview.tsx';
 import type { Code, Component, Kind } from './tree.ts';
 import { CODES, isCode, isOwn, teach } from './tree.ts';
-import { ofLine, projectOf, Projects } from './projects.tsx';
+import { LABEL as PROJECTS, ofLine, projectLine, projectOf, Projects } from './projects.tsx';
+import { addProject } from './projectlines.ts';
 import { REGISTERS } from './riscv.ts';
 import { card } from './card.ts';
 import { compute } from './compute.ts';
@@ -236,7 +237,7 @@ const app: Template = {
     panel('graphics', () => <Graphics />);
     /** The lines chosen together, in the order they are drawn, where the tree lets several be chosen. */
     let chosenLines: readonly string[] = [];
-    panel('projects', () => <Projects app={app} places={places} bench={bench} kept={kept} onChosen={(lines) => (chosenLines = lines)} onOpen={(part, component) => (places.goTo(part), reveal(component))} onSee={(part, artifact) => (places.goTo(part), bench.see(artifact), app.openView('artifacts'))} />);
+    panel('projects', () => <Projects app={app} places={places} bench={bench} kept={kept} onAdd={() => app.run('project.new')} onChosen={(lines) => (chosenLines = lines)} onOpen={(part, component) => (places.goTo(part), reveal(component))} onSee={(part, artifact) => (places.goTo(part), bench.see(artifact), app.openView('artifacts'))} />);
     panel('time', () => <OverTime bench={bench} />);
     app.views.add({ id: 'sliders', title: 'Sliders', home: home('sliders').home, body: { kind: 'immediate', panel: sliders } });
     const tier = () => (document.documentElement.dataset.tier as 'full' | 'reduced' | 'flat') ?? 'full';
@@ -438,7 +439,31 @@ const app: Template = {
       if (places.projects.length > 1 && !(await sure(name, gone(parts.length, 'part')))) return;
       undone(name, doing(() => places.removeProject(id)));
     };
-    app.commands.add({ id: 'project.new', name: 'New project…', run: () => void named(`A new project in ${places.workspace.name}`, 'Create', '', places.projects, '', (name) => staying(() => places.addProject(name))) });
+    // Made by the agent's own act at the end of the tree, where the person sees it, and named at once: what they type is kept as typed.
+    const lineOfProject = (id: string) => document.querySelector<HTMLElement>(`.mf-projects [data-line="${CSS.escape(projectLine(id))}"]`);
+    const newProject = async () => {
+      app.openView('projects');
+      const made = await addProject({
+        places,
+        acts: helper.app.acts,
+        here: { project: places.part.id, open: true },
+        // Once its line is drawn, it is brought into sight under the question.
+        name: async (one) => {
+          await new Promise((drawn) => requestAnimationFrame(drawn));
+          lineOfProject(one.id)?.scrollIntoView({ block: 'nearest' });
+          return askWords({ title: `A new project in ${places.workspace.name}`, label: 'Name', value: one.name, does: 'Name it', refuse: (said) => places.refuses(said, places.projects, one.id) });
+        },
+      });
+      if (typeof made === 'string') return void app.toasts.add(made, { kind: 'error' });
+      lineOfProject(made.id)?.focus();
+      const back = () => {
+        const why = doing(() => places.removeProject(made.id));
+        if (typeof why === 'string') app.toasts.add(why, { kind: 'error' });
+      };
+      app.toasts.add(`${made.name} was added`, { action: { label: 'Undo', run: back } });
+    };
+    app.commands.add({ id: 'project.new', name: 'New project…', run: () => void newProject() });
+    app.commands.add({ id: 'projects.search', name: 'Search projects', run: () => void (app.openView('projects'), requestAnimationFrame(() => focusOutlineSearch(PROJECTS))) });
     app.commands.add({ id: 'project.rename', name: 'Rename this project…', run: () => renameProject() });
     app.commands.add({ id: 'project.remove', name: 'Delete this project…', run: () => void removeProject() });
     /** With all its parts, to the end of another workspace, by its name: there is Undo after. */
@@ -464,7 +489,7 @@ const app: Template = {
     app.commands.add({ id: 'workspace.remove', name: 'Delete this workspace…', paletteOnly: true, run: () => void removeWorkspace() });
     app.commands.add({ id: 'workspace.rename', name: 'Rename this workspace…', run: () => renameWorkspace() });
     app.commands.add({ id: 'places.open', name: 'Workspaces', run: () => document.querySelector<HTMLElement>('.mf-places button')?.click() });
-    bind({ 'alt+w': 'places.open', 'alt+shift+n': 'project.new', 'alt+shift+m': 'project.rename', 'alt+shift+delete': 'project.remove', 'alt+shift+t': 'part.new', 'alt+shift+s': 'workspace.new', 'alt+shift+e': 'workspace.rename' });
+    bind({ 'alt+w': 'places.open', 'alt+shift+k': 'projects.search', 'alt+shift+n': 'project.new', 'alt+shift+m': 'project.rename', 'alt+shift+delete': 'project.remove', 'alt+shift+t': 'part.new', 'alt+shift+s': 'workspace.new', 'alt+shift+e': 'workspace.rename' });
     /** Where both the person and a newer version renamed a project or a part that ships: which of the two names it keeps. */
     const nameUpdate = (kind: 'part' | 'project', id: string) => {
       const now = places.renamed(kind, id);

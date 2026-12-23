@@ -79,7 +79,7 @@ test('a command that is added with no act is caught, and so is a line that names
 test('what changes, runs and plays has an act, and only how it looks, where it lies and the frame’s own ways about it have none', () => {
   const found = commandsNow();
   const none = found.filter((one) => { const level = levelOf(one.id); return level && 'not' in level; }).map((one) => one.id);
-  for (const id of none) assert.match(id, /^(see\.|sky\.|motion\.|look\.|dialog\.|layout\.|palette\.|help\.|nav\.|tabs\.(next|previous|close)$|panel\.(fold|ask)$|view\.open\.ask$|panes\.|place\.|workspace\.next$|peek\.|places\.open$|ask\.open$)/, `${id} has no act`);
+  for (const id of none) assert.match(id, /^(see\.|sky\.|motion\.|look\.|dialog\.|layout\.|palette\.|help\.|nav\.|tabs\.(next|previous|close)$|panel\.(fold|ask)$|view\.open\.ask$|panes\.|place\.|workspace\.next$|peek\.|places\.open$|projects\.search$|ask\.open$)/, `${id} has no act`);
   assert.ok(MENUS.commands, 'the recipe’s commands are written by the agent into the recipe');
 });
 
