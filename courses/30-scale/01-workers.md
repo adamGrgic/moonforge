@@ -9,6 +9,8 @@ With a large batch that is slow, and the examples do not need each other. So giv
 
 The loss is a mean over examples. So the whole gradient is the mean of the workers' gradients, **each counted as often as it had examples**.
 
+**In practice.** Large models train so on many graphics cards, each taking a share of every batch.
+
 > **Try it.** Finish `combined(w, shares)`.
 
 ```python start split.py
@@ -85,6 +87,8 @@ After `n - 1` rounds every number has passed every worker once. Every link carri
 
 The reduce of Parallel patterns ends with one total. This ends with one for each.
 
+**In practice.** Training libraries offer all-reduce as one call, sometimes round a ring. It runs every step, so links matter.
+
 > **Try it.** Write `all_reduce(values)`, moving numbers only with `pass_right`.
 
 ```python start ring.py
@@ -156,6 +160,8 @@ All-reduce is one of a family, the **collectives**. Each is a pattern of message
 
 A reduce-scatter and then an all-gather is an all-reduce. Each half is used alone as well, where a model's weights are themselves spread over the workers.
 
+**In practice.** Some training spreads the weights over workers, all-gathering each layer before use.
+
 > **Try it.** Write `all_gather(pieces)` and `reduce_scatter(lists)`. Each gives what every worker ends with.
 
 ```python start collectives.py
@@ -215,6 +221,8 @@ Write `step(w, shares, rate)`: one step of training on several workers, as this 
 - Each takes the step by itself: `w - rate · gradient`.
 
 It gives the list of what every worker holds as `w` afterwards. A worker sees only its own share, and what its neighbour passes it.
+
+**In practice.** On real machines too, workers whose weights drift apart no longer train one model.
 
 > **Try it.** Write it, and hold what the workers end with against one machine that has the whole batch.
 
