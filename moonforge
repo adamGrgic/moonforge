@@ -8,6 +8,10 @@
 #   ./moonforge do [--dry] ACT [key=value …]   an act of the agent's on what you made, from the command line: `do acts` lists them
 #   ./moonforge engine   which Mythwright runs its programs and its agent, and its version
 #   ./moonforge connect URL | --off   a Mythwright you run used in place of the one Moonforge carries (http://127.0.0.1:PORT), or not
+#   ./moonforge reset    with MOONFORGE_COPY only: that copy starts over as a new person would find it; the one before is kept aside
+#
+# MOONFORGE_COPY=NAME is a second Moonforge beside the first, as a new person has it: a folder, a port and a window of its own
+# (moonforge-NAME, 7711 unless MOONFORGE_PORT says), so that nothing of the first is seen in it or changed by it.
 #
 # Everything of it is in one folder, MOONFORGE_DATA. Its programs and its agent run in the Mythwright it carries (decision 0023),
 # beside its server there, with its data in that folder too: nothing of another Mythwright on this machine is looked for or asked.
@@ -16,8 +20,13 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 shared=${XDG_DATA_HOME:-$HOME/.local/share}
-data=${MOONFORGE_DATA:-$shared/moonforge}
-port=${MOONFORGE_PORT:-7710}
+copy=${MOONFORGE_COPY:-}
+case $copy in
+  '') ;;
+  *[!a-z0-9-]*) echo "moonforge: a copy is named in small letters, digits and -, such as newcomer." >&2; exit 2 ;;
+esac
+data=${MOONFORGE_DATA:-$shared/moonforge${copy:+-$copy}}
+port=${MOONFORGE_PORT:-$([ -n "$copy" ] && echo 7711 || echo 7710)}
 server=${MOONFORGE_SERVER:-$here/server/target/release/moonforge-server}
 # The Mythwright it carries: as the build keeps it, and beside the server, where it runs from.
 carried=${MOONFORGE_CARRIED:-$here/dist/mythwright}
@@ -32,7 +41,7 @@ from=${MOONFORGE_ENGINE_FROM:-$HOME/.local/lib/mythwright}
 # A folder moonforge that never moved is used as it is.
 was=pluto
 moved() {
-  [ -z "${MOONFORGE_DATA:-}" ] || return 0
+  [ -z "${MOONFORGE_DATA:-}" ] && [ -z "$copy" ] || return 0
   old=$shared/$was
   [ ! -L "$old" ] && [ -d "$old" ] || return 0
   linked=""
@@ -144,7 +153,7 @@ case ${1:-} in
   open) build; start; "$server" open --data "$data" ;;
   window|see)
     # The whole app, or one panel of it: `see window picture`, `see browser picture`.
-    way=window panel="" id=moonforge title=Moonforge
+    way=window panel="" id=moonforge${copy:+-$copy} title="Moonforge${copy:+ ($copy)}"
     if [ "$1" = see ]; then
       way=${2:?see window or browser} panel=${3:?which panel}
       id=moonforge-$panel title="Moonforge: $panel"
@@ -190,6 +199,18 @@ case ${1:-} in
     exec ./Moonforge.exe "$@" >"$data/$id.log" 2>&1
     ;;
   stop) "$server" stop --data "$data" ;;
+  reset)
+    # Only a copy starts over: what a person made in their own Moonforge is never taken away by this.
+    [ -n "$copy" ] || { echo "moonforge: reset is for a copy alone: say MOONFORGE_COPY=newcomer ./moonforge reset." >&2; exit 2; }
+    "$server" stop --data "$data" >/dev/null 2>&1 || true
+    if [ -d "$data" ]; then
+      rm -rf "$data.before"
+      mv "$data" "$data.before"
+      echo "moonforge: $copy starts over the next time it opens; what it had is kept in $data.before until the next reset."
+    else
+      echo "moonforge: $copy has nothing yet; it starts as new the first time it opens."
+    fi
+    ;;
   engine)
     # What start() hands the server, as it would after putting what was carried beside it.
     shown=$engine
