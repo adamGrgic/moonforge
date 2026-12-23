@@ -70,10 +70,10 @@ export interface ProjectsProps {
   onChosen?: (lines: readonly string[]) => void;
 }
 
-/** Whether several lines may be chosen together and moved as one: on once moonglass's Outline has its option `several`, which tells the
- *  app the lines chosen by `onChosen` and moves them by the source's `move` with their ids in the order drawn. Off, one line is moved
- *  at a time, as before; nothing else here changes with it. */
-export const SEVERAL = false;
+/** Whether several lines may be chosen together and moved as one, by moonglass's Outline option `several` (0.271.0): it tells the app
+ *  the lines chosen by `onChosen` and moves them by the source's `moveSeveral` with their ids in the order drawn. Off, one line is
+ *  moved at a time, as before; nothing else here changes with it. */
+export const SEVERAL = true;
 
 /** What a line that ships says of itself: new since it was last taken, changed both by the person and by a newer version, or no longer
  *  shipped (updates.ts). */
@@ -131,6 +131,10 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen }: 
       listen: (heard) => {
         const all = [places.listen(heard), bench.listen(heard)];
         return () => all.forEach((one) => one());
+      },
+      // Several lines chosen together come to the kit's `moveSeveral`, in the order they are drawn, its place counted as `move`'s is.
+      moveSeveral(ids: readonly string[], parent: string | null, index: number) {
+        return this.move(ids, parent, index);
       },
       move: (lines: string | readonly string[], parent: string | null, index: number) => {
         const all = (typeof lines === 'string' ? [lines] : lines).map(ofLine);
