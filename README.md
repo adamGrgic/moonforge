@@ -76,41 +76,33 @@ and do not come with this repository.
 
 ## Run it
 
-Moonforge is built from its source for now. There is no download of it yet, and no copy of it on the web.
+Today Moonforge is built from its source. There is no download of it yet, and no copy of it on the web. A single download, with
+nothing else to install, is what is being made next.
 
-**What you need**
+**What to install, to build and run it today**
 
-- Linux, or Windows with Linux beside it (WSL).
-- [Node](https://nodejs.org) 24 and [Rust](https://www.rust-lang.org) 1.95 or newer, to build it.
-- [moonglass](https://github.com/MythwrightAI/moonglass) in a folder `moonglass` beside this one, with `npm ci` run in it.
+| For | You need |
+|---|---|
+| Building it | Linux, or Windows with Linux beside it (WSL). [Node](https://nodejs.org) 24 and [Rust](https://www.rust-lang.org) 1.95 or newer. [moonglass](https://github.com/MythwrightAI/moonglass) in a folder `moonglass` beside this one, with `npm ci` run in it. |
+| The lessons that are programs, which is most of them | **bubblewrap** (`bwrap`), which holds the wall a program runs behind. **Python 3**, for the Python lessons and LLVM's. **A C and C++ compiler** (`gcc` and `g++`), for C's lessons and CUDA's. And [Mythwright](https://github.com/MythwrightAI/mythwright) on the machine that builds it: the build puts a copy inside Moonforge, and nothing else ever looks for one. |
+| CUDA's lessons on your own graphics card | **CUDA's compiler** (`nvcc`). Without it they run on the processor, and say so. |
 
-Mythwright is not one of them. Moonforge carries a [Mythwright](https://github.com/MythwrightAI/mythwright) of its own, which runs
-your programs behind a wall and the agent you ask, and needs none installed where it runs
-([decision 0023](docs/decisions/0023-it-carries-a-mythwright-of-its-own.md)). Its build takes it, at the version `checked-with.toml`
-names, from Mythwright's package for your system (named by `MOONFORGE_ENGINE_FROM`), or from a Mythwright installed on the machine
-that builds it.
-
-**What still needs installing**, for the lessons that are programs. Each is the system's own, and Moonforge installs none of them:
-
-- **bubblewrap** (`bwrap`), which holds the wall a program runs behind. Without it no program of these runs.
-- **Python 3**, for the Python lessons and LLVM's, whose small interpreter is Python. Until Python runs in the page, this is the one most
-  lessons need.
-- **A C and C++ compiler** (`gcc` and `g++`), for C's lessons and for CUDA's, which run on the processor where there is no CUDA compiler.
-- **CUDA's compiler** (`nvcc`), only to run CUDA's lessons on your own graphics card.
-
-Moonforge downloads nothing by itself. Its server is built without the network, so what it is built from is fetched once, by your own
-word:
+Each of these is the system's own, and Moonforge installs none of them. It downloads nothing by itself either: its server is built
+without the network, so what it is built from is fetched once, by your own word. Then it is built and opened:
 
 ```sh
-cargo fetch --manifest-path server/Cargo.toml
-```
-
-**The app** is its page and a small server of its own in Rust (`server/`), which keeps what you make and runs without any agent:
-
-```sh
+cargo fetch --manifest-path server/Cargo.toml   # once
 ./moonforge open      # builds it, starts it, and prints a link that opens it once
 ./moonforge stop
 ```
+
+**The app** is its page and a small server of its own in Rust (`server/`), which keeps what you make and runs without any agent.
+
+**The Mythwright inside it** runs your programs behind a wall, and the agent you ask
+([decision 0023](docs/decisions/0023-it-carries-a-mythwright-of-its-own.md)). The build takes it, at the version `checked-with.toml`
+names, from Mythwright's package for your system (named by `MOONFORGE_ENGINE_FROM`), or from a Mythwright installed on the machine
+that builds it. Where the build finds neither, it says so and goes on: everything but the programs and the agent works, and those
+say error 2001.
 
 **From the command line**, you or an agent of yours can do in your workspace what the agent in the Ask panel does: make, rename, move
 and delete what is in it, and tidy its names. Each change goes through the app's server, so a window that is open shows it at once,
@@ -143,9 +135,9 @@ It carries the Mythwright the build carried, so that Windows needs nothing more 
 
 | You have | What runs |
 |---|---|
-| The page alone | The lessons that are in the page itself: Assembly's three labs (two on the simulated processor, and a picture from a shader) and the first two parts of GPUs, 13 lessons of shaders. What you write is kept by the browser. |
+| The page alone | The lessons that are in the page itself: Assembly's three labs (two on the simulated processor, and a picture from a shader), the first two parts of GPUs, 13 lessons of shaders, and the 112 lessons written in JavaScript. What you write is kept by the browser. |
 | The app | All of the above, and every course to read. The other 26 lessons of GPUs run in the page too, on your own graphics card. What you make is kept on your disk. An agent beside you, on an agent program you have. |
-| The app, and what still needs installing | The other 229 lessons, which are programs: 205 in Python, and the rest in C, CUDA and LLVM's language. Each is run behind the wall of the Mythwright Moonforge carries, with no network. A program whose language has no tool here is not run, and says why. |
+| The app, and what still needs installing | The 266 lessons that are programs: 242 in Python, and the rest in C, CUDA and LLVM's language. Each is run behind the wall of the Mythwright Moonforge carries, with no network. A program whose language has no tool here is not run, and says why. |
 
 The Mythwright it carries is started only when a program is first run or an agent first asked for, with its data in Moonforge's own
 folder, and stopped with Moonforge. `./moonforge engine` says which it is. Where it is missing the install is not whole: the app says
