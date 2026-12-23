@@ -5,6 +5,7 @@
 #   ./moonforge window   in its own window on Windows, as desktop/windows.sh last built it; ends as the window closes
 #   ./moonforge see window|browser PANEL    one panel, such as picture, in a window of its own or in the browser
 #   ./moonforge stop     stop it, and the Mythwright that runs its agent; what you made and what was said stay
+#   ./moonforge do [--dry] ACT [key=value …]   an act of the agent's on what you made, from the command line: `do acts` lists them
 #
 # Everything of it is in one folder, MOONFORGE_DATA. An agent takes an installed Mythwright's program, or the one MOONFORGE_ENGINE
 # names: a Mythwright of Moonforge's own is started with it, with nothing of any other on this machine.
@@ -164,5 +165,11 @@ case ${1:-} in
     exec ./Moonforge.exe "$@" >"$data/$id.log" 2>&1
     ;;
   stop) "$server" stop --data "$data" ;;
-  *) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  do)
+    shift
+    # Started where it is not running, as open does; each change goes through it, so that a window that is open hears it.
+    { "$server" open --data "$data" >/dev/null 2>&1 && [ "$(cat "$data/id" 2>/dev/null)" = moonforge ]; } || { build; start; }
+    exec node "$here/scripts/do.mjs" --data "$data" "$@"
+    ;;
+  *) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

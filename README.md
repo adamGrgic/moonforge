@@ -72,6 +72,18 @@ cargo fetch --manifest-path server/Cargo.toml
 ./moonforge stop
 ```
 
+**From the command line**, you or an agent of yours can do in your workspace what the agent in the Ask panel does: make, rename, move
+and delete what is in it, and tidy its names. Each change goes through the app's server, so a window that is open shows it at once,
+and it can be undone there ([decision 0021](docs/decisions/0021-an-agent-changes-the-workspace-at-once-from-the-page-or-the-command-line.md)):
+
+```sh
+./moonforge do acts                 # what it does, and what each takes
+./moonforge do tree                 # every workspace, project, part and folder, with its id
+./moonforge do --dry tidy           # what Tidy names would rename, and nothing written
+./moonforge do tidy                 # every rename Tidy names offers, or only=KEY
+./moonforge do move id=ID into=top  # a lesson, a folder or a file to the top of its part
+```
+
 **The page alone** is one file, which opens in a browser by itself, with no server:
 
 ```sh
@@ -117,8 +129,8 @@ A part is a tree: folders, lessons, code, simulations and its conversation. What
 
 **With an agent beside you**: press **Ask**. Have one started for you, or connect your own: by a few lines pasted to it, or from
 an app over MCP. It sees what you see and can do in the app whatever you can, from writing code and lessons to running and checking
-them ([docs/acts.md](docs/acts.md)). What it writes is shown to you and goes in by your press, and it asks before it deletes or renames
-anything. The server runs a Mythwright of Moonforge's own for that, and starts it only then.
+them ([docs/acts.md](docs/acts.md)). What it does is done at once, and you can undo it; turn off *The agent changes things without
+asking* in Settings, and it asks you first. The server runs a Mythwright of Moonforge's own for that, and starts it only then.
 
 ## The idea
 

@@ -44,9 +44,9 @@ import { HOW, lessonOf } from './lessons.ts';
 import { Notebook } from './notebookview.tsx';
 import { AssemblyCode, Lesson, OverTime, Registers, ShaderCode } from './panels.tsx';
 import type { Part } from './places.ts';
-import { keptIn, Places, shipped, treeIn } from './places.ts';
+import { FIRST, keptIn, Places, shipped, treeIn } from './places.ts';
 import { makesOn, placeOf, projectsSaid } from './making.ts';
-import { changesOn } from './changing.ts';
+import { ASKS_FIRST, changesFreely, changesOn, moveIn } from './changing.ts';
 import { drivesOn, simulationSaid } from './driving.ts';
 import { askChange } from './offerview.tsx';
 import { applyTidy, lessonNamed, offerOnce, tidyNames } from './tidy.ts';
@@ -105,7 +105,11 @@ slide(kept.read(SLID), SEE !== null);
 sliders.state.listen(() => kept.write(SLID, JSON.stringify({ size: slid('size', 0.4), glow: slid('glow', 0.6), 'time goes on': slid('time goes on', true) })));
 kept.listen?.((key, value) => {
   if (key === SLID) slide(value, true);
-  if (key === 'moonforge.workspaces' && SEE) places.again();
+  // What another window or the command line (`./moonforge do`) changed: the workspaces, and the tree of a part that is not open, which
+  // the Projects tree draws; the open part's is heard by the bench.
+  const tree = /^moonforge\.(?:p\.([a-z0-9]+)\.)?tree$/.exec(key);
+  if (key === 'moonforge.workspaces') places.again();
+  else if (tree && (tree[1] ?? FIRST) !== places.part.id) bench.tell();
 });
 let sky = skyOf(kept.read('moonforge.sky'));
 /** Told once the backdrop is there: wears the sky chosen. */
@@ -228,7 +232,9 @@ const app: Template = {
     panel('artifacts', () => <Artifacts app={app} bench={bench} light={light} page={() => <Simulation app={app} bench={bench} />} />);
     panel('notebook', () => <Notebook app={app} bench={bench} sliders={sliders} light={light} onOpen={(id) => reveal(id, true)} />);
     panel('registers', () => <Registers bench={bench} />);
-    panel('projects', () => <Projects app={app} places={places} bench={bench} kept={kept} onOpen={(part, component) => (places.goTo(part), reveal(component))} onSee={(part, artifact) => (places.goTo(part), bench.see(artifact), app.openView('artifacts'))} />);
+    /** The lines chosen together, in the order they are drawn, where the tree lets several be chosen. */
+    let chosenLines: readonly string[] = [];
+    panel('projects', () => <Projects app={app} places={places} bench={bench} kept={kept} onChosen={(lines) => (chosenLines = lines)} onOpen={(part, component) => (places.goTo(part), reveal(component))} onSee={(part, artifact) => (places.goTo(part), bench.see(artifact), app.openView('artifacts'))} />);
     panel('time', () => <OverTime bench={bench} />);
     app.views.add({ id: 'sliders', title: 'Sliders', home: home('sliders').home, body: { kind: 'immediate', panel: sliders } });
     const tier = () => (document.documentElement.dataset.tier as 'full' | 'reduced' | 'flat') ?? 'full';
@@ -303,8 +309,9 @@ const app: Template = {
       id: info.id,
       project: () => places.part.id,
       role: 'You are the guide in Moonforge, an app where somebody who is new to it learns assembly, GPUs, AI and maths by writing code, running it and watching what happens. You sit beside them and look at the same screen.',
-      screen: () => screenOf(bench, { open: openNow(), chosen, sliders: slidersSaid(), where: `Workspace ${places.workspace.name}, project ${places.project.name}, part ${places.part.name}.`, projects: projectsSaid(places, treeOf), also: simulationSaid(playingNow()) }),
+      screen: () => screenOf(bench, { open: openNow(), chosen, sliders: slidersSaid(), where: `Workspace ${places.workspace.name}, project ${places.project.name}, part ${places.part.name}.`, projects: projectsSaid(places, treeOf), also: simulationSaid(playingNow()) }) + `\n\n${changesFreely(kept) ? 'What you do here is done at once, and they can undo it.' : 'They asked for what changes their work to be put to them first: it waits for their press.'}`,
       makes: HOW,
+      asks: () => !changesFreely(kept),
       seen: () => !document.hidden && groupOf(app.dock.root, 'ask')?.active === 'ask',
       onAnswer: (text) => {
         const words = text.replace(/```[\s\S]*?```/g, '').replace(/[*_`#>]/g, '').replace(/\s+/g, ' ').trim();
@@ -331,8 +338,12 @@ const app: Template = {
             if (one) app.toasts.add(`The agent’s change is in ${one.name}`, { action: { label: 'Undo', run: () => (bench.write(id, was), id === bench.shader?.id && void picture.write(was)) } });
           },
           undone: (name, back) => app.toasts.add(`${name} was deleted`, { action: { label: 'Undo', run: () => staying(back) } }),
+          moved: (name, to, back) => app.toasts.add(`The agent moved ${name} to ${to}`, { action: { label: 'Undo', run: () => staying(back) } }),
+          renamed: (was, now, back) => app.toasts.add(`The agent renamed ${was} to ${now}`, { action: { label: 'Undo', run: () => staying(back) } }),
+          tidyDone: (renames, back) => app.toasts.add(`The agent renamed ${renames.length === 1 ? 'one name' : `${renames.length} names`} by Tidy names`, { action: { label: 'Undo', run: () => staying(back) } }),
+          free: () => changesFreely(kept),
           made: () => bench.tell(),
-          tidy: () => tidyNow(),
+          tidy: (only) => tidyNow(only),
           picture: () => {
             const canvas = document.querySelector<HTMLCanvasElement>('#view-artifacts canvas');
             return canvas ? { type: 'picture', image: canvas.toDataURL('image/webp', 0.95), width: canvas.width, height: canvas.height } : null;
@@ -400,8 +411,8 @@ const app: Template = {
     };
     // The renames that would put the person's names into the convention, each chosen or left: nothing else renames what they typed.
     /** How many were renamed, or null where none was. */
-    const tidyNow = async (): Promise<number | null> => {
-      const renames = tidyNames(places, treeOf);
+    const tidyNow = async (only?: readonly string[]): Promise<number | null> => {
+      const renames = tidyNames(places, treeOf).filter((one) => !only || only.includes(one.key));
       if (!renames.length) return (say('Every name here is written as Moonforge writes names'), null);
       const chosen = await askTidy(renames);
       if (!chosen) return null;
@@ -428,6 +439,20 @@ const app: Template = {
     app.commands.add({ id: 'project.new', name: 'New project…', run: () => void named(`A new project in ${places.workspace.name}`, 'Create', '', places.projects, '', (name) => staying(() => places.addProject(name))) });
     app.commands.add({ id: 'project.rename', name: 'Rename this project…', run: () => renameProject() });
     app.commands.add({ id: 'project.remove', name: 'Delete this project…', run: () => void removeProject() });
+    /** With all its parts, to the end of another workspace, by its name: there is Undo after. */
+    const moveProject = (of = places.project, to?: string) => {
+      const others = places.workspaces.filter((one) => !one.projects.some((each) => each.id === of.id));
+      if (!others.length) return say('There is no other workspace to move it to. Make one first.');
+      const go = (id: string) => {
+        const back = doing(() => places.moveProject(of.id, id));
+        if (typeof back === 'string') app.toasts.add(back, { kind: 'error' });
+        else app.toasts.add(`${of.name} was moved to ${places.workspaces.find((one) => one.id === id)!.name}`, { action: { label: 'Undo', run: () => staying(back) } });
+      };
+      if (to) return go(to);
+      const named = (name: string) => others.find((one) => one.name.toLowerCase() === name.trim().toLowerCase());
+      void askWords({ title: `Move ${of.name} to another workspace`, label: 'Workspace', value: others[0]!.name, does: 'Move', says: `One of ${others.map((one) => one.name).join(', ')}.`, refuse: (name) => (named(name) ? null : `There is no other workspace called ${name.trim()}.`) }).then((name) => name && go(named(name)!.id));
+    };
+    app.commands.add({ id: 'project.move', name: 'Move this project to another workspace…', paletteOnly: true, run: () => moveProject() });
     app.commands.add({ id: 'workspace.new', name: 'New workspace…', run: () => void named('A new workspace', 'Create', '', places.workspaces, '', (name) => staying(() => places.addWorkspace(name))) });
     const renameWorkspace = ({ id, name: was } = places.workspace) => void named(`Rename ${was}`, 'Rename', was, places.workspaces, id, (name) => places.renameWorkspace(name, id));
     const removeWorkspace = async ({ id, name, projects } = places.workspace) => {
@@ -464,6 +489,7 @@ const app: Template = {
           ...nameUpdate('project', of.id),
           { id: 'rename', label: 'Rename…', run: () => renameProject(of) },
           { id: 'add', label: 'Add', items: [adding(() => staying(() => places.go(of.id)), 'part.new', 'Part…'), { kind: 'separator' }, ...addIn(() => staying(() => places.go(of.id))), { kind: 'separator' }, adding(() => {}, 'project.new', 'Project…')] },
+          ...(places.workspaces.length > 1 ? [{ id: 'move', label: 'Move to', items: places.workspaces.filter((one) => one.id !== places.workspace.id).map(({ id, name }) => ({ id: `to-${id}`, label: name, run: () => moveProject(of, id) })) }] : []),
           { kind: 'separator' },
           { id: 'remove', label: 'Delete…', danger: true, run: () => void removeProject(of) },
         ];
@@ -502,6 +528,38 @@ const app: Template = {
       if (typeof taken === 'string') app.toasts.add(taken, { kind: 'error' });
       else app.toasts.add(`${one.name} was deleted`, { action: { label: 'Undo', run: () => tree.putBack(taken) } });
     };
+    /** Where things of the open part may go: the top of it, a folder of it that is in none of them, and another part of its project,
+     *  each with its name. */
+    const placesFor = (ones: readonly Component[]) => {
+      const inside = new Set(ones.flatMap((one) => [one.id, ...bench.tree.listed(one.id).map((each) => each.id)]));
+      const folders = bench.tree.listed().filter((each) => each.kind === 'folder' && !inside.has(each.id) && !ones.every((one) => one.in === each.id));
+      return [
+        ...(ones.every((one) => one.in === null) ? [] : [{ id: 'top', name: `The top of ${places.part.name}`, part: places.part, into: null }]),
+        ...folders.map((each) => ({ id: each.id, name: each.name, part: places.part, into: each.id })),
+        ...places.project.parts.filter((each) => each.id !== places.part.id).map((each) => ({ id: `part-${each.id}`, name: each.name, part: each, into: null })),
+      ];
+    };
+    /** Several are moved together in the order they are drawn, as one change that one Undo puts back. */
+    const moveTo = (ones: readonly Component[], to: { name: string; part: Part; into: string | null }) => {
+      const back = moveIn(treeOf, places.part, ones.map((one) => one.id), to.part, to.into);
+      if (typeof back === 'string') return app.toasts.add(back, { kind: 'error' });
+      bench.tell();
+      app.toasts.add(`${ones.length === 1 ? ones[0]!.name : `${ones.length} things`} ${ones.length === 1 ? 'was' : 'were'} moved to ${to.name}`, { action: { label: 'Undo', run: () => (back(), bench.tell()) } });
+    };
+    /** What is moved: the things of the open part chosen together where `one` is among them, or `one` alone. */
+    const movedWith = (one: Component): Component[] => {
+      const all = chosenLines.map(ofLine).filter((each) => each.part === places.part.id && each.component && !each.output).map((each) => bench.tree.get(each.component)!).filter(Boolean);
+      return all.length > 1 && all.some((each) => each.id === one.id) ? all : [one];
+    };
+    const moveThing = async (one: Component | null) => {
+      if (!one) return say('Choose something under Projects first.');
+      const ones = movedWith(one);
+      const all = placesFor(ones);
+      if (!all.length) return say('There is nowhere else in this project to move it to.');
+      const named = (name: string) => all.find((each) => each.name.toLowerCase() === name.trim().toLowerCase());
+      const name = await askWords({ title: `Move ${ones.length === 1 ? one.name : `${ones.length} things`}`, label: 'To', value: all[0]!.name, does: 'Move', says: `A folder, the top of the part or another part: ${all.map((each) => each.name).join(', ')}.`, refuse: (said) => (named(said) ? null : `There is nowhere called ${said.trim()} to move it to.`) });
+      if (name) moveTo(ones, named(name)!);
+    };
     const chosenNow = () => bench.tree.get(bench.chosen);
     app.commands.add({ id: 'new.assembly', name: 'New assembly file…', run: () => void create('assembly') });
     app.commands.add({ id: 'new.shader', name: 'New shader…', run: () => void create('shader') });
@@ -520,6 +578,7 @@ const app: Template = {
     app.commands.add({ id: 'component.rename', name: 'Rename what is open…', run: () => void rename(chosenNow()) });
     app.commands.add({ id: 'component.copy', name: 'Copy what is open', run: () => copy(chosenNow()) });
     app.commands.add({ id: 'component.remove', name: 'Delete what is open', run: () => remove(chosenNow()) });
+    app.commands.add({ id: 'component.move', name: 'Move what is open…', paletteOnly: true, run: () => void moveThing(chosenNow()) });
     bind({ 'alt+shift+1': 'new.assembly', 'alt+shift+2': 'new.shader', 'alt+shift+3': 'new.folder', 'alt+shift+4': 'new.recipe', 'alt+shift+x': 'new.program', 'alt+shift+9': 'new.lesson', 'alt+shift+0': 'new.notebook', 'alt+m': 'notebook.open', 'alt+shift+h': 'panel.notebook', 'alt+shift+i': 'panel.artifacts', 'alt+shift+d': 'component.copy' });
     bind({ f2: 'component.rename', delete: 'component.remove' }, 'not-typing');
     const NEW = { assembly: 'Assembly file…', shader: 'Shader…', recipe: 'Recipe…', program: 'Program…', folder: 'Folder…' } as const;
@@ -551,6 +610,7 @@ const app: Template = {
           { kind: 'separator' },
           { id: 'rename', label: 'Rename…', run: there((each) => void rename(each)) },
           ...(isCode(one) ? [{ id: 'copy', label: 'Copy', run: there(copy) }] : []),
+          ...(one && placesFor(movedWith(one)).length ? [{ id: 'move', label: movedWith(one).length > 1 ? `Move ${movedWith(one).length} to` : 'Move to', items: placesFor(movedWith(one)).map((to) => ({ id: `to-${to.id}`, label: to.name, run: () => moveTo(movedWith(one), to) })) }] : []),
           ...(one?.kind === 'conversation' ? [] : [{ id: 'remove', label: 'Delete', danger: true, run: there(remove) }]),
         ];
       },
@@ -845,7 +905,7 @@ const app: Template = {
     } });
     bind({ 'alt+shift+a': 'motion.turn' });
     app.dialogs.add({ id: 'settings', title: 'Settings', key: 'mod+,', width: 620 });
-    app.dialogs.addSection('settings', { id: 'looks', title: 'Settings', body: () => <Settings app={app} bench={bench} sky={() => sky} onMotion={motion} onSky={choose} /> });
+    app.dialogs.addSection('settings', { id: 'looks', title: 'Settings', body: () => <Settings app={app} bench={bench} sky={() => sky} onMotion={motion} onSky={choose} free={() => changesFreely(kept)} onFree={(on) => (kept.write(ASKS_FIRST, on ? '' : 'first'), bench.tell())} /> });
     if (!kept.lasting) say('What you write here is gone when the page is closed.');
     return {
       bar: () => SEE ? <div class="mf-top">{home(SEE).title}</div> : (

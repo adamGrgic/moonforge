@@ -2,7 +2,7 @@
 
 ## Status
 
-accepted
+accepted, superseded in part by [0021](0021-an-agent-changes-the-workspace-at-once-from-the-page-or-the-command-line.md)
 
 ## Date
 

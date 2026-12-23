@@ -144,7 +144,12 @@ impl Server {
     }
 
     fn proved(&self, request: &Request) -> bool {
-        request.method == "POST" && request.header("x-secret").is_some_and(|said| same(said, &self.secret))
+        request.method == "POST" && self.vouched(request)
+    }
+
+    /// Whether it says the folder's secret, as the command line does: whoever can read the folder.
+    fn vouched(&self, request: &Request) -> bool {
+        request.header("x-secret").is_some_and(|said| same(said, &self.secret))
     }
 
     fn route(&self, request: &Request, path: &str) -> Said {
@@ -204,7 +209,10 @@ impl Server {
             }
             _ => {}
         }
-        if !self.signed(request) {
+        // What is kept is read and written by the command line too (`./moonforge do`), by the folder's secret: it signs in no page, so
+        // the person's own pages are never pushed out of those kept signed in.
+        let kept = path == "/api/kept" || path.starts_with("/api/kept/");
+        if !self.signed(request) && !(kept && self.vouched(request)) {
             return Ok(Answer::refused(401, Code::SignedOut, "Nobody is signed in here."));
         }
         // The app's project a chat is of, said after the path.

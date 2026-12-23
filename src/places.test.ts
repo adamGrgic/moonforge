@@ -305,3 +305,20 @@ test('a course of a package that was given to Learning goes to its own workspace
   const own = new Places(store(new Map([['moonforge.workspaces', JSON.stringify(was([{ id: 'x', name: 'road', projects: [{ id: 'b', name: 'B', parts: [{ id: 'b', name: 'B' }], last: 'b' }], last: 'b' }]))]])), packs);
   assert.deepEqual(shape(own).map((one) => one.slice(0, 4)), [['Learning', ['Assembly', 'first'], ['CUDA', 'cu1'], ['Road', 'nv1', 'nv2']], ['road', ['B', 'b']]], 'nor where somebody has a workspace of its name');
 });
+
+test('a project moved to another workspace takes all its parts, whoever was in it is in it still, and it can be put back where it stood', () => {
+  const kept = store();
+  const places = new Places(kept);
+  places.addProject('Sorting');
+  const sorting = places.project;
+  const mine = places.addWorkspace('Mine', false);
+  const back = places.moveProject(sorting.id, mine.id);
+  assert.equal(typeof back, 'function');
+  assert.deepEqual([places.workspace.name, places.project.name], ['Mine', 'Sorting']);
+  assert.deepEqual(places.workspace.projects.map((one) => one.name), ['First project', 'Sorting']);
+  (back as () => void)();
+  assert.deepEqual([places.workspace.name, places.projects.map((one) => one.name)], ['Learning', ['Assembly', 'GPUs', 'Sorting']]);
+  places.addProject('First project', { go: false });
+  assert.match(String(places.moveProject(places.projects.at(-1)!.id, mine.id)), /^There is a project called First project in Mine already\. Rename one of the two first\./);
+  assert.equal(places.moveProject('learning', 'home'), 'Assembly is in Learning already.');
+});

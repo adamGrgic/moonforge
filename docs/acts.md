@@ -3,9 +3,10 @@
 Written by `WRITE_ACTS=1 node --test src/level.test.ts` from the commands the app adds, `src/level.ts` and the acts. Its test fails
 where a command has no act and says no reason, so the agent beside the person can do whatever they can.
 
-A change the agent writes is shown to the person and goes in when they press. Deleting, renaming and putting a file back as it came
-are asked of them first. An act is done in the part whose screen the agent was last shown; one that shows something is done only in
-the part before them.
+What the agent does is done at once, and the person can undo it. Where they turned off *The agent changes things without asking* in
+Settings, a change it writes is shown to them and goes in when they press, and deleting, renaming, moving and putting a file back as
+it came are asked of them first. An act is done in the part whose screen the agent was last shown; one that shows something is done
+only in the part before them. `./moonforge do` does the same acts from the command line (docs/decisions/0021).
 
 ## Commands
 
@@ -19,6 +20,7 @@ the part before them.
 | `project.new` | New project… | `alt+shift+n` | `project` |
 | `project.rename` | Rename this project… | `alt+shift+m` | `rename` (project=ID) |
 | `project.remove` | Delete this project… | `alt+shift+delete` | `remove` (project=ID) |
+| `project.move` | Move this project to another workspace… |  | `move` (project=ID workspace=ID) |
 | `workspace.new` | New workspace… | `alt+shift+s` | `workspace` |
 | `workspace.remove` | Delete this workspace… |  | `remove` (workspace=ID) |
 | `workspace.rename` | Rename this workspace… | `alt+shift+e` | `rename` (workspace=ID) |
@@ -34,6 +36,7 @@ the part before them.
 | `component.rename` | Rename what is open… |  | `rename` (id=ID) |
 | `component.copy` | Copy what is open | `alt+shift+d` | `copy` |
 | `component.remove` | Delete what is open |  | `remove` (id=ID) |
+| `component.move` | Move what is open… |  | `move` (id=ID into=ID, into=top, to=ID) |
 | `lab.next` | Next lesson | `alt+n` | `go` (to=next) |
 | `lab.back` | Lesson before | `alt+b` | `go` (to=back) |
 | `lab.check` | Check my answer | `mod+enter` | `check` |
@@ -145,6 +148,7 @@ the part before them.
 | project | keep-name | `update` (project=ID take=false) |
 | project | rename | `rename` (project=ID) |
 | project | add | `part`, `lesson`, `file`, `folder`, `project` |
+| project | move | `move` (project=ID workspace=ID) |
 | project | remove | `remove` (project=ID) |
 | part | take-name | `update` (part=ID take=true) |
 | part | keep-name | `update` (part=ID take=false) |
@@ -156,6 +160,7 @@ the part before them.
 | component | open | `go` |
 | component | rename | `rename` (id=ID) |
 | component | copy | `copy` |
+| component | move | `move` (id=ID into=ID, into=top, to=ID) |
 | component | remove | `remove` (id=ID) |
 | commands | COMMAND | `write` (the recipe with the line in it) |
 | apart | PANEL-full, PANEL-window, PANEL-browser | none: Only the person’s own press may put something on the whole screen or open a window of its own. |
@@ -172,6 +177,7 @@ the part before them.
 | Keep, in Artifacts | `keep` |
 | Keep mine and Take theirs, of a lesson both changed | `update` (take=false, take=true) |
 | A line of the Projects tree | `go` |
+| A line of the Projects tree dragged to another place | `move` (id=ID into=ID at=N) |
 | An artifact, in Artifacts | `see` |
 
 ## The acts
@@ -189,17 +195,18 @@ Each is said by `mw emit` of the app's act topic, as the agent is told: `act=NAM
 | `project` | `name="Lean" part="1 · Numbers"` | Makes a project, empty, at the end of the workspace that is open, with one part called part (Part 1 where none is named). It is not opened. |
 | `part` | `project=ID name="2 · Proofs"` | Adds a part, empty, at the end of a project of the workspace that is open, by the project id screen.md gives. It is not opened. |
 | `folder` | `part=ID name="Exercises"` | Adds a folder, empty, at the top of a part by its id; with in=ID, in a folder of that part. It is not opened or unfolded. |
-| `write` | `id=loop code="…"` | Offers new words for a file or a lesson, whole, by the id the tree gives it: the code of assembly, a shader, a recipe or a program, or the Markdown of a lesson (a notebook is its lesson, and its pieces are the blocks in it). They see the change, and it goes in when they press Put it in. |
-| `file` | `kind=program name="sum.py" in=ID code="…"` | Makes a file, of a kind of assembly, shader, recipe, program, at the end of the part, or of a folder by in=ID. A program's name ends with its language (.py, .c, .rs). With code="…" they are shown it, and it is made when they press Create it; with none it is made empty at once. It is not opened. |
-| `lesson` | `text="# What a loop is\n…" in=ID` | Offers a lesson, written as a lesson you attach is (its "# " title, its words, and the code it begins with in a block marked start), at the end of the part, or of a folder by in=ID; book=true makes it a notebook, whose blocks marked asm, glsl and rf run where they stand. They see it, and it is added when they press Add the lesson. Its name is put into the convention. |
+| `write` | `id=loop code="…"` | Offers new words for a file or a lesson, whole, by the id the tree gives it: the code of assembly, a shader, a recipe or a program, or the Markdown of a lesson (a notebook is its lesson, and its pieces are the blocks in it). It goes in as a change they can undo. |
+| `file` | `kind=program name="sum.py" in=ID code="…"` | Makes a file, of a kind of assembly, shader, recipe, program, at the end of the part, or of a folder by in=ID. A program's name ends with its language (.py, .c, .rs). With code="…" it begins with that code; with none it is empty. It is not opened. |
+| `lesson` | `text="# What a loop is\n…" in=ID` | Offers a lesson, written as a lesson you attach is (its "# " title, its words, and the code it begins with in a block marked start), at the end of the part, or of a folder by in=ID; book=true makes it a notebook, whose blocks marked asm, glsl and rf run where they stand. Its name is put into the convention. |
 | `copy` | `id=loop` | Copies a file, with what is in it now, beside it, as Copy in the Project menu does. It is not opened. |
 | `keep` | `id=loop:time` | Keeps an output of a file as it is now, beside the file, as Keep in Artifacts does, by the id see takes. A picture is kept as it is drawn: show it first (act=see). |
-| `tune` | `line=3 name=opacity value=0.5` | Offers one value of one line of the recipe that is open, as This step sets it: shown to them, and put in when they press Put it in. screen.md lists what each command takes. |
-| `rename` | `id=ID name="Loops"` | Renames something of the part by its id, or a part, a project or a workspace (part=ID, project=ID, workspace=ID, with no id), as Rename does: they are asked first. A name is put into the convention, a file's is not. |
-| `remove` | `id=ID` | Deletes something of the part by its id, a folder with all in it, or a part, a project or a workspace (part=ID, project=ID, workspace=ID, with no id), as Delete does: they are asked first, and can undo it after. |
-| `fresh` | `id=loop` | Puts a file back as it came, as Put this file back as it came does: they see what goes, and it is done when they press Put it back. |
-| `update` | `take=true` | Settles an update of the lesson that is open where both they and a newer version changed it: take=false keeps theirs at once, take=true takes the newer one once they press Take theirs. With part=ID or project=ID, the same of its name. |
-| `tidy` |  | Puts Tidy names before them: each rename that would put their names into the convention, for them to choose or leave. |
+| `tune` | `line=3 name=opacity value=0.5` | Offers one value of one line of the recipe that is open, as This step sets it, as a change they can undo. screen.md lists what each command takes. |
+| `rename` | `id=ID name="Loops"` | Renames something of the part by its id, or a part, a project or a workspace (part=ID, project=ID, workspace=ID, with no id), as Rename does, and can be undone. A name is put into the convention, a file's is not. |
+| `remove` | `id=ID` | Deletes something of the part by its id, a folder with all in it, or a part, a project or a workspace (part=ID, project=ID, workspace=ID, with no id), as Delete does, and can be undone. |
+| `fresh` | `id=loop` | Puts a file back as it came, as Put this file back as it came does, and can be undone. |
+| `update` | `take=true` | Settles an update of the lesson that is open where both they and a newer version changed it: take=false keeps theirs, take=true takes the newer one. With part=ID or project=ID, the same of its name. |
+| `move` | `id=ID into=ID` | Moves something of the part by its id, or several in their order (id=A,B,C), each with all that is in it (a lesson's folder with its lesson and its files), as one change: into=ID puts it in a folder, into=top at the top of the part, to=ID in another part (at its top, or in its folder into=ID), and at=N makes it the Nth there. A project goes to another workspace with project=ID workspace=ID. Its name stays as it is: Tidy names, after, numbers a series again. It can be undone. |
+| `tidy` | `only=KEY` | Puts Tidy names before them: each rename that would put their names into the convention, for them to choose or leave; with only=KEY (several apart by commas) those alone. |
 | `play` | `on=true` | Plays the run of the code being worked on (the assembly, the recipe or the program's steps), or pauses it with on=false, as Play or pause does. |
 | `speed` | `to=faster` | Makes the run of the code being worked on faster or slower (to=faster, to=slower, or one of its speeds by its number). |
 | `run` |  | Runs the program that is open on their computer, as Run the program does. The first run asks them first. screen.md says what came of it once it ends. |

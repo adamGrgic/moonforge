@@ -39,7 +39,10 @@ function Line({ name, says, children }: { name: string; says: string; children: 
   );
 }
 
-export function Settings({ app, bench, sky, onMotion, onSky }: { app: MoonGlass; bench: Bench; sky: () => SkyId; onMotion: (choice: Motion) => void; onSky: (id: SkyId) => void }) {
+const FREELY = ['on', 'off'] as const;
+const FREE_NAMES: Readonly<Record<(typeof FREELY)[number], string>> = { on: 'On', off: 'Off: it asks first' };
+
+export function Settings({ app, bench, sky, onMotion, onSky, free, onFree }: { app: MoonGlass; bench: Bench; sky: () => SkyId; onMotion: (choice: Motion) => void; onSky: (id: SkyId) => void; free: () => boolean; onFree: (on: boolean) => void }) {
   useHeard((heard) => app.listen(heard));
   useHeard(bench.listen);
   return (
@@ -52,6 +55,9 @@ export function Settings({ app, bench, sky, onMotion, onSky }: { app: MoonGlass;
       </Line>
       <Line name="Light or dark" says="Night or day, or as your computer is set.">
         <AppearanceSwitch app={app} />
+      </Line>
+      <Line name="The agent changes things without asking" says="What it writes, renames, moves or deletes is done at once, and you can undo it. Off, it asks you first.">
+        <Segmented label="The agent changes things without asking" options={FREELY} value={free() ? 'on' : 'off'} onChange={(one) => onFree(one === 'on')} names={FREE_NAMES} />
       </Line>
     </div>
   );

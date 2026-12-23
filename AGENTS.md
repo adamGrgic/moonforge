@@ -24,6 +24,7 @@ Read [README.md](README.md) for what it is, [docs/plan.md](docs/plan.md) for the
 - **Nothing is downloaded or installed without the word of whoever runs it.**
 - **What a person can do, the agent beside them can do.** A new command gets an act, or a line in `src/level.ts` saying why it has
   none; `node --test src/level.test.ts` fails until it has ([0018](docs/decisions/0018-the-agent-does-what-the-person-does.md)).
+  It does them at once, with Undo after, and `./moonforge do` does them from the command line ([0021](docs/decisions/0021-an-agent-changes-the-workspace-at-once-from-the-page-or-the-command-line.md)).
 
 ## Names in a workspace's tree
 

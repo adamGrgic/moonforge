@@ -20,9 +20,10 @@ export interface Rename {
   now: string;
 }
 
-/** Whether something of a part is a lesson of its series: one of its own, or a folder that holds a lesson or came with a lab. */
+/** Whether something of a part is a lesson of its series: one of its own, or a folder that came with a lab, holds a lesson, or holds
+ *  lessons of their own, as a folder of lessons does. */
 export const isLessonLike = (tree: Tree, one: Component): boolean =>
-  isOwn(one) || (one.kind === 'folder' && (one.lab !== undefined || tree.children(one.id).some((each) => each.kind === 'lesson' && !isOwn(each))));
+  isOwn(one) || (one.kind === 'folder' && (one.lab !== undefined || tree.children(one.id).some((each) => (each.kind === 'lesson' && !isOwn(each)) || isLessonLike(tree, each))));
 /** The lessons that stand in one place of a part, at its top or in a folder, in their order. */
 export const lessonsAt = (tree: Tree, into: string | null): Component[] => tree.children(into).filter((one) => isLessonLike(tree, one));
 

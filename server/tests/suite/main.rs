@@ -176,6 +176,32 @@ fn what_is_kept_is_there_for_every_page_and_no_name_leads_elsewhere() {
 }
 
 #[test]
+fn the_command_line_reads_and_writes_what_is_kept_by_the_folders_secret_and_signs_in_no_page() {
+    let rig = rig();
+    let proof = fs::read_to_string(rig.folder.join("data/secret")).unwrap();
+    let by = format!("x-secret: {proof}\r\nx-page: command line\r\n");
+    let hears = rig.server.kept_hears();
+    assert_eq!(rig.ask("PUT", "/api/kept/shop.code.loop", &by, "li t0, 2").status, 200);
+    let line: Value = serde_json::from_str(&hears.recv_timeout(std::time::Duration::from_secs(5)).unwrap()).unwrap();
+    assert_eq!(
+        line,
+        json!({ "key": "shop.code.loop", "value": "li t0, 2", "by": "command line" }),
+        "an open page hears it"
+    );
+    assert_eq!(rig.ask("GET", "/api/kept", &by, "").json(), json!({ "shop.code.loop": "li t0, 2" }));
+    assert!(!rig.folder.join("data/pages").exists(), "no page was signed in by it");
+    for wrong in ["x-secret: 00\r\n", ""] {
+        assert_eq!(rig.ask("GET", "/api/kept", wrong, "").status, 401, "{wrong}");
+        assert_eq!(rig.ask("PUT", "/api/kept/shop.code.loop", wrong, "x").status, 401, "{wrong}");
+    }
+    assert_eq!(
+        rig.ask("GET", "/api/ask", &by, "").status,
+        401,
+        "the secret opens what is kept, and nothing else a page has"
+    );
+}
+
+#[test]
 fn what_was_kept_under_the_id_the_app_had_before_is_kept_under_the_one_it_has_now() {
     let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(app_server::secret());
     fs::create_dir_all(&folder).unwrap();

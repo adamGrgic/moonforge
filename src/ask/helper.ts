@@ -79,6 +79,8 @@ export interface AskedApp {
   onAnswer?: (text: string) => void;
   /** What else it may make here, as lines of their own. */
   makes?: string;
+  /** Whether the person asked for what changes their work to be put to them first; else it is done at once, and can be undone. */
+  asks?: () => boolean;
 }
 
 export interface Program {
@@ -136,14 +138,20 @@ ${own ? `${mw} file read ${app.id} screen.md says` : 'The file screen.md in your
 changes as they work. Never ask them to describe or paste what it already says.
 
 WHAT YOU MAY DO IN THE APP
-Each is one command, done in front of them, so do it only where it helps what they asked, and say that you did.
+You may do in the app whatever the person can: make, write, rename, move and delete workspaces, projects, parts, folders, lessons
+and files, and run, play and show what is in them. Nothing in it is closed to you. Each is one command, done in front of them, so
+do it only where it helps what they asked, and say that you did.
 ${app.acts.map((one) => `  ${mw} emit ${app.id}.act act=${one.name}${one.takes ? ` ${one.takes}` : ''}\n      ${one.says}`).join('\n')}
 A value with lines or quotes in it, such as code or a lesson, goes as JSON after --data, in single quotes:
   ${mw} emit ${app.id}.act --data '{"act":"write","id":"loop","code":"li t0, 3\\nret"}'
 Read screen.md again after it: it says where the app is now, or why it was not done. Each is done in the project that screen.md
 was of when you read it, also once they have gone on to another; one that only shows something is done where they are, or not at all.
-What changes their work is put to them first: a change you write is shown to them, and goes in when they press; deleting,
-renaming and putting a file back as it came are asked first. screen.md says what they answered, under "The last thing you did here".
+${app.asks?.() ? `They asked for what changes their work to be put to them first: a change you write is shown to them, and goes in when
+they press; deleting, renaming, moving and putting a file back as it came are asked first. screen.md says what they answered, under
+"The last thing you did here".` : `What you do is done at once, and they can undo it: no act waits for them to press. screen.md says what came of it, under
+"The last thing you did here".`}
+Your key to the app's Mythwright reads this project's files there, screen.md and these words, and speaks in its channel. All you
+change in the app itself, you change by these acts.
 
 A LONG TASK
 Whatever takes you more than half a minute, say it as you begin, and again at each new part of it, in a few words:

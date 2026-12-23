@@ -13,6 +13,7 @@ import { treeIn } from './places.ts';
 import { outputsOf } from './artifacts.ts';
 import type { Component, Tree } from './tree.ts';
 import { isCode } from './tree.ts';
+import { moveIn } from './changing.ts';
 
 /**
  * A line of the tree: a project (`w:…`), a part of one (`p:…`), a component of that (`c:part:component`), or an output of it
@@ -65,7 +66,14 @@ export interface ProjectsProps {
   onOpen: (part: string, component: string) => void;
   /** Shows an output of a file, or one that was kept. */
   onSee: (part: string, artifact: string) => void;
+  /** Told which lines are chosen together, in the order they are drawn, where several may be. */
+  onChosen?: (lines: readonly string[]) => void;
 }
+
+/** Whether several lines may be chosen together and moved as one: on once moonglass's Outline has its option `several`, which tells the
+ *  app the lines chosen by `onChosen` and moves them by the source's `move` with their ids in the order drawn. Off, one line is moved
+ *  at a time, as before; nothing else here changes with it. */
+export const SEVERAL = false;
 
 /** What a line that ships says of itself: new since it was last taken, changed both by the person and by a newer version, or no longer
  *  shipped (updates.ts). */
@@ -75,7 +83,7 @@ const tagged = (mark: string | null): Partial<OutlineNode> => (mark && TAGS[mark
 /** The part the tree was last drawn with. Kept apart from the tree, which is made anew where the widgets round it come and go. */
 let last: { here: string; project: string } | null = null;
 
-export function Projects({ app, places, bench, kept, onOpen, onSee }: ProjectsProps) {
+export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen }: ProjectsProps) {
   useHeard(places.listen);
   useHeard(bench.listen);
   const here = places.part.id;
@@ -124,18 +132,22 @@ export function Projects({ app, places, bench, kept, onOpen, onSee }: ProjectsPr
         const all = [places.listen(heard), bench.listen(heard)];
         return () => all.forEach((one) => one());
       },
-      move: (line, parent, index) => {
-        const [from, into] = [ofLine(line), parent === null ? null : ofLine(parent)];
-        if (from.component === null) return 'Projects and their parts stand in the order they were made.';
-        if (!into || into.part !== from.part) return 'A component stays in its own part.';
+      move: (lines: string | readonly string[], parent: string | null, index: number) => {
+        const all = (typeof lines === 'string' ? [lines] : lines).map(ofLine);
+        const into = parent === null ? null : ofLine(parent);
+        const [from] = all;
+        if (!from || all.some((one) => one.component === null)) return 'Projects and their parts stand in the order they were made.';
+        if (!into || all.some((one) => into.part !== one.part)) return 'A component stays in its own part.';
         if (from.part !== places.part.id) return 'Open that part first.';
-        if (from.output) return 'An output stays with its file. Keep it, and it is a thing of its own.';
+        if (all.some((one) => one.output)) return 'An output stays with its file. Keep it, and it is a thing of its own.';
         if (into.output || isCode(bench.tree.get(into.component))) return 'Only a folder holds other things.';
         // The place is counted among the lines that are seen, and some that stand there are listed under their files.
         const { tree } = bench;
-        const seen = tree.shownIn(into.component).filter((one) => one.id !== from.component);
-        const among = tree.children(into.component).filter((one) => one.id !== from.component);
-        return tree.move(from.component, into.component, seen[index] ? among.indexOf(seen[index]) : among.length);
+        const ids = all.map((one) => one.component!);
+        const seen = tree.shownIn(into.component).filter((one) => !ids.includes(one.id));
+        const among = tree.children(into.component).filter((one) => !ids.includes(one.id));
+        const back = moveIn(() => tree, places.part, ids, places.part, into.component, (seen[index] ? among.indexOf(seen[index]) : among.length) + 1);
+        return typeof back === 'string' ? back : undefined;
       },
     };
   }, []);
@@ -157,6 +169,7 @@ export function Projects({ app, places, bench, kept, onOpen, onSee }: ProjectsPr
         cursorMark="focus"
         lineMenu={(node) => (node.kind === 'project' || node.kind === 'part' ? node.kind : ofLine(node.id).output ? null : 'component')}
         onRefused={(why) => void app.toasts.add(why, { kind: 'error' })}
+        {...((SEVERAL ? { several: true, onChosen: (ids: readonly string[]) => onChosen?.(ids) } : {}) as object)}
         onOpen={(node) => {
           const { part, component, output } = ofLine(node.id);
           if (node.kind === 'project') return turn(node.id);

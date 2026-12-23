@@ -455,6 +455,37 @@ export class Places {
     };
   }
 
+  /** A project, with all that was made in it, to the end of another workspace. Whoever was in it is in it still. What puts it back where
+   *  it stood, or why it cannot go, in a sentence. */
+  moveProject(id: string, to: string): (() => void) | string {
+    const from = this.now.all.find((one) => one.projects.some((each) => each.id === id));
+    const into = this.now.all.find((one) => one.id === to);
+    if (!from) return 'That project is not here any more.';
+    if (!into) return 'That workspace is not here any more.';
+    const moved = from.projects.find((one) => one.id === id)!;
+    if (from === into) return `${moved.name} is in ${into.name} already.`;
+    if (from.projects.length === 1) return `A workspace has at least one project, and ${moved.name} is the only one in ${from.name}. Add another there first.`;
+    if (this.refuses(moved.name, into.projects)) return `There is a project called ${moved.name} in ${into.name} already. Rename one of the two first.`;
+    const at = from.projects.indexOf(moved);
+    this.placed(id, into.id, into.projects.length);
+    return () => {
+      if (this.now.all.some((one) => one.id === from.id) && this.now.all.some((one) => one.id !== from.id && one.projects.some((each) => each.id === id))) this.placed(id, from.id, at);
+    };
+  }
+  /** A project put in a workspace at a place among its projects. Whoever was in it is in it still; where they were not, the workspace it
+   *  left goes back to the one beside it. */
+  private placed(id: string, to: string, index: number): void {
+    const from = this.holderOf(id);
+    const moved = from.projects.find((one) => one.id === id)!;
+    const inIt = this.now.at === from.id && from.last === id;
+    const { rest, at: last } = without(from.projects, id, from.last);
+    this.become({
+      ...this.now,
+      at: inIt ? to : this.now.at,
+      all: this.now.all.map((one) => (one === from ? { ...one, projects: rest, last } : one.id === to ? { ...one, projects: again(one.projects, moved, Math.min(index, one.projects.length)), last: inIt ? id : one.last } : one)),
+    });
+  }
+
   renamePart(name: string, id = this.part.id): void {
     this.changedProject(this.ownerOf(id).id, (one) => ({ ...one, parts: one.parts.map((each) => (each.id === id ? { ...each, name: name.trim() } : each)) }));
   }

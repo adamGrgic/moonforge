@@ -242,6 +242,8 @@ impl Agent {
                 client::json(way.port, owner, "POST", "/api/packages", Some(&json!({ "name": program })))
             })?;
         }
+        // What it changes in the app it changes by the app's acts, each an event of the app's topic (`emit:`), which the page does at once
+        // as the person would: nothing of the app is closed to it. `channels` is where it answers. It reads screen.md in its own folder.
         let scopes = ["channels".to_string(), format!("emit:{}.act", self.id)];
         self.send(&way, "POST", "/api/agents", &json!({ "name": NAME, "adapter": program, "project": self.id, "channel": room_name(project), "scopes": scopes, "permission_mode": "edit", "instructions": told }))?;
         self.bring_everywhere(&way, NAME)?;
@@ -253,6 +255,8 @@ impl Agent {
     pub fn invite(self: &Arc<Self>, project: &str, told: &str) -> Result<Value, Refused> {
         let way = self.open()?;
         self.room(&way, project)?;
+        // As the one started for them, and `projects:read` beside, which reads screen.md and its instructions from the app's project there
+        // (it works in a folder of its own), and `inbox`, where it is asked. Nothing of the app is changed by a file there: by the acts.
         let scopes = ["channels".to_string(), "projects:read".into(), "inbox".into(), format!("emit:{}.act", self.id)];
         let invited = self.send(
             &way,

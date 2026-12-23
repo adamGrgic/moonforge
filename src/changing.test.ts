@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Kept } from '../../moonglass/src/core/kept.ts';
 import type { Asked, Done, Here, Outcome } from './ask/helper.ts';
-import { doAct } from './ask/helper.ts';
+import { doAct, told } from './ask/helper.ts';
 import { Bench } from './bench.ts';
 import { changesOn } from './changing.ts';
 import type { Part } from './places.ts';
@@ -245,4 +245,91 @@ test('an act is done in the project it was last shown, one that shows something 
   const asked = doAct(acts, { act: 'rename', id: 'loop', name: 'sum.s' }, open);
   assert.match(asked.said, /^Asked: They are asked whether to rename the assembly "loop\.s" to "sum\.s"/);
   assert.equal(await asked.later, 'Done: rename. They pressed Rename.');
+});
+
+/** A part as an agent left it, with a folder of nine lessons, each a folder with a Lesson and a program.s; and the agent's acts as the
+ *  page makes them, with the setting that has it change things without asking as `free` says, and a person who presses yes. */
+function beginner(free: boolean) {
+  const kept = store();
+  const places = new Places(kept);
+  const part = places.addPart('Practice', places.project.id, false);
+  const treeOf = (one: Part) => treeIn(kept, one);
+  const tree = treeOf(part);
+  const folder = tree.add('folder', 'BeginnerLessons', null);
+  for (const title of ['00 · Why assembly exists', '01 · Follow a number (revised)', '02 · Choose a path (revised)', '03 · Build a loop (revised)', '04 · Walk through memory (revised)', '05 · Count empty slots (revised)', '06 · Read individual bits (revised)', '07 · Traverse a grid (revised)', '08 · Build a running scoreboard (revised)'])
+    tree.addLesson({ title, text: `# ${title}`, files: [{ kind: 'assembly', text: '' }] }, undefined, folder.id);
+  const asked: string[] = [];
+  const undo: (() => void)[] = [];
+  const bench = new Bench(keptIn(kept, places.part.id), places.part.begins);
+  const acts = changesOn({
+    places,
+    treeOf,
+    bench,
+    free: () => free,
+    ask: { sure: async ({ title }) => (asked.push(title), true), change: async ({ title }) => (asked.push(title), true) },
+    undone: () => {},
+    moved: (_, __, back) => void undo.push(back),
+    renamed: (_, __, back) => void undo.push(back),
+    made: () => {},
+    tidy: async () => null,
+  });
+  const here = { project: part.id, open: false };
+  return { part, folder, treeOf, acts, asked, undo, here };
+}
+
+test('the connected agent moves the lessons out of a folder to the top of the part and renames them with nothing asked, and each can be undone', async () => {
+  const { part, folder, treeOf, acts, asked, undo, here } = beginner(true);
+  const lessons = treeOf(part).children(folder.id).slice(1);
+  for (const [n, one] of lessons.entries()) {
+    assert.equal(doAct(acts, { act: 'move', id: one.id, into: 'top' }, here).said, `Done: move. ${one.name} is in the top of Practice now.`);
+    // Numbered by its place at the top, where the folder it came from stands first.
+    assert.match(doAct(acts, { act: 'rename', id: one.id, name: one.name.replace(/^\d+/, String(n + 1)) }, here).said, new RegExp(`^Done: rename\\. ".*" is called "${n + 2} · [^"(]+", as names are written here\\.$`));
+  }
+  const tree = treeOf(part);
+  assert.deepEqual(tree.children(null).filter((one) => one.kind === 'folder').map((one) => one.name), ['BeginnerLessons', '2 · Follow a number', '3 · Choose a path', '4 · Build a loop', '5 · Walk through memory', '6 · Count empty slots', '7 · Read individual bits', '8 · Traverse a grid', '9 · Build a running scoreboard']);
+  assert.deepEqual(tree.children(lessons[0]!.id).map((one) => one.name), ['Lesson', 'program.s'], 'a lesson takes its Lesson and its program along');
+  assert.deepEqual(tree.children(folder.id).map((one) => one.name), ['00 · Why assembly exists']);
+  assert.deepEqual(asked, [], 'nobody was asked');
+  for (const back of undo.reverse()) back();
+  assert.deepEqual(treeOf(part).children(folder.id).map((one) => one.name), ['00 · Why assembly exists', ...lessons.map((one) => one.name)], 'undone, each is back as it was');
+});
+
+test('with the setting that has it change things without asking turned off, the agent’s move and rename are asked first', async () => {
+  const { part, folder, treeOf, acts, asked, here } = beginner(false);
+  const one = treeOf(part).children(folder.id)[1]!;
+  const moved = doAct(acts, { act: 'move', id: one.id, into: 'top' }, here);
+  assert.equal(moved.said, 'Asked: They are asked whether to move 01 · Follow a number (revised) to the top of Practice, and it is done when they press Move.');
+  assert.equal(treeOf(part).get(one.id)!.in, folder.id, 'nothing is moved before they press');
+  assert.equal(await moved.later, 'Done: move. 01 · Follow a number (revised) is in the top of Practice now.');
+  const renamed = doAct(acts, { act: 'rename', id: one.id, name: 'Follow a number' }, here);
+  assert.match(renamed.said, /^Asked: They are asked whether to rename the folder/);
+  await renamed.later;
+  assert.deepEqual(asked, ['Move 01 · Follow a number (revised) to the top of Practice?', 'Rename 01 · Follow a number (revised) to Follow a number?']);
+});
+
+test('what the agent is told says it may do whatever the person can, how each act is said, and never that it can only read', () => {
+  const { acts } = beginner(true);
+  const app = { id: 'moonforge', project: () => 'first', role: 'You are the guide.', screen: () => '', listen: () => () => {}, acts };
+  for (const [own, asks] of [[true, false], [false, false], [true, true]] as const) {
+    const words = told({ ...app, asks: () => asks }, own);
+    assert.doesNotMatch(words, /read[- ]only|only read|cannot change|may not change/i);
+    assert.match(words, /Nothing in it is closed to you\./);
+    assert.match(words, /act=move id=ID into=ID/);
+    assert.match(words, asks ? /deleting, renaming, moving and putting a file back as it came are asked first/ : /What you do is done at once, and they can undo it/);
+  }
+});
+
+test('several things are moved at once, in the order given, each with all it holds, and one undo puts them all back', () => {
+  const { part, folder, treeOf, acts, asked, undo, here } = beginner(true);
+  const lessons = treeOf(part).children(folder.id).slice(1);
+  const ids = lessons.map((one) => one.id);
+  assert.equal(doAct(acts, { act: 'move', id: ids.join(','), into: 'top' }, here).said, `Done: move. 8 things, ${lessons.map((one) => one.name).join(', ')}, are in the top of Practice now.`);
+  const tree = treeOf(part);
+  assert.deepEqual(tree.children(null).filter((one) => one.kind === 'folder').map((one) => one.id), [folder.id, ...ids], 'in their order');
+  assert.ok(lessons.every((one) => tree.children(one.id).map((each) => each.name).join() === 'Lesson,program.s'), 'each with its Lesson and its program');
+  assert.deepEqual([asked, undo.length], [[], 1], 'nothing asked, and one undo');
+  undo[0]!();
+  assert.deepEqual(treeOf(part).children(folder.id).map((one) => one.id).slice(1), ids, 'put back as they stood');
+  assert.equal(doAct(acts, { act: 'move', id: `${folder.id},${ids[0]}`, into: ids[1]! }, here).said, 'Not done: A folder cannot be put in itself.');
+  assert.match(doAct(acts, { act: 'move', id: `${ids[0]},nothing`, into: 'top' }, here).said, /^Not done: There is nothing in Practice with the id nothing\./);
 });

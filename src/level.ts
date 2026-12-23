@@ -28,12 +28,14 @@ export const LEVEL: Readonly<Record<string, Level>> = {
   'component.rename': act('rename', 'id=ID'),
   'component.copy': act('copy'),
   'component.remove': act('remove', 'id=ID'),
+  'component.move': act('move', 'id=ID into=ID, into=top, to=ID'),
   'part.new': act('part'),
   'part.rename': act('rename', 'part=ID'),
   'part.remove': act('remove', 'part=ID'),
   'project.new': act('project'),
   'project.rename': act('rename', 'project=ID'),
   'project.remove': act('remove', 'project=ID'),
+  'project.move': act('move', 'project=ID workspace=ID'),
   'workspace.new': act('workspace'),
   'workspace.rename': act('rename', 'workspace=ID'),
   'workspace.remove': act('remove', 'workspace=ID'),
@@ -94,9 +96,9 @@ export const LEVEL: Readonly<Record<string, Level>> = {
 /** Every menu's lines that do something of their own, beside the commands it lists, by the menu's id and then the line's. */
 export const MENUS: Readonly<Record<string, Readonly<Record<string, Level>>>> = {
   places: { 'w-ID': WHERE, 'new-workspace': act('workspace'), 'rename-workspace': act('rename', 'workspace=ID'), 'remove-workspace': act('remove', 'workspace=ID') },
-  project: { 'take-name': act('update', 'project=ID take=true'), 'keep-name': act('update', 'project=ID take=false'), rename: act('rename', 'project=ID'), add: act('part, lesson, file, folder, project'), remove: act('remove', 'project=ID') },
+  project: { 'take-name': act('update', 'project=ID take=true'), 'keep-name': act('update', 'project=ID take=false'), rename: act('rename', 'project=ID'), add: act('part, lesson, file, folder, project'), move: act('move', 'project=ID workspace=ID'), remove: act('remove', 'project=ID') },
   part: { 'take-name': act('update', 'part=ID take=true'), 'keep-name': act('update', 'part=ID take=false'), rename: act('rename', 'part=ID'), add: act('lesson, file, folder, part'), remove: act('remove', 'part=ID') },
-  component: { notebook: act('open', 'panel=notebook'), add: act('file, folder', 'in=ID'), open: act('go'), rename: act('rename', 'id=ID'), copy: act('copy'), remove: act('remove', 'id=ID') },
+  component: { notebook: act('open', 'panel=notebook'), add: act('file, folder', 'in=ID'), open: act('go'), rename: act('rename', 'id=ID'), copy: act('copy'), move: act('move', 'id=ID into=ID, into=top, to=ID'), remove: act('remove', 'id=ID') },
   commands: { 'COMMAND': act('write', 'the recipe with the line in it') },
   apart: { 'PANEL-full, PANEL-window, PANEL-browser': APART },
   panels: { 'PANEL': act('open') },
@@ -111,6 +113,7 @@ export const BUTTONS: Readonly<Record<string, Level>> = {
   'Keep, in Artifacts': act('keep'),
   'Keep mine and Take theirs, of a lesson both changed': act('update', 'take=false, take=true'),
   'A line of the Projects tree': act('go'),
+  'A line of the Projects tree dragged to another place': act('move', 'id=ID into=ID at=N'),
   'An artifact, in Artifacts': act('see'),
 };
 
@@ -186,9 +189,10 @@ export function levelDoc(found: readonly Found[], acts: readonly Act[]): string 
 Written by \`WRITE_ACTS=1 node --test src/level.test.ts\` from the commands the app adds, \`src/level.ts\` and the acts. Its test fails
 where a command has no act and says no reason, so the agent beside the person can do whatever they can.
 
-A change the agent writes is shown to the person and goes in when they press. Deleting, renaming and putting a file back as it came
-are asked of them first. An act is done in the part whose screen the agent was last shown; one that shows something is done only in
-the part before them.
+What the agent does is done at once, and the person can undo it. Where they turned off *The agent changes things without asking* in
+Settings, a change it writes is shown to them and goes in when they press, and deleting, renaming, moving and putting a file back as
+it came are asked of them first. An act is done in the part whose screen the agent was last shown; one that shows something is done
+only in the part before them. \`./moonforge do\` does the same acts from the command line (docs/decisions/0021).
 
 ## Commands
 

@@ -38,6 +38,12 @@ export interface Component {
   alone?: boolean;
 }
 
+/** One component with all that is in it, and the words of each, as it goes to another part. */
+export interface Carried {
+  all: readonly Component[];
+  words: readonly (readonly [string, string])[];
+}
+
 /** What is taken out, whole, so that it can be put back as it was. */
 export interface Taken {
   was: readonly Component[];
@@ -325,6 +331,25 @@ export class Tree {
     const before = among[index];
     const at = before ? rest.indexOf(before) : rest.length;
     this.become([...rest.slice(0, at), { ...one, in: into }, ...rest.slice(at)]);
+  }
+
+  /** One with all that is in it, as it is carried to another part: each component, and the words of each that has words. */
+  carried(id: string): Carried | null {
+    const one = this.get(id);
+    if (!one) return null;
+    const all = [one, ...this.listed(id)];
+    return { all, words: all.filter((each) => each.kind !== 'folder' && each.kind !== 'conversation').map((each) => [each.id, this.words(each.id)] as const) };
+  }
+  /** What was carried from another part, put in a folder (null: the top) at the end, all that is in it with it: nothing, or why not. */
+  bring({ all, words }: Carried, into: string | null): string | void {
+    const [one] = all;
+    if (!one) return 'There is nothing to bring.';
+    if (into !== null && this.get(into)?.kind !== 'folder') return 'Only a folder holds other things.';
+    if (all.some((each) => this.get(each.id))) return 'It is here already.';
+    const why = this.refuses(one.name, into);
+    if (why) return why;
+    for (const [id, text] of words) this.write(id, text);
+    this.become([...this.now, { ...one, in: into }, ...all.slice(1)]);
   }
 
   /** Takes one out, a folder with all that is in it. What was in them is kept, for as long as it may be put back. */
