@@ -5,3 +5,6 @@ target/
 .env
 .lanes/
 .bench/
+
+# The factory keeps its settings for this project here; they are its own, not part of Moonforge.
+mythwright/
