@@ -128,6 +128,8 @@ One way out is to compare **words**. Cut both into words, and ask how many of th
 
 **Decide, then run.** What will `Paris is wrong.` get where `Paris` is known? Put it in `GUESS` first.
 
+**In practice.** Many public tests score by shared words.
+
 > **Try it.** Write `credit(said, known)`: the share of the known answer's words that are among the words said.
 
 ```js start credit.js
@@ -401,6 +403,8 @@ This lab gives you an empty `score` and nothing more. What it needs, you have wr
 `question(i)` gives question number `i`, of 320 that all differ: its words in `ask`, and in `known` the number that is right. `model(ask)` is the stand-in. It is right 7 times in 10, and it says its number as it likes: `7`, `seven`, `Seven.` or `It is seven.` To help, `LETTERS[7]` is `seven`.
 
 An answer is right when the known number is among its words, as a figure or in letters. A part of a word does not count: `seventeen` is not `seven`, and `17` is not `7`.
+
+**In practice.** Many math test sets are graded so: the number is found, whatever the wording.
 
 > **Try it.** Write `score(n)`: the share of the questions 0 to `n - 1` that the model answers rightly.
 

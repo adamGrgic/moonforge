@@ -9,6 +9,8 @@ No real model is used in this course. A few lines stand in for one, so that you 
 
 Two of the six countries below do not exist. What will it say of them? Decide, then run.
 
+**In practice.** Real chat models make up facts, names and sources too, in the same sure voice.
+
 > **Try it.** Change `answer` so that it gives `I do not know.` for a country that is not in `KNOWN`.
 
 ```js start sure.js
@@ -85,6 +87,8 @@ You cannot look inside a model. You can ask it where an answer is from. A **sour
 A model makes up a source as easily as an answer. Three of the five below are made up. One names a note that does not exist. One names a real note that does not hold those words. One gives no quote at all.
 
 So a source is worth something only when it is looked up. A program can do that, each time.
+
+**In practice.** Made-up citations have reached real court filings.
 
 > **Try it.** Write `found`: true only where the quote is more than spaces, the note exists, and the note holds the quote.
 
@@ -206,6 +210,8 @@ The check need not understand the sentence. It looks for a number that the parce
 
 Run it. All twelve sentences are sent, the wrong ones too.
 
+**In practice.** "Grounded" is the usual word for answers kept to given sources.
+
 > **Try it.** Write `strange`: the numbers in the text that the parcel does not have.
 
 ```js start known.js
@@ -315,6 +321,8 @@ This lab has no hints. It takes all three ideas of this part.
 A firm keeps a handbook of three pages. The stand-in answers questions about it. Each reply has a text for the person, a quote, and the page that the quote is said to be from. Some replies are made up, each in a way you have met.
 
 An answer may go out only where four things hold. The quote is more than spaces. The page exists. The page holds the quote. Every number in the text is also in the quote.
+
+**In practice.** Many assistants that answer from a firm's documents put found passages into the prompt. Checks like these keep answers to them.
 
 > **Try it.** Write `checked`: the text and its page, as in `The office opens at 8. (page 2)`, where all four hold, and `I do not know.` where one does not.
 

@@ -121,6 +121,8 @@ But a judge is a model, and models have habits. Shown two answers that are as go
 
 A habit of place can be caught. Ask twice, the second time with the two changed round. An answer that wins in both places has won. Where the judge only picks whatever stands first, or second, nobody has won: that is a tie.
 
+**In practice.** Model judges are known to favour an answer for its place or length. Careful comparisons swap the order.
+
 > **Try it.** Write `fair(a, b)`: it asks the judge both ways round, and gives `'a'`, `'b'` or `'tie'`.
 
 ```js start habits.js
@@ -381,6 +383,8 @@ Here too you are given an empty function and nothing more. What it needs, you ha
 People called each of twelve answers to "Why is the sky blue?" good or bad. The stand-in judge says yes or no to one line of a list, as in the first lab. It still has its habit: to an answer of 40 words or more it says yes, whatever word the line asks for.
 
 A list **catches** an answer when the judge says no to any of its lines. Three lists are tried, each a line longer than the one before.
+
+**In practice.** Rubrics are tuned like this: tried on answers people have graded, and changed where the judge lets bad ones through.
 
 > **Try it.** Write `caught(list, answers)`: of the answers people called bad, the share that the list catches.
 

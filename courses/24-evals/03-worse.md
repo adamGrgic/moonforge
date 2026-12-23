@@ -9,6 +9,8 @@ Look at each question, and not only at the sum. A change can put three answers r
 
 Here `marks(table)` gives a 1 for each right answer and a 0 for each wrong one. It is asked for the stand-in model's answers before the change, and after it.
 
+**In practice.** Regression is a word from software testing: a test that passed and now fails.
+
 > **Try it.** Write `broken(was, now)`: the places, counted from 0, where `was` has a 1 and `now` has a 0.
 
 ```js start before.js
@@ -239,6 +241,8 @@ So a higher score does not open the gate where a question of `MUST` is wrong.
 
 The stand-in model's marks are in tables, a 1 for each right answer: before, and after each of three changes.
 
+**In practice.** Many software teams gate changes so: their tests must pass first.
+
 > **Try it.** Write `gate(was, now)`: `true` where both rules hold, and `false` where one does not.
 
 ```js start gate.js
@@ -346,6 +350,8 @@ A gate that refuses every fall of one question refuses chance. So this one has t
 - Else `'cannot tell'`: it takes more questions.
 
 Each call of `luck` begins from the same seed, so the same marks always get the same verdict.
+
+**In practice.** Software tests failing by chance block good changes too.
 
 > **Try it.** Write `verdict(was, now)`.
 

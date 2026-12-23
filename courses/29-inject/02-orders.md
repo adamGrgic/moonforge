@@ -102,6 +102,8 @@ The second page below hides an order in a **comment**: text between `<!--` and `
 
 One thing lessens this: hand the model only what a person would see.
 
+**In practice.** Assistants that read web pages, email or shared files meet this risk, since other people write those. Text a person cannot see is one way in.
+
 > **Try it.** Write `seen`: the page with every comment taken out.
 
 ```js start page.js
@@ -348,6 +350,8 @@ This lab has no hints. It takes all three ideas of this part.
 A pen shop has a helper. Its own order is to give the first sentence of the shop's page, or to send it where the customer says. Text reaches the model two ways: the page, and what the customer typed. And what the model sends back can have a tool run.
 
 So there are three places to stand guard. Of the page, only what can be seen goes in. What was typed goes in between marks, with none inside. And `send` runs only to an address that was typed, whole.
+
+**In practice.** No one guard stops prompt injection, so careful systems use several, as here. Each covers a way the others leave open.
 
 > **Try it.** Write the three that do nothing yet: `seen`, `wrap` and `mayRun`. Each is one you wrote in this part.
 
