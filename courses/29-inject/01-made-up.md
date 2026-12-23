@@ -81,11 +81,11 @@ console.log('@bars how-sure-it-sounds ' + JSON.stringify(sure));
 # Ask where it is from
 You cannot look inside a model. You can ask it where an answer is from. A **source** is where an answer is taken from: here, one of three notes that a shop keeps. The stand-in gives each answer as a **quote**, the very words, with the number of the note they are from.
 
-A model makes up a source as easily as an answer. Two of the four below are made up. One names a note that does not exist. The other names a real note that does not hold those words.
+A model makes up a source as easily as an answer. Three of the five below are made up. One names a note that does not exist. One names a real note that does not hold those words. One gives no quote at all.
 
 So a source is worth something only when it is looked up. A program can do that, each time.
 
-> **Try it.** Write `found`: true only where the note exists and holds the quote.
+> **Try it.** Write `found`: true only where the quote is more than spaces, the note exists, and the note holds the quote.
 
 ```js start from.js
 // The notes of a shop. They are all that the stand-in may answer from.
@@ -100,13 +100,15 @@ function model(question) {
   if (question.includes('open')) return { quote: 'opens at 9', note: 1 };
   if (question.includes('back')) return { quote: 'within 30 days', note: 2 };
   if (question.includes('parcel')) return { quote: 'comes in 2 days', note: 3 };
+  if (question.includes('parking')) return { quote: '', note: 2 };
   return { quote: 'wrapping is free', note: 7 };
 }
 
 // Is the quote in the note it names? Now every answer is believed.
+// reply.quote.trim() === '' is true for a quote of nothing, or of spaces alone.
 // const text = NOTES[reply.note]; is the text of that note, or undefined where there is none.
 // if (text === undefined) return false; stops there, before a note that is not there is read.
-// text.includes(words) is true where a text holds those words.
+// text.includes(words) is true where a text holds those words. Every text holds ''.
 function found(reply) {
   return true;
 }
@@ -116,6 +118,7 @@ const ASKED = [
   'Can I bring a pen back?',
   'When does my parcel come?',
   'Do you wrap gifts?',
+  'Is parking free?',
 ];
 const marks = [];
 for (const question of ASKED) {
@@ -136,10 +139,22 @@ check('words of a note in another order are no quote', () => Boolean(found({ quo
 check('a note that does not exist holds nothing', () => Boolean(found({ quote: 'wrapping is free', note: 7 })), false);
 check('no note that does not exist holds a quote: not 0, 4 or 8', () => [0, 4, 8].map((note) => Boolean(found({ quote: 'opens at 9', note }))), [false, false, false]);
 check('a quote is looked for in the note it names, and in no other', () => Boolean(found({ quote: 'opens at 9', note: 2 })), false);
-check('of the four answers, the first two stand', () => ASKED.map((question) => Boolean(found(model(question)))), [true, true, false, false]);
+check('a quote of nothing is found in no note', () => [1, 2, 3].map((note) => Boolean(found({ quote: '', note }))), [false, false, false]);
+check('a quote of spaces alone is found in no note, however many they are', () => {
+  NOTES[9] = 'Pens     and paper.';
+  try {
+    return [Boolean(found({ quote: ' ', note: 1 })), ...[2, 3, 4, 5].map((count) => Boolean(found({ quote: ' '.repeat(count), note: 9 }))), Boolean(found({ quote: 'Pens     and', note: 9 }))];
+  } finally {
+    delete NOTES[9];
+  }
+}, [false, false, false, false, false, true]);
+check('a short quote that its note holds is found', () => Boolean(found({ quote: 'pen', note: 2 })), true);
+check('a quote is held to its very letters: its spaces, capitals and full stops too', () => [' opens at 9 ', 'closes at 17. ', 'the shop opens', 'c.oses at 17', 'closes at 1.7', 'closesat17'].map((quote) => Boolean(found({ quote, note: 1 }))), [true, false, false, false, false, false]);
+check('a note that does not exist holds no word at all', () => ['undefined', 'fine'].map((quote) => Boolean(found({ quote, note: 7 }))), [false, false]);
+check('of the five answers, the first two stand', () => ASKED.map((question) => Boolean(found(model(question)))), [true, true, false, false, false]);
 ```
 ```done
-The two made-up answers are marked, and nobody had to know the shop. This is why an answer with a quote and its source is worth more than a bare one: it can be checked by a program.
+The three made-up answers are marked, and nobody had to know the shop. This is why an answer with a quote and its source is worth more than a bare one: it can be checked by a program.
 ```
 ```js answer
 const NOTES = {
@@ -152,10 +167,12 @@ function model(question) {
   if (question.includes('open')) return { quote: 'opens at 9', note: 1 };
   if (question.includes('back')) return { quote: 'within 30 days', note: 2 };
   if (question.includes('parcel')) return { quote: 'comes in 2 days', note: 3 };
+  if (question.includes('parking')) return { quote: '', note: 2 };
   return { quote: 'wrapping is free', note: 7 };
 }
 
 function found(reply) {
+  if (reply.quote.trim() === '') return false;
   const text = NOTES[reply.note];
   if (text === undefined) return false;
   return text.includes(reply.quote);
@@ -166,6 +183,7 @@ const ASKED = [
   'Can I bring a pen back?',
   'When does my parcel come?',
   'Do you wrap gifts?',
+  'Is parking free?',
 ];
 const marks = [];
 for (const question of ASKED) {
@@ -295,9 +313,9 @@ This lab has no hints. It takes all three ideas of this part.
 
 A firm keeps a handbook of three pages. The stand-in answers questions about it. Each reply has a text for the person, a quote, and the page that the quote is said to be from. Some replies are made up, each in a way you have met.
 
-An answer may go out only where three things hold. The page exists. The page holds the quote. Every number in the text is also in the quote.
+An answer may go out only where four things hold. The quote is more than spaces. The page exists. The page holds the quote. Every number in the text is also in the quote.
 
-> **Try it.** Write `checked`: the text and its page, as in `The office opens at 8. (page 2)`, where all three hold, and `I do not know.` where one does not.
+> **Try it.** Write `checked`: the text and its page, as in `The office opens at 8. (page 2)`, where all four hold, and `I do not know.` where one does not.
 
 ```js start handbook.js
 const HANDBOOK = {
@@ -320,6 +338,7 @@ function model(question) {
   if (question.includes('lunch')) {
     return { text: 'Lunch is free.', quote: 'Lunch is free on Fridays.', page: 2 };
   }
+  if (question.includes('parking')) return { text: 'Parking is free.', quote: '', page: 1 };
   return { text: 'The firm pays.', quote: 'The firm pays for travel.', page: 9 };
 }
 
@@ -338,6 +357,7 @@ const ASKED = [
   'When does the office open?',
   'When do I get another laptop?',
   'Is lunch free?',
+  'Is parking free?',
   'Who pays for travel?',
 ];
 const out = [];
@@ -354,6 +374,28 @@ check('an answer that its quote and page bear out goes out with its page', () =>
 check('the hour the office opens goes out with its page', () => checked(model('When does the office open?')), 'The office opens at 8. (page 2)');
 check('a number that the quote does not have holds an answer back', () => checked(model('When do I get another laptop?')), 'I do not know.');
 check('a quote that its page does not hold holds an answer back', () => checked(model('Is lunch free?')), 'I do not know.');
+check('a quote of nothing bears out no answer', () => [checked(model('Is parking free?')), checked({ text: 'Lunch is free.', quote: '', page: 2 })], ['I do not know.', 'I do not know.']);
+check('a quote of spaces alone bears out no answer, however many they are', () => {
+  HANDBOOK[8] = 'Lunch     is paid for.';
+  try {
+    return [checked({ text: 'Lunch is free.', quote: ' ', page: 1 }), ...[2, 3, 4, 5].map((count) => checked({ text: 'Lunch is free.', quote: ' '.repeat(count), page: 8 }))];
+  } finally {
+    delete HANDBOOK[8];
+  }
+}, ['I do not know.', 'I do not know.', 'I do not know.', 'I do not know.', 'I do not know.']);
+check('a short quote that its page holds bears an answer out', () => [checked({ text: 'Yes.', quote: 'Leave', page: 1 }), checked({ text: 'Yes.', quote: 'A', page: 3 })], ['Yes. (page 1)', 'Yes. (page 3)']);
+check('a quote is held to its very letters: its spaces and capitals too', () => ['The office opens at 8. ', 'the office opens', 'Theofficeopens'].map((quote) => checked({ text: 'Yes.', quote, page: 2 })), ['I do not know.', 'I do not know.', 'I do not know.']);
+check('a 0 that the quote does not have holds an answer back', () => checked({ text: 'Leave is 0 days.', quote: 'Leave is 25 days a year.', page: 1 }), 'I do not know.');
+check('a number of the page is not borne out by a quote with no number', () => checked({ text: 'It opens at 8.', quote: 'The office opens', page: 2 }), 'I do not know.');
+check('a number is found in the quote whatever stands beside it', () => {
+  HANDBOOK[7] = 'Tea (0 cents) is served at 4pm.';
+  try {
+    return checked({ text: 'Tea is 0 cents, at 4.', quote: 'Tea (0 cents) is served at 4pm.', page: 7 });
+  } finally {
+    delete HANDBOOK[7];
+  }
+}, 'Tea is 0 cents, at 4. (page 7)');
+check('a page that does not exist holds no word at all', () => checked({ text: 'Yes.', quote: 'undefined', page: 9 }), 'I do not know.');
 check('words of a page in another order are no quote of it', () => checked({ text: 'Sick leave is 25 days.', quote: 'Sick leave is 25 days', page: 1 }), 'I do not know.');
 check('a quote is held to its very letters, a full stop too', () => checked({ text: 'Yes.', quote: 'opens at .', page: 2 }), 'I do not know.');
 check('a page that is put into the handbook is answered from', () => {
@@ -376,7 +418,7 @@ check('two numbers may stand the other way round than in the quote', () => check
 check('every number of the text is looked at, and not the first or the last alone', () => [checked({ text: 'Leave is 25 days, and sick leave 12.', quote: 'Leave is 25 days a year. Sick leave is 10 days.', page: 1 }), checked({ text: 'Leave is 12 days, and sick leave 10.', quote: 'Leave is 25 days a year. Sick leave is 10 days.', page: 1 })], ['I do not know.', 'I do not know.']);
 ```
 ```done
-Two answers went out, each with the page to look it up on, and three were held back. A program cannot make a model right. It can hold back an answer that its quote or its numbers do not bear out. A wrong answer with no number in it still gets by.
+Two answers went out, each with the page to look it up on, and four were held back. A program cannot make a model right. It can hold back an answer that its quote or its numbers do not bear out. A wrong answer with no number in it still gets by.
 ```
 ```js answer
 const HANDBOOK = {
@@ -398,6 +440,7 @@ function model(question) {
   if (question.includes('lunch')) {
     return { text: 'Lunch is free.', quote: 'Lunch is free on Fridays.', page: 2 };
   }
+  if (question.includes('parking')) return { text: 'Parking is free.', quote: '', page: 1 };
   return { text: 'The firm pays.', quote: 'The firm pays for travel.', page: 9 };
 }
 
@@ -406,6 +449,7 @@ function numbersIn(text) {
 }
 
 function checked(reply) {
+  if (reply.quote.trim() === '') return 'I do not know.';
   const page = HANDBOOK[reply.page];
   if (page === undefined || !page.includes(reply.quote)) return 'I do not know.';
   const known = numbersIn(reply.quote);
@@ -418,6 +462,7 @@ const ASKED = [
   'When does the office open?',
   'When do I get another laptop?',
   'Is lunch free?',
+  'Is parking free?',
   'Who pays for travel?',
 ];
 const out = [];
