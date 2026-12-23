@@ -17,14 +17,22 @@ const SERVER = process.env.MOONFORGE_SERVER ?? join(HERE, 'server/target/release
 const STANDIN = join(HERE, 'scripts/standin-engine.mjs');
 const CARRIED = join(HERE, 'dist/mythwright', PROGRAM);
 const SCRIPT = join(HERE, 'moonforge');
+const HELD = readFileSync(join(HERE, 'server/src/held.sh'), 'utf8');
 const noServer = !existsSync(SERVER) && `there is no server at ${SERVER}: build it first, cargo build --offline --release --manifest-path server/Cargo.toml`;
 
-/** A folder of its own for one test, taken away after it. */
+/** A folder of its own for one test, taken away after it, with whatever a test that failed left running in it. */
 async function scratch(work) {
   const at = mkdtempSync(join(tmpdir(), 'engine-'));
   try {
     await work(at);
   } finally {
+    for (const pid of running(at)) {
+      try {
+        process.kill(pid, 'SIGKILL');
+      } catch {
+        // It ended by itself meanwhile.
+      }
+    }
     rmSync(at, { recursive: true, force: true });
   }
 }
@@ -72,13 +80,46 @@ async function served(at, engine, env, work) {
       await ended;
     };
     stopping = stop;
-    await work({ data, ask, stop, said: () => said });
+    await work({ data, ask, stop, said: () => said, server });
   } finally {
     // Stopped as the app is, so that what it started is stopped with it; then ended, however the test went.
     await Promise.race([stopping(), new Promise((done) => setTimeout(done, 5000))]);
     server.kill();
     await ended;
   }
+}
+
+/** Ways a program is ended from outside, the one it can do nothing about first. */
+const SIGNALS = ['SIGKILL', 'SIGTERM', 'SIGINT', 'SIGHUP', 'SIGQUIT', 'SIGABRT', 'SIGSEGV'];
+
+/** The processes whose command line names this folder, each by its number: a program started for it, and what waits beside it. The
+ *  folder is this test's alone, made by mkdtemp, and the test itself is never among them. */
+function running(folder) {
+  const all = spawnSync('ps', ['-eo', 'pid=,args='], { encoding: 'utf8', maxBuffer: 1 << 26 });
+  assert.equal(all.status, 0, 'ps lists what runs');
+  return all.stdout.split('\n').filter((one) => one.includes(folder)).map((one) => Number(one.trim().split(' ')[0])).filter((pid) => pid !== process.pid);
+}
+
+/** Whether it comes to be so within some seconds. */
+async function within(seconds, so) {
+  for (const until = Date.now() + seconds * 1000; Date.now() < until; await new Promise((done) => setTimeout(done, 50))) if (so()) return true;
+  return so();
+}
+
+/** A stand-in for the server alone: a process that starts a program as engine.rs does, by held.sh, and does nothing else. */
+async function holding(at, ...program) {
+  const file = join(at, 'holder.mjs');
+  writeFileSync(file, `import { spawn } from 'node:child_process';
+const child = spawn('/bin/sh', ['-c', process.argv[2], 'held', ...process.argv.slice(3)], { stdio: ['pipe', 'pipe', 'inherit'] });
+child.stdout.once('data', () => console.log(child.pid));
+setInterval(() => undefined, 1000);
+`);
+  const holder = spawn(process.execPath, [file, HELD, ...program], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const pid = await new Promise((up, failed) => {
+    holder.stdout.once('data', (one) => up(Number(one)));
+    holder.once('exit', () => failed(new Error('it ended before its program was up')));
+  });
+  return { holder, pid };
 }
 
 /** The stand-in run as a Mythwright of the person's own, on a port the system gives, taking only the key they granted. */
@@ -174,6 +215,88 @@ test('the server starts its Mythwright with a data folder, settings and port of 
       await stop();
       assert.ok(lines(record).some((one) => one.stopped), 'it is stopped with the app');
     });
+  }));
+
+test('what held.sh starts ends when what started it is killed, by any signal, and what another started goes on', { timeout: 120_000 }, () =>
+  scratch(async (at) => {
+    const serve = (name) => {
+      mkdirSync(join(at, name), { recursive: true });
+      return holding(join(at, name), STANDIN, 'serve', '--data', join(at, name, 'data'), '--listen', '127.0.0.1:0');
+    };
+    const other = await serve('other');
+    try {
+      for (const signal of SIGNALS) {
+        const one = await serve(signal);
+        const its = join(at, signal, 'data');
+        assert.ok(lines(join(its, 'serving'))[0].pid === one.pid, 'the program is the very process that was started');
+        one.holder.kill(signal);
+        assert.ok(await within(4, () => !running(its).length), `${signal} leaves neither it nor what waited beside it: ${running(its)}`);
+      }
+      assert.ok(running(join(at, 'other/data')).includes(other.pid), 'the other goes on');
+    } finally {
+      other.holder.kill('SIGKILL');
+    }
+    assert.ok(await within(4, () => !running(at).length), `nothing is left: ${running(at)}`);
+  }));
+
+test('what does not end when held.sh asks it to is made to, a few seconds later', { timeout: 60_000 }, () =>
+  scratch(async (at) => {
+    const deaf = join(at, 'deaf');
+    const { holder } = await holding(at, '/bin/sh', '-c', 'trap "" TERM; echo up; while :; do sleep 0.1; done', deaf);
+    holder.kill('SIGKILL');
+    await new Promise((done) => setTimeout(done, 2000));
+    assert.ok(running(deaf).length, 'it is given time to end by itself');
+    assert.ok(await within(8, () => !running(deaf).length), `it is gone: ${running(deaf)}`);
+  }));
+
+test('a server that is killed, by any signal, leaves no Mythwright running, and touches none of another Moonforge', { skip: noServer, timeout: 120_000 }, () =>
+  scratch(async (at) => {
+    const engines = (folder) => running(join(folder, 'data/engine/data'));
+    await served(join(at, 'other'), STANDIN, { STANDIN_RECORD: join(at, 'other.jsonl') }, async (other) => {
+      assert.equal((await other.ask('GET', '/run')).status, 200);
+      for (const signal of SIGNALS) {
+        const [folder, record] = [join(at, signal), join(at, `${signal}.jsonl`)];
+        await served(folder, STANDIN, { STANDIN_RECORD: record }, async ({ ask, server }) => {
+          assert.equal((await ask('GET', '/run')).status, 200);
+          const { pid } = lines(record).find((one) => one.args?.[0] === 'serve');
+          assert.ok(engines(folder).includes(pid), 'it runs');
+          // Rust's runtime takes the first SEGV sent from outside for a stack that overflowed, finds none, and sets it back to what it
+          // does by itself: the server goes on, and is ended by the second.
+          const ended = () => server.exitCode !== null || server.signalCode !== null;
+          for (let sent = 0; sent < 2 && !ended(); sent += 1) {
+            server.kill(signal);
+            await within(2, ended);
+          }
+          assert.equal(server.signalCode, signal, `the server was ended by ${signal}`);
+          assert.ok(await within(4, () => !engines(folder).length), `${signal} leaves none: ${engines(folder)}`);
+          assert.ok(!lines(record).some((one) => one.stopped), 'nobody was there to stop it in order');
+        });
+      }
+      assert.equal((await other.ask('GET', '/run')).status, 200);
+      assert.equal(lines(join(at, 'other.jsonl')).filter((one) => one.args?.[0] === 'serve').length, 1, 'the other was never started again');
+    });
+  }));
+
+test('a Mythwright that an earlier server left in the folder is stopped, and one that ends with this server takes its address', { skip: noServer, timeout: 60_000 }, () =>
+  scratch(async (at) => {
+    const [data, before] = [join(at, 'data/engine/data'), join(at, 'left.jsonl')];
+    // As a server from before decision 0030 left it: nothing waits beside it.
+    const left = spawn(process.execPath, [STANDIN, 'serve', '--data', data, '--listen', '127.0.0.1:0'], { env: { ...process.env, STANDIN_RECORD: before }, stdio: ['ignore', 'pipe', 'ignore'] });
+    try {
+      const port = await new Promise((up) => left.stdout.once('data', (one) => up(/:(\d+)\s*$/.exec(String(one))[1])));
+      await served(at, STANDIN, { STANDIN_RECORD: join(at, 'own.jsonl') }, async ({ ask, server }) => {
+        const runs = await ask('GET', '/run');
+        assert.equal(runs.status, 200, JSON.stringify(runs.said));
+        assert.ok(lines(before).some((one) => one.stopped), 'the one left was stopped in order');
+        assert.ok(await within(4, () => left.exitCode === 0));
+        assert.equal(readFileSync(join(at, 'data/engine/port'), 'utf8').trim(), port, 'the same address');
+        assert.ok(running(data).length, 'one of its own runs');
+        server.kill('SIGKILL');
+        assert.ok(await within(4, () => !running(data).length), `and ends with it: ${running(data)}`);
+      });
+    } finally {
+      left.kill('SIGKILL');
+    }
   }));
 
 test('a Mythwright of another version is run all the same, and that it differs is said', { skip: noServer }, () =>

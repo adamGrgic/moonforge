@@ -6,8 +6,10 @@
 //   STANDIN_VERSION   the version it says, else the one checked-with.toml names
 //   STANDIN_KEY       the one key it takes, as a Mythwright the person runs and granted a key in; else its owner's and those it makes
 //   STANDIN_GRANT     what `key` prints, as the person's own mw would
+//
+// Given a data folder (--data) that another of it serves, it says so and ends, as Mythwright does.
 
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,6 +18,13 @@ const HERE = dirname(dirname(fileURLToPath(import.meta.url)));
 const args = process.argv.slice(2);
 const flag = (name) => args[args.indexOf(name) + 1];
 const record = (what) => process.env.STANDIN_RECORD && appendFileSync(process.env.STANDIN_RECORD, `${JSON.stringify({ pid: process.pid, ...what })}\n`);
+const runs = (pid) => {
+  try {
+    return process.kill(pid, 0);
+  } catch {
+    return false;
+  }
+};
 const tested = /^\s*mythwright\s*=\s*"([^"]*)"/m.exec(readFileSync(join(HERE, 'checked-with.toml'), 'utf8'))[1];
 record({ args, env: Object.fromEntries(Object.entries(process.env).filter(([name]) => /^(MW_|FACTORY_|MYTHWRIGHT_|XDG_CONFIG_HOME$|HOME$)/i.test(name))) });
 
@@ -29,6 +38,14 @@ if (args[0] === 'version') {
   if (!process.env.STANDIN_GRANT) process.exit(1);
   console.log(process.env.STANDIN_GRANT);
 } else if (args[0] === 'serve') {
+  const serving = args.includes('--data') && join(flag('--data'), 'serving');
+  if (serving && existsSync(serving)) {
+    const { pid, port } = JSON.parse(readFileSync(serving, 'utf8'));
+    if (runs(pid)) {
+      console.log(`Mythwright is already running, at http://127.0.0.1:${port}`);
+      process.exit(1);
+    }
+  }
   const takes = new Set(process.env.STANDIN_KEY ? [process.env.STANDIN_KEY] : ['owner-token']);
   const projects = [];
   let blocks = false;
@@ -69,7 +86,13 @@ if (args[0] === 'version') {
     });
   });
   const [host, port] = flag('--listen').split(':');
-  server.listen(Number(port), host, () => console.log(`Mythwright is running at http://127.0.0.1:${server.address().port}`));
+  server.listen(Number(port), host, () => {
+    if (serving) {
+      mkdirSync(dirname(serving), { recursive: true });
+      writeFileSync(serving, JSON.stringify({ pid: process.pid, port: server.address().port }));
+    }
+    console.log(`Mythwright is running at http://127.0.0.1:${server.address().port}`);
+  });
 } else {
   process.exit(2);
 }

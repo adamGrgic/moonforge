@@ -2,7 +2,7 @@
 
 ## Status
 
-accepted
+accepted, superseded in part by [0030](0030-the-mythwright-it-carries-ends-with-its-server.md) (proposed)
 
 ## Date
 

@@ -20,6 +20,12 @@ use crate::code::Code;
 
 const STARTS_WITHIN: Duration = Duration::from_secs(30);
 
+/// How long one asked to stop in order is given before it is ended by the pipe's closing: TERM, then KILL five seconds after.
+const STOPS_WITHIN: Duration = Duration::from_secs(10);
+
+/// What starts the program so that it ends when this server does, however this server ends (decision 0030).
+const HELD: &str = include_str!("held.sh");
+
 /// The version of Mythwright this was last tested with, written once in `checked-with.toml`.
 const CHECKED_WITH: &str = include_str!("../../checked-with.toml");
 
@@ -134,6 +140,7 @@ pub struct Engine {
     scopes: Vec<String>,
     /// Said to it as it starts, after its own: a program of the person's own for the agent, for one.
     more: Vec<String>,
+    /// The one in use: the one inside with its process, whose standard input is the pipe its life hangs on, or one of the person's.
     up: Mutex<Option<(Way, Option<Child>)>>,
     /// Told to stop: whoever still asks for it as the app ends does not start it again.
     over: AtomicBool,
@@ -211,18 +218,26 @@ impl Engine {
                 Err(refused) => Err(refused),
             };
         }
-        if let Some((way, child)) = up.as_mut() {
-            if !way.theirs
-                && child.as_mut().is_none_or(|one| matches!(one.try_wait(), Ok(None)))
-                && client::json(way.port, &way.token, "GET", "/api/me", None).is_ok()
-            {
-                return Ok(way.clone());
+        let runs = up.as_mut().is_some_and(|(way, child)| {
+            !way.theirs && child.as_mut().is_some_and(|one| matches!(one.try_wait(), Ok(None)))
+        });
+        if runs && let Some((way, _)) = up.as_mut() {
+            match client::json(way.port, &way.token, "GET", "/api/me", None) {
+                Ok(_) => return Ok(way.clone()),
+                // Only its key is not taken: it is given another, and what it has in hand goes on.
+                Err(refused) if refused.code == Code::KeyRefused => {
+                    way.token = self.key(way.port)?;
+                    return Ok(way.clone());
+                }
+                Err(_) => {}
             }
-            *up = None;
+        }
+        if let Some(held) = up.take() {
+            self.end(held);
         }
         let (port, child) = self.start()?;
         // Held before its key is made, so that one whose key cannot be made is still stopped with the app.
-        *up = Some((Way { port, token: String::new(), theirs: false }, child));
+        *up = Some((Way { port, token: String::new(), theirs: false }, Some(child)));
         let token = self.key(port)?;
         let way = Way { port, token, theirs: false };
         if let Some((held, _)) = up.as_mut() {
@@ -274,6 +289,12 @@ impl Engine {
     /// The program, with nothing about it that points at another Mythwright or signs in to one, and its settings in its own folder.
     fn command(&self) -> Command {
         let mut command = clean(&self.program);
+        self.ready(&mut command);
+        command
+    }
+
+    /// What the program is given wherever it is started from: its settings in its own folder, and the packs on its path.
+    fn ready(&self, command: &mut Command) {
         command.env("XDG_CONFIG_HOME", self.folder.join("settings"));
         // What a pack the person installed holds is found first, as a tool of the machine's own is found after it (decision 0029).
         let mut path = crate::packs::on_path(&self.data().join("packs"));
@@ -285,10 +306,51 @@ impl Engine {
                 command.env("PATH", joined);
             }
         }
+    }
+
+    /// The program to serve with: as `command` has it, and ended when this server is gone. The pipe is this server's alone: no other
+    /// program it starts is handed it.
+    fn held(&self) -> Command {
+        let mut command = clean(Path::new("/bin/sh"));
+        command.args(["-c", HELD, "held"]).arg(&self.program);
+        self.ready(&mut command);
+        command.stdin(Stdio::piped());
         command
     }
 
-    fn start(&self) -> Result<(u16, Option<Child>), Refused> {
+    /// Starts one that is this server's own. One that an earlier server left in this very folder is not gone on with, for nothing
+    /// would end it with this one: it is stopped, as its owner, and one is started in its place at the address it had.
+    fn start(&self) -> Result<(u16, Child), Refused> {
+        let began = Instant::now();
+        let mut told = false;
+        loop {
+            let left = match self.begin()? {
+                (port, Some(child)) => return Ok((port, child)),
+                (port, None) => port,
+            };
+            fs::write(self.folder.join("port"), left.to_string()).map_err(broke)?;
+            let asked = if told { Ok(()) } else { self.ask_to_stop(left) };
+            told = asked.is_ok();
+            if began.elapsed() > STARTS_WITHIN {
+                asked?;
+                return Err(Refused::new(
+                    Code::TookTooLong,
+                    format!(
+                        "The Mythwright that an earlier start of this app left running, at 127.0.0.1:{left}, did not stop when it was asked. \
+                         End that program yourself: it is {}, and the list of the system's processes shows it with the folder it \
+                         serves, {}. Then try again.",
+                        self.program.display(),
+                        self.folder.join("data").display(),
+                    ),
+                ));
+            }
+            // It may be ending already, and then answers nobody: looked for again until it is gone.
+            std::thread::sleep(Duration::from_millis(200));
+        }
+    }
+
+    /// Starts the program once: its port and its process, or the port alone of one that runs in this folder already.
+    fn begin(&self) -> Result<(u16, Option<Child>), Refused> {
         if !self.program.is_file() {
             return Err(Refused::new(
                 Code::NoMythwright,
@@ -311,7 +373,7 @@ impl Engine {
         let said = self.folder.join("engine.log");
         let log = fs::File::create(&said).map_err(|error| broke(&error))?;
         let mut child = self
-            .command()
+            .held()
             .args(["serve", "--kept", "--workspace", "off", "--data"])
             .arg(self.folder.join("data"))
             .args(["--listen", &format!("127.0.0.1:{port}")])
@@ -327,7 +389,7 @@ impl Engine {
                 return Ok((port, Some(child)));
             }
             if let Ok(Some(_)) = child.try_wait() {
-                // One left by a server that was killed: it is this very folder's, and is gone on with.
+                // One left by an earlier server: it is this very folder's, for the program looks in no other.
                 let left = words.split("already running, at http://127.0.0.1:").nth(1);
                 let port = left.and_then(|rest| rest.split(|one: char| !one.is_ascii_digit()).next()?.parse().ok());
                 return port
@@ -424,17 +486,33 @@ impl Engine {
         self.end(held);
     }
 
-    /// Stops the one inside, as its owner, and waits for it. One of the person's own is let go, and goes on as they left it.
+    /// Asks the one inside that is at this port to stop, as its owner.
+    fn ask_to_stop(&self, port: u16) -> Result<(), Refused> {
+        self.inside_as_owner(port, |owner| {
+            client::text(port, owner, "POST", "/api/system/stop", Some(&json!({}))).map(|_| ())
+        })
+    }
+
+    /// Stops the one inside, as its owner, and waits for it. One of the person's own has no process here: it is let go, and goes on
+    /// as they left it.
     fn end(&self, (way, child): (Way, Option<Child>)) {
-        if way.theirs {
+        let Some(mut child) = child else { return };
+        if !matches!(child.try_wait(), Ok(None)) {
             return;
         }
-        let _ = self.inside_as_owner(way.port, |owner| {
-            client::json(way.port, owner, "POST", "/api/system/stop", Some(&json!({})))
-        });
-        if let Some(mut child) = child {
-            let _ = child.wait();
+        let told = self.ask_to_stop(way.port);
+        // Taken out first, for `wait` closes it: one that stops in order takes the time it needs, and one that could not be asked is
+        // ended by the pipe's closing.
+        let pipe = child.stdin.take();
+        if told.is_ok() {
+            // Asked, it is waited for, but not without end: one that said yes and goes on is ended as one that could not be asked.
+            let asked = Instant::now();
+            while matches!(child.try_wait(), Ok(None)) && asked.elapsed() < STOPS_WITHIN {
+                std::thread::sleep(Duration::from_millis(50));
+            }
         }
+        drop(pipe);
+        let _ = child.wait();
     }
 }
 
