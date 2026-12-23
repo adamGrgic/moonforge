@@ -1,5 +1,6 @@
 workspace: history | A history of mathematics
 project: hist6 | 6 · Infinity, and what cannot be done
+in: history | A history of mathematics
 
 # Cantor's diagonal
 **When and where:** Halle, Germany. **Who:** Georg Cantor (1845 to 1918), in 1874 and in 1891.

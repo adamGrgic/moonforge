@@ -2,7 +2,7 @@
 
 ## Status
 
-accepted
+accepted, superseded in part by [0022](0022-the-history-of-mathematics-is-a-workspace-of-its-own.md)
 
 ## Date
 

@@ -6,6 +6,7 @@ import { LABS } from './labs.ts';
 import { keptIn, Places, treeIn } from './places.ts';
 import type { Pack } from './course/packs.ts';
 import { RECIPES } from './engine/tried.ts';
+import { partsIn } from '../scripts/courses.mjs';
 
 const store = (held = new Map<string, string>()): Kept => ({ read: (key) => held.get(key) ?? null, write: (key, value) => void held.set(key, value), lasting: true });
 
@@ -304,6 +305,36 @@ test('a course of a package that was given to Learning goes to its own workspace
   assert.deepEqual(shape(new Places(kept, packs)).map((one) => one[0]), ['Learning', 'Mine'], 'and once: what is done with it after stays');
   const own = new Places(store(new Map([['moonforge.workspaces', JSON.stringify(was([{ id: 'x', name: 'road', projects: [{ id: 'b', name: 'B', parts: [{ id: 'b', name: 'B' }], last: 'b' }], last: 'b' }]))]])), packs);
   assert.deepEqual(shape(own).map((one) => one.slice(0, 4)), [['Learning', ['Assembly', 'first'], ['CUDA', 'cu1'], ['Road', 'nv1', 'nv2']], ['road', ['B', 'b']]], 'nor where somebody has a workspace of its name');
+});
+
+/** The history of mathematics as it ships, its parts as the courses are packed, with no lessons. */
+const HISTORY: Pack[] = (() => {
+  const parts = partsIn([new URL('../courses/9-history', import.meta.url).pathname]) as { workspace: { id: string; name: string }; part: { id: string; name: string }; in?: { id: string; name: string } }[];
+  const [{ workspace, in: space }] = parts as [(typeof parts)[number]];
+  return [{ ...workspace, ...(space ? { in: space } : {}), parts: parts.map(({ part }) => ({ id: part.id, name: part.name, lessons: [] })) }];
+})();
+
+test('the history of mathematics comes in a workspace of its own, and Learning without it', () => {
+  const places = new Places(store(), HISTORY);
+  assert.deepEqual(shape(places), [['Learning', ['Assembly', 'first'], ['GPUs', 'gpu1', 'gpu2']], ['A history of mathematics', ['A history of mathematics', 'hist1', 'hist2', 'hist3', 'hist4', 'hist5', 'hist6', 'hist7']]]);
+  assert.equal(places.workspace.name, 'Learning', 'it opens on Learning');
+});
+
+test('an install that had the history of mathematics in Learning has it in a workspace of its own, once, with all that was made in it', () => {
+  const hist = HISTORY[0]!;
+  const had = { id: hist.id, name: hist.name, parts: hist.parts.map((one) => ({ id: one.id, name: one.id === 'hist2' ? 'My proofs' : one.name, begins: one.id })), last: 'hist2' };
+  const was = { at: 'home', all: [{ id: 'home', name: 'Learning', projects: [{ id: 'learning', name: 'Assembly', parts: [{ id: 'first', name: 'First steps' }], last: 'first' }, had], last: hist.id }], came: ['apart', 'rfspace', ...hist.parts.map((one) => one.id)] };
+  const kept = store(new Map([['moonforge.workspaces', JSON.stringify(was)]]));
+  treeIn(kept, { id: 'hist2', name: '', begins: 'hist2' }).add('folder', 'Notes', null);
+  const places = new Places(kept, HISTORY);
+  assert.deepEqual(shape(places).map((one) => [one[0], ...one.slice(1).map((each) => (each as string[])[0])]), [['Learning', 'Assembly', 'GPUs'], ['A history of mathematics', 'A history of mathematics']]);
+  assert.deepEqual([places.workspace.name, places.part.id, places.part.name], ['A history of mathematics', 'hist2', 'My proofs'], 'whoever was in it is in it still, as they named it');
+  assert.ok(treeIn(kept, places.part).all.some((one) => one.name === 'Notes'), 'what they made in it came with it');
+  const back = places.moveProject(hist.id, 'home');
+  assert.equal(typeof back, 'string', 'the only project of its workspace stays');
+  places.addProject('Mine', { go: false });
+  assert.equal(typeof places.moveProject(hist.id, 'home'), 'function');
+  assert.deepEqual(new Places(kept, HISTORY).workspaces.find((one) => one.id === 'home')!.projects.map((one) => one.name), ['Assembly', 'GPUs', 'A history of mathematics'], 'once: put back in Learning, it stays there');
 });
 
 test('a project moved to another workspace takes all its parts, whoever was in it is in it still, and it can be put back where it stood', () => {

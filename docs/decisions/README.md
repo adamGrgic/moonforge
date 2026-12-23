@@ -15,7 +15,7 @@
 | [0011](0011-a-course-is-markdown-and-brings-what-it-needs.md) | A course is Markdown, and brings the language it needs | accepted, superseded in part by [0014](0014-it-comes-with-learning-and-packages-are-workspaces.md) | 2026-12-20 |
 | [0012](0012-a-workspace-holds-projects-and-a-project-its-parts.md) | A workspace holds projects, and a project its parts | accepted | 2026-12-20 |
 | [0013](0013-moonforge-is-called-pluto.md) | Moonforge is called Pluto, and its id stays | accepted, superseded in part by [0017](0017-its-id-is-pluto-too.md) and [0019](0019-the-name-is-moonforge-again.md) | 2026-12-21 |
-| [0014](0014-it-comes-with-learning-and-packages-are-workspaces.md) | It comes with Learning, and a package beside it is a workspace of its own | accepted | 2026-12-21 |
+| [0014](0014-it-comes-with-learning-and-packages-are-workspaces.md) | It comes with Learning, and a package beside it is a workspace of its own | accepted, superseded in part by [0022](0022-the-history-of-mathematics-is-a-workspace-of-its-own.md) | 2026-12-21 |
 | [0015](0015-what-ships-and-what-a-person-changed-are-two-layers.md) | What ships and what a person changed are two layers, merged a lesson at a time | accepted | 2026-12-21 |
 | [0016](0016-names-follow-one-convention.md) | Names in a workspace's tree follow one convention | accepted | 2026-12-21 |
 | [0017](0017-its-id-is-pluto-too.md) | Its id is pluto too, and what was kept under the old one is carried to it | accepted, superseded in part by [0019](0019-the-name-is-moonforge-again.md) | 2026-12-22 |
@@ -23,3 +23,4 @@
 | [0019](0019-the-name-is-moonforge-again.md) | The name is Moonforge again | accepted | 2026-12-22 |
 | [0020](0020-its-mark-is-cells.md) | Its mark is Cells | accepted | 2026-12-22 |
 | [0021](0021-an-agent-changes-the-workspace-at-once-from-the-page-or-the-command-line.md) | An agent changes the workspace at once, from the page or the command line | accepted | 2026-12-22 |
+| [0022](0022-the-history-of-mathematics-is-a-workspace-of-its-own.md) | The history of mathematics is a workspace of its own | accepted | 2026-12-22 |

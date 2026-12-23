@@ -1,5 +1,6 @@
 workspace: history | A history of mathematics
 project: hist5 | 5 · Rigour and new worlds
+in: history | A history of mathematics
 
 # What a limit is
 **When and where:** the 1800s. Bernard Bolzano in Prague (1817, little read at the time), Augustin-Louis Cauchy in Paris (*Cours d'analyse*, 1821), and Karl Weierstrass, teaching in Berlin from the 1850s.

@@ -28,8 +28,10 @@ A fresh install opens on one workspace, **Learning**, with these courses in it:
 - **Reinforcement learning**: learning by trying.
 - **LLVM**: the language in the middle of a compiler, and what a compiler does with it.
 - **Linear algebra**, from vectors to multiplying matrices in tiles.
-- **A history of mathematics**, from counting in sixties to the problems still open.
 - **CUDA**, from the first kernel to a model that learns on the card.
+
+Beside Learning, **A history of mathematics** comes in a workspace of its own: from counting in sixties to the problems still open
+([decision 0022](docs/decisions/0022-the-history-of-mathematics-is-a-workspace-of-its-own.md)).
 
 Where a course needs a tool that is not installed, such as a CUDA compiler, a small stand-in runs its lessons on the processor. The
 output says which of the two ran it. Courses are Markdown files in [courses/](courses/), and `node scripts/courses.mjs check courses/*`

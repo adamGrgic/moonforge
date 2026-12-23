@@ -1,5 +1,6 @@
 workspace: history | A history of mathematics
 project: hist4 | 4 · The calculus
+in: history | A history of mathematics
 
 # Descartes puts numbers on the plane
 **When and where:** 1637, the Dutch Republic. **Who:** René Descartes, in *La Géométrie*, printed with his *Discourse on Method*. Pierre de Fermat had the same idea about the same time; it went round in letters and was printed only after his death.

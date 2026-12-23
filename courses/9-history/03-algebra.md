@@ -1,5 +1,6 @@
 workspace: history | A history of mathematics
 project: hist3 | 3 · Zero and algebra
+in: history | A history of mathematics
 
 # Zero, and the digits we write
 **When and where:** India, in the first centuries CE. A dot for an empty place is in the Bakhshali manuscript, though its date is argued: tests of its leaves gave dates from the 3rd to the 10th century. **Who:** in 628, Brahmagupta gave rules for zero as a number of its own: a number less itself is zero, and zero times any number is zero.

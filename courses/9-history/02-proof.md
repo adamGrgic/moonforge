@@ -1,5 +1,6 @@
 workspace: history | A history of mathematics
 project: hist2 | 2 · Proof
+in: history | A history of mathematics
 
 # Euclid's algorithm
 **When and where:** about 300 BCE, Alexandria in Egypt. **Who:** Euclid, of whose life almost nothing is known.

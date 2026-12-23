@@ -1,5 +1,6 @@
 workspace: history | A history of mathematics
 project: hist7 | 7 · After
+in: history | A history of mathematics
 
 # Topology: what stays when shapes bend
 **When and where:** in 1750 Euler noticed that for any solid with flat faces and no holes, corners less edges plus faces is 2. In 1895, in Paris, Henri Poincaré's *Analysis Situs* made a field of such questions: **topology**.

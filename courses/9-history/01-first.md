@@ -1,5 +1,6 @@
 workspace: history | A history of mathematics
 project: hist1 | 1 · The first numbers
+in: history | A history of mathematics
 
 # Counting in sixties
 **When and where:** about 2000 to 1600 BCE, in Mesopotamia, today's Iraq. **Who:** scribes whose names we do not know. Bones with notches are much older, but whether those notches count anything is argued.
