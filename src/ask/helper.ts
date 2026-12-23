@@ -7,6 +7,7 @@
 
 import type { DoingStep } from '../../../moonglass/src/core/doing.ts';
 import type { Message, MessageSource } from '../../../moonglass/src/core/messages.ts';
+import type { Stands } from '../../../moonglass/src/core/stands.ts';
 import { call, follow, Refused } from './link.ts';
 import type { Arrived, Heard, Said } from './link.ts';
 import type { How } from './standing.ts';
@@ -221,7 +222,15 @@ export class Helper {
   }
 
   /** Its messages, as the kit's list takes them. */
-  readonly source: MessageSource = { messages: () => this.said, listen: this.listen };
+  readonly source: MessageSource = {
+    messages: () => this.said,
+    listen: this.listen,
+    // Said, so that a conversation with nothing in it yet is shown empty, and not as read forever.
+    stands: () => this.reading,
+    again: () => void this.read().catch(() => {}),
+  };
+  /** Whether what was said in the open part is being read, is here, or could not be read. */
+  private reading: Stands = 'reading';
   madeIn = (message: string): readonly Made[] => this.made.get(message) ?? [];
 
   /** What the agent reads, whole: the app's own words, and what came of the last thing it asked for. */
@@ -242,6 +251,7 @@ export class Helper {
     this.unread = 0;
     this.outcome = '';
     this.written = '';
+    this.reading = 'reading';
     this.tell();
     if (this.begun) void this.read().catch(() => {});
   }
@@ -277,10 +287,12 @@ export class Helper {
       for (const one of messages) this.add(one);
       const last = this.said.at(-1);
       if (on?.own) this.began = last?.author === 'you' ? last.at : null;
+      this.reading = 'here';
       this.stand(on ? 'ready' : 'alone');
       this.look();
     } catch (error) {
       [this.lost, this.trouble] = [true, troubled(error)];
+      if (project === this.app.project()) this.reading = { failed: troubled(error).says };
       this.stand(this.on ? 'ready' : 'alone');
       throw error;
     }
