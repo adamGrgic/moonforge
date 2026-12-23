@@ -64,7 +64,8 @@ it went in. A lesson still counts as done only once somebody who is learning has
 
 Where a course needs a tool that is not installed, such as a CUDA compiler, a small stand-in runs its lessons on the processor. The
 output says which of the two ran it. The Graphics panel says which graphics card the machine has, as its driver tells the server,
-how busy it is, what the page draws with, and whether such a compiler is found.
+how busy it is, what the page draws with, and whether such a compiler is found. Where one is not and an NVIDIA driver is, it and
+the CUDA lesson's output offer *Install CUDA for your graphics card*, which fetches NVIDIA's compiler at your press, and Remove after.
 
 Courses are Markdown files in [courses/](courses/), and `node scripts/courses.mjs check courses/*` holds every name to the convention
 ([decision 0016](docs/decisions/0016-names-follow-one-convention.md)) and runs every lesson as it begins and with its answer. A lesson
@@ -91,7 +92,7 @@ nothing else to install, is what is being made next.
 |---|---|
 | Building it | Linux, or Windows with Linux beside it (WSL). [Node](https://nodejs.org) 24 and [Rust](https://www.rust-lang.org) 1.95 or newer. [moonglass](https://github.com/MythwrightAI/moonglass) in a folder `moonglass` beside this one, with `npm ci` run in it. |
 | The lessons that are programs, which is most of them | **bubblewrap** (`bwrap`), which holds the wall a program runs behind. **Python 3**, for the Python lessons and LLVM's. **A C and C++ compiler** (`gcc` and `g++`), for C's lessons and CUDA's. And [Mythwright](https://github.com/MythwrightAI/mythwright) on the machine that builds it: the build puts a copy inside Moonforge, and nothing else ever looks for one. |
-| CUDA's lessons on your own graphics card | **CUDA's compiler** (`nvcc`). Without it they run on the processor, and say so. |
+| CUDA's lessons on your own graphics card | **An NVIDIA driver.** Then a CUDA lesson offers *Install CUDA for your graphics card*: one press fetches NVIDIA's compiler from NVIDIA, 83 MB, once you accept NVIDIA's licence ([decision 0029](docs/decisions/0029-packs-are-fetched-from-their-maker-at-a-press.md)). It needs `curl`, `tar` and `xz`. A `nvcc` of your own on the path is used too. Without either they run on the processor, and say so. |
 
 Each of these is the system's own, and Moonforge installs none of them. It downloads nothing by itself either: its server is built
 without the network, so what it is built from is fetched once, by your own word. Then it is built and opened:

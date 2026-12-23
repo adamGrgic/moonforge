@@ -41,6 +41,8 @@ only in the part before them. `./moonforge do` does the same acts from the comma
 | `lab.next` | Next lesson | `alt+n` | `go` (to=next) |
 | `lab.back` | Lesson before | `alt+b` | `go` (to=back) |
 | `lab.check` | Check my answer | `mod+enter` | `check` |
+| `pack.install` | Install what this lesson runs on |  | none: Only the person’s own press downloads a pack, accepting its maker’s licence; and only theirs removes what they installed. |
+| `pack.remove` | Remove what this lesson runs on |  | none: Only the person’s own press downloads a pack, accepting its maker’s licence; and only theirs removes what they installed. |
 | `program.run` | Run the program | `alt+r` | `run` |
 | `lab.fresh` | Put this file back as it came | `alt+shift+r` | `fresh` |
 | `ask.open` | Ask an agent | `alt+a` | none: The agent is in that conversation already. |
@@ -188,6 +190,7 @@ only in the part before them. `./moonforge do` does the same acts from the comma
 | A line of the Projects tree dragged to another place | `move` (id=ID into=ID at=N, to=ID) |
 | Lines of the Projects tree dropped between the parts of a project | `move` (id=ID to=project at=N) |
 | An artifact, in Artifacts | `see` |
+| Install, Try again and Remove of a pack, in Output | none: Only the person’s own press downloads a pack, accepting its maker’s licence; and only theirs removes what they installed. |
 
 ## The acts
 

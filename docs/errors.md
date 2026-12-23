@@ -22,6 +22,10 @@ Mythwright numbers none of its own errors yet. It gives each a kind, such as `no
 | 1007 | What you made could not be written to the disk. | Look whether the disk is full. |
 | 1008 | Another window could not be opened. | What was tried is behind the press. The browser may do it where a window does not. |
 | 1009 | An app over MCP was not let in: it sent no secret, or one that is not the app's, or one Disconnect ended. | Press "An app over MCP" in the Ask panel, and give the app the address and secret it shows. |
+| 1020 | What was asked for cannot be installed on this computer, such as CUDA where there is no NVIDIA driver. | Nothing: the lessons that would use it run without it, and say how. |
+| 1021 | A pack could not be fetched, checked or unpacked, and nothing of it was kept. | What went wrong is behind the press. Press Try again; if a file is not what its maker says again, do not install it. |
+| 1022 | A pack was asked for without its maker's licence accepted. | Read the licence it names, and press Install again to accept it. |
+| 1023 | A pack is being installed, and cannot be removed until that is done. | Wait until it is done, then remove it. |
 | 2001 | The Mythwright inside Moonforge is missing, so the install is not whole. | Install Moonforge again (`desktop/windows.sh`, or `./moonforge build` in its folder), which carries it. Assembly, shaders and what runs on the graphics card work without it. |
 | 2002 | Mythwright did not start. | Press Try again. The end of `engine/engine.log` in Moonforge's folder says why. |
 | 2003 | Mythwright took longer than half a minute to start. | Press Try again. |

@@ -1914,3 +1914,37 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
 .mf-tidy-gap {
   flex: 1;
 }
+
+/* A pack a lesson needs, offered over what came of its run (toolpackview.tsx). */
+.mf-pack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--mg-line, currentColor);
+  border-radius: 2px;
+  color: var(--mg-text);
+  font-size: calc(13px * var(--mg-size));
+  line-height: 1.5;
+}
+
+.mf-pack p {
+  margin: 0;
+}
+
+.mf-pack-licence {
+  color: var(--mg-dim);
+  font-size: calc(12px * var(--mg-size));
+}
+
+.mf-pack-licence a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.mf-pack-done {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--mg-accent, currentColor);
+}

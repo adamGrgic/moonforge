@@ -100,6 +100,10 @@ build() {
     set -- "$@" "$one"
   done
   node "$here/scripts/courses.mjs" pack "$data/app/courses/index.json" "$here/courses" "$data/courses" --apart "$@"
+  # Packs: what a lesson needs that Moonforge does not carry, fetched only at a press (decision 0029). Only their files are carried.
+  rm -rf "$data/app/packs"
+  mkdir -p "$data/app/packs"
+  cp "$here"/packs/*.json "$data/app/packs/"
   # rocketfactory's engine, where it is beside this: what a recipe is carried out by.
   "$here/src/engine/build.sh"
   if [ -f "$here/dist/engine/rocketfactory_wasm.js" ]; then

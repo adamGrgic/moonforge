@@ -21,6 +21,7 @@ use crate::engine::keep;
 use crate::graphics::Graphics;
 use crate::http::{self, Answer, Request};
 use crate::kept::Kept;
+use crate::packs::Packs;
 use crate::{page, same, secret};
 
 /// How long a link may wait to be opened, and how many pages are kept signed in.
@@ -47,6 +48,8 @@ pub struct Server {
     pages: Mutex<Vec<String>>,
     /// The machine's graphics card, as its driver says it.
     graphics: Graphics,
+    /// What a lesson needs that the app does not carry, fetched at the person's press.
+    packs: Arc<Packs>,
 }
 
 type Said = Result<Answer, Refused>;
@@ -73,6 +76,8 @@ impl Server {
         let door = Door::new(data.join("door-secret"), agent.said_over_mcp());
         let starting = agent.clone();
         door.starts_with(Box::new(move |app, fresh| starting.door(app, fresh)));
+        let renewed = agent.clone();
+        let packs = Packs::new(app.join("packs"), data.join("packs"), move || renewed.renew());
         Ok((
             Arc::new(Self {
                 port,
@@ -87,6 +92,7 @@ impl Server {
                 links: Mutex::default(),
                 pages: Mutex::new(pages),
                 graphics: Graphics::here(),
+                packs,
             }),
             listener,
         ))
@@ -260,6 +266,12 @@ impl Server {
             }
             ("POST", "/api/ask/invite") => self.agent.invite(project, &request.text())?,
             ("GET", "/api/graphics") => self.graphics.read(),
+            ("GET", "/api/packs") => self.packs.list(),
+            ("POST", "/api/packs/install") => {
+                let said = body();
+                self.packs.install(said["id"].as_str().unwrap_or_default(), said["accepted"] == true)?
+            }
+            ("POST", "/api/packs/remove") => self.packs.remove(body()["id"].as_str().unwrap_or_default())?,
             ("GET", "/api/run") => self.agent.runs()?,
             ("POST", "/api/run") => self.agent.run(&body())?,
             ("POST", "/api/ask/door") => {

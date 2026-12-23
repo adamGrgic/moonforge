@@ -17,6 +17,8 @@ use app_server::kept::{carry, is_name};
 use app_server::served::Server;
 use serde_json::{Value, json};
 
+mod packs;
+
 struct Rig {
     server: Arc<Server>,
     folder: PathBuf,
@@ -458,4 +460,14 @@ fn the_graphics_card_is_told_only_to_a_page_that_is_signed_in() {
     let told = rig.ask("GET", "/api/graphics", &rig.page(), "").json();
     assert!(["read", "none", "failed", "garbled", "slow"].contains(&told["driver"].as_str().unwrap()), "{told}");
     assert!(told["cards"].is_array() && told["compilers"][0]["found"].is_boolean(), "{told}");
+}
+
+#[test]
+fn the_packs_are_said_to_a_page_signed_in_and_to_nobody_else() {
+    let rig = rig();
+    assert_eq!(rig.ask("GET", "/api/packs", "", "").status, 401);
+    let page = rig.page();
+    assert_eq!(rig.ask("GET", "/api/packs", &page, "").json(), json!({ "packs": [] }));
+    let refused = rig.ask("POST", "/api/packs/install", &page, &json!({ "id": "none", "accepted": true }).to_string());
+    assert_eq!((refused.status, refused.json()["code"].as_u64()), (409, Some(1004)));
 }

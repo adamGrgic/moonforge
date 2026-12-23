@@ -93,6 +93,11 @@ impl Agent {
         self.engine.stop();
     }
 
+    /// The Mythwright that runs programs let go, to be started anew with what a pack added or took away.
+    pub fn renew(&self) {
+        self.engine.renew();
+    }
+
     /// The way to its Mythwright, where the app's project there is made the first time.
     fn open(self: &Arc<Self>) -> Result<Way, Refused> {
         let mut way = self.engine.up()?;

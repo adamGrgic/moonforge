@@ -4,10 +4,14 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { propertyGrid } from '../../moonglass/src/core/props.ts';
 import { openGpuDevice } from '../../moonglass/src/gpu/webgpu.ts';
-import { PropertyView, StatTile } from '../../moonglass/src/preact/index.ts';
+import { PropertyView, StatTile, useHeard } from '../../moonglass/src/preact/index.ts';
 import { call } from './ask/link.ts';
 import type { Adapter, Line, Reading } from './graphics.ts';
 import { adapterSaid, cardFigures, cardLines, cardsMissing, compilerSaid } from './graphics.ts';
+import type { ToolPacks } from './toolpacks.ts';
+import { PackLine } from './toolpackview.tsx';
+
+const NOBODY = () => () => {};
 
 /** How often the card is read again while the panel is in sight, and how many readings its little lines keep. */
 const AGAIN_MS = 3000;
@@ -27,7 +31,9 @@ const Lines = ({ title, lines }: { title: string; lines: readonly Line[] }) => (
   <PropertyView grid={propertyGrid(title, (grid) => lines.forEach(([label, value]) => grid.read(label, () => value)))} />
 );
 
-export function Graphics() {
+/** `packs`, where the app's server can fetch one: the press that installs a compiler that is not found, or removes the one installed. */
+export function Graphics({ packs = null, failed = () => {} }: { packs?: ToolPacks | null; failed?: (error: Error) => void } = {}) {
+  useHeard(packs?.listen ?? NOBODY);
   const [reading, setReading] = useState<Reading | null>(null);
   const [refused, setRefused] = useState<string | null>(null);
   const [adapter, setAdapter] = useState<Adapter | null>(null);
@@ -88,13 +94,17 @@ export function Graphics() {
         <p class="mf-says">{drawn.line}</p>
         {drawn.lines.length > 0 && <Lines title="WebGPU adapter" lines={drawn.lines} />}
       </section>
-      {reading?.compilers.map((one) => (
-        <section aria-label={`${one.language} lessons`} key={one.language}>
-          <h3>{one.language} lessons</h3>
-          <p class="mf-says">{compilerSaid(one)}</p>
-          {/* Where the compiler is not found, the press that installs it goes here, once that is built: nothing is installed until then. */}
-        </section>
-      ))}
+      {reading?.compilers.map((one) => {
+        const pack = packs?.forLanguage(one.language.toLowerCase()) ?? null;
+        return (
+          <section aria-label={`${one.language} lessons`} key={one.language}>
+            <h3>{one.language} lessons</h3>
+            {(one.found || !pack) && <p class="mf-says">{compilerSaid(one)}</p>}
+            {/* The pack that brings the compiler, offered where it is not found here, and removed where it was installed. */}
+            {pack && (!one.found || pack.state === 'installed') && <PackLine packs={packs!} pack={pack} failed={failed} />}
+          </section>
+        );
+      })}
     </div>
   );
 }

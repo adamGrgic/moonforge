@@ -13,6 +13,8 @@ const LAID: Level = { not: 'How the panels lie is the person’s own; the agent 
 const APART: Level = { not: 'Only the person’s own press may put something on the whole screen or open a window of its own.' };
 const KEYS: Level = { not: 'A list of the person’s commands and keys: the agent is told its acts instead.' };
 const WHERE: Level = { not: 'Which workspace and part is open is the person’s: another takes them away from this conversation. The agent works in any part by its id.' };
+/** Downloading is the person's own word, never an agent's (AGENTS.md), and the licence it is fetched under is accepted by them alone. */
+const PRESSED: Level = { not: 'Only the person’s own press downloads a pack, accepting its maker’s licence; and only theirs removes what they installed.' };
 const FRAME: Level = { not: 'The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows.' };
 
 /** Every command, by its id; one that ends in `.*` stands for all of a family, each made from a list (a panel, a background). */
@@ -51,6 +53,8 @@ export const LEVEL: Readonly<Record<string, Level>> = {
   'lab.fresh': act('fresh'),
   // The Run menu.
   'program.run': act('run'),
+  'pack.install': PRESSED,
+  'pack.remove': PRESSED,
   'transport.play': act('play'),
   'transport.step': act('step', 'to=N'),
   'transport.back': act('step', 'to=N'),
@@ -122,6 +126,7 @@ export const BUTTONS: Readonly<Record<string, Level>> = {
   'A line of the Projects tree dragged to another place': act('move', 'id=ID into=ID at=N, to=ID'),
   'Lines of the Projects tree dropped between the parts of a project': act('move', 'id=ID to=project at=N'),
   'An artifact, in Artifacts': act('see'),
+  'Install, Try again and Remove of a pack, in Output': PRESSED,
 };
 
 /** One that ends in `.*` stands for every id that begins as it does. */

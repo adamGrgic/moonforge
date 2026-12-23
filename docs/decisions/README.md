@@ -29,3 +29,4 @@
 | [0025](0025-an-app-connects-over-mcp-by-an-address.md) | An app connects over MCP by an address, from Moonforge's own server for now | proposed | 2026-12-23 |
 | [0027](0027-a-simulation-that-steps-is-written-to-moonglass-s-contract.md) | A simulation that steps is written to moonglass's contract, and played by its Simulation template | proposed | 2026-12-23 |
 | [0028](0028-agents-programs-are-found-each-start-and-offered-once-signed-in.md) | Agents' programs are found afresh at each start, and offered only once they start signed in | proposed | 2026-12-23 |
+| [0029](0029-packs-are-fetched-from-their-maker-at-a-press.md) | Packs are fetched from their maker's own copy at the person's press | proposed | 2026-12-23 |

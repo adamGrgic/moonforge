@@ -60,7 +60,8 @@ import { REGISTERS } from './riscv.ts';
 import { card } from './card.ts';
 import { compute } from './compute.ts';
 import { packs } from './course/packs.ts';
-import { answerOf, LANGUAGES } from './program.ts';
+import { answerOf, LANGUAGES, languageNamed } from './program.ts';
+import { ToolPacks } from './toolpacks.ts';
 import { Output, ProgramCode } from './programview.tsx';
 import { Picture } from './shader.ts';
 import { actsOn, screenOf, seenParts } from './seen.ts';
@@ -89,6 +90,9 @@ teach(courses, known);
 const places = new Places(kept, courses, { known: known && SEE === null });
 const bench = new Bench(keptIn(kept, places.part.id), places.part.begins, { follows: SEE !== null, ships: shipped(places.part) });
 places.seen(places.part.id);
+// What a lesson needs that Moonforge does not carry, fetched at a press (decision 0029): only where its own server is there to fetch it.
+const toolPacks = arrived.how === 'in' ? new ToolPacks(call, (asked) => askSure(asked)) : null;
+void toolPacks?.load().catch(() => {});
 
 const sliders = controls('Sliders', (ui) => {
   ui.slider('size', 0, 1, { init: 0.4, step: 0.01 });
@@ -245,14 +249,14 @@ const app: Template = {
     panel('shader', () => <ShaderCode bench={bench} onCode={onCode} />);
     panel('recipe', () => <RecipeCode app={app} bench={bench} />);
     panel('program', () => <ProgramCode app={app} bench={bench} />);
-    panel('output', () => <Output app={app} bench={bench} />);
+    panel('output', () => <Output app={app} bench={bench} packs={toolPacks} />);
     panel('canvas', () => <EnginePicture app={app} bench={bench} />);
     panel('steps', () => <Steps bench={bench} />);
     panel('tune', () => <ThisStep app={app} bench={bench} />);
     panel('artifacts', () => <Artifacts app={app} bench={bench} light={light} page={() => <Simulation app={app} bench={bench} />} />);
     panel('notebook', () => <Notebook app={app} bench={bench} sliders={sliders} light={light} onOpen={(id) => reveal(id, true)} />);
     panel('registers', () => <Registers bench={bench} />);
-    panel('graphics', () => <Graphics />);
+    panel('graphics', () => <Graphics packs={toolPacks} failed={(error) => app.toasts.add(error.message, { kind: 'error' })} />);
     /** The lines chosen together, in the order they are drawn, where the tree lets several be chosen. */
     let chosenLines: readonly string[] = [];
     panel('projects', () => <Projects app={app} places={places} bench={bench} kept={kept} onAdd={() => app.run('project.new')} onChosen={(lines) => (chosenLines = lines)} onOpen={(part, component) => (places.goTo(part), reveal(component))} onSee={(part, artifact) => (places.goTo(part), bench.see(artifact), app.openView('artifacts'))} />);
@@ -840,6 +844,22 @@ const app: Template = {
       send: (said) => call('POST', '/run', said),
       ask: (what, says) => askSure({ title: what === 'first' ? 'Run programs on this computer?' : what === 'gpu' ? 'Let it use the graphics card?' : 'Run it with no wall?', says, does: 'Run it' }),
     } : null;
+    // A pack installed or removed changes what can be run here: it is asked again before the next run.
+    if (toolPacks) toolPacks.changed = () => void (able = null);
+    const packHere = () => (bench.source && toolPacks ? toolPacks.forLanguage(languageNamed(bench.source.name).id) : null);
+    const packFailed = (error: Error) => app.toasts.add(error.message, { kind: 'error' });
+    app.commands.add({ id: 'pack.install', name: 'Install what this lesson runs on', run: () => {
+      const pack = packHere();
+      if (!pack) return say('This lesson needs nothing more to run.');
+      if (pack.state !== 'offered') return say(pack.state === 'installed' ? `${pack.title} is installed already.` : pack.state === 'installing' ? 'It is being installed.' : (pack.why ?? 'It cannot be installed on this computer.'));
+      app.openView('output');
+      void toolPacks!.install(pack.id).catch(packFailed);
+    } });
+    app.commands.add({ id: 'pack.remove', name: 'Remove what this lesson runs on', run: () => {
+      const pack = packHere();
+      if (!pack || pack.state !== 'installed') return say('Nothing this lesson runs on is installed.');
+      void toolPacks!.remove(pack.id).catch(packFailed);
+    } });
     app.commands.add({ id: 'program.run', name: 'Run the program', run: () => {
       if (!bench.source) return say('This part has no program to run.');
       app.openView('output');
@@ -972,7 +992,7 @@ const app: Template = {
       menus: withWidgets([
         { name: 'Project', items: ['new.lesson', 'new.notebook', 'new.assembly', 'new.shader', 'new.recipe', 'new.program', 'new.folder', '-', 'component.rename', 'component.copy', 'component.remove', '-', 'part.new', 'part.rename', 'part.remove', '-', 'project.new', 'project.rename', 'project.remove', '-', 'names.tidy'] },
         { name: 'Lesson', items: ['code.says', 'notebook.open', '-', 'lab.next', 'lab.back', '-', 'lab.check', 'lab.fresh'] },
-        { name: 'Run', items: ['program.run', '-', 'transport.play', 'transport.step', 'transport.back', 'transport.start', '-', 'transport.faster', 'transport.slower', '-', ...PLAYED_ITEMS] },
+        { name: 'Run', items: ['program.run', 'pack.install', 'pack.remove', '-', 'transport.play', 'transport.step', 'transport.back', 'transport.start', '-', 'transport.faster', 'transport.slower', '-', ...PLAYED_ITEMS] },
         { name: 'View', items: ['see.full', 'see.window', 'see.browser', '-', 'dialog.settings', 'motion.turn', '-', 'sky.next', ...SKIES.map((one) => `sky.${one.id}`), '-', 'look.tier'] },
       ], info.panels),
     };

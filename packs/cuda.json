@@ -1,0 +1,98 @@
+{
+  "about": "A pack: what a lesson needs that Moonforge does not carry, fetched from its maker's own copy only at the person's press. Read by the server (server/src/packs.rs) and the page (src/toolpacks.ts); decision 0029.",
+  "id": "cuda",
+  "title": "CUDA for your graphics card",
+  "offer": "Install CUDA for your graphics card",
+  "languages": [
+    "cuda"
+  ],
+  "says": "CUDA's lessons run on the processor here, which stands in for the card. With NVIDIA's CUDA compiler they are built and run on your graphics card.",
+  "what": "NVIDIA's CUDA compiler, nvcc, with its runtime and the headers a lesson is built with",
+  "from": "NVIDIA",
+  "version": "13.3.1",
+  "systems": [
+    "linux-x86_64"
+  ],
+  "needs": {
+    "any": [
+      "/usr/lib/wsl/lib/libcuda.so.1",
+      "/dev/nvidiactl"
+    ],
+    "missing": "No NVIDIA driver is on this computer, so CUDA's lessons run on the processor, and there is nothing to install for them here."
+  },
+  "licence": {
+    "name": "NVIDIA CUDA Toolkit End User License Agreement",
+    "url": "https://docs.nvidia.com/cuda/eula/index.html",
+    "says": "It is NVIDIA's, under the CUDA Toolkit End User License Agreement. Installing it is accepting that agreement, as NVIDIA's own download asks: if you do not agree to it, do not install it."
+  },
+  "files": [
+    {
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvcc/linux-x86_64/cuda_nvcc-linux-x86_64-13.3.73-archive.tar.xz",
+      "size": 31628824,
+      "sha256": "2ff9f9954060794a1c5134a933ccb45bec723d866b2629dadfe4a1a313f21068",
+      "strip": 1,
+      "put": [
+        [
+          "bin",
+          ""
+        ],
+        [
+          "include",
+          "include"
+        ],
+        [
+          "LICENSE",
+          "LICENSE"
+        ]
+      ]
+    },
+    {
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_crt/linux-x86_64/cuda_crt-linux-x86_64-13.3.73-archive.tar.xz",
+      "size": 99152,
+      "sha256": "1251aa9d668c607a103489cd2250773701e83a313e355578044622cf36713a9d",
+      "strip": 1,
+      "put": [
+        [
+          "include",
+          "include"
+        ]
+      ]
+    },
+    {
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/libnvvm/linux-x86_64/libnvvm-linux-x86_64-13.3.73-archive.tar.xz",
+      "size": 49508948,
+      "sha256": "206b1ab4979c09b5c32f8bf907c42bc9e16cd7454cf6036f524c45a58d060f93",
+      "strip": 1,
+      "put": [
+        [
+          "nvvm",
+          "nvvm"
+        ]
+      ]
+    },
+    {
+      "url": "https://developer.download.nvidia.com/compute/cuda/redist/cuda_cudart/linux-x86_64/cuda_cudart-linux-x86_64-13.3.29-archive.tar.xz",
+      "size": 1573744,
+      "sha256": "1e59c4888267d27ba1a9bd0f3669a6439db1334a96e754cd9013c7c73e18dc9d",
+      "strip": 1,
+      "put": [
+        [
+          "include",
+          "include"
+        ],
+        [
+          "lib",
+          "lib"
+        ]
+      ]
+    }
+  ],
+  "writes": [
+    [
+      "nvcc.profile",
+      "\nTOP              = $(_HERE_)\n\nCICC_PATH        = $(TOP)/nvvm/bin\nNVVMIR_LIBRARY_DIR = $(TOP)/nvvm/libdevice\n\nLD_LIBRARY_PATH += $(TOP)/lib:\nPATH            += $(CICC_PATH):$(_HERE_):\n\nINCLUDES        +=  \"-I$(TOP)/include\" $(_SPACE_)\nSYSTEM_INCLUDES +=  \"-isystem\" \"$(TOP)/include/cccl\" $(_SPACE_)\n\nLIBRARIES        =+ $(_SPACE_) \"-L$(TOP)/lib/stubs\" \"-L$(TOP)/lib\"\n\nCUDAFE_FLAGS    +=\nPTXAS_FLAGS     +=\n"
+    ]
+  ],
+  "path": "",
+  "tool": "nvcc"
+}

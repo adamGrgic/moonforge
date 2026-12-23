@@ -8,6 +8,8 @@ import type { Drawing, Frames, Steps } from './program.ts';
 import { languageOf } from './colours.ts';
 import { languageNamed, linesOf, stepsOf } from './program.ts';
 import type { Ran } from './programs.ts';
+import type { ToolPacks } from './toolpacks.ts';
+import { PackOffer } from './toolpackview.tsx';
 
 const time = (ms: number): string => (ms < 1000 ? `${Math.max(1, Math.round(ms))} ms` : `${(ms / 1000).toFixed(1)} s`);
 
@@ -151,7 +153,8 @@ export function Outcome({ app, bench, ran }: { app: MoonGlass; bench: Bench; ran
   );
 }
 
-export function Output({ app, bench }: { app: MoonGlass; bench: Bench }) {
+/** `packs`, where the app's server is there to fetch one: a lesson whose language needs a pack that is not installed offers it. */
+export function Output({ app, bench, packs }: { app: MoonGlass; bench: Bench; packs?: ToolPacks | null }) {
   useHeard(bench.listen);
   const { source } = bench;
   if (!source) return <p class="mf-none">This part has no program to run.</p>;
@@ -165,6 +168,7 @@ export function Output({ app, bench }: { app: MoonGlass; bench: Bench }) {
         {old && !ran.busy && !ran.refused && ' The code was changed since.'}
         {nothing && !ran.busy && ' It printed nothing.'}
       </p>
+      {packs && <PackOffer packs={packs} language={languageNamed(source.name).id} failed={(error) => app.toasts.add(error.message, { kind: 'error' })} />}
       <Outcome app={app} bench={bench} ran={ran} />
     </div>
   );

@@ -275,6 +275,16 @@ impl Engine {
     fn command(&self) -> Command {
         let mut command = clean(&self.program);
         command.env("XDG_CONFIG_HOME", self.folder.join("settings"));
+        // What a pack the person installed holds is found first, as a tool of the machine's own is found after it (decision 0029).
+        let mut path = crate::packs::on_path(&self.data().join("packs"));
+        if !path.is_empty() {
+            // Before the path it is given otherwise: the login shell's, where it was found, else this server's own.
+            let after = crate::found::path().map(Into::into).or_else(|| std::env::var_os("PATH")).unwrap_or_default();
+            path.extend(std::env::split_paths(&after));
+            if let Ok(joined) = std::env::join_paths(path) {
+                command.env("PATH", joined);
+            }
+        }
         command
     }
 
@@ -397,6 +407,11 @@ impl Engine {
     pub fn again(&self) -> Result<Way, Refused> {
         self.halt();
         self.up()
+    }
+
+    /// Stopped where it runs, so that the next that is wanted is started with what was installed or removed since; never started here.
+    pub fn renew(&self) {
+        self.halt();
     }
 
     pub fn stop(&self) {

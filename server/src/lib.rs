@@ -13,8 +13,10 @@ pub mod found;
 pub mod graphics;
 pub mod http;
 pub mod kept;
+pub mod packs;
 pub mod page;
 pub mod served;
+pub mod sha;
 
 /// Letters nobody can guess, from the system's own source.
 pub fn secret() -> String {
