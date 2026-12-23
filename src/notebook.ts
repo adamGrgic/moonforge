@@ -108,6 +108,15 @@ export function putAfter(text: string, pieces: readonly Piece[], after: number, 
   return among(text, piece ? (piece.whole?.[1] ?? text.length) : 0, kind === 'words' ? body : blockOf(WORDS[kind], held(body)));
 }
 
+/** What can be added between a notebook's pieces: words always, and each kind of code written in it that stands in it as text.
+ *  A program is a file of the lesson, not written in the notebook, so it is not offered here; nor is a kind the notebook does
+ *  not use, which only one notebook in a hundred wants. An empty one offers every kind it can hold. */
+export function addable(pieces: readonly Piece[]): readonly ('words' | Exclude<Code, 'program'>)[] {
+  const all = ['assembly', 'shader', 'recipe'] as const;
+  const used = all.filter((kind) => pieces.some((piece) => piece.kind === kind));
+  return ['words', ...(pieces.length === 0 ? all : used)];
+}
+
 /** The text without a piece. A file only loses its place, and is at the end then. */
 export const without = (text: string, piece: Piece): string => (piece.whole ? among(text.slice(0, piece.whole[0]), piece.whole[0], text.slice(piece.whole[1])).replace(/^\n+/, '') : text);
 

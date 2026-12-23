@@ -11,7 +11,7 @@ import type { Done } from './engine/cook.ts';
 import { Kitchen } from './engine/kitchen.ts';
 import { sharedWorker } from './engine/shared.ts';
 import type { Piece, Ran, Standing, Way } from './notebook.ts';
-import { chainsOf, going, goesOn, piecesOf, putAfter, ranAll, readsFrom, standingAt, without, written } from './notebook.ts';
+import { addable, chainsOf, going, goesOn, piecesOf, putAfter, ranAll, readsFrom, standingAt, without, written } from './notebook.ts';
 import { Stepping } from './playhead.ts';
 import type { Print } from './prints.ts';
 import { Prints, TALL, WIDE } from './prints.ts';
@@ -152,7 +152,7 @@ export function Notebook({ app, bench, sliders, light, onOpen }: NotebookProps) 
   const Add = ({ after }: { after: number }) => (
     <div class="nb-add" data-end={after === pieces.length - 1 || undefined}>
       <span aria-hidden="true">Add</span>
-      {(['words', 'assembly', 'shader', 'recipe'] as const).map((kind) => (
+      {addable(pieces).map((kind) => (
         <button key={kind} type="button" class="mg-control mg-button quiet" aria-label={`Add ${kind === 'words' ? 'words' : NAMES[kind].toLowerCase()} here`} onClick={() => put(after, kind)}>
           {kind === 'words' ? 'Words' : NAMES[kind]}
         </button>

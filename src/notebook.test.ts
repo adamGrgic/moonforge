@@ -5,7 +5,7 @@ import { Bench } from './bench.ts';
 import { sharedWorker } from './engine/shared.ts';
 import type { File, Piece } from './notebook.ts';
 import { screenOf } from './seen.ts';
-import { chainsOf, going, isNotebook, piecesOf, putAfter, ranAll, readsFrom, standingAt, without, written } from './notebook.ts';
+import { addable, chainsOf, going, isNotebook, piecesOf, putAfter, ranAll, readsFrom, standingAt, without, written } from './notebook.ts';
 import { Stepping } from './playhead.ts';
 
 const FILE: File = { id: 'f', kind: 'assembly', name: 'loop.s', text: 'addi t0, t0, 1' };
@@ -230,4 +230,12 @@ test('the keys step the piece of a notebook that has the keyboard, and the labâ€
   bench.keyed = null;
   bench.run.step();
   assert.deepEqual([piece.at, bench.at], [1, 1]);
+});
+
+test('a notebook offers words and the kinds of code written in it, and an empty one every kind it can hold', () => {
+  const piece = (kind: Piece['kind']) => ({ kind }) as Piece;
+  assert.deepEqual(addable([piece('words'), piece('program')]), ['words'], 'a lesson of a program is offered words alone');
+  assert.deepEqual(addable([piece('words'), piece('shader')]), ['words', 'shader']);
+  assert.deepEqual(addable([piece('assembly'), piece('words'), piece('assembly')]), ['words', 'assembly']);
+  assert.deepEqual(addable([]), ['words', 'assembly', 'shader', 'recipe']);
 });
