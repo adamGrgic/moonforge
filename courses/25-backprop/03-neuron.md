@@ -207,6 +207,8 @@ The loss is made of values too, the last of them. After `backward(loss)`, a weig
 
 Where the loss is lowest the grad is 0. Is it 0 anywhere else? Decide, then run.
 
+**In practice.** Squaring the miss is the usual loss for predicting a number, such as a price. Models that choose among answers, such as the next word, use a different loss, but are trained the same way.
+
 > **Try it.** Write `miss`, and look along the picture for every grad of 0.
 
 ```js start loss.js
@@ -445,6 +447,8 @@ The **rate**, in full the **learning rate**, is how much of the grad to take: a 
 One step is not enough: a grad is only true close to where it was measured. So do it again. Each round runs the neuron afresh, works out the loss, goes backward, and steps.
 
 Nothing has to be set back by hand between rounds: `backward` starts every grad from 0, since `back` adds to what is there.
+
+**In practice.** The learning rate is one of the first settings people tune when training a network. Many training runs also change it as they go, often making it smaller toward the end.
 
 > **Try it.** Write `step`, and watch the loss fall in the picture.
 
@@ -707,6 +711,8 @@ One round:
 3. `step`: the weight and the bias each move a little downhill.
 
 Nobody tells the neuron where the bend is. The grads do.
+
+**In practice.** Real training seldom runs every example in each round. It takes a small batch drawn by chance instead, which is called stochastic gradient descent: each step is cheaper, though noisier.
 
 > **Try it.** Finish the loop in `train`, and watch the line find the points.
 

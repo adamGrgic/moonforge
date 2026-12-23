@@ -11,6 +11,8 @@ A plain letter takes one byte: `a` is 97, and a space is 32. There are far more 
 
 The text below is 17 letters, spaces and signs. How many bytes will it be? Decide, then run.
 
+**In practice.** UTF-8 is the most widely used text encoding on the web. Many tokenizers start from its bytes, so that any text at all, in any script, can be turned into numbers.
+
 > **Try it.** Write `bytesIn(letter)`, how many bytes one letter takes: `bytesOf` gives the bytes of any text.
 
 ```js start bytes.js
@@ -83,6 +85,8 @@ A pair that comes often is worth a number of its own: the next lab gives it one.
 The program names each pair by its two bytes with a comma between: `116,104` is `th`. It leaves out a pair with a space in it, so that no pair spans two words. That is this tokenizer's choice, and others choose otherwise.
 
 Which pair will come most often in this text? Decide, then run.
+
+**In practice.** Many tokenizers first split text into words, numbers and spaces, much as this one keeps pairs from spanning a space. Only pairs within one part are then counted.
 
 > **Try it.** Finish `countPairs`: add one to `counts[pair]` for each pair that comes.
 
@@ -168,6 +172,8 @@ What the row holds are now **pieces**: most are single bytes still, and one stan
 Go from left to right and use no piece twice: joining `7 7` in `7 7 7` gives the new piece and one 7 left.
 
 How long will the row of 73 be after the join? Decide, then run.
+
+**In practice.** The tokenizers of many language models are built by repeating this join, often tens of thousands of times. Each join adds one piece to the vocabulary: the full list of pieces a model knows.
 
 > **Try it.** Finish `join`: where `a` is here and `b` is next, put `id` and step over both.
 
@@ -273,6 +279,8 @@ This lab gives you no program to finish. All of this part goes into one function
 The rules are the ones you have met. A pair with a space in it is not counted. Of pairs that come equally often, the one that came first in the row is taken. No piece is used twice. Where there is no pair at all, the bytes come back as they are.
 
 `ééé` is three letters. How many pieces will its row be after one round? Decide, then run.
+
+**In practice.** Byte pair encoding began as a way to compress data, by this same rule: put a new symbol in place of the commonest pair. Language models took it up later to cut text into pieces.
 
 > **Try it.** Write `oneRound(text)`, with `bytesOf` given and nothing else.
 

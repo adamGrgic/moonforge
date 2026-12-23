@@ -121,6 +121,8 @@ Suppose it made no difference. Then each of those 12 questions fell one way or t
 
 **Decide, then run.** How often will luck give 9 to 3? Put it in `GUESS`.
 
+**In practice.** This is a significance test, and counting only the questions that changed is known as a sign test. It is used when two versions of a model answer the same questions, so that a lead won by luck is not taken for progress.
+
 > **Try it.** Write `luck(won, lost)`: of 10,000 rounds of `won + lost` tosses, the share with at least `won` heads.
 
 ```js start real.js

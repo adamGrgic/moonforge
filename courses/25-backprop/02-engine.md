@@ -11,6 +11,8 @@ The engine must find such an order by itself. It walks from the last value. At e
 
 `seen` keeps a value from being listed twice.
 
+**In practice.** Such an order is called a topological sort, and a walk like this one is a standard way to find it. Build tools and spreadsheets use the same idea to decide what must be worked out before what.
+
 > **Try it.** Finish `walk`, so that `backward` fills every grad.
 
 ```js start order.js
@@ -185,6 +187,8 @@ A value used in two places moves the result along two ways, and what comes back 
 
 That is why every grad starts at 0, and why `backward` sets each to 0 again before a run: else a second run would add to the first. And it is why `order` lists a value only once: it should hand back once, when everything has come in.
 
+**In practice.** Libraries add grads up for the same reason. A weight used in many places, such as at every step of a sequence, gets the sum of what each use hands back. Some libraries also add each run's grads to the last, so training code clears them before every step.
+
 > **Try it.** Change one sign in `back`, so that every grad agrees with trying.
 
 ```js start twice.js
@@ -354,6 +358,8 @@ The simplest thing that is not is a **bend**. Below 0 it gives 0. From 0 up it g
 Its slope needs no working out. Where the line lies flat, the slope is 0. Where it rises, the result moves as far as the number: the slope is 1. Right at 0 the line has a corner. This engine takes a slope of 1 there; others take 0.
 
 A new step is only its number, what it was made from, and its slopes. `back` and `order` stay as they are.
+
+**In practice.** This bend is one of the most common steps between the layers of a neural network. Its slope is cheap, only 0 or 1, and unlike some older curves it does not flatten out for large inputs, which helps deep networks learn.
 
 > **Try it.** Write `bend`, and look at its picture: the line, and the grad found along it.
 
@@ -535,6 +541,8 @@ This time you write the engine whole: `bend`, `back`, `order` and `backward`. On
 `backward` starts every grad from 0, so that a second run gives the same. And `order` must tell values apart by which they are, not by the numbers they hold: in `2 * 3 + 1 * 6` two different values hold 6, and both must be on the list.
 
 The picture is of `bend(x * x + -2 * x)`: `x` is used twice, and there is a bend. It draws the result, your engine's grad of `x`, and the grad found by trying.
+
+**In practice.** Libraries for deep learning do the same: each operation knows its slopes, and one call walks the record backwards. They work on whole tables of numbers at once rather than one number at a time, which is what makes them fast on a graphics card.
 
 > **Try it.** Write the four, so that your grad lies on the one found by trying.
 

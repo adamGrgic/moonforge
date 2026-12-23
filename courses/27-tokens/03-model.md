@@ -11,6 +11,8 @@ So a model cannot look at the letters of a word. What each piece spells it has t
 
 `countLetter` begins where a model stands: it looks among the pieces for the letter. How many `r` will it find in `strawberry`? Decide, then run.
 
+**In practice.** This is one reason chat models have miscounted the letters in a word. Asked to spell the word out first, letter by letter, they often do better, since each letter then stands in a piece of its own.
+
 > **Try it.** Make `countLetter` right: `decode` the row into its text, and count the letter there.
 
 ```js start spell.js
@@ -222,6 +224,8 @@ Other tokenizers cut numbers in other ways.
 
 How will `2010` be cut? It came once in the training text. Write what you think in `GUESS`. Decide, then run.
 
+**In practice.** Some tokenizers cut every number into single digits, or into groups of up to three, so that the cuts at least fall the same way each time. How numbers are cut has been found to affect how well a model does sums.
+
 > **Try it.** Write `cuts(number)`: `encode` the number and `spell` each piece, so that `cuts('2001')` is `['200', '1']`.
 
 ```js start number.js
@@ -420,6 +424,8 @@ The training text has `the` many times in small letters, and that is one piece. 
 A space is a byte too, and this tokenizer keeps each as a piece of its own. Some tokenizers put the space before a word into the word's piece: then ` the` and `the` share nothing.
 
 `sameWord` begins where a model stands: it compares the numbers. `the cat sat` is five pieces. How many is `The cat sat`? Decide, then run.
+
+**In practice.** In many tokenizers a word and the same word after a space are different pieces, as are a word and its capitalised form. So `Hello` at the start of a text and ` Hello` in the middle are two different numbers to the model.
 
 > **Try it.** Make `sameWord` right: compare what the two rows decode to, in small letters and without the spaces at their ends.
 

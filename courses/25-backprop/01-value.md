@@ -11,6 +11,8 @@ To work backwards from an answer, the engine keeps where every number came from.
 
 The program is JavaScript, and its comments say how to read it.
 
+**In practice.** Libraries for deep learning keep the same kind of record, often called a computation graph. Each result knows the operation that made it and what went in, so the library can work backwards from the loss by itself.
+
 > **Try it.** Write `mul` as `add` is written, so that the table shows 4 made from -6 and 10.
 
 ```js start remembers.js
@@ -142,6 +144,8 @@ A value now keeps its `slopes` as well, one for each value it was made from, in 
 
 A slope can also be found by trying: move a number a little, and measure. The program does both.
 
+**In practice.** Finding a slope by trying is called a numerical gradient check. Library authors use it to test the slopes they wrote for a new operation: it is too slow for training, but simple enough to trust.
+
 > **Try it.** Give `mul` its two slopes, so that kept and tried agree.
 
 ```js start slopes.js
@@ -256,6 +260,8 @@ So go back one step at a time. Each value gets a **grad**, short for gradient: h
 - A value hands back, to each value it was made from, **its own grad times the slope it kept**.
 
 Why times? If one value moves the next 3 times as far, and that moves the last 2 times as far, the first moves the last 6 times as far: the **chain rule**.
+
+**In practice.** Working the chain rule backwards from the result is called reverse-mode differentiation. It is how neural networks are trained: one pass backwards gives the grad of every weight, however many there are, for a small multiple of the cost of running the network once.
 
 > **Try it.** Write the line in `back`, and compare each grad with what trying finds.
 

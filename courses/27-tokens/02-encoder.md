@@ -13,6 +13,8 @@ The list of joins, in order, is all that is kept: it is the tokenizer. Making it
 
 Will any piece hold a full stop? Decide, then run.
 
+**In practice.** A tokenizer is trained once, before the model, and then kept fixed. The model learns a row of numbers for each piece, so the two belong together: a model is used with the tokenizer it was trained with.
+
 > **Try it.** Fill in the loop of `learn`: join the pair along the row, and keep it in `joins`.
 
 ```js start learn.js
@@ -160,6 +162,8 @@ A word that was joined often in training takes few pieces. A word that never cam
 
 Which will be more pieces when you are done, `that cat` or `a dog`? Decide, then run.
 
+**In practice.** Because every text has bytes, a byte-level tokenizer never meets a word it cannot handle. Older tokenizers had a single piece that stood for any word they did not know, and what the word was got lost.
+
 > **Try it.** Write `encode`: do every join on the row, the first one first, where join number `k` makes piece `256 + k`.
 
 ```js start encode.js
@@ -264,6 +268,8 @@ Every join was written down, so each can be undone. Piece 256 is 97 and then 116
 Encode and then decode, and the text is back byte for byte. That holds for any text you can type: two spaces in a row, or `café` and `🙂`, which training never met.
 
 A piece alone need not be a letter. What will the two pieces of `é` print, each alone? Decide, then run.
+
+**In practice.** A model writes one piece at a time, and a piece may end in the middle of a letter, such as half of `é`. A program that shows an answer as it is written has to hold such bytes back until the letter is whole.
 
 > **Try it.** Finish `unjoin`: where a piece is `256 + k`, put `a` and `b` into `out`, and otherwise the piece itself.
 
@@ -401,6 +407,8 @@ No program to finish here either. You write the tokenizer whole, as three functi
 It has to hold for any text you can type: encode it, decode that, and it is back byte for byte, spaces in a row, accents, faces and all.
 
 The program trains two tokenizers on two texts, and cuts one sentence with each. Will both make as many pieces? Decide, then run.
+
+**In practice.** Tokenizers trained mostly on English text cut other languages into more pieces. The same sentence can then cost more, and fill a model's room sooner, in one language than in another.
 
 > **Try it.** Write `learn`, `encode` and `decode`, so that every text comes back from the two as it was.
 

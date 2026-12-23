@@ -11,6 +11,8 @@ Here the model is a stand-in: it answers from a table, and some answers are wron
 
 `same(said, known)` decides whether an answer is right. It wants them letter for letter, so `four` is wrong where `4` is known, and so are `Paris.` and `Blue`. The score is lower than the model deserves.
 
+**In practice.** Teams that build on language models keep a set like this for their own task, and run it after every change to a prompt or a model. Public test sets work the same way, with known answers, so that different models can be compared on one score.
+
 > **Try it.** Change `same` so that a number of `NUMBERS` is its figure (`four` is `4`), capitals do not matter, and neither does a full stop at the end.
 
 ```js start known.js
@@ -290,6 +292,8 @@ The more questions, the less the score swings. To see how much, the stand-in her
 Suppose you made 200 test sets of `n` questions each.
 
 **Decide, then run.** With 10 questions, how far apart will the worst score and the best be? Put it in `GUESS` first.
+
+**In practice.** A small test set can make two models look different when they are not. Careful reports give a score with a range around it, or run the test more than once, so that the swing of chance is in plain sight.
 
 > **Try it.** Write `swing(n)`: the lowest and the highest of 200 scores, as `[lowest, highest]`.
 
