@@ -35,6 +35,7 @@ import { arrive, call } from './ask/link.ts';
 import { Bench } from './bench.ts';
 import { Big, enterBig } from './big.tsx';
 import { answering } from './fit.ts';
+import { contracted, isContract } from './contract.ts';
 import { EnginePicture, RecipeCode, Steps, ThisStep } from './engine/panels.tsx';
 import { putIn } from './engine/recipe.ts';
 import { Played, PLAYED_ITEMS, PLAYED_KEYS, playedCommands, playingNow } from './played.tsx';
@@ -152,6 +153,21 @@ function TopLine({ places, children }: { places: Places; children: ComponentChil
   return <div class="mf-top">{children}</div>;
 }
 
+/** The page that plays the simulations written to the contract, fetched once from beside the app. */
+let player: Promise<string> | null = null;
+
+/**
+ * The page a simulation is shown as: one written to the contract, in the player with the app's look (decision 0027); any other with its
+ * time held from outside it.
+ */
+async function shownAs(text: string): Promise<string> {
+  if (!isContract(text)) return answering(text);
+  player ??= fetch('./player.html').then((page) => (page.ok ? page.text() : Promise.reject(new Error('The player of simulations is not there: build it again with ./moonforge build.'))));
+  const html = document.documentElement;
+  const { theme, tier } = html.dataset;
+  return contracted(await player.catch((error) => ((player = null), Promise.reject(error))), text, { theme, tier, light: html.hasAttribute('data-light') });
+}
+
 /** The simulation that is open, in a frame of no origin: it runs, and reaches nothing of the app's. */
 function Simulation({ app, bench }: { app: MoonGlass; bench: Bench }) {
   useHeard(bench.listen);
@@ -160,7 +176,9 @@ function Simulation({ app, bench }: { app: MoonGlass; bench: Bench }) {
   useEffect(() => {
     if (!simulation) return;
     const { id } = simulation;
-    void call<{ at: string }>('POST', '/show', answering(bench.codeOf(id))).then((said) => setAt({ id, at: said.at }), () => setAt({ id, at: null }));
+    void shownAs(bench.codeOf(id))
+      .then((page) => call<{ at: string }>('POST', '/show', page))
+      .then((said) => setAt({ id, at: said.at }), () => setAt({ id, at: null }));
   }, [simulation?.id]);
   if (!simulation) return <p class="mf-none">Ask for a simulation, and it opens here. It is kept under Projects.</p>;
   if (at?.id !== simulation.id) return <p class="mf-none">Opening…</p>;

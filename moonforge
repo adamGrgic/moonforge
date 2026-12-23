@@ -84,6 +84,10 @@ build() {
   node "$here/../moonglass/scripts/panel.mjs" page "$here/src" --out "$here/dist/index.html" >/dev/null
   node "$here/desktop/pack.mjs" "$here/dist/index.html" "$here/dist/desktop"
   cp "$here"/dist/desktop/* "$data/app/"
+  # What plays a simulation written to the contract (decision 0027): one page, whose scripts stay in it, since it is shown in a
+  # frame of no origin and reaches nothing of the app's.
+  node "$here/../moonglass/scripts/panel.mjs" page "$here/src/player" --out "$here/dist/player.html" >/dev/null
+  cp "$here/dist/player.html" "$data/app/player.html"
   # Courses: those that come with this and those somebody put in the data folder, in Learning; and those of each package beside it
   # (a folder moonforge-… with courses/ in it), each a workspace of its own. Kept, so that no package is lost (decision 0019): one
   # made while it was called pluto, a folder pluto-…, is found too, where there is no moonforge-… of the same name beside it.

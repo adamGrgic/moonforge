@@ -1,0 +1,62 @@
+<!-- A simulation written to the contract, as the agent is told to write one: balls dropped from where the seed puts them,
+     bouncing under gravity. The tests play it, and it is what the player is looked at with. -->
+<script>
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'gravity', kind: 'number', default: 9.8, range: [1, 20], says: 'How hard they are pulled down, in metres a second each second' },
+          { name: 'balls', kind: 'number', default: 5, range: [1, 12, 1] },
+          { name: 'bounce', kind: 'number', default: 0.8, range: [0.1, 1] },
+        ],
+        measures: [{ name: 'height', unit: 'm' }, { name: 'bounces' }],
+      },
+      init(params, seed) {
+        let random = seed;
+        const balls = [];
+        for (let n = 0; n < params.balls; n += 1) {
+          const [x, next] = drawn(random);
+          const [y, after] = drawn(next);
+          random = after;
+          balls.push({ x: 0.08 + x * 0.84, y: 4 + y * 6, v: 0 });
+        }
+        return { g: params.gravity, keep: params.bounce, balls, bounces: 0, random };
+      },
+      step(state) {
+        const dt = 1 / 30;
+        let bounces = state.bounces;
+        const balls = state.balls.map((one) => {
+          const v = one.v - state.g * dt;
+          const y = one.y + v * dt;
+          if (y > 0) return { ...one, y, v };
+          bounces += 1;
+          return { ...one, y: 0, v: -v * state.keep };
+        });
+        return { ...state, balls, bounces };
+      },
+      measures: (state) => ({ height: Math.round((state.balls.reduce((all, one) => all + one.y, 0) / state.balls.length) * 100) / 100, bounces: state.bounces }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const floor = view.height - 24;
+        const metre = (floor - 16) / 10;
+        c.strokeStyle = view.look.line;
+        c.beginPath();
+        c.moveTo(0, floor + 0.5);
+        c.lineTo(view.width, floor + 0.5);
+        c.stroke();
+        state.balls.forEach((one, at) => {
+          c.fillStyle = view.look.inks[at % view.look.inks.length];
+          c.beginPath();
+          c.arc(one.x * view.width, floor - 10 - one.y * metre, 10, 0, Math.PI * 2);
+          c.fill();
+        });
+      },
+      says: (state) => `${state.balls.length} balls, ${state.bounces} bounces so far.`,
+    },
+  },
+  { title: 'Bouncing balls', steps: 600, rate: 30, charts: ['height'] },
+);
+</script>

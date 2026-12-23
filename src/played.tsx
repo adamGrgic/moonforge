@@ -1,17 +1,19 @@
 // A simulation with its controls: what plays it under it, and what its page says can be changed beside it. The bar, the model behind it and
-// the sliders are the kit's; what answers in the page is `clock.ts`.
+// the sliders are the kit's; what answers in the page is `clock.ts`. One written to the contract plays in the kit's own player in its frame,
+// which has its transport and parameters: here it is only heard, its run and any refusal, and asked as the agent asks (`contract.ts`).
 
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { panel as controls } from '../../moonglass/src/core/immediate.ts';
 import type { ImmediatePanel } from '../../moonglass/src/core/immediate.ts';
 import { playedModel, simAsk, simHello, simStateHeard } from '../../moonglass/src/core/simplayed.ts';
 import type { SimParam, SimValue } from '../../moonglass/src/core/simulation.ts';
-import type { SimDo } from '../../moonglass/src/core/simbridge.ts';
+import type { SimDo, SimRunState } from '../../moonglass/src/core/simbridge.ts';
 import { nextSpeed } from '../../moonglass/src/core/transport.ts';
 import { Glyph, ImmediateView, PageFrame, tooltip, TransportBar, useHeard } from '../../moonglass/src/preact/index.ts';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import { Big } from './big.tsx';
 import { partsHeard, WORD } from './clock.ts';
+import { refusedHeard } from './contract.ts';
 import type { Hud } from './hud.ts';
 import { hudHeard } from './hud.ts';
 
@@ -23,6 +25,10 @@ export class Playing {
   params: SimParam[] = [];
   panel: ImmediatePanel | null = null;
   presses: string[] = [];
+  /** A run of a model of the contract, as its player said it last; null for a page. */
+  run: SimRunState | null = null;
+  /** Why a simulation of the contract was refused, as its player said it; empty where it plays. */
+  refused: string[] = [];
   /** Whether its controls are shown, where it has any: as they were left, small and on the whole screen each its own. */
   shown = { small: false, full: true };
   full = false;
@@ -67,6 +73,11 @@ export class Playing {
   press(name: string): void {
     this.send({ [WORD]: 'sim', do: 'press', name });
   }
+  /** Sets what it names: by its player for a model of the contract, else by the controls, which tell the page. */
+  set(name: string, to: SimValue): void {
+    if (this.run) this.send({ [WORD]: 'sim', do: 'set', name, to });
+    else this.panel?.state.set(name, to);
+  }
   /** Presses one of the buttons its page came with. */
   pressIts(press: number): void {
     this.send({ [WORD]: 'hud', press });
@@ -88,6 +99,13 @@ export class Playing {
   hear({ source, data }: MessageEvent): void {
     if (!this.frame.current || source !== this.frame.current.contentWindow) return;
     if (data && typeof data === 'object' && (data as Record<string, unknown>)[WORD] === 'near') return this.come();
+    const refused = refusedHeard(data);
+    if (refused) {
+      const same = JSON.stringify(refused) === JSON.stringify(this.refused);
+      this.refused = refused;
+      if (!same) this.tell();
+      return;
+    }
     const hud = hudHeard(data, WORD);
     if (hud) {
       const same = JSON.stringify(hud) === JSON.stringify(this.hud);
@@ -98,7 +116,9 @@ export class Playing {
     const state = simStateHeard(data, WORD);
     if (!state) return;
     this.model.heard(state);
-    const { moves, params, values, presses } = partsHeard(data);
+    this.run = state.run ?? null;
+    // A model of the contract says what it names in its run, and its player has the controls for it.
+    const { moves, params, values, presses } = this.run ? { moves: false, params: this.run.params, values: this.run.values, presses: [] } : partsHeard(data);
     const as = JSON.stringify([params, presses]);
     const before = JSON.stringify([this.moves, this.as]);
     this.values = values;
@@ -107,7 +127,7 @@ export class Playing {
       this.as = as;
       this.params = params;
       this.presses = presses;
-      this.panel = params.length ? this.made(params) : null;
+      this.panel = params.length && !this.run ? this.made(params) : null;
     }
     if (this.panel) for (const { name } of params) this.panel.state.set(name, values[name]);
     if (JSON.stringify([this.moves, this.as]) !== before) this.tell();
@@ -147,14 +167,15 @@ export function playedCommands(app: MoonGlass, say: (words: string) => void): vo
     app.commands.add({ id: `sim.${id}`, name, run: () => (last ? work(last) : say('No simulation is open')) });
   add('play', 'Play or pause the simulation', ({ model }) => model.play(!model.playing()));
   add('step', 'Simulation: one step on', ({ model }) => model.step());
+  add('back', 'Simulation: one step back', (one) => (one.run ? one.ask('back') : say('This simulation is a page, and cannot step back: one written to the contract can')));
   add('again', 'Simulation: start again', (one) => one.ask('restart'));
   add('faster', 'Simulation: faster', ({ model }) => model.setSpeed(nextSpeed(model.speeds, model.speed(), true)));
   add('slower', 'Simulation: slower', ({ model }) => model.setSpeed(nextSpeed(model.speeds, model.speed(), false)));
   add('page', 'Simulation: all of the room, or as its page was made', (one) => (one.hud.laid ? one.turnHud() : say(one.hud.able ? 'It is made to fill the room it has' : 'This one is a page, and is shown as it was made')));
-  add('controls', 'Show or hide its controls', (one) => (one.params.length ? one.turn() : say('This simulation names nothing that can be changed')));
+  add('controls', 'Show or hide its controls', (one) => (one.panel ? one.turn() : say(one.run ? 'Its parameters are beside its stage, in its own panel' : 'This simulation names nothing that can be changed')));
 }
-export const PLAYED_KEYS = { 'alt+shift+p': 'sim.play', 'alt+shift+j': 'sim.step', 'alt+shift+b': 'sim.again', 'alt+shift+f': 'sim.faster', 'alt+shift+g': 'sim.slower', 'alt+shift+v': 'sim.page', 'alt+shift+c': 'sim.controls' };
-export const PLAYED_ITEMS = ['sim.play', 'sim.step', 'sim.again', 'sim.faster', 'sim.slower', 'sim.controls', 'sim.page'];
+export const PLAYED_KEYS = { 'alt+shift+p': 'sim.play', 'alt+shift+j': 'sim.step', 'alt+shift+z': 'sim.back', 'alt+shift+b': 'sim.again', 'alt+shift+f': 'sim.faster', 'alt+shift+g': 'sim.slower', 'alt+shift+v': 'sim.page', 'alt+shift+c': 'sim.controls' };
+export const PLAYED_ITEMS = ['sim.play', 'sim.step', 'sim.back', 'sim.again', 'sim.faster', 'sim.slower', 'sim.controls', 'sim.page'];
 
 /** How long after somebody was last about what plays it goes, so that nothing is over what is watched. */
 const GOES_AFTER = 2600;

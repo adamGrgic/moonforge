@@ -59,6 +59,7 @@ only in the part before them. `./moonforge do` does the same acts from the comma
 | `transport.slower` | Slower | `alt+-` | `speed` (to=slower) |
 | `sim.play` | Play or pause the simulation | `alt+shift+p` | `sim` (do=play, do=pause) |
 | `sim.step` | Simulation: one step on | `alt+shift+j` | `sim` (do=step) |
+| `sim.back` | Simulation: one step back | `alt+shift+z` | `sim` (do=back) |
 | `sim.again` | Simulation: start again | `alt+shift+b` | `sim` (do=again) |
 | `sim.faster` | Simulation: faster | `alt+shift+f` | `sim` (do=faster) |
 | `sim.slower` | Simulation: slower | `alt+shift+g` | `sim` (do=slower) |
@@ -177,6 +178,7 @@ only in the part before them. `./moonforge do` does the same acts from the comma
 | A slider of Sliders | `slide` |
 | A value of This step, for a recipe | `tune` |
 | A control or a button a simulation names | `sim` (set=NAME value=…, press=NAME) |
+| The seed, a parameter, a step back and the timeline of a simulation written to the contract, in its own player | `sim` (seed=N, set=NAME value=…, do=back, at=N) |
 | Keep, in Artifacts | `keep` |
 | Keep mine and Take theirs, of a lesson both changed | `update` (take=false, take=true) |
 | Add project, beside the search of the Projects tree | `project`, `rename` (name=…, then project=ID name=…) |
@@ -218,4 +220,4 @@ Each is said by `mw emit` of the app's act topic, as the agent is told: `act=NAM
 | `run` |  | Runs the program that is open on their computer, as Run the program does. The first run asks them first. screen.md says what came of it once it ends. |
 | `check` |  | Checks the answer of the lesson that is open, as Check my answer does. screen.md says what it found once it is done. |
 | `slide` | `name=glow value=0.8` | Moves a slider of the shader's Sliders: . |
-| `sim` | `do=play` | Plays the simulation that is open as its bar does: do=play, pause, step, again (start again), faster, slower, page (all of the room, or as its page was made) or controls (shows or hides them). set=NAME value=… sets what it names, and press=NAME presses what it can be pressed for; screen.md lists both. |
+| `sim` | `do=play` | Plays the simulation that is open as its bar does: do=play, pause, step, back (one step back), again (start again), faster, slower, page (all of the room, or as its page was made) or controls (shows or hides them). set=NAME value=… sets what it names, and press=NAME presses what it can be pressed for; screen.md lists both. One written to the contract also takes seed=N (begun again with that seed) and at=N (goes to step N). |

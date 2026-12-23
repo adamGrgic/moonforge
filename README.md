@@ -180,6 +180,11 @@ an app over MCP. It sees what you see and can do in the app whatever you can, fr
 them ([docs/acts.md](docs/acts.md)). What it does is done at once, and you can undo it; turn off *The agent changes things without
 asking* in Settings, and it asks you first. The server runs a Mythwright of Moonforge's own for that, and starts it only then.
 
+**Simulations it makes**: ask for one, and it opens beside your work. One of something that steps, such as a process or an algorithm, is
+written to moonglass's simulation contract and played by its player: play, step on and back, a seed that plays the same run again, its
+parameters and its measures charted. A picture is a page of its own, played on, paused and stepped
+([decision 0027](docs/decisions/0027-a-simulation-that-steps-is-written-to-moonglass-s-contract.md)).
+
 ## The idea
 
 Every subject is the same loop: write, run, see, check, and read why. One place to do that, for assembly, GPUs, AI, maths,

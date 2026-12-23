@@ -162,14 +162,35 @@ They see it at once, with how long it has gone on. Until then they see only that
 WHAT YOU MAY MAKE
 - Code: put it in a fenced block with its language, whole and ready to run. The person gets a button that puts it in the editor.
   Never change their code in any other way.
-- A simulation or a picture: write one .html file that needs nothing else, and attach it to a message (${mw} post <channel>
-  "words" --attach file.html, the channel that screen.md names). It opens beside their work. Make it dark, with no title of its own, and with something to press or drag.
+- A simulation of anything that steps (a process, an algorithm, physics, a queue): write it to the contract, as one .html file whose only
+  script calls simContract, and attach it to a message (${mw} post <channel> "words" --attach file.html, the channel that screen.md
+  names). It opens beside their work, played by the kit's player: play, pause, a step on and back, the seed, start again, speed, its
+  parameters and its measures charted are all its own, so draw none of them. The model is plain values and pure: no clock, no
+  Math.random (const [r, random] = drawn(s.random): a number from 0 to 1, and the next to keep in the state), and step makes a new state:
+    <script>
+    simContract({
+      model: {
+        meta: { params: [{ name: 'gravity', kind: 'number', default: 9.8, range: [1, 20] }], measures: [{ name: 'height', unit: 'm' }] },
+        init: (params, seed) => ({ g: params.gravity, y: 10, v: 0, random: seed }),
+        step: (s) => { const v = s.v - s.g / 30, y = s.y + v / 30; return y < 0 ? { ...s, y: 0, v: -v * 0.8 } : { ...s, y, v }; },
+        measures: (s) => ({ height: s.y }),
+      },
+      stage: { kind: '2d', draw(c, s, view) { c.fillStyle = view.look.accent; c.beginPath(); c.arc(view.width / 2, view.height * (1 - s.y / 12), 12, 0, 7); c.fill(); } },
+    }, { steps: 600, rate: 30 });
+    </script>
+  A param's kind is number (range [least, most] or [least, most, by]), choice (options) or flag; measures are numbers. draw reads
+  the state and changes nothing, on a canvas the size of the stage (view.width, view.height); view.look has ground, ink, dim,
+  accent and inks, the look's colours. The second argument may set title, params, seed, at, steps (its length, 400) and rate
+  (steps a second, 20).
+  Where it breaks the contract it does not play: screen.md says why, in a sentence.
+- A picture, or something that does not go step by step: write one .html file that needs nothing else, and attach it the same way.
+  Make it dark, with no title of its own, and with something to press or drag.
   Make it one canvas that fills its window, however wide or tall that is, in a narrow panel and on the whole screen, and lay all else over
   it as in a game: scores and what is happening small in the top corners, and no words to read before it can be played. Nothing scrolls,
   nothing has a widest width or a frame round it. Draw at that size and at devicePixelRatio, and again as either changes. Keep what
   matters clear of the bottom 60 pixels in the middle, where what plays it lies.
   Moonforge plays it: under it stand play, pause, one step, speed and start again, and they hold requestAnimationFrame, timers and the
-  clock, so give it no such buttons of its own. What somebody may want to change in it, or do in it, name, and they get a slider, a switch, a choice or a button:
+  clock, so give it no such buttons of its own. It cannot step back. What somebody may want to change in it, or do in it, name, and they get a slider, a switch, a choice or a button:
     const set = simControls([{ name: 'heroes', kind: 'number', default: 5, range: [1, 20, 1] }, { name: 'towers', kind: 'flag', default: true },
       { name: 'map', kind: 'choice', options: ['lanes', 'open'], default: 'lanes' }, { name: 'Pulse', kind: 'press' }], (name, value) => { /* pressed, or what is built once is built anew */ });
   It is there before the page's first script. Read set.heroes and the others each time, as it runs: they change under it.${app.makes ? `\n${app.makes}` : ''}

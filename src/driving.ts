@@ -4,7 +4,7 @@
 
 import type { ImmediatePanel } from '../../moonglass/src/core/immediate.ts';
 import type { SimParam } from '../../moonglass/src/core/simulation.ts';
-import type { SimDo } from '../../moonglass/src/core/simbridge.ts';
+import type { SimDo, SimRunState } from '../../moonglass/src/core/simbridge.ts';
 import type { TransportModel } from '../../moonglass/src/core/transport.ts';
 import { nextSpeed } from '../../moonglass/src/core/transport.ts';
 import type { Act } from './ask/helper.ts';
@@ -17,7 +17,13 @@ export interface Simulated {
   presses: readonly string[];
   panel: ImmediatePanel | null;
   hud: { able: boolean; laid: boolean };
-  ask: (what: SimDo) => void;
+  /** A run of a model of the contract (decision 0027), as its player said it last; null for a page. */
+  run: SimRunState | null;
+  /** Why a simulation of the contract was refused, in the kit's sentences; empty where it plays. */
+  refused: readonly string[];
+  ask: (what: SimDo, value?: number) => void;
+  /** Sets what it names, as its control does. */
+  set: (name: string, to: string | number | boolean) => void;
   press: (name: string) => void;
   turn: () => void;
   turnHud: () => void;
@@ -66,13 +72,37 @@ function speedOf(model: TransportModel, to: unknown): number {
 /** What the agent is told of the simulation that plays: what it names that can be changed, and what can be pressed. */
 export function simulationSaid(one: Simulated | null): string {
   if (!one) return '';
-  const param = (each: SimParam) => `${each.name} (${each.kind === 'flag' ? 'on or off' : each.kind === 'choice' ? (each.options ?? []).join(' | ') : `${each.range?.[0] ?? 0} to ${each.range?.[1] ?? 1}`}, now ${String(one.panel?.state.get(each.name, each.default) ?? each.default)})`;
+  if (one.refused.length)
+    return `## The simulation that is open\n\nIt does not keep to the contract, and does not play: ${one.refused.join(' ')} Write it again to the contract, and attach it again.`;
+  const now = (each: SimParam) => (one.run ? one.run.values[each.name] : one.panel?.state.get(each.name, each.default)) ?? each.default;
+  const param = (each: SimParam) => `${each.name} (${each.kind === 'flag' ? 'on or off' : each.kind === 'choice' ? (each.options ?? []).join(' | ') : each.range ? `${each.range[0]} to ${each.range[1]}` : 'a number'}, now ${String(now(each))})`;
+  const named = one.params.length ? `What it names, for act=sim set=NAME value=…: ${one.params.map(param).join('; ')}.` : 'It names nothing that can be changed.';
+  const { run } = one;
+  if (run) {
+    const measures = Object.entries(run.measures).map(([name, value]) => `${name} ${value}`).join(', ');
+    return [
+      `## The simulation that plays\n\nIt is a model of the contract, ${one.model.playing() ? 'playing' : 'paused'} at step ${run.at} of ${run.length}, with seed ${run.seed}, at speed ${one.model.speed()}.`,
+      ...(measures ? [`Its measures now: ${measures}.`] : []),
+      named,
+      'act=sim do=back steps it back exactly, at=N goes to step N, and seed=N begins it again with that seed: the same seed plays the same run.',
+    ].join(' ');
+  }
   return [
     `## The simulation that plays\n\nIt is ${one.model.playing() ? 'playing' : 'paused'}, at speed ${one.model.speed()}.`,
-    one.params.length ? `What it names, for act=sim set=NAME value=…: ${one.params.map(param).join('; ')}.` : 'It names nothing that can be changed.',
+    named,
     ...(one.presses.length ? [`What it can be pressed for, by act=sim press=NAME: ${one.presses.join(', ')}.`] : []),
   ].join(' ');
 }
+
+/** A whole number of the agent's, 0 or more, or the sentence that says what it is to be. */
+function whole(given: unknown, name: string, most = Infinity): number {
+  const n = Number(given);
+  if (given === '' || given === null || !Number.isInteger(n) || n < 0 || n > most) throw new Error(`${name} is a whole number from 0${most < Infinity ? ` to ${most}` : ''}, and not ${String(given)}.`);
+  return n;
+}
+
+/** Said where a page is asked for what only a model of the contract has. */
+const PAGE_ONLY = 'This simulation is a page: it has no steps to go back to and no seed. One written to the contract (simContract) has both.';
 
 export const drivesOn = ({ bench, check, run, sliders, slid, simulation, open }: Driving): Act[] => [
   {
@@ -137,14 +167,25 @@ export const drivesOn = ({ bench, check, run, sliders, slid, simulation, open }:
     name: 'sim',
     takes: 'do=play',
     shows: true,
-    says: 'Plays the simulation that is open as its bar does: do=play, pause, step, again (start again), faster, slower, page (all of the room, or as its page was made) or controls (shows or hides them). set=NAME value=… sets what it names, and press=NAME presses what it can be pressed for; screen.md lists both.',
-    run: ({ do: what, set, value, press }) => {
+    says: 'Plays the simulation that is open as its bar does: do=play, pause, step, back (one step back), again (start again), faster, slower, page (all of the room, or as its page was made) or controls (shows or hides them). set=NAME value=… sets what it names, and press=NAME presses what it can be pressed for; screen.md lists both. One written to the contract also takes seed=N (begun again with that seed) and at=N (goes to step N).',
+    run: ({ do: what, set, value, press, seed, at }) => {
       const one = simulation();
       if (!one) return 'No simulation is open.';
+      if (one.refused.length) return `It does not play: ${one.refused.join(' ')}`;
       if (set !== undefined) {
         const param = one.params.find((each) => each.name === String(set));
-        if (!param || !one.panel) return `It names nothing called ${String(set)}. It names ${one.params.map((each) => each.name).join(', ') || 'nothing'}.`;
-        one.panel.state.set(param.name, valueFor(value, param.kind, param.name, { least: param.range?.[0], most: param.range?.[1], options: param.options }));
+        if (!param || (!one.panel && !one.run)) return `It names nothing called ${String(set)}. It names ${one.params.map((each) => each.name).join(', ') || 'nothing'}.`;
+        one.set(param.name, valueFor(value, param.kind, param.name, { least: param.range?.[0], most: param.range?.[1], options: param.options }));
+        return;
+      }
+      if (seed !== undefined) {
+        if (!one.run) return PAGE_ONLY;
+        one.ask('seed', whole(seed, 'The seed'));
+        return;
+      }
+      if (at !== undefined) {
+        if (!one.run) return PAGE_ONLY;
+        one.ask('seek', whole(at, 'The step', one.run.length) / Math.max(1, one.run.length));
         return;
       }
       if (press !== undefined) {
@@ -156,14 +197,15 @@ export const drivesOn = ({ bench, check, run, sliders, slid, simulation, open }:
         play: () => model.play(true),
         pause: () => model.play(false),
         step: () => model.step(),
+        back: () => (one.run ? one.ask('back') : PAGE_ONLY),
         again: () => one.ask('restart'),
         faster: () => model.setSpeed(nextSpeed(model.speeds, model.speed(), true)),
         slower: () => model.setSpeed(nextSpeed(model.speeds, model.speed(), false)),
         page: () => (one.hud.laid ? one.turnHud() : one.hud.able ? 'It is made to fill the room it has.' : 'This one is a page, and is shown as it was made.'),
-        controls: () => (one.params.length ? one.turn() : 'This simulation names nothing that can be changed.'),
+        controls: () => (one.run ? 'Its parameters are in its own Parameters panel, beside its stage: set=NAME value=… sets one.' : one.params.length ? one.turn() : 'This simulation names nothing that can be changed.'),
       };
       const done = does[String(what)];
-      return done ? done() : `Say what it is to do: do=${Object.keys(does).join(', do=')}, or set=NAME value=…, or press=NAME.`;
+      return done ? done() : `Say what it is to do: do=${Object.keys(does).join(', do=')}, or set=NAME value=…, press=NAME, seed=N or at=N.`;
     },
   },
 ];

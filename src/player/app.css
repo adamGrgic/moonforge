@@ -1,0 +1,26 @@
+/* The page a simulation of the contract plays in: moonglass's Simulation template, and a refusal said in its place. */
+@import '../../../moonglass/src/templates/templates.css';
+@import '../../../moonglass/src/templates/simulation/simulation.css';
+
+.refused {
+  box-sizing: border-box;
+  height: 100%;
+  padding: 28px 32px;
+  overflow: auto;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.refused h1 {
+  margin: 0 0 10px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.refused ul {
+  margin: 0 0 12px;
+  padding-left: 18px;
+  color: var(--mg-error);
+}
+.refused p {
+  margin: 0;
+  color: var(--mg-dim);
+}
