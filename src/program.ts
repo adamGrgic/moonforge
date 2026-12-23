@@ -195,8 +195,35 @@ def check(says, got, want=True):
         return
     print((f"@ok {says}" if near or got == want else f"@no {says}. It gave {got!r}, and should give {want!r}").replace("\\n", " ")[:400])
 `;
+/** The same for a JavaScript lesson: check('what it says', () => f(1), 2). Numbers are held to a millionth, also inside a list or an
+ *  object. It uses the language's own alone, so that it runs wherever the lesson does. */
+const JAVASCRIPT = `
+function check(says, got, want = true) {
+  const same = (one, other) =>
+    typeof one === 'number' && typeof other === 'number'
+      ? one === other || Math.abs(one - other) <= 1e-6 * Math.max(1, Math.abs(other))
+      : one !== null && other !== null && typeof one === 'object' && typeof other === 'object'
+        ? Array.isArray(one) === Array.isArray(other) && Object.keys(one).length === Object.keys(other).length && Object.keys(other).every((key) => Object.keys(one).includes(key) && same(one[key], other[key]))
+        : one === other;
+  const shown = (one) => {
+    try {
+      return JSON.stringify(one) ?? String(one);
+    } catch {
+      return String(one);
+    }
+  };
+  const say = (line) => console.log(line.replace(/\\n/g, ' ').slice(0, 400));
+  try {
+    if (typeof got === 'function') got = got();
+  } catch (wrong) {
+    return say('@no ' + says + ': ' + ((wrong && wrong.name) || 'Error') + ': ' + ((wrong && wrong.message) || wrong));
+  }
+  say(same(got, want) ? '@ok ' + says : '@no ' + says + '. It gave ' + shown(got) + ', and should give ' + shown(want));
+}
+`;
+const CHECKS: Readonly<Record<string, string>> = { py: PYTHON, js: JAVASCRIPT };
 /** The program with what looks at its answer after it: the lines of what was written keep their numbers. */
-export const joined = (code: string, { file, tests }: Pick<ProgramLab, 'file' | 'tests'>): string => (tests ? `${code.trimEnd()}\n\n${endingOf(file) === 'py' ? PYTHON : ''}\n${tests.trimEnd()}\n` : code);
+export const joined = (code: string, { file, tests }: Pick<ProgramLab, 'file' | 'tests'>): string => (tests ? `${code.trimEnd()}\n\n${CHECKS[endingOf(file)] ?? ''}\n${tests.trimEnd()}\n` : code);
 
 /** The last line that says why a program broke, without where it was: `IndexError: list index out of range`. */
 const why = (errors: string): string => errors.trim().split('\n').findLast((line) => /\S/.test(line) && !/^\s*[\^~|]/.test(line))?.trim().slice(0, 300) ?? '';

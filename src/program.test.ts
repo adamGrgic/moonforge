@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { runInNewContext } from 'node:vm';
 import { lessonOf } from './lessons.ts';
 import type { Came } from './program.ts';
 import { answerOf, endingFor, joined, languageNamed, linesOf, readOutput, stepsOf, stoodIn } from './program.ts';
@@ -52,6 +53,17 @@ test('what looks at an answer stands after it, so that its lines keep their numb
   assert.ok(whole.startsWith('a = 1\nb = 2\n\n'));
   assert.ok(whole.trimEnd().endsWith('check("a", a, 1)'));
   assert.equal(joined('a = 1', { file: 'x.py' }), 'a = 1');
+});
+
+test('the checks of a JavaScript lesson say which are right, what one gave where it is not, and why one broke', () => {
+  const said: string[] = [];
+  const tests = ["check('four', () => twice(2), 4);", "check('a list', () => [twice(1)], [3]);", "check('nearly', { sum: 0.1 + 0.2 }, { sum: 0.3 });", "check('breaks', () => missing());", "check('true', twice(1) === 2);", "check('other names', { a: 1 }, { b: 1 });"];
+  const whole = joined('const twice = (n) => n * 2;\n', { file: 'x.js', tests: tests.join('\n') });
+  assert.ok(whole.startsWith('const twice = (n) => n * 2;\n\n'));
+  runInNewContext(whole, { console: { log: (line: string) => said.push(line) } });
+  assert.deepEqual(said, ['@ok four', '@no a list. It gave [2], and should give [3]', '@ok nearly', '@no breaks: ReferenceError: missing is not defined', '@ok true', '@no other names. It gave {"a":1}, and should give {"b":1}']);
+  assert.deepEqual(readOutput(said.join('\n')).cases.map((one) => one.ok), [true, false, true, false, true, false]);
+  assert.equal(joined('int main() {}', { file: 'x.c', tests: 'more' }), 'int main() {}\n\n\nmore\n', 'a language with no checks of its own is joined as it was');
 });
 
 const store = (held = new Map<string, string>()) => ({ held, read: (key: string) => held.get(key) ?? null, write: (key: string, value: string) => void held.set(key, value), lasting: true });
