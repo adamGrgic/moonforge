@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { blocksOf, inShort } from './ask/helper.ts';
 import { Bench } from './bench.ts';
-import { actsOn, screenOf, seenIn, seenParts } from './seen.ts';
+import { actsOn, screenOf, seenIn, seenPages, seenParts } from './seen.ts';
 
 const bench = () => {
   const held = new Map<string, string>();
@@ -120,4 +120,12 @@ test('it goes to the next lesson and the one before, as Next lesson does, and sa
   assert.equal(on.lesson?.id, first);
   assert.match(String(act(on, 'go', { to: 'back' })), /There is no lesson before this one/);
   assert.match(String(act(on, 'go', { to: 'up' })), /to=next or to=back/);
+});
+
+test('the pages the agent sees are the lesson open and its file, each once, by the ids that go to them', () => {
+  const on = bench();
+  const pages = seenPages(on);
+  assert.ok(pages.length >= 1 && pages.some((one) => one.name === 'loop.s'), 'its file is among them');
+  assert.equal(new Set(pages.map((one) => one.id)).size, pages.length, 'none twice');
+  for (const one of pages) assert.ok(on.tree.get(one.id) || on.lesson?.id === one.id, `${one.name} goes to what the tree opens`);
 });

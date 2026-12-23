@@ -871,12 +871,25 @@ html {
   white-space: nowrap;
 }
 
-/* The name of what the agent sees, a link in the line's own words: underlined, with no ground, on the line's baseline. */
-.ask-sees .mg-control.mg-button.link {
-  display: inline;
-  height: auto;
-  font-size: inherit;
-  vertical-align: baseline;
+/* What the agent sees: a pill for each page, pressed to go to it; the pill's own look, with nothing of a button's round it. */
+.ask-seen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.ask-seen-page {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ask-seen-page:focus-visible {
+  outline: none;
+  box-shadow: var(--mg-focus-glow);
 }
 
 .ask-screen {

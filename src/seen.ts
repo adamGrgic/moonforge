@@ -109,6 +109,15 @@ export const seenParts = (bench: Bench, chosen: string): { name: string | null; 
   rest: [...(bench.code?.kind === 'assembly' && bench.program ? [`step ${bench.at} of ${bench.steps}`] : bench.code?.kind === 'recipe' ? [`step ${bench.kitchen.play.at} of ${bench.kitchen.done.length}`] : []), ...(chosen ? [`“${chosen.replace(/\s+/g, ' ').trim().slice(0, 24)}${chosen.trim().length > 24 ? '…' : ''}”`] : [])],
 });
 
+/** The pages the agent is shown now, by name and id, as the Ask panel lists them: the lesson open, then its file, each once. */
+export const seenPages = (bench: Bench): { name: string; id: string }[] => {
+  const pages: { name: string; id: string }[] = [];
+  const lesson = bench.lesson;
+  if (lesson) pages.push({ name: bench.tree.titleOf(lesson), id: lesson.id });
+  if (bench.code && !pages.some((one) => one.id === bench.code!.id)) pages.push({ name: bench.code.name, id: bench.code.id });
+  return pages;
+};
+
 export const seenIn = (bench: Bench, chosen: string): string => {
   const { name, rest } = seenParts(bench, chosen);
   return [name ?? 'nothing yet', ...rest].join(' · ');

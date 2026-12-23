@@ -4,7 +4,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { Presence } from '../../../moonglass/src/preact/presence.tsx';
-import { askSure, Composer, Doing, MessageList, Prose, useHeard } from '../../../moonglass/src/preact/index.ts';
+import { askSure, Composer, Doing, MessageList, Pill, Prose, useHeard } from '../../../moonglass/src/preact/index.ts';
 import type { Helper, Invitation, Made, Trouble } from './helper.ts';
 import { blocksOf, inShort, runnable } from './helper.ts';
 import type { Door } from './connecting.ts';
@@ -22,10 +22,10 @@ export interface ChatProps {
   helper: Helper;
   places: readonly Place[];
   onMade: (made: Made) => void;
-  /** What the agent sees, in a few words: the file or lesson it names, and the rest of the line. */
-  sees: () => { name: string | null; rest: string[] };
-  /** Takes the person to the file or lesson it names: its tab where it is open, else opened as the Projects tree opens it. */
-  onSees: () => void;
+  /** The pages the agent is shown now, by name and id. */
+  sees: () => { name: string; id: string }[];
+  /** Takes the person to one of them: its tab where it is open, else opened as the Projects tree opens it. */
+  onSees: (id: string) => void;
   /** Said where the page has no Mythwright behind it, and where nobody is signed in. */
   none: ComponentChildren;
   out: ComponentChildren;
@@ -118,22 +118,17 @@ export function Chat({ helper, places, onMade, sees, onSees, none, out }: ChatPr
   );
 }
 
-/** The line of what it sees: the name of the file or lesson as a link that goes to it, and the step beside it as it is. */
-function Sees({ how, title, sees, onSees }: { how: string; title: string; sees: { name: string | null; rest: string[] }; onSees: () => void }) {
+/** What it is shown: a pill for each page, which goes to that page. While it does not listen, that is said instead. */
+function Sees({ how, title, sees, onSees }: { how: string; title: string; sees: { name: string; id: string }[]; onSees: (id: string) => void }) {
   if (how === 'resting') return <span>{title} has answered, and is not listening just now</span>;
   if (how === 'kept' || how === 'silent' || how === 'stopped') return <span>{title} is not listening</span>;
-  const rest = sees.rest.map((one) => ` · ${one}`).join('');
   return (
-    <span>
-      {title} sees:{' '}
-      {sees.name ? (
-        <button type="button" class="mg-control mg-button link" title={`Go to ${sees.name}`} onClick={onSees}>
-          {sees.name}
+    <span class="ask-seen" aria-label={`What ${title} sees`}>
+      {sees.map((one) => (
+        <button key={one.id} type="button" class="ask-seen-page" title={`Go to ${one.name}`} onClick={() => onSees(one.id)}>
+          <Pill>{one.name}</Pill>
         </button>
-      ) : (
-        'nothing yet'
-      )}
-      {rest}
+      ))}
     </span>
   );
 }

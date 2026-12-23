@@ -64,7 +64,7 @@ import { answerOf, LANGUAGES, languageNamed } from './program.ts';
 import { ToolPacks } from './toolpacks.ts';
 import { Output, ProgramCode } from './programview.tsx';
 import { Picture } from './shader.ts';
-import { actsOn, screenOf, seenParts } from './seen.ts';
+import { actsOn, screenOf, seenPages } from './seen.ts';
 import { sharedHere } from './shared.ts';
 import { Artifacts } from './artifactsview.tsx';
 import { Graphics } from './graphicsview.tsx';
@@ -700,8 +700,8 @@ const app: Template = {
           { langs: ['rf', 'recipe', 'rocketfactory'], label: 'Put this in the recipe', put: put('recipe') },
           ...Object.entries(LANGUAGES).map(([ending, { id }]) => ({ langs: [id, ending, ...(ending === 'cpp' ? ['c++'] : [])], label: 'Put this in a program', put: put('program', ending) })),
         ]}
-        sees={() => seenParts(bench, chosen)}
-        onSees={() => bench.code && reveal(bench.code.id)}
+        sees={() => seenPages(bench)}
+        onSees={(id) => reveal(id)}
         onMade={(one) => {
           // It becomes part of the project as it is first opened, and is there from then on: pressed again, wherever it was put, it
           // is opened the same way, in the part it is in.
