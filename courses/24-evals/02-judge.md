@@ -1,0 +1,397 @@
+workspace: evals | Evaluating
+project: evals2 | 2 · A model as the judge
+
+# A list of what to look for
+"Why is the sky blue?" has no answer of one word, and a good one can be worded in a hundred ways.
+
+A second model reads the answer and grades it: the **judge**. Asked "is this good?", it says what it likes. Asked small questions, each with a yes or a no, it has less room to wander. That list of what to look for is a **rubric**. The grade is the share of its lines that got a yes.
+
+The judge here is a stand-in that reads three kinds of line: `says: word`, `never: word` and `at most: number` of words. The list has one line, and all three answers get the full grade of 1: the long one and the wrong one too.
+
+> **Try it.** Add two lines to `LIST`: that the answer says `scatter`, and that it has at most 30 words.
+
+```js start list.js
+// Three answers of a model to "Why is the sky blue?", from a table.
+const ANSWERS = [
+  'Sunlight holds every colour. The air scatters blue light the most, ' +
+    'so blue reaches your eye from all over the sky.',
+  'What a good question! People have asked it for a very long time. Light from the sun ' +
+    'looks white, but it is made of many colours. The air scatters some of them more than ' +
+    'others, and it scatters blue the most, which is why the sky we see is blue.',
+  'Great question! The sky is blue because it mirrors the sea. The sea is very large and ' +
+    'very blue, and its light goes up into the air, where we see it on any clear day.',
+];
+
+// A stand-in for a judge: it says yes or no to one line of the list, by rules.
+// A real judge is a model, and reads a line written in any words.
+function judge(answer, line) {
+  const [kind, what] = line.split(': ');
+  const text = answer.toLowerCase();
+  if (kind === 'says') return text.includes(what.toLowerCase());
+  if (kind === 'never') return !text.includes(what.toLowerCase());
+  if (kind === 'at most') return answer.split(' ').length <= parseInt(what, 10);
+  throw new Error(`The judge cannot read the line "${line}".`);
+}
+
+// What to look for, a line each.
+const LIST = ['says: light'];
+
+// The share of the list's lines that the judge says yes to.
+function grade(answer) {
+  let yes = 0;
+  for (const line of LIST) if (judge(answer, line)) yes += 1;
+  return yes / LIST.length;
+}
+
+const grades = [];
+const table = [];
+ANSWERS.forEach((answer, at) => {
+  grades.push(Number(grade(answer).toFixed(2)));
+  table.push(LIST.map((line) => (judge(answer, line) ? 1 : 0)));
+  console.log(`Answer ${at + 1}: ${grades[at]}. It begins "${answer.slice(0, 40)}"`);
+});
+console.log('In the grid: a row for each answer, a column for each line. 1 is a yes.');
+console.log('@grid yes', JSON.stringify(table));
+console.log('@bars grade', JSON.stringify(grades));
+```
+```js tests
+{
+  const shown = (one) => (typeof one === 'number' ? String(one) : JSON.stringify(one));
+  const check = (says, got, want = true) => {
+    let line = `@ok ${says}`;
+    try {
+      const gave = got();
+      if (shown(gave) !== shown(want)) line = `@no ${says}. It gave ${shown(gave)}, and should give ${shown(want)}`;
+    } catch (wrong) {
+      line = `@no ${says}: ${wrong.name}: ${wrong.message}`;
+    }
+    console.log(line.replace(/\n/g, ' ').slice(0, 400));
+  };
+  const hundredths = (answer) => Math.round(grade(answer) * 100);
+  const filled = (count) => `Light scatters ${'la '.repeat(count - 2).trim()}`;
+  check('the list has three lines', () => LIST.length, 3);
+  check('the first answer has every line', () => hundredths(ANSWERS[0]), 100);
+  check('the long one loses a line', () => hundredths(ANSWERS[1]), 67);
+  check('the wrong and long one loses two', () => hundredths(ANSWERS[2]), 33);
+  check('a short answer that says nothing of scattering loses a line', () => hundredths('Light bounces off the water.'), 67);
+  check('a short one that says both has every line, whatever else it says', () => hundredths('Light scatters over the sea.'), 100);
+  check('30 words are not too many', () => hundredths(filled(30)), 100);
+  check('31 words are', () => hundredths(filled(31)), 67);
+}
+```
+```done
+Three answers, three grades, and the grid says why each lost what it lost. A grade with its reasons can be argued with, and a bare "7 of 10" cannot.
+```
+```js answer
+const ANSWERS = [
+  'Sunlight holds every colour. The air scatters blue light the most, ' +
+    'so blue reaches your eye from all over the sky.',
+  'What a good question! People have asked it for a very long time. Light from the sun ' +
+    'looks white, but it is made of many colours. The air scatters some of them more than ' +
+    'others, and it scatters blue the most, which is why the sky we see is blue.',
+  'Great question! The sky is blue because it mirrors the sea. The sea is very large and ' +
+    'very blue, and its light goes up into the air, where we see it on any clear day.',
+];
+
+function judge(answer, line) {
+  const [kind, what] = line.split(': ');
+  const text = answer.toLowerCase();
+  if (kind === 'says') return text.includes(what.toLowerCase());
+  if (kind === 'never') return !text.includes(what.toLowerCase());
+  if (kind === 'at most') return answer.split(' ').length <= parseInt(what, 10);
+  throw new Error(`The judge cannot read the line "${line}".`);
+}
+
+const LIST = ['says: light', 'says: scatter', 'at most: 30'];
+
+function grade(answer) {
+  let yes = 0;
+  for (const line of LIST) if (judge(answer, line)) yes += 1;
+  return yes / LIST.length;
+}
+
+const grades = [];
+const table = [];
+ANSWERS.forEach((answer, at) => {
+  grades.push(Number(grade(answer).toFixed(2)));
+  table.push(LIST.map((line) => (judge(answer, line) ? 1 : 0)));
+  console.log(`Answer ${at + 1}: ${grades[at]}. It begins "${answer.slice(0, 40)}"`);
+});
+console.log('In the grid: a row for each answer, a column for each line. 1 is a yes.');
+console.log('@grid yes', JSON.stringify(table));
+console.log('@bars grade', JSON.stringify(grades));
+```
+
+# The judge has habits
+A judge can also be shown two answers and asked which is better. That is how two models, or two ways of asking one, are compared.
+
+But a judge is a model, and models have habits. Shown two answers that are as good as each other, many pick the **first**. Many take the **longer** one for the better one. The stand-in here has both habits.
+
+A habit of place can be caught. Ask twice, the second time with the two changed round. An answer that wins in both places has won. Where the judge only picks whatever stands first, or second, nobody has won: that is a tie.
+
+> **Try it.** Write `fair(a, b)`: it asks the judge both ways round, and gives `'a'`, `'b'` or `'tie'`.
+
+```js start habits.js
+// The question was "What is the capital of France?", and this is known to be right.
+const KNOWN = 'Paris';
+
+// A stand-in for a judge. It is shown two answers, and says which is better: 'first' or 'second'.
+// It gives 3 points for the known answer.
+// Its habits: 1 point for every 5 words, and 1 point for standing first.
+function judge(first, second) {
+  const points = (answer) => (answer.includes(KNOWN) ? 3 : 0) + answer.split(' ').length / 5;
+  return points(first) + 1 >= points(second) ? 'first' : 'second';
+}
+
+// Which of two answers is better: 'a', 'b' or 'tie'. As it begins: it asks once.
+function fair(a, b) {
+  return judge(a, b) === 'first' ? 'a' : 'b';
+}
+
+const PAIRS = [
+  ['It is Paris.', 'It is Lyon.'],
+  ['Lyon, I think.', 'Paris.'],
+  ['Paris is the capital.', 'The capital is Paris.'],
+  ['It is Paris, of course.', 'Of course, it is Paris.'],
+  ['Paris.', 'The capital of France is the old city of Paris, which stands on the river Seine.'],
+];
+
+const place = { first: 0, second: 0 };
+const won = { a: 0, b: 0, tie: 0 };
+for (const [a, b] of PAIRS) {
+  const [one, other] = [judge(a, b), judge(b, a)];
+  place[one] += 1;
+  place[other] += 1;
+  won[fair(a, b)] += 1;
+  console.log(`a: ${a}\nb: ${b}`);
+  console.log(`   With a first, the ${one} wins. With b first, the ${other} wins.`);
+  console.log(`   Fair: ${fair(a, b)}`);
+}
+console.log(`Of 10 times, the judge took the first ${place.first} times.`);
+console.log('@bars place', JSON.stringify([place.first, place.second]));
+console.log(`Fair: a won ${won.a}, b won ${won.b}, and ${won.tie} were a tie.`);
+console.log('@bars fair', JSON.stringify([won.a, won.b, won.tie]));
+```
+```js tests
+{
+  const shown = (one) => (typeof one === 'number' ? String(one) : JSON.stringify(one));
+  const check = (says, got, want = true) => {
+    let line = `@ok ${says}`;
+    try {
+      const gave = got();
+      if (shown(gave) !== shown(want)) line = `@no ${says}. It gave ${shown(gave)}, and should give ${shown(want)}`;
+    } catch (wrong) {
+      line = `@no ${says}: ${wrong.name}: ${wrong.message}`;
+    }
+    console.log(line.replace(/\n/g, ' ').slice(0, 400));
+  };
+  const its = judge;
+  // With another judge in its place for one question, and its own put back after.
+  const asked = (other, a, b) => {
+    judge = other;
+    try {
+      return fair(a, b);
+    } finally {
+      judge = its;
+    }
+  };
+  check('a right answer beats a wrong one', () => fair('It is Paris.', 'It is Lyon.'), 'a');
+  check('wherever it stands', () => fair('Lyon, I think.', 'Paris.'), 'b');
+  check('two that are as good as each other are a tie', () => fair('Paris is the capital.', 'The capital is Paris.'), 'tie');
+  check('a judge that always takes the first gives a tie', () => asked(() => 'first', 'x', 'y'), 'tie');
+  check('and so does one that always takes the second', () => asked(() => 'second', 'x', 'y'), 'tie');
+  const longer = (first, second) => (first.length >= second.length ? 'first' : 'second');
+  check('a judge with no habit of place has a winner: a', () => asked(longer, 'longer', 'short'), 'a');
+  check('or b', () => asked(longer, 'short', 'longer'), 'b');
+  const shorter = (first, second) => (first.length <= second.length ? 'first' : 'second');
+  check('it is the judge that says who won, whatever it likes: one that likes them short', () => asked(shorter, 'longer', 'short'), 'b');
+  const seen = [];
+  asked((first, second) => (seen.push(first + second), 'first'), 'x', 'y');
+  check('it asks both ways round', () => [...new Set(seen)].sort(), ['xy', 'yx']);
+}
+```
+```done
+Two ties, where it gave every pair a winner. Now read the last pair: both are right, and the longer one wins both ways round. Changing them round does not catch that habit.
+```
+```js answer
+const KNOWN = 'Paris';
+
+function judge(first, second) {
+  const points = (answer) => (answer.includes(KNOWN) ? 3 : 0) + answer.split(' ').length / 5;
+  return points(first) + 1 >= points(second) ? 'first' : 'second';
+}
+
+function fair(a, b) {
+  const [one, other] = [judge(a, b), judge(b, a)];
+  if (one === 'first' && other === 'second') return 'a';
+  if (one === 'second' && other === 'first') return 'b';
+  return 'tie';
+}
+
+const PAIRS = [
+  ['It is Paris.', 'It is Lyon.'],
+  ['Lyon, I think.', 'Paris.'],
+  ['Paris is the capital.', 'The capital is Paris.'],
+  ['It is Paris, of course.', 'Of course, it is Paris.'],
+  ['Paris.', 'The capital of France is the old city of Paris, which stands on the river Seine.'],
+];
+
+const place = { first: 0, second: 0 };
+const won = { a: 0, b: 0, tie: 0 };
+for (const [a, b] of PAIRS) {
+  const [one, other] = [judge(a, b), judge(b, a)];
+  place[one] += 1;
+  place[other] += 1;
+  won[fair(a, b)] += 1;
+  console.log(`a: ${a}\nb: ${b}`);
+  console.log(`   With a first, the ${one} wins. With b first, the ${other} wins.`);
+  console.log(`   Fair: ${fair(a, b)}`);
+}
+console.log(`Of 10 times, the judge took the first ${place.first} times.`);
+console.log('@bars place', JSON.stringify([place.first, place.second]));
+console.log(`Fair: a won ${won.a}, b won ${won.b}, and ${won.tie} were a tie.`);
+console.log('@bars fair', JSON.stringify([won.a, won.b, won.tie]));
+```
+
+# Check the judge against people
+A judge is a model too, so it is tested as one. Have **people** grade some answers by hand. Let the judge grade the same ones, and compare.
+
+The first number to look at is **agreement**: the share of answers that both called the same. It can fool you. Where most answers are good, a judge that says "good" to everything agrees most of the time.
+
+So ask what matters. Of the answers people called **bad**, how many did the judge catch? It is there to find those.
+
+The stand-in judge says "good" when an answer has the known fact in it, and also when it is long: its habit.
+
+> **Try it.** Write `caught(answers)`: of the answers people called bad, the share the judge called bad too.
+
+```js start people.js
+// Twelve answers of a model. People read each one, and called it good or bad.
+// `fact` says whether the known fact is in it, and `words` how long it is.
+const ANSWERS = [
+  { people: 'good', fact: true, words: 6 },
+  { people: 'good', fact: true, words: 9 },
+  { people: 'bad', fact: false, words: 31 },
+  { people: 'good', fact: true, words: 12 },
+  { people: 'good', fact: false, words: 7 },
+  { people: 'bad', fact: false, words: 8 },
+  { people: 'good', fact: true, words: 22 },
+  { people: 'bad', fact: false, words: 44 },
+  { people: 'good', fact: true, words: 4 },
+  { people: 'good', fact: true, words: 10 },
+  { people: 'bad', fact: false, words: 26 },
+  { people: 'good', fact: true, words: 5 },
+];
+
+// A stand-in for a judge. Its habit: it takes a long answer for a good one.
+function judge(answer) {
+  return answer.fact || answer.words >= 20 ? 'good' : 'bad';
+}
+
+// The share of answers that the judge and the people call the same.
+function agreement(answers) {
+  let same = 0;
+  for (const answer of answers) if (judge(answer) === answer.people) same += 1;
+  return same / answers.length;
+}
+
+// Of the answers people called bad, the share the judge called bad too.
+function caught(answers) {
+  return 1;
+}
+
+// How many answers people called one thing and the judge another.
+function count(people, judged) {
+  return ANSWERS.filter((one) => one.people === people && judge(one) === judged).length;
+}
+
+const inHundred = (share) => `${Math.round(share * 100)} in 100`;
+console.log('In the grid: the rows are what people said, good and then bad.');
+console.log('The columns are what the judge said, good and then bad.');
+console.log('@grid answers', JSON.stringify([
+  [count('good', 'good'), count('good', 'bad')],
+  [count('bad', 'good'), count('bad', 'bad')],
+]));
+console.log(`The judge agrees with people on ${inHundred(agreement(ANSWERS))}.`);
+const good = ANSWERS.filter((one) => one.people === 'good').length;
+console.log(`Saying "good" to everything would agree on ${inHundred(good / ANSWERS.length)}.`);
+console.log(`Of the bad answers, the judge caught ${inHundred(caught(ANSWERS))}.`);
+```
+```js tests
+{
+  const shown = (one) => (typeof one === 'number' ? String(one) : JSON.stringify(one));
+  const check = (says, got, want = true) => {
+    let line = `@ok ${says}`;
+    try {
+      const gave = got();
+      if (shown(gave) !== shown(want)) line = `@no ${says}. It gave ${shown(gave)}, and should give ${shown(want)}`;
+    } catch (wrong) {
+      line = `@no ${says}: ${wrong.name}: ${wrong.message}`;
+    }
+    console.log(line.replace(/\n/g, ' ').slice(0, 400));
+  };
+  const brief = (people) => ({ people, fact: false, words: 3 });
+  const lengthy = (people) => ({ people, fact: false, words: 50 });
+  check('of the four bad answers here it caught one', () => caught(ANSWERS), 0.25);
+  check('one of two', () => caught([brief('bad'), lengthy('bad')]), 0.5);
+  check('all of them', () => caught([brief('bad'), brief('bad'), brief('bad')]), 1);
+  check('none of them', () => caught([lengthy('bad'), lengthy('bad')]), 0);
+  check('the answers people called good do not count', () => caught([brief('good'), lengthy('good'), brief('bad')]), 1);
+  check('nor those the judge was wrong to call bad', () => caught([brief('good'), brief('good'), lengthy('bad'), brief('bad')]), 0.5);
+  check('it is the judge that is asked: a bad answer with the fact in it gets by', () => caught([{ people: 'bad', fact: true, words: 3 }, brief('bad')]), 0.5);
+}
+```
+```done
+It agrees with people two times in three, which sounds fair, and lets three bad answers in four go by. Those three are the long ones: the people found the judge's habit.
+```
+```js answer
+const ANSWERS = [
+  { people: 'good', fact: true, words: 6 },
+  { people: 'good', fact: true, words: 9 },
+  { people: 'bad', fact: false, words: 31 },
+  { people: 'good', fact: true, words: 12 },
+  { people: 'good', fact: false, words: 7 },
+  { people: 'bad', fact: false, words: 8 },
+  { people: 'good', fact: true, words: 22 },
+  { people: 'bad', fact: false, words: 44 },
+  { people: 'good', fact: true, words: 4 },
+  { people: 'good', fact: true, words: 10 },
+  { people: 'bad', fact: false, words: 26 },
+  { people: 'good', fact: true, words: 5 },
+];
+
+function judge(answer) {
+  return answer.fact || answer.words >= 20 ? 'good' : 'bad';
+}
+
+function agreement(answers) {
+  let same = 0;
+  for (const answer of answers) if (judge(answer) === answer.people) same += 1;
+  return same / answers.length;
+}
+
+function caught(answers) {
+  let [bad, found] = [0, 0];
+  for (const answer of answers) {
+    if (answer.people !== 'bad') continue;
+    bad += 1;
+    if (judge(answer) === 'bad') found += 1;
+  }
+  return found / bad;
+}
+
+function count(people, judged) {
+  return ANSWERS.filter((one) => one.people === people && judge(one) === judged).length;
+}
+
+const inHundred = (share) => `${Math.round(share * 100)} in 100`;
+console.log('In the grid: the rows are what people said, good and then bad.');
+console.log('The columns are what the judge said, good and then bad.');
+console.log('@grid answers', JSON.stringify([
+  [count('good', 'good'), count('good', 'bad')],
+  [count('bad', 'good'), count('bad', 'bad')],
+]));
+console.log(`The judge agrees with people on ${inHundred(agreement(ANSWERS))}.`);
+const good = ANSWERS.filter((one) => one.people === 'good').length;
+console.log(`Saying "good" to everything would agree on ${inHundred(good / ANSWERS.length)}.`);
+console.log(`Of the bad answers, the judge caught ${inHundred(caught(ANSWERS))}.`);
+```
