@@ -2,7 +2,7 @@
 
 import { useState } from 'preact/hooks';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
-import { CodeView, Dialog, DiffView, FigureTable, MarkdownEditor, Plot, Prose, TransportBar, useHeard } from '../../moonglass/src/preact/index.ts';
+import { CodeView, Dialog, DiffView, FigureTable, MarkdownEditor, Plot, Prose, tooltip, TransportBar, useHeard } from '../../moonglass/src/preact/index.ts';
 import type { Bench } from './bench.ts';
 import type { Code, Component } from './tree.ts';
 import type { Field } from './updates.ts';
@@ -117,7 +117,7 @@ export function Lesson({ app, bench, onOpen }: { app: MoonGlass; bench: Bench; o
         <button type="button" class="mg-control mg-button ghost" disabled={at === lessons.length - 1} onClick={() => app.run('lab.next')}>
           Next
         </button>
-        <button type="button" class="mg-control mg-button ghost" onClick={() => app.run('notebook.open')}>
+        <button type="button" class="mg-control mg-button ghost" {...tooltip('Opens this lesson as one page, its words and its code together, each piece run where it stands')} onClick={() => app.run('notebook.open')}>
           Notebook
         </button>
       </div>
