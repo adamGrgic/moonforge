@@ -22,8 +22,12 @@ function model(talk) {
 }
 
 const TOOLS = {
-  // '17 * 23' gives 391. It knows + and - too.
+  // '17 * 23' gives 391. It knows + - and *. For anything else it gives an error, as text.
   calculator(input) {
+    // A sum is a number, a sign and a number, with one space before the sign and one after.
+    if (!/^-?\d+(\.\d+)? [-+*] -?\d+(\.\d+)?$/.test(input)) {
+      return 'error: "' + input + '" is no sum it knows. It knows + - and *, as in 17 * 23';
+    }
     const [a, sign, b] = input.split(' ');
     if (sign === '*') return Number(a) * Number(b);
     if (sign === '+') return Number(a) + Number(b);
@@ -58,17 +62,6 @@ for (const one of run('What is 17 * 23?', model)) console.log(one.from + ': ' + 
 ```
 ```javascript tests
 {
-  const check = (says, got, want = true) => {
-    let line;
-    try {
-      const gave = got();
-      const same = JSON.stringify(gave) === JSON.stringify(want);
-      line = same ? '@ok ' + says : '@no ' + says + '. It gave ' + JSON.stringify(gave) + ', and should give ' + JSON.stringify(want);
-    } catch (wrong) {
-      line = '@no ' + says + ': ' + wrong.message;
-    }
-    console.log(line.replace(/\n/g, ' ').slice(0, 400));
-  };
   const asks = (call, input) => (talk) => (talk.length > 1 ? { say: 'It gave ' + talk.at(-1).text + '.' } : { call, input });
   const added = () => {
     TOOLS.shout = (input) => input.toUpperCase();
@@ -83,6 +76,11 @@ for (const one of run('What is 17 * 23?', model)) console.log(one.from + ': ' + 
   check('the tool is given what the model said, not always the same sum', () => run('And 2 + 2?', asks('calculator', '2 + 2')).at(-1).text, 'It gave 4.');
   check('whichever tool the model asks for is the one that runs', () => run('How long is banana?', asks('letters', 'banana')).at(-1).text, 'It gave 6.');
   check('also a tool that is put into TOOLS later', added, 'It gave HEY.');
+  check('the calculator still knows its three signs', () => [TOOLS.calculator('17 * 23'), TOOLS.calculator('17 + 23'), TOOLS.calculator('17 - 23')], [391, 40, -6]);
+  check('a sign it does not know gives an error that names it, and no wrong number', () => [String(TOOLS.calculator('17 / 23')).startsWith('error'), String(TOOLS.calculator('17 / 23')).includes('17 / 23')], [true, true]);
+  check('and so does all else that is not a number, a sign and a number', () => ['17*23', 'two + 2', '17 * 23 + 1', '17 * ', ' * 5', '17'].filter((sum) => !String(TOOLS.calculator(sum)).startsWith('error')), []);
+  check('a number may be less than nothing, or have a point in it', () => [TOOLS.calculator('-3 * 2'), TOOLS.calculator('3 * -2'), TOOLS.calculator('1.5 + 1.5'), TOOLS.calculator('0 * 5')], [-6, -6, 3, 0]);
+  check('that error goes back to the model as any result does', () => run('And 17 / 23?', asks('calculator', '17 / 23')).at(-1).text.startsWith('It gave error'));
 }
 ```
 ```done
@@ -97,6 +95,10 @@ function model(talk) {
 
 const TOOLS = {
   calculator(input) {
+    // A sum is a number, a sign and a number, with one space before the sign and one after.
+    if (!/^-?\d+(\.\d+)? [-+*] -?\d+(\.\d+)?$/.test(input)) {
+      return 'error: "' + input + '" is no sum it knows. It knows + - and *, as in 17 * 23';
+    }
     const [a, sign, b] = input.split(' ');
     if (sign === '*') return Number(a) * Number(b);
     if (sign === '+') return Number(a) + Number(b);
@@ -131,7 +133,7 @@ A model remembers nothing from one round to the next. Each round it is handed th
 
 This question takes two tools. `price` looks up what one thing costs. `calculator` multiplies. The stand-in counts the results in the talk. With none it asks for the price. With one it multiplies. With two it answers.
 
-The loop below runs each tool, and then throws the result away. So the model asks for the price again, every round, until the rounds run out.
+The loop below runs each tool, and then throws the result away. What will the model ask for in round two? Decide, then run.
 
 > **Try it.** After the tool has run, push its result onto `talk`, as `{ from: 'tool', text: String(result) }`.
 
@@ -150,11 +152,16 @@ const TOOLS = {
   price(input) {
     return PRICES[input];
   },
-  // '12 * 6' gives 72.
+  // '12 * 6' gives 72. It knows + - and *. For anything else it gives an error, as text.
   calculator(input) {
+    // A sum is a number, a sign and a number, with one space before the sign and one after.
+    if (!/^-?\d+(\.\d+)? [-+*] -?\d+(\.\d+)?$/.test(input)) {
+      return 'error: "' + input + '" is no sum it knows. It knows + - and *, as in 17 * 23';
+    }
     const [a, sign, b] = input.split(' ');
     if (sign === '*') return Number(a) * Number(b);
-    return Number(a) + Number(b);
+    if (sign === '+') return Number(a) + Number(b);
+    return Number(a) - Number(b);
   },
 };
 
@@ -179,17 +186,6 @@ for (const one of run('What do six pencils cost?', model)) console.log(one.from 
 ```
 ```javascript tests
 {
-  const check = (says, got, want = true) => {
-    let line;
-    try {
-      const gave = got();
-      const same = JSON.stringify(gave) === JSON.stringify(want);
-      line = same ? '@ok ' + says : '@no ' + says + '. It gave ' + JSON.stringify(gave) + ', and should give ' + JSON.stringify(want);
-    } catch (wrong) {
-      line = '@no ' + says + ': ' + wrong.message;
-    }
-    console.log(line.replace(/\n/g, ' ').slice(0, 400));
-  };
   const asks = (call, input) => (talk) => (talk.at(-1).from === 'tool' ? { say: 'It gave ' + talk.at(-1).text + '.' } : { call, input });
   const words = () => {
     TOOLS.colour = () => 'red';
@@ -204,6 +200,8 @@ for (const one of run('What do six pencils cost?', model)) console.log(one.from 
   check('each result is in the talk as text', () => run('What do six pencils cost?', model).filter((one) => one.from === 'tool').map((one) => one.text), ['12', '72']);
   check('it is the result of the tool that ran, whichever that was', () => run('And a pen?', asks('price', 'pen')).at(-1).text, 'It gave 30.');
   check('a result that is words goes back as well as a number', words, 'It gave red.');
+  check('a sign the calculator does not know gives an error, and no wrong number', () => [String(TOOLS.calculator('12 / 6')).startsWith('error'), TOOLS.calculator('12 - 6')], [true, 6]);
+  check('and that error goes back to the model too', () => run('And 12 / 6?', asks('calculator', '12 / 6')).at(-1).text.startsWith('It gave error'));
 }
 ```
 ```done
@@ -223,9 +221,14 @@ const TOOLS = {
     return PRICES[input];
   },
   calculator(input) {
+    // A sum is a number, a sign and a number, with one space before the sign and one after.
+    if (!/^-?\d+(\.\d+)? [-+*] -?\d+(\.\d+)?$/.test(input)) {
+      return 'error: "' + input + '" is no sum it knows. It knows + - and *, as in 17 * 23';
+    }
     const [a, sign, b] = input.split(' ');
     if (sign === '*') return Number(a) * Number(b);
-    return Number(a) + Number(b);
+    if (sign === '+') return Number(a) + Number(b);
+    return Number(a) - Number(b);
   },
 };
 
@@ -273,10 +276,16 @@ const TOOLS = {
   price(input) {
     return PRICES[input];
   },
+  // It knows + - and *. For anything else it gives an error, as text.
   calculator(input) {
+    // A sum is a number, a sign and a number, with one space before the sign and one after.
+    if (!/^-?\d+(\.\d+)? [-+*] -?\d+(\.\d+)?$/.test(input)) {
+      return 'error: "' + input + '" is no sum it knows. It knows + - and *, as in 17 * 23';
+    }
     const [a, sign, b] = input.split(' ');
     if (sign === '*') return Number(a) * Number(b);
-    return Number(a) + Number(b);
+    if (sign === '+') return Number(a) + Number(b);
+    return Number(a) - Number(b);
   },
 };
 
@@ -303,17 +312,6 @@ for (const question of ['Hello', 'What do a pencil and a pen cost?']) {
 ```
 ```javascript tests
 {
-  const check = (says, got, want = true) => {
-    let line;
-    try {
-      const gave = got();
-      const same = JSON.stringify(gave) === JSON.stringify(want);
-      line = same ? '@ok ' + says : '@no ' + says + '. It gave ' + JSON.stringify(gave) + ', and should give ' + JSON.stringify(want);
-    } catch (wrong) {
-      line = '@no ' + says + ': ' + wrong.message;
-    }
-    console.log(line.replace(/\n/g, ' ').slice(0, 400));
-  };
   const many = (talk) => (talk.length < 15 ? { call: 'calculator', input: talk.length + ' + 1' } : { say: 'Counted.' });
   check('a greeting takes one round: the model is asked once', () => run('Hello', model).filter((one) => one.from === 'model').length, 1);
   check('and what it said is in the talk', () => run('Hello', model).map((one) => one.text), ['Hello', 'Hello! Ask me what things cost.']);
@@ -321,6 +319,7 @@ for (const question of ['Hello', 'What do a pencil and a pen cost?']) {
   check('the answer to the prices is said once', () => run('What do a pencil and a pen cost?', model).length, 8);
   check('a question of seven tools runs all seven', () => run('Count', many).filter((one) => one.from === 'tool').length, 7);
   check('and its last line is what the model said', () => run('Count', many).at(-1), { from: 'model', text: 'Counted.' });
+  check('a sign the calculator does not know gives an error, and no wrong number', () => [String(TOOLS.calculator('12 / 30')).startsWith('error'), TOOLS.calculator('12 - 30')], [true, -18]);
 }
 ```
 ```done
@@ -342,9 +341,14 @@ const TOOLS = {
     return PRICES[input];
   },
   calculator(input) {
+    // A sum is a number, a sign and a number, with one space before the sign and one after.
+    if (!/^-?\d+(\.\d+)? [-+*] -?\d+(\.\d+)?$/.test(input)) {
+      return 'error: "' + input + '" is no sum it knows. It knows + - and *, as in 17 * 23';
+    }
     const [a, sign, b] = input.split(' ');
     if (sign === '*') return Number(a) * Number(b);
-    return Number(a) + Number(b);
+    if (sign === '+') return Number(a) + Number(b);
+    return Number(a) - Number(b);
   },
 };
 
@@ -364,6 +368,178 @@ function run(question, model) {
 }
 
 for (const question of ['Hello', 'What do a pencil and a pen cost?']) {
+  for (const one of run(question, model)) console.log(one.from + ': ' + one.text);
+  console.log('');
+}
+```
+
+# The whole loop
+You have mended the loop a line at a time. Now write it whole. Nothing is filled in.
+
+`run` begins the talk with `{ from: 'person', text: question }`. Then it asks the model, round after round.
+
+- Where the model says words, they go into the talk as `{ from: 'model', text }`, and the talk is returned.
+- Where it asks for a tool, the call goes in as a line from `model`, whose text names the tool and its input. The tool is run, and its result goes in as `{ from: 'tool', text }`, always as text.
+- After 12 rounds with no answer, it returns the talk as it is.
+
+> **Try it.** Write `run`, so that the shop's assistant answers all three questions.
+
+```javascript start whole.js
+const PRICES = { pencil: 12, pen: 30, ruler: 45 };
+const TOOLS = {
+  // 'pencil' gives 12, its price in cents.
+  price(input) {
+    return PRICES[input];
+  },
+  // '12 + 30' gives 42. It knows + - and *. For anything else it gives an error, as text.
+  calculator(input) {
+    // A sum is a number, a sign and a number, with one space before the sign and one after.
+    if (!/^-?\d+(\.\d+)? [-+*] -?\d+(\.\d+)?$/.test(input)) {
+      return 'error: "' + input + '" is no sum it knows. It knows + - and *, as in 17 * 23';
+    }
+    const [a, sign, b] = input.split(' ');
+    if (sign === '*') return Number(a) * Number(b);
+    if (sign === '+') return Number(a) + Number(b);
+    return Number(a) - Number(b);
+  },
+};
+
+// The stand-in greets, looks up one price, or looks up two and adds them.
+function model(talk) {
+  const question = talk[0].text;
+  const results = talk.filter((one) => one.from === 'tool').map((one) => one.text);
+  if (!question.includes('cost')) return { say: 'Hello! Ask me what things cost.' };
+  if (!question.includes(' and ')) {
+    if (results.length === 0) return { call: 'price', input: 'ruler' };
+    return { say: 'A ruler costs ' + results[0] + ' cents.' };
+  }
+  if (results.length === 0) return { call: 'price', input: 'pencil' };
+  if (results.length === 1) return { call: 'price', input: 'pen' };
+  if (results.length === 2) return { call: 'calculator', input: results[0] + ' + ' + results[1] };
+  return { say: 'Together they cost ' + results[2] + ' cents.' };
+}
+
+function run(question, model) {
+  return [];
+}
+
+for (const question of ['Hello', 'What does a ruler cost?', 'What do a pencil and a pen cost?']) {
+  for (const one of run(question, model)) console.log(one.from + ': ' + one.text);
+  console.log('');
+}
+```
+```javascript tests
+{
+  const asks = (call, input) => (talk) => (talk.at(-1).from === 'tool' ? { say: 'It gave ' + talk.at(-1).text + '.' } : { call, input });
+  // The same model, with how many times it was asked kept in its times.
+  const counting = (inner) => {
+    const counted = (talk) => {
+      counted.times += 1;
+      return inner(talk);
+    };
+    counted.times = 0;
+    return counted;
+  };
+  // How many times a model was asked over one question.
+  const times = (question, inner) => {
+    const counted = counting(inner);
+    run(question, counted);
+    return counted.times;
+  };
+  // A model that never answers. Asked 40 times, it gives in, so that a loop with no limit still ends.
+  const never = () => {
+    let asked = 0;
+    return () => ((asked += 1) > 40 ? { say: 'Nobody stopped me.' } : { call: 'price', input: 'pen' });
+  };
+  // How many times the tools ran over one question.
+  const runs = (question, inner) => {
+    const real = { ...TOOLS };
+    let ran = 0;
+    for (const name of Object.keys(real)) TOOLS[name] = (input) => ((ran += 1), real[name](input));
+    try {
+      run(question, inner);
+      return ran;
+    } finally {
+      Object.assign(TOOLS, real);
+    }
+  };
+  const added = () => {
+    TOOLS.shout = (input) => input.toUpperCase();
+    try {
+      return run('Louder?', asks('shout', 'hey')).at(-1).text;
+    } finally {
+      delete TOOLS.shout;
+    }
+  };
+  // The talk as it is printed: who each line is from, and its text.
+  const lines = (talk) => talk.map((one) => one.from + ': ' + one.text);
+  check('the talk begins with the question, and a greeting is answered in one round', () => lines(run('Hello', model)), ['person: Hello', 'model: Hello! Ask me what things cost.']);
+  check('one price: a call, its result, and the answer', () => run('What does a ruler cost?', model).map((one) => one.from), ['person', 'model', 'tool', 'model']);
+  check('the answer is made from the result', () => run('What does a ruler cost?', model).at(-1).text, 'A ruler costs 45 cents.');
+  check('the line of the call names the tool and its input', () => [run('What does a ruler cost?', model)[1].text.includes('price'), run('What does a ruler cost?', model)[1].text.includes('ruler')], [true, true]);
+  check('each result is in the talk as text', () => run('What do a pencil and a pen cost?', model).filter((one) => one.from === 'tool').map((one) => one.text), ['12', '30', '42']);
+  check('two prices and a sum, and then the answer ends it', () => lines(run('What do a pencil and a pen cost?', model)).at(-1), 'model: Together they cost 42 cents.');
+  check('the answer is said once', () => run('What do a pencil and a pen cost?', model).length, 8);
+  check('whichever tool the model asks for runs, also one put into TOOLS later', added, 'It gave HEY.');
+  check('an error of a tool goes back as any result does', () => run('And 12 / 30?', asks('calculator', '12 / 30')).at(-1).text.startsWith('It gave error'));
+  check('a result that is not there goes back as text too', () => run('And glue?', asks('price', 'glue')).at(-1).text, 'It gave undefined.');
+  check('the model is asked once a round: twice for one price', () => times('What does a ruler cost?', model), 2);
+  check('each call runs its tool once', () => [runs('What does a ruler cost?', model), runs('What do a pencil and a pen cost?', model)], [1, 3]);
+  check('a model that never answers is asked 12 times, and no more', () => times('Hm', never()), 12);
+  check('and each of its 12 calls is in the talk', () => run('Hm', never()).filter((one) => one.from === 'model').length, 12);
+  check('each question begins a talk of its own', () => [run('Hello', model).length, run('Hello', model).length], [2, 2]);
+}
+```
+```done
+That is an agent: a model, some tools, and these few lines of yours between them.
+```
+```javascript answer
+const PRICES = { pencil: 12, pen: 30, ruler: 45 };
+const TOOLS = {
+  price(input) {
+    return PRICES[input];
+  },
+  calculator(input) {
+    // A sum is a number, a sign and a number, with one space before the sign and one after.
+    if (!/^-?\d+(\.\d+)? [-+*] -?\d+(\.\d+)?$/.test(input)) {
+      return 'error: "' + input + '" is no sum it knows. It knows + - and *, as in 17 * 23';
+    }
+    const [a, sign, b] = input.split(' ');
+    if (sign === '*') return Number(a) * Number(b);
+    if (sign === '+') return Number(a) + Number(b);
+    return Number(a) - Number(b);
+  },
+};
+
+function model(talk) {
+  const question = talk[0].text;
+  const results = talk.filter((one) => one.from === 'tool').map((one) => one.text);
+  if (!question.includes('cost')) return { say: 'Hello! Ask me what things cost.' };
+  if (!question.includes(' and ')) {
+    if (results.length === 0) return { call: 'price', input: 'ruler' };
+    return { say: 'A ruler costs ' + results[0] + ' cents.' };
+  }
+  if (results.length === 0) return { call: 'price', input: 'pencil' };
+  if (results.length === 1) return { call: 'price', input: 'pen' };
+  if (results.length === 2) return { call: 'calculator', input: results[0] + ' + ' + results[1] };
+  return { say: 'Together they cost ' + results[2] + ' cents.' };
+}
+
+function run(question, model) {
+  const talk = [{ from: 'person', text: question }];
+  for (let round = 1; round <= 12; round += 1) {
+    const said = model(talk);
+    if (said.say) {
+      talk.push({ from: 'model', text: said.say });
+      return talk;
+    }
+    talk.push({ from: 'model', text: 'call ' + said.call + ' with ' + said.input });
+    talk.push({ from: 'tool', text: String(TOOLS[said.call](said.input)) });
+  }
+  return talk;
+}
+
+for (const question of ['Hello', 'What does a ruler cost?', 'What do a pencil and a pen cost?']) {
   for (const one of run(question, model)) console.log(one.from + ': ' + one.text);
   console.log('');
 }
