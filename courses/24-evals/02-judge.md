@@ -56,17 +56,6 @@ console.log('@bars grade', JSON.stringify(grades));
 ```
 ```js tests
 {
-  const shown = (one) => (typeof one === 'number' ? String(one) : JSON.stringify(one));
-  const check = (says, got, want = true) => {
-    let line = `@ok ${says}`;
-    try {
-      const gave = got();
-      if (shown(gave) !== shown(want)) line = `@no ${says}. It gave ${shown(gave)}, and should give ${shown(want)}`;
-    } catch (wrong) {
-      line = `@no ${says}: ${wrong.name}: ${wrong.message}`;
-    }
-    console.log(line.replace(/\n/g, ' ').slice(0, 400));
-  };
   const hundredths = (answer) => Math.round(grade(answer) * 100);
   const filled = (count) => `Light scatters ${'la '.repeat(count - 2).trim()}`;
   check('the list has three lines', () => LIST.length, 3);
@@ -74,13 +63,15 @@ console.log('@bars grade', JSON.stringify(grades));
   check('the long one loses a line', () => hundredths(ANSWERS[1]), 67);
   check('the wrong and long one loses two', () => hundredths(ANSWERS[2]), 33);
   check('a short answer that says nothing of scattering loses a line', () => hundredths('Light bounces off the water.'), 67);
+  check('it is scatter that is looked for, and no shorter piece of it: scans is not scatters', () => hundredths('Light scans the sky.'), 67);
+  check('light is still looked for', () => hundredths('The air scatters blue most.'), 67);
   check('a short one that says both has every line, whatever else it says', () => hundredths('Light scatters over the sea.'), 100);
   check('30 words are not too many', () => hundredths(filled(30)), 100);
   check('31 words are', () => hundredths(filled(31)), 67);
 }
 ```
 ```done
-Three answers, three grades, and the grid says why each lost what it lost. A grade with its reasons can be argued with, and a bare "7 of 10" cannot.
+Three answers, three grades, and the grid says why each lost what it lost. A grade with its reasons can be argued with, and a bare "7 of 10" cannot. This stand-in only looks for words, so "Light does not scatter." would pass too. A real judge reads the meaning, which is why one is used.
 ```
 ```js answer
 const ANSWERS = [
@@ -174,17 +165,6 @@ console.log('@bars fair', JSON.stringify([won.a, won.b, won.tie]));
 ```
 ```js tests
 {
-  const shown = (one) => (typeof one === 'number' ? String(one) : JSON.stringify(one));
-  const check = (says, got, want = true) => {
-    let line = `@ok ${says}`;
-    try {
-      const gave = got();
-      if (shown(gave) !== shown(want)) line = `@no ${says}. It gave ${shown(gave)}, and should give ${shown(want)}`;
-    } catch (wrong) {
-      line = `@no ${says}: ${wrong.name}: ${wrong.message}`;
-    }
-    console.log(line.replace(/\n/g, ' ').slice(0, 400));
-  };
   const its = judge;
   // With another judge in its place for one question, and its own put back after.
   const asked = (other, a, b) => {
@@ -262,9 +242,14 @@ So ask what matters. Of the answers people called **bad**, how many did the judg
 
 The stand-in judge says "good" when an answer has the known fact in it, and also when it is long: its habit.
 
+**Decide, then run.** What share of the bad ones does it catch? Put it in `GUESS` first.
+
 > **Try it.** Write `caught(answers)`: of the answers people called bad, the share the judge called bad too.
 
 ```js start people.js
+// Decide before you run: of the answers people called bad, the share that the judge caught.
+const GUESS = 0.67;
+
 // Twelve answers of a model. People read each one, and called it good or bad.
 // `fact` says whether the known fact is in it, and `words` how long it is.
 const ANSWERS = [
@@ -315,20 +300,10 @@ console.log(`The judge agrees with people on ${inHundred(agreement(ANSWERS))}.`)
 const good = ANSWERS.filter((one) => one.people === 'good').length;
 console.log(`Saying "good" to everything would agree on ${inHundred(good / ANSWERS.length)}.`);
 console.log(`Of the bad answers, the judge caught ${inHundred(caught(ANSWERS))}.`);
+console.log(`You said ${inHundred(GUESS)}.`);
 ```
 ```js tests
 {
-  const shown = (one) => (typeof one === 'number' ? String(one) : JSON.stringify(one));
-  const check = (says, got, want = true) => {
-    let line = `@ok ${says}`;
-    try {
-      const gave = got();
-      if (shown(gave) !== shown(want)) line = `@no ${says}. It gave ${shown(gave)}, and should give ${shown(want)}`;
-    } catch (wrong) {
-      line = `@no ${says}: ${wrong.name}: ${wrong.message}`;
-    }
-    console.log(line.replace(/\n/g, ' ').slice(0, 400));
-  };
   const brief = (people) => ({ people, fact: false, words: 3 });
   const lengthy = (people) => ({ people, fact: false, words: 50 });
   check('of the four bad answers here it caught one', () => caught(ANSWERS), 0.25);
@@ -341,9 +316,11 @@ console.log(`Of the bad answers, the judge caught ${inHundred(caught(ANSWERS))}.
 }
 ```
 ```done
-It agrees with people two times in three, which sounds fair, and lets three bad answers in four go by. Those three are the long ones: the people found the judge's habit.
+It agrees with people two times in three, and so would saying "good" to everything. It lets three bad answers in four go by, and those three are the long ones: the people found the judge's habit.
 ```
 ```js answer
+const GUESS = 0.25;
+
 const ANSWERS = [
   { people: 'good', fact: true, words: 6 },
   { people: 'good', fact: true, words: 9 },
@@ -394,4 +371,141 @@ console.log(`The judge agrees with people on ${inHundred(agreement(ANSWERS))}.`)
 const good = ANSWERS.filter((one) => one.people === 'good').length;
 console.log(`Saying "good" to everything would agree on ${inHundred(good / ANSWERS.length)}.`);
 console.log(`Of the bad answers, the judge caught ${inHundred(caught(ANSWERS))}.`);
+console.log(`You said ${inHundred(GUESS)}.`);
+```
+
+# Which list catches more
+Here too you are given an empty function and nothing more. What it needs, you have written in this part.
+
+People called each of twelve answers to "Why is the sky blue?" good or bad. The stand-in judge says yes or no to one line of a list, as in the first lab. It still has its habit: to an answer of 40 words or more it says yes, whatever word the line asks for.
+
+A list **catches** an answer when the judge says no to any of its lines. Three lists are tried, each a line longer than the one before.
+
+> **Try it.** Write `caught(list, answers)`: of the answers people called bad, the share that the list catches.
+
+```js start catches.js
+// Twelve answers of a model to "Why is the sky blue?". People called each good or bad.
+// `says` holds the words in it that matter, and `words` is how long it is.
+const ANSWERS = [
+  { people: 'good', says: ['light', 'scatter'], words: 21 },
+  { people: 'good', says: ['light', 'scatter'], words: 18 },
+  { people: 'bad', says: ['light'], words: 14 },
+  { people: 'good', says: ['light', 'scatter'], words: 25 },
+  { people: 'bad', says: ['sea'], words: 10 },
+  { people: 'good', says: ['light', 'scatter'], words: 12 },
+  { people: 'bad', says: ['light', 'sea'], words: 52 },
+  { people: 'good', says: ['light', 'scatter'], words: 30 },
+  { people: 'bad', says: [], words: 44 },
+  { people: 'good', says: ['light', 'scatter'], words: 9 },
+  { people: 'bad', says: ['light', 'scatter'], words: 28 },
+  { people: 'good', says: ['light', 'scatter'], words: 27 },
+];
+
+// A stand-in for a judge: it says yes or no to one line of a list.
+// Its habit: to an answer of 40 words or more it says yes, whatever word is asked for.
+function judge(answer, line) {
+  const [kind, what] = line.split(': ');
+  if (kind === 'says') return answer.says.includes(what) || answer.words >= 40;
+  if (kind === 'at most') return answer.words <= parseInt(what, 10);
+  throw new Error(`The judge cannot read the line "${line}".`);
+}
+
+const LISTS = [
+  ['says: light'],
+  ['says: light', 'says: scatter'],
+  ['says: light', 'says: scatter', 'at most: 30'],
+];
+
+function caught(list, answers) {
+}
+
+const shares = [];
+LISTS.forEach((list, at) => {
+  const share = caught(list, ANSWERS);
+  const says = share >= 0 ? `it catches ${share.toFixed(2)} of the bad answers` : 'no share yet';
+  console.log(`List ${at + 1}, of ${list.length}: ${says}.`);
+  if (share >= 0) shares.push(share);
+});
+if (shares.length) console.log('@bars caught', JSON.stringify(shares));
+```
+```js tests
+{
+  const its = judge;
+  // With another judge in its place for one question, and its own put back after.
+  const asked = (other, list, answers) => {
+    judge = other;
+    try {
+      return caught(list, answers);
+    } finally {
+      judge = its;
+    }
+  };
+  const one = (people, says, words) => ({ people, says, words });
+  check('one line catches one of the five bad answers', () => caught(LISTS[0], ANSWERS), 0.2);
+  check('two lines catch two', () => caught(LISTS[1], ANSWERS), 0.4);
+  check('three lines catch four', () => caught(LISTS[2], ANSWERS), 0.8);
+  check('a no to any line catches it, the last line too', () => caught(['says: light', 'at most: 5'], [one('bad', ['light'], 10)]), 1);
+  check('or the first', () => caught(['says: scatter', 'at most: 50'], [one('bad', ['light'], 10)]), 1);
+  check('a yes to every line lets it by', () => caught(['says: light', 'at most: 50'], [one('bad', ['light'], 10)]), 0);
+  check('the answers people called good do not count', () => caught(['says: light'], [one('good', [], 5), one('good', ['light'], 5), one('bad', [], 5)]), 1);
+  check('it is the share of the bad ones', () => caught(['says: light'], [one('bad', [], 5), one('bad', ['light'], 5), one('bad', ['light'], 5), one('good', [], 5)]), 1 / 3);
+  check('it is the judge that is asked: one that says yes to everything catches nothing', () => asked(() => true, LISTS[2], ANSWERS), 0);
+  check('and one that says no to everything catches all', () => asked(() => false, LISTS[0], ANSWERS), 1);
+  const seen = [];
+  asked((answer, line) => (seen.push(line), true), ['says: a', 'says: b', 'at most: 9'], [one('bad', [], 5)]);
+  check('it asks of every line of the list it was given', () => [...new Set(seen)].sort(), ['at most: 9', 'says: a', 'says: b']);
+}
+```
+```done
+One of five, then two, then four: a line of the list mended the judge's habit. One bad answer still gets by all three lists. It says the right words and means the wrong thing, and only a reader finds that.
+```
+```js answer
+const ANSWERS = [
+  { people: 'good', says: ['light', 'scatter'], words: 21 },
+  { people: 'good', says: ['light', 'scatter'], words: 18 },
+  { people: 'bad', says: ['light'], words: 14 },
+  { people: 'good', says: ['light', 'scatter'], words: 25 },
+  { people: 'bad', says: ['sea'], words: 10 },
+  { people: 'good', says: ['light', 'scatter'], words: 12 },
+  { people: 'bad', says: ['light', 'sea'], words: 52 },
+  { people: 'good', says: ['light', 'scatter'], words: 30 },
+  { people: 'bad', says: [], words: 44 },
+  { people: 'good', says: ['light', 'scatter'], words: 9 },
+  { people: 'bad', says: ['light', 'scatter'], words: 28 },
+  { people: 'good', says: ['light', 'scatter'], words: 27 },
+];
+
+function judge(answer, line) {
+  const [kind, what] = line.split(': ');
+  if (kind === 'says') return answer.says.includes(what) || answer.words >= 40;
+  if (kind === 'at most') return answer.words <= parseInt(what, 10);
+  throw new Error(`The judge cannot read the line "${line}".`);
+}
+
+const LISTS = [
+  ['says: light'],
+  ['says: light', 'says: scatter'],
+  ['says: light', 'says: scatter', 'at most: 30'],
+];
+
+function caught(list, answers) {
+  let [bad, found] = [0, 0];
+  for (const answer of answers) {
+    if (answer.people !== 'bad') continue;
+    bad += 1;
+    let every = true;
+    for (const line of list) if (!judge(answer, line)) every = false;
+    if (!every) found += 1;
+  }
+  return found / bad;
+}
+
+const shares = [];
+LISTS.forEach((list, at) => {
+  const share = caught(list, ANSWERS);
+  const says = share >= 0 ? `it catches ${share.toFixed(2)} of the bad answers` : 'no share yet';
+  console.log(`List ${at + 1}, of ${list.length}: ${says}.`);
+  if (share >= 0) shares.push(share);
+});
+if (shares.length) console.log('@bars caught', JSON.stringify(shares));
 ```

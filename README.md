@@ -30,7 +30,6 @@ A fresh install opens on one workspace, **Learning**, with these courses in it:
 - **Linear algebra**, from vectors to multiplying matrices in tiles.
 - **A history of mathematics**, from counting in sixties to the problems still open.
 - **CUDA**, from the first kernel to a model that learns on the card.
-- **Evaluating**: a test set, a model as the judge, and catching a change for the worse.
 
 Where a course needs a tool that is not installed, such as a CUDA compiler, a small stand-in runs its lessons on the processor. The
 output says which of the two ran it. Courses are Markdown files in [courses/](courses/), and `node scripts/courses.mjs check courses/*`

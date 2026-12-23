@@ -53,17 +53,6 @@ for (const at of broken(was, now)) {
 ```
 ```js tests
 {
-  const shown = (one) => (typeof one === 'number' ? String(one) : JSON.stringify(one));
-  const check = (says, got, want = true) => {
-    let line = `@ok ${says}`;
-    try {
-      const gave = got();
-      if (shown(gave) !== shown(want)) line = `@no ${says}. It gave ${shown(gave)}, and should give ${shown(want)}`;
-    } catch (wrong) {
-      line = `@no ${says}: ${wrong.name}: ${wrong.message}`;
-    }
-    console.log(line.replace(/\n/g, ' ').slice(0, 400));
-  };
   // The places as numbers and in their order, however they were gathered.
   const places = (was, now) => [...broken(was, now)].map(Number).sort((one, other) => one - other);
   check('the change broke the sky and the triangle', () => places(marks(BEFORE), marks(AFTER)), [3, 8]);
@@ -123,13 +112,18 @@ for (const at of broken(was, now)) {
 # Is the difference real?
 A change **won** 9 questions: they were wrong, and are right. It **lost** 3 that were right. Is it better, or was that luck?
 
-Suppose it made no difference at all. Then each of those 12 questions fell one way or the other like a **coin**: heads for won. So toss 12 coins, and see whether heads come up 9 times or more. That is one **round**. Play 10,000 rounds, and count how often they do. If luck alone does it often, the lead of 9 to 3 proves nothing. Many call a difference real when luck does it less than 1 time in 20, which is 0.05.
+Suppose it made no difference. Then each of those 12 questions fell one way or the other like a **coin**: heads for won. So toss 12 coins, and see whether heads come up 9 times or more. That is one **round**. Play 10,000 rounds, and count how often they do. If luck alone does it often, the lead proves nothing. Many call a difference real when luck does it less than 1 time in 20, which is 0.05.
 
-`chance()` begins from a **seed**, a number, so that every run tosses the same.
+`chance()` begins from a seed, as in part 1.
+
+**Decide, then run.** How often will luck give 9 to 3? Put it in `GUESS` first.
 
 > **Try it.** Write `luck(won, lost)`: of 10,000 rounds of `won + lost` tosses, the share with at least `won` heads.
 
 ```js start real.js
+// Decide before you run: how often luck alone gives a lead of 9 to 3, from 0 to 1.
+const GUESS = 0.01;
+
 // Chance from a seed: a number from 0 to 1, and the same ones on every run.
 let seed = 7;
 function chance() {
@@ -151,36 +145,46 @@ for (const times of [1, 2, 3, 4, 5, 6]) {
   const share = luck(won, lost);
   const says = share < 0.05 ? 'seldom enough to call the lead real' : 'too often to tell';
   console.log(`${won} to ${lost}: luck alone does it ${share.toFixed(3)} of the time, ${says}`);
+  if (won === 9) console.log(`   You said ${GUESS}.`);
   console.log(`@line luck/luck-alone ${won + lost} ${share}`);
   console.log(`@line luck/1-in-20 ${won + lost} 0.05`);
 }
 ```
 ```js tests
 {
-  const check = (says, got, low, high) => {
-    let line = `@ok ${says}`;
-    try {
-      const gave = got();
-      if (!(gave >= low && gave <= high)) line = `@no ${says}. It gave ${gave}, and should give ${low === high ? low : `from ${low} to ${high}`}`;
-    } catch (wrong) {
-      line = `@no ${says}: ${wrong.name}: ${wrong.message}`;
-    }
-    console.log(line.replace(/\n/g, ' ').slice(0, 400));
-  };
+  // True where a number is from low to high, and the number itself where it is not.
+  const within = (one, low, high) => (one >= low && one <= high ? true : one);
   const from = (won, lost) => ((seed = 7), luck(won, lost));
-  check('9 to 3: about 7 times in 100', () => from(9, 3), 0.058, 0.088);
-  check('15 to 5: about 2 times in 100', () => from(15, 5), 0.012, 0.03);
-  check('5 to 5: more than half of the time', () => from(5, 5), 0.59, 0.66);
-  check('2 to 0: two heads of two, a time in four', () => from(2, 0), 0.22, 0.28);
-  check('10 to 0: hardly ever', () => from(10, 0), 0, 0.005);
-  check('0 to 10: always, since no heads are needed', () => from(0, 10), 1, 1);
-  check('every toss is of chance(), so the same seed gives the same: how far two runs are apart', () => Math.abs(from(6, 2) - from(6, 2)), 0, 0);
+  check('9 to 3: about 7 times in 100, from 0.058 to 0.088', () => within(from(9, 3), 0.058, 0.088));
+  check('15 to 5: about 2 times in 100, from 0.012 to 0.03', () => within(from(15, 5), 0.012, 0.03));
+  check('5 to 5: more than half of the time, from 0.59 to 0.66', () => within(from(5, 5), 0.59, 0.66));
+  check('2 to 0: two heads of two, a time in four, from 0.22 to 0.28', () => within(from(2, 0), 0.22, 0.28));
+  check('10 to 0: hardly ever, from 0 to 0.005', () => within(from(10, 0), 0, 0.005));
+  check('0 to 10: always, since no heads are needed', () => from(0, 10), 1);
+  check('every toss is of chance(), so the same seed gives the same: how far two runs are apart', () => Math.abs(from(6, 2) - from(6, 2)), 0);
+  // With a chance that is told what to give and counts its tosses, and its own put back after.
+  const its = chance;
+  let tosses = 0;
+  const told = (give, won, lost) => {
+    tosses = 0;
+    chance = () => ((tosses += 1), give);
+    try {
+      return luck(won, lost);
+    } finally {
+      chance = its;
+    }
+  };
+  check('where every toss is heads, 3 to 1 comes every time', () => told(0.1, 3, 1), 1);
+  check('where none is, it never comes', () => told(0.9, 3, 1), 0);
+  check('luck(9, 3) plays 10,000 rounds of 12 tosses: the tosses it makes', () => (told(0.1, 9, 3), tosses), 120000);
 }
 ```
 ```done
 Three to one on 4 questions proves nothing, and on 16 luck does it less than 1 time in 20. The same lead means more the more questions it is counted on.
 ```
 ```js answer
+const GUESS = 0.07;
+
 let seed = 7;
 function chance() {
   seed = (seed * 1664525 + 1013904223) % 4294967296;
@@ -204,6 +208,7 @@ for (const times of [1, 2, 3, 4, 5, 6]) {
   const share = luck(won, lost);
   const says = share < 0.05 ? 'seldom enough to call the lead real' : 'too often to tell';
   console.log(`${won} to ${lost}: luck alone does it ${share.toFixed(3)} of the time, ${says}`);
+  if (won === 9) console.log(`   You said ${GUESS}.`);
   console.log(`@line luck/luck-alone ${won + lost} ${share}`);
   console.log(`@line luck/1-in-20 ${won + lost} 0.05`);
 }
@@ -258,24 +263,14 @@ console.log('@bars score', JSON.stringify(scores), refused.join(' '));
 ```
 ```js tests
 {
-  const shown = (one) => (typeof one === 'number' ? String(one) : JSON.stringify(one));
-  const check = (says, got, want = true) => {
-    let line = `@ok ${says}`;
-    try {
-      const gave = got();
-      if (shown(gave) !== shown(want)) line = `@no ${says}. It gave ${shown(gave)}, and should give ${shown(want)}`;
-    } catch (wrong) {
-      line = `@no ${says}: ${wrong.name}: ${wrong.message}`;
-    }
-    console.log(line.replace(/\n/g, ' ').slice(0, 400));
-  };
-  const all = (one) => Array(12).fill(one);
+  const all = (one, count = 12) => Array(count).fill(one);
   const but = (list, ...places) => list.map((one, at) => (places.includes(at) ? 1 - one : one));
   check('a shorter prompt may go out', () => gate(WAS, CHANGES[0].now), true);
   check('two examples may not: the score rose, and a question of MUST broke', () => gate(WAS, CHANGES[1].now), false);
   check('a cheaper model may not: the score fell', () => gate(WAS, CHANGES[2].now), false);
   check('the same score may go out', () => gate(WAS, but(WAS, 4, 5)), true);
   check('one question fewer may not', () => gate(all(1), but(all(1), 11)), false);
+  check('on a list of any length: the last of 13 questions fell', () => gate(all(1, 13), but(all(1, 13), 12)), false);
   check('each question of MUST is looked at, the last too', () => gate(but(all(1), 3, 4), but(all(1), 7)), false);
   check('one of MUST that was wrong before has to be right after', () => gate(but(all(1), 0, 5), but(all(1), 0)), false);
   check('a wrong answer outside MUST does not close it', () => gate(but(all(1), 3, 4), but(all(1), 5)), true);
@@ -322,6 +317,155 @@ CHANGES.forEach(({ name, now }, at) => {
   scores.push(sum(now));
   if (!open) refused.push(at + 1);
   console.log(`${name}: ${sum(now)} of 12. The gate says ${open ? 'yes' : 'no'}.`);
+});
+console.log('The bars: before, and after each change. Those the gate refused are marked.');
+console.log('@bars score', JSON.stringify(scores), refused.join(' '));
+```
+
+# Yes, no or cannot tell
+The last lab begins with an empty function and nothing more. What it needs, you have written in this part.
+
+A gate that refuses every fall of one question refuses chance. So this one has three answers:
+
+- `'no'` where a question of `MUST` is wrong after the change.
+- Else count what the change won and what it lost. `'yes'` where luck alone gives a lead of won over lost less than 1 time in 20.
+- `'no'` where luck alone gives a lead of lost over won less than 1 time in 20.
+- Else `'cannot tell'`: it takes more questions.
+
+Luck is counted as before: of 10,000 rounds of coins from `chance()`, the share with a lead as large.
+
+> **Try it.** Write `verdict(was, now)`.
+
+```js start verdict.js
+// Chance from a seed: a number from 0 to 1, and the same ones on every run.
+let seed = 7;
+function chance() {
+  seed = (seed * 1664525 + 1013904223) % 4294967296;
+  return seed / 4294967296;
+}
+
+// The marks of a stand-in model on twenty questions, from a table: 1 is right, 0 is wrong.
+const WAS = [1, 1, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0];
+
+// Its marks after each of four changes.
+const CHANGES = [
+  { name: 'Two examples', now: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 0] },
+  { name: 'A shorter prompt', now: [1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0] },
+  { name: 'A politer prompt', now: [1, 1, 1, 1, 0, 1, 0, 1, 1, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0] },
+  { name: 'A cheaper model', now: [1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 1, 0] },
+];
+
+// The places, counted from 0, of the questions that have to be right.
+const MUST = [0, 1, 7];
+
+function verdict(was, now) {
+}
+
+const sum = (list) => list.reduce((total, one) => total + one, 0);
+const scores = [sum(WAS)];
+const refused = [];
+console.log(`Before: ${sum(WAS)} of 20.`);
+CHANGES.forEach(({ name, now }, at) => {
+  const says = verdict(WAS, now);
+  scores.push(sum(now));
+  if (says === 'no') refused.push(at + 1);
+  console.log(`${name}: ${sum(now)} of 20. The gate says: ${says ?? 'nothing yet'}.`);
+});
+console.log('The bars: before, and after each change. Those the gate refused are marked.');
+console.log('@bars score', JSON.stringify(scores), refused.join(' '));
+```
+```js tests
+{
+  const all = (one, count = 20) => Array(count).fill(one);
+  const but = (list, ...places) => list.map((one, at) => (places.includes(at) ? 1 - one : one));
+  // A change that won these many questions and lost these many, of 40, with none of MUST among them.
+  const lead = (won, lost) => {
+    const was = [...all(1, 8), ...all(0, won), ...all(1, lost), ...all(1, 32 - won - lost)];
+    return ((seed = 7), verdict(was, but(was, ...was.map((one, at) => at).filter((at) => at >= 8 && at < 8 + won + lost))));
+  };
+  const from = (was, now) => ((seed = 7), verdict(was, now));
+  check('two examples won 6 and lost none', () => from(WAS, CHANGES[0].now), 'yes');
+  check('a shorter prompt won 7 and lost 1, and the one is of MUST', () => from(WAS, CHANGES[1].now), 'no');
+  check('a politer prompt won 3 and lost 2', () => from(WAS, CHANGES[2].now), 'cannot tell');
+  check('a cheaper model lost 6 and won none', () => from(WAS, CHANGES[3].now), 'no');
+  check('5 to 0 is a lead that luck seldom gives', () => lead(5, 0), 'yes');
+  check('4 to 0 is not yet', () => lead(4, 0), 'cannot tell');
+  check('12 to 4', () => lead(12, 4), 'yes');
+  check('9 to 3', () => lead(9, 3), 'cannot tell');
+  check('5 to 5', () => lead(5, 5), 'cannot tell');
+  check('0 to 5', () => lead(0, 5), 'no');
+  check('0 to 4', () => lead(0, 4), 'cannot tell');
+  check('4 to 12', () => lead(4, 12), 'no');
+  check('3 to 9', () => lead(3, 9), 'cannot tell');
+  check('nothing changed', () => from(all(1), all(1)), 'cannot tell');
+  check('only what changed is tossed for: 5 to 0 among 60 questions', () => from([...all(1, 55), ...all(0, 5)], all(1, 60)), 'yes');
+  check('one of MUST that broke, though 19 others were won', () => from(but(all(0), 7), but(all(1), 7)), 'no');
+  check('one of MUST that was wrong before and is wrong after, the last of them too', () => from(all(0), but(all(1), 7)), 'no');
+  check('one of MUST that the change put right does not close it', () => from(all(0), all(1)), 'yes');
+  // With one more place in MUST for one question, and taken out again after.
+  const withNine = () => {
+    MUST.push(9);
+    try {
+      return from(all(0), but(all(1), 9));
+    } finally {
+      MUST.pop();
+    }
+  };
+  check('the places are read from MUST: with 9 added to it, a wrong answer there is a no', withNine, 'no');
+}
+```
+```done
+A whole gate from an empty page. It let one change out and refused two. Of the politer prompt it could not tell: 3 to 2 on twenty questions is no news, and the honest answer to it is more questions.
+```
+```js answer
+let seed = 7;
+function chance() {
+  seed = (seed * 1664525 + 1013904223) % 4294967296;
+  return seed / 4294967296;
+}
+
+const WAS = [1, 1, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0];
+
+const CHANGES = [
+  { name: 'Two examples', now: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 0] },
+  { name: 'A shorter prompt', now: [1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0] },
+  { name: 'A politer prompt', now: [1, 1, 1, 1, 0, 1, 0, 1, 1, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0] },
+  { name: 'A cheaper model', now: [1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 1, 0] },
+];
+
+const MUST = [0, 1, 7];
+
+function luck(won, lost) {
+  let often = 0;
+  for (let round = 0; round < 10000; round += 1) {
+    let heads = 0;
+    for (let toss = 0; toss < won + lost; toss += 1) if (chance() < 0.5) heads += 1;
+    if (heads >= won) often += 1;
+  }
+  return often / 10000;
+}
+
+function verdict(was, now) {
+  for (const at of MUST) if (now[at] !== 1) return 'no';
+  let [won, lost] = [0, 0];
+  for (let at = 0; at < was.length; at += 1) {
+    if (was[at] === 0 && now[at] === 1) won += 1;
+    if (was[at] === 1 && now[at] === 0) lost += 1;
+  }
+  if (luck(won, lost) < 0.05) return 'yes';
+  if (luck(lost, won) < 0.05) return 'no';
+  return 'cannot tell';
+}
+
+const sum = (list) => list.reduce((total, one) => total + one, 0);
+const scores = [sum(WAS)];
+const refused = [];
+console.log(`Before: ${sum(WAS)} of 20.`);
+CHANGES.forEach(({ name, now }, at) => {
+  const says = verdict(WAS, now);
+  scores.push(sum(now));
+  if (says === 'no') refused.push(at + 1);
+  console.log(`${name}: ${sum(now)} of 20. The gate says: ${says ?? 'nothing yet'}.`);
 });
 console.log('The bars: before, and after each change. Those the gate refused are marked.');
 console.log('@bars score', JSON.stringify(scores), refused.join(' '));

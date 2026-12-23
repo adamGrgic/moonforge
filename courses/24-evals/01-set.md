@@ -10,7 +10,7 @@ Here the model is a stand-in: it answers from a table, and some answers are wron
 
 `same(said, known)` decides whether an answer is right. It wants them letter for letter, so `four` is wrong where `4` is known, and so are `Paris.` and `Blue`. The score is lower than the model deserves.
 
-> **Try it.** Change `same` so that a number in letters is its figure (`four` is `4`), capitals do not matter, and neither does a full stop at the end.
+> **Try it.** Change `same` so that a number of `NUMBERS` is its figure (`four` is `4`), capitals do not matter, and neither does a full stop at the end.
 
 ```js start known.js
 // The test set: twelve questions, each with the answer known to be right.
@@ -56,22 +56,12 @@ console.log('@bars score', JSON.stringify([strict, yours]));
 ```
 ```js tests
 {
-  const shown = (one) => (typeof one === 'number' ? String(one) : JSON.stringify(one));
-  const check = (says, got, want = true) => {
-    let line = `@ok ${says}`;
-    try {
-      const gave = got();
-      if (shown(gave) !== shown(want)) line = `@no ${says}. It gave ${shown(gave)}, and should give ${shown(want)}`;
-    } catch (wrong) {
-      line = `@no ${says}: ${wrong.name}: ${wrong.message}`;
-    }
-    console.log(line.replace(/\n/g, ' ').slice(0, 400));
-  };
   check('four is 4', () => same('four', '4'));
   check('a full stop at the end does not matter', () => same('Paris.', 'Paris'));
   check('capitals do not matter, in what was said or in what is known', () => same('Blue', 'blue') && same('earth', 'Earth'));
   check('all three at once: Three. is 3', () => same('Three.', '3'));
-  check('every number of NUMBERS: Seven. is 7, and 6 is six', () => same('Seven.', '7') && same('6', 'six'));
+  check('every number of NUMBERS is its figure: those that are not', () => Object.keys(NUMBERS).filter((word) => !same(word, NUMBERS[word])), []);
+  check('whichever of the two is in letters: 6 is six, and Seven. is 7', () => same('6', 'six') && same('Seven.', '7'));
   check('six is still not 8', () => same('six', '8'), false);
   check('March is still not January', () => same('March', 'January'), false);
   check('a part is not the whole: 14 is not 4, and nice is not ice', () => same('14', '4') || same('nice', 'ice'), false);
@@ -135,9 +125,14 @@ One way out is to compare **words**. Cut both into words, and ask how many of th
 
 `words(text)` cuts a text into its words, in small letters, without commas and full stops.
 
+**Decide, then run.** What will `Paris is wrong.` get where `Paris` is known? Put it in `GUESS` first.
+
 > **Try it.** Write `credit(said, known)`: the share of the known answer's words that are among the words said.
 
 ```js start credit.js
+// Decide before you run: the credit of "Paris is wrong." where "Paris" is known.
+const GUESS = 0;
+
 // The test set: twelve questions, each with the answer known to be right.
 const TEST_SET = [
   { ask: 'What is the capital of France?', known: 'Paris' },
@@ -191,22 +186,12 @@ TEST_SET.forEach(({ ask, known }, at) => {
 });
 console.log(`The score: ${sum.toFixed(2)} of 12.`);
 console.log('@bars credit', JSON.stringify(all));
+const fooled = credit('Paris is wrong.', 'Paris').toFixed(2);
+console.log(`"Paris is wrong." where "Paris" is known gets ${fooled}. You said ${GUESS}.`);
 ```
 ```js tests
 {
-  const shown = (one) => (typeof one === 'number' ? String(one) : JSON.stringify(one));
-  const check = (says, got, want = true) => {
-    let line = `@ok ${says}`;
-    try {
-      const gave = got();
-      const near = typeof gave === 'number' && typeof want === 'number' && Math.abs(gave - want) < 1e-9;
-      if (!near && shown(gave) !== shown(want)) line = `@no ${says}. It gave ${shown(gave)}, and should give ${shown(want)}`;
-    } catch (wrong) {
-      line = `@no ${says}: ${wrong.name}: ${wrong.message}`;
-    }
-    console.log(line.replace(/\n/g, ' ').slice(0, 400));
-  };
-  check('a sentence with the known word in it is right', () => credit('The capital of France is Paris.', 'Paris'), 1);
+  check('a sentence with the known word in it has the full credit', () => credit('The capital of France is Paris.', 'Paris'), 1);
   check('one of two words is a half', () => credit('It was written by Shakespeare.', 'William Shakespeare'), 0.5);
   check('one of three is a third', () => credit('Leonardo painted it.', 'Leonardo da Vinci'), 1 / 3);
   check('none of them is 0', () => credit('The Atlantic is the largest ocean.', 'Pacific'), 0);
@@ -216,13 +201,16 @@ console.log('@bars credit', JSON.stringify(all));
   check('it is the share of the known words, however many were said', () => credit('red green blue white', 'red black'), 0.5);
   check('a known word said three times is found once', () => credit('Paris, Paris, Paris.', 'Paris'), 1);
   check('and does not stand for another: red red is half of red white', () => credit('red red', 'red white'), 0.5);
-  check('the score of the test set', () => Math.round(TEST_SET.reduce((sum, { known }, at) => sum + credit(TABLE[at], known), 0) * 100), 933);
+  check('it counts words and cannot read: Paris is wrong. has the full credit too', () => credit('Paris is wrong.', 'Paris'), 1);
+  check('the score of the test set, in hundredths', () => Math.round(TEST_SET.reduce((sum, { known }, at) => sum + credit(TABLE[at], known), 0) * 100), 933);
 }
 ```
 ```done
-Now read answers 7 and 12. One names four cities, the other says "not", and both have a full mark. Counting words cannot tell. That takes a reader, and part 2 has one.
+"Paris is wrong." has the full credit. So have answers 7 and 12: one names four cities, and the other says "not". Counting words cannot read, so never let such a score alone decide what goes out to people. That takes a reader, and part 2 has one.
 ```
 ```js answer
+const GUESS = 1;
+
 const TEST_SET = [
   { ask: 'What is the capital of France?', known: 'Paris' },
   { ask: 'Who wrote Romeo and Juliet?', known: 'William Shakespeare' },
@@ -275,6 +263,8 @@ TEST_SET.forEach(({ ask, known }, at) => {
 });
 console.log(`The score: ${sum.toFixed(2)} of 12.`);
 console.log('@bars credit', JSON.stringify(all));
+const fooled = credit('Paris is wrong.', 'Paris').toFixed(2);
+console.log(`"Paris is wrong." where "Paris" is known gets ${fooled}. You said ${GUESS}.`);
 ```
 
 # How many questions are enough
@@ -282,11 +272,16 @@ A model that is right 7 times in 10 will not get 7 of every 10 questions. On one
 
 The more questions, the less the score swings. To see how much, the stand-in here is right 7 times in 10. Whether it is right each time comes from a **seed**: a number the program begins from, so that every run gives the same. `score(n)` asks it `n` questions and gives the share it got right.
 
-Suppose you made 200 test sets of `n` questions each. How far apart would the worst score and the best be?
+Suppose you made 200 test sets of `n` questions each.
+
+**Decide, then run.** With 10 questions, how far apart will the worst score and the best be? Put it in `GUESS` first.
 
 > **Try it.** Write `swing(n)`: the lowest and the highest of 200 scores, as `[lowest, highest]`.
 
 ```js start enough.js
+// Decide before you run: how far apart the worst and the best score of 10 questions will be.
+const GUESS = 0.1;
+
 // Chance from a seed: a number from 0 to 1, and the same ones on every run.
 let seed = 7;
 function chance() {
@@ -316,42 +311,44 @@ for (const n of [10, 40, 160, 640]) {
   console.log(`${n} questions: from ${lowest.toFixed(2)} to ${highest.toFixed(2)}`);
   console.log(`@line score/lowest ${n} ${lowest}`);
   console.log(`@line score/highest ${n} ${highest}`);
+  if (n === 10) console.log(`   ${(highest - lowest).toFixed(2)} apart. You said ${GUESS}.`);
 }
 ```
 ```js tests
 {
-  const check = (says, got, low, high) => {
-    let line = `@ok ${says}`;
-    try {
-      const gave = got();
-      if (!(gave >= low && gave <= high)) line = `@no ${says}. It gave ${gave}, and should give ${low === high ? low : `from ${low} to ${high}`}`;
-    } catch (wrong) {
-      line = `@no ${says}: ${wrong.name}: ${wrong.message}`;
-    }
-    console.log(line.replace(/\n/g, ' ').slice(0, 400));
-  };
+  // True where a number is from low to high, and the number itself where it is not.
+  const within = (one, low, high) => (one >= low && one <= high ? true : one);
   const from = (n) => ((seed = 7), swing(n));
-  check('with 10 questions the worst score is far down', () => from(10)[0], 0.1, 0.5);
-  check('and the best is far up', () => from(10)[1], 0.9, 1);
-  check('with 640 the worst is near 0.7', () => from(640)[0], 0.62, 0.69);
-  check('and so is the best', () => from(640)[1], 0.71, 0.78);
-  check('four times the questions, about half the swing', () => (from(160)[1] - from(160)[0]) / (from(40)[1] - from(40)[0]), 0.3, 0.75);
-  // Every question asked is counted, with a chance that counts in the place of its own.
+  check('with 10 questions the worst score is far down, from 0.1 to 0.5', () => within(from(10)[0], 0.1, 0.5));
+  check('and the best is far up, from 0.9 to 1', () => within(from(10)[1], 0.9, 1));
+  check('with 640 the worst is near 0.7, from 0.62 to 0.69', () => within(from(640)[0], 0.62, 0.69));
+  check('and so is the best, from 0.71 to 0.78', () => within(from(640)[1], 0.71, 0.78));
+  check('four times the questions, about half the swing: from 0.3 to 0.75 of it', () => within((from(160)[1] - from(160)[0]) / (from(40)[1] - from(40)[0]), 0.3, 0.75));
+  // With a chance that is told what to give, for one swing(5): every question asked is counted, and its own is put back after.
   const its = chance;
   let asked = 0;
-  chance = () => ((asked += 1), its());
-  try {
-    swing(5);
-  } finally {
-    chance = its;
-  }
-  check('swing(5) makes 200 test sets of 5 questions with score(5), which asks 1000 questions', () => asked, 1000, 1000);
+  const told = (give) => {
+    asked = 0;
+    chance = () => give(Math.floor(asked++ / 5));
+    try {
+      return swing(5);
+    } finally {
+      chance = its;
+    }
+  };
+  check('the worst may be the last test set of the 200', () => told((set) => (set === 199 ? 0.9 : 0.5)), [0, 1]);
+  check('and so may the best', () => told((set) => (set === 199 ? 0.5 : 0.9)), [0, 1]);
+  check('or either may be the first', () => [told((set) => (set === 0 ? 0.9 : 0.5)), told((set) => (set === 0 ? 0.5 : 0.9))], [[0, 1], [0, 1]]);
+  check('where every score is the same, the worst and the best are that score', () => [told(() => 0.5), told(() => 0.9)], [[1, 1], [0, 0]]);
+  check('swing(5) makes 200 test sets of 5 questions with score(5): the questions it asks', () => (told(() => 0.5), asked), 1000);
 }
 ```
 ```done
 Four times the questions, about half the swing. With 40 questions a difference of ten in a hundred may be nothing but chance.
 ```
 ```js answer
+const GUESS = 0.7;
+
 let seed = 7;
 function chance() {
   seed = (seed * 1664525 + 1013904223) % 4294967296;
@@ -381,5 +378,140 @@ for (const n of [10, 40, 160, 640]) {
   console.log(`${n} questions: from ${lowest.toFixed(2)} to ${highest.toFixed(2)}`);
   console.log(`@line score/lowest ${n} ${lowest}`);
   console.log(`@line score/highest ${n} ${highest}`);
+  if (n === 10) console.log(`   ${(highest - lowest).toFixed(2)} apart. You said ${GUESS}.`);
+}
+```
+
+# From questions to a score
+This lab gives you an empty `score` and nothing more. What it needs, you have written in this part.
+
+`question(i)` gives question number `i`: its words in `ask`, and in `known` the number that is right. `model(ask)` is the stand-in. It is right 7 times in 10, and it says its number as it likes: `7`, `seven`, `Seven.` or `It is seven.` To help, `LETTERS[7]` is `seven`.
+
+An answer is right when the known number is among its words, as a figure or in letters. A part of a word does not count: `seventeen` is not `seven`, and `17` is not `7`.
+
+> **Try it.** Write `score(n)`: the share of the questions 0 to `n - 1` that the model answers rightly.
+
+```js start whole.js
+// Chance from a seed: a number from 0 to 1, and the same ones on every run.
+let seed = 8;
+function chance() {
+  seed = (seed * 1664525 + 1013904223) % 4294967296;
+  return seed / 4294967296;
+}
+
+// The numbers in letters: LETTERS[7] is 'seven'.
+const LETTERS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine',
+  'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen',
+  'eighteen', 'nineteen'];
+
+// Question number i, and the answer known to be right, a number.
+function question(i) {
+  const [a, b] = [i % 10, (i * 7 + 3) % 10];
+  return { ask: `What is ${a} + ${b}?`, known: a + b };
+}
+
+// A stand-in for a model. It is right 7 times in 10, and says its number as it likes.
+function model(ask) {
+  const [a, b] = ask.match(/\d+/g).map(Number);
+  const number = chance() < 0.7 ? a + b : a + b + 1;
+  const word = LETTERS[number];
+  const ways = [`${number}`, word, `${word[0].toUpperCase()}${word.slice(1)}.`, `It is ${word}.`];
+  return ways[Math.floor(chance() * ways.length)];
+}
+
+function score(n) {
+}
+
+for (let i = 0; i < 4; i += 1) {
+  const { ask, known } = question(i);
+  console.log(`${ask} It says "${model(ask)}", and ${known} is known.`);
+}
+for (const n of [10, 40, 160, 640]) {
+  const share = score(n);
+  console.log(`${n} questions: ${share >= 0 ? share.toFixed(2) : 'no score yet'}`);
+  if (share >= 0) console.log(`@line score/score ${n} ${share}`);
+}
+```
+```js tests
+{
+  const its = model;
+  const known = (ask) => {
+    const [a, b] = ask.match(/\d+/g).map(Number);
+    return a + b;
+  };
+  // The score of some questions with another model in its place, and its own put back after.
+  const given = (other, n = 20) => {
+    model = other;
+    try {
+      return score(n);
+    } finally {
+      model = its;
+    }
+  };
+  // True where a number is from low to high, and the number itself where it is not.
+  const within = (one, low, high) => (one >= low && one <= high ? true : one);
+  check('a figure is right', () => given((ask) => `${known(ask)}`), 1);
+  check('so is the number in letters', () => given((ask) => LETTERS[known(ask)]), 1);
+  check('in capitals and with a full stop', () => given((ask) => `${LETTERS[known(ask)].toUpperCase()}.`), 1);
+  check('in a sentence', () => given((ask) => `I think it is ${LETTERS[known(ask)]}, is it not?`), 1);
+  check('a figure in a sentence', () => given((ask) => `It is ${known(ask)}.`), 1);
+  check('another number is wrong', () => given((ask) => `${known(ask) + 1}`), 0);
+  check('no number is wrong', () => given(() => 'I do not know.'), 0);
+  check('a part of a figure does not count: 17 is not 7', () => given((ask) => `1${known(ask)}`), 0);
+  check('nor a part of a word: seventeen is not seven', () => given((ask) => (known(ask) < 10 ? LETTERS[known(ask) + 10] : 'none')), 0);
+  let turn = 0;
+  check('it is the share: every other one right is a half', () => given((ask) => `${known(ask) + (turn++ % 2)}`), 0.5);
+  check('of the n it was asked for: one right in four is a quarter of 8', () => given((ask) => `${known(ask) + (turn++ % 4 ? 1 : 0)}`, 8), 0.25);
+  const asked = [];
+  given((ask) => (asked.push(ask), '0'), 5);
+  check('it asks the questions 0 to n - 1, each once', () => asked, [0, 1, 2, 3, 4].map((i) => question(i).ask));
+  check('with its own model, 640 questions come near 0.7: from 0.66 to 0.74', () => ((seed = 8), within(score(640), 0.66, 0.74)));
+}
+```
+```done
+A scorer from an empty page: questions with known answers, a comparison that forgives how a thing is said, and a share. Read the line it drew: 0.4 on 10 questions, 0.8 on 40, and near 0.7 only as the questions grow.
+```
+```js answer
+let seed = 8;
+function chance() {
+  seed = (seed * 1664525 + 1013904223) % 4294967296;
+  return seed / 4294967296;
+}
+
+const LETTERS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine',
+  'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen',
+  'eighteen', 'nineteen'];
+
+function question(i) {
+  const [a, b] = [i % 10, (i * 7 + 3) % 10];
+  return { ask: `What is ${a} + ${b}?`, known: a + b };
+}
+
+function model(ask) {
+  const [a, b] = ask.match(/\d+/g).map(Number);
+  const number = chance() < 0.7 ? a + b : a + b + 1;
+  const word = LETTERS[number];
+  const ways = [`${number}`, word, `${word[0].toUpperCase()}${word.slice(1)}.`, `It is ${word}.`];
+  return ways[Math.floor(chance() * ways.length)];
+}
+
+function score(n) {
+  let right = 0;
+  for (let i = 0; i < n; i += 1) {
+    const { ask, known } = question(i);
+    const said = model(ask).toLowerCase().split(/[^a-z0-9]+/);
+    if (said.includes(`${known}`) || said.includes(LETTERS[known])) right += 1;
+  }
+  return right / n;
+}
+
+for (let i = 0; i < 4; i += 1) {
+  const { ask, known } = question(i);
+  console.log(`${ask} It says "${model(ask)}", and ${known} is known.`);
+}
+for (const n of [10, 40, 160, 640]) {
+  const share = score(n);
+  console.log(`${n} questions: ${share >= 0 ? share.toFixed(2) : 'no score yet'}`);
+  if (share >= 0) console.log(`@line score/score ${n} ${share}`);
 }
 ```
