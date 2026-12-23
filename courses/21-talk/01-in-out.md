@@ -9,6 +9,8 @@ A program is read from the top. What stands after `//` is a note for you, which 
 
 The six words of its sentence are all as long as each other. Which will it call the longest? Decide, then run.
 
+**In practice.** Code is read far more often than written. Notes tell whoever reads it next why a line is there.
+
 > **Try it.** Change `longest` so that, of words of the same length, it gives the last one: one mark more is enough.
 
 ```js start reading.js

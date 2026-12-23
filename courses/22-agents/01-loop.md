@@ -271,6 +271,8 @@ So it does not count rounds. It watches for a sign that the model is done. The l
 
 The sign is that the model asks for **no tool**. In these labs, a reply with no call is the answer.
 
+**In practice.** Real agents stop the same way: a reply that calls no tool is the answer. Many also keep a limit on rounds.
+
 > **Try it.** Change `run` so that it stops when the model asks for no tool, whatever it says.
 
 ```javascript start stop.js
