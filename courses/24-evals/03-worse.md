@@ -112,11 +112,11 @@ for (const at of broken(was, now)) {
 # Is the difference real?
 A change **won** 9 questions: they were wrong, and are right. It **lost** 3 that were right. Is it better, or was that luck?
 
-Suppose it made no difference. Then each of those 12 questions fell one way or the other like a **coin**: heads for won. So toss 12 coins, and see whether heads come up 9 times or more. That is one **round**. Play 10,000 rounds, and count how often they do. If luck alone does it often, the lead proves nothing. Many call a difference real when luck does it less than 1 time in 20, which is 0.05.
+Suppose it made no difference. Then each of those 12 questions fell one way or the other like a **coin**: heads for won. Toss 12 coins, and see whether heads come up 9 times or more: one **round**. Play 10,000 rounds, and count how often they do. If luck does it often, the lead proves nothing. Many call a difference real when luck does it less than 1 time in 20, which is 0.05.
 
-`chance()` begins from a seed, as in part 1.
+`headsIn(n)` counts the heads in `n` tosses, from the seed of part 1.
 
-**Decide, then run.** How often will luck give 9 to 3? Put it in `GUESS` first.
+**Decide, then run.** How often will luck give 9 to 3? Put it in `GUESS`.
 
 > **Try it.** Write `luck(won, lost)`: of 10,000 rounds of `won + lost` tosses, the share with at least `won` heads.
 
@@ -134,7 +134,15 @@ function chance() {
 // A coin: heads half of the time.
 const heads = () => chance() < 0.5;
 
+// How many of n tosses of the coin are heads.
+function headsIn(n) {
+  let count = 0;
+  for (let toss = 0; toss < n; toss += 1) if (heads()) count += 1;
+  return count;
+}
+
 // Of 10,000 rounds of won + lost tosses, the share with at least `won` heads.
+// As it begins: it plays no round.
 function luck(won, lost) {
   return 1;
 }
@@ -143,7 +151,7 @@ function luck(won, lost) {
 for (const times of [1, 2, 3, 4, 5, 6]) {
   const [won, lost] = [3 * times, times];
   const share = luck(won, lost);
-  const says = share < 0.05 ? 'seldom enough to call the lead real' : 'too often to tell';
+  const says = share < 0.05 ? 'less than 1 time in 20' : 'too often to tell';
   console.log(`${won} to ${lost}: luck alone does it ${share.toFixed(3)} of the time, ${says}`);
   if (won === 9) console.log(`   You said ${GUESS}.`);
   console.log(`@line luck/luck-alone ${won + lost} ${share}`);
@@ -180,7 +188,7 @@ for (const times of [1, 2, 3, 4, 5, 6]) {
 }
 ```
 ```done
-Three to one on 4 questions proves nothing, and on 16 luck does it less than 1 time in 20. The same lead means more the more questions it is counted on.
+Three to one on 4 questions proves nothing, and on 16 luck does it less than 1 time in 20. The same lead means more the more questions it is counted on. Read the number rightly: it is how often luck alone gives such a lead. It is not the chance that the change is no better. And 1 time in 20 is not never. Try twenty changes that do nothing, and more often than not one of them passes. A prompt changed until these questions pass has learned these questions. So keep some questions aside, and look at them once.
 ```
 ```js answer
 const GUESS = 0.07;
@@ -193,12 +201,16 @@ function chance() {
 
 const heads = () => chance() < 0.5;
 
+function headsIn(n) {
+  let count = 0;
+  for (let toss = 0; toss < n; toss += 1) if (heads()) count += 1;
+  return count;
+}
+
 function luck(won, lost) {
   let often = 0;
   for (let round = 0; round < 10000; round += 1) {
-    let count = 0;
-    for (let toss = 0; toss < won + lost; toss += 1) if (heads()) count += 1;
-    if (count >= won) often += 1;
+    if (headsIn(won + lost) >= won) often += 1;
   }
   return often / 10000;
 }
@@ -206,7 +218,7 @@ function luck(won, lost) {
 for (const times of [1, 2, 3, 4, 5, 6]) {
   const [won, lost] = [3 * times, times];
   const share = luck(won, lost);
-  const says = share < 0.05 ? 'seldom enough to call the lead real' : 'too often to tell';
+  const says = share < 0.05 ? 'less than 1 time in 20' : 'too often to tell';
   console.log(`${won} to ${lost}: luck alone does it ${share.toFixed(3)} of the time, ${says}`);
   if (won === 9) console.log(`   You said ${GUESS}.`);
   console.log(`@line luck/luck-alone ${won + lost} ${share}`);
@@ -323,7 +335,7 @@ console.log('@bars score', JSON.stringify(scores), refused.join(' '));
 ```
 
 # Yes, no or cannot tell
-The last lab begins with an empty function and nothing more. What it needs, you have written in this part.
+The last lab begins with an empty `verdict`. What it needs, you have written in this part. Only `luck(won, lost)` is given, as you made it in the lab before.
 
 A gate that refuses every fall of one question refuses chance. So this one has three answers:
 
@@ -332,16 +344,34 @@ A gate that refuses every fall of one question refuses chance. So this one has t
 - `'no'` where luck alone gives a lead of lost over won less than 1 time in 20.
 - Else `'cannot tell'`: it takes more questions.
 
-Luck is counted as before: of 10,000 rounds of coins from `chance()`, the share with a lead as large.
+Each call of `luck` begins from the same seed, so the same marks always get the same verdict.
 
 > **Try it.** Write `verdict(was, now)`.
 
 ```js start verdict.js
-// Chance from a seed: a number from 0 to 1, and the same ones on every run.
+// Chance from a seed: a number from 0 to 1.
 let seed = 7;
 function chance() {
   seed = (seed * 1664525 + 1013904223) % 4294967296;
   return seed / 4294967296;
+}
+
+// How many of n tosses of a coin are heads.
+function headsIn(n) {
+  let count = 0;
+  for (let toss = 0; toss < n; toss += 1) if (chance() < 0.5) count += 1;
+  return count;
+}
+
+// How often luck alone gives a lead of won to lost: of 10,000 rounds of won + lost tosses,
+// the share with at least `won` heads. Every call begins from the same seed.
+function luck(won, lost) {
+  seed = 7;
+  let often = 0;
+  for (let round = 0; round < 10000; round += 1) {
+    if (headsIn(won + lost) >= won) often += 1;
+  }
+  return often / 10000;
 }
 
 // The marks of a stand-in model on twenty questions, from a table: 1 is right, 0 is wrong.
@@ -381,9 +411,9 @@ console.log('@bars score', JSON.stringify(scores), refused.join(' '));
   // A change that won these many questions and lost these many, of 40, with none of MUST among them.
   const lead = (won, lost) => {
     const was = [...all(1, 8), ...all(0, won), ...all(1, lost), ...all(1, 32 - won - lost)];
-    return ((seed = 7), verdict(was, but(was, ...was.map((one, at) => at).filter((at) => at >= 8 && at < 8 + won + lost))));
+    return verdict(was, but(was, ...was.map((one, at) => at).filter((at) => at >= 8 && at < 8 + won + lost)));
   };
-  const from = (was, now) => ((seed = 7), verdict(was, now));
+  const from = (was, now) => verdict(was, now);
   check('two examples won 6 and lost none', () => from(WAS, CHANGES[0].now), 'yes');
   check('a shorter prompt won 7 and lost 1, and the one is of MUST', () => from(WAS, CHANGES[1].now), 'no');
   check('a politer prompt won 3 and lost 2', () => from(WAS, CHANGES[2].now), 'cannot tell');
@@ -412,16 +442,39 @@ console.log('@bars score', JSON.stringify(scores), refused.join(' '));
     }
   };
   check('the places are read from MUST: with 9 added to it, a wrong answer there is a no', withNine, 'no');
+  check('13 to 5, where the chance is hard by the line', () => lead(13, 5), 'yes');
+  check('the same marks get the same verdict every time: 13 to 5, eight times over', () => [...new Set(Array.from({ length: 8 }, () => lead(13, 5)))], ['yes']);
+  check('and so the other way round: 5 to 13, eight times over', () => [...new Set(Array.from({ length: 8 }, () => lead(5, 13)))], ['no']);
+  // Every toss made for one verdict is counted, with a chance that counts in the place of its own.
+  const its = chance;
+  let tosses = 0;
+  const rounds = (won, lost) => {
+    tosses = 0;
+    chance = () => ((tosses += 1), its());
+    try {
+      lead(won, lost);
+    } finally {
+      chance = its;
+    }
+    return Number.isInteger(tosses / 50000) && tosses > 0 ? true : tosses;
+  };
+  check('luck is asked as it is given, 10,000 rounds of 5 tosses each time: the tosses made for 5 to 0 are 50,000, or twice that', () => rounds(5, 0));
 }
 ```
 ```done
-A whole gate from an empty page. It let one change out and refused two. Of the politer prompt it could not tell: 3 to 2 on twenty questions is no news, and the honest answer to it is more questions.
+A whole gate from an empty page. It let one change out and refused two. Of the politer prompt it could not tell: 3 to 2 on twenty questions is no news, and the honest answer to it is more questions. Three things to know of this gate. Its line is drawn for each way apart, 1 time in 20 for a yes and 1 time in 20 for a no, so of changes that do nothing about 1 in 10 still get a verdict. Its rounds only come near the chance. For 13 to 5 they say 0.048 from this seed and 0.051 from another, on either side of the line, which is why every call begins from the same seed. And that chance can be worked out exactly, with no coin at all: for 13 to 5 it is 12,616 in 262,144. A real gate does that.
 ```
 ```js answer
 let seed = 7;
 function chance() {
   seed = (seed * 1664525 + 1013904223) % 4294967296;
   return seed / 4294967296;
+}
+
+function headsIn(n) {
+  let count = 0;
+  for (let toss = 0; toss < n; toss += 1) if (chance() < 0.5) count += 1;
+  return count;
 }
 
 const WAS = [1, 1, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0];
@@ -436,11 +489,10 @@ const CHANGES = [
 const MUST = [0, 1, 7];
 
 function luck(won, lost) {
+  seed = 7;
   let often = 0;
   for (let round = 0; round < 10000; round += 1) {
-    let heads = 0;
-    for (let toss = 0; toss < won + lost; toss += 1) if (chance() < 0.5) heads += 1;
-    if (heads >= won) often += 1;
+    if (headsIn(won + lost) >= won) often += 1;
   }
   return often / 10000;
 }
