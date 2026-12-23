@@ -16,22 +16,48 @@ It had another name and id from 2026-12-21 to 2026-12-22: what was made under th
 
 ## What it comes with
 
-A fresh install opens on one workspace, **Learning**, with these courses in it:
+A fresh install opens on one workspace, **Learning**. Its courses are laid out here as paths, in the order to take them. Each lesson
+is a lab, and you need to have written small programs before: the labs are in Python, and the newest in JavaScript.
 
-- **Assembly**: a simulated processor, stepped forward and back one instruction at a time.
-- **GPUs**: what a graphics card is, thinking in parallel, and computing on your own card in the browser.
-- **Data structures and algorithms**, from what things cost to dynamic programming.
-- **System design**: numbers first, from one machine to many, where the data lives, failures and whole designs.
-- **Machine learning**: learning from examples, trees and crowds, and learning without a teacher.
-- **Neural networks**: a neuron, how it learns, seeing, and memory.
-- **Language models**: what comes next, inside a transformer, and running one fast.
-- **Reinforcement learning**: learning by trying.
-- **LLVM**: the language in the middle of a compiler, and what a compiler does with it.
-- **Linear algebra**, from vectors to multiplying matrices in tiles.
-- **CUDA**, from the first kernel to a model that learns on the card.
+**Start here: using a model**
+
+1. **Talking to a model**: tokens, the window it reads through, temperature, system prompts, streaming and cost.
+2. **Evaluating**: test sets, scoring answers, a model as the judge and its habits, and catching a change for the worse.
+3. **Retrieval**: text as numbers, nearness, chunks and ranking, by hand on small vectors.
+4. **Tools and agents**: the loop, designing a tool, and why agents go wrong.
+5. **Prompt injection and failure modes**: made-up answers, orders hidden in documents and tools, and keeping things in.
+6. **Making models fast and cheap**: smaller numbers, the key-value cache, batching, and teaching against telling.
+
+**Inside a model**
+
+1. **Machine learning**: learning from examples, trees and crowds, and learning without a teacher.
+2. **Probability for ML**: drawing by chance, scores into chances, surprise, and the loss. After the first part of Machine learning.
+3. **Neural networks**: a neuron, how it learns, seeing, and memory.
+4. **Backpropagation from scratch**: a tiny engine of gradients, and a neuron trained with it. After the first part of Neural networks.
+5. **Language models**: what comes next, inside a transformer, and running one fast.
+6. **Tokenizers**: a small byte-pair encoder, and why models stumble on spelling and arithmetic.
+
+Beside them: **Linear algebra**, from vectors to multiplying matrices in tiles, whose first part comes before Language models, and
+**Reinforcement learning**: learning by trying.
+
+**Underneath: the machine**
+
+1. **Data structures and algorithms**, from what things cost to dynamic programming.
+2. **System design**: numbers first, from one machine to many, where the data lives, failures and whole designs.
+3. **Assembly**: a simulated processor, stepped forward and back one instruction at a time.
+4. **GPUs**: what a graphics card is, thinking in parallel, and computing on your own card in the browser.
+5. **CUDA**, from the first kernel to a model that learns on the card.
+6. **LLVM**: the language in the middle of a compiler, and what a compiler does with it.
+
+**Begun, and not whole yet.** Nine courses on the ground under all of this have an outline and their first lessons: Probability and
+statistics, Calculus and optimisation, Information theory, Numbers on a machine, Computer architecture and memory, Parallel patterns,
+Writing fast kernels, Training at scale, and Serving models.
 
 Beside Learning, **A history of mathematics** comes in a workspace of its own: from counting in sixties to the problems still open
 ([decision 0022](docs/decisions/0022-the-history-of-mathematics-is-a-workspace-of-its-own.md)).
+
+The newest courses were written by agents and read by a council of reviewing agents, which sent each back with what was wrong before
+it went in. A lesson still counts as done only once somebody who is learning has read it.
 
 Where a course needs a tool that is not installed, such as a CUDA compiler, a small stand-in runs its lessons on the processor. The
 output says which of the two ran it. Courses are Markdown files in [courses/](courses/), and `node scripts/courses.mjs check courses/*`
