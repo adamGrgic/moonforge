@@ -60,8 +60,10 @@ function order(last) {
 }
 
 function backward(last) {
+  const list = order(last);
+  for (const value of list) value.grad = 0;   // each grad starts from 0, whatever was run before
   last.grad = 1;
-  for (const value of order(last).reverse()) value.back();
+  for (const value of list.reverse()) value.back();
 }
 
 // A neuron: each input times its weight, added up with the bias, and bent.
@@ -163,8 +165,10 @@ function order(last) {
 }
 
 function backward(last) {
+  const list = order(last);
+  for (const value of list) value.grad = 0;   // each grad starts from 0, whatever was run before
   last.grad = 1;
-  for (const value of order(last).reverse()) value.back();
+  for (const value of list.reverse()) value.back();
 }
 
 // A neuron: each input times its weight, added up with the bias, and bent.
@@ -252,8 +256,10 @@ function order(last) {
 }
 
 function backward(last) {
+  const list = order(last);
+  for (const value of list) value.grad = 0;   // each grad starts from 0, whatever was run before
   last.grad = 1;
-  for (const value of order(last).reverse()) value.back();
+  for (const value of list.reverse()) value.back();
 }
 
 function neuron(weights, bias, inputs) {
@@ -375,8 +381,10 @@ function order(last) {
 }
 
 function backward(last) {
+  const list = order(last);
+  for (const value of list) value.grad = 0;   // each grad starts from 0, whatever was run before
   last.grad = 1;
-  for (const value of order(last).reverse()) value.back();
+  for (const value of list.reverse()) value.back();
 }
 
 function neuron(weights, bias, inputs) {
@@ -433,7 +441,7 @@ The **rate**, in full the **learning rate**, is how much of the grad to take: a 
 
 One step is not enough: a grad is only true close to where it was measured. So do it again. Each round runs the neuron afresh, works out the loss, goes backward, and steps.
 
-Before the next round each weight's grad is set back to 0, since `back` adds to what is there.
+Nothing has to be set back by hand between rounds: `backward` starts every grad from 0, since `back` adds to what is there.
 
 > **Try it.** Write `step`, and watch the loss fall in the picture.
 
@@ -487,8 +495,10 @@ function order(last) {
 }
 
 function backward(last) {
+  const list = order(last);
+  for (const value of list) value.grad = 0;   // each grad starts from 0, whatever was run before
   last.grad = 1;
-  for (const value of order(last).reverse()) value.back();
+  for (const value of list.reverse()) value.back();
 }
 
 function neuron(weights, bias, inputs) {
@@ -512,7 +522,7 @@ function lossOf(weight, bias, examples) {
   return loss;
 }
 
-// One step for each value in the list, against its grad, and its grad set back to 0.
+// One step for each value in the list: against its grad, and as far as the rate says.
 function step(values, rate) {
   for (const value of values) {
     // write it
@@ -525,8 +535,8 @@ const weight = new Value(0.5);
 const bias = new Value(0);   // never stepped here: only the weight learns, and the bias stays at 0
 const rate = 0.01;
 
-// Each round makes the values of its sum anew. Only the weight is kept from round to round,
-// so only its grad has to be set back.
+// Each round makes the values of its sum anew, and backward starts every grad from 0:
+// nothing is left over from the round before.
 for (let round = 0; round <= 20; round += 1) {
   const loss = lossOf(weight, bias, examples);
   console.log('@line loss/loss', round, loss.data);
@@ -550,15 +560,14 @@ for (let round = 0; round <= 20; round += 1) {
   check('a grad below 0 moves it up: 1 with a grad of -3 goes to 2.5 at a rate of 0.5', () => {
     return stepped(1, -3, 0.5).data;
   }, 2.5);
-  check('its grad is 0 after the step', () => stepped(1, 2, 0.1).grad, 0);
-  check('every value in the list takes its own step, and every grad is 0 after it', () => {
+  check('every value in the list takes its own step', () => {
     const all = [new Value(1), new Value(2), new Value(3)];
     [2, -3, 5].forEach((grad, at) => {
       all[at].grad = grad;
     });
     step(all, 0.1);
-    return [all.map((one) => one.data), all.map((one) => one.grad)];
-  }, [[0.8, 2.3, 2.5], [0, 0, 0]]);
+    return all.map((one) => one.data);
+  }, [0.8, 2.3, 2.5]);
   check('two rounds on one example take a weight of 1 to 1.36, at a rate of 0.1', () => {
     const ours = new Value(1);
     for (let round = 0; round < 2; round += 1) {
@@ -567,6 +576,14 @@ for (let round = 0; round <= 20; round += 1) {
     }
     return ours.data;
   }, 1.36);
+  check('and two rounds at a rate of 0.25 take it to 1.75', () => {
+    const ours = new Value(1);
+    for (let round = 0; round < 2; round += 1) {
+      backward(lossOf(ours, new Value(0), [[1, 2]]));
+      step([ours], 0.25);
+    }
+    return ours.data;
+  }, 1.75);
 }
 ```
 ```done
@@ -622,8 +639,10 @@ function order(last) {
 }
 
 function backward(last) {
+  const list = order(last);
+  for (const value of list) value.grad = 0;   // each grad starts from 0, whatever was run before
   last.grad = 1;
-  for (const value of order(last).reverse()) value.back();
+  for (const value of list.reverse()) value.back();
 }
 
 function neuron(weights, bias, inputs) {
@@ -647,11 +666,10 @@ function lossOf(weight, bias, examples) {
   return loss;
 }
 
-// One step for each value in the list, against its grad, and its grad set back to 0.
+// One step for each value in the list: against its grad, and as far as the rate says.
 function step(values, rate) {
   for (const value of values) {
     value.data -= rate * value.grad;
-    value.grad = 0;
   }
 }
 
@@ -661,8 +679,8 @@ const weight = new Value(0.5);
 const bias = new Value(0);   // never stepped here: only the weight learns, and the bias stays at 0
 const rate = 0.01;
 
-// Each round makes the values of its sum anew. Only the weight is kept from round to round,
-// so only its grad has to be set back.
+// Each round makes the values of its sum anew, and backward starts every grad from 0:
+// nothing is left over from the round before.
 for (let round = 0; round <= 20; round += 1) {
   const loss = lossOf(weight, bias, examples);
   console.log('@line loss/loss', round, loss.data);
@@ -739,8 +757,10 @@ function order(last) {
 }
 
 function backward(last) {
+  const list = order(last);
+  for (const value of list) value.grad = 0;   // each grad starts from 0, whatever was run before
   last.grad = 1;
-  for (const value of order(last).reverse()) value.back();
+  for (const value of list.reverse()) value.back();
 }
 
 function neuron(weights, bias, inputs) {
@@ -759,7 +779,6 @@ function miss(got, wanted) {
 function step(values, rate) {
   for (const value of values) {
     value.data -= rate * value.grad;
-    value.grad = 0;
   }
 }
 
@@ -773,7 +792,7 @@ function lossOf(weight, bias, points) {
 }
 
 // Train the neuron on the points, for so many rounds. It gives back the loss of every round.
-// Each round, lossOf makes its values anew: only the weight and the bias are kept.
+// Each round, lossOf makes its values anew, and backward starts every grad from 0.
 function train(weight, bias, points, rounds, rate) {
   const losses = [];
   for (let round = 0; round < rounds; round += 1) {
@@ -901,8 +920,10 @@ function order(last) {
 }
 
 function backward(last) {
+  const list = order(last);
+  for (const value of list) value.grad = 0;   // each grad starts from 0, whatever was run before
   last.grad = 1;
-  for (const value of order(last).reverse()) value.back();
+  for (const value of list.reverse()) value.back();
 }
 
 function neuron(weights, bias, inputs) {
@@ -921,7 +942,6 @@ function miss(got, wanted) {
 function step(values, rate) {
   for (const value of values) {
     value.data -= rate * value.grad;
-    value.grad = 0;
   }
 }
 
@@ -935,7 +955,7 @@ function lossOf(weight, bias, points) {
 }
 
 // Train the neuron on the points, for so many rounds. It gives back the loss of every round.
-// Each round, lossOf makes its values anew: only the weight and the bias are kept.
+// Each round, lossOf makes its values anew, and backward starts every grad from 0.
 function train(weight, bias, points, rounds, rate) {
   const losses = [];
   for (let round = 0; round < rounds; round += 1) {
@@ -1046,8 +1066,10 @@ function order(last) {
 }
 
 function backward(last) {
+  const list = order(last);
+  for (const value of list) value.grad = 0;   // each grad starts from 0, whatever was run before
   last.grad = 1;
-  for (const value of order(last).reverse()) value.back();
+  for (const value of list.reverse()) value.back();
 }
 
 // What a neuron gives. weights and inputs are lists of values, and bias is one value.
@@ -1115,14 +1137,14 @@ console.log('price = ' + weight.data.toFixed(3) + ' · size + ' + bias.data.toFi
     backward(loss);
     return [loss.data, ours.grad, shift.grad];
   }, [2.5, -5, -3]);
-  check('step: every value takes its own step, and every grad is 0 after it', () => {
+  check('step: every value takes its own step, at the rate it is given', () => {
     const all = [new Value(1), new Value(2), new Value(3)];
     [2, -3, 5].forEach((grad, at) => {
       all[at].grad = grad;
     });
     step(all, 0.1);
-    return [all.map((one) => one.data), all.map((one) => one.grad)];
-  }, [[0.8, 2.3, 2.5], [0, 0, 0]]);
+    return all.map((one) => one.data);
+  }, [0.8, 2.3, 2.5]);
   // The weight and the bias after training, and then the loss of each round.
   const trained = (w, b, on, rounds, rate) => {
     const ours = new Value(w);
@@ -1149,7 +1171,7 @@ console.log('price = ' + weight.data.toFixed(3) + ' · size + ' + bias.data.toFi
 }
 ```
 ```done
-The same line as on paper, and nobody worked out a slope: the engine did. You wrote the neuron, its loss and its training with nothing to copy from. A network of a billion weights is trained by this same loop.
+The same line as on paper, and nobody worked out a slope: the engine did. It began at a weight and a bias of 0, right on the corner of the bend, and moved only because this engine takes a slope of 1 there: with a slope of 0 it would have stayed at 0. You wrote the neuron, its loss and its training with nothing to copy from. A network of a billion weights is trained by this same loop.
 ```
 ```js answer
 // The engine, as parts 1 and 2 made it.
@@ -1201,8 +1223,10 @@ function order(last) {
 }
 
 function backward(last) {
+  const list = order(last);
+  for (const value of list) value.grad = 0;   // each grad starts from 0, whatever was run before
   last.grad = 1;
-  for (const value of order(last).reverse()) value.back();
+  for (const value of list.reverse()) value.back();
 }
 
 // What a neuron gives. weights and inputs are lists of values, and bias is one value.
@@ -1233,7 +1257,6 @@ function lossOf(weight, bias, examples) {
 function step(values, rate) {
   for (const value of values) {
     value.data -= rate * value.grad;
-    value.grad = 0;
   }
 }
 

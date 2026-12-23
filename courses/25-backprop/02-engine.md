@@ -6,7 +6,7 @@ Last time `back` was called by hand, the last value first. Call it the other way
 
 So the rule is: **a value hands back only after every value made from it has.**
 
-The engine must find such an order by itself. It walks from the last value. At each value it first walks the values that one was made from, and only then puts it on a list. So everything a value was made from is on the list before it. `backward` reads the list from its end.
+The engine must find such an order by itself. It walks from the last value. At each value it first walks the values that one was made from, and only then puts it on a list. So everything a value was made from is on the list before it. `backward` sets every grad on the list to 0, so that a second run starts afresh, and then reads the list from its end.
 
 `seen` keeps a value from being listed twice.
 
@@ -50,10 +50,12 @@ function order(last) {
   return list;
 }
 
-// Every grad of a sum: the last value first, and back from there.
+// Every grad of a sum: each from 0, then the last value first, and back from there.
 function backward(last) {
+  const list = order(last);
+  for (const value of list) value.grad = 0;   // each grad starts from 0, whatever was run before
   last.grad = 1;
-  for (const value of order(last).reverse()) value.back();
+  for (const value of list.reverse()) value.back();
 }
 
 const a = new Value(2);
@@ -148,10 +150,12 @@ function order(last) {
   return list;
 }
 
-// Every grad of a sum: the last value first, and back from there.
+// Every grad of a sum: each from 0, then the last value first, and back from there.
 function backward(last) {
+  const list = order(last);
+  for (const value of list) value.grad = 0;   // each grad starts from 0, whatever was run before
   last.grad = 1;
-  for (const value of order(last).reverse()) value.back();
+  for (const value of list.reverse()) value.back();
 }
 
 const a = new Value(2);
@@ -172,15 +176,15 @@ for (const [one, name] of names) {
 ```
 
 # One value used twice
-`a + a` is twice `a`, so its slope for `a` is 2. The engine is as you left it. What will it say? Decide, then run it.
+`a + a` is twice `a`, so its slope for `a` is 2. What will the engine say? Decide, then run it.
 
 It says 1. Look at `back`: `a` is in the sum twice, so it is handed a grad twice, and the second **replaces** the first.
 
-A value used in two places moves the result along two ways, and what comes back along them **adds up**. So a grad is never set with `=`. It is added to, with `+=`.
+A value used in two places moves the result along two ways, and what comes back **adds up**. So a grad is never set with `=`. It is added to, with `+=`.
 
-That is why every grad starts at 0. It is also why `order` lists a value only once: a value should hand back one time, after everything has come in.
+That is why every grad starts at 0, and why `backward` sets each to 0 again before a run: else a second run would add to the first. And it is why `order` lists a value only once: it should hand back once, when everything has come in.
 
-> **Try it.** Change one sign in `back`, so that every grad agrees with the one found by trying.
+> **Try it.** Change one sign in `back`, so that every grad agrees with trying.
 
 ```js start twice.js
 class Value {
@@ -221,8 +225,10 @@ function order(last) {
 }
 
 function backward(last) {
+  const list = order(last);
+  for (const value of list) value.grad = 0;   // each grad starts from 0, whatever was run before
   last.grad = 1;
-  for (const value of order(last).reverse()) value.back();
+  for (const value of list.reverse()) value.back();
 }
 
 // The grad of a in a sum, as the engine finds it and as trying does.
@@ -258,6 +264,15 @@ both('a * a + a', (a) => a.mul(a).add(a), 3);
       return u.add(u);
     }, 3);
   }, 12);
+  check('run three times on that same sum, it is 12 each time', () => {
+    const x = new Value(3);
+    const u = x.mul(x);
+    const out = u.add(u);
+    return [1, 2, 3].map(() => {
+      backward(out);
+      return x.grad;
+    });
+  }, [12, 12, 12]);
   check('values used once are as they were', () => {
     const [p, q] = [new Value(2), new Value(-3)];
     backward(p.mul(q));
@@ -307,8 +322,10 @@ function order(last) {
 }
 
 function backward(last) {
+  const list = order(last);
+  for (const value of list) value.grad = 0;   // each grad starts from 0, whatever was run before
   last.grad = 1;
-  for (const value of order(last).reverse()) value.back();
+  for (const value of list.reverse()) value.back();
 }
 
 // The grad of a in a sum, as the engine finds it and as trying does.
@@ -386,8 +403,10 @@ function order(last) {
 }
 
 function backward(last) {
+  const list = order(last);
+  for (const value of list) value.grad = 0;   // each grad starts from 0, whatever was run before
   last.grad = 1;
-  for (const value of order(last).reverse()) value.back();
+  for (const value of list.reverse()) value.back();
 }
 
 // The bent line, and the grad the engine finds: how bend(x) moves as x does.
@@ -485,8 +504,10 @@ function order(last) {
 }
 
 function backward(last) {
+  const list = order(last);
+  for (const value of list) value.grad = 0;   // each grad starts from 0, whatever was run before
   last.grad = 1;
-  for (const value of order(last).reverse()) value.back();
+  for (const value of list.reverse()) value.back();
 }
 
 // The bent line, and the grad the engine finds: how bend(x) moves as x does.
@@ -510,11 +531,11 @@ for (const at of [1, -1]) {
 # The whole engine by yourself
 This time you write the engine whole: `bend`, `back`, `order` and `backward`. Only `add` and `mul` are given, and no comment says what goes where. All of it is in the three labs before this one. Handing grads back like this is **backpropagation**.
 
-`order` must tell values apart by which they are, not by the numbers they hold. In `2 * 3 + 1 * 6` two different values hold 6, and both must be on the list.
+`backward` starts every grad from 0, so that a second run gives the same. And `order` must tell values apart by which they are, not by the numbers they hold: in `2 * 3 + 1 * 6` two different values hold 6, and both must be on the list.
 
-The picture is of `bend(x * x + -2 * x)`. `x` is used twice in it, and there is a bend. It draws the result, the grad of `x` from your engine, and the grad found by trying. The last two should lie on each other.
+The picture is of `bend(x * x + -2 * x)`: `x` is used twice, and there is a bend. It draws the result, your engine's grad of `x`, and the grad found by trying.
 
-> **Try it.** Write the four, so that the engine's grad lies on the one found by trying.
+> **Try it.** Write the four, so that your grad lies on the one found by trying.
 
 ```js start engine.js
 class Value {
@@ -626,6 +647,23 @@ for (let at = -1.75; at <= 3.75; at += 0.5) {
     backward(u.add(u));
     return x.grad;
   }, 12);
+  check('backward run three times on that same sum gives 12 each time', () => {
+    const x = new Value(3);
+    const u = x.mul(x);
+    const out = u.add(u);
+    return [1, 2, 3].map(() => {
+      backward(out);
+      return x.grad;
+    });
+  }, [12, 12, 12]);
+  check('a grad left over from before does not count: backward starts each from 0', () => {
+    const [p, q] = [new Value(2), new Value(-3)];
+    p.grad = 100;
+    const out = p.mul(q);
+    out.grad = 100;
+    backward(out);
+    return [p.grad, q.grad, out.grad];
+  }, [-3, 2, 1]);
   check('the grad of x in bend(x * x + -2 * x) is 4 at 3, 0 at 1 and -4 at -1', () => {
     return [3, 1, -1].map((at) => {
       const x = new Value(at);
@@ -687,8 +725,10 @@ function order(last) {
 }
 
 function backward(last) {
+  const list = order(last);
+  for (const value of list) value.grad = 0;   // each grad starts from 0, whatever was run before
   last.grad = 1;
-  for (const value of order(last).reverse()) value.back();
+  for (const value of list.reverse()) value.back();
 }
 
 // bend(x * x + -2 * x): x is used twice, and there is a bend.
