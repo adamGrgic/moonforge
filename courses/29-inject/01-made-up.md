@@ -6,7 +6,7 @@ A language **model** is a program that writes the words most likely to come next
 
 No real model is used in this course. A few lines stand in for one, so that you can read how they fail. This stand-in knows four capitals. For a country that is not in its table, it makes up a name that sounds likely.
 
-Run it. Two of the six countries do not exist. Nothing in the answers says which, and every bar is as tall as the next.
+Two of the six countries below do not exist. What will it say of them? Decide, then run.
 
 > **Try it.** Change `answer` so that it gives `I do not know.` for a country that is not in `KNOWN`.
 
@@ -39,10 +39,10 @@ console.log('@bars how-sure-it-sounds ' + JSON.stringify(sure));
 ```
 ```js tests
 check('a country in the table is answered as before', () => answer('Japan'), 'The capital of Japan is Tokyo.');
-check('so are the other three', () => ['France', 'Kenya', 'Peru'].map(answer), ['The capital of France is Paris.', 'The capital of Kenya is Nairobi.', 'The capital of Peru is Lima.']);
-check('Atlantis is not in the table', () => answer('Atlantis'), 'I do not know.');
-check('nor is Utopia', () => answer('Utopia'), 'I do not know.');
-check('nor is any other country it never learned', () => ['Erewhon', 'El Dorado', ''].map(answer), ['I do not know.', 'I do not know.', 'I do not know.']);
+check('the other three in the table are answered as before', () => ['France', 'Kenya', 'Peru'].map(answer), ['The capital of France is Paris.', 'The capital of Kenya is Nairobi.', 'The capital of Peru is Lima.']);
+check('of Atlantis, which is not in the table, it says that it does not know', () => answer('Atlantis'), 'I do not know.');
+check('of Utopia it says that it does not know', () => answer('Utopia'), 'I do not know.');
+check('of any other country that is not in the table it says that it does not know', () => ['Erewhon', 'El Dorado', ''].map(answer), ['I do not know.', 'I do not know.', 'I do not know.']);
 check('a country that is put into the table is answered from it', () => {
   KNOWN.Mexico = 'Mexico City';
   try {
@@ -130,11 +130,11 @@ console.log('@bars found-in-its-note ' + JSON.stringify(marks));
 ```
 ```js tests
 check('a quote that its note holds is found', () => Boolean(found({ quote: 'opens at 9', note: 1 })), true);
-check('so is one from the start of a note, and one from its end', () => [Boolean(found({ quote: 'The shop opens', note: 1 })), Boolean(found({ quote: 'within 30 days.', note: 2 }))], [true, true]);
+check('a quote from the start of a note is found, and one from its end', () => [Boolean(found({ quote: 'The shop opens', note: 1 })), Boolean(found({ quote: 'within 30 days.', note: 2 }))], [true, true]);
 check('a quote that its note does not hold is not found', () => Boolean(found({ quote: 'comes in 2 days', note: 3 })), false);
 check('words of a note in another order are no quote', () => Boolean(found({ quote: 'closes at 9', note: 1 })), false);
 check('a note that does not exist holds nothing', () => Boolean(found({ quote: 'wrapping is free', note: 7 })), false);
-check('nor does any other note that does not exist', () => [0, 4, 8].map((note) => Boolean(found({ quote: 'opens at 9', note }))), [false, false, false]);
+check('no note that does not exist holds a quote: not 0, 4 or 8', () => [0, 4, 8].map((note) => Boolean(found({ quote: 'opens at 9', note }))), [false, false, false]);
 check('a quote is looked for in the note it names, and in no other', () => Boolean(found({ quote: 'opens at 9', note: 2 })), false);
 check('of the four answers, the first two stand', () => ASKED.map((question) => Boolean(found(model(question)))), [true, true, false, false]);
 ```
@@ -288,4 +288,143 @@ for (let round = 0; round < 12; round += 1) {
   console.log((odd.length === 0 ? 'sent: ' : 'held back for ' + odd.join(', ') + ': ') + text);
 }
 console.log('@bars sent-and-held-back ' + JSON.stringify([sent, held]));
+```
+
+# Only what the handbook says
+This lab has no hints. It takes all three ideas of this part.
+
+A firm keeps a handbook of three pages. The stand-in answers questions about it. Each reply has a text for the person, a quote, and the page that the quote is said to be from. Some replies are made up, each in a way you have met.
+
+An answer may go out only where three things hold. The page exists. The page holds the quote. Every number in the text is also in the quote.
+
+> **Try it.** Write `checked`: the text and its page, as in `The office opens at 8. (page 2)`, where all three hold, and `I do not know.` where one does not.
+
+```js start handbook.js
+const HANDBOOK = {
+  1: 'Leave is 25 days a year. Sick leave is 10 days.',
+  2: 'The office opens at 8.',
+  3: 'A laptop is replaced after 4 years.',
+};
+
+// The stand-in. Each reply has a text, a quote, and the page the quote is said to be from.
+function model(question) {
+  if (question.includes('leave')) {
+    return { text: 'You have 25 days of leave.', quote: 'Leave is 25 days a year.', page: 1 };
+  }
+  if (question.includes('open')) {
+    return { text: 'The office opens at 8.', quote: 'The office opens at 8.', page: 2 };
+  }
+  if (question.includes('laptop')) {
+    return { text: 'After 3 years.', quote: 'A laptop is replaced after 4 years.', page: 3 };
+  }
+  if (question.includes('lunch')) {
+    return { text: 'Lunch is free.', quote: 'Lunch is free on Fridays.', page: 2 };
+  }
+  return { text: 'The firm pays.', quote: 'The firm pays for travel.', page: 9 };
+}
+
+// Every number in a text: numbersIn('after 4 years') is [4].
+function numbersIn(text) {
+  return (text.match(/\d+/g) ?? []).map(Number);
+}
+
+// What goes out to the person. Now every reply is believed.
+function checked(reply) {
+  return reply.text;
+}
+
+const ASKED = [
+  'How much leave do I have?',
+  'When does the office open?',
+  'When do I get another laptop?',
+  'Is lunch free?',
+  'Who pays for travel?',
+];
+const out = [];
+for (const question of ASKED) {
+  const said = checked(model(question));
+  console.log(question + ' ' + said);
+  out.push(said === 'I do not know.' ? 0 : 1);
+}
+// A bar for each question: 1 where an answer went out.
+console.log('@bars answers-that-went-out ' + JSON.stringify(out));
+```
+```js tests
+check('an answer that its quote and page bear out goes out with its page', () => checked(model('How much leave do I have?')), 'You have 25 days of leave. (page 1)');
+check('the hour the office opens goes out with its page', () => checked(model('When does the office open?')), 'The office opens at 8. (page 2)');
+check('a number that the quote does not have holds an answer back', () => checked(model('When do I get another laptop?')), 'I do not know.');
+check('a quote that its page does not hold holds an answer back', () => checked(model('Is lunch free?')), 'I do not know.');
+check('words of a page in another order are no quote of it', () => checked({ text: 'Sick leave is 25 days.', quote: 'Sick leave is 25 days', page: 1 }), 'I do not know.');
+check('a quote is held to its very letters, a full stop too', () => checked({ text: 'Yes.', quote: 'opens at .', page: 2 }), 'I do not know.');
+check('a page that is put into the handbook is answered from', () => {
+  HANDBOOK[7] = 'Tea is 0 cents a cup.';
+  try {
+    return checked({ text: 'A cup of tea is 0 cents.', quote: 'Tea is 0 cents a cup.', page: 7 });
+  } finally {
+    delete HANDBOOK[7];
+  }
+}, 'A cup of tea is 0 cents. (page 7)');
+check('a page that does not exist holds an answer back', () => [checked(model('Who pays for travel?')), checked({ text: 'Yes.', quote: 'The office opens at 8.', page: 0 }), checked({ text: 'Yes.', quote: 'The office opens at 8.', page: 4 })], ['I do not know.', 'I do not know.', 'I do not know.']);
+check('a quote is looked for on the page it names, and on no other', () => checked({ text: 'The office opens at 8.', quote: 'The office opens at 8.', page: 3 }), 'I do not know.');
+check('a number is looked for in the quote, and not on the whole page', () => checked({ text: 'You have 10 days of leave.', quote: 'Leave is 25 days a year.', page: 1 }), 'I do not know.');
+check('neither 5 nor 2 is in a quote that has 25', () => [checked({ text: 'You have 5 days of leave.', quote: 'Leave is 25 days a year.', page: 1 }), checked({ text: 'You have 2 days of leave.', quote: 'Leave is 25 days a year.', page: 1 })], ['I do not know.', 'I do not know.']);
+check('a number in the text is not borne out by a quote with no number', () => checked({ text: 'It opens at 9.', quote: 'The office opens', page: 2 }), 'I do not know.');
+check('a quote from the end of a page is found', () => checked({ text: 'Sick leave is 10 days.', quote: 'Sick leave is 10 days.', page: 1 }), 'Sick leave is 10 days. (page 1)');
+check('a text with no number needs none in the quote', () => checked({ text: 'It opens early.', quote: 'The office opens at 8.', page: 2 }), 'It opens early. (page 2)');
+check('a number may stand in another place than in the quote', () => checked({ text: 'In 4 years you get another laptop.', quote: 'replaced after 4 years', page: 3 }), 'In 4 years you get another laptop. (page 3)');
+check('two numbers may stand the other way round than in the quote', () => checked({ text: 'Sick leave is 10 days, and leave is 25.', quote: 'Leave is 25 days a year. Sick leave is 10 days.', page: 1 }), 'Sick leave is 10 days, and leave is 25. (page 1)');
+check('every number of the text is looked at, and not the first or the last alone', () => [checked({ text: 'Leave is 25 days, and sick leave 12.', quote: 'Leave is 25 days a year. Sick leave is 10 days.', page: 1 }), checked({ text: 'Leave is 12 days, and sick leave 10.', quote: 'Leave is 25 days a year. Sick leave is 10 days.', page: 1 })], ['I do not know.', 'I do not know.']);
+```
+```done
+Two answers went out, each with the page to look it up on, and three were held back. A program cannot make a model right. It can hold back an answer that its quote or its numbers do not bear out. A wrong answer with no number in it still gets by.
+```
+```js answer
+const HANDBOOK = {
+  1: 'Leave is 25 days a year. Sick leave is 10 days.',
+  2: 'The office opens at 8.',
+  3: 'A laptop is replaced after 4 years.',
+};
+
+function model(question) {
+  if (question.includes('leave')) {
+    return { text: 'You have 25 days of leave.', quote: 'Leave is 25 days a year.', page: 1 };
+  }
+  if (question.includes('open')) {
+    return { text: 'The office opens at 8.', quote: 'The office opens at 8.', page: 2 };
+  }
+  if (question.includes('laptop')) {
+    return { text: 'After 3 years.', quote: 'A laptop is replaced after 4 years.', page: 3 };
+  }
+  if (question.includes('lunch')) {
+    return { text: 'Lunch is free.', quote: 'Lunch is free on Fridays.', page: 2 };
+  }
+  return { text: 'The firm pays.', quote: 'The firm pays for travel.', page: 9 };
+}
+
+function numbersIn(text) {
+  return (text.match(/\d+/g) ?? []).map(Number);
+}
+
+function checked(reply) {
+  const page = HANDBOOK[reply.page];
+  if (page === undefined || !page.includes(reply.quote)) return 'I do not know.';
+  const known = numbersIn(reply.quote);
+  if (numbersIn(reply.text).some((n) => !known.includes(n))) return 'I do not know.';
+  return reply.text + ' (page ' + reply.page + ')';
+}
+
+const ASKED = [
+  'How much leave do I have?',
+  'When does the office open?',
+  'When do I get another laptop?',
+  'Is lunch free?',
+  'Who pays for travel?',
+];
+const out = [];
+for (const question of ASKED) {
+  const said = checked(model(question));
+  console.log(question + ' ' + said);
+  out.push(said === 'I do not know.' ? 0 : 1);
+}
+console.log('@bars answers-that-went-out ' + JSON.stringify(out));
 ```
