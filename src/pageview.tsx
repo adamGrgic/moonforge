@@ -1,0 +1,180 @@
+// The lesson as one page, drawn (page.ts says how it lies): the piece in focus, which the notebook tells and the column beside it follows,
+// and that column, flush on the page's ground, its tabs moonglass's ViewTabs.
+
+import type { ComponentChildren } from 'preact';
+import type { MoonGlass } from '../../moonglass/src/core/app.ts';
+import { FigureTable, Prose, ViewTabs, useHeard } from '../../moonglass/src/preact/index.ts';
+import type { Bench } from './bench.ts';
+import type { Piece, Ran, Standing } from './notebook.ts';
+import { standingAt } from './notebook.ts';
+import type { Beside } from './page.ts';
+import { besideOf, NAMES, shownOf } from './page.ts';
+import { explained } from './riscv.ts';
+import type { Code } from './tree.ts';
+
+/** What the notebook says of the piece in focus. */
+export interface InFocus {
+  lesson: string | null;
+  at: number;
+  kind: Code;
+  name: string;
+  ran: Ran | null;
+  /** Where it was stepped to, where it was; null before anybody steps. */
+  step: number | null;
+}
+
+/** The piece in focus on the page, told by the notebook and heard by the column beside it and by the tree. */
+export class PageFocus {
+  now: InFocus | null = null;
+  /** The piece the keyboard last went into, by its number in the lesson; null for the lesson's first piece of code. */
+  chosen: number | null = null;
+  /** The tab of the column chosen by a press, kept while pieces of the same kind come and go. */
+  tab: Beside | null = null;
+  private readonly heard = new Set<() => void>();
+  private key = '';
+  listen = (heard: () => void): (() => void) => (this.heard.add(heard), () => void this.heard.delete(heard));
+  private tell(): void {
+    for (const one of this.heard) one();
+  }
+  choose(at: number | null): void {
+    if (at === this.chosen) return;
+    this.chosen = at;
+    this.tell();
+  }
+  pick(tab: Beside): void {
+    this.tab = tab;
+    this.tell();
+  }
+  /** What the notebook now has in focus: told on only where it changed. */
+  saw(now: InFocus | null): void {
+    const key = now ? JSON.stringify([now.lesson, now.at, now.kind, now.name, now.step, now.ran?.source, now.ran?.steps]) : '';
+    this.now = now;
+    if (key === this.key) return;
+    this.key = key;
+    this.tell();
+  }
+}
+
+const said = (n: number) => String(n).replace('-', '−');
+const NAMED: Readonly<Record<Code, string>> = { assembly: 'Assembly', shader: 'Shader', recipe: 'Recipe', program: 'Program' };
+/** What a piece is called where it is spoken of: its file's name, or its kind and place. */
+export const calledOf = (piece: Piece, at: number): string => piece.name || `${NAMED[piece.kind as Code]}, piece ${at + 1}`;
+
+/** The registers a piece writes and the memory its run changes, at the step it is stepped to, or after the whole run. */
+function PieceRegisters({ bench, ran, standing }: { bench: Bench; ran: Ran; standing: Standing | null }) {
+  if (ran.wrong) return <p class="mf-none">{ran.wrong}</p>;
+  if (ran.problems.length) return <p class="mf-none">Mend the marked line, and it can be run.</p>;
+  if (!standing) return <p class="mf-none">Nothing is run here.</p>;
+  const rows = standing.registers.map(({ name, now, was }) => ({ name, for: bench.uses[name] ?? '', was, now }));
+  const words = standing.memory.slice(0, 24).map(({ address, now, was }) => ({ address, now, was }));
+  return (
+    <div class="mf-see">
+      <FigureTable
+        label="Registers"
+        rowsAs="middle"
+        keyOf={(row) => String(row.name)}
+        columns={[
+          { key: 'name', name: 'Register', said: (value) => <code>{String(value)}</code> },
+          { key: 'for', name: 'What it is for' },
+          { key: 'was', name: 'Before', numeric: true, said: (value) => (value === null ? '' : said(value as number)), quiet: () => true },
+          { key: 'now', name: 'Now', numeric: true, said: (value, row) => <span class={row.was === null ? 'mf-value' : 'mf-value is-new'}>{said(value as number)}</span> },
+        ]}
+        rows={rows}
+      />
+      {words.length > 0 && (
+        <FigureTable
+          label="Memory"
+          rowsAs="middle"
+          keyOf={(row) => String(row.address)}
+          columns={[
+            { key: 'address', name: 'Address', said: (value) => <code>{String(value)}</code> },
+            { key: 'was', name: 'Before', numeric: true, said: (value) => (value === null ? '' : said(value as number)), quiet: () => true },
+            { key: 'now', name: 'Holds', numeric: true, said: (value, row) => <span class={row.was === null ? 'mf-value' : 'mf-value is-new'}>{said(value as number)}</span> },
+          ]}
+          rows={words}
+        />
+      )}
+    </div>
+  );
+}
+
+/** What a piece of assembly did, step by step, up to where it is stepped to: each line a step, the last the one just taken. */
+function Steps({ ran, upTo }: { ran: Ran; upTo: number }) {
+  const { program, states } = ran;
+  if (!program || states.length < 2) return <p class="mf-none">{ran.wrong ?? 'Nothing is run here yet.'}</p>;
+  if (upTo === 0) return <p class="mf-none">Step forward, and each step it takes is written here.</p>;
+  const shown = states.slice(Math.max(0, upTo - 40), upTo);
+  const from = Math.max(0, upTo - 40);
+  return (
+    <ol class="pg-steps" start={from + 1}>
+      {shown.map((one, k) => (
+        <li key={from + k} data-last={from + k === upTo - 1 || undefined}>
+          {explained(program, one)}
+        </li>
+      ))}
+      {upTo === states.length - 1 && states.at(-1)!.stopped && <li class="pg-end">{states.at(-1)!.stopped}</li>}
+    </ol>
+  );
+}
+
+export interface ContextProps {
+  app: MoonGlass;
+  bench: Bench;
+  focus: PageFocus;
+  /** The picture of the shader, with its sliders; what a recipe makes; what a program printed. Each drawn by the panel that draws it. */
+  picture: () => ComponentChildren;
+  canvas: () => ComponentChildren;
+  output: () => ComponentChildren;
+}
+
+/** The column beside the lesson: what the piece in focus comes to, as tabs on the page's ground, and Check my answer under it. */
+export function Context({ app, bench, focus, picture, canvas, output }: ContextProps) {
+  useHeard(focus.listen);
+  useHeard(bench.listen);
+  const now = focus.now;
+  const kind = now?.kind ?? null;
+  const tabs = besideOf(kind);
+  const shown = shownOf(kind, focus.tab);
+  const { lab, answer } = bench;
+  const checks = lab && ('check' in lab || (lab.kind === 'program' && (lab.tests || lab.expect)));
+  const ran = now?.ran ?? null;
+  const last = ran ? Math.max(0, ran.states.length - 1) : 0;
+  const step = now?.step ?? null;
+  const standing = ran ? standingAt(ran, step ?? last) : null;
+  let body: ComponentChildren;
+  if (!now || !shown) body = <p class="mf-none">Nothing in this lesson runs. What a piece of code comes to is shown here, beside it.</p>;
+  else if (shown === 'registers') body = ran ? <PieceRegisters bench={bench} ran={ran} standing={standing} /> : null;
+  else if (shown === 'output') body = kind === 'assembly' ? (ran ? <Steps ran={ran} upTo={step ?? last} /> : null) : output();
+  else if (shown === 'picture') body = picture();
+  else body = canvas();
+  return (
+    <div class="pg-beside">
+      {now && (
+        <div class="pg-of">
+          <span class="pg-name">{now.name}</span>
+          {ran && ran.states.length > 1 && <span class="pg-when">{step === null ? `After all ${last} steps` : `Step ${step} of ${last}`}</span>}
+        </div>
+      )}
+      {tabs.length > 0 && <ViewTabs label="Beside the lesson" look="tools" tabs={tabs.map((id) => ({ id, name: NAMES[id] }))} at={shown ?? ''} onPick={(id) => focus.pick(id as Beside)} />}
+      <div class="pg-body" data-shows={shown ?? undefined}>
+        {body}
+      </div>
+      {(checks || answer) && (
+        <div class="pg-check">
+          {checks && (
+            <button type="button" class="mg-control mg-button mf-check" onClick={() => app.run('lab.check')}>
+              Check my answer
+            </button>
+          )}
+          <div class="mf-answer" role="status" data-right={answer ? String(answer.right) : undefined}>
+            {answer && (
+              <>
+                <strong>{answer.right ? 'That is it.' : 'Not yet.'}</strong> {answer.markdown ? <Prose source={answer.says} look="article" /> : answer.says}
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

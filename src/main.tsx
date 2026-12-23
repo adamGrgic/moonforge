@@ -16,7 +16,7 @@
 import { type ComponentChildren, type ComponentType, render } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { mountBackdrop } from '../../moonglass/src/backdrop/index.ts';
-import { activate, dock, group, groupOf, move, views as shownIn } from '../../moonglass/src/core/dock.ts';
+import { activate, dock, group, groupOf, move, stripShown, views as shownIn, withStrip } from '../../moonglass/src/core/dock.ts';
 import { panel as controls } from '../../moonglass/src/core/immediate.ts';
 import { firstShownStop, focusLater } from '../../moonglass/src/core/keyboard.ts';
 import { isDesktop } from '../../moonglass/src/core/desktop.ts';
@@ -40,7 +40,10 @@ import { EnginePicture, RecipeCode, Steps, ThisStep } from './engine/panels.tsx'
 import { putIn } from './engine/recipe.ts';
 import { Played, PLAYED_ITEMS, PLAYED_KEYS, playedCommands, playingNow } from './played.tsx';
 import { homed } from './homes.ts';
-import { info, places as homes } from './info.ts';
+import { classic, info, places as homes } from './info.ts';
+import { besideFor, isPage, PAGE, PAGE_PANELS, pageDock, pagePlaces, sectionsOf } from './page.ts';
+import { Context, PageFocus } from './pageview.tsx';
+import { piecesOf } from './notebook.ts';
 import { HOW, lessonOf } from './lessons.ts';
 import { Notebook } from './notebookview.tsx';
 import { AssemblyCode, Lesson, OverTime, Registers, ShaderCode } from './panels.tsx';
@@ -54,7 +57,7 @@ import { applyTidy, lessonNamed, offerOnce, tidyNames } from './tidy.ts';
 import { askTidy } from './tidyview.tsx';
 import type { Code, Component, Kind } from './tree.ts';
 import { CODES, isCode, isOwn, teach } from './tree.ts';
-import { LABEL as PROJECTS, ofLine, projectLine, projectOf, Projects } from './projects.tsx';
+import { LABEL as PROJECTS, lineOf, ofLine, projectLine, projectOf, Projects } from './projects.tsx';
 import { addProject } from './projectlines.ts';
 import { REGISTERS } from './riscv.ts';
 import { card } from './card.ts';
@@ -122,6 +125,11 @@ let sky = skyOf(kept.read('moonforge.sky'));
 /** Told once the backdrop is there: wears the sky chosen. */
 let wear = () => {};
 const slid = <T,>(label: string, usual: T): T => sliders.state.get(label, usual);
+/** The lesson as one page (page.ts), unless the person chose the panels as they were; and the piece in focus on it. */
+const paged = () => SEE === null && isPage(kept.read(PAGE));
+const focus = new PageFocus();
+const markPage = () => (paged() ? (document.documentElement.dataset.page = '') : delete document.documentElement.dataset.page);
+markPage();
 
 /** A sign before words, or in their place. */
 const Sign = ({ of }: { of: string }) => (
@@ -214,8 +222,10 @@ function Drawn({ app, view }: { app: MoonGlass; view: Parameters<typeof ViewBody
 
 const app: Template = {
   ...info,
-  ...(SEE ? { dock: () => dock(group('only', [SEE])), chrome: { bar: true } } : {}),
+  ...(SEE ? { dock: () => dock(group('only', [SEE])), chrome: { bar: true } } : { dock: () => (paged() ? pageDock() : classic()), main: 'notebook' }),
   parts(app, _options, { bind, say }) {
+    // The window's tabs all one width, as a browser's (moonglass's own sizing; their look is in app.css), unless the person chose.
+    if (!('tab-sizing' in app.tokens.set())) app.tokens.apply({ 'tab-sizing': 'even' });
     const light = () => ({ size: slid('size', 0.4), glow: slid('glow', 0.6), moving: slid('time goes on', true) });
     const picture = new Picture(
       bench.shader ? bench.codeOf(bench.shader.id) : '',
@@ -254,12 +264,53 @@ const app: Template = {
     panel('steps', () => <Steps bench={bench} />);
     panel('tune', () => <ThisStep app={app} bench={bench} />);
     panel('artifacts', () => <Artifacts app={app} bench={bench} light={light} page={() => <Simulation app={app} bench={bench} />} />);
-    panel('notebook', () => <Notebook app={app} bench={bench} sliders={sliders} light={light} onOpen={(id) => reveal(id, true)} />);
+    panel('notebook', () => <Notebook app={app} bench={bench} sliders={sliders} light={light} onOpen={(id) => reveal(id, true)} focus={paged() ? focus : undefined} />);
     panel('registers', () => <Registers bench={bench} />);
     panel('graphics', () => <Graphics packs={toolPacks} failed={(error) => app.toasts.add(error.message, { kind: 'error' })} />);
     /** The lines chosen together, in the order they are drawn, where the tree lets several be chosen. */
     let chosenLines: readonly string[] = [];
-    panel('projects', () => <Projects app={app} places={places} bench={bench} kept={kept} onAdd={() => app.run('project.new')} onChosen={(lines) => (chosenLines = lines)} onOpen={(part, component) => (places.goTo(part), reveal(component))} onSee={(part, artifact) => (places.goTo(part), bench.see(artifact), app.openView('artifacts'))} />);
+    const tree = (sections?: Parameters<typeof Projects>[0]['sections']) => <Projects app={app} places={places} bench={bench} kept={kept} onAdd={() => app.run('project.new')} onChosen={(lines) => (chosenLines = lines)} onOpen={(part, component) => (places.goTo(part), reveal(component))} onSee={(part, artifact) => (places.goTo(part), bench.see(artifact), app.openView('artifacts'))} sections={sections} />;
+    panel('projects', () => tree());
+    // The page's tree: the projects, with the open lesson's sections under its line, as a wiki's side tree runs into a page's headings.
+    const sectionsNow = () => {
+      const { folder, lesson: open, files } = bench.folder;
+      if (!open) return { lesson: null, under: [], all: [] };
+      const all = sectionsOf(piecesOf(bench.codeOf(open.id), files.map(({ id, kind, name }) => ({ id, kind: kind as Code, name, text: bench.codeOf(id) }))));
+      const here = places.part.id;
+      return { lesson: lineOf(here, open.id), under: [lineOf(here, open.id), lineOf(here), projectLine(places.project.id), ...(folder ? [lineOf(here, folder.id)] : [])], all };
+    };
+    const toSection = (at: number) => {
+      const section = sectionsNow().all[at];
+      if (!section) return;
+      if (groupOf(app.dock.root, 'notebook')?.active !== 'notebook') app.openView('notebook');
+      requestAnimationFrame(() => {
+        const piece = document.querySelectorAll<HTMLElement>('#view-notebook .nb-piece')[section.piece];
+        if (!piece) return;
+        const inside = section.at === null ? null : 'tryIt' in section.at ? [...piece.querySelectorAll('blockquote')].find((one) => /^\s*Try it/i.test(one.textContent ?? '')) : [...piece.querySelectorAll('h1, h2, h3, h4')].find((one) => one.textContent?.trim() === (section.at as { heading: string }).heading);
+        (inside ?? piece).scrollIntoView({ block: 'start', behavior: document.documentElement.dataset.motion === 'calm' ? 'auto' : 'smooth' });
+        if (section.at === null && piece.dataset.mfLang) focus.choose(section.piece);
+      });
+    };
+    for (const { id, title, home: at } of PAGE_PANELS) {
+      drawn.set(id, id === 'contents' ? () => tree({ of: sectionsNow, onSection: toSection }) : () => (
+        <Context
+          app={app}
+          bench={bench}
+          focus={focus}
+          picture={() => (
+            <>
+              <Drawn app={app} view={surface} />
+              <div class="pg-sliders">
+                <ImmediateView panel={sliders} />
+              </div>
+            </>
+          )}
+          canvas={() => <EnginePicture app={app} bench={bench} />}
+          output={() => <Output app={app} bench={bench} packs={toolPacks} />}
+        />
+      ));
+      app.views.add({ id, title, home: at, body: { kind: 'custom', component: drawn.get(id) } });
+    }
     panel('time', () => <OverTime bench={bench} />);
     app.views.add({ id: 'sliders', title: 'Sliders', home: home('sliders').home, body: { kind: 'immediate', panel: sliders } });
     const tier = () => (document.documentElement.dataset.tier as 'full' | 'reduced' | 'flat') ?? 'full';
@@ -395,7 +446,8 @@ const app: Template = {
         places.seen(open);
         // What is seen of a kind of file this part has none of goes away with the part that had it.
         for (const kind of CODES) if (!bench.shown[kind]) for (const id of OF[kind]) app.closeTab(id);
-        if (bench.code) show(bench.code);
+        if (paged()) app.openView('notebook');
+        else if (bench.code) show(bench.code);
         else app.openView('lesson');
         helper.entered();
       }
@@ -748,6 +800,8 @@ const app: Template = {
     const show = (one: Component | null, apart = false) => {
       if (!one) return;
       if (!apart && inNotebook() && (isCode(one) || one.kind === 'lesson')) return;
+      // On the page a lesson is its notebook, and nothing else opens with it.
+      if (!apart && paged() && (one.kind === 'lesson' || one.kind === 'folder')) return app.openView('notebook');
       // A notebook is opened as what it is, and its line in the tree says which that is.
       if (!apart && bench.tree.isBook(one)) return app.openView('notebook');
       // A lesson opens with the code beside it, and one with none, such as one in a language nothing here runs, alone.
@@ -778,7 +832,7 @@ const app: Template = {
       const first = one.kind === 'folder' ? (inside.find(isCode) ?? inside.find((each) => each.kind === 'lesson') ?? null) : one;
       if (!first) return say('There is nothing in it any more.');
       reveal(first.id);
-      if (first.kind === 'lesson' || inside.some((each) => each.kind === 'lesson')) app.openView('lesson');
+      if (first.kind === 'lesson' || inside.some((each) => each.kind === 'lesson')) app.openView(paged() ? 'notebook' : 'lesson');
     };
     /** Opens something of the project; `apart`, by itself also where a notebook is in front. */
     function reveal(id: string, apart = false): void {
@@ -791,7 +845,7 @@ const app: Template = {
       titled('recipe', bench.recipe?.name);
       titled('program', bench.source?.name);
       const { folder, lesson: read, files } = bench.folder;
-      titled('notebook', folder?.name ?? read?.name ?? files[0]?.name);
+      titled('notebook', folder?.name ?? (read && paged() ? bench.tree.titleOf(read) : read?.name) ?? files[0]?.name);
       titled('made', bench.simulation?.name);
       // The picture after the step that is looked at, for a shader to read.
       const seen = bench.kitchen.now?.picture ?? null;
@@ -908,9 +962,13 @@ const app: Template = {
     bind({ 'alt+enter': 'see.full', 'alt+o': 'see.window', 'alt+shift+o': 'see.browser' });
     // The layout as it was left is left alone, but for a panel that has come since: it is put in its place once, in front.
     const here = keptStore();
-    if (!SEE && here.read('moonforge.layout') !== '3') {
-      here.write('moonforge.layout', '3');
+    const laid = here.read('moonforge.layout');
+    if (!SEE && laid !== '4') {
+      here.write('moonforge.layout', '4');
       requestAnimationFrame(() => {
+        // The page came once, in place of the panels as they lay: they are one choice away in View.
+        if (paged()) return app.setDock(() => pageDock());
+        if (laid === '3') return;
         if (!groupOf(app.dock.root, 'projects')) app.openView('projects');
         // Beside the lesson, which stays in front; a layout with no lesson open has it where it is.
         const beside = groupOf(app.dock.root, 'lesson');
@@ -921,10 +979,38 @@ const app: Template = {
     // However a closed panel is opened again (its key, the Window menu, the palette, the +), it stands where it stood.
     const opens = app.openView.bind(app);
     app.openView = (id) => {
-      const place = info.panels.find((one) => one.id === id)?.home;
-      if (place) app.setDock((was) => homed(was, id, place, homes(bench.code?.kind === 'recipe')));
+      if (paged()) {
+        // On the page the tree is the lesson's, and what a piece comes to is a tab of the column beside it.
+        const beside = besideFor(id);
+        if (beside) return void (focus.pick(beside), opens('context'));
+        if (id === 'lesson' || id === 'projects') return void opens('contents');
+      }
+      const place = [...info.panels, ...PAGE_PANELS].find((one) => one.id === id)?.home;
+      if (place) app.setDock((was) => homed(was, id, place, paged() ? pagePlaces() : homes(bench.code?.kind === 'recipe')));
       opens(id);
     };
+    // The notebook's group shows its tabs once a file is open by itself beside it, and none while it is the page alone.
+    app.listen(() => {
+      const holder = groupOf(app.dock.root, 'notebook');
+      if (!paged() || !holder) return;
+      const want = holder.tabs.length > 1;
+      if (stripShown(holder) !== want) app.setDock((was) => withStrip(was, holder.id, want));
+    });
+    app.commands.add({
+      id: 'layout.page',
+      name: 'Lesson as one page',
+      checked: () => paged(),
+      run: () => {
+        const on = !paged();
+        kept.write(PAGE, on ? 'on' : 'off');
+        markPage();
+        app.setDock(() => (on ? pageDock() : classic()));
+        // The panels as they were open what is open now, as a part gone to opens them.
+        if (!on && bench.code) requestAnimationFrame(() => show(bench.code));
+        bench.tell();
+        say(on ? 'The lesson is one page' : 'The panels are as they were');
+      },
+    });
     if (SEE) app.openView = () => {};
     const closes = app.closeTab.bind(app);
     if (SEE) app.closeTab = () => false;
@@ -993,7 +1079,7 @@ const app: Template = {
         { name: 'Project', items: ['new.lesson', 'new.notebook', 'new.assembly', 'new.shader', 'new.recipe', 'new.program', 'new.folder', '-', 'component.rename', 'component.copy', 'component.remove', '-', 'part.new', 'part.rename', 'part.remove', '-', 'project.new', 'project.rename', 'project.remove', '-', 'names.tidy'] },
         { name: 'Lesson', items: ['code.says', 'notebook.open', '-', 'lab.next', 'lab.back', '-', 'lab.check', 'lab.fresh'] },
         { name: 'Run', items: ['program.run', 'pack.install', 'pack.remove', '-', 'transport.play', 'transport.step', 'transport.back', 'transport.start', '-', 'transport.faster', 'transport.slower', '-', ...PLAYED_ITEMS] },
-        { name: 'View', items: ['see.full', 'see.window', 'see.browser', '-', 'dialog.settings', 'motion.turn', '-', 'sky.next', ...SKIES.map((one) => `sky.${one.id}`), '-', 'look.tier'] },
+        { name: 'View', items: ['layout.page', '-', 'see.full', 'see.window', 'see.browser', '-', 'dialog.settings', 'motion.turn', '-', 'sky.next', ...SKIES.map((one) => `sky.${one.id}`), '-', 'look.tier'] },
       ], info.panels),
     };
   },

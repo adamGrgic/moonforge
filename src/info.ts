@@ -4,6 +4,7 @@
 import { dock, group, split } from '../../moonglass/src/core/dock.ts';
 import type { Dock } from '../../moonglass/src/core/dock.ts';
 import type { TemplateInfo } from '../../moonglass/src/core/templates.ts';
+import { pageDock } from './page.ts';
 
 const LEFT = { firstPx: 340 };
 const left = (under = ['registers']) => split('side', 'column', { ratio: 0.5 }, group('lesson', ['lesson', 'projects']), group('registers', under));
@@ -37,10 +38,14 @@ export const info: TemplateInfo = {
   ] as TemplateInfo['panels'],
   chrome: { bar: true },
   defaults: { title: 'Moonforge', label: '', viewport: 'beside', tier: 'full', density: 'comfortable' },
-  // The lesson with the projects behind it, over the registers, and the code with all the rest of the window: the first lesson's,
-  // which is assembly. What a shader needs opens with a shader.
-  dock: () => dock(split('whole', 'row', LEFT, left(), code(['assembly']))),
+  // The lesson as one page (page.ts): the tree with the lesson's sections, the notebook, and the column beside it. The panels as they
+  // were, `classic`, are one choice away in View.
+  dock: () => pageDock(),
 };
+
+/** The panels as they lay before the page: the lesson with the projects behind it, over the registers, and the code with all the rest of
+ *  the window, the first lesson's, which is assembly. What a shader needs opens with a shader. */
+export const classic = (): Dock => dock(split('whole', 'row', LEFT, left(), code(['assembly'])));
 
 /** Where every panel stands once it is open, those that are closed to begin with in a column of their own on the right. Beside a recipe
  *  that column is as wide as the recipe: what is looked at most is its picture. */

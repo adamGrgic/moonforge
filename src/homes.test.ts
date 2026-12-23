@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import type { Dock, DockNode } from '../../moonglass/src/core/dock.ts';
 import { close, groupOf, open, views } from '../../moonglass/src/core/dock.ts';
 import { homed } from './homes.ts';
-import { info, places } from './info.ts';
+import { classic, info, places } from './info.ts';
+import { pageDock } from './page.ts';
 
-const begins = (): Dock => info.dock(info.defaults);
+const begins = (): Dock => classic();
 const homeOf = (id: string) => info.panels.find((one) => one.id === id)!.home!;
 /** A layout as it is seen: which way each part is cut and what is in it, without the names of the cuts. */
 const seen = (node: DockNode): unknown => (node.kind === 'group' ? [...node.tabs].sort() : { [node.dir]: [seen(node.first), seen(node.second)], sizing: node.sizing });
@@ -54,7 +55,12 @@ test('every panel closed, one opened again is seen', () => {
   for (const id of all) assert.ok(views(reopened(now, id).root).includes(id));
 });
 
-test('a fresh start opens what the first lesson needs, its lesson, its code and its registers, and no shader and no picture', async () => {
+test('a fresh start opens the lesson as one page: the tree, the notebook and the column beside it', () => {
+  assert.deepEqual(views(info.dock(info.defaults).root), views(pageDock().root));
+  assert.deepEqual(views(pageDock().root), ['contents', 'notebook', 'context']);
+});
+
+test('the panels as they were open what the first lesson needs, its lesson, its code and its registers, and no shader and no picture', async () => {
   assert.deepEqual([...first].sort(), ['assembly', 'lesson', 'projects', 'registers']);
   // What it opens on: Assembly's first lesson, a part with nothing in it that draws.
   const { Places, treeIn } = await import('./places.ts');

@@ -1977,3 +1977,153 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
   height: 6px;
   accent-color: var(--mg-accent, currentColor);
 }
+
+/* The lesson as one page (page.ts): the tree, the notebook and the column beside it lie on one ground, with no rim, shadow or tab
+   strip between them; only a faint upright line parts them, as a wiki's page is parted from its side tree. */
+[data-page] .mg-group[data-ground='page'] {
+  border-color: transparent;
+  border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  background: transparent;
+}
+[data-page] .mg-group[data-ground='page'] > .mg-body {
+  border: 0;
+}
+[data-page] .mg-group[data-group='contents'] {
+  border-right: 1px solid var(--mg-line);
+}
+[data-page] .mg-group[data-group='context'] {
+  border-left: 1px solid var(--mg-line);
+}
+[data-page] .mg-group[data-group='contents'] .mf-projects {
+  padding-top: 8px;
+}
+
+/* On the page words are written by a double press on them, with no Edit over them. */
+[data-page] .nb-edit {
+  display: none;
+}
+
+/* The piece in focus: a thin line at its left, and nothing else. */
+[data-page] .nb-piece[data-focus] {
+  box-shadow: -2px 0 0 var(--mg-dim);
+}
+
+.pg-beside {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  min-height: 0;
+  padding: 14px 16px;
+  box-sizing: border-box;
+}
+.pg-of {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.pg-name {
+  font-weight: 600;
+}
+.pg-when {
+  color: var(--mg-faint);
+  font-variant-numeric: tabular-nums;
+}
+.pg-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.pg-body[data-shows='picture'] {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+}
+.pg-body[data-shows='picture'] > :first-child {
+  flex: 1;
+  min-height: 160px;
+}
+.pg-steps {
+  margin: 0;
+  padding-left: 2.6em;
+  font-family: var(--mg-mono);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--mg-dim);
+}
+.pg-steps li[data-last] {
+  color: var(--mg-text);
+}
+.pg-check {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--mg-line);
+}
+.pg-check .mf-check {
+  align-self: flex-start;
+}
+
+/* The window's tabs as a browser's (moonglass's `tab-sizing: even`): one row of tabs all one width on a darker strip, each with its
+   icon, its title cut short with three dots and its ×; a thin upright line between two that are not chosen; the chosen one on the
+   ground of what is under it, so the two read as one piece, its top corners alone rounded; the + right after the last. */
+.mg-workbench .mg-group:not([data-strip='none']) {
+  --mf-tab-ground: color-mix(in srgb, var(--mg-text) 5%, transparent);
+}
+.mg-workbench .mg-group:not([data-strip='none']) > .mg-tabbar {
+  background: color-mix(in srgb, black 22%, transparent);
+}
+.mg-workbench .mg-group:not([data-strip='none']) > .mg-body {
+  background: var(--mf-tab-ground);
+  border-color: transparent;
+}
+.mg-workbench .mg-tabbar .mg-tabs {
+  align-items: flex-end;
+  padding-top: 6px;
+}
+.mg-workbench .mg-tabbar .mg-tab {
+  position: relative;
+  height: calc(32px * var(--mg-tall));
+  padding: 0 6px 0 12px;
+  gap: 8px;
+}
+.mg-workbench .mg-tabbar .mg-tab-close {
+  opacity: 1;
+}
+.mg-workbench .mg-tabbar .mg-tab + .mg-tab::before {
+  content: '';
+  position: absolute;
+  left: -1px;
+  top: 25%;
+  bottom: 25%;
+  width: 1px;
+  background: var(--mg-line);
+}
+.mg-workbench .mg-tabbar .mg-tab[aria-selected='true']::before,
+.mg-workbench .mg-tabbar .mg-tab[aria-selected='true'] + .mg-tab::before,
+.mg-workbench .mg-tabbar .mg-tab:hover::before,
+.mg-workbench .mg-tabbar .mg-tab:hover + .mg-tab::before {
+  opacity: 0;
+}
+.mg-workbench .mg-tabbar .mg-tab:not([aria-selected='true']):hover {
+  background: color-mix(in srgb, var(--mg-text) 3%, transparent);
+  border-radius: 6px 6px 0 0;
+}
+.mg-workbench .mg-tabbar .mg-tab-mark {
+  border: 0;
+  border-radius: 6px 6px 0 0;
+  background: var(--mf-tab-ground);
+}
+.mg-workbench .mg-tabbar .mg-tab-mark::before {
+  content: none;
+}
+
+/* On the page the registers a piece of assembly writes are in the column beside it; under the piece stays what its step did. */
+[data-page] .nb-piece[data-kind='assembly'] :is(.nb-stood, .nb-came) {
+  display: none;
+}

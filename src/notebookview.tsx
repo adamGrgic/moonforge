@@ -19,6 +19,9 @@ import type { Light } from './shader.ts';
 import { languageNamed } from './program.ts';
 import { Outcome, went } from './programview.tsx';
 import type { Code } from './tree.ts';
+import type { PageFocus } from './pageview.tsx';
+import { calledOf } from './pageview.tsx';
+import { focusOf } from './page.ts';
 
 const NAMES: Readonly<Record<Code, string>> = { assembly: 'Assembly', shader: 'Shader', recipe: 'Recipe', program: 'Program' };
 const LANG: Readonly<Record<Code, string>> = { assembly: 'shell', shader: 'glsl', recipe: '', program: 'python' };
@@ -64,9 +67,11 @@ export interface NotebookProps {
   light: () => Light;
   /** Opens a file by itself. */
   onOpen: (file: string) => void;
+  /** On the page, told the piece in focus, which the column beside it follows. */
+  focus?: PageFocus;
 }
 
-export function Notebook({ app, bench, sliders, light, onOpen }: NotebookProps) {
+export function Notebook({ app, bench, sliders, light, onOpen, focus }: NotebookProps) {
   const works = useMemo(() => new Works(app, light), []);
   useHeard(bench.listen);
   useHeard(works.listen);
@@ -168,12 +173,21 @@ export function Notebook({ app, bench, sliders, light, onOpen }: NotebookProps) 
     return step === null ? null : standingAt(ran[at]!, step);
   };
   const slid = pieces.findIndex((one) => one.kind === 'shader' && /\b(size|glow)\b/.test(one.text));
+  // The piece in focus, told after each drawing: the column beside the page follows it, and its steps as they are taken.
+  useHeard(focus ? focus.listen : () => () => {});
+  useEffect(() => void focus?.choose(null), [lesson?.id, folder?.id]);
+  const focused = focus ? focusOf(pieces, focus.chosen) : null;
+  useEffect(() => {
+    if (!focus) return;
+    const piece = focused === null ? null : pieces[focused]!;
+    focus.saw(piece && focused !== null ? { lesson: lesson?.id ?? folder?.id ?? null, at: focused, kind: piece.kind as Code, name: calledOf(piece, focused), ran: ran[focused] ?? null, step: ran[focused] ? works.stepping(focused).at : null } : null);
+  });
 
   return (
     <div class="nb">
       <div class="nb-page" ref={page}>
         <div class="nb-head">
-          <h2>{folder?.name ?? lesson?.name ?? files[0]?.name ?? 'Nothing here yet'}</h2>
+          <h2>{folder?.name ?? (lesson && focus ? tree.titleOf(lesson) : lesson?.name) ?? files[0]?.name ?? 'Nothing here yet'}</h2>
           {pieces.some((one) => one.kind !== 'words') && (
             <span class="nb-way">
               <span>Each piece</span>
@@ -189,7 +203,9 @@ export function Notebook({ app, bench, sliders, light, onOpen }: NotebookProps) 
             class="nb-piece"
             data-kind={piece.kind}
             data-mf-lang={piece.kind === 'words' ? undefined : piece.kind}
-            onFocusIn={piece.kind === 'assembly' ? () => keys(at) : undefined}
+            data-focus={focus && at === focused ? '' : undefined}
+            onFocusIn={piece.kind === 'assembly' ? () => (keys(at), focus?.choose(at)) : piece.kind !== 'words' ? () => focus?.choose(at) : undefined}
+            onPointerDown={focus && piece.kind !== 'words' ? () => focus.choose(at) : undefined}
             onFocusOut={piece.kind === 'assembly' ? (event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && keys(null) : undefined}
           >
             {piece.kind === 'words' ? (
@@ -235,10 +251,11 @@ export function Notebook({ app, bench, sliders, light, onOpen }: NotebookProps) 
                   }
                 />
                 {piece.kind === 'assembly' && piece.text.trim() && <Stepped app={app} at={at} ran={ran[at]!} stepping={works.stepping(at)} standing={stood(at)} />}
-                {piece.kind === 'program' && piece.file && <Programmed app={app} bench={bench} file={piece.file} name={piece.name} />}
+                {piece.kind === 'program' && piece.file && <Programmed app={app} bench={bench} file={piece.file} name={piece.name} beside={!!focus} />}
                 {piece.kind === 'recipe' && <Cook cooked={cooked.get(at)!} />}
-                {piece.kind === 'shader' && piece.text.trim() && (works.prints.none ? <p class="nb-wrong">{works.prints.none}</p> : <canvas class="nb-picture" ref={usePlace(works.prints, at)} width={WIDE} height={TALL} role="img" aria-label={`The picture of piece ${at + 1}`} />)}
-                {at === slid && (
+                {/* On the page the picture is in the column beside it, and drawn once. */}
+                {piece.kind === 'shader' && piece.text.trim() && !focus && (works.prints.none ? <p class="nb-wrong">{works.prints.none}</p> : <canvas class="nb-picture" ref={usePlace(works.prints, at)} width={WIDE} height={TALL} role="img" aria-label={`The picture of piece ${at + 1}`} />)}
+                {at === slid && !focus && (
                   <div class="nb-slid">
                     <ImmediateView panel={sliders} />
                   </div>
@@ -256,7 +273,7 @@ export function Notebook({ app, bench, sliders, light, onOpen }: NotebookProps) 
 }
 
 /** A program is run when it is asked for, and not as it is written: what is under it is what came of it last. */
-function Programmed({ app, bench, file, name }: { app: MoonGlass; bench: Bench; file: string; name: string }) {
+function Programmed({ app, bench, file, name, beside = false }: { app: MoonGlass; bench: Bench; file: string; name: string; beside?: boolean }) {
   const ran = bench.programs.of(file);
   return (
     <div class="nb-ran">
@@ -268,7 +285,8 @@ function Programmed({ app, bench, file, name }: { app: MoonGlass; bench: Bench; 
           {went(ran)}
         </p>
       </div>
-      <Outcome app={app} bench={bench} ran={ran} />
+      {/* On the page what it printed is in the column beside it. */}
+      {!beside && <Outcome app={app} bench={bench} ran={ran} />}
     </div>
   );
 }

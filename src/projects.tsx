@@ -12,6 +12,8 @@ import type { Part, Places } from './places.ts';
 import { treeIn } from './places.ts';
 import { dropIn, lineOf, ofLine, projectLine } from './dropping.ts';
 import { projectNodes } from './projectlines.ts';
+import type { Section } from './page.ts';
+import { sectionOf, withSections } from './page.ts';
 
 export { lineOf, ofLine, projectLine, projectOf } from './dropping.ts';
 
@@ -36,6 +38,8 @@ export const SIGNS: Readonly<Record<string, string>> = {
   conversation: 'M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z',
   part: 'M2.5 2.5h11v11h-11zM2.5 6h11',
   project: 'M2.5 5.5h8v8h-8zM5.5 5.5v-3h8v8h-3',
+  // A heading of the page, as a wiki's side tree draws one.
+  section: 'M5 8h6',
 };
 const sign = (node: OutlineNode): ComponentChildren => (
   <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
@@ -56,6 +60,8 @@ export interface ProjectsProps {
   onChosen?: (lines: readonly string[]) => void;
   /** Adds a project to the workspace, from the button beside the search (the command `project.new`). */
   onAdd?: () => void;
+  /** On the page: the open lesson's sections, drawn under its line, and what a press on one does. */
+  sections?: { of: () => { lesson: string | null; under: readonly string[]; all: readonly Section[] }; onSection: (at: number) => void };
 }
 
 /** The Outline's label, by which the command `projects.search` finds its search box. */
@@ -72,7 +78,7 @@ export const SEVERAL = true;
 /** The part the tree was last drawn with. Kept apart from the tree, which is made anew where the widgets round it come and go. */
 let last: { here: string; project: string } | null = null;
 
-export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, onAdd }: ProjectsProps) {
+export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, onAdd, sections }: ProjectsProps) {
   useHeard(places.listen);
   useHeard(bench.listen);
   const here = places.part.id;
@@ -108,7 +114,11 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
   const source = useMemo((): OutlineSource => {
     // The part that is open is drawn as it is now, any other as it is kept.
     return {
-      nodes: () => projectNodes(places, (part) => (part.id === places.part.id ? bench.tree : treeIn(kept, part))),
+      nodes: () => {
+        const all = projectNodes(places, (part) => (part.id === places.part.id ? bench.tree : treeIn(kept, part)));
+        const of = sections?.of();
+        return of ? withSections(all, of.lesson, of.all, (file) => lineOf(places.part.id, file)) : all;
+      },
       listen: (heard) => {
         const all = [places.listen(heard), bench.listen(heard)];
         return () => all.forEach((one) => one());
@@ -120,6 +130,7 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
       // A drop into a folder or a part moves the things there; one between the parts of a project makes each a part of it. Where
       // something left its part, it is said, with Undo, which puts back all of it at once.
       move: (lines: string | readonly string[], parent: string | null, index: number) => {
+        if ((typeof lines === 'string' ? [lines] : lines).some((one) => sectionOf(one) !== null)) return 'A section moves with its lesson.';
         const treeOf = (part: Part) => (part.id === places.part.id ? bench.tree : treeIn(kept, part));
         const came = dropIn(places, treeOf, typeof lines === 'string' ? [lines] : lines, parent, index);
         if (typeof came === 'string') return came;
@@ -142,16 +153,18 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
         fold="chevron"
         guides
         icon={sign}
-        expanded={unfolded}
+        expanded={sections ? [...new Set([...unfolded, ...sections.of().under])] : unfolded}
         onExpanded={unfold}
         current={bench.chosen === null ? lineOf(here) : lineOf(here, bench.chosenOutput ?? bench.chosen)}
         currentFill
         tagInk="accent"
         cursorMark="focus"
-        lineMenu={(node) => (node.kind === 'project' || node.kind === 'part' ? node.kind : ofLine(node.id).output ? null : 'component')}
+        lineMenu={(node) => (node.kind === 'section' ? null : node.kind === 'project' || node.kind === 'part' ? node.kind : ofLine(node.id).output ? null : 'component')}
         onRefused={(why) => void app.toasts.add(why, { kind: 'error' })}
         {...((SEVERAL ? { several: true, onChosen: (ids: readonly string[]) => onChosen?.(ids) } : {}) as object)}
         onOpen={(node) => {
+          const section = sectionOf(node.id);
+          if (section !== null) return sections?.onSection(section);
           const { part, component, output } = ofLine(node.id);
           if (node.kind === 'project') return turn(node.id);
           if (component === null) {

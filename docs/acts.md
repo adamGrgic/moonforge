@@ -51,6 +51,7 @@ only in the part before them. `./moonforge do` does the same acts from the comma
 | `see.full` | Full screen | `alt+enter` | none: Only the person’s own press may put something on the whole screen or open a window of its own. |
 | `see.window` | Open the picture in its own window | `alt+o` | none: Only the person’s own press may put something on the whole screen or open a window of its own. |
 | `see.browser` | Open the picture in the browser | `alt+shift+o` | none: Only the person’s own press may put something on the whole screen or open a window of its own. |
+| `layout.page` | Lesson as one page |  | none: How the panels lie is the person’s own; the agent opens what it shows (act=open). |
 | `tabs.new` | Open a widget |  | `open` |
 | `sky.*` |  |  | none: How Moonforge looks is the person’s own choice. |
 | `sky.next` | Next background | `alt+k` | none: How Moonforge looks is the person’s own choice. |
