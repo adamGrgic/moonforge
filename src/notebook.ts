@@ -101,6 +101,14 @@ export function going(text: string, pieces: readonly Piece[], index: number, way
   return piece.whole ? cut(text, piece.whole, block) : among(text, text.length, block);
 }
 
+/** The text with a code piece written in another of the notebook's languages: its words and how it goes on kept. A file's piece
+ *  has its language by its name, and is left as it is. */
+export function retyped(text: string, piece: Piece, kind: Exclude<Code, 'program'>): string {
+  if (piece.kind === 'words' || piece.file || !piece.whole || piece.kind === kind) return text;
+  const head = `${WORDS[kind]}${piece.way ? ` ${piece.way}` : ''}`;
+  return cut(text, piece.whole, blockOf(head, held(piece.text)));
+}
+
 /** The text with something new after a piece (−1: before them all). */
 export function putAfter(text: string, pieces: readonly Piece[], after: number, kind: 'words' | Code, body: string): string {
   const piece = pieces[after];

@@ -5,7 +5,7 @@ import { Bench } from './bench.ts';
 import { sharedWorker } from './engine/shared.ts';
 import type { File, Piece } from './notebook.ts';
 import { screenOf } from './seen.ts';
-import { addable, chainsOf, going, isNotebook, piecesOf, putAfter, ranAll, readsFrom, standingAt, without, written } from './notebook.ts';
+import { addable, chainsOf, going, retyped, isNotebook, piecesOf, putAfter, ranAll, readsFrom, standingAt, without, written } from './notebook.ts';
 import { Stepping } from './playhead.ts';
 
 const FILE: File = { id: 'f', kind: 'assembly', name: 'loop.s', text: 'addi t0, t0, 1' };
@@ -238,4 +238,14 @@ test('a notebook offers words and the kinds of code written in it, and an empty 
   assert.deepEqual(addable([piece('words'), piece('shader')]), ['words', 'shader']);
   assert.deepEqual(addable([piece('assembly'), piece('words'), piece('assembly')]), ['words', 'assembly']);
   assert.deepEqual(addable([]), ['words', 'assembly', 'shader', 'recipe']);
+});
+
+test('a code block is written in another of the notebook language and keeps its code', () => {
+  const text = 'Words first.\n\n```asm\nli t0, 5\n```\n';
+  const pieces = piecesOf(text, []);
+  const code = pieces.find((one) => one.kind === 'assembly')!;
+  const now = retyped(text, code, 'shader');
+  assert.match(now, /```glsl\nli t0, 5\n```/);
+  assert.equal(piecesOf(now, []).find((one) => one.kind === 'shader')?.text, 'li t0, 5');
+  assert.equal(retyped(text, pieces[0]!, 'shader'), text, 'words are left as they are');
 });

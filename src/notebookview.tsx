@@ -11,7 +11,7 @@ import type { Done } from './engine/cook.ts';
 import { Kitchen } from './engine/kitchen.ts';
 import { sharedWorker } from './engine/shared.ts';
 import type { Piece, Ran, Standing, Way } from './notebook.ts';
-import { addable, chainsOf, going, goesOn, piecesOf, putAfter, ranAll, readsFrom, standingAt, without, written } from './notebook.ts';
+import { addable, chainsOf, retyped, going, goesOn, piecesOf, putAfter, ranAll, readsFrom, standingAt, without, written } from './notebook.ts';
 import { Stepping } from './playhead.ts';
 import type { Print } from './prints.ts';
 import { Prints, TALL, WIDE } from './prints.ts';
@@ -152,11 +152,13 @@ export function Notebook({ app, bench, sliders, light, onOpen }: NotebookProps) 
   const Add = ({ after }: { after: number }) => (
     <div class="nb-add" data-end={after === pieces.length - 1 || undefined}>
       <span aria-hidden="true">Add</span>
-      {addable(pieces).map((kind) => (
-        <button key={kind} type="button" class="mg-control mg-button quiet" aria-label={`Add ${kind === 'words' ? 'words' : NAMES[kind].toLowerCase()} here`} onClick={() => put(after, kind)}>
-          {kind === 'words' ? 'Words' : NAMES[kind]}
-        </button>
-      ))}
+      <button type="button" class="mg-control mg-button quiet" aria-label="Add words here" onClick={() => put(after, 'words')}>
+        Words
+      </button>
+      {/* A code block in the language the notebook already writes in; its language is chosen on the block itself. */}
+      <button type="button" class="mg-control mg-button quiet" aria-label="Add a code block here" onClick={() => put(after, addable(pieces).find((one) => one !== 'words') ?? 'assembly')}>
+        Code block
+      </button>
     </div>
   );
   const Writing = ({ after }: { after: number }) => adding === after ? <Words text="" writing onWriting={() => setAdding(null)} onWrite={(body) => body.trim() && change((now) => putAfter(now, pieces, after, 'words', body))} /> : null;
@@ -211,7 +213,13 @@ export function Notebook({ app, bench, sliders, light, onOpen }: NotebookProps) 
                           {piece.name}
                         </button>
                       ) : (
-                        <span>{NAMES[piece.kind]}</span>
+                        <select class="mg-control nb-language" aria-label="The block's language" value={piece.kind} onChange={(event) => change((now) => retyped(now, piece, (event.target as HTMLSelectElement).value as 'assembly' | 'shader' | 'recipe'))}>
+                          {(['assembly', 'shader', 'recipe'] as const).map((one) => (
+                            <option key={one} value={one}>
+                              {NAMES[one]}
+                            </option>
+                          ))}
+                        </select>
                       )}
                       {pieces.slice(0, at).some((one) => one.kind === piece.kind || (piece.kind === 'shader' && one.kind === 'recipe')) && (
                         <button type="button" class="mg-control mg-button quiet" aria-pressed={goesOn(piece, rest)} onClick={() => turn(at)}>
