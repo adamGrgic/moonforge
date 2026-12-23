@@ -385,10 +385,10 @@ export class Places {
     this.go(this.ownerOf(part).id, part);
   }
 
-  /** A part, empty, at the end of a project, which is gone to unless `go` is false. */
-  addPart(name: string, project = this.project.id, go = true): Part {
+  /** A part, empty, at the end of a project or the `at`th place among its parts from 0, which is gone to unless `go` is false. */
+  addPart(name: string, project = this.project.id, go = true, at: number | null = null): Part {
     const made: Part = { id: fresh(), name: name.trim(), begins: 'empty' };
-    this.changedProject(project, (one) => ({ ...one, parts: [...one.parts, made], last: go ? made.id : one.last }));
+    this.changedProject(project, (one) => ({ ...one, parts: at === null ? [...one.parts, made] : again(one.parts, made, Math.max(0, Math.min(at, one.parts.length))), last: go ? made.id : one.last }));
     return made;
   }
   /** A project begins with one part, since there is always one open. */

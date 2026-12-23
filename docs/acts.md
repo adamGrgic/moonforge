@@ -36,7 +36,7 @@ only in the part before them. `./moonforge do` does the same acts from the comma
 | `component.rename` | Rename what is open… |  | `rename` (id=ID) |
 | `component.copy` | Copy what is open | `alt+shift+d` | `copy` |
 | `component.remove` | Delete what is open |  | `remove` (id=ID) |
-| `component.move` | Move what is open… |  | `move` (id=ID into=ID, into=top, to=ID) |
+| `component.move` | Move what is open… |  | `move` (id=ID into=ID, into=top, to=ID, to=project) |
 | `lab.next` | Next lesson | `alt+n` | `go` (to=next) |
 | `lab.back` | Lesson before | `alt+b` | `go` (to=back) |
 | `lab.check` | Check my answer | `mod+enter` | `check` |
@@ -160,7 +160,7 @@ only in the part before them. `./moonforge do` does the same acts from the comma
 | component | open | `go` |
 | component | rename | `rename` (id=ID) |
 | component | copy | `copy` |
-| component | move | `move` (id=ID into=ID, into=top, to=ID) |
+| component | move | `move` (id=ID into=ID, into=top, to=ID, to=project) |
 | component | remove | `remove` (id=ID) |
 | commands | COMMAND | `write` (the recipe with the line in it) |
 | apart | PANEL-full, PANEL-window, PANEL-browser | none: Only the person’s own press may put something on the whole screen or open a window of its own. |
@@ -177,7 +177,8 @@ only in the part before them. `./moonforge do` does the same acts from the comma
 | Keep, in Artifacts | `keep` |
 | Keep mine and Take theirs, of a lesson both changed | `update` (take=false, take=true) |
 | A line of the Projects tree | `go` |
-| A line of the Projects tree dragged to another place | `move` (id=ID into=ID at=N) |
+| A line of the Projects tree dragged to another place | `move` (id=ID into=ID at=N, to=ID) |
+| Lines of the Projects tree dropped between the parts of a project | `move` (id=ID to=project at=N) |
 | An artifact, in Artifacts | `see` |
 
 ## The acts
@@ -205,7 +206,7 @@ Each is said by `mw emit` of the app's act topic, as the agent is told: `act=NAM
 | `remove` | `id=ID` | Deletes something of the part by its id, a folder with all in it, or a part, a project or a workspace (part=ID, project=ID, workspace=ID, with no id), as Delete does, and can be undone. |
 | `fresh` | `id=loop` | Puts a file back as it came, as Put this file back as it came does, and can be undone. |
 | `update` | `take=true` | Settles an update of the lesson that is open where both they and a newer version changed it: take=false keeps theirs, take=true takes the newer one. With part=ID or project=ID, the same of its name. |
-| `move` | `id=ID into=ID` | Moves something of the part by its id, or several in their order (id=A,B,C), each with all that is in it (a lesson's folder with its lesson and its files), as one change: into=ID puts it in a folder, into=top at the top of the part, to=ID in another part (at its top, or in its folder into=ID), and at=N makes it the Nth there. A project goes to another workspace with project=ID workspace=ID. Its name stays as it is: Tidy names, after, numbers a series again. It can be undone. |
+| `move` | `id=ID into=ID` | Moves something of the part by its id, or several in their order (id=A,B,C), each with all that is in it (a lesson's folder with its lesson and its files), as one change: into=ID puts it in a folder, into=top at the top of the part, to=ID in another part (at its top, or in its folder into=ID), and at=N makes it the Nth there. to=project makes each a part of the project the part is of (project=ID of another), as a drop between parts does: a folder becomes a part of its name holding what it held, and goes; a lesson or a file becomes a part holding it; at=N makes the first the Nth part. A project goes to another workspace with project=ID workspace=ID. A name it keeps stays as it is: Tidy names, after, numbers a series again. It can be undone. |
 | `tidy` | `only=KEY` | Puts Tidy names before them: each rename that would put their names into the convention, for them to choose or leave; with only=KEY (several apart by commas) those alone. |
 | `play` | `on=true` | Plays the run of the code being worked on (the assembly, the recipe or the program's steps), or pauses it with on=false, as Play or pause does. |
 | `speed` | `to=faster` | Makes the run of the code being worked on faster or slower (to=faster, to=slower, or one of its speeds by its number). |

@@ -8,26 +8,14 @@ import type { Kept } from '../../moonglass/src/core/kept.ts';
 import type { OutlineNode, OutlineSource } from '../../moonglass/src/core/outline.ts';
 import { Outline, useHeard } from '../../moonglass/src/preact/index.ts';
 import type { Bench } from './bench.ts';
-import type { Places } from './places.ts';
+import type { Part, Places } from './places.ts';
 import { treeIn } from './places.ts';
 import { outputsOf } from './artifacts.ts';
 import type { Component, Tree } from './tree.ts';
 import { isCode } from './tree.ts';
-import { moveIn } from './changing.ts';
+import { dropIn, lineOf, ofLine, projectLine } from './dropping.ts';
 
-/**
- * A line of the tree: a project (`w:…`), a part of one (`p:…`), a component of that (`c:part:component`), or an output of it
- * (`c:part:component:what`). The letters are from when a project was called a workspace, and a part a project: which lines are
- * open is kept by them.
- */
-export const lineOf = (part: string, component?: string): string => (component === undefined ? `p:${part}` : `c:${part}:${component}`);
-export const projectLine = (project: string): string => `w:${project}`;
-/** The project a line is, and null where it is something in one. */
-export const projectOf = (line: string | null): string | null => (line?.startsWith('w:') ? line.slice(2) : null);
-export const ofLine = (line: string): { part: string; component: string | null; output: string | null } => {
-  const [, part = '', component = null, output = null] = line.split(':');
-  return { part, component, output };
-};
+export { lineOf, ofLine, projectLine, projectOf } from './dropping.ts';
 
 const OPEN = 'moonforge.unfolded';
 /** Among the branches that are open: that they were kept since rocketfactory is a project of its own. */
@@ -136,22 +124,15 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen }: 
       moveSeveral(ids: readonly string[], parent: string | null, index: number) {
         return this.move(ids, parent, index);
       },
+      // A drop into a folder or a part moves the things there; one between the parts of a project makes each a part of it. Where
+      // something left its part, it is said, with Undo, which puts back all of it at once.
       move: (lines: string | readonly string[], parent: string | null, index: number) => {
-        const all = (typeof lines === 'string' ? [lines] : lines).map(ofLine);
-        const into = parent === null ? null : ofLine(parent);
-        const [from] = all;
-        if (!from || all.some((one) => one.component === null)) return 'Projects and their parts stand in the order they were made.';
-        if (!into || all.some((one) => into.part !== one.part)) return 'A component stays in its own part.';
-        if (from.part !== places.part.id) return 'Open that part first.';
-        if (all.some((one) => one.output)) return 'An output stays with its file. Keep it, and it is a thing of its own.';
-        if (into.output || isCode(bench.tree.get(into.component))) return 'Only a folder holds other things.';
-        // The place is counted among the lines that are seen, and some that stand there are listed under their files.
-        const { tree } = bench;
-        const ids = all.map((one) => one.component!);
-        const seen = tree.shownIn(into.component).filter((one) => !ids.includes(one.id));
-        const among = tree.children(into.component).filter((one) => !ids.includes(one.id));
-        const back = moveIn(() => tree, places.part, ids, places.part, into.component, (seen[index] ? among.indexOf(seen[index]) : among.length) + 1);
-        return typeof back === 'string' ? back : undefined;
+        const treeOf = (part: Part) => (part.id === places.part.id ? bench.tree : treeIn(kept, part));
+        const came = dropIn(places, treeOf, typeof lines === 'string' ? [lines] : lines, parent, index);
+        if (typeof came === 'string') return came;
+        bench.tell();
+        if (came.says) app.toasts.add(came.says, { action: { label: 'Undo', run: () => (came.back(), bench.tell()) } });
+        return undefined;
       },
     };
   }, []);

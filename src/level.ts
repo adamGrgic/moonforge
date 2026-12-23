@@ -28,7 +28,7 @@ export const LEVEL: Readonly<Record<string, Level>> = {
   'component.rename': act('rename', 'id=ID'),
   'component.copy': act('copy'),
   'component.remove': act('remove', 'id=ID'),
-  'component.move': act('move', 'id=ID into=ID, into=top, to=ID'),
+  'component.move': act('move', 'id=ID into=ID, into=top, to=ID, to=project'),
   'part.new': act('part'),
   'part.rename': act('rename', 'part=ID'),
   'part.remove': act('remove', 'part=ID'),
@@ -98,7 +98,7 @@ export const MENUS: Readonly<Record<string, Readonly<Record<string, Level>>>> = 
   places: { 'w-ID': WHERE, 'new-workspace': act('workspace'), 'rename-workspace': act('rename', 'workspace=ID'), 'remove-workspace': act('remove', 'workspace=ID') },
   project: { 'take-name': act('update', 'project=ID take=true'), 'keep-name': act('update', 'project=ID take=false'), rename: act('rename', 'project=ID'), add: act('part, lesson, file, folder, project'), move: act('move', 'project=ID workspace=ID'), remove: act('remove', 'project=ID') },
   part: { 'take-name': act('update', 'part=ID take=true'), 'keep-name': act('update', 'part=ID take=false'), rename: act('rename', 'part=ID'), add: act('lesson, file, folder, part'), remove: act('remove', 'part=ID') },
-  component: { notebook: act('open', 'panel=notebook'), add: act('file, folder', 'in=ID'), open: act('go'), rename: act('rename', 'id=ID'), copy: act('copy'), move: act('move', 'id=ID into=ID, into=top, to=ID'), remove: act('remove', 'id=ID') },
+  component: { notebook: act('open', 'panel=notebook'), add: act('file, folder', 'in=ID'), open: act('go'), rename: act('rename', 'id=ID'), copy: act('copy'), move: act('move', 'id=ID into=ID, into=top, to=ID, to=project'), remove: act('remove', 'id=ID') },
   commands: { 'COMMAND': act('write', 'the recipe with the line in it') },
   apart: { 'PANEL-full, PANEL-window, PANEL-browser': APART },
   panels: { 'PANEL': act('open') },
@@ -113,7 +113,8 @@ export const BUTTONS: Readonly<Record<string, Level>> = {
   'Keep, in Artifacts': act('keep'),
   'Keep mine and Take theirs, of a lesson both changed': act('update', 'take=false, take=true'),
   'A line of the Projects tree': act('go'),
-  'A line of the Projects tree dragged to another place': act('move', 'id=ID into=ID at=N'),
+  'A line of the Projects tree dragged to another place': act('move', 'id=ID into=ID at=N, to=ID'),
+  'Lines of the Projects tree dropped between the parts of a project': act('move', 'id=ID to=project at=N'),
   'An artifact, in Artifacts': act('see'),
 };
 

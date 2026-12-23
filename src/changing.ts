@@ -11,7 +11,7 @@ import { artifactsOf, keptName, taken } from './artifacts.ts';
 import type { Bench } from './bench.ts';
 import { saying } from './engine/recipe.ts';
 import { lessonOf } from './lessons.ts';
-import { numberOf, tidied } from './names.ts';
+import { numberOf, tidied, titleOf } from './names.ts';
 import type { Part, Places } from './places.ts';
 import type { Rename } from './tidy.ts';
 import { applyTidy, isLessonLike, lessonNamed, tidyNames } from './tidy.ts';
@@ -86,6 +86,60 @@ function moveOne(treeOf: (part: Part) => Tree, from: Part, id: string, to: Part,
     again.remove(id);
     back.move(id, was.in, was.at);
   };
+}
+
+/** What each thing chosen of a part is called as a part of its own: a folder as it is, a file without its ending, each put into the
+ *  convention. Where the parts of the project are numbered it is numbered by the place it would have among them; where they are not,
+ *  the number it had among lessons goes, since a series is numbered all through or not at all. */
+const partNames = (tree: Tree, chosen: readonly Component[], parts: readonly Part[], place: number): string[] => {
+  const numbered = parts.some((one) => numberOf(one.name) !== null);
+  return chosen.map((one, n) => {
+    const name = (one.kind === 'lesson' ? tree.titleOf(one) : isCode(one) ? one.name.replace(/\.[a-z0-9]+$/i, '') : one.name).trim();
+    return numbered ? tidied(name, { at: place + n + 1, numbered }) : tidied(titleOf(name));
+  });
+};
+
+/** Things of a part made parts of a project, each at its place among the parts from `place` (from 0; null: at the end), in their order:
+ *  a folder becomes a part named as it is, holding what it held at its top, and is taken away once emptied; a lesson or a file alone
+ *  becomes a part holding it. All of it is one change: what puts it all back, or why it cannot be done, in a sentence. */
+export function partsFrom(places: Places, treeOf: (part: Part) => Tree, from: Part, ids: readonly string[], project: string, place: number | null = null): (() => void) | string {
+  const here = treeOf(from);
+  const owner = places.workspaces.flatMap((one) => one.projects).find((one) => one.id === project);
+  if (!owner) return `There is no project with the id ${project}.`;
+  const all: Component[] = [];
+  for (const id of ids) {
+    const one = here.get(id);
+    if (!one) return `There is nothing with the id ${id} here.`;
+    if (!all.includes(one)) all.push(one);
+  }
+  const chosen = all.filter((one) => !all.some((each) => each !== one && here.listed(each.id).includes(one)));
+  if (!chosen.length) return 'Choose something of a part to make a part of.';
+  if (chosen.some((one) => [one, ...here.listed(one.id)].some((each) => each.kind === 'conversation'))) return 'A part has its one conversation, which stays with it.';
+  const at = place === null ? owner.parts.length : Math.max(0, Math.min(place, owner.parts.length));
+  const names = partNames(here, chosen, owner.parts, at);
+  for (const [n, name] of names.entries()) {
+    if (places.refuses(name, owner.parts)) return `There is a part called ${name} in ${owner.name} already. Rename ${chosen[n]!.name} first, or drop it into that part.`;
+    if (names.slice(0, n).some((one) => one.toLowerCase() === name.toLowerCase())) return `Two of them would be parts called ${name}: rename one first.`;
+  }
+  const backs: (() => void)[] = [];
+  const back = () => backs.splice(0).reverse().forEach((one) => one());
+  for (const [n, one] of chosen.entries()) {
+    const part = places.addPart(names[n]!, owner.id, false, at + n);
+    backs.push(() => void places.removePart(part.id));
+    const inner = one.kind === 'folder' ? treeOf(from).children(one.id).map((each) => each.id) : [one.id];
+    if (inner.length) {
+      const moved = moveIn(treeOf, from, inner, part, null);
+      if (typeof moved === 'string') return (back(), moved);
+      backs.push(moved);
+    }
+    if (one.kind === 'folder') {
+      const tree = treeOf(from);
+      const taken = tree.remove(one.id);
+      if (typeof taken === 'string') return (back(), taken);
+      backs.push(() => treeOf(from).putBack(taken));
+    }
+  }
+  return back;
 }
 
 /** What the person is asked: whether they are sure, and whether a change is to go in, which they see first. True for its button. */
@@ -206,6 +260,25 @@ export const changesOn = ({ places, treeOf, bench, ask, wrote, undone, moved, re
       made();
       moved?.(project.name, into.name, () => (back(), made()));
       return { done: `${project.name} is in ${into.name} now.` };
+    });
+  };
+
+  /** Things of a part, each made a part of a project, at its place among the parts, as one change. */
+  const moveToParts = (given: Readonly<Record<string, unknown>>, from: Part, ids: readonly string[]): Outcome => {
+    const owner = given.project === undefined ? places.ownerOf(from.id) : places.workspaces.flatMap((one) => one.projects).find((one) => one.id === String(given.project));
+    if (!owner) return `There is no project with the id ${String(given.project)}.`;
+    const place = given.at === undefined ? null : Number(given.at);
+    if (place !== null && !(Number.isInteger(place) && place >= 1)) return 'Say its place among the parts as at=1 for the first, at=2 for the second, and so on.';
+    const tree = treeOf(from);
+    const what = ids.length === 1 ? tree.get(ids[0]!)!.name : `${ids.length} things, ${ids.map((id) => tree.get(id)!.name).join(', ')},`;
+    return asked(`make ${what} ${ids.length === 1 ? 'a part' : 'parts'} of ${owner.name}`, { title: `Make ${ids.length === 1 ? tree.get(ids[0]!)!.name : `${ids.length} things`} ${ids.length === 1 ? 'a part' : 'parts'} of ${owner.name}?`, says: 'The agent asks to make each a part of its own, with all that is in it. A folder that is emptied goes, and you can undo it all right after.', does: 'Move' }, () => {
+      const before = new Set(owner.parts.map((one) => one.id));
+      const back = partsFrom(places, treeOf, from, ids, owner.id, place === null ? null : place - 1);
+      if (typeof back === 'string') return back;
+      made();
+      const now = places.workspaces.flatMap((one) => one.projects).find((one) => one.id === owner.id)?.parts.filter((one) => !before.has(one.id)) ?? [];
+      moved?.(ids.length === 1 ? tree.get(ids[0]!)!.name : `${ids.length} things`, owner.name, () => (back(), made()));
+      return { done: `${now.length === 1 ? 'It is the part' : 'They are the parts'} ${now.map((one) => `${one.name} (part=${one.id})`).join(', ')} of ${owner.name} now.` };
     });
   };
 
@@ -489,16 +562,17 @@ export const changesOn = ({ places, treeOf, bench, ask, wrote, undone, moved, re
     {
       name: 'move',
       takes: 'id=ID into=ID',
-      says: 'Moves something of the part by its id, or several in their order (id=A,B,C), each with all that is in it (a lesson\'s folder with its lesson and its files), as one change: into=ID puts it in a folder, into=top at the top of the part, to=ID in another part (at its top, or in its folder into=ID), and at=N makes it the Nth there. A project goes to another workspace with project=ID workspace=ID. Its name stays as it is: Tidy names, after, numbers a series again. It can be undone.',
+      says: 'Moves something of the part by its id, or several in their order (id=A,B,C), each with all that is in it (a lesson\'s folder with its lesson and its files), as one change: into=ID puts it in a folder, into=top at the top of the part, to=ID in another part (at its top, or in its folder into=ID), and at=N makes it the Nth there. to=project makes each a part of the project the part is of (project=ID of another), as a drop between parts does: a folder becomes a part of its name holding what it held, and goes; a lesson or a file becomes a part holding it; at=N makes the first the Nth part. A project goes to another workspace with project=ID workspace=ID. A name it keeps stays as it is: Tidy names, after, numbers a series again. It can be undone.',
       run: (given, here): Outcome => {
-        if (given.project !== undefined) return moveProject(given);
+        if (given.project !== undefined && given.id === undefined) return moveProject(given);
         if (given.id === undefined) return 'Say what is moved: id=ID of a thing of a part, or project=ID with workspace=ID.';
         const at = partIn(given, here);
         if (typeof at === 'string') return at;
         const ids = String(given.id).split(',').map((one) => one.trim()).filter(Boolean);
         const missing = ids.find((id) => !at.tree.get(id));
         if (missing) return `There is nothing in ${at.part.name} with the id ${missing}.`;
-        if (given.into === undefined && given.to === undefined) return 'Say where it goes: into=ID of a folder, into=top, or to=ID of another part.';
+        if (given.into === undefined && given.to === undefined && given.project === undefined) return 'Say where it goes: into=ID of a folder, into=top, to=ID of another part, or to=project to make it a part of its own.';
+        if (given.to === 'project' || given.project !== undefined) return moveToParts(given, at.part, ids);
         const toPart = given.to === undefined ? at.part : places.partOf(String(given.to));
         if (!toPart) return `There is no part with the id ${String(given.to)}.`;
         const there = toPart.id === at.part.id ? at.tree : treeOf(toPart);
