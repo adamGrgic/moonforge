@@ -15,6 +15,12 @@ The bars count a thousand draws. Now all are `the`.
 > **Try it.** Write `pick(u)` so that the bars come out near 500, 300 and 200.
 
 ```javascript start hat.js
+// Reading JavaScript:
+//   const name = value    gives a value a name; let, where it will change
+//   [a, b, c]             a list: list[0] is its first, list.length how many it has
+//   function f(x) { }     work with a name; return hands back what it made
+//   for (...) { }         does the lines in { } again and again
+//   x += 1                adds 1 to x; console.log(x) prints it
 const words = ['the', 'cat', 'sat'];
 const chances = [0.5, 0.3, 0.2];
 
@@ -26,6 +32,7 @@ function random() {
 }
 
 // The place of the word that u falls on: 0 for the, 1 for cat, 2 for sat.
+// A piece owns the number it begins at, and not the one it ends at: 0.5 itself is cat's.
 // One way: go along the words and take each chance away from u.
 // The word that brings u below 0 is the one.
 function pick(u) {
@@ -44,33 +51,17 @@ console.log('@bars draws-of-the-cat-sat', JSON.stringify(counts));
 ```
 ```javascript tests
 {
-  const shown = (one) => (Array.isArray(one) ? `[${one.map(shown).join(', ')}]`
-    : typeof one === 'number' ? String(Number(one.toFixed(4))) : JSON.stringify(one));
-  const same = (got, want) => (Array.isArray(want)
-    ? Array.isArray(got) && got.length === want.length && want.every((one, at) => same(got[at], one))
-    : typeof want === 'number' ? typeof got === 'number' && Math.abs(got - want) <= 0.0005 : got === want);
-  const check = (says, work, want = true) => {
-    try {
-      const got = work();
-      const right = typeof want === 'function' ? want(got) : same(got, want);
-      const should = typeof want === 'function' ? '' : `, and should give ${shown(want)}`;
-      console.log(right ? `@ok ${says}` : `@no ${says}. It gave ${shown(got)}${should}`);
-    } catch (wrong) {
-      console.log(`@no ${says}: ${wrong}`.replace(/\s+/g, ' ').slice(0, 400));
-    }
-  };
-  check('a number below 0.5 falls on the', () => [pick(0.1), pick(0.49)], [0, 0]);
-  check('one from 0.5 to 0.8 falls on cat', () => [pick(0.51), pick(0.79)], [1, 1]);
-  check('one above 0.8 falls on sat', () => [pick(0.81), pick(0.99)], [2, 2]);
   const drawn = (begins) => {
     last = begins;
     const counts = [0, 0, 0];
     for (let n = 0; n < 1000; n++) counts[pick(random())] += 1;
     return counts;
   };
-  const near = (counts) => counts.every((count, at) => Math.abs(count - 1000 * chances[at]) < 60);
-  check('a thousand draws come out near 500, 300 and 200', () => drawn(1), near);
-  check('and a thousand others do too', () => drawn(7), near);
+  check('a number below 0.5 falls on the', () => [pick(0), pick(0.1), pick(0.49)], [0, 0, 0]);
+  check('one from 0.5 up to 0.8 falls on cat', () => [pick(0.5), pick(0.51), pick(0.79)], [1, 1, 1]);
+  check('one from 0.8 up falls on sat', () => [pick(0.8), pick(0.81), pick(0.99)], [2, 2, 2]);
+  check('the thousand draws of this program', () => drawn(1), [488, 306, 206]);
+  check('a thousand others', () => drawn(7), [519, 280, 201]);
 }
 ```
 ```done
@@ -108,7 +99,7 @@ console.log('@bars draws-of-the-cat-sat', JSON.stringify(counts));
 # Count to check
 Was `pick` right? One draw cannot say: `sat` may come first, though its chance is 0.2.
 
-Many draws can. Count how often each word came, and divide by the number of draws. That is the word's **share**. The more draws, the nearer each share comes to the word's chance. It is seldom equal. It is near, and nearer with more.
+Many draws can. Count how often each word came, and divide by the number of draws. That is the word's **share**. With more draws a share usually comes nearer the word's chance. It is seldom equal, and now and then it moves away.
 
 This is how anything that draws by chance is checked: draw often, count, and see that the shares are near the chances.
 
@@ -141,6 +132,11 @@ function shares(n) {
   return [0, 0, 0];
 }
 
+// More JavaScript, as it is met here:
+//   for (const n of list) { }    does the lines in { } for each n in the list
+//   (share) => share * 2         a short function: what stands after => is handed back
+//   list.map(f)                  a new list: f of each one in the old
+//   `share/${word}`              text, with the value of word put in
 for (const n of [10, 100, 1000, 10000, 100000]) {
   const got = shares(n);
   console.log(n, 'draws:', got.map((share) => share.toFixed(3)).join('  '));
@@ -151,30 +147,17 @@ for (const n of [10, 100, 1000, 10000, 100000]) {
 ```
 ```javascript tests
 {
-  const shown = (one) => (Array.isArray(one) ? `[${one.map(shown).join(', ')}]`
-    : typeof one === 'number' ? String(Number(one.toFixed(4))) : JSON.stringify(one));
-  const same = (got, want) => (Array.isArray(want)
-    ? Array.isArray(got) && got.length === want.length && want.every((one, at) => same(got[at], one))
-    : typeof want === 'number' ? typeof got === 'number' && Math.abs(got - want) <= 0.0005 : got === want);
-  const check = (says, work, want = true) => {
-    try {
-      const got = work();
-      const right = typeof want === 'function' ? want(got) : same(got, want);
-      const should = typeof want === 'function' ? '' : `, and should give ${shown(want)}`;
-      console.log(right ? `@ok ${says}` : `@no ${says}. It gave ${shown(got)}${should}`);
-    } catch (wrong) {
-      console.log(`@no ${says}: ${wrong}`.replace(/\s+/g, ' ').slice(0, 400));
-    }
+  const rounded = (one) => (Array.isArray(one) ? one.map(rounded)
+    : Number.isFinite(one) ? Math.round(one * 10000) / 10000 : String(one));
+  const from = (begins, n) => {
+    last = begins;
+    return rounded(shares(n));
   };
-  const sorted = (all) => [...all].sort((one, other) => one - other);
-  check('after one draw, one word has the whole share', () => sorted(shares(1)), [0, 0, 1]);
-  check('the shares of 7 draws add up to 1', () => shares(7).reduce((sum, one) => sum + one, 0), 1);
-  check('each share of 4 draws is a count of quarters', () => shares(4), (got) =>
-    Array.isArray(got) && got.length === 3 && got.every((one) => Number.isInteger(one * 4)));
-  last = 3;
-  check('after 50000 draws each share is within 0.01 of its chance', () => shares(50000), (got) =>
-    Array.isArray(got) && got.length === 3 && got.every((one, at) => Math.abs(one - chances[at]) < 0.01));
-  check('ten draws are drawn from random(), and nothing more', () => {
+  check('one draw gives one word the whole share', () => from(1, 1), [1, 0, 0]);
+  check('four draws that come out the, the, cat, cat', () => from(1, 4), [0.5, 0.5, 0]);
+  check('the shares of seven draws add up to 1', () => shares(7).reduce((sum, one) => sum + one, 0), 1);
+  check('the shares of 50000 draws', () => from(3, 50000), [0.5049, 0.297, 0.1981]);
+  check('ten draws take ten numbers from random(), and no more', () => {
     last = 1;
     shares(10);
     const after = last;
@@ -185,7 +168,7 @@ for (const n of [10, 100, 1000, 10000, 100000]) {
 }
 ```
 ```done
-Ten draws can be far off, and a hundred thousand hardly at all. A small count proves little: that holds for testing a model too.
+Ten draws can be far off, and a hundred thousand hardly at all: a hundred times the draws, about a tenth of the miss. A small count proves little, and that holds for testing a model too.
 ```
 ```javascript answer
 const words = ['the', 'cat', 'sat'];
@@ -229,7 +212,7 @@ So the same seed gives the same draws, every time. That is wanted. A run that we
 
 Another seed gives other draws, with the same chances.
 
-Here `sentence(start, n)` draws `n` words. It should begin from the seed `start`, and does not yet. So the first two lines differ, though both say seed 3.
+Here `sentence(start, n)` draws `n` words, and is meant to begin from the seed `start`. The program asks for seed 3 twice. Will the two lines be the same? Decide, then run.
 
 > **Try it.** Let `sentence` set `seed` to `start` before it draws.
 
@@ -267,21 +250,6 @@ console.log('seed 5:', sentence(5, 8));
 ```
 ```javascript tests
 {
-  const shown = (one) => (Array.isArray(one) ? `[${one.map(shown).join(', ')}]`
-    : typeof one === 'number' ? String(Number(one.toFixed(4))) : JSON.stringify(one));
-  const same = (got, want) => (Array.isArray(want)
-    ? Array.isArray(got) && got.length === want.length && want.every((one, at) => same(got[at], one))
-    : typeof want === 'number' ? typeof got === 'number' && Math.abs(got - want) <= 0.0005 : got === want);
-  const check = (says, work, want = true) => {
-    try {
-      const got = work();
-      const right = typeof want === 'function' ? want(got) : same(got, want);
-      const should = typeof want === 'function' ? '' : `, and should give ${shown(want)}`;
-      console.log(right ? `@ok ${says}` : `@no ${says}. It gave ${shown(got)}${should}`);
-    } catch (wrong) {
-      console.log(`@no ${says}: ${wrong}`.replace(/\s+/g, ' ').slice(0, 400));
-    }
-  };
   check('seed 3 gives the words it always gives', () => sentence(3, 8), 'the cat sat cat the sat cat the');
   check('and gives them again', () => sentence(3, 8), 'the cat sat cat the sat cat the');
   check('whatever was drawn in between', () => {
@@ -291,12 +259,12 @@ console.log('seed 5:', sentence(5, 8));
     random();
     return sentence(8, 12) === first;
   });
-  check('another seed gives other words', () => sentence(3, 12) !== sentence(5, 12));
+  check('seed 5 gives other words', () => sentence(5, 8), 'the cat the sat cat the the the');
   check('it still draws as many words as asked', () => sentence(4, 5).split(' ').length, 5);
 }
 ```
 ```done
-Every lab of this course draws from a seed, which is why your numbers can be checked. Code that teaches a model sets one in its first lines.
+This program draws from a seed, which is why its numbers can be checked. Code that teaches a model sets one in its first lines.
 ```
 ```javascript answer
 const words = ['the', 'cat', 'sat'];
@@ -328,4 +296,91 @@ function sentence(start, n) {
 console.log('seed 3:', sentence(3, 8));
 console.log('seed 3:', sentence(3, 8));
 console.log('seed 5:', sentence(5, 8));
+```
+
+# A loaded die
+A die has six faces. This one is loaded: the six comes up half the time, and each other face one time in ten.
+
+Nothing is written for you here but `random()`. You have made each piece before:
+
+- `pick(chances, u)`: the place of the face that `u` falls on. The chances are handed in this time, so that it works for any list of them.
+- `shares(chances, n, start)`: set the seed to `start`, draw `n` times, and give back the share of each face.
+
+The program then rolls the die 6000 times from the seed 1, and draws the shares as bars. The last bar should stand near 0.5, and the others near 0.1.
+
+> **Try it.** Write `pick` and `shares`.
+
+```javascript start die.js
+const loaded = [0.1, 0.1, 0.1, 0.1, 0.1, 0.5];
+
+let seed = 1;
+function random() {
+  seed = (seed * 1664525 + 1013904223) % 4294967296;
+  return seed / 4294967296;
+}
+
+function pick(chances, u) {
+}
+
+function shares(chances, n, start) {
+}
+
+const got = shares(loaded, 6000, 1) ?? [];
+console.log('the share of each face:', got.map((share) => share.toFixed(3)).join('  '));
+if (got.length > 0) {
+  console.log('@bars share-of-each-face', JSON.stringify(got));
+}
+```
+```javascript tests
+{
+  const rounded = (one) => (Array.isArray(one) ? one.map(rounded)
+    : Number.isFinite(one) ? Math.round(one * 10000) / 10000 : String(one));
+  const hat = [0.25, 0.25, 0.5];
+  check('pick, for a hat of 0.25, 0.25 and 0.5', () => [0.1, 0.3, 0.6, 0.99].map((u) => pick(hat, u)), [0, 1, 2, 2]);
+  check('pick, for the die', () => [0.05, 0.25, 0.45, 0.75].map((u) => pick(loaded, u)), [0, 2, 4, 5]);
+  check('a face with chance 0 is never picked', () => [pick([0, 1], 0), pick([0.5, 0, 0.5], 0.5)], [1, 2]);
+  check('6000 rolls of the die from the seed 1', () => rounded(shares(loaded, 6000, 1)),
+    [0.1043, 0.0987, 0.1018, 0.1022, 0.0947, 0.4983]);
+  check('and the same again, whatever was drawn in between', () => {
+    random();
+    return rounded(shares(loaded, 6000, 1));
+  }, [0.1043, 0.0987, 0.1018, 0.1022, 0.0947, 0.4983]);
+  check('another hat and another seed', () => rounded(shares(hat, 1000, 2)), [0.23, 0.226, 0.544]);
+  check('one roll gives one face the whole share', () => rounded(shares(hat, 1, 5)), [1, 0, 0]);
+}
+```
+```done
+Pick, count and seed: with these three you can try any list of chances, and get the same numbers tomorrow.
+```
+```javascript answer
+const loaded = [0.1, 0.1, 0.1, 0.1, 0.1, 0.5];
+
+let seed = 1;
+function random() {
+  seed = (seed * 1664525 + 1013904223) % 4294967296;
+  return seed / 4294967296;
+}
+
+function pick(chances, u) {
+  for (let i = 0; i < chances.length; i++) {
+    u -= chances[i];
+    if (u < 0) return i;
+  }
+  return chances.length - 1;
+}
+
+function shares(chances, n, start) {
+  seed = start;
+  const counts = chances.map(() => 0);
+  for (let i = 0; i < n; i++) {
+    counts[pick(chances, random())] += 1;
+  }
+  return counts.map((count) => count / n);
+}
+
+const got = shares(loaded, 6000, 1) ?? [];
+console.log('the share of each face:', got.map((share) => share.toFixed(3)).join('  '));
+if (got.length > 0) {
+  console.log('@bars share-of-each-face', JSON.stringify(got));
+}
 ```
