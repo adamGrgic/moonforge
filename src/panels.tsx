@@ -117,9 +117,6 @@ export function Lesson({ app, bench, onOpen }: { app: MoonGlass; bench: Bench; o
         <button type="button" class="mg-control mg-button ghost" disabled={at === lessons.length - 1} onClick={() => app.run('lab.next')}>
           Next
         </button>
-        <button type="button" class="mg-control mg-button ghost" aria-pressed={edits} disabled={!text} onClick={() => setWriting(edits ? null : lesson.id)}>
-          {edits ? 'Done' : 'Edit'}
-        </button>
         <button type="button" class="mg-control mg-button ghost" onClick={() => app.run('notebook.open')}>
           Notebook
         </button>

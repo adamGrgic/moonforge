@@ -477,6 +477,11 @@ html {
   margin-right: auto;
 }
 
+/* Back and Next keep the row's ink where there is no lesson before or after: nothing happens on a press, and the row reads as one. */
+.mf-which .mg-button:disabled {
+  color: var(--mg-dim);
+}
+
 .mf-lesson blockquote {
   margin: 18px 0;
   padding: 0 0 0 14px;
