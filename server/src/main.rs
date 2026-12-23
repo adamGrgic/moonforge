@@ -48,6 +48,17 @@ fn run() -> Result<(), String> {
         Some("serve") => {
             let (id, data) = (given("--id")?, data()?);
             let port: u16 = given("--port")?.parse().map_err(|_| "--port is a number from 0 to 65535")?;
+            // Where agents' programs are found, asked of the person's login shell now, before anything is started.
+            let (_, from) = app_server::found::find(&data);
+            eprintln!(
+                "{}",
+                match from {
+                    app_server::found::Source::Shell =>
+                        "Agents' programs are looked for where your login shell finds programs.",
+                    app_server::found::Source::Saved =>
+                        "Your login shell did not say where it finds programs in time: agents' programs are looked for where they were when the app was last built.",
+                }
+            );
             let engine = Engine::new(given("--engine")?.into(), data.join("engine"), &id, &scopes(&id), more);
             let was = given("--was").ok();
             if let Some(was) = &was {

@@ -8,6 +8,7 @@ pub mod agent;
 pub mod client;
 pub mod code;
 pub mod engine;
+pub mod found;
 pub mod graphics;
 pub mod http;
 pub mod kept;

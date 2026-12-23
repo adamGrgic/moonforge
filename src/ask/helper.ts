@@ -89,6 +89,16 @@ export interface Program {
   title: string;
   here: boolean;
   installed: boolean;
+  /** Whether it started signed in when it was last asked: null where that is not known, as for one that cannot be asked without work. */
+  ready?: boolean | null;
+  /** Where it is there and not signed in, how to sign it in. */
+  says?: string;
+}
+
+/** What Run one for me offers: those here that may be started, and those here that are not signed in, each with how to sign in. */
+export function runnable(programs: Program[]): { ready: Program[]; signedOut: Program[] } {
+  const here = programs.filter((one) => one.here);
+  return { ready: here.filter((one) => one.ready !== false), signedOut: here.filter((one) => one.ready === false) };
 }
 
 export interface Made {
@@ -342,6 +352,13 @@ export class Helper {
     clearTimeout(this.due);
     this.due = setTimeout(() => void this.read().catch(() => {}), TAKEN_UP_WITHIN + 500);
   }
+
+  /** Asks each program here again whether it is signed in, because the person pressed it. */
+  check = (): Promise<unknown> =>
+    this.pressed(async () => {
+      await call('POST', this.at('/check'));
+      await this.read();
+    });
 
   /** Reaches for it again, because the person pressed it. */
   again = (): Promise<unknown> => this.pressed(() => this.read());

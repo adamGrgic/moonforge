@@ -38,6 +38,8 @@ pub struct Agent {
     hearers: Mutex<Vec<Sender<String>>>,
     /// Pages it made, each at an address made for one look.
     shown: Mutex<HashMap<String, String>>,
+    /// Whether each program here is signed in, asked once a session (`found`): held while it is asked, so that it is asked once.
+    ready: Mutex<Option<HashMap<String, crate::found::Ready>>>,
 }
 
 /// What this server's key may do there: nothing of any other part of it. `blueprints:read` is what hearing a topic of
@@ -76,6 +78,7 @@ impl Agent {
             runs: Mutex::new(false),
             hearers: Mutex::default(),
             shown: Mutex::default(),
+            ready: Mutex::default(),
         })
     }
 
@@ -197,10 +200,75 @@ impl Agent {
 
     /// All a chat shows as it opens.
     pub fn look(self: &Arc<Self>, project: &str) -> Result<Value, Refused> {
+        self.looked(project, false)
+    }
+
+    /// The same, with each program here asked again whether it is signed in, because the person asked.
+    pub fn check(self: &Arc<Self>, project: &str) -> Result<Value, Refused> {
+        self.looked(project, true)
+    }
+
+    /// Whether each program found here is signed in, as its package asks it which models it offers, sending no prompt: asked once a
+    /// session, or `again`, all at once. A package that came with Mythwright and is not installed yet is installed first, in the one
+    /// inside alone, as choosing it would; in one of the person's, it is left unknown.
+    fn readiness(&self, way: &Way, packages: &Value, again: bool) -> (HashMap<String, crate::found::Ready>, bool) {
+        use crate::found::{Ready, judged};
+        let mut ready = self.ready.lock().expect("ready lock");
+        if let Some(known) = ready.as_ref().filter(|_| !again) {
+            return (known.clone(), false);
+        }
+        let mut known: HashMap<String, Ready> = HashMap::new();
+        let mut asked: Vec<String> = Vec::new();
+        let mut put = false;
+        for list in ["packages", "offered"] {
+            for one in packages[list].as_array().into_iter().flatten() {
+                let name = one["name"].as_str().unwrap_or_default().to_string();
+                if one["agent"] != true
+                    || one["available"] != true
+                    || known.contains_key(&name)
+                    || asked.contains(&name)
+                {
+                    continue;
+                }
+                // One at a time, since each is done signed in as the owner.
+                let installed = list == "packages"
+                    || !way.theirs
+                        && self
+                            .engine
+                            .as_owner(way.port, |owner| {
+                                client::json(way.port, owner, "POST", "/api/packages", Some(&json!({ "name": name })))
+                            })
+                            .is_ok();
+                put |= installed && list == "offered";
+                if one["models"] == "asked" && installed {
+                    asked.push(name);
+                } else {
+                    known.insert(name, Ready::Unknown);
+                }
+            }
+        }
+        let answers: Vec<(String, Ready)> = std::thread::scope(|scope| {
+            let asking: Vec<_> = asked
+                .iter()
+                .map(|name| {
+                    scope.spawn(move || {
+                        let said = self.send(way, "POST", &format!("/api/providers/{name}/models"), &json!({}));
+                        (name.clone(), judged(&said))
+                    })
+                })
+                .collect();
+            asking.into_iter().filter_map(|one| one.join().ok()).collect()
+        });
+        known.extend(answers);
+        *ready = Some(known.clone());
+        (known, put)
+    }
+
+    fn looked(self: &Arc<Self>, project: &str, again: bool) -> Result<Value, Refused> {
         let way = self.open()?;
         let room = self.room(&way, project)?;
         let agents = self.get(&way, "/api/agents")?;
-        let packages = self.get(&way, "/api/packages")?;
+        let mut packages = self.get(&way, "/api/packages")?;
         let slot = |name: &str| found(&agents["agents"], "name", name).filter(|one| one["active"] == true);
         let on = match (slot(NAME), slot(OWN)) {
             (Some(one), _) => json!({ "program": one["adapter"], "own": false, "state": "listening" }),
@@ -210,17 +278,25 @@ impl Agent {
             }
             _ => Value::Null,
         };
+        // Asked only where nobody answers here yet, so that Run one for me offers only what will start.
+        let ready = (on.is_null() || again).then(|| self.readiness(&way, &packages, again));
+        if ready.as_ref().is_some_and(|(_, put)| *put) {
+            packages = self.get(&way, "/api/packages")?;
+        }
         let mut programs: Vec<Value> = Vec::new();
         for (list, installed) in [("packages", true), ("offered", false)] {
             for one in packages[list].as_array().into_iter().flatten().filter(|one| one["agent"] == true) {
                 if !programs.iter().any(|had| had["name"] == one["name"]) {
-                    programs.push(json!({ "name": one["name"], "title": one["title"], "here": one["available"], "installed": installed }));
+                    programs.push(json!({ "name": one["name"], "title": one["title"], "program": one["program"], "here": one["available"], "installed": installed }));
                 }
             }
         }
         // A program of the person's own, said as this was started.
         for one in agents["providers"].as_array().into_iter().flatten().filter(|one| one["kind"] == "command") {
             programs.insert(0, json!({ "name": one["name"], "title": one["title"].as_str().or(one["name"].as_str()), "here": true, "installed": true }));
+        }
+        if let Some((ready, _)) = &ready {
+            programs = crate::found::offered(programs, ready);
         }
         let said = self.get(&way, &format!("/api/channels/{room}/messages?limit=200"))?;
         Ok(
@@ -238,6 +314,9 @@ impl Agent {
                 format!("There is no program called {program} on this machine."),
             ));
         };
+        if let Some(says) = chosen["says"].as_str().filter(|_| chosen["ready"] == false) {
+            return Err(Refused::new(Code::NoProgram, says));
+        }
         let way = self.open()?;
         if chosen["installed"] == false {
             if way.theirs {

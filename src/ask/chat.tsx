@@ -6,7 +6,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { Presence } from '../../../moonglass/src/preact/presence.tsx';
 import { askSure, Composer, Doing, MessageList, Prose, useHeard } from '../../../moonglass/src/preact/index.ts';
 import type { Helper, Invitation, Made, Trouble } from './helper.ts';
-import { blocksOf, inShort } from './helper.ts';
+import { blocksOf, inShort, runnable } from './helper.ts';
 import { ASK_AGAIN_EVERY, awayShown, lasted, UNREACHED } from './standing.ts';
 
 /** Where code of a language goes in the app: the button's words, and what pressing it does. */
@@ -224,7 +224,7 @@ function Quiet({ helper, title, wake }: { helper: Helper; title: string; wake: s
 function Connect({ helper }: { helper: Helper }) {
   const [invited, setInvited] = useState<{ as: 'lines' | 'app'; words: Invitation } | null>(null);
   const { programs, busy, trouble } = helper;
-  const here = programs.filter((one) => one.here);
+  const { ready: here, signedOut } = runnable(programs);
   const invite = async (as: 'lines' | 'app') => {
     const words = invited?.words ?? (await helper.invite());
     if (words) setInvited({ as, words });
@@ -247,8 +247,21 @@ function Connect({ helper }: { helper: Helper }) {
         </>
       ) : trouble?.code === UNREACHED ? (
         <p>Looking for agents’ programs on this machine…</p>
+      ) : signedOut.length ? (
+        <p>No agent’s program here is ready to run.</p>
       ) : (
         <p>No agent’s program was found on this machine.</p>
+      )}
+      {signedOut.map((one) => (
+        <p key={one.name}>{(one.says ?? '').split('`').map((part, at) => (at % 2 ? <code key={at}>{part}</code> : part))}</p>
+      ))}
+      {(here.length > 0 || signedOut.length > 0) && (
+        <p>
+          Checks each agent once, without asking it anything.{' '}
+          <button type="button" class="mg-control mg-button link" disabled={busy} onClick={() => void helper.check()}>
+            Check again
+          </button>
+        </p>
       )}
       <h4>Connect your own</h4>
       <p>One you have open already, in a terminal or an app. It answers for as long as it keeps waiting for you, and waiting costs it some tokens all the while.</p>

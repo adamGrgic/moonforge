@@ -238,6 +238,7 @@ impl Server {
             }
             ("POST", "/api/show") => self.agent.place(request.text()),
             ("GET", "/api/ask") => self.agent.look(project)?,
+            ("POST", "/api/ask/check") => self.agent.check(project)?,
             ("POST", "/api/ask/connect") => {
                 let said = body();
                 self.agent.connect(

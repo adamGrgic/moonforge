@@ -1,0 +1,182 @@
+//! Where an agent's programs are found, and whether each is ready to be started for the person.
+//!
+//! Opened from the Start menu through WSL, or from a single download, this server has next to no `PATH` of its own, and the one a
+//! build saved is as old as that build. So as it starts it asks the person's own login shell for its `PATH`, and the Mythwright it
+//! runs, and every program that one starts, are given that, joined with the one it was started with and the saved one, which is
+//! kept only for when the shell does not answer.
+//!
+//! On Windows itself, where a program opened from the Start menu has the environment Explorer had as the person signed in, the
+//! same would be the person's own `Path` and the machine's as the registry keeps them now (`HKCU\Environment` and
+//! `HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment`), each expanded. That is not built: nothing asks it yet.
+//!
+//! Whether a program is signed in is asked of the Mythwright it runs in, which starts the program as a turn would and asks it which
+//! models it offers, sending no prompt (`/api/providers/{name}/models`, the same as `mw agent try`). That is done once a session,
+//! when the chat is first opened with nobody answering in it, and again when the person asks: never as the server starts, and never
+//! by itself.
+
+use std::collections::HashMap;
+use std::ffi::{OsStr, OsString};
+use std::io::Read;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::OnceLock;
+use std::sync::mpsc::channel;
+use std::time::Duration;
+
+use serde_json::{Value, json};
+
+use crate::client::Refused;
+
+/// How long the person's login shell is given to say its `PATH`.
+pub const SHELL_WITHIN: Duration = Duration::from_secs(3);
+
+/// What comes before the `PATH` in what the shell prints, so that whatever its start-up files print is not taken for it.
+const MARK: &str = "moonforge-path=";
+
+/// The `PATH` found as this server started, which every program it starts is given.
+static FOUND: OnceLock<OsString> = OnceLock::new();
+
+/// Where the `PATH` that was found came from, as the server's log says it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Source {
+    /// The person's login shell said it.
+    Shell,
+    /// The shell did not say it in time, or there is none: what this was started with and what the build saved.
+    Saved,
+}
+
+/// The person's login shell: the one `SHELL` says, else the one the system's list of accounts gives whoever has this home.
+pub fn login_shell() -> Option<PathBuf> {
+    let said = std::env::var_os("SHELL").map(PathBuf::from).filter(|one| one.is_absolute() && one.is_file());
+    said.or_else(|| {
+        let home = std::env::var("HOME").ok()?;
+        let accounts = std::fs::read_to_string("/etc/passwd").ok()?;
+        accounts.lines().find_map(|line| {
+            let fields: Vec<&str> = line.split(':').collect();
+            (fields.len() == 7 && fields[5] == home).then(|| PathBuf::from(fields[6])).filter(|one| one.is_file())
+        })
+    })
+}
+
+/// The `PATH` the login shell `shell` says, asked as `shell -lc` with nothing on its input, within `within`; nothing else of what it
+/// prints is read. None where it says none in time, or something that is no `PATH`.
+pub fn login_path(shell: &Path, within: Duration) -> Option<String> {
+    let mut child = Command::new(shell)
+        .args(["-lc", &format!("printf '\\n{MARK}%s' \"$PATH\"")])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let out = child.stdout.take()?;
+    let (to, from) = channel();
+    std::thread::spawn(move || {
+        let mut all = Vec::new();
+        let _ = out.take(1 << 20).read_to_end(&mut all);
+        let _ = to.send(all);
+    });
+    let said = from.recv_timeout(within);
+    let _ = child.kill();
+    let _ = child.wait();
+    let said = String::from_utf8(said.ok()?).ok()?;
+    let path = said.rsplit_once(MARK)?.1;
+    let whole = !path.is_empty() && !path.contains(['\n', '\r', '\0']);
+    whole.then(|| path.to_string())
+}
+
+/// The folders of each `PATH`, in the order given, each once: what is not a whole path is left out.
+pub fn joined(parts: &[&OsStr]) -> OsString {
+    let mut folders: Vec<PathBuf> = Vec::new();
+    for part in parts {
+        for one in std::env::split_paths(part) {
+            if one.is_absolute() && !folders.contains(&one) {
+                folders.push(one);
+            }
+        }
+    }
+    std::env::join_paths(folders).unwrap_or_default()
+}
+
+/// The `PATH` programs are started with: the login shell's first, where it says one, then `inherited` and `saved`.
+pub fn found(
+    shell: Option<&Path>,
+    within: Duration,
+    inherited: Option<&OsStr>,
+    saved: Option<&str>,
+) -> (OsString, Source) {
+    #[cfg(unix)]
+    let fresh = shell.and_then(|shell| login_path(shell, within));
+    // Windows has no login shell to ask: see the module's words for what would be asked there.
+    #[cfg(not(unix))]
+    let fresh: Option<String> = {
+        let _ = (shell, within);
+        None
+    };
+    let from = if fresh.is_some() { Source::Shell } else { Source::Saved };
+    let parts: Vec<&OsStr> =
+        [fresh.as_deref().map(OsStr::new), inherited, saved.map(OsStr::new)].into_iter().flatten().collect();
+    (joined(&parts), from)
+}
+
+/// Finds the `PATH` once, as the server starts, from the shell, what it was started with and what the build saved in `data`.
+pub fn find(data: &Path) -> (OsString, Source) {
+    let saved = std::fs::read_to_string(data.join("path")).ok();
+    let inherited = std::env::var_os("PATH");
+    let found = found(login_shell().as_deref(), SHELL_WITHIN, inherited.as_deref(), saved.as_deref());
+    let _ = FOUND.set(found.0.clone());
+    found
+}
+
+/// The `PATH` found as this server started, where it was looked for.
+pub fn path() -> Option<&'static OsStr> {
+    FOUND.get().map(OsString::as_os_str)
+}
+
+/// How a program found here stands.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Ready {
+    /// It started, signed in, and said which models it offers.
+    Yes,
+    /// It is there, and did not start signed in.
+    SignedOut,
+    /// It cannot be asked without being given work, or its package is not there to ask it with.
+    Unknown,
+}
+
+/// What the Mythwright's answer to asking a program's models says of it: refused for what the program did, it is not signed in;
+/// refused for anything of this server's own asking, nothing is known.
+pub fn judged(asked: &Result<Value, Refused>) -> Ready {
+    match asked {
+        Ok(_) => Ready::Yes,
+        Err(refused) if [0, 401, 403, 404].contains(&refused.status) => Ready::Unknown,
+        Err(_) => Ready::SignedOut,
+    }
+}
+
+/// The programs a chat is given, each with whether it is `ready` (true, false, or null where nothing is known) and, where it is
+/// there but not signed in, what `says` so.
+pub fn offered(programs: Vec<Value>, ready: &HashMap<String, Ready>) -> Vec<Value> {
+    programs
+        .into_iter()
+        .map(|mut one| {
+            let name = one["name"].as_str().unwrap_or_default().to_string();
+            let state = if one["here"] == true { ready.get(&name) } else { None };
+            one["ready"] = match state {
+                Some(Ready::Yes) => json!(true),
+                Some(Ready::SignedOut) => json!(false),
+                _ => Value::Null,
+            };
+            if state == Some(&Ready::SignedOut) {
+                let title = one["title"].as_str().unwrap_or(&name).to_string();
+                let command = one["program"].as_str().filter(|one| !one.is_empty()).unwrap_or(&name).to_string();
+                one["says"] = json!(signed_out(&title, &command));
+            }
+            one
+        })
+        .collect()
+}
+
+/// What is said of a program that is there and not signed in.
+pub fn signed_out(title: &str, command: &str) -> String {
+    format!("{title} is installed, but not signed in: run `{command}` in a terminal once to sign in.")
+}

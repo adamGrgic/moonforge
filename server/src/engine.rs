@@ -118,6 +118,10 @@ fn clean(program: &Path) -> Command {
             command.env_remove(name);
         }
     }
+    // As the person's login shell has it now (`found`), so that a program installed since the app was built is found.
+    if let Some(path) = crate::found::path() {
+        command.env("PATH", path);
+    }
     command.stdin(Stdio::null());
     command
 }
@@ -245,7 +249,8 @@ impl Engine {
             return "mw".into();
         }
         let here = self.program.canonicalize().ok();
-        let named = std::env::var_os("PATH").is_some_and(|path| {
+        let path = crate::found::path().map(Into::into).or_else(|| std::env::var_os("PATH"));
+        let named = path.is_some_and(|path| {
             std::env::split_paths(&path)
                 .any(|one| one.join("mw").canonicalize().ok().is_some_and(|one| Some(one) == here))
         });
