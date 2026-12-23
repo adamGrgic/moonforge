@@ -2,15 +2,17 @@ workspace: probml | Probability for ML
 project: probml2 | 2 · A hat for each last word
 
 # After the last word
-One hat for every draw is too simple. In a text, what comes next depends on what came last: after `the` comes `cat` or `rat`, and never `the`.
+In a text, what comes next depends on what came last. In the text below, after `the` comes `cat` or `rat`, never `the`.
 
-So count. The table has a row for each last word and a column for each next word. In the row of `the`, `cat` stands 4 times and `rat` 2.
+So count. A table has a row for each last word and a column for each next. In the row of `the`, `cat` stands 4 times, `rat` 2.
 
-Divide each number of a row by the sum of that row, and the row is a hat: after `the`, `cat` has the chance 4/6 and `rat` 2/6. Every row adds up to 1 by itself.
+Divide each number by the sum of its row, and the row is a hat: after `the`, `cat` has the chance 4/6 and `rat` 2/6. Every row adds up to 1.
 
 Such a chance is said with **given**: the chance of `cat`, given that `the` came last. Its other name is conditional probability. A language model gives no other kind.
 
-> **Try it.** Write `hats(counts)`: a table like `counts`, with each row divided by its sum.
+A word that nothing followed has no hat: 0 divided by 0 has no answer. Here every word is followed.
+
+> **Try it.** Write `hats(counts)`: the table, each row divided by its sum.
 
 ```javascript start after.js
 // The text, as a list of its words.
@@ -135,6 +137,7 @@ function hats(counts) {
 
 // before(counts)[a][b]: the chance that the word at place a came last,
 // given that the word at place b came next. Each column adds up to 1.
+// A word that never came next would have no answer: 0 divided by 0. Here every word does.
 function before(counts) {
   return counts.map((row) => row.map(() => 0));
 }
@@ -228,7 +231,7 @@ That is the rule for any text. Its chance is the chance of each word given what 
 
 The rule is exact where each chance is given **everything** before it. This table looks back one word only. That is a choice of this small model, and not the rule. A real language model looks at all the words so far.
 
-A long text gets a tiny chance, since every word multiplies it by a number below 1. The last part of this course turns that product into a sum.
+A longer text never gets a larger chance: each further word multiplies it by a number from 0 to 1. The last part of this course turns that product into a sum.
 
 > **Try it.** Write `chanceOf(sentence)`: the chances along it, multiplied.
 
@@ -258,11 +261,15 @@ function hats(counts) {
 const given = hats(count(text));
 
 // The chance of the words of a sentence after its first, each given the one before it.
+// Ask it only for the five words of the text: given a word it never saw, the table has no answer.
 function chanceOf(sentence) {
   return 1;
 }
 
-for (const said of ['the cat sat', 'the rat ran', 'the cat sat the cat sat', 'the cat cat']) {
+const tried = [
+  'the cat sat', 'the cat sat the', 'the rat ran', 'the cat sat the cat sat', 'the cat cat',
+];
+for (const said of tried) {
   console.log(said.padEnd(24), chanceOf(said.split(' ')).toFixed(4));
 }
 ```
@@ -274,6 +281,7 @@ for (const said of ['the cat sat', 'the rat ran', 'the cat sat the cat sat', 'th
   check('the cat sat: 4/6 times 3/4', () => of('the cat sat'), 0.5);
   check('the rat ran: 2/6 times 1/2', () => of('the rat ran'), 0.1667);
   check('a sentence that begins elsewhere: cat sat the rat', () => of('cat sat the rat'), 0.25);
+  check('one word more, sure to come, leaves the chance as it was', () => of('the cat sat the'), 0.5);
   check('a longer one has a smaller chance', () => of('the cat sat the cat sat'), 0.25);
   check('what never followed has the chance 0', () => of('the cat cat'), 0);
   check('one word alone: nothing to multiply', () => of('sat'), 1);
@@ -314,25 +322,30 @@ function chanceOf(sentence) {
   return chance;
 }
 
-for (const said of ['the cat sat', 'the rat ran', 'the cat sat the cat sat', 'the cat cat']) {
+const tried = [
+  'the cat sat', 'the cat sat the', 'the rat ran', 'the cat sat the cat sat', 'the cat cat',
+];
+for (const said of tried) {
   console.log(said.padEnd(24), chanceOf(said.split(' ')).toFixed(4));
 }
 ```
 
 # Letters in place of words
-A text is a row of letters too, and all of this part holds for them as it did for words. A space counts as a letter.
+A text is a row of letters too, and this part holds for letters as for words. A space counts as a letter.
 
-Nothing is written for you here. Count what follows what in `text`, and write:
+Nothing is written for you. Count what follows what in `text`, and write:
 
 - `after(a, b)`: the chance that `b` comes next, given that `a` came last.
 - `before(a, b)`: the chance that `a` came last, given that `b` came next.
 - `chanceOf(word)`: the chance of the letters of `word` after its first, each given the one before it.
 
-`text[i]` is the letter at place `i`, and `text.length` says how many there are.
+`text[i]` is the letter at place `i`, and `text.length` how many there are.
+
+Given a letter that is not in the text, such as `z`, the table has no answer: 0 divided by 0. The tests ask only for letters that are there.
 
 Is `h` after `t` as likely as `t` before `h`? Decide, then run.
 
-> **Try it.** Write the three, and compare `after('t', 'h')` with `before('t', 'h')`.
+> **Try it.** Write the three.
 
 ```javascript start letters.js
 const text = 'the cat sat on the mat and the rat sat on the hat that the cat had '
@@ -367,7 +380,7 @@ console.log('the, once t has come:     ', chanceOf('the'));
 }
 ```
 ```done
-11 of the 26 `t` are followed by `h`, and 11 of the 13 `h` come after `t`: 0.42 one way and 0.85 the other. A table of letters like this is the first model in the course Language models.
+11 of the 26 `t` are followed by `h`, and 11 of the 13 `h` come after `t`: 0.42 one way and 0.85 the other. Ask for `after('z', 'o')` and the computer most likely says `NaN`, not a number: no `z` was ever seen, so there is nothing to divide by. A table of letters like this is the first model in the course Language models.
 ```
 ```javascript answer
 const text = 'the cat sat on the mat and the rat sat on the hat that the cat had '

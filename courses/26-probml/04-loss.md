@@ -355,8 +355,13 @@ function softmax(scores) {
 function lossOf(scores, text) {
 }
 
-console.log('knows nothing:', lossOf(blank, text));
-console.log('has learned:  ', lossOf(taught, text));
+// A second text, which the model that has learned finds unlikely: sat cat the
+const odd = [2, 1, 0];
+const said = (loss) => (typeof loss === 'number' ? loss.toFixed(3) : 'nothing yet');
+console.log('the text:    knows nothing', said(lossOf(blank, text)));
+console.log('the text:    has learned  ', said(lossOf(taught, text)));
+console.log('sat cat the: knows nothing', said(lossOf(blank, odd)));
+console.log('sat cat the: has learned  ', said(lossOf(taught, odd)));
 ```
 ```javascript tests
 {
@@ -373,7 +378,7 @@ console.log('has learned:  ', lossOf(taught, text));
 }
 ```
 ```done
-This is the number a training loop prints: the mean loss for each token, in nats. Knowing nothing about four words costs log 4, which is 1.386, and a model that has learned pays less.
+This is the number a training loop prints: the mean loss for each token, in nats. Knowing nothing about four words costs log 4, which is 1.386, on any text. The model that has learned pays less only on text like what it learned from: 0.265 on the text it predicts well, and 5.020 on `sat cat the`, far more than knowing nothing. And e to the power of this loss is the **perplexity**: 4 for a model that knows nothing of four words.
 ```
 ```javascript answer
 const words = ['the', 'cat', 'sat', 'mat'];
@@ -400,6 +405,10 @@ function lossOf(scores, text) {
   return sum / (text.length - 1);
 }
 
-console.log('knows nothing:', lossOf(blank, text));
-console.log('has learned:  ', lossOf(taught, text));
+const odd = [2, 1, 0];
+const said = (loss) => (typeof loss === 'number' ? loss.toFixed(3) : 'nothing yet');
+console.log('the text:    knows nothing', said(lossOf(blank, text)));
+console.log('the text:    has learned  ', said(lossOf(taught, text)));
+console.log('sat cat the: knows nothing', said(lossOf(blank, odd)));
+console.log('sat cat the: has learned  ', said(lossOf(taught, odd)));
 ```

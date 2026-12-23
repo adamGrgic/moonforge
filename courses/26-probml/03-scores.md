@@ -77,7 +77,7 @@ console.log('@bars chances-of-the-cat-sat-mat', JSON.stringify(chances));
 # Sharper and flatter
 Softmax has one dial. Divide every score by the same number before softmax: the **temperature**, a number above 0.
 
-- Below 1, the scores move apart. The top word takes nearly all the chance: the chances are **sharper**. A model then says the likeliest thing, much the same each time.
+- Below 1, the scores move apart. That favours the higher scores: the top word takes more of the chance, and the chances are **sharper**. A model then says the likeliest thing more often.
 - Above 1, the scores move together, and the chances are **flatter**. Rare words are drawn more often: more variety, and more that makes no sense.
 - At 1, nothing changes.
 
@@ -131,7 +131,7 @@ for (const t of [0.25, 0.5, 1, 2, 4]) {
 }
 ```
 ```done
-This is the temperature a chat model is set to. At 0.25 the top word here has 98 chances in 100. At 4 it has 35, and the last word 17.
+This is the temperature a chat model is set to. At 0.25 the top word here has 98 chances in 100. At 4 it has 35, and the last word 17. There is a second way to the same numbers, which Talking to a model takes: raise each chance to the power 1 / t, and divide by their sum again.
 ```
 ```javascript answer
 const words = ['the', 'cat', 'sat', 'mat'];
@@ -276,6 +276,8 @@ for (const t of [0.25, 1, 4]) {
   check('at 1, four numbers fall on four words', () => [0.1, 0.7, 0.9, 0.99].map((u) => draw(scores, 1, u)), [0, 1, 2, 3]);
   check('at 0.25, the same four nearly all fall on the first', () => [0.1, 0.7, 0.9, 0.99].map((u) => draw(scores, 0.25, u)), [0, 0, 0, 1]);
   check('at 4, they spread out', () => [0.1, 0.4, 0.7, 0.9].map((u) => draw(scores, 4, u)), [0, 1, 2, 3]);
+  check('a word with the chance 0 is never drawn, not by the number 0 either', () => draw([0, 1000], 1, 0), 1);
+  check('a number where one piece ends and the next begins is the next one\'s', () => draw([0, 0], 1, 0.5), 1);
   check('large scores can be drawn from too', () => [0.5, 0.7, 0.95].map((u) => draw([1002, 1001, 1000], 1, u)), [0, 1, 2]);
 }
 ```

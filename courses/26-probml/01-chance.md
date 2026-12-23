@@ -208,7 +208,9 @@ for (const n of [10, 100, 1000, 10000, 100000]) {
 # The same seed again
 A computer cannot toss a coin. `random()` only does a sum on the number it gave last, and what comes out looks like chance. The number it begins from is the **seed**.
 
-So the same seed gives the same draws, every time. That is wanted. A run that went wrong can be run again just as it was. An answer can be checked. A model that writes by chance writes the same text again from the same seed.
+So in this program the same seed gives the same draws, every time. That is wanted. A run that went wrong can be run again just as it was. An answer can be checked.
+
+A model that somebody else runs for you promises less: it may answer differently even with the same seed and settings.
 
 Another seed gives other draws, with the same chances.
 
