@@ -1,22 +1,28 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addLine, CUSTOM, custom, easy, settings, shown, THEN, WAITING } from './connecting.ts';
+import { CUSTOM, custom, easy, settings, shown, THEN, WAITING } from './connecting.ts';
 
 const door = { url: 'http://127.0.0.1:7710/mcp', secret: 'a1b2', name: 'moonforge', title: 'Moonforge' };
+const line = 'app mcp add moonforge http://127.0.0.1:7710/mcp --header "Authorization: Bearer a1b2"';
 
-test('the easy way shows the address and the secret first, then the line and the settings that carry them', () => {
+test('the easy way shows the address and the secret first, then a line for each runner that gives one, then the settings', () => {
+  const given = { ...door, lines: [{ title: 'An app', line }] };
   assert.deepEqual(
-    easy(door).map((one) => one.title),
-    ['Address', 'Secret', 'Add it to Claude Code', 'Or put this in an app’s MCP settings'],
-  );
-  assert.deepEqual(
-    easy(door).slice(0, 2).map((one) => one.text),
-    ['http://127.0.0.1:7710/mcp', 'a1b2'],
+    easy(given).map((one) => [one.title, one.text]),
+    [
+      ['Address', 'http://127.0.0.1:7710/mcp'],
+      ['Secret', 'a1b2'],
+      ['Add it to An app', line],
+      ['Or put this in an app’s MCP settings', settings(given)],
+    ],
   );
 });
 
-test('the one-line add names the app, its address and the secret as a bearer header', () =>
-  assert.equal(addLine(door), 'claude mcp add --transport http moonforge http://127.0.0.1:7710/mcp --header "Authorization: Bearer a1b2"'));
+test('with no runner that gives a line, the easy way is the address, the secret and the settings alone', () =>
+  assert.deepEqual(
+    easy(door).map((one) => one.title),
+    ['Address', 'Secret', 'Put this in an app’s MCP settings'],
+  ));
 
 test('the settings for an app that takes an address are an http server with the header', () =>
   assert.deepEqual(JSON.parse(settings(door)), {

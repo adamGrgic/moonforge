@@ -104,6 +104,10 @@ build() {
   rm -rf "$data/app/packs"
   mkdir -p "$data/app/packs"
   cp "$here"/packs/*.json "$data/app/packs/"
+  # Runners: what a program the app does not carry needs of it, such as the line that adds its MCP door (decision 0001).
+  rm -rf "$data/app/runners"
+  mkdir -p "$data/app/runners"
+  cp "$here"/runners/*.json "$data/app/runners/"
   # rocketfactory's engine, where it is beside this: what a recipe is carried out by.
   "$here/src/engine/build.sh"
   if [ -f "$here/dist/engine/rocketfactory_wasm.js" ]; then

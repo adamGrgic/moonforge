@@ -22,6 +22,7 @@ use crate::graphics::Graphics;
 use crate::http::{self, Answer, Request};
 use crate::kept::Kept;
 use crate::packs::Packs;
+use crate::runners;
 use crate::{page, same, secret};
 
 /// How long a link may wait to be opened, and how many pages are kept signed in.
@@ -277,7 +278,9 @@ impl Server {
             ("POST", "/api/ask/door") => {
                 self.agent.ready_door(project, &request.text())?;
                 let secret = self.door.open().map_err(failed)?;
-                json!({ "url": format!("http://127.0.0.1:{}{}", self.port, door::PATH), "secret": secret, "name": self.id, "title": self.agent.title() })
+                let url = format!("http://127.0.0.1:{}{}", self.port, door::PATH);
+                let lines = runners::mcp_lines(&self.app.join("runners"), &self.id, &url, &secret);
+                json!({ "url": url, "secret": secret, "name": self.id, "title": self.agent.title(), "lines": lines })
             }
             ("POST", "/api/ask/leave") => {
                 // The door is shut first, whether or not its Mythwright answers.

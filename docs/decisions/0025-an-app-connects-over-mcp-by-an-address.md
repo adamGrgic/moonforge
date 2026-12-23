@@ -33,6 +33,9 @@ of Mythwright it carries ([0023](0023-it-carries-a-mythwright-of-its-own.md)), w
   itself is kept as its program. An app that connects anew lets it in afresh.
 - **What the agent is told to do is added to the door's own words**: to the instructions `initialize` answers, and to the tool's
   description. These are the words the manual way has the person say.
+- **The line that adds it to a command-line agent is its runner's**, a file of `runners/` that names the program and gives the line
+  ([0001](0001-labs-and-runners.md)). The server fills in the name, address and secret, and the page shows each such line by the
+  title its file gives, beside the JSON for any app.
 - **The manual way stays**, folded under "Instructions for a custom MCP setup", for an app that only takes a command.
 - **It moves to Mythwright when Mythwright has it.** Then Moonforge's server drops its own door and gives the app Mythwright's
   address and a scoped secret instead.
@@ -66,4 +69,5 @@ of Mythwright it carries ([0023](0023-it-carries-a-mythwright-of-its-own.md)), w
 
 `server/src/door.rs`; `ready_door`, `door` and `join_door` in `server/src/agent.rs`; `door_folder` and `door_command` in
 `server/src/engine.rs`; `/mcp` and `/api/ask/door` in `server/src/served.rs`; `src/ask/connecting.ts` and the Connect view in
-`src/ask/chat.tsx`. Error 1009 in `docs/errors.md`. Checked by `server/tests/suite/door.rs` and `src/ask/connecting.test.ts`.
+`src/ask/chat.tsx`. The lines to add it by are `runners/*.json`, read by `server/src/runners.rs`. Error 1009 in `docs/errors.md`. Checked by `server/tests/suite/door.rs`, `server/tests/suite/runners.rs`, `src/ask/connecting.test.ts` and
+`src/unnamed.test.ts`, which holds the page's code to naming no program and no company.

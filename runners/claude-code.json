@@ -1,0 +1,6 @@
+{
+  "about": "A runner: what one program Moonforge does not carry needs of it, so that Moonforge's code names none. Read by the server (server/src/runners.rs), which fills in {name}, {url} and {secret} and gives the line to the page with the address of its MCP door; decisions 0001 and 0025.",
+  "id": "claude-code",
+  "title": "Claude Code",
+  "mcp": "claude mcp add --transport http {name} {url} --header \"Authorization: Bearer {secret}\""
+}

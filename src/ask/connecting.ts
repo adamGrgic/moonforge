@@ -10,16 +10,12 @@ export interface Door {
   name: string;
   /** The app's name, as people read it. */
   title: string;
+  /** For each program with a runner that says one, the line that adds the door to it, as the server filled it in (`runners/`). */
+  lines?: { title: string; line: string }[];
 }
 
 /** The line under the easy way that opens the manual one: the stdio command, the join line and the words to say. */
 export const CUSTOM = 'Instructions for a custom MCP setup';
-
-/** The header an app sends the secret in. */
-export const bearer = (door: Door): string => `Authorization: Bearer ${door.secret}`;
-
-/** One line that adds it to a command-line agent that takes an address and a header. */
-export const addLine = (door: Door): string => `claude mcp add --transport http ${door.name} ${door.url} --header "${bearer(door)}"`;
 
 /** What goes in the settings of an app that takes an address. */
 export const settings = (door: Door): string =>
@@ -31,12 +27,13 @@ export interface Block {
   text: string;
 }
 
-/** The easy way, in the order it is shown. */
+/** The easy way, in the order it is shown: the address and secret, a line for each program whose runner gives one, and the
+ * settings for any app. Which programs, and what each line says, is the runners' to say: this names none. */
 export const easy = (door: Door): Block[] => [
   { title: 'Address', text: door.url },
   { title: 'Secret', text: door.secret },
-  { title: 'Add it to Claude Code', text: addLine(door) },
-  { title: 'Or put this in an app’s MCP settings', text: settings(door) },
+  ...(door.lines ?? []).map((one) => ({ title: `Add it to ${one.title}`, text: one.line })),
+  { title: (door.lines ?? []).length ? 'Or put this in an app’s MCP settings' : 'Put this in an app’s MCP settings', text: settings(door) },
 ];
 
 /** What the easy way says as it waits, and what to say to the app once it is added. */
