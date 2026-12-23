@@ -80,7 +80,7 @@ for (const one of answers) {
 }
 ```
 ```done
-That text is all a model sees of your handbook. Of the two answers, passage 1 supports "Two coins" and contradicts "Three coins", though both name it. A passage that is named still has to be read.
+That text is all a model sees of your handbook. Of the two answers, passage 1 supports "Two coins" and contradicts "Three coins", though both name it. A passage that is named still has to be read. And a passage is text from outside: if it holds an order, the model may follow it. Prompt injection and failure modes is the course on that.
 ```
 ```js answer
 function promptOf(asked, found) {
@@ -176,9 +176,9 @@ function found(at, list, floor) {
 # Did it help?
 Every choice so far was a guess: the cosine, the size of a chunk, k, the floor. Whether a change helps is measured, on a **test set**, as in Evaluating: questions written down, each with what should come of it.
 
-Two things are counted. **Found**: the search gave the right passage, or none where none is right. **Supported**: the passage found says what the answer claims. An answer that claims nothing, "I could not find that", is supported too.
+Two things are counted. **Found**: the search gave the right passage, or none where none is right. **Supported**: the passage found says what the answer claims.
 
-Each question here comes with the claim of an answer a model might give, written by hand.
+Each question here comes with the claim of an answer a model might give, written by hand. Looking for its words in the passage is a rough check of support.
 
 **Decide, then run.** Once your answer works: will the two scores be the same?
 
@@ -198,13 +198,17 @@ const passages = [
   { name: 'bakery', says: 'Loaves, rolls, cakes and pies are baked here.', at: [2.7, 0.3, 0.9] },
 ];
 // The test set. `right` names the passage that should be found, or is null for none.
-// `claim` is what the answer of a model says is in the passage, or null where it claims nothing.
+// `claim` is what the answer of a model says is in the passage, or null where it claims nothing,
+// as in "I could not find that".
 const tests = [
   { says: 'What does the bus cost?', at: [0.1, 0.6, 0.8], right: 'ticket', claim: 'two coins' },
   { says: 'When is bread ready?', at: [0.9, 0.2, 0.1], right: 'bread', claim: 'each morning' },
   { says: 'When does the bus go?', at: [0.1, 0.9, 0.3], right: 'bus', claim: 'at nine' },
   { says: 'When is the train late?', at: [0.0, 0.8, 0.1], right: 'train', claim: 'in rain' },
-  { says: 'What is cheap to eat?', at: [0.9, 0.1, 0.3], right: 'soup', claim: 'cakes and pies' },
+  {
+    says: 'What is cheap to eat?', at: [0.9, 0.1, 0.3], right: 'soup',
+    claim: 'cakes and pies are baked here',
+  },
   { says: 'Where is the bank?', at: [0.0, 0.1, 0.9], right: null, claim: null },
 ];
 const FLOOR = 0.9;
@@ -227,6 +231,7 @@ function nearest(at, list) {
 // the floor. Give back { found, supported }, each a share of the tests from 0 to 1.
 //   found: the name of the passage found is test.right, or none is found and test.right is null.
 //   supported: test.claim is null, or a passage is found and its `says` includes test.claim.
+// Looking for the words is a simple stand-in. A person, or a second model, reads the two better.
 function scores(tests, list, floor) {
 }
 
@@ -256,10 +261,13 @@ console.log(`@bars found-and-supported ${JSON.stringify(both)}`);
   check('a score that is the floor itself is found', () => scores([t([1, 0, 0], 'a', 'red')], list, 1), both(1, 1));
   const three = [t([1, 0.1, 0], 'a', 'red'), t([0.1, 1, 0], 'b', 'red'), t([1, 1, 0], 'a', 'red')];
   check('three tests: two found, one supported', () => scores(three, list, 0.9), both(2 / 3, 1 / 3));
+  check('a score of 0.71 is over a floor of 0.5', () => scores([t([1, 1.01, 0], 'b', 'blue')], list, 0.5), both(1, 1));
+  check('and under a floor of 0.9', () => scores([t([1, 1.01, 0], 'b', 'blue')], list, 0.9), both(0, 0));
+  check('one passage, and a floor of 0.5', () => scores([t([1, 1, 0], 'a', 'red')], [list[0]], 0.5), both(1, 1));
 }
 ```
 ```done
-Five of six are found, and four of six answers are supported. The question about cheap food finds the bakery, with a cosine of 1: the wrong passage, and it supports the answer all the same. Two counts, two kinds of fault. Evaluating is the course on this.
+Five of six are found, and four of six answers are supported. The question about cheap food finds the bakery, with a cosine of 1: the wrong passage. Its answer, "cakes and pies are baked here", is supported, for the passage says so, and it does not answer the question. An answer can be true to its passage and beside the point. And the floor was set by looking at one of these questions, so its score flatters it: choose on some questions, and measure on others. Evaluating is the course on this.
 ```
 ```js answer
 function cosine(a, b) {
