@@ -382,6 +382,12 @@ for line in rules(small):
 ```python tests
 check('three ends', lambda: rules((0, 1, 'a', (1, 2, 'b', 'c'))), ['x0 <= 1 -> a', 'x0 > 1 and x1 <= 2 -> b', 'x0 > 1 and x1 > 2 -> c'])
 check('one end', lambda: rules('a'), ['always -> a'])
+check('a question on the left, with its border rounded', lambda: rules((1, 0.5, (0, 2.346, 'a', 'b'), 'c')),
+      ['x1 <= 0.5 and x0 <= 2.35 -> a', 'x1 <= 0.5 and x0 > 2.35 -> b', 'x1 > 0.5 -> c'])
+check('the same column asked twice, every question kept', lambda: rules((0, 3, (0, 1, 'a', 'b'), 'c')),
+      ['x0 <= 3 and x0 <= 1 -> a', 'x0 <= 3 and x0 > 1 -> b', 'x0 > 3 -> c'])
+check('two questions on each side', lambda: rules((0, 0.123, (1, 4, 'a', 'b'), (1, -2.5, 'c', 'd'))),
+      ['x0 <= 0.12 and x1 <= 4 -> a', 'x0 <= 0.12 and x1 > 4 -> b', 'x0 > 0.12 and x1 <= -2.5 -> c', 'x0 > 0.12 and x1 > -2.5 -> d'])
 count = lambda tree: count(tree[2]) + count(tree[3]) if isinstance(tree, tuple) else 1
 check('a rule for each end of the moons', lambda: len(rules(grow(rows, kinds, 4))), count(grow(rows, kinds, 4)))
 check('and each says what its end says', lambda: [line.split(' -> ')[1] for line in rules(grow(rows, kinds, 2))], ['1', '0', '1', '1'])
