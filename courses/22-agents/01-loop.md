@@ -3,15 +3,26 @@ project: agents1 | 1 · The loop
 joins: ai | Building with AI
 
 # The model asks, the program does
+## Ask and do
 A language **model** only writes text. It cannot look at a clock or open a file, and its sums are guesses.
 
 So your program gives it **tools**: small functions, such as a calculator. The model cannot run one. It can only ask: "call `calculator` with `17 * 23`". That is a **call**, and `17 * 23` is its **input**. The program runs the tool and hands back the **result**. Then the model is asked again, round after round, until it answers in words. A model in such a loop is an **agent**.
 
-Here `model` is a stand-in, not a real one: a few rules you can read.
+Here `model` is a stand-in: a few rules you can read.
 
 The loop below never runs the tool, so the result is `nothing`.
 
 **In practice.** Model services offer this as tool use, or function calling: the program sends a list of tools with the question, and the reply can be a call in place of words. The model never runs it: code outside the model does.
+
+```diagram
+across
+title: One question and one tool: the model asks, the program does, and the result goes back
+person[The question]:::0 --> model(The model):::1
+model -- call calculator with 17 * 23 --> program{Your program}:::2
+program -- runs it --> tool[calculator]:::3
+tool -- 391 --> model
+model -- That makes 391. --> answer[The answer]:::4
+```
 
 > **Try it.** In `run`, set `result` to what the tool gives: find it in `TOOLS` by `said.call`, and call it with `said.input`.
 
@@ -137,7 +148,87 @@ function run(question, model) {
 for (const one of run('What is 17 * 23?', model)) console.log(one.from + ': ' + one.text);
 ```
 
+## A tool that is not there
+A model may ask for a tool that does not exist, or misspell one. Run as it is, `TOOLS[said.call]` is then nothing, and calling it stops the whole program with an error.
+
+Better to hand the model its mistake as text, as the calculator does with a sum it cannot read. The model reads it next round, and can try again.
+
+> **Then.** Write `use(name, input)`: what the tool of that name gives, or `error: there is no tool called` and the name.
+
+```javascript start use.js on
+// A tool's result, or its absence said as text the model can read.
+// `Object.hasOwn(TOOLS, name)` says whether there is a tool of that name.
+function use(name, input) {
+  return TOOLS[name](input);
+}
+
+console.log(use('calculator', '2 + 2'));
+console.log(use('letters', 'banana'));
+```
+```javascript tests
+check('a tool there is runs', () => use('calculator', '2 + 2'), 4);
+check('and so does the other', () => use('letters', 'banana'), 6);
+check('one that is not there is said so', () => use('weather', 'today'), 'error: there is no tool called weather');
+check('nor is a name every object has, as toString', () => use('toString', ''), 'error: there is no tool called toString');
+```
+```done
+A mistake of the model's is now one more line of the talk, not the end of the program. Real agents do the same with a tool's own failures: the error goes back as its result.
+```
+```javascript answer
+function model(talk) {
+  const last = talk[talk.length - 1];
+  if (last.from === 'tool') return { say: 'That makes ' + last.text + '.' };
+  return { call: 'calculator', input: '17 * 23' };
+}
+
+const TOOLS = {
+  calculator(input) {
+    // A sum is a number, a sign and a number, with one space before the sign and one after.
+    if (!/^-?\d+(\.\d+)? [-+*] -?\d+(\.\d+)?$/.test(input)) {
+      return 'error: "' + input + '" is no sum it knows. It knows + - and *, as in 17 * 23';
+    }
+    const [a, sign, b] = input.split(' ');
+    if (sign === '*') return Number(a) * Number(b);
+    if (sign === '+') return Number(a) + Number(b);
+    return Number(a) - Number(b);
+  },
+  letters(input) {
+    return input.length;
+  },
+};
+
+function run(question, model) {
+  const talk = [{ from: 'person', text: question }];
+  for (let round = 1; round <= 5; round += 1) {
+    const said = model(talk);
+    // A reply with no call is the answer.
+    if (!said.call) {
+      talk.push({ from: 'model', text: said.say });
+      return talk;
+    }
+    // Words it said beside the call, if any, are kept in the same line.
+    const words = said.say ? said.say + ' ' : '';
+    talk.push({ from: 'model', text: words + 'call ' + said.call + ' with ' + said.input });
+    let result = 'nothing';
+    result = TOOLS[said.call](said.input);
+    talk.push({ from: 'tool', text: String(result) });
+  }
+  return talk;
+}
+
+for (const one of run('What is 17 * 23?', model)) console.log(one.from + ': ' + one.text);
+
+function use(name, input) {
+  if (!Object.hasOwn(TOOLS, name)) return 'error: there is no tool called ' + name;
+  return TOOLS[name](input);
+}
+
+console.log(use('calculator', '2 + 2'));
+console.log(use('letters', 'banana'));
+```
+
 # The result goes back in
+## Hand it back
 A model remembers nothing from one round to the next. A **round** is one time it is asked. Each round it is handed the whole **talk** so far: the question, what it asked for, and what came back. The talk is the conversation, which a real program calls its **messages**. What is not in it, the model never saw.
 
 This question takes two tools. `price` looks up what one thing costs. `calculator` multiplies. The stand-in counts the results in the talk. With none it asks for the price. With one it multiplies. With two it answers.
@@ -268,7 +359,97 @@ function run(question, model) {
 for (const one of run('What do six pencils cost?', model)) console.log(one.from + ': ' + one.text);
 ```
 
+## Each round is longer
+Since the model is handed the whole talk every round, each round reads all the rounds before it again. A task of many calls is paid for again and again.
+
+How many words is the model handed in its third round, here? Decide, then run.
+
+> **Then.** Write `handed(talk)`: for each line from the model, how many words all the lines before it hold.
+
+```javascript start handed.js on
+// For each line of the talk that is from the model: the words of every line before it.
+// `text.split(' ').length` is how many words a text holds.
+function handed(talk) {
+  return [];
+}
+
+const pencils = handed(run('What do six pencils cost?', model));
+console.log('Words handed each round:', pencils);
+if (pencils.length) console.log('@bars words-handed-each-round', JSON.stringify(pencils));
+```
+```javascript tests
+const short = [{ from: 'person', text: 'a b' }, { from: 'model', text: 'c' }, { from: 'tool', text: 'd e f' }, { from: 'model', text: 'g' }];
+check('two rounds, two counts', () => handed(short), [2, 6]);
+check('a question alone, answered at once', () => handed([{ from: 'person', text: 'hi there' }, { from: 'model', text: 'hello' }]), [2]);
+check('three rounds for the pencils', () => handed(run('What do six pencils cost?', model)).length, 3);
+check('each round is handed more than the one before', () => handed(run('What do six pencils cost?', model)).every((one, at, all) => at === 0 || one > all[at - 1]));
+```
+```done
+Every round hands over all of the rounds before. An agent of fifty calls reads its first lines fifty times, which is why long tasks are summed up as they go, or split among agents that each see less.
+```
+```javascript answer
+function model(talk) {
+  const results = talk.filter((one) => one.from === 'tool').map((one) => one.text);
+  if (results.length === 0) return { call: 'price', input: 'pencil' };
+  if (results.length === 1) return { call: 'calculator', input: results[0] + ' * 6' };
+  return { say: 'Six pencils cost ' + results[1] + ' cents.' };
+}
+
+const PRICES = { pencil: 12, pen: 30, ruler: 45 };
+const TOOLS = {
+  price(input) {
+    return Object.hasOwn(PRICES, input) ? PRICES[input] : 'error: no price for ' + input;
+  },
+  calculator(input) {
+    // A sum is a number, a sign and a number, with one space before the sign and one after.
+    if (!/^-?\d+(\.\d+)? [-+*] -?\d+(\.\d+)?$/.test(input)) {
+      return 'error: "' + input + '" is no sum it knows. It knows + - and *, as in 17 * 23';
+    }
+    const [a, sign, b] = input.split(' ');
+    if (sign === '*') return Number(a) * Number(b);
+    if (sign === '+') return Number(a) + Number(b);
+    return Number(a) - Number(b);
+  },
+};
+
+function run(question, model) {
+  const talk = [{ from: 'person', text: question }];
+  for (let round = 1; round <= 4; round += 1) {
+    const said = model(talk);
+    // A reply with no call is the answer.
+    if (!said.call) {
+      talk.push({ from: 'model', text: said.say });
+      return talk;
+    }
+    // Words it said beside the call, if any, are kept in the same line.
+    const words = said.say ? said.say + ' ' : '';
+    talk.push({ from: 'model', text: words + 'call ' + said.call + ' with ' + said.input });
+    const result = TOOLS[said.call](said.input);
+    talk.push({ from: 'tool', text: String(result) });
+  }
+  talk.push({ from: 'program', text: 'The rounds ran out.' });
+  return talk;
+}
+
+for (const one of run('What do six pencils cost?', model)) console.log(one.from + ': ' + one.text);
+
+function handed(talk) {
+  const out = [];
+  let words = 0;
+  for (const one of talk) {
+    if (one.from === 'model') out.push(words);
+    words += one.text.split(' ').length;
+  }
+  return out;
+}
+
+const pencils = handed(run('What do six pencils cost?', model));
+console.log('Words handed each round:', pencils);
+if (pencils.length) console.log('@bars words-handed-each-round', JSON.stringify(pencils));
+```
+
 # Knowing when to stop
+## Done is no call
 How many rounds does a question take? A greeting takes one: the model just answers. A sum over two prices takes four. The program cannot know before it begins.
 
 So it does not count rounds. It watches for a sign that the model is done. The loop below takes any words for that sign. But a real model may say words and ask for a tool in one turn, and here the stand-in does so. What will the question about prices print? Decide, then run.
@@ -400,7 +581,32 @@ for (const question of ['Hello', 'What do a pencil and a pen cost?']) {
 }
 ```
 
+## Why a reply ended
+Run this and read it: nothing is asked of you. A real service says why each reply ended. A reply cut off by its length limit has no call, and still is not an answer.
+
+```javascript example ended.js
+// A stand-in that says why each reply ended: 'tool' for a call, 'end' when done, and
+// 'length' when it ran out of room in the middle of its words.
+const REPLIES = [
+  { say: 'Let me look.', call: 'price', input: 'pen', ended: 'tool' },
+  { say: 'A pen costs 30 cents, and a pencil', ended: 'length' },
+  { say: 'A pen costs 30 cents.', ended: 'end' },
+];
+
+for (const reply of REPLIES) {
+  let what = 'an answer';
+  if (reply.ended === 'tool') what = 'a call: run the tool and ask again';
+  if (reply.ended === 'length') what = 'cut short: ask it to go on, or give it more room';
+  console.log(JSON.stringify(reply.say).padEnd(40), '->', what);
+}
+```
+
+<!-- cell -->
+
+So "no call" is the sign only where the reply also ended as it meant to. A program that takes a cut reply for the answer hands the person half a sentence.
+
 # The whole loop
+## All of it
 You have mended the loop a line at a time. Now write it whole. Nothing is filled in.
 
 `run` begins the talk with `{ from: 'person', text: question }`. Then it asks the model, round after round.
@@ -586,3 +792,94 @@ for (const question of ['Hello', 'What does a ruler cost?', 'What do a pencil an
   console.log('');
 }
 ```
+
+## Rounds, counted
+A task's cost and its time grow with its rounds. A greeting is one round, the ruler two, the pencil and pen four.
+
+> **Then.** Write `rounds(talk)`: how many times the model was asked, the lines from it.
+
+```javascript start rounds.js on
+// How many lines of the talk are from the model: one for each time it was asked.
+function rounds(talk) {
+  return 0;
+}
+
+const QUESTIONS = ['Hello', 'What does a ruler cost?', 'What do a pencil and a pen cost?'];
+const counted = QUESTIONS.map((one) => rounds(run(one, model)));
+console.log('@bars rounds-of-each-question', JSON.stringify(counted));
+```
+```javascript tests
+check('a greeting is one round', () => rounds(run('Hello', model)), 1);
+check('the ruler two', () => rounds(run('What does a ruler cost?', model)), 2);
+check('the pencil and the pen four', () => rounds(run('What do a pencil and a pen cost?', model)), 4);
+check('an empty talk none', () => rounds([]), 0);
+```
+```done
+The loop is yours now, and so is what it costs: each tool is one more round, and each round reads all the others again.
+```
+```javascript answer
+const PRICES = { pencil: 12, pen: 30, ruler: 45 };
+const TOOLS = {
+  price(input) {
+    return Object.hasOwn(PRICES, input) ? PRICES[input] : 'error: no price for ' + input;
+  },
+  calculator(input) {
+    // A sum is a number, a sign and a number, with one space before the sign and one after.
+    if (!/^-?\d+(\.\d+)? [-+*] -?\d+(\.\d+)?$/.test(input)) {
+      return 'error: "' + input + '" is no sum it knows. It knows + - and *, as in 17 * 23';
+    }
+    const [a, sign, b] = input.split(' ');
+    if (sign === '*') return Number(a) * Number(b);
+    if (sign === '+') return Number(a) + Number(b);
+    return Number(a) - Number(b);
+  },
+};
+
+function model(talk) {
+  const question = talk[0].text;
+  const results = talk.filter((one) => one.from === 'tool').map((one) => one.text);
+  if (!question.includes('cost')) return { say: 'Hello! Ask me what things cost.' };
+  if (!question.includes(' and ')) {
+    if (results.length === 0) return { say: 'Let me look.', call: 'price', input: 'ruler' };
+    return { say: 'A ruler costs ' + results[0] + ' cents.' };
+  }
+  if (results.length === 0) return { call: 'price', input: 'pencil' };
+  if (results.length === 1) return { call: 'price', input: 'pen' };
+  if (results.length === 2) return { call: 'calculator', input: results[0] + ' + ' + results[1] };
+  return { say: 'Together they cost ' + results[2] + ' cents.' };
+}
+
+function run(question, model) {
+  const talk = [{ from: 'person', text: question }];
+  for (let round = 1; round <= 12; round += 1) {
+    const said = model(talk);
+    // A reply with no call is the answer.
+    if (!said.call) {
+      talk.push({ from: 'model', text: said.say });
+      return talk;
+    }
+    // Words it said beside the call, if any, are kept in the same line.
+    const words = said.say ? said.say + ' ' : '';
+    talk.push({ from: 'model', text: words + 'call ' + said.call + ' with ' + said.input });
+    talk.push({ from: 'tool', text: String(TOOLS[said.call](said.input)) });
+  }
+  return talk;
+}
+
+for (const question of ['Hello', 'What does a ruler cost?', 'What do a pencil and a pen cost?']) {
+  for (const one of run(question, model)) console.log(one.from + ': ' + one.text);
+  console.log('');
+}
+
+function rounds(talk) {
+  return talk.filter((one) => one.from === 'model').length;
+}
+
+const QUESTIONS = ['Hello', 'What does a ruler cost?', 'What do a pencil and a pen cost?'];
+const counted = QUESTIONS.map((one) => rounds(run(one, model)));
+console.log('@bars rounds-of-each-question', JSON.stringify(counted));
+```
+
+<!-- cell -->
+
+Ask, run, hand back, ask again, and stop when it asks for nothing more: that loop is every agent. The next part is about the tools themselves: how the model is told what each does, and what goes wrong when it is told badly.

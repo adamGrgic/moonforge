@@ -3,11 +3,12 @@ project: agents2 | 2 · Designing a tool
 joins: ai | Building with AI
 
 # A name, and what it takes
+## What it reads
 A model never sees the code of a tool. It reads three things you write: the tool's **name**, a sentence on what it **does**, and what it **takes**, its input. From these alone it picks a tool and fills in the input.
 
 A real model reads their meaning. The stand-in only counts the words they share with the question, and whole words at that: `multiplies` is not `times`. Then it reads `takes`. It knows how to find a `city`, a `sum` or a `thing` in a question. For any other name it sends the whole question.
 
-Below are three tools, and two questions for each. How many of the six will be answered? Decide, then run.
+Three tools, two questions each: how many of the six will be answered? Decide, then run.
 
 **In practice.** A real service is sent each tool's name, a description and a description of its input, much as here. The model never sees the tool's code, so how a tool is described decides much of how well it is used.
 
@@ -194,7 +195,132 @@ for (const question of QUESTIONS) {
 }
 ```
 
+## Two that sound alike
+Two tools whose words overlap leave the model guessing. Here `stock` and `order` both speak of a thing and the stock. Asked how many pencils are in stock, which does it take? By the words alone, neither more than the other.
+
+> **Then.** Write `ties(question, tools)`: the names of every tool that shares the most words with the question, or none where no tool shares a word.
+
+```javascript start alike.js on
+const TWINS = [
+  { name: 'stock', does: 'says how many of a thing are in stock', takes: 'a thing' },
+  { name: 'order', does: 'orders more of a thing for the stock', takes: 'a thing' },
+];
+
+// The names of the tools that share the most words with the question; [] where none shares one.
+function ties(question, tools) {
+  return [];
+}
+
+const ASKED = ['How many pencils in stock?', 'Order more pens for the stock', 'Is it windy?'];
+for (const question of ASKED) {
+  console.log(question.padEnd(30), '->', ties(question, TWINS));
+}
+```
+```javascript tests
+check('the stock question leaves both', () => ties('How many pencils in stock?', TWINS), ['stock', 'order']);
+check('ordering is plain', () => ties('Order more pens for the stock', TWINS), ['order']);
+check('none where no word is shared', () => ties('Is it windy?', TWINS), []);
+check('your own six are each plain', () => QUESTIONS.every((one) => ties(one, TOOLS).length === 1));
+```
+```done
+Where two tools tie, the model's pick is chance. Say what sets them apart in each: "says how many there are now", "orders more for later". Words that only one of them uses do the work.
+```
+```javascript answer
+const WEATHER = { Oslo: 'snow', Lima: 'sun' };
+const STOCK = { pencils: 40, pens: 0, rulers: 7 };
+
+const TOOLS = [
+  {
+    name: 'weather',
+    does: 'says whether a city has sun, rain or snow',
+    takes: 'a city, as Oslo',
+    run: (city) => (Object.hasOwn(WEATHER, city) ? WEATHER[city] : 'error: no city ' + city),
+  },
+  {
+    name: 'calculator',
+    does: 'works out a sum with plus or times',
+    takes: 'a sum, as 6 times 7',
+    run(sum) {
+      const [a, word, b] = sum.split(' ');
+      if (word === 'times') return Number(a) * Number(b);
+      if (word === 'plus') return Number(a) + Number(b);
+      return 'error: that is no sum';
+    },
+  },
+  {
+    name: 'stock',
+    does: 'says how many of a thing the shop has in stock',
+    takes: 'a thing, as pencils',
+    run: (thing) => (Object.hasOwn(STOCK, thing) ? STOCK[thing] : 'error: no ' + thing),
+  },
+];
+
+const SMALL = ['what', 'is', 'the', 'in', 'a', 'of', 'how', 'much', 'many', 'are', 'any', 'there'];
+const wordsOf = (text) =>
+  text.toLowerCase().split(/[^a-z0-9]+/).filter((one) => one && !SMALL.includes(one));
+
+function shared(question, tool) {
+  const said = wordsOf(tool.name + ' ' + tool.does + ' ' + tool.takes);
+  return wordsOf(question).filter((one) => said.includes(one)).length;
+}
+
+const FINDS = {
+  city: /in ([A-Z][a-z]+)/,
+  sum: /(\d+ \w+ \d+)/,
+  thing: /(\w+) in stock/,
+};
+
+function model(question, tools) {
+  let best = null;
+  for (const tool of tools) {
+    if (shared(question, tool) > (best ? shared(question, best) : 0)) best = tool;
+  }
+  if (!best) return { say: 'I do not know which tool to use.' };
+  const known = Object.keys(FINDS).find((name) => wordsOf(best.takes).includes(name));
+  const found = known ? FINDS[known].exec(question) : null;
+  return { call: best.name, input: found ? found[1] : question };
+}
+
+function ask(question) {
+  const said = model(question, TOOLS);
+  if (!said.call) return said.say;
+  return TOOLS.find((one) => one.name === said.call).run(said.input);
+}
+
+const QUESTIONS = [
+  'What is the weather in Oslo?',
+  'Is there rain in Lima?',
+  'How much is 17 times 23?',
+  'What is 9 plus 16?',
+  'How many pencils in stock?',
+  'Are any pens in stock?',
+];
+for (const question of QUESTIONS) {
+  console.log('@bars shared ' + JSON.stringify(TOOLS.map((tool) => shared(question, tool))));
+  const said = model(question, TOOLS);
+  const came = said.call ? said.call + '(' + said.input + ') gives ' + ask(question) : said.say;
+  console.log(question + ' -> ' + came);
+}
+
+const TWINS = [
+  { name: 'stock', does: 'says how many of a thing are in stock', takes: 'a thing' },
+  { name: 'order', does: 'orders more of a thing for the stock', takes: 'a thing' },
+];
+
+function ties(question, tools) {
+  const most = Math.max(0, ...tools.map((tool) => shared(question, tool)));
+  if (most === 0) return [];
+  return tools.filter((tool) => shared(question, tool) === most).map((tool) => tool.name);
+}
+
+const ASKED = ['How many pencils in stock?', 'Order more pens for the stock', 'Is it windy?'];
+for (const question of ASKED) {
+  console.log(question.padEnd(30), '->', ties(question, TWINS));
+}
+```
+
 # Say what went wrong
+## Errors to read
 Tools fail. A name is misspelt, or a thing is not in the list. The program does not stop for that. The failure goes back into the talk as text, and the model reads it like any result.
 
 So an error is written for the model to read. `error: not found` tells it nothing, and it gives up. An error that says what was asked for, and what there is to ask for, lets it try again.
@@ -282,7 +408,9 @@ const PRICES = { pencil: 12, pen: 30, ruler: 45 };
 const TOOLS = {
   price(input) {
     const names = Object.keys(PRICES).join(', ');
-    if (!Object.hasOwn(PRICES, input)) return 'error: no price for "' + input + '". There is: ' + names;
+    if (!Object.hasOwn(PRICES, input)) {
+      return 'error: no price for "' + input + '". There is: ' + names;
+    }
     return PRICES[input];
   },
 };
@@ -326,8 +454,97 @@ const talk = run('What is the price of Pencils?', model);
 for (const one of talk) console.log(one.from + ': ' + one.text);
 ```
 
+## Take what was meant
+A good error lets the model mend its call. A tool can do better still: take what was plainly meant at once. `Pencils` is a pencil in capitals and the plural.
+
+Be generous in what a tool takes, and strict in what it gives back.
+
+> **Then.** Write `plain(thing)`: in small letters, and without a last `s` where the rest is a name in `PRICES`.
+
+```javascript start plain.js on
+// What was typed, made into a name of PRICES where it plainly is one.
+function plain(thing) {
+  return thing;
+}
+
+for (const typed of ['Pencils', 'pen', 'RULERS', 'glass']) {
+  console.log(typed.padEnd(8), '->', plain(typed), TOOLS.price(plain(typed)));
+}
+```
+```javascript tests
+check('capitals and a plural', () => plain('Pencils'), 'pencil');
+check('a name as it is', () => plain('pen'), 'pen');
+check('all capitals', () => plain('RULERS'), 'ruler');
+check('an s that is part of the word stays', () => plain('glass'), 'glass');
+check('a price at the first call', () => TOOLS.price(plain('Pens')), 30);
+```
+```done
+One call where three were needed. A tool that takes what was meant spares rounds; one that guesses too freely, taking `pens` for `pencil`, does harm. Make it generous only where the meaning is plain.
+```
+```javascript answer
+const PRICES = { pencil: 12, pen: 30, ruler: 45 };
+const TOOLS = {
+  price(input) {
+    const names = Object.keys(PRICES).join(', ');
+    if (!Object.hasOwn(PRICES, input)) {
+      return 'error: no price for "' + input + '". There is: ' + names;
+    }
+    return PRICES[input];
+  },
+};
+
+function near(typed, error, tried) {
+  const words = error.split(/[^A-Za-z]+/).filter((word) => word && !tried.includes(word));
+  const fits = words.filter((word) => typed.toLowerCase().startsWith(word.toLowerCase()));
+  return fits.sort((a, b) => b.length - a.length)[0];
+}
+
+function model(talk) {
+  const typed = talk[0].text.replace('?', '').split(' ').pop();
+  const last = talk[talk.length - 1];
+  if (last.from === 'person') return { call: 'price', input: typed };
+  if (!last.text.startsWith('error')) return { say: 'That costs ' + last.text + ' cents.' };
+  const tried = talk.filter((one) => one.from === 'model').map((one) => one.text.split(' ').pop());
+  const word = near(typed, last.text, tried);
+  if (word) return { call: 'price', input: word };
+  return { say: 'I could not find a price.' };
+}
+
+function run(question, model) {
+  const talk = [{ from: 'person', text: question }];
+  for (let round = 1; round <= 5; round += 1) {
+    const said = model(talk);
+    // A reply with no call is the answer.
+    if (!said.call) {
+      talk.push({ from: 'model', text: said.say });
+      return talk;
+    }
+    // Words it said beside the call, if any, are kept in the same line.
+    const words = said.say ? said.say + ' ' : '';
+    talk.push({ from: 'model', text: words + 'call ' + said.call + ' with ' + said.input });
+    talk.push({ from: 'tool', text: String(TOOLS[said.call](said.input)) });
+  }
+  talk.push({ from: 'program', text: 'The rounds ran out.' });
+  return talk;
+}
+
+const talk = run('What is the price of Pencils?', model);
+for (const one of talk) console.log(one.from + ': ' + one.text);
+
+function plain(thing) {
+  const small = thing.toLowerCase();
+  if (small.endsWith('s') && Object.hasOwn(PRICES, small.slice(0, -1))) return small.slice(0, -1);
+  return small;
+}
+
+for (const typed of ['Pencils', 'pen', 'RULERS', 'glass']) {
+  console.log(typed.padEnd(8), '->', plain(typed), TOOLS.price(plain(typed)));
+}
+```
+
 # Small tools, or one large one
-Every round, the model reads the whole talk again. That takes time, and a model is paid for by what it reads and writes. Each round is also one more chance to go wrong. So the size of a tool matters.
+## The right size
+Every round, the model reads the whole talk again. That takes time and is paid for. Each round is also one more chance to go wrong. So the size of a tool matters.
 
 With `price` and `calculator` alone, "What do 3 pencils and 2 pens cost?" takes five calls: two prices, two multiplications and an addition. A tool `total` that takes the whole list needs one.
 
@@ -534,7 +751,22 @@ console.log('With total: ' + rounds(larger) + ' rounds.');
 console.log('@bars rounds ' + JSON.stringify([rounds(small), rounds(larger)]));
 ```
 
+<!-- cell -->
+
+Rounds cost more than their number says. Each round reads the whole talk so far, so if each adds ten words, what is read grows faster than the rounds do:
+
+| Rounds | Words read in all |
+|---:|---:|
+| 1 | 10 |
+| 2 | 30 |
+| 4 | 100 |
+| 6 | 210 |
+| 10 | 550 |
+
+Six rounds read seven times what two do. A tool that saves rounds saves more than its calls.
+
 # A tool of your own
+## Your own
 People keep asking when the shop is open, and no tool can say. Write one, whole. Nothing is filled in.
 
 You know what it needs:
@@ -788,3 +1020,7 @@ for (const question of QUESTIONS) {
   console.log('');
 }
 ```
+
+<!-- cell -->
+
+A tool is a name, a sentence, an input and an error, all written for a reader who sees nothing else. The next part is about what goes wrong when an agent runs on its own: loops that do not end, and calls it should never make.
