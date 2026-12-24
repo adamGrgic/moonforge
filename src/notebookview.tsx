@@ -11,7 +11,7 @@ import type { Done } from './engine/cook.ts';
 import { Kitchen } from './engine/kitchen.ts';
 import { sharedWorker } from './engine/shared.ts';
 import type { Piece, Ran, Standing, Way } from './notebook.ts';
-import { addable, chainsOf, retyped, going, goesOn, piecesOf, putAfter, ranAll, readsFrom, standingAt, without, written } from './notebook.ts';
+import { addable, chainsOf, retyped, piecesOf, putAfter, ranAll, readsFrom, standingAt, without, written } from './notebook.ts';
 import { Stepping } from './playhead.ts';
 import type { Print } from './prints.ts';
 import { Prints, TALL, WIDE } from './prints.ts';
@@ -93,9 +93,14 @@ export function Notebook({ app, bench, sliders, light, onOpen, focus, onward, pa
   const all = files.map(({ id, kind, name }) => ({ id, kind: kind as Code, name, text: bench.codeOf(id) }));
   // Each cell goes on from those above it: one lesson-wide choice of it is to come back as a design of its own.
   const rest: Way = 'on';
-  const key = JSON.stringify([text, all, rest]);
+  // How a cell runs, going on from the one above or from nothing, is as its course says, never the learner's to turn: a file's cell
+  // takes its way from the lesson as it came, so that a way turned here before is let go of quietly.
+  const came = lesson ? tree.came(lesson.id) : '';
+  const key = JSON.stringify([text, all, rest, came]);
   const { pieces, ran, chains } = useMemo(() => {
-    const pieces = piecesOf(text, all);
+    const ways = new Map<string, Way | null>(piecesOf(came, all).flatMap((one) => (one.file ? [[one.file, one.way] as const] : [])));
+    const wayOf = (file: string): Way | null => ways.get(file) ?? null;
+    const pieces: Piece[] = piecesOf(text, all).map((one) => (one.file && ways.has(one.file) ? { ...one, way: wayOf(one.file) } : one));
     return { pieces, ran: ranAll(pieces, rest), chains: chainsOf(pieces, rest) };
   }, [key]);
   useEffect(() => chains.forEach((chain, at) => works.kitchen(at).cook(chain.text, true)), [chains]);
@@ -160,10 +165,6 @@ export function Notebook({ app, bench, sliders, light, onOpen, focus, onward, pa
     const was = text;
     change((now) => without(now, piece));
     app.toasts.add('That cell was deleted', { action: { label: 'Undo', run: () => change(() => was) } });
-  };
-  const turn = (at: number) => {
-    const to: Way = goesOn(pieces[at]!, rest) ? 'anew' : 'on';
-    change((now) => going(now, pieces, at, to === rest ? null : to));
   };
   const Add = ({ after }: { after: number }) => (
     <div class="nb-add" data-end={after === pieces.length - 1 || undefined}>
@@ -303,12 +304,6 @@ export function Notebook({ app, bench, sliders, light, onOpen, focus, onward, pa
                       {focus && piece.kind !== 'assembly' && <IconButton label="Run this cell" icon="play" keys="Ctrl+Enter" class="nb-run-cell" onPress={() => runPiece(at)} />}
                       {/* What a program's language needs that is not here, offered in one line under its label. */}
                       {focus && packs && piece.kind === 'program' && <PackCell packs={packs} language={languageNamed(piece.name).id} failed={failed ?? (() => {})} />}
-                      {/* A program runs by itself, so only the other kinds go on from a cell above. */}
-                      {piece.kind !== 'program' && pieces.slice(0, at).some((one) => one.kind === piece.kind || (piece.kind === 'shader' && one.kind === 'recipe')) && (
-                        <button type="button" class="mg-control mg-button quiet" aria-pressed={goesOn(piece, rest)} onClick={() => turn(at)}>
-                          {goesOn(piece, rest) ? 'Goes on from above' : 'Begins anew'}
-                        </button>
-                      )}
                       {!piece.file && (
                         <button type="button" class="mg-control mg-button quiet nb-remove" onClick={() => remove(piece)}>
                           Delete

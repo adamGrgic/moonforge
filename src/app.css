@@ -2778,13 +2778,11 @@ html:root {
   animation: mg-presence-fade-in var(--mg-motion-enter) var(--mg-motion-ease-enter);
 }
 /* Ask comes in from the right as a drawer does: its column grows from nothing, the page giving up its room as it does, and Ask itself,
-   as wide as it ends, is drawn from its right edge, so it slides in; as it closes, the same the other way. */
+   as wide as it ends, is drawn from its right edge, so it slides in; as it closes, the same the other way (main.tsx, `closeAsk`, by an
+   animation of its own that what the dock draws again cannot take away). */
 [data-page] .mg-part:has(> .mg-group[data-group='ask']) {
   overflow: hidden;
   animation: mf-ask-in var(--mg-motion-enter) var(--mg-motion-ease-enter);
-}
-[data-page] .mg-part:has(> .mg-group[data-group='ask'].mf-leaving) {
-  animation: mf-ask-out var(--mg-motion-leave) var(--mg-motion-ease-leave) forwards;
 }
 [data-page] .mg-part:has(> .mg-group[data-group='ask']) > .mg-group[data-group='ask'] {
   min-width: 380px;
@@ -2792,11 +2790,6 @@ html:root {
 }
 @keyframes mf-ask-in {
   from {
-    flex-basis: 0;
-  }
-}
-@keyframes mf-ask-out {
-  to {
     flex-basis: 0;
   }
 }

@@ -1410,10 +1410,14 @@ const app: Template = {
       },
     });
     if (SEE) app.openView = () => {};
+    /** While Ask slides out, closing it again does nothing more; it goes at the end of its slide. */
+    let askGoing = false;
     const closes = app.closeTab.bind(app);
     if (SEE) app.closeTab = () => false;
     else
       app.closeTab = (id) => {
+        // However Ask is closed on the page (its button, a key, the palette, the Widgets menu), it slides out first, and only then goes.
+        if (paged() && id === 'ask' && !askGoing && groupOf(app.dock.root, 'ask')) return (closeAsk(), true);
         if (paged() && !closable(app.dock, id)) return (say('The last tab stays open'), false);
         const done = closes(id);
         if (done && isBlank(id)) keepBlanks(blanksIn(kept.read(BLANKS)).filter((one) => one !== id));
@@ -1475,16 +1479,38 @@ const app: Template = {
       app.run('ask.open');
       requestAnimationFrame(() => document.querySelector<HTMLElement>('.pg-ask textarea')?.focus());
     };
-    const closeAsk = () => {
-      const section = document.querySelector<HTMLElement>('.mg-group[data-group="ask"]');
+    // Its column is closed by an animation of its own (the Web Animations API), not a class: what the dock draws again while it goes
+    // (as an agent's answer comes in, or a button is pressed) keeps an animation, where a class put on its group would be drawn away
+    // and Ask would vanish at once. The page beside it takes its room back on the same curve, and the group goes once it has.
+    function closeAsk(): void {
+      if (askGoing) return;
+      const part = document.querySelector<HTMLElement>('.mg-group[data-group="ask"]')?.parentElement ?? null;
       const calm = motionNow().calm || motionNow().tier === 'flat';
+      const root = getComputedStyle(document.documentElement);
       // Read as the kit reads its tokens: the browser may give `.18s` for 180 ms.
-      const leaves = calm || !section ? 0 : durationsOf(null, getComputedStyle(document.documentElement).getPropertyValue('--mg-motion-leave')).leave;
-      const gone = () => (app.closeTab('ask'), askFrom?.isConnected && askFrom.focus(), (askFrom = null));
-      if (!leaves) return void gone();
-      section!.classList.add('mf-leaving');
-      setTimeout(gone, leaves);
-    };
+      const leaves = calm || !part ? 0 : durationsOf(null, root.getPropertyValue('--mg-motion-leave')).leave;
+      const gone = () => {
+        askGoing = true;
+        app.closeTab('ask');
+        askGoing = false;
+        if (askFrom?.isConnected) askFrom.focus();
+        askFrom = null;
+      };
+      if (!leaves || !part) return gone();
+      askGoing = true;
+      const width = part.getBoundingClientRect().width;
+      const still = { flexGrow: 0, flexShrink: 0 };
+      const going = part.animate([{ ...still, flexBasis: `${width}px` }, { ...still, flexBasis: '0px' }], { duration: leaves, easing: root.getPropertyValue('--mg-motion-ease-leave').trim() || 'ease-in', fill: 'forwards' });
+      void going.finished.catch(() => undefined).then(() => ((askGoing = false), gone()));
+    }
+    // Esc in Ask closes it, as a drawer is closed, where nothing open inside it (a picker, a menu) takes the key first.
+    document.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || !paged()) return;
+      if (!(event.target as Element | null)?.closest?.('.mg-group[data-group="ask"]')) return;
+      if (document.querySelector('.mg-menu-layer, .mg-popup, .mg-dialog-head')) return;
+      event.preventDefault();
+      closeAsk();
+    });
     if (!kept.lasting) say('What you write here is gone when the page is closed.');
     /** The menus, in the bar beside the panels and under the gear on the page: each a submenu of it, with what the kit adds to them. */
     const gearOf = (menus: { name: string; items: string[] }[]) => {
