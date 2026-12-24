@@ -8,6 +8,15 @@ Here are points, and nobody says which belong together. **K-means** finds k grou
 1. Every point goes to the **nearest centre**.
 2. Every centre moves to the **middle of its points**.
 
+```diagram
+across
+title: K-means: two steps, over and over, until nothing moves
+start(Centres put down at random):::7 --> near[Each point goes to its nearest centre]:::0
+near --> middle[Each centre moves to the middle of its points]:::2
+middle -- something moved --> near
+middle -- nothing moved --> rest(At rest):::3
+```
+
 Each step can only make the distances smaller, so it comes to rest. Where it rests depends on where it began. So it is run a few times, and the best is kept.
 
 **In practice.** K-means is used to group customers by how they buy, and to cut the colours of a picture down to a few. Common tools run it several times from random starts, and keep the best.
@@ -70,6 +79,81 @@ for _ in range(10):
 K-means finds as many groups as it is told. Telling it is your part, and the points can help.
 
 The **spread** is the sum of each point's squared distance to its nearest centre. More centres always make it smaller, and with a centre on every point it is 0. So look for where adding one more **stops helping much**. On a chart of spread against k, that is a bend like an elbow.
+
+Play the two steps first, on three blobs. Whatever k it is told, it comes to rest. Only the spread can say which k was worth it.
+
+```sim
+// K-means at work on three blobs of points, one half-step at a time: first every point goes to its nearest centre, then
+// every centre moves to the middle of its points. Watch how far the centres move each round shrink to nothing as it comes
+// to rest. Try k from 1 to 6: it always comes to rest, and the groups it rests in are right only for the k you chose.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'k', kind: 'number', default: 3, range: [1, 6, 1], says: 'How many centres it is told to find' },
+          { name: 'blur', kind: 'number', default: 0.8, range: [0.1, 1.5, 0.1], says: 'How widely each blob is spread' },
+        ],
+        measures: [{ name: 'moved' }],
+      },
+      init(params, seed) {
+        let random = seed;
+        const next = () => {
+          const [value, after] = drawn(random);
+          random = after;
+          return value;
+        };
+        const gauss = () => Math.sqrt(-2 * Math.log(1 - next())) * Math.cos(2 * Math.PI * next());
+        const middles = [[-2, -1], [2, -1], [0, 2]];
+        const points = Array.from({ length: 90 }, (_, i) => {
+          const [x, y] = middles[i % 3];
+          return [x + params.blur * gauss(), y + params.blur * gauss()];
+        });
+        const from = Math.floor(next() * points.length);
+        const centres = Array.from({ length: params.k }, (_, i) => points[(from + 31 * i) % points.length].slice());
+        return { points, centres, owner: points.map(() => -1), moving: false, rounds: 0, moved: 0 };
+      },
+      step(state) {
+        const near = (p) => state.centres.reduce((best, c, i) => ((p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2 < (p[0] - state.centres[best][0]) ** 2 + (p[1] - state.centres[best][1]) ** 2 ? i : best), 0);
+        if (!state.moving) return { ...state, owner: state.points.map(near), moving: true };
+        const centres = state.centres.map((c, i) => {
+          const mine = state.points.filter((_, at) => state.owner[at] === i);
+          return mine.length ? [mine.reduce((s, p) => s + p[0], 0) / mine.length, mine.reduce((s, p) => s + p[1], 0) / mine.length] : c;
+        });
+        const moved = centres.reduce((sum, c, i) => sum + Math.hypot(c[0] - state.centres[i][0], c[1] - state.centres[i][1]), 0);
+        return { ...state, centres, moved, moving: false, rounds: state.rounds + 1 };
+      },
+      measures: (state) => ({ moved: state.moved }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const size = Math.min(view.width, view.height - 30) / 8;
+        const at = ([x, y]) => [view.width / 2 + x * size, (view.height - 30) / 2 - (y - 0.4) * size];
+        state.points.forEach((p, i) => {
+          const [x, y] = at(p);
+          c.fillStyle = state.owner[i] < 0 ? view.look.dim : view.look.inks[state.owner[i] % view.look.inks.length];
+          c.fillRect(x - 3, y - 3, 6, 6);
+        });
+        state.centres.forEach((one, i) => {
+          const [x, y] = at(one);
+          c.strokeStyle = view.look.ink;
+          c.fillStyle = view.look.inks[i % view.look.inks.length];
+          c.beginPath();
+          c.arc(x, y, 9, 0, 2 * Math.PI);
+          c.fill();
+          c.stroke();
+        });
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        c.fillText(`Round ${state.rounds}: ${state.moving ? 'each point has gone to its nearest centre' : 'each centre has moved to the middle of its points'}`, 12, view.height - 10);
+      },
+      says: (state) => `Round ${state.rounds}.`,
+    },
+  },
+  { title: 'Two steps, over and over', steps: 30, rate: 2, charts: ['moved'] },
+);
+```
 
 > **Then.** Write `spread(points, centres)`. Run it, look at the chart, and write the k at the elbow in `K`.
 
@@ -225,6 +309,8 @@ def fewer(pixels, centres, rounds=10):
 ## Large numbers rule
 A person is 1.8 metres tall and earns 40,000 a year. How far apart are two people? By these numbers their height does not count at all: a distance is ruled by whatever is written in large numbers.
 
+![Six people by height and pay. As written, a metre counts as much as a thousand of pay, so they stand on one line and height says nothing; on one scale both columns count](figures/ml5-scale.svg)
+
 So bring every column to the same scale: take away its **mean**, and divide by how far it usually strays, its **standard deviation**. Now 0 is ordinary, and 2 is remarkable, in any column.
 
 Gradient descent needs it as well. Without it the valley is a narrow gorge.
@@ -376,6 +462,8 @@ Things are often described by a hundred numbers that mostly say the same. Can tw
 
 **PCA** looks for the direction in which the points **spread most**. Along it lies most of what tells them apart.
 
+![Points along a line that rises by 1 for every 2 to the right: the direction of most spread runs along them, and the one square to it says almost nothing](figures/ml5-pca.svg)
+
 To find it, multiply any arrow by the table of how the columns vary together. It turns a little towards that direction. Again and again, and it points there. That is **power iteration**.
 
 **In practice.** PCA is often the first look at a table with many columns: it draws the points as a picture in two. It is also used to shrink data before a slower model sees it.
@@ -450,6 +538,88 @@ def direction(points, rounds=50):
 
 ## How much it says
 A direction is worth keeping if much of the spread lies along it. Lay each point on the arrow: how far along it is, measured from the mean. The spread of those places, over all the spread there is, is its **share**.
+
+First play the loop you wrote, on a cloud you can turn and stretch. The rounder the cloud, the slower the arrow finds its way.
+
+```sim
+// Power iteration: an arrow is multiplied, step after step, by the table of how the two columns vary together, and made
+// 1 long again. Watch it turn towards the direction in which the points spread most. Make the cloud rounder: the less one
+// direction stands out, the slower the arrow turns.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'stretch', kind: 'number', default: 3, range: [1.1, 6, 0.1], says: 'How many times longer the cloud is than wide' },
+          { name: 'tilt', kind: 'number', default: 120, range: [0, 175, 5], says: 'The direction of the cloud, in degrees' },
+        ],
+        measures: [{ name: 'off' }],
+      },
+      init(params, seed) {
+        let random = seed;
+        const next = () => {
+          const [value, after] = drawn(random);
+          random = after;
+          return value;
+        };
+        const gauss = () => Math.sqrt(-2 * Math.log(1 - next())) * Math.cos(2 * Math.PI * next());
+        const turn = (params.tilt * Math.PI) / 180;
+        const points = Array.from({ length: 150 }, () => {
+          const [u, v] = [params.stretch * gauss(), gauss()];
+          return [u * Math.cos(turn) - v * Math.sin(turn), u * Math.sin(turn) + v * Math.cos(turn)];
+        });
+        const mean = [0, 1].map((c) => points.reduce((s, p) => s + p[c], 0) / points.length);
+        const table = [0, 1].map((i) => [0, 1].map((j) => points.reduce((s, p) => s + (p[i] - mean[i]) * (p[j] - mean[j]), 0) / points.length));
+        const [[a, b], [, d]] = table;
+        const most = Math.atan2(2 * b, a - d) / 2;
+        return { points, mean, table, arrow: [Math.SQRT1_2, Math.SQRT1_2], most: [Math.cos(most), Math.sin(most)], turns: 0 };
+      },
+      step(state) {
+        const [[a, b], [c, d]] = state.table;
+        const [x, y] = state.arrow;
+        const turned = [a * x + b * y, c * x + d * y];
+        const long = Math.hypot(...turned);
+        return { ...state, arrow: turned.map((one) => one / long), turns: state.turns + 1 };
+      },
+      measures(state) {
+        const cos = Math.abs(state.arrow[0] * state.most[0] + state.arrow[1] * state.most[1]);
+        return { off: (Math.acos(Math.min(1, cos)) * 180) / Math.PI };
+      },
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const size = Math.min(view.width, view.height - 30) / 26;
+        const centre = [view.width / 2, (view.height - 30) / 2];
+        const at = ([x, y]) => [centre[0] + (x - state.mean[0]) * size, centre[1] - (y - state.mean[1]) * size];
+        c.fillStyle = view.look.dim;
+        for (const p of state.points) {
+          const [x, y] = at(p);
+          c.fillRect(x - 2, y - 2, 4, 4);
+        }
+        const line = (dir, long, ink, width) => {
+          c.strokeStyle = ink;
+          c.lineWidth = width;
+          c.beginPath();
+          c.moveTo(centre[0] - dir[0] * long, centre[1] + dir[1] * long);
+          c.lineTo(centre[0] + dir[0] * long, centre[1] - dir[1] * long);
+          c.stroke();
+        };
+        line(state.most, size * 12, view.look.faint, 1);
+        line(state.arrow, size * 9, view.look.accent, 3);
+        c.lineWidth = 1;
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        const cos = Math.abs(state.arrow[0] * state.most[0] + state.arrow[1] * state.most[1]);
+        const off = ((Math.acos(Math.min(1, cos)) * 180) / Math.PI).toFixed(1);
+        c.fillText(`After ${state.turns} turns the arrow is ${off} degrees off the direction of most spread.`, 12, view.height - 10);
+      },
+      says: (state) => `${state.turns} turns.`,
+    },
+  },
+  { title: 'Turning towards the spread', steps: 30, rate: 2, charts: ['off'] },
+);
+```
 
 All the spread there is: add up the table's numbers from top left to bottom right, each column's own variance.
 
@@ -606,6 +776,8 @@ for _ in range(200):
 Five people gave stars to six films, and most places are empty. What would they give to the rest?
 
 Suppose each film has two hidden numbers, say how funny and how loud it is. And each person has two: how much they like funny, and loud. A rating is then their **dot product**.
+
+![Five people by six films, the unknown stars as question marks, taken to be two hidden numbers for each person times two for each film](figures/ml5-films.svg)
 
 Nobody knows those numbers. So begin with random ones, and correct both sides wherever a rating is known. Then multiply out, and the empty places are filled. This won a prize of a million dollars once.
 
@@ -870,6 +1042,77 @@ def alarms(values, window=20, limit=5):
 
 ## Deaf after an alarm
 Here a second glitch comes ten readings after the first. The first is still among the last twenty, and it has made the spread wide: the second slips through.
+
+Play it, with the second glitch ten readings after the first. Then make the gap longer than the window.
+
+```sim
+// A watch on a stream of readings: each new value is held to the band of the window of values before it, its mean and
+// four of its deviations either side. Two glitches come, `gap` readings apart. Watch the band widen after the first:
+// while the first is still in the window, the second can slip through. Make the gap longer than the window, and both ring.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'gap', kind: 'number', default: 10, range: [2, 60, 1], says: 'How many readings after the first glitch the second comes' },
+          { name: 'window', kind: 'number', default: 20, range: [5, 50, 1], says: 'How many readings before a value it is held to' },
+        ],
+        measures: [{ name: 'alarms' }],
+      },
+      init(params, seed) {
+        let random = seed;
+        const next = () => {
+          const [value, after] = drawn(random);
+          random = after;
+          return value;
+        };
+        const gauss = () => Math.sqrt(-2 * Math.log(1 - next())) * Math.cos(2 * Math.PI * next());
+        const values = Array.from({ length: 200 }, (_, i) => 20 + 3 * Math.sin(i / 25) + 0.4 * gauss());
+        values[70] += 5;
+        values[70 + params.gap] += 5;
+        return { values, second: 70 + params.gap, window: params.window, seen: params.window, alarms: [], bands: [] };
+      },
+      step(state) {
+        if (state.seen >= state.values.length) return state;
+        const alarms = [...state.alarms];
+        const bands = [...state.bands];
+        for (let k = 0; k < 4 && state.seen + k < state.values.length; k += 1) {
+          const i = state.seen + k;
+          const last = state.values.slice(i - state.window, i);
+          const mean = last.reduce((a, b) => a + b, 0) / last.length;
+          const deviation = Math.sqrt(last.reduce((a, b) => a + (b - mean) ** 2, 0) / last.length);
+          bands.push([mean - 4 * deviation, mean + 4 * deviation]);
+          if (Math.abs(state.values[i] - mean) > 4 * deviation) alarms.push(i);
+        }
+        return { ...state, alarms, bands, seen: Math.min(state.values.length, state.seen + 4) };
+      },
+      measures: (state) => ({ alarms: state.alarms.length }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const x = (i) => 16 + ((view.width - 32) * i) / state.values.length;
+        const y = (v) => view.height - 36 - ((view.height - 60) * (v - 12)) / 18;
+        c.fillStyle = view.look.line;
+        state.bands.forEach(([low, high], k) => {
+          const i = state.window + k;
+          c.fillRect(x(i), y(high), Math.max(1, x(i + 1) - x(i)), y(low) - y(high));
+        });
+        state.values.slice(0, state.seen).forEach((v, i) => {
+          c.fillStyle = state.alarms.includes(i) ? view.look.tints.red : view.look.ink;
+          const r = state.alarms.includes(i) ? 5 : 2;
+          c.fillRect(x(i) - r, y(v) - r, 2 * r, 2 * r);
+        });
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        c.fillText(`Glitches at 70 and ${state.second}. Alarms so far: ${state.alarms.join(', ') || 'none'}. Shaded: what passes as ordinary.`, 12, view.height - 12);
+      },
+      says: (state) => `${state.alarms.length} alarms after ${state.seen} readings.`,
+    },
+  },
+  { title: 'Deaf after an alarm', steps: 50, rate: 6, charts: ['alarms'] },
+);
+```
 
 Keep what raised an alarm **out** of the window. Then the window holds only ordinary days, and one glitch cannot hide the next.
 
