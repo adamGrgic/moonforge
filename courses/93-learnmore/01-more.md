@@ -25,6 +25,102 @@ print('score after: ', w[0] * x[0] + w[1] * x[1] + b)       # below 0 now
 ## One melon at a time
 One addition took that melon's score from 1.5 to -2.75: across the line, to the right side. The same addition is made for every melon the line is wrong about, one after another, pass after pass.
 
+```sim
+// The perceptron tipping its line, one melon at a time: watch the line jump each time it is wrong about a melon (the ringed one), and settle once a whole pass goes by with no mistake. Add the liar, and it never settles.
+const MELONS = [[1.2, 1.5, -1], [1.8, 2.0, -1], [2.5, 1.2, -1], [1.5, 3.0, -1], [2.2, 2.6, -1],
+  [3.0, 3.8, 1], [3.6, 2.9, 1], [2.8, 4.5, 1], [4.1, 3.5, 1], [3.3, 4.2, 1]];
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'liar', kind: 'flag', default: false, says: 'Add a small, dull melon marked ripe' },
+          { name: 'passes', kind: 'number', default: 30, range: [1, 60, 1], says: 'The most passes through the melons' },
+        ],
+        measures: [{ name: 'wrong in the last pass' }, { name: 'passes' }],
+      },
+      init: (params) => ({
+        melons: params.liar ? [...MELONS, [1.6, 1.8, 1]] : MELONS,
+        most: params.passes, w: [0, 0], b: 0, at: 0, pass: 0, wrongNow: 0, last: null, tipped: false, done: false,
+      }),
+      step(state) {
+        if (state.done) return state;
+        const [x0, x1, y] = state.melons[state.at];
+        const wrong = y * (state.w[0] * x0 + state.w[1] * x1 + state.b) <= 0;
+        const w = wrong ? [state.w[0] + y * x0, state.w[1] + y * x1] : state.w;
+        const b = wrong ? state.b + y : state.b;
+        const wrongNow = state.wrongNow + (wrong ? 1 : 0);
+        const next = { ...state, w, b, last: state.at, tipped: wrong, at: state.at + 1, wrongNow };
+        if (next.at < state.melons.length) return next;
+        const pass = state.pass + 1;
+        return { ...next, at: 0, pass, wrongNow: 0, lastPass: wrongNow, done: wrongNow === 0 || pass >= state.most };
+      },
+      measures: (state) => ({ 'wrong in the last pass': state.lastPass ?? 0, passes: state.pass }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const pad = 28;
+        const px = (x) => pad + ((x - 0.8) / 4) * (view.width - 2 * pad);
+        const py = (y) => view.height - pad - ((y - 0.8) / 4.2) * (view.height - 2 * pad - 20);
+        c.strokeStyle = view.look.line;
+        c.strokeRect(px(0.8), py(5), px(4.8) - px(0.8), py(0.8) - py(5));
+        const [w0, w1] = state.w;
+        if (w0 !== 0 || w1 !== 0) {
+          c.strokeStyle = state.tipped ? view.look.accent : view.look.ink;
+          c.lineWidth = 2;
+          c.save();
+          c.beginPath();
+          c.rect(px(0.8), py(5), px(4.8) - px(0.8), py(0.8) - py(5));
+          c.clip();
+          c.beginPath();
+          if (Math.abs(w1) > 1e-9) {
+            c.moveTo(px(0.8), py(-(w0 * 0.8 + state.b) / w1));
+            c.lineTo(px(4.8), py(-(w0 * 4.8 + state.b) / w1));
+          } else {
+            c.moveTo(px(-state.b / w0), py(0.8));
+            c.lineTo(px(-state.b / w0), py(5));
+          }
+          c.stroke();
+          c.restore();
+          c.lineWidth = 1;
+        }
+        state.melons.forEach(([x0, x1, y], at) => {
+          c.beginPath();
+          c.arc(px(x0), py(x1), 6, 0, Math.PI * 2);
+          if (y > 0) {
+            c.fillStyle = view.look.tints.green;
+            c.fill();
+          } else {
+            c.strokeStyle = view.look.tints.orange;
+            c.lineWidth = 2;
+            c.stroke();
+            c.lineWidth = 1;
+          }
+          if (at === state.last) {
+            c.strokeStyle = state.tipped ? view.look.accent : view.look.dim;
+            c.beginPath();
+            c.arc(px(x0), py(x1), 11, 0, Math.PI * 2);
+            c.stroke();
+          }
+        });
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        const said = state.done
+          ? state.lastPass === 0 ? `Settled: a whole pass with no mistake, after ${state.pass} pass${state.pass === 1 ? '' : 'es'}.` : `Stopped after ${state.pass} pass${state.pass === 1 ? '' : 'es'}, still wrong ${state.lastPass} times a pass.`
+          : `Pass ${state.pass + 1}, melon ${state.at + 1}: ${state.tipped ? 'wrong, so the line tips' : 'right, nothing changes'}.`;
+        c.fillText(said, pad, 18);
+        c.fillStyle = view.look.dim;
+        c.fillText('weight →', view.width - pad - 60, view.height - 8);
+        c.fillText('↑ hollow', 4, pad + 24);
+      },
+      says: (state) => (state.done ? `Stopped after ${state.pass} pass${state.pass === 1 ? '' : 'es'}.` : `Pass ${state.pass + 1}, w = ${state.w.map((one) => one.toFixed(1)).join(', ')}, b = ${state.b}.`),
+    },
+  },
+  { title: 'A line that tips', steps: 400, rate: 8, charts: ['wrong in the last pass'] },
+);
+```
+
 Where the line is right, nothing is done. A score of exactly 0 counts as wrong, or a line that begins at 0 never learns.
 
 **In practice.** It was among the first machines that learned, in the 1950s. Each neuron of a network today descends from it.
@@ -148,7 +244,7 @@ def train(points, passes):
 ```
 
 ## A melon that lies
-Somebody marks a small, dull melon as ripe. Now no line can sort them all, and the perceptron never has a pass with no mistake. It goes on tipping the line back and forth for ever, and where it is when the passes run out is luck.
+Somebody marks a small, dull melon as ripe. Now no line can sort them all, and the perceptron never has a pass with no mistake. It goes on tipping the line back and forth for ever, and where it is when the passes run out is luck. Play the drawing of the first step again with the liar added, and watch it.
 
 The mend is to keep the best line seen so far in your **pocket**. After every change, count the mistakes of the new line on all the points. Where it makes fewer than the one in the pocket, it goes in the pocket. At the end, give the pocket's line.
 
@@ -235,6 +331,8 @@ Two villages, West and East, face each other across a valley, and a straight roa
 
 How far is a house from a road `w · x + b = 0`? Its score `w · x + b`, divided by `|w|`, the length of `w`. Times `y`, +1 for East and -1 for West, it is above 0 on the house's own side and below 0 on the wrong one.
 
+![How far a house is from a road: its score, divided by the length of w](figures/distance.svg)
+
 Without dividing, the same road written twice as large would seem twice as far. Run the example: one road, written two ways, and three houses.
 
 ```python example far.py
@@ -310,6 +408,16 @@ def margin(w, b, points):
 ## A loss that wants room
 A **support vector machine** finds the widest road from a loss. Ask every house for a score of at least 1 on its side. One that falls short pays the **hinge**, `max(0, 1 - y · score)`.
 
+| y · score | Hinge |
+|---:|---:|
+| -1 | 2 |
+| -0.5 | 1.5 |
+| 0 | 1 |
+| 0.5 | 0.5 |
+| 1 | 0 |
+| 1.5 | 0 |
+| 2 | 0 |
+
 A score's size is free, so 1 alone means nothing. Add a price, `price · (w₀² + w₁²)`, and it pays to keep `w` short. Every score at least 1 with a short `w` is a road `1 / |w|` from the nearest houses: a wide one.
 
 A house that falls short gives the hinge a slope of `-y · x`, and `-y` for the bias, which pays no price.
@@ -375,6 +483,8 @@ def train(points, steps, rate, price):
 
 ## Only the edge counts
 Look at the drawing: three houses stand on the edges of the road, and the rest are further off. Those three are the **support vectors**. The hinge of every other house is 0, so its slope is 0 too: it adds nothing to any step at the end.
+
+![The widest road: its middle, its two edges, and the three houses on the edges that hold it](figures/road.svg)
 
 So a house that is not on the edge could be taken away, and the road would stay where it is. One on the edge could not.
 
@@ -468,6 +578,8 @@ One cut, "t² below 1", sorted every cup, where no cut on `t` alone could. Nothi
 
 Here the cut was written by hand. Give the lifted cups to the perceptron, and it finds a cut by itself.
 
+![Cups of tea lifted from t alone onto the curve t squared, where one flat cut sorts them](figures/lift.svg)
+
 **In practice.** Kernels let a support vector machine draw curved borders while it trains as if they were straight. Comparing every pair is also why they grow slow on large data: a million rows make a million million pairs.
 
 > **Try it.** Write `lift(t)`, which gives `[t, t * t]`. Will the perceptron be wrong about any lifted cup? Decide, then run.
@@ -555,6 +667,8 @@ The same trick, one size up. A sprinkler in the middle of a lawn wets a round pa
 
 No straight line in the plane puts a ring of dry points on one side and the wet middle on the other. Lift each point `(x, y)` to three numbers, `(x, y, x² + y²)`. The third is the square of its distance from the middle. Now a flat cut in three numbers, "the third below 1", is the round patch.
 
+![The lawn seen from above: the flat cut on the third number, x squared plus y squared below 1, is a circle](figures/lawn.svg)
+
 > **Then.** Write `lift2(p)`, and train the same perceptron on the lifted points. Then look at what it says of points it was not given.
 
 ```python start lawn.py on
@@ -629,6 +743,15 @@ def lift2(p):
 The perceptron's `w` only ever grows by lifted points it got wrong, each added with its `y`. So its score for a new point `z` is a sum of products `lift2(p) · lift2(z)`.
 
 It needs no lifted points, then, only those products. Keep a **count** for each point, of how often it was added. The score is `sum(count · y · k(p, z)) + b`, with `k(p, z) = lift2(p) · lift2(z)`.
+
+```diagram
+across
+title: Two ways to one score: lift the new point and take the line, or compare it with the points the perceptron added
+z[A new point z]:::0 --> lifted(Lifted to three numbers):::1
+lifted -- times w, plus b --> score[Its score]:::3
+z --> alike(How alike z is to each point added, by k):::2
+alike -- times count and y, added, plus b --> score
+```
 
 That `k` is a **kernel**: how alike two points are, as the lift sees them. This one comes to `p · z + |p|² · |z|²`, with no lift made. (Not the small grid of a picture's filter: the word has many uses.)
 
@@ -1003,9 +1126,79 @@ def choose(kind, seen, checks):
 ```
 
 ## Landing on 0
-Run this before you mend anything, and look at the weights the pull on sizes leaves. Twelve inputs are noise, so twelve weights ought to be 0. Not one is.
+The last step's table, each way on the fresh rows:
+
+| Way | Loss on fresh rows |
+|---|---:|
+| No price | 7.30 |
+| Squares | 3.33 |
+| Stopping early | 3.33 |
+| Sizes | 1.33 |
+
+The floor is 1, the noise in the rows. Now run this before you mend anything, and look at the weights the pull on sizes leaves. Twelve inputs are noise, so twelve weights ought to be 0. Not one is.
 
 Each step the pull moves a small weight by `pull`, and where it was nearer 0 than that, it jumps over to the other side. Next step it is pulled back. It hops around 0 for ever, and never lands there. The line chart follows one such weight.
+
+```sim
+// One weight of noise under two pulls: the price on squares shrinks it by a tenth of itself each step and never reaches 0; the pull on sizes takes the same amount each step, and without the clip it jumps past 0 and hops around it for ever. Turn the clip on, and it lands on 0 and stays.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'pull', kind: 'number', default: 0.03, range: [0.005, 0.1, 0.005], says: 'How far the pull on sizes moves the weight each step' },
+          { name: 'clip', kind: 'flag', default: false, says: 'A pull may bring the weight to 0, never past it' },
+        ],
+        measures: [{ name: 'squares' }, { name: 'sizes' }],
+      },
+      init: (params) => ({ pull: params.pull, clip: params.clip, squares: 0.5, sizes: 0.5, seen: [[0.5, 0.5]], steps: 0 }),
+      step(state) {
+        const squares = state.squares * (1 - 0.1);
+        const sign = Math.sign(state.sizes);
+        const moved = state.sizes - sign * state.pull;
+        const sizes = state.clip && Math.abs(state.sizes) <= state.pull ? 0 : moved;
+        const seen = [...state.seen, [squares, sizes]].slice(-120);
+        return { ...state, squares, sizes, seen, steps: state.steps + 1 };
+      },
+      measures: (state) => ({ squares: state.squares, sizes: state.sizes }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const pad = 30;
+        const zero = view.height / 2 + 40;
+        const y = (w) => zero - (w / 0.6) * (zero - pad);
+        const x = (at) => pad + (at / 119) * (view.width - 2 * pad);
+        c.strokeStyle = view.look.line;
+        c.beginPath();
+        c.moveTo(pad, zero + 0.5);
+        c.lineTo(view.width - pad, zero + 0.5);
+        c.stroke();
+        c.fillStyle = view.look.dim;
+        c.font = '12px sans-serif';
+        c.fillText('0', 8, zero + 4);
+        c.fillText('0.5', 4, y(0.5) + 4);
+        [['squares', 0, view.look.inks[0]], ['sizes', 1, view.look.inks[1]]].forEach(([name, at, ink]) => {
+          c.strokeStyle = ink;
+          c.lineWidth = 2;
+          c.beginPath();
+          state.seen.forEach((one, i) => (i ? c.lineTo(x(i), y(one[at])) : c.moveTo(x(i), y(one[at]))));
+          c.stroke();
+          c.lineWidth = 1;
+          c.fillStyle = ink;
+          c.fillText(name, view.width - pad - 50, at ? zero + 30 : zero + 16);
+        });
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        const lands = state.sizes === 0 ? 'the pull on sizes has landed on 0' : `the pull on sizes is at ${state.sizes.toFixed(3)}`;
+        c.fillText(`Step ${state.steps}: the squares are at ${state.squares.toFixed(3)}, ${lands}.`, pad, 18);
+      },
+      says: (state) => `After ${state.steps} steps the squares leave ${state.squares.toFixed(3)} and the pull on sizes ${state.sizes.toFixed(3)}.`,
+    },
+  },
+  { title: 'Two pulls on one weight', steps: 120, rate: 10, charts: ['sizes'] },
+);
+```
 
 The mend: a pull may bring a weight to 0, never past it. Where a weight is within `pull` of 0, it becomes 0.
 
@@ -1199,6 +1392,15 @@ Every table so far had 20 rows for 15 weights. That is barely more rows than num
 
 Give it more rows, and the noise starts to cancel out by itself. How much does a price still buy then?
 
+Where every input mattered a little, the last step's table came out so:
+
+| Way | Loss on fresh rows |
+|---|---:|
+| No price | 7.54 |
+| Stopping early | 2.14 |
+| Squares | 2.30 |
+| Sizes | 5.60 |
+
 > **Further.** Write `gain(truth, n)`: with `n` rows to learn from, the loss of no price on the fresh rows, less the loss of the better of squares and sizes, each chosen on the checks. Before you run it, decide: will a price still save more than 1 with 40 rows? Write `True` or `False` in `AT_40`.
 
 ```python start rows.py on
@@ -1278,11 +1480,33 @@ def gain(truth, n):
     return none - min(loss(learn(seen, kind, choose(kind, seen, checks))[0], fresh) for kind in ('squares', 'sizes'))
 ```
 
+## What a price buys
+What holding back saves, with more and more rows to learn from, where three inputs matter:
+
+| Rows to learn from | What a price saves |
+|---:|---:|
+| 20 | 5.97 |
+| 25 | 0.69 |
+| 30 | 0.60 |
+| 40 | 0.46 |
+| 60 | 0.28 |
+| 80 | 0.26 |
+
+Most of what it buys is gone by the time there are a few more rows than weights.
+
 # On your own: how far the signal reaches
 ## A mast nobody wrote down
 This part ends with no program to begin from: all of it is yours.
 
 Nobody wrote down where the village's radio mast stands, or how far it reaches. What is known: a list of houses, each a point `(x, y)`, +1 with the signal and -1 without. Those with it make a round patch, off the map's middle.
+
+```diagram
+across
+title: From yes and no to a mast: lift each house, train for room, and read the cut back as a circle
+houses[Houses: x, y, and yes or no]:::0 --> lifted(Each lifted to x, y and x² + y²):::1
+lifted -- the widest road --> road[w and b]:::2
+road -- written as a circle --> circle{The mast and its reach}:::3
+```
 
 Write five:
 
