@@ -556,7 +556,7 @@ Sentences can be written in many shapes. One shape suits a machine best: **conju
 
 `('if', 'rain', 'wet')` becomes one clause: not rain, or wet. Here a clause is a set of literals, with `-` for not: `{'-rain', 'wet'}`. A sentence becomes a set of clauses.
 
-Every sentence can be brought to it in three steps, each a lesson of its own below. First, take out **if** and **iff**, as they are said by the others: `a if b` is `not a or b`, and `a iff b` is both ways round.
+Every sentence can be brought to it in three steps, each a cell of its own below. First, take out **if** and **iff**, as the others can say them: *if a then b* is *not a, or b*, and *a iff b* is that both ways round.
 
 > **Try it.** Write `eliminate(sentence)`, so that no `'if'` and no `'iff'` is left, and the sentence means what it did.
 
@@ -1228,6 +1228,7 @@ CLAUSES = {1: {'-rain', 'wet'}, 2: {'-wet', '-cold', 'icy'}, 3: {'rain'}, 4: {'c
 PROOF = [(1, 3, {'wet'}), (2, 6, {'-cold', 'icy'}), (4, 7, {'icy'}), (5, 8, set())]
 ```
 
+## Where it is used
 **In practice.** Programs that check chips and software for faults rest on solvers for such clauses, which handle millions of them. Resolution is the idea beneath their way of learning a new clause from each dead end.
 
 # Things and their relations
@@ -1238,7 +1239,7 @@ In the logic so far, every fact is a symbol of its own. To say who is whose pare
 
 Here a fact is a tuple, `('parent', 'Oona', 'Pim')`, and a variable begins with `?`. In a finite world, *for all ?x* means: true with ?x as each object in turn.
 
-- Run it: the family, and the facts that match a pattern.
+- Run it: each person, and their children among the facts.
 
 ```python example family.py
 PEOPLE = ['Oona', 'Pim', 'Rafe', 'Sia', 'Tam', 'Uli']

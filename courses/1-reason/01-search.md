@@ -256,8 +256,36 @@ A search keeps a **frontier**: the states it has reached and not yet looked past
 
 Taken out **first in, first out**, the frontier is a queue, and the search is breadth-first. You met it on a maze in Data structures and algorithms. Here no maze is drawn: the states are made by `result` as they are reached.
 
-- `came` keeps, for each state, the state before it and the action between.
-- Run it on the lift. It finds floor 1, and says how many states it took out.
+- Run it on the lift. It prints each floor it takes out, and what waits in the frontier after it.
+
+```python example watch.py
+from collections import deque
+
+def actions(floor):
+    return [b for b, to in (('up', floor + 5), ('down', floor - 3)) if 0 <= to < 12]
+
+def result(floor, button):
+    return floor + 5 if button == 'up' else floor - 3
+
+frontier, seen = deque([0]), {0}
+while frontier:
+    floor = frontier.popleft()
+    if floor == 1:
+        print('took out 1: the goal')
+        break
+    for button in actions(floor):
+        new = result(floor, button)
+        if new not in seen:
+            seen.add(new)
+            frontier.append(new)
+    print('took out', floor, '  the frontier now:', list(frontier))
+```
+
+## The way back
+The search above knows that floor 1 can be reached, and not how. To say how, keep for each state where it came from.
+
+- `came` holds, for each state, the state before it and the action between. The start came from nowhere: `None`.
+- `search` takes the problem as its parts: a start, a goal test, `actions` and `result`.
 
 > **Try it.** Write `path(came, state)`: walk back through `came` to the start, and give the actions in the order they are done.
 
@@ -984,11 +1012,11 @@ SHORTER = ['Wood', 'Mill', 'Ford', 'Bay', 'Harbour']
 ## Both halves
 Greedy looks only ahead. Dijkstra's search, which you met as the way through a graph whose links have lengths, looks only behind: it takes out the town with the shortest road behind it, called **g**.
 
-**A\*** adds the two. It takes out the town with the least **g + h**, the road behind it and the guess **h** of the road ahead. If the guess **never says more than the truth**, the first time A\* takes out the goal, its route there is the shortest.
+The search called A* adds the two. It takes out the town with the least **g + h**, the road behind it and the guess **h** of the road ahead. If the guess **never says more than the truth**, the first time A* takes out the goal, its route there is the shortest.
 
 - `best` orders its frontier by g alone. It finds the shortest route, and takes out ten towns on the way.
 
-> **Try it.** Make `best` an A\*: order its frontier by the road behind plus `guess`. It must take out fewer towns.
+> **Try it.** Make `best` into A* by ordering its frontier by the road behind plus `guess`. It must take out fewer towns.
 
 ```python start astar.py
 import heapq
@@ -1040,7 +1068,7 @@ check('from Wood too', lambda: best('Wood', 'Harbour')[1], 19)
 check('fewer towns taken out than by the road behind alone', lambda: len(best('Mill', 'Harbour')[2]) < 10, True)
 ```
 ```done
-Seven towns instead of ten. Westgate, Wood and Lake lie the wrong way, and A\* never had to look at them.
+Seven towns instead of ten. Westgate, Wood and Lake lie the wrong way, and A* never had to look at them.
 ```
 ```python answer
 import heapq
@@ -1083,9 +1111,9 @@ def best(start, goal):
 ```
 
 ## Done when it comes out
-A\* is sure of a route only when the goal is **taken out** of the frontier. When it is put in, a shorter way to it may still be waiting there.
+A* is sure of a route only when the goal is **taken out** of the frontier. When it is put in, a shorter way to it may still be waiting there.
 
-This `hasty` A\* stops as soon as it puts Harbour in. The first road to reach Harbour is the cliff path from Peak, and it is not the shortest.
+This `hasty` A* stops as soon as it puts Harbour in. The first road to reach Harbour is the cliff path from Peak, and it is not the shortest.
 
 - `behind` may still change for a town in the frontier: a later road to it can be shorter, and then it is put in again.
 
@@ -1156,13 +1184,13 @@ def hasty(start, goal):
 ```
 
 ## A better guess, against a count
-Of two guesses that never say too much, the **larger** is better: it tells A\* more, and A\* takes out fewer states. A guess of 0 is safe and tells nothing, and then A\* is Dijkstra's search.
+Of two guesses that never say too much, the **larger** is better: it tells A* more, and A* takes out fewer states. A guess of 0 is safe and tells nothing, and then A* is Dijkstra's search.
 
 On a grid where you move only along rows and columns, the straight line is safe, and too modest. No way from one square to another is shorter than the steps across plus the steps down.
 
 - A guess that says too much takes out fewer still, and may miss the shortest way. The check tries yours on every square.
 
-> **Then.** Write a better `ahead(square)`, so that A\* takes out fewer than 50 squares here and still finds the way of 15 steps.
+> **Then.** Write a better `ahead(square)`, so that A* takes out fewer than 50 squares here and still finds the way of 15 steps.
 
 ```python start ahead.py
 import heapq
@@ -1355,7 +1383,7 @@ def moves(square):
 ```
 
 ## One search for every problem
-Write the search once, for any problem: a start, a goal test, a `moves` that gives each next state with its cost, and a guess. Given a guess of 0 it is Dijkstra's search, and given a good one it is A\*.
+Write the search once, for any problem: a start, a goal test, a `moves` that gives each next state with its cost, and a guess. Given a guess of 0 it is Dijkstra's search, and given a good one it is A* again.
 
 It gives back three things: the cost of the cheapest way, the way itself as a list of states, and how many states it took out.
 
@@ -1452,11 +1480,11 @@ HOME = PLACES['H']
 ## A guess for rough ground
 A guess must never say more than the truth. On this map, the fewest steps home are the steps across plus the steps down, and each step costs **at least 1**.
 
-The trap is to guess with the cost of a step on the whole, here near 2. Most ways cost that, and a way along the road costs less. Such a guess says too much, and A\* may then miss the cheapest way.
+The trap is to guess with the cost of a step on the whole, here near 2. Most ways cost that, and a way along the road costs less. Such a guess says too much, and A* may then miss the cheapest way.
 
 - The check works out the true cost home from every square, and holds your guess to each.
 
-> **Then.** Write `home_guess(square)`, so that A\* finds the same 21 and takes out fewer than 40 squares.
+> **Then.** Write `home_guess(square)`, so that A* finds the same 21 and takes out fewer than 40 squares.
 
 ```python start guess.py on
 def home_guess(square):

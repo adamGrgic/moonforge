@@ -237,7 +237,7 @@ def utility(state):
 ## What a pile is worth
 Minimax over the game is the tree of the last lesson, made as it goes: the children of a state are the results of its moves.
 
-- `value` gives +1 where the player to move can force a win from there, if that player is Max, and -1 where Min can.
+- `value` gives +1 for a state from which Max can force a win, whoever moves next, and -1 for one from which Min can.
 - The program lists the piles that Max loses when Max moves first, whatever Max does.
 
 > **Then.** Write `value(state)`, and look at the piles it lists.
@@ -607,6 +607,7 @@ def sort_tree(tree, maxing):
     return sorted(children, key=lambda child: minimax(child, not maxing), reverse=maxing)
 ```
 
+## Where it is used
 **In practice.** Game programs spend much of their skill on the order of moves: they try first the move that was best a level shallower, and moves that took pieces elsewhere in the search.
 
 # Too deep to see the end
@@ -938,7 +939,7 @@ check('nobody yet', lambda: winner(('XO', 'OX', '', 'X', 'O')), None)
 check('an empty board', lambda: winner(EMPTY), None)
 ```
 ```done
-34 lines, each looked at by one test. A program that knows the rules is the first half of a player.
+Every one of the 34 lines is looked at on each board. A program that knows the rules is the first half of a player.
 ```
 ```python answer
 import math
