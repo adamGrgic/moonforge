@@ -81,7 +81,7 @@ test('the screen says every project and part of the workspace, and the folders o
   const lean = places.projects.at(-1)!;
   act('folder', { part: lean.parts[0]!.id, name: 'Exercises' });
   const said = screenOf(bench, { open: [], chosen: '', sliders: '', where: '', projects: projectsSaid(places, treeOf) });
-  assert.match(said, /## The projects of the workspace Learning/);
+  assert.match(said, /## The projects of the workspace AI Fundamentals/);
   assert.match(said, /- Assembly \(project id learning\)\n {2}- First steps \(part id first\), open: its tree is below/);
   assert.match(said, new RegExp(`- Lean \\(project id ${lean.id}\\)\\n {2}- 1 · Numbers \\(part id ${lean.parts[0]!.id}\\)\\n {4}- folder Exercises \\(id [a-z0-9]+\\)`));
 });

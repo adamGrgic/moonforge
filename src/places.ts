@@ -58,7 +58,12 @@ export type PlaceMark = 'new' | 'update' | 'gone';
 const BEFORE = 'moonforge.places';
 /** The workspace there is from the first, and the one opened. The courses that come with the app are put into it; those of a package
  *  beside it are each a workspace of their own. */
-const HOME = { id: 'home', name: 'Learning' };
+const HOME = { id: 'home', name: 'AI Fundamentals' };
+/** Said among what came, once the first workspace is called AI Fundamentals: before, it was Learning, which is changed once where it
+ *  is still so, and never where somebody named it. */
+const FUNDAMENTALS = 'fundamentals';
+const renamedHome = (all: Workspace[], came: readonly string[] | undefined): Workspace[] =>
+  came?.includes(FUNDAMENTALS) || all.some((one) => one.name === HOME.name) ? all : all.map((one) => (one.id === HOME.id && one.name === 'Learning' ? { ...one, name: HOME.name } : one));
 /** The part there is from the first: what was made before there were projects is in it. */
 export const FIRST = 'first';
 /** Where parts of rocketfactory were tried while the app came with it. Its labs are a package of their own now, beside the app, whose
@@ -93,7 +98,7 @@ const held = (came: readonly string[] = []): string[] => (came.includes(LESSONS_
  *  made of the parts it had while it was a project of its own (docs/decisions/0024). */
 const given = ({ part, was = [] }: Offered[number], came: readonly string[]): boolean => came.includes(part.id) || was.some((one) => came.includes(one));
 /** What somebody has been given, with what they had before: the parts' ids. */
-const cameWith = (offered: Offered, before: readonly string[] = []): string[] => [...new Set([APART, ...before, ...movesOf(offered).map(({ mark }) => mark), ...offered.map(({ part }) => part.id)])];
+const cameWith = (offered: Offered, before: readonly string[] = []): string[] => [...new Set([APART, FUNDAMENTALS, ...before, ...movesOf(offered).map(({ mark }) => mark), ...offered.map(({ part }) => part.id)])];
 const ofPacks = (packs: readonly Pack[]): Offered => packs.flatMap(({ id, name, parts, in: space }) => parts.map((part) => ({ project: { id, name }, part: { id: part.id, name: part.name, begins: part.id }, ...(space ? { in: space } : {}), ...(part.was ? { was: part.was } : {}) })));
 /** What came and was not given yet, put in: a part goes to the project it is of, wherever that is, and a new project to the workspace it
  *  says, made where it is not there, or else to Learning. */
@@ -213,7 +218,7 @@ function read(kept: Kept, offered: Offered): All {
     const said = JSON.parse(kept.read(KEY) ?? '') as All;
     const all = said.all.filter((one) => isOne(one) && Array.isArray(one.projects)).map((one): Workspace => ({ ...one, projects: one.projects.filter(isProject) })).filter((one) => one.projects.length > 0);
     if (all.length) {
-      const spaced = ownSpace({ at: all.some((one) => one.id === said.at) ? said.at : all[0]!.id, all, came: said.came }, movesOf(offered));
+      const spaced = ownSpace({ at: all.some((one) => one.id === said.at) ? said.at : all[0]!.id, all: renamedHome(all, said.came), came: said.came }, movesOf(offered));
       return { ...spaced, all: since(spaced.all, offered, held(said.came)), came: cameWith(offered, said.came) };
     }
   } catch {

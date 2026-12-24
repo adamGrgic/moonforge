@@ -34,14 +34,14 @@ test('tidy names offers the renames the convention would make, each with where i
   const { places, treeOf } = before();
   const offered = tidyNames(places, treeOf).map((one) => [one.where, one.was, one.now]);
   assert.deepEqual(offered, [
-    ['Learning', 'Data Structures', 'Data structures'],
-    ['Learning › Assembly', 'BeginnerLessons', 'Beginner lessons'],
-    ['Learning › Assembly › First steps', 'Add up with a loop', '1 · Add up with a loop'],
-    ['Learning › Assembly › First steps', 'A list in memory', '2 · A list in memory'],
-    ['Learning › Assembly › First steps', 'A picture from a few lines', '3 · A picture from a few lines'],
-    ['Learning › Assembly › First steps', '00 · Why assembly exists (revised)', '5 · Why assembly exists'],
-    ['Learning › Assembly › First steps', '01 · Registers (revised)', '6 · Registers'],
-    ['Learning › Assembly › First steps', 'my_notes', 'My notes'],
+    ['AI Fundamentals', 'Data Structures', 'Data structures'],
+    ['AI Fundamentals › Assembly', 'BeginnerLessons', 'Beginner lessons'],
+    ['AI Fundamentals › Assembly › First steps', 'Add up with a loop', '1 · Add up with a loop'],
+    ['AI Fundamentals › Assembly › First steps', 'A list in memory', '2 · A list in memory'],
+    ['AI Fundamentals › Assembly › First steps', 'A picture from a few lines', '3 · A picture from a few lines'],
+    ['AI Fundamentals › Assembly › First steps', '00 · Why assembly exists (revised)', '5 · Why assembly exists'],
+    ['AI Fundamentals › Assembly › First steps', '01 · Registers (revised)', '6 · Registers'],
+    ['AI Fundamentals › Assembly › First steps', 'my_notes', 'My notes'],
   ]);
   const why = tidyNames(places, treeOf).map(whyOf);
   assert.match(why[1]!, /one word in code style/);

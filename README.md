@@ -19,7 +19,7 @@ It had another name and id from 2026-12-21 to 2026-12-22: what was made under th
 
 ## What it comes with
 
-A fresh install opens on one workspace, **Learning**, with fifteen projects: Assembly, GPUs, Data structures and algorithms, System
+A fresh install opens on one workspace, **AI Fundamentals**, with fifteen projects: Assembly, GPUs, Data structures and algorithms, System
 design, Machine learning, Neural networks, Language models, Reinforcement learning, LLVM, CUDA, Linear algebra, Probability and
 statistics, Calculus and optimisation, Building with AI, and Running models. A fresh start opens Assembly's first lesson. Each lesson is a lab,
 and you need to have written small programs before: most are in Python, and the newest in JavaScript.
@@ -81,7 +81,7 @@ Beside them: **Linear algebra**, from vectors to multiplying matrices in tiles, 
 optimisation, and, as parts of the projects above, information theory, numbers on a machine, computer architecture and memory, parallel
 patterns, writing fast kernels, training at scale, and serving models.
 
-Beside Learning, **A history of mathematics** comes in a workspace of its own: from counting in sixties to the problems still open
+Beside AI Fundamentals, **A history of mathematics** comes in a workspace of its own: from counting in sixties to the problems still open
 ([decision 0022](docs/decisions/0022-the-history-of-mathematics-is-a-workspace-of-its-own.md)).
 
 The newest courses were written by agents and read by a council of reviewing agents, which sent each back with what was wrong before
@@ -91,7 +91,7 @@ Courses are Markdown files in [courses/](courses/), and `node scripts/courses.mj
 ([decision 0016](docs/decisions/0016-names-follow-one-convention.md)) and runs every lesson as it begins and with its answer. A lesson
 whose language is not on the machine is not run, and the check says how many those were.
 
-Learning keeps changing, and what you change of it stays yours. When a newer version comes, a lesson only it changed is taken as it
+AI Fundamentals keeps changing, and what you change of it stays yours. When a newer version comes, a lesson only it changed is taken as it
 is, and one only you changed stays as you left it. One you both changed keeps yours, and says an update is available, with Compare,
 Keep mine and Take theirs. A new lesson is marked new, and one that ships no longer goes, unless you changed it
 ([decision 0015](docs/decisions/0015-what-ships-and-what-a-person-changed-are-two-layers.md)).
@@ -193,7 +193,7 @@ Last checked with moonglass 0.260.0, and with the Mythwright `checked-with.toml`
 
 ## How it is laid out
 
-**A workspace** is at the top left: Learning, as it comes. It holds **projects**, such as Assembly and GPUs, which stand in the
+**A workspace** is at the top right: AI Fundamentals, as it comes. It holds **projects**, such as Assembly and GPUs, which stand in the
 Projects tree, and a project is divided into **parts**. Each part has its own code, its own place in the labs and its own
 conversation ([decision 0012](docs/decisions/0012-a-workspace-holds-projects-and-a-project-its-parts.md)).
 

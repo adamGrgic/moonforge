@@ -99,7 +99,7 @@ test('./moonforge do tidy renames through the running server, and a page that is
     assert.equal(ran.status, 0, ran.err);
     assert.match(ran.out, /Practice › 4 · Beginner lessons: "08 · Build a running scoreboard \(revised\)" is "9 · Build a running scoreboard"/);
     // Practice too, at the end of Assembly's parts, which ship numbered.
-    assert.match(ran.out, /^Learning › Assembly: "Practice" is "5 · Practice"/);
+    assert.match(ran.out, /^AI Fundamentals › Assembly: "Practice" is "5 · Practice"/);
     assert.match(ran.out, /12 names were renamed\.\n$/);
     const now = await fetch(`http://127.0.0.1:${port}/api/kept`, { headers: { cookie: open.cookie } }).then((one) => one.json());
     const tree = treeIn({ read: (key) => now[key] ?? null, write: () => {}, lasting: true }, part);

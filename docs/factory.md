@@ -6,7 +6,7 @@ moonforge-67. What is said of today was read at commit `38838f2` of `prototype`.
 
 The owner, 2026-12-23: not an open world, but something simpler and flat. You stand in a factory and build out what runs it. A car
 factory comes by default, and before the first lesson your agent may set up another from words you type. Later the same day the owner
-set the scope. The factory is **a workspace of its own**, beside Learning, and is not shipped now. Its lessons are **literal, not a
+set the scope. The factory is **a workspace of its own**, beside AI Fundamentals, and is not shipped now. Its lessons are **literal, not a
 metaphor**. Each one builds a working piece of the AI that runs the factory, and each lesson passed puts that piece in the hall.
 
 A few words, used the same way all through:
@@ -26,7 +26,7 @@ A few words, used the same way all through:
 
 | Asked | Answer |
 | --- | --- |
-| Where it is | A package beside the app, `../moonforge-factory`, which is a workspace of its own as 0014 says. Learning does not change |
+| Where it is | A package beside the app, `../moonforge-factory`, which is a workspace of its own as 0014 says. AI Fundamentals does not change |
 | What its lessons are | Five projects, one for each AI piece: reading the work orders, inspection, a robot arm that learns by trial, the compute room and a floor assistant |
 | How a lesson changes the hall | A lesson passed lights its step. A machine works from its first step and works fully at its last |
 | What a factory is made of | One factory file: the line's stations, its materials and products, the words it uses, and a name and look for every area and step |
@@ -78,10 +78,10 @@ What a factory is, is all data of the package.
 
 ### The five projects
 
-Each project is an area of the hall, and each lesson a step of its machine. A lesson leans on what Learning teaches, and links to the lesson
+Each project is an area of the hall, and each lesson a step of its machine. A lesson leans on what AI Fundamentals teaches, and links to the lesson
 there by its id. It never teaches that again: it uses it on this factory's own work.
 
-| Project | Area in the car factory | Its lessons (one part, four lessons) | Leans on, in Learning |
+| Project | Area in the car factory | Its lessons (one part, four lessons) | Leans on, in AI Fundamentals |
 | --- | --- | --- | --- |
 | **Work orders** | Order office | 1 · Read one order: a model reads a work order into its fields. 2 · Hold it against the catalogue: a field that names no option is caught. 3 · When it is unsure, ask: an order it cannot read goes to a person. 4 · The build sheet: what it read becomes the sheet the line follows | `talk1-tokens`, `talk3-examples`, `inject1-known` |
 | **Inspection** | Quality gate | 1 · Cars whose answer is known: a set of good cars and faulty ones. 2 · A score for each car. 3 · A model as the inspector, checked against people. 4 · A gate that says no: a car that fails is held back | `evals1-known`, `evals1-credit`, `evals2-people`, `evals3-before` |
