@@ -2946,3 +2946,20 @@ html:root {
 .tpl .mg-workbench .mg-tabs-new:hover:not(:focus-visible, [aria-expanded='true'])::before {
   background: none;
 }
+/* In the column beside the lesson a picture is square, as wide as the column's inset and never wider, so a circle drawn in it stays
+   round (its `mfAspect` is its drawn width over its height); Full screen stands right under it, and nothing is left empty below. On
+   the whole screen it has all the room there is, as before. */
+.pg-beside .big:has(> .big-box:not(:fullscreen)) {
+  flex: none;
+  height: auto;
+}
+.pg-beside .big-box:not(:fullscreen),
+.pg-beside .big-box:not(:fullscreen) .big-view {
+  flex: none;
+}
+.pg-beside .big-box:not(:fullscreen) .big-stage {
+  flex: none;
+  width: 100%;
+  max-width: 100%;
+  aspect-ratio: 1;
+}

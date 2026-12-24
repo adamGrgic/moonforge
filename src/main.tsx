@@ -1372,9 +1372,19 @@ const app: Template = {
         }
       });
 
+    /** While Ask slides out, closing it again does nothing more; it goes at the end of its slide. Opening it again then (its button,
+     *  its keys) takes the slide back, and Ask stays. */
+    let askGoing = false;
+    let leaving: Animation | null = null;
     // However a closed panel is opened again (its key, the Window menu, the palette, the +), it stands where it stood.
     const opens = app.openView.bind(app);
     app.openView = (id) => {
+      if (id === 'ask' && leaving) {
+        leaving.cancel();
+        leaving = null;
+        askGoing = false;
+        return;
+      }
       if (paged()) {
         // On the page the tree is the lesson's, and what a piece comes to is a tab of the column beside it.
         const beside = besideFor(id);
@@ -1428,8 +1438,6 @@ const app: Template = {
       },
     });
     if (SEE) app.openView = () => {};
-    /** While Ask slides out, closing it again does nothing more; it goes at the end of its slide. */
-    let askGoing = false;
     const closes = app.closeTab.bind(app);
     if (SEE) app.closeTab = () => false;
     else
@@ -1521,7 +1529,12 @@ const app: Template = {
       const width = part.getBoundingClientRect().width;
       const still = { flexGrow: 0, flexShrink: 0 };
       const going = part.animate([{ ...still, flexBasis: `${width}px` }, { ...still, flexBasis: '0px' }], { duration: leaves, easing: root.getPropertyValue('--mg-motion-ease-leave').trim() || 'ease-in', fill: 'forwards' });
-      void going.finished.catch(() => undefined).then(() => ((askGoing = false), gone()));
+      leaving = going;
+      // Gone at the end of its slide, unless it was opened again meanwhile (`openAsk`), which cancels the slide.
+      void going.finished.then(
+        () => ((leaving = null), (askGoing = false), gone()),
+        () => undefined,
+      );
     }
     // Esc in Ask closes it, as a drawer is closed, where nothing open inside it (a picker, a menu) takes the key first.
     document.addEventListener('keydown', (event) => {
@@ -1559,7 +1572,7 @@ const app: Template = {
           <div class="mf-where-top">
             <Where places={places} />
           </div>
-          <AskButton helper={helper} onOpen={() => (paged() && groupOf(app.dock.root, 'ask') ? closeAsk() : openAsk())}>
+          <AskButton helper={helper} onOpen={() => (paged() && groupOf(app.dock.root, 'ask') && !askGoing ? closeAsk() : openAsk())}>
             <Sign of="M2.5 3.5h11v7.5h-6l-3 2.5v-2.5h-2z" />
             Ask
           </AskButton>
