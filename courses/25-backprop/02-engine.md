@@ -8,7 +8,85 @@ Last time `back` was called by hand, the last value first. Call it the other way
 
 So the rule is: **a value hands back only after every value made from it has.**
 
-The engine must find such an order by itself. It walks from the last value. At each value it first walks the values that one was made from, and only then puts it on a list. So everything a value was made from is on the list before it. `backward` sets every grad on the list to 0, so that a second run starts afresh, and then reads the list from its end.
+The engine must find such an order by itself. It walks from the last value. At each value it first walks the values that one was made from, and only then puts it on a list. `backward` sets every grad on the list to 0, so that a second run starts afresh, and then reads the list from its end.
+
+Play it, and watch the list grow.
+
+```sim
+// The walk that orders the values of a1 * b1 + a2 * b2 + ..., one move at a time, from the last value.
+// Watch a value go on the list only on its way out, after everything it was made from: the waiting values
+// are lit, the listed ones turn green. With one b shared by every product, `seen` lists it once.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'terms', kind: 'number', default: 3, range: [1, 4, 1], says: 'How many products are added up' },
+          { name: 'shared', kind: 'flag', default: false, says: 'Whether one value b is used in every product' },
+        ],
+        measures: [{ name: 'listed' }, { name: 'waiting' }],
+      },
+      init(params) {
+        const nodes = [];
+        const made = (name, from, x, row) => (nodes.push({ name, from, x, row }), nodes.length - 1);
+        const shared = params.shared ? made('b', [], params.terms * 2 - 1, 3) : -1;
+        let last = -1;
+        for (let i = 0; i < params.terms; i += 1) {
+          const a = made(`a${i + 1}`, [], i * 2, 3);
+          const b = params.shared ? shared : made(`b${i + 1}`, [], i * 2 + 1, 3);
+          const p = made('×', [a, b], i * 2 + 0.5, 2);
+          last = last < 0 ? p : made('+', [last, p], i * 2 + 0.25, 1);
+        }
+        const moves = [], seen = new Set(), path = [];
+        const walk = (one) => {
+          if (seen.has(one)) return;
+          seen.add(one);
+          path.push(one);
+          moves.push({ waiting: [...path], listed: null });
+          for (const each of nodes[one].from) walk(each);
+          path.pop();
+          moves.push({ waiting: [...path], listed: one });
+        };
+        walk(last);
+        return { nodes, moves, at: 0, list: [], waiting: [], terms: params.terms };
+      },
+      step(state) {
+        if (state.at >= state.moves.length) return state;
+        const move = state.moves[state.at];
+        return { ...state, at: state.at + 1, waiting: move.waiting, list: move.listed === null ? state.list : [...state.list, move.listed] };
+      },
+      measures: (state) => ({ listed: state.list.length, waiting: state.waiting.length }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const columns = state.terms * 2, wide = (view.width - 40) / Math.max(columns, 2);
+        const place = (one) => [20 + wide / 2 + one.x * wide, 30 + one.row * ((view.height - 110) / 3)];
+        c.strokeStyle = view.look.line;
+        for (const one of state.nodes) for (const each of one.from) {
+          const [x1, y1] = place(one), [x2, y2] = place(state.nodes[each]);
+          c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+        }
+        c.font = '13px sans-serif';
+        state.nodes.forEach((one, at) => {
+          const [x, y] = place(one);
+          c.fillStyle = state.list.includes(at) ? view.look.tints.green : state.waiting.includes(at) ? view.look.accent : view.look.faint;
+          c.beginPath(); c.arc(x, y, 15, 0, 2 * Math.PI); c.fill();
+          c.fillStyle = view.look.ground;
+          c.fillText(one.name, x - c.measureText(one.name).width / 2, y + 4);
+        });
+        c.fillStyle = view.look.ink;
+        const names = state.list.map((one) => state.nodes[one].name).join('  ');
+        c.fillText(`The list: ${names || '(empty)'}`, 20, view.height - 34);
+        c.fillStyle = view.look.dim;
+        c.fillText(`${state.waiting.length} waiting, ${state.list.length} of ${state.nodes.length} listed`, 20, view.height - 12);
+      },
+      says: (state) => `${state.list.length} of ${state.nodes.length} listed, ${state.waiting.length} waiting.`,
+    },
+  },
+  { title: 'The walk that orders the values', steps: 40, rate: 2, charts: ['waiting'] },
+);
+```
 
 `seen` keeps a value from being listed twice.
 
@@ -606,6 +684,18 @@ both('a * a + a', (a) => a.mul(a).add(a), 3);
 ## One value, many times
 With `+=` the engine is right however often a value is used. Here is a value used many times over: `x` to a power, made by multiplying `x` by itself.
 
+```diagram
+across
+title: x to the 5th, as the engine sees it: four products, each taking x in once more
+x[x]:::0 -- taken in twice --> p2(x * x):::1
+p2 --> p3(times x):::1
+x --> p3
+p3 --> p4(times x):::1
+x --> p4
+p4 --> p5(times x):::2
+x --> p5
+```
+
 On paper, the slope of `x` to the 5th is 5 times `x` to the 4th. The engine knows nothing of powers. It sees only products, each taking `x` in once more, and adds up what each hands back.
 
 > **Then.** Before you run it, write in `GUESS` the grad of `x` in `power(x, 5)` at 2. Then write `power(x, n)`, made of `mul` alone, and see whether the engine agrees with you.
@@ -746,6 +836,8 @@ function power(x, n) {
 Add, and multiply by a fixed number, as often as you like: what comes out is still a straight line. Most things worth learning are not straight.
 
 The simplest thing that is not is a **bend**. Below 0 it gives 0. From 0 up it gives the number as it is. Its usual name is ReLU.
+
+![The bend and its slope: 0 where the line lies flat, 1 where it rises, and a corner at 0](figures/bp2-bend.svg)
 
 Its slope needs no working out. Where the line lies flat, the slope is 0. Where it rises, the result moves as far as the number: the slope is 1. Right at 0 the line has a corner. This engine takes a slope of 1 there; others take 0.
 
@@ -971,6 +1063,14 @@ The bend is not the only step that is not straight. Another that networks use is
 
 It has an odd slope. Move `x` a little, and `exp(x)` moves as far as **itself**: at 0 the slope is 1, at 1 it is about 2.718. Its slope is its own result.
 
+| x | exp(x) | Its slope, by trying |
+|---:|---:|---:|
+| -2 | 0.1353 | 0.1353 |
+| -1 | 0.3679 | 0.3679 |
+| 0 | 1.0000 | 1.0000 |
+| 1 | 2.7183 | 2.7183 |
+| 2 | 7.3891 | 7.3891 |
+
 > **Then.** Write `exp`, a step as `bend` is: its number, what it was made from, and its one slope. The picture holds the engine's grad of `exp(2 * x)` against trying.
 
 ```js start exp.js
@@ -1117,6 +1217,17 @@ function backward(last) {
 This time you write the engine whole: `bend`, `back`, `order` and `backward`. Only `add` and `mul` are given, and no comment says what goes where. All of it is in the three labs before this one. Handing grads back like this is **backpropagation**.
 
 `backward` starts every grad from 0, so that a second run gives the same. And `order` must tell values apart by which they are, not by the numbers they hold: in `2 * 3 + 1 * 6` two different values hold 6, and both must be on the list.
+
+```diagram
+across
+title: bend(x * x + -2 * x): x is used three times, and a bend comes last
+x[x]:::0 -- taken in twice --> sq(x * x):::1
+two[-2]:::0 --> tx(-2 * x):::1
+x --> tx
+sq --> sum(x * x + -2 * x):::1
+tx --> sum
+sum --> bend(bend):::2
+```
 
 The picture is of `bend(x * x + -2 * x)`: `x` is used twice, and there is a bend. It draws the result, your engine's grad of `x`, and the grad found by trying.
 
