@@ -9,7 +9,7 @@
 | [0005](0005-a-project-is-a-tree-and-all-that-is-seen-is-of-it.md) | A project is a tree of components, and all that is seen is one of them | accepted | 2026-12-19 |
 | [0006](0006-rocketfactory-runs-in-the-page-as-recipes.md) | rocketfactory runs in the page, as recipes | accepted | 2026-12-19 |
 | [0007](0007-any-panel-has-a-window-of-its-own.md) | Any panel has a window of its own, and all windows are one | accepted | 2026-12-19 |
-| [0008](0008-a-notebook-is-the-lesson-seen-another-way.md) | A notebook is the lesson, seen another way | accepted | 2026-12-19 |
+| [0008](0008-a-notebook-is-the-lesson-seen-another-way.md) | A notebook is the lesson, seen another way | accepted, superseded in part by [0035](0035-a-cell-runs-when-it-is-run-and-goes-on-from-those-above.md) | 2026-12-19 |
 | [0009](0009-what-a-file-comes-to-is-asked-for.md) | What a file comes to is asked for, and every run of it can be gone back to | accepted | 2026-12-19 |
 | [0010](0010-programs-are-run-by-mythwright-or-by-the-page.md) | Programs are run by Mythwright, or by the page itself | accepted, superseded in part by [0023](0023-it-carries-a-mythwright-of-its-own.md) | 2026-12-20 |
 | [0011](0011-a-course-is-markdown-and-brings-what-it-needs.md) | A course is Markdown, and brings the language it needs | accepted, superseded in part by [0014](0014-it-comes-with-learning-and-packages-are-workspaces.md) | 2026-12-20 |
@@ -35,3 +35,4 @@
 | [0032](0032-every-lesson-runs-in-the-page.md) | Every lesson runs in the page, and what is large or a maker's own is a pack | proposed | 2026-12-23 |
 | [0033](0033-the-factory-is-a-workspace-of-its-own-whose-lessons-build-its-ai.md) | The factory is a workspace of its own, whose lessons build the AI that runs it | proposed | 2026-12-23 |
 | [0034](0034-no-part-is-called-first-steps.md) | No part is called First steps: the first lessons are numbered in their project's series | proposed | 2026-12-23 |
+| [0035](0035-a-cell-runs-when-it-is-run-and-goes-on-from-those-above.md) | A cell runs when the learner runs it, and goes on from the cells above | accepted | 2026-12-23 |

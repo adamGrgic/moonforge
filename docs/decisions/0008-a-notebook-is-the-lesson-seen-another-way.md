@@ -1,6 +1,7 @@
 # 0008: a notebook is the lesson, seen another way
 
-- Status: accepted
+- Status: accepted, superseded in part by [0035](0035-a-cell-runs-when-it-is-run-and-goes-on-from-those-above.md): a cell runs
+  when the learner runs it, and every cell goes on from those above, with no choice to begin anew.
 - Date: 2026-12-19
 
 ## Context
