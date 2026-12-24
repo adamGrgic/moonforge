@@ -44,7 +44,8 @@ export const SIGNS: Readonly<Record<string, string>> = {
   // A heading of the page, as a wiki's side tree draws one.
   section: 'M5 8h6',
 };
-const sign = (node: OutlineNode): ComponentChildren => (
+// A text cell's line has no sign of its own: its branch runs on from the rail to its dot (the page's stylesheet takes the room away).
+const sign = (node: OutlineNode): ComponentChildren => node.kind === 'section' ? <span class="mf-bare" /> : (
   <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
     <path d={SIGNS[node.kind ?? ''] ?? ''} />
   </svg>

@@ -979,8 +979,9 @@ const app: Template = {
     bench.onRun = (id) => {
       if (id !== bench.shader?.id) return;
       bench.stale.delete(id);
-      void picture.write(bench.codeOf(id));
+      const drawn = picture.write(bench.codeOf(id));
       bench.tell();
+      return drawn;
     };
 
     /** The widget each kind of component is itself in. What a file comes to is opened by whoever wants to see it, and not with the file. */
@@ -1077,8 +1078,8 @@ const app: Template = {
       show(code);
       // The picture is drawn where it is seen: it is looked at there.
       if (lab.kind === 'shader') app.openView('picture');
-      // Checked, a shader is drawn from its code as it is, as a run would.
-      if (lab.kind === 'shader' && code) bench.onRun(code.id);
+      // Checked, a shader is drawn from its code as it is, as a run would, and what is looked at is that drawing, not the one before it.
+      if (lab.kind === 'shader' && code) await bench.onRun(code.id);
       const dots = lab.kind === 'shader' && lab.check ? await picture.dots() : null;
       if (lab.kind !== 'shader' || !lab.check) return say('There is nothing to get right here: try it and look.');
       bench.said(dots ? lab.check(dots) : { right: false, says: 'There is no picture yet to look at. Open the Picture panel and try again.' });

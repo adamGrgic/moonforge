@@ -60,8 +60,8 @@ export class Bench {
   private readonly follows: boolean;
   /** Told the code of a file another window wrote, for what is not drawn from the bench. */
   onWritten: (id: string, text: string) => void = () => {};
-  /** A file run by the person (its ▶ or Ctrl+Enter): what it makes is drawn now, from the code as it is. */
-  onRun: (id: string) => void = () => {};
+  /** A file run by the person (its ▶ or Ctrl+Enter): what it makes is drawn now, from the code as it is; done once it is drawn. */
+  onRun: (id: string) => Promise<void> | void = () => {};
   /** The shaders written since they were last drawn: their picture is the last one run until they are run again. */
   readonly stale = new Set<string>();
   private unheard = () => {};

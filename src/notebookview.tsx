@@ -227,7 +227,7 @@ export function Notebook({ app, bench, sliders, light, onOpen, focus, onward, pa
     if (piece.kind === 'program' && piece.file) return void bench.programs.run({ id: piece.file, name: piece.name }, bench.codeOf(piece.file));
     if (piece.kind === 'assembly' && ran[at]?.states.length) return works.stepping(at).transport.timeline!.seek(ran[at]!.states.length - 1, true);
     if (piece.kind === 'shader') {
-      if (piece.file) bench.onRun(piece.file);
+      if (piece.file) void bench.onRun(piece.file);
       return works.prints.again();
     }
     const chain = chains.findIndex((one) => one.pieces.some((each) => each.at === at));

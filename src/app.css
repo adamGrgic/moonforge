@@ -2934,3 +2934,17 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
 .nb-pack .mf-pack-done {
   width: 160px;
 }
+/* The index's tree on the page: a text cell's line has no sign, and the room it took goes; a line with nothing to fold has its branch run
+   from the rail across the empty fold to what it draws next (its icon, or its dot), 3 px short of it. The fold is 14 px and the line's
+   gap 6 px at every depth, so every such branch is one length, from the same rail and at the same height as a lesson line's elbow. */
+[data-page] .mf-projects .mg-outline-icon:has(> .mf-bare) {
+  display: none;
+}
+[data-page] .mf-projects .mg-outline-line:has(> .mg-outline-twist.mg-outline-leaf) .mg-outline-joint::after {
+  width: calc(var(--mg-outline-step, 16px) - 7px + 14px + 6px - 3px);
+}
+/* A rail begins under its parent's chevron, not at its parent line's foot: the first child's joint reaches up to 6 px below the line's
+   middle, where the chevron ends. */
+[data-page] .mf-projects .mg-outline-line[aria-expanded='true'] + .mg-outline-line .mg-outline-joint {
+  top: calc(6px - var(--mg-outline-height, 28px) * var(--mg-tall, 1) / 2);
+}
