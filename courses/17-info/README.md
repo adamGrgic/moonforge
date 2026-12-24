@@ -10,11 +10,14 @@ no program to begin from and mixes the part's ideas. Where a run should surprise
 ## 1 · Surprise
 
 1. **How surprising is it?** Something with chance `p` is worth `log2(1 / p)` bits, and surprises add. *To do:* write `surprise(p)`.
+   *Then:* how many whole questions find one of `n`.
 2. **Entropy: the surprise to expect.** Each surprise times its chance, added up. *To do:* write `entropy(chances)`.
+   *Then:* the bits of two dice, and those their sum throws away.
 3. **Short words for common things.** A code whose lengths are the surprises takes the entropy on average, and nothing takes less.
-   *To do:* change a code of four letters until it takes 1.75 bits a letter and still reads back.
+   *To do:* change a code of four letters until it takes 1.75 bits a letter and still reads back. *Then:* break a code that is
+   too short to be true, and say which lengths can be had and make a code of them.
 4. **On your own: the bits in a word.** The lab of this part. *To do:* from nothing, write the entropy of a text from its own
-   letters, the bits it takes in a code, and how many of those the code wastes.
+   letters, the bits it takes in a code, and how many of those the code wastes. *Then:* make the best code for a text.
 
 ## 2 · Two distributions
 

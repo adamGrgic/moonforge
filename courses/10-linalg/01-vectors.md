@@ -2,6 +2,7 @@ workspace: linalg | Linear algebra
 project: la1 | 1 · Vectors
 
 # Arrows that are lists
+## Adding and scaling
 A **vector** is a list of numbers. With two of them it is an arrow: `[3, 2]` goes 3 to the right and 2 up.
 
 Two things are done with vectors, and nearly all of linear algebra is built from them.
@@ -53,7 +54,51 @@ def scale(k, v):
     return [k * x for x in v]
 ```
 
+## Half way between two points
+A mix of two points `p` and `q` walks the straight line between them. At `t = 0` it is `p`, at `t = 1` it is `q`, and at `t = 0.5` it is half way.
+
+It takes two scalings and one add. The share of `q` is `t`. What share of `p` is left?
+
+A colour is a vector too: red, green and blue. So the same mix fades one colour into another, and a screen fades one picture into the next with it, dot by dot.
+
+> **Then.** Write `blend(p, q, t)` from `add` and `scale` alone. The dots should draw the line from `p` to `q`.
+
+```python start blend.py on
+def blend(p, q, t):
+    """The point a share t of the way from p to q."""
+    return p
+
+
+p, q = [0, 0], [4, 2]
+for i in range(11):
+    m = blend(p, q, i / 10)
+    print('@dot blend/between', m[0], m[1])
+print('a quarter of the way:', blend(p, q, 0.25))
+```
+```python tests
+check('at 0 it is p', lambda: blend([1, 2], [5, 10], 0), [1, 2])
+check('at 1 it is q', lambda: blend([1, 2], [5, 10], 1), [5, 10])
+check('half way', lambda: blend([1, 2], [5, 10], 0.5), [3.0, 6.0])
+check('red to blue, a quarter of the way', lambda: blend([255, 0, 0], [0, 0, 255], 0.25), [191.25, 0.0, 63.75])
+```
+```done
+Three quarters of red and a quarter of blue. Every point on the line between two vectors is a mix of them, and nothing else is.
+```
+```python answer
+def add(a, b):
+    return [x + y for x, y in zip(a, b)]
+
+
+def scale(k, v):
+    return [k * x for x in v]
+
+
+def blend(p, q, t):
+    return add(scale(1 - t, p), scale(t, q))
+```
+
 # The dot product
+## Two lists in, one number out
 Multiply two vectors place by place, and add up what comes out. That is the **dot product**: `[1, 2, 3] · [4, 5, 6] = 4 + 10 + 18 = 32`. Two lists in, one number out.
 
 That number says how much two arrows go the same way:
@@ -97,7 +142,106 @@ def dot(a, b):
     return total
 ```
 
+## A question asked of a list
+A dot product with weights you choose asks one question of a list. With `[1, 0, 0, 0]` it asks for the first number, and the others do not count. Other weights ask for a sum, a mean, or how much one number is above another.
+
+That is what the weights of a neuron are: the question it asks of what comes in. Learning is finding the questions that help.
+
+> **Then.** Set `PICK`, `TOTAL` and `MEAN`, each a list of four weights. No loops: `dot` does the work.
+
+```python start ask.py on
+x = [4, 8, 6, 2]
+
+PICK = [0, 0, 0, 0]     # dot(PICK, x) is the second number of x
+TOTAL = [0, 0, 0, 0]    # dot(TOTAL, x) is all of x added up
+MEAN = [0, 0, 0, 0]     # dot(MEAN, x) is the mean of x
+
+print('second:', dot(PICK, x), '  total:', dot(TOTAL, x), '  mean:', dot(MEAN, x))
+```
+```python tests
+_lists = [[4, 8, 6, 2], [1, 2, 3, 4], [0, 0, 5, 0], [-1, 7, 7, 3]]
+check('PICK finds the second number', lambda: [dot(PICK, v) for v in _lists], [8, 2, 0, 7])
+check('TOTAL adds them up', lambda: [dot(TOTAL, v) for v in _lists], [20, 10, 5, 16])
+check('MEAN finds the mean', lambda: [round(dot(MEAN, v), 6) for v in _lists], [5.0, 2.5, 1.25, 4.0])
+```
+```done
+One kind of sum asked three questions. A layer of a network asks thousands at once, one for each of its neurons.
+```
+```python answer
+def dot(a, b):
+    total = 0
+    for x, y in zip(a, b):
+        total += x * y
+    return total
+
+
+x = [4, 8, 6, 2]
+
+PICK = [0, 1, 0, 0]
+TOTAL = [1, 1, 1, 1]
+MEAN = [0.25, 0.25, 0.25, 0.25]
+```
+
+## Which word is most alike?
+In a language model each word is a vector, and words that mean alike point alike. So which word is nearest to `cat`? One way: the word whose dot product with it is largest.
+
+Here are three words, each with a vector of three numbers.
+
+> **Then.** Write `nearest(query, words)`. Before you run it, write in `GUESS` the word you think it will give for `cat`.
+
+```python start near.py on
+words = {
+    'kitten': [0.9, 0.8, 0.1],
+    'dog': [0.7, 0.1, 0.6],
+    'the': [3.0, 0.2, 3.0],
+}
+cat = [1.0, 0.9, 0.2]
+
+GUESS = None
+
+
+def nearest(query, words):
+    """The name of the word whose vector has the largest dot product with query."""
+    return None
+
+
+for name, v in words.items():
+    print(f'cat . {name:6} = {dot(cat, v):.2f}')
+print('nearest to cat:', nearest(cat, words))
+```
+```python tests
+check('nearest to cat', lambda: nearest(cat, words), 'the')
+check('nearest to [0, 1, 0]', lambda: nearest([0, 1, 0], words), 'kitten')
+check('nearest among two', lambda: nearest([1, 0], {'a': [2, 0], 'b': [0, 5]}), 'a')
+check('what you guessed', lambda: GUESS, nearest(cat, words))
+```
+```done
+`the` won, and it means nothing like a cat. Its arrow is only long. A dot product grows with length as well as with how alike two ways are, and the next lesson takes the length out.
+```
+```python answer
+def dot(a, b):
+    total = 0
+    for x, y in zip(a, b):
+        total += x * y
+    return total
+
+
+words = {
+    'kitten': [0.9, 0.8, 0.1],
+    'dog': [0.7, 0.1, 0.6],
+    'the': [3.0, 0.2, 3.0],
+}
+cat = [1.0, 0.9, 0.2]
+
+GUESS = 'the'
+
+
+def nearest(query, words):
+    return max(words, key=lambda name: dot(query, words[name]))
+```
+
 # Length and angle
+## Both come from the dot product
 The **length** of `[3, 4]` is 5: it is the long side of a right-angled triangle with sides 3 and 4. So length is the root of `3·3 + 4·4`, which is the root of `dot(v, v)`. The same rule holds for lists of any length.
 
 The dot product also knows the angle between two arrows:
@@ -154,4 +298,113 @@ def length(v):
 def angle(a, b):
     c = dot(a, b) / (length(a) * length(b))
     return math.degrees(math.acos(max(-1.0, min(1.0, c))))
+```
+
+## A similarity above 1
+Cosine similarity is the fraction alone, without the angle: `dot(a, b)` over the two lengths multiplied. It is cheaper than the angle, and says the same: 1 for the same way, 0 for a right angle, -1 for opposite ways.
+
+Here it is written, and it is wrong. Run it and read what it prints. A similarity can never be above 1.
+
+> **Then.** Find the mistake and mend it. It is one of the commonest in code that does sums.
+
+```python start similar.py on
+def similarity(a, b):
+    """1 for the same way, 0 for a right angle, -1 for opposite ways."""
+    return dot(a, b) / length(a) * length(b)
+
+
+print('the same way:', similarity([1, 0], [5, 0]))
+print('a right angle:', similarity([2, 0], [0, 3]))
+print('opposite ways:', similarity([1, 1], [-3, -3]))
+```
+```python tests
+check('the same way', lambda: similarity([1, 0], [5, 0]), 1.0)
+check('a right angle', lambda: similarity([2, 0], [0, 3]), 0.0)
+check('opposite ways', lambda: similarity([1, 1], [-3, -3]), -1.0)
+check('nearly the same way', lambda: similarity([3, 4], [4, 3]), 0.96)
+```
+```done
+Division and multiplication are read from the left, so it divided by one length and then multiplied by the other. A bracket says what is divided by what.
+```
+```python answer
+import math
+
+
+def dot(a, b):
+    return sum(x * y for x, y in zip(a, b))
+
+
+def length(v):
+    return math.sqrt(dot(v, v))
+
+
+def angle(a, b):
+    c = dot(a, b) / (length(a) * length(b))
+    return math.degrees(math.acos(max(-1.0, min(1.0, c))))
+
+
+def similarity(a, b):
+    return dot(a, b) / (length(a) * length(b))
+```
+
+## Nearest by meaning
+In the lesson before, `nearest` gave `the` for `cat`, because its arrow is long. Here is that `nearest` again, and it does the same.
+
+Similarity does not care how long an arrow is. It compares only which way two arrows go. Search engines and language models find what is alike this way, among millions of vectors.
+
+> **Then.** Change `nearest` so that it asks `similarity` and not `dot`. Which word is nearest to `cat` now?
+
+```python start meaning.py on
+words = {
+    'kitten': [0.9, 0.8, 0.1],
+    'dog': [0.7, 0.1, 0.6],
+    'the': [3.0, 0.2, 3.0],
+}
+cat = [1.0, 0.9, 0.2]
+
+
+def nearest(query, words):
+    """The name of the word whose vector goes most nearly the way query goes."""
+    return max(words, key=lambda name: dot(query, words[name]))
+
+
+for name, v in words.items():
+    print(f'{name:6} dot {dot(cat, v):.2f}   similarity {similarity(cat, v):.3f}')
+print('nearest to cat:', nearest(cat, words))
+```
+```python tests
+check('nearest to cat', lambda: nearest(cat, words), 'kitten')
+check('nearest to [0.7, 0.2, 0.5]', lambda: nearest([0.7, 0.2, 0.5], words), 'dog')
+check('nearest to [1, 0, 0]', lambda: nearest([1, 0, 0], words), 'dog')
+check('nearest to [0, 0, 1]', lambda: nearest([0, 0, 1], words), 'the')
+```
+```done
+`kitten`, as it should be. The dot product asks how alike and how long; similarity asks only how alike.
+```
+```python answer
+import math
+
+
+def dot(a, b):
+    return sum(x * y for x, y in zip(a, b))
+
+
+def length(v):
+    return math.sqrt(dot(v, v))
+
+
+def similarity(a, b):
+    return dot(a, b) / (length(a) * length(b))
+
+
+words = {
+    'kitten': [0.9, 0.8, 0.1],
+    'dog': [0.7, 0.1, 0.6],
+    'the': [3.0, 0.2, 3.0],
+}
+cat = [1.0, 0.9, 0.2]
+
+
+def nearest(query, words):
+    return max(words, key=lambda name: similarity(query, words[name]))
 ```

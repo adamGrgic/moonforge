@@ -2,6 +2,7 @@ workspace: prob | Probability and statistics
 project: prob1 | 1 · Chance in numbers
 
 # Chances that add up to one
+## A share of all the ways
 Roll two dice and add them. Seven comes up often, and two hardly ever. Why? There are 36 ways the dice can fall, each as likely as the others. Six of them make seven, and only one makes two.
 
 So the **chance** of seven is 6 in 36, and of two it is 1 in 36. A chance is a number from 0 to 1: the share of all the ways.
@@ -48,7 +49,85 @@ def chances(outcomes):
     return {one: count / len(outcomes) for one, count in counted.items()}
 ```
 
+## The larger of two dice
+The same counting answers other questions. Roll two dice and keep the larger: 4 and 6 give 6, and 3 and 3 give 3. Is a 6 as likely as a 1?
+
+Only one way in 36 gives a larger of 1: both dice show 1. Count the ways that give a 6 yourself, before the program counts them.
+
+> **Then.** Fill `larger` with the larger of each of the 36 ways. Decide `LIKELIEST` and `ITS_CHANCE` before you run it.
+
+```python start larger.py on
+# The larger of the two dice, for each of the 36 ways they can fall.
+larger = []
+
+# Decided before the run: the likeliest larger, and its chance, as a fraction such as 5 / 36.
+LIKELIEST = None
+ITS_CHANCE = None
+
+found = chances(larger)
+print('@bars larger-of-two', [round(found.get(face, 0), 3) for face in range(1, 7)])
+for face in sorted(found):
+    print(face, round(found[face], 3))
+```
+```python tests
+check('36 ways', lambda: len(larger), 36)
+check('a larger of 1', lambda: chances(larger)[1], 1 / 36)
+check('a larger of 4', lambda: chances(larger)[4], 7 / 36)
+check('the likeliest', lambda: LIKELIEST, 6)
+check('its chance', lambda: ITS_CHANCE, 11 / 36)
+```
+```done
+11 ways in 36 for a 6, and 1 for a 1: each face k is the larger in 2k - 1 ways. Some games are won by knowing such a count where others guess.
+```
+```python answer
+def chances(outcomes):
+    counted = {}
+    for one in outcomes:
+        counted[one] = counted.get(one, 0) + 1
+    return {one: count / len(outcomes) for one, count in counted.items()}
+
+
+larger = [max(a, b) for a in range(1, 7) for b in range(1, 7)]
+
+LIKELIEST = 6
+ITS_CHANCE = 11 / 36
+```
+
+## Ways that are not alike
+A chance found by counting needs every way to be as likely as the others. That is easy to break without seeing it.
+
+This program lists two dice as pairs with the smaller first: `(1, 2)` once, and not `(2, 1)` as well. It says a double comes 6 times in 21. Roll two dice a few hundred times, and a double comes about 1 time in 6.
+
+> **Then.** Find why its ways are not alike, and mend `pairs`.
+
+```python start pairs.py on
+# Two dice, as pairs of what they show.
+pairs = [(a, b) for a in range(1, 7) for b in range(a, 7)]
+
+doubles = chances(['double' if a == b else 'not' for a, b in pairs])
+print(len(pairs), 'ways, and a double comes', round(doubles['double'], 3), 'of the time')
+```
+```python tests
+check('a double, 1 time in 6', lambda: chances(['double' if a == b else 'not' for a, b in pairs])['double'], 1 / 6)
+check('each way as likely as the others', lambda: len(pairs), 36)
+check('a 1 and a 2, either way round', lambda: chances([tuple(sorted(one)) for one in pairs])[(1, 2)], 2 / 36)
+```
+```done
+`(1, 2)` and `(2, 1)` are two ways, and `(3, 3)` is one. In 21 pairs, each double counted as much as two ways did. Good mathematicians have printed this mistake.
+```
+```python answer
+def chances(outcomes):
+    counted = {}
+    for one in outcomes:
+        counted[one] = counted.get(one, 0) + 1
+    return {one: count / len(outcomes) for one, count in counted.items()}
+
+
+pairs = [(a, b) for a in range(1, 7) for b in range(1, 7)]
+```
+
 # What to expect
+## The long-run average
 A stall at a fair sells tickets for 2 coins. You roll a die. A six wins 9 coins, and anything else wins nothing. Should you play?
 
 Nobody knows the next roll. But over many games, one in six wins 9 coins, so a game pays 9 / 6 = 1.5 coins on average. That long-run average is the **expected value**: each value times its chance, added up.
@@ -85,7 +164,51 @@ def expect(chances):
     return sum(value * chance for value, chance in chances.items())
 ```
 
+## The mean of a square
+Now you win the square of the face: 1 coin for a 1, and 36 for a 6. What does a game pay on average?
+
+One way squares 3.5, the mean, and says 12.25. Another squares every face first, and then takes the mean. Are the two the same?
+
+> **Then.** Write `expect_of(f, chances)`: what `f` of the value comes to on average. Decide in `SQUARE_OF_MEAN` whether the first way is right.
+
+```python start square.py on
+def expect_of(f, chances):
+    """What f(value) comes to on average."""
+    return 0.0
+
+
+die = {face: 1 / 6 for face in range(1, 7)}
+
+# Decided before the run: does the square of the mean give what a game pays? True or False.
+SQUARE_OF_MEAN = None
+
+print('the square of the mean:', expect(die) ** 2)
+print('the mean of the square:', expect_of(lambda x: x * x, die))
+```
+```python tests
+_die = {face: 1 / 6 for face in range(1, 7)}
+check('the mean of the square', lambda: expect_of(lambda x: x * x, _die), 91 / 6)
+check('a straight line', lambda: expect_of(lambda x: 2 * x + 1, _die), 8.0)
+check('how far from 0, either side', lambda: expect_of(abs, {-1: 0.5, 1: 0.5}), 1.0)
+check('what you decided', lambda: SQUARE_OF_MEAN, False)
+```
+```done
+15.17 against 12.25. Averaging and then bending is not bending and then averaging: the 6 pulls the squares up more than the 1 holds them down. For a straight line the two agree. The next lesson is built on this gap.
+```
+```python answer
+def expect(chances):
+    return sum(value * chance for value, chance in chances.items())
+
+
+def expect_of(f, chances):
+    return sum(f(value) * chance for value, chance in chances.items())
+
+
+SQUARE_OF_MEAN = False
+```
+
 # How far from what to expect
+## Two jobs with one mean
 Two jobs pay 100 coins a day on average. One pays 100 every day. The other pays nothing on nine days in ten, and 1000 on the tenth. The same expected value, and a very different life.
 
 **Variance** says how far the values lie from what is expected:
@@ -151,7 +274,116 @@ def deviation(chances):
     return math.sqrt(variance(chances))
 ```
 
+## A shorter way, and its price
+Variance has a shorter form: the expected square, less the square of what is expected. It goes through the values once, where the long way goes twice, and many books give it.
+
+On paper the two are equal. A computer keeps about 16 digits of every number, and there they need not be. Large values that differ by little show it.
+
+> **Then.** Write `short_variance`. Decide in `TRUST` which way gives the right variance for the two values near a billion.
+
+```python start short.py on
+def short_variance(chances):
+    """The expected square, less the square of what is expected."""
+    return 0.0
+
+
+die = {face: 1 / 6 for face in range(1, 7)}
+near = {1e9: 0.5, 1e9 + 2: 0.5}
+for name, d in (('a die', die), ('two values near a billion', near)):
+    print(f'{name:26} the long way {variance(d):.6f}   the short way {short_variance(d):.6f}')
+
+# 'long' or 'short': the way that is right for the values near a billion.
+TRUST = None
+```
+```python tests
+check('a die', lambda: short_variance({face: 1 / 6 for face in range(1, 7)}), 35 / 12)
+check('the risky job', lambda: short_variance({0: 0.9, 1000: 0.1}), 90000.0)
+check('what is sure', lambda: short_variance({7: 1.0}), 0.0)
+check('the way to trust', lambda: TRUST, 'long')
+```
+```done
+The short way said 0 for values a billion apart from 0 and 2 apart from each other. Both of its squares are near 10¹⁸, and the 1 that tells them apart was lost to rounding. Careful code takes the mean away first.
+```
+```python answer
+import math
+
+
+def expect(chances):
+    return sum(value * chance for value, chance in chances.items())
+
+
+def variance(chances):
+    middle = expect(chances)
+    return sum(chance * (value - middle) ** 2 for value, chance in chances.items())
+
+
+def deviation(chances):
+    return math.sqrt(variance(chances))
+
+
+def short_variance(chances):
+    return sum(chance * value * value for value, chance in chances.items()) - expect(chances) ** 2
+
+
+TRUST = 'long'
+```
+
+## Move it, stretch it
+Add 10 coins to every prize, and the mean goes up by 10. Double every prize, and the mean doubles. What happens to the spread?
+
+Think of the spread as distances from the mean. Moving everything takes the mean along with it. Stretching everything stretches every distance.
+
+> **Then.** Decide, then run: by what does each change multiply the variance, and by what the deviation?
+
+```python start moved.py on
+die = {face: 1 / 6 for face in range(1, 7)}
+moved = {face + 10: chance for face, chance in die.items()}
+doubled = {face * 2: chance for face, chance in die.items()}
+
+# Decided before the run: what each change multiplies the variance by, and the deviation.
+ADD_TEN = {'variance': None, 'deviation': None}
+DOUBLE = {'variance': None, 'deviation': None}
+
+for name, d in (('the die', die), ('ten more', moved), ('twice as large', doubled)):
+    print(f'{name:15} variance {variance(d):.3f}   deviation {deviation(d):.3f}')
+```
+```python tests
+check('ten more, the variance', lambda: ADD_TEN['variance'], 1)
+check('ten more, the deviation', lambda: ADD_TEN['deviation'], 1)
+check('twice as large, the variance', lambda: DOUBLE['variance'], 4)
+check('twice as large, the deviation', lambda: DOUBLE['deviation'], 2)
+check('and the die agrees', lambda: round(variance(doubled) / variance(die), 6), DOUBLE['variance'])
+```
+```done
+Moving pulls nothing apart, so the spread stays. Doubling doubles every distance, and squaring makes that 4, while the deviation, back in coins, doubles. So measurements are often rescaled to a deviation of 1 before they are compared.
+```
+```python answer
+import math
+
+
+def expect(chances):
+    return sum(value * chance for value, chance in chances.items())
+
+
+def variance(chances):
+    middle = expect(chances)
+    return sum(chance * (value - middle) ** 2 for value, chance in chances.items())
+
+
+def deviation(chances):
+    return math.sqrt(variance(chances))
+
+
+die = {face: 1 / 6 for face in range(1, 7)}
+moved = {face + 10: chance for face, chance in die.items()}
+doubled = {face * 2: chance for face, chance in die.items()}
+
+ADD_TEN = {'variance': 1, 'deviation': 1}
+DOUBLE = {'variance': 4, 'deviation': 2}
+```
+
 # On your own: two wheels at a fair
+## Nothing to begin from
 This part ends without a program to begin from. Everything in it is yours.
 
 A stall has two wheels. Each is a list of the prizes on its slots, every slot as likely as the others: `[0, 0, 0, 10]` pays 10 coins one time in four. Both wheels are spun, and you win the two prizes added together.
@@ -182,7 +414,7 @@ check('the fair price of the stall', lambda: fair([0, 0, 0, 10], [1, 2]), 4.0)
 check('two wheels that are sure', lambda: (fair([3], [4]), deviation(total([3], [4]))), (7.0, 0.0))
 ```
 ```done
-4 coins back for 5 paid, give or take more than 4: a poor buy, with a few happy winners. You wrote a distribution, its mean and its spread with nothing to lean on. The next parts of this course are not written yet.
+4 coins back for 5 paid, give or take more than 4: a poor buy, with a few happy winners. You wrote a distribution, its mean and its spread with nothing to lean on.
 ```
 ```python answer
 def total(a, b):
@@ -204,4 +436,74 @@ def deviation(chances):
 
 def fair(a, b):
     return expect(total(a, b))
+```
+
+## Three wheels
+A larger stall spins three wheels, or ten. Build the sum of any number of them one wheel at a time: what the wheels so far come to is a distribution, and the next wheel is added to it.
+
+Then spin one wheel three times. What it pays on average triples. Does the give or take triple too?
+
+> **Further.** Write `total_of(wheels)`. Put in `FACTOR` how many times larger the deviation of three spins is than that of one.
+
+```python start three.py on
+def total_of(wheels):
+    """The distribution of the sum of the prizes of all these wheels."""
+    return {}
+
+
+# How many times larger the deviation of three spins of a wheel is than that of one.
+FACTOR = None
+
+wheel = [0, 0, 0, 10]
+one, three = total_of([wheel]), total_of([wheel] * 3)
+if one and three:
+    print('one spin:   ', expect(one), 'give or take', round(deviation(one), 3))
+    print('three spins:', expect(three), 'give or take', round(deviation(three), 3))
+```
+```python tests
+_die = [1, 2, 3, 4, 5, 6]
+check('one wheel', lambda: total_of([[0, 0, 0, 10]]), {0: 0.75, 10: 0.25})
+check('two wheels, as total gives', lambda: total_of([[0, 0, 0, 10], [1, 2]]), total([0, 0, 0, 10], [1, 2]))
+check('three coins', lambda: total_of([[0, 1]] * 3), {0: 0.125, 1: 0.375, 2: 0.375, 3: 0.125})
+check('three dice, what to expect', lambda: expect(total_of([_die] * 3)), 10.5)
+check('three dice, a 3', lambda: total_of([_die] * 3)[3], 1 / 216)
+check('the factor', lambda: abs(FACTOR - 3 ** 0.5) < 0.01, True)
+```
+```done
+The root of 3, about 1.73, and not 3: highs and lows partly cancel. Spin a wheel n times, and the mean grows n times, the deviation only the root of n. The next parts of this course are not written yet.
+```
+```python answer
+def total(a, b):
+    counted = {}
+    for one in a:
+        for other in b:
+            counted[one + other] = counted.get(one + other, 0) + 1
+    return {value: count / (len(a) * len(b)) for value, count in counted.items()}
+
+
+def expect(chances):
+    return sum(value * chance for value, chance in chances.items())
+
+
+def deviation(chances):
+    middle = expect(chances)
+    return sum(chance * (value - middle) ** 2 for value, chance in chances.items()) ** 0.5
+
+
+def fair(a, b):
+    return expect(total(a, b))
+
+
+def total_of(wheels):
+    sums = {0: 1.0}
+    for wheel in wheels:
+        added = {}
+        for value, chance in sums.items():
+            for prize in wheel:
+                added[value + prize] = added.get(value + prize, 0) + chance / len(wheel)
+        sums = added
+    return sums
+
+
+FACTOR = 3 ** 0.5
 ```
