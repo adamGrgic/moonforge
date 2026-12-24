@@ -6,6 +6,8 @@
 //   STANDIN_VERSION   the version it says, else the one checked-with.toml names
 //   STANDIN_KEY       the one key it takes, as a Mythwright the person runs and granted a key in; else its owner's and those it makes
 //   STANDIN_GRANT     what `key` prints, as the person's own mw would
+//   STANDIN_AGENT     a stand-in agent program, `standin`, that may be connected to Ask, and says it offers two models; with
+//                     STANDIN_REPORTED, the model it says it ran on where none was chosen for it. No program is ever run.
 //
 // Given a data folder (--data) that another of it serves, it says so and ends, as Mythwright does.
 
@@ -49,6 +51,9 @@ if (args[0] === 'version') {
   const takes = new Set(process.env.STANDIN_KEY ? [process.env.STANDIN_KEY] : ['owner-token']);
   const projects = [];
   let blocks = false;
+  /** The stand-in agent's slot, as Mythwright keeps one (STANDIN_AGENT). */
+  const agent = { name: 'guide', adapter: 'standin', active: false, model: null };
+  const channels = [];
   const server = createServer((request, answer) => {
     let body = '';
     request.on('data', (more) => (body += more));
@@ -81,6 +86,27 @@ if (args[0] === 'version') {
         if (token !== 'owner-token') return say(403, { error: 'forbidden', message: 'That takes the owner.' });
         blocks = true;
         return say(200, {});
+      }
+      if (process.env.STANDIN_AGENT) {
+        const MODELS = [{ id: 'standin-fast', label: 'Stand-in fast', default: true }, { id: 'standin-deep', label: 'Stand-in deep' }];
+        const named = () => (agent.model ? (MODELS.find((one) => one.id === agent.model)?.label ?? agent.model) : (process.env.STANDIN_REPORTED ?? null));
+        if (route === 'GET /api/agents') return say(200, { agents: agent.active ? [{ ...agent, model_name: named() }] : [], providers: [] });
+        if (route === 'POST /api/agents') {
+          const said = JSON.parse(body || '{}');
+          Object.assign(agent, said, { active: true });
+          record({ slot: said });
+          return say(200, { ...agent, model_name: named() });
+        }
+        if (route === 'DELETE /api/agents/guide') return (agent.active = false), say(200, {});
+        if (route === 'GET /api/providers/standin/models') return say(200, { models: MODELS });
+        if (route === 'POST /api/providers/standin/models') return say(200, { models: MODELS });
+        if (route === 'GET /api/packages') return say(200, { packages: [{ name: 'standin', title: 'Stand-in Agent', program: 'standin', agent: true, available: true, models: 'asked' }], offered: [] });
+        if (route === 'GET /api/channels') return say(200, { channels });
+        if (route === 'POST /api/channels') {
+          const said = JSON.parse(body || '{}');
+          return say(200, channels[channels.push({ id: `c${channels.length + 1}`, name: said.name }) - 1]);
+        }
+        if (request.url.startsWith('/api/channels/') && request.method === 'GET') return say(200, { messages: [] });
       }
       return say(200, {});
     });

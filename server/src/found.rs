@@ -189,18 +189,32 @@ pub fn modelled(on: &mut Value, slot: &Value, offers: Option<&Value>) {
     if let Some(model) = slot["model_name"].as_str().map(str::trim).filter(|one| !one.is_empty()) {
         on["model"] = json!(model);
     }
-    let named: Vec<String> = offers
+    // Each by the id its program is given to choose it and the name a person is shown; its provider's "default" is a choice, not a model.
+    let named: Vec<Value> = offers
         .and_then(|said| said["models"].as_array())
         .into_iter()
         .flatten()
         .filter_map(|one| {
-            let label = one["label"].as_str().map(str::trim).filter(|label| !label.is_empty());
-            label
-                .or_else(|| one["id"].as_str().map(str::trim).filter(|id| !id.is_empty() && *id != "default"))
-                .map(str::to_string)
+            let id = one["id"].as_str().map(str::trim).filter(|id| !id.is_empty() && *id != "default")?;
+            let label = one["label"].as_str().map(str::trim).filter(|label| !label.is_empty()).unwrap_or(id);
+            Some(json!({ "id": id, "name": label }))
         })
         .collect();
     if !named.is_empty() {
         on["models"] = json!(named);
     }
+}
+
+/// What is sent to the carried Mythwright to give a slot another model, as `mw agent set NAME --model M` sends it: the slot as it is,
+/// so that nothing else of it changes, with the model chosen; `default`, or nothing, for none, so its program chooses.
+pub fn with_model(slot: &Value, model: &str) -> Value {
+    let mut said = json!({ "name": slot["name"] });
+    for field in ["adapter", "project", "channel", "scopes", "permission_mode", "instructions"] {
+        if !slot[field].is_null() {
+            said[field] = slot[field].clone();
+        }
+    }
+    let model = model.trim();
+    said["model"] = if model.is_empty() || model == "default" { Value::Null } else { json!(model) };
+    said
 }

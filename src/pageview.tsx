@@ -3,7 +3,7 @@
 
 import type { ComponentChildren } from 'preact';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
-import { FigureTable, Prose, SmallHeading, ViewTabs, useHeard } from '../../moonglass/src/preact/index.ts';
+import { FigureTable, Prose, SmallHeading, ViewTabs, useChanged, useHeard } from '../../moonglass/src/preact/index.ts';
 import type { Bench } from './bench.ts';
 import type { Piece, Ran, Standing } from './notebook.ts';
 import { standingAt } from './notebook.ts';
@@ -155,8 +155,11 @@ export function Context({ app, bench, focus, picture, canvas, output }: ContextP
       </section>
     ));
   else body = partOf(shown);
+  // A new piece in focus: what it comes to fades in where the last one's stood.
+  const which = now ? `${now.lesson}:${now.at}` : null;
+  const changed = useChanged(which);
   return (
-    <div class="pg-beside">
+    <div class="pg-beside" key={which ?? ''} data-changed={changed ? '' : undefined}>
       {now && (
         <div class="pg-of">
           <span class="pg-name">{now.name}</span>

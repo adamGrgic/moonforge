@@ -2761,3 +2761,28 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
     animation: none;
   }
 }
+/* Switching, on the page, in the kit's manners and durations (decision 0009), and at once with calm motion and the flat tier as they
+   are everywhere: a tab shown fades in where it is, as does a line of the index as its section opens, and Ask as it opens; Ask fades
+   out where it stands as it closes. A lesson and the column beside it fade in by the kit's own changed content (`data-changed`). */
+[data-page] .mg-group > .mg-body > .mg-view:not([hidden]),
+[data-page] .mf-projects .mg-outline-line,
+[data-page] .mg-workbench .mg-group[data-group='ask'] {
+  animation: mg-presence-fade-in var(--mg-motion-enter) var(--mg-motion-ease-enter);
+}
+[data-page] .mg-workbench .mg-group[data-group='ask'].mf-leaving {
+  animation: mg-presence-fade-out var(--mg-motion-leave) var(--mg-motion-ease-leave) forwards;
+}
+:root[data-tier='flat'] [data-page] :is(.mg-view, .mf-projects .mg-outline-line, .mg-group[data-group='ask']),
+:root[data-tier='flat'][data-page] :is(.mg-view, .mf-projects .mg-outline-line, .mg-group[data-group='ask']) {
+  animation: none;
+}
+.agent-pop-rule {
+  display: block;
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--mg-line);
+}
+.agent-pop-item:disabled {
+  cursor: default;
+  opacity: 0.6;
+}

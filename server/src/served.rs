@@ -266,6 +266,7 @@ impl Server {
                 )?
             }
             ("POST", "/api/ask/invite") => self.agent.invite(project, &request.text())?,
+            ("POST", "/api/ask/model") => self.agent.choose_model(body()["model"].as_str().unwrap_or_default())?,
             ("GET", "/api/graphics") => self.graphics.read(),
             ("GET", "/api/packs") => self.packs.list(),
             ("POST", "/api/packs/install") => {

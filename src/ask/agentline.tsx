@@ -1,13 +1,16 @@
-// The agent over Ask's input: its dot, its name and the model it runs on, as it said them (never guessed), small and quiet over the
-// input's right end, and "working…" alone at its left end while it is at work, so the name never moves. The name opens a small popover
-// with Switch agent… and Disconnect; the model, the list of models it said it offers. It matches ArgoFab's agent line on purpose, as a
-// contract and in Moonforge's own code over moonglass's parts: one look for an agent over the input in both.
+// The agent over Ask's input: its dot, then two quiet pickers, the agent by its family's name and the model it runs on, small over the
+// input's right end, and "working…" alone at its left end while it is at work, so nothing moves. The agent's opens the agents here that
+// are signed in, to switch to, and Disconnect; the model's, the models its program said it offers and Default, its program's own choice.
+// A model is never guessed: where none was chosen or said, it is Default. It matches ArgoFab's agent line on purpose, as a contract and
+// in Moonforge's own code over moonglass's parts: one look for an agent over the input in both.
 
 import { useRef, useState } from 'preact/hooks';
 import { askSure, mac, Popover, tooltip, useHeard } from '../../../moonglass/src/preact/index.ts';
 import type { Helper } from './helper.ts';
+import { runnable } from './helper.ts';
+import { familyOf } from './family.ts';
 
-/** The keys of the name's two lines, which main.tsx binds to the commands of the same ids. */
+/** The keys of the agent's picker and of Disconnect, which main.tsx binds to the commands of the same ids. */
 export const SWITCH_KEYS = 'alt+shift+enter';
 export const DISCONNECT_KEYS = 'alt+shift+backspace';
 const said = (keys: string) => keys.split('+').map((one) => (one === 'alt' ? (mac ? '⌥' : 'Alt') : one === 'shift' ? (mac ? '⇧' : 'Shift') : one === 'enter' ? (mac ? '↩' : 'Enter') : one === 'backspace' ? (mac ? '⌫' : 'Backspace') : one)).join(mac ? '' : '+');
@@ -22,11 +25,11 @@ export async function disconnect(helper: Helper): Promise<void> {
   if (sure) await helper.leave();
 }
 
-/** Switch agent: this one goes, and the ways to connect another are offered in its place. What was said stays. */
-export async function switchAgent(helper: Helper): Promise<void> {
-  const title = nameOf(helper);
-  const sure = await askSure({ title: `Switch from ${title}?`, says: 'It is disconnected, and the ways to connect another agent are shown. What was said stays.', does: 'Switch agent', cancel: 'Keep it' });
-  if (sure) await helper.leave();
+/** Opened by its key, the agent's picker; set by the line as it is drawn. */
+let pickAgent: (() => void) | null = null;
+/** Switch agent, by its key: the agent's picker opens, where one is shown. */
+export function switchAgent(): void {
+  pickAgent?.();
 }
 
 export function AgentLine({ helper }: { helper: Helper }) {
@@ -34,6 +37,7 @@ export function AgentLine({ helper }: { helper: Helper }) {
   const [open, setOpen] = useState<'agent' | 'models' | null>(null);
   const name = useRef<HTMLButtonElement>(null);
   const model = useRef<HTMLButtonElement>(null);
+  pickAgent = () => setOpen('agent');
   const { on, how } = helper;
   if (!on) return null;
   const title = nameOf(helper);
@@ -41,6 +45,7 @@ export function AgentLine({ helper }: { helper: Helper }) {
   const listening = how === 'listening';
   const state = working ? 'Your agent is working; it reads what you send when it next listens' : listening ? 'Your agent is listening' : 'Inactive: not listening now';
   const models = on.models ?? [];
+  const others = runnable(helper.programs).ready;
   const close = () => setOpen(null);
   return (
     <div class={`agent-line${working ? ' is-working' : listening ? ' is-listening' : ''}`}>
@@ -50,28 +55,33 @@ export function AgentLine({ helper }: { helper: Helper }) {
         </span>
       )}
       <span class="agent-line-dot" role="img" aria-label={state} {...tooltip(state)} />
-      <button ref={name} type="button" class="agent-line-name" aria-expanded={open === 'agent'} aria-haspopup="menu" {...tooltip(`${title}: switch or disconnect`)} onClick={() => setOpen(open === 'agent' ? null : 'agent')}>
-        {title}
+      <button ref={name} type="button" class="agent-line-name" aria-expanded={open === 'agent'} aria-haspopup="menu" aria-label={`${title}: switch to another agent or disconnect`} {...tooltip(`${title}: switch or disconnect`, said(SWITCH_KEYS))} onClick={() => setOpen(open === 'agent' ? null : 'agent')}>
+        {familyOf(title)}
+        <span class="agent-line-twist" aria-hidden="true">
+          ▾
+        </span>
       </button>
-      {on.model && (
-        <button ref={model} type="button" class="agent-line-model" aria-expanded={open === 'models'} aria-haspopup="menu" aria-label={`${on.model}: the models ${title} offers`} onClick={() => setOpen(open === 'models' ? null : 'models')}>
-          {on.model}
-          {models.length > 0 && (
-            <span class="agent-line-twist" aria-hidden="true">
-              ▾
-            </span>
-          )}
-        </button>
-      )}
-      <Popover open={open === 'agent'} anchor={() => name.current} close={close} class="agent-pop" label={title} role="menu">
-        <p class="agent-pop-head">
-          {title}
-          {on.model && <span> {on.model}</span>}
-        </p>
-        <button type="button" role="menuitem" class="agent-pop-item" onClick={() => (close(), void switchAgent(helper))}>
-          <span>Switch agent…</span>
-          <kbd>{said(SWITCH_KEYS)}</kbd>
-        </button>
+      <button ref={model} type="button" class="agent-line-model" aria-expanded={open === 'models'} aria-haspopup="menu" aria-label={`${on.model ?? 'Default, as its program chooses'}: the models ${title} offers`} {...tooltip(on.model ? `${title} runs on ${on.model}` : `${title} runs on the model its program chooses`)} onClick={() => setOpen(open === 'models' ? null : 'models')}>
+        {on.model ?? 'Default'}
+        <span class="agent-line-twist" aria-hidden="true">
+          ▾
+        </span>
+      </button>
+      <Popover open={open === 'agent'} anchor={() => name.current} close={close} class="agent-pop" label="Agents" role="menu">
+        <p class="agent-pop-head">Agents</p>
+        {others.map((one) => (
+          <button key={one.name} type="button" role="menuitemradio" aria-checked={one.name === on.program} class="agent-pop-item" onClick={() => (close(), one.name !== on.program && void helper.switchTo(one.name))}>
+            <span>{one.title}</span>
+            {one.name === on.program && <span aria-hidden="true">✓</span>}
+          </button>
+        ))}
+        {!others.some((one) => one.name === on.program) && (
+          <span role="menuitemradio" aria-checked="true" class="agent-pop-item is-model">
+            <span>{title}</span>
+            <span aria-hidden="true">✓</span>
+          </span>
+        )}
+        <span class="agent-pop-rule" role="separator" />
         <button type="button" role="menuitem" class="agent-pop-item" onClick={() => (close(), void disconnect(helper))}>
           <span>Disconnect</span>
           <kbd>{said(DISCONNECT_KEYS)}</kbd>
@@ -79,16 +89,17 @@ export function AgentLine({ helper }: { helper: Helper }) {
       </Popover>
       <Popover open={open === 'models'} anchor={() => model.current} close={close} class="agent-pop" label={`The models ${title} offers`} role="menu">
         <p class="agent-pop-head">The models {title} offers</p>
-        {models.length ? (
-          models.map((one) => (
-            <span key={one} role="menuitemradio" aria-checked={one === on.model} class="agent-pop-item is-model">
-              <span>{one}</span>
-              {one === on.model && <span aria-hidden="true">✓</span>}
-            </span>
-          ))
-        ) : (
-          <p class="agent-pop-note">{title} said only the model it runs on.</p>
-        )}
+        {[{ id: 'default', name: 'Default' }, ...models].map((one) => {
+          const chosen = one.id === 'default' ? !on.model : one.name === on.model || one.id === on.model;
+          return (
+            <button key={one.id} type="button" role="menuitemradio" aria-checked={chosen} class="agent-pop-item" disabled={on.own} onClick={() => (close(), !chosen && void helper.chooseModel(one.id))}>
+              <span>{one.id === 'default' ? 'Default, as its program chooses' : one.name}</span>
+              {chosen && <span aria-hidden="true">✓</span>}
+            </button>
+          );
+        })}
+        {on.own && <p class="agent-pop-note">An agent of your own chooses its own model.</p>}
+        {!models.length && !on.own && <p class="agent-pop-note">{title} has said no models it offers yet.</p>}
       </Popover>
     </div>
   );

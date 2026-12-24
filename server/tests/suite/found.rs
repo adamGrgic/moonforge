@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use app_server::client::Refused;
 use app_server::code::Code;
-use app_server::found::{Ready, Source, found, joined, judged, login_path, modelled, offered, signed_out};
+use app_server::found::{Ready, Source, found, joined, judged, login_path, modelled, offered, signed_out, with_model};
 use serde_json::{Value, json};
 
 struct Scratch(PathBuf);
@@ -152,8 +152,8 @@ fn a_model_its_program_reported_is_carried_to_what_ask_is_told_and_those_it_offe
     assert_eq!(on["model"], "standin-model-2");
     assert_eq!(
         on["models"],
-        json!(["standin-model-1", "s2"]),
-        "a label where it has one, else its id, and never the provider's default as a name"
+        json!([{ "id": "s1", "name": "standin-model-1" }, { "id": "s2", "name": "s2" }]),
+        "its label where it has one, else its id, and never the provider default as a model"
     );
 }
 
@@ -164,4 +164,16 @@ fn a_model_nobody_reported_is_left_out_and_never_guessed() {
     assert!(on.get("model").is_none() && on.get("models").is_none(), "{on}");
     modelled(&mut on, &json!({ "model_name": "  " }), Some(&json!({ "models": [] })));
     assert!(on.get("model").is_none() && on.get("models").is_none(), "{on}");
+}
+
+#[test]
+fn a_model_chosen_is_sent_with_the_slot_as_it_is_and_default_is_none() {
+    let slot = json!({ "name": "guide", "adapter": "standin", "project": "moonforge", "channel": "ask-p1", "scopes": ["projects"], "permission_mode": "edit", "instructions": "Be kind.", "model": null, "active": true, "sees": {} });
+    let said = with_model(&slot, "standin-model-2");
+    assert_eq!(
+        said,
+        json!({ "name": "guide", "adapter": "standin", "project": "moonforge", "channel": "ask-p1", "scopes": ["projects"], "permission_mode": "edit", "instructions": "Be kind.", "model": "standin-model-2" })
+    );
+    assert_eq!(with_model(&slot, "default")["model"], Value::Null);
+    assert_eq!(with_model(&slot, " ")["model"], Value::Null);
 }

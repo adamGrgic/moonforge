@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import type { CodeProblem } from '../../moonglass/src/core/code.ts';
 import type { ImmediatePanel } from '../../moonglass/src/core/immediate.ts';
-import { CodeView, ImmediateView, MarkdownEditor, Prose, Segmented, TransportBar, useHeard } from '../../moonglass/src/preact/index.ts';
+import { CodeView, ImmediateView, MarkdownEditor, Prose, Segmented, TransportBar, useChanged, useHeard } from '../../moonglass/src/preact/index.ts';
 import type { Bench } from './bench.ts';
 import type { Done } from './engine/cook.ts';
 import { Kitchen } from './engine/kitchen.ts';
@@ -185,9 +185,12 @@ export function Notebook({ app, bench, sliders, light, onOpen, focus }: Notebook
     focus.saw(piece && focused !== null ? { lesson: lesson?.id ?? folder?.id ?? null, at: focused, kind: piece.kind as Code, name: calledOf(piece, focused), ran: ran[focused] ?? null, step: ran[focused] ? works.stepping(focused).at : null } : null);
   });
 
+  // Another lesson in the same place fades in where it is, as the kit has changed content do (decision 0175): at once with calm motion.
+  const shownNow = lesson?.id ?? folder?.id ?? null;
+  const changed = useChanged(shownNow);
   return (
     <div class="nb">
-      <div class="nb-page" ref={page}>
+      <div class="nb-page" ref={page} key={focus ? (shownNow ?? '') : undefined} data-changed={focus && changed ? '' : undefined}>
         <div class="nb-head">
           <h2>{folder?.name ?? (lesson && focus ? tree.titleOf(lesson) : lesson?.name) ?? files[0]?.name ?? 'Nothing here yet'}</h2>
           {pieces.some((one) => one.kind !== 'words') && (

@@ -470,6 +470,22 @@ impl Agent {
         say_words(&self.title, &self.id)
     }
 
+    /// Gives the agent started for the person the model chosen for it, or none (`default`: its program chooses), as `mw agent set`
+    /// does; its next question is asked on it. One of the person's own chooses its own model.
+    pub fn choose_model(self: &Arc<Self>, model: &str) -> Result<Value, Refused> {
+        let way = self.open()?;
+        let agents = self.get(&way, "/api/agents")?;
+        let Some(slot) = found(&agents["agents"], "name", NAME).filter(|one| one["active"] == true) else {
+            return Err(Refused::new(
+                Code::NoProgram,
+                "Only the agent Moonforge starts for you can be given a model here: one of your own chooses its own."
+                    .to_string(),
+            ));
+        };
+        self.send(&way, "POST", "/api/agents", &crate::found::with_model(slot, model))?;
+        Ok(json!({ "model": model }))
+    }
+
     /// Lets go of whichever there is.
     pub fn leave(self: &Arc<Self>) -> Result<Value, Refused> {
         // The credential of one that came in through the door is nobody's once it is let go: what is kept of it goes too.

@@ -26,7 +26,7 @@ import { transportCommands } from '../../moonglass/src/core/transport.ts';
 import type { Template } from '../../moonglass/src/templates/kit.tsx';
 import { mountTemplate } from '../../moonglass/src/templates/kit.tsx';
 import { ViewBody } from '../../moonglass/src/preact/viewbody.tsx';
-import { askSure, askWords, focusOutlineSearch, Glyph, ImmediateView, tooltip, useHeard, WorkspaceSwitcher } from '../../moonglass/src/preact/index.ts';
+import { askSure, askWords, focusOutlineSearch, Glyph, ImmediateView, motionNow, tooltip, useHeard, WorkspaceSwitcher } from '../../moonglass/src/preact/index.ts';
 import { GRAPHIC, openApart, seeing } from './apart.ts';
 import { Chat, Sees } from './ask/chat.tsx';
 import { disconnect, DISCONNECT_KEYS, switchAgent, SWITCH_KEYS } from './ask/agentline.tsx';
@@ -1098,7 +1098,7 @@ const app: Template = {
     app.commands.add({ id: 'ask.open', name: 'Ask an agent', run: () => app.openView('ask') });
     app.commands.add({ id: 'ask.shown', name: 'What the agent is shown', run: () => (app.openView('ask'), helper.showScreen(true)) });
     // The agent line's two (ask/agentline.tsx), each asked first.
-    app.commands.add({ id: 'ask.switch', name: 'Switch agent…', run: () => void (helper.on ? switchAgent(helper) : say('No agent is connected')) });
+    app.commands.add({ id: 'ask.switch', name: 'Switch agent…', run: () => void (helper.on ? (app.openView('ask'), requestAnimationFrame(switchAgent)) : say('No agent is connected')) });
     app.commands.add({ id: 'ask.disconnect', name: 'Disconnect the agent', run: () => void (helper.on ? disconnect(helper) : say('No agent is connected')) });
     bind({ [SWITCH_KEYS]: 'ask.switch', [DISCONNECT_KEYS]: 'ask.disconnect' });
     bind({ 'alt+a': 'ask.open', 'alt+j': 'panel.projects', 'alt+shift+5': 'panel.recipe', 'alt+shift+6': 'panel.canvas', 'alt+shift+7': 'panel.steps', 'alt+shift+8': 'panel.tune' });
@@ -1288,6 +1288,15 @@ const app: Template = {
     bind({ 'alt+shift+a': 'motion.turn' });
     app.dialogs.add({ id: 'settings', title: 'Settings', key: 'mod+,', width: 620 });
     app.dialogs.addSection('settings', { id: 'looks', title: 'Settings', body: () => <Settings app={app} bench={bench} sky={() => sky} onMotion={motion} onSky={choose} free={() => changesFreely(kept)} onFree={(on) => (kept.write(ASKS_FIRST, on ? '' : 'first'), bench.tell())} /> });
+    /** Ask on the page fades out where it stands before its column goes, for as long as the kit has a thing leave: at once with calm motion. */
+    const closeAsk = () => {
+      const section = document.querySelector<HTMLElement>('.mg-group[data-group="ask"]');
+      const calm = motionNow().calm || motionNow().tier === 'flat';
+      const leaves = calm || !section ? 0 : parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--mg-motion-leave')) || 0;
+      if (!leaves) return void app.closeTab('ask');
+      section!.classList.add('mf-leaving');
+      setTimeout(() => app.closeTab('ask'), leaves);
+    };
     if (!kept.lasting) say('What you write here is gone when the page is closed.');
     /** The menus, in the bar beside the panels and under the gear on the page: each a submenu of it, with what the kit adds to them. */
     const gearOf = (menus: { name: string; items: string[] }[]) => {
@@ -1316,7 +1325,7 @@ const app: Template = {
           <div class="mf-where-top">
             <Where places={places} />
           </div>
-          <AskButton helper={helper} onOpen={() => (paged() && groupOf(app.dock.root, 'ask') ? app.closeTab('ask') : app.run('ask.open'))}>
+          <AskButton helper={helper} onOpen={() => (paged() && groupOf(app.dock.root, 'ask') ? closeAsk() : app.run('ask.open'))}>
             <Sign of="M2.5 3.5h11v7.5h-6l-3 2.5v-2.5h-2z" />
             Ask
           </AskButton>

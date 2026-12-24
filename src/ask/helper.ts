@@ -120,7 +120,7 @@ export interface On {
   wake?: string;
   /** The model it said it runs on, and those it said it offers; none where it said nothing, as none is ever guessed. */
   model?: string;
-  models?: string[];
+  models?: { id: string; name: string }[];
 }
 
 /** What brings in an agent of the person's own: lines for one that runs commands; for an app that cannot, three things. */
@@ -394,6 +394,22 @@ export class Helper {
     this.pressed(async () => {
       await call('POST', this.at('/connect'), { program, told: told(this.app, false) });
       this.written = '';
+      await this.read();
+    });
+
+  /** Another program in place of the one that answers: it goes, and the one pressed is started. What was said stays. */
+  switchTo = (program: string): Promise<unknown> =>
+    this.pressed(async () => {
+      await call('POST', '/ask/leave');
+      await call('POST', this.at('/connect'), { program, told: told(this.app, false) });
+      this.steps = [];
+      await this.read();
+    });
+
+  /** The model the agent started for the person runs on from its next question: by its id, or `default`, its program's own choice. */
+  chooseModel = (model: string): Promise<unknown> =>
+    this.pressed(async () => {
+      await call('POST', '/ask/model', { model });
       await this.read();
     });
 
