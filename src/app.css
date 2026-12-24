@@ -2837,3 +2837,16 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
 :root[data-tier='flat'] .pg-check .mf-answer {
   animation: none;
 }
+
+/* A cell's ▶ is its icon alone: no ground as it is pointed at or pressed, only the icon brighter. */
+.nb-run-cell,
+.nb-run-cell:is(:hover, :active, [aria-pressed='true']) {
+  background: none;
+  box-shadow: none;
+}
+.nb-run-cell {
+  color: var(--mg-dim);
+}
+.nb-run-cell:is(:hover, :focus-visible) {
+  color: var(--mg-text);
+}
