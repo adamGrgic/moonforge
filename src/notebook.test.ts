@@ -71,7 +71,7 @@ test('each piece has its own labels, and may use a name that was used above', ()
 test('what goes on from a piece with a mistake says so and does not run, and one that begins anew does', () => {
   const all = ranAll(piecesOf(asm('ad t0', 'li t1, 1', '!li t2, 2'), []), 'on');
   assert.equal(all[0]!.problems.length, 1);
-  assert.match(all[1]!.wrong!, /piece above/);
+  assert.match(all[1]!.wrong!, /cell above/);
   assert.equal(all[2]!.registers[0]!.now, 2);
   assert.match(ranAll(piecesOf(asm('x: j x', 'nop'), []), 'on')[0]!.wrong!, /Does its loop ever end/);
 });

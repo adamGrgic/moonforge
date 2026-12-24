@@ -157,7 +157,7 @@ export function ranAll(pieces: readonly Piece[], rest: Way): (Ran | null)[] {
     const from = goesOn(piece, rest) ? before : null;
     above = goesOn(piece, rest) ? `${above}\n\u0000${piece.text}` : piece.text;
     const none = { kind: 'assembly' as const, registers: [], memory: [], steps: 0, program: null, states: [], source: above };
-    if (from === 'broken') return { ...none, problems: [], wrong: 'This goes on from the piece above, which has to be mended first.' };
+    if (from === 'broken') return { ...none, problems: [], wrong: 'This goes on from the cell above, which has to be mended first.' };
     const { program, problems } = assemble(piece.text, from);
     if (!program) {
       before = 'broken';

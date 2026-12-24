@@ -106,7 +106,7 @@ export function Notebook({ app, bench, sliders, light, onOpen, focus }: Notebook
       cooked.set(one.at, {
         done: done[last] ?? null,
         problems: problems.filter((each) => each.line > one.from && each.line <= to).map((each) => ({ ...each, line: each.line - one.from })),
-        wrong: none ? `rocketfactory’s engine is not here. ${none}` : above ? 'This goes on from the piece above, which has to be mended first.' : null,
+        wrong: none ? `rocketfactory’s engine is not here. ${none}` : above ? 'This goes on from the cell above, which has to be mended first.' : null,
       });
     }
   });
@@ -148,7 +148,7 @@ export function Notebook({ app, bench, sliders, light, onOpen, focus }: Notebook
   const remove = (piece: Piece) => {
     const was = text;
     change((now) => without(now, piece));
-    app.toasts.add('That piece was deleted', { action: { label: 'Undo', run: () => change(() => was) } });
+    app.toasts.add('That cell was deleted', { action: { label: 'Undo', run: () => change(() => was) } });
   };
   const turn = (at: number) => {
     const to: Way = goesOn(pieces[at]!, rest) ? 'anew' : 'on';
@@ -192,8 +192,8 @@ export function Notebook({ app, bench, sliders, light, onOpen, focus }: Notebook
           <h2>{folder?.name ?? (lesson && focus ? tree.titleOf(lesson) : lesson?.name) ?? files[0]?.name ?? 'Nothing here yet'}</h2>
           {pieces.some((one) => one.kind !== 'words') && (
             <span class="nb-way">
-              <span>Each piece</span>
-              <Segmented label="Each piece" options={['on', 'anew'] as const} names={{ on: 'Goes on', anew: 'Begins anew' }} value={rest} onChange={(to: Way) => tree.goOn((lesson ?? tree.lessonFor(folder, files[0] ?? null)).id, to === 'on')} />
+              <span>Each cell</span>
+              <Segmented label="Each cell" options={['on', 'anew'] as const} names={{ on: 'Goes on', anew: 'Begins anew' }} value={rest} onChange={(to: Way) => tree.goOn((lesson ?? tree.lessonFor(folder, files[0] ?? null)).id, to === 'on')} />
             </span>
           )}
         </div>
