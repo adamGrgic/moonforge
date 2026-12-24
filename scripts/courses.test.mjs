@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { GIVEN } from '../src/places.ts';
-import { namesWrong, packed, partOf, partsIn, shaderWrong, standsIn, wordsWrong } from './courses.mjs';
+import { namesWrong, packed, partOf, partsIn, shaderWrong, standsIn, visualsWrong, wordsWrong } from './courses.mjs';
 
 test('a course is read from its Markdown, and a lesson of it keeps the code that is only words', () => {
   const { workspace, part } = partOf('workspace: w | W\nproject: w1 | 1 · One\n\n# First\nWords.\n```python\nshown\n```\n> **Try it.** Do.\n```python start a_b.py\n# not a title\nx = 1\n```\n```python tests\ncheck("x", x, 2)\n```\n```done\nWell.\n```\n```python answer\nx = 2\n```\n', 'x.md');
@@ -382,4 +382,33 @@ vec3 colour(vec2 p) {
   assert.match((await shaderWrong({ ...one, start: 'vec3 colour(vec2 p) {\n  float x = 1;\n  return vec3(x);\n}' }))[0], /^it does not compile: line 2:/);
   assert.match((await shaderWrong({ ...one, expect: ['the right is lit'] }))[0], /is no place/);
   assert.deepEqual(await shaderWrong({ file: 'look.glsl', start: 'vec3 colour(vec2 p) { return vec3(p, 0.0); }' }), [], 'one with no check need only compile');
+});
+
+test('a figure is packed whole from the course’s folder, a missing one or a diagram or simulation that cannot play is wrong, and none of them is among the words', () => {
+  const at = mkdtempSync(join(tmpdir(), 'figures-'));
+  try {
+    mkdirSync(join(at, '1-v', 'figures'), { recursive: true });
+    writeFileSync(join(at, '1-v', 'figures', 'heap.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>');
+    const many = Array.from({ length: 140 }, () => 'word').join(' ');
+    const lesson = (title, shown) => `# ${title}\n${many}\n\n${shown}\n\n> **Try it.** Do.\n\n\`\`\`python start ${title.toLowerCase()}.py\nx = 1\n\`\`\`\n`;
+    writeFileSync(join(at, '1-v', '01-a.md'), `workspace: v | V\nproject: v1 | 1 · One\n\n${lesson('Shown', '![A heap, filled](figures/heap.svg)\n\n```diagram\na[One] --> b[Two] --> c[Three]\n```\n\n| n | cost |\n|---:|---:|\n| 1 | 10 |\n| 2 | 20 |\n| 3 | 30 |')}${lesson('Broken', '![Gone](figures/gone.svg)\n\n```diagram\na --> b c\n```\n\n```sim\nsimContract({ model: {} })\n```')}`);
+    const [part] = partsIn([join(at, '1-v')]);
+    const [shown, broken] = part.part.lessons;
+    assert.deepEqual(Object.keys(shown.figures), ['figures/heap.svg']);
+    assert.match(shown.figures['figures/heap.svg'], /^data:image\/svg\+xml;base64,/);
+    assert.deepEqual([wordsWrong(shown), visualsWrong(shown)], [[], []], 'a hundred and forty words, with a figure, a diagram and a table beside them');
+    const said = visualsWrong(broken).join(' | ');
+    assert.match(said, /its figure figures\/gone\.svg is not in the course's folder/);
+    assert.match(said, /its words, diagram 1: The line "a --> b c" is not a thing or a link/);
+    assert.match(said, /its words, sim 1: It says nothing of what it shows/);
+    assert.match(said, /The model has no meta/);
+    // The app is given the figure with the lesson, and reads it.
+    const [pack] = packed([part]);
+    assert.deepEqual(Object.keys(pack.parts[0].lessons[0].figures), ['figures/heap.svg']);
+    assert.equal(pack.parts[0].lessons[1].figures, undefined);
+    assert.deepEqual(Object.keys(packsOf([pack])[0].parts[0].lessons[0].figures), ['figures/heap.svg']);
+    assert.equal(packsOf([{ ...pack, parts: [{ ...pack.parts[0], lessons: [{ ...pack.parts[0].lessons[0], figures: { 'figures/heap.svg': 'https://x.org/a.svg', '../a.svg': 'data:image/png;base64,AA' } }] }] }])[0].parts[0].lessons[0].figures, undefined, 'only a picture it came with, at its own address');
+  } finally {
+    rmSync(at, { recursive: true, force: true });
+  }
 });

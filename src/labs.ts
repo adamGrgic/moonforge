@@ -35,6 +35,8 @@ interface Common {
   steps?: readonly Lab[];
   /** Of a lesson's file: it is an example, run to be looked at, with no Check my answer under it. */
   example?: true;
+  /** The figures its words show, by the address they give each, as pictures it came with (data addresses). */
+  figures?: Readonly<Record<string, string>>;
 }
 
 export interface AssemblyLab extends Common {

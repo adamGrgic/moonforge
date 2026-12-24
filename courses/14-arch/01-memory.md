@@ -77,6 +77,8 @@ The simplest cache has a few **slots**, and every line has one slot it may sit i
 - the line of an address is `address // 64`,
 - its slot is `line % slots`.
 
+![Memory in lines of 64 bytes, and the one slot each line may sit in: line % 4 with four slots, so lines 0 and 4 want the same slot](figures/lines.svg)
+
 On a fetch, look in the slot. If that line is there, it is a hit. If not, it is a miss: the line is fetched, and whatever sat in the slot is thrown out.
 
 **In practice.** Programs that run models lay a tensor out so that the numbers used together lie together: a whole line is fetched whether its neighbours are used or not. Read all 8 numbers of a line and the fetch was worth it. Read one, and seven eighths of it was wasted.

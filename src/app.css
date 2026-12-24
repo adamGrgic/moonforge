@@ -1269,6 +1269,35 @@ html[data-see~='graphic'] :is(.tpl-dock, .mg-workbench, .mg-group, .mg-group > .
   opacity: 0.45;
 }
 
+/* What a text cell shows besides its words, as a textbook's figures: the picture or the stage across the column, its caption under it in
+   the quiet ink. */
+.nb-figure,
+.nb-sim {
+  margin: 14px 0;
+}
+
+.nb-figure img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
+
+.nb-figure figcaption,
+.nb-sim figcaption {
+  margin-top: 6px;
+  color: var(--mg-dim);
+  font-size: max(var(--mg-least, 12px), 0.9em);
+  text-align: center;
+}
+
+.nb-sim-frame {
+  position: relative;
+  border: 1px solid var(--mg-line);
+  border-radius: var(--mg-radius);
+  overflow: hidden;
+}
+
 .mf-file {
   font-family: var(--mg-mono, ui-monospace, monospace);
   text-decoration: underline;

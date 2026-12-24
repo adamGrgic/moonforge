@@ -177,6 +177,68 @@ A line `<!-- cell -->` ends a text cell, so that two stand in a row, and words a
 cell keeps its own 150 words; the last one before each judged program ends with "> **Try it.**", or "> **Then.**" or "> **Further.**"
 for a step after the first, and the others end as they like. A lesson with neither packs exactly as before.
 
+**What a text cell shows.** As a textbook does, a text cell may show a diagram, a chart, a simulation or a figure among its words.
+None is counted among its 150 words, and none is a cell of its own in the index. Each is drawn by moonglass, and the course check
+holds each to working. What reads them is `src/visuals.ts`, and what draws them `src/visualsview.tsx`. Ask is told each: a diagram's
+links and text, a simulation's title, what it says it shows and what it takes, a figure's caption, and that a table is there.
+
+A **diagram**, laid out by the kit in its look's colours and opened large on a press. One line each: a thing is a name with its
+words in `[ ]`, `( )` or `{ }` and `:::n` for one of eight hues; a link is `-->`, `-- words -->` or `-.->`. The check reads it.
+
+````markdown
+```diagram
+across
+title: Getting dressed: each arrow points to a task that waits for the one it comes from
+socks[Socks]:::0 --> shoes[Shoes]:::2
+trousers[Trousers]:::1 --> shoes
+shoes --> walk(Walk):::3
+```
+````
+
+A **chart**: a table with a column of numbers, which its reader may see as a chart by its Chart button (Prose's `charts`).
+
+```markdown
+| Step | w | Loss |
+|---:|---:|---:|
+| 0 | 0.000 | 10.000 |
+| 1 | 0.600 | 6.760 |
+| 10 | 2.678 | 1.104 |
+```
+
+A **simulation**, played in place in a frame of no origin with the kit's transport (play, pause, a step on and back, speed, the
+seed) and its parameters as controls: the player of decision 0027. It is JavaScript that hands a model and a 2D stage to
+`simContract`, as `src/player/balls.html` does, and draws its random numbers with `drawn`. Its first comment lines say what it
+shows, which Ask reads. Each number it takes has a range. The check runs it in node: it must keep to the contract, play 50 steps
+without an error from its defaults and from each end of each range, and draw its stage without an error.
+
+````markdown
+```sim
+// A ball rolls down a slope: the steeper, the faster it gains.
+simContract(
+  {
+    model: {
+      meta: { params: [{ name: 'slope', kind: 'number', default: 0.3, range: [0, 1] }], measures: [{ name: 'speed' }] },
+      init: (params) => ({ at: 0, speed: 0, slope: params.slope }),
+      step: (state) => ({ ...state, at: state.at + state.speed, speed: state.speed + state.slope * 0.1 }),
+      measures: (state) => ({ speed: state.speed }),
+    },
+    stage: { kind: '2d', draw(c, state, view) { c.fillStyle = view.look.accent; c.fillRect((state.at % 1) * view.width, view.height / 2, 12, 12); } },
+  },
+  { title: 'Rolling', steps: 100, rate: 20 },
+);
+```
+````
+
+A **figure**: an image file in the course's folder, SVG best, alone on its line, its caption under it. It is packed with the
+lesson as a picture whole (`figures`, at most 512 KB each), so nothing is fetched for it, and the check finds its file.
+
+```markdown
+![Memory in lines of 64 bytes, and the one slot each line may sit in](figures/lines.svg)
+```
+
+The pilots are a diagram in Data structures' "What has to come first", a chart in Machine learning's "Feel which way is down", a
+simulation in Data structures' "Binary search", and a figure in Computer architecture's "A cache keeps what is near".
+
 The checks are written in the lesson's language, against a small `check` that `src/program.ts` puts before them (`CHECKS`: one for
 Python and one for JavaScript). Each prints `@ok` or `@no` and the check's sentence. The answer is never given to the app: `packed()`
 leaves it out of what is packed.

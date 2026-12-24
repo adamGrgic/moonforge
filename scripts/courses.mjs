@@ -37,6 +37,15 @@
 //                                  cell that closes the lesson. Each text cell has at most 150 words; the last one before each judged
 //                                  program ends with what it asks
 //
+// A text cell may show, besides its words, and none of it counted among them (src/visuals.ts):
+//   ```diagram                     boxes and arrows, one line each: a[Words] --> b(Round) -- words --> c{Diamond}:::2, -.-> dashed,
+//                                  `across` first for a row, `title:` its name. It must be read
+//   | Step | Loss |                 a table of numbers, which its reader may see as a chart
+//   ```sim                         a simulation in JavaScript to moonglass's contract, simContract({ model, stage }, options): its
+//                                  first comment lines say what it shows, each number it takes has a range, and its stage is 2D. It
+//                                  must play 50 steps without an error from its defaults and from each end of each range
+//   ![Caption](figures/heap.svg)   a figure, a file in the course's folder (SVG best), its caption under it. It must be there
+//
 // stands/<ending>.json and .head (and .foot) beside them say how a language whose own tool is not here is run by another, and what
 // language it is where the app does not know it (src/program.ts, Stand).
 
@@ -44,7 +53,9 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
+import { dirname } from 'node:path';
 import { faultsOf, numberOf, seriesFaults } from '../src/names.ts';
+import { diagramProblem, FIGURE_MOST, FIGURE_TYPES, figuresIn, simProblems, visualsIn, withoutVisuals } from '../src/visuals.ts';
 
 /** A line that ends a text cell, so that another may follow it. */
 const CELL = '<!-- cell -->';
@@ -197,7 +208,26 @@ const inOrder = (all) => [...all].sort((one, other) => one.localeCompare(other, 
 /** Every part in these folders, a course after the other in the order of their names. */
 export function partsIn(folders) {
   const files = inOrder(folders.filter((one) => existsSync(one))).flatMap((folder) => inOrder(readdirSync(folder, { recursive: true }).filter((one) => one.endsWith('.md') && basename(one) !== 'README.md')).map((one) => join(folder, one)));
-  return files.map((file) => partOf(readFileSync(file, 'utf8'), file));
+  return files.map((file) => figured(partOf(readFileSync(file, 'utf8'), file), dirname(file)));
+}
+
+/** A part with the figures its lessons show, each read from the course's folder as a picture the app is given whole (a data address);
+ *  one that is not there, or is too large, is said where the lesson is checked. */
+export function figured(part, folder) {
+  for (const one of part.part.lessons) {
+    const figures = {};
+    const unfound = [];
+    for (const { src } of figuresIn(one.lesson)) {
+      const path = join(folder, src);
+      const type = FIGURE_TYPES[src.split('.').at(-1).toLowerCase()];
+      if (!existsSync(path)) unfound.push(`its figure ${src} is not in the course's folder`);
+      else if (readFileSync(path).length > FIGURE_MOST) unfound.push(`its figure ${src} is larger than ${FIGURE_MOST / 1024} KB: make it smaller, or draw it as SVG`);
+      else figures[src] = `data:${type};base64,${readFileSync(path).toString('base64')}`;
+    }
+    if (Object.keys(figures).length) one.figures = figures;
+    if (unfound.length) one.unfound = unfound;
+  }
+  return part;
 }
 
 /** What stands in for a language, from the folders that say so: a folder's own stands/, or a folder called stands named by itself. */
@@ -214,7 +244,7 @@ export function standsIn(folders) {
 /** A lesson as the app is given it: no answer, each step after its first with its own program and checks, and the folder it stands in
  *  where its part is one of several joined as one. */
 const program = ({ file, start, tests, expect, done }) => ({ file, start, ...(tests ? { tests } : {}), ...(expect ? { expect } : {}), ...(done ? { done } : {}) });
-const handed = ({ id, title, lesson, steps = [], examples = [], ...first }, group) => ({ id, title, lesson, ...program(first), ...(steps.length ? { steps: steps.map((step) => ({ id: step.id, ...program(step) })) } : {}), ...(examples.length ? { examples: examples.map(({ id: own, file, start }) => ({ id: own, file, start })) } : {}), ...(group ? { group } : {}) });
+const handed = ({ id, title, lesson, steps = [], examples = [], figures, ...first }, group) => ({ id, title, lesson, ...program(first), ...(steps.length ? { steps: steps.map((step) => ({ id: step.id, ...program(step) })) } : {}), ...(examples.length ? { examples: examples.map(({ id: own, file, start }) => ({ id: own, file, start })) } : {}), ...(figures ? { figures } : {}), ...(group ? { group } : {}) });
 
 /** The courses as the app is given them, each a project with its parts. A course that joins a project is one part of it, after the parts
  *  before it there and those the app gives it itself (`gives`, by the project's id): named after the course, holding its lessons, and
@@ -287,6 +317,26 @@ async function ran(file, code) {
   }
 }
 
+/** What is wrong with what a lesson's text cells show, each in a sentence: a diagram must be read, a simulation must load and play
+ *  50 steps from its defaults and from each end of each range without an error, and a figure's file must be in the course's folder. */
+export function visualsWrong(one) {
+  const wrong = [...(one.unfound ?? [])];
+  const cells = one.cells ?? [one.lesson];
+  cells.forEach((cell, at) => {
+    const of = cells.length > 1 ? `text cell ${at + 1}` : 'its words';
+    const seen = {};
+    visualsIn(cell).forEach(({ kind, text }) => {
+      seen[kind] = (seen[kind] ?? 0) + 1;
+      const which = `${of}, ${kind} ${seen[kind]}`;
+      if (kind === 'diagram') {
+        const problem = diagramProblem(text);
+        if (problem) wrong.push(`${which}: ${problem}`);
+      } else for (const problem of simProblems(text)) wrong.push(`${which}: ${problem}`);
+    });
+  });
+  return wrong;
+}
+
 /** What is wrong with the words of a lesson, each said in a sentence. An "In practice" aside, where a lesson has one, is the textbook's
  *  box beside the lesson: counted on its own, apart from the 150 words a learner reads before they act. Each text cell of a lesson of
  *  several steps is held to them by itself, and each step's words end with the one more thing it asks. */
@@ -299,7 +349,8 @@ export function wordsWrong(one) {
   const asides = cells.flatMap((cell) => cell.match(/^\*\*In practice\.\*\* [^\n]+$/gm) ?? []);
   cells.forEach((cell, at) => {
     const of = cells.length > 1 ? `text cell ${at + 1} ` : '';
-    const words = count(asides.reduce((rest, aside) => rest.replace(aside, ''), cell));
+    // What a cell shows (a diagram, a table, a simulation, a figure) is not among the words it is read by.
+    const words = count(asides.reduce((rest, aside) => rest.replace(aside, ''), withoutVisuals(cell)));
     if (words > 150) say(`${of ? `${of}has ` : ''}${words} words, and at most 150 are read`);
     if (asks[at] === 'try' && !/\n\n> \*\*Try it\.\*\* [^\n]+$/.test(cell)) say(`${of}does not end with "> **Try it.**" and one thing to do`);
     if (asks[at] === 'then' && !/(?:^|\n\n)> \*\*(?:Then|Further|Try it)\.\*\* [^\n]+$/.test(cell)) say(`${of}does not end with "> **Then.**", "> **Further.**" or "> **Try it.**" and one more thing to do`);
@@ -358,7 +409,7 @@ async function check(parts, only) {
   packed(parts, GIVEN);
   const lessons = parts.flatMap(({ part }) => part.lessons).filter((one) => !only || one.id.includes(only));
   const wrong = only ? [] : namesWrong(parts, GIVEN);
-  for (const one of lessons) for (const says of wordsWrong(one)) wrong.push(`${one.id}: ${says}`);
+  for (const one of lessons) for (const says of [...wordsWrong(one), ...visualsWrong(one)]) wrong.push(`${one.id}: ${says}`);
   // Every program of every lesson is run: its first, and each step after it, by itself.
   const all = lessons.flatMap((one) => [
     { ...one, says: one.id },

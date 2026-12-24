@@ -6,6 +6,7 @@ import type { ProgramLab, RecipeLab, ShaderLab } from '../labs.ts';
 import type { Language, Stand } from '../program.ts';
 import { endingOf, LANGUAGES, speak } from '../program.ts';
 import { lookedCheck, lookedOf, timesOf } from './looked.ts';
+import { isOwnFigure } from '../visuals.ts';
 
 /** The folder a lesson stands in within its part, where the part is a course of several parts joined as one: one of those parts. */
 export interface Group {
@@ -35,12 +36,12 @@ const words = (one: unknown): one is string => typeof one === 'string' && one !=
 const id = (one: unknown): one is string => words(one) && /^[a-z0-9]{1,24}$/.test(one);
 
 /** A lesson or a step as it was packed, before it is read. */
-type Raw = Partial<ProgramLab> & { id: string; title: string; lesson: string; start: string; file: string; group?: Group; steps?: unknown; examples?: unknown };
+type Raw = Partial<ProgramLab> & { id: string; title: string; lesson: string; start: string; file: string; group?: Group; steps?: unknown; examples?: unknown; figures?: unknown };
 /** Whether a lesson or a step has a program in a language that is known here. */
 const runs = (one: Partial<Raw>): boolean => words(one?.start) && words(one.file) && (endingOf(one.file) in LANGUAGES || endingOf(one.file) in OWN);
 /** A lesson or a step as a lab: a shader or a recipe by the ending of its file, else a program with its checks. */
 function labOf(one: Raw): ProgramLab | ShaderLab | RecipeLab {
-  const { group: _, steps: __, examples: ___, ...rest } = one;
+  const { group: _, steps: __, examples: ___, figures: ____, ...rest } = one;
   if (!(endingOf(one.file) in OWN)) return { ...(rest as ProgramLab), kind: 'program' as const };
   const lab = { kind: OWN[endingOf(one.file)]!, id: one.id, title: one.title, lesson: one.lesson, start: one.start, file: one.file };
   return lab.kind === 'shader' ? { ...lab, kind: 'shader', ...shaderCheckOf(one) } : { ...lab, kind: 'recipe' };
@@ -81,7 +82,9 @@ export function packsOf(said: unknown): Pack[] {
                 // An example is a file of the lesson that is run and never judged: whatever checks it came with are left out.
                 const examples = (Array.isArray(one.examples) ? (one.examples as Raw[]) : []).filter(mine).map(({ id, file, start }) => ({ ...labOf({ id, file, start, title: `${one.title}, ${file}`, lesson: one.lesson }), example: true as const }));
                 const files = [...steps, ...examples];
-                const lab = { ...labOf(one), ...(files.length ? { steps: files } : {}) };
+                // A figure is a picture it came with, whole: nothing is fetched for it.
+                const figures = Object.fromEntries(Object.entries(typeof one.figures === 'object' && one.figures ? (one.figures as Record<string, unknown>) : {}).filter(([src, at]) => isOwnFigure(src) && typeof at === 'string' && /^data:image\/(svg\+xml|png|jpeg|gif|webp);base64,/.test(at)));
+                const lab = { ...labOf(one), ...(files.length ? { steps: files } : {}), ...(Object.keys(figures).length ? { figures: figures as Record<string, string> } : {}) };
                 return id(group?.id) && words(group.name) ? { ...lab, group: { id: group.id, name: group.name } } : lab;
               }),
             ...(Array.isArray(part.was) && part.was.length && part.was.every(id) ? { was: [...part.was] } : {}),

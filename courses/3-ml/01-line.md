@@ -295,6 +295,20 @@ The slope can be felt by trying: how much does the loss change if `w` is a tiny 
 - A slope above 0: going right goes up. So step left.
 - The step is the slope times a small number, the **learning rate**. Steep slopes make long steps, and near the floor they get short by themselves.
 
+With a rate of 0.1 each step closes a fifth of the gap. See the table as a chart: the loss falls fast, then slowly.
+
+| Step | w | Loss |
+|---:|---:|---:|
+| 0 | 0.000 | 10.000 |
+| 1 | 0.600 | 6.760 |
+| 2 | 1.080 | 4.686 |
+| 3 | 1.464 | 3.359 |
+| 4 | 1.771 | 2.510 |
+| 5 | 2.017 | 1.966 |
+| 10 | 2.678 | 1.104 |
+| 15 | 2.894 | 1.011 |
+| 20 | 2.965 | 1.001 |
+
 **In practice.** Nearly every neural network, language models among them, is trained by a form of gradient descent. There are only far more parameters.
 
 > **Try it.** Write `slope(w)`: the loss at `w + e` less the loss at `w - e`, over `2 * e`. Then watch `w` walk.

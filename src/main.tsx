@@ -171,6 +171,10 @@ async function shownAs(text: string): Promise<string> {
   return contracted(await player.catch((error) => ((player = null), Promise.reject(error))), text, { theme, tier, light: html.hasAttribute('data-light') });
 }
 
+/** A page shown in a frame of no origin, as any page the agent makes, played in the player where it is a simulation of the contract: the
+ *  address it is at. A simulation a text cell holds is shown so. */
+const showPage = (html: string): Promise<string> => shownAs(html).then((page) => call<{ at: string }>('POST', '/show', page)).then((said) => said.at);
+
 /** The simulation that is open, in a frame of no origin: it runs, and reaches nothing of the app's. */
 function Simulation({ app, bench }: { app: MoonGlass; bench: Bench }) {
   useHeard(bench.listen);
@@ -306,7 +310,7 @@ const app: Template = {
               if (page && !page.contains(event.target as Node)) page.scrollBy({ top: event.deltaY, left: 0 });
             }}
           >
-            <Notebook app={app} bench={bench} light={light} lightHeard={heardTime} onOpen={(id) => reveal(id, true)} focus={focus} onward={onward} packs={toolPacks} failed={(error) => app.toasts.add(error.message, { kind: 'error' })} />
+            <Notebook app={app} bench={bench} light={light} lightHeard={heardTime} onOpen={(id) => reveal(id, true)} focus={focus} onward={onward} packs={toolPacks} failed={(error) => app.toasts.add(error.message, { kind: 'error' })} show={showPage} />
           </div>
           <aside class="pg-side" aria-label="Beside the lesson">
             {(() => {
@@ -316,7 +320,7 @@ const app: Template = {
           </aside>
         </div>
       ) : (
-        <Notebook app={app} bench={bench} light={light} lightHeard={heardTime} onOpen={(id) => reveal(id, true)} />
+        <Notebook app={app} bench={bench} light={light} lightHeard={heardTime} onOpen={(id) => reveal(id, true)} show={showPage} />
       );
     panel('notebook', () => (paged() && frontTab() !== 'notebook' ? null : lessonPage()));
     /** The page of the lesson in front: the tab in front's on the page, the notebook's beside the panels. */

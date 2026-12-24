@@ -129,3 +129,16 @@ test('the pages the agent sees are the lesson open and its file, each once, by t
   assert.equal(new Set(pages.map((one) => one.id)).size, pages.length, 'none twice');
   for (const one of pages) assert.ok(on.tree.get(one.id) || on.lesson?.id === one.id, `${one.name} goes to what the tree opens`);
 });
+
+test('the agent is told what a text cell shows, so that it can explain it: a diagram by its links and text, a simulation as it says it is, a figure and a table', () => {
+  const on = bench();
+  const words = 'Look first.\n\n```diagram\na[Socks] --> b[Shoes]\n```\n\n```sim\n// The list halves with each look.\nsimContract({ model: {} }, { title: \'Halving\', params: {} })\n// { name: \'size\', kind: \'number\', range: [4, 64] }\n```\n\n![A heap, filled](figures/heap.svg)\n\n| n | cost |\n|---|---|\n| 1 | 2 |\n\n> **Try it.** Do.';
+  const made = on.tree.add('lesson', 'Shown', 'f-loop', { text: words, book: true });
+  on.open(made.id);
+  const said = screenOf(on, { ...about, open: ['Notebook'] });
+  assert.match(said, /1\. words: Look first\. > \*\*Try it\.\*\* Do\./);
+  assert.match(said, /- a diagram: Diagram: 2 things; Socks to Shoes\. Its text: a\[Socks\] --> b\[Shoes\]/);
+  assert.match(said, /- a simulation that plays in place: Halving: The list halves with each look\./);
+  assert.match(said, /- a figure \(figures\/heap\.svg\): A heap, filled/);
+  assert.match(said, /- a table, which they may see as a chart/);
+});

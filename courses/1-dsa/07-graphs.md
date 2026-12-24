@@ -510,6 +510,14 @@ def lakes(map):
 ## Tasks that wait
 Shoes come after socks. Some tasks wait for others: in which order can they all be done?
 
+```diagram
+across
+title: Getting dressed: each arrow points to a task that waits for the one it comes from
+socks[Socks]:::0 --> shoes[Shoes]:::2
+trousers[Trousers]:::1 --> shoes
+shoes --> walk(Walk):::3
+```
+
 Count for each task **how many it still waits for**. Those that wait for none can be done now. Doing one sets free whoever waited for it; when its count reaches 0, it is ready too.
 
 And if tasks are left over, though none is ready? Then they wait for each other **in a ring**, and it cannot be done.

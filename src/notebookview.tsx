@@ -26,6 +26,8 @@ import type { Onward } from './pageview.tsx';
 import { focusOf } from './page.ts';
 import type { Judged } from './steps.ts';
 import { introOf, stepAfter } from './steps.ts';
+import type { Visuals } from './visualsview.tsx';
+import { visualProse } from './visualsview.tsx';
 
 const NAMES: Readonly<Record<Code, string>> = { assembly: 'Assembly', shader: 'Shader', recipe: 'Recipe', program: 'Program' };
 const LANG: Readonly<Record<Code, string>> = { assembly: 'shell', shader: 'glsl', recipe: '', program: 'python' };
@@ -78,9 +80,11 @@ export interface NotebookProps {
   /** The packs a cell may need, offered at its top on the page. */
   packs?: ToolPacks | null;
   failed?: (error: Error) => void;
+  /** How a page is shown in a frame of no origin, for a simulation written in a text cell; without it one is shown as its code. */
+  show?: (html: string) => Promise<string>;
 }
 
-export function Notebook({ app, bench, light, lightHeard, onOpen, focus, onward, packs, failed }: NotebookProps) {
+export function Notebook({ app, bench, light, lightHeard, onOpen, focus, onward, packs, failed, show }: NotebookProps) {
   const works = useMemo(() => new Works(app, light), []);
   useHeard(bench.listen);
   useHeard(works.listen);
@@ -176,6 +180,8 @@ export function Notebook({ app, bench, light, lightHeard, onOpen, focus, onward,
       </button>
     </div>
   );
+  // What a text cell shows besides its words: the lesson's figures, its diagrams, tables and simulations (visualsview.tsx).
+  const visuals: Visuals | undefined = show ? { app, show, figures: (lesson ? tree.labOf(lesson)?.figures : undefined) ?? {} } : undefined;
   const Writing = ({ after }: { after: number }) => adding === after ? <Words text="" writing onWriting={() => setAdding(null)} onWrite={(body) => body.trim() && change((now) => putAfter(now, pieces, after, 'words', body))} /> : null;
   /** Where a piece of assembly stands at the step it is stepped to; null before anyone steps, and as it is written. */
   const stood = (at: number): Standing | null => {
@@ -269,7 +275,7 @@ export function Notebook({ app, bench, light, lightHeard, onOpen, focus, onward,
             onFocusOut={piece.kind === 'assembly' ? (event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && keys(null) : undefined}
           >
             {piece.kind === 'words' ? (
-              <Words text={piece.text} writing={editing === at} onWriting={(on) => setEditing(on ? at : null)} onWrite={(body) => (body.trim() ? write(piece, body) : change((now) => without(now, piece)))} />
+              <Words text={piece.text} visuals={visuals} writing={editing === at} onWriting={(on) => setEditing(on ? at : null)} onWrite={(body) => (body.trim() ? write(piece, body) : change((now) => without(now, piece)))} />
             ) : (
               <>
                 <CodeView
@@ -367,7 +373,7 @@ function usePlace(prints: Prints, at: number): (canvas: HTMLCanvasElement | null
 }
 
 /** Words, read until they are to be written: by Edit, or a double press on them. They are kept as they are left. */
-function Words({ text, writing, onWriting, onWrite }: { text: string; writing: boolean; onWriting: (on: boolean) => void; onWrite: (text: string) => void }) {
+function Words({ text, visuals, writing, onWriting, onWrite }: { text: string; visuals?: Visuals; writing: boolean; onWriting: (on: boolean) => void; onWrite: (text: string) => void }) {
   const draft = useRef<string | null>(null);
   const done = () => {
     const now = draft.current;
@@ -381,7 +387,7 @@ function Words({ text, writing, onWriting, onWrite }: { text: string; writing: b
         <button type="button" class="mg-control mg-button quiet nb-edit" onClick={() => onWriting(true)}>
           Edit
         </button>
-        <Prose source={text} look="article" />
+        <Prose look="article" {...(visuals ? visualProse(visuals, text) : { source: text })} />
       </div>
     );
   return (

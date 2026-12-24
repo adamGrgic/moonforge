@@ -725,6 +725,70 @@ def after_changes(n, changes):
 ## Look in the middle
 A list in order, and a number to find. Look in the **middle**. It is there, or it is to the left, or to the right. Half the list is gone with one look.
 
+Step it, and watch the part still in play halve with each look. Make the list longer: the looks grow by one each time it doubles.
+
+```sim
+// Binary search narrowing: the part of the list still in play shrinks by half with each look, low and high closing on the number.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'size', kind: 'number', default: 32, range: [4, 64, 1], says: 'How many numbers the list holds' },
+          { name: 'there', kind: 'flag', default: true, says: 'Whether the number looked for is in the list' },
+        ],
+        measures: [{ name: 'left' }, { name: 'looks' }],
+      },
+      init(params, seed) {
+        let random = seed;
+        const list = [];
+        let at = 0;
+        for (let n = 0; n < params.size; n += 1) {
+          const [gap, next] = drawn(random);
+          random = next;
+          at += 1 + Math.floor(gap * 4);
+          list.push(at);
+        }
+        const [pick] = drawn(random);
+        const place = Math.floor(pick * params.size);
+        const x = params.there ? list[place] : list[place] + 0.5;
+        return { list, x, low: 0, high: list.length, middle: null, looks: 0, found: null };
+      },
+      step(state) {
+        if (state.found !== null || state.low >= state.high) return state.middle === null ? state : { ...state, middle: null };
+        const middle = Math.floor((state.low + state.high) / 2);
+        const seen = state.list[middle];
+        const looks = state.looks + 1;
+        if (seen === state.x) return { ...state, middle, looks, found: middle };
+        return seen < state.x ? { ...state, middle, looks, low: middle + 1 } : { ...state, middle, looks, high: middle };
+      },
+      measures: (state) => ({ left: state.found !== null ? 1 : state.high - state.low, looks: state.looks }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const n = state.list.length;
+        const wide = (view.width - 24) / n;
+        const top = Math.max(...state.list);
+        const floor = view.height - 36;
+        state.list.forEach((value, at) => {
+          const inPlay = state.found === null ? at >= state.low && at < state.high : at === state.found;
+          c.fillStyle = at === state.found ? view.look.tints.green : at === state.middle ? view.look.accent : inPlay ? view.look.inks[0] : view.look.faint;
+          const tall = ((floor - 24) * value) / top;
+          c.fillRect(12 + at * wide + 1, floor - tall, Math.max(1, wide - 2), tall);
+        });
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        const said = state.found !== null ? `Found ${state.x} at ${state.found} in ${state.looks} looks.` : state.low >= state.high ? `${state.x} is not there: ${state.looks} looks.` : `Looking for ${state.x}: ${state.high - state.low} left, from ${state.low} up to ${state.high}.`;
+        c.fillText(said, 12, view.height - 12);
+      },
+      says: (state) => (state.found !== null ? `Found at ${state.found} after ${state.looks} looks.` : `${state.high - state.low} left after ${state.looks} looks.`),
+    },
+  },
+  { title: 'Halving the list', steps: 12, rate: 2, charts: ['left'] },
+);
+```
+
 Run the example. It counts the looks it takes to find the last thing by walking along, and by halving, from a thousand things to a billion.
 
 ```python example looks.py
