@@ -507,15 +507,15 @@ def measure(said, true):
     return p, r, 2 * p * r / (p + r) if p + r else 0
 ```
 
-## Where to draw the line
-Most models give a score, not a yes or no. Somebody chooses the **cut**: at or above it, the model says ill. A high cut finds few, and those it calls are mostly right. A low cut finds more, with more false alarms.
+## Where to draw the line, and what it costs
+Most models give a score, not a yes or no. Somebody chooses the **cut**: at or above it, the model says ill. Run it: precision and recall move as the cut moves, one up as the other comes down.
 
-So precision and recall are not fixed: they move as the cut moves, one up as the other comes down.
+So where should it go? F1 counts a miss and a false alarm as equally bad, and they seldom are. A missed illness may cost ten times what a second test does. Put a price on each, and choose the cut whose mistakes cost least.
 
-> **Then.** Write `best_cut(scores, true)`: of the scores themselves, used as cuts, the one whose F1 is highest.
+> **Then.** Write `cheapest(scores, true, miss, alarm)`: of the scores, used as cuts, the one whose misses times `miss` and false alarms times `alarm` add up to the least. Does it move when the prices swap?
 
 ```python start cut.py on
-def best_cut(scores, true):
+def cheapest(scores, true, miss, alarm):
     return scores[0]
 
 
@@ -525,15 +525,18 @@ for cut in SCORES:
     p, r, f = measure([int(s >= cut) for s in SCORES], ILL)
     print('@line cuts/precision', cut, p)
     print('@line cuts/recall', cut, r)
-print('the best cut:', best_cut(SCORES, ILL))
+print('a miss costs 10:  ', cheapest(SCORES, ILL, 10, 1))
+print('an alarm costs 10:', cheapest(SCORES, ILL, 1, 10))
 ```
 ```python tests
 S, I = [0.95, 0.9, 0.8, 0.7, 0.6, 0.55, 0.4, 0.3, 0.2, 0.1], [1, 1, 0, 1, 1, 0, 0, 1, 0, 0]
-check('the best F1 here', lambda: best_cut(S, I), 0.6)
-check('another four', lambda: best_cut([0.9, 0.5, 0.4, 0.1], [0, 1, 1, 0]), 0.4)
+check('where a miss is dear', lambda: cheapest(S, I, 10, 1), 0.3)
+check('where an alarm is dear', lambda: cheapest(S, I, 1, 10), 0.9)
+check('where both cost the same', lambda: cheapest(S, I, 1, 1), 0.6)
+check('another four', lambda: cheapest([0.9, 0.5, 0.4, 0.1], [0, 1, 1, 0], 1, 1), 0.4)
 ```
 ```done
-At 0.6 four of five calls are right and four of five who are ill are found. The scores were the same throughout: only the cut moved.
+The same model and the same scores, and three cuts. Where both cost the same, the cheapest cut is also the one F1 likes best. Choosing the cut is a question of what the mistakes cost, and that is for the people who pay for them.
 ```
 ```python answer
 def measure(said, true):
@@ -543,37 +546,6 @@ def measure(said, true):
     return p, r, 2 * p * r / (p + r) if p + r else 0
 
 
-def best_cut(scores, true):
-    return max(scores, key=lambda cut: measure([int(s >= cut) for s in scores], true)[2])
-```
-
-## What a mistake costs
-F1 counts a miss and a false alarm as equally bad, and they seldom are. A missed illness may cost ten times what a second test does. A spam filter that loses a good mail costs more than one that lets spam through.
-
-So put a price on each, and choose the cut whose mistakes cost least.
-
-> **Then.** Write `cheapest(scores, true, miss, alarm)`: the cut, of the scores, whose misses times `miss` and false alarms times `alarm` add up to the least. Does it move when the prices swap?
-
-```python start cost.py
-def cheapest(scores, true, miss, alarm):
-    return scores[0]
-
-
-SCORES = [0.95, 0.9, 0.8, 0.7, 0.6, 0.55, 0.4, 0.3, 0.2, 0.1]
-ILL = [1, 1, 0, 1, 1, 0, 0, 1, 0, 0]
-print('a miss costs 10:  ', cheapest(SCORES, ILL, 10, 1))
-print('an alarm costs 10:', cheapest(SCORES, ILL, 1, 10))
-```
-```python tests
-S, I = [0.95, 0.9, 0.8, 0.7, 0.6, 0.55, 0.4, 0.3, 0.2, 0.1], [1, 1, 0, 1, 1, 0, 0, 1, 0, 0]
-check('where a miss is dear', lambda: cheapest(S, I, 10, 1), 0.3)
-check('where an alarm is dear', lambda: cheapest(S, I, 1, 10), 0.9)
-check('where both cost the same', lambda: cheapest(S, I, 1, 1), 0.6)
-```
-```done
-The same model and the same scores, and three cuts. Choosing the cut is a question of what the mistakes cost, and that is for the people who pay for them.
-```
-```python answer
 def cheapest(scores, true, miss, alarm):
     def cost(cut):
         said = [int(s >= cut) for s in scores]
@@ -748,4 +720,79 @@ def chance(word, kind):
 def telling(n):
     words = sorted({word for one in counts.values() for word in one})
     return sorted(words, key=lambda word: (-chance(word, 'spam') / chance(word, 'good'), word))[:n]
+```
+
+## The same word, again and again
+A spammer has read this lesson. To a mail of `free prize money` he adds `lunch`, five times. Each `lunch` counts once more for good mail, as if every one were fresh news, and the mail slips through.
+
+That is the naive part at its worst: the copies of a word are taken to be apart, and they are not. One mend is to count each word of a mail once, however often it comes.
+
+> **Further.** Write `once(text)`, which judges as `judge` does, but from each word of the mail counted once. Does it catch the spammer? And what becomes of `free free free meeting`?
+
+```python start once.py
+import math
+from collections import Counter
+
+MAILS = [('win money now', 'spam'), ('win a free prize', 'spam'), ('free money', 'spam'),
+         ('lunch at noon', 'good'), ('see you at lunch', 'good'),
+         ('the report is free to read', 'good'), ('can we move the meeting', 'good')]
+counts = {'spam': Counter(), 'good': Counter()}
+for text, kind in MAILS:
+    counts[kind].update(text.split())
+ALL = len({word for one in counts.values() for word in one})
+
+
+def score(words, kind):
+    own = sum(k == kind for _, k in MAILS) / len(MAILS)
+    total = sum(counts[kind].values())
+    return math.log(own) + sum(math.log((counts[kind][word] + 1) / (total + ALL)) for word in words)
+
+
+def judge(text):
+    return max(counts, key=lambda kind: score(text.split(), kind))
+
+
+def once(text):
+    return judge(text)
+
+
+ASKED = ['free prize money ' + 'lunch ' * 5, 'free free free meeting', 'win money now']
+for text in ASKED:
+    print(text, '->', judge(text), '  counted once:', once(text))
+```
+```python tests
+check('the spammer is caught', lambda: once('free prize money lunch lunch lunch lunch lunch'), 'spam')
+check('three frees are one free', lambda: once('free free free meeting'), 'good')
+check('a word said three times still counts once', lambda: once('win win win lunch'), 'spam')
+check('a mail with no word twice is judged as before', lambda: [once(t) for t in ('win money now', 'lunch at noon')], ['spam', 'good'])
+check('and judge is as it was', lambda: judge('free prize money lunch lunch lunch lunch lunch'), 'good')
+```
+```done
+Five lunches outvoted three words of spam, and three frees outvoted a meeting. Counted once, each word has one say. Filters that came later also asked which words come together, which a naive model never does.
+```
+```python answer
+import math
+from collections import Counter
+
+MAILS = [('win money now', 'spam'), ('win a free prize', 'spam'), ('free money', 'spam'),
+         ('lunch at noon', 'good'), ('see you at lunch', 'good'),
+         ('the report is free to read', 'good'), ('can we move the meeting', 'good')]
+counts = {'spam': Counter(), 'good': Counter()}
+for text, kind in MAILS:
+    counts[kind].update(text.split())
+ALL = len({word for one in counts.values() for word in one})
+
+
+def score(words, kind):
+    own = sum(k == kind for _, k in MAILS) / len(MAILS)
+    total = sum(counts[kind].values())
+    return math.log(own) + sum(math.log((counts[kind][word] + 1) / (total + ALL)) for word in words)
+
+
+def judge(text):
+    return max(counts, key=lambda kind: score(text.split(), kind))
+
+
+def once(text):
+    return max(counts, key=lambda kind: score(set(text.split()), kind))
 ```

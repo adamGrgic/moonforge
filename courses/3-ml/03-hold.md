@@ -607,6 +607,87 @@ def learn_sizes(strength):
     return w
 ```
 
+## How strong a pull?
+Too weak a pull, and the useless weights stay. Too strong, and the one weight that matters is pulled down with them. The best strength lies between, and only rows the model did not learn from can say where.
+
+Not the fresh rows, though: those are the test, looked at once, at the end. So keep a third set apart, `checking`, to choose with.
+
+> **Further.** Write `choose(strengths)`: the strength whose model, made by `learn_sizes`, has the least loss on `checking`. Does the loss on the rows it learned from say the same?
+
+```python start strength.py on
+checking = make(40)
+STRENGTHS = [0, 0.1, 0.3, 1, 2, 3, 5]
+
+
+def choose(strengths):
+    return strengths[0]
+
+
+for s in STRENGTHS:
+    w = learn_sizes(s)
+    print('@line loss/checking', s, loss(w, checking))
+    print('@line loss/seen', s, loss(w, seen))
+print('chosen:', choose(STRENGTHS))
+```
+```python tests
+check('the strength the checking rows choose', lambda: choose(STRENGTHS), 0.3)
+check('among strong ones, the weakest', lambda: choose([1, 2, 3]), 1)
+check('in any order', lambda: choose([5, 0, 1, 0.3, 0.1]), 0.3)
+```
+```done
+The rows it learned from always want less pull, and would have chosen none. The checking rows chose 0.3, and the test says the same. A number chosen on held-back rows is called a hyperparameter, and every model has a few.
+```
+```python answer
+import random
+
+random.seed(3)
+N = 20
+def make(n):
+    rows = [[random.gauss(0, 1) for _ in range(N)] for _ in range(n)]
+    return [(r, 3 * r[0] + random.gauss(0, 0.5)) for r in rows]
+
+
+seen, fresh = make(15), make(300)
+
+
+def learn(strength):
+    w = [0.0] * N
+    for _ in range(600):
+        errors = [sum(a * b for a, b in zip(w, r)) - y for r, y in seen]
+        for i in range(N):
+            slope = 2 * sum(e * r[i] for e, (r, _) in zip(errors, seen)) / len(seen)
+            slope += 2 * strength * w[i]
+            w[i] -= 0.05 * slope
+    return w
+
+
+def loss(w, rows):
+    return sum((sum(a * b for a, b in zip(w, r)) - y) ** 2 for r, y in rows) / len(rows)
+
+
+def sign(v):
+    return (v > 0) - (v < 0)
+
+
+def learn_sizes(strength):
+    w = [0.0] * N
+    for _ in range(600):
+        errors = [sum(a * b for a, b in zip(w, r)) - y for r, y in seen]
+        for i in range(N):
+            slope = 2 * sum(e * r[i] for e, (r, _) in zip(errors, seen)) / len(seen)
+            slope += strength * sign(w[i])
+            w[i] -= 0.05 * slope
+    return w
+
+
+checking = make(40)
+STRENGTHS = [0, 0.1, 0.3, 1, 2, 3, 5]
+
+
+def choose(strengths):
+    return min(strengths, key=lambda s: loss(learn_sizes(s), checking))
+```
+
 # Everyone is tested once
 ## Taking turns
 With only 30 examples, putting 6 aside hurts, and those 6 may be odd ones. So take turns. Cut the rows into 5 parts. Learn from four and test on the fifth, five times over, and take the mean.
