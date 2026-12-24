@@ -743,6 +743,27 @@ Often only the smallest matters: the next job, the nearest place. A **heap** kee
 
 It is a tree that needs no links, since it lies in a list. The children of place `i` are at `2i + 1` and `2i + 2`, its parent at `(i - 1) // 2`.
 
+Run the example: it draws a heap of ten as the tree it stands for, and says the children of each place.
+
+```python example layout.py
+heap = [1, 3, 2, 7, 5, 8, 9, 10, 12, 6]
+
+level, at = 0, 0
+while at < len(heap):
+    width = 2 ** level
+    print('   ' * (3 - level), *heap[at:at + width])
+    at, level = at + width, level + 1
+
+for i in range(len(heap)):
+    children = [heap[c] for c in (2 * i + 1, 2 * i + 2) if c < len(heap)]
+    print(f'place {i} holds {heap[i]}, and its children hold {children}')
+```
+
+Every parent is smaller than its children, and nothing more is promised: 6, at the bottom, is smaller than 7 and 8 a level above it.
+
+<!-- cell -->
+
+## Up, and down
 - **Put**: at the end, then up while it is smaller than its parent.
 - **Take**: the first. The last one comes in its place, then sinks while a child is smaller.
 
@@ -1294,3 +1315,13 @@ def shared(words):
         trie = trie[letter]
     return out
 ```
+
+## What this part gave you
+- A tree is answered by asking its sides, and adding what this node brings.
+- It is walked before, between, after, or level by level; with recursion, or a pile of your own.
+- A search tree finds in its height, and is kept low on purpose.
+- A heap keeps the smallest on top, in a list with no links, and is made from a list in O(n).
+- A heap of k keeps the best k of anything, in room for k.
+- A trie shares beginnings, and a count at each node answers at once.
+
+`heapq` and `bisect` are in Python. Balanced search trees are not, and are seldom missed.

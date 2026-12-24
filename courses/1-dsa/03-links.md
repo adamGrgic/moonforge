@@ -92,11 +92,7 @@ def chain(*values):
 
 
 def to_list(node):
-    all = []
-    while node:
-        all.append(node.value)
-        node = node.next
-    return all
+    return [node.value] + to_list(node.next) if node else []
 
 
 def without(first, value):
@@ -143,11 +139,7 @@ def chain(*values):
 
 
 def to_list(node):
-    all = []
-    while node:
-        all.append(node.value)
-        node = node.next
-    return all
+    return [node.value] + to_list(node.next) if node else []
 
 
 def without(first, value):
@@ -1227,3 +1219,12 @@ class Last:
         oldest = (self.next - self.held) % k
         return [self.places[(oldest + i) % k] for i in range(self.held)]
 ```
+
+## What this part gave you
+- A chain changes in the middle in O(1), and is walked one link at a time.
+- A stand-in node in front takes away the special case of the first.
+- Two walkers at two speeds find rings, middles and entrances, with no room.
+- A stack matches what closes with what was opened last, and holds what is still waiting.
+- A ring of fixed room is a queue that never moves anything.
+
+Python's `list` is a stack and `collections.deque` a queue at both ends. Now you know what they do inside.

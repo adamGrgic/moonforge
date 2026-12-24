@@ -8,6 +8,16 @@ A number is a row of bits, and a processor works on all of them at once. A few t
 - `x & (x - 1)` takes away the **lowest 1**. So counting the ones takes as many steps as there are ones.
 - `x ^ y` is 1 where they differ, and `x ^ x` is 0.
 
+Run the example, and read each trick in binary.
+
+```python example see.py
+for x in [12, 13, 40]:
+    print(f'{x:>3} is {x:08b}: x & 1 is {x & 1}, and x & (x - 1) is {x & (x - 1):08b}')
+print(f'12 ^ 10 is {12 ^ 10:04b}, from {12:04b} and {10:04b}')
+print(f'and 13 ^ 13 is {13 ^ 13}')
+```
+
+## One that stands alone
 The last solves a riddle. In a list every number stands twice, but for one. Which? Put `^` between all of them: the pairs cancel out, in any order.
 
 > **Try it.** Write `ones(x)` and `alone(a)`, without turning anything into text.
@@ -934,3 +944,13 @@ int main(void) {
   printf("and a piece holds %zu floats\n", 64 / sizeof(float));
 }
 ```
+
+## What the course gave you
+Every part asked two things of what it built: how many steps, and how much room. This last one added a third: how the machine reads its memory.
+
+- Bits do in one step what loops do in many.
+- Rolled hashes and counted trees make sliding and changing cheap.
+- A small chance of being wrong can buy a great deal of room.
+- Memory read in order beats the same work in any other order.
+
+The Challenges after this part ask you to put all of it together, without being told which piece to use.

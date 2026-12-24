@@ -127,6 +127,30 @@ Drop a stone in water. The ring reaches everything one step away, then everythin
 
 That is **breadth-first search**: a queue of places that were reached and not looked at yet. Each place is noted as it is put in, so none is put in twice.
 
+Run the example on six friends, and read the rings: who is one step from Ann, who is two.
+
+```python example rings.py
+from collections import deque
+
+FRIENDS = {'ann': ['bo', 'cy'], 'bo': ['ann', 'di'], 'cy': ['ann', 'di', 'ed'],
+           'di': ['bo', 'cy', 'fay'], 'ed': ['cy'], 'fay': ['di']}
+
+steps = {'ann': 0}
+waiting = deque(['ann'])
+while waiting:
+    one = waiting.popleft()
+    for friend in FRIENDS[one]:
+        if friend not in steps:
+            steps[friend] = steps[one] + 1
+            waiting.append(friend)
+
+for ring in range(max(steps.values()) + 1):
+    print(ring, 'steps from ann:', [one for one in steps if steps[one] == ring])
+```
+
+## Now on a map
+A maze is a graph too. Each free place is linked to the free places above, below and beside it, and walls are linked to nothing.
+
 - Play the grid: the numbers are how far each place is. Walls are -1.
 
 > **Try it.** Write `far(maze, start)`: how many steps to every place, in a dictionary. Walls are `#`.
@@ -1008,3 +1032,13 @@ class Groups:
             one, count = self.up[one], count + 1
         return count
 ```
+
+## What this part gave you
+- Keep a graph as lists of neighbours, a table, or a set of links, by the question it is asked.
+- Wide, with a queue: the fewest steps. Deep, with a pile: what belongs together.
+- Often the graph is not drawn: words, maps and tasks are graphs too.
+- Count what each task waits for, and an order falls out, or a ring shows.
+- With lengths, the nearest first: Dijkstra, whom lengths below zero fool.
+- Union-find joins groups in almost no time, and builds the cheapest network.
+
+These six are most of what programs on graphs do.

@@ -7,6 +7,22 @@ A problem is often made of a **smaller one of the same kind**. Then a function m
 1. a case so small that the answer is plain,
 2. each call is for something smaller.
 
+Run the example. Each call of `total` says what it was given and what it gives back, indented by how deep it is.
+
+```python example calls.py
+def total(numbers, deep=0):
+    print('  ' * deep + f'total({numbers})')
+    if not numbers:
+        return 0
+    answer = numbers[0] + total(numbers[1:], deep + 1)
+    print('  ' * deep + f'gives back {answer}')
+    return answer
+
+
+total([3, 1, 4])
+```
+
+## The Towers of Hanoi
 In the Towers of Hanoi a pile of n discs goes from one pin to another, one disc at a time, never a larger on a smaller. It sounds hard. But: move n - 1 out of the way, move the largest, move the n - 1 on top of it.
 
 > **Try it.** Write it. `moves` gets a pair for every move. How many are there for 10 discs?
@@ -760,3 +776,12 @@ def most_value(goods, room):
         room -= take
     return total
 ```
+
+## What this part gave you
+- Recursion: a case small enough to be plain, and every call on something smaller.
+- Choose, go on, take back: in or out, every order, every board.
+- Stop early where a branch cannot work. That, more than the machine, decides the speed.
+- Recursion that halves, as in powers, is quick. Recursion that doubles is not.
+- Greedy is quick, and needs a reason. One example is enough to show it wrong.
+
+The next part takes the trees of choices you walked here, and notices that most of their branches are the same.

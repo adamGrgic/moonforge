@@ -528,6 +528,22 @@ By comparing two at a time, nothing sorts faster than O(n log n). That is proved
 
 If the numbers are small, such as ages, count how often each is there. Then write them out: so many zeros, so many ones. That is O(n).
 
+Run the example: the ages of a class, sorted by counting.
+
+```python example counting.py
+ages = [7, 9, 7, 8, 10, 9, 7, 8, 9, 7]
+count = [0] * 11
+for age in ages:
+    count[age] += 1
+print('@bars counts', count)
+
+out = []
+for age, many in enumerate(count):
+    out += [age] * many
+print(out)
+```
+
+## Digit by digit
 Large numbers are sorted digit by digit: by the last, then the one before, up to the first. Each round must leave equal digits in the order they had. It is a **radix sort**, and it is how graphics cards sort.
 
 > **Try it.** Write `by_digit(a, place)`: the numbers in order of one digit (`n // place % 10`), those with equal digits as they were.
@@ -982,3 +998,13 @@ def both(a, b):
             j += 1
     return out
 ```
+
+## What this part gave you
+- Insertion sort is quick on what is nearly sorted, and stable.
+- Merge sort is n log n always, and its merge counts what is out of order.
+- Quicksort is quickest on real machines, with a random pivot and a split three ways.
+- Without comparing, counts and digits sort in O(n).
+- Selection finds one place without sorting the rest.
+- Once sorted, meetings join, and free time falls out of one walk.
+
+Python's `sorted` is merge sort and insertion sort together, stable, and very good. Write your own to learn, or for an order it cannot see.

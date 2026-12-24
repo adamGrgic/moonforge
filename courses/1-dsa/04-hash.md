@@ -84,25 +84,28 @@ PLACES = 17
 ## Make two words meet
 Even a good hash has words that meet. If somebody can find them, they can send a server thousands of keys that all land in one place. Every look then walks a long list.
 
-Find one yourself. `stir` is the one with 31 you wrote. Look at `'hi'`: 104 × 31 + 105.
+Find one yourself, for the `stir` with 31 you wrote. For two letters it is the first times 31, and the second added: `'hi'` is 104 × 31 + 105.
 
 - Make the first letter one larger. How much smaller must the second be?
 
 > **Then.** Write in `FRIEND` another word of two letters with the same number as `'hi'`.
 
 ```python start collide.py
+def two(word):
+    """What stir gives for a word of two letters."""
+    return ord(word[0]) * 31 + ord(word[1])
+
+
+FRIEND = 'hi'
+
+print(two('hi'), two(FRIEND))
+```
+```python tests
 def stir(word):
     number = 0
     for letter in word:
         number = number * 31 + ord(letter)
     return number
-
-
-FRIEND = 'hi'
-
-print(stir('hi'), stir(FRIEND))
-```
-```python tests
 check('two letters', lambda: len(FRIEND) == 2 and FRIEND.isalpha(), True)
 check('not hi itself', lambda: FRIEND != 'hi', True)
 check('the same number', lambda: stir(FRIEND), stir('hi'))
@@ -111,11 +114,8 @@ check('the same number', lambda: stir(FRIEND), stir('hi'))
 `iJ`. That is why Python stirs every word with a secret number of its own, chosen anew each time it starts: nobody outside can know which words meet.
 ```
 ```python answer
-def stir(word):
-    number = 0
-    for letter in word:
-        number = number * 31 + ord(letter)
-    return number
+def two(word):
+    return ord(word[0]) * 31 + ord(word[1])
 
 
 FRIEND = 'iJ'
@@ -1058,3 +1058,13 @@ class Cache:
             node = node.after
         return out
 ```
+
+## What this part gave you
+- A hash turns a key into a place. How many places matters as much as the stirring.
+- When two want one place: a small list in each, or a walk on to the next, with gravestones.
+- A table grows by doubling, and every key is put in again.
+- Look it up instead of looking for it: partners, counts, runs.
+- Much of the work is finding the key: what stays the same for what belongs together.
+- A dictionary and a chain together make a cache.
+
+`dict` and `set` are this part, made well. Ask of each loop whether one of them would take it away.

@@ -86,38 +86,34 @@ def remove(a, at):
 ```
 
 ## On paper first
-Here is `insert` written out once more, so you can follow it. Take `a = [5, 3, 8, 6]` and `insert(a, 1, 9)`.
+Follow your own `insert` by hand, as the machine would. Take `a = [5, 3, 8, 6]` and `insert(a, 1, 9)`.
 
 Without running it, write down the list as it is after **every line that changes it**: after the `append`, after each move, and after the 9 is put in.
 
 - The `append` adds a 0 at the end.
 - How many moves are there? Which places do they write?
 
-> **Then.** Write the lists in `STATES`, the first one done for you. Then run it, and see whether you were right.
+> **Then.** Write the lists in `STATES`, the first one done for you. Check my answer says whether you were right.
 
 ```python start states.py
-def insert(a, at, x, seen):
-    a.append(0)
-    seen.append(list(a))
-    for i in range(len(a) - 1, at, -1):
-        a[i] = a[i - 1]
-        seen.append(list(a))
-    a[at] = x
-    seen.append(list(a))
-
-
 STATES = [
     [5, 3, 8, 6, 0],
 ]
 
-seen = []
-insert([5, 3, 8, 6], 1, 9, seen)
-print('you wrote', len(STATES), 'lists, and it went through', len(seen))
+print('you wrote', len(STATES), 'lists:')
+for one in STATES:
+    print(one)
 ```
 ```python tests
 def went():
-    seen = []
-    insert([5, 3, 8, 6], 1, 9, seen)
+    a, seen = [5, 3, 8, 6], []
+    a.append(0)
+    seen.append(list(a))
+    for i in range(len(a) - 1, 1, -1):
+        a[i] = a[i - 1]
+        seen.append(list(a))
+    a[1] = 9
+    seen.append(list(a))
     return seen
 check('as many lists as it went through', lambda: len(STATES), len(went()))
 check('each one as it was', lambda: STATES, went())
@@ -126,16 +122,6 @@ check('each one as it was', lambda: STATES, went())
 Three moves for a list of four, at place 1. Each move copies one place into the next, so for a moment one number is there twice.
 ```
 ```python answer
-def insert(a, at, x, seen):
-    a.append(0)
-    seen.append(list(a))
-    for i in range(len(a) - 1, at, -1):
-        a[i] = a[i - 1]
-        seen.append(list(a))
-    a[at] = x
-    seen.append(list(a))
-
-
 STATES = [
     [5, 3, 8, 6, 0],
     [5, 3, 8, 6, 6],
@@ -733,6 +719,26 @@ def after_changes(n, changes):
 # Binary search
 A list in order, and a number to find. Look in the **middle**. It is there, or it is to the left, or to the right. Half the list is gone with one look.
 
+Run the example. It counts the looks it takes to find the last thing by walking along, and by halving, from a thousand things to a billion.
+
+```python example looks.py
+def walking(n):
+    return n
+
+
+def halving(n):
+    looks = 0
+    while n > 0:
+        n //= 2
+        looks += 1
+    return looks
+
+
+for n in [1_000, 1_000_000, 1_000_000_000]:
+    print(f'{n:>13,} things: walking {walking(n):>13,} looks, halving {halving(n)}')
+```
+
+## Decide what the fingers mean
 It is twenty lines of thought and famous for its mistakes. Most are about the edges. So decide what your two fingers mean, and keep it true all the way:
 
 **The answer, if there is one, is from `low` up to `high`, without `high`.**
@@ -1027,3 +1033,12 @@ def root(n):
             low = middle + 1
     return low - 1
 ```
+
+## What this part gave you
+- A list is cheap to change at its end, and dear at its front.
+- Two fingers: in from both ends of a sorted list, or both the same way, one reading and one writing.
+- A window: slide it with one in and one out, or let it breathe when its length is free.
+- Work done ahead: prefix sums, in one direction or two, and differences for many changes.
+- Halving: on a sorted list, to an edge of it, and on any question whose answers turn once from no to yes.
+
+When a problem about a list looks like n², ask which of these five it is.

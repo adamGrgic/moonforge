@@ -273,6 +273,24 @@ def ways(coins, amount):
 # Take it or leave it
 A bag holds 10 kilos. Each thing has a weight and a worth. What is the most you can carry?
 
+Trying every bag works, for four things. Run the example, and see what forty would take.
+
+```python example every_bag.py
+from itertools import combinations
+
+THINGS = [(5, 10), (4, 40), (6, 30), (3, 50)]
+
+best, tried = 0, 0
+for n in range(len(THINGS) + 1):
+    for some in combinations(THINGS, n):
+        tried += 1
+        if sum(weight for weight, _ in some) <= 10:
+            best = max(best, sum(worth for _, worth in some))
+print('tried', tried, 'bags, and the best is worth', best)
+print('for 40 things there would be', 2 ** 40, 'bags')
+```
+
+## One thing at a time
 For each thing: **leave it**, and the best is as it was. Or **take it**, and the best is its worth, plus the best for the room that is left, without it.
 
 The table has a row for each thing and a column for each kilo. Each place needs only the row above.
@@ -709,3 +727,12 @@ def run_up(a):
         at = came[at]
     return out[::-1]
 ```
+
+## What this part gave you
+- Three questions: what is a smaller case, what was the last choice, and in which order is it filled in?
+- Remember what is worked out, or fill it in from the bottom up.
+- Keep the choice beside the best, and walk back to see it.
+- One row is often enough, if the loop goes the right way.
+- One shape of table answers many questions, each with its own rule.
+
+When trying everything is too slow, and the same smaller questions keep coming back, it is this.

@@ -915,3 +915,12 @@ class Stack:
             self.moved += self.held
             self.room //= 2
 ```
+
+## What this part gave you
+- Count steps, not seconds, and ask how the count grows when n doubles.
+- Read a loop by how often its inside runs in all. A loop that halves costs about twice its first round.
+- Look inside each line: `in` on a list, `pop(0)`, `insert(0, …)`, `max` and slices are loops.
+- Room is a cost too, and it can be measured. Two fingers often save it.
+- A dear step now and then is cheap on the whole, when room doubles as it fills and shrinks only late.
+
+Every part after this asks two questions of what it builds: how many steps, and how much room.
