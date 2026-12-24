@@ -272,6 +272,10 @@ pub fn stands_for(offers: Option<&Value>, reported: Option<&str>) -> Option<Stri
     let (name, version) = (named[0].to_lowercase(), format!("{} {}", named[0], named[1]));
     models
         .iter()
-        .find(|one| text(one, "label").to_lowercase() == name || text(one, "note").contains(&version))
+        .find(|one| {
+            text(one, "label").to_lowercase() == name
+                || text(one, "id").to_lowercase() == name
+                || text(one, "note").contains(&version)
+        })
         .map(|one| text(one, "id"))
 }

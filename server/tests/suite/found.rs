@@ -219,4 +219,11 @@ fn an_unchosen_slot_is_given_the_model_its_default_stands_for_by_its_own_id_from
     let quiet = json!({ "models": [{ "id": "default", "note": "The usual one" }, { "id": "deep", "label": "Deep" }] });
     assert_eq!(stands_for(Some(&quiet), None), None, "a note that names none: nothing is chosen till it reports");
     assert_eq!(stands_for(None, None), None);
+    // Its entries named otherwise than the note says: found by its id, which is the family's name.
+    let by_id = json!({ "models": [
+        { "id": "default", "label": "Default (recommended)", "note": "Use the usual model (currently Deep 5.5) · Best for most work" },
+        { "id": "deep", "label": "Deep (more room)", "note": "For the hardest work" },
+        { "id": "swift", "label": "Swift", "note": "Quick" },
+    ] });
+    assert_eq!(stands_for(Some(&by_id), None).as_deref(), Some("deep"), "by its id");
 }
