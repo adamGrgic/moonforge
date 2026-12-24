@@ -215,6 +215,124 @@ function spell(piece) {
 }
 ```
 
+## Spell it out first
+Chat models count letters better when they first write the word out, letter by letter, with spaces between. Why that helps can be seen here.
+
+This tokenizer never joins a pair that holds a space. So in `s t r a w`, no letter can be joined to another: each one is a piece of its own, a single byte. Then even the count that only looks at pieces, as the start of this lesson did, comes out right.
+
+> **Then.** Write `spelledOut(word)`, the letters of a word with a space between each two, and see `countSpelled`, which looks only at pieces, come out right.
+
+```js start spelled.js on
+// The letters of a word with a space between each two: 'cat' becomes 'c a t'.
+// Array.from(word) is its letters, and list.join(' ') puts a space between them.
+function spelledOut(word) {
+  return word;
+}
+
+// How often a letter is in a word, looking only at the pieces of the word spelled out.
+function countSpelled(word, letter) {
+  let count = 0;
+  for (const piece of encode(spelledOut(word))) {
+    if (piece === letter.charCodeAt(0)) count += 1;
+  }
+  return count;
+}
+
+for (const word of ['strawberry', 'blueberry', 'raspberry']) {
+  const row = encode(spelledOut(word));
+  console.log(spelledOut(word), ' is', row.length, 'pieces');
+  console.log('   and r is counted', countSpelled(word, 'r'), 'times');
+}
+```
+```js tests
+{
+  check('cat', () => spelledOut('cat'), 'c a t');
+  check('one letter', () => spelledOut('a'), 'a');
+  check('every letter a piece of its own', () => encode(spelledOut('strawberry')).length, 19);
+  check('three r in strawberry, by the pieces alone', () => countSpelled('strawberry', 'r'), 3);
+  check('two in blueberry', () => countSpelled('blueberry', 'r'), 2);
+  check('two b in blackberry', () => countSpelled('blackberry', 'b'), 2);
+}
+```
+```done
+Spelled out, no join can reach from one letter to the next, and the pieces are the letters. The model counts better because the word it counts has been cut otherwise.
+```
+```js answer
+const SPACE = 32;
+const TRAINING = [
+  'a strawberry is a red berry.',
+  'a blueberry is a blue berry.',
+  'a blackberry is a black berry.',
+  'straw is dry.',
+].join(' ');
+const JOINS = learn(TRAINING, 16);
+
+function spelledOut(word) {
+  return Array.from(word).join(' ');
+}
+
+function countSpelled(word, letter) {
+  let count = 0;
+  for (const piece of encode(spelledOut(word))) {
+    if (piece === letter.charCodeAt(0)) count += 1;
+  }
+  return count;
+}
+
+function bytesOf(text) {
+  return Array.from(new TextEncoder().encode(text));
+}
+
+function countPairs(row) {
+  const counts = {};
+  for (let i = 0; i + 1 < row.length; i++) {
+    if (row[i] === SPACE || row[i + 1] === SPACE) continue;
+    const pair = row[i] + ',' + row[i + 1];
+    counts[pair] = (counts[pair] || 0) + 1;
+  }
+  return counts;
+}
+
+function commonest(counts) {
+  let best = null;
+  for (const pair in counts) {
+    if (best === null || counts[pair] > counts[best]) best = pair;
+  }
+  return best === null ? null : best.split(',').map(Number);
+}
+
+function join(row, a, b, id) {
+  const out = [];
+  let i = 0;
+  while (i < row.length) {
+    const found = row[i] === a && row[i + 1] === b;
+    out.push(found ? id : row[i]);
+    i += found ? 2 : 1;
+  }
+  return out;
+}
+
+function learn(text, howMany) {
+  let row = bytesOf(text);
+  const joins = [];
+  for (let n = 0; n < howMany; n++) {
+    const pair = commonest(countPairs(row));
+    if (pair === null) break;
+    row = join(row, pair[0], pair[1], 256 + n);
+    joins.push(pair);
+  }
+  return joins;
+}
+
+function encode(text) {
+  let row = bytesOf(text);
+  JOINS.forEach(([a, b], k) => {
+    row = join(row, a, b, 256 + k);
+  });
+  return row;
+}
+```
+
 # A number in pieces
 To a tokenizer a number is text, and digits are joined as letters are: those that often came together. In the training text `2000` came again and again, so it is one piece. `2001` never came, and is cut into `200` and `1`.
 
@@ -416,6 +534,239 @@ function spell(piece) {
 }
 ```
 
+## Digits stay apart
+One way out is a rule, as the space has one: never join a pair that holds a digit. The digits are the bytes from 48, which is `0`, to 57, which is `9`.
+
+Then every number is cut into single digits, the same way each time, and the joins go to the words instead.
+
+> **Then.** Write `countNoDigits(row)`: as `countPairs`, and it leaves out a pair that holds a digit too. Then the tokenizer is learned with it.
+
+```js start digits.js on
+// As countPairs, and a pair that holds a digit is left out too.
+function countNoDigits(row) {
+  return countPairs(row);
+}
+
+// learn, with the way of counting pairs given.
+function learnWith(text, howMany, counted) {
+  let row = bytesOf(text);
+  const joins = [];
+  for (let n = 0; n < howMany; n++) {
+    const pair = commonest(counted(row));
+    if (pair === null) break;
+    row = join(row, pair[0], pair[1], 256 + n);
+    joins.push(pair);
+  }
+  return joins;
+}
+
+const APART = learnWith(TRAINING, 12, countNoDigits);
+const piecesOf = (text, joins) => {
+  let row = bytesOf(text);
+  joins.forEach(([a, b], k) => {
+    row = join(row, a, b, 256 + k);
+  });
+  return row.length;
+};
+for (let year = 1995; year <= 2025; year++) {
+  console.log('@line pieces-in-each-year/joined', year, cuts(String(year)).length);
+  console.log('@line pieces-in-each-year/digits-apart', year, piecesOf(String(year), APART));
+}
+```
+```js tests
+{
+  check('a pair of letters is counted', () => countNoDigits([97, 98]), { '97,98': 1 });
+  check('a pair of digits is not', () => countNoDigits([50, 48, 48]), {});
+  check('nor a letter by a digit', () => countNoDigits([97, 57, 98]), {});
+  check('0 and 9 are digits', () => countNoDigits([48, 97, 57]), {});
+  check('a pair with a space is still left out', () => countNoDigits([97, 32, 98]), {});
+  check('signs are no digits', () => countNoDigits([47, 47, 58, 58]), { '47,47': 1, '47,58': 1, '58,58': 1 });
+  check('every year is four pieces', () => [1999, 2000, 2001, 2024].map((one) => piecesOf(String(one), learnWith(TRAINING, 12, countNoDigits))), [4, 4, 4, 4]);
+}
+```
+```done
+Every year is four pieces now, and the line is flat. A model then sees the ones, tens and hundreds in the same places every time.
+```
+```js answer
+const SPACE = 32;
+const TRAINING = [
+  'in 2000 the town had 2000 homes.',
+  'by 2010 it had 12000 people.',
+  'in 2020 a home cost 200000.',
+  'in 2024 it cost 2000 more.',
+].join(' ');
+
+function bytesOf(text) {
+  return Array.from(new TextEncoder().encode(text));
+}
+
+function countPairs(row) {
+  const counts = {};
+  for (let i = 0; i + 1 < row.length; i++) {
+    if (row[i] === SPACE || row[i + 1] === SPACE) continue;
+    const pair = row[i] + ',' + row[i + 1];
+    counts[pair] = (counts[pair] || 0) + 1;
+  }
+  return counts;
+}
+
+function countNoDigits(row) {
+  const digit = (one) => one >= 48 && one <= 57;
+  const counts = {};
+  for (let i = 0; i + 1 < row.length; i++) {
+    if (row[i] === SPACE || row[i + 1] === SPACE || digit(row[i]) || digit(row[i + 1])) continue;
+    const pair = row[i] + ',' + row[i + 1];
+    counts[pair] = (counts[pair] || 0) + 1;
+  }
+  return counts;
+}
+
+function commonest(counts) {
+  let best = null;
+  for (const pair in counts) {
+    if (best === null || counts[pair] > counts[best]) best = pair;
+  }
+  return best === null ? null : best.split(',').map(Number);
+}
+
+function join(row, a, b, id) {
+  const out = [];
+  let i = 0;
+  while (i < row.length) {
+    const found = row[i] === a && row[i + 1] === b;
+    out.push(found ? id : row[i]);
+    i += found ? 2 : 1;
+  }
+  return out;
+}
+
+function learnWith(text, howMany, counted) {
+  let row = bytesOf(text);
+  const joins = [];
+  for (let n = 0; n < howMany; n++) {
+    const pair = commonest(counted(row));
+    if (pair === null) break;
+    row = join(row, pair[0], pair[1], 256 + n);
+    joins.push(pair);
+  }
+  return joins;
+}
+
+const piecesOf = (text, joins) => {
+  let row = bytesOf(text);
+  joins.forEach(([a, b], k) => {
+    row = join(row, a, b, 256 + k);
+  });
+  return row.length;
+};
+```
+
+## What the rule costs
+Keeping digits apart is not free. Each number is now as many pieces as it has digits, and the training text is full of numbers. But the twelve joins did not go away: they went to words.
+
+So is the whole training text more pieces with the rule, or fewer? Say what you think in `MORE` first.
+
+> **Then.** Write `textCost(counted)`: how many pieces the training text is, after twelve joins learned with that way of counting. Say in `MORE` whether the rule makes it more.
+
+```js start rulecost.js on
+// true or false: whether the training text is more pieces with digits apart.
+const MORE = null;
+
+// How many pieces the training text is, after twelve joins learned with counted.
+function textCost(counted) {
+  return 0;
+}
+
+console.log('bytes:', bytesOf(TRAINING).length);
+console.log('digits joined:', textCost(countPairs));
+console.log('digits apart:', textCost(countNoDigits));
+```
+```js tests
+{
+  check('digits joined', () => textCost(countPairs), 80);
+  check('digits apart', () => textCost(countNoDigits), 92);
+  check('with no pair counted, the bytes', () => textCost(() => ({})), 116);
+  check('more or fewer', () => MORE, true);
+}
+```
+```done
+More: 92 pieces against 80. The words gained less than the numbers lost. Tokenizers that keep digits apart pay that, for sums that come out right more often.
+```
+```js answer
+const SPACE = 32;
+const TRAINING = [
+  'in 2000 the town had 2000 homes.',
+  'by 2010 it had 12000 people.',
+  'in 2020 a home cost 200000.',
+  'in 2024 it cost 2000 more.',
+].join(' ');
+const MORE = true;
+
+function bytesOf(text) {
+  return Array.from(new TextEncoder().encode(text));
+}
+
+function countPairs(row) {
+  const counts = {};
+  for (let i = 0; i + 1 < row.length; i++) {
+    if (row[i] === SPACE || row[i + 1] === SPACE) continue;
+    const pair = row[i] + ',' + row[i + 1];
+    counts[pair] = (counts[pair] || 0) + 1;
+  }
+  return counts;
+}
+
+function countNoDigits(row) {
+  const digit = (one) => one >= 48 && one <= 57;
+  const counts = {};
+  for (let i = 0; i + 1 < row.length; i++) {
+    if (row[i] === SPACE || row[i + 1] === SPACE || digit(row[i]) || digit(row[i + 1])) continue;
+    const pair = row[i] + ',' + row[i + 1];
+    counts[pair] = (counts[pair] || 0) + 1;
+  }
+  return counts;
+}
+
+function commonest(counts) {
+  let best = null;
+  for (const pair in counts) {
+    if (best === null || counts[pair] > counts[best]) best = pair;
+  }
+  return best === null ? null : best.split(',').map(Number);
+}
+
+function join(row, a, b, id) {
+  const out = [];
+  let i = 0;
+  while (i < row.length) {
+    const found = row[i] === a && row[i + 1] === b;
+    out.push(found ? id : row[i]);
+    i += found ? 2 : 1;
+  }
+  return out;
+}
+
+function learnWith(text, howMany, counted) {
+  let row = bytesOf(text);
+  const joins = [];
+  for (let n = 0; n < howMany; n++) {
+    const pair = commonest(counted(row));
+    if (pair === null) break;
+    row = join(row, pair[0], pair[1], 256 + n);
+    joins.push(pair);
+  }
+  return joins;
+}
+
+function textCost(counted) {
+  let row = bytesOf(TRAINING);
+  learnWith(TRAINING, 12, counted).forEach(([a, b], k) => {
+    row = join(row, a, b, 256 + k);
+  });
+  return row.length;
+}
+```
+
 # Spaces and capitals count
 To a person `the`, `The` and `THE` are one word. To a tokenizer they are different bytes: `t` is 116 and `T` is 84. Different bytes make different pieces.
 
@@ -609,6 +960,107 @@ function decode(row) {
 
 function spell(piece) {
   return decode([piece]);
+}
+```
+
+## What a capital costs
+A capital costs pieces, but not always. Where the rest of the word is still a piece the tokenizer knows, only the capital stands alone.
+
+The training text has nine words: `the`, `cat`, `sat`, `on`, `mat`, `ate`, `rat`, `then` and `hat`. For how many of them does a capital at the front cost nothing more? Write what you think in `FREE` first.
+
+> **Then.** Write `forms(word)`: how many pieces the word is in small letters, with a capital and all in capitals. Say in `FREE` for how many of the nine a capital costs nothing more.
+
+```js start capitals.js on
+// For how many of the nine words a capital at the front costs nothing more.
+const FREE = null;
+
+// How many pieces a word is: in small letters, with a capital at the front, and all in capitals.
+// word[0].toUpperCase() + word.slice(1) is the word with a capital.
+function forms(word) {
+  return [0, 0, 0];
+}
+
+const WORDS = ['the', 'cat', 'sat', 'on', 'mat', 'ate', 'rat', 'then', 'hat'];
+for (const word of WORDS) console.log(word, forms(word).join(' '));
+const free = WORDS.filter((word) => forms(word)[1] === forms(word)[0]);
+console.log('a capital costs nothing more for', free.length, 'of them, and you said', FREE);
+```
+```js tests
+{
+  const words = ['the', 'cat', 'sat', 'on', 'mat', 'ate', 'rat', 'then', 'hat'];
+  check('the', () => forms('the'), [1, 3, 3]);
+  check('then', () => forms('then'), [2, 4, 4]);
+  check('mat', () => forms('mat'), [2, 2, 3]);
+  check('on, where capitals are two pieces either way', () => forms('on'), [1, 2, 2]);
+  check('a word it never saw', () => forms('dog'), [3, 3, 3]);
+  check('for how many a capital is free', () => FREE, words.filter((word) => forms(word)[1] === forms(word)[0]).length);
+  check('and that is three', () => FREE, 3);
+}
+```
+```done
+Three: `mat`, `rat` and `hat`, whose `at` is still a piece, so only the capital stands alone. For `the` a capital made one piece three. What is cheap is what was seen.
+```
+```js answer
+const SPACE = 32;
+const TRAINING = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.';
+const JOINS = learn(TRAINING, 7);
+const FREE = 3;
+
+function forms(word) {
+  return [word, word[0].toUpperCase() + word.slice(1), word.toUpperCase()].map((one) => encode(one).length);
+}
+
+function bytesOf(text) {
+  return Array.from(new TextEncoder().encode(text));
+}
+
+function countPairs(row) {
+  const counts = {};
+  for (let i = 0; i + 1 < row.length; i++) {
+    if (row[i] === SPACE || row[i + 1] === SPACE) continue;
+    const pair = row[i] + ',' + row[i + 1];
+    counts[pair] = (counts[pair] || 0) + 1;
+  }
+  return counts;
+}
+
+function commonest(counts) {
+  let best = null;
+  for (const pair in counts) {
+    if (best === null || counts[pair] > counts[best]) best = pair;
+  }
+  return best === null ? null : best.split(',').map(Number);
+}
+
+function join(row, a, b, id) {
+  const out = [];
+  let i = 0;
+  while (i < row.length) {
+    const found = row[i] === a && row[i + 1] === b;
+    out.push(found ? id : row[i]);
+    i += found ? 2 : 1;
+  }
+  return out;
+}
+
+function learn(text, howMany) {
+  let row = bytesOf(text);
+  const joins = [];
+  for (let n = 0; n < howMany; n++) {
+    const pair = commonest(countPairs(row));
+    if (pair === null) break;
+    row = join(row, pair[0], pair[1], 256 + n);
+    joins.push(pair);
+  }
+  return joins;
+}
+
+function encode(text) {
+  let row = bytesOf(text);
+  JOINS.forEach(([a, b], k) => {
+    row = join(row, a, b, 256 + k);
+  });
+  return row;
 }
 ```
 
@@ -814,5 +1266,119 @@ function decode(row) {
 
 function spell(piece) {
   return decode([piece]);
+}
+```
+
+## Fit it in the room
+A model reads only so many pieces, and what is sent to it has to fit. Cut a text to fit, and cut it between words, so that none is sent in half.
+
+Here the room is counted in pieces, spaces and all. The words are put back with one space between each two.
+
+With room for 17 pieces, where will `The strawberry cost 2001 in Raspberry town` be cut? Decide, then run.
+
+> **Then.** Write `fitIn(text, room)`: the longest beginning of whole words, one space between each two, whose pieces fit in `room`.
+
+```js start room.js on
+const SENTENCE = 'The strawberry cost 2001 in Raspberry town';
+
+// The longest beginning of whole words, one space between each two, that fits in room pieces.
+function fitIn(text, room) {
+  return text;
+}
+
+for (const room of [2, 3, 9, 10, 17, 18, 30]) {
+  const fitted = fitIn(SENTENCE, room);
+  console.log('room for', room, ' ', JSON.stringify(fitted), 'is', encode(fitted).length, 'pieces');
+}
+```
+```js tests
+{
+  const sentence = 'The strawberry cost 2001 in Raspberry town';
+  check('no room for the first word', () => fitIn(sentence, 2), '');
+  check('just the first', () => fitIn(sentence, 3), 'The');
+  check('room for a space is no room for a word', () => fitIn(sentence, 4), 'The');
+  check('a word is never cut', () => fitIn(sentence, 9), 'The strawberry cost');
+  check('17 pieces', () => fitIn(sentence, 17), 'The strawberry cost 2001 in');
+  check('and 18', () => fitIn(sentence, 18), 'The strawberry cost 2001 in Raspberry');
+  check('room enough for all of it', () => fitIn(sentence, 30), sentence);
+  check('one space between words, however many there were', () => fitIn('the  cost', 3), 'the cost');
+  check('an empty text', () => fitIn('', 5), '');
+  check('it always fits', () => [3, 5, 8, 11, 20].every((room) => encode(fitIn(sentence, room)).length <= room));
+}
+```
+```done
+At 17 it stops after `in`: `Raspberry` alone is 5 pieces and its space one more. Programs that send long texts to a model cut them so, or sum the start up, and count with the model's own tokenizer.
+```
+```js answer
+const SPACE = 32;
+const TRAINING = [
+  'the strawberry cost 2000 in 2020.',
+  'the blueberry cost 2000 too.',
+  'in 2024 the strawberry cost 2000 more than the blueberry.',
+].join(' ');
+const JOINS = learn(TRAINING, 21);
+
+function fitIn(text, room) {
+  const words = text.split(' ').filter((word) => word !== '');
+  let fitted = '';
+  for (let n = 1; n <= words.length; n++) {
+    const more = words.slice(0, n).join(' ');
+    if (encode(more).length > room) break;
+    fitted = more;
+  }
+  return fitted;
+}
+
+function bytesOf(text) {
+  return Array.from(new TextEncoder().encode(text));
+}
+
+function countPairs(row) {
+  const counts = {};
+  for (let i = 0; i + 1 < row.length; i++) {
+    if (row[i] === SPACE || row[i + 1] === SPACE) continue;
+    const pair = row[i] + ',' + row[i + 1];
+    counts[pair] = (counts[pair] || 0) + 1;
+  }
+  return counts;
+}
+
+function commonest(counts) {
+  let best = null;
+  for (const pair in counts) {
+    if (best === null || counts[pair] > counts[best]) best = pair;
+  }
+  return best === null ? null : best.split(',').map(Number);
+}
+
+function join(row, a, b, id) {
+  const out = [];
+  let i = 0;
+  while (i < row.length) {
+    const found = row[i] === a && row[i + 1] === b;
+    out.push(found ? id : row[i]);
+    i += found ? 2 : 1;
+  }
+  return out;
+}
+
+function learn(text, howMany) {
+  let row = bytesOf(text);
+  const joins = [];
+  for (let n = 0; n < howMany; n++) {
+    const pair = commonest(countPairs(row));
+    if (pair === null) break;
+    row = join(row, pair[0], pair[1], 256 + n);
+    joins.push(pair);
+  }
+  return joins;
+}
+
+function encode(text) {
+  let row = bytesOf(text);
+  JOINS.forEach(([a, b], k) => {
+    row = join(row, a, b, 256 + k);
+  });
+  return row;
 }
 ```
