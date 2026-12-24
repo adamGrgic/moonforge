@@ -1,0 +1,1869 @@
+workspace: uncertain | Reasoning under uncertainty
+project: unc1 | 1 · Reasoning under uncertainty
+
+# A net of causes
+## Arrows from cause to effect
+A plant on a balcony has wilted. Perhaps its soil is dry. The soil dries when the gardener is away, or in a heatwave, or both. And in a heatwave the neighbour talks of nothing else.
+
+Draw each of these as a node, with an arrow from each cause to what it causes. That is a **Bayesian network**. Each node keeps one small table: the chance that it is true, for each way its parents can be. `dry` has two parents, so four rows. `away` has none, so one number.
+
+The chance of a whole world, each node true or false, is a product: each node's chance given its parents. A node that is false counts `1 - p`.
+
+**In practice.** Nets like this suggest which illness fits the symptoms, or which part of a machine most likely failed.
+
+> **Try it.** Write `joint(world)`: the chance of one whole world, as a product over the nodes.
+
+```python start net.py
+import itertools
+
+# Each node: its parents, and the chance it is true for each way the parents can be.
+NET = {
+    'away': ([], {(): 0.2}),
+    'heat': ([], {(): 0.1}),
+    'dry': (['away', 'heat'], {(True, True): 0.95, (True, False): 0.6,
+                               (False, True): 0.7, (False, False): 0.05}),
+    'wilt': (['dry'], {(True,): 0.8, (False,): 0.1}),
+    'news': (['heat'], {(True,): 0.9, (False,): 0.05}),
+}
+
+
+def chance_of(name, value, world):
+    """The chance that name has this value, given what its parents are in world."""
+    parents, table = NET[name]
+    p = table[tuple(world[one] for one in parents)]
+    return p if value else 1 - p
+
+
+def joint(world):
+    """The chance of a whole world: every node true or false."""
+    return 1.0
+
+
+WORLDS = [dict(zip(NET, values)) for values in itertools.product([True, False], repeat=len(NET))]
+calm = {'away': False, 'heat': False, 'dry': False, 'wilt': False, 'news': False}
+print('all is well:          ', joint(calm))
+wilted = {'away': True, 'heat': False, 'dry': True, 'wilt': True, 'news': False}
+print('away, dry and wilted: ', joint(wilted))
+print('@bars worlds', [round(joint(world), 4) for world in WORLDS])
+print('all 32 worlds together:', round(sum(joint(world) for world in WORLDS), 6))
+```
+```python tests
+_calm = {'away': False, 'heat': False, 'dry': False, 'wilt': False, 'news': False}
+check('all is well', lambda: joint(_calm), 0.8 * 0.9 * 0.95 * 0.9 * 0.95)
+check('away, dry and wilted', lambda: joint({'away': True, 'heat': False, 'dry': True, 'wilt': True, 'news': False}), 0.2 * 0.9 * 0.6 * 0.8 * 0.95)
+check('a heatwave nobody mentions', lambda: joint({'away': False, 'heat': True, 'dry': True, 'wilt': False, 'news': False}), 0.8 * 0.1 * 0.7 * 0.2 * 0.1)
+check('every world together', lambda: sum(joint(world) for world in WORLDS), 1.0)
+```
+```done
+Five small tables, and you can give the chance of any of the 32 worlds. Most of the bars are tiny: most worlds are rare.
+```
+```python answer
+import itertools
+
+NET = {
+    'away': ([], {(): 0.2}),
+    'heat': ([], {(): 0.1}),
+    'dry': (['away', 'heat'], {(True, True): 0.95, (True, False): 0.6,
+                               (False, True): 0.7, (False, False): 0.05}),
+    'wilt': (['dry'], {(True,): 0.8, (False,): 0.1}),
+    'news': (['heat'], {(True,): 0.9, (False,): 0.05}),
+}
+
+
+def chance_of(name, value, world):
+    parents, table = NET[name]
+    p = table[tuple(world[one] for one in parents)]
+    return p if value else 1 - p
+
+
+def joint(world):
+    out = 1.0
+    for name in NET:
+        out *= chance_of(name, world[name], world)
+    return out
+
+
+WORLDS = [dict(zip(NET, values)) for values in itertools.product([True, False], repeat=len(NET))]
+```
+
+## What the arrows leave out
+A table of every world would need 32 chances. Since they add up to 1, the last one follows from the rest: 31 numbers. The net needs 1 + 1 + 4 + 2 + 2 = 10.
+
+The saving comes from what is **not** drawn. There is no arrow from the heat to the wilting: once you know whether the soil is dry, the heat tells the plant nothing more. Each node needs one number for each way its parents can be: two to the power of how many parents it has.
+
+The saving grows fast. A chain of 20 nodes, each with one parent, needs 39 numbers. A table of all its worlds would need more than a million.
+
+> **Then.** Write `numbers(net)`, how many numbers its tables hold, and `full(net)`, how many a table of every world would need.
+
+```python start count.py on
+def numbers(net):
+    """How many numbers the net's tables hold."""
+    return 0
+
+
+def full(net):
+    """How many numbers a table of every world would need."""
+    return 0
+
+
+CHAIN = {'n0': ([], {(): 0.5})}
+for i in range(1, 20):
+    CHAIN[f'n{i}'] = ([f'n{i - 1}'], {(True,): 0.9, (False,): 0.2})
+print('the plant:     ', numbers(NET), 'against', full(NET))
+print('a chain of 20: ', numbers(CHAIN), 'against', full(CHAIN))
+```
+```python tests
+_rows = {(a, b, c): 0.5 for a in (True, False) for b in (True, False) for c in (True, False)}
+_three = {'a': ([], {(): 0.5}), 'b': ([], {(): 0.5}), 'c': ([], {(): 0.5}), 'd': (['a', 'b', 'c'], _rows)}
+check('the plant', lambda: numbers(NET), 10)
+check('every world of the plant', lambda: full(NET), 31)
+check('a node with three parents', lambda: numbers(_three), 11)
+check('every world of four nodes', lambda: full(_three), 15)
+check('a chain of 20', lambda: (numbers(CHAIN), full(CHAIN)), (39, 2 ** 20 - 1))
+```
+```done
+39 against 1,048,575. A net is a full table of chances, written down by what each thing depends on.
+```
+```python answer
+import itertools
+
+NET = {
+    'away': ([], {(): 0.2}),
+    'heat': ([], {(): 0.1}),
+    'dry': (['away', 'heat'], {(True, True): 0.95, (True, False): 0.6,
+                               (False, True): 0.7, (False, False): 0.05}),
+    'wilt': (['dry'], {(True,): 0.8, (False,): 0.1}),
+    'news': (['heat'], {(True,): 0.9, (False,): 0.05}),
+}
+
+
+def chance_of(name, value, world):
+    parents, table = NET[name]
+    p = table[tuple(world[one] for one in parents)]
+    return p if value else 1 - p
+
+
+def joint(world):
+    out = 1.0
+    for name in NET:
+        out *= chance_of(name, world[name], world)
+    return out
+
+
+WORLDS = [dict(zip(NET, values)) for values in itertools.product([True, False], repeat=len(NET))]
+
+
+def numbers(net):
+    return sum(2 ** len(parents) for parents, _ in net.values())
+
+
+def full(net):
+    return 2 ** len(net) - 1
+
+
+CHAIN = {'n0': ([], {(): 0.5})}
+for i in range(1, 20):
+    CHAIN[f'n{i}'] = ([f'n{i - 1}'], {(True,): 0.9, (False,): 0.2})
+```
+
+## A net typed in a hurry
+A net is only as good as its tables, and a table is easy to get wrong. Three things must hold for every node:
+
+- it has a row for each way its parents can be, and no other rows;
+- each chance is from 0 to 1, both ends allowed;
+- each parent is a node that comes **before** it in the net, so that a world can be built in order, parents first.
+
+`BROKEN` breaks each rule once. Its faults are hard to see by eye, and `joint` would not notice most of them: it would give wrong numbers without a word.
+
+> **Then.** Write `faulty(net)`: the names of the nodes that break a rule, in alphabetical order.
+
+```python start faults.py on
+def faulty(net):
+    """The names of the nodes whose table breaks a rule, sorted."""
+    return []
+
+
+BROKEN = {
+    'away': ([], {(): 0.2}),
+    'heat': ([], {(): 1.1}),
+    'dry': (['away', 'heat'], {(True, True): 0.95, (True, False): 0.6, (False, True): 0.7}),
+    'wilt': (['dry'], {(True,): 0.8, (False,): 0.1}),
+    'news': (['late'], {(True,): 0.9, (False,): 0.05}),
+    'late': ([], {(): 0.3}),
+}
+print('the plant:', faulty(NET))
+print('in a hurry:', faulty(BROKEN))
+```
+```python tests
+check('the plant is sound', lambda: faulty(NET), [])
+check('in a hurry', lambda: faulty(BROKEN), ['dry', 'heat', 'news'])
+check('sure things are allowed', lambda: faulty({'a': ([], {(): 1.0}), 'b': (['a'], {(True,): 0.0, (False,): 1.0})}), [])
+check('a chance below 0', lambda: faulty({'a': ([], {(): -0.1})}), ['a'])
+check('four rows, but the wrong four', lambda: faulty({'a': ([], {(): 0.5}), 'b': ([], {(): 0.5}), 'c': (['a', 'b'], {(True, True): 0.5, (True, False): 0.5, (False, True): 0.5, (True,): 0.5})}), ['c'])
+check('a row too many', lambda: faulty({'a': ([], {(): 0.5}), 'b': (['a'], {(True,): 0.5, (False,): 0.5, (): 0.5})}), ['b'])
+check('a parent named after its child', lambda: faulty({'b': (['a'], {(True,): 0.5, (False,): 0.5}), 'a': ([], {(): 0.5})}), ['b'])
+check('a parent that is not there', lambda: faulty({'b': (['z'], {(True,): 0.5, (False,): 0.5})}), ['b'])
+```
+```done
+A missing row would have stopped `joint` only in a world that needed it; a chance of 1.1 would never have stopped it. Checking a net before it is used is cheap.
+```
+```python answer
+import itertools
+
+NET = {
+    'away': ([], {(): 0.2}),
+    'heat': ([], {(): 0.1}),
+    'dry': (['away', 'heat'], {(True, True): 0.95, (True, False): 0.6,
+                               (False, True): 0.7, (False, False): 0.05}),
+    'wilt': (['dry'], {(True,): 0.8, (False,): 0.1}),
+    'news': (['heat'], {(True,): 0.9, (False,): 0.05}),
+}
+
+
+def chance_of(name, value, world):
+    parents, table = NET[name]
+    p = table[tuple(world[one] for one in parents)]
+    return p if value else 1 - p
+
+
+def joint(world):
+    out = 1.0
+    for name in NET:
+        out *= chance_of(name, world[name], world)
+    return out
+
+
+WORLDS = [dict(zip(NET, values)) for values in itertools.product([True, False], repeat=len(NET))]
+
+
+def faulty(net):
+    wrong = []
+    names = list(net)
+    for at, (name, (parents, table)) in enumerate(net.items()):
+        rows = set(itertools.product([True, False], repeat=len(parents)))
+        early = all(one in names[:at] for one in parents)
+        chances = all(0 <= p <= 1 for p in table.values())
+        if set(table) != rows or not early or not chances:
+            wrong.append(name)
+    return sorted(wrong)
+
+
+BROKEN = {
+    'away': ([], {(): 0.2}),
+    'heat': ([], {(): 1.1}),
+    'dry': (['away', 'heat'], {(True, True): 0.95, (True, False): 0.6, (False, True): 0.7}),
+    'wilt': (['dry'], {(True,): 0.8, (False,): 0.1}),
+    'news': (['late'], {(True,): 0.9, (False,): 0.05}),
+    'late': ([], {(): 0.3}),
+}
+```
+
+# Ask the net
+## Add up the worlds that fit
+The plant has wilted. How likely is it now that the gardener is away? That is a **conditional chance**: of all the chance in the worlds where the plant wilted, the share in which the gardener is away as well.
+
+So go through every world that fits what you know, and add up their joint chances. Add up separately those in which the question holds too. Divide the one by the other. That is **inference by enumeration**.
+
+The division is the step people forget. Without it you have the chance that the plant wilted **and** the gardener is away, which is small only because wilting is rare.
+
+**In practice.** Enumeration is exact, and slow: it visits every world. Programs that ask nets of hundreds of nodes share sums between worlds, or draw samples, as the next lesson does.
+
+> **Try it.** Write `ask(query, evidence)`: the chance that `query` is true, given `evidence`, a dictionary of what is known.
+
+```python start ask.py
+import itertools
+
+NET = {
+    'away': ([], {(): 0.2}),
+    'heat': ([], {(): 0.1}),
+    'dry': (['away', 'heat'], {(True, True): 0.95, (True, False): 0.6,
+                               (False, True): 0.7, (False, False): 0.05}),
+    'wilt': (['dry'], {(True,): 0.8, (False,): 0.1}),
+    'news': (['heat'], {(True,): 0.9, (False,): 0.05}),
+}
+
+
+def chance_of(name, value, world):
+    parents, table = NET[name]
+    p = table[tuple(world[one] for one in parents)]
+    return p if value else 1 - p
+
+
+def joint(world):
+    out = 1.0
+    for name in NET:
+        out *= chance_of(name, world[name], world)
+    return out
+
+
+WORLDS = [dict(zip(NET, values)) for values in itertools.product([True, False], repeat=len(NET))]
+
+
+def ask(query, evidence):
+    """The chance that query is true, given evidence, such as {'wilt': True}."""
+    return 0.0
+
+
+print('             before   once it wilted')
+for name in NET:
+    print(f'{name:10} {ask(name, {}):8.4f} {ask(name, {"wilt": True}):12.4f}')
+```
+```python tests
+check('nothing known', lambda: ask('away', {}), 0.2)
+check('the soil, once it wilted', lambda: round(ask('dry', {'wilt': True}), 4), 0.6917)
+check('the gardener, once it wilted', lambda: round(ask('away', {'wilt': True}), 4), 0.4299)
+check('the heat, once the neighbour spoke', lambda: round(ask('heat', {'news': True}), 4), 0.6667)
+check('what is known is sure', lambda: ask('wilt', {'wilt': True}), 1.0)
+check('what is known to be false', lambda: ask('dry', {'dry': False, 'wilt': True}), 0.0)
+```
+```done
+A wilted plant more than doubles the chance that the gardener is away, from 0.2 to 0.43. Evidence flows up the arrows as well as down.
+```
+```python answer
+import itertools
+
+NET = {
+    'away': ([], {(): 0.2}),
+    'heat': ([], {(): 0.1}),
+    'dry': (['away', 'heat'], {(True, True): 0.95, (True, False): 0.6,
+                               (False, True): 0.7, (False, False): 0.05}),
+    'wilt': (['dry'], {(True,): 0.8, (False,): 0.1}),
+    'news': (['heat'], {(True,): 0.9, (False,): 0.05}),
+}
+
+
+def chance_of(name, value, world):
+    parents, table = NET[name]
+    p = table[tuple(world[one] for one in parents)]
+    return p if value else 1 - p
+
+
+def joint(world):
+    out = 1.0
+    for name in NET:
+        out *= chance_of(name, world[name], world)
+    return out
+
+
+WORLDS = [dict(zip(NET, values)) for values in itertools.product([True, False], repeat=len(NET))]
+
+
+def ask(query, evidence):
+    fits = [world for world in WORLDS
+            if all(world[name] == value for name, value in evidence.items())]
+    total = sum(joint(world) for world in fits)
+    return sum(joint(world) for world in fits if world[query]) / total
+```
+
+## A second reason for the same thing
+The plant has wilted, and you suspect the gardener. Then the neighbour talks of a heatwave. Does that make it **more** or **less** likely that the gardener is away?
+
+And had the plant been fine, would the neighbour's news change anything about the gardener?
+
+Decide each before you run anything. Write `'+'`, `'-'` or `'0'` in `GUESS` for each of the three. Then write `shift(query, evidence, more)`: how much the chance of `query` moves when `more` is added to what is known.
+
+> **Then.** Fill in `GUESS`, then write `shift`, and run it to see whether you were right.
+
+```python start away.py on
+GUESS = {
+    'away, when the news comes after the wilting': None,
+    'away, when the news comes alone': None,
+    'heat, when the wilting comes after the news': None,
+}
+
+
+def shift(query, evidence, more):
+    """How much the chance of query moves when more is added to evidence."""
+    return 0.0
+
+
+print(round(shift('away', {'wilt': True}, {'news': True}), 4))
+print(round(shift('away', {}, {'news': True}), 4))
+print(round(shift('heat', {'news': True}, {'wilt': True}), 4))
+```
+```python tests
+_sign = lambda x: '0' if abs(x) < 1e-9 else ('+' if x > 0 else '-')
+check('every guess made', lambda: all(GUESS[one] in ('+', '-', '0') for one in GUESS))
+check('the news after the wilting', lambda: round(shift('away', {'wilt': True}, {'news': True}), 4), -0.1495)
+check('the news alone', lambda: round(shift('away', {}, {'news': True}), 9), 0.0)
+check('the wilting after the news', lambda: round(shift('heat', {'news': True}, {'wilt': True}), 4), 0.1883)
+check('your first guess', lambda: GUESS['away, when the news comes after the wilting'] == _sign(shift('away', {'wilt': True}, {'news': True})))
+check('your second guess', lambda: GUESS['away, when the news comes alone'] == _sign(shift('away', {}, {'news': True})))
+check('your third guess', lambda: GUESS['heat, when the wilting comes after the news'] == _sign(shift('heat', {'news': True}, {'wilt': True})))
+```
+```done
+This is called **explaining away**. Alone, the heat and the gardener have nothing to do with each other. Once their shared effect is seen, they compete: a heatwave explains the wilting, so the gardener is needed less.
+```
+```python answer
+import itertools
+
+NET = {
+    'away': ([], {(): 0.2}),
+    'heat': ([], {(): 0.1}),
+    'dry': (['away', 'heat'], {(True, True): 0.95, (True, False): 0.6,
+                               (False, True): 0.7, (False, False): 0.05}),
+    'wilt': (['dry'], {(True,): 0.8, (False,): 0.1}),
+    'news': (['heat'], {(True,): 0.9, (False,): 0.05}),
+}
+
+
+def chance_of(name, value, world):
+    parents, table = NET[name]
+    p = table[tuple(world[one] for one in parents)]
+    return p if value else 1 - p
+
+
+def joint(world):
+    out = 1.0
+    for name in NET:
+        out *= chance_of(name, world[name], world)
+    return out
+
+
+WORLDS = [dict(zip(NET, values)) for values in itertools.product([True, False], repeat=len(NET))]
+
+
+def ask(query, evidence):
+    fits = [world for world in WORLDS
+            if all(world[name] == value for name, value in evidence.items())]
+    total = sum(joint(world) for world in fits)
+    return sum(joint(world) for world in fits if world[query]) / total
+
+
+GUESS = {
+    'away, when the news comes after the wilting': '-',
+    'away, when the news comes alone': '0',
+    'heat, when the wilting comes after the news': '+',
+}
+
+
+def shift(query, evidence, more):
+    return ask(query, {**evidence, **more}) - ask(query, evidence)
+```
+
+## Visit fewer worlds
+`ask` goes through all 32 worlds and throws away those that do not fit. With two things known, only 8 fit. The other 24 were looked at for nothing, and in a net of 30 nodes that waste is most of the work.
+
+Build only the worlds that fit: go through the values of the nodes that are **not** known, and fill in the known ones. Then work out each world's joint chance once, and use it for both sums.
+
+The program below counts how often `joint` is called. Calling it twice for one world counts twice.
+
+> **Then.** Change `ask` so that it calls `joint` once for each world that fits, and no more.
+
+```python start fewer.py on
+CALLS = [0]
+_joint = joint
+
+
+def joint(world):
+    CALLS[0] += 1
+    return _joint(world)
+
+
+for evidence in ({}, {'wilt': True}, {'wilt': True, 'news': True}):
+    CALLS[0] = 0
+    chance = ask('away', evidence)
+    print(f'{chance:.4f} after {CALLS[0]} calls, given {evidence}')
+```
+```python tests
+def _counted(query, evidence):
+    CALLS[0] = 0
+    chance = ask(query, evidence)
+    return round(chance, 4), CALLS[0]
+
+
+check('nothing known: every world', lambda: _counted('dry', {}), (0.219, 32))
+check('one thing known', lambda: _counted('away', {'wilt': True}), (0.4299, 16))
+check('two things known', lambda: _counted('away', {'wilt': True, 'news': True}), (0.2804, 8))
+check('all but one known', lambda: _counted('heat', {'away': True, 'dry': True, 'wilt': True, 'news': True}), (0.76, 2))
+```
+```done
+Each thing known halves the work. Enumeration still doubles with every node that is not known, which is why the next lesson stops counting worlds and starts drawing them.
+```
+```python answer
+import itertools
+
+NET = {
+    'away': ([], {(): 0.2}),
+    'heat': ([], {(): 0.1}),
+    'dry': (['away', 'heat'], {(True, True): 0.95, (True, False): 0.6,
+                               (False, True): 0.7, (False, False): 0.05}),
+    'wilt': (['dry'], {(True,): 0.8, (False,): 0.1}),
+    'news': (['heat'], {(True,): 0.9, (False,): 0.05}),
+}
+
+
+def chance_of(name, value, world):
+    parents, table = NET[name]
+    p = table[tuple(world[one] for one in parents)]
+    return p if value else 1 - p
+
+
+def _joint(world):
+    out = 1.0
+    for name in NET:
+        out *= chance_of(name, world[name], world)
+    return out
+
+
+CALLS = [0]
+
+
+def joint(world):
+    CALLS[0] += 1
+    return _joint(world)
+
+
+def ask(query, evidence):
+    hidden = [name for name in NET if name not in evidence]
+    yes = total = 0.0
+    for values in itertools.product([True, False], repeat=len(hidden)):
+        world = {**evidence, **dict(zip(hidden, values))}
+        p = joint(world)
+        total += p
+        if world[query]:
+            yes += p
+    return yes / total
+```
+
+# Ask by drawing
+## Let chance play the net
+Enumeration visits every world, and a net of 50 nodes has more worlds than anyone can visit. So let chance play the net instead, many times, and count.
+
+Go through the nodes in order, parents first. Give each one its value by a draw: true when `rng.random()` is below its chance, given what its parents were just given. One draw for each node. The world you end with is a **sample**, and each world comes up as often as the net says it happens.
+
+Draw 20,000, and the share in which the plant wilted comes near 0.2533, the exact answer. Near, not equal: a sample's answer is always a little off, and less so the more you draw.
+
+**In practice.** Estimates made by drawing many samples are used where exact sums are out of reach: in physics, in pricing risk, and in large nets like this one.
+
+> **Try it.** Write `sample(rng)`: one world, drawn in the net's order with one `rng.random()` for each node.
+
+```python start sample.py
+import itertools
+import random
+
+NET = {
+    'away': ([], {(): 0.2}),
+    'heat': ([], {(): 0.1}),
+    'dry': (['away', 'heat'], {(True, True): 0.95, (True, False): 0.6,
+                               (False, True): 0.7, (False, False): 0.05}),
+    'wilt': (['dry'], {(True,): 0.8, (False,): 0.1}),
+    'news': (['heat'], {(True,): 0.9, (False,): 0.05}),
+}
+
+
+def chance_of(name, value, world):
+    parents, table = NET[name]
+    p = table[tuple(world[one] for one in parents)]
+    return p if value else 1 - p
+
+
+def ask(query, evidence):
+    """The exact answer, by enumeration, to hold the samples against."""
+    hidden = [name for name in NET if name not in evidence]
+    yes = total = 0.0
+    for values in itertools.product([True, False], repeat=len(hidden)):
+        world = {**evidence, **dict(zip(hidden, values))}
+        p = 1.0
+        for name in NET:
+            p *= chance_of(name, world[name], world)
+        total += p
+        yes += p if world[query] else 0
+    return yes / total
+
+
+def sample(rng):
+    """One world, drawn node by node, parents first."""
+    return {name: False for name in NET}
+
+
+rng = random.Random(1)
+drawn = [sample(rng) for _ in range(20000)]
+for name in NET:
+    share = sum(world[name] for world in drawn) / len(drawn)
+    print(f'{name:6} drawn {share:.4f}   exact {ask(name, {}):.4f}')
+```
+```python tests
+class _Fixed:
+    def __init__(self, *values):
+        self.values = list(values)
+
+    def random(self):
+        return self.values.pop(0) if len(self.values) > 1 else self.values[0]
+
+
+check('every draw at 0.15', lambda: sample(_Fixed(0.15)), {'away': True, 'heat': False, 'dry': True, 'wilt': True, 'news': False})
+check('every draw at 0.5', lambda: sample(_Fixed(0.5)), {'away': False, 'heat': False, 'dry': False, 'wilt': False, 'news': False})
+check('draws that make all true', lambda: sample(_Fixed(0.1, 0.05, 0.9, 0.5, 0.5)), {'away': True, 'heat': True, 'dry': True, 'wilt': True, 'news': True})
+_rng = random.Random(7)
+_drawn = [sample(_rng) for _ in range(20000)]
+check('20,000 draws come near the exact chances', lambda: all(abs(sum(w[name] for w in _drawn) / 20000 - ask(name, {})) < 0.015 for name in NET))
+```
+```done
+Each share is within a hundredth or so of the truth, and nothing was summed over all the worlds. That is the whole trick: a net you can draw from is a net you can ask.
+```
+```python answer
+import itertools
+import random
+
+NET = {
+    'away': ([], {(): 0.2}),
+    'heat': ([], {(): 0.1}),
+    'dry': (['away', 'heat'], {(True, True): 0.95, (True, False): 0.6,
+                               (False, True): 0.7, (False, False): 0.05}),
+    'wilt': (['dry'], {(True,): 0.8, (False,): 0.1}),
+    'news': (['heat'], {(True,): 0.9, (False,): 0.05}),
+}
+
+
+def chance_of(name, value, world):
+    parents, table = NET[name]
+    p = table[tuple(world[one] for one in parents)]
+    return p if value else 1 - p
+
+
+def ask(query, evidence):
+    hidden = [name for name in NET if name not in evidence]
+    yes = total = 0.0
+    for values in itertools.product([True, False], repeat=len(hidden)):
+        world = {**evidence, **dict(zip(hidden, values))}
+        p = 1.0
+        for name in NET:
+            p *= chance_of(name, world[name], world)
+        total += p
+        yes += p if world[query] else 0
+    return yes / total
+
+
+def sample(rng):
+    world = {}
+    for name in NET:
+        world[name] = rng.random() < chance_of(name, True, world)
+    return world
+```
+
+## Throw away what does not fit
+To ask with evidence, draw samples and keep only those that agree with all of it. Among those kept, the share in which the query holds is the estimate. This is **rejection sampling**.
+
+Divide by how many were **kept**, not by how many were drawn. And say how many were kept: it tells how far to trust the estimate. Thirty kept samples give an answer good to a tenth or so; five thousand, to a hundredth.
+
+Where none fit, there is nothing to say: give `None`.
+
+> **Then.** Write `rejection(query, evidence, n, rng)`: the estimate, and how many of the `n` samples were kept.
+
+```python start reject.py on
+def rejection(query, evidence, n, rng):
+    """The share of the kept samples in which query holds, and how many were kept."""
+    return 0.0, 0
+
+
+estimate, kept = rejection('dry', {'wilt': True}, 20000, random.Random(2))
+print(f'the soil, once it wilted: {estimate:.4f} from {kept} kept')
+print(f'   and exactly: {ask("dry", {"wilt": True}):.4f}')
+estimate, kept = rejection('heat', {'news': True, 'wilt': True}, 20000, random.Random(3))
+print(f'the heat, once both were seen: {estimate:.4f} from {kept} kept')
+print(f'   and exactly: {ask("heat", {"news": True, "wilt": True}):.4f}')
+```
+```python tests
+check('the soil, once it wilted', lambda: abs(rejection('dry', {'wilt': True}, 20000, random.Random(2))[0] - ask('dry', {'wilt': True})) < 0.02)
+check('about a quarter are kept', lambda: 4700 < rejection('dry', {'wilt': True}, 20000, random.Random(2))[1] < 5400)
+check('all the evidence must fit', lambda: abs(rejection('heat', {'news': True, 'wilt': True}, 20000, random.Random(4))[0] - ask('heat', {'news': True, 'wilt': True})) < 0.03)
+check('nothing drawn, nothing to say', lambda: rejection('dry', {'wilt': True}, 0, random.Random(5)), (None, 0))
+check('with no evidence, everything is kept', lambda: rejection('away', {}, 1000, random.Random(6))[1], 1000)
+```
+```done
+Three samples in four were drawn and thrown away. That is fine when what you saw is common. The next step looks at what you saw being rare.
+```
+```python answer
+import itertools
+import random
+
+NET = {
+    'away': ([], {(): 0.2}),
+    'heat': ([], {(): 0.1}),
+    'dry': (['away', 'heat'], {(True, True): 0.95, (True, False): 0.6,
+                               (False, True): 0.7, (False, False): 0.05}),
+    'wilt': (['dry'], {(True,): 0.8, (False,): 0.1}),
+    'news': (['heat'], {(True,): 0.9, (False,): 0.05}),
+}
+
+
+def chance_of(name, value, world):
+    parents, table = NET[name]
+    p = table[tuple(world[one] for one in parents)]
+    return p if value else 1 - p
+
+
+def ask(query, evidence):
+    hidden = [name for name in NET if name not in evidence]
+    yes = total = 0.0
+    for values in itertools.product([True, False], repeat=len(hidden)):
+        world = {**evidence, **dict(zip(hidden, values))}
+        p = 1.0
+        for name in NET:
+            p *= chance_of(name, world[name], world)
+        total += p
+        yes += p if world[query] else 0
+    return yes / total
+
+
+def sample(rng):
+    world = {}
+    for name in NET:
+        world[name] = rng.random() < chance_of(name, True, world)
+    return world
+
+
+def rejection(query, evidence, n, rng):
+    kept = yes = 0
+    for _ in range(n):
+        world = sample(rng)
+        if all(world[name] == value for name, value in evidence.items()):
+            kept += 1
+            yes += world[query]
+    return (yes / kept if kept else None), kept
+```
+
+## Weigh instead of throwing away
+Now a rarer sight: the soil is dry, yet the plant has **not** wilted, and the neighbour talks of heat. That comes about 15 times in a thousand. Of 2,000 samples, rejection keeps some 30.
+
+**Likelihood weighting** keeps every sample. Draw the nodes as before, but give each known node its known value instead of a draw. Then multiply the sample's **weight**, which begins at 1, by the chance that node had of being so. A sample that needed unlikely evidence counts for little.
+
+The estimate is the weight of the samples in which the query holds, over the weight of all of them. Two mistakes give answers that look fine: counting each sample as 1, and dividing by `n`.
+
+> **Then.** Write `weighted(query, evidence, n, rng)`.
+
+```python start weigh.py on
+RARE = {'dry': True, 'wilt': False, 'news': True}
+
+
+def weighted(query, evidence, n, rng):
+    """The weight of the samples in which query holds, over the weight of all of them."""
+    return 0.0
+
+
+print(f'the heat: weighted {weighted("heat", RARE, 2000, random.Random(8)):.4f}')
+print(f'   and exactly: {ask("heat", RARE):.4f}')
+estimate, kept = rejection('heat', RARE, 2000, random.Random(8))
+print(f'rejection kept {kept} of 2000, and says {estimate:.4f}')
+```
+```python tests
+RARE = {'dry': True, 'wilt': False, 'news': True}
+check('the heat, given the rare sight', lambda: abs(weighted('heat', RARE, 4000, random.Random(9)) - ask('heat', RARE)) < 0.025)
+check('the gardener, given the rare sight', lambda: abs(weighted('away', RARE, 8000, random.Random(10)) - ask('away', RARE)) < 0.05)
+check('common evidence too', lambda: abs(weighted('dry', {'wilt': True}, 8000, random.Random(11)) - ask('dry', {'wilt': True})) < 0.02)
+check('no evidence, all weights 1', lambda: abs(weighted('away', {}, 8000, random.Random(12)) - 0.2) < 0.02)
+check('what is known is sure', lambda: weighted('dry', RARE, 100, random.Random(13)), 1.0)
+```
+```done
+Every sample was used, and the known nodes were never left to chance. The weights did what throwing away did: they made samples that fit the evidence badly count less.
+```
+```python answer
+import itertools
+import random
+
+NET = {
+    'away': ([], {(): 0.2}),
+    'heat': ([], {(): 0.1}),
+    'dry': (['away', 'heat'], {(True, True): 0.95, (True, False): 0.6,
+                               (False, True): 0.7, (False, False): 0.05}),
+    'wilt': (['dry'], {(True,): 0.8, (False,): 0.1}),
+    'news': (['heat'], {(True,): 0.9, (False,): 0.05}),
+}
+
+
+def chance_of(name, value, world):
+    parents, table = NET[name]
+    p = table[tuple(world[one] for one in parents)]
+    return p if value else 1 - p
+
+
+def ask(query, evidence):
+    hidden = [name for name in NET if name not in evidence]
+    yes = total = 0.0
+    for values in itertools.product([True, False], repeat=len(hidden)):
+        world = {**evidence, **dict(zip(hidden, values))}
+        p = 1.0
+        for name in NET:
+            p *= chance_of(name, world[name], world)
+        total += p
+        yes += p if world[query] else 0
+    return yes / total
+
+
+def sample(rng):
+    world = {}
+    for name in NET:
+        world[name] = rng.random() < chance_of(name, True, world)
+    return world
+
+
+def rejection(query, evidence, n, rng):
+    kept = yes = 0
+    for _ in range(n):
+        world = sample(rng)
+        if all(world[name] == value for name, value in evidence.items()):
+            kept += 1
+            yes += world[query]
+    return (yes / kept if kept else None), kept
+
+
+RARE = {'dry': True, 'wilt': False, 'news': True}
+
+
+def weighted(query, evidence, n, rng):
+    yes = total = 0.0
+    for _ in range(n):
+        world, weight = {}, 1.0
+        for name in NET:
+            if name in evidence:
+                world[name] = evidence[name]
+                weight *= chance_of(name, world[name], world)
+            else:
+                world[name] = rng.random() < chance_of(name, True, world)
+        total += weight
+        if world[query]:
+            yes += weight
+    return yes / total
+```
+
+## The same budget, twice
+One estimate says little about a method. Run each method 30 times, each with 2,000 samples and a seed of its own, and see how far its answers spread.
+
+Write `spread(estimate)`. It is given a function that takes an `rng` and returns one estimate. Call it with `random.Random(seed)` for the seeds 0 to 29, and return the standard deviation of the 30 answers: the root of their mean squared distance from their mean.
+
+Before you run it: how many times wider do you think rejection's spread will be?
+
+> **Further.** Write `spread`, and look at the dots: one row for each method.
+
+```python start spread.py on
+def spread(estimate):
+    """The standard deviation of estimate(random.Random(seed)) over the seeds 0 to 29."""
+    return 0.0
+
+
+by_rejection = lambda rng: rejection('heat', RARE, 2000, rng)[0]
+by_weight = lambda rng: weighted('heat', RARE, 2000, rng)
+for seed in range(30):
+    print('@dot estimates/rejection', seed, by_rejection(random.Random(seed)))
+    print('@dot estimates/weighting', seed, by_weight(random.Random(seed)))
+print('rejection spreads', round(spread(by_rejection), 4))
+print('weighting spreads', round(spread(by_weight), 4))
+```
+```python tests
+check('the same answer each time has no spread', lambda: spread(lambda rng: 0.5), 0.0)
+check('a coin of 0 or 1, by seed', lambda: round(spread(lambda rng: float(rng.random() < 0.5)), 6), round((lambda v: (sum((x - sum(v) / 30) ** 2 for x in v) / 30) ** 0.5)([float(random.Random(s).random() < 0.5) for s in range(30)]), 6))
+check('rejection, on the rare sight', lambda: 0.02 < spread(lambda rng: rejection('heat', RARE, 2000, rng)[0]) < 0.08)
+check('weighting is several times steadier', lambda: spread(lambda rng: weighted('heat', RARE, 2000, rng)) < spread(lambda rng: rejection('heat', RARE, 2000, rng)[0]) / 3)
+```
+```done
+Same samples, same seeds, and weighting is about six times steadier. For rejection to match it, it would need about 36 times as many samples: spread falls only with the root of how many you draw.
+```
+```python answer
+import itertools
+import random
+
+NET = {
+    'away': ([], {(): 0.2}),
+    'heat': ([], {(): 0.1}),
+    'dry': (['away', 'heat'], {(True, True): 0.95, (True, False): 0.6,
+                               (False, True): 0.7, (False, False): 0.05}),
+    'wilt': (['dry'], {(True,): 0.8, (False,): 0.1}),
+    'news': (['heat'], {(True,): 0.9, (False,): 0.05}),
+}
+
+
+def chance_of(name, value, world):
+    parents, table = NET[name]
+    p = table[tuple(world[one] for one in parents)]
+    return p if value else 1 - p
+
+
+def ask(query, evidence):
+    hidden = [name for name in NET if name not in evidence]
+    yes = total = 0.0
+    for values in itertools.product([True, False], repeat=len(hidden)):
+        world = {**evidence, **dict(zip(hidden, values))}
+        p = 1.0
+        for name in NET:
+            p *= chance_of(name, world[name], world)
+        total += p
+        yes += p if world[query] else 0
+    return yes / total
+
+
+def sample(rng):
+    world = {}
+    for name in NET:
+        world[name] = rng.random() < chance_of(name, True, world)
+    return world
+
+
+def rejection(query, evidence, n, rng):
+    kept = yes = 0
+    for _ in range(n):
+        world = sample(rng)
+        if all(world[name] == value for name, value in evidence.items()):
+            kept += 1
+            yes += world[query]
+    return (yes / kept if kept else None), kept
+
+
+RARE = {'dry': True, 'wilt': False, 'news': True}
+
+
+def weighted(query, evidence, n, rng):
+    yes = total = 0.0
+    for _ in range(n):
+        world, weight = {}, 1.0
+        for name in NET:
+            if name in evidence:
+                world[name] = evidence[name]
+                weight *= chance_of(name, world[name], world)
+            else:
+                world[name] = rng.random() < chance_of(name, True, world)
+        total += weight
+        if world[query]:
+            yes += weight
+    return yes / total
+
+
+def spread(estimate):
+    answers = [estimate(random.Random(seed)) for seed in range(30)]
+    mean = sum(answers) / len(answers)
+    return (sum((one - mean) ** 2 for one in answers) / len(answers)) ** 0.5
+```
+
+# A chain of hours
+## Where the cat will be
+A cat spends each hour asleep, eating or out. What it does next hour depends only on what it does now: asleep now, it is still asleep an hour later with chance 0.7. A table of such chances, a row for each state, is a **Markov chain**. Each row adds up to 1.
+
+You may not know where the cat is now, only a distribution: asleep with chance 0.5, say. The next hour's distribution is, for each state next, the chance of each state now times the chance of moving from it, added up.
+
+**In practice.** The model of letters that looks one letter back, in Language models, is a Markov chain on letters. So are simple models of queues, of wear in machines, and of a board game's squares.
+
+> **Try it.** Write `step(dist, chain)`, one hour on, and `after(dist, chain, n)`, `n` hours on.
+
+```python start chain.py
+CAT = {
+    'asleep': {'asleep': 0.7, 'eating': 0.2, 'out': 0.1},
+    'eating': {'asleep': 0.5, 'eating': 0.1, 'out': 0.4},
+    'out': {'asleep': 0.3, 'eating': 0.2, 'out': 0.5},
+}
+
+
+def step(dist, chain):
+    """The distribution an hour later."""
+    return dist
+
+
+def after(dist, chain, n):
+    """The distribution n hours later."""
+    return dist
+
+
+now = {'asleep': 1.0, 'eating': 0.0, 'out': 0.0}
+for hour in range(13):
+    later = after(now, CAT, hour)
+    for state in CAT:
+        print(f'@line cat/{state}', hour, later[state])
+print(after(now, CAT, 2))
+```
+```python tests
+_asleep = {'asleep': 1.0, 'eating': 0.0, 'out': 0.0}
+_round = lambda dist: {state: round(p, 6) for state, p in dist.items()}
+check('an hour after sleeping', lambda: _round(step(_asleep, CAT)), {'asleep': 0.7, 'eating': 0.2, 'out': 0.1})
+check('half asleep, half out', lambda: _round(step({'asleep': 0.5, 'eating': 0.0, 'out': 0.5}, CAT)), {'asleep': 0.5, 'eating': 0.2, 'out': 0.3})
+check('two hours after sleeping', lambda: _round(after(_asleep, CAT, 2)), {'asleep': 0.62, 'eating': 0.18, 'out': 0.2})
+check('no hours at all', lambda: _round(after(_asleep, CAT, 0)), _asleep)
+check('a light that flips', lambda: [after({'on': 1.0, 'off': 0.0}, {'on': {'off': 1.0}, 'off': {'on': 1.0}}, n)['on'] for n in (1, 2, 3)], [0.0, 1.0, 0.0])
+```
+```done
+The lines flatten within a few hours. Where the cat began matters less and less.
+```
+```python answer
+CAT = {
+    'asleep': {'asleep': 0.7, 'eating': 0.2, 'out': 0.1},
+    'eating': {'asleep': 0.5, 'eating': 0.1, 'out': 0.4},
+    'out': {'asleep': 0.3, 'eating': 0.2, 'out': 0.5},
+}
+
+
+def step(dist, chain):
+    out = {state: 0.0 for state in chain}
+    for state, p in dist.items():
+        for nxt, q in chain[state].items():
+            out[nxt] += p * q
+    return out
+
+
+def after(dist, chain, n):
+    for _ in range(n):
+        dist = step(dist, chain)
+    return dist
+```
+
+## Two hours, by hand
+Before the machine does it again, do it once yourself, on paper.
+
+The cat is out now. In an hour, it is somewhere by the row of `out`. In two hours, each of those chances is spread again by its own row, and what lands on each state is added up.
+
+Write the three chances for two hours from now in `BY_HAND`, as numbers you worked out, without calling `step`. They should add up to 1: if they do not, look for a row you used the wrong way round.
+
+> **Then.** Fill in `BY_HAND`, then run it to hold your numbers against `after`.
+
+```python start hand.py on
+BY_HAND = {'asleep': 0.0, 'eating': 0.0, 'out': 0.0}
+
+print('by hand ', BY_HAND)
+print('by step ', after({'asleep': 0.0, 'eating': 0.0, 'out': 1.0}, CAT, 2))
+```
+```python tests
+_out = after({'asleep': 0.0, 'eating': 0.0, 'out': 1.0}, CAT, 2)
+check('they add up to 1', lambda: round(sum(BY_HAND.values()), 6), 1.0)
+check('asleep in two hours', lambda: round(BY_HAND['asleep'], 6), round(_out['asleep'], 6))
+check('eating in two hours', lambda: round(BY_HAND['eating'], 6), round(_out['eating'], 6))
+check('out in two hours', lambda: round(BY_HAND['out'], 6), round(_out['out'], 6))
+```
+```done
+0.46, 0.18 and 0.36. Each is a sum of three products: three ways of getting there. A step of a chain is a table of numbers times a row of numbers, which Linear algebra calls a matrix times a vector.
+```
+```python answer
+CAT = {
+    'asleep': {'asleep': 0.7, 'eating': 0.2, 'out': 0.1},
+    'eating': {'asleep': 0.5, 'eating': 0.1, 'out': 0.4},
+    'out': {'asleep': 0.3, 'eating': 0.2, 'out': 0.5},
+}
+
+
+def step(dist, chain):
+    out = {state: 0.0 for state in chain}
+    for state, p in dist.items():
+        for nxt, q in chain[state].items():
+            out[nxt] += p * q
+    return out
+
+
+def after(dist, chain, n):
+    for _ in range(n):
+        dist = step(dist, chain)
+    return dist
+
+
+BY_HAND = {'asleep': 0.46, 'eating': 0.18, 'out': 0.36}
+```
+
+## Where it settles
+Run the chain long enough and it forgets where it began. The distribution stops changing: one more step gives the same back. That is the **stationary distribution**, and it is also the share of all its hours the cat spends in each state.
+
+Find it by stepping, from an even start, until no chance moves by more than `1e-12`.
+
+Not every chain settles. A light that is on one hour and off the next flips forever when it starts from on. From an even start it is already settled, at a half each. Still, stop after 10,000 steps whatever happens, so that no chain can keep you waiting.
+
+> **Then.** Write `settle(chain)`.
+
+```python start settle.py on
+def settle(chain):
+    """The distribution that one more step does not change."""
+    return {state: 1 / len(chain) for state in chain}
+
+
+found = settle(CAT)
+print('settled:   ', found)
+print('a step on: ', step(found, CAT))
+```
+```python tests
+_round = lambda dist: {state: round(p, 6) for state, p in dist.items()}
+check('the cat', lambda: _round(settle(CAT)), {'asleep': round(37 / 66, 6), 'eating': round(12 / 66, 6), 'out': round(17 / 66, 6)})
+check('a step does not change it', lambda: _round(step(settle(CAT), CAT)), _round(settle(CAT)))
+check('a light that flips', lambda: _round(settle({'on': {'off': 1.0}, 'off': {'on': 1.0}})), {'on': 0.5, 'off': 0.5})
+check('a state that is never left', lambda: _round(settle({'a': {'a': 0.5, 'b': 0.5}, 'b': {'b': 1.0}})), {'a': 0.0, 'b': 1.0})
+```
+```done
+The cat is asleep 37 hours in 66, wherever it began. A chain's long run is a fact about the chain alone, which is what the next step uses.
+```
+```python answer
+CAT = {
+    'asleep': {'asleep': 0.7, 'eating': 0.2, 'out': 0.1},
+    'eating': {'asleep': 0.5, 'eating': 0.1, 'out': 0.4},
+    'out': {'asleep': 0.3, 'eating': 0.2, 'out': 0.5},
+}
+
+
+def step(dist, chain):
+    out = {state: 0.0 for state in chain}
+    for state, p in dist.items():
+        for nxt, q in chain[state].items():
+            out[nxt] += p * q
+    return out
+
+
+def after(dist, chain, n):
+    for _ in range(n):
+        dist = step(dist, chain)
+    return dist
+
+
+def settle(chain):
+    dist = {state: 1 / len(chain) for state in chain}
+    for _ in range(10000):
+        nxt = step(dist, chain)
+        if max(abs(nxt[state] - dist[state]) for state in chain) < 1e-12:
+            return nxt
+        dist = nxt
+    return dist
+```
+
+## A surfer on links
+A small town has five web pages, linked as `LINKS` says. Somebody clicks on and on. With chance 0.85 they follow one of the page's links, each as likely. Otherwise they grow bored and jump to any page at all, each as likely.
+
+That is a Markov chain whose states are pages. Its stationary distribution is called **PageRank**: a page ranks high when pages that rank high link to it. A search engine once ordered its answers by it.
+
+So the row of a page gives `(1 - d) / N` to every page, for the jump, and adds `d` split evenly over its links. Without the jump, a surfer could be caught for good in a corner of the web, and the ranks would say only where that corner is.
+
+> **Then.** Write `chain_of(links, d)`, and rank the town's pages with `settle`.
+
+```python start links.py on
+LINKS = {
+    'home': ['bakery', 'market', 'library'],
+    'bakery': ['home', 'market'],
+    'market': ['home'],
+    'library': ['home', 'park'],
+    'park': ['library'],
+}
+
+
+def chain_of(links, d=0.85):
+    """A Markov chain on pages: follow a link with chance d, else jump anywhere."""
+    return {page: {other: 1 / len(links) for other in links} for page in links}
+
+
+ranks = settle(chain_of(LINKS))
+print('@bars ranks', [round(ranks[page], 4) for page in LINKS])
+for page in sorted(ranks, key=ranks.get, reverse=True):
+    print(f'{page:8} {ranks[page]:.4f}')
+```
+```python tests
+_round = lambda dist: {state: round(p, 4) for state, p in dist.items()}
+check('a page with one link', lambda: _round(chain_of(LINKS)['market']), {'home': 0.88, 'bakery': 0.03, 'market': 0.03, 'library': 0.03, 'park': 0.03})
+check('a page with three', lambda: round(chain_of(LINKS)['home']['library'], 6), round(0.03 + 0.85 / 3, 6))
+check('every row adds up to 1', lambda: all(abs(sum(row.values()) - 1) < 1e-9 for row in chain_of(LINKS).values()))
+check('another damping', lambda: _round(chain_of({'a': ['b'], 'b': ['a']}, 0.5)['a']), {'a': 0.25, 'b': 0.75})
+check('the ranks', lambda: _round(settle(chain_of(LINKS))), {'home': 0.3335, 'bakery': 0.1245, 'market': 0.1774, 'library': 0.2348, 'park': 0.1298})
+```
+```done
+Home ranks first, linked from every page but the park. The market, linked from home and the bakery, beats the bakery, which only home links to.
+```
+```python answer
+CAT = {
+    'asleep': {'asleep': 0.7, 'eating': 0.2, 'out': 0.1},
+    'eating': {'asleep': 0.5, 'eating': 0.1, 'out': 0.4},
+    'out': {'asleep': 0.3, 'eating': 0.2, 'out': 0.5},
+}
+
+
+def step(dist, chain):
+    out = {state: 0.0 for state in chain}
+    for state, p in dist.items():
+        for nxt, q in chain[state].items():
+            out[nxt] += p * q
+    return out
+
+
+def after(dist, chain, n):
+    for _ in range(n):
+        dist = step(dist, chain)
+    return dist
+
+
+def settle(chain):
+    dist = {state: 1 / len(chain) for state in chain}
+    for _ in range(10000):
+        nxt = step(dist, chain)
+        if max(abs(nxt[state] - dist[state]) for state in chain) < 1e-12:
+            return nxt
+        dist = nxt
+    return dist
+
+
+LINKS = {
+    'home': ['bakery', 'market', 'library'],
+    'bakery': ['home', 'market'],
+    'market': ['home'],
+    'library': ['home', 'park'],
+    'park': ['library'],
+}
+
+
+def chain_of(links, d=0.85):
+    n = len(links)
+    chain = {}
+    for page, out in links.items():
+        row = {other: (1 - d) / n for other in links}
+        for other in out:
+            row[other] += d / len(out)
+        chain[page] = row
+    return chain
+```
+
+## A page with no way out
+The park's page now links to a notice board too, and the notice board links nowhere.
+
+Run it, and look at the total. In the notice board's row only the jumps are left: with chance 0.85 the surfer goes nowhere at all. Each step a little chance leaks out of the chain, and in the long run all of it does. `settle` finds every rank at 0.
+
+The usual mend: a surfer on a page with no links jumps to any page, each as likely. Its row is then even, and adds up to 1 like the rest.
+
+> **Further.** Mend `chain_of`, so that a page with no links out spreads all its chance over every page.
+
+```python start notice.py on
+TOWN = dict(LINKS, park=['library', 'notice'], notice=[])
+
+ranks = settle(chain_of(TOWN))
+print('together:', round(sum(ranks.values()), 4))
+for page in sorted(ranks, key=ranks.get, reverse=True):
+    print(f'{page:8} {ranks[page]:.4f}')
+```
+```python tests
+_round = lambda dist: {state: round(p, 4) for state, p in dist.items()}
+check('the ranks add up to 1', lambda: round(sum(settle(chain_of(TOWN)).values()), 6), 1.0)
+check("the notice board's row is even", lambda: _round(chain_of(TOWN)['notice']), {page: round(1 / 6, 4) for page in TOWN})
+check('pages with links are as before', lambda: _round(chain_of(LINKS)['home']), _round({'home': 0.03, 'bakery': 0.03 + 0.85 / 3, 'market': 0.03 + 0.85 / 3, 'library': 0.03 + 0.85 / 3, 'park': 0.03}))
+check('the ranks', lambda: _round(settle(chain_of(TOWN))), {'home': 0.3201, 'bakery': 0.1276, 'market': 0.1819, 'library': 0.1749, 'park': 0.1113, 'notice': 0.0842})
+```
+```done
+Every row adds up to 1 again, and so do the ranks. A chain whose rows do not add up to 1 is not a chain: check that first whenever a long run comes out strange.
+```
+```python answer
+CAT = {
+    'asleep': {'asleep': 0.7, 'eating': 0.2, 'out': 0.1},
+    'eating': {'asleep': 0.5, 'eating': 0.1, 'out': 0.4},
+    'out': {'asleep': 0.3, 'eating': 0.2, 'out': 0.5},
+}
+
+
+def step(dist, chain):
+    out = {state: 0.0 for state in chain}
+    for state, p in dist.items():
+        for nxt, q in chain[state].items():
+            out[nxt] += p * q
+    return out
+
+
+def after(dist, chain, n):
+    for _ in range(n):
+        dist = step(dist, chain)
+    return dist
+
+
+def settle(chain):
+    dist = {state: 1 / len(chain) for state in chain}
+    for _ in range(10000):
+        nxt = step(dist, chain)
+        if max(abs(nxt[state] - dist[state]) for state in chain) < 1e-12:
+            return nxt
+        dist = nxt
+    return dist
+
+
+LINKS = {
+    'home': ['bakery', 'market', 'library'],
+    'bakery': ['home', 'market'],
+    'market': ['home'],
+    'library': ['home', 'park'],
+    'park': ['library'],
+}
+
+
+def chain_of(links, d=0.85):
+    n = len(links)
+    chain = {}
+    for page, out in links.items():
+        row = {other: (1 - d) / n for other in links}
+        targets = out if out else list(links)
+        for other in targets:
+            row[other] += d / len(targets)
+        chain[page] = row
+    return chain
+
+
+TOWN = dict(LINKS, park=['library', 'notice'], notice=[])
+```
+
+# What the river hides
+## Seen only through the ferry
+A ferry crosses a river once a day. You cannot see the river, only whether the ferry ran. When the water is high, it often stops.
+
+The river is a Markov chain, high or low, each day's level depending on the day before. What you see depends only on that day's level. A chain you cannot see, with signs of it that you can, is a **hidden Markov model**.
+
+To follow the river: move yesterday's belief one step along the chain, weigh each level by how likely it made what you saw today, and divide by the total. That is **filtering**. Leave out the division, and the numbers shrink every day until they round to 0.
+
+**In practice.** Models like this read speech for decades, and still find genes in DNA.
+
+> **Try it.** Write `filtered(seen)`: the belief at the end of each day. On the first day there is nothing to move: begin from `START`.
+
+```python start river.py
+RIVER = {'low': {'low': 0.8, 'high': 0.2}, 'high': {'low': 0.3, 'high': 0.7}}
+FERRY = {'low': {'ran': 0.9, 'stopped': 0.1}, 'high': {'ran': 0.4, 'stopped': 0.6}}
+START = {'low': 0.6, 'high': 0.4}
+
+
+def step(dist, chain):
+    out = {state: 0.0 for state in chain}
+    for state, p in dist.items():
+        for nxt, q in chain[state].items():
+            out[nxt] += p * q
+    return out
+
+
+def filtered(seen):
+    """The belief about the river at the end of each day, from what the ferry did so far."""
+    return [dict(START) for _ in seen]
+
+
+WEEK = ['ran', 'ran', 'stopped', 'stopped', 'ran', 'stopped', 'ran']
+for day, belief in enumerate(filtered(WEEK)):
+    print('@line river/high', day + 1, belief['high'])
+    print(day + 1, WEEK[day], {level: round(p, 3) for level, p in belief.items()})
+```
+```python tests
+_round = lambda dist: {state: round(p, 6) for state, p in dist.items()}
+check('one day it ran', lambda: _round(filtered(['ran'])[0]), {'low': round(0.54 / 0.7, 6), 'high': round(0.16 / 0.7, 6)})
+check('one day it stopped', lambda: _round(filtered(['stopped'])[0]), {'low': 0.2, 'high': 0.8})
+check('two days it stopped', lambda: _round(filtered(['stopped', 'stopped'])[1]), {'low': 0.1, 'high': 0.9})
+check('a belief for each day', lambda: len(filtered(WEEK)), 7)
+check('three years, each day adding up to 1', lambda: all(abs(sum(b.values()) - 1) < 1e-9 for b in filtered(['ran', 'stopped', 'stopped'] * 365)))
+```
+```done
+Two stops in a row and you are nine parts in ten sure the river is high. A run of the ferry brings the belief down again, though never at once: the river remembers yesterday.
+```
+```python answer
+RIVER = {'low': {'low': 0.8, 'high': 0.2}, 'high': {'low': 0.3, 'high': 0.7}}
+FERRY = {'low': {'ran': 0.9, 'stopped': 0.1}, 'high': {'ran': 0.4, 'stopped': 0.6}}
+START = {'low': 0.6, 'high': 0.4}
+
+
+def step(dist, chain):
+    out = {state: 0.0 for state in chain}
+    for state, p in dist.items():
+        for nxt, q in chain[state].items():
+            out[nxt] += p * q
+    return out
+
+
+def filtered(seen):
+    beliefs, belief = [], dict(START)
+    for day, what in enumerate(seen):
+        if day:
+            belief = step(belief, RIVER)
+        belief = {level: p * FERRY[level][what] for level, p in belief.items()}
+        total = sum(belief.values())
+        belief = {level: p / total for level, p in belief.items()}
+        beliefs.append(belief)
+    return beliefs
+
+
+WEEK = ['ran', 'ran', 'stopped', 'stopped', 'ran', 'stopped', 'ran']
+```
+
+## The likeliest story
+Filtering speaks of one day at a time. Sometimes you want the whole week's **story**: the row of levels most likely to have given everything you saw.
+
+The chance of one story is a product: the first day's start and sign, then for each day after it, the move and the sign. Trying every story takes 2 to the power of the days.
+
+Instead, keep for each level the best story so far that ends in it, with its chance. Tomorrow's best story ending in a level is one of today's two, made one day longer: whichever gives the larger chance, times the move, times tomorrow's sign. At the end, take the better of the two. This is the **Viterbi** way, after the engineer who found it.
+
+> **Then.** Write `story(seen)`: the likeliest row of levels, one for each day.
+
+```python start story.py on
+def story(seen):
+    """The likeliest row of levels to have given what the ferry did."""
+    return ['low' for _ in seen]
+
+
+print(story(WEEK))
+```
+```python tests
+import itertools as _it
+
+
+def _chance(path, seen):
+    p = START[path[0]] * FERRY[path[0]][seen[0]]
+    for a, b, what in zip(path, path[1:], seen[1:]):
+        p *= RIVER[a][b] * FERRY[b][what]
+    return p
+
+
+def _best(seen):
+    return list(max(_it.product(['low', 'high'], repeat=len(seen)), key=lambda path: _chance(path, seen)))
+
+
+check('one day it ran', lambda: story(['ran']), ['low'])
+check('one day it stopped', lambda: story(['stopped']), ['high'])
+check('one stop between two runs', lambda: story(['ran', 'stopped', 'ran']), ['low', 'low', 'low'])
+check('a run, then two stops', lambda: story(['ran', 'stopped', 'stopped']), ['high', 'high', 'high'])
+check('the week', lambda: story(WEEK), _best(WEEK))
+check('a fortnight, against every story', lambda: story(['stopped', 'ran', 'ran', 'stopped', 'stopped', 'ran', 'ran', 'ran', 'stopped', 'ran', 'stopped', 'stopped']), _best(['stopped', 'ran', 'ran', 'stopped', 'stopped', 'ran', 'ran', 'ran', 'stopped', 'ran', 'stopped', 'stopped']))
+```
+```done
+Two numbers a day, whatever the length of the week, against two to the power of the days. The same trick of keeping only the best way into each state is in Dynamic programming.
+```
+```python answer
+RIVER = {'low': {'low': 0.8, 'high': 0.2}, 'high': {'low': 0.3, 'high': 0.7}}
+FERRY = {'low': {'ran': 0.9, 'stopped': 0.1}, 'high': {'ran': 0.4, 'stopped': 0.6}}
+START = {'low': 0.6, 'high': 0.4}
+
+
+def step(dist, chain):
+    out = {state: 0.0 for state in chain}
+    for state, p in dist.items():
+        for nxt, q in chain[state].items():
+            out[nxt] += p * q
+    return out
+
+
+def filtered(seen):
+    beliefs, belief = [], dict(START)
+    for day, what in enumerate(seen):
+        if day:
+            belief = step(belief, RIVER)
+        belief = {level: p * FERRY[level][what] for level, p in belief.items()}
+        total = sum(belief.values())
+        belief = {level: p / total for level, p in belief.items()}
+        beliefs.append(belief)
+    return beliefs
+
+
+WEEK = ['ran', 'ran', 'stopped', 'stopped', 'ran', 'stopped', 'ran']
+
+
+def story(seen):
+    best = {level: (START[level] * FERRY[level][seen[0]], [level]) for level in START}
+    for what in seen[1:]:
+        best = {
+            level: max(((p * RIVER[before][level] * FERRY[level][what], path + [level])
+                        for before, (p, path) in best.items()), key=lambda one: one[0])
+            for level in START
+        }
+    return max(best.values(), key=lambda one: one[0])[1]
+```
+
+## One day at a time is not the story
+Why not take, for each day, the level that filtering finds likeliest? Decide first. The ferry ran, stopped, ran. What does filtering say each day, and what does the story say?
+
+Write `one_by_one(seen)`, the likeliest level of each day by `filtered`. Then write `path_chance(path, seen)`, the chance of a row of levels and of what was seen together, to hold the two rows against each other.
+
+> **Then.** Write both, run it, and compare the two rows and their chances.
+
+```python start apart.py on
+def one_by_one(seen):
+    """The likeliest level of each day, by filtering."""
+    return []
+
+
+def path_chance(path, seen):
+    """The chance of this row of levels and of what was seen, together."""
+    return 0.0
+
+
+for seen in (['ran', 'stopped', 'ran'], ['ran', 'stopped', 'stopped'], WEEK):
+    a, b = one_by_one(seen), story(seen)
+    print(seen)
+    print('  one by one', a, f'{path_chance(a, seen):.6f}')
+    print('  the story ', b, f'{path_chance(b, seen):.6f}')
+```
+```python tests
+check('ran, stopped, ran, one by one', lambda: one_by_one(['ran', 'stopped', 'ran']), ['low', 'high', 'low'])
+check('ran, stopped, stopped, one by one', lambda: one_by_one(['ran', 'stopped', 'stopped']), ['low', 'high', 'high'])
+check('the chance of the story', lambda: path_chance(['low', 'low', 'low'], ['ran', 'stopped', 'ran']), 0.6 * 0.9 * 0.8 * 0.1 * 0.8 * 0.9)
+check('the chance of one by one', lambda: path_chance(['low', 'high', 'low'], ['ran', 'stopped', 'ran']), 0.6 * 0.9 * 0.2 * 0.6 * 0.3 * 0.9)
+check('one day', lambda: path_chance(['high'], ['stopped']), 0.4 * 0.6)
+check('the story is never less likely', lambda: all(path_chance(story(s), s) >= path_chance(one_by_one(s), s) for s in (WEEK, ['stopped', 'ran', 'stopped', 'ran'], ['ran'] * 5)))
+```
+```done
+For ran, stopped, ran, the middle day is likelier high when taken alone. But a river that rises for one day and falls the next is rarer than a ferry that stops once for nothing, so the story says low all through, and is nearly twice as likely. And in ran, stopped, stopped, the story changes its mind about the first day: filtering never looks back.
+```
+```python answer
+RIVER = {'low': {'low': 0.8, 'high': 0.2}, 'high': {'low': 0.3, 'high': 0.7}}
+FERRY = {'low': {'ran': 0.9, 'stopped': 0.1}, 'high': {'ran': 0.4, 'stopped': 0.6}}
+START = {'low': 0.6, 'high': 0.4}
+
+
+def step(dist, chain):
+    out = {state: 0.0 for state in chain}
+    for state, p in dist.items():
+        for nxt, q in chain[state].items():
+            out[nxt] += p * q
+    return out
+
+
+def filtered(seen):
+    beliefs, belief = [], dict(START)
+    for day, what in enumerate(seen):
+        if day:
+            belief = step(belief, RIVER)
+        belief = {level: p * FERRY[level][what] for level, p in belief.items()}
+        total = sum(belief.values())
+        belief = {level: p / total for level, p in belief.items()}
+        beliefs.append(belief)
+    return beliefs
+
+
+WEEK = ['ran', 'ran', 'stopped', 'stopped', 'ran', 'stopped', 'ran']
+
+
+def story(seen):
+    best = {level: (START[level] * FERRY[level][seen[0]], [level]) for level in START}
+    for what in seen[1:]:
+        best = {
+            level: max(((p * RIVER[before][level] * FERRY[level][what], path + [level])
+                        for before, (p, path) in best.items()), key=lambda one: one[0])
+            for level in START
+        }
+    return max(best.values(), key=lambda one: one[0])[1]
+
+
+def one_by_one(seen):
+    return [max(belief, key=belief.get) for belief in filtered(seen)]
+
+
+def path_chance(path, seen):
+    p = START[path[0]] * FERRY[path[0]][seen[0]]
+    for a, b, what in zip(path, path[1:], seen[1:]):
+        p *= RIVER[a][b] * FERRY[b][what]
+    return p
+```
+
+## Three thousand days
+Give `story` three thousand days: 1,500 in which the ferry mostly stopped, then 1,500 in which it mostly ran. Run it, and count.
+
+The first 740 days are right, and the next 760 wrong. After about 700 days, each chance the story keeps is a product of 700 numbers below 1, and it rounds to `0.0`. From there on every story ties at nothing, and `max` takes the first it meets, low. The second half is right only by that luck.
+
+Filtering was spared by dividing each day. A story cannot divide that way, but it can keep **logarithms**: add `log` of each number where you multiplied. The largest sum belongs to the largest product, and a sum of a few thousand logs is a plain number.
+
+> **Further.** Mend `story` with logarithms, so that the long run comes out right.
+
+```python start long.py on
+import math
+
+LONG = ['stopped', 'stopped', 'ran'] * 500 + ['ran', 'ran', 'stopped'] * 500
+
+found = story(LONG)
+print('high in the first half:', found[:1500].count('high'), 'of 1500')
+print('low in the second half:', found[1500:].count('low'), 'of 1500')
+for day in range(0, 3000, 25):
+    print('@line story/high', day, 1 if found[day] == 'high' else 0)
+```
+```python tests
+check('the first half is high', lambda: story(LONG)[:1500].count('high') > 1450)
+check('the second half is low', lambda: story(LONG)[1500:].count('low') > 1450)
+check('short stories as before', lambda: (story(['ran', 'stopped', 'ran']), story(['ran', 'stopped', 'stopped'])), (['low', 'low', 'low'], ['high', 'high', 'high']))
+check('the week as before', lambda: story(WEEK), ['low', 'low', 'high', 'high', 'high', 'high', 'high'])
+```
+```done
+Nothing about the river changed: only how the numbers were kept. Products of many chances are kept as sums of logarithms nearly everywhere, in training models too, for this reason.
+```
+```python answer
+import math
+
+RIVER = {'low': {'low': 0.8, 'high': 0.2}, 'high': {'low': 0.3, 'high': 0.7}}
+FERRY = {'low': {'ran': 0.9, 'stopped': 0.1}, 'high': {'ran': 0.4, 'stopped': 0.6}}
+START = {'low': 0.6, 'high': 0.4}
+
+
+def step(dist, chain):
+    out = {state: 0.0 for state in chain}
+    for state, p in dist.items():
+        for nxt, q in chain[state].items():
+            out[nxt] += p * q
+    return out
+
+
+def filtered(seen):
+    beliefs, belief = [], dict(START)
+    for day, what in enumerate(seen):
+        if day:
+            belief = step(belief, RIVER)
+        belief = {level: p * FERRY[level][what] for level, p in belief.items()}
+        total = sum(belief.values())
+        belief = {level: p / total for level, p in belief.items()}
+        beliefs.append(belief)
+    return beliefs
+
+
+WEEK = ['ran', 'ran', 'stopped', 'stopped', 'ran', 'stopped', 'ran']
+
+
+def story(seen):
+    best = {level: (math.log(START[level] * FERRY[level][seen[0]]), [level]) for level in START}
+    for what in seen[1:]:
+        best = {
+            level: max(((p + math.log(RIVER[before][level] * FERRY[level][what]), path + [level])
+                        for before, (p, path) in best.items()), key=lambda one: one[0])
+            for level in START
+        }
+    return max(best.values(), key=lambda one: one[0])[1]
+
+
+def one_by_one(seen):
+    return [max(belief, key=belief.get) for belief in filtered(seen)]
+
+
+def path_chance(path, seen):
+    p = START[path[0]] * FERRY[path[0]][seen[0]]
+    for a, b, what in zip(path, path[1:], seen[1:]):
+        p *= RIVER[a][b] * FERRY[b][what]
+    return p
+
+
+LONG = ['stopped', 'stopped', 'ran'] * 500 + ['ran', 'ran', 'stopped'] * 500
+```
+
+# On your own: the cat on the shelves
+## Nothing is given
+Everything here is yours.
+
+A cat lives on a row of shelves, numbered from 0. Each hour it stays put with chance `stay`, or else jumps to a shelf beside its own, each as likely. A microphone by shelf 0 hears a purr with chance `ear[shelf]`.
+
+In the first hour, the cat is where its long run puts it. Each hour after, it moves, then the microphone listens. `heard` says, each hour, whether it purred.
+
+- `shelves(n, stay)`: the chain, `{shelf: {shelf: chance}}`.
+- `long_run(chain)`: where it spends its hours.
+- `where(chain, ear, heard)`: the belief in the last hour.
+- `story(chain, ear, heard)`: its likeliest shelves, over as many as 2,000 hours. `math.log(0)` fails: give `-math.inf`.
+
+> **Try it.** Write all four. Which shelves get the most hours? Decide, then run.
+
+```python start shelves.py
+# Nothing is given. Write shelves, long_run, where and story, and try them out here.
+```
+```python tests
+import itertools as _it
+
+_round = lambda dist: {k: round(v, 6) for k, v in dist.items()}
+_EAR = {0: 0.9, 1: 0.5, 2: 0.2, 3: 0.05}
+
+
+def _best(chain, ear, heard):
+    first = long_run(chain)
+    sign = lambda shelf, h: ear[shelf] if h else 1 - ear[shelf]
+
+    def chance(path):
+        p = first[path[0]] * sign(path[0], heard[0])
+        for a, b, h in zip(path, path[1:], heard[1:]):
+            p *= chain[a].get(b, 0.0) * sign(b, h)
+        return p
+    return list(max(_it.product(list(chain), repeat=len(heard)), key=chance))
+
+
+check('three shelves, half the time staying', lambda: {s: {t: round(p, 6) for t, p in row.items() if p} for s, row in shelves(3, 0.5).items()}, {0: {0: 0.5, 1: 0.5}, 1: {0: 0.25, 1: 0.5, 2: 0.25}, 2: {1: 0.5, 2: 0.5}})
+check('every row adds up to 1', lambda: all(abs(sum(row.values()) - 1) < 1e-9 for row in shelves(6, 0.3).values()))
+check('the long run of three shelves', lambda: _round(long_run(shelves(3, 0.5))), {0: 0.25, 1: 0.5, 2: 0.25})
+check('the long run of four', lambda: _round(long_run(shelves(4, 0.6))), {0: round(1 / 6, 6), 1: round(1 / 3, 6), 2: round(1 / 3, 6), 3: round(1 / 6, 6)})
+check('one purr', lambda: _round(where(shelves(4, 0.6), _EAR, [True])), {0: 0.382979, 1: 0.425532, 2: 0.170213, 3: 0.021277})
+check('two hours of quiet', lambda: _round(where(shelves(4, 0.6), _EAR, [False, False])), {0: 0.010064, 1: 0.185794, 2: 0.476872, 3: 0.327269})
+check('six hours', lambda: _round(where(shelves(4, 0.6), _EAR, [True, True, False, False, False, True])), {0: 0.196224, 1: 0.456401, 2: 0.305419, 3: 0.041955})
+check('the story of six hours', lambda: story(shelves(4, 0.6), _EAR, [True, True, False, False, False, True]), [0, 0, 1, 1, 1, 1])
+for _heard in ([True, False, True, True, False, False, False], [True, True, True, False, True, False, False, False]):
+    check(f'the story of {len(_heard)} hours, against every story', lambda: story(shelves(4, 0.6), _EAR, _heard), _best(shelves(4, 0.6), _EAR, _heard))
+check('five shelves, against every story', lambda: story(shelves(5, 0.7), {0: 0.9, 1: 0.6, 2: 0.3, 3: 0.1, 4: 0.05}, [True, False, False, False, False, True]), [2, 2, 2, 2, 2, 2])
+_heard = ([True] * 50 + [False] * 50) * 20
+_long = story(shelves(4, 0.6), _EAR, _heard)
+check('2,000 hours: near while it purrs, far while it is quiet', lambda: sum((one <= 1) == h for one, h in zip(_long, _heard)) >= 1950)
+check('2,000 hours: still right at the end', lambda: sum((one <= 1) == h for one, h in zip(_long[-200:], _heard[-200:])) >= 190)
+```
+```done
+The middle shelves get twice the hours of the ends: they have two ways in. You built a chain, its long run, a filter and a story from nothing, and the story held over 2,000 hours.
+```
+```python answer
+import math
+
+
+def shelves(n, stay):
+    chain = {}
+    for shelf in range(n):
+        near = [one for one in (shelf - 1, shelf + 1) if 0 <= one < n]
+        row = {one: 0.0 for one in range(n)}
+        row[shelf] += stay
+        for one in near:
+            row[one] += (1 - stay) / len(near)
+        chain[shelf] = row
+    return chain
+
+
+def step(dist, chain):
+    out = {state: 0.0 for state in chain}
+    for state, p in dist.items():
+        for nxt, q in chain[state].items():
+            out[nxt] += p * q
+    return out
+
+
+def long_run(chain):
+    dist = {state: 1 / len(chain) for state in chain}
+    for _ in range(10000):
+        nxt = step(dist, chain)
+        if max(abs(nxt[state] - dist[state]) for state in chain) < 1e-12:
+            return nxt
+        dist = nxt
+    return dist
+
+
+def sign(ear, shelf, purred):
+    return ear[shelf] if purred else 1 - ear[shelf]
+
+
+def where(chain, ear, heard):
+    belief = long_run(chain)
+    for hour, purred in enumerate(heard):
+        if hour:
+            belief = step(belief, chain)
+        belief = {shelf: p * sign(ear, shelf, purred) for shelf, p in belief.items()}
+        total = sum(belief.values())
+        belief = {shelf: p / total for shelf, p in belief.items()}
+    return belief
+
+
+def log(x):
+    return math.log(x) if x > 0 else -math.inf
+
+
+def story(chain, ear, heard):
+    first = long_run(chain)
+    best = {shelf: (log(first[shelf] * sign(ear, shelf, heard[0])), [shelf]) for shelf in chain}
+    for purred in heard[1:]:
+        best = {
+            shelf: max(((p + log(chain[before].get(shelf, 0.0) * sign(ear, shelf, purred)), path)
+                        for before, (p, path) in best.items()), key=lambda one: one[0])
+            for shelf in chain
+        }
+        best = {shelf: (p, path + [shelf]) for shelf, (p, path) in best.items()}
+    return max(best.values(), key=lambda one: one[0])[1]
+```
+
+## Check it by drawing
+A filter can be wrong in ways its own numbers will not show. So check `where` another way: by likelihood weighting, as in the third lesson.
+
+Each sample plays the cat's hours forward. Draw its first shelf from the long run, by walking up the running total of the chances. Draw each later shelf from the row of the shelf before. Instead of drawing what the microphone heard, multiply the sample's weight by the chance of what it did hear, each hour. In the end, add each sample's weight to the shelf it finished on, and divide by the total.
+
+If `drawn` and `where` disagree by more than a few hundredths over 20,000 samples, one of them is wrong.
+
+> **Further.** Write `drawn(chain, ear, heard, n, rng)`, and hold it against `where`.
+
+```python start drawn.py on
+import random
+
+
+def drawn(chain, ear, heard, n, rng):
+    """The belief about the last hour's shelf, by likelihood weighting over n samples."""
+    return {shelf: 0.0 for shelf in chain}
+
+
+EAR = {0: 0.9, 1: 0.5, 2: 0.2, 3: 0.05}
+HEARD = [True, True, False, False, False, True]
+print('by filtering', {k: round(v, 3) for k, v in where(shelves(4, 0.6), EAR, HEARD).items()})
+found = drawn(shelves(4, 0.6), EAR, HEARD, 20000, random.Random(1))
+print('by drawing  ', {k: round(v, 3) for k, v in found.items()})
+```
+```python tests
+import random as _random
+_EAR = {0: 0.9, 1: 0.5, 2: 0.2, 3: 0.05}
+_near = lambda a, b, by: all(abs(a[k] - b[k]) < by for k in b)
+_C = shelves(4, 0.6)
+check('six hours', lambda: _near(drawn(_C, _EAR, [True, True, False, False, False, True], 20000, _random.Random(2)), where(_C, _EAR, [True, True, False, False, False, True]), 0.03))
+check('two hours of quiet', lambda: _near(drawn(_C, _EAR, [False, False], 20000, _random.Random(3)), where(_C, _EAR, [False, False]), 0.03))
+check('one purr', lambda: _near(drawn(_C, _EAR, [True], 20000, _random.Random(4)), where(_C, _EAR, [True]), 0.03))
+check('it adds up to 1', lambda: round(sum(drawn(_C, _EAR, [True, False], 2000, _random.Random(5)).values()), 6), 1.0)
+check('five shelves', lambda: _near(drawn(shelves(5, 0.7), {0: 0.9, 1: 0.6, 2: 0.3, 3: 0.1, 4: 0.05}, [True, False, False, True], 20000, _random.Random(6)), where(shelves(5, 0.7), {0: 0.9, 1: 0.6, 2: 0.3, 3: 0.1, 4: 0.05}, [True, False, False, True]), 0.03))
+```
+```done
+Two ways that share nothing but the model, and they agree to a hundredth or two. That is the best check there is of either. You have used every idea of this part: a chain, its long run, a hidden state, a filter, a story and weighted samples.
+```
+```python answer
+import math
+import random
+
+
+def shelves(n, stay):
+    chain = {}
+    for shelf in range(n):
+        near = [one for one in (shelf - 1, shelf + 1) if 0 <= one < n]
+        row = {one: 0.0 for one in range(n)}
+        row[shelf] += stay
+        for one in near:
+            row[one] += (1 - stay) / len(near)
+        chain[shelf] = row
+    return chain
+
+
+def step(dist, chain):
+    out = {state: 0.0 for state in chain}
+    for state, p in dist.items():
+        for nxt, q in chain[state].items():
+            out[nxt] += p * q
+    return out
+
+
+def long_run(chain):
+    dist = {state: 1 / len(chain) for state in chain}
+    for _ in range(10000):
+        nxt = step(dist, chain)
+        if max(abs(nxt[state] - dist[state]) for state in chain) < 1e-12:
+            return nxt
+        dist = nxt
+    return dist
+
+
+def sign(ear, shelf, purred):
+    return ear[shelf] if purred else 1 - ear[shelf]
+
+
+def where(chain, ear, heard):
+    belief = long_run(chain)
+    for hour, purred in enumerate(heard):
+        if hour:
+            belief = step(belief, chain)
+        belief = {shelf: p * sign(ear, shelf, purred) for shelf, p in belief.items()}
+        total = sum(belief.values())
+        belief = {shelf: p / total for shelf, p in belief.items()}
+    return belief
+
+
+def log(x):
+    return math.log(x) if x > 0 else -math.inf
+
+
+def story(chain, ear, heard):
+    first = long_run(chain)
+    best = {shelf: (log(first[shelf] * sign(ear, shelf, heard[0])), [shelf]) for shelf in chain}
+    for purred in heard[1:]:
+        best = {
+            shelf: max(((p + log(chain[before].get(shelf, 0.0) * sign(ear, shelf, purred)), path)
+                        for before, (p, path) in best.items()), key=lambda one: one[0])
+            for shelf in chain
+        }
+        best = {shelf: (p, path + [shelf]) for shelf, (p, path) in best.items()}
+    return max(best.values(), key=lambda one: one[0])[1]
+
+
+def pick(dist, rng):
+    u, total = rng.random(), 0.0
+    for shelf, p in dist.items():
+        total += p
+        if u < total:
+            return shelf
+    return shelf
+
+
+def drawn(chain, ear, heard, n, rng):
+    first = long_run(chain)
+    weights = {shelf: 0.0 for shelf in chain}
+    for _ in range(n):
+        shelf, weight = pick(first, rng), 1.0
+        for hour, purred in enumerate(heard):
+            if hour:
+                shelf = pick(chain[shelf], rng)
+            weight *= sign(ear, shelf, purred)
+        weights[shelf] += weight
+    total = sum(weights.values())
+    return {shelf: w / total for shelf, w in weights.items()}
+```
