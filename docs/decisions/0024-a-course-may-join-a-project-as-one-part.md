@@ -6,6 +6,9 @@ proposed. It supersedes in part [0012](0012-a-workspace-holds-projects-and-a-pro
 [0014](0014-it-comes-with-learning-and-packages-are-workspaces.md): a course is a project of Learning unless it joins one. It supersedes
 in part [0015](0015-what-ships-and-what-a-person-changed-are-two-layers.md): a newer number alone in a name is not taken.
 
+Superseded in part by [0034](0034-no-part-is-called-first-steps.md) (proposed): the two lessons that draw are GPUs' first two parts,
+each the lesson, and not one part called First steps.
+
 ## Date
 
 2026-12-23

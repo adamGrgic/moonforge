@@ -8,8 +8,9 @@ import { keptIn, Places, treeIn } from './places.ts';
 import { makesOn, placeOf, projectsSaid } from './making.ts';
 import { screenOf } from './seen.ts';
 
-/** An install from before Assembly's first lessons were parts of their own: its first part, First steps, holds them. */
-const earlier = () => new Map([['moonforge.workspaces', JSON.stringify({ at: 'home', all: [{ id: 'home', name: 'Learning', projects: [{ id: 'learning', name: 'Assembly', parts: [{ id: 'first', name: 'First steps' }], last: 'first' }], last: 'learning' }], came: ['apart', 'rfspace'] })]]);
+/** An install from before Assembly's first lessons were parts of their own: its first part, First steps, holds them, kept so where First
+ *  steps gave way to its lessons (`series`), as one somebody added to is. */
+const earlier = () => new Map([['moonforge.workspaces', JSON.stringify({ at: 'home', all: [{ id: 'home', name: 'Learning', projects: [{ id: 'learning', name: 'Assembly', parts: [{ id: 'first', name: 'First steps' }], last: 'first' }], last: 'learning' }], came: ['apart', 'rfspace', 'series'] })]]);
 const store = (held: Map<string, string> = earlier()): Kept => ({ read: (key) => held.get(key) ?? null, write: (key, value) => void held.set(key, value), lasting: true });
 /** A workspace as the app holds it, with the open part's tree on a bench, and the agent's acts that make things. */
 const made = () => {

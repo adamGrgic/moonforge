@@ -1,5 +1,5 @@
 workspace: gpus | GPUs
-project: gpu4 | 5 · Building blocks
+project: gpu4 | 6 · Building blocks
 
 # A sum in four rounds
 Sixteen numbers, and one sum. With one worker that is fifteen steps. With sixteen it takes **four rounds**.

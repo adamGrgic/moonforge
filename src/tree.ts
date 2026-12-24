@@ -60,19 +60,23 @@ export const isCode = (one: Component | null | undefined): one is Component & { 
 
 /** What a project begins with: the labs for somebody learning, a part of a course by its id, or nothing but its conversation. */
 export type Begins = string;
-/** The first lessons that draw a picture, as GPUs' first steps begin: numbered there by their place, with the ids they have. */
+/** The first lessons that draw a picture, as they stood in one part of GPUs for a day: numbered there by their place, with the ids they
+ *  have. They are GPUs' first parts now, each the lesson (docs/decisions/0034); whoever kept that part has it so. */
 export const PICTURES = 'pictures';
 const ASSEMBLY = LABS.filter((one) => one.kind === 'assembly');
+/** The lessons that draw a picture, numbered as GPUs' first parts are. */
+const DRAWING = LABS.filter((one) => one.kind === 'shader').map((one, at) => ({ ...one, title: `${at + 1} · ${titleOf(one.title)}` }));
 export const SETS: Record<Begins, readonly Lab[]> = {
   labs: LABS,
   gpu1: GPU_1,
   gpu2: GPU_2,
   empty: [],
-  ...Object.fromEntries(ASSEMBLY.map((one) => [one.id, [one]])),
-  [PICTURES]: LABS.filter((one) => one.kind === 'shader').map((one, at) => ({ ...one, title: `${at + 1} · ${titleOf(one.title)}` })),
+  ...Object.fromEntries([...ASSEMBLY, ...DRAWING].map((one) => [one.id, [one]])),
+  [PICTURES]: DRAWING,
 };
-/** What a part of Assembly begins with that is one of its first lessons, by the lab's id: the part is that lesson, with no folder. */
-const BARE: ReadonlySet<Begins> = new Set(ASSEMBLY.map((one) => one.id));
+/** What a part begins with that is one of the first lessons, by the lab's id, Assembly's and GPUs': the part is that lesson, with no
+ *  folder. */
+const BARE: ReadonlySet<Begins> = new Set([...ASSEMBLY, ...DRAWING].map((one) => one.id));
 /** Every lab there is, each step of one too: a step's file has its own lab, by its id. */
 const everyLab = (): readonly Lab[] => Object.values(SETS).flat().flatMap((one) => [one, ...(one.steps ?? [])]);
 let ALL: readonly Lab[] = everyLab();
@@ -103,6 +107,8 @@ const shipsOf = (labs: readonly Lab[], bare = false): Ships[] =>
 /** A project as it begins: a folder for each lab, each in the folder of its group where it has one, and its conversation. A lab's code has
  *  the lab's own id. */
 const begins = (of: Begins): Component[] => [...laidOut(shipsOf(SETS[of] ?? [], BARE.has(of))), TALK];
+/** The ids of all that a part begins with as it ships now: whatever else is in it, somebody made or brought. */
+export const shippedIds = (of: Begins): ReadonlySet<string> => new Set(begins(of).map((one) => one.id));
 
 /** The tree as it was kept; null where none was, or none that can be read. */
 function stored(text: string | null): Component[] | null {

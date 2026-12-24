@@ -5,8 +5,9 @@ import type { Part } from './places.ts';
 import { Places, treeIn } from './places.ts';
 import { applyTidy, offerOnce, tidyNames, whyOf } from './tidy.ts';
 
-/** An install from before Assembly's first lessons were parts of their own: its first part, First steps, holds them. */
-const earlier = () => new Map([['moonforge.workspaces', JSON.stringify({ at: 'home', all: [{ id: 'home', name: 'Learning', projects: [{ id: 'learning', name: 'Assembly', parts: [{ id: 'first', name: 'First steps' }], last: 'first' }], last: 'learning' }], came: ['apart', 'rfspace'] })]]);
+/** An install from before Assembly's first lessons were parts of their own: its first part, First steps, holds them, kept so where First
+ *  steps gave way to its lessons (`series`), as one somebody added to is. */
+const earlier = () => new Map([['moonforge.workspaces', JSON.stringify({ at: 'home', all: [{ id: 'home', name: 'Learning', projects: [{ id: 'learning', name: 'Assembly', parts: [{ id: 'first', name: 'First steps' }], last: 'first' }], last: 'learning' }], came: ['apart', 'rfspace', 'series'] })]]);
 const store = (held: Map<string, string> = earlier()): Kept => ({ read: (key) => held.get(key) ?? null, write: (key, value) => void held.set(key, value), lasting: true });
 /** A stand-in of a tree an agent made before names were held to one convention: the names are those it gave. */
 const before = () => {

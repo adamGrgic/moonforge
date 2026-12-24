@@ -7,7 +7,7 @@ import { GPU_1, GPU_2 } from './gpu.ts';
 const COURSE = [...GPU_1, ...GPU_2];
 
 test('no two lessons of anything that comes with the app have one id, and each file is named apart in its project', () => {
-  // A first lesson that is a part of its own, or GPUs' first steps, is the same lesson under the same id, numbered by its place there.
+  // A first lesson that is a part of its own, Assembly's or GPUs', is the same lesson under the same id, numbered by its place there.
   const ids = new Map<string, string>();
   for (const one of Object.values(SETS).flat()) assert.equal(ids.get(one.id) ?? one.start, one.start, one.id), ids.set(one.id, one.start);
   for (const id of ids.keys()) assert.match(`l-${id}`, /^[a-z0-9-]{1,40}$/);

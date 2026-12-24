@@ -1,5 +1,5 @@
 workspace: gpus | GPUs
-project: gpu3 | 4 · Computing without pictures
+project: gpu3 | 5 · Computing without pictures
 
 # No picture at all
 A graphics card need not make pictures. Give it a list of numbers, and take another one back.
@@ -117,7 +117,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 count: 50 2500
 ```
 ```done
-All 100 threads pushed at two boxes, and nothing was lost. It costs time, as you will measure in part 5.
+All 100 threads pushed at two boxes, and nothing was lost. It costs time, as you will measure in part 7.
 ```
 ```wgsl answer
 //! a = 1..100
