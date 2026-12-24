@@ -3,7 +3,8 @@ project: talk3 | 3 · Steering it
 joins: ai | Building with AI
 
 # A system prompt comes first
-A model is sent one text, its **prompt**, and writes on from its end. A chat is made into that text: a **system prompt** first, then each turn after its **role**, who speaks, then the place for its reply. Here a word and a colon mark a role. A real model's template has marks of its own.
+## First of all
+A model is sent one text, its **prompt**, and writes on from its end. A chat is made into that text: a **system prompt** first, then each turn after its **role**, who speaks, then the place for its reply. Here a word and a colon mark a role.
 
 Whoever made the program writes the system prompt, unseen by you, to say how to behave. To the model it is text that stands first, and every chance depends on the window. A real model was trained to heed it. Trained to, not made to: it can go against it.
 
@@ -188,12 +189,134 @@ for (const window of [without, withIt]) {
 }
 ```
 
+## Said more often
+To the model a system prompt is text like any other, only first. Here a word in the window had four times the weight however often it was said. Real models are moved more by what is said more, and by what is said last.
+
+A user who writes "the cat" three times, against a system prompt that names the dog once: which will the reply favour? Decide, then run.
+
+> **Then.** Write `afterCounted(word, window)`: as `after`, but a word's count is multiplied by 1 and 3 more for each time it is in the window.
+
+```js start counted.js on
+// As after, but weighed by how often: a word there n times has its count times 1 + 3 × n.
+function afterCounted(word, window) {
+  return after(word, window);
+}
+
+const pushed = sent('talk about the dog', [{ who: 'user', says: 'the cat the cat the cat' }]);
+const pulled = afterCounted('the', pushed);
+console.log('After "the": dog', pulled.dog.toFixed(2), ' cat', pulled.cat.toFixed(2));
+```
+```js tests
+check('a word not in the window keeps its count', () => afterCounted('the', 'nothing here'), chances(FOLLOWS.the));
+check('twice weighs more than once', () => afterCounted('the', 'dog dog').dog > afterCounted('the', 'dog').dog);
+check('once is still four times', () => afterCounted('the', 'dog').dog, after('the', 'dog').dog);
+check('the user said cat three times, and the cat wins', () => pulled.cat > pulled.dog);
+```
+```done
+The system prompt asked for the dog, and the user's three cats won. Nothing stops a message from pulling against the system prompt but how the model was trained, which is why a part of this course is given to what a message can make a model do.
+```
+```js answer
+const FOLLOWS = {
+  the: { cat: 10, dog: 6, mat: 3, moon: 1 },
+  a: { cat: 5, dog: 3, moon: 2 },
+  cat: { sat: 6, ran: 3, sang: 1 },
+  dog: { ran: 5, sat: 4, sang: 1 },
+  sat: { on: 8, and: 2 },
+  ran: { to: 6, and: 4 },
+  sang: { to: 6, and: 4 },
+  on: { the: 9, a: 1 },
+  to: { the: 9, a: 1 },
+  and: { the: 6, ran: 3, sat: 1 },
+  mat: { and: 1 },
+  moon: { and: 1 },
+};
+
+function chances(row) {
+  let sum = 0;
+  for (const word in row) sum += row[word];
+  const out = {};
+  for (const word in row) out[word] = row[word] / sum;
+  return out;
+}
+
+function dice(seed) {
+  let now = seed * 16807 + 11;
+  return () => {
+    now = (now * 48271) % 2147483647;
+    return now / 2147483647;
+  };
+}
+
+function drawn(next, roll) {
+  let last = null;
+  for (const word in next) {
+    if (next[word] > 0) last = word;
+    roll -= next[word];
+    if (roll < 0) return word;
+  }
+  return last;
+}
+
+function sent(system, turns) {
+  const lines = ['system: ' + system];
+  for (const turn of turns) lines.push(turn.who + ': ' + turn.says);
+  lines.push('assistant:');
+  return lines.join('\n');
+}
+
+function after(word, window) {
+  const there = window.split(/\s+/);
+  const row = {};
+  for (const next in FOLLOWS[word]) {
+    row[next] = FOLLOWS[word][next] * (there.includes(next) ? 4 : 1);
+  }
+  return chances(row);
+}
+
+function reply(window, seed) {
+  const roll = dice(seed);
+  let word = 'the';
+  const text = [word];
+  while (text.length < 12) {
+    word = drawn(after(word, window), roll());
+    text.push(word);
+  }
+  return text.join(' ');
+}
+
+const TURNS = [{ who: 'user', says: 'tell me something' }];
+const without = sent('', TURNS);
+const withIt = sent('talk about the dog and the moon', TURNS);
+console.log(withIt);
+console.log('');
+for (const window of [without, withIt]) {
+  const bars = Object.values(after('the', window));
+  console.log('@bars chances-after-the', JSON.stringify(bars.map((one) => Number(one.toFixed(3)))));
+  console.log(reply(window, 21));
+}
+
+function afterCounted(word, window) {
+  const there = window.split(/\s+/);
+  const row = {};
+  for (const next in FOLLOWS[word]) {
+    const times = there.filter((one) => one === next).length;
+    row[next] = FOLLOWS[word][next] * (times ? 1 + 3 * times : 1);
+  }
+  return chances(row);
+}
+
+const pushed = sent('talk about the dog', [{ who: 'user', says: 'the cat the cat the cat' }]);
+const pulled = afterCounted('the', pushed);
+console.log('After "the": dog', pulled.dog.toFixed(2), ' cat', pulled.cat.toFixed(2));
+```
+
 # Examples in the prompt
+## Show it
 One way to say what you want is to show it. Put a few examples in the prompt, each a question with its answer, and end with your own question and no answer. The model keeps to the pattern it sees: a **few-shot prompt**.
 
 This small model has two habits of real ones. A word that followed `=>` earlier in the prompt is likelier to follow it again, and more so where its example is like your question. And a word that goes with one in the question, as `good` goes with `loved`, is likelier.
 
-It has one example, of `good`. What will it call `it broke in a day`? Decide, then run. Each line is the chance of the right answer, as the examples are added one by one.
+It has one example, of `good`. What will it call `it broke in a day`? Decide, then run. Each line is the right answer's chance as examples are added.
 
 **In practice.** Few-shot prompts are a common way to get a model to answer in a fixed shape, such as one word or a line of a table. A program that reads the reply then knows what to expect.
 
@@ -342,14 +465,139 @@ for (const [question, right] of ASKED) {
 }
 ```
 
+## As many of each
+Examples teach more than their pattern: their answers lean the model. Three examples of good and one of bad, and a question with no telling word in it is likelier called good, only because good was said more.
+
+So a few-shot prompt is kept even: as many examples of each answer.
+
+How does `it came on tuesday` lean with the lopsided examples, and with them made even? Decide, then run.
+
+> **Then.** Write `even(examples)`: in their order, as many of each answer as the rarer one has; the extra of the commoner are left out.
+
+```js start even.js on
+const LOPSIDED = [
+  ['what a great film', 'good'],
+  ['a lovely day', 'good'],
+  ['it broke', 'bad'],
+  ['I loved the end', 'good'],
+];
+
+// As many examples of good as of bad, the first of each kept, in the order they came.
+function even(examples) {
+  return examples;
+}
+
+for (const set of [LOPSIDED, even(LOPSIDED)]) {
+  const next = after(prompt(set, 'it came on tuesday'));
+  console.log(set.length, 'examples: good', next.good.toFixed(2), ' bad', next.bad.toFixed(2));
+}
+```
+```js tests
+check('one of each, from three and one', () => even(LOPSIDED), [['what a great film', 'good'], ['it broke', 'bad']]);
+check('two of each, in their order', () => even([['a', 'bad'], ['b', 'good'], ['c', 'bad'], ['d', 'good'], ['e', 'bad']]), [['a', 'bad'], ['b', 'good'], ['c', 'bad'], ['d', 'good']]);
+check('none, where one answer has no example', () => even([['a', 'good']]), []);
+check('made even, a plain question leans neither way', () => after(prompt(even(LOPSIDED), 'it came on tuesday')).good, after(prompt(even(LOPSIDED), 'it came on tuesday')).bad);
+```
+```done
+Lopsided, the plain question was called good about twice as often as bad, for no reason in it. Made even, it leans neither way. The order of examples moves real models too, so a careful prompt mixes them.
+```
+```js answer
+const EXAMPLES = [
+  ['what a great film', 'good'],
+  ['I hated every minute', 'bad'],
+];
+
+const LEARNED = { the: 4, it: 3, good: 1, bad: 1 };
+const GOES_WITH = {
+  loved: 'good', great: 'good', lovely: 'good',
+  hated: 'bad', broke: 'bad', awful: 'bad',
+};
+
+function chances(row) {
+  let sum = 0;
+  for (const word in row) sum += row[word];
+  const out = {};
+  for (const word in row) out[word] = row[word] / sum;
+  return out;
+}
+
+function prompt(examples, question) {
+  const lines = [];
+  for (const [text, answer] of examples) lines.push(text + ' => ' + answer);
+  lines.push(question + ' =>');
+  return lines.join('\n');
+}
+
+function kind(text) {
+  for (const word of text.split(' ')) {
+    if (GOES_WITH[word]) return GOES_WITH[word];
+  }
+  return null;
+}
+
+function after(text) {
+  const lines = text.split('\n');
+  const question = lines.pop();
+  const row = { ...LEARNED };
+  for (const line of lines) {
+    const [example, answer] = line.split(' => ');
+    const like = kind(example) !== null && kind(example) === kind(question);
+    row[answer] = (row[answer] || 0) + (like ? 9 : 3);
+  }
+  if (kind(question) !== null) row[kind(question)] *= 5;
+  return chances(row);
+}
+
+const ASKED = [['I loved it', 'good'], ['it broke in a day', 'bad']];
+console.log(prompt(EXAMPLES, ASKED[1][0]));
+console.log('');
+for (const [question, right] of ASKED) {
+  const line = 'chance-of-the-right-answer/' + question.replace(/ /g, '-');
+  for (let many = 0; many <= EXAMPLES.length; many += 1) {
+    const chance = after(prompt(EXAMPLES.slice(0, many), question))[right];
+    console.log('@line', line, many, chance.toFixed(3));
+  }
+  const next = after(prompt(EXAMPLES, question));
+  console.log(question.padEnd(18), '=> good', next.good.toFixed(2), ' bad', next.bad.toFixed(2));
+}
+
+const LOPSIDED = [
+  ['what a great film', 'good'],
+  ['a lovely day', 'good'],
+  ['it broke', 'bad'],
+  ['I loved the end', 'good'],
+];
+
+function even(examples) {
+  const good = examples.filter((one) => one[1] === 'good').length;
+  const bad = examples.filter((one) => one[1] === 'bad').length;
+  const each = Math.min(good, bad);
+  const taken = { good: 0, bad: 0 };
+  const out = [];
+  for (const one of examples) {
+    if (taken[one[1]] < each) {
+      out.push(one);
+      taken[one[1]] += 1;
+    }
+  }
+  return out;
+}
+
+for (const set of [LOPSIDED, even(LOPSIDED)]) {
+  const next = after(prompt(set, 'it came on tuesday'));
+  console.log(set.length, 'examples: good', next.good.toFixed(2), ' bad', next.bad.toFixed(2));
+}
+```
+
 # A piece at a time
+## Piece by piece
 A model writes its reply a token at a time, and a long reply takes many seconds. A program can wait for the whole of it. Or it can show each piece as it comes, which is called **streaming**. The reader waits far less for something to read, and can stop a reply that goes wrong.
 
 A program that streams is handed pieces, and puts them together itself.
 
 The time here is made up: 400 **milliseconds**, thousandths of a second, before the first piece, and 50 for each after. `show` is called with every piece and the time it came.
 
-Run it. The streamed line lies flat, as nothing is put on the screen. Once `show` is written, which reply is whole first? Decide, then run.
+Run it: the streamed line lies flat. Once `show` is written, which reply is whole first? Decide, then run.
 
 **In practice.** Chat programs stream their replies, which is why the words seem to be typed out as you watch. The whole reply takes about as long either way; streaming lets you start reading sooner.
 
@@ -458,18 +706,112 @@ console.log('Waited for: the first word is read at', ended);
 console.log('Streamed:   the first word is read at', first, 'and the screen says:', screen);
 ```
 
+## Stop when it is enough
+A program that streams can also stop. Once the screen holds what it was waiting for, a line or a word that ends the answer, it stops reading, and the rest is never shown. A real program then cancels the request, so the rest is not written or paid for.
+
+> **Then.** Write `stopAt(word)`: stream as before, but show nothing after the piece that puts `word` on the screen, and say when that was.
+
+```js start stop.js on
+// As streamed, but once the screen includes `word` no more is shown. `stopped` is the time of
+// the piece that put it there, or null where it never came.
+function stopAt(word) {
+  screen = '';
+  first = null;
+  let stopped = null;
+  model((piece, ms) => show(piece, ms));
+  return { screen, stopped };
+}
+
+console.log(stopAt('sat'));
+console.log(stopAt('dog'));
+```
+```js tests
+check('stopped once it said sat', () => stopAt('sat'), { screen: 'The cat sat', stopped: 500 });
+check('the whole reply where the word never came', () => stopAt('dog'), { screen: 'The cat sat on the unbelievable mat.', stopped: null });
+check('a word made of two pieces stops at the second', () => stopAt('unbeliev').stopped, 700);
+```
+```done
+It stopped at 500 and showed three words of ten. Telling a model where to stop, a **stop sequence**, does this for you: the service ends the reply there and charges for no more.
+```
+```js answer
+const REPLY = ['The', ' cat', ' sat', ' on', ' the', ' un', 'believ', 'able', ' mat', '.'];
+
+function model(each) {
+  let ms = 400;
+  for (const piece of REPLY) {
+    each(piece, ms);
+    ms += 50;
+  }
+  return ms - 50;
+}
+
+let screen = '';
+let first = null;
+
+function show(piece, ms) {
+  screen += piece;
+  if (first === null) first = ms;
+}
+
+function streamed() {
+  screen = '';
+  first = null;
+  const grew = [];
+  const ended = model((piece, ms) => {
+    show(piece, ms);
+    grew.push([ms, screen.length]);
+  });
+  return { screen, first, ended, grew };
+}
+
+const whole = REPLY.join('');
+const { grew, ended } = streamed();
+console.log('@line letters-on-the-screen/waited-for 0 0');
+console.log('@line letters-on-the-screen/streamed 0 0');
+for (const [ms, letters] of grew) {
+  console.log('@line letters-on-the-screen/waited-for', ms, ms === ended ? whole.length : 0);
+  console.log('@line letters-on-the-screen/streamed', ms, letters);
+}
+console.log('Waited for: the first word is read at', ended);
+console.log('Streamed:   the first word is read at', first, 'and the screen says:', screen);
+
+function stopAt(word) {
+  screen = '';
+  first = null;
+  let stopped = null;
+  model((piece, ms) => {
+    if (stopped !== null) return;
+    show(piece, ms);
+    if (screen.includes(word)) stopped = ms;
+  });
+  return { screen, stopped };
+}
+
+console.log(stopAt('sat'));
+console.log(stopAt('dog'));
+```
+
 # When the window is full
+## What stays
 A chat grows with every turn, and the window does not. When the conversation no longer fits, the program around the model chooses what is left out.
 
 The simplest choice is to send the last lines that fit. Then the first to fall out is the system prompt, and the model no longer does what it says.
 
 Better: always keep the system prompt and the examples, and of the messages the newest that still fit. Some also send a short summary of the old messages, written by the model.
 
-Nothing of `sent` is written for you: this lab ends the course. A word is a token here.
+Nothing of `sent` is written for you. A word is a token here.
 
 Once it is right, the stand-in does three things at turn 1. Which does it still do at turn 8? Decide, then run.
 
 **In practice.** Chat programs must do this once a conversation outgrows the window, since the window is fixed. Many keep the system prompt and the newest turns, and some summarise the old ones, as here.
+
+```diagram
+down
+title: What a full window is given, from the top: what is always sent, then the newest messages that fit
+system[system: the system prompt]:::0 --> examples[The examples]:::1
+examples --> newest(The newest messages that fit, oldest of them first):::2
+newest --> reply{assistant: the place for the reply}:::3
+```
 
 > **Try it.** Write `sent`: the lines for the model, with the newest messages that fit in `size` tokens.
 
@@ -585,3 +927,7 @@ for (let turn = 1; turn <= 8; turn += 1) {
 }
 console.log('@bars does-of-the-three', JSON.stringify(does));
 ```
+
+<!-- cell -->
+
+That is how a program talks to a model: one text, the system prompt first, examples that show the shape, a reply drawn a piece at a time, and a window that decides what is remembered. The next course hands the model tools, and lets it act.
