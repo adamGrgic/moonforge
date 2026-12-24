@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 340" width="380" height="340" font-family="sans-serif" font-size="13" color="#8b96b9">
+<title>Three places: cat and kitten point the same way, and dog is nearer to cat along a straight line</title>
+<defs>
+<marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+<marker id="tipc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#46a8c8"/></marker>
+<marker id="tipd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#e08a3c"/></marker>
+</defs>
+<line x1="40" y1="300" x2="360" y2="300" stroke="currentColor" stroke-opacity="0.5"/>
+<line x1="40" y1="300" x2="40" y2="20" stroke="currentColor" stroke-opacity="0.5"/>
+<line x1="40" y1="300" x2="196" y2="114" stroke="#46a8c8" stroke-width="3" marker-end="url(#tipc)"/>
+<line x1="40" y1="300" x2="226" y2="144" stroke="#e08a3c" stroke-width="3" marker-end="url(#tipd)"/>
+<line x1="40" y1="300" x2="87" y2="244" stroke="#3fae72" stroke-width="5" stroke-linecap="round"/>
+<circle cx="87" cy="244" r="5" fill="#3fae72"/>
+<line x1="196" y1="114" x2="226" y2="144" stroke="currentColor" stroke-width="2" stroke-dasharray="5 4"/>
+<line x1="196" y1="114" x2="87" y2="244" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2 5"/>
+<path d="M 104 224 A 84 84 0 0 1 112 239" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="178" y="104" fill="#46a8c8" font-weight="bold">cat</text>
+<text x="234" y="152" fill="#e08a3c" font-weight="bold">dog</text>
+<text x="96" y="262" fill="#3fae72" font-weight="bold">kitten</text>
+<text x="218" y="118" fill="currentColor">near by distance</text>
+<text x="118" y="190" fill="currentColor">far by distance</text>
+<text x="118" y="206" fill="currentColor">but the same way</text>
+<text x="122" y="248" fill="currentColor">a small angle</text>
+<text x="40" y="326" fill="currentColor">Direction asks the angle. Distance asks the gap.</text>
+</svg>

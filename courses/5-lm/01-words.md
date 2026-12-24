@@ -9,6 +9,78 @@ The simplest one counts. After `q` there was nearly always a `u`. After `t`, oft
 
 - The grid: a row for each letter, and what followed it.
 
+- The simulation: the model writing, a letter a step, drawn from the row of the letter before.
+
+```sim
+// A bigram model writing: each step looks at the last letter, and draws the next from what followed it in the text.
+// Watch the bars, the row it draws from, tallest for the commonest. Sharpen it, and the commonest win more often.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [{ name: 'sharpen', kind: 'number', default: 1, range: [0.5, 4], says: 'Each count is raised to this power before drawing: 1 is as counted' }],
+        measures: [{ name: 'letters' }],
+      },
+      init(params, seed) {
+        const text = 'the cat sat on the mat and the rat sat on the hat that the cat had then the rat ran and the cat ran after the rat to the tin of tea ';
+        const after = {};
+        for (let at = 0; at + 1 < text.length; at += 1) {
+          const row = after[text[at]] || (after[text[at]] = {});
+          row[text[at + 1]] = (row[text[at + 1]] || 0) + 1;
+        }
+        return { after, sharpen: params.sharpen, written: 't', random: seed, from: null, drew: null };
+      },
+      step(state) {
+        const from = state.written[state.written.length - 1];
+        const row = state.after[from];
+        const letters = Object.keys(row);
+        const weights = letters.map((one) => row[one] ** state.sharpen);
+        const total = weights.reduce((a, b) => a + b, 0);
+        const [r, random] = drawn(state.random);
+        let at = 0;
+        let sum = weights[0];
+        while (sum < r * total && at < letters.length - 1) {
+          at += 1;
+          sum += weights[at];
+        }
+        return { ...state, written: state.written + letters[at], random, from, drew: letters[at] };
+      },
+      measures: (state) => ({ letters: state.written.length }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const shown = (one) => (one === ' ' ? '␣' : one);
+        c.font = '14px sans-serif';
+        if (state.from !== null) {
+          const row = state.after[state.from];
+          const letters = Object.keys(row).sort((a, b) => row[b] - row[a]);
+          const most = row[letters[0]];
+          const wide = Math.min(48, (view.width - 40) / letters.length);
+          const floor = view.height - 90;
+          letters.forEach((one, at) => {
+            const tall = ((floor - 40) * row[one]) / most;
+            c.fillStyle = one === state.drew ? view.look.accent : view.look.inks[2];
+            c.fillRect(20 + at * wide + 4, floor - tall, wide - 8, tall);
+            c.fillStyle = view.look.ink;
+            c.fillText(shown(one), 20 + at * wide + wide / 2 - 4, floor + 18);
+            c.fillStyle = view.look.dim;
+            c.fillText(String(row[one]), 20 + at * wide + wide / 2 - 6, floor - tall - 6);
+          });
+          c.fillStyle = view.look.dim;
+          c.fillText(`what followed "${shown(state.from)}" in the text, and it drew "${shown(state.drew)}"`, 20, 24);
+        }
+        c.fillStyle = view.look.ink;
+        c.font = '16px sans-serif';
+        c.fillText(state.written.slice(-56), 20, view.height - 30);
+      },
+      says: (state) => `It has written ${state.written.length} letters, the last "${state.written[state.written.length - 1]}".`,
+    },
+  },
+  { title: 'A bigram writes', steps: 80, rate: 4 },
+);
+```
+
 **In practice.** A chat model writes its answer the same way: one piece at a time, each drawn from its guess at what comes next. Models that count, as this one does, were long used to judge which words a speech recogniser most likely heard.
 
 > **Try it.** Write `learn(text)`: a dictionary of dictionaries of counts. Then read what the model writes by itself.
@@ -248,6 +320,19 @@ NEW = 'a fat cat sat on a hat and ate the tea '
 ## Fall back
 When the last four letters were never seen, try the last three. Then two, then one. This is called **back-off**. Only a letter never seen at all leaves it with nothing to say.
 
+The wall, as the last step counted it: the share of the new sentence's places whose past the model never saw.
+
+| Letters looked back | Pasts never seen |
+|---:|---:|
+| 1 | 0.000 |
+| 2 | 0.054 |
+| 3 | 0.278 |
+| 4 | 0.457 |
+| 5 | 0.588 |
+| 6 | 0.697 |
+| 7 | 0.781 |
+| 8 | 0.839 |
+
 It is an old trick, and a good one. But see what it costs: where it falls back, the model forgets the very letters that made the past new.
 
 The start looks only four letters back, and gives up there.
@@ -305,6 +390,18 @@ At each place take the chance the model gave to what really came. The mean of `-
 
 - Always sure and right: 1.
 - A blind guess among 27 signs: 27.
+
+How surprised it is at one place, `-log(chance)`. A chance of a half costs little, and a chance near 0 costs without end:
+
+| Chance it gave | Surprise |
+|---:|---:|
+| 1 | 0.00 |
+| 0.5 | 0.69 |
+| 0.25 | 1.39 |
+| 0.1 | 2.30 |
+| 0.01 | 4.61 |
+| 0.001 | 6.91 |
+| 0.000001 | 13.82 |
 
 **In practice.** Perplexity on text held back from training is still a common way to compare language models. The loss inside it, the mean of `-log(chance)`, is just what training makes smaller.
 
@@ -438,6 +535,71 @@ Letters are small, and the model has to take many steps. Whole words are too man
 
 Soon `the`, `ing` and `tion` are one piece each, and a rare word is made of a few. These pieces are the **tokens** you hear of.
 
+```sim
+// Byte pair encoding, a round each step: the commonest pair of neighbouring pieces is found and joined into one piece.
+// Watch "th", then "the", grow out of letters, and the count of pieces fall until no pair comes twice.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [{ name: 'text', kind: 'choice', default: 'the thin thing is the other thing that they think of', options: ['the thin thing is the other thing that they think of', 'low lower lowest newer newest wider widest'], says: 'The text it learns its pieces from' }],
+        measures: [{ name: 'pieces' }],
+      },
+      init: (params) => ({ tokens: Array.from(params.text), rounds: 0, joined: null, done: false }),
+      step(state) {
+        if (state.done) return state;
+        const counts = new Map();
+        for (let at = 0; at + 1 < state.tokens.length; at += 1) {
+          const pair = state.tokens[at] + '\u0000' + state.tokens[at + 1];
+          counts.set(pair, (counts.get(pair) || 0) + 1);
+        }
+        let best = null;
+        for (const [pair, count] of counts) if (best === null || count > counts.get(best)) best = pair;
+        if (best === null || counts.get(best) < 2) return { ...state, done: true, joined: null };
+        const [a, b] = best.split('\u0000');
+        const out = [];
+        for (let at = 0; at < state.tokens.length; at += 1) {
+          if (state.tokens[at] === a && state.tokens[at + 1] === b) {
+            out.push(a + b);
+            at += 1;
+          } else out.push(state.tokens[at]);
+        }
+        return { tokens: out, rounds: state.rounds + 1, joined: a + b, done: false };
+      },
+      measures: (state) => ({ pieces: state.tokens.length }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        c.font = '15px sans-serif';
+        let x = 20;
+        let y = 40;
+        for (const one of state.tokens) {
+          const shown = one.replace(/ /g, '·');
+          const wide = 10 * shown.length + 12;
+          if (x + wide > view.width - 20) {
+            x = 20;
+            y += 40;
+          }
+          c.fillStyle = one === state.joined ? view.look.accent : view.look.inks[Math.min(one.length, 7)];
+          c.globalAlpha = one.length === 1 ? 0.35 : 0.8;
+          c.fillRect(x, y - 18, wide - 4, 28);
+          c.globalAlpha = 1;
+          c.fillStyle = view.look.ink;
+          c.fillText(shown, x + 6, y + 1);
+          x += wide;
+        }
+        c.fillStyle = view.look.dim;
+        const said = state.done ? `No pair comes twice now: ${state.tokens.length} pieces after ${state.rounds} rounds.` : state.joined ? `Round ${state.rounds}: "${state.joined.replace(/ /g, '·')}" is one piece now, and there are ${state.tokens.length}.` : `${state.tokens.length} letters, each a piece.`;
+        c.fillText(said, 20, view.height - 20);
+      },
+      says: (state) => `${state.tokens.length} pieces after ${state.rounds} rounds.`,
+    },
+  },
+  { title: 'Pieces grow', steps: 30, rate: 2, charts: ['pieces'] },
+);
+```
+
 **In practice.** Most large language models cut text this way, with byte pair encoding or a close relative. What they cost, and how much they can read, is counted in these tokens, not in words or letters.
 
 > **Try it.** Write `commonest(tokens)`, the pair that is there most often (the first one found, if several are), and `merge(tokens, pair)`.
@@ -568,6 +730,8 @@ To see that `cat` and `dog` are alike, give each word a place: a row of numbers,
 How near? Not by distance, but by **direction**: the dot product of the two, divided by how long each is. 1 is the same way, 0 has nothing to do with each other. This is cosine similarity.
 
 Directions can mean something. From `man` to `woman` is the same way as from `king` to `queen`.
+
+![Cat and kitten point the same way, and dog is nearer to cat by distance: direction asks the angle, distance the gap](figures/near.svg)
 
 **In practice.** Search by meaning works this way: a question and every passage are made into embeddings, and the passages that point most the question's way come first. Cosine similarity is the usual measure there.
 
