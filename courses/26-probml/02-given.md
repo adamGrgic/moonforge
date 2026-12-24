@@ -3,6 +3,7 @@ project: probml2 | 2 · A hat for each last word
 joins: prob | Probability and statistics
 
 # After the last word
+## A table of what follows what
 In a text, what comes next depends on what came last. In the text below, after `the` comes `cat` or `rat`, never `the`.
 
 So count. A table has a row for each last word and a column for each next. In the row of `the`, `cat` stands 4 times, `rat` 2.
@@ -10,8 +11,6 @@ So count. A table has a row for each last word and a column for each next. In th
 Divide each number by the sum of its row, and the row is a hat: after `the`, `cat` has the chance 4/6 and `rat` 2/6. Every row adds up to 1.
 
 Such a chance is said with **given**: the chance of `cat`, given that `the` came last. Its other name is conditional probability. A language model gives no other kind.
-
-A word that nothing followed has no hat: 0 divided by 0 has no answer. Here every word is followed.
 
 > **Try it.** Write `hats(counts)`: the table, each row divided by its sum.
 
@@ -101,7 +100,171 @@ console.log('@grid counts', JSON.stringify(counts));
 console.log('@grid chances-given-the-last-word', JSON.stringify(given));
 ```
 
+## A word that nothing followed
+This text ends with `mat`, and `mat` comes nowhere else in it. So its row of counts is all 0. Dividing by a sum of 0 gives `NaN`, not a number, and a model that meets `mat` can then say nothing at all.
+
+What should it say? Nothing is known of what follows `mat`. So no word is likelier than another.
+
+> **Then.** Mend `hats`, so that a row with nothing in it becomes a hat in which every word has the same chance.
+
+```javascript start nothing.js on
+// Another text, which ends with a word that nothing followed. mat joins the list of words.
+const more = 'the cat sat the rat ran the cat sat the mat'.split(' ');
+words.push('mat');
+
+const table = hats(count(more));
+for (let a = 0; a < words.length; a++) {
+  console.log('after', words[a].padEnd(4), table[a].map((chance) => chance.toFixed(3)).join('  '));
+}
+```
+```javascript tests
+{
+  const rounded = (one) => (Array.isArray(one) ? one.map(rounded)
+    : Number.isFinite(one) ? Math.round(one * 10000) / 10000 : String(one));
+  check('a row with nothing in it', () => rounded(hats([[0, 0, 0], [1, 1, 2]])), [[0.3333, 0.3333, 0.3333], [0.25, 0.25, 0.5]]);
+  check('after mat, every word alike', () => rounded(hats(count(more))[5]), [0.1667, 0.1667, 0.1667, 0.1667, 0.1667, 0.1667]);
+  check('the other rows as before', () => rounded(hats(count(more))[0]), [0, 0.5, 0.25, 0, 0, 0.25]);
+  check('no NaN anywhere', () => hats(count(more)).every((row) => row.every((one) => Number.isFinite(one))));
+  check('the counts are left as they were', () => {
+    const table = [[0, 0], [2, 2]];
+    hats(table);
+    return table;
+  }, [[0, 0], [2, 2]]);
+}
+```
+```done
+A flat hat, for what was never seen. Real models meet this all the time, and so they keep a little chance for every word, even after words they know well.
+```
+```javascript answer
+const text = 'the cat sat the cat ran the rat sat the cat sat the rat ran the cat sat'.split(' ');
+const words = ['the', 'cat', 'rat', 'sat', 'ran'];
+
+function count(text) {
+  const counts = words.map(() => words.map(() => 0));
+  for (let i = 0; i + 1 < text.length; i++) {
+    counts[words.indexOf(text[i])][words.indexOf(text[i + 1])] += 1;
+  }
+  return counts;
+}
+
+function hats(counts) {
+  return counts.map((row) => {
+    let sum = 0;
+    for (const one of row) {
+      sum += one;
+    }
+    if (sum === 0) return row.map(() => 1 / row.length);
+    return row.map((one) => one / sum);
+  });
+}
+
+const more = 'the cat sat the rat ran the cat sat the mat'.split(' ');
+words.push('mat');
+```
+
+## Write like the text
+Now turn it round, and write. Begin with a word. Draw the next from its hat, then the next from the hat of that one, and on. Drawing by chance has the pieces: `random()` and `pick`.
+
+What comes out was never in the text. Every pair of words in it was.
+
+> **Further.** Write `babble(first, n, start)`: `n` words in all, the first given, each next one drawn with `pick(row, random())` from the seed `start`.
+
+```javascript start babble.js on
+let seed = 1;
+function random() {
+  seed = (seed * 1664525 + 1013904223) % 4294967296;
+  return seed / 4294967296;
+}
+
+function pick(chances, u) {
+  for (let i = 0; i < chances.length; i++) {
+    u -= chances[i];
+    if (u < 0) return i;
+  }
+  return chances.length - 1;
+}
+
+// The hats of the first text.
+const given = hats(count(text));
+
+// n words, the first given, each drawn from the hat of the one before, from the seed start.
+function babble(first, n, start) {
+  return [first];
+}
+
+console.log(babble('the', 12, 1).join(' '));
+```
+```javascript tests
+{
+  const pairs = new Set();
+  for (let i = 0; i + 1 < text.length; i++) pairs.add(`${text[i]} ${text[i + 1]}`);
+  check('twelve words from the seed 1', () => babble('the', 12, 1).join(' '), 'the cat sat the rat sat the rat ran the cat sat');
+  check('six from rat and the seed 2', () => babble('rat', 6, 2).join(' '), 'rat sat the cat sat the');
+  check('one word is only the first', () => babble('sat', 1, 5), ['sat']);
+  check('every pair of words was in the text', () => {
+    const said = babble('cat', 200, 9);
+    return said.length === 200 && said.every((one, i) => i === 0 || pairs.has(`${said[i - 1]} ${one}`));
+  });
+  check('the same seed gives the same words', () => babble('the', 20, 4).join() === babble('the', 20, 4).join());
+}
+```
+```done
+This is a language model writing, each word given the last. The large ones look back over thousands of words, and draw in just this way.
+```
+```javascript answer
+const text = 'the cat sat the cat ran the rat sat the cat sat the rat ran the cat sat'.split(' ');
+const words = ['the', 'cat', 'rat', 'sat', 'ran'];
+
+function count(text) {
+  const counts = words.map(() => words.map(() => 0));
+  for (let i = 0; i + 1 < text.length; i++) {
+    counts[words.indexOf(text[i])][words.indexOf(text[i + 1])] += 1;
+  }
+  return counts;
+}
+
+function hats(counts) {
+  return counts.map((row) => {
+    let sum = 0;
+    for (const one of row) {
+      sum += one;
+    }
+    if (sum === 0) return row.map(() => 1 / row.length);
+    return row.map((one) => one / sum);
+  });
+}
+
+words.push('mat');
+
+let seed = 1;
+function random() {
+  seed = (seed * 1664525 + 1013904223) % 4294967296;
+  return seed / 4294967296;
+}
+
+function pick(chances, u) {
+  for (let i = 0; i < chances.length; i++) {
+    u -= chances[i];
+    if (u < 0) return i;
+  }
+  return chances.length - 1;
+}
+
+const given = hats(count(text));
+
+function babble(first, n, start) {
+  seed = start;
+  const said = [first];
+  while (said.length < n) {
+    const row = given[words.indexOf(said[said.length - 1])];
+    said.push(words[pick(row, random())]);
+  }
+  return said;
+}
+```
+
 # The other way round
+## Given the next word
 After `rat` came `sat` once and `ran` once. So the chance of `sat`, given that `rat` came last, is 0.5.
 
 Now turn it round. `sat` has come: what is the chance that the word before it was `rat`? The program prints the counts you need. Decide, then run.
@@ -109,8 +272,6 @@ Now turn it round. `sat` has come: what is the chance that the word before it wa
 It is another question, and it has another answer. For the first you divide by the sum of a **row**: everything that came after `rat`. For the second you divide by the sum of a **column**: everything that `sat` came after.
 
 The chance of one thing given another is not the chance of the other given the one. Taking them for the same is among the commonest mistakes made with chances.
-
-A model gives the first kind: the next word, given the last.
 
 > **Try it.** Write `before(counts)`: the table with each column divided by its sum.
 
@@ -225,7 +386,97 @@ console.log('@grid given-the-last-word', JSON.stringify(hats(counts)));
 console.log('@grid given-the-next-word', JSON.stringify(before(counts)));
 ```
 
+## Turn it round with Bayes' rule
+A model keeps only the hats: the next word, given the last. Can it still answer the question turned round? It can, if it also knows how often each word comes last.
+
+Of all that came before `sat`, how much was `rat`? Take the chance of `rat` coming last, times the chance of `sat` after it. Then divide by the same, added up for every word that could have come last. That is **Bayes' rule**.
+
+> **Then.** Write `lastShares(counts)` and `turned(a, b)` from `hats` and `lastShares` alone, and hold it against `before`.
+
+```javascript start bayes.js on
+// How often each word came last, as a share of all the times a word came last.
+function lastShares(counts) {
+  return counts.map(() => 0);
+}
+
+// The chance that the word at place a came last, given that the word at place b came next.
+function turned(a, b) {
+  return hats(counts)[a][b];
+}
+
+console.log('rat, given that sat came next, by Bayes\' rule:', turned(rat, sat).toFixed(3));
+console.log('and by counting a column:                    ', before(counts)[rat][sat].toFixed(3));
+```
+```javascript tests
+{
+  const rounded = (one) => (Array.isArray(one) ? one.map(rounded)
+    : Number.isFinite(one) ? Math.round(one * 10000) / 10000 : String(one));
+  check('how often each word came last', () => rounded(lastShares(count(text))), [0.3529, 0.2353, 0.1176, 0.1765, 0.1176]);
+  check('rat, given that sat came next', () => rounded(turned(rat, sat)), 0.25);
+  check('every cell agrees with before', () => {
+    const want = before(count(text));
+    return words.every((_, a) => words.every((__, b) => Math.abs(turned(a, b) - want[a][b]) < 1e-9));
+  });
+}
+```
+```done
+The same 0.25, by another road. Bayes' rule turns a chance round, and needs one thing more to do it: how common each answer was to begin with.
+```
+```javascript answer
+const text = 'the cat sat the cat ran the rat sat the cat sat the rat ran the cat sat'.split(' ');
+const words = ['the', 'cat', 'rat', 'sat', 'ran'];
+
+function count(text) {
+  const counts = words.map(() => words.map(() => 0));
+  for (let i = 0; i + 1 < text.length; i++) {
+    counts[words.indexOf(text[i])][words.indexOf(text[i + 1])] += 1;
+  }
+  return counts;
+}
+
+function hats(counts) {
+  return counts.map((row) => {
+    let sum = 0;
+    for (const one of row) {
+      sum += one;
+    }
+    return row.map((one) => one / sum);
+  });
+}
+
+function before(counts) {
+  const sums = counts[0].map(() => 0);
+  for (const row of counts) {
+    for (let b = 0; b < row.length; b++) {
+      sums[b] += row[b];
+    }
+  }
+  return counts.map((row) => row.map((one, b) => one / sums[b]));
+}
+
+const counts = count(text);
+const rat = words.indexOf('rat');
+const sat = words.indexOf('sat');
+
+function lastShares(counts) {
+  const sums = counts.map((row) => row.reduce((sum, one) => sum + one, 0));
+  const all = sums.reduce((sum, one) => sum + one, 0);
+  return sums.map((one) => one / all);
+}
+
+function turned(a, b) {
+  const given = hats(counts);
+  const shares = lastShares(counts);
+  let all = 0;
+  for (let other = 0; other < words.length; other++) {
+    all += shares[other] * given[other][b];
+  }
+  return (shares[a] * given[a][b]) / all;
+}
+```
+
 # The chance of a sentence
+## Multiply along it
 How likely is `the cat sat`, once `the` has come? Go along it. `cat` given `the` has the chance 4/6. `sat` given `cat` has 3/4. Both must happen, so multiply: 0.5.
 
 That is the rule for any text. Its chance is the chance of each word given what came before it, all multiplied together.
@@ -331,10 +582,93 @@ for (const said of tried) {
 }
 ```
 
+## Too small to hold
+Each word multiplies the chance by a number below 1, so a long text has a tiny one. This sentence is `the cat sat` 2000 times over, and its chance is 0.5 to the power 2000. A computer holds no number that small, and rounds it to 0.
+
+The way out is the logarithm. It turns a product into a sum: the logarithm of `a · b` is the logarithm of `a` plus that of `b`. A sum of 6000 logarithms is a plain number.
+
+> **Then.** Write `logChanceOf(sentence)`: the logarithms of the chances along it, added up, with no product made.
+
+```javascript start logs.js on
+// The same sentence, 2000 times over.
+const long = [];
+for (let i = 0; i < 2000; i++) {
+  long.push('the', 'cat', 'sat');
+}
+
+// The logarithm of the chance of a sentence, with Math.log.
+function logChanceOf(sentence) {
+  return Math.log(chanceOf(sentence));
+}
+
+console.log('the chance of the long one:', chanceOf(long));
+console.log('its logarithm:             ', logChanceOf(long));
+```
+```javascript tests
+{
+  const rounded = (one) => (Array.isArray(one) ? one.map(rounded)
+    : Number.isFinite(one) ? Math.round(one * 10000) / 10000 : String(one));
+  check('the cat sat: the logarithm of 0.5', () => rounded(logChanceOf('the cat sat'.split(' '))), -0.6931);
+  check('the rat ran', () => rounded(logChanceOf('the rat ran'.split(' '))), rounded(Math.log(1 / 6)));
+  check('one word alone: the logarithm of 1', () => rounded(logChanceOf(['sat'])), 0);
+  check('the long one, where the product is 0', () => rounded(logChanceOf(long)), -1386.2944);
+  check('what never followed is still impossible', () => rounded(logChanceOf('the cat cat'.split(' '))), '-Infinity');
+}
+```
+```done
+-1386.29, where the product said 0 and its logarithm minus Infinity. Models work with the logarithms of their chances for this reason, and the loss in the last part of this course is one.
+```
+```javascript answer
+const text = 'the cat sat the cat ran the rat sat the cat sat the rat ran the cat sat'.split(' ');
+const words = ['the', 'cat', 'rat', 'sat', 'ran'];
+
+function count(text) {
+  const counts = words.map(() => words.map(() => 0));
+  for (let i = 0; i + 1 < text.length; i++) {
+    counts[words.indexOf(text[i])][words.indexOf(text[i + 1])] += 1;
+  }
+  return counts;
+}
+
+function hats(counts) {
+  return counts.map((row) => {
+    let sum = 0;
+    for (const one of row) {
+      sum += one;
+    }
+    return row.map((one) => one / sum);
+  });
+}
+
+const given = hats(count(text));
+
+function chanceOf(sentence) {
+  let chance = 1;
+  for (let i = 0; i + 1 < sentence.length; i++) {
+    chance *= given[words.indexOf(sentence[i])][words.indexOf(sentence[i + 1])];
+  }
+  return chance;
+}
+
+const long = [];
+for (let i = 0; i < 2000; i++) {
+  long.push('the', 'cat', 'sat');
+}
+
+function logChanceOf(sentence) {
+  let sum = 0;
+  for (let i = 0; i + 1 < sentence.length; i++) {
+    sum += Math.log(given[words.indexOf(sentence[i])][words.indexOf(sentence[i + 1])]);
+  }
+  return sum;
+}
+```
+
 # Letters in place of words
+## Nothing to begin from
 A text is a row of letters too, and this part holds for letters as for words. A space counts as a letter.
 
-Nothing is written for you. Count what follows what in `text`, and write:
+Count what follows what in `text`, and write:
 
 - `after(a, b)`: the chance that `b` comes next, given that `a` came last.
 - `before(a, b)`: the chance that `a` came last, given that `b` came next.
@@ -415,4 +749,88 @@ function chanceOf(word) {
 console.log('h, given that t came last:', after('t', 'h'));
 console.log('t, given that h came next:', before('t', 'h'));
 console.log('the, once t has come:     ', chanceOf('the'));
+```
+
+## Always the likeliest
+Instead of drawing, a writer could always take the likeliest next letter. That sounds safer than chance. Decide what it writes from `t`, then run.
+
+Where two letters come after one as often as each other, take the one met first in the text.
+
+> **Then.** Write `likeliest(a)`, and `greedy(first, n)`: `n` letters in all, each the likeliest after the one before.
+
+```javascript start greedy.js on
+// The letter that most often came after a; of two as often, the one met first in the text.
+function likeliest(a) {
+}
+
+// n letters, the first given, each the likeliest after the one before.
+function greedy(first, n) {
+}
+
+console.log(JSON.stringify(greedy('t', 20)));
+```
+```javascript tests
+{
+  check('after t, h and a space tie, and h was met first', () => likeliest('t'), 'h');
+  check('after h', () => likeliest('h'), 'e');
+  check('after a space', () => likeliest(' '), 't');
+  check('after a', () => likeliest('a'), 't');
+  check('twenty letters from t', () => greedy('t', 20), 'the the the the the ');
+  check('twelve from c', () => greedy('c', 12), 'cathe the th');
+  check('one letter is only the first', () => greedy('o', 1), 'o');
+}
+```
+```done
+the the the: once it comes back to a letter it has written, it goes round the same loop for ever. That is why models draw their words by chance, and why one set never to draw tends to repeat itself.
+```
+```javascript answer
+const text = 'the cat sat on the mat and the rat sat on the hat that the cat had '
+  + 'then the rat ran and the cat ran after the rat to the tin of tea ';
+
+function times(test) {
+  let n = 0;
+  for (let i = 0; i + 1 < text.length; i++) {
+    if (test(text[i], text[i + 1])) n += 1;
+  }
+  return n;
+}
+
+function after(a, b) {
+  return times((last, next) => last === a && next === b) / times((last) => last === a);
+}
+
+function before(a, b) {
+  return times((last, next) => last === a && next === b) / times((last, next) => next === b);
+}
+
+function chanceOf(word) {
+  let chance = 1;
+  for (let i = 0; i + 1 < word.length; i++) {
+    chance *= after(word[i], word[i + 1]);
+  }
+  return chance;
+}
+
+function likeliest(a) {
+  let best = null;
+  let most = 0;
+  for (let i = 0; i + 1 < text.length; i++) {
+    if (text[i] !== a) continue;
+    const next = text[i + 1];
+    const n = times((last, one) => last === a && one === next);
+    if (n > most) {
+      best = next;
+      most = n;
+    }
+  }
+  return best;
+}
+
+function greedy(first, n) {
+  let said = first;
+  while (said.length < n) {
+    said += likeliest(said[said.length - 1]);
+  }
+  return said;
+}
 ```

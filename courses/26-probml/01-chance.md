@@ -3,15 +3,16 @@ project: probml1 | 1 · Drawing by chance
 joins: prob | Probability and statistics
 
 # Draw from a hat
-A model that writes does not know the next word. It gives every word a **chance**, or probability: a number from 0 to 1 that says how often it should come. The chances add up to 1.
+## End to end
+A model that writes cannot know the next word. It gives every word a **chance**, or probability: a number from 0 to 1, how often it should come. The chances add up to 1.
 
 This hat holds three words: `the` with chance 0.5, `cat` with 0.3 and `sat` with 0.2.
 
-To draw one, lay the chances end to end on a line from 0 to 1. `the` covers 0 to 0.5, `cat` 0.5 to 0.8, `sat` the rest. Take a number `u` on the line: the word it falls on is drawn. A larger chance is a longer piece, so it is hit more often.
+To draw one, lay the chances end to end on a line from 0 to 1. `the` covers 0 to 0.5, `cat` 0.5 to 0.8, `sat` the rest. Take a number `u`: the word it falls on is drawn. A larger chance is a longer piece, and is hit more often.
 
 `random()` gives such a number, another each time. Drawing like this is called **sampling**.
 
-The bars count a thousand draws. Now all are `the`.
+The bars count a thousand draws: now all are `the`.
 
 > **Try it.** Write `pick(u)` so that the bars come out near 500, 300 and 200.
 
@@ -97,12 +98,194 @@ for (let i = 0; i < words.length; i++) {
 console.log('@bars draws-of-the-cat-sat', JSON.stringify(counts));
 ```
 
+## Cut the line once
+`pick` takes the chances away from `u` one by one, every time it draws. A model draws thousands of words from one hat of fifty thousand, and does all that again for each.
+
+Work it out once instead: the **running total** of the chances, which says where each word's piece ends. Then a draw only looks for the first end above `u`.
+
+> **Then.** Write `edges(chances)` and `pickByEdges(ends, u)`. They must agree with `pick` on every draw.
+
+```javascript start edges.js on
+// Where each word's piece of the line ends: the chances added up, one more at each place.
+function edges(chances) {
+  return chances;
+}
+
+// The place of the first end that u is below.
+function pickByEdges(ends, u) {
+  return 0;
+}
+
+const ends = edges(chances);
+let agree = 0;
+for (let n = 0; n < 1000; n++) {
+  const u = random();
+  if (pickByEdges(ends, u) === pick(u)) agree += 1;
+}
+console.log('the ends:', ends.join('  '), '  they agree on', agree, 'draws of 1000');
+```
+```javascript tests
+{
+  const rounded = (one) => (Array.isArray(one) ? one.map(rounded)
+    : Number.isFinite(one) ? Math.round(one * 10000) / 10000 : String(one));
+  check('the ends of the cat sat', () => rounded(edges([0.5, 0.3, 0.2])), [0.5, 0.8, 1]);
+  check('the ends of another hat', () => rounded(edges([0.25, 0.25, 0.5])), [0.25, 0.5, 1]);
+  check('the chances are left as they were', () => {
+    const kept = [0.5, 0.5];
+    edges(kept);
+    return kept;
+  }, [0.5, 0.5]);
+  check('0.5 is the start of cat, and cat\'s', () => [pickByEdges([0.5, 0.8, 1], 0.49), pickByEdges([0.5, 0.8, 1], 0.5)], [0, 1]);
+  check('it agrees with pick on a thousand draws', () => {
+    last = 5;
+    for (let n = 0; n < 1000; n++) {
+      const u = random();
+      if (pickByEdges(edges(chances), u) !== pick(u)) return u;
+    }
+    return true;
+  });
+}
+```
+```done
+The same draws, with the adding done once. And the ends only ever grow, which is worth something: the next step uses it.
+```
+```javascript answer
+const words = ['the', 'cat', 'sat'];
+const chances = [0.5, 0.3, 0.2];
+
+let last = 1;
+function random() {
+  last = (last * 1664525 + 1013904223) % 4294967296;
+  return last / 4294967296;
+}
+
+function pick(u) {
+  for (let i = 0; i < chances.length; i++) {
+    u -= chances[i];
+    if (u < 0) return i;
+  }
+  return chances.length - 1;
+}
+
+function edges(chances) {
+  const ends = [];
+  let sum = 0;
+  for (const chance of chances) {
+    sum += chance;
+    ends.push(sum);
+  }
+  return ends;
+}
+
+function pickByEdges(ends, u) {
+  for (let i = 0; i < ends.length; i++) {
+    if (u < ends[i]) return i;
+  }
+  return ends.length - 1;
+}
+```
+
+## Halve the search
+The ends only grow. So look at the middle one first. If `u` is below it, the word is in the first half, and else in the second. Each look halves what is left, as in the game of guessing a number.
+
+Walking along takes up to 50000 looks in a hat of 50000 words. Halving takes about 16.
+
+> **Then.** Change `halving` so that it halves, and looks at no more than 17 ends for any draw.
+
+```javascript start halving.js on
+// A hat of 50000 words, each with the chance 1 / 50000.
+const big = edges(new Array(50000).fill(1 / 50000));
+let looked = 0;
+
+// The place of the first end that u is below. It adds 1 to looked for each end it looks at.
+function halving(ends, u) {
+  for (let i = 0; i < ends.length; i++) {
+    looked += 1;
+    if (u < ends[i]) return i;
+  }
+  return ends.length - 1;
+}
+
+looked = 0;
+const at = halving(big, 0.730001);
+console.log('0.730001 falls on word', at, 'after', looked, 'looks');
+```
+```javascript tests
+{
+  const looks = (ends, u) => {
+    looked = 0;
+    const at = halving(ends, u);
+    return [at === pickByEdges(ends, u), looked <= 17];
+  };
+  check('a draw in the big hat, in 17 looks or fewer', () => looks(big, 0.730001), [true, true]);
+  check('one near the start', () => looks(big, 0.00001), [true, true]);
+  check('one near the end', () => looks(big, 0.99999), [true, true]);
+  check('the cat sat, either side of 0.5', () => [halving([0.5, 0.8, 1], 0.49), halving([0.5, 0.8, 1], 0.5)], [0, 1]);
+  check('and at 0.8', () => halving([0.5, 0.8, 1], 0.8), 2);
+  check('a hat of one word', () => halving([1], 0.3), 0);
+}
+```
+```done
+16 looks in place of 36501. A library that draws from a large hat keeps the running total and halves it, for this.
+```
+```javascript answer
+const words = ['the', 'cat', 'sat'];
+const chances = [0.5, 0.3, 0.2];
+
+let last = 1;
+function random() {
+  last = (last * 1664525 + 1013904223) % 4294967296;
+  return last / 4294967296;
+}
+
+function pick(u) {
+  for (let i = 0; i < chances.length; i++) {
+    u -= chances[i];
+    if (u < 0) return i;
+  }
+  return chances.length - 1;
+}
+
+function edges(chances) {
+  const ends = [];
+  let sum = 0;
+  for (const chance of chances) {
+    sum += chance;
+    ends.push(sum);
+  }
+  return ends;
+}
+
+function pickByEdges(ends, u) {
+  for (let i = 0; i < ends.length; i++) {
+    if (u < ends[i]) return i;
+  }
+  return ends.length - 1;
+}
+
+const big = edges(new Array(50000).fill(1 / 50000));
+let looked = 0;
+
+function halving(ends, u) {
+  let low = 0;
+  let high = ends.length - 1;
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    looked += 1;
+    if (u < ends[middle]) high = middle;
+    else low = middle + 1;
+  }
+  return low;
+}
+```
+
 # Count to check
+## Many draws, counted
 Was `pick` right? One draw cannot say: `sat` may come first, though its chance is 0.2.
 
 Many draws can. Count how often each word came, and divide by the number of draws. That is the word's **share**. With more draws a share usually comes nearer the word's chance. It is seldom equal, and now and then it moves away.
 
-This is how anything that draws by chance is checked: draw often, count, and see that the shares are near the chances.
+Anything that draws by chance is checked so: draw often, count, and see that the shares are near the chances.
 
 The lines are the share of each word after 10 draws, 100, and on up to 100000. They should settle at 0.5, 0.3 and 0.2.
 
@@ -206,7 +389,106 @@ for (const n of [10, 100, 1000, 10000, 100000]) {
 }
 ```
 
+## Catch a broken pick
+Here is a `pick` somebody else wrote for the same hat. Every word comes out of it now and then, so a few draws look fine. It is wrong all the same.
+
+Counting is how such a mistake is caught. Draw many, and hold the shares against the chances.
+
+> **Then.** Write `sharesWith(f, n)`: the shares of `n` draws made with `f` in place of `pick`. Find the word `theirPick` gives too often, put it in `TOO_OFTEN`, and mend `theirPick`.
+
+```javascript start theirs.js on
+// Somebody else's pick for the same hat. There is a mistake in it.
+function theirPick(u) {
+  for (let i = 0; i < chances.length; i++) {
+    u -= chances[(i + 1) % chances.length];
+    if (u < 0) return i;
+  }
+  return chances.length - 1;
+}
+
+// The share of each word in n draws made with f.
+function sharesWith(f, n) {
+  return [0, 0, 0];
+}
+
+// The word theirPick gives more often than its chance says.
+const TOO_OFTEN = null;
+
+const theirs = sharesWith(theirPick, 10000);
+console.log('their shares:', theirs.map((share) => share.toFixed(3)).join('  '));
+console.log('the chances: ', chances.join('  '));
+```
+```javascript tests
+{
+  const rounded = (one) => (Array.isArray(one) ? one.map(rounded)
+    : Number.isFinite(one) ? Math.round(one * 10000) / 10000 : String(one));
+  check('sharesWith pick gives what shares gives', () => {
+    last = 3;
+    const one = sharesWith(pick, 5000);
+    last = 3;
+    return rounded(one).join() === rounded(shares(5000)).join();
+  });
+  check('sharesWith, a pick that always says cat', () => rounded(sharesWith(() => 1, 10)), [0, 1, 0]);
+  check('the word given too often', () => TOO_OFTEN, 'sat');
+  check('their pick, mended, agrees with pick', () => {
+    for (let n = 0; n < 1000; n++) {
+      const u = n / 1000;
+      if (theirPick(u) !== pick(u)) return u;
+    }
+    return true;
+  });
+}
+```
+```done
+`sat` came half the time: their pick laid the pieces out of order, so each word got the next one's share. Ten draws would never have shown it. Ten thousand did.
+```
+```javascript answer
+const words = ['the', 'cat', 'sat'];
+const chances = [0.5, 0.3, 0.2];
+
+let last = 1;
+function random() {
+  last = (last * 1664525 + 1013904223) % 4294967296;
+  return last / 4294967296;
+}
+
+function pick(u) {
+  for (let i = 0; i < chances.length; i++) {
+    u -= chances[i];
+    if (u < 0) return i;
+  }
+  return chances.length - 1;
+}
+
+function shares(n) {
+  const counts = [0, 0, 0];
+  for (let i = 0; i < n; i++) {
+    counts[pick(random())] += 1;
+  }
+  return counts.map((count) => count / n);
+}
+
+function theirPick(u) {
+  for (let i = 0; i < chances.length; i++) {
+    u -= chances[i];
+    if (u < 0) return i;
+  }
+  return chances.length - 1;
+}
+
+function sharesWith(f, n) {
+  const counts = [0, 0, 0];
+  for (let i = 0; i < n; i++) {
+    counts[f(random())] += 1;
+  }
+  return counts.map((count) => count / n);
+}
+
+const TOO_OFTEN = 'sat';
+```
+
 # The same seed again
+## Chance you can run again
 A computer cannot toss a coin. `random()` only does a sum on the number it gave last, and what comes out looks like chance. The number it begins from is the **seed**.
 
 So in this program the same seed gives the same draws, every time. That is wanted. A run that went wrong can be run again just as it was. An answer can be checked.
@@ -301,7 +583,57 @@ console.log('seed 3:', sentence(3, 8));
 console.log('seed 5:', sentence(5, 8));
 ```
 
+## How long before it repeats
+`random()` works out `(last · a + c) % m` with large numbers. Each number comes from the one before. So once any number comes again, all that follows it comes again too.
+
+With a small `m`, such as 16, that is quick to see. Some `a` and `c` give all 16 numbers before any comes again. Others fall into a short loop.
+
+> **Then.** Write `period(a, c, m, start)`: how many different numbers come before one comes again. Put in `FIT` the `a` and `c` that are fit to draw with.
+
+```javascript start period.js
+// How many different numbers next = (a * last + c) % m gives from start, before one comes again.
+// new Set() holds things once each: set.add(x), set.has(x), and set.size how many it holds.
+function period(a, c, m, start) {
+  return 0;
+}
+
+const tried = [[5, 3], [4, 1], [3, 1], [1, 0]];
+for (const [a, c] of tried) {
+  console.log(`a = ${a}, c = ${c}:`, period(a, c, 16, 0), 'numbers before one comes again');
+}
+
+// The one of tried that gives every number from 0 to 15, as [a, c].
+const FIT = null;
+```
+```javascript tests
+{
+  check('a = 5, c = 3 gives all 16', () => period(5, 3, 16, 0), 16);
+  check('a = 4, c = 1 falls into a loop', () => period(4, 1, 16, 0), 3);
+  check('a = 3, c = 1 gives half', () => period(3, 1, 16, 0), 8);
+  check('a = 1, c = 0 never moves', () => period(1, 0, 16, 0), 1);
+  check('from another start', () => period(5, 3, 16, 7), 16);
+  check('the pair fit to draw with', () => FIT, [5, 3]);
+}
+```
+```done
+5 and 3 give all 16. Rules found in 1962 say which `a` and `c` do this, and `random()` keeps them: it gives all 4,294,967,296 numbers before any comes again.
+```
+```javascript answer
+function period(a, c, m, start) {
+  const seen = new Set();
+  let x = start;
+  while (!seen.has(x)) {
+    seen.add(x);
+    x = (a * x + c) % m;
+  }
+  return seen.size;
+}
+
+const FIT = [5, 3];
+```
+
 # A loaded die
+## Pick, count and seed, alone
 A die has six faces. This one is loaded: the six comes up half the time, and each other face one time in ten.
 
 Nothing is written for you here but `random()`. You have made each piece before:
@@ -386,4 +718,80 @@ console.log('the share of each face:', got.map((share) => share.toFixed(3)).join
 if (got.length > 0) {
   console.log('@bars share-of-each-face', JSON.stringify(got));
 }
+```
+
+## Two loaded dice
+Roll two of these dice and add them. A 12 needs a six on each, and a six comes half the time. Work out its chance on paper first.
+
+Drawing gives every other sum too, with no working out: roll, add, count.
+
+> **Then.** Write `sumShares(chances, n, start)`. From the seed `start`, roll the first die and then the second, `n` times, and give the share of each sum from 2 to 12. Put the chance of a 12 in `TWELVE`.
+
+```javascript start two.js on
+// The share of each sum, from 2 to 12, in n rolls of two dice: [the share of 2, of 3, ... of 12].
+function sumShares(chances, n, start) {
+  return [];
+}
+
+// The chance of a 12, worked out on paper.
+const TWELVE = null;
+
+const sums = sumShares(loaded, 6000, 1);
+if (sums.length > 0) {
+  console.log('@bars share-of-each-sum', JSON.stringify(sums));
+  console.log('a 12:', sums[10], ' on paper:', TWELVE);
+}
+```
+```javascript tests
+{
+  const rounded = (one) => (Array.isArray(one) ? one.map(rounded)
+    : Number.isFinite(one) ? Math.round(one * 10000) / 10000 : String(one));
+  check('eleven sums', () => sumShares(loaded, 100, 1).length, 11);
+  check('their shares add up to 1', () => rounded(sumShares(loaded, 100, 1).reduce((sum, one) => sum + one, 0)), 1);
+  check('6000 rolls from the seed 1', () => rounded(sumShares(loaded, 6000, 1)),
+    [0.0118, 0.0203, 0.0265, 0.044, 0.0485, 0.1405, 0.1367, 0.1173, 0.1135, 0.0953, 0.2455]);
+  check('the chance of a 12', () => TWELVE, 0.25);
+}
+```
+```done
+0.2455 drawn, against 0.25 on paper. Where a sum is too hard to work out, people draw and count instead. It is called a Monte Carlo method, after the casino.
+```
+```javascript answer
+const loaded = [0.1, 0.1, 0.1, 0.1, 0.1, 0.5];
+
+let seed = 1;
+function random() {
+  seed = (seed * 1664525 + 1013904223) % 4294967296;
+  return seed / 4294967296;
+}
+
+function pick(chances, u) {
+  for (let i = 0; i < chances.length; i++) {
+    u -= chances[i];
+    if (u < 0) return i;
+  }
+  return chances.length - 1;
+}
+
+function shares(chances, n, start) {
+  seed = start;
+  const counts = chances.map(() => 0);
+  for (let i = 0; i < n; i++) {
+    counts[pick(chances, random())] += 1;
+  }
+  return counts.map((count) => count / n);
+}
+
+function sumShares(chances, n, start) {
+  seed = start;
+  const counts = new Array(11).fill(0);
+  for (let i = 0; i < n; i++) {
+    const first = pick(chances, random());
+    const second = pick(chances, random());
+    counts[first + second] += 1;
+  }
+  return counts.map((count) => count / n);
+}
+
+const TWELVE = 0.25;
 ```

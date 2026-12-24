@@ -3,6 +3,7 @@ project: probml4 | 4 · Surprise and loss
 joins: prob | Probability and statistics
 
 # How surprising was that?
+## Halvings, counted
 A model gave `sat` a chance of 0.2, and `sat` came. How surprised should the model be? More than if it had said 0.9.
 
 **Surprise** puts a number on it: count how often 1 must be halved to get down to the chance.
@@ -65,7 +66,52 @@ for (let i = 1; i <= 20; i++) {
 }
 ```
 
+## A sure mistake
+What if the model gave the word that came the chance 0? It said the word was impossible, and the word came. Decide what `surprise(0)` gives, then run.
+
+One such word, and the surprise of a whole text is endless along with it. Training code guards against this: no chance is taken as smaller than a tiny number, such as `1e-12`.
+
+> **Then.** Write your guess in `AT_ZERO`, and then `guarded(p)`: the surprise, with that guard.
+
+```javascript start guard.js on
+// Decided before the run: what surprise(0) gives.
+const AT_ZERO = null;
+
+// The surprise at p, where no chance counts as smaller than 1e-12.
+function guarded(p) {
+  return surprise(p);
+}
+
+console.log('surprise(0) is', surprise(0));
+console.log('guarded(0) is ', guarded(0));
+```
+```javascript tests
+{
+  const rounded = (one) => (Array.isArray(one) ? one.map(rounded)
+    : Number.isFinite(one) ? Math.round(one * 10000) / 10000 : String(one));
+  check('what surprise(0) gives', () => AT_ZERO, Infinity);
+  check('guarded at 0', () => rounded(guarded(0)), 39.8631);
+  check('guarded below the guard', () => rounded(guarded(1e-20)), 39.8631);
+  check('guarded leaves the rest alone', () => rounded([guarded(0.5), guarded(0.125), guarded(1)]), [1, 3, 0]);
+}
+```
+```done
+`Infinity`, and with the guard about 40 bits: a heavy price, but one that can be paid. Saying never is the costliest thing a model can get wrong.
+```
+```javascript answer
+function surprise(p) {
+  return -Math.log2(p);
+}
+
+const AT_ZERO = Infinity;
+
+function guarded(p) {
+  return surprise(Math.max(p, 1e-12));
+}
+```
+
 # Entropy
+## The surprise of a whole hat
 Surprise is for one word that came. How surprising is a whole hat, before anything is drawn?
 
 Take the average. A word's surprise counts as often as the word comes, so multiply it by the word's chance, and add these up. Such an average is an **expected value**. This one is the **entropy** of the hat, in bits.
@@ -74,7 +120,7 @@ Take the average. A word's surprise counts as often as the word comes, so multip
 - Four words alike: 2 bits. No word is a better guess than another.
 - One word sure: 0 bits. Nothing is left to learn.
 
-Flat chances have a high entropy and sharp ones a low one. It says how unsure a model is.
+Flat chances have a high entropy, and sharp ones a low one.
 
 A word with chance 0 never comes, so it adds nothing. Leave it out: the computer cannot multiply 0 by its endless surprise.
 
@@ -116,7 +162,7 @@ for (let i = 0; i <= 20; i++) {
 }
 ```
 ```done
-Flat chances, high entropy: the model is unsure. A high temperature raises it, and a low one brings it down.
+Flat chances, high entropy: the model is unsure. Sharp chances, low entropy: it has made up its mind.
 ```
 ```javascript answer
 function surprise(p) {
@@ -143,14 +189,139 @@ for (let i = 0; i <= 20; i++) {
 }
 ```
 
+## Which hat is the most unsure?
+Four words alike are as unsure as four words can be: 2 bits. Here are three other hats of four words. One gives two words a half each. One leans a little more on each word than the next. One gives a single word 0.7.
+
+Which is the least sure, and which the most? Decide before you run it.
+
+> **Then.** Put the three names in `ORDER`, the highest entropy first.
+
+```javascript start unsure.js on
+const hats = {
+  halves: [0.5, 0.5, 0, 0],
+  leaning: [0.4, 0.3, 0.2, 0.1],
+  one: [0.7, 0.1, 0.1, 0.1],
+};
+
+// Decided before the run: the names of the hats, the highest entropy first.
+const ORDER = [];
+
+for (const [name, chances] of Object.entries(hats)) {
+  console.log(name.padEnd(8), entropy(chances).toFixed(3), 'bits');
+}
+```
+```javascript tests
+{
+  check('the order you decided', () => ORDER, ['leaning', 'one', 'halves']);
+  check('and the entropies agree', () => [...ORDER].sort((a, b) => entropy(hats[b]) - entropy(hats[a])), ORDER);
+}
+```
+```done
+The halves are least unsure, at 1 bit: two words are left out entirely, and that rules out the most. A hat that leaves every word some chance stays unsure, even where it leans.
+```
+```javascript answer
+function surprise(p) {
+  return -Math.log2(p);
+}
+
+function entropy(chances) {
+  let sum = 0;
+  for (const p of chances) {
+    if (p > 0) sum += p * surprise(p);
+  }
+  return sum;
+}
+
+const hats = {
+  halves: [0.5, 0.5, 0, 0],
+  leaning: [0.4, 0.3, 0.2, 0.1],
+  one: [0.7, 0.1, 0.1, 0.1],
+};
+
+const ORDER = ['leaning', 'one', 'halves'];
+```
+
+## The dial and the entropy
+Softmax has a dial for how sharp a hat is: the temperature. Entropy measures how sharp. So turn the dial, and watch the entropy.
+
+Where can the line go? Four words can be no more unsure than all alike, and no less than one of them sure.
+
+> **Then.** Write `entropyAt(scores, t)`: the entropy of the chances at the temperature `t`. The line is the entropy of four words, from cold to hot.
+
+```javascript start dial.js on
+function softmax(scores) {
+  const largest = Math.max(...scores);
+  const raised = scores.map((score) => Math.exp(score - largest));
+  let sum = 0;
+  for (const one of raised) {
+    sum += one;
+  }
+  return raised.map((one) => one / sum);
+}
+
+// The entropy of the chances that these scores give at the temperature t, in bits.
+function entropyAt(scores, t) {
+  return 0;
+}
+
+const scores = [2, 1, 0, -1];
+for (let i = 1; i <= 40; i++) {
+  const t = i / 10;
+  console.log('@line entropy-at-a-temperature', t, entropyAt(scores, t));
+}
+```
+```javascript tests
+{
+  const rounded = (one) => (Array.isArray(one) ? one.map(rounded)
+    : Number.isFinite(one) ? Math.round(one * 10000) / 10000 : String(one));
+  const scores = [2, 1, 0, -1];
+  check('at 1', () => rounded(entropyAt(scores, 1)), 1.367);
+  check('cold', () => rounded(entropyAt(scores, 0.25)), 0.1343);
+  check('hot', () => rounded(entropyAt(scores, 4)), 1.9451);
+  check('very cold, nearly 0', () => rounded(entropyAt(scores, 0.01)), 0);
+  check('very hot, nearly 2', () => Math.round(entropyAt(scores, 1000) * 100) / 100, 2);
+}
+```
+```done
+From 0, one word sure, up towards 2 bits, all alike. Turning the temperature up raises the entropy, and that is all it does: the order of the words stays.
+```
+```javascript answer
+function surprise(p) {
+  return -Math.log2(p);
+}
+
+function entropy(chances) {
+  let sum = 0;
+  for (const p of chances) {
+    if (p > 0) sum += p * surprise(p);
+  }
+  return sum;
+}
+
+function softmax(scores) {
+  const largest = Math.max(...scores);
+  const raised = scores.map((score) => Math.exp(score - largest));
+  let sum = 0;
+  for (const one of raised) {
+    sum += one;
+  }
+  return raised.map((one) => one / sum);
+}
+
+function entropyAt(scores, t) {
+  return entropy(softmax(scores.map((score) => score / t)));
+}
+```
+
 # Cross-entropy
+## The truth and a belief
 Now there are two lists. Words really come with the chances `p`. A model believes they come with `q`.
 
 How surprised is the model on average? A word comes as often as `p` says, and surprises the model as much as `q` says. So multiply the word's chance in `p` by its surprise in `q`, and add up. That is the **cross-entropy**.
 
 Where the model is right, `q` is `p`, and it is the entropy of `p`. Where it is wrong it is more, never less: a wrong belief costs surprise.
 
-So lower cross-entropy means chances nearer the truth. A model learns by pushing it down: that is **training**.
+So lower cross-entropy means chances nearer the truth. Pushing it down is **training**.
 
 The truth is a coin, 0.7 for heads. The line tries beliefs from 0.05 to 0.95. Where will it be lowest? Decide, then run.
 
@@ -248,7 +419,69 @@ for (let i = 1; i < 20; i++) {
 }
 ```
 
+## A belief of 0
+This model gives the third word the chance 0, and the third word does come, one time in ten. Its cross-entropy is endless: one word it called impossible outweighs all it got right.
+
+A common mend is to **smooth** the belief, by mixing it with a flat one. A share `a` of all the chance is spread evenly over every word, and the rest goes as the belief said.
+
+> **Then.** Write `smoothed(q, a)`. Put in `BEST` which of 0.01, 0.1, 0.3 and 0.5 gives the lowest cross-entropy here.
+
+```javascript start smooth.js on
+const came = [0.6, 0.3, 0.1];
+const sure = [0.7, 0.3, 0];
+
+// The belief q, with a share a of all the chance spread evenly over every word.
+function smoothed(q, a) {
+  return q;
+}
+
+for (const a of [0.01, 0.1, 0.3, 0.5]) {
+  console.log('smoothed by', a, ':', crossEntropy(came, smoothed(sure, a)).toFixed(4), 'bits');
+}
+
+// The share, of the four, that gives the lowest cross-entropy.
+const BEST = null;
+```
+```javascript tests
+{
+  const rounded = (one) => (Array.isArray(one) ? one.map(rounded)
+    : Number.isFinite(one) ? Math.round(one * 10000) / 10000 : String(one));
+  check('smoothed by 0.1', () => rounded(smoothed([0.7, 0.3, 0], 0.1)), [0.6633, 0.3033, 0.0333]);
+  check('smoothed by 0 is as it was', () => rounded(smoothed([0.7, 0.3, 0], 0)), [0.7, 0.3, 0]);
+  check('smoothed by 1 is flat', () => rounded(smoothed([1, 0, 0, 0], 1)), [0.25, 0.25, 0.25, 0.25]);
+  check('it still adds up to 1', () => rounded(smoothed([0.2, 0.5, 0.3], 0.4).reduce((sum, one) => sum + one, 0)), 1);
+  check('the cross-entropy is no longer endless', () => rounded(crossEntropy(came, smoothed(sure, 0.1))), 1.3623);
+  check('the best of the four', () => BEST, 0.3);
+}
+```
+```done
+0.3 here. Too little, and the rare word still costs much. Too much, and what the model did know is blurred away. The best share depends on how wrong the model is, so it is found by trying.
+```
+```javascript answer
+function surprise(p) {
+  return -Math.log2(p);
+}
+
+function crossEntropy(p, q) {
+  let sum = 0;
+  for (let i = 0; i < p.length; i++) {
+    if (p[i] > 0) sum += p[i] * surprise(q[i]);
+  }
+  return sum;
+}
+
+const came = [0.6, 0.3, 0.1];
+const sure = [0.7, 0.3, 0];
+
+function smoothed(q, a) {
+  return q.map((one) => (1 - a) * one + a / q.length);
+}
+
+const BEST = 0.3;
+```
+
 # The loss of one right answer
+## Only the right word counts
 In training, the truth is no hat. The text itself says which word came next. That word has chance 1, and every other word 0.
 
 Then the cross-entropy is short. Every word but the right one is multiplied by 0. What is left is the model's surprise at the right word.
@@ -260,7 +493,7 @@ That is the **loss** in training code, in two steps:
 
 `Math.log` is the natural logarithm. It is like `Math.log2`, but counts multiplying by e where that counts doubling. Its unit is the **nat**, and 1 bit is 0.693 nats.
 
-Sure and right costs nearly 0. Sure and wrong costs much. Training changes the model so that its loss comes down.
+Sure and right costs nearly 0. Sure and wrong costs much.
 
 > **Try it.** Write `loss(scores, right)`, where `right` is the place of the word that came.
 
@@ -303,7 +536,7 @@ for (let score = -4; score <= 6; score += 0.5) {
 }
 ```
 ```done
-This is the loss a training loop works out for each word. One thing it does otherwise: here `loss([1000, 0], 1)` is `Infinity`, since that chance rounds to 0, and real code works the logarithm out without making the chance first.
+This is the loss a training loop works out for each word, and the line is its curve: steep where the model was wrong, flat where it was right.
 ```
 ```javascript answer
 function softmax(scores) {
@@ -329,12 +562,68 @@ for (let score = -4; score <= 6; score += 0.5) {
 }
 ```
 
+## Without making the chance first
+`loss([1000, 0], 1)` gives `Infinity`. The chance rounds to 0 before its logarithm is taken. Yet the loss is no more than 1000: the model was sure by a score of 1000, and wrong.
+
+The logarithm undoes the `Math.exp` inside softmax. So `-Math.log` of the right word's chance is the logarithm of the sum of `Math.exp` of every score, less the right word's score. In that sum, take the largest away first.
+
+> **Then.** Write `stableLoss(scores, right)` that way, with no chance made.
+
+```javascript start stable.js on
+// The same loss, worked out without making a chance.
+function stableLoss(scores, right) {
+  return loss(scores, right);
+}
+
+console.log('sure and right:', stableLoss([1000, 0], 0));
+console.log('sure and wrong:', stableLoss([1000, 0], 1), ' where loss says', loss([1000, 0], 1));
+```
+```javascript tests
+{
+  const rounded = (one) => (Array.isArray(one) ? one.map(rounded)
+    : Number.isFinite(one) ? Math.round(one * 10000) / 10000 : String(one));
+  check('sure by 1000, and wrong', () => rounded(stableLoss([1000, 0], 1)), 1000);
+  check('sure by 1000, and right', () => rounded(stableLoss([1000, 0], 0)), 0);
+  check('the scores 2, 1, 0 and -1, and the last came', () => rounded(stableLoss([2, 1, 0, -1], 3)), 3.4402);
+  check('two words alike', () => rounded(stableLoss([0, 0], 1)), 0.6931);
+  check('scores far below 0', () => rounded(stableLoss([-1000, -1001], 1)), 1.3133);
+}
+```
+```done
+1000, and not `Infinity`. Training code gives the scores straight to its loss for this, and never makes the chances first.
+```
+```javascript answer
+function softmax(scores) {
+  const largest = Math.max(...scores);
+  const raised = scores.map((score) => Math.exp(score - largest));
+  let sum = 0;
+  for (const one of raised) {
+    sum += one;
+  }
+  return raised.map((one) => one / sum);
+}
+
+function loss(scores, right) {
+  return -Math.log(softmax(scores)[right]);
+}
+
+function stableLoss(scores, right) {
+  const largest = Math.max(...scores);
+  let sum = 0;
+  for (const score of scores) {
+    sum += Math.exp(score - largest);
+  }
+  return largest + Math.log(sum) - scores[right];
+}
+```
+
 # The loss of a text
+## Nothing to begin from
 Now all of it at once. A small model has a row of scores for each last word: `scores[a][b]` is its score for the word at place `b`, given that the word at place `a` came last.
 
 Its loss on a text is the **mean**, or average, of its loss on each next word: softmax of the row of the last word, then `-Math.log` of the chance of the word that came. The mean and not the sum, so that long and short texts can be compared. It is counted for each word, or each **token**, as the pieces a model reads are called.
 
-Nothing is written for you here. Write softmax again, then `lossOf(scores, text)`.
+Write softmax again, then `lossOf(scores, text)`.
 
 A model whose scores are all 0 knows nothing. What is its loss on a text of these four words? Decide, then run.
 
@@ -412,4 +701,72 @@ console.log('the text:    knows nothing', said(lossOf(blank, text)));
 console.log('the text:    has learned  ', said(lossOf(taught, text)));
 console.log('sat cat the: knows nothing', said(lossOf(blank, odd)));
 console.log('sat cat the: has learned  ', said(lossOf(taught, odd)));
+```
+
+## A model made of counts
+Earlier in this course, a hat was made for each last word by counting. Make the counts into scores, the logarithm of each, and softmax gives those hats back. So the counts are a model.
+
+On the text it was counted from, can any model do better? Decide, then run: will its loss be above the taught model's 0.265, or below?
+
+> **Then.** Write `counted(text)`: a row of scores for each last word, the logarithm of each count. A count of 0 gives `-Infinity`.
+
+```javascript start counted.js on
+// A row of scores for each last word: Math.log of how often each word came after it in the text.
+function counted(text) {
+  return blank;
+}
+
+const fromCounts = counted(text);
+console.log('the text:    from its counts', said(lossOf(fromCounts, text)));
+console.log('sat cat the: from its counts', said(lossOf(fromCounts, odd)));
+```
+```javascript tests
+{
+  const rounded = (one) => (Array.isArray(one) ? one.map(rounded)
+    : Number.isFinite(one) ? Math.round(one * 10000) / 10000 : String(one));
+  check('the row of the', () => rounded(counted(text)[0]), ['-Infinity', 0.6931, '-Infinity', 0]);
+  check('the row of sat', () => rounded(counted(text)[2]), [0.6931, '-Infinity', '-Infinity', '-Infinity']);
+  check('its loss on the text it counted', () => rounded(lossOf(counted(text), text)), 0.2387);
+  check('below the taught model', () => lossOf(counted(text), text) < lossOf(taught, text));
+  check('on a text it never saw', () => lossOf(counted(text), odd), Infinity);
+}
+```
+```done
+0.239, below the taught model: on the text it counted, counting is as good as a model of one last word gets. On `sat cat the` its loss is endless, since it never saw `cat` after `sat`. The best model for what it learned from can be the worst for anything else. That is called overfitting.
+```
+```javascript answer
+const words = ['the', 'cat', 'sat', 'mat'];
+const text = [0, 1, 2, 0, 3, 2, 0, 1, 2];
+
+const blank = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
+const taught = [[-2, 2, -2, 1], [-2, -2, 3, -2], [3, -2, -2, -2], [-2, -2, 3, -2]];
+
+function softmax(scores) {
+  const largest = Math.max(...scores);
+  const raised = scores.map((score) => Math.exp(score - largest));
+  let sum = 0;
+  for (const one of raised) {
+    sum += one;
+  }
+  return raised.map((one) => one / sum);
+}
+
+function lossOf(scores, text) {
+  let sum = 0;
+  for (let i = 0; i + 1 < text.length; i++) {
+    sum += -Math.log(softmax(scores[text[i]])[text[i + 1]]);
+  }
+  return sum / (text.length - 1);
+}
+
+const odd = [2, 1, 0];
+const said = (loss) => (typeof loss === 'number' ? loss.toFixed(3) : 'nothing yet');
+
+function counted(text) {
+  const counts = words.map(() => words.map(() => 0));
+  for (let i = 0; i + 1 < text.length; i++) {
+    counts[text[i]][text[i + 1]] += 1;
+  }
+  return counts.map((row) => row.map((one) => Math.log(one)));
+}
 ```
