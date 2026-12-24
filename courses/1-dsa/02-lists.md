@@ -46,6 +46,105 @@ def insert(a, at, x):
     a[at] = x
 ```
 
+## Taking one out
+Taking a thing out of the middle is the same work the other way round. Everything after it moves one place **towards the front**, and the last place is let go.
+
+This time the order of the moves is turned round too. Think about which one is written over first, and whether it is still needed.
+
+> **Then.** Write `remove(a, at)`, which takes out the thing at place `at` and gives it back. Move the others yourself, and end with `a.pop()` to let the last place go.
+
+```python start remove.py
+def remove(a, at):
+    """Takes out a[at] and gives it back; all after it move one towards the front."""
+    taken = a[at]
+    a.pop()
+    return taken
+
+
+a = [5, 3, 8, 6]
+print(remove(a, 1), a)
+```
+```python tests
+def after(a, at):
+    taken = remove(a, at)
+    return taken, a
+check('from the middle', lambda: after([5, 3, 8, 6], 1), (3, [5, 8, 6]))
+check('from the front', lambda: after([5, 3, 8, 6], 0), (5, [3, 8, 6]))
+check('from the end', lambda: after([5, 3, 8, 6], 3), (6, [5, 3, 8]))
+check('the only one', lambda: after([7], 0), (7, []))
+```
+```done
+From the front this time, since each place is filled from the one after it before that one moves. Taking out of the front is O(n) too.
+```
+```python answer
+def remove(a, at):
+    taken = a[at]
+    for i in range(at, len(a) - 1):
+        a[i] = a[i + 1]
+    a.pop()
+    return taken
+```
+
+## On paper first
+Here is `insert` written out once more, so you can follow it. Take `a = [5, 3, 8, 6]` and `insert(a, 1, 9)`.
+
+Without running it, write down the list as it is after **every line that changes it**: after the `append`, after each move, and after the 9 is put in.
+
+- The `append` adds a 0 at the end.
+- How many moves are there? Which places do they write?
+
+> **Then.** Write the lists in `STATES`, the first one done for you. Then run it, and see whether you were right.
+
+```python start states.py
+def insert(a, at, x, seen):
+    a.append(0)
+    seen.append(list(a))
+    for i in range(len(a) - 1, at, -1):
+        a[i] = a[i - 1]
+        seen.append(list(a))
+    a[at] = x
+    seen.append(list(a))
+
+
+STATES = [
+    [5, 3, 8, 6, 0],
+]
+
+seen = []
+insert([5, 3, 8, 6], 1, 9, seen)
+print('you wrote', len(STATES), 'lists, and it went through', len(seen))
+```
+```python tests
+def went():
+    seen = []
+    insert([5, 3, 8, 6], 1, 9, seen)
+    return seen
+check('as many lists as it went through', lambda: len(STATES), len(went()))
+check('each one as it was', lambda: STATES, went())
+```
+```done
+Three moves for a list of four, at place 1. Each move copies one place into the next, so for a moment one number is there twice.
+```
+```python answer
+def insert(a, at, x, seen):
+    a.append(0)
+    seen.append(list(a))
+    for i in range(len(a) - 1, at, -1):
+        a[i] = a[i - 1]
+        seen.append(list(a))
+    a[at] = x
+    seen.append(list(a))
+
+
+STATES = [
+    [5, 3, 8, 6, 0],
+    [5, 3, 8, 6, 6],
+    [5, 3, 8, 8, 6],
+    [5, 3, 3, 8, 6],
+    [5, 9, 3, 8, 6],
+]
+```
+
 # Two fingers
 The list is in order. Which two numbers in it add up to the target?
 
@@ -100,6 +199,70 @@ def pair(a, target):
     return None
 ```
 
+## Three that add up
+Now three numbers that add up to the target. Three loops find them in O(n³), as `triple` does below. It is right, and on 400 numbers it takes about a second.
+
+You have a way to find **two** that add up in one pass. So fix the first number, and look for the other two in what comes after it.
+
+- That is one pass of two fingers for each first number: O(n²).
+- The three must be at three different places.
+
+> **Then.** Make `triple` answer for 400 numbers within a fifth of a second, with one loop and two fingers inside it.
+
+```python start triple.py
+import time
+
+
+def triple(a, target):
+    """Whether three numbers at three places of a sorted list add up to target."""
+    n = len(a)
+    for i in range(n):
+        for j in range(i + 1, n):
+            for k in range(j + 1, n):
+                if a[i] + a[j] + a[k] == target:
+                    return True
+    return False
+
+
+evens = list(range(0, 800, 2))
+began = time.perf_counter()
+print(triple(evens, 1001), 'in', round(time.perf_counter() - began, 2), 's')
+```
+```python tests
+check('-4, -1, -1, 0, 1, 2 for 0', lambda: triple([-4, -1, -1, 0, 1, 2], 0), True)
+check('1, 2, 4 for 7', lambda: triple([1, 2, 4], 7), True)
+check('1, 2, 4 for 8', lambda: triple([1, 2, 4], 8), False)
+check('no number twice', lambda: triple([2, 5, 9], 15), False)
+check('two numbers are not three', lambda: triple([5, 10], 15), False)
+def quick():
+    evens = list(range(0, 800, 2))
+    began = time.perf_counter()
+    found = triple(evens, 1001)
+    return found is False and time.perf_counter() - began < 0.2
+check('400 numbers within a fifth of a second', quick)
+```
+```done
+n passes of n steps: O(n²). One idea you know, used inside a loop, is often the whole of a better way.
+```
+```python answer
+import time
+
+
+def triple(a, target):
+    n = len(a)
+    for i in range(n):
+        left, right = i + 1, n - 1
+        while left < right:
+            now = a[i] + a[left] + a[right]
+            if now == target:
+                return True
+            if now < target:
+                left += 1
+            else:
+                right -= 1
+    return False
+```
+
 # A window that slides
 What is the largest sum of three neighbours in a list?
 
@@ -140,6 +303,108 @@ def best(a, k):
         now += a[i] - a[i - k]
         most = max(most, now)
     return most
+```
+
+## One in, the wrong one out
+`averages` gives the average of every window of k neighbours. It slides as `best` does, and it has a mistake in it.
+
+The numbers it prints look like averages, and that is the danger. Work out the first two by hand, and compare.
+
+- Which place has just left the window when `a[i]` comes in?
+- Try it with k = 1, where the answer is plain.
+
+> **Then.** Find the mistake and mend it.
+
+```python start averages.py
+def averages(a, k):
+    """The average of each k neighbours, from the first window to the last."""
+    now = sum(a[:k])
+    out = [now / k]
+    for i in range(k, len(a)):
+        now += a[i] - a[i - k + 1]
+        out.append(now / k)
+    return out
+
+
+print(averages([1, 2, 3, 4, 5], 2))
+print(averages([10, 0, 10, 0, 10, 0], 3))
+```
+```python tests
+check('pairs of 1 to 5', lambda: averages([1, 2, 3, 4, 5], 2), [1.5, 2.5, 3.5, 4.5])
+check('threes', lambda: averages([10, 0, 10, 0, 10, 0], 3), [20 / 3, 10 / 3, 20 / 3, 10 / 3])
+check('one at a time', lambda: averages([4, 7, 1], 1), [4, 7, 1])
+check('one window', lambda: averages([4, 7, 1], 3), [4])
+```
+```done
+`a[i - k]`: the window was `a[i - k]` up to `a[i - 1]`, and its first one is the one to go. An edge one place out is the commonest mistake there is.
+```
+```python answer
+def averages(a, k):
+    now = sum(a[:k])
+    out = [now / k]
+    for i in range(k, len(a)):
+        now += a[i] - a[i - k]
+        out.append(now / k)
+    return out
+```
+
+## Count, do not look again
+The same window works for counting. Here is a string of 300,000 letters, the four letters of DNA. How many stretches of 30,000 letters hold at least 7,600 Gs?
+
+`rich` cuts out each window and counts it afresh. It is right, and takes about a second.
+
+- What changes in the count when the window moves on by one?
+- Only two letters: the one that comes in and the one that goes out.
+
+> **Then.** Make `rich` count with one pass, within three tenths of a second.
+
+```python start rich.py
+import random
+import time
+
+
+def rich(text, k, need):
+    """How many windows of k letters hold at least `need` Gs."""
+    count = 0
+    for i in range(len(text) - k + 1):
+        if text[i:i + k].count('G') >= need:
+            count += 1
+    return count
+
+
+r = random.Random(7)
+dna = ''.join(r.choice('ACGT') for _ in range(300_000))
+began = time.perf_counter()
+print(rich(dna, 30_000, 7_600), 'windows, in', round(time.perf_counter() - began, 2), 's')
+```
+```python tests
+check('a short one', lambda: rich('GAGGTA', 3, 2), 3)
+check('none rich enough', lambda: rich('ACTA', 2, 1), 0)
+check('the whole', lambda: rich('GGG', 3, 3), 1)
+def quick():
+    r = random.Random(7)
+    dna = ''.join(r.choice('ACGT') for _ in range(300_000))
+    began = time.perf_counter()
+    found = rich(dna, 30_000, 7_600)
+    return found == 23889 and time.perf_counter() - began < 0.3
+check('300,000 letters within three tenths of a second', quick)
+```
+```done
+The count was never lost, only changed by one at each end. Whatever can be added and taken away can slide.
+```
+```python answer
+import random
+import time
+
+
+def rich(text, k, need):
+    now = text[:k].count('G')
+    count = 1 if now >= need else 0
+    for i in range(k, len(text)):
+        now += (text[i] == 'G') - (text[i - k] == 'G')
+        if now >= need:
+            count += 1
+    return count
 ```
 
 # A window that breathes
@@ -186,6 +451,107 @@ def longest(word):
         inside.add(letter)
         most = max(most, right - left + 1)
     return most
+```
+
+## Jump, do not walk
+There is a quicker way to shrink. Keep where each letter was **last seen**. When a letter comes again, the window's left end can jump to just after that place.
+
+`windows` does that, and has a mistake that only some words show. Take `'abba'` and follow it on paper. Write the window, as `(left, right)`, for each right end.
+
+- At the last `'a'`, where was it last seen? Is that inside the window still?
+- A window must never move back.
+
+> **Then.** Write the four windows of `'abba'` in `WINDOWS`, as they should be. Then mend `windows` so it gives them.
+
+```python start jump.py
+def windows(word):
+    """The window at each right end, as (left, right)."""
+    last = {}
+    left = 0
+    out = []
+    for right, letter in enumerate(word):
+        if letter in last:
+            left = last[letter] + 1
+        last[letter] = right
+        out.append((left, right))
+    return out
+
+
+WINDOWS = []
+
+print(windows('abba'))
+```
+```python tests
+check('the windows of abba, on paper', lambda: WINDOWS, [(0, 0), (0, 1), (2, 2), (2, 3)])
+check('and as it gives them', lambda: windows('abba'), [(0, 0), (0, 1), (2, 2), (2, 3)])
+check('abcabcbb is still 3 at most', lambda: max(r - l + 1 for l, r in windows('abcabcbb')), 3)
+check('tmmzuxt is 5', lambda: max(r - l + 1 for l, r in windows('tmmzuxt')), 5)
+```
+```done
+`left = max(left, last[letter] + 1)`. A letter seen before the window began is no reason to move it, least of all backwards.
+```
+```python answer
+def windows(word):
+    last = {}
+    left = 0
+    out = []
+    for right, letter in enumerate(word):
+        if letter in last:
+            left = max(left, last[letter] + 1)
+        last[letter] = right
+        out.append((left, right))
+    return out
+
+
+WINDOWS = [(0, 0), (0, 1), (2, 2), (2, 3)]
+```
+
+## The shortest that is enough
+The window can also look for the **shortest** stretch. Which neighbours, as few as can be, add up to at least the target? In `[2, 3, 1, 2, 4, 3]`, for 7, it is `[4, 3]`.
+
+The numbers are all above 0, so a longer window never has less. Grow on the right. While the window is enough, write its length down, then shrink it from the left to see if less will do.
+
+> **Then.** Write `shortest(a, target)`: the least number of neighbours that is enough, or 0 if nothing is. It has to be quick on 200,000 numbers.
+
+```python start shortest.py
+import time
+
+
+def shortest(a, target):
+    return 0
+
+
+print(shortest([2, 3, 1, 2, 4, 3], 7))
+```
+```python tests
+check('2, 3, 1, 2, 4, 3 for 7', lambda: shortest([2, 3, 1, 2, 4, 3], 7), 2)
+check('one alone is enough', lambda: shortest([1, 4, 4], 4), 1)
+check('nothing is', lambda: shortest([1, 1, 1], 5), 0)
+check('all of it', lambda: shortest([1, 2, 3], 6), 3)
+def quick():
+    a = [1] * 200_000
+    began = time.perf_counter()
+    found = shortest(a, 1000)
+    return found == 1000 and time.perf_counter() - began < 0.5
+check('200,000 numbers within half a second', quick)
+```
+```done
+Longest and shortest are the same window: one grows while it may, the other shrinks while it may.
+```
+```python answer
+import time
+
+
+def shortest(a, target):
+    left, now, best = 0, 0, 0
+    for right, one in enumerate(a):
+        now += one
+        while now >= target:
+            if not best or right - left + 1 < best:
+                best = right - left + 1
+            now -= a[left]
+            left += 1
+    return best
 ```
 
 # Work done ahead
@@ -238,6 +604,132 @@ def total(p, i, j):
     return p[j] - p[i]
 ```
 
+## Sums of a rectangle
+Prefix sums work in two directions. For a table of numbers, let `t[r][c]` be the sum of everything **above and to the left** of row r and column c.
+
+Then any rectangle is four numbers of `t`. Take what is up to its far corner. Take away what is above it, and what is left of it. The part above **and** left was taken away twice: add it back once.
+
+The same thought builds `t` itself, one place at a time, from the places above and to the left.
+
+> **Further.** Write `table(grid)` and `area(t, r0, c0, r1, c1)`: the sum from row r0 up to r1 and column c0 up to c1, without r1 and c1.
+
+```python start rectangle.py
+def table(grid):
+    """t[r][c] is the sum of grid's first r rows and first c columns."""
+    rows, cols = len(grid), len(grid[0])
+    t = [[0] * (cols + 1) for _ in range(rows + 1)]
+    return t
+
+
+def area(t, r0, c0, r1, c1):
+    return 0
+
+
+grid = [[3, 0, 1, 4, 2], [5, 6, 3, 2, 1], [1, 2, 0, 1, 5], [4, 1, 0, 1, 7]]
+t = table(grid)
+print('@grid table', t)
+print(area(t, 1, 1, 3, 4), 'should be', sum(sum(row[1:4]) for row in grid[1:3]))
+```
+```python tests
+G = [[3, 0, 1, 4, 2], [5, 6, 3, 2, 1], [1, 2, 0, 1, 5], [4, 1, 0, 1, 7]]
+def every():
+    t = table(G)
+    return all(area(t, r0, c0, r1, c1) == sum(sum(row[c0:c1]) for row in G[r0:r1]) for r0 in range(4) for r1 in range(r0, 5) for c0 in range(5) for c1 in range(c0, 6))
+check('the whole table', lambda: table(G)[4][5], 49)
+check('its first row', lambda: table(G)[1], [0, 3, 3, 4, 8, 10])
+check('every rectangle there is', every)
+```
+```done
+Four lookups for any rectangle, however large. A picture is blurred so, at any strength for one price.
+```
+```python answer
+def table(grid):
+    rows, cols = len(grid), len(grid[0])
+    t = [[0] * (cols + 1) for _ in range(rows + 1)]
+    for r in range(rows):
+        for c in range(cols):
+            t[r + 1][c + 1] = grid[r][c] + t[r][c + 1] + t[r + 1][c] - t[r][c]
+    return t
+
+
+def area(t, r0, c0, r1, c1):
+    return t[r1][c1] - t[r0][c1] - t[r1][c0] + t[r0][c0]
+```
+
+## Sums the other way round
+Turn the question round. A thousand changes come in, each "add v to every place from i up to j". Then you want the list.
+
+Doing each change place by place is right, and slow when the stretches are long. Instead write down only where each change **begins and ends**: +v at i, and -v at j. These are **differences**.
+
+The prefix sums of the differences are the list. Each change costs two steps, and the list one pass at the end.
+
+> **Then.** Make `after_changes` take under 0.15 s for a thousand long changes to 100,000 places.
+
+```python start changes.py
+import random
+import time
+
+
+def after_changes(n, changes):
+    """n zeros, after each (i, j, v) has added v to every place from i up to j, without j."""
+    a = [0] * n
+    for i, j, v in changes:
+        for k in range(i, j):
+            a[k] += v
+    return a
+
+
+r = random.Random(3)
+def change():
+    return (r.randrange(50_000), r.randrange(50_000, 100_000), r.randrange(-5, 6))
+
+
+many = [change() for _ in range(1000)]
+began = time.perf_counter()
+after_changes(100_000, many)
+print('a thousand changes took', round(time.perf_counter() - began, 2), 's')
+print(after_changes(6, [(1, 4, 5), (0, 2, 1), (3, 6, -2)]))
+```
+```python tests
+check('three changes', lambda: after_changes(6, [(1, 4, 5), (0, 2, 1), (3, 6, -2)]), [1, 6, 5, 3, -2, -2])
+check('none', lambda: after_changes(3, []), [0, 0, 0])
+check('up to the end', lambda: after_changes(3, [(0, 3, 2)]), [2, 2, 2])
+def quick():
+    r = random.Random(3)
+    many = [(r.randrange(50_000), r.randrange(50_000, 100_000), r.randrange(-5, 6)) for _ in range(1000)]
+    began = time.perf_counter()
+    got = after_changes(100_000, many)
+    took = time.perf_counter() - began
+    want = [0] * 100_001
+    for i, j, v in many:
+        want[i] += v
+        want[j] -= v
+    for k in range(1, 100_001):
+        want[k] += want[k - 1]
+    return took < 0.15 and got == want[:100_000]
+check('a thousand long changes within 0.15 s', quick)
+```
+```done
+Prefix sums and differences undo each other, as adding up and taking away do. Many a quick program is one of them in disguise.
+```
+```python answer
+import random
+import time
+
+
+def after_changes(n, changes):
+    d = [0] * (n + 1)
+    for i, j, v in changes:
+        d[i] += v
+        d[j] -= v
+    a = []
+    now = 0
+    for k in range(n):
+        now += d[k]
+        a.append(now)
+    return a
+```
+
 # Binary search
 A list in order, and a number to find. Look in the **middle**. It is there, or it is to the left, or to the right. Half the list is gone with one look.
 
@@ -286,6 +778,116 @@ def find(a, x):
         else:
             high = middle
     return -1
+```
+
+## With high, or without it
+Many people write it the other way: `high` is the last place that may hold the answer, **with** it. That is right too, if every line keeps to it.
+
+This version mixes the two ways in one line. It finds most numbers, and misses a few. Run it and see which.
+
+- What does `low == high` mean in this version?
+- Is anything left to look at then?
+
+> **Then.** Mend it with one change, keeping `high = len(a) - 1`.
+
+```python start closed.py
+def find(a, x):
+    low, high = 0, len(a) - 1
+    while low < high:
+        middle = (low + high) // 2
+        if a[middle] == x:
+            return middle
+        if a[middle] < x:
+            low = middle + 1
+        else:
+            high = middle - 1
+    return -1
+
+
+A = [1, 3, 4, 7, 9, 12, 15, 20, 22]
+print([find(A, x) for x in A])
+```
+```python tests
+A = [1, 3, 4, 7, 9, 12, 15, 20, 22]
+check('every one is found', lambda: [find(A, x) for x in A], list(range(9)))
+check('the only one', lambda: find([5], 5), 0)
+check('one that is not there', lambda: [find(A, 8), find(A, 0), find(A, 99)], [-1, -1, -1])
+check('in an empty list', lambda: find([], 1), -1)
+```
+```done
+`while low <= high`. With `high` inside, one place is still left when the two meet. Choose what the fingers mean, and every line follows from it.
+```
+```python answer
+def find(a, x):
+    low, high = 0, len(a) - 1
+    while low <= high:
+        middle = (low + high) // 2
+        if a[middle] == x:
+            return middle
+        if a[middle] < x:
+            low = middle + 1
+        else:
+            high = middle - 1
+    return -1
+```
+
+## The first of several
+When a number is there several times, which place does `find` give? Whichever it happens on. Often you want the **first**.
+
+So ask a question that goes no, no, yes, yes: "is `a[middle]` at least x?". Never stop when you see x. Narrow on until low and high meet. There is the first place that is at least x, and if x is not there, where it would go.
+
+With two of those, you can count how often x is there, in two halvings.
+
+> **Then.** Write `first(a, x)` and `how_many(a, x)`. The check counts every look at the list, and allows 25 for a million.
+
+```python start first.py
+def first(a, x):
+    """The first place whose number is at least x; len(a) if none is."""
+    return 0
+
+
+def how_many(a, x):
+    return 0
+
+
+A = [1, 2, 2, 2, 3, 5, 5, 8]
+print([first(A, x) for x in range(10)])
+print(how_many(A, 2), how_many(A, 4))
+```
+```python tests
+A = [1, 2, 2, 2, 3, 5, 5, 8]
+check('every place', lambda: [first(A, x) for x in range(10)], [0, 0, 1, 4, 5, 5, 7, 7, 7, 8])
+check('how many', lambda: [how_many(A, x) for x in (2, 5, 4, 8, 0)], [3, 2, 0, 1, 0])
+class Counted:
+    def __init__(self, a):
+        self.a, self.looks = a, 0
+    def __len__(self):
+        return len(self.a)
+    def __getitem__(self, i):
+        self.looks += 1
+        return self.a[i]
+def few():
+    big = Counted([i // 3 for i in range(1_000_000)])
+    return how_many(big, 1234) == 3 and big.looks <= 50 and first(big, 300_000) == 900_000
+check('a million, in at most 25 looks each', few)
+```
+```done
+Python has these two as `bisect_left` and `bisect_right`. Halving to an edge, and not to a thing, is how most real searches go.
+```
+```python answer
+def first(a, x):
+    low, high = 0, len(a)
+    while low < high:
+        middle = (low + high) // 2
+        if a[middle] < x:
+            low = middle + 1
+        else:
+            high = middle
+    return low
+
+
+def how_many(a, x):
+    return first(a, x + 1) - first(a, x)
 ```
 
 # Search where there is no list
@@ -347,4 +949,81 @@ def least(boxes, days):
         else:
             low = middle + 1
     return low
+```
+
+## Count the days by hand
+Halving trusts the question. Before you trust it, ask it a few times yourself.
+
+Take the ten boxes, 1 to 10, and follow `days_for` on paper. A day ends when the next box would not fit.
+
+- With room for 15, how many days?
+- With room for 14?
+- Is there any room that takes more days than a smaller room did?
+
+> **Then.** Write the two counts in `DAYS`. Then run it, and see the whole table of no, no, yes, yes.
+
+```python start by_hand.py
+def days_for(boxes, room):
+    days, held = 1, 0
+    for box in boxes:
+        if held + box > room:
+            days, held = days + 1, 0
+        held += box
+    return days
+
+
+DAYS = {15: None, 14: None}
+
+boxes = list(range(1, 11))
+for room in range(10, 21):
+    days = days_for(boxes, room)
+    print(room, 'takes', days, 'days', ' enough' if days <= 5 else '')
+```
+```python tests
+check('room for 15', lambda: DAYS[15], 5)
+check('room for 14', lambda: DAYS[14], 6)
+```
+```done
+Five, then six: 15 is the edge, as the search found. More room never takes more days, and that is what lets you halve.
+```
+```python answer
+DAYS = {15: 5, 14: 6}
+```
+
+## A root by halving
+The square root of n, rounded down, is the largest r with r × r at most n. Is r × r ≤ n? Yes, yes, yes, then no: one more question to halve.
+
+`root` below asks the floats instead, and is right for every small number. Run it on the last line: one more than 10¹⁵, squared, less one. A float holds about 16 digits, and this has 31.
+
+> **Then.** Write `root` by halving, with whole numbers alone and without `math.isqrt`.
+
+```python start root.py
+def root(n):
+    """The largest whole r with r * r <= n."""
+    return int(n ** 0.5)
+
+
+print([root(n) for n in [0, 1, 15, 16, 17, 99, 100]])
+big = (10 ** 15 + 1) ** 2 - 1
+print(root(big), 'and should be', 10 ** 15)
+```
+```python tests
+check('small ones', lambda: [root(n) for n in [0, 1, 2, 3, 4, 15, 16, 17, 99, 100]], [0, 1, 1, 1, 2, 3, 4, 4, 9, 10])
+check('a large square', lambda: root(10 ** 30), 10 ** 15)
+check('just below a square', lambda: root((10 ** 15 + 1) ** 2 - 1), 10 ** 15)
+check('2 to the 200th, less one', lambda: root(2 ** 200 - 1), 2 ** 100 - 1)
+```
+```done
+About a hundred halvings for a number of 60 digits, and every one exact. Halving needs no list and no floats: only a question that turns once.
+```
+```python answer
+def root(n):
+    low, high = 0, n + 1
+    while low < high:
+        middle = (low + high) // 2
+        if middle * middle > n:
+            high = middle
+        else:
+            low = middle + 1
+    return low - 1
 ```
