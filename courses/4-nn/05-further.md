@@ -210,7 +210,7 @@ check('all eight come back', lambda: [run(x)[1].index(max(run(x)[1])) for x in I
 check('and surely', lambda: min(run(x)[1][k] for k, x in enumerate(INPUTS)) > 0.8)
 ```
 ```done
-Squeezed through a needle, it had to understand. Pictures are made small this way before others are made from them.
+Squeezed through a needle, it had to understand. Round its codes to 0 and 1, though, and there are seven, not eight: two inputs share one, told apart by a number near a half. Pictures are made small this way before others are made from them.
 ```
 ```python answer
 import math
@@ -237,63 +237,6 @@ for step in range(4000):
             V[k] = [w - 0.5 * error[k] * v for w, v in zip(V[k], h + [1])]
         for j in range(3):
             W[j] = [w - 0.5 * blame[j] * v for w, v in zip(W[j], x + [1])]
-```
-
-## Is it counting in twos?
-Look again at the codes the first step drew. If the network counts in twos, each of its three numbers is on or off, and the eight inputs have eight different codes.
-
-Hold it to that. Round each number of each code to 0 or 1, and count how many different codes there are.
-
-> **Then.** Write `rounded()`, the eight codes rounded, and set `DIFFERENT` to how many of them differ. Guess before you count.
-
-```python start codes.py on
-def rounded():
-    return []
-
-
-DIFFERENT = None
-for x in INPUTS:
-    print(x.index(1), [round(one, 2) for one in run(x)[0]], '->', rounded())
-```
-```python tests
-check('the codes, rounded', lambda: rounded(), [tuple(round(one) for one in run(x)[0]) for x in INPUTS])
-check('how many differ', lambda: DIFFERENT, 7)
-```
-```done
-Seven: two inputs round to the same code, and the network tells them apart by a number near a half. It found a way of its own, nearly counting in twos, but with a third level between on and off.
-```
-```python answer
-import math
-import random
-
-random.seed(5)
-sig = lambda z: 1 / (1 + math.exp(-z))
-W = [[random.uniform(-1, 1) for _ in range(9)] for _ in range(3)]
-V = [[random.uniform(-1, 1) for _ in range(4)] for _ in range(8)]
-
-
-def run(x):
-    h = [sig(sum(w * v for w, v in zip(row, x + [1]))) for row in W]
-    return h, [sig(sum(w * v for w, v in zip(row, h + [1]))) for row in V]
-
-
-INPUTS = [[int(i == k) for i in range(8)] for k in range(8)]
-for step in range(4000):
-    for x in INPUTS:
-        h, out = run(x)
-        error = [o - t for o, t in zip(out, x)]
-        blame = [sum(error[k] * V[k][j] for k in range(8)) * h[j] * (1 - h[j]) for j in range(3)]
-        for k in range(8):
-            V[k] = [w - 0.5 * error[k] * v for w, v in zip(V[k], h + [1])]
-        for j in range(3):
-            W[j] = [w - 0.5 * blame[j] * v for w, v in zip(W[j], x + [1])]
-
-
-def rounded():
-    return [tuple(round(one) for one in run(x)[0]) for x in INPUTS]
-
-
-DIFFERENT = len(set(rounded()))
 ```
 
 ## Something it never saw

@@ -717,6 +717,94 @@ def train(steps, rate=0.05):
     return w
 ```
 
+## Blame kept on purpose
+What spoiled that walk can be put to use. Run the way back for each of four examples in turn, **without** setting the grad to 0 between them, and `w` holds the sum of their four blames. Step once by their mean, and only then set it to 0 for the next round.
+
+That is learning from a batch, as part 3 does it, with one example's sum in memory at a time.
+
+> **Further.** Write `batch_train(rounds, rate)`, which learns `w` from the four `PAIRS` so, one step a round. Each example's loss is `(w · x - y)²`.
+
+```python start kept.py on
+PAIRS = [(1, 3), (2, 6.2), (3, 8.8), (4, 12.1)]
+
+
+def batch_train(rounds, rate):
+    w = Value(0.0)
+    return w
+
+
+for n in range(41):
+    print('@line w', n, batch_train(n, 0.02).data)
+```
+```python tests
+check('one round, by the mean of four blames', lambda: round(batch_train(1, 0.02).data, 9), 0.902)
+check('two rounds', lambda: round(batch_train(2, 0.02).data, 9), round(0.902 + 0.02 * 45.1 * (1 - 0.902 * 30 / 90.2), 9))
+check('it settles where the four fit best', lambda: abs(batch_train(100, 0.02).data - 90.2 / 30) < 1e-6)
+```
+```done
+The grads piled up again, and this time that was what was wanted. Libraries call it accumulating: a batch too large for memory is run a few examples at a time, and stepped once.
+```
+```python answer
+class Value:
+    def __init__(self, data, made_of=(), back=lambda: None):
+        self.data, self.grad, self.made_of, self.back = data, 0.0, made_of, back
+
+    def __add__(self, other):
+        out = Value(self.data + other.data, (self, other))
+        out.back = lambda: (self.take(out.grad), other.take(out.grad))
+        return out
+
+    def __mul__(self, other):
+        out = Value(self.data * other.data, (self, other))
+        out.back = lambda: (self.take(out.grad * other.data), other.take(out.grad * self.data))
+        return out
+
+    def take(self, blame):
+        self.grad += blame
+
+
+def backward(end):
+    order, seen = [], set()
+
+    def visit(one):
+        if one in seen:
+            return
+        seen.add(one)
+        for each in one.made_of:
+            visit(each)
+        order.append(one)
+
+    visit(end)
+    end.grad = 1.0
+    for one in reversed(order):
+        one.back()
+
+
+def train(steps, rate=0.05):
+    w = Value(0.0)
+    for _ in range(steps):
+        error = w * Value(2.0) + Value(-6.0)
+        loss = error * error
+        w.grad = 0.0
+        backward(loss)
+        w.data -= rate * w.grad
+    return w
+
+
+PAIRS = [(1, 3), (2, 6.2), (3, 8.8), (4, 12.1)]
+
+
+def batch_train(rounds, rate):
+    w = Value(0.0)
+    for _ in range(rounds):
+        w.grad = 0.0
+        for x, y in PAIRS:
+            error = w * Value(x) + Value(-y)
+            backward(error * error)
+        w.data -= rate * w.grad / len(PAIRS)
+    return w
+```
+
 # It finds XOR by itself
 ## Let the weights be found
 Earlier you set the weights for XOR by hand. Now let them be found.
@@ -1043,95 +1131,6 @@ def felt(f, w, i, e=1e-5):
 
 
 WRONG = 1
-```
-
-## The same check on a neuron
-A small neuron has three weights: `v · tanh(w1 · x1 + w2 · x2)`, held against a truth by a squared loss. Its slopes were written by hand, and one of the three is wrong.
-
-Do not read the code to find it. Let the check find it: that is how it goes when there are a thousand slopes and not three.
-
-> **Then.** Write `worst(grads, f, p)`, the place of the slope that is most apart from what is felt. Use it to find the wrong one, and mend it.
-
-```python start neuron.py on
-import math
-
-X, Y = [1.0, -2.0], 0.5
-
-
-def net(p):
-    w1, w2, v = p
-    return (v * math.tanh(w1 * X[0] + w2 * X[1]) - Y) ** 2
-
-
-def grads(p):
-    w1, w2, v = p
-    h = math.tanh(w1 * X[0] + w2 * X[1])
-    d = 2 * (v * h - Y)
-    return [d * v * (1 - h * h) * X[0], d * v * (1 - h * h) * X[0], d * h]
-
-
-def worst(grads, f, p):
-    return 0
-
-
-p = [0.3, 0.2, -1.1]
-print('the most apart is', worst(grads, net, p))
-```
-```python tests
-right = lambda p: [felt(net, p, i) for i in range(3)]
-check('it finds a slope that is off', lambda: worst(lambda p: [r + (5 if i == 2 else 0) for i, r in enumerate(right(p))], net, [0.3, 0.2, -1.1]), 2)
-check('and one too small', lambda: worst(lambda p: [r - (5 if i == 1 else 0) for i, r in enumerate(right(p))], net, [1.0, -0.5, 2.0]), 1)
-check('the slopes agree now', lambda: all(apart(g, felt(net, [0.3, 0.2, -1.1], i)) < 1e-6 for i, g in enumerate(grads([0.3, 0.2, -1.1]))))
-check('elsewhere too', lambda: all(apart(g, felt(net, [-1.0, 0.7, 0.4], i)) < 1e-6 for i, g in enumerate(grads([-1.0, 0.7, 0.4]))))
-```
-```done
-The second slope took the first input in place of its own. Copied lines are where such slips hide, and the check found it without reading a line.
-```
-```python answer
-import math
-
-
-def f(w):
-    return (w[0] * 2 + w[1] * w[1] - 1) ** 2
-
-
-def slopes(w):
-    inside = w[0] * 2 + w[1] * w[1] - 1
-    return [2 * inside * 2, 2 * inside * w[1]]
-
-
-def felt(f, w, i, e=1e-5):
-    more, less = list(w), list(w)
-    more[i] += e
-    less[i] -= e
-    return (f(more) - f(less)) / (2 * e)
-
-
-def apart(a, b):
-    return abs(a - b) / max(abs(a) + abs(b), 1e-12)
-
-
-WRONG = 1
-import math
-
-X, Y = [1.0, -2.0], 0.5
-
-
-def net(p):
-    w1, w2, v = p
-    return (v * math.tanh(w1 * X[0] + w2 * X[1]) - Y) ** 2
-
-
-def grads(p):
-    w1, w2, v = p
-    h = math.tanh(w1 * X[0] + w2 * X[1])
-    d = 2 * (v * h - Y)
-    return [d * v * (1 - h * h) * X[0], d * v * (1 - h * h) * X[1], d * h]
-
-
-def worst(grads, f, p):
-    said = grads(p)
-    return max(range(len(p)), key=lambda i: apart(said[i], felt(f, p, i)))
 ```
 
 ## How small a nudge?
