@@ -10,6 +10,17 @@ A language model is never shown `strawberry`. It is shown the numbers of its pie
 
 So a model cannot look at the letters of a word. What each piece spells it has to learn, from texts where somebody happened to spell it out. That can make counting letters harder.
 
+```diagram
+across
+title: What a model is given of three words: numbers, each the name of a piece, and nothing in a number of its letters
+straw[strawberry]:::0 --> s266(266: straw):::1
+straw --> b259(259: berry):::2
+blue[blueberry]:::0 --> b268(268: blue):::3
+blue --> b259
+rasp[raspberry]:::0 --> r(r, a, s, p: a byte each):::7
+rasp --> b259
+```
+
 `countLetter` begins where a model stands: it looks among the pieces for the letter. How many `r` will it find in `strawberry`? Decide, then run.
 
 **In practice.** This is one reason chat models have miscounted the letters in a word. Asked to spell the word out first, letter by letter, they often do better, since each letter then stands in a piece of its own.
@@ -339,6 +350,8 @@ function encode(text) {
 To a tokenizer a number is text, and digits are joined as letters are: those that often came together. In the training text `2000` came again and again, so it is one piece. `2001` never came, and is cut into `200` and `1`.
 
 So the cuts fall anywhere. A person adds numbers by lining them up from the right: ones under ones, tens under tens. Here the pieces have different widths, and that can make lining up digits harder. The piece `20` means twenty in `120` and two thousand in `2024`, and nothing in the piece says which.
+
+![Five numbers lined up from the right, ones under ones, and the pieces they are cut into: 2000 is one piece, 2001 is 200 and 1, 2024 is 20, 2 and 4, 12000 is 1 and 2000, and 120 is 1 and 20](figures/numbers.svg)
 
 How will `2010` be cut? It came once in the training text. Put your guess in `GUESS`, then run.
 
@@ -967,6 +980,14 @@ function spell(piece) {
 ## What a capital costs
 A capital costs pieces, but not always. Where the rest of the word is still a piece the tokenizer knows, only the capital stands alone.
 
+```diagram
+title: One word, four ways, and the numbers the model is given for each: nothing in them says they are the same word
+w1["the"]:::0 --> n1(258):::1
+w2["The"]:::0 --> n2(84, 104, 101):::2
+w3[" the", with its space]:::0 --> n3(32, 258):::3
+w4["THE"]:::0 --> n4(84, 72, 69):::2
+```
+
 The training text has nine words: `the`, `cat`, `sat`, `on`, `mat`, `ate`, `rat`, `then` and `hat`. For how many of them does a capital at the front cost nothing more? Write what you think in `FREE` first.
 
 > **Then.** Write `forms(word)`: how many pieces the word is in small letters, with a capital and all in capitals. Say in `FREE` for how many of the nine a capital costs nothing more.
@@ -1273,6 +1294,18 @@ function spell(piece) {
 
 ## Fit it in the room
 A model reads only so many pieces, and what is sent to it has to fit. Cut a text to fit, and cut it between words, so that none is sent in half.
+
+What each word of the sentence costs, as the step before counted it:
+
+| Word | Pieces |
+|---|---:|
+| The | 3 |
+| strawberry | 1 |
+| cost | 1 |
+| 2001 | 2 |
+| in | 1 |
+| Raspberry | 5 |
+| town | 4 |
 
 Here the room is counted in pieces, spaces and all. The words are put back with one space between each two.
 
