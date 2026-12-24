@@ -3,9 +3,22 @@ project: scale1 | 1 · Many workers, one model
 joins: running | Running models
 
 # Split the batch
+## Data parallelism
 One step of training runs the model on a batch of examples and finds the **gradient**: the slope of the loss for each weight. Machine learning has it for a line, and you need that course first.
 
 With a large batch that is slow, and the examples do not need each other. So give each of several **workers** a share of the batch and a copy of the model. Each finds the gradient of its share. Put together, they must be the gradient of the whole batch, as if one machine had found it. That is **data parallelism**.
+
+```diagram
+across
+title: One step of data parallelism: each worker sees only its share, and all end with the gradient of the whole batch
+batch[The batch]:::0 --> s1[Worker 1: its share]:::1
+batch --> s2[Worker 2: its share]:::1
+batch --> s3[Worker 3: its share]:::1
+s1 --> sum{Put together, counted by examples}:::5
+s2 --> sum
+s3 --> sum
+sum --> step(Every worker takes the same step):::3
+```
 
 The loss is a mean over examples. So the whole gradient is the mean of the workers' gradients, **each counted as often as it had examples**.
 
@@ -75,13 +88,145 @@ def combined(w, shares):
     return sum(one * len(share) for one, share in zip(found, shares)) / examples
 ```
 
+## A worker with nothing
+Eight examples over ten workers leave two with none. A worker with an empty share has no gradient at all: the mean of no examples divides by zero.
+
+It still takes part. It must count as having nothing, not as having a gradient of 0, or the mean would be pulled toward 0.
+
+> **Then.** Write `combined_safe(w, shares)`: as `combined`, but a worker whose share is empty adds nothing and counts no examples.
+
+```python start empty.py on
+def combined_safe(w, shares):
+    """As combined, where a share may be empty."""
+    return combined(w, shares)
+
+
+ten = [batch[i:i + 1] for i in range(8)] + [[], []]
+print('ten workers, two with nothing:', combined_safe(1.0, ten))
+```
+```python tests
+_batch = [(1, 2.1), (2, 3.9), (3, 6.2), (4, 7.8), (5, 10.1), (6, 12.0), (7, 13.8), (8, 16.1)]
+_even = [_batch[0:2], _batch[2:4], _batch[4:6], _batch[6:8]]
+_ten = [_batch[i:i + 1] for i in range(8)] + [[], []]
+_seen = []
+_found = gradient
+
+
+def _whole(w):
+    return sum(2 * (w * x - y) * x for x, y in _batch) / len(_batch)
+
+
+def gradient(w, examples):
+    _seen.append(len(examples))
+    return _found(w, examples)
+
+
+def _shares_seen_safe(shares):
+    _seen.clear()
+    combined_safe(1.0, shares)
+    return sorted(_seen)
+
+
+check('two empty shares', lambda: combined_safe(1.0, _ten), _whole(1.0))
+check('as before with none empty', lambda: combined_safe(1.0, _even), _whole(1.0))
+check('the empty ones ask for no gradient', lambda: _shares_seen_safe(_ten), [1] * 8)
+```
+```done
+The same gradient as one machine, from ten workers of which two had nothing to do. Real runs meet this at the end of every pass through the data, where the last batch is short.
+```
+```python answer
+def gradient(w, examples):
+    return sum(2 * (w * x - y) * x for x, y in examples) / len(examples)
+
+
+def combined(w, shares):
+    found = [gradient(w, share) for share in shares]
+    examples = sum(len(share) for share in shares)
+    return sum(one * len(share) for one, share in zip(found, shares)) / examples
+
+
+
+def combined_safe(w, shares):
+    used = [share for share in shares if share]
+    found = [gradient(w, share) for share in used]
+    return sum(one * len(share) for one, share in zip(found, used)) / sum(len(share) for share in used)
+```
+
 # All-reduce: everyone ends with the sum
+## Round a ring
 Every worker has a gradient. Every worker needs the **sum** of them all, to take the same step. Getting it there is an **all-reduce**, and training at scale spends much of its time in one.
 
 Sending everything to one worker makes that one a bottleneck. A **ring** does better. Each worker has a neighbour on its right:
 
 - in every round, each passes on what it got last, beginning with its own number,
 - and adds what arrives to its total.
+
+```sim
+// Workers in a ring, each with a number. Each step is one round: every worker hands on the letter it got last, beginning with its
+// own number, and adds what arrives to its total. After one round fewer than there are workers, every total is the sum of them all.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [{ name: 'workers', kind: 'number', default: 5, range: [3, 8, 1], says: 'How many workers stand in the ring' }],
+        measures: [{ name: 'rounds' }, { name: 'right' }],
+      },
+      init(params, seed) {
+        let random = seed;
+        const values = [];
+        for (let at = 0; at < params.workers; at += 1) {
+          const [pick, next] = drawn(random);
+          random = next;
+          values.push(1 + Math.floor(pick * 9));
+        }
+        return { values, totals: [...values], letters: [...values], rounds: 0 };
+      },
+      step(state) {
+        if (state.rounds >= state.values.length - 1) return state;
+        const n = state.values.length;
+        const letters = state.letters.map((_, at) => state.letters[(at - 1 + n) % n]);
+        return { ...state, letters, totals: state.totals.map((one, at) => one + letters[at]), rounds: state.rounds + 1 };
+      },
+      measures(state) {
+        const sum = state.values.reduce((a, b) => a + b, 0);
+        return { rounds: state.rounds, right: state.totals.filter((one) => one === sum).length };
+      },
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const n = state.values.length;
+        const middle = { x: view.width / 2, y: (view.height - 30) / 2 + 6 };
+        const round = Math.min(view.width, view.height - 40) / 2 - 36;
+        const sum = state.values.reduce((a, b) => a + b, 0);
+        c.font = '13px sans-serif';
+        for (let at = 0; at < n; at += 1) {
+          const angle = (2 * Math.PI * at) / n - Math.PI / 2;
+          const x = middle.x + round * Math.cos(angle), y = middle.y + round * Math.sin(angle);
+          const next = (2 * Math.PI * (at + 1)) / n - Math.PI / 2;
+          c.strokeStyle = view.look.line;
+          c.beginPath();
+          c.moveTo(x, y);
+          c.lineTo(middle.x + round * Math.cos(next), middle.y + round * Math.sin(next));
+          c.stroke();
+          c.fillStyle = state.totals[at] === sum ? view.look.accent : view.look.faint;
+          c.beginPath();
+          c.arc(x, y, 24, 0, 2 * Math.PI);
+          c.fill();
+          c.fillStyle = view.look.ink;
+          c.fillText(String(state.totals[at]), x - 8, y + 5);
+          c.fillStyle = view.look.dim;
+          c.fillText(`got ${state.letters[at]}`, x - 18, y + 40);
+        }
+        c.fillStyle = view.look.ink;
+        c.fillText(`round ${state.rounds} of ${n - 1}; the sum is ${sum}`, 12, view.height - 12);
+      },
+      says: (state) => `${state.rounds} rounds done.`,
+    },
+  },
+  { title: 'All-reduce round a ring', steps: 8, rate: 1, charts: ['right'] },
+);
+```
 
 After `n - 1` rounds every number has passed every worker once. Every link carries a value in every simulated round.
 
@@ -150,13 +295,82 @@ def all_reduce(values):
     return total
 ```
 
+## What each link carries
+Count the bytes. A gradient is `size` bytes. If every worker sends its gradient to one, that one takes in `(n - 1) · size` and sends as much back out: its link carries everything.
+
+In a ring, a gradient is cut into `n` pieces. A reduce-scatter round the ring and an all-gather after it each send `n - 1` pieces from every worker, so each link carries `2 · (n - 1) / n · size`, a little under twice the gradient, whatever `n` is.
+
+> **Then.** Write `through_one(n, size)`, the bytes the one worker's link carries in and out, and `ring_link(n, size)`, the bytes each link of the ring carries. How do they compare for 64 workers and a gradient of 1 GB? Decide, then run.
+
+```python start bytes.py on
+def through_one(n, size):
+    """Bytes in and out of the one worker that all the others send to."""
+    return 0
+
+
+def ring_link(n, size):
+    """Bytes each link of the ring carries, gradients cut in n pieces."""
+    return 0
+
+
+GB = 10 ** 9
+for n in (2, 8, 64):
+    print(f'{n:2} workers: through one {through_one(n, GB) / GB:6.1f} GB,'
+          f' each ring link {ring_link(n, GB) / GB:4.2f} GB')
+```
+```python tests
+check('through one, 8 workers', lambda: through_one(8, 100), 1400)
+check('the ring, 8 workers', lambda: ring_link(8, 100), 175)
+check('two workers', lambda: (through_one(2, 100), ring_link(2, 100)), (200, 100))
+check('64 workers', lambda: ring_link(64, 64), 126)
+```
+```done
+126 GB through the one worker, and under 2 GB on each link of the ring. That is why a ring scales: adding workers hardly adds to what each link carries.
+```
+```python answer
+ROUNDS = 0
+
+
+def pass_right(letters):
+    global ROUNDS
+    ROUNDS += 1
+    return [letters[i - 1] for i in range(len(letters))]
+
+
+def all_reduce(values):
+    total = list(values)
+    letters = list(values)
+    for _ in range(len(values) - 1):
+        letters = pass_right(letters)
+        total = [mine + got for mine, got in zip(total, letters)]
+    return total
+
+
+
+def through_one(n, size):
+    return 2 * (n - 1) * size
+
+
+def ring_link(n, size):
+    return 2 * (n - 1) * size / n
+```
+
 # The other collectives
+## A family of patterns
 All-reduce is one of a family, the **collectives**. Each is a pattern of messages that every worker takes part in, and programs that train at scale are written in them.
 
 - **Broadcast**: one worker's data goes to all.
 - **Scatter**: one worker's data is cut, a piece to each. **Gather** is the way back.
 - **All-gather**: every worker has a piece, and all end with the whole.
 - **Reduce-scatter**: every worker has a whole list. The lists are added, and worker `i` ends with piece `i` of the sum.
+
+```diagram
+across
+title: An all-reduce as its two halves, for two workers with lists of four
+start[Each has a whole list]:::0 --> rs[Reduce-scatter: worker i holds piece i of the sum]:::1
+rs --> ag[All-gather: every worker joins the pieces]:::2
+ag --> done(Each holds the whole sum):::3
+```
 
 A reduce-scatter and then an all-gather is an all-reduce. Each half is used alone as well, where a model's weights are themselves spread over the workers.
 
@@ -211,7 +425,62 @@ def all_reduce(lists):
     return all_gather(reduce_scatter(lists))
 ```
 
+## One to all
+The two plainest collectives start from one worker, the **root**. A broadcast sends the root's data to every worker whole. A scatter cuts it in as many pieces as there are workers, and each gets one.
+
+> **Then.** Write `broadcast(data, n)` and `scatter(data, n)`: what each of `n` workers holds afterwards. `data` divides evenly.
+
+```python start root.py on
+def broadcast(data, n):
+    """Every one of n workers ends with the root's data, whole."""
+    return [data]
+
+
+def scatter(data, n):
+    """Worker i ends with piece i of the root's data, cut into n even pieces."""
+    return [data]
+
+
+print(broadcast([1, 2, 3], 3))
+print(scatter([1, 2, 3, 4, 5, 6], 3))
+```
+```python tests
+check('broadcast', lambda: broadcast([1, 2, 3], 3), [[1, 2, 3]] * 3)
+check('scatter', lambda: scatter([1, 2, 3, 4, 5, 6], 3), [[1, 2], [3, 4], [5, 6]])
+check('scatter, then all-gather, is a broadcast', lambda: all_gather(scatter([1, 2, 3, 4], 2)), broadcast([1, 2, 3, 4], 2))
+check('each holds its own copy', lambda: (lambda all: all[0] is not all[1])(broadcast([1], 2)), True)
+```
+```done
+A scatter and an all-gather come to a broadcast, and cost each link less than sending the whole to every worker: the same trick as the ring's.
+```
+```python answer
+def all_gather(pieces):
+    whole = [one for piece in pieces for one in piece]
+    return [list(whole) for _ in pieces]
+
+
+def reduce_scatter(lists):
+    total = [sum(place) for place in zip(*lists)]
+    size = len(total) // len(lists)
+    return [total[i * size:(i + 1) * size] for i in range(len(lists))]
+
+
+def all_reduce(lists):
+    return all_gather(reduce_scatter(lists))
+
+
+
+def broadcast(data, n):
+    return [list(data) for _ in range(n)]
+
+
+def scatter(data, n):
+    size = len(data) // n
+    return [data[i * size:(i + 1) * size] for i in range(n)]
+```
+
 # On your own: one step on four workers
+## Only the machine given
 This part ends with only the machine given: the model's `gradient`, and `pass_right` with its count of rounds. The rest is yours.
 
 Write `step(w, shares, rate)`: one step of training on several workers, as this part built it.
@@ -304,4 +573,62 @@ def step(w, shares, rate):
         letters = pass_right(letters)
         total = [(have[0] + got[0], have[1] + got[1]) for have, got in zip(total, letters)]
     return [w - rate * summed / examples for summed, examples in total]
+```
+
+## Many steps
+One step is not training. Run step after step, each beginning from what the workers hold, and the line's slope should come to about 2, the slope the examples were made with.
+
+> **Then.** Write `train(w, shares, rate, steps)`: so many steps of `step`, each worker going on from its own `w`. Give the list every worker ends with.
+
+```python start train.py on
+def train(w, shares, rate, steps):
+    """So many steps on the workers; what each holds as w at the end."""
+    return [w] * len(shares)
+
+
+batch = [(1, 2.1), (2, 3.9), (3, 6.2), (4, 7.8), (5, 10.1), (6, 12.0), (7, 13.8), (8, 16.1)]
+uneven = [batch[0:5], batch[5:6], batch[6:8]]
+print(train(0.0, uneven, 0.01, 50))
+```
+```python tests
+_batch = [(1, 2.1), (2, 3.9), (3, 6.2), (4, 7.8), (5, 10.1), (6, 12.0), (7, 13.8), (8, 16.1)]
+_even = [_batch[0:2], _batch[2:4], _batch[4:6], _batch[6:8]]
+_uneven = [_batch[0:5], _batch[5:6], _batch[6:8]]
+check('every worker ends with the same w', lambda: len({round(one, 9) for one in train(0.0, _uneven, 0.01, 50)}), 1)
+check('the slope the examples were made with', lambda: round(train(0.0, _uneven, 0.01, 50)[0], 2), 2.0)
+check('no steps change nothing', lambda: train(1.5, _even, 0.01, 0), [1.5] * 4)
+```
+```done
+About 2, the same on every worker, after fifty steps on three workers of which one had five examples and one had one.
+```
+```python answer
+ROUNDS = 0
+
+
+def gradient(w, examples):
+    return sum(2 * (w * x - y) * x for x, y in examples) / len(examples)
+
+
+def pass_right(letters):
+    global ROUNDS
+    ROUNDS += 1
+    return [letters[i - 1] for i in range(len(letters))]
+
+
+def step(w, shares, rate):
+    # Each worker's letter: its gradient counted as often as it had examples, and how many it had.
+    mine = [(gradient(w, share) * len(share), len(share)) for share in shares]
+    total, letters = list(mine), list(mine)
+    for _ in range(len(shares) - 1):
+        letters = pass_right(letters)
+        total = [(have[0] + got[0], have[1] + got[1]) for have, got in zip(total, letters)]
+    return [w - rate * summed / examples for summed, examples in total]
+
+
+
+def train(w, shares, rate, steps):
+    ws = [w] * len(shares)
+    for _ in range(steps):
+        ws = step(ws[0], shares, rate)
+    return ws
 ```

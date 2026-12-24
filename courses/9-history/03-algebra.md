@@ -44,6 +44,52 @@ def add(a, b):
     return out[::-1]
 ```
 
+## Multiplying, digit by digit
+The same digits made multiplying a thing done on paper: multiply by each digit of the second number, shift each row one place further, and add the rows. *Liber Abaci* teaches several such ways, one of them laid out as a grid.
+
+> **Then.** Write `multiply(a, b)` for two lists of digits, with your `add`: a row for each digit of `b`, shifted by its place.
+
+```python start multiply.py on
+def multiply(a, b):
+    """The digits of a times b, from rows added up."""
+    return [0]
+
+
+print(multiply([1, 2, 3], [4, 5]))
+```
+```python tests
+check('123 times 45', lambda: multiply([1, 2, 3], [4, 5]), [5, 5, 3, 5])
+check('by one digit', lambda: multiply([9, 9], [9]), [8, 9, 1])
+check('by zero', lambda: int(''.join(map(str, multiply([4, 2], [0])))), 0)
+check('larger numbers', lambda: multiply([9, 8, 7, 6], [5, 4, 3, 2]), [int(d) for d in str(9876 * 5432)])
+```
+```done
+Every multiplying a processor does is this, in base 2, where each row is the number itself or nothing.
+```
+```python answer
+def add(a, b):
+    a, b = a[::-1], b[::-1]
+    out, carry = [], 0
+    for i in range(max(len(a), len(b))):
+        here = (a[i] if i < len(a) else 0) + (b[i] if i < len(b) else 0) + carry
+        out.append(here % 10)
+        carry = here // 10
+    if carry:
+        out.append(carry)
+    return out[::-1]
+
+
+
+def multiply(a, b):
+    total = [0]
+    for place, digit in enumerate(reversed(b)):
+        row = [0]
+        for _ in range(digit):
+            row = add(row, a)
+        total = add(total, row + [0] * place)
+    return total
+```
+
 # Al-Khwarizmi completes the square
 **When and where:** about 820, Baghdad. **Who:** Muhammad ibn Musa al-Khwarizmi. His book's title has the word *al-jabr*, which became **algebra**, and his own name became **algorithm**.
 
@@ -89,6 +135,43 @@ def solve(b, c):
     return math.sqrt(c + half * half) - half
 ```
 
+## The root he left out
+`(x + 5)² = 64` has two answers: `x + 5` may be 8 or -8. Al-Khwarizmi took only 3, since a length below nothing meant nothing to him. The other, -13, waited centuries to be counted.
+
+> **Then.** Write `both(b, c)`: the two roots of `x² + b·x = c`, the smaller first.
+
+```python start both.py on
+def both(b, c):
+    """Both roots of x² + b·x = c, the smaller first."""
+    return [solve(b, c)]
+
+
+print(both(10, 39))
+```
+```python tests
+check('his example', lambda: both(10, 39), [-13.0, 3.0])
+check('the larger is his', lambda: both(10, 39)[1], solve(10, 39))
+check('both fit', lambda: all(abs(x * x + 4 * x - 21) < 1e-9 for x in both(4, 21)), True)
+```
+```done
+-13 fits as well as 3: 169 - 130 is 39. Negative numbers came into algebra from India, in Brahmagupta's rules, and were long called false roots in Europe.
+```
+```python answer
+import math
+
+
+def solve(b, c):
+    half = b / 2
+    return math.sqrt(c + half * half) - half
+
+
+
+def both(b, c):
+    half = b / 2
+    root = math.sqrt(c + half * half)
+    return [-root - half, root - half]
+```
+
 # Cubics, and numbers that should not exist
 **When and where:** Italy, the 1500s. Scipione del Ferro solved one kind of cubic about 1515 and kept it secret. Niccolò Tartaglia found it again in 1535. Gerolamo Cardano printed it in *Ars Magna* in 1545, naming both, against Tartaglia's wish, and a bitter quarrel followed.
 
@@ -130,4 +213,58 @@ def cardano(p, q):
     under = (q / 2) ** 2 - (p / 3) ** 3
     u = (q / 2 + cmath.sqrt(under)) ** (1 / 3)
     return u + p / (3 * u)
+```
+
+## The other two
+A cubic has three roots. Once one is known, it can be divided out: `x³ - 15x - 4` is `(x - 4)` times a quadratic, and that gives the other two. For this one they are real too.
+
+> **Then.** Write `others(p, q, x)`: the two roots of `x³ = p·x + q` other than the root `x`, from the quadratic `t² + x·t + (x² - p)` that is left.
+
+```python start others.py on
+def others(p, q, x):
+    """The other two roots of x³ = p·x + q, once x is one of them."""
+    return []
+
+
+x = cardano(15, 4).real
+print('one root:', round(x, 9), ' the others:', [round(one, 9) for one in others(15, 4, x)])
+```
+```python tests
+check('of x³ = 15x + 4', lambda: [round(one, 9) for one in others(15, 4, 4.0)], [round(-2 - 3 ** 0.5, 9), round(-2 + 3 ** 0.5, 9)])
+check('each is a root', lambda: all(abs(t ** 3 - 15 * t - 4) < 1e-9 for t in others(15, 4, 4.0)), True)
+```
+```done
+-2 - √3 and -2 + √3: the three roots are real, and the formula still had to pass through the root of -121 to reach them.
+```
+```python answer
+import cmath
+
+
+def cardano(p, q):
+    under = (q / 2) ** 2 - (p / 3) ** 3
+    u = (q / 2 + cmath.sqrt(under)) ** (1 / 3)
+    return u + p / (3 * u)
+
+
+
+import math
+
+
+def others(p, q, x):
+    under = x * x - 4 * (x * x - p)
+    root = math.sqrt(under)
+    return [(-x - root) / 2, (-x + root) / 2]
+```
+
+<!-- cell -->
+
+## Zero and algebra, in order
+```diagram
+across
+title: Digits, zero and the first algebra
+india[India, first centuries CE: a dot for an empty place]:::0 --> brahma[628: Brahmagupta's rules for zero]:::1
+brahma --> khwarizmi[About 820, Baghdad: al-Khwarizmi]:::2
+khwarizmi --> fib[1202: Liber Abaci brings the digits to Europe]:::3
+fib --> cubic[1545: Ars Magna prints the cubic]:::4
+cubic --> bombelli[1572: Bombelli reckons with roots of negatives]:::5
 ```

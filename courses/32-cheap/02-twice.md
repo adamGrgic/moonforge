@@ -107,6 +107,80 @@ for (let n = 0; n <= 100; n += 10) {
 console.log('100 tokens after a prompt of 50: counted', worked, 'and by your rule', work(50, 100));
 ```
 
+## Twice as long
+Without a cache, the work for each token grows with all that came before it. So the whole answer's work grows faster than the answer.
+
+| Answer, in tokens | Tokens worked through, after a prompt of 50 |
+|---:|---:|
+| 100 | 9950 |
+| 200 | 29900 |
+| 400 | 99800 |
+
+> **Then.** Write `growth(before, n)`: how many times the work of an answer of `2n` tokens is that of one of `n`, after a prompt of `before`.
+
+```js start growth.js on
+function growth(before, n) {
+  return 0; // the work of 2n tokens, by the work of n
+}
+
+for (const n of [10, 100, 1000]) {
+  console.log(`after 50, ${n} tokens to ${2 * n}: ${growth(50, n).toFixed(2)} times the work`);
+}
+```
+```js tests
+check('100 to 200', () => growth(50, 100), work(50, 200) / work(50, 100));
+check('a long answer is nearly four times', () => growth(50, 10000) > 3.9, true);
+check('a short one is nearly twice', () => growth(1000, 1) < 2.01, true);
+```
+```done
+For short answers after a long prompt, twice the tokens is about twice the work. For long answers it comes near four times: the work grows as the square of the answer.
+```
+```js answer
+let worked = 0;
+
+function next(tokens) {
+  let sum = 0;
+  for (const token of tokens) {
+    sum += token;
+    worked += 1;
+  }
+  return sum % 50;
+}
+
+function write(prompt, n) {
+  const tokens = [...prompt];
+  for (let i = 0; i < n; i++) tokens.push(next(tokens));
+  return tokens;
+}
+
+function work(before, n) {
+  let all = 0;
+  for (let i = 0; i < n; i++) all += before + i;
+  return all;
+}
+
+const prompt = [];
+for (let i = 0; i < 50; i++) prompt.push((i * 7) % 50);
+
+for (let n = 0; n <= 100; n += 10) {
+  worked = 0;
+  write(prompt, n);
+  console.log('@line tokens-worked-through/counted', n, worked);
+  console.log('@line tokens-worked-through/by-your-rule', n, work(50, n));
+}
+console.log('100 tokens after a prompt of 50: counted', worked, 'and by your rule', work(50, 100));
+
+
+
+function growth(before, n) {
+  return work(before, 2 * n) / work(before, n);
+}
+
+for (const n of [10, 100, 1000]) {
+  console.log(`after 50, ${n} tokens to ${2 * n}: ${growth(50, n).toFixed(2)} times the work`);
+}
+```
+
 # Keep what was worked out
 What the model works out for a token depends on that token and those before it. A new token at the end changes nothing for the old ones. Working them out again gives the same numbers.
 
@@ -226,12 +300,104 @@ console.log('the answer begins', answer.slice(0, 10).join(' '));
 console.log('100 tokens after a prompt of 50:', worked, 'worked out,', looked, 'looked at');
 ```
 
+## Keep only the last few
+A long conversation's cache grows without end. Some models look back only at the last `window` tokens. Then the cache need hold no more, and each new token looks at no more than that.
+
+```diagram
+across
+title: A window of 4: the new token looks only at the last four kept
+old(older tokens, let go):::4 --> w1[kept]:::2
+w1 --> w2[kept]:::2
+w2 --> w3[kept]:::2
+w3 --> w4[kept]:::2
+w4 --> new(the new token):::3
+```
+
+> **Then.** Write `lookedWithin(before, n, window)`: the kept results looked at to write `n` tokens after a prompt of `before`, where each new token looks at no more than the last `window`.
+
+```js start window.js on
+function lookedWithin(before, n, window) {
+  return 0; // kept results looked at, each token looking at most at `window` of them
+}
+
+for (const window of [Infinity, 100, 20]) {
+  console.log(`a window of ${window}: ${lookedWithin(50, 100, window)} looked at`);
+}
+```
+```js tests
+check('no window is as before', () => lookedWithin(50, 100, Infinity), (write(prompt, 100), looked));
+check('a window of 20', () => lookedWithin(50, 100, 20), 2000);
+check('a window larger than anything', () => lookedWithin(5, 3, 1000), 5 + 6 + 7);
+check('a window of 60 after 50', () => lookedWithin(50, 20, 60), 50 + 51 + 52 + 53 + 54 + 55 + 56 + 57 + 58 + 59 + 60 * 10);
+```
+```done
+A window of 20 looks at 2,000 in place of 9,950, and the cache never holds more than 20. What the model lets go of, it can no longer use: a fair price only where the far past matters little.
+```
+```js answer
+let worked = 0;
+let looked = 0;
+
+function workOut(token) {
+  worked += 1;
+  return (token * 7 + 3) % 11;
+}
+
+function write(prompt, n) {
+  const tokens = [...prompt];
+  const kept = [];
+  worked = 0;
+  looked = 0;
+  for (let i = 0; i < n; i++) {
+    for (let at = kept.length; at < tokens.length; at++) kept.push(workOut(tokens[at]));
+    let sum = 0;
+    for (const one of kept) {
+      sum += one;
+      looked += 1;
+    }
+    tokens.push(sum % 50);
+  }
+  return tokens;
+}
+
+const prompt = [];
+for (let i = 0; i < 50; i++) prompt.push((i * 7) % 50);
+
+for (let n = 0; n <= 100; n += 10) {
+  write(prompt, n);
+  console.log('@line count/tokens-worked-out', n, worked);
+  console.log('@line count/kept-results-looked-at', n, looked);
+}
+const answer = write(prompt, 100).slice(50);
+console.log('the answer begins', answer.slice(0, 10).join(' '));
+console.log('100 tokens after a prompt of 50:', worked, 'worked out,', looked, 'looked at');
+
+
+
+function lookedWithin(before, n, window) {
+  let all = 0;
+  for (let i = 0; i < n; i++) all += Math.min(window, before + i);
+  return all;
+}
+
+for (const window of [Infinity, 100, 20]) {
+  console.log(`a window of ${window}: ${lookedWithin(50, 100, window)} looked at`);
+}
+```
+
 # Many at once, and the wait
 A **request** is one prompt sent for one answer. A graphics card can carry several requests through the model in one **pass**, in about the time one would take. Requests that go together are a **batch**. You pay for the card's time, so a full batch makes each answer cheaper.
 
 But a batch fills before it starts: the first to come waits for the last.
 
 Sixteen requests come, one every 2 **ticks** of a made-up clock. A pass stands for a whole answer. We assume it takes 10 ticks, however many requests it carries. A request's **wait** runs from when it comes until its pass ends.
+
+```diagram
+across
+title: A batch of four: the first to come waits for the fourth, and then for the pass
+r1[request 1 comes]:::0 --> r4[request 4 comes]:::1
+r4 --> pass[the pass: 10 ticks]:::2
+pass --> done(all four answered):::3
+```
 
 The program's fault: a batch starts before its requests have come.
 
@@ -307,6 +473,80 @@ for (const size of [1, 2, 4, 8, 16]) {
   console.log(`batches of ${size}: the card works ${card} ticks, and the average wait is ${wait}`);
   console.log('@line ticks/of-the-card-for-each-request', size, card / came.length);
   console.log('@line ticks/average-wait', size, wait);
+}
+```
+
+## Do not wait to be full
+A batch need not wait to be full. Let it start as soon as the card is free and its first request has come, taking every request that has come by then, up to its size. While the card works, the next batch gathers.
+
+Servers do much the same: a batch starts when the card comes free, and never waits for a set number.
+
+> **Then.** Write `serveFree(size)`: the average wait, where each batch starts as soon as the card is free and its first request has come, and holds every request that came by then, up to `size`.
+
+```js start free.js on
+function serveFree(size) {
+  return 0; // the average wait
+}
+
+for (const size of [1, 4, 16]) {
+  console.log(`batches of up to ${size}: the average wait is ${serveFree(size)}`);
+}
+```
+```js tests
+check('up to 16', () => serveFree(16), 13.75);
+check('up to 1 is as before', () => serveFree(1), serve(1).wait);
+check('up to 4', () => serveFree(4), 17.5);
+```
+```done
+Up to 16 at a time, and the average wait is 13.75: less than any batch of a set size, the best of which was 16. The batch is as large as the queue happens to be.
+```
+```js answer
+const PASS = 10;
+
+const came = [];
+for (let i = 0; i < 16; i++) came.push(2 * i);
+
+function serve(size) {
+  let free = 0;
+  let card = 0;
+  let waited = 0;
+  for (let first = 0; first < came.length; first += size) {
+    const batch = came.slice(first, first + size);
+    const last = batch[batch.length - 1];
+    const start = Math.max(free, last);
+    free = start + PASS;
+    card += PASS;
+    for (const at of batch) waited += free - at;
+  }
+  return { card, wait: waited / came.length };
+}
+
+for (const size of [1, 2, 4, 8, 16]) {
+  const { card, wait } = serve(size);
+  console.log(`batches of ${size}: the card works ${card} ticks, and the average wait is ${wait}`);
+  console.log('@line ticks/of-the-card-for-each-request', size, card / came.length);
+  console.log('@line ticks/average-wait', size, wait);
+}
+
+
+
+function serveFree(size) {
+  let free = 0;
+  let waited = 0;
+  let first = 0;
+  while (first < came.length) {
+    const start = Math.max(free, came[first]);
+    let end = first;
+    while (end < came.length && end - first < size && came[end] <= start) end += 1;
+    free = start + PASS;
+    for (const at of came.slice(first, end)) waited += free - at;
+    first = end;
+  }
+  return waited / came.length;
+}
+
+for (const size of [1, 4, 16]) {
+  console.log(`batches of up to ${size}: the average wait is ${serveFree(size)}`);
 }
 ```
 
@@ -394,4 +634,76 @@ function best(target, kept) {
 console.log('with the cache, within 30 ticks: batches of', best(30, true));
 console.log('with the cache, within 20 ticks: batches of', best(20, true));
 console.log('without it, within 30 ticks: batches of', best(30, false));
+```
+
+## The quickest
+`best` took the largest batch within a target. Without a target, which batch size gives the least wait of all?
+
+> **Then.** Write `quickest(kept)`: the batch size, of 1, 2, 4, 8 and 16, whose average wait is the least, the smaller one where two are as quick.
+
+```js start quickest.js on
+function quickest(kept) {
+  return 1; // the batch size with the least average wait
+}
+
+console.log('with the cache, the quickest batches are of', quickest(true));
+console.log('without it, of', quickest(false));
+```
+```js tests
+check('with the cache', () => quickest(true), SIZES.reduce((a, b) => (wait(b, true) < wait(a, true) ? b : a)));
+check('without it', () => quickest(false), SIZES.reduce((a, b) => (wait(b, false) < wait(a, false) ? b : a)));
+```
+```done
+Without the cache the passes are so long that the largest batch is quickest: the requests would only queue for the card anyway. With it, a middling batch wins.
+```
+```js answer
+const CAME = [];
+for (let i = 0; i < 16; i++) CAME.push(2 * i);
+
+const PROMPT = 50;
+const ANSWER = 51;
+const SPEED = 10;
+const SIZES = [1, 2, 4, 8, 16];
+
+// The tokens worked out for one answer.
+function work(kept) {
+  if (kept) return PROMPT + ANSWER - 1;
+  let all = 0;
+  for (let i = 0; i < ANSWER; i++) all += PROMPT + i;
+  return all;
+}
+
+function wait(size, kept) {
+  const pass = work(kept) / SPEED;
+  let free = 0;
+  let waited = 0;
+  for (let first = 0; first < CAME.length; first += size) {
+    const batch = CAME.slice(first, first + size);
+    const start = Math.max(free, batch[batch.length - 1]);
+    free = start + pass;
+    for (const at of batch) waited += free - at;
+  }
+  return waited / CAME.length;
+}
+
+function best(target, kept) {
+  let size = 0;
+  for (const one of SIZES) if (wait(one, kept) <= target) size = one;
+  return size;
+}
+
+console.log('with the cache, within 30 ticks: batches of', best(30, true));
+console.log('with the cache, within 20 ticks: batches of', best(20, true));
+console.log('without it, within 30 ticks: batches of', best(30, false));
+
+
+
+function quickest(kept) {
+  let size = SIZES[0];
+  for (const one of SIZES) if (wait(one, kept) < wait(size, kept)) size = one;
+  return size;
+}
+
+console.log('with the cache, the quickest batches are of', quickest(true));
+console.log('without it, of', quickest(false));
 ```

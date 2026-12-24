@@ -2,9 +2,18 @@ workspace: cuda | CUDA
 project: cu3 | 3 · Real work
 
 # Multiply two tables
+## One thread a place
 The most important kernel in the world: nearly all of a language model is this. Place (row, column) of the result is the row of A times the column of B, added up.
 
 One thread for each place of the result. Each loops along its row and column. No two write to the same place, so there is no race.
+
+```diagram
+across
+title: Place (row, column) of C is row `row` of A against column `column` of B, multiplied pair by pair and added up
+a[A: row row]:::0 --> times(times, pair by pair, added up):::5
+b[B: column column]:::1 --> times
+times --> c[C at row, column]:::3
+```
 
 It works, and it is far from the fastest. Going down a column jumps through memory, and neighbouring threads read the same rows again and again. The real ones cut the tables into tiles that fit on a block's shared table.
 
@@ -87,7 +96,111 @@ int main() {
 }
 ```
 
+## Tiles on the table
+Each thread above reads `2n` numbers from the card's memory, and its neighbours read most of the same ones. In tiles of 16, a block puts a 16 by 16 piece of A and of B on its shared table once, and all 256 threads read them there.
+
+| Way | Reads from the card's memory for each place |
+|---|---:|
+| One thread a place | 200 |
+| In tiles of 16 | 13 |
+
+The early `return` has to go: every thread must reach both barriers, and a thread past the edge still helps to load the tile, with 0.
+
+**In practice.** Every fast library for this works in tiles, often of several levels: shared memory for the block, and the threads' own registers for smaller tiles inside it. This is most of what makes a model's layers fast.
+
+> **Further.** Write the four parts inside the tile loop.
+
+```cuda start tiled.cu
+#include <cuda_runtime.h>
+#include <cstdio>
+#include <vector>
+
+__global__ void multiply(const float *a, const float *b, float *c, int n) {
+  __shared__ float ta[16][16], tb[16][16];
+  int column = blockIdx.x * 16 + threadIdx.x, row = blockIdx.y * 16 + threadIdx.y;
+  float sum = 0;
+  for (int t = 0; t < (n + 15) / 16; t++) {
+    int across = t * 16 + threadIdx.x, down = t * 16 + threadIdx.y;
+    // 1. put a at (row, across) and b at (down, column) on the two tiles, or 0 past the edge
+    // 2. wait for the tiles
+    // 3. add the 16 products of this tile's row and column
+    // 4. wait again, before the next tile is put over this one
+    (void)across, (void)down;
+  }
+  if (row < n && column < n) c[row * n + column] = sum;
+}
+
+int main() {
+  const int n = 100, bytes = n * n * sizeof(float);
+  std::vector<float> a(n * n), b(n * n), c(n * n);
+  for (int i = 0; i < n * n; i++) a[i] = i % 7, b[i] = i % 5 - 1;
+  float *on_a, *on_b, *on_c;
+  cudaMalloc(&on_a, bytes), cudaMalloc(&on_b, bytes), cudaMalloc(&on_c, bytes);
+  cudaMemcpy(on_a, a.data(), bytes, cudaMemcpyHostToDevice);
+  cudaMemcpy(on_b, b.data(), bytes, cudaMemcpyHostToDevice);
+  dim3 grid((n + 15) / 16, (n + 15) / 16), block(16, 16);
+  multiply<<<grid, block>>>(on_a, on_b, on_c, n);
+  cudaMemcpy(c.data(), on_c, bytes, cudaMemcpyDeviceToHost);
+  int wrong = 0;
+  for (int r = 0; r < n; r++)
+    for (int k = 0; k < n; k++) {
+      float sum = 0;
+      for (int i = 0; i < n; i++) sum += a[r * n + i] * b[i * n + k];
+      wrong += sum != c[r * n + k];
+    }
+  printf("%d of %d places are wrong\n", wrong, n * n);
+}
+```
+```expect
+0 of 10000 places are wrong
+```
+```done
+The same sums, read sixteen times less from memory. Each tile is put down and taken up between two barriers, as in "The room they share".
+```
+```cuda answer
+#include <cuda_runtime.h>
+#include <cstdio>
+#include <vector>
+
+__global__ void multiply(const float *a, const float *b, float *c, int n) {
+  __shared__ float ta[16][16], tb[16][16];
+  int column = blockIdx.x * 16 + threadIdx.x, row = blockIdx.y * 16 + threadIdx.y;
+  float sum = 0;
+  for (int t = 0; t < (n + 15) / 16; t++) {
+    int across = t * 16 + threadIdx.x, down = t * 16 + threadIdx.y;
+    ta[threadIdx.y][threadIdx.x] = row < n && across < n ? a[row * n + across] : 0;
+    tb[threadIdx.y][threadIdx.x] = down < n && column < n ? b[down * n + column] : 0;
+    __syncthreads();
+    for (int k = 0; k < 16; k++) sum += ta[threadIdx.y][k] * tb[k][threadIdx.x];
+    __syncthreads();
+  }
+  if (row < n && column < n) c[row * n + column] = sum;
+}
+
+int main() {
+  const int n = 100, bytes = n * n * sizeof(float);
+  std::vector<float> a(n * n), b(n * n), c(n * n);
+  for (int i = 0; i < n * n; i++) a[i] = i % 7, b[i] = i % 5 - 1;
+  float *on_a, *on_b, *on_c;
+  cudaMalloc(&on_a, bytes), cudaMalloc(&on_b, bytes), cudaMalloc(&on_c, bytes);
+  cudaMemcpy(on_a, a.data(), bytes, cudaMemcpyHostToDevice);
+  cudaMemcpy(on_b, b.data(), bytes, cudaMemcpyHostToDevice);
+  dim3 grid((n + 15) / 16, (n + 15) / 16), block(16, 16);
+  multiply<<<grid, block>>>(on_a, on_b, on_c, n);
+  cudaMemcpy(c.data(), on_c, bytes, cudaMemcpyDeviceToHost);
+  int wrong = 0;
+  for (int r = 0; r < n; r++)
+    for (int k = 0; k < n; k++) {
+      float sum = 0;
+      for (int i = 0; i < n; i++) sum += a[r * n + i] * b[i * n + k];
+      wrong += sum != c[r * n + k];
+    }
+  printf("%d of %d places are wrong\n", wrong, n * n);
+}
+```
+
 # Everyone pulls at everyone
+## n² pulls
 In a cluster of stars each is pulled by all the others. For n stars that is n² pulls, and each is worked out by itself: just what a card is for.
 
 One thread for one star. It goes over all, adds up the pulls, and changes only **its own** speed.
@@ -201,7 +314,117 @@ int main() {
 }
 ```
 
+## Stars on the table
+Every thread reads every star's place from the card's memory: 512 threads, 512 reads each. The places are the same for all, so a block can put 128 of them on its table, let all its threads work through those, and then take the next 128.
+
+**In practice.** For some tens of thousands of stars, n² on a card is the quickest way. Past that, programs group far stars and pull with the group's middle, which is n log n.
+
+> **Further.** One step of pulls, worked in tiles of 128, is held to the processor's own sum for each star. Write the two lines the comments ask for.
+
+```cuda start tilestars.cu
+#include <cuda_runtime.h>
+#include <cmath>
+#include <cstdio>
+#include <vector>
+const int N = 512, T = 128;
+const float SOFT = 0.02f;
+
+__global__ void pull(const float2 *place, float2 *push) {
+  __shared__ float2 tile[T];
+  int i = blockIdx.x * blockDim.x + threadIdx.x;
+  float2 me = place[i];
+  float ax = 0, ay = 0;
+  for (int first = 0; first < N; first += T) {
+    // put this round's 128 stars on the tile, and wait for all of it
+    for (int j = 0; j < T; j++) {
+      float dx = tile[j].x - me.x, dy = tile[j].y - me.y;
+      float d = sqrtf(dx * dx + dy * dy + SOFT);
+      ax += dx / (d * d * d);
+      ay += dy / (d * d * d);
+    }
+    // wait before the next round's stars are put over these
+  }
+  push[i] = make_float2(ax / N, ay / N);
+}
+
+int main() {
+  std::vector<float2> p(N), push(N);
+  auto spread = [](int i, int by) { return (i * by % N) * 2.0f / N - 1; };
+  for (int i = 0; i < N; i++) p[i] = make_float2(spread(i, 37), spread(i, 101));
+  float2 *on_p, *on_push;
+  cudaMalloc(&on_p, N * sizeof(float2)), cudaMalloc(&on_push, N * sizeof(float2));
+  cudaMemcpy(on_p, p.data(), N * sizeof(float2), cudaMemcpyHostToDevice);
+  pull<<<N / T, T>>>(on_p, on_push);
+  cudaMemcpy(push.data(), on_push, N * sizeof(float2), cudaMemcpyDeviceToHost);
+  int same = 0;
+  for (int i = 0; i < N; i++) {
+    double ax = 0, ay = 0;
+    for (int j = 0; j < N; j++) {
+      double dx = p[j].x - p[i].x, dy = p[j].y - p[i].y, d = sqrt(dx * dx + dy * dy + SOFT);
+      ax += dx / (d * d * d), ay += dy / (d * d * d);
+    }
+    same += fabs(push[i].x - ax / N) < 1e-3 && fabs(push[i].y - ay / N) < 1e-3;
+  }
+  printf("the card's pulls match the processor's at %d of %d stars\n", same, N);
+}
+```
+```expect
+the card's pulls match the processor's at 512 of 512 stars
+```
+```done
+Four rounds of 128 stars, each read from the card's memory once for the whole block. The second barrier matters as much as the first: without it, a fast thread puts the next stars down over ones a slow thread is still reading.
+```
+```cuda answer
+#include <cuda_runtime.h>
+#include <cmath>
+#include <cstdio>
+#include <vector>
+const int N = 512, T = 128;
+const float SOFT = 0.02f;
+
+__global__ void pull(const float2 *place, float2 *push) {
+  __shared__ float2 tile[T];
+  int i = blockIdx.x * blockDim.x + threadIdx.x;
+  float2 me = place[i];
+  float ax = 0, ay = 0;
+  for (int first = 0; first < N; first += T) {
+    tile[threadIdx.x] = place[first + threadIdx.x];
+    __syncthreads();
+    for (int j = 0; j < T; j++) {
+      float dx = tile[j].x - me.x, dy = tile[j].y - me.y;
+      float d = sqrtf(dx * dx + dy * dy + SOFT);
+      ax += dx / (d * d * d);
+      ay += dy / (d * d * d);
+    }
+    __syncthreads();
+  }
+  push[i] = make_float2(ax / N, ay / N);
+}
+
+int main() {
+  std::vector<float2> p(N), push(N);
+  auto spread = [](int i, int by) { return (i * by % N) * 2.0f / N - 1; };
+  for (int i = 0; i < N; i++) p[i] = make_float2(spread(i, 37), spread(i, 101));
+  float2 *on_p, *on_push;
+  cudaMalloc(&on_p, N * sizeof(float2)), cudaMalloc(&on_push, N * sizeof(float2));
+  cudaMemcpy(on_p, p.data(), N * sizeof(float2), cudaMemcpyHostToDevice);
+  pull<<<N / T, T>>>(on_p, on_push);
+  cudaMemcpy(push.data(), on_push, N * sizeof(float2), cudaMemcpyDeviceToHost);
+  int same = 0;
+  for (int i = 0; i < N; i++) {
+    double ax = 0, ay = 0;
+    for (int j = 0; j < N; j++) {
+      double dx = p[j].x - p[i].x, dy = p[j].y - p[i].y, d = sqrt(dx * dx + dy * dy + SOFT);
+      ax += dx / (d * d * d), ay += dy / (d * d * d);
+    }
+    same += fabs(push[i].x - ax / N) < 1e-3 && fabs(push[i].y - ay / N) < 1e-3;
+  }
+  printf("the card's pulls match the processor's at %d of %d stars\n", same, N);
+}
+```
+
 # Keep only some
+## Where do I go?
 From a list, keep the numbers above 0, close together and **in their order**. A processor does it with one loop and a counter. Here every thread must know where its number goes, all at once.
 
 Three steps:
@@ -209,6 +432,14 @@ Three steps:
 1. Each writes 1 if it stays, 0 if not.
 2. A **running sum** of those, without one's own: how many that stay stand before me? That is just my new place!
 3. Each that stays writes itself there.
+
+```diagram
+across
+title: Keep the numbers above 0: mark, a running sum of the marks, and each kept number goes to its sum
+a[-3, 5, 2, -1, 7]:::0 --> marks[marks: 0, 1, 1, 0, 1]:::1
+marks --> before[before me: 0, 0, 1, 2, 2]:::2
+before --> out(5, 2, 7):::3
+```
 
 The running sum is a kernel you write in *Parallel algorithms*. Here the processor does it.
 
@@ -293,7 +524,96 @@ int main() {
 }
 ```
 
+## Or take a ticket
+There is a quicker way when the order does not matter: each thread that keeps its number takes a ticket with `atomicAdd`, as in "When all count at once", and writes its number there. One kernel, and no running sum.
+
+But who takes the first ticket is a race, so the kept numbers come in whatever order the threads came.
+
+**In practice.** Both are used. Ticket order is fine for a list of work still to do; a running sum is needed where the order is the answer, as in a sort.
+
+> **Then.** Write `keep`: if its number is above 0, a thread takes the next place with `atomicAdd` on `next` and writes its number there.
+
+```cuda start ticketkeep.cu
+#include <cuda_runtime.h>
+#include <algorithm>
+#include <cstdio>
+#include <vector>
+
+__global__ void keep(const int *a, int *next, int *out) {
+  int i = blockIdx.x * blockDim.x + threadIdx.x;
+  (void)i;
+}
+
+int main() {
+  const int n = 512, bytes = n * sizeof(int);
+  std::vector<int> a(n), out(n, -1);
+  for (int i = 0; i < n; i++) a[i] = i * 37 % 101 - 50;
+  int *on_a, *on_next, *on_out, kept = 0;
+  cudaMalloc(&on_a, bytes), cudaMalloc(&on_out, bytes), cudaMalloc(&on_next, sizeof(int));
+  cudaMemset(on_next, 0, sizeof(int));
+  cudaMemcpy(on_a, a.data(), bytes, cudaMemcpyHostToDevice);
+  keep<<<n / 128, 128>>>(on_a, on_next, on_out);
+  cudaMemcpy(&kept, on_next, sizeof(int), cudaMemcpyDeviceToHost);
+  cudaMemcpy(out.data(), on_out, bytes, cudaMemcpyDeviceToHost);
+  std::vector<int> want;
+  for (int one : a) if (one > 0) want.push_back(one);
+  out.resize(kept);
+  bool ordered = out == want;
+  std::sort(out.begin(), out.end()), std::sort(want.begin(), want.end());
+  const char *same = out == want ? "the same numbers" : "not the same numbers";
+  printf("%d kept, %s, %s\n", kept, same, ordered ? "in their order" : "in another order");
+}
+```
+```expect
+252 kept, the same numbers, in another order
+or 252 kept, the same numbers, in their order
+```
+```cuda tests
+#ifdef __CUDACC__
+static struct Looked { ~Looked() { printf("@ok It was kept on a card.\n"); } } looked;
+#else
+static struct Looked {
+  ~Looked() { printf(here::adds ? "@ok Each place is handed out in one step.\n" : "@no Two threads could still take one place. Hand them out with atomicAdd.\n"); }
+} looked;
+#endif
+```
+```done
+The same 252 numbers, in whatever order the threads came. Run it twice: the order may change, and the numbers never do.
+```
+```cuda answer
+#include <cuda_runtime.h>
+#include <algorithm>
+#include <cstdio>
+#include <vector>
+
+__global__ void keep(const int *a, int *next, int *out) {
+  int i = blockIdx.x * blockDim.x + threadIdx.x;
+  if (a[i] > 0) out[atomicAdd(next, 1)] = a[i];
+}
+
+int main() {
+  const int n = 512, bytes = n * sizeof(int);
+  std::vector<int> a(n), out(n, -1);
+  for (int i = 0; i < n; i++) a[i] = i * 37 % 101 - 50;
+  int *on_a, *on_next, *on_out, kept = 0;
+  cudaMalloc(&on_a, bytes), cudaMalloc(&on_out, bytes), cudaMalloc(&on_next, sizeof(int));
+  cudaMemset(on_next, 0, sizeof(int));
+  cudaMemcpy(on_a, a.data(), bytes, cudaMemcpyHostToDevice);
+  keep<<<n / 128, 128>>>(on_a, on_next, on_out);
+  cudaMemcpy(&kept, on_next, sizeof(int), cudaMemcpyDeviceToHost);
+  cudaMemcpy(out.data(), on_out, bytes, cudaMemcpyDeviceToHost);
+  std::vector<int> want;
+  for (int one : a) if (one > 0) want.push_back(one);
+  out.resize(kept);
+  bool ordered = out == want;
+  std::sort(out.begin(), out.end()), std::sort(want.begin(), want.end());
+  const char *same = out == want ? "the same numbers" : "not the same numbers";
+  printf("%d kept, %s, %s\n", kept, same, ordered ? "in their order" : "in another order");
+}
+```
+
 # Learn on the card
+## A line, learned
 Put it together: a model that learns, on the card. It is the line of the machine learning course, `y = w·x + b`, with 4096 examples.
 
 Each step: every thread works out its example's error and its share of the two slopes. Those are added up, and the processor takes the step.
@@ -368,6 +688,60 @@ int main() {
     w -= 0.5f * out[0];
     b -= 0.5f * out[1];
   }
+  printf("y = %.1f x + %.1f\n", w, b);
+}
+```
+
+## Stop when it is good enough
+300 steps was chosen by hand, and most of them changed nothing. The loss is worked out on the card in every step anyway: stop once it is small.
+
+**In practice.** Training stops on a schedule, or when the loss on examples held back stops falling. A loss of exactly 0 never comes, so a run stops at a size that is good enough.
+
+> **Then.** Go on for up to 1000 steps, but stop as soon as the loss is under 0.0001, before that step's update. Print `learned in N steps` before the line.
+
+```cuda start early.cu on
+```
+```expect
+learned in 56 steps
+or learned in 55 steps
+or learned in 57 steps
+y = 3.0 x + 2.0
+```
+```done
+56 steps did the work of 300. On a card the count may be one off: the sums of floats come in another order, as said above.
+```
+```cuda answer
+#include <cuda_runtime.h>
+#include <cstdio>
+#include <vector>
+
+__global__ void slopes(const float *x, const float *y, int n, float w, float b, float *out) {
+  int i = blockIdx.x * blockDim.x + threadIdx.x;
+  if (i >= n) return;
+  float error = w * x[i] + b - y[i];
+  atomicAdd(&out[0], 2 * error * x[i] / n);
+  atomicAdd(&out[1], 2 * error / n);
+  atomicAdd(&out[2], error * error / n);
+}
+
+int main() {
+  const int n = 4096, bytes = n * sizeof(float);
+  std::vector<float> x(n), y(n);
+  for (int i = 0; i < n; i++) x[i] = (i * 619 % n) / (float)n, y[i] = 3 * x[i] + 2;
+  float *on_x, *on_y, *on_out, out[3], w = 0, b = 0;
+  cudaMalloc(&on_x, bytes), cudaMalloc(&on_y, bytes), cudaMalloc(&on_out, sizeof out);
+  cudaMemcpy(on_x, x.data(), bytes, cudaMemcpyHostToDevice);
+  cudaMemcpy(on_y, y.data(), bytes, cudaMemcpyHostToDevice);
+  int step = 0;
+  for (; step < 1000; step++) {
+    cudaMemset(on_out, 0, sizeof out);
+    slopes<<<n / 256, 256>>>(on_x, on_y, n, w, b, on_out);
+    cudaMemcpy(out, on_out, sizeof out, cudaMemcpyDeviceToHost);
+    if (out[2] < 1e-4f) break;
+    w -= 0.5f * out[0];
+    b -= 0.5f * out[1];
+  }
+  printf("learned in %d steps\n", step);
   printf("y = %.1f x + %.1f\n", w, b);
 }
 ```

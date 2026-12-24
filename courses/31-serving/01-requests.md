@@ -3,6 +3,7 @@ project: serve1 | 1 · One request, then many
 joins: running | Running models
 
 # Two clocks
+## Read, then write
 A language model answers in two stages. It **reads** the whole prompt in one pass. Then it **writes** the answer one token at a time, each a pass of its own. Language models shows why, and this course needs it first.
 
 Whoever waits watches two clocks:
@@ -12,7 +13,14 @@ Whoever waits watches two clocks:
 
 This charges the first token a step, to keep the sums plain. In a real model the read itself gives it.
 
-Reading is fast, thousands of tokens a second. Writing is slow, tens. A long prompt delays the start, and a long answer the end.
+Reading is fast, thousands of tokens a second. Writing is slow, tens. At 5000 and 40:
+
+| Prompt, in tokens | First token after, seconds |
+|---:|---:|
+| 50 | 0.04 |
+| 1000 | 0.23 |
+| 5000 | 1.03 |
+| 20000 | 4.03 | A long prompt delays the start, and a long answer the end.
 
 **In practice.** Chat services show an answer token by token as it is written, so a person reads the first words long before the last. That is why the time to the first token is measured on its own, apart from the whole time. A long document pasted into the prompt makes the start slower, just as here.
 
@@ -53,6 +61,43 @@ def first_token(prompt, reads, writes):
 
 def whole(prompt, answer, reads, writes):
     return prompt / reads + answer / writes
+```
+
+## A prompt read before
+Many requests begin the same way: the same long instructions, the same document asked about again. What reading them made can be kept, and a prompt that begins with something already read reads only the rest.
+
+Serving software keeps what was read of recent prompts, and services charge less for the part of a prompt found there. For a long document asked about many times, it is most of the first token's wait.
+
+> **Then.** Write `first_token_cached(prompt, cached, reads, writes)`: as `first_token`, where the first `cached` tokens of the prompt were read before and are not read again.
+
+```python start cached.py on
+def first_token_cached(prompt, cached, reads, writes):
+    """Seconds to the first token, where the first `cached` tokens need no reading."""
+    return first_token(prompt, reads, writes)
+
+
+print('the paper, asked again:', round(first_token_cached(20000, 19900, 5000, 40), 3), 's')
+```
+```python tests
+check('the paper asked about again', lambda: round(first_token_cached(20000, 19900, 5000, 40), 3), 0.045)
+check('nothing kept is as before', lambda: first_token_cached(20000, 0, 5000, 40), first_token(20000, 5000, 40))
+check('all of it kept', lambda: first_token_cached(1000, 1000, 5000, 40), 1 / 40)
+```
+```done
+Four seconds became a twentieth of one. The answer still takes as long to write: only the first clock is helped.
+```
+```python answer
+def first_token(prompt, reads, writes):
+    return prompt / reads + 1 / writes
+
+
+def whole(prompt, answer, reads, writes):
+    return prompt / reads + answer / writes
+
+
+
+def first_token_cached(prompt, cached, reads, writes):
+    return first_token(prompt - cached, reads, writes)
 ```
 
 # Many at once
@@ -120,7 +165,75 @@ def largest(limit, fixed, each):
     return batch
 ```
 
+## Answers of different lengths
+A batch whose requests stay together until all are done waits for its longest answer: a request of 10 tokens beside one of 200 holds its place for 200 passes, writing nothing.
+
+Better: let a new request into a place as soon as one finishes, between one pass and the next. Then no place stands empty while requests wait.
+
+This is called continuous batching, and servers for language models do it. With answers of very different lengths it serves several times the requests on the same card.
+
+> **Then.** Write `static_passes(answers, batch)`: the passes to serve these answers in order, in groups of `batch` that stay together; and `continuous_passes(answers, batch)`: the same, where a waiting request takes a place as soon as one is free.
+
+```python start continuous.py on
+def static_passes(answers, batch):
+    """Passes, groups of `batch` served in order, each until its longest answer is done."""
+    return 0
+
+
+def continuous_passes(answers, batch):
+    """Passes, where a waiting request takes a place as soon as one comes free."""
+    return 0
+
+
+answers = [200, 10, 10, 10, 200, 10, 10, 10]
+for batch in (1, 2, 4, 8):
+    print(f'batches of {batch}: {static_passes(answers, batch):3} passes together,'
+          f' {continuous_passes(answers, batch):3} letting new ones in')
+```
+```python tests
+check('together, in twos', lambda: static_passes([200, 10, 10, 10, 200, 10, 10, 10], 2), 420)
+check('letting new ones in, in twos', lambda: continuous_passes([200, 10, 10, 10, 200, 10, 10, 10], 2), 230)
+check('one at a time, the same', lambda: (static_passes([3, 1, 1], 1), continuous_passes([3, 1, 1], 1)), (5, 5))
+check('a short batch at the end', lambda: static_passes([3, 1, 1, 1], 2), 4)
+check('one long, three short', lambda: continuous_passes([3, 1, 1, 1], 2), 3)
+check('fewer requests than places', lambda: continuous_passes([1], 4), 1)
+```
+```done
+In twos, 420 passes became 230 on the same card: the short answers no longer wait beside the long ones.
+```
+```python answer
+def step(batch, fixed, each):
+    return fixed + each * batch
+
+
+def throughput(batch, fixed, each):
+    return 1000 * batch / step(batch, fixed, each)
+
+
+def largest(limit, fixed, each):
+    batch = 0
+    while step(batch + 1, fixed, each) <= limit:
+        batch += 1
+    return batch
+
+
+
+def static_passes(answers, batch):
+    return sum(max(answers[at:at + batch]) for at in range(0, len(answers), batch))
+
+
+def continuous_passes(answers, batch):
+    waiting, places, passes = list(answers), [], 0
+    while waiting or places:
+        while waiting and len(places) < batch:
+            places.append(waiting.pop(0))
+        passes += 1
+        places = [left - 1 for left in places if left > 1]
+    return passes
+```
+
 # The slowest in a hundred
+## Percentiles
 A service answers most requests in 100 ms, and a few in 2 seconds. Its mean is about 140 ms, which describes nobody: most were faster, and some far slower.
 
 So latency is said in **percentiles**. Put the times in order. The 50th percentile, **p50**, is the time half the requests stayed within. **p99** is the time 99 in 100 stayed within: the slow ones, short of the very worst.
@@ -175,7 +288,53 @@ def percentile(times, p):
     return ordered[place - 1]
 ```
 
+## A page of many requests
+A page that waits for many requests is as slow as the slowest of them. If each is beyond p99 one time in a hundred, a page of `n` such requests meets at least one of them with a chance of `1 - 0.99ⁿ`.
+
+| Requests on the page | Chance that one is beyond p99 |
+|---:|---:|
+| 1 | 0.01 |
+| 10 | 0.10 |
+| 50 | 0.39 |
+| 100 | 0.63 |
+
+> **Then.** Write `beyond(n, p)`: the chance that at least one of `n` requests, none depending on another, is beyond the `p`th percentile.
+
+```python start beyond.py on
+def beyond(n, p):
+    """The chance that at least one of n requests is slower than the p-th percentile."""
+    return 0.0
+
+
+for n in (1, 10, 50, 100):
+    print(f'{n:3} requests: {beyond(n, 99):.2f}')
+```
+```python tests
+check('one request', lambda: round(beyond(1, 99), 6), 0.01)
+check('a hundred', lambda: round(beyond(100, 99), 3), 0.634)
+check('p50 and two requests', lambda: beyond(2, 50), 0.75)
+check('beyond the very worst, never', lambda: beyond(1000, 100), 0.0)
+```
+```done
+A page of a hundred meets a p99 request nearly two times in three. So a service that many pages call is held to p99.9 or more.
+```
+```python answer
+import math
+
+
+def percentile(times, p):
+    ordered = sorted(times)
+    place = max(1, math.ceil(p * len(ordered) / 100))
+    return ordered[place - 1]
+
+
+
+def beyond(n, p):
+    return 1 - (p / 100) ** n
+```
+
 # On your own: the batch that keeps a promise
+## Only the card given
 This part ends without a program to begin from.
 
 A card reads 5000 tokens a second. One pass writes a token for each request of a batch, and takes `20 + 2 · batch` milliseconds. A request is a pair: the tokens of its prompt, and the tokens of its answer.
@@ -230,4 +389,55 @@ def largest(requests, promise):
         if p95(requests, batch) <= promise:
             return batch
     return 0
+```
+
+## What the promise costs
+The largest batch within the promise says how many tokens a second the card serves while keeping it. A stricter promise is a smaller batch, and fewer tokens in all.
+
+> **Then.** Write `served(requests, promise)`: the tokens a second, over all requests, of a pass at the largest batch that keeps the promise, or 0 if none does. A pass takes `20 + 2 · batch` milliseconds and writes one token for each request in it.
+
+```python start served.py on
+def served(requests, promise):
+    """Tokens a second at the largest batch whose p95 keeps the promise, or 0."""
+    return 0.0
+
+
+twenty = [(100, 50)] * 19 + [(100, 500)]
+for promise in (1.0, 2.0, 5.0, 100.0):
+    print(f'a promise of {promise:5} s: {served(twenty, promise):6.1f} tokens a second')
+```
+```python tests
+_twenty = [(100, 50)] * 19 + [(100, 500)]
+check('within 2 seconds', lambda: round(served(_twenty, 2.0), 1), round(9 * 1000 / 38, 1))
+check('within 5', lambda: round(served(_twenty, 5.0), 1), round(39 * 1000 / 98, 1))
+check('no batch is that fast', lambda: served(_twenty, 1.0), 0.0)
+```
+```done
+Within 2 seconds the card serves 237 tokens a second; within 5, 398. Whoever writes the promise also decides how many cards are bought.
+```
+```python answer
+import math
+
+
+def seconds(request, batch):
+    prompt, answer = request
+    return prompt / 5000 + answer * (20 + 2 * batch) / 1000
+
+
+def p95(requests, batch):
+    ordered = sorted(seconds(one, batch) for one in requests)
+    return ordered[max(1, math.ceil(95 * len(ordered) / 100)) - 1]
+
+
+def largest(requests, promise):
+    for batch in range(64, 0, -1):
+        if p95(requests, batch) <= promise:
+            return batch
+    return 0
+
+
+
+def served(requests, promise):
+    batch = largest(requests, promise)
+    return 1000 * batch / (20 + 2 * batch) if batch else 0.0
 ```
