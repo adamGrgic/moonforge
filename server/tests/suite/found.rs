@@ -148,14 +148,21 @@ fn a_program_that_does_not_answer_is_not_signed_in_and_a_refusal_of_this_servers
 #[test]
 fn a_model_its_program_reported_is_carried_to_what_ask_is_told_and_those_it_offers_with_it() {
     let mut on = json!({ "program": "standin", "own": false, "state": "listening" });
-    let slot = json!({ "name": "moonforge-assistant", "model_name": "standin-model-2" });
-    let offers = json!({ "models": [{ "id": "default", "label": "", "default": true }, { "id": "s1", "label": "standin-model-1" }, { "id": "s2", "label": "" }] });
+    let slot = json!({ "name": "moonforge-assistant", "model_name": "standin-model-2", "model": null, "model_reported": "maker-swift-2-1" });
+    let offers = json!({ "models": [{ "id": "default", "label": "Default", "note": "Uses Swift 2.1", "default": true }, { "id": "s1", "label": "Swift", "note": "Swift 2.1 · Quick" }, { "id": "s2", "label": "" }] });
     modelled(&mut on, &slot, Some(&offers));
-    assert_eq!(on["model"], "standin-model-2");
+    assert_eq!(
+        (&on["model"], &on["reported"], on.get("chosen")),
+        (&json!("standin-model-2"), &json!("maker-swift-2-1"), None)
+    );
     assert_eq!(
         on["models"],
-        json!([{ "id": "s1", "name": "standin-model-1" }, { "id": "s2", "name": "s2" }]),
-        "its label where it has one, else its id, and never the provider default as a model"
+        json!([
+            { "id": "default", "name": "Default", "note": "Uses Swift 2.1", "default": true },
+            { "id": "s1", "name": "Swift", "note": "Swift 2.1 · Quick", "default": false },
+            { "id": "s2", "name": "s2", "note": "", "default": false }
+        ]),
+        "each by its id, its label (else its id), its note and whether it is its program's own default"
     );
 }
 
@@ -183,10 +190,14 @@ fn a_model_chosen_is_sent_with_the_slot_as_it_is_and_default_is_none() {
 #[test]
 fn where_none_was_chosen_or_said_the_one_its_provider_marks_as_default_is_run_else_its_first_and_none_where_none_is_offered()
  {
-    let marked = json!({ "models": [{ "id": "default", "label": "", "default": true }, { "id": "s1", "label": "Stand-in fast" }, { "id": "s2", "label": "Stand-in deep", "default": true }] });
+    let marked = json!({ "models": [{ "id": "s1", "label": "Stand-in fast" }, { "id": "s2", "label": "Stand-in deep", "default": true }] });
     assert_eq!(first_model(Some(&marked)), Some(("s2".to_string(), "Stand-in deep".to_string())));
-    let unmarked = json!({ "models": [{ "id": "default", "label": "" }, { "id": "s1", "label": "" }, { "id": "s2", "label": "Stand-in deep" }] });
+    let unmarked = json!({ "models": [{ "id": "s1", "label": "" }, { "id": "s2", "label": "Stand-in deep" }] });
     assert_eq!(first_model(Some(&unmarked)), Some(("s1".to_string(), "s1".to_string())));
-    assert_eq!(first_model(Some(&json!({ "models": [{ "id": "default" }] }))), None);
+    assert_eq!(
+        first_model(Some(&json!({ "models": [{ "id": "default" }, { "id": "s1" }] }))),
+        None,
+        "a program with a default of its own runs on it"
+    );
     assert_eq!(first_model(None), None);
 }

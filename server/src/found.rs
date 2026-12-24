@@ -181,23 +181,25 @@ pub fn signed_out(title: &str, command: &str) -> String {
     format!("{title} is installed, but not signed in: run `{command}` in a terminal once to sign in.")
 }
 
-/// What is known of the model an agent runs on, put on what Ask is told of it (`on`): the one in use, as the carried Mythwright says
-/// it from the program's own report or the slot's choice (`model_name` of its slot), and those its program said it offers, as
-/// `mw agent try` asked them (`models` of its provider). Each only where it was said: none is ever guessed, and none is written in
-/// here.
+/// What is known of the model an agent runs on, put on what Ask is told of it (`on`), as it was said, for the page to make readable
+/// (src/ask/models.ts): `model`, as the carried Mythwright names it (`model_name` of its slot); `chosen`, the id chosen for its slot;
+/// `reported`, the id its program last said it ran on; and `models`, those its program said it offers, each by its id, its label, its
+/// note and whether it is its program's own default. Each only where it was said: none is guessed, and none is written in here.
 pub fn modelled(on: &mut Value, slot: &Value, offers: Option<&Value>) {
-    if let Some(model) = slot["model_name"].as_str().map(str::trim).filter(|one| !one.is_empty()) {
-        on["model"] = json!(model);
+    let said = |value: &Value| value.as_str().map(str::trim).filter(|one| !one.is_empty()).map(|one| json!(one));
+    for (into, from) in [("model", "model_name"), ("chosen", "model"), ("reported", "model_reported")] {
+        if let Some(value) = said(&slot[from]) {
+            on[into] = value;
+        }
     }
-    // Each by the id its program is given to choose it and the name a person is shown; its provider's "default" is a choice, not a model.
     let named: Vec<Value> = offers
         .and_then(|said| said["models"].as_array())
         .into_iter()
         .flatten()
         .filter_map(|one| {
-            let id = one["id"].as_str().map(str::trim).filter(|id| !id.is_empty() && *id != "default")?;
+            let id = one["id"].as_str().map(str::trim).filter(|id| !id.is_empty())?;
             let label = one["label"].as_str().map(str::trim).filter(|label| !label.is_empty()).unwrap_or(id);
-            Some(json!({ "id": id, "name": label }))
+            Some(json!({ "id": id, "name": label, "note": one["note"].as_str().map(str::trim).unwrap_or_default(), "default": one["default"] == true }))
         })
         .collect();
     if !named.is_empty() {
@@ -220,8 +222,13 @@ pub fn with_model(slot: &Value, model: &str) -> Value {
 }
 
 /// The model to run on where none was chosen and its program has said none: the one its provider marks as its default, or else its
-/// first, by its id and the name a person is shown; none where it offers none. Its provider's own "default" is a choice, not a model.
+/// first, by its id and the name a person is shown; none where it offers none, or where its program has a default of its own.
 pub fn first_model(offers: Option<&Value>) -> Option<(String, String)> {
+    // A program with a default of its own (an entry `default`) runs on it where none is chosen, and its note says which: none is chosen.
+    if offers.and_then(|said| said["models"].as_array()).is_some_and(|all| all.iter().any(|one| one["id"] == "default"))
+    {
+        return None;
+    }
     let all: Vec<&Value> = offers
         .and_then(|said| said["models"].as_array())
         .into_iter()

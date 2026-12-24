@@ -88,9 +88,9 @@ if (args[0] === 'version') {
         return say(200, {});
       }
       if (process.env.STANDIN_AGENT) {
-        const MODELS = [{ id: 'default', label: '', default: false }, { id: 'standin-fast', label: 'Stand-in fast' }, { id: 'standin-deep', label: 'Stand-in deep', default: true }];
+        const MODELS = [{ id: 'default', label: 'Default', note: 'Use the usual model (currently Deep 5.5) · Best for most work', default: true }, { id: 'swift', label: 'Swift', note: 'Swift 4.5 · Quick' }, { id: 'deep', label: 'Deep', note: 'Deep 5.5 · For the hardest work' }];
         const named = () => (agent.model ? (MODELS.find((one) => one.id === agent.model)?.label ?? agent.model) : (process.env.STANDIN_REPORTED ?? null));
-        if (route === 'GET /api/agents') return say(200, { agents: agent.active ? [{ ...agent, model_name: named() }] : [], providers: [] });
+        if (route === 'GET /api/agents') return say(200, { agents: agent.active ? [{ ...agent, model_name: named(), model_reported: process.env.STANDIN_REPORTED ?? null }] : [], providers: [] });
         if (route === 'POST /api/agents') {
           const said = JSON.parse(body || '{}');
           Object.assign(agent, said, { active: true });

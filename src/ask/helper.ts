@@ -120,7 +120,10 @@ export interface On {
   wake?: string;
   /** The model it said it runs on, and those it said it offers; none where it said nothing, as none is ever guessed. */
   model?: string;
-  models?: { id: string; name: string }[];
+  /** The id chosen for its slot, and the one its program last said it ran on. */
+  chosen?: string;
+  reported?: string;
+  models?: { id: string; name: string; note?: string; default?: boolean }[];
 }
 
 /** What brings in an agent of the person's own: lines for one that runs commands; for an app that cannot, three things. */

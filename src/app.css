@@ -2890,3 +2890,17 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
 .pg-beside > .mg-small-heading {
   margin: 0;
 }
+/* A model in the list: its name and version, "(default)" faintly where it is the one its program's own default stands for, and its
+   description faint under it. */
+.agent-pop-model {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.agent-pop-default,
+.agent-pop-about {
+  color: var(--mg-faint);
+}
+.agent-pop-about {
+  font-size: 11.5px;
+}
