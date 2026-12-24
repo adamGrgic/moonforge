@@ -9,6 +9,8 @@ The first is **map**: thread `i` reads place `i`, works on it, and writes place 
 
 A round here is `together(n, thread, old)`: every thread sees what was there before the round, and gives the one number it writes.
 
+![A round: every thread reads the list as it was, and writes its own place in the new one](figures/rounds.svg)
+
 Run the example. Each thread takes its left neighbour's number, so the list moves one place right. A loop that wrote over the list as it went would smear the 7 along all of it instead.
 
 ```python example round.py
@@ -146,6 +148,13 @@ def grey(i, old):
 
 On a card that trip to memory costs far more than the sums. So two maps in a row are worth joining into one: a thread that does both, for one round.
 
+```diagram
+title: Two maps in a row, and the same two as one: each arrow is a round, a trip out to memory and back
+a1[The picture, in memory]:::5 -- round 1: grey --> a2[Grey, written out]:::2
+a2 -- round 2: brighter --> a3[The new picture]:::5
+b1[The picture, in memory]:::5 -- one round: grey, then brighter --> b2[The new picture]:::5
+```
+
 > **Then.** Make `fused` give the same picture in one round.
 
 ```python start fused.py on
@@ -205,6 +214,82 @@ A sum looks like work that has to wait: the total so far is needed for the next 
 But it does not matter in which order a sum is added up. So add the numbers **in pairs**, all pairs at once. A thousand become 500, then 250, and after 10 rounds one is left. That is **reduce**.
 
 It works wherever the grouping does not matter: a sum, a product, the largest, the smallest. It fails for minus, since `(8 - 4) - 2` is not `8 - (4 - 2)`.
+
+```sim
+// A reduce in rounds, as `together` runs it: each round thread i joins places 2i and 2i + 1, and a last one alone goes on as it is.
+// Watch each row be half the one above it. Make the list longer: the rounds grow by one only each time its length doubles.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'length', kind: 'number', default: 16, range: [2, 64, 1], says: 'How many numbers the list holds' },
+          { name: 'largest', kind: 'flag', default: false, says: 'Join with the larger of two, instead of the sum' },
+        ],
+        measures: [{ name: 'left' }, { name: 'rounds' }],
+      },
+      init(params, seed) {
+        let random = seed;
+        const first = [];
+        for (let k = 0; k < params.length; k += 1) {
+          const [one, next] = drawn(random);
+          random = next;
+          first.push(1 + Math.floor(one * 9));
+        }
+        return { rows: [first], largest: params.largest };
+      },
+      step(state) {
+        const now = state.rows.at(-1);
+        if (now.length === 1) return state;
+        const next = [];
+        for (let i = 0; 2 * i < now.length; i += 1) next.push(2 * i + 1 < now.length ? (state.largest ? Math.max(now[2 * i], now[2 * i + 1]) : now[2 * i] + now[2 * i + 1]) : now[2 * i]);
+        return { ...state, rows: [...state.rows, next] };
+      },
+      measures: (state) => ({ left: state.rows.at(-1).length, rounds: state.rows.length - 1 }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const n = state.rows[0].length;
+        const wide = (view.width - 24) / n;
+        const tall = Math.min(34, (view.height - 40) / 7);
+        c.font = '12px sans-serif';
+        state.rows.forEach((row, round) => {
+          const each = (n / row.length) * wide;
+          row.forEach((value, at) => {
+            const x = 12 + at * each;
+            const y = 10 + round * (tall + 4);
+            c.fillStyle = round === state.rows.length - 1 ? view.look.accent : view.look.inks[0];
+            c.globalAlpha = round === state.rows.length - 1 ? 0.9 : 0.35;
+            c.fillRect(x + 1, y, Math.min(each, n / row.length * wide) - 2, tall);
+            c.globalAlpha = 1;
+            if (each > 22) {
+              c.fillStyle = view.look.ink;
+              c.fillText(String(value), x + 5, y + tall / 2 + 4);
+            }
+          });
+        });
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        const last = state.rows.at(-1);
+        c.fillText(last.length === 1 ? `${n} numbers became one, ${last[0]}, in ${state.rows.length - 1} rounds.` : `Round ${state.rows.length - 1}: ${last.length} left.`, 12, view.height - 12);
+      },
+      says: (state) => `After ${state.rows.length - 1} rounds, ${state.rows.at(-1).length} left.`,
+    },
+  },
+  { title: 'Many into one, in rounds', steps: 7, rate: 1, charts: ['left'] },
+);
+```
+
+How many rounds a sum takes, one after another and in pairs:
+
+| Numbers | One after another | In pairs |
+|---:|---:|---:|
+| 2 | 1 | 1 |
+| 8 | 7 | 3 |
+| 64 | 63 | 6 |
+| 1000 | 999 | 10 |
+| 1000000 | 999999 | 20 |
 
 > **Try it.** Make `reduce(numbers, op)` work in rounds. Thread `i` joins places `2i` and `2i + 1`, and a last one without a partner goes on as it is.
 
@@ -292,6 +377,20 @@ Your reduce joins in pairs. For a sum that gives what one after another gives. F
 Before you run anything, work out on paper what your reduce gives for `[8, 4, 2, 1, 9, 3, 6, 5]` with minus: the four pairs, then two, then one.
 
 Then think about each op in the list. Which give the same answer in pairs as one after another, for any numbers?
+
+```diagram
+title: Four numbers joined in pairs, and one after another: the same answer only where the grouping does not matter
+a[a] --> ab(a joined with b):::1
+b[b] --> ab
+c[c] --> cd(c joined with d):::1
+d[d] --> cd
+ab --> pairs[the two pairs joined]:::3
+cd --> pairs
+a2[a] --> ab2(a joined with b):::2
+b2[b] --> ab2
+ab2 -- then c --> abc(three joined):::2
+abc -- then d --> chain[one after another]:::3
+```
 
 > **Then.** Write what you worked out in `PAIRS`, and the names of the ops that may be paired in `SAFE`.
 
@@ -409,6 +508,71 @@ It is not. In the first round, every place adds the place **1** to its left. In 
 A place with nothing that far to its left keeps what it has.
 
 Scan is how threads learn where to write. To keep only some of a list, scan the 1s and 0s that say which: the totals are the places.
+
+```sim
+// A scan in rounds: in each round every place adds the place 1 to its left, then 2, then 4, reading the row as it was before.
+// Watch the bright places: each round, those far enough along take in twice as many numbers. Count the rounds as the list grows.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [{ name: 'length', kind: 'number', default: 8, range: [2, 32, 1], says: 'How many numbers the list holds' }],
+        measures: [{ name: 'rounds' }, { name: 'done' }],
+      },
+      init(params, seed) {
+        let random = seed;
+        const first = [];
+        for (let k = 0; k < params.length; k += 1) {
+          const [one, next] = drawn(random);
+          random = next;
+          first.push(Math.floor(one * 10));
+        }
+        return { rows: [first], back: 1 };
+      },
+      step(state) {
+        const now = state.rows.at(-1);
+        if (state.back >= now.length) return state;
+        const next = now.map((value, at) => (at >= state.back ? value + now[at - state.back] : value));
+        return { ...state, rows: [...state.rows, next], back: state.back * 2 };
+      },
+      measures: (state) => ({ rounds: state.rows.length - 1, done: state.back >= state.rows[0].length ? 1 : 0 }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const n = state.rows[0].length;
+        const wide = (view.width - 140) / n;
+        const tall = Math.min(34, (view.height - 40) / 6.5);
+        c.font = '12px sans-serif';
+        state.rows.forEach((row, round) => {
+          const y = 10 + round * (tall + 6);
+          const back = 2 ** (round - 1);
+          c.fillStyle = view.look.dim;
+          c.fillText(round === 0 ? 'the list' : `adds ${back} back`, 12, y + tall / 2 + 4);
+          row.forEach((value, at) => {
+            const x = 120 + at * wide;
+            const changed = round > 0 && at >= back;
+            c.fillStyle = changed ? view.look.accent : view.look.inks[0];
+            c.globalAlpha = changed ? 0.8 : 0.3;
+            c.fillRect(x + 1, y, wide - 2, tall);
+            c.globalAlpha = 1;
+            if (wide > 20) {
+              c.fillStyle = view.look.ink;
+              c.fillText(String(value), x + 4, y + tall / 2 + 4);
+            }
+          });
+        });
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        const done = state.back >= n;
+        c.fillText(done ? `Every total of ${n} places so far, in ${state.rows.length - 1} rounds.` : `Round ${state.rows.length - 1}: next, each adds the place ${state.back} to its left.`, 12, view.height - 12);
+      },
+      says: (state) => `After ${state.rows.length - 1} rounds the row is ${state.rows.at(-1).join(', ')}.`,
+    },
+  },
+  { title: 'Every total so far, in rounds', steps: 6, rate: 1, charts: ['rounds'] },
+);
+```
 
 > **Try it.** Finish `scan(numbers)`: the thread, and a step that doubles.
 
@@ -546,6 +710,8 @@ Mark the numbers to keep with 1 and the rest with 0: `[1, 0, 1, 1, 0, 1]`. A kep
 
 That is a scan without its own number in it, called an exclusive scan. You need not write another scan. One more round will do, and as before every place is written through `together`.
 
+![Keep only some: the marks, how many kept ones come before each, and where each is written](figures/keep.svg)
+
 > **Then.** Write `before(numbers)`: for each place, the total of all the places before it.
 
 ```python start before.py on
@@ -618,6 +784,14 @@ Write two things:
 - `report(amounts)`: a pair, the lowest it stood after any day, and on how many days it stood below zero. That is a map, to mark those days, and a reduce for each of the two.
 
 Every round goes through `together`. So a thousand days take about thirty rounds, and not a thousand.
+
+```diagram
+title: The account as patterns: a scan, a map, and a reduce for each answer
+days[What went in and out, day by day]:::5 -- scan --> stood[What it stood at after each day]:::1
+stood -- map: 1 where below zero --> marks[Marks, 1 or 0]:::2
+marks -- reduce: add --> below(Days below zero):::3
+stood -- reduce: the smaller --> lowest(The lowest it stood):::3
+```
 
 > **Try it.** Write both. For the four days above, what is the lowest, and on how many days was it below zero? Decide, then run.
 
@@ -813,6 +987,15 @@ def quicker(amounts):
 
 ## What this part gave you
 Three patterns, and the rounds each one costs. A **map** is one round, however long the list. A **reduce** is as many rounds as the list can be halved, for any op that does not care how its numbers are grouped. A **scan** is as many again, and gives every total along the way.
+
+The rounds each pattern takes, for lists of each length:
+
+| Length | Map | Reduce | Scan |
+|---:|---:|---:|---:|
+| 8 | 1 | 3 | 3 |
+| 64 | 1 | 6 | 6 |
+| 1000 | 1 | 10 | 10 |
+| 1000000 | 1 | 20 | 20 |
 
 The account needed all three, and then one reduce fewer, once two answers went as a pair. Most parallel programs are made of these few pieces, put together with care for what each round costs.
 
