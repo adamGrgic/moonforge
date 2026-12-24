@@ -9,11 +9,13 @@ import type { OutlineNode, OutlineSource } from '../../moonglass/src/core/outlin
 import { Outline, tooltip, useHeard } from '../../moonglass/src/preact/index.ts';
 import type { Bench } from './bench.ts';
 import type { Part, Places } from './places.ts';
-import { treeIn } from './places.ts';
+import { keptIn, treeIn } from './places.ts';
+import { RIGHT, rightIn } from './progress.ts';
+import { judgedOf } from './steps.ts';
 import { dropIn, lineOf, ofLine, projectLine, projectOf } from './dropping.ts';
 import { projectNodes } from './projectlines.ts';
-import type { Level, Progress, Section } from './page.ts';
-import { atLevel, bareBelow, indexed, sectionFor, sectionOf, sectionsOf, withSections } from './page.ts';
+import type { Cell, Level, Progress, Section, Stand } from './page.ts';
+import { atLevel, bareBelow, cellStands, indexed, sectionFor, sectionOf, sectionsOf, withSections } from './page.ts';
 import { piecesOf } from './notebook.ts';
 import { grow, shrinkThen } from './folding.ts';
 import { isCode } from './tree.ts';
@@ -184,17 +186,27 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
         const all = projectNodes(places, (part) => (part.id === places.part.id ? bench.tree : treeIn(kept, part)));
         const of = sections?.of();
         if (!sections || !of) return all;
-        // The plan of every other lesson of the open project, from its own words and files, as the open one's is read.
+        // The plan of every other lesson of the open project, from its own words and files, as the open one's is read; and how each of
+        // a lesson's cells stands (`cellStands`): its steps right or not as kept with its part, the rest by them and the lesson.
+        const progress = sections.progress();
         const others = new Map<string, ReturnType<typeof sectionsOf>>();
+        const cellsOf = new Map<string, readonly (Stand | null)[]>();
         for (const part of places.project.parts) {
           const tree = part.id === places.part.id ? bench.tree : treeIn(kept, part);
+          const right = rightIn(keptIn(kept, part.id).read(RIGHT));
           for (const one of tree.listed().filter((each) => each.kind === 'lesson')) {
             const files = tree.children(one.in).filter(isCode).map((each) => ({ id: each.id, kind: each.kind as Code, name: each.name, text: tree.words(each.id) }));
-            others.set(lineOf(part.id, one.id), sectionsOf(piecesOf(tree.words(one.id), files), tree.isExample));
+            const pieces = piecesOf(tree.words(one.id), files);
+            const line = lineOf(part.id, one.id);
+            const plan = sectionsOf(pieces, tree.isExample);
+            others.set(line, plan);
+            const judged = new Map(judgedOf(pieces, (file) => { const it = tree.get(file); return it?.lab ? tree.labOf(it) : null; }, tree.labOf(one)).map((step) => [step.at, step.file]));
+            const cells = plan.map((cell): Cell => (cell.kind === 'words' ? { kind: 'words' } : cell.example ? { kind: 'example' } : judged.has(cell.piece) ? { kind: 'judged', right: right.has(judged.get(cell.piece)!) } : { kind: 'code' }));
+            cellsOf.set(line, cellStands(cells, progress.done.has(line), line === of.lesson ? progress.reading : null));
           }
         }
         const level = sections.level();
-        const lines = atLevel(indexed(withSections(all, of.lesson, of.all, (file) => lineOf(places.part.id, file), others), sections.progress()), level, projectLine(places.project.id));
+        const lines = atLevel(indexed(withSections(all, of.lesson, of.all, (file) => lineOf(places.part.id, file), others), { ...progress, cells: (line) => cellsOf.get(line) ?? null }), level, projectLine(places.project.id));
         return level === 'project' && !searching.current ? bareBelow(lines) : lines;
       },
       listen: (heard) => {

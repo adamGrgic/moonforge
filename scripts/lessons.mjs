@@ -149,6 +149,33 @@ try {
   const aligned = columns.length > 0 && columns.every(([, dots, names]) => dots <= 1 && names <= 1);
   console.log(`${aligned ? 'ok' : 'not ok'}  in each lesson every cell's dot and name start at one x (${columns.length} lessons${aligned ? '' : `: ${JSON.stringify(columns.filter(([, d, n]) => d > 1 || n > 1).slice(0, 3))}`})`);
   failed += aligned ? 0 : 1;
+  // Green only for what is completed: reading a lesson to its end turns nothing green, and a step answered right turns its words and
+  // its code green.
+  const picture = line('A picture from a few lines');
+  await picture.locator('.mg-outline-name').click();
+  await page.waitForTimeout(1200);
+  const greens = () => page.evaluate(() => {
+    const all = [...document.querySelectorAll('.pg-left .mg-outline-tree [role=treeitem]')];
+    const at = all.findIndex((one) => one.textContent.includes('A picture from a few lines'));
+    const cells = [];
+    for (let k = at + 1; k < all.length && (all[k].getAttribute('data-line') ?? '').startsWith('section:'); k++) cells.push(all[k]);
+    return cells.map((one) => (one.classList.contains('is-done') ? 'done' : one.classList.contains('is-now') ? 'now' : 'later'));
+  });
+  const unread = await greens();
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT.replace('.png', '-before.png') });
+  await page.evaluate(() => { const nb = [...document.querySelectorAll('.pg-main > .nb')].find((one) => one.checkVisibility()); nb?.scrollTo({ top: nb.scrollHeight }); });
+  await page.waitForTimeout(800);
+  const readThrough = await greens();
+  const box = page.locator('.nb-piece', { hasText: 'dots.glsl' }).first().locator('.mg-code-box textarea');
+  await box.fill((await box.inputValue()).replace('length(p);', 'length(p - vec2(0.5, 0.0));'));
+  await page.waitForTimeout(400);
+  await page.locator('.nb-piece', { hasText: 'dots.glsl' }).first().locator('.mf-check').click();
+  await page.waitForTimeout(2500);
+  const checked = await greens();
+  if (process.env.SHOT) (await page.mouse.move(900, 600), await page.screenshot({ path: process.env.SHOT.replace('.png', '-after.png') }));
+  const green = !readThrough.includes('done') && unread.filter((one) => one === 'done').length === 0 && checked[0] === 'done' && checked[1] === 'done' && checked[3] !== 'done';
+  console.log(`${green ? 'ok' : 'not ok'}  read to its end nothing is green (${readThrough.join(', ')}); its first step right, its words and code are (${checked.join(', ')})`);
+  failed += green ? 0 : 1;
   // Only the project's own parts and lessons are numbered: no line under them begins with "N · ". Typed in the search, a number
   // still finds its line, shown whole.
   const numbered = await page.evaluate(() => [...document.querySelectorAll('.pg-left .mg-outline-tree [role=treeitem]')].filter((one) => Number(one.getAttribute('aria-level')) > 1 && /^\d+ · /.test(one.querySelector('.mg-outline-name')?.textContent ?? '')).map((one) => one.textContent));

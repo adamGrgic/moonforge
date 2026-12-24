@@ -45,8 +45,9 @@ import { putIn } from './engine/recipe.ts';
 import { Played, PLAYED_ITEMS, PLAYED_KEYS, playedCommands, playingNow } from './played.tsx';
 import { homed } from './homes.ts';
 import { classic, info, places as homes } from './info.ts';
-import { besideFor, blanksIn, closable, DONE, doneIn, heldIn, holderOf, isBlank, isPage, isPageTab, LEVEL, levelOf, nextBlank, openOnPage, PAGE, PAGE_PANELS, pageDock, pagesOf, readingAt, sectionsOf } from './page.ts';
+import { besideFor, blanksIn, closable, heldIn, holderOf, isBlank, isPage, isPageTab, LEVEL, levelOf, nextBlank, openOnPage, PAGE, PAGE_PANELS, pageDock, pagesOf, readingAt, sectionsOf } from './page.ts';
 import type { Held } from './page.ts';
+import { DONE, doneIn, markDone } from './progress.ts';
 import { Context, PageFocus } from './pageview.tsx';
 import { piecesOf } from './notebook.ts';
 import { HOW, lessonOf } from './lessons.ts';
@@ -414,9 +415,8 @@ const app: Template = {
     bench.listen(() => {
       // A lesson of several steps is done once each of them is right.
       const lesson = bench.answer?.right && bench.lessonRight ? sectionsNow().lesson : null;
-      const done = doneIn(kept.read(DONE));
-      if (!lesson || done.has(lesson)) return;
-      kept.write(DONE, JSON.stringify([...done, lesson]));
+      if (!lesson || doneIn(kept.read(DONE)).has(lesson)) return;
+      markDone(kept, lesson);
       tellIndex();
     });
     const toSection = (at: number) => {

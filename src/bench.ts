@@ -14,7 +14,8 @@ import { Playhead, whichever } from './playhead.ts';
 import type { Folder } from './notebook.ts';
 import { piecesOf } from './notebook.ts';
 import type { Judged } from './steps.ts';
-import { allRight, judgedOf, RIGHT, rightIn } from './steps.ts';
+import { allRight, judgedOf } from './steps.ts';
+import { markRight, RIGHT, rightIn } from './progress.ts';
 import type { Run } from './runs.ts';
 import type { Came } from './program.ts';
 import { joined } from './program.ts';
@@ -437,8 +438,7 @@ export class Bench {
     const { code } = this;
     if (!code || !answer) return;
     this.answers.set(code.id, answer);
-    const right = rightIn(this.kept.read(RIGHT));
-    if (answer.right && !right.has(code.id)) this.kept.write(RIGHT, JSON.stringify([...right, code.id]));
+    if (answer.right) markRight(this.kept, code.id);
   }
 
   /** The steps of the lesson that is open, each a cell with a file of its own that a Check my answer judges, in their order. */
