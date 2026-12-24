@@ -709,7 +709,7 @@ const app: Template = {
         ...drivesOn({
           bench,
           check: () => check(),
-          run: () => app.run('program.run'),
+          run: () => runCell(),
           sliders: [{ name: 'size', least: 0, most: 1 }, { name: 'glow', least: 0, most: 1 }, { name: 'time goes on', flag: true }],
           slid: sliders.state,
           simulation: playingNow,
@@ -1156,6 +1156,13 @@ const app: Template = {
       reveal(first.id);
       if (first.kind === 'lesson' || inside.some((each) => each.kind === 'lesson')) app.openView(paged() ? 'notebook' : 'lesson');
     };
+    /** Runs the cell in focus on the page; beside the panels, the program, or the run to its end. False where nothing runs. */
+    function runCell(): boolean {
+      if (paged() && focus.run()) return true;
+      if (bench.source) return (app.run('program.run'), true);
+      if (bench.code?.kind === 'assembly' && bench.run.timeline) return (bench.run.timeline.seek(bench.steps, true), true);
+      return false;
+    }
     /** Opens something of the project; `apart`, by itself also where a notebook is in front. */
     function reveal(id: string, apart = false): void {
       bench.open(id);
@@ -1227,12 +1234,7 @@ const app: Template = {
     app.commands.add({ id: 'lab.back', name: 'Lesson before', run: () => go(-1) });
     app.commands.add({ id: 'lab.check', name: 'Check my answer', run: () => void check().catch((error: Error) => app.toasts.add(error.message, { kind: 'error' })) });
     // A cell run and shown, with no score: the piece in focus on the page; beside the panels, the program, or the run to its end.
-    app.commands.add({ id: 'cell.run', name: 'Run this cell', run: () => {
-      if (paged() && focus.run()) return;
-      if (bench.source) return app.run('program.run');
-      if (bench.code?.kind === 'assembly') return bench.run.timeline!.seek(bench.steps, true);
-      say('There is nothing here to run.');
-    } });
+    app.commands.add({ id: 'cell.run', name: 'Run this cell', run: () => void (runCell() || say('There is nothing here to run.')) });
     bench.programs.stands = stands;
     bench.programs.here = { wgsl: (code) => compute(code, card) };
     let able: Promise<string[]> | null = null;

@@ -228,7 +228,7 @@ Each is said by `mw emit` of the app's act topic, as the agent is told: `act=NAM
 | `tidy` | `only=KEY` | Puts Tidy names before them: each rename that would put their names into the convention, for them to choose or leave; with only=KEY (several apart by commas) those alone. |
 | `play` | `on=true` | Plays the run of the code being worked on (the assembly, the recipe or the program's steps), or pauses it with on=false, as Play or pause does. |
 | `speed` | `to=faster` | Makes the run of the code being worked on faster or slower (to=faster, to=slower, or one of its speeds by its number). |
-| `run` |  | Runs the program that is open on their computer, as Run the program does. The first run asks them first. screen.md says what came of it once it ends. |
+| `run` |  | Runs the cell in focus, as Run under it and Ctrl+Enter do: a program on their computer (its first run asks them first), a shader drawn again, a recipe cooked, assembly to its end. screen.md says what came of it. |
 | `check` |  | Checks the answer of the lesson that is open, as Check my answer does. screen.md says what it found once it is done. |
 | `slide` | `name=glow value=0.8` | Moves a slider of the shader's Sliders: . |
 | `sim` | `do=play` | Plays the simulation that is open as its bar does: do=play, pause, step, back (one step back), again (start again), faster, slower, page (all of the room, or as its page was made) or controls (shows or hides them). set=NAME value=… sets what it names, and press=NAME presses what it can be pressed for; screen.md lists both. One written to the contract also takes seed=N (begun again with that seed) and at=N (goes to step N). |
