@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 320" width="420" height="320" font-family="sans-serif" font-size="13" color="#8b96b9">
+<title>Four letters as UTF-8: the first byte says how many follow, and every byte after it is from 128 to 191</title>
+<text x="20" y="24" fill="currentColor" font-weight="bold">Letter</text><text x="80" y="24" fill="currentColor" font-weight="bold">Its bytes</text>
+<text x="34" y="70" fill="currentColor" font-size="24" text-anchor="middle">a</text>
+<rect x="80" y="44" width="56" height="36" fill="#46a8c8" fill-opacity="0.45" stroke="#46a8c8"/>
+<text x="108" y="67" fill="currentColor" text-anchor="middle">97</text>
+<text x="80" y="96" fill="currentColor" font-size="11">one byte, below 128</text>
+<text x="34" y="136" fill="currentColor" font-size="24" text-anchor="middle">é</text>
+<rect x="80" y="110" width="56" height="36" fill="#e08a3c" fill-opacity="0.45" stroke="#e08a3c"/>
+<text x="108" y="133" fill="currentColor" text-anchor="middle">195</text>
+<rect x="142" y="110" width="56" height="36" fill="currentColor" fill-opacity="0.12" stroke="currentColor"/>
+<text x="170" y="133" fill="currentColor" text-anchor="middle">169</text>
+<text x="80" y="162" fill="currentColor" font-size="11">two: the first from 192</text>
+<text x="34" y="202" fill="currentColor" font-size="24" text-anchor="middle">€</text>
+<rect x="80" y="176" width="56" height="36" fill="#8a74d8" fill-opacity="0.45" stroke="#8a74d8"/>
+<text x="108" y="199" fill="currentColor" text-anchor="middle">226</text>
+<rect x="142" y="176" width="56" height="36" fill="currentColor" fill-opacity="0.12" stroke="currentColor"/>
+<text x="170" y="199" fill="currentColor" text-anchor="middle">130</text>
+<rect x="204" y="176" width="56" height="36" fill="currentColor" fill-opacity="0.12" stroke="currentColor"/>
+<text x="232" y="199" fill="currentColor" text-anchor="middle">172</text>
+<text x="80" y="228" fill="currentColor" font-size="11">three: the first from 224</text>
+<text x="34" y="268" fill="currentColor" font-size="24" text-anchor="middle">🙂</text>
+<rect x="80" y="242" width="56" height="36" fill="#3fae72" fill-opacity="0.45" stroke="#3fae72"/>
+<text x="108" y="265" fill="currentColor" text-anchor="middle">240</text>
+<rect x="142" y="242" width="56" height="36" fill="currentColor" fill-opacity="0.12" stroke="currentColor"/>
+<text x="170" y="265" fill="currentColor" text-anchor="middle">159</text>
+<rect x="204" y="242" width="56" height="36" fill="currentColor" fill-opacity="0.12" stroke="currentColor"/>
+<text x="232" y="265" fill="currentColor" text-anchor="middle">153</text>
+<rect x="266" y="242" width="56" height="36" fill="currentColor" fill-opacity="0.12" stroke="currentColor"/>
+<text x="294" y="265" fill="currentColor" text-anchor="middle">130</text>
+<text x="80" y="294" fill="currentColor" font-size="11">four: the first from 240</text>
+<text x="20" y="312" fill="currentColor">Coloured: a first byte. Grey: a byte that only goes on, from 128 to 191.</text>
+</svg>

@@ -10,6 +10,8 @@ It begins with **bytes**. A byte is a whole number from 0 to 255, and a computer
 
 A plain letter takes one byte: `a` is 97, and a space is 32. There are far more letters than 256, so the others take two bytes or more.
 
+![Four letters as UTF-8: a is one byte, é two, € three and the smiling face four; the first byte of each says how many, and each byte after it is from 128 to 191](figures/utf8.svg)
+
 The text below is 17 letters, spaces and signs. How many bytes will it be? Decide, then run.
 
 **In practice.** UTF-8 is the most widely used text encoding on the web. Many tokenizers start from its bytes, so that any text at all, in any script, can be turned into numbers.
@@ -282,6 +284,18 @@ function countPairs(row) {
 ## What the space rule keeps out
 The rule that leaves out a pair with a space is a choice. What would the commonest pairs be without it?
 
+With the rule, as the step before counted them, the commonest pairs of the text are:
+
+| Pair | Times |
+|---|---:|
+| at | 9 |
+| th | 7 |
+| he | 7 |
+| ca | 3 |
+| t. | 3 |
+| sa | 2 |
+| on | 2 |
+
 Count them all, spaces too. Before you run it, read the text again, and say in `SPANNING` how many of the seven commonest pairs will hold a space.
 
 > **Then.** Write `countAll(row)`, which counts every pair, and say in `SPANNING` how many of the seven commonest hold a space.
@@ -346,6 +360,71 @@ The commonest pair is `at`: it comes 9 times. Give it a number of its own.
 Bytes end at 255, so the first free number is 256. Wherever 97 is followed by 116, put 256 for the two. Nothing is lost while 256 is known to mean `at`. This is a **join**, which other texts call a **merge**.
 
 What the row holds are now **pieces**: most are single bytes still, and one stands for two. A model's pieces are called **tokens**.
+
+```sim
+// A join going along the row from the left: where the pair stands, the new piece goes out and both are stepped over.
+// Watch the finger: after a join it jumps two, so in a run of the same letter no letter is used twice.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [{ name: 'row', kind: 'choice', default: 'the cat sat on the mat.', options: ['the cat sat on the mat.', 'aaaaa'], says: 'The row to join along: "at" is joined in the first, "aa" in the second' }],
+        measures: [{ name: 'pieces out' }],
+      },
+      init(params) {
+        const row = Array.from(params.row);
+        const pair = params.row === 'aaaaa' ? ['a', 'a'] : ['a', 't'];
+        return { row, pair, at: 0, out: [], joined: false };
+      },
+      step(state) {
+        if (state.at >= state.row.length) return state;
+        const found = state.row[state.at] === state.pair[0] && state.row[state.at + 1] === state.pair[1];
+        return { ...state, at: state.at + (found ? 2 : 1), out: [...state.out, found ? state.pair.join('') : state.row[state.at]], joined: found };
+      },
+      measures: (state) => ({ 'pieces out': state.out.length }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const size = Math.min(26, (view.width - 40) / state.row.length);
+        c.font = '15px sans-serif';
+        c.fillStyle = view.look.dim;
+        c.fillText(`the row, and the pair "${state.pair.join('')}"`, 20, 30);
+        state.row.forEach((one, at) => {
+          const x = 20 + at * size;
+          c.fillStyle = at < state.at ? view.look.faint : view.look.inks[0];
+          c.globalAlpha = 0.5;
+          c.fillRect(x + 1, 44, size - 2, 30);
+          c.globalAlpha = 1;
+          c.fillStyle = view.look.ink;
+          c.fillText(one === ' ' ? '·' : one, x + size / 2 - 4, 65);
+        });
+        if (state.at < state.row.length) {
+          c.fillStyle = view.look.accent;
+          c.fillRect(20 + state.at * size, 80, size - 2, 4);
+        }
+        c.fillStyle = view.look.dim;
+        c.fillText('what has gone out', 20, 130);
+        let x = 20;
+        state.out.forEach((one, at) => {
+          const wide = one.length * size;
+          const newest = at === state.out.length - 1;
+          c.fillStyle = one.length > 1 ? view.look.accent : view.look.inks[0];
+          c.globalAlpha = newest ? 0.9 : 0.5;
+          c.fillRect(x + 1, 144, wide - 2, 30);
+          c.globalAlpha = 1;
+          c.fillStyle = view.look.ink;
+          c.fillText(one === ' ' ? '·' : one, x + wide / 2 - 4 * one.length, 165);
+          x += wide;
+        });
+        c.fillText(state.at >= state.row.length ? `Done: ${state.row.length} letters went in, ${state.out.length} pieces came out.` : state.joined ? 'The pair was here: one piece out, and two stepped over.' : 'No pair here: the letter goes out as it is.', 20, view.height - 20);
+      },
+      says: (state) => `${state.out.length} pieces out, at place ${state.at}.`,
+    },
+  },
+  { title: 'Joining along the row', steps: 30, rate: 3 },
+);
+```
 
 Go from left to right and use no piece twice: joining `7 7` in `7 7 7` gives the new piece and one 7 left.
 
@@ -590,6 +669,17 @@ No program to finish here. All of this part goes into one function, and you writ
 `oneRound(text)` does one round on a text. It takes the bytes, counts the pairs, finds the commonest, joins it into piece 256 all along the row, and gives back the new row.
 
 The rules are the ones you have met. A pair with a space in it is not counted. Of pairs that come equally often, the one that came first in the row is taken. No piece is used twice. Where there is no pair at all, the bytes come back as they are.
+
+```diagram
+across
+title: One round: a text becomes a row, shorter wherever its commonest pair stood
+t[The text]:::0 --> b(Its bytes):::1
+b --> c(Count the pairs, none with a space):::2
+c --> m(Take the commonest: of a tie, the first in the row):::3
+m --> j(Join it into 256 all along the row):::4
+b --> j
+j --> r[The new row]:::0
+```
 
 `ééé` is three letters. How many pieces will its row be after one round? Decide, then run.
 
