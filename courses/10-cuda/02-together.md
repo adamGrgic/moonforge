@@ -2,9 +2,78 @@ workspace: cuda | CUDA
 project: cu2 | 2 · Working together
 
 # When all count at once
+## Read, add, write back
 64 blocks each add 1 to the same number, a thousand times in every thread. Run it. A good part is missing.
 
 `count[0]++` is three steps: read, add, write back. Two threads read 5, both add one, both write 6. One is lost. This is a **race**, and it is the mistake you will fear most, since it may go well a hundred times.
+
+```sim
+// Threads adding 1 to one shared number. Each step, one thread does one of its three steps: read the number, add one to what it read,
+// or write that back. Where two read before either writes, one add is lost. With the atomic add on, read, add and write are one step.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'threads', kind: 'number', default: 4, range: [2, 8, 1], says: 'How many threads add at once' },
+          { name: 'atomic', kind: 'flag', default: false, says: 'Each add is one step nobody can come between' },
+        ],
+        measures: [{ name: 'counted' }, { name: 'lost' }],
+      },
+      init(params, seed) {
+        return { count: 0, adds: 0, random: seed, atomic: params.atomic, threads: Array.from({ length: params.threads }, () => ({ stage: 0, held: 0 })) };
+      },
+      step(state) {
+        const [pick, random] = drawn(state.random);
+        const at = Math.floor(pick * state.threads.length);
+        const threads = state.threads.map((one) => ({ ...one }));
+        const one = threads[at];
+        let { count, adds } = state;
+        if (state.atomic) {
+          count += 1;
+          adds += 1;
+        } else if (one.stage === 0) {
+          one.held = count;
+          one.stage = 1;
+        } else if (one.stage === 1) {
+          one.held += 1;
+          one.stage = 2;
+        } else {
+          count = one.held;
+          one.stage = 0;
+          adds += 1;
+        }
+        return { ...state, count, adds, random, threads };
+      },
+      measures: (state) => ({ counted: state.count, lost: state.adds - state.count }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const words = ['read', 'add', 'write'];
+        c.font = '13px sans-serif';
+        state.threads.forEach((one, at) => {
+          const y = 24 + at * 26;
+          c.fillStyle = view.look.dim;
+          c.fillText(`thread ${at}`, 12, y);
+          words.forEach((word, step) => {
+            c.fillStyle = !state.atomic && step === one.stage ? view.look.accent : view.look.faint;
+            c.fillRect(90 + step * 60, y - 12, 54, 16);
+            c.fillStyle = view.look.ink;
+            c.fillText(word, 96 + step * 60, y);
+          });
+          c.fillStyle = view.look.dim;
+          if (!state.atomic && one.stage > 0) c.fillText(`holds ${one.held}`, 280, y);
+        });
+        c.fillStyle = view.look.ink;
+        c.fillText(`adds done: ${state.adds}   the number says: ${state.count}   lost: ${state.adds - state.count}`, 12, view.height - 14);
+      },
+      says: (state) => `${state.adds} adds done, the number says ${state.count}.`,
+    },
+  },
+  { title: 'A race on one number', steps: 120, rate: 8, charts: ['lost'] },
+);
+```
 
 `atomicAdd(&count[0], 1)` makes the three steps into one. Nobody can come between. It is slower, for then they queue.
 
@@ -63,12 +132,99 @@ int main() {
 }
 ```
 
+## Take a ticket
+`atomicAdd` also gives back what the number was **before** its add. So it can hand out places: each thread that calls it gets a number no other thread gets, as at a counter where you take a ticket.
+
+**In practice.** This is how a kernel fills a list whose length nobody knows in advance: each thread that has something to keep takes the next free place, and the last value is how long the list came out.
+
+> **Then.** 4096 threads each take a seat with a ticket, and write their own number there. Mend the one line that hands out tickets.
+
+```cuda start tickets.cu
+#include <cuda_runtime.h>
+#include <cstdio>
+#include <vector>
+
+__global__ void seat(int *next, int *seats) {
+  int ticket = next[0]++;            // the next free seat
+  seats[ticket] = blockIdx.x * blockDim.x + threadIdx.x;
+}
+
+int main() {
+  const int n = 64 * 64;
+  std::vector<int> seats(n, -1);
+  int *on_next, *on_seats;
+  cudaMalloc(&on_next, sizeof(int));
+  cudaMalloc(&on_seats, n * sizeof(int));
+  cudaMemset(on_next, 0, sizeof(int));
+  cudaMemcpy(on_seats, seats.data(), n * sizeof(int), cudaMemcpyHostToDevice);
+  seat<<<64, 64>>>(on_next, on_seats);
+  cudaMemcpy(seats.data(), on_seats, n * sizeof(int), cudaMemcpyDeviceToHost);
+  std::vector<int> times(n, 0);
+  int filled = 0, wrong = 0;
+  for (int one : seats) if (one >= 0) filled++, times[one]++;
+  for (int one : times) wrong += one != 1;
+  printf("%d seats filled, %d threads seated twice or not at all\n", filled, wrong);
+}
+```
+```expect
+4096 seats filled, 0 threads seated twice or not at all
+```
+```cuda tests
+// As above: where the threads of a block take turns, the race hides, so each ticket is looked at, and has to be one step.
+#ifdef __CUDACC__
+static struct Looked { ~Looked() { printf("@ok It was counted on a card.\n"); } } looked;
+#else
+static struct Looked {
+  ~Looked() { printf(here::adds ? "@ok Each ticket is handed out in one step.\n" : "@no Two threads could still take one ticket. Hand them out in one step.\n"); }
+} looked;
+#endif
+```
+```done
+The value `atomicAdd` gives back is as useful as the add itself. Keep it in mind for "Keep only some", later.
+```
+```cuda answer
+#include <cuda_runtime.h>
+#include <cstdio>
+#include <vector>
+
+__global__ void seat(int *next, int *seats) {
+  int ticket = atomicAdd(next, 1);
+  seats[ticket] = blockIdx.x * blockDim.x + threadIdx.x;
+}
+
+int main() {
+  const int n = 64 * 64;
+  std::vector<int> seats(n, -1);
+  int *on_next, *on_seats;
+  cudaMalloc(&on_next, sizeof(int));
+  cudaMalloc(&on_seats, n * sizeof(int));
+  cudaMemset(on_next, 0, sizeof(int));
+  cudaMemcpy(on_seats, seats.data(), n * sizeof(int), cudaMemcpyHostToDevice);
+  seat<<<64, 64>>>(on_next, on_seats);
+  cudaMemcpy(seats.data(), on_seats, n * sizeof(int), cudaMemcpyDeviceToHost);
+  std::vector<int> times(n, 0);
+  int filled = 0, wrong = 0;
+  for (int one : seats) if (one >= 0) filled++, times[one]++;
+  for (int one : times) wrong += one != 1;
+  printf("%d seats filled, %d threads seated twice or not at all\n", filled, wrong);
+}
+```
+
 # The room they share
+## A table in the room
 The threads of one block sit in one room. They have a small table there, the **shared memory**: some tens of kilobytes, and as fast as it gets.
 
 They can also wait for each other. At `__syncthreads()` nobody goes on until **all** of the block have come. This is a barrier.
 
 The usual way: load to the table, wait, then work with what the others put there.
+
+```diagram
+across
+title: The shape of nearly every kernel that shares: nobody reads the table until everybody has written it
+load[Each thread puts its number on the table]:::0 --> wait{__syncthreads: wait for all}:::5
+wait --> use[Each thread reads what another put there]:::2
+use --> out(Each writes its result):::3
+```
 
 Here each block is to turn its 64 numbers round. If a thread reads before its partner has written, it gets rubbish.
 
@@ -134,10 +290,95 @@ int main() {
 }
 ```
 
+## Turn a table over
+The table pays most where threads read in another order than they write. Turning a table over, so that rows become columns, is the plainest case: what a thread reads in a row it must write in a column.
+
+A block of 8 by 8 loads its tile of the table, row by row, and writes it out turned, again row by row, so that both the reads and the writes go along memory.
+
+**In practice.** The tile is often one column wider than it needs to be, `[8][9]`. Its use is speed on a real card: the threads' reads of one column fall on different banks of the shared memory, and do not queue.
+
+> **Further.** Write the barrier, and the one number each thread writes out. `out` at (tx, ty) gets the number that came in at the turned place of the tile.
+
+```cuda start transpose.cu
+#include <cuda_runtime.h>
+#include <cstdio>
+#include <vector>
+const int N = 64, T = 8;
+
+__global__ void turn_over(const int *in, int *out) {
+  __shared__ int tile[T][T + 1];
+  int x = blockIdx.x * T + threadIdx.x, y = blockIdx.y * T + threadIdx.y;
+  tile[threadIdx.y][threadIdx.x] = in[y * N + x];
+  // wait for the whole tile
+  int tx = blockIdx.y * T + threadIdx.x, ty = blockIdx.x * T + threadIdx.y;
+  out[ty * N + tx] = 0;                // which number of the tile goes here?
+}
+
+int main() {
+  std::vector<int> in(N * N), out(N * N);
+  for (int i = 0; i < N * N; i++) in[i] = i;
+  int *on_in, *on_out;
+  cudaMalloc(&on_in, N * N * sizeof(int));
+  cudaMalloc(&on_out, N * N * sizeof(int));
+  cudaMemcpy(on_in, in.data(), N * N * sizeof(int), cudaMemcpyHostToDevice);
+  turn_over<<<dim3(N / T, N / T), dim3(T, T)>>>(on_in, on_out);
+  cudaMemcpy(out.data(), on_out, N * N * sizeof(int), cudaMemcpyDeviceToHost);
+  int right = 0;
+  for (int y = 0; y < N; y++)
+    for (int x = 0; x < N; x++) right += out[x * N + y] == in[y * N + x];
+  printf("%d of %d are where they belong\n", right, N * N);
+}
+```
+```expect
+4096 of 4096 are where they belong
+```
+```done
+The block works on its tile as on a small table of its own, and the card's memory is only ever read and written in rows.
+```
+```cuda answer
+#include <cuda_runtime.h>
+#include <cstdio>
+#include <vector>
+const int N = 64, T = 8;
+
+__global__ void turn_over(const int *in, int *out) {
+  __shared__ int tile[T][T + 1];
+  int x = blockIdx.x * T + threadIdx.x, y = blockIdx.y * T + threadIdx.y;
+  tile[threadIdx.y][threadIdx.x] = in[y * N + x];
+  __syncthreads();
+  int tx = blockIdx.y * T + threadIdx.x, ty = blockIdx.x * T + threadIdx.y;
+  out[ty * N + tx] = tile[threadIdx.x][threadIdx.y];
+}
+
+int main() {
+  std::vector<int> in(N * N), out(N * N);
+  for (int i = 0; i < N * N; i++) in[i] = i;
+  int *on_in, *on_out;
+  cudaMalloc(&on_in, N * N * sizeof(int));
+  cudaMalloc(&on_out, N * N * sizeof(int));
+  cudaMemcpy(on_in, in.data(), N * N * sizeof(int), cudaMemcpyHostToDevice);
+  turn_over<<<dim3(N / T, N / T), dim3(T, T)>>>(on_in, on_out);
+  cudaMemcpy(out.data(), on_out, N * N * sizeof(int), cudaMemcpyDeviceToHost);
+  int right = 0;
+  for (int y = 0; y < N; y++)
+    for (int x = 0; x < N; x++) right += out[x * N + y] == in[y * N + x];
+  printf("%d of %d are where they belong\n", right, N * N);
+}
+```
+
 # Add up a list
+## A cup tournament
 A sum looks like work for one: take the next, add it, go on. But in a sum the order does not matter, so let 256 threads work like a cup tournament.
 
 Put your number on the table. In each round, the left half adds the partner from the right half: 128 sums, then 64, then 32. After 8 rounds one number is left. Then one `atomicAdd` per block, and not one per number.
+
+```diagram
+down
+title: Eight numbers summed in three rounds: in each, the left half adds its partner from the right half
+r0[Round 1: 0+4, 1+5, 2+6, 3+7]:::0 --> r1[Round 2: 0+2, 1+3]:::1
+r1 --> r2[Round 3: 0+1]:::2
+r2 --> sum(Place 0 holds the sum):::3
+```
 
 There must be a barrier in **every round**: a partner's sum has to be done before it is taken.
 
@@ -211,12 +452,85 @@ int main() {
 }
 ```
 
+## The largest, the same way
+A reduction needs only that the order does not matter. `max` is such a sum: the largest of eight is the largest of the largest of each half.
+
+> **Then.** Put `a[12345] = 1000` before the copy, so that one number stands out. Add a second kernel, `largest`, of the same shape, with `max` in place of `+` and `atomicMax` at the end. Print `the largest is N` after the sum.
+
+```cuda start largest.cu on
+```
+```expect
+the sum is 4950955
+the largest is 1000
+```
+```done
+The same tournament with another sign. A place past the end is given `a[0]`, not 0: for a largest, 0 could be wrong if every number were below it.
+```
+```cuda answer
+#include <cuda_runtime.h>
+#include <cstdio>
+#include <vector>
+
+__global__ void sum(const int *a, int n, int *total) {
+  __shared__ int table[256];
+  int i = blockIdx.x * 256 + threadIdx.x;
+  table[threadIdx.x] = i < n ? a[i] : 0;
+  __syncthreads();
+  for (int half = 128; half > 0; half /= 2) {
+    if ((int)threadIdx.x < half) table[threadIdx.x] += table[threadIdx.x + half];
+    __syncthreads();
+  }
+  if (threadIdx.x == 0) atomicAdd(total, table[0]);
+}
+
+__global__ void largest(const int *a, int n, int *most) {
+  __shared__ int table[256];
+  int i = blockIdx.x * 256 + threadIdx.x;
+  table[threadIdx.x] = i < n ? a[i] : a[0];
+  __syncthreads();
+  for (int half = 128; half > 0; half /= 2) {
+    if ((int)threadIdx.x < half) table[threadIdx.x] = max(table[threadIdx.x], table[threadIdx.x + half]);
+    __syncthreads();
+  }
+  if (threadIdx.x == 0) atomicMax(most, table[0]);
+}
+
+int main() {
+  const int n = 100000;
+  std::vector<int> a(n);
+  for (int i = 0; i < n; i++) a[i] = i % 100;
+  a[12345] = 1000;
+  int *on_card, *on_total, *on_most, total = 0, most = 0;
+  cudaMalloc(&on_card, n * sizeof(int));
+  cudaMalloc(&on_total, sizeof(int));
+  cudaMemset(on_total, 0, sizeof(int));
+  cudaMalloc(&on_most, sizeof(int));
+  cudaMemset(on_most, 0, sizeof(int));
+  cudaMemcpy(on_card, a.data(), n * sizeof(int), cudaMemcpyHostToDevice);
+  sum<<<(n + 255) / 256, 256>>>(on_card, n, on_total);
+  largest<<<(n + 255) / 256, 256>>>(on_card, n, on_most);
+  cudaMemcpy(&total, on_total, sizeof(int), cudaMemcpyDeviceToHost);
+  cudaMemcpy(&most, on_most, sizeof(int), cudaMemcpyDeviceToHost);
+  printf("the sum is %d\n", total);
+  printf("the largest is %d\n", most);
+}
+```
+
 # Thirty-two in step
+## Hand it on
 Inside a block, threads march in groups of 32, a **warp**. They do the same instruction at the same moment. So they can hand each other numbers directly, with no table at all.
 
 `__shfl_down_sync(all, value, d)` gives me the value of the thread `d` places on. `all` is `0xffffffff`: every one takes part.
 
 With d = 16, 8, 4, 2, 1 the first thread ends up with the sum of all 32. No shared memory, no barrier.
+
+| d | Threads still adding something new |
+|---:|---:|
+| 16 | 16 |
+| 8 | 8 |
+| 4 | 4 |
+| 2 | 2 |
+| 1 | 1 |
 
 > **Try it.** Write the loop.
 
@@ -277,7 +591,84 @@ int main() {
 }
 ```
 
+## A whole block
+A block of 256 is 8 warps. Each warp sums its own 32 with shuffles. Its first thread puts the warp's sum on a table of 8, and after one barrier the eight are summed with shuffles again.
+
+That is one barrier for 256 numbers, where the cup tournament took eight.
+
+**In practice.** This is the reduction fast libraries use. Here every warp does the second round too, though only thread 0's result is kept: it keeps all threads of the block taking the same path.
+
+> **Further.** Write the three parts in `block_sum`. Use `threadIdx.x % 32` for the place in the warp, and `threadIdx.x / 32` for which warp it is.
+
+```cuda start blocksum.cu
+#include <cuda_runtime.h>
+#include <cstdio>
+#include <vector>
+
+__global__ void block_sum(const int *a, int n, int *total) {
+  __shared__ int warps[8];
+  int i = blockIdx.x * 256 + threadIdx.x;
+  int value = i < n ? a[i] : 0;
+  // 1. each warp sums its 32 with shuffles
+  // 2. the first thread of each warp puts that on the table; then all wait
+  // 3. each warp sums the table's 8 with shuffles; thread 0 adds it to total
+}
+
+int main() {
+  const int n = 100000;
+  std::vector<int> a(n);
+  for (int i = 0; i < n; i++) a[i] = i % 100;
+  int *on_card, *on_total, total = 0;
+  cudaMalloc(&on_card, n * sizeof(int));
+  cudaMalloc(&on_total, sizeof(int));
+  cudaMemset(on_total, 0, sizeof(int));
+  cudaMemcpy(on_card, a.data(), n * sizeof(int), cudaMemcpyHostToDevice);
+  block_sum<<<(n + 255) / 256, 256>>>(on_card, n, on_total);
+  cudaMemcpy(&total, on_total, sizeof(int), cudaMemcpyDeviceToHost);
+  printf("the sum is %d, with one barrier in each block\n", total);
+}
+```
+```expect
+the sum is 4950000, with one barrier in each block
+```
+```done
+Shuffles inside the warp, one table between warps, one atomic add between blocks: three levels, each with the tool that suits it.
+```
+```cuda answer
+#include <cuda_runtime.h>
+#include <cstdio>
+#include <vector>
+
+__global__ void block_sum(const int *a, int n, int *total) {
+  __shared__ int warps[8];
+  int i = blockIdx.x * 256 + threadIdx.x;
+  int value = i < n ? a[i] : 0;
+  for (int d = 16; d > 0; d /= 2) value += __shfl_down_sync(0xffffffff, value, d);
+  if (threadIdx.x % 32 == 0) warps[threadIdx.x / 32] = value;
+  __syncthreads();
+  int lane = threadIdx.x % 32;
+  value = lane < 8 ? warps[lane] : 0;
+  for (int d = 16; d > 0; d /= 2) value += __shfl_down_sync(0xffffffff, value, d);
+  if (threadIdx.x == 0) atomicAdd(total, value);
+}
+
+int main() {
+  const int n = 100000;
+  std::vector<int> a(n);
+  for (int i = 0; i < n; i++) a[i] = i % 100;
+  int *on_card, *on_total, total = 0;
+  cudaMalloc(&on_card, n * sizeof(int));
+  cudaMalloc(&on_total, sizeof(int));
+  cudaMemset(on_total, 0, sizeof(int));
+  cudaMemcpy(on_card, a.data(), n * sizeof(int), cudaMemcpyHostToDevice);
+  block_sum<<<(n + 255) / 256, 256>>>(on_card, n, on_total);
+  cudaMemcpy(&total, on_total, sizeof(int), cudaMemcpyDeviceToHost);
+  printf("the sum is %d, with one barrier in each block\n", total);
+}
+```
+
 # How many of each?
+## Count it near
 A **histogram**: how often is each value there? Each thread adds 1 to the box of its number. Two may have the same, so it takes `atomicAdd`.
 
 If all go straight to the card's main memory, they queue there. Better: each block counts on **its own table** first, where atomics are quick, and hands over 16 sums at the end.
@@ -364,7 +755,52 @@ int main() {
 }
 ```
 
+## What the table saved
+Every atomic add on the card's memory queues behind the others for the same box. On the table they queue too, but only inside one block, and there it is quick.
+
+**In practice.** Counting on a private copy and adding the copies up at the end is the usual way wherever many threads write few places: histograms, word counts, the votes of a model's experts.
+
+> **Then.** No card is needed for this one. Count the atomic adds on the card's memory each way, for 200,000 numbers, 32 blocks and 16 boxes.
+
+```cuda start fewer.cu
+#include <cstdio>
+
+const long NUMBERS = 200000, BLOCKS = 32, BOXES = 16;
+
+long straight() { return 0; }      // atomic adds on the card's memory, with no table
+long with_tables() { return 0; }   // the same, when each block counts on its own table first
+
+int main() {
+  printf("straight to memory: %ld adds\n", straight());
+  printf("with a table in each block: %ld adds\n", with_tables());
+  if (with_tables()) printf("%ld times fewer\n", straight() / with_tables());
+}
+```
+```expect
+straight to memory: 200000 adds
+with a table in each block: 512 adds
+390 times fewer
+```
+```done
+Nearly four hundred times fewer adds to queue for. On a card the count straight to memory is often slower than the processor's.
+```
+```cuda answer
+#include <cstdio>
+
+const long NUMBERS = 200000, BLOCKS = 32, BOXES = 16;
+
+long straight() { return NUMBERS; }
+long with_tables() { return BLOCKS * BOXES; }
+
+int main() {
+  printf("straight to memory: %ld adds\n", straight());
+  printf("with a table in each block: %ld adds\n", with_tables());
+  if (with_tables()) printf("%ld times fewer\n", straight() / with_tables());
+}
+```
+
 # Two sheets of paper
+## Read one, write the other
 A metal plate, hot at the top. Each place takes on the mean of its four neighbours, over and over, and the heat spreads.
 
 If all read and write the same sheet, some see new values and some old ones. So use **two**: read from one, write to the other, then swap the pointers. Nothing is copied.
@@ -441,6 +877,66 @@ int main() {
     std::swap(a, b);
   }
   cudaMemcpy(plate.data(), a, N * N * sizeof(float), cudaMemcpyDeviceToHost);
+  printf("in the middle: %.0f\n", plate[N / 2 * N + N / 2]);
+}
+```
+
+## When has it settled?
+600 steps was a guess. A real program goes on until the plate stops changing: until no place moves by more than a little between one look and the next.
+
+Copying back every step would cost more than the work, so look every 10.
+
+**In practice.** Solvers for heat, flow and stress stop the same way, when the change falls below a tolerance. Often the check itself is a reduction on the card, so that only one number comes back.
+
+> **Then.** In place of the 600, go on in rounds of 10 steps. After each round copy the plate back and find the largest change of any place since the last round. Stop once that is under 0.01, and print `settled after N steps` before the middle.
+
+```cuda start settle.cu on
+```
+```expect
+settled after 640 steps
+or settled after 630 steps
+or settled after 650 steps
+in the middle: 23
+```
+```done
+It needed 640 steps, and the guess of 600 was a little short. The largest change is a maximum: a reduction again.
+```
+```cuda answer
+#include <cuda_runtime.h>
+#include <cstdio>
+#include <cmath>
+#include <utility>
+#include <vector>
+const int N = 24;
+
+__global__ void spread(const float *from, float *to) {
+  int x = blockIdx.x * 8 + threadIdx.x, y = blockIdx.y * 8 + threadIdx.y;
+  int i = y * N + x;
+  if (x == 0 || y == 0 || x == N - 1 || y == N - 1) { to[i] = from[i]; return; }
+  to[i] = (from[i - 1] + from[i + 1] + from[i - N] + from[i + N]) / 4;
+}
+
+int main() {
+  std::vector<float> plate(N * N, 0);
+  for (int x = 0; x < N; x++) plate[x] = 100;
+  float *a, *b;
+  cudaMalloc(&a, N * N * sizeof(float));
+  cudaMalloc(&b, N * N * sizeof(float));
+  cudaMemcpy(a, plate.data(), N * N * sizeof(float), cudaMemcpyHostToDevice);
+  std::vector<float> before = plate;
+  int step = 0;
+  for (bool still = false; !still;) {
+    for (int one = 0; one < 10; one++, step++) {
+      spread<<<dim3(N / 8, N / 8), dim3(8, 8)>>>(a, b);
+      std::swap(a, b);
+    }
+    cudaMemcpy(plate.data(), a, N * N * sizeof(float), cudaMemcpyDeviceToHost);
+    float most = 0;
+    for (int i = 0; i < N * N; i++) most = fmaxf(most, fabsf(plate[i] - before[i]));
+    still = most < 0.01f;
+    for (int i = 0; i < N * N; i++) before[i] = plate[i];
+  }
+  printf("settled after %d steps\n", step);
   printf("in the middle: %.0f\n", plate[N / 2 * N + N / 2]);
 }
 ```
