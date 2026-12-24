@@ -55,7 +55,7 @@ function recipeOf({ kitchen, codeOf }: Bench, id: string): string {
 }
 
 /** The screen in Markdown: the project, the lesson, the code with the line that runs next, and every number beside it. */
-export function screenOf(bench: Bench, { open, chosen, sliders, where, projects = '', also = '' }: { open: readonly string[]; chosen: string; sliders: string; where: string; projects?: string; also?: string }): string {
+export function screenOf(bench: Bench, { open, chosen, where, projects = '', also = '' }: { open: readonly string[]; chosen: string; where: string; projects?: string; also?: string }): string {
   const { code, assembly, uses, now, before, program } = bench;
   const { lesson } = bench;
   const said = [`# What the person sees in Moonforge\n\n${where}\nThey work on ${code ? `**${code.name}** (\`${code.id}\`)` : 'nothing yet'}.\nOpen panels: ${open.join(', ') || 'none'}.\n\n${treeOf(bench)}`];
@@ -68,7 +68,7 @@ export function screenOf(bench: Bench, { open, chosen, sliders, where, projects 
   if (bench.answer) said.push(`The last Check my answer: ${bench.answer.right ? 'right' : 'not yet'}. It said: ${bench.answer.says}`);
   if (!code) return said.join('\n\n');
   if (code.kind === 'shader') {
-    said.push(`## Their shader (GLSL; a function \`colour\`, with \`time\`, \`size\` and \`glow\` at hand; \`picture(p)\` is the colour at p of what the recipe beside it made, and \`pixel\` how far one of its pixels is from the next)\n\n\`\`\`glsl\n${numbered(bench.codeOf(code.id), new Map())}\n\`\`\`\n${wrong(bench.shaderProblems)}\nSliders: ${sliders}.`);
+    said.push(`## Their shader (GLSL; a function \`colour\`, with \`time\` given, and anything else it draws with, such as a size, a line of its own; \`picture(p)\` is the colour at p of what the recipe beside it made, and \`pixel\` how far one of its pixels is from the next)\n\n\`\`\`glsl\n${numbered(bench.codeOf(code.id), new Map())}\n\`\`\`\n${wrong(bench.shaderProblems)}`);
     return said.join('\n\n');
   }
   if (code.kind === 'recipe') return [...said, recipeOf(bench, code.id)].join('\n\n');

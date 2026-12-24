@@ -17,7 +17,6 @@ import { type ComponentChildren, type ComponentType, render } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { mountBackdrop } from '../../moonglass/src/backdrop/index.ts';
 import { activate, dock, fold as foldGroup, group, groupOf, groups, move, open as openIn, views as shownIn, withStrip } from '../../moonglass/src/core/dock.ts';
-import { panel as controls } from '../../moonglass/src/core/immediate.ts';
 import { firstShownStop, focusLater } from '../../moonglass/src/core/keyboard.ts';
 import { isDesktop } from '../../moonglass/src/core/desktop.ts';
 import { keptStore } from '../../moonglass/src/core/kept.ts';
@@ -26,7 +25,7 @@ import { transportCommands } from '../../moonglass/src/core/transport.ts';
 import type { Template } from '../../moonglass/src/templates/kit.tsx';
 import { mountTemplate } from '../../moonglass/src/templates/kit.tsx';
 import { ViewBody } from '../../moonglass/src/preact/viewbody.tsx';
-import { askSure, askWords, focusOutlineSearch, Glyph, ImmediateView, motionNow, tooltip, useHeard, WorkspaceSwitcher } from '../../moonglass/src/preact/index.ts';
+import { askSure, askWords, focusOutlineSearch, Glyph, motionNow, tooltip, useHeard, WorkspaceSwitcher } from '../../moonglass/src/preact/index.ts';
 import { durationsOf } from '../../moonglass/src/core/presence.ts';
 import { GRAPHIC, openApart, seeing } from './apart.ts';
 import { Chat, Sees } from './ask/chat.tsx';
@@ -102,24 +101,12 @@ places.seen(places.part.id);
 const toolPacks = arrived.how === 'in' ? new ToolPacks(call, (asked) => askSure(asked)) : null;
 void toolPacks?.load().catch(() => {});
 
-const sliders = controls('Sliders', (ui) => {
-  ui.slider('size', 0, 1, { init: 0.4, step: 0.01 });
-  ui.slider('glow', 0, 1, { init: 0.6, step: 0.01 });
-  ui.toggle('time goes on', true);
-});
-// Where the sliders stand is one thing for every window.
-const SLID = 'moonforge.sliders';
-const slide = (said: string | null, all: boolean) => {
-  try {
-    for (const [label, value] of Object.entries(JSON.parse(said ?? '{}') as Record<string, unknown>)) if (all || typeof value === 'number') sliders.state.set(label, value);
-  } catch {
-    /* none kept yet */
-  }
-};
-slide(kept.read(SLID), SEE !== null);
-sliders.state.listen(() => kept.write(SLID, JSON.stringify({ size: slid('size', 0.4), glow: slid('glow', 0.6), 'time goes on': slid('time goes on', true) })));
-kept.listen?.((key, value) => {
-  if (key === SLID) slide(value, true);
+// A shader's time goes on, unless the person turned animations off. What else it draws with, such as how large a sun is, is a line of
+// its own code, changed by writing it.
+let timeGoes = true;
+const timeHeard = new Set<() => void>();
+const heardTime = (heard: () => void) => (timeHeard.add(heard), () => void timeHeard.delete(heard));
+kept.listen?.((key) => {
   // What another window or the command line (`./moonforge do`) changed: the workspaces, and the tree of a part that is not open, which
   // the Projects tree draws; the open part's is heard by the bench.
   const tree = /^moonforge\.(?:p\.([a-z0-9]+)\.)?tree$/.exec(key);
@@ -129,7 +116,6 @@ kept.listen?.((key, value) => {
 let sky = skyOf(kept.read('moonforge.sky'));
 /** Told once the backdrop is there: wears the sky chosen. */
 let wear = () => {};
-const slid = <T,>(label: string, usual: T): T => sliders.state.get(label, usual);
 /** The lesson as one page (page.ts), unless the person chose the panels as they were; and the piece in focus on it. */
 const paged = () => SEE === null && isPage(kept.read(PAGE));
 const focus = new PageFocus();
@@ -207,7 +193,7 @@ function Simulation({ app, bench }: { app: MoonGlass; bench: Bench }) {
   ) : <p class="mf-none">That page could not be opened.</p>;
 }
 
-/** The shader's picture, which is drawn only where it is in sight, and its sliders with it on the whole screen. */
+/** The shader's picture, which is drawn only where it is in sight. */
 function Drawn({ app, view }: { app: MoonGlass; view: Parameters<typeof ViewBody>[0]['view'] }) {
   const box = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState(true);
@@ -236,7 +222,7 @@ const app: Template = {
   parts(app, _options, { bind, say }) {
     // The window's tabs all one width, as a browser's (moonglass's own sizing; their look is in app.css), unless the person chose.
     if (!('tab-sizing' in app.tokens.set())) app.tokens.apply({ 'tab-sizing': 'even' });
-    const light = () => ({ size: slid('size', 0.4), glow: slid('glow', 0.6), moving: slid('time goes on', true) });
+    const light = () => ({ moving: timeGoes });
     const picture = new Picture(
       bench.shader ? bench.codeOf(bench.shader.id) : '',
       light,
@@ -245,7 +231,7 @@ const app: Template = {
         bench.tell();
       },
     );
-    sliders.state.listen(() => picture.again());
+    heardTime(() => picture.again());
     let waiting: ReturnType<typeof setTimeout> | undefined;
     const onCode = (code: string) => {
       if (!bench.shader) return;
@@ -320,7 +306,7 @@ const app: Template = {
               if (page && !page.contains(event.target as Node)) page.scrollBy({ top: event.deltaY, left: 0 });
             }}
           >
-            <Notebook app={app} bench={bench} sliders={sliders} light={light} onOpen={(id) => reveal(id, true)} focus={focus} onward={onward} packs={toolPacks} failed={(error) => app.toasts.add(error.message, { kind: 'error' })} />
+            <Notebook app={app} bench={bench} light={light} lightHeard={heardTime} onOpen={(id) => reveal(id, true)} focus={focus} onward={onward} packs={toolPacks} failed={(error) => app.toasts.add(error.message, { kind: 'error' })} />
           </div>
           <aside class="pg-side" aria-label="Beside the lesson">
             {(() => {
@@ -330,7 +316,7 @@ const app: Template = {
           </aside>
         </div>
       ) : (
-        <Notebook app={app} bench={bench} sliders={sliders} light={light} onOpen={(id) => reveal(id, true)} />
+        <Notebook app={app} bench={bench} light={light} lightHeard={heardTime} onOpen={(id) => reveal(id, true)} />
       );
     panel('notebook', () => (paged() && frontTab() !== 'notebook' ? null : lessonPage()));
     /** The page of the lesson in front: the tab in front's on the page, the notebook's beside the panels. */
@@ -453,10 +439,7 @@ const app: Template = {
           bench={bench}
           focus={focus}
           picture={() => (
-            <>
-              {/* No sliders on the page: what a shader is given stays as it comes, and is changed in its code. */}
-              <Drawn app={app} view={surface} />
-            </>
+            <Drawn app={app} view={surface} />
           )}
           canvas={() => <EnginePicture app={app} bench={bench} />}
           output={() => <Output app={app} bench={bench} packs={toolPacks} offer={false} />}
@@ -582,7 +565,6 @@ const app: Template = {
         requestAnimationFrame(() => (switching = false));
       });
     panel('time', () => <OverTime bench={bench} />);
-    app.views.add({ id: 'sliders', title: 'Sliders', home: home('sliders').home, body: { kind: 'immediate', panel: sliders } });
     const tier = () => (document.documentElement.dataset.tier as 'full' | 'reduced' | 'flat') ?? 'full';
     const noPicture = (why: string | null) => void (why && app.toasts.add(`The picture cannot be drawn here. ${why}`, { kind: 'error' }));
     const surface = { title: 'Picture', body: { kind: 'surface' as const, mount: picture.surface(app.frames, tier, noPicture) } };
@@ -647,7 +629,6 @@ const app: Template = {
         });
       },
     });
-    const slidersSaid = () => `size ${slid('size', 0.4)}, glow ${slid('glow', 0.6)}`;
     const openNow = () => info.panels.filter((one) => shownIn(app.dock.root).includes(one.id)).map((one) => one.title);
     /** The tree of a part: the one that is open as it is drawn, any other as it is kept. */
     const treeOf = (part: Part) => (part.id === places.part.id ? bench.tree : treeIn(kept, part));
@@ -655,7 +636,7 @@ const app: Template = {
       id: info.id,
       project: () => places.part.id,
       role: 'You are the guide in Moonforge, an app where somebody who is new to it learns assembly, GPUs, AI and maths by writing code, running it and watching what happens. You sit beside them and look at the same screen.',
-      screen: () => screenOf(bench, { open: openNow(), chosen, sliders: slidersSaid(), where: `Workspace ${places.workspace.name}, project ${places.project.name}, part ${places.part.name}.`, projects: projectsSaid(places, treeOf), also: simulationSaid(playingNow()) }) + `\n\n${changesFreely(kept) ? 'What you do here is done at once, and they can undo it.' : 'They asked for what changes their work to be put to them first: it waits for their press.'}`,
+      screen: () => screenOf(bench, { open: openNow(), chosen, where: `Workspace ${places.workspace.name}, project ${places.project.name}, part ${places.part.name}.`, projects: projectsSaid(places, treeOf), also: simulationSaid(playingNow()) }) + `\n\n${changesFreely(kept) ? 'What you do here is done at once, and they can undo it.' : 'They asked for what changes their work to be put to them first: it waits for their press.'}`,
       makes: HOW,
       asks: () => !changesFreely(kept),
       seen: () => !document.hidden && groupOf(app.dock.root, 'ask')?.active === 'ask',
@@ -665,7 +646,7 @@ const app: Template = {
         app.toasts.add(`${title ?? program} answered${words ? `: ${words.length > 90 ? `${words.slice(0, 89)}…` : words}` : ''}`, { action: { label: 'Read it', run: () => app.openView('ask') } });
       },
       listen: (changed) => {
-        const all = [bench.listen(changed), sliders.state.listen(changed), app.listen(changed)];
+        const all = [bench.listen(changed), app.listen(changed)];
         return () => all.forEach((one) => one());
       },
       // What the person does by a command, the agent does by an act (src/level.ts holds the two level).
@@ -699,8 +680,6 @@ const app: Template = {
           bench,
           check: () => check(),
           run: () => app.run('program.run'),
-          sliders: [{ name: 'size', least: 0, most: 1 }, { name: 'glow', least: 0, most: 1 }, { name: 'time goes on', flag: true }],
-          slid: sliders.state,
           simulation: playingNow,
           open: (id) => app.openView(id),
         }),
@@ -1105,7 +1084,7 @@ const app: Template = {
     let pictured = bench.shader?.id;
     let reads: Parameters<Picture['reads']>[0] = null;
     /** Every widget that has something of a kind of file in it, and nothing where a project has none of that kind. */
-    const OF: Readonly<Record<Code, readonly string[]>> = { assembly: ['registers', 'time', 'assembly'], shader: ['sliders', 'picture', 'shader'], recipe: ['steps', 'tune', 'canvas', 'recipe'], program: ['output', 'program'] };
+    const OF: Readonly<Record<Code, readonly string[]>> = { assembly: ['registers', 'time', 'assembly'], shader: ['picture', 'shader'], recipe: ['steps', 'tune', 'canvas', 'recipe'], program: ['output', 'program'] };
     /** Whether a notebook is in front: then what is chosen in the project is seen in it, and not beside it. */
     const inNotebook = () => (paged() ? frontTab() !== null : groupOf(app.dock.root, 'notebook')?.active === 'notebook');
     const show = (one: Component | null, apart = false) => {
@@ -1456,8 +1435,8 @@ const app: Template = {
     for (const { id, name } of SKIES) app.commands.add({ id: `sky.${id}`, name, run: () => choose(id), checked: () => sky === id, paletteOnly: true });
     app.commands.add({ id: 'sky.next', name: 'Next background', run: () => choose(SKIES[(SKIES.findIndex((one) => one.id === sky) + 1) % SKIES.length]!.id) });
     bind({ 'alt+k': 'sky.next' });
-    // A picture that moves by itself stops with the animations; its own switch can set it going again.
-    const motion = keptMotion(app, kept, (moves) => sliders.state.set('time goes on', moves));
+    // A picture that moves by itself stops with the animations, and goes on with them.
+    const motion = keptMotion(app, kept, (moves) => ((timeGoes = moves), timeHeard.forEach((one) => one())));
     app.commands.add({ id: 'motion.turn', name: 'Turn animations on or off', run: () => {
       const off = document.documentElement.dataset.motion !== 'calm';
       motion(off ? 'off' : 'on');

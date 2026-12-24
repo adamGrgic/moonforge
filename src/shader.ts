@@ -11,7 +11,8 @@ const BEFORE = `#version 300 es
 precision highp float;
 in vec2 uv;
 out vec4 mfOut;
-layout(std140) uniform U { float time; float mfAspect; float size; float glow; };
+// Only time is given: what else a shader draws with, such as how large a sun is, is a line of its own code.
+layout(std140) uniform U { float time; float mfAspect; };
 uniform sampler2D input0;
 vec2 mfHalf() { return vec2(max(mfAspect, 1.0), 1.0 / min(mfAspect, 1.0)); }
 // The engine's picture lies whole in the middle, as large as there is room for.
@@ -38,7 +39,7 @@ void main() {
 }`;
 
 let made = 0;
-export const shaderOf = (code: string): Shader => shader({ name: `yours ${(made += 1)}`, inputs: 1, uniforms: 4, glsl: BEFORE + code + AFTER });
+export const shaderOf = (code: string): Shader => shader({ name: `yours ${(made += 1)}`, inputs: 1, uniforms: 2, glsl: BEFORE + code + AFTER });
 
 /** What the compiler said, as mistakes on the learner's own lines. */
 export function mistakes(said: string, code: string): CodeProblem[] {
@@ -68,9 +69,7 @@ function plain(words: string, after: boolean): string {
 
 /** What the picture is drawn with, besides the code. */
 export interface Light {
-  size: number;
-  glow: number;
-  /** Whether time goes on. */
+  /** Whether time goes on: it does, unless the person turned animations off. */
   moving: boolean;
 }
 
@@ -135,7 +134,7 @@ export class Picture {
     const size = 64;
     const target = device.target(size, size);
     try {
-      device.pass(good, { into: target, inputs: [this.texture!], uniforms: [0, 1, 0.4, 0] });
+      device.pass(good, { into: target, inputs: [this.texture!], uniforms: [0, 1] });
       const { data } = await device.read(target);
       return { size, bright: Float32Array.from({ length: size * size }, (_, at) => (data[at * 4]! + data[at * 4 + 1]! + data[at * 4 + 2]!) / 765), rgb: Float32Array.from({ length: size * size * 3 }, (_, at) => data[Math.floor(at / 3) * 4 + (at % 3)]! / 255) };
     } finally {
@@ -164,9 +163,8 @@ export class Picture {
           return {
             draw: (width, height, _tier, dt) => {
               if (!this.good) return;
-              const { size, glow, moving } = this.light();
-              if (moving) this.time += dt;
-              device.pass(this.good, { into: 'screen', inputs: [this.texture!], uniforms: [this.time, width / height, size, glow] });
+              if (this.light().moving) this.time += dt;
+              device.pass(this.good, { into: 'screen', inputs: [this.texture!], uniforms: [this.time, width / height] });
             },
           };
         },

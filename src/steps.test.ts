@@ -82,7 +82,9 @@ test('the same walk elsewhere: the largest of the list, and not its sum, its las
   assert.equal(ran(largest, kept.replace('4, 9, 2, 7', '12, 9, 2, 7')).right, true);
 });
 
-/** A picture as a check is given it, drawn by a colour for each place as a shader draws it: time 0, size 0.4 and no glow. */
+/** A picture as a check is given it, drawn by a colour for each place as a shader draws it, at time 0. How large and how bright it is
+ *  are the shader's own lines: a size of 0.4 and a glow of 0.6, as each declares them. */
+const [SIZE, GLOW] = [0.4, 0.6];
 type Vec = [number, number, number];
 const drawn = (colour: (x: number, y: number) => Vec): Dots => {
   const size = 64;
@@ -99,7 +101,12 @@ const drawn = (colour: (x: number, y: number) => Vec): Dots => {
 test('extend it: a second sun, smaller and on the left, beside the first; one sun, or two alike, is not it', () => {
   const two = stepOf<ShaderLab & { check: NonNullable<ShaderLab['check']> }>(dots, 2);
   const [sun, sky]: [Vec, Vec] = [[1, 0.75, 0.3], [0.04, 0.07, 0.16]];
-  const suns = (second: [number, number, number] | null) => drawn((x, y) => (Math.hypot(x - 0.5, y) < 0.4 || (second && Math.hypot(x - second[0], y - second[1]) < second[2]) ? sun : sky));
+  const suns = (second: [number, number, number] | null) =>
+    drawn((x, y) => {
+      const far = Math.hypot(x - 0.5, y);
+      if (far < SIZE || (second && Math.hypot(x - second[0], y - second[1]) < second[2])) return sun;
+      return sky.map((one, k) => one + (sun[k]! * GLOW * 0.1) / far) as Vec;
+    });
   assert.match(two.check(suns(null)).says, /There is one sun/);
   assert.match(two.check(suns([-0.5, 0.3, 0.4])).says, /as large as the first/);
   assert.match(two.check(suns([0.3, -0.6, 0.2])).says, /should be at \(−0.5, 0.3\)/);
@@ -110,9 +117,14 @@ test('break it, then mend it: the sea gives the moon back once it asks the place
   const mirror = stepOf<ShaderLab & { check: NonNullable<ShaderLab['check']> }>(moon, 2);
   assert.match(mirror.start, /horizon - deep \+ lean/, 'the mistake is planted where the mirror is');
   // The moon's night as its shader draws it, the mirror's line either way.
-  const night = (mended: boolean) =>
+  const night = (mended: boolean, bite: [number, number] | null = null) =>
     drawn((x, y) => {
-      const sky = (px: number, py: number): Vec => (Math.hypot(px, py - 0.3) < 0.22 ? [1, 0.93, 0.78] : [0.03 * (1.4 - py), 0.05 * (1.4 - py), 0.15 * (1.4 - py)]);
+      const [light, edge] = [[1, 0.93, 0.78], 0.1 + SIZE * 0.3];
+      const sky = (px: number, py: number): Vec => {
+        const far = Math.hypot(px, py - 0.3);
+        if (far < edge && (!bite || Math.hypot(px - bite[0], py - 0.3 - bite[1]) > edge)) return light as Vec;
+        return [0.03, 0.05, 0.15].map((one, k) => one * (1.4 - py) + (light[k]! * GLOW * 0.06) / Math.max(far, edge)) as Vec;
+      };
       const horizon = -0.15;
       if (y > horizon) return sky(x, y);
       const deep = horizon - y;
@@ -126,6 +138,21 @@ test('break it, then mend it: the sea gives the moon back once it asks the place
   assert.match(mirror.check(night(false)).says, /still dark/);
   assert.equal(mirror.check(night(true)).right, true);
   assert.equal(moon.check!(night(true)).right, false, 'the first step still wants its crescent');
+  assert.equal(moon.check!(night(true, [0.1, 0.05])).right, true, 'a crescent, at the size and glow the code declares');
+});
+
+test('the first steps are right at the size and glow their code declares: the sun moved right, and not left in the middle', () => {
+  const [sun, sky]: [Vec, Vec] = [[1, 0.75, 0.3], [0.04, 0.07, 0.16]];
+  const at = (cx: number) =>
+    drawn((x, y) => {
+      const far = Math.hypot(x - cx, y);
+      return far < SIZE ? sun : (sky.map((one, k) => one + (sun[k]! * GLOW * 0.1) / far) as Vec);
+    });
+  assert.match(dots.check!(at(0)).says, /still in the middle/);
+  assert.match(dots.check!(at(-0.5)).says, /went to the left/);
+  assert.equal(dots.check!(at(0.5)).right, true);
+  for (const one of [dots, stepOf<ShaderLab>(dots, 2), moon, stepOf<ShaderLab>(moon, 2)])
+    assert.match(one.start, /^const float size = 0\.4;.*\nconst float glow = 0\.6;/m, `${one.id} declares the numbers the copies draw with`);
 });
 
 test('a lesson of several steps is right once every step is, each answer stays under its own step, and that is kept', () => {

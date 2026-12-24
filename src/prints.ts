@@ -134,14 +134,13 @@ export class Prints {
     const { device } = this;
     if (!device || !(this.due || this.moving)) return;
     this.due = false;
-    const { size, glow, moving } = this.light();
-    if (moving) this.time += dt;
+    if (this.light().moving) this.time += dt;
     for (const { at, reads } of this.prints) {
       const one = this.good.get(at);
       if (!one) continue;
       let target = this.targets.get(at);
       if (!target) this.targets.set(at, (target = device.target(WIDE, TALL)));
-      device.pass(one, { into: target, inputs: [this.textureOf(reads)], uniforms: [this.time, WIDE / TALL, size, glow] });
+      device.pass(one, { into: target, inputs: [this.textureOf(reads)], uniforms: [this.time, WIDE / TALL] });
       const to = this.shown.get(at)?.getContext('2d');
       if (!to) continue;
       device.pass(COPY, { into: 'screen', inputs: [target] });

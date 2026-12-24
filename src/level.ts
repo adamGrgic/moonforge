@@ -122,7 +122,8 @@ export const MENUS: Readonly<Record<string, Readonly<Record<string, Level>>>> = 
 /** What a person may do beside the commands and menus, with nothing but the panel it is in, and the act for each. */
 export const BUTTONS: Readonly<Record<string, Level>> = {
   'Typing in a file or a lesson, or in a notebook’s piece': act('write'),
-  'A slider of Sliders': act('slide'),
+  // A shader has no sliders: how large or bright it draws is a line of its own code, which the agent changes by `write` as the person
+  // changes it by typing. Whether its time goes on follows Animations, in Settings.
   'A value of This step, for a recipe': act('tune'),
   'A control or a button a simulation names': act('sim', 'set=NAME value=…, press=NAME'),
   'The seed, a parameter, a step back and the timeline of a simulation written to the contract, in its own player': act('sim', 'seed=N, set=NAME value=…, do=back, at=N'),

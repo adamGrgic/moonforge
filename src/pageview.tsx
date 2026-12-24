@@ -126,7 +126,7 @@ export interface ContextProps {
   app: MoonGlass;
   bench: Bench;
   focus: PageFocus;
-  /** The picture of the shader, with its sliders; what a recipe makes; what a program printed. Each drawn by the panel that draws it. */
+  /** The picture of the shader; what a recipe makes; what a program printed. Each drawn by the panel that draws it. */
   picture: () => ComponentChildren;
   canvas: () => ComponentChildren;
   output: () => ComponentChildren;

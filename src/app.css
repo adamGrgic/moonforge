@@ -1048,7 +1048,7 @@ html[data-see~='graphic'] .mg-surface {
   border-radius: 0;
 }
 
-/* In a window of its own a picture is all there is; Alt+Enter still puts it on the whole screen, with its sliders. */
+/* In a window of its own a picture is all there is; Alt+Enter still puts it on the whole screen. */
 html[data-see~='picture'] .big-box:not(:fullscreen) .big-foot {
   display: none;
 }
@@ -1267,11 +1267,6 @@ html[data-see~='graphic'] :is(.tpl-dock, .mg-workbench, .mg-group, .mg-group > .
 
 .nb-picture[data-old] {
   opacity: 0.45;
-}
-
-.nb-slid {
-  max-width: 420px;
-  margin-top: 8px;
 }
 
 .mf-file {
@@ -2142,7 +2137,7 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
   gap: 10px;
   overflow: hidden;
 }
-.pg-body[data-shows='picture'] > :not(.pg-stale, .pg-sliders) {
+.pg-body[data-shows='picture'] > :not(.pg-stale) {
   flex: 1;
   min-height: 160px;
 }

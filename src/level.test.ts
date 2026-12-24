@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { MoonGlass } from '../../moonglass/src/core/app.ts';
 import { dock, group } from '../../moonglass/src/core/dock.ts';
-import { panel as controls } from '../../moonglass/src/core/immediate.ts';
 import { transportCommands } from '../../moonglass/src/core/transport.ts';
 import type { Kept } from '../../moonglass/src/core/kept.ts';
 import type { Act } from './ask/helper.ts';
@@ -35,7 +34,7 @@ function actsNow(): Act[] {
     ...actsOn(bench, { open: () => {}, go: () => {}, panels: info.panels }),
     ...makesOn({ places, treeOf, made: () => {} }),
     ...changesOn({ places, treeOf, bench, ask: { sure: no, change: no }, undone: () => {}, made: () => {}, tidy: () => Promise.resolve(null) }),
-    ...drivesOn({ bench, check: () => Promise.resolve(), run: () => {}, sliders: [], slid: controls('Sliders', () => {}).state, simulation: () => null, open: () => {} }),
+    ...drivesOn({ bench, check: () => Promise.resolve(), run: () => {}, simulation: () => null, open: () => {} }),
   ];
 }
 

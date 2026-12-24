@@ -336,6 +336,9 @@ const two: ShaderLab & { check: NonNullable<ShaderLab['check']> } = {
   lesson: '',
   start: `// Runs once for every dot of the picture, all at once.
 // p is where the dot is: (0, 0) is the middle.
+const float size = 0.4;   // how big the sun is: try 0.2 or 0.6
+const float glow = 0.6;   // how far its light reaches
+
 vec3 colour(vec2 p) {
   vec3 sun = vec3(1.0, 0.75, 0.3);      // red, green, blue
   vec3 sky = vec3(0.04, 0.07, 0.16);
@@ -354,7 +357,7 @@ vec3 colour(vec2 p) {
     const first = shapes.find((one) => near(one, 0.5, 0));
     const second = shapes.find((one) => near(one, -0.5, 0.3));
     if (!shapes.length) return { right: false, says: 'There is no sun to be seen in the picture.' };
-    if (!first) return { right: false, says: 'The first sun should stay on the right, at (0.5, 0). Keep line 7 as it is, and ask a second distance beside it.' };
+    if (!first) return { right: false, says: 'The first sun should stay on the right, at (0.5, 0). Keep line 10 as it is, and ask a second distance beside it.' };
     if (shapes.length < 2) return { right: false, says: 'There is one sun. A dot is sun where it is near the first || near the second: length(p - vec2(-0.5, 0.3)).' };
     if (!second) return { right: false, says: `There is a second sun, at about (${shapes.find((one) => one !== first)!.x.toFixed(1)}, ${shapes.find((one) => one !== first)!.y.toFixed(1)}). It should be at (−0.5, 0.3).` };
     const ratio = second.dots / first.dots;
@@ -370,6 +373,9 @@ const dots: ShaderLab & { check: NonNullable<ShaderLab['check']> } = {
   title: '3 · A picture from a few lines',
   start: `// Runs once for every dot of the picture, all at once.
 // p is where the dot is: (0, 0) is the middle.
+const float size = 0.4;   // how big the sun is: try 0.2 or 0.6
+const float glow = 0.6;   // how far its light reaches
+
 vec3 colour(vec2 p) {
   vec3 sun = vec3(1.0, 0.75, 0.3);      // red, green, blue
   vec3 sky = vec3(0.04, 0.07, 0.16);
@@ -388,9 +394,9 @@ Your graphics card asks it for every dot of the picture, hundreds of thousands a
 - \`far\` is how far it is from the middle.
 - Near enough, and it is sun. Otherwise it is sky.
 
-Change a number and the picture follows. Make a mistake, and the last good picture stays while you mend it.
+Change a number, such as how big the sun is on line 3, and the picture follows. Make a mistake, and the last good picture stays while you mend it.
 
-> **Try it.** Move the sun to the right, by half. There is nothing to move: only line 7 asks how far a dot is from the middle. What if the middle was somewhere else?
+> **Try it.** Move the sun to the right, by half. There is nothing to move: only line 10 asks how far a dot is from the middle. What if the middle was somewhere else?
 
 \`\`\`file
 dots.glsl
@@ -458,7 +464,10 @@ function holed(lit: ReadonlySet<number>, size: number): boolean {
 }
 
 /** The night of the moon's lesson as it begins. */
-const MOON = `// The sky: asked of every dot above the sea, and below it.
+const MOON = `const float size = 0.4;                               // how large the moon is: try 0.2 or 0.8
+const float glow = 0.6;                               // how far its light reaches
+
+// The sky: asked of every dot above the sea, and below it.
 vec3 sky(vec2 p) {
   vec2 moon = vec2(0.0, 0.45 - 0.15 * cos(time * 0.3)); // it rises
   vec3 light = vec3(1.0, 0.93, 0.78);                   // red, green, blue
@@ -527,7 +536,7 @@ const moon: ShaderLab & { check: NonNullable<ShaderLab['check']> } = {
 - The water asks a little to the side of the mirrored place, by \`wave\`, and so the moon wobbles.
 - A wave leans, and shows a piece of sky a little higher or lower. That breaks the moon into a road of light.
 
-> **Try it.** Make the moon a crescent: a circle with a second circle taken out of it, a little to one side. Only line 10 has to change. \`&&\` joins two questions, and both have to be true. What happens to the moon in the water?
+> **Try it.** Make the moon a crescent: a circle with a second circle taken out of it, a little to one side. Only line 13 has to change. \`&&\` joins two questions, and both have to be true. What happens to the moon in the water?
 
 \`\`\`file
 moon.glsl
@@ -549,7 +558,7 @@ mirror.glsl
       if (y > -0.1 && one > 0.5) sky.add(at);
       if (y < -0.2 && one > 0.2) water += 1;
     });
-    if (sky.size < 4) return { right: false, says: 'There is no moon to be seen in the sky. Is line 10 still asking how far a dot is from the moon?' };
+    if (sky.size < 4) return { right: false, says: 'There is no moon to be seen in the sky. Is line 13 still asking how far a dot is from the moon?' };
     let [left, right, top, low] = [1, -1, -1, 1];
     for (const at of sky) {
       const [across, up] = placeOf(size, at);
@@ -562,7 +571,7 @@ mirror.glsl
     if (filled > 0.85) return { right: false, says: 'The moon is still whole. A dot is moon where it is near the moon && not near a second place a little beside it: length(p - moon - vec2(…, …)) > edge.' };
     if (holed(sky, size)) return { right: false, says: 'The moon has a hole in it. Move the circle you take away further to one side, so that it bites the edge.' };
     if (!bitten(sky, size) && filled > 0.6) return { right: false, says: 'Most of the moon is still there. A crescent is thin: move the circle you take away closer to the moon\'s middle.' };
-    if (!bitten(sky, size)) return { right: false, says: 'Part of the moon is cut away along a straight line. The inside of a crescent curves: take away a circle, with length, as line 7 does.' };
+    if (!bitten(sky, size)) return { right: false, says: 'Part of the moon is cut away along a straight line. The inside of a crescent curves: take away a circle, with length, as line 10 does.' };
     if (!water) return { right: false, says: 'There is a crescent in the sky, but none in the sea. Change the moon in sky, which the water asks too.' };
     return { right: true, says: 'A crescent: one circle with another taken out of it. The water shows it too without a word from you, since every dot of the sea asks the sky.' };
   },

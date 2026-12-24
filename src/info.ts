@@ -22,7 +22,6 @@ export const info: TemplateInfo = {
     { id: 'registers', title: 'Registers and memory', kind: 'grid', home: 'registers' },
     { id: 'picture', title: 'Picture', kind: 'canvas', home: 'see' },
     { id: 'time', title: 'Over time', kind: 'chart', home: 'see' },
-    { id: 'sliders', title: 'Sliders', kind: 'props', home: 'more' },
     { id: 'made', title: 'Made for you', kind: 'canvas', home: 'see' },
     { id: 'ask', title: 'Ask', kind: 'text', home: 'ask' },
     { id: 'projects', title: 'Projects', kind: 'text', home: 'lesson' },
@@ -49,4 +48,4 @@ export const classic = (): Dock => dock(split('whole', 'row', LEFT, left(), code
 
 /** Where every panel stands once it is open, those that are closed to begin with in a column of their own on the right. Beside a recipe
  *  that column is as wide as the recipe: what is looked at most is its picture. */
-export const places = (picture = false): Dock => dock(split('whole', 'row', LEFT, left(['registers', 'steps']), split('beside', 'row', { secondPx: 400 }, split('work', 'row', { ratio: picture ? 0.5 : 0.614 }, code(['assembly', 'shader', 'recipe', 'program', 'notebook']), split('came', 'column', { ratio: 0.5 }, group('see', ['artifacts', 'canvas', 'picture', 'output', 'time', 'made']), group('more', ['tune', 'sliders', 'graphics']))), group('ask', ['ask']))));
+export const places = (picture = false): Dock => dock(split('whole', 'row', LEFT, left(['registers', 'steps']), split('beside', 'row', { secondPx: 400 }, split('work', 'row', { ratio: picture ? 0.5 : 0.614 }, code(['assembly', 'shader', 'recipe', 'program', 'notebook']), split('came', 'column', { ratio: 0.5 }, group('see', ['artifacts', 'canvas', 'picture', 'output', 'time', 'made']), group('more', ['tune', 'graphics']))), group('ask', ['ask']))));

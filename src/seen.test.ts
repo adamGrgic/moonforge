@@ -8,7 +8,7 @@ const bench = () => {
   const held = new Map<string, string>();
   return new Bench({ read: (key) => held.get(key) ?? null, write: (key, value) => void held.set(key, value), lasting: true });
 };
-const about = { open: ['Lesson', 'Assembly'], chosen: '', sliders: 'size 0.4', where: 'Project Assembly, part 1 · Add up with a loop.' };
+const about = { open: ['Lesson', 'Assembly'], chosen: '', where: 'Project Assembly, part 1 · Add up with a loop.' };
 const hands = (done: string[] = []) => ({ open: (id: string) => void done.push(`open ${id}`), go: (id: string) => void done.push(`go ${id}`), panels: [{ id: 'time', title: 'Over time' }] });
 const act = (on: Bench, name: string, given: Record<string, unknown>, done: string[] = []) => {
   try {

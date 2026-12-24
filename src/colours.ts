@@ -55,7 +55,7 @@ export const DOES = words(`radians degrees sin cos tan asin acos atan sinh cosh 
   ceil fract mod min max clamp mix step smoothstep length distance dot cross normalize faceforward reflect refract texture texelFetch
   dFdx dFdy fwidth any all not lessThan greaterThan equal matrixCompMult transpose inverse determinant isnan isinf`);
 /** What Moonforge gives a shader. */
-export const GIVEN = words('time size glow picture pixel');
+export const GIVEN = words('time picture pixel');
 
 function shader(line: string): Word[] {
   const out: Word[] = [];

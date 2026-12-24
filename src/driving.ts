@@ -1,5 +1,5 @@
 // What an agent beside the person may do with what runs: play or pause the run of the code worked on and change its speed, run a
-// program, check an answer, move a slider, and play, step and set a simulation. Each is done as the person's command does it, in
+// program, check an answer, and play, step and set a simulation. Each is done as the person's command does it, in
 // the part that is before them, since it is their screen that shows it. Pure but for what it is handed.
 
 import type { ImmediatePanel } from '../../moonglass/src/core/immediate.ts';
@@ -29,23 +29,18 @@ export interface Simulated {
   turnHud: () => void;
 }
 
-/** A slider of the Sliders panel: a number between two, or a switch. */
-export type Slider = { name: string; least: number; most: number } | { name: string; flag: true };
-
 export interface Driving {
   bench: Bench;
   /** Check my answer: what it found is in the bench's answer once it is done. */
   check: () => Promise<void>;
   /** Run the program. */
   run: () => void;
-  sliders: readonly Slider[];
-  slid: ImmediatePanel['state'];
   /** The simulation that was opened last, where there is one. */
   simulation: () => Simulated | null;
   open: (panel: string) => void;
 }
 
-/** A value as the agent said it, made what a slider or a control holds: a number in its range, a switch, or one of its words. */
+/** A value as the agent said it, made what a control holds: a number in its range, a switch, or one of its words. */
 function valueFor(given: unknown, kind: 'number' | 'flag' | 'choice', name: string, { least = -Infinity, most = Infinity, options = [] as readonly string[] } = {}): number | boolean | string {
   if (kind === 'flag') {
     if (given === true || given === 'true' || given === 'on') return true;
@@ -104,7 +99,7 @@ function whole(given: unknown, name: string, most = Infinity): number {
 /** Said where a page is asked for what only a model of the contract has. */
 const PAGE_ONLY = 'This simulation is a page: it has no steps to go back to and no seed. One written to the contract (simContract) has both.';
 
-export const drivesOn = ({ bench, check, run, sliders, slid, simulation, open }: Driving): Act[] => [
+export const drivesOn = ({ bench, check, run, simulation, open }: Driving): Act[] => [
   {
     name: 'play',
     takes: 'on=true',
@@ -149,18 +144,6 @@ export const drivesOn = ({ bench, check, run, sliders, slid, simulation, open }:
         asked: 'It is being checked.',
         then: check().then(() => (bench.answer ? { done: `${bench.answer.right ? 'It is right' : 'Not yet'}: ${bench.answer.says}` } : { done: 'It has nothing to get right: they try it and look.' })),
       };
-    },
-  },
-  {
-    name: 'slide',
-    takes: 'name=glow value=0.8',
-    shows: true,
-    says: `Moves a slider of the shader's Sliders: ${sliders.map((one) => ('flag' in one ? `${one.name} (on or off)` : `${one.name} (${one.least} to ${one.most})`)).join(', ')}.`,
-    run: ({ name, value }) => {
-      const one = sliders.find((each) => each.name === String(name));
-      if (!one) return `There is no slider called ${String(name)}. There are ${sliders.map((each) => each.name).join(', ')}.`;
-      slid.set(one.name, 'flag' in one ? valueFor(value, 'flag', one.name) : valueFor(value, 'number', one.name, one));
-      open('sliders');
     },
   },
   {

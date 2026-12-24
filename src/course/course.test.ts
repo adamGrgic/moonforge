@@ -5,6 +5,9 @@ import type { Dots, ShaderLab } from '../labs.ts';
 import { piecesOf } from '../notebook.ts';
 import { SETS } from '../tree.ts';
 import { GPU_1, GPU_2 } from './gpu.ts';
+import { LABS } from '../labs.ts';
+import { readdirSync } from 'node:fs';
+import { partsIn } from '../../scripts/courses.mjs';
 
 const COURSE = [...GPU_1, ...GPU_2];
 /** Every lesson, and every step after its first, each a shader with its own file. */
@@ -69,7 +72,7 @@ test('an empty picture is no answer to anything, and is told what to look at', (
   assert.equal(GPU_1[0]!.check!(plain(0.9, 0.8, 0.1)).right, true);
 });
 
-// What each shader draws, copied into JavaScript: as its check is given it, at time 0, size 0.4 and no glow, 64 dots a side.
+// What each shader draws, copied into JavaScript: as its check is given it, at time 0, 64 dots a side.
 type Vec = [number, number, number];
 const drawn = (colour: (x: number, y: number) => Vec): Dots => {
   const size = 64;
@@ -350,4 +353,17 @@ test('rings from a wave: five between the middle and the edge take sin round fiv
   assert.match(step.check(waves(31.4, (x) => Math.abs(x))).says, /not round any more/);
   assert.equal(step.check(waves(31.4159)).right, true);
   assert.equal(step.check(waves(28)).right, true);
+});
+
+test('no shader that ships uses size or glow without declaring it: Moonforge gives a shader only its time', () => {
+  const folder = new URL('../../courses/', import.meta.url).pathname;
+  const courses = partsIn(readdirSync(folder).map((one) => folder + one)).flatMap(({ part }) => part.lessons).flatMap((one: { id: string; file: string; start: string; steps?: { id: string; file: string; start: string }[] }) => [one, ...(one.steps ?? [])]);
+  const shaders = [...[...LABS, ...GPU_1, ...GPU_2].filter((one) => one.kind === 'shader').flatMap((one) => [one, ...(one.steps ?? [])]), ...courses.filter((one) => one.file.endsWith('.glsl'))];
+  assert.ok(shaders.length > 40, String(shaders.length));
+  for (const { id, start } of shaders) {
+    const code = start.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const name of ['size', 'glow'])
+      if (new RegExp(`(?<![.\\w])${name}\\b`).test(code))
+        assert.match(code, new RegExp(`(?:^|;|\\n)\\s*(?:const\\s+)?float\\s+${name}\\s*=|#define\\s+${name}\\b`), `${id} uses ${name} and does not say what it is`);
+  }
 });

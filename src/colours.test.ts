@@ -31,7 +31,8 @@ test('every instruction and register the processor knows has its colour', () => 
 
 test('a line of a shader: types, what is worked out, and what it is given', () => {
   assert.equal(read('shader', 'vec3 colour(vec2 p) {'), 'type:vec3 | label:colour | type:vec2');
-  assert.equal(read('shader', '  if (far < size + .5e1) return sun * glow; // near'), 'jump:if | given:size | number:.5e1 | jump:return | given:glow | comment:// near');
+  // size and glow are a shader's own now, declared in its code: only what Moonforge gives is given.
+  assert.equal(read('shader', '  if (far < size + .5e1) return sun * glow; // near'), 'jump:if | number:.5e1 | jump:return | comment:// near');
   assert.equal(read('shader', 'float edge = length(p.xy) + sin(time * 2.0);'), 'type:float | op:length | op:sin | given:time | number:2.0');
   assert.equal(read('shader', 'one.size = 1.0; #'), 'number:1.0');
   assert.equal(read('shader', '#define FAR 2'), 'directive:#define FAR 2');

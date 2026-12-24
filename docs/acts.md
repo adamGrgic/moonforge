@@ -80,7 +80,6 @@ only in the part before them. `./moonforge do` does the same acts from the comma
 | `panel.registers` | Show or hide Registers and memory |  | `open` |
 | `panel.picture` | Show or hide Picture |  | `open` |
 | `panel.time` | Show or hide Over time |  | `open` |
-| `panel.sliders` | Show or hide Sliders |  | `open` |
 | `panel.made` | Show or hide Made for you |  | `open` |
 | `panel.ask` | Show or hide Ask |  | none: The agent is in that conversation already. |
 | `panel.projects` | Show or hide Projects | `alt+j` | `open` |
@@ -99,7 +98,6 @@ only in the part before them. `./moonforge do` does the same acts from the comma
 | `view.open.registers` | Open view: Registers and memory |  | `open` |
 | `view.open.picture` | Open view: Picture |  | `open` |
 | `view.open.time` | Open view: Over time |  | `open` |
-| `view.open.sliders` | Open view: Sliders |  | `open` |
 | `view.open.made` | Open view: Made for you |  | `open` |
 | `view.open.ask` | Open view: Ask |  | none: The agent is in that conversation already. |
 | `view.open.projects` | Open view: Projects |  | `open` |
@@ -185,7 +183,6 @@ only in the part before them. `./moonforge do` does the same acts from the comma
 | What the person does | The agent's act |
 |---|---|
 | Typing in a file or a lesson, or in a notebook’s piece | `write` |
-| A slider of Sliders | `slide` |
 | A value of This step, for a recipe | `tune` |
 | A control or a button a simulation names | `sim` (set=NAME value=…, press=NAME) |
 | The seed, a parameter, a step back and the timeline of a simulation written to the contract, in its own player | `sim` (seed=N, set=NAME value=…, do=back, at=N) |
@@ -209,7 +206,7 @@ Each is said by `mw emit` of the app's act topic, as the agent is told: `act=NAM
 | `see` | `id=loop:time` | Shows an artifact: an output of a file, by the file's id and registers, time, steps or picture; or one that was kept, by its own id. |
 | `step` | `to=9` | Takes the run to that step, forward or back: 0 is before the first line. |
 | `point` | `line=4 says="the sum grows here"` | Marks a line of the code being worked on and writes a few words by it, until they go on. line=0 takes it away. |
-| `open` | `panel=time` | Opens a panel: lesson (Lesson), assembly (Assembly), shader (Shader), registers (Registers and memory), picture (Picture), time (Over time), sliders (Sliders), made (Made for you), ask (Ask), projects (Projects), recipe (Recipe), steps (Steps), canvas (rocketfactory), tune (This step), notebook (Notebook), artifacts (Artifacts), program (Program), output (Output), graphics (Graphics). |
+| `open` | `panel=time` | Opens a panel: lesson (Lesson), assembly (Assembly), shader (Shader), registers (Registers and memory), picture (Picture), time (Over time), made (Made for you), ask (Ask), projects (Projects), recipe (Recipe), steps (Steps), canvas (rocketfactory), tune (This step), notebook (Notebook), artifacts (Artifacts), program (Program), output (Output), graphics (Graphics). |
 | `workspace` | `name="Compilers"` | Makes a workspace, with one empty project in it, at the end of the workspaces. It is not opened. |
 | `project` | `name="Lean" part="1 · Numbers"` | Makes a project, empty, at the end of the workspace that is open, with one part called part (Part 1 where none is named). It is not opened. |
 | `part` | `project=ID name="2 · Proofs"` | Adds a part, empty, at the end of a project of the workspace that is open, by the project id screen.md gives. It is not opened. |
@@ -230,5 +227,4 @@ Each is said by `mw emit` of the app's act topic, as the agent is told: `act=NAM
 | `speed` | `to=faster` | Makes the run of the code being worked on faster or slower (to=faster, to=slower, or one of its speeds by its number). |
 | `run` |  | Runs the program that is open on their computer, as Run the program does. The first run asks them first. screen.md says what came of it once it ends. |
 | `check` |  | Checks the answer of the lesson that is open, as Check my answer does. screen.md says what it found once it is done. |
-| `slide` | `name=glow value=0.8` | Moves a slider of the shader's Sliders: . |
 | `sim` | `do=play` | Plays the simulation that is open as its bar does: do=play, pause, step, back (one step back), again (start again), faster, slower, page (all of the room, or as its page was made) or controls (shows or hides them). set=NAME value=… sets what it names, and press=NAME presses what it can be pressed for; screen.md lists both. One written to the contract also takes seed=N (begun again with that seed) and at=N (goes to step N). |

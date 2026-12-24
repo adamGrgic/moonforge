@@ -4,8 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import type { CodeProblem } from '../../moonglass/src/core/code.ts';
-import type { ImmediatePanel } from '../../moonglass/src/core/immediate.ts';
-import { CodeView, IconButton, ImmediateView, MarkdownEditor, Prose, Segmented, TransportBar, useChanged, useHeard } from '../../moonglass/src/preact/index.ts';
+import { CodeView, IconButton, MarkdownEditor, Prose, Segmented, TransportBar, useChanged, useHeard } from '../../moonglass/src/preact/index.ts';
 import type { Bench } from './bench.ts';
 import type { Done } from './engine/cook.ts';
 import { Kitchen } from './engine/kitchen.ts';
@@ -67,9 +66,9 @@ class Works {
 export interface NotebookProps {
   app: MoonGlass;
   bench: Bench;
-  /** The sliders a shader reads, and what they say. */
-  sliders: ImmediatePanel;
   light: () => Light;
+  /** Heard when what the picture is drawn with changes: whether time goes on. */
+  lightHeard: (heard: () => void) => () => void;
   /** Opens a file by itself. */
   onOpen: (file: string) => void;
   /** On the page, told the piece in focus, which the column beside it follows. */
@@ -81,11 +80,11 @@ export interface NotebookProps {
   failed?: (error: Error) => void;
 }
 
-export function Notebook({ app, bench, sliders, light, onOpen, focus, onward, packs, failed }: NotebookProps) {
+export function Notebook({ app, bench, light, lightHeard, onOpen, focus, onward, packs, failed }: NotebookProps) {
   const works = useMemo(() => new Works(app, light), []);
   useHeard(bench.listen);
   useHeard(works.listen);
-  useHeard((heard) => sliders.state.listen(heard));
+  useHeard(lightHeard);
   useEffect(() => () => works.prints.dispose(), []);
   const { tree } = bench;
   const { folder, lesson, files } = bench.folder;
@@ -183,7 +182,6 @@ export function Notebook({ app, bench, sliders, light, onOpen, focus, onward, pa
     const step = ran[at] ? works.stepping(at).at : null;
     return step === null ? null : standingAt(ran[at]!, step);
   };
-  const slid = pieces.findIndex((one) => one.kind === 'shader' && /\b(size|glow)\b/.test(one.text));
   // The piece in focus, told after each drawing: the column beside the page follows it, and its steps as they are taken.
   useHeard(focus ? focus.listen : () => () => {});
   useEffect(() => void focus?.choose(null), [lesson?.id, folder?.id]);
@@ -325,11 +323,6 @@ export function Notebook({ app, bench, sliders, light, onOpen, focus, onward, pa
                 ))}
                 {/* On the page the picture is in the column beside it, and drawn once. */}
                 {piece.kind === 'shader' && piece.text.trim() && !focus && (works.prints.none ? <p class="nb-wrong">{works.prints.none}</p> : <canvas class="nb-picture" ref={usePlace(works.prints, at)} width={WIDE} height={TALL} role="img" aria-label={`The picture of piece ${at + 1}`} />)}
-                {at === slid && !focus && (
-                  <div class="nb-slid">
-                    <ImmediateView panel={sliders} />
-                  </div>
-                )}
               </>
             )}
             <Add after={at} />

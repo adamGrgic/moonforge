@@ -32,13 +32,10 @@ function contracted(done: unknown[], refused: string[] = []): Simulated {
 function driving(sim: Simulated | null = null) {
   const on = bench();
   const done: string[] = [];
-  const slid = controls('Sliders', (ui) => (ui.slider('glow', 0, 1, { init: 0.6 }), ui.toggle('time goes on', true))).state;
   const acts = drivesOn({
     bench: on,
     check: async () => void (done.push('check'), on.checkProgram()),
     run: () => void done.push('run'),
-    sliders: [{ name: 'glow', least: 0, most: 1 }, { name: 'time goes on', flag: true }],
-    slid,
     simulation: () => sim,
     open: (panel) => void done.push(`open ${panel}`),
   });
@@ -49,7 +46,7 @@ function driving(sim: Simulated | null = null) {
       return (error as Error).message;
     }
   };
-  return { on, done, slid, act };
+  return { on, done, acts, act };
 }
 
 test('the run of the code worked on is played and paused, and made faster and slower, as its bar does', () => {
@@ -93,15 +90,8 @@ test('a program is run as Run the program does, and its output opened; a part wi
   assert.deepEqual(done, ['run', 'open output']);
 });
 
-test('a slider is moved within its range, a switch turned, and anything else said', () => {
-  const { slid, act, done } = driving();
-  assert.equal(act('slide', { name: 'glow', value: 0.9 }), undefined);
-  assert.equal(slid.get('glow', 0), 0.9);
-  act('slide', { name: 'time goes on', value: false });
-  assert.equal(slid.get('time goes on', true), false);
-  assert.match(String(act('slide', { name: 'glow', value: 3 })), /glow is a number from 0 to 1, and not 3/);
-  assert.match(String(act('slide', { name: 'size', value: 1 })), /There is no slider called size\. There are glow, time goes on/);
-  assert.deepEqual(done, ['open sliders', 'open sliders']);
+test('a shader has no sliders to move: the agent changes how it draws by writing its code', () => {
+  assert.ok(!driving().acts.some((one) => one.name === 'slide'));
 });
 
 test('a simulation is played, stepped, started again and sped up as its bar does, and what it names is set and pressed', () => {

@@ -117,7 +117,7 @@ export const shownOf = (kind: Code | null, chosen: Beside | null): Beside | null
   return chosen && all.includes(chosen) ? chosen : (all[0] ?? null);
 };
 /** A panel opened by its own key or command is, on the page, a tab of the column beside the lesson where it is one. */
-export const besideFor = (panel: string): Beside | null => (panel === 'registers' || panel === 'time' ? 'registers' : panel === 'output' ? 'output' : panel === 'picture' || panel === 'sliders' ? 'picture' : panel === 'canvas' ? 'canvas' : null);
+export const besideFor = (panel: string): Beside | null => (panel === 'registers' || panel === 'time' ? 'registers' : panel === 'output' ? 'output' : panel === 'picture' ? 'picture' : panel === 'canvas' ? 'canvas' : null);
 
 /** A section of a lesson, as its line in the tree: one of its cells, by its place in the lesson. */
 export interface Section {

@@ -33,7 +33,7 @@ test('an added lesson is a folder of the project, opens with its code, is writte
   const again = new Bench(kept);
   assert.equal(again.codeOf(again.lesson!.id), 'Other words.');
   assert.ok(again.tree.all.some((one) => one.from === 'att_1' && one.kind === 'folder'));
-  assert.match(screenOf(again, { open: [], chosen: '', sliders: '', where: '' }), /The lesson beside it: Twice by adding\n\nOther words\./);
+  assert.match(screenOf(again, { open: [], chosen: '', where: '' }), /The lesson beside it: Twice by adding\n\nOther words\./);
 });
 
 test('a lesson that came is changed too, and what it came with is still known', () => {
@@ -48,9 +48,9 @@ test('an agent is told how to write one, in the shape it is read in', () => asse
 test('of a recipe the agent sees every line, what may be written in one, and why nothing is run', () => {
   const bench = new Bench(store(), 'tried');
   assert.equal(bench.code?.id, 'tried-layers');
-  const said = screenOf(bench, { open: [], chosen: '', sliders: '', where: '' });
+  const said = screenOf(bench, { open: [], chosen: '', where: '' });
   assert.match(said, / 4 {3}raster\.layer\.blend mode=screen/);
   assert.match(said, /The engine is not here/);
   bench.open('tried-edges');
-  assert.match(screenOf(bench, { open: [], chosen: '', sliders: '', where: '' }), /`picture\(p\)` is the colour/);
+  assert.match(screenOf(bench, { open: [], chosen: '', where: '' }), /`picture\(p\)` is the colour/);
 });
