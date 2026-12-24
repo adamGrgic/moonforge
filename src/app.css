@@ -2739,3 +2739,25 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
   color: var(--mg-text);
   font-weight: 600;
 }
+
+/* A section gone to from the index is lit for a moment where it lands; at once and unlit with calm motion. */
+.mf-landed {
+  animation: mf-landed 1.1s var(--mg-ease, ease) 1;
+}
+@keyframes mf-landed {
+  0%,
+  25% {
+    background: color-mix(in srgb, var(--mg-accent) 14%, transparent);
+  }
+  100% {
+    background: transparent;
+  }
+}
+:root[data-motion='calm'] .mf-landed {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mf-landed {
+    animation: none;
+  }
+}

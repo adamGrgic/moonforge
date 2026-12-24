@@ -322,7 +322,7 @@ const app: Template = {
     panel('graphics', () => <Graphics packs={toolPacks} failed={(error) => app.toasts.add(error.message, { kind: 'error' })} />);
     /** The lines chosen together, in the order they are drawn, where the tree lets several be chosen. */
     let chosenLines: readonly string[] = [];
-    const tree = (sections?: Parameters<typeof Projects>[0]['sections']) => <Projects app={app} places={places} bench={bench} kept={kept} onAdd={() => app.run('project.new')} onChosen={(lines) => (chosenLines = lines)} onOpen={(part, component) => (places.goTo(part), reveal(component), sections && requestAnimationFrame(() => document.querySelector('#view-notebook .pg-main > .nb')?.scrollTo({ top: 0 })))} onSee={(part, artifact) => (places.goTo(part), bench.see(artifact), app.openView('artifacts'))} sections={sections} />;
+    const tree = (sections?: Parameters<typeof Projects>[0]['sections']) => <Projects app={app} places={places} bench={bench} kept={kept} onAdd={() => app.run('project.new')} onChosen={(lines) => (chosenLines = lines)} onOpen={(part, component) => (places.goTo(part), reveal(component), sections && requestAnimationFrame(() => { const page = document.querySelector<HTMLElement>('#view-notebook .pg-main > .nb'); page?.querySelector<HTMLElement>(':scope > .nb-page')?.style.removeProperty('padding-bottom'); page?.scrollTo({ top: 0 }); }))} onSee={(part, artifact) => (places.goTo(part), bench.see(artifact), app.openView('artifacts'))} sections={sections} />;
     panel('projects', () => tree());
     // The page's tree: the projects, with the open lesson's sections under its line, as a wiki's side tree runs into a page's headings.
     const sectionsNow = () => {
@@ -399,7 +399,21 @@ const app: Template = {
       requestAnimationFrame(() => {
         const anchor = anchorOf(section);
         if (!anchor) return;
-        anchor.scrollIntoView({ block: 'start', behavior: document.documentElement.dataset.motion === 'calm' || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        const calm = document.documentElement.dataset.motion === 'calm' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+        // A section the page cannot bring to its top is given the room it needs under the page's end, only then and only as much as
+        // that: a lesson that fits the window has no scroll bar until a section is gone to.
+        const page = anchor.closest<HTMLElement>('.nb');
+        const sheet = page?.querySelector<HTMLElement>(':scope > .nb-page');
+        if (page && sheet) {
+          const from = anchor.getBoundingClientRect().top - page.getBoundingClientRect().top + page.scrollTop - 16;
+          const short = from - (page.scrollHeight - page.clientHeight - (parseFloat(sheet.style.paddingBottom) || 0));
+          sheet.style.paddingBottom = short > 0 ? `${Math.ceil(short)}px` : '';
+          page.scrollTo({ top: Math.max(0, from), behavior: calm ? 'auto' : 'smooth' });
+        } else anchor.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
+        // Where it went is lit for a moment, so a press that moves nothing far is still seen to land.
+        anchor.classList.remove('mf-landed');
+        void anchor.offsetWidth;
+        anchor.classList.add('mf-landed');
         read(at);
         const piece = document.querySelectorAll<HTMLElement>('#view-notebook .nb-piece')[section.piece];
         if (section.at === null && piece?.dataset.mfLang) focus.choose(section.piece);
