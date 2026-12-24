@@ -88,9 +88,16 @@ try {
       failed += closes ? 0 : 1;
       await page.waitForFunction(() => !document.querySelector('.mg-group[data-group="ask"]'), null, { timeout: 2000 }).catch(() => {});
       // A fold of the index: the first line under a folded branch grows in, and shrinks away as it is folded again.
-      const branch = await page.evaluate(() => {
-        const one = [...document.querySelectorAll('.pg-left .mg-outline-tree [role=treeitem][aria-expanded="false"]')].find((line) => line.checkVisibility());
-        return one?.getAttribute('data-line') ?? null;
+      // One folded, or, where an earlier run left every one unfolded, one that holds no lesson open folded first.
+      const branch = await page.evaluate(async () => {
+        const shown = (state) => [...document.querySelectorAll(`.pg-left .mg-outline-tree [role=treeitem][aria-expanded="${state}"]`)].filter((line) => line.checkVisibility());
+        const folded = shown('false')[0];
+        if (folded) return folded.getAttribute('data-line');
+        const open = shown('true').find((line) => !line.classList.contains('is-now'));
+        if (!open) return null;
+        open.querySelector('.mg-outline-twist').click();
+        await new Promise((done) => setTimeout(done, 600));
+        return open.getAttribute('data-line');
       });
       if (branch) {
         const twist = `document.querySelector('.pg-left [data-line="${branch}"] .mg-outline-twist').click()`;
