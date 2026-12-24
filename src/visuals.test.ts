@@ -43,7 +43,7 @@ test('a text cell’s visual blocks, tables and images are not among its words, 
 
 test('a simulation of the contract plays: the bundled one, and the one binary search shows', () => {
   assert.deepEqual(simProblems(BALLS), []);
-  const search = blockIn('1-dsa/02-lists.md', 'sim');
+  const search = visualsIn(course('1-dsa/02-lists.md')).find((one) => one.kind === 'sim' && /title: 'Halving the list'/.test(one.text))!.text;
   assert.deepEqual(simProblems(search), []);
   assert.deepEqual(simSays(search).title, 'Halving the list');
   assert.match(simWords(search), /^Halving the list: Binary search narrowing.* It can be changed by size \(4 to 64\)\.$/);
