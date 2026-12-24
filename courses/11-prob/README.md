@@ -10,13 +10,16 @@ It needs no other course first. Every lesson is a program to change and run, wit
 ## 1 · Chance in numbers
 
 1. **Chances that add up to one.** A chance is a share of all the ways, and a distribution is every outcome with its chance.
-   *To do:* write `chances(outcomes)`, tried on two dice.
+   *To do:* write `chances(outcomes)`, tried on two dice. *Then:* count the larger of two dice, and mend a list of pairs whose ways
+   are not alike.
 2. **What to expect.** The expected value: each value times its chance, added up. *To do:* write `expect(chances)`, and say whether a
-   ticket at a fair is worth its price.
+   ticket at a fair is worth its price. *Then:* show that the mean of a square is not the square of the mean.
 3. **How far from what to expect.** Variance and standard deviation: two jobs with one mean and different lives. *To do:* write
-   `variance(chances)` and `deviation(chances)`.
+   `variance(chances)` and `deviation(chances)`. *Then:* the short form of the variance, and the digits it loses; what moving
+   and stretching do to the spread.
 4. **On your own: two wheels at a fair.** The lab of this part. *To do:* from nothing, write the distribution of the sum of two
-   wheels, what it comes to on average, how far from that a game lands, and the fair price of a ticket.
+   wheels, what it comes to on average, how far from that a game lands, and the fair price of a ticket. *Then:* any number of
+   wheels, and how the spread of three spins grows against one.
 
 ## 2 · Samples
 

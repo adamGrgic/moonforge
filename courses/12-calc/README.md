@@ -11,14 +11,18 @@ first: "Decide, then run."
 ## 1 · Slopes
 
 1. **The slope at a point.** A derivative, measured: a small step to each side, rise over run. *To do:* write `slope(f, x, h)`.
+   *Then:* one side against both, and the step that is too small.
 2. **Slopes without measuring.** The rules for powers, sums and a number in front give the slope exactly. *To do:* write
-   `derivative(p)` for a polynomial kept as the list of its numbers.
+   `derivative(p)` for a polynomial kept as the list of its numbers. *Then:* go back the other way, and see what is lost.
 3. **Functions inside functions.** The chain rule: multiply the slopes, the outer one taken at the value of the inside.
-   *To do:* finish `inside(outer, inner)`, where a function is a pair of itself and its slope.
+   *To do:* finish `inside(outer, inner)`, where a function is a pair of itself and its slope. *Then:* the slope of a product,
+   and a slope worked out by hand, read and mended.
 4. **One slope for each input.** A partial derivative: move one input and hold the others. The two slopes of a line's error are the
-   chain rule with the error as the inside. *To do:* write `partial(f, point, i, h)` and `by_rule(w, b)`.
+   chain rule with the error as the inside. *To do:* write `partial(f, point, i, h)` and `by_rule(w, b)`. *Then:* the slopes of
+   two examples at once, and where both are 0.
 5. **On your own: a rule held against a measurement.** The lab of this part. *To do:* from nothing, measure every slope of a
-   function of several inputs, write the slopes of `(a² + 3b)³` by rule, and see the two agree.
+   function of several inputs, write the slopes of `(a² + 3b)³` by rule, and see the two agree. *Then:* measure them with fewer
+   runs.
 
 ## 2 · Many inputs
 

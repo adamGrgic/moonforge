@@ -585,7 +585,7 @@ for (const said of tried) {
 ## Too small to hold
 Each word multiplies the chance by a number below 1, so a long text has a tiny one. This sentence is `the cat sat` 2000 times over, and its chance is 0.5 to the power 2000. A computer holds no number that small, and rounds it to 0.
 
-The way out is the logarithm. It turns a product into a sum: the logarithm of `a · b` is the logarithm of `a` plus that of `b`. A sum of 6000 logarithms is a plain number.
+The way out is the logarithm. It turns a product into a sum: the logarithm of `a · b` is the logarithm of `a` plus that of `b`. A sum of nearly 6000 logarithms is a plain number.
 
 > **Then.** Write `logChanceOf(sentence)`: the logarithms of the chances along it, added up, with no product made.
 
@@ -781,7 +781,7 @@ console.log(JSON.stringify(greedy('t', 20)));
 }
 ```
 ```done
-the the the: once it comes back to a letter it has written, it goes round the same loop for ever. That is why models draw their words by chance, and why one set never to draw tends to repeat itself.
+the the the: once it comes back to a letter it has written, it goes round the same loop for ever. That is why models draw their words by chance: one that always takes the likeliest word tends to say the same thing over and over.
 ```
 ```javascript answer
 const text = 'the cat sat on the mat and the rat sat on the hat that the cat had '
