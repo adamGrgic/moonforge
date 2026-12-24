@@ -2,6 +2,7 @@ workspace: nn | Neural networks
 project: nn3 | 3 · Making it learn well
 
 # Where to begin
+## Random, but how large?
 If all weights begin alike, all neurons of a layer do the same, get the same blame, and stay the same for ever. So they begin at random. But **how large**?
 
 Send numbers through 30 layers. Weights a little too small, and everything fades to nothing. A little too large, and it grows without end. Either way no blame comes back.
@@ -66,7 +67,110 @@ def through(spread, layers=30):
     return sizes
 ```
 
+## Why not all alike?
+Here is the network of XOR again, with two hidden neurons, begun with every weight at 0.5. Both hidden neurons see the same inputs with the same weights, so they say the same, and are blamed the same.
+
+Before you run it, decide: after 2,000 rounds of learning, are the two hidden neurons still alike? Write it in `SAME`.
+
+> **Then.** Run it, and look at what it says. Then write `begin(seed)`, which begins every weight at random from `random.Random(seed)`, so that the two neurons can grow apart.
+
+```python start alike.py
+import math
+import random
+
+XOR = [((0, 0), 0), ((0, 1), 1), ((1, 0), 1), ((1, 1), 0)]
+
+
+def alike():
+    """The hidden weights W and biases b, then the output's weights V and bias c."""
+    return [[0.5, 0.5], [0.5, 0.5]], [0.5, 0.5], [0.5, 0.5], 0.0
+
+
+def begin(seed):
+    return alike()
+
+
+def train(W, b, V, c, rounds=2000, rate=0.5):
+    for _ in range(rounds):
+        for x, y in XOR:
+            h = [math.tanh(sum(w * v for w, v in zip(row, x)) + bb) for row, bb in zip(W, b)]
+            e = sum(v * one for v, one in zip(V, h)) + c - y
+            for j in range(2):
+                blame = e * V[j] * (1 - h[j] ** 2)
+                V[j] -= rate * e * h[j]
+                W[j] = [w - rate * blame * v for w, v in zip(W[j], x)]
+                b[j] -= rate * blame
+            c -= rate * e
+    return W, b, V, c
+
+
+def said(W, b, V, c):
+    out = []
+    for x, _ in XOR:
+        h = [math.tanh(sum(w * v for w, v in zip(row, x)) + bb) for row, bb in zip(W, b)]
+        out.append(round(sum(v * one for v, one in zip(V, h)) + c, 2))
+    return out
+
+
+SAME = None        # True or False: decide before you run it
+
+W, b, V, c = train(*begin(0))
+print('the two hidden neurons:', W[0], W[1])
+print('for 00, 01, 10 and 11 it says', said(W, b, V, c), 'and should say [0, 1, 1, 0]')
+```
+```python tests
+check('begun alike, they stay alike', lambda: SAME, True)
+check('the two neurons begin apart', lambda: begin(1)[0][0] != begin(1)[0][1])
+check('the same seed, the same beginning', lambda: begin(4) == begin(4))
+check('another seed, another beginning', lambda: begin(4) != begin(5))
+check('after learning they are still apart', lambda: (lambda W: W[0] != W[1])(train(*begin(3))[0]))
+```
+```done
+Begun alike, two neurons are one neuron written twice, and one neuron cannot draw XOR. Random beginnings break the tie. Now and then a beginning is unlucky and it still does not learn: another seed mends that.
+```
+```python answer
+import math
+import random
+
+XOR = [((0, 0), 0), ((0, 1), 1), ((1, 0), 1), ((1, 1), 0)]
+
+
+def alike():
+    return [[0.5, 0.5], [0.5, 0.5]], [0.5, 0.5], [0.5, 0.5], 0.0
+
+
+def begin(seed):
+    r = random.Random(seed)
+    return [[r.gauss(0, 1) for _ in range(2)] for _ in range(2)], [r.gauss(0, 1) for _ in range(2)], [r.gauss(0, 1) for _ in range(2)], 0.0
+
+
+def train(W, b, V, c, rounds=2000, rate=0.5):
+    for _ in range(rounds):
+        for x, y in XOR:
+            h = [math.tanh(sum(w * v for w, v in zip(row, x)) + bb) for row, bb in zip(W, b)]
+            e = sum(v * one for v, one in zip(V, h)) + c - y
+            for j in range(2):
+                blame = e * V[j] * (1 - h[j] ** 2)
+                V[j] -= rate * e * h[j]
+                W[j] = [w - rate * blame * v for w, v in zip(W[j], x)]
+                b[j] -= rate * blame
+            c -= rate * e
+    return W, b, V, c
+
+
+def said(W, b, V, c):
+    out = []
+    for x, _ in XOR:
+        h = [math.tanh(sum(w * v for w, v in zip(row, x)) + bb) for row, bb in zip(W, b)]
+        out.append(round(sum(v * one for v, one in zip(V, h)) + c, 2))
+    return out
+
+
+SAME = True
+```
+
 # The blame that fades
+## Multiplied on the way back
 Blame is multiplied by each layer's slope on its way back. The steepest slope of the old sigmoid is **0.25**. After ten layers, at best, a millionth is left. The first layers learn nothing.
 
 This **vanishing gradient** held up deep learning for twenty years.
@@ -104,7 +208,56 @@ def left(slope, layers):
 TANH = 14
 ```
 
+## Blame that grows
+The other side of the ridge: layers whose slopes are above 1. Thirty layers that each give 1.5 multiply the blame by nearly 200,000, and one step against it throws the weights far away.
+
+The usual mend is plain. Measure the length of the whole slope, the root of the sum of its squares. If it is longer than some limit, shrink it to that length, keeping its direction. This is **clipping**.
+
+> **Then.** Write `clip(g, most)`: the slope `g` as it is if it is no longer than `most`, and else shrunk to that length.
+
+```python start clip.py on
+import math
+
+
+def clip(g, most):
+    return g
+
+
+blame = [left(1.5, 30) * one for one in (0.6, -0.8)]
+print('after 30 layers of 1.5:', blame)
+print('clipped to 1:', clip(blame, 1.0))
+```
+```python tests
+check('too long, so shrunk', lambda: [round(one, 6) for one in clip([3.0, 4.0], 1.0)], [0.6, 0.8])
+check('short enough, so left alone', lambda: clip([0.3, 0.4], 1.0), [0.3, 0.4])
+check('nothing at all', lambda: clip([0.0, 0.0], 1.0), [0.0, 0.0])
+wild = [left(1.5, 30) * 0.6, left(1.5, 30) * -0.8]
+check('its length is the limit', lambda: round(math.sqrt(sum(one * one for one in clip(wild, 2.0))), 6), 2.0)
+check('its direction is kept', lambda: [round(one, 6) for one in clip(wild, 1.0)], [0.6, -0.8])
+```
+```done
+Clipping does not cure a network whose blame explodes. It only keeps one wild step from undoing all that was learned, and that is often enough.
+```
+```python answer
+import math
+
+
+def left(slope, layers):
+    return slope ** layers
+
+
+TANH = 14
+
+
+def clip(g, most):
+    length = math.sqrt(sum(one * one for one in g))
+    if length <= most:
+        return g
+    return [one * most / length for one in g]
+```
+
 # A way round
+## Add what came in
 However deep the network, let there be a way on which nothing is lost. A **residual** layer does not give `f(x)`, but **`x + f(x)`**. It only says what should be different.
 
 The slope of `x + f(x)` is `1 + f'(x)`. So even if f has a slope of nearly 0, a 1 is there, and the blame walks through.
@@ -165,7 +318,75 @@ def residual(slopes):
     return out
 ```
 
+## A layer that does nothing
+Sometimes the best a layer can do is pass on what it was given. Here are two stacks of 20 layers, each layer `max(0, w · x)`. One is plain, and the other adds what came in.
+
+To give back its input, each stack needs a different `w`. Find both by thinking, not by trying.
+
+Networks begin with small weights, near 0. Which stack is then nearer to passing its input on?
+
+> **Then.** Set `PLAIN_W` and `RESIDUAL_W`. Write `off(stack, w)`, how far a stack's answer is from its input, the most over `XS`. Then say which is `NEARER` when begun at 0.001.
+
+```python start identity.py
+def plain(x, w, layers=20):
+    for _ in range(layers):
+        x = max(0.0, w * x)
+    return x
+
+
+def residual(x, w, layers=20):
+    for _ in range(layers):
+        x = x + max(0.0, w * x)
+    return x
+
+
+XS = [0.5, 1.0, 2.0, 7.0]
+PLAIN_W = None
+RESIDUAL_W = None
+NEARER = None          # 'plain' or 'residual'
+
+
+def off(stack, w):
+    return 0.0
+
+
+print('begun at 0.001:  plain is off by', off(plain, 0.001), '  residual by', off(residual, 0.001))
+```
+```python tests
+check('the plain stack gives its input back', lambda: [plain(x, PLAIN_W) for x in XS], XS)
+check('so does the residual one', lambda: [residual(x, RESIDUAL_W) for x in XS], XS)
+check('how far off, plain', lambda: round(off(plain, 0.001), 4), 7.0)
+check('how far off, residual', lambda: round(off(residual, 0.001), 4), 0.1413)
+check('the nearer', lambda: NEARER, 'residual')
+```
+```done
+A plain layer must learn a weight of exactly 1 to pass things on, and twenty of them must all learn it. A residual layer passes things on with all its weights at 0, where it begins, and learns only what to add.
+```
+```python answer
+def plain(x, w, layers=20):
+    for _ in range(layers):
+        x = max(0.0, w * x)
+    return x
+
+
+def residual(x, w, layers=20):
+    for _ in range(layers):
+        x = x + max(0.0, w * x)
+    return x
+
+
+XS = [0.5, 1.0, 2.0, 7.0]
+PLAIN_W = 1.0
+RESIDUAL_W = 0.0
+NEARER = 'residual'
+
+
+def off(stack, w):
+    return max(abs(stack(x, w) - x) for x in XS)
+```
+
 # A ball that rolls
+## Speed that is kept
 This valley is a gorge: steep from side to side, and hardly falling along its length. Plain descent bounces between the walls, and creeps along.
 
 Think of a heavy ball instead. It keeps some of its speed. Going to and fro cancels out, and going along adds up. That is **momentum**.
@@ -237,7 +458,73 @@ def roll(rate=0.03, keep=0.9, steps=100):
     return way
 ```
 
+## How much to keep?
+If keeping some speed helps, keeping nearly all of it should help more. Should it?
+
+The chart draws the loss of four balls on the same gorge, each keeping a different share of its speed: 0.5, 0.8, 0.9 and 0.99. It is drawn in powers of ten: each line lower on the chart is a loss ten times smaller.
+
+> **Then.** Before you run it, write in `GUESS` which ends lowest after 100 steps. Then write `best_keep(keeps)`, which finds that one for any list of them.
+
+```python start keep.py on
+import math
+
+KEEPS = [0.5, 0.8, 0.9, 0.99]
+GUESS = None
+
+
+def best_keep(keeps):
+    return keeps[0]
+
+
+for keep in KEEPS:
+    for step, one in enumerate(roll(keep=keep)):
+        print(f'@line loss/keep-{keep}', step, math.log10(one))
+print('the lowest:', best_keep(KEEPS))
+```
+```python tests
+check('of the four', lambda: best_keep(KEEPS), 0.8)
+check('of another list', lambda: best_keep([0.99, 0.0, 0.95]), 0.0)
+check('your guess', lambda: GUESS, 0.8)
+```
+```done
+At 0.99 the ball keeps so much speed that it swings from wall to wall for a long time. Too little keeps nothing, too much never settles, and 0.9 is common because it is rarely far from the best.
+```
+```python answer
+def loss(w):
+    return 0.5 * (w[0] ** 2 + 50 * w[1] ** 2)
+
+
+def slope(w):
+    return [w[0], 50 * w[1]]
+
+
+def walk(rate=0.03, steps=100):
+    w, way = [10.0, 1.0], []
+    for _ in range(steps):
+        w = [a - rate * s for a, s in zip(w, slope(w))]
+        way.append(loss(w))
+    return way
+
+
+def roll(rate=0.03, keep=0.9, steps=100):
+    w, v, way = [10.0, 1.0], [0.0, 0.0], []
+    for _ in range(steps):
+        v = [keep * one + s for one, s in zip(v, slope(w))]
+        w = [a - rate * one for a, one in zip(w, v)]
+        way.append(loss(w))
+    return way
+
+
+KEEPS = [0.5, 0.8, 0.9, 0.99]
+GUESS = 0.8
+
+
+def best_keep(keeps):
+    return min(keeps, key=lambda keep: roll(keep=keep)[-1])
+```
+
 # A step of its own for each
+## Two means for each weight
 Some weights get large slopes, others tiny ones. One learning rate cannot suit both.
 
 **Adam** keeps two running means for each weight: of its slope, `m`, and of its slope squared, `v`. Then it steps by `m / √v`. So every weight takes steps of about the same length, however steep its place is.
@@ -289,7 +576,88 @@ def adam(slope, w, rate=0.1, steps=200, a=0.9, b=0.999):
     return w
 ```
 
+## Without the correction, on paper
+Why correct the means at all? Work out the first step without it, by hand.
+
+Both means begin at 0. After one slope `g`, `m` is `(1 - a) · g` and `v` is `(1 - b) · g²`. Uncorrected, the step is `rate · m / √v`. Put the two in and see what is left: the size of `g` falls out.
+
+> **Then.** On paper, find the length of that first step for a rate of 0.1 and the usual `a` and `b`, and write it in `FIRST`. Then write `first(rate, a, b)`, its length for any of them.
+
+```python start uncorrected.py
+FIRST = None
+
+
+def first(rate, a, b):
+    """The length of Adam's first step, with its means not corrected."""
+    return rate
+```
+```python tests
+import math
+def taken(g, rate, a, b):
+    m, v = (1 - a) * g, (1 - b) * g ** 2
+    return abs(rate * m / (math.sqrt(v) + 1e-12))
+check('worked out by hand', lambda: round(FIRST, 3), 0.316)
+check('the usual a and b', lambda: round(first(0.1, 0.9, 0.999), 6), round(taken(-500.0, 0.1, 0.9, 0.999), 6))
+check('other a and b', lambda: round(first(0.01, 0.5, 0.9), 6), round(taken(0.002, 0.01, 0.5, 0.9), 6))
+check('whatever the slope', lambda: round(first(1.0, 0.8, 0.99), 6), round(taken(3.0, 1.0, 0.8, 0.99), 6))
+```
+```done
+`rate · (1 - a) / √(1 - b)`: more than three times too long, and the steps after it are wrong too, until the means fill up. The correction makes the first step exactly as long as the rate, which is what you asked for.
+```
+```python answer
+import math
+
+FIRST = 0.1 * 0.1 / math.sqrt(0.001)
+
+
+def first(rate, a, b):
+    return rate * (1 - a) / math.sqrt(1 - b)
+```
+
+## One rate for both
+Without Adam, one rate serves both weights of this lesson's first program: the flat one, whose slope is `0.01 · (w - 3)`, and the steep one, `1000 · (w - 3)`.
+
+The steep weight decides how large that rate may be. Above some border it jumps over its floor and flies away.
+
+> **Then.** Find `RATE`, as large as you can while the steep weight still lands within 0.01 of 3 in 200 steps. Then read how far the flat one still has to go, and write it in `FLAT_LEFT`, to two places.
+
+```python start one_rate.py
+def plain(rate, steps=200):
+    w = [0.0, 0.0]
+    for _ in range(steps):
+        g = [0.01 * (w[0] - 3), 1000 * (w[1] - 3)]
+        w = [one - rate * s for one, s in zip(w, g)]
+    return w
+
+
+RATE = 0.1
+FLAT_LEFT = None
+
+print('after 200 steps at', RATE, ':', plain(RATE))
+```
+```python tests
+check('the steep one lands', lambda: abs(plain(RATE)[1] - 3) < 0.01)
+check('as large as it may be, nearly', lambda: RATE >= 0.0015)
+check('how far the flat one has to go', lambda: round(FLAT_LEFT, 2), round(3 - plain(RATE)[0], 2))
+```
+```done
+At the largest safe rate the flat weight has hardly moved: it would need some 300,000 steps to come as near. Adam got both there in 200, because each weight's step was measured against its own slope.
+```
+```python answer
+def plain(rate, steps=200):
+    w = [0.0, 0.0]
+    for _ in range(steps):
+        g = [0.01 * (w[0] - 3), 1000 * (w[1] - 3)]
+        w = [one - rate * s for one, s in zip(w, g)]
+    return w
+
+
+RATE = 0.0019
+FLAT_LEFT = 2.99
+```
+
 # How many at a time?
+## A guess at the slope
 The true slope takes all examples. The slope of a few, a **batch**, is a guess at it, and far cheaper.
 
 How good a guess? Its noise falls with the **square root** of the batch. Four times the examples, half the noise. So from 1 to 64 much is won, and from 10,000 to 40,000 little, at four times the work.
@@ -338,7 +706,69 @@ def noise(size, tries=400):
     return math.sqrt(sum((one - middle) ** 2 for one in means) / tries)
 ```
 
+## The same work, spent another way
+Say you may look at 640 examples in all. With batches of 1 that is 640 noisy steps, and with batches of 64 only 10 sure ones. Which ends nearer the floor?
+
+Here the loss of one example `s` is `(w - s)² / 2`, so its slope is `w - s`, and the floor is the mean of `SLOPES`, near 2. Each step goes against the mean slope of its batch.
+
+> **Then.** Write `train(size)`: from `start`, steps against the mean slope of `size` examples drawn at random, until the budget is spent. Before you run it, guess which size is `BEST`.
+
+```python start budget.py on
+def train(size, budget=640, start=10.0, rate=0.1):
+    return start
+
+
+def error(size, runs=200):
+    random.seed(3)
+    return sum(abs(train(size) - 2) for _ in range(runs)) / runs
+
+
+SIZES = [1, 2, 4, 8, 16, 32, 64, 128]
+BEST = None
+for size in SIZES:
+    print('@line how-far-off', math.log2(size), error(size))
+```
+```python tests
+check('with nothing to spend it stays', lambda: train(4, budget=0), 10.0)
+check('one batch of all: one step', lambda: 9.1 < train(640) < 9.3)
+check('your BEST is the nearest', lambda: BEST == min(SIZES, key=error))
+check('and neither end wins', lambda: BEST not in (1, 128))
+```
+```done
+Small batches waste the budget on noise, and large ones on too few steps. The best lies between, and where depends on the noise and the valley, so people try a few.
+```
+```python answer
+import math
+import random
+
+random.seed(1)
+SLOPES = [random.gauss(2, 5) for _ in range(5000)]
+
+
+def noise(size, tries=400):
+    means = [sum(random.choices(SLOPES, k=size)) / size for _ in range(tries)]
+    middle = sum(means) / tries
+    return math.sqrt(sum((one - middle) ** 2 for one in means) / tries)
+
+
+def train(size, budget=640, start=10.0, rate=0.1):
+    w = start
+    for _ in range(budget // size):
+        w -= rate * (w - sum(random.choices(SLOPES, k=size)) / size)
+    return w
+
+
+def error(size, runs=200):
+    random.seed(3)
+    return sum(abs(train(size) - 2) for _ in range(runs)) / runs
+
+
+SIZES = [1, 2, 4, 8, 16, 32, 64, 128]
+BEST = 16
+```
+
 # Keep every layer in shape
+## Mean 0, spread 1
 While a network learns, the numbers each layer gets keep moving: larger today, smaller tomorrow. Each layer aims at a target that will not stand still.
 
 **Layer normalisation** brings them back into shape each time: mean 0, spread 1. Then it lets the network stretch and shift them again by two numbers it learns, `scale` and `shift`, in case it wants to.
@@ -378,7 +808,104 @@ def norm(x, scale=1.0, shift=0.0):
     return [scale * (one - mean) / math.sqrt(variance + 1e-5) + shift for one in x]
 ```
 
+## Across the batch, or across the layer
+There is a second way to normalise. Take one number of a layer, look at it in every example of the batch, and bring **those** to mean 0 and spread 1. That is **batch normalisation**, the cousin used for pictures.
+
+A batch is a table: a row for each example, a column for each number. Layer normalisation works along a row, and batch normalisation down a column.
+
+> **Then.** Write `batch_norm(rows)`, with the same `1e-5`. Before you run it, decide what it makes of a batch of a single row, and write that in `ALONE`.
+
+```python start across.py on
+def batch_norm(rows):
+    return rows
+
+
+BATCH = [[1, 10, 0], [3, 30, 0], [2, 20, 6]]
+ALONE = None
+print('down each column:', [[round(v, 2) for v in row] for row in batch_norm(BATCH)])
+print('along each row:  ', [[round(v, 2) for v in norm(row)] for row in BATCH])
+```
+```python tests
+close = lambda a, b: all(abs(x - y) < 1e-3 for one, other in zip(a, b) for x, y in zip(one, other))
+check('two rows', lambda: close(batch_norm([[1, 10], [3, 30]]), [[-1, -1], [1, 1]]))
+check('down the columns', lambda: close(batch_norm(BATCH), [[-1.2247, -1.2247, -0.7071], [1.2247, 1.2247, -0.7071], [0, 0, 1.4142]]))
+check('a batch of one', lambda: close(batch_norm([[3, 1, 4]]), [[0, 0, 0]]))
+check('what you decided', lambda: close(ALONE, [[0, 0, 0]]) and len(ALONE[0]) == 3)
+```
+```done
+A batch of one is all zeros, and what each example becomes depends on the others beside it. That is why language models, which often run one example at a time, normalise along the layer.
+```
+```python answer
+import math
+
+
+def norm(x, scale=1.0, shift=0.0):
+    mean = sum(x) / len(x)
+    variance = sum((one - mean) ** 2 for one in x) / len(x)
+    return [scale * (one - mean) / math.sqrt(variance + 1e-5) + shift for one in x]
+
+
+def batch_norm(rows):
+    columns = [norm(list(column)) for column in zip(*rows)]
+    return [list(row) for row in zip(*columns)]
+
+
+BATCH = [[1, 10, 0], [3, 30, 0], [2, 20, 6]]
+ALONE = [[0.0, 0.0, 0.0]]
+```
+
+## Leave out the mean
+The simpler form many language models use leaves out the mean and the shift. It only divides by the **root of the mean square**: `√(mean of x² + 1e-5)`, and then multiplies by `scale`.
+
+That is one pass over the numbers in place of two. It is called RMS normalisation.
+
+> **Further.** Write `rms_norm(x, scale)`. Which inputs does it treat differently from `norm`?
+
+```python start rms.py on
+def rms_norm(x, scale=1.0):
+    return x
+
+
+for x in ([3, 4], [2, 2], [-1, 1]):
+    shown = [round(one, 3) for one in rms_norm(x)], [round(one, 3) for one in norm(x)]
+    print(x, '  rms:', shown[0], '  norm:', shown[1])
+```
+```python tests
+close = lambda a, b: all(abs(x - y) < 1e-3 for x, y in zip(a, b))
+check('three and four', lambda: close(rms_norm([3, 4]), [0.8485, 1.1314]))
+check('all alike is not all zero', lambda: close(rms_norm([2, 2]), [1, 1]))
+check('scaled', lambda: close(rms_norm([3, 4], 2), [1.6971, 2.2627]))
+check('a hundred times larger: the same', lambda: close(rms_norm([300, 400]), rms_norm([3, 4])))
+```
+```done
+Where the numbers already have a mean near 0 the two agree, and RMS is cheaper. Where they do not, as with `[2, 2]`, it keeps what the mean said.
+```
+```python answer
+import math
+
+
+def norm(x, scale=1.0, shift=0.0):
+    mean = sum(x) / len(x)
+    variance = sum((one - mean) ** 2 for one in x) / len(x)
+    return [scale * (one - mean) / math.sqrt(variance + 1e-5) + shift for one in x]
+
+
+def batch_norm(rows):
+    columns = [norm(list(column)) for column in zip(*rows)]
+    return [list(row) for row in zip(*columns)]
+
+
+BATCH = [[1, 10, 0], [3, 30, 0], [2, 20, 6]]
+ALONE = [[0.0, 0.0, 0.0]]
+
+
+def rms_norm(x, scale=1.0):
+    root = math.sqrt(sum(one * one for one in x) / len(x) + 1e-5)
+    return [scale * one / root for one in x]
+```
+
 # Work with half the team away
+## Switched off at random
 While learning, switch off each neuron with a chance of one half, others each time. That is **dropout**. Nobody can rely on one particular colleague, so each has to be useful by itself. It overfits less.
 
 In use, everyone is there. Then the sums would be twice as large as in training. So in training, those that stay speak **louder**: divided by the chance to stay.
@@ -418,4 +945,49 @@ def dropout(x, away, training=True):
     if not training:
         return x
     return [0.0 if random.random() < away else one / (1 - away) for one in x]
+```
+
+## The setting that was forgotten
+Here is a small model with dropout in it. `run(x, training)` is told whether it is learning or in use.
+
+Asked the same question three times in use, it gives three answers. Read what it prints, and then the code.
+
+> **Then.** Find why, and mend it, so that in use it always gives the same answer while in training it still drops.
+
+```python start forgot.py on
+W = [0.5, -0.2, 0.8, 0.1]
+
+
+def run(x, training):
+    h = dropout([w * v for w, v in zip(W, x)], 0.5)
+    return sum(h)
+
+
+print('in use, asked three times:', [round(run([1, 2, 3, 4], training=False), 2) for _ in range(3)])
+print('in training:', [round(run([1, 2, 3, 4], training=True), 2) for _ in range(3)])
+```
+```python tests
+random.seed(5)
+check('in use, the same each time', lambda: {round(run([1, 2, 3, 4], False), 6) for _ in range(20)}, {2.9})
+check('in training it still drops', lambda: len({round(run([1, 2, 3, 4], True), 6) for _ in range(50)}) > 1)
+```
+```done
+`run` was told, and never told `dropout`. A model that answers differently each time it is asked is the first sign of it, and the mend is one word.
+```
+```python answer
+import random
+
+
+def dropout(x, away, training=True):
+    if not training:
+        return x
+    return [0.0 if random.random() < away else one / (1 - away) for one in x]
+
+
+W = [0.5, -0.2, 0.8, 0.1]
+
+
+def run(x, training):
+    h = dropout([w * v for w, v in zip(W, x)], 0.5, training)
+    return sum(h)
 ```
