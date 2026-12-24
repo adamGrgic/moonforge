@@ -7,7 +7,8 @@
 //   STANDIN_KEY       the one key it takes, as a Mythwright the person runs and granted a key in; else its owner's and those it makes
 //   STANDIN_GRANT     what `key` prints, as the person's own mw would
 //   STANDIN_AGENT     a stand-in agent program, `standin`, that may be connected to Ask, and says it offers two models; with
-//                     STANDIN_REPORTED, the model it says it ran on where none was chosen for it. No program is ever run.
+//                     STANDIN_REPORTED, the model it says it ran on where none was chosen for it; with STANDIN_MODELS_LATE, its
+//                     list of models is empty the first time it is read. No program is ever run.
 //
 // Given a data folder (--data) that another of it serves, it says so and ends, as Mythwright does.
 
@@ -53,6 +54,7 @@ if (args[0] === 'version') {
   let blocks = false;
   /** The stand-in agent's slot, as Mythwright keeps one (STANDIN_AGENT). */
   const agent = { name: 'guide', adapter: 'standin', active: false, model: null };
+  let late = 0;
   const channels = [];
   const server = createServer((request, answer) => {
     let body = '';
@@ -98,7 +100,8 @@ if (args[0] === 'version') {
           return say(200, { ...agent, model_name: named() });
         }
         if (route === 'DELETE /api/agents/guide') return (agent.active = false), say(200, {});
-        if (route === 'GET /api/providers/standin/models') return say(200, { models: MODELS });
+        // With STANDIN_MODELS_LATE its list is empty the first time it is read, as a program not yet asked has none to give.
+        if (route === 'GET /api/providers/standin/models') return say(200, { models: process.env.STANDIN_MODELS_LATE && (late += 1) === 1 ? [] : MODELS });
         if (route === 'POST /api/providers/standin/models') return say(200, { models: MODELS });
         if (route === 'GET /api/packages') return say(200, { packages: [{ name: 'standin', title: 'Stand-in Agent', program: 'standin', agent: true, available: true, models: 'asked' }], offered: [] });
         if (route === 'GET /api/channels') return say(200, { channels });

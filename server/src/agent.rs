@@ -292,14 +292,18 @@ impl Agent {
         // The model it runs on and those it offers, as they were said: by its program, and by its check.
         if let Some(one) = slot(NAME).or_else(|| slot(OWN).filter(|_| !on.is_null())) {
             let adapter = one["adapter"].as_str().unwrap_or_default().to_string();
+            // Kept once its program has said some: a list asked before it has answered is empty, and kept so it would leave the model
+            // unchosen all session, the line naming what the default's note says while the program ran its own default.
             let offers = (!adapter.is_empty()).then(|| {
                 let mut offers = self.offers.lock().expect("offers lock");
-                offers
-                    .entry(adapter.clone())
-                    .or_insert_with(|| {
-                        self.get(&way, &format!("/api/providers/{adapter}/models")).unwrap_or(Value::Null)
-                    })
-                    .clone()
+                if let Some(said) = offers.get(&adapter) {
+                    return said.clone();
+                }
+                let said = self.get(&way, &format!("/api/providers/{adapter}/models")).unwrap_or(Value::Null);
+                if said["models"].as_array().is_some_and(|all| !all.is_empty()) {
+                    offers.insert(adapter.clone(), said.clone());
+                }
+                said
             });
             crate::found::modelled(&mut on, one, offers.as_ref());
             // Neither chosen nor said: the one its provider marks as its default is chosen for it, as a person's choice would be, so

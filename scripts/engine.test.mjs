@@ -217,6 +217,22 @@ test('the server starts its Mythwright with a data folder, settings and port of 
     });
   }));
 
+test('the agent started for the person is given the model its line names before its first question, though its list came late', { skip: noServer }, () =>
+  scratch(async (at) => {
+    const record = join(at, 'own.jsonl');
+    await served(at, STANDIN, { STANDIN_AGENT: '1', STANDIN_MODELS_LATE: '1', HOME: join(at, 'home'), STANDIN_RECORD: record }, async ({ ask }) => {
+      const connected = await ask('POST', '/ask/connect?in=loop', { program: 'standin' });
+      assert.equal(connected.status, 200, JSON.stringify(connected.said));
+      // Ask is read as its line is drawn: once while its program's list is empty, then again.
+      await ask('GET', '/ask?in=loop');
+      const seen = await ask('GET', '/ask?in=loop');
+      const slots = lines(record).filter((one) => one.slot).map((one) => one.slot.model ?? null);
+      // What the turn's program is started with is the slot's model (Mythwright's package passes `--model` from it): so the slot has it.
+      assert.equal(slots.at(-1), 'deep', `the slot is given the model the default stands for: ${JSON.stringify(slots)}`);
+      assert.equal(seen.said.on?.chosen, 'deep', JSON.stringify(seen.said.on));
+    });
+  }));
+
 test('what held.sh starts ends when what started it is killed, by any signal, and what another started goes on', { timeout: 120_000 }, () =>
   scratch(async (at) => {
     const serve = (name) => {

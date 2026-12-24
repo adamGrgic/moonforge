@@ -44,7 +44,8 @@ import { putIn } from './engine/recipe.ts';
 import { Played, PLAYED_ITEMS, PLAYED_KEYS, playedCommands, playingNow } from './played.tsx';
 import { homed } from './homes.ts';
 import { classic, info, places as homes } from './info.ts';
-import { besideFor, blanksIn, closable, DONE, doneIn, fillBlank, isBlank, isPage, LEVEL, levelOf, nextBlank, openOnPage, PAGE, PAGE_PANELS, pageDock, pagesOf, readingAt, sectionsOf } from './page.ts';
+import { besideFor, blanksIn, closable, DONE, doneIn, heldIn, holderOf, isBlank, isPage, isPageTab, LEVEL, levelOf, nextBlank, openOnPage, PAGE, PAGE_PANELS, pageDock, pagesOf, readingAt, sectionsOf } from './page.ts';
+import type { Held } from './page.ts';
 import { Context, PageFocus } from './pageview.tsx';
 import { piecesOf } from './notebook.ts';
 import { HOW, lessonOf } from './lessons.ts';
@@ -258,10 +259,22 @@ const app: Template = {
     const titled = (id: string, title = home(id).title) => {
       if (app.views.get(id)?.title !== title) app.views.add({ id, title, home: home(id).home, body: { kind: 'custom', component: drawn.get(id) } });
     };
+    // Each tab of the page holds a lesson of its own (page.ts, `Held`), kept by the tab's id: the bench has one lesson open, the one of
+    // the tab in front, and going to another tab opens that one's lesson as it was left. A tab with no entry is blank.
+    const TABS = 'moonforge.tabs';
+    let held: Record<string, Held> = heldIn(kept.read(TABS));
+    const tabsHeard = new Set<() => void>();
+    const keepHeld = () => (kept.write(TABS, JSON.stringify(held)), tabsHeard.forEach((one) => one()));
+    /** The tab of the page in front, where one is: none beside the panels, or with a widget in front among the page's tabs. */
+    const frontTab = (): string | null => {
+      const pages = paged() ? pagesOf(app.dock) : null;
+      return pages?.active && isPageTab(pages.active) ? pages.active : null;
+    };
     /** On the page every tab has the tree at its left, with the workspace over it: what is drawn of a panel among the page's tabs is
      *  put beside it. The tree is drawn in the tab in front alone, so that there is one of it. */
     function Paged({ id, draw: Draw }: { id: string; draw: ComponentType }) {
       useHeard((heard) => app.listen(heard));
+      useHeard((heard) => (tabsHeard.add(heard), () => void tabsHeard.delete(heard)));
       const pages = paged() ? pagesOf(app.dock) : null;
       if (!pages || !pages.tabs.includes(id)) return <Draw />;
       return (
@@ -292,8 +305,9 @@ const app: Template = {
     panel('steps', () => <Steps bench={bench} />);
     panel('tune', () => <ThisStep app={app} bench={bench} />);
     panel('artifacts', () => <Artifacts app={app} bench={bench} light={light} page={() => <Simulation app={app} bench={bench} />} />);
-    // On the page the lesson's tab is its notebook with the column beside it, what the piece in focus comes to.
-    panel('notebook', () =>
+    // On the page a tab with a lesson is its notebook with the column beside it, what the piece in focus comes to. It is drawn in the
+    // tab in front alone, as the bench has that tab's lesson open: the others are drawn again as they come to the front.
+    const lessonPage = () =>
       paged() ? (
         <div class="pg-page">
           {/* The page scrolls in a column as wide as its words, so its bar stands beside them; a wheel turned in the room either
@@ -316,13 +330,15 @@ const app: Template = {
         </div>
       ) : (
         <Notebook app={app} bench={bench} sliders={sliders} light={light} onOpen={(id) => reveal(id, true)} />
-      ),
-    );
+      );
+    panel('notebook', () => (paged() && frontTab() !== 'notebook' ? null : lessonPage()));
+    /** The page of the lesson in front: the tab in front's on the page, the notebook's beside the panels. */
+    const pageNow = () => document.getElementById(`view-${frontTab() ?? 'notebook'}`);
     panel('registers', () => <Registers bench={bench} />);
     panel('graphics', () => <Graphics packs={toolPacks} failed={(error) => app.toasts.add(error.message, { kind: 'error' })} />);
     /** The lines chosen together, in the order they are drawn, where the tree lets several be chosen. */
     let chosenLines: readonly string[] = [];
-    const tree = (sections?: Parameters<typeof Projects>[0]['sections']) => <Projects app={app} places={places} bench={bench} kept={kept} onAdd={() => app.run('project.new')} onChosen={(lines) => (chosenLines = lines)} onOpen={(part, component) => (places.goTo(part), reveal(component), sections && requestAnimationFrame(() => { const page = document.querySelector<HTMLElement>('#view-notebook .pg-main > .nb'); page?.querySelector<HTMLElement>(':scope > .nb-page')?.style.removeProperty('padding-bottom'); page?.scrollTo({ top: 0 }); }))} onSee={(part, artifact) => (places.goTo(part), bench.see(artifact), app.openView('artifacts'))} sections={sections} />;
+    const tree = (sections?: Parameters<typeof Projects>[0]['sections']) => <Projects app={app} places={places} bench={bench} kept={kept} onAdd={() => app.run('project.new')} onChosen={(lines) => (chosenLines = lines)} onOpen={(part, component) => (places.goTo(part), reveal(component), sections && requestAnimationFrame(() => { const page = pageNow()?.querySelector<HTMLElement>('.pg-main > .nb'); page?.querySelector<HTMLElement>(':scope > .nb-page')?.style.removeProperty('padding-bottom'); page?.scrollTo({ top: 0 }); }))} onSee={(part, artifact) => (places.goTo(part), bench.see(artifact), app.openView('artifacts'))} sections={sections} />;
     panel('projects', () => tree());
     /** Where a right answer goes on to: the next lesson of the part, as Next lesson does, else the next part; none at the very end. */
     const onward = () => {
@@ -345,7 +361,7 @@ const app: Template = {
       return { lesson: lineOf(here, open.id), under: [lineOf(here, open.id), lineOf(here), projectLine(places.project.id), ...round], all };
     };
     /** Where a section begins on the page that is drawn: its cell. */
-    const anchorOf = (section: ReturnType<typeof sectionsNow>['all'][number]): HTMLElement | null => document.querySelectorAll<HTMLElement>('#view-notebook .nb-piece')[section.piece] ?? null;
+    const anchorOf = (section: ReturnType<typeof sectionsNow>['all'][number]): HTMLElement | null => (pageNow()?.querySelectorAll<HTMLElement>('.nb-piece') ?? [])[section.piece] ?? null;
     // The index of one big page: the level the tree is at, and the section being read, which it marks as the page is scrolled.
     const told = new Set<() => void>();
     const tellIndex = () => told.forEach((one) => one());
@@ -356,7 +372,7 @@ const app: Template = {
       tellIndex();
     };
     const readNow = () => {
-      const page = document.querySelector<HTMLElement>('#view-notebook .pg-main > .nb');
+      const page = pageNow()?.querySelector<HTMLElement>('.pg-main > .nb');
       if (!page || !page.checkVisibility()) return read(null);
       const line = page.getBoundingClientRect().top + 72;
       // At the foot of the page the last section is the one being read, however short it is.
@@ -388,9 +404,11 @@ const app: Template = {
         tellIndex();
       },
       reading: () => reading,
-      progress: () => ({ done: doneIn(kept.read(DONE)), now: sectionsNow().lesson, reading }),
+      progress: () => ({ done: doneIn(kept.read(DONE)), now: sectionsNow().lesson, reading, held: new Set(Object.values(held).map((one) => lineOf(one.part, one.lesson))) }),
       listen: (heard: () => void) => (told.add(heard), () => void told.delete(heard)),
     };
+    // A lesson open in another tab is marked in the index as well, as tabs come to hold lessons and let them go.
+    tabsHeard.add(tellIndex);
     // A lesson is done once its answer is right, and stays so: its line in the index is marked with it.
     bench.listen(() => {
       // A lesson of several steps is done once each of them is right.
@@ -403,7 +421,7 @@ const app: Template = {
     const toSection = (at: number) => {
       const section = sectionsNow().all[at];
       if (!section) return;
-      if (groupOf(app.dock.root, 'notebook')?.active !== 'notebook') app.openView('notebook');
+      if (paged() ? !frontTab() : groupOf(app.dock.root, 'notebook')?.active !== 'notebook') app.openView('notebook');
       requestAnimationFrame(() => {
         const anchor = anchorOf(section);
         if (!anchor) return;
@@ -423,7 +441,7 @@ const app: Template = {
         void anchor.offsetWidth;
         anchor.classList.add('mf-landed');
         read(at);
-        const piece = document.querySelectorAll<HTMLElement>('#view-notebook .nb-piece')[section.piece];
+        const piece = (pageNow()?.querySelectorAll<HTMLElement>('.nb-piece') ?? [])[section.piece];
         if (section.at === null && piece?.dataset.mfLang) focus.choose(section.piece);
       });
     };
@@ -451,7 +469,8 @@ const app: Template = {
         <p>Open a lesson from the tree, and it opens in this tab.</p>
       </div>
     );
-    const addBlank = (id: string) => app.views.add({ id, title: 'New tab', home: 'code', body: { kind: 'custom', component: () => <Paged id={id} draw={blankPage} /> } });
+    const tabDraw = (id: string) => () => (held[id] ? (frontTab() === id ? lessonPage() : null) : blankPage());
+    const addBlank = (id: string, title = held[id]?.name || 'New tab') => app.views.add({ id, title, home: 'code', body: { kind: 'custom', component: () => <Paged id={id} draw={tabDraw(id)} /> } });
     const keepBlanks = (all: readonly string[]) => kept.write(BLANKS, JSON.stringify(all));
     for (const id of blanksIn(kept.read(BLANKS))) addBlank(id);
     const newBlank = () => {
@@ -463,6 +482,104 @@ const app: Template = {
     };
     app.commands.add({ id: 'layout.tab', name: 'New tab', run: newBlank });
     bind({ 'alt+l': 'layout.tab', 'alt+shift+q': 'layout.page' });
+    /** The lesson the bench has open, by its part and its id: a lesson, or a folder seen as a notebook. */
+    const lessonNow = (): { part: string; lesson: string } | null => {
+      const { folder, lesson } = bench.folder;
+      const id = lesson?.id ?? folder?.id ?? null;
+      return id ? { part: places.part.id, lesson: id } : null;
+    };
+    const lessonName = () => {
+      const { folder, lesson, files } = bench.folder;
+      return folder?.name ?? (lesson ? bench.tree.titleOf(lesson) : null) ?? files[0]?.name ?? 'Lesson';
+    };
+    const holds = (tab: string, now = lessonNow()) => !!now && held[tab]?.part === now.part && held[tab]?.lesson === now.lesson;
+    const scrollerOf = (tab: string) => document.getElementById(`view-${tab}`)?.querySelector<HTMLElement>('.pg-main > .nb') ?? null;
+    /** Each tab's title is its lesson's name; a blank tab's says so. */
+    const retitle = (tab: string) => {
+      const name = held[tab]?.name || (tab === 'notebook' ? lessonName() : 'New tab');
+      if (tab === 'notebook') titled('notebook', name);
+      else if (app.views.get(tab)?.title !== name) addBlank(tab, name);
+    };
+    /** Where the tab in front was left: how far its page is scrolled and the cell in focus, while it still shows its own lesson. */
+    const leave = (tab: string) => {
+      const one = held[tab];
+      if (!one || !holds(tab)) return;
+      held = { ...held, [tab]: { ...one, scroll: scrollerOf(tab)?.scrollTop ?? one.scroll, cell: focus.chosen } };
+      keepHeld();
+    };
+    // Until the tab in front has been shown as it starts, a lesson the bench opens of itself is not one chosen in a tab.
+    let switching = !SEE;
+    let front = frontTab();
+    /** A tab come to the front shows its lesson as it was left; a blank one the index at its top level. */
+    const arrive = (tab: string) => {
+      const one = held[tab];
+      if (!one) {
+        if (index.level() !== 'all') (kept.write(LEVEL, 'all'), tellIndex());
+        return retitle(tab);
+      }
+      if (!holds(tab)) {
+        switching = true;
+        if (places.part.id !== one.part) places.goTo(one.part);
+        reveal(one.lesson);
+        requestAnimationFrame(() => (switching = false));
+      }
+      if (index.level() !== 'project') (kept.write(LEVEL, 'project'), tellIndex());
+      // After the page has been drawn, and after a lesson opened has gone to its top, it is put back where it was.
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          if (frontTab() !== tab) return;
+          scrollerOf(tab)?.scrollTo({ top: one.scroll });
+          if (one.cell !== null) focus.choose(one.cell);
+        }),
+      );
+    };
+    app.listen(() => {
+      const tab = frontTab();
+      if (tab === front) return;
+      if (front) leave(front);
+      front = tab;
+      if (tab) arrive(tab);
+    });
+    // A lesson opened in the tab in front is that tab's, unless another tab holds it already: then that tab is gone to, and this one
+    // keeps its own. Going to another tab's lesson as it comes to the front is not opening one.
+    bench.listen(() => {
+      const tab = frontTab();
+      const now = lessonNow();
+      if (!tab || !now || switching) return;
+      if (holds(tab, now)) {
+        if (held[tab]!.name !== lessonName()) ((held = { ...held, [tab]: { ...held[tab]!, name: lessonName() } }), keepHeld(), retitle(tab));
+        return;
+      }
+      const other = holderOf(held, now.part, now.lesson, tab);
+      if (other && groupOf(app.dock.root, other)) return void requestAnimationFrame(() => app.setDock((was) => activate(was, other)));
+      held = { ...held, [tab]: { ...now, name: lessonName(), scroll: 0, cell: null } };
+      keepHeld();
+      retitle(tab);
+    });
+    // Where the tab in front is scrolled to is kept as it is scrolled, so that a reload finds it there too.
+    let keeping: ReturnType<typeof setTimeout> | undefined;
+    document.addEventListener('scroll', (event) => {
+      const tab = frontTab();
+      if (!tab || !(event.target as Element).matches?.('.pg-main > .nb')) return;
+      clearTimeout(keeping);
+      keeping = setTimeout(() => leave(tab), 250);
+    }, true);
+    focus.listen(() => front && held[front] && holds(front) && held[front]!.cell !== focus.chosen && leave(front));
+    // As it starts, the tab in front shows its own lesson; the first tab holds the lesson open where it holds none yet.
+    if (!SEE)
+      requestAnimationFrame(() => {
+        if (!paged()) return void (switching = false);
+        // The tabs are kept with the layout, in this browser; what another browser's tabs held is let go.
+        const tabs = pagesOf(app.dock)?.tabs ?? [];
+        const gone = Object.keys(held).filter((tab) => !tabs.includes(tab));
+        if (gone.length) ((held = Object.fromEntries(Object.entries(held).filter(([tab]) => tabs.includes(tab)))), keepHeld());
+        const now = lessonNow();
+        if (!held.notebook && now && tabs.includes('notebook')) ((held = { ...held, notebook: { ...now, name: lessonName(), scroll: 0, cell: null } }), keepHeld());
+        for (const tab of tabs) if (isPageTab(tab)) retitle(tab);
+        front = frontTab();
+        if (front) arrive(front);
+        requestAnimationFrame(() => (switching = false));
+      });
     panel('time', () => <OverTime bench={bench} />);
     app.views.add({ id: 'sliders', title: 'Sliders', home: home('sliders').home, body: { kind: 'immediate', panel: sliders } });
     const tier = () => (document.documentElement.dataset.tier as 'full' | 'reduced' | 'flat') ?? 'full';
@@ -908,8 +1025,8 @@ const app: Template = {
         sees={() => seenPages(bench)}
         starters={() => {
           // What fits what is open: a blank tab in front, else the piece in focus and its line, else the lesson's words.
-          const front = groups(app.dock.root).find((one) => one.tabs.includes('notebook') || one.tabs.some(isBlank))?.active;
-          if (paged() && isBlank(front)) return startersFor('blank', null);
+          const tab = frontTab();
+          if (tab && !held[tab]) return startersFor('blank', null);
           const now = focus.now;
           const step = now?.ran ? standingAt(now.ran, now.step ?? 0)?.line ?? null : null;
           return startersFor(now?.kind ?? (bench.lesson ? 'words' : 'blank'), step);
@@ -989,7 +1106,7 @@ const app: Template = {
     /** Every widget that has something of a kind of file in it, and nothing where a project has none of that kind. */
     const OF: Readonly<Record<Code, readonly string[]>> = { assembly: ['registers', 'time', 'assembly'], shader: ['sliders', 'picture', 'shader'], recipe: ['steps', 'tune', 'canvas', 'recipe'], program: ['output', 'program'] };
     /** Whether a notebook is in front: then what is chosen in the project is seen in it, and not beside it. */
-    const inNotebook = () => groupOf(app.dock.root, 'notebook')?.active === 'notebook';
+    const inNotebook = () => (paged() ? frontTab() !== null : groupOf(app.dock.root, 'notebook')?.active === 'notebook');
     const show = (one: Component | null, apart = false) => {
       if (!one) return;
       if (!apart && inNotebook() && (isCode(one) || one.kind === 'lesson')) return;
@@ -1038,7 +1155,8 @@ const app: Template = {
       titled('recipe', bench.recipe?.name);
       titled('program', bench.source?.name);
       const { folder, lesson: read, files } = bench.folder;
-      titled('notebook', folder?.name ?? (read && paged() ? bench.tree.titleOf(read) : read?.name) ?? files[0]?.name);
+      // On the page each tab is titled by the lesson it holds (as each comes to hold it); beside the panels by what is open.
+      if (!paged()) titled('notebook', folder?.name ?? read?.name ?? files[0]?.name);
       titled('made', bench.simulation?.name);
       // The picture after the step that is looked at, for a shader to read.
       const seen = bench.kitchen.now?.picture ?? null;
@@ -1056,11 +1174,11 @@ const app: Template = {
       const part = parts[parts.findIndex((one) => one.id === places.part.id) + by];
       if (paged() && (at < 0 || at + by < 0 || at + by >= lessons.length) && part) {
         places.goTo(part.id);
-        return void requestAnimationFrame(() => document.querySelector('#view-notebook .pg-main > .nb')?.scrollTo({ top: 0 }));
+        return void requestAnimationFrame(() => pageNow()?.querySelector('.pg-main > .nb')?.scrollTo({ top: 0 }));
       }
       bench.go(by);
       show(bench.code);
-      if (paged()) requestAnimationFrame(() => document.querySelector('#view-notebook .pg-main > .nb')?.scrollTo({ top: 0 }));
+      if (paged()) requestAnimationFrame(() => pageNow()?.querySelector('.pg-main > .nb')?.scrollTo({ top: 0 }));
     };
     const check = async () => {
       const { lab, code } = bench;
@@ -1262,11 +1380,12 @@ const app: Template = {
         if (beside) return void (focus.pick(beside), app.openView('notebook'));
         // The tree is in every tab of the page.
         if (id === 'lesson' || id === 'projects' || id === 'contents') return;
-        // A lesson opened while a blank tab is in front fills it.
+        // The lesson is shown in the tab in front, which holds it; with a widget in front, in the tab last in front.
         if (id === 'notebook') {
-          const filled = groups(app.dock.root).find((one) => isBlank(one.active))?.active;
-          if (filled) keepBlanks(blanksIn(kept.read(BLANKS)).filter((one) => one !== filled));
-          app.setDock((was) => fillBlank(was, 'notebook'));
+          if (frontTab()) return;
+          const pages = pagesOf(app.dock);
+          const to = pages?.tabs.find((one) => one === front) ?? pages?.tabs.find(isPageTab);
+          if (to) return void app.setDock((was) => activate(was, to));
         }
       }
       const place = [...info.panels, ...PAGE_PANELS].find((one) => one.id === id)?.home;
@@ -1297,6 +1416,7 @@ const app: Template = {
         if (paged() && !closable(app.dock, id)) return (say('The last tab stays open'), false);
         const done = closes(id);
         if (done && isBlank(id)) keepBlanks(blanksIn(kept.read(BLANKS)).filter((one) => one !== id));
+        if (done && held[id]) ((held = Object.fromEntries(Object.entries(held).filter(([tab]) => tab !== id))), keepHeld());
         return done;
       };
     app.toggleView = (id) => void (groupOf(app.dock.root, id) ? app.closeTab(id) : app.openView(id));

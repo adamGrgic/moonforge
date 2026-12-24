@@ -13,7 +13,7 @@ import { treeIn } from './places.ts';
 import { dropIn, lineOf, ofLine, projectLine, projectOf } from './dropping.ts';
 import { projectNodes } from './projectlines.ts';
 import type { Level, Progress, Section } from './page.ts';
-import { atLevel, indexed, sectionFor, sectionLine, sectionOf, sectionsOf, withSections } from './page.ts';
+import { atLevel, indexed, sectionFor, sectionOf, sectionsOf, withSections } from './page.ts';
 import { piecesOf } from './notebook.ts';
 import { isCode } from './tree.ts';
 import type { Code } from './tree.ts';
@@ -127,6 +127,13 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
     if (before.here !== here && !left) open(projectLine(places.project.id), lineOf(here));
     last = { here, project: places.project.id };
   }, [here]);
+
+  // On the page a lesson opened is unfolded, and the folders round it, and that is kept as the person's own unfolding: going to another
+  // lesson folds nothing, so any number stay unfolded until their chevrons fold them.
+  const opening = sections?.of().under ?? [];
+  useEffect(() => {
+    if (opening.some((one) => !unfolded.includes(one))) open(...opening);
+  }, [opening.join('\n')]);
 
   const source = useMemo((): OutlineSource => {
     // The part that is open is drawn as it is now, any other as it is kept.
