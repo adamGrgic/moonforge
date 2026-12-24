@@ -1,0 +1,27 @@
+<svg color="#8b96b9" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 262" width="640" height="262" font-family="sans-serif" font-size="12" fill="currentColor">
+<title>The same test for two triangles: one whose corners go round one way is painted, one that goes round the other is not</title>
+<polygon points="60,190 240,190 60,30" fill="#46a8c8" fill-opacity="0.2" stroke="#46a8c8" stroke-width="1.5"/>
+<line x1="105.0" y1="190.0" x2="150.0" y2="190.0" stroke="#46a8c8" stroke-width="1.5"/>
+<polygon points="150.0,190.0 142.6,193.1 142.6,186.9" fill="#46a8c8"/>
+<line x1="195.0" y1="150.0" x2="150.0" y2="110.0" stroke="#46a8c8" stroke-width="1.5"/>
+<polygon points="150.0,110.0 157.6,112.6 153.4,117.2" fill="#46a8c8"/>
+<line x1="60.0" y1="70.0" x2="60.0" y2="110.0" stroke="#46a8c8" stroke-width="1.5"/>
+<polygon points="60.0,110.0 56.9,102.6 63.1,102.6" fill="#46a8c8"/>
+<text x="46" y="204">a</text>
+<text x="246" y="204">b</text>
+<text x="46" y="24">c</text>
+<text x="40" y="230" font-size="13">painted(a, b, c): one way round</text>
+<text x="40" y="248" fill-opacity="0.75">inside is left of every edge: drawn</text>
+<polygon points="380,30 560,30 560,190" fill="#e08a3c" fill-opacity="0.2" stroke="#e08a3c" stroke-width="1.5"/>
+<line x1="425.0" y1="30.0" x2="470.0" y2="30.0" stroke="#e08a3c" stroke-width="1.5"/>
+<polygon points="470.0,30.0 462.6,33.1 462.6,26.9" fill="#e08a3c"/>
+<line x1="560.0" y1="70.0" x2="560.0" y2="110.0" stroke="#e08a3c" stroke-width="1.5"/>
+<polygon points="560.0,110.0 556.9,102.6 563.1,102.6" fill="#e08a3c"/>
+<line x1="515.0" y1="150.0" x2="470.0" y2="110.0" stroke="#e08a3c" stroke-width="1.5"/>
+<polygon points="470.0,110.0 477.6,112.6 473.4,117.2" fill="#e08a3c"/>
+<text x="366" y="24">c</text>
+<text x="566" y="24">d</text>
+<text x="566" y="204">b</text>
+<text x="360" y="230" font-size="13">painted(c, d, b): the other way</text>
+<text x="360" y="248" fill-opacity="0.75">inside is right of every edge: skipped</text>
+</svg>

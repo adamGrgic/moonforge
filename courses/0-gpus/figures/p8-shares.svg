@@ -1,0 +1,21 @@
+<svg color="#8b96b9" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 280" width="640" height="280" font-family="sans-serif" font-size="12" fill="currentColor">
+<title>A dot p in a triangle cuts it in three: each part, against the whole, is the share of the corner opposite it</title>
+<polygon points="190,180 400,250 120,40" fill="#46a8c8" fill-opacity="0.35"/>
+<polygon points="190,180 120,40 80,250" fill="#e08a3c" fill-opacity="0.35"/>
+<polygon points="190,180 80,250 400,250" fill="#d8b03a" fill-opacity="0.35"/>
+<polygon points="80,250 400,250 120,40" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="66" y="264" font-size="13">a</text>
+<text x="406" y="264" font-size="13">b</text>
+<text x="114" y="32" font-size="13">c</text>
+<circle cx="190" cy="180" r="4" fill="currentColor"/>
+<text x="196" y="174">p</text>
+<text x="420" y="80" fill="#46a8c8">a&#8217;s share, from to_a: 0.36</text>
+<text x="420" y="100" fill="#e08a3c">b&#8217;s share, from to_b: 0.30</text>
+<text x="420" y="120" fill="#d8b03a">c&#8217;s share, from to_c: 0.33</text>
+<text x="420" y="152" fill-opacity="0.8">Each edge function is twice</text>
+<text x="420" y="168" fill-opacity="0.8">the area of its part, so the</text>
+<text x="420" y="184" fill-opacity="0.8">three shares add up to 1.</text>
+<text x="420" y="208" fill-opacity="0.8">Near a corner its share is</text>
+<text x="420" y="224" fill-opacity="0.8">near 1. Outside the triangle,</text>
+<text x="420" y="240" fill-opacity="0.8">one of them goes below 0.</text>
+</svg>

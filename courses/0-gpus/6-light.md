@@ -10,6 +10,79 @@ Begin it a little way off the ground, or it hits the place where it stands.
 
 - The picture is beside the lesson, on the right.
 
+```sim
+// A shadow ray marching towards the sun, seen from the side. Each step it asks `world` how near the nearest thing is, and goes that far:
+// the circles. Watch it reach the ball and stop, a shadow, or get away to the sky, lit; and with no lift it never leaves the floor.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'sun', kind: 'number', default: 30, range: [15, 80, 1], says: 'How high the sun stands, in degrees' },
+          { name: 'lift', kind: 'number', default: 0.02, range: [0, 0.1, 0.01], says: 'How far off the floor the ray begins' },
+        ],
+        measures: [{ name: 'gone' }, { name: 'nearest' }],
+      },
+      init(params) {
+        const angle = (params.sun * Math.PI) / 180;
+        return { from: [-1.6, params.lift], way: [Math.cos(angle), Math.sin(angle)], gone: 0, steps: [], end: null };
+      },
+      step(state) {
+        if (state.end) return state;
+        // The world: a floor at height 0, and a ball of radius 0.6 standing on it at x = 0.
+        const at = [state.from[0] + state.way[0] * state.gone, state.from[1] + state.way[1] * state.gone];
+        const near = Math.min(Math.hypot(at[0], at[1] - 0.6) - 0.6, at[1]);
+        const steps = [...state.steps, { at, near }];
+        if (near < 0.001) return { ...state, steps, end: 'shadow' };
+        if (state.gone > 6 || steps.length > 60) return { ...state, steps, end: 'lit' };
+        return { ...state, steps, gone: state.gone + near };
+      },
+      measures: (state) => ({ gone: state.gone, nearest: state.steps.length ? state.steps.at(-1).near : 0 }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const scale = Math.min(view.width / 4.4, (view.height - 40) / 2.4);
+        const ox = view.width / 2;
+        const oy = view.height - 44;
+        const X = (x) => ox + x * scale;
+        const Y = (y) => oy - y * scale;
+        c.strokeStyle = view.look.line;
+        c.beginPath();
+        c.moveTo(0, Y(0));
+        c.lineTo(view.width, Y(0));
+        c.stroke();
+        c.fillStyle = view.look.faint;
+        c.beginPath();
+        c.arc(X(0), Y(0.6), 0.6 * scale, 0, Math.PI * 2);
+        c.fill();
+        c.strokeStyle = view.look.dim;
+        for (const one of state.steps) {
+          c.beginPath();
+          c.arc(X(one.at[0]), Y(one.at[1]), Math.max(0.5, one.near * scale), 0, Math.PI * 2);
+          c.stroke();
+        }
+        c.strokeStyle = view.look.accent;
+        c.beginPath();
+        c.moveTo(X(state.from[0]), Y(state.from[1]));
+        c.lineTo(X(state.from[0] + state.way[0] * state.gone), Y(state.from[1] + state.way[1] * state.gone));
+        c.stroke();
+        c.fillStyle = view.look.tints.yellow;
+        c.beginPath();
+        c.arc(X(state.from[0]), Y(state.from[1]), 4, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        const said = state.end === 'shadow' ? (state.gone < 0.01 ? 'It stopped where it began: the floor itself is in the way.' : `It met the ball after ${state.steps.length} steps: in shadow.`) : state.end === 'lit' ? `It got away after ${state.steps.length} steps: lit.` : `Step ${state.steps.length}: ${state.gone.toFixed(2)} along.`;
+        c.fillText(said, 12, view.height - 14);
+      },
+      says: (state) => (state.end ? `The shadow ray ends: ${state.end}, after ${state.steps.length} steps.` : `${state.steps.length} steps along the shadow ray.`),
+    },
+  },
+  { title: 'A shadow ray marching', steps: 64, rate: 6 },
+);
+```
+
 > **Try it.** Put a second ball into `world`, higher and to the left. Its shadow comes by itself: you need not say a word about it.
 
 ```glsl start shadow.glsl
@@ -126,6 +199,8 @@ Before you add the second, put what one lamp gives in a function, `lit(at, up, l
 
 Where one lamp is hidden and the other is not, the shadow takes the colour of the lamp that still reaches it. Stage lights do this on purpose.
 
+![A shadow ray to a lamp: from A it reaches the lamp and goes on to the ceiling; from B the ball is in the way](figures/p8-lamp.svg)
+
 > **Then.** Add the blue lamp, of colour (0.35, 0.5, 1.0). Where is it dark, and where is it coloured?
 
 ```glsl start lamps.glsl on
@@ -182,6 +257,87 @@ Real shadows have soft edges, since the sun is no point but a disc. At the edge 
 To be exact, one would send many rays. Here is a trick that costs nothing: as the ray marches to the sun, `world` tells it at every step **how closely it passes** by things. A near miss, far along the way, means that a part of the sun is hidden.
 
 So keep the least of `near / gone` on the way. `SIZE` says how large the sun is.
+
+```sim
+// The soft shadow's trick, step by step: as the ray marches towards the sun past a ball, each step sets near / gone / SIZE beside
+// the least so far, and the least is how much of the sun is seen. Watch the least fall where the ray passes close, and how SIZE
+// makes a near miss count for more.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'miss', kind: 'number', default: 0.1, range: [-0.2, 0.6, 0.02], says: 'How far above the top of the ball the ray would pass' },
+          { name: 'size', kind: 'number', default: 0.1, range: [0.02, 0.4, 0.01], says: 'SIZE: how large the sun is' },
+        ],
+        measures: [{ name: 'least' }, { name: 'share' }],
+      },
+      init(params) {
+        // A ray from the floor at the left, rising past the ball, that comes within 0.6 + miss of the ball's middle: it misses the ball
+        // by `miss`, or goes into it where miss is below 0.
+        const from = [-2, 0.02];
+        const toward = Math.atan2(0.6 - from[1], 0 - from[0]);
+        const far = Math.hypot(0 - from[0], 0.6 - from[1]);
+        const angle = toward + Math.asin(Math.max(-1, Math.min(1, (0.6 + params.miss) / far)));
+        return { from, way: [Math.cos(angle), Math.sin(angle)], gone: 0.02, least: 1, share: 1, size: params.size, steps: [], end: null };
+      },
+      step(state) {
+        if (state.end) return state;
+        const at = [state.from[0] + state.way[0] * state.gone, state.from[1] + state.way[1] * state.gone];
+        const near = Math.min(Math.hypot(at[0], at[1] - 0.6) - 0.6, at[1] + 0.02);
+        if (near < 0.0005) return { ...state, least: 0, share: 0, end: 'hit', steps: [...state.steps, { at, near, share: 0 }] };
+        const share = near / state.gone / state.size;
+        const least = Math.min(state.least, share);
+        const steps = [...state.steps, { at, near, share }];
+        if (state.gone > 5 || steps.length > 60) return { ...state, steps, least, share, end: 'away' };
+        return { ...state, steps, least, share, gone: state.gone + near };
+      },
+      measures: (state) => ({ least: state.least, share: Math.min(state.share, 1) }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const scale = Math.min(view.width / 5, (view.height - 60) / 2.2);
+        const X = (x) => 24 + (x + 2) * scale;
+        const Y = (y) => view.height - 50 - y * scale;
+        c.strokeStyle = view.look.line;
+        c.beginPath();
+        c.moveTo(0, Y(0));
+        c.lineTo(view.width, Y(0));
+        c.stroke();
+        c.fillStyle = view.look.faint;
+        c.beginPath();
+        c.arc(X(0), Y(0.6), 0.6 * scale, 0, Math.PI * 2);
+        c.fill();
+        for (const one of state.steps) {
+          // Each step's share: bright where it says the sun is seen whole, dark where it says much is hidden.
+          c.strokeStyle = one.share <= state.least + 1e-9 ? view.look.tints.orange : view.look.dim;
+          c.beginPath();
+          c.arc(X(one.at[0]), Y(one.at[1]), Math.max(0.5, one.near * scale), 0, Math.PI * 2);
+          c.stroke();
+        }
+        c.strokeStyle = view.look.accent;
+        c.beginPath();
+        c.moveTo(X(state.from[0]), Y(state.from[1]));
+        c.lineTo(X(state.from[0] + state.way[0] * state.gone), Y(state.from[1] + state.way[1] * state.gone));
+        c.stroke();
+        // How much of the sun this place sees, as a bar.
+        c.fillStyle = view.look.faint;
+        c.fillRect(view.width - 40, 16, 20, view.height - 80);
+        c.fillStyle = view.look.tints.yellow;
+        const seen = Math.max(0, Math.min(1, state.least));
+        c.fillRect(view.width - 40, 16 + (1 - seen) * (view.height - 80), 20, seen * (view.height - 80));
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        const said = state.end === 'hit' ? 'It met the ball: none of the sun is seen.' : `Step ${state.steps.length}: this share ${Math.min(state.share, 9).toFixed(2)}, the least so far ${Math.min(state.least, 1).toFixed(2)}.`;
+        c.fillText(said, 12, view.height - 14);
+      },
+      says: (state) => `After ${state.steps.length} steps the least share is ${Math.min(state.least, 1).toFixed(2)}.`,
+    },
+  },
+  { title: 'How much of the sun is seen', steps: 64, rate: 6, charts: ['least'] },
+);
+```
 
 > **Try it.** Change `SIZE` from 0.1 to 0.02 and 0.4. Where is the shadow sharp, and where is it soft, and why there?
 
@@ -324,12 +480,48 @@ vec3 colour(vec2 p) {
 }
 ```
 
+
+## Across the edge
+Here is one row of the floor, left of the line, crossing the ring's shadow, each way worked out from the same shader. The hard shadow says 0.09 or 0.58, with nothing between. The soft one is never lighter, and is darker for a way outside the hard edge, most of all in the narrow gap between the two parts of the shadow.
+
+| Across the floor | Hard | Soft |
+|---:|---:|---:|
+| −0.70 | 0.09 | 0.09 |
+| −0.65 | 0.09 | 0.09 |
+| −0.60 | 0.09 | 0.09 |
+| −0.55 | 0.58 | 0.29 |
+| −0.50 | 0.58 | 0.42 |
+| −0.45 | 0.58 | 0.39 |
+| −0.40 | 0.58 | 0.32 |
+| −0.35 | 0.58 | 0.27 |
+| −0.30 | 0.09 | 0.09 |
+
 # Mirrors
 What does a mirror show? What a ray finds that goes on from it at the same angle. `reflect(way, up)` turns the ray round, and then you simply march again.
 
 So a picture with mirrors is a **loop**: march, take some colour, turn, march again. After a few times so little light is left that you may stop.
 
 A processor would write this as a function that calls itself. A shader cannot: there is no pile of calls for a million threads. So everything becomes a loop.
+
+```diagram
+title: A picture with mirrors is a loop: each time round, a little colour is taken and less light is left
+start(A ray from the eye):::0 --> march[March to what it meets]:::1
+march -- nothing: the sky --> sky(Add the sky, and stop):::3
+march -- a thing --> take[Take its own colour, as much as light is left]:::2
+take --> turn[Turn the ray with reflect, and keep less light]:::2
+turn -- again, at most TIMES --> march
+```
+
+How much light is left after each time round, for the balls, which mirror 0.85 of it, and for the floor, which mirrors 0.25:
+
+| Times round | Left, from a ball | Left, from the floor |
+|---:|---:|---:|
+| 0 | 1 | 1 |
+| 1 | 0.85 | 0.25 |
+| 2 | 0.72 | 0.06 |
+| 3 | 0.61 | 0.016 |
+| 4 | 0.52 | 0.004 |
+| 8 | 0.27 | 0.00002 |
 
 > **Try it.** Set `TIMES` to 1, then 2, then 8. Look for yourself in the ball in the ball.
 
@@ -375,6 +567,20 @@ Look along a table from low down, and it mirrors the window. From above it does 
 Straight on, a floor gives back about a twenty-fifth of the light. As the way you look goes flat along it, that rises to all of it, slowly at first and fast at the end: with the fifth power of `1.0 - straight`.
 
 `straight` is worked out for you: 1 where you look straight at a place, and 0 where you look along it.
+
+How much a floor mirrors, by how straight on it is seen:
+
+| straight | How much it mirrors |
+|---:|---:|
+| 1 | 0.04 |
+| 0.8 | 0.04 |
+| 0.6 | 0.05 |
+| 0.4 | 0.11 |
+| 0.3 | 0.20 |
+| 0.2 | 0.35 |
+| 0.1 | 0.61 |
+| 0.05 | 0.78 |
+| 0 | 1 |
 
 > **Then.** Give the floor that mirror in place of 0.25, and compare the near squares with the far ones.
 
@@ -468,6 +674,8 @@ The same three numbers, divided by their sum, say how near the dot is to each co
 
 Cards have a part built for this. It does thousands of millions of dots a second.
 
+![A dot p in a triangle cuts it in three: each part, against the whole, is the share of the corner opposite it](figures/p8-shares.svg)
+
 > **Try it.** Find the one dot whose three shares are equal, and paint the dots near it white. Where is it, as the triangle turns?
 
 ```glsl start triangle.glsl
@@ -523,6 +731,8 @@ Here a second triangle makes the square whole, with the corner `d`. Only, the sq
 `painted` draws one triangle over what was shown before. It is the same test for both. What differs is the order in which their corners are given: the first goes round one way, the second the other. Walk round each on paper and follow the sign of `edge`.
 
 Cards do the same on purpose. The triangles of a closed shape all go round one way, seen from outside. One that goes round the other way is showing you its back, and it is skipped without a dot being painted.
+
+![The same test for two triangles: one whose corners go round one way is painted, one that goes round the other is not](figures/p8-wound.svg)
 
 > **Then.** Before you run it, decide which half will be missing. Then make it show, and leave the first triangle as it is.
 
@@ -668,6 +878,100 @@ Each dot keeps a second number: **how deep** is what I show? A new triangle may 
 
 Two more things are in here. A corner far away is drawn nearer to the middle: divide by the depth. And the shares of the corners must be put right for depth as well, or patterns bend.
 
+```sim
+// The depth buffer, seen from the side: shapes at different depths come in any order, and each dot of the row at the bottom keeps
+// the nearest it has been given so far. Watch the row come out right whatever the order, and go wrong once the test is off.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'test', kind: 'flag', default: true, says: 'Whether a shape may paint a dot only where it is nearer than what is there' },
+          { name: 'shapes', kind: 'number', default: 5, range: [2, 7, 1], says: 'How many shapes come' },
+        ],
+        measures: [{ name: 'wrong' }, { name: 'drawn' }],
+      },
+      init(params, seed) {
+        let random = seed;
+        const take = () => {
+          const [one, next] = drawn(random);
+          random = next;
+          return one;
+        };
+        const shapes = Array.from({ length: params.shapes }, (_, at) => {
+          const from = Math.floor(take() * 28);
+          const wide = 8 + Math.floor(take() * 16);
+          const near = 0.15 + take() * 0.7;
+          const far = Math.min(0.95, Math.max(0.05, near + (take() - 0.5) * 0.5));
+          return { from, to: Math.min(40, from + wide), near, far, hue: at };
+        });
+        return { shapes, at: 0, shown: new Array(40).fill(-1), best: new Array(40).fill(Infinity), test: params.test };
+      },
+      step(state) {
+        if (state.at >= state.shapes.length) return state;
+        const one = state.shapes[state.at];
+        const shown = [...state.shown];
+        const best = [...state.best];
+        for (let x = one.from; x < one.to; x += 1) {
+          const depth = one.near + ((one.far - one.near) * (x - one.from)) / Math.max(1, one.to - one.from - 1);
+          if (!state.test || depth < best[x]) {
+            shown[x] = one.hue;
+            best[x] = depth;
+          }
+        }
+        return { ...state, at: state.at + 1, shown, best };
+      },
+      measures(state) {
+        // A dot is wrong where what it shows is not the nearest of the shapes drawn so far over it.
+        let wrong = 0;
+        for (let x = 0; x < 40; x += 1) {
+          let nearest = -1;
+          let d = Infinity;
+          for (const one of state.shapes.slice(0, state.at))
+            if (x >= one.from && x < one.to) {
+              const depth = one.near + ((one.far - one.near) * (x - one.from)) / Math.max(1, one.to - one.from - 1);
+              if (depth < d) (d = depth), (nearest = one.hue);
+            }
+          if (nearest !== state.shown[x]) wrong += 1;
+        }
+        return { wrong, drawn: state.at };
+      },
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const dot = (view.width - 24) / 40;
+        const deep = view.height - 90;
+        const Y = (depth) => 16 + (1 - depth) * deep;
+        c.font = '12px sans-serif';
+        c.fillStyle = view.look.dim;
+        c.fillText('far', 4, 24);
+        c.fillText('near', 4, 16 + deep);
+        state.shapes.forEach((one, at) => {
+          c.strokeStyle = view.look.inks[one.hue % view.look.inks.length];
+          c.lineWidth = at < state.at ? 4 : 1;
+          c.beginPath();
+          c.moveTo(12 + one.from * dot, Y(one.near));
+          c.lineTo(12 + one.to * dot, Y(one.far));
+          c.stroke();
+        });
+        c.lineWidth = 1;
+        state.shown.forEach((hue, x) => {
+          c.fillStyle = hue < 0 ? view.look.faint : view.look.inks[hue % view.look.inks.length];
+          c.fillRect(12 + x * dot + 1, view.height - 64, dot - 2, 20);
+        });
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        const left = state.shapes.length - state.at;
+        c.fillText(left ? `${state.at} shapes drawn, ${left} to come; the row below is what the eye sees.` : 'All drawn: the row is what the eye sees.', 12, view.height - 16);
+      },
+      says: (state) => `${state.at} of ${state.shapes.length} shapes drawn.`,
+    },
+  },
+  { title: 'Nearest wins, in any order', steps: 8, rate: 1, charts: ['wrong'] },
+);
+```
+
 > **Try it.** Take out `depth < best`, and see the far sides paint over the near ones.
 
 ```glsl start cube.glsl
@@ -719,6 +1023,8 @@ Here each side has a board of 4 × 4 squares, laid on with the shares, as in the
 The shares in `in_` were measured on the screen. But the far end of a side is squeezed by the divide by depth, and the shares do not know it.
 
 To put them right, divide each share by the depth of its own corner, and make the three add up to 1 again. The line that works out `depth` does nearly that already: read it once more.
+
+![Equal squares along a side that turns away land on the screen ever closer together: shares taken on the screen spread them evenly](figures/p8-depth.svg)
 
 > **Then.** Put `w` right, and watch the lines go straight.
 
@@ -834,6 +1140,16 @@ So send a ray, and where it lands let it go on **by chance**, in any direction, 
 
 The grain is what is left of chance. Four times as many paths, half the grain.
 
+One floor dot's grain: the spread of its grey over 64 tries, worked out here from this shader:
+
+| Paths | Grain |
+|---:|---:|
+| 1 | 0.33 |
+| 4 | 0.11 |
+| 16 | 0.042 |
+| 64 | 0.024 |
+| 256 | 0.013 |
+
 > **Try it.** Set `PATHS` to 2, then to 64. Why is there less grain where the sky is bright?
 
 ```glsl start paths.glsl
@@ -879,6 +1195,14 @@ vec3 colour(vec2 p) {
 Here `PATHS` is 64, and the grain is as coarse as with one. The picture takes 64 times as long, and gains nothing.
 
 The paths are all there, and each is followed to the end. Ask what makes one path different from another. Everything it does by chance comes from `chance()`, and `chance()` comes from `seed`. Where is `seed` set, and what is in it?
+
+```diagram
+across
+title: Where a path's chances come from: everything it does by chance follows from the seed it begins with
+p[Where the dot is, p]:::0 --> seed(seed):::1
+seed --> chance[chance, again and again]:::2
+chance --> turns[Every turn of the path]:::3
+```
 
 > **Then.** Find the line, and mend it. How many different paths did each dot have before?
 
@@ -980,6 +1304,67 @@ In a film, light comes from lamps, not only from the sky. A lamp is only a thing
 Here the ball is to be the lamp, and the sky is turned down to almost nothing. `GLOW` is how much light the ball gives.
 
 Now most paths never find the lamp, which is small, and those that do add a great deal. Expect far more grain than with the wide bright sky.
+
+```sim
+// Twelve dots of the same grey wall, each the mean of its own paths. A path finds the light with some chance, and brings back as much
+// as makes every dot's true grey the same. Watch the dots draw together as paths are added, the grain, and how slowly they do when
+// the light is small and hard to find.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [{ name: 'chance', kind: 'number', default: 0.5, range: [0.02, 0.9, 0.02], says: 'The chance that one path finds the light' }],
+        measures: [{ name: 'grain' }, { name: 'paths' }],
+      },
+      init(params, seed) {
+        return { random: seed, paths: 0, sums: new Array(12).fill(0), chance: params.chance };
+      },
+      step(state) {
+        let random = state.random;
+        const sums = state.sums.map((sum) => {
+          const [one, next] = drawn(random);
+          random = next;
+          return sum + (one < state.chance ? 1 / state.chance : 0);
+        });
+        return { ...state, random, sums, paths: state.paths + 1 };
+      },
+      measures(state) {
+        if (!state.paths) return { grain: 0, paths: 0 };
+        const means = state.sums.map((sum) => sum / state.paths);
+        const mean = means.reduce((a, b) => a + b, 0) / means.length;
+        return { grain: Math.sqrt(means.reduce((a, b) => a + (b - mean) ** 2, 0) / means.length), paths: state.paths };
+      },
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const wide = (view.width - 24) / 12;
+        const top = 24;
+        const tall = view.height - 90;
+        state.sums.forEach((sum, at) => {
+          // Shown as a grey, the true one in the middle: a mean of 2 is white, and 0 black.
+          const mean = state.paths ? sum / state.paths : 0;
+          const level = Math.round(255 * Math.max(0, Math.min(1, mean / 2)));
+          c.fillStyle = `rgb(${level}, ${level}, ${level})`;
+          c.fillRect(12 + at * wide + 2, top, wide - 4, tall);
+        });
+        c.strokeStyle = view.look.line;
+        c.strokeRect(12, top, view.width - 24, tall);
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        const means = state.sums.map((sum) => (state.paths ? sum / state.paths : 0));
+        const mean = means.reduce((a, b) => a + b, 0) / means.length;
+        const grain = Math.sqrt(means.reduce((a, b) => a + (b - mean) ** 2, 0) / means.length);
+        c.fillText(`${state.paths} paths for each dot; the dots differ by about ${grain.toFixed(2)}, where the true grey is 1.`, 12, view.height - 40);
+        c.fillStyle = view.look.dim;
+        c.fillText('Four times the paths, half the grain.', 12, view.height - 18);
+      },
+      says: (state) => `${state.paths} paths for each dot.`,
+    },
+  },
+  { title: 'Grain, and how paths take it away', steps: 256, rate: 16, charts: ['grain'] },
+);
+```
 
 > **Then.** Where a path reaches the ball, add `left * GLOW` and end it. How many paths does the room need now before it looks smooth?
 
