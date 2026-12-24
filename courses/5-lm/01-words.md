@@ -64,6 +64,70 @@ def learn(text):
     return after
 ```
 
+## From counts to chances
+Counts say how often. A model says how likely. Divide each count in a row by the total of that row: after `t` came 26 letters, and 11 of them were `h`. So the chance of `h` after `t` is 11 in 26.
+
+A whole word is as likely as its steps, multiplied: `t` to `h`, then `h` to `e`. Its first letter is given.
+
+Which is likelier here, `the` or `hat`? And how likely is `hte`? Decide, then run.
+
+> **Then.** Write `chance(after, one, next)` and `word_chance(after, word)`.
+
+```python start chances.py on
+def chance(after, one, next):
+    """How likely next is to follow one: its count, out of all that followed one."""
+    return 0.0
+
+
+def word_chance(after, word):
+    """How likely the model is to write the rest of word, once its first letter is given."""
+    return 0.0
+
+
+model = learn(TEXT)
+for word in ('the', 'hat', 'tea', 'hte'):
+    print(word, round(word_chance(model, word), 4))
+```
+```python tests
+model = learn(TEXT)
+check('a count becomes a chance', lambda: chance(learn('aab'), 'a', 'a'), 0.5)
+check('what never followed has no chance', lambda: chance(learn('aab'), 'a', 'c'), 0.0)
+check('nor has a letter nothing followed', lambda: chance(learn('aab'), 'b', 'a'), 0.0)
+check('a row adds up to 1', lambda: abs(sum(chance(model, 't', one) for one in model['t']) - 1) < 1e-9)
+check('a word is its steps, multiplied', lambda: word_chance(learn('aab'), 'aab'), 0.25)
+check('the', lambda: round(word_chance(model, 'the'), 4), 0.3254)
+check('one letter alone is given', lambda: word_chance(model, 't'), 1.0)
+check('hte', lambda: word_chance(model, 'hte'), 0.0)
+```
+```done
+`hte` has no chance at all: here `h` was never followed by `t`. One pair it never saw makes a whole word impossible. The third lesson shows what that costs.
+```
+```python answer
+TEXT = ('the cat sat on the mat and the rat sat on the hat that the cat had '
+        'then the rat ran and the cat ran after the rat to the tin of tea ')
+
+
+def learn(text):
+    after = {}
+    for one, next in zip(text, text[1:]):
+        row = after.setdefault(one, {})
+        row[next] = row.get(next, 0) + 1
+    return after
+
+
+def chance(after, one, next):
+    row = after.get(one, {})
+    total = sum(row.values())
+    return row.get(next, 0) / total if total else 0.0
+
+
+def word_chance(after, word):
+    out = 1.0
+    for one, next in zip(word, word[1:]):
+        out *= chance(after, one, next)
+    return out
+```
+
 # Look back further
 What comes after `e`? Hard to say. After `the`? Much easier: a space. The more the model sees of what came before, the better it guesses.
 
@@ -126,6 +190,111 @@ def learn(text, n):
     return after
 ```
 
+## The wall, counted
+How often is a past new? Train on the text, then go through a sentence it never saw. At each place, take the n letters before it, and ask whether the model ever saw that past.
+
+The sentence is made of the same words, put together otherwise: `a fat cat sat on a hat and ate the tea`. Of its pasts of 6 letters, about how many will be new? Decide, then run.
+
+> **Then.** Write `unseen(after, text, n)`: the share of the places in `text` whose past of n letters the model never saw.
+
+```python start wall.py on
+NEW = 'a fat cat sat on a hat and ate the tea '
+
+
+def unseen(after, text, n):
+    return 0.0
+
+
+for n in range(1, 9):
+    print('@line never-seen', n, unseen(learn(TEXT, n), NEW, n))
+```
+```python tests
+check('every past seen', lambda: unseen(learn('abab', 1), 'abab', 1), 0.0)
+check('one of two is new', lambda: unseen(learn('abab', 1), 'cab', 1), 0.5)
+check('two letters back', lambda: unseen(learn('abcabd', 2), 'abdab', 2), 2 / 3)
+check('a text too short to have a past', lambda: unseen(learn('abab', 3), 'ab', 3), 0.0)
+check('one letter back, nothing is new', lambda: unseen(learn(TEXT, 1), NEW, 1), 0.0)
+check('six letters back', lambda: round(unseen(learn(TEXT, 6), NEW, 6), 3), 0.697)
+```
+```done
+At six letters, seven places in ten are new, and there the model has nothing to say. It knows every word, only not in this order.
+```
+```python answer
+TEXT = ('the cat sat on the mat and the rat sat on the hat that the cat had '
+        'then the rat ran and the cat ran after the rat to the tin of tea ') * 2
+
+
+def learn(text, n):
+    after = {}
+    for at in range(n, len(text)):
+        past, next = text[at - n:at], text[at]
+        row = after.setdefault(past, {})
+        row[next] = row.get(next, 0) + 1
+    return after
+
+
+def unseen(after, text, n):
+    places = range(n, len(text))
+    if not places:
+        return 0.0
+    return sum(text[at - n:at] not in after for at in places) / len(places)
+
+
+NEW = 'a fat cat sat on a hat and ate the tea '
+```
+
+## Fall back
+When the last four letters were never seen, try the last three. Then two, then one. This is called **back-off**. Only a letter never seen at all leaves it with nothing to say.
+
+It is an old trick, and a good one. But see what it costs: where it falls back, the model forgets the very letters that made the past new.
+
+The start looks only four letters back, and gives up there.
+
+> **Then.** Write `guess(models, past)`: the counts after the longest end of `past` that the model has seen.
+
+```python start fall.py on
+def guess(models, past):
+    """The counts after the longest end of past that was seen: four letters, else three, and on."""
+    n = max(models)
+    return models[n].get(past[-n:], {})
+
+
+models = {n: learn(TEXT, n) for n in (1, 2, 3, 4)}
+for past in ('a fat c', 'zz th', 'xyz t', 'xyz'):
+    print(repr(past), guess(models, past))
+```
+```python tests
+models = {n: learn(TEXT, n) for n in (1, 2, 3, 4)}
+check('four letters, where they were seen', lambda: guess(models, 'the c'), models[4]['he c'])
+check('three, where four are new', lambda: guess(models, 'zz th'), models[3][' th'])
+check('one, where only the last letter is known', lambda: guess(models, 'zzzt'), models[1]['t'])
+check('nothing, where nothing is known', lambda: guess(models, 'zzzz'), {})
+check('a past shorter than four', lambda: guess(models, 'h'), models[1]['h'])
+```
+```done
+It always has something to say now, but only by forgetting. To do better, a model has to see that a new past is *like* an old one, and the last lesson of this part begins that.
+```
+```python answer
+TEXT = ('the cat sat on the mat and the rat sat on the hat that the cat had '
+        'then the rat ran and the cat ran after the rat to the tin of tea ') * 2
+
+
+def learn(text, n):
+    after = {}
+    for at in range(n, len(text)):
+        past, next = text[at - n:at], text[at]
+        row = after.setdefault(past, {})
+        row[next] = row.get(next, 0) + 1
+    return after
+
+
+def guess(models, past):
+    for n in sorted(models, reverse=True):
+        if len(past) >= n and past[-n:] in models[n]:
+            return models[n][past[-n:]]
+    return {}
+```
+
 # How surprised is it?
 Which of two models is better? Give both a text they have not seen, and look how surprised they are.
 
@@ -166,6 +335,96 @@ import math
 
 def perplexity(chances):
     return math.exp(sum(-math.log(one) for one in chances) / len(chances))
+```
+
+## Never say never
+Here is a model that is nearly always sure, and nearly always right. Once, it gave the letter that really came a chance of 0.
+
+Run it: Python cannot take the log of 0, and stops. But this is no error of the program. The model was infinitely surprised, and that is its perplexity.
+
+> **Then.** Make `perplexity` give `math.inf` where any chance is 0, and run it again.
+
+```python start never.py on
+SURE = [0.9, 0.8, 0.95, 0.9, 0.0, 0.85, 0.9, 0.9, 0.95, 0.9]
+print('nearly always sure and right:', perplexity(SURE))
+```
+```python tests
+check('one chance of 0', lambda: perplexity([0.5, 0.0]), math.inf)
+check('nine good guesses and one impossible', lambda: perplexity([0.9, 0.8, 0.95, 0.9, 0.0, 0.85, 0.9, 0.9, 0.95, 0.9]), math.inf)
+check('the rest is as it was', lambda: perplexity([0.5, 0.125]), 4.0)
+check('sure and right is still 1', lambda: perplexity([1, 1, 1]), 1.0)
+```
+```done
+Nine times very good and once impossible, and on the whole it is as bad as a model can be. So a model may never say 0.
+```
+```python answer
+import math
+
+
+def perplexity(chances):
+    if any(one == 0 for one in chances):
+        return math.inf
+    return math.exp(sum(-math.log(one) for one in chances) / len(chances))
+
+
+SURE = [0.9, 0.8, 0.95, 0.9, 0.0, 0.85, 0.9, 0.9, 0.95, 0.9]
+```
+
+## Keep a little doubt
+Mend the sure model by mixing a blind guess into it. Each chance becomes `(1 - share) · chance + share / 27`. A share of 0 changes nothing. A share of 1 is the blind guess, whose perplexity is 27.
+
+Somewhere between, it is best. Too little doubt, and the one miss still costs nearly all. Too much, and the good guesses are spoiled.
+
+> **Then.** Write `mixed(chances, share)`, and `best_share(chances)`: of `SHARES`, the one that gives the lowest perplexity.
+
+```python start doubt.py on
+SHARES = [0, 0.001, 0.01, 0.03, 0.1, 0.3, 0.5, 1]
+
+
+def mixed(chances, share):
+    return chances
+
+
+def best_share(chances):
+    return SHARES[0]
+
+
+for share in SHARES:
+    value = perplexity(mixed(SURE, share))
+    if value < math.inf:
+        print('@line perplexity-with-doubt', share, value)
+print('the best share of doubt:', best_share(SURE))
+```
+```python tests
+SURE = [0.9, 0.8, 0.95, 0.9, 0.0, 0.85, 0.9, 0.9, 0.95, 0.9]
+check('no doubt changes nothing', lambda: mixed([1.0, 0.0], 0), [1.0, 0.0])
+check('all doubt is a blind guess', lambda: mixed([1.0, 0.0], 1), [1 / 27, 1 / 27])
+check('a little of each', lambda: round(mixed([0.0, 1.0], 0.27)[0], 6), 0.01)
+check('the best for the sure model', lambda: best_share(SURE), 0.1)
+check('a model never wrong needs none', lambda: best_share([1, 1, 1]), 0)
+check('a rarer miss needs less', lambda: best_share([0.9] * 19 + [0.0]), 0.03)
+```
+```done
+A tenth of doubt is best here, and less where the misses are rarer. Training teaches a model its own doubt: the loss punishes a sure mistake far more than a modest one.
+```
+```python answer
+import math
+
+SHARES = [0, 0.001, 0.01, 0.03, 0.1, 0.3, 0.5, 1]
+
+
+def perplexity(chances):
+    if any(one == 0 for one in chances):
+        return math.inf
+    return math.exp(sum(-math.log(one) for one in chances) / len(chances))
+
+
+def mixed(chances, share):
+    return [(1 - share) * one + share / 27 for one in chances]
+
+
+def best_share(chances):
+    return min(SHARES, key=lambda share: perplexity(mixed(chances, share)))
 ```
 
 # Pieces of words
@@ -238,6 +497,66 @@ for _ in range(8):
     tokens = merge(tokens, commonest(tokens))
 ```
 
+## Work it on paper
+A short text, `banana bandana`, and three rounds of the same rules: the commonest pair is joined, and of pairs as common, the one found first. Join from the left, and use no piece twice.
+
+Do the three rounds on paper. Watch the second one: it has a tie.
+
+The program shows its own rounds only once `BY_HAND` holds your answer.
+
+> **Then.** Work out three rounds of `banana bandana` by hand, and write the pieces it ends with in `BY_HAND`.
+
+```python start paper.py on
+# The pieces of 'banana bandana' after three rounds, as you worked them out.
+BY_HAND = []
+
+if BY_HAND:
+    tokens = list('banana bandana')
+    for one in range(1, 4):
+        pair = commonest(tokens)
+        tokens = merge(tokens, pair)
+        print('round', one, 'joins', pair, 'and gives', tokens)
+    print('you wrote          ', BY_HAND)
+```
+```python tests
+def rounds(text, n):
+    tokens = list(text)
+    for _ in range(n):
+        tokens = merge(tokens, commonest(tokens))
+    return tokens
+check('written down', lambda: len(BY_HAND) > 0)
+check('nothing is lost', lambda: ''.join(BY_HAND), 'banana bandana')
+check('as the three rounds give it', lambda: BY_HAND, rounds('banana bandana', 3))
+```
+```done
+In the second round `b an` and `an a` came twice each, and the one found first won. Break the tie the other way, and the pieces are other ones: another tokenizer.
+```
+```python answer
+TEXT = 'the thin thing is the other thing that they think of'
+
+
+def commonest(tokens):
+    counts = {}
+    for pair in zip(tokens, tokens[1:]):
+        counts[pair] = counts.get(pair, 0) + 1
+    return max(counts, key=counts.get) if counts else None
+
+
+def merge(tokens, pair):
+    out, at = [], 0
+    while at < len(tokens):
+        if tuple(tokens[at:at + 2]) == pair:
+            out.append(tokens[at] + tokens[at + 1])
+            at += 2
+        else:
+            out.append(tokens[at])
+            at += 1
+    return out
+
+
+BY_HAND = ['ban', 'ana', ' ', 'ban', 'd', 'ana']
+```
+
 # Words as places
 To see that `cat` and `dog` are alike, give each word a place: a row of numbers, its **embedding**. Words that are used alike come to lie near each other.
 
@@ -290,5 +609,67 @@ def alike(a, b):
 
 
 def nearest(place, leave_out=()):
-    return max((word for word in WORDS if word not in leave_out), key=lambda word: alike(place, WORDS[word]))
+    words = [word for word in WORDS if word not in leave_out]
+    return max(words, key=lambda word: alike(place, WORDS[word]))
+```
+
+## Near, or the same way?
+There is another way to say near: how far apart two places are, along the straight line between them.
+
+Here a `kitten` is added. Its row is the row of `cat`, a third as long: the same way, only shorter. A word that is used less often may have a shorter row like that.
+
+Which word is nearest to a cat by direction, and which by distance? Decide, then run.
+
+> **Then.** Write `far(a, b)`, the length of the line between two places, and `closest(place, leave_out)`, the word that is least far.
+
+```python start near.py on
+WORDS['kitten'] = [one * 0.3 for one in WORDS['cat']]
+
+
+def far(a, b):
+    return 0.0
+
+
+def closest(place, leave_out=()):
+    return None
+
+
+print('by direction, a cat is nearest to', nearest(WORDS['cat'], ['cat']))
+print('by distance, a cat is closest to', closest(WORDS['cat'], ['cat']))
+print('@grid far', [[round(far(a, b), 2) for b in WORDS.values()] for a in WORDS.values()])
+```
+```python tests
+check('three and four make five', lambda: far([0, 0], [3, 4]), 5.0)
+check('a place is not far from itself', lambda: far([1, 2, 3], [1, 2, 3]), 0.0)
+check('by distance, the dog', lambda: closest(WORDS['cat'], ['cat']), 'dog')
+check('by direction, the kitten', lambda: nearest(WORDS['cat'], ['cat']), 'kitten')
+check('and from the kitten', lambda: closest(WORDS['kitten'], ['kitten']), 'cat')
+check('king - man + woman, by distance too', lambda: closest([k - m + w for k, m, w in zip(WORDS['king'], WORDS['man'], WORDS['woman'])], ['king', 'man', 'woman']), 'queen')
+```
+```done
+By distance a cat is nearest a dog, and by direction a kitten. Direction leaves length out, so a short text and a long one on the same thing still meet. That is why search by meaning mostly asks for direction.
+```
+```python answer
+import math
+
+WORDS = {'king': [0.9, 0.9, 0.1, 0.0], 'queen': [0.9, 0.1, 0.9, 0.0], 'man': [0.1, 0.9, 0.1, 0.0],
+         'woman': [0.1, 0.1, 0.9, 0.0], 'cat': [0.0, 0.4, 0.5, 0.9], 'dog': [0.0, 0.6, 0.4, 0.9]}
+WORDS['kitten'] = [one * 0.3 for one in WORDS['cat']]
+
+
+def alike(a, b):
+    return sum(x * y for x, y in zip(a, b)) / (math.hypot(*a) * math.hypot(*b))
+
+
+def nearest(place, leave_out=()):
+    words = [word for word in WORDS if word not in leave_out]
+    return max(words, key=lambda word: alike(place, WORDS[word]))
+
+
+def far(a, b):
+    return math.sqrt(sum((x - y) ** 2 for x, y in zip(a, b)))
+
+
+def closest(place, leave_out=()):
+    return min((word for word in WORDS if word not in leave_out), key=lambda word: far(place, WORDS[word]))
 ```
