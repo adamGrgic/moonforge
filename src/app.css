@@ -2137,11 +2137,11 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
    layer, less the shape's parts, which do not overlap: the tab's body, the top between its corners, its two corners, and its two
    shoulders, each an 8 px square that is the band but for a quarter circle. */
 .tpl {
-  --mf-row-tint: color-mix(in srgb, #000 36%, transparent);
+  --mf-row-tint: color-mix(in srgb, #000 62%, transparent);
   --mf-tab-r: 8px;
 }
 :root[data-light] .tpl {
-  --mf-row-tint: color-mix(in srgb, #1d2333 14%, transparent);
+  --mf-row-tint: color-mix(in srgb, #1d2333 24%, transparent);
 }
 .mg-workbench .mg-tabbar {
   background: none;
