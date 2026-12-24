@@ -40,7 +40,7 @@ test('a lesson that came is changed too, and what it came with is still known', 
   const bench = new Bench(store());
   bench.write('l-loop', 'Mine.');
   assert.equal(bench.codeOf('l-loop'), 'Mine.');
-  assert.match(bench.tree.came('l-loop'), /^A processor has no/);
+  assert.match(bench.tree.came('l-loop'), /^## Why this matters for AI\n[\s\S]*\nA processor has no/);
 });
 
 test('an agent is told how to write one, in the shape it is read in', () => assert.match(HOW, /\.md file[\s\S]*```asm start/));

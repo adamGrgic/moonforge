@@ -160,7 +160,7 @@ test('every folder that comes is a notebook as it stands: its lesson, its files,
     assert.deepEqual([bench.folder.folder?.name, bench.folder.lesson?.id, bench.folder.files.map((one) => one.id)], ['1 · Add up with a loop', 'l-loop', ['loop', 'loop--2']]);
   }
   const said = screenOf(bench, { open: ['Notebook'], chosen: '', sliders: '', where: '' });
-  assert.match(said, /They see it as a notebook[\s\S]*2\. assembly \(loop\.s\), goes on from above\. t0 0 → 0, t1 0 → 15/);
+  assert.match(said, /They see it as a notebook[\s\S]*3\. assembly \(loop\.s\), goes on from above\. t0 0 → 0, t1 0 → 15/);
 });
 
 test('a file that stands alone is given a lesson and a folder round both as words are put beside it', () => {

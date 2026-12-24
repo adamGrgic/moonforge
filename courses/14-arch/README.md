@@ -3,6 +3,9 @@
 Thirteen lessons and four labs in four parts, in the order they are done. Part 1 is written, in `01-memory.md`. Parts 2 to 4 are
 outlined here and not written yet.
 
+Why it matters for AI: a model is paced as often by reading its numbers from memory as by its arithmetic, so caches, bandwidth and
+tiles decide how fast it runs.
+
 It needs no other course first. A real cache cannot be timed the same way twice, so the lessons count: each runs a small model of the
 machine, and its answer is a number of misses, bytes or cycles that is checked. Each part ends with a lab, "On your own", which
 gives no program to begin from and mixes the part's ideas. Where a run should surprise, the lesson asks first: "Decide, then run."

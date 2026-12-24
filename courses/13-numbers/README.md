@@ -3,6 +3,9 @@
 Thirteen lessons and four labs in four parts, in the order they are done. Part 1 is written, in `01-whole.md`. Parts 2 to 4 are
 outlined here and not written yet.
 
+Why it matters for AI: a model's weights are numbers like these, and how each is stored decides how much memory a model takes and
+how far off its arithmetic is, from 32 bits down to 8.
+
 Parts 1 to 3 need no other course. Where a later lesson needs one, it says which. Every lesson is a program to change and run, with
 its answer checked. Each part ends with a lab, "On your own", which gives no program to begin from and mixes the part's ideas.
 Where a run should surprise, the lesson asks first: "Decide, then run."

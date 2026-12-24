@@ -13,6 +13,8 @@ With `n` bits there are `2ⁿ` patterns. So a byte holds 0 to 255, and no more.
 
 That limit is where this course begins. A number on a machine is one of a fixed set of patterns, and the number you wanted may not be among them.
 
+**In practice.** A model's size is how many weights it has times the bits of each. Seven thousand million weights take 28 gigabytes in 32 bits, 14 in 16 and 7 in 8. So models are often kept in fewer bits, and pay for it: fewer bits are fewer patterns, and each weight must be one of them.
+
 > **Try it.** Write `value(bits)`, from a string such as `'1011'` to its number, and `bits(n, width)`, the way back.
 
 ```python start bits.py
@@ -72,6 +74,8 @@ In 8 bits the places are worth -128, 64, 32, 16, 8, 4, 2 and 1.
 Nothing else changes, and that is why it is used: one adder works for both signs. Add 1 to `11111111` and the bits roll round to `00000000`, as -1 + 1 = 0 should.
 
 These are the `int8`, `int32` and `int64` of every language and every card.
+
+**In practice.** A model kept in 8 bits often stores each weight as an `int8`, from -128 to 127, with one scale for many weights: the weight is the pattern read with its sign, times the scale. Two's complement needs no adder of its own, so a processor adds such weights with the circuits it uses for every whole number.
 
 > **Try it.** Write `signed(bits)`: the number a pattern stands for when its top bit counts as minus.
 
@@ -135,6 +139,8 @@ Often it is the wrong thing to do. A bright dot of a picture, made a little brig
 
 Models squeezed into 8 bits saturate. A weight that is clipped is a little wrong. One that wraps is as wrong as it can be.
 
+**In practice.** Two `int8` numbers multiplied can come to 16 384, and one number of a layer adds up thousands of such products. So hardware that multiplies 8-bit weights adds the products up in 32 bits, where they cannot wrap, and only the result is made small again, saturating at the edge.
+
 > **Try it.** Write `wrap(n, width)` and `saturate(n, width)`, for signed numbers of any width. What does -100 - 100 wrap to? Decide, then run.
 
 ```python start overflow.py
@@ -189,6 +195,8 @@ Write `add(a, b)`. It takes two strings of bits of one width, such as `'01100100
 - `True` if the signed sum did not fit, and `False` if it did.
 
 So `add('01111111', '00000001')` gives `('10000000', True)`: 127 + 1 came out as -128.
+
+**In practice.** This adder is the smallest piece of what runs a model. A chip made for models holds thousands of them side by side, each beside a multiplier, all working at once. What each gives when a sum does not fit is decided once, in the circuit, for every number the model will ever add.
 
 > **Try it.** Write it, for any width. Does `'11111111'` + `'00000001'` overflow? Decide, then run.
 

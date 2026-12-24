@@ -40,7 +40,10 @@ test('every one of Assembly’s first lessons has a step after its first, whose 
   for (const lab of LABS) {
     assert.ok(lab.steps?.length, `${lab.id} has no step after its first`);
     const files = [{ id: lab.id, kind: lab.kind, name: lab.file ?? `${lab.id}.${lab.kind === 'assembly' ? 's' : 'glsl'}`, text: lab.start }, ...lab.steps!.map((one) => ({ id: one.id, kind: one.kind, name: one.file!, text: one.start }))];
-    const pieces = piecesOf(lab.lesson, files);
+    // A lesson may open with text cells of its own before the words that ask for its first file.
+    const all = piecesOf(lab.lesson, files);
+    const pieces = all.slice(all.findIndex((one) => one.file === lab.id) - 1);
+    assert.ok(all.slice(0, all.length - pieces.length).every((one) => one.kind === 'words'), `${lab.id}: only words stand before its first file`);
     assert.deepEqual(pieces.map((one) => one.file ?? one.kind), ['words', lab.id, ...lab.steps!.flatMap((one) => ['words', one.id])], `${lab.id}: words, its file, then the words and the file of each step`);
     assert.deepEqual(pieces.filter((one) => one.file && one.file !== lab.id).map((one) => one.way), lab.steps!.map(() => 'anew'));
     for (const [at, step] of lab.steps!.entries()) {

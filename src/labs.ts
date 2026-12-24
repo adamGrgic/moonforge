@@ -112,7 +112,17 @@ loop:
 add  t1, t1, t0    # sum = sum + t0
 addi t0, t0, -1    # one fewer left
 bnez t0, loop      # not zero yet? go round again`,
-  lesson: `A processor has no "repeat". It runs one line, then the next. All it can do is **jump** back to an earlier line.
+  lesson: `## Why this matters for AI
+
+A model, however large, is in the end arithmetic that a processor runs: adds and multiplies, over numbers kept in memory. Its weights are numbers, and so is everything it reads and writes.
+
+So how fast a model runs, and whether it fits on a machine at all, is decided by how those numbers are stored and how memory is read. One too large for memory does not run. One that waits on memory is slow, however fast its arithmetic.
+
+These lessons show both at the smallest scale: a loop of adds, a list in memory, the bits of a number and the cost of a fetch.
+
+<!-- cell -->
+
+A processor has no "repeat". It runs one line, then the next. All it can do is **jump** back to an earlier line.
 
 It keeps numbers in **registers**: a few small boxes inside it, with names such as \`t0\` and \`t1\`.
 
@@ -120,6 +130,8 @@ This program adds 5 + 4 + 3 + 2 + 1.
 
 - Line 6 is the jump. \`bnez\` means "branch if not equal to zero": go back to \`loop\` as long as \`t0\` is not 0.
 - Press **Step forward** and watch \`t1\` grow. Step back if you miss something.
+
+**In practice.** A matrix multiply, most of the work of a model, is this loop and little else: each number it gives is a sum of products, added one pair at a time. A model of seven thousand million weights does about that many multiplies and adds for each word it writes. Processors made for models are built to do this one step many times at once.
 
 > **Try it.** Change line 1 so that it adds up the numbers from 1 to 10. What do you think \`t1\` will be at the end?
 
@@ -249,6 +261,8 @@ The list here begins at address 1000. Each number takes 4 bytes, so they are at 
 - Adding 4 to \`t0\` moves it to the next number.
 
 Step through it and watch \`t0\` move along the memory.
+
+**In practice.** A tensor, a table of numbers such as a model's weights, is kept just so: one long row of memory, with an address to begin at and a stride to step by. Here the stride is 4 bytes. Read number after number, as this loop does, memory is at its fastest. Computer architecture and memory shows why.
 
 > **Try it.** Put a fifth number, 30, at the end of the list, and have it added too. Two lines have to change. Why two?
 

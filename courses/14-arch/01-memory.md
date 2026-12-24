@@ -14,6 +14,8 @@ A fetch that finds its number in the cache is a **hit**. One that does not is a 
 
 So a loop over a list is paced by its fetches, and not by its sums.
 
+**In practice.** A model writing for one person reads every one of its weights from memory for each word, and does one multiply and one add with each. So it is paced by its fetches, as this loop is: how fast it writes is set more by how fast memory gives up the weights than by how fast the processor adds.
+
 > **Try it.** Write `cycles(reads, misses)`, with one cycle of work for each number read, and `waiting(reads, misses)`: the share of all its cycles that the loop spends fetching. How many times as long does it take when one fetch in ten misses? Decide, then run.
 
 ```python start fetch.py
@@ -77,6 +79,8 @@ The simplest cache has a few **slots**, and every line has one slot it may sit i
 
 On a fetch, look in the slot. If that line is there, it is a hit. If not, it is a miss: the line is fetched, and whatever sat in the slot is thrown out.
 
+**In practice.** Programs that run models lay a tensor out so that the numbers used together lie together: a whole line is fetched whether its neighbours are used or not. Read all 8 numbers of a line and the fetch was worth it. Read one, and seven eighths of it was wasted.
+
 > **Try it.** Finish `misses(addresses, slots)`: how many of these fetches, in this order, miss. The cache begins empty.
 
 ```python start cache.py
@@ -134,6 +138,8 @@ Add the table up along its rows, and you walk straight through memory. Add it up
 The sums are the same. The fetches are not.
 
 In Data structures and algorithms, a row was quick and a column slow. The cache of the lesson before says why.
+
+**In practice.** A tensor is laid out as this table is, a row after a row. Turned on its side, the same tensor is walked down its columns. So programs that run models often copy it once into the order the next loop reads: one copy can cost less than a walk full of misses.
 
 > **Try it.** Write `by_rows(n)` and `by_columns(n)`: the addresses of an `n` by `n` table, in the order each walk fetches them. How many times the misses does the walk down the columns have? Decide, then run.
 
@@ -221,6 +227,8 @@ Down its columns, the table of 64 by 64 missed eight times as often as along its
 - a number takes 8 bytes, and row `i`, column `j` of an `n` by `n` table is at place `i · n + j`.
 
 Write `cycles(addresses, slots)`: the cycles of a loop that fetches these addresses in order, from an empty cache. And `slower(n, slots)`: the cycles of the walk down the columns, by those along the rows.
+
+**In practice.** Models are full of sizes that are powers of two, such as rows of 4096 numbers, and those are just the sizes whose columns fall on few slots. Programs that run them often pad each row with a few numbers nobody reads, so that the lines of a column spread over the cache.
 
 > **Try it.** Write both. What is `slower(64, 64)`? And `slower(40, 64)`, a table that does not fit the cache either? Decide, then run.
 
