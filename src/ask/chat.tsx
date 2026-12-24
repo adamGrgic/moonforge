@@ -119,7 +119,7 @@ export function Chat({ helper, places, onMade, sees, onSees, none, out }: ChatPr
 }
 
 /** What it is shown: a pill for each page, which goes to that page. While it does not listen, that is said instead. */
-function Sees({ how, title, sees, onSees }: { how: string; title: string; sees: { name: string; id: string }[]; onSees: (id: string) => void }) {
+export function Sees({ how, title, sees, onSees }: { how: string; title: string; sees: { name: string; id: string }[]; onSees: (id: string) => void }) {
   if (how === 'resting') return <span>{title} has answered, and is not listening just now</span>;
   if (how === 'kept' || how === 'silent' || how === 'stopped') return <span>{title} is not listening</span>;
   return (

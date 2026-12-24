@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { groupOf, groups, views } from '../../moonglass/src/core/dock.ts';
 import { info } from './info.ts';
 import { piecesOf } from './notebook.ts';
-import { besideFor, besideOf, focusOf, isPage, pageDock, pagePlaces, sectionOf, sectionLine, sectionsOf, shownOf, withSections } from './page.ts';
+import { close, dock as docked, group } from '../../moonglass/src/core/dock.ts';
+import { besideFor, besideOf, blanksIn, closable, fillBlank, focusOf, isBlank, isPage, nextBlank, pageDock, pagePlaces, sectionOf, sectionLine, sectionsOf, shownOf, withSections } from './page.ts';
 
 const LESSON = `A processor has no "repeat". It runs one line, then the next.
 
@@ -23,15 +24,46 @@ test('the page is the layout unless the person chose the panels as they were', (
   assert.equal(isPage('off'), false);
 });
 
-test('the page lies as one: the tree, the notebook and the column beside it, none with a tab strip, all on the page’s ground', () => {
-  assert.deepEqual(views(pageDock().root), ['contents', 'notebook', 'context']);
-  for (const one of groups(pageDock().root)) assert.deepEqual([one.strip, one.ground], [false, 'page'], one.id);
+test('the page lies as one: the tree with no tab strip, and the page’s tabs beside it, the lesson’s first, all on the page’s ground', () => {
+  assert.deepEqual(views(pageDock().root), ['contents', 'notebook']);
+  assert.deepEqual(groups(pageDock().root).map((one) => [one.id, one.strip, one.ground]), [['contents', false, 'page'], ['code', undefined, 'page']]);
+  for (const one of groups(pagePlaces().root)) assert.equal(one.ground, one.id === 'ask' ? undefined : 'page', one.id);
+});
+
+test('a blank tab is numbered after every one there is, and only such ids are kept as blank', () => {
+  assert.equal(nextBlank(['notebook']), 'blank-1');
+  assert.equal(nextBlank(['notebook', 'blank-1', 'blank-4']), 'blank-5');
+  assert.equal(isBlank('blank-2'), true);
+  assert.equal(isBlank('notebook'), false);
+  assert.deepEqual(blanksIn('["blank-1","ask",3,"blank-2"]'), ['blank-1', 'blank-2']);
+  assert.deepEqual(blanksIn('not json'), []);
+  assert.deepEqual(blanksIn(null), []);
+});
+
+test('a lesson opened while a blank tab is in front fills that tab, in its place, and is taken from where it was', () => {
+  const two = docked(group('code', ['notebook', 'blank-1', 'blank-2'], 'blank-1'));
+  const filled = fillBlank(two, 'notebook');
+  assert.deepEqual([(filled.root as { tabs: string[] }).tabs, (filled.root as { active: string }).active], [['notebook', 'blank-2'], 'notebook']);
+  const one = docked(group('code', ['blank-1'], 'blank-1'));
+  assert.deepEqual((fillBlank(one, 'notebook').root as { tabs: string[] }).tabs, ['notebook']);
+  const none = docked(group('code', ['notebook'], 'notebook'));
+  assert.deepEqual(fillBlank(none, 'notebook'), none);
+  const behind = docked(group('code', ['blank-1', 'ask'], 'ask'));
+  assert.deepEqual(fillBlank(behind, 'notebook'), behind, 'a blank tab behind another is left as it is');
+});
+
+test('every tab of the page may be closed but the last, and a panel’s tab always may', () => {
+  const two = docked(group('code', ['notebook', 'blank-1']));
+  assert.equal(closable(two, 'blank-1'), true);
+  assert.equal(closable(close(two, 'blank-1'), 'notebook'), false);
+  assert.equal(closable(docked(group('code', ['blank-3'])), 'blank-3'), false);
+  assert.equal(closable(docked(group('ask', ['ask'])), 'ask'), true);
 });
 
 test('every panel opened on the page has a place there, its own home', () => {
   const places = pagePlaces();
   for (const { id, home } of info.panels) assert.equal(groupOf(places.root, id)?.id, home, id);
-  assert.equal(groupOf(places.root, 'ask')?.strip, undefined, 'Ask keeps its tab, as beside the panels');
+  assert.deepEqual([groupOf(places.root, 'ask')?.strip, groupOf(places.root, 'ask')?.ground], [false, undefined], 'Ask is a section of its own, on the panel’s ground, with its own head');
 });
 
 test('a lesson’s sections are its introduction, its Try it and each piece of code by its file’s name', () => {

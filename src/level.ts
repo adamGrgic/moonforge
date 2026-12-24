@@ -84,6 +84,7 @@ export const LEVEL: Readonly<Record<string, Level>> = {
   'sky.*': LOOKS,
   'motion.turn': LOOKS,
   'layout.page': LAID,
+  'layout.tab': LAID,
   'dialog.settings': LOOKS,
   'look.*': LOOKS,
   'layout.reset': LAID,

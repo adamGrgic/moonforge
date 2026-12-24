@@ -12,6 +12,7 @@ only in the part before them. `./moonforge do` does the same acts from the comma
 
 | Command | What it says | Keys | The agent's act |
 |---|---|---|---|
+| `layout.tab` | New tab |  | none: How the panels lie is the person’s own; the agent opens what it shows (act=open). |
 | `code.says` | What is this word? | `alt+q` | `point` (line=N says="what it means") |
 | `names.tidy` | Tidy names… |  | `tidy` |
 | `part.new` | New part… | `alt+shift+t` | `part` |

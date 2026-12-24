@@ -3,7 +3,7 @@
 // ground with no tab strips or rims between them. A choice in View; the layout of panels it came from stays one press away. Pure.
 
 import type { Dock, Group } from '../../moonglass/src/core/dock.ts';
-import { dock, group, split } from '../../moonglass/src/core/dock.ts';
+import { dock, group, groupOf, groups, split, swap } from '../../moonglass/src/core/dock.ts';
 import type { OutlineNode } from '../../moonglass/src/core/outline.ts';
 import type { Piece } from './notebook.ts';
 import type { Code } from './tree.ts';
@@ -12,45 +12,66 @@ import type { Code } from './tree.ts';
 export const PAGE = 'moonforge.page';
 export const isPage = (kept: string | null): boolean => kept !== 'off';
 
-/** The page's own panels: the tree with the lesson's sections, and what the piece in focus comes to. */
-export const PAGE_PANELS = [
-  { id: 'contents', title: 'Contents', home: 'contents' },
-  { id: 'context', title: 'Beside the lesson', home: 'context' },
-] as const;
+/** The page's own panel: the tree with the lesson's sections. The lesson's page, its notebook with the column beside it, is the
+ *  notebook's panel, a tab among the page's tabs. */
+export const PAGE_PANELS = [{ id: 'contents', title: 'Contents', home: 'contents' }] as const;
 
-/** A group of the page: no tab strip, on the page's ground. */
+/** A group of the page: on the page's ground, and with no tab strip where it is `bare`. */
 const bare = (id: string, tabs: string[]): Group => ({ ...group(id, tabs), strip: false, ground: 'page' });
+const flush = (id: string, tabs: string[]): Group => ({ ...group(id, tabs), ground: 'page' });
 
 const LEFT = { firstPx: 300 };
-const RIGHT = { secondPx: 400 };
 
-/** How the page lies to begin with: the tree, the notebook and the column beside it. */
-export const pageDock = (): Dock => dock(split('whole', 'row', LEFT, bare('contents', ['contents']), split('work', 'row', RIGHT, bare('code', ['notebook']), bare('context', ['context']))));
+/** How the page lies to begin with: the tree, and the page's tabs beside it, the lesson's the first. */
+export const pageDock = (): Dock => dock(split('whole', 'row', LEFT, bare('contents', ['contents']), flush('code', ['notebook'])));
 
-/** Where a panel opened on the page stands, by the home its panel says: a file by itself among the notebook's tabs, what was made of
- *  one beside them, and Ask in a column of its own at the right, as it is beside the panels. */
+/** Where a panel opened on the page stands, by the home its panel says: a file by itself among the page's tabs, what was made of one
+ *  beside them, and Ask in a column of its own at the right, as it is beside the panels. All of it on the page's ground. */
 export const pagePlaces = (): Dock =>
   dock(
     split(
       'whole',
       'row',
       LEFT,
-      split('left', 'column', { ratio: 0.6 }, bare('contents', ['contents']), group('lesson', ['lesson', 'projects'])),
+      split('left', 'column', { ratio: 0.6 }, bare('contents', ['contents']), flush('lesson', ['lesson', 'projects'])),
       split(
         'beside',
         'row',
         { secondPx: 380 },
-        split(
-          'work',
-          'row',
-          RIGHT,
-          split('middle', 'row', { ratio: 0.6 }, bare('code', ['notebook', 'assembly', 'shader', 'recipe', 'program']), split('came', 'column', { ratio: 0.5 }, group('see', ['artifacts', 'canvas', 'picture', 'output', 'time', 'made']), group('more', ['tune', 'sliders', 'graphics']))),
-          split('right', 'column', { ratio: 0.6 }, bare('context', ['context']), group('registers', ['registers', 'steps'])),
-        ),
-        group('ask', ['ask']),
+        split('middle', 'row', { ratio: 0.65 }, flush('code', ['notebook', 'assembly', 'shader', 'recipe', 'program']), split('came', 'column', { ratio: 0.5 }, flush('see', ['artifacts', 'canvas', 'picture', 'output', 'time', 'made']), flush('more', ['tune', 'sliders', 'graphics']))),
+        split('right', 'column', { ratio: 0.6 }, { ...group('ask', ['ask']), strip: false }, flush('registers', ['registers', 'steps'])),
       ),
     ),
   );
+
+/** A tab of the page with nothing in it yet, by its number: a lesson opened while it is in front fills it. */
+const BLANK = /^blank-(\d+)$/;
+export const isBlank = (id: string | null | undefined): boolean => !!id && BLANK.test(id);
+/** The next blank tab's id, after every one there is. */
+export const nextBlank = (ids: readonly string[]): string => `blank-${Math.max(0, ...ids.map((one) => Number(BLANK.exec(one)?.[1] ?? 0))) + 1}`;
+/** The blank tabs kept, read as they were written; none where nothing is. */
+export const blanksIn = (kept: string | null): string[] => {
+  try {
+    const all = JSON.parse(kept ?? '[]') as unknown;
+    return Array.isArray(all) ? all.filter((one): one is string => typeof one === 'string' && isBlank(one)) : [];
+  } catch {
+    return [];
+  }
+};
+
+/** The page's tabs with `view` in the place of the blank one in front, where one is; as they were where none is. */
+export function fillBlank(state: Dock, view: string): Dock {
+  const front = groups(state.root).find((one) => isBlank(one.active));
+  return front ? swap(state, front.active!, view) : state;
+}
+
+/** Whether a tab may be closed: any but the last of the page's tabs, which holds the lesson or a blank one. */
+export function closable(state: Dock, view: string): boolean {
+  const holder = groupOf(state.root, view);
+  if (!holder) return true;
+  const pages = holder.tabs.some((one) => one === 'notebook' || isBlank(one));
+  return !pages || holder.tabs.length > 1;
+}
 
 /** What the column beside the lesson shows of a kind of piece, each a tab of it; the first is shown where nothing else was chosen. */
 export type Beside = 'registers' | 'output' | 'picture' | 'canvas';
