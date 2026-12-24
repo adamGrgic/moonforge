@@ -258,7 +258,28 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 # One sum, many writers
 Count the even numbers. Every thread looks at one, and if it is even, adds 1 to the same box.
 
-Two threads may read the box in the same moment, add one each, and write the same number back. One is lost. So the box is `atomic`: `atomicAdd(&box, 1)` reads, adds and writes in one go, and nobody comes between.
+Here that is with a plain box. Of 1 to 100, fifty are even, so it should say 50. Run it, and run it again.
+
+```wgsl example lost.wgsl
+//! a = 1..100
+//! count = 1 * 0
+//! run main 2
+//! show count
+
+@group(0) @binding(0) var<storage, read> a: array<u32>;
+@group(0) @binding(1) var<storage, read_write> count: array<u32>;
+
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+  if (id.x >= arrayLength(&a)) { return; }
+  if (a[id.x] % 2 == 0) { count[0] = count[0] + 1; }     // read, add one, write back
+}
+```
+
+## Why most were lost
+Two threads read the box in the same moment, add one each, and write the same number back. One of the two is lost, and with dozens at once, most are. How many depends on your card, and may change from run to run.
+
+So the box is `atomic`: `atomicAdd(&box, 1)` reads, adds and writes in one go, and nobody comes between.
 
 WGSL does not even let you write to such a box in another way. CUDA does, and you find out later.
 

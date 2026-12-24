@@ -883,8 +883,6 @@ Too small, and it crawls. Too large, and each step jumps past the bottom, lands 
 
 `taken` counts the rounds, so that 70 stays 70.
 
-**Where to go from here:** the next part, *Parallel patterns*, takes the tricks behind the fast programs one by one. In *CUDA* you write the same for the cards that train the large models. In *LLVM* you see how such a program becomes instructions.
-
 > **Then.** Find a rate with which it learns 3 and 2 in 70 rounds.
 
 ```wgsl start quick.wgsl
@@ -964,3 +962,10 @@ fn main(@builtin(local_invocation_index) i: u32) {
   }
 }
 ```
+
+## What you have built
+You began with one dot that asked what colour it was. Since then your card has drawn suns and seas, summed, sorted and blurred, raced itself on its own memory, grown spots, run a layer of a network, weighed words against each other, and learned a line by itself.
+
+Every one of those was the same few ideas: a thread that knows its place, a group that shares a table and waits at a barrier, rounds that halve the work, and an atomic where many write to one place.
+
+**Where to go from here:** the next part, *Parallel patterns*, takes the tricks behind the fast programs one by one. In *CUDA* you write the same for the cards that train the large models. In *LLVM* you see how such a program becomes instructions.

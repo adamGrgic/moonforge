@@ -5,9 +5,38 @@ joins: gpus | GPUs
 # Map: each one alone
 A graphics card runs thousands of **threads** at once. That only helps when the work can be cut into pieces that do not wait for each other. A few ways of cutting come back in every parallel program. They are the **patterns** of this course.
 
-The first is **map**: thread `i` reads place `i`, works on it, and writes place `i`. No thread needs another. So in our simulator a million places take one **round**. A real card may need several groups of threads to finish that round.
+The first is **map**: thread `i` reads place `i`, works on it, and writes place `i`. No thread needs another, so a million places take one **round**.
 
 A round here is `together(n, thread, old)`: every thread sees what was there before the round, and gives the one number it writes.
+
+Run the example. Each thread takes its left neighbour's number, so the list moves one place right. A loop that wrote over the list as it went would smear the 7 along all of it instead.
+
+```python example round.py
+ROUNDS = 0
+
+
+def together(n, thread, old):
+    """One round of n threads. Thread i sees what was there before, and gives what it writes."""
+    global ROUNDS
+    ROUNDS += 1
+    before = tuple(old)
+    return [thread(i, before) for i in range(n)]
+
+
+def from_the_left(i, old):
+    return old[i - 1] if i > 0 else 0
+
+
+numbers = [7, 1, 2, 3, 4]
+print('in a round:', together(len(numbers), from_the_left, numbers), 'in', ROUNDS, 'round')
+
+walked = list(numbers)
+for i in range(1, len(walked)):
+    walked[i] = walked[i - 1]
+print('in a loop: ', walked)
+```
+
+A thread never sees what another writes in the same round. That is what lets them all go at once.
 
 > **Try it.** Write the thread `brighter(i, old)`: dot `i` of a picture, half as bright again, and never above 255.
 
@@ -731,7 +760,7 @@ check('eight days in 6 or 7 rounds', lambda: 6 <= _rounds(lambda: quicker(_eight
 check('both answers come out of the last round', lambda: _out_of_the_last_round(_many), [(-500, 998)])
 ```
 ```done
-A third fewer rounds, from one reduce of pairs. It is worth asking of any program: which walks over the same data, and could go as one? The next parts of this course are not written yet.
+A third fewer rounds, from one reduce of pairs. It is worth asking of any program: which walks over the same data, and could go as one?
 ```
 ```python answer
 ROUNDS = 0
@@ -781,3 +810,10 @@ def quicker(amounts):
     marked = together(len(each), lambda i, old: (old[i], 1 if old[i] < 0 else 0), each)
     return reduce(marked, lambda a, b: (min(a[0], b[0]), a[1] + b[1]))
 ```
+
+## What this part gave you
+Three patterns, and the rounds each one costs. A **map** is one round, however long the list. A **reduce** is as many rounds as the list can be halved, for any op that does not care how its numbers are grouped. A **scan** is as many again, and gives every total along the way.
+
+The account needed all three, and then one reduce fewer, once two answers went as a pair. Most parallel programs are made of these few pieces, put together with care for what each round costs.
+
+The next parts of this course, on moving things, putting them in order and tables, are not written yet.
