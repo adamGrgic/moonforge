@@ -2,6 +2,7 @@ workspace: nn | Neural networks
 project: nn4 | 4 · Seeing
 
 # A small window
+## A picture is a grid of numbers
 To a computer a picture is a grid of numbers. To find an edge, look at a spot and ask: is it brighter on the right than on the left?
 
 Write that as a small table, a **kernel**: -1 on the left, 0, and 1 on the right. Lay it on the picture, multiply place by place, and add up. Then move it along by one. That is a **convolution**.
@@ -42,10 +43,107 @@ EDGES = [[-1, 0, 1], [-1, 0, 1], [-1, 0, 1]]
 def convolve(picture, kernel):
     size = len(kernel)
     down, along = len(picture) - size + 1, len(picture[0]) - size + 1
-    return [[sum(picture[y + i][x + j] * kernel[i][j] for i in range(size) for j in range(size)) for x in range(along)] for y in range(down)]
+    return [[sum(picture[y + i][x + j] * kernel[i][j] for i in range(size) for j in range(size))
+             for x in range(along)] for y in range(down)]
+```
+
+## Read a kernel before you run it
+A kernel says what it does in its numbers, if you read them. One clue: add them up. A kernel whose numbers add to 1 leaves an even area as it was, and one whose numbers add to 0 makes it 0.
+
+Here are four kernels. One blurs, one finds edges that lie flat, one sharpens, and one only moves the picture over by a dot.
+
+> **Then.** Before you run it, write in `WHICH` what each kernel does: `'blur'`, `'flat edges'`, `'sharpen'` or `'shift'`. Then run it and look at the four grids.
+
+```python start read.py on
+A = [[1 / 9, 1 / 9, 1 / 9], [1 / 9, 1 / 9, 1 / 9], [1 / 9, 1 / 9, 1 / 9]]
+B = [[-1, -1, -1], [0, 0, 0], [1, 1, 1]]
+C = [[0, -1, 0], [-1, 5, -1], [0, -1, 0]]
+D = [[0, 0, 0], [0, 0, 1], [0, 0, 0]]
+WHICH = {'A': None, 'B': None, 'C': None, 'D': None}
+
+print('@grid picture', PICTURE)
+for name, kernel in (('A', A), ('B', B), ('C', C), ('D', D)):
+    print('@grid ' + name, convolve(PICTURE, kernel))
+```
+```python tests
+check('A', lambda: WHICH['A'], 'blur')
+check('B', lambda: WHICH['B'], 'flat edges')
+check('C', lambda: WHICH['C'], 'sharpen')
+check('D', lambda: WHICH['D'], 'shift')
+```
+```done
+C adds up to 1 like A, but pushes each dot away from its neighbours where A mixes them in. B adds up to 0, and is the edge kernel turned on its side. D is the plainest of all: a single 1, and the picture comes out moved.
+```
+```python answer
+PICTURE = [[9 if 3 <= x <= 6 and 2 <= y <= 6 else 0 for x in range(10)] for y in range(9)]
+EDGES = [[-1, 0, 1], [-1, 0, 1], [-1, 0, 1]]
+
+
+def convolve(picture, kernel):
+    size = len(kernel)
+    down, along = len(picture) - size + 1, len(picture[0]) - size + 1
+    return [[sum(picture[y + i][x + j] * kernel[i][j] for i in range(size) for j in range(size))
+             for x in range(along)] for y in range(down)]
+
+
+A = [[1 / 9, 1 / 9, 1 / 9], [1 / 9, 1 / 9, 1 / 9], [1 / 9, 1 / 9, 1 / 9]]
+B = [[-1, -1, -1], [0, 0, 0], [1, 1, 1]]
+C = [[0, -1, 0], [-1, 5, -1], [0, -1, 0]]
+D = [[0, 0, 0], [0, 0, 1], [0, 0, 0]]
+WHICH = {'A': 'blur', 'B': 'flat edges', 'C': 'sharpen', 'D': 'shift'}
+```
+
+## A frame of zeros
+Each window makes the picture smaller, and after a few layers there is little left. The usual mend is to put a frame of zeros round it first, an **edge**, so that what comes out is as large as what went in.
+
+The zeros are not nothing, though. To a kernel they are dark dots like any others.
+
+> **Further.** Write `padded(picture, p)`, with a frame `p` dots wide. Then, before you run it, count the places where the edge kernel finds an edge in a picture that is evenly bright, once it is framed, and write that in `GHOSTS`.
+
+```python start frame.py on
+def padded(picture, p):
+    return picture
+
+
+BRIGHT = [[5] * 4 for _ in range(4)]
+GHOSTS = None
+
+print('@grid framed', padded(BRIGHT, 1))
+print('@grid edges-found', convolve(padded(BRIGHT, 1), EDGES))
+```
+```python tests
+check('one dot, framed', lambda: padded([[1]], 1), [[0, 0, 0], [0, 1, 0], [0, 0, 0]])
+check('wider frames', lambda: [len(padded([[1, 2], [3, 4]], 2)), len(padded([[1, 2], [3, 4]], 2)[0])], [6, 6])
+check('the size is kept', lambda: (lambda out: (len(out), len(out[0])))(convolve(padded(PICTURE, 1), EDGES)), (9, 10))
+check('the picture is not changed', lambda: (len(PICTURE), len(PICTURE[0])), (9, 10))
+check('edges where there are none', lambda: GHOSTS, sum(one != 0 for row in convolve(padded(BRIGHT, 1), EDGES) for one in row))
+```
+```done
+Eight: down both sides, where the bright picture meets the dark frame. Every network with such edges sees this frame a little, and learns to look past it.
+```
+```python answer
+PICTURE = [[9 if 3 <= x <= 6 and 2 <= y <= 6 else 0 for x in range(10)] for y in range(9)]
+EDGES = [[-1, 0, 1], [-1, 0, 1], [-1, 0, 1]]
+
+
+def convolve(picture, kernel):
+    size = len(kernel)
+    down, along = len(picture) - size + 1, len(picture[0]) - size + 1
+    return [[sum(picture[y + i][x + j] * kernel[i][j] for i in range(size) for j in range(size))
+             for x in range(along)] for y in range(down)]
+
+
+def padded(picture, p):
+    wide = len(picture[0]) + 2 * p
+    return [[0] * wide for _ in range(p)] + [[0] * p + list(row) + [0] * p for row in picture] + [[0] * wide for _ in range(p)]
+
+
+BRIGHT = [[5] * 4 for _ in range(4)]
+GHOSTS = 8
 ```
 
 # Learn the window
+## Nine weights like any others
 Who says which kernel is right? Nobody: it is **learned**. The nine numbers are weights like any others.
 
 Here somebody has put a picture through a secret kernel. You have the picture and what came out. Begin with zeros, and go down the slope.
@@ -112,7 +210,101 @@ for step in range(400):
     kernel = [[k - 0.004 * s for k, s in zip(a, b)] for a, b in zip(kernel, slopes)]
 ```
 
+## Too few places to look
+The picture above was 12 by 12, so the window stood on 100 places. Each place gives one sum that must come out right. The kernel has nine numbers to find.
+
+What if the picture were much smaller? Here `learn(n)` does the same learning on a picture of `n` by `n`, with many more steps, and gives back the picture and the kernel it found.
+
+> **Then.** Write `places(n)`. Then, before you run it, decide the smallest `n` from which the secret is found, and whether the kernel found from a 4 by 4 picture makes the right sums on that picture.
+
+```python start few.py
+import random
+
+SECRET = [[0, 1, 0], [1, -4, 1], [0, 1, 0]]
+
+
+def convolve(p, k):
+    return [[sum(p[y + i][x + j] * k[i][j] for i in range(3) for j in range(3))
+             for x in range(len(p[0]) - 2)] for y in range(len(p) - 2)]
+
+
+def learn(n, steps=6000, rate=0.05):
+    random.seed(1)
+    picture = [[random.random() for _ in range(n)] for _ in range(n)]
+    wanted = convolve(picture, SECRET)
+    kernel = [[0.0] * 3 for _ in range(3)]
+    m = n - 2
+    for _ in range(steps):
+        error = [[a - b for a, b in zip(r, s)] for r, s in zip(convolve(picture, kernel), wanted)]
+        slopes = [[sum(error[y][x] * picture[y + i][x + j] for y in range(m) for x in range(m))
+                   for j in range(3)] for i in range(3)]
+        kernel = [[k - rate * s for k, s in zip(a, b)] for a, b in zip(kernel, slopes)]
+    return picture, kernel
+
+
+def places(n):
+    """How many places a 3 by 3 window can stand on a picture of n by n."""
+    return 0
+
+
+SMALLEST = None          # the smallest n from which the secret is found
+FITS_AT_4 = None         # True or False
+
+for n in (4, 5, 6):
+    picture, kernel = learn(n)
+    found = [[round(v, 2) for v in row] for row in kernel]
+    print(f'{n} by {n}:', places(n), 'places, and it found', found)
+    print('@grid kernel-from-' + str(n), kernel)
+```
+```python tests
+def found(n):
+    return max(abs(a - b) for r, s in zip(learn(n)[1], SECRET) for a, b in zip(r, s)) < 0.01
+def fits(n):
+    picture, kernel = learn(n)
+    return max(abs(a - b) for r, s in zip(convolve(picture, kernel), convolve(picture, SECRET)) for a, b in zip(r, s)) < 0.01
+check('places', lambda: [places(n) for n in (3, 4, 12)], [1, 4, 100])
+check('the smallest', lambda: SMALLEST, 5)
+check('and it is so', lambda: not found(SMALLEST - 1) and found(SMALLEST))
+check('what was learned from 4 by 4', lambda: FITS_AT_4, fits(4))
+```
+```done
+From 4 by 4 it found a kernel that makes every sum right, and is not the secret: four sums cannot pin down nine numbers. A network with more weights than examples can do the same, fit them all and know nothing.
+```
+```python answer
+import random
+
+SECRET = [[0, 1, 0], [1, -4, 1], [0, 1, 0]]
+
+
+def convolve(p, k):
+    return [[sum(p[y + i][x + j] * k[i][j] for i in range(3) for j in range(3))
+             for x in range(len(p[0]) - 2)] for y in range(len(p) - 2)]
+
+
+def learn(n, steps=6000, rate=0.05):
+    random.seed(1)
+    picture = [[random.random() for _ in range(n)] for _ in range(n)]
+    wanted = convolve(picture, SECRET)
+    kernel = [[0.0] * 3 for _ in range(3)]
+    m = n - 2
+    for _ in range(steps):
+        error = [[a - b for a, b in zip(r, s)] for r, s in zip(convolve(picture, kernel), wanted)]
+        slopes = [[sum(error[y][x] * picture[y + i][x + j] for y in range(m) for x in range(m))
+                   for j in range(3)] for i in range(3)]
+        kernel = [[k - rate * s for k, s in zip(a, b)] for a, b in zip(kernel, slopes)]
+    return picture, kernel
+
+
+def places(n):
+    return (n - 2) ** 2
+
+
+SMALLEST = 5
+FITS_AT_4 = True
+```
+
 # Sizes, and what is saved
+## How large comes out
 How large is what comes out? With a picture of `n`, a kernel of `k`, an edge of `p` zeros put round it, and steps of `s`:
 
 `(n + 2p - k) // s + 1`
@@ -162,7 +354,69 @@ def windows(k, colours, kernels):
     return (k * k * colours + 1) * kernels
 ```
 
+## Follow a picture through
+A network for digits of 28 by 28 might go: a window of 5, a pool of 2, a window of 3 with an edge of 1, and a pool of 2. A pool is a window of its size that steps by its size, with no edge.
+
+At the end, a dense layer is given every number that is left: as wide, times as high, times the number of kernels.
+
+> **Then.** Work out on paper how wide the picture is after the four, and write it in `PAPER`. Then write `through(n, layers)` and `flat(n, layers, kernels)`, using `comes_out`.
+
+```python start stack.py on
+LAYERS = [('window', 5, 0, 1), ('pool', 2, 0, 2), ('window', 3, 1, 1), ('pool', 2, 0, 2)]
+PAPER = None
+
+
+def through(n, layers):
+    """How wide a picture of n is after the layers, each (kind, k, p, s)."""
+    return n
+
+
+def flat(n, layers, kernels):
+    """How many numbers the dense layer at the end is given."""
+    return 0
+
+
+print(through(28, LAYERS), 'wide, and', flat(28, LAYERS, 16), 'numbers for the dense layer')
+```
+```python tests
+check('on paper', lambda: PAPER, 6)
+check('28 through the four', lambda: through(28, LAYERS), 6)
+check('32 through the four', lambda: through(32, LAYERS), 7)
+check('through nothing', lambda: through(28, []), 28)
+check('for the dense layer, with 16 kernels', lambda: flat(28, LAYERS, 16), 576)
+```
+```done
+28, 24, 12, 12, 6. Try 30: it is 6 again, as the `//` drops a row that does not fit. A network that will not fit together usually broke here, one layer earlier than the error says.
+```
+```python answer
+def comes_out(n, k, p=0, s=1):
+    return (n + 2 * p - k) // s + 1
+
+
+def dense(inputs, neurons):
+    return inputs * neurons + neurons
+
+
+def windows(k, colours, kernels):
+    return (k * k * colours + 1) * kernels
+
+
+LAYERS = [('window', 5, 0, 1), ('pool', 2, 0, 2), ('window', 3, 1, 1), ('pool', 2, 0, 2)]
+PAPER = 6
+
+
+def through(n, layers):
+    for _, k, p, s in layers:
+        n = comes_out(n, k, p, s)
+    return n
+
+
+def flat(n, layers, kernels):
+    return through(n, layers) ** 2 * kernels
+```
+
 # Step back
+## Keep the strongest
 "Is there an eye?" does not depend on the exact dot. So after looking for something, keep only the **strongest answer of each little square**: max pooling. The grid gets half as wide and half as high.
 
 It does two things. It forgives a shift by a dot. And the next window, as small as before, now sees twice as far.
@@ -197,7 +451,8 @@ Go backwards from one number: a pool doubles what it needs, a window adds 2. So 
 ```
 ```python answer
 def pool(grid, size=2):
-    return [[max(grid[y + i][x + j] for i in range(size) for j in range(size)) for x in range(0, len(grid[0]), size)] for y in range(0, len(grid), size)]
+    return [[max(grid[y + i][x + j] for i in range(size) for j in range(size))
+             for x in range(0, len(grid[0]), size)] for y in range(0, len(grid), size)]
 
 
 def sees(layers):
@@ -207,7 +462,58 @@ def sees(layers):
     return seen
 ```
 
+## The largest, or the mean
+A pool can keep the **mean** of each square in place of its largest. It sounds gentler, and it answers another question.
+
+Here are two squares. In one, a single dot is bright, 8, and the rest are dark. In the other, all four are a dim 2.
+
+> **Then.** Write `mean_pool(grid, size)`. Before you run it, decide which of the two ways tells the squares apart, and write `'max'` or `'mean'` in `TELLS_APART`.
+
+```python start mean.py on
+def mean_pool(grid, size=2):
+    return grid
+
+
+ONE = [[8, 0], [0, 0]]
+FOUR = [[2, 2], [2, 2]]
+TELLS_APART = None
+
+print('largest:', pool(ONE), pool(FOUR))
+print('mean:   ', mean_pool(ONE), mean_pool(FOUR))
+```
+```python tests
+check('four by four', lambda: mean_pool([[1, 3, 2, 0], [4, 2, 0, 1], [0, 1, 5, 6], [2, 2, 7, 1]]), [[2.5, 0.75], [1.25, 4.75]])
+check('the two squares', lambda: (mean_pool(ONE), mean_pool(FOUR)), ([[2.0]], [[2.0]]))
+check('which tells them apart', lambda: TELLS_APART, 'max')
+```
+```done
+The largest asks "is it here anywhere?", and the mean asks "how much of it is here?". Inside a network, where one bright answer means something was found, the largest is the usual choice. At the very end, one mean over the whole picture often stands before the last layer.
+```
+```python answer
+def pool(grid, size=2):
+    return [[max(grid[y + i][x + j] for i in range(size) for j in range(size))
+             for x in range(0, len(grid[0]), size)] for y in range(0, len(grid), size)]
+
+
+def sees(layers):
+    seen = 1
+    for _ in range(layers):
+        seen = seen * 2 + 2
+    return seen
+
+
+def mean_pool(grid, size=2):
+    return [[sum(grid[y + i][x + j] for i in range(size) for j in range(size)) / size ** 2
+             for x in range(0, len(grid[0]), size)] for y in range(0, len(grid), size)]
+
+
+ONE = [[8, 0], [0, 0]]
+FOUR = [[2, 2], [2, 2]]
+TELLS_APART = 'max'
+```
+
 # Read the letters
+## Three letters, from noisy dots
 Now a whole one. Here are the letters L, T and X, five dots high, each drawn many times with noise. 25 inputs, 3 outputs, softmax at the end, and the loss is minus the log of the right one's chance.
 
 The slope is as simple as it gets. For each output, its error is **its chance, less 1 if it is the right one**. That times each input.
@@ -294,6 +600,173 @@ for step in range(600):
     x = drawn(NAMES[right])
     p = chances(x)
     for k in range(3):
+        error = p[k] - (k == right)
+        W[k] = [w - 0.05 * error * v for w, v in zip(W[k], x)]
+```
+
+## A letter it was never shown
+The network knows three letters. Show it an O, which it has never seen. It has no way to say "none of these": softmax hands out all the chance there is, among L, T and X.
+
+> **Then.** Write `picture(dots)`, which makes a string of 25 dots into its numbers, 1 for `X` and 0 for `.`. Before you run it, guess which letter it says for the O, and whether it is more than 90 in a hundred sure.
+
+```python start never.py on
+O = 'XXXXXX...XX...XX...XXXXXX'
+GUESS = None            # 'L', 'T' or 'X'
+SURE = None             # True or False: more than 0.9 for it?
+
+
+def picture(dots):
+    return []
+
+
+p = chances(picture(O))
+print('@grid O', [[float(dot == 'X') for dot in O[r * 5:r * 5 + 5]] for r in range(5)])
+print({name: round(one, 3) for name, one in zip(NAMES, p)})
+```
+```python tests
+check('a picture', lambda: picture('X...X'), [1.0, 0.0, 0.0, 0.0, 1.0])
+check('what it says', lambda: GUESS, NAMES[max(range(3), key=lambda k: chances(picture(O))[k])])
+check('how sure', lambda: SURE, max(chances(picture(O))) > 0.9)
+```
+```done
+An L, and very sure: the O has the L's left side and bottom. A chance from softmax says which known answer is likeliest, never whether the question was one it knows.
+```
+```python answer
+import math
+import random
+
+random.seed(1)
+SHAPES = {'L': 'X....X....X....X....XXXXX', 'T': 'XXXXX..X....X....X....X..',
+          'X': 'X...X.X.X...X...X.X.X...X'}
+NAMES = list(SHAPES)
+
+
+def drawn(name):
+    return [(dot == 'X') + random.gauss(0, 0.6) for dot in SHAPES[name]]
+
+
+def chances(x):
+    scores = [sum(w * v for w, v in zip(row, x)) for row in W]
+    raised = [math.exp(s - max(scores)) for s in scores]
+    return [one / sum(raised) for one in raised]
+
+
+W = [[0.0] * 25 for _ in NAMES]
+for step in range(600):
+    right = random.randrange(3)
+    x = drawn(NAMES[right])
+    p = chances(x)
+    for k in range(3):
+        error = p[k] - (k == right)
+        W[k] = [w - 0.05 * error * v for w, v in zip(W[k], x)]
+
+
+O = 'XXXXXX...XX...XX...XXXXXX'
+GUESS = 'L'
+SURE = True
+
+
+def picture(dots):
+    return [float(dot == 'X') for dot in dots]
+```
+
+## A fourth answer: none of these
+To say "none of these", it must be taught it, by examples. Give it a fourth output, `other`, and show it pictures that are no letter at all.
+
+What those look like matters. They must be like the letters in every way but their shape: dots that are on or off, with the same noise.
+
+> **Further.** Write how `drawn('other')` makes such a picture: each of its 25 dots on with a chance of 0.4, and the same noise as the letters. Does it now know the O for what it is?
+
+```python start other.py
+import math
+import random
+
+random.seed(1)
+SHAPES = {'L': 'X....X....X....X....XXXXX', 'T': 'XXXXX..X....X....X....X..',
+          'X': 'X...X.X.X...X...X.X.X...X'}
+NAMES = list(SHAPES) + ['other']
+
+
+def drawn(name):
+    if name == 'other':
+        return [0.0] * 25
+    return [(dot == 'X') + random.gauss(0, 0.6) for dot in SHAPES[name]]
+
+
+def chances(x):
+    scores = [sum(w * v for w, v in zip(row, x)) for row in W]
+    raised = [math.exp(s - max(scores)) for s in scores]
+    return [one / sum(raised) for one in raised]
+
+
+def picture(dots):
+    return [float(dot == 'X') for dot in dots]
+
+
+W = [[0.0] * 25 for _ in NAMES]
+for step in range(1200):
+    right = random.randrange(4)
+    x = drawn(NAMES[right])
+    p = chances(x)
+    for k in range(4):
+        error = p[k] - (k == right)
+        W[k] = [w - 0.05 * error * v for w, v in zip(W[k], x)]
+
+for dots in ('XXXXXX...XX...XX...XXXXXX', '..X....X..XXXXX..X....X..'):
+    print('@grid shown', [picture(dots)[r * 5:r * 5 + 5] for r in range(5)])
+    print({name: round(one, 3) for name, one in zip(NAMES, chances(picture(dots)))})
+```
+```python tests
+def says(dots):
+    p = chances(picture(dots))
+    return NAMES[p.index(max(p))]
+def letters(n=300):
+    random.seed(9)
+    hits = 0
+    for _ in range(n):
+        k = random.randrange(3)
+        p = chances(drawn(NAMES[k]))
+        hits += p.index(max(p)) == k
+    return hits / n
+check('an O is other', lambda: says('XXXXXX...XX...XX...XXXXXX'), 'other')
+check('a plus is other', lambda: says('..X....X..XXXXX..X....X..'), 'other')
+check('the letters are still read', lambda: letters() > 0.9)
+```
+```done
+With blank pictures, or noise alone, as its "other", the O is an L again: they are too unlike any letter to teach the border. Examples of "none of these" have to come near the things it knows.
+```
+```python answer
+import math
+import random
+
+random.seed(1)
+SHAPES = {'L': 'X....X....X....X....XXXXX', 'T': 'XXXXX..X....X....X....X..',
+          'X': 'X...X.X.X...X...X.X.X...X'}
+NAMES = list(SHAPES) + ['other']
+
+
+def drawn(name):
+    if name == 'other':
+        return [(random.random() < 0.4) + random.gauss(0, 0.6) for _ in range(25)]
+    return [(dot == 'X') + random.gauss(0, 0.6) for dot in SHAPES[name]]
+
+
+def chances(x):
+    scores = [sum(w * v for w, v in zip(row, x)) for row in W]
+    raised = [math.exp(s - max(scores)) for s in scores]
+    return [one / sum(raised) for one in raised]
+
+
+def picture(dots):
+    return [float(dot == 'X') for dot in dots]
+
+
+W = [[0.0] * 25 for _ in NAMES]
+for step in range(1200):
+    right = random.randrange(4)
+    x = drawn(NAMES[right])
+    p = chances(x)
+    for k in range(4):
         error = p[k] - (k == right)
         W[k] = [w - 0.05 * error * v for w, v in zip(W[k], x)]
 ```
