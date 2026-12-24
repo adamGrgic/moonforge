@@ -7,6 +7,16 @@ A **neuron** does three things. It multiplies each input by a weight, adds them 
 
 The simplest decision: say 1 if the sum is above 0, and else 0.
 
+```diagram
+across
+title: One neuron: each input times its weight, added up with the bias, and a decision on the sum
+x1[Input x1]:::0 -- times w1 --> sum(Add up, with the bias):::2
+x2[Input x2]:::1 -- times w2 --> sum
+sum --> say{Above 0?}:::3
+say -- yes --> one[Say 1]:::4
+say -- no --> zero[Say 0]:::5
+```
+
 That is enough for logic. With inputs of 0 and 1, weights of 1 and a bias of -0.5, it says 1 as soon as either input is on: OR.
 
 **In practice.** The networks that recognise pictures and speech are built of this same small sum, repeated many times over. There the weights are not set by hand: they are found from examples.
@@ -86,9 +96,22 @@ MAJORITY = ([1, 1, 1], -1.5)
 ## One straight line
 XOR says 1 when exactly one of two is on. Try to find weights for it. You will not: a neuron draws **one straight line**, and here no line has the two 1s on one side and the two 0s on the other.
 
+![OR and XOR on the four corners of a square, a filled dot for 1: one line parts OR's 1s from its 0, and every line leaves a 1 of XOR with a 0](figures/nn1-lines.svg)
+
 In 1969 a book proved this, and for years few people wanted to hear of neural networks.
 
 The way out is a **second layer**. Two neurons look at the inputs, and a third looks at what those two say. XOR is "either, but not both".
+
+```diagram
+across
+title: Two layers for XOR: two neurons see a and b, and a third sees only what those two said
+a[a]:::0 --> either(Either):::2
+b[b]:::1 --> either
+a --> both(Both):::3
+b --> both
+either --> out{XOR}:::4
+both --> out
+```
 
 **In practice.** Many real tasks are like XOR: what counts is how the inputs go together, not each one alone. That is why networks for pictures or speech have layers between their inputs and their answer.
 
@@ -168,6 +191,64 @@ def xor(a, b):
 Layers that only multiply and add can be rolled into one: a line of a line is a line. So between the layers there must be something that **bends**.
 
 The one used most is **ReLU**: what is below 0 becomes 0, and the rest stays. One bend, and it costs next to nothing.
+
+Play it: each step adds one bend, and the bends together follow a curve ever more closely.
+
+```sim
+// Bends adding up to a curve: each step adds one more bend, and the line made of bends follows the curve more closely.
+// Watch the gap between the two shrink as the bends grow in number, and grow the wiggles of the curve to see it need more.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'wiggles', kind: 'number', default: 1, range: [1, 4, 1], says: 'How many times the curve goes up and down' },
+          { name: 'most', kind: 'number', default: 24, range: [4, 40, 1], says: 'The most bends it may use' },
+        ],
+        measures: [{ name: 'bends' }, { name: 'gap' }],
+      },
+      init: (params) => ({ bends: 1, wiggles: params.wiggles, most: params.most }),
+      step: (state) => ({ ...state, bends: Math.min(state.most, state.bends + 1) }),
+      measures(state) {
+        const curve = (x) => 0.8 * Math.sin(2 * Math.PI * state.wiggles * x);
+        const made = (x) => {
+          const at = Math.min(state.bends - 1, Math.floor(x * state.bends));
+          const [x0, x1] = [at / state.bends, (at + 1) / state.bends];
+          return curve(x0) + ((curve(x1) - curve(x0)) * (x - x0)) / (x1 - x0);
+        };
+        let gap = 0;
+        for (let i = 0; i <= 200; i += 1) gap = Math.max(gap, Math.abs(curve(i / 200) - made(i / 200)));
+        return { bends: state.bends - 1, gap };
+      },
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const curve = (x) => 0.8 * Math.sin(2 * Math.PI * state.wiggles * x);
+        const X = (x) => 24 + x * (view.width - 48);
+        const Y = (y) => view.height / 2 - 24 - y * (view.height / 2 - 48);
+        c.lineWidth = 3;
+        c.strokeStyle = view.look.faint;
+        c.beginPath();
+        for (let i = 0; i <= 200; i += 1) (i ? c.lineTo : c.moveTo).call(c, X(i / 200), Y(curve(i / 200)));
+        c.stroke();
+        c.lineWidth = 2;
+        c.strokeStyle = view.look.accent;
+        c.beginPath();
+        for (let k = 0; k <= state.bends; k += 1) (k ? c.lineTo : c.moveTo).call(c, X(k / state.bends), Y(curve(k / state.bends)));
+        c.stroke();
+        c.fillStyle = view.look.accent;
+        for (let k = 1; k < state.bends; k += 1) c.fillRect(X(k / state.bends) - 3, Y(curve(k / state.bends)) - 3, 6, 6);
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        c.fillText(`${state.bends - 1} bends: a straight piece between each two, joined where it bends.`, 24, view.height - 16);
+      },
+      says: (state) => `${state.bends - 1} bends follow the curve.`,
+    },
+  },
+  { title: 'Bends that add up to a curve', steps: 30, rate: 3, charts: ['gap'] },
+);
+```
 
 Add up a few, each bending elsewhere, and you can draw any curve you like. Here are three that make a tent: up from 1, down from 2, level again from 3.
 
@@ -297,6 +378,8 @@ TOP = 1
 ## A table of numbers
 A layer is many neurons that see the same inputs. Put the weights of each in a row, and the layer is a **table of numbers**, a matrix. What the layer does is: that table times the inputs, plus the biases.
 
+![A layer of two neurons over three inputs: the table of weights, a row for each neuron, times the inputs, plus the biases](figures/nn1-layer.svg)
+
 That is why neural networks run on graphics cards. Multiplying tables is the same small sum millions of times over, and no sum needs another.
 
 How many numbers has a layer? One weight for every pair of input and neuron, and a bias for each neuron.
@@ -381,6 +464,14 @@ def counted(W, b, x):
 ## Softmax
 The last layer gives a score to each answer: cat 2.0, dog 1.0, bird 0.1. We want chances that add up to 1.
 
+```diagram
+across
+title: The end of a network that chooses: a score for each answer, then softmax, then chances
+last[Last layer]:::0 --> scores[Scores: cat 2.0, dog 1.0, bird 0.1]:::1
+scores --> soft(Softmax):::2
+soft --> chances[Chances that add up to 1]:::3
+```
+
 **Softmax**: take e to the power of each score, then divide by the sum. Everything is above 0, the order stays, and what is a little ahead gets **much** ahead.
 
 One trick for real machines: `e^1000` is too large for any number. Taking the largest score away from all of them first changes nothing in the result.
@@ -423,6 +514,59 @@ def softmax(scores):
 
 ## A temperature
 A language model divides its scores by a **temperature** before softmax. Below 1 it grows surer of its first choice, and above 1 it spreads its chances out.
+
+Play it, and watch the three chances as the temperature falls.
+
+```sim
+// Softmax as the temperature falls: the scores of cat, dog and bird stay as they are, and each step divides them by a lower
+// temperature. Watch the chances begin nearly even when it is hot, and the first take nearly all of them as it grows cold.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'hot', kind: 'number', default: 5, range: [1, 20], says: 'The temperature it begins at' },
+          { name: 'cooling', kind: 'number', default: 0.9, range: [0.7, 0.98], says: 'What each step multiplies the temperature by' },
+        ],
+        measures: [{ name: 'temperature' }, { name: 'first' }],
+      },
+      init: (params) => ({ t: params.hot, cooling: params.cooling }),
+      step: (state) => ({ ...state, t: Math.max(0.05, state.t * state.cooling) }),
+      measures(state) {
+        const scores = [2.0, 1.0, 0.1].map((one) => one / state.t);
+        const top = Math.max(...scores);
+        const raised = scores.map((one) => Math.exp(one - top));
+        return { temperature: state.t, first: raised[0] / raised.reduce((a, b) => a + b, 0) };
+      },
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const names = ['cat, 2.0', 'dog, 1.0', 'bird, 0.1'];
+        const scores = [2.0, 1.0, 0.1].map((one) => one / state.t);
+        const top = Math.max(...scores);
+        const raised = scores.map((one) => Math.exp(one - top));
+        const total = raised.reduce((a, b) => a + b, 0);
+        const floor = view.height - 60;
+        const wide = (view.width - 48) / 3;
+        c.font = '13px sans-serif';
+        raised.forEach((one, at) => {
+          const chance = one / total;
+          const tall = chance * (floor - 30);
+          c.fillStyle = view.look.inks[at];
+          c.fillRect(24 + at * wide + 16, floor - tall, wide - 32, tall);
+          c.fillStyle = view.look.ink;
+          c.fillText(`${names[at]}: ${chance.toFixed(2)}`, 24 + at * wide + 16, floor + 20);
+        });
+        c.fillStyle = view.look.dim;
+        c.fillText(`Temperature ${state.t.toFixed(2)}: each score is divided by it before softmax.`, 24, view.height - 14);
+      },
+      says: (state) => `At a temperature of ${state.t.toFixed(2)}.`,
+    },
+  },
+  { title: 'Cooling the chances', steps: 60, rate: 4, charts: ['first'] },
+);
+```
 
 > **Then.** Write `warm(scores, t)`: softmax of each score divided by `t`, with the trick still in it.
 

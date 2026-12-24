@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 252" width="560" height="252" font-family="sans-serif" font-size="13">
+<title>A layer of two neurons over three inputs, as a table of weights times the inputs, plus the biases: each row of the table is one neuron</title>
+<rect x="30" y="82" width="44" height="44" fill="currentColor" fill-opacity="0.1" stroke="currentColor" stroke-opacity="0.6"/><text x="52.0" y="109.0" text-anchor="middle" fill="currentColor">w11</text>
+<rect x="74" y="82" width="44" height="44" fill="currentColor" fill-opacity="0.1" stroke="currentColor" stroke-opacity="0.6"/><text x="96.0" y="109.0" text-anchor="middle" fill="currentColor">w12</text>
+<rect x="118" y="82" width="44" height="44" fill="currentColor" fill-opacity="0.1" stroke="currentColor" stroke-opacity="0.6"/><text x="140.0" y="109.0" text-anchor="middle" fill="currentColor">w13</text>
+<rect x="30" y="126" width="44" height="44" fill="currentColor" fill-opacity="0.28" stroke="currentColor" stroke-opacity="0.6"/><text x="52.0" y="153.0" text-anchor="middle" fill="currentColor">w21</text>
+<rect x="74" y="126" width="44" height="44" fill="currentColor" fill-opacity="0.28" stroke="currentColor" stroke-opacity="0.6"/><text x="96.0" y="153.0" text-anchor="middle" fill="currentColor">w22</text>
+<rect x="118" y="126" width="44" height="44" fill="currentColor" fill-opacity="0.28" stroke="currentColor" stroke-opacity="0.6"/><text x="140.0" y="153.0" text-anchor="middle" fill="currentColor">w23</text>
+<text x="96.0" y="70" text-anchor="middle" fill="currentColor" fill-opacity="0.75">W: a row for each neuron</text>
+<text x="180" y="132" text-anchor="middle" fill="currentColor" font-size="18">×</text>
+<rect x="198" y="60" width="44" height="44" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.6"/><text x="220.0" y="87.0" text-anchor="middle" fill="currentColor">x1</text>
+<rect x="198" y="104" width="44" height="44" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.6"/><text x="220.0" y="131.0" text-anchor="middle" fill="currentColor">x2</text>
+<rect x="198" y="148" width="44" height="44" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.6"/><text x="220.0" y="175.0" text-anchor="middle" fill="currentColor">x3</text>
+<text x="220.0" y="50" text-anchor="middle" fill="currentColor" fill-opacity="0.75">inputs</text>
+<text x="260" y="132" text-anchor="middle" fill="currentColor" font-size="18">+</text>
+<rect x="278" y="82" width="44" height="44" fill="currentColor" fill-opacity="0.1" stroke="currentColor" stroke-opacity="0.6"/><text x="300.0" y="109.0" text-anchor="middle" fill="currentColor">b1</text>
+<rect x="278" y="126" width="44" height="44" fill="currentColor" fill-opacity="0.28" stroke="currentColor" stroke-opacity="0.6"/><text x="300.0" y="153.0" text-anchor="middle" fill="currentColor">b2</text>
+<text x="300.0" y="70" text-anchor="middle" fill="currentColor" fill-opacity="0.75">biases</text>
+<text x="340" y="132" text-anchor="middle" fill="currentColor" font-size="18">=</text>
+<rect x="358" y="82" width="44" height="44" fill="currentColor" fill-opacity="0.1" stroke="currentColor" stroke-opacity="0.6"/><text x="380.0" y="109.0" text-anchor="middle" fill="currentColor">y1</text>
+<rect x="358" y="126" width="44" height="44" fill="currentColor" fill-opacity="0.28" stroke="currentColor" stroke-opacity="0.6"/><text x="380.0" y="153.0" text-anchor="middle" fill="currentColor">y2</text>
+<text x="380.0" y="70" text-anchor="middle" fill="currentColor" fill-opacity="0.75">outputs</text>
+<text x="30" y="232" fill="currentColor" fill-opacity="0.75" font-size="12">y1 = w11·x1 + w12·x2 + w13·x3 + b1: one row of W, times the inputs, plus its bias</text>
+</svg>
