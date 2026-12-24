@@ -311,6 +311,15 @@ impl Agent {
             {
                 on["model"] = json!(name);
             }
+            // A program with a default of its own is given, where nothing is chosen, the model that default stands for, by its own id,
+            // so that it runs what is shown: what it last reported, else what the default's note names; none where neither says.
+            if on.get("chosen").is_none()
+                && one["name"] == NAME
+                && let Some(id) = crate::found::stands_for(offers.as_ref(), one["model_reported"].as_str())
+                && self.send(&way, "POST", "/api/agents", &crate::found::with_model(one, &id)).is_ok()
+            {
+                on["chosen"] = json!(id);
+            }
         }
         // Asked only where nobody answers here yet, so that Run one for me offers only what will start.
         let ready = (on.is_null() || again).then(|| self.readiness(&way, &packages, again));

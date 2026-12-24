@@ -18,6 +18,8 @@ import { Prints, TALL, WIDE } from './prints.ts';
 import type { Light } from './shader.ts';
 import { languageNamed } from './program.ts';
 import { Outcome, went } from './programview.tsx';
+import type { ToolPacks } from './toolpacks.ts';
+import { PackCell } from './toolpackview.tsx';
 import type { Code } from './tree.ts';
 import type { PageFocus } from './pageview.tsx';
 import { calledOf, Check } from './pageview.tsx';
@@ -72,9 +74,12 @@ export interface NotebookProps {
   focus?: PageFocus;
   /** Where one goes on to once an answer is right. */
   onward?: () => Onward | null;
+  /** The packs a cell may need, offered at its top on the page. */
+  packs?: ToolPacks | null;
+  failed?: (error: Error) => void;
 }
 
-export function Notebook({ app, bench, sliders, light, onOpen, focus, onward }: NotebookProps) {
+export function Notebook({ app, bench, sliders, light, onOpen, focus, onward, packs, failed }: NotebookProps) {
   const works = useMemo(() => new Works(app, light), []);
   useHeard(bench.listen);
   useHeard(works.listen);
@@ -272,6 +277,8 @@ export function Notebook({ app, bench, sliders, light, onOpen, focus, onward }: 
                       )}
                       {/* A cell with a playhead of its own (assembly's steps) runs from it; the others have ▶ beside their name. */}
                       {focus && piece.kind !== 'assembly' && <IconButton label="Run this cell" icon="play" keys="Ctrl+Enter" class="nb-run-cell" onPress={() => runPiece(at)} />}
+                      {/* What a program's language needs that is not here, offered in one line under its label. */}
+                      {focus && packs && piece.kind === 'program' && <PackCell packs={packs} language={languageNamed(piece.name).id} failed={failed ?? (() => {})} />}
                       {pieces.slice(0, at).some((one) => one.kind === piece.kind || (piece.kind === 'shader' && one.kind === 'recipe')) && (
                         <button type="button" class="mg-control mg-button quiet" aria-pressed={goesOn(piece, rest)} onClick={() => turn(at)}>
                           {goesOn(piece, rest) ? 'Goes on from above' : 'Begins anew'}

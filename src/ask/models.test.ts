@@ -46,6 +46,13 @@ test('the line shows the name alone: what was reported exactly, else the one cho
   assert.equal(modelsOf({ models: offers, chosen: 'swift' }).list.find((one) => one.chosen)?.name, 'Swift 4.5');
 });
 
+test('what the program reports it ran on is what is shown and checked, where it differs from what was chosen or the note names', () => {
+  const after = modelsOf({ models: offers, chosen: 'deep', reported: 'maker-swift-4-5' });
+  assert.deepEqual([after.line, after.list.find((one) => one.chosen)?.name, after.list.find((one) => one.isDefault)?.name], ['Swift 4.5', 'Swift 4.5', 'Deep 5.5'], 'the report over the choice and the note');
+  const since = modelsOf({ models: offers, chosen: 'deep', reported: 'maker-swift-4-5' }, true);
+  assert.deepEqual([since.line, since.list.find((one) => one.chosen)?.name], ['Deep 5.5', 'Deep 5.5'], 'a choice made since its last report, till it reports again');
+});
+
 test('a default whose note says none stands for what was reported, and with nothing known there is no name to show', () => {
   const quiet = offers.map((one) => (one.id === 'default' ? { ...one, note: 'The usual one' } : one));
   assert.equal(modelsOf({ models: quiet }).line, null);

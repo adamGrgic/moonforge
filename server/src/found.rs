@@ -245,3 +245,33 @@ pub fn first_model(offers: Option<&Value>) -> Option<(String, String)> {
         .unwrap_or_else(|| id.clone());
     Some((id, name))
 }
+
+/// Which offered model a program's own default stands for, by the id it is chosen by (its alias): the one whose id is a word of the
+/// model it last reported running on, else the one the default entry's note names ("… Swift 2.1 …"), by its label or its own note; none
+/// where neither says. Never `default` itself, and no model's name is written in here.
+pub fn stands_for(offers: Option<&Value>, reported: Option<&str>) -> Option<String> {
+    let all: Vec<&Value> = offers.and_then(|said| said["models"].as_array()).into_iter().flatten().collect();
+    let text = |one: &Value, field: &str| one[field].as_str().unwrap_or_default().trim().to_string();
+    let models: Vec<&&Value> =
+        all.iter().filter(|one| !text(one, "id").is_empty() && text(one, "id") != "default").collect();
+    if let Some(reported) = reported.map(str::to_lowercase).filter(|one| !one.is_empty()) {
+        let words: Vec<&str> = reported.split(|one: char| !one.is_ascii_alphanumeric()).collect();
+        if let Some(one) = models.iter().find(|one| words.contains(&text(one, "id").to_lowercase().as_str())) {
+            return Some(text(one, "id"));
+        }
+    }
+    let note = all.iter().find(|one| text(one, "id") == "default").map(|one| text(one, "note"))?;
+    let words: Vec<&str> =
+        note.split(|one: char| one.is_whitespace() || "(),·:;".contains(one)).filter(|one| !one.is_empty()).collect();
+    let named = words.windows(2).find(|pair| {
+        pair[0].chars().next().is_some_and(char::is_uppercase)
+            && pair[0].chars().all(char::is_alphabetic)
+            && pair[1].chars().next().is_some_and(|one| one.is_ascii_digit())
+            && pair[1].chars().all(|one| one.is_ascii_digit() || one == '.')
+    })?;
+    let (name, version) = (named[0].to_lowercase(), format!("{} {}", named[0], named[1]));
+    models
+        .iter()
+        .find(|one| text(one, "label").to_lowercase() == name || text(one, "note").contains(&version))
+        .map(|one| text(one, "id"))
+}

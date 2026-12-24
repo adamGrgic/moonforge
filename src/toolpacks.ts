@@ -50,7 +50,7 @@ export function offerOf(pack: ToolPack): Offered {
   }
   if (pack.failed) return { ...nothing, says: `${pack.failed.says} (error ${pack.failed.code})`, licence: pack.licence ?? null, press: { label: 'Try again', does: 'install' } };
   return {
-    says: `${pack.says} It downloads ${megabytes(pack.size)} from ${pack.from} (${pack.host}): ${pack.what}, version ${pack.version}, kept in Moonforge's own folder. Nothing is downloaded until you press.`,
+    says: `${pack.says} It downloads ${megabytes(pack.size)} from ${pack.from}: ${pack.what}, version ${pack.version}, kept in Moonforge's own folder. Nothing is downloaded until you press.`,
     licence: pack.licence ?? null,
     press: { label: pack.offer, does: 'install' },
     done: null,
@@ -60,7 +60,8 @@ export function offerOf(pack: ToolPack): Offered {
 /** What the person is asked before anything is downloaded: what, from whom, how large, and its maker's licence. */
 export function askedOf(pack: ToolPack): { title: string; says: string; does: string } {
   const licence = pack.licence ? ` ${pack.licence.says} Its words are at ${pack.licence.url}.` : '';
-  return { title: `${pack.offer}?`, says: `${pack.what}, version ${pack.version}: ${megabytes(pack.size)} from ${pack.from}, at ${pack.host}.${licence}`, does: pack.licence ? 'Accept and install' : 'Install' };
+  // Who it is from, by name: the address it is fetched from stays in the errors and the logs, where it helps.
+  return { title: `${pack.offer}?`, says: `${pack.what}, version ${pack.version}: ${megabytes(pack.size)} from ${pack.from}.${licence}`, does: pack.licence ? 'Accept and install' : 'Install' };
 }
 
 type Call = <T>(method: string, path: string, body?: unknown) => Promise<T>;
@@ -114,10 +115,11 @@ export class ToolPacks {
   }
 
   /** Asks the person first, and installs it only where they accepted. False where they did not. */
-  async install(id: string): Promise<boolean> {
+  /** `asked` where the person has said yes already, in the dialog the offer opened. */
+  async install(id: string, asked = false): Promise<boolean> {
     const pack = this.all.find((one) => one.id === id);
     if (!pack) return false;
-    if (!(await this.sure(askedOf(pack)))) return false;
+    if (!asked && !(await this.sure(askedOf(pack)))) return false;
     const now = await this.call<ToolPack>('POST', '/packs/install', { id, accepted: true });
     this.all = this.all.map((one) => (one.id === id ? now : one));
     this.tell();

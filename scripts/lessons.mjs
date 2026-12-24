@@ -45,6 +45,25 @@ try {
     await page.click('.mf-level-up');
     await page.waitForTimeout(400);
   }
+  // A lesson marked done opens from its row as any other: GPUs' "1 · No picture at all", after another of its part was opened.
+  await page.evaluate(() => fetch('/api/kept/moonforge.done', { method: 'PUT', credentials: 'same-origin', body: JSON.stringify(['c:gpu3:l-gpu3-list']) }));
+  await page.reload();
+  await page.waitForSelector('.pg-left .mg-outline-tree [role=treeitem]');
+  if (await page.$('.mf-level-up')) (await page.click('.mf-level-up'), await page.waitForTimeout(400));
+  await page.locator('.pg-left .mg-outline-tree [role=treeitem]', { hasText: 'GPUs' }).first().click();
+  await page.waitForTimeout(600);
+  await page.locator('.pg-left .mg-outline-tree [role=treeitem]', { hasText: 'Computing without' }).first().click();
+  await page.waitForTimeout(800);
+  await page.locator('.pg-left .mg-outline-tree [role=treeitem]', { hasText: '2 · Groups' }).first().click();
+  await page.waitForTimeout(800);
+  const row = page.locator('.pg-left .mg-outline-tree [role=treeitem]', { hasText: 'No picture at all' }).first();
+  const done = await row.evaluate((one) => one.className.includes('is-done'));
+  await row.click();
+  await page.waitForTimeout(800);
+  const opened = await page.evaluate(() => document.querySelector('#view-notebook .nb-page h2')?.textContent ?? '');
+  const right = done && /No picture at all/.test(opened);
+  console.log(`${right ? 'ok' : 'not ok'}  a lesson marked done opens from its row (${done ? 'done' : 'not marked done'}, opened ${opened})`);
+  failed += right ? 0 : 1;
 } finally {
   await browser.close();
 }

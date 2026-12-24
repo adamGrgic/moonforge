@@ -36,6 +36,8 @@ export function switchAgent(): void {
 export function AgentLine({ helper }: { helper: Helper }) {
   useHeard(helper.listen);
   const [open, setOpen] = useState<'agent' | 'models' | null>(null);
+  /** A model chosen here since the program last reported one: it is shown till the program reports again. */
+  const [since, setSince] = useState<{ reported: string | undefined } | null>(null);
   const name = useRef<HTMLButtonElement>(null);
   const model = useRef<HTMLButtonElement>(null);
   pickAgent = () => setOpen('agent');
@@ -45,7 +47,7 @@ export function AgentLine({ helper }: { helper: Helper }) {
   const working = how === 'working' || how === 'picking';
   const listening = how === 'listening';
   const state = working ? 'Your agent is working; it reads what you send when it next listens' : listening ? 'Your agent is listening' : 'Inactive: not listening now';
-  const { line: running, list: models } = modelsOf(on);
+  const { line: running, list: models } = modelsOf(on, !!since && since.reported === on.reported);
   const others = runnable(helper.programs).ready;
   const close = () => setOpen(null);
   return (
@@ -94,7 +96,7 @@ export function AgentLine({ helper }: { helper: Helper }) {
       <Popover open={open === 'models'} anchor={() => model.current} close={close} class="agent-pop" label={`The models ${title} offers`} role="menu">
         <p class="agent-pop-head">The models {title} offers</p>
         {models.map((one) => (
-          <button key={one.id} type="button" role="menuitemradio" aria-checked={one.chosen} class="agent-pop-item is-offered" disabled={on.own} onClick={() => (close(), !one.chosen && void helper.chooseModel(one.id))}>
+          <button key={one.id} type="button" role="menuitemradio" aria-checked={one.chosen} class="agent-pop-item is-offered" disabled={on.own} onClick={() => (close(), !one.chosen && (setSince({ reported: helper.on?.reported }), void helper.chooseModel(one.id)))}>
             <span class="agent-pop-model">
               <span>
                 {one.name}

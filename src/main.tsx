@@ -305,7 +305,7 @@ const app: Template = {
               if (page && !page.contains(event.target as Node)) page.scrollBy({ top: event.deltaY, left: 0 });
             }}
           >
-            <Notebook app={app} bench={bench} sliders={sliders} light={light} onOpen={(id) => reveal(id, true)} focus={focus} onward={onward} />
+            <Notebook app={app} bench={bench} sliders={sliders} light={light} onOpen={(id) => reveal(id, true)} focus={focus} onward={onward} packs={toolPacks} failed={(error) => app.toasts.add(error.message, { kind: 'error' })} />
           </div>
           <aside class="pg-side" aria-label="Beside the lesson">
             {(() => {
@@ -441,7 +441,7 @@ const app: Template = {
             </>
           )}
           canvas={() => <EnginePicture app={app} bench={bench} />}
-          output={() => <Output app={app} bench={bench} packs={toolPacks} />}
+          output={() => <Output app={app} bench={bench} packs={toolPacks} offer={false} />}
         />
       ));
     }

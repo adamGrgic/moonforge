@@ -154,7 +154,7 @@ export function Outcome({ app, bench, ran }: { app: MoonGlass; bench: Bench; ran
 }
 
 /** `packs`, where the app's server is there to fetch one: a lesson whose language needs a pack that is not installed offers it. */
-export function Output({ app, bench, packs }: { app: MoonGlass; bench: Bench; packs?: ToolPacks | null }) {
+export function Output({ app, bench, packs, offer = true }: { app: MoonGlass; bench: Bench; packs?: ToolPacks | null; offer?: boolean }) {
   useHeard(bench.listen);
   const { source } = bench;
   if (!source) return <p class="mf-none">This part has no program to run.</p>;
@@ -168,7 +168,8 @@ export function Output({ app, bench, packs }: { app: MoonGlass; bench: Bench; pa
         {old && !ran.busy && !ran.refused && ' The code was changed since.'}
         {nothing && !ran.busy && ' It printed nothing.'}
       </p>
-      {packs && <PackOffer packs={packs} language={languageNamed(source.name).id} failed={(error) => app.toasts.add(error.message, { kind: 'error' })} />}
+      {/* On the page a pack is offered at the top of its cell, and Output holds only how it ran and what it printed. */}
+      {packs && offer && <PackOffer packs={packs} language={languageNamed(source.name).id} failed={(error) => app.toasts.add(error.message, { kind: 'error' })} />}
       <Outcome app={app} bench={bench} ran={ran} />
     </div>
   );

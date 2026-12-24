@@ -54,8 +54,10 @@ export function stated(note: string | undefined): { name: string; about: string 
 const same = (one: string | null | undefined, other: string | null | undefined) => !!one && !!other && one.toLowerCase() === other.toLowerCase();
 const family = (name: string | null | undefined) => (name ?? '').split(' ')[0]!.toLowerCase();
 
-/** The line's name, and the list: the offered models but the default entry, the one that runs checked, the default's own marked. */
-export function modelsOf(on: Known): { line: string | null; list: Listed[] } {
+/** The line's name, and the list: the offered models but the default entry, the one that runs checked, the default's own marked. What
+ *  the program reports it ran on is the fact, and is shown and checked over any other; only a choice made since its last report (`fresh`)
+ *  is shown before it reports again. */
+export function modelsOf(on: Known, fresh = false): { line: string | null; list: Listed[] } {
   const all = on.models ?? [];
   const own = all.find((one) => one.id === 'default');
   const list: Listed[] = all
@@ -70,9 +72,11 @@ export function modelsOf(on: Known): { line: string | null; list: Listed[] } {
   const named = (name: string | null) => list.find((one) => same(one.name, name)) ?? list.find((one) => !!name && family(one.name) === family(name)) ?? null;
   const theDefault = own ? named(stands) : null;
   if (theDefault) theDefault.isDefault = true;
-  const chosen = on.chosen && on.chosen !== 'default' ? (list.find((one) => one.id === on.chosen) ?? null) : (named(ran) ?? theDefault);
+  const picked = on.chosen && on.chosen !== 'default' ? (list.find((one) => one.id === on.chosen) ?? null) : null;
+  const chosen = fresh && picked ? picked : ran ? named(ran) : (picked ?? theDefault);
   if (chosen) chosen.chosen = true;
-  // On the line, the name of what runs: exact from its report where that is of the one chosen, else the one chosen, else the default's.
-  const line = ran && (!chosen || family(ran) === family(chosen.name)) ? ran : (chosen?.name ?? stands ?? (on.model && !same(on.model, 'default') ? on.model : null));
+  // On the line, the name of what runs: as it was reported, exactly, unless something was chosen since; else the one chosen, else the
+  // one the default stands for.
+  const line = ran && !(fresh && picked) ? ran : (chosen?.name ?? stands ?? (on.model && !same(on.model, 'default') ? on.model : null));
   return { line, list };
 }

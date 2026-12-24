@@ -10,7 +10,8 @@ use std::time::{Duration, Instant};
 use app_server::client::Refused;
 use app_server::code::Code;
 use app_server::found::{
-    Ready, Source, first_model, found, joined, judged, login_path, modelled, offered, signed_out, with_model,
+    Ready, Source, first_model, found, joined, judged, login_path, modelled, offered, signed_out, stands_for,
+    with_model,
 };
 use serde_json::{Value, json};
 
@@ -200,4 +201,22 @@ fn where_none_was_chosen_or_said_the_one_its_provider_marks_as_default_is_run_el
         "a program with a default of its own runs on it"
     );
     assert_eq!(first_model(None), None);
+}
+
+#[test]
+fn an_unchosen_slot_is_given_the_model_its_default_stands_for_by_its_own_id_from_its_report_else_its_note() {
+    let offers = json!({ "models": [
+        { "id": "default", "label": "Default (recommended)", "note": "Use the usual model (currently Deep 5.5) · Best for most work", "default": true },
+        { "id": "deep", "label": "Deep", "note": "Deep 5.5 · For the hardest work" },
+        { "id": "swift", "label": "Swift", "note": "Swift 4.5 · Quick" }
+    ] });
+    assert_eq!(stands_for(Some(&offers), None).as_deref(), Some("deep"), "by the default's note");
+    assert_eq!(
+        stands_for(Some(&offers), Some("maker-swift-4-5-20261101")).as_deref(),
+        Some("swift"),
+        "by what it reported, where that differs from the note"
+    );
+    let quiet = json!({ "models": [{ "id": "default", "note": "The usual one" }, { "id": "deep", "label": "Deep" }] });
+    assert_eq!(stands_for(Some(&quiet), None), None, "a note that names none: nothing is chosen till it reports");
+    assert_eq!(stands_for(None, None), None);
 }
