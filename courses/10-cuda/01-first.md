@@ -232,10 +232,10 @@ The card has memory of its own. A pointer from `cudaMalloc` points **there**, an
 - Carrying is slow. The bus to the card moves some 25 GB a second, the card's own memory twenty times that.
 
 ```diagram
-across
+down
 title: Two memories, and the one slow road between them
-host[The processor's memory]:::0 -- the bus, some 25 GB a second --> card[The card's memory]:::2
-card -- the same road back --> host
+host[The processor's memory]:::0 -- the bus, some 25 GB a second each way --> card[The card's memory]:::2
+card --> host
 card -.-> sm(The card's threads read it at some 500 GB a second):::3
 ```
 
@@ -343,7 +343,7 @@ int main() {
 But now there are 1024 threads for 1000 numbers. The last 24 would write past the end, over whatever lies there. So each asks first: is there one for me?
 
 ```diagram
-across
+down
 title: Four blocks of 256 for 1000 numbers: the last block has 24 threads with nothing to do
 b0[Block 0: 0 to 255]:::2 --> b1[Block 1: 256 to 511]:::2
 b1 --> b2[Block 2: 512 to 767]:::2
@@ -721,7 +721,7 @@ Every call gives back an error, and a kernel leaves one behind that `cudaGetLast
 A kernel runs on its own, while `main` goes on. A mistake *inside* it shows up only once you wait for it.
 
 ```diagram
-across
+down
 title: main goes on while the kernel runs: a mistake inside it is heard of only at the next wait
 launch[main starts the kernel]:::0 --> on(main goes on at once):::1
 launch --> kernel[The kernel runs on the card]:::2

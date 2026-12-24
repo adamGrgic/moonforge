@@ -118,7 +118,7 @@ Open the app, and see the newest posts of everyone you follow. Two ways:
 So do both. Ordinary people are handed out as they write. The famous few are merged in as you read.
 
 ```diagram
-across
+down
 title: A post of most people is handed out as it is written; a famous one is fetched as each feed is read
 post[A post]:::0 --> famous{More than FAMOUS followers?}:::1
 famous -- no --> out(Written into each follower's feed now):::2

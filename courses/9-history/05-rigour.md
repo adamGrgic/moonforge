@@ -374,7 +374,7 @@ def order(p):
 
 ## Rigour, in order
 ```diagram
-across
+down
 title: The 1800s make old ideas exact, and find new worlds
 cauchy[1820s: limits made exact]:::0 --> lob[1829 and 1832: geometry without the fifth postulate]:::1
 lob --> galois[1832: Galois, the night before his duel]:::2

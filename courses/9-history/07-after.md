@@ -511,7 +511,7 @@ def peak(n):
 
 ## After, in order
 ```diagram
-across
+down
 title: Some threads since, each a field of its own
 chance[1654 on: chance, from Pascal and Fermat]:::1 --> top[1750s on: topology, from Euler's count]:::0
 top --> lin[1940s on: linear algebra on computers]:::2

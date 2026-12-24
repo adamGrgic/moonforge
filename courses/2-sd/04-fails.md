@@ -135,12 +135,12 @@ Over a network nothing can be done *exactly once*. It can be done at least once,
 The client gives each payment a number of its own, and sends the same one when it tries again. The server remembers what it answered.
 
 ```diagram
-across
+down
 title: A payment with a key: the same key again is answered as the first time, and the money moves once
 pay[A payment, key k1]:::0 --> seen{Seen k1 before?}:::1
-seen -- no --> move(Move the money, keep the answer):::2
-seen -- yes, same amount --> again[The kept answer]:::3
-seen -- yes, other amount --> conflict[conflict]:::4
+seen --> move(No: move the money, keep the answer):::2
+seen --> again[Yes, the same amount: the kept answer]:::3
+seen --> conflict[Yes, another amount: conflict]:::4
 ```
 
 > **Try it.** Write `pay`. The same key gets the same answer, and the money moves once. The same key with another amount is a mistake: say `'conflict'`.
@@ -193,12 +193,14 @@ A service you need is down. Every request to it waits 10 seconds and fails. Soon
 A **circuit breaker** does what the fuse at home does. After 3 failures in a row it opens, and for a while answers "no" at once, without asking. Then it lets **one** through to see. Does that work? It closes again. If not, it waits once more.
 
 ```diagram
-across
+down
 title: A breaker: shut while calls work, open after too many fail, and half open to try once more
-shut[Shut: calls go through]:::0 -- failures reach the limit --> open(Open: answer at once):::3
-open -- rest is over --> half{Half open: one call tries}:::1
-half -- it works --> shut
-half -- it fails --> open
+shut[Shut: calls go through]:::0 -- too many fail --> open(Open: answer at once):::3
+open -- rested --> half(Half open: one call tries):::1
+half --> works(It works: shut again):::0
+half --> fails(It fails: open again):::3
+works -.-> shut
+fails -.-> open
 ```
 
 > **Try it.** Write `call(work, now)`. While open it gives `'open'` and does no work.

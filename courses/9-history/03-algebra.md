@@ -260,7 +260,7 @@ def others(p, q, x):
 
 ## Zero and algebra, in order
 ```diagram
-across
+down
 title: Digits, zero and the first algebra
 india[India, first centuries CE: a dot for an empty place]:::0 --> brahma[628: Brahmagupta's rules for zero]:::1
 brahma --> khwarizmi[About 820, Baghdad: al-Khwarizmi]:::2

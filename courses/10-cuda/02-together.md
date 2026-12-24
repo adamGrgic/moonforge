@@ -219,7 +219,7 @@ They can also wait for each other. At `__syncthreads()` nobody goes on until **a
 The usual way: load to the table, wait, then work with what the others put there.
 
 ```diagram
-across
+down
 title: The shape of nearly every kernel that shares: nobody reads the table until everybody has written it
 load[Each thread puts its number on the table]:::0 --> wait{__syncthreads: wait for all}:::5
 wait --> use[Each thread reads what another put there]:::2

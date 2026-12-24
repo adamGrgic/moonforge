@@ -298,7 +298,7 @@ print('rows of the 2/n table that do not add up:', wrong)
 
 ## The first numbers, in order
 ```diagram
-across
+down
 title: The first numbers: three peoples and some five hundred years
 tally(Notched bones, long before: counts, perhaps):::4 --> clay[Mesopotamia, from about 2000 BCE: base 60 on clay]:::0
 clay --> root[About 1800 to 1600 BCE: the root of two on a school tablet]:::1
