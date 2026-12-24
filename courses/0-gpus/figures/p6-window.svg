@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 250" width="460" height="250" font-family="sans-serif" font-size="12" color="#8b96b9">
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker></defs>
+<title>A blur takes the mean of a 3 by 3 window; at the corner the window reaches outside, and takes the nearest dot inside</title>
+<rect x="30" y="40" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="56" y="40" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="82" y="40" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="108" y="40" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="134" y="40" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="160" y="40" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="30" y="66" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="56" y="66" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="82" y="66" width="26" height="26" rx="0" fill="#46a8c8" fill-opacity="0.12" stroke="#46a8c8"/>
+<rect x="108" y="66" width="26" height="26" rx="0" fill="#46a8c8" fill-opacity="0.12" stroke="#46a8c8"/>
+<rect x="134" y="66" width="26" height="26" rx="0" fill="#46a8c8" fill-opacity="0.12" stroke="#46a8c8"/>
+<rect x="160" y="66" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="30" y="92" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="56" y="92" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="82" y="92" width="26" height="26" rx="0" fill="#46a8c8" fill-opacity="0.12" stroke="#46a8c8"/>
+<rect x="108" y="92" width="26" height="26" rx="0" fill="#46a8c8" fill-opacity="0.3" stroke="#46a8c8"/>
+<rect x="134" y="92" width="26" height="26" rx="0" fill="#46a8c8" fill-opacity="0.12" stroke="#46a8c8"/>
+<rect x="160" y="92" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="30" y="118" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="56" y="118" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="82" y="118" width="26" height="26" rx="0" fill="#46a8c8" fill-opacity="0.12" stroke="#46a8c8"/>
+<rect x="108" y="118" width="26" height="26" rx="0" fill="#46a8c8" fill-opacity="0.12" stroke="#46a8c8"/>
+<rect x="134" y="118" width="26" height="26" rx="0" fill="#46a8c8" fill-opacity="0.12" stroke="#46a8c8"/>
+<rect x="160" y="118" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="30" y="144" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="56" y="144" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="82" y="144" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="108" y="144" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="134" y="144" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="160" y="144" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="30" y="170" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="56" y="170" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="82" y="170" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="108" y="170" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="134" y="170" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="160" y="170" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<text x="108" y="218" font-size="11" text-anchor="middle" fill="currentColor">in the middle: nine dots, each once</text>
+<rect x="280" y="66" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="306" y="66" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="332" y="66" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="358" y="66" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="384" y="66" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="280" y="92" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="306" y="92" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="332" y="92" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="358" y="92" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="384" y="92" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="280" y="118" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="306" y="118" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="332" y="118" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="358" y="118" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="384" y="118" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="280" y="144" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="306" y="144" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="332" y="144" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="358" y="144" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="384" y="144" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="280" y="170" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="306" y="170" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="332" y="170" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="358" y="170" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="384" y="170" width="26" height="26" rx="0" fill="none" stroke="currentColor"/>
+<rect x="254" y="40" width="26" height="26" rx="0" fill="#e08a3c" fill-opacity="0.15" stroke="#e08a3c" stroke-dasharray="4 3"/>
+<rect x="280" y="40" width="26" height="26" rx="0" fill="#e08a3c" fill-opacity="0.15" stroke="#e08a3c" stroke-dasharray="4 3"/>
+<rect x="306" y="40" width="26" height="26" rx="0" fill="#e08a3c" fill-opacity="0.15" stroke="#e08a3c" stroke-dasharray="4 3"/>
+<rect x="254" y="66" width="26" height="26" rx="0" fill="#e08a3c" fill-opacity="0.15" stroke="#e08a3c" stroke-dasharray="4 3"/>
+<rect x="254" y="92" width="26" height="26" rx="0" fill="#e08a3c" fill-opacity="0.15" stroke="#e08a3c" stroke-dasharray="4 3"/>
+<rect x="280" y="66" width="26" height="26" rx="0" fill="#46a8c8" fill-opacity="0.3" stroke="#46a8c8"/>
+<rect x="306" y="66" width="26" height="26" rx="0" fill="#46a8c8" fill-opacity="0.12" stroke="#46a8c8"/>
+<rect x="280" y="92" width="26" height="26" rx="0" fill="#46a8c8" fill-opacity="0.12" stroke="#46a8c8"/>
+<rect x="306" y="92" width="26" height="26" rx="0" fill="#46a8c8" fill-opacity="0.12" stroke="#46a8c8"/>
+<line x1="267.0" y1="53.0" x2="293.0" y2="79.0" stroke="#e08a3c" stroke-width="1" marker-end="url(#arrow)"/>
+<line x1="293.0" y1="53.0" x2="293.0" y2="79.0" stroke="#e08a3c" stroke-width="1" marker-end="url(#arrow)"/>
+<line x1="319.0" y1="53.0" x2="319.0" y2="79.0" stroke="#e08a3c" stroke-width="1" marker-end="url(#arrow)"/>
+<line x1="267.0" y1="79.0" x2="293.0" y2="79.0" stroke="#e08a3c" stroke-width="1" marker-end="url(#arrow)"/>
+<line x1="267.0" y1="105.0" x2="293.0" y2="105.0" stroke="#e08a3c" stroke-width="1" marker-end="url(#arrow)"/>
+<text x="332" y="22" font-size="11" text-anchor="middle" fill="currentColor">at the corner (0, 0)</text>
+<text x="332" y="218" font-size="11" text-anchor="middle" fill="currentColor">outside (dashed) is clamped to</text>
+<text x="332" y="234" font-size="11" text-anchor="middle" fill="currentColor">the nearest dot inside</text>
+</svg>

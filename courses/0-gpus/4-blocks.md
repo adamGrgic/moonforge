@@ -6,7 +6,81 @@ Sixteen numbers, and one sum. With one worker that is fifteen steps. With sixtee
 
 Round 1: each of the first 8 adds the one 8 places on. Now the first 8 hold everything. Round 2: the first 4 add the one 4 places on. Then 2, then 1.
 
+```sim
+// A sum in rounds: each step is one round, in which every awake place adds the one half the list further on, and then half of them
+// fall asleep. Watch the total gather at the front in as many rounds as the list can be halved.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'halvings', kind: 'number', default: 4, range: [2, 6, 1], says: 'The list holds 2 to this power: 4 is sixteen numbers' },
+          { name: 'largest', kind: 'flag', default: false, says: 'Keep the larger of each pair, not their sum' },
+        ],
+        measures: [{ name: 'awake' }, { name: 'rounds' }],
+      },
+      init(params, seed) {
+        let random = seed;
+        const values = [];
+        for (let at = 0; at < 2 ** params.halvings; at += 1) {
+          const [pick, next] = drawn(random);
+          random = next;
+          values.push(1 + Math.floor(pick * 9));
+        }
+        return { values, half: values.length / 2, rounds: 0, largest: params.largest };
+      },
+      step(state) {
+        if (state.half < 1) return state;
+        const values = [...state.values];
+        for (let at = 0; at < state.half; at += 1) values[at] = state.largest ? Math.max(values[at], values[at + state.half]) : values[at] + values[at + state.half];
+        return { ...state, values, half: state.half / 2, rounds: state.rounds + 1 };
+      },
+      measures: (state) => ({ awake: state.half >= 1 ? state.half : 0, rounds: state.rounds }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const n = state.values.length;
+        const wide = (view.width - 24) / n;
+        const floor = view.height - 40;
+        const top = Math.max(...state.values);
+        state.values.forEach((value, at) => {
+          const awake = at < state.half;
+          const read = at >= state.half && at < state.half * 2;
+          c.fillStyle = awake ? view.look.accent : read ? view.look.tints.orange : view.look.faint;
+          c.globalAlpha = awake || read ? 1 : 0.4;
+          const tall = ((floor - 40) * value) / top;
+          c.fillRect(12 + at * wide + 1, floor - tall, Math.max(1, wide - 2), tall);
+        });
+        c.globalAlpha = 1;
+        c.strokeStyle = view.look.line;
+        for (let at = 0; at < state.half; at += 1) {
+          c.beginPath();
+          c.moveTo(12 + (at + state.half) * wide + wide / 2, 30);
+          c.quadraticCurveTo(12 + (at + state.half / 2) * wide + wide / 2, 8, 12 + at * wide + wide / 2, 30);
+          c.stroke();
+        }
+        c.fillStyle = view.look.dim;
+        c.font = '13px sans-serif';
+        const said = state.half >= 1 ? `After ${state.rounds} rounds: next, ${state.half} awake places each take the one ${state.half} further on.` : `Done in ${state.rounds} rounds: the ${state.largest ? 'largest' : 'sum'} is ${state.values[0]}.`;
+        c.fillText(said, 12, view.height - 14);
+      },
+      says: (state) => (state.half >= 1 ? `${state.rounds} rounds done, ${state.half} places awake.` : `The ${state.largest ? 'largest' : 'sum'}, ${state.values[0]}, after ${state.rounds} rounds.`),
+    },
+  },
+  { title: 'Halving in rounds', steps: 8, rate: 1, charts: ['awake'] },
+);
+```
+
 For a million numbers it is twenty rounds. This is called a reduction, and it finds the largest just as well.
+
+| Numbers | One worker, in steps | In pairs, in rounds |
+|---:|---:|---:|
+| 16 | 15 | 4 |
+| 256 | 255 | 8 |
+| 4,096 | 4,095 | 12 |
+| 65,536 | 65,535 | 16 |
+| 1,048,576 | 1,048,575 | 20 |
 
 - Step through the bars.
 
@@ -107,6 +181,76 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 Each place is to hold the sum of all up to itself. Every one needs the one before. And still it can be done in four rounds.
 
 Round 1: add the one **1** place back. Round 2: the one **2** back. Then 4, then 8. After each round a place holds the sum of twice as many.
+
+```sim
+// A running sum in rounds: in each round every place adds what the place so far back held at the end of the round before, and the
+// reach doubles, 1, 2, 4, 8. Watch the lines grow longer each round, and every place hold the total up to itself.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'size', kind: 'number', default: 16, range: [4, 32, 1], says: 'How many numbers the list holds' },
+          { name: 'ones', kind: 'flag', default: false, says: 'Begin with every number 1, so each place ends as its own count' },
+        ],
+        measures: [{ name: 'reach' }, { name: 'rounds' }],
+      },
+      init(params, seed) {
+        let random = seed;
+        const values = [];
+        for (let at = 0; at < params.size; at += 1) {
+          const [pick, next] = drawn(random);
+          random = next;
+          values.push(params.ones ? 1 : 1 + Math.floor(pick * 5));
+        }
+        return { values, back: 1, rounds: 0 };
+      },
+      step(state) {
+        if (state.back >= state.values.length) return state;
+        const values = state.values.map((one, at) => (at >= state.back ? one + state.values[at - state.back] : one));
+        return { ...state, values, back: state.back * 2, rounds: state.rounds + 1 };
+      },
+      measures: (state) => ({ reach: state.back, rounds: state.rounds }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const n = state.values.length;
+        const wide = (view.width - 24) / n;
+        const y = view.height / 2 + 10;
+        const going = state.back < n;
+        c.font = `${Math.max(9, Math.min(15, wide * 0.45))}px sans-serif`;
+        c.textAlign = 'center';
+        state.values.forEach((value, at) => {
+          c.fillStyle = going && at >= state.back ? view.look.accent : view.look.faint;
+          c.globalAlpha = going && at >= state.back ? 0.35 : 0.2;
+          c.fillRect(12 + at * wide + 1, y - 16, wide - 2, 26);
+          c.globalAlpha = 1;
+          c.fillStyle = view.look.ink;
+          c.fillText(String(value), 12 + at * wide + wide / 2, y + 2);
+        });
+        if (going) {
+          c.strokeStyle = view.look.tints.orange;
+          for (let at = state.back; at < n; at += 1) {
+            const from = 12 + (at - state.back) * wide + wide / 2;
+            const to = 12 + at * wide + wide / 2;
+            c.beginPath();
+            c.moveTo(from, y - 18);
+            c.quadraticCurveTo((from + to) / 2, y - 18 - Math.min(90, 14 + state.back * 10), to, y - 18);
+            c.stroke();
+          }
+        }
+        c.textAlign = 'left';
+        c.fillStyle = view.look.dim;
+        c.font = '13px sans-serif';
+        c.fillText(going ? `After ${state.rounds} rounds: next, each place adds the one ${state.back} back.` : `Done in ${state.rounds} rounds: each place holds the total up to itself.`, 12, view.height - 14);
+      },
+      says: (state) => `${state.rounds} rounds done; the next reaches ${state.back} back.`,
+    },
+  },
+  { title: 'The reach doubles', steps: 6, rate: 1, charts: ['reach'] },
+);
+```
 
 Two lists again, read and write, changed over each round. Those at the front, with nobody so far back, hand their number on.
 
@@ -327,6 +471,69 @@ A camera shows you one of the light in your photo. A sort uses one to know how m
 
 Many threads may want the same box, so it has to be atomic.
 
+```sim
+// A histogram on a card: each step a wave of threads runs at once, and each adds 1 to the box of its number. Where two or more of a
+// wave want the same box, they queue at it, one after another. Watch how many queue: fewer boxes, or more threads at once, means more.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'boxes', kind: 'number', default: 8, range: [2, 32, 1], says: 'How many kinds of number there are, each with its box' },
+          { name: 'at once', kind: 'number', default: 16, range: [2, 64, 1], says: 'How many threads run in each wave' },
+        ],
+        measures: [{ name: 'counted' }, { name: 'queued' }],
+      },
+      init(params, seed) {
+        return { counts: Array.from({ length: params.boxes }, () => 0), wave: [], wide: params['at once'], random: seed, queued: 0 };
+      },
+      step(state) {
+        let random = state.random;
+        const wave = state.counts.map(() => 0);
+        for (let k = 0; k < state.wide; k += 1) {
+          const [pick, next] = drawn(random);
+          random = next;
+          wave[Math.floor(pick * state.counts.length)] += 1;
+        }
+        const queued = state.queued + wave.reduce((sum, one) => sum + Math.max(0, one - 1), 0);
+        return { ...state, counts: state.counts.map((one, at) => one + wave[at]), wave, random, queued };
+      },
+      measures: (state) => ({ counted: state.counts.reduce((sum, one) => sum + one, 0), queued: state.queued }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const n = state.counts.length;
+        const wide = (view.width - 24) / n;
+        const floor = view.height - 40;
+        const top = Math.max(8, ...state.counts);
+        state.counts.forEach((count, at) => {
+          const tall = ((floor - 30) * count) / top;
+          const now = state.wave[at] ?? 0;
+          c.fillStyle = view.look.inks[0];
+          c.fillRect(12 + at * wide + 1, floor - tall, Math.max(1, wide - 2), tall);
+          if (now > 1) {
+            c.fillStyle = view.look.tints.orange;
+            c.fillRect(12 + at * wide + 1, floor - tall, Math.max(1, wide - 2), ((floor - 30) * now) / top);
+            c.fillStyle = view.look.ink;
+            c.font = '11px sans-serif';
+            c.textAlign = 'center';
+            c.fillText(`${now}`, 12 + at * wide + wide / 2, floor - tall - 4);
+          }
+        });
+        c.textAlign = 'left';
+        c.fillStyle = view.look.dim;
+        c.font = '13px sans-serif';
+        const counted = state.counts.reduce((sum, one) => sum + one, 0);
+        c.fillText(`${counted} counted; ${state.queued} had to queue behind another of their wave (orange, how many came at once).`, 12, view.height - 14);
+      },
+      says: (state) => `${state.queued} of ${state.counts.reduce((s, one) => s + one, 0)} adds had to queue.`,
+    },
+  },
+  { title: 'Threads at the same box', steps: 30, rate: 2, charts: ['queued'] },
+);
+```
+
 Here the numbers are 0 to 63, and the box is the last digit of their square, counted in eights. The bars show that some boxes stay empty for ever.
 
 > **Try it.** Work out the box, `i · i % 8`, and count.
@@ -372,6 +579,8 @@ Here are 24 numbers from 0 to 7, and three runs, one after the other:
 - `count`: the histogram, as you wrote it.
 - `begin`: where each kind begins in `out`, the sum of the boxes before it. Eight boxes are few, so one thread does it.
 - `place`: each thread takes the next free seat of its kind, and puts its number there.
+
+![A sort by counting: how many of each kind, where each kind begins, and the seats from there](figures/p6-counting.svg)
 
 Two threads of one kind must never get the same seat. `atomicAdd` gives back what was in the box **before** it added.
 
@@ -457,6 +666,79 @@ How can everybody sort at the same time? Let each only talk to a **neighbour**.
 In even rounds the pairs are (0, 1), (2, 3), (4, 5). In odd ones (1, 2), (3, 4), (5, 6). Each pair puts itself in order. No number is in two pairs, so nobody gets in anyone's way.
 
 After as many rounds as there are numbers, all is sorted. It is the simplest parallel sort there is, and not the quickest.
+
+```sim
+// Sorting by neighbours: in even rounds the pairs (0, 1), (2, 3) and on put themselves in order, in odd rounds (1, 2), (3, 4) and on.
+// Watch the large ones wander right a step a round, and count the rounds until nothing swaps.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'size', kind: 'number', default: 16, range: [4, 32, 1], says: 'How many numbers there are to sort' },
+          { name: 'backwards', kind: 'flag', default: false, says: 'Begin with the list the wrong way round, the most rounds it can need' },
+        ],
+        measures: [{ name: 'swaps' }, { name: 'rounds' }],
+      },
+      init(params, seed) {
+        const values = Array.from({ length: params.size }, (_, at) => at + 1);
+        if (params.backwards) values.reverse();
+        else {
+          let random = seed;
+          for (let at = values.length - 1; at > 0; at -= 1) {
+            const [pick, next] = drawn(random);
+            random = next;
+            const other = Math.floor(pick * (at + 1));
+            [values[at], values[other]] = [values[other], values[at]];
+          }
+        }
+        return { values, round: 0, swaps: 0, swapped: [], quiet: 0 };
+      },
+      step(state) {
+        if (state.quiet >= 2) return state;
+        const values = [...state.values];
+        const swapped = [];
+        for (let at = state.round % 2; at + 1 < values.length; at += 2)
+          if (values[at] > values[at + 1]) {
+            [values[at], values[at + 1]] = [values[at + 1], values[at]];
+            swapped.push(at);
+          }
+        return { ...state, values, round: state.round + 1, swaps: state.swaps + swapped.length, swapped, quiet: swapped.length ? 0 : state.quiet + 1 };
+      },
+      measures: (state) => ({ swaps: state.swaps, rounds: state.round }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const n = state.values.length;
+        const wide = (view.width - 24) / n;
+        const floor = view.height - 40;
+        state.values.forEach((value, at) => {
+          const moved = state.swapped.includes(at) || state.swapped.includes(at - 1);
+          c.fillStyle = moved ? view.look.accent : view.look.inks[0];
+          c.globalAlpha = moved ? 1 : 0.55;
+          const tall = ((floor - 20) * value) / n;
+          c.fillRect(12 + at * wide + 1, floor - tall, Math.max(1, wide - 2), tall);
+        });
+        c.globalAlpha = 1;
+        c.strokeStyle = view.look.line;
+        for (let at = state.round % 2; at + 1 < n; at += 2) {
+          c.beginPath();
+          c.moveTo(12 + at * wide + 3, floor + 6);
+          c.lineTo(12 + (at + 2) * wide - 3, floor + 6);
+          c.stroke();
+        }
+        c.fillStyle = view.look.dim;
+        c.font = '13px sans-serif';
+        const said = state.quiet >= 2 ? `In order: ${state.swaps} swaps in ${state.round - 2} rounds, and two that only looked.` : `Round ${state.round}: ${state.swapped.length} pairs swapped (lit). The lines under show the next round's pairs.`;
+        c.fillText(said, 12, view.height - 14);
+      },
+      says: (state) => `${state.round} rounds, ${state.swaps} swaps.`,
+    },
+  },
+  { title: 'Neighbours swap', steps: 34, rate: 3, charts: ['swaps'] },
+);
+```
 
 - Play the bars: the large ones wander to the right.
 
@@ -614,6 +896,8 @@ The result goes into a second picture. If you wrote into the first, some dots wo
 
 What of the edge? A dot there has neighbours outside. The usual way: take the nearest one that is inside. `clamp(x, 0, 7)` does it. The coordinates are `i32`, since x - 1 may be below 0.
 
+![The mean of a 3 by 3 window, and at the corner, the nearest dot inside taken for each one outside](figures/p6-window.svg)
+
 > **Try it.** Write the line inside the two loops.
 
 ```wgsl start blur.wgsl
@@ -672,6 +956,14 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 Each dot read nine numbers. A blur of 3 × 3 can be done in two passes instead: first the mean of three across, into `mid`, and then the mean of three of `mid`, down. Each pass reads three.
 
 The picture comes out the same, and the program counts every read in `reads`. `across` is written, and `down` is yours.
+
+```diagram
+across
+title: A blur of 3 by 3 in one pass reads nine numbers for each dot; in two passes, three and three
+a[Picture a] -- 9 reads a dot --> b[Picture b]:::2
+a2[Picture a] -- 3 reads a dot --> mid[mid, across]:::1
+mid -- 3 reads a dot --> b2[Picture b]:::2
+```
 
 > **Then.** Write `down`, and count its reads as `across` does. How many reads did the blur above take?
 
@@ -843,6 +1135,8 @@ If you learn one thing from this part, let it be this one. Rotating a model in a
 
 The number at (row, column) of the result: go along that row of `a` and down that column of `b`, multiply pair by pair, and add up.
 
+![One number of a product: along a row of a and down a column of b, multiplied pair by pair and added up](figures/p6-rowcol.svg)
+
 Each result stands by itself, so there is a thread for each. For tables of 4096 × 4096 that is 16 million threads, each with 4096 products. A large card does it many times a second.
 
 > **Try it.** Write the line in the loop.
@@ -959,6 +1253,8 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 In a product of 8 × 8, every number of `a` is read by all eight threads of its row of `c`. Memory is slow, and the group's table from part 5 is quick.
 
 So a group of 4 × 4 threads works through a tile at a time. Each thread fetches **one** number of `a` and one of `b` into the tables `ta` and `tb`, the group waits, and then all of them take what they need from there.
+
+![A product in tiles: the group for one tile of c fetches a tile of a and one of b into its tables, and then the next two](figures/p6-tiles.svg)
 
 This program fetches the tiles, and then does not use them: its loop still goes to memory. `reads` counts every read.
 
