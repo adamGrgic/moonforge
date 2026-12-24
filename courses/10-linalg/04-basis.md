@@ -2,6 +2,7 @@ workspace: linalg | Linear algebra
 project: la4 | 4 · Another point of view
 
 # Other rulers
+## One arrow, other numbers
 `[3, 2]` means 3 of `[1, 0]` and 2 of `[0, 1]`. Those two arrows are the **standard basis**: the rulers every vector is measured with.
 
 Any two arrows that do not lie on one line will do as well. Every vector of the plane is then some of the first plus some of the second. Those two amounts are its **coordinates** in that basis.
@@ -42,7 +43,67 @@ def coords(b1, b2, v):
     return [c1, c2]
 ```
 
+## Rulers at right angles
+Solving for the amounts takes work. But where the two rulers are at a right angle to each other, and each has length 1, the amount of `b1` in `v` is only `dot(v, b1)`. Such a basis is called **orthonormal**.
+
+The dot product measures how far `v` goes along `b1`. Since `b2` is at a right angle to `b1`, it adds nothing to that.
+
+> **Then.** Write `coords_by_dot`, then put in `WORKS` the places in the list of the bases for which it gives the right amounts.
+
+```python start dots.py on
+def dot(a, b):
+    return sum(x * y for x, y in zip(a, b))
+
+
+def coords_by_dot(b1, b2, v):
+    """The amounts of b1 and of b2 in v, found with two dot products and nothing solved."""
+    return [0, 0]
+
+
+bases = [
+    ([1, 0], [0, 1]),
+    ([0.6, 0.8], [-0.8, 0.6]),
+    ([1, 1], [1, -1]),
+    ([2, 1], [1, 3]),
+]
+v = [3, 1]
+for at, (b1, b2) in enumerate(bases):
+    print(at, b1, b2, '  solved:', coords(b1, b2, v), '  by dot:', coords_by_dot(b1, b2, v))
+
+# The places in bases, from 0, of those for which coords_by_dot is right.
+WORKS = set()
+```
+```python tests
+near = lambda v: [round(x, 6) for x in v]
+check('the standard basis', lambda: near(coords_by_dot([1, 0], [0, 1], [5, 7])), [5.0, 7.0])
+check('a basis turned a little', lambda: near(coords_by_dot([0.6, 0.8], [-0.8, 0.6], [3, 1])), [2.6, -1.8])
+check('and it agrees with solving', lambda: near(coords_by_dot([0.6, 0.8], [-0.8, 0.6], [3, 1])), near(coords([0.6, 0.8], [-0.8, 0.6], [3, 1])))
+check('the bases it works for', lambda: WORKS, {0, 1})
+```
+```done
+At a right angle, and of length 1: both must hold. `[1, 1]` and `[1, -1]` are at a right angle, but each is too long, so each amount comes out twice too large. Numerical code turns to orthonormal bases wherever it can, for this.
+```
+```python answer
+def coords(b1, b2, v):
+    det = b1[0] * b2[1] - b2[0] * b1[1]
+    c1 = (v[0] * b2[1] - b2[0] * v[1]) / det
+    c2 = (b1[0] * v[1] - v[0] * b1[1]) / det
+    return [c1, c2]
+
+
+def dot(a, b):
+    return sum(x * y for x, y in zip(a, b))
+
+
+def coords_by_dot(b1, b2, v):
+    return [dot(v, b1), dot(v, b2)]
+
+
+WORKS = {0, 1}
+```
+
 # Arrows that only stretch
+## How much it stretches
 Most vectors are turned by a matrix. A few are only stretched:
 
 `A · v = λ · v`
@@ -103,7 +164,105 @@ def apply(m, v):
     return [sum(x * y for x, y in zip(row, v)) for row in m]
 ```
 
+## Which way it points
+An eigenvalue says how much. The eigenvector says which way. For `[[a, b], [c, d]]` and its eigenvalue `λ`, the arrow `[b, λ - a]` is only stretched. Work out its top row of `A · v` by hand, and see why: it comes to `λ · b`.
+
+Where `b` is 0, that arrow may be `[0, 0]`, which points no way at all. Then another serves, found from the bottom row in the same way.
+
+> **Then.** Write `eigenvector(m, lam)`. It must never give `[0, 0]`.
+
+```python start vector.py on
+def eigenvector(m, lam):
+    """An arrow, never [0, 0], that m only stretches, by lam."""
+    return [1, 0]
+
+
+A = [[2, 1], [1, 2]]
+for lam in eigenvalues(A):
+    v = eigenvector(A, lam)
+    print('λ =', lam, '  v =', v, '  A v =', apply(A, v))
+```
+```python tests
+def _stretched(m):
+    out = []
+    for lam in eigenvalues(m):
+        v = eigenvector(m, lam)
+        out.append(any(abs(x) > 1e-9 for x in v) and max(abs(a - lam * b) for a, b in zip(apply(m, v), v)) < 1e-9)
+    return out
+
+
+check('[[2, 1], [1, 2]]', lambda: _stretched([[2, 1], [1, 2]]), [True, True])
+check('[[4, 1], [2, 3]]', lambda: _stretched([[4, 1], [2, 3]]), [True, True])
+check('where b is 0', lambda: _stretched([[3, 0], [1, 2]]), [True, True])
+check('a matrix that only stretches', lambda: _stretched([[5, 0], [0, -2]]), [True, True])
+```
+```done
+Two arrows, each kept on its line. Put them side by side as a basis, and in that basis the matrix only stretches: that is what finding them is for.
+```
+```python answer
+import math
+
+
+def eigenvalues(m):
+    (a, b), (c, d) = m
+    t, det = a + d, a * d - b * c
+    r = math.sqrt(t * t / 4 - det)
+    return [t / 2 + r, t / 2 - r]
+
+
+def apply(m, v):
+    return [sum(x * y for x, y in zip(row, v)) for row in m]
+
+
+def eigenvector(m, lam):
+    (a, b), (c, d) = m
+    v = [b, lam - a]
+    if v == [0, 0]:
+        v = [lam - d, c]
+    return v
+
+
+A = [[2, 1], [1, 2]]
+```
+
+## When no arrow keeps its way
+A quarter turn turns every arrow, and none is only stretched. So it has no eigenvalue among the numbers we use. In the rule, the number under the root comes out below 0, and `math.sqrt` refuses it. Run it.
+
+A shear is odd in another way. It keeps one way only, and its two roots are the same.
+
+> **Further.** Make `eigenvalues` give `[]` where there is no root to take. What does the shear give?
+
+```python start noroot.py on
+TURN = [[0, -1], [1, 0]]
+SHEAR = [[1, 1], [0, 1]]
+print('a shear:', eigenvalues(SHEAR))
+print('a quarter turn:', eigenvalues(TURN))
+```
+```python tests
+check('a quarter turn', lambda: eigenvalues([[0, -1], [1, 0]]), [])
+check('a turn and a stretch', lambda: eigenvalues([[1, -2], [1, 1]]), [])
+check('a shear has one root, twice', lambda: eigenvalues([[1, 1], [0, 1]]), [1.0, 1.0])
+check('and the rest as before', lambda: [round(x, 6) for x in eigenvalues([[4, 1], [2, 3]])], [5.0, 2.0])
+```
+```done
+A turn has none, and a shear has one way, counted twice. Mathematicians give a turn its eigenvalues all the same, in numbers with a root of -1. Physics describes anything that spins with them.
+```
+```python answer
+import math
+
+
+def eigenvalues(m):
+    (a, b), (c, d) = m
+    t, det = a + d, a * d - b * c
+    inside = t * t / 4 - det
+    if inside < 0:
+        return []
+    r = math.sqrt(inside)
+    return [t / 2 + r, t / 2 - r]
+```
+
 # Power iteration
+## Multiply, and multiply again
 A large matrix has no rule for its eigenvalues. But multiply almost any vector by `A`, again and again, and it turns toward the eigenvector with the **largest** eigenvalue. Along that one it grows fastest, so in the end it wins.
 
 - Make it length 1 again after each step, or its numbers soon grow too large to hold.
@@ -170,4 +329,75 @@ A = [[2, 1, 0],
      [1, 3, 1],
      [0, 1, 4]]
 lam, v = power(A)
+```
+
+## How fast it settles
+The largest eigenvalue wins, but how soon? At each step every other way shrinks against it by its eigenvalue over the largest. Where that share is near 1, the race is close, and long.
+
+Three matrices that only stretch: `P` by 2 and by 1.9, `Q` by 2 and by 1, `R` by 3 and by 1.
+
+> **Then.** Put the stopping test in `settles`. Before you run it, write the three names in `ORDER`, the quickest to settle first.
+
+```python start settle.py on
+def settles(m, within=1e-9):
+    """How many steps until λ moves by less than `within` from one step to the next."""
+    v = [1.0] * len(m)
+    lam, steps = None, 0
+    while steps < 1000:
+        v = apply(m, v)
+        size = math.sqrt(sum(x * x for x in v))
+        v = [x / size for x in v]
+        steps += 1
+        now = sum(x * y for x, y in zip(v, apply(m, v)))
+        # stop here once now and lam differ by less than `within`
+        lam = now
+    return steps
+
+
+P = [[2, 0], [0, 1.9]]
+Q = [[2, 0], [0, 1]]
+R = [[3, 0], [0, 1]]
+
+ORDER = []
+
+for name, m in (('P', P), ('Q', Q), ('R', R)):
+    print(name, 'settles in', settles(m), 'steps')
+```
+```python tests
+check('the order you decided', lambda: ORDER, ['R', 'Q', 'P'])
+check('and the order of the steps', lambda: settles(R) < settles(Q) < settles(P), True)
+check('a close race is long', lambda: 100 < settles(P) < 1000, True)
+check('an easy one is short', lambda: settles(R) < 20, True)
+```
+```done
+`R`, then `Q`, then `P`: shares of 1/3, 1/2 and 0.95. A matrix whose two largest eigenvalues are close takes many steps by this method, and better methods were made for it.
+```
+```python answer
+import math
+
+
+def apply(m, v):
+    return [sum(x * y for x, y in zip(row, v)) for row in m]
+
+
+def settles(m, within=1e-9):
+    v = [1.0] * len(m)
+    lam, steps = None, 0
+    while steps < 1000:
+        v = apply(m, v)
+        size = math.sqrt(sum(x * x for x in v))
+        v = [x / size for x in v]
+        steps += 1
+        now = sum(x * y for x, y in zip(v, apply(m, v)))
+        if lam is not None and abs(now - lam) < within:
+            return steps
+        lam = now
+    return steps
+
+
+P = [[2, 0], [0, 1.9]]
+Q = [[2, 0], [0, 1]]
+R = [[3, 0], [0, 1]]
+
+ORDER = ['R', 'Q', 'P']
 ```

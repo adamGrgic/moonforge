@@ -2,6 +2,7 @@ workspace: linalg | Linear algebra
 project: la3 | 3 · Solving
 
 # Equations, by elimination
+## Take rows away from rows
 Two equations with two unknowns:
 
 `x + 2y = 5` and `3x + 4y = 6`
@@ -11,7 +12,7 @@ That is a matrix times an unknown vector: `A · [x, y] = [5, 6]`. To solve it, *
 - After that, the last row has only one unknown. Solve it.
 - Then go back up, one row at a time, with what is known. That is **back substitution**.
 
-Before each step the row with the largest number in that column is brought to the top, so that nothing is divided by 0. The same steps, written down in China some two thousand years ago, are how computers solve such systems today.
+Before each step the row with the largest number in that column is brought to the top, so that nothing is divided by 0. The same steps, written down in China some two thousand years ago, are how computers solve such systems.
 
 > **Try it.** Write the line that takes `f` times row `top` away from row `r`.
 
@@ -63,7 +64,122 @@ def solve(a, b):
     return x
 ```
 
+## The swap, on paper
+The swap is the step most often forgotten. In `x + 2y = 5` and `3x + 4y = 6`, the first column holds 1 and 3. So the row with 3 goes to the top before anything is taken away.
+
+Then a share of the top row is taken from the other, so that the other's first number becomes 0. Which share does that?
+
+> **Then.** On paper, swap and eliminate the two rows, and write them in `AFTER`. A third may be written `1 / 3`. Then run it, and hold yours against the program's.
+
+```python start rows.py on
+def eliminated(a, b):
+    """The rows as elimination leaves them, before back substitution."""
+    n = len(a)
+    rows = [list(row) + [rhs] for row, rhs in zip(a, b)]
+    for top in range(n):
+        best = max(range(top, n), key=lambda r: abs(rows[r][top]))
+        rows[top], rows[best] = rows[best], rows[top]
+        for r in range(top + 1, n):
+            f = rows[r][top] / rows[top][top]
+            rows[r] = [x - f * y for x, y in zip(rows[r], rows[top])]
+    return rows
+
+
+# x + 2y = 5 and 3x + 4y = 6, worked on paper: each row as its two numbers and its right side.
+AFTER = [
+    [1, 2, 5],
+    [3, 4, 6],
+]
+
+print('yours:        ', AFTER)
+print('the program\'s:', eliminated([[1, 2], [3, 4]], [5, 6]))
+```
+```python tests
+_near = lambda rows: [[round(x, 6) for x in row] for row in rows]
+check('the top row, after the swap', lambda: _near(AFTER)[0], [3, 4, 6])
+check('the row below, with a 0 in front', lambda: _near(AFTER)[1], [0, 0.666667, 3])
+check('and the program agrees', lambda: _near(AFTER), _near(eliminated([[1, 2], [3, 4]], [5, 6])))
+```
+```done
+A third of the top row came off: 4 / 3 from the 2, and 6 / 3 from the 5. The last row now says `2/3 · y = 3`, so `y` is 4.5, and the top row gives `x`.
+```
+```python answer
+def solve(a, b):
+    n = len(a)
+    rows = [list(row) + [rhs] for row, rhs in zip(a, b)]
+    for top in range(n):
+        best = max(range(top, n), key=lambda r: abs(rows[r][top]))
+        rows[top], rows[best] = rows[best], rows[top]
+        for r in range(top + 1, n):
+            f = rows[r][top] / rows[top][top]
+            rows[r] = [x - f * y for x, y in zip(rows[r], rows[top])]
+    x = [0.0] * n
+    for i in reversed(range(n)):
+        known = sum(rows[i][j] * x[j] for j in range(i + 1, n))
+        x[i] = (rows[i][n] - known) / rows[i][i]
+    return x
+
+
+def eliminated(a, b):
+    n = len(a)
+    rows = [list(row) + [rhs] for row, rhs in zip(a, b)]
+    for top in range(n):
+        best = max(range(top, n), key=lambda r: abs(rows[r][top]))
+        rows[top], rows[best] = rows[best], rows[top]
+        for r in range(top + 1, n):
+            f = rows[r][top] / rows[top][top]
+            rows[r] = [x - f * y for x, y in zip(rows[r], rows[top])]
+    return rows
+
+
+AFTER = [
+    [3, 4, 6],
+    [0, 2 - 4 / 3, 5 - 6 / 3],
+]
+```
+
+## When there is no answer
+`x + 2y = 5` and `2x + 4y = 6` cannot both hold. The left side of the second is twice the first, and its right side is not. Elimination then leaves a 0 where it has to divide. Run it: it breaks.
+
+Worse, rounding may leave not 0 but a speck, such as `0.00000000000000006`. The program divides by that, and gives a huge answer that means nothing. A number worked out on a computer is seldom exactly 0.
+
+> **Further.** Make `solve` give `None` where the largest number it can bring to the top is nearer to 0 than `1e-12`.
+
+```python start flat.py on
+print('no answer:', solve([[1, 2], [2, 4]], [5, 6]))
+print('a speck:  ', solve([[0.1, 0.3], [0.7, 2.1]], [1, 2]))
+```
+```python tests
+check('the rows say two different things', lambda: solve([[1, 2], [2, 4]], [5, 6]), None)
+check('rounding left a speck', lambda: solve([[0.1, 0.3], [0.7, 2.1]], [1, 2]), None)
+check('a flat system of three', lambda: solve([[1, 2, 3], [4, 5, 6], [7, 8, 9]], [1, 2, 3]), None)
+check('an answer is still found', lambda: [round(v, 6) for v in solve([[1, 2], [3, 4]], [5, 6])], [-4.0, 4.5])
+check('small numbers are not specks', lambda: [round(v, 6) for v in solve([[0.001, 0], [0, 0.002]], [0.003, 0.002])], [3.0, 1.0])
+```
+```done
+A test for "near 0" in place of "is 0" is how every solver guards its division. Real ones go further, and measure how near to flat the whole matrix is.
+```
+```python answer
+def solve(a, b):
+    n = len(a)
+    rows = [list(row) + [rhs] for row, rhs in zip(a, b)]
+    for top in range(n):
+        best = max(range(top, n), key=lambda r: abs(rows[r][top]))
+        if abs(rows[best][top]) < 1e-12:
+            return None
+        rows[top], rows[best] = rows[best], rows[top]
+        for r in range(top + 1, n):
+            f = rows[r][top] / rows[top][top]
+            rows[r] = [x - f * y for x, y in zip(rows[r], rows[top])]
+    x = [0.0] * n
+    for i in reversed(range(n)):
+        known = sum(rows[i][j] * x[j] for j in range(i + 1, n))
+        x[i] = (rows[i][n] - known) / rows[i][i]
+    return x
+```
+
 # Undoing a matrix
+## The way back
 The **inverse** of a matrix `A`, written `A⁻¹`, undoes it. `A⁻¹ × A` is the **identity**, the matrix that changes nothing: 1s down the middle and 0s elsewhere.
 
 Not every matrix has one. `[[1, 2], [2, 4]]` sends the whole plane onto one line, since its second row is twice the first. What was lost cannot be given back. Such a matrix is called **singular**.
@@ -112,7 +228,55 @@ def matmul(x, y):
     return [[sum(x[i][k] * y[k][j] for k in range(2)) for j in range(2)] for i in range(2)]
 ```
 
+## Undo two moves
+`a × b` means first `b`, then `a`. To undo both, the program takes `inverse(a) × inverse(b)`. What it prints should then be the identity.
+
+Run it. Is it? Think of which of the two moves has to be undone first.
+
+> **Then.** Mend `undo_both`, still made from the two inverses alone.
+
+```python start undo.py on
+def undo_both(a, b):
+    """The matrix that undoes first b, then a."""
+    return matmul(inverse(a), inverse(b))
+
+
+A = [[2, 1], [5, 3]]
+B = [[1, 2], [0, 1]]
+print('undone:', matmul(undo_both(A, B), matmul(A, B)))
+```
+```python tests
+_near = lambda m: [[round(x, 6) for x in row] for row in m]
+check('first B, then A, undone', lambda: _near(matmul(undo_both(A, B), matmul(A, B))), [[1, 0], [0, 1]])
+check('another two', lambda: _near(matmul(undo_both([[4, 7], [2, 6]], [[0, 1], [1, 0]]), matmul([[4, 7], [2, 6]], [[0, 1], [1, 0]]))), [[1, 0], [0, 1]])
+check('the inverse of the product', lambda: _near(undo_both(A, B)), _near(inverse(matmul(A, B))))
+```
+```done
+The last move is undone first: `inverse(b) × inverse(a)`. Socks, then shoes, go on; shoes, then socks, come off.
+```
+```python answer
+def inverse(m):
+    (a, b), (c, d) = m
+    det = a * d - b * c
+    if det == 0:
+        return None
+    return [[d / det, -b / det], [-c / det, a / det]]
+
+
+def matmul(x, y):
+    return [[sum(x[i][k] * y[k][j] for k in range(2)) for j in range(2)] for i in range(2)]
+
+
+def undo_both(a, b):
+    return matmul(inverse(b), inverse(a))
+
+
+A = [[2, 1], [5, 3]]
+B = [[1, 2], [0, 1]]
+```
+
 # The determinant is an area
+## How much a matrix stretches area
 A matrix sends the square with sides `[1, 0]` and `[0, 1]` to a slanted box, whose sides are the matrix's two columns. The **area** of that box is the **determinant**, `a·d - b·c`.
 
 - 2: every area doubles.
@@ -161,4 +325,84 @@ def det2(m):
 def det3(m):
     (a, b, c), (d, e, f), (g, h, i) = m
     return a * det2([[e, f], [h, i]]) - b * det2([[d, f], [g, i]]) + c * det2([[d, e], [g, h]])
+```
+
+## The area of a triangle
+The determinant works wherever an area is wanted. Take a triangle with corners `p`, `q` and `r`. The two arrows from `p`, one to `q` and one to `r`, are the sides of a slanted box, and the triangle is half of that box.
+
+A determinant may come out below 0. An area may not.
+
+> **Then.** Write `triangle(p, q, r)` with `det2`: make the two arrows from `p` the columns of a matrix.
+
+```python start triangle.py on
+def triangle(p, q, r):
+    """The area of the triangle with corners p, q and r."""
+    return 0
+
+
+print('a right triangle of 4 by 3:', triangle([0, 0], [4, 0], [0, 3]))
+```
+```python tests
+check('a right triangle of 4 by 3', lambda: triangle([0, 0], [4, 0], [0, 3]), 6)
+check('the same, moved', lambda: triangle([1, 1], [5, 1], [1, 4]), 6)
+check('the corners the other way round', lambda: triangle([0, 0], [0, 3], [4, 0]), 6)
+check('a slanted one', lambda: triangle([2, 1], [4, 5], [-1, 3]), 8)
+check('three corners on a line', lambda: triangle([0, 0], [1, 1], [2, 2]), 0)
+```
+```done
+Half the box, and the sign thrown away. The next step keeps the sign, since it says something of its own.
+```
+```python answer
+def det2(m):
+    (a, b), (c, d) = m
+    return a * d - b * c
+
+
+def det3(m):
+    (a, b, c), (d, e, f), (g, h, i) = m
+    return a * det2([[e, f], [h, i]]) - b * det2([[d, f], [g, i]]) + c * det2([[d, e], [g, h]])
+
+
+def triangle(p, q, r):
+    u = [q[0] - p[0], q[1] - p[1]]
+    w = [r[0] - p[0], r[1] - p[1]]
+    return abs(det2([[u[0], w[0]], [u[1], w[1]]])) / 2
+```
+
+## Which way the path turns
+Walk from `p` to `q`, then on to `r`. At `q` you turn left, or right, or go straight on. The sign of the determinant says which: above 0 is a left turn, below 0 a right turn, and 0 is straight.
+
+Programs that draw maps and games ask this all the time. Is the player left of the wall? Do two roads cross?
+
+> **Then.** Write `turn(p, q, r)`, which gives `'left'`, `'right'` or `'straight'`.
+
+```python start turn.py on
+def turn(p, q, r):
+    """Which way a walk from p to q turns at q, to go on to r."""
+    return 'straight'
+
+
+print('east, then north:', turn([0, 0], [1, 0], [1, 1]))
+```
+```python tests
+check('east, then north', lambda: turn([0, 0], [1, 0], [1, 1]), 'left')
+check('east, then south', lambda: turn([0, 0], [1, 0], [1, -1]), 'right')
+check('on along a line', lambda: turn([0, 0], [1, 1], [3, 3]), 'straight')
+check('north, then west', lambda: turn([2, 0], [2, 5], [0, 6]), 'left')
+check('a sharp turn back', lambda: turn([0, 0], [4, 0], [1, -1]), 'right')
+```
+```done
+One determinant and its sign. The outline round a cloud of points is found with no more than this: walk round it, and drop each corner where the path turns the wrong way.
+```
+```python answer
+def det2(m):
+    (a, b), (c, d) = m
+    return a * d - b * c
+
+
+def turn(p, q, r):
+    u = [q[0] - p[0], q[1] - p[1]]
+    w = [r[0] - q[0], r[1] - q[1]]
+    d = det2([[u[0], w[0]], [u[1], w[1]]])
+    return 'left' if d > 0 else 'right' if d < 0 else 'straight'
 ```

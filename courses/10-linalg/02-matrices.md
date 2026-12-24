@@ -2,6 +2,7 @@ workspace: linalg | Linear algebra
 project: la2 | 2 · Matrices move vectors
 
 # A matrix is a function
+## Each row makes one number
 A **matrix** is a table of numbers. It is best seen as a function: a vector goes in, and another comes out.
 
 Each row of the matrix makes one number of what comes out: the dot product of that row with the vector.
@@ -52,7 +53,112 @@ TURN = [[0, -1],
         [1, 0]]
 ```
 
+## A shear, by hand
+A **shear** slides each row of points sideways, the more the higher the row: as a deck of cards is pushed over at the top.
+
+`SHEAR = [[1, 1], [0, 1]]`. Read its columns first: where does `[1, 0]` go, and where does `[0, 1]`? Then `[2, 3]` goes to 2 of the first and 3 of the second.
+
+> **Then.** On paper, work out where `SHEAR` sends the three arrows in `WHERE`, and write each as a list. Then run it, and look at the grid.
+
+```python start shear.py on
+SHEAR = [[1, 1],
+         [0, 1]]
+
+# Where SHEAR sends each arrow, worked out on paper.
+WHERE = {
+    (1, 0): None,
+    (0, 1): None,
+    (2, 3): None,
+}
+
+grid = [[x / 4, y / 4] for x in range(5) for y in range(5)]
+for p in grid:
+    q = apply(SHEAR, p)
+    print('@dot sheared/before', p[0], p[1])
+    print('@dot sheared/after', q[0], q[1])
+```
+```python tests
+check('[1, 0] stays where it is', lambda: list(WHERE[(1, 0)]), [1, 0])
+check('[0, 1] leans over', lambda: list(WHERE[(0, 1)]), [1, 1])
+check('[2, 3]', lambda: list(WHERE[(2, 3)]), [5, 3])
+check('and so does the program', lambda: [apply(SHEAR, list(v)) for v in WHERE], [list(w) for w in WHERE.values()])
+```
+```done
+The bottom row stays, and each row above slides by its height. Two columns were enough to know where every point goes.
+```
+```python answer
+def apply(m, v):
+    return [sum(x * y for x, y in zip(row, v)) for row in m]
+
+
+SHEAR = [[1, 1],
+         [0, 1]]
+
+WHERE = {
+    (1, 0): [1, 0],
+    (0, 1): [1, 1],
+    (2, 3): [5, 3],
+}
+```
+
+## Which moves are matrices?
+Any move can be asked where it sends `[1, 0]` and `[0, 1]`, and those two make a matrix. But that matrix does what the move does only if the move keeps adding and scaling.
+
+Two signs give it away. A matrix sends `[0, 0]` to `[0, 0]`, and a straight line to a straight line. A move that breaks either is no matrix.
+
+> **Then.** Write `matrix_of(f)`, then put in `MATRICES` the names of the moves a matrix can do. The program prints both at `[2, 3]`.
+
+```python start which.py on
+def matrix_of(f):
+    """The matrix whose columns are where f sends [1, 0] and [0, 1]."""
+    return [[1, 0], [0, 1]]
+
+
+moves = {
+    'double': lambda v: [2 * v[0], 2 * v[1]],
+    'swap': lambda v: [v[1], v[0]],
+    'shift': lambda v: [v[0] + 1, v[1]],
+    'square': lambda v: [v[0] * v[0], v[1]],
+}
+
+# The names of the moves for which apply(matrix_of(f), v) is f(v), whatever v is.
+MATRICES = set()
+
+for name, f in moves.items():
+    m = matrix_of(f)
+    print(f'{name:7} {m}   at [2, 3] the matrix gives {apply(m, [2, 3])}, the move {f([2, 3])}')
+```
+```python tests
+check('double', lambda: matrix_of(moves['double']), [[2, 0], [0, 2]])
+check('swap', lambda: matrix_of(moves['swap']), [[0, 1], [1, 0]])
+check('the columns are where they go', lambda: matrix_of(lambda v: [v[0] + 2 * v[1], 3 * v[0] - v[1]]), [[1, 2], [3, -1]])
+check('the moves a matrix can do', lambda: MATRICES, {'double', 'swap'})
+```
+```done
+A shift moves `[0, 0]`, and a square bends lines, so neither is a matrix. Graphics code gives every point a third number, always 1, so that a shift can be a matrix too.
+```
+```python answer
+def apply(m, v):
+    return [sum(x * y for x, y in zip(row, v)) for row in m]
+
+
+def matrix_of(f):
+    (a, c), (b, d) = f([1, 0]), f([0, 1])
+    return [[a, b], [c, d]]
+
+
+moves = {
+    'double': lambda v: [2 * v[0], 2 * v[1]],
+    'swap': lambda v: [v[1], v[0]],
+    'shift': lambda v: [v[0] + 1, v[1]],
+    'square': lambda v: [v[0] * v[0], v[1]],
+}
+
+MATRICES = {'double', 'swap'}
+```
+
 # One move after another
+## The product of two matrices
 Stretch, then turn. Two matrices, one after the other. The same can be done by **one** matrix: their **product**.
 
 The number in row `i`, column `j` of `A × B` is the dot product of row `i` of `A` with column `j` of `B`.
@@ -114,7 +220,67 @@ STRETCH = [[2, 0], [0, 1]]
 both = matmul(TURN, STRETCH)
 ```
 
+## When the order does not matter
+Turning and then stretching is not stretching and then turning. But a few pairs of moves can be done either way round, and come to the same.
+
+See each as a picture before you count. Two stretches along the same rulers? A quarter turn and a half turn? A shear and a stretch?
+
+> **Then.** Before you run it, put in `SAME` the names of the pairs whose order does not matter. Then run it, and see which you had wrong.
+
+```python start order.py on
+STRETCH2 = [[1, 0], [0, 3]]
+HALF = [[-1, 0], [0, -1]]     # a half turn
+SHEAR = [[1, 1], [0, 1]]
+
+pairs = {
+    'two stretches': (STRETCH, STRETCH2),
+    'a turn and a stretch': (TURN, STRETCH),
+    'two turns': (TURN, HALF),
+    'a shear and a stretch': (SHEAR, STRETCH),
+}
+
+# The names of the pairs whose order does not matter, decided before the run.
+SAME = set()
+
+for name, (a, b) in pairs.items():
+    print(f'{name:22} a, then b: {matmul(b, a)}   b, then a: {matmul(a, b)}')
+```
+```python tests
+check('the pairs whose order does not matter', lambda: SAME, {'two stretches', 'two turns'})
+check('and the program agrees', lambda: {name for name, (a, b) in pairs.items() if matmul(a, b) == matmul(b, a)}, SAME)
+```
+```done
+Stretches along the same rulers, and turns about the same point, may be done in either order. Most pairs may not, which is why a product is always read from the right.
+```
+```python answer
+def matmul(a, b):
+    rows, inner, cols = len(a), len(b), len(b[0])
+    out = [[0] * cols for _ in range(rows)]
+    for i in range(rows):
+        for j in range(cols):
+            for k in range(inner):
+                out[i][j] += a[i][k] * b[k][j]
+    return out
+
+
+TURN = [[0, -1], [1, 0]]
+STRETCH = [[2, 0], [0, 1]]
+STRETCH2 = [[1, 0], [0, 3]]
+HALF = [[-1, 0], [0, -1]]
+SHEAR = [[1, 1], [0, 1]]
+
+pairs = {
+    'two stretches': (STRETCH, STRETCH2),
+    'a turn and a stretch': (TURN, STRETCH),
+    'two turns': (TURN, HALF),
+    'a shear and a stretch': (SHEAR, STRETCH),
+}
+
+SAME = {'two stretches', 'two turns'}
+```
+
 # Why it takes n³
+## Count the multiplications
 Two matrices of `n` rows and `n` columns. Their product has `n · n` numbers, and each is a dot product of `n` multiplications. That is `n · n · n`, or **n³**.
 
 - Twice the size, eight times the work.
@@ -178,5 +344,75 @@ def cost(n):
     steps[0] = 0
     ones = [[1] * n for _ in range(n)]
     matmul(ones, ones)
+    return steps[0]
+```
+
+## The same answer for less
+A network does many moves, one after another, to one vector: first `b`, then `a`. This program makes the product `a × b` first and then applies it to `v`. That is n³ multiplications, and n² more.
+
+But `(a × b) · v` is `a · (b · v)`: the brackets may go either way, and the answer is the same. A matrix times a vector costs only n².
+
+> **Then.** Change `both` so that it gives the same answer with as few multiplications as you can. How many does n = 32 take now?
+
+```python start chain.py on
+def apply(m, v):
+    """m times the vector v: a multiplication for each number of m."""
+    steps[0] += len(m) * len(v)
+    return [sum(x * y for x, y in zip(row, v)) for row in m]
+
+
+def both(a, b, v):
+    """First b, then a, on the vector v."""
+    column = [[x] for x in v]
+    return [row[0] for row in matmul(matmul(a, b), column)]
+
+
+def counted(n):
+    steps[0] = 0
+    ones = [[1] * n for _ in range(n)]
+    both(ones, ones, [1] * n)
+    return steps[0]
+
+
+for n in [2, 4, 8, 16, 32]:
+    print('@line both/multiplications', n, counted(n))
+print('n = 32:', counted(32), 'multiplications')
+```
+```python tests
+check('first b, then a', lambda: both([[1, 2], [3, 4]], [[0, 1], [1, 0]], [5, 6]), [16, 38])
+check('three by three', lambda: both([[1, 0, 2], [0, 1, 0], [1, 1, 1]], [[2, 0, 0], [0, 3, 0], [0, 0, 1]], [1, 1, 1]), [4, 3, 6])
+check('n = 32 takes two matrix-vector products and no more', lambda: counted(32), 2 * 32 * 32)
+```
+```done
+2,048 in place of 33,792. Where the brackets go never changes the answer, and it can change the cost many times over. Libraries that run networks choose the order of a chain for this.
+```
+```python answer
+steps = [0]
+
+
+def matmul(a, b):
+    n, m, p = len(a), len(b), len(b[0])
+    out = [[0] * p for _ in range(n)]
+    for i in range(n):
+        for j in range(p):
+            for k in range(m):
+                steps[0] += 1
+                out[i][j] += a[i][k] * b[k][j]
+    return out
+
+
+def apply(m, v):
+    steps[0] += len(m) * len(v)
+    return [sum(x * y for x, y in zip(row, v)) for row in m]
+
+
+def both(a, b, v):
+    return apply(a, apply(b, v))
+
+
+def counted(n):
+    steps[0] = 0
+    ones = [[1] * n for _ in range(n)]
+    both(ones, ones, [1] * n)
     return steps[0]
 ```
