@@ -74,6 +74,70 @@ for (let requests = 0; requests <= 1000; requests += 100) {
 }
 ```
 
+## A prompt the seller keeps
+Every request here begins with the same instructions and examples. Some sellers keep what reading them made, as Serving models does, and charge a tenth for those tokens when a request begins with them again. The first request pays in full.
+
+| Token | Price |
+|---|---:|
+| read | 1 |
+| read again, kept | 0.1 |
+| written | 4 |
+
+> **Then.** Write `billKept(examples, requests)`: as `bill`, but after the first request the instructions and examples are read at a tenth of the price.
+
+```js start kept.js on
+function billKept(examples, requests) {
+  // the instructions and examples cost a tenth after the first request
+  return bill(examples, requests);
+}
+
+console.log('30 000 requests with 20 examples:', bill(20, 30000), 'in full,');
+console.log('and', billKept(20, 30000), 'with the prompt kept');
+```
+```js tests
+check('one request pays in full', () => billKept(20, 1), bill(20, 1));
+check('two requests', () => Math.round(billKept(20, 2)), Math.round(bill(20, 1) + (30 + 800) * 0.1 + 20 + 40));
+check('no requests', () => billKept(5, 0), 0);
+check('a month of them', () => Math.round(billKept(20, 30000)), Math.round(bill(20, 1) + 29999 * (83 + 20 + 40)));
+```
+```done
+With the prompt kept, a request of 20 examples costs 143 in place of 890, and the examples are nearly free. It changes the next two lessons' sum: telling stays cheap far longer.
+```
+```js answer
+const READ = 1;
+const WRITE = 4;
+
+const INSTRUCTIONS = 30;
+const EXAMPLE = 40;
+const QUESTION = 20;
+const ANSWER = 10;
+
+function bill(examples, requests) {
+  const read = INSTRUCTIONS + examples * EXAMPLE + QUESTION;
+  return requests * (read * READ + ANSWER * WRITE);
+}
+
+console.log('one request with no examples:', bill(0, 1));
+console.log('one request with 20 examples:', bill(20, 1));
+console.log('a thousand requests a day for 30 days, with 20 examples:', bill(20, 30000));
+for (let requests = 0; requests <= 1000; requests += 100) {
+  console.log('@line bill/no-examples', requests, bill(0, requests));
+  console.log('@line bill/5-examples', requests, bill(5, requests));
+  console.log('@line bill/20-examples', requests, bill(20, requests));
+}
+
+
+
+function billKept(examples, requests) {
+  if (requests === 0) return 0;
+  const again = (INSTRUCTIONS + examples * EXAMPLE) * READ * 0.1 + QUESTION * READ + ANSWER * WRITE;
+  return bill(examples, 1) + (requests - 1) * again;
+}
+
+console.log('30 000 requests with 20 examples:', bill(20, 30000), 'in full,');
+console.log('and', billKept(20, 30000), 'with the prompt kept');
+```
+
 # Teaching is paid for once
 The other way is to teach the model, which is called **fine-tuning**. Your examples are run through the model many times. Each time its weights, the numbers it is made of, are moved a little, so that it learns your task. Here we assume it then does the task with no examples in the prompt. Test that on fresh questions.
 
@@ -152,6 +216,68 @@ for (let requests = 0; requests <= 1000; requests += 100) {
   console.log('@line bill/told', requests, told(requests));
   console.log('@line bill/taught', requests, taught(requests));
 }
+```
+
+## Taught again
+A handbook changes. When it does, the model must be taught again, and the teaching is paid again. Say the handbook changes every 30 days.
+
+> **Then.** Write `taughtFor(perDay, days)`: the bill for so many days at so many requests a day, the teaching paid at the start of every 30 days, the first included.
+
+```js start again.js on
+function taughtFor(perDay, days) {
+  return taught(perDay * days); // and taught again every 30 days
+}
+
+console.log('a year at 1000 a day: taught', taughtFor(1000, 365), 'and told', told(365000));
+```
+```js tests
+check('one month', () => taughtFor(1000, 30), taught(30000));
+check('31 days is two teachings', () => taughtFor(100, 31), 2 * 1200000 + 3100 * 180);
+check('a year', () => taughtFor(1000, 365), 13 * 1200000 + 365000 * 180);
+```
+```done
+A year is 13 teachings, 15.6 million, beside 65.7 million for the requests: still far cheaper than 325 million told. Taught again often, it pays only where requests are many.
+```
+```js answer
+function told(requests) {
+  return requests * ((30 + 20 * 40 + 20) * 1 + 10 * 4);
+}
+
+const EXAMPLES = 500;
+const EXAMPLE = 40;
+const PASSES = 3;
+const TEACH = 20;
+
+const READ = 2;
+const WRITE = 8;
+const INSTRUCTIONS = 30;
+const QUESTION = 20;
+const ANSWER = 10;
+
+function taught(requests) {
+  const once = EXAMPLES * EXAMPLE * PASSES * TEACH;
+  const each = (INSTRUCTIONS + QUESTION) * READ + ANSWER * WRITE;
+  return once + requests * each;
+}
+
+console.log('the teaching, paid once:', taught(0));
+console.log('one request after it:', taught(1) - taught(0));
+console.log('1000 requests told:', told(1000), 'and taught:', taught(1000));
+for (let requests = 0; requests <= 1000; requests += 100) {
+  console.log('@line bill/told', requests, told(requests));
+  console.log('@line bill/taught', requests, taught(requests));
+}
+
+
+
+function taughtFor(perDay, days) {
+  const teachings = Math.ceil(days / 30);
+  const once = EXAMPLES * EXAMPLE * PASSES * TEACH;
+  const each = (INSTRUCTIONS + QUESTION) * READ + ANSWER * WRITE;
+  return teachings * once + perDay * days * each;
+}
+
+console.log('a year at 1000 a day: taught', taughtFor(1000, 365), 'and told', told(365000));
 ```
 
 # Where the two lines cross
@@ -241,6 +367,83 @@ for (const examples of [0, 2, 3, 5, 10, 20, 40]) {
 }
 ```
 
+## When prices fall
+Prices for reading tokens fall year by year. Each fall makes telling cheaper, and the crossing moves away.
+
+> **Then.** Write `crossingAt(examples, read)`: as `crossing`, where a token read for a told request costs `read` in place of 1. The taught bill stays as it is.
+
+```js start prices.js on
+function crossingAt(examples, read) {
+  return crossing(examples); // with reading at `read` a token, for told requests
+}
+
+for (const read of [1, 0.5, 0.25]) {
+  console.log(`reading at ${read}: from`, crossingAt(20, read), 'requests');
+}
+```
+```js tests
+function _told(examples, requests, read) {
+  return requests * ((30 + examples * 40 + 20) * read + 10 * 4);
+}
+function _from(examples, read) {
+  if (_told(examples, 1, read) <= taught(1) - taught(0)) return 'never';
+  let requests = 1;
+  while (taught(requests) >= _told(examples, requests, read)) requests += 1;
+  return requests;
+}
+check('at the price of before', () => crossingAt(20, 1), crossing(20));
+check('at half', () => crossingAt(20, 0.5), _from(20, 0.5));
+check('at a quarter', () => crossingAt(20, 0.25), _from(20, 0.25));
+check('cheap enough, never', () => crossingAt(2, 0.25), 'never');
+```
+```done
+Halve the price of reading, and teaching must wait for more than twice as many requests; at a quarter, nearly ten times as many. A sum made once is made again when prices change.
+```
+```js answer
+function told(examples, requests) {
+  return requests * ((30 + examples * 40 + 20) * 1 + 10 * 4);
+}
+function taught(requests) {
+  return 500 * 40 * 3 * 20 + requests * ((30 + 20) * 2 + 10 * 8);
+}
+
+function crossing(examples) {
+  // Where a told request costs no more than a taught one, the taught bill never catches up.
+  if (told(examples, 1) <= taught(1) - taught(0)) return 'never';
+  let requests = 1;
+  while (taught(requests) >= told(examples, requests)) requests += 1;
+  return requests;
+}
+
+for (let requests = 0; requests <= 3000; requests += 250) {
+  console.log('@line bill-with-20-examples/told', requests, told(20, requests));
+  console.log('@line bill-with-20-examples/taught', requests, taught(requests));
+}
+for (const examples of [0, 2, 3, 5, 10, 20, 40]) {
+  const from = crossing(examples);
+  if (from === 'never') {
+    console.log(examples, 'examples: teaching is never the cheaper');
+  } else {
+    console.log(examples, 'examples: teaching is the cheaper from', from, 'requests');
+    console.log('@line requests-before-teaching-wins', examples, from);
+  }
+}
+
+
+
+function crossingAt(examples, read) {
+  const toldAt = (requests) => requests * ((30 + examples * 40 + 20) * read + 10 * 4);
+  if (toldAt(1) <= taught(1) - taught(0)) return 'never';
+  let requests = 1;
+  while (taught(requests) >= toldAt(requests)) requests += 1;
+  return requests;
+}
+
+for (const read of [1, 0.5, 0.25]) {
+  console.log(`reading at ${read}: from`, crossingAt(20, read), 'requests');
+}
+```
+
 # Good enough, in time, then cheapest
 Nothing is written for you here, and it takes the whole course.
 
@@ -325,4 +528,67 @@ for (const requests of [1000, 10000]) {
   const won = choose(WAYS, requests, 90, 30);
   console.log(requests, 'requests, at least 90 right, within 30 ticks:', won);
 }
+```
+
+## All that pass, in order
+One name hides the rest. Whoever decides may want to see every way that passes, the cheapest first, to weigh what the numbers leave out.
+
+> **Then.** Write `ranked(ways, requests, least, limit)`: the names of every way that passes the first two steps, the lowest bill first.
+
+```js start ranked.js on
+function ranked(ways, requests, least, limit) {
+  return []; // the names of the ways that pass, the cheapest first
+}
+
+console.log('1000 requests:', ranked(WAYS, 1000, 90, 30));
+console.log('10 000 requests:', ranked(WAYS, 10000, 90, 30));
+```
+```js tests
+check('1000 requests', () => ranked(WAYS, 1000, 90, 30), ['told', 'taught']);
+check('10 000 requests', () => ranked(WAYS, 10000, 90, 30), ['taught', 'told']);
+check('the first is the chosen one', () => ranked(WAYS, 10000, 90, 60)[0], choose(WAYS, 10000, 90, 60));
+check('none pass', () => ranked(WAYS, 1000, 99, 30), []);
+```
+```done
+At 1000 requests telling wins and teaching is second; at 10 000 they swap. The batched way never shows within 30 ticks: its queue alone is 40.
+```
+```js answer
+const WAYS = [
+  { name: 'small', right: 84, queue: 2, pass: 4, once: 0, each: 70 },
+  { name: 'told', right: 94, queue: 6, pass: 14, once: 0, each: 890 },
+  { name: 'taught', right: 92, queue: 6, pass: 10, once: 1200000, each: 180 },
+  { name: 'batched', right: 92, queue: 40, pass: 10, once: 1200000, each: 60 },
+];
+
+function choose(ways, requests, least, limit) {
+  let won = 'none';
+  let lowest = Infinity;
+  for (const way of ways) {
+    if (way.right < least) continue;
+    if (way.queue + way.pass > limit) continue;
+    const bill = way.once + way.each * requests;
+    if (bill < lowest) {
+      lowest = bill;
+      won = way.name;
+    }
+  }
+  return won;
+}
+
+for (const requests of [1000, 10000]) {
+  const won = choose(WAYS, requests, 90, 30);
+  console.log(requests, 'requests, at least 90 right, within 30 ticks:', won);
+}
+
+
+
+function ranked(ways, requests, least, limit) {
+  return ways
+    .filter((way) => way.right >= least && way.queue + way.pass <= limit)
+    .sort((a, b) => a.once + a.each * requests - (b.once + b.each * requests))
+    .map((way) => way.name);
+}
+
+console.log('1000 requests:', ranked(WAYS, 1000, 90, 30));
+console.log('10 000 requests:', ranked(WAYS, 10000, 90, 30));
 ```
