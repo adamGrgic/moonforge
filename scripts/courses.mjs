@@ -306,6 +306,17 @@ let stands = {};
 let stoodIn;
 /** Where a card and its compiler are here, they run it; else its stand-in does. */
 if ((process.env.PATH ?? '').split(':').some((one) => existsSync(join(one, 'nvcc')))) RUN.cu = ['main.cu', ['nvcc', '-O2', '-o', 'main', 'main.cu'], ['./main']];
+/** Builds take their turns, a few at once: a compiler takes much memory, and a build each for every lesson run at once ran past its
+ *  time on a busy machine, which is no fault of the lesson's. A build's time is counted from its turn. */
+const building = (() => {
+  let free = Math.max(2, Math.floor(availableParallelism() / 4));
+  const waiting = [];
+  return {
+    take: () => (free > 0 ? ((free -= 1), Promise.resolve()) : new Promise((go) => waiting.push(go))),
+    // The turn is handed straight to whoever waits, so that none is taken twice.
+    give: () => (waiting.length ? waiting.shift()() : (free += 1)),
+  };
+})();
 async function ran(file, code) {
   const ending = /\.([a-z]+)$/.exec(file)?.[1];
   const stand = RUN[ending] ? null : stands[ending];
@@ -316,7 +327,8 @@ async function ran(file, code) {
   try {
     writeFileSync(join(folder, how[0]), code);
     if (how[1]) {
-      const built = await started(how[1], folder, 60);
+      await building.take();
+      const built = await started(how[1], folder, 60).finally(building.give);
       if (built.exit !== 0) return { ...built, stage: 'build' };
     }
     return await started(how[2], folder, SECONDS);
