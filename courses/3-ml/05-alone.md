@@ -538,9 +538,12 @@ check('it is 1 long', lambda: round(math.hypot(*second(solid)), 6), 1.0)
 check('square to the first', lambda: abs(dot(second(solid), direction(solid))) < 1e-6)
 check('on a flat table', lambda: [round(abs(v), 2) for v in second([(2, 0, 0), (-2, 0, 0), (0, 1, 0), (0, -1, 0)])], [0.0, 1.0, 0.0])
 check('the two hold nearly all', lambda: share(solid, direction(solid)) + share(solid, second(solid)) > 0.99)
+moved = [(x + 10, y + 5, z - 3) for x, y, z in solid]
+check('a cloud far from 0 has the same second direction', lambda: abs(dot(second(moved), second(solid))) > 0.999)
+check('and it is square to its first', lambda: abs(dot(second(moved), direction(moved))) < 1e-6)
 ```
 ```done
-Three columns, and two directions hold all but a thousandth: the points lie on a sheet, and the third column was noise. Taking out one direction and looking again is how every next one is found.
+Three columns, and two directions hold all but a thousandth: the points lie on a sheet, and the third column was noise. Moved far from 0, the cloud gave the same directions, as spread does not care where a cloud stands. Taking out one direction and looking again is how every next one is found.
 ```
 ```python answer
 import math
