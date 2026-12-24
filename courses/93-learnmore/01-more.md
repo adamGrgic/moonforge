@@ -8,9 +8,24 @@ A melon stall sorts melons by two numbers: how heavy one is, in kilograms, and h
 
 A line sorts them: `w · x + b` above 0 says ripe (+1), and else not (-1). The **perceptron** finds that line by a rule with no slopes in it.
 
-Go through the melons one at a time. Where the line is right, do nothing. Where it is wrong, add the melon to the weights, `w += y · x` and `b += y`, with `y` its true kind. That tips the line towards that melon's answer.
+Where the line is wrong about a melon, add the melon to the weights, `w += y · x` and `b += y`, with `y` its true kind. That tips the line towards that melon's answer.
 
-A score of exactly 0 counts as wrong, or a line that begins at 0 never learns.
+Run the example. A line that calls everything ripe meets one small melon that is not. Its score is printed before the melon is taken away from the weights, and after.
+
+```python example tip.py
+w, b = [1.0, 1.0], -1.0
+x, y = (1.5, 1.0), -1          # a light, dull melon: not ripe
+
+print('score before:', w[0] * x[0] + w[1] * x[1] + b)       # above 0: it says ripe, and is wrong
+w, b = [w[0] + y * x[0], w[1] + y * x[1]], b + y
+print('w is now', w, ' b is now', b)
+print('score after: ', w[0] * x[0] + w[1] * x[1] + b)       # below 0 now
+```
+
+## One melon at a time
+One addition took that melon's score from 1.5 to -2.75: across the line, to the right side. The same addition is made for every melon the line is wrong about, one after another, pass after pass.
+
+Where the line is right, nothing is done. A score of exactly 0 counts as wrong, or a line that begins at 0 never learns.
 
 **In practice.** It was among the first machines that learned, in the 1950s. Each neuron of a network today descends from it.
 
@@ -218,9 +233,23 @@ def pocket(points, passes):
 ## Many lines, one road
 Two villages, West and East, face each other across a valley, and a straight road will run between. Many roads would keep every house on its side. The best has the most room.
 
-A road's **margin** is its distance from the nearest house. For each house take `y · (w · x + b) / |w|`, with `y` +1 for East and -1 for West, and keep the smallest. A house on the wrong side gives less than 0.
+How far is a house from a road `w · x + b = 0`? Its score `w · x + b`, divided by `|w|`, the length of `w`. Times `y`, +1 for East and -1 for West, it is above 0 on the house's own side and below 0 on the wrong one.
 
-Dividing by `|w|`, the length of `w`, makes it a true distance, the same however large `w` and `b` are written.
+Without dividing, the same road written twice as large would seem twice as far. Run the example: one road, written two ways, and three houses.
+
+```python example far.py
+import math
+
+HOUSES = [((2, 1), 1), ((0.5, -1), 1), ((-1, 3), -1)]
+for w, b in (((1, 0), 0), ((2, 0), 0)):
+    print('the road', w, b)
+    for x, y in HOUSES:
+        side = y * (w[0] * x[0] + w[1] * x[1] + b)
+        print('   house', x, ' score on its side', side, ' distance', side / math.hypot(*w))
+```
+
+## The nearest house decides
+The scores doubled with the road, and the distances stayed. A road's **margin** is its distance from the nearest house, the smallest of them. One house on the wrong side, and it is below 0.
 
 Room to spare keeps new houses, built a little off from the old ones, on their side too.
 
@@ -425,9 +454,19 @@ A cup of tea is good when it is neither too cold nor too hot. Say `t` is how far
 
 In one number a line is one cut: "above this, good". No cut says "near the middle, good", so the perceptron never settles.
 
-Give each cup a second number, made from the first: `t²`. Each cup is now a point `(t, t²)` on a curve, and the good ones are low on it. A straight line cuts them off.
+Give each cup a second number, made from the first: `t²`. Each cup is now a point `(t, t²)` on a curve, and the good ones are low on it. Run the example: a few cups, each with its second number, and one cut on it.
 
-Nothing new was measured. A feature made from the old one made the problem easy.
+```python example square.py
+for t in (-1.8, -0.6, 0.2, 0.7, 1.4):
+    kind = 'good' if abs(t) < 1 else 'bad'
+    said = 'good' if t * t < 1 else 'bad'
+    print(f't = {t:5}   t² = {t * t:5.2f}   it is {kind:4}, and "t² below 1" says {said}')
+```
+
+## Let it find the cut
+One cut, "t² below 1", sorted every cup, where no cut on `t` alone could. Nothing new was measured. A feature made from the old one made the problem easy.
+
+Here the cut was written by hand. Give the lifted cups to the perceptron, and it finds a cut by itself.
 
 **In practice.** Kernels let a support vector machine draw curved borders while it trains as if they were straight. Comparing every pair is also why they grow slow on large data: a million rows make a million million pairs.
 
@@ -810,12 +849,27 @@ def share_right(counts, b, points, k, tests):
 ```
 
 # Four ways to hold back
+## One weight, three pulls
+Three common ways keep a model from learning by heart: a price on the squares of its weights, a pull of one size on every weight towards 0, and stopping early.
+
+Each acts on a weight its own way. Take one weight of 0.5, on an input that is only noise, so the data no longer moves it. The squares shrink it by a share each step. The pull on sizes takes the same small amount each step. Stopping early leaves it wherever it stood when learning stopped.
+
+Run the example, and watch the two lines.
+
+```python example pulls.py
+squares, sizes = 0.5, 0.5
+for step in range(40):
+    print('@line squares', step, squares)
+    print('@line sizes', step, sizes)
+    squares -= 0.05 * 2 * 1.0 * squares      # rate 0.05, strength 1: a share of itself
+    sizes -= 0.05 * 0.3                      # rate 0.05, strength 0.3: the same amount each time
+print('after 40 steps: squares', round(squares, 3), ' sizes', round(sizes, 3))
+```
+
 ## One table, four ways
-Three common ways keep a model from learning by heart: a price on the squares of its weights, a pull of one size on every weight towards 0, and stopping early. Which is best? Put them side by side, on one data set.
+The squares slow down as the weight shrinks, and never reach 0. The pull on sizes goes straight down to 0, and past it, which is for later. Which way is best? Put them side by side, on one data set.
 
-It has 15 inputs and only 20 rows to learn from. Three inputs matter, and twelve are noise. Each way's strength is chosen on 100 rows kept for checking, and only then measured on 1000 fresh rows.
-
-The pull on sizes is done as a move of its own after each step: `clip(w, pull)` moves a weight `pull` nearer to 0.
+It has 15 inputs and only 20 rows to learn from. Three inputs matter, and twelve are noise. Each way's strength is chosen on 100 rows kept for checking, and only then measured on 1000 fresh rows. The pull is a move after each step: `clip(w, pull)`.
 
 **In practice.** The price on squares is often called ridge, and the pull on sizes the lasso. Many tools offer the two mixed, for data where nobody knows how many inputs matter.
 

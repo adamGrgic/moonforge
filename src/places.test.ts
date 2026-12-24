@@ -389,7 +389,10 @@ test('a fresh install has the sixteen projects of Learning in their order, each 
   assert.deepEqual(named(places, 'learning'), ['1 · Add up with a loop', '2 · A list in memory', '3 · Numbers on a machine', '4 · Computer architecture and memory']);
   assert.deepEqual(named(places, 'gpus').slice(0, 4), ['1 · A picture from a few lines', '2 · The moon on the water', '3 · What a GPU is', '4 · Thinking in parallel']);
   assert.equal(named(places, 'gpus').at(-1), '10 · Parallel patterns');
-  assert.deepEqual(named(places, 'prob'), ['1 · Chance in numbers', '2 · Information theory', '3 · Probability for ML']);
+  assert.deepEqual(named(places, 'prob'), ['1 · Chance in numbers', '2 · Information theory', '3 · Probability for ML', '4 · Reasoning under uncertainty']);
+  assert.equal(named(places, 'calc').at(-1), '2 · Search for the best');
+  assert.equal(named(places, 'ml').at(-1), '6 · More ways to learn');
+  assert.equal(named(places, 'lm').at(-1), '7 · Before neural language models');
   assert.deepEqual(named(places, 'ai'), ['1 · Talking to a model', '2 · Tools and agents', '3 · Retrieval', '4 · Evaluating', '5 · Prompt injection and failure modes']);
   assert.deepEqual(named(places, 'running'), ['1 · Training at scale', '2 · Serving models', '3 · Making models fast and cheap']);
   // A course of several parts is one part, whose old parts are numbered folders holding their lessons; one of one part holds its lessons.

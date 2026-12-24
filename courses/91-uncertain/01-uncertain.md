@@ -1,13 +1,35 @@
 workspace: uncertain | Reasoning under uncertainty
 project: unc1 | 1 · Reasoning under uncertainty
+joins: prob | Probability and statistics
 
 # A net of causes
 ## Arrows from cause to effect
-A plant on a balcony has wilted. Perhaps its soil is dry. The soil dries when the gardener is away, or in a heatwave, or both. And in a heatwave the neighbour talks of nothing else.
+Some things cause others. Draw each as a node, with an arrow from each cause to what it causes. That is a **Bayesian network**. Each node keeps one small table: the chance that it is true, for each way its parents can be.
 
-Draw each of these as a node, with an arrow from each cause to what it causes. That is a **Bayesian network**. Each node keeps one small table: the chance that it is true, for each way its parents can be. `dry` has two parents, so four rows. `away` has none, so one number.
+The smallest net has two nodes. The bus is late with chance 0.3. You run for your train with chance 0.9 when it is late, and 0.2 when it is not.
 
-The chance of a whole world, each node true or false, is a product: each node's chance given its parents. A node that is false counts `1 - p`.
+The chance of a whole world, each node true or false, is a product: each node's chance given its parents. A node that is false counts `1 - p`. So the bus on time and you running is 0.7 × 0.2.
+
+Run the example: the four worlds of the bus, each a product.
+
+```python example bus.py
+LATE = 0.3
+RUN = {True: 0.9, False: 0.2}      # the chance you run, given whether the bus is late
+
+total = 0.0
+for late in (True, False):
+    for run in (True, False):
+        p_late = LATE if late else 1 - LATE
+        p_run = RUN[late] if run else 1 - RUN[late]
+        total += p_late * p_run
+        print(f'late {late!s:5}  run {run!s:5}  {p_late:.1f} x {p_run:.1f} = {p_late * p_run:.2f}')
+print('the four together:', round(total, 6))
+```
+
+## A plant on a balcony
+Now a net of five. A plant has wilted. Perhaps its soil is dry. The soil dries when the gardener is away, or in a heatwave, or both. And in a heatwave the neighbour talks of nothing else.
+
+`dry` has two parents, so its table has four rows. `away` has none, so one number. A world's chance is still one product, now of five numbers.
 
 **In practice.** Nets like this suggest which illness fits the symptoms, or which part of a machine most likely failed.
 
@@ -260,11 +282,28 @@ BROKEN = {
 
 # Ask the net
 ## Add up the worlds that fit
-The plant has wilted. How likely is it now that the gardener is away? That is a **conditional chance**: of all the chance in the worlds where the plant wilted, the share in which the gardener is away as well.
+You saw somebody run for the train. How likely is it that the bus was late? That is a **conditional chance**: of all the chance in the worlds where somebody ran, the share in which the bus was late as well.
 
 So go through every world that fits what you know, and add up their joint chances. Add up separately those in which the question holds too. Divide the one by the other. That is **inference by enumeration**.
 
-The division is the step people forget. Without it you have the chance that the plant wilted **and** the gardener is away, which is small only because wilting is rare.
+Run the example: the bus's four worlds again, asked a question.
+
+```python example why.py
+# (late, run): the chance of each world, from the bus's net
+WORLDS = {(True, True): 0.27, (True, False): 0.03, (False, True): 0.14, (False, False): 0.56}
+
+ran = {world: p for world, p in WORLDS.items() if world[1]}
+total = sum(ran.values())
+late = sum(p for (was_late, _), p in ran.items() if was_late)
+print('the worlds where somebody ran:', ran)
+print('late and ran:', late, '  of all who ran:', round(total, 2))
+print('so, given that somebody ran, late with chance', round(late / total, 3))
+```
+
+## Ask the plant's net
+Before the run, the bus was late three times in ten; after it, two times in three. Evidence flows up the arrows as well as down.
+
+The division is the step people forget. Without it you have the chance of both together, 0.27, which is small only because running is rare.
 
 **In practice.** Enumeration is exact, and slow: it visits every world. Programs that ask nets of hundreds of nodes share sums between worlds, or draw samples, as the next lesson does.
 
@@ -317,7 +356,7 @@ check('what is known is sure', lambda: ask('wilt', {'wilt': True}), 1.0)
 check('what is known to be false', lambda: ask('dry', {'dry': False, 'wilt': True}), 0.0)
 ```
 ```done
-A wilted plant more than doubles the chance that the gardener is away, from 0.2 to 0.43. Evidence flows up the arrows as well as down.
+A wilted plant more than doubles the chance that the gardener is away, from 0.2 to 0.43.
 ```
 ```python answer
 import itertools
@@ -530,9 +569,28 @@ def ask(query, evidence):
 ## Let chance play the net
 Enumeration visits every world, and a net of 50 nodes has more worlds than anyone can visit. So let chance play the net instead, many times, and count.
 
-Go through the nodes in order, parents first. Give each one its value by a draw: true when `rng.random()` is below its chance, given what its parents were just given. One draw for each node. The world you end with is a **sample**, and each world comes up as often as the net says it happens.
+Go through the nodes in order, parents first. Give each one its value by a draw: true when `rng.random()` is below its chance, given what its parents were just given. The world you end with is a **sample**, and each world comes up as often as the net says it happens.
 
-Draw 20,000, and the share in which the plant wilted comes near 0.2533, the exact answer. Near, not equal: a sample's answer is always a little off, and less so the more you draw.
+Run the example: the bus and the runner, drawn. The exact chance that somebody runs is 0.27 + 0.14 = 0.41.
+
+```python example draws.py
+import random
+
+rng = random.Random(0)
+ran = 0
+for n in range(1, 10001):
+    late = rng.random() < 0.3
+    run = rng.random() < (0.9 if late else 0.2)
+    ran += run
+    if n % 100 == 0:
+        print('@line share-who-ran', n, ran / n)
+print('after 10,000 draws:', ran / 10000, '  exactly: 0.41')
+```
+
+## Drawing the plant's net
+The share wanders at first, then settles near 0.41. Near, not equal: a sample's answer is always a little off, and less so the more you draw.
+
+In the plant's net, make one draw for each node, in the net's order. Draw 20,000, and the share in which the plant wilted comes near 0.2533, the exact answer.
 
 **In practice.** Estimates made by drawing many samples are used where exact sums are out of reach: in physics, in pricing risk, and in large nets like this one.
 
@@ -935,10 +993,25 @@ def spread(estimate):
 ```
 
 # A chain of hours
-## Where the cat will be
-A cat spends each hour asleep, eating or out. What it does next hour depends only on what it does now: asleep now, it is still asleep an hour later with chance 0.7. A table of such chances, a row for each state, is a **Markov chain**. Each row adds up to 1.
+## What happens next depends on now
+A lamp in a shop window is on or off. Each hour, if it is on, it stays on with chance 0.9. If it is off, somebody turns it on with chance 0.5. What happens next depends only on what is so now. A table of such chances, a row for each state, is a **Markov chain**. Each row adds up to 1.
 
-You may not know where the cat is now, only a distribution: asleep with chance 0.5, say. The next hour's distribution is, for each state next, the chance of each state now times the chance of moving from it, added up.
+You may not know whether it is on now, only a chance. The chance it is on an hour later adds the two ways there: on and staying on, off and turned on.
+
+Run the example: the lamp, hour by hour, from off.
+
+```python example lamp.py
+on = 0.0
+for hour in range(11):
+    print('@line lamp-is-on', hour, on)
+    print(hour, round(on, 4))
+    on = on * 0.9 + (1 - on) * 0.5
+```
+
+## The cat's hours
+The lamp settles near five in six, wherever it began. A cat is the same with three states: each hour asleep, eating or out. Asleep now, it is still asleep an hour later with chance 0.7.
+
+For each state next, take the chance of each state now times the chance of moving from it, and add them up.
 
 **In practice.** The model of letters that looks one letter back, in Language models, is a Markov chain on letters. So are simple models of queues, of wear in machines, and of a board game's squares.
 
@@ -1290,12 +1363,32 @@ TOWN = dict(LINKS, park=['library', 'notice'], notice=[])
 ```
 
 # What the river hides
-## Seen only through the ferry
-A ferry crosses a river once a day. You cannot see the river, only whether the ferry ran. When the water is high, it often stops.
+## Seen only through a sign
+Sometimes the chain is hidden, and only a sign of it shows. A friend far away is well or poorly, and each day's health depends on the day before. You cannot see it. You see only whether they wrote to you: they write on most days when well, and seldom when poorly.
 
-The river is a Markov chain, high or low, each day's level depending on the day before. What you see depends only on that day's level. A chain you cannot see, with signs of it that you can, is a **hidden Markov model**.
+A chain you cannot see, with signs of it that you can, is a **hidden Markov model**.
 
-To follow the river: move yesterday's belief one step along the chain, weigh each level by how likely it made what you saw today, and divide by the total. That is **filtering**. Leave out the division, and the numbers shrink every day until they round to 0.
+To follow it: move yesterday's belief one step along the chain, weigh each state by how likely it made today's sign, and divide by the total. That is **filtering**.
+
+Run the example: one day, worked step by step.
+
+```python example friend.py
+belief = {'well': 0.95, 'poorly': 0.05}             # yesterday
+moved = {'well': belief['well'] * 0.9 + belief['poorly'] * 0.4,
+         'poorly': belief['well'] * 0.1 + belief['poorly'] * 0.6}
+print('moved one day on:', {state: round(p, 4) for state, p in moved.items()})
+writes = {'well': 0.8, 'poorly': 0.3}               # the chance of a letter
+silent = {state: p * (1 - writes[state]) for state, p in moved.items()}
+print('weighed by no letter today:', {state: round(p, 4) for state, p in silent.items()})
+total = sum(silent.values())
+today = {state: round(p / total, 3) for state, p in silent.items()}
+print('divided by', round(total, 4), ':', today)
+```
+
+## A river and a ferry
+Overnight the chance that they are poorly rose from a twentieth to an eighth, by the chain alone. A day without a letter lifts it to a third. Leave out the division, and the numbers shrink every day until they round to 0.
+
+Now a river, high or low, known only by whether the ferry ran. When the water is high, the ferry often stops.
 
 **In practice.** Models like this read speech for decades, and still find genes in DNA.
 

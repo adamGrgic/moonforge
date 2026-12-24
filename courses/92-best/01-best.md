@@ -4,13 +4,41 @@ joins: calc | Calculus and optimisation
 
 # Wells for three villages
 ## Step to a better neighbour
-Three wells are to be dug for the houses on a map of 10 by 10. Each house walks to its nearest well, along the streets, so a walk is the steps east and west plus the steps north and south. We want the least walking in all.
+The first part of this course went down a slope. Many problems have none: what can change are whole steps, such as moving a thing from one place to the next. Every choice a step away is a **neighbour**.
 
-The first part of this course went down a slope. Here there is none: a well stands on a square, and the only moves are **steps**, one well, one square, one way. Every placement a step away is a **neighbour**.
+**Hill climbing** looks at all the neighbours, and moves to the best one while it is better than where it stands. When none is, it stops.
 
-**Hill climbing** looks at all the neighbours, and moves to the best one while it is better than where it stands. When none is, it stops. Here better means less walking, so it climbs down, but the name stays.
+Here is the smallest case: one well on a street of ten places, and five houses. Each house walks to the well, and we want the least walking in all. Better means less, so it climbs down, but the name stays.
 
 **In practice.** Timetables, delivery rounds and the layout of a chip are improved like this, a small change at a time.
+
+Run it from the far end of the street, and watch where it stops.
+
+```python example street.py
+HOUSES = [1, 2, 2, 7, 9]
+
+
+def walking(well):
+    return sum(abs(well - house) for house in HOUSES)
+
+
+for place in range(10):
+    print('@line walking', place, walking(place))
+
+well = 9
+while True:
+    print('the well at', well, 'walks', walking(well))
+    best = min((one for one in (well - 1, well + 1) if 0 <= one < 10), key=walking)
+    if walking(best) >= walking(well):
+        break
+    well = best
+print('it stops at', well, 'by the middle house')
+```
+
+## Three wells on a map
+Now three wells, for the houses of three villages on a map of 10 by 10. Each house walks to its nearest well along the streets: the steps east and west, plus the steps north and south.
+
+A step moves one well one square, one way. So a placement of three wells has up to 12 neighbours, fewer at the edge of the map.
 
 > **Try it.** Write `neighbours(wells)`, which stays on the map, and `climb(wells)`.
 
@@ -273,11 +301,32 @@ def found(n):
 
 # A walk on a ridge in fog
 ## Sometimes step down
-A walker on a ridge in fog can feel only the posts on either side. The ridge has 60 posts, and many small bumps on the way to its top. A hill climber from post 0 stops on the first bump, at post 1.
+A hill climber never takes a step down, so the first bump stops it. **Simulated annealing** sometimes does. Pick a neighbour at random. If it is higher, go. If it is lower by `worse`, go with the chance `exp(-worse / t)`.
 
-**Simulated annealing** lets it step down now and then. Pick a neighbour at random. If it is higher, go. If it is lower by `worse`, go with the chance `exp(-worse / t)`. The **temperature** `t` starts high, so that it wanders over the bumps. After each step `t` is multiplied by a **cooling** a little below 1, and the walk grows careful, until it only climbs.
+The **temperature** `t` says how much it minds. Hot, a step down is nearly as good as a step up. Cold, it is nearly never taken. After each step `t` is multiplied by a **cooling** a little below 1, so the walk wanders at first and grows careful.
 
 **In practice.** The name is from metal work: metal cooled slowly settles into a stronger order than metal quenched. The same schedule lays out chips and plans routes.
+
+Run it: how a temperature of 20 falls over 5,000 steps at two coolings, and how likely a step 5 lower is on the way.
+
+```python example cooling.py
+import math
+
+for cooling in (0.999, 0.99):
+    t = 20.0
+    for step in range(5001):
+        if step % 50 == 0:
+            print(f'@line temperature/{cooling}', step, t)
+        if step in (0, 500, 2000, 5000):
+            print(f'cooling {cooling}, step {step}: t = {t:.3f},',
+                  f'a step 5 lower is taken {math.exp(-5 / t):.1%} of the time')
+        t *= cooling
+```
+
+## A ridge in fog
+A walker on a ridge in fog can feel only the posts on either side. The ridge has 60 posts, and many small bumps on the way to its top. A hill climber from post 0 stops on the first bump, at post 1.
+
+The walk is given its start, a seed for its random numbers, a temperature, a cooling and a number of steps. At each step it picks the post to the left or the right, and takes it by `accept`.
 
 > **Try it.** Write `accept(worse, t)`, and the loop of `anneal`. It gives back where the walk ends.
 
@@ -498,9 +547,32 @@ A potter makes bowls and vases. A bowl earns 3 coins, and a vase 5. This week th
 | a bowl | 2 kg | 1 hour | 1 jar |
 | a vase | 3 kg | 4 hours | 1 jar |
 
-Each **limit** is a straight line, `a · bowls + b · vases ≤ c`. The plans that keep every limit fill a shape with straight sides. The earnings are straight too, so the best plan is at a **corner**, where two limit lines cross. This is **linear programming**: cross the lines two at a time, keep the corners that break no limit, and take the best.
+Each **limit** is a straight line, `a · bowls + b · vases ≤ c`. The plans that keep every limit fill a shape with straight sides. The earnings are straight too, so the best is at a **corner**, where two limits cross: **linear programming**.
 
 **In practice.** Crews for flights, the blends of a refinery and the diet of a farm's animals are planned this way, with thousands of limits in place of three.
+
+Run it: a smaller shape, `x ≤ 4`, `y ≤ 3` and `x + y ≤ 5`, earning `2x + 3y`. It tries a fine grid of plans, and the best is a corner.
+
+```python example grid.py
+best = None
+for i in range(0, 41):
+    for j in range(0, 31):
+        x, y = i / 10, j / 10
+        if x + y <= 5:
+            if i % 5 == 0 and j % 5 == 0:
+                print('@dot shape/allowed', x, y)
+            earns = 2 * x + 3 * y
+            if best is None or earns > best[0]:
+                best = (earns, (x, y))
+print('@dot shape/best', best[1][0], best[1][1])
+print('the best plan on the grid:', best)
+print('it is where x + y = 5 meets y = 3')
+```
+
+## Cross the lines
+Trying a grid is slow, and only as fine as its grid. Since the best is at a corner, try the corners alone: cross the limit lines two at a time, keep the crossings that break no limit, and take the best.
+
+Two lines `a1 · x + b1 · y = c1` and `a2 · x + b2 · y = c2` cross where both hold. Lines side by side never cross.
 
 > **Try it.** Write `cross(one, other)`, the point where two limit lines meet or `None`, and `corners(limits)`.
 
@@ -823,13 +895,43 @@ def plan(limits, profit):
 
 # Twelve exams in three days
 ## Fill in, and go back
-A school has twelve exams and three days. Two exams clash where a pupil sits both: they cannot be on one day.
+A **constraint satisfaction** problem has **variables**, each with a **domain** of values it may take, and **constraints**, which say which values may go together.
 
-That is a **constraint satisfaction** problem. There are **variables**, the exams, and each has a **domain**, the days it may have, `SLOTS`. **Constraints** say which pairs of values may go together.
-
-**Backtracking** fills in one exam at a time, with the first day that fits. When an exam has no day left, it goes back to the one before and tries its next day. Every day it checks for an exam is one **try**.
+**Backtracking** fills in one variable at a time, with the first value that fits. When one has no value left, it goes back to the one before, and tries its next value.
 
 **In practice.** Timetables, rosters, the seating of a conference and puzzles such as sudoku are all solved like this, with the tricks of the next steps.
+
+Run it: four houses in a row are painted red or blue, no two neighbours alike, and the last one red. Watch it go back, all the way to the first house.
+
+```python example paint.py
+HOUSES = ['a', 'b', 'c', 'd']
+COLOURS = ['red', 'blue']
+
+
+def paint(given):
+    if len(given) == len(HOUSES):
+        return given
+    house = HOUSES[len(given)]
+    for colour in COLOURS:
+        print('  ' * len(given) + f'{house} {colour}?')
+        if given and given[-1] == colour:
+            continue
+        if house == 'd' and colour != 'red':
+            continue
+        done = paint(given + [colour])
+        if done:
+            return done
+    print('  ' * len(given) + f'nothing fits {house}: back')
+    return None
+
+
+print(paint([]))
+```
+
+## Twelve exams
+A school has twelve exams and three days, `SLOTS`. Two exams clash where a pupil sits both: they cannot be on one day.
+
+The exams are the variables, the days their domain, and each clash a constraint. Every day the search checks for an exam is one **try**: the count says how much work it did.
 
 > **Try it.** Write `fits`, and finish the loop of `backtrack`. How many tries does it take?
 
@@ -1257,13 +1359,27 @@ def breakers():
 
 # A dinner in four hours
 ## Prune before you search
-A cook has four hours, and five things to do: knead the dough, bake the bread, roast, make the sauce, and serve. Some must come before others, and the sauce is made the hour before serving.
+Before any search, some values can be ruled out. Say `x` and `y` are each a number from 1 to 6, and `x + y` must be 10. Then `x = 2` can never be used: no value of `y` goes with it.
 
-Before any search, some hours can be ruled out. The bread bakes after the kneading, so it cannot bake at hour 1: no hour of kneading would go with that. To **revise** one task by another is to take from it every value that no value of the other goes with.
-
-An **arc** is such a pair, read one way. **Arc consistency** is reached when no revise takes anything any more. Each value then has a partner across every constraint.
+A value with no **partner** across a constraint is dead. To **revise** `x` by `y` is to take every dead value from `x`. An **arc** is such a pair read one way, and **arc consistency** is reached when no revise takes anything any more.
 
 **In practice.** Solvers for timetables and rosters prune like this before and during their search, because a value cut early is a branch never searched.
+
+Run it: each value of `x`, and its partners in `y`.
+
+```python example partners.py
+X = [1, 2, 3, 4, 5, 6]
+Y = [1, 2, 3, 4, 5, 6]
+
+for a in X:
+    partners = [b for b in Y if a + b == 10]
+    print('x =', a, 'goes with', partners, '' if partners else '  dead')
+```
+
+## A dinner in four hours
+A cook has four hours, and five things to do: knead the dough, bake the bread, roast, make the sauce, and serve. Some must come before others, and the sauce is made the hour before serving. Each constraint is a pair of tasks and a rule for their two hours.
+
+The bread bakes after the kneading, so it cannot bake at hour 1: no hour of kneading goes with that.
 
 > **Try it.** Write `revise(domains, x, y, constraints)`.
 
@@ -1639,7 +1755,7 @@ check('no quarrels', lambda: [quarrels(one) for one in _seated], [0] * 5)
 check('the most friends side by side', lambda: [friends(one) for one in _seated], [7] * 5)
 ```
 ```done
-Seven pairs of friends side by side, and nobody at a table with somebody they should not see. Only four ways to split the guests break no rule, so the rule cut the search down. Among the seatings left, swaps and restarts found the best, where a single climb stops at six now and then. Without the rule, eight pairs could sit side by side: the rule cost one. You used a rule as a constraint and a wish as a score, which is how most real plans are made. The next parts of this course are not written yet.
+Seven pairs of friends side by side, and nobody at a table with somebody they should not see. Only four ways to split the guests break no rule, so the rule cut the search down. Among the seatings left, swaps and restarts found the best, where a single climb stops at six now and then. Without the rule, eight pairs could sit side by side: the rule cost one. You used a rule as a constraint and a wish as a score, which is how most real plans are made.
 ```
 ```python answer
 import random
