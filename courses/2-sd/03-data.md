@@ -2,6 +2,7 @@ workspace: systems | System design
 project: sd3 | 3 · Where the data lives
 
 # The book and its index
+## Look it up
 A table has ten million rows. "Who has this address?" Without help the database reads **all** of them.
 
 An **index** is the one at the back of a book: the addresses in order, each with the row it is on. Now it takes three or four looks. A database keeps it as a wide, flat tree, whose nodes are as large as what a disk reads at once.
@@ -9,6 +10,14 @@ An **index** is the one at the back of a book: the addresses in order, each with
 It is not free. Each write has to change every index too.
 
 With two columns in an index, **order matters**. (surname, first name) finds all called Smith. It is no help in finding all called Anna.
+
+```diagram
+down
+title: A tree of keys, five hundred ways on at each level: three looks find one row in ten million
+root[The root: 500 ways on]:::0 --> mid(One of 500 in the middle):::1
+mid --> leaf(One of 250,000 at the bottom):::2
+leaf --> row{The row}:::3
+```
 
 > **Try it.** Write `looks(rows, wide)`: how many levels a tree needs in which each node has `wide` ways on. And `helps(index, asked)`: an index helps if its **first** column is asked for.
 
@@ -49,12 +58,33 @@ def helps(index, asked):
     return index[0] in asked
 ```
 
+<!-- cell -->
+
+Without an index every row is read; with one, a few looks, worked out by `looks`:
+
+| Rows | Read without an index | Looks with one |
+|---:|---:|---:|
+| 1,000 | 1,000 | 2 |
+| 1,000,000 | 1,000,000 | 3 |
+| 10,000,000 | 10,000,000 | 3 |
+| 1,000,000,000 | 1,000,000,000 | 4 |
+
 # All or nothing
+## First the log
 Move 50 from Ann to Bo: take 50 from one, give 50 to the other. Between the two the power fails. Where is the money?
 
 A **transaction** makes several steps into one: all of them happen, or none. The trick is to **write down first what you are about to do**, in a log, and mark it done at the end. After a crash, read the log. What has no mark is undone.
 
 The log is written from front to back, the fastest thing a disk can do.
+
+```diagram
+across
+title: First the log, then the deed: a crash between them is undone from the log
+was[Write what stood there]:::0 --> deed(Change it):::1
+deed --> more{More to change?}:::2
+more -- yes --> was
+more -- no --> done[Write done]:::3
+```
 
 > **Try it.** Write `recover(accounts, log)`. Each line is `('was', name, amount)`, what stood there before a change, or `('done',)`. Undo, from the end, whatever comes after the last `done`.
 
@@ -111,6 +141,7 @@ def recover(accounts, log):
 ```
 
 # Copies that lag
+## Your own writes
 One database does the writing, the **leader**. Others follow it and answer reads: **replicas**. Most systems read a hundred times as often as they write, so this goes far.
 
 But the copies are a moment behind. You change your name, the page loads again, and shows the old one. It was read from a copy that had not heard yet. People think it was not saved.
@@ -173,6 +204,7 @@ class Database:
 ```
 
 # Cut it up
+## Cut by a key
 When even writing is too much for one machine, the data is cut into **shards**, each on a machine of its own. By what key?
 
 - By **date**: all of today's writes hit one machine, and the others sleep.
@@ -232,7 +264,69 @@ def busiest(writes, key, shards=8):
 BEST = 'person'
 ```
 
+## The hot value
+Even a key that cuts well has values far more common than others. Find them before they find you: the value with the most writes, and its share.
+
+> **Then.** Write `hottest(writes, key)`: the value of `key` with the most writes, and the share of all writes it has, as `(value, share)`.
+
+```python start hot.py on
+def hottest(writes, key):
+    """The commonest value of key among the writes, and its share of them."""
+    return (None, 0.0)
+
+
+for key in ('day', 'country'):
+    value, share = hottest(writes, key)
+    print(f'{key:8} {value}: {share:.0%} of all writes')
+```
+```python tests
+check('one of three', lambda: hottest([{'k': 'a'}, {'k': 'b'}, {'k': 'a'}], 'k'), ('a', 2 / 3))
+check('today, most days', lambda: hottest(writes, 'day')[0], 'today')
+check('and the United States of the countries', lambda: hottest(writes, 'country')[0], 'US')
+check('no writes, no value', lambda: hottest([], 'k'), (None, 0.0))
+```
+```done
+About half the writes are of one country. Cut by country, one shard takes about half of everything, however many there are. A hot value is cut further, by the value and something more, or kept on machines of its own.
+```
+```python answer
+import hashlib
+import random
+
+random.seed(1)
+place = lambda value: int(hashlib.md5(str(value).encode()).hexdigest()[:8], 16)
+writes = [{'day': random.choice(['today'] * 9 + ['yesterday']),
+           'country': random.choice(['US'] * 10 + ['IN'] * 7 + ['DE'] * 3),
+           'person': random.randrange(5000)} for _ in range(4000)]
+
+
+def busiest(writes, key, shards=8):
+    held = [0] * shards
+    for one in writes:
+        held[place(key(one)) % shards] += 1
+    return max(held) / len(writes)
+
+
+for key in ('day', 'country', 'person'):
+    print(f'{key:8}', round(busiest(writes, lambda one: one[key]), 2), '(even would be 0.12)')
+BEST = 'person'
+
+def hottest(writes, key):
+    counts = {}
+    for one in writes:
+        counts[one[key]] = counts.get(one[key], 0) + 1
+    if not counts:
+        return (None, 0.0)
+    value = max(counts, key=counts.get)
+    return (value, counts[value] / len(writes))
+
+
+for key in ('day', 'country'):
+    value, share = hottest(writes, key)
+    print(f'{key:8} {value}: {share:.0%} of all writes')
+```
+
 # Enough of them agree
+## Enough agree
 There are 5 copies, and any may be down. How many must confirm a write, `W`, and how many do you ask when reading, `R`?
 
 If **W + R > N**, then whoever you ask, at least one of them has the newest. The two groups must overlap. This is a **quorum**.
@@ -303,3 +397,7 @@ def old_reads(n, w, r, tries=2000):
     some = lambda k: set(random.sample(range(n), k))
     return sum(not some(w) & some(r) for _ in range(tries)) / tries
 ```
+
+<!-- cell -->
+
+Indexes to find it, a log to keep it whole, copies that lag, shards to cut it, and a quorum to agree: the whole of where data lives. The next part is about what fails, and how a system goes on while it does.

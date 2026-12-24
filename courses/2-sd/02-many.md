@@ -2,6 +2,7 @@ workspace: systems | System design
 project: sd2 | 2 · From one machine to many
 
 # Who takes the next one?
+## Choose a server
 One server is not enough, so there are four, and a **load balancer** in front that hands out the requests. By which rule?
 
 - **In turn**: simple, and fair by count. But one long request blocks a server, and others queue behind it.
@@ -9,6 +10,15 @@ One server is not enough, so there are four, and a **load balancer** in front th
 - **Two at random, the better of them**: nearly as good, and it needs to ask only two.
 
 The last is a small wonder. Look at the chart of the longest queue.
+
+```diagram
+across
+title: Ask two: of two servers picked at random, the one with less to do
+req[A request]:::0 --> pick(Two servers, at random):::1
+pick --> a[Server 7: load 3]:::2
+pick --> b[Server 12: load 9]:::2
+a -- the lighter --> takes{Server 7 takes it}:::3
+```
 
 > **Try it.** Write `least(load)` and `two(load)`: the place of the server chosen. `load` says how much each has to do.
 
@@ -81,6 +91,7 @@ def longest(way, servers=20, requests=4000):
 ```
 
 # Keep it close
+## The popular few
 Most requests ask for the same few things. So keep those close by, in memory: a **cache**. Asked for and there is a **hit**, 1 ms. Not there is a miss, and it takes the long way, 100 ms.
 
 `time = hits · 1 + misses · 100`
@@ -127,7 +138,60 @@ def rate(asked, room):
 asked = [1 / n for n in range(1, 10_001)]
 ```
 
+## Room for a share
+The sum goes the other way too: how much room does the cache need, to answer a given share of requests from memory?
+
+> **Then.** Write `room_for(asked, wanted)`: the fewest of the most popular things whose requests come to at least `wanted` of all.
+
+```python start room.py on
+def room_for(asked, wanted):
+    """How many of the most popular things to keep, to answer `wanted` of all requests."""
+    return 0
+
+
+for wanted in (0.5, 0.8, 0.9):
+    print(f'{wanted:.0%} of requests: keep {room_for(asked, wanted)} of {len(asked)} things')
+```
+```python tests
+check('half', lambda: rate(asked, room_for(asked, 0.5)) >= 0.5)
+check('and one fewer is not enough', lambda: rate(asked, room_for(asked, 0.5) - 1) < 0.5)
+check('all of them for all', lambda: room_for([1, 1, 1], 1), 3)
+check('nothing for nothing', lambda: room_for([3, 2, 1], 0), 0)
+```
+```done
+Half of all requests from 75 things, four fifths from about 1,400, nine tenths from nearly 3,800: each step up costs far more room than the last. That curve is why caches are sized for a share, not for everything.
+```
+```python answer
+def mean(hit_rate, hit=1, miss=100):
+    return hit_rate * hit + (1 - hit_rate) * miss
+
+
+def rate(asked, room):
+    return sum(sorted(asked, reverse=True)[:room]) / sum(asked)
+
+
+# the n-th most popular is asked for 1/n as often as the first: so it is with words, pages and films
+asked = [1 / n for n in range(1, 10_001)]
+for percent in range(0, 101, 5):
+    print('@line hits', percent, rate(asked, percent * 100))
+    print('@line ms', percent, mean(rate(asked, percent * 100)))
+print('a cache for 1 in 100 things:', round(rate(asked, 100), 2), 'of all requests')
+
+def room_for(asked, wanted):
+    total, got = sum(asked), 0
+    for room, one in enumerate(sorted(asked, reverse=True)):
+        if got >= wanted * total:
+            return room
+        got += one
+    return len(asked)
+
+
+for wanted in (0.5, 0.8, 0.9):
+    print(f'{wanted:.0%} of requests: keep {room_for(asked, wanted)} of {len(asked)} things')
+```
+
 # When what is kept is old
+## How old may it be
 The price changes in the database, and the cache still has the old one. There are two hard things in computing, people say, and this is one.
 
 - **Let it expire** after a minute. Simple, and for up to a minute wrong.
@@ -199,7 +263,19 @@ class Store:
         self.cache.pop(key, None)
 ```
 
+<!-- cell -->
+
+How old a kept copy may be is a question about what it means to the person, not about the machine:
+
+| What is kept | How old it may be |
+|---|---|
+| A count of likes | An hour |
+| A price on a page | A minute |
+| What is left in stock | A few seconds |
+| A bank balance | None: always read it |
+
 # A ring of servers
+## Round the ring
 A million keys are to be spread over 4 caches. `hash(key) % 4` does it well, until you add a fifth. Then `% 5` sends **four in five** keys elsewhere, and the caches are as good as empty.
 
 **Consistent hashing**: put the servers on a ring, each at the place its hash says. A key belongs to the next server round the ring. A new server takes over only the stretch before it, and nobody else notices.
@@ -263,7 +339,62 @@ keys = [f'user{n}' for n in range(5000)]
 four, five = ring_of('ABCD'), ring_of('ABCDE')
 ```
 
+## Even shares
+With one place each on the ring, a server's share of the keys depends on where its place fell, and some fall close together. Many places each even the shares out.
+
+> **Then.** Write `largest(servers, each)`: the largest share of the 5,000 keys that one server owns, on `ring_of(servers, each)`.
+
+```python start even.py on
+def largest(servers, each):
+    """The share of the keys owned by the server that owns the most."""
+    return 0.0
+
+
+for each in (1, 10, 100):
+    print(each, 'places each:', round(largest('ABCDE', each), 2), 'of the keys for the busiest')
+```
+```python tests
+check('one server owns them all', lambda: largest('A', 5), 1.0)
+check('a share, of five servers', lambda: 0.2 <= largest('ABCDE', 100) < 1)
+check('many places even them out', lambda: largest('ABCDE', 100) < largest('ABCDE', 1))
+```
+```done
+With one place each, the busiest owns nearly two fifths; with a hundred, not far over a fifth. Those many places are called virtual nodes, and every such ring has them.
+```
+```python answer
+import hashlib
+from bisect import bisect_left
+
+
+def place(word):
+    return int(hashlib.md5(word.encode()).hexdigest()[:8], 16)
+
+
+def ring_of(servers, each=100):
+    return sorted((place(f'{server}#{n}'), server) for server in servers for n in range(each))
+
+
+def owner(ring, key):
+    return ring[bisect_left(ring, (place(key), '')) % len(ring)][1]
+
+
+keys = [f'user{n}' for n in range(5000)]
+four, five = ring_of('ABCD'), ring_of('ABCDE')
+print('moved on the ring:', sum(owner(four, k) != owner(five, k) for k in keys) / 5000)
+print('moved by the rest:', sum(place(k) % 4 != place(k) % 5 for k in keys) / 5000)
+print('@bars keys-each', [sum(owner(five, k) == s for k in keys) for s in 'ABCDE'])
+
+def largest(servers, each):
+    ring = ring_of(servers, each)
+    return max(sum(owner(ring, k) == s for k in keys) for s in servers) / len(keys)
+
+
+for each in (1, 10, 100):
+    print(each, 'places each:', round(largest('ABCDE', each), 2), 'of the keys for the busiest')
+```
+
 # Do it later
+## A queue to wait in
 Somebody sends a photo. Making five sizes of it takes 3 seconds. Must they wait? No: put a note in a **queue**, say "got it", and let workers do it when they can.
 
 A queue also takes up a rush. For a minute 500 come each second, and the workers manage 200. The queue grows, and after the rush it is worked off. Nothing is lost, only later.
@@ -300,3 +431,51 @@ def lengths(comes, does):
         out.append(waiting)
     return out
 ```
+
+## The longest wait
+The queue's length says how much waits; the person cares how long. The last to come in a full second waits for all that is before them.
+
+> **Then.** Write `worst(comes, does)`: the most seconds any request waits, the longest queue divided by what is done a second.
+
+```python start worst.py on
+def worst(comes, does):
+    """The longest wait, in seconds, of any request."""
+    return 0.0
+
+
+print('the rush, done at 200 a second:', worst(rush, 200), 'seconds at most')
+print('done at 300 a second:', worst(rush, 300), 'seconds at most')
+```
+```python tests
+check('the rush at 200', lambda: worst(rush, 200), max(lengths(rush, 200)) / 200)
+check('never more than can be done', lambda: worst([100, 100], 200), 0.0)
+check('a queue of 400 at 200 a second', lambda: worst([600], 200), 2.0)
+```
+```done
+A queue that never waits more than a few seconds is a fine way through a rush. One whose worst wait grows every minute is a sign that there is too much, not too much at once.
+```
+```python answer
+def lengths(comes, does):
+    out, waiting = [], 0
+    for one in comes:
+        waiting = max(0, waiting + one - does)
+        out.append(waiting)
+    return out
+
+
+rush = [100] * 10 + [500] * 10 + [100] * 45
+for second, waiting in enumerate(lengths(rush, 200)):
+    print('@line waiting', second, waiting)
+    print('@line seconds-late', second, waiting / 200)
+
+def worst(comes, does):
+    return max(lengths(comes, does), default=0) / does
+
+
+print('the rush, done at 200 a second:', worst(rush, 200), 'seconds at most')
+print('done at 300 a second:', worst(rush, 300), 'seconds at most')
+```
+
+<!-- cell -->
+
+Many machines are chosen between, kept close in caches, cut into a ring and waited for in queues. The next part is about the data itself: finding it fast, keeping it whole, and keeping copies.

@@ -2,6 +2,7 @@ workspace: systems | System design
 project: sd4 | 4 · When things fail
 
 # Try again, but gently
+## Back off
 A request failed. Try again? Often that helps. But if a server is down because it has too much to do, and ten thousand clients all try again at once, it never gets up.
 
 So wait **twice as long** each time: 1 s, 2 s, 4 s, up to a limit. This is backoff.
@@ -66,12 +67,81 @@ def arrivals(jitter):
     return seconds
 ```
 
+## Within a budget
+A caller waits for an answer only so long. Of the tries it would make, only those whose waits fit in that time are worth making.
+
+> **Then.** Write `tries_within(budget)`: how many attempts, from attempt 0 and without jitter, have waits that together come to at most `budget` seconds.
+
+```python start budget.py on
+def tries_within(budget):
+    """How many waits, without jitter, fit in budget seconds together."""
+    return 0
+
+
+for budget in (5, 30, 60):
+    print(f'{budget} seconds: {tries_within(budget)} tries')
+```
+```python tests
+check('none fits in nothing', lambda: tries_within(0), 0)
+check('one second, one try', lambda: tries_within(1), 1)
+check('three seconds, two', lambda: tries_within(3), 2)
+check('a minute: 1, 2, 4, 8 and 16, then 30 would pass it', lambda: tries_within(60), 5)
+```
+```done
+Five tries in a minute, and the last of them waits sixteen seconds. Past that the caller has gone, and a sixth try only adds load to a service already struggling.
+```
+```python answer
+import random
+
+
+def wait(attempt, jitter=True):
+    most = min(30, 2 ** attempt)
+    return random.uniform(0, most) if jitter else most
+
+
+def arrivals(jitter):
+    random.seed(1)
+    seconds = [0] * 32
+    for _ in range(1000):
+        now = 0
+        for attempt in range(2, 6):
+            now += wait(attempt, jitter)
+            if now < 32:
+                seconds[int(now)] += 1
+    return seconds
+
+
+print('@bars together', arrivals(False))
+print('@bars spread-out', arrivals(True))
+
+def tries_within(budget):
+    total, attempt = 0, 0
+    while total + wait(attempt, False) <= budget:
+        total += wait(attempt, False)
+        attempt += 1
+    return attempt
+
+
+for budget in (5, 30, 60):
+    print(f'{budget} seconds: {tries_within(budget)} tries')
+```
+
 # Twice must be as once
+## Keyed
 You press Pay, and the answer never comes. Was it paid? You cannot know: the request may have got lost, **or the answer**. So the client tries again, and perhaps pays twice.
 
 Over a network nothing can be done *exactly once*. It can be done at least once, so make doing it again **harmless**. That is called idempotent.
 
 The client gives each payment a number of its own, and sends the same one when it tries again. The server remembers what it answered.
+
+```diagram
+across
+title: A payment with a key: the same key again is answered as the first time, and the money moves once
+pay[A payment, key k1]:::0 --> seen{Seen k1 before?}:::1
+seen -- no --> move(Move the money, keep the answer):::2
+seen -- yes, same amount --> again[The kept answer]:::3
+seen -- yes, other amount --> conflict[conflict]:::4
+```
 
 > **Try it.** Write `pay`. The same key gets the same answer, and the money moves once. The same key with another amount is a mistake: say `'conflict'`.
 
@@ -117,9 +187,19 @@ class Bank:
 ```
 
 # Stop asking
+## Open, shut, half
 A service you need is down. Every request to it waits 10 seconds and fails. Soon all your own workers are waiting, and now **you** are down too. So failures spread.
 
 A **circuit breaker** does what the fuse at home does. After 3 failures in a row it opens, and for a while answers "no" at once, without asking. Then it lets **one** through to see. Does that work? It closes again. If not, it waits once more.
+
+```diagram
+across
+title: A breaker: shut while calls work, open after too many fail, and half open to try once more
+shut[Shut: calls go through]:::0 -- failures reach the limit --> open(Open: answer at once):::3
+open -- rest is over --> half{Half open: one call tries}:::1
+half -- it works --> shut
+half -- it fails --> open
+```
 
 > **Try it.** Write `call(work, now)`. While open it gives `'open'` and does no work.
 
@@ -183,6 +263,7 @@ class Breaker:
 ```
 
 # Not so fast
+## Tokens drip in
 One client sends ten thousand requests a second, by mistake or on purpose. The others suffer. So each gets a limit.
 
 A **token bucket** allows short bursts. It holds up to 10 tokens, and 5 a second drip in. Each request takes one. If there is none, the answer is "too many, try later".
@@ -243,7 +324,65 @@ class Bucket:
         return False
 ```
 
+## A bucket each
+One bucket for everybody lets one busy caller spend what the others needed. A bucket each keeps every caller to their own rate.
+
+> **Then.** Write `allow_for(buckets, who, now)`: the bucket of `who`, made new where there is none, asked whether it allows now.
+
+```python start each.py on
+def allow_for(buckets, who, now):
+    """Asks the bucket of who, made the first time who comes."""
+    return True
+
+
+buckets = {}
+greedy = sum(allow_for(buckets, 'greedy', 0) for _ in range(20))
+quiet = sum(allow_for(buckets, 'quiet', 0) for _ in range(3))
+print('greedy got', greedy, 'of 20, and quiet', quiet, 'of 3')
+```
+```python tests
+check('a new caller has a full bucket', lambda: (lambda b: sum(allow_for(b, 'a', 0) for _ in range(12)))({}), 10)
+check('one caller does not empty another', lambda: (lambda b: [sum(allow_for(b, 'a', 0) for _ in range(12)), allow_for(b, 'b', 0)])({}), [10, True])
+check('a bucket is kept', lambda: (lambda b: (allow_for(b, 'a', 0), len(b))[1])({}), 1)
+```
+```done
+The greedy caller got its ten and no more, and the quiet one all three. Shared things are kept fair this way: by the caller, the key or the address, each its own bucket.
+```
+```python answer
+class Bucket:
+    def __init__(self, room=10, rate=5):
+        self.room, self.rate = room, rate
+        self.tokens, self.last = room, 0.0
+
+    def allow(self, now):
+        self.tokens = min(self.room, self.tokens + (now - self.last) * self.rate)
+        self.last = now
+        if self.tokens >= 1 - 1e-9:
+            self.tokens -= 1
+            return True
+        return False
+
+
+b = Bucket()
+for tenth in range(0, 60):
+    now = tenth / 10
+    allowed = sum(b.allow(now) for _ in range(2))          # twenty a second
+    print('@line allowed', now, allowed)
+
+def allow_for(buckets, who, now):
+    if who not in buckets:
+        buckets[who] = Bucket()
+    return buckets[who].allow(now)
+
+
+buckets = {}
+greedy = sum(allow_for(buckets, 'greedy', 0) for _ in range(20))
+quiet = sum(allow_for(buckets, 'quiet', 0) for _ in range(3))
+print('greedy got', greedy, 'of 20, and quiet', quiet, 'of 3')
+```
+
 # How many nines?
+## Count the nines
 "It is up 99.9% of the time." That is 8.8 hours down in a year. Each nine more is ten times less, and costs about ten times as much.
 
 - **One after another**: a request needs the web server, the service and the database. All must be up, so the chances **multiply**. Three of 99.9% give 99.7%.
@@ -298,3 +437,66 @@ def either(parts):
 def hours(up):
     return (1 - up) * 8760
 ```
+
+## Say it in nines
+0.999 is said as three nines. The number of nines is how many times ten the time down is smaller than all the time.
+
+> **Then.** Write `nines(up)`: the whole number of nines, so 0.999 and 0.9995 are both 3.
+
+```python start nines2.py on
+import math
+
+
+def nines(up):
+    """The whole number of nines in a share of time up."""
+    return 0
+
+
+print('one database:', nines(one), 'nines; two:', nines(two), 'nines')
+```
+```python tests
+check('three nines', lambda: nines(0.999), 3)
+check('not yet four', lambda: nines(0.9995), 3)
+check('two', lambda: nines(0.99), 2)
+check('never up has none', lambda: nines(0.5), 0)
+```
+```done
+The second database bought a nine. Each nine more is ten times less time down, and usually costs more than the one before it.
+```
+```python answer
+def chain(parts):
+    out = 1.0
+    for one in parts:
+        out *= one
+    return out
+
+
+def either(parts):
+    down = 1.0
+    for one in parts:
+        down *= 1 - one
+    return 1 - down
+
+
+def hours(up):
+    return (1 - up) * 8760
+
+
+one = chain([0.999, 0.999, 0.99])
+two = chain([0.999, 0.999, either([0.99, 0.99])])
+print('one database: ', round(hours(one), 1), 'hours down a year')
+print('two databases:', round(hours(two), 1), 'hours')
+
+import math
+
+
+def nines(up):
+    return math.floor(-math.log10(1 - up) + 1e-9)
+
+
+print('one database:', nines(one), 'nines; two:', nines(two), 'nines')
+```
+
+<!-- cell -->
+
+Try again with care, make twice as once, stop asking what is down, keep each caller to a rate, and count what is left in nines. The last part puts all of it together in whole systems.

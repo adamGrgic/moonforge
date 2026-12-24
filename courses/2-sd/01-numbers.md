@@ -2,6 +2,7 @@ workspace: systems | System design
 project: sd1 | 1 · Numbers first
 
 # How long things take
+## Trips add up
 To design a system you need a feeling for how long things take. Nobody can feel nanoseconds, so stretch them: let one step of the processor last **one second**.
 
 | What | Really | Stretched |
@@ -47,7 +48,50 @@ def takes(steps):
     return sum(NS[what] * times for what, times in steps) / 1e6
 ```
 
+## At the same time
+Steps that do not wait for each other can be sent at once. Then a group of them takes as long as its slowest, not as long as all of them together.
+
+The page asks over the ocean for the person, then once of the data centre for each of two things, which need not wait for each other. How long, sent at once? Decide, then run.
+
+> **Then.** Write `at_once(groups)`: groups one after another; the steps of a group at the same time, so a group takes its slowest step.
+
+```python start parallel.py on
+def at_once(groups):
+    """Milliseconds for groups done in turn, the steps of each group all at once."""
+    return 0.0
+
+
+GROUPS = [[('ocean', 1)], [('data centre', 1), ('data centre', 1)], [('memory', 1000)]]
+print(round(at_once(GROUPS), 1), 'ms')
+```
+```python tests
+check('one group of one', lambda: at_once([[('ocean', 1)]]), 150.0)
+check('two at once take as long as one', lambda: at_once([[('ocean', 1), ('ocean', 1)]]), 150.0)
+check('groups in turn add up', lambda: at_once([[('ocean', 1)], [('data centre', 1), ('disk', 1)]]), 150.5)
+check('nothing takes nothing', lambda: at_once([]), 0.0)
+```
+```done
+Two trips across the data centre at once cost one. Sending what does not depend on each other together is the second thing to look for, after asking less often.
+```
+```python answer
+NS = {'memory': 100, 'disk': 100_000, 'data centre': 500_000, 'ocean': 150_000_000}
+
+PAGE = [('ocean', 1), ('data centre', 1), ('data centre', 1), ('memory', 1000)]
+
+
+def takes(steps):
+    return sum(NS[what] * times for what, times in steps) / 1e6
+
+def at_once(groups):
+    return sum(max(takes([step]) for step in group) for group in groups if group)
+
+
+GROUPS = [[('ocean', 1)], [('data centre', 1), ('data centre', 1)], [('memory', 1000)]]
+print(round(at_once(GROUPS), 1), 'ms')
+```
+
 # On the back of an envelope
+## Rough sums
 "Ten million people use it every day." What does that need? Work it out roughly, before you draw a single box.
 
 - A day has 86,400 seconds. Call it **100,000**.
@@ -94,7 +138,53 @@ def year(things_a_day, size_mb, copies=3):
     return things_a_day * 365 * size_mb * copies / 1_000_000
 ```
 
+## How many machines
+Requests a second are only half the sum. A machine serves some number a second, and is kept well short of full, for the reason "Why queues explode" will show.
+
+> **Then.** Write `machines(rate, each, busy)`: how many machines serve `rate` requests a second, where each serves `each`, kept no busier than `busy`. Round up.
+
+```python start machines.py on
+import math
+
+
+def machines(rate, each, busy=0.65):
+    """Machines for rate requests a second, each serving `each` a second at most `busy` full."""
+    return 1
+
+
+print(machines(busiest(10_000_000, 20), 1_000), 'machines')
+```
+```python tests
+check('six thousand a second, a thousand each, two thirds full', lambda: machines(6000, 1000), 10)
+check('full to the brim', lambda: machines(6000, 1000, 1), 6)
+check('a little over is one more', lambda: machines(1001, 1000, 1), 2)
+```
+```done
+Ten machines, where six would be full. The four more are not waste: they keep the wait short, and leave room for one to fail.
+```
+```python answer
+DAY = 100_000
+
+
+def busiest(people, each):
+    return people * each / DAY * 3
+
+
+def year(things_a_day, size_mb, copies=3):
+    return things_a_day * 365 * size_mb * copies / 1_000_000
+
+import math
+
+
+def machines(rate, each, busy=0.65):
+    return math.ceil(rate / (each * busy))
+
+
+print(machines(busiest(10_000_000, 20), 1_000), 'machines')
+```
+
 # The slow ones count
+## The slowest
 "On average it takes 50 ms." That may hide that one in a hundred waits for 2 seconds. So look at **percentiles**. p50 is what half of all stay under. p99 is what 99 in a hundred stay under.
 
 It gets worse. A page that asks 100 services has to wait for the **slowest**. If each is slow once in a hundred times, then 63 of 100 pages are slow.
@@ -144,7 +234,21 @@ def page_slow(share, asks):
     return 1 - (1 - share) ** asks
 ```
 
+<!-- cell -->
+
+A page that asks many servers waits for the slowest of them. With one answer in a hundred slow, worked out by `page_slow`:
+
+| Servers asked | Pages that wait for a slow one |
+|---:|---:|
+| 1 | 0.010 |
+| 10 | 0.096 |
+| 50 | 0.395 |
+| 100 | 0.634 |
+
+So the slowest hundredth of one server is most pages' time. That is why the 99th percentile, not the mean, is what is promised.
+
 # Why queues explode
+## Busy, and waiting
 A server takes 10 ms for a request, so it can do 100 a second. At 50 a second all is well. At 90? Still 10 to spare. And yet people wait **ten times** as long.
 
 Requests do not come evenly. Two arrive together, and one waits. The busier the server, the fewer gaps there are to catch up in. On the whole:
@@ -152,6 +256,58 @@ Requests do not come evenly. Two arrive together, and one waits. The busier the 
 `time = service / (1 - how busy)`
 
 At 50% twice the service time, at 90% ten times, at 99% a hundred times.
+
+```sim
+// One server and requests that come at random. Each step is a tenth of a second.
+// Below about two thirds busy the queue stays short; near full, it grows and stays long.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [{ name: 'busy', kind: 'number', default: 0.6, range: [0.1, 0.98], says: 'How much of its time the server is at work' }],
+        measures: [{ name: 'waiting' }],
+      },
+      init: (params, seed) => ({ busy: params.busy, waiting: 0, left: 0, random: seed, past: [] }),
+      step(state) {
+        let { waiting, left, random } = state;
+        for (let tick = 0; tick < 10; tick += 1) {
+          const [r, next] = drawn(random);
+          random = next;
+          if (r < state.busy / 10) waiting += 1;
+          if (left > 0) left -= 1;
+          if (left === 0 && waiting > 0) {
+            const [s, after] = drawn(random);
+            random = after;
+            waiting -= 1;
+            left = Math.max(1, Math.round(-Math.log(1 - s) * 10));
+          }
+        }
+        const past = state.past.concat([waiting]).slice(-120);
+        return { ...state, waiting, left, random, past };
+      },
+      measures: (state) => ({ waiting: state.waiting }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const most = Math.max(10, ...state.past);
+        const floor = view.height - 30;
+        const wide = (view.width - 40) / 120;
+        c.fillStyle = view.look.inks[2];
+        state.past.forEach((count, at) => {
+          const tall = ((floor - 40) * count) / most;
+          c.fillRect(20 + at * wide, floor - tall, Math.max(1, wide - 1), tall);
+        });
+        c.fillStyle = view.look.dim;
+        c.font = '14px sans-serif';
+        c.fillText(`requests waiting, over time (up to ${most})`, 20, 24);
+      },
+      says: (state) => `${state.waiting} requests are waiting.`,
+    },
+  },
+  { title: 'A queue at one server', steps: 400, rate: 20 },
+);
+```
 
 > **Try it.** Write `law(service, busy)`. Then write the one line of the simulation: when does a request begin, if the server may still be at work?
 

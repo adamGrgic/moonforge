@@ -2,6 +2,7 @@ workspace: systems | System design
 project: sd5 | 5 · Whole designs
 
 # Short links
+## Count, then spell
 The classic first question. Somebody gives a long address and gets a short one. A press on it leads to the long one.
 
 **Ask first.** How many? 100 million new ones a month, and 100 presses for each. So 40 writes a second, and 4,000 reads: nearly all is reading, and nothing ever changes. A cache will do wonders.
@@ -54,13 +55,77 @@ def number(name):
     return n
 ```
 
+## How long a name
+Each sign more makes 62 times as many names. So the length of the names grows only as the count of links grows by 62 times.
+
+> **Then.** Write `length_for(count)`: the fewest signs that give every one of `count` links, numbered from 0, a name of its own.
+
+```python start length.py on
+def length_for(count):
+    """The fewest signs whose names cover the numbers 0 to count - 1."""
+    return 1
+
+
+for count in (62, 63, 3844, 1_000_000, 62 ** 7):
+    print(f'{count:>16,} links: {length_for(count)} signs')
+```
+```python tests
+check('62 links fit in one sign', lambda: length_for(62), 1)
+check('the 63rd needs two', lambda: length_for(63), 2)
+check('62 times 62 still two', lambda: length_for(62 * 62), 2)
+check('seven signs for 62 to the 7th', lambda: length_for(62 ** 7), 7)
+check('one link needs one sign', lambda: length_for(1), 1)
+```
+```done
+Seven signs name more than three trillion links. Short names last a long time, which is why such services never needed longer ones.
+```
+```python answer
+SIGNS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'
+
+
+def short(n):
+    out = SIGNS[n % 62]
+    while n >= 62:
+        n //= 62
+        out = SIGNS[n % 62] + out
+    return out
+
+
+def number(name):
+    n = 0
+    for one in name:
+        n = n * 62 + SIGNS.index(one)
+    return n
+
+def length_for(count):
+    signs = 1
+    while 62 ** signs < count:
+        signs += 1
+    return signs
+
+
+for count in (62, 63, 3844, 1_000_000, 62 ** 7):
+    print(f'{count:>16,} links: {length_for(count)} signs')
+```
+
 # What my friends wrote
+## Hand out, or fetch
 Open the app, and see the newest posts of everyone you follow. Two ways:
 
 - **On reading**: ask for the posts of all 500 you follow, and merge. Writing is cheap, opening is slow.
 - **On writing**: when somebody posts, put it in the list of each follower. Opening is one read. But one with 50 million followers makes 50 million writes.
 
 So do both. Ordinary people are handed out as they write. The famous few are merged in as you read.
+
+```diagram
+across
+title: A post of most people is handed out as it is written; a famous one is fetched as each feed is read
+post[A post]:::0 --> famous{More than FAMOUS followers?}:::1
+famous -- no --> out(Written into each follower's feed now):::2
+famous -- yes --> kept(Kept with the writer):::3
+kept -- read with the feed --> feed[A reader's feed]:::4
+out --> feed
+```
 
 > **Try it.** Write `post` and `feed`. Whoever has more than `FAMOUS` followers is not handed out. A feed has the newest first.
 
@@ -131,6 +196,7 @@ class Feeds:
 ```
 
 # Chat
+## Everything after
 A message must come within a moment, in the right order, and must not get lost, though phones go in and out of tunnels.
 
 - The phone keeps a **connection open**, so the server can speak first.
@@ -184,6 +250,7 @@ class Conversation:
 ```
 
 # How many different people?
+## A few small numbers
 "How many visited today?" To count each once, you must remember everyone: for a thousand million people, many gigabytes. And that for every page.
 
 If about right will do, there is a trick. Hash each visitor, and look at how many **zeros** the hash begins with. Ten zeros in a row are as rare as ten heads in a row. Whoever has seen that has probably seen about 1,000 different ones.
@@ -261,7 +328,82 @@ class Counter:
         return round(0.7182 * 256 * 256 / sum(2.0 ** -one for one in self.most))
 ```
 
+## Two counters as one
+Two counters, of two days or two servers, are joined by taking the larger number at each place. The joined counter counts the people of both, each once, though nobody kept a list of them.
+
+> **Then.** Write `joined(a, b)`: a new counter whose number at each place is the larger of the two.
+
+```python start join.py on
+def joined(a, b):
+    """A counter of everybody counted by a or by b."""
+    return Counter()
+
+
+monday, tuesday = Counter(), Counter()
+for n in range(1, 30_001):
+    monday.add(n)
+for n in range(20_001, 50_001):
+    tuesday.add(n)
+print('Monday', monday.about(), 'Tuesday', tuesday.about())
+print('both days', joined(monday, tuesday).about())
+```
+```python tests
+check('the larger at each place', lambda: joined(monday, tuesday).most, [max(x, y) for x, y in zip(monday.most, tuesday.most)])
+check('joined with itself, the same', lambda: joined(monday, monday).most, monday.most)
+check('both days are about 50,000', lambda: 45_000 < joined(monday, tuesday).about() < 55_000)
+```
+```done
+30,000 on each day, and about 50,000 on both: the 10,000 who came twice are counted once. No list of who came was kept, only 256 small numbers a day.
+```
+```python answer
+import hashlib
+
+
+def stirred(who):
+    return int.from_bytes(hashlib.sha1(str(who).encode()).digest()[:8], 'big')
+
+
+def zeros(rest, bits=56):
+    return bits - rest.bit_length()
+
+
+class Counter:
+    def __init__(self):
+        self.most = [0] * 256
+
+    def add(self, who):
+        h = stirred(who)
+        place, rest = h >> 56, h & ((1 << 56) - 1)
+        self.most[place] = max(self.most[place], zeros(rest) + 1)
+
+    def about(self):
+        return round(0.7182 * 256 * 256 / sum(2.0 ** -one for one in self.most))
+
+
+c = Counter()
+for n in range(1, 50_001):
+    c.add(n)
+    if n % 2500 == 0:
+        print('@line visitors/true', n, n)
+        print('@line visitors/counted', n, c.about())
+
+def joined(a, b):
+    out = Counter()
+    out.most = [max(x, y) for x, y in zip(a.most, b.most)]
+    return out
+
+
+monday, tuesday = Counter(), Counter()
+for n in range(1, 30_001):
+    monday.add(n)
+for n in range(20_001, 50_001):
+    tuesday.add(n)
+print('Monday', monday.about(), 'Tuesday', tuesday.about())
+print('both days', joined(monday, tuesday).about())
+```
+
 # Serve a language model
+## Seats that refill
 A question of our own time. A thousand people talk to a model at once. Cards are dear, and each should be kept busy.
 
 One after another wastes the card. Wait for 32 and run them together, and the one with the shortest answer waits for the longest.
@@ -314,3 +456,7 @@ def continuous(lengths, seats):
         rounds += 1
     return rounds
 ```
+
+<!-- cell -->
+
+Each of these systems is the same few ideas: numbers on an envelope, caches and queues, keys that cut well, logs and copies, and what to do when a part fails. What changes is which matters most, and a good design says so before it is asked.
