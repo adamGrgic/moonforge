@@ -5,6 +5,14 @@ project: ml4 | 4 · Trees and crowds
 ## A question at a time
 A **decision tree** asks one question after another: is it longer than 2.5? If so, is it wider than 1.7? At the end of each way stands an answer.
 
+```diagram
+title: A small tree: each question goes by one column, and each end says a kind
+q1{Petal longer than 2.5?} -- no --> small(Small flower):::0
+q1 -- yes --> q2{Wider than 1.7?}
+q2 -- no --> middle(Middle flower):::2
+q2 -- yes --> large(Large flower):::4
+```
+
 Nobody writes the questions. Each is chosen so that it **sorts best**: after it, each side should hold mostly one kind.
 
 How mixed is a group? **Gini** says: take two at random, how likely are they of different kinds? All alike is 0. Half and half is 0.5.
@@ -222,6 +230,105 @@ def best(rows, kinds):
 
 ## By hand
 Five flowers in one column, at 1, 2, 3, 4 and 5, of kinds `a b a a b`. There are four borders to try.
+
+First watch it done on many dots. The border walks along, and the chart dips where it parts the kinds best.
+
+```sim
+// Every border tried, one after another: dots of two kinds stand on one line, and a border walks from left to right.
+// At each place the two sides' Gini is weighed by how many each holds and added. Watch the chart dip where the border
+// parts the kinds best, and see how a border that sets one dot apart scores.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'dots', kind: 'number', default: 16, range: [6, 40, 1], says: 'How many dots stand on the line' },
+          { name: 'overlap', kind: 'number', default: 0.3, range: [0, 1, 0.05], says: 'How far the two kinds reach into each other' },
+        ],
+        measures: [{ name: 'mixing' }, { name: 'best' }],
+      },
+      init(params, seed) {
+        let random = seed;
+        const next = () => {
+          const [value, after] = drawn(random);
+          random = after;
+          return value;
+        };
+        const dots = Array.from({ length: params.dots }, (_, i) => {
+          const kind = i % 2;
+          const x = kind * (1 - params.overlap) + next() * (1 + params.overlap);
+          return { x, kind };
+        }).sort((one, other) => one.x - other.x);
+        return { dots, at: 0, best: null };
+      },
+      step(state) {
+        const at = state.at + 1 >= state.dots.length ? 1 : state.at + 1;
+        const here = mixing(state.dots, at);
+        const best = state.best === null || here < state.best.mixing ? { at, mixing: here } : state.best;
+        return { ...state, at, best };
+      },
+      measures: (state) => ({ mixing: mixing(state.dots, state.at), best: state.best ? state.best.mixing : mixing(state.dots, 0) }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const left = 30;
+        const wide = view.width - 60;
+        const top = Math.max(...state.dots.map((one) => one.x));
+        const x = (v) => left + (wide * v) / top;
+        const y = view.height / 2;
+        c.strokeStyle = view.look.line;
+        c.beginPath();
+        c.moveTo(left, y);
+        c.lineTo(left + wide, y);
+        c.stroke();
+        state.dots.forEach((one, i) => {
+          c.fillStyle = one.kind ? view.look.inks[1] : view.look.inks[0];
+          c.beginPath();
+          c.arc(x(one.x), y - 10 - (i % 3) * 14, 6, 0, 2 * Math.PI);
+          c.fill();
+        });
+        const border = (at) => (at ? (x(state.dots[at - 1].x) + x(state.dots[at].x)) / 2 : left);
+        if (state.best) {
+          c.strokeStyle = view.look.tints.green;
+          c.setLineDash([4, 4]);
+          c.beginPath();
+          c.moveTo(border(state.best.at), 30);
+          c.lineTo(border(state.best.at), view.height - 40);
+          c.stroke();
+          c.setLineDash([]);
+        }
+        c.strokeStyle = view.look.accent;
+        c.lineWidth = 2;
+        c.beginPath();
+        c.moveTo(border(state.at), 30);
+        c.lineTo(border(state.at), view.height - 40);
+        c.stroke();
+        c.lineWidth = 1;
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        const now = mixing(state.dots, state.at);
+        c.fillText(`${state.at} left, ${state.dots.length - state.at} right: weighed Gini ${now.toFixed(3)}. Dashed: the best so far.`, 12, view.height - 12);
+      },
+      says: (state) => `The border has ${state.at} dots on its left.`,
+    },
+  },
+  { title: 'Trying every border', steps: 40, rate: 3, charts: ['mixing', 'best'] },
+);
+
+function mixing(dots, at) {
+  const gini = (side) => {
+    if (!side.length) return 0;
+    const share = side.filter((one) => one.kind).length / side.length;
+    return 1 - share * share - (1 - share) * (1 - share);
+  };
+  const left = dots.slice(0, at);
+  const right = dots.slice(at);
+  return (left.length * gini(left) + right.length * gini(right)) / dots.length;
+}
+```
+
+Now five, by hand.
 
 Work out each by hand: the Gini of each side, times how many it holds, added, and divided by five. A side of `a b` is 0.5, and of `a a b` it is 4/9.
 
@@ -452,6 +559,116 @@ def rules(tree, asked=()):
 ## Too few to go by
 Depth is one way to stop. Another is to stop where a group is too **small** to trust: a question asked of three rows says more about those three than about the moons.
 
+Play the tree below as it grows, one question a step, on moons of its own. Then raise `least`, and watch it stop sooner.
+
+```sim
+// A tree growing one question at a time: two moons of dots, and each step the most mixed end asks its best question,
+// cutting its box in two along one column. Watch the boxes go to steps, and then to slivers round single dots. Raise the
+// fewest rows an end needs before it may ask, and it stops sooner, with fewer and larger boxes.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'least', kind: 'number', default: 2, range: [2, 40, 1], says: 'The fewest rows an end needs before it may ask a question' },
+          { name: 'noise', kind: 'number', default: 0.2, range: [0, 0.3, 0.01], says: 'How far the dots stray from their moons' },
+        ],
+        measures: [{ name: 'ends' }, { name: 'right' }],
+      },
+      init(params, seed) {
+        let random = seed;
+        const next = () => {
+          const [value, after] = drawn(random);
+          random = after;
+          return value;
+        };
+        const gauss = () => Math.sqrt(-2 * Math.log(1 - next())) * Math.cos(2 * Math.PI * next());
+        const rows = Array.from({ length: 160 }, (_, i) => {
+          const t = next() * Math.PI;
+          const kind = i % 2;
+          const [x, y] = kind ? [Math.cos(t), Math.sin(t)] : [1 - Math.cos(t), 0.4 - Math.sin(t)];
+          return { x: [x + params.noise * gauss(), y + params.noise * gauss()], kind };
+        });
+        const box = [-1.6, 2.6, -1.2, 1.6];
+        return { rows, ends: [{ box, rows }], least: params.least, done: false };
+      },
+      step(state) {
+        if (state.done) return state;
+        const can = state.ends
+          .map((end, at) => ({ end, at, mixed: end.rows.length * gini(end.rows) }))
+          .filter((one) => one.end.rows.length >= state.least && one.mixed > 0)
+          .sort((one, other) => other.mixed - one.mixed);
+        const split = can.map((one) => ({ ...one, question: best(one.end.rows) })).find((one) => one.question);
+        if (!split) return { ...state, done: true };
+        const { end, at, question } = split;
+        const [c, border] = question;
+        const [x0, x1, y0, y1] = end.box;
+        const boxes = c === 0 ? [[x0, border, y0, y1], [border, x1, y0, y1]] : [[x0, x1, y0, border], [x0, x1, border, y1]];
+        const halves = [end.rows.filter((row) => row.x[c] <= border), end.rows.filter((row) => row.x[c] > border)];
+        const ends = [...state.ends.slice(0, at), { box: boxes[0], rows: halves[0] }, { box: boxes[1], rows: halves[1] }, ...state.ends.slice(at + 1)];
+        return { ...state, ends };
+      },
+      measures(state) {
+        const right = state.ends.reduce((sum, end) => sum + end.rows.filter((row) => row.kind === mostly(end.rows)).length, 0);
+        return { ends: state.ends.length, right: right / state.rows.length };
+      },
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const size = Math.min(view.width / 4.2, (view.height - 30) / 2.8);
+        const at = (x, y) => [(view.width - 4.2 * size) / 2 + (x + 1.6) * size, (1.6 - y) * size];
+        for (const end of state.ends) {
+          const [x0, x1, y0, y1] = end.box;
+          const [a, b] = at(x0, y1);
+          const [d, e] = at(x1, y0);
+          c.globalAlpha = 0.18;
+          c.fillStyle = mostly(end.rows) ? view.look.inks[1] : view.look.inks[0];
+          c.fillRect(a, b, d - a, e - b);
+          c.globalAlpha = 1;
+          c.strokeStyle = view.look.line;
+          c.strokeRect(a, b, d - a, e - b);
+        }
+        for (const row of state.rows) {
+          const [x, y] = at(row.x[0], row.x[1]);
+          c.fillStyle = row.kind ? view.look.inks[1] : view.look.inks[0];
+          c.fillRect(x - 2.5, y - 2.5, 5, 5);
+        }
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        c.fillText(`${state.ends.length} ends${state.done ? ': none may ask again' : ''}`, 12, view.height - 10);
+      },
+      says: (state) => `${state.ends.length} ends.`,
+    },
+  },
+  { title: 'Growing a tree', steps: 40, rate: 4, charts: ['ends', 'right'] },
+);
+
+function gini(rows) {
+  const share = rows.filter((row) => row.kind).length / rows.length;
+  return 1 - share * share - (1 - share) * (1 - share);
+}
+
+function mostly(rows) {
+  return rows.filter((row) => row.kind).length * 2 > rows.length ? 1 : 0;
+}
+
+function best(rows) {
+  let found = null;
+  for (const c of [0, 1]) {
+    const values = [...new Set(rows.map((row) => row.x[c]))].sort((a, b) => a - b);
+    for (let i = 0; i + 1 < values.length; i += 1) {
+      const border = (values[i] + values[i + 1]) / 2;
+      const left = rows.filter((row) => row.x[c] <= border);
+      const right = rows.filter((row) => row.x[c] > border);
+      const score = left.length * gini(left) + right.length * gini(right);
+      if (!found || score < found[2]) found = [c, border, score];
+    }
+  }
+  return found && found[2] < rows.length * gini(rows) ? [found[0], found[1]] : null;
+}
+```
+
 `ends(tree)` counts the ends of a tree.
 
 > **Then.** Give `grow` a fourth number, `least`: a group of fewer rows than that is an end, and asks nothing. With `least = 20`, how many ends are left, and how much is still right?
@@ -539,6 +756,70 @@ def ends(tree):
 Ask 800 people how heavy an ox is. Each is off, but the mean of all was once found to be within a pound. Their mistakes cancel out, **if they are different mistakes**.
 
 Trees that all learn from the same rows make the same mistakes. So give each tree rows drawn at random, with some twice and some not at all, and let it look at only some of the columns. Then let them vote. That is a **random forest**.
+
+Play the vote. Green voters were right on the last question, red ones wrong.
+
+```sim
+// A crowd answering yes-or-no questions, one round of ten questions a step. Each voter is right with the same chance, and
+// each makes up its own mind. Watch the two lines: how often one voter alone is right, and how often the majority is. With
+// voters right more often than not, more of them make the crowd surer; below a half, more make it worse.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'voters', kind: 'number', default: 25, range: [1, 101, 1], says: 'How many vote; a tie counts as wrong' },
+          { name: 'chance', kind: 'number', default: 0.6, range: [0.3, 0.9, 0.05], says: 'How often each voter alone is right' },
+        ],
+        measures: [{ name: 'crowd' }, { name: 'alone' }],
+      },
+      init: (params, seed) => ({ random: seed, voters: params.voters, chance: params.chance, asked: 0, crowd: 0, alone: 0, last: [] }),
+      step(state) {
+        let random = state.random;
+        let { crowd, alone } = state;
+        let last = [];
+        for (let q = 0; q < 10; q += 1) {
+          last = [];
+          for (let v = 0; v < state.voters; v += 1) {
+            const [value, after] = drawn(random);
+            random = after;
+            last.push(value < state.chance);
+          }
+          if (last[0]) alone += 1;
+          if (last.filter(Boolean).length * 2 > state.voters) crowd += 1;
+        }
+        return { ...state, random, crowd, alone, last, asked: state.asked + 10 };
+      },
+      measures: (state) => ({ crowd: state.asked ? state.crowd / state.asked : 0, alone: state.asked ? state.alone / state.asked : 0 }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const per = Math.ceil(Math.sqrt(state.voters));
+        const size = Math.min(22, (view.height - 70) / per);
+        state.last.forEach((right, i) => {
+          c.fillStyle = right ? view.look.tints.green : view.look.tints.red;
+          c.beginPath();
+          c.arc(30 + (i % per) * size, 30 + Math.floor(i / per) * size, size / 2 - 2, 0, 2 * Math.PI);
+          c.fill();
+        });
+        const yes = state.last.filter(Boolean).length;
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        const x = 50 + per * size;
+        c.fillText(state.asked ? `Last question: ${yes} of ${state.voters} right, so the majority is ${yes * 2 > state.voters ? 'right' : 'wrong'}.` : 'Play it to ask.', x, 40);
+        if (state.asked) {
+          c.fillText(`After ${state.asked} questions:`, x, 70);
+          c.fillText(`the majority right ${Math.round((100 * state.crowd) / state.asked)} times in a hundred,`, x, 90);
+          c.fillText(`the first voter alone ${Math.round((100 * state.alone) / state.asked)}.`, x, 110);
+        }
+      },
+      says: (state) => `${state.asked} questions asked.`,
+    },
+  },
+  { title: 'A vote of many', steps: 60, rate: 5, charts: ['crowd', 'alone'] },
+);
+```
 
 - The chart: each voter is right 60 times in a hundred. How often is the majority?
 
@@ -682,6 +963,14 @@ In a forest all trees learn at once. In **boosting** they learn in turn, and eac
 
 Begin with the mean. Look at what is left over at each point. Let a tiny tree with one question learn that. Add a tenth of it to the model, and look again.
 
+```diagram
+across
+title: Boosting: each tiny tree learns what is left over, and a share of it is added
+model(The model so far):::3 --> left[What is left over at each point]:::0
+left --> stump[A tiny tree learns it]:::2
+stump -- a tenth of it --> model
+```
+
 After a hundred tiny trees there is a fine curve. On tables of data, this still beats neural networks more often than not.
 
 **In practice.** Boosted trees are a usual choice for tables of data, such as payments, loans or sales, and often win contests on them. What is left is the slope of the loss turned round: this too is gradient descent.
@@ -760,6 +1049,73 @@ def boost(rounds, share=0.3):
 
 ## One wild point
 A sensor glitched twice, and two points stand 6 too high. Squared mistakes make those two points shout: what is left there is large, so stump after stump goes after them.
+
+Play it, and watch the middle of the curve as the stumps are added. Then set `glitch` to 0.
+
+```sim
+// Boosting, one stump at a time: each step a stump of one question learns what is left over, and a share of it is added
+// to the curve. Watch it creep towards the dots, and watch the two glitched dots in the middle: with squared mistakes,
+// what is left there is large, and stump after stump pulls the curve up towards them.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'glitch', kind: 'number', default: 6, range: [0, 8, 0.5], says: 'How far the two glitched dots stand too high' },
+          { name: 'share', kind: 'number', default: 0.3, range: [0.05, 1, 0.05], says: 'How much of each stump is added' },
+        ],
+        measures: [{ name: 'off' }],
+      },
+      init(params) {
+        const xs = Array.from({ length: 100 }, (_, i) => i / 20);
+        const truth = xs.map((x) => Math.sin(x * 2) + x / 3);
+        const ys = truth.map((y, i) => (i === 40 || i === 41 ? y + params.glitch : y));
+        const mean = ys.reduce((a, b) => a + b, 0) / ys.length;
+        return { xs, truth, ys, said: xs.map(() => mean), share: params.share, stumps: 0 };
+      },
+      step(state) {
+        const left = state.ys.map((y, i) => y - state.said[i]);
+        const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
+        let best = null;
+        for (let at = 5; at < 100; at += 5) {
+          const a = mean(left.slice(0, at));
+          const b = mean(left.slice(at));
+          const off = left.reduce((s, v, i) => s + (v - (i < at ? a : b)) ** 2, 0);
+          if (!best || off < best.off) best = { off, at, a, b };
+        }
+        const said = state.said.map((s, i) => s + state.share * (i < best.at ? best.a : best.b));
+        return { ...state, said, stumps: state.stumps + 1 };
+      },
+      measures(state) {
+        const good = state.truth.map((t, i) => (i === 40 || i === 41 ? null : (state.said[i] - t) ** 2)).filter((one) => one !== null);
+        return { off: good.reduce((a, b) => a + b, 0) / good.length };
+      },
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const at = (x, y) => [24 + ((view.width - 48) * x) / 5, view.height - 40 - ((view.height - 70) * (y + 1.5)) / 11.5];
+        c.fillStyle = view.look.dim;
+        state.ys.forEach((y, i) => {
+          const [a, b] = at(state.xs[i], y);
+          c.fillRect(a - 2, b - 2, 4, 4);
+        });
+        c.strokeStyle = view.look.accent;
+        c.lineWidth = 2;
+        c.beginPath();
+        state.said.forEach((y, i) => (i ? c.lineTo(...at(state.xs[i], y)) : c.moveTo(...at(state.xs[i], y))));
+        c.stroke();
+        c.lineWidth = 1;
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        c.fillText(`${state.stumps} stumps added`, 12, view.height - 12);
+      },
+      says: (state) => `${state.stumps} stumps added.`,
+    },
+  },
+  { title: 'Stump after stump', steps: 100, rate: 8, charts: ['off'] },
+);
+```
 
 What is left is the slope of the squared loss. The slope of the **absolute** loss is only its sign: +1, -1, or 0. Boost with that, and a wild point counts as much as any other point that is off.
 
