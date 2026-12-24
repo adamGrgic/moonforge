@@ -9,6 +9,14 @@ How high is a tree? An empty one is 0 high. Any other is **one more than the hig
 
 Do not follow it down in your head. Trust that it is right for the sides, and ask only what this one node has to add.
 
+```diagram
+title: The tree of the lesson, each node with its height: one more than the higher of its two sides, and a missing side is 0
+n8(8: height 3):::0 --> n3(3: height 2):::1
+n8 --> n10(10: height 1):::2
+n3 --> n1(1: height 1):::2
+n3 --> n6(6: height 1):::2
+```
+
 > **Try it.** Write `height(tree)`, and `count(tree)` in the same way: how many nodes there are.
 
 ```python start tree.py
@@ -193,6 +201,62 @@ In which order should the nodes be visited? Three ways go down one side whole be
 
 A fourth goes **level by level**, as you read a page. It needs a queue: take one out, put its children in.
 
+Choose a way, and step it: the nodes light up in the order that way visits them, and the list below grows.
+
+```sim
+// The four ways to walk a tree: before, between, after and level by level. The nodes light in the order each way visits them; between, a search tree comes out sorted.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [{ name: 'way', kind: 'choice', default: 'between', options: ['before', 'between', 'after', 'levels'], says: 'Which walk' }],
+        measures: [{ name: 'seen' }],
+      },
+      init(params) {
+        const orders = { before: [8, 3, 1, 6, 10, 14], between: [1, 3, 6, 8, 10, 14], after: [1, 6, 3, 14, 10, 8], levels: [8, 3, 10, 1, 6, 14] };
+        return { way: params.way, order: orders[params.way], seen: 0 };
+      },
+      step: (state) => (state.seen < state.order.length ? { ...state, seen: state.seen + 1 } : state),
+      measures: (state) => ({ seen: state.seen }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const place = { 1: [0, 2], 3: [1, 1], 6: [2, 2], 8: [3, 0], 10: [4, 1], 14: [5, 2] };
+        const up = { 3: 8, 10: 8, 1: 3, 6: 3, 14: 10 };
+        const at = (value) => [40 + (place[value][0] * (view.width - 80)) / 5, 40 + place[value][1] * ((view.height - 110) / 2)];
+        c.strokeStyle = view.look.dim;
+        for (const [child, parent] of Object.entries(up)) {
+          const [x1, y1] = at(Number(child));
+          const [x2, y2] = at(parent);
+          c.beginPath();
+          c.moveTo(x1, y1);
+          c.lineTo(x2, y2);
+          c.stroke();
+        }
+        const shown = state.order.slice(0, state.seen);
+        c.font = '14px sans-serif';
+        for (const value of [1, 3, 6, 8, 10, 14]) {
+          const [x, y] = at(value);
+          const when = shown.indexOf(value);
+          c.fillStyle = when === state.seen - 1 ? view.look.accent : when >= 0 ? view.look.inks[0] : view.look.faint;
+          c.beginPath();
+          c.arc(x, y, 18, 0, 2 * Math.PI);
+          c.fill();
+          c.fillStyle = view.look.ground;
+          c.fillText(String(value), x - (value > 9 ? 8 : 4), y + 5);
+        }
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        c.fillText(`${state.way}: ${shown.join(', ')}`, 20, view.height - 16);
+      },
+      says: (state) => `${state.way}: ${state.order.slice(0, state.seen).join(', ')}.`,
+    },
+  },
+  { title: 'Four ways to walk', steps: 6, rate: 1 },
+);
+```
+
 > **Try it.** Write `between(tree)` with recursion, and `levels(tree)` with a queue. Both give a list of values.
 
 ```python start walk.py
@@ -363,6 +427,89 @@ In a **search tree** everything to the left of a node is smaller, and everything
 Unlike a sorted list, putting one in is as cheap as finding its place.
 
 There is a catch: put in 1, 2, 3, 4, 5 in that order, and it becomes a chain. The chart compares the height for numbers in order with the height for shuffled ones.
+
+Step it: each value is put in where its way down ends. Shuffled, the tree stays low; in order, every value goes right, and it is a chain.
+
+```sim
+// A search tree built one value at a time: each goes left of larger nodes and right of smaller ones. Shuffled values make a low tree; values in order make a chain.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'size', kind: 'number', default: 15, range: [3, 31, 1], says: 'How many values are put in' },
+          { name: 'order', kind: 'choice', default: 'shuffled', options: ['shuffled', 'in order'], says: 'The order they come in' },
+        ],
+        measures: [{ name: 'height' }],
+      },
+      init(params, seed) {
+        const values = Array.from({ length: params.size }, (_, at) => at + 1);
+        let random = seed;
+        if (params.order === 'shuffled') {
+          for (let at = values.length - 1; at > 0; at -= 1) {
+            const [one, next] = drawn(random);
+            random = next;
+            const other = Math.floor(one * (at + 1));
+            [values[at], values[other]] = [values[other], values[at]];
+          }
+        }
+        return { values, put: 0, depth: {}, up: {}, height: 0 };
+      },
+      step(state) {
+        if (state.put >= state.values.length) return state;
+        const value = state.values[state.put];
+        const inside = state.values.slice(0, state.put);
+        let parent = null;
+        let depth = 0;
+        let lower = -Infinity;
+        let upper = Infinity;
+        for (;;) {
+          const here = inside.find((one) => one > lower && one < upper && (state.up[one] ?? null) === parent);
+          if (here === undefined) break;
+          parent = here;
+          depth += 1;
+          if (value < here) upper = here;
+          else lower = here;
+        }
+        return { ...state, put: state.put + 1, depth: { ...state.depth, [value]: depth }, up: { ...state.up, [value]: parent }, height: Math.max(state.height, depth + 1) };
+      },
+      measures: (state) => ({ height: state.height }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const n = state.values.length;
+        const deep = Math.max(1, state.height - 1);
+        const at = (value) => [20 + ((value - 1) * (view.width - 40)) / Math.max(1, n - 1), 24 + (state.depth[value] * (view.height - 80)) / deep];
+        const inside = state.values.slice(0, state.put);
+        c.strokeStyle = view.look.dim;
+        for (const value of inside) {
+          const parent = state.up[value];
+          if (parent === null || parent === undefined) continue;
+          const [x1, y1] = at(value);
+          const [x2, y2] = at(parent);
+          c.beginPath();
+          c.moveTo(x1, y1);
+          c.lineTo(x2, y2);
+          c.stroke();
+        }
+        for (const value of inside) {
+          const [x, y] = at(value);
+          c.fillStyle = value === state.values[state.put - 1] ? view.look.accent : view.look.inks[0];
+          c.beginPath();
+          c.arc(x, y, 6, 0, 2 * Math.PI);
+          c.fill();
+        }
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        c.fillText(`${state.put} of ${n} put in; the tree is ${state.height} high`, 20, view.height - 16);
+      },
+      says: (state) => `${state.put} put in, ${state.height} high.`,
+    },
+  },
+  { title: 'Building a search tree', steps: 31, rate: 3, charts: ['height'] },
+);
+```
 
 > **Try it.** Write `put(tree, value)`. It gives back the tree with the value in it; one that is there already changes nothing.
 
@@ -568,10 +715,11 @@ def low_tree(values):
 ## A check that is too simple
 Is this a search tree? It is tempting to check that each left child is smaller and each right child larger. That is **wrong**:
 
-```
-    5
-  3   8
-     4        4 is under the 8, but right of the 5
+```diagram
+title: Not a search tree: each child is on the right side of its parent, but the 4 is right of the 5 and smaller than it
+n5(5):::0 -- left --> n3(3):::0
+n5 -- right --> n8(8):::0
+n8 -- left --> n4(4: right of 5, but smaller):::5
 ```
 
 Every node has to lie between limits that come from **all** nodes above it. Going left, the node becomes the upper limit. Going right, it becomes the lower one.
@@ -775,6 +923,70 @@ Every parent is smaller than its children, and nothing more is promised: 6, at t
 
 Both take O(log n).
 
+Step it: each new number goes in at the end, and swaps up past every parent that is larger. The smallest so far always comes to the top.
+
+```sim
+// A heap filling: each number is put in at the end of the list, the next place in the tree, and swaps up while its parent is larger. Watch the smallest rise to the top.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [{ name: 'size', kind: 'number', default: 15, range: [2, 31, 1], says: 'How many numbers are put in' }],
+        measures: [{ name: 'swaps' }],
+      },
+      init: (params, seed) => ({ size: params.size, heap: [], at: -1, swaps: 0, random: seed }),
+      step(state) {
+        const heap = [...state.heap];
+        const up = Math.floor((state.at - 1) / 2);
+        if (state.at > 0 && heap[state.at] < heap[up]) {
+          [heap[state.at], heap[up]] = [heap[up], heap[state.at]];
+          return { ...state, heap, at: up, swaps: state.swaps + 1 };
+        }
+        if (heap.length >= state.size) return { ...state, at: -1 };
+        const [one, random] = drawn(state.random);
+        heap.push(1 + Math.floor(one * 99));
+        return { ...state, heap, at: heap.length - 1, random };
+      },
+      measures: (state) => ({ swaps: state.swaps }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const spot = (i) => {
+          const level = Math.floor(Math.log2(i + 1));
+          const across = i + 1 - 2 ** level;
+          return [((across + 0.5) * view.width) / 2 ** level, 30 + level * ((view.height - 80) / 4)];
+        };
+        c.strokeStyle = view.look.dim;
+        for (let i = 1; i < state.heap.length; i += 1) {
+          const [x1, y1] = spot(i);
+          const [x2, y2] = spot(Math.floor((i - 1) / 2));
+          c.beginPath();
+          c.moveTo(x1, y1);
+          c.lineTo(x2, y2);
+          c.stroke();
+        }
+        c.font = '12px sans-serif';
+        state.heap.forEach((value, i) => {
+          const [x, y] = spot(i);
+          c.fillStyle = i === state.at ? view.look.accent : i === 0 ? view.look.tints.green : view.look.inks[0];
+          c.beginPath();
+          c.arc(x, y, 14, 0, 2 * Math.PI);
+          c.fill();
+          c.fillStyle = view.look.ground;
+          c.fillText(String(value), x - (value > 9 ? 7 : 4), y + 4);
+        });
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        c.fillText(`${state.heap.length} in the heap, ${state.swaps} swaps up; the list is ${state.heap.join(' ')}`, 12, view.height - 14);
+      },
+      says: (state) => `${state.heap.length} in the heap; the top is ${state.heap[0] ?? 'nothing'}.`,
+    },
+  },
+  { title: 'A heap filling', steps: 60, rate: 4 },
+);
+```
+
 > **Try it.** `take` is written. Write `put`.
 
 ```python start heap.py
@@ -972,6 +1184,15 @@ It sounds the wrong way round: a heap of the smallest, for the largest. But the 
 
 For n numbers that is O(n log 10), and room for ten.
 
+```diagram
+title: The best k of a stream, kept in a heap of k with the smallest of them on top
+next[The next number]:::0 --> few{Fewer than k kept?}:::1
+few -- yes --> push[Put it in]:::2
+few -- no --> bigger{Larger than the top?}:::1
+bigger -- yes --> swap[It takes the top's place]:::3
+bigger -- no --> gone(Forgotten):::7
+```
+
 > **Try it.** Write `best(stream, k)`: the k largest, the largest first. Use `heapq.heappush` and `heapq.heapreplace`.
 
 ```python start best.py
@@ -1121,6 +1342,17 @@ A **trie** has a letter on each step down. Words that begin alike share their wa
 How long finding takes goes by the length of the word, and not by how many there are.
 
 Here each node is a dictionary of letters, and the key `''` marks that a word ends.
+
+```diagram
+title: A trie of al, algebra, algorithm, apple and bat: words that begin alike share their way down; a round node is where a word ends, and a run of single letters is drawn as one link
+top[start]:::7 -- a --> a[a]:::0
+a -- l --> al(al):::3
+a -- pple --> apple(apple):::3
+al -- g --> alg[alg]:::0
+alg -- ebra --> algebra(algebra):::3
+alg -- orithm --> algorithm(algorithm):::3
+top -- bat --> bat(bat):::3
+```
 
 > **Try it.** `put` is written. Write `begins(trie, start)`: all words that begin so, in order.
 
