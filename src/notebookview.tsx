@@ -272,7 +272,8 @@ export function Notebook({ app, bench, sliders, light, onOpen, focus }: Notebook
                           ))}
                         </select>
                       )}
-                      {focus && <IconButton label="Run this cell" icon="play" keys="Ctrl+Enter" class="nb-run-cell" onPress={() => runPiece(at)} />}
+                      {/* A cell with a playhead of its own (assembly's steps) runs from it; the others have ▶ beside their name. */}
+                      {focus && piece.kind !== 'assembly' && <IconButton label="Run this cell" icon="play" keys="Ctrl+Enter" class="nb-run-cell" onPress={() => runPiece(at)} />}
                       {pieces.slice(0, at).some((one) => one.kind === piece.kind || (piece.kind === 'shader' && one.kind === 'recipe')) && (
                         <button type="button" class="mg-control mg-button quiet" aria-pressed={goesOn(piece, rest)} onClick={() => turn(at)}>
                           {goesOn(piece, rest) ? 'Goes on from above' : 'Begins anew'}
