@@ -58,6 +58,188 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 }
 ```
 
+## One place, worked by hand
+Before the grid, one place alone. Where every neighbour holds what it holds, `spread` is 0, and only the eating is left.
+
+Here a place has food `u` of 0.5 and `v` of 0.5. Work out on paper what one round makes of them, from the line that makes `next`: how much is eaten, how much food comes back, how much `v` grows and how much of it dies away.
+
+The program does not say what they become. It says only whether your guess is right.
+
+> **Then.** Write the food and then `v` after one round into `GUESS`, to three places after the point.
+
+```wgsl start place.wgsl
+//! here = 0.5 0.5
+//! wrong = 2 * 1
+//! run main 1
+//! show wrong
+
+const FEED = 0.030;
+const KILL = 0.062;
+const GUESS = vec2f(0.0, 0.0);            // the food, then v, after one round
+@group(0) @binding(0) var<storage, read> here: array<f32>;
+@group(0) @binding(1) var<storage, read_write> wrong: array<u32>;
+
+@compute @workgroup_size(1)
+fn main() {
+  let u = here[0];
+  let v = here[1];
+  let eaten = u * v * v;
+  let next = vec2f(u + FEED * (1.0 - u) - eaten, v + eaten - (KILL + FEED) * v);
+  wrong[0] = select(1u, 0u, abs(next.x - GUESS.x) < 0.0005);
+  wrong[1] = select(1u, 0u, abs(next.y - GUESS.y) < 0.0005);
+}
+```
+```expect
+wrong: 0 0
+```
+```done
+An eighth was eaten, and `v` grew by it while a little died. Now think of food 1 and no `v` at all: nothing is eaten and nothing grows. An even skin stays even, which is why the grid begins with a few seeds.
+```
+```wgsl answer
+//! here = 0.5 0.5
+//! wrong = 2 * 1
+//! run main 1
+//! show wrong
+const FEED = 0.030;
+const KILL = 0.062;
+const GUESS = vec2f(0.39, 0.579);
+@group(0) @binding(0) var<storage, read> here: array<f32>;
+@group(0) @binding(1) var<storage, read_write> wrong: array<u32>;
+@compute @workgroup_size(1)
+fn main() {
+  let u = here[0];
+  let v = here[1];
+  let eaten = u * v * v;
+  let next = vec2f(u + FEED * (1.0 - u) - eaten, v + eaten - (KILL + FEED) * v);
+  wrong[0] = select(1u, 0u, abs(next.x - GUESS.x) < 0.0005);
+  wrong[1] = select(1u, 0u, abs(next.y - GUESS.y) < 0.0005);
+}
+```
+
+## Why the food must be quicker
+Here the two spread the other way round from what Turing asked. Play the grid, and watch what is left.
+
+His idea needs the food to be the quicker. Where `v` grows, it eats the food near it. Quick food flows in from far around and feeds it, so the spot holds. But the places a little further off have given their food away, and there no `v` can grow. A spot keeps the ground around it clear.
+
+`spots` says two things at the end: whether some place still has `v` above 0.1, and whether some place has not. A spot needs both.
+
+> **Then.** Find the line that spreads them, and mend it so that the spots live.
+
+```wgsl start quicker.wgsl
+//! a = 8192 * 1
+//! b = 8192 * 0
+//! start = 4096 random
+//! v = 4096 * 0
+//! spots = 2 * 0
+//! run begin 8 8
+//! run main 8 8 times 1500
+//! run look 8 8
+//! grid v 64 every 150
+//! show spots
+
+const FEED = 0.030;
+const KILL = 0.062;
+@group(0) @binding(0) var<storage, read_write> a: array<vec2f>;
+@group(0) @binding(1) var<storage, read_write> b: array<vec2f>;
+@group(0) @binding(2) var<storage, read> start: array<f32>;
+@group(0) @binding(3) var<storage, read_write> v: array<f32>;
+@group(0) @binding(4) var<storage, read_write> spots: array<atomic<u32>, 2>;
+@group(0) @binding(5) var<uniform> round: u32;
+
+@compute @workgroup_size(8, 8)
+fn begin(@builtin(global_invocation_id) id: vec3u) {
+  let i = id.y * 64 + id.x;
+  let here = vec2f(1.0, select(0.0, 1.0, start[(id.y / 4) * 64 + id.x / 4] > 0.95));
+  a[i] = here;
+  b[i] = here;
+}
+
+fn had(x: u32, y: u32) -> vec2f {
+  let i = (y % 64) * 64 + x % 64;
+  if (round % 2 == 0) { return a[i]; }
+  return b[i];
+}
+
+@compute @workgroup_size(8, 8)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+  let x = id.x + 64;
+  let y = id.y + 64;
+  let here = had(x, y);
+  let beside = had(x - 1, y) + had(x + 1, y) + had(x, y - 1) + had(x, y + 1);
+  let corners = had(x - 1, y - 1) + had(x + 1, y - 1) + had(x - 1, y + 1) + had(x + 1, y + 1);
+  let spread = beside * 0.2 + corners * 0.05 - here;
+  let eaten = here.x * here.y * here.y;
+  let next = here + vec2f(0.5, 1.0) * spread
+           + vec2f(FEED * (1.0 - here.x) - eaten, eaten - (KILL + FEED) * here.y);
+  let i = id.y * 64 + id.x;
+  if (round % 2 == 0) { b[i] = next; } else { a[i] = next; }
+  v[i] = next.y;
+}
+
+@compute @workgroup_size(8, 8)
+fn look(@builtin(global_invocation_id) id: vec3u) {
+  let lives = v[id.y * 64 + id.x] > 0.1;
+  atomicStore(&spots[select(1u, 0u, lives)], 1u);
+}
+```
+```expect
+spots: 1 1
+```
+```done
+Grow near, starve far. With the two alike, or the wrong way round, every spot fades. Only the quicker food lets them stand.
+```
+```wgsl answer
+//! a = 8192 * 1
+//! b = 8192 * 0
+//! start = 4096 random
+//! v = 4096 * 0
+//! spots = 2 * 0
+//! run begin 8 8
+//! run main 8 8 times 1500
+//! run look 8 8
+//! show spots
+const FEED = 0.030;
+const KILL = 0.062;
+@group(0) @binding(0) var<storage, read_write> a: array<vec2f>;
+@group(0) @binding(1) var<storage, read_write> b: array<vec2f>;
+@group(0) @binding(2) var<storage, read> start: array<f32>;
+@group(0) @binding(3) var<storage, read_write> v: array<f32>;
+@group(0) @binding(4) var<storage, read_write> spots: array<atomic<u32>, 2>;
+@group(0) @binding(5) var<uniform> round: u32;
+@compute @workgroup_size(8, 8)
+fn begin(@builtin(global_invocation_id) id: vec3u) {
+  let i = id.y * 64 + id.x;
+  let here = vec2f(1.0, select(0.0, 1.0, start[(id.y / 4) * 64 + id.x / 4] > 0.95));
+  a[i] = here;
+  b[i] = here;
+}
+fn had(x: u32, y: u32) -> vec2f {
+  let i = (y % 64) * 64 + x % 64;
+  if (round % 2 == 0) { return a[i]; }
+  return b[i];
+}
+@compute @workgroup_size(8, 8)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+  let x = id.x + 64;
+  let y = id.y + 64;
+  let here = had(x, y);
+  let beside = had(x - 1, y) + had(x + 1, y) + had(x, y - 1) + had(x, y + 1);
+  let corners = had(x - 1, y - 1) + had(x + 1, y - 1) + had(x - 1, y + 1) + had(x + 1, y + 1);
+  let spread = beside * 0.2 + corners * 0.05 - here;
+  let eaten = here.x * here.y * here.y;
+  let next = here + vec2f(1.0, 0.5) * spread
+           + vec2f(FEED * (1.0 - here.x) - eaten, eaten - (KILL + FEED) * here.y);
+  let i = id.y * 64 + id.x;
+  if (round % 2 == 0) { b[i] = next; } else { a[i] = next; }
+  v[i] = next.y;
+}
+@compute @workgroup_size(8, 8)
+fn look(@builtin(global_invocation_id) id: vec3u) {
+  let lives = v[id.y * 64 + id.x] > 0.1;
+  atomicStore(&spots[select(1u, 0u, lives)], 1u);
+}
+```
+
 # A layer of a network
 From the neural networks course: a layer is a table times the inputs, plus a bias, and then a bend. Here it is on the card, for **a whole batch at once**: 4 examples of 3 inputs each, and 2 neurons.
 
@@ -114,6 +296,198 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   var sum = bias[neuron];
   for (var k = 0u; k < 3; k++) { sum += x[example * 3 + k] * w[neuron * 3 + k]; }
   out[example * 2 + neuron] = max(0.0, sum);
+}
+```
+
+## A second layer after it
+A network has more than one layer. What the first one says, `hidden`, is what the next one reads. Here the next has one neuron, with weights `w2` and a bias `bias2`, and no bend: it says a plain number for each example.
+
+There are two `run` lines, `main` and then `second`. The card finishes every thread of one run before the next run begins. So no barrier is needed between the layers: between two runs, the whole card waits.
+
+> **Then.** Write the body of `second`, with one thread for each example.
+
+```wgsl start deep.wgsl
+//! x = 1 2 3, 0 1 0, 2 0 1, 1 1 1
+//! w = 1 0 -1, 2 1 0
+//! bias = 1 -2
+//! hidden = 8 * 0
+//! w2 = 1 -1
+//! bias2 = 0.5
+//! y = 4 * 0
+//! run main 1
+//! run second 1
+//! show y
+
+@group(0) @binding(0) var<storage, read> x: array<f32>;
+@group(0) @binding(1) var<storage, read> w: array<f32>;
+@group(0) @binding(2) var<storage, read> bias: array<f32>;
+@group(0) @binding(3) var<storage, read_write> hidden: array<f32>;
+@group(0) @binding(4) var<storage, read> w2: array<f32>;
+@group(0) @binding(5) var<storage, read> bias2: array<f32>;
+@group(0) @binding(6) var<storage, read_write> y: array<f32>;
+
+@compute @workgroup_size(2, 4)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+  let neuron = id.x;
+  let example = id.y;
+  var sum = bias[neuron];
+  for (var k = 0u; k < 3; k++) { sum += x[example * 3 + k] * w[neuron * 3 + k]; }
+  hidden[example * 2 + neuron] = max(0.0, sum);
+}
+
+@compute @workgroup_size(4)
+fn second(@builtin(global_invocation_id) id: vec3u) {
+  let example = id.x;
+  y[example] = 0.0;
+}
+```
+```expect
+y: -1.5 1.5 0.5 0.5
+```
+```done
+Layer after layer is run after run. A model a hundred layers deep is a hundred of these, one after the other, with the card waiting in between.
+```
+```wgsl answer
+//! x = 1 2 3, 0 1 0, 2 0 1, 1 1 1
+//! w = 1 0 -1, 2 1 0
+//! bias = 1 -2
+//! hidden = 8 * 0
+//! w2 = 1 -1
+//! bias2 = 0.5
+//! y = 4 * 0
+//! run main 1
+//! run second 1
+//! show y
+@group(0) @binding(0) var<storage, read> x: array<f32>;
+@group(0) @binding(1) var<storage, read> w: array<f32>;
+@group(0) @binding(2) var<storage, read> bias: array<f32>;
+@group(0) @binding(3) var<storage, read_write> hidden: array<f32>;
+@group(0) @binding(4) var<storage, read> w2: array<f32>;
+@group(0) @binding(5) var<storage, read> bias2: array<f32>;
+@group(0) @binding(6) var<storage, read_write> y: array<f32>;
+@compute @workgroup_size(2, 4)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+  let neuron = id.x;
+  let example = id.y;
+  var sum = bias[neuron];
+  for (var k = 0u; k < 3; k++) { sum += x[example * 3 + k] * w[neuron * 3 + k]; }
+  hidden[example * 2 + neuron] = max(0.0, sum);
+}
+@compute @workgroup_size(4)
+fn second(@builtin(global_invocation_id) id: vec3u) {
+  let example = id.x;
+  var sum = bias2[0];
+  for (var j = 0u; j < 2; j++) { sum += hidden[example * 2 + j] * w2[j]; }
+  y[example] = sum;
+}
+```
+
+## Which runs first
+The same two layers, with their `run` lines turned round: `second` runs first, and `main` after it. Nothing else has changed.
+
+What will `y` hold at the end? Think of what is in `hidden` as `second` begins, and of what `main` does after it.
+
+This time the program does not show `y`. It says only whether your guess is right.
+
+> **Then.** Decide the four numbers, write them in `GUESS`, and only then run it.
+
+```wgsl start order.wgsl
+//! x = 1 2 3, 0 1 0, 2 0 1, 1 1 1
+//! w = 1 0 -1, 2 1 0
+//! bias = 1 -2
+//! hidden = 8 * 0
+//! w2 = 1 -1
+//! bias2 = 0.5
+//! y = 4 * 0
+//! right = 1 * 0
+//! run second 1
+//! run main 1
+//! run judge 1
+//! show right
+
+@group(0) @binding(0) var<storage, read> x: array<f32>;
+@group(0) @binding(1) var<storage, read> w: array<f32>;
+@group(0) @binding(2) var<storage, read> bias: array<f32>;
+@group(0) @binding(3) var<storage, read_write> hidden: array<f32>;
+@group(0) @binding(4) var<storage, read> w2: array<f32>;
+@group(0) @binding(5) var<storage, read> bias2: array<f32>;
+@group(0) @binding(6) var<storage, read_write> y: array<f32>;
+@group(0) @binding(7) var<storage, read_write> right: array<u32>;
+
+@compute @workgroup_size(2, 4)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+  let neuron = id.x;
+  let example = id.y;
+  var sum = bias[neuron];
+  for (var k = 0u; k < 3; k++) { sum += x[example * 3 + k] * w[neuron * 3 + k]; }
+  hidden[example * 2 + neuron] = max(0.0, sum);
+}
+
+@compute @workgroup_size(4)
+fn second(@builtin(global_invocation_id) id: vec3u) {
+  let example = id.x;
+  var sum = bias2[0];
+  for (var j = 0u; j < 2; j++) { sum += hidden[example * 2 + j] * w2[j]; }
+  y[example] = sum;
+}
+
+const GUESS = array<f32, 4>(0.0, 0.0, 0.0, 0.0);      // what y will hold, decided first
+
+@compute @workgroup_size(1)
+fn judge() {
+  var same = 1u;
+  for (var e = 0u; e < 4; e++) { if (abs(y[e] - GUESS[e]) > 0.001) { same = 0u; } }
+  right[0] = same;
+}
+```
+```expect
+right: 1
+```
+```done
+Each `y` is 0.5, the bias alone: `second` read a `hidden` that was still all 0, and what `main` worked out came too late. Runs go in the order they are written, and each sees what those before it left.
+```
+```wgsl answer
+//! x = 1 2 3, 0 1 0, 2 0 1, 1 1 1
+//! w = 1 0 -1, 2 1 0
+//! bias = 1 -2
+//! hidden = 8 * 0
+//! w2 = 1 -1
+//! bias2 = 0.5
+//! y = 4 * 0
+//! right = 1 * 0
+//! run second 1
+//! run main 1
+//! run judge 1
+//! show right
+@group(0) @binding(0) var<storage, read> x: array<f32>;
+@group(0) @binding(1) var<storage, read> w: array<f32>;
+@group(0) @binding(2) var<storage, read> bias: array<f32>;
+@group(0) @binding(3) var<storage, read_write> hidden: array<f32>;
+@group(0) @binding(4) var<storage, read> w2: array<f32>;
+@group(0) @binding(5) var<storage, read> bias2: array<f32>;
+@group(0) @binding(6) var<storage, read_write> y: array<f32>;
+@group(0) @binding(7) var<storage, read_write> right: array<u32>;
+@compute @workgroup_size(2, 4)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+  let neuron = id.x;
+  let example = id.y;
+  var sum = bias[neuron];
+  for (var k = 0u; k < 3; k++) { sum += x[example * 3 + k] * w[neuron * 3 + k]; }
+  hidden[example * 2 + neuron] = max(0.0, sum);
+}
+@compute @workgroup_size(4)
+fn second(@builtin(global_invocation_id) id: vec3u) {
+  let example = id.x;
+  var sum = bias2[0];
+  for (var j = 0u; j < 2; j++) { sum += hidden[example * 2 + j] * w2[j]; }
+  y[example] = sum;
+}
+const GUESS = array<f32, 4>(0.5, 0.5, 0.5, 0.5);
+@compute @workgroup_size(1)
+fn judge() {
+  var same = 1u;
+  for (var e = 0u; e < 4; e++) { if (abs(y[e] - GUESS[e]) > 0.001) { same = 0u; } }
+  right[0] = same;
 }
 ```
 
@@ -183,12 +557,166 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 }
 ```
 
+## Fits too large for a number
+Here two words ask with great force: one with fits of 140, and one far below 0. A real question has many numbers, and its fits grow as large. `exp(140)` is more than an f32 can hold. It becomes infinity, and infinity divided by infinity is no number at all, `NaN`. Run it, and see which row breaks.
+
+The neural networks course took the largest score away from all of them first, which changes no share. On the card, the largest of a row is a sum over the group too: put the fits on a table, wait, and let each thread look along it.
+
+> **Then.** Mend it with the second table, `fits`, and a barrier, so that every row adds up to 100 again.
+
+```wgsl start steady.wgsl
+//! q = 1 0, -60 -60, 1 1, 0 140, 0 2, 1 1
+//! k = 1 0, 0 1, 1 0, 0 1, 1 1, 0 0
+//! shares = 36 * 0
+//! run main 1 6
+//! grid shares 6
+//! show shares
+
+@group(0) @binding(0) var<storage, read> q: array<vec2f>;
+@group(0) @binding(1) var<storage, read> k: array<vec2f>;
+@group(0) @binding(2) var<storage, read_write> shares: array<f32>;
+var<workgroup> fits: array<f32, 6>;
+var<workgroup> table: array<f32, 6>;
+
+@compute @workgroup_size(6)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+  let row = id.y;
+  let column = id.x;
+  let fit = dot(q[row], k[column]);
+  table[column] = select(exp(fit), 0.0, column > row);
+  workgroupBarrier();
+  var sum = 0.0;
+  for (var i = 0u; i < 6; i++) { sum += table[i]; }
+  shares[row * 6 + column] = round(table[column] / sum * 100.0);      // in hundredths
+}
+```
+```expect
+shares: 100 0 0 0 0 0 50 50 0 0 0 0 33 33 33 0 0 0 0 50 0 50 0 0 4 31 4 31 31 0 14 14 14 14 38 5
+```
+```done
+Every row is whole again, the strong ones and the weak. A shift by any one number would have saved one row and lost the other: only each row's own largest fits them all.
+```
+```wgsl answer
+//! q = 1 0, -60 -60, 1 1, 0 140, 0 2, 1 1
+//! k = 1 0, 0 1, 1 0, 0 1, 1 1, 0 0
+//! shares = 36 * 0
+//! run main 1 6
+//! grid shares 6
+//! show shares
+@group(0) @binding(0) var<storage, read> q: array<vec2f>;
+@group(0) @binding(1) var<storage, read> k: array<vec2f>;
+@group(0) @binding(2) var<storage, read_write> shares: array<f32>;
+var<workgroup> fits: array<f32, 6>;
+var<workgroup> table: array<f32, 6>;
+@compute @workgroup_size(6)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+  let row = id.y;
+  let column = id.x;
+  fits[column] = select(dot(q[row], k[column]), -1e30, column > row);
+  workgroupBarrier();
+  var top = fits[0];
+  for (var i = 1u; i < 6; i++) { top = max(top, fits[i]); }
+  table[column] = exp(fits[column] - top);
+  workgroupBarrier();
+  var sum = 0.0;
+  for (var i = 0u; i < 6; i++) { sum += table[i]; }
+  shares[row * 6 + column] = round(table[column] / sum * 100.0);
+}
+```
+
+## What each word hears
+Shares are only half of attention. Each word also hands over a **value**, here one number, and the one who asked gets the mix: every value times its share, added up.
+
+That is a sum over the row once more, so it is the table's work again. Each thread puts its own part down, all wait, and one of them adds up the row.
+
+- The questions are gentle again, and the largest is still taken away.
+- `v` holds the six values. `mix` gets one number for each row.
+
+> **Then.** Write the mix of each row into `mix`, in hundredths.
+
+```wgsl start mix.wgsl
+//! q = 1 0, 0 1, 1 1, 2 0, 0 2, 1 1
+//! k = 1 0, 0 1, 1 0, 0 1, 1 1, 0 0
+//! v = 0 10 20 30 40 50
+//! mix = 6 * 0
+//! run main 1 6
+//! bars mix
+//! show mix
+
+@group(0) @binding(0) var<storage, read> q: array<vec2f>;
+@group(0) @binding(1) var<storage, read> k: array<vec2f>;
+@group(0) @binding(2) var<storage, read> v: array<f32>;
+@group(0) @binding(3) var<storage, read_write> mix: array<f32>;
+var<workgroup> fits: array<f32, 6>;
+var<workgroup> table: array<f32, 6>;
+var<workgroup> parts: array<f32, 6>;
+
+fn hundredths(x: f32) -> f32 { return round(x * 100.0) / 100.0; }
+
+@compute @workgroup_size(6)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+  let row = id.y;
+  let column = id.x;
+  fits[column] = select(dot(q[row], k[column]), -1e30, column > row);
+  workgroupBarrier();
+  var top = fits[0];
+  for (var i = 1u; i < 6; i++) { top = max(top, fits[i]); }
+  table[column] = exp(fits[column] - top);
+  workgroupBarrier();
+  var sum = 0.0;
+  for (var i = 0u; i < 6; i++) { sum += table[i]; }
+  let share = table[column] / sum;
+}
+```
+```expect
+mix: 0 7.31 10 11.19 25.29 26.41
+```
+```done
+That is attention whole: fits, shares, and the mix of values. A real head does it with values of 64 numbers and rows of thousands, and the table is the same idea.
+```
+```wgsl answer
+//! q = 1 0, 0 1, 1 1, 2 0, 0 2, 1 1
+//! k = 1 0, 0 1, 1 0, 0 1, 1 1, 0 0
+//! v = 0 10 20 30 40 50
+//! mix = 6 * 0
+//! run main 1 6
+//! bars mix
+//! show mix
+@group(0) @binding(0) var<storage, read> q: array<vec2f>;
+@group(0) @binding(1) var<storage, read> k: array<vec2f>;
+@group(0) @binding(2) var<storage, read> v: array<f32>;
+@group(0) @binding(3) var<storage, read_write> mix: array<f32>;
+var<workgroup> fits: array<f32, 6>;
+var<workgroup> table: array<f32, 6>;
+var<workgroup> parts: array<f32, 6>;
+fn hundredths(x: f32) -> f32 { return round(x * 100.0) / 100.0; }
+@compute @workgroup_size(6)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+  let row = id.y;
+  let column = id.x;
+  fits[column] = select(dot(q[row], k[column]), -1e30, column > row);
+  workgroupBarrier();
+  var top = fits[0];
+  for (var i = 1u; i < 6; i++) { top = max(top, fits[i]); }
+  table[column] = exp(fits[column] - top);
+  workgroupBarrier();
+  var sum = 0.0;
+  for (var i = 0u; i < 6; i++) { sum += table[i]; }
+  let share = table[column] / sum;
+  parts[column] = share * v[column];
+  workgroupBarrier();
+  if (column == 0) {
+    var total = 0.0;
+    for (var i = 0u; i < 6; i++) { total += parts[i]; }
+    mix[row] = hundredths(total);
+  }
+}
+```
+
 # It learns, right here
 Last of all, let your card learn by itself. 64 examples, one for each thread, of the line `y = 3x + 2`. The model `w` begins at 0 and 0.
 
 Each round: every thread works out its error and its share of the slopes. The group adds them up as a cup tournament, with a barrier in each round. Then one thread takes the step. 400 times, and nothing leaves the card in between.
-
-**Where to go from here:** in *CUDA* you write the same for the cards that train the large models. In *LLVM* you see how such a program becomes instructions. In *Parallel algorithms* are the tricks behind the fast ones.
 
 > **Try it.** Write the two slopes: `2 · error · x` and `2 · error`.
 
@@ -256,6 +784,183 @@ fn main(@builtin(local_invocation_index) i: u32) {
     w[1] -= 0.5 * table[0].y / 64.0;
     found[0] = round(w[0] * 100.0) / 100.0;
     found[1] = round(w[1] * 100.0) / 100.0;
+  }
+}
+```
+
+## More examples than threads
+A real batch is larger than a group. Here are 256 examples, and still 64 threads. So each thread looks after four of them: it adds up their slopes first, and only then puts its sum on the table.
+
+Thread `i` takes examples `i`, `i + 64`, `i + 128` and `i + 192`. At each step, neighbours read neighbours, as in part 7.
+
+The truth has some noise in it now, as real data has. The best line is a little off 3 and 2, and it takes all 256 examples to find it.
+
+> **Then.** Add up a thread's four examples, and take the mean over all 256 in the step.
+
+```wgsl start more.wgsl
+//! x = 256 random
+//! w = 2 * 0
+//! found = 2 * 0
+//! run main 1 times 400
+//! bars w every 10
+//! show found
+
+@group(0) @binding(0) var<storage, read> x: array<f32>;
+@group(0) @binding(1) var<storage, read_write> w: array<f32>;
+@group(0) @binding(2) var<storage, read_write> found: array<f32>;
+var<workgroup> table: array<vec2f, 64>;
+
+// The truth, with another example's x as its noise. The model never sees it.
+fn truth(e: u32) -> f32 { return 3.0 * x[e] + 2.0 + 0.5 * (x[(e + 128) % 256] - 0.5); }
+
+// The two slopes of one example.
+fn slopes(e: u32) -> vec2f {
+  let error = w[0] * x[e] + w[1] - truth(e);
+  return vec2f(2.0 * error * x[e], 2.0 * error);
+}
+
+@compute @workgroup_size(64)
+fn main(@builtin(local_invocation_index) i: u32) {
+  table[i] = slopes(i);
+  workgroupBarrier();
+  for (var half = 32u; half > 0; half /= 2) {
+    if (i < half) { table[i] += table[i + half]; }
+    workgroupBarrier();
+  }
+  if (i == 0) {
+    w[0] -= 0.5 * table[0].x / 64.0;
+    w[1] -= 0.5 * table[0].y / 64.0;
+    found[0] = round(w[0] * 100.0) / 100.0;
+    found[1] = round(w[1] * 100.0) / 100.0;
+  }
+}
+```
+```expect
+found: 3.07 1.96
+```
+```done
+Four examples a thread, and the tournament as before. A thread that does more than one piece of the work is how a card takes on a batch of millions with a few thousand threads.
+```
+```wgsl answer
+//! x = 256 random
+//! w = 2 * 0
+//! found = 2 * 0
+//! run main 1 times 400
+//! bars w every 10
+//! show found
+@group(0) @binding(0) var<storage, read> x: array<f32>;
+@group(0) @binding(1) var<storage, read_write> w: array<f32>;
+@group(0) @binding(2) var<storage, read_write> found: array<f32>;
+var<workgroup> table: array<vec2f, 64>;
+fn truth(e: u32) -> f32 { return 3.0 * x[e] + 2.0 + 0.5 * (x[(e + 128) % 256] - 0.5); }
+fn slopes(e: u32) -> vec2f {
+  let error = w[0] * x[e] + w[1] - truth(e);
+  return vec2f(2.0 * error * x[e], 2.0 * error);
+}
+@compute @workgroup_size(64)
+fn main(@builtin(local_invocation_index) i: u32) {
+  var mine = vec2f(0.0, 0.0);
+  for (var j = 0u; j < 4; j++) { mine += slopes(i + 64 * j); }
+  table[i] = mine;
+  workgroupBarrier();
+  for (var half = 32u; half > 0; half /= 2) {
+    if (i < half) { table[i] += table[i + half]; }
+    workgroupBarrier();
+  }
+  if (i == 0) {
+    w[0] -= 0.5 * table[0].x / 256.0;
+    w[1] -= 0.5 * table[0].y / 256.0;
+    found[0] = round(w[0] * 100.0) / 100.0;
+    found[1] = round(w[1] * 100.0) / 100.0;
+  }
+}
+```
+
+## Learn it in 70 rounds
+400 rounds is many. Can it learn in 70? One number decides it: the rate, how far each step goes along the slopes. Here it is `RATE`.
+
+Too small, and it crawls. Too large, and each step jumps past the bottom, lands higher up the other side, and jumps back further still: it grows without end. Try 0.5 and 1.0 first, and see what `found` says of each.
+
+`taken` counts the rounds, so that 70 stays 70.
+
+**Where to go from here:** the next part, *Parallel patterns*, takes the tricks behind the fast programs one by one. In *CUDA* you write the same for the cards that train the large models. In *LLVM* you see how such a program becomes instructions.
+
+> **Then.** Find a rate with which it learns 3 and 2 in 70 rounds.
+
+```wgsl start quick.wgsl
+//! x = 64 random
+//! w = 2 * 0
+//! found = 2 * 0
+//! taken = 1 * 0
+//! run main 1 times 70
+//! bars w every 5
+//! show found
+//! show taken
+
+const RATE = 0.5;
+@group(0) @binding(0) var<storage, read> x: array<f32>;
+@group(0) @binding(1) var<storage, read_write> w: array<f32>;
+@group(0) @binding(2) var<storage, read_write> found: array<f32>;
+@group(0) @binding(3) var<storage, read_write> taken: array<u32>;
+var<workgroup> table: array<vec2f, 64>;
+
+@compute @workgroup_size(64)
+fn main(@builtin(local_invocation_index) i: u32) {
+  let y = 3.0 * x[i] + 2.0;
+  let error = w[0] * x[i] + w[1] - y;
+  table[i] = vec2f(2.0 * error * x[i], 2.0 * error);
+  workgroupBarrier();
+  for (var half = 32u; half > 0; half /= 2) {
+    if (i < half) { table[i] += table[i + half]; }
+    workgroupBarrier();
+  }
+  if (i == 0) {
+    w[0] -= RATE * table[0].x / 64.0;
+    w[1] -= RATE * table[0].y / 64.0;
+    found[0] = round(w[0] * 100.0) / 100.0;
+    found[1] = round(w[1] * 100.0) / 100.0;
+    taken[0] += 1;
+  }
+}
+```
+```expect
+found: 3 2
+taken: 70
+```
+```done
+The best rate sits just below the one where it starts to grow. A card can try many rates side by side, one group each, and that is how such numbers are often chosen.
+```
+```wgsl answer
+//! x = 64 random
+//! w = 2 * 0
+//! found = 2 * 0
+//! taken = 1 * 0
+//! run main 1 times 70
+//! bars w every 5
+//! show found
+//! show taken
+const RATE = 0.7;
+@group(0) @binding(0) var<storage, read> x: array<f32>;
+@group(0) @binding(1) var<storage, read_write> w: array<f32>;
+@group(0) @binding(2) var<storage, read_write> found: array<f32>;
+@group(0) @binding(3) var<storage, read_write> taken: array<u32>;
+var<workgroup> table: array<vec2f, 64>;
+@compute @workgroup_size(64)
+fn main(@builtin(local_invocation_index) i: u32) {
+  let y = 3.0 * x[i] + 2.0;
+  let error = w[0] * x[i] + w[1] - y;
+  table[i] = vec2f(2.0 * error * x[i], 2.0 * error);
+  workgroupBarrier();
+  for (var half = 32u; half > 0; half /= 2) {
+    if (i < half) { table[i] += table[i + half]; }
+    workgroupBarrier();
+  }
+  if (i == 0) {
+    w[0] -= RATE * table[0].x / 64.0;
+    w[1] -= RATE * table[0].y / 64.0;
+    found[0] = round(w[0] * 100.0) / 100.0;
+    found[1] = round(w[1] * 100.0) / 100.0;
+    taken[0] += 1;
   }
 }
 ```
