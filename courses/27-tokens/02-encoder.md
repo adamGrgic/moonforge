@@ -10,6 +10,16 @@ A joined piece counts like any other. Once `th` is piece 257, the pair `257,101`
 
 Each round is the same: count the pairs, take the commonest, join it into the next free number, and write the join down. Of equally common pairs, the one that came first is taken.
 
+```diagram
+title: Training: round after round on the row, each join written down in its order
+row[The row: its bytes at first]:::0 --> count(Count the pairs):::1
+count --> any{Is a pair left?}:::2
+any -- yes --> join(Join the commonest into the next free number):::3
+join --> keep(Write the join down):::4
+keep -- the new row --> count
+any -- no, or enough joins --> done[The list of joins: the tokenizer]:::5
+```
+
 The list of joins, in order, is all that is kept: it is the tokenizer. Making it is **training**, on a training text. This way of training is **byte pair encoding**.
 
 Will any piece hold a full stop? Decide, then run.
@@ -269,6 +279,24 @@ function enoughJoins(text, most) {
 Training is done once. After it the tokenizer is only its list of joins, and with the list any text can be cut into pieces, also one it never saw.
 
 To **encode** a text, take its bytes and do every join of the list on them, in the order the joins were learned. The order matters: piece 258 is made from piece 257, so 257 has to be there first.
+
+```diagram
+title: The seven joins of the last lesson as a tree: each piece is the two under it, and a piece may be made of pieces
+t1[t]:::0 --> p257(257: th):::1
+h[h]:::0 --> p257
+p257 --> p258(258: the):::2
+e[e]:::0 --> p258
+a[a]:::0 --> p256(256: at):::1
+t2[t]:::0 --> p256
+c[c]:::0 --> p259(259: cat):::2
+p256 --> p259
+p256 --> p260(260: at.):::2
+stop[full stop]:::0 --> p260
+s[s]:::0 --> p261(261: sat):::2
+p256 --> p261
+o[o]:::0 --> p262(262: on):::1
+n[n]:::0 --> p262
+```
 
 A word that was joined often in training takes few pieces. A word that never came stays in small ones, down to single bytes. No text is ever refused, because every text has bytes.
 
@@ -667,6 +695,80 @@ A model's pieces come one at a time, and a program shows each as it comes. Here 
 
 Instead keep the bytes that do not yet make a whole letter, and show them once the rest has come. Each piece then shows what it finished, which may be nothing.
 
+```sim
+// Pieces arriving one at a time, and what can be shown: bytes that do not yet make a whole letter are held back.
+// Watch the accent and the face: their first bytes wait, held, until the last of them comes, and then the letter shows whole.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [{ name: 'hold back', kind: 'flag', default: true, says: 'Hold back the bytes of a letter that is not yet whole' }],
+        measures: [{ name: 'pieces come' }, { name: 'bytes held' }],
+      },
+      init: (params) => ({
+        hold: params['hold back'],
+        pieces: [[116, 104, 101], [32], [99], [97], [102], [195], [169], [32], [240], [159], [153], [130], [33]],
+        come: 0,
+        held: [],
+        shown: '',
+      }),
+      step(state) {
+        if (state.come >= state.pieces.length) return state;
+        const length = (first) => (first < 128 ? 1 : first < 192 ? 0 : first < 224 ? 2 : first < 240 ? 3 : 4);
+        const whole = (bytes) => {
+          const n = length(bytes[0]);
+          if (n === 1) return String.fromCharCode(bytes[0]);
+          let code = bytes[0] & (0xff >> (n + 1));
+          for (let at = 1; at < n; at += 1) code = code * 64 + (bytes[at] & 63);
+          return String.fromCodePoint(code);
+        };
+        let held = [...state.held, ...state.pieces[state.come]];
+        let shown = state.shown;
+        if (!state.hold) {
+          shown += held.map((one) => (one < 128 ? String.fromCharCode(one) : '\uFFFD')).join('');
+          held = [];
+        } else {
+          while (held.length && held.length >= length(held[0])) {
+            const n = Math.max(1, length(held[0]));
+            shown += whole(held.slice(0, n));
+            held = held.slice(n);
+          }
+        }
+        return { ...state, come: state.come + 1, held, shown };
+      },
+      measures: (state) => ({ 'pieces come': state.come, 'bytes held': state.held.length }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const size = Math.min(44, (view.width - 40) / state.pieces.length);
+        c.font = '13px sans-serif';
+        c.fillStyle = view.look.dim;
+        c.fillText('the pieces, as they come', 20, 26);
+        state.pieces.forEach((piece, at) => {
+          c.fillStyle = at < state.come ? view.look.inks[0] : view.look.faint;
+          c.globalAlpha = at < state.come ? 0.7 : 0.25;
+          c.fillRect(20 + at * size + 1, 36, size - 2, 34);
+          c.globalAlpha = 1;
+          c.fillStyle = view.look.ink;
+          c.fillText(piece.join(' ').slice(0, 7), 20 + at * size + 3, 58);
+        });
+        c.fillStyle = view.look.dim;
+        c.fillText(`held back: ${state.held.length ? state.held.join(' ') : 'nothing'}`, 20, 110);
+        c.font = '30px sans-serif';
+        c.fillStyle = view.look.ink;
+        c.fillText(state.shown || ' ', 20, 170);
+        c.font = '13px sans-serif';
+        c.fillStyle = view.look.dim;
+        c.fillText('what is shown', 20, 200);
+      },
+      says: (state) => `${state.come} pieces have come, and "${state.shown}" is shown.`,
+    },
+  },
+  { title: 'As it is written', steps: 13, rate: 1, charts: ['bytes held'] },
+);
+```
+
 > **Then.** Mend `shown(row)`: for each piece, the text it lets be shown, holding back any letter that is not yet whole.
 
 ```js start stream.js on
@@ -757,6 +859,19 @@ function encode(text) {
 No program to finish here either. You write the tokenizer whole, as three functions. Part 1's functions are given, and `textOf`, which makes text of bytes.
 
 `learn(text, howMany)` gives the joins learned from a text, in their order, and stops early where no pair is left. `encode(text, joins)` gives the row of pieces of a text. `decode(row, joins)` gives the text of a row. Join number `k` makes piece `256 + k`.
+
+```diagram
+across
+title: A tokenizer is its list of joins: learned once from a training text, then used both ways on any text
+train[Training text]:::0 --> learn(learn):::1
+learn --> joins[The joins, in order]:::2
+text[Any text]:::0 --> enc(encode):::3
+joins --> enc
+enc --> pieces[Its pieces]:::4
+pieces --> dec(decode):::3
+joins --> dec
+dec --> back[The text again, byte for byte]:::0
+```
 
 It has to hold for any text you can type: encode it, decode that, and it is back byte for byte, spaces in a row, accents, faces and all.
 
