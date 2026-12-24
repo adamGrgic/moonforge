@@ -12,6 +12,14 @@ Searching begins before any search: with saying what the problem is. Four parts 
 
 Here is a puzzle. Four lamps stand in a row, all off. Pressing a lamp flips it and its neighbours. A state is a tuple such as `(0, 1, 1, 0)`, and an action is the place of the lamp you press.
 
+```diagram
+title: The lamps' first moves: from all off, each press is an action, and each leads to a state of its own
+start[0 0 0 0]:::0 -- press 0 --> a[1 1 0 0]:::1
+start -- press 1 --> b[1 1 1 0]:::1
+start -- press 2 --> c[0 1 1 1]:::1
+start -- press 3 --> d[0 0 1 1]:::1
+```
+
 - Run it. It plays the presses in `PLAN`, and prints each state on the way.
 
 > **Try it.** Work it out on paper first, then write in `PLAN` the presses that light all four lamps.
@@ -258,6 +266,92 @@ Taken out **first in, first out**, the frontier is a queue, and the search is br
 
 - Run it on the lift. It prints each floor it takes out, and what waits in the frontier after it.
 
+```sim
+// One frontier on a field with walls: blue squares wait in the frontier, grey ones are taken out. Watch a queue spread in rings, and a stack run off down one corridor first.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'order', kind: 'choice', default: 'queue', options: ['queue', 'stack'], says: 'Take out the oldest (a queue) or the newest (a stack)' },
+          { name: 'walls', kind: 'number', default: 0.2, range: [0, 0.35, 0.05], says: 'How much of the field is wall' },
+        ],
+        measures: [{ name: 'waiting' }, { name: 'taken' }],
+      },
+      init(params, seed) {
+        const wide = 15, high = 11;
+        const start = [0, 5], goal = [14, 5];
+        let random = seed;
+        const wall = [];
+        for (let y = 0; y < high; y += 1)
+          for (let x = 0; x < wide; x += 1) {
+            const [one, next] = drawn(random);
+            random = next;
+            const kept = (x === start[0] && y === start[1]) || (x === goal[0] && y === goal[1]);
+            wall.push(!kept && one < params.walls);
+          }
+        const key = `${start[0]},${start[1]}`;
+        return { wide, high, wall, start, goal, order: params.order, frontier: [start], came: { [key]: null }, taken: [], way: [], over: false };
+      },
+      step(state) {
+        if (state.over) return state;
+        if (!state.frontier.length) return { ...state, over: true };
+        const frontier = [...state.frontier];
+        const square = state.order === 'queue' ? frontier.shift() : frontier.pop();
+        const taken = [...state.taken, square];
+        const [x, y] = square;
+        if (x === state.goal[0] && y === state.goal[1]) {
+          const way = [];
+          let at = `${x},${y}`;
+          while (at !== null) {
+            way.push(at);
+            at = state.came[at];
+          }
+          return { ...state, frontier, taken, way, over: true };
+        }
+        const came = { ...state.came };
+        for (const [nx, ny] of [[x + 1, y], [x, y + 1], [x - 1, y], [x, y - 1]]) {
+          const key = `${nx},${ny}`;
+          if (nx < 0 || ny < 0 || nx >= state.wide || ny >= state.high || state.wall[ny * state.wide + nx] || key in came) continue;
+          came[key] = `${x},${y}`;
+          frontier.push([nx, ny]);
+        }
+        return { ...state, frontier, came, taken };
+      },
+      measures: (state) => ({ waiting: state.frontier.length, taken: state.taken.length }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const size = Math.min((view.width - 24) / state.wide, (view.height - 40) / state.high);
+        const left = (view.width - size * state.wide) / 2;
+        const box = (x, y, colour) => {
+          c.fillStyle = colour;
+          c.fillRect(left + x * size + 1, 8 + y * size + 1, size - 2, size - 2);
+        };
+        const taken = new Set(state.taken.map(([x, y]) => `${x},${y}`));
+        const waiting = new Set(state.frontier.map(([x, y]) => `${x},${y}`));
+        const way = new Set(state.way);
+        for (let y = 0; y < state.high; y += 1)
+          for (let x = 0; x < state.wide; x += 1) {
+            const key = `${x},${y}`;
+            const colour = state.wall[y * state.wide + x] ? view.look.faint : way.has(key) ? view.look.tints.green : waiting.has(key) ? view.look.tints.blue : taken.has(key) ? view.look.dim : view.look.line;
+            box(x, y, colour);
+          }
+        box(state.start[0], state.start[1], view.look.tints.yellow);
+        box(state.goal[0], state.goal[1], view.look.tints.orange);
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        const said = state.way.length ? `Found in ${state.way.length - 1} moves, after taking out ${state.taken.length}.` : state.over ? `No way through: all ${state.taken.length} it could reach were taken out.` : `${state.taken.length} taken out, ${state.frontier.length} waiting in the frontier.`;
+        c.fillText(said, left, view.height - 12);
+      },
+      says: (state) => `${state.taken.length} taken out, ${state.frontier.length} waiting.`,
+    },
+  },
+  { title: 'A frontier spreading', steps: 170, rate: 12, charts: ['waiting'] },
+);
+```
+
 ```python example watch.py
 from collections import deque
 
@@ -283,6 +377,27 @@ while frontier:
 
 ## The way back
 The search above knows that floor 1 can be reached, and not how. To say how, keep for each state where it came from.
+
+```diagram
+across
+title: The lift as states and actions: a solid arrow is up 5, a dashed one down 3
+f0(0):::2 --> f5(5)
+f1(1) --> f6(6)
+f2(2) --> f7(7)
+f3(3) --> f8(8)
+f4(4) --> f9(9)
+f5(5) --> f10(10)
+f6(6) --> f11(11)
+f3(3) -.-> f0(0)
+f4(4) -.-> f1(1)
+f5(5) -.-> f2(2)
+f6(6) -.-> f3(3)
+f7(7) -.-> f4(4)
+f8(8) -.-> f5(5)
+f9(9) -.-> f6(6)
+f10(10) -.-> f7(7)
+f11(11) -.-> f8(8)
+```
 
 - `came` holds, for each state, the state before it and the action between. The start came from nowhere: `None`.
 - `search` takes the problem as its parts: a start, a goal test, `actions` and `result`.
@@ -710,6 +825,93 @@ Breadth-first finds the shortest way, and holds a whole level of states at once.
 
 It does the shallow levels again each round. That costs less than it seems, as each level is larger than all those above it.
 
+```sim
+// Iterative deepening on a tree: each round searches depth first down to its limit, then begins again one level deeper. Watch the shallow levels be visited again each round, and how little that adds to the last, largest round.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'branching', kind: 'number', default: 2, range: [2, 3, 1], says: 'How many moves each state has' },
+          { name: 'goal', kind: 'number', default: 3, range: [1, 4, 1], says: 'How deep the goal lies' },
+        ],
+        measures: [{ name: 'visited' }, { name: 'limit' }],
+      },
+      init(params) {
+        const b = params.branching, deepest = params.goal;
+        // A node is its path from the root, as a list of choices; the goal is the last node at its depth.
+        const goal = Array.from({ length: deepest }, () => b - 1).join('');
+        const order = (limit) => {
+          const all = [];
+          const walk = (path) => {
+            all.push(path);
+            if (path.length < limit) for (let one = 0; one < b; one += 1) walk(path + one);
+          };
+          walk('');
+          return all;
+        };
+        return { b, deepest, goal, limit: 0, order: order(0), at: -1, seen: [], visited: 0, found: false, orders: [0, 1, 2, 3, 4].map(order) };
+      },
+      step(state) {
+        if (state.found) return state;
+        const at = state.at + 1;
+        if (at >= state.order.length) {
+          const limit = state.limit + 1;
+          return { ...state, limit, order: state.orders[limit], at: -1, seen: [] };
+        }
+        const node = state.order[at];
+        return { ...state, at, seen: [...state.seen, node], visited: state.visited + 1, found: node === state.goal };
+      },
+      measures: (state) => ({ visited: state.visited, limit: state.limit }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const levels = state.deepest + 1;
+        const tall = (view.height - 48) / (levels - 1);
+        const place = (path) => {
+          const across = state.b ** path.length;
+          let index = 0;
+          for (const one of path) index = index * state.b + Number(one);
+          return [12 + ((index + 0.5) * (view.width - 24)) / across, 16 + path.length * tall];
+        };
+        const every = state.orders[state.deepest];
+        c.strokeStyle = view.look.line;
+        for (const path of every)
+          if (path.length) {
+            const [x, y] = place(path);
+            const [px, py] = place(path.slice(0, -1));
+            c.beginPath();
+            c.moveTo(px, py);
+            c.lineTo(x, y);
+            c.stroke();
+          }
+        const seen = new Set(state.seen);
+        const now = state.at >= 0 ? state.order[state.at] : null;
+        for (const path of every) {
+          const [x, y] = place(path);
+          c.fillStyle = path === now ? view.look.accent : path === state.goal && state.found ? view.look.tints.green : seen.has(path) ? view.look.tints.blue : path.length > state.limit ? view.look.faint : view.look.dim;
+          c.beginPath();
+          c.arc(x, y, path === now ? 7 : 5, 0, Math.PI * 2);
+          c.fill();
+        }
+        const [gx, gy] = place(state.goal);
+        c.strokeStyle = view.look.tints.green;
+        c.beginPath();
+        c.arc(gx, gy, 9, 0, Math.PI * 2);
+        c.stroke();
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        const said = state.found ? `Found at depth ${state.deepest}: ${state.visited} visits in all, ${state.seen.length} of them in the last round.` : `Limit ${state.limit}: ${state.seen.length} visited this round, ${state.visited} in all.`;
+        c.fillText(said, 12, view.height - 12);
+      },
+      says: (state) => `Limit ${state.limit}, ${state.visited} visits in all.`,
+    },
+  },
+  { title: 'Deeper by degrees', steps: 60, rate: 4, charts: ['visited'] },
+);
+```
+
 > **Then.** `limited` is depth-first that stops at `limit`. Write `deepening(start, most)`, which tries every limit from 0 to `most`.
 
 ```python start deepen.py
@@ -796,6 +998,8 @@ Breadth-first and depth-first look nowhere in particular. Often we know roughly 
 On a map, the straight line to the goal is a good guess. No road can be shorter than it, and it costs one sum to work out.
 
 Here is an island of ten towns, each with its place on the map in kilometres, and the roads between them with their lengths. The picture draws the roads.
+
+![The island: ten towns, the roads between them with their lengths, and the straight line from Wood to Harbour](figures/island.svg)
 
 > **Try it.** Write `guess(town)`: the straight-line distance from a town to Harbour. `math.dist` gives the distance between two points.
 
@@ -1013,6 +1217,84 @@ SHORTER = ['Wood', 'Mill', 'Ford', 'Bay', 'Harbour']
 Greedy looks only ahead. Dijkstra's search, which you met as the way through a graph whose links have lengths, looks only behind: it takes out the town with the shortest road behind it, called **g**.
 
 The search called A* adds the two. It takes out the town with the least **g + h**, the road behind it and the guess **h** of the road ahead. If the guess **never says more than the truth**, the first time A* takes out the goal, its route there is the shortest.
+
+```sim
+// A* on a field with a wall in the way: the weight multiplies its guess of the steps left. At 0 it is Dijkstra's search and spreads every way; at 1 it heads for the goal and still finds the shortest way; above 1 it takes out fewer squares, and the way it finds may be longer.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [{ name: 'weight', kind: 'number', default: 1, range: [0, 3, 0.5], says: 'How much the guess counts beside the road behind' }],
+        measures: [{ name: 'taken' }],
+      },
+      init(params) {
+        const rows = ['..............',
+                      '..............',
+                      '....#######...',
+                      '..........#...',
+                      '..........#...',
+                      '....#######...',
+                      '..............',
+                      '..............'];
+        const start = [1, 4], goal = [12, 4];
+        const key = `${start[0]},${start[1]}`;
+        return { rows, start, goal, weight: params.weight, frontier: [[0, 0, start]], steps: { [key]: 0 }, came: { [key]: null }, taken: [], way: [], over: false };
+      },
+      step(state) {
+        if (state.over || !state.frontier.length) return { ...state, over: true };
+        const guess = ([x, y]) => Math.abs(x - state.goal[0]) + Math.abs(y - state.goal[1]);
+        const frontier = [...state.frontier].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+        const [, g, square] = frontier.shift();
+        const key = `${square[0]},${square[1]}`;
+        if (state.taken.includes(key)) return { ...state, frontier };
+        const taken = [...state.taken, key];
+        if (square[0] === state.goal[0] && square[1] === state.goal[1]) {
+          const way = [];
+          for (let at = key; at !== null; at = state.came[at]) way.push(at);
+          return { ...state, frontier, taken, way, over: true };
+        }
+        const steps = { ...state.steps };
+        const came = { ...state.came };
+        const [x, y] = square;
+        for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+          if (ny < 0 || ny >= state.rows.length || nx < 0 || nx >= state.rows[0].length || state.rows[ny][nx] === '#') continue;
+          const next = `${nx},${ny}`;
+          if (next in steps && steps[next] <= g + 1) continue;
+          steps[next] = g + 1;
+          came[next] = key;
+          frontier.push([g + 1 + state.weight * guess([nx, ny]), g + 1, [nx, ny]]);
+        }
+        return { ...state, frontier, steps, came, taken };
+      },
+      measures: (state) => ({ taken: state.taken.length }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const wide = state.rows[0].length, high = state.rows.length;
+        const size = Math.min((view.width - 24) / wide, (view.height - 40) / high);
+        const left = (view.width - size * wide) / 2;
+        const taken = new Set(state.taken);
+        const waiting = new Set(state.frontier.map(([, , [x, y]]) => `${x},${y}`));
+        const way = new Set(state.way);
+        for (let y = 0; y < high; y += 1)
+          for (let x = 0; x < wide; x += 1) {
+            const key = `${x},${y}`;
+            c.fillStyle = state.rows[y][x] === '#' ? view.look.faint : way.has(key) ? view.look.tints.green : taken.has(key) ? view.look.dim : waiting.has(key) ? view.look.tints.blue : view.look.line;
+            if ((x === state.start[0] && y === state.start[1]) || (x === state.goal[0] && y === state.goal[1])) c.fillStyle = view.look.tints.yellow;
+            c.fillRect(left + x * size + 1, 8 + y * size + 1, size - 2, size - 2);
+          }
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        const said = state.way.length ? `Weight ${state.weight}: a way of ${state.way.length - 1} steps, after taking out ${state.taken.length} squares.` : `Weight ${state.weight}: ${state.taken.length} squares taken out so far.`;
+        c.fillText(said, left, view.height - 12);
+      },
+      says: (state) => `${state.taken.length} squares taken out.`,
+    },
+  },
+  { title: 'The guess, weighed', steps: 100, rate: 10, charts: ['taken'] },
+);
+```
 
 - `best` orders its frontier by g alone. It finds the shortest route, and takes out ten towns on the way.
 
@@ -1699,5 +1981,13 @@ def errand_guess(state):
 - Breadth-first gives the fewest moves; iterative deepening gives the same and holds only one way.
 - Greedy follows the guess alone, and is quick and often wrong.
 - A* adds the road behind to the guess ahead. With a guess that never says too much, it finds the cheapest way, and a larger such guess finds it sooner.
+
+| Search on the rough ground | Squares taken out | Cost found |
+|---|---:|---:|
+| Dijkstra's, home | 84 | 21 |
+| A*, guessing the steps home | 28 | 21 |
+| A*, guessing twice the steps | 47 | 21 |
+| Dijkstra's, by the well | 182 | 35 |
+| A*, by the well | 84 | 35 |
 
 These are the searches that route-finders, puzzle solvers and planners are made of.
