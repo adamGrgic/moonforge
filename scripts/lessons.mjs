@@ -29,6 +29,8 @@ try {
       const said = name((await line.textContent()) ?? '');
       const folded = await line.getAttribute('aria-expanded');
       await line.click();
+      // A fold lands once its lines have shrunk away: it is waited for, as its line says it.
+      if (folded !== null) await page.waitForFunction(([at, was]) => document.querySelectorAll('.pg-left .mg-outline-tree [role=treeitem][aria-level="1"]')[at]?.getAttribute('aria-expanded') !== was, [which, folded], { timeout: 5000 }).catch(() => {});
       await page.waitForTimeout(700);
       // A part of several lessons is a fold: its press turns it, and its first lesson is opened from its own line under it.
       if (folded !== null && (await line.getAttribute('aria-expanded')) !== folded) {

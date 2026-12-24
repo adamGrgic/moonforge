@@ -179,6 +179,10 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
     retold.current.forEach((one) => one());
   };
 
+  /** Each lesson as last read, by its line, with what it was read from. */
+  const lessonsRead = useRef(new Map<string, { key: string; plan: Section[]; judged: Map<number, string> }>());
+  /** The lines last drawn, for the row a lesson is drawn as. */
+  const drawnLines = useRef<readonly OutlineNode[]>([]);
   const source = useMemo((): OutlineSource => {
     // The part that is open is drawn as it is now, any other as it is kept.
     return {
@@ -196,18 +200,27 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
           const right = rightIn(keptIn(kept, part.id).read(RIGHT));
           for (const one of tree.listed().filter((each) => each.kind === 'lesson')) {
             const files = tree.children(one.in).filter(isCode).map((each) => ({ id: each.id, kind: each.kind as Code, name: each.name, text: tree.words(each.id) }));
-            const pieces = piecesOf(tree.words(one.id), files);
             const line = lineOf(part.id, one.id);
-            const plan = sectionsOf(pieces, tree.isExample);
+            // A lesson is read again only where its words or its files changed: a draw (as the section being read moves) reuses it.
+            const words = tree.words(one.id);
+            const key = JSON.stringify([words, files]);
+            let read = lessonsRead.current.get(line);
+            if (read?.key !== key) {
+              const pieces = piecesOf(words, files);
+              const judged = new Map(judgedOf(pieces, (file) => { const it = tree.get(file); return it?.lab ? tree.labOf(it) : null; }, tree.labOf(one)).map((step) => [step.at, step.file]));
+              read = { key, plan: sectionsOf(pieces, tree.isExample), judged };
+              lessonsRead.current.set(line, read);
+            }
+            const { plan, judged } = read;
             others.set(line, plan);
-            const judged = new Map(judgedOf(pieces, (file) => { const it = tree.get(file); return it?.lab ? tree.labOf(it) : null; }, tree.labOf(one)).map((step) => [step.at, step.file]));
             const cells = plan.map((cell): Cell => (cell.kind === 'words' ? { kind: 'words' } : cell.example ? { kind: 'example' } : judged.has(cell.piece) ? { kind: 'judged', right: right.has(judged.get(cell.piece)!) } : { kind: 'code' }));
             cellsOf.set(line, cellStands(cells, progress.done.has(line), line === of.lesson ? progress.reading : null));
           }
         }
         const level = sections.level();
         const lines = atLevel(indexed(withSections(all, of.lesson, of.all, (file) => lineOf(places.part.id, file), others), { ...progress, cells: (line) => cellsOf.get(line) ?? null }), level, projectLine(places.project.id));
-        return level === 'project' && !searching.current ? bareBelow(lines) : lines;
+        drawnLines.current = level === 'project' && !searching.current ? bareBelow(lines) : lines;
+        return drawnLines.current;
       },
       listen: (heard) => {
         retold.current.add(heard);
@@ -264,7 +277,7 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
       }
       return null;
     };
-    return find(source.nodes());
+    return find(drawnLines.current.length ? drawnLines.current : source.nodes());
   };
   const goUp = (event: KeyboardEvent) => {
     if (!sections || level !== 'project') return;

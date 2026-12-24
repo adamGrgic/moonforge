@@ -378,12 +378,15 @@ const app: Template = {
       if (!page || !page.checkVisibility()) return read(null);
       const line = page.getBoundingClientRect().top + 72;
       // At the foot of the page the last section is the one being read, however short it is.
-      if (page.scrollHeight > page.clientHeight + 2 && page.scrollTop + page.clientHeight >= page.scrollHeight - 2) return read(sectionsNow().all.length ? sectionsNow().all.length - 1 : null);
-      read(readingAt(sectionsNow().all.map((one) => anchorOf(one)?.getBoundingClientRect().top ?? null), line));
+      const { all } = sectionsNow();
+      if (page.scrollHeight > page.clientHeight + 2 && page.scrollTop + page.clientHeight >= page.scrollHeight - 2) return read(all.length ? all.length - 1 : null);
+      read(readingAt(all.map((one) => anchorOf(one)?.getBoundingClientRect().top ?? null), line));
     };
+    // Read once a frame at most, however many scrolls and changes of the bench come in it.
     let scrolled = 0;
-    document.addEventListener('scroll', (event) => (event.target as Element).matches?.('.pg-main > .nb') && (cancelAnimationFrame(scrolled), (scrolled = requestAnimationFrame(readNow))), true);
-    bench.listen(() => requestAnimationFrame(readNow));
+    const readSoon = () => (cancelAnimationFrame(scrolled), (scrolled = requestAnimationFrame(readNow)));
+    document.addEventListener('scroll', (event) => (event.target as Element).matches?.('.pg-main > .nb') && readSoon(), true);
+    bench.listen(readSoon);
     /** The keyboard, where it was in the tree, is given to a line of the level gone to, once it is drawn. */
     const keepKeys = (line: () => string | null) => {
       if (!document.activeElement?.closest('.mf-projects')) return;
