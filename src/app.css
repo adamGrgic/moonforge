@@ -1117,9 +1117,26 @@ html[data-see~='graphic'] :is(.tpl-dock, .mg-workbench, .mg-group, .mg-group > .
   background: none;
 }
 
-/* A notebook's code block has the room of three more lines under its last, so it never looks packed; the room is not part of the file. */
+/* A notebook's code block has the room of three more lines under its last, numbered faintly, so it never looks packed; the room is
+   not part of the file. The numbers come from the cell (`--nb-1` to `--nb-3`, the next three after its last line). */
 .nb .mg-code-box {
-  padding-bottom: calc(3 * 1.5 * 12px * var(--mg-size));
+  padding-bottom: calc(3 * 18px * var(--mg-tall));
+}
+.nb .mg-code-space::after {
+  content: counter(nb-1) '\A' counter(nb-2) '\A' counter(nb-3);
+  counter-reset: nb-1 var(--nb-1, 0) nb-2 var(--nb-2, 0) nb-3 var(--nb-3, 0);
+  position: absolute;
+  top: 100%;
+  left: 0;
+  box-sizing: border-box;
+  width: var(--mg-code-gutter);
+  padding: 0 10px 0 6px;
+  color: var(--mg-faint);
+  opacity: 0.6;
+  line-height: calc(18px * var(--mg-tall));
+  text-align: right;
+  white-space: pre;
+  pointer-events: none;
 }
 
 .nb-words {

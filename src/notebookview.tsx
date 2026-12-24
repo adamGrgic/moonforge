@@ -206,6 +206,7 @@ export function Notebook({ app, bench, sliders, light, onOpen, focus }: Notebook
             data-kind={piece.kind}
             data-mf-lang={piece.kind === 'words' ? undefined : piece.kind}
             data-focus={focus && at === focused ? '' : undefined}
+            style={piece.kind === 'words' ? undefined : (() => { const n = piece.text.split('\n').length; return { '--nb-1': n + 1, '--nb-2': n + 2, '--nb-3': n + 3 }; })()}
             onFocusIn={piece.kind === 'assembly' ? () => (keys(at), focus?.choose(at)) : piece.kind !== 'words' ? () => focus?.choose(at) : undefined}
             onPointerDown={focus && piece.kind !== 'words' ? () => focus.choose(at) : undefined}
             onFocusOut={piece.kind === 'assembly' ? (event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && keys(null) : undefined}
