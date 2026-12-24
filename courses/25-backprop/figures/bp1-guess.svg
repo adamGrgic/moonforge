@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 320" width="360" height="320" font-family="sans-serif" font-size="12" fill="none" stroke="currentColor">
+<title>The grads guess along a straight line: close by the guess is nearly right, far off it is not</title>
+<line x1="50" y1="260" x2="340" y2="260" stroke-opacity="0.5"/>
+<line x1="50" y1="260" x2="50" y2="30" stroke-opacity="0.5"/>
+<text x="340" y="278" text-anchor="end" fill="currentColor" stroke="none" fill-opacity="0.7">a move</text>
+<text x="44" y="36" text-anchor="end" fill="currentColor" stroke="none" fill-opacity="0.7">result</text>
+<path d="M50.0 250.0 L54.7 249.3 L59.3 248.4 L64.0 247.5 L68.7 246.5 L73.3 245.4 L78.0 244.2 L82.7 243.0 L87.3 241.6 L92.0 240.2 L96.7 238.6 L101.3 237.0 L106.0 235.3 L110.7 233.5 L115.3 231.7 L120.0 229.7 L124.7 227.6 L129.3 225.5 L134.0 223.3 L138.7 221.0 L143.3 218.6 L148.0 216.1 L152.7 213.5 L157.3 210.9 L162.0 208.1 L166.7 205.3 L171.3 202.4 L176.0 199.3 L180.7 196.3 L185.3 193.1 L190.0 189.8 L194.7 186.4 L199.3 183.0 L204.0 179.5 L208.7 175.8 L213.3 172.1 L218.0 168.4 L222.7 164.5 L227.3 160.5 L232.0 156.5 L236.7 152.3 L241.3 148.1 L246.0 143.8 L250.7 139.4 L255.3 134.9 L260.0 130.3 L264.7 125.6 L269.3 120.9 L274.0 116.0 L278.7 111.1 L283.3 106.1 L288.0 101.0 L292.7 95.8 L297.3 90.6 L302.0 85.2 L306.7 79.7 L311.3 74.2 L316.0 68.6 L320.7 62.9 L325.3 57.1 L330.0 51.2" stroke-width="2"/>
+<path d="M90.0 248.0 L320.0 121.5" stroke-dasharray="6 4" stroke-opacity="0.8"/>
+<circle cx="150" cy="215" r="4" fill="currentColor"/>
+<text x="150" y="236" text-anchor="middle" fill="currentColor" stroke="none">as it was</text>
+<circle cx="180" cy="196.7" r="3" fill="currentColor"/>
+<circle cx="180" cy="198.5" r="3" fill="none"/>
+<text x="188" y="214.5" fill="currentColor" stroke="none">close by: nearly right</text>
+<line x1="300" y1="87.5" x2="300" y2="132.5" stroke-width="3" stroke-opacity="0.35"/>
+<circle cx="300" cy="87.5" r="3" fill="currentColor"/>
+<circle cx="300" cy="132.5" r="3" fill="none"/>
+<text x="294" y="58" text-anchor="end" fill="currentColor" stroke="none">far off, the guess</text>
+<text x="294" y="72" text-anchor="end" fill="currentColor" stroke="none">misses by the bar</text>
+<text x="180" y="300" text-anchor="middle" fill="currentColor" stroke="none">solid: the sum worked out again   dashed: the grads' guess</text>
+</svg>

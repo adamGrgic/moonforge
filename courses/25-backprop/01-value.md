@@ -10,6 +10,15 @@ This course builds an **engine**: a program that does them for any formula. It e
 
 To work backwards from an answer, the engine keeps where every number came from. So each number is wrapped in a **value**: the number, the values it was made from, and what made it. `a.add(b)` gives a new value that holds `a` and `b`.
 
+```diagram
+across
+title: What the engine keeps of 2 * -3 + 10: each value, and the values it was made from
+a[a: 2]:::0 --> m(-6, made by *):::1
+b[b: -3]:::0 --> m
+m --> d(4, made by +):::2
+c[c: 10]:::0 --> d
+```
+
 The program is JavaScript, and its comments say how to read it.
 
 **In practice.** Libraries for deep learning keep the same kind of record, often called a computation graph. Each result knows the operation that made it and what went in, so the library can work backwards from the loss by itself.
@@ -259,6 +268,8 @@ function uses(last, one) {
 ## How far it moves
 Move `a` a little, and the result moves too. Its **slope** says how many times as far: the move of the result, divided by the small move of `a`. Another name for it is the **derivative**.
 
+![A slope: how far the result moves, over how far a moved](figures/bp1-slope.svg)
+
 - `a + b`: move `a` and the sum moves just as far. For `b` too: both slopes are 1.
 - `a * b`: move `a` and the result moves `b` times as far. So the slope for `a` is `b`, and the slope for `b` is `a`.
 
@@ -481,6 +492,15 @@ function tried(step, x, y) {
 In `d = a * b + c`, how does `d` move when `a` moves a little? `a` is two steps away, and no value kept that slope.
 
 So go back one step at a time. Each value gets a **grad**, short for gradient: how many times as far the last value moves as this one, for a small move.
+
+```diagram
+across
+title: The way back through d = a * b + c: each value hands on its own grad, times the slope it kept
+d(d: grad 1):::2 -- times 1 --> ab(a * b):::1
+d -- times 1 --> c[c]:::0
+ab -- times b --> a[a]:::0
+ab -- times a --> b[b]:::0
+```
 
 - The last value's grad is 1: it moves as far as itself.
 - A value hands back, to each value it was made from, **its own grad times the slope it kept**.
@@ -715,6 +735,8 @@ const PAPER = { a: -8, b: 12, c: -6, ab: 4 };
 ## What a grad is good for
 A grad says how far the result moves for a **small** move of one number. So the grads guess the result after a move, with no need to work the sum out again: the result as it was, and for each number its grad times its move.
 
+![Close by, the grads' guess lies on the sum worked out again; far off it misses](figures/bp1-guess.svg)
+
 That guess is only good close by. In `a * b + c`, move all three by 0.01, and it is nearly right. Move them by 1, and it is not.
 
 > **Then.** Write `guess(moves)`, which takes a move for `a`, `b` and `c` and gives the result the grads foresee. Compare it with the sum worked out again.
@@ -820,6 +842,14 @@ This time nothing is filled in. `add`, `mul` and `back` do nothing yet, and no c
 The sum is one step longer: `(a * b + c) * f`. So `back` is called three times by hand, the last value first.
 
 Before you run it, look at `a`. On its way to the end lie two slopes: first `b`, which is -3, and then `f`, which is -2. What will the grad of `a` be? Decide, then run.
+
+```diagram
+across
+title: From a to the end of (a * b + c) * f: the slope kept at each step on the way
+a[a]:::0 -- slope b, which is -3 --> ab(a * b):::1
+ab -- slope 1 --> sum(a * b + c):::1
+sum -- slope f, which is -2 --> e(The end):::2
+```
 
 The table holds each grad against the one found by trying.
 
