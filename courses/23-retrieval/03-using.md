@@ -202,7 +202,7 @@ So a **floor** is set: a score under which nothing counts as found. Then the pro
 **In practice.** A good assistant built on retrieval says it does not know when nothing found fits. Without a floor or something like it, a question about what is not in the documents still hands the model the nearest passage, fit or not.
 
 ```diagram
-across
+down
 title: The floor: what is found counts only above it
 q[A question]:::0 --> best(The nearest passage):::1
 best -- above the floor --> used[Put in front of the model]:::2

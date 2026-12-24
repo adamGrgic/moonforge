@@ -12,7 +12,7 @@ One server is not enough, so there are four, and a **load balancer** in front th
 The last is a small wonder. Look at the chart of the longest queue.
 
 ```diagram
-across
+down
 title: Ask two: of two servers picked at random, the one with less to do
 req[A request]:::0 --> pick(Two servers, at random):::1
 pick --> a[Server 7: load 3]:::2

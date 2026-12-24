@@ -15,13 +15,13 @@ The loop below never runs the tool, so the result is `nothing`.
 **In practice.** Model services offer this as tool use, or function calling: the program sends a list of tools with the question, and the reply can be a call in place of words. The model never runs it: code outside the model does.
 
 ```diagram
-across
+down
 title: One question and one tool: the model asks, the program does, and the result goes back
 person[The question]:::0 --> model(The model):::1
-model -- call calculator with 17 * 23 --> program{Your program}:::2
-program -- runs it --> tool[calculator]:::3
+model --> call(It asks for calculator with 17 * 23):::2
+call --> tool[Your program runs calculator]:::3
 tool -- 391 --> model
-model -- That makes 391. --> answer[The answer]:::4
+model --> answer[The answer: That makes 391.]:::4
 ```
 
 > **Try it.** In `run`, set `result` to what the tool gives: find it in `TOOLS` by `said.call`, and call it with `said.input`.

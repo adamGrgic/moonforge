@@ -893,7 +893,7 @@ Once it is right: at a temperature of 0.1, will seeds 7 and 8 write different te
 **In practice.** Some model services accept a seed, and programs that run a model on your own machine usually do. Even so, a service may not promise the very same text every time, so tests of a program built on a model often check what a reply means, not its exact words.
 
 ```diagram
-across
+down
 title: How each word of a reply is chosen, as this part built it
 counts[What followed, counted]:::0 --> chance(Chances):::1
 chance -- temperature --> heated(Heated):::2

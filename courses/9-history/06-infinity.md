@@ -213,7 +213,7 @@ MINUS = {
 
 ## Infinity, in order
 ```diagram
-across
+down
 title: What infinity holds, and what cannot be done
 cantor[1891: Cantor's diagonal]:::0 --> godel[1931: Gödel's incompleteness]:::1
 godel --> turing[1936: Turing's machines]:::2

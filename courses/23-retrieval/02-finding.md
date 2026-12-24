@@ -471,7 +471,7 @@ function bring(at, sentences, size, k) {
 Everything of finding is yours now, in one line of steps:
 
 ```diagram
-across
+down
 title: Finding, from the handbook to what the model reads
 book[The handbook]:::0 --> chunks(Chunks, maybe overlapping):::1
 chunks --> places(Numbers for each):::2

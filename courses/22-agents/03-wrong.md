@@ -864,14 +864,14 @@ Each question makes the stand-in go wrong another way.
 **In practice.** An agent that touches real things needs guards like these four. The model can be wrong in many ways; the program around it decides what is actually done.
 
 ```diagram
-down
+across
 title: Each round of a careful loop, as this part built it
 ask(Ask the model):::0 --> call{A call?}:::1
-call -- no --> answer[The answer]:::4
-call -- a tool that is not there --> error[An error listing the tools]:::3
-call -- the same call again --> again[What it gave before]:::3
-call -- a refund after outside text --> refused[Refused]:::3
-call -- else --> tool[Run it]:::2
+call --> answer[No call: the answer]:::4
+call --> error[No such tool: an error listing the tools]:::3
+call --> again[A repeat: what it gave before]:::3
+call --> refused[A refund after outside text: refused]:::3
+call --> tool[Anything else: run it]:::2
 error --> ask
 again --> ask
 refused --> ask

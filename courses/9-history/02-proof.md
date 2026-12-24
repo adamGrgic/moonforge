@@ -244,7 +244,7 @@ print(f'{low:.8f} < pi < {high:.8f}')
 
 ## Proof, in order
 ```diagram
-across
+down
 title: From rules that work to reasons why
 euclid[About 300 BCE, Alexandria: the Elements]:::0 --> arch[About 250 BCE, Syracuse: Archimedes traps pi]:::1
 arch --> liu[263 CE, China: Liu Hui, 3,072 sides]:::2

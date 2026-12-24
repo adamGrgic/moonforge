@@ -365,7 +365,7 @@ All-reduce is one of a family, the **collectives**. Each is a pattern of message
 - **Reduce-scatter**: every worker has a whole list. The lists are added, and worker `i` ends with piece `i` of the sum.
 
 ```diagram
-across
+down
 title: An all-reduce as its two halves, for two workers with lists of four
 start[Each has a whole list]:::0 --> rs[Reduce-scatter: worker i holds piece i of the sum]:::1
 rs --> ag[All-gather: every worker joins the pieces]:::2

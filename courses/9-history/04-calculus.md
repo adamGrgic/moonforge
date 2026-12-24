@@ -370,7 +370,7 @@ def basel_mended(n):
 
 ## The calculus, in order
 ```diagram
-across
+down
 title: From curves as equations to change by small steps
 descartes[1637: Descartes puts numbers on the plane]:::0 --> newton[1660s and 1670s: Newton and Leibniz]:::1
 newton --> method[1669 and after: Newton's method]:::2
