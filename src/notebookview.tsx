@@ -10,7 +10,7 @@ import type { Done } from './engine/cook.ts';
 import { Kitchen } from './engine/kitchen.ts';
 import { sharedWorker } from './engine/shared.ts';
 import type { Piece, Ran, Standing, Way } from './notebook.ts';
-import { addable, chainsOf, keptOf, retyped, piecesOf, putAfter, ranAll, readsFrom, roomed, roomShort, standingAt, without, written } from './notebook.ts';
+import { addable, chainsOf, bare, keptOf, retyped, piecesOf, putAfter, ranAll, readsFrom, ROOM, standingAt, without, written } from './notebook.ts';
 import { Stepping } from './playhead.ts';
 import type { Print } from './prints.ts';
 import { Prints, TALL, WIDE } from './prints.ts';
@@ -168,17 +168,6 @@ export function Notebook({ app, bench, light, lightHeard, onOpen, focus, onward,
     shownProblems.current.set(at, now);
     return now;
   };
-  /** The box typed in keeps its room: the newlines it is short of at its end put back, or one too many taken away, in the same turn
-   *  as the key, with the caret where the letter went; the box then grows or shrinks once, by the lines the code did. */
-  const keepRoom = (body: string) => {
-    const area = document.activeElement;
-    const short = roomShort(body);
-    if (!(area instanceof HTMLTextAreaElement) || area.value !== body || short === 0) return;
-    const end = area.value.length;
-    if (short > 0) area.setRangeText('\n'.repeat(short), end, end, 'preserve');
-    else area.setRangeText('', end + short, end, 'preserve');
-    area.dispatchEvent(new Event('input', { bubbles: true }));
-  };
   const write = (piece: Piece, body: string) => {
     if (!piece.file) return change((now) => written(now, piece, body));
     bench.write(piece.file, body);
@@ -273,7 +262,7 @@ export function Notebook({ app, bench, light, lightHeard, onOpen, focus, onward,
   const waiting = focus ? bench.waiting : new Set<string>();
   const changed = useChanged(shownNow);
   return (
-    <div class="nb">
+    <div class="nb mg-quiet-scroll">
       <div class="nb-page" ref={page} key={focus ? (shownNow ?? '') : undefined} data-changed={focus && changed ? '' : undefined}>
         <div class="nb-head">
           <h2>{folder?.name ?? (lesson && focus ? tree.titleOf(lesson) : lesson?.name) ?? files[0]?.name ?? 'Nothing here yet'}</h2>
@@ -300,15 +289,16 @@ export function Notebook({ app, bench, light, lightHeard, onOpen, focus, onward,
             ) : (
               <>
                 <CodeView
-                  // The box holds three empty lines past the code's last, its own room (notebook.ts, `roomed`): pressed, gone into with
-                  // ↓ or typed in as any line, and never kept. What is typed there is the code from then on, and the room moves on.
-                  text={roomed(piece.text)}
+                  // The box holds three empty lines past the code's last, its own room (the kit's `roomBelow`): pressed, gone into
+                  // with ↓ or typed in as any line, and never kept. What is typed there is the code from then on, and the room moves on.
+                  text={bare(piece.text)}
+                  roomBelow={ROOM}
                   lang={piece.kind === 'program' ? languageNamed(piece.name).colours : LANG[piece.kind]}
                   label={piece.file ? piece.name : `${NAMES[piece.kind]}, piece ${at + 1}`}
                   editable
                   find={false}
                   tall="60vh"
-                  onChange={(body) => (keepRoom(body), typing(at), write(piece, keptOf(body, piece.text)))}
+                  onChange={(body) => (typing(at), write(piece, keptOf(body, piece.text)))}
                   marks={piece.kind === 'assembly' ? marksOf(stood(at)) : undefined}
                   problems={settled(at, piece.kind === 'assembly' ? (ran[at]?.problems ?? []) : piece.kind === 'recipe' ? (cooked.get(at)?.problems ?? []) : piece.kind === 'program' ? [] : works.prints.problems(piece.text))}
                   head={

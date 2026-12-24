@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import type { Kept } from '../../moonglass/src/core/kept.ts';
 import type { OutlineNode, OutlineSource } from '../../moonglass/src/core/outline.ts';
-import { Outline, tooltip, useHeard } from '../../moonglass/src/preact/index.ts';
+import { growIn, Outline, shrinkThen, tooltip, useHeard } from '../../moonglass/src/preact/index.ts';
 import type { Bench } from './bench.ts';
 import type { Part, Places } from './places.ts';
 import { keptIn, treeIn } from './places.ts';
@@ -17,7 +17,6 @@ import { projectNodes } from './projectlines.ts';
 import type { Cell, Level, Progress, Section, Stand } from './page.ts';
 import { atLevel, bareBelow, cellStands, indexed, sectionFor, sectionOf, sectionsOf, withSections } from './page.ts';
 import { piecesOf } from './notebook.ts';
-import { grow, shrinkThen } from './folding.ts';
 import { isCode } from './tree.ts';
 import type { Code } from './tree.ts';
 
@@ -119,8 +118,10 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
     }
     return [WITH_WORKSPACES, projectLine(places.project.id), lineOf(here), lineOf(here, bench.tree.get(bench.chosen)?.in ?? '')];
   });
-  // A branch folded has its lines shrink away first, and one unfolded has its lines grow in (folding.ts), so nothing under them jumps.
+  // A branch folded has its lines shrink away first, and one unfolded has its lines grow in (the kit's fold motion), so nothing under
+  // them jumps. The folds are this panel's, so it moves them itself, on the outline's tree.
   const box = useRef<HTMLDivElement>(null);
+  const tree = (): Element | null => box.current?.querySelector('.mg-outline-tree') ?? null;
   const growing = useRef<string[]>([]);
   const unfold = (next: readonly string[]) => {
     const was = new Set(unfolded);
@@ -136,11 +137,11 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
         return after;
       });
     };
-    shrinkThen(box.current, folding, commit);
+    shrinkThen(tree(), folding, commit);
   };
   useLayoutEffect(() => {
     if (!growing.current.length) return;
-    grow(box.current, growing.current);
+    growIn(tree(), growing.current);
     growing.current = [];
   });
   const open = (...lines: string[]) => unfold([...new Set([...unfolded, ...lines])]);
@@ -245,17 +246,6 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
     };
   }, []);
 
-  // A name cut short with "…" says itself whole in a tip as it is pointed at or reached by the keys; one that fits says none. Whether it
-  // is cut is measured as it is reached, the line given the kit's tip then.
-  const wholeName = (event: Event) => {
-    const line = (event.target as Element | null)?.closest<HTMLElement>('.mg-outline-line');
-    const name = line?.querySelector<HTMLElement>('.mg-outline-name');
-    if (!line || !name) return;
-    // Its words alone, without what is said of it to a screen reader only.
-    const words = [...name.childNodes].filter((one) => !(one instanceof HTMLElement && one.classList.contains('mg-outline-note'))).map((one) => one.textContent ?? '').join('').trim();
-    if (name.scrollWidth > name.clientWidth + 1) line.setAttribute('data-tip', words);
-    else line.removeAttribute('data-tip');
-  };
   const level = sections?.level() ?? null;
   // The one line lit: the one pressed or reached by the keys; the section being read is told by its yellow dot alone, never by a ground.
   // What a press lights is bound to the lesson open once it has opened, so that a lesson gone to by a press keeps its pressed line lit, and
@@ -286,7 +276,7 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
   };
   const litLine = sections ? (shownLit ?? lessonRow(openLesson) ?? lineOf(here)) : bench.chosen === null ? lineOf(here) : lineOf(here, bench.chosenOutput ?? bench.chosen);
   return (
-    <div class="mf-projects" ref={box} onInput={typed} onKeyUp={typed} onKeyDown={goUp} onPointerOver={wholeName} onFocusIn={wholeName}>
+    <div class="mf-projects" ref={box} onInput={typed} onKeyUp={typed} onKeyDown={goUp}>
       {/* On the page the index is headed by the level it is of, with a chevron up to the one above where there is one. */}
       {level && (
         <div class="mf-level">

@@ -1,5 +1,5 @@
-// The window round the page: the band under its tabs with a cut where the chosen tab stands, the row's empty part moving the desktop
-// window, the index folded away to the left and back, and what a layout kept from before is given again as it starts.
+// The window round the page: the row's empty part moving the desktop window (its band of tabs, cut where the chosen tab stands, is the
+// kit's `tab-look: browser`), the index folded away to the left and back, and what a layout kept from before is given again as it starts.
 
 import { fold as foldGroup, groupOf, groups, withStrip } from '../../moonglass/src/core/dock.ts';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
@@ -16,30 +16,6 @@ export interface ChromeOn {
 
 export function pageChrome(on: ChromeOn): void {
   const { app, kept, bind, paged } = on;
-  // Where each row's chosen tab is, for the band's cut (app.css): told while the gliding mark moves, and as rows change or scroll.
-  let gliding = 0;
-  const placeCuts = () => {
-    for (const row of document.querySelectorAll<HTMLElement>('.mg-workbench .mg-tabbar .mg-tabs')) {
-      const mark = row.querySelector<HTMLElement>(':scope > .mg-tab-mark');
-      const at = mark?.getBoundingClientRect();
-      const box = row.getBoundingClientRect();
-      if (!at || !at.width) continue;
-      row.style.setProperty('--mf-mark-x', `${at.left - box.left}px`);
-      row.style.setProperty('--mf-mark-y', `${at.top - box.top}px`);
-      row.style.setProperty('--mf-mark-w', `${at.width}px`);
-      row.style.setProperty('--mf-mark-h', `${at.height}px`);
-    }
-  };
-  const followCuts = () => {
-    const until = performance.now() + 400;
-    cancelAnimationFrame(gliding);
-    const frame = () => (placeCuts(), performance.now() < until && (gliding = requestAnimationFrame(frame)));
-    gliding = requestAnimationFrame(frame);
-  };
-  app.listen(followCuts);
-  addEventListener('resize', followCuts);
-  document.addEventListener('scroll', (event) => (event.target as Element).matches?.('.mg-tabs') && placeCuts(), true);
-  followCuts();
   // On the page its tabs are the top of the window: the row's empty part moves the desktop window, as its bar did.
   const dragged = () => {
     const pages = paged() ? pagesOf(app.dock) : null;

@@ -252,13 +252,11 @@ export interface Folder {
   files: Component[];
 }
 
-/** The empty lines a code cell keeps under its last, as an editor leaves room past the end: part of its box, never of its code. */
+/** The empty lines a code cell keeps under its last, as an editor leaves room past the end: the kit's box draws them (`roomBelow`), as
+ *  lines of the box and never of its code. */
 export const ROOM = 3;
-const trailing = (text: string): number => text.length - text.replace(/\n+$/, '').length;
-/** A cell's code as its box holds it: no empty lines at its end but its room's. */
-export const roomed = (code: string): string => code.replace(/\n+$/, '') + '\n'.repeat(ROOM);
+/** A cell's code as its box is given it, its room put under it by the box: no empty lines at its end. */
+export const bare = (code: string): string => code.replace(/\n+$/, '');
 /** The code a box's text is, as it is kept, run and checked: its empty lines at the end left out, and the newline the code ended
  *  with, where it had one, kept. */
 export const keptOf = (body: string, was: string): string => body.replace(/\n+$/, '') + (was.endsWith('\n') ? '\n' : '');
-/** The newlines to put at the end of a box's text (or, below 0, to take away) for it to have its room again. */
-export const roomShort = (body: string): number => ROOM - trailing(body);

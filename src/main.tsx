@@ -227,8 +227,9 @@ const app: Template = {
   panels: [...info.panels, ...pagePanels] as Template['panels'],
   ...(SEE ? { dock: () => dock(group('only', [SEE])), chrome: { bar: true } } : { dock: () => (paged() ? pageDock() : classic()), main: 'notebook' }),
   parts(app, _options, { bind, say }) {
-    // The window's tabs all one width, as a browser's (moonglass's own sizing; their look is in app.css), unless the person chose.
+    // The window's tabs as a browser's, all one width and cut out of a darker band (the kit's own sizing and look), unless the person chose.
     if (!('tab-sizing' in app.tokens.set())) app.tokens.apply({ 'tab-sizing': 'even' });
+    if (!('tab-look' in app.tokens.set())) app.tokens.apply({ 'tab-look': 'browser' });
     const light = () => ({ moving: timeGoes });
     const picture = new Picture(
       bench.shader ? bench.codeOf(bench.shader.id) : '',
@@ -266,7 +267,7 @@ const app: Template = {
       if (!pages || !pages.tabs.includes(id)) return <Draw />;
       return (
         <div class="pg-frame">
-          <div class="pg-left">
+          <div class="pg-left mg-quiet-scrolls">
             {pages.active === id && drawn.get('contents') ? (() => {
               const Tree = drawn.get('contents')!;
               return <Tree />;
@@ -300,7 +301,7 @@ const app: Template = {
           {/* The page scrolls in a column as wide as its words, so its bar stands beside them; a wheel turned in the room either
               side of it scrolls it too. */}
           <div
-            class="pg-main"
+            class="pg-main mg-quiet-scroll"
             onWheel={(event) => {
               const page = event.currentTarget.querySelector<HTMLElement>(':scope > .nb');
               if (page && !page.contains(event.target as Node)) page.scrollBy({ top: event.deltaY, left: 0 });
@@ -583,7 +584,7 @@ const app: Template = {
               <Sees how={helper.how} title={title ?? ''} sees={seenPages(bench)} onSees={(id) => reveal(id)} />
             </header>
           )}
-          <div class="pg-ask-body">{children}</div>
+          <div class="pg-ask-body mg-quiet-scrolls">{children}</div>
         </div>
       );
     }

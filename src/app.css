@@ -297,50 +297,6 @@ html {
   box-shadow: none;
 }
 
-/* Tabs are names, and the open one is in the panel's own line, with nothing behind it and nothing between it and the panel. */
-.mg-workbench .mg-tabbar {
-  border: 0;
-  background: none;
-}
-
-.mg-workbench .mg-tabs {
-  gap: 0;
-  margin: 0;
-  padding: 0;
-}
-
-.mg-workbench .mg-tab {
-  gap: 4px;
-  height: calc(36px * var(--mg-tall));
-  padding: 0 8px 0 16px;
-  border: 0;
-  color: var(--mg-faint);
-}
-
-.mg-workbench .mg-tab:hover,
-.mg-workbench .mg-tab[aria-selected='true'] {
-  color: var(--mg-text);
-  background: none;
-}
-
-/* The kit's own mark, which glides to the tab shown next. The panel's top line goes with it, to both sides and not under it: drawn as
-   the outside of a border, it makes nothing to scroll to. */
-.mg-workbench .mg-tab-mark {
-  border: 1px solid var(--mf-edge);
-  border-bottom: 0;
-  border-radius: 0;
-  background: none;
-}
-
-.mg-workbench .mg-tab-mark::before {
-  content: '';
-  position: absolute;
-  inset: 0 -1px;
-  border: 0 solid transparent;
-  border-bottom-width: 1px;
-  border-image: linear-gradient(90deg, var(--mf-edge) 4000px, transparent 4000px calc(100% - 4000px), var(--mf-edge) calc(100% - 4000px)) 0 0 1 0 / 0 0 1px 0 / 0 4000px stretch;
-}
-
 /* The + level with the names. */
 .mg-workbench .mg-tabs-new {
   margin-top: 0;
@@ -2201,18 +2157,11 @@ html:root {
 }
 .tpl {
   --mf-row-tint: color-mix(in srgb, #000 62%, transparent);
-  --mf-tab-r: 8px;
+  /* The kit's band of browser tabs (`tab-look: browser`) in the row's own tint, so the bar beside it is one with it. */
+  --mg-tab-band: var(--mf-row-tint);
 }
 :root[data-light] .tpl {
   --mf-row-tint: color-mix(in srgb, #1d2333 24%, transparent);
-}
-.mg-workbench .mg-tabbar {
-  background: none;
-}
-.mg-workbench .mg-tabbar .mg-tabs {
-  align-items: flex-end;
-  padding-top: 6px;
-  padding-left: 8px;
 }
 .mg-workbench .mg-tabbar .mg-tab {
   position: relative;
@@ -2245,70 +2194,6 @@ html:root {
 }
 .mg-workbench .mg-tabbar .mg-tab[id^='tab-blank-'][data-tip='New tab']::after {
   --mf-tab-sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 2h5.5L12.5 5v9h-8.5zM9.5 2v3h3'/%3E%3C/svg%3E");
-}
-.mg-workbench .mg-tabbar .mg-tab + .mg-tab::before {
-  content: '';
-  position: absolute;
-  left: -1px;
-  top: 28%;
-  bottom: 28%;
-  width: 1px;
-  background: var(--mg-line-strong, var(--mg-line));
-}
-.mg-workbench .mg-tabbar .mg-tab[aria-selected='true']::before,
-.mg-workbench .mg-tabbar .mg-tab[aria-selected='true'] + .mg-tab::before,
-.mg-workbench .mg-tabbar .mg-tab:hover::before,
-.mg-workbench .mg-tabbar .mg-tab:hover + .mg-tab::before {
-  opacity: 0;
-}
-.mg-workbench .mg-tabbar .mg-tab:not([aria-selected='true']):hover {
-  background: color-mix(in srgb, var(--mg-text) 6%, transparent);
-  border-radius: var(--mf-tab-r) var(--mf-tab-r) 0 0;
-  color: var(--mg-text);
-}
-.mg-workbench .mg-tabbar .mg-tab-mark {
-  border: 0;
-  border-radius: var(--mf-tab-r) var(--mf-tab-r) 0 0;
-  background: transparent;
-  box-shadow: none;
-}
-.mg-workbench .mg-tabbar .mg-tab-mark::before {
-  content: none;
-}
-.mg-workbench .mg-tabbar .mg-tabs::before {
-  --r: var(--mf-tab-r);
-  --x: var(--mf-mark-x, -100px);
-  --y: var(--mf-mark-y, 0px);
-  --w: var(--mf-mark-w, 0px);
-  --h: var(--mf-mark-h, 0px);
-  --ink: linear-gradient(#000, #000);
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  background: var(--mf-row-tint);
-  pointer-events: none;
-  -webkit-mask:
-    var(--ink) var(--x) calc(var(--y) + var(--r)) / var(--w) calc(var(--h) - var(--r)) no-repeat,
-    var(--ink) calc(var(--x) + var(--r)) var(--y) / calc(var(--w) - 2 * var(--r)) var(--r) no-repeat,
-    radial-gradient(circle at 100% 100%, #000 calc(var(--r) - 0.5px), transparent var(--r)) var(--x) var(--y) / var(--r) var(--r) no-repeat,
-    radial-gradient(circle at 0 100%, #000 calc(var(--r) - 0.5px), transparent var(--r)) calc(var(--x) + var(--w) - var(--r)) var(--y) / var(--r) var(--r) no-repeat,
-    radial-gradient(circle at 0 0, transparent calc(var(--r) - 0.5px), #000 var(--r)) calc(var(--x) - var(--r)) calc(var(--y) + var(--h) - var(--r)) / var(--r) var(--r) no-repeat,
-    radial-gradient(circle at 100% 0, transparent calc(var(--r) - 0.5px), #000 var(--r)) calc(var(--x) + var(--w)) calc(var(--y) + var(--h) - var(--r)) / var(--r) var(--r) no-repeat,
-    var(--ink);
-  -webkit-mask-composite: xor;
-  mask:
-    var(--ink) var(--x) calc(var(--y) + var(--r)) / var(--w) calc(var(--h) - var(--r)) no-repeat,
-    var(--ink) calc(var(--x) + var(--r)) var(--y) / calc(var(--w) - 2 * var(--r)) var(--r) no-repeat,
-    radial-gradient(circle at 100% 100%, #000 calc(var(--r) - 0.5px), transparent var(--r)) var(--x) var(--y) / var(--r) var(--r) no-repeat,
-    radial-gradient(circle at 0 100%, #000 calc(var(--r) - 0.5px), transparent var(--r)) calc(var(--x) + var(--w) - var(--r)) var(--y) / var(--r) var(--r) no-repeat,
-    radial-gradient(circle at 0 0, transparent calc(var(--r) - 0.5px), #000 var(--r)) calc(var(--x) - var(--r)) calc(var(--y) + var(--h) - var(--r)) / var(--r) var(--r) no-repeat,
-    radial-gradient(circle at 100% 0, transparent calc(var(--r) - 0.5px), #000 var(--r)) calc(var(--x) + var(--w)) calc(var(--y) + var(--h) - var(--r)) / var(--r) var(--r) no-repeat,
-    var(--ink);
-  mask-composite: exclude;
-}
-.mg-workbench .mg-tabbar .mg-tabs {
-  position: relative;
 }
 
 /* On the page the tabs are the top of the window: the bar of menus goes, and what is left of it (Ask, Open in another window, the gear,
@@ -2537,35 +2422,9 @@ html:root {
   white-space: nowrap;
 }
 
-/* On the page the scroll bars keep out of sight: none at rest, a 2px line while the pointer is over what scrolls, 4px when it is
-   pointed at itself. */
-:is(.pg-main, .pg-main > .nb, .pg-body, .pg-part-body, .pg-left .mg-outline, .pg-ask-body, .pg-ask-body *)::-webkit-scrollbar-thumb {
-  border-width: 5px;
-  background-color: transparent;
-}
-:is(.pg-main, .pg-main > .nb, .pg-body, .pg-part-body, .pg-left .mg-outline, .pg-ask-body, .pg-ask-body *):hover::-webkit-scrollbar-thumb {
-  background-color: var(--mf-scroll);
-}
-:is(.pg-main, .pg-main > .nb, .pg-body, .pg-part-body, .pg-left .mg-outline, .pg-ask-body, .pg-ask-body *)::-webkit-scrollbar-thumb:hover,
-:is(.pg-main, .pg-main > .nb, .pg-body, .pg-part-body, .pg-left .mg-outline, .pg-ask-body, .pg-ask-body *)::-webkit-scrollbar-thumb:active {
-  border-width: 4px;
-  background-color: var(--mf-scroll-here);
-}
-@supports not selector(::-webkit-scrollbar) {
-  :is(.pg-main, .pg-main > .nb, .pg-body, .pg-part-body, .pg-left .mg-outline, .pg-ask-body, .pg-ask-body *) {
-    scrollbar-color: transparent transparent;
-  }
-  :is(.pg-main, .pg-main > .nb, .pg-body, .pg-part-body, .pg-left .mg-outline, .pg-ask-body, .pg-ask-body *):hover {
-    scrollbar-color: var(--mf-scroll) transparent;
-  }
-}
 
-/* Nothing on the page scrolls sideways, Ask open or not: a line's note for screen readers is held inside its line (a fix that belongs to
-   moonglass's Outline), the column beside the notebook gives up room before the notebook does, and the notebook's head wraps. */
-.mf-projects .mg-outline-note {
-  top: 0;
-  left: 0;
-}
+/* Nothing on the page scrolls sideways, Ask open or not: the column beside the notebook gives up room before the notebook does, and the
+   notebook's head wraps (a line's note for screen readers is held inside its line by the kit's Outline). */
 .pg-side {
   flex: 0 1 380px;
   min-width: 280px;
@@ -2593,132 +2452,11 @@ html:root {
   min-width: 160px;
 }
 
-/* The agent over Ask's input, as ArgoFab draws it on purpose (ask/agentline.tsx): one 17 px line at the input's right end, so the input
-   never moves; its dot lit while it listens and breathing while it works, its name and its model quiet word buttons, and "working…"
-   alone at the left end. */
-.agent-line {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-  height: 17px;
-  margin: 0 6px 6px;
-  color: var(--mg-dim);
-  font-size: 12px;
-  line-height: 17px;
-}
-.agent-line-dot {
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--mg-faint);
-  transition: background-color 0.3s ease;
-}
-.agent-line.is-listening .agent-line-dot {
-  background: var(--mg-accent);
-}
-.agent-line.is-working .agent-line-dot {
-  background: var(--mg-accent);
-  animation: agent-working 1.8s ease-in-out infinite;
-}
-@keyframes agent-working {
-  50% {
-    opacity: 0.35;
-  }
-}
-:root[data-motion='calm'] .agent-line.is-working .agent-line-dot {
-  animation: none;
-}
-.agent-line-state.is-working {
-  order: -1;
-  margin-right: auto;
-  color: var(--mg-faint);
-}
-.agent-line-dots {
-  display: inline-block;
-  width: 1.2em;
-}
-.agent-line :is(.agent-line-name, .agent-line-model) {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-.agent-line .agent-line-model {
-  color: var(--mg-faint);
-}
-.agent-line :is(.agent-line-name, .agent-line-model):hover {
-  color: var(--mg-text);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-.agent-line :is(.agent-line-name, .agent-line-model):focus-visible {
-  outline: 2px solid var(--mg-focus-ring, var(--mg-accent));
-  outline-offset: 1px;
-}
-.agent-line-twist {
-  margin-left: 3px;
-  font-size: 10px;
-}
-.agent-pop {
-  min-width: 220px;
-  padding: 4px;
-}
-.agent-pop-head {
-  margin: 0;
-  padding: 6px 10px 4px;
-  color: var(--mg-text);
-  font-size: 12px;
-  font-weight: 600;
-}
-.agent-pop-head span {
-  color: var(--mg-faint);
-  font-weight: 400;
-}
-.agent-pop-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  width: 100%;
-  padding: 6px 10px;
-  border: 0;
-  border-radius: var(--mg-radius);
-  background: none;
-  color: var(--mg-text);
-  font: inherit;
-  font-size: 13px;
-  text-align: left;
-  cursor: pointer;
-}
-.agent-pop-item:is(:hover, :focus-visible) {
-  background: var(--mg-hover, color-mix(in srgb, var(--mg-text) 7%, transparent));
-  outline: none;
-}
-.agent-pop-item kbd {
-  color: var(--mg-faint);
-  font: inherit;
-  font-size: 11px;
-}
-.agent-pop-item.is-model {
-  cursor: default;
-}
-.agent-pop-note {
-  margin: 0;
-  padding: 4px 10px 8px;
-  color: var(--mg-faint);
-  font-size: 12px;
-}
-
 /* Ask on the page: one left edge for all of it. What was said, its first line, the things to ask and the box line up with what it sees. */
 .pg-ask .mg-messages-empty {
   margin-left: 0;
 }
-.pg-ask .agent-line {
+.pg-ask .mg-agent-line {
   margin: 0 0 6px;
 }
 .ask-first {
@@ -2810,16 +2548,6 @@ html:root {
 :root[data-tier='flat'][data-page] :is(.mg-view, .mf-projects .mg-outline-line, .mg-part) {
   animation: none;
 }
-.agent-pop-rule {
-  display: block;
-  height: 1px;
-  margin: 4px 6px;
-  background: var(--mg-line);
-}
-.agent-pop-item:disabled {
-  cursor: default;
-  opacity: 0.6;
-}
 
 /* The index folded away to the left by Ctrl+\ on the page, and the page taking its room on the same curve: it comes back as the kit has
    things come (eased out, the longer), and goes as they leave (eased in, the shorter). Its lines keep their width as it goes, so it
@@ -2882,20 +2610,6 @@ html:root {
 
 .pg-beside > .mg-small-heading {
   margin: 0;
-}
-/* A model in the list: its name and version, "(default)" faintly where it is the one its program's own default stands for, and its
-   description faint under it. */
-.agent-pop-model {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-.agent-pop-default,
-.agent-pop-about {
-  color: var(--mg-faint);
-}
-.agent-pop-about {
-  font-size: 11.5px;
 }
 
 /* A pack a cell needs, offered in one line under the cell's label: what it runs on now, and the offer as a quiet button. */
