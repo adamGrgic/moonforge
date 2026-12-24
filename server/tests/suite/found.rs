@@ -10,8 +10,8 @@ use std::time::{Duration, Instant};
 use app_server::client::Refused;
 use app_server::code::Code;
 use app_server::found::{
-    Ready, Source, first_model, found, joined, judged, login_path, modelled, offered, signed_out, stands_for,
-    with_model,
+    EMPTY_KEPT, Ready, Source, first_model, found, joined, judged, kept_still, login_path, modelled, offered,
+    offers_model, signed_out, stands_for, with_model,
 };
 use serde_json::{Value, json};
 
@@ -156,6 +156,7 @@ fn a_model_its_program_reported_is_carried_to_what_ask_is_told_and_those_it_offe
         (&on["model"], &on["reported"], on.get("chosen")),
         (&json!("standin-model-2"), &json!("maker-swift-2-1"), None)
     );
+    assert_eq!(on["default_is"], json!("s1"), "the one its own default stands for, worked out here for the page");
     assert_eq!(
         on["models"],
         json!([
@@ -177,15 +178,60 @@ fn a_model_nobody_reported_is_left_out_and_never_guessed() {
 }
 
 #[test]
-fn a_model_chosen_is_sent_with_the_slot_as_it_is_and_default_is_none() {
-    let slot = json!({ "name": "guide", "adapter": "standin", "project": "moonforge", "channel": "ask-p1", "scopes": ["projects"], "permission_mode": "edit", "instructions": "Be kind.", "model": null, "active": true, "sees": {} });
-    let said = with_model(&slot, "standin-model-2");
+fn a_model_chosen_is_sent_by_the_slots_name_alone_so_all_else_is_kept_and_default_clears_it() {
+    let slot = json!({ "name": "guide", "adapter": "standin", "project": "moonforge", "channel": "ask-p1", "scopes": [], "permission_mode": "edit", "instructions": "Be kind.", "model": null, "active": true, "sees": {} });
     assert_eq!(
-        said,
-        json!({ "name": "guide", "adapter": "standin", "project": "moonforge", "channel": "ask-p1", "scopes": ["projects"], "permission_mode": "edit", "instructions": "Be kind.", "model": "standin-model-2" })
+        with_model(&slot, "standin-model-2"),
+        json!({ "name": "guide", "model": "standin-model-2" }),
+        "scopes said as [] would be widened if sent back"
     );
-    assert_eq!(with_model(&slot, "default")["model"], Value::Null);
-    assert_eq!(with_model(&slot, " ")["model"], Value::Null);
+    // `null` keeps a slot's model as it was there; `""` alone clears it.
+    assert_eq!(with_model(&slot, "default")["model"], json!(""));
+    assert_eq!(with_model(&slot, " ")["model"], json!(""));
+}
+
+#[test]
+fn only_a_model_its_program_offers_may_be_chosen() {
+    let offers = json!({ "models": [{ "id": "default" }, { "id": "deep" }, { "id": "swift" }] });
+    assert!(offers_model(Some(&offers), "deep") && offers_model(Some(&offers), "default"));
+    assert!(!offers_model(Some(&offers), "made-up"), "an id it never offered");
+    assert!(!offers_model(Some(&offers), ""));
+    assert!(!offers_model(Some(&json!({ "models": [{ "id": "default" }] })), "deep"));
+    assert!(!offers_model(None, "deep"), "nothing offered, nothing taken");
+}
+
+#[test]
+fn a_list_with_models_is_kept_all_session_and_an_empty_one_for_a_short_while() {
+    let asked = Instant::now();
+    let some = json!({ "models": [{ "id": "deep" }] });
+    assert!(kept_still(&some, asked, asked + Duration::from_secs(86_400)));
+    for empty in [json!({ "models": [] }), Value::Null] {
+        assert!(kept_still(&empty, asked, asked + Duration::from_secs(1)), "not asked again at every look");
+        assert!(!kept_still(&empty, asked, asked + EMPTY_KEPT), "asked again once the while is over");
+    }
+}
+
+#[test]
+fn what_a_default_stands_for_is_said_to_the_page_only_where_its_program_has_one_and_by_its_report_only_while_none_is_chosen()
+ {
+    let offers = json!({ "models": [
+        { "id": "default", "note": "Use the usual model (currently Deep 5.5)" },
+        { "id": "deep", "label": "Deep" },
+        { "id": "swift", "label": "Swift" }
+    ] });
+    let of = |slot: Value, offers: &Value| {
+        let mut on = json!({});
+        modelled(&mut on, &slot, Some(offers));
+        on["default_is"].clone()
+    };
+    assert_eq!(of(json!({ "model_reported": "maker-swift-4-5" }), &offers), json!("swift"), "unchosen: what it ran on");
+    assert_eq!(
+        of(json!({ "model": "swift", "model_reported": "maker-swift-4-5" }), &offers),
+        json!("deep"),
+        "chosen: it ran on what was chosen, so the note says"
+    );
+    let no_default = json!({ "models": [{ "id": "deep" }, { "id": "swift" }] });
+    assert_eq!(of(json!({ "model_reported": "maker-swift-4-5" }), &no_default), Value::Null);
 }
 
 #[test]

@@ -4,6 +4,10 @@
 
 import type { Piece } from './notebook.ts';
 
+/** The lesson a file of it is of, by its id: a step's (`<lesson>--s-<file>`) and an example's (`<lesson>--e-<file>`) less what follows
+ *  the `--`; a lesson's own id as it is. */
+export const lessonOf = (id: string): string => id.replace(/--.*$/, '');
+
 /** What a check is asked of: whether a lab can say an answer is right. */
 export interface Checks {
   kind: string;

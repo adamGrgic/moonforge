@@ -7,7 +7,7 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
@@ -43,8 +43,9 @@ pub struct Agent {
     shown: Mutex<HashMap<String, String>>,
     /// Whether each program here is signed in, asked once a session (`found`): held while it is asked, so that it is asked once.
     ready: Mutex<Option<HashMap<String, crate::found::Ready>>>,
-    /// The models each program said it offers, read once a session from what its check asked (`found::modelled`); `null` where nothing was.
-    offers: Mutex<HashMap<String, Value>>,
+    /// The models each program said it offers, read from what its check asked (`found::modelled`), and when that was: kept all session
+    /// once it says some, and an empty answer for a short while (`found::kept_still`); `null` where nothing was.
+    offers: Mutex<HashMap<String, (Value, Instant)>>,
 }
 
 /// What this server's key may do there: nothing of any other part of it. `blueprints:read` is what hearing a topic of
@@ -275,6 +276,27 @@ impl Agent {
         (known, put)
     }
 
+    /// The models a program says it offers, as its check asked them: kept, unless `again` or kept empty for longer than a short while.
+    /// Asked with nothing held, so that a look elsewhere never waits on another's asking; a list that came empty never takes the place
+    /// of one that came with models.
+    fn models_of(&self, way: &Way, adapter: &str, again: bool) -> Value {
+        let now = Instant::now();
+        let kept = self.offers.lock().expect("offers lock").get(adapter).cloned();
+        if let Some((said, asked)) = &kept
+            && !again
+            && crate::found::kept_still(said, *asked, now)
+        {
+            return said.clone();
+        }
+        let said = self.get(way, &format!("/api/providers/{adapter}/models")).unwrap_or(Value::Null);
+        let some = |said: &Value| said["models"].as_array().is_some_and(|all| !all.is_empty());
+        if let Some((had, _)) = kept.filter(|(had, _)| some(had) && !some(&said)) {
+            return had;
+        }
+        self.offers.lock().expect("offers lock").insert(adapter.to_string(), (said.clone(), now));
+        said
+    }
+
     fn looked(self: &Arc<Self>, project: &str, again: bool) -> Result<Value, Refused> {
         let way = self.open()?;
         let room = self.room(&way, project)?;
@@ -292,19 +314,7 @@ impl Agent {
         // The model it runs on and those it offers, as they were said: by its program, and by its check.
         if let Some(one) = slot(NAME).or_else(|| slot(OWN).filter(|_| !on.is_null())) {
             let adapter = one["adapter"].as_str().unwrap_or_default().to_string();
-            // Kept once its program has said some: a list asked before it has answered is empty, and kept so it would leave the model
-            // unchosen all session, the line naming what the default's note says while the program ran its own default.
-            let offers = (!adapter.is_empty()).then(|| {
-                let mut offers = self.offers.lock().expect("offers lock");
-                if let Some(said) = offers.get(&adapter) {
-                    return said.clone();
-                }
-                let said = self.get(&way, &format!("/api/providers/{adapter}/models")).unwrap_or(Value::Null);
-                if said["models"].as_array().is_some_and(|all| !all.is_empty()) {
-                    offers.insert(adapter.clone(), said.clone());
-                }
-                said
-            });
+            let offers = (!adapter.is_empty()).then(|| self.models_of(&way, &adapter, again));
             crate::found::modelled(&mut on, one, offers.as_ref());
             // Neither chosen nor said: the one its provider marks as its default is chosen for it, as a person's choice would be, so
             // that what is shown is what runs from the first question.
@@ -319,7 +329,7 @@ impl Agent {
             // so that it runs what is shown: what it last reported, else what the default's note names; none where neither says.
             if on.get("chosen").is_none()
                 && one["name"] == NAME
-                && let Some(id) = crate::found::stands_for(offers.as_ref(), one["model_reported"].as_str())
+                && let Some(id) = on["default_is"].as_str().map(str::to_string)
                 && self.send(&way, "POST", "/api/agents", &crate::found::with_model(one, &id)).is_ok()
             {
                 on["chosen"] = json!(id);
@@ -492,18 +502,35 @@ impl Agent {
         say_words(&self.title, &self.id)
     }
 
-    /// Gives the agent started for the person the model chosen for it, or none (`default`: its program chooses), as `mw agent set`
-    /// does; its next question is asked on it. One of the person's own chooses its own model.
+    /// Gives the agent started for the person the model chosen for it, by the id of one its program offers (`default`: its program
+    /// chooses), as `mw agent set` does; its next question is asked on it. Any other id is refused, and one of the person's own
+    /// chooses its own model.
     pub fn choose_model(self: &Arc<Self>, model: &str) -> Result<Value, Refused> {
         let way = self.open()?;
         let agents = self.get(&way, "/api/agents")?;
-        let Some(slot) = found(&agents["agents"], "name", NAME).filter(|one| one["active"] == true) else {
-            return Err(Refused::new(
-                Code::NoProgram,
-                "Only the agent Moonforge starts for you can be given a model here: one of your own chooses its own."
-                    .to_string(),
-            ));
+        let active = |name: &str| found(&agents["agents"], "name", name).filter(|one| one["active"] == true);
+        let Some(slot) = active(NAME) else {
+            if active(OWN).is_some() {
+                return Err(Refused::new(
+                    Code::OwnModel,
+                    "Only the agent Moonforge starts for you can be given a model here: one of your own chooses its own.",
+                ));
+            }
+            return Err(Refused::new(Code::NotThere, "No agent answers here to be given a model: bring one in first."));
         };
+        let adapter = slot["adapter"].as_str().unwrap_or_default();
+        // What it offers as it was last read, and read again where that does not have it: the page lists only what was read.
+        let offered = |again: bool| {
+            let offers = (!adapter.is_empty()).then(|| self.models_of(&way, adapter, again));
+            crate::found::offers_model(offers.as_ref(), model)
+        };
+        if !offered(false) && !offered(true) {
+            let shown: String = model.chars().take(60).collect();
+            return Err(Refused::new(
+                Code::AskedWrongly,
+                format!("Its program offers no model called \"{shown}\": choose one of those its list shows."),
+            ));
+        }
         self.send(&way, "POST", "/api/agents", &crate::found::with_model(slot, model))?;
         Ok(json!({ "model": model }))
     }

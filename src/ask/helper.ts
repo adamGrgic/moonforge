@@ -124,6 +124,8 @@ export interface On {
   chosen?: string;
   reported?: string;
   models?: { id: string; name: string; note?: string; default?: boolean }[];
+  /** The id of the one its program's own default stands for, as the server worked it out. */
+  default_is?: string;
 }
 
 /** What brings in an agent of the person's own: lines for one that runs commands; for an app that cannot, three things. */

@@ -12,7 +12,8 @@ export interface Group {
   id: string;
   name: string;
 }
-/** A step of a lesson after its first, as it ships: a file of its own beside the lesson's, by an id the lesson's with `--` and its number. */
+/** A step of a lesson after its first, as it ships: a file of its own beside the lesson's, by an id the lesson's with `--s-` and its
+ *  file's name (`--` and its number in a lesson that comes with the app itself), so that one put in before it moves nothing. */
 export interface Step {
   id: string;
   kind: Code;
@@ -61,6 +62,8 @@ export interface Merged {
   taken: Taken;
   /** Components whose words are to be written: theirs, where the newer version is taken over what they wrote. */
   writes: [string, string][];
+  /** Steps whose code shipped changed since it was taken: a right answer to what they were is not one to what they are. */
+  unjudged?: string[];
 }
 
 const CODE = new Set<string>(['assembly', 'shader', 'recipe', 'program']);
@@ -289,7 +292,7 @@ class Look {
    * longer goes where they never wrote in it; the name of one they never renamed is taken, and its code where theirs is as it was
    * taken. What they wrote in one stays theirs, and is not offered as an update: a step is merged as a whole lesson's file is not.
    */
-  private restep(id: string, was: readonly Step[], now: readonly Step[], writes: [string, string][]): void {
+  private restep(id: string, was: readonly Step[], now: readonly Step[], writes: [string, string][], unjudged: string[]): void {
     const has = this.pieces.get(id) ?? {};
     const bare = !!(this.taken.lessons[id] ?? this.now.get(id))?.bare;
     const home = has.folder?.id ?? (bare ? null : undefined);
@@ -300,6 +303,7 @@ class Look {
     for (const step of now) {
       const had = this.get(step.id);
       const before = was.find((each) => each.id === step.id);
+      if (before && before.code !== step.code) unjudged.push(step.id);
       if (had) {
         if (before && had.name === before.file && before.file !== step.file) this.tree = this.tree.map((one) => (one.id === step.id ? { ...one, name: step.file, kind: step.kind } : one));
         if (before && wrote(step) !== null && wrote(step) === before.code && before.code !== step.code) writes.push([step.id, step.code]);
@@ -359,6 +363,7 @@ class Look {
   /** The newer version, merged with what they have. */
   merge(): Merged {
     const writes: [string, string][] = [];
+    const unjudged: string[] = [];
     const lessons: Record<string, Took> = { ...this.taken.lessons };
     const fresh = new Set(this.taken.fresh);
     const placed = new Set<string>();
@@ -398,7 +403,7 @@ class Look {
       }
       // The group it ships in is taken with its place, unless both moved it and it waits to be settled.
       if (!held.includes(id)) grouped(next, this.now.get(id)!.group);
-      this.restep(id, was.steps ?? [], this.now.get(id)!.steps ?? [], writes);
+      this.restep(id, was.steps ?? [], this.now.get(id)!.steps ?? [], writes, unjudged);
       if (this.now.get(id)!.steps?.length) next.steps = this.now.get(id)!.steps;
       else delete next.steps;
       lessons[id] = next;
@@ -424,7 +429,7 @@ class Look {
     for (const id of this.order) if (placed.has(id)) this.place(id);
     this.regroup();
     const order = held.reduce((all, id) => putAfter(all, id, this.taken.order), [...this.order]);
-    return { tree: this.tree, taken: { order, lessons, fresh: [...fresh].filter((one) => lessons[one]) }, writes };
+    return { tree: this.tree, taken: { order, lessons, fresh: [...fresh].filter((one) => lessons[one]) }, writes, unjudged };
   }
   /** Whether they changed a lesson that ships no longer: each field against what was taken. */
   private untaken(id: string): { own: boolean }[] {

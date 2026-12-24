@@ -159,8 +159,10 @@ twice more for the 376 of them that have checks or lines they must print.
 **A lesson of several steps.** After the first program's blocks, more words and another `start` begin a step: its own file, tests,
 `expect`, `done` and `answer`, in the lesson's language. Its words end with "> **Then.**" or "> **Further.**" and one more thing to
 do, and each text cell is held to 150 words by itself. `start more.py on` begins the step as the answer of the step above, with what
-is written after it. Each step is packed as a lab of its own (`<id>--2`, `<id>--3`), its file under its words in the lesson's text
-(a `file` block), and judged by a Check my answer of its own under it. A right step offers "Next step ↓", the last one "Next lesson
+is written after it. Each step is packed as a lab of its own, named after its file (`<id>--s-more` for `more.py`), its file under
+its words in the lesson's text (a `file` block), and judged by a Check my answer of its own under it. A step put in before another
+moves nothing written in it. A step whose file is renamed keeps its name with `id=` (`start better.py id=more`), and no two steps of
+a lesson may come to one name. A right step offers "Next step ↓", the last one "Next lesson
 →", and the lesson is done once every step has been right. Assembly's four labs have steps the same way, written in `src/labs.ts`.
 
 **A shader's check, written down.** A GLSL step is judged by what its picture shows at a few places, each a line of its `expect`:

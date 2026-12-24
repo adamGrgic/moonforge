@@ -5,11 +5,13 @@ import type { Kept } from '../../moonglass/src/core/kept.ts';
 import type { Shared } from './shared.ts';
 import type { Pack } from './course/packs.ts';
 import type { Begins, Component } from './tree.ts';
-import { isCode, PICTURES, SETS, shippedIds, Tree } from './tree.ts';
+import { PICTURES, SETS, shippedIds, Tree } from './tree.ts';
 import { LABS } from './labs.ts';
 import { DOT, numberOf, titleOf } from './names.ts';
 import { DONE, doneIn, markDone, markRight, RIGHT, rightIn } from './progress.ts';
+import { lessonOf } from './steps.ts';
 import { lineOf, ofLine } from './dropping.ts';
+import { carrySteps, STEPS_NAMED } from './restepped.ts';
 
 export interface Part {
   id: string;
@@ -127,12 +129,13 @@ function since(all: readonly Workspace[], offered: Offered, came: readonly strin
   }
   return now;
 }
-/** What a lesson had in the part it stood in, which goes with it to the part it is now: its code and its steps', their runs, which of them
- *  were right, whether it was open, and its line among the lessons done. What stays behind is not read again. */
+/** What a lesson had in the part it stood in, which goes with it to the part it is now: the text kept of each of its pieces (its own
+ *  words, its code and its steps'), their runs, which of them were right, whether it was open, and its line among the lessons done. What
+ *  stays behind is not read again. */
 function carry(kept: Kept, from: string, to: string, pieces: readonly Component[]): void {
   const [here, there] = [keptIn(kept, from), keptIn(kept, to)];
   const ids = new Set(pieces.map((one) => one.id));
-  for (const one of pieces.filter(isCode))
+  for (const one of pieces)
     for (const key of [`moonforge.code.${one.id}`, `moonforge.runs.${one.id}`, `moonforge.ran.${one.id}`]) {
       const text = here.read(key);
       if (text !== null) there.write(key, text);
@@ -148,7 +151,7 @@ function carry(kept: Kept, from: string, to: string, pieces: readonly Component[
 }
 
 /** The lessons that ship, in the part they stood in, that is a part of its own now: each, which it is by the lab's id. */
-const lessonsIn = (all: readonly Component[]): string[] => [...new Set(all.flatMap((one) => (one.lab ? [one.lab.replace(/--\d+$/, '')] : [])))];
+export const lessonsIn = (all: readonly Component[]): string[] => [...new Set(all.flatMap((one) => (one.lab ? [lessonOf(one.lab)] : [])))];
 
 /** Each part still called First steps that holds only what shipped, given way to its lessons, each a part of its own in the project it
  *  ships in: at its place there, or before the first part that ships after it. A part that ships, numbered, is numbered again by its
@@ -167,13 +170,16 @@ function unfolded(kept: Kept, all: readonly Workspace[], offered: Offered): Work
     // Anything of theirs in it, a lesson, a file or an output kept, and it stays as it is.
     const ships = shippedIds(part.begins ?? 'labs');
     if (tree.all.some((one) => !ships.has(one.id))) continue;
+    // Nor where a lesson's own words were changed from what ship: they are kept to be read where they were written.
+    if (tree.all.some((one) => one.kind === 'lesson' && tree.words(one.id) !== tree.came(one.id))) continue;
     const going = lessonsIn(tree.all).map((lab) => ({ lab, to: offered.find((one) => one.part.begins === lab && one.was?.includes(part.id)) }));
     if (!going.length || going.some(({ to }) => !to)) continue;
     // A project that was deleted is not made again, nor a part given twice; and the project it is in keeps a part.
     if (going.some(({ to }) => !projects().some((one) => one.id === to!.project.id)) || going.some(({ to }) => projects().some((one) => one.parts.some((each) => each.id === to!.part.id)))) continue;
     if (from.parts.length === 1 && going.every(({ to }) => to!.project.id !== from.id)) continue;
-    const open = tree.get(keptIn(kept, part.id).read('moonforge.open'))?.lab?.replace(/--\d+$/, '');
-    for (const { lab, to } of going) carry(kept, part.id, to!.part.id, tree.all.filter((one) => one.lab?.replace(/--\d+$/, '') === lab));
+    const opened = tree.get(keptIn(kept, part.id).read('moonforge.open'))?.lab;
+    const open = opened === undefined ? undefined : lessonOf(opened);
+    for (const { lab, to } of going) carry(kept, part.id, to!.part.id, tree.all.filter((one) => one.lab !== undefined && lessonOf(one.lab) === lab));
     const before = new Map(projects().map((one) => [one.id, one.parts.map((each) => each.id)]));
     now = now.map((space) => ({
       ...space,
@@ -230,7 +236,7 @@ const FIRSTS: Project = { id: 'learning', name: 'Assembly', parts: [], last: LES
 export const GIVEN: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
   [...new Set([...LESSONS, ...SINCE].map(({ project }) => project.id))].map((id) => [id, [...LESSONS, ...SINCE].filter(({ project }) => project.id === id).map(({ part }) => part.name)]),
 );
-const beginsWith = (offered: Offered): All => ({ at: HOME.id, all: since([{ ...HOME, projects: [FIRSTS], last: FIRSTS.id }], offered), came: cameWith(offered, [LESSONS_APART]) });
+const beginsWith = (offered: Offered): All => ({ at: HOME.id, all: since([{ ...HOME, projects: [FIRSTS], last: FIRSTS.id }], offered), came: cameWith(offered, [LESSONS_APART, STEPS_NAMED]) });
 
 interface Move {
   project: string;
@@ -352,7 +358,17 @@ export class Places {
     this.kept = kept;
     this.offered = [...LESSONS, ...SINCE, ...ofPacks(packs)];
     this.now = read(kept, this.offered);
+    if (known) this.stepsNamed();
     if (known) this.takeUp();
+  }
+
+  /** What was kept under the old names of a course's steps, by their place, carried to the names of their files, once: where the
+   *  courses could be read, and written at once, so that it is never carried again over what was done since (restepped.ts). */
+  private stepsNamed(): void {
+    if (this.now.came?.includes(STEPS_NAMED)) return;
+    carrySteps(this.kept, this.now.all.flatMap((one) => one.projects).flatMap((one) => one.parts), (part) => keptIn(this.kept, part));
+    this.now = { ...this.now, came: [...(this.now.came ?? []), STEPS_NAMED] };
+    this.kept.write(KEY, JSON.stringify(this.now));
   }
 
   /** The newer names of what ships, three ways as a lesson is (updates.ts): the one taken, the one now, and theirs. A part that ships no

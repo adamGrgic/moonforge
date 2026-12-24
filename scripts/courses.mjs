@@ -29,7 +29,9 @@
 //   More words, at most 150, and last "> **Then.**" or "> **Further.**" (or "> **Try it.**") with one more thing to do.
 //   ```python start more.py on     a further step: another program, with its own tests, expect, done and answer after it. `on` says
 //                                  it goes on from the step above: it begins as that step's answer, with what is written here after it.
-//                                  Without `on` it begins anew. Each step is checked by itself, and the lesson is done once all are right
+//                                  Without `on` it begins anew. Each step is checked by itself, and the lesson is done once all are right.
+//                                  A step's id is the lesson's and its file's name (`<lesson>--s-more`), so a step put in before it moves
+//                                  nothing; a step whose file is renamed says the name it had, `start new.py id=more`, and no two are one
 //   ```python example walk.py      an example: a program that is run and not judged, with no tests, expect, done or answer. It may stand
 //                                  anywhere, first too; the lesson's id stays with its first judged program, and an example must run
 //                                  without an error
@@ -56,6 +58,9 @@ import { basename, join } from 'node:path';
 import { dirname } from 'node:path';
 import { faultsOf, numberOf, seriesFaults } from '../src/names.ts';
 import { diagramProblem, FIGURE_MOST, FIGURE_TYPES, figuresIn, simProblems, visualsIn, withoutVisuals } from '../src/visuals.ts';
+
+/** A file's name as an id is made of it: less its ending, in small letters, digits and dashes. */
+const stemOf = (file) => file.replace(/\.[a-z]+$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
 /** A line that ends a text cell, so that another may follow it. */
 const CELL = '<!-- cell -->';
@@ -97,7 +102,7 @@ export function partOf(text, named) {
             if (goes || fixed) wrong(`"${now.title}" has an example that says ${goes ?? `id=${fixed}`}: an example begins as it is written, and has no id of its own`);
             now.cells.push({ kind: 'example', file, lang, start: body });
           } else {
-            if (!first && fixed) wrong(`"${now.title}" says an id on a step after its first: only the first program says the lesson's id`);
+            if (!first && fixed && !/^[a-z0-9-]{1,22}$/.test(fixed)) wrong(`"${now.title}" says id=${fixed} on a step, and a step's id is small letters, digits and dashes, at most 22`);
             if (first && goes === 'on') wrong(`"${now.title}" begins with a program that goes on: only a step after the first goes on from the one above`);
             now.cells.push({ kind: 'program', file, lang, start: body, ...(goes === 'on' ? { on: true } : {}), ...(fixed ? { fixed } : {}) });
           }
@@ -150,11 +155,14 @@ export function partOf(text, named) {
       if (step.on && !above.answer) wrong(`"${one.title}": step ${n} goes on from the step above, which has no answer to begin from`);
       // A step that goes on begins as the answer of the one above, with its own code after it.
       const start = step.on ? (step.start.trim() ? `${above.answer.trimEnd()}\n\n\n${step.start}` : above.answer) : step.start;
-      const { kind: _, lang: __, words: ___, ...rest } = step;
-      return { ...rest, id: `${one.id}--${n}`, start };
+      const { kind: _, lang: __, words: ___, fixed: ____, ...rest } = step;
+      // Named after its file, as an example is, so that a step put in before it does not move what was written in it onto another.
+      return { ...rest, id: `${one.id}--s-${step.fixed ?? stemOf(step.file)}`.slice(0, 64), start };
     });
+    for (const [at, step] of one.steps.entries())
+      if (one.steps.findIndex((each) => each.id === step.id) !== at) wrong(`"${one.title}" has two steps whose files give them one id, ${step.id}: rename one, or say id= on it`);
     // An example's id is the lesson's with its file's name, so that what is written in it is kept as it is moved.
-    one.examples = cells.filter((cell) => cell.kind === 'example').map(({ file, start }) => ({ id: `${one.id}--e-${file.replace(/\.[a-z]+$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`.slice(0, 64), file, start }));
+    one.examples = cells.filter((cell) => cell.kind === 'example').map(({ file, start }) => ({ id: `${one.id}--e-${stemOf(file)}`.slice(0, 64), file, start }));
     for (const cell of cells) if (cell.kind === 'words') cell.text = tidy(cell.text);
     one.cells = cells.filter((cell) => cell.kind === 'words').map((cell) => cell.text);
     // What each text cell asks: the last before each judged program, since the one above, ends with it: Try it before the first, and

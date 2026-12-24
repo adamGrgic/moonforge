@@ -1,7 +1,8 @@
 // The models an agent runs on and offers, made readable for its line over Ask's input: as its program said them, never guessed, and
 // naming no maker or program. An id of the shape `<maker>-<family>-5-5` reads "Family 5.5"; a note that states a name and its version
 // ("… Swift 2.1 · …") gives that name, and the rest of it is its description. A program's own default is no model of its own: it is the
-// one its note (or, before that, the model it reported) says, marked "(default)" in the list and shown by its name alone on the line. Pure.
+// one the server says it stands for (`default_is`, worked out there alone), marked in the list and shown by its name alone on the line.
+// Pure.
 
 export interface Offered {
   id: string;
@@ -15,6 +16,8 @@ export interface Known {
   chosen?: string;
   reported?: string;
   models?: Offered[];
+  /** The id of the offered model its program's own default stands for, as the server worked it out; none where it could not say. */
+  default_is?: string;
 }
 export interface Listed {
   id: string;
@@ -67,11 +70,11 @@ export function modelsOf(on: Known, fresh = false): { line: string | null; list:
       return { id: one.id, name: said?.name ?? one.name, about: said ? said.about : (one.note ?? ''), chosen: false, isDefault: false };
     });
   const ran = on.reported ? readable(on.reported) : null;
-  // Which one the program's own default stands for: what its note says, else, while nothing is chosen, what it reported running on.
-  const stands = stated(own?.note)?.name ?? (!on.chosen || on.chosen === 'default' ? ran : null);
   const named = (name: string | null) => list.find((one) => same(one.name, name)) ?? list.find((one) => !!name && family(one.name) === family(name)) ?? null;
-  const theDefault = own ? named(stands) : null;
+  // Which one the program's own default stands for is the server's to say.
+  const theDefault = own ? (list.find((one) => one.id === on.default_is) ?? null) : null;
   if (theDefault) theDefault.isDefault = true;
+  const stands = theDefault?.name ?? null;
   const picked = on.chosen && on.chosen !== 'default' ? (list.find((one) => one.id === on.chosen) ?? null) : null;
   const chosen = fresh && picked ? picked : ran ? named(ran) : (picked ?? theDefault);
   if (chosen) chosen.chosen = true;

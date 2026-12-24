@@ -8,6 +8,8 @@ project: cu2 | 2 · Working together
 
 `atomicAdd(&count[0], 1)` makes the three steps into one. Nobody can come between. It is slower, for then they queue.
 
+On the processor, which stands in for a card, the threads of a block take turns, so the count may come out whole. The race is there all the same, and Check my answer looks for the atomic add.
+
 > **Try it.** Mend it.
 
 ```cuda start race.cu
@@ -29,6 +31,16 @@ int main() {
 ```
 ```expect
 4096000 of 4096000
+```
+```cuda tests
+// Where the threads of a block take turns, a race can hide: there, each add is looked at, and has to be one step.
+#ifdef __CUDACC__
+static struct Looked { ~Looked() { printf("@ok It was counted on a card.\n"); } } looked;
+#else
+static struct Looked {
+  ~Looked() { printf(here::adds ? "@ok Each add is one step.\n" : "@no Each add is still three steps, and a card would lose some. Make it one.\n"); }
+} looked;
+#endif
 ```
 ```done
 Ask of every write: can somebody else write there too?

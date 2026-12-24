@@ -35,3 +35,14 @@ const added = (store: Store, key: string, more: readonly string[]): void => {
 export const markDone = (store: Store, ...lines: readonly string[]): void => added(store, DONE, lines);
 /** Files whose answers were right, kept so in their part's store. */
 export const markRight = (store: Store, ...files: readonly string[]): void => added(store, RIGHT, files);
+/** Files no longer right, kept so: a step whose code changed as it shipped is to be answered again. */
+export function unmarkRight(store: Store, ...files: readonly string[]): void {
+  const was = names(store.read(RIGHT));
+  if (files.some((one) => was.has(one))) store.write(RIGHT, JSON.stringify([...was].filter((one) => !files.includes(one))));
+}
+/** What is kept of either said under other names, each given its new one by `named`: as a step's old name is carried to its new one. */
+export function renamedIn(store: Store, key: typeof DONE | typeof RIGHT, named: (one: string) => string): void {
+  const was = [...names(store.read(key))];
+  const now = [...new Set(was.map(named))];
+  if (JSON.stringify(now) !== JSON.stringify(was)) store.write(key, JSON.stringify(now));
+}
