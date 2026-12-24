@@ -7,6 +7,18 @@ A sentence comes word by word, and what a word means depends on what came before
 
 `state = tanh(a · state + b · input)`. The same three numbers at every step, however long the sentence. This is a **recurrent network**.
 
+Unrolled, it is one neuron written out once for each step:
+
+```diagram
+across
+title: One neuron, unrolled: the same a and b at every step, and each state handed on to the next
+x1[Input 1]:::0 -- b --> s1(State 1):::2
+x2[Input 2]:::0 -- b --> s2(State 2):::2
+x3[Input 3]:::0 -- b --> s3(State 3):::2
+s1 -- a --> s2
+s2 -- a --> s3
+```
+
 A task it can do with one neuron: remember whether there was ever a 1. Once on, it must stay on by itself.
 
 **In practice.** For years recurrent networks were the usual way to handle speech, text and other sequences. Most language models now use another design, but carrying a state from step to step is still in use.
@@ -54,6 +66,63 @@ def run(inputs):
 
 ## How long a note lasts
 With `A` below 1 a memory fades, and above some border it holds itself up. Where is that border?
+
+Play it with `a` up to 1 and watch the line after the 1: it always falls below the dashed line in the end, and more slowly the nearer `a` comes to 1. What lies past 1 is yours to measure.
+
+```sim
+// A one-neuron memory after a single 1: each step the state is tanh(a · state + b · input). Watch the state after the 1 comes,
+// and whether it stays above the dashed line at 0.5 or fades below it. The nearer a comes to 1, the longer the note lasts.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'a', kind: 'number', default: 0.8, range: [0.2, 1, 0.1], says: 'How much of its own state the neuron hands itself' },
+          { name: 'b', kind: 'number', default: 2, range: [0.5, 3, 0.5], says: 'How much the input counts' },
+        ],
+        measures: [{ name: 'state' }],
+      },
+      init: (params) => ({ a: params.a, b: params.b, t: 0, state: 0, way: [] }),
+      step(s) {
+        const input = s.t === 2 ? 1 : 0;
+        const state = Math.tanh(s.a * s.state + s.b * input);
+        return { ...s, t: s.t + 1, state, way: [...s.way, state] };
+      },
+      measures: (s) => ({ state: s.state }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, s, view) {
+        const left = 40, right = view.width - 16, top = 20, floor = view.height - 40;
+        const x = (t) => left + ((right - left) * t) / 40;
+        const y = (v) => floor - (floor - top) * v;
+        c.strokeStyle = view.look.line;
+        c.beginPath(); c.moveTo(left, floor); c.lineTo(right, floor); c.moveTo(left, top); c.lineTo(left, floor); c.stroke();
+        c.setLineDash([4, 4]);
+        c.beginPath(); c.moveTo(left, y(0.5)); c.lineTo(right, y(0.5)); c.stroke();
+        c.setLineDash([]);
+        c.fillStyle = view.look.tints.orange;
+        c.fillRect(x(2) - 3, y(1), 6, floor - y(1));
+        c.strokeStyle = view.look.accent;
+        c.lineWidth = 2;
+        c.beginPath();
+        s.way.forEach((v, t) => (t ? c.lineTo(x(t), y(v)) : c.moveTo(x(t), y(v))));
+        c.stroke();
+        c.lineWidth = 1;
+        c.fillStyle = view.look.dim;
+        c.font = '12px sans-serif';
+        c.fillText('the 1 comes in', x(2) + 6, y(1) + 12);
+        c.fillText('0.5', 8, y(0.5) + 4);
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        c.fillText(`step ${s.t}: the state is ${s.state.toFixed(3)}`, left, view.height - 14);
+      },
+      says: (s) => `Step ${s.t}: the state is ${s.state.toFixed(3)}.`,
+    },
+  },
+  { title: 'A note that fades', steps: 40, rate: 6, charts: ['state'] },
+);
+```
 
 Measure it. After a single 1, count the steps for which the state is still above 0.5. Then try `A` closer and closer to the border, with `B` held at 2.
 
@@ -170,6 +239,13 @@ def run(steps):
 Eight inputs, **three** neurons, eight outputs, and the network has only to give back what it was given. No labels are needed: the input is the answer.
 
 But all has to pass through three numbers. So it must find a short way to say which of the eight it was. This is an **autoencoder**.
+
+```diagram
+across
+title: An autoencoder: eight numbers in, squeezed through three, and eight given back
+input[Eight inputs, one of them on]:::0 -- W --> code(A code of three numbers):::3
+code -- V --> output[Eight outputs, the input again]:::0
+```
 
 - Look at the grid `code` at the end: a row for each input. With three switches you can write eight numbers. It has found, or nearly, **counting in twos**.
 
@@ -319,6 +395,77 @@ How does a computer paint a picture nobody has painted? Take real ones, and add 
 
 Begin with pure noise and go that way again and again. This is **diffusion**.
 
+Play the way there first: real ones with noise added, step by step, till the two kinds are one blur. Learning is to walk it back.
+
+```sim
+// The way there, which diffusion learns to walk back: real ones near -2 and near 2, with noise added step by step.
+// Watch the two heaps, one colour for each kind, spread and melt into one blur,
+// and the share still on their own kind's side fall towards a half.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'points', kind: 'number', default: 300, range: [50, 600, 50], says: 'How many real ones' },
+          { name: 'most', kind: 'number', default: 5, range: [1, 6, 0.5], says: 'How large the noise grows at the end' },
+        ],
+        measures: [{ name: 'noise' }, { name: 'own side' }],
+      },
+      init(params, seed) {
+        let random = seed;
+        const take = () => {
+          const [u, next] = drawn(random);
+          random = next;
+          return u;
+        };
+        const gauss = () => Math.sqrt(-2 * Math.log(1 - take())) * Math.cos(2 * Math.PI * take());
+        const real = [], push = [];
+        for (let i = 0; i < params.points; i += 1) {
+          real.push((i % 2 ? 2 : -2) + 0.2 * gauss());
+          push.push(gauss());
+        }
+        return { real, push, most: params.most, t: 0, s: 0 };
+      },
+      step(state) {
+        const t = Math.min(state.t + 1, 30);
+        return { ...state, t, s: state.most * (t / 30) ** 2 };
+      },
+      measures(state) {
+        const own = state.real.filter((r, i) => (r + state.s * state.push[i] > 0) === (i % 2 === 1)).length;
+        return { noise: state.s, 'own side': own / state.real.length };
+      },
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const bins = [new Array(48).fill(0), new Array(48).fill(0)];
+        state.real.forEach((r, i) => {
+          const at = Math.floor((r + state.s * state.push[i] + 8) * 3);
+          if (at >= 0 && at < 48) bins[i % 2][at] += 1;
+        });
+        const top = Math.max(8, ...bins[0].map((n, at) => n + bins[1][at]));
+        const wide = (view.width - 32) / 48, floor = view.height - 40;
+        for (let at = 0; at < 48; at += 1) {
+          const low = ((floor - 20) * bins[0][at]) / top, high = ((floor - 20) * bins[1][at]) / top;
+          c.fillStyle = view.look.inks[0];
+          c.fillRect(16 + at * wide + 1, floor - low, Math.max(1, wide - 2), low);
+          c.fillStyle = view.look.inks[1];
+          c.fillRect(16 + at * wide + 1, floor - low - high, Math.max(1, wide - 2), high);
+        }
+        c.fillStyle = view.look.dim;
+        c.font = '12px sans-serif';
+        for (const mark of [-6, -4, -2, 0, 2, 4, 6]) c.fillText(String(mark), 16 + (mark + 8) * 3 * wide - 4, floor + 14);
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        c.fillText(`step ${state.t} of 30: noise of size ${state.s.toFixed(2)}`, 16, view.height - 8);
+      },
+      says: (state) => `Step ${state.t}: noise of size ${state.s.toFixed(2)}.`,
+    },
+  },
+  { title: 'Noise, step by step', steps: 30, rate: 5, charts: ['own side'] },
+);
+```
+
 Here the "pictures" are single numbers, near -2 or near 2. `better(x, s)` is the best guess at what x was before noise of size s was added. A trained network would say it.
 
 **In practice.** Many of today's image generators work this way: they start from noise and take many small steps towards a picture. The words a person types steer which way each step goes.
@@ -398,6 +545,22 @@ def paint(steps=30):
 
 ## How few steps will do?
 Thirty steps make a painting slowly. Fewer would be quicker, but each would have to jump further, and the guess it jumps by is surest when the noise is small.
+
+With 10 steps, the noise falls so. See it as a chart: the first jumps are long, and the last short, where the guess is surest.
+
+| Step | Noise left |
+|---:|---:|
+| 0 | 5.00 |
+| 1 | 4.05 |
+| 2 | 3.20 |
+| 3 | 2.45 |
+| 4 | 1.80 |
+| 5 | 1.25 |
+| 6 | 0.80 |
+| 7 | 0.45 |
+| 8 | 0.20 |
+| 9 | 0.05 |
+| 10 | 0.00 |
 
 Real ones lie about 0.2 from their kind, as `OWN` says. So measure how far what is made lies from its nearest kind: the root of the mean of the squared distances. Made well, that is about 0.2.
 
