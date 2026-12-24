@@ -43,6 +43,8 @@ pub struct Agent {
     shown: Mutex<HashMap<String, String>>,
     /// Whether each program here is signed in, asked once a session (`found`): held while it is asked, so that it is asked once.
     ready: Mutex<Option<HashMap<String, crate::found::Ready>>>,
+    /// The models each program said it offers, read once a session from what its check asked (`found::modelled`); `null` where nothing was.
+    offers: Mutex<HashMap<String, Value>>,
 }
 
 /// What this server's key may do there: nothing of any other part of it. `blueprints:read` is what hearing a topic of
@@ -82,6 +84,7 @@ impl Agent {
             hearers: Mutex::default(),
             shown: Mutex::default(),
             ready: Mutex::default(),
+            offers: Mutex::default(),
         })
     }
 
@@ -278,7 +281,7 @@ impl Agent {
         let agents = self.get(&way, "/api/agents")?;
         let mut packages = self.get(&way, "/api/packages")?;
         let slot = |name: &str| found(&agents["agents"], "name", name).filter(|one| one["active"] == true);
-        let on = match (slot(NAME), slot(OWN)) {
+        let mut on = match (slot(NAME), slot(OWN)) {
             (Some(one), _) => json!({ "program": one["adapter"], "own": false, "state": "listening" }),
             // Invited and not come yet is nobody yet.
             (None, Some(one)) if one["external"]["joined"] == true => {
@@ -286,6 +289,20 @@ impl Agent {
             }
             _ => Value::Null,
         };
+        // The model it runs on and those it offers, as they were said: by its program, and by its check.
+        if let Some(one) = slot(NAME).or_else(|| slot(OWN).filter(|_| !on.is_null())) {
+            let adapter = one["adapter"].as_str().unwrap_or_default().to_string();
+            let offers = (!adapter.is_empty()).then(|| {
+                let mut offers = self.offers.lock().expect("offers lock");
+                offers
+                    .entry(adapter.clone())
+                    .or_insert_with(|| {
+                        self.get(&way, &format!("/api/providers/{adapter}/models")).unwrap_or(Value::Null)
+                    })
+                    .clone()
+            });
+            crate::found::modelled(&mut on, one, offers.as_ref());
+        }
         // Asked only where nobody answers here yet, so that Run one for me offers only what will start.
         let ready = (on.is_null() || again).then(|| self.readiness(&way, &packages, again));
         if ready.as_ref().is_some_and(|(_, put)| *put) {

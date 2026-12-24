@@ -2445,19 +2445,22 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
   position: absolute;
   z-index: 1;
   top: calc(var(--mf-column-top, 8px) + var(--mf-level-at, 50px));
-  left: 8px;
+  /* The name starts where the search box does, at every level; the chevron up hangs in the room to its left and moves nothing. */
+  left: var(--mf-level-x, 16px);
   right: 8px;
   display: flex;
   align-items: center;
   height: 28px;
 }
 .mf-level-up {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
   min-width: 0;
   height: 28px;
-  padding: 0 8px 0 4px;
+  /* Its press takes the chevron's room too, to the left of where the name starts. */
+  margin-left: -16px;
+  padding: 0 8px 0 16px;
   border: 0;
   border-radius: var(--mg-radius);
   background: none;
@@ -2473,19 +2476,17 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
   outline-offset: -2px;
 }
 .mf-level-chevron {
+  position: absolute;
+  left: 3px;
   color: var(--mg-dim);
   font-size: 16px;
   line-height: 1;
 }
 .mf-level-name {
   overflow: hidden;
-  padding-left: 4px;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.mf-level-up .mf-level-name {
-  padding-left: 0;
 }
 
 /* On the page the scroll bars keep out of sight: none at rest, a 2px line while the pointer is over what scrolls, 4px when it is

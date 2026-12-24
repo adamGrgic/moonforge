@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use app_server::client::Refused;
 use app_server::code::Code;
-use app_server::found::{Ready, Source, found, joined, judged, login_path, offered, signed_out};
+use app_server::found::{Ready, Source, found, joined, judged, login_path, modelled, offered, signed_out};
 use serde_json::{Value, json};
 
 struct Scratch(PathBuf);
@@ -141,4 +141,27 @@ fn a_program_that_does_not_answer_is_not_signed_in_and_a_refusal_of_this_servers
     for status in [0, 401, 403, 404] {
         assert_eq!(judged(&refused(status)), Ready::Unknown, "{status}");
     }
+}
+
+#[test]
+fn a_model_its_program_reported_is_carried_to_what_ask_is_told_and_those_it_offers_with_it() {
+    let mut on = json!({ "program": "standin", "own": false, "state": "listening" });
+    let slot = json!({ "name": "moonforge-assistant", "model_name": "standin-model-2" });
+    let offers = json!({ "models": [{ "id": "default", "label": "", "default": true }, { "id": "s1", "label": "standin-model-1" }, { "id": "s2", "label": "" }] });
+    modelled(&mut on, &slot, Some(&offers));
+    assert_eq!(on["model"], "standin-model-2");
+    assert_eq!(
+        on["models"],
+        json!(["standin-model-1", "s2"]),
+        "a label where it has one, else its id, and never the provider's default as a name"
+    );
+}
+
+#[test]
+fn a_model_nobody_reported_is_left_out_and_never_guessed() {
+    let mut on = json!({ "program": "standin", "own": false, "state": "listening" });
+    modelled(&mut on, &json!({ "name": "moonforge-assistant", "model_name": null }), None);
+    assert!(on.get("model").is_none() && on.get("models").is_none(), "{on}");
+    modelled(&mut on, &json!({ "model_name": "  " }), Some(&json!({ "models": [] })));
+    assert!(on.get("model").is_none() && on.get("models").is_none(), "{on}");
 }

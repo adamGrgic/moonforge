@@ -180,3 +180,27 @@ pub fn offered(programs: Vec<Value>, ready: &HashMap<String, Ready>) -> Vec<Valu
 pub fn signed_out(title: &str, command: &str) -> String {
     format!("{title} is installed, but not signed in: run `{command}` in a terminal once to sign in.")
 }
+
+/// What is known of the model an agent runs on, put on what Ask is told of it (`on`): the one in use, as the carried Mythwright says
+/// it from the program's own report or the slot's choice (`model_name` of its slot), and those its program said it offers, as
+/// `mw agent try` asked them (`models` of its provider). Each only where it was said: none is ever guessed, and none is written in
+/// here.
+pub fn modelled(on: &mut Value, slot: &Value, offers: Option<&Value>) {
+    if let Some(model) = slot["model_name"].as_str().map(str::trim).filter(|one| !one.is_empty()) {
+        on["model"] = json!(model);
+    }
+    let named: Vec<String> = offers
+        .and_then(|said| said["models"].as_array())
+        .into_iter()
+        .flatten()
+        .filter_map(|one| {
+            let label = one["label"].as_str().map(str::trim).filter(|label| !label.is_empty());
+            label
+                .or_else(|| one["id"].as_str().map(str::trim).filter(|id| !id.is_empty() && *id != "default"))
+                .map(str::to_string)
+        })
+        .collect();
+    if !named.is_empty() {
+        on["models"] = json!(named);
+    }
+}
