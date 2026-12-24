@@ -15,6 +15,13 @@ Chances are never below 0, and add up to 1. Would dividing each score by their s
 
 The order stays. The highest score gets the highest chance.
 
+| Word | Score | e to the score | Chance |
+|---|---:|---:|---:|
+| the | 2 | 7.389 | 0.644 |
+| cat | 1 | 2.718 | 0.237 |
+| sat | 0 | 1.000 | 0.087 |
+| mat | -1 | 0.368 | 0.032 |
+
 > **Try it.** Write `softmax(scores)` in these two steps. `the` should get 0.644.
 
 ```javascript start softmax.js
@@ -144,6 +151,55 @@ Softmax has one dial. Divide every score by the same number before softmax: the 
 The order of the words never changes, only how far apart they are.
 
 The lines are each word's chance at temperatures from 0.25 to 4. They are level now, because the temperature is not used yet.
+
+```sim
+// Four scores, 2, 1, 0 and -1 times the gap, and their chances as the temperature turns from 0.1 up to 10. Watch the
+// bars: cold, the top word takes nearly all; hot, the four even out. The order of the bars never changes.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'gap', kind: 'number', default: 1, range: [0.25, 3, 0.25], says: 'How far apart the scores are' },
+          { name: 'pace', kind: 'number', default: 0.05, range: [0.02, 0.2, 0.01], says: 'How fast the dial turns, in tenths of a power of ten each step' },
+        ],
+        measures: [{ name: 'top' }, { name: 'temperature' }],
+      },
+      init: (params) => ({ at: 0, gap: params.gap, pace: params.pace }),
+      step: (state) => ({ ...state, at: Math.min(1, state.at + state.pace / 2) }),
+      measures(state) {
+        const t = 10 ** (-1 + 2 * state.at);
+        const raised = [2, 1, 0, -1].map((s) => Math.exp(((s - 2) * state.gap) / t));
+        const sum = raised.reduce((a, b) => a + b, 0);
+        return { top: raised[0] / sum, temperature: t };
+      },
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const t = 10 ** (-1 + 2 * state.at);
+        const raised = [2, 1, 0, -1].map((s) => Math.exp(((s - 2) * state.gap) / t));
+        const sum = raised.reduce((a, b) => a + b, 0);
+        const words = ['the', 'cat', 'sat', 'mat'];
+        const bottom = view.height - 50;
+        const wide = Math.min(80, view.width / 7);
+        raised.forEach((r, at) => {
+          const chance = r / sum;
+          const x = view.width / 2 + (at - 2) * wide * 1.3;
+          c.fillStyle = view.look.inks[at];
+          c.fillRect(x, bottom - chance * (bottom - 30), wide, chance * (bottom - 30));
+          c.fillStyle = view.look.ink;
+          c.font = '13px sans-serif';
+          c.fillText(`${words[at]} ${chance.toFixed(2)}`, x, bottom + 18);
+        });
+        c.fillText(`temperature ${t.toFixed(2)}`, 12, view.height - 12);
+      },
+      says: (state) => `At temperature ${(10 ** (-1 + 2 * state.at)).toFixed(2)}.`,
+    },
+  },
+  { title: 'Turning the temperature', steps: 40, rate: 4, charts: ['top'] },
+);
+```
 
 > **Try it.** Write `withTemperature(scores, t)`: softmax of every score divided by `t`.
 
@@ -339,6 +395,14 @@ Softmax only looks at how far apart the scores are. Take the same number away fr
 `Math.exp(1000)` is too large for the computer to hold: it gives `Infinity`. Softmax then divides `Infinity` by `Infinity`, and the answer is `NaN`: not a number. One `NaN` spoils everything worked out from it. And scores do get large, most of all when divided by a small temperature.
 
 The way out: take the **largest** score away from all of them first. Then the largest is 0 and the rest are below 0, so `Math.exp` gives numbers from 0 to 1. Nothing grows too large.
+
+```diagram
+across
+title: Softmax that cannot overflow: the largest score is taken away first
+scores[Scores]:::0 --> less[Each less the largest]:::1
+less --> raised[Math.exp of each, from 0 to 1]:::2
+raised --> shared(Each over their sum):::3
+```
 
 > **Try it.** Change `softmax` so that it takes the largest score away first. `Math.max(...scores)` finds it.
 
@@ -625,4 +689,65 @@ function drawTopK(scores, t, k, u) {
   const cut = scores.map((score, i) => (kept.includes(i) ? score : -Infinity));
   return draw(cut, t, u);
 }
+```
+
+## Many draws, two dials
+The temperature and the top k, together. Turn either one, and play it: the counts say how often each word comes out.
+
+```sim
+// The next word drawn again and again from the scores 2, 1, 0 and -1, at a temperature, with only the top k allowed.
+// Watch the counts: a low temperature or a small k gives the first word nearly every time; a high one spreads the draws out.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'temperature', kind: 'number', default: 1, range: [0.1, 5, 0.1], says: 'What the scores are divided by' },
+          { name: 'k', kind: 'number', default: 4, range: [1, 4, 1], says: 'How many of the highest scores may be drawn' },
+        ],
+        measures: [{ name: 'first' }],
+      },
+      init: (params, seed) => ({ random: seed, t: params.temperature, k: params.k, counts: [0, 0, 0, 0] }),
+      step(state) {
+        const kept = [2, 1, 0, -1].map((s, at) => (at < state.k ? Math.exp((s - 2) / state.t) : 0));
+        const sum = kept.reduce((a, b) => a + b, 0);
+        let random = state.random;
+        const counts = [...state.counts];
+        for (let n = 0; n < 10; n += 1) {
+          let [u, next] = drawn(random);
+          random = next;
+          let at = 0;
+          while (at < 3 && u >= kept[at] / sum) (u -= kept[at] / sum), (at += 1);
+          counts[at] += 1;
+        }
+        return { ...state, random, counts };
+      },
+      measures(state) {
+        const all = state.counts.reduce((a, b) => a + b, 0);
+        return { first: all ? state.counts[0] / all : 0 };
+      },
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const words = ['the', 'cat', 'sat', 'mat'];
+        const all = state.counts.reduce((a, b) => a + b, 0) || 1;
+        const bottom = view.height - 50;
+        const wide = Math.min(80, view.width / 7);
+        state.counts.forEach((count, at) => {
+          const x = view.width / 2 + (at - 2) * wide * 1.3;
+          const share = count / all;
+          c.fillStyle = at < state.k ? view.look.inks[at] : view.look.faint;
+          c.fillRect(x, bottom - share * (bottom - 30), wide, share * (bottom - 30));
+          c.fillStyle = view.look.ink;
+          c.font = '13px sans-serif';
+          c.fillText(`${words[at]} ${count}`, x, bottom + 18);
+        });
+        c.fillText(`temperature ${state.t}, top ${state.k}: ${state.counts.reduce((a, b) => a + b, 0)} words drawn`, 12, view.height - 12);
+      },
+      says: (state) => `${state.counts.reduce((a, b) => a + b, 0)} words drawn.`,
+    },
+  },
+  { title: 'Drawing the next word', steps: 100, rate: 8, charts: ['first'] },
+);
 ```

@@ -16,6 +16,16 @@ A model gave `sat` a chance of 0.2, and `sat` came. How surprised should the mod
 
 The chance of two words in a row is the first's chance times the second's given the first. So their surprises add.
 
+| Chance | Surprise, in bits |
+|---:|---:|
+| 1 | 0 |
+| 0.9 | 0.152 |
+| 0.5 | 1 |
+| 0.25 | 2 |
+| 0.125 | 3 |
+| 0.0625 | 4 |
+| 0.01 | 6.644 |
+
 > **Try it.** Write `surprise(p)`, and watch it fall along the line.
 
 ```javascript start surprise.js
@@ -194,6 +204,8 @@ Four words alike are as unsure as four words can be: 2 bits. Here are three othe
 
 Which is the least sure, and which the most? Decide before you run it.
 
+![Three hats of four words each: halves, leaning and one](figures/hats.svg)
+
 > **Then.** Put the three names in `ORDER`, the highest entropy first.
 
 ```javascript start unsure.js on
@@ -324,6 +336,8 @@ Where the model is right, `q` is `p`, and it is the entropy of `p`. Where it is 
 So lower cross-entropy means chances nearer the truth. Pushing it down is **training**.
 
 The truth is a coin, 0.7 for heads. The line tries beliefs from 0.05 to 0.95. Where will it be lowest? Decide, then run.
+
+![The truth p and a belief q of the same hat: each word comes as often as p says, and surprises the model as much as q says](figures/cross.svg)
 
 > **Try it.** Write `surprise` again, then `crossEntropy(p, q)`.
 
@@ -494,6 +508,16 @@ That is the **loss** in training code, in two steps:
 `Math.log` is the natural logarithm. It is like `Math.log2`, but counts multiplying by e where that counts doubling. Its unit is the **nat**, and 1 bit is 0.693 nats.
 
 Sure and right costs nearly 0. Sure and wrong costs much.
+
+```diagram
+across
+title: The loss of one right answer, two ways: through the chances, or straight from the scores
+scores[Scores]:::0 --> soft[Softmax]:::1
+soft --> chance[The chance of the right word]:::2
+chance -- minus its logarithm --> loss(The loss):::3
+scores -.-> lse[The log of the sum of e to each, less the right score]:::5
+lse -.-> loss
+```
 
 > **Try it.** Write `loss(scores, right)`, where `right` is the place of the word that came.
 
@@ -769,4 +793,82 @@ function counted(text) {
   }
   return counts.map((row) => row.map((one) => Math.log(one)));
 }
+```
+
+## Learning the scores
+A model is not given its scores: it finds them, by moving each a little against the slope of its loss, again and again. Play it, and watch the loss come down towards the model made of counts.
+
+```sim
+// The small model of four words learns from the text the cat sat the mat sat the cat sat, starting from scores of 0.
+// Each step moves every score a little against the slope of the loss. Watch the loss fall from log 4, about 1.386, towards
+// the dashed floor of 0.239, which no model of one last word can go below on this text.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [{ name: 'rate', kind: 'number', default: 2, range: [0.25, 8, 0.25], says: 'How far each step moves the scores' }],
+        measures: [{ name: 'loss' }],
+      },
+      init: (params) => ({ rate: params.rate, scores: [0, 1, 2, 3].map(() => [0, 0, 0, 0]), path: [] }),
+      step(state) {
+        const text = [0, 1, 2, 0, 3, 2, 0, 1, 2];
+        const softmax = (row) => {
+          const top = Math.max(...row);
+          const raised = row.map((s) => Math.exp(s - top));
+          const sum = raised.reduce((a, b) => a + b, 0);
+          return raised.map((r) => r / sum);
+        };
+        const slopes = state.scores.map((row) => row.map(() => 0));
+        let loss = 0;
+        for (let i = 0; i + 1 < text.length; i += 1) {
+          const chances = softmax(state.scores[text[i]]);
+          loss -= Math.log(chances[text[i + 1]]);
+          chances.forEach((p, b) => (slopes[text[i]][b] += (p - (b === text[i + 1] ? 1 : 0)) / (text.length - 1)));
+        }
+        const scores = state.scores.map((row, a) => row.map((s, b) => s - state.rate * slopes[a][b]));
+        return { ...state, scores, path: [...state.path, loss / (text.length - 1)].slice(-300) };
+      },
+      measures: (state) => ({ loss: state.path.length ? state.path[state.path.length - 1] : Math.log(4) }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const left = 40;
+        const right = view.width - 16;
+        const top = 20;
+        const bottom = view.height - 40;
+        const y = (v) => bottom - (v / 1.5) * (bottom - top);
+        c.strokeStyle = view.look.faint;
+        c.lineWidth = 1;
+        c.beginPath();
+        c.moveTo(left, top);
+        c.lineTo(left, bottom);
+        c.lineTo(right, bottom);
+        c.stroke();
+        c.setLineDash([6, 5]);
+        c.strokeStyle = view.look.tints.green;
+        c.beginPath();
+        c.moveTo(left, y(0.2387));
+        c.lineTo(right, y(0.2387));
+        c.stroke();
+        c.setLineDash([]);
+        c.strokeStyle = view.look.accent;
+        c.lineWidth = 2;
+        c.beginPath();
+        state.path.forEach((v, at) => {
+          const x = left + ((right - left) * at) / 299;
+          if (at === 0) c.moveTo(x, y(v));
+          else c.lineTo(x, y(v));
+        });
+        c.stroke();
+        const now = state.path.length ? state.path[state.path.length - 1] : Math.log(4);
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        c.fillText(`step ${state.path.length}: loss ${now.toFixed(3)} nats a token; the floor is 0.239`, 12, view.height - 14);
+      },
+      says: (state) => `After ${state.path.length} steps of learning.`,
+    },
+  },
+  { title: 'A model learning its scores', steps: 300, rate: 20, charts: ['loss'] },
+);
 ```

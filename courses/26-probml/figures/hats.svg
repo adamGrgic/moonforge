@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 330 240" width="330" height="240" font-family="sans-serif" font-size="13" fill="none" stroke="currentColor">
+<title>Three hats of four words each: halves, leaning and one. Which is the most unsure?</title>
+<path d="M20 180 H110" stroke-opacity="0.45"/>
+<rect x="24" y="110" width="16" height="70" fill="currentColor" fill-opacity="0.35"/>
+<text x="32" y="194" text-anchor="middle" font-size="10" fill="currentColor" stroke="none" fill-opacity="0.7">0.5</text>
+<rect x="46" y="110" width="16" height="70" fill="currentColor" fill-opacity="0.35"/>
+<text x="54" y="194" text-anchor="middle" font-size="10" fill="currentColor" stroke="none" fill-opacity="0.7">0.5</text>
+<text x="76" y="194" text-anchor="middle" font-size="10" fill="currentColor" stroke="none" fill-opacity="0.7">0</text>
+<text x="98" y="194" text-anchor="middle" font-size="10" fill="currentColor" stroke="none" fill-opacity="0.7">0</text>
+<text x="65" y="216" text-anchor="middle" fill="currentColor" stroke="none">halves</text>
+<path d="M125 180 H215" stroke-opacity="0.45"/>
+<rect x="129" y="124" width="16" height="56" fill="currentColor" fill-opacity="0.35"/>
+<text x="137" y="194" text-anchor="middle" font-size="10" fill="currentColor" stroke="none" fill-opacity="0.7">0.4</text>
+<rect x="151" y="138" width="16" height="42" fill="currentColor" fill-opacity="0.35"/>
+<text x="159" y="194" text-anchor="middle" font-size="10" fill="currentColor" stroke="none" fill-opacity="0.7">0.3</text>
+<rect x="173" y="152" width="16" height="28" fill="currentColor" fill-opacity="0.35"/>
+<text x="181" y="194" text-anchor="middle" font-size="10" fill="currentColor" stroke="none" fill-opacity="0.7">0.2</text>
+<rect x="195" y="166" width="16" height="14" fill="currentColor" fill-opacity="0.35"/>
+<text x="203" y="194" text-anchor="middle" font-size="10" fill="currentColor" stroke="none" fill-opacity="0.7">0.1</text>
+<text x="170" y="216" text-anchor="middle" fill="currentColor" stroke="none">leaning</text>
+<path d="M230 180 H320" stroke-opacity="0.45"/>
+<rect x="234" y="82" width="16" height="98" fill="currentColor" fill-opacity="0.35"/>
+<text x="242" y="194" text-anchor="middle" font-size="10" fill="currentColor" stroke="none" fill-opacity="0.7">0.7</text>
+<rect x="256" y="166" width="16" height="14" fill="currentColor" fill-opacity="0.35"/>
+<text x="264" y="194" text-anchor="middle" font-size="10" fill="currentColor" stroke="none" fill-opacity="0.7">0.1</text>
+<rect x="278" y="166" width="16" height="14" fill="currentColor" fill-opacity="0.35"/>
+<text x="286" y="194" text-anchor="middle" font-size="10" fill="currentColor" stroke="none" fill-opacity="0.7">0.1</text>
+<rect x="300" y="166" width="16" height="14" fill="currentColor" fill-opacity="0.35"/>
+<text x="308" y="194" text-anchor="middle" font-size="10" fill="currentColor" stroke="none" fill-opacity="0.7">0.1</text>
+<text x="275" y="216" text-anchor="middle" fill="currentColor" stroke="none">one</text>
+</svg>

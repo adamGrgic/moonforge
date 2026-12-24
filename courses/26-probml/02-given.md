@@ -12,6 +12,19 @@ Divide each number by the sum of its row, and the row is a hat: after `the`, `ca
 
 Such a chance is said with **given**: the chance of `cat`, given that `the` came last. Its other name is conditional probability. A language model gives no other kind.
 
+```diagram
+across
+title: The text as a chain of hats: each arrow a next word, and how often it came after the last
+the(the):::0 -- 4 in 6 --> cat(cat):::1
+the -- 2 in 6 --> rat(rat):::2
+cat -- 3 in 4 --> sat(sat):::3
+cat -- 1 in 4 --> ran(ran):::4
+rat -- 1 in 2 --> sat
+rat -- 1 in 2 --> ran
+sat -- always --> the
+ran -- always --> the
+```
+
 > **Try it.** Write `hats(counts)`: the table, each row divided by its sum.
 
 ```javascript start after.js
@@ -273,6 +286,8 @@ It is another question, and it has another answer. For the first you divide by t
 
 The chance of one thing given another is not the chance of the other given the one. Taking them for the same is among the commonest mistakes made with chances.
 
+![The counts of what follows what, with the row of rat and the column of sat shaded](figures/rowcol.svg)
+
 > **Try it.** Write `before(counts)`: the table with each column divided by its sum.
 
 ```javascript start before.js
@@ -484,6 +499,17 @@ That is the rule for any text. Its chance is the chance of each word given what 
 The rule is exact where each chance is given **everything** before it. This table looks back one word only. That is a choice of this small model, and not the rule. A real language model looks at all the words so far.
 
 A longer text never gets a larger chance: each further word multiplies it by a number from 0 to 1. The last part of this course turns that product into a sum.
+
+| Times the cat sat | Its chance | Its logarithm |
+|---:|---:|---:|
+| 1 | 0.5 | -0.693 |
+| 2 | 0.25 | -1.386 |
+| 3 | 0.125 | -2.079 |
+| 4 | 0.0625 | -2.773 |
+| 5 | 0.03125 | -3.466 |
+| 6 | 0.015625 | -4.159 |
+| 7 | 0.0078125 | -4.852 |
+| 8 | 0.00390625 | -5.545 |
 
 > **Try it.** Write `chanceOf(sentence)`: the chances along it, multiplied.
 
@@ -833,4 +859,16 @@ function greedy(first, n) {
   }
   return said;
 }
+```
+
+## Round and round
+Always the likeliest letter is a walk round a loop. From `t` it goes to `h`, then `e`, then a space, and a space leads back to `t`.
+
+```diagram
+across
+title: Always taking the likeliest next letter, from t: a loop it never leaves
+t(t):::0 --> h(h):::1
+h --> e(e):::2
+e --> space(a space):::3
+space -- back to t --> t
 ```

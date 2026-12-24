@@ -14,6 +14,8 @@ To draw one, lay the chances end to end on a line from 0 to 1. `the` covers 0 to
 
 The bars count a thousand draws: now all are `the`.
 
+![The chances laid end to end from 0 to 1, and u = 0.62 falling on cat](figures/line.svg)
+
 > **Try it.** Write `pick(u)` so that the bars come out near 500, 300 and 200.
 
 ```javascript start hat.js
@@ -291,6 +293,70 @@ The lines are the share of each word after 10 draws, 100, and on up to 100000. T
 
 Once it runs, look at the ten draws: `sat` never came. Its chance is not 0 for that. Ten are too few to say.
 
+```sim
+// Drawing from the hat of the, cat and sat, and counting. Watch the three bars: after a few draws they are far from the
+// chances, marked by the lines, and as the draws pile up they settle onto them, though seldom exactly.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [{ name: 'draws', kind: 'number', default: 5, range: [1, 200, 1], says: 'How many words are drawn each step' }],
+        measures: [{ name: 'the' }, { name: 'drawn' }],
+      },
+      init: (params, seed) => ({ random: seed, draws: params.draws, counts: [0, 0, 0] }),
+      step(state) {
+        const chances = [0.5, 0.3, 0.2];
+        let random = state.random;
+        const counts = [...state.counts];
+        for (let n = 0; n < state.draws; n += 1) {
+          let [u, next] = drawn(random);
+          random = next;
+          let at = 0;
+          while (at < 2 && u >= chances[at]) (u -= chances[at]), (at += 1);
+          counts[at] += 1;
+        }
+        return { ...state, random, counts };
+      },
+      measures(state) {
+        const all = state.counts[0] + state.counts[1] + state.counts[2];
+        return { the: all ? state.counts[0] / all : 0, drawn: all };
+      },
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const chances = [0.5, 0.3, 0.2];
+        const words = ['the', 'cat', 'sat'];
+        const all = state.counts[0] + state.counts[1] + state.counts[2];
+        const bottom = view.height - 50;
+        const tall = bottom - 30;
+        const wide = Math.min(90, view.width / 5);
+        words.forEach((word, at) => {
+          const x = view.width / 2 + (at - 1.5) * wide * 1.4;
+          const share = all ? state.counts[at] / all : 0;
+          c.fillStyle = view.look.inks[at];
+          c.fillRect(x, bottom - share * tall, wide, share * tall);
+          c.strokeStyle = view.look.ink;
+          c.lineWidth = 2;
+          c.setLineDash([5, 4]);
+          c.beginPath();
+          c.moveTo(x - 6, bottom - chances[at] * tall);
+          c.lineTo(x + wide + 6, bottom - chances[at] * tall);
+          c.stroke();
+          c.setLineDash([]);
+          c.fillStyle = view.look.ink;
+          c.font = '13px sans-serif';
+          c.fillText(`${word} ${share.toFixed(3)}`, x, bottom + 18);
+        });
+        c.fillText(`${all} draws`, 12, view.height - 12);
+      },
+      says: (state) => `${state.counts[0] + state.counts[1] + state.counts[2]} draws so far.`,
+    },
+  },
+  { title: 'Shares settling on chances', steps: 100, rate: 8, charts: ['the'] },
+);
+```
+
 > **Try it.** Write `shares(n)`: draw `n` words with `pick(random())`, and give back the share of each.
 
 ```javascript start count.js
@@ -499,6 +565,19 @@ Another seed gives other draws, with the same chances.
 
 Here `sentence(start, n)` draws `n` words, and is meant to begin from the seed `start`. The program asks for seed 3 twice. Will the two lines be the same? Decide, then run.
 
+```diagram
+across
+title: A small generator, next = (5 · last + 3) % 8, goes through every number from 0 to 7 before the first comes again
+n0(0):::0 --> n3(3):::1
+n3 --> n2(2):::1
+n2 --> n5(5):::1
+n5 --> n4(4):::1
+n4 --> n7(7):::1
+n7 --> n6(6):::1
+n6 --> n1(1):::1
+n1 -- and round again --> n0
+```
+
 > **Try it.** Let `sentence` set `seed` to `start` before it draws.
 
 ```javascript start seed.js
@@ -642,6 +721,15 @@ Nothing is written for you here but `random()`. You have made each piece before:
 - `shares(chances, n, start)`: set the seed to `start`, draw `n` times, and give back the share of each face.
 
 The program then rolls the die 6000 times from the seed 1, and draws the shares as bars. The last bar should stand near 0.5, and the others near 0.1.
+
+| Face | Loaded | Fair |
+|---:|---:|---:|
+| 1 | 0.1 | 0.167 |
+| 2 | 0.1 | 0.167 |
+| 3 | 0.1 | 0.167 |
+| 4 | 0.1 | 0.167 |
+| 5 | 0.1 | 0.167 |
+| 6 | 0.5 | 0.167 |
 
 > **Try it.** Write `pick` and `shares`.
 

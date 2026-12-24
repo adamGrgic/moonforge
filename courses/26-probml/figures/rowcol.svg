@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 310" width="320" height="310" font-family="sans-serif" font-size="13" fill="none" stroke="currentColor">
+<title>The counts of what follows what: the row of rat is what came after rat, and the column of sat is what sat came after</title>
+<text x="70" y="97" text-anchor="end" fill="currentColor" stroke="none">the</text>
+<text x="102" y="60" text-anchor="middle" fill="currentColor" stroke="none">the</text>
+<text x="70" y="141" text-anchor="end" fill="currentColor" stroke="none">cat</text>
+<text x="146" y="60" text-anchor="middle" fill="currentColor" stroke="none">cat</text>
+<text x="70" y="185" text-anchor="end" fill="currentColor" stroke="none">rat</text>
+<text x="190" y="60" text-anchor="middle" fill="currentColor" stroke="none">rat</text>
+<text x="70" y="229" text-anchor="end" fill="currentColor" stroke="none">sat</text>
+<text x="234" y="60" text-anchor="middle" fill="currentColor" stroke="none">sat</text>
+<text x="70" y="273" text-anchor="end" fill="currentColor" stroke="none">ran</text>
+<text x="278" y="60" text-anchor="middle" fill="currentColor" stroke="none">ran</text>
+<rect x="80" y="158" width="220" height="44" fill="currentColor" fill-opacity="0.15"/>
+<rect x="212" y="70" width="44" height="220" fill="currentColor" fill-opacity="0.15"/>
+<rect x="212" y="158" width="44" height="44" stroke-width="3"/>
+<rect x="80" y="70" width="44" height="44" stroke-opacity="0.3"/>
+<text x="102" y="97" text-anchor="middle" fill="currentColor" stroke="none" fill-opacity="0.35">0</text>
+<rect x="124" y="70" width="44" height="44" stroke-opacity="0.3"/>
+<text x="146" y="97" text-anchor="middle" fill="currentColor" stroke="none" fill-opacity="1">4</text>
+<rect x="168" y="70" width="44" height="44" stroke-opacity="0.3"/>
+<text x="190" y="97" text-anchor="middle" fill="currentColor" stroke="none" fill-opacity="1">2</text>
+<rect x="212" y="70" width="44" height="44" stroke-opacity="0.3"/>
+<text x="234" y="97" text-anchor="middle" fill="currentColor" stroke="none" fill-opacity="0.35">0</text>
+<rect x="256" y="70" width="44" height="44" stroke-opacity="0.3"/>
+<text x="278" y="97" text-anchor="middle" fill="currentColor" stroke="none" fill-opacity="0.35">0</text>
+<rect x="80" y="114" width="44" height="44" stroke-opacity="0.3"/>
+<text x="102" y="141" text-anchor="middle" fill="currentColor" stroke="none" fill-opacity="0.35">0</text>
+<rect x="124" y="114" width="44" height="44" stroke-opacity="0.3"/>
+<text x="146" y="141" text-anchor="middle" fill="currentColor" stroke="none" fill-opacity="0.35">0</text>
+<rect x="168" y="114" width="44" height="44" stroke-opacity="0.3"/>
+<text x="190" y="141" text-anchor="middle" fill="currentColor" stroke="none" fill-opacity="0.35">0</text>
+<rect x="212" y="114" width="44" height="44" stroke-opacity="0.3"/>
+<text x="234" y="141" text-anchor="middle" fill="currentColor" stroke="none" fill-opacity="1">3</text>
+<rect x="256" y="114" width="44" height="44" stroke-opacity="0.3"/>
+<text x="278" y="141" text-anchor="middle" fill="currentColor" stroke="none" fill-opacity="1">1</text>
+<rect x="80" y="158" width="44" height="44" stroke-opacity="0.3"/>
+<text x="102" y="185" text-anchor="middle" fill="currentColor" stroke="none" fill-opacity="0.35">0</text>
+<rect x="124" y="158" width="44" height="44" stroke-opacity="0.3"/>
+<text x="146" y="185" text-anchor="middle" fill="currentColor" stroke="none" fill-opacity="0.35">0</text>
+<rect x="168" y="158" width="44" height="44" stroke-opacity="0.3"/>
+<text x="190" y="185" text-anchor="middle" fill="currentColor" stroke="none" fill-opacity="0.35">0</text>
+<rect x="212" y="158" width="44" height="44" stroke-opacity="0.3"/>
+<text x="234" y="185" text-anchor="middle" fill="currentColor" stroke="none" fill-opacity="1">1</text>
+<rect x="256" y="158" width="44" height="44" stroke-opacity="0.3"/>
+<text x="278" y="185" text-anchor="middle" fill="currentColor" stroke="none" fill-opacity="1">1</text>
+<rect x="80" y="202" width="44" height="44" stroke-opacity="0.3"/>
+<text x="102" y="229" text-anchor="middle" fill="currentColor" stroke="none" fill-opacity="1">3</text>
+<rect x="124" y="202" width="44" height="44" stroke-opacity="0.3"/>
+<text x="146" y="229" text-anchor="middle" fill="currentColor" stroke="none" fill-opacity="0.35">0</text>
+<rect x="168" y="202" width="44" height="44" stroke-opacity="0.3"/>
+<text x="190" y="229" text-anchor="middle" fill="currentColor" stroke="none" fill-opacity="0.35">0</text>
+<rect x="212" y="202" width="44" height="44" stroke-opacity="0.3"/>
+<text x="234" y="229" text-anchor="middle" fill="currentColor" stroke="none" fill-opacity="0.35">0</text>
+<rect x="256" y="202" width="44" height="44" stroke-opacity="0.3"/>
+<text x="278" y="229" text-anchor="middle" fill="currentColor" stroke="none" fill-opacity="0.35">0</text>
+<rect x="80" y="246" width="44" height="44" stroke-opacity="0.3"/>
+<text x="102" y="273" text-anchor="middle" fill="currentColor" stroke="none" fill-opacity="1">2</text>
+<rect x="124" y="246" width="44" height="44" stroke-opacity="0.3"/>
+<text x="146" y="273" text-anchor="middle" fill="currentColor" stroke="none" fill-opacity="0.35">0</text>
+<rect x="168" y="246" width="44" height="44" stroke-opacity="0.3"/>
+<text x="190" y="273" text-anchor="middle" fill="currentColor" stroke="none" fill-opacity="0.35">0</text>
+<rect x="212" y="246" width="44" height="44" stroke-opacity="0.3"/>
+<text x="234" y="273" text-anchor="middle" fill="currentColor" stroke="none" fill-opacity="0.35">0</text>
+<rect x="256" y="246" width="44" height="44" stroke-opacity="0.3"/>
+<text x="278" y="273" text-anchor="middle" fill="currentColor" stroke="none" fill-opacity="0.35">0</text>
+<text x="20" y="24" fill="currentColor" stroke="none">last word down the side, next word along the top</text>
+<text x="20" y="300" fill="currentColor" stroke="none" fill-opacity="0.75">One count of 1, shared by a row of 2 and a column of 4.</text>
+</svg>
