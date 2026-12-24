@@ -2818,3 +2818,22 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
 :root[data-tier='flat'] .pg-left {
   transition: none;
 }
+
+/* Check my answer under its cell takes only the room of what it has said: none before it is pressed, so the Add row stands 12 px under
+   it; what it says fades in where it comes, as the kit has changed content do. */
+.pg-check {
+  padding-bottom: 6px;
+}
+.pg-check .mf-answer {
+  min-height: 0;
+  margin-top: 2px;
+}
+.pg-check .mf-answer:empty {
+  display: none;
+}
+.pg-check .mf-answer:not(:empty) {
+  animation: mg-presence-fade-in var(--mg-motion-enter) var(--mg-motion-ease-enter);
+}
+:root[data-tier='flat'] .pg-check .mf-answer {
+  animation: none;
+}
