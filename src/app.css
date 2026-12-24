@@ -2064,11 +2064,6 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
   display: none;
 }
 
-/* The piece in focus: a thin line at its left, and nothing else. */
-[data-page] .nb-piece[data-focus] {
-  box-shadow: -2px 0 0 var(--mg-dim);
-}
-
 /* On the page the registers a piece of assembly writes are in the column beside it; under the piece stays what its step did. */
 [data-page] .nb-piece[data-kind='assembly'] :is(.nb-stood, .nb-came) {
   display: none;
@@ -2170,10 +2165,17 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
   background: var(--mg-hover, color-mix(in srgb, var(--mg-text) 3%, transparent));
   border-radius: 6px 6px 0 0;
 }
+/* The row of tabs is tinted and the chosen tab is not, as a browser draws them: the chosen tab is of a piece with what is under it. The
+   tint is the gliding mark's shadow, which is drawn only outside its own box, so it follows the mark as it glides; the row's scroll box
+   clips it to the row, and what stands beyond that box (the room left for the bar's buttons) is tinted by the bar itself. */
+.tpl {
+  --mf-row-tint: color-mix(in srgb, var(--mg-text) 6%, transparent);
+}
 .mg-workbench .mg-tabbar .mg-tab-mark {
   border: 0;
   border-radius: 6px 6px 0 0;
-  background: color-mix(in srgb, var(--mg-text) 6%, transparent);
+  background: transparent;
+  box-shadow: 0 0 0 100vmax var(--mf-row-tint);
 }
 .mg-workbench .mg-tabbar .mg-tab-mark::before {
   content: none;
@@ -2193,9 +2195,10 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
   justify-content: flex-end;
   /* Over the tabs' row, which takes the presses its buttons leave: the row's empty part is what moves the desktop window. */
   pointer-events: none;
+  /* The room at the window's two edges, beside the row, is tinted as the row is. */
+  background: linear-gradient(to right, var(--mf-row-tint) 8px, transparent 8px calc(100% - 8px), var(--mf-row-tint) calc(100% - 8px));
   height: calc(38px * var(--mg-tall));
   padding: 0 8px;
-  background: none;
   border: 0;
 }
 [data-page] .mg-topbar :is(.mg-brand, .tpl-menubar, .mg-topbar-end) {
@@ -2216,10 +2219,16 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
   display: inline-grid;
 }
 [data-page] .mg-workbench .mg-group > .mg-tabbar {
-  padding-right: 180px;
+  --mf-room: 180px;
+  padding-right: var(--mf-room);
+  background: linear-gradient(to left, var(--mf-row-tint) var(--mf-room), transparent var(--mf-room));
 }
 [data-page][data-desktop] .mg-workbench .mg-group > .mg-tabbar {
-  padding-right: 330px;
+  --mf-room: 330px;
+}
+/* Over Ask the row goes on, tinted the same, behind the bar's buttons. */
+[data-page] .mg-workbench .mg-group[data-group='ask'] {
+  background: linear-gradient(var(--mf-row-tint), var(--mf-row-tint)) top / 100% calc(38px * var(--mg-tall)) no-repeat, var(--mg-raised);
 }
 /* Ask's head is under the row the tabs and the gear are in. */
 [data-page] .pg-ask-head {
@@ -2250,4 +2259,37 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
   flex: 1;
   min-width: 0;
   min-height: 0;
+}
+
+/* A column whose parts are stacked: each under its heading, one under the other with room between them and no line, the last taking
+   what room is left and scrolling by itself. */
+.pg-stacked {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  overflow: hidden;
+}
+.pg-part {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+}
+.pg-part:last-child {
+  flex: 1;
+}
+.pg-part:not(:last-child) {
+  flex: none;
+  max-height: 60%;
+  overflow: auto;
+}
+.pg-part-body {
+  min-height: 0;
+  overflow: auto;
+}
+.pg-part:last-child > .pg-part-body {
+  flex: 1;
+}
+.pg-part .mg-small-heading {
+  margin: 0;
 }

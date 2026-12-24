@@ -74,6 +74,10 @@ export type Beside = 'registers' | 'output' | 'picture' | 'canvas';
 const BESIDE: Readonly<Record<Code, readonly Beside[]>> = { assembly: ['registers', 'output'], shader: ['picture'], recipe: ['canvas'], program: ['output'] };
 export const NAMES: Readonly<Record<Beside, string>> = { registers: 'Registers and memory', output: 'Output', picture: 'Picture', canvas: 'Picture' };
 export const besideOf = (kind: Code | null): readonly Beside[] => (kind ? BESIDE[kind] : []);
+/** How the column lays out what a kind of piece comes to: as tabs, one in sight at a time, or stacked, each under its heading. */
+export type Laid = 'tabs' | 'stacked';
+const LAID: Readonly<Record<Code, Laid>> = { assembly: 'stacked', shader: 'tabs', recipe: 'tabs', program: 'tabs' };
+export const laidOf = (kind: Code | null): Laid => (kind ? LAID[kind] : 'tabs');
 /** The tab shown: the one chosen where the piece has it, else its first. */
 export const shownOf = (kind: Code | null, chosen: Beside | null): Beside | null => {
   const all = besideOf(kind);

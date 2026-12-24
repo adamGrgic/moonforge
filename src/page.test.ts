@@ -4,7 +4,7 @@ import { groupOf, groups, views } from '../../moonglass/src/core/dock.ts';
 import { info } from './info.ts';
 import { piecesOf } from './notebook.ts';
 import { close, dock as docked, group } from '../../moonglass/src/core/dock.ts';
-import { besideFor, besideOf, blanksIn, closable, fillBlank, focusOf, isBlank, isPage, nextBlank, openOnPage, pageDock, sectionOf, sectionLine, sectionsOf, shownOf, withSections } from './page.ts';
+import { besideFor, besideOf, laidOf, blanksIn, closable, fillBlank, focusOf, isBlank, isPage, nextBlank, openOnPage, pageDock, sectionOf, sectionLine, sectionsOf, shownOf, withSections } from './page.ts';
 
 const LESSON = `A processor has no "repeat". It runs one line, then the next.
 
@@ -118,4 +118,11 @@ test('a panel opened by its key on the page is a tab of the column where it is o
   assert.equal(besideFor('picture'), 'picture');
   assert.equal(besideFor('output'), 'output');
   assert.equal(besideFor('ask'), null);
+});
+
+test('the column stacks what assembly comes to, registers over output, and keeps the others as tabs', () => {
+  assert.equal(laidOf('assembly'), 'stacked');
+  assert.equal(laidOf('shader'), 'tabs');
+  assert.equal(laidOf('program'), 'tabs');
+  assert.equal(laidOf(null), 'tabs');
 });

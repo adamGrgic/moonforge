@@ -3,12 +3,12 @@
 
 import type { ComponentChildren } from 'preact';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
-import { FigureTable, Prose, ViewTabs, useHeard } from '../../moonglass/src/preact/index.ts';
+import { FigureTable, Prose, SmallHeading, ViewTabs, useHeard } from '../../moonglass/src/preact/index.ts';
 import type { Bench } from './bench.ts';
 import type { Piece, Ran, Standing } from './notebook.ts';
 import { standingAt } from './notebook.ts';
 import type { Beside } from './page.ts';
-import { besideOf, NAMES, shownOf } from './page.ts';
+import { besideOf, laidOf, NAMES, shownOf } from './page.ts';
 import { explained } from './riscv.ts';
 import type { Code } from './tree.ts';
 
@@ -141,12 +141,22 @@ export function Context({ app, bench, focus, picture, canvas, output }: ContextP
   const last = ran ? Math.max(0, ran.states.length - 1) : 0;
   const step = now?.step ?? null;
   const standing = ran ? standingAt(ran, step ?? last) : null;
+  const partOf = (one: Beside): ComponentChildren => {
+    if (one === 'registers') return ran ? <PieceRegisters bench={bench} ran={ran} standing={standing} /> : null;
+    if (one === 'output') return kind === 'assembly' ? (ran ? <Steps ran={ran} upTo={step ?? last} /> : null) : output();
+    return one === 'picture' ? picture() : canvas();
+  };
+  const stacked = laidOf(kind) === 'stacked' && tabs.length > 1;
   let body: ComponentChildren;
   if (!now || !shown) body = <p class="mf-none">Nothing in this lesson runs. What a piece of code comes to is shown here, beside it.</p>;
-  else if (shown === 'registers') body = ran ? <PieceRegisters bench={bench} ran={ran} standing={standing} /> : null;
-  else if (shown === 'output') body = kind === 'assembly' ? (ran ? <Steps ran={ran} upTo={step ?? last} /> : null) : output();
-  else if (shown === 'picture') body = picture();
-  else body = canvas();
+  else if (stacked)
+    body = tabs.map((one) => (
+      <section key={one} class="pg-part" data-part={one}>
+        <SmallHeading level={3}>{NAMES[one]}</SmallHeading>
+        <div class="pg-part-body">{partOf(one)}</div>
+      </section>
+    ));
+  else body = partOf(shown);
   return (
     <div class="pg-beside">
       {now && (
@@ -155,8 +165,8 @@ export function Context({ app, bench, focus, picture, canvas, output }: ContextP
           {ran && ran.states.length > 1 && <span class="pg-when">{step === null ? `After all ${last} steps` : `Step ${step} of ${last}`}</span>}
         </div>
       )}
-      {tabs.length > 0 && <ViewTabs label="Beside the lesson" look="tools" tabs={tabs.map((id) => ({ id, name: NAMES[id] }))} at={shown ?? ''} onPick={(id) => focus.pick(id as Beside)} />}
-      <div class="pg-body" data-shows={shown ?? undefined}>
+      {tabs.length > 0 && !stacked && <ViewTabs label="Beside the lesson" look="tools" tabs={tabs.map((id) => ({ id, name: NAMES[id] }))} at={shown ?? ''} onPick={(id) => focus.pick(id as Beside)} />}
+      <div class={stacked ? 'pg-body pg-stacked' : 'pg-body'} data-shows={stacked ? undefined : (shown ?? undefined)}>
         {body}
       </div>
       {(checks || answer) && (
