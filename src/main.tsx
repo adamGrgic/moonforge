@@ -215,7 +215,7 @@ function Drawn({ app, view }: { app: MoonGlass; view: Parameters<typeof ViewBody
     return () => watch.disconnect();
   }, []);
   return (
-    <Big inFull={{ side: <ImmediateView panel={sliders} /> }}>
+    <Big>
       <div class="mf-drawn" ref={box}>
         <ViewBody app={app} view={view} shown={shown} />
       </div>
@@ -435,10 +435,8 @@ const app: Template = {
           focus={focus}
           picture={() => (
             <>
+              {/* No sliders on the page: what a shader is given stays as it comes, and is changed in its code. */}
               <Drawn app={app} view={surface} />
-              <div class="pg-sliders">
-                <ImmediateView panel={sliders} />
-              </div>
             </>
           )}
           canvas={() => <EnginePicture app={app} bench={bench} />}
