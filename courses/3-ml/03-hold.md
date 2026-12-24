@@ -9,6 +9,17 @@ So before anything else, put some aside: the **test set**. Learn from the rest o
 
 They must be mixed first. Data often comes sorted, by date or by kind, and the last fifth may be quite unlike the rest. And mix it the same way each time, so that you can repeat it.
 
+```diagram
+across
+title: Mix once with a seed, cut once, and let the test rows meet the model only at the end
+all[All rows]:::7 -- mixed, with a seed --> mixed[Mixed rows]
+mixed -- four fifths --> learn[Rows to learn from]:::0
+mixed -- one fifth --> test[Test rows]:::2
+learn -- learned from --> model(The model):::3
+model -- tested once --> score(Its score):::4
+test --> score
+```
+
 **In practice.** Contests for models often keep their test answers hidden, so that nobody can tune a model to them. A score means little unless measured on rows held back.
 
 > **Try it.** Write `split(rows, part, seed)`: two lists, the second with `part` of all rows. Every row is in exactly one, and the given list stays as it was.
@@ -152,6 +163,8 @@ HALVED_BY = 4
 ## Too many open numbers
 Ten points from a gentle curve, with a little noise. A curve with 10 open numbers can go **exactly** through all of them, and between them it swings wildly. It has learned the noise by heart. This is **overfitting**.
 
+![Ten noisy points from a gentle curve: a curve of 4 numbers follows the trend, and a curve of 10 goes through every point and swings between them](figures/ml3-heart.svg)
+
 The chart shows both losses, as the curve is given more numbers:
 
 - On what it learned from, the loss only falls.
@@ -250,6 +263,91 @@ def best_degree():
 
 ## Stop before it remembers
 A network is not given a degree. It is given many steps of learning, and with every step it fits what it has seen more closely. So watch the loss on new rows as it learns, and stop where it was least.
+
+Play it. The curve first follows the trend, then bends to reach each point, and the two losses part.
+
+```sim
+// Learning by heart, step by step: twenty bumps learn a few noisy points by gradient descent. Watch the curve: at first it
+// follows the trend, later it bends to reach each point. Watch the chart: the loss on the points keeps falling, and the
+// loss on new points falls, stops, and rises again. Where it is least is where to stop.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'points', kind: 'number', default: 14, range: [5, 30, 1], says: 'How many noisy points it learns from' },
+          { name: 'noise', kind: 'number', default: 0.3, range: [0, 0.6, 0.05], says: 'How far the points stray from the curve' },
+        ],
+        measures: [{ name: 'seen' }, { name: 'new' }],
+      },
+      init(params, seed) {
+        let random = seed;
+        const next = () => {
+          const [value, after] = drawn(random);
+          random = after;
+          return value;
+        };
+        const centres = Array.from({ length: 20 }, (_, i) => (2 * i) / 19);
+        const bumps = (x) => centres.map((c) => Math.exp(-(((x - c) / 0.1) ** 2)));
+        const rows = Array.from({ length: params.points }, () => {
+          const x = next() * 2;
+          const gauss = Math.sqrt(-2 * Math.log(1 - next())) * Math.cos(2 * Math.PI * next());
+          return { x, y: Math.sin(3 * x) + params.noise * gauss, f: bumps(x) };
+        });
+        const fresh = Array.from({ length: 101 }, (_, i) => ({ x: i / 50, y: Math.sin((3 * i) / 50), f: bumps(i / 50) }));
+        return { rows, fresh, w: centres.map(() => 0), rounds: 0 };
+      },
+      step(state) {
+        let w = state.w;
+        const n = state.rows.length;
+        for (let t = 0; t < 4; t += 1) {
+          const slope = w.map(() => 0);
+          for (const row of state.rows) {
+            const error = row.f.reduce((sum, v, i) => sum + v * w[i], 0) - row.y;
+            row.f.forEach((v, i) => (slope[i] += (2 * error * v) / n));
+          }
+          w = w.map((one, i) => one - 0.12 * slope[i]);
+        }
+        return { ...state, w, rounds: state.rounds + 4 };
+      },
+      measures(state) {
+        const loss = (rows) => rows.reduce((sum, row) => sum + (row.f.reduce((s, v, i) => s + v * state.w[i], 0) - row.y) ** 2, 0) / rows.length;
+        return { seen: loss(state.rows), new: loss(state.fresh) };
+      },
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const at = (x, y) => [24 + ((view.width - 48) * x) / 2, view.height / 2 - (view.height / 5) * Math.max(-2.2, Math.min(2.2, y))];
+        c.strokeStyle = view.look.faint;
+        c.lineWidth = 6;
+        c.beginPath();
+        state.fresh.forEach((row, i) => (i ? c.lineTo(...at(row.x, row.y)) : c.moveTo(...at(row.x, row.y))));
+        c.stroke();
+        c.strokeStyle = view.look.accent;
+        c.lineWidth = 2;
+        c.beginPath();
+        for (let i = 0; i <= 200; i += 1) {
+          const x = i / 100;
+          const y = state.w.reduce((sum, one, k) => sum + one * Math.exp(-(((x - (2 * k) / 19) / 0.1) ** 2)), 0);
+          if (i) c.lineTo(...at(x, y));
+          else c.moveTo(...at(x, y));
+        }
+        c.stroke();
+        c.fillStyle = view.look.ink;
+        for (const row of state.rows) {
+          const [x, y] = at(row.x, row.y);
+          c.fillRect(x - 3, y - 3, 6, 6);
+        }
+        c.font = '13px sans-serif';
+        c.fillText(`${state.rounds} rounds of learning: the wide pale line is the curve the points came from`, 12, view.height - 12);
+      },
+      says: (state) => `${state.rounds} rounds of learning.`,
+    },
+  },
+  { title: 'When to stop', steps: 160, rate: 10, charts: ['seen', 'new'] },
+);
+```
 
 The loss swings a little from step to step. So do not stop at the first rise: wait a few steps, the **patience**, for a new best.
 
@@ -387,6 +485,10 @@ UP = True
 Wild curves need large numbers. So charge for them: add to the loss `strength · (the sum of all weights squared)`. This is **regularisation**. The model has to be right, and modest too.
 
 For gradient descent it means: each step also pulls every weight a little towards 0. That is why it is called **weight decay**.
+
+The figure shows two weights. The ovals are the loss on the examples, the circles the price. As the strength grows, the best place slides from the middle of the ovals towards 0.
+
+![Two weights: the loss alone is least at the centre of the ovals, the price is least at 0, and as the strength grows the best place slides from one towards the other](figures/ml3-ridge.svg)
 
 Here only the first of 20 inputs matters, and there are just 15 examples. Without the pull, the other 19 get weights as well, from mere chance.
 
@@ -692,6 +794,8 @@ def choose(strengths):
 ## Taking turns
 With only 30 examples, putting 6 aside hurts, and those 6 may be odd ones. So take turns. Cut the rows into 5 parts. Learn from four and test on the fifth, five times over, and take the mean.
 
+![Fifteen rows dealt into five parts like cards: in each of five turns one part is tested on and the other four are learned from, so every row is tested on exactly once](figures/ml3-folds.svg)
+
 This is **cross-validation**. Every row is tested on once, by a model that never saw it.
 
 It costs five times the work. It tells you two things: how good it is, and how much that swings.
@@ -835,6 +939,14 @@ def better(a, b):
 A model tells from a patient's data who has an illness, and is right 99 times in a hundred. Then somebody sees that one column says which ward they lie in.
 
 That is a **leak**: something in the data that gives the answer away, and will not be there when it counts. It is the most common reason why a model shines in the lab and fails in use.
+
+```diagram
+title: A leak: the illness decides the ward, so the ward (dashed) gives the answer away, and it is not known yet when the model is needed
+ill(The illness):::2 -- decides --> ward[Which ward]:::2
+ill -- shows in --> signs[Tests and symptoms]:::0
+signs -- fair to learn from --> model(The model):::3
+ward -.-> model
+```
 
 A quick test: how well does **each column alone** do? One that is nearly perfect by itself deserves a hard look.
 

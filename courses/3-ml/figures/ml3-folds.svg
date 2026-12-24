@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 290" width="440" height="290" font-family="sans-serif" font-size="12" fill="none">
+<title>Fifteen rows dealt into five parts like cards: in each of five turns one part is tested on, filled, and the other four are learned from; every row is tested on exactly once</title>
+<text x="78" y="20" fill="currentColor" fill-opacity="0.8">rows 0 to 14; row i goes to part i % 5</text>
+<text x="88.0" y="40" text-anchor="middle" font-size="10" fill="currentColor" fill-opacity="0.6">0</text>
+<text x="111.0" y="40" text-anchor="middle" font-size="10" fill="currentColor" fill-opacity="0.6">1</text>
+<text x="134.0" y="40" text-anchor="middle" font-size="10" fill="currentColor" fill-opacity="0.6">2</text>
+<text x="157.0" y="40" text-anchor="middle" font-size="10" fill="currentColor" fill-opacity="0.6">3</text>
+<text x="180.0" y="40" text-anchor="middle" font-size="10" fill="currentColor" fill-opacity="0.6">4</text>
+<text x="203.0" y="40" text-anchor="middle" font-size="10" fill="currentColor" fill-opacity="0.6">5</text>
+<text x="226.0" y="40" text-anchor="middle" font-size="10" fill="currentColor" fill-opacity="0.6">6</text>
+<text x="249.0" y="40" text-anchor="middle" font-size="10" fill="currentColor" fill-opacity="0.6">7</text>
+<text x="272.0" y="40" text-anchor="middle" font-size="10" fill="currentColor" fill-opacity="0.6">8</text>
+<text x="295.0" y="40" text-anchor="middle" font-size="10" fill="currentColor" fill-opacity="0.6">9</text>
+<text x="318.0" y="40" text-anchor="middle" font-size="10" fill="currentColor" fill-opacity="0.6">10</text>
+<text x="341.0" y="40" text-anchor="middle" font-size="10" fill="currentColor" fill-opacity="0.6">11</text>
+<text x="364.0" y="40" text-anchor="middle" font-size="10" fill="currentColor" fill-opacity="0.6">12</text>
+<text x="387.0" y="40" text-anchor="middle" font-size="10" fill="currentColor" fill-opacity="0.6">13</text>
+<text x="410.0" y="40" text-anchor="middle" font-size="10" fill="currentColor" fill-opacity="0.6">14</text>
+<text x="66" y="62.0" text-anchor="end" fill="currentColor">turn 1</text>
+<rect x="78" y="48" width="20" height="20" fill="currentColor" fill-opacity="0.75"/>
+<rect x="101.5" y="48.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="124.5" y="48.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="147.5" y="48.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="170.5" y="48.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="193" y="48" width="20" height="20" fill="currentColor" fill-opacity="0.75"/>
+<rect x="216.5" y="48.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="239.5" y="48.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="262.5" y="48.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="285.5" y="48.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="308" y="48" width="20" height="20" fill="currentColor" fill-opacity="0.75"/>
+<rect x="331.5" y="48.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="354.5" y="48.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="377.5" y="48.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="400.5" y="48.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<text x="66" y="98.0" text-anchor="end" fill="currentColor">turn 2</text>
+<rect x="78.5" y="84.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="101" y="84" width="20" height="20" fill="currentColor" fill-opacity="0.75"/>
+<rect x="124.5" y="84.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="147.5" y="84.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="170.5" y="84.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="193.5" y="84.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="216" y="84" width="20" height="20" fill="currentColor" fill-opacity="0.75"/>
+<rect x="239.5" y="84.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="262.5" y="84.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="285.5" y="84.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="308.5" y="84.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="331" y="84" width="20" height="20" fill="currentColor" fill-opacity="0.75"/>
+<rect x="354.5" y="84.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="377.5" y="84.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="400.5" y="84.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<text x="66" y="134.0" text-anchor="end" fill="currentColor">turn 3</text>
+<rect x="78.5" y="120.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="101.5" y="120.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="124" y="120" width="20" height="20" fill="currentColor" fill-opacity="0.75"/>
+<rect x="147.5" y="120.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="170.5" y="120.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="193.5" y="120.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="216.5" y="120.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="239" y="120" width="20" height="20" fill="currentColor" fill-opacity="0.75"/>
+<rect x="262.5" y="120.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="285.5" y="120.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="308.5" y="120.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="331.5" y="120.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="354" y="120" width="20" height="20" fill="currentColor" fill-opacity="0.75"/>
+<rect x="377.5" y="120.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="400.5" y="120.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<text x="66" y="170.0" text-anchor="end" fill="currentColor">turn 4</text>
+<rect x="78.5" y="156.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="101.5" y="156.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="124.5" y="156.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="147" y="156" width="20" height="20" fill="currentColor" fill-opacity="0.75"/>
+<rect x="170.5" y="156.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="193.5" y="156.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="216.5" y="156.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="239.5" y="156.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="262" y="156" width="20" height="20" fill="currentColor" fill-opacity="0.75"/>
+<rect x="285.5" y="156.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="308.5" y="156.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="331.5" y="156.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="354.5" y="156.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="377" y="156" width="20" height="20" fill="currentColor" fill-opacity="0.75"/>
+<rect x="400.5" y="156.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<text x="66" y="206.0" text-anchor="end" fill="currentColor">turn 5</text>
+<rect x="78.5" y="192.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="101.5" y="192.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="124.5" y="192.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="147.5" y="192.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="170" y="192" width="20" height="20" fill="currentColor" fill-opacity="0.75"/>
+<rect x="193.5" y="192.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="216.5" y="192.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="239.5" y="192.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="262.5" y="192.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="285" y="192" width="20" height="20" fill="currentColor" fill-opacity="0.75"/>
+<rect x="308.5" y="192.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="331.5" y="192.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="354.5" y="192.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="377.5" y="192.5" width="19" height="19" stroke="currentColor" stroke-opacity="0.45"/>
+<rect x="400" y="192" width="20" height="20" fill="currentColor" fill-opacity="0.75"/>
+<rect x="78" y="234" width="14" height="14" fill="currentColor" fill-opacity="0.75"/>
+<text x="100" y="245" fill="currentColor">tested on, by a model that never saw it</text>
+<rect x="78.5" y="256.5" width="13" height="13" stroke="currentColor" stroke-opacity="0.45"/>
+<text x="100" y="267" fill="currentColor">learned from</text>
+</svg>
