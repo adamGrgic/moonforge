@@ -29,9 +29,12 @@ interface Common {
   /** The lesson, in Markdown. */
   lesson: string;
   start: string;
-  /** The steps after its first, each a lab of its own: its own file, the code it begins with and what is true once it is answered.
-   *  Their words stand in the lesson's, each above its file (notebook.ts), and the lesson is done once every step is right. */
+  /** The files of the lesson after its first, each a lab of its own: each step, with the code it begins with and what is true once it
+   *  is answered, and each example, which is run and not judged. Their words stand in the lesson's, each file where it is named
+   *  (notebook.ts), and the lesson is done once every step is right. */
   steps?: readonly Lab[];
+  /** Of a lesson's file: it is an example, run to be looked at, with no Check my answer under it. */
+  example?: true;
 }
 
 export interface AssemblyLab extends Common {

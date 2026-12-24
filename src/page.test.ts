@@ -233,3 +233,15 @@ test('every lesson line holds its plan under it, the open one’s and every othe
   assert.deepEqual([(whole as { opens?: string }).opens, whole.children!.map((one) => one.state)], ['b/l', ['done', 'done']], 'a part that is one lesson, done, its plan read');
   assert.equal((open as { opens?: string }).opens, 'a/x/l');
 });
+
+test('an example is listed by its file with a quieter sign of its own, among the lesson’s cells', () => {
+  const pieces = piecesOf('Read it.\n\n```file\nwalk.py\n```\n\nNow you.\n\n```file\ntotal.py\n```', [
+    { id: 'walk', kind: 'program', name: 'walk.py', text: 'print(1)' },
+    { id: 'total', kind: 'program', name: 'total.py', text: 'x = 1' },
+  ]);
+  const sections = sectionsOf(pieces, (file) => file === 'walk');
+  assert.deepEqual(sections.map((one) => [one.name, one.example ?? false]), [['Read it', false], ['walk.py', true], ['Now you', false], ['total.py', false]]);
+  const nodes: OutlineNode[] = [{ id: 'lesson', name: 'Lesson', kind: 'lesson' }, { id: 'walk', name: 'walk.py', kind: 'program' }, { id: 'total', name: 'total.py', kind: 'program' }];
+  assert.deepEqual(withSections(nodes, 'lesson', sections).map((one) => one.kind), ['section', 'example', 'section', 'program']);
+  assert.deepEqual(withSections(nodes, null, [], undefined, new Map([['lesson', sections]]))[0]!.children!.map((one) => one.kind), ['section', 'example', 'section', 'program']);
+});

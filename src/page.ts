@@ -129,6 +129,8 @@ export interface Section {
   file: string | null;
   /** Always null now: a section begins where its cell does. Kept so that what reads it need not change. */
   at: null;
+  /** Of a code cell: it is an example, run and not judged, and its line is quieter. */
+  example?: true;
 }
 
 const NAMED: Readonly<Record<Code, string>> = { assembly: 'Assembly', shader: 'Shader', recipe: 'Recipe', program: 'Program' };
@@ -147,11 +149,13 @@ export function cellName(text: string): string {
 }
 
 /** The plan of a lesson: its cells in their order, a code cell by its file's name, a text cell by its heading or first words. A lesson of
- *  one cell has no plan. */
-export function sectionsOf(pieces: readonly Piece[]): Section[] {
+ *  one cell has no plan. `isExample` says which files are examples, whose lines are quieter. */
+export function sectionsOf(pieces: readonly Piece[], isExample: (file: string) => boolean = () => false): Section[] {
   if (pieces.length < 2) return [];
-  return pieces.map((piece, at): Section => ({ name: piece.kind === 'words' ? cellName(piece.text) || 'Text' : piece.name || NAMED[piece.kind], piece: at, kind: piece.kind, file: piece.file, at: null }));
+  return pieces.map((piece, at): Section => ({ name: piece.kind === 'words' ? cellName(piece.text) || 'Text' : piece.name || NAMED[piece.kind], piece: at, kind: piece.kind, file: piece.file, at: null, ...(piece.file && isExample(piece.file) ? { example: true as const } : {}) }));
 }
+/** The sign of a section's line in the tree: a text cell's, an example's, or its code's kind. */
+const signOf = (one: Section): string => (one.kind === 'words' ? 'section' : one.example ? 'example' : one.kind);
 
 const SECTION = 'section:';
 /** A section's line: by its number among the open lesson's, or among another lesson's, whose line follows it after `@`. */
@@ -168,7 +172,7 @@ export function withSections(nodes: readonly OutlineNode[], lesson: string | nul
   const planned = (all: readonly OutlineNode[]): OutlineNode[] =>
     all.map((one) => {
       const plan = one.id !== lesson ? others.get(one.id) : undefined;
-      if (plan?.length) return { ...one, children: plan.map((each, k): OutlineNode => ({ id: sectionLine(k, one.id), name: each.name, kind: each.kind === 'words' ? 'section' : each.kind })) };
+      if (plan?.length) return { ...one, children: plan.map((each, k): OutlineNode => ({ id: sectionLine(k, one.id), name: each.name, kind: signOf(each) })) };
       return one.children ? { ...one, children: planned(one.children) } : one;
     });
   nodes = others.size ? planned(nodes) : nodes;
@@ -178,7 +182,7 @@ export function withSections(nodes: readonly OutlineNode[], lesson: string | nul
     const at = all.findIndex((one) => one.id === lesson);
     if (at < 0) return all.map((one) => (one.children ? { ...one, children: put(one.children) } : one));
     const kinds = new Map(all.filter((one) => files.has(one.id)).map((one) => [files.get(one.id)!, one.kind]));
-    const under = sections.map((one, k): OutlineNode => ({ id: sectionLine(k), name: one.name, kind: (one.file && kinds.get(one.file)) || (one.kind === 'words' ? 'section' : one.kind) }));
+    const under = sections.map((one, k): OutlineNode => ({ id: sectionLine(k), name: one.name, kind: one.example ? 'example' : (one.file && kinds.get(one.file)) || signOf(one) }));
     return [...all.slice(0, at).filter((one) => !files.has(one.id)), ...under, ...all.slice(at + 1).filter((one) => !files.has(one.id))];
   };
   return put(nodes);

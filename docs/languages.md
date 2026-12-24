@@ -162,6 +162,14 @@ is written after it. Each step is packed as a lab of its own (`<id>--2`, `<id>--
 (a `file` block), and judged by a Check my answer of its own under it. A right step offers "Next step ↓", the last one "Next lesson
 →", and the lesson is done once every step has been right. Assembly's four labs have steps the same way, written in `src/labs.ts`.
 
+**Examples, and text cells in a row.** `python example walk.py` is a program the learner runs and nobody judges: it has no `tests`,
+`expect`, `done` or `answer`, and the course check holds it to running without an error. It may stand anywhere, the first cell too.
+The lesson's id stays with its first judged program, so an example put before it moves nobody's saved code. It is packed as
+`examples` (`<id>--e-<file>`), kept per lesson as any file, listed in the index with a quieter sign, and has no Check my answer.
+A line `<!-- cell -->` ends a text cell, so that two stand in a row, and words after the last program close the lesson. Each text
+cell keeps its own 150 words; the last one before each judged program ends with "> **Try it.**", or "> **Then.**" or "> **Further.**"
+for a step after the first, and the others end as they like. A lesson with neither packs exactly as before.
+
 The checks are written in the lesson's language, against a small `check` that `src/program.ts` puts before them (`CHECKS`: one for
 Python and one for JavaScript). Each prints `@ok` or `@no` and the check's sentence. The answer is never given to the app: `packed()`
 leaves it out of what is packed.

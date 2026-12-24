@@ -34,7 +34,8 @@ test('something is put after a piece or before them all, and taken out again', (
   const more = putAfter(TEXT, pieces, 1, 'shader', 'x');
   assert.deepEqual(shape(piecesOf(more, [FILE])).slice(1, 4), ['assembly: li t0, 5', 'shader: x', 'Then the file:']);
   assert.deepEqual(shape(piecesOf(without(more, piecesOf(more, [FILE])[2]!), [FILE])), shape(pieces));
-  assert.deepEqual(shape(piecesOf(putAfter(TEXT, pieces, -1, 'words', 'First.'), [FILE]))[0], 'First.\n\nPut a number in.');
+  // Words put beside words are a text cell of their own.
+  assert.deepEqual(shape(piecesOf(putAfter(TEXT, pieces, -1, 'words', 'First.'), [FILE])).slice(0, 2), ['First.', 'Put a number in.']);
   assert.deepEqual(shape(piecesOf(putAfter('', [], -1, 'recipe', 'a'), [])), ['recipe: a']);
 });
 
@@ -248,4 +249,15 @@ test('a code block is written in another of the notebook language and keeps its 
   assert.match(now, /```glsl\nli t0, 5\n```/);
   assert.equal(piecesOf(now, []).find((one) => one.kind === 'shader')?.text, 'li t0, 5');
   assert.equal(retyped(text, pieces[0]!, 'shader'), text, 'words are left as they are');
+});
+
+test('two text cells may stand in a row, a line between them, and each is written by itself with the line kept', () => {
+  const text = 'One.\n\n<!-- cell -->\n\nTwo.\n\n```asm\nli t0, 1\n```\n\nThree, to close.';
+  const pieces = piecesOf(text, []);
+  assert.deepEqual(pieces.map((one) => [one.kind, one.text]), [['words', 'One.'], ['words', 'Two.'], ['assembly', 'li t0, 1'], ['words', 'Three, to close.']]);
+  const now = written(text, pieces[1]!, 'Two, again.');
+  assert.equal(now, 'One.\n\n<!-- cell -->\n\nTwo, again.\n\n```asm\nli t0, 1\n```\n\nThree, to close.');
+  assert.deepEqual(piecesOf(without(text, pieces[0]!), []).map((one) => one.text), ['Two.', 'li t0, 1', 'Three, to close.']);
+  // A new text cell after the last is one of its own, and not the end of that one.
+  assert.deepEqual(piecesOf(putAfter(text, pieces, 3, 'words', 'Four.'), []).map((one) => one.text).slice(-2), ['Three, to close.', 'Four.']);
 });

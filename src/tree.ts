@@ -113,8 +113,8 @@ export const shippedIds = (of: Begins): ReadonlySet<string> => new Set(begins(of
 /** The tree as it was kept; null where none was, or none that can be read. */
 function stored(text: string | null): Component[] | null {
   try {
-    // An id is at most 44 long: a step's is its lesson's, at most 38, with `--` and its number.
-    const all = (JSON.parse(text ?? '') as Component[]).filter((one) => /^[a-z0-9-]{1,44}$/.test(one.id) && KINDS.includes(one.kind) && typeof one.name === 'string');
+    // An id is at most 64 long: a step's is its lesson's, at most 38, with `--` and its number, and an example's with its file's name.
+    const all = (JSON.parse(text ?? '') as Component[]).filter((one) => /^[a-z0-9-]{1,64}$/.test(one.id) && KINDS.includes(one.kind) && typeof one.name === 'string');
     const folders = new Set(all.filter((one) => one.kind === 'folder').map((one) => one.id));
     // One whose folder is not there is at the top, and not lost.
     if (all.some((one) => one.kind === 'conversation')) return all.map((one) => (one.in !== null && !folders.has(one.in) ? { ...one, in: null } : one));
@@ -257,6 +257,11 @@ export class Tree {
   /** Every component as it is listed, each folder's after it. */
   listed = (from: string | null = null): Component[] => this.children(from).flatMap((one) => [one, ...this.listed(one.id)]);
 
+  /** Whether a file is an example of its lesson: run to be looked at, and never judged. */
+  isExample = (id: string | null): boolean => {
+    const one = this.get(id);
+    return !!one?.lab && one.lab === one.id && this.lab(one.lab)?.example === true;
+  };
   /** The lab something is of: its own, or that of the folder it stands in, however deep. */
   labOf(one: Component | null): Lab | null {
     for (let at = one; at; at = this.get(at.in)) if (at.lab) return this.lab(at.lab);

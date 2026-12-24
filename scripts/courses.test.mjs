@@ -240,9 +240,9 @@ test('each text cell of a lesson is held to 150 words by itself, the first ends 
   const many = (n) => Array.from({ length: n }, () => 'word').join(' ');
   // Three cells of a hundred words each: 300 in the lesson, and none of them over.
   assert.deepEqual(wordsWrong({ ...one, cells: [`${many(100)}\n\n> **Try it.** Do.`, `${many(100)}\n\n> **Then.** Do.`, `${many(100)}\n\n> **Further.** Do.`] }), []);
-  assert.deepEqual(wordsWrong({ ...one, cells: [one.cells[0], `${many(160)}\n\n> **Then.** Do.`] }), ['step 2 has 162 words, and at most 150 are read']);
-  assert.deepEqual(wordsWrong({ ...one, cells: [one.cells[0], 'Words, and nothing to do.'] }), ['step 2 does not end with "> **Then.**", "> **Further.**" or "> **Try it.**" and one more thing to do']);
-  assert.deepEqual(wordsWrong({ ...one, cells: ['> **Then.** Do.', one.cells[1]] }), ['step 1 does not end with "> **Try it.**" and one thing to do']);
+  assert.deepEqual(wordsWrong({ ...one, cells: [one.cells[0], `${many(160)}\n\n> **Then.** Do.`] }), ['text cell 2 has 162 words, and at most 150 are read']);
+  assert.deepEqual(wordsWrong({ ...one, cells: [one.cells[0], 'Words, and nothing to do.'] }), ['text cell 2 does not end with "> **Then.**", "> **Further.**" or "> **Try it.**" and one more thing to do']);
+  assert.deepEqual(wordsWrong({ ...one, cells: ['> **Then.** Do.', one.cells[1]] }), ['text cell 1 does not end with "> **Try it.**" and one thing to do']);
   // A lesson of one cell is as it was.
   assert.deepEqual(wordsWrong({ lesson: `${many(151)}\n\n> **Try it.** Do.`, start: '' }), ['154 words, and at most 150 are read']);
 });
@@ -256,4 +256,78 @@ test('every lesson of the neuron part goes on past its first exercise: a step or
     assert.deepEqual(named, [one.file, ...one.steps.map((step) => step.file)], `${one.id} names each file once, in its order`);
     assert.deepEqual(wordsWrong(one), []);
   }
+});
+
+/** A lesson that begins with an example, has two text cells in a row, and ends on a text cell. */
+const EXAMPLED = `workspace: w | W
+project: w1 | 1 · One
+
+# Walk a list
+Here is a walk along a list, to run and read.
+
+\`\`\`python example walk.py
+for one in [3, 1, 4]:
+    print(one)
+\`\`\`
+
+It printed each number on a line of its own.
+
+<!-- cell -->
+
+Now you.
+
+> **Try it.** Write \`total(numbers)\`.
+
+\`\`\`python start total.py
+def total(numbers):
+    return 0
+\`\`\`
+\`\`\`python tests
+check('three', lambda: total([3, 1, 4]), 8)
+\`\`\`
+\`\`\`python answer
+def total(numbers):
+    return sum(numbers)
+\`\`\`
+
+## What you have built
+A walk, and a sum along it.
+`;
+
+test('an example is a cell that is run and not judged: it may stand first, the lesson keeps the id of its first judged program, and it is packed with no checks', () => {
+  const [one] = partOf(EXAMPLED, 'x.md').part.lessons;
+  assert.deepEqual([one.id, one.file, one.start, one.steps], ['w1-total', 'total.py', 'def total(numbers):\n    return 0', []]);
+  assert.deepEqual(one.examples, [{ id: 'w1-total--e-walk', file: 'walk.py', start: 'for one in [3, 1, 4]:\n    print(one)' }]);
+  // Four text cells: two in a row, and one that closes the lesson. Only the one before the program asks for it.
+  assert.deepEqual(one.cells, ['Here is a walk along a list, to run and read.', 'It printed each number on a line of its own.', 'Now you.\n\n> **Try it.** Write `total(numbers)`.', '## What you have built\nA walk, and a sum along it.']);
+  assert.deepEqual(one.asks, [null, null, 'try', null]);
+  assert.deepEqual(wordsWrong(one), []);
+  assert.equal(one.lesson, 'Here is a walk along a list, to run and read.\n\n```file\nwalk.py\n```\n\nIt printed each number on a line of its own.\n\n<!-- cell -->\n\nNow you.\n\n> **Try it.** Write `total(numbers)`.\n\n```file\ntotal.py\n```\n\n## What you have built\nA walk, and a sum along it.');
+  const [pack] = packed([partOf(EXAMPLED, 'x.md')]);
+  const given = pack.parts[0].lessons[0];
+  assert.deepEqual([given.examples, given.steps], [[{ id: 'w1-total--e-walk', file: 'walk.py', start: 'for one in [3, 1, 4]:\n    print(one)' }], undefined]);
+  // The app reads it as a file of the lesson with a lab of its own that cannot be checked.
+  const [lab] = packsOf([pack])[0].parts[0].lessons;
+  assert.deepEqual(lab.steps.map((each) => [each.id, each.kind, each.example, each.tests, each.lesson === lab.lesson]), [['w1-total--e-walk', 'program', true, undefined, true]]);
+});
+
+test('an example has no checks, no id and nothing it goes on from, and is in the lesson’s language', () => {
+  const head = 'workspace: w | W\nproject: w1 | 1 · One\n\n# First\nWords.\n\n> **Try it.** Do.\n```python start a.py\nx = 1\n```\n```python answer\nx = 1\n```\nMore.\n';
+  assert.throws(() => partOf(`${head}\`\`\`python example b.py\nx\n\`\`\`\n\`\`\`python tests\ncheck('x', 1, 1)\n\`\`\`\n`, 'x.md'), /has tests after the example b\.py: an example is run and not judged/);
+  assert.throws(() => partOf(`${head}\`\`\`python example b.py\nx\n\`\`\`\n\`\`\`expect\nx\n\`\`\`\n`, 'x.md'), /has expect after the example b\.py/);
+  assert.throws(() => partOf(`${head}\`\`\`python example b.py on\nx\n\`\`\`\n`, 'x.md'), /an example that says on/);
+  assert.throws(() => partOf(`${head}\`\`\`js example b.js\nx\n\`\`\`\n`, 'x.md'), /has an example in js, and begins in python/);
+  assert.throws(() => partOf(`${head}\`\`\`python example a.py\nx\n\`\`\`\n`, 'x.md'), /two programs called a\.py/);
+  assert.throws(() => partOf('workspace: w | W\nproject: w1 | 1 · One\n\n# First\nWords.\n```python example a.py\nx\n```\n', 'x.md'), /has no program that says the name of its file/, 'a lesson has a judged program, or at least one to begin from');
+});
+
+test('text cells may follow one another and close a lesson, each held to its own 150 words, and the one that asks is the last before its program', () => {
+  const many = (n) => Array.from({ length: n }, () => 'word').join(' ');
+  const lesson = (...cells) => partOf(`workspace: w | W\nproject: w1 | 1 · One\n\n# First\n${cells.join('\n\n')}\n`, 'x.md').part.lessons[0];
+  const program = '```python start a.py\nx = 1\n```';
+  // Two cells of a hundred words before the program, and a closing one of a hundred: none is over.
+  assert.deepEqual(wordsWrong(lesson(many(100), '<!-- cell -->', `${many(100)}\n\n> **Try it.** Do.`, program, many(100))), []);
+  assert.deepEqual(wordsWrong(lesson(`${many(100)}\n\n> **Try it.** Do.`, '<!-- cell -->', many(10), program)), ['text cell 2 does not end with "> **Try it.**" and one thing to do'], 'the last cell before the program is the one that asks');
+  assert.deepEqual(wordsWrong(lesson(`Words.\n\n> **Try it.** Do.`, program, many(160))), ['text cell 2 has 160 words, and at most 150 are read']);
+  assert.deepEqual(wordsWrong(lesson(program, 'Words after it.')), ['has no words before its first program that end with "> **Try it.**" and one thing to do']);
 });

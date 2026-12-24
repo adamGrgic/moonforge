@@ -28,6 +28,10 @@ export const LANGS: Readonly<Record<string, Code>> = { asm: 'assembly', glsl: 's
 const WORDS: Readonly<Record<Code, string>> = { assembly: 'asm', shader: 'glsl', recipe: 'rf', program: 'program' };
 const FENCE = /^```(asm|glsl|rf|file)(?:[ \t]+(on|anew))?[ \t]*\n((?:(?!```)[^\n]*\n)*)```[ \t]*(?:\n|$)/gm;
 
+/** A line between two text cells that stand in a row. */
+export const CELL_LINE = '<!-- cell -->';
+const CELL = /^<!-- cell -->[ \t]*$/gm;
+
 /** Whether a lesson is a notebook: something in it runs where it stands. */
 export const isNotebook = (text: string): boolean => new RegExp(FENCE.source, 'm').test(text);
 /** Whether code is written in a lesson's own words, not only the files it names: a lesson that ships names where the file of each of its
@@ -44,9 +48,15 @@ export interface File {
 export function piecesOf(text: string, files: readonly File[]): Piece[] {
   const pieces: Piece[] = [];
   const seen = new Set<string>();
+  // Words between two pieces of code are a text cell, or several where a line `<!-- cell -->` stands between them.
   const words = (from: number, to: number) => {
-    const said = text.slice(from, to);
-    if (said.trim()) pieces.push({ kind: 'words', text: said.trim(), file: null, name: '', way: null, whole: [from, to], inside: [from, to] });
+    const ends = [...text.slice(from, to).matchAll(CELL)].map((one) => [from + one.index, from + one.index + one[0].length] as const);
+    let at = from;
+    for (const [begins, after] of [...ends, [to, to] as const]) {
+      const said = text.slice(at, begins);
+      if (said.trim()) pieces.push({ kind: 'words', text: said.trim(), file: null, name: '', way: null, whole: [at, begins], inside: [at, begins] });
+      at = after;
+    }
   };
   let after = 0;
   for (const match of text.matchAll(FENCE)) {
@@ -116,7 +126,10 @@ export function retyped(text: string, piece: Piece, kind: Exclude<Code, 'program
 export function putAfter(text: string, pieces: readonly Piece[], after: number, kind: 'words' | Code, body: string): string {
   const piece = pieces[after];
   if (piece && !piece.whole) text = settled(text, pieces, after);
-  return among(text, piece ? (piece.whole?.[1] ?? text.length) : 0, kind === 'words' ? body : blockOf(WORDS[kind], held(body)));
+  // Words beside words are a text cell of their own: a line stands between them.
+  const apart = (one: Piece | undefined) => (kind === 'words' && one?.kind === 'words' && one.whole ? CELL_LINE : '');
+  const put = kind === 'words' ? [apart(piece), body.trim(), apart(pieces[after + 1])].filter(Boolean).join('\n\n') : blockOf(WORDS[kind], held(body));
+  return among(text, piece ? (piece.whole?.[1] ?? text.length) : 0, put);
 }
 
 /** What can be added between a notebook's pieces: words always, and each kind of code written in it that stands in it as text.

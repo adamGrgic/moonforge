@@ -44,10 +44,12 @@ export const SIGNS: Readonly<Record<string, string>> = {
   project: 'M2.5 5.5h8v8h-8zM5.5 5.5v-3h8v8h-3',
   // A heading of the page, as a wiki's side tree draws one.
   section: 'M5 8h6',
+  // An example: a program's sign, smaller and open, drawn faint, since nothing in it is judged.
+  example: 'M6.5 5.5l4 2.5l-4 2.5z',
 };
 // A text cell's line has no sign of its own: its branch runs on from the rail to its dot (the page's stylesheet takes the room away).
 const sign = (node: OutlineNode): ComponentChildren => node.kind === 'section' ? <span class="mf-bare" /> : (
-  <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+  <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true" opacity={node.kind === 'example' ? 0.55 : undefined}>
     <path d={SIGNS[node.kind ?? ''] ?? ''} />
   </svg>
 );
@@ -165,7 +167,7 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
           const tree = part.id === places.part.id ? bench.tree : treeIn(kept, part);
           for (const one of tree.listed().filter((each) => each.kind === 'lesson')) {
             const files = tree.children(one.in).filter(isCode).map((each) => ({ id: each.id, kind: each.kind as Code, name: each.name, text: tree.words(each.id) }));
-            others.set(lineOf(part.id, one.id), sectionsOf(piecesOf(tree.words(one.id), files)));
+            others.set(lineOf(part.id, one.id), sectionsOf(piecesOf(tree.words(one.id), files), tree.isExample));
           }
         }
         return atLevel(indexed(withSections(all, of.lesson, of.all, (file) => lineOf(places.part.id, file), others), sections.progress()), sections.level(), projectLine(places.project.id));

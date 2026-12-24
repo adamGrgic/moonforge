@@ -146,3 +146,22 @@ test('a lesson of several steps is right once every step is, each answer stays u
   again.open('list');
   assert.equal(again.lessonRight, false);
 });
+
+test('an example of a lesson is run and kept as any file, has no Check my answer, and is no step the lesson waits on', async () => {
+  const { packsOf } = await import('./course/packs.ts');
+  const { teach } = await import('./tree.ts');
+  const lesson = 'Here is a walk.\n\n```file\nwalk.py\n```\n\nNow you.\n\n> **Try it.** Do.\n\n```file\ntotal.py\n```\n\n## What you have built\nA sum.';
+  teach(packsOf([{ id: 'ex', name: 'Examples', parts: [{ id: 'ex1', name: '1 · One', lessons: [{ id: 'ex1-total', title: '1 · Walk a list', lesson, file: 'total.py', start: 'def total(n):\n    return 0', tests: "check('x', 1, 1)", examples: [{ id: 'ex1-total--e-walk', file: 'walk.py', start: 'print(1)' }] }] }] }]));
+  const held = new Map<string, string>();
+  const bench = new Bench(store(held), 'ex1');
+  bench.open('ex1-total');
+  const { lesson: open, files } = bench.folder;
+  const pieces = piecesOf(bench.codeOf(open!.id), files.map(({ id, kind, name }) => ({ id, kind: kind as 'program', name, text: bench.codeOf(id) })));
+  assert.deepEqual(pieces.map((one) => one.file ?? one.text.split('\n')[0]), ['Here is a walk.', 'ex1-total--e-walk', 'Now you.', 'ex1-total', '## What you have built']);
+  assert.deepEqual([bench.tree.isExample('ex1-total--e-walk'), bench.tree.isExample('ex1-total')], [true, false]);
+  assert.deepEqual(bench.judged.map((one) => one.file), ['ex1-total'], 'Check my answer stands under the exercise alone');
+  const { sectionsOf } = await import('./page.ts');
+  assert.deepEqual(sectionsOf(pieces, bench.tree.isExample).map((one) => [one.name, one.example ?? false]), [['Here is a walk', false], ['walk.py', true], ['Now you', false], ['total.py', false], ['What you have built', false]]);
+  bench.write('ex1-total--e-walk', 'print(2)');
+  assert.equal(new Bench(store(held), 'ex1').codeOf('ex1-total--e-walk'), 'print(2)', 'what is written in an example is kept');
+});

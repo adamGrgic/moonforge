@@ -354,7 +354,7 @@ const app: Template = {
     const sectionsNow = () => {
       const { folder, lesson: open, files } = bench.folder;
       if (!open) return { lesson: null, under: [], all: [] };
-      const all = sectionsOf(piecesOf(bench.codeOf(open.id), files.map(({ id, kind, name }) => ({ id, kind: kind as Code, name, text: bench.codeOf(id) }))));
+      const all = sectionsOf(piecesOf(bench.codeOf(open.id), files.map(({ id, kind, name }) => ({ id, kind: kind as Code, name, text: bench.codeOf(id) }))), bench.tree.isExample);
       const here = places.part.id;
       // Every folder round it is open, however deep it lies: a course joined as one part holds its own parts as folders of lessons.
       const round: string[] = [];
