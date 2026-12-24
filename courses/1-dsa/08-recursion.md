@@ -49,6 +49,88 @@ def hanoi(n, start, goal, other, moves):
     hanoi(n - 1, other, goal, start, moves)
 ```
 
+## Follow the calls
+Recursion is easier to trust once you have followed it by hand, once. Take `hanoi(2, 'A', 'C', 'B', moves)`.
+
+Write each call on its own line, indented under the one that made it, with its four pins. Note each move where it happens.
+
+- `hanoi(0, …)` is a call too, and it does nothing.
+- How many calls are there for 3 discs, counting those?
+
+> **Then.** Write the moves for 2 discs in `MOVES`, and the number of calls for 3 in `CALLS`. Then run it.
+
+```python start by_hand.py
+MOVES = []
+CALLS = None
+
+print('for 2 discs you said', MOVES)
+print('for 3 discs you said', CALLS, 'calls')
+```
+```python tests
+def counted(n):
+    moves, calls = [], 0
+    def hanoi(n, start, goal, other):
+        nonlocal calls
+        calls += 1
+        if n == 0:
+            return
+        hanoi(n - 1, start, other, goal)
+        moves.append((start, goal))
+        hanoi(n - 1, other, goal, start)
+    hanoi(n, 'A', 'C', 'B')
+    return moves, calls
+check('the moves for 2', lambda: MOVES, counted(2)[0])
+check('the calls for 3', lambda: CALLS, counted(3)[1])
+```
+```done
+A to B, A to C, B to C; and 15 calls, of which 8 do nothing. Each call makes two more, so the calls double with each disc, as the moves do.
+```
+```python answer
+MOVES = [('A', 'B'), ('A', 'C'), ('B', 'C')]
+CALLS = 15
+```
+
+## Halve the problem
+Recursion does not always double the work. It can also **halve** it.
+
+x to the 1,000 is a thousand multiplications, one at a time. But x to the 1,000 is x to the 500, squared: one multiplication more. And x to the 500 is x to the 250, squared. An odd power needs one x more.
+
+`power` gives back the answer and how many multiplications it made.
+
+> **Then.** Make `power` call itself on half of n. The check allows 20 multiplications for 3 to the 1,000.
+
+```python start power.py
+def power(x, n):
+    """x to the n, and how many multiplications it took."""
+    value, times = 1, 0
+    for _ in range(n):
+        value, times = value * x, times + 1
+    return value, times
+
+
+print(power(2, 10), power(3, 1000)[1], 'multiplications for 3 to the 1,000')
+```
+```python tests
+check('2 to the 10', lambda: power(2, 10)[0], 1024)
+check('in at most 8', lambda: power(2, 10)[1] <= 8, True)
+check('3 to the 1,000', lambda: power(3, 1000)[0], 3 ** 1000)
+check('in at most 20', lambda: power(3, 1000)[1] <= 20, True)
+check('to the 0 and the 1', lambda: (power(5, 0)[0], power(7, 1)[0]), (1, 7))
+```
+```done
+About 16 instead of 1,000: O(log n). Every secure web page is opened with powers of numbers hundreds of digits long, worked out just so.
+```
+```python answer
+def power(x, n):
+    if n == 0:
+        return 1, 0
+    half, times = power(x, n // 2)
+    value, times = half * half, times + 1
+    if n % 2:
+        value, times = value * x, times + 1
+    return value, times
+```
+
 # In or out
 How many ways are there to pick some of three things? For each, one question: **in or out?** Two answers, three times: 2 × 2 × 2 = 8.
 
@@ -96,6 +178,96 @@ def subsets(a):
         chosen.pop()
 
     decide(0)
+    return out
+```
+
+## Only those that add up
+Which of the numbers add up to exactly the target? Walk the same tree of in or out, and keep only the choices whose sum is right.
+
+The numbers are all above 0. So once the sum is **past** the target, nothing below that branch can bring it back. Stop there.
+
+For 25 numbers there are 33 million choices. With the stop, a few thousand are looked at.
+
+> **Then.** Write `adding_up(a, target)`. It must answer for the numbers 1 to 25 within a tenth of a second.
+
+```python start adding_up.py
+import time
+
+
+def adding_up(a, target):
+    """Every choice of the numbers of a whose sum is target, each in the order of a."""
+    out, chosen = [], []
+    return out
+
+
+print(adding_up([2, 3, 5, 6, 8], 10))
+```
+```python tests
+check('2, 3, 5, 6, 8 for 10', lambda: sorted(adding_up([2, 3, 5, 6, 8], 10)), [[2, 3, 5], [2, 8]])
+check('one number alone', lambda: adding_up([4, 7], 7), [[7]])
+check('nothing fits', lambda: adding_up([4, 7], 5), [])
+def quick():
+    began = time.perf_counter()
+    found = adding_up(list(range(1, 26)), 10)
+    return len(found) == 10 and [1, 2, 3, 4] in found and time.perf_counter() - began < 0.1
+check('1 to 25 for 10 within a tenth of a second', quick)
+```
+```done
+The same three lines, and one line that gives up. How early you can tell that a branch is hopeless decides how fast it is.
+```
+```python answer
+import time
+
+
+def adding_up(a, target):
+    out, chosen = [], []
+
+    def decide(at, total):
+        if total == target:
+            out.append(chosen[:])
+            return
+        if at == len(a) or total > target:
+            return
+        chosen.append(a[at])
+        decide(at + 1, total + a[at])
+        chosen.pop()
+        decide(at + 1, total)
+
+    decide(0, 0)
+    return out
+```
+
+## Choices as bits
+There is a way with no recursion at all. Count from 0 up to 2ⁿ - 1 in binary. Each number is one choice: bit i says whether thing i is in.
+
+For three things, 5 is `101`: the first and the third. So the numbers 0 to 7 are the 8 choices, each once.
+
+`mask >> i & 1` is bit i of `mask`.
+
+> **Then.** Write `by_bits(a)`, giving the choices in the order of the numbers 0, 1, 2 and on.
+
+```python start bits.py
+def by_bits(a):
+    out = []
+    return out
+
+
+for mask, one in enumerate(by_bits(['a', 'b', 'c'])):
+    print(format(mask, '03b')[::-1], one)
+```
+```python tests
+check('three things, in order', lambda: by_bits([1, 2, 3]), [[], [1], [2], [1, 2], [3], [1, 3], [2, 3], [1, 2, 3]])
+check('ten things', lambda: len(by_bits(list(range(10)))), 1024)
+check('nothing', lambda: by_bits([]), [[]])
+```
+```done
+The same 2ⁿ, counted instead of walked. You will meet the bits again at the end of the course.
+```
+```python answer
+def by_bits(a):
+    out = []
+    for mask in range(1 << len(a)):
+        out.append([a[i] for i in range(len(a)) if mask >> i & 1])
     return out
 ```
 
@@ -149,6 +321,123 @@ def orders(a):
 
     next()
     return out
+```
+
+## When some are the same
+Now the line holds two of the same: in how many orders can `A`, `A` and `B` stand? There are six orders of three, but swapping the two A's changes nothing. Three are different.
+
+Making them all and throwing the repeats away works, and is slow: for nine A's and a B, it makes 3.6 million orders to keep ten.
+
+Instead count how many of each are left. At each place, try each **kind** that is left once, not each thing.
+
+> **Then.** Write `orders(a)` that way. It must answer for nine A's and a B within a tenth of a second.
+
+```python start repeats.py
+import time
+
+
+def orders(a):
+    """Every different order of a, which may hold the same thing more than once."""
+    return []
+
+
+print(orders(['A', 'A', 'B']))
+```
+```python tests
+check('A, A and B', lambda: sorted(orders(['A', 'A', 'B'])), [['A', 'A', 'B'], ['A', 'B', 'A'], ['B', 'A', 'A']])
+check('all the same', lambda: orders([1, 1, 1]), [[1, 1, 1]])
+check('two and two', lambda: len(orders(list('aabb'))), 6)
+check('none', lambda: orders([]), [[]])
+def quick():
+    began = time.perf_counter()
+    found = orders(['A'] * 9 + ['B'])
+    return len(found) == 10 and time.perf_counter() - began < 0.1
+check('nine A\'s and a B within a tenth of a second', quick)
+```
+```done
+Try kinds, not things, and no repeat is ever made. Choosing what to branch on is half of every search.
+```
+```python answer
+import time
+
+
+def orders(a):
+    left = {}
+    for one in a:
+        left[one] = left.get(one, 0) + 1
+    out, line = [], []
+
+    def next():
+        if len(line) == len(a):
+            out.append(line[:])
+            return
+        for one in left:
+            if left[one]:
+                left[one] -= 1
+                line.append(one)
+                next()
+                line.pop()
+                left[one] += 1
+
+    next()
+    return out
+```
+
+## The order after this one
+Write all the orders of 1, 2, 3 as words in a dictionary: 123, 132, 213, 231, 312, 321. Which comes **after** 132?
+
+There is a way to step from one to the next, with no search:
+
+1. From the right, find the first number smaller than the one after it.
+2. Swap it with the smallest number on its right that is larger than it.
+3. Turn round everything right of where it was.
+
+If step 1 finds nothing, this was the last order.
+
+> **Then.** Write `next_order(a)`. It changes `a` itself, and gives back False if it was the last.
+
+```python start next_order.py
+def next_order(a):
+    return False
+
+
+a = [1, 2, 3]
+print(a)
+while next_order(a):
+    print(a)
+```
+```python tests
+def after(a):
+    said = next_order(a)
+    return said, a
+check('after 1 2 3', lambda: after([1, 2, 3]), (True, [1, 3, 2]))
+check('after 1 3 2', lambda: after([1, 3, 2]), (True, [2, 1, 3]))
+check('after 2 3 1', lambda: after([2, 3, 1]), (True, [3, 1, 2]))
+check('the last', lambda: after([3, 2, 1]), (False, [3, 2, 1]))
+check('with two the same', lambda: after([1, 2, 2, 1]), (True, [2, 1, 1, 2]))
+def walk():
+    a, n = [1, 2, 3, 4, 5], 1
+    while next_order(a):
+        n += 1
+    return n
+check('every order of five', walk, 120)
+```
+```done
+No recursion, and no room. C++ has it as `next_permutation`, and it skips repeats by itself.
+```
+```python answer
+def next_order(a):
+    i = len(a) - 2
+    while i >= 0 and a[i] >= a[i + 1]:
+        i -= 1
+    if i < 0:
+        return False
+    j = len(a) - 1
+    while a[j] <= a[i]:
+        j -= 1
+    a[i], a[j] = a[j], a[i]
+    a[i + 1:] = a[i + 1:][::-1]
+    return True
 ```
 
 # Give up early
@@ -206,6 +495,130 @@ def place(n, queens=()):
     return None
 ```
 
+## Every way, not only the first
+`place` stops at the first board that works. How many are there in all?
+
+Do not stop: where `place` gives back the board it found, count it and go on. Each call gives back how many boards lie below it.
+
+- How many are there for 4 queens? Try it on paper first.
+
+> **Then.** Write `count_all(n)`.
+
+```python start all.py on
+def count_all(n, queens=()):
+    return 0
+
+
+for n in range(1, 9):
+    print(n, 'queens:', count_all(n), 'ways')
+```
+```python tests
+check('one', lambda: count_all(1), 1)
+check('three, and four', lambda: (count_all(3), count_all(4)), (0, 2))
+check('six', lambda: count_all(6), 4)
+check('eight', lambda: count_all(8), 92)
+```
+```done
+92 for eight, and 12 of those unlike each other once boards turned and mirrored are counted as one.
+```
+```python answer
+def safe(queens, column):
+    row = len(queens)
+    return all(c != column and abs(c - column) != row - r for r, c in enumerate(queens))
+
+
+def place(n, queens=()):
+    if len(queens) == n:
+        return queens
+    for column in range(n):
+        if safe(queens, column):
+            found = place(n, queens + (column,))
+            if found:
+                return found
+    return None
+
+
+def count_all(n, queens=()):
+    if len(queens) == n:
+        return 1
+    return sum(count_all(n, queens + (column,)) for column in range(n) if safe(queens, column))
+```
+
+## A puzzle of your own
+A small sudoku: four by four, each row, each column and each square of two by two holds 1, 2, 3 and 4 once. 0 is a place still empty.
+
+`fits` is written. Write `solve`: find the first empty place, try each number that fits, and go on. If nothing fits further down, **take it back**, and try the next.
+
+> **Then.** Write `solve(grid)`. It fills the grid itself, and says whether it could.
+
+```python start sudoku.py
+GRID = [[1, 0, 0, 0],
+        [0, 0, 3, 0],
+        [0, 4, 0, 0],
+        [0, 0, 0, 2]]
+
+
+def fits(grid, r, c, value):
+    if value in grid[r] or value in [row[c] for row in grid]:
+        return False
+    top, left = r // 2 * 2, c // 2 * 2
+    return all(grid[i][j] != value for i in range(top, top + 2) for j in range(left, left + 2))
+
+
+def solve(grid):
+    return False
+
+
+grid = [row[:] for row in GRID]
+print(solve(grid))
+print('@grid sudoku', grid)
+```
+```python tests
+def sound(grid):
+    rows = all(sorted(row) == [1, 2, 3, 4] for row in grid)
+    columns = all(sorted(row[c] for row in grid) == [1, 2, 3, 4] for c in range(4))
+    squares = all(sorted(grid[i][j] for i in (r, r + 1) for j in (c, c + 1)) == [1, 2, 3, 4] for r in (0, 2) for c in (0, 2))
+    return rows and columns and squares
+def solved():
+    grid = [row[:] for row in GRID]
+    said = solve(grid)
+    kept = all(grid[r][c] == GRID[r][c] for r in range(4) for c in range(4) if GRID[r][c])
+    return said, sound(grid), kept
+check('it is solved', solved, (True, True, True))
+check('an empty grid too', lambda: (lambda g: solve(g) and sound(g))([[0] * 4 for _ in range(4)]), True)
+check('one that cannot be', lambda: solve([[1, 2, 0, 0], [0, 0, 0, 0], [0, 0, 3, 0], [0, 0, 4, 0]]), False)
+```
+```done
+The queens, again, in another dress. A real sudoku is nine by nine, and the same twenty lines solve it.
+```
+```python answer
+GRID = [[1, 0, 0, 0],
+        [0, 0, 3, 0],
+        [0, 4, 0, 0],
+        [0, 0, 0, 2]]
+
+
+def fits(grid, r, c, value):
+    if value in grid[r] or value in [row[c] for row in grid]:
+        return False
+    top, left = r // 2 * 2, c // 2 * 2
+    return all(grid[i][j] != value for i in range(top, top + 2) for j in range(left, left + 2))
+
+
+def solve(grid):
+    for r in range(4):
+        for c in range(4):
+            if grid[r][c] == 0:
+                for value in range(1, 5):
+                    if fits(grid, r, c, value):
+                        grid[r][c] = value
+                        if solve(grid):
+                            return True
+                        grid[r][c] = 0
+                return False
+    return True
+```
+
 # Take the best you see
 Sometimes no search is needed: take what looks best now, and never look back. That is a **greedy** algorithm. It is quick, and often wrong. So you need a reason why it is right.
 
@@ -246,4 +659,104 @@ def most(talks):
             held += 1
             free_from = end
     return held
+```
+
+## When greedy is wrong
+Paying with the fewest coins, greedy says: take the largest coin that fits, again and again. With coins of 1, 5, 10 and 20, it is right.
+
+With coins of 1, 3 and 4, pay 6. Greedy takes 4, 1 and 1: three coins. But 3 and 3 is two.
+
+`fewest` finds the true best by trying every way. The next part shows how to do that quickly.
+
+> **Then.** Write `greedy(coins, amount)`. Then find `FIRST_WRONG`: the smallest amount for which greedy takes more coins than it must, with coins of 1, 5 and 12.
+
+```python start wrong.py
+from functools import cache
+
+
+def fewest(coins, amount):
+    @cache
+    def best(left):
+        return 0 if left == 0 else 1 + min(best(left - c) for c in coins if c <= left)
+    return best(amount)
+
+
+def greedy(coins, amount):
+    return 0
+
+
+FIRST_WRONG = None
+
+print(greedy([1, 3, 4], 6), 'coins by greedy, and', fewest([1, 3, 4], 6), 'at best')
+```
+```python tests
+check('greedy for 6 of 1, 3, 4', lambda: greedy([1, 3, 4], 6), 3)
+check('greedy for 37 of 1, 5, 10, 20', lambda: greedy([1, 5, 10, 20], 37), 5)
+check('greedy for nothing', lambda: greedy([1, 5], 0), 0)
+check('the first amount it gets wrong', lambda: FIRST_WRONG, next(a for a in range(1, 100) if greedy([1, 5, 12], a) > fewest([1, 5, 12], a)))
+```
+```done
+15: greedy pays 12, 1, 1 and 1, and three 5s will do. One example is all it takes to show a greedy way is wrong.
+```
+```python answer
+from functools import cache
+
+
+def fewest(coins, amount):
+    @cache
+    def best(left):
+        return 0 if left == 0 else 1 + min(best(left - c) for c in coins if c <= left)
+    return best(amount)
+
+
+def greedy(coins, amount):
+    count = 0
+    for coin in sorted(coins, reverse=True):
+        count += amount // coin
+        amount %= coin
+    return count
+
+
+FIRST_WRONG = 15
+```
+
+## When greedy is right
+A sack holds 50 kilos, and there are goods of different value and weight. Flour, sugar and spice can be poured: **any part** of each may be taken.
+
+Then greedy is right. Take first what is worth most for each kilo, as much as fits. Then the next best, and so on, until the sack is full.
+
+Why: a kilo of a better good can always take the place of a kilo of a worse one.
+
+> **Then.** Write `most_value(goods, room)`, where goods are `(value, weight)`.
+
+```python start sack.py
+GOODS = [(60, 10), (100, 20), (120, 30)]
+
+
+def most_value(goods, room):
+    return 0
+
+
+print(most_value(GOODS, 50))
+```
+```python tests
+check('50 kilos', lambda: most_value(GOODS, 50), 240.0)
+check('room for all', lambda: most_value(GOODS, 100), 280.0)
+check('room for none', lambda: most_value(GOODS, 0), 0)
+check('a little of the best', lambda: most_value([(10, 5), (100, 10)], 5), 50.0)
+```
+```done
+Pourable goods: greedy is right. Goods that come whole, a television or a laptop, make it wrong again, and that is the next part's knapsack.
+```
+```python answer
+GOODS = [(60, 10), (100, 20), (120, 30)]
+
+
+def most_value(goods, room):
+    total = 0
+    for value, weight in sorted(goods, key=lambda good: good[0] / good[1], reverse=True):
+        take = min(weight, room)
+        total += value * take / weight
+        room -= take
+    return total
 ```
