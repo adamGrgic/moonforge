@@ -3,6 +3,7 @@ project: backprop3 | 3 · Train a neuron with it
 joins: nn | Neural networks
 
 # A neuron made of values
+## Weights, a bias and a bend
 A **neuron** is a small sum with numbers of its own. It takes some numbers in, its **inputs**. It multiplies each by a **weight**, adds the products up, adds one more number, its **bias**, and bends what comes out. With two inputs: `bend(w1 * x1 + w2 * x2 + b)`.
 
 A weight says how much its input counts. The bias moves the whole sum up or down. Learning will change these numbers, and nothing else.
@@ -198,7 +199,273 @@ console.log('the bias is ' + bias.data + ', and its grad ' + bias.grad);
 console.log('@bars grad-of-each-weight ' + JSON.stringify(weights.map((weight) => weight.grad)));
 ```
 
+## A layer of neurons
+One neuron sees its inputs and gives one number. A **layer** is several neurons side by side, each with weights and a bias of its own, all given the **same** inputs. It gives one number for each neuron.
+
+Nothing new is needed for it: a layer is only the neurons, one after the other, and their answers in a list.
+
+> **Then.** Write `layer(neurons, inputs)`, which gives what each neuron of the list says. Which of the three is silent here, and why?
+
+```js start layer.js
+// The engine, as parts 1 and 2 made it.
+class Value {
+  constructor(data, from = [], how = '', slopes = []) {
+    this.data = data;
+    this.from = from;
+    this.how = how;
+    this.slopes = slopes;
+    this.grad = 0;
+  }
+
+  add(other) {
+    return new Value(this.data + other.data, [this, other], '+', [1, 1]);
+  }
+
+  mul(other) {
+    return new Value(this.data * other.data, [this, other], '*', [other.data, this.data]);
+  }
+
+  bend() {
+    const below = this.data < 0;
+    return new Value(below ? 0 : this.data, [this], 'bend', [below ? 0 : 1]);
+  }
+
+  back() {
+    for (let i = 0; i < this.from.length; i += 1) {
+      this.from[i].grad += this.grad * this.slopes[i];
+    }
+  }
+}
+
+function order(last) {
+  const list = [];
+  const seen = new Set();
+  function walk(value) {
+    if (seen.has(value)) return;
+    seen.add(value);
+    for (const one of value.from) walk(one);
+    list.push(value);
+  }
+  walk(last);
+  return list;
+}
+
+function backward(last) {
+  const list = order(last);
+  for (const value of list) value.grad = 0;
+  last.grad = 1;
+  for (const value of list.reverse()) value.back();
+}
+
+function neuron(weights, bias, inputs) {
+  let sum = bias;
+  for (let i = 0; i < weights.length; i += 1) sum = sum.add(weights[i].mul(inputs[i]));
+  return sum.bend();
+}
+
+// A layer: what each neuron says, given the same inputs. Each neuron is { weights, bias }.
+function layer(neurons, inputs) {
+  return [];
+}
+
+const neurons = [
+  { weights: [new Value(1), new Value(-1)], bias: new Value(0) },
+  { weights: [new Value(0.5), new Value(0.5)], bias: new Value(-1) },
+  { weights: [new Value(-2), new Value(1)], bias: new Value(2) },
+];
+const inputs = [new Value(2), new Value(1)];
+console.log('the layer says', layer(neurons, inputs).map((one) => one.data));
+```
+```js tests
+{
+  const said = () => layer(neurons, inputs).map((one) => one.data);
+  check('one number for each neuron', said, [1, 0.5, 0]);
+  check('each is a value, with a record behind it', () => {
+    return layer(neurons, inputs).every((one) => one instanceof Value && one.from.length === 1);
+  });
+  check('a neuron answers with its own weights alone', () => {
+    const outs = layer(neurons, inputs);
+    backward(outs[0]);
+    return [neurons[0].weights[0].grad, neurons[1].weights[0].grad, neurons[2].weights[0].grad];
+  }, [2, 0, 0]);
+  check('a layer of one is the neuron', () => {
+    const one = [{ weights: [new Value(2)], bias: new Value(1) }];
+    return layer(one, [new Value(4)]).map((each) => each.data);
+  }, [9]);
+}
+```
+```done
+The third neuron's sum is below 0, and it says nothing. A network is layers like this one, each taking what the last one said as its inputs.
+```
+```js answer
+// The engine, as parts 1 and 2 made it.
+class Value {
+  constructor(data, from = [], how = '', slopes = []) {
+    this.data = data;
+    this.from = from;
+    this.how = how;
+    this.slopes = slopes;
+    this.grad = 0;
+  }
+
+  add(other) {
+    return new Value(this.data + other.data, [this, other], '+', [1, 1]);
+  }
+
+  mul(other) {
+    return new Value(this.data * other.data, [this, other], '*', [other.data, this.data]);
+  }
+
+  bend() {
+    const below = this.data < 0;
+    return new Value(below ? 0 : this.data, [this], 'bend', [below ? 0 : 1]);
+  }
+
+  back() {
+    for (let i = 0; i < this.from.length; i += 1) {
+      this.from[i].grad += this.grad * this.slopes[i];
+    }
+  }
+}
+
+function order(last) {
+  const list = [];
+  const seen = new Set();
+  function walk(value) {
+    if (seen.has(value)) return;
+    seen.add(value);
+    for (const one of value.from) walk(one);
+    list.push(value);
+  }
+  walk(last);
+  return list;
+}
+
+function backward(last) {
+  const list = order(last);
+  for (const value of list) value.grad = 0;
+  last.grad = 1;
+  for (const value of list.reverse()) value.back();
+}
+
+function neuron(weights, bias, inputs) {
+  let sum = bias;
+  for (let i = 0; i < weights.length; i += 1) sum = sum.add(weights[i].mul(inputs[i]));
+  return sum.bend();
+}
+
+function layer(neurons, inputs) {
+  return neurons.map(({ weights, bias }) => neuron(weights, bias, inputs));
+}
+
+const neurons = [
+  { weights: [new Value(1), new Value(-1)], bias: new Value(0) },
+  { weights: [new Value(0.5), new Value(0.5)], bias: new Value(-1) },
+  { weights: [new Value(-2), new Value(1)], bias: new Value(2) },
+];
+const inputs = [new Value(2), new Value(1)];
+```
+
+## The grad of an input
+Add up what the layer says, and go backward from the sum. Now the **inputs** have grads too: how far the sum moves as each input does.
+
+An input is seen by every neuron of the layer, so each hands it something, and they add up. A silent neuron hands back nothing.
+
+Why care about the grad of an input? In a network, the inputs of one layer are what the layer before it said. Their grads are what that layer is handed, to go on backward with.
+
+> **Then.** Before you run it, work out the grads of the two inputs, and write them in `GUESS`.
+
+```js start inputs.js on
+const total = layer(neurons, inputs).reduce((sum, one) => sum.add(one));
+backward(total);
+
+const GUESS = [null, null];   // the grads of the two inputs: decide before you run it
+console.log('the grads of the inputs:', inputs.map((one) => one.grad), '  you said', GUESS);
+```
+```js tests
+{
+  check('the grad of the first input', () => GUESS[0], 1.5);
+  check('the grad of the second input', () => GUESS[1], -0.5);
+}
+```
+```done
+The first input was handed 1 and 0.5, and the second -1 and 0.5. The silent neuron's weights of -2 and 1 counted for nothing, for here a small move cannot wake it.
+```
+```js answer
+// The engine, as parts 1 and 2 made it.
+class Value {
+  constructor(data, from = [], how = '', slopes = []) {
+    this.data = data;
+    this.from = from;
+    this.how = how;
+    this.slopes = slopes;
+    this.grad = 0;
+  }
+
+  add(other) {
+    return new Value(this.data + other.data, [this, other], '+', [1, 1]);
+  }
+
+  mul(other) {
+    return new Value(this.data * other.data, [this, other], '*', [other.data, this.data]);
+  }
+
+  bend() {
+    const below = this.data < 0;
+    return new Value(below ? 0 : this.data, [this], 'bend', [below ? 0 : 1]);
+  }
+
+  back() {
+    for (let i = 0; i < this.from.length; i += 1) {
+      this.from[i].grad += this.grad * this.slopes[i];
+    }
+  }
+}
+
+function order(last) {
+  const list = [];
+  const seen = new Set();
+  function walk(value) {
+    if (seen.has(value)) return;
+    seen.add(value);
+    for (const one of value.from) walk(one);
+    list.push(value);
+  }
+  walk(last);
+  return list;
+}
+
+function backward(last) {
+  const list = order(last);
+  for (const value of list) value.grad = 0;
+  last.grad = 1;
+  for (const value of list.reverse()) value.back();
+}
+
+function neuron(weights, bias, inputs) {
+  let sum = bias;
+  for (let i = 0; i < weights.length; i += 1) sum = sum.add(weights[i].mul(inputs[i]));
+  return sum.bend();
+}
+
+function layer(neurons, inputs) {
+  return neurons.map(({ weights, bias }) => neuron(weights, bias, inputs));
+}
+
+const neurons = [
+  { weights: [new Value(1), new Value(-1)], bias: new Value(0) },
+  { weights: [new Value(0.5), new Value(0.5)], bias: new Value(-1) },
+  { weights: [new Value(-2), new Value(1)], bias: new Value(2) },
+];
+const inputs = [new Value(2), new Value(1)];
+const total = layer(neurons, inputs).reduce((sum, one) => sum.add(one));
+backward(total);
+
+const GUESS = [1.5, -0.5];
+```
+
 # How wrong is it?
+## One number for how wrong
 To learn, a neuron needs one number that says how wrong it is: its **loss**. At 0 it is exactly right.
 
 An **example** is an input and the answer wanted for it. For one example, take what the neuron gave, take away what was wanted, and multiply that difference by itself. So a miss is never below 0, and a big one counts for far more. For many examples, add the losses up.
@@ -435,7 +702,284 @@ for (let at = -1; at <= 3.5; at += 0.25) {
 }
 ```
 
+## A neuron that is stuck
+At a weight of -1 the neuron is wrong on every example, and the grad of its weight is 0: every sum is below 0, and the bend hands nothing back. Stepping cannot move it.
+
+The weight is not the only number of the neuron. The bias moves every sum up or down. If even one sum came above 0, a grad would come back through it.
+
+> **Then.** Leave the weight at -1, and choose a `BIAS` for which the grad of the weight says to make it larger.
+
+```js start stuck.js
+// The engine, as parts 1 and 2 made it.
+class Value {
+  constructor(data, from = [], how = '', slopes = []) {
+    this.data = data;
+    this.from = from;
+    this.how = how;
+    this.slopes = slopes;
+    this.grad = 0;
+  }
+
+  add(other) {
+    return new Value(this.data + other.data, [this, other], '+', [1, 1]);
+  }
+
+  mul(other) {
+    return new Value(this.data * other.data, [this, other], '*', [other.data, this.data]);
+  }
+
+  bend() {
+    const below = this.data < 0;
+    return new Value(below ? 0 : this.data, [this], 'bend', [below ? 0 : 1]);
+  }
+
+  back() {
+    for (let i = 0; i < this.from.length; i += 1) {
+      this.from[i].grad += this.grad * this.slopes[i];
+    }
+  }
+}
+
+function order(last) {
+  const list = [];
+  const seen = new Set();
+  function walk(value) {
+    if (seen.has(value)) return;
+    seen.add(value);
+    for (const one of value.from) walk(one);
+    list.push(value);
+  }
+  walk(last);
+  return list;
+}
+
+function backward(last) {
+  const list = order(last);
+  for (const value of list) value.grad = 0;
+  last.grad = 1;
+  for (const value of list.reverse()) value.back();
+}
+
+function neuron(weights, bias, inputs) {
+  let sum = bias;
+  for (let i = 0; i < weights.length; i += 1) sum = sum.add(weights[i].mul(inputs[i]));
+  return sum.bend();
+}
+
+function miss(got, wanted) {
+  const difference = got.add(new Value(-wanted));
+  return difference.mul(difference);
+}
+
+// The misses of a neuron with one weight, added up over the examples.
+function lossOf(weight, bias, examples) {
+  let loss = new Value(0);
+  for (const [input, wanted] of examples) {
+    loss = loss.add(miss(neuron([weight], bias, [new Value(input)]), wanted));
+  }
+  return loss;
+}
+
+const examples = [[1, 2], [2, 4], [3, 6]];
+const BIAS = 0;
+
+const weight = new Value(-1);
+const loss = lossOf(weight, new Value(BIAS), examples);
+backward(loss);
+console.log('with a bias of', BIAS, ' the loss is', loss.data);
+console.log('and the grad of the weight is', weight.grad);
+```
+```js tests
+{
+  check('the weight is still -1', () => weight.data, -1);
+  check('the grad says: make the weight larger', () => weight.grad < 0);
+}
+```
+```done
+One sum above 0 is enough to pass a grad back. A neuron whose sums are below 0 for every example is called dead, and it never learns again by itself. Some networks start their biases a little above 0 for this reason.
+```
+```js answer
+// The engine, as parts 1 and 2 made it.
+class Value {
+  constructor(data, from = [], how = '', slopes = []) {
+    this.data = data;
+    this.from = from;
+    this.how = how;
+    this.slopes = slopes;
+    this.grad = 0;
+  }
+
+  add(other) {
+    return new Value(this.data + other.data, [this, other], '+', [1, 1]);
+  }
+
+  mul(other) {
+    return new Value(this.data * other.data, [this, other], '*', [other.data, this.data]);
+  }
+
+  bend() {
+    const below = this.data < 0;
+    return new Value(below ? 0 : this.data, [this], 'bend', [below ? 0 : 1]);
+  }
+
+  back() {
+    for (let i = 0; i < this.from.length; i += 1) {
+      this.from[i].grad += this.grad * this.slopes[i];
+    }
+  }
+}
+
+function order(last) {
+  const list = [];
+  const seen = new Set();
+  function walk(value) {
+    if (seen.has(value)) return;
+    seen.add(value);
+    for (const one of value.from) walk(one);
+    list.push(value);
+  }
+  walk(last);
+  return list;
+}
+
+function backward(last) {
+  const list = order(last);
+  for (const value of list) value.grad = 0;
+  last.grad = 1;
+  for (const value of list.reverse()) value.back();
+}
+
+function neuron(weights, bias, inputs) {
+  let sum = bias;
+  for (let i = 0; i < weights.length; i += 1) sum = sum.add(weights[i].mul(inputs[i]));
+  return sum.bend();
+}
+
+function miss(got, wanted) {
+  const difference = got.add(new Value(-wanted));
+  return difference.mul(difference);
+}
+
+// The misses of a neuron with one weight, added up over the examples.
+function lossOf(weight, bias, examples) {
+  let loss = new Value(0);
+  for (const [input, wanted] of examples) {
+    loss = loss.add(miss(neuron([weight], bias, [new Value(input)]), wanted));
+  }
+  return loss;
+}
+
+const examples = [[1, 2], [2, 4], [3, 6]];
+const BIAS = 3;
+
+const weight = new Value(-1);
+const loss = lossOf(weight, new Value(BIAS), examples);
+backward(loss);
+```
+
+## Twice the examples
+The loss here adds up the misses. So what happens to it, and to the grad of the weight, when every example is given twice?
+
+Each example is its own sum of values, and the grads of all of them come back to the one weight, and add up.
+
+> **Then.** Before you run it, write in `GUESS` the grad of a weight of 1, over the three examples each given twice.
+
+```js start twice.js
+// The engine, as parts 1 and 2 made it.
+class Value {
+  constructor(data, from = [], how = '', slopes = []) {
+    this.data = data;
+    this.from = from;
+    this.how = how;
+    this.slopes = slopes;
+    this.grad = 0;
+  }
+
+  add(other) {
+    return new Value(this.data + other.data, [this, other], '+', [1, 1]);
+  }
+
+  mul(other) {
+    return new Value(this.data * other.data, [this, other], '*', [other.data, this.data]);
+  }
+
+  bend() {
+    const below = this.data < 0;
+    return new Value(below ? 0 : this.data, [this], 'bend', [below ? 0 : 1]);
+  }
+
+  back() {
+    for (let i = 0; i < this.from.length; i += 1) {
+      this.from[i].grad += this.grad * this.slopes[i];
+    }
+  }
+}
+
+function order(last) {
+  const list = [];
+  const seen = new Set();
+  function walk(value) {
+    if (seen.has(value)) return;
+    seen.add(value);
+    for (const one of value.from) walk(one);
+    list.push(value);
+  }
+  walk(last);
+  return list;
+}
+
+function backward(last) {
+  const list = order(last);
+  for (const value of list) value.grad = 0;
+  last.grad = 1;
+  for (const value of list.reverse()) value.back();
+}
+
+function neuron(weights, bias, inputs) {
+  let sum = bias;
+  for (let i = 0; i < weights.length; i += 1) sum = sum.add(weights[i].mul(inputs[i]));
+  return sum.bend();
+}
+
+function miss(got, wanted) {
+  const difference = got.add(new Value(-wanted));
+  return difference.mul(difference);
+}
+
+// The misses of a neuron with one weight, added up over the examples.
+function lossOf(weight, bias, examples) {
+  let loss = new Value(0);
+  for (const [input, wanted] of examples) {
+    loss = loss.add(miss(neuron([weight], bias, [new Value(input)]), wanted));
+  }
+  return loss;
+}
+
+const examples = [[1, 2], [2, 4], [3, 6]];
+const GUESS = null;   // the grad of a weight of 1 over the six: decide before you run it
+
+for (const all of [examples, [...examples, ...examples]]) {
+  const weight = new Value(1);
+  const loss = lossOf(weight, new Value(0), all);
+  backward(loss);
+  console.log(all.length, 'examples: the loss is', loss.data, ' the grad', weight.grad);
+}
+console.log('you said', GUESS);
+```
+```js tests
+{
+  check('the grad over six', () => GUESS, -56);
+}
+```
+```done
+Twice the examples, twice the loss and twice the grad, though the neuron is no more wrong. A rate chosen for three examples would step twice as far over six. That is why the next labs take the mean.
+```
+```js answer
+const GUESS = -56;
+```
+
 # A step, and again
+## Downhill, a little at a time
 The grad of a weight says which way the loss goes up. So move the weight the other way, a little:
 
 ```
@@ -594,7 +1138,7 @@ for (let round = 0; round <= 20; round += 1) {
 }
 ```
 ```done
-That loop is called gradient descent: run, loss, backward, step. Now set the rate to 0.08. Will the loss fall faster? Decide, then run it, and think of the weights below 0 in the last lab.
+That loop is called gradient descent: run, loss, backward, step. How large may the rate be? That is next.
 ```
 ```js answer
 // The engine, as parts 1 and 2 made it.
@@ -699,7 +1243,118 @@ for (let round = 0; round <= 20; round += 1) {
 }
 ```
 
+## Four rates
+Here are four rates for the same neuron, each from a weight of 0.5 for 20 rounds. The best weight is 2.
+
+Each line will do one of four things. It **creeps**: it goes the right way, and is still far off at the end. It **settles**: it is at 2 within a few rounds. It **swings**: it jumps from one side of 2 to the other. Or it is **stuck**: it stops somewhere, and never moves again.
+
+> **Then.** Before you run it, write in `FATES` what you think each rate does. Then look at the four lines.
+
+```js start rates.js
+// The engine, as parts 1 and 2 made it.
+class Value {
+  constructor(data, from = [], how = '', slopes = []) {
+    this.data = data;
+    this.from = from;
+    this.how = how;
+    this.slopes = slopes;
+    this.grad = 0;
+  }
+
+  add(other) {
+    return new Value(this.data + other.data, [this, other], '+', [1, 1]);
+  }
+
+  mul(other) {
+    return new Value(this.data * other.data, [this, other], '*', [other.data, this.data]);
+  }
+
+  bend() {
+    const below = this.data < 0;
+    return new Value(below ? 0 : this.data, [this], 'bend', [below ? 0 : 1]);
+  }
+
+  back() {
+    for (let i = 0; i < this.from.length; i += 1) {
+      this.from[i].grad += this.grad * this.slopes[i];
+    }
+  }
+}
+
+function order(last) {
+  const list = [];
+  const seen = new Set();
+  function walk(value) {
+    if (seen.has(value)) return;
+    seen.add(value);
+    for (const one of value.from) walk(one);
+    list.push(value);
+  }
+  walk(last);
+  return list;
+}
+
+function backward(last) {
+  const list = order(last);
+  for (const value of list) value.grad = 0;
+  last.grad = 1;
+  for (const value of list.reverse()) value.back();
+}
+
+function neuron(weights, bias, inputs) {
+  let sum = bias;
+  for (let i = 0; i < weights.length; i += 1) sum = sum.add(weights[i].mul(inputs[i]));
+  return sum.bend();
+}
+
+function miss(got, wanted) {
+  const difference = got.add(new Value(-wanted));
+  return difference.mul(difference);
+}
+
+// The misses of a neuron with one weight, added up over the examples.
+function lossOf(weight, bias, examples) {
+  let loss = new Value(0);
+  for (const [input, wanted] of examples) {
+    loss = loss.add(miss(neuron([weight], bias, [new Value(input)]), wanted));
+  }
+  return loss;
+}
+
+function step(values, rate) {
+  for (const value of values) value.data -= rate * value.grad;
+}
+
+// Decide before you run it: 'creeps', 'settles', 'swings' or 'stuck'.
+const FATES = { 0.002: null, 0.03: null, 0.07: null, 0.08: null };
+
+const examples = [[1, 2], [2, 4], [3, 6]];
+for (const rate of [0.002, 0.03, 0.07, 0.08]) {
+  const weight = new Value(0.5);
+  for (let round = 0; round <= 20; round += 1) {
+    console.log('@line weight/rate-' + rate, round, weight.data);
+    backward(lossOf(weight, new Value(0), examples));
+    step([weight], rate);
+  }
+}
+```
+```js tests
+{
+  check('a rate of 0.002', () => FATES[0.002], 'creeps');
+  check('a rate of 0.03', () => FATES[0.03], 'settles');
+  check('a rate of 0.07', () => FATES[0.07], 'swings');
+  check('a rate of 0.08', () => FATES[0.08], 'stuck');
+}
+```
+```done
+At 0.08 the first step jumps to 3.86, and the next one far below 0. There every sum is below 0, the bend hands back nothing, and it is stuck for good. Too large a rate does not only swing: with a bend, it can kill.
+```
+```js answer
+const FATES = { 0.002: 'creeps', 0.03: 'settles', 0.07: 'swings', 0.08: 'stuck' };
+```
+
 # It learns a line
+## Gradient descent, whole
 There is no new idea left. This program is the loop, with everything from before inside it. Its name is **gradient descent**.
 
 The points are made by chance from a fixed starting number, a **seed**, so they are the same on every run. They lie near a line with a bend in it: flat at first, then rising.
@@ -877,7 +1532,7 @@ console.log('the points were made with a weight of 1.5 and a bias of 0.75');
 }
 ```
 ```done
-It found a line close to the one the points were made with, and nobody told it where the bend was. One lab is left, and nothing in it is filled in.
+It found a line close to the one the points were made with, and nobody told it where the bend was. Next, points that one bend cannot follow.
 ```
 ```js answer
 // The engine, as parts 1 and 2 made it.
@@ -1014,7 +1669,328 @@ console.log('weight', weight.data.toFixed(2), ' bias', bias.data.toFixed(2));
 console.log('the points were made with a weight of 1.5 and a bias of 0.75');
 ```
 
+## A shape one bend cannot make
+Now the points lie on a V: they go down to 0, and up again. One neuron has one bend, and can follow only one arm of it.
+
+Which will it choose? The left arm, the right arm, or something else? Its weight and bias start at 0.2 each, and it trains as before.
+
+> **Then.** Before you run it, write in `ENDS` what you think the neuron's line ends as: `'the left arm'`, `'the right arm'` or `'a flat line'`.
+
+```js start vee.js
+// The engine, as parts 1 and 2 made it.
+class Value {
+  constructor(data, from = [], how = '', slopes = []) {
+    this.data = data;
+    this.from = from;
+    this.how = how;
+    this.slopes = slopes;
+    this.grad = 0;
+  }
+
+  add(other) {
+    return new Value(this.data + other.data, [this, other], '+', [1, 1]);
+  }
+
+  mul(other) {
+    return new Value(this.data * other.data, [this, other], '*', [other.data, this.data]);
+  }
+
+  bend() {
+    const below = this.data < 0;
+    return new Value(below ? 0 : this.data, [this], 'bend', [below ? 0 : 1]);
+  }
+
+  back() {
+    for (let i = 0; i < this.from.length; i += 1) {
+      this.from[i].grad += this.grad * this.slopes[i];
+    }
+  }
+}
+
+function order(last) {
+  const list = [];
+  const seen = new Set();
+  function walk(value) {
+    if (seen.has(value)) return;
+    seen.add(value);
+    for (const one of value.from) walk(one);
+    list.push(value);
+  }
+  walk(last);
+  return list;
+}
+
+function backward(last) {
+  const list = order(last);
+  for (const value of list) value.grad = 0;
+  last.grad = 1;
+  for (const value of list.reverse()) value.back();
+}
+
+function neuron(weights, bias, inputs) {
+  let sum = bias;
+  for (let i = 0; i < weights.length; i += 1) sum = sum.add(weights[i].mul(inputs[i]));
+  return sum.bend();
+}
+
+function miss(got, wanted) {
+  const difference = got.add(new Value(-wanted));
+  return difference.mul(difference);
+}
+
+function step(values, rate) {
+  for (const value of values) value.data -= rate * value.grad;
+}
+
+// The mean of the misses of a neuron with one weight.
+function lossOf(weight, bias, examples) {
+  let loss = new Value(0);
+  for (const [input, wanted] of examples) {
+    loss = loss.add(miss(neuron([weight], bias, [new Value(input)]), wanted));
+  }
+  return loss.mul(new Value(1 / examples.length));
+}
+
+function train(weight, bias, examples, rounds, rate) {
+  const losses = [];
+  for (let round = 0; round < rounds; round += 1) {
+    const loss = lossOf(weight, bias, examples);
+    losses.push(loss.data);
+    backward(loss);
+    step([weight, bias], rate);
+  }
+  return losses;
+}
+
+const ENDS = null;   // decide before you run it
+
+const points = [];
+for (let x = -2; x <= 2; x += 0.25) points.push([x, Math.abs(x)]);
+const weight = new Value(0.2);
+const bias = new Value(0.2);
+train(weight, bias, points, 2000, 0.1);
+for (const [x, y] of points) {
+  console.log('@dot vee/points', x, y);
+  console.log('@dot vee/neuron', x, neuron([weight], bias, [new Value(x)]).data);
+}
+console.log('weight', weight.data.toFixed(3), ' bias', bias.data.toFixed(3));
+```
+```js tests
+{
+  check('what it ends as', () => ENDS, 'a flat line');
+}
+```
+```done
+Neither arm: the weight went to 0, and the bias to 1.06, the mean of the points. An arm would leave the other half far off, and a flat line through the middle misses less. One bend cannot make a V.
+```
+```js answer
+const ENDS = 'a flat line';
+```
+
+## Two neurons
+Two neurons can. One bends upward to the right, the other upward to the left, and their two answers are added up. Together they have four numbers to learn: two weights and two biases.
+
+The engine does not care that there are two. It goes backward from the one loss, and every number of both neurons gets its grad.
+
+> **Then.** Write `model(numbers, x)`, the two neurons added, and `lossOf`, the mean of their misses. Then train all four numbers on the V.
+
+```js start two.js
+// The engine, as parts 1 and 2 made it.
+class Value {
+  constructor(data, from = [], how = '', slopes = []) {
+    this.data = data;
+    this.from = from;
+    this.how = how;
+    this.slopes = slopes;
+    this.grad = 0;
+  }
+
+  add(other) {
+    return new Value(this.data + other.data, [this, other], '+', [1, 1]);
+  }
+
+  mul(other) {
+    return new Value(this.data * other.data, [this, other], '*', [other.data, this.data]);
+  }
+
+  bend() {
+    const below = this.data < 0;
+    return new Value(below ? 0 : this.data, [this], 'bend', [below ? 0 : 1]);
+  }
+
+  back() {
+    for (let i = 0; i < this.from.length; i += 1) {
+      this.from[i].grad += this.grad * this.slopes[i];
+    }
+  }
+}
+
+function order(last) {
+  const list = [];
+  const seen = new Set();
+  function walk(value) {
+    if (seen.has(value)) return;
+    seen.add(value);
+    for (const one of value.from) walk(one);
+    list.push(value);
+  }
+  walk(last);
+  return list;
+}
+
+function backward(last) {
+  const list = order(last);
+  for (const value of list) value.grad = 0;
+  last.grad = 1;
+  for (const value of list.reverse()) value.back();
+}
+
+function neuron(weights, bias, inputs) {
+  let sum = bias;
+  for (let i = 0; i < weights.length; i += 1) sum = sum.add(weights[i].mul(inputs[i]));
+  return sum.bend();
+}
+
+function miss(got, wanted) {
+  const difference = got.add(new Value(-wanted));
+  return difference.mul(difference);
+}
+
+function step(values, rate) {
+  for (const value of values) value.data -= rate * value.grad;
+}
+
+// Two neurons, each of one weight and a bias, added up.
+// numbers holds the first neuron's weight and bias, then the second one's. x is a value.
+function model(numbers, x) {
+  return new Value(0);
+}
+
+// The mean of the misses of the model over the points.
+function lossOf(numbers, points) {
+  return new Value(0);
+}
+
+const points = [];
+for (let x = -2; x <= 2; x += 0.25) points.push([x, Math.abs(x)]);
+const numbers = [new Value(0.5), new Value(0.1), new Value(-0.3), new Value(0.1)];
+for (let round = 0; round <= 400; round += 1) {
+  const loss = lossOf(numbers, points);
+  if (round % 10 === 0) console.log('@line loss', round, loss.data);
+  backward(loss);
+  step(numbers, 0.1);
+}
+for (const [x, y] of points) {
+  console.log('@dot vee/points', x, y);
+  console.log('@dot vee/two-neurons', x, model(numbers, new Value(x)).data);
+}
+```
+```js tests
+{
+  const at = (all, x) => model(all.map((one) => new Value(one)), new Value(x)).data;
+  check('two neurons added', () => [at([1, 0, -1, 0], 2), at([1, 0, -1, 0], -3)], [2, 3]);
+  check('a silent neuron adds nothing', () => at([1, -5, 2, 1], 1), 3);
+  check('the mean of the misses', () => {
+    return lossOf([1, 0, 0, 0].map((one) => new Value(one)), [[1, 1], [-1, 1]]).data;
+  }, 0.5);
+  check('it learned the V', () => lossOf(numbers, points).data < 0.0001);
+  check('with a weight of about 1 to the right and -1 to the left', () => {
+    return [numbers[0].data, numbers[2].data].map((one) => Math.round(one));
+  }, [1, -1]);
+}
+```
+```done
+Two bends make a V, and many bends make any shape. That is the whole idea of a network: many neurons, one loss, and an engine to hand every number its grad.
+```
+```js answer
+// The engine, as parts 1 and 2 made it.
+class Value {
+  constructor(data, from = [], how = '', slopes = []) {
+    this.data = data;
+    this.from = from;
+    this.how = how;
+    this.slopes = slopes;
+    this.grad = 0;
+  }
+
+  add(other) {
+    return new Value(this.data + other.data, [this, other], '+', [1, 1]);
+  }
+
+  mul(other) {
+    return new Value(this.data * other.data, [this, other], '*', [other.data, this.data]);
+  }
+
+  bend() {
+    const below = this.data < 0;
+    return new Value(below ? 0 : this.data, [this], 'bend', [below ? 0 : 1]);
+  }
+
+  back() {
+    for (let i = 0; i < this.from.length; i += 1) {
+      this.from[i].grad += this.grad * this.slopes[i];
+    }
+  }
+}
+
+function order(last) {
+  const list = [];
+  const seen = new Set();
+  function walk(value) {
+    if (seen.has(value)) return;
+    seen.add(value);
+    for (const one of value.from) walk(one);
+    list.push(value);
+  }
+  walk(last);
+  return list;
+}
+
+function backward(last) {
+  const list = order(last);
+  for (const value of list) value.grad = 0;
+  last.grad = 1;
+  for (const value of list.reverse()) value.back();
+}
+
+function neuron(weights, bias, inputs) {
+  let sum = bias;
+  for (let i = 0; i < weights.length; i += 1) sum = sum.add(weights[i].mul(inputs[i]));
+  return sum.bend();
+}
+
+function miss(got, wanted) {
+  const difference = got.add(new Value(-wanted));
+  return difference.mul(difference);
+}
+
+function step(values, rate) {
+  for (const value of values) value.data -= rate * value.grad;
+}
+
+function model(numbers, x) {
+  const [w1, b1, w2, b2] = numbers;
+  return neuron([w1], b1, [x]).add(neuron([w2], b2, [x]));
+}
+
+function lossOf(numbers, points) {
+  let loss = new Value(0);
+  for (const [x, y] of points) loss = loss.add(miss(model(numbers, new Value(x)), y));
+  return loss.mul(new Value(1 / points.length));
+}
+
+const points = [];
+for (let x = -2; x <= 2; x += 0.25) points.push([x, Math.abs(x)]);
+const numbers = [new Value(0.5), new Value(0.1), new Value(-0.3), new Value(0.1)];
+for (let round = 0; round <= 400; round += 1) {
+  const loss = lossOf(numbers, points);
+  backward(loss);
+  step(numbers, 0.1);
+}
+```
+
 # Eight flats by yourself
+## The flats again, from nothing
 The eight flats of Machine learning are back: a size and a price each. There the two slopes were worked out on paper. Here nothing is worked out by hand: the engine finds them.
 
 The engine is given. The rest does nothing yet, and no comment says how: `neuron`, `miss`, `lossOf`, `step` and `train`. All of it is in the four labs before this one.
@@ -1299,4 +2275,222 @@ losses.forEach((loss, round) => {
   if (round % 20 === 0) console.log('@line loss/loss', round, loss);
 });
 console.log('price = ' + weight.data.toFixed(3) + ' · size + ' + bias.data.toFixed(3));
+```
+
+## In square metres
+Here are the same flats as people say them: sizes in square metres, prices in thousands. The same 1000 rounds at a rate of 0.3 now fail. Run it and see how.
+
+A smaller rate keeps the weight from flying off. But then the bias, which is far less steep, needs many thousands of rounds. Machine learning had a way out: make the numbers small before learning, and turn the line back afterwards.
+
+> **Then.** Write `fitted(flats)`: it trains on sizes and prices in hundreds, and gives back `w` and `b` of the line in square metres and thousands.
+
+```js start metres.js
+// The engine, as parts 1 and 2 made it.
+class Value {
+  constructor(data, from = [], how = '', slopes = []) {
+    this.data = data;
+    this.from = from;
+    this.how = how;
+    this.slopes = slopes;
+    this.grad = 0;
+  }
+
+  add(other) {
+    return new Value(this.data + other.data, [this, other], '+', [1, 1]);
+  }
+
+  mul(other) {
+    return new Value(this.data * other.data, [this, other], '*', [other.data, this.data]);
+  }
+
+  bend() {
+    const below = this.data < 0;
+    return new Value(below ? 0 : this.data, [this], 'bend', [below ? 0 : 1]);
+  }
+
+  back() {
+    for (let i = 0; i < this.from.length; i += 1) {
+      this.from[i].grad += this.grad * this.slopes[i];
+    }
+  }
+}
+
+function order(last) {
+  const list = [];
+  const seen = new Set();
+  function walk(value) {
+    if (seen.has(value)) return;
+    seen.add(value);
+    for (const one of value.from) walk(one);
+    list.push(value);
+  }
+  walk(last);
+  return list;
+}
+
+function backward(last) {
+  const list = order(last);
+  for (const value of list) value.grad = 0;
+  last.grad = 1;
+  for (const value of list.reverse()) value.back();
+}
+
+function neuron(weights, bias, inputs) {
+  let sum = bias;
+  for (let i = 0; i < weights.length; i += 1) sum = sum.add(weights[i].mul(inputs[i]));
+  return sum.bend();
+}
+
+function miss(got, wanted) {
+  const difference = got.add(new Value(-wanted));
+  return difference.mul(difference);
+}
+
+function step(values, rate) {
+  for (const value of values) value.data -= rate * value.grad;
+}
+
+// The mean of the misses of a neuron with one weight.
+function lossOf(weight, bias, examples) {
+  let loss = new Value(0);
+  for (const [input, wanted] of examples) {
+    loss = loss.add(miss(neuron([weight], bias, [new Value(input)]), wanted));
+  }
+  return loss.mul(new Value(1 / examples.length));
+}
+
+function train(weight, bias, examples, rounds, rate) {
+  const losses = [];
+  for (let round = 0; round < rounds; round += 1) {
+    const loss = lossOf(weight, bias, examples);
+    losses.push(loss.data);
+    backward(loss);
+    step([weight, bias], rate);
+  }
+  return losses;
+}
+
+// The w and b of the line, in the units the flats are given in.
+function fitted(flats) {
+  const weight = new Value(0);
+  const bias = new Value(0);
+  train(weight, bias, flats, 1000, 0.3);
+  return [weight.data, bias.data];
+}
+
+// Each a size in square metres, and a price in thousands.
+const flats = [[30, 118], [45, 160], [50, 172], [62, 215]];
+flats.push([75, 250], [80, 262], [95, 310], [110, 355]);
+const [w, b] = fitted(flats);
+console.log('price = ' + w.toFixed(3) + ' · size + ' + b.toFixed(3));
+```
+```js tests
+{
+  const two = (one) => one.map((each) => Number(each.toFixed(2)));
+  check('the line, in square metres and thousands', () => two(fitted(flats)), [2.98, 26.77]);
+  check('and for flats that each cost 50 more', () => {
+    return two(fitted(flats.map(([size, price]) => [size, price + 50])));
+  }, [2.98, 76.77]);
+  check('the flats are left as they were', () => flats[0], [30, 118]);
+}
+```
+```done
+The weight stays as it is, since sizes and prices were made smaller alike, and the bias is 100 times larger. Networks are given their inputs on a small scale for the same reason: one rate has to suit every number.
+```
+```js answer
+// The engine, as parts 1 and 2 made it.
+class Value {
+  constructor(data, from = [], how = '', slopes = []) {
+    this.data = data;
+    this.from = from;
+    this.how = how;
+    this.slopes = slopes;
+    this.grad = 0;
+  }
+
+  add(other) {
+    return new Value(this.data + other.data, [this, other], '+', [1, 1]);
+  }
+
+  mul(other) {
+    return new Value(this.data * other.data, [this, other], '*', [other.data, this.data]);
+  }
+
+  bend() {
+    const below = this.data < 0;
+    return new Value(below ? 0 : this.data, [this], 'bend', [below ? 0 : 1]);
+  }
+
+  back() {
+    for (let i = 0; i < this.from.length; i += 1) {
+      this.from[i].grad += this.grad * this.slopes[i];
+    }
+  }
+}
+
+function order(last) {
+  const list = [];
+  const seen = new Set();
+  function walk(value) {
+    if (seen.has(value)) return;
+    seen.add(value);
+    for (const one of value.from) walk(one);
+    list.push(value);
+  }
+  walk(last);
+  return list;
+}
+
+function backward(last) {
+  const list = order(last);
+  for (const value of list) value.grad = 0;
+  last.grad = 1;
+  for (const value of list.reverse()) value.back();
+}
+
+function neuron(weights, bias, inputs) {
+  let sum = bias;
+  for (let i = 0; i < weights.length; i += 1) sum = sum.add(weights[i].mul(inputs[i]));
+  return sum.bend();
+}
+
+function miss(got, wanted) {
+  const difference = got.add(new Value(-wanted));
+  return difference.mul(difference);
+}
+
+function step(values, rate) {
+  for (const value of values) value.data -= rate * value.grad;
+}
+
+// The mean of the misses of a neuron with one weight.
+function lossOf(weight, bias, examples) {
+  let loss = new Value(0);
+  for (const [input, wanted] of examples) {
+    loss = loss.add(miss(neuron([weight], bias, [new Value(input)]), wanted));
+  }
+  return loss.mul(new Value(1 / examples.length));
+}
+
+function train(weight, bias, examples, rounds, rate) {
+  const losses = [];
+  for (let round = 0; round < rounds; round += 1) {
+    const loss = lossOf(weight, bias, examples);
+    losses.push(loss.data);
+    backward(loss);
+    step([weight, bias], rate);
+  }
+  return losses;
+}
+
+function fitted(flats) {
+  const small = flats.map(([size, price]) => [size / 100, price / 100]);
+  const weight = new Value(0);
+  const bias = new Value(0);
+  train(weight, bias, small, 1000, 0.3);
+  return [weight.data, bias.data * 100];
+}
+
+const flats = [[30, 118], [45, 160], [50, 172], [62, 215]];
+flats.push([75, 250], [80, 262], [95, 310], [110, 355]);
 ```
