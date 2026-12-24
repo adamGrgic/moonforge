@@ -259,7 +259,10 @@ export function Notebook({ app, bench, sliders, light, onOpen, focus, onward, pa
     const chain = chains.findIndex((one) => one.pieces.some((each) => each.at === at));
     if (chain >= 0) works.kitchen(chain).cook(chains[chain]!.text, true);
   };
-  if (focus) focus.run = () => (focused === null ? false : (runPiece(focused), true));
+  // What Run and Ctrl+Enter run is told the page's focus once this is drawn, never while it is drawn.
+  useEffect(() => {
+    if (focus) focus.run = () => (focused === null ? false : (runPiece(focused), true));
+  });
   // Another lesson in the same place fades in where it is, as the kit has changed content do (decision 0175): at once with calm motion.
   const shownNow = lesson?.id ?? folder?.id ?? null;
   const waiting = focus ? bench.waiting : new Set<string>();
