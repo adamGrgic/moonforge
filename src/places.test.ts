@@ -409,8 +409,8 @@ test('an install from before Search and reasoning shipped is given it once, afte
   assert.ok(!before.projects.some((one) => one.id === 'reason'));
   const places = new Places(kept, SHIPS, { known: true });
   assert.deepEqual(places.projects.map((one) => one.name), [...LEARNING.filter((one) => one !== 'Search and reasoning'), 'Search and reasoning'], 'a project that came goes after those they have');
-  assert.deepEqual(named(places, 'reason'), ['1 · Search']);
-  for (const id of ['reason1']) assert.equal(places.markOf('part', id), 'new', `${id} is new to them`);
+  assert.deepEqual(named(places, 'reason'), ['1 · Search', '2 · Games']);
+  for (const id of ['reason1', 'reason2']) assert.equal(places.markOf('part', id), 'new', `${id} is new to them`);
   assert.ok(treeIn(kept, places.partOf('reason1')!).all.some((one) => one.lab === 'reason1-lamps'), 'and has its lessons');
   assert.deepEqual(new Places(kept, SHIPS, { known: true }).workspaces, places.workspaces, 'and the next start gives it no second time');
 });
