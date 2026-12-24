@@ -214,11 +214,14 @@ test('a lesson may have several steps, each its own program with its own checks 
   assert.equal(one.lesson, 'The words of the first.\n\n> **Try it.** Make it two.\n\n```file\na.py\n```\n\nThe words of the second.\n\n> **Then.** Make y four.\n\n```file\nb.py\n```\n\nThe words of the third.\n\n> **Further.** Print it.\n\n```file\nc.py\n```');
   const [pack] = packed([partOf(STEPPED, 'x.md')]);
   const given = pack.parts[0].lessons[0];
-  assert.deepEqual(given.steps, [{ id: 'w1-a--2', file: 'b.py', start: 'x = 2\n\n\ny = x', tests: "check('y', lambda: y, 4)", done: 'Four.' }, { id: 'w1-a--3', file: 'c.py', start: "print('nothing yet')", expect: ['it'] }]);
+  // A step that goes on is given as such with its own code alone, so that the answer above it is not in what the app is given.
+  assert.deepEqual(given.steps, [{ id: 'w1-a--2', file: 'b.py', start: 'y = x', tests: "check('y', lambda: y, 4)", done: 'Four.', on: true }, { id: 'w1-a--3', file: 'c.py', start: "print('nothing yet')", expect: ['it'] }]);
   assert.ok(!JSON.stringify(pack).includes('answer'), 'no answer is given to the app');
+  assert.ok(!JSON.stringify(pack).includes('x = 2'), 'nor the answer of a step in the start of the one that goes on from it');
   // The app reads each step as a lab of its own, with the lesson's words.
   const [lab] = packsOf([pack])[0].parts[0].lessons;
   assert.deepEqual(lab.steps.map((step) => [step.id, step.kind, step.title, step.file, step.lesson === lab.lesson]), [['w1-a--2', 'program', '1 · First, step 2', 'b.py', true], ['w1-a--3', 'program', '1 · First, step 3', 'c.py', true]]);
+  assert.deepEqual(lab.steps.map((step) => step.on ?? false), [true, false], 'and knows which goes on from the step above');
   // A lesson of one step is given as it was, its words alone.
   const [single] = partOf('workspace: w | W\nproject: w1 | 1 · One\n\n# First\nWords.\n\n> **Try it.** Do.\n```python start a.py\nx = 1\n```\n', 'x.md').part.lessons;
   assert.deepEqual([single.lesson, single.steps], ['Words.\n\n> **Try it.** Do.', []]);

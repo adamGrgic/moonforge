@@ -34,7 +34,10 @@ function notebookOf(bench: Bench): string {
   const rest: Way = lesson?.anew ? 'anew' : 'on';
   const pieces = piecesOf(lesson ? bench.codeOf(lesson.id) : '', files.map(({ id, kind, name }) => ({ id, kind: kind as Code, name, text: bench.codeOf(id) })));
   const ran = ranAll(pieces, rest);
+  const waiting = bench.waiting;
   const lines = pieces.map((one, at) => {
+    // A step that waits for the one above is folded on their page: nothing of its code is told.
+    if (one.file && waiting.has(one.file)) return `${at + 1}. ${one.kind} (${one.name}), folded: it begins once the step above is right`;
     const came = ran[at];
     const what = came ? (came.wrong ?? (came.problems.length ? `wrong: ${came.problems.map((each) => `line ${each.line}: ${each.says}`).join(' ')}` : came.registers.map((each) => `${each.name} ${each.was} → ${each.now}`).join(', '))) : '';
     return `${at + 1}. ${one.kind === 'words' ? `words: ${one.text.replace(/\s+/g, ' ').slice(0, 60)}` : `${one.kind}${one.file ? ` (${one.name})` : ''}, ${goesOn(one, rest) ? 'goes on from above' : 'begins anew'}${what ? `. ${what}` : ''}`}`;

@@ -35,6 +35,10 @@ interface Common {
   steps?: readonly Lab[];
   /** Of a lesson's file: it is an example, run to be looked at, with no Check my answer under it. */
   example?: true;
+  /** Of a step after the first: it goes on from the step above, beginning as what the learner wrote there (steps.ts, `carried`). */
+  on?: true;
+  /** The code that answers it, as the course gives it. */
+  answer?: string;
 }
 
 export interface AssemblyLab extends Common {

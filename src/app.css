@@ -2963,3 +2963,9 @@ html:root {
   max-width: 100%;
   aspect-ratio: 1;
 }
+/* A step that waits for the one above: one quiet line where its code will be. */
+.nb-waits {
+  margin: 4px 0 0;
+  color: var(--mg-faint);
+  font-size: 12.5px;
+}
