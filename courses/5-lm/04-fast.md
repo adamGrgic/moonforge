@@ -52,6 +52,15 @@ def fits(billions, room):
 ## More than one card
 What does not fit on one card can be cut across several: some of its layers on each, the words passed from one card to the next. Each card holds its share, and the fifth more for what it works with.
 
+What the models of the first step need, in GB with the fifth more:
+
+| Thousand million numbers | 16 bits | 8 bits | 4 bits |
+|---:|---:|---:|---:|
+| 3 | 7.2 | 3.6 | 1.8 |
+| 8 | 19.2 | 9.6 | 4.8 |
+| 14 | 33.6 | 16.8 | 8.4 |
+| 70 | 168.0 | 84.0 | 42.0 |
+
 How many cards of 80 GB does a model of 70 thousand million take at 16 bits? And how many cards of 24 GB at 4 bits? Decide, then run.
 
 > **Then.** Write `cards(billions, bits, room)`: how many cards of `room` GB it takes, each as full as it may be.
@@ -101,6 +110,8 @@ A weight need not be exact. Find the largest in a row, and call it 127. Then eve
 Each is off by at most half a step. And the row has only to be near enough for its **sum** to come out well.
 
 One huge weight spoils it, since the steps get coarse for all the others. So it is done in small groups.
+
+![Seven weights each move to the nearest of fifteen fine steps; with one weight of 5 in the row the steps are 0.71 apart, and three of the seven become 0](figures/squeeze.svg)
 
 **In practice.** Open models are often shared already squeezed, at 8 or 4 bits, so that they fit on smaller cards. Working in small groups, each with its own scale, is how the common formats keep the error small.
 
@@ -284,6 +295,50 @@ So **keep them**. This is the **KV cache**. Each new word is then worked out alo
 Without it, writing n words takes about n²/2 steps. With it, n.
 
 It costs memory: for each word, two rows (key and value) of `width` numbers in every layer.
+
+```sim
+// Writing word after word, with and without the cache: each step writes one more word, and lights up the words worked out for it.
+// Watch the count of work: without the cache every word is worked out again each time, and it grows as a triangle; with it, one a step.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [{ name: 'kept', kind: 'flag', default: false, says: 'Keep the keys and values of the old words' }],
+        measures: [{ name: 'words worked out' }],
+      },
+      init: (params) => ({ kept: params.kept, words: 0, worked: 0 }),
+      step(state) {
+        if (state.words >= 40) return state;
+        const words = state.words + 1;
+        return { ...state, words, worked: state.worked + (state.kept ? 1 : words) };
+      },
+      measures: (state) => ({ 'words worked out': state.worked }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const per = 10;
+        const size = Math.min((view.width - 40) / per, (view.height - 80) / 4);
+        for (let at = 0; at < state.words; at += 1) {
+          const x = 20 + (at % per) * size;
+          const y = 30 + Math.floor(at / per) * size;
+          const fresh = at === state.words - 1;
+          c.fillStyle = fresh || !state.kept ? view.look.accent : view.look.inks[2];
+          c.globalAlpha = fresh ? 1 : state.kept ? 0.35 : 0.7;
+          c.fillRect(x + 2, y + 2, size - 4, size - 4);
+        }
+        c.globalAlpha = 1;
+        c.font = '14px sans-serif';
+        c.fillStyle = view.look.ink;
+        const said = state.kept ? 'kept: only the new word is worked out' : 'not kept: every word is worked out again';
+        c.fillText(`${state.words} words written, ${state.worked} worked out (${said})`, 20, view.height - 20);
+      },
+      says: (state) => `${state.words} words written, ${state.worked} worked out.`,
+    },
+  },
+  { title: 'The cache', steps: 40, rate: 4, charts: ['words worked out'] },
+);
+```
 
 **In practice.** Chat models keep such a cache while they write. With long texts, or many people at once, it can take more memory than the model.
 
@@ -492,6 +547,19 @@ def speed(people):
 ## Where is the corner?
 The line bends where computing takes as long as carrying: up to there more people cost nothing, and after it each one slows all. Engineers look for that corner first.
 
+What the card of the first step writes, all people together:
+
+| People at once | Words a second |
+|---:|---:|
+| 1 | 62.5 |
+| 2 | 125 |
+| 4 | 250 |
+| 8 | 500 |
+| 16 | 1000 |
+| 32 | 1250 |
+| 64 | 1250 |
+| 128 | 1250 |
+
 Now take a card that carries twice as fast, and computes no faster. Does the corner move to more people, or to fewer? Write what you think in `MOVES` first.
 
 > **Then.** Write `corner(model, carries, sums, does)`: how many people it takes before computing holds it up, and say in `MOVES` which way the faster card moves it.
@@ -546,6 +614,61 @@ Reading four words takes a large model hardly longer than one, since it is carri
 So let a **small** model guess four words ahead. The large one reads them all at once, and keeps those it would have written too, up to the first wrong one. That one it corrects. The text is just what the large one alone would have written. This is **speculative decoding**.
 
 If each guess is right with chance p, a round gives `1 + p + p² + p³ + p⁴` words on the whole.
+
+```sim
+// Guess ahead, then check: each step is one round. The small model guesses k words, the large one keeps them up to the first wrong one,
+// and writes that one itself. Watch the words gained in each round, and how often a long guess is thrown away.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'p', kind: 'number', default: 0.7, range: [0, 1], says: 'The chance each guess is right' },
+          { name: 'k', kind: 'number', default: 4, range: [1, 8, 1], says: 'How many words the small model guesses' },
+        ],
+        measures: [{ name: 'words a round' }],
+      },
+      init: (params, seed) => ({ p: params.p, k: params.k, rounds: [], random: seed, total: 0, count: 0 }),
+      step(state) {
+        let random = state.random;
+        const round = [];
+        for (let at = 0; at < state.k; at += 1) {
+          const [r, next] = drawn(random);
+          random = next;
+          const right = r < state.p;
+          round.push(right ? 'kept' : 'wrong');
+          if (!right) break;
+        }
+        round.push('own');
+        return { ...state, rounds: [...state.rounds.slice(-11), round], random, total: state.total + round.filter((one) => one !== 'wrong').length, count: state.count + 1 };
+      },
+      measures: (state) => ({ 'words a round': state.count ? state.total / state.count : 0 }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const size = Math.min(34, (view.width - 60) / 10);
+        c.font = '13px sans-serif';
+        state.rounds.forEach((round, row) => {
+          const y = 16 + row * (size * 0.8);
+          round.forEach((one, at) => {
+            c.fillStyle = one === 'kept' ? view.look.tints.green : one === 'wrong' ? view.look.tints.red : view.look.accent;
+            c.globalAlpha = one === 'wrong' ? 0.45 : 0.85;
+            c.fillRect(20 + at * size, y, size - 4, size * 0.8 - 4);
+          });
+          c.globalAlpha = 1;
+        });
+        c.fillStyle = view.look.ink;
+        const mean = state.count ? (state.total / state.count).toFixed(2) : '0';
+        c.fillText('green: a guess kept   red: the first wrong one, thrown away   bright: its own word', 20, view.height - 34);
+        c.fillText(`${state.count} rounds, ${mean} words a round`, 20, view.height - 14);
+      },
+      says: (state) => `${state.count} rounds.`,
+    },
+  },
+  { title: 'Guessing ahead', steps: 60, rate: 3, charts: ['words a round'] },
+);
+```
 
 **In practice.** Many serving systems offer this, to write faster with no loss in quality. It pays most where the next words are easy to guess.
 
