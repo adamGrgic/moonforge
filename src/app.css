@@ -2694,3 +2694,10 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
 .ask-starters .mg-button-line:hover {
   color: var(--mg-text);
 }
+
+/* On the page a resize edge between columns starts under the tabs' band, as the columns it sits between do: its mark never runs up
+   over the band. */
+[data-page] .mg-edge:not(.mg-edge-column)::before,
+[data-page] .mg-edge:not(.mg-edge-column)::after {
+  top: calc(40px * var(--mg-tall));
+}
