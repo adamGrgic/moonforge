@@ -75,6 +75,121 @@ function bytesIn(letter) {
 }
 ```
 
+## The first byte says how many
+Look at the bytes of the letters that take more than one. `é` is 195 169, `€` is 226 130 172, and the smiling face 240 159 153 130.
+
+The first byte says how long the letter is. Below 128 it is one byte, from 192 two, from 224 three, and from 240 four. Every byte after the first is from 128 to 191, and begins no letter.
+
+So a program can read UTF-8 from left to right, and always knows where the next letter begins.
+
+> **Then.** Write `lengthFrom(first)`: how many bytes a letter takes, read from its first byte alone, and 0 for a byte that begins no letter.
+
+```js start first.js on
+// How many bytes a letter takes, read from its first byte. 0 for a byte that begins none.
+// < asks whether a number is below another.
+function lengthFrom(first) {
+  return 1;
+}
+
+// [first, ...rest] takes the first byte apart, and keeps the others in rest.
+for (const letter of ['a', 'é', 'я', '€', 'ह', '🙂']) {
+  const [first, ...rest] = bytesOf(letter);
+  console.log(letter, first, rest.join(' '), ' the first says', lengthFrom(first));
+  console.log('   and the rest say', rest.map(lengthFrom).join(' '));
+}
+```
+```js tests
+{
+  check('a plain letter', () => [97, 32, 127].map(lengthFrom), [1, 1, 1]);
+  check('two bytes', () => [195, 208, 223].map(lengthFrom), [2, 2, 2]);
+  check('three', () => [224, 226, 239].map(lengthFrom), [3, 3, 3]);
+  check('four', () => [240, 244].map(lengthFrom), [4, 4]);
+  check('a byte that comes after the first begins nothing', () => [128, 169, 191].map(lengthFrom), [0, 0, 0]);
+  const letters = ['a', 'é', 'я', '€', 'ह', '🙂'];
+  check('every letter, by its first byte', () => letters.map((one) => lengthFrom(bytesOf(one)[0])), letters.map(bytesIn));
+}
+```
+```done
+One byte says it all. That is why a program can begin reading anywhere: it skips the bytes from 128 to 191 until it finds a letter's first.
+```
+```js answer
+const TEXT = 'The café is open.';
+
+function bytesOf(text) {
+  return Array.from(new TextEncoder().encode(text));
+}
+
+function bytesIn(letter) {
+  return bytesOf(letter).length;
+}
+
+function lengthFrom(first) {
+  if (first < 128) return 1;
+  if (first < 192) return 0;
+  if (first < 224) return 2;
+  if (first < 240) return 3;
+  return 4;
+}
+```
+
+## Cut in the middle
+A program that sends text in blocks of so many bytes may cut a letter in two. Cut `café` after 4 bytes, and the `é` is half there. Decoded, the half shows a sign that says "no letter here".
+
+So cut where a letter begins: take the longest beginning of at most so many bytes that ends with a whole letter. The rest goes in the next block.
+
+What will 5 bytes of `a 🙂 b` be? Decide, then run.
+
+> **Then.** Write `cutAt(bytes, most)`: the bytes of the longest beginning, at most `most` long, that cuts no letter in two.
+
+```js start cut.js on
+// The longest beginning of the bytes, at most most of them, that cuts no letter in two.
+// bytes.slice(0, n) is the first n bytes.
+function cutAt(bytes, most) {
+  return bytes.slice(0, most);
+}
+
+const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
+for (let most = 1; most <= 7; most++) {
+  const cut = cutAt(bytesOf('a 🙂 b'), most);
+  console.log(most, 'bytes at most:', JSON.stringify(decoder.decode(new Uint8Array(cut))));
+}
+```
+```js tests
+{
+  check('plain letters are cut anywhere', () => cutAt(bytesOf('abc'), 2), [97, 98]);
+  check('never through é', () => cutAt(bytesOf('café'), 4), [99, 97, 102]);
+  check('but after it', () => cutAt(bytesOf('café'), 5), [99, 97, 102, 195, 169]);
+  check('nor through a face', () => cutAt(bytesOf('a 🙂 b'), 5), [97, 32]);
+  check('the face whole', () => cutAt(bytesOf('a 🙂 b'), 6), [97, 32, 240, 159, 153, 130]);
+  check('too little room for the first letter', () => cutAt(bytesOf('🙂'), 3), []);
+  check('more room than there is', () => cutAt(bytesOf('hi'), 10), [104, 105]);
+  const given = bytesOf('é');
+  check('the bytes it was given stay as they were', () => (cutAt(given, 1), given), [195, 169]);
+}
+```
+```done
+A whole letter or none of it, and the first byte of each says where to stop. A program that shows a model's answer as it comes does the same with the bytes of its pieces.
+```
+```js answer
+function bytesOf(text) {
+  return Array.from(new TextEncoder().encode(text));
+}
+
+function lengthFrom(first) {
+  if (first < 128) return 1;
+  if (first < 192) return 0;
+  if (first < 224) return 2;
+  if (first < 240) return 3;
+  return 4;
+}
+
+function cutAt(bytes, most) {
+  let at = 0;
+  while (at < bytes.length && at + lengthFrom(bytes[at]) <= most) at += lengthFrom(bytes[at]);
+  return bytes.slice(0, at);
+}
+```
+
 # Count the pairs
 A text is a long row of bytes, and a longer row is more work for a model. To shorten it, look first for what comes again and again.
 
@@ -160,6 +275,66 @@ function countPairs(row) {
   }
   return counts;
 }
+```
+
+## What the space rule keeps out
+The rule that leaves out a pair with a space is a choice. What would the commonest pairs be without it?
+
+Count them all, spaces too. Before you run it, read the text again, and say in `SPANNING` how many of the seven commonest pairs will hold a space.
+
+> **Then.** Write `countAll(row)`, which counts every pair, and say in `SPANNING` how many of the seven commonest hold a space.
+
+```js start spanning.js on
+// How many of the seven commonest pairs hold a space, once spaces are counted too.
+const SPANNING = null;
+
+// The same as countPairs, without leaving out the pairs with a space in them.
+function countAll(row) {
+  const counts = {};
+  return counts;
+}
+
+function lettersOf(pair) {
+  const bytes = pair.split(',').map(Number);
+  return new TextDecoder('utf-8', { ignoreBOM: true }).decode(new Uint8Array(bytes));
+}
+
+const all = countAll(bytesOf(TEXT));
+const top = Object.keys(all).sort((one, other) => all[other] - all[one]).slice(0, 7);
+for (const pair of top) console.log(JSON.stringify(lettersOf(pair)), ' ', all[pair], 'times');
+console.log('you said', SPANNING, 'of them hold a space');
+```
+```js tests
+{
+  const text = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.';
+  check('each pair is counted', () => countAll([1, 2, 3]), { '1,2': 1, '2,3': 1 });
+  check('a pair with a space is counted too', () => countAll([1, 32, 2]), { '1,32': 1, '32,2': 1 });
+  check('and two spaces', () => countAll([32, 32]), { '32,32': 1 });
+  check('e and a space, 7 times', () => countAll(bytesOf(text))['101,32'], 7);
+  check('at, as before', () => countAll(bytesOf(text))['97,116'], 9);
+  check('how many of the seven hold a space', () => SPANNING, 4);
+}
+```
+```done
+Four of the seven. Counted so, the first joins would go to the ends and starts of words, such as `e ` and ` t`. With the rule, every join goes to a piece of a word.
+```
+```js answer
+const TEXT = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.';
+
+function bytesOf(text) {
+  return Array.from(new TextEncoder().encode(text));
+}
+
+function countAll(row) {
+  const counts = {};
+  for (let i = 0; i + 1 < row.length; i++) {
+    const pair = row[i] + ',' + row[i + 1];
+    counts[pair] = (counts[pair] || 0) + 1;
+  }
+  return counts;
+}
+
+const SPANNING = 4;
 ```
 
 # Join the commonest pair
@@ -271,6 +446,140 @@ function join(row, a, b, id) {
 }
 ```
 
+## Three joins, by hand
+Work three joins on paper, each on the row the one before it left.
+
+The row is `aaabaab`: 97 97 97 98 97 97 98. First 97 97 becomes 256. Then 97 98 becomes 257. Then 256 98 becomes 258.
+
+Watch the first join: three 97 in a row are not two pairs. And the third joins a piece that did not exist before the first.
+
+The program shows its own rows once `BY_HAND` holds yours.
+
+> **Then.** Work out the row after all three joins, and write it in `BY_HAND`.
+
+```js start byhand.js on
+// The row of 'aaabaab' after the three joins, as you worked it out on paper.
+const BY_HAND = [];
+
+const JOINS = [[97, 97, 256], [97, 98, 257], [256, 98, 258]];
+if (BY_HAND.length) {
+  let row = bytesOf('aaabaab');
+  console.log('the bytes', row.join(' '));
+  for (const [a, b, id] of JOINS) {
+    row = join(row, a, b, id);
+    console.log('join', a, b, 'into', id, ' gives', row.join(' '));
+  }
+  console.log('you wrote', BY_HAND.join(' '));
+}
+```
+```js tests
+{
+  let row = bytesOf('aaabaab');
+  for (const [a, b, id] of [[97, 97, 256], [97, 98, 257], [256, 98, 258]]) row = join(row, a, b, id);
+  check('written down', () => BY_HAND.length > 0);
+  check('as the three joins give it', () => BY_HAND, row);
+}
+```
+```done
+256 257 258. After the first join the third 97 was left alone, and it joined the 98 after it. One join changes what the next one finds.
+```
+```js answer
+const TEXT = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.';
+
+function bytesOf(text) {
+  return Array.from(new TextEncoder().encode(text));
+}
+
+function join(row, a, b, id) {
+  const out = [];
+  let i = 0;
+  while (i < row.length) {
+    if (row[i] === a && row[i + 1] === b) {
+      out.push(id);
+      i += 2;
+    } else {
+      out.push(row[i]);
+      i += 1;
+    }
+  }
+  return out;
+}
+
+const BY_HAND = [256, 257, 258];
+```
+
+## From the left, or the right?
+`join` goes from left to right. It could as well go from the right: `7 7 7` would then be 7 and the new piece, not the new piece and 7.
+
+Is that ever more than where the leftover stands? Could the two ways give rows of different lengths? Say what you think in `AS_LONG` first.
+
+> **Then.** Write `joinFromRight(row, a, b, id)`, and say in `AS_LONG` whether the two ways always give rows as long as each other.
+
+```js start right.js on
+// true or false: whether join and joinFromRight always give rows of the same length.
+const AS_LONG = null;
+
+// The same as join, from the right end of the row to the left.
+// out.unshift(x) puts x at the front of out.
+function joinFromRight(row, a, b, id) {
+  return join(row, a, b, id);
+}
+
+for (const row of [[7, 7, 7], [7, 7, 7, 7], [1, 2, 1, 2], [5, 5, 5, 6, 5, 5]]) {
+  console.log(row.join(' '), ' from the left:', join(row, row[0], row[1], 9).join(' '),
+    ' from the right:', joinFromRight(row, row[0], row[1], 9).join(' '));
+}
+```
+```js tests
+{
+  check('from the right, the leftover is at the front', () => joinFromRight([7, 7, 7], 7, 7, 9), [7, 9]);
+  check('four alike are two pieces either way', () => joinFromRight([7, 7, 7, 7], 7, 7, 9), [9, 9]);
+  check('two that differ', () => joinFromRight([1, 2, 1, 2, 3], 1, 2, 9), [9, 9, 3]);
+  check('at the very front', () => joinFromRight([1, 2, 3], 1, 2, 9), [9, 3]);
+  check('a run in the middle', () => joinFromRight([5, 5, 5, 6, 5, 5], 5, 5, 9), [5, 9, 6, 9]);
+  check('b and then a is no pair', () => joinFromRight([2, 1], 1, 2, 9), [2, 1]);
+  const given = [7, 7, 7];
+  check('the row it was given stays as it was', () => (joinFromRight(given, 7, 7, 9), given), [7, 7, 7]);
+  check('as long as each other', () => AS_LONG, true);
+}
+```
+```done
+Always as long: only where a pair is twice the same byte can the two differ, and then only in where the leftover stands. Still, the pieces differ, so a tokenizer keeps to one way in training and in use.
+```
+```js answer
+function join(row, a, b, id) {
+  const out = [];
+  let i = 0;
+  while (i < row.length) {
+    if (row[i] === a && row[i + 1] === b) {
+      out.push(id);
+      i += 2;
+    } else {
+      out.push(row[i]);
+      i += 1;
+    }
+  }
+  return out;
+}
+
+function joinFromRight(row, a, b, id) {
+  const out = [];
+  let i = row.length - 1;
+  while (i >= 0) {
+    if (i > 0 && row[i - 1] === a && row[i] === b) {
+      out.unshift(id);
+      i -= 2;
+    } else {
+      out.unshift(row[i]);
+      i -= 1;
+    }
+  }
+  return out;
+}
+
+const AS_LONG = true;
+```
+
 # One whole round
 This lab gives you no program to finish. All of this part goes into one function, and you write it whole. Look back if you must, but write it yourself: that shows what you know.
 
@@ -365,5 +674,89 @@ function oneRound(text) {
     }
   }
   return out;
+}
+```
+
+## In other writing
+The same round on other writing. In Russian most letters are two bytes, and in Hindi three, and the letters of one script share their first bytes.
+
+So what will the first piece be? In `кот и кошка`, and in `मेरा नाम`, will it spell a letter, or something less? Decide, then run.
+
+> **Then.** Write `firstPiece(text)`: the two numbers the round joins into piece 256, or `null` where it joins none.
+
+```js start other.js on
+// The pair one round joins into piece 256, as its two numbers; null where there is no pair.
+function firstPiece(text) {
+  return null;
+}
+
+const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
+for (const text of ['the cat sat', 'кот и кошка', 'γάτα και γατάκι', 'मेरा नाम']) {
+  const pair = firstPiece(text);
+  const spelt = pair ? JSON.stringify(decoder.decode(new Uint8Array(pair))) : 'nothing';
+  console.log(text, ' its first piece is', pair, 'which spells', spelt);
+}
+```
+```js tests
+{
+  check('the commonest pair', () => firstPiece('aaab'), [97, 97]);
+  check('of pairs as common, the first in the row', () => firstPiece('dcba'), [100, 99]);
+  check('with no pair, nothing', () => firstPiece('a b'), null);
+  check('in Russian, a whole letter', () => firstPiece('кот и кошка'), [208, 186]);
+  check('in Greek, a whole letter', () => firstPiece('γάτα και γατάκι'), [206, 177]);
+  check('in Hindi, the first two bytes of one', () => firstPiece('मेरा नाम'), [224, 164]);
+}
+```
+```done
+In Russian and Greek a whole letter. In Hindi two bytes of three, which alone spell no letter at all: nearly every Devanagari letter begins 224 164. A piece is bytes that come together, and need not be a letter.
+```
+```js answer
+const SPACE = 32;
+
+function bytesOf(text) {
+  return Array.from(new TextEncoder().encode(text));
+}
+
+function oneRound(text) {
+  const row = bytesOf(text);
+  const counts = {};
+  for (let i = 0; i + 1 < row.length; i++) {
+    if (row[i] === SPACE || row[i + 1] === SPACE) continue;
+    const pair = row[i] + ',' + row[i + 1];
+    counts[pair] = (counts[pair] || 0) + 1;
+  }
+  let best = null;
+  for (const pair in counts) {
+    if (best === null || counts[pair] > counts[best]) best = pair;
+  }
+  if (best === null) return row;
+  const [a, b] = best.split(',').map(Number);
+  const out = [];
+  let i = 0;
+  while (i < row.length) {
+    if (row[i] === a && row[i + 1] === b) {
+      out.push(256);
+      i += 2;
+    } else {
+      out.push(row[i]);
+      i += 1;
+    }
+  }
+  return out;
+}
+
+function firstPiece(text) {
+  const row = bytesOf(text);
+  const counts = {};
+  for (let i = 0; i + 1 < row.length; i++) {
+    if (row[i] === SPACE || row[i + 1] === SPACE) continue;
+    const pair = row[i] + ',' + row[i + 1];
+    counts[pair] = (counts[pair] || 0) + 1;
+  }
+  let best = null;
+  for (const pair in counts) {
+    if (best === null || counts[pair] > counts[best]) best = pair;
+  }
+  return best === null ? null : best.split(',').map(Number);
 }
 ```
