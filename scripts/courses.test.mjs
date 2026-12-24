@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { packsOf } from '../src/course/packs.ts';
+import { packsOf, standsOf } from '../src/course/packs.ts';
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -135,4 +135,18 @@ test('a course that joins a project is one part of it, after its own and those t
 test('the courses that ship come to fifteen projects of Learning, in their order', () => {
   const packs = packed(partsIn([join(import.meta.dirname, '..', 'courses')]), GIVEN).filter((one) => !one.in);
   assert.deepEqual(packs.map((one) => one.name), ['GPUs', 'Data structures and algorithms', 'System design', 'Machine learning', 'Neural networks', 'Language models', 'Reinforcement learning', 'LLVM', 'CUDA', 'Linear algebra', 'Probability and statistics', 'Calculus and optimisation', 'Assembly', 'Building with AI', 'Running models']);
+});
+
+test('every lesson that ships is packed with its words, and the app reads every one of them, those of a joined course too', () => {
+  const folder = join(import.meta.dirname, '..', 'courses');
+  // The languages a stand teaches the app first, as the app reads them before the courses.
+  standsOf(standsIn([folder]));
+  const packs = packed(partsIn([folder]), GIVEN);
+  const read = packsOf(packs);
+  for (const pack of packs)
+    for (const part of pack.parts) {
+      for (const one of part.lessons) assert.ok(one.lesson.trim().length > 40, `${pack.id}/${part.id}/${one.id} has no words`);
+      const got = read.find((each) => each.id === pack.id)?.parts.find((each) => each.id === part.id)?.lessons ?? [];
+      assert.equal(got.length, part.lessons.length, `${pack.id}/${part.id}: the app reads ${got.length} of its ${part.lessons.length} lessons`);
+    }
 });

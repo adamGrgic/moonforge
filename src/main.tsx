@@ -339,7 +339,10 @@ const app: Template = {
       if (!open) return { lesson: null, under: [], all: [] };
       const all = sectionsOf(piecesOf(bench.codeOf(open.id), files.map(({ id, kind, name }) => ({ id, kind: kind as Code, name, text: bench.codeOf(id) }))));
       const here = places.part.id;
-      return { lesson: lineOf(here, open.id), under: [lineOf(here, open.id), lineOf(here), projectLine(places.project.id), ...(folder ? [lineOf(here, folder.id)] : [])], all };
+      // Every folder round it is open, however deep it lies: a course joined as one part holds its own parts as folders of lessons.
+      const round: string[] = [];
+      for (let at = folder ?? null; at; at = bench.tree.get(at.in) ?? null) round.push(lineOf(here, at.id));
+      return { lesson: lineOf(here, open.id), under: [lineOf(here, open.id), lineOf(here), projectLine(places.project.id), ...round], all };
     };
     /** Where a section begins on the page that is drawn: its piece, or the heading or Try it in that piece. */
     const anchorOf = (section: ReturnType<typeof sectionsNow>['all'][number]): HTMLElement | null => {
