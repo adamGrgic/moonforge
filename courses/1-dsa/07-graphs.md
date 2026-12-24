@@ -9,15 +9,7 @@ The usual way to keep one is, for each thing, the list of its **neighbours**. Be
 
 - Look at the table in Output. Links that go both ways make it the same on both sides of the slanted line.
 
-```diagram
-across
-title: The five links of the lesson, each going both ways: 2 has three neighbours, 4 has one
-n0(0):::0 --> n1(1):::0
-n0 --> n2(2):::1
-n1 --> n2
-n2 --> n3(3):::0
-n3 --> n4(4):::0
-```
+![The five links of the lesson, each a line, since each goes both ways: 2 has three neighbours, and 4 has one](figures/links.svg)
 
 > **Try it.** Write `neighbours(links)`. Each link goes both ways. Every thing has an entry, its neighbours in the order in which they come.
 
