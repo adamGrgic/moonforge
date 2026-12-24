@@ -2701,3 +2701,16 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
 [data-page] .mg-edge:not(.mg-edge-column)::after {
   top: calc(40px * var(--mg-tall));
 }
+
+/* A two-way choice's chosen side plainly lit: its mark a clear step above the box, its words bright and bolder, the other side faint. */
+.mg-segmented-mark {
+  background: color-mix(in srgb, var(--mg-text) 16%, var(--mg-raised-solid));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--mg-text) 14%, transparent), 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+.mg-segmented button {
+  color: var(--mg-faint);
+}
+.mg-segmented button[aria-checked='true'] {
+  color: var(--mg-text);
+  font-weight: 600;
+}
