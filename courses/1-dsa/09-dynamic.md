@@ -9,6 +9,27 @@ Each Fibonacci number is the sum of the two before it. Written just so, `fib(30)
 
 That is all **dynamic programming** is: recursion that remembers. The name was chosen in 1950 to sound impressive.
 
+```diagram
+title: The calls of the plain fib(4): fib(2) is worked out twice, and fib(1) three times; a memory would work each out once
+f4[fib 4]:::0 --> f3[fib 3]:::1
+f4 --> f2a[fib 2]:::2
+f3 --> f2b[fib 2]:::2
+f3 --> f1a(fib 1):::3
+f2a --> f1b(fib 1):::3
+f2a --> f0a(fib 0):::4
+f2b --> f1c(fib 1):::3
+f2b --> f0b(fib 0):::4
+```
+
+Calls with no memory, against calls with one. Press **Chart**: one line climbs about 1.6 times for each step, and the other hardly leaves the floor.
+
+| n | Calls with no memory | Calls with a memory |
+|---:|---:|---:|
+| 15 | 1,973 | 16 |
+| 20 | 21,891 | 21 |
+| 25 | 242,785 | 26 |
+| 30 | 2,692,537 | 31 |
+
 > **Try it.** Give `fib` a memory: the dictionary `known`. `calls` counts how often the work is done.
 
 ```python start memory.py
@@ -143,6 +164,66 @@ The fewest coins for 11, with coins of 1, 4 and 5? Greedy says 5 + 5 + 1, three 
 Ask instead: **what was the last coin?** If it was a 4, the rest was the best for 7. So the best for 11 is one more than the best of 10, 7 and 6.
 
 Work out the best for 1, then 2, then 3. When you get to 11, all you need is there. No recursion is needed.
+
+Step it: each amount is filled in from the smaller ones before it. Choose coins of 1, 4 and 5, and watch 8 come out as 2, though greedy would say 4.
+
+```sim
+// The fewest coins for every amount, from the smallest up: each amount is one more than the best of the amounts one coin less. Nothing is worked out twice.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'coins', kind: 'choice', default: '1 4 5', options: ['1 4 5', '1 5 10 25', '2 5', '1 3 4'], says: 'The coins there are' },
+          { name: 'most', kind: 'number', default: 24, range: [5, 40, 1], says: 'The largest amount filled in' },
+        ],
+        measures: [{ name: 'fewest' }],
+      },
+      init: (params) => ({ coins: params.coins.split(' ').map(Number), most: params.most, best: [0], last: [0] }),
+      step(state) {
+        const a = state.best.length;
+        if (a > state.most) return state;
+        let best = Infinity;
+        let last = 0;
+        for (const coin of state.coins) if (coin <= a && state.best[a - coin] + 1 < best) (best = state.best[a - coin] + 1), (last = coin);
+        return { ...state, best: [...state.best, best], last: [...state.last, last] };
+      },
+      measures: (state) => {
+        const best = state.best.at(-1);
+        return { fewest: Number.isFinite(best) ? best : 0 };
+      },
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const wide = (view.width - 24) / (state.most + 1);
+        const top = Math.max(1, ...state.best.filter(Number.isFinite));
+        c.font = '11px sans-serif';
+        state.best.forEach((best, a) => {
+          const x = 12 + a * wide;
+          if (!Number.isFinite(best)) {
+            c.fillStyle = view.look.error;
+            c.fillText('×', x + wide / 2 - 3, view.height - 46);
+          } else {
+            const tall = ((view.height - 100) * best) / top;
+            c.fillStyle = a === state.best.length - 1 ? view.look.accent : view.look.inks[0];
+            c.fillRect(x + 1, view.height - 50 - tall, wide - 2, tall);
+          }
+          c.fillStyle = view.look.dim;
+          if (a % 5 === 0) c.fillText(String(a), x, view.height - 34);
+        });
+        const a = state.best.length - 1;
+        const best = state.best[a];
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        c.fillText(Number.isFinite(best) ? `${a} takes ${best} coins: a ${state.last[a]}, and the best for ${a - state.last[a]}` : `${a} cannot be paid`, 12, view.height - 12);
+      },
+      says: (state) => `Filled in up to ${state.best.length - 1}.`,
+    },
+  },
+  { title: 'From the smallest up', steps: 40, rate: 3 },
+);
+```
 
 > **Try it.** Write `fewest(coins, amount)`, or None where it cannot be paid.
 
@@ -300,6 +381,13 @@ The table has a row for each thing and a column for each kilo. Each place needs 
 
 - Look at the grid: worth grows to the right and downwards.
 
+```diagram
+across
+title: One place of the table: the better of leaving the thing, from the place above, and taking it, from the place above and its weight to the left, plus its worth
+above[row above, same room]:::0 -- leave it --> here(this thing, this room):::3
+left[row above, room less its weight]:::2 -- take it: add its worth --> here
+```
+
 > **Try it.** Write the line that fills in `table[i][room]`.
 
 ```python start bag.py
@@ -442,6 +530,14 @@ Look at the **last letters** of both. Are they the same? Then they cost nothing,
 - take out: `[i-1][j]`
 - put in: `[i][j-1]`
 - replace: `[i-1][j-1]`
+
+```diagram
+across
+title: Each place of the table comes from three places before it, or for free from the slanted one when the last letters are the same
+slant[one letter less of each]:::0 -- replace: 1 more, or free if the same --> here(this place):::3
+up[one letter less of the first]:::1 -- take out: 1 more --> here
+left[one letter less of the second]:::2 -- put in: 1 more --> here
+```
 
 > **Try it.** Fill in the table. Its first row and column are there: from nothing to a word takes all its letters.
 
@@ -591,6 +687,62 @@ Strike out numbers from a list until what is left only rises. How long can it be
 The plain way asks at each number: what is the longest that **ends here**? One more than the longest that ends at a smaller number before it. That is O(n²).
 
 Here is a finer one, O(n log n). `ends[k]` is the **smallest number a run of length k + 1 can end with**. A new number takes the place of the first one that is not smaller. Small ends leave the most room.
+
+Step it, and watch `ends` grow by one or get smaller in one place.
+
+```sim
+// The longest rising run by smallest ends: ends[k] is the smallest number a run of k + 1 can end with. Each new number goes on the end, or makes one of them smaller.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [{ name: 'list', kind: 'choice', default: '10 9 2 5 3 7 101 18', options: ['10 9 2 5 3 7 101 18', '3 4 1 2 8 5 6', '1 2 3 4 5 6', '9 7 5 3 1'], says: 'The numbers' }],
+        measures: [{ name: 'longest' }],
+      },
+      init: (params) => ({ list: params.list.split(' ').map(Number), at: 0, ends: [], put: -1 }),
+      step(state) {
+        if (state.at >= state.list.length) return { ...state, put: -1 };
+        const x = state.list[state.at];
+        let low = 0;
+        let high = state.ends.length;
+        while (low < high) {
+          const middle = (low + high) >> 1;
+          if (state.ends[middle] < x) low = middle + 1;
+          else high = middle;
+        }
+        const ends = [...state.ends];
+        ends[low] = x;
+        return { ...state, at: state.at + 1, ends, put: low };
+      },
+      measures: (state) => ({ longest: state.ends.length }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        c.font = '15px sans-serif';
+        const wide = Math.min(60, (view.width - 24) / state.list.length);
+        state.list.forEach((x, at) => {
+          c.fillStyle = at === state.at - 1 ? view.look.accent : at < state.at ? view.look.dim : view.look.ink;
+          c.fillText(String(x), 12 + at * wide, 40);
+        });
+        c.fillStyle = view.look.dim;
+        c.font = '13px sans-serif';
+        c.fillText('ends:', 12, 100);
+        state.ends.forEach((x, k) => {
+          c.fillStyle = k === state.put ? view.look.accent : view.look.inks[0];
+          c.fillRect(70 + k * 64, 80, 56, 32);
+          c.fillStyle = view.look.ground;
+          c.fillText(String(x), 80 + k * 64, 101);
+        });
+        c.fillStyle = view.look.ink;
+        c.fillText(`The longest so far: ${state.ends.length}`, 12, view.height - 16);
+      },
+      says: (state) => `ends is ${state.ends.join(', ')}.`,
+    },
+  },
+  { title: 'Smallest ends', steps: 8, rate: 1, charts: ['longest'] },
+);
+```
 
 > **Try it.** Write it, with `bisect_left(ends, x)` to find the place.
 

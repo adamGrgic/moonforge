@@ -9,6 +9,71 @@ Each card may have to pass all the others: **O(n²)** at worst. But in a list th
 
 - Run it, then play it with Alt+P.
 
+Step it: each card moves left past every larger one. On a list nearly in order, most cards stop at once.
+
+```sim
+// Insertion sort: the cards on the left are in order, and each new card moves left past every larger one. Compare a shuffled hand with one nearly in order.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'size', kind: 'number', default: 12, range: [3, 24, 1], says: 'How many cards' },
+          { name: 'hand', kind: 'choice', default: 'shuffled', options: ['shuffled', 'nearly in order', 'the wrong way round'], says: 'How the cards begin' },
+        ],
+        measures: [{ name: 'swaps' }],
+      },
+      init(params, seed) {
+        let list = Array.from({ length: params.size }, (_, at) => at + 1);
+        let random = seed;
+        if (params.hand === 'the wrong way round') list.reverse();
+        const times = params.hand === 'shuffled' ? params.size * 3 : 2;
+        for (let n = 0; n < times; n += 1) {
+          const [one, next] = drawn(random);
+          random = next;
+          const at = Math.floor(one * (params.size - 1));
+          if (params.hand === 'nearly in order') [list[at], list[at + 1]] = [list[at + 1], list[at]];
+          else if (params.hand === 'shuffled') {
+            const [two, after] = drawn(random);
+            random = after;
+            const other = Math.floor(two * params.size);
+            [list[at], list[other]] = [list[other], list[at]];
+          }
+        }
+        return { list, i: 1, at: 1, swaps: 0 };
+      },
+      step(state) {
+        if (state.i >= state.list.length) return state;
+        const list = [...state.list];
+        if (state.at > 0 && list[state.at - 1] > list[state.at]) {
+          [list[state.at - 1], list[state.at]] = [list[state.at], list[state.at - 1]];
+          return { ...state, list, at: state.at - 1, swaps: state.swaps + 1 };
+        }
+        return { ...state, i: state.i + 1, at: state.i + 1 };
+      },
+      measures: (state) => ({ swaps: state.swaps }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const n = state.list.length;
+        const wide = (view.width - 24) / n;
+        state.list.forEach((value, at) => {
+          const tall = ((view.height - 70) * value) / n;
+          c.fillStyle = at === state.at && state.i < n ? view.look.accent : at < state.i ? view.look.inks[0] : view.look.faint;
+          c.fillRect(12 + at * wide + 2, view.height - 40 - tall, wide - 4, tall);
+        });
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        c.fillText(state.i >= n ? `Sorted in ${state.swaps} swaps` : `${state.i} in order on the left; ${state.swaps} swaps so far`, 12, view.height - 14);
+      },
+      says: (state) => `${state.swaps} swaps so far.`,
+    },
+  },
+  { title: 'Cards in your hand', steps: 160, rate: 8, charts: ['swaps'] },
+);
+```
+
 > **Try it.** Finish `sort(a)`. It changes the list itself.
 
 ```python start insertion.py
@@ -148,6 +213,25 @@ Two piles that are each in order are easily made one: look at both tops, and tak
 So split the list in half, sort each half **in the same way**, and merge. A list of one is in order already.
 
 It can be halved log n times, and each level merges n things: **O(n log n)**. For a million things that is 20 million steps, and not a million million.
+
+```diagram
+title: Merge sort on four numbers: split in half until one is left, then merge each two sorted halves into one
+all[7 3 9 1]:::7 -- split --> left[7 3]:::7
+all -- split --> right[9 1]:::7
+left -- sort --> ls(3 7):::2
+right -- sort --> rs(1 9):::2
+ls -- merge --> done(1 3 7 9):::3
+rs -- merge --> done
+```
+
+Steps, as the list grows. Press **Chart**, and see n log n stay near the floor while n² leaves it.
+
+| n | n log n | n² |
+|---:|---:|---:|
+| 1,000 | 9,966 | 1,000,000 |
+| 10,000 | 132,877 | 100,000,000 |
+| 100,000 | 1,660,964 | 10,000,000,000 |
+| 1,000,000 | 19,931,569 | 1,000,000,000,000 |
 
 > **Try it.** Write `merge(a, b)`. `sort` is there already, and uses it.
 
@@ -313,6 +397,85 @@ def out_of_order(a):
 Choose one number, the **pivot**. Put everything smaller to its left and everything larger to its right. Now the pivot is where it belongs for good. Do the same with both sides.
 
 It needs no second list, and walks through memory in order. That makes it the quickest on real machines, though at its worst it is O(n²). The worst comes with a bad pivot: the smallest of a sorted list, say. So the pivot is taken at random.
+
+Step it: the smaller ones gather left of the lit pivot, which then lands in its place, in green. Then try a list in order, with the last as pivot.
+
+```sim
+// Quicksort: each split puts the numbers smaller than the pivot before it and the rest after, and the pivot is then in its place for good. A bad pivot makes every split lopsided.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'size', kind: 'number', default: 16, range: [4, 32, 1], says: 'How many numbers' },
+          { name: 'list', kind: 'choice', default: 'shuffled', options: ['shuffled', 'in order'], says: 'How the numbers begin' },
+          { name: 'pivot', kind: 'choice', default: 'random', options: ['random', 'the last'], says: 'Which number each split goes round' },
+        ],
+        measures: [{ name: 'compared' }],
+      },
+      init(params, seed) {
+        const list = Array.from({ length: params.size }, (_, at) => at + 1);
+        let random = seed;
+        if (params.list === 'shuffled') {
+          for (let at = params.size - 1; at > 0; at -= 1) {
+            const [one, next] = drawn(random);
+            random = next;
+            const other = Math.floor(one * (at + 1));
+            [list[at], list[other]] = [list[other], list[at]];
+          }
+        }
+        return { list, random, randomly: params.pivot === 'random', todo: [[0, params.size - 1]], low: -1, high: -1, i: 0, at: 0, placed: [], compared: 0 };
+      },
+      step(state) {
+        const list = [...state.list];
+        if (state.low < 0) {
+          const todo = [...state.todo];
+          while (todo.length) {
+            const [low, high] = todo.pop();
+            if (low > high) continue;
+            if (low === high) return { ...state, todo, placed: [...state.placed, low] };
+            let random = state.random;
+            if (state.randomly) {
+              const [one, next] = drawn(random);
+              random = next;
+              const chosen = low + Math.floor(one * (high - low + 1));
+              [list[chosen], list[high]] = [list[high], list[chosen]];
+            }
+            return { ...state, list, random, todo, low, high, i: low, at: low };
+          }
+          return { ...state, todo };
+        }
+        if (state.i < state.high) {
+          let at = state.at;
+          if (list[state.i] < list[state.high]) ([list[state.i], list[at]] = [list[at], list[state.i]]), (at += 1);
+          return { ...state, list, i: state.i + 1, at, compared: state.compared + 1 };
+        }
+        [list[state.at], list[state.high]] = [list[state.high], list[state.at]];
+        return { ...state, list, todo: [...state.todo, [state.at + 1, state.high], [state.low, state.at - 1]], placed: [...state.placed, state.at], low: -1, high: -1 };
+      },
+      measures: (state) => ({ compared: state.compared }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const n = state.list.length;
+        const wide = (view.width - 24) / n;
+        state.list.forEach((value, at) => {
+          const tall = ((view.height - 70) * value) / n;
+          const inside = at >= state.low && at <= state.high;
+          c.fillStyle = state.placed.includes(at) ? view.look.tints.green : inside && at === state.high ? view.look.accent : inside && at === state.i ? view.look.tints.orange : inside && at < state.at ? view.look.inks[2] : inside ? view.look.inks[0] : view.look.faint;
+          c.fillRect(12 + at * wide + 1, view.height - 40 - tall, Math.max(1, wide - 2), tall);
+        });
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        c.fillText(`${state.placed.length} of ${n} in their places, after ${state.compared} comparisons`, 12, view.height - 14);
+      },
+      says: (state) => `${state.placed.length} placed, ${state.compared} comparisons.`,
+    },
+  },
+  { title: 'Quicksort', steps: 300, rate: 10, charts: ['compared'] },
+);
+```
 
 > **Try it.** Write `split(a, low, high)`. The pivot is `a[high]`. `at` is where the next smaller one goes. At the end, put the pivot there, and give that place back.
 
@@ -550,6 +713,21 @@ print(out)
 ## Digit by digit
 Large numbers are sorted digit by digit: by the last, then the one before, up to the first. Each round must leave equal digits in the order they had. It is a **radix sort**, and it is how graphics cards sort.
 
+One round, by the last digit: each number goes into the box of its digit, and the boxes are read out in order, each as it was filled.
+
+```diagram
+across
+title: One round of the radix sort: each number goes to the box of its last digit, in the order it came
+n170[170] --> b0(box 0):::0
+n90[90] --> b0
+n802[802] --> b2(box 2):::1
+n2[2] --> b2
+n24[24] --> b4(box 4):::2
+n45[45] --> b5(box 5):::3
+n75[75] --> b5
+n66[66] --> b6(box 6):::4
+```
+
 > **Try it.** Write `by_digit(a, place)`: the numbers in order of one digit (`n // place % 10`), those with equal digits as they were.
 
 ```python start radix.py
@@ -681,6 +859,19 @@ You want the third largest of a million numbers. Sorting them all is work nobody
 Split round a pivot, as quicksort does. Now you know how many are larger. So you know on which side the one you want must be, and **throw the other side away**.
 
 On the whole that is n + n/2 + n/4 and so on, which comes to 2n: **O(n)**.
+
+What is left to look at after each split of a million, if each split halves it, and how many were looked at in all. Press **Chart**: the total levels off at two million.
+
+| Split | Still in play | Looked at in all |
+|---:|---:|---:|
+| 1 | 1,000,000 | 1,000,000 |
+| 2 | 500,000 | 1,500,000 |
+| 3 | 250,000 | 1,750,000 |
+| 4 | 125,000 | 1,875,000 |
+| 5 | 62,500 | 1,937,500 |
+| 6 | 31,250 | 1,968,750 |
+| 8 | 7,812 | 1,992,187 |
+| 10 | 1,953 | 1,998,046 |
 
 > **Try it.** Write `largest(a, k)`: the k-th largest, with k = 1 for the largest of all. Build lists of the larger, the equal and the smaller ones.
 
@@ -871,6 +1062,8 @@ Once things are in order, hard questions turn into one walk.
 Here are meetings, each with a beginning and an end. Which times are taken in all? Overlapping meetings are to be joined.
 
 Sorted by when they begin, a meeting can only touch **the last one you have**. It overlaps, and makes that one longer. Or it does not, and stands by itself.
+
+![Six meetings on a line of time, sorted by when they begin, and the three stretches they join into](figures/meetings.svg)
 
 > **Try it.** Write `joined(meetings)`. Meetings that only touch, such as (1, 3) and (3, 5), are joined too.
 

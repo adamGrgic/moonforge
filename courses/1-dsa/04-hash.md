@@ -11,6 +11,13 @@ A good one spreads similar words far apart. This one only adds up the letters, s
 
 - The bars show how many words fall into each of 16 places.
 
+```diagram
+across
+title: From a word to its place: the letters are stirred into one number, and what is left after dividing by the count of places says where it goes
+word[apple]:::0 -- stir the letters --> number(93029210):::2
+number -- % 16 --> place[place 10]:::3
+```
+
 > **Try it.** Make it better: before adding each letter, multiply what you have by 31. Now the order counts too.
 
 ```python start stir.py
@@ -129,6 +136,15 @@ Two words will meet in one place sooner or later. With 23 people in a room, two 
 The simplest answer: let every place hold a **small list**. To find a word, go to its place and look along the few that are there.
 
 With as many places as things, such a list is one or two long. That is the O(1) of a dictionary: on the whole, not by promise.
+
+```diagram
+across
+title: A table of four places, each holding a small list of the keys that landed there
+p0[place 0]:::7 --> apple[apple: 3]:::0 --> plum[plum: 7]:::0
+p1[place 1]:::7
+p2[place 2]:::7 --> pear[pear: 5]:::0
+p3[place 3]:::7 --> fig[fig: 2]:::0 --> kiwi[kiwi: 4]:::0 --> lime[lime: 1]:::0
+```
 
 > **Try it.** Write `get` and `put`. `put` must change a key that is there already, and not add it twice.
 
@@ -282,6 +298,20 @@ Back to the birthdays. The chance that **nobody** shares is easier to work out. 
 
 The chance that two do share is 1 less that.
 
+| People | Chance two share a birthday |
+|---:|---:|
+| 5 | 0.027 |
+| 10 | 0.117 |
+| 15 | 0.253 |
+| 20 | 0.411 |
+| 23 | 0.507 |
+| 30 | 0.706 |
+| 40 | 0.891 |
+| 50 | 0.970 |
+| 60 | 0.994 |
+
+Press **Chart**: the chance climbs fast, and is past a half long before there is one person for every ten days.
+
 > **Then.** Write `shared(people, days)`. Then find `FIRST`, the fewest keys at which two in one place is more likely than not, for a table of a million places.
 
 ```python start birthdays.py
@@ -323,6 +353,51 @@ There is another answer to two in one place: **take the next free one**. To find
 Everything lies in one row, side by side in memory. Real machines love that, and most fast tables work so. But they must not get too full: the walks grow.
 
 - The chart shows how long a walk is as the table fills. Look what happens after 80 in a hundred.
+
+Step it: each step puts one key in a row of 40. Watch the taken places run into each other, and the walks grow long once the row is past three quarters full.
+
+```sim
+// A row of 40 places filling with keys, each walking on from where it belongs to the next free place. Watch clusters form and join, and the walks lengthen as the row fills.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [{ name: 'fill', kind: 'number', default: 0.9, range: [0.2, 1], says: 'How full the row is let to get' }],
+        measures: [{ name: 'walk' }, { name: 'held' }],
+      },
+      init: (params, seed) => ({ row: Array(40).fill(false), fill: params.fill, held: 0, walk: 0, from: -1, to: -1, random: seed }),
+      step(state) {
+        if (state.held >= Math.floor(state.fill * 40) || state.held === 40) return state;
+        const [chance, random] = drawn(state.random);
+        const from = Math.floor(chance * 40);
+        let to = from;
+        let walk = 1;
+        while (state.row[to]) (to = (to + 1) % 40), (walk += 1);
+        const row = [...state.row];
+        row[to] = true;
+        return { ...state, row, held: state.held + 1, walk, from, to, random };
+      },
+      measures: (state) => ({ walk: state.walk, held: state.held }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const wide = (view.width - 24) / 40;
+        state.row.forEach((taken, at) => {
+          const walked = state.from >= 0 && (state.from <= state.to ? at >= state.from && at <= state.to : at >= state.from || at <= state.to);
+          c.fillStyle = at === state.to ? view.look.accent : walked ? view.look.tints.orange : taken ? view.look.inks[0] : view.look.faint;
+          c.fillRect(12 + at * wide + 1, 80, wide - 2, 50);
+        });
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        c.fillText(`${state.held} of 40 taken. The last key belonged at ${state.from} and walked ${state.walk} places`, 12, 170);
+      },
+      says: (state) => `${state.held} of 40 taken; the last walk was ${state.walk} long.`,
+    },
+  },
+  { title: 'Walking on to the next', steps: 40, rate: 3, charts: ['walk'] },
+);
+```
 
 > **Try it.** Write `walk(row, key)`. It gives back the place of the key, or of the first empty one (`None`) after where it belongs.
 
@@ -515,6 +590,14 @@ Walk along it once. At each number ask: **have I seen what is missing?** A dicti
 
 This is the most asked question of all in interviews, and the pattern behind hundreds: turn "look for a partner" into "look it up".
 
+```diagram
+title: One pass, remembering what was seen: each number asks whether its partner came before it
+take[Take the next number x]:::0 --> ask{Is target − x among those seen?}:::1
+ask -- yes --> found(The two places):::3
+ask -- no --> keep[Remember x and its place]:::2
+keep --> take
+```
+
 > **Try it.** Write `two_sum(a, target)`. It gives back the two places, the earlier one first.
 
 ```python start two_sum.py
@@ -669,6 +752,17 @@ Comparing every two is O(n²). Better: find a **key that is the same exactly for
 For these words, the letters in order will do: `aet`.
 
 Much hard-looking work is only the search for the right key. Rows of a table by their month. Photos by what they show. Requests by who sent them.
+
+```diagram
+across
+title: Words gathered by a key: the letters in order are the same exactly for words made of the same letters
+eat[eat] --> aet(aet):::1
+tea[tea] --> aet
+ate[ate] --> aet
+tan[tan] --> ant(ant):::2
+nat[nat] --> ant
+bat[bat] --> abt(abt):::3
+```
 
 > **Try it.** Write `key(word)`, and then `groups(words)`. The groups come in the order in which their first word came.
 
@@ -939,6 +1033,15 @@ The chain has links both ways and a stand-in at each end, so taking a node out o
 
 - Used: take its node out, and put it back just before `newest`.
 - Too many: the node after `oldest` goes, from the chain and from the dictionary.
+
+```diagram
+across
+title: The cache's two parts: a dictionary that finds each key's node, and a chain of nodes from the oldest to the newest
+held{the dictionary}:::7 -.-> a
+held -.-> b
+held -.-> c
+oldest(oldest):::7 --> a[a]:::0 --> b[b]:::0 --> c[c]:::0 --> newest(newest):::7
+```
 
 > **Then.** Write `_unlink`, `_append`, `get` and `put`, keeping the order in the chain alone.
 

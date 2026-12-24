@@ -21,6 +21,8 @@ print(f'and 13 ^ 13 is {13 ^ 13}')
 ## One that stands alone
 The last solves a riddle. In a list every number stands twice, but for one. Which? Put `^` between all of them: the pairs cancel out, in any order.
 
+![Twelve in bits, beside x - 1, x & (x - 1) and x & -x: taking one away strikes out the lowest 1](figures/bits.svg)
+
 > **Try it.** Write `ones(x)` and `alone(a)`, without turning anything into text.
 
 ```python start bits.py
@@ -157,6 +159,66 @@ Looking for a word of m letters at each place of a text of n takes up to n·m st
 Only where the numbers agree are the letters compared. That check matters, since two different words may have the same hash.
 
 It is the sliding window again, over a number.
+
+Step it: the window rolls one letter on, and its hash is changed, not worked out again. Only where the two hashes agree are the letters compared. Make `SIZE` small, and watch false agreements appear.
+
+```sim
+// A rolling hash looking for abra in abracadabra: the window's hash changes by one letter out and one in. Letters are compared only where the hashes agree; a small SIZE agrees falsely.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [{ name: 'size', kind: 'choice', default: '1000003', options: ['1000003', '13', '1'], says: 'What the hashes are kept below' }],
+        measures: [{ name: 'compared' }, { name: 'found' }],
+      },
+      init(params) {
+        const text = 'abracadabra';
+        const word = 'abra';
+        const size = Number(params.size);
+        const hash = (piece) => [...piece].reduce((now, letter) => (now * 257 + letter.charCodeAt(0)) % size, 0);
+        return { text, word, size, want: hash(word), now: hash(text.slice(0, 4)), at: 0, first: (257 ** 3) % size, compared: 0, found: 0, said: '' };
+      },
+      step(state) {
+        const m = state.word.length;
+        if (state.at > state.text.length - m) return state;
+        let { compared, found } = state;
+        let said = 'The hashes differ: no letters compared';
+        if (state.now === state.want) {
+          compared += 1;
+          const same = state.text.slice(state.at, state.at + m) === state.word;
+          if (same) found += 1;
+          said = same ? 'The hashes agree, and so do the letters' : 'The hashes agree, but the letters do not';
+        }
+        const at = state.at + 1;
+        let now = state.now;
+        if (at + m <= state.text.length) {
+          now = ((((now - state.text.charCodeAt(state.at) * state.first) % state.size) + state.size) * 257 + state.text.charCodeAt(at + m - 1)) % state.size;
+        }
+        return { ...state, at, now, compared, found, said, was: state.at };
+      },
+      measures: (state) => ({ compared: state.compared, found: state.found }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const m = state.word.length;
+        const was = state.was ?? -1;
+        c.font = '24px sans-serif';
+        [...state.text].forEach((letter, at) => {
+          c.fillStyle = at >= was && at < was + m ? (state.said.endsWith('letters') ? view.look.tints.green : state.said.includes('but') ? view.look.tints.orange : view.look.accent) : view.look.ink;
+          c.fillText(letter, 20 + at * 30, 70);
+        });
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        c.fillText(state.said, 20, 120);
+        c.fillText(`Letters compared ${state.compared} times; abra found ${state.found} times`, 20, 150);
+      },
+      says: (state) => `${state.compared} comparisons, ${state.found} found.`,
+    },
+  },
+  { title: 'A hash that rolls', steps: 8, rate: 1 },
+);
+```
 
 > **Try it.** Write the line that rolls `now` on by one letter.
 
@@ -371,6 +433,8 @@ A **Fenwick tree** gives up a little of one for the other: both take O(log n). P
 
 `i & -i` is the lowest 1.
 
+![Sixteen places of the tree, each a bar over the numbers whose sum it holds: place 12 holds four, place 16 all sixteen](figures/fenwick.svg)
+
 > **Try it.** Write `add` and `first`. Places count from 1.
 
 ```python start fenwick.py
@@ -559,6 +623,61 @@ A **Bloom filter** takes one. It is a long row of bits. For each thing, a few ha
 
 So it may cry wolf, and never misses one. The chart shows how often it is wrong as it fills.
 
+Step it: each step puts in one more word and asks fifty that were never put in. Watch the wrong answers rise as the bits fill; give it more bits, or another hash, and see which helps.
+
+```sim
+// A Bloom filter filling: each word sets a few bits. A word never put in is wrongly "probably there" when all its bits happen to be set, which grows likely as the row fills.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'bits', kind: 'number', default: 128, range: [16, 256, 1], says: 'How many bits the row has' },
+          { name: 'hashes', kind: 'number', default: 3, range: [1, 6, 1], says: 'How many bits each word sets' },
+        ],
+        measures: [{ name: 'wrong' }, { name: 'set' }],
+      },
+      init: (params) => ({ bits: Array(params.bits).fill(0), hashes: params.hashes, words: 0, wrong: 0 }),
+      step(state) {
+        const place = (word, k) => {
+          let h = (Math.imul(word + 1, 0x9e3779b1) + Math.imul(k + 1, 0x85ebca77)) >>> 0;
+          h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) >>> 0;
+          return (h ^ (h >>> 12)) % state.bits.length;
+        };
+        const bits = [...state.bits];
+        for (let k = 0; k < state.hashes; k += 1) bits[place(state.words, k)] = 1;
+        let wrong = 0;
+        for (let other = 0; other < 50; other += 1) {
+          const never = 100000 + other;
+          let all = true;
+          for (let k = 0; k < state.hashes; k += 1) all = all && bits[place(never, k)] === 1;
+          if (all) wrong += 1;
+        }
+        return { ...state, bits, words: state.words + 1, wrong: wrong / 50 };
+      },
+      measures: (state) => ({ wrong: state.wrong, set: state.bits.filter(Boolean).length / state.bits.length }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const n = state.bits.length;
+        const across = 32;
+        const size = Math.min((view.width - 24) / across, (view.height - 70) / Math.ceil(n / across));
+        state.bits.forEach((bit, at) => {
+          c.fillStyle = bit ? view.look.accent : view.look.faint;
+          c.fillRect(12 + (at % across) * size + 1, 8 + Math.floor(at / across) * size + 1, size - 2, size - 2);
+        });
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        c.fillText(`${state.words} words put in; ${Math.round(state.wrong * 100)} in a hundred never put in are wrongly "probably there"`, 12, view.height - 14);
+      },
+      says: (state) => `${state.words} words in, ${Math.round(state.wrong * 100)} in a hundred wrong.`,
+    },
+  },
+  { title: 'A filter filling', steps: 60, rate: 4, charts: ['wrong'] },
+);
+```
+
 > **Try it.** Write `put` and `maybe`, with the three places that `places` gives.
 
 ```python start bloom.py
@@ -625,6 +744,19 @@ How often it is wrong can be worked out ahead. With m bits, n things and k hashe
 (1 - e^(-kn/m))^k
 
 That lets you choose m before you build it.
+
+How often 1,000 things and 3 hashes are wrong, by the formula, as bits are added. Press **Chart**: each doubling of the bits buys less.
+
+| Bits | Wrong, as a share |
+|---:|---:|
+| 2,000 | 0.4689 |
+| 4,000 | 0.1469 |
+| 6,000 | 0.0609 |
+| 8,000 | 0.0306 |
+| 10,000 | 0.0174 |
+| 15,000 | 0.0060 |
+| 20,000 | 0.0027 |
+| 30,000 | 0.0009 |
 
 > **Then.** Write `wrong_rate(bits, things, hashes)` from the formula. Then find `BITS`: the fewest bits for which 1,000 things and 3 hashes are wrong less than once in a hundred.
 
@@ -768,6 +900,8 @@ Both loops add up the same million numbers, in C. One goes along the rows, the o
 Run it. Memory is read in pieces of 64 bytes, which are kept close by: the **cache**. Along a row, the next 15 numbers have come with the first. Down a column, each is in another piece, and is waited for.
 
 So O(n) is not the whole truth. A list in one piece beats a chain, though both are walked in n steps.
+
+![A table of four by four lies in memory one row after another; read along the rows, four reads share one piece of memory, and down the columns each read is in another piece](figures/rowcol.svg)
 
 > **Try it.** Change `N` to 64. Why is there hardly a difference now?
 

@@ -26,6 +26,63 @@ total([3, 1, 4])
 ## The Towers of Hanoi
 In the Towers of Hanoi a pile of n discs goes from one pin to another, one disc at a time, never a larger on a smaller. It sounds hard. But: move n - 1 out of the way, move the largest, move the n - 1 on top of it.
 
+Step it: a disc at a time, never a larger on a smaller. Watch the smallest disc move every other time, and the count double with each disc more.
+
+```sim
+// The Towers of Hanoi: move the pile from the left pin to the right one, a disc at a time, never a larger on a smaller. Each disc more doubles the moves, less one.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [{ name: 'discs', kind: 'number', default: 4, range: [1, 7, 1], says: 'How many discs the pile has' }],
+        measures: [{ name: 'moves' }],
+      },
+      init(params) {
+        const plan = [];
+        const hanoi = (n, from, to, other) => {
+          if (n === 0) return;
+          hanoi(n - 1, from, other, to);
+          plan.push([from, to]);
+          hanoi(n - 1, other, to, from);
+        };
+        hanoi(params.discs, 0, 2, 1);
+        return { pins: [Array.from({ length: params.discs }, (_, at) => params.discs - at), [], []], plan, moves: 0, discs: params.discs };
+      },
+      step(state) {
+        if (state.moves >= state.plan.length) return state;
+        const [from, to] = state.plan[state.moves];
+        const pins = state.pins.map((pin) => [...pin]);
+        pins[to].push(pins[from].pop());
+        return { ...state, pins, moves: state.moves + 1 };
+      },
+      measures: (state) => ({ moves: state.moves }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const floor = view.height - 50;
+        const tall = Math.min(24, (floor - 30) / (state.discs + 1));
+        state.pins.forEach((pin, at) => {
+          const x = ((at + 0.5) * view.width) / 3;
+          c.fillStyle = view.look.dim;
+          c.fillRect(x - 3, floor - (state.discs + 1) * tall, 6, (state.discs + 1) * tall);
+          pin.forEach((disc, level) => {
+            const wide = 30 + (disc * (view.width / 3 - 50)) / state.discs;
+            c.fillStyle = view.look.inks[(disc - 1) % view.look.inks.length];
+            c.fillRect(x - wide / 2, floor - (level + 1) * tall, wide, tall - 3);
+          });
+        });
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        c.fillText(`${state.moves} of ${state.plan.length} moves`, 12, view.height - 16);
+      },
+      says: (state) => `${state.moves} of ${state.plan.length} moves made.`,
+    },
+  },
+  { title: 'The Towers of Hanoi', steps: 127, rate: 4, charts: ['moves'] },
+);
+```
+
 > **Try it.** Write it. `moves` gets a pair for every move. How many are there for 10 discs?
 
 ```python start hanoi.py
@@ -155,6 +212,24 @@ How many ways are there to pick some of three things? For each, one question: **
 That is a tree of choices, and recursion walks it. At each step, take the thing and go on. Then **take it back**, and go on without it.
 
 Taking back is what gives it its name: **backtracking**. One list is used for the whole walk.
+
+```diagram
+title: Every choice of 1, 2 and 3 as a tree: at each level one thing is in or out, and each of the 8 ends is one choice
+top[nothing decided]:::7 -- 1 in --> a[1]:::0
+top -- 1 out --> b[none]:::7
+a -- 2 in --> aa[1 2]:::0
+a -- 2 out --> ab[1]:::0
+b -- 2 in --> ba[2]:::0
+b -- 2 out --> bb[none]:::7
+aa -- 3 in --> aaa(1 2 3):::3
+aa -- 3 out --> aab(1 2):::3
+ab -- 3 in --> aba(1 3):::3
+ab -- 3 out --> abb(1):::3
+ba -- 3 in --> baa(2 3):::3
+ba -- 3 out --> bab(2):::3
+bb -- 3 in --> bba(3):::3
+bb -- 3 out --> bbb(none):::3
+```
 
 > **Try it.** Write `subsets(a)`. When all are decided, keep a copy with `out.append(chosen[:])`.
 
@@ -296,6 +371,18 @@ In how many orders can three people stand in line? Three can be first, then two,
 Walk it the same way: at each place, try everybody who **is not in the line yet**.
 
 - For 10 people there are 3.6 million orders. For 13, six thousand million.
+
+Choices against orders, as things are added. Press **Chart**: 2ⁿ grows fast, and n! leaves it far behind by ten.
+
+| Things | Choices of in or out, 2ⁿ | Orders, n! |
+|---:|---:|---:|
+| 1 | 2 | 1 |
+| 2 | 4 | 2 |
+| 4 | 16 | 24 |
+| 6 | 64 | 720 |
+| 8 | 256 | 40,320 |
+| 10 | 1,024 | 3,628,800 |
+| 12 | 4,096 | 479,001,600 |
 
 > **Try it.** Write `orders(a)`. All in `a` are different.
 
@@ -466,6 +553,59 @@ Put 8 queens on a chess board, none in reach of another. There are 4,426,165,368
 Backtracking needs to try only some 2,000 placings. Go row by row. As soon as a queen is in reach of one above, **do not go on from there**. All that would have followed is never looked at. This is called pruning.
 
 Two queens are in reach if their columns are the same, or if they are as many columns apart as rows.
+
+Step it: a queen is put in the first safe column of each row. Where no column is safe, the last queen is taken back and moved on. Watch how few placings it needs.
+
+```sim
+// Backtracking on the queens: row by row, a queen goes in the first column out of reach of those above. Where none is, the last one is taken back and tried further along.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [{ name: 'n', kind: 'number', default: 6, range: [4, 8, 1], says: 'How large the board is' }],
+        measures: [{ name: 'placed' }, { name: 'tried' }],
+      },
+      init: (params) => ({ n: params.n, queens: [], from: 0, tried: 0, back: false }),
+      step(state) {
+        if (state.queens.length === state.n) return state;
+        const row = state.queens.length;
+        const safe = (column) => state.queens.every((c, r) => c !== column && Math.abs(c - column) !== row - r);
+        for (let column = state.from; column < state.n; column += 1) {
+          if (safe(column)) return { ...state, queens: [...state.queens, column], from: 0, tried: state.tried + 1, back: false };
+        }
+        if (!state.queens.length) return state;
+        const last = state.queens.at(-1);
+        return { ...state, queens: state.queens.slice(0, -1), from: last + 1, back: true };
+      },
+      measures: (state) => ({ placed: state.queens.length, tried: state.tried }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const size = Math.min(view.width - 24, view.height - 50) / state.n;
+        for (let r = 0; r < state.n; r += 1) {
+          for (let k = 0; k < state.n; k += 1) {
+            c.fillStyle = (r + k) % 2 ? view.look.faint : view.look.ground;
+            c.fillRect(12 + k * size, 8 + r * size, size, size);
+          }
+        }
+        state.queens.forEach((column, row) => {
+          c.fillStyle = row === state.queens.length - 1 ? (state.back ? view.look.tints.orange : view.look.accent) : view.look.inks[0];
+          c.beginPath();
+          c.arc(12 + (column + 0.5) * size, 8 + (row + 0.5) * size, size / 3, 0, 2 * Math.PI);
+          c.fill();
+        });
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        const done = state.queens.length === state.n;
+        c.fillText(done ? `All ${state.n} placed, after ${state.tried} placings` : `${state.queens.length} placed, ${state.tried} placings tried${state.back ? ': one taken back' : ''}`, 12, view.height - 14);
+      },
+      says: (state) => `${state.queens.length} queens placed after ${state.tried} placings.`,
+    },
+  },
+  { title: 'Eight queens', steps: 200, rate: 6, charts: ['placed'] },
+);
+```
 
 > **Try it.** Write `safe(queens, column)`. `queens[r]` is the column of the queen in row r; the new row is `len(queens)`.
 
@@ -646,6 +786,8 @@ Sometimes no search is needed: take what looks best now, and never look back. Th
 You have a hall and many talks. How many can it hold, one at a time? Try taking the shortest, or the first to begin: both fail.
 
 Take the one that **ends first**. It leaves the most time for all the others, so no other choice can do better.
+
+![Eleven talks sorted by when they end, and the four chosen by always taking the one that ends first among those still free](figures/talks.svg)
 
 > **Try it.** Write `most(talks)`. A talk may begin as another ends. Then try sorting by the beginning, and see which check fails.
 

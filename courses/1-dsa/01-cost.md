@@ -60,6 +60,8 @@ def pairs(n):
 
 Is half the steps a better order? Decide before you run it.
 
+![One loop is a row of n steps; a loop inside a loop is a square of n by n; each pair once is half the square, without its slanted line](figures/pairs.svg)
+
 > **Then.** Write in `GUESS` how many steps `each_pair_once(10)` takes, and in `TIMES` how many times as many it takes for 2,000 as for 1,000, to the nearest whole number. Then run it.
 
 ```python start once.py
@@ -277,6 +279,17 @@ How many digits has a number? It is how often it can be divided by 10 before it 
 - Run it, and look at the numbers it gets wrong. What have they in common?
 - Its second argument is the base: in base 2 it counts bits.
 
+The same numbers, counted in both bases. Press **Chart**: the two lines rise alike, one about 3.3 times the other.
+
+| Number | Digits in base 10 | Bits, in base 2 |
+|---:|---:|---:|
+| 10 | 2 | 4 |
+| 100 | 3 | 7 |
+| 1,000 | 4 | 10 |
+| 10,000 | 5 | 14 |
+| 100,000 | 6 | 17 |
+| 1,000,000 | 7 | 20 |
+
 > **Then.** Mend `digits` with the smallest change you can find.
 
 ```python start digits.py
@@ -317,6 +330,16 @@ This program has one loop, and yet it takes n² steps. Where is the other?
 It is in the word **`in`**. To find out whether a number is in a list, Python walks along the list and looks. That is a loop you did not write.
 
 A **set** keeps things so that it knows where each would be. Asking it costs the same for ten things as for ten million: **O(1)**, "constant".
+
+How many looks the list takes in all, when no number is there twice, beside one look each for a set. Press **Chart**.
+
+| Numbers | Looks with a list | Looks with a set |
+|---:|---:|---:|
+| 1,000 | 499,500 | 1,000 |
+| 2,000 | 1,999,000 | 2,000 |
+| 4,000 | 7,998,000 | 4,000 |
+| 8,000 | 31,996,000 | 8,000 |
+| 16,000 | 127,992,000 | 16,000 |
 
 > **Try it.** Change one line, so that `has_twice` is quick for 40,000 numbers. You need `set()` and `.add`.
 
@@ -573,6 +596,17 @@ def order(before, after):
 
 `cost` is 3n² + 100n + 5000 steps. At n = 10 the n² part is 300, and the rest is 6,000. Somewhere it takes over.
 
+| n | The n² part | The rest |
+|---:|---:|---:|
+| 10 | 300 | 6,000 |
+| 20 | 1,200 | 7,000 |
+| 40 | 4,800 | 9,000 |
+| 80 | 19,200 | 13,000 |
+| 160 | 76,800 | 21,000 |
+| 320 | 307,200 | 37,000 |
+
+Press **Chart**, and watch the n² line pass the other between 40 and 80, then leave it far behind.
+
 > **Then.** Work out on paper the first n at which 3n² is more than 100n + 5000. Write it in `CROSS`, and run it to see the table either side.
 
 ```python start cross.py
@@ -721,6 +755,63 @@ To **rotate** a list by k is to move the last k to the front: `[1, 2, 3, 4, 5]` 
 - What is still wrong is the order inside each part.
 - A k larger than the list goes round more than once.
 
+Step it, and watch the three turns: the whole list, then the first k, then the rest. Each turn is two fingers closing in.
+
+```sim
+// Rotating within the list by three turns: the whole list is turned round, then its first k, then the rest, each by two fingers that swap and close in.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'size', kind: 'number', default: 9, range: [3, 16, 1], says: 'How many numbers the list holds' },
+          { name: 'k', kind: 'number', default: 3, range: [0, 16, 1], says: 'How far to rotate' },
+        ],
+        measures: [{ name: 'swaps' }],
+      },
+      init(params) {
+        const list = Array.from({ length: params.size }, (_, at) => at + 1);
+        const k = params.k % params.size;
+        const parts = [[0, params.size - 1], [0, k - 1], [k, params.size - 1]];
+        return { list, k, parts, turn: 0, i: 0, j: params.size - 1, swaps: 0 };
+      },
+      step(state) {
+        if (state.turn > 2) return state;
+        if (state.i < state.j) {
+          const list = [...state.list];
+          [list[state.i], list[state.j]] = [list[state.j], list[state.i]];
+          return { ...state, list, i: state.i + 1, j: state.j - 1, swaps: state.swaps + 1 };
+        }
+        const turn = state.turn + 1;
+        const [i, j] = turn > 2 ? [0, -1] : state.parts[turn];
+        return { ...state, turn, i, j };
+      },
+      measures: (state) => ({ swaps: state.swaps }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const n = state.list.length;
+        const wide = (view.width - 24) / n;
+        const [from, to] = state.turn > 2 ? [-1, -2] : state.parts[state.turn];
+        state.list.forEach((value, at) => {
+          const tall = ((view.height - 80) * value) / n;
+          const finger = state.turn <= 2 && (at === state.i || at === state.j) && state.i < state.j;
+          c.fillStyle = finger ? view.look.accent : at >= from && at <= to ? view.look.inks[0] : view.look.faint;
+          c.fillRect(12 + at * wide + 2, view.height - 40 - tall, wide - 4, tall);
+        });
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        const said = ['Turn the whole list round', `Turn the first ${state.k} round`, 'Turn the rest round', `Rotated by ${state.k}, in ${state.swaps} swaps`][state.turn];
+        c.fillText(said, 12, view.height - 14);
+      },
+      says: (state) => `${state.swaps} swaps so far; the list is ${state.list.join(', ')}.`,
+    },
+  },
+  { title: 'Three turns', steps: 30, rate: 3 },
+);
+```
+
 > **Then.** Write `rotate(a, k)` with three calls of `reverse`, and no new list.
 
 ```python start rotate.py
@@ -790,6 +881,49 @@ A list has to lie in one piece in memory. When it is full, a larger piece is fou
 Only now and then. If the new room is **twice** the old, the moves get rarer as they get dearer. For n things added there are fewer than 2n moves in all.
 
 So each costs O(1) on the whole. That is called **amortised**: the dear one is paid for by all the cheap ones.
+
+Step it, and watch the room fill and move. With room ten more each time, the moves for each thing added keep growing; with twice the room, they stay below two.
+
+```sim
+// A list growing one thing at a time: when its room is full, all it holds is moved to a larger room. Watch the moves for each thing added.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [{ name: 'grow', kind: 'choice', default: 'ten more', options: ['ten more', 'twice'], says: 'How much larger the new room is' }],
+        measures: [{ name: 'moved' }, { name: 'each' }],
+      },
+      init: (params) => ({ grow: params.grow, room: 1, held: 0, moved: 0, moving: false }),
+      step(state) {
+        if (state.held === state.room) {
+          const room = state.grow === 'twice' ? state.room * 2 : state.room + 10;
+          return { ...state, room, moved: state.moved + state.held, held: state.held + 1, moving: true };
+        }
+        return { ...state, held: state.held + 1, moving: false };
+      },
+      measures: (state) => ({ moved: state.moved, each: state.held ? state.moved / state.held : 0 }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const most = Math.max(64, state.room);
+        const wide = view.width - 24;
+        c.strokeStyle = view.look.dim;
+        c.strokeRect(12, 60, (wide * state.room) / most, 40);
+        c.fillStyle = state.moving ? view.look.accent : view.look.inks[0];
+        c.fillRect(12, 60, (wide * state.held) / most, 40);
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        c.fillText(`${state.held} held in room for ${state.room}`, 12, 40);
+        c.fillText(`${state.moved} moved in all: ${(state.held ? state.moved / state.held : 0).toFixed(2)} for each thing added`, 12, 130);
+        if (state.moving) c.fillText('Full: everything moved to a larger room', 12, 160);
+      },
+      says: (state) => `${state.held} held, ${state.moved} moved.`,
+    },
+  },
+  { title: 'Growing a list', steps: 200, rate: 10, charts: ['each'] },
+);
+```
 
 > **Try it.** Run it: the room grows by 10 each time. Change `bigger` so that it doubles, and look how the moves go from thousands to hundreds.
 

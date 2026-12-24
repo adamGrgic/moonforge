@@ -9,6 +9,8 @@ The usual way to keep one is, for each thing, the list of its **neighbours**. Be
 
 - Look at the table in Output. Links that go both ways make it the same on both sides of the slanted line.
 
+![The five links of the lesson, each a line, since each goes both ways: 2 has three neighbours, and 4 has one](figures/links.svg)
+
 > **Try it.** Write `neighbours(links)`. Each link goes both ways. Every thing has an entry, its neighbours in the order in which they come.
 
 ```python start links.py
@@ -154,6 +156,70 @@ for ring in range(max(steps.values()) + 1):
 A maze is a graph too. Each free place is linked to the free places above, below and beside it, and walls are linked to nothing.
 
 - Play the grid: the numbers are how far each place is. Walls are -1.
+
+Step it: each step is one ring. Every place of a ring is one step further than the ring before, and none is reached twice.
+
+```sim
+// Breadth first on a maze: from the start, every free place one step away, then every place two steps away, ring by ring. The number on a place is how far it is.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [{ name: 'start', kind: 'choice', default: 'top left', options: ['top left', 'middle', 'bottom right'], says: 'Where the search begins' }],
+        measures: [{ name: 'reached' }, { name: 'ring' }],
+      },
+      init(params) {
+        const maze = ['....#...', '.##.#.#.', '.#....#.', '.#.####.', '........'];
+        const start = { 'top left': [0, 0], middle: [2, 3], 'bottom right': [4, 7] }[params.start];
+        const far = maze.map((line) => [...line].map(() => -1));
+        far[start[0]][start[1]] = 0;
+        return { maze, far, ring: [start], step: 0, reached: 1 };
+      },
+      step(state) {
+        if (!state.ring.length) return state;
+        const far = state.far.map((row) => [...row]);
+        const next = [];
+        for (const [r, c] of state.ring) {
+          for (const [a, b] of [[r + 1, c], [r - 1, c], [r, c + 1], [r, c - 1]]) {
+            if (a < 0 || b < 0 || a >= state.maze.length || b >= state.maze[0].length) continue;
+            if (state.maze[a][b] === '#' || far[a][b] >= 0) continue;
+            far[a][b] = state.step + 1;
+            next.push([a, b]);
+          }
+        }
+        return { ...state, far, ring: next, step: state.step + 1, reached: state.reached + next.length };
+      },
+      measures: (state) => ({ reached: state.reached, ring: state.ring.length }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const rows = state.maze.length;
+        const cols = state.maze[0].length;
+        const size = Math.min((view.width - 24) / cols, (view.height - 50) / rows);
+        c.font = '13px sans-serif';
+        for (let r = 0; r < rows; r += 1) {
+          for (let k = 0; k < cols; k += 1) {
+            const x = 12 + k * size;
+            const y = 8 + r * size;
+            const far = state.far[r][k];
+            c.fillStyle = state.maze[r][k] === '#' ? view.look.dim : far < 0 ? view.look.faint : far === state.step ? view.look.accent : view.look.inks[far % 2 ? 2 : 0];
+            c.fillRect(x + 1, y + 1, size - 2, size - 2);
+            if (far >= 0) {
+              c.fillStyle = view.look.ground;
+              c.fillText(String(far), x + size / 2 - 6, y + size / 2 + 5);
+            }
+          }
+        }
+        c.fillStyle = view.look.ink;
+        c.fillText(state.ring.length ? `Ring ${state.step}: ${state.ring.length} places, ${state.reached} reached` : `Everything reached: ${state.reached} places`, 12, view.height - 12);
+      },
+      says: (state) => `Ring ${state.step}, ${state.reached} places reached.`,
+    },
+  },
+  { title: 'Rings on a maze', steps: 14, rate: 2, charts: ['ring'] },
+);
+```
 
 > **Try it.** Write `far(maze, start)`: how many steps to every place, in a dictionary. Walls are `#`.
 
@@ -330,6 +396,64 @@ How many islands are on this map? Land is 1, and places that touch side by side 
 Go over the map. When you step on land nobody has seen, that is a new island. Then **sink all of it** before you go on: this place, its neighbours, theirs. So it is never counted again.
 
 Going all the way down one path before the next is **depth-first search**. Recursion does it by itself.
+
+Step it with a pile, then with a queue. Both reach every place of the island, in very different orders: the pile runs off down one path, the queue spreads in rings.
+
+```sim
+// Sinking an island one place at a time, from a pile or from a queue. A pile goes deep along one path before the next; a queue goes wide, ring by ring. Both sink it all.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [{ name: 'keep', kind: 'choice', default: 'a pile', options: ['a pile', 'a queue'], says: 'Where the places still to sink are kept' }],
+        measures: [{ name: 'sunk' }, { name: 'waiting' }],
+      },
+      init(params) {
+        const land = ['..######....', '.########...', '#####..####.', '.####..#####', '..##########', '....######..'];
+        const when = land.map((line) => [...line].map(() => -1));
+        return { land, when, waiting: [[2, 0]], deep: params.keep === 'a pile', sunk: 0 };
+      },
+      step(state) {
+        const waiting = [...state.waiting];
+        const when = state.when.map((row) => [...row]);
+        while (waiting.length) {
+          const [r, c] = state.deep ? waiting.pop() : waiting.shift();
+          if (r < 0 || c < 0 || r >= state.land.length || c >= state.land[0].length) continue;
+          if (state.land[r][c] !== '#' || when[r][c] >= 0) continue;
+          when[r][c] = state.sunk;
+          waiting.push([r + 1, c], [r - 1, c], [r, c + 1], [r, c - 1]);
+          return { ...state, waiting, when, sunk: state.sunk + 1 };
+        }
+        return { ...state, waiting };
+      },
+      measures: (state) => ({ sunk: state.sunk, waiting: state.waiting.length }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const rows = state.land.length;
+        const cols = state.land[0].length;
+        const size = Math.min((view.width - 24) / cols, (view.height - 50) / rows);
+        for (let r = 0; r < rows; r += 1) {
+          for (let k = 0; k < cols; k += 1) {
+            const when = state.when[r][k];
+            const land = state.land[r][k] === '#';
+            c.fillStyle = !land ? view.look.ground : when < 0 ? view.look.tints.green : when === state.sunk - 1 ? view.look.accent : view.look.inks[0];
+            c.globalAlpha = land && when >= 0 ? 0.35 + (0.65 * (when + 1)) / Math.max(1, state.sunk) : 1;
+            c.fillRect(12 + k * size + 1, 8 + r * size + 1, size - 2, size - 2);
+            c.globalAlpha = 1;
+          }
+        }
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        c.fillText(`${state.sunk} places sunk; ${state.waiting.length} waiting in ${state.deep ? 'the pile' : 'the queue'}`, 12, view.height - 12);
+      },
+      says: (state) => `${state.sunk} sunk, ${state.waiting.length} waiting.`,
+    },
+  },
+  { title: 'Deep or wide', steps: 60, rate: 6, charts: ['waiting'] },
+);
+```
 
 > **Try it.** Write `sink`, and the counting. Each place is looked at a few times at most: O(size of the map).
 
@@ -650,6 +774,18 @@ A task can begin once **the last** of what it needs is done. So its end is its o
 
 Walk the tasks in an order where each comes after what it needs. Or ask of each task when it ends, and remember the answers.
 
+A dinner, with the minutes each task takes and when it can end at the earliest. The tasks on the longest way, in one hue, decide when it is all done.
+
+```diagram
+across
+title: Cooking a dinner: each task ends its own minutes after the latest end among those it waits for; the longest way decides the whole
+shop[Shop: 30, ends at 30]:::1 --> chop[Chop: 10, ends at 40]:::1
+chop --> cook[Cook: 15, ends at 55]:::1
+boil[Boil water: 8, ends at 8]:::0 --> cook
+cook --> eat(Eat: 20, ends at 75):::1
+lay[Lay the table: 5, ends at 5]:::0 --> eat
+```
+
 > **Then.** Write `finish(needs, takes)`.
 
 ```python start finish.py
@@ -698,6 +834,16 @@ Streets are not all as long. The fewest streets need not be the shortest way.
 A heap hands out the nearest. When a shorter way to a place is found, it is put in again. The old entry comes out later, and is skipped.
 
 It needs lengths that are never below 0.
+
+```diagram
+across
+title: The roads of the lesson, one way each, with their lengths: the shortest way to b is not the road straight there
+a(a):::0 -- 7 --> b(b):::0
+a -- 3 --> c(c):::0
+c -- 1 --> b
+b -- 2 --> d(d):::0
+c -- 8 --> d
+```
 
 > **Try it.** Write `far(roads, start)`: the length of the shortest way to each place.
 
@@ -753,6 +899,15 @@ Follow `far` on paper. Which place does it settle first after `a`? When it later
 
 - What does `far` say for `d`?
 - What is the shortest way to `d`, truly?
+
+```diagram
+across
+title: The tricky roads: going round by c saves time, because the road from c back to b is -3
+a(a):::0 -- 1 --> b(b):::0
+a -- 3 --> c(c):::0
+c -- minus 3 --> b
+b -- 1 --> d(d):::0
+```
 
 > **Then.** Write both in `SAYS`. Then run it.
 
@@ -864,6 +1019,14 @@ Let everyone point to somebody of their group, and the **head** points to itself
 
 The trick that makes it quick: whenever you follow a path, let everyone on it **point straight to the head**. After that it costs almost nothing. This is **union-find**.
 
+```diagram
+across
+title: Following the arrows to the head, then pointing everyone met on the way straight to it, dashed
+ann[ann]:::0 --> bo[bo]:::0 --> cy[cy]:::0 --> di(di: the head):::3
+ann -.-> di
+bo -.-> di
+```
+
 > **Try it.** Write `head` and `join`. `join` says whether they were apart before.
 
 ```python start groups.py
@@ -923,6 +1086,17 @@ class Groups:
 Some villages, and the roads that could be built between them, each with its cost. Which roads link them all for the least?
 
 Take the roads from the cheapest up. Build one only if it joins two groups that are **apart**; if they are together already, it would only make a ring. `join` says just that.
+
+```diagram
+across
+title: The five villages of the step and the roads that could be built between them, each with its cost
+v0(0):::0 -- 4 --> v1(1):::0
+v1 -- 1 --> v2(2):::0
+v0 -- 3 --> v2
+v2 -- 2 --> v3(3):::0
+v1 -- 5 --> v3
+v3 -- 7 --> v4(4):::0
+```
 
 > **Then.** Write `cheapest(n, roads)`: the least cost that links all n villages, or None if the roads cannot.
 

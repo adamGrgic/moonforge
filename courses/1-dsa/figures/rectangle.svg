@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 260" width="560" height="260" font-family="sans-serif" font-size="13" fill="currentColor">
+<title>The sum of a rectangle from four corners of the table of sums</title>
+<text x="20" y="22">Everything up to the far corner is four blocks</text>
+<rect x="40" y="40" width="80" height="70" fill="currentColor" fill-opacity="0.10" stroke="currentColor" stroke-opacity="0.6"/>
+<rect x="120" y="40" width="140" height="70" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-opacity="0.6"/>
+<rect x="40" y="110" width="80" height="110" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-opacity="0.6"/>
+<rect x="120" y="110" width="140" height="110" fill="currentColor" fill-opacity="0.40" stroke="currentColor" stroke-width="2"/>
+<text x="80" y="80" text-anchor="middle">A</text>
+<text x="190" y="80" text-anchor="middle">B: above</text>
+<text x="80" y="170" text-anchor="middle">C: left</text>
+<text x="190" y="170" text-anchor="middle" font-weight="bold">D: the one</text>
+<text x="190" y="188" text-anchor="middle" font-weight="bold">you want</text>
+<circle cx="120" cy="110" r="4"/><circle cx="260" cy="110" r="4"/><circle cx="120" cy="220" r="4"/><circle cx="260" cy="220" r="4"/>
+<text x="268" y="236" font-size="11">t[r1][c1]</text>
+<text x="268" y="106" font-size="11">t[r0][c1]</text>
+<text x="66" y="238" font-size="11">t[r1][c0]</text>
+<text x="114" y="104" font-size="11" text-anchor="end">t[r0][c0]</text>
+<text x="300" y="60">t[r1][c1] = A + B + C + D</text>
+<text x="300" y="84">t[r0][c1] = A + B</text>
+<text x="300" y="108">t[r1][c0] = A + C</text>
+<text x="300" y="132">t[r0][c0] = A</text>
+<line x1="300" y1="146" x2="540" y2="146" stroke="currentColor" stroke-opacity="0.5"/>
+<text x="300" y="170">D = t[r1][c1] − t[r0][c1]</text>
+<text x="324" y="192">− t[r1][c0] + t[r0][c0]</text>
+<text x="300" y="222" fill-opacity="0.75" font-size="12">A was taken away twice,</text>
+<text x="300" y="240" fill-opacity="0.75" font-size="12">so it is added back once</text>
+</svg>
