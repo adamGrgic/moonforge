@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 300" width="460" height="300" font-family="sans-serif" font-size="13" color="#8b96b9">
+<title>LoRA: the large table W is kept as it is, and the change beside it is a tall thin B times a wide thin A</title>
+<rect x="20" y="90" width="160" height="160" fill="currentColor" fill-opacity="0.12" stroke="currentColor"/>
+<text x="100" y="175" fill="currentColor" text-anchor="middle" font-size="22" font-weight="bold">W</text>
+<text x="100" y="272" fill="currentColor" text-anchor="middle">width × width</text>
+<text x="100" y="288" fill="currentColor" text-anchor="middle">kept as it is</text>
+<text x="205" y="178" fill="currentColor" text-anchor="middle" font-size="26">+</text>
+<rect x="232" y="90" width="22" height="160" fill="#e08a3c" fill-opacity="0.45" stroke="#e08a3c"/>
+<text x="243" y="76" fill="#e08a3c" text-anchor="middle" font-weight="bold">B</text>
+<text x="243" y="272" fill="#e08a3c" text-anchor="middle">width × r</text>
+<rect x="276" y="44" width="160" height="22" fill="#46a8c8" fill-opacity="0.45" stroke="#46a8c8"/>
+<text x="356" y="34" fill="#46a8c8" text-anchor="middle" font-weight="bold">A: r × width</text>
+<rect x="276" y="90" width="160" height="160" fill="none" stroke="currentColor" stroke-dasharray="6 4"/>
+<text x="356" y="166" fill="currentColor" text-anchor="middle" font-size="18" font-weight="bold">B · A</text>
+<text x="356" y="188" fill="currentColor" text-anchor="middle">the change, as large as W,</text>
+<text x="356" y="204" fill="currentColor" text-anchor="middle">made of only the two thin ones</text>
+<text x="356" y="272" fill="currentColor" text-anchor="middle">learned: 2 · width · r numbers</text>
+</svg>

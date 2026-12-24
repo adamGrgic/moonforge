@@ -9,6 +9,89 @@ The model gives a chance to every token. Which one do you take? Always the likel
 
 **Top-k** strikes out all but the k likeliest. **Top-p** keeps the fewest that make up p of the chance together.
 
+```sim
+// Drawing the next token: five tokens with fixed scores, made chances by temperature and top-p, and drawn three a step.
+// Watch the filled bars, what was drawn, grow toward the outlines, the chances. Cool it, and one token takes nearly all.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'temperature', kind: 'number', default: 1, range: [0.1, 3], says: 'The scores are divided by it before the softmax' },
+          { name: 'top-p', kind: 'number', default: 1, range: [0.1, 1], says: 'Keep the fewest tokens that make up this much of the chance' },
+        ],
+        measures: [{ name: 'drawn' }, { name: 'share of the first' }],
+      },
+      init(params, seed) {
+        const scores = [3.0, 2.5, 1.0, 0.5, -1.0].map((one) => one / params.temperature);
+        const raised = scores.map((one) => Math.exp(one - Math.max(...scores)));
+        const total = raised.reduce((a, b) => a + b, 0);
+        const soft = raised.map((one) => one / total);
+        const order = soft.map((_, at) => at).sort((a, b) => soft[b] - soft[a]);
+        const kept = new Set();
+        let held = 0;
+        for (const at of order) {
+          if (held >= params['top-p'] - 1e-12) break;
+          kept.add(at);
+          held += soft[at];
+        }
+        const chances = soft.map((one, at) => (kept.has(at) ? one / held : 0));
+        return { chances, counts: [0, 0, 0, 0, 0], random: seed };
+      },
+      step(state) {
+        const counts = [...state.counts];
+        let random = state.random;
+        for (let n = 0; n < 3; n += 1) {
+          const [r, next] = drawn(random);
+          random = next;
+          let at = 0;
+          let sum = state.chances[0];
+          while (r >= sum && at < 4) {
+            at += 1;
+            sum += state.chances[at];
+          }
+          counts[at] += 1;
+        }
+        return { ...state, counts, random };
+      },
+      measures(state) {
+        const total = state.counts.reduce((a, b) => a + b, 0);
+        return { drawn: total, 'share of the first': total ? state.counts[0] / total : 0 };
+      },
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const names = ['cat', 'dog', 'fox', 'owl', 'eel'];
+        const total = state.counts.reduce((a, b) => a + b, 0);
+        const wide = (view.width - 40) / 5;
+        const floor = view.height - 50;
+        const tall = floor - 30;
+        c.font = '14px sans-serif';
+        names.forEach((name, at) => {
+          const x = 20 + at * wide + 10;
+          const share = total ? state.counts[at] / total : 0;
+          c.fillStyle = view.look.inks[at];
+          c.globalAlpha = 0.75;
+          c.fillRect(x, floor - share * tall, wide - 20, share * tall);
+          c.globalAlpha = 1;
+          c.strokeStyle = view.look.ink;
+          c.strokeRect(x, floor - state.chances[at] * tall, wide - 20, state.chances[at] * tall);
+          c.fillStyle = view.look.ink;
+          c.fillText(name, x, floor + 20);
+          c.fillStyle = view.look.dim;
+          c.fillText(state.chances[at].toFixed(2), x, floor + 38);
+        });
+        c.fillStyle = view.look.dim;
+        c.fillText(`${total} drawn. Outline: the chance. Filled: the share drawn.`, 20, 20);
+      },
+      says: (state) => `${state.counts.reduce((a, b) => a + b, 0)} tokens drawn.`,
+    },
+  },
+  { title: 'Drawing tokens', steps: 100, rate: 10, charts: ['share of the first'] },
+);
+```
+
 **In practice.** Many chat services and model interfaces let you set the temperature and top-p yourself. A low temperature gives steadier answers, and a higher one more varied text.
 
 > **Try it.** Write `heated(scores, temperature)` and `top_p(chances, p)`, which sets the others to 0 and makes the rest add up to 1 again.
@@ -142,6 +225,17 @@ A model knows what was in its training, up to a day. It has not read your own pa
 So look first, and ask after. Cut your papers into pieces. Find the few that fit the question best, and put them in front of it. This is **retrieval**, or RAG.
 
 Here each piece is weighed by its words. A word that is in few pieces says much: its weight is `log(pieces / pieces that have it)`. `the` is everywhere, and weighs nothing.
+
+```diagram
+across
+title: Look first, ask after: the pieces that fit the question best are put in front of it
+papers[Your papers, cut in pieces]:::0 --> score(Each piece scored by the rare words it shares):::1
+q[The question]:::0 --> score
+score --> best(The best k pieces):::2
+best --> prompt[These pieces, then the question]:::3
+q --> prompt
+prompt --> model(The model answers from them):::4
+```
 
 **In practice.** Assistants that answer from your own documents, or from a web search, mostly work this way. Weighing rare words more, as here, is an old idea of search engines, still used beside embeddings.
 
@@ -361,6 +455,15 @@ That is the whole secret. Three things matter:
 - A mistake of a tool goes back to it as text, so that it can do better.
 - There is a limit to the rounds.
 
+```diagram
+title: The loop: the model is asked with all the talk so far, until it answers or the rounds run out
+ask(Ask the model, with the whole talk):::0 --> said{Does it say USE?}:::2
+said -- yes --> tool(Run the tool):::1
+tool -- GOT and its answer, or its error --> ask
+said -- no --> answer[That is the answer]:::3
+ask -.-> stop[Too many rounds: stop]:::7
+```
+
 Here `model` is a stand-in that follows simple rules.
 
 **In practice.** Coding assistants that run commands and read files are loops like this one. The limit on rounds matters there: without it, an agent that keeps failing would go on spending tokens.
@@ -570,6 +673,8 @@ You want a large model to learn one new thing. Correcting all its weights takes 
 
 B begins as zeros, so at first nothing is changed. At the end the two can be multiplied out and added to W, and it costs nothing more to run.
 
+![W is kept as it is; the change beside it, B times A, is as large as W and made of only a tall thin B and a wide thin A](figures/lora.svg)
+
 **In practice.** LoRA is a common way to teach an open model one task cheaply. One model can keep many such changes, swapped as needed.
 
 > **Try it.** Write `share(width, r)`, how many numbers are learned compared with W, and `merged(W, B, A)`.
@@ -656,6 +761,82 @@ CANNOT = 'second'
 "It seems better" is no measure. Write down questions with answers **before** you change anything, and count.
 
 And then: 43 of 50 is better than 40 of 50, isn't it? It may well be chance. Draw 50 answers out of your 50 at random, with some twice, and count again. Do that a thousand times. The middle 95 in a hundred of the counts show how far your number may swing. This is the **bootstrap**.
+
+```sim
+// The bootstrap: each step draws the answers again, as many as there are, some twice, and adds the share right to the pile.
+// Watch the pile take its shape, and the marks of its middle 95 in a hundred settle. More questions, and the pile grows narrow.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'questions', kind: 'number', default: 50, range: [20, 400, 10], says: 'How many questions the test has' },
+          { name: 'right', kind: 'number', default: 0.8, range: [0.5, 0.95], says: 'The share it got right' },
+        ],
+        measures: [{ name: 'draws' }, { name: 'swing' }],
+      },
+      init(params, seed) {
+        const n = params.questions;
+        const right = Math.round(n * params.right);
+        return { n, right, shares: [], random: seed };
+      },
+      step(state) {
+        let random = state.random;
+        const drawnShares = [];
+        for (let k = 0; k < 10; k += 1) {
+          let got = 0;
+          for (let q = 0; q < state.n; q += 1) {
+            const [r, next] = drawn(random);
+            random = next;
+            if (Math.floor(r * state.n) < state.right) got += 1;
+          }
+          drawnShares.push(got / state.n);
+        }
+        return { ...state, shares: [...state.shares, ...drawnShares], random };
+      },
+      measures(state) {
+        if (state.shares.length < 10) return { draws: state.shares.length, swing: 0 };
+        const sorted = [...state.shares].sort((a, b) => a - b);
+        const low = sorted[Math.floor(sorted.length * 0.025)];
+        const high = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.975))];
+        return { draws: state.shares.length, swing: high - low };
+      },
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const bins = 40;
+        const counts = new Array(bins).fill(0);
+        for (const one of state.shares) counts[Math.min(bins - 1, Math.floor(one * bins))] += 1;
+        const most = Math.max(1, ...counts);
+        const wide = (view.width - 40) / bins;
+        const floor = view.height - 50;
+        counts.forEach((one, at) => {
+          c.fillStyle = view.look.inks[0];
+          c.fillRect(20 + at * wide + 1, floor - ((floor - 40) * one) / most, wide - 2, ((floor - 40) * one) / most);
+        });
+        c.font = '13px sans-serif';
+        c.fillStyle = view.look.dim;
+        for (const mark of [0, 0.5, 1]) c.fillText(String(mark), 20 + mark * (view.width - 40) - 6, floor + 18);
+        const share = state.right / state.n;
+        c.fillStyle = view.look.accent;
+        c.fillRect(20 + share * (view.width - 40) - 1, 30, 2, floor - 30);
+        if (state.shares.length >= 10) {
+          const sorted = [...state.shares].sort((a, b) => a - b);
+          const low = sorted[Math.floor(sorted.length * 0.025)];
+          const high = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.975))];
+          c.fillStyle = view.look.tints.orange;
+          for (const end of [low, high]) c.fillRect(20 + end * (view.width - 40) - 1, 30, 2, floor - 30);
+          c.fillStyle = view.look.ink;
+          c.fillText(`${state.shares.length} draws: the middle 95 in a hundred lie from ${low.toFixed(2)} to ${high.toFixed(2)}`, 20, 20);
+        }
+      },
+      says: (state) => `${state.shares.length} draws of ${state.n} questions.`,
+    },
+  },
+  { title: 'The bootstrap', steps: 100, rate: 10, charts: ['swing'] },
+);
+```
 
 **In practice.** Scores on shared test sets are often given to the decimal, yet a test of a few hundred questions can swing by several points by chance alone. Before you trust that a change helped, see whether the difference is larger than that swing.
 
