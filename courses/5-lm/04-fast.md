@@ -48,6 +48,51 @@ def fits(billions, room):
     return None
 ```
 
+## More than one card
+What does not fit on one card can be cut across several: some of its layers on each, the words passed from one card to the next. Each card holds its share, and the fifth more for what it works with.
+
+How many cards of 80 GB does a model of 70 thousand million take at 16 bits? And how many cards of 24 GB at 4 bits? Decide, then run.
+
+> **Then.** Write `cards(billions, bits, room)`: how many cards of `room` GB it takes, each as full as it may be.
+
+```python start cards.py on
+def cards(billions, bits, room):
+    return 1
+
+
+for billions, bits, room in [(7, 16, 24), (70, 16, 80), (70, 4, 24), (405, 8, 80)]:
+    needed = cards(billions, bits, room)
+    print(f'{billions} thousand million at {bits} bits: {needed} cards of {room} GB')
+```
+```python tests
+check('one is enough', lambda: cards(7, 16, 24), 1)
+check('the large one at 16 bits', lambda: cards(70, 16, 80), 3)
+check('squeezed, on small cards', lambda: cards(70, 4, 24), 2)
+check('a very large one', lambda: cards(405, 8, 80), 7)
+check('a part of a card is a whole card', lambda: cards(3, 16, 7), 2)
+```
+```done
+Three large cards, or two small ones once it is squeezed. Bits saved are cards saved, which is why squeezing is the first thing people try.
+```
+```python answer
+import math
+
+
+def needs(billions, bits):
+    return billions * bits / 8 * 1.2
+
+
+def fits(billions, room):
+    for bits in (16, 8, 4):
+        if needs(billions, bits) <= room:
+            return bits
+    return None
+
+
+def cards(billions, bits, room):
+    return math.ceil(needs(billions, bits) / room)
+```
+
 # Squeeze the numbers
 A weight need not be exact. Find the largest in a row, and call it 127. Then every weight becomes a whole number from -127 to 127, and one `scale` for the row turns it back. Four bytes have become one.
 
@@ -111,6 +156,123 @@ def back(whole, scale):
 row = [random.gauss(0, 1) for _ in range(256)]
 ```
 
+## One huge weight
+Here the same row has one weight of 40 among the others, which are near 0 and 1. Squeezed to 4 bits in one piece, its scale is 40 / 7. Run it, and see what becomes of all the rest.
+
+Now squeeze it in groups: each 32 weights with a scale of its own. The huge one spoils only its own group.
+
+> **Then.** Write `grouped(row, bits, size)`, the row squeezed in groups of `size` and turned back, and see the error fall.
+
+```python start groups.py on
+spoiled = list(row)
+spoiled[100] = 40.0
+
+
+def grouped(row, bits, size):
+    whole, scale = squeeze(row, bits)
+    return back(whole, scale)
+
+
+def error(row, bits, size):
+    """How far off each weight is, on the whole, once squeezed and turned back."""
+    return sum(abs(a - b) for a, b in zip(row, grouped(row, bits, size))) / len(row)
+
+
+print('made 0 in one piece:', sum(one == 0 for one in grouped(spoiled, 4, 256)), 'of 256')
+for size in (256, 128, 64, 32, 16, 8):
+    print('@line error/the-row-as-it-was', size, error(row, 4, size))
+    print('@line error/with-one-huge-weight', size, error(spoiled, 4, size))
+```
+```python tests
+check('one group is the row', lambda: grouped([1.0, -2.0, 0.5, 3.0], 8, 4), back(*squeeze([1.0, -2.0, 0.5, 3.0], 8)))
+check('each group has its own scale', lambda: [round(one, 9) for one in grouped([7.0, 1.0, 0.7, 0.1], 4, 2)], [7.0, 1.0, 0.7, 0.1])
+check('the last group may be short', lambda: [round(one, 9) for one in grouped([7.0, 1.0, 0.7], 4, 2)], [7.0, 1.0, 0.7])
+check('as long as it was', lambda: len(grouped(spoiled, 4, 32)), 256)
+check('in groups of 32 the huge one spoils less', lambda: round(error(spoiled, 4, 32), 3), 0.159)
+```
+```done
+In one piece nearly every weight became 0. In groups of 32, only the huge one's group pays. The formats people share keep a scale for each group of 32 or so.
+```
+```python answer
+import random
+
+random.seed(1)
+
+
+def squeeze(row, bits=8):
+    most = 2 ** (bits - 1) - 1
+    scale = max(abs(one) for one in row) / most or 1.0
+    return [round(one / scale) for one in row], scale
+
+
+def back(whole, scale):
+    return [one * scale for one in whole]
+
+
+row = [random.gauss(0, 1) for _ in range(256)]
+spoiled = list(row)
+spoiled[100] = 40.0
+
+
+def grouped(row, bits, size):
+    out = []
+    for at in range(0, len(row), size):
+        out += back(*squeeze(row[at:at + size], bits))
+    return out
+
+
+def error(row, bits, size):
+    return sum(abs(a - b) for a, b in zip(row, grouped(row, bits, size))) / len(row)
+```
+
+## Errors that cancel
+What matters is the sum. Each weight is off by at most half a step, some up and some down. The row has 256 weights, so the sum might be off by as much as 256 half-steps.
+
+Will it be near that, or much less? Decide, then run.
+
+> **Then.** Write `sum_off(row, bits)`: how far off the sum of the row is, once squeezed in one piece and turned back, counted in half-steps.
+
+```python start cancel.py on
+def sum_off(row, bits):
+    return 0.0
+
+
+for bits in (8, 6, 4):
+    print(bits, 'bits: the sum is off by', round(sum_off(row, bits), 1), 'half-steps, of 256')
+```
+```python tests
+check('nothing off, nothing to count', lambda: sum_off([1.0, -1.0], 8), 0.0)
+check('counted in half-steps', lambda: round(sum_off([1.0, 0.002], 8), 3), 0.508)
+check('the row at 8 bits', lambda: round(sum_off(row, 8), 1), 16.3)
+check('far less than every one at its worst', lambda: sum_off(row, 4) < 64)
+```
+```done
+About 16, the root of 256: the errors go up and down and mostly cancel. That is why the sums of a squeezed model stay good, though no weight is exact.
+```
+```python answer
+import random
+
+random.seed(1)
+
+
+def squeeze(row, bits=8):
+    most = 2 ** (bits - 1) - 1
+    scale = max(abs(one) for one in row) / most or 1.0
+    return [round(one / scale) for one in row], scale
+
+
+def back(whole, scale):
+    return [one * scale for one in whole]
+
+
+row = [random.gauss(0, 1) for _ in range(256)]
+
+
+def sum_off(row, bits):
+    whole, scale = squeeze(row, bits)
+    return abs(sum(row) - sum(back(whole, scale))) / (scale / 2)
+```
+
 # Do not read it all again
 To write word 1001, the model looks at the 1000 before it. For word 1002, at 1001. But the keys and values of the old words have not changed: no word looks ahead, so none of them can hear of the new one.
 
@@ -154,6 +316,122 @@ def steps(n, kept):
 
 def room(words, layers, width):
     return words * layers * 2 * width * 2 / 1e6
+```
+
+## Keep them, in code
+Here is how writing looks without a cache. For each new word, every word so far is worked out again: its key and its value. Then the newest one reads them.
+
+`project` stands for that costly work, and counts each call. Writing 6 words, how many calls is that? Decide, then run.
+
+> **Then.** Write `kept(words)`: the same as `again`, working out each word once, and keeping its key and value.
+
+```python start cache.py
+WORK = []
+
+
+def project(word):
+    """The key and the value of one word. Costly: each call is counted."""
+    WORK.append(word)
+    return len(word), ord(word[0])
+
+
+def read(keys, values):
+    """What the newest word makes of all of them: a stand-in for attention."""
+    return sum(k * v for k, v in zip(keys, values))
+
+
+def again(words):
+    out = []
+    for n in range(1, len(words) + 1):
+        keys, values = zip(*[project(one) for one in words[:n]])
+        out.append(read(keys, values))
+    return out
+
+
+def kept(words):
+    return again(words)
+
+
+WORDS = 'the cat sat on the mat'.split()
+for way in (again, kept):
+    WORK.clear()
+    print(way.__name__, way(WORDS), len(WORK), 'words worked out')
+```
+```python tests
+WORDS = 'the cat sat on the mat'.split()
+def counted(way, words):
+    WORK.clear()
+    out = way(words)
+    return out, len(WORK)
+check('the same as again', lambda: kept(WORDS), again(WORDS))
+check('each word once', lambda: counted(kept, WORDS)[1], 6)
+check('a longer text', lambda: counted(kept, WORDS * 5), (again(WORDS * 5), 30))
+check('nothing', lambda: counted(kept, []), ([], 0))
+```
+```done
+21 calls without the cache and 6 with it, and the same words. At a thousand words it is half a million against a thousand.
+```
+```python answer
+WORK = []
+
+
+def project(word):
+    WORK.append(word)
+    return len(word), ord(word[0])
+
+
+def read(keys, values):
+    return sum(k * v for k, v in zip(keys, values))
+
+
+def again(words):
+    out = []
+    for n in range(1, len(words) + 1):
+        keys, values = zip(*[project(one) for one in words[:n]])
+        out.append(read(keys, values))
+    return out
+
+
+def kept(words):
+    keys, values, out = [], [], []
+    for word in words:
+        key, value = project(word)
+        keys.append(key)
+        values.append(value)
+        out.append(read(keys, values))
+    return out
+```
+
+## Share the keys
+The cache can grow larger than the model. So newer designs let the heads **share**: the 32 heads of a layer are put in 8 groups, and the heads of a group read the same keys and values. Each head still asks its own question.
+
+Then only the groups' keys and values are kept. Of a row of `width`, a head has `width / heads`, and a group the same.
+
+How much room do 128,000 words take with 8 groups? Decide, then run.
+
+> **Then.** Write `shared(words, layers, width, heads, groups)` in MB, at 2 bytes a number, where only each group's keys and values are kept.
+
+```python start shared.py
+def shared(words, layers, width, heads, groups):
+    return 0.0
+
+
+print(shared(8000, 32, 4096, 32, 32), 'MB with every head its own')
+print(shared(8000, 32, 4096, 32, 8), 'MB with 8 groups')
+print(shared(128000, 32, 4096, 32, 8) / 1000, 'GB for 128,000 words, with 8 groups')
+```
+```python tests
+check('every head its own is the cache as it was', lambda: shared(8000, 32, 4096, 32, 32), 8000 * 32 * 2 * 4096 * 2 / 1e6)
+check('eight groups keep a quarter', lambda: shared(8000, 32, 4096, 32, 8), 1048.576)
+check('one group for all', lambda: shared(8000, 32, 4096, 32, 1), 8000 * 32 * 2 * 128 * 2 / 1e6)
+check('128,000 words', lambda: round(shared(128000, 32, 4096, 32, 8) / 1000, 1), 16.8)
+```
+```done
+16.8 GB, against 67 without the groups: four times the conversation in the same room. Many open models share their keys so.
+```
+```python answer
+def shared(words, layers, width, heads, groups):
+    return words * layers * 2 * (width // heads) * groups * 2 / 1e6
 ```
 
 # What holds it up?
@@ -207,6 +485,56 @@ def speed(people):
     return people / max(carrying, computing)
 ```
 
+## Where is the corner?
+The line bends where computing takes as long as carrying: up to there more people cost nothing, and after it each one slows all. Engineers look for that corner first.
+
+Now take a card that carries twice as fast, and computes no faster. Does the corner move to more people, or to fewer? Write what you think in `MOVES` first.
+
+> **Then.** Write `corner(model, carries, sums, does)`: how many people it takes before computing holds it up, and say in `MOVES` which way the faster card moves it.
+
+```python start corner.py on
+# 'more' or 'fewer': where the corner goes on a card that carries twice as fast.
+MOVES = None
+
+
+def corner(model, carries, sums, does):
+    return 1
+
+
+print('this card:', corner(MODEL, CARRIES, SUMS, DOES), 'people')
+print('one that carries twice as fast:', corner(MODEL, 2 * CARRIES, SUMS, DOES), 'people')
+```
+```python tests
+check('decided', lambda: MOVES in ('more', 'fewer'))
+check('this card', lambda: corner(8e9, 500e9, 16e9, 20e12), 20.0)
+check('there, the two take as long', lambda: corner(8e9, 500e9, 16e9, 20e12) * 16e9 / 20e12, 8e9 / 500e9)
+check('twice the carrying', lambda: corner(8e9, 1000e9, 16e9, 20e12), 10.0)
+check('half the model', lambda: corner(4e9, 500e9, 16e9, 20e12), 10.0)
+check('which way it moves', lambda: MOVES, 'more' if corner(8e9, 1000e9, 16e9, 20e12) > 20 else 'fewer')
+```
+```done
+To fewer: carrying got cheaper, so the sums count sooner. A squeezed model moves it the same way. What is fastest depends on how many people are served at once.
+```
+```python answer
+MODEL = 8e9
+CARRIES = 500e9
+SUMS = 16e9
+DOES = 20e12
+
+
+def speed(people):
+    carrying = MODEL / CARRIES
+    computing = people * SUMS / DOES
+    return people / max(carrying, computing)
+
+
+def corner(model, carries, sums, does):
+    return model / carries * does / sums
+
+
+MOVES = 'fewer'
+```
+
 # Guess ahead, then check
 Reading four words takes a large model hardly longer than one, since it is carried only once. But it writes one at a time.
 
@@ -254,4 +582,59 @@ def accept(guessed, wanted):
 
 def gain(p, k):
     return float(sum(p ** i for i in range(k + 1)))
+```
+
+## How far ahead?
+The small model is not free. Say each of its guesses takes `cost` of the time the large one takes to read. A round of k guesses then takes `1 + k · cost`, and gives `gain(p, k)` words on the whole.
+
+Guess further ahead, and a round may give more. But each guess beyond the first wrong one was paid for and thrown away.
+
+> **Then.** Write `speedup(p, k, cost)`, words a round over time a round, and `best_k(p, cost)`: the k from 1 to 8 that writes fastest.
+
+```python start further.py on
+def speedup(p, k, cost):
+    return gain(p, k)
+
+
+def best_k(p, cost):
+    return 4
+
+
+for k in range(1, 9):
+    print('@line faster-by/easy-text', k, speedup(0.8, k, 0.05))
+    print('@line faster-by/hard-text', k, speedup(0.3, k, 0.1))
+print('the best k: easy', best_k(0.8, 0.05), ' hard', best_k(0.3, 0.1))
+```
+```python tests
+check('a free small model', lambda: speedup(0.5, 4, 0), 1.9375)
+check('and one that costs', lambda: speedup(0.5, 4, 0.25), 0.96875)
+check('an easy text, a cheap guesser', lambda: best_k(0.9, 0.02), 8)
+check('half right', lambda: best_k(0.5, 0.05), 3)
+check('a guesser that costs more', lambda: best_k(0.8, 0.3), 3)
+check('a hard text', lambda: best_k(0.3, 0.1), 1)
+check('it is still faster than alone', lambda: speedup(0.3, best_k(0.3, 0.1), 0.1) > 1)
+```
+```done
+On easy text, guess far; on hard text, one guess at most. Serving systems choose k by how often their guesses have been right of late.
+```
+```python answer
+def accept(guessed, wanted):
+    out = []
+    for guess, want in zip(guessed, wanted):
+        out.append(want)
+        if guess != want:
+            return out
+    return out + [wanted[len(guessed)]]
+
+
+def gain(p, k):
+    return float(sum(p ** i for i in range(k + 1)))
+
+
+def speedup(p, k, cost):
+    return gain(p, k) / (1 + k * cost)
+
+
+def best_k(p, cost):
+    return max(range(1, 9), key=lambda k: speedup(p, k, cost))
 ```
