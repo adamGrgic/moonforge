@@ -5,7 +5,7 @@ import { groupOf, groups, views } from '../../moonglass/src/core/dock.ts';
 import { info } from './info.ts';
 import { piecesOf } from './notebook.ts';
 import { close, dock as docked, group } from '../../moonglass/src/core/dock.ts';
-import { atLevel, cellName, checkedAt, doneIn, sectionFor, indexed, levelOf, readingAt, besideFor, besideOf, laidOf, blanksIn, heldIn, holderOf, isPageTab, closable, fillBlank, focusOf, isBlank, isPage, nextBlank, openOnPage, pageDock, sectionOf, sectionLine, sectionsOf, shownOf, withSections } from './page.ts';
+import { atLevel, bareBelow, cellName, checkedAt, doneIn, sectionFor, shownName, indexed, levelOf, readingAt, besideFor, besideOf, laidOf, blanksIn, heldIn, holderOf, isPageTab, closable, fillBlank, focusOf, isBlank, isPage, nextBlank, openOnPage, pageDock, sectionOf, sectionLine, sectionsOf, shownOf, withSections } from './page.ts';
 
 const LESSON = `A processor has no "repeat". It runs one line, then the next.
 
@@ -244,4 +244,21 @@ test('an example is listed by its file with a quieter sign of its own, among the
   const nodes: OutlineNode[] = [{ id: 'lesson', name: 'Lesson', kind: 'lesson' }, { id: 'walk', name: 'walk.py', kind: 'program' }, { id: 'total', name: 'total.py', kind: 'program' }];
   assert.deepEqual(withSections(nodes, 'lesson', sections).map((one) => one.kind), ['section', 'example', 'section', 'program']);
   assert.deepEqual(withSections(nodes, null, [], undefined, new Map([['lesson', sections]]))[0]!.children!.map((one) => one.kind), ['section', 'example', 'section', 'program']);
+});
+
+test('in the index only a project’s own parts and lessons are numbered: every line under them is shown bare, and nothing else of a name goes', () => {
+  const cases: [number, string, string][] = [
+    [0, '3 · What a GPU is', '3 · What a GPU is'],
+    [0, '10 · Parallel patterns', '10 · Parallel patterns'],
+    [1, '1 · One small program, a million dots', 'One small program, a million dots'],
+    [2, '12 · Deeper still', 'Deeper still'],
+    [1, '2048 games', '2048 games'],
+    [1, '3 dots in a row', '3 dots in a row'],
+    [1, '1·Close', '1·Close'],
+    [1, 'one.glsl', 'one.glsl'],
+    [1, 'A shape · and its edge', 'A shape · and its edge'],
+  ];
+  for (const [depth, name, shown] of cases) assert.equal(shownName(depth, name), shown, `${depth} ${name}`);
+  const tree = bareBelow([{ id: 'p', name: '3 · What a GPU is', children: [{ id: 'l', name: '1 · One small program', children: [{ id: 's', name: '2 · A cell' }] }] }]);
+  assert.deepEqual([tree[0]!.name, tree[0]!.children![0]!.name, tree[0]!.children![0]!.children![0]!.name], ['3 · What a GPU is', 'One small program', 'A cell']);
 });

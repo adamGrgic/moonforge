@@ -13,7 +13,7 @@ import { treeIn } from './places.ts';
 import { dropIn, lineOf, ofLine, projectLine, projectOf } from './dropping.ts';
 import { projectNodes } from './projectlines.ts';
 import type { Level, Progress, Section } from './page.ts';
-import { atLevel, indexed, sectionFor, sectionOf, sectionsOf, withSections } from './page.ts';
+import { atLevel, bareBelow, indexed, sectionFor, sectionOf, sectionsOf, withSections } from './page.ts';
 import { piecesOf } from './notebook.ts';
 import { grow, shrinkThen } from './folding.ts';
 import { isCode } from './tree.ts';
@@ -154,6 +154,19 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
     if (opening.some((one) => !unfolded.includes(one))) open(...opening);
   }, [opening.join('\n')]);
 
+  // While something is typed in its search, the index shows every name whole, numbers and all, so a line is found by its number and
+  // what was found is marked where it is; otherwise only the project's own parts and lessons are numbered (`shownName`).
+  const searching = useRef(false);
+  const retold = useRef(new Set<() => void>());
+  const typed = (event: Event) => {
+    const box = event.target as HTMLInputElement | null;
+    if (!box || box.tagName !== 'INPUT' || !box.closest('.mg-outline')) return;
+    const now = box.value.trim() !== '';
+    if (now === searching.current) return;
+    searching.current = now;
+    retold.current.forEach((one) => one());
+  };
+
   const source = useMemo((): OutlineSource => {
     // The part that is open is drawn as it is now, any other as it is kept.
     return {
@@ -170,10 +183,13 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
             others.set(lineOf(part.id, one.id), sectionsOf(piecesOf(tree.words(one.id), files), tree.isExample));
           }
         }
-        return atLevel(indexed(withSections(all, of.lesson, of.all, (file) => lineOf(places.part.id, file), others), sections.progress()), sections.level(), projectLine(places.project.id));
+        const level = sections.level();
+        const lines = atLevel(indexed(withSections(all, of.lesson, of.all, (file) => lineOf(places.part.id, file), others), sections.progress()), level, projectLine(places.project.id));
+        return level === 'project' && !searching.current ? bareBelow(lines) : lines;
       },
       listen: (heard) => {
-        const all = [places.listen(heard), bench.listen(heard), ...(sections ? [sections.listen(heard)] : [])];
+        retold.current.add(heard);
+        const all = [places.listen(heard), bench.listen(heard), ...(sections ? [sections.listen(heard)] : []), () => void retold.current.delete(heard)];
         return () => all.forEach((one) => one());
       },
       // Several lines chosen together come to the kit's `moveSeveral`, in the order they are drawn, its place counted as `move`'s is.
@@ -235,7 +251,7 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
   };
   const litLine = sections ? (shownLit ?? lessonRow(openLesson) ?? lineOf(here)) : bench.chosen === null ? lineOf(here) : lineOf(here, bench.chosenOutput ?? bench.chosen);
   return (
-    <div class="mf-projects" ref={box} onKeyDown={goUp} onPointerOver={wholeName} onFocusIn={wholeName}>
+    <div class="mf-projects" ref={box} onInput={typed} onKeyUp={typed} onKeyDown={goUp} onPointerOver={wholeName} onFocusIn={wholeName}>
       {/* On the page the index is headed by the level it is of, with a chevron up to the one above where there is one. */}
       {level && (
         <div class="mf-level">

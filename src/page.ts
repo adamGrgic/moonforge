@@ -205,6 +205,15 @@ export function atLevel(nodes: readonly OutlineNode[], level: Level, project: st
   return [...(nodes.find((one) => one.id === project)?.children ?? [])];
 }
 
+/** The name a line of the index is shown by, at its depth under the project (0 for the project's own parts and lessons): those keep
+ *  their number, and every line under them is shown bare, its leading `N · ` left out. Only that is left out, so a name that begins
+ *  with a number of its own ("2048 games") is shown whole. The name kept is not changed: only what the index draws. */
+export const shownName = (depth: number, name: string): string => (depth > 0 ? name.replace(/^\d+ · (?=\S)/, '') : name);
+
+/** The index's lines at a project's level, each shown by `shownName` at its depth. */
+export const bareBelow = (nodes: readonly OutlineNode[], depth = 0): OutlineNode[] =>
+  nodes.map((one) => ({ ...one, name: shownName(depth, one.name), ...(one.children ? { children: bareBelow(one.children, depth + 1) } : {}) }));
+
 /** The section being read: the last whose top is above the line the page is read at, or the first where none is yet. */
 export function readingAt(tops: readonly (number | null)[], line: number): number | null {
   let at: number | null = null;
