@@ -1178,7 +1178,11 @@ const app: Template = {
       if (lab.kind === 'shader' && code) await bench.onRun(code.id);
       const dots = lab.kind === 'shader' && lab.check ? await picture.dots() : null;
       if (lab.kind !== 'shader' || !lab.check) return say('There is nothing to get right here: try it and look.');
-      bench.said(dots ? lab.check(dots) : { right: false, says: 'There is no picture yet to look at. Open the Picture panel and try again.' });
+      if (!dots) return bench.said({ right: false, says: 'There is no picture yet to look at. Open the Picture panel and try again.' });
+      // A check that looks at other times than the first is given the picture at each, as it would be then.
+      const at = new Map([[0, dots]]);
+      for (const time of lab.times ?? []) if (!at.has(time)) at.set(time, (await picture.dots(time)) ?? dots);
+      bench.said(lab.check(dots, at));
     };
     const fresh = () => {
       const { code } = bench;

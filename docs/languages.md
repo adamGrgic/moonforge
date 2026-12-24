@@ -162,6 +162,13 @@ is written after it. Each step is packed as a lab of its own (`<id>--2`, `<id>--
 (a `file` block), and judged by a Check my answer of its own under it. A right step offers "Next step ↓", the last one "Next lesson
 →", and the lesson is done once every step has been right. Assembly's four labs have steps the same way, written in `src/labs.ts`.
 
+**A shader's check, written down.** A GLSL step is judged by what its picture shows at a few places, each a line of its `expect`:
+`at 0.3 -0.8 dark: The floor behind the ball is in its shadow.` A place is x and y from −1 to 1, with y up. It may be `lit`, `dark`,
+a `colour r g b`, `above` or `below` a brightness, or `brighter than` or `darker than` another place, and `time 2` looks two seconds on.
+The words after `:` are said where the place is not so. The app draws the picture at each time named and holds it to those places
+(`src/course/looked.ts`). The course check reads the shader as GLSL ES 3.00 does (`scripts/glsl.mjs`), refuses what a compiler would,
+and draws the places with JavaScript's numbers. So the start must be refused, the answer must pass, and a step may go `on`.
+
 **Examples, and text cells in a row.** `python example walk.py` is a program the learner runs and nobody judges: it has no `tests`,
 `expect`, `done` or `answer`, and the course check holds it to running without an error. It may stand anywhere, the first cell too.
 The lesson's id stays with its first judged program, so an example put before it moves nobody's saved code. It is packed as

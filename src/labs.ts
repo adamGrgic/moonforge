@@ -48,8 +48,10 @@ export interface AssemblyLab extends Common {
 
 export interface ShaderLab extends Common {
   kind: 'shader';
-  /** None where there is nothing to get right. */
-  check?(dots: Dots): Answer;
+  /** None where there is nothing to get right. It is given the picture at time 0, and at each of `times` where it asks for more. */
+  check?(dots: Dots, at?: ReadonlyMap<number, Dots>): Answer;
+  /** The times in seconds the picture is looked at, where that is not only 0. */
+  times?: readonly number[];
 }
 
 /** Steps of rocketfactory's engine, to be changed and looked at: there is no one answer. */

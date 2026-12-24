@@ -29,7 +29,6 @@ vec3 picture(vec2 p) {
   return of.rgb * of.a;
 }
 #define pixel (2.0 * mfLies().y / float(textureSize(input0, 0).y))
-#line 1
 `;
 const AFTER = `
 #line 100001
@@ -38,8 +37,23 @@ void main() {
   mfOut = vec4(clamp(colour(p), 0.0, 1.0), 1.0);
 }`;
 
+/** What a shader was given while the page had sliders for them, at the sliders' first places. A shader that uses one and does not
+ *  make it itself is given it still, as a const it cannot change, so that what was written then draws as it did. */
+export const ONCE_GIVEN: Readonly<Record<string, number>> = { size: 0.4, glow: 0.6 };
+const TYPED = '(?:float|int|bool|[biu]?vec[234]|mat[234])';
+/** The lines put before a shader's own code for what it uses of those and does not make: none for a shader that makes its own. */
+export function givenFor(code: string): string {
+  const own = code.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/.*$/gm, '');
+  return Object.entries(ONCE_GIVEN)
+    .filter(([name]) => new RegExp(`(?<![.\\w])${name}\\b`).test(own) && !new RegExp(`\\b${TYPED}\\s+${name}\\b|#define\\s+${name}\\b`).test(own))
+    .map(([name, value]) => `const float ${name} = ${value.toFixed(1)};\n`)
+    .join('');
+}
+/** The whole shader a lesson's few lines are put into: what is given, what it is not given and uses, its own code from line 1, and main. */
+export const wholeOf = (code: string): string => `${BEFORE}${givenFor(code)}#line 1\n${code}${AFTER}`;
+
 let made = 0;
-export const shaderOf = (code: string): Shader => shader({ name: `yours ${(made += 1)}`, inputs: 1, uniforms: 2, glsl: BEFORE + code + AFTER });
+export const shaderOf = (code: string): Shader => shader({ name: `yours ${(made += 1)}`, inputs: 1, uniforms: 2, glsl: wholeOf(code) });
 
 /** What the compiler said, as mistakes on the learner's own lines. */
 export function mistakes(said: string, code: string): CodeProblem[] {
@@ -127,14 +141,14 @@ export class Picture {
     this.handle?.invalidate();
   }
 
-  /** A small picture of the last good code at its beginning, for a check to look at. */
-  async dots(): Promise<Dots | null> {
+  /** A small picture of the last good code at its beginning, or at another time, for a check to look at. */
+  async dots(time = 0): Promise<Dots | null> {
     const { device, good } = this;
     if (!device || !good) return null;
     const size = 64;
     const target = device.target(size, size);
     try {
-      device.pass(good, { into: target, inputs: [this.texture!], uniforms: [0, 1] });
+      device.pass(good, { into: target, inputs: [this.texture!], uniforms: [time, 1] });
       const { data } = await device.read(target);
       return { size, bright: Float32Array.from({ length: size * size }, (_, at) => (data[at * 4]! + data[at * 4 + 1]! + data[at * 4 + 2]!) / 765), rgb: Float32Array.from({ length: size * size * 3 }, (_, at) => data[Math.floor(at / 3) * 4 + (at % 3)]! / 255) };
     } finally {

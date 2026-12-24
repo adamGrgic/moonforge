@@ -19,7 +19,10 @@
 //   ```python start pairs.py       the program it begins with, and the name of its file; its part and that name are the lesson's id,
 //                                  which never changes: a lesson whose file is renamed says the id it had, `start new.py id=dsa1-pairs`
 //   ```python tests                put after it to look at the answer: check('what it says', lambda: f(1), 2)
-//   ```expect                      or lines it has to print, in their order; a line `or …` is another way the one before may read
+//   ```expect                      or lines it has to print, in their order; a line `or …` is another way the one before may read.
+//                                  For a shader, the places it must show something at: `at 0.3 -0.8 dark: why`, `at 0 0 time 2 lit`,
+//                                  `at 0 0 colour 1 0.3 0.3` (src/course/looked.ts). A shader is read here by scripts/glsl.mjs and judged
+//                                  by those places, so its steps go `on` as any other
 //   ```done                        what is said once it is right
 //   ```python answer               an answer, which the check runs and the app is never given
 //
@@ -308,6 +311,45 @@ export function wordsWrong(one) {
   return wrong;
 }
 
+/** What is wrong with a shader of a lesson: one that does not compile, and one whose check is right as it begins or not right with its
+ *  answer. Each is drawn only at the dots its check looks at, at each time it asks for. */
+export async function shaderWrong(one) {
+  const { shaderOf, dotsOf } = await import('./glsl.mjs');
+  const { givenFor } = await import('../src/shader.ts');
+  const { lookedOf, lookedCheck, dotsWanted } = await import('../src/course/looked.ts');
+  const read = (code, what) => {
+    try {
+      return [shaderOf(givenFor(code) + code), null];
+    } catch (error) {
+      return [null, `${what} does not compile: ${error.message}`];
+    }
+  };
+  const [start, wrong] = read(one.start, 'it');
+  if (wrong) return [wrong];
+  const hopes = one.expect?.length;
+  if (!hopes) {
+    if (one.tests) return ['a shader is checked by an expect of places, and has tests'];
+    for (const p of [[0, 0], [0.5, -0.5], [-0.7, 0.6]]) start.colour(p, 0);
+    return [];
+  }
+  if (!one.answer) return ['has checks and no answer to hold them to'];
+  let looked;
+  try {
+    looked = lookedOf(one.expect);
+  } catch (error) {
+    return [error.message];
+  }
+  const judge = lookedCheck(looked, one.done);
+  const [answer, badly] = read(one.answer, 'its answer');
+  if (badly) return [badly];
+  const seen = (drawn) => new Map([...dotsWanted(looked)].map(([time, dots]) => [time, dotsOf(drawn, time, dots)]));
+  const out = [];
+  if (judge(seen(start)).right) out.push('is right as it begins');
+  const said = judge(seen(answer));
+  if (!said.right) out.push(`its answer is not right: ${said.says}`);
+  return out;
+}
+
 async function check(parts, only) {
   const { answerOf, joined, readOutput, ...more } = await import('../src/program.ts');
   const { GIVEN } = await import('../src/places.ts');
@@ -329,6 +371,11 @@ async function check(parts, only) {
       const one = all[waiting++];
       const say = (says) => wrong.push(`${one.says}: ${says}`);
       for (const line of one.start.split('\n')) if (line.length > 100) say(`a line of ${line.length} letters: ${line.slice(0, 50)}…`);
+      // A shader is read here as GLSL is (glsl.mjs), and judged by the places its expect names, as the page judges it.
+      if (/\.glsl$/.test(one.file)) {
+        for (const says of await shaderWrong(one)) say(says);
+        continue;
+      }
       // What a page runs is played in one (the browser checks), and not here.
       const first = await ran(one.file, one.start);
       if (!first) {

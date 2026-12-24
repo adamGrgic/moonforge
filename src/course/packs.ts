@@ -5,6 +5,7 @@
 import type { ProgramLab, RecipeLab, ShaderLab } from '../labs.ts';
 import type { Language, Stand } from '../program.ts';
 import { endingOf, LANGUAGES, speak } from '../program.ts';
+import { lookedCheck, lookedOf, timesOf } from './looked.ts';
 
 /** The folder a lesson stands in within its part, where the part is a course of several parts joined as one: one of those parts. */
 export interface Group {
@@ -40,7 +41,23 @@ const runs = (one: Partial<Raw>): boolean => words(one?.start) && words(one.file
 /** A lesson or a step as a lab: a shader or a recipe by the ending of its file, else a program with its checks. */
 function labOf(one: Raw): ProgramLab | ShaderLab | RecipeLab {
   const { group: _, steps: __, examples: ___, ...rest } = one;
-  return endingOf(one.file) in OWN ? { kind: OWN[endingOf(one.file)]!, id: one.id, title: one.title, lesson: one.lesson, start: one.start, file: one.file } : { ...(rest as ProgramLab), kind: 'program' as const };
+  if (!(endingOf(one.file) in OWN)) return { ...(rest as ProgramLab), kind: 'program' as const };
+  const lab = { kind: OWN[endingOf(one.file)]!, id: one.id, title: one.title, lesson: one.lesson, start: one.start, file: one.file };
+  return lab.kind === 'shader' ? { ...lab, kind: 'shader', ...shaderCheckOf(one) } : { ...lab, kind: 'recipe' };
+}
+
+/** A shader's check, from the places its `expect` says what the picture shows (looked.ts); none where it has none, or one that cannot
+ *  be read, which leaves the step to be tried and looked at. */
+function shaderCheckOf(one: Raw): Pick<ShaderLab, 'check' | 'times'> {
+  if (!Array.isArray(one.expect) || !one.expect.length || !one.expect.every(words)) return {};
+  try {
+    const looked = lookedOf(one.expect);
+    const judge = lookedCheck(looked, words(one.done) ? one.done : undefined);
+    const times = timesOf(looked);
+    return { check: (dots, at) => judge(at ?? new Map([[0, dots]])), ...(times.some((time) => time !== 0) ? { times } : {}) };
+  } catch {
+    return {};
+  }
 }
 
 export function packsOf(said: unknown): Pack[] {

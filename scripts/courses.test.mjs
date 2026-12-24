@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { GIVEN } from '../src/places.ts';
-import { namesWrong, packed, partOf, partsIn, standsIn, wordsWrong } from './courses.mjs';
+import { namesWrong, packed, partOf, partsIn, shaderWrong, standsIn, wordsWrong } from './courses.mjs';
 
 test('a course is read from its Markdown, and a lesson of it keeps the code that is only words', () => {
   const { workspace, part } = partOf('workspace: w | W\nproject: w1 | 1 · One\n\n# First\nWords.\n```python\nshown\n```\n> **Try it.** Do.\n```python start a_b.py\n# not a title\nx = 1\n```\n```python tests\ncheck("x", x, 2)\n```\n```done\nWell.\n```\n```python answer\nx = 2\n```\n', 'x.md');
@@ -330,4 +330,56 @@ test('text cells may follow one another and close a lesson, each held to its own
   assert.deepEqual(wordsWrong(lesson(`${many(100)}\n\n> **Try it.** Do.`, '<!-- cell -->', many(10), program)), ['text cell 2 does not end with "> **Try it.**" and one thing to do'], 'the last cell before the program is the one that asks');
   assert.deepEqual(wordsWrong(lesson(`Words.\n\n> **Try it.** Do.`, program, many(160))), ['text cell 2 has 160 words, and at most 150 are read']);
   assert.deepEqual(wordsWrong(lesson(program, 'Words after it.')), ['has no words before its first program that end with "> **Try it.**" and one thing to do']);
+});
+
+test('a shader step is judged here as on the page: by the places its expect names, refused as it begins and right with its answer', async () => {
+  const text = `workspace: sh | Shaders
+project: sh1 | 1 · One
+
+# Light
+Words.
+
+> **Try it.** Light the right half.
+
+\`\`\`glsl start light.glsl
+vec3 colour(vec2 p) {
+  return vec3(0.0);
+}
+\`\`\`
+\`\`\`expect
+at 0.5 0 lit: The right half should be lit.
+at -0.5 0 dark
+\`\`\`
+\`\`\`glsl answer
+vec3 colour(vec2 p) {
+  return vec3(p.x > 0.0 ? 1.0 : 0.0);
+}
+\`\`\`
+
+Now the left, from where you left it.
+
+> **Then.** Light the left half instead.
+
+\`\`\`glsl start left.glsl on
+\`\`\`
+\`\`\`expect
+at -0.5 0 lit
+at 0.5 0 dark
+\`\`\`
+\`\`\`glsl answer
+vec3 colour(vec2 p) {
+  return vec3(p.x < 0.0 ? 1.0 : 0.0);
+}
+\`\`\`
+`;
+  const [one] = partOf(text, 'light.md').part.lessons;
+  assert.match(one.steps[0].start, /p\.x > 0\.0/, 'a step that goes on begins as the answer above it');
+  assert.deepEqual(await shaderWrong(one), []);
+  assert.deepEqual(await shaderWrong(one.steps[0]), []);
+  assert.deepEqual(await shaderWrong({ ...one, start: one.answer }), ['is right as it begins']);
+  assert.deepEqual(await shaderWrong({ ...one, answer: one.start }), ['its answer is not right: The right half should be lit.']);
+  assert.deepEqual(await shaderWrong({ ...one, answer: undefined }), ['has checks and no answer to hold them to']);
+  assert.match((await shaderWrong({ ...one, start: 'vec3 colour(vec2 p) {\n  float x = 1;\n  return vec3(x);\n}' }))[0], /^it does not compile: line 2:/);
+  assert.match((await shaderWrong({ ...one, expect: ['the right is lit'] }))[0], /is no place/);
+  assert.deepEqual(await shaderWrong({ file: 'look.glsl', start: 'vec3 colour(vec2 p) { return vec3(p, 0.0); }' }), [], 'one with no check need only compile');
 });
