@@ -132,9 +132,9 @@ test('a course that joins a project is one part of it, after its own and those t
   assert.throws(() => partOf('workspace: w | W\nproject: w1 | 1 · One\nin: x | X\njoins: y | Y\n\n# First\n```python start a.py\nx\n```\n', 'x.md'), /both "in:" and "joins:"/);
 });
 
-test('the courses that ship come to fifteen projects of Learning, in their order', () => {
+test('the courses that ship come to sixteen projects of Learning, in their order', () => {
   const packs = packed(partsIn([join(import.meta.dirname, '..', 'courses')]), GIVEN).filter((one) => !one.in);
-  assert.deepEqual(packs.map((one) => one.name), ['GPUs', 'Data structures and algorithms', 'System design', 'Machine learning', 'Neural networks', 'Language models', 'Reinforcement learning', 'LLVM', 'CUDA', 'Linear algebra', 'Probability and statistics', 'Calculus and optimisation', 'Assembly', 'Building with AI', 'Running models']);
+  assert.deepEqual(packs.map((one) => one.name), ['GPUs', 'Data structures and algorithms', 'Search and reasoning', 'System design', 'Machine learning', 'Neural networks', 'Language models', 'Reinforcement learning', 'LLVM', 'CUDA', 'Linear algebra', 'Probability and statistics', 'Calculus and optimisation', 'Assembly', 'Building with AI', 'Running models']);
 });
 
 test('every lesson that ships is packed with its words, and the app reads every one of them, those of a joined course too', () => {

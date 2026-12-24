@@ -378,10 +378,10 @@ const SHIPS: Pack[] = (() => {
   teach(packs);
   return packs;
 })();
-const LEARNING = ['Assembly', 'GPUs', 'Data structures and algorithms', 'System design', 'Machine learning', 'Neural networks', 'Language models', 'Reinforcement learning', 'LLVM', 'CUDA', 'Linear algebra', 'Probability and statistics', 'Calculus and optimisation', 'Building with AI', 'Running models'];
+const LEARNING = ['Assembly', 'GPUs', 'Data structures and algorithms', 'Search and reasoning', 'System design', 'Machine learning', 'Neural networks', 'Language models', 'Reinforcement learning', 'LLVM', 'CUDA', 'Linear algebra', 'Probability and statistics', 'Calculus and optimisation', 'Building with AI', 'Running models'];
 const named = (places: Places, id: string) => places.workspaces.flatMap((one) => one.projects).find((one) => one.id === id)!.parts.map((one) => one.name);
 
-test('a fresh install has the fifteen projects of Learning in their order, each course that joins another a part of it', () => {
+test('a fresh install has the sixteen projects of Learning in their order, each course that joins another a part of it', () => {
   const kept = store(new Map());
   const places = new Places(kept, SHIPS, { known: true });
   assert.deepEqual(places.workspaces.map((one) => one.name), ['AI Fundamentals', 'A history of mathematics']);
@@ -401,6 +401,18 @@ test('a fresh install has the fifteen projects of Learning in their order, each 
   const ids = places.workspaces.flatMap((one) => one.projects).flatMap((one) => one.parts).map((one) => one.id);
   assert.equal(new Set(ids).size, ids.length);
   assert.deepEqual(new Places(kept, SHIPS, { known: true }).workspaces, places.workspaces, 'and the next start the same');
+});
+
+test('an install from before Search and reasoning shipped is given it once, after its own projects, each part of it marked new', () => {
+  const kept = store(new Map());
+  const before = new Places(kept, SHIPS.filter((one) => one.id !== 'reason'), { known: true });
+  assert.ok(!before.projects.some((one) => one.id === 'reason'));
+  const places = new Places(kept, SHIPS, { known: true });
+  assert.deepEqual(places.projects.map((one) => one.name), [...LEARNING.filter((one) => one !== 'Search and reasoning'), 'Search and reasoning'], 'a project that came goes after those they have');
+  assert.deepEqual(named(places, 'reason'), ['1 · Search']);
+  for (const id of ['reason1']) assert.equal(places.markOf('part', id), 'new', `${id} is new to them`);
+  assert.ok(treeIn(kept, places.partOf('reason1')!).all.some((one) => one.lab === 'reason1-lamps'), 'and has its lessons');
+  assert.deepEqual(new Places(kept, SHIPS, { known: true }).workspaces, places.workspaces, 'and the next start gives it no second time');
 });
 
 /** An install as it was before the courses were regrouped: each course a project of its own, every part of it given. */
@@ -442,7 +454,7 @@ test('an install regrouped by hand, the old projects deleted and new parts made,
   const before = JSON.stringify(regrouped.all.map((one) => (one.id === 'home' ? { ...one, name: 'AI Fundamentals' } : one)));
   const places = new Places(kept, SHIPS, { known: true });
   assert.equal(JSON.stringify(places.workspaces.filter((one) => one.id === 'home')), before, 'nothing added, removed or moved');
-  assert.deepEqual(places.projects.map((one) => one.name), LEARNING, 'which is the fifteen, as they made them');
+  assert.deepEqual(places.projects.map((one) => one.name), LEARNING, 'which is the sixteen, as they made them');
 });
 
 test('a part that ships renumbered, as GPUs’ parts are after its first lessons, keeps the number it has where nothing else changed', () => {
