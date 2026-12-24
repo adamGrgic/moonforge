@@ -20,6 +20,24 @@ Rare things say much, and common things little. And surprises **add**: two coins
 
 A language model is scored by this number: how surprised it was by the word that came. This course needs Probability and statistics first.
 
+```diagram
+title: Finding one of 8 with three questions, each halving what is left
+q1{Above 4?}:::0 -- no --> q2{Above 2?}:::1
+q1 -- yes --> q3{Above 6?}:::1
+q2 -- no --> q4{Is it 2?}:::2
+q2 -- yes --> q5{Is it 4?}:::2
+q3 -- no --> q6{Is it 6?}:::2
+q3 -- yes --> q7{Is it 8?}:::2
+q4 -- no --> n1(1):::3
+q4 -- yes --> n2(2):::3
+q5 -- no --> n3(3):::3
+q5 -- yes --> n4(4):::3
+q6 -- no --> n5(5):::3
+q6 -- yes --> n6(6):::3
+q7 -- no --> n7(7):::3
+q7 -- yes --> n8(8):::3
+```
+
 > **Try it.** Write `surprise(p)`.
 
 ```python start surprise.py
@@ -113,6 +131,20 @@ Take the surprise of each thing it can send, times its chance, and add up. It is
 Entropy is largest when everything is as likely as everything else.
 
 Something with chance 0 never comes, and counts nothing.
+
+| Chance of heads | Entropy, in bits |
+|---:|---:|
+| 0 | -0.000 |
+| 0.1 | 0.469 |
+| 0.2 | 0.722 |
+| 0.3 | 0.881 |
+| 0.4 | 0.971 |
+| 0.5 | 1.000 |
+| 0.6 | 0.971 |
+| 0.7 | 0.881 |
+| 0.8 | 0.722 |
+| 0.9 | 0.469 |
+| 1 | -0.000 |
 
 > **Try it.** Write `entropy(chances)`, for a list of chances that add up to 1.
 
@@ -406,6 +438,19 @@ def code_for(lengths):
     return code
 ```
 
+## A code is a tree
+A code where no code is the start of another is a tree. Go left for 0 and right for 1, and each letter is a leaf: the reader walks down from the top, and the moment it reaches a leaf it has a letter. A short code is a leaf near the top, and there is room for only so many.
+
+```diagram
+title: The code of 1.75 bits a letter, as a tree: 0 goes one way, 1 the other, and each letter is a leaf
+top(start):::7 -- 0 --> a[a]:::0
+top -- 1 --> one(1):::7
+one -- 0 --> b[b]:::1
+one -- 1 --> two(11):::7
+two -- 0 --> c[c]:::2
+two -- 1 --> d[d]:::3
+```
+
 # On your own: the bits in a word
 ## Nothing to begin from
 This part ends without a program to begin from.
@@ -531,4 +576,69 @@ def best_code(text):
         joined.update({letter: '1' + bits for letter, bits in second.items()})
         groups = [(one + other, joined)] + groups[2:]
     return groups[0][1]
+```
+
+## Joining the two rarest, step by step
+Choose a text and step it. Each step joins the two groups that are rarest, until one is left, and the codes grow from the right as they join.
+
+```sim
+// Making the best code for a text, as Huffman did: each step joins the two rarest groups into one, as common as both.
+// Watch the groups merge until one is left; every join puts one more bit in front of the codes of all the letters in it.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [{ name: 'text', kind: 'choice', default: 'mississippi', options: ['mississippi', 'abacabad', 'the cat sat on the mat'], says: 'The text whose letters are coded' }],
+        measures: [{ name: 'groups' }, { name: 'bits' }],
+      },
+      init(params) {
+        const counted = {};
+        for (const letter of params.text) counted[letter] = (counted[letter] ?? 0) + 1;
+        const groups = Object.entries(counted).map(([letter, count]) => ({ count, codes: { [letter]: '' } }));
+        return { text: params.text, groups };
+      },
+      step(state) {
+        if (state.groups.length < 2) return state;
+        const sorted = [...state.groups].sort((a, b) => a.count - b.count);
+        const [one, other] = sorted;
+        const codes = {};
+        for (const [letter, bits] of Object.entries(one.codes)) codes[letter] = `0${bits}`;
+        for (const [letter, bits] of Object.entries(other.codes)) codes[letter] = `1${bits}`;
+        return { ...state, groups: [{ count: one.count + other.count, codes }, ...sorted.slice(2)] };
+      },
+      measures(state) {
+        let bits = 0;
+        for (const group of state.groups) for (const [letter, code] of Object.entries(group.codes)) bits += code.length * [...state.text].filter((one) => one === letter).length;
+        return { groups: state.groups.length, bits };
+      },
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const groups = [...state.groups].sort((a, b) => b.count - a.count);
+        const most = state.text.length;
+        const left = 16;
+        const room = view.height - 60;
+        const tall = Math.min(34, room / groups.length - 6);
+        c.font = '13px sans-serif';
+        groups.forEach((group, at) => {
+          const y = 16 + at * (tall + 6);
+          const wide = ((view.width - 2 * left) * group.count) / most;
+          c.fillStyle = view.look.inks[at % 8];
+          c.globalAlpha = 0.55;
+          c.fillRect(left, y, wide, tall);
+          c.globalAlpha = 1;
+          c.fillStyle = view.look.ink;
+          const said = Object.entries(group.codes).map(([letter, bits]) => `${letter === ' ' ? 'space' : letter} ${bits || '·'}`).join('   ');
+          c.fillText(`${group.count}:  ${said}`, left + 6, y + tall / 2 + 5);
+        });
+        let bits = 0;
+        for (const group of state.groups) for (const [letter, code] of Object.entries(group.codes)) bits += code.length * [...state.text].filter((one) => one === letter).length;
+        c.fillText(`${state.groups.length} groups${state.groups.length === 1 ? `: the text takes ${bits} bits` : ''}`, left, view.height - 14);
+      },
+      says: (state) => `${state.groups.length} groups left.`,
+    },
+  },
+  { title: 'Joining the two rarest', steps: 12, rate: 1, charts: ['groups'] },
+);
 ```
