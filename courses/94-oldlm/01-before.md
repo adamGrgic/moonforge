@@ -8,6 +8,18 @@ For decades before neural networks, language models counted. This part is what t
 
 The first part of this course counted letters. Now count **words**. Put `<s>` before each sentence and `</s>` after it, so that the model also learns how sentences begin and when they stop.
 
+```diagram
+across
+title: One sentence as its pairs, each with its count out of all that followed the first word
+b(<s>):::7 -- 18 of 22 --> the(the):::0
+the -- 7 of 27 --> old(old):::0
+old -- 3 of 7 --> man(man):::0
+man -- 3 of 8 --> sold(sold):::0
+sold -- 3 of 6 --> fish(fish):::0
+fish -- 2 of 5 --> e(</s>):::7
+```
+
+
 The example counts every pair of words in twenty-two sentences from a harbour. Then it gives two new sentences a chance, as the steps multiplied: each word's count after the one before, over all that followed that one.
 
 Run it. The first sentence was never seen whole, and still gets a fair chance. The second gets 0, for one pair: `young girl` is in no sentence, though both words are.
@@ -357,6 +369,18 @@ def best_k(sentences):
     return min(KS, key=lambda k: perplexity(sentences, k))
 ```
 
+## What k does
+The perplexity of the two sets of sentences for each `k`. On what it learnt from, less is always better. On what it never saw, there is a floor near 0.01, and either side of it the model is worse.
+
+| k | Held back | Learnt from |
+|---:|---:|---:|
+| 1 | 7.268 | 6.680 |
+| 0.3 | 4.644 | 4.122 |
+| 0.1 | 3.582 | 3.092 |
+| 0.03 | 3.183 | 2.661 |
+| 0.01 | 3.125 | 2.526 |
+| 0.001 | 3.300 | 2.463 |
+
 # Mix the long and the short
 ## Two words back
 A model that looks two words back knows more. The old men of the harbour sell, and the young men mend. After `man` alone, it could be either.
@@ -422,6 +446,15 @@ for a, b in (('old', 'man'), ('young', 'man'), ('young', 'girl')):
 
 ## Mix all three
 Give each count a **weight**, the three adding up to 1, and add them: `w3 · three + w2 · two + w1 · one`. This is **interpolation**. Where the long count is sure, it speaks loudest. Where it knows nothing, the others still speak.
+
+```diagram
+across
+title: Interpolation: three counts, each times its weight, added into one chance
+three[After the last two words]:::0 -- w3 --> mix{The chance of the next word}:::3
+two[After the last word]:::1 -- w2 --> mix
+one[The word by itself, one added]:::2 -- w1 --> mix
+```
+
 
 The weights are the model's only settings. They are not counted: they are chosen, as `k` was, on sentences the model never learnt from.
 
@@ -801,11 +834,33 @@ def search(sentences):
     return min(GRID, key=lambda weights: perplexity(sentences, weights))
 ```
 
+## Some weights side by side
+Held-back perplexity, with the mix mended, for a few of the grid's weights. The word alone is poor, the long count with no short one is worse than the short one alone, and the best lies between.
+
+| Weights (three, two, one) | Held back | Learnt from |
+|---|---:|---:|
+| 0, 0, 1 | 16.906 | 16.383 |
+| 0.9, 0, 0.1 | 3.741 | 2.120 |
+| 0, 0.9, 0.1 | 3.197 | 2.674 |
+| even thirds | 3.610 | 2.947 |
+| 0.4, 0.5, 0.1 | 2.986 | 2.342 |
+| 0.5, 0.4, 0.1 | 2.979 | 2.287 |
+
+On what it learnt from, the long count wants nearly all the weight. That is the same trap as `k`.
+
 # A bag of words
 ## Forget the order
 A model that counts pairs cares where each word stands. A simpler idea needs no order at all: a text is the **bag** of its words, each with how often it came.
 
-Give every word a place in a list, the **vocabulary**. Then a text is a row of numbers: at each place, how often that word is in it. Any two texts are rows of the same length, and rows can be compared, added and learnt from.
+Give every word a place in a list, the **vocabulary**. Then a text is a row of numbers: at each place, how often that word is in it.
+
+```diagram
+across
+title: From a review to its bag
+text[Good fish. Good price.]:::7 -- small letters, no stops --> words(good fish good price):::0
+words -- count each word of the vocabulary --> bag[a 0, fish 1, good 2, price 1, ...]:::2
+```
+ Any two texts are rows of the same length, and rows can be compared, added and learnt from.
 
 The example makes the bags of three reviews of fish stalls at the harbour, each over the words of all three. Run it: the grid has a row for each review and a column for each word.
 
@@ -1141,6 +1196,17 @@ def zero_share(bags):
 Machine learning sorted spam with **naive Bayes**: the chance of each kind, times the chance of each word in that kind, one added to every count, all of it as logarithms. Here the same sorter is given whole, on bags of the reviews of the stalls.
 
 Read it before you run it. `train` counts the words of each kind. `judge` adds up a review's log chances under each kind, and takes the larger. `share_right` says how many of the ten held-back reviews it sorts right.
+
+```diagram
+across
+title: How naive Bayes judges one review
+review[A review]:::7 --> found(Its words):::0
+found -- add the log chance of each, as good --> good[Score as good]:::3
+found -- add the log chance of each, as bad --> bad[Score as bad]:::4
+good --> pick{The larger}:::2
+bad --> pick
+```
+
 
 Run it. It gets 8 of 10. Look at the two it gets wrong: the words that would sort them are there, and the bag does not see how they are used.
 
@@ -1677,6 +1743,15 @@ def telling(model, n):
 FRESH = True
 ```
 
+## Three changes, counted
+Each change was to what the sorter reads, not to how it judges.
+
+| The sorter | Held-back reviews right |
+|---|---:|
+| words counted | 8 |
+| each word once in a review | 9 |
+| once, with `not` marked | 10 |
+
 # A grammar for a small language
 ## Rules that make sentences
 Counts know which words come together. They do not know that `the man with the glass` is one thing, which can stand wherever `the man` can. A **grammar** does.
@@ -1823,6 +1898,84 @@ def recognise(sentence):
 ## The chart, by hand
 Fill the chart of `the girl saw a boat` on paper, before the program does. There are five words, so fifteen pieces. Begin with the five of one word, then the four of two, and so on up to the whole.
 
+Here is the same filling, done for another sentence, a piece at a time. Play it, then do yours by hand.
+
+```sim
+// A chart filled for a sentence, one piece at a time, the shortest first. Each box is a piece of the sentence, from its left word along
+// its row; what it can be is written in it, and an empty box can be nothing. Watch the boxes of two words fill from those of one, and
+// the sentence come out at the top, as S, or not at all.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          {
+            name: 'sentence',
+            kind: 'choice',
+            default: 'the man sold the net in the harbour',
+            options: ['the man sold the net in the harbour', 'a girl near the boat mended a net', 'the man sold the net the'],
+            says: 'The words to parse',
+          },
+        ],
+        measures: [{ name: 'filled' }, { name: 'something' }],
+      },
+      init(params) {
+        const words = params.sentence.split(' ');
+        const kinds = { the: 'Det', a: 'Det', girl: 'N', man: 'N', boat: 'N', net: 'N', harbour: 'N', glass: 'N', saw: 'V', mended: 'V', sold: 'V', with: 'P', in: 'P', near: 'P' };
+        const order = [];
+        for (let length = 2; length <= words.length; length += 1) for (let i = 0; i + length <= words.length; i += 1) order.push([i, i + length]);
+        const table = Object.fromEntries(words.map((word, i) => [`${i},${i + 1}`, [kinds[word]]]));
+        return { words, order, table, done: 0, last: null };
+      },
+      step(state) {
+        if (state.done >= state.order.length) return state.last === null ? state : { ...state, last: null };
+        const rules = [['S', 'NP', 'VP'], ['NP', 'Det', 'N'], ['NP', 'NP', 'PP'], ['VP', 'V', 'NP'], ['VP', 'VP', 'PP'], ['PP', 'P', 'NP']];
+        const [i, j] = state.order[state.done];
+        const made = new Set();
+        for (let cut = i + 1; cut < j; cut += 1)
+          for (const [symbol, left, right] of rules) if (state.table[`${i},${cut}`].includes(left) && state.table[`${cut},${j}`].includes(right)) made.add(symbol);
+        return { ...state, table: { ...state.table, [`${i},${j}`]: [...made] }, done: state.done + 1, last: [i, j] };
+      },
+      measures: (state) => ({ filled: state.done, something: Object.entries(state.table).filter(([key, made]) => made.length && key.split(',')[1] - key.split(',')[0] > 1).length }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const n = state.words.length;
+        const wide = (view.width - 24) / n;
+        const tall = Math.min(34, (view.height - 60) / n);
+        const floor = view.height - 30;
+        c.font = '12px sans-serif';
+        for (let length = 1; length <= n; length += 1)
+          for (let i = 0; i + length <= n; i += 1) {
+            const made = state.table[`${i},${i + length}`];
+            const x = 12 + i * wide + ((length - 1) * wide) / 2;
+            const y = floor - length * tall;
+            const lit = state.last && state.last[0] === i && state.last[1] === i + length;
+            c.strokeStyle = lit ? view.look.accent : view.look.line;
+            c.lineWidth = lit ? 2 : 1;
+            c.strokeRect(x + 2, y + 2, wide - 4, tall - 4);
+            if (made && made.length) {
+              c.fillStyle = made.includes('S') ? view.look.tints.green : view.look.ink;
+              c.fillText(made.join(' '), x + 6, y + tall / 2 + 4);
+            }
+          }
+        c.fillStyle = view.look.dim;
+        state.words.forEach((word, i) => c.fillText(word, 12 + i * wide + 4, floor + 16));
+        const whole = state.table[`0,${n}`];
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        const said = whole === undefined ? `${state.done} of ${state.order.length} pieces filled.` : whole.includes('S') ? 'The whole can be S: a sentence.' : 'The whole cannot be S: no sentence.';
+        c.fillText(said, 12, 16);
+      },
+      says: (state) => `${state.done} of ${state.order.length} pieces of the chart filled.`,
+    },
+  },
+  { title: 'Filling the chart', steps: 30, rate: 2, charts: ['something'] },
+);
+```
+
+
 Most pieces can be nothing: `girl saw` is no symbol, as no rule makes anything from `N` and then `V`.
 
 > **Then.** Write in `BY_HAND` every piece of two words or more that can be something: its `(i, j)`, and the set of what it can be. Then run it, and see whether the program agrees.
@@ -1885,6 +2038,25 @@ BY_HAND = {(0, 2): {'NP'}, (3, 5): {'NP'}, (2, 5): {'VP'}, (0, 5): {'S'}}
 
 ## One sentence, many trees
 `the girl saw the man with the glass`. Who had the glass? Either the girl saw with it, or the man was holding it. The grammar allows both: the `PP` hangs on the verb phrase or on the noun phrase. That is two **trees** for one sentence.
+
+```diagram
+title: One tree: the girl saw the man, and saw with the glass
+s1(S):::0 --> np1(NP: the girl):::1
+s1 --> vp1(VP):::2
+vp1 --> vp2(VP: saw the man):::2
+vp1 --> pp1(PP: with the glass):::3
+```
+
+```diagram
+title: The other tree: the man with the glass is who she saw
+s2(S):::0 --> np2(NP: the girl):::1
+s2 --> vp3(VP):::2
+vp3 --> v3(V: saw):::2
+vp3 --> np3(NP):::1
+np3 --> np4(NP: the man):::1
+np3 --> pp2(PP: with the glass):::3
+```
+
 
 Each more `PP` can hang on more places. With one, there are two trees. Add `in the boat`, and there are five. Add `near the harbour` too: how many? Write it in `GUESS` before you run it.
 
@@ -1982,6 +2154,16 @@ A lighthouse had two keepers, who took turns. Each wrote a line in the log at ev
 Their ways differ all the same. The first writes the thing, then how it is: `sea calm`. The second writes how it is, then the thing: `calm sea`. One watches the gulls, and the other counts ships.
 
 Ten lines of each are known to be theirs, in `LOG_A` and `LOG_B`. Ten more are in `HELD`, with the keeper who wrote each. You will sort them two ways, once by pairs of words and once by bags, and find the lines where the bags cannot tell.
+
+```diagram
+across
+title: Two ways to say who wrote a line
+line[A line of the log]:::7 -- its pairs --> pairs(Each keeper's model of pairs):::0
+pairs -- less surprised --> one{A or B}:::3
+line -- its bag --> bags(Naive Bayes on bags):::1
+bags -- the larger score --> other{A or B}:::3
+```
+
 
 Nothing else is given. Everything in it is yours.
 <!-- cell -->
