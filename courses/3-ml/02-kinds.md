@@ -10,6 +10,83 @@ The simplest way learns nothing at all. Keep all the examples. For a new one, lo
 - Run it. The dots are two kinds of flowers, by the length and width of a petal.
 - With k = 1, one odd flower decides alone. A larger k asks more of them.
 
+Play it below: the square is a new point, and its neighbours are asked one at a time, the nearest first.
+
+```sim
+// The nearest neighbours of a new point, taken one at a time: watch the circle grow to hold the next nearest, and the vote change as it does.
+// Mix the two kinds more, and the answer for the same point swings more with each neighbour asked.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'k', kind: 'number', default: 9, range: [1, 25, 1], says: 'How many neighbours vote' },
+          { name: 'mixed', kind: 'number', default: 0.8, range: [0.2, 1.6, 0.1], says: 'How far each kind strays from its middle' },
+        ],
+        measures: [{ name: 'asked' }, { name: 'for the first kind' }],
+      },
+      init(params, seed) {
+        let random = seed;
+        const next = () => {
+          const [one, after] = drawn(random);
+          random = after;
+          return one;
+        };
+        const gauss = () => Math.sqrt(-2 * Math.log(1 - next())) * Math.cos(2 * Math.PI * next());
+        const points = [];
+        for (let n = 0; n < 40; n += 1) {
+          const kind = n % 2;
+          const middle = kind ? [1, 0] : [-1, 0];
+          points.push({ x: middle[0] + params.mixed * gauss(), y: middle[1] + params.mixed * gauss(), kind });
+        }
+        const at = { x: 0.3 * gauss(), y: 0.3 * gauss() };
+        points.sort((a, b) => Math.hypot(a.x - at.x, a.y - at.y) - Math.hypot(b.x - at.x, b.y - at.y));
+        return { points, at, k: params.k, asked: 0 };
+      },
+      step: (state) => (state.asked < state.k ? { ...state, asked: state.asked + 1 } : state),
+      measures(state) {
+        const near = state.points.slice(0, state.asked);
+        return { asked: state.asked, 'for the first kind': near.length ? near.filter((one) => one.kind === 0).length / near.length : 0.5 };
+      },
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const scale = Math.min(view.width, view.height - 30) / 7;
+        const sx = (v) => view.width / 2 + v * scale;
+        const sy = (v) => (view.height - 30) / 2 - v * scale;
+        const near = state.points.slice(0, state.asked);
+        if (state.asked) {
+          const last = near[near.length - 1];
+          c.strokeStyle = view.look.line;
+          c.beginPath();
+          c.arc(sx(state.at.x), sy(state.at.y), Math.hypot(last.x - state.at.x, last.y - state.at.y) * scale, 0, Math.PI * 2);
+          c.stroke();
+        }
+        state.points.forEach((one, at) => {
+          c.fillStyle = one.kind ? view.look.inks[1] : view.look.inks[0];
+          c.globalAlpha = at < state.asked ? 1 : 0.3;
+          c.beginPath();
+          c.arc(sx(one.x), sy(one.y), 5, 0, Math.PI * 2);
+          c.fill();
+        });
+        c.globalAlpha = 1;
+        c.strokeStyle = view.look.ink;
+        c.lineWidth = 2;
+        c.strokeRect(sx(state.at.x) - 6, sy(state.at.y) - 6, 12, 12);
+        const first = near.filter((one) => one.kind === 0).length;
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        const said = state.asked ? `${state.asked} asked: ${first} of the first kind, ${state.asked - first} of the second. It says ${first * 2 === state.asked ? 'a tie' : first * 2 > state.asked ? 'the first' : 'the second'}.` : 'The square is the new point. Nobody asked yet.';
+        c.fillText(said, 12, view.height - 10);
+      },
+      says: (state) => `${state.asked} of ${state.k} neighbours asked.`,
+    },
+  },
+  { title: 'Asking the neighbours', steps: 25, rate: 2, charts: ['for the first kind'] },
+);
+```
+
 **In practice.** Finding the nearest is how many search and suggestion systems work: each item becomes a row of numbers, and the closest rows are offered. Chat assistants that look things up often find passages the same way, and put them in the prompt.
 
 > **Try it.** Write `kind(flower, k)`. Sort the examples by their distance, and take the most common kind among the first k.
@@ -145,6 +222,18 @@ A line gives any number. For yes or no we want a **chance**, from 0 to 1. So ben
 - At z = 0 it says 0.5: no idea.
 - A large z comes near 1, one far below 0 near 0. It never gets there.
 
+| z | sigmoid(z) |
+|---:|---:|
+| -6 | 0.002 |
+| -4 | 0.018 |
+| -2 | 0.119 |
+| -1 | 0.269 |
+| 0 | 0.500 |
+| 1 | 0.731 |
+| 2 | 0.881 |
+| 4 | 0.982 |
+| 6 | 0.998 |
+
 The model `sigmoid(w·x + b)` is called logistic regression. In spite of its name, it sorts things into kinds. Where `w·x + b` is 0 is the **border** between them.
 
 **In practice.** Logistic regression is still a common choice for yes or no questions, such as whether a loan will be repaid. Its weights can be read.
@@ -195,6 +284,8 @@ def passes(hours):
 
 ## Two things to go by
 With two inputs the border is no longer a point but a **line**. Here a student's chance of passing goes by the hours they studied and the hours they slept: `sigmoid(1.5 · study + 1 · sleep - 12)`.
+
+![Two inputs, and the border where the score is 0: on one side every chance is above a half, and the weights point across the line towards it](figures/ml2-border.svg)
 
 Read the weights before you run anything. They say how much each hour counts, and so how many hours of one are worth an hour of the other.
 
@@ -360,6 +451,19 @@ The squares of part one would also say how wrong a chance is. They are not used 
 
 Take a model that is sure and wrong: its score `z` is -6, so its chance is 0.0025, and the truth is 1. How hard does each loss pull `z` up? The slope of cross-entropy, by `z`, is `chance - truth`. The slope of the square is `2 · (chance - truth) · chance · (1 - chance)`.
 
+First the losses themselves, for the chance given to what happened. See it as a chart: the square never costs more than 1, however sure and wrong.
+
+| Chance given to what happened | Cross-entropy | Square |
+|---:|---:|---:|
+| 0.01 | 4.61 | 0.98 |
+| 0.05 | 3.00 | 0.90 |
+| 0.1 | 2.30 | 0.81 |
+| 0.25 | 1.39 | 0.56 |
+| 0.5 | 0.69 | 0.25 |
+| 0.75 | 0.29 | 0.06 |
+| 0.9 | 0.11 | 0.01 |
+| 0.99 | 0.01 | 0.00 |
+
 > **Then.** Write both slopes as functions of `z` and the truth. Then set `PULLS` to how many times harder cross-entropy pulls at `z = -6`, to the nearest whole number.
 
 ```python start pull.py
@@ -474,6 +578,8 @@ Ask two questions instead:
 - **Precision**: of those it called ill, how many were?
 - **Recall**: of those who were ill, how many did it find?
 
+![What the test said against what was so: precision reads along the row it called ill, recall down the column of those who were ill](figures/ml2-confusion.svg)
+
 One is easily had at the cost of the other. Call everyone ill, and recall is perfect. **F1** is high only where both are: `2·p·r / (p + r)`.
 
 **In practice.** A spam filter cares most about precision, since a good mail lost is worse than spam let through. Screening for an illness cares most about recall, since a missed case is worse than a second test.
@@ -509,6 +615,80 @@ def measure(said, true):
 
 ## Where to draw the line, and what it costs
 Most models give a score, not a yes or no. Somebody chooses the **cut**: at or above it, the model says ill. Run it: precision and recall move as the cut moves, one up as the other comes down.
+
+Or play the cut sliding down over people's scores below, and watch the two lines cross.
+
+```sim
+// A cut slides down over the scores of the ill and the healthy: watch recall climb as more are called ill, while precision falls once the healthy are called too.
+// The more the two kinds' scores overlap, the sooner precision gives way.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'overlap', kind: 'number', default: 0.15, range: [0.03, 0.35, 0.01], says: 'How widely the scores stray' },
+          { name: 'people', kind: 'number', default: 80, range: [20, 200, 10], says: 'How many people are scored' },
+        ],
+        measures: [{ name: 'precision' }, { name: 'recall' }],
+      },
+      init(params, seed) {
+        let random = seed;
+        const next = () => {
+          const [one, after] = drawn(random);
+          random = after;
+          return one;
+        };
+        const gauss = () => Math.sqrt(-2 * Math.log(1 - next())) * Math.cos(2 * Math.PI * next());
+        const people = [];
+        for (let n = 0; n < params.people; n += 1) {
+          const ill = next() < 0.3;
+          people.push({ ill, score: Math.min(1, Math.max(0, (ill ? 0.65 : 0.35) + params.overlap * gauss())) });
+        }
+        return { people, cut: 1.02 };
+      },
+      step: (state) => ({ ...state, cut: Math.max(-0.02, state.cut - 0.02) }),
+      measures(state) {
+        const called = state.people.filter((one) => one.score >= state.cut);
+        const found = called.filter((one) => one.ill).length;
+        const ill = state.people.filter((one) => one.ill).length;
+        return { precision: called.length ? found / called.length : 0, recall: ill ? found / ill : 0 };
+      },
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const x = (v) => 20 + v * (view.width - 40);
+        const rows = { true: view.height * 0.3, false: view.height * 0.62 };
+        c.fillStyle = view.look.dim;
+        c.font = '12px sans-serif';
+        c.fillText('ill', 20, rows.true - 18);
+        c.fillText('healthy', 20, rows.false - 18);
+        state.people.forEach((one, at) => {
+          const called = one.score >= state.cut;
+          c.fillStyle = one.ill ? view.look.inks[1] : view.look.inks[0];
+          c.globalAlpha = called ? 1 : 0.35;
+          c.fillRect(x(one.score) - 3, rows[one.ill] + ((at * 7) % 21) - 10, 6, 6);
+        });
+        c.globalAlpha = 1;
+        c.strokeStyle = view.look.accent;
+        c.lineWidth = 2;
+        c.beginPath();
+        c.moveTo(x(state.cut), 20);
+        c.lineTo(x(state.cut), view.height - 40);
+        c.stroke();
+        const called = state.people.filter((one) => one.score >= state.cut);
+        const found = called.filter((one) => one.ill).length;
+        const ill = state.people.filter((one) => one.ill).length;
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        c.fillText(`cut ${Math.max(0, state.cut).toFixed(2)}: ${called.length} called ill, ${found} of the ${ill} ill found`, 20, view.height - 14);
+      },
+      says: (state) => `The cut stands at ${Math.max(0, state.cut).toFixed(2)}.`,
+    },
+  },
+  { title: 'Sliding the cut', steps: 52, rate: 6, charts: ['precision', 'recall'] },
+);
+```
 
 So where should it go? F1 counts a miss and a false alarm as equally bad, and they seldom are. A missed illness may cost ten times what a second test does. Put a price on each, and choose the cut whose mistakes cost least.
 
@@ -558,6 +738,16 @@ def cheapest(scores, true, miss, alarm):
 # Spam by counting
 ## Bayes, word by word
 How likely is a mail with the word "win" spam? **Bayes**: how common is spam, times how common "win" is in spam. Do the same for good mail, and see which is larger.
+
+```diagram
+title: Naive Bayes judging one mail: each kind gets a score from its own counts, and the larger wins
+mail[A mail]:::0 --> words(Its words)
+words --> spam[Spam: the log of how common spam is, plus the log of each word's chance in spam]:::1
+words --> good[Good: the same, from good mail's counts]:::2
+spam --> which{Which is larger?}
+good --> which
+which --> said(Spam, or good):::3
+```
 
 With many words, multiply all their chances. That pretends that words do not go together, which is wrong, and so it is called **naive**. It works well all the same.
 

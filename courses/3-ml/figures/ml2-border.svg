@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 300" width="360" height="300" font-family="sans-serif" font-size="12" fill="none" stroke="currentColor">
+<title>With two inputs the border is a line: on one side the chance is above a half, and the weights point across it</title>
+<path d="M60 270 L340 270 L340 40 Z" fill="currentColor" fill-opacity="0.08" stroke="none"/>
+<g stroke-opacity="0.35"><line x1="30" y1="270" x2="340" y2="270"/><line x1="30" y1="270" x2="30" y2="20"/></g>
+<text x="340" y="288" text-anchor="end" fill="currentColor" stroke="none">first input</text>
+<text x="36" y="20" fill="currentColor" stroke="none">second input</text>
+<line x1="60" y1="270" x2="340" y2="40" stroke-width="2"/>
+<text x="250" y="200" fill="currentColor" stroke="none">above a half</text>
+<text x="70" y="120" fill="currentColor" stroke="none">below a half</text>
+<text x="180" y="142" fill="currentColor" stroke="none" font-size="11" transform="rotate(-39 180 142)">w · x + b = 0: an even chance</text>
+<line x1="200" y1="155" x2="240" y2="204" stroke-width="1.5"/>
+<path d="M240 204 L230 200 L238 192 Z" fill="currentColor" stroke="none"/>
+<text x="246" y="226" fill="currentColor" stroke="none" font-size="11">the weights point this way</text>
+<g fill="currentColor"><circle cx="230" cy="250" r="4"/><circle cx="290" cy="220" r="4"/><circle cx="300" cy="140" r="4"/><circle cx="270" cy="250" r="4"/></g>
+<g stroke-width="1.5"><circle cx="80" cy="170" r="4"/><circle cx="120" cy="100" r="4"/><circle cx="60" cy="230" r="4"/><circle cx="150" cy="70" r="4"/></g>
+</svg>
