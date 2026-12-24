@@ -443,7 +443,7 @@ const app: Template = {
         anchor.classList.add('mf-landed');
         read(at);
         const piece = (pageNow()?.querySelectorAll<HTMLElement>('.nb-piece') ?? [])[section.piece];
-        if (section.at === null && piece?.dataset.mfLang) focus.choose(section.piece);
+        if (piece?.dataset.mfLang) focus.choose(section.piece);
       });
     };
     for (const id of ['contents', 'context'] as const) {
