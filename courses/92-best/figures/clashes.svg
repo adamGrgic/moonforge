@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 340" width="440" height="340" font-family="sans-serif" font-size="12" fill="none">
+<title>The twelve exams, a line between each two that clash; history and music clash with seven others each</title>
+<line x1="220.0" y1="45.0" x2="220.0" y2="295.0" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.2"/>
+<line x1="220.0" y1="45.0" x2="157.5" y2="278.3" stroke="#e08a3c" stroke-opacity="0.8" stroke-width="1.6"/>
+<line x1="220.0" y1="45.0" x2="111.7" y2="232.5" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.2"/>
+<line x1="282.5" y1="61.7" x2="157.5" y2="278.3" stroke="#e08a3c" stroke-opacity="0.8" stroke-width="1.6"/>
+<line x1="282.5" y1="61.7" x2="95.0" y2="170.0" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.2"/>
+<line x1="282.5" y1="61.7" x2="157.5" y2="61.7" stroke="#e08a3c" stroke-opacity="0.8" stroke-width="1.6"/>
+<line x1="328.3" y1="107.5" x2="345.0" y2="170.0" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.2"/>
+<line x1="328.3" y1="107.5" x2="157.5" y2="278.3" stroke="#e08a3c" stroke-opacity="0.8" stroke-width="1.6"/>
+<line x1="328.3" y1="107.5" x2="157.5" y2="61.7" stroke="#e08a3c" stroke-opacity="0.8" stroke-width="1.6"/>
+<line x1="345.0" y1="170.0" x2="157.5" y2="61.7" stroke="#e08a3c" stroke-opacity="0.8" stroke-width="1.6"/>
+<line x1="328.3" y1="232.5" x2="95.0" y2="170.0" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.2"/>
+<line x1="328.3" y1="232.5" x2="111.7" y2="107.5" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.2"/>
+<line x1="282.5" y1="278.3" x2="157.5" y2="278.3" stroke="#e08a3c" stroke-opacity="0.8" stroke-width="1.6"/>
+<line x1="282.5" y1="278.3" x2="95.0" y2="170.0" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.2"/>
+<line x1="282.5" y1="278.3" x2="157.5" y2="61.7" stroke="#e08a3c" stroke-opacity="0.8" stroke-width="1.6"/>
+<line x1="220.0" y1="295.0" x2="157.5" y2="278.3" stroke="#e08a3c" stroke-opacity="0.8" stroke-width="1.6"/>
+<line x1="220.0" y1="295.0" x2="157.5" y2="61.7" stroke="#e08a3c" stroke-opacity="0.8" stroke-width="1.6"/>
+<line x1="157.5" y1="278.3" x2="111.7" y2="107.5" stroke="#e08a3c" stroke-opacity="0.8" stroke-width="1.6"/>
+<line x1="157.5" y1="278.3" x2="157.5" y2="61.7" stroke="#e08a3c" stroke-opacity="0.8" stroke-width="1.6"/>
+<line x1="111.7" y1="232.5" x2="95.0" y2="170.0" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.2"/>
+<line x1="111.7" y1="232.5" x2="157.5" y2="61.7" stroke="#e08a3c" stroke-opacity="0.8" stroke-width="1.6"/>
+<line x1="95.0" y1="170.0" x2="111.7" y2="107.5" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.2"/>
+<circle cx="220.0" cy="45.0" r="6" fill="currentColor"/>
+<text x="220.0" y="31.0" text-anchor="middle" fill="currentColor">art (3)</text>
+<circle cx="282.5" cy="61.7" r="6" fill="currentColor"/>
+<text x="292.5" y="50.2" text-anchor="start" fill="currentColor">biology (3)</text>
+<circle cx="328.3" cy="107.5" r="6" fill="currentColor"/>
+<text x="345.6" y="102.5" text-anchor="start" fill="currentColor">chemistry (3)</text>
+<circle cx="345.0" cy="170.0" r="6" fill="currentColor"/>
+<text x="365.0" y="174.0" text-anchor="start" fill="currentColor">drama (2)</text>
+<circle cx="328.3" cy="232.5" r="6" fill="currentColor"/>
+<text x="345.6" y="245.5" text-anchor="start" fill="currentColor">economics (2)</text>
+<circle cx="282.5" cy="278.3" r="6" fill="currentColor"/>
+<text x="292.5" y="297.8" text-anchor="start" fill="currentColor">french (3)</text>
+<circle cx="220.0" cy="295.0" r="6" fill="currentColor"/>
+<text x="220.0" y="317.0" text-anchor="middle" fill="currentColor">german (3)</text>
+<circle cx="157.5" cy="278.3" r="9" fill="#e08a3c"/>
+<text x="147.5" y="297.8" text-anchor="end" fill="currentColor">history (7)</text>
+<circle cx="111.7" cy="232.5" r="6" fill="currentColor"/>
+<text x="94.4" y="245.5" text-anchor="end" fill="currentColor">italian (3)</text>
+<circle cx="95.0" cy="170.0" r="6" fill="currentColor"/>
+<text x="75.0" y="174.0" text-anchor="end" fill="currentColor">japanese (5)</text>
+<circle cx="111.7" cy="107.5" r="6" fill="currentColor"/>
+<text x="94.4" y="102.5" text-anchor="end" fill="currentColor">latin (3)</text>
+<circle cx="157.5" cy="61.7" r="9" fill="#e08a3c"/>
+<text x="147.5" y="50.2" text-anchor="end" fill="currentColor">music (7)</text>
+</svg>

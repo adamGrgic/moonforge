@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="400" height="300" font-family="sans-serif" font-size="13" fill="none" stroke="none" color="#8b96b9">
+<title>How far a house is from a road: its score, divided by the length of w</title>
+<line x1="60" y1="270" x2="340" y2="30" stroke="currentColor" stroke-width="2"/>
+<text x="250" y="135" fill="currentColor">w · x + b = 0</text>
+<line x1="290" y1="230" x2="212.4" y2="139.4" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 3"/>
+<circle cx="290.0" cy="230.0" r="6" fill="currentColor"/>
+<text x="260" y="256" fill="currentColor">a house x</text>
+<text x="261.2" y="186.7" fill="currentColor">y · (w · x + b) / |w|</text>
+<line x1="120" y1="218.6" x2="159.0" y2="264.2" stroke="currentColor" stroke-width="1.5"/>
+<polygon points="159.0,264.2 157.0,254.1 149.4,260.6" fill="currentColor"/>
+<text x="165.0" y="268.2" fill="currentColor">w</text>
+<text x="30" y="30" fill="currentColor">w points square away from the road.</text>
+<text x="30" y="48" fill="currentColor">Dividing by its length makes the score a distance.</text>
+</svg>

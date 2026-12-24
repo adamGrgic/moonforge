@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 320" width="420" height="320" font-family="sans-serif" font-size="12" fill="none">
+<title>Each corner with what it earns: the best, 12 bowls and 12 vases for 96, is where clay and kiln both bind</title>
+<polygon points="50.0,280.0 300.0,280.0 200.0,170.0 170.0,148.0 50.0,115.0" fill="currentColor" fill-opacity="0.12" stroke="none"/>
+<line x1="50" y1="280" x2="380" y2="280" stroke="currentColor" stroke-opacity="0.6"/>
+<line x1="50" y1="280" x2="50" y2="30" stroke="currentColor" stroke-opacity="0.6"/>
+<text x="50" y="296" text-anchor="middle" fill="currentColor" fill-opacity="0.7">0</text>
+<text x="150" y="296" text-anchor="middle" fill="currentColor" fill-opacity="0.7">10</text>
+<text x="250" y="296" text-anchor="middle" fill="currentColor" fill-opacity="0.7">20</text>
+<text x="350" y="296" text-anchor="middle" fill="currentColor" fill-opacity="0.7">30</text>
+<text x="42" y="174" text-anchor="end" fill="currentColor" fill-opacity="0.7">10</text>
+<text x="42" y="64" text-anchor="end" fill="currentColor" fill-opacity="0.7">20</text>
+<text x="380" y="312" text-anchor="end" fill="currentColor">bowls</text>
+<text x="50" y="20" text-anchor="middle" fill="currentColor">vases</text>
+<line x1="350" y1="280" x2="50" y2="60" stroke="#46a8c8" stroke-width="3"/>
+<text x="322" y="250" text-anchor="start" fill="#46a8c8">clay ≤ 60 kg</text>
+<line x1="370" y1="203" x2="50" y2="115" stroke="#e08a3c" stroke-width="3"/>
+<text x="372" y="194" text-anchor="end" fill="#e08a3c">kiln ≤ 60 hours</text>
+<line x1="300" y1="280" x2="80" y2="38" stroke="#9b7fd6" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="92" y="40" text-anchor="start" fill="#9b7fd6">glaze ≤ 25 jars</text>
+<line x1="110" y1="108.4" x2="250" y2="200.8" stroke="currentColor" stroke-opacity="0.6" stroke-dasharray="2 4"/>
+<text x="256" y="204" fill="currentColor" fill-opacity="0.75">all that earns 96</text>
+<circle cx="50" cy="280" r="4" fill="currentColor"/>
+<text x="58" y="272" text-anchor="start" fill="currentColor">0</text>
+<circle cx="300" cy="280" r="4" fill="currentColor"/>
+<text x="306" y="272" text-anchor="start" fill="currentColor">75</text>
+<circle cx="200" cy="170" r="4" fill="currentColor"/>
+<text x="194" y="186" text-anchor="end" fill="currentColor">95</text>
+<circle cx="170" cy="148" r="8" stroke="currentColor" stroke-width="2"/>
+<circle cx="170" cy="148" r="4" fill="currentColor"/>
+<text x="180" y="138" text-anchor="start" fill="currentColor">96, the best</text>
+<circle cx="50" cy="115" r="4" fill="currentColor"/>
+<text x="58" y="131" text-anchor="start" fill="currentColor">75</text>
+</svg>

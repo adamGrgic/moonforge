@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400" font-family="sans-serif" font-size="13" fill="none" stroke="none" color="#8b96b9">
+<title>The lawn seen from above: the flat cut on the third number, x squared plus y squared below 1, is a circle</title>
+<line x1="20" y1="190" x2="380" y2="190" stroke="currentColor" stroke-opacity="0.3"/>
+<line x1="200" y1="20" x2="200" y2="360" stroke="currentColor" stroke-opacity="0.3"/>
+<circle cx="200" cy="190" r="95" fill="currentColor" fill-opacity="0.1" stroke="currentColor" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="274" y="118" fill="currentColor">x² + y² = 1</text>
+<circle cx="200.0" cy="190.0" r="6" fill="currentColor"/>
+<circle cx="247.5" cy="161.5" r="6" fill="currentColor"/>
+<circle cx="162.0" cy="142.5" r="6" fill="currentColor"/>
+<circle cx="219.0" cy="247.0" r="6" fill="currentColor"/>
+<circle cx="143.0" cy="218.5" r="6" fill="currentColor"/>
+<circle cx="257.0" cy="209.0" r="6" fill="currentColor"/>
+<circle cx="181.0" cy="209.0" r="6" fill="currentColor"/>
+<circle cx="209.5" cy="123.5" r="6" fill="currentColor"/>
+<circle cx="342.5" cy="190.0" r="5.5" stroke="currentColor" stroke-width="2"/>
+<circle cx="67.0" cy="161.5" r="5.5" stroke="currentColor" stroke-width="2"/>
+<circle cx="200.0" cy="47.5" r="5.5" stroke="currentColor" stroke-width="2"/>
+<circle cx="219.0" cy="342.0" r="5.5" stroke="currentColor" stroke-width="2"/>
+<circle cx="304.5" cy="85.5" r="5.5" stroke="currentColor" stroke-width="2"/>
+<circle cx="105.0" cy="304.0" r="5.5" stroke="currentColor" stroke-width="2"/>
+<circle cx="323.5" cy="275.5" r="5.5" stroke="currentColor" stroke-width="2"/>
+<circle cx="86.0" cy="95.0" r="5.5" stroke="currentColor" stroke-width="2"/>
+<circle cx="352.0" cy="133.0" r="5.5" stroke="currentColor" stroke-width="2"/>
+<circle cx="48.0" cy="228.0" r="5.5" stroke="currentColor" stroke-width="2"/>
+<circle cx="257.0" cy="57.0" r="5.5" stroke="currentColor" stroke-width="2"/>
+<circle cx="152.5" cy="332.5" r="5.5" stroke="currentColor" stroke-width="2"/>
+<text x="20" y="385" fill="currentColor">● wet   ○ dry: no straight line splits them, the circle does</text>
+</svg>

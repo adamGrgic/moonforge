@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 380" width="400" height="380" font-family="sans-serif" font-size="13" fill="none" stroke="none" color="#8b96b9">
+<title>The widest road: its middle, its two edges, and the three houses on the edges that hold it</title>
+<clipPath id="box"><rect x="10" y="20" width="380" height="310"/></clipPath>
+<g clip-path="url(#box)">
+<polygon points="208.3,25.0 275.0,25.0 175.0,325.0 108.3,325.0" fill="currentColor" fill-opacity="0.12"/>
+<line x1="208.3" y1="25.0" x2="108.3" y2="325.0" stroke="currentColor" stroke-width="1.5"/>
+<line x1="275.0" y1="25.0" x2="175.0" y2="325.0" stroke="currentColor" stroke-width="1.5"/>
+<line x1="241.7" y1="25.0" x2="141.7" y2="325.0" stroke="currentColor" stroke-width="1.5" stroke-dasharray="6 4"/>
+</g>
+<line x1="225.0" y1="175.0" x2="195.0" y2="165.0" stroke="currentColor" stroke-width="2"/>
+<text x="241.0" y="179.0" fill="currentColor">the margin, 0.63</text>
+<circle cx="100.0" cy="250.0" r="5.5" stroke="currentColor" stroke-width="2"/>
+<circle cx="75.0" cy="150.0" r="5.5" stroke="currentColor" stroke-width="2"/>
+<circle cx="150.0" cy="200.0" r="5.5" stroke="currentColor" stroke-width="2"/>
+<circle cx="150.0" cy="200.0" r="11" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 2"/>
+<circle cx="50.0" cy="200.0" r="5.5" stroke="currentColor" stroke-width="2"/>
+<circle cx="125.0" cy="100.0" r="5.5" stroke="currentColor" stroke-width="2"/>
+<circle cx="175.0" cy="125.0" r="5.5" stroke="currentColor" stroke-width="2"/>
+<circle cx="175.0" cy="125.0" r="11" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 2"/>
+<circle cx="250.0" cy="250.0" r="6" fill="currentColor"/>
+<circle cx="300.0" cy="150.0" r="6" fill="currentColor"/>
+<circle cx="275.0" cy="75.0" r="6" fill="currentColor"/>
+<circle cx="350.0" cy="200.0" r="6" fill="currentColor"/>
+<circle cx="225.0" cy="175.0" r="6" fill="currentColor"/>
+<circle cx="225.0" cy="175.0" r="11" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 2"/>
+<circle cx="300.0" cy="275.0" r="6" fill="currentColor"/>
+<text x="20" y="352" fill="currentColor">○ West   ● East   dashed rings: the houses on the edges</text>
+<text x="20" y="370" fill="currentColor">Road D, 3x − y + 0.5 = 0, dashed down its middle</text>
+</svg>

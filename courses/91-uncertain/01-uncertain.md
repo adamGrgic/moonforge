@@ -8,6 +8,12 @@ Some things cause others. Draw each as a node, with an arrow from each cause to 
 
 The smallest net has two nodes. The bus is late with chance 0.3. You run for your train with chance 0.9 when it is late, and 0.2 when it is not.
 
+```diagram
+across
+title: The smallest net: whether the bus is late changes how likely you are to run
+late[The bus is late: 0.3]:::0 -- 0.9 if late, 0.2 if not --> run[You run for the train]:::1
+```
+
 The chance of a whole world, each node true or false, is a product: each node's chance given its parents. A node that is false counts `1 - p`. So the bus on time and you running is 0.7 × 0.2.
 
 Run the example: the four worlds of the bus, each a product.
@@ -28,6 +34,15 @@ print('the four together:', round(total, 6))
 
 ## A plant on a balcony
 Now a net of five. A plant has wilted. Perhaps its soil is dry. The soil dries when the gardener is away, or in a heatwave, or both. And in a heatwave the neighbour talks of nothing else.
+
+```diagram
+title: The plant's net: an arrow from each cause to what it causes, and the size of each node's table
+away[Gardener away: 1 number]:::0 --> dry[Soil dry: 4 rows]:::2
+heat[Heatwave: 1 number]:::1 --> dry
+heat --> news[Talk of heat: 2 rows]:::1
+dry --> wilt[Plant wilted: 2 rows]:::3
+```
+
 
 `dry` has two parents, so its table has four rows. `away` has none, so one number. A world's chance is still one product, now of five numbers.
 
@@ -286,6 +301,16 @@ You saw somebody run for the train. How likely is it that the bus was late? That
 
 So go through every world that fits what you know, and add up their joint chances. Add up separately those in which the question holds too. Divide the one by the other. That is **inference by enumeration**.
 
+```diagram
+across
+title: Inference by enumeration: keep the worlds that fit, add up twice, divide
+all[Every world]:::7 -- keep what fits --> fit[The worlds that fit what you know]:::0
+fit -- add up all --> total(Their chance):::0
+fit -- add up where the question holds --> part(The question's chance):::2
+part --> answer{One divided by the other}:::3
+total --> answer
+```
+
 Run the example: the bus's four worlds again, asked a question.
 
 ```python example why.py
@@ -484,6 +509,15 @@ def shift(query, evidence, more):
 `ask` goes through all 32 worlds and throws away those that do not fit. With two things known, only 8 fit. The other 24 were looked at for nothing, and in a net of 30 nodes that waste is most of the work.
 
 Build only the worlds that fit: go through the values of the nodes that are **not** known, and fill in the known ones. Then work out each world's joint chance once, and use it for both sums.
+
+What the net said as each thing came to be known, from the lessons so far:
+
+| What is known | Gardener away | Heatwave |
+|---|---:|---:|
+| nothing | 0.20 | 0.10 |
+| the plant wilted | 0.43 | 0.25 |
+| wilted, and talk of heat | 0.28 | 0.86 |
+| wilted, and no talk of heat | 0.48 | 0.03 |
 
 The program below counts how often `joint` is called. Calling it twice for one world counts twice.
 
@@ -892,6 +926,90 @@ Write `spread(estimate)`. It is given a function that takes an `rng` and returns
 
 Before you run it: how many times wider do you think rejection's spread will be?
 
+Or first watch one run of each, side by side on the same budget:
+
+```sim
+// Two ways to ask the plant's net by drawing, with the same samples each step: is the gardener away, given dry soil, a plant that has
+// not wilted, and talk of heat? Watch rejection keep only the few samples that fit and wander, while weighting keeps them all and settles
+// on the dashed line, the answer found by adding up every world.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [{ name: 'each', kind: 'number', default: 20, range: [5, 200, 5], says: 'How many samples are drawn at each step' }],
+        measures: [{ name: 'rejection' }, { name: 'weighting' }, { name: 'kept' }],
+      },
+      init: (params, seed) => ({ random: seed, each: params.each, drawnSoFar: 0, kept: 0, keptAway: 0, weight: 0, weightAway: 0, trail: [] }),
+      step(state) {
+        let random = state.random;
+        const flip = (p) => {
+          const [x, next] = drawn(random);
+          random = next;
+          return x < p;
+        };
+        let { kept, keptAway, weight, weightAway } = state;
+        for (let n = 0; n < state.each; n += 1) {
+          // Rejection: draw every node, and keep the sample only where it fits.
+          const away = flip(0.2);
+          const heat = flip(0.1);
+          const dry = flip(away ? (heat ? 0.95 : 0.6) : heat ? 0.7 : 0.05);
+          const wilt = flip(dry ? 0.8 : 0.1);
+          const news = flip(heat ? 0.9 : 0.05);
+          if (dry && !wilt && news) (kept += 1), (keptAway += away ? 1 : 0);
+          // Weighting: draw only what is not known, and weigh by the chance of what is.
+          const away2 = flip(0.2);
+          const heat2 = flip(0.1);
+          const w = (away2 ? (heat2 ? 0.95 : 0.6) : heat2 ? 0.7 : 0.05) * (1 - 0.8) * (heat2 ? 0.9 : 0.05);
+          weight += w;
+          weightAway += away2 ? w : 0;
+        }
+        const point = [kept ? keptAway / kept : null, weight ? weightAway / weight : null];
+        return { ...state, random, kept, keptAway, weight, weightAway, drawnSoFar: state.drawnSoFar + state.each, trail: [...state.trail, point].slice(-400) };
+      },
+      measures: (state) => ({ rejection: state.kept ? state.keptAway / state.kept : 0, weighting: state.weight ? state.weightAway / state.weight : 0, kept: state.kept }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const exact = 0.3012;
+        const top = 20;
+        const floor = view.height - 40;
+        const y = (p) => floor - (floor - top) * p;
+        c.strokeStyle = view.look.line;
+        c.setLineDash([5, 5]);
+        c.beginPath();
+        c.moveTo(12, y(exact));
+        c.lineTo(view.width - 12, y(exact));
+        c.stroke();
+        c.setLineDash([]);
+        const n = Math.max(state.trail.length, 2);
+        [0, 1].forEach((which) => {
+          c.strokeStyle = view.look.inks[which];
+          c.lineWidth = 2;
+          c.beginPath();
+          let begun = false;
+          state.trail.forEach((point, at) => {
+            if (point[which] === null) return;
+            const x = 12 + ((view.width - 24) * at) / (n - 1);
+            if (begun) c.lineTo(x, y(point[which]));
+            else c.moveTo(x, y(point[which]));
+            begun = true;
+          });
+          c.stroke();
+        });
+        c.font = '13px sans-serif';
+        c.fillStyle = view.look.inks[0];
+        c.fillText(`rejection, from ${state.kept} kept`, 12, view.height - 22);
+        c.fillStyle = view.look.inks[1];
+        c.fillText(`weighting, from all ${state.drawnSoFar}`, 12, view.height - 6);
+      },
+      says: (state) => `${state.drawnSoFar} samples each: rejection kept ${state.kept}.`,
+    },
+  },
+  { title: 'Throwing away, or weighing', steps: 100, rate: 10, charts: ['rejection', 'weighting'] },
+);
+```
+
 > **Further.** Write `spread`, and look at the dots: one row for each method.
 
 ```python start spread.py on
@@ -998,6 +1116,55 @@ A lamp in a shop window is on or off. Each hour, if it is on, it stays on with c
 
 You may not know whether it is on now, only a chance. The chance it is on an hour later adds the two ways there: on and staying on, off and turned on.
 
+```sim
+// Sixty lamps, each a Markov chain of its own: on stays on with one chance, off is turned on with another. Watch the share that is on
+// climb from none and settle where the chain says, though each lamp goes on flickering.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'stay', kind: 'number', default: 0.9, range: [0.1, 0.99, 0.01], says: 'The chance a lamp that is on stays on for the hour' },
+          { name: 'turn', kind: 'number', default: 0.5, range: [0.05, 0.95, 0.05], says: 'The chance a lamp that is off is turned on' },
+        ],
+        measures: [{ name: 'on' }, { name: 'long run' }],
+      },
+      init: (params, seed) => ({ lamps: Array.from({ length: 60 }, () => false), random: seed, hour: 0, stay: params.stay, turn: params.turn }),
+      step(state) {
+        let random = state.random;
+        const lamps = state.lamps.map((on) => {
+          const [x, next] = drawn(random);
+          random = next;
+          return on ? x < state.stay : x < state.turn;
+        });
+        return { ...state, lamps, random, hour: state.hour + 1 };
+      },
+      measures: (state) => ({ on: state.lamps.filter(Boolean).length / 60, 'long run': state.turn / (1 - state.stay + state.turn) }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const across = 12;
+        const size = Math.min((view.width - 24) / across, (view.height - 48) / 5);
+        state.lamps.forEach((on, at) => {
+          c.fillStyle = on ? view.look.tints.yellow : view.look.faint;
+          c.beginPath();
+          c.arc(12 + (at % across + 0.5) * size, 12 + (Math.floor(at / across) + 0.5) * size, size * 0.32, 0, Math.PI * 2);
+          c.fill();
+        });
+        const on = state.lamps.filter(Boolean).length;
+        const long = state.turn / (1 - state.stay + state.turn);
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        c.fillText(`Hour ${state.hour}: ${on} of 60 on. The chain's long run: ${(long * 100).toFixed(0)} in 100.`, 12, view.height - 12);
+      },
+      says: (state) => `${state.lamps.filter(Boolean).length} of 60 lamps on after ${state.hour} hours.`,
+    },
+  },
+  { title: 'Sixty lamps settling', steps: 40, rate: 4, charts: ['on', 'long run'] },
+);
+```
+
 Run the example: the lamp, hour by hour, from off.
 
 ```python example lamp.py
@@ -1012,6 +1179,16 @@ for hour in range(11):
 The lamp settles near five in six, wherever it began. A cat is the same with three states: each hour asleep, eating or out. Asleep now, it is still asleep an hour later with chance 0.7.
 
 For each state next, take the chance of each state now times the chance of moving from it, and add them up.
+
+```diagram
+title: The cat's chain: each arrow is the chance of moving in an hour, and what is left of a row is the chance of staying
+asleep(Asleep, stays 0.7):::0 -- 0.2 --> eating(Eating, stays 0.1):::1
+asleep -- 0.1 --> out(Out, stays 0.5):::2
+eating -- 0.5 --> asleep
+eating -- 0.4 --> out
+out -- 0.3 --> asleep
+out -- 0.2 --> eating
+```
 
 **In practice.** The model of letters that looks one letter back, in Language models, is a Markov chain on letters. So are simple models of queues, of wear in machines, and of a board game's squares.
 
@@ -1190,6 +1367,99 @@ def settle(chain):
 ## A surfer on links
 A small town has five web pages, linked as `LINKS` says. Somebody clicks on and on. With chance 0.85 they follow one of the page's links, each as likely. Otherwise they grow bored and jump to any page at all, each as likely.
 
+```diagram
+across
+title: The town's five pages and their links
+home(Home):::0 --> bakery(Bakery):::1
+home --> market(Market):::2
+home --> library(Library):::3
+bakery --> home
+bakery --> market
+market --> home
+library --> home
+library --> park(Park):::4
+park --> library
+```
+
+```sim
+// Surfers on a town of five pages: each step every surfer follows a link of its page, or with the rest of the chance jumps to any page.
+// Watch the share on each page settle: that long run is the page's rank. With no jumps at all, see whether it still settles.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'd', kind: 'number', default: 0.85, range: [0, 1, 0.05], says: 'The chance a surfer follows a link, not a jump' },
+          { name: 'surfers', kind: 'number', default: 300, range: [20, 1000, 10], says: 'How many surfers there are' },
+        ],
+        measures: [{ name: 'home' }, { name: 'market' }, { name: 'park' }],
+      },
+      init(params, seed) {
+        const pages = ['home', 'bakery', 'market', 'library', 'park'];
+        const links = { home: [1, 2, 3], bakery: [0, 2], market: [0], library: [0, 4], park: [3] };
+        let random = seed;
+        const at = [];
+        for (let n = 0; n < params.surfers; n += 1) {
+          const [x, next] = drawn(random);
+          random = next;
+          at.push(Math.floor(x * 5));
+        }
+        return { pages, links, at, random, d: params.d, step: 0 };
+      },
+      step(state) {
+        let random = state.random;
+        const at = state.at.map((page) => {
+          const [x, next] = drawn(random);
+          const [y, after] = drawn(next);
+          random = after;
+          const out = state.links[state.pages[page]];
+          return x < state.d ? out[Math.floor(y * out.length)] : Math.floor(y * 5);
+        });
+        return { ...state, at, random, step: state.step + 1 };
+      },
+      measures(state) {
+        const share = (page) => state.at.filter((one) => one === page).length / state.at.length;
+        return { home: share(0), market: share(2), park: share(4) };
+      },
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const middle = [view.width / 2, view.height / 2 - 10];
+        const round = Math.min(view.width, view.height) * 0.32;
+        const place = (page) => [middle[0] + round * Math.sin((page * 2 * Math.PI) / 5), middle[1] - round * Math.cos((page * 2 * Math.PI) / 5)];
+        c.strokeStyle = view.look.line;
+        c.lineWidth = 1.5;
+        state.pages.forEach((name, page) => {
+          for (const to of state.links[name]) {
+            const [x1, y1] = place(page);
+            const [x2, y2] = place(to);
+            c.beginPath();
+            c.moveTo(x1, y1);
+            c.lineTo(x2, y2);
+            c.stroke();
+          }
+        });
+        state.pages.forEach((name, page) => {
+          const share = state.at.filter((one) => one === page).length / state.at.length;
+          const [x, y] = place(page);
+          c.fillStyle = view.look.inks[page % view.look.inks.length];
+          c.beginPath();
+          c.arc(x, y, 8 + 60 * Math.sqrt(share), 0, Math.PI * 2);
+          c.fill();
+          c.fillStyle = view.look.ink;
+          c.font = '13px sans-serif';
+          c.fillText(`${name} ${(share * 100).toFixed(0)}%`, x + 14, y - 14);
+        });
+        c.fillText(`Step ${state.step}: ${state.at.length} surfers.`, 12, view.height - 12);
+      },
+      says: (state) => `After ${state.step} steps, ${state.at.filter((one) => one === 0).length} surfers are on home.`,
+    },
+  },
+  { title: 'Surfers settling on the town', steps: 40, rate: 4, charts: ['home', 'market', 'park'] },
+);
+```
+
 That is a Markov chain whose states are pages. Its stationary distribution is called **PageRank**: a page ranks high when pages that rank high link to it. A search engine once ordered its answers by it.
 
 So the row of a page gives `(1 - d) / N` to every page, for the jump, and adds `d` split evenly over its links. Without the jump, a surfer could be caught for good in a corner of the web, and the ranks would say only where that corner is.
@@ -1281,6 +1551,14 @@ def chain_of(links, d=0.85):
 
 ## A page with no way out
 The park's page now links to a notice board too, and the notice board links nowhere.
+
+```diagram
+across
+title: A page with no way out: a surfer who reaches the notice board has no link to follow
+park(Park):::4 --> library(Library):::3
+park --> notice[Notice board: no links]:::7
+library --> home(Home):::0
+```
 
 Run it, and look at the total. In the notice board's row only the jumps are left: with chance 0.85 the surfer goes nowhere at all. Each step a little chance leaks out of the chain, and in the long run all of it does. `settle` finds every rank at 0.
 
@@ -1389,6 +1667,15 @@ print('divided by', round(total, 4), ':', today)
 Overnight the chance that they are poorly rose from a twentieth to an eighth, by the chain alone. A day without a letter lifts it to a third. Leave out the division, and the numbers shrink every day until they round to 0.
 
 Now a river, high or low, known only by whether the ferry ran. When the water is high, the ferry often stops.
+
+```diagram
+across
+title: A hidden Markov model: the river's chain is hidden, and each day it shows one sign
+low(River low):::5 -- 0.2 --> high(River high):::5
+high -- 0.3 --> low
+low -.-> signlow[Ferry: ran 0.9, stopped 0.1]:::7
+high -.-> signhigh[Ferry: ran 0.4, stopped 0.6]:::7
+```
 
 **In practice.** Models like this read speech for decades, and still find genes in DNA.
 
@@ -1544,6 +1831,82 @@ def story(seen):
 Why not take, for each day, the level that filtering finds likeliest? Decide first. The ferry ran, stopped, ran. What does filtering say each day, and what does the story say?
 
 Write `one_by_one(seen)`, the likeliest level of each day by `filtered`. Then write `path_chance(path, seen)`, the chance of a row of levels and of what was seen together, to hold the two rows against each other.
+
+The filter, as you wrote it, on a river that plays by itself. It follows the river a day at a time, and never looks back.
+
+```sim
+// A hidden river, high or low, and the ferry that is all you see of it. Each day the river moves by its chain, the ferry runs or stops,
+// and the filter moves its belief, weighs it by the sign and divides. Watch the belief chase the river a day or two behind, surer when
+// the ferry says more.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'stays high', kind: 'number', default: 0.7, range: [0.5, 0.95, 0.05], says: 'The chance a high river is still high the next day' },
+          { name: 'stops when high', kind: 'number', default: 0.6, range: [0.5, 0.95, 0.05], says: 'The chance the ferry stops on a day the river is high' },
+        ],
+        measures: [{ name: 'belief high' }, { name: 'days right' }],
+      },
+      init(params, seed) {
+        const [x, random] = drawn(seed);
+        const high = x < 0.4;
+        return { random, high, days: [], belief: 0.4, right: 0, stay: params['stays high'], stop: params['stops when high'] };
+      },
+      step(state) {
+        let random = state.random;
+        const flip = (p) => {
+          const [x, next] = drawn(random);
+          random = next;
+          return x < p;
+        };
+        const first = state.days.length === 0;
+        const high = first ? state.high : flip(state.high ? state.stay : 0.2);
+        const stopped = flip(high ? state.stop : 0.1);
+        // The filter: move the belief along the chain, weigh it by the sign, divide.
+        const moved = first ? state.belief : state.belief * state.stay + (1 - state.belief) * 0.2;
+        const ifHigh = moved * (stopped ? state.stop : 1 - state.stop);
+        const ifLow = (1 - moved) * (stopped ? 0.1 : 0.9);
+        const belief = ifHigh / (ifHigh + ifLow);
+        const right = state.right + ((belief > 0.5) === high ? 1 : 0);
+        return { ...state, random, high, belief, right, days: [...state.days, { high, stopped, belief }].slice(-60) };
+      },
+      measures: (state) => ({ 'belief high': state.belief, 'days right': state.days.length ? state.right / state.days.length : 0 }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const wide = (view.width - 24) / 60;
+        const band = (view.height - 60) / 3;
+        c.font = '12px sans-serif';
+        c.fillStyle = view.look.dim;
+        c.fillText('the river (hidden)', 12, 14);
+        c.fillText('the ferry: a dot where it stopped', 12, 20 + band);
+        c.fillText('the belief that it is high', 12, 26 + 2 * band);
+        state.days.forEach((day, at) => {
+          const x = 12 + at * wide;
+          c.fillStyle = day.high ? view.look.tints.blue : view.look.faint;
+          c.fillRect(x, 18, wide - 1, band - 10);
+          if (day.stopped) {
+            c.fillStyle = view.look.ink;
+            c.beginPath();
+            c.arc(x + wide / 2, 24 + band + (band - 10) / 2, Math.max(2, wide / 3), 0, Math.PI * 2);
+            c.fill();
+          }
+          c.fillStyle = view.look.accent;
+          const tall = (band - 10) * day.belief;
+          c.fillRect(x, 30 + 3 * band - 10 - tall, wide - 1, tall);
+        });
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        c.fillText(`Day ${state.days.length}: belief high ${state.belief.toFixed(2)}, right on ${state.right} days.`, 12, view.height - 10);
+      },
+      says: (state) => `Day ${state.days.length}: the belief that the river is high is ${state.belief.toFixed(2)}.`,
+    },
+  },
+  { title: 'Following a hidden river', steps: 60, rate: 3, charts: ['belief high'] },
+);
+```
 
 > **Then.** Write both, run it, and compare the two rows and their chances.
 
@@ -1716,6 +2079,18 @@ LONG = ['stopped', 'stopped', 'ran'] * 500 + ['ran', 'ran', 'stopped'] * 500
 Everything here is yours.
 
 A cat lives on a row of shelves, numbered from 0. Each hour it stays put with chance `stay`, or else jumps to a shelf beside its own, each as likely. A microphone by shelf 0 hears a purr with chance `ear[shelf]`.
+
+```diagram
+across
+title: Four shelves in a row: the cat stays, or jumps to a shelf beside its own
+s0(Shelf 0):::0 --> s1(Shelf 1):::0
+s1 --> s0
+s1 --> s2(Shelf 2):::0
+s2 --> s1
+s2 --> s3(Shelf 3):::0
+s3 --> s2
+mic[The microphone]:::3 -.-> s0
+```
 
 In the first hour, the cat is where its long run puts it. Each hour after, it moves, then the microphone listens. `heard` says, each hour, whether it purred.
 
