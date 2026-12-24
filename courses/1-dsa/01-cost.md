@@ -54,6 +54,130 @@ def pairs(n):
     return steps
 ```
 
+## Half the work, the same order
+`pairs` looks at (3, 5) and at (5, 3). Most of the time one look at each pair is enough, so the inner loop can start just after `i`. That is about half the steps.
+
+Is half the steps a better order? Decide before you run it.
+
+> **Then.** Write in `GUESS` how many steps `each_pair_once(10)` takes, and in `TIMES` how many times as many it takes for 2,000 as for 1,000, to the nearest whole number. Then run it.
+
+```python start once.py
+def each_pair_once(n):
+    steps = 0
+    for i in range(n):
+        for j in range(i + 1, n):
+            steps += 1
+    return steps
+
+
+GUESS = None
+TIMES = None
+
+for n in [10, 1000, 2000]:
+    print(n, each_pair_once(n))
+```
+```python tests
+check('decided before it ran', lambda: GUESS is not None and TIMES is not None, True)
+check('the steps for 10', lambda: GUESS, each_pair_once(10))
+check('from 1,000 to 2,000', lambda: TIMES, round(each_pair_once(2000) / each_pair_once(1000)))
+```
+```done
+45, which is 10 × 9 ÷ 2, and still four times as many when n doubles. A fixed factor of a half changes the count and not the order: it is O(n²) still.
+```
+```python answer
+def each_pair_once(n):
+    steps = 0
+    for i in range(n):
+        for j in range(i + 1, n):
+            steps += 1
+    return steps
+
+
+GUESS = 45
+TIMES = 4
+```
+
+## Read the loops, not the depth
+Two loops inside each other are not always n². What counts is how often the inside runs **in all**.
+
+Here are three functions. Read each and say its order, before you run anything. Write one of `'1'`, `'log n'`, `'n'`, `'n log n'` or `'n2'` for each.
+
+- In `a`, how often does the outer loop go round?
+- In `b`, how long is the inner loop?
+- In `c`, add up the inner loops: n, then half of n, then a quarter...
+
+> **Then.** Fill in `ORDERS`. Then run it, and see whether the counts grow as you said when n doubles.
+
+```python start mystery.py
+def a(n):
+    steps, i = 0, 1
+    while i < n:
+        for j in range(n):
+            steps += 1
+        i *= 2
+    return steps
+
+
+def b(n):
+    steps = 0
+    for i in range(n):
+        for j in range(10):
+            steps += 1
+    return steps
+
+
+def c(n):
+    steps, i = 0, n
+    while i > 0:
+        for j in range(i):
+            steps += 1
+        i //= 2
+    return steps
+
+
+ORDERS = {'a': '?', 'b': '?', 'c': '?'}
+
+for n in [1024, 2048, 4096]:
+    print(n, a(n), b(n), c(n))
+```
+```python tests
+check('a', lambda: ORDERS['a'], 'n log n')
+check('b', lambda: ORDERS['b'], 'n')
+check('c', lambda: ORDERS['c'], 'n')
+```
+```done
+`c` is the surprise: n + n/2 + n/4 + … never reaches 2n. A loop that shrinks by half each time costs no more than the first one twice.
+```
+```python answer
+def a(n):
+    steps, i = 0, 1
+    while i < n:
+        for j in range(n):
+            steps += 1
+        i *= 2
+    return steps
+
+
+def b(n):
+    steps = 0
+    for i in range(n):
+        for j in range(10):
+            steps += 1
+    return steps
+
+
+def c(n):
+    steps, i = 0, n
+    while i > 0:
+        for j in range(i):
+            steps += 1
+        i //= 2
+    return steps
+
+
+ORDERS = {'a': 'n log n', 'b': 'n', 'c': 'n'}
+```
+
 # Halve it
 Think of a number from 1 to 1000. I ask "is it above 500?", and half of them are gone. Again, and half of those.
 
@@ -96,15 +220,100 @@ def halvings(n):
     return times
 ```
 
+## Now you ask the questions
+Play the game from the other side. A secret number is somewhere from `low` to `high`, and you may only ask "is it above m?".
+
+Keep the two ends of what is still possible. Each answer moves one of them to the middle.
+
+- If it is above `middle`, it is from `middle + 1` on.
+- If not, it is at most `middle`.
+- When the two ends meet, that is the number.
+
+> **Then.** Finish `ask`, so that it finds every secret from 1 to 1000 in at most ten questions.
+
+```python start ask.py
+def ask(secret, low, high):
+    """Finds secret from low to high. Gives back what it found, and how many questions it asked."""
+    asked = 0
+    while low < high:
+        middle = (low + high) // 2
+        asked += 1
+        # 'is it above middle?' Keep the half it is in.
+        break
+    return low, asked
+
+
+worst = max(ask(secret, 1, 1000)[1] for secret in range(1, 1001))
+print('the worst secret takes', worst, 'questions')
+```
+```python tests
+check('every secret is found', lambda: all(ask(s, 1, 1000)[0] == s for s in range(1, 1001)), True)
+check('in at most ten questions', lambda: max(ask(s, 1, 1000)[1] for s in range(1, 1001)) <= 10, True)
+check('a million in at most twenty', lambda: all(ask(s, 1, 1_000_000)[0] == s and ask(s, 1, 1_000_000)[1] <= 20 for s in (1, 77, 500_000, 999_999, 1_000_000)), True)
+```
+```done
+Ten questions for a thousand, twenty for a million. Asking one by one would take up to 999.
+```
+```python answer
+def ask(secret, low, high):
+    asked = 0
+    while low < high:
+        middle = (low + high) // 2
+        asked += 1
+        if secret > middle:
+            low = middle + 1
+        else:
+            high = middle
+    return low, asked
+```
+
+## Any base will do
+How many digits has a number? It is how often it can be divided by 10 before it is under 10, plus one. So that is a logarithm too, of base 10.
+
+`digits` below has a mistake, of the kind halving is famous for. It is right for most numbers, and wrong at the edges.
+
+- Run it, and look at the numbers it gets wrong. What have they in common?
+- Its second argument is the base: in base 2 it counts bits.
+
+> **Then.** Mend `digits` with the smallest change you can find.
+
+```python start digits.py
+def digits(n, base=10):
+    count = 1
+    while n > base:
+        n //= base
+        count += 1
+    return count
+
+
+for n in [7, 9, 10, 42, 99, 100, 101, 1000]:
+    print(n, 'has', digits(n), 'digits')
+print(255, 'has', digits(255, 2), 'bits, and', 256, 'has', digits(256, 2))
+```
+```python tests
+check('below ten', lambda: [digits(n) for n in (0, 1, 9)], [1, 1, 1])
+check('10, 99 and 100', lambda: [digits(n) for n in (10, 99, 100)], [2, 2, 3])
+check('a thousand and a million', lambda: [digits(1000), digits(1_000_000)], [4, 7])
+check('in bits', lambda: [digits(n, 2) for n in (1, 2, 255, 256)], [1, 2, 8, 9])
+```
+```done
+`>=`, not `>`. And base 2 and base 10 differ only by a fixed factor, about 3.3, which is why O(log n) never says which base it means.
+```
+```python answer
+def digits(n, base=10):
+    count = 1
+    while n >= base:
+        n //= base
+        count += 1
+    return count
+```
+
 # The hidden loop
 This program has one loop, and yet it takes n² steps. Where is the other?
 
 It is in the word **`in`**. To find out whether a number is in a list, Python walks along the list and looks. That is a loop you did not write.
 
 A **set** keeps things so that it knows where each would be. Asking it costs the same for ten things as for ten million: **O(1)**, "constant".
-
-- Ask of every line you write: what does it cost inside?
-- `list.index`, `list.insert(0, x)`, `max` and slices are loops too.
 
 > **Try it.** Change one line, so that `has_twice` is quick for 20,000 numbers. You need `set()` and `.add`.
 
@@ -150,6 +359,122 @@ def has_twice(numbers):
             return True
         seen.add(one)
     return False
+```
+
+## The front of a list
+`in` is not the only loop in disguise. Taking the **first** thing off a list, `pop(0)`, moves everything after it one place forward.
+
+`served` gives a queue of people their turns, in the order they came. Run it: twice the people, about four times the time.
+
+There are two ways out. Walk along with a place of your own, and never take anything off. Or use `collections.deque`, whose `popleft` is made for this.
+
+> **Then.** Make `served` quick for 100,000 people. What it gives back must not change.
+
+```python start served.py
+import time
+
+
+def served(queue):
+    """Everyone in the queue, in the order they are served."""
+    order = []
+    while queue:
+        order.append(queue.pop(0))
+    return order
+
+
+for n in [25_000, 50_000, 100_000]:
+    began = time.perf_counter()
+    served(list(range(n)))
+    print(n, 'people took', round((time.perf_counter() - began) * 1000), 'ms')
+```
+```python tests
+check('in the order they came', lambda: served(['ann', 'bo', 'cy']), ['ann', 'bo', 'cy'])
+check('nobody in the queue', lambda: served([]), [])
+def quick():
+    people = list(range(100_000))
+    began = time.perf_counter()
+    order = served(people)
+    return order == list(range(100_000)) and time.perf_counter() - began < 0.05
+check('100,000 people within a twentieth of a second', quick)
+```
+```done
+The end of a list is cheap to change, and the front is dear. A queue needs a structure that is cheap at both ends.
+```
+```python answer
+import time
+from collections import deque
+
+
+def served(queue):
+    waiting = deque(queue)
+    order = []
+    while waiting:
+        order.append(waiting.popleft())
+    return order
+```
+
+## Which lines are loops?
+Here are eight things one line can do with a list `a` and a set `s` of n numbers. Some cost the same however long the list is. Some walk through all of it.
+
+Say which is which, before you measure: `'1'` or `'n'` for each.
+
+- Does it have to look at, or move, every item?
+- `a[1:]` makes a new list. How long is it?
+
+The program times each line on 100,000 numbers and on a million. A line of order n takes about ten times as long on the second. One of order 1 stays near 1, give or take the noise of so short a time.
+
+> **Then.** Fill in `COST`. Then run it, and read the last column.
+
+```python start lines.py
+import time
+
+LINES = {
+    'a[-1]': lambda a, s: a[-1],
+    'a.append(7)': lambda a, s: a.append(7),
+    'a.insert(0, 7)': lambda a, s: a.insert(0, 7),
+    '-1 in s': lambda a, s: -1 in s,
+    '-1 in a': lambda a, s: -1 in a,
+    'a[1:]': lambda a, s: a[1:],
+    'len(a)': lambda a, s: len(a),
+    'max(a)': lambda a, s: max(a),
+}
+
+COST = {line: '?' for line in LINES}
+
+
+def timed(line, n):
+    a = list(range(n))
+    s = set(a)
+    began = time.perf_counter()
+    for _ in range(20):
+        LINES[line](a, s)
+    return time.perf_counter() - began
+
+
+for line in LINES:
+    times = timed(line, 1_000_000) / timed(line, 100_000)
+    print(f'{line:16} you said {COST[line]:3} a million took {times:5.1f} times as long')
+```
+```python tests
+WALKS = {'a.insert(0, 7)', '-1 in a', 'a[1:]', 'max(a)'}
+check('the ones that walk the list', lambda: sorted(line for line in COST if COST[line] == 'n'), sorted(WALKS))
+check('the ones that do not', lambda: sorted(line for line in COST if COST[line] == '1'), sorted(set(LINES) - WALKS))
+```
+```done
+Four of each. Before you trust a line, ask what it has to touch.
+```
+```python answer
+LINES = ['a[-1]', 'a.append(7)', 'a.insert(0, 7)', '-1 in s', '-1 in a', 'a[1:]', 'len(a)', 'max(a)']
+COST = {
+    'a[-1]': '1',
+    'a.append(7)': '1',
+    'a.insert(0, 7)': 'n',
+    '-1 in s': '1',
+    '-1 in a': 'n',
+    'a[1:]': 'n',
+    'len(a)': '1',
+    'max(a)': 'n',
+}
 ```
 
 # See it grow
@@ -206,6 +531,72 @@ def order(before, after):
     return 'n' if times < 3 else 'n2'
 ```
 
+## Worse than n²
+Three loops inside each other, as when every three things are tried together, are **n³**: twice the things, eight times the steps.
+
+And 2ⁿ, every choice of in or out, is worse than any of them. One thing more doubles it, so twice the things squares it. From 20 things to 40, a million steps become a million million.
+
+> **Then.** Teach `order` two more answers: `'n3'`, and `'2n'` for anything that grows far faster than that. Keep what it said before.
+
+```python start worse.py on
+print(order(1000, 8100), order(2 ** 20, 2 ** 40))
+```
+```python tests
+check('three loops', lambda: [order(1000, 8100), order(64, 500)], ['n3', 'n3'])
+check('every choice', lambda: [order(2 ** 20, 2 ** 40), order(1024, 1024 ** 2), order(10, 300)], ['2n', '2n', '2n'])
+check('what it said before', lambda: [order(100, 100), order(100, 205), order(100, 390)], ['1', 'n', 'n2'])
+```
+```done
+Each step of the table is a gap between two numbers: 1, 2, 4, 8, and then everything after.
+```
+```python answer
+import math
+
+
+def order(before, after):
+    times = after / before
+    if times < 1.5:
+        return '1'
+    if times < 3:
+        return 'n'
+    if times < 6:
+        return 'n2'
+    return 'n3' if times < 16 else '2n'
+```
+
+## When the small parts win
+"Only the fastest growing part counts" is true for large n. For small n the others can be far larger.
+
+`cost` is 3n² + 100n + 5000 steps. At n = 10 the n² part is 300, and the rest is 6,000. Somewhere it takes over.
+
+> **Then.** Work out on paper the first n at which 3n² is more than 100n + 5000. Write it in `CROSS`, and run it to see the table either side.
+
+```python start cross.py
+def cost(n):
+    return 3 * n * n + 100 * n + 5000
+
+
+CROSS = None
+
+for n in range(10, 101, 10):
+    print(n, '  the n² part', 3 * n * n, '  the rest', 100 * n + 5000)
+```
+```python tests
+check('decided', lambda: CROSS is not None, True)
+check('it has taken over there', lambda: 3 * CROSS * CROSS > 100 * CROSS + 5000, True)
+check('and not one before', lambda: 3 * (CROSS - 1) ** 2 > 100 * (CROSS - 1) + 5000, False)
+```
+```done
+61. Below that the "smaller" parts are most of the cost, so an O(n²) way with small parts can beat a better order on small inputs.
+```
+```python answer
+def cost(n):
+    return 3 * n * n + 100 * n + 5000
+
+
+CROSS = 61
+```
+
 # Room costs too
 Steps are one cost. **Room** is the other: how much more memory is needed as n grows.
 
@@ -254,6 +645,137 @@ def turn_round(a):
         a[i], a[j] = a[j], a[i]
         i += 1
         j -= 1
+```
+
+## Room, measured
+Room can be measured. Python's `tracemalloc` says the most memory that was taken while it watched.
+
+`move_zeros(a)` moves every 0 to the end, and keeps the other numbers in their order. The way that comes first to mind builds a new list. Here the check watches, and allows a few thousand bytes: a new list of 100,000 takes 800,000.
+
+Two fingers again, but both go the same way. One reads every number. The other says where the next one that is not 0 is to be written.
+
+> **Then.** Write `move_zeros` within the list itself.
+
+```python start zeros.py
+import tracemalloc
+
+
+def move_zeros(a):
+    a[:] = [x for x in a if x != 0] + [0] * a.count(0)
+
+
+numbers = [0, 1, 0, 3, 12, 0, 5]
+move_zeros(numbers)
+print(numbers)
+
+tracemalloc.start()
+move_zeros([i % 3 for i in range(100_000)])
+print('the most it took:', tracemalloc.get_traced_memory()[1], 'bytes')
+```
+```python tests
+def after(a):
+    same = a
+    move_zeros(a)
+    return same
+check('zeros to the end, the rest in order', lambda: after([0, 1, 0, 3, 12, 0, 5]), [1, 3, 12, 5, 0, 0, 0])
+check('no zeros', lambda: after([4, 2]), [4, 2])
+check('all zeros', lambda: after([0, 0]), [0, 0])
+def room():
+    a = [i % 3 for i in range(100_000)]
+    tracemalloc.stop()
+    tracemalloc.start()
+    move_zeros(a)
+    most = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    return most < 10_000 and a[:4] == [1, 2, 1, 2] and a[-1] == 0
+check('within the list itself', room)
+```
+```done
+O(1) room, and still O(n) steps: each number is read once and written at most once.
+```
+```python answer
+import tracemalloc
+
+
+def move_zeros(a):
+    write = 0
+    for read in range(len(a)):
+        if a[read] != 0:
+            a[write] = a[read]
+            write += 1
+    for i in range(write, len(a)):
+        a[i] = 0
+```
+
+## Turn round three times
+To **rotate** a list by k is to move the last k to the front: `[1, 2, 3, 4, 5]` by 2 is `[4, 5, 1, 2, 3]`. A new list makes it easy. Within the list it is a puzzle.
+
+`reverse(a, i, j)` turns round only the part from `i` to `j`, as `turn_round` did with two fingers. Three of them are enough to rotate.
+
+- Turn round the whole list, and see where the last k have gone.
+- What is still wrong is the order inside each part.
+- A k larger than the list goes round more than once.
+
+> **Then.** Write `rotate(a, k)` with three calls of `reverse`, and no new list.
+
+```python start rotate.py
+import tracemalloc
+
+
+def reverse(a, i, j):
+    """Turns round a[i], ..., a[j], within the list."""
+    while i < j:
+        a[i], a[j] = a[j], a[i]
+        i, j = i + 1, j - 1
+
+
+def rotate(a, k):
+    pass
+
+
+numbers = [1, 2, 3, 4, 5, 6, 7]
+rotate(numbers, 3)
+print(numbers)
+```
+```python tests
+def after(a, k):
+    same = a
+    rotate(a, k)
+    return same
+check('seven by three', lambda: after([1, 2, 3, 4, 5, 6, 7], 3), [5, 6, 7, 1, 2, 3, 4])
+check('by none', lambda: after([1, 2, 3], 0), [1, 2, 3])
+check('all the way round', lambda: after([1, 2, 3], 3), [1, 2, 3])
+check('more than once round', lambda: after([1, 2, 3, 4], 6), [3, 4, 1, 2])
+check('an empty list', lambda: after([], 2), [])
+def room():
+    a = list(range(100_000))
+    tracemalloc.start()
+    rotate(a, 1234)
+    most = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    return most < 10_000 and a[0] == 100_000 - 1234
+check('within the list itself', room)
+```
+```done
+The whole, then each part. Turning round is the one tool, and here it does three jobs.
+```
+```python answer
+import tracemalloc
+
+
+def reverse(a, i, j):
+    while i < j:
+        a[i], a[j] = a[j], a[i]
+        i, j = i + 1, j - 1
+
+
+def rotate(a, k):
+    if not a:
+        return
+    k %= len(a)
+    reverse(a, 0, len(a) - 1)
+    reverse(a, 0, k - 1)
+    reverse(a, k, len(a) - 1)
 ```
 
 # Dear once, cheap on the whole
@@ -306,4 +828,90 @@ def moves(n):
             room = bigger(room)
         held += 1
     return moved
+```
+
+## Giving room back
+A stack that only grows keeps all the room it ever took. So this one also **gives room back**: when it is half empty, it moves what it holds to a piece half the size.
+
+That sounds fair, and it has a trap in it. Run it: a stack of 1,024 is pushed once and popped once, a thousand times over, and it moves two million things.
+
+- Follow one push and one pop on paper, from 1,024 held in a room of 1,024.
+- The cure is to wait longer before shrinking than before growing.
+
+> **Then.** Mend `pop`, so that the thousand pushes and pops move fewer than 5,000 things, and an empty stack still gives its room back.
+
+```python start shrink.py
+class Stack:
+    def __init__(self):
+        self.room, self.held, self.moved = 1, 0, 0
+
+    def push(self):
+        if self.held == self.room:
+            self.moved += self.held
+            self.room *= 2
+        self.held += 1
+
+    def pop(self):
+        self.held -= 1
+        if self.held <= self.room // 2 and self.room > 1:
+            self.moved += self.held
+            self.room //= 2
+
+
+s = Stack()
+for _ in range(1024):
+    s.push()
+before = s.moved
+for _ in range(1000):
+    s.push()
+    s.pop()
+print(s.moved - before, 'moves for a thousand pushes and pops')
+```
+```python tests
+def edge():
+    s = Stack()
+    for _ in range(1024):
+        s.push()
+    before = s.moved
+    for _ in range(1000):
+        s.push()
+        s.pop()
+    return s.moved - before < 5000
+check('pushing and popping at the edge', edge)
+def given_back():
+    s = Stack()
+    for _ in range(1024):
+        s.push()
+    for _ in range(1024):
+        s.pop()
+    return s.room <= 4
+check('an empty stack gives its room back', given_back)
+def enough():
+    s = Stack()
+    for step in [1] * 300 + [-1] * 250 + [1] * 100 + [-1] * 150:
+        s.push() if step > 0 else s.pop()
+        if s.room < max(1, s.held):
+            return False
+    return True
+check('there is always room for what it holds', enough)
+```
+```done
+Grow when full, shrink when a quarter full. Between the two there is always a long run of cheap steps to pay for the next dear one.
+```
+```python answer
+class Stack:
+    def __init__(self):
+        self.room, self.held, self.moved = 1, 0, 0
+
+    def push(self):
+        if self.held == self.room:
+            self.moved += self.held
+            self.room *= 2
+        self.held += 1
+
+    def pop(self):
+        self.held -= 1
+        if self.held <= self.room // 4 and self.room > 1:
+            self.moved += self.held
+            self.room //= 2
 ```
