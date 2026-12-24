@@ -32,6 +32,13 @@ That surprises people. "If the moon is made of cheese, then I am a cat" is a tru
 
 `('iff', a, b)` says that a and b are both true or both false.
 
+| a | b | not a | a and b | a or b | if a then b | a iff b |
+|---|---|---|---|---|---|---|
+| true | true | false | true | true | true | true |
+| true | false | false | false | true | false | false |
+| false | true | true | false | true | true | false |
+| false | false | true | false | false | true | true |
+
 > **Try it.** Teach `holds` the two connectives `'if'` and `'iff'`.
 
 ```python start sentences.py
@@ -81,6 +88,14 @@ def holds(sentence, model):
 
 ## Every model at once
 A sentence with three symbols has 8 models, one for each way to set them. Listing them all, with whether the sentence holds in each, is its **truth table**.
+
+```diagram
+title: The sentence ('if', ('and', 'p', 'q'), 'r') as a tree: holds works up to the top from the symbols
+top(if):::0 --> both(and):::1
+both --> p[p]:::7
+both --> q[q]:::7
+top --> r[r]:::7
+```
 
 `symbols` finds the symbols a sentence uses, and `models` makes every model of them, with `itertools.product`.
 
@@ -223,6 +238,8 @@ THREE = ('iff', 'icy', ('and', 'wet', 'cold'))
 # What follows
 ## Entailment
 A **knowledge base** is a list of sentences taken as true. It **entails** a sentence when that sentence is true in every model where all of the knowledge base is true. Nothing else could be so, given what is known.
+
+![Entailment: the models where the knowledge base holds lie inside those where the query holds](figures/entails.svg)
 
 **Model checking** tests it the plain way: make every model of the symbols used, keep those where the knowledge base holds, and look at the query in each.
 
@@ -454,6 +471,56 @@ When the answer is **no**, it need not look at them all. One model where the kno
 
 - Here the knowledge base has 12 symbols, 4,096 models, and the answer is no.
 
+```sim
+// Model checking, one model at a time: each square is one way to set rain, wet, cold, icy and the sprinkler. Grey: what is known fails there. Green: what is known holds, and so does the question. Red: what is known holds and the question does not, and one red square is enough for no.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'question', kind: 'choice', default: 'icy', options: ['icy', 'sprinkler', 'not sprinkler'], says: 'What is asked of the garden' },
+          { name: 'stop', kind: 'flag', default: true, says: 'Stop at the first model that says no' },
+        ],
+        measures: [{ name: 'looked' }],
+      },
+      init(params) {
+        const names = ['rain', 'wet', 'cold', 'icy', 'sprinkler'];
+        const models = [];
+        for (let n = 0; n < 32; n += 1) models.push(Object.fromEntries(names.map((one, at) => [one, !((n >> (4 - at)) & 1)])));
+        const known = (m) => (!m.rain || m.wet) && m.icy === (m.wet && m.cold) && m.rain && m.cold;
+        const asked = (m) => (params.question === 'icy' ? m.icy : params.question === 'sprinkler' ? m.sprinkler : !m.sprinkler);
+        return { names, marks: models.map((m) => (!known(m) ? 'out' : asked(m) ? 'yes' : 'no')), at: 0, stop: params.stop, question: params.question };
+      },
+      step(state) {
+        const over = state.at >= state.marks.length || (state.stop && state.marks.slice(0, state.at).includes('no'));
+        return over ? state : { ...state, at: state.at + 1 };
+      },
+      measures: (state) => ({ looked: state.at }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const size = Math.min((view.width - 24) / 8, (view.height - 44) / 4);
+        const left = (view.width - size * 8) / 2;
+        state.marks.forEach((mark, n) => {
+          const seen = n < state.at;
+          c.fillStyle = !seen ? view.look.line : mark === 'out' ? view.look.faint : mark === 'yes' ? view.look.tints.green : view.look.tints.red;
+          c.fillRect(left + (n % 8) * size + 2, 8 + Math.floor(n / 8) * size + 2, size - 4, size - 4);
+        });
+        const seen = state.marks.slice(0, state.at);
+        const done = state.at >= state.marks.length || (state.stop && seen.includes('no'));
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        const said = !done ? `${state.at} of 32 models looked at.` : seen.includes('no') ? `No: a model where all that is known holds, and "${state.question}" does not. ${state.at} looked at.` : `Yes: "${state.question}" holds in every model where what is known does.`;
+        c.fillText(said, left, view.height - 14);
+      },
+      says: (state) => `${state.at} of 32 models looked at.`,
+    },
+  },
+  { title: 'Checking every model', steps: 32, rate: 4, charts: ['looked'] },
+);
+```
+
 > **Then.** Make `counted` stop at the first model that says no, so that it looks at fewer than 100, and still says yes where it must.
 
 ```python start first.py on
@@ -557,6 +624,14 @@ Sentences can be written in many shapes. One shape suits a machine best: **conju
 `('if', 'rain', 'wet')` becomes one clause: not rain, or wet. Here a clause is a set of literals, with `-` for not: `{'-rain', 'wet'}`. A sentence becomes a set of clauses.
 
 Every sentence can be brought to it in three steps, each a cell of its own below. First, take out **if** and **iff**, as the others can say them: *if a then b* is *not a, or b*, and *a iff b* is that both ways round.
+
+```diagram
+across
+title: Three steps to clauses, each keeping what the sentence means
+s[Any sentence]:::7 -- take out if and iff --> a[Only and, or, not]:::0
+a -- push each not onto a symbol --> b[Not only on symbols]:::1
+b -- spread or over and --> c[A set of clauses]:::3
+```
 
 > **Try it.** Write `eliminate(sentence)`, so that no `'if'` and no `'iff'` is left, and the sentence means what it did.
 
@@ -1229,6 +1304,18 @@ PROOF = [(1, 3, {'wet'}), (2, 6, {'-cold', 'icy'}), (4, 7, {'icy'}), (5, 8, set(
 ```
 
 ## Where it is used
+```diagram
+title: The proof that the grass is icy: each clause is made from the two above it, down to the empty clause
+c1[not rain, or wet]:::7 --> c6[wet]:::0
+c3[rain]:::7 --> c6
+c2[not wet, or not cold, or icy]:::7 --> c7[not cold, or icy]:::0
+c6 --> c7
+c4[cold]:::7 --> c8[icy]:::0
+c7 --> c8
+c5[not icy: the query denied]:::2 --> c9(empty: they cannot all hold):::3
+c8 --> c9
+```
+
 **In practice.** Programs that check chips and software for faults rest on solvers for such clauses, which handle millions of them. Resolution is the idea beneath their way of learning a new clause from each dead end.
 
 # Things and their relations
@@ -1238,6 +1325,15 @@ In the logic so far, every fact is a symbol of its own. To say who is whose pare
 **First-order logic** has more. It speaks of **objects** (Oona, Pim), of **predicates** that hold of them (`parent(Oona, Pim)`), of **variables** that stand for any object, and of two **quantifiers**: for all, and there exists.
 
 Here a fact is a tuple, `('parent', 'Oona', 'Pim')`, and a variable begins with `?`. In a finite world, *for all ?x* means: true with ?x as each object in turn.
+
+```diagram
+title: The family: each arrow runs from a parent to a child
+o[Oona]:::0 --> p[Pim]:::1
+o --> r[Rafe]:::1
+p --> s[Sia]:::2
+p --> t[Tam]:::2
+t --> u[Uli]:::3
+```
 
 - Run it: each person, and their children among the facts.
 
@@ -1313,6 +1409,17 @@ def holds(sentence, binding):
 Two sentences with the same words can say very different things. "Everyone likes someone" is *for all ?x there exists ?y*: each person may like somebody else. "Someone is liked by everyone" is *there exists ?y for all ?x*: one person, the same for all.
 
 Here is who likes whom among the family, everyone liking at least one other.
+
+```diagram
+across
+title: Who likes whom: each arrow runs from the one who likes to the one liked
+o[Oona] --> p[Pim]
+p --> s[Sia]:::2
+r[Rafe] --> s
+s --> t[Tam]
+t --> u[Uli]
+u --> s
+```
 
 > **Then.** Before you run it, write in `GUESSES` whether each of the two sentences holds.
 
@@ -2143,5 +2250,19 @@ def needed(clues):
 - A knowledge base entails what is true in every model it allows. Model checking tests that, and a contradiction entails anything.
 - Every sentence can be put into clauses, and resolution on clauses proves by contradiction, with no models made.
 - First-order logic speaks of objects and relations, and rules with variables are matched to facts and chained until nothing new is made.
+
+```diagram
+title: How the clues settle it: each arrow runs from what is known to what follows from it
+c2[2: if Ash, the dog barked]:::7 --> na(not Ash):::2
+c3[3: no bark]:::7 --> na
+c5[5: if the key, mud]:::7 --> nk(not the key):::2
+c6[6: no mud]:::7 --> nk
+c4[4: if Bryn or Dara, the key]:::7 --> nbd(not Bryn, not Dara):::2
+nk --> nbd
+c1[1: exactly one did it]:::7 --> cal(Cal):::3
+na --> cal
+nbd --> cal
+c7[7: if Cal, it was late]:::5
+```
 
 These are the bones of the solvers, checkers and rule engines that reason for programs today.

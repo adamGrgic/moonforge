@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 300" width="420" height="300" font-family="sans-serif" font-size="13">
+<title>Entailment: every model where the knowledge base holds lies inside the models where the query holds</title>
+<rect x="10" y="10" width="400" height="250" rx="2" fill="#8b96b9" fill-opacity="0.08" stroke="#8b96b9"/>
+<text x="24" y="32" fill="#8b96b9">Every model</text>
+<ellipse cx="225" cy="148" rx="160" ry="98" fill="#4fb87a" fill-opacity="0.18" stroke="#4fb87a" stroke-width="2"/>
+<text x="300" y="80" fill="#4fb87a" font-weight="bold">The query holds</text>
+<ellipse cx="200" cy="160" rx="70" ry="45" fill="#46a8c8" fill-opacity="0.35" stroke="#46a8c8" stroke-width="2"/>
+<text x="200" y="157" text-anchor="middle" fill="#8b96b9" font-weight="bold">The knowledge</text>
+<text x="200" y="174" text-anchor="middle" fill="#8b96b9" font-weight="bold">base holds</text>
+<text x="14" y="284" fill="#8b96b9">It entails the query: there is no model inside the blue and outside the green.</text>
+</svg>
