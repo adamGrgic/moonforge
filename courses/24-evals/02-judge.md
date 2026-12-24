@@ -3,11 +3,12 @@ project: evals2 | 2 · A model as the judge
 joins: ai | Building with AI
 
 # A list of what to look for
+## Lines to check
 "Why is the sky blue?" has no answer of one word, and a good one can be worded in a hundred ways.
 
 A second model reads the answer and grades it: the **judge**. Asked "is this good?", it says what it likes. Asked small questions, each with a yes or a no, it has less room to wander. That list of what to look for is a **rubric**. The grade is the share of its lines that got a yes.
 
-The judge here is a stand-in that reads three kinds of line: `says: word`, `never: word` and `at most: number` of words. The list has one line, and all three answers get the full grade of 1: the long one and the wrong one too.
+The stand-in judge reads three kinds of line: `says: word`, `never: word` and `at most: number` of words. The list has one line, and all three answers get the full grade of 1: the long one and the wrong one too.
 
 **In practice.** Grading with a model as judge and a written rubric is common where answers are free text, such as summaries or advice. Small yes-or-no questions also make it easier to see why an answer lost marks.
 
@@ -117,6 +118,7 @@ console.log('@bars grade', JSON.stringify(grades));
 ```
 
 # The judge has habits
+## Both ways round
 A judge can also be shown two answers and asked which is better. That is how two models, or two ways of asking one, are compared.
 
 But a judge is a model, and models have habits. Shown two answers that are as good as each other, many pick the **first**. Many take the **longer** one for the better one. The stand-in here has both habits.
@@ -124,6 +126,17 @@ But a judge is a model, and models have habits. Shown two answers that are as go
 A habit of place can be caught. Ask twice, the second time with the two changed round. An answer that wins in both places has won. Where the judge only picks whatever stands first, or second, nobody has won: that is a tie.
 
 **In practice.** Model judges are known to favour an answer for its place or length. Careful comparisons swap the order.
+
+```diagram
+across
+title: Asking the judge both ways round: a pair is won only where it is won both times
+ab[A first, then B]:::0 --> one(The judge):::1
+ba[B first, then A]:::0 --> two(The judge):::1
+one --> both{The same winner?}:::2
+two --> both
+both -- yes --> win[That one wins]:::3
+both -- no --> tie[A tie]:::4
+```
 
 > **Try it.** Write `fair(a, b)`: it asks the judge both ways round, and gives `'a'`, `'b'` or `'tie'`.
 
@@ -239,6 +252,7 @@ console.log('@bars fair', JSON.stringify([won.a, won.b, won.tie]));
 ```
 
 # Check the judge against people
+## Against people
 A judge is a model too, so it is tested as one. Have **people** grade some answers by hand. Let the judge grade the same ones, and compare.
 
 The first number to look at is **agreement**: the share of answers that both called the same. It can fool you. Where most answers are good, a judge that says "good" to everything agrees most of the time.
@@ -381,7 +395,103 @@ console.log(`Of the bad answers, the judge caught ${inHundred(caught(ANSWERS))}.
 console.log(`You said ${inHundred(GUESS)}.`);
 ```
 
+## The other way wrong
+`caught` counts the bad answers the judge let by. A judge can be wrong the other way too: calling a good answer bad. Both matter, and one number alone hides which way a judge errs.
+
+> **Then.** Write `falseAlarms(answers)`: of the answers people called good, the share the judge called bad; 0 where people called none good.
+
+```js start alarms.js on
+// Of the answers people called good, the share the judge called bad.
+function falseAlarms(answers) {
+  return 0;
+}
+
+console.log(`Bad answers let by: ${(1 - caught(ANSWERS)).toFixed(2)}.`);
+console.log(`Good ones called bad: ${falseAlarms(ANSWERS).toFixed(3)}.`);
+```
+```js tests
+check('one good answer in eight called bad', () => falseAlarms(ANSWERS), 0.125);
+check('a good answer without the fact', () => falseAlarms([{ people: 'good', fact: false, words: 3 }]), 1);
+check('none called good', () => falseAlarms([{ people: 'bad', fact: false, words: 3 }]), 0);
+check('nothing at all', () => falseAlarms([]), 0);
+```
+```done
+One good answer in eight called bad, and three bad in four let by: this judge errs towards yes. Two numbers say what a judge is worth, where agreement alone hid its habit.
+```
+```js answer
+// Decide before you run: of the answers people called bad, the share that the judge caught.
+const GUESS = 0.25;
+
+// Twelve answers of a model. People read each one, and called it good or bad.
+// `fact` says whether the known fact is in it, and `words` how long it is.
+const ANSWERS = [
+  { people: 'good', fact: true, words: 6 },
+  { people: 'good', fact: true, words: 9 },
+  { people: 'bad', fact: false, words: 31 },
+  { people: 'good', fact: true, words: 12 },
+  { people: 'good', fact: false, words: 7 },
+  { people: 'bad', fact: false, words: 8 },
+  { people: 'good', fact: true, words: 22 },
+  { people: 'bad', fact: false, words: 44 },
+  { people: 'good', fact: true, words: 4 },
+  { people: 'good', fact: true, words: 10 },
+  { people: 'bad', fact: false, words: 26 },
+  { people: 'good', fact: true, words: 5 },
+];
+
+// A stand-in for a judge. Its habit: it takes a long answer for a good one.
+function judge(answer) {
+  return answer.fact || answer.words >= 20 ? 'good' : 'bad';
+}
+
+// The share of answers that the judge and the people call the same.
+function agreement(answers) {
+  let same = 0;
+  for (const answer of answers) if (judge(answer) === answer.people) same += 1;
+  return same / answers.length;
+}
+
+// Of the answers people called bad, the share the judge called bad too.
+function caught(answers) {
+  let [bad, found] = [0, 0];
+  for (const answer of answers) {
+    if (answer.people !== 'bad') continue;
+    bad += 1;
+    if (judge(answer) === 'bad') found += 1;
+  }
+  return found / bad;
+}
+
+// How many answers people called one thing and the judge another.
+function count(people, judged) {
+  return ANSWERS.filter((one) => one.people === people && judge(one) === judged).length;
+}
+
+const inHundred = (share) => `${Math.round(share * 100)} in 100`;
+console.log('In the grid: the rows are what people said, good and then bad.');
+console.log('The columns are what the judge said, good and then bad.');
+console.log('@grid answers', JSON.stringify([
+  [count('good', 'good'), count('good', 'bad')],
+  [count('bad', 'good'), count('bad', 'bad')],
+]));
+console.log(`The judge agrees with people on ${inHundred(agreement(ANSWERS))}.`);
+const good = ANSWERS.filter((one) => one.people === 'good').length;
+console.log(`Saying "good" to everything would agree on ${inHundred(good / ANSWERS.length)}.`);
+console.log(`Of the bad answers, the judge caught ${inHundred(caught(ANSWERS))}.`);
+console.log(`You said ${inHundred(GUESS)}.`);
+
+function falseAlarms(answers) {
+  const good = answers.filter((one) => one.people === 'good');
+  if (good.length === 0) return 0;
+  return good.filter((one) => judge(one) === 'bad').length / good.length;
+}
+
+console.log(`Bad answers let by: ${(1 - caught(ANSWERS)).toFixed(2)}.`);
+console.log(`Good ones called bad: ${falseAlarms(ANSWERS).toFixed(3)}.`);
+```
+
 # Which list catches more
+## A better list
 Here too you are given an empty function and nothing more. What it needs, you have written in this part.
 
 People called each of twelve answers to "Why is the sky blue?" good or bad. The stand-in judge says yes or no to one line of a list, as in the first lab. It still has its habit: to an answer of 40 words or more it says yes, whatever word the line asks for.
@@ -518,3 +628,7 @@ LISTS.forEach((list, at) => {
 });
 if (shares.length) console.log('@bars caught', JSON.stringify(shares));
 ```
+
+<!-- cell -->
+
+Where no answer is known, a judge reads, and a judge has habits: an order it favours, a length it trusts. Ask it both ways round, check it against people, and count how it errs both ways. The next part uses these scores to say whether a change made things worse.

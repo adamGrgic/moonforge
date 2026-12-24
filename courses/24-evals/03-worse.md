@@ -3,6 +3,7 @@ project: evals3 | 3 · A change for the worse
 joins: ai | Building with AI
 
 # Before and after
+## What broke
 You change the **prompt**: the words a model is given, the question and whatever stands before it. Its score goes from 8 of 12 to 9. Is it better?
 
 Look at each question, and not only at the sum. A change can put three answers right and break two that were right. The two it broke are what people meet tomorrow, and the sum hides them. A question that was right and is now wrong is a **regression**: a step back.
@@ -112,12 +113,90 @@ for (const at of broken(was, now)) {
 }
 ```
 
+## What was mended
+A score that rose by one may hide more: some answers mended, others broken. Both lists are needed to see what a change did.
+
+> **Then.** Write `mended(was, now)`: the places where `was` has a 0 and `now` a 1.
+
+```js start mended.js on
+// The places, counted from 0, of the questions that were wrong and are now right.
+function mended(was, now) {
+  return [];
+}
+
+console.log(`Mended: ${mended(was, now).length}, broken: ${broken(was, now).length}.`);
+```
+```js tests
+check('three mended', () => mended(was, now), [4, 6, 10]);
+check('a one that stays a one is neither', () => mended([1, 0], [1, 1]), [1]);
+check('nothing changed, nothing mended', () => mended([0, 1], [0, 1]), []);
+```
+```done
+Three mended and two broken: a score up by one hides five changes. A change that mends many and breaks a few that people rely on may still be the wrong one to let out.
+```
+```js answer
+// The test set: twelve questions, each with the answer known to be right.
+const TEST_SET = [
+  { ask: 'What is 2 + 2?', known: '4' },
+  { ask: 'What is the capital of France?', known: 'Paris' },
+  { ask: 'How many days are in a week?', known: '7' },
+  { ask: 'What colour is a clear sky by day?', known: 'blue' },
+  { ask: 'How many legs has a spider?', known: '8' },
+  { ask: 'What is the opposite of hot?', known: 'cold' },
+  { ask: 'Which planet do we live on?', known: 'Earth' },
+  { ask: 'What is 10 - 7?', known: '3' },
+  { ask: 'How many sides has a triangle?', known: '3' },
+  { ask: 'What is frozen water called?', known: 'ice' },
+  { ask: 'Which month comes first in the year?', known: 'January' },
+  { ask: 'How many minutes are in an hour?', known: '60' },
+];
+
+// A stand-in for a model: its answers from a table, before the prompt was changed and after.
+const BEFORE = ['4', 'Paris', '7', 'blue', '6', 'cold', 'Mars', '3', '3', 'ice', 'March', '50'];
+const AFTER = ['4', 'Paris', '7', 'grey', '8', 'cold', 'Earth', '3', '4', 'ice', 'January', '50'];
+
+// A 1 for each answer of the table that is right, and a 0 for each that is wrong.
+function marks(table) {
+  return TEST_SET.map((one, at) => (table[at] === one.known ? 1 : 0));
+}
+
+// The places, counted from 0, of the questions that were right and are now wrong.
+function broken(was, now) {
+  const places = [];
+  for (let at = 0; at < was.length; at += 1) {
+    if (was[at] === 1 && now[at] === 0) places.push(at);
+  }
+  return places;
+}
+
+const sum = (list) => list.reduce((total, one) => total + one, 0);
+const [was, now] = [marks(BEFORE), marks(AFTER)];
+console.log(`Before: ${sum(was)} of 12. After: ${sum(now)} of 12.`);
+console.log('In the grid: the upper row is before, the lower one after. 1 is right.');
+console.log('@grid right', JSON.stringify([was, now]));
+console.log(`Broken by the change: ${broken(was, now).length}`);
+for (const at of broken(was, now)) {
+  console.log(`  ${TEST_SET[at].ask} It said ${BEFORE[at]}, and now says ${AFTER[at]}.`);
+}
+
+function mended(was, now) {
+  const out = [];
+  was.forEach((one, at) => {
+    if (one === 0 && now[at] === 1) out.push(at);
+  });
+  return out;
+}
+
+console.log(`Mended: ${mended(was, now).length}, broken: ${broken(was, now).length}.`);
+```
+
 # Is the difference real?
+## Luck or not
 A change **won** 9 questions: they were wrong, and are right. It **lost** 3 that were right. Is it better, or was that luck?
 
-Suppose it made no difference. Then each of those 12 questions fell one way or the other like a **coin**: heads for won. Toss 12 coins, and see whether heads come up 9 times or more: one **round**. Play 10,000 rounds, and count how often they do. If luck does it often, the lead proves nothing. Many call a difference real when luck does it less than 1 time in 20, which is 0.05.
+Suppose it made no difference. Then each of those 12 questions fell one way or the other like a **coin**: heads for won. Toss 12 coins, and see whether heads come up 9 times or more: one **round**. Play 10,000 rounds, and count how often they do. If luck does it often, the lead proves nothing. Many call it real when luck does it under 1 time in 20, which is 0.05.
 
-`headsIn(n)` counts the heads in `n` tosses, from the seed of part 1.
+`headsIn(n)` counts the heads in `n` tosses.
 
 **Decide, then run.** How often will luck give 9 to 3? Put it in `GUESS`.
 
@@ -231,7 +310,21 @@ for (const times of [1, 2, 3, 4, 5, 6]) {
 }
 ```
 
+<!-- cell -->
+
+The same lead of three to one, on more questions, worked out exactly: how often a coin alone would give it.
+
+| Questions | Won | Chance that luck does it |
+|---:|---:|---:|
+| 4 | 3 | 0.3125 |
+| 8 | 6 | 0.1445 |
+| 16 | 12 | 0.0384 |
+| 32 | 24 | 0.0035 |
+
+A lead is news only once luck would rarely give it. One time in twenty is a common line to draw; draw yours before you look.
+
 # A gate that says no
+## Two rules
 A check by hand is forgotten on a busy day. So a program checks every change before it goes out, and says no to one for the worse. That is a **gate**.
 
 A gate needs rules that anybody can read. Two will do here:
@@ -342,6 +435,7 @@ console.log('@bars score', JSON.stringify(scores), refused.join(' '));
 ```
 
 # Yes, no or cannot tell
+## Three answers
 The last lab begins with an empty `verdict`. What it needs, you have written in this part. Only `luck(won, lost)` is given, as you made it in the lab before.
 
 A gate that refuses every fall of one question refuses chance. So this one has three answers:
@@ -531,3 +625,7 @@ CHANGES.forEach(({ name, now }, at) => {
 console.log('The bars: before, and after each change. Those the gate refused are marked.');
 console.log('@bars score', JSON.stringify(scores), refused.join(' '));
 ```
+
+<!-- cell -->
+
+A test set with known answers, judges held to people, and a gate that answers yes, no or cannot tell: that is how a change to a prompt or a model is let out, or kept back, on evidence and not on how its answers seem.

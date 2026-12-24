@@ -3,11 +3,12 @@ project: evals1 | 1 · A test set
 joins: ai | Building with AI
 
 # Questions with known answers
+## Same, or not
 A language **model** is a program that answers questions in words. You change how you ask it, and its answers seem better. Seeming is no measure.
 
 Write the questions down, each with the answer you know to be right. That list is a **test set**. Ask every question, compare what the model said with what is known, and count. The count is its **score**.
 
-Here the model is a stand-in: it answers from a table, and some answers are wrong.
+Here the model is a stand-in that answers from a table.
 
 `same(said, known)` decides whether an answer is right. It wants them letter for letter, so `four` is wrong where `4` is known, and so are `Paris.` and `Blue`. The score is lower than the model deserves.
 
@@ -121,7 +122,84 @@ console.log(`Letter for letter: ${strict} of 12. With your same: ${yours} of 12.
 console.log('@bars score', JSON.stringify([strict, yours]));
 ```
 
+## More than one right answer
+Some questions have several right answers: the sky is blue or light blue, we live on Earth or the Earth. A test set may keep a list of them, and an answer is right where it is the same as any.
+
+> **Then.** Write `sameAny(said, knowns)`: whether `same` holds for any answer of the list.
+
+```js start several.js on
+// Right where what was said is the same as any of the known answers.
+function sameAny(said, knowns) {
+  return same(said, knowns[0]);
+}
+
+console.log(sameAny('the Earth', ['Earth', 'the Earth']));
+console.log(sameAny('Light blue.', ['blue', 'light blue']));
+```
+```js tests
+check('the second of two', () => sameAny('the Earth', ['Earth', 'the Earth']), true);
+check('with what same forgives', () => sameAny('Light blue.', ['blue', 'light blue']), true);
+check('none of them', () => sameAny('Mars', ['Earth', 'the Earth']), false);
+check('an empty list has no right answer', () => sameAny('x', []), false);
+```
+```done
+A test set that knows only one way to be right marks a good answer wrong, and a model that says it otherwise looks worse than it is. Write down every answer you would accept.
+```
+```js answer
+// The test set: twelve questions, each with the answer known to be right.
+const TEST_SET = [
+  { ask: 'What is 2 + 2?', known: '4' },
+  { ask: 'What is the capital of France?', known: 'Paris' },
+  { ask: 'How many days are in a week?', known: '7' },
+  { ask: 'What colour is a clear sky by day?', known: 'blue' },
+  { ask: 'How many legs has a spider?', known: '8' },
+  { ask: 'What is the opposite of hot?', known: 'cold' },
+  { ask: 'Which planet do we live on?', known: 'Earth' },
+  { ask: 'What is 10 - 7?', known: '3' },
+  { ask: 'How many sides has a triangle?', known: '3' },
+  { ask: 'What is frozen water called?', known: 'ice' },
+  { ask: 'Which month comes first in the year?', known: 'January' },
+  { ask: 'How many minutes are in an hour?', known: '60' },
+];
+
+// A stand-in for a model: it answers from a table, the same on every run. Some are wrong.
+const TABLE = ['four', 'Paris.', '7', 'Blue', 'six', 'cold',
+  'earth', '3', 'Three.', 'ice', 'March', '60'];
+const model = (ask) => TABLE[TEST_SET.findIndex((one) => one.ask === ask)];
+
+const NUMBERS = { one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7' };
+
+function plain(text) {
+  let small = text.toLowerCase();
+  if (small.endsWith('.')) small = small.slice(0, -1);
+  return NUMBERS[small] ?? small;
+}
+
+let [strict, yours] = [0, 0];
+for (const { ask, known } of TEST_SET) {
+  const said = model(ask);
+  if (said === known) strict += 1;
+  const mark = same(said, known) ? 'right' : 'wrong';
+  if (mark === 'right') yours += 1;
+  console.log(`${mark}: "${said}" where "${known}" is known. ${ask}`);
+}
+console.log(`Letter for letter: ${strict} of 12. With your same: ${yours} of 12.`);
+console.log('@bars score', JSON.stringify([strict, yours]));
+
+function same(said, known) {
+  return plain(said) === plain(known);
+}
+
+function sameAny(said, knowns) {
+  return knowns.some((known) => same(said, known));
+}
+
+console.log(sameAny('the Earth', ['Earth', 'the Earth']));
+console.log(sameAny('Light blue.', ['blue', 'light blue']));
+```
+
 # Score an answer
+## Partial credit
 A model seldom answers in one word. Asked for the capital of France, it says `The capital of France is Paris.` Letter for letter that is wrong, and yet it is right.
 
 One way out is to compare **words**. Cut both into words, and ask how many of the known answer's words are in what was said. All of them is 1, half of them is 0.5, and none is 0. So an answer can be partly right, and the score of a test set is the sum.
@@ -284,7 +362,12 @@ const fooled = credit('Paris is wrong.', 'Paris').toFixed(2);
 console.log(`"Paris is wrong." where "Paris" is known gets ${fooled}. You said ${GUESS}.`);
 ```
 
+<!-- cell -->
+
+Credit by shared words is easy to compute and easy to fool: an answer that names everything gets full marks, and "not" costs nothing. It is a quick first look over many answers, and a reason to read the ones it scores highest and lowest yourself.
+
 # How many questions are enough
+## Luck in a score
 A model that is right 7 times in 10 will not get 7 of every 10 questions. On one short test set it gets 9, on another 5. That is **chance**, and it says nothing of the model.
 
 The more questions, the less the score swings. To see how much, the stand-in here is right 7 times in 10. Whether it is right each time comes from a **seed**: a number the program begins from, so that every run gives the same. `score(n)` asks it `n` questions and gives the share it got right.
@@ -294,6 +377,65 @@ Suppose you made 200 test sets of `n` questions each.
 **Decide, then run.** With 10 questions, how far apart will the worst score and the best be? Put it in `GUESS` first.
 
 **In practice.** A small test set can make two models look different when they are not. Careful reports give a score with a range around it, or run the test more than once, so that the swing of chance is in plain sight.
+
+```sim
+// The same model, tested again and again on new questions: each step is one test, and its
+// score is added to the bars. Few questions, and the scores spread wide; many, and they gather.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'questions', kind: 'number', default: 20, range: [5, 200], says: 'Questions in each test' },
+          { name: 'right', kind: 'number', default: 0.7, range: [0.1, 0.95], says: 'The chance the model is right on a question' },
+        ],
+        measures: [{ name: 'tests' }],
+      },
+      init: (params, seed) => ({ n: Math.round(params.questions), p: params.right, bins: Array(20).fill(0), tests: 0, last: null, random: seed }),
+      step(state) {
+        let right = 0;
+        let random = state.random;
+        for (let at = 0; at < state.n; at += 1) {
+          const [r, next] = drawn(random);
+          random = next;
+          if (r < state.p) right += 1;
+        }
+        const score = right / state.n;
+        const bin = Math.min(19, Math.floor(score * 20));
+        const bins = state.bins.slice();
+        bins[bin] += 1;
+        return { ...state, bins, tests: state.tests + 1, last: score, random };
+      },
+      measures: (state) => ({ tests: state.tests }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const wide = (view.width - 40) / 20;
+        const floor = view.height - 40;
+        const most = Math.max(1, ...state.bins);
+        state.bins.forEach((count, at) => {
+          const tall = ((floor - 40) * count) / most;
+          c.fillStyle = view.look.inks[2];
+          c.fillRect(20 + at * wide + 1, floor - tall, wide - 2, tall);
+        });
+        c.strokeStyle = view.look.accent;
+        c.beginPath();
+        c.moveTo(20 + state.p * 20 * wide, 30);
+        c.lineTo(20 + state.p * 20 * wide, floor);
+        c.stroke();
+        c.fillStyle = view.look.dim;
+        c.font = '14px sans-serif';
+        c.fillText('0', 20, floor + 18);
+        c.fillText('1', view.width - 28, floor + 18);
+        c.fillText('scores of each test; the line is how good the model really is', 20, 22);
+      },
+      says: (state) => `${state.tests} tests of ${state.n} questions; the last scored ${state.last === null ? 'nothing yet' : state.last.toFixed(2)}.`,
+    },
+  },
+  { title: 'Scores of many tests', steps: 300, rate: 20 },
+);
+```
 
 > **Try it.** Write `swing(n)`: the lowest and the highest of 200 scores, as `[lowest, highest]`.
 
@@ -402,6 +544,7 @@ for (const n of [10, 40, 160, 640]) {
 ```
 
 # From questions to a score
+## A scorer
 This lab gives you an empty `score` and nothing more. What it needs, you have written in this part.
 
 `question(i)` gives question number `i`, of 320 that all differ: its words in `ask`, and in `known` the number that is right. `model(ask)` is the stand-in. It is right 7 times in 10, and it says its number as it likes: `7`, `seven`, `Seven.` or `It is seven.` To help, `LETTERS[7]` is `seven`.
@@ -541,3 +684,93 @@ for (const n of [20, 80, 320]) {
   if (share >= 0) console.log(`@line score/score ${n} ${share}`);
 }
 ```
+
+## A score and its swing
+A score alone hides how far luck could have moved it. The rule from "How many questions are enough" says how far: a share p on n questions swings about 2 × √(p(1 − p) / n) either way.
+
+> **Then.** Write `swingOf(share, n)`: that swing, so that a score can be said as 0.71 ± 0.05.
+
+```js start swing.js on
+// How far a share on n questions may be moved by luck, either way: 2 times the square root
+// of share times (1 - share), divided by n. `Math.sqrt` is the square root.
+function swingOf(share, n) {
+  return 0;
+}
+
+for (const n of [20, 80, 320]) {
+  seed = 19;
+  const share = score(n);
+  console.log(`${n} questions: ${share.toFixed(2)} ± ${swingOf(share, n).toFixed(2)}`);
+}
+```
+```js tests
+check('seven in ten on a hundred', () => Math.abs(swingOf(0.7, 100) - 2 * Math.sqrt(0.21 / 100)) < 1e-12);
+check('a sure model does not swing', () => swingOf(1, 50), 0);
+check('four times the questions, half the swing', () => Math.abs(swingOf(0.5, 400) * 2 - swingOf(0.5, 100)) < 1e-12);
+```
+```done
+0.85 ± 0.16 on twenty questions, and 0.70 ± 0.05 on 320: the first was never sure of anything near 0.85. Say a score with its swing, and two scores whose swings overlap are not yet told apart.
+```
+```js answer
+// Chance from a seed: a number from 0 to 1, and the same ones on every run.
+let seed = 19;
+function chance() {
+  seed = (seed * 1664525 + 1013904223) % 4294967296;
+  return seed / 4294967296;
+}
+
+// The numbers in letters: LETTERS[7] is 'seven'.
+const LETTERS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine',
+  'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen',
+  'eighteen', 'nineteen'];
+
+function question(i) {
+  const a = (i + 3) % 8;
+  const b = (Math.floor(i / 8) + 3 * a) % 8;
+  const c = (Math.floor(i / 64) + a + b) % 5;
+  return { ask: `What is ${a} + ${b} + ${c}?`, known: a + b + c };
+}
+
+// A stand-in for a model. It is right 7 times in 10, and says its number as it likes.
+function model(ask) {
+  const sum = ask.match(/\d+/g).map(Number).reduce((total, one) => total + one, 0);
+  const number = chance() < 0.7 ? sum : sum + 1;
+  const word = LETTERS[number];
+  const ways = [`${number}`, word, `${word[0].toUpperCase()}${word.slice(1)}.`, `It is ${word}.`];
+  return ways[Math.floor(chance() * ways.length)];
+}
+
+function score(n) {
+  let right = 0;
+  for (let i = 0; i < n; i += 1) {
+    const { ask, known } = question(i);
+    const said = model(ask).toLowerCase().split(/[^a-z0-9]+/);
+    if (said.includes(`${known}`) || said.includes(LETTERS[known])) right += 1;
+  }
+  return right / n;
+}
+
+for (let i = 0; i < 4; i += 1) {
+  const { ask, known } = question(i);
+  console.log(`${ask} It says "${model(ask)}", and ${known} is known.`);
+}
+for (const n of [20, 80, 320]) {
+  const share = score(n);
+  console.log(`${n} questions: ${share >= 0 ? share.toFixed(2) : 'no score yet'}`);
+  if (share >= 0) console.log(`@line score/score ${n} ${share}`);
+}
+
+function swingOf(share, n) {
+  return 2 * Math.sqrt((share * (1 - share)) / n);
+}
+
+for (const n of [20, 80, 320]) {
+  seed = 19;
+  const share = score(n);
+  console.log(`${n} questions: ${share.toFixed(2)} ± ${swingOf(share, n).toFixed(2)}`);
+}
+```
+
+<!-- cell -->
+
+Questions with known answers, a comparison that forgives how a thing is said, a share, and how far luck moves it: a score you can trust is all four. The next part asks what to do where no answer is known, and a judge must read.
