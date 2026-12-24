@@ -29,35 +29,36 @@ const offers = [
   { id: 'tiny', name: 'Tiny', note: 'For small things' },
 ];
 
-test('the list leaves out the default entry, names each with its version, and marks the one the default stands for', () => {
-  const { list } = modelsOf({ models: offers });
+test('the list leaves out the default entry, names each with its version, and marks the one the server says the default stands for', () => {
+  const { list } = modelsOf({ models: offers, default_is: 'deep' });
   assert.deepEqual(list.map((one) => [one.name, one.about, one.chosen, one.isDefault]), [
     ['Deep 5.5', 'For the hardest work', true, true],
     ['Swift 4.5', 'Quick', false, false],
     ['Tiny', 'For small things', false, false],
   ]);
+  assert.equal(modelsOf({ models: offers }).list.some((one) => one.isDefault), false, 'never worked out here, from the note');
 });
 
 test('the line shows the name alone: what was reported exactly, else the one chosen, else the one the default stands for', () => {
-  assert.equal(modelsOf({ models: offers }).line, 'Deep 5.5', 'before any report, by the default note, with no "(default)"');
-  assert.equal(modelsOf({ models: offers, reported: 'maker-deep-5-5-20261101' }).line, 'Deep 5.5');
-  assert.equal(modelsOf({ models: offers, chosen: 'swift' }).line, 'Swift 4.5', 'chosen, and not yet run on');
+  assert.equal(modelsOf({ models: offers, default_is: 'deep' }).line, 'Deep 5.5', 'before any report, with no "(default)"');
+  assert.equal(modelsOf({ models: offers, default_is: 'deep', reported: 'maker-deep-5-5-20261101' }).line, 'Deep 5.5');
+  assert.equal(modelsOf({ models: offers, default_is: 'deep', chosen: 'swift' }).line, 'Swift 4.5', 'chosen, and not yet run on');
   assert.equal(modelsOf({ models: offers, chosen: 'swift', reported: 'maker-swift-4-5' }).line, 'Swift 4.5');
   assert.equal(modelsOf({ models: offers, chosen: 'swift' }).list.find((one) => one.chosen)?.name, 'Swift 4.5');
 });
 
-test('what the program reports it ran on is what is shown and checked, where it differs from what was chosen or the note names', () => {
-  const after = modelsOf({ models: offers, chosen: 'deep', reported: 'maker-swift-4-5' });
-  assert.deepEqual([after.line, after.list.find((one) => one.chosen)?.name, after.list.find((one) => one.isDefault)?.name], ['Swift 4.5', 'Swift 4.5', 'Deep 5.5'], 'the report over the choice and the note');
-  const since = modelsOf({ models: offers, chosen: 'deep', reported: 'maker-swift-4-5' }, true);
+test('what the program reports it ran on is what is shown and checked, where it differs from what was chosen or the default stands for', () => {
+  const after = modelsOf({ models: offers, default_is: 'deep', chosen: 'deep', reported: 'maker-swift-4-5' });
+  assert.deepEqual([after.line, after.list.find((one) => one.chosen)?.name, after.list.find((one) => one.isDefault)?.name], ['Swift 4.5', 'Swift 4.5', 'Deep 5.5'], 'the report over the choice and the default');
+  const since = modelsOf({ models: offers, default_is: 'deep', chosen: 'deep', reported: 'maker-swift-4-5' }, true);
   assert.deepEqual([since.line, since.list.find((one) => one.chosen)?.name], ['Deep 5.5', 'Deep 5.5'], 'a choice made since its last report, till it reports again');
 });
 
-test('a default whose note says none stands for what was reported, and with nothing known there is no name to show', () => {
-  const quiet = offers.map((one) => (one.id === 'default' ? { ...one, note: 'The usual one' } : one));
-  assert.equal(modelsOf({ models: quiet }).line, null);
-  const ran = modelsOf({ models: quiet, reported: 'maker-swift-4-5' });
+test('where the server says nothing of the default, and nothing was reported, there is no name to show', () => {
+  assert.equal(modelsOf({ models: offers }).line, null);
+  const ran = modelsOf({ models: offers, reported: 'maker-swift-4-5', default_is: 'swift' });
   assert.deepEqual([ran.line, ran.list.find((one) => one.isDefault)?.name, ran.list.find((one) => one.chosen)?.name], ['Swift 4.5', 'Swift 4.5', 'Swift 4.5']);
+  assert.equal(modelsOf({ models: offers, default_is: 'made-up' }).list.some((one) => one.isDefault), false, 'an id it does not offer marks none');
   assert.equal(modelsOf({}).line, null);
   assert.equal(modelsOf({ model: 'Default' }).line, null, 'never a word that is no model');
 });

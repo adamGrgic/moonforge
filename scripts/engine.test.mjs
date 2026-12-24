@@ -230,13 +230,37 @@ test('the agent started for the person is given the model its line names before 
     await served(at, STANDIN, { STANDIN_AGENT: '1', STANDIN_MODELS_LATE: '1', HOME: join(at, 'home'), STANDIN_RECORD: record }, async ({ ask }) => {
       const connected = await ask('POST', '/ask/connect?in=loop', { program: 'standin' });
       assert.equal(connected.status, 200, JSON.stringify(connected.said));
-      // Ask is read as its line is drawn: once while its program's list is empty, then again.
+      // Ask is read as its line is drawn: once while its program's list is empty, and again at once, which does not ask it again.
       await ask('GET', '/ask?in=loop');
+      await ask('GET', '/ask?in=loop');
+      const listed = () => lines(record).filter((one) => one.asked === 'GET /api/providers/standin/models').length;
+      assert.equal(listed(), 1, 'an empty list is kept a short while, not asked for at every look');
+      // Asked again once that while is over, or at once where the person asks: then it has one.
+      await ask('POST', '/ask/check?in=loop');
       const seen = await ask('GET', '/ask?in=loop');
       const slots = lines(record).filter((one) => one.slot).map((one) => one.slot.model ?? null);
       // What the turn's program is started with is the slot's model (Mythwright's package passes `--model` from it): so the slot has it.
       assert.equal(slots.at(-1), 'deep', `the slot is given the model the default stands for: ${JSON.stringify(slots)}`);
       assert.equal(seen.said.on?.chosen, 'deep', JSON.stringify(seen.said.on));
+      assert.equal(seen.said.on?.default_is, 'deep', 'the page is told which the default stands for');
+    });
+  }));
+
+test('only a model its program offers can be chosen, it is sent by the slot\'s name alone, and the default clears what was chosen', { skip: noServer }, () =>
+  scratch(async (at) => {
+    const record = join(at, 'own.jsonl');
+    await served(at, STANDIN, { STANDIN_AGENT: '1', HOME: join(at, 'home'), STANDIN_RECORD: record }, async ({ ask }) => {
+      assert.equal((await ask('POST', '/ask/connect?in=loop', { program: 'standin' })).status, 200);
+      await ask('GET', '/ask?in=loop');
+      const refused = await ask('POST', '/ask/model', { model: 'made-up' });
+      assert.deepEqual([refused.status, refused.said.code], [400, 1005], JSON.stringify(refused.said));
+      const sent = () => lines(record).filter((one) => one.slot).map((one) => one.slot);
+      const before = sent().length;
+      assert.equal((await ask('POST', '/ask/model', { model: 'swift' })).status, 200);
+      assert.deepEqual(sent().slice(before), [{ name: 'guide', model: 'swift' }], 'nothing else of the slot is sent back, so none is widened');
+      assert.equal((await ask('GET', '/ask?in=loop')).said.on?.chosen, 'swift');
+      assert.equal((await ask('POST', '/ask/model', { model: 'default' })).status, 200);
+      assert.equal(sent().at(-1).model, '', 'the default clears it, as "" does there and null does not');
     });
   }));
 

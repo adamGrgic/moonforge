@@ -95,7 +95,10 @@ if (args[0] === 'version') {
         if (route === 'GET /api/agents') return say(200, { agents: agent.active ? [{ ...agent, model_name: named(), model_reported: process.env.STANDIN_REPORTED ?? null }] : [], providers: [] });
         if (route === 'POST /api/agents') {
           const said = JSON.parse(body || '{}');
-          Object.assign(agent, said, { active: true });
+          // As Mythwright keeps a slot: what is not said, or said null, is kept as it was; a model said "" is cleared.
+          for (const [key, value] of Object.entries(said)) if (value !== null) agent[key] = value;
+          if (said.model === '') agent.model = null;
+          agent.active = true;
           record({ slot: said });
           return say(200, { ...agent, model_name: named() });
         }

@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::OnceLock;
 use std::sync::mpsc::channel;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
@@ -184,7 +184,9 @@ pub fn signed_out(title: &str, command: &str) -> String {
 /// What is known of the model an agent runs on, put on what Ask is told of it (`on`), as it was said, for the page to make readable
 /// (src/ask/models.ts): `model`, as the carried Mythwright names it (`model_name` of its slot); `chosen`, the id chosen for its slot;
 /// `reported`, the id its program last said it ran on; and `models`, those its program said it offers, each by its id, its label, its
-/// note and whether it is its program's own default. Each only where it was said: none is guessed, and none is written in here.
+/// note and whether it is its program's own default; and `default_is`, the id of the one its program's own default stands for
+/// (`stands_for`), worked out here alone, which the page marks and names. Each only where it was said: none is guessed, and none is
+/// written in here.
 pub fn modelled(on: &mut Value, slot: &Value, offers: Option<&Value>) {
     let said = |value: &Value| value.as_str().map(str::trim).filter(|one| !one.is_empty()).map(|one| json!(one));
     for (into, from) in [("model", "model_name"), ("chosen", "model"), ("reported", "model_reported")] {
@@ -205,20 +207,38 @@ pub fn modelled(on: &mut Value, slot: &Value, offers: Option<&Value>) {
     if !named.is_empty() {
         on["models"] = json!(named);
     }
+    // What it reported tells what its default stands for only while nothing is chosen: else it ran on what was.
+    let unchosen = said(&slot["model"]).is_none_or(|one| one == "default");
+    let reported = slot["model_reported"].as_str().filter(|_| unchosen);
+    let own_default = offers
+        .and_then(|said| said["models"].as_array())
+        .is_some_and(|all| all.iter().any(|one| one["id"] == "default"));
+    if let Some(id) = stands_for(offers, reported).filter(|_| own_default) {
+        on["default_is"] = json!(id);
+    }
 }
 
-/// What is sent to the carried Mythwright to give a slot another model, as `mw agent set NAME --model M` sends it: the slot as it is,
-/// so that nothing else of it changes, with the model chosen; `default`, or nothing, for none, so its program chooses.
+/// What is sent to the carried Mythwright to give a slot another model, as `mw agent set NAME --model M` sends it: its name and the
+/// model alone, so that all else of it is kept as it is there; `default`, or nothing, as `""`, which is what clears a slot's model
+/// (where `null` would keep it), so that its program chooses.
 pub fn with_model(slot: &Value, model: &str) -> Value {
-    let mut said = json!({ "name": slot["name"] });
-    for field in ["adapter", "project", "channel", "scopes", "permission_mode", "instructions"] {
-        if !slot[field].is_null() {
-            said[field] = slot[field].clone();
-        }
-    }
     let model = model.trim();
-    said["model"] = if model.is_empty() || model == "default" { Value::Null } else { json!(model) };
-    said
+    json!({ "name": slot["name"], "model": if model == "default" { "" } else { model } })
+}
+
+/// Whether a model's id is one of those its program said it offers: nothing else is ever sent for a slot.
+pub fn offers_model(offers: Option<&Value>, id: &str) -> bool {
+    !id.trim().is_empty()
+        && offers.and_then(|said| said["models"].as_array()).is_some_and(|all| all.iter().any(|one| one["id"] == id))
+}
+
+/// How long a list of models that came empty is kept before its program is asked again: one that came with models is kept all
+/// session, and one asked before its program answered is empty, so is asked again soon, but not at every look.
+pub const EMPTY_KEPT: Duration = Duration::from_secs(30);
+
+/// Whether what a program said of its models, asked at `asked`, is still taken at `now` rather than asked again.
+pub fn kept_still(said: &Value, asked: Instant, now: Instant) -> bool {
+    said["models"].as_array().is_some_and(|all| !all.is_empty()) || now.saturating_duration_since(asked) < EMPTY_KEPT
 }
 
 /// The model to run on where none was chosen and its program has said none: the one its provider marks as its default, or else its
