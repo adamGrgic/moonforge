@@ -22,6 +22,8 @@ import type { Code } from './tree.ts';
 export { lineOf, ofLine, projectLine, projectOf } from './dropping.ts';
 
 const OPEN = 'moonforge.unfolded';
+/** The lesson whose folders were last unfolded as it was opened. */
+const OPENED = 'moonforge.unfolded.for';
 /** Among the branches that are open: that they were kept since rocketfactory is a project of its own. */
 const WITH_WORKSPACES = 'workspaces apart';
 export const SIGNS: Readonly<Record<string, string>> = {
@@ -118,11 +120,9 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
   // A branch folded has its lines shrink away first, and one unfolded has its lines grow in (folding.ts), so nothing under them jumps.
   const box = useRef<HTMLDivElement>(null);
   const growing = useRef<string[]>([]);
-  const drawnOpen = () => new Set([...unfolded, ...(sections?.of().under ?? [])]);
   const unfold = (next: readonly string[]) => {
-    const was = drawnOpen();
-    const forced = new Set(sections?.of().under ?? []);
-    const folding = [...was].filter((one) => !next.includes(one) && !forced.has(one));
+    const was = new Set(unfolded);
+    const folding = [...was].filter((one) => !next.includes(one));
     const commit = () => {
       growing.current = next.filter((one) => !was.has(one));
       setUnfolded(next);
@@ -147,12 +147,16 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
     last = { here, project: places.project.id };
   }, [here]);
 
-  // On the page a lesson opened is unfolded, and the folders round it, and that is kept as the person's own unfolding: going to another
-  // lesson folds nothing, so any number stay unfolded until their chevrons fold them.
+  // On the page a lesson is unfolded as it is opened, and the folders round it, once: that is kept as the person's own unfolding, and
+  // after it their folds rule, so an ancestor of the open lesson may be folded and stays folded, through a scroll and a reload. Which
+  // lesson was last unfolded so is kept, so that a reload does not unfold it again. Going to another lesson folds nothing.
   const opening = sections?.of().under ?? [];
+  const openedLesson = sections?.of().lesson ?? null;
   useEffect(() => {
+    if (!openedLesson || kept.read(OPENED) === openedLesson) return;
+    kept.write(OPENED, openedLesson);
     if (opening.some((one) => !unfolded.includes(one))) open(...opening);
-  }, [opening.join('\n')]);
+  }, [openedLesson]);
 
   // While something is typed in its search, the index shows every name whole, numbers and all, so a line is found by its number and
   // what was found is marked where it is; otherwise only the project's own parts and lessons are numbered (`shownName`).
@@ -275,7 +279,7 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
         fold="chevron"
         guides
         icon={sign}
-        expanded={sections ? [...new Set([...unfolded, ...sections.of().under])] : unfolded}
+        expanded={unfolded}
         onExpanded={unfold}
         current={litLine}
         // On the page the keyboard's line is the lit one, so that one line alone has a ground; moving it by the keys moves what is lit.
@@ -307,7 +311,8 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
           const { part, component, output } = ofLine(node.id);
           if (node.kind === 'project') return level === 'all' ? sections!.down(projectOf(node.id) ?? '') : turn(node.id);
           if (component === null) {
-            if (part === here) return turn(node.id);
+            // On the page a part's line is its fold, as a folder's is, wherever it is.
+            if (part === here || sections) return turn(node.id);
             places.goTo(part);
             // It was gone to from here, so this is still what is looked at.
             app.openView('projects');

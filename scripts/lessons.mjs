@@ -27,8 +27,25 @@ try {
     for (const which of [...new Set([Math.min(1, parts.length - 1), parts.length - 1])]) {
       const line = lines(page, 1).nth(which);
       const said = name((await line.textContent()) ?? '');
+      const folded = await line.getAttribute('aria-expanded');
       await line.click();
       await page.waitForTimeout(700);
+      // A part of several lessons is a fold: its press turns it, and its first lesson is opened from its own line under it.
+      if (folded !== null && (await line.getAttribute('aria-expanded')) !== folded) {
+        if ((await line.getAttribute('aria-expanded')) === 'false') (await line.click(), await page.waitForTimeout(700));
+        // Down its first lines until one opens a lesson: a folder of folders is a fold as well.
+        const before = await page.evaluate(() => [...document.querySelectorAll('.nb-page h2')].find((one) => one.checkVisibility())?.textContent ?? '');
+        let next = line.locator('xpath=following-sibling::*[1]');
+        for (let deeper = 0; deeper < 3; deeper++) {
+          const was = await next.getAttribute('aria-expanded');
+          await next.locator('.mg-outline-name').click();
+          await page.waitForTimeout(700);
+          const now = await page.evaluate(() => [...document.querySelectorAll('.nb-page h2')].find((one) => one.checkVisibility())?.textContent ?? '');
+          if (now !== before || was === null) break;
+          if ((await next.getAttribute('aria-expanded')) === 'false') (await next.locator('.mg-outline-name').click(), await page.waitForTimeout(700));
+          next = next.locator('xpath=following-sibling::*[1]');
+        }
+      }
       const shown = await page.evaluate(() => [...document.querySelectorAll('.nb-page h2')].find((one) => one.checkVisibility())?.textContent ?? '');
       const intro = await page.evaluate((shown) => {
         const all = [...document.querySelectorAll('.pg-left .mg-outline-tree [role=treeitem]')];
@@ -61,8 +78,9 @@ try {
   if (await page.$('.mf-level-up')) (await page.click('.mf-level-up'), await page.waitForTimeout(400));
   await page.locator('.pg-left .mg-outline-tree [role=treeitem]', { hasText: 'GPUs' }).first().click();
   await page.waitForTimeout(600);
-  await page.locator('.pg-left .mg-outline-tree [role=treeitem]', { hasText: 'Computing without' }).first().click();
-  await page.waitForTimeout(800);
+  // A part's line is its fold: pressed only where it is folded.
+  const computing = page.locator('.pg-left .mg-outline-tree [role=treeitem]', { hasText: 'Computing without' }).first();
+  if ((await computing.getAttribute('aria-expanded')) !== 'true') (await computing.click(), await page.waitForTimeout(800));
   await page.locator('.pg-left .mg-outline-tree [role=treeitem]', { hasText: /^\W*Groups/ }).first().click();
   await page.waitForTimeout(800);
   const row = page.locator('.pg-left .mg-outline-tree [role=treeitem]', { hasText: 'No picture at all' }).first();
@@ -93,6 +111,25 @@ try {
   const folds = unfolded.every(Boolean) && bold.length === 1 && bold[0].includes(third);
   console.log(`${folds ? 'ok' : 'not ok'}  three lessons stay unfolded (${unfolded.join(', ')}), and the open one alone is bold (${bold.join(', ')})`);
   failed += folds ? 0 : 1;
+  // A part holding the open lesson folds by a press on its line, and stays folded through a scroll of the page and a reload; its dot
+  // says the lesson open is in it.
+  const holder = line('Thinking in parallel');
+  await holder.locator('.mg-outline-name').click();
+  await page.waitForTimeout(700);
+  await page.evaluate(() => [...document.querySelectorAll('.pg-main > .nb')].find((one) => one.checkVisibility())?.scrollTo({ top: 400 }));
+  await page.waitForTimeout(500);
+  const scrolled = await holder.getAttribute('aria-expanded');
+  await page.reload();
+  await page.waitForSelector('.pg-left .mg-outline-tree [role=treeitem]');
+  await page.waitForTimeout(1500);
+  const reloaded = await line('Thinking in parallel').getAttribute('aria-expanded');
+  const marked = await line('Thinking in parallel').evaluate((one) => one.classList.contains('is-now'));
+  const stays = scrolled === 'false' && reloaded === 'false' && marked;
+  console.log(`${stays ? 'ok' : 'not ok'}  the part holding the open lesson folds by a press on its line, and stays folded after a scroll and a reload, its dot still here (${scrolled}, ${reloaded}, ${marked})`);
+  failed += stays ? 0 : 1;
+  if (process.env.SHOT) (await page.mouse.move(900, 600), await page.screenshot({ path: process.env.SHOT.replace('.png', '-folded.png') }));
+  await line('Thinking in parallel').locator('.mg-outline-name').click();
+  await page.waitForTimeout(700);
   // Only the project's own parts and lessons are numbered: no line under them begins with "N · ". Typed in the search, a number
   // still finds its line, shown whole.
   const numbered = await page.evaluate(() => [...document.querySelectorAll('.pg-left .mg-outline-tree [role=treeitem]')].filter((one) => Number(one.getAttribute('aria-level')) > 1 && /^\d+ · /.test(one.querySelector('.mg-outline-name')?.textContent ?? '')).map((one) => one.textContent));
