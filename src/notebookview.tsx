@@ -84,7 +84,8 @@ export function Notebook({ app, bench, sliders, light, onOpen, focus, onward }: 
   const { folder, lesson, files } = bench.folder;
   const text = lesson ? bench.codeOf(lesson.id) : '';
   const all = files.map(({ id, kind, name }) => ({ id, kind: kind as Code, name, text: bench.codeOf(id) }));
-  const rest: Way = lesson?.anew ? 'anew' : 'on';
+  // Each cell goes on from those above it: one lesson-wide choice of it is to come back as a design of its own.
+  const rest: Way = 'on';
   const key = JSON.stringify([text, all, rest]);
   const { pieces, ran, chains } = useMemo(() => {
     const pieces = piecesOf(text, all);
@@ -212,12 +213,6 @@ export function Notebook({ app, bench, sliders, light, onOpen, focus, onward }: 
       <div class="nb-page" ref={page} key={focus ? (shownNow ?? '') : undefined} data-changed={focus && changed ? '' : undefined}>
         <div class="nb-head">
           <h2>{folder?.name ?? (lesson && focus ? tree.titleOf(lesson) : lesson?.name) ?? files[0]?.name ?? 'Nothing here yet'}</h2>
-          {pieces.some((one) => one.kind !== 'words') && (
-            <span class="nb-way">
-              <span>Each cell</span>
-              <Segmented label="Each cell" options={['on', 'anew'] as const} names={{ on: 'Goes on', anew: 'Begins anew' }} value={rest} onChange={(to: Way) => tree.goOn((lesson ?? tree.lessonFor(folder, files[0] ?? null)).id, to === 'on')} />
-            </span>
-          )}
         </div>
         {pieces.length > 0 && <Add after={-1} />}
         {Writing({ after: -1 })}
