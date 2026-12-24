@@ -2,6 +2,7 @@ workspace: nn | Neural networks
 project: nn1 | 1 · A neuron, and a few more
 
 # One neuron
+## Weigh, add, decide
 A **neuron** does three things. It multiplies each input by a weight, adds them up with a number of its own (the **bias**), and decides from the sum what to say.
 
 The simplest decision: say 1 if the sum is above 0, and else 0.
@@ -46,6 +47,7 @@ AND = ([1, 1], -1.5)
 NOT = ([-1], 0.5)
 ```
 
+## A neuron that takes a vote
 The same small sum can take a vote. Give a neuron three inputs, and have it say 1 when **at least two** of them are on.
 
 > **Then.** Find the weights and the bias of `MAJORITY`.
@@ -81,6 +83,7 @@ MAJORITY = ([1, 1, 1], -1.5)
 ```
 
 # What one cannot do
+## One straight line
 XOR says 1 when exactly one of two is on. Try to find weights for it. You will not: a neuron draws **one straight line**, and here no line has the two 1s on one side and the two 0s on the other.
 
 In 1969 a book proved this, and for years few people wanted to hear of neural networks.
@@ -123,6 +126,7 @@ def xor(a, b):
     return neuron([either, both], [1, -1], -0.5)
 ```
 
+## XOR another way, and one number wrong
 Here is XOR built another way: **either** of the two, and **not both**, joined by an AND. It prints the wrong answers, and one number is to blame.
 
 > **Then.** Read the four answers it prints, find the number that is wrong, and mend it.
@@ -160,6 +164,7 @@ def xor(a, b):
 ```
 
 # Why it has to bend
+## A line of a line is a line
 Layers that only multiply and add can be rolled into one: a line of a line is a line. So between the layers there must be something that **bends**.
 
 The one used most is **ReLU**: what is below 0 becomes 0, and the rest stays. One bend, and it costs next to nothing.
@@ -206,6 +211,7 @@ def tent(x):
     return WEIGHTS[0] * relu(x - 1) + WEIGHTS[1] * relu(x - 2) + WEIGHTS[2] * relu(x - 3)
 ```
 
+## A ramp from two bends
 The same bends make other shapes. A **ramp** is 0 up to 1, rises to 1 at 2, and stays at 1 after that.
 
 > **Then.** Write `ramp(x)` from `relu` alone. How many bends does it need, and which way does each one turn?
@@ -242,6 +248,7 @@ def ramp(x):
     return relu(x - 1) - relu(x - 2)
 ```
 
+## Two tents side by side
 Two tents, the second a step to the right: `twice(x)` adds `tent(x)` and `tent(x - 1)`. Each of them tops out at 1.
 
 > **Then.** Before you run it, decide how high `twice` goes, and write that in `TOP`. Then run it, and look at the line.
@@ -287,6 +294,7 @@ TOP = 1
 ```
 
 # A whole layer at once
+## A table of numbers
 A layer is many neurons that see the same inputs. Put the weights of each in a row, and the layer is a **table of numbers**, a matrix. What the layer does is: that table times the inputs, plus the biases.
 
 That is why neural networks run on graphics cards. Multiplying tables is the same small sum millions of times over, and no sum needs another.
@@ -327,6 +335,7 @@ def size(sizes):
     return sum(a * c + c for a, c in zip(sizes, sizes[1:]))
 ```
 
+## Skip the zeros
 Many weights of a trained network are 0, and a sum need not multiply by them. Count the work, and do less of it.
 
 > **Then.** Write `counted(W, b, x)`: the same answers as `layer`, and how many multiplications it took, skipping every weight that is 0.
@@ -369,6 +378,7 @@ def counted(W, b, x):
 ```
 
 # From scores to chances
+## Softmax
 The last layer gives a score to each answer: cat 2.0, dog 1.0, bird 0.1. We want chances that add up to 1.
 
 **Softmax**: take e to the power of each score, then divide by the sum. Everything is above 0, the order stays, and what is a little ahead gets **much** ahead.
@@ -411,6 +421,7 @@ def softmax(scores):
     return [one / total for one in raised]
 ```
 
+## A temperature
 A language model divides its scores by a **temperature** before softmax. Below 1 it grows surer of its first choice, and above 1 it spreads its chances out.
 
 > **Then.** Write `warm(scores, t)`: softmax of each score divided by `t`, with the trick still in it.
