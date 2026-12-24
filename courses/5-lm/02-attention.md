@@ -52,7 +52,54 @@ def softmax(scores):
 def attend(query, keys, values):
     root = math.sqrt(len(query))
     shares = softmax([sum(q * k for q, k in zip(query, key)) / root for key in keys])
-    return shares, [sum(s * value[i] for s, value in zip(shares, values)) for i in range(len(values[0]))]
+    mix = [sum(s * value[i] for s, value in zip(shares, values)) for i in range(len(values[0]))]
+    return shares, mix
+```
+
+## Why the root
+A fit is a sum over the numbers of a key, so wider keys give larger fits. And softmax of large fits is all or nothing: one share near 1, the rest near 0. Then a word hears only one other, and while it learns, a small change to a fit changes nothing at all.
+
+Dividing by the root keeps the fits about as large at any width.
+
+Here one query meets three keys, which fit it less and less. At a width of 64, how large is the largest share, with the root and without it? Decide, then run.
+
+> **Then.** Write `largest(width, scaled)`: the largest of the three shares, with the root where `scaled` is true, and without it where it is not.
+
+```python start root.py on
+def largest(width, scaled):
+    query = [1.0] * width
+    keys = [[1.0] * width, [0.75] * width, [0.5] * width]
+    return 0.0
+
+
+for width in (1, 2, 4, 8, 16, 32, 64):
+    print('@line largest-share/with-the-root', width, largest(width, True))
+    print('@line largest-share/without-it', width, largest(width, False))
+```
+```python tests
+check('one number wide, the two are the same', lambda: (largest(1, True), largest(1, False)), (softmax([1, 0.75, 0.5])[0],) * 2)
+check('four wide, with the root', lambda: largest(4, True), softmax([2, 1.5, 1])[0])
+check('four wide, without it', lambda: largest(4, False), softmax([4, 3, 2])[0])
+check('64 wide, without it, one key takes all', lambda: largest(64, False) > 0.9999)
+check('64 wide, with the root, the others still count', lambda: round(largest(64, True), 3), 0.867)
+```
+```done
+Without the root, at 64 numbers one key takes everything. With it the others still get a little, and that little is what lets it learn. Real keys are often 64 or 128 wide.
+```
+```python answer
+import math
+
+
+def softmax(scores):
+    raised = [math.exp(one - max(scores)) for one in scores]
+    return [one / sum(raised) for one in raised]
+
+
+def largest(width, scaled):
+    query = [1.0] * width
+    keys = [[1.0] * width, [0.75] * width, [0.5] * width]
+    root = math.sqrt(width) if scaled else 1.0
+    return max(softmax([sum(q * k for q, k in zip(query, key)) / root for key in keys]))
 ```
 
 # Do not look ahead
@@ -106,7 +153,97 @@ def softmax(scores):
 
 
 def masked(scores):
-    return [softmax([one if j <= i else float('-inf') for j, one in enumerate(row)]) for i, row in enumerate(scores)]
+    return [softmax([one if j <= i else float('-inf') for j, one in enumerate(row)])
+            for i, row in enumerate(scores)]
+```
+
+## Only so far back
+Some models let each place look back only so far: at itself and the `w - 1` places before it. This is **sliding window** attention, and the triangle becomes a band.
+
+What is out of the window is not lost. In the next layer a place hears from places that heard from further back, so the reach grows with every layer.
+
+> **Then.** Write `windowed(scores, w)`: like `masked`, and nothing looks further back than `w - 1` places either.
+
+```python start window.py on
+def windowed(scores, w):
+    return masked(scores)
+
+
+scores = [[1, 5, 2, 0, 3], [0, 1, 3, 1, 2], [2, 0, 1, 4, 1], [1, 1, 0, 1, 0], [3, 2, 1, 0, 1]]
+print('@grid listens-to-a-window', [[round(one, 2) for one in row] for row in windowed(scores, 2)])
+```
+```python tests
+five = [[1, 5, 2, 0, 3], [0, 1, 3, 1, 2], [2, 0, 1, 4, 1], [1, 1, 0, 1, 0], [3, 2, 1, 0, 1]]
+check('a window as long as the text is the triangle', lambda: windowed(five, 5), masked(five))
+check('a window of one hears only itself', lambda: windowed(five, 1), [[1.0 if i == j else 0.0 for j in range(5)] for i in range(5)])
+check('nobody looks ahead', lambda: all(windowed(five, 2)[i][j] == 0 for i in range(5) for j in range(i + 1, 5)))
+check('nor more than one back', lambda: all(windowed(five, 2)[i][j] == 0 for i in range(5) for j in range(i - 1)))
+check('the last two of the last row', lambda: [round(one, 4) for one in windowed(five, 2)[4][3:]], [0.2689, 0.7311])
+check('each row adds up to 1', lambda: all(abs(sum(row) - 1) < 1e-9 for row in windowed(five, 3)))
+```
+```done
+The same minus infinity, set by another rule. Any rule of who may hear whom is a mask.
+```
+```python answer
+import math
+
+
+def softmax(scores):
+    raised = [math.exp(one - max(scores)) for one in scores]
+    return [one / sum(raised) for one in raised]
+
+
+def masked(scores):
+    return [softmax([one if j <= i else float('-inf') for j, one in enumerate(row)])
+            for i, row in enumerate(scores)]
+
+
+def windowed(scores, w):
+    return [softmax([one if i - w < j <= i else float('-inf') for j, one in enumerate(row)])
+            for i, row in enumerate(scores)]
+```
+
+## What the window saves
+Every fit that is not masked has to be worked out. The full triangle of n places has `n · (n + 1) / 2` of them, and doubling the text makes four times the work. A window of w makes it about `n · w`: twice the text, twice the work.
+
+And the reach: in one layer the last place hears `w - 1` places back. A layer later, it hears what those heard.
+
+After 32 layers with a window of 4096, how far back can the last place hear? Decide, then run.
+
+> **Then.** Write `fits(n, w)`, how many fits are worked out (`w` of `None` is the full triangle), and `reach(layers, w)`, how many places back the last one can hear.
+
+```python start saves.py on
+def fits(n, w=None):
+    return n * n
+
+
+def reach(layers, w):
+    return w
+
+
+for n in range(0, 4097, 256):
+    print('@line fits/the-triangle', n, fits(n))
+    print('@line fits/a-window-of-1024', n, fits(n, 1024))
+print('32 layers with a window of 4096 reach', reach(32, 4096), 'places back')
+```
+```python tests
+check('four places, the triangle', lambda: fits(4), 10)
+check('four places, a window of two', lambda: fits(4, 2), 7)
+check('a window longer than the text is the triangle', lambda: fits(8, 100), fits(8))
+check('a long text', lambda: (fits(4096), fits(4096, 1024)), (8390656, 3670528))
+check('one layer', lambda: reach(1, 3), 2)
+check('32 layers of 4096', lambda: reach(32, 4096), 131040)
+```
+```done
+Over a hundred thousand places back, from a window of four thousand. Some open models use windows in some of their layers, for just this trade.
+```
+```python answer
+def fits(n, w=None):
+    return sum(i + 1 if w is None else min(i + 1, w) for i in range(n))
+
+
+def reach(layers, w):
+    return layers * (w - 1)
 ```
 
 # Where a word stands
@@ -149,6 +286,60 @@ check('only how far apart they are counts', lambda: abs(dot(turn(a, 3), turn(b, 
 ```
 ```done
 In the grid every slanted line has one colour. That is the proof to look at.
+```
+```python answer
+import math
+
+
+def turn(v, place):
+    out = []
+    for i in range(0, len(v), 2):
+        x, y = v[i], v[i + 1]
+        angle = place / 10000 ** (i / len(v))
+        cos, sin = math.cos(angle), math.sin(angle)
+        out += [x * cos - y * sin, x * sin + y * cos]
+    return out
+
+
+dot = lambda a, b: sum(x * y for x, y in zip(a, b))
+```
+
+## Find the wrong sign
+Here is `turn` as somebody else wrote it. It turns nothing at place 0, as it should. But a turn must keep an arrow as long as it was, and this one does not: the line it draws should be flat.
+
+One sign in it is wrong. Work out by hand where `(0, 1)` goes when it is turned a little, and compare.
+
+> **Then.** Run it, read the line, and mend the sign.
+
+```python start sign.py
+import math
+
+
+def turn(v, place):
+    out = []
+    for i in range(0, len(v), 2):
+        x, y = v[i], v[i + 1]
+        angle = place / 10000 ** (i / len(v))
+        cos, sin = math.cos(angle), math.sin(angle)
+        out += [x * cos + y * sin, x * sin + y * cos]
+    return out
+
+
+dot = lambda a, b: sum(x * y for x, y in zip(a, b))
+arrow = [0.6, 0.8]
+for step in range(0, 64):
+    print('@line length-as-it-turns', step / 10, math.hypot(*turn(arrow, step / 10)))
+```
+```python tests
+close = lambda a, b: all(abs(x - y) < 1e-9 for x, y in zip(a, b))
+check('place 0 turns nothing', lambda: close(turn([1, 2, 3, 4], 0), [1, 2, 3, 4]))
+check('(0, 1) turned by 1', lambda: close(turn([0, 1], 1), [-math.sin(1), math.cos(1)]))
+check('it gets no longer', lambda: abs(math.hypot(*turn([0.6, 0.8], 0.7)) - 1) < 1e-9)
+a, b = [1, 2, 3, 4], [2, 0, 1, 1]
+check('only how far apart they are counts', lambda: abs(dot(turn(a, 3), turn(b, 5)) - dot(turn(a, 103), turn(b, 105))) < 1e-9)
+```
+```done
+With a plus there it is no turn: it stretches and squeezes. A turn keeps every length, and only that makes the fit depend on the distance alone.
 ```
 ```python answer
 import math
@@ -211,6 +402,93 @@ def join(parts):
     return [[one for part in parts for one in part[at]] for at in range(len(parts[0]))]
 ```
 
+## Every head its own attention
+Now use the cut. Split the queries, the keys and the values the same way. Each head does attention on its own part alone. Then the parts of what they heard are joined again.
+
+One head mixes by one set of shares. Two heads may listen to different words at once.
+
+Here the first word's query matches the first half of one key and the second half of the other. With one head, what does it hear? With two? Decide, then run.
+
+> **Then.** Write `multi(queries, keys, values, heads)` from `split`, `attend_all` and `join`.
+
+```python start multi.py on
+import math
+
+
+def softmax(scores):
+    raised = [math.exp(one - max(scores)) for one in scores]
+    return [one / sum(raised) for one in raised]
+
+
+def attend_all(queries, keys, values):
+    """Each query attends over all the keys, and gets its mix of the values."""
+    out = []
+    for query in queries:
+        root = math.sqrt(len(query))
+        shares = softmax([sum(q * k for q, k in zip(query, key)) / root for key in keys])
+        out.append([sum(s * value[i] for s, value in zip(shares, values))
+                    for i in range(len(query))])
+    return out
+
+
+def multi(queries, keys, values, heads):
+    return attend_all(queries, keys, values)
+
+
+Q = [[10, 0, 0, 10], [1, 1, 1, 1]]
+K = [[10, 0, 0, 0], [0, 0, 0, 10]]
+V = [[1, 2, 3, 4], [5, 6, 7, 8]]
+print('one head: ', [round(one, 2) for one in multi(Q, K, V, 1)[0]])
+print('two heads:', [round(one, 2) for one in multi(Q, K, V, 2)[0]])
+```
+```python tests
+Q = [[10, 0, 0, 10], [1, 1, 1, 1]]
+K = [[10, 0, 0, 0], [0, 0, 0, 10]]
+V = [[1, 2, 3, 4], [5, 6, 7, 8]]
+rounded = lambda rows: [[round(one, 6) for one in row] for row in rows]
+check('one head is plain attention', lambda: rounded(multi(Q, K, V, 1)), rounded(attend_all(Q, K, V)))
+check('with one head it hears a mean', lambda: rounded(multi(Q, K, V, 1))[0], [3.0, 4.0, 5.0, 6.0])
+check('with two, each head hears its own word', lambda: rounded(multi(Q, K, V, 2))[0], [1.0, 2.0, 7.0, 8.0])
+check('as many rows as words, as wide as before', lambda: [len(row) for row in multi(Q, K, V, 2)], [4, 4])
+check('four heads of one number', lambda: rounded(multi(Q, K, V, 4)), rounded(join([attend_all(q, k, v) for q, k, v in zip(split(Q, 4), split(K, 4), split(V, 4))])))
+```
+```done
+One head had to choose one mix of the two words. Two heads took the half they each wanted from a different word, at the same cost.
+```
+```python answer
+import math
+
+
+def split(rows, heads):
+    size = len(rows[0]) // heads
+    return [[row[h * size:(h + 1) * size] for row in rows] for h in range(heads)]
+
+
+def join(parts):
+    return [[one for part in parts for one in part[at]] for at in range(len(parts[0]))]
+
+
+def softmax(scores):
+    raised = [math.exp(one - max(scores)) for one in scores]
+    return [one / sum(raised) for one in raised]
+
+
+def attend_all(queries, keys, values):
+    out = []
+    for query in queries:
+        root = math.sqrt(len(query))
+        shares = softmax([sum(q * k for q, k in zip(query, key)) / root for key in keys])
+        out.append([sum(s * value[i] for s, value in zip(shares, values))
+                    for i in range(len(query))])
+    return out
+
+
+def multi(queries, keys, values, heads):
+    cut = zip(split(queries, heads), split(keys, heads), split(values, heads))
+    parts = [attend_all(q, k, v) for q, k, v in cut]
+    return join(parts)
+```
+
 # The whole block
 Now put together what you know. A **block** of a transformer does two things:
 
@@ -261,4 +539,115 @@ def think(width):
 
 def count(width, blocks, tokens):
     return blocks * (attention(width) + think(width)) + tokens * width
+```
+
+## The table of words
+The table of tokens has a row of width numbers for each of them. It grows with the width. The blocks grow with the width twice over, and with their number.
+
+So which model gives the larger share of its numbers to that table, the small one or the huge one? Write what you think in `BIGGER` before you run it.
+
+> **Then.** Write `table_share(width, blocks, tokens)`, the share of all numbers that are in the table of tokens, and say in `BIGGER` which model has the larger one.
+
+```python start table.py on
+# 'small' or 'huge': which gives the larger share of its numbers to the table of tokens.
+BIGGER = None
+
+
+def table_share(width, blocks, tokens):
+    return 0.0
+
+
+for name, width, blocks in [('small', 768, 12), ('large', 1600, 48), ('huge', 12288, 96)]:
+    print(f'{name:6}', f'{table_share(width, blocks, 50257):.1%} of it is the table of tokens')
+```
+```python tests
+check('decided', lambda: BIGGER in ('small', 'huge'))
+check('the small one', lambda: round(table_share(768, 12, 50257), 3), 0.312)
+check('the huge one', lambda: round(table_share(12288, 96, 50257), 4), 0.0035)
+check('no blocks, all table', lambda: table_share(10, 0, 5), 1.0)
+check('which is larger', lambda: BIGGER, 'small' if table_share(768, 12, 50257) > table_share(12288, 96, 50257) else 'huge')
+```
+```done
+In the small one nearly a third is the table, in the huge one a third of a hundredth. Grow a model, and nearly all of the growth goes into the blocks.
+```
+```python answer
+def attention(width):
+    return 4 * width * width
+
+
+def think(width):
+    return 8 * width * width
+
+
+def count(width, blocks, tokens):
+    return blocks * (attention(width) + think(width)) + tokens * width
+
+
+def table_share(width, blocks, tokens):
+    return tokens * width / count(width, blocks, tokens)
+
+
+BIGGER = 'small'
+```
+
+## Trace one block
+Here is a block small enough to work by hand. Each word is a single number. Attention gives each word the mean of itself and the words before it. Thinking doubles. The norm does nothing.
+
+Follow `[1, 3]` through it on paper. First the words talk, and what they heard is added to them. Then each thinks, and that is added too.
+
+> **Then.** Work out what `block([1, 3])` gives, and write it in `BY_HAND`.
+
+```python start trace.py
+def norm(x):
+    return x          # a real one scales each word's numbers; this one does nothing
+
+
+def attention(x):
+    """Each word gets the mean of itself and the words before it."""
+    return [sum(x[:at + 1]) / (at + 1) for at in range(len(x))]
+
+
+def think(x):
+    return [2 * one for one in x]
+
+
+def block(x):
+    x = [a + b for a, b in zip(x, attention(norm(x)))]
+    x = [a + b for a, b in zip(x, think(norm(x)))]
+    return x
+
+
+# What one block makes of [1, 3], as you worked it out.
+BY_HAND = []
+
+if BY_HAND:
+    print('the block gives', block([1, 3]), 'and you wrote', BY_HAND)
+```
+```python tests
+check('written down', lambda: len(BY_HAND) == 2)
+check('as the block gives it', lambda: [float(one) for one in BY_HAND], block([1, 3]))
+```
+```done
+`[6, 15]`. Without the two additions it would be `[2, 4]`. Each step only adds to what a word was, so what it was is never lost, however deep the stack.
+```
+```python answer
+def norm(x):
+    return x
+
+
+def attention(x):
+    return [sum(x[:at + 1]) / (at + 1) for at in range(len(x))]
+
+
+def think(x):
+    return [2 * one for one in x]
+
+
+def block(x):
+    x = [a + b for a, b in zip(x, attention(norm(x)))]
+    x = [a + b for a, b in zip(x, think(norm(x)))]
+    return x
+
+
+BY_HAND = [6, 15]
 ```
