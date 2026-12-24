@@ -296,7 +296,15 @@ const app: Template = {
     panel('notebook', () =>
       paged() ? (
         <div class="pg-page">
-          <div class="pg-main">
+          {/* The page scrolls in a column as wide as its words, so its bar stands beside them; a wheel turned in the room either
+              side of it scrolls it too. */}
+          <div
+            class="pg-main"
+            onWheel={(event) => {
+              const page = event.currentTarget.querySelector<HTMLElement>(':scope > .nb');
+              if (page && !page.contains(event.target as Node)) page.scrollBy({ top: event.deltaY, left: 0 });
+            }}
+          >
             <Notebook app={app} bench={bench} sliders={sliders} light={light} onOpen={(id) => reveal(id, true)} focus={focus} />
           </div>
           <aside class="pg-side" aria-label="Beside the lesson">

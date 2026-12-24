@@ -2390,8 +2390,11 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
 }
 
 /* Room under the page's end, so that any section, the last too, can be brought to the top of it, as on one long page. */
-.pg-main > .nb > .nb-page {
-  padding-bottom: 70vh;
+/* The page's scroller is as wide as its words and their margins, centred, so its bar stands just beside them; it scrolls only where
+   the lesson is longer than the window, with no room added under its end. */
+.pg-main > .nb {
+  width: min(100%, calc(860px + 48px + 12px));
+  margin-inline: auto;
 }
 
 /* Where one stands, as the index's marks say it: done in the look's green, here in its yellow, not started a faint hollow dot. */
