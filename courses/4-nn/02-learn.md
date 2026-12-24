@@ -7,6 +7,14 @@ Turn a gear, and it turns the next one twice as fast, which turns a third three 
 
 A network is such a chain: the weight changes the sum, the sum changes the output, the output changes the loss. How much does the loss change with the weight? **Multiply the slopes along the way.**
 
+```diagram
+across
+title: The chain from the weight to the loss: each link knows only its own slope
+w[Weight w]:::0 -- how z moves with w --> z[z = w · x]:::1
+z -- how a moves with z --> a[a = tanh z]:::2
+a -- how the loss moves with a --> loss[Loss = the square of a - y]:::3
+```
+
 **In practice.** Nearly every neural network learns by this rule. A large one has millions of weights, and for each the slopes are multiplied along the way from that weight to the loss.
 
 > **Try it.** Here `loss = (tanh(w · x) - y)²`. Write the slope of each step, and multiply. The slope of `tanh(z)` is `1 - tanh(z)²`.
@@ -58,6 +66,15 @@ def slope(w, x=0.5, y=0.8):
 
 ## A longer chain, and a shared start
 Put a second neuron after the first: `h = tanh(w · x)`, then `a = tanh(v · h)`, then the loss. Now there are two weights, and a chain from each to the loss.
+
+```diagram
+across
+title: Two weights, two chains: from the loss back to a, the way is shared
+w[w]:::0 --> h[h = tanh of w · x]:::1
+h --> a[a = tanh of v · h]:::4
+v[v]:::0 --> a
+a --> loss[Loss]:::4
+```
 
 The chain from `v` is short: loss, `a`, `v`. The one from `w` is longer: loss, `a`, `h`, `w`. But both **begin** with the same two gears, from the loss back to `a`. Work those out once, and use them for both.
 
@@ -112,6 +129,14 @@ def slopes(w, v, x=0.5, y=0.8):
 
 ## Two roads to one weight
 Here `w` is used twice: `p = w · tanh(w · x)`. Turn `w`, and `p` changes by two roads at once. One goes straight, as `w` itself grows. The other goes through `tanh`.
+
+```diagram
+across
+title: Two roads from w to p: what each road gives is added
+w[w]:::0 -- straight --> p[p = w · tanh of w · x]:::3
+w -- through tanh --> t(tanh of w · x):::2
+t --> p
+```
 
 The chain rule does not choose between them. Each road is a chain of its own, multiplied along the way, and what the two give **is added**.
 
@@ -258,6 +283,16 @@ class Value:
 ## On paper, before it runs
 Here is a sum of four steps made of your values. The blame begins at `e` as 1, and is handed back one step at a time: from `e` to `d`, from `d` to `c` and `a`, from `c` to `a` and `b`.
 
+```diagram
+across
+title: The sum as the values remember it: each points to what it was made into, and a is used twice
+a[a = 2]:::0 --> c[c = a · b]:::2
+b[b = -3]:::1 --> c
+c --> d[d = c + a]:::3
+a --> d
+d --> e[e = d · d]:::4
+```
+
 `a` is used twice, once in `c` and once in `d`. Mind where its blame comes from.
 
 > **Then.** Before you run it, work out on paper how much `e` changes with each of the four, and write them in `PAPER`. Then run it. Was it what you thought?
@@ -325,6 +360,20 @@ for one in (e, d, c):
 Adding and multiplying make only straight lines. A neuron needs a bend, such as `tanh`. A new kind of step needs only two things: its value, and its own slope to hand the blame back by.
 
 The slope of `tanh` you have met: `1 - t²`, where `t` is what it gave.
+
+See the table as a chart: the slope is 1 at 0, and nearly gone by 3, where the curve has flattened.
+
+| z | tanh(z) | Its slope, 1 - t² |
+|---:|---:|---:|
+| -3 | -0.995 | 0.010 |
+| -2 | -0.964 | 0.071 |
+| -1 | -0.762 | 0.420 |
+| -0.5 | -0.462 | 0.786 |
+| 0 | 0.000 | 1.000 |
+| 0.5 | 0.462 | 0.786 |
+| 1 | 0.762 | 0.420 |
+| 2 | 0.964 | 0.071 |
+| 3 | 0.995 | 0.010 |
 
 > **Then.** Write the `back` of `tanh`, so that a whole neuron, `tanh(x · w + b)`, hands the right blame to each of its numbers.
 
@@ -439,6 +488,16 @@ for one in (n, s, xw):
 In which order should the blame be handed on? A number may hand it on only once it has got **all of its own**, from everyone who used it.
 
 So list the numbers such that each comes after those it was made of. Then go through that list **from the end**. If you did the algorithms course: it is a topological sort.
+
+```diagram
+across
+title: The sum of this lesson: each number points to what was made of it, and blame goes back against the arrows
+x[x = 3]:::0 --> xw[x · w]:::2
+w[w = 2]:::1 --> xw
+xw --> y[y = x · w + x]:::3
+x --> y
+y --> loss[loss = y · y]:::4
+```
 
 Going down into what each was made of, and adding it to the list afterwards, gives just that order.
 
@@ -720,6 +779,14 @@ def train(steps, rate=0.05):
 ## Blame kept on purpose
 What spoiled that walk can be put to use. Run the way back for each of four examples in turn, **without** setting the grad to 0 between them, and `w` holds the sum of their four blames. Step once by their mean, and only then set it to 0 for the next round.
 
+```diagram
+across
+title: One round of learning from a batch: blame piles up over the examples, one step, then back to 0
+zero[Grad set to 0]:::0 --> one(The way back for each of the four, blame added up):::2
+one --> step[One step, by the mean]:::3
+step -- next round --> zero
+```
+
 That is learning from a batch, as part 3 does it, with one example's sum in memory at a time.
 
 > **Further.** Write `batch_train(rounds, rate)`, which learns `w` from the four `PAIRS` so, one step a round. Each example's loss is `(w · x - y)²`.
@@ -809,6 +876,25 @@ def batch_train(rounds, rate):
 ## Let the weights be found
 Earlier you set the weights for XOR by hand. Now let them be found.
 
+```diagram
+across
+title: The network that finds XOR: two inputs, four neurons that bend, and one that answers
+a[Input a]:::0
+b[Input b]:::1
+a --> h1
+a --> h2
+a --> h3
+a --> h4
+b --> h1
+b --> h2
+b --> h3
+b --> h4
+h1(tanh):::2 --> out[Answer]:::4
+h2(tanh):::2 --> out
+h3(tanh):::2 --> out
+h4(tanh):::2 --> out
+```
+
 Two inputs, four neurons that bend, one that answers. The way back is written out here, as it is for a whole layer at a time:
 
 1. `error` at the end: what was said, less what is true.
@@ -816,6 +902,86 @@ Two inputs, four neurons that bend, one that answers. The way back is written ou
 3. Each weight is corrected by the blame of its neuron, times its input.
 
 The grid shows what the network says between the corners, as it learns. Play it.
+
+This one plays now, before you write anything: the same network, learning XOR from a random beginning, a few rounds a step.
+
+```sim
+// A network of four bending neurons finding XOR by itself, from weights drawn at random. Each step is some rounds of learning.
+// Watch the grid: dark where it says 0, bright where it says 1. It begins as a smear, and the two bright corners come out.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'rate', kind: 'number', default: 0.1, range: [0.02, 0.3], says: 'How far each correction goes' },
+          { name: 'rounds', kind: 'number', default: 20, range: [5, 60, 5], says: 'Rounds of learning in each step' },
+        ],
+        measures: [{ name: 'loss' }],
+      },
+      init(params, seed) {
+        let random = seed;
+        const draw = () => {
+          const [one, next] = drawn(random);
+          random = next;
+          return one * 2 - 1;
+        };
+        const W = [0, 1, 2, 3].map(() => [draw(), draw()]);
+        const V = [0, 1, 2, 3].map(() => draw());
+        return { W, b: [0, 0, 0, 0], V, c: 0, rate: params.rate, rounds: params.rounds };
+      },
+      step(state) {
+        const W = state.W.map((row) => [...row]);
+        const b = [...state.b];
+        const V = [...state.V];
+        let c = state.c;
+        const data = [[0, 0, 0], [0, 1, 1], [1, 0, 1], [1, 1, 0]];
+        for (let round = 0; round < state.rounds; round += 1)
+          for (const [x0, x1, y] of data) {
+            const h = W.map((w, j) => Math.tanh(w[0] * x0 + w[1] * x1 + b[j]));
+            const error = h.reduce((sum, one, j) => sum + V[j] * one, c) - y;
+            for (let j = 0; j < 4; j += 1) {
+              const blame = error * V[j] * (1 - h[j] * h[j]);
+              V[j] -= state.rate * error * h[j];
+              b[j] -= state.rate * blame;
+              W[j][0] -= state.rate * blame * x0;
+              W[j][1] -= state.rate * blame * x1;
+            }
+            c -= state.rate * error;
+          }
+        return { ...state, W, b, V, c };
+      },
+      measures(state) {
+        const said = (x0, x1) => state.W.reduce((sum, w, j) => sum + state.V[j] * Math.tanh(w[0] * x0 + w[1] * x1 + state.b[j]), state.c);
+        const loss = [[0, 0, 0], [0, 1, 1], [1, 0, 1], [1, 1, 0]].reduce((sum, [x0, x1, y]) => sum + (said(x0, x1) - y) ** 2, 0);
+        return { loss: Math.min(loss, 1e6) };
+      },
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const said = (x0, x1) => state.W.reduce((sum, w, j) => sum + state.V[j] * Math.tanh(w[0] * x0 + w[1] * x1 + state.b[j]), state.c);
+        const side = Math.min(view.height - 60, view.width - 48);
+        const cell = side / 21;
+        const left = (view.width - side) / 2;
+        for (let i = 0; i <= 20; i += 1)
+          for (let k = 0; k <= 20; k += 1) {
+            const value = Math.max(0, Math.min(1, said(i / 20, k / 20)));
+            c.globalAlpha = 0.1 + 0.9 * value;
+            c.fillStyle = view.look.accent;
+            c.fillRect(left + i * cell, 12 + (20 - k) * cell, cell + 0.5, cell + 0.5);
+          }
+        c.globalAlpha = 1;
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        const corners = [[0, 0], [0, 1], [1, 0], [1, 1]].map(([x0, x1]) => `${x0}${x1}: ${said(x0, x1).toFixed(2)}`);
+        c.fillText(`What it says at the corners: ${corners.join('   ')}`, left, view.height - 18);
+      },
+      says: (state) => `At 00, 01, 10 and 11 it says ${[[0, 0], [0, 1], [1, 0], [1, 1]].map(([x0, x1]) => state.W.reduce((sum, w, j) => sum + state.V[j] * Math.tanh(w[0] * x0 + w[1] * x1 + state.b[j]), state.c).toFixed(2)).join(', ')}.`,
+    },
+  },
+  { title: 'Finding XOR', steps: 100, rate: 5, charts: ['loss'] },
+);
+```
 
 **In practice.** Real networks learn the same way, only with far more neurons, layers and examples. Nobody sets their weights: they are found, as here.
 
@@ -1070,6 +1236,8 @@ for _ in range(2001):
 A mistake in the way back is sly. The network learns anyway, only worse, and you look for the fault everywhere else.
 
 So check it, once, on a tiny network. Feel each slope by trying: change the one weight a little each way, and see what the loss does. It must agree with what your way back says.
+
+![The slope felt by trying: the line through the loss a nudge to each side of w, beside the true slope at w](figures/nn2-felt.svg)
 
 Compare them **in proportion**: the difference over the size of the two. Below 0.00001 is fine. Above 0.01 something is wrong.
 
