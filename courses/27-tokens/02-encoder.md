@@ -153,6 +153,116 @@ function join(row, a, b, id) {
 }
 ```
 
+## When to stop
+Each join makes the row shorter, until one does not. Ask `learn` for a hundred joins, and it may give fewer.
+
+The line shows how long the row is after each number of joins. How short can this text get? And why does it stop there? Decide, then run.
+
+> **Then.** Write `enoughJoins(text, most)`: the fewest joins that bring the row to at most `most` pieces, or `null` where no number of joins will.
+
+```js start enough.js on
+// The row of a text after the joins it learned, done in their order.
+function rowAfter(text, joins) {
+  let row = bytesOf(text);
+  joins.forEach(([a, b], n) => {
+    row = join(row, a, b, 256 + n);
+  });
+  return row;
+}
+
+// The fewest joins that bring the row to most pieces or fewer, or null where none do.
+function enoughJoins(text, most) {
+  return 0;
+}
+
+const TEXT = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.';
+for (let n = 0; n <= 20; n++) {
+  console.log('@line pieces-after-n-joins', n, rowAfter(TEXT, learn(TEXT, n)).length);
+}
+for (const most of [64, 40, 35, 30]) {
+  console.log('at most', most, 'pieces takes', enoughJoins(TEXT, most), 'joins');
+}
+```
+```js tests
+{
+  const text = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.';
+  check('short enough already', () => enoughJoins(text, 73), 0);
+  check('one join', () => enoughJoins(text, 64), 1);
+  check('forty pieces', () => enoughJoins(text, 40), 7);
+  check('as short as it gets', () => enoughJoins(text, 35), 12);
+  check('shorter than that, never', () => enoughJoins(text, 30), null);
+  check('a small one', () => enoughJoins('abab', 2), 1);
+  check('two words of two letters', () => enoughJoins('ab cd', 2), null);
+}
+```
+```done
+Seven joins for 40 pieces, twelve for 35, and then no pair is left: every word is one piece, with a space between. A tokenizer learns no more joins than its text holds.
+```
+```js answer
+const SPACE = 32;
+
+function learn(text, howMany) {
+  let row = bytesOf(text);
+  const joins = [];
+  for (let n = 0; n < howMany; n++) {
+    const pair = commonest(countPairs(row));
+    if (pair === null) break;
+    row = join(row, pair[0], pair[1], 256 + n);
+    joins.push(pair);
+  }
+  return joins;
+}
+
+function bytesOf(text) {
+  return Array.from(new TextEncoder().encode(text));
+}
+
+function countPairs(row) {
+  const counts = {};
+  for (let i = 0; i + 1 < row.length; i++) {
+    if (row[i] === SPACE || row[i + 1] === SPACE) continue;
+    const pair = row[i] + ',' + row[i + 1];
+    counts[pair] = (counts[pair] || 0) + 1;
+  }
+  return counts;
+}
+
+function commonest(counts) {
+  let best = null;
+  for (const pair in counts) {
+    if (best === null || counts[pair] > counts[best]) best = pair;
+  }
+  return best === null ? null : best.split(',').map(Number);
+}
+
+function join(row, a, b, id) {
+  const out = [];
+  let i = 0;
+  while (i < row.length) {
+    const found = row[i] === a && row[i + 1] === b;
+    out.push(found ? id : row[i]);
+    i += found ? 2 : 1;
+  }
+  return out;
+}
+
+function rowAfter(text, joins) {
+  let row = bytesOf(text);
+  joins.forEach(([a, b], n) => {
+    row = join(row, a, b, 256 + n);
+  });
+  return row;
+}
+
+function enoughJoins(text, most) {
+  for (let n = 0; ; n++) {
+    const joins = learn(text, n);
+    if (rowAfter(text, joins).length <= most) return n;
+    if (joins.length < n) return null;
+  }
+}
+```
+
 # Text into pieces
 Training is done once. After it the tokenizer is only its list of joins, and with the list any text can be cut into pieces, also one it never saw.
 
@@ -242,6 +352,96 @@ function encode(text, joins) {
     row = join(row, a, b, 256 + k);
   });
   return row;
+}
+
+function bytesOf(text) {
+  return Array.from(new TextEncoder().encode(text));
+}
+
+function join(row, a, b, id) {
+  const out = [];
+  let i = 0;
+  while (i < row.length) {
+    const found = row[i] === a && row[i + 1] === b;
+    out.push(found ? id : row[i]);
+    i += found ? 2 : 1;
+  }
+  return out;
+}
+```
+
+## The lowest join first
+There is another way to encode. Look along the row for the pair whose join came earliest in the list. Join it everywhere. Then look again, until no pair in the row is one of the joins.
+
+The plain way goes through every join, also the thousands that find nothing in a short text. This one looks only at the pairs that are there.
+
+Will the two ways always give the same pieces? Decide, then run.
+
+> **Then.** Write `encodeByRank(text, joins)`, the lowest join first, and see whether it agrees with `encode`.
+
+```js start rank.js on
+const JOINS = [[97, 116], [116, 104], [257, 101], [99, 256], [256, 46], [115, 256], [111, 110]];
+
+// A text as its row of pieces: again and again, the pair in the row whose join came first.
+// rank['97,116'] is the place of that join in the list, where it is one.
+function encodeByRank(text, joins) {
+  const rank = {};
+  joins.forEach(([a, b], k) => {
+    rank[a + ',' + b] = k;
+  });
+  let row = bytesOf(text);
+  return row;
+}
+
+const TEXTS = ['the cat sat on the mat.', 'that cat', 'a dog', 'then the rat sat on that hat.'];
+for (const text of TEXTS) {
+  const one = encode(text, JOINS);
+  const other = encodeByRank(text, JOINS);
+  console.log(text);
+  const same = one.join() === other.join();
+  console.log('   ', one.join(' '), ' and ', other.join(' '), same ? 'agree' : 'differ');
+}
+```
+```js tests
+{
+  const seven = [[97, 116], [116, 104], [257, 101], [99, 256], [256, 46], [115, 256], [111, 110]];
+  const texts = ['the cat sat on the mat.', 'that cat', 'a dog', '  at  at ', 'on', 'then the rat sat on that hat.', ''];
+  check('with no joins, the bytes', () => encodeByRank('hi', []), [104, 105]);
+  check('a join of a piece that was joined', () => encodeByRank('abc abab', [[97, 98], [256, 99]]), [257, 32, 256, 256]);
+  check('three alike', () => encodeByRank('aaa', [[97, 97]]), [256, 97]);
+  check('the earliest join first, wherever it stands', () => encodeByRank('bcab', [[97, 98], [98, 99]]), [257, 256]);
+  check('it agrees with encode', () => texts.map((one) => encodeByRank(one, seven)), texts.map((one) => encode(one, seven)));
+}
+```
+```done
+Always the same. A join can only make pieces that joins after it use, never one before it. Real tokenizers encode much this way: their list holds tens of thousands of joins, and one word meets only a few.
+```
+```js answer
+const JOINS = [[97, 116], [116, 104], [257, 101], [99, 256], [256, 46], [115, 256], [111, 110]];
+
+function encode(text, joins) {
+  let row = bytesOf(text);
+  joins.forEach(([a, b], k) => {
+    row = join(row, a, b, 256 + k);
+  });
+  return row;
+}
+
+function encodeByRank(text, joins) {
+  const rank = {};
+  joins.forEach(([a, b], k) => {
+    rank[a + ',' + b] = k;
+  });
+  let row = bytesOf(text);
+  while (true) {
+    let best = null;
+    for (let i = 0; i + 1 < row.length; i++) {
+      const k = rank[row[i] + ',' + row[i + 1]];
+      if (k !== undefined && (best === null || k < best)) best = k;
+    }
+    if (best === null) return row;
+    row = join(row, joins[best][0], joins[best][1], 256 + best);
+  }
 }
 
 function bytesOf(text) {
@@ -394,6 +594,156 @@ function encode(text, joins) {
   let row = bytesOf(text);
   joins.forEach(([a, b], k) => {
     row = join(row, a, b, 256 + k);
+  });
+  return row;
+}
+```
+
+## Undone in the wrong order
+Here `unjoin` is written by somebody who went through the joins from the first to the last. It looks as good as yours.
+
+Before you run it, work out what it gives for the one piece `[258]`. Piece 258 is 257 and then 101. What becomes of the 257?
+
+> **Then.** Write in `GUESS` what this `unjoin` gives for `[258]`, then mend it.
+
+```js start order.js
+const JOINS = [[97, 116], [116, 104], [257, 101], [99, 256], [256, 46], [115, 256], [111, 110]];
+
+// What you think unjoin gives for [258], as it is written here.
+const GUESS = null;
+
+function unjoin(row, joins) {
+  for (let k = 0; k < joins.length; k++) {
+    const [a, b] = joins[k];
+    const out = [];
+    for (const piece of row) {
+      if (piece === 256 + k) out.push(a, b);
+      else out.push(piece);
+    }
+    row = out;
+  }
+  return row;
+}
+
+console.log('[258] comes back as', unjoin([258], JOINS).join(' '), 'and you said', GUESS);
+console.log('[258, 32, 259] comes back as', unjoin([258, 32, 259], JOINS).join(' '));
+```
+```js tests
+{
+  const seven = [[97, 116], [116, 104], [257, 101], [99, 256], [256, 46], [115, 256], [111, 110]];
+  check('what it gave before it was mended', () => GUESS, [257, 101]);
+  check('the', () => unjoin([258], seven), [116, 104, 101]);
+  check('cat, whose join holds an earlier one', () => unjoin([259], seven), [99, 97, 116]);
+  check('a sentence', () => unjoin([258, 32, 259, 32, 261, 32, 262, 32, 258, 32, 109, 260], seven), Array.from(new TextEncoder().encode('the cat sat on the mat.')));
+  check('only bytes are left', () => unjoin([262, 261, 260], seven).every((one) => one < 256));
+}
+```
+```done
+`[257, 101]`: 258 was undone, and the turn of 257 had already gone by. A byte of 257 is no byte at all. The last join is undone first, because only the joins before it can be inside it.
+```
+```js answer
+const JOINS = [[97, 116], [116, 104], [257, 101], [99, 256], [256, 46], [115, 256], [111, 110]];
+const GUESS = [257, 101];
+
+function unjoin(row, joins) {
+  for (let k = joins.length - 1; k >= 0; k--) {
+    const [a, b] = joins[k];
+    const out = [];
+    for (const piece of row) {
+      if (piece === 256 + k) out.push(a, b);
+      else out.push(piece);
+    }
+    row = out;
+  }
+  return row;
+}
+```
+
+## As it is written
+A model's pieces come one at a time, and a program shows each as it comes. Here it decodes each piece alone. Run it: the accent and the face come out as signs that say "no letter here".
+
+Instead keep the bytes that do not yet make a whole letter, and show them once the rest has come. Each piece then shows what it finished, which may be nothing.
+
+> **Then.** Mend `shown(row)`: for each piece, the text it lets be shown, holding back any letter that is not yet whole.
+
+```js start stream.js on
+// What is shown as each piece comes: one text for each piece, '' where nothing is whole yet.
+// A TextDecoder told decode(bytes, { stream: true }) keeps a half letter back until the rest comes.
+function shown(row) {
+  return row.map((piece) => decode([piece]));
+}
+
+function decode(row) {
+  return new TextDecoder('utf-8', { ignoreBOM: true }).decode(new Uint8Array(unjoin(row, JOINS)));
+}
+
+function encode(text) {
+  let row = Array.from(new TextEncoder().encode(text));
+  JOINS.forEach(([a, b], k) => {
+    const out = [];
+    let i = 0;
+    while (i < row.length) {
+      const found = row[i] === a && row[i + 1] === b;
+      out.push(found ? 256 + k : row[i]);
+      i += found ? 2 : 1;
+    }
+    row = out;
+  });
+  return row;
+}
+
+const row = encode('the café 🙂');
+console.log(row.join(' '));
+console.log(JSON.stringify(shown(row)));
+console.log('all of it:', shown(row).join(''));
+```
+```js tests
+{
+  const text = 'the café 🙂';
+  check('plain letters come at once', () => shown(encode('the cat')), ['the', ' ', 'cat']);
+  check('é waits for its second byte', () => shown(encode('é')), ['', 'é']);
+  check('a face waits for all four', () => shown(encode('🙂!')), ['', '', '', '🙂', '!']);
+  check('nothing is ever shown that is no letter', () => shown(encode(text)).every((one) => !one.includes('\uFFFD')));
+  check('together they are the text', () => shown(encode(text)).join(''), text);
+  check('one text for each piece', () => shown(encode(text)).length, encode(text).length);
+  check('nothing comes, nothing is shown', () => shown([]), []);
+}
+```
+```done
+Each piece shows what it finished, and the half letters wait. Chat programs do just this, or they would print broken signs in the middle of every accented word.
+```
+```js answer
+const JOINS = [[97, 116], [116, 104], [257, 101], [99, 256], [256, 46], [115, 256], [111, 110]];
+
+function unjoin(row, joins) {
+  for (let k = joins.length - 1; k >= 0; k--) {
+    const [a, b] = joins[k];
+    const out = [];
+    for (const piece of row) {
+      if (piece === 256 + k) out.push(a, b);
+      else out.push(piece);
+    }
+    row = out;
+  }
+  return row;
+}
+
+function shown(row) {
+  const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
+  return row.map((piece) => decoder.decode(new Uint8Array(unjoin([piece], JOINS)), { stream: true }));
+}
+
+function encode(text) {
+  let row = Array.from(new TextEncoder().encode(text));
+  JOINS.forEach(([a, b], k) => {
+    const out = [];
+    let i = 0;
+    while (i < row.length) {
+      const found = row[i] === a && row[i + 1] === b;
+      out.push(found ? 256 + k : row[i]);
+      i += found ? 2 : 1;
+    }
+    row = out;
   });
   return row;
 }
@@ -557,6 +907,116 @@ function decode(row, joins) {
 
 function textOf(bytes) {
   return new TextDecoder('utf-8', { ignoreBOM: true }).decode(new Uint8Array(bytes));
+}
+
+function bytesOf(text) {
+  return Array.from(new TextEncoder().encode(text));
+}
+
+function countPairs(row) {
+  const counts = {};
+  for (let i = 0; i + 1 < row.length; i++) {
+    if (row[i] === SPACE || row[i + 1] === SPACE) continue;
+    const pair = row[i] + ',' + row[i + 1];
+    counts[pair] = (counts[pair] || 0) + 1;
+  }
+  return counts;
+}
+
+function commonest(counts) {
+  let best = null;
+  for (const pair in counts) {
+    if (best === null || counts[pair] > counts[best]) best = pair;
+  }
+  return best === null ? null : best.split(',').map(Number);
+}
+
+function join(row, a, b, id) {
+  const out = [];
+  let i = 0;
+  while (i < row.length) {
+    const found = row[i] === a && row[i + 1] === b;
+    out.push(found ? id : row[i]);
+    i += found ? 2 : 1;
+  }
+  return out;
+}
+```
+
+## What other languages cost
+Your tokenizer was trained on English alone. Here it cuts the same short sentence in four languages, and counts the pieces for each letter.
+
+Which will cost the most pieces for each letter? Write its name in `MOST` before you run it.
+
+> **Then.** Write `perLetter(text, joins)`, the pieces of a text for each of its letters, and say in `MOST` which language costs the most.
+
+```js start languages.js on
+// 'English', 'Spanish', 'German' or 'Russian': which costs the most pieces for each letter.
+const MOST = null;
+const CATS = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.';
+
+// Array.from(text).length is how many letters a text has.
+function perLetter(text, joins) {
+  return 0;
+}
+
+const SAID = {
+  English: 'the cat sat on the mat.',
+  Spanish: 'el gato se sentó en la alfombra.',
+  German: 'die Katze saß auf der Matte.',
+  Russian: 'кот сидел на коврике.',
+};
+const joins = learn(CATS, 7);
+for (const name in SAID) {
+  const pieces = encode(SAID[name], joins).length;
+  const each = perLetter(SAID[name], joins).toFixed(2);
+  console.log(name, ' ', pieces, 'pieces,', each, 'for each letter');
+}
+const heights = Object.values(SAID).map((one) => perLetter(one, joins));
+console.log('@bars pieces-for-each-letter', JSON.stringify(heights));
+```
+```js tests
+{
+  const cats = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.';
+  const joins = learn(cats, 7);
+  check('with no joins, a plain letter is one piece', () => perLetter('abc', []), 1);
+  check('and é is two', () => perLetter('é', []), 2);
+  check('English, which it was trained on', () => perLetter('the cat sat on the mat.', joins), 12 / 23);
+  check('Spanish', () => perLetter('el gato se sentó en la alfombra.', joins), 1);
+  check('Russian', () => perLetter('кот сидел на коврике.', joins), 38 / 21);
+  check('which costs the most', () => MOST, 'Russian');
+}
+```
+```done
+English half a piece for each letter, Spanish one, Russian nearly two: its letters are two bytes, and no join was learned for them. A tokenizer is cheapest for the writing it was trained on.
+```
+```js answer
+const SPACE = 32;
+const CATS = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.';
+const MOST = 'Russian';
+
+function perLetter(text, joins) {
+  return encode(text, joins).length / Array.from(text).length;
+}
+
+function learn(text, howMany) {
+  let row = bytesOf(text);
+  const joins = [];
+  for (let n = 0; n < howMany; n++) {
+    const pair = commonest(countPairs(row));
+    if (pair === null) break;
+    row = join(row, pair[0], pair[1], 256 + n);
+    joins.push(pair);
+  }
+  return joins;
+}
+
+function encode(text, joins) {
+  let row = bytesOf(text);
+  joins.forEach(([a, b], k) => {
+    row = join(row, a, b, 256 + k);
+  });
+  return row;
 }
 
 function bytesOf(text) {
