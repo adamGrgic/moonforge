@@ -2176,6 +2176,15 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
    the row where, frame by frame while it glides); so what is behind the page (its sky) shows through the chosen tab. The mask is the whole
    layer, less the shape's parts, which do not overlap: the tab's body, the top between its corners, its two corners, and its two
    shoulders, each an 8 px square that is the band but for a quarter circle. */
+/* How long a thing takes to come and to go, and how it eases, for everything that moves here: the kit's own presences (menus, pickers,
+   dialogs, popovers), Ask sliding, the index's folds and Ctrl+\, a lesson fading in. Coming is eased out and a little longer, going
+   eased in and shorter. Calm motion and the flat tier still move nothing (moonglass.css, presence.ts). */
+html:root {
+  --mg-motion-enter: 260ms;
+  --mg-motion-leave: 180ms;
+  --mg-motion-ease-enter: cubic-bezier(0.2, 0, 0, 1);
+  --mg-motion-ease-leave: cubic-bezier(0.4, 0, 1, 1);
+}
 .tpl {
   --mf-row-tint: color-mix(in srgb, #000 62%, transparent);
   --mf-tab-r: 8px;
@@ -2805,15 +2814,21 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
   opacity: 0.6;
 }
 
-/* The index folded away to the left by Ctrl+\ on the page, sliding as the kit has things leave and come, and the page taking its room. */
+/* The index folded away to the left by Ctrl+\ on the page, and the page taking its room on the same curve: it comes back as the kit has
+   things come (eased out, the longer), and goes as they leave (eased in, the shorter). Its lines keep their width as it goes, so it
+   slides rather than squeezes. */
 .pg-left {
   overflow: hidden;
-  transition: flex-basis var(--mg-motion-leave) var(--mg-motion-ease-leave), opacity var(--mg-motion-leave) var(--mg-motion-ease-leave);
+  transition: flex-basis var(--mg-motion-enter) var(--mg-motion-ease-enter), opacity var(--mg-motion-enter) var(--mg-motion-ease-enter);
+}
+.pg-left > .mf-projects {
+  min-width: 300px;
 }
 :root[data-index='folded'] .pg-left {
   flex-basis: 0;
   opacity: 0;
   pointer-events: none;
+  transition: flex-basis var(--mg-motion-leave) var(--mg-motion-ease-leave), opacity var(--mg-motion-leave) var(--mg-motion-ease-leave);
 }
 :root[data-tier='flat'] .pg-left {
   transition: none;

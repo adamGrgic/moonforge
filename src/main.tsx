@@ -27,6 +27,7 @@ import type { Template } from '../../moonglass/src/templates/kit.tsx';
 import { mountTemplate } from '../../moonglass/src/templates/kit.tsx';
 import { ViewBody } from '../../moonglass/src/preact/viewbody.tsx';
 import { askSure, askWords, focusOutlineSearch, Glyph, ImmediateView, motionNow, tooltip, useHeard, WorkspaceSwitcher } from '../../moonglass/src/preact/index.ts';
+import { durationsOf } from '../../moonglass/src/core/presence.ts';
 import { GRAPHIC, openApart, seeing } from './apart.ts';
 import { Chat, Sees } from './ask/chat.tsx';
 import { disconnect, DISCONNECT_KEYS, switchAgent, SWITCH_KEYS } from './ask/agentline.tsx';
@@ -1477,7 +1478,8 @@ const app: Template = {
     const closeAsk = () => {
       const section = document.querySelector<HTMLElement>('.mg-group[data-group="ask"]');
       const calm = motionNow().calm || motionNow().tier === 'flat';
-      const leaves = calm || !section ? 0 : parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--mg-motion-leave')) || 0;
+      // Read as the kit reads its tokens: the browser may give `.18s` for 180 ms.
+      const leaves = calm || !section ? 0 : durationsOf(null, getComputedStyle(document.documentElement).getPropertyValue('--mg-motion-leave')).leave;
       const gone = () => (app.closeTab('ask'), askFrom?.isConnected && askFrom.focus(), (askFrom = null));
       if (!leaves) return void gone();
       section!.classList.add('mf-leaving');

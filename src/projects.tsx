@@ -2,7 +2,7 @@
 // everything in the editor shows. Which workspace is open is said at the top left, and nothing pressed here changes it. It is the kit's outline; this says what its lines are and what is done as one is pressed, moved or asked of.
 
 import type { ComponentChildren } from 'preact';
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import type { Kept } from '../../moonglass/src/core/kept.ts';
 import type { OutlineNode, OutlineSource } from '../../moonglass/src/core/outline.ts';
@@ -15,6 +15,7 @@ import { projectNodes } from './projectlines.ts';
 import type { Level, Progress, Section } from './page.ts';
 import { atLevel, indexed, sectionFor, sectionOf, sectionsOf, withSections } from './page.ts';
 import { piecesOf } from './notebook.ts';
+import { grow, shrinkThen } from './folding.ts';
 import { isCode } from './tree.ts';
 import type { Code } from './tree.ts';
 
@@ -112,10 +113,26 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
     }
     return [WITH_WORKSPACES, projectLine(places.project.id), lineOf(here), lineOf(here, bench.tree.get(bench.chosen)?.in ?? '')];
   });
+  // A branch folded has its lines shrink away first, and one unfolded has its lines grow in (folding.ts), so nothing under them jumps.
+  const box = useRef<HTMLDivElement>(null);
+  const growing = useRef<string[]>([]);
+  const drawnOpen = () => new Set([...unfolded, ...(sections?.of().under ?? [])]);
   const unfold = (next: readonly string[]) => {
-    setUnfolded(next);
-    kept.write(OPEN, JSON.stringify(next));
+    const was = drawnOpen();
+    const forced = new Set(sections?.of().under ?? []);
+    const folding = [...was].filter((one) => !next.includes(one) && !forced.has(one));
+    const commit = () => {
+      growing.current = next.filter((one) => !was.has(one));
+      setUnfolded(next);
+      kept.write(OPEN, JSON.stringify(next));
+    };
+    shrinkThen(box.current, folding, commit);
   };
+  useLayoutEffect(() => {
+    if (!growing.current.length) return;
+    grow(box.current, growing.current);
+    growing.current = [];
+  });
   const open = (...lines: string[]) => unfold([...new Set([...unfolded, ...lines])]);
   const turn = (line: string) => (unfolded.includes(line) ? unfold(unfolded.filter((one) => one !== line)) : open(line));
 
@@ -216,7 +233,7 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
   };
   const litLine = sections ? (shownLit ?? lessonRow(openLesson) ?? lineOf(here)) : bench.chosen === null ? lineOf(here) : lineOf(here, bench.chosenOutput ?? bench.chosen);
   return (
-    <div class="mf-projects" onKeyDown={goUp} onPointerOver={wholeName} onFocusIn={wholeName}>
+    <div class="mf-projects" ref={box} onKeyDown={goUp} onPointerOver={wholeName} onFocusIn={wholeName}>
       {/* On the page the index is headed by the level it is of, with a chevron up to the one above where there is one. */}
       {level && (
         <div class="mf-level">

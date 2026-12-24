@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,7 +18,14 @@ const STANDIN = join(HERE, 'scripts/standin-engine.mjs');
 const CARRIED = join(HERE, 'dist/mythwright', PROGRAM);
 const SCRIPT = join(HERE, 'moonforge');
 const HELD = readFileSync(join(HERE, 'server/src/held.sh'), 'utf8');
-const noServer = !existsSync(SERVER) && `there is no server at ${SERVER}: build it first, cargo build --offline --release --manifest-path server/Cargo.toml`;
+/** The newest time a source of the server was written, so that a server built before it is not taken for what the sources say. */
+const newest = (folder) => readdirSync(folder, { withFileTypes: true }).reduce((most, one) => Math.max(most, one.isDirectory() ? newest(join(folder, one.name)) : statSync(join(folder, one.name)).mtimeMs), 0);
+const BUILD = 'cargo build --offline --release --manifest-path server/Cargo.toml';
+const noServer = !existsSync(SERVER)
+  ? `there is no server at ${SERVER}: build it first, ${BUILD}`
+  : !process.env.MOONFORGE_SERVER && statSync(SERVER).mtimeMs < Math.max(newest(join(HERE, 'server/src')), statSync(join(HERE, 'server/Cargo.toml')).mtimeMs)
+    ? `the server here is older than its sources; build it first, ${BUILD}`
+    : false;
 
 /** A folder of its own for one test, taken away after it, with whatever a test that failed left running in it. */
 async function scratch(work) {

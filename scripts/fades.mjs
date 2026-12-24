@@ -1,6 +1,8 @@
 // A check in a browser of the page's motion and room: a lesson changed in place fades in at the full tier and Ask slides in, and both
 // are at once with reduced motion; Ctrl+\ folds the index away and back with the page still there; and lesson 1, at 1920 by 1080,
-// fits with nothing to scroll.
+// scrolls no further than what is on it. Each motion is measured frame by frame as well: Ask opening and closing, a fold of the index opening and
+// closing, Ctrl+\, the gear's menu and a lesson's fade each pass through values between where they begin and end, so none is its last
+// state at once, and an opening is still under way 150 ms in.
 //
 //   node scripts/fades.mjs LINK    LINK as `./moonforge open` prints it (with MOONFORGE_COPY for a copy of its own)
 //
@@ -12,16 +14,50 @@ const link = process.argv[2];
 if (!link) throw new Error('Give the link `./moonforge open` prints.');
 const browser = await launch();
 let failed = 0;
+/** What `measure` reads, frame by frame from just before `act` is done until `ms` after: [ms since, value]. */
+const frames = (page, act, measure, ms = 520) =>
+  page.evaluate(
+    async ({ act, measure, ms }) => {
+      const read = new Function(`return (${measure})`);
+      const out = [[0, read()]];
+      const start = performance.now();
+      new Function(act)();
+      await new Promise((done) => {
+        const tick = () => {
+          const at = performance.now() - start;
+          out.push([Math.round(at), read()]);
+          if (at < ms) requestAnimationFrame(tick);
+          else done();
+        };
+        requestAnimationFrame(tick);
+      });
+      return out;
+    },
+    { act, measure, ms },
+  );
+/** Whether a motion went through values between its first and its last, and, where it opens, was still under way at 150 ms. */
+const eased = (seen, opening) => {
+  const first = seen[0][1];
+  const last = seen.at(-1)[1];
+  // Near either end is within a fiftieth of the way: a px for a width, a hundredth for an opacity.
+  const near = Math.abs(last - first) / 50;
+  const between = seen.filter(([, value]) => Math.abs(value - first) > near && Math.abs(value - last) > near).length;
+  const later = seen.find(([at]) => at >= 150)?.[1];
+  return last !== first && between >= 3 && (!opening || Math.abs(later - last) > near);
+};
+const said = (seen) => seen.filter((_, at) => at % 3 === 0).map(([at, value]) => `${at}:${Math.round(value * 100) / 100}`).join(' ');
 try {
   for (const calm of [false, true]) {
-    const context = await browser.newContext({ viewport: { width: 1600, height: 1000 }, reducedMotion: calm ? 'reduce' : 'no-preference' });
+    const context = await browser.newContext({ viewport: { width: 1600, height: 1000 }, reducedMotion: calm ? 'reduce' : 'no-preference', bypassCSP: true });
     const page = await context.newPage();
     await page.goto(link);
     await page.waitForSelector('.pg-left .mg-outline-tree [role=treeitem]');
     // Into the first project where the list of them is shown, then to a lesson that is not open.
     if (!(await page.$('.mf-level-up'))) (await page.locator('.pg-left .mg-outline-tree [role=treeitem]').first().click(), await page.waitForTimeout(500));
     const lines = page.locator('.pg-left .mg-outline-tree [role=treeitem][aria-level="1"]');
-    const other = (await lines.allTextContents()).findIndex((one, at) => at > 0 && !/Conversation/.test(one));
+    // One that is not open already, whatever an earlier run left open.
+    const open = await lines.evaluateAll((all) => all.map((one) => one.classList.contains('is-now')));
+    const other = (await lines.allTextContents()).findIndex((one, at) => at > 0 && !open[at] && !/Conversation/.test(one));
     await lines.nth(other).click();
     const fading = await page
       .waitForFunction(() => document.querySelector('.nb-page[data-changed]')?.getAnimations().length || null, null, { timeout: 1500 })
@@ -38,6 +74,55 @@ try {
     await page.click('.ask-button');
     await page.waitForFunction(() => !document.querySelector('.mg-group[data-group="ask"]'), null, { timeout: 2000 }).catch(() => {});
     if (!calm) {
+      // Frame by frame: Ask opening and closing, the page beside it giving up its room on the same curve.
+      const askWidth = `document.querySelector('.mg-group[data-group="ask"]')?.parentElement?.getBoundingClientRect().width ?? 0`;
+      const pageWidth = `document.querySelector('.pg-main')?.getBoundingClientRect().width ?? 0`;
+      const opening = await frames(page, `document.querySelector('.ask-button').click()`, askWidth);
+      const opens = eased(opening, true);
+      console.log(`${opens ? 'ok' : 'not ok'}  Ask opens eased, still under way at 150 ms (${said(opening)})`);
+      failed += opens ? 0 : 1;
+      await page.waitForTimeout(300);
+      const closing = await frames(page, `document.querySelector('.ask-button').click()`, pageWidth, 360);
+      const closes = eased(closing, false);
+      console.log(`${closes ? 'ok' : 'not ok'}  Ask closes eased, the page taking its room back as it goes (${said(closing)})`);
+      failed += closes ? 0 : 1;
+      await page.waitForFunction(() => !document.querySelector('.mg-group[data-group="ask"]'), null, { timeout: 2000 }).catch(() => {});
+      // A fold of the index: the first line under a folded branch grows in, and shrinks away as it is folded again.
+      const branch = await page.evaluate(() => {
+        const one = [...document.querySelectorAll('.pg-left .mg-outline-tree [role=treeitem][aria-expanded="false"]')].find((line) => line.checkVisibility());
+        return one?.getAttribute('data-line') ?? null;
+      });
+      if (branch) {
+        const twist = `document.querySelector('.pg-left [data-line="${branch}"] .mg-outline-twist').click()`;
+        // Where the line after the branch's own lines stands: moved down as they grow in, and up as they shrink away.
+        const next = `(() => { const line = document.querySelector('.pg-left [data-line="${branch}"]'); let below = line; while (below && below.nextElementSibling && Number(below.nextElementSibling.getAttribute('aria-level')) > Number(line.getAttribute('aria-level'))) below = below.nextElementSibling; return below.nextElementSibling?.getBoundingClientRect().top ?? 0; })()`;
+        const unfolding = await frames(page, twist, next);
+        const unfolds = eased(unfolding, true);
+        console.log(`${unfolds ? 'ok' : 'not ok'}  a fold of the index opens eased, its lines growing in (${said(unfolding)})`);
+        failed += unfolds ? 0 : 1;
+        await page.waitForTimeout(200);
+        const folding = await frames(page, twist, next, 360);
+        const folds = eased(folding, false);
+        console.log(`${folds ? 'ok' : 'not ok'}  and closes eased, the line after it moving up rather than jumping (${said(folding)})`);
+        failed += folds ? 0 : 1;
+      } else (console.log('not ok  there is a folded branch in the index to unfold'), (failed += 1));
+      // Ctrl+\ frame by frame.
+      await page.locator('.nb-page h2').click();
+      const left = `document.querySelector('.pg-left')?.getBoundingClientRect().width ?? 0`;
+      const press = `document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: '\\\\', code: 'Backslash', ctrlKey: true, bubbles: true }))`;
+      const away = await frames(page, press, left, 360);
+      await page.waitForTimeout(200);
+      const comes = await frames(page, press, left);
+      const index = eased(away, false) && eased(comes, true);
+      console.log(`${index ? 'ok' : 'not ok'}  Ctrl+\\ folds the index eased and brings it back eased (${said(away)} / ${said(comes)})`);
+      failed += index ? 0 : 1;
+      // The gear's menu comes in eased.
+      const menu = await frames(page, `document.querySelector('.mf-gear').click()`, `document.querySelector('.mg-menu-layer') ? Number(getComputedStyle(document.querySelector('.mg-menu-layer')).opacity) : 0`);
+      const menus = eased(menu, true);
+      console.log(`${menus ? 'ok' : 'not ok'}  the gear's menu opens eased (${said(menu)})`);
+      failed += menus ? 0 : 1;
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(300);
       // Ctrl+\ folds the index and the page stays; again, and the index is back.
       await page.locator('.nb-page h2').click();
       await page.keyboard.press('Control+Backslash');
@@ -52,7 +137,7 @@ try {
     }
     await context.close();
   }
-  // Lesson 1 fits a 1920 by 1080 window with nothing to scroll.
+  // Lesson 1 at 1920 by 1080.
   const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
   const page = await context.newPage();
   await page.goto(link);
@@ -60,9 +145,16 @@ try {
   if (!(await page.$('.mf-level-up'))) (await page.locator('.pg-left .mg-outline-tree [role=treeitem]').first().click(), await page.waitForTimeout(500));
   await page.locator('.pg-left .mg-outline-tree [role=treeitem][aria-level="1"]').first().click();
   await page.waitForTimeout(800);
-  const room = await page.evaluate(() => { const nb = document.querySelector('.pg-main > .nb'); return [nb.scrollHeight, nb.clientHeight, document.querySelector('.nb-page h2')?.textContent]; });
-  const fits = room[0] <= room[1];
-  console.log(`${fits ? 'ok' : 'not ok'}  ${room[2]} fits at 1920 by 1080 with nothing to scroll (${room[0]} of ${room[1]})`);
+  // Since lessons have steps, lesson 1 is longer than a window: what is held is that the page has no room of its own under its last
+  // row (the Add row under the last cell), so it scrolls only as far as what is on it, and a lesson that fits has nothing to scroll.
+  const room = await page.evaluate(() => {
+    const nb = document.querySelector('.pg-main > .nb');
+    const last = [...nb.querySelectorAll('.nb-add')].at(-1) ?? nb.querySelector('.nb-page');
+    const end = last.getBoundingClientRect().bottom - nb.getBoundingClientRect().top + nb.scrollTop;
+    return [Math.round(nb.scrollHeight - end), nb.scrollHeight, nb.clientHeight, document.querySelector('.nb-page h2')?.textContent];
+  });
+  const fits = room[0] <= 96;
+  console.log(`${fits ? 'ok' : 'not ok'}  ${room[3]} at 1920 by 1080 scrolls no further than what is on it (${room[0]} px under its last row, ${room[1]} of ${room[2]})`);
   failed += fits ? 0 : 1;
   await context.close();
 } finally {
