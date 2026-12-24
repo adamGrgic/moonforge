@@ -9,6 +9,90 @@ In **attention** each word asks a question, its **query**. Every word holds up a
 
 Then each word hands over its **value**, and the one who asked gets the mix, by those shares.
 
+```diagram
+across
+title: One word asks: its query meets every key, the fits become shares, and the shares mix the values
+q[Its query]:::0 --> fit(Fits: query times each key):::1
+k[Every key]:::0 --> fit
+fit -- divided by the root --> soft(Softmax: shares that add up to 1):::2
+soft --> mix(The mix it hears):::3
+v[Every value]:::0 --> mix
+```
+
+```sim
+// Attention shares following a query: four keys stand still, the query turns, and softmax shares out the listening.
+// Watch the bars: the key the query points nearest takes most. Make the fits sharper, and it takes nearly all.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [{ name: 'sharpness', kind: 'number', default: 2, range: [0.5, 6], says: 'How large the fits are: wider keys give larger fits' }],
+        measures: [{ name: 'largest share' }],
+      },
+      init: (params) => ({ turn: 0, sharpness: params.sharpness }),
+      step: (state) => ({ ...state, turn: state.turn + Math.PI / 40 }),
+      measures(state) {
+        const keys = [0.3, 1.9, 2.8, 4.6];
+        const fits = keys.map((one) => state.sharpness * Math.cos(state.turn - one));
+        const raised = fits.map((one) => Math.exp(one - Math.max(...fits)));
+        const total = raised.reduce((a, b) => a + b, 0);
+        return { 'largest share': Math.max(...raised) / total };
+      },
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const names = ['animal', 'street', 'tired', 'the'];
+        const keys = [0.3, 1.9, 2.8, 4.6];
+        const fits = keys.map((one) => state.sharpness * Math.cos(state.turn - one));
+        const raised = fits.map((one) => Math.exp(one - Math.max(...fits)));
+        const total = raised.reduce((a, b) => a + b, 0);
+        const shares = raised.map((one) => one / total);
+        const cx = view.width * 0.28;
+        const cy = view.height / 2;
+        const r = Math.min(view.height, view.width) * 0.32;
+        c.strokeStyle = view.look.line;
+        c.beginPath();
+        c.arc(cx, cy, r, 0, 2 * Math.PI);
+        c.stroke();
+        c.font = '13px sans-serif';
+        keys.forEach((one, at) => {
+          c.strokeStyle = view.look.inks[at];
+          c.lineWidth = 2;
+          c.beginPath();
+          c.moveTo(cx, cy);
+          c.lineTo(cx + r * Math.cos(one), cy - r * Math.sin(one));
+          c.stroke();
+          c.fillStyle = view.look.inks[at];
+          c.fillText(names[at], cx + (r + 8) * Math.cos(one) - 16, cy - (r + 8) * Math.sin(one));
+        });
+        c.strokeStyle = view.look.ink;
+        c.lineWidth = 4;
+        c.beginPath();
+        c.moveTo(cx, cy);
+        c.lineTo(cx + r * 0.8 * Math.cos(state.turn), cy - r * 0.8 * Math.sin(state.turn));
+        c.stroke();
+        c.lineWidth = 1;
+        c.fillStyle = view.look.ink;
+        c.fillText('the query of "it"', cx - 50, cy + r + 30);
+        const left = view.width * 0.58;
+        const wide = (view.width - left - 20) / 4;
+        const floor = view.height - 50;
+        shares.forEach((one, at) => {
+          c.fillStyle = view.look.inks[at];
+          c.fillRect(left + at * wide + 4, floor - one * (floor - 40), wide - 8, one * (floor - 40));
+          c.fillStyle = view.look.dim;
+          c.fillText(names[at], left + at * wide + 4, floor + 18);
+          c.fillText(one.toFixed(2), left + at * wide + 4, floor - one * (floor - 40) - 6);
+        });
+      },
+      says: (state) => `The query points at ${Math.round(((state.turn * 180) / Math.PI) % 360)} degrees.`,
+    },
+  },
+  { title: 'Who it listens to', steps: 80, rate: 8, charts: ['largest share'] },
+);
+```
+
 **In practice.** Attention is the heart of the transformer, the design behind today's chat models. Every word looks at every word before it, so the work grows with the square of the length, and long texts are costly.
 
 > **Try it.** Write `attend(query, keys, values)`. Divide the fits by `√(length of a key)` before the softmax, so that they do not get too large.
@@ -164,6 +248,8 @@ Some models let each place look back only so far: at itself and the `w - 1` plac
 
 What is out of the window is not lost. In the next layer a place hears from places that heard from further back, so the reach grows with every layer.
 
+![Six places, each row one that listens: the triangle lets each hear itself and all before it, a window of three only itself and the two before](figures/masks.svg)
+
 > **Then.** Write `windowed(scores, w)`: like `masked`, and nothing looks further back than `w - 1` places either.
 
 ```python start window.py on
@@ -255,6 +341,67 @@ To attention, "dog bites man" and "man bites dog" are the same: a bag of words. 
 One way is beautiful. Think of clock hands. The word at place p turns its numbers, two at a time, by `p · speed`. Some pairs turn fast, others slowly.
 
 Now the dot product of two turned arrows depends only on **how far apart** they stand, since turning both by the same changes nothing. This is called rotary position embedding.
+
+```sim
+// Rotary position as clock hands: a query at one place and a key a few places back, each pair of numbers a clock of its own.
+// Watch both hands turn as the words move on, while the angle between them, and so their fit, stays the same.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'distance', kind: 'number', default: 2, range: [0, 6, 1], says: 'How many places back the key stands' },
+          { name: 'pairs', kind: 'number', default: 3, range: [1, 4, 1], says: 'How many pairs of numbers, each a clock' },
+          { name: 'base', kind: 'number', default: 100, range: [10, 10000], says: 'How much slower each next pair turns' },
+        ],
+        measures: [{ name: 'fit' }, { name: 'place' }],
+      },
+      init: (params) => ({ place: params.distance, distance: params.distance, pairs: params.pairs, base: params.base }),
+      step: (state) => ({ ...state, place: state.place + 0.25 }),
+      measures(state) {
+        let fit = 0;
+        for (let i = 0; i < state.pairs; i += 1) fit += Math.cos(state.distance / state.base ** (i / state.pairs));
+        return { fit, place: state.place };
+      },
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const wide = view.width / state.pairs;
+        const r = Math.min(wide * 0.36, view.height * 0.3);
+        c.font = '13px sans-serif';
+        for (let i = 0; i < state.pairs; i += 1) {
+          const speed = 1 / state.base ** (i / state.pairs);
+          const cx = wide * i + wide / 2;
+          const cy = view.height * 0.45;
+          c.strokeStyle = view.look.line;
+          c.lineWidth = 1;
+          c.beginPath();
+          c.arc(cx, cy, r, 0, 2 * Math.PI);
+          c.stroke();
+          const hand = (angle, colour, length, width) => {
+            c.strokeStyle = colour;
+            c.lineWidth = width;
+            c.beginPath();
+            c.moveTo(cx, cy);
+            c.lineTo(cx + length * Math.cos(angle), cy - length * Math.sin(angle));
+            c.stroke();
+          };
+          hand((state.place - state.distance) * speed, view.look.inks[1], r * 0.95, 3);
+          hand(state.place * speed, view.look.accent, r * 0.75, 4);
+          c.fillStyle = view.look.dim;
+          c.fillText(`pair ${i + 1}: ${speed.toFixed(3)} a place`, cx - r, cy + r + 22);
+        }
+        c.lineWidth = 1;
+        c.fillStyle = view.look.ink;
+        c.fillText(`query at place ${state.place.toFixed(2)}, key at ${(state.place - state.distance).toFixed(2)}: the angles between stay`, 16, view.height - 16);
+      },
+      says: (state) => `The query stands at ${state.place.toFixed(2)}, the key ${state.distance} back.`,
+    },
+  },
+  { title: 'Turning by place', steps: 120, rate: 10, charts: ['fit'] },
+);
+```
 
 **In practice.** Rotary position embedding is used in many open models today. Since only the distance between words counts, it is also where common tricks begin for stretching a model to texts longer than it was trained on.
 
@@ -366,6 +513,17 @@ dot = lambda a, b: sum(x * y for x, y in zip(a, b))
 One word may want to know several things: who did it, when, and to whom. So the numbers of each word are cut into parts, and each part does its own attention. These are the **heads**. Afterwards the parts are put side by side again.
 
 Many heads cost no more than one: each works on fewer numbers.
+
+```diagram
+across
+title: Two heads: the numbers of each word are cut in two, each half does its own attention, and the halves are joined again
+x[Six numbers of each word]:::0 --> a[Numbers 1 to 3]:::1
+x --> b[Numbers 4 to 6]:::2
+a --> ha(Head 1: its own attention):::1
+b --> hb(Head 2: its own attention):::2
+ha --> j[Joined: six numbers again]:::3
+hb --> j
+```
 
 What each looks for, nobody says. People have looked, and found some that follow the word before, some that match brackets, and many that nobody understands.
 
@@ -501,6 +659,19 @@ Now put together what you know. A **block** of a transformer does two things:
 2. `x = x + think(norm(x))`: each thinks by itself, in a small network of two layers.
 
 Both are residual: they only add. Stack a dozen or a hundred, and at the end turn the last word's numbers into a score for every token.
+
+```diagram
+title: One block: what each step makes is added to what came in (the dashed lines), so the input goes on past both
+x[The words' numbers]:::0 --> n1(norm):::7
+n1 --> att(attention: the words talk):::1
+att --> p1{add}:::3
+x -.-> p1
+p1 --> n2(norm):::7
+n2 --> th(think: each by itself):::2
+th --> p2{add}:::3
+p1 -.-> p2
+p2 --> out[To the next block]:::0
+```
 
 There is no more to it. Where do the numbers lie? Mostly in the second step.
 
