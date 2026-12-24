@@ -1178,6 +1178,14 @@ html[data-see~='graphic'] :is(.tpl-dock, .mg-workbench, .mg-group, .mg-group > .
   font-size: calc(12px * var(--mg-size));
 }
 
+/* "Add" stands a little apart from what it adds; the two kinds of piece sit close together as one choice. */
+.nb-add > span {
+  margin-right: 10px;
+}
+.nb-add .mg-button {
+  padding-inline: 4px;
+}
+
 .nb-came {
   display: flex;
   flex-wrap: wrap;

@@ -157,8 +157,8 @@ export function Notebook({ app, bench, sliders, light, onOpen, focus }: Notebook
   const Add = ({ after }: { after: number }) => (
     <div class="nb-add" data-end={after === pieces.length - 1 || undefined}>
       <span aria-hidden="true">Add</span>
-      <button type="button" class="mg-control mg-button quiet" aria-label="Add words here" onClick={() => put(after, 'words')}>
-        Words
+      <button type="button" class="mg-control mg-button quiet" aria-label="Add text here" onClick={() => put(after, 'words')}>
+        Text
       </button>
       {/* A code block in the language the notebook already writes in; its language is chosen on the block itself. */}
       <button type="button" class="mg-control mg-button quiet" aria-label="Add a code block here" onClick={() => put(after, addable(pieces).find((one) => one !== 'words') ?? 'assembly')}>
