@@ -26,7 +26,7 @@ import { transportCommands } from '../../moonglass/src/core/transport.ts';
 import type { Template } from '../../moonglass/src/templates/kit.tsx';
 import { mountTemplate } from '../../moonglass/src/templates/kit.tsx';
 import { ViewBody } from '../../moonglass/src/preact/viewbody.tsx';
-import { askSure, askWords, focusOutlineSearch, ImmediateView, tooltip, useHeard, WorkspaceSwitcher } from '../../moonglass/src/preact/index.ts';
+import { askSure, askWords, focusOutlineSearch, Glyph, ImmediateView, tooltip, useHeard, WorkspaceSwitcher } from '../../moonglass/src/preact/index.ts';
 import { GRAPHIC, openApart, seeing } from './apart.ts';
 import { Chat, Sees } from './ask/chat.tsx';
 import { AskButton } from './ask/button.tsx';
@@ -1206,7 +1206,7 @@ const app: Template = {
             const { right, bottom } = event.currentTarget.getBoundingClientRect();
             app.menus.show('gear', { x: right - 240, y: bottom + 2 }, null, event.currentTarget.matches(':focus-visible'), { from: event.currentTarget });
           }}>
-            <Sign of="M8 5.6a2.4 2.4 0 1 0 0 4.8a2.4 2.4 0 1 0 0-4.8M8 1.8v1.7M8 12.5v1.7M1.8 8h1.7M12.5 8h1.7M3.6 3.6l1.2 1.2M11.2 11.2l1.2 1.2M3.6 12.4l1.2-1.2M11.2 4.8l1.2-1.2" />
+            <Glyph name="gear" />
           </button>
         </TopLine>
       ),
