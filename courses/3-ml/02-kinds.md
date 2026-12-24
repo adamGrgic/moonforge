@@ -2,6 +2,7 @@ workspace: ml | Machine learning
 project: ml2 | 2 · Which kind is it?
 
 # Ask the neighbours
+## Kinds, not numbers
 Not every question wants a number. Often it is: **which kind?** Spam or not, cat or dog. This is **classification**.
 
 The simplest way learns nothing at all. Keep all the examples. For a new one, look at the `k` that are **nearest**, and let them vote.
@@ -52,7 +53,93 @@ def kind(flower, k):
     return Counter(name for _, name in near).most_common(1)[0][0]
 ```
 
+## On paper, along one line
+The number `k` can change the answer, and it pays to see how before a program shows you. Here the flowers are measured by the length of a petal alone, so they stand on one line.
+
+Ask about a petal 3.4 long. Find its nearest neighbours by hand, one after another, and let the first `k` of them vote.
+
+> **Then.** Without running it, write in `PAPER` the kind it says for k = 1, 3, 5 and 9. Then run it, and let the check hold you to `kind`.
+
+```python start petals.py
+from collections import Counter
+
+PETALS = [(1, 'small'), (2, 'small'), (3, 'large'), (4, 'small'), (6, 'large'),
+          (7, 'large'), (8, 'large'), (9, 'large'), (10, 'large')]
+
+
+def kind(length, k):
+    near = sorted(PETALS, key=lambda one: abs(one[0] - length))[:k]
+    return Counter(name for _, name in near).most_common(1)[0][0]
+
+
+PAPER = {1: None, 3: None, 5: None, 9: None}       # what it says for 3.4, worked out by hand
+
+for length, name in PETALS:
+    print('@dot petals/' + name, length, 0)
+```
+```python tests
+check('as it says, for each k', lambda: [PAPER[k] for k in (1, 3, 5, 9)], [kind(3.4, k) for k in (1, 3, 5, 9)])
+check('worked out before', lambda: all(PAPER[k] in ('small', 'large') for k in PAPER))
+```
+```done
+One odd neighbour, then the small ones round it, then the whole crowd, where large ones are more. With k as large as all the examples it says the most common kind wherever you ask, and has learned nothing.
+```
+```python answer
+from collections import Counter
+
+PETALS = [(1, 'small'), (2, 'small'), (3, 'large'), (4, 'small'), (6, 'large'),
+          (7, 'large'), (8, 'large'), (9, 'large'), (10, 'large')]
+
+
+def kind(length, k):
+    near = sorted(PETALS, key=lambda one: abs(one[0] - length))[:k]
+    return Counter(name for _, name in near).most_common(1)[0][0]
+
+
+PAPER = {1: 'large', 3: 'small', 5: 'small', 9: 'large'}
+```
+
+## Neighbours that give a number
+The same idea answers questions of how much. Take the `k` nearest examples, and give the **mean** of their answers in place of a vote.
+
+Here are the flats of the first part again. A line through them had to be found. Neighbours need nothing found: they only look.
+
+> **Then.** Write `price(size, k)`. Before you run it, think what it says of a flat of 200 square metres, and how a line would differ.
+
+```python start nearflats.py
+sizes = [30, 45, 50, 62, 75, 80, 95, 110]
+prices = [118, 160, 172, 215, 250, 262, 310, 355]
+
+
+def price(size, k):
+    return 0.0
+
+
+for size in range(20, 221, 5):
+    print('@line flats/neighbours', size, price(size, 3))
+    print('@line flats/line', size, 3 * size + 25)
+```
+```python tests
+check('one neighbour', lambda: price(62, 1), 215)
+check('two neighbours', lambda: price(70, 2), 232.5)
+check('a large flat', lambda: price(200, 3), 309)
+check('a far larger one', lambda: price(1000, 3), 309)
+```
+```done
+Past the largest flat it stays flat: neighbours never say more than they have seen. A line goes on rising, rightly or not. Each way guesses beyond the examples in its own manner.
+```
+```python answer
+sizes = [30, 45, 50, 62, 75, 80, 95, 110]
+prices = [118, 160, 172, 215, 250, 262, 310, 355]
+
+
+def price(size, k):
+    near = sorted(zip(sizes, prices), key=lambda one: abs(one[0] - size))[:k]
+    return sum(p for _, p in near) / k
+```
+
 # From a number to a chance
+## Bending a line into a chance
 A line gives any number. For yes or no we want a **chance**, from 0 to 1. So bend the line with the **sigmoid**: `1 / (1 + e^-z)`.
 
 - At z = 0 it says 0.5: no idea.
@@ -106,7 +193,97 @@ def passes(hours):
     return sigmoid(w * hours + b)
 ```
 
+## Two things to go by
+With two inputs the border is no longer a point but a **line**. Here a student's chance of passing goes by the hours they studied and the hours they slept: `sigmoid(1.5 · study + 1 · sleep - 12)`.
+
+Read the weights before you run anything. They say how much each hour counts, and so how many hours of one are worth an hour of the other.
+
+> **Then.** Without running it, write in `PASSES` whether each of the four students has **more** than an even chance (1) or not (0). Then write in `WORTH` how many hours of sleep count as much as one of study.
+
+```python start two.py
+import math
+
+
+def sigmoid(z):
+    return 1 / (1 + math.exp(-z))
+
+
+def chance(study, sleep):
+    return sigmoid(1.5 * study + 1 * sleep - 12)
+
+
+STUDENTS = [(4, 8), (6, 2), (2, 9), (5, 7)]       # hours studied, hours slept
+PASSES = [None, None, None, None]
+WORTH = None
+
+for study, sleep in STUDENTS:
+    print('@dot students', study, sleep)
+```
+```python tests
+check('the four students', lambda: PASSES, [int(chance(*one) > 0.5) for one in STUDENTS])
+check('one hour of study', lambda: WORTH, 1.5)
+```
+```done
+The third lies exactly on the border, at an even chance. Everything on one side of the line `1.5 · study + sleep = 12` is more likely to pass, and the weights tilt the line.
+```
+```python answer
+import math
+
+
+def sigmoid(z):
+    return 1 / (1 + math.exp(-z))
+
+
+def chance(study, sleep):
+    return sigmoid(1.5 * study + 1 * sleep - 12)
+
+
+STUDENTS = [(4, 8), (6, 2), (2, 9), (5, 7)]
+PASSES = [1, 0, 0, 1]
+WORTH = 1.5
+```
+
+## A number too large
+A model that is sure gives large scores. Ask this sigmoid about a score of -1000, and `e^1000` is more than any number the machine can hold. It breaks, where the answer is plainly 0.
+
+There is a way round. For a score below 0, multiply above and below by `e^z`: the sigmoid is then `e^z / (1 + e^z)`, and `e^z` is small.
+
+> **Then.** Run it and see it break. Mend `sigmoid` so that it gives the right chance for any score, large or small.
+
+```python start large.py
+import math
+
+
+def sigmoid(z):
+    return 1 / (1 + math.exp(-z))
+
+
+for score in (-1000, -2, 0, 2, 1000):
+    print(score, sigmoid(score))
+```
+```python tests
+check('far below 0', lambda: sigmoid(-1000), 0.0)
+check('far above 0', lambda: sigmoid(1000), 1.0)
+check('a little below', lambda: round(sigmoid(-2), 4), 0.1192)
+check('a little above', lambda: round(sigmoid(2), 4), 0.8808)
+check('the middle', lambda: sigmoid(0), 0.5)
+```
+```done
+The libraries that train networks write their sigmoid in two halves like this. A model that works on small examples and breaks on real ones is very often a number grown too large.
+```
+```python answer
+import math
+
+
+def sigmoid(z):
+    if z >= 0:
+        return 1 / (1 + math.exp(-z))
+    small = math.exp(z)
+    return small / (1 + small)
+```
+
 # To be sure, and wrong
+## A loss for chances
 How wrong is a chance? If the model said 0.9 for what happened, that is good. If it said 0.01 for what happened, that is far worse than 0.4.
 
 So the loss is **-log(the chance given to what happened)**. It is called **cross-entropy**.
@@ -178,7 +355,118 @@ for _ in range(3001):
         b -= 0.05 * (chance - y)
 ```
 
+## Why not the squares again?
+The squares of part one would also say how wrong a chance is. They are not used here, and the slope shows why.
+
+Take a model that is sure and wrong: its score `z` is -6, so its chance is 0.0025, and the truth is 1. How hard does each loss pull `z` up? The slope of cross-entropy, by `z`, is `chance - truth`. The slope of the square is `2 · (chance - truth) · chance · (1 - chance)`.
+
+> **Then.** Write both slopes as functions of `z` and the truth. Then set `PULLS` to how many times harder cross-entropy pulls at `z = -6`, to the nearest whole number.
+
+```python start pull.py
+import math
+
+
+def sigmoid(z):
+    return 1 / (1 + math.exp(-z))
+
+
+def slope_entropy(z, truth):
+    return 0.0
+
+
+def slope_square(z, truth):
+    return 0.0
+
+
+PULLS = None
+for i in range(0, 81):
+    z = i / 10 - 8
+    print('@line pull/entropy', z, abs(slope_entropy(z, 1)))
+    print('@line pull/square', z, abs(slope_square(z, 1)))
+```
+```python tests
+felt = lambda f, z, e=1e-6: (f(z + e) - f(z - e)) / (2 * e)
+check('the entropy, as felt', lambda: round(slope_entropy(-6, 1), 5), round(felt(lambda z: -math.log(sigmoid(z)), -6), 5))
+check('the square, as felt', lambda: round(slope_square(-6, 1), 5), round(felt(lambda z: (sigmoid(z) - 1) ** 2, -6), 5))
+check('the square for a truth of 0', lambda: round(slope_square(1, 0), 5), round(felt(lambda z: sigmoid(z) ** 2, 1), 5))
+check('how much harder', lambda: PULLS, 203)
+```
+```done
+Two hundred times. The square goes quiet just where the model is most wrong, since the sigmoid is flat there. Cross-entropy cancels that flatness, and pulls hardest where the mistake is worst.
+```
+```python answer
+import math
+
+
+def sigmoid(z):
+    return 1 / (1 + math.exp(-z))
+
+
+def slope_entropy(z, truth):
+    return sigmoid(z) - truth
+
+
+def slope_square(z, truth):
+    chance = sigmoid(z)
+    return 2 * (chance - truth) * chance * (1 - chance)
+
+
+PULLS = 203
+```
+
+## Right more often, or surer?
+Two models are asked about ten people who all passed. Model A says 0.6 for every one. Model B says 0.99 for nine of them, and 0.4 for the tenth.
+
+Calling a chance above 0.5 a yes, one of them is right ten times and the other nine. But the loss asks something else.
+
+> **Then.** Write `mean_loss(chances, truths)`. Before you run it, write in `MORE_RIGHT` and in `LOWER_LOSS` which of the two models, `'A'` or `'B'`, each one prefers.
+
+```python start surer.py
+import math
+
+
+def loss(chance, truth):
+    return -math.log(chance if truth else 1 - chance)
+
+
+def mean_loss(chances, truths):
+    return 0.0
+
+
+A = [0.6] * 10
+B = [0.99] * 9 + [0.4]
+MORE_RIGHT = None
+LOWER_LOSS = None
+
+for name, said in (('A', A), ('B', B)):
+    print(name, 'right', sum(one > 0.5 for one in said), 'of 10, loss', mean_loss(said, [1] * 10))
+```
+```python tests
+check('the mean loss', lambda: round(mean_loss([0.9, 0.2], [1, 0]), 6), round((-math.log(0.9) - math.log(0.8)) / 2, 6))
+check('more often right', lambda: MORE_RIGHT, 'A')
+check('the lower loss', lambda: LOWER_LOSS, 'B')
+```
+```done
+B is wrong once and still far better by the loss: it is sure where it is right, and only a little wrong where it is wrong. That is why models are trained on the loss, and judged on what people need.
+```
+```python answer
+import math
+
+
+def loss(chance, truth):
+    return -math.log(chance if truth else 1 - chance)
+
+
+def mean_loss(chances, truths):
+    return sum(loss(c, t) for c, t in zip(chances, truths)) / len(chances)
+
+
+MORE_RIGHT = 'A'
+LOWER_LOSS = 'B'
+```
+
 # "99 in a hundred right"
+## When being right misleads
 One person in a hundred has an illness. A test that always says "healthy" is right 99 times in a hundred, and useless. So **accuracy** alone can fool you.
 
 Ask two questions instead:
@@ -219,7 +507,84 @@ def measure(said, true):
     return p, r, 2 * p * r / (p + r) if p + r else 0
 ```
 
+## Where to draw the line
+Most models give a score, not a yes or no. Somebody chooses the **cut**: at or above it, the model says ill. A high cut finds few, and those it calls are mostly right. A low cut finds more, with more false alarms.
+
+So precision and recall are not fixed: they move as the cut moves, one up as the other comes down.
+
+> **Then.** Write `best_cut(scores, true)`: of the scores themselves, used as cuts, the one whose F1 is highest.
+
+```python start cut.py on
+def best_cut(scores, true):
+    return scores[0]
+
+
+SCORES = [0.95, 0.9, 0.8, 0.7, 0.6, 0.55, 0.4, 0.3, 0.2, 0.1]
+ILL = [1, 1, 0, 1, 1, 0, 0, 1, 0, 0]
+for cut in SCORES:
+    p, r, f = measure([int(s >= cut) for s in SCORES], ILL)
+    print('@line cuts/precision', cut, p)
+    print('@line cuts/recall', cut, r)
+print('the best cut:', best_cut(SCORES, ILL))
+```
+```python tests
+S, I = [0.95, 0.9, 0.8, 0.7, 0.6, 0.55, 0.4, 0.3, 0.2, 0.1], [1, 1, 0, 1, 1, 0, 0, 1, 0, 0]
+check('the best F1 here', lambda: best_cut(S, I), 0.6)
+check('another four', lambda: best_cut([0.9, 0.5, 0.4, 0.1], [0, 1, 1, 0]), 0.4)
+```
+```done
+At 0.6 four of five calls are right and four of five who are ill are found. The scores were the same throughout: only the cut moved.
+```
+```python answer
+def measure(said, true):
+    hit = sum(s and t for s, t in zip(said, true))
+    p = hit / sum(said) if sum(said) else 0
+    r = hit / sum(true) if sum(true) else 0
+    return p, r, 2 * p * r / (p + r) if p + r else 0
+
+
+def best_cut(scores, true):
+    return max(scores, key=lambda cut: measure([int(s >= cut) for s in scores], true)[2])
+```
+
+## What a mistake costs
+F1 counts a miss and a false alarm as equally bad, and they seldom are. A missed illness may cost ten times what a second test does. A spam filter that loses a good mail costs more than one that lets spam through.
+
+So put a price on each, and choose the cut whose mistakes cost least.
+
+> **Then.** Write `cheapest(scores, true, miss, alarm)`: the cut, of the scores, whose misses times `miss` and false alarms times `alarm` add up to the least. Does it move when the prices swap?
+
+```python start cost.py
+def cheapest(scores, true, miss, alarm):
+    return scores[0]
+
+
+SCORES = [0.95, 0.9, 0.8, 0.7, 0.6, 0.55, 0.4, 0.3, 0.2, 0.1]
+ILL = [1, 1, 0, 1, 1, 0, 0, 1, 0, 0]
+print('a miss costs 10:  ', cheapest(SCORES, ILL, 10, 1))
+print('an alarm costs 10:', cheapest(SCORES, ILL, 1, 10))
+```
+```python tests
+S, I = [0.95, 0.9, 0.8, 0.7, 0.6, 0.55, 0.4, 0.3, 0.2, 0.1], [1, 1, 0, 1, 1, 0, 0, 1, 0, 0]
+check('where a miss is dear', lambda: cheapest(S, I, 10, 1), 0.3)
+check('where an alarm is dear', lambda: cheapest(S, I, 1, 10), 0.9)
+check('where both cost the same', lambda: cheapest(S, I, 1, 1), 0.6)
+```
+```done
+The same model and the same scores, and three cuts. Choosing the cut is a question of what the mistakes cost, and that is for the people who pay for them.
+```
+```python answer
+def cheapest(scores, true, miss, alarm):
+    def cost(cut):
+        said = [int(s >= cut) for s in scores]
+        missed = sum(1 for s, t in zip(said, true) if t and not s)
+        alarms = sum(1 for s, t in zip(said, true) if s and not t)
+        return missed * miss + alarms * alarm
+    return min(scores, key=cost)
+```
+
 # Spam by counting
+## Bayes, word by word
 How likely is a mail with the word "win" spam? **Bayes**: how common is spam, times how common "win" is in spam. Do the same for good mail, and see which is larger.
 
 With many words, multiply all their chances. That pretends that words do not go together, which is wrong, and so it is called **naive**. It works well all the same.
@@ -285,4 +650,102 @@ def score(words, kind):
 
 def judge(text):
     return max(counts, key=lambda kind: score(text.split(), kind))
+```
+
+## How small is too small?
+Why add logarithms, and not multiply the chances? Each word's chance is small, and a long mail has many words. Multiply enough small numbers, and the machine rounds the product to exactly 0. Then every kind scores 0, and none can be told from the other.
+
+> **Then.** Find `ZERO_AT`: the fewest chances of 0.01 whose product is exactly 0. Let the machine count it, with a loop. Then write `log_score(chances)`, which adds up their logarithms.
+
+```python start small.py
+import math
+
+ZERO_AT = None
+
+
+def log_score(chances):
+    return 0.0
+
+
+print('500 words, multiplied:', math.prod([0.01] * 500))
+print('500 words, logarithms:', log_score([0.01] * 500))
+```
+```python tests
+check('where the product becomes 0', lambda: (math.prod([0.01] * ZERO_AT), math.prod([0.01] * (ZERO_AT - 1)) > 0), (0.0, True))
+check('the logarithms of 500', lambda: round(log_score([0.01] * 500), 6), round(500 * math.log(0.01), 6))
+check('of two', lambda: log_score([0.5, 0.25]), math.log(0.125))
+```
+```done
+A mail of 162 words would have scored 0 for every kind. Its logarithm is only a large negative number, and two of them can still be compared.
+```
+```python answer
+import math
+
+ZERO_AT = 1
+while math.prod([0.01] * ZERO_AT) > 0:
+    ZERO_AT += 1
+
+
+def log_score(chances):
+    return sum(math.log(one) for one in chances)
+```
+
+## Which words give it away
+A model of counting can be read. The words that tell spam best are those far more likely in spam than in good mail: their chance in spam, over their chance in good mail, is large.
+
+A word may be common in spam and tell little, because it is just as common in good mail.
+
+> **Then.** Write `telling(n)`: the `n` words whose chance in spam over their chance in good mail is largest, the most telling first, and words that tie in the order of the alphabet. Is "free" among the first five?
+
+```python start telling.py
+from collections import Counter
+
+MAILS = [('win money now', 'spam'), ('win a free prize', 'spam'), ('free money', 'spam'),
+         ('lunch at noon', 'good'), ('see you at lunch', 'good'),
+         ('the report is free to read', 'good'), ('can we move the meeting', 'good')]
+counts = {'spam': Counter(), 'good': Counter()}
+for text, kind in MAILS:
+    counts[kind].update(text.split())
+ALL = len({word for one in counts.values() for word in one})
+
+
+def chance(word, kind):
+    return (counts[kind][word] + 1) / (sum(counts[kind].values()) + ALL)
+
+
+def telling(n):
+    return []
+
+
+print(telling(5))
+```
+```python tests
+words = sorted({w for one in counts.values() for w in one})
+ratio = lambda w: chance(w, 'spam') / chance(w, 'good')
+check('the two most telling', lambda: telling(2), ['money', 'win'])
+check('the first five', lambda: telling(5), sorted(words, key=lambda w: (-ratio(w), w))[:5])
+check('free is not among them', lambda: 'free' not in telling(5))
+```
+```done
+"Free" came twice in spam, and once in good mail, so it tells less than "prize", seen once in spam and never in good mail. To read a model is to look for what it goes by, and whether that is what you would go by.
+```
+```python answer
+from collections import Counter
+
+MAILS = [('win money now', 'spam'), ('win a free prize', 'spam'), ('free money', 'spam'),
+         ('lunch at noon', 'good'), ('see you at lunch', 'good'),
+         ('the report is free to read', 'good'), ('can we move the meeting', 'good')]
+counts = {'spam': Counter(), 'good': Counter()}
+for text, kind in MAILS:
+    counts[kind].update(text.split())
+ALL = len({word for one in counts.values() for word in one})
+
+
+def chance(word, kind):
+    return (counts[kind][word] + 1) / (sum(counts[kind].values()) + ALL)
+
+
+def telling(n):
+    words = sorted({word for one in counts.values() for word in one})
+    return sorted(words, key=lambda word: (-chance(word, 'spam') / chance(word, 'good'), word))[:n]
 ```
