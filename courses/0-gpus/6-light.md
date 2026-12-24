@@ -8,7 +8,7 @@ Where is there shadow? Stand at the place the ray has found, and look **towards 
 
 Begin it a little way off the ground, or it hits the place where it stands.
 
-- Open **Picture** with Alt+5.
+- The picture is beside the lesson, on the right.
 
 > **Try it.** Put a second ball into `world`, higher and to the left. Its shadow comes by itself: you need not say a word about it.
 

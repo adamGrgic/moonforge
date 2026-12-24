@@ -28,7 +28,7 @@ What they do is this small program. Your card runs it once for every dot of the 
 
 It gives back one colour: how much red, green and blue light.
 
-- Open **Picture** with Alt+5. It stays open for the lessons after this one.
+- The picture it draws is beside the lesson, on the right.
 - Every dot gets the same answer here, so all of it is blue.
 
 > **Try it.** Make it yellow. There is no number for yellow: which two lights make it?`,
