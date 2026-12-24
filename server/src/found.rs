@@ -218,3 +218,23 @@ pub fn with_model(slot: &Value, model: &str) -> Value {
     said["model"] = if model.is_empty() || model == "default" { Value::Null } else { json!(model) };
     said
 }
+
+/// The model to run on where none was chosen and its program has said none: the one its provider marks as its default, or else its
+/// first, by its id and the name a person is shown; none where it offers none. Its provider's own "default" is a choice, not a model.
+pub fn first_model(offers: Option<&Value>) -> Option<(String, String)> {
+    let all: Vec<&Value> = offers
+        .and_then(|said| said["models"].as_array())
+        .into_iter()
+        .flatten()
+        .filter(|one| one["id"].as_str().map(str::trim).is_some_and(|id| !id.is_empty() && id != "default"))
+        .collect();
+    let one = all.iter().find(|one| one["default"] == true).or(all.first())?;
+    let id = one["id"].as_str()?.trim().to_string();
+    let name = one["label"]
+        .as_str()
+        .map(str::trim)
+        .filter(|label| !label.is_empty())
+        .map(str::to_string)
+        .unwrap_or_else(|| id.clone());
+    Some((id, name))
+}

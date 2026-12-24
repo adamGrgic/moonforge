@@ -9,7 +9,9 @@ use std::time::{Duration, Instant};
 
 use app_server::client::Refused;
 use app_server::code::Code;
-use app_server::found::{Ready, Source, found, joined, judged, login_path, modelled, offered, signed_out, with_model};
+use app_server::found::{
+    Ready, Source, first_model, found, joined, judged, login_path, modelled, offered, signed_out, with_model,
+};
 use serde_json::{Value, json};
 
 struct Scratch(PathBuf);
@@ -176,4 +178,15 @@ fn a_model_chosen_is_sent_with_the_slot_as_it_is_and_default_is_none() {
     );
     assert_eq!(with_model(&slot, "default")["model"], Value::Null);
     assert_eq!(with_model(&slot, " ")["model"], Value::Null);
+}
+
+#[test]
+fn where_none_was_chosen_or_said_the_one_its_provider_marks_as_default_is_run_else_its_first_and_none_where_none_is_offered()
+ {
+    let marked = json!({ "models": [{ "id": "default", "label": "", "default": true }, { "id": "s1", "label": "Stand-in fast" }, { "id": "s2", "label": "Stand-in deep", "default": true }] });
+    assert_eq!(first_model(Some(&marked)), Some(("s2".to_string(), "Stand-in deep".to_string())));
+    let unmarked = json!({ "models": [{ "id": "default", "label": "" }, { "id": "s1", "label": "" }, { "id": "s2", "label": "Stand-in deep" }] });
+    assert_eq!(first_model(Some(&unmarked)), Some(("s1".to_string(), "s1".to_string())));
+    assert_eq!(first_model(Some(&json!({ "models": [{ "id": "default" }] }))), None);
+    assert_eq!(first_model(None), None);
 }

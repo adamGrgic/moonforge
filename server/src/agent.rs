@@ -302,6 +302,15 @@ impl Agent {
                     .clone()
             });
             crate::found::modelled(&mut on, one, offers.as_ref());
+            // Neither chosen nor said: the one its provider marks as its default is chosen for it, as a person's choice would be, so
+            // that what is shown is what runs from the first question.
+            if on.get("model").is_none()
+                && one["name"] == NAME
+                && let Some((id, name)) = crate::found::first_model(offers.as_ref())
+                && self.send(&way, "POST", "/api/agents", &crate::found::with_model(one, &id)).is_ok()
+            {
+                on["model"] = json!(name);
+            }
         }
         // Asked only where nobody answers here yet, so that Run one for me offers only what will start.
         let ready = (on.is_null() || again).then(|| self.readiness(&way, &packages, again));

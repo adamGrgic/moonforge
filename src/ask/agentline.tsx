@@ -1,7 +1,7 @@
 // The agent over Ask's input: its dot, then two quiet pickers, the agent by its family's name and the model it runs on, small over the
 // input's right end, and "working…" alone at its left end while it is at work, so nothing moves. The agent's opens the agents here that
-// are signed in, to switch to, and Disconnect; the model's, the models its program said it offers and Default, its program's own choice.
-// A model is never guessed: where none was chosen or said, it is Default. It matches ArgoFab's agent line on purpose, as a contract and
+// are signed in, to switch to, and Disconnect; the model's, the models its program said it offers, the one that runs checked. The one
+// shown is the one that runs: chosen, said by its program, or its provider's default chosen for it by the server; none where none is known. It matches ArgoFab's agent line on purpose, as a contract and
 // in Moonforge's own code over moonglass's parts: one look for an agent over the input in both.
 
 import { useRef, useState } from 'preact/hooks';
@@ -61,12 +61,15 @@ export function AgentLine({ helper }: { helper: Helper }) {
           ▾
         </span>
       </button>
-      <button ref={model} type="button" class="agent-line-model" aria-expanded={open === 'models'} aria-haspopup="menu" aria-label={`${on.model ?? 'Default, as its program chooses'}: the models ${title} offers`} {...tooltip(on.model ? `${title} runs on ${on.model}` : `${title} runs on the model its program chooses`)} onClick={() => setOpen(open === 'models' ? null : 'models')}>
-        {on.model ?? 'Default'}
-        <span class="agent-line-twist" aria-hidden="true">
-          ▾
-        </span>
-      </button>
+      {/* The model that runs, as it was chosen, said or picked for it; none where nothing is known of one. */}
+      {on.model && (
+        <button ref={model} type="button" class="agent-line-model" aria-expanded={open === 'models'} aria-haspopup="menu" aria-label={`${on.model}: the models ${title} offers`} {...tooltip(`${title} runs on ${on.model}`)} onClick={() => setOpen(open === 'models' ? null : 'models')}>
+          {on.model}
+          <span class="agent-line-twist" aria-hidden="true">
+            ▾
+          </span>
+        </button>
+      )}
       <Popover open={open === 'agent'} anchor={() => name.current} close={close} class="agent-pop" label="Agents" role="menu">
         <p class="agent-pop-head">Agents</p>
         {others.map((one) => (
@@ -89,17 +92,17 @@ export function AgentLine({ helper }: { helper: Helper }) {
       </Popover>
       <Popover open={open === 'models'} anchor={() => model.current} close={close} class="agent-pop" label={`The models ${title} offers`} role="menu">
         <p class="agent-pop-head">The models {title} offers</p>
-        {[{ id: 'default', name: 'Default' }, ...models].map((one) => {
-          const chosen = one.id === 'default' ? !on.model : one.name === on.model || one.id === on.model;
+        {models.map((one) => {
+          const chosen = one.name === on.model || one.id === on.model;
           return (
             <button key={one.id} type="button" role="menuitemradio" aria-checked={chosen} class="agent-pop-item" disabled={on.own} onClick={() => (close(), !chosen && void helper.chooseModel(one.id))}>
-              <span>{one.id === 'default' ? 'Default, as its program chooses' : one.name}</span>
+              <span>{one.name}</span>
               {chosen && <span aria-hidden="true">✓</span>}
             </button>
           );
         })}
         {on.own && <p class="agent-pop-note">An agent of your own chooses its own model.</p>}
-        {!models.length && !on.own && <p class="agent-pop-note">{title} has said no models it offers yet.</p>}
+        {!models.length && !on.own && <p class="agent-pop-note">{title} runs on {on.model}, and has said no others it offers.</p>}
       </Popover>
     </div>
   );

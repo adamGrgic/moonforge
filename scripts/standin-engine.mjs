@@ -88,7 +88,7 @@ if (args[0] === 'version') {
         return say(200, {});
       }
       if (process.env.STANDIN_AGENT) {
-        const MODELS = [{ id: 'standin-fast', label: 'Stand-in fast', default: true }, { id: 'standin-deep', label: 'Stand-in deep' }];
+        const MODELS = [{ id: 'default', label: '', default: false }, { id: 'standin-fast', label: 'Stand-in fast' }, { id: 'standin-deep', label: 'Stand-in deep', default: true }];
         const named = () => (agent.model ? (MODELS.find((one) => one.id === agent.model)?.label ?? agent.model) : (process.env.STANDIN_REPORTED ?? null));
         if (route === 'GET /api/agents') return say(200, { agents: agent.active ? [{ ...agent, model_name: named() }] : [], providers: [] });
         if (route === 'POST /api/agents') {
