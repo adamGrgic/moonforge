@@ -27,7 +27,7 @@ import { focusOf } from './page.ts';
 import type { Judged } from './steps.ts';
 import { introOf, stepAfter } from './steps.ts';
 import type { Visuals } from './visualsview.tsx';
-import { visualProse } from './visualsview.tsx';
+import { useInk, visualProse } from './visualsview.tsx';
 
 const NAMES: Readonly<Record<Code, string>> = { assembly: 'Assembly', shader: 'Shader', recipe: 'Recipe', program: 'Program' };
 const LANG: Readonly<Record<Code, string>> = { assembly: 'shell', shader: 'glsl', recipe: '', program: 'python' };
@@ -207,7 +207,8 @@ export function Notebook({ app, bench, light, lightHeard, onOpen, focus, onward,
     </div>
   );
   // What a text cell shows besides its words: the lesson's figures, its diagrams, tables and simulations (visualsview.tsx).
-  const visuals: Visuals | undefined = show ? { app, show, figures: (lesson ? tree.labOf(lesson)?.figures : undefined) ?? {} } : undefined;
+  const ink = useInk();
+  const visuals: Visuals | undefined = show ? { app, show, ink, figures: (lesson ? tree.labOf(lesson)?.figures : undefined) ?? {} } : undefined;
   const Writing = ({ after }: { after: number }) => adding === after ? <Words text="" writing onWriting={() => setAdding(null)} onWrite={(body) => body.trim() && change((now) => putAfter(now, pieces, after, 'words', body))} /> : null;
   /** Where a piece of assembly stands at the step it is stepped to; null before anyone steps, and as it is written. */
   const stood = (at: number): Standing | null => {

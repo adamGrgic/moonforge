@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { GIVEN } from '../src/places.ts';
+import { INK, inked } from '../src/visuals.ts';
 import { namesWrong, packed, partOf, partsIn, shaderWrong, standsIn, visualsWrong, wordsWrong } from './courses.mjs';
 
 test('a course is read from its Markdown, and a lesson of it keeps the code that is only words', () => {
@@ -403,7 +404,7 @@ test('a figure is packed whole from the course’s folder, a missing one or a di
     const [part] = partsIn([join(at, '1-v')]);
     const [shown, broken] = part.part.lessons;
     assert.deepEqual(Object.keys(shown.figures), ['figures/heap.svg']);
-    assert.match(shown.figures['figures/heap.svg'], /^data:image\/svg\+xml;base64,/);
+    assert.match(shown.figures['figures/heap.svg'], /^data:image\/svg\+xml,%3Csvg%20color%3D%22mf-figure-ink%22/);
     assert.deepEqual([wordsWrong(shown), visualsWrong(shown)], [[], []], 'a hundred and forty words, with a figure, a diagram and a table beside them');
     const said = visualsWrong(broken).join(' | ');
     assert.match(said, /its figure figures\/gone\.svg is not in the course's folder/);
@@ -416,6 +417,32 @@ test('a figure is packed whole from the course’s folder, a missing one or a di
     assert.equal(pack.parts[0].lessons[1].figures, undefined);
     assert.deepEqual(Object.keys(packsOf([pack])[0].parts[0].lessons[0].figures), ['figures/heap.svg']);
     assert.equal(packsOf([{ ...pack, parts: [{ ...pack.parts[0], lessons: [{ ...pack.parts[0].lessons[0], figures: { 'figures/heap.svg': 'https://x.org/a.svg', '../a.svg': 'data:image/png;base64,AA' } }] }] }])[0].parts[0].lessons[0].figures, undefined, 'only a picture it came with, at its own address');
+  } finally {
+    rmSync(at, { recursive: true, force: true });
+  }
+});
+
+test('an SVG figure is packed once for every look, its root’s colour the ink the page fills in, and one that fixed its own is warned of and drawn in the look’s', () => {
+  const at = mkdtempSync(join(tmpdir(), 'ink-'));
+  try {
+    mkdirSync(join(at, '1-v', 'figures'), { recursive: true });
+    writeFileSync(join(at, '1-v', 'figures', 'bare.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><text fill="currentColor">x – y</text></svg>');
+    writeFileSync(join(at, '1-v', 'figures', 'fixed.svg'), '<svg xmlns="http://www.w3.org/2000/svg" color="#8b96b9"><path stroke="currentColor"/></svg>');
+    writeFileSync(join(at, '1-v', 'figures', 'dots.png'), Buffer.from([137, 80, 78, 71]));
+    writeFileSync(join(at, '1-v', '01-a.md'), 'workspace: v | V\nproject: v1 | 1 · One\n\n# Shown\nWords.\n\n![Bare](figures/bare.svg)\n\n![Fixed](figures/fixed.svg)\n\n![Dots](figures/dots.png)\n\n> **Try it.** Do.\n\n```python start a.py\nx = 1\n```\n');
+    const [one] = partsIn([join(at, '1-v')])[0].part.lessons;
+    const { 'figures/bare.svg': bare, 'figures/fixed.svg': fixed, 'figures/dots.png': dots } = one.figures;
+    const drawn = (address, ink) => decodeURIComponent(inked(address, ink).slice('data:image/svg+xml,'.length));
+    // One address, and the page puts each look's ink in it: the bare currentColor follows the root.
+    assert.equal(drawn(bare, INK.dark), '<svg color="#e7ecfb" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><text fill="currentColor">x – y</text></svg>');
+    assert.equal(drawn(bare, INK.light), '<svg color="#1d2333" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><text fill="currentColor">x – y</text></svg>');
+    assert.equal(drawn(fixed, 'rgb(1, 2, 3)'), '<svg color="rgb(1, 2, 3)" xmlns="http://www.w3.org/2000/svg"><path stroke="currentColor"/></svg>', 'the colour it fixed gives way to the look’s');
+    assert.deepEqual(one.warned, ['its figure figures/fixed.svg sets color="#8b96b9" on its root, which no look can reach: it is drawn in the look\'s ink instead. Leave the root\'s colour unsaid, and draw in currentColor']);
+    assert.equal(visualsWrong(one).length, 0, 'a warning, not a fault');
+    assert.equal(dots, 'data:image/png;base64,iVBORw==', 'a picture that is no SVG is given whole, as it is');
+    // The app takes the address as it is packed, and nothing else.
+    const [pack] = packed(partsIn([join(at, '1-v')]));
+    assert.deepEqual(Object.keys(packsOf([pack])[0].parts[0].lessons[0].figures), ['figures/bare.svg', 'figures/fixed.svg', 'figures/dots.png']);
   } finally {
     rmSync(at, { recursive: true, force: true });
   }

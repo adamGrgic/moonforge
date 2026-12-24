@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { layDiagram } from '../../moonglass/src/core/diagram.ts';
-import { asFigures, diagramWords, figuresIn, isOwnFigure, readDiagram, simProblems, simSays, simWords, visualsIn, withoutVisuals } from './visuals.ts';
+import { asFigures, diagramWords, FIGURE_INK, INK, inked, inkedSvg, inkFor, isFigureAddress, svgAddress, figuresIn, isOwnFigure, readDiagram, simProblems, simSays, simWords, visualsIn, withoutVisuals } from './visuals.ts';
 
 const course = (file: string) => readFileSync(join(import.meta.dirname, '..', 'courses', file), 'utf8');
 /** The first block of a kind in a course's file, as a lesson writes it. */
@@ -60,4 +60,18 @@ test('a simulation that does not keep to the contract is refused, each fault in 
   assert.match(said(BALLS.replace('c.strokeStyle = view.look.line;', 'c.strokeStyle = view.look.missing.line;')), /Its stage failed as it drew/);
   assert.match(said(BALLS.replace('return { ...state, balls, bounces };', 'state.bounces = bounces;\n        return { ...state, balls, bounces };')), /changed the state it was given/);
   assert.match(said(BALLS.replace("{ title: 'Bouncing balls'", "{ params: { gravity: 99 }, title: 'Bouncing balls'")), /gravity is from 1 to 20/);
+});
+
+test('an SVG figure is drawn in the look’s words ink: its root’s colour is the ink to fill in, whatever it said there, and the page fills in the look’s', () => {
+  assert.deepEqual(inkedSvg('<?xml version="1.0"?>\n<svg viewBox="0 0 1 1"><path/></svg>'), { svg: `<?xml version="1.0"?>\n<svg color="${FIGURE_INK}" viewBox="0 0 1 1"><path/></svg>`, fixed: null });
+  assert.deepEqual(inkedSvg('<svg color="#8b96b9" style="color: red; font-size: 12px"/>'), { svg: `<svg color="${FIGURE_INK}" style="font-size: 12px"/>`, fixed: '#8b96b9' });
+  assert.deepEqual(inkedSvg("<svg style='color:#fff'/>"), { svg: `<svg color="${FIGURE_INK}"/>`, fixed: '#fff' });
+  // The page's ink is the look's words ink as it has it now; where it says none, the kit's own for light or dark.
+  const page = (said: string) => (name: string) => (name === '--mg-text' ? said : '');
+  assert.deepEqual([inkFor(page(' #e7ecfb '), false), inkFor(page('rgb(20, 24, 40)'), true), inkFor(page(''), true), inkFor(page(''), false)], ['#e7ecfb', 'rgb(20, 24, 40)', INK.light, INK.dark]);
+  const at = svgAddress(inkedSvg('<svg><text fill="currentColor">ä</text></svg>').svg);
+  assert.ok(isFigureAddress(at) && !at.includes('<'), 'its words, encoded: an image of a data address, never markup');
+  assert.equal(decodeURIComponent(inked(at, 'rgb(20, 24, 40)').slice(19)), '<svg color="rgb(20, 24, 40)"><text fill="currentColor">ä</text></svg>');
+  assert.equal(inked('data:image/png;base64,AA', '#fff'), 'data:image/png;base64,AA');
+  assert.deepEqual(['data:image/svg+xml,<svg>', 'data:text/html,x', 'javascript:x'].map(isFigureAddress), [false, false, false]);
 });

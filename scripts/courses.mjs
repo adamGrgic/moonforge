@@ -57,7 +57,7 @@ import { availableParallelism, tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { dirname } from 'node:path';
 import { faultsOf, numberOf, seriesFaults } from '../src/names.ts';
-import { diagramProblem, FIGURE_MOST, FIGURE_TYPES, figuresIn, simProblems, visualsIn, withoutVisuals } from '../src/visuals.ts';
+import { diagramProblem, FIGURE_MOST, FIGURE_TYPES, figuresIn, inkedSvg, simProblems, svgAddress, visualsIn, withoutVisuals } from '../src/visuals.ts';
 
 /** A file's name as an id is made of it: less its ending, in small letters, digits and dashes. */
 const stemOf = (file) => file.replace(/\.[a-z]+$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-');
@@ -220,20 +220,27 @@ export function partsIn(folders) {
 }
 
 /** A part with the figures its lessons show, each read from the course's folder as a picture the app is given whole (a data address);
- *  one that is not there, or is too large, is said where the lesson is checked. */
+ *  one that is not there, or is too large, is said where the lesson is checked. An SVG is given as its words, its root's colour the ink
+ *  the page fills in for the look shown (`inkedSvg`); one that set a colour of its own there is warned of, and drawn in the look's. */
 export function figured(part, folder) {
   for (const one of part.part.lessons) {
     const figures = {};
     const unfound = [];
+    const warned = [];
     for (const { src } of figuresIn(one.lesson)) {
       const path = join(folder, src);
       const type = FIGURE_TYPES[src.split('.').at(-1).toLowerCase()];
       if (!existsSync(path)) unfound.push(`its figure ${src} is not in the course's folder`);
       else if (readFileSync(path).length > FIGURE_MOST) unfound.push(`its figure ${src} is larger than ${FIGURE_MOST / 1024} KB: make it smaller, or draw it as SVG`);
-      else figures[src] = `data:${type};base64,${readFileSync(path).toString('base64')}`;
+      else if (type === 'image/svg+xml') {
+        const { svg, fixed } = inkedSvg(readFileSync(path, 'utf8'));
+        if (fixed) warned.push(`its figure ${src} sets color="${fixed}" on its root, which no look can reach: it is drawn in the look's ink instead. Leave the root's colour unsaid, and draw in currentColor`);
+        figures[src] = svgAddress(svg);
+      } else figures[src] = `data:${type};base64,${readFileSync(path).toString('base64')}`;
     }
     if (Object.keys(figures).length) one.figures = figures;
     if (unfound.length) one.unfound = unfound;
+    if (warned.length) one.warned = warned;
   }
   return part;
 }
@@ -474,6 +481,8 @@ async function check(parts, only) {
   };
   // Half the processors: each lesson runs up to two at once.
   await Promise.all(Array.from({ length: Math.max(2, Math.floor(availableParallelism() / 2)) }, next));
+  // A warning is said, and is not wrong: the lesson still reads.
+  for (const one of lessons.flatMap((each) => (each.warned ?? []).map((says) => `${each.id}: ${says}`)).sort()) console.log(`warning: ${one}`);
   for (const one of wrong.sort()) console.log(`wrong: ${one}`);
   const steps = all.filter((one) => one.id !== undefined && !one.example).length - lessons.length;
   const examples = all.filter((one) => one.example).length;

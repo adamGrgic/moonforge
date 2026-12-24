@@ -32,6 +32,44 @@ export const FIGURE_TYPES: Readonly<Record<string, string>> = { svg: 'image/svg+
 /** The most a figure's file may hold: it is packed with the course. */
 export const FIGURE_MOST = 512 * 1024;
 
+/**
+ * The ink an SVG figure is drawn in, filled in by the page with the look's words ink as the figure is shown, and again as the look
+ * changes. An SVG shown as an image reads nothing of the page, so its `currentColor` would be black on every look: the packer sets
+ * its root's `color` to this word, and the page puts the ink in its place (`inked`). It survives the encoding of a data address.
+ */
+export const FIGURE_INK = 'mf-figure-ink';
+
+/** An SVG figure made ready for any look: its root's `color` is the ink to be filled in, and any colour it set there itself is said,
+ *  since the look cannot reach it. Its own `currentColor` everywhere follows the root's. */
+export function inkedSvg(svg: string): { svg: string; fixed: string | null } {
+  const root = /<svg\b[^>]*>/i.exec(svg);
+  if (!root) return { svg, fixed: null };
+  let head = root[0];
+  let fixed: string | null = null;
+  const attribute = /\scolor\s*=\s*(["'])(.*?)\1/i.exec(head);
+  if (attribute) {
+    fixed = attribute[2]!;
+    head = head.replace(attribute[0], '');
+  }
+  head = head.replace(/\sstyle\s*=\s*(["'])(.*?)\1/i, (_all: string, quote: string, style: string) => {
+    const kept = style.replace(/(^|;)\s*color\s*:\s*([^;]*)/i, (_: string, before: string, colour: string) => ((fixed ??= colour.trim()), before));
+    const left = kept.trim().replace(/^;\s*|;\s*$/g, '').trim();
+    return left ? ` style=${quote}${left}${quote}` : '';
+  });
+  head = head.replace(/^<svg\b/i, `<svg color="${FIGURE_INK}"`);
+  return { svg: svg.slice(0, root.index) + head + svg.slice(root.index + root[0].length), fixed };
+}
+/** An SVG figure as the data address it is packed as: its words, so that the page can fill its ink in. */
+export const svgAddress = (svg: string): string => `data:image/svg+xml,${encodeURIComponent(svg)}`;
+/** A figure's address for the look shown: an SVG's ink filled in with the look's words ink; any other picture as it came. */
+export const inked = (address: string, ink: string): string => (address.startsWith('data:image/svg+xml,') ? address.replaceAll(FIGURE_INK, encodeURIComponent(ink)) : address);
+/** The words ink of each look where the page says none: the kit's own, dark and light. */
+export const INK: Readonly<Record<'dark' | 'light', string>> = { dark: '#e7ecfb', light: '#1d2333' };
+/** The ink the page draws figures in: its words ink as the look in use says it (`--mg-text`), else the kit's own for light or dark. */
+export const inkFor = (read: (name: string) => string, light: boolean): string => read('--mg-text').trim() || INK[light ? 'light' : 'dark'];
+/** Whether a packed figure's address is one the app takes: a picture it came with, whole, an SVG as its words. */
+export const isFigureAddress = (at: unknown): at is string => typeof at === 'string' && (/^data:image\/(svg\+xml|png|jpeg|gif|webp);base64,/.test(at) || /^data:image\/svg\+xml,[^<>"]*$/.test(at));
+
 /** The words of a cell without what it shows: its visual blocks, its tables, its images. These are not counted among its words. */
 export const withoutVisuals = (words: string): string =>
   words
