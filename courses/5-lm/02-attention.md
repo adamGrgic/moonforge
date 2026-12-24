@@ -2,6 +2,7 @@ workspace: lm | Language models
 project: lm2 | 2 · Inside a transformer
 
 # Who should I listen to?
+## Queries, keys and values
 "The animal did not cross the street because **it** was tired." To understand `it`, the model has to look back at `animal`.
 
 In **attention** each word asks a question, its **query**. Every word holds up a sign, its **key**. How well they fit is their dot product. Softmax turns the fits into shares that add up to 1.
@@ -103,6 +104,7 @@ def largest(width, scaled):
 ```
 
 # Do not look ahead
+## The triangle
 While it learns, the model sees a whole sentence at once, and must guess each next word. If a word could look at the one after it, guessing would be easy, and nothing would be learned.
 
 So each place may look only at **itself and what came before**. Wherever it looks ahead, the fit is set to minus infinity. Softmax makes that exactly 0.
@@ -247,6 +249,7 @@ def reach(layers, w):
 ```
 
 # Where a word stands
+## Turning by place
 To attention, "dog bites man" and "man bites dog" are the same: a bag of words. It has to be told where each one stands.
 
 One way is beautiful. Think of clock hands. The word at place p turns its numbers, two at a time, by `p · speed`. Some pairs turn fast, others slowly.
@@ -359,6 +362,7 @@ dot = lambda a, b: sum(x * y for x, y in zip(a, b))
 ```
 
 # Many questions at once
+## Heads
 One word may want to know several things: who did it, when, and to whom. So the numbers of each word are cut into parts, and each part does its own attention. These are the **heads**. Afterwards the parts are put side by side again.
 
 Many heads cost no more than one: each works on fewer numbers.
@@ -490,6 +494,7 @@ def multi(queries, keys, values, heads):
 ```
 
 # The whole block
+## Counting the numbers
 Now put together what you know. A **block** of a transformer does two things:
 
 1. `x = x + attention(norm(x))`: the words talk to each other.

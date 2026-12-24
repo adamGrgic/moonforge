@@ -3,9 +3,10 @@ project: tokens3 | 3 · What a model sees
 joins: lm | Language models
 
 # A word it cannot spell
+## A number is only a name
 This part trains on new texts, so the numbers mean new things: piece 259 was `cat` in part 2, and here it is `berry`.
 
-A language model is never shown `strawberry`. It is shown the numbers of its pieces, here two of them. A number is only a name. Nothing in 259 says there is an `r` in it, as a house number does not say who lives there.
+A language model is never shown `strawberry`. It is shown the numbers of its pieces, here two of them. A number is only a name. Nothing in 259 says there is an `r` in it.
 
 So a model cannot look at the letters of a word. What each piece spells it has to learn, from texts where somebody happened to spell it out. That can make counting letters harder.
 
@@ -334,13 +335,12 @@ function encode(text) {
 ```
 
 # A number in pieces
+## Digits joined as letters are
 To a tokenizer a number is text, and digits are joined as letters are: those that often came together. In the training text `2000` came again and again, so it is one piece. `2001` never came, and is cut into `200` and `1`.
 
-So the cuts fall anywhere. A person adds two numbers by lining them up from the right: ones under ones, tens under tens. Here the pieces have different widths, and that can make lining up digits harder. The piece `20` means twenty in `120` and two thousand in `2024`, and nothing in the piece says which.
+So the cuts fall anywhere. A person adds numbers by lining them up from the right: ones under ones, tens under tens. Here the pieces have different widths, and that can make lining up digits harder. The piece `20` means twenty in `120` and two thousand in `2024`, and nothing in the piece says which.
 
-Other tokenizers cut numbers in other ways.
-
-How will `2010` be cut? It came once in the training text. Write what you think in `GUESS`. Decide, then run.
+How will `2010` be cut? It came once in the training text. Put your guess in `GUESS`, then run.
 
 **In practice.** Some tokenizers cut every number into single digits, or into groups of up to three, so that the cuts at least fall the same way each time. How numbers are cut has been found to affect how well a model does sums.
 
@@ -768,6 +768,7 @@ function textCost(counted) {
 ```
 
 # Spaces and capitals count
+## Different bytes, different pieces
 To a person `the`, `The` and `THE` are one word. To a tokenizer they are different bytes: `t` is 116 and `T` is 84. Different bytes make different pieces.
 
 The training text has `the` many times in small letters, and that is one piece. `The` never came. A model has to learn each form apart, and that they mean the same.
@@ -1065,6 +1066,7 @@ function encode(text) {
 ```
 
 # What a sentence costs
+## Counting the cost
 The last lab, and no program to finish. What it costs to use a model is counted in tokens, so it is worth knowing how many a text is before it is sent.
 
 `wordCosts(text)` gives, for each word of a text, the word and how many pieces it is: `[['the', 1], ['2001', 2]]`. A word is what stands between spaces. Where two spaces stand in a row, or one at an end, there is no word.

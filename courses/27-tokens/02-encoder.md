@@ -3,13 +3,14 @@ project: tokens2 | 2 · A small encoder
 joins: lm | Language models
 
 # Learn the joins
+## Round after round
 One join made the row shorter. Do it again, on the new row.
 
 A joined piece counts like any other. Once `th` is piece 257, the pair `257,101` is `th` and then `e`. Where that is now the commonest, it becomes piece 258, `the`. So pieces grow.
 
 Each round is the same: count the pairs, take the commonest, join it into the next free number, and write the join down. Of equally common pairs, the one that came first is taken.
 
-The list of joins, in order, is all that is kept: it is the tokenizer. Making it is called training, on a **training text**. This way of training is **byte pair encoding**.
+The list of joins, in order, is all that is kept: it is the tokenizer. Making it is **training**, on a training text. This way of training is **byte pair encoding**.
 
 Will any piece hold a full stop? Decide, then run.
 
@@ -264,6 +265,7 @@ function enoughJoins(text, most) {
 ```
 
 # Text into pieces
+## Encoding
 Training is done once. After it the tokenizer is only its list of joins, and with the list any text can be cut into pieces, also one it never saw.
 
 To **encode** a text, take its bytes and do every join of the list on them, in the order the joins were learned. The order matters: piece 258 is made from piece 257, so 257 has to be there first.
@@ -461,13 +463,14 @@ function join(row, a, b, id) {
 ```
 
 # Pieces back into text
+## Decoding
 A model answers in pieces too, and its numbers have to be made text. To **decode** is to go the way back.
 
 Every join was written down, so each can be undone. Piece 256 is 97 and then 116: put the two back. Undo the last join first, because its halves may be pieces of an earlier join. When all are undone only bytes are left, and bytes are text.
 
 Encode and then decode, and the text is back byte for byte. That holds for any text you can type: two spaces in a row, or `café` and `🙂`, which training never met.
 
-A piece alone need not be a letter. What will the two pieces of `é` print, each alone? Decide, then run.
+A piece alone need not be a letter. What will each piece of `é` print alone? Decide, then run.
 
 **In practice.** A model writes one piece at a time, and a piece may end in the middle of a letter, such as half of `é`. A program that shows an answer as it is written has to hold such bytes back until the letter is whole.
 
@@ -750,6 +753,7 @@ function encode(text) {
 ```
 
 # The whole tokenizer
+## Your own tokenizer
 No program to finish here either. You write the tokenizer whole, as three functions. Part 1's functions are given, and `textOf`, which makes text of bytes.
 
 `learn(text, howMany)` gives the joins learned from a text, in their order, and stops early where no pair is left. `encode(text, joins)` gives the row of pieces of a text. `decode(row, joins)` gives the text of a row. Join number `k` makes piece `256 + k`.

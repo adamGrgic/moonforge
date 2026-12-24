@@ -2,6 +2,7 @@ workspace: lm | Language models
 project: lm1 | 1 · What comes next?
 
 # Count what follows
+## A bigram model
 A language model does one thing: given some text, it says how likely each next piece is. All else comes from that.
 
 The simplest one counts. After `q` there was nearly always a `u`. After `t`, often an `h`. Go through a text, and note for each letter how often each other followed. That is a **bigram** model.
@@ -129,6 +130,7 @@ def word_chance(after, word):
 ```
 
 # Look back further
+## A longer past
 What comes after `e`? Hard to say. After `the`? Much easier: a space. The more the model sees of what came before, the better it guesses.
 
 Look back over **n letters** instead of one, and the text gets better quickly. But with 27 signs there are 27ⁿ possible pasts. For n = 10 that is more than any library holds. Nearly every past is **new**, and counting has nothing to say.
@@ -296,6 +298,7 @@ def guess(models, past):
 ```
 
 # How surprised is it?
+## Perplexity
 Which of two models is better? Give both a text they have not seen, and look how surprised they are.
 
 At each place take the chance the model gave to what really came. The mean of `-log(chance)` is the loss. Raised again, `e^loss`, it is the **perplexity**: among how many equally likely pieces did it feel it was choosing?
@@ -428,6 +431,7 @@ def best_share(chances):
 ```
 
 # Pieces of words
+## Byte pair encoding
 Letters are small, and the model has to take many steps. Whole words are too many, and there is always a new one. The way between: **pieces that are common**.
 
 **Byte pair encoding** finds them. Begin with letters. Which two neighbours are most common? Make them one new piece. Again, and again.
@@ -558,6 +562,7 @@ BY_HAND = ['ban', 'ana', ' ', 'ban', 'd', 'ana']
 ```
 
 # Words as places
+## Cosine similarity
 To see that `cat` and `dog` are alike, give each word a place: a row of numbers, its **embedding**. Words that are used alike come to lie near each other.
 
 How near? Not by distance, but by **direction**: the dot product of the two, divided by how long each is. 1 is the same way, 0 has nothing to do with each other. This is cosine similarity.

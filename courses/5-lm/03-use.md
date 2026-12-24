@@ -2,6 +2,7 @@ workspace: lm | Language models
 project: lm3 | 3 · Putting one to use
 
 # How bold may it be?
+## Temperature and top-p
 The model gives a chance to every token. Which one do you take? Always the likeliest, and the text goes round in circles. Draw by the chances, and now and then it says something silly.
 
 **Temperature** divides the scores before the softmax. Below 1 the likely become likelier. At nearly 0 it always takes the first. Above 1 all come closer together.
@@ -135,6 +136,7 @@ def draw(chances, r):
 ```
 
 # Let it look things up
+## Weighing rare words
 A model knows what was in its training, up to a day. It has not read your own papers, and when it does not know, it may make something up.
 
 So look first, and ask after. Cut your papers into pieces. Find the few that fit the question best, and put them in front of it. This is **retrieval**, or RAG.
@@ -350,6 +352,7 @@ def found(questions, k):
 ```
 
 # Hands for the model
+## The loop
 A model only writes text. An **agent** is a loop around it: when the text says "use this tool", the program does so, adds the answer to the conversation, and asks the model again.
 
 That is the whole secret. Three things matter:
@@ -560,6 +563,7 @@ def agent(question, model=model, limit=6, allowed=None):
 ```
 
 # Teach it a little more
+## LoRA
 You want a large model to learn one new thing. Correcting all its weights takes as much memory as training it.
 
 **LoRA** leaves the table W as it is, and learns a **small change** beside it: two thin tables, `B` (width × r) and `A` (r × width). What is used is `W + B·A`. With r = 8 or so that is a few thousandths of the numbers.
@@ -648,6 +652,7 @@ CANNOT = 'second'
 ```
 
 # Is it any good?
+## The bootstrap
 "It seems better" is no measure. Write down questions with answers **before** you change anything, and count.
 
 And then: 43 of 50 is better than 40 of 50, isn't it? It may well be chance. Draw 50 answers out of your 50 at random, with some twice, and count again. Do that a thousand times. The middle 95 in a hundred of the counts show how far your number may swing. This is the **bootstrap**.

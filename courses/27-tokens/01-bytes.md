@@ -3,6 +3,7 @@ project: tokens1 | 1 · Bytes first
 joins: lm | Language models
 
 # Text as bytes
+## UTF-8
 A language model is a program that writes text. It never sees a letter: text reaches it as numbers. This course builds what makes those numbers, a **tokenizer**. What it hands a model is part of why models stumble on spelling and sums.
 
 It begins with **bytes**. A byte is a whole number from 0 to 255, and a computer keeps every text as a row of them. The usual rule for which bytes stand for which letter is called **UTF-8**.
@@ -191,6 +192,7 @@ function cutAt(bytes, most) {
 ```
 
 # Count the pairs
+## Pairs of neighbours
 A text is a long row of bytes, and a longer row is more work for a model. To shorten it, look first for what comes again and again.
 
 Take two bytes that stand side by side: a **pair**. In `the` the pairs are `th` and `he`: each byte with the one after it.
@@ -199,7 +201,7 @@ A pair that comes often is worth a number of its own: the next lab gives it one.
 
 The program names each pair by its two bytes with a comma between: `116,104` is `th`. It leaves out a pair with a space in it, so that no pair spans two words. That is this tokenizer's choice, and others choose otherwise.
 
-Which pair will come most often in this text? Decide, then run.
+Which pair will come most often here? Decide, then run.
 
 **In practice.** Many tokenizers first split text into words, numbers and spaces, much as this one keeps pairs from spanning a space. Only pairs within one part are then counted.
 
@@ -338,9 +340,10 @@ const SPANNING = 4;
 ```
 
 # Join the commonest pair
+## A join
 The commonest pair is `at`: it comes 9 times. Give it a number of its own.
 
-Bytes end at 255, so the first free number is 256. Wherever 97 is followed by 116, `a` and then `t`, put 256 for the two. Nothing is lost while 256 is known to mean `at`. This is a **join**, which other texts call a **merge**.
+Bytes end at 255, so the first free number is 256. Wherever 97 is followed by 116, put 256 for the two. Nothing is lost while 256 is known to mean `at`. This is a **join**, which other texts call a **merge**.
 
 What the row holds are now **pieces**: most are single bytes still, and one stands for two. A model's pieces are called **tokens**.
 
@@ -581,7 +584,8 @@ const AS_LONG = true;
 ```
 
 # One whole round
-This lab gives you no program to finish. All of this part goes into one function, and you write it whole. Look back if you must, but write it yourself: that shows what you know.
+## Your own round
+No program to finish here. All of this part goes into one function, and you write it whole. Look back if you must, but write it yourself: that shows what you know.
 
 `oneRound(text)` does one round on a text. It takes the bytes, counts the pairs, finds the commonest, joins it into piece 256 all along the row, and gives back the new row.
 

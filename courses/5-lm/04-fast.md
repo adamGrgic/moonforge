@@ -2,6 +2,7 @@ workspace: lm | Language models
 project: lm4 | 4 · Running one fast
 
 # Will it fit?
+## Bytes for each number
 A model has to lie in the memory of the graphics card. How much is that? The number of parameters times the bytes of each:
 
 - 4 bytes: full precision,
@@ -94,6 +95,7 @@ def cards(billions, bits, room):
 ```
 
 # Squeeze the numbers
+## Whole numbers and a scale
 A weight need not be exact. Find the largest in a row, and call it 127. Then every weight becomes a whole number from -127 to 127, and one `scale` for the row turns it back. Four bytes have become one.
 
 Each is off by at most half a step. And the row has only to be near enough for its **sum** to come out well.
@@ -274,6 +276,7 @@ def sum_off(row, bits):
 ```
 
 # Do not read it all again
+## The KV cache
 To write word 1001, the model looks at the 1000 before it. For word 1002, at 1001. But the keys and values of the old words have not changed: no word looks ahead, so none of them can hear of the new one.
 
 So **keep them**. This is the **KV cache**. Each new word is then worked out alone, and only looks at what was kept.
@@ -435,6 +438,7 @@ def shared(words, layers, width, heads, groups):
 ```
 
 # What holds it up?
+## Carrying and computing
 How many words a second can a card write? Two things may hold it up:
 
 - **Computing**: how many sums it can do.
@@ -536,6 +540,7 @@ MOVES = 'fewer'
 ```
 
 # Guess ahead, then check
+## Speculative decoding
 Reading four words takes a large model hardly longer than one, since it is carried only once. But it writes one at a time.
 
 So let a **small** model guess four words ahead. The large one reads them all at once, and keeps those it would have written too, up to the first wrong one. That one it corrects. The text is just what the large one alone would have written. This is **speculative decoding**.
