@@ -2,6 +2,7 @@ workspace: ml | Machine learning
 project: ml4 | 4 · Trees and crowds
 
 # Twenty questions
+## A question at a time
 A **decision tree** asks one question after another: is it longer than 2.5? If so, is it wider than 1.7? At the end of each way stands an answer.
 
 Nobody writes the questions. Each is chosen so that it **sorts best**: after it, each side should hold mostly one kind.
@@ -44,7 +45,70 @@ def gini(kinds):
     return 1 - sum((count / n) ** 2 for count in Counter(kinds).values()) if n else 0
 ```
 
+## Entropy, the other measure
+There is a second way to say how mixed a group is, from information theory. **Entropy** counts how many yes-or-no questions you would need, on average, to learn the kind of one taken at random.
+
+- Each kind with share `p` adds `-p · log2(p)`.
+- All alike needs no question: 0. Half and half needs one: 1.
+
+It is not the same number as Gini. What matters for a tree is whether the two put groups in the same **order**, from least to most mixed.
+
+> **Then.** Write `entropy(kinds)`, and `ranked(groups, measure)`, the groups from least to most mixed. Do the two measures rank them alike?
+
+```python start entropy.py on
+import math
+
+
+def entropy(kinds):
+    return 0.0
+
+
+def ranked(groups, measure):
+    return list(groups)
+
+
+GROUPS = ['aaab', 'aabb', 'aaaa', 'abcd', 'aaaaab', 'aabbcc']
+for group in GROUPS:
+    print(group, ' gini', round(gini(group), 3), ' entropy', round(entropy(group), 3))
+print(ranked(GROUPS, gini))
+print(ranked(GROUPS, entropy))
+```
+```python tests
+check('all alike', lambda: entropy('aaaa'), 0.0)
+check('half and half', lambda: entropy('abab'), 1.0)
+check('four kinds', lambda: entropy('abcd'), 2.0)
+check('three to one', lambda: round(entropy('aaab'), 3), 0.811)
+check('none', lambda: entropy(''), 0)
+check('ranked by gini', lambda: ranked(GROUPS, gini), ['aaaa', 'aaaaab', 'aaab', 'aabb', 'aabbcc', 'abcd'])
+check('ranked by entropy', lambda: ranked(GROUPS, entropy), ['aaaa', 'aaaaab', 'aaab', 'aabb', 'aabbcc', 'abcd'])
+```
+```done
+The same order. Gini is a little cheaper to work out, since it needs no logarithm, and that is most of why it is the default.
+```
+```python answer
+from collections import Counter
+import math
+
+
+def gini(kinds):
+    n = len(kinds)
+    return 1 - sum((count / n) ** 2 for count in Counter(kinds).values()) if n else 0
+
+
+def entropy(kinds):
+    n = len(kinds)
+    return -sum(c / n * math.log2(c / n) for c in Counter(kinds).values()) if n else 0
+
+
+def ranked(groups, measure):
+    return sorted(groups, key=measure)
+
+
+GROUPS = ['aaab', 'aabb', 'aaaa', 'abcd', 'aaaaab', 'aabbcc']
+```
+
 # The best question
+## Try every border
 Try every column, and every value in it as the border. After each, how mixed are the two sides? A side counts by how many are in it.
 
 The best question is the one that leaves the least mixing.
@@ -100,7 +164,92 @@ def best(rows, kinds):
     return found
 ```
 
+## Weighed by how many
+Here is `best` written by somebody else. On these ten flowers, measured along one column, it chooses a question that sets **one flower** apart from the other nine.
+
+That is a poor question: nine are still mixed. Yet by the sum it works out, it looks good. Read how it scores a question, and compare it with yours.
+
+> **Then.** Find the line that scores a question wrongly, and mend it.
+
+```python start weighed.py
+def gini(kinds):
+    return 1 - sum((kinds.count(one) / len(kinds)) ** 2 for one in set(kinds)) if kinds else 0
+
+
+def best(rows, kinds):
+    least, found = gini(kinds), None
+    for column in range(len(rows[0])):
+        for border in sorted({row[column] for row in rows}):
+            left = [k for row, k in zip(rows, kinds) if row[column] <= border]
+            right = [k for row, k in zip(rows, kinds) if row[column] > border]
+            if not left or not right:
+                continue
+            mixed = (gini(left) + gini(right)) / 2
+            if mixed < least:
+                least, found = mixed, (column, border)
+    return found
+
+
+rows = [[i] for i in range(1, 11)]
+print(best(rows, list('aaaaabbbaa')))
+```
+```python tests
+check('ten flowers', lambda: best([[i] for i in range(1, 11)], list('aaaaabbbaa')), (0, 5))
+check('petals', lambda: best([[7, 1.4], [5, 1.5], [6, 1.3], [5, 4.5], [7, 4.1], [6, 5.0]], list('sssLLL')), (1, 1.5))
+check('eight more', lambda: best([[i] for i in range(1, 9)], list('aababbbb')), (0, 4))
+```
+```done
+A side of one is pure, and a mean of two sides gives it half the say. Weighed by how many it holds, it has a tenth.
+```
+```python answer
+def gini(kinds):
+    return 1 - sum((kinds.count(one) / len(kinds)) ** 2 for one in set(kinds)) if kinds else 0
+
+
+def best(rows, kinds):
+    least, found = gini(kinds), None
+    for column in range(len(rows[0])):
+        for border in sorted({row[column] for row in rows}):
+            left = [k for row, k in zip(rows, kinds) if row[column] <= border]
+            right = [k for row, k in zip(rows, kinds) if row[column] > border]
+            if not left or not right:
+                continue
+            mixed = (len(left) * gini(left) + len(right) * gini(right)) / len(kinds)
+            if mixed < least:
+                least, found = mixed, (column, border)
+    return found
+```
+
+## By hand
+Five flowers in one column, at 1, 2, 3, 4 and 5, of kinds `a b a a b`. There are four borders to try.
+
+Work out each by hand: the Gini of each side, times how many it holds, added, and divided by five. A side of `a b` is 0.5, and of `a a b` it is 4/9.
+
+> **Then.** Write what each border leaves in `PAPER`, to two places, and the best border in `BEST`. Is it worth asking at all, against the 0.48 of the whole group?
+
+```python start by_hand.py
+PAPER = {1: None, 2: None, 3: None, 4: None}
+BEST = None
+```
+```python tests
+def gini(kinds):
+    return 1 - sum((kinds.count(one) / len(kinds)) ** 2 for one in set(kinds)) if kinds else 0
+def after(border, kinds='abaab'):
+    left, right = kinds[:border], kinds[border:]
+    return (len(left) * gini(left) + len(right) * gini(right)) / len(kinds)
+check('each border', lambda: [round(PAPER[b], 2) for b in (1, 2, 3, 4)], [round(after(b), 2) for b in (1, 2, 3, 4)])
+check('the best', lambda: BEST, 4)
+```
+```done
+0.4, 0.47, 0.47 and 0.3: the fourth border is best, and it is worth asking, as 0.3 is below 0.48. Two of the four borders would have made it worse than not asking.
+```
+```python answer
+PAPER = {1: 0.4, 2: 0.47, 3: 0.47, 4: 0.3}
+BEST = 4
+```
+
 # Grow the tree
+## The same problem again
 Ask the best question. Now there are two smaller groups. Each is **the same problem again**, so call yourself for both. Stop when a group is all alike, or the tree is deep enough.
 
 Here the kinds are two moons that hold each other, which no straight line can part. The grid shows what the tree says everywhere.
@@ -199,7 +348,8 @@ def grow(rows, kinds, deep):
     c, b = found
     left = [(row, k) for row, k in zip(rows, kinds) if row[c] <= b]
     right = [(row, k) for row, k in zip(rows, kinds) if row[c] > b]
-    return (c, b, grow([r for r, _ in left], [k for _, k in left], deep - 1), grow([r for r, _ in right], [k for _, k in right], deep - 1))
+    return (c, b, grow([r for r, _ in left], [k for _, k in left], deep - 1),
+            grow([r for r, _ in right], [k for _, k in right], deep - 1))
 
 
 def ask(tree, row):
@@ -209,7 +359,177 @@ def ask(tree, row):
     return tree
 ```
 
+## Read it out
+A tree is worth having because a person can follow it. As tuples it is hard to read, so write it out as rules, one for each end.
+
+Each rule is the questions on the way down, joined by `and`, then what it says. For the tree `(0, 1, 'a', (1, 2, 'b', 'c'))` that is:
+
+- `x0 <= 1 -> a`
+- `x0 > 1 and x1 <= 2 -> b`
+- `x0 > 1 and x1 > 2 -> c`
+
+> **Then.** Write `rules(tree)`, a list of such lines, left before right, each border to two places with `round`. A tree that is a single end says `always -> ` and its kind.
+
+```python start rules.py on
+def rules(tree, asked=()):
+    return []
+
+
+small = grow(rows, kinds, 2)
+for line in rules(small):
+    print(line)
+```
+```python tests
+check('three ends', lambda: rules((0, 1, 'a', (1, 2, 'b', 'c'))), ['x0 <= 1 -> a', 'x0 > 1 and x1 <= 2 -> b', 'x0 > 1 and x1 > 2 -> c'])
+check('one end', lambda: rules('a'), ['always -> a'])
+count = lambda tree: count(tree[2]) + count(tree[3]) if isinstance(tree, tuple) else 1
+check('a rule for each end of the moons', lambda: len(rules(grow(rows, kinds, 4))), count(grow(rows, kinds, 4)))
+check('and each says what its end says', lambda: [line.split(' -> ')[1] for line in rules(grow(rows, kinds, 2))], ['1', '0', '1', '1'])
+```
+```done
+The last two rules say the same: the tree asked a question that changed nothing, as it never looks past the next one. Cutting such ends away is called pruning. A rule like these can be read out to whoever was refused a loan.
+```
+```python answer
+import math
+import random
+
+random.seed(2)
+rows, kinds = [], []
+for i in range(160):
+    t, k = random.random() * math.pi, i % 2
+    x, y = (math.cos(t), math.sin(t)) if k else (1 - math.cos(t), 0.4 - math.sin(t))
+    rows.append([x + random.gauss(0, 0.1), y + random.gauss(0, 0.1)])
+    kinds.append(k)
+
+mostly = lambda ks: max(set(ks), key=ks.count)
+gini = lambda ks: 1 - sum((ks.count(one) / len(ks)) ** 2 for one in set(ks))
+
+
+def best(rows, kinds):
+    tries = []
+    for c in range(2):
+        for b in sorted({row[c] for row in rows})[:-1]:
+            left = [k for row, k in zip(rows, kinds) if row[c] <= b]
+            right = [k for row, k in zip(rows, kinds) if row[c] > b]
+            tries.append((len(left) * gini(left) + len(right) * gini(right), c, b))
+    return min(tries)[1:] if tries else None
+
+
+def grow(rows, kinds, deep):
+    if deep == 0 or len(set(kinds)) == 1:
+        return mostly(kinds)
+    found = best(rows, kinds)
+    if not found:
+        return mostly(kinds)
+    c, b = found
+    left = [(row, k) for row, k in zip(rows, kinds) if row[c] <= b]
+    right = [(row, k) for row, k in zip(rows, kinds) if row[c] > b]
+    return (c, b, grow([r for r, _ in left], [k for _, k in left], deep - 1),
+            grow([r for r, _ in right], [k for _, k in right], deep - 1))
+
+
+def ask(tree, row):
+    while isinstance(tree, tuple):
+        column, border, left, right = tree
+        tree = left if row[column] <= border else right
+    return tree
+
+
+def rules(tree, asked=()):
+    if not isinstance(tree, tuple):
+        return [f"{' and '.join(asked) or 'always'} -> {tree}"]
+    column, border, left, right = tree
+    return (rules(left, asked + (f'x{column} <= {round(border, 2)}',))
+            + rules(right, asked + (f'x{column} > {round(border, 2)}',)))
+```
+
+## Too few to go by
+Depth is one way to stop. Another is to stop where a group is too **small** to trust: a question asked of three rows says more about those three than about the moons.
+
+`ends(tree)` counts the ends of a tree.
+
+> **Then.** Give `grow` a fourth number, `least`: a group of fewer rows than that is an end, and asks nothing. With `least = 20`, how many ends are left, and how much is still right?
+
+```python start least.py on
+def ends(tree):
+    return ends(tree[2]) + ends(tree[3]) if isinstance(tree, tuple) else 1
+
+
+for least in (1, 5, 10, 20, 40):
+    tree = grow(rows, kinds, 50, least)
+    right = sum(ask(tree, row) == k for row, k in zip(rows, kinds)) / len(rows)
+    print('least', least, ' ends', ends(tree), ' right', right)
+```
+```python tests
+right = lambda tree: sum(ask(tree, row) == k for row, k in zip(rows, kinds)) / len(rows)
+check('one row is enough, as before', lambda: right(grow(rows, kinds, 50, 1)), 1.0)
+check('twenty rows: fewer ends', lambda: ends(grow(rows, kinds, 50, 20)) <= 6)
+check('and still over 90 in a hundred', lambda: right(grow(rows, kinds, 50, 20)) > 0.9)
+check('three rows below the least is one end', lambda: grow([[0, 0], [1, 1], [2, 2]], [0, 1, 1], 9, 4), 1)
+```
+```done
+Six ends where there were eight, and nearly as right. Tools for trees offer both limits, depth and the least rows, and the second is often the one that matters.
+```
+```python answer
+import math
+import random
+
+random.seed(2)
+rows, kinds = [], []
+for i in range(160):
+    t, k = random.random() * math.pi, i % 2
+    x, y = (math.cos(t), math.sin(t)) if k else (1 - math.cos(t), 0.4 - math.sin(t))
+    rows.append([x + random.gauss(0, 0.1), y + random.gauss(0, 0.1)])
+    kinds.append(k)
+
+mostly = lambda ks: max(set(ks), key=ks.count)
+gini = lambda ks: 1 - sum((ks.count(one) / len(ks)) ** 2 for one in set(ks))
+
+
+def best(rows, kinds):
+    tries = []
+    for c in range(2):
+        for b in sorted({row[c] for row in rows})[:-1]:
+            left = [k for row, k in zip(rows, kinds) if row[c] <= b]
+            right = [k for row, k in zip(rows, kinds) if row[c] > b]
+            tries.append((len(left) * gini(left) + len(right) * gini(right), c, b))
+    return min(tries)[1:] if tries else None
+
+
+def grow(rows, kinds, deep, least=1):
+    if deep == 0 or len(set(kinds)) == 1 or len(kinds) < least:
+        return mostly(kinds)
+    found = best(rows, kinds)
+    if not found:
+        return mostly(kinds)
+    c, b = found
+    left = [(row, k) for row, k in zip(rows, kinds) if row[c] <= b]
+    right = [(row, k) for row, k in zip(rows, kinds) if row[c] > b]
+    return (c, b, grow([r for r, _ in left], [k for _, k in left], deep - 1, least),
+            grow([r for r, _ in right], [k for _, k in right], deep - 1, least))
+
+
+def ask(tree, row):
+    while isinstance(tree, tuple):
+        column, border, left, right = tree
+        tree = left if row[column] <= border else right
+    return tree
+
+
+def rules(tree, asked=()):
+    if not isinstance(tree, tuple):
+        return [f"{' and '.join(asked) or 'always'} -> {tree}"]
+    column, border, left, right = tree
+    return (rules(left, asked + (f'x{column} <= {round(border, 2)}',))
+            + rules(right, asked + (f'x{column} > {round(border, 2)}',)))
+
+
+def ends(tree):
+    return ends(tree[2]) + ends(tree[3]) if isinstance(tree, tuple) else 1
+```
+
 # The wisdom of a crowd
+## Many different mistakes
 Ask 800 people how heavy an ox is. Each is off, but the mean of all was once found to be within a pound. Their mistakes cancel out, **if they are different mistakes**.
 
 Trees that all learn from the same rows make the same mistakes. So give each tree rows drawn at random, with some twice and some not at all, and let it look at only some of the columns. Then let them vote. That is a **random forest**.
@@ -250,7 +570,108 @@ def majority(n, p):
     return sum(math.comb(n, k) * p ** k * (1 - p) ** (n - k) for k in range(n // 2 + 1, n + 1))
 ```
 
+## When they copy each other
+`majority` held only for voters who are wrong **apart**. Real voters are not: trees that saw much the same rows make much the same mistakes.
+
+Play it. For each question there is one shared hunch, right with chance `p`. Each voter follows the hunch with chance `same`, and else makes up its own mind, right with chance `p`.
+
+> **Then.** Write `vote(n, p, same, rng)`: whether more than half of the n are right on one question. Before you run it, decide whether a crowd in which each copies half the time is nearer one voter alone or a crowd that never copies, and write `'alone'` or `'apart'` in `NEARER`.
+
+```python start copy.py
+import random
+
+
+def vote(n, p, same, rng):
+    return rng.random() < p
+
+
+def how_often(n, p, same, trials=2000, seed=1):
+    rng = random.Random(seed)
+    return sum(vote(n, p, same, rng) for _ in range(trials)) / trials
+
+
+NEARER = None
+for tenth in range(0, 11):
+    print('@line right/101-voters', tenth / 10, how_often(101, 0.6, tenth / 10))
+```
+```python tests
+check('voters apart', lambda: how_often(101, 0.6, 0) > 0.95)
+check('voters who all copy are one voter', lambda: 0.55 < how_often(101, 0.6, 1) < 0.65)
+check('copying half the time', lambda: how_often(101, 0.6, 0.5) < 0.7)
+check('a fifth copying already costs much', lambda: 0.65 < how_often(101, 0.6, 0.2) < 0.85)
+check('your guess', lambda: NEARER, 'alone')
+```
+```done
+Copying half the time, the crowd is hardly better than one. Whatever the hunch says, the half who follow it decide. A forest's random rows and columns are there to keep its trees apart.
+```
+```python answer
+import random
+
+
+def vote(n, p, same, rng):
+    hunch = rng.random() < p
+    right = sum(hunch if rng.random() < same else rng.random() < p for _ in range(n))
+    return right > n / 2
+
+
+def how_often(n, p, same, trials=2000, seed=1):
+    rng = random.Random(seed)
+    return sum(vote(n, p, same, rng) for _ in range(trials)) / trials
+
+
+NEARER = 'alone'
+```
+
+## Draw, and put back
+Each tree of a forest is given rows drawn at random from all of them, **as many as there are**, with each put back before the next is drawn. So some come twice, and some not at all.
+
+How many are left out? Each draw misses a given row with chance `1 - 1/n`, and there are `n` draws.
+
+> **Then.** Write `draw(rows, rng)` and `left_out(rows, drawn)`, the share of the rows that were never drawn. What share is it, for ten thousand rows?
+
+```python start draw.py
+import random
+
+
+def draw(rows, rng):
+    return list(rows)
+
+
+def left_out(rows, drawn):
+    return 0.0
+
+
+rows = list(range(10000))
+drawn = draw(rows, random.Random(1))
+print('drawn', len(drawn), ' left out', left_out(rows, drawn))
+```
+```python tests
+check('as many as there are', lambda: len(draw(list(range(50)), random.Random(2))), 50)
+check('only rows that are there', lambda: set(draw(list('abc'), random.Random(3))) <= set('abc'))
+check('some twice', lambda: len(set(draw(list(range(100)), random.Random(4)))) < 100)
+check('the share left out', lambda: left_out([1, 2, 3, 4], [1, 1, 2, 2]), 0.5)
+check('for ten thousand', lambda: 0.36 < left_out(rows, draw(rows, random.Random(5))) < 0.376)
+```
+```done
+About 37 in a hundred: `(1 - 1/n)ⁿ` comes to 1/e. Each tree can be tested on the rows it never saw, which gives a forest a test set for nothing.
+```
+```python answer
+import random
+
+
+def draw(rows, rng):
+    return [rng.choice(rows) for _ in rows]
+
+
+def left_out(rows, drawn):
+    return 1 - len(set(drawn)) / len(set(rows))
+
+
+rows = list(range(10000))
+```
+
 # Learn from what is left
+## Each learns what the last got wrong
 In a forest all trees learn at once. In **boosting** they learn in turn, and each learns only **what the ones before got wrong**.
 
 Begin with the mean. Look at what is left over at each point. Let a tiny tree with one question learn that. Add a tenth of it to the model, and look again.
@@ -329,4 +750,101 @@ def boost(rounds, share=0.3):
         tree = stump(xs, left)
         said = [s + share * tree(x) for s, x in zip(said, xs)]
     return said
+```
+
+## One wild point
+A sensor glitched twice, and two points stand 6 too high. Squared mistakes make those two points shout: what is left there is large, so stump after stump goes after them.
+
+What is left is the slope of the squared loss. The slope of the **absolute** loss is only its sign: +1, -1, or 0. Boost with that, and a wild point counts as much as any other point that is off.
+
+> **Then.** Write `sign(e)`. The same boost, given signs, follows the curve and not the glitch. Which is nearer the true curve on the good points?
+
+```python start wild.py
+import math
+
+xs = [i / 20 for i in range(100)]
+true = [math.sin(x * 2) + x / 3 for x in xs]
+ys = list(true)
+ys[40] += 6
+ys[41] += 6
+mean = lambda a: sum(a) / len(a)
+
+
+def stump(xs, left):
+    tries = []
+    for at in range(5, 100, 5):
+        a, b = mean(left[:at]), mean(left[at:])
+        off = sum((v - a) ** 2 for v in left[:at]) + sum((v - b) ** 2 for v in left[at:])
+        tries.append((off, xs[at], a, b))
+    _, border, a, b = min(tries)
+    return lambda x: a if x < border else b
+
+
+def boost(rounds, leftover, share=0.3):
+    said = [mean(ys)] * len(xs)
+    for _ in range(rounds):
+        left = [leftover(y - s) for y, s in zip(ys, said)]
+        tree = stump(xs, left)
+        said = [s + share * tree(x) for s, x in zip(said, xs)]
+    return said
+
+
+def sign(e):
+    return e
+
+
+good = [i for i in range(100) if i not in (40, 41)]
+off = lambda said: mean([(said[i] - true[i]) ** 2 for i in good])
+squares, signs = boost(100, lambda e: e), boost(100, sign)
+for x, a, b, c in list(zip(xs, ys, squares, signs))[::2]:
+    print('@line curve/seen', x, a)
+    print('@line curve/squares', x, b)
+    print('@line curve/signs', x, c)
+print('off the good points: squares', off(squares), ' signs', off(signs))
+```
+```python tests
+check('sign', lambda: [sign(-2.5), sign(0), sign(0.1)], [-1, 0, 1])
+check('the squares chase the glitch', lambda: off(squares) > 0.1)
+check('the signs follow the curve', lambda: off(signs) < 0.03)
+```
+```done
+The same few lines, with another loss's slope, give a model that ignores glitches. Boosting tools let you choose the loss for this reason: it is how you say which mistakes matter.
+```
+```python answer
+import math
+
+xs = [i / 20 for i in range(100)]
+true = [math.sin(x * 2) + x / 3 for x in xs]
+ys = list(true)
+ys[40] += 6
+ys[41] += 6
+mean = lambda a: sum(a) / len(a)
+
+
+def stump(xs, left):
+    tries = []
+    for at in range(5, 100, 5):
+        a, b = mean(left[:at]), mean(left[at:])
+        off = sum((v - a) ** 2 for v in left[:at]) + sum((v - b) ** 2 for v in left[at:])
+        tries.append((off, xs[at], a, b))
+    _, border, a, b = min(tries)
+    return lambda x: a if x < border else b
+
+
+def boost(rounds, leftover, share=0.3):
+    said = [mean(ys)] * len(xs)
+    for _ in range(rounds):
+        left = [leftover(y - s) for y, s in zip(ys, said)]
+        tree = stump(xs, left)
+        said = [s + share * tree(x) for s, x in zip(said, xs)]
+    return said
+
+
+def sign(e):
+    return (e > 0) - (e < 0)
+
+
+good = [i for i in range(100) if i not in (40, 41)]
+off = lambda said: mean([(said[i] - true[i]) ** 2 for i in good])
+squares, signs = boost(100, lambda e: e), boost(100, sign)
 ```
