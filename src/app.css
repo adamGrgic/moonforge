@@ -2361,12 +2361,6 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
   margin: 0;
 }
 
-/* The way up from one project's index to every project, over its title. */
-.mf-up {
-  align-self: flex-start;
-  margin: 0 8px 2px;
-  color: var(--mg-dim);
-}
 /* Room under the page's end, so that any section, the last too, can be brought to the top of it, as on one long page. */
 .pg-main > .nb > .nb-page {
   padding-bottom: 70vh;
@@ -2409,6 +2403,59 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
 [data-page] .mf-where-top .mg-switcher-name {
   font-size: 13px;
 }
+
+/* On the page the column begins with the Outline's search, level with the page's title, then the level the index is of, with its chevron
+   up where there is a level above, then the index; the level's head stands in the room left over the index. */
 [data-page] .pg-left > .mf-projects {
-  padding-top: 10px;
+  position: relative;
+  padding-top: var(--mf-column-top, 8px);
+}
+[data-page] .pg-left > .mf-projects .mg-outline-tree {
+  margin-top: 34px;
+}
+.mf-level {
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--mf-column-top, 8px) + var(--mf-level-at, 50px));
+  left: 8px;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  height: 28px;
+}
+.mf-level-up {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px 0 4px;
+  border: 0;
+  border-radius: var(--mg-radius);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.mf-level-up:hover {
+  background: var(--mg-hover, color-mix(in srgb, var(--mg-text) 6%, transparent));
+}
+.mf-level-up:focus-visible {
+  outline: 2px solid var(--mg-focus-ring, var(--mg-accent));
+  outline-offset: -2px;
+}
+.mf-level-chevron {
+  color: var(--mg-dim);
+  font-size: 16px;
+  line-height: 1;
+}
+.mf-level-name {
+  overflow: hidden;
+  padding-left: 4px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mf-level-up .mf-level-name {
+  padding-left: 0;
 }

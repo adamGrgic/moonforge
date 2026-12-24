@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import type { Kept } from '../../moonglass/src/core/kept.ts';
 import type { OutlineNode, OutlineSource } from '../../moonglass/src/core/outline.ts';
-import { Outline, useHeard } from '../../moonglass/src/preact/index.ts';
+import { Outline, tooltip, useHeard } from '../../moonglass/src/preact/index.ts';
 import type { Bench } from './bench.ts';
 import type { Part, Places } from './places.ts';
 import { treeIn } from './places.ts';
@@ -164,11 +164,18 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
   };
   return (
     <div class="mf-projects" onKeyDown={goUp}>
-      {/* On the page the tree is the index of one project; the way up is the workspace's every project. */}
-      {level === 'project' && (
-        <button type="button" class="mg-control mg-button quiet mf-up" aria-keyshortcuts="Backspace Alt+ArrowUp" onClick={() => sections!.up()}>
-          ‹ All projects
-        </button>
+      {/* On the page the index is headed by the level it is of, with a chevron up to the one above where there is one. */}
+      {level && (
+        <div class="mf-level">
+          {level === 'project' ? (
+            <button type="button" class="mf-level-up" aria-label={`Up to ${places.workspace.name}`} aria-keyshortcuts="Backspace Alt+ArrowUp" {...tooltip(`Up to ${places.workspace.name}`, 'Backspace')} onClick={() => sections!.up()}>
+              <span class="mf-level-chevron" aria-hidden="true">‹</span>
+              <span class="mf-level-name">{places.project.name}</span>
+            </button>
+          ) : (
+            <span class="mf-level-name">{places.workspace.name}</span>
+          )}
+        </div>
       )}
       <Outline
         source={source}
@@ -176,7 +183,7 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
         show={{ tools: false, pinned: false, recents: false }}
         // Under the tab, which names the panel: a search that narrows the tree while it is typed in, and Add project beside it.
         // Searching changes nothing kept: the folders open stay as they were, and Esc or an empty box shows the tree as it was.
-        head={{ ...(level === 'project' ? { title: places.project.name } : {}), search: { placeholder: level === 'project' ? `Search ${places.project.name}` : 'Search projects', keys: SEARCH_KEYS }, tools: onAdd ? [{ id: 'add-project', label: 'Add project', glyph: 'plus', keys: ADD_KEYS, run: onAdd }] : [] }}
+        head={{ search: { placeholder: level === 'project' ? `Search ${places.project.name}` : 'Search projects', keys: SEARCH_KEYS }, tools: onAdd ? [{ id: 'add-project', label: 'Add project', glyph: 'plus', keys: ADD_KEYS, run: onAdd }] : [] }}
         fold="chevron"
         guides
         icon={sign}
