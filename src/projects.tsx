@@ -10,10 +10,10 @@ import { Outline, useHeard } from '../../moonglass/src/preact/index.ts';
 import type { Bench } from './bench.ts';
 import type { Part, Places } from './places.ts';
 import { treeIn } from './places.ts';
-import { dropIn, lineOf, ofLine, projectLine } from './dropping.ts';
+import { dropIn, lineOf, ofLine, projectLine, projectOf } from './dropping.ts';
 import { projectNodes } from './projectlines.ts';
-import type { Section } from './page.ts';
-import { sectionOf, withSections } from './page.ts';
+import type { Level, Section } from './page.ts';
+import { atLevel, sectionLine, sectionOf, withSections } from './page.ts';
 
 export { lineOf, ofLine, projectLine, projectOf } from './dropping.ts';
 
@@ -61,7 +61,17 @@ export interface ProjectsProps {
   /** Adds a project to the workspace, from the button beside the search (the command `project.new`). */
   onAdd?: () => void;
   /** On the page: the open lesson's sections, drawn under its line, and what a press on one does. */
-  sections?: { of: () => { lesson: string | null; under: readonly string[]; all: readonly Section[] }; onSection: (at: number) => void };
+  sections?: {
+    of: () => { lesson: string | null; under: readonly string[]; all: readonly Section[] };
+    onSection: (at: number) => void;
+    /** The level the tree is at, as one page's index: every project, or the open one's own lines; going up and down a level. */
+    level: () => Level;
+    up: () => void;
+    down: (project: string) => void;
+    /** The section being read, by its number among the lesson's; told as it changes. */
+    reading: () => number | null;
+    listen: (heard: () => void) => () => void;
+  };
 }
 
 /** The Outline's label, by which the command `projects.search` finds its search box. */
@@ -81,6 +91,7 @@ let last: { here: string; project: string } | null = null;
 export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, onAdd, sections }: ProjectsProps) {
   useHeard(places.listen);
   useHeard(bench.listen);
+  useHeard(sections ? sections.listen : () => () => {});
   const here = places.part.id;
   // Which branches are open is kept; a first look has the project and the part one is in open, and the folder of what is open in it.
   const [unfolded, setUnfolded] = useState<readonly string[]>(() => {
@@ -117,10 +128,11 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
       nodes: () => {
         const all = projectNodes(places, (part) => (part.id === places.part.id ? bench.tree : treeIn(kept, part)));
         const of = sections?.of();
-        return of ? withSections(all, of.lesson, of.all, (file) => lineOf(places.part.id, file)) : all;
+        if (!sections || !of) return all;
+        return atLevel(withSections(all, of.lesson, of.all, (file) => lineOf(places.part.id, file)), sections.level(), projectLine(places.project.id));
       },
       listen: (heard) => {
-        const all = [places.listen(heard), bench.listen(heard)];
+        const all = [places.listen(heard), bench.listen(heard), ...(sections ? [sections.listen(heard)] : [])];
         return () => all.forEach((one) => one());
       },
       // Several lines chosen together come to the kit's `moveSeveral`, in the order they are drawn, its place counted as `move`'s is.
@@ -141,21 +153,34 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
     };
   }, []);
 
+  const level = sections?.level() ?? null;
+  const reading = sections?.reading() ?? null;
+  const goUp = (event: KeyboardEvent) => {
+    if (!sections || level !== 'project') return;
+    const typing = (event.target as Element | null)?.closest('input, textarea, [contenteditable]');
+    if ((event.key === 'Backspace' && !typing) || (event.key === 'ArrowUp' && event.altKey)) (event.preventDefault(), sections.up());
+  };
   return (
-    <div class="mf-projects">
+    <div class="mf-projects" onKeyDown={goUp}>
+      {/* On the page the tree is the index of one project; the way up is the workspace's every project. */}
+      {level === 'project' && (
+        <button type="button" class="mg-control mg-button quiet mf-up" aria-keyshortcuts="Backspace Alt+ArrowUp" onClick={() => sections!.up()}>
+          ‹ All projects
+        </button>
+      )}
       <Outline
         source={source}
         label={LABEL}
         show={{ tools: false, pinned: false, recents: false }}
         // Under the tab, which names the panel: a search that narrows the tree while it is typed in, and Add project beside it.
         // Searching changes nothing kept: the folders open stay as they were, and Esc or an empty box shows the tree as it was.
-        head={{ search: { placeholder: 'Search projects', keys: SEARCH_KEYS }, tools: onAdd ? [{ id: 'add-project', label: 'Add project', glyph: 'plus', keys: ADD_KEYS, run: onAdd }] : [] }}
+        head={{ ...(level === 'project' ? { title: places.project.name } : {}), search: { placeholder: level === 'project' ? `Search ${places.project.name}` : 'Search projects', keys: SEARCH_KEYS }, tools: onAdd ? [{ id: 'add-project', label: 'Add project', glyph: 'plus', keys: ADD_KEYS, run: onAdd }] : [] }}
         fold="chevron"
         guides
         icon={sign}
         expanded={sections ? [...new Set([...unfolded, ...sections.of().under])] : unfolded}
         onExpanded={unfold}
-        current={bench.chosen === null ? lineOf(here) : lineOf(here, bench.chosenOutput ?? bench.chosen)}
+        current={reading !== null ? sectionLine(reading) : bench.chosen === null ? lineOf(here) : lineOf(here, bench.chosenOutput ?? bench.chosen)}
         currentFill
         tagInk="accent"
         cursorMark="focus"
@@ -166,7 +191,7 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
           const section = sectionOf(node.id);
           if (section !== null) return sections?.onSection(section);
           const { part, component, output } = ofLine(node.id);
-          if (node.kind === 'project') return turn(node.id);
+          if (node.kind === 'project') return level === 'all' ? sections!.down(projectOf(node.id) ?? '') : turn(node.id);
           if (component === null) {
             if (part === here) return turn(node.id);
             places.goTo(part);

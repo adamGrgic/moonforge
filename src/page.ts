@@ -145,3 +145,23 @@ export function focusOf(pieces: readonly Piece[], chosen: number | null): number
   const first = pieces.findIndex((one) => one.kind !== 'words');
   return first < 0 ? null : first;
 }
+
+/** The tree at one level, as an index of one big page: every project as a line of its own to go down into (`all`), or the lines of
+ *  the open project alone, its parts with what is in them. */
+export type Level = 'all' | 'project';
+export const LEVEL = 'moonforge.level';
+export const levelOf = (kept: string | null): Level => (kept === 'all' ? 'all' : 'project');
+export function atLevel(nodes: readonly OutlineNode[], level: Level, project: string): OutlineNode[] {
+  if (level === 'all') return nodes.map(({ children: _under, ...one }) => one);
+  return [...(nodes.find((one) => one.id === project)?.children ?? [])];
+}
+
+/** The section being read: the last whose top is above the line the page is read at, or the first where none is yet. */
+export function readingAt(tops: readonly (number | null)[], line: number): number | null {
+  let at: number | null = null;
+  tops.forEach((top, k) => {
+    if (top === null) return;
+    if (at === null || top <= line) at = k;
+  });
+  return at;
+}

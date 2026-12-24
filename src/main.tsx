@@ -41,7 +41,7 @@ import { putIn } from './engine/recipe.ts';
 import { Played, PLAYED_ITEMS, PLAYED_KEYS, playedCommands, playingNow } from './played.tsx';
 import { homed } from './homes.ts';
 import { classic, info, places as homes } from './info.ts';
-import { besideFor, blanksIn, closable, fillBlank, isBlank, isPage, nextBlank, openOnPage, PAGE, PAGE_PANELS, pageDock, pagesOf, sectionsOf } from './page.ts';
+import { besideFor, blanksIn, closable, fillBlank, isBlank, isPage, LEVEL, levelOf, nextBlank, openOnPage, PAGE, PAGE_PANELS, pageDock, pagesOf, readingAt, sectionsOf } from './page.ts';
 import { Context, PageFocus } from './pageview.tsx';
 import { piecesOf } from './notebook.ts';
 import { HOW, lessonOf } from './lessons.ts';
@@ -314,7 +314,7 @@ const app: Template = {
     panel('graphics', () => <Graphics packs={toolPacks} failed={(error) => app.toasts.add(error.message, { kind: 'error' })} />);
     /** The lines chosen together, in the order they are drawn, where the tree lets several be chosen. */
     let chosenLines: readonly string[] = [];
-    const tree = (sections?: Parameters<typeof Projects>[0]['sections']) => <Projects app={app} places={places} bench={bench} kept={kept} onAdd={() => app.run('project.new')} onChosen={(lines) => (chosenLines = lines)} onOpen={(part, component) => (places.goTo(part), reveal(component))} onSee={(part, artifact) => (places.goTo(part), bench.see(artifact), app.openView('artifacts'))} sections={sections} />;
+    const tree = (sections?: Parameters<typeof Projects>[0]['sections']) => <Projects app={app} places={places} bench={bench} kept={kept} onAdd={() => app.run('project.new')} onChosen={(lines) => (chosenLines = lines)} onOpen={(part, component) => (places.goTo(part), reveal(component), sections && requestAnimationFrame(() => document.querySelector('#view-notebook .pg-main > .nb')?.scrollTo({ top: 0 })))} onSee={(part, artifact) => (places.goTo(part), bench.see(artifact), app.openView('artifacts'))} sections={sections} />;
     panel('projects', () => tree());
     // The page's tree: the projects, with the open lesson's sections under its line, as a wiki's side tree runs into a page's headings.
     const sectionsNow = () => {
@@ -324,20 +324,72 @@ const app: Template = {
       const here = places.part.id;
       return { lesson: lineOf(here, open.id), under: [lineOf(here, open.id), lineOf(here), projectLine(places.project.id), ...(folder ? [lineOf(here, folder.id)] : [])], all };
     };
+    /** Where a section begins on the page that is drawn: its piece, or the heading or Try it in that piece. */
+    const anchorOf = (section: ReturnType<typeof sectionsNow>['all'][number]): HTMLElement | null => {
+      const piece = document.querySelectorAll<HTMLElement>('#view-notebook .nb-piece')[section.piece];
+      if (!piece) return null;
+      const inside = section.at === null ? null : 'tryIt' in section.at ? [...piece.querySelectorAll<HTMLElement>('blockquote')].find((one) => /^\s*Try it/i.test(one.textContent ?? '')) : [...piece.querySelectorAll<HTMLElement>('h1, h2, h3, h4')].find((one) => one.textContent?.trim() === (section.at as { heading: string }).heading);
+      return inside ?? piece;
+    };
+    // The index of one big page: the level the tree is at, and the section being read, which it marks as the page is scrolled.
+    const told = new Set<() => void>();
+    const tellIndex = () => told.forEach((one) => one());
+    let reading: number | null = null;
+    const read = (at: number | null) => {
+      if (at === reading) return;
+      reading = at;
+      tellIndex();
+    };
+    const readNow = () => {
+      const page = document.querySelector<HTMLElement>('#view-notebook .pg-main > .nb');
+      if (!page || !page.checkVisibility()) return read(null);
+      const line = page.getBoundingClientRect().top + 72;
+      // At the foot of the page the last section is the one being read, however short it is.
+      if (page.scrollHeight > page.clientHeight + 2 && page.scrollTop + page.clientHeight >= page.scrollHeight - 2) return read(sectionsNow().all.length ? sectionsNow().all.length - 1 : null);
+      read(readingAt(sectionsNow().all.map((one) => anchorOf(one)?.getBoundingClientRect().top ?? null), line));
+    };
+    let scrolled = 0;
+    document.addEventListener('scroll', (event) => (event.target as Element).matches?.('.pg-main > .nb') && (cancelAnimationFrame(scrolled), (scrolled = requestAnimationFrame(readNow))), true);
+    bench.listen(() => requestAnimationFrame(readNow));
+    /** The keyboard, where it was in the tree, is given to a line of the level gone to, once it is drawn. */
+    const keepKeys = (line: () => string | null) => {
+      if (!document.activeElement?.closest('.mf-projects')) return;
+      requestAnimationFrame(() => {
+        const at = line();
+        (document.querySelector<HTMLElement>(at ? `.mf-projects [data-line="${CSS.escape(at)}"]` : '.mf-projects [data-line]') ?? document.querySelector<HTMLElement>('.mf-projects [data-line]'))?.focus();
+      });
+    };
+    const index = {
+      level: () => levelOf(kept.read(LEVEL)),
+      up: () => {
+        keepKeys(() => projectLine(places.project.id));
+        kept.write(LEVEL, 'all');
+        tellIndex();
+      },
+      down: (project: string) => {
+        keepKeys(() => null);
+        if (project && project !== places.project.id) staying(() => places.go(project));
+        kept.write(LEVEL, 'project');
+        tellIndex();
+      },
+      reading: () => reading,
+      listen: (heard: () => void) => (told.add(heard), () => void told.delete(heard)),
+    };
     const toSection = (at: number) => {
       const section = sectionsNow().all[at];
       if (!section) return;
       if (groupOf(app.dock.root, 'notebook')?.active !== 'notebook') app.openView('notebook');
       requestAnimationFrame(() => {
+        const anchor = anchorOf(section);
+        if (!anchor) return;
+        anchor.scrollIntoView({ block: 'start', behavior: document.documentElement.dataset.motion === 'calm' || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        read(at);
         const piece = document.querySelectorAll<HTMLElement>('#view-notebook .nb-piece')[section.piece];
-        if (!piece) return;
-        const inside = section.at === null ? null : 'tryIt' in section.at ? [...piece.querySelectorAll('blockquote')].find((one) => /^\s*Try it/i.test(one.textContent ?? '')) : [...piece.querySelectorAll('h1, h2, h3, h4')].find((one) => one.textContent?.trim() === (section.at as { heading: string }).heading);
-        (inside ?? piece).scrollIntoView({ block: 'start', behavior: document.documentElement.dataset.motion === 'calm' ? 'auto' : 'smooth' });
-        if (section.at === null && piece.dataset.mfLang) focus.choose(section.piece);
+        if (section.at === null && piece?.dataset.mfLang) focus.choose(section.piece);
       });
     };
     for (const id of ['contents', 'context'] as const) {
-      drawn.set(id, id === 'contents' ? () => tree({ of: sectionsNow, onSection: toSection }) : () => (
+      drawn.set(id, id === 'contents' ? () => tree({ of: sectionsNow, onSection: toSection, ...index }) : () => (
         <Context
           app={app}
           bench={bench}

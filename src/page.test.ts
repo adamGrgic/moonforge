@@ -4,7 +4,7 @@ import { groupOf, groups, views } from '../../moonglass/src/core/dock.ts';
 import { info } from './info.ts';
 import { piecesOf } from './notebook.ts';
 import { close, dock as docked, group } from '../../moonglass/src/core/dock.ts';
-import { besideFor, besideOf, laidOf, blanksIn, closable, fillBlank, focusOf, isBlank, isPage, nextBlank, openOnPage, pageDock, sectionOf, sectionLine, sectionsOf, shownOf, withSections } from './page.ts';
+import { atLevel, levelOf, readingAt, besideFor, besideOf, laidOf, blanksIn, closable, fillBlank, focusOf, isBlank, isPage, nextBlank, openOnPage, pageDock, sectionOf, sectionLine, sectionsOf, shownOf, withSections } from './page.ts';
 
 const LESSON = `A processor has no "repeat". It runs one line, then the next.
 
@@ -125,4 +125,22 @@ test('the column stacks what assembly comes to, registers over output, and keeps
   assert.equal(laidOf('shader'), 'tabs');
   assert.equal(laidOf('program'), 'tabs');
   assert.equal(laidOf(null), 'tabs');
+});
+
+test('the tree at one level: every project alone with nothing under it, or the open project’s own lines', () => {
+  const nodes = [{ id: 'P1', name: 'Assembly', children: [{ id: 'a', name: '1 · Add up' }] }, { id: 'P2', name: 'GPUs', children: [{ id: 'b', name: '1 · First steps' }] }];
+  assert.deepEqual(atLevel(nodes, 'all', 'P1'), [{ id: 'P1', name: 'Assembly' }, { id: 'P2', name: 'GPUs' }]);
+  assert.deepEqual(atLevel(nodes, 'project', 'P2'), [{ id: 'b', name: '1 · First steps' }]);
+  assert.deepEqual(atLevel(nodes, 'project', 'gone'), []);
+  assert.equal(levelOf('all'), 'all');
+  assert.equal(levelOf(null), 'project');
+});
+
+test('the section being read is the last whose top has passed the reading line, and the first before any has', () => {
+  assert.equal(readingAt([0, 400, 900], 100), 0);
+  assert.equal(readingAt([0, 400, 900], 450), 1);
+  assert.equal(readingAt([0, 400, 900], 5000), 2);
+  assert.equal(readingAt([200, 400], 100), 0);
+  assert.equal(readingAt([null, 300], 400), 1, 'a section not drawn is passed over');
+  assert.equal(readingAt([], 100), null);
 });
