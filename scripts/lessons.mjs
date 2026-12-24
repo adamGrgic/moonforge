@@ -130,6 +130,25 @@ try {
   if (process.env.SHOT) (await page.mouse.move(900, 600), await page.screenshot({ path: process.env.SHOT.replace('.png', '-folded.png') }));
   await line('Thinking in parallel').locator('.mg-outline-name').click();
   await page.waitForTimeout(700);
+  // A lesson's cells read as one level of children: within each lesson, every cell's dot and every cell's name start at one x.
+  const columns = await page.evaluate(() => {
+    const out = [];
+    const lines = [...document.querySelectorAll('.pg-left .mg-outline-tree [role=treeitem]')].filter((one) => one.checkVisibility());
+    lines.forEach((one, at) => {
+      if ((one.getAttribute('data-line') ?? '').startsWith('section:')) return;
+      const cells = [];
+      for (let k = at + 1; k < lines.length && (lines[k].getAttribute('data-line') ?? '').startsWith('section:'); k++) cells.push(lines[k]);
+      if (cells.length < 2) return;
+      const x = (cell, part) => Math.round(cell.querySelector(part)?.getBoundingClientRect().left ?? -1);
+      const dots = new Set(cells.map((cell) => x(cell, '.mg-outline-mark')));
+      const names = new Set(cells.map((cell) => x(cell, '.mg-outline-name')));
+      out.push([one.querySelector('.mg-outline-name')?.textContent, Math.max(...dots) - Math.min(...dots), Math.max(...names) - Math.min(...names)]);
+    });
+    return out;
+  });
+  const aligned = columns.length > 0 && columns.every(([, dots, names]) => dots <= 1 && names <= 1);
+  console.log(`${aligned ? 'ok' : 'not ok'}  in each lesson every cell's dot and name start at one x (${columns.length} lessons${aligned ? '' : `: ${JSON.stringify(columns.filter(([, d, n]) => d > 1 || n > 1).slice(0, 3))}`})`);
+  failed += aligned ? 0 : 1;
   // Only the project's own parts and lessons are numbered: no line under them begins with "N · ". Typed in the search, a number
   // still finds its line, shown whole.
   const numbered = await page.evaluate(() => [...document.querySelectorAll('.pg-left .mg-outline-tree [role=treeitem]')].filter((one) => Number(one.getAttribute('aria-level')) > 1 && /^\d+ · /.test(one.querySelector('.mg-outline-name')?.textContent ?? '')).map((one) => one.textContent));

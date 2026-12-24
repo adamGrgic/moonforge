@@ -1117,28 +1117,12 @@ html[data-see~='graphic'] :is(.tpl-dock, .mg-workbench, .mg-group, .mg-group > .
   background: none;
 }
 
-/* A notebook's code block has the room of three more lines under its last, numbered faintly, so it never looks packed; the room is
-   not part of the file. The numbers come from the cell (`--nb-1` to `--nb-3`, the next three after its last line). */
-.nb .mg-code-box {
-  padding-bottom: calc(3 * 18px * var(--mg-tall));
-}
-.nb .mg-code-space::after {
-  content: counter(nb-1) '\A' counter(nb-2) '\A' counter(nb-3);
-  counter-reset: nb-1 var(--nb-1, 0) nb-2 var(--nb-2, 0) nb-3 var(--nb-3, 0);
-  position: absolute;
-  top: 100%;
-  left: 0;
-  box-sizing: border-box;
-  width: var(--mg-code-gutter);
-  padding: 0 10px 0 6px;
+/* A notebook's code block has the room of three more lines under its last, as empty lines of its own box (notebook.ts, `roomed`),
+   numbered faintly: they are never part of the code. */
+.nb .mg-code-line:nth-last-child(-n + 3 of .mg-code-line) .mg-code-num {
   color: var(--mg-faint);
   opacity: 0.6;
-  line-height: calc(18px * var(--mg-tall));
-  text-align: right;
-  white-space: pre;
-  pointer-events: none;
 }
-
 .nb-words {
   position: relative;
 }
@@ -2879,22 +2863,6 @@ html:root {
   border-radius: var(--mg-radius);
 }
 
-/* The caret drawn on a line past a code block's end, till something is typed there. */
-.mg-code-box:has(.nb-caret) {
-  position: relative;
-}
-.nb-caret {
-  position: absolute;
-  width: 1px;
-  background: var(--mg-text);
-  pointer-events: none;
-  animation: nb-caret 1.1s steps(1) infinite;
-}
-@keyframes nb-caret {
-  50% {
-    opacity: 0;
-  }
-}
 .pg-beside > .mg-small-heading {
   margin: 0;
 }
@@ -2942,11 +2910,19 @@ html:root {
 .nb-pack .mf-pack-done {
   width: 160px;
 }
-/* The index's tree on the page: a text cell's line has no sign, and the room it took goes; a line with nothing to fold has its branch run
+/* The index's tree on the page: a text cell's line has no sign, its room kept empty (below); a line with nothing to fold has its branch run
    from the rail across the empty fold to what it draws next (its icon, or its dot), 3 px short of it. The fold is 14 px and the line's
    gap 6 px at every depth, so every such branch is one length, from the same rail and at the same height as a lesson line's elbow. */
 [data-page] .mf-projects .mg-outline-icon:has(> .mf-bare) {
-  display: none;
+  visibility: hidden;
+}
+/* A lesson's cells are one level of children under it, each read the same way: its branch, its dot, its sign (a file's kind, or for
+   words the sign's room left empty) and its name, so every dot stands in one column and every name begins at one x. */
+[data-page] .mf-projects .mg-outline-line[data-line^='section:'] > .mg-outline-twist {
+  order: -2;
+}
+[data-page] .mf-projects .mg-outline-line[data-line^='section:'] > .mg-outline-mark {
+  order: -1;
 }
 [data-page] .mf-projects .mg-outline-line:has(> .mg-outline-twist.mg-outline-leaf) .mg-outline-joint::after {
   width: calc(var(--mg-outline-step, 16px) - 7px + 14px + 6px - 3px);

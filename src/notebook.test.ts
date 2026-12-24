@@ -5,7 +5,7 @@ import { Bench } from './bench.ts';
 import { sharedWorker } from './engine/shared.ts';
 import type { File, Piece } from './notebook.ts';
 import { screenOf } from './seen.ts';
-import { addable, chainsOf, going, retyped, isNotebook, piecesOf, putAfter, ranAll, readsFrom, standingAt, without, written } from './notebook.ts';
+import { addable, keptOf, ROOM, roomed, roomShort, chainsOf, going, retyped, isNotebook, piecesOf, putAfter, ranAll, readsFrom, standingAt, without, written } from './notebook.ts';
 import { Stepping } from './playhead.ts';
 
 const FILE: File = { id: 'f', kind: 'assembly', name: 'loop.s', text: 'addi t0, t0, 1' };
@@ -260,4 +260,23 @@ test('two text cells may stand in a row, a line between them, and each is writte
   assert.deepEqual(piecesOf(without(text, pieces[0]!), []).map((one) => one.text), ['Two.', 'li t0, 1', 'Three, to close.']);
   // A new text cell after the last is one of its own, and not the end of that one.
   assert.deepEqual(piecesOf(putAfter(text, pieces, 3, 'words', 'Four.'), []).map((one) => one.text).slice(-2), ['Three, to close.', 'Four.']);
+});
+
+test('a code cell’s box holds its code and three empty lines after it, which are never kept, run or checked', () => {
+  const cases: [string, string, string, number][] = [
+    // the code, the box's text, what is kept of a box typed into, how short of its room that box is
+    ['li t0, 5', 'li t0, 5\n\n\n', 'li t0, 5', 0],
+    ['li t0, 5\n', 'li t0, 5\n\n\n', 'li t0, 5\n', 0],
+    ['', '\n\n\n', '', 0],
+  ];
+  for (const [code, box] of cases) assert.equal(roomed(code), box, JSON.stringify(code));
+  assert.equal(ROOM, 3);
+  // Typed on the second line of the room: the code is six lines, and the box is two lines short of its room.
+  const typed = 'a\nb\nc\nd\n\nX\n';
+  assert.equal(keptOf(typed, 'a\nb\nc\nd'), 'a\nb\nc\nd\n\nX');
+  assert.equal(keptOf(typed, 'a\nb\nc\nd').split('\n').length, 6);
+  assert.equal(roomShort(typed), 2);
+  // Enter at the end of the last line: one line more in the room, which is one too many, and nothing more kept.
+  assert.equal(roomShort('a\nb\n\n\n\n'), -1);
+  assert.equal(keptOf('a\nb\n\n\n\n', 'a\nb'), 'a\nb');
 });

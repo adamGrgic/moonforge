@@ -11,7 +11,7 @@ import type { Done } from './engine/cook.ts';
 import { Kitchen } from './engine/kitchen.ts';
 import { sharedWorker } from './engine/shared.ts';
 import type { Piece, Ran, Standing, Way } from './notebook.ts';
-import { addable, chainsOf, retyped, piecesOf, putAfter, ranAll, readsFrom, standingAt, without, written } from './notebook.ts';
+import { addable, chainsOf, keptOf, retyped, piecesOf, putAfter, ranAll, readsFrom, roomed, roomShort, standingAt, without, written } from './notebook.ts';
 import { Stepping } from './playhead.ts';
 import type { Print } from './prints.ts';
 import { Prints, TALL, WIDE } from './prints.ts';
@@ -151,6 +151,31 @@ export function Notebook({ app, bench, sliders, light, onOpen, focus, onward, pa
     bench.write(into.id, to(text));
     if (!lesson) bench.open(files[0]?.id ?? into.id);
   };
+  // What a cell's code is wrong in is marked once its writer pauses, about 600 ms after their last key, as a code editor marks it: till
+  // then the marks stand as they were, so that a line half written is not called wrong while it is being written.
+  const [, pause] = useState(0);
+  const shownProblems = useRef(new Map<number, readonly CodeProblem[]>());
+  const pausing = useRef(new Map<number, ReturnType<typeof setTimeout>>());
+  const typing = (at: number) => {
+    clearTimeout(pausing.current.get(at));
+    pausing.current.set(at, setTimeout(() => (pausing.current.delete(at), pause((n) => n + 1)), 600));
+  };
+  const settled = (at: number, now: readonly CodeProblem[]): readonly CodeProblem[] => {
+    if (pausing.current.has(at)) return shownProblems.current.get(at) ?? [];
+    shownProblems.current.set(at, now);
+    return now;
+  };
+  /** The box typed in keeps its room: the newlines it is short of at its end put back, or one too many taken away, in the same turn
+   *  as the key, with the caret where the letter went; the box then grows or shrinks once, by the lines the code did. */
+  const keepRoom = (body: string) => {
+    const area = document.activeElement;
+    const short = roomShort(body);
+    if (!(area instanceof HTMLTextAreaElement) || area.value !== body || short === 0) return;
+    const end = area.value.length;
+    if (short > 0) area.setRangeText('\n'.repeat(short), end, end, 'preserve');
+    else area.setRangeText('', end + short, end, 'preserve');
+    area.dispatchEvent(new Event('input', { bubbles: true }));
+  };
   const write = (piece: Piece, body: string) => {
     if (!piece.file) return change((now) => written(now, piece, body));
     bench.write(piece.file, body);
@@ -253,22 +278,8 @@ export function Notebook({ app, bench, sliders, light, onOpen, focus, onward, pa
             data-kind={piece.kind}
             data-mf-lang={piece.kind === 'words' ? undefined : piece.kind}
             data-focus={focus && at === focused ? '' : undefined}
-            style={piece.kind === 'words' ? undefined : (() => { const n = piece.text.split('\n').length; return { '--nb-1': n + 1, '--nb-2': n + 2, '--nb-3': n + 3 }; })()}
             onFocusIn={piece.kind === 'assembly' ? () => (keys(at), focus?.choose(at)) : piece.kind !== 'words' ? () => focus?.choose(at) : undefined}
-            onPointerDown={
-              piece.kind === 'words'
-                ? undefined
-                : (event) => {
-                    focus?.choose(at);
-                    // The room under a code block's last line is the code's, as past the end in an editor: a press on a line of it puts
-                    // the caret there, and the lines up to it are written only as something is typed (pastEnd).
-                    const area = (event.currentTarget as HTMLElement).querySelector<HTMLTextAreaElement>('.mg-code-box textarea');
-                    const inside = (event.target as Element).closest<HTMLElement>('.mg-code-box');
-                    if (!area || !inside || event.target === area || event.clientY <= area.getBoundingClientRect().bottom) return;
-                    event.preventDefault();
-                    pastEnd(area, inside, event.clientY);
-                  }
-            }
+            onPointerDown={piece.kind === 'words' ? undefined : () => focus?.choose(at)}
             onFocusOut={piece.kind === 'assembly' ? (event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && keys(null) : undefined}
           >
             {piece.kind === 'words' ? (
@@ -276,15 +287,17 @@ export function Notebook({ app, bench, sliders, light, onOpen, focus, onward, pa
             ) : (
               <>
                 <CodeView
-                  text={piece.text}
+                  // The box holds three empty lines past the code's last, its own room (notebook.ts, `roomed`): pressed, gone into with
+                  // ↓ or typed in as any line, and never kept. What is typed there is the code from then on, and the room moves on.
+                  text={roomed(piece.text)}
                   lang={piece.kind === 'program' ? languageNamed(piece.name).colours : LANG[piece.kind]}
                   label={piece.file ? piece.name : `${NAMES[piece.kind]}, piece ${at + 1}`}
                   editable
                   find={false}
                   tall="60vh"
-                  onChange={(body) => write(piece, body)}
+                  onChange={(body) => (keepRoom(body), typing(at), write(piece, keptOf(body, piece.text)))}
                   marks={piece.kind === 'assembly' ? marksOf(stood(at)) : undefined}
-                  problems={piece.kind === 'assembly' ? (ran[at]?.problems ?? []) : piece.kind === 'recipe' ? (cooked.get(at)?.problems ?? []) : piece.kind === 'program' ? [] : works.prints.problems(piece.text)}
+                  problems={settled(at, piece.kind === 'assembly' ? (ran[at]?.problems ?? []) : piece.kind === 'recipe' ? (cooked.get(at)?.problems ?? []) : piece.kind === 'program' ? [] : works.prints.problems(piece.text))}
                   head={
                     <span class="nb-bar">
                       {piece.file ? (
@@ -488,40 +501,3 @@ function Cook({ cooked: { done, wrong, problems } }: { cooked: Cooked }) {
   );
 }
 
-/**
- * A press on line N of the room under a code block's last line: the caret stands there, drawn where it would be, and the newlines up to
- * it are put in only as something is typed; anything else (a press elsewhere, an arrow, leaving) lets it go and changes nothing.
- */
-function pastEnd(area: HTMLTextAreaElement, box: HTMLElement, y: number): void {
-  const rows = Math.max(1, area.value.split('\n').length);
-  const row = area.getBoundingClientRect().height / rows;
-  const beyond = Math.max(1, Math.min(3, Math.floor((y - area.getBoundingClientRect().bottom) / row) + 1));
-  area.focus();
-  area.setSelectionRange(area.value.length, area.value.length);
-  box.querySelector('.nb-caret')?.remove();
-  const caret = document.createElement('span');
-  caret.className = 'nb-caret';
-  caret.setAttribute('aria-hidden', 'true');
-  const at = area.getBoundingClientRect();
-  const from = box.getBoundingClientRect();
-  caret.style.top = `${at.bottom - from.top + (beyond - 1) * row}px`;
-  caret.style.left = `${at.left - from.left + parseFloat(getComputedStyle(area).paddingLeft || '0')}px`;
-  caret.style.height = `${row}px`;
-  box.append(caret);
-  const done = () => {
-    caret.remove();
-    area.removeEventListener('beforeinput', typed);
-    area.removeEventListener('keydown', moved);
-    area.removeEventListener('blur', done);
-  };
-  const typed = (event: InputEvent) => {
-    done();
-    if (!event.inputType.startsWith('insert')) return;
-    area.setRangeText('\n'.repeat(beyond), area.value.length, area.value.length, 'end');
-    area.dispatchEvent(new Event('input', { bubbles: true }));
-  };
-  const moved = (event: KeyboardEvent) => (event.key.startsWith('Arrow') || event.key === 'Escape' ? done() : undefined);
-  area.addEventListener('beforeinput', typed);
-  area.addEventListener('keydown', moved);
-  area.addEventListener('blur', done);
-}
