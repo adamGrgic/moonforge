@@ -2,11 +2,65 @@ workspace: rl | Reinforcement learning
 project: rl1 | 1 · Learning by trying
 
 # Three machines
+## Try, or take the best
 Nobody tells you what is right. You do something, and get a **reward** or none. That is reinforcement learning.
 
 Three slot machines pay with different chances, which you do not know. If you always take the one that looks best, you may never find out that another is better. If you always try around, you waste your money. **Explore or exploit?**
 
 A simple way: one time in ten take any machine, and otherwise the best so far. It is called epsilon-greedy.
+
+```sim
+// Three machines that pay with different chances, unknown to the player. Each step is a play:
+// mostly the machine that has paid best so far, and now and then, by `explore`, one at random.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [{ name: 'explore', kind: 'number', default: 0.1, range: [0, 1], says: 'How often a machine is tried at random' }],
+        measures: [{ name: 'won' }],
+      },
+      init: (params, seed) => ({ explore: params.explore, pays: [0.3, 0.5, 0.7], mean: [0, 0, 0], tried: [0, 0, 0], won: 0, plays: 0, random: seed, last: null }),
+      step(state) {
+        let [r, random] = drawn(state.random);
+        let at = state.mean.indexOf(Math.max(...state.mean));
+        if (r < state.explore) {
+          const [s, next] = drawn(random);
+          random = next;
+          at = Math.min(2, Math.floor(s * 3));
+        }
+        const [p, after] = drawn(random);
+        const got = p < state.pays[at] ? 1 : 0;
+        const tried = state.tried.slice();
+        const mean = state.mean.slice();
+        tried[at] += 1;
+        mean[at] += (got - mean[at]) / tried[at];
+        return { ...state, random: after, tried, mean, won: state.won + got, plays: state.plays + 1, last: at };
+      },
+      measures: (state) => ({ won: state.won }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const wide = (view.width - 40) / 3;
+        const floor = view.height - 50;
+        const most = Math.max(1, ...state.tried);
+        c.font = '14px sans-serif';
+        state.tried.forEach((count, at) => {
+          const tall = ((floor - 50) * count) / most;
+          c.fillStyle = at === state.last ? view.look.accent : view.look.inks[2];
+          c.fillRect(20 + at * wide + 10, floor - tall, wide - 20, tall);
+          c.fillStyle = view.look.ink;
+          c.fillText(`pays ${state.pays[at]}, seems ${state.mean[at].toFixed(2)}`, 20 + at * wide + 10, floor + 20);
+        });
+        c.fillStyle = view.look.dim;
+        c.fillText(`plays of each machine; won ${state.won} of ${state.plays}`, 20, 24);
+      },
+      says: (state) => `${state.plays} plays, ${state.won} won; the best machine was played ${state.tried[2]} times.`,
+    },
+  },
+  { title: 'Three machines', steps: 400, rate: 20 },
+);
+```
 
 > **Try it.** Write `choose`. Then set `EXPLORE` to 0 and to 1, and look at the chart.
 
@@ -71,6 +125,7 @@ def play(rounds, seed=1, show=False):
 ```
 
 # Hope for the best
+## Room for doubt
 Trying at random wastes tries on machines you already know to be bad. Better: be **hopeful about what you know little of**.
 
 For each machine take its average, plus a bonus that is large while it was tried seldom: `√(2 · ln(rounds) / tries)`. Play the one with the highest sum.
@@ -139,7 +194,64 @@ def play(rounds, seed=1):
     return won / rounds, tried
 ```
 
+## What it cost to learn
+Every play of a machine that is not the best costs, on average, the difference between what the best pays and what it pays. Added up, that is the **regret**: what learning cost against knowing from the start.
+
+> **Then.** Write `regret(tried)`: for each machine, its plays times what it pays less than the best, added up.
+
+```python start regret.py on
+def regret(tried):
+    """What was lost, on average, against playing the best machine every time."""
+    return 0.0
+
+
+won, tried = play(3000)
+print('tried', tried, 'regret', round(regret(tried), 1))
+```
+```python tests
+check('only the best: nothing lost', lambda: regret([0, 0, 100]), 0.0)
+check('ten of the worst', lambda: round(regret([10, 0, 0]), 6), 4.0)
+check('some of each', lambda: round(regret([10, 10, 80]), 6), 6.0)
+check('far less than a third of 3000 plays at random would lose', lambda: regret(play(3000)[1]) < 0.2 * 3000)
+```
+```done
+Hoping for the best loses a little early and almost nothing later: its regret grows ever more slowly. Playing at random would lose a fifth of a win on every play, for ever.
+```
+```python answer
+import math
+import random
+
+PAYS = [0.3, 0.5, 0.7]
+
+
+def choose(mean, tried, rounds):
+    if 0 in tried:
+        return list(tried).index(0)
+    return max(range(len(mean)), key=lambda i: mean[i] + math.sqrt(2 * math.log(rounds) / tried[i]))
+
+
+def play(rounds, seed=1):
+    random.seed(seed)
+    mean, tried, won = [0.0] * 3, [0] * 3, 0
+    for n in range(1, rounds + 1):
+        at = choose(mean, tried, n)
+        got = int(random.random() < PAYS[at])
+        tried[at] += 1
+        mean[at] += (got - mean[at]) / tried[at]
+        won += got
+    return won / rounds, tried
+
+def regret(tried):
+    best = max(PAYS)
+    return sum(count * (best - pays) for count, pays in zip(tried, PAYS))
+
+
+won, tried = play(3000)
+print('tried', tried, 'regret', round(regret(tried), 1))
+```
+
 # What is a place worth?
+## Worth flows back
 Now what you do changes **where you are**. On this map one corner pays 1, and a pit costs 1. No other place pays anything. And yet a place beside the goal is worth something: from there it is one step.
 
 `worth(place) = the best over all steps of: its reward + 0.9 · worth(where it leads)`
@@ -218,7 +330,73 @@ for _ in range(8):
     worth = improve(worth)
 ```
 
+## Walk by the worth
+Once each place has its worth, nothing more needs learning to walk: from where you are, step to the neighbour worth most, until the goal.
+
+> **Then.** Write `walk(worth, place)`: the places walked through, from `place`, each step to the neighbour of most worth, ending at `G` or after 12 steps.
+
+```python start walk.py on
+def walk(worth, place):
+    """From place, each step to the neighbour of most worth, until G or 12 steps."""
+    return [place]
+
+
+print(walk(worth, (2, 0)))
+```
+```python tests
+check('from beside the goal, one step', lambda: walk(worth, (0, 2)), [(0, 2), (0, 3)])
+check('from the far corner it reaches the goal', lambda: walk(worth, (2, 0))[-1], (0, 3))
+check('and never through the pit', lambda: (1, 3) not in walk(worth, (2, 0)))
+check('nor more than 12 steps', lambda: len(walk(worth, (2, 0))) <= 13)
+```
+```done
+From the far corner it goes along the bottom, up past the wall and across to the goal, never into the pit. The worth said it all; walking only reads it.
+```
+```python answer
+MAP = ['...G',
+       '.#.P',
+       '....']
+PAYS = {'G': 1.0, 'P': -1.0}
+
+
+def lead(r, c, dr, dc):
+    a, b = r + dr, c + dc
+    return (a, b) if 0 <= a < 3 and 0 <= b < 4 and MAP[a][b] != '#' else (r, c)
+
+
+STEPS = [(0, 1), (1, 0), (0, -1), (-1, 0)]
+
+
+def improve(worth):
+    new = [row[:] for row in worth]
+    for r in range(3):
+        for c in range(4):
+            if MAP[r][c] == '.':
+                places = [lead(r, c, *step) for step in STEPS]
+                new[r][c] = max(PAYS.get(MAP[a][b], 0) + 0.9 * worth[a][b] for a, b in places)
+    return new
+
+
+worth = [[0.0] * 4 for _ in range(3)]
+for _ in range(8):
+    worth = improve(worth)
+
+def walk(worth, place):
+    way = [place]
+    while MAP[place[0]][place[1]] != 'G' and len(way) <= 12:
+        def value(at):
+            sign = MAP[at[0]][at[1]]
+            return PAYS[sign] if sign in PAYS else worth[at[0]][at[1]]
+        place = max((lead(*place, *one) for one in STEPS), key=value)
+        way.append(place)
+    return way
+
+
+print(walk(worth, (2, 0)))
+```
+
 # Without a map
+## Learn from each step
 Value iteration needs the map. A robot in a new house has none. It only knows: I was here, did this, got so much, and now I am there.
 
 **Q-learning** keeps a number for each step at each place: `Q[place][step]`. After every step it moves that number a little towards what it has just learned:
@@ -303,12 +481,92 @@ while len(way) < 12 and MAP[place[0]][place[1]] not in 'GP':
     place, way = step(place, s)[0], way + ['→↓←↑'[s]]
 ```
 
+## The map it learned
+What it learned is a table: for each place, what each step is worth. The step worth most at each place, drawn as an arrow, is the map nobody drew for it.
+
+> **Then.** Write `arrows(Q)`: three strings of four signs: `#` for the wall, `G` and `P` as they are, and elsewhere the arrow `→↓←↑` of the step worth most there.
+
+```python start arrows.py on
+def arrows(Q):
+    """The step worth most at each place as an arrow; the wall, goal and pit as they are."""
+    return ['....', '....', '....']
+
+
+for row in arrows(Q):
+    print(row)
+```
+```python tests
+check('three rows of four', lambda: [len(row) for row in arrows(Q)], [4, 4, 4])
+check('the wall, the pit and the goal', lambda: (arrows(Q)[1][1], arrows(Q)[1][3], arrows(Q)[2][3]), ('#', 'P', 'G'))
+check('from the start, the first step it walked', lambda: arrows(Q)[0][0], way[0])
+```
+```done
+Read along the arrows from the start, and you walk the way it walks. Places it seldom reached may point anywhere: it learned only where it went.
+```
+```python answer
+import random
+
+MAP = ['S...', '.#.P', '...G']
+STEPS = [(0, 1), (1, 0), (0, -1), (-1, 0)]
+
+
+def step(place, s):
+    r, c = place[0] + STEPS[s][0], place[1] + STEPS[s][1]
+    if not (0 <= r < 3 and 0 <= c < 4) or MAP[r][c] == '#':
+        r, c = place
+    return (r, c), {'G': 1.0, 'P': -1.0}.get(MAP[r][c], -0.01), MAP[r][c] in 'GP'
+
+
+random.seed(3)
+Q = {(r, c): [0.0] * 4 for r in range(3) for c in range(4)}
+for one in range(300):
+    place, over, taken = (0, 0), False, 0
+    while not over and taken < 200:
+        s = max(range(4), key=lambda i: Q[place][i])
+        if random.random() < 0.1:
+            s = random.randrange(4)
+        new, reward, over = step(place, s)
+        Q[place][s] += 0.5 * (reward + 0.9 * max(Q[new]) - Q[place][s])
+        place, taken = new, taken + 1
+
+place, way = (0, 0), []
+while len(way) < 12 and MAP[place[0]][place[1]] not in 'GP':
+    s = max(range(4), key=lambda i: Q[place][i])
+    place, way = step(place, s)[0], way + ['→↓←↑'[s]]
+
+def arrows(Q):
+    rows = []
+    for r in range(3):
+        row = ''
+        for c in range(4):
+            sign = MAP[r][c]
+            row += sign if sign in '#GP' else '→↓←↑'[max(range(4), key=lambda i: Q[(r, c)][i])]
+        rows.append(row)
+    return rows
+
+
+for row in arrows(Q):
+    print(row)
+```
+
 # Do more of what worked
+## Make it likelier
 Another way learns no worths at all. It keeps the chances of what to do, and changes **them**: whatever was followed by a good reward becomes likelier. This is a **policy gradient**.
 
 For a softmax, the slope for option i is `(1 if i was done, else 0) - its chance`. Times the reward.
 
 Better still, times **reward less the usual reward**. Then a result that is only average changes nothing, and one below it makes the deed less likely.
+
+```diagram
+across
+title: Learning a policy: what was done is made likelier where it paid more than usual, less likely where less
+act(Do something, by its chance):::0 --> reward(What it paid):::1
+reward --> compare{More than usual?}:::2
+compare -- yes --> up[Its score goes up]:::3
+compare -- no --> down[Its score goes down]:::4
+up --> act
+down --> act
+```
 
 > **Try it.** Write the line that changes the scores.
 
@@ -376,6 +634,7 @@ def learn(rounds, rate=0.05, seed=1, show=False):
 ```
 
 # Be careful what you wish for
+## Paid for steps
 A cleaning robot gets a point for each bit of dirt it picks up. It learns to tip its bin out, and pick it up again. It does just what it was paid for. This is called **reward hacking**, and it happens to the best.
 
 Here you pay a robot on a line of places. The goal is at place 5. To help it, you give a point for every step to the right. Look what it makes of that.
@@ -447,3 +706,7 @@ def best(steps=12):
             found = (got, -len(way), way)
     return found[0], found[2]
 ```
+
+<!-- cell -->
+
+Try and take the best, hope where you are unsure, let worth flow back from the goal, learn it step by step with no map, make likelier what paid, and pay for what you want. That is learning by reward, from slot machines to the training of language models.
