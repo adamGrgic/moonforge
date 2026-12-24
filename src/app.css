@@ -2127,33 +2127,70 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
   align-self: flex-start;
 }
 
-/* The window's tabs as a browser's (moonglass's `tab-sizing: even`): one row of tabs all one width, each with its icon, its title cut
-   short with three dots and its ×; a thin upright line between two that are not chosen; the chosen one a step lighter, its top
-   corners alone rounded; the + right after the last. The row has no ground of its own. */
+/* The window's tabs as a browser's (moonglass's `tab-sizing: even`): a band of their own, darker than the page, with the tabs all one
+   width in it from 8 px in, each its icon, its title cut short with three dots and its ×, a thin upright line between two that are not
+   chosen, and the + after the last. The chosen tab is the page itself, come up into the band: its top corners rounded and its foot
+   flaring out into the band, as a browser draws it.
+
+   The band is a layer over the row, with the chosen tab's shape cut out of it by a mask placed where the gliding mark is (main.tsx tells
+   the row where, frame by frame while it glides); so what is behind the page (its sky) shows through the chosen tab. The mask is the whole
+   layer, less the shape's parts, which do not overlap: the tab's body, the top between its corners, its two corners, and its two
+   shoulders, each an 8 px square that is the band but for a quarter circle. */
+.tpl {
+  --mf-row-tint: color-mix(in srgb, #000 36%, transparent);
+  --mf-tab-r: 8px;
+}
+:root[data-light] .tpl {
+  --mf-row-tint: color-mix(in srgb, #1d2333 14%, transparent);
+}
 .mg-workbench .mg-tabbar {
   background: none;
 }
 .mg-workbench .mg-tabbar .mg-tabs {
   align-items: flex-end;
   padding-top: 6px;
+  padding-left: 8px;
 }
 .mg-workbench .mg-tabbar .mg-tab {
   position: relative;
-  height: calc(32px * var(--mg-tall));
+  height: calc(34px * var(--mg-tall));
   padding: 0 6px 0 12px;
   gap: 8px;
+  font-size: 12.5px;
+  color: var(--mg-dim);
+}
+.mg-workbench .mg-tabbar .mg-tab[aria-selected='true'] {
+  color: var(--mg-text);
 }
 .mg-workbench .mg-tabbar .mg-tab-close {
   opacity: 1;
+}
+/* Each tab's sign before its title: a lesson's as the tree draws it, a blank tab's a page, a file's its code. */
+.mg-workbench .mg-tabbar .mg-tab::after {
+  content: '';
+  flex: none;
+  order: -1;
+  width: 14px;
+  height: 14px;
+  background: currentColor;
+  -webkit-mask: var(--mf-tab-sign) center / contain no-repeat;
+  mask: var(--mf-tab-sign) center / contain no-repeat;
+  --mf-tab-sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5'/%3E%3C/svg%3E");
+}
+.mg-workbench .mg-tabbar .mg-tab#tab-notebook::after {
+  --mf-tab-sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 2.5h11v11h-11zM2.5 6h11'/%3E%3C/svg%3E");
+}
+.mg-workbench .mg-tabbar .mg-tab[id^='tab-blank-']::after {
+  --mf-tab-sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 2h5.5L12.5 5v9h-8.5zM9.5 2v3h3'/%3E%3C/svg%3E");
 }
 .mg-workbench .mg-tabbar .mg-tab + .mg-tab::before {
   content: '';
   position: absolute;
   left: -1px;
-  top: 25%;
-  bottom: 25%;
+  top: 28%;
+  bottom: 28%;
   width: 1px;
-  background: var(--mg-line);
+  background: var(--mg-line-strong, var(--mg-line));
 }
 .mg-workbench .mg-tabbar .mg-tab[aria-selected='true']::before,
 .mg-workbench .mg-tabbar .mg-tab[aria-selected='true'] + .mg-tab::before,
@@ -2162,23 +2199,53 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
   opacity: 0;
 }
 .mg-workbench .mg-tabbar .mg-tab:not([aria-selected='true']):hover {
-  background: var(--mg-hover, color-mix(in srgb, var(--mg-text) 3%, transparent));
-  border-radius: 6px 6px 0 0;
-}
-/* The row of tabs is tinted and the chosen tab is not, as a browser draws them: the chosen tab is of a piece with what is under it. The
-   tint is the gliding mark's shadow, which is drawn only outside its own box, so it follows the mark as it glides; the row's scroll box
-   clips it to the row, and what stands beyond that box (the room left for the bar's buttons) is tinted by the bar itself. */
-.tpl {
-  --mf-row-tint: color-mix(in srgb, var(--mg-text) 6%, transparent);
+  background: color-mix(in srgb, var(--mg-text) 6%, transparent);
+  border-radius: var(--mf-tab-r) var(--mf-tab-r) 0 0;
+  color: var(--mg-text);
 }
 .mg-workbench .mg-tabbar .mg-tab-mark {
   border: 0;
-  border-radius: 6px 6px 0 0;
+  border-radius: var(--mf-tab-r) var(--mf-tab-r) 0 0;
   background: transparent;
-  box-shadow: 0 0 0 100vmax var(--mf-row-tint);
+  box-shadow: none;
 }
 .mg-workbench .mg-tabbar .mg-tab-mark::before {
   content: none;
+}
+.mg-workbench .mg-tabbar .mg-tabs::before {
+  --r: var(--mf-tab-r);
+  --x: var(--mf-mark-x, -100px);
+  --y: var(--mf-mark-y, 0px);
+  --w: var(--mf-mark-w, 0px);
+  --h: var(--mf-mark-h, 0px);
+  --ink: linear-gradient(#000, #000);
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: var(--mf-row-tint);
+  pointer-events: none;
+  -webkit-mask:
+    var(--ink) var(--x) calc(var(--y) + var(--r)) / var(--w) calc(var(--h) - var(--r)) no-repeat,
+    var(--ink) calc(var(--x) + var(--r)) var(--y) / calc(var(--w) - 2 * var(--r)) var(--r) no-repeat,
+    radial-gradient(circle at 100% 100%, #000 calc(var(--r) - 0.5px), transparent var(--r)) var(--x) var(--y) / var(--r) var(--r) no-repeat,
+    radial-gradient(circle at 0 100%, #000 calc(var(--r) - 0.5px), transparent var(--r)) calc(var(--x) + var(--w) - var(--r)) var(--y) / var(--r) var(--r) no-repeat,
+    radial-gradient(circle at 0 0, transparent calc(var(--r) - 0.5px), #000 var(--r)) calc(var(--x) - var(--r)) calc(var(--y) + var(--h) - var(--r)) / var(--r) var(--r) no-repeat,
+    radial-gradient(circle at 100% 0, transparent calc(var(--r) - 0.5px), #000 var(--r)) calc(var(--x) + var(--w)) calc(var(--y) + var(--h) - var(--r)) / var(--r) var(--r) no-repeat,
+    var(--ink);
+  -webkit-mask-composite: xor;
+  mask:
+    var(--ink) var(--x) calc(var(--y) + var(--r)) / var(--w) calc(var(--h) - var(--r)) no-repeat,
+    var(--ink) calc(var(--x) + var(--r)) var(--y) / calc(var(--w) - 2 * var(--r)) var(--r) no-repeat,
+    radial-gradient(circle at 100% 100%, #000 calc(var(--r) - 0.5px), transparent var(--r)) var(--x) var(--y) / var(--r) var(--r) no-repeat,
+    radial-gradient(circle at 0 100%, #000 calc(var(--r) - 0.5px), transparent var(--r)) calc(var(--x) + var(--w) - var(--r)) var(--y) / var(--r) var(--r) no-repeat,
+    radial-gradient(circle at 0 0, transparent calc(var(--r) - 0.5px), #000 var(--r)) calc(var(--x) - var(--r)) calc(var(--y) + var(--h) - var(--r)) / var(--r) var(--r) no-repeat,
+    radial-gradient(circle at 100% 0, transparent calc(var(--r) - 0.5px), #000 var(--r)) calc(var(--x) + var(--w)) calc(var(--y) + var(--h) - var(--r)) / var(--r) var(--r) no-repeat,
+    var(--ink);
+  mask-composite: exclude;
+}
+.mg-workbench .mg-tabbar .mg-tabs {
+  position: relative;
 }
 
 /* On the page the tabs are the top of the window: the bar of menus goes, and what is left of it (Ask, Open in another window, the gear,
@@ -2197,7 +2264,7 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
   pointer-events: none;
   /* The room at the window's two edges, beside the row, is tinted as the row is. */
   background: linear-gradient(to right, var(--mf-row-tint) 8px, transparent 8px calc(100% - 8px), var(--mf-row-tint) calc(100% - 8px));
-  height: calc(38px * var(--mg-tall));
+  height: calc(40px * var(--mg-tall));
   padding: 0 8px;
   border: 0;
 }
@@ -2228,7 +2295,7 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
 }
 /* Over Ask the row goes on, tinted the same, behind the bar's buttons. */
 [data-page] .mg-workbench .mg-group[data-group='ask'] {
-  background: linear-gradient(var(--mf-row-tint), var(--mf-row-tint)) top / 100% calc(38px * var(--mg-tall)) no-repeat, var(--mg-raised);
+  background: linear-gradient(var(--mf-row-tint), var(--mf-row-tint)) top / 100% calc(40px * var(--mg-tall)) no-repeat, var(--mg-raised);
 }
 /* Ask's head is under the row the tabs and the gear are in. */
 [data-page] .pg-ask-head {
@@ -2303,4 +2370,19 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
 /* Room under the page's end, so that any section, the last too, can be brought to the top of it, as on one long page. */
 .pg-main > .nb > .nb-page {
   padding-bottom: 70vh;
+}
+
+/* Where one stands, as the index's marks say it: done in the look's green, here in its yellow, not started a faint hollow dot. */
+.mf-projects .mg-outline-line.is-done .mg-outline-mark {
+  color: var(--mg-good, var(--mg-tint-green));
+}
+.mf-projects .mg-outline-line.is-now .mg-outline-mark,
+.mf-projects .mg-outline-line[aria-current='true'].is-now .mg-outline-mark {
+  color: var(--mg-tint-yellow);
+}
+.mf-projects .mg-outline-line.is-later .mg-outline-mark {
+  color: var(--mg-faint);
+}
+.mf-projects .mg-outline-line.is-later {
+  opacity: 1;
 }

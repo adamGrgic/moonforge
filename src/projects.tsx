@@ -12,8 +12,8 @@ import type { Part, Places } from './places.ts';
 import { treeIn } from './places.ts';
 import { dropIn, lineOf, ofLine, projectLine, projectOf } from './dropping.ts';
 import { projectNodes } from './projectlines.ts';
-import type { Level, Section } from './page.ts';
-import { atLevel, sectionLine, sectionOf, withSections } from './page.ts';
+import type { Level, Progress, Section } from './page.ts';
+import { atLevel, indexed, sectionLine, sectionOf, withSections } from './page.ts';
 
 export { lineOf, ofLine, projectLine, projectOf } from './dropping.ts';
 
@@ -70,6 +70,8 @@ export interface ProjectsProps {
     down: (project: string) => void;
     /** The section being read, by its number among the lesson's; told as it changes. */
     reading: () => number | null;
+    /** The lessons done and the one open, for each line's mark. */
+    progress: () => Progress;
     listen: (heard: () => void) => () => void;
   };
 }
@@ -129,7 +131,7 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
         const all = projectNodes(places, (part) => (part.id === places.part.id ? bench.tree : treeIn(kept, part)));
         const of = sections?.of();
         if (!sections || !of) return all;
-        return atLevel(withSections(all, of.lesson, of.all, (file) => lineOf(places.part.id, file)), sections.level(), projectLine(places.project.id));
+        return atLevel(indexed(withSections(all, of.lesson, of.all, (file) => lineOf(places.part.id, file)), sections.progress()), sections.level(), projectLine(places.project.id));
       },
       listen: (heard) => {
         const all = [places.listen(heard), bench.listen(heard), ...(sections ? [sections.listen(heard)] : [])];

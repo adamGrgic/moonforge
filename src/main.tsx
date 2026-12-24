@@ -41,7 +41,7 @@ import { putIn } from './engine/recipe.ts';
 import { Played, PLAYED_ITEMS, PLAYED_KEYS, playedCommands, playingNow } from './played.tsx';
 import { homed } from './homes.ts';
 import { classic, info, places as homes } from './info.ts';
-import { besideFor, blanksIn, closable, fillBlank, isBlank, isPage, LEVEL, levelOf, nextBlank, openOnPage, PAGE, PAGE_PANELS, pageDock, pagesOf, readingAt, sectionsOf } from './page.ts';
+import { besideFor, blanksIn, closable, DONE, doneIn, fillBlank, isBlank, isPage, LEVEL, levelOf, nextBlank, openOnPage, PAGE, PAGE_PANELS, pageDock, pagesOf, readingAt, sectionsOf } from './page.ts';
 import { Context, PageFocus } from './pageview.tsx';
 import { piecesOf } from './notebook.ts';
 import { HOW, lessonOf } from './lessons.ts';
@@ -373,8 +373,17 @@ const app: Template = {
         tellIndex();
       },
       reading: () => reading,
+      progress: () => ({ done: doneIn(kept.read(DONE)), now: sectionsNow().lesson, reading }),
       listen: (heard: () => void) => (told.add(heard), () => void told.delete(heard)),
     };
+    // A lesson is done once its answer is right, and stays so: its line in the index is marked with it.
+    bench.listen(() => {
+      const lesson = bench.answer?.right ? sectionsNow().lesson : null;
+      const done = doneIn(kept.read(DONE));
+      if (!lesson || done.has(lesson)) return;
+      kept.write(DONE, JSON.stringify([...done, lesson]));
+      tellIndex();
+    });
     const toSection = (at: number) => {
       const section = sectionsNow().all[at];
       if (!section) return;
@@ -1109,6 +1118,30 @@ const app: Template = {
       });
     }
 
+    // Where each row's chosen tab is, for the band's cut (app.css): told while the gliding mark moves, and as rows change or scroll.
+    let gliding = 0;
+    const placeCuts = () => {
+      for (const row of document.querySelectorAll<HTMLElement>('.mg-workbench .mg-tabbar .mg-tabs')) {
+        const mark = row.querySelector<HTMLElement>(':scope > .mg-tab-mark');
+        const at = mark?.getBoundingClientRect();
+        const box = row.getBoundingClientRect();
+        if (!at || !at.width) continue;
+        row.style.setProperty('--mf-mark-x', `${at.left - box.left}px`);
+        row.style.setProperty('--mf-mark-y', `${at.top - box.top}px`);
+        row.style.setProperty('--mf-mark-w', `${at.width}px`);
+        row.style.setProperty('--mf-mark-h', `${at.height}px`);
+      }
+    };
+    const followCuts = () => {
+      const until = performance.now() + 400;
+      cancelAnimationFrame(gliding);
+      const frame = () => (placeCuts(), performance.now() < until && (gliding = requestAnimationFrame(frame)));
+      gliding = requestAnimationFrame(frame);
+    };
+    app.listen(followCuts);
+    addEventListener('resize', followCuts);
+    document.addEventListener('scroll', (event) => (event.target as Element).matches?.('.mg-tabs') && placeCuts(), true);
+    followCuts();
     // On the page its tabs are the top of the window: the row's empty part moves the desktop window, as its bar did.
     const dragged = () => {
       const pages = paged() ? pagesOf(app.dock) : null;

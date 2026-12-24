@@ -1,10 +1,11 @@
 import { test } from 'node:test';
+import type { OutlineNode } from '../../moonglass/src/core/outline.ts';
 import assert from 'node:assert/strict';
 import { groupOf, groups, views } from '../../moonglass/src/core/dock.ts';
 import { info } from './info.ts';
 import { piecesOf } from './notebook.ts';
 import { close, dock as docked, group } from '../../moonglass/src/core/dock.ts';
-import { atLevel, levelOf, readingAt, besideFor, besideOf, laidOf, blanksIn, closable, fillBlank, focusOf, isBlank, isPage, nextBlank, openOnPage, pageDock, sectionOf, sectionLine, sectionsOf, shownOf, withSections } from './page.ts';
+import { atLevel, doneIn, indexed, levelOf, readingAt, besideFor, besideOf, laidOf, blanksIn, closable, fillBlank, focusOf, isBlank, isPage, nextBlank, openOnPage, pageDock, sectionOf, sectionLine, sectionsOf, shownOf, withSections } from './page.ts';
 
 const LESSON = `A processor has no "repeat". It runs one line, then the next.
 
@@ -143,4 +144,35 @@ test('the section being read is the last whose top has passed the reading line, 
   assert.equal(readingAt([200, 400], 100), 0);
   assert.equal(readingAt([null, 300], 400), 1, 'a section not drawn is passed over');
   assert.equal(readingAt([], 100), null);
+});
+
+test('the index holds lessons and their plan alone, no file, each marked done, here or not started', () => {
+  const nodes = [
+    { id: 'p1', name: 'Assembly', kind: 'project', children: [
+      { id: 'a', name: '1 · Add up', kind: 'part', children: [{ id: 'a/l', name: 'Lesson', kind: 'lesson' }, { id: 'a/f', name: 'loop.s', kind: 'assembly' }, { id: 'a/c', name: 'Conversation', kind: 'conversation' }] },
+      { id: 'b', name: '2 · A list', kind: 'part', children: [{ id: sectionLine(0), name: 'Introduction', kind: 'section' }, { id: sectionLine(1), name: 'Try it', kind: 'section' }, { id: sectionLine(2), name: 'list.s', kind: 'assembly' }, { id: 'b/c', name: 'Conversation', kind: 'conversation' }] },
+      { id: 'c', name: '3 · Numbers', kind: 'part', children: [{ id: 'c/l', name: 'Lesson', kind: 'lesson' }] },
+    ] },
+  ];
+  const seen = (all: OutlineNode[]): string[] => all.flatMap((one) => [`${one.name} ${one.mark ?? '-'} ${one.state ?? '-'} ${one.note ?? '-'}`, ...seen(one.children ?? []).map((each) => `  ${each}`)]);
+  assert.equal(seen(indexed(nodes, { done: new Set(), now: 'b/l', reading: 2 }))[4], '    Try it ● now You are here', 'the file read is the plan’s step before it');
+  assert.deepEqual(seen(indexed(nodes, { done: new Set(['a/l']), now: 'b/l', reading: 1 })), [
+    'Assembly - - -',
+    '  1 · Add up ● done Done',
+    '  2 · A list ● now You are here',
+    '    Introduction ● done Read',
+    '    Try it ● now You are here',
+    '  3 · Numbers ○ later Not started',
+  ]);
+});
+
+test('a part of lesson folders is done when every lesson in it is, and here when it holds the one open', () => {
+  const part = (id: string, ...lessons: string[]) => ({ id, name: id, kind: 'part', children: lessons.map((one) => ({ id: one, name: one, kind: 'folder', children: [{ id: `${one}/l`, name: 'Lesson', kind: 'lesson' }, { id: `${one}/f`, name: 'steps.py', kind: 'program' }] })) });
+  const all = indexed([part('P', 'x', 'y'), part('Q', 'z')], { done: new Set(['x/l', 'y/l']), now: 'z/l', reading: null });
+  assert.deepEqual(all.map((one) => [one.name, one.state, one.children?.map((each) => [each.name, each.state, each.children])]), [['P', 'done', [['x', 'done', undefined], ['y', 'done', undefined]]], ['Q', 'now', [['z', 'now', undefined]]]]);
+});
+
+test('lessons kept as done are read as they were written, and nothing else', () => {
+  assert.deepEqual([...doneIn('["a/l","b/l",3]')], ['a/l', 'b/l']);
+  assert.deepEqual([...doneIn('nope')], []);
 });

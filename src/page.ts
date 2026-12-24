@@ -165,3 +165,74 @@ export function readingAt(tops: readonly (number | null)[], line: number): numbe
   });
   return at;
 }
+
+/** The lessons kept as done, each by its line in the tree (its part's and its own id). */
+export const DONE = 'moonforge.done';
+export const doneIn = (kept: string | null): Set<string> => {
+  try {
+    const all = JSON.parse(kept ?? '[]') as unknown;
+    return new Set(Array.isArray(all) ? all.filter((one): one is string => typeof one === 'string') : []);
+  } catch {
+    return new Set();
+  }
+};
+
+/** Where one stands in a project, for its index: the lessons done, the lesson open (its line), and the section being read in it. */
+export interface Progress {
+  done: ReadonlySet<string>;
+  now: string | null;
+  reading: number | null;
+}
+const KEPT = new Set(['project', 'part', 'folder', 'lesson', 'notebook']);
+type Stand = 'done' | 'now' | 'later';
+const MARKS: Readonly<Record<Stand, [string, string]>> = { done: ['●', 'Done'], now: ['●', 'You are here'], later: ['○', 'Not started'] };
+const marked = (node: OutlineNode, stand: Stand, read = false): OutlineNode => ({ ...node, state: stand, mark: MARKS[stand][0], note: read && stand === 'done' ? 'Read' : MARKS[stand][1] });
+
+/**
+ * The index of lessons and their plan alone: no file or conversation, a lesson that is all its folder or part holds taken into that line,
+ * and each line marked as done, here or not started. A section is done once it is read past; a folder or part is done when every lesson
+ * in it is, and here when it holds the lesson open. The open lesson is the line its sections stand under.
+ */
+export function indexed(nodes: readonly OutlineNode[], { done, now, reading }: Progress): OutlineNode[] {
+  const walk = (list: readonly OutlineNode[]): { lines: OutlineNode[]; lessons: Stand[] } => {
+    const lines: OutlineNode[] = [];
+    const lessons: Stand[] = [];
+    // A section that is a piece of code is a file, and the index shows no files: the section read is then the last shown before it.
+    const shown = list.filter((one) => sectionOf(one.id) !== null && one.kind === 'section').map((one) => sectionOf(one.id)!);
+    const here = reading === null ? null : (shown.filter((one) => one <= reading).at(-1) ?? null);
+    for (const one of list) {
+      const section = sectionOf(one.id);
+      if (section !== null) {
+        if (one.kind === 'section') lines.push(marked(one, here === null ? 'later' : section < here ? 'done' : section === here ? 'now' : 'later', true));
+        continue;
+      }
+      if (!KEPT.has(one.kind ?? '')) continue;
+      if (one.kind === 'lesson' || one.kind === 'notebook') {
+        const stand: Stand = done.has(one.id) ? 'done' : one.id === now ? 'now' : 'later';
+        lessons.push(stand);
+        lines.push(marked({ ...one, children: undefined }, stand));
+        continue;
+      }
+      const under = walk(one.children ?? []);
+      // A folder or part that is one lesson is that lesson: its own lesson's line goes, and it takes its place.
+      const own = under.lines.filter((each) => each.kind === 'lesson' || each.kind === 'notebook');
+      const opened = under.lines.some((each) => sectionOf(each.id) !== null);
+      const single = (own.length === 1 && under.lines.length === 1) || (opened && own.length === 0 && !under.lines.some((each) => each.kind === 'folder' || each.kind === 'part'));
+      const children = single && own.length === 1 ? [] : under.lines;
+      const stand: Stand = single
+        ? opened
+          ? done.has(now ?? '') ? 'done' : 'now'
+          : (under.lessons[0] ?? 'later')
+        : under.lessons.length && under.lessons.every((each) => each === 'done')
+          ? 'done'
+          : under.lessons.includes('now') || opened
+            ? 'now'
+            : 'later';
+      lessons.push(...(single ? [stand] : under.lessons.length ? under.lessons : []));
+      const line = { ...one, children: children.length ? children : undefined };
+      lines.push(one.kind === 'project' ? line : marked(line, stand));
+    }
+    return { lines, lessons };
+  };
+  return walk(nodes).lines;
+}
