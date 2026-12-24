@@ -101,8 +101,8 @@ Read these first: they are where this design leaves the card's table, or where t
 7. **Python is not what makes the download large.** The Mythwright it carries is 223 MB, *measured* on Linux on 2026-12-22
    ([0023](decisions/0023-it-carries-a-mythwright-of-its-own.md)). Python is some 6 to 13 MB.
 8. **There are nine courses in JavaScript, not ten**: `courses/21-talk` to `courses/29-inject`, 112 lessons.
-9. **The README is ahead of the code.** It says the page alone runs the 112 JavaScript lessons. `src/main.tsx` gives the page `wgsl` alone,
-   and the page alone has no courses at all, since it reads them from `courses/index.json`. It is not mended here.
+9. **The README was ahead of the code**, until 2026-12-23. It said the page alone runs the 112 JavaScript lessons. `src/main.tsx` gives the
+   page `wgsl` alone, and the page alone has no courses at all, since it reads them from `courses/index.json`. The README says so now.
 
 ## Where a program runs
 

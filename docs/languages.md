@@ -3,8 +3,9 @@
 **This is a design. Nothing of it is built.** It is proposed in [decision 0031](decisions/0031-a-lesson-may-carry-its-program-in-several-languages.md),
 and the council has read it: [What the council asked of it](#what-the-council-asked-of-it-before-it-is-built) says what that changed,
 and holds where a later section says otherwise. Every number here was counted on 2026-12-23 at commit `b31072f`, and
-[How it was counted](#how-it-was-counted) says how; the lessons by language are the same on `prototype` since. A number that is an
-estimate says so.
+[How it was counted](#how-it-was-counted) says how. The courses added to `prototype` since are in Python: the 112 lessons in
+JavaScript are as they were, and `node scripts/courses.mjs check courses/*` gives the totals of today. A number that is an estimate
+says so.
 
 The owner asked for it on 2026-12-23, looking at the Tokenizers lesson's `join.js`: a learner should read a lesson's program in the
 language they know.
@@ -142,10 +143,10 @@ Assembly's three labs and the first two parts of GPUs are the app's own, in `src
 | CUDA where `nvcc` is missing, and LLVM's language | Their stand-ins, as C++ and as Python | `courses/stands/cu.json` and `ll.json`, read by `stoodIn` in `src/program.ts` |
 | Anything else in the page alone | Not run: "Programs are run by the app, and this is its page alone." | `src/programs.ts` |
 
-**The README says more than the code does.** Its table *What runs with what* says the page alone runs "the 112 lessons written in
-JavaScript". The code runs only WGSL in the page (`src/main.tsx:789`); a JavaScript lesson goes to the engine, and in the page alone
-says the sentence above. This design makes the README true ([Running in the page](#4-running-in-the-page)). This card changes
-nothing else, so the README is left as it is, and [What it leaves to other cards](#what-it-leaves-to-other-cards) names it.
+**The README said more than the code did**, until 2026-12-23. Its table *What runs with what* said the page alone runs "the 112 lessons
+written in JavaScript"; it now says they run in the Mythwright Moonforge carries. The code runs only WGSL in the page
+(`src/main.tsx:789`); a JavaScript lesson goes to the engine, and in the page alone says the sentence above. This design would run
+them in the page ([Running in the page](#4-running-in-the-page)).
 
 ### How a lesson is held today
 
@@ -545,7 +546,7 @@ The JavaScript lessons need nothing of Node: none of the nine courses uses `requ
 It adds no outside package: a browser runs JavaScript. A test of the page holds it: a program that asks the network or the app's server
 for anything is refused.
 
-So the README's sentence becomes true: the page alone runs the 112 JavaScript lessons, and every JavaScript version of a Python lesson.
+So the page alone runs the 112 JavaScript lessons, and every JavaScript version of a Python lesson.
 
 **Which runs it is said.** As the output says today which of a language and its stand-in ran it (`stood` in `src/program.ts`), it says
 "in the page" or "in the app" beside the time it took.
@@ -684,8 +685,8 @@ Each is a sentence that says what is true. They are named here so that whoever b
 - In moonforge-48: weighing LLVM's pack with Clang's front end for RISC-V. And agreeing with this design before either is built:
   moonforge-48 plans to convert the JavaScript courses to Python (its card says ten; `courses/` has nine), where this keeps JavaScript
   as their original and gives them Python versions.
-- The README's table *What runs with what*, which says the page alone runs the JavaScript lessons: until JavaScript runs in the page, it
-  should say they run in the app.
+- The README's table *What runs with what*, which said the page alone runs the JavaScript lessons: since 2026-12-23 it says they run in
+  the app.
 
 ## How it was counted
 
