@@ -3,6 +3,7 @@ project: info1 | 1 · Surprise
 joins: prob | Probability and statistics
 
 # How surprising is it?
+## Questions saved
 I think of a number from 1 to 8, and you may ask questions that have yes or no for an answer. Halve what is left each time, and you need 3.
 
 Now I tell you the number outright. That saved you 3 questions: it was 3 **bits** of information.
@@ -55,7 +56,52 @@ def surprise(p):
     return math.log2(1 / p)
 ```
 
+## Questions come whole
+For one of 8 things, the surprise is 3 bits, and 3 questions find it. For one of 10, the surprise is 3.32 bits. But nobody can ask a third of a question.
+
+Halve what is left each time. Where it does not halve evenly, one side holds one more. So how many questions does it take, at most?
+
+> **Then.** Change `questions(n)` so that it says how many questions are needed, at most, to find one of `n` things.
+
+```python start questions.py on
+def questions(n):
+    """How many yes-or-no questions find one of n things, at most, each halving what is left."""
+    return surprise(1 / n)
+
+
+for n in (1, 2, 3, 8, 10, 1000):
+    print(f'one of {n:4}: {surprise(1 / n):6.3f} bits, and {questions(n)} questions')
+```
+```python tests
+check('one of 8', lambda: questions(8), 3)
+check('one of 10', lambda: questions(10), 4)
+check('one of 3', lambda: questions(3), 2)
+check('one of 2', lambda: questions(2), 1)
+check('one thing alone needs no question', lambda: questions(1), 0)
+check('one of a thousand', lambda: questions(1000), 10)
+check('one of 1024', lambda: questions(1024), 10)
+```
+```done
+4 for 10, never 3.32. The bits are a floor that whole questions round up to. Over many games at once a clever code can come near the floor, as two lessons on will show.
+```
+```python answer
+import math
+
+
+def surprise(p):
+    return math.log2(1 / p)
+
+
+def questions(n):
+    asked = 0
+    while n > 1:
+        n = (n + 1) // 2
+        asked += 1
+    return asked
+```
+
 # Entropy: the surprise to expect
+## An average of surprises
 A source keeps sending things: flips of a coin, letters, words. Before the next one comes, how surprised should you **expect** to be?
 
 Take the surprise of each thing it can send, times its chance, and add up. It is an expected value, as in Probability and statistics, and it is called the **entropy** of the distribution.
@@ -112,7 +158,59 @@ def entropy(chances):
     return sum(p * surprise(p) for p in chances if p > 0)
 ```
 
+## Two dice, and their sum
+Two dice that do not depend on each other: their surprises add, so their entropies add too. The pair, 36 ways alike, has twice the entropy of one die.
+
+Now keep only the sum. A seven can come six ways, and the sum no longer says which. Does the sum carry more bits than the pair, as many, or fewer?
+
+> **Then.** Decide `PAIR` and `SUM` before you run it. Then work out `LOST`: how many bits the sum throws away.
+
+```python start dice.py on
+pair = [1 / 36] * 36
+# The sum: 2, 3, and on to 12.
+total = [ways / 36 for ways in (1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1)]
+
+# Decided before the run:
+PAIR = None     # the entropy of the pair, in bits, from that of one die
+SUM = None      # 'more', 'as many' or 'fewer': the bits of the sum, against the pair's
+
+# Worked out by the program: the bits of the pair less the bits of the sum.
+LOST = None
+
+print('one die: ', round(entropy([1 / 6] * 6), 3), 'bits')
+print('the pair:', round(entropy(pair), 3), 'bits')
+print('the sum: ', round(entropy(total), 3), 'bits')
+```
+```python tests
+check('the pair', lambda: abs(PAIR - 2 * math.log2(6)) < 0.01, True)
+check('the sum, against the pair', lambda: SUM, 'fewer')
+check('the bits it throws away', lambda: round(LOST, 4), 1.8955)
+```
+```done
+5.17 bits for the pair, and 3.27 for the sum: adding threw away 1.90 bits of which way the dice fell. Working something out from data can keep its information or lose it. It can never add to it.
+```
+```python answer
+import math
+
+
+def surprise(p):
+    return math.log2(1 / p)
+
+
+def entropy(chances):
+    return sum(p * surprise(p) for p in chances if p > 0)
+
+
+pair = [1 / 36] * 36
+total = [ways / 36 for ways in (1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1)]
+
+PAIR = 2 * math.log2(6)
+SUM = 'fewer'
+LOST = entropy(pair) - entropy(total)
+```
+
 # Short words for common things
+## A short code for what is common
 Send letters down a wire as bits. There are four letters, so 2 bits each will do. But `a` comes half the time, and `c` and `d` hardly ever. Give the common letter a **short** code and the rare ones long codes, and the average falls.
 
 The best length for a letter is its surprise: a chance of 1 in 2, one bit; 1 in 8, three bits. Then the average length is the entropy.
@@ -205,7 +303,111 @@ def read(bits, code):
     return text if now == '' else None
 ```
 
+## Too short to be true
+This code takes 1.25 bits a letter, below the entropy of 1.75. If that were possible, the lesson before would be wrong.
+
+It is not. Some code here must be the start of another, and the reader then takes a letter too soon.
+
+> **Then.** Find a text of these four letters that the short code reads back as some other text, and put it in `BROKEN`.
+
+```python start short.py on
+short = {'a': '0', 'b': '1', 'c': '01', 'd': '10'}
+print('this code:', average(chances, short), 'bits a letter')
+
+# A text that the short code reads back as some other text.
+BROKEN = 'abba'
+sent = written(BROKEN, short)
+print(BROKEN, 'is sent as', sent, 'and read back as', read(sent, short))
+```
+```python tests
+check('a text of the four letters', lambda: len(BROKEN) > 0 and set(BROKEN) <= set('abcd'), True)
+check('it comes back as another text', lambda: read(written(BROKEN, short), short) != BROKEN, True)
+```
+```done
+`c` is sent as 01, and the reader takes the 0 for `a` before it sees the 1. Below the entropy, some codes must be the start of others, and the bits cannot be read back.
+```
+```python answer
+import math
+
+chances = {'a': 1 / 2, 'b': 1 / 4, 'c': 1 / 8, 'd': 1 / 8}
+
+
+def average(chances, code):
+    return sum(chance * len(code[letter]) for letter, chance in chances.items())
+
+
+def written(text, code):
+    return ''.join(code[letter] for letter in text)
+
+
+def read(bits, code):
+    letters = {its: letter for letter, its in code.items()}
+    text, now = '', ''
+    for bit in bits:
+        now += bit
+        if now in letters:
+            text, now = text + letters[now], ''
+    return text if now == '' else None
+
+
+short = {'a': '0', 'b': '1', 'c': '01', 'd': '10'}
+BROKEN = 'c'
+```
+
+## Which lengths can be had
+Where no code is the start of another, not every letter can have a short one. A code of length 1 takes up half of all the strings of bits, since every string that begins with it is lost. One of length 2 takes a quarter, one of length 3 an eighth. Together they can take no more than all.
+
+So lengths can be had only where `2 ** -length`, added up over the letters, comes to 1 or less.
+
+> **Further.** Write `fits(lengths)`, and `code_for(lengths)`: a code with these lengths, where they fit. Give the shortest the first codes.
+
+```python start lengths.py on
+def fits(lengths):
+    """Whether a code of these lengths, {letter: length}, can have no code the start of another."""
+    return True
+
+
+def code_for(lengths):
+    """Such a code, {letter: its bits}. bin(5) is '0b101', and format(5, '04b') is '0101'."""
+    return {letter: '0' * n for letter, n in lengths.items()}
+
+
+for tried in ({'a': 1, 'b': 2, 'c': 3, 'd': 3}, {'a': 1, 'b': 1, 'c': 2}):
+    print(tried, 'fits' if fits(tried) else 'does not fit', code_for(tried) if fits(tried) else '')
+```
+```python tests
+def _free(code):
+    all_of = list(code.values())
+    return len(set(all_of)) == len(all_of) and not any(a != b and b.startswith(a) for a in all_of for b in all_of)
+
+
+check('1, 2, 3 and 3 fit', lambda: fits({'a': 1, 'b': 2, 'c': 3, 'd': 3}), True)
+check('1, 1 and 2 do not', lambda: fits({'a': 1, 'b': 1, 'c': 2}), False)
+check('1, 2, 2 and 3 do not', lambda: fits({'a': 1, 'b': 2, 'c': 2, 'd': 3}), False)
+check('three of 3 fit, with room to spare', lambda: fits({'a': 3, 'b': 3, 'c': 3}), True)
+_tried = [{'a': 1, 'b': 2, 'c': 3, 'd': 3}, {'a': 2, 'b': 2, 'c': 2, 'd': 2}, {'e': 3, 'f': 1, 'g': 3, 'h': 2}, {'x': 1, 'y': 4}]
+check('each code as long as asked', lambda: [{k: len(v) for k, v in code_for(one).items()} for one in _tried], _tried)
+check('no code the start of another', lambda: [_free(code_for(one)) for one in _tried], [True, True, True, True])
+```
+```done
+Lengths that fit can always be had, by handing out codes in order of length, each the next free string. So making a code comes down to choosing its lengths, which the next lesson does.
+```
+```python answer
+def fits(lengths):
+    return sum(2 ** -n for n in lengths.values()) <= 1
+
+
+def code_for(lengths):
+    code, at, was = {}, 0, 0
+    for letter, n in sorted(lengths.items(), key=lambda one: one[1]):
+        at <<= n - was
+        code[letter] = format(at, f'0{n}b')
+        at, was = at + 1, n
+    return code
+```
+
 # On your own: the bits in a word
+## Nothing to begin from
 This part ends without a program to begin from.
 
 A text is a source too. Count its letters, and the counts give each letter a chance. From there on, everything in this part holds for it.
@@ -240,7 +442,7 @@ check('the best code for mississippi takes 21 bits', lambda: length('mississippi
 check('and still wastes nearly one', lambda: round(wasted('mississippi', {'s': '0', 'i': '10', 'p': '110', 'm': '111'}), 2), 0.95)
 ```
 ```done
-1.82 bits: four letters, and two of them common. It is a floor, and not always reached: no code that writes each letter by itself can take less, and the best here takes 21 bits against the 20.05 the entropy asks for. A model that looks at the letters before can take less, and that is what a language model does. The next parts of this course are not written yet.
+1.82 bits: four letters, and two of them common. It is a floor, and not always reached: no code that writes each letter by itself can take less, and the best here takes 21 bits against the 20.05 the entropy asks for. A model that looks at the letters before can take less, and that is what a language model does.
 ```
 ```python answer
 import math
@@ -259,4 +461,74 @@ def length(text, code):
 
 def wasted(text, code):
     return length(text, code) - entropy_of(text) * len(text)
+```
+
+## Make the best code
+The codes so far were given. The best one for a text is made this way, found by a student, David Huffman, in 1952.
+
+Take the two rarest letters, and join them into one, as common as both together. Join the two rarest again, and on, until one is left. Each join puts one more bit in front of the codes of all it holds: 0 on one side, 1 on the other.
+
+> **Then.** Write `best_code(text)`: a code made so for the letters of `text`. A text of one letter still needs a code of one bit.
+
+```python start huffman.py on
+def best_code(text):
+    """The best code for the letters of text, made by joining the two rarest again and again."""
+    return {letter: '0' for letter in set(text)}
+
+
+for text in ('abacabad', 'mississippi', 'the cat sat on the mat'):
+    code = best_code(text)
+    floor = entropy_of(text) * len(text)
+    print(f'{text:24} {length(text, code):3} bits, and the entropy asks {floor:.2f}')
+```
+```python tests
+def _free(code):
+    all_of = list(code.values())
+    return len(set(all_of)) == len(all_of) and not any(a != b and b.startswith(a) for a in all_of for b in all_of)
+
+
+check('mississippi, in 21 bits', lambda: length('mississippi', best_code('mississippi')), 21)
+check('abacabad, in 14', lambda: length('abacabad', best_code('abacabad')), 14)
+check('the cat sat on the mat, in 67', lambda: length('the cat sat on the mat', best_code('the cat sat on the mat')), 67)
+check('eight letters once each, 3 bits each', lambda: length('abcdefgh', best_code('abcdefgh')), 24)
+check('one letter alone', lambda: best_code('aaaa'), {'a': '0'})
+check('no code the start of another', lambda: [_free(best_code(one)) for one in ('mississippi', 'the cat sat on the mat')], [True, True])
+check('a code for every letter', lambda: sorted(best_code('the cat sat on the mat')), sorted(set('the cat sat on the mat')))
+```
+```done
+67 bits against the 66.13 the entropy asks: never under it, and always within a bit a letter of it. Codes made this way are inside the files that pictures and archives are kept in. The next parts of this course are not written yet.
+```
+```python answer
+import math
+
+
+def entropy_of(text):
+    counted = {}
+    for letter in text:
+        counted[letter] = counted.get(letter, 0) + 1
+    return sum(count / len(text) * math.log2(len(text) / count) for count in counted.values())
+
+
+def length(text, code):
+    return sum(len(code[letter]) for letter in text)
+
+
+def wasted(text, code):
+    return length(text, code) - entropy_of(text) * len(text)
+
+
+def best_code(text):
+    counted = {}
+    for letter in text:
+        counted[letter] = counted.get(letter, 0) + 1
+    if len(counted) == 1:
+        return {letter: '0' for letter in counted}
+    groups = [(count, {letter: ''}) for letter, count in counted.items()]
+    while len(groups) > 1:
+        groups.sort(key=lambda one: one[0])
+        (one, first), (other, second) = groups[0], groups[1]
+        joined = {letter: '0' + bits for letter, bits in first.items()}
+        joined.update({letter: '1' + bits for letter, bits in second.items()})
+        groups = [(one + other, joined)] + groups[2:]
+    return groups[0][1]
 ```
