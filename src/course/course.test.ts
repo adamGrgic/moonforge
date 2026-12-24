@@ -5,6 +5,7 @@ import type { Dots, ShaderLab } from '../labs.ts';
 import { piecesOf } from '../notebook.ts';
 import { SETS } from '../tree.ts';
 import { GPU_1, GPU_2 } from './gpu.ts';
+import { diagramProblem, simProblems, visualsIn, withoutVisuals } from '../visuals.ts';
 import { LABS } from '../labs.ts';
 import { readdirSync } from 'node:fs';
 import { partsIn } from '../../scripts/courses.mjs';
@@ -32,7 +33,8 @@ test('each text cell is short, the first ends with one thing to try and every ot
     const cells = cellsOf(one);
     assert.equal(cells.length, 1 + (one.steps?.length ?? 0), `${one.id}: a text cell above each file`);
     cells.forEach((cell, k) => {
-      const words = cell.replace(/[`*>#]/g, ' ').split(/\s+/).filter(Boolean).length;
+      // What a cell shows, a diagram, a table or a simulation, is not among the words it is read by.
+      const words = withoutVisuals(cell).replace(/[`*>#|]/g, ' ').split(/\s+/).filter(Boolean).length;
       assert.ok(words <= 150, `${one.id}, cell ${k + 1}: ${words} words`);
       assert.match(cell, k ? /\n\n> \*\*(Then|Further|Try it)\.\*\* [^\n]+$/ : /\n\n> \*\*Try it\.\*\* [^\n]+$/, `${one.id}, cell ${k + 1}`);
       if (k) assert.match(cell, /^## \S/, `${one.id}, cell ${k + 1} has a heading the index can name it by`);
@@ -40,6 +42,26 @@ test('each text cell is short, the first ends with one thing to try and every ot
     assert.ok(one.title.startsWith(`${at + 1} · `), one.title);
     assert.doesNotMatch(one.lesson + [one, ...(one.steps ?? [])].map((each) => each.start).join(''), /—|\t/, one.id);
   });
+});
+
+test('every lesson shows something its picture does not: each diagram is read, each table has its numbers, and each simulation plays', () => {
+  for (const one of [...GPU_1, ...GPU_2]) {
+    const shown = visualsIn(one.lesson);
+    const tables = one.lesson.match(/^\|[-:| ]+\|$/gm) ?? [];
+    assert.ok(shown.length + tables.length > 0, `${one.id} shows nothing besides its words and its picture`);
+    for (const { kind, text } of shown) {
+      if (kind === 'diagram') assert.equal(diagramProblem(text), null, `${one.id}: its diagram`);
+      else assert.deepEqual(simProblems(text), [], `${one.id}: its simulation`);
+    }
+    // A table is read as a chart where a column holds numbers: every row as long as its head, and a number in each of its cells.
+    for (const table of one.lesson.split(/\n(?!\|)/).filter((block) => /^\|.*\|$/m.test(block) && block.trim().startsWith('|'))) {
+      const rows = table.trim().split('\n').map((row) => row.split('|').slice(1, -1).map((cell) => cell.trim()));
+      for (const row of rows.slice(2)) {
+        assert.equal(row.length, rows[0]!.length, `${one.id}: a row of its table`);
+        for (const cell of row) assert.ok(Number.isFinite(Number(cell)), `${one.id}: ${cell} in its table is a number`);
+      }
+    }
+  }
 });
 
 test('a lesson of several steps is a notebook: its words, its file, then the words and the file of each step, under ids of its own', () => {

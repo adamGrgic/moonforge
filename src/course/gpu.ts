@@ -107,6 +107,415 @@ const ACROSS = (x: number, y: number): number => Math.cos(x * 7) * Math.sin(y * 
 const FLOOR: Rgb = ((sun: number) => [0.9 * sun, 0.6 * sun, 0.4 * sun] as const)(1.5 / Math.hypot(1, 1.5, -1));
 const UPWARD = (x: number, y: number): number => Math.sin(x * 7) * Math.cos(y * 7);
 
+/** A block a text cell shows, as a textbook would (src/visuals.ts): a diagram or a simulation, fenced in the lesson's words. */
+const shown = (kind: 'diagram' | 'sim', body: string): string => ['```' + kind, body.trim(), '```'].join('\n');
+
+/** What 2 · Each one knows its place shows: one program, a different p for each dot, a different answer. */
+const SAME_PROGRAM = shown('diagram', `
+across
+title: The same lines for every dot: only p is its own, and so is the answer
+prog[The same colour of p]:::0 --> a(p.x = -1 gives 0, black):::1
+prog --> b(p.x = 0 gives 0.5, grey):::1
+prog --> c(p.x = 1 gives 1, white):::1
+`);
+
+/** What 3 · One question, two answers shows: the question each dot asks for itself. */
+const ONE_QUESTION = shown('diagram', `
+title: What every dot asks, at the same moment as all the others
+dot[A dot, with its own p]:::0 --> q{Is p.x above 0?}:::2
+q -- yes --> bright(Bright):::3
+q -- no --> dark(Dark):::5
+`);
+
+/** What 2 · Chance without a memory shows: two dots of one cell come to the same grey, and neither asks the other. */
+const SAME_CELL = shown('diagram', `
+across
+title: Two dots of one cell agree without a word: each works out the same number for itself
+a[A dot at 0.10, 0.40]:::0 --> fa(floor of p times 6):::1 --> ca[Cell 0, 2]:::2 --> ha(chance):::3 --> ga[The same grey]:::4
+b[A dot at 0.12, 0.45]:::0 --> fb(floor of p times 6):::1 --> cb[Cell 0, 2]:::2 --> hb(chance):::3 --> gb[The same grey]:::4
+`);
+
+/** What 6 · No dot can see another shows: each works out its neighbour's height itself, and nobody waits. */
+const OWN_NEIGHBOUR = shown('diagram', `
+title: Two dots side by side never talk: each works out both heights it needs
+here[The dot at p]:::0 --> h1(height at p):::1
+here --> h2(height at p + by):::1
+h1 --> s1[its slope]:::2
+h2 --> s1
+next[The dot at p + by]:::0 --> h3(height at p + by):::1
+next --> h4(height a little further on):::1
+h3 --> s2[its slope]:::2
+h4 --> s2
+`);
+
+/** What 1 · One small program shows: a few quick workers fill the picture dot by dot, and many fill it at once. */
+const WORKERS = shown('sim', `
+// A picture filled by workers: each round every worker colours one dot. A processor has a few workers and takes many rounds; a card
+// has thousands, and one round is enough. Watch how many rounds the picture takes as the workers grow.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'workers', kind: 'number', default: 4, range: [1, 256, 1], says: 'How many dots are coloured in one round' },
+          { name: 'side', kind: 'number', default: 16, range: [8, 32, 1], says: 'How many dots across the picture is, and as many up' },
+        ],
+        measures: [{ name: 'done' }, { name: 'rounds' }],
+      },
+      init: (params) => ({ workers: params.workers, side: params.side, done: 0, rounds: 0 }),
+      step(state) {
+        const all = state.side * state.side;
+        if (state.done >= all) return state;
+        return { ...state, done: Math.min(all, state.done + state.workers), rounds: state.rounds + 1 };
+      },
+      measures: (state) => ({ done: state.done, rounds: state.rounds }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const room = Math.min(view.width - 24, view.height - 48);
+        const dot = room / state.side;
+        const all = state.side * state.side;
+        for (let at = 0; at < all; at += 1) {
+          const fresh = at >= state.done - state.workers && at < state.done;
+          c.fillStyle = at < state.done ? (fresh ? view.look.accent : view.look.inks[6]) : view.look.faint;
+          c.fillRect(12 + (at % state.side) * dot, 12 + Math.floor(at / state.side) * dot, Math.max(1, dot - 1), Math.max(1, dot - 1));
+        }
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        c.fillText(state.done + ' of ' + all + ' dots after ' + state.rounds + ' rounds, with ' + state.workers + ' workers', 12, view.height - 14);
+      },
+      says: (state) => state.done + ' dots coloured after ' + state.rounds + ' rounds.',
+    },
+  },
+  { title: 'Few workers or many', steps: 80, rate: 8, charts: ['done'] },
+);
+`);
+
+/** What 6 · Sixty pictures a second shows: nothing moves; each picture works out the ball's place from the clock alone. */
+const PICTURES = shown('sim', `
+// Nothing moves: each picture works out where the ball is from the time alone, x = 0.6 times cos of time. The faint balls are the
+// pictures before. Watch how far apart they lie: fewer pictures a second, and the same swing is seen in larger jumps.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'pictures', kind: 'number', default: 12, range: [2, 60, 1], says: 'How many pictures are drawn in a second' },
+          { name: 'speed', kind: 'number', default: 1, range: [0.2, 3], says: 'How quickly time goes, against the clock' },
+        ],
+        measures: [{ name: 'x' }, { name: 'time' }],
+      },
+      init: (params) => ({ rate: params.pictures, speed: params.speed, count: 0, seen: [0.6] }),
+      step(state) {
+        const count = state.count + 1;
+        const x = 0.6 * Math.cos((count / state.rate) * state.speed);
+        return { ...state, count, seen: [...state.seen, x].slice(-12) };
+      },
+      measures: (state) => ({ x: state.seen[state.seen.length - 1], time: state.count / state.rate }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const middle = view.width / 2;
+        const half = (view.width - 80) / 2 / 0.8;
+        const y = view.height / 2 - 10;
+        c.strokeStyle = view.look.line;
+        c.beginPath();
+        c.moveTo(middle - 0.6 * half, y);
+        c.lineTo(middle + 0.6 * half, y);
+        c.stroke();
+        state.seen.forEach((x, at) => {
+          const last = at === state.seen.length - 1;
+          c.fillStyle = last ? view.look.accent : view.look.faint;
+          c.beginPath();
+          c.arc(middle + x * half, y, last ? 14 : 8, 0, Math.PI * 2);
+          c.fill();
+        });
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        const time = state.count / state.rate;
+        c.fillText('Picture ' + state.count + ', at ' + time.toFixed(2) + ' seconds: the ball is at ' + state.seen[state.seen.length - 1].toFixed(2), 12, view.height - 14);
+      },
+      says: (state) => 'Picture ' + state.count + ' of ' + state.rate + ' a second.',
+    },
+  },
+  { title: 'Only pictures, one after another', steps: 120, rate: 12, charts: ['x'] },
+);
+`);
+
+/** What 3 · A loop in every dot shows: one dot's z, round by round, until it leaves the circle of 2 or the rounds run out. */
+const ORBIT = shown('sim', `
+// One dot's loop, round by round: z begins at 0 and jumps about the plane, each round z times z plus c. The grey of the dot is how
+// many rounds it stays inside the circle of 2. Watch a c near the edge of the shape: it wanders a long time before it leaves.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'cx', kind: 'number', default: -0.8, range: [-2, 0.45], says: 'Across, where the dot asks about' },
+          { name: 'cy', kind: 'number', default: 0.2, range: [-1.2, 1.2], says: 'Up, where the dot asks about' },
+          { name: 'most', kind: 'number', default: 40, range: [4, 100, 1], says: 'The most rounds, as MOST' },
+        ],
+        measures: [{ name: 'rounds' }, { name: 'far' }],
+      },
+      init: (params) => ({ cx: params.cx, cy: params.cy, most: params.most, path: [[0, 0]], rounds: 0, left: false }),
+      step(state) {
+        if (state.left || state.path.length > state.most) return state;
+        const [x, y] = state.path[state.path.length - 1];
+        const next = [x * x - y * y + state.cx, 2 * x * y + state.cy];
+        const left = next[0] * next[0] + next[1] * next[1] > 4;
+        return { ...state, path: [...state.path, next], left, rounds: left ? state.rounds : state.rounds + 1 };
+      },
+      measures: (state) => {
+        const [x, y] = state.path[state.path.length - 1];
+        return { rounds: state.rounds, far: Math.min(10, Math.hypot(x, y)) };
+      },
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const scale = Math.min(view.width / 5.2, (view.height - 30) / 5.2);
+        const [ox, oy] = [view.width / 2 + 0.5 * scale, (view.height - 30) / 2];
+        const to = ([x, y]) => [ox + Math.max(-2.6, Math.min(2.6, x)) * scale, oy - Math.max(-2.6, Math.min(2.6, y)) * scale];
+        c.strokeStyle = view.look.line;
+        c.beginPath();
+        c.arc(ox, oy, 2 * scale, 0, Math.PI * 2);
+        c.stroke();
+        c.strokeStyle = view.look.inks[0];
+        c.beginPath();
+        state.path.forEach((one, at) => {
+          const [px, py] = to(one);
+          if (at) c.lineTo(px, py);
+          else c.moveTo(px, py);
+        });
+        c.stroke();
+        const [cx, cy] = to([state.cx, state.cy]);
+        c.fillStyle = view.look.tints.orange;
+        c.fillRect(cx - 4, cy - 4, 8, 8);
+        const [zx, zy] = to(state.path[state.path.length - 1]);
+        c.fillStyle = state.left ? view.look.error : view.look.accent;
+        c.beginPath();
+        c.arc(zx, zy, 5, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        const said = state.left ? 'It flew away after ' + state.rounds + ' rounds.' : state.path.length > state.most ? 'Still inside after ' + state.most + ' rounds: white.' : 'Round ' + state.rounds + ': still inside the circle of 2.';
+        c.fillText(said + ' The square is c.', 12, view.height - 12);
+      },
+      says: (state) => (state.left ? 'Left after ' + state.rounds + ' rounds.' : state.rounds + ' rounds so far, still inside.'),
+    },
+  },
+  { title: 'One dot, round by round', steps: 40, rate: 3, charts: ['far'] },
+);
+`);
+
+/** What 4 · Clouds shows: layers of noise added, each twice as fine and half as strong. */
+const LAYERS = shown('sim', `
+// Clouds from layers, along one line: each step adds noise twice as fine and half as strong as the one before. The faint line is the
+// newest layer. Watch the large shape stay where it was while finer and finer wiggles are added to it.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'layers', kind: 'number', default: 5, range: [1, 7, 1], says: 'How many layers are added in the end' },
+          { name: 'cells', kind: 'number', default: 4, range: [2, 8, 1], says: 'How many cells the first layer has across' },
+        ],
+        measures: [{ name: 'shown' }, { name: 'middle' }],
+      },
+      init(params, seed) {
+        let random = seed;
+        const corners = [];
+        for (let k = 0; k < params.layers; k += 1) {
+          const one = [];
+          for (let n = 0; n <= params.cells * Math.pow(2, k); n += 1) {
+            const [value, next] = drawn(random);
+            random = next;
+            one.push(value);
+          }
+          corners.push(one);
+        }
+        return { corners, cells: params.cells, layers: params.layers, shown: 0 };
+      },
+      step: (state) => ({ ...state, shown: Math.min(state.layers, state.shown + 1) }),
+      measures: (state) => ({ shown: state.shown, middle: sum(state, 0.5, state.shown) }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const [left, wide, base, tall] = [12, view.width - 24, view.height - 40, view.height - 70];
+        const line = (value, colour) => {
+          c.strokeStyle = colour;
+          c.beginPath();
+          for (let n = 0; n <= 200; n += 1) {
+            const y = base - value(n / 200) * tall;
+            if (n) c.lineTo(left + (n / 200) * wide, y);
+            else c.moveTo(left, y);
+          }
+          c.stroke();
+        };
+        if (state.shown) line((x) => layer(state, state.shown - 1, x) * Math.pow(0.5, state.shown), view.look.faint);
+        line((x) => sum(state, x, state.shown), view.look.accent);
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        c.fillText(state.shown + ' of ' + state.layers + ' layers: the finest has ' + state.cells * Math.pow(2, Math.max(0, state.shown - 1)) + ' cells', 12, view.height - 14);
+      },
+      says: (state) => state.shown + ' layers added.',
+    },
+  },
+  { title: 'Layers of noise', steps: 7, rate: 1, charts: ['middle'] },
+);
+// One layer at x, from 0 to 1: chance at the corners of its cells, and smoothly between them, as noise does.
+function layer(state, k, x) {
+  const one = state.corners[k];
+  const at = x * (one.length - 1);
+  const n = Math.min(one.length - 2, Math.floor(at));
+  const t = at - n;
+  const soft = t * t * (3 - 2 * t);
+  return one[n] + (one[n + 1] - one[n]) * soft;
+}
+function sum(state, x, count) {
+  let all = 0;
+  for (let k = 0; k < count; k += 1) all += layer(state, k, x) * Math.pow(0.5, k + 1);
+  return all;
+}
+`);
+
+/** What 7 · Into the picture shows: the march of one ray, seen from the side, each step as far as the nearest thing. */
+const MARCH = shown('sim', `
+// One ray, seen from the side: from your eye it goes as far as world says the nearest thing is, drawn as a circle, and asks again.
+// No step can pass through anything. Watch a ray that only grazes the ball: its circles shrink, and it creeps in many small steps.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'aim', kind: 'number', default: 0.1, range: [-0.4, 0.6], says: 'How steeply the ray goes up, or down below 0' },
+          { name: 'ball', kind: 'number', default: 1, range: [0.4, 1.4], says: 'How large the ball is' },
+        ],
+        measures: [{ name: 'steps' }, { name: 'gone' }],
+      },
+      init(params) {
+        const long = Math.hypot(1, params.aim);
+        return { way: [1 / long, params.aim / long], ball: params.ball, gone: 0, steps: 0, rings: [], end: null };
+      },
+      step(state) {
+        if (state.end) return state;
+        const at = [state.way[0] * state.gone, state.way[1] * state.gone];
+        const near = Math.min(Math.hypot(at[0] - 4, at[1] - 0.2) - state.ball, at[1] + 1);
+        if (near < 0.002) return { ...state, end: 'arrived' };
+        if (state.gone > 12) return { ...state, end: 'gone too far' };
+        return { ...state, rings: [...state.rings, [at[0], at[1], near]], gone: state.gone + near, steps: state.steps + 1 };
+      },
+      measures: (state) => ({ steps: state.steps, gone: state.gone }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const scale = Math.min((view.width - 24) / 12.5, (view.height - 40) / 4.6);
+        const to = (x, y) => [12 + (x + 0.3) * scale, 12 + (3.2 - y) * scale];
+        c.strokeStyle = view.look.line;
+        c.beginPath();
+        c.moveTo(...to(-0.3, -1));
+        c.lineTo(...to(12.2, -1));
+        c.stroke();
+        c.fillStyle = view.look.inks[1];
+        c.beginPath();
+        c.arc(...to(4, 0.2), state.ball * scale, 0, Math.PI * 2);
+        c.fill();
+        c.strokeStyle = view.look.faint;
+        for (const [x, y, r] of state.rings) {
+          c.beginPath();
+          c.arc(...to(x, y), Math.max(0.5, r * scale), 0, Math.PI * 2);
+          c.stroke();
+        }
+        c.strokeStyle = view.look.accent;
+        c.beginPath();
+        c.moveTo(...to(0, 0));
+        c.lineTo(...to(state.way[0] * state.gone, state.way[1] * state.gone));
+        c.stroke();
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        const said = state.end ? 'It has ' + state.end + ' after ' + state.steps + ' steps.' : 'Step ' + state.steps + ': it has gone ' + state.gone.toFixed(2) + '.';
+        c.fillText(said, 12, view.height - 12);
+      },
+      says: (state) => state.steps + ' steps, ' + state.gone.toFixed(2) + ' gone.',
+    },
+  },
+  { title: 'A ray, marched', steps: 60, rate: 4, charts: ['steps'] },
+);
+`);
+
+/** What 5 · Soft edges shows: a hard step and a soft one, along a line out from the middle. */
+const SOFT_STEP = `| far | step(far, 0.5) | 1.0 - smoothstep(0.3, 0.7, far) |
+|---:|---:|---:|
+| 0 | 1 | 1 |
+| 0.2 | 1 | 1 |
+| 0.3 | 1 | 1 |
+| 0.4 | 1 | 0.84 |
+| 0.5 | 1 | 0.5 |
+| 0.6 | 0 | 0.16 |
+| 0.7 | 0 | 0 |
+| 0.9 | 0 | 0 |`;
+
+/** What 4 · A circle that nobody draws shows in its last step: sin of the distance, along a line out from the middle. */
+const WAVE = `| far | sin(far · 20) |
+|---:|---:|
+| 0 | 0 |
+| 0.05 | 0.84 |
+| 0.1 | 0.91 |
+| 0.15 | 0.14 |
+| 0.2 | -0.76 |
+| 0.25 | -0.96 |
+| 0.3 | -0.28 |
+| 0.35 | 0.66 |
+| 0.4 | 0.99 |
+| 0.45 | 0.41 |
+| 0.5 | -0.54 |
+| 0.55 | -1 |
+| 0.6 | -0.54 |`;
+
+/** What 1 · Many, for the price of one shows: fract folding a line into the same cell over and over. */
+const FOLD = `| x | x · 2 | fract(x · 2) |
+|---:|---:|---:|
+| -1 | -2 | 0 |
+| -0.8 | -1.6 | 0.4 |
+| -0.6 | -1.2 | 0.8 |
+| -0.4 | -0.8 | 0.2 |
+| -0.2 | -0.4 | 0.6 |
+| 0 | 0 | 0 |
+| 0.2 | 0.4 | 0.4 |
+| 0.4 | 0.8 | 0.8 |
+| 0.6 | 1.2 | 0.2 |
+| 0.8 | 1.6 | 0.6 |
+| 1 | 2 | 0 |`;
+
+/** What 3 · A loop in every dot shows: eight dots side by side, across the shape's edge, and the rounds each needs. */
+const GROUP = `| Dot of the group | Rounds it needs |
+|---:|---:|
+| 1 | 4 |
+| 2 | 5 |
+| 3 | 5 |
+| 4 | 6 |
+| 5 | 8 |
+| 6 | 10 |
+| 7 | 12 |
+| 8 | 12 |`;
+
+/** What 5 · Shapes are distances shows: both distances along the middle line, and what min and max make of them. */
+const DISTANCES = `| x | disc a | box b | min(a, b) | max(a, b) |
+|---:|---:|---:|---:|---:|
+| -0.8 | 0.2 | 0.7 | 0.2 | 0.7 |
+| -0.6 | 0 | 0.5 | 0 | 0.5 |
+| -0.4 | -0.2 | 0.3 | -0.2 | 0.3 |
+| -0.2 | -0.4 | 0.1 | -0.4 | 0.1 |
+| 0 | -0.2 | -0.1 | -0.2 | -0.1 |
+| 0.2 | 0 | -0.3 | -0.3 | 0 |
+| 0.4 | 0.2 | -0.1 | -0.1 | 0.2 |
+| 0.6 | 0.4 | 0.1 | 0.1 | 0.4 |
+| 0.8 | 0.6 | 0.3 | 0.3 | 0.6 |`;
+
 /** 1 · What a GPU is. */
 export const GPU_1: readonly ShaderLab[] = [
   lesson('one', '1 · One small program, a million dots', `// This runs once for every dot of the picture.
@@ -115,6 +524,8 @@ vec3 colour(vec2 p) {
 }`, `The processor of your computer is a few very quick workers. A graphics card is **thousands of slower ones**, who all do the same thing at the same time.
 
 What they do is this small program. Your card runs it once for every dot of the picture, and does so again for each new picture. A whole screen is two million dots.
+
+${WORKERS}
 
 It gives back one colour: how much red, green and blue light.
 
@@ -167,6 +578,8 @@ Here \`made\` is half of yellow and half of blue. The left half of the picture s
 
 \`p\` is two numbers. \`p.x\` says how far across, \`p.y\` how far up. The middle is (0, 0), and the longer side of the picture goes on a little past 1.
 
+${SAME_PROGRAM}
+
 - A colour goes from 0 to 1, and \`p.x\` from -1 to 1. So the line halves it and adds a half.
 - Nobody goes over the picture from left to right. Each dot works out its own grey, all at once.
 
@@ -213,6 +626,8 @@ Here \`across\` and \`up\` both go from 0 to 1. Only red is given one so far: it
 }`, `A shape is a question with two answers: **am I in it or not?**
 
 Here each dot asks whether it is right of the middle. Half of them say yes.
+
+${ONE_QUESTION}
 
 - \`>\` asks "greater than". \`&&\` means "and": both sides have to be true. \`||\` means "or".
 - The line between the two halves is drawn by nobody. It is only where the answers change.
@@ -337,6 +752,8 @@ A circle is one distance compared with one number. Give the distance to \`sin\` 
 
 \`sin\` goes up and down once in 6.2832. So how many rings there are says how quickly \`far\` takes it round.
 
+${WAVE}
+
 - Here it is \`far * 20.0\`. Count the rings between the middle and the right edge.
 
 > **Further.** Make exactly five bright rings between the middle and the right edge, at 1. Work the number out before you try it.`,
@@ -365,6 +782,8 @@ A circle is one distance compared with one number. Give the distance to \`sin\` 
 The way out is to let an answer be **between yes and no**.
 
 \`smoothstep(a, b, x)\` is 0 where x is below \`a\`, 1 above \`b\`, and goes gently from one to the other in between. \`1.0 -\` in front of it turns it round.
+
+${SOFT_STEP}
 
 - Make the two numbers almost the same, and the edge is clean.
 - Far apart, and it is a glow.
@@ -422,6 +841,8 @@ Here \`out_\` is 0 inside 0.3, 1 outside 0.4, and soft between.
 }`, `Nothing moves here. There is only **another picture**, and another, with a little more \`time\` in each.
 
 No dot remembers what it was. It works out where the ball is now, from the clock alone.
+
+${PICTURES}
 
 Count what that takes. A full screen is 1920 × 1080 dots. At sixty pictures a second your program runs **124 million times a second**. That is why a graphics card has so many workers.
 
@@ -483,6 +904,8 @@ export const GPU_2: readonly ShaderLab[] = [
 
 \`fract\` counts up to 1 and begins again. After it, every dot believes it is in the one and only cell. It draws one circle, in its own cell.
 
+${FOLD}
+
 - Four circles or four million, each dot does the same work. The picture costs the same.
 - This is the first habit of thinking in parallel: do not go to the things. Let each place ask what is there.
 
@@ -538,6 +961,8 @@ vec3 colour(vec2 p) {
 }`, `All the dots of a cell should agree on its grey. But they cannot talk to each other, and nothing is stored. How do they agree?
 
 They all **work out the same number** from the same start: the number of the cell. \`floor\` gives it, and \`chance\` scrambles it.
+
+${SAME_CELL}
 
 It looks like luck and is not. The same cell gives the same number, every time and to everyone. Such a function is called a **hash**.
 
@@ -602,8 +1027,14 @@ vec3 colour(vec2 p) {
 
 It is the Mandelbrot set, from three lines of sums.
 
+${ORBIT}
+
 - Dots outside leave after two or three rounds. Dots inside go all the way.
 - The workers of a card go **in step, in groups**. One that is done early waits for the slowest of its group. So the edge of the shape costs the most.
+
+Eight dots side by side, across the edge, as one group of workers takes them:
+
+${GROUP}
 
 > **Try it.** Set \`MOST\` to 200. What becomes sharper, and what stays as it was?`,
     (dots) => {
@@ -684,6 +1115,8 @@ So give luck only to the corners of each cell. A dot asks all four corners, and 
 
 Each layer is the same sum at another size: twice as fine as the one before, and half as strong. That is what a loop is for.
 
+${LAYERS}
+
 Count what it costs. Every layer asks four corners, so five layers are twenty \`chance\` for every dot, sixty times a second. A card does not mind: none of it waits for anything.
 
 - \`strong\` begins at a half. Five halvings add up to just under 1, so nothing needs dividing.
@@ -740,6 +1173,10 @@ Then shapes can be put together with the simplest sums there are.
 - \`min(a, b)\`: what is nearer. That is both shapes as one.
 - \`max(a, b)\`: only where they overlap.
 - \`-b\` turns a shape inside out.
+
+Along the middle line, the two distances and what the sums make of them:
+
+${DISTANCES}
 
 Whole worlds are made so, and letters on a map stay sharp by it at any size.
 
@@ -842,6 +1279,8 @@ It **cannot ask it**. They all work at the same moment, and the other has no ans
 
 So it works out the neighbour's height itself. Each height is then made twice, and nobody waits.
 
+${OWN_NEIGHBOUR}
+
 That is the second habit: on a graphics card, **doing a thing again is often cheaper than waiting for it**.
 
 > **Try it.** The light comes from the left. Let it come from above. Which neighbour does a dot need now?`,
@@ -901,6 +1340,8 @@ vec3 colour(vec2 p) {
 }`, `All you have learned, in one picture with **depth**.
 
 Each dot sends a ray out of your eye. \`world\` says how far it is to the nearest thing, so the ray can safely go that far. It asks again, and goes on, until it has arrived.
+
+${MARCH}
 
 - Eighty steps for every dot, sixty times a second, and the card does not mind.
 - How steep it is where the ray arrived says how much sun it gets. That is the neighbour trick, in three directions.
