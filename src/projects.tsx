@@ -123,10 +123,16 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
   const unfold = (next: readonly string[]) => {
     const was = new Set(unfolded);
     const folding = [...was].filter((one) => !next.includes(one));
+    // What this press changed is put on the branches open when it lands, not on those open when it was pressed: a second press made
+    // while the first one's lines shrink keeps its own change.
+    const added = next.filter((one) => !was.has(one));
     const commit = () => {
-      growing.current = next.filter((one) => !was.has(one));
-      setUnfolded(next);
-      kept.write(OPEN, JSON.stringify(next));
+      growing.current = added;
+      setUnfolded((now) => {
+        const after = [...new Set([...now.filter((one) => !folding.includes(one)), ...added])];
+        kept.write(OPEN, JSON.stringify(after));
+        return after;
+      });
     };
     shrinkThen(box.current, folding, commit);
   };
