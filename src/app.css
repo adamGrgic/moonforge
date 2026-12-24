@@ -2286,12 +2286,12 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
   display: inline-grid;
 }
 [data-page] .mg-workbench .mg-group > .mg-tabbar {
-  --mf-room: 180px;
+  --mf-room: 320px;
   padding-right: var(--mf-room);
   background: linear-gradient(to left, var(--mf-row-tint) var(--mf-room), transparent var(--mf-room));
 }
 [data-page][data-desktop] .mg-workbench .mg-group > .mg-tabbar {
-  --mf-room: 330px;
+  --mf-room: 470px;
 }
 /* Over Ask the row goes on, tinted the same, behind the bar's buttons. */
 [data-page] .mg-workbench .mg-group[data-group='ask'] {
@@ -2385,4 +2385,30 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
 }
 .mf-projects .mg-outline-line.is-later {
   opacity: 1;
+}
+
+/* The workspace in the top row on the page: its tile, its name and its chevron, as tall as Ask beside it. */
+.mf-where-top {
+  display: none;
+}
+[data-page] .mf-where-top {
+  display: flex;
+  align-items: center;
+  height: calc(30px * var(--mg-tall));
+}
+[data-page] .mf-where-top .mg-switcher {
+  height: calc(30px * var(--mg-tall));
+  padding: 0 8px 0 5px;
+  gap: 7px;
+}
+[data-page] .mf-where-top .mg-switcher-tile {
+  width: 20px;
+  height: 20px;
+  font-size: 11px;
+}
+[data-page] .mf-where-top .mg-switcher-name {
+  font-size: 13px;
+}
+[data-page] .pg-left > .mf-projects {
+  padding-top: 10px;
 }

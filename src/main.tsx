@@ -264,9 +264,6 @@ const app: Template = {
       return (
         <div class="pg-frame">
           <div class="pg-left">
-            <div class="pg-where">
-              <Where places={places} />
-            </div>
             {pages.active === id && drawn.get('contents') ? (() => {
               const Tree = drawn.get('contents')!;
               return <Tree />;
@@ -1276,6 +1273,10 @@ const app: Template = {
     return {
       bar: () => SEE ? <div class="mf-top">{home(SEE).title}</div> : (
         <TopLine places={places}>
+          {/* On the page the workspace stands here, first of the row's buttons; beside the panels it is where the app's name is. */}
+          <div class="mf-where-top">
+            <Where places={places} />
+          </div>
           <AskButton helper={helper} onOpen={() => (paged() && groupOf(app.dock.root, 'ask') ? app.closeTab('ask') : app.run('ask.open'))}>
             <Sign of="M2.5 3.5h11v7.5h-6l-3 2.5v-2.5h-2z" />
             Ask
