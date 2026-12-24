@@ -2,6 +2,7 @@
 // and that column, flush on the page's ground, its tabs moonglass's ViewTabs.
 
 import type { ComponentChildren } from 'preact';
+import { useEffect, useRef } from 'preact/hooks';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import { FigureTable, Prose, SmallHeading, tooltip, ViewTabs, useChanged, useHeard } from '../../moonglass/src/preact/index.ts';
 import type { Bench } from './bench.ts';
@@ -187,10 +188,21 @@ export function Context({ app, bench, focus, picture, canvas, output }: ContextP
   );
 }
 
-/** Check my answer, under the piece it judges, and what it says back under it. */
-export function Check({ app, bench }: { app: MoonGlass; bench: Bench }) {
+/** Where one goes on to once an answer is right: the next lesson of the part, else the next part; none where nothing follows. */
+export interface Onward {
+  label: string;
+  go: () => void;
+}
+
+/** Check my answer, under the piece it judges, and what it says back under it; right, the one step on, which takes the keyboard. */
+export function Check({ app, bench, onward }: { app: MoonGlass; bench: Bench; onward?: () => Onward | null }) {
   useHeard(bench.listen);
   const { answer } = bench;
+  const next = answer?.right ? (onward?.() ?? null) : null;
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (next) button.current?.focus();
+  }, [Boolean(next), answer]);
   return (
     <div class="pg-check">
       <button type="button" class="mg-control mg-button mf-check" aria-keyshortcuts="Control+Shift+Enter" {...tooltip("Check my answer", "Ctrl+Shift+Enter")} onClick={() => app.run("lab.check")}>
@@ -203,6 +215,11 @@ export function Check({ app, bench }: { app: MoonGlass; bench: Bench }) {
           </>
         )}
       </div>
+      {next && (
+        <button ref={button} type="button" class="mg-control mg-button primary pg-onward" aria-keyshortcuts="Alt+N" {...tooltip(next.label, 'Alt+N')} onClick={next.go}>
+          {next.label} →
+        </button>
+      )}
     </div>
   );
 }

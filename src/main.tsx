@@ -305,7 +305,7 @@ const app: Template = {
               if (page && !page.contains(event.target as Node)) page.scrollBy({ top: event.deltaY, left: 0 });
             }}
           >
-            <Notebook app={app} bench={bench} sliders={sliders} light={light} onOpen={(id) => reveal(id, true)} focus={focus} />
+            <Notebook app={app} bench={bench} sliders={sliders} light={light} onOpen={(id) => reveal(id, true)} focus={focus} onward={onward} />
           </div>
           <aside class="pg-side" aria-label="Beside the lesson">
             {(() => {
@@ -324,6 +324,15 @@ const app: Template = {
     let chosenLines: readonly string[] = [];
     const tree = (sections?: Parameters<typeof Projects>[0]['sections']) => <Projects app={app} places={places} bench={bench} kept={kept} onAdd={() => app.run('project.new')} onChosen={(lines) => (chosenLines = lines)} onOpen={(part, component) => (places.goTo(part), reveal(component), sections && requestAnimationFrame(() => { const page = document.querySelector<HTMLElement>('#view-notebook .pg-main > .nb'); page?.querySelector<HTMLElement>(':scope > .nb-page')?.style.removeProperty('padding-bottom'); page?.scrollTo({ top: 0 }); }))} onSee={(part, artifact) => (places.goTo(part), bench.see(artifact), app.openView('artifacts'))} sections={sections} />;
     panel('projects', () => tree());
+    /** Where a right answer goes on to: the next lesson of the part, as Next lesson does, else the next part; none at the very end. */
+    const onward = () => {
+      const lessons = bench.lessons;
+      const at = lessons.findIndex((one) => one.id === bench.lesson?.id);
+      if (at >= 0 && at < lessons.length - 1) return { label: 'Next lesson', go: () => app.run('lab.next') };
+      const parts = places.project.parts;
+      const part = parts[parts.findIndex((one) => one.id === places.part.id) + 1];
+      return part ? { label: 'Next part', go: () => app.run('lab.next') } : null;
+    };
     // The page's tree: the projects, with the open lesson's sections under its line, as a wiki's side tree runs into a page's headings.
     const sectionsNow = () => {
       const { folder, lesson: open, files } = bench.folder;
@@ -1042,8 +1051,18 @@ const app: Template = {
     });
     bench.tell();
     const go = (by: number) => {
+      // On the page, at the end of a part's lessons, on is the next part's first, and back the part before's.
+      const lessons = bench.lessons;
+      const at = lessons.findIndex((one) => one.id === bench.lesson?.id);
+      const parts = places.project.parts;
+      const part = parts[parts.findIndex((one) => one.id === places.part.id) + by];
+      if (paged() && (at < 0 || at + by < 0 || at + by >= lessons.length) && part) {
+        places.goTo(part.id);
+        return void requestAnimationFrame(() => document.querySelector('#view-notebook .pg-main > .nb')?.scrollTo({ top: 0 }));
+      }
       bench.go(by);
       show(bench.code);
+      if (paged()) requestAnimationFrame(() => document.querySelector('#view-notebook .pg-main > .nb')?.scrollTo({ top: 0 }));
     };
     const check = async () => {
       const { lab, code } = bench;

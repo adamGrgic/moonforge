@@ -2864,3 +2864,9 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
   color: var(--mg-faint);
   font-size: 12px;
 }
+
+/* A right answer's one step on: the kit's primary button, under what was said, its corners as square as the house has them. */
+.pg-onward {
+  align-self: flex-start;
+  border-radius: var(--mg-radius);
+}

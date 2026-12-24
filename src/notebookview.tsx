@@ -21,6 +21,7 @@ import { Outcome, went } from './programview.tsx';
 import type { Code } from './tree.ts';
 import type { PageFocus } from './pageview.tsx';
 import { calledOf, Check } from './pageview.tsx';
+import type { Onward } from './pageview.tsx';
 import { checkedAt, focusOf } from './page.ts';
 
 const NAMES: Readonly<Record<Code, string>> = { assembly: 'Assembly', shader: 'Shader', recipe: 'Recipe', program: 'Program' };
@@ -69,9 +70,11 @@ export interface NotebookProps {
   onOpen: (file: string) => void;
   /** On the page, told the piece in focus, which the column beside it follows. */
   focus?: PageFocus;
+  /** Where one goes on to once an answer is right. */
+  onward?: () => Onward | null;
 }
 
-export function Notebook({ app, bench, sliders, light, onOpen, focus }: NotebookProps) {
+export function Notebook({ app, bench, sliders, light, onOpen, focus, onward }: NotebookProps) {
   const works = useMemo(() => new Works(app, light), []);
   useHeard(bench.listen);
   useHeard(works.listen);
@@ -290,7 +293,7 @@ export function Notebook({ app, bench, sliders, light, onOpen, focus }: Notebook
                 {piece.kind === 'assembly' && piece.text.trim() && <Stepped app={app} at={at} ran={ran[at]!} stepping={works.stepping(at)} standing={stood(at)} played={!!focus} />}
                 {piece.kind === 'program' && piece.file && <Programmed app={app} bench={bench} file={piece.file} name={piece.name} beside={!!focus} />}
                 {piece.kind === 'recipe' && <Cook cooked={cooked.get(at)!} />}
-                {at === checks && <Check app={app} bench={bench} />}
+                {at === checks && <Check app={app} bench={bench} onward={onward} />}
                 {/* On the page the picture is in the column beside it, and drawn once. */}
                 {piece.kind === 'shader' && piece.text.trim() && !focus && (works.prints.none ? <p class="nb-wrong">{works.prints.none}</p> : <canvas class="nb-picture" ref={usePlace(works.prints, at)} width={WIDE} height={TALL} role="img" aria-label={`The picture of piece ${at + 1}`} />)}
                 {at === slid && !focus && (
