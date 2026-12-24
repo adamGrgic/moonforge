@@ -9,6 +9,93 @@ Write that as a small table, a **kernel**: -1 on the left, 0, and 1 on the right
 
 The same nine numbers are used everywhere. An edge is an edge, wherever it is.
 
+Play it: the window steps over every place of a picture with an edge in it. Move the edge, or add noise, and watch where what comes out lights up.
+
+```sim
+// A 3 × 3 window slides over a picture, one place each step: it multiplies what lies under it by -1, 0 and 1 from left to right, and adds up.
+// Watch what comes out light up only where the window stands across the edge, and stay dark on the even parts, however bright they are.
+const SIZE = 10;
+const KERNEL = [[-1, 0, 1], [-1, 0, 1], [-1, 0, 1]];
+const told = (state) => (state.at < 64 ? `Place ${state.at + 1} of 64: row ${Math.floor(state.at / 8)}, column ${state.at % 8}.` : 'Every place has been looked at.');
+
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'edge', kind: 'number', default: 5, range: [1, 9, 1], says: 'The column where the bright part begins' },
+          { name: 'noise', kind: 'number', default: 0, range: [0, 0.5, 0.05], says: 'How much noise is in the picture' },
+        ],
+        measures: [{ name: 'strongest' }],
+      },
+      init(params, seed) {
+        let random = seed;
+        const picture = [];
+        for (let y = 0; y < SIZE; y += 1) {
+          const row = [];
+          for (let x = 0; x < SIZE; x += 1) {
+            const [one, next] = drawn(random);
+            random = next;
+            row.push((x >= params.edge ? 1 : 0) + (one - 0.5) * 2 * params.noise);
+          }
+          picture.push(row);
+        }
+        return { picture, out: Array.from({ length: 8 }, () => Array(8).fill(null)), at: 0 };
+      },
+      step(state) {
+        if (state.at >= 64) return state;
+        const [y, x] = [Math.floor(state.at / 8), state.at % 8];
+        let sum = 0;
+        for (let i = 0; i < 3; i += 1) for (let j = 0; j < 3; j += 1) sum += KERNEL[i][j] * state.picture[y + i][x + j];
+        const out = state.out.map((row, r) => (r === y ? row.map((one, c) => (c === x ? sum : one)) : row));
+        return { ...state, out, at: state.at + 1 };
+      },
+      measures: (state) => ({ strongest: Math.max(0, ...state.out.flat().filter((one) => one !== null).map(Math.abs)) }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const cell = Math.min(24, (view.height - 40) / SIZE);
+        const shade = (value, most) => Math.max(0, Math.min(1, value / most));
+        state.picture.forEach((row, y) =>
+          row.forEach((value, x) => {
+            c.globalAlpha = 0.15 + 0.85 * shade(value, 1.5);
+            c.fillStyle = view.look.ink;
+            c.fillRect(12 + x * cell, 12 + y * cell, cell - 1, cell - 1);
+          }),
+        );
+        c.globalAlpha = 1;
+        if (state.at < 64) {
+          const [y, x] = [Math.floor(state.at / 8), state.at % 8];
+          c.strokeStyle = view.look.accent;
+          c.lineWidth = 2;
+          c.strokeRect(12 + x * cell, 12 + y * cell, 3 * cell - 1, 3 * cell - 1);
+          c.lineWidth = 1;
+        }
+        const left = 40 + SIZE * cell;
+        state.out.forEach((row, y) =>
+          row.forEach((value, x) => {
+            c.globalAlpha = value === null ? 0.08 : 0.15 + 0.85 * shade(Math.abs(value), 4);
+            c.fillStyle = value === null ? view.look.faint : view.look.accent;
+            c.fillRect(left + x * cell, 12 + (y + 1) * cell, cell - 1, cell - 1);
+          }),
+        );
+        c.globalAlpha = 1;
+        c.fillStyle = view.look.dim;
+        c.font = '12px sans-serif';
+        c.fillText('the picture', 12, 24 + SIZE * cell);
+        c.fillText('what comes out', left, 24 + SIZE * cell);
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        c.fillText(told(state), 12, view.height - 10);
+      },
+      says: told,
+    },
+  },
+  { title: 'A window sliding over a picture', steps: 64, rate: 8 },
+);
+```
+
 **In practice.** Photo editors have long used fixed kernels like this one to blur, sharpen and find edges. Networks for pictures do the same sum, but learn their kernels, as the next lesson shows.
 
 > **Try it.** Write `convolve(picture, kernel)`. The kernel never sticks out, so the result is a little smaller.
@@ -149,6 +236,15 @@ Who says which kernel is right? Nobody: it is **learned**. The nine numbers are 
 Here somebody has put a picture through a secret kernel. You have the picture and what came out. Begin with zeros, and go down the slope.
 
 The slope for one number of the kernel: the error at every place, times what lay under that number there, added up.
+
+```diagram
+across
+title: Learning a kernel: what comes out is held against what should, and the error is handed back to the nine numbers
+picture[The picture]:::0 --> kernel[The kernel, nine weights]:::1
+kernel --> out[What comes out]:::2
+out --> error{Against what should come out}:::3
+error -- the slope of each number --> kernel
+```
 
 - Play the grid, and see the secret appear.
 
@@ -313,6 +409,15 @@ This formula is asked for in interviews, and needed whenever a network will not 
 
 And why not connect everything with everything? A colour photo of 224 × 224 to just 64 neurons takes **9.6 million** weights. 64 kernels of 3 × 3 take 1,792.
 
+As the photo grows, the dense layer grows with it, and the windows stay as they are. See it as a chart.
+
+| Photo, n × n | Dense layer of 64 | 64 windows of 3 × 3 |
+|---:|---:|---:|
+| 32 | 196,672 | 1,792 |
+| 64 | 786,496 | 1,792 |
+| 128 | 3,145,792 | 1,792 |
+| 224 | 9,633,856 | 1,792 |
+
 **In practice.** Having so few weights is much of why networks for pictures can run on a phone. It also leaves far fewer numbers to learn from the same examples.
 
 > **Try it.** Write `comes_out(n, k, p, s)`, `dense(inputs, neurons)` and `windows(k, colours, kernels)`, the last two with their biases.
@@ -356,6 +461,17 @@ def windows(k, colours, kernels):
 
 ## Follow a picture through
 A network for digits of 28 by 28 might go: a window of 5, a pool of 2, a window of 3 with an edge of 1, and a pool of 2. A pool is a window of its size that steps by its size, with no edge.
+
+```diagram
+across
+title: A network for digits: four layers that shrink the picture, then one dense layer that sees all that is left
+digit[A digit, 28 by 28]:::0 --> w5[A window of 5]:::1
+w5 --> p1[A pool of 2]:::2
+p1 --> w3[A window of 3, an edge of 1]:::1
+w3 --> p2[A pool of 2]:::2
+p2 --> dense[A dense layer]:::3
+dense --> ten(Ten chances):::4
+```
 
 At the end, a dense layer is given every number that is left: as wide, times as high, times the number of kernels.
 
@@ -420,6 +536,8 @@ def flat(n, layers, kernels):
 "Is there an eye?" does not depend on the exact dot. So after looking for something, keep only the **strongest answer of each little square**: max pooling. The grid gets half as wide and half as high.
 
 It does two things. It forgives a shift by a dot. And the next window, as small as before, now sees twice as far.
+
+![Max pooling by 2: each 2 by 2 square gives its largest number, so the grid is half as wide and half as high](figures/nn4-pool.svg)
 
 Layer upon layer: edges, then corners, then eyes, then faces.
 
@@ -517,6 +635,16 @@ TELLS_APART = 'max'
 Now a whole one. Here are the letters L, T and X, five dots high, each drawn many times with noise. 25 inputs, 3 outputs, softmax at the end, and the loss is minus the log of the right one's chance.
 
 The slope is as simple as it gets. For each output, its error is **its chance, less 1 if it is the right one**. That times each input.
+
+```diagram
+across
+title: Reading a letter: 25 dots, a score for each letter, chances by softmax, and the errors handed back to the weights
+dots[25 dots of a picture]:::0 -- times the weights --> scores[A score for L, T and X]:::1
+scores --> soft(Softmax):::2
+soft --> chances[Three chances]:::3
+chances -- less 1 for the right one --> error[An error for each]:::4
+error -.-> scores
+```
 
 - Look at the weights at the end: each output has learned **a picture of its letter**.
 
