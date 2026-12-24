@@ -56,6 +56,132 @@ def count(tree):
 t = Tree(8, Tree(3, Tree(1), Tree(6)), Tree(10))
 ```
 
+## The longest way through
+How far apart are the two nodes furthest from each other, counted in links? For the tree of the lesson it is 3: from 1 up to 8 and down to 10.
+
+It is tempting to say: the height of the left side plus the height of the right. But the longest way need not pass the root. In a tree whose left side is long and wide, it lies wholly in there.
+
+So each node gives back **two** answers: its height, and the longest way found anywhere below it.
+
+> **Then.** Write `longest(tree)`. A tree of one node has a longest way of 0.
+
+```python start longest.py on
+def longest(tree):
+    return 0
+
+
+lopsided = Tree(1, Tree(2, Tree(3, Tree(4)), Tree(5, None, Tree(6, None, Tree(7)))))
+print(longest(t), longest(lopsided))
+```
+```python tests
+check('the lesson\'s tree', lambda: longest(t), 3)
+check('one node, and none', lambda: (longest(Tree(1)), longest(None)), (0, 0))
+check('away from the root', lambda: longest(Tree(1, Tree(2, Tree(3, Tree(4)), Tree(5, None, Tree(6, None, Tree(7)))))), 5)
+check('a chain', lambda: longest(Tree(1, Tree(2, Tree(3)))), 2)
+```
+```done
+Give back more than you are asked for, when the node above needs it. Here it was the height beside the answer.
+```
+```python answer
+class Tree:
+    def __init__(self, value, left=None, right=None):
+        self.value, self.left, self.right = value, left, right
+
+
+def height(tree):
+    return 1 + max(height(tree.left), height(tree.right)) if tree else 0
+
+
+def count(tree):
+    return 1 + count(tree.left) + count(tree.right) if tree else 0
+
+
+t = Tree(8, Tree(3, Tree(1), Tree(6)), Tree(10))
+
+
+def both(tree):
+    """The height, and the longest way below."""
+    if tree is None:
+        return 0, 0
+    left, left_best = both(tree.left)
+    right, right_best = both(tree.right)
+    return 1 + max(left, right), max(left + right, left_best, right_best)
+
+
+def longest(tree):
+    return both(tree)[1]
+```
+
+## Read it, then say
+Two more functions of the same shape. Read each, and say what it gives back for the lesson's tree, before you run it.
+
+```
+      8
+    3   10
+   1 6
+```
+
+- `depths` is handed how deep it is, and adds what comes back.
+- `ends` gives back a node's own value only in one case.
+
+> **Then.** Write your answers in `SAYS`. Then run it.
+
+```python start read.py
+class Tree:
+    def __init__(self, value, left=None, right=None):
+        self.value, self.left, self.right = value, left, right
+
+
+def depths(tree, deep=0):
+    if tree is None:
+        return 0
+    return deep + depths(tree.left, deep + 1) + depths(tree.right, deep + 1)
+
+
+def ends(tree):
+    if tree is None:
+        return []
+    if tree.left is None and tree.right is None:
+        return [tree.value]
+    return ends(tree.left) + ends(tree.right)
+
+
+t = Tree(8, Tree(3, Tree(1), Tree(6)), Tree(10))
+SAYS = {'depths': None, 'ends': None}
+
+print(depths(t), ends(t))
+```
+```python tests
+check('depths', lambda: SAYS['depths'], depths(t))
+check('ends', lambda: SAYS['ends'], ends(t))
+```
+```done
+6, the depths of all added up, and [1, 6, 10], the leaves from left to right. What comes down is how deep; what goes up is the answer.
+```
+```python answer
+class Tree:
+    def __init__(self, value, left=None, right=None):
+        self.value, self.left, self.right = value, left, right
+
+
+def depths(tree, deep=0):
+    if tree is None:
+        return 0
+    return deep + depths(tree.left, deep + 1) + depths(tree.right, deep + 1)
+
+
+def ends(tree):
+    if tree is None:
+        return []
+    if tree.left is None and tree.right is None:
+        return [tree.value]
+    return ends(tree.left) + ends(tree.right)
+
+
+t = Tree(8, Tree(3, Tree(1), Tree(6)), Tree(10))
+SAYS = {'depths': 6, 'ends': [1, 6, 10]}
+```
+
 # Ways to walk through it
 In which order should the nodes be visited? Three ways go down one side whole before the other:
 
@@ -122,6 +248,110 @@ def levels(tree):
 
 
 t = Tree(8, Tree(3, Tree(1), Tree(6)), Tree(10, None, Tree(14)))
+```
+
+## Deep, with a pile of your own
+Recursion keeps its own pile: the calls not yet finished. Python allows about a thousand of them. A tree 5,000 deep breaks it.
+
+So walk **before** with a pile you keep yourself. Take one off the top, note it, and put its children on.
+
+- The pile gives back last what went on first. Which child must go on first, so that left comes out before right?
+
+> **Then.** Write `before(tree)` with a list as the pile, and no recursion.
+
+```python start pile.py
+class Tree:
+    def __init__(self, value, left=None, right=None):
+        self.value, self.left, self.right = value, left, right
+
+
+def before(tree):
+    out = []
+    pile = [tree] if tree else []
+    return out
+
+
+t = Tree(8, Tree(3, Tree(1), Tree(6)), Tree(10, None, Tree(14)))
+deep = None
+for value in range(5000):
+    deep = Tree(value, deep)
+print(before(t), len(before(deep)))
+```
+```python tests
+check('before', lambda: before(t), [8, 3, 1, 6, 10, 14])
+check('an empty tree', lambda: before(None), [])
+check('5,000 deep', lambda: before(deep), list(range(4999, -1, -1)))
+```
+```done
+Right on first, so left comes off first. Any recursion can be written so, with the pile in plain sight.
+```
+```python answer
+class Tree:
+    def __init__(self, value, left=None, right=None):
+        self.value, self.left, self.right = value, left, right
+
+
+def before(tree):
+    out = []
+    pile = [tree] if tree else []
+    while pile:
+        one = pile.pop()
+        out.append(one.value)
+        if one.right:
+            pile.append(one.right)
+        if one.left:
+            pile.append(one.left)
+    return out
+
+
+t = Tree(8, Tree(3, Tree(1), Tree(6)), Tree(10, None, Tree(14)))
+deep = None
+for value in range(5000):
+    deep = Tree(value, deep)
+```
+
+## One tree from two walks
+One walk alone does not say what the tree was. Two walks do, if one of them is **between**.
+
+The first value of **before** is the root. Find it in **between**: what lies left of it there is the left side, and what lies right is the right side. Do the same for each side.
+
+```
+before   5 2 1 4 3 8 9
+between  1 2 3 4 5 8 9
+```
+
+> **Then.** Draw the tree on paper. Write its level-by-level walk in `LEVELS`, and run it.
+
+```python start rebuild.py
+BEFORE = [5, 2, 1, 4, 3, 8, 9]
+BETWEEN = [1, 2, 3, 4, 5, 8, 9]
+
+LEVELS = []
+
+print('you said', LEVELS)
+```
+```python tests
+def rebuilt(before, between):
+    if not before:
+        return None
+    at = between.index(before[0])
+    return (before[0], rebuilt(before[1:at + 1], between[:at]), rebuilt(before[at + 1:], between[at + 1:]))
+def walked(tree):
+    out, level = [], [tree] if tree else []
+    while level:
+        out += [one[0] for one in level]
+        level = [side for one in level for side in one[1:] if side]
+    return out
+check('level by level', lambda: LEVELS, walked(rebuilt(BEFORE, BETWEEN)))
+```
+```done
+5 at the top, 2 and 8 under it, then 1, 4 and 9, and 3 under the 4. Rebuilding is a short recursion of its own, if you would like to write it.
+```
+```python answer
+BEFORE = [5, 2, 1, 4, 3, 8, 9]
+BETWEEN = [1, 2, 3, 4, 5, 8, 9]
+
+LEVELS = [5, 2, 8, 1, 4, 9, 3]
 ```
 
 # A tree that is searched
@@ -196,6 +426,141 @@ def height(tree):
     return 1 + max(height(tree.left), height(tree.right)) if tree else 0
 ```
 
+## The next one up
+What is the smallest value in the tree that is **larger** than x? A calendar asks it for the next meeting after now.
+
+Walk down from the root, as when finding. Each node larger than x might be the answer, so remember it, and go left to look for a smaller one. A node not larger than x cannot be: go right.
+
+When you fall off the tree, the last one remembered is the answer.
+
+> **Then.** Write `next_larger(tree, x)`, or None if nothing is larger.
+
+```python start next_up.py on
+def next_larger(tree, x):
+    return None
+
+
+tree = None
+for one in [50, 30, 70, 20, 40, 60, 80]:
+    tree = put(tree, one)
+print(next_larger(tree, 40), next_larger(tree, 45), next_larger(tree, 80))
+```
+```python tests
+def made():
+    tree = None
+    for one in [50, 30, 70, 20, 40, 60, 80]:
+        tree = put(tree, one)
+    return tree
+check('after a node with nothing right of it', lambda: next_larger(made(), 40), 50)
+check('between two', lambda: next_larger(made(), 45), 50)
+check('after the root', lambda: next_larger(made(), 50), 60)
+check('below them all', lambda: next_larger(made(), 10), 20)
+check('after the largest', lambda: next_larger(made(), 80), None)
+```
+```done
+One way down, so it costs the height. A sorted list does the same with a halving; a tree does it and still takes new values cheaply.
+```
+```python answer
+class Tree:
+    def __init__(self, value):
+        self.value, self.left, self.right = value, None, None
+
+
+def put(tree, value):
+    if tree is None:
+        return Tree(value)
+    if value < tree.value:
+        tree.left = put(tree.left, value)
+    elif value > tree.value:
+        tree.right = put(tree.right, value)
+    return tree
+
+
+def height(tree):
+    return 1 + max(height(tree.left), height(tree.right)) if tree else 0
+
+
+def next_larger(tree, x):
+    best = None
+    while tree:
+        if tree.value > x:
+            best = tree.value
+            tree = tree.left
+        else:
+            tree = tree.right
+    return best
+```
+
+## Built as low as it can be
+When all the values are known ahead, you need not put them in one by one. Build the tree **low** from the start.
+
+The values are sorted. The middle one is the root: half are smaller, and half are larger. The middle of the left half is the root of the left side, and so on.
+
+A tree of 1,023 nodes can be 10 high, and no lower. The check holds it to that.
+
+> **Then.** Write `low_tree(values)` that way.
+
+```python start low.py
+class Tree:
+    def __init__(self, value):
+        self.value, self.left, self.right = value, None, None
+
+
+def put(tree, value):
+    if tree is None:
+        return Tree(value)
+    if value < tree.value:
+        tree.left = put(tree.left, value)
+    elif value > tree.value:
+        tree.right = put(tree.right, value)
+    return tree
+
+
+def height(tree):
+    return 1 + max(height(tree.left), height(tree.right)) if tree else 0
+
+
+def low_tree(values):
+    """A search tree of sorted values, as low as can be."""
+    tree = None
+    for one in values:
+        tree = put(tree, one)
+    return tree
+
+
+print('500 values, and it is', height(low_tree(list(range(500)))), 'high')
+```
+```python tests
+def values(tree):
+    return values(tree.left) + [tree.value] + values(tree.right) if tree else []
+check('1,023 values, 10 high', lambda: height(low_tree(list(range(1023)))), 10)
+check('1,000 values, 10 high', lambda: height(low_tree(list(range(1000)))), 10)
+check('still a search tree', lambda: values(low_tree(list(range(0, 300, 3)))), list(range(0, 300, 3)))
+check('no values', lambda: low_tree([]), None)
+```
+```done
+The middle, then the middles of the halves: binary search, built as a tree.
+```
+```python answer
+class Tree:
+    def __init__(self, value):
+        self.value, self.left, self.right = value, None, None
+
+
+def height(tree):
+    return 1 + max(height(tree.left), height(tree.right)) if tree else 0
+
+
+def low_tree(values):
+    if not values:
+        return None
+    middle = len(values) // 2
+    tree = Tree(values[middle])
+    tree.left = low_tree(values[:middle])
+    tree.right = low_tree(values[middle + 1:])
+    return tree
+```
+
 # Is it one at all?
 Is this a search tree? It is tempting to check that each left child is smaller and each right child larger. That is **wrong**:
 
@@ -246,6 +611,131 @@ def sound(tree, low=float('-inf'), high=float('inf')):
 
 good = Tree(5, Tree(3), Tree(8, Tree(6), Tree(9)))
 bad = Tree(5, Tree(3), Tree(8, Tree(4), Tree(9)))
+```
+
+## Or walk it between
+There is a second way to tell. Walked **between**, a search tree gives its values sorted. So walk it, and see that each value is larger than the one before.
+
+No limits are carried down. What you keep is one number: the last value seen.
+
+> **Then.** Write `rising(tree)` that way, keeping only the last value seen, and stopping at the first that is not larger.
+
+```python start rising.py
+class Tree:
+    def __init__(self, value, left=None, right=None):
+        self.value, self.left, self.right = value, left, right
+
+
+def rising(tree):
+    return True
+
+
+good = Tree(5, Tree(3), Tree(8, Tree(6), Tree(9)))
+bad = Tree(5, Tree(3), Tree(8, Tree(4), Tree(9)))
+print(rising(good), rising(bad))
+```
+```python tests
+check('a good one', lambda: rising(good), True)
+check('a 4 right of the 5', lambda: rising(bad), False)
+check('the same twice', lambda: rising(Tree(5, Tree(5))), False)
+check('a deep wrong one', lambda: rising(Tree(10, Tree(5, None, Tree(7, None, Tree(12))), Tree(15))), False)
+check('an empty one', lambda: rising(None), True)
+```
+```done
+Two ways to the same answer: limits from above, or the order of a walk. The second also says where it first goes wrong.
+```
+```python answer
+class Tree:
+    def __init__(self, value, left=None, right=None):
+        self.value, self.left, self.right = value, left, right
+
+
+def rising(tree):
+    last = None
+
+    def walk(node):
+        nonlocal last
+        if node is None:
+            return True
+        if not walk(node.left):
+            return False
+        if last is not None and node.value <= last:
+            return False
+        last = node.value
+        return walk(node.right)
+
+    return walk(tree)
+
+
+good = Tree(5, Tree(3), Tree(8, Tree(6), Tree(9)))
+bad = Tree(5, Tree(3), Tree(8, Tree(4), Tree(9)))
+```
+
+## Two that changed places
+A search tree was sound, until somebody swapped **two values** by mistake. Which two?
+
+Walk it between. Where the values were sorted, now somewhere they fall. If the two were neighbours, there is one fall. If not, there are two.
+
+- With one fall, the two are either side of it.
+- With two, the larger is just before the first fall, and the smaller just after the second.
+
+> **Then.** Write `swapped(tree)`: the two values, the smaller first.
+
+```python start swapped.py
+class Tree:
+    def __init__(self, value, left=None, right=None):
+        self.value, self.left, self.right = value, left, right
+
+
+def low(values):
+    if not values:
+        return None
+    m = len(values) // 2
+    return Tree(values[m], low(values[:m]), low(values[m + 1:]))
+
+
+def between(tree):
+    return between(tree.left) + [tree.value] + between(tree.right) if tree else []
+
+
+def swapped(tree):
+    return None
+
+
+print(between(low([1, 6, 3, 4, 5, 2, 7])), swapped(low([1, 6, 3, 4, 5, 2, 7])))
+```
+```python tests
+check('far apart', lambda: swapped(low([1, 6, 3, 4, 5, 2, 7])), (2, 6))
+check('neighbours', lambda: swapped(low([1, 2, 4, 3, 5])), (3, 4))
+check('the first and the last', lambda: swapped(low([9, 2, 3, 4, 5, 6, 7, 8, 1])), (1, 9))
+check('two of two', lambda: swapped(low([2, 1])), (1, 2))
+```
+```done
+A fall in a sorted walk is a fingerprint. Swap the two back, and the tree is sound again, with no node moved.
+```
+```python answer
+class Tree:
+    def __init__(self, value, left=None, right=None):
+        self.value, self.left, self.right = value, left, right
+
+
+def low(values):
+    if not values:
+        return None
+    m = len(values) // 2
+    return Tree(values[m], low(values[:m]), low(values[m + 1:]))
+
+
+def between(tree):
+    return between(tree.left) + [tree.value] + between(tree.right) if tree else []
+
+
+def swapped(tree):
+    values = between(tree)
+    falls = [i for i in range(len(values) - 1) if values[i] > values[i + 1]]
+    if not falls:
+        return None
+    return (values[falls[-1] + 1], values[falls[0]])
 ```
 
 # A heap
@@ -332,6 +822,119 @@ def take(heap):
     return top
 ```
 
+## A whole list at once
+To make a heap of a list you already have, you could `put` each one: n log n. There is a quicker way.
+
+Leave the list where it is. The second half are leaves, and a leaf is a heap of one. Walk back from the last parent, `n // 2 - 1`, to the root, and let each one **sink**.
+
+Most nodes are near the bottom, and have little room to sink. Added up, that is fewer swaps than there are nodes: O(n).
+
+> **Then.** Write `heapify(a)` with `sink`. It changes `a` itself, and gives back how many swaps it made.
+
+```python start heapify.py
+def sink(heap, at):
+    """Lets heap[at] sink while a child is smaller. Gives back how many swaps it made."""
+    swaps = 0
+    while True:
+        children = [i for i in (2 * at + 1, 2 * at + 2) if i < len(heap)]
+        least = min([at] + children, key=lambda i: heap[i])
+        if least == at:
+            return swaps
+        heap[at], heap[least] = heap[least], heap[at]
+        at, swaps = least, swaps + 1
+
+
+def heapify(a):
+    return 0
+
+
+a = [9, 8, 7, 6, 5, 4, 3, 2, 1]
+print(heapify(a), 'swaps:', a)
+```
+```python tests
+def is_heap(h):
+    return all(h[(i - 1) // 2] <= h[i] for i in range(1, len(h)))
+def made(a):
+    swaps = heapify(a)
+    return is_heap(a), swaps
+check('nine the wrong way round', lambda: made([9, 8, 7, 6, 5, 4, 3, 2, 1])[0], True)
+check('none, and one', lambda: (made([])[0], made([4])[0]), (True, True))
+import random
+check('a thousand at random', lambda: made([random.randrange(100) for _ in range(1000)])[0], True)
+def few():
+    a = list(range(10_000, 0, -1))
+    same = a
+    swaps = heapify(a)
+    return same is a and is_heap(a) and 0 < swaps < 10_000
+check('10,000 in fewer than 10,000 swaps', few)
+```
+```done
+Putting those 10,000 in one by one takes 113,631 swaps. Sinking from the bottom up takes 9,992: fewer than one a node.
+```
+```python answer
+def sink(heap, at):
+    swaps = 0
+    while True:
+        children = [i for i in (2 * at + 1, 2 * at + 2) if i < len(heap)]
+        least = min([at] + children, key=lambda i: heap[i])
+        if least == at:
+            return swaps
+        heap[at], heap[least] = heap[least], heap[at]
+        at, swaps = least, swaps + 1
+
+
+def heapify(a):
+    swaps = 0
+    for at in range(len(a) // 2 - 1, -1, -1):
+        swaps += sink(a, at)
+    return swaps
+```
+
+## Take, by hand
+Follow `take` on paper, twice, from this heap:
+
+```
+heap = [1, 3, 2, 7, 5, 8, 9]
+```
+
+Draw it as a tree first: 1 at the top, 3 and 2 under it, and so on. Then take the top. The last one goes up in its place, and sinks, each time towards the **smaller** child.
+
+> **Then.** Write the list as it is after the first take and after the second in `AFTER`. Then run it.
+
+```python start by_hand.py
+AFTER = {1: None, 2: None}
+
+print('after one take you said', AFTER[1], ', and after two', AFTER[2])
+```
+```python tests
+def take(heap):
+    top, last = heap[0], heap.pop()
+    if heap:
+        heap[0], at = last, 0
+        while True:
+            children = [i for i in (2 * at + 1, 2 * at + 2) if i < len(heap)]
+            least = min([at] + children, key=lambda i: heap[i])
+            if least == at:
+                break
+            heap[at], heap[least] = heap[least], heap[at]
+            at = least
+    return top
+def went():
+    h = [1, 3, 2, 7, 5, 8, 9]
+    take(h)
+    one = list(h)
+    take(h)
+    return one, list(h)
+check('after one take', lambda: AFTER[1], went()[0])
+check('after two', lambda: AFTER[2], went()[1])
+```
+```done
+The 9 goes to the top and sinks past the 2 and then the 8. A take touches one way down, and leaves the rest as it was.
+```
+```python answer
+AFTER = {1: [2, 3, 8, 7, 5, 9], 2: [3, 5, 8, 7, 9]}
+```
+
 # The best ten of a stream
 Numbers come without end, and at any moment you want the ten largest so far. You cannot keep them all.
 
@@ -376,6 +979,109 @@ def best(stream, k):
         elif one > heap[0]:
             heapq.heapreplace(heap, one)
     return sorted(heap, reverse=True)
+```
+
+## The nearest, the wrong way round
+Now the k points nearest to (0, 0), the smallest distances. The same idea turns round: keep k, with the **largest of the k on top**, since that is the one to go.
+
+Python's heap has only the smallest on top. This program forgot that, and gives the wrong points. Run it, and see which it keeps.
+
+The usual cure is a minus sign: put in `-distance`, and the smallest of those is the largest distance.
+
+> **Then.** Mend `nearest`.
+
+```python start nearest.py
+import heapq
+
+
+def nearest(points, k):
+    """The k points nearest to (0, 0), the nearest first."""
+    heap = []
+    for x, y in points:
+        far = x * x + y * y
+        if len(heap) < k:
+            heapq.heappush(heap, (far, x, y))
+        elif far < heap[0][0]:
+            heapq.heapreplace(heap, (far, x, y))
+    return [(x, y) for far, x, y in sorted(heap)]
+
+
+print(nearest([(3, 3), (5, -1), (-2, 4), (1, 1), (0, 2)], 2))
+```
+```python tests
+check('two of five', lambda: nearest([(3, 3), (5, -1), (-2, 4), (1, 1), (0, 2)], 2), [(1, 1), (0, 2)])
+check('one', lambda: nearest([(4, 4), (1, 0), (2, 2)], 1), [(1, 0)])
+check('as many as there are', lambda: nearest([(2, 0), (1, 0)], 5), [(1, 0), (2, 0)])
+check('the near ones come late', lambda: nearest([(9, 9), (8, 8), (7, 7), (2, 0), (0, 1)], 2), [(0, 1), (2, 0)])
+```
+```done
+The top of the heap is whatever has to go next. For the nearest, that is the furthest of those kept.
+```
+```python answer
+import heapq
+
+
+def nearest(points, k):
+    heap = []
+    for x, y in points:
+        far = x * x + y * y
+        if len(heap) < k:
+            heapq.heappush(heap, (-far, x, y))
+        elif far < -heap[0][0]:
+            heapq.heapreplace(heap, (-far, x, y))
+    return [(x, y) for far, x, y in sorted(heap, reverse=True)]
+```
+
+## Many sorted lists into one
+A thousand sorted lists, from a thousand machines, are to be one sorted list. Which number comes next? The smallest of the thousand **fronts**.
+
+A heap keeps those fronts. Take the smallest, write it out, and put in the next number of the list it came from. Each number goes in and out once: n log k, for k lists.
+
+Keep in the heap, beside each number, which list it came from and its place there.
+
+> **Then.** Write `merged(lists)`.
+
+```python start many.py
+import heapq
+
+
+def merged(lists):
+    """The numbers of some sorted lists, as one sorted list."""
+    heap = [(one[0], which, 0) for which, one in enumerate(lists) if one]
+    heapq.heapify(heap)
+    out = []
+    return out
+
+
+print(merged([[1, 4, 7], [2, 5], [0, 9], []]))
+```
+```python tests
+check('four lists', lambda: merged([[1, 4, 7], [2, 5], [0, 9], []]), [0, 1, 2, 4, 5, 7, 9])
+check('the same number in two', lambda: merged([[1, 3], [3, 4]]), [1, 3, 3, 4])
+check('no lists', lambda: merged([]), [])
+check('one list', lambda: merged([[5, 6]]), [5, 6])
+def many():
+    lists = [list(range(start, 10_000, 97)) for start in range(97)]
+    return merged(lists) == list(range(10_000))
+check('97 lists', many)
+```
+```done
+This is the last step of sorting more than fits in memory: sort pieces that fit, write them out, and merge them all at once.
+```
+```python answer
+import heapq
+
+
+def merged(lists):
+    heap = [(one[0], which, 0) for which, one in enumerate(lists) if one]
+    heapq.heapify(heap)
+    out = []
+    while heap:
+        value, which, at = heapq.heappop(heap)
+        out.append(value)
+        if at + 1 < len(lists[which]):
+            heapq.heappush(heap, (lists[which][at + 1], which, at + 1))
+    return out
 ```
 
 # A tree of letters
@@ -447,4 +1153,144 @@ def begins(trie, start):
 words = {}
 for word in ['algebra', 'algorithm', 'apple', 'al', 'bat']:
     put(words, word)
+```
+
+## How many begin so?
+To say how many words begin with `a`, `begins` gathers all of them. For a list of names that a box suggests as you type, that is too slow.
+
+Trade room for time. Let each node keep a **count** of the words that pass through it, under the key `'#'`. `put` adds one at every node on its way. Then the answer is one walk down, and a look at the count.
+
+> **Then.** Change `put` to keep the counts, let `begins` pass over them, and write `count_begins(trie, start)`. The words put in are all different.
+
+```python start counts.py on
+import random
+import time
+
+
+def count_begins(trie, start):
+    return len(begins(trie, start))
+
+
+r = random.Random(4)
+many = {}
+for word in {''.join(r.choice('abcdefghij') for _ in range(8)) for _ in range(20_000)}:
+    put(many, word)
+began = time.perf_counter()
+print([count_begins(many, letter) for letter in 'abc'], round(time.perf_counter() - began, 3), 's')
+```
+```python tests
+def made(all):
+    trie = {}
+    for word in all:
+        put(trie, word)
+    return trie
+check('al', lambda: count_begins(made(['algebra', 'algorithm', 'apple', 'al', 'bat']), 'al'), 3)
+check('a and b', lambda: [count_begins(made(['algebra', 'algorithm', 'apple', 'al', 'bat']), x) for x in 'ab'], [4, 1])
+check('nothing begins so', lambda: count_begins(made(['bat']), 'x'), 0)
+check('all of them', lambda: count_begins(made(['bat', 'be', 'b']), ''), 3)
+check('begins still works', lambda: begins(made(['bat', 'be']), 'b'), ['bat', 'be'])
+def quick():
+    r = random.Random(4)
+    all = {''.join(r.choice('abcdefghij') for _ in range(8)) for _ in range(20_000)}
+    trie = made(all)
+    began = time.perf_counter()
+    found = [count_begins(trie, letter) for letter in 'abcdefghij' * 20]
+    return sum(found[:10]) == len(all) and time.perf_counter() - began < 0.02
+check('200 questions within a fiftieth of a second', quick)
+```
+```done
+A number at every node, and the question costs the length of what was typed. Many a structure is made quick by one number kept up to date.
+```
+```python answer
+import random
+import time
+
+
+def put(trie, word):
+    trie['#'] = trie.get('#', 0) + 1
+    for letter in word:
+        trie = trie.setdefault(letter, {})
+        trie['#'] = trie.get('#', 0) + 1
+    trie[''] = {}
+
+
+def begins(trie, start):
+    for letter in start:
+        if letter not in trie:
+            return []
+        trie = trie[letter]
+    out = []
+
+    def gather(at, word):
+        for letter in sorted(at):
+            if letter == '':
+                out.append(word)
+            elif letter != '#':
+                gather(at[letter], word + letter)
+
+    gather(trie, start)
+    return out
+
+
+def count_begins(trie, start):
+    for letter in start:
+        if letter not in trie:
+            return 0
+        trie = trie[letter]
+    return trie.get('#', 0)
+```
+
+## The beginning they share
+What beginning do all the words share? For `flower`, `flow` and `flight` it is `fl`.
+
+Put them all in a trie. Then walk down from the top for as long as the way is **one**: a node with one letter under it, where no word ends.
+
+- Where a word ends, the shared beginning can be no longer.
+- Where the way splits, the words part.
+
+> **Then.** Write `shared(words)` with a trie.
+
+```python start shared.py
+def put(trie, word):
+    for letter in word:
+        trie = trie.setdefault(letter, {})
+    trie[''] = {}
+
+
+def shared(words):
+    trie = {}
+    for word in words:
+        put(trie, word)
+    return ''
+
+
+print(shared(['flower', 'flow', 'flight']))
+```
+```python tests
+check('flower, flow, flight', lambda: shared(['flower', 'flow', 'flight']), 'fl')
+check('nothing shared', lambda: shared(['dog', 'racecar']), '')
+check('one word is all of it', lambda: shared(['al', 'algebra', 'algorithm']), 'al')
+check('one word', lambda: shared(['moon']), 'moon')
+check('no words', lambda: shared([]), '')
+```
+```done
+The trie made the question a walk. Folders on a disk are a trie of names, and the same walk finds the folder they all lie in.
+```
+```python answer
+def put(trie, word):
+    for letter in word:
+        trie = trie.setdefault(letter, {})
+    trie[''] = {}
+
+
+def shared(words):
+    trie = {}
+    for word in words:
+        put(trie, word)
+    out = ''
+    while words and len(trie) == 1 and '' not in trie:
+        letter = next(iter(trie))
+        out += letter
+        trie = trie[letter]
+    return out
 ```
