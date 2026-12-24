@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <cmath>
 #include <csignal>
 #include <cstdint>
@@ -128,6 +129,35 @@ inline void block() {
     for (unsigned i = 0; i < n; i++) go(i);
   }
 }
+// The processor's threads that go through the blocks beside the one that launched them: started once and kept, since starting them
+// anew for every launch took longer than the work of a kernel launched many times over.
+struct Crew {
+  std::mutex at;
+  std::condition_variable told, back;
+  void (*job)(void *) = nullptr;
+  void *with = nullptr;
+  unsigned long round = 0;
+  size_t size = 0, wanted = 0, busy = 0;
+  // Held by whoever calls it.
+  void grow(size_t want) {
+    for (; size < want; size++)
+      std::thread([this, n = size, seen = round]() mutable {
+        std::unique_lock<std::mutex> lock(at);
+        for (;;) {
+          told.wait(lock, [&] { return round != seen; });
+          seen = round;
+          if (n >= wanted) continue;
+          auto [does, given] = std::pair(job, with);
+          lock.unlock();
+          does(given);
+          lock.lock();
+          if (--busy == 0) back.notify_all();
+        }
+      }).detach();
+  }
+};
+// Never ended: its threads wait in it until the program ends.
+inline Crew &crew() { static Crew &one = *new Crew; return one; }
 template <class F> void launch(Sizes sizes, F f) {
   const size_t threads = (size_t)sizes.block.x * sizes.block.y * sizes.block.z, blocks = (size_t)sizes.grid.x * sizes.grid.y * sizes.grid.z;
   if (!threads || threads > 1024 || !blocks) { says(cudaErrorInvalidConfiguration); return; }
@@ -145,10 +175,19 @@ template <class F> void launch(Sizes sizes, F f) {
       block();
     }
   };
-  std::vector<std::thread> others;
-  for (size_t i = 1; i < most; i++) others.emplace_back(take);
+  Crew &others = crew();
+  if (most > 1) {
+    std::lock_guard<std::mutex> lock(others.at);
+    others.grow(most - 1);
+    others.job = [](void *one) { (*(decltype(take) *)one)(); };
+    others.with = &take;
+    others.wanted = others.busy = most - 1;
+    others.round++;
+    others.told.notify_all();
+  }
   take();
-  for (auto &one : others) one.join();
+  std::unique_lock<std::mutex> lock(others.at);
+  others.back.wait(lock, [&] { return others.busy == 0; });
 }
 // What a kernel is given is worked out once, before it starts.
 template <class K> auto started(Sizes sizes, K kernel) {
