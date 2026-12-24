@@ -2,6 +2,7 @@ workspace: ml | Machine learning
 project: ml1 | 1 · Learning from examples
 
 # A rule with numbers in it
+## Numbers found from examples
 Ordinary programs are rules somebody wrote. In **machine learning** you write a rule with some numbers left open, and the numbers are found from examples.
 
 Here are flats: how large, and what they cost. The rule is a line: `price = w * size + b`. Two numbers are open, `w` and `b`. They are called **parameters**, and the rule is a **model**.
@@ -46,7 +47,105 @@ def model(size):
     return w * size + b
 ```
 
+## A line through two flats
+Guessing is slow. Here is a quicker way: pick two flats, and draw the line that goes through both.
+
+Its slope `w` is how much the price rises over how much the size rises, between the two. Then `b` is what is left: the first flat's price, less `w` times its size.
+
+> **Then.** Write `through(one, other)`, which gives the `w` and `b` of the line through two flats, each a pair of size and price. Is the line through the first and the last as good as yours?
+
+```python start through.py on
+def through(one, other):
+    """The w and b of the line through two flats, each (size, price)."""
+    return 0.0, 0.0
+
+
+w, b = through((sizes[0], prices[0]), (sizes[-1], prices[-1]))
+print('w =', w, '  b =', b)
+for size, price in zip(sizes, prices):
+    print('@dot flats/true', size, price)
+    print('@dot flats/model', size, model(size))
+print('the farthest off:', max(abs(model(s) - p) for s, p in zip(sizes, prices)))
+```
+```python tests
+check('a simple line', lambda: through((0, 10), (10, 30)), (2.0, 10.0))
+check('in either order', lambda: through((10, 30), (0, 10)), (2.0, 10.0))
+check('the first and the last flat', lambda: [round(one, 4) for one in through((30, 118), (110, 355))], [2.9625, 29.125])
+check('and it is never more than 25 off', lambda: max(abs(model(s) - p) for s, p in zip(sizes, prices)) <= 25)
+```
+```done
+Two flats were enough for a good line here. That holds only while the two can be trusted.
+```
+```python answer
+sizes = [30, 45, 50, 62, 75, 80, 95, 110]
+prices = [118, 160, 172, 215, 250, 262, 310, 355]
+w, b = 3.0, 25.0
+
+
+def model(size):
+    return w * size + b
+
+
+def through(one, other):
+    (x1, y1), (x2, y2) = one, other
+    w = (y2 - y1) / (x2 - x1)
+    return w, y1 - w * x1
+
+
+w, b = through((sizes[0], prices[0]), (sizes[-1], prices[-1]))
+```
+
+## One bad example
+Somebody typed the last price as 35, where it was 355. Now the line through the first and the last flat is wrong for every flat.
+
+You can still choose which two flats to draw through. Not every pair is as good: two flats close together give a slope that a little noise throws far off.
+
+> **Then.** Set `PICK` to the places of two flats in the list, so that the line is never more than 6 off any of the seven that were typed right.
+
+```python start typo.py
+sizes = [30, 45, 50, 62, 75, 80, 95, 110]
+prices = [118, 160, 172, 215, 250, 262, 310, 35]      # the last should say 355
+
+
+def through(one, other):
+    (x1, y1), (x2, y2) = one, other
+    w = (y2 - y1) / (x2 - x1)
+    return w, y1 - w * x1
+
+
+PICK = (0, 7)       # the places of the two flats the line goes through, from 0
+w, b = through((sizes[PICK[0]], prices[PICK[0]]), (sizes[PICK[1]], prices[PICK[1]]))
+for size, price in zip(sizes, prices):
+    print('@dot flats/true', size, price)
+    print('@dot flats/model', size, w * size + b)
+off = [abs(w * s + b - p) for s, p in zip(sizes[:7], prices[:7])]
+print('the most it is off a good flat:', max(off))
+```
+```python tests
+check('two different flats', lambda: PICK[0] != PICK[1])
+check('the typo is left out', lambda: 7 not in PICK)
+check('never more than 6 off a good flat', lambda: max(abs(w * s + b - p) for s, p in zip(sizes[:7], prices[:7])) <= 6)
+```
+```done
+Flats far apart make a steadier line. But you had to spot the typo yourself. A rule that listens to every flat at once, and weighs how wrong it is at each, is what comes next.
+```
+```python answer
+sizes = [30, 45, 50, 62, 75, 80, 95, 110]
+prices = [118, 160, 172, 215, 250, 262, 310, 35]
+
+
+def through(one, other):
+    (x1, y1), (x2, y2) = one, other
+    w = (y2 - y1) / (x2 - x1)
+    return w, y1 - w * x1
+
+
+PICK = (0, 6)
+w, b = through((sizes[PICK[0]], prices[PICK[0]]), (sizes[PICK[1]], prices[PICK[1]]))
+```
+
 # How wrong is it?
+## One number for how wrong
 To get better by itself, the computer needs **one number** that says how wrong the model is. That is the **loss**.
 
 The usual one: at each example take the difference, square it, and take the mean. Squaring does two things. Too much and too little both count, and one large mistake counts more than many small ones.
@@ -87,7 +186,108 @@ def loss(w, b):
     return sum((w * s + b - p) ** 2 for s, p in zip(sizes, prices)) / len(sizes)
 ```
 
+## Why square the mistakes?
+There is another way to say how wrong: the mean of the mistakes' sizes, with no squaring. The two can disagree about which model is better.
+
+Model A is 10 off at every flat. Model B is exactly right at seven flats, and 40 off at the eighth.
+
+> **Then.** Write `squared(errors)` and `absolute(errors)`. Before you run it, decide which model each one calls better, and write `'A'` or `'B'` in the two names below.
+
+```python start squares.py
+def squared(errors):
+    return 0.0
+
+
+def absolute(errors):
+    return 0.0
+
+
+A = [10, -10, 10, -10, 10, -10, 10, -10]
+B = [0, 0, 0, 0, 0, 0, 0, 40]
+SQUARED_PREFERS = None
+ABSOLUTE_PREFERS = None
+
+print('squared:  A', squared(A), '  B', squared(B))
+print('absolute: A', absolute(A), '  B', absolute(B))
+```
+```python tests
+check('squared', lambda: squared([3, -4]), 12.5)
+check('absolute', lambda: absolute([3, -4]), 3.5)
+check('the squares prefer', lambda: SQUARED_PREFERS, 'A')
+check('the sizes prefer', lambda: ABSOLUTE_PREFERS, 'B')
+```
+```done
+Squares hate one large mistake, and sizes do not mind it. Which you want depends on whether a rare wild miss is worse than many small ones. The squares also give a smooth valley, which the next lesson needs.
+```
+```python answer
+def squared(errors):
+    return sum(e * e for e in errors) / len(errors)
+
+
+def absolute(errors):
+    return sum(abs(e) for e in errors) / len(errors)
+
+
+A = [10, -10, 10, -10, 10, -10, 10, -10]
+B = [0, 0, 0, 0, 0, 0, 0, 40]
+SQUARED_PREFERS = 'A'
+ABSOLUTE_PREFERS = 'B'
+```
+
+## Find the floor by trying everything
+With a loss, finding the best line is a search: try many values of `w` and `b`, and keep the pair whose loss is the least.
+
+Try `w` from 0 to 6 in steps of 0.05, and `b` from 0 to 50 in steps of 1. Count how many times you had to work out the loss.
+
+> **Then.** Write `search()`, which gives the best `w` and `b` of that grid, and sets `TRIED` to how many losses it worked out.
+
+```python start search.py on
+TRIED = 0
+
+
+def search():
+    global TRIED
+    return 0.0, 0.0
+
+
+w, b = search()
+print('the best of the grid:', w, b, ' its loss:', loss(w, b))
+print('losses worked out:', TRIED)
+```
+```python tests
+check('the best pair', lambda: search(), (3.0, 25))
+check('every pair was tried once', lambda: (globals().update(TRIED=0), search(), TRIED)[2], 6171)
+check('and its loss is the least of all', lambda: (lambda best: all(best <= loss(i / 20, j) for i in range(121) for j in range(51)))(loss(*search())))
+```
+```done
+Six thousand losses for two numbers. A network of a million numbers could not be searched so in the life of the universe, and the next lesson finds the floor without looking everywhere.
+```
+```python answer
+sizes = [30, 45, 50, 62, 75, 80, 95, 110]
+prices = [118, 160, 172, 215, 250, 262, 310, 355]
+
+
+def loss(w, b):
+    return sum((w * s + b - p) ** 2 for s, p in zip(sizes, prices)) / len(sizes)
+
+
+TRIED = 0
+
+
+def search():
+    global TRIED
+    best = None
+    for i in range(121):
+        for j in range(51):
+            TRIED += 1
+            here = loss(i / 20, j)
+            if best is None or here < best[0]:
+                best = (here, i / 20, j)
+    return best[1], best[2]
+```
+
 # Feel which way is down
+## Walking down in fog
 You stand in the valley in fog. You cannot see the floor, but your feet feel **which way it slopes**. So take a step down, and feel again. That is **gradient descent**.
 
 The slope can be felt by trying: how much does the loss change if `w` is a tiny bit larger?
@@ -139,7 +339,117 @@ for step in range(30):
     w = w - rate * slope(w)
 ```
 
+## Two slopes, and one is wrong
+A model of two numbers stands in a valley with two directions. Feel each one alone: nudge `w` and hold `b` still, then nudge `b` and hold `w` still.
+
+This program does that, and walks. Its floor is at `w = 3` and `b = -1`, and it does not get there. Look at the two lines before you look at the code.
+
+> **Then.** Find the line that is wrong, and mend it.
+
+```python start two.py
+def loss(w, b):
+    return (w - 3) ** 2 + 2 * (b + 1) ** 2      # its floor is at w = 3 and b = -1
+
+
+def slopes(w, b, e=1e-5):
+    dw = (loss(w + e, b) - loss(w - e, b)) / (2 * e)
+    db = (loss(w + e, b) - loss(w - e, b)) / (2 * e)
+    return dw, db
+
+
+w, b = 0.0, 0.0
+for step in range(40):
+    print('@line walk/w', step, w)
+    print('@line walk/b', step, b)
+    dw, db = slopes(w, b)
+    w, b = w - 0.1 * dw, b - 0.1 * db
+print('it came to', round(w, 3), round(b, 3))
+```
+```python tests
+check('the slopes at 0 and 0', lambda: [round(one, 3) for one in slopes(0.0, 0.0)], [-6.0, 4.0])
+check('the slope of b alone, where w is at its floor', lambda: [round(one, 3) for one in slopes(3.0, 1.0)], [0.0, 8.0])
+check('it walked to the floor', lambda: (round(w, 2), round(b, 2)), (3.0, -1.0))
+```
+```done
+`b` walked just as `w` did, to 3, because it was feeling the slope of `w`. When one number of a model learns and another does not, look first at how its slope is found.
+```
+```python answer
+def loss(w, b):
+    return (w - 3) ** 2 + 2 * (b + 1) ** 2
+
+
+def slopes(w, b, e=1e-5):
+    dw = (loss(w + e, b) - loss(w - e, b)) / (2 * e)
+    db = (loss(w, b + e) - loss(w, b - e)) / (2 * e)
+    return dw, db
+
+
+w, b = 0.0, 0.0
+for step in range(40):
+    dw, db = slopes(w, b)
+    w, b = w - 0.1 * dw, b - 0.1 * db
+```
+
+## A valley with two floors
+Not every valley has one floor. This one has two, and a hill between them. Feeling the slope only ever takes you down the side you stand on, to the floor **nearest**, which need not be the lowest.
+
+One way out is simple: start from several places, walk from each, and keep the best place found.
+
+> **Then.** Write `lowest(starts)`: walk from each start with `walk`, and give back the place whose loss is the least. Is it the one farthest left?
+
+```python start floors.py
+def loss(w):
+    return (w * w - 4) ** 2 / 4 - w
+
+
+def slope(w):
+    return w ** 3 - 4 * w - 1
+
+
+def walk(w, rate=0.05, steps=200):
+    for _ in range(steps):
+        w = w - rate * slope(w)
+    return w
+
+
+def lowest(starts):
+    return walk(starts[0])
+
+
+for i in range(0, 81):
+    print('@line loss', i / 10 - 4, loss(i / 10 - 4))
+for start in (-3, 1):
+    print('from', start, 'it comes to', round(walk(start), 3))
+```
+```python tests
+check('from the left alone', lambda: round(lowest([-3, -1]), 3), -1.861)
+check('the lower floor, wherever it is', lambda: round(lowest([-3, 1]), 3), 2.115)
+check('in any order', lambda: round(lowest([1, -3, -1]), 3), 2.115)
+```
+```done
+The floor on the right is lower, and a walk from the left never finds it. Networks have valleys of millions of directions, and they are begun from many random places for this reason among others.
+```
+```python answer
+def loss(w):
+    return (w * w - 4) ** 2 / 4 - w
+
+
+def slope(w):
+    return w ** 3 - 4 * w - 1
+
+
+def walk(w, rate=0.05, steps=200):
+    for _ in range(steps):
+        w = w - rate * slope(w)
+    return w
+
+
+def lowest(starts):
+    return min((walk(one) for one in starts), key=loss)
+```
+
 # How long a step?
+## Too small, and too large
 The learning rate is the number people turn most. Run it and look at the three lines:
 
 - **Too small**: it creeps. After 25 steps it is still far away.
@@ -186,7 +496,107 @@ def walk(rate, steps=25, w=0.0):
     return way
 ```
 
+## On paper first
+Each step moves `w` against the slope, `2 · (w - 3)`. Work out one step from `w = 0` by hand, for a few rates, before any program does it for you.
+
+You will see a pattern: each step multiplies the distance to the floor by the same number, and that number depends only on the rate.
+
+> **Then.** On paper, find how far from the floor one step from 0 lands, for each rate in `PAPER`. Then write `far(rate, n)`, the distance after `n` steps, and `BORDER`, the rate where it stops coming nearer.
+
+```python start paper.py
+def walk(rate, steps=25, w=0.0):
+    way = [w]
+    for _ in range(steps):
+        w -= rate * 2 * (w - 3)
+        way.append(w)
+    return way
+
+
+PAPER = {0.25: None, 0.5: None, 0.75: None, 1.5: None}     # how far from 3, after one step
+BORDER = None
+
+
+def far(rate, n):
+    return 3.0
+
+
+for step, w in enumerate(walk(0.4, 6)):
+    print('@line w/rate-0.4', step, w)
+```
+```python tests
+check('one step, worked out by hand', lambda: [PAPER[one] for one in (0.25, 0.5, 0.75, 1.5)], [1.5, 0, 1.5, 6])
+check('the rule after many steps', lambda: [round(far(r, n), 6) for r, n in ((0.1, 10), (0.9, 7), (1.2, 4))], [round(abs(walk(r, n)[-1] - 3), 6) for r, n in ((0.1, 10), (0.9, 7), (1.2, 4))])
+check('no steps at all', lambda: far(0.3, 0), 3.0)
+check('the border', lambda: BORDER, 1)
+```
+```done
+The distance is multiplied by `|1 - 2 · rate|` each step. Below 1 it shrinks, at 1 it bounces for ever, above 1 it grows. A real valley is steeper in some places than others, so its border moves as you walk.
+```
+```python answer
+def walk(rate, steps=25, w=0.0):
+    way = [w]
+    for _ in range(steps):
+        w -= rate * 2 * (w - 3)
+        way.append(w)
+    return way
+
+
+PAPER = {0.25: 1.5, 0.5: 0, 0.75: 1.5, 1.5: 6}
+BORDER = 1
+
+
+def far(rate, n):
+    return 3 * abs(1 - 2 * rate) ** n
+```
+
+## A rate that shrinks
+A rate need not stay the same. Begin large, to cover ground, and make it smaller as you go, so that it settles.
+
+Here the walk begins with 1.2, which on its own flies away. Every step after may use a smaller rate, never a larger one.
+
+> **Then.** Write `schedule(step)`, the rate of each step. It begins at 1.2, never grows, and lands within 0.001 of the floor in 25 steps.
+
+```python start schedule.py
+def walk(rates, w=0.0):
+    way = [w]
+    for rate in rates:
+        w -= rate * 2 * (w - 3)
+        way.append(w)
+    return way
+
+
+def schedule(step):
+    return 1.2
+
+
+rates = [schedule(step) for step in range(25)]
+for step, w in enumerate(walk(rates)):
+    print('@line w', step, w)
+    print('@line rate', step, rates[step] if step < 25 else rates[-1])
+```
+```python tests
+check('it begins at 1.2', lambda: schedule(0), 1.2)
+check('it never grows', lambda: all(schedule(n + 1) <= schedule(n) for n in range(24)))
+check('it lands', lambda: abs(walk([schedule(n) for n in range(25)])[-1] - 3) < 0.001)
+```
+```done
+The first steps flew away and the later ones came back. Large models are trained so: a rate that warms up, and then falls slowly to nearly nothing.
+```
+```python answer
+def walk(rates, w=0.0):
+    way = [w]
+    for rate in rates:
+        w -= rate * 2 * (w - 3)
+        way.append(w)
+    return way
+
+
+def schedule(step):
+    return 1.2 * 0.8 ** step
+```
+
 # The slope on paper
+## The slope worked out
 Feeling the slope by trying needs the loss twice for every parameter. A model with a million would need two million. But the slope can be worked out on paper.
 
 The loss of one example is `(w·x + b - y)²`. Call what is in the brackets `error`. Then:
@@ -245,7 +655,142 @@ for step in range(1000):
     w, b = w - 0.3 * dw, b - 0.3 * db
 ```
 
+## Which of three is right?
+Slopes from paper are easy to get wrong by a sign or a 2, and the model still learns, only badly. So hold them against slopes that were felt.
+
+Here are three that claim to be the slopes of the same loss. Two of them are wrong, and each in a different way.
+
+> **Then.** Write `gap(slopes, w, b)`, the largest difference between what `slopes` says and what `felt` says. Use it to find the one that is right, and write its letter in `RIGHT`.
+
+```python start gap.py
+xs = [0.30, 0.45, 0.50, 0.62, 0.75, 0.80, 0.95, 1.10]
+ys = [1.18, 1.60, 1.72, 2.15, 2.50, 2.62, 3.10, 3.55]
+
+
+def loss(w, b):
+    return sum((w * x + b - y) ** 2 for x, y in zip(xs, ys)) / len(xs)
+
+
+def felt(w, b, e=1e-6):
+    return (loss(w + e, b) - loss(w - e, b)) / (2 * e), (loss(w, b + e) - loss(w, b - e)) / (2 * e)
+
+
+def slopes_a(w, b):
+    errors = [w * x + b - y for x, y in zip(xs, ys)]
+    return 2 * sum(e * x for e, x in zip(errors, xs)) / len(xs), sum(errors) / len(xs)
+
+
+def slopes_b(w, b):
+    errors = [y - (w * x + b) for x, y in zip(xs, ys)]
+    return 2 * sum(e * x for e, x in zip(errors, xs)) / len(xs), 2 * sum(errors) / len(xs)
+
+
+def slopes_c(w, b):
+    errors = [y - (w * x + b) for x, y in zip(xs, ys)]
+    return -2 * sum(e * x for e, x in zip(errors, xs)) / len(xs), -2 * sum(errors) / len(xs)
+
+
+def gap(slopes, w, b):
+    return 0.0
+
+
+RIGHT = None
+for name, one in (('a', slopes_a), ('b', slopes_b), ('c', slopes_c)):
+    print(name, gap(one, 1.0, 0.5))
+```
+```python tests
+check('the gap of slopes that are always 0', lambda: gap(lambda w, b: (0, 0), 0.0, 0.0), max(abs(one) for one in felt(0.0, 0.0)))
+check('the gap of a', lambda: round(gap(slopes_a, 1.0, 0.5), 4), round(abs(slopes_a(1.0, 0.5)[1] - felt(1.0, 0.5)[1]), 4))
+check('the right one', lambda: RIGHT, 'c')
+```
+```done
+`a` lost the 2 of `b`, and `b` turned both signs round. Each would still have walked somewhere. This test, called a gradient check, is how people make sure of slopes written by hand.
+```
+```python answer
+xs = [0.30, 0.45, 0.50, 0.62, 0.75, 0.80, 0.95, 1.10]
+ys = [1.18, 1.60, 1.72, 2.15, 2.50, 2.62, 3.10, 3.55]
+
+
+def loss(w, b):
+    return sum((w * x + b - y) ** 2 for x, y in zip(xs, ys)) / len(xs)
+
+
+def felt(w, b, e=1e-6):
+    return (loss(w + e, b) - loss(w - e, b)) / (2 * e), (loss(w, b + e) - loss(w, b - e)) / (2 * e)
+
+
+def slopes_a(w, b):
+    errors = [w * x + b - y for x, y in zip(xs, ys)]
+    return 2 * sum(e * x for e, x in zip(errors, xs)) / len(xs), sum(errors) / len(xs)
+
+
+def slopes_b(w, b):
+    errors = [y - (w * x + b) for x, y in zip(xs, ys)]
+    return 2 * sum(e * x for e, x in zip(errors, xs)) / len(xs), 2 * sum(errors) / len(xs)
+
+
+def slopes_c(w, b):
+    errors = [y - (w * x + b) for x, y in zip(xs, ys)]
+    return -2 * sum(e * x for e, x in zip(errors, xs)) / len(xs), -2 * sum(errors) / len(xs)
+
+
+def gap(slopes, w, b):
+    return max(abs(one - other) for one, other in zip(slopes(w, b), felt(w, b)))
+
+
+RIGHT = 'c'
+```
+
+## Straight to the floor
+For a line, there is no need to walk. At the floor both slopes are 0, and those two sums can be solved on paper. With `mx` and `my` the means of `xs` and `ys`:
+
+- `w` is the sum of `(x - mx) · (y - my)`, over the sum of `(x - mx)²`;
+- `b` is `my - w · mx`, so the line goes through the middle of the flats.
+
+> **Then.** Write `floor(xs, ys)`, which gives `w` and `b` so. Does it agree with what a thousand steps found?
+
+```python start floor.py on
+def floor(xs, ys):
+    return 0.0, 0.0
+
+
+print('walked to   ', w, b)
+print('worked out  ', floor(xs, ys))
+```
+```python tests
+check('three points on a line', lambda: [round(one, 9) for one in floor([0, 1, 2], [1, 3, 5])], [2, 1])
+check('the floor of the flats', lambda: [round(one, 6) for one in floor(xs, ys)], [2.976011, 0.267653])
+check('both slopes are 0 there', lambda: max(abs(one) for one in slopes(*floor(xs, ys))) < 1e-9)
+check('the walk agrees', lambda: max(abs(a - c) for a, c in zip(floor(xs, ys), (w, b))) < 1e-6)
+```
+```done
+This is least squares, worked out by Gauss and Legendre two hundred years ago. A network has no such answer on paper, and so it walks.
+```
+```python answer
+xs = [0.30, 0.45, 0.50, 0.62, 0.75, 0.80, 0.95, 1.10]
+ys = [1.18, 1.60, 1.72, 2.15, 2.50, 2.62, 3.10, 3.55]
+
+
+def slopes(w, b):
+    errors = [w * x + b - y for x, y in zip(xs, ys)]
+    n = len(xs)
+    return 2 * sum(e * x for e, x in zip(errors, xs)) / n, 2 * sum(errors) / n
+
+
+w, b = 0.0, 0.0
+for step in range(1000):
+    dw, db = slopes(w, b)
+    w, b = w - 0.3 * dw, b - 0.3 * db
+
+
+def floor(xs, ys):
+    mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
+    w = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / sum((x - mx) ** 2 for x in xs)
+    return w, my - w * mx
+```
+
 # More than one thing to go by
+## A weight for each input
 A flat has a size, a floor and an age. Each gets a weight of its own, and the model adds up: `w1·x1 + w2·x2 + w3·x3 + b`.
 
 Multiplying two rows of numbers one by one and adding up is the **dot product**. You will meet it everywhere: it is nearly all that a neural network does.
@@ -304,4 +849,86 @@ for step in range(40):
         error = dot(w, row) + b - y
         w = [one - 0.1 * error * x for one, x in zip(w, row)]
         b -= 0.1 * error
+```
+
+## All at once, or one by one?
+Above, the weights were corrected after every row: 200 small corrections in each pass over the rows. The other way is one correction a pass, against the **mean** slope of all the rows.
+
+Each such step is surer, since it has heard from everyone. But there are far fewer of them.
+
+> **Then.** Write `batch_step(w, b, rate)`: one step against the mean slope of all rows. Before you run it, write in `FEWER` which of the two you think needs fewer passes to come within 0.05 of the true weights.
+
+```python start batch.py on
+def batch_step(w, b, rate):
+    return w, b
+
+
+FEWER = None        # 'one by one' or 'all at once'
+
+
+def passes(step):
+    w, b, done = [0.0, 0.0, 0.0], 0.0, 0
+    while max(abs(one - t) for one, t in zip(w, TRUE)) > 0.05 and done < 5000:
+        w, b = step(w, b)
+        done += 1
+    return done
+
+
+def one_by_one(w, b):
+    for row, y in zip(rows, ys):
+        error = dot(w, row) + b - y
+        w = [one - 0.1 * error * x for one, x in zip(w, row)]
+        b -= 0.1 * error
+    return w, b
+
+
+print('one by one: ', passes(one_by_one), 'passes')
+print('all at once:', passes(lambda w, b: batch_step(w, b, 1.0)), 'passes')
+```
+```python tests
+check('one step from nothing', lambda: [round(one, 6) for one in batch_step([0.0, 0.0, 0.0], 0.0, 1.0)[0]], [round(sum(y * row[i] for row, y in zip(rows, ys)) / len(rows), 6) for i in range(3)])
+check('and its b', lambda: round(batch_step([0.0, 0.0, 0.0], 0.0, 1.0)[1], 6), round(sum(ys) / len(ys), 6))
+check('it gets there, in under 60 passes', lambda: 40 <= passes(lambda w, b: batch_step(w, b, 1.0)) < 60)
+check('which needed fewer', lambda: FEWER, 'one by one')
+```
+```done
+One by one took 3 passes, all at once 47. A single row is a noisy guess at the slope, and still 200 noisy steps beat one sure one. Large models take the middle way: a few hundred rows at a time.
+```
+```python answer
+import random
+
+random.seed(1)
+TRUE = [3.0, 0.5, -1.0]
+rows = [[random.random() for _ in TRUE] for _ in range(200)]
+
+
+def dot(a, b):
+    return sum(x * y for x, y in zip(a, b))
+
+
+ys = [sum(t * x for t, x in zip(TRUE, row)) + 2 for row in rows]
+w, b = [0.0, 0.0, 0.0], 0.0
+for step in range(40):
+    for row, y in zip(rows, ys):
+        error = dot(w, row) + b - y
+        w = [one - 0.1 * error * x for one, x in zip(w, row)]
+        b -= 0.1 * error
+
+
+def batch_step(w, b, rate):
+    errors = [dot(w, row) + b - y for row, y in zip(rows, ys)]
+    n = len(rows)
+    w = [one - rate * sum(e * row[i] for e, row in zip(errors, rows)) / n for i, one in enumerate(w)]
+    return w, b - rate * sum(errors) / n
+
+
+FEWER = 'one by one'
+
+
+def passes(step):
+    w, b, done = [0.0, 0.0, 0.0], 0.0, 0
+    while max(abs(one - t) for one, t in zip(w, TRUE)) > 0.05 and done < 5000:
+        w, b = step(w, b)
+        done += 1
+    return done
 ```
