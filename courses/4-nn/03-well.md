@@ -7,6 +7,78 @@ If all weights begin alike, all neurons of a layer do the same, get the same bla
 
 Send numbers through 30 layers. Weights a little too small, and everything fades to nothing. A little too large, and it grows without end. Either way no blame comes back.
 
+Play it below, and turn the gain: a little under 1, and the bars sink; a little over, and they climb off the top.
+
+```sim
+// A signal passed through layers of ReLU, one layer each step: the bars are its size after each layer, drawn on a scale of powers of ten.
+// Watch a gain below 1 fade towards nothing and one above 1 grow without end. Near 1 it wanders, by chance, but stays near the line.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'gain', kind: 'number', default: 0.8, range: [0.5, 1.5, 0.05], says: 'The spread of the weights, as a share of √(2/n)' },
+          { name: 'width', kind: 'number', default: 64, range: [16, 128, 16], says: 'How many neurons each layer has' },
+        ],
+        measures: [{ name: 'size' }],
+      },
+      init(params, seed) {
+        let random = seed;
+        const gauss = () => {
+          const [u, a] = drawn(random);
+          const [v, b] = drawn(a);
+          random = b;
+          return Math.sqrt(-2 * Math.log(1 - u)) * Math.cos(2 * Math.PI * v);
+        };
+        const x = Array.from({ length: params.width }, gauss);
+        const size = Math.sqrt(x.reduce((all, one) => all + one * one, 0) / x.length);
+        return { x, random, gain: params.gain, sizes: [size], layer: 0 };
+      },
+      step(state) {
+        if (state.layer >= 30) return state;
+        let random = state.random;
+        const gauss = () => {
+          const [u, a] = drawn(random);
+          const [v, b] = drawn(a);
+          random = b;
+          return Math.sqrt(-2 * Math.log(1 - u)) * Math.cos(2 * Math.PI * v);
+        };
+        const n = state.x.length;
+        const spread = state.gain * Math.sqrt(2 / n);
+        const x = state.x.map(() => Math.max(0, state.x.reduce((all, one) => all + gauss() * spread * one, 0)));
+        const size = Math.sqrt(x.reduce((all, one) => all + one * one, 0) / n);
+        return { ...state, x, random, sizes: [...state.sizes, size], layer: state.layer + 1 };
+      },
+      measures: (state) => ({ size: Math.min(1e6, state.sizes.at(-1)) }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const floor = view.height - 36;
+        const tall = floor - 16;
+        const wide = (view.width - 24) / 31;
+        const at = (size) => floor - ((Math.max(-3, Math.min(3, Math.log10(Math.max(size, 1e-9)))) + 3) / 6) * tall;
+        c.strokeStyle = view.look.line;
+        c.beginPath();
+        c.moveTo(12, at(1));
+        c.lineTo(view.width - 12, at(1));
+        c.stroke();
+        state.sizes.forEach((size, layer) => {
+          c.fillStyle = size > 2 ? view.look.tints.orange : size < 0.5 ? view.look.tints.blue : view.look.accent;
+          const top = at(size);
+          c.fillRect(12 + layer * wide + 1, Math.min(top, at(1)), Math.max(1, wide - 2), Math.max(1, Math.abs(at(1) - top)));
+        });
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        c.fillText(`After ${state.layer} layers the size is ${state.sizes.at(-1).toPrecision(3)}. The line is a size of 1.`, 12, view.height - 12);
+      },
+      says: (state) => `After ${state.layer} layers the size is ${state.sizes.at(-1).toPrecision(3)}.`,
+    },
+  },
+  { title: 'Through thirty layers', steps: 30, rate: 4, charts: ['size'] },
+);
+```
+
 Each neuron adds up `n` inputs. To keep the size as it is, the weights should have a spread of **√(2/n)** where ReLU is used, since ReLU throws half away.
 
 **In practice.** Libraries begin each layer's weights at random, with a spread worked out from its number of inputs. Without that care, a deep network may not learn at all.
@@ -173,6 +245,22 @@ SAME = True
 ## Multiplied on the way back
 Blame is multiplied by each layer's slope on its way back. The steepest slope of the old sigmoid is **0.25**. After ten layers, at best, a millionth is left. The first layers learn nothing.
 
+See the table as a chart: what is left after each layer, at three slopes.
+
+| Layers | Sigmoid at best, 0.25 | A slope of 0.5 | ReLU where on, 1 |
+|---:|---:|---:|---:|
+| 0 | 1 | 1 | 1 |
+| 1 | 0.25 | 0.5 | 1 |
+| 2 | 0.0625 | 0.25 | 1 |
+| 3 | 0.015625 | 0.125 | 1 |
+| 4 | 0.0039062 | 0.0625 | 1 |
+| 5 | 0.0009766 | 0.03125 | 1 |
+| 6 | 0.0002441 | 0.015625 | 1 |
+| 7 | 0.000061 | 0.0078125 | 1 |
+| 8 | 0.0000153 | 0.0039062 | 1 |
+| 9 | 0.0000038 | 0.0019531 | 1 |
+| 10 | 0.000001 | 0.0009766 | 1 |
+
 This **vanishing gradient** held up deep learning for twenty years.
 
 ReLU has a slope of 1 where it is on. Whatever comes through, comes through whole.
@@ -212,6 +300,8 @@ TANH = 14
 The other side of the ridge: layers whose slopes are above 1. Thirty layers that each give 1.5 multiply the blame by nearly 200,000, and one step against it throws the weights far away.
 
 The usual mend is plain. Measure the length of the whole slope, the root of the sum of its squares. If it is longer than some limit, shrink it to that length, keeping its direction. This is **clipping**.
+
+![Clipping: a slope no longer than most is kept as it is; one beyond it is shrunk to most, the same way](figures/nn3-clip.svg)
 
 > **Then.** Write `clip(g, most)`: the slope `g` as it is if it is no longer than `most`, and else shrunk to that length.
 
@@ -259,6 +349,15 @@ def clip(g, most):
 # A way round
 ## Add what came in
 However deep the network, let there be a way on which nothing is lost. A **residual** layer does not give `f(x)`, but **`x + f(x)`**. It only says what should be different.
+
+```diagram
+across
+title: A residual layer: what came in goes round the layer and is added to what the layer found
+x[x]:::0 --> f[The layer, f]:::1
+f -- what it found --> add(Add the two):::2
+x -- the way round --> add
+add --> out[x + f(x)]:::3
+```
 
 The slope of `x + f(x)` is `1 + f'(x)`. So even if f has a slope of nearly 0, a 1 is there, and the blame walks through.
 
@@ -392,6 +491,89 @@ This valley is a gorge: steep from side to side, and hardly falling along its le
 Think of a heavy ball instead. It keeps some of its speed. Going to and fro cancels out, and going along adds up. That is **momentum**.
 
 `v = keep · v + slope`, and then `w = w - rate · v`.
+
+Play the two balls below. The grey one only follows the slope; the bright one keeps some of its speed.
+
+```sim
+// Two balls in a gorge, steep from side to side and nearly flat along it. The grey one only follows the slope; the bright one keeps some of its speed.
+// Watch the grey one bounce between the walls and creep, while the kept speed of the other cancels across the gorge and adds up along it.
+const loss = ([x, y], steep) => 0.5 * (x * x + steep * y * y);
+const told = (state) => `Step ${state.at}: the plain ball's loss is ${loss(state.plain.at(-1), state.steep).toPrecision(2)}, the rolling one's ${loss(state.rolling.at(-1), state.steep).toPrecision(2)}.`;
+
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'keep', kind: 'number', default: 0.4, range: [0, 0.5, 0.05], says: 'The share of its speed the bright ball keeps each step' },
+          { name: 'steep', kind: 'number', default: 55, range: [40, 60, 5], says: 'How steep the walls are, against the floor along the gorge' },
+        ],
+        measures: [{ name: 'plain' }, { name: 'rolling' }],
+      },
+      init: (params) => ({ keep: params.keep, steep: params.steep, plain: [[10, 1]], rolling: [[10, 1]], v: [0, 0], at: 0 }),
+      step(state) {
+        if (state.at >= 120) return state;
+        const rate = 0.03;
+        const slope = ([x, y]) => [x, state.steep * y];
+        const [px, py] = state.plain.at(-1);
+        const [gx, gy] = slope([px, py]);
+        const [rx, ry] = state.rolling.at(-1);
+        const [hx, hy] = slope([rx, ry]);
+        const v = [state.keep * state.v[0] + hx, state.keep * state.v[1] + hy];
+        return {
+          ...state,
+          plain: [...state.plain, [px - rate * gx, py - rate * gy]],
+          rolling: [...state.rolling, [rx - rate * v[0], ry - rate * v[1]]],
+          v,
+          at: state.at + 1,
+        };
+      },
+      measures: (state) => ({ plain: loss(state.plain.at(-1), state.steep), rolling: loss(state.rolling.at(-1), state.steep) }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const left = 24;
+        const wide = view.width - 48;
+        const middle = (view.height - 30) / 2;
+        const high = middle - 16;
+        const to = ([x, y]) => [left + ((11 - x) / 12) * wide, middle - (y / 1.3) * high];
+        c.strokeStyle = view.look.line;
+        for (const level of [0.5, 2, 8, 32]) {
+          c.beginPath();
+          for (let t = 0; t <= 64; t += 1) {
+            const a = (t / 64) * 2 * Math.PI;
+            const [sx, sy] = to([Math.sqrt(2 * level) * Math.cos(a), Math.sqrt((2 * level) / state.steep) * Math.sin(a)]);
+            if (t === 0) c.moveTo(sx, sy);
+            else c.lineTo(sx, sy);
+          }
+          c.stroke();
+        }
+        const path = (way, colour) => {
+          c.strokeStyle = colour;
+          c.beginPath();
+          way.forEach((one, at) => {
+            const [sx, sy] = to(one);
+            if (at === 0) c.moveTo(sx, sy);
+            else c.lineTo(sx, sy);
+          });
+          c.stroke();
+          const [sx, sy] = to(way.at(-1));
+          c.fillStyle = colour;
+          c.fillRect(sx - 4, sy - 4, 8, 8);
+        };
+        path(state.plain, view.look.dim);
+        path(state.rolling, view.look.accent);
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        c.fillText(told(state), 12, view.height - 10);
+      },
+      says: told,
+    },
+  },
+  { title: 'A ball that keeps its speed', steps: 120, rate: 10, charts: ['plain', 'rolling'] },
+);
+```
 
 **In practice.** Momentum is built into the methods most networks are trained with, and 0.9 is a common value for `keep`. Adam, in the next lesson, has it inside.
 
@@ -528,6 +710,16 @@ def best_keep(keeps):
 Some weights get large slopes, others tiny ones. One learning rate cannot suit both.
 
 **Adam** keeps two running means for each weight: of its slope, `m`, and of its slope squared, `v`. Then it steps by `m / √v`. So every weight takes steps of about the same length, however steep its place is.
+
+```diagram
+across
+title: One step of Adam, for one weight: two running means of its slope, and a step by their ratio
+g[Its slope, g]:::0 --> m[m, the mean of g]:::1
+g --> v[v, the mean of g squared]:::2
+m --> step(Step by m over the root of v):::3
+v --> step
+step --> w[The weight]:::4
+```
 
 The means begin at 0 and are too small at first. That is mended by dividing by `1 - keep^t`, with t the number of the step.
 
@@ -671,6 +863,17 @@ def own(steep, rate, steps):
 The true slope takes all examples. The slope of a few, a **batch**, is a guess at it, and far cheaper.
 
 How good a guess? Its noise falls with the **square root** of the batch. Four times the examples, half the noise. So from 1 to 64 much is won, and from 10,000 to 40,000 little, at four times the work.
+
+The noise, for slopes whose own spread is 1. See it as a chart: the line flattens long before the work stops growing.
+
+| Batch | Noise of its slope | Examples looked at |
+|---:|---:|---:|
+| 1 | 1.000 | 1 |
+| 4 | 0.500 | 4 |
+| 16 | 0.250 | 16 |
+| 64 | 0.125 | 64 |
+| 256 | 0.062 | 256 |
+| 1024 | 0.031 | 1024 |
 
 A little noise even helps: it shakes the network out of poor places.
 
@@ -823,6 +1026,8 @@ There is a second way to normalise. Take one number of a layer, look at it in ev
 
 A batch is a table: a row for each example, a column for each number. Layer normalisation works along a row, and batch normalisation down a column.
 
+![A batch as a table: layer normalisation works along one example's row, batch normalisation down one number's column](figures/nn3-norm.svg)
+
 > **Then.** Write `batch_norm(rows)`, with the same `1e-5`. Before you run it, decide what it makes of a batch of a single row, and write that in `ALONE`.
 
 ```python start across.py on
@@ -919,6 +1124,85 @@ def rms_norm(x, scale=1.0):
 While learning, switch off each neuron with a chance of one half, others each time. That is **dropout**. Nobody can rely on one particular colleague, so each has to be useful by itself. It overfits less.
 
 In use, everyone is there. Then the sums would be twice as large as in training. So in training, those that stay speak **louder**: divided by the chance to stay.
+
+Play it, and watch the team change each step while the mean keeps to the whole.
+
+```sim
+// A layer of neurons in training: each step a new team is switched off at random, and those that stay speak louder, divided by the chance to stay.
+// Watch the sum jump from step to step, while its running mean settles on the sum the whole team gives in use.
+const told = (state) => `Step ${state.at}: this team says ${state.sum.toFixed(2)}, the mean so far is ${state.mean.toFixed(2)}, and all of them say ${state.full.toFixed(2)}.`;
+
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'away', kind: 'number', default: 0.5, range: [0, 0.8, 0.1], says: 'The chance that a neuron is switched off' },
+          { name: 'neurons', kind: 'number', default: 10, range: [4, 16, 1], says: 'How many neurons the layer has' },
+        ],
+        measures: [{ name: 'sum' }, { name: 'mean' }],
+      },
+      init(params, seed) {
+        let random = seed;
+        const says = [];
+        for (let n = 0; n < params.neurons; n += 1) {
+          const [one, next] = drawn(random);
+          random = next;
+          says.push(Math.round((0.2 + one) * 10) / 10);
+        }
+        const full = says.reduce((all, one) => all + one, 0);
+        return { says, on: says.map(() => true), away: params.away, random, at: 0, sum: full, total: 0, mean: full, full };
+      },
+      step(state) {
+        let random = state.random;
+        const on = state.says.map(() => {
+          const [one, next] = drawn(random);
+          random = next;
+          return one >= state.away;
+        });
+        const sum = state.says.reduce((all, one, at) => all + (on[at] ? one / (1 - state.away) : 0), 0);
+        const total = state.total + sum;
+        return { ...state, on, random, at: state.at + 1, sum, total, mean: total / (state.at + 1) };
+      },
+      measures: (state) => ({ sum: state.sum, mean: state.mean }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const n = state.says.length;
+        const wide = (view.width - 24) / n;
+        state.says.forEach((one, at) => {
+          c.fillStyle = state.on[at] ? view.look.accent : view.look.faint;
+          const tall = Math.min(140, state.on[at] ? (one / (1 - state.away)) * 40 : one * 40);
+          c.fillRect(12 + at * wide + 4, 150 - tall, wide - 8, tall);
+        });
+        const scale = (view.width - 24) / (state.full * 3);
+        const bar = (y, value, colour) => {
+          c.fillStyle = colour;
+          c.fillRect(12, y, Math.min(view.width - 24, value * scale), 14);
+        };
+        bar(190, state.sum, view.look.inks[1]);
+        bar(214, state.mean, view.look.inks[2]);
+        c.strokeStyle = view.look.ink;
+        c.beginPath();
+        c.moveTo(12 + state.full * scale, 180);
+        c.lineTo(12 + state.full * scale, 238);
+        c.stroke();
+        c.fillStyle = view.look.dim;
+        c.font = '12px sans-serif';
+        c.fillText('this step', 12, 186);
+        c.fillText('the mean of all steps; the line is the whole team', 12, 252);
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        c.fillText(told(state), 12, view.height - 12);
+      },
+      says: told,
+    },
+  },
+  { title: 'Half the team away', steps: 200, rate: 8, charts: ['sum', 'mean'] },
+);
+```
+
 
 **In practice.** Libraries switch dropout off when a model is put to use, by a setting for training or not. Forgetting that setting is a common mistake: the model then gives a different answer each time.
 

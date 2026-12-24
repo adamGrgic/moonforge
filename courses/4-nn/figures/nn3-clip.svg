@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 300" width="520" height="300" font-family="sans-serif" font-size="13" fill="none" stroke="currentColor">
+<title>Clipping a slope: one inside the limit is kept as it is; one beyond it is shrunk to the limit, keeping its direction</title>
+<defs>
+<marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor" stroke="none"/></marker>
+</defs>
+<circle cx="200" cy="160" r="90" fill="currentColor" fill-opacity="0.07" stroke-opacity="0.5"/>
+<text x="200" y="262" text-anchor="middle" fill="currentColor" stroke="none" fill-opacity="0.7">every slope no longer than most</text>
+<line x1="200" y1="160" x2="140" y2="125" stroke-width="2" marker-end="url(#head)"/>
+<text x="104" y="114" fill="currentColor" stroke="none">kept as it is</text>
+<line x1="200" y1="160" x2="440" y2="40" stroke-width="2" stroke-dasharray="6 5" stroke-opacity="0.55" marker-end="url(#head)"/>
+<text x="318" y="26" fill="currentColor" stroke="none" fill-opacity="0.7">a slope that grew</text>
+<line x1="200" y1="160" x2="280.5" y2="119.8" stroke-width="3" marker-end="url(#head)"/>
+<text x="292" y="136" fill="currentColor" stroke="none">shrunk to most, the same way</text>
+<line x1="200" y1="160" x2="290" y2="160" stroke-opacity="0.5"/>
+<text x="245" y="176" text-anchor="middle" fill="currentColor" stroke="none" fill-opacity="0.7">most</text>
+<circle cx="200" cy="160" r="3" fill="currentColor" stroke="none"/>
+</svg>

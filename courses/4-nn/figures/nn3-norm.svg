@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 300" width="620" height="300" font-family="sans-serif" font-size="13" fill="none" stroke="currentColor">
+<title>A batch as a table: a row for each example, a column for each number of the layer. Layer normalisation works along a row, batch normalisation down a column</title>
+<defs><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="currentColor" stroke="none"/></marker></defs>
+<rect x="150" y="84" width="312" height="34" fill="currentColor" fill-opacity="0.22" stroke="none"/>
+<rect x="306" y="50" width="52" height="136" fill="currentColor" fill-opacity="0.12" stroke="none"/>
+<rect x="150" y="50" width="52" height="34" stroke-opacity="0.45"/>
+<rect x="202" y="50" width="52" height="34" stroke-opacity="0.45"/>
+<rect x="254" y="50" width="52" height="34" stroke-opacity="0.45"/>
+<rect x="306" y="50" width="52" height="34" stroke-opacity="0.45"/>
+<rect x="358" y="50" width="52" height="34" stroke-opacity="0.45"/>
+<rect x="410" y="50" width="52" height="34" stroke-opacity="0.45"/>
+<text x="138" y="72" text-anchor="end" fill="currentColor" stroke="none" fill-opacity="0.75">example 1</text>
+<rect x="150" y="84" width="52" height="34" stroke-opacity="0.45"/>
+<rect x="202" y="84" width="52" height="34" stroke-opacity="0.45"/>
+<rect x="254" y="84" width="52" height="34" stroke-opacity="0.45"/>
+<rect x="306" y="84" width="52" height="34" stroke-opacity="0.45"/>
+<rect x="358" y="84" width="52" height="34" stroke-opacity="0.45"/>
+<rect x="410" y="84" width="52" height="34" stroke-opacity="0.45"/>
+<text x="138" y="106" text-anchor="end" fill="currentColor" stroke="none" fill-opacity="0.75">example 2</text>
+<rect x="150" y="118" width="52" height="34" stroke-opacity="0.45"/>
+<rect x="202" y="118" width="52" height="34" stroke-opacity="0.45"/>
+<rect x="254" y="118" width="52" height="34" stroke-opacity="0.45"/>
+<rect x="306" y="118" width="52" height="34" stroke-opacity="0.45"/>
+<rect x="358" y="118" width="52" height="34" stroke-opacity="0.45"/>
+<rect x="410" y="118" width="52" height="34" stroke-opacity="0.45"/>
+<text x="138" y="140" text-anchor="end" fill="currentColor" stroke="none" fill-opacity="0.75">example 3</text>
+<rect x="150" y="152" width="52" height="34" stroke-opacity="0.45"/>
+<rect x="202" y="152" width="52" height="34" stroke-opacity="0.45"/>
+<rect x="254" y="152" width="52" height="34" stroke-opacity="0.45"/>
+<rect x="306" y="152" width="52" height="34" stroke-opacity="0.45"/>
+<rect x="358" y="152" width="52" height="34" stroke-opacity="0.45"/>
+<rect x="410" y="152" width="52" height="34" stroke-opacity="0.45"/>
+<text x="138" y="174" text-anchor="end" fill="currentColor" stroke="none" fill-opacity="0.75">example 4</text>
+<text x="176.0" y="40" text-anchor="middle" fill="currentColor" stroke="none" fill-opacity="0.75">1</text>
+<text x="228.0" y="40" text-anchor="middle" fill="currentColor" stroke="none" fill-opacity="0.75">2</text>
+<text x="280.0" y="40" text-anchor="middle" fill="currentColor" stroke="none" fill-opacity="0.75">3</text>
+<text x="332.0" y="40" text-anchor="middle" fill="currentColor" stroke="none" fill-opacity="0.75">4</text>
+<text x="384.0" y="40" text-anchor="middle" fill="currentColor" stroke="none" fill-opacity="0.75">5</text>
+<text x="436.0" y="40" text-anchor="middle" fill="currentColor" stroke="none" fill-opacity="0.75">6</text>
+<text x="306.0" y="22" text-anchor="middle" fill="currentColor" stroke="none" fill-opacity="0.75">the numbers of one layer</text>
+<line x1="158" y1="101.0" x2="454" y2="101.0" stroke-width="2" marker-end="url(#head)"/>
+<text x="476" y="106.0" fill="currentColor" stroke="none">layer norm:</text>
+<text x="476" y="122.0" fill="currentColor" stroke="none" fill-opacity="0.75">one example, alone</text>
+<line x1="332.0" y1="56" x2="332.0" y2="180" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#head)"/>
+<text x="332.0" y="208" text-anchor="middle" fill="currentColor" stroke="none">batch norm:</text>
+<text x="332.0" y="224" text-anchor="middle" fill="currentColor" stroke="none" fill-opacity="0.75">one number, in every example of the batch</text>
+</svg>
