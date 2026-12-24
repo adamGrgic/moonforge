@@ -9,11 +9,13 @@ import type { OutlineNode, OutlineSource } from '../../moonglass/src/core/outlin
 import { Outline, tooltip, useHeard } from '../../moonglass/src/preact/index.ts';
 import type { Bench } from './bench.ts';
 import type { Part, Places } from './places.ts';
-import { treeIn } from './places.ts';
+import { keptIn, treeIn } from './places.ts';
+import { RIGHT, rightIn } from './progress.ts';
+import { judgedOf } from './steps.ts';
 import { dropIn, lineOf, ofLine, projectLine, projectOf } from './dropping.ts';
 import { projectNodes } from './projectlines.ts';
-import type { Level, Progress, Section } from './page.ts';
-import { atLevel, indexed, sectionFor, sectionOf, sectionsOf, withSections } from './page.ts';
+import type { Cell, Level, Progress, Section, Stand } from './page.ts';
+import { atLevel, bareBelow, cellStands, indexed, sectionFor, sectionOf, sectionsOf, withSections } from './page.ts';
 import { piecesOf } from './notebook.ts';
 import { grow, shrinkThen } from './folding.ts';
 import { isCode } from './tree.ts';
@@ -22,6 +24,8 @@ import type { Code } from './tree.ts';
 export { lineOf, ofLine, projectLine, projectOf } from './dropping.ts';
 
 const OPEN = 'moonforge.unfolded';
+/** The lesson whose folders were last unfolded as it was opened. */
+const OPENED = 'moonforge.unfolded.for';
 /** Among the branches that are open: that they were kept since rocketfactory is a project of its own. */
 const WITH_WORKSPACES = 'workspaces apart';
 export const SIGNS: Readonly<Record<string, string>> = {
@@ -118,15 +122,19 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
   // A branch folded has its lines shrink away first, and one unfolded has its lines grow in (folding.ts), so nothing under them jumps.
   const box = useRef<HTMLDivElement>(null);
   const growing = useRef<string[]>([]);
-  const drawnOpen = () => new Set([...unfolded, ...(sections?.of().under ?? [])]);
   const unfold = (next: readonly string[]) => {
-    const was = drawnOpen();
-    const forced = new Set(sections?.of().under ?? []);
-    const folding = [...was].filter((one) => !next.includes(one) && !forced.has(one));
+    const was = new Set(unfolded);
+    const folding = [...was].filter((one) => !next.includes(one));
+    // What this press changed is put on the branches open when it lands, not on those open when it was pressed: a second press made
+    // while the first one's lines shrink keeps its own change.
+    const added = next.filter((one) => !was.has(one));
     const commit = () => {
-      growing.current = next.filter((one) => !was.has(one));
-      setUnfolded(next);
-      kept.write(OPEN, JSON.stringify(next));
+      growing.current = added;
+      setUnfolded((now) => {
+        const after = [...new Set([...now.filter((one) => !folding.includes(one)), ...added])];
+        kept.write(OPEN, JSON.stringify(after));
+        return after;
+      });
     };
     shrinkThen(box.current, folding, commit);
   };
@@ -147,12 +155,29 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
     last = { here, project: places.project.id };
   }, [here]);
 
-  // On the page a lesson opened is unfolded, and the folders round it, and that is kept as the person's own unfolding: going to another
-  // lesson folds nothing, so any number stay unfolded until their chevrons fold them.
+  // On the page a lesson is unfolded as it is opened, and the folders round it, once: that is kept as the person's own unfolding, and
+  // after it their folds rule, so an ancestor of the open lesson may be folded and stays folded, through a scroll and a reload. Which
+  // lesson was last unfolded so is kept, so that a reload does not unfold it again. Going to another lesson folds nothing.
   const opening = sections?.of().under ?? [];
+  const openedLesson = sections?.of().lesson ?? null;
   useEffect(() => {
+    if (!openedLesson || kept.read(OPENED) === openedLesson) return;
+    kept.write(OPENED, openedLesson);
     if (opening.some((one) => !unfolded.includes(one))) open(...opening);
-  }, [opening.join('\n')]);
+  }, [openedLesson]);
+
+  // While something is typed in its search, the index shows every name whole, numbers and all, so a line is found by its number and
+  // what was found is marked where it is; otherwise only the project's own parts and lessons are numbered (`shownName`).
+  const searching = useRef(false);
+  const retold = useRef(new Set<() => void>());
+  const typed = (event: Event) => {
+    const box = event.target as HTMLInputElement | null;
+    if (!box || box.tagName !== 'INPUT' || !box.closest('.mg-outline')) return;
+    const now = box.value.trim() !== '';
+    if (now === searching.current) return;
+    searching.current = now;
+    retold.current.forEach((one) => one());
+  };
 
   const source = useMemo((): OutlineSource => {
     // The part that is open is drawn as it is now, any other as it is kept.
@@ -161,19 +186,32 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
         const all = projectNodes(places, (part) => (part.id === places.part.id ? bench.tree : treeIn(kept, part)));
         const of = sections?.of();
         if (!sections || !of) return all;
-        // The plan of every other lesson of the open project, from its own words and files, as the open one's is read.
+        // The plan of every other lesson of the open project, from its own words and files, as the open one's is read; and how each of
+        // a lesson's cells stands (`cellStands`): its steps right or not as kept with its part, the rest by them and the lesson.
+        const progress = sections.progress();
         const others = new Map<string, ReturnType<typeof sectionsOf>>();
+        const cellsOf = new Map<string, readonly (Stand | null)[]>();
         for (const part of places.project.parts) {
           const tree = part.id === places.part.id ? bench.tree : treeIn(kept, part);
+          const right = rightIn(keptIn(kept, part.id).read(RIGHT));
           for (const one of tree.listed().filter((each) => each.kind === 'lesson')) {
             const files = tree.children(one.in).filter(isCode).map((each) => ({ id: each.id, kind: each.kind as Code, name: each.name, text: tree.words(each.id) }));
-            others.set(lineOf(part.id, one.id), sectionsOf(piecesOf(tree.words(one.id), files), tree.isExample));
+            const pieces = piecesOf(tree.words(one.id), files);
+            const line = lineOf(part.id, one.id);
+            const plan = sectionsOf(pieces, tree.isExample);
+            others.set(line, plan);
+            const judged = new Map(judgedOf(pieces, (file) => { const it = tree.get(file); return it?.lab ? tree.labOf(it) : null; }, tree.labOf(one)).map((step) => [step.at, step.file]));
+            const cells = plan.map((cell): Cell => (cell.kind === 'words' ? { kind: 'words' } : cell.example ? { kind: 'example' } : judged.has(cell.piece) ? { kind: 'judged', right: right.has(judged.get(cell.piece)!) } : { kind: 'code' }));
+            cellsOf.set(line, cellStands(cells, progress.done.has(line), line === of.lesson ? progress.reading : null));
           }
         }
-        return atLevel(indexed(withSections(all, of.lesson, of.all, (file) => lineOf(places.part.id, file), others), sections.progress()), sections.level(), projectLine(places.project.id));
+        const level = sections.level();
+        const lines = atLevel(indexed(withSections(all, of.lesson, of.all, (file) => lineOf(places.part.id, file), others), { ...progress, cells: (line) => cellsOf.get(line) ?? null }), level, projectLine(places.project.id));
+        return level === 'project' && !searching.current ? bareBelow(lines) : lines;
       },
       listen: (heard) => {
-        const all = [places.listen(heard), bench.listen(heard), ...(sections ? [sections.listen(heard)] : [])];
+        retold.current.add(heard);
+        const all = [places.listen(heard), bench.listen(heard), ...(sections ? [sections.listen(heard)] : []), () => void retold.current.delete(heard)];
         return () => all.forEach((one) => one());
       },
       // Several lines chosen together come to the kit's `moveSeveral`, in the order they are drawn, its place counted as `move`'s is.
@@ -235,7 +273,7 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
   };
   const litLine = sections ? (shownLit ?? lessonRow(openLesson) ?? lineOf(here)) : bench.chosen === null ? lineOf(here) : lineOf(here, bench.chosenOutput ?? bench.chosen);
   return (
-    <div class="mf-projects" ref={box} onKeyDown={goUp} onPointerOver={wholeName} onFocusIn={wholeName}>
+    <div class="mf-projects" ref={box} onInput={typed} onKeyUp={typed} onKeyDown={goUp} onPointerOver={wholeName} onFocusIn={wholeName}>
       {/* On the page the index is headed by the level it is of, with a chevron up to the one above where there is one. */}
       {level && (
         <div class="mf-level">
@@ -259,7 +297,7 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
         fold="chevron"
         guides
         icon={sign}
-        expanded={sections ? [...new Set([...unfolded, ...sections.of().under])] : unfolded}
+        expanded={unfolded}
         onExpanded={unfold}
         current={litLine}
         // On the page the keyboard's line is the lit one, so that one line alone has a ground; moving it by the keys moves what is lit.
@@ -291,7 +329,8 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
           const { part, component, output } = ofLine(node.id);
           if (node.kind === 'project') return level === 'all' ? sections!.down(projectOf(node.id) ?? '') : turn(node.id);
           if (component === null) {
-            if (part === here) return turn(node.id);
+            // On the page a part's line is its fold, as a folder's is, wherever it is.
+            if (part === here || sections) return turn(node.id);
             places.goTo(part);
             // It was gone to from here, so this is still what is looked at.
             app.openView('projects');

@@ -88,6 +88,7 @@ export const LEVEL: Readonly<Record<string, Level>> = {
   'motion.turn': LOOKS,
   'layout.page': LAID,
   'layout.tab': LAID,
+  // A cell's "Begins anew" / "Goes on from above" was a button, not a command, and is gone: how a cell runs is as its course says.
   'layout.index': LAID,
   'dialog.settings': LOOKS,
   'look.*': LOOKS,

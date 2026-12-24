@@ -5,7 +5,9 @@ import { groupOf, groups, views } from '../../moonglass/src/core/dock.ts';
 import { info } from './info.ts';
 import { piecesOf } from './notebook.ts';
 import { close, dock as docked, group } from '../../moonglass/src/core/dock.ts';
-import { atLevel, cellName, checkedAt, doneIn, sectionFor, indexed, levelOf, readingAt, besideFor, besideOf, laidOf, blanksIn, heldIn, holderOf, isPageTab, closable, fillBlank, focusOf, isBlank, isPage, nextBlank, openOnPage, pageDock, sectionOf, sectionLine, sectionsOf, shownOf, withSections } from './page.ts';
+import { doneIn } from './progress.ts';
+import type { Cell } from './page.ts';
+import { atLevel, bareBelow, cellName, cellStands, checkedAt, sectionFor, shownName, indexed, levelOf, readingAt, besideFor, besideOf, laidOf, blanksIn, heldIn, holderOf, isPageTab, closable, fillBlank, focusOf, isBlank, isPage, nextBlank, openOnPage, pageDock, sectionOf, sectionLine, sectionsOf, shownOf, withSections } from './page.ts';
 
 const LESSON = `A processor has no "repeat". It runs one line, then the next.
 
@@ -178,15 +180,19 @@ test('the index holds lessons and their plan of cells, no file or conversation o
   ];
   const seen = (all: OutlineNode[]): string[] => all.flatMap((one) => [`${one.name} ${one.mark ?? '-'} ${one.state ?? '-'} ${one.note ?? '-'}`, ...seen(one.children ?? []).map((each) => `  ${each}`)]);
   assert.equal(seen(indexed(nodes, { done: new Set(), now: 'b/l', reading: 1 }))[4], '    list.s ● now You are here', 'a code cell is a step of the plan too');
+  // Read past, a cell is not done: only the cell being read is here.
   assert.deepEqual(seen(indexed(nodes, { done: new Set(['a/l']), now: 'b/l', reading: 1 })), [
     'Assembly - - -',
     '  1 · Add up ● done Done',
     '  2 · A list ● now,open You are here',
-    '    Registers are few ● done Read',
+    '    Registers are few ○ later Not started',
     '    list.s ● now You are here',
     '    Going on ○ later Not started',
     '  3 · Numbers ○ later Not started',
   ]);
+  // With its step right, as kept: the step and the words that lead to it are done, and the closing words wait for the lesson.
+  const cells = (line: string) => (line === 'b/l' ? cellStands([{ kind: 'words' }, { kind: 'judged', right: true }, { kind: 'words' }], false, 2) : null);
+  assert.deepEqual(seen(indexed(nodes, { done: new Set(['a/l']), now: 'b/l', reading: 2, cells })).slice(3, 6), ['    Registers are few ● done Done', '    list.s ● done Done', '    Going on ● now You are here']);
 });
 
 test('a part of lesson folders is done when every lesson in it is, and here when it holds the one open', () => {
@@ -244,4 +250,41 @@ test('an example is listed by its file with a quieter sign of its own, among the
   const nodes: OutlineNode[] = [{ id: 'lesson', name: 'Lesson', kind: 'lesson' }, { id: 'walk', name: 'walk.py', kind: 'program' }, { id: 'total', name: 'total.py', kind: 'program' }];
   assert.deepEqual(withSections(nodes, 'lesson', sections).map((one) => one.kind), ['section', 'example', 'section', 'program']);
   assert.deepEqual(withSections(nodes, null, [], undefined, new Map([['lesson', sections]]))[0]!.children!.map((one) => one.kind), ['section', 'example', 'section', 'program']);
+});
+
+test('in the index only a project’s own parts and lessons are numbered: every line under them is shown bare, and nothing else of a name goes', () => {
+  const cases: [number, string, string][] = [
+    [0, '3 · What a GPU is', '3 · What a GPU is'],
+    [0, '10 · Parallel patterns', '10 · Parallel patterns'],
+    [1, '1 · One small program, a million dots', 'One small program, a million dots'],
+    [2, '12 · Deeper still', 'Deeper still'],
+    [1, '2048 games', '2048 games'],
+    [1, '3 dots in a row', '3 dots in a row'],
+    [1, '1·Close', '1·Close'],
+    [1, 'one.glsl', 'one.glsl'],
+    [1, 'A shape · and its edge', 'A shape · and its edge'],
+  ];
+  for (const [depth, name, shown] of cases) assert.equal(shownName(depth, name), shown, `${depth} ${name}`);
+  const tree = bareBelow([{ id: 'p', name: '3 · What a GPU is', children: [{ id: 'l', name: '1 · One small program', children: [{ id: 's', name: '2 · A cell' }] }] }]);
+  assert.deepEqual([tree[0]!.name, tree[0]!.children![0]!.name, tree[0]!.children![0]!.children![0]!.name], ['3 · What a GPU is', 'One small program', 'A cell']);
+});
+
+test('a cell is green only once it is completed: a step once its answer is right, a text cell once the step it leads to is, and never by being read past', () => {
+  const W = { kind: 'words' } as const;
+  const E = { kind: 'example' } as const;
+  const C = { kind: 'code' } as const;
+  const J = (right: boolean) => ({ kind: 'judged', right }) as const;
+  const cases: [string, Cell[], boolean, number | null, (string | null)[]][] = [
+    ['nothing right, read to its end: nothing is done', [W, J(false), W, J(false)], false, 3, ['later', 'later', 'later', 'now']],
+    ['the first step right: it and its words are done, and here moves on', [W, J(true), W, J(false)], false, 1, ['done', 'done', 'later', 'later']],
+    ['the cell read is here, unless it is done', [W, J(true), W, J(false)], false, 2, ['done', 'done', 'now', 'later']],
+    ['words before an example and then a step lead to the step', [W, E, J(true)], false, null, ['done', null, 'done']],
+    ['words before only an example, then more words: done once the lesson is', [W, E, W, J(true)], false, null, ['later', null, 'done', 'done']],
+    ['the same, the lesson done', [W, E, W, J(true)], true, null, ['done', null, 'done', 'done']],
+    ['closing words are done once the lesson is', [W, J(true), W], false, null, ['done', 'done', 'later']],
+    ['closing words, the lesson done', [W, J(true), W], true, null, ['done', 'done', 'done']],
+    ['code no check judges is done with the lesson', [W, C], true, null, ['done', 'done']],
+    ['an example is never green and has no mark', [E], true, 0, [null]],
+  ];
+  for (const [said, cells, done, reading, stands] of cases) assert.deepEqual(cellStands(cells, done, reading), stands, said);
 });

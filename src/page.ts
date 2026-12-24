@@ -205,6 +205,15 @@ export function atLevel(nodes: readonly OutlineNode[], level: Level, project: st
   return [...(nodes.find((one) => one.id === project)?.children ?? [])];
 }
 
+/** The name a line of the index is shown by, at its depth under the project (0 for the project's own parts and lessons): those keep
+ *  their number, and every line under them is shown bare, its leading `N · ` left out. Only that is left out, so a name that begins
+ *  with a number of its own ("2048 games") is shown whole. The name kept is not changed: only what the index draws. */
+export const shownName = (depth: number, name: string): string => (depth > 0 ? name.replace(/^\d+ · (?=\S)/, '') : name);
+
+/** The index's lines at a project's level, each shown by `shownName` at its depth. */
+export const bareBelow = (nodes: readonly OutlineNode[], depth = 0): OutlineNode[] =>
+  nodes.map((one) => ({ ...one, name: shownName(depth, one.name), ...(one.children ? { children: bareBelow(one.children, depth + 1) } : {}) }));
+
 /** The section being read: the last whose top is above the line the page is read at, or the first where none is yet. */
 export function readingAt(tops: readonly (number | null)[], line: number): number | null {
   let at: number | null = null;
@@ -215,16 +224,6 @@ export function readingAt(tops: readonly (number | null)[], line: number): numbe
   return at;
 }
 
-/** The lessons kept as done, each by its line in the tree (its part's and its own id). */
-export const DONE = 'moonforge.done';
-export const doneIn = (kept: string | null): Set<string> => {
-  try {
-    const all = JSON.parse(kept ?? '[]') as unknown;
-    return new Set(Array.isArray(all) ? all.filter((one): one is string => typeof one === 'string') : []);
-  } catch {
-    return new Set();
-  }
-};
 
 /** Where one stands in a project, for its index: the lessons done, the lesson open (its line), and the section being read in it. */
 export interface Progress {
@@ -233,20 +232,49 @@ export interface Progress {
   reading: number | null;
   /** The lessons open in the page's other tabs, by their lines: each is marked as here as the open one is. */
   held?: ReadonlySet<string>;
+  /** How each cell of a lesson stands (`cellStands`), by the lesson's line: null for a cell with no mark (an example). */
+  cells?: (lesson: string) => readonly (Stand | null)[] | null;
+}
+
+/** A cell of a lesson as its index marks it: words, an example (run, never judged), a step a Check my answer judges (right or not
+ *  yet), or other code. */
+export type Cell = { kind: 'words' } | { kind: 'example' } | { kind: 'judged'; right: boolean } | { kind: 'code' };
+
+/**
+ * How each cell of a lesson stands in its index. Green (done) only for what is completed: a judged step once its answer was right; a
+ * text cell once the step it leads to is (the first judged cell after it, before any other text), or, where it leads to none (a
+ * closing cell, or one before only an example), once the whole lesson is done; other code once the lesson is done. An example is never
+ * green, and has no mark (null). Yellow (here) is the cell being read, unless it is green; every other is not started. Scrolling past a
+ * cell does not make it done.
+ */
+export function cellStands(cells: readonly Cell[], lessonDone: boolean, reading: number | null): (Stand | null)[] {
+  const done = (at: number): boolean => {
+    const cell = cells[at]!;
+    if (cell.kind === 'judged') return cell.right;
+    if (cell.kind === 'code') return lessonDone;
+    for (let next = at + 1; next < cells.length && cells[next]!.kind !== 'words'; next += 1) {
+      const step = cells[next]!;
+      if (step.kind === 'judged') return step.right;
+    }
+    return lessonDone;
+  };
+  return cells.map((cell, at) => (cell.kind === 'example' ? null : done(at) ? 'done' : at === reading ? 'now' : 'later'));
 }
 const KEPT = new Set(['project', 'part', 'folder', 'lesson', 'notebook']);
-type Stand = 'done' | 'now' | 'later';
+export type Stand = 'done' | 'now' | 'later';
 const MARKS: Readonly<Record<Stand, [string, string]>> = { done: ['●', 'Done'], now: ['●', 'You are here'], later: ['○', 'Not started'] };
 /** The open lesson's row, marked as here and as open (`is-open`): its title alone is drawn bold, every other line here of the usual weight. */
 const openRow = (node: OutlineNode): OutlineNode => ({ ...node, state: ['now', 'open'] });
-const marked = (node: OutlineNode, stand: Stand, read = false): OutlineNode => ({ ...node, state: stand, mark: MARKS[stand][0], note: read && stand === 'done' ? 'Read' : MARKS[stand][1] });
+const marked = (node: OutlineNode, stand: Stand): OutlineNode => ({ ...node, state: stand, mark: MARKS[stand][0], note: MARKS[stand][1] });
+/** A cell's line, marked as it stands; one with no mark (an example) drawn with its sign alone. */
+const cellMarked = (node: OutlineNode, stand: Stand | null): OutlineNode => (stand ? marked(node, stand) : node);
 
 /**
  * The index of lessons and their plan alone: no file or conversation, a lesson that is all its folder or part holds taken into that line,
  * and each line marked as done, here or not started. A section is done once it is read past; a folder or part is done when every lesson
  * in it is, and here when it holds the lesson open. The open lesson is the line its sections stand under.
  */
-export function indexed(nodes: readonly OutlineNode[], { done, now, reading, held = new Set() }: Progress): OutlineNode[] {
+export function indexed(nodes: readonly OutlineNode[], { done, now, reading, held = new Set(), cells }: Progress): OutlineNode[] {
   const walk = (list: readonly OutlineNode[]): { lines: OutlineNode[]; lessons: Stand[] } => {
     const lines: OutlineNode[] = [];
     const lessons: Stand[] = [];
@@ -255,15 +283,17 @@ export function indexed(nodes: readonly OutlineNode[], { done, now, reading, hel
     for (const one of list) {
       const section = sectionOf(one.id);
       if (section !== null && sectionFor(one.id) === null) {
-        lines.push(marked(one, here === null ? 'later' : section < here ? 'done' : section === here ? 'now' : 'later', true));
+        const stands = now ? cells?.(now) : null;
+        lines.push(cellMarked(one, stands ? (stands[section] ?? null) : section === here ? 'now' : 'later'));
         continue;
       }
       if (!KEPT.has(one.kind ?? '')) continue;
       if (one.kind === 'lesson' || one.kind === 'notebook') {
         const stand: Stand = done.has(one.id) ? 'done' : one.id === now || held.has(one.id) ? 'now' : 'later';
         lessons.push(stand);
-        // Its plan, all read where it is done, else not begun.
-        const plan = one.children?.filter((each) => sectionFor(each.id) !== null).map((each) => marked(each, stand === 'done' ? 'done' : 'later', true));
+        // Its plan, each cell as it stands; with nothing said of its cells, all done where it is done, else not begun.
+        const stands = cells?.(one.id);
+        const plan = one.children?.filter((each) => sectionFor(each.id) !== null).map((each) => (stands ? cellMarked(each, stands[sectionOf(each.id) ?? -1] ?? null) : marked(each, stand === 'done' ? 'done' : 'later')));
         const line = marked({ ...one, children: plan?.length ? plan : undefined }, stand);
         lines.push(one.id === now && stand === 'now' ? openRow(line) : line);
         continue;

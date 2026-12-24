@@ -7,7 +7,8 @@ import { LABS } from './labs.ts';
 import type { Piece } from './notebook.ts';
 import { piecesOf } from './notebook.ts';
 import { assemble, runOf } from './riscv.ts';
-import { allRight, checkable, introOf, judgedOf, rightIn, stepAfter } from './steps.ts';
+import { allRight, checkable, introOf, judgedOf, stepAfter } from './steps.ts';
+import { rightIn } from './progress.ts';
 
 const store = (held = new Map<string, string>()): Kept => ({ read: (key) => held.get(key) ?? null, write: (key, value) => void held.set(key, value), lasting: true });
 const [loop, list, dots, moon] = LABS as [AssemblyLab, AssemblyLab, ShaderLab, ShaderLab];

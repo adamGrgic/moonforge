@@ -10,7 +10,7 @@ import { packed, partsIn } from '../scripts/courses.mjs';
 import { packsOf } from './course/packs.ts';
 import { titleOf } from './names.ts';
 import { teach } from './tree.ts';
-import { DONE, doneIn } from './page.ts';
+import { DONE, doneIn } from './progress.ts';
 
 /** An install from before Assembly's first lessons were parts of their own: its first part, First steps, holds them, kept so where First
  *  steps gave way to its lessons (`series`), as one somebody added to is. */

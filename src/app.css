@@ -1117,28 +1117,12 @@ html[data-see~='graphic'] :is(.tpl-dock, .mg-workbench, .mg-group, .mg-group > .
   background: none;
 }
 
-/* A notebook's code block has the room of three more lines under its last, numbered faintly, so it never looks packed; the room is
-   not part of the file. The numbers come from the cell (`--nb-1` to `--nb-3`, the next three after its last line). */
-.nb .mg-code-box {
-  padding-bottom: calc(3 * 18px * var(--mg-tall));
-}
-.nb .mg-code-space::after {
-  content: counter(nb-1) '\A' counter(nb-2) '\A' counter(nb-3);
-  counter-reset: nb-1 var(--nb-1, 0) nb-2 var(--nb-2, 0) nb-3 var(--nb-3, 0);
-  position: absolute;
-  top: 100%;
-  left: 0;
-  box-sizing: border-box;
-  width: var(--mg-code-gutter);
-  padding: 0 10px 0 6px;
+/* A notebook's code block has the room of three more lines under its last, as empty lines of its own box (notebook.ts, `roomed`),
+   numbered faintly: they are never part of the code. */
+.nb .mg-code-line:nth-last-child(-n + 3 of .mg-code-line) .mg-code-num {
   color: var(--mg-faint);
   opacity: 0.6;
-  line-height: calc(18px * var(--mg-tall));
-  text-align: right;
-  white-space: pre;
-  pointer-events: none;
 }
-
 .nb-words {
   position: relative;
 }
@@ -2190,6 +2174,12 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
 .pg-check .mf-check {
   align-self: flex-start;
 }
+/* Run and Check my answer, side by side under a cell, Run first. */
+.pg-check-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
 
 /* The window's tabs as a browser's (moonglass's `tab-sizing: even`): a band of their own, darker than the page, with the tabs all one
    width in it from 8 px in, each its icon, its title cut short with three dots and its ×, a thin upright line between two that are not
@@ -2802,13 +2792,11 @@ html:root {
   animation: mg-presence-fade-in var(--mg-motion-enter) var(--mg-motion-ease-enter);
 }
 /* Ask comes in from the right as a drawer does: its column grows from nothing, the page giving up its room as it does, and Ask itself,
-   as wide as it ends, is drawn from its right edge, so it slides in; as it closes, the same the other way. */
+   as wide as it ends, is drawn from its right edge, so it slides in; as it closes, the same the other way (main.tsx, `closeAsk`, by an
+   animation of its own that what the dock draws again cannot take away). */
 [data-page] .mg-part:has(> .mg-group[data-group='ask']) {
   overflow: hidden;
   animation: mf-ask-in var(--mg-motion-enter) var(--mg-motion-ease-enter);
-}
-[data-page] .mg-part:has(> .mg-group[data-group='ask'].mf-leaving) {
-  animation: mf-ask-out var(--mg-motion-leave) var(--mg-motion-ease-leave) forwards;
 }
 [data-page] .mg-part:has(> .mg-group[data-group='ask']) > .mg-group[data-group='ask'] {
   min-width: 380px;
@@ -2816,11 +2804,6 @@ html:root {
 }
 @keyframes mf-ask-in {
   from {
-    flex-basis: 0;
-  }
-}
-@keyframes mf-ask-out {
-  to {
     flex-basis: 0;
   }
 }
@@ -2877,19 +2860,6 @@ html:root {
   animation: none;
 }
 
-/* A cell's ▶ is its icon alone: no ground as it is pointed at or pressed, only the icon brighter. */
-.nb-run-cell,
-.nb-run-cell:is(:hover, :active, [aria-pressed='true']) {
-  background: none;
-  box-shadow: none;
-}
-.nb-run-cell {
-  color: var(--mg-dim);
-}
-.nb-run-cell:is(:hover, :focus-visible) {
-  color: var(--mg-text);
-}
-
 /* The + beside the search (Add project) is pointed at as a circle, as the tabs' + is. */
 .mf-projects .mg-outline-head-tool[data-tool='add-project'] {
   border-radius: 50%;
@@ -2910,22 +2880,6 @@ html:root {
   border-radius: var(--mg-radius);
 }
 
-/* The caret drawn on a line past a code block's end, till something is typed there. */
-.mg-code-box:has(.nb-caret) {
-  position: relative;
-}
-.nb-caret {
-  position: absolute;
-  width: 1px;
-  background: var(--mg-text);
-  pointer-events: none;
-  animation: nb-caret 1.1s steps(1) infinite;
-}
-@keyframes nb-caret {
-  50% {
-    opacity: 0;
-  }
-}
 .pg-beside > .mg-small-heading {
   margin: 0;
 }
@@ -2973,11 +2927,19 @@ html:root {
 .nb-pack .mf-pack-done {
   width: 160px;
 }
-/* The index's tree on the page: a text cell's line has no sign, and the room it took goes; a line with nothing to fold has its branch run
+/* The index's tree on the page: a text cell's line has no sign, its room kept empty (below); a line with nothing to fold has its branch run
    from the rail across the empty fold to what it draws next (its icon, or its dot), 3 px short of it. The fold is 14 px and the line's
    gap 6 px at every depth, so every such branch is one length, from the same rail and at the same height as a lesson line's elbow. */
 [data-page] .mf-projects .mg-outline-icon:has(> .mf-bare) {
-  display: none;
+  visibility: hidden;
+}
+/* A lesson's cells are one level of children under it, each read the same way: its branch, its dot, its sign (a file's kind, or for
+   words the sign's room left empty) and its name, so every dot stands in one column and every name begins at one x. */
+[data-page] .mf-projects .mg-outline-line[data-line^='section:'] > .mg-outline-twist {
+  order: -2;
+}
+[data-page] .mf-projects .mg-outline-line[data-line^='section:'] > .mg-outline-mark {
+  order: -1;
 }
 [data-page] .mf-projects .mg-outline-line:has(> .mg-outline-twist.mg-outline-leaf) .mg-outline-joint::after {
   width: calc(var(--mg-outline-step, 16px) - 7px + 14px + 6px - 3px);
@@ -2994,4 +2956,34 @@ html:root {
 }
 [data-page] .mf-projects .mg-outline[data-current] .mg-outline-line.is-open .mg-outline-name {
   font-weight: 600;
+}
+/* An icon-only button on the page lights up as it is pointed at, its icon from the dim ink to the words', with no ground behind it: a
+   line's ⋯ in the index, the + beside the search and the tabs' +, Open in another window and the gear. The keyboard's glow stays, and
+   so does the ground of one whose menu is open. */
+.tpl :is(.mf-projects .mg-more, .mf-projects .mg-outline-head-tool, .mf-top > .mg-button:not(.ask-button)):hover:not(:focus-visible, [aria-expanded='true'], [aria-pressed='true']) {
+  background: none;
+  color: var(--mg-text);
+}
+.tpl .mf-projects .mg-more {
+  color: var(--mg-dim);
+}
+.tpl .mg-workbench .mg-tabs-new:hover:not(:focus-visible, [aria-expanded='true'])::before {
+  background: none;
+}
+/* In the column beside the lesson a picture is square, as wide as the column's inset and never wider, so a circle drawn in it stays
+   round (its `mfAspect` is its drawn width over its height); Full screen stands right under it, and nothing is left empty below. On
+   the whole screen it has all the room there is, as before. */
+.pg-beside .big:has(> .big-box:not(:fullscreen)) {
+  flex: none;
+  height: auto;
+}
+.pg-beside .big-box:not(:fullscreen),
+.pg-beside .big-box:not(:fullscreen) .big-view {
+  flex: none;
+}
+.pg-beside .big-box:not(:fullscreen) .big-stage {
+  flex: none;
+  width: 100%;
+  max-width: 100%;
+  aspect-ratio: 1;
 }

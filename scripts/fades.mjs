@@ -82,11 +82,43 @@ try {
       console.log(`${opens ? 'ok' : 'not ok'}  Ask opens eased, still under way at 150 ms (${said(opening)})`);
       failed += opens ? 0 : 1;
       await page.waitForTimeout(300);
-      const closing = await frames(page, `document.querySelector('.ask-button').click()`, pageWidth, 360);
-      const closes = eased(closing, false);
-      console.log(`${closes ? 'ok' : 'not ok'}  Ask closes eased, the page taking its room back as it goes (${said(closing)})`);
-      failed += closes ? 0 : 1;
+      // Each way of closing it slides out, the page widening on the same curve, and the group goes only at the end; the same with the
+      // desktop window's mark on the root, and while what is in Ask is drawn again as it goes.
+      const ways = [
+        ['its button', `document.querySelector('.ask-button').click()`],
+        ['its key (Alt+9)', `window.app.run('panel.ask')`],
+        ['Esc inside it', `document.querySelector('.pg-ask textarea, .pg-ask button, .pg-ask').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`],
+        ['its button, in the desktop window', `document.documentElement.setAttribute('data-desktop', ''); document.querySelector('.ask-button').click()`],
+        ['its button, drawn again as it goes', `document.querySelector('.ask-button').click(); const group = document.querySelector('.mg-group[data-group="ask"]'); group.className = group.className; window.app.setDock((was) => ({ ...was }))`],
+      ];
+      for (const [way, act] of ways) {
+        if (!(await page.$('.mg-group[data-group="ask"]'))) (await page.click('.ask-button'), await page.waitForTimeout(500));
+        const closing = await frames(page, act, pageWidth, 360);
+        const there = await page.evaluate(() => !!document.querySelector('.mg-group[data-group="ask"]'));
+        const closes = eased(closing, false) && !there;
+        console.log(`${closes ? 'ok' : 'not ok'}  Ask closed by ${way} slides out, the page taking its room back as it goes (${said(closing)})`);
+        failed += closes ? 0 : 1;
+        await page.evaluate(() => document.documentElement.removeAttribute('data-desktop'));
+      }
       await page.waitForFunction(() => !document.querySelector('.mg-group[data-group="ask"]'), null, { timeout: 2000 }).catch(() => {});
+      // The dock draws the page anew as Ask comes and goes: it stays where it was scrolled, and does not fade in again.
+      const target = await page.evaluate(() => {
+        const nb = document.querySelector('.pg-main > .nb');
+        const to = Math.min(300, nb.scrollHeight - nb.clientHeight);
+        nb.scrollTo({ top: to });
+        return to;
+      });
+      await page.waitForTimeout(300);
+      const kept = [];
+      for (let k = 0; k < 2; k++) {
+        await page.click('.ask-button');
+        await page.waitForTimeout(700);
+        kept.push(await page.evaluate(() => [Math.round(document.querySelector('.pg-main > .nb')?.scrollTop ?? -1), document.getAnimations().filter((one) => one.animationName === 'mg-presence-fade-in' && one.playState === 'running').length]));
+      }
+      // A narrower page wraps its words again, so it may stand a few lines from where it was; never back at its top.
+      const stays = target > 50 && kept.every(([top, fading]) => Math.abs(top - target) < 80 && fading === 0);
+      console.log(`${stays ? 'ok' : 'not ok'}  the page stays where it was scrolled as Ask opens and closes, with nothing fading in again (at ${target}: ${JSON.stringify(kept)})`);
+      failed += stays ? 0 : 1;
       // A fold of the index: the first line under a folded branch grows in, and shrinks away as it is folded again.
       // One folded, or, where an earlier run left every one unfolded, one that holds no lesson open folded first.
       const branch = await page.evaluate(async () => {

@@ -45,13 +45,3 @@ export function introOf(pieces: readonly Piece[], before: number, step: Judged):
 /** Whether every step of a lesson is right: each file among those that were. A lesson of one step is right once that step is. */
 export const allRight = (steps: readonly Judged[], right: ReadonlySet<string>): boolean => steps.every((one) => right.has(one.file));
 
-/** The files whose answers were right, as they are kept; none where nothing is, or nothing that can be read. */
-export const RIGHT = 'moonforge.right';
-export function rightIn(kept: string | null): Set<string> {
-  try {
-    const all = JSON.parse(kept ?? '[]') as unknown;
-    return new Set(Array.isArray(all) ? all.filter((one): one is string => typeof one === 'string') : []);
-  } catch {
-    return new Set();
-  }
-}

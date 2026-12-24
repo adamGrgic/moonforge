@@ -44,8 +44,9 @@ import { putIn } from './engine/recipe.ts';
 import { Played, PLAYED_ITEMS, PLAYED_KEYS, playedCommands, playingNow } from './played.tsx';
 import { homed } from './homes.ts';
 import { classic, info, places as homes } from './info.ts';
-import { besideFor, blanksIn, closable, DONE, doneIn, heldIn, holderOf, isBlank, isPage, isPageTab, LEVEL, levelOf, nextBlank, openOnPage, PAGE, PAGE_PANELS, pageDock, pagesOf, readingAt, sectionsOf } from './page.ts';
+import { besideFor, blanksIn, closable, heldIn, holderOf, isBlank, isPage, isPageTab, LEVEL, levelOf, nextBlank, openOnPage, PAGE, PAGE_PANELS, pageDock, pagesOf, readingAt, sectionsOf } from './page.ts';
 import type { Held } from './page.ts';
+import { DONE, doneIn, markDone } from './progress.ts';
 import { Context, PageFocus } from './pageview.tsx';
 import { piecesOf } from './notebook.ts';
 import { HOW, lessonOf } from './lessons.ts';
@@ -404,9 +405,8 @@ const app: Template = {
     bench.listen(() => {
       // A lesson of several steps is done once each of them is right.
       const lesson = bench.answer?.right && bench.lessonRight ? sectionsNow().lesson : null;
-      const done = doneIn(kept.read(DONE));
-      if (!lesson || done.has(lesson)) return;
-      kept.write(DONE, JSON.stringify([...done, lesson]));
+      if (!lesson || doneIn(kept.read(DONE)).has(lesson)) return;
+      markDone(kept, lesson);
       tellIndex();
     });
     const toSection = (at: number) => {
@@ -1359,9 +1359,19 @@ const app: Template = {
         }
       });
 
+    /** While Ask slides out, closing it again does nothing more; it goes at the end of its slide. Opening it again then (its button,
+     *  its keys) takes the slide back, and Ask stays. */
+    let askGoing = false;
+    let leaving: Animation | null = null;
     // However a closed panel is opened again (its key, the Window menu, the palette, the +), it stands where it stood.
     const opens = app.openView.bind(app);
     app.openView = (id) => {
+      if (id === 'ask' && leaving) {
+        leaving.cancel();
+        leaving = null;
+        askGoing = false;
+        return;
+      }
       if (paged()) {
         // On the page the tree is the lesson's, and what a piece comes to is a tab of the column beside it.
         const beside = besideFor(id);
@@ -1377,10 +1387,28 @@ const app: Template = {
         }
       }
       const place = [...info.panels, ...PAGE_PANELS].find((one) => one.id === id)?.home;
+      const back = paged() && id === 'ask' && !groupOf(app.dock.root, 'ask') ? keepPage() : null;
       if (paged()) app.setDock((was) => openOnPage(was, id));
       else if (place) app.setDock((was) => homed(was, id, place, homes(bench.code?.kind === 'recipe')));
       opens(id);
+      back?.();
     };
+    /** Ask coming or going puts the page in a split of the dock or takes it out of one, and the dock draws the page anew there: where
+     *  it was scrolled and the cell in focus are put back, and what of it began to fade in as it was drawn anew is ended at once,
+     *  before it is painted, so that only Ask moves. Called before the dock changes; what it gives back, after. */
+    function keepPage(): () => void {
+      const top = pageNow()?.querySelector<HTMLElement>('.pg-main > .nb')?.scrollTop ?? 0;
+      const cell = focus.chosen;
+      return () =>
+        requestAnimationFrame(() => {
+          for (const one of document.getAnimations()) {
+            const target = (one.effect as KeyframeEffect | null)?.target;
+            if (one instanceof CSSAnimation && one.animationName === 'mg-presence-fade-in' && target instanceof Element && target.closest('.mg-workbench') && !target.closest('[data-group="ask"]')) one.finish();
+          }
+          pageNow()?.querySelector<HTMLElement>('.pg-main > .nb')?.scrollTo({ top });
+          if (cell !== null) focus.choose(cell);
+        });
+    }
     app.commands.add({
       id: 'layout.page',
       name: 'Lesson as one page',
@@ -1401,6 +1429,8 @@ const app: Template = {
     if (SEE) app.closeTab = () => false;
     else
       app.closeTab = (id) => {
+        // However Ask is closed on the page (its button, a key, the palette, the Widgets menu), it slides out first, and only then goes.
+        if (paged() && id === 'ask' && !askGoing && groupOf(app.dock.root, 'ask')) return (closeAsk(), true);
         if (paged() && !closable(app.dock, id)) return (say('The last tab stays open'), false);
         const done = closes(id);
         if (done && isBlank(id)) keepBlanks(blanksIn(kept.read(BLANKS)).filter((one) => one !== id));
@@ -1462,16 +1492,45 @@ const app: Template = {
       app.run('ask.open');
       requestAnimationFrame(() => document.querySelector<HTMLElement>('.pg-ask textarea')?.focus());
     };
-    const closeAsk = () => {
-      const section = document.querySelector<HTMLElement>('.mg-group[data-group="ask"]');
+    // Its column is closed by an animation of its own (the Web Animations API), not a class: what the dock draws again while it goes
+    // (as an agent's answer comes in, or a button is pressed) keeps an animation, where a class put on its group would be drawn away
+    // and Ask would vanish at once. The page beside it takes its room back on the same curve, and the group goes once it has.
+    function closeAsk(): void {
+      if (askGoing) return;
+      const part = document.querySelector<HTMLElement>('.mg-group[data-group="ask"]')?.parentElement ?? null;
       const calm = motionNow().calm || motionNow().tier === 'flat';
+      const root = getComputedStyle(document.documentElement);
       // Read as the kit reads its tokens: the browser may give `.18s` for 180 ms.
-      const leaves = calm || !section ? 0 : durationsOf(null, getComputedStyle(document.documentElement).getPropertyValue('--mg-motion-leave')).leave;
-      const gone = () => (app.closeTab('ask'), askFrom?.isConnected && askFrom.focus(), (askFrom = null));
-      if (!leaves) return void gone();
-      section!.classList.add('mf-leaving');
-      setTimeout(gone, leaves);
-    };
+      const leaves = calm || !part ? 0 : durationsOf(null, root.getPropertyValue('--mg-motion-leave')).leave;
+      const gone = () => {
+        askGoing = true;
+        const back = keepPage();
+        app.closeTab('ask');
+        back();
+        askGoing = false;
+        if (askFrom?.isConnected) askFrom.focus();
+        askFrom = null;
+      };
+      if (!leaves || !part) return gone();
+      askGoing = true;
+      const width = part.getBoundingClientRect().width;
+      const still = { flexGrow: 0, flexShrink: 0 };
+      const going = part.animate([{ ...still, flexBasis: `${width}px` }, { ...still, flexBasis: '0px' }], { duration: leaves, easing: root.getPropertyValue('--mg-motion-ease-leave').trim() || 'ease-in', fill: 'forwards' });
+      leaving = going;
+      // Gone at the end of its slide, unless it was opened again meanwhile (`openAsk`), which cancels the slide.
+      void going.finished.then(
+        () => ((leaving = null), (askGoing = false), gone()),
+        () => undefined,
+      );
+    }
+    // Esc in Ask closes it, as a drawer is closed, where nothing open inside it (a picker, a menu) takes the key first.
+    document.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || !paged()) return;
+      if (!(event.target as Element | null)?.closest?.('.mg-group[data-group="ask"]')) return;
+      if (document.querySelector('.mg-menu-layer, .mg-popup, .mg-dialog-head')) return;
+      event.preventDefault();
+      closeAsk();
+    });
     if (!kept.lasting) say('What you write here is gone when the page is closed.');
     /** The menus, in the bar beside the panels and under the gear on the page: each a submenu of it, with what the kit adds to them. */
     const gearOf = (menus: { name: string; items: string[] }[]) => {
@@ -1500,7 +1559,7 @@ const app: Template = {
           <div class="mf-where-top">
             <Where places={places} />
           </div>
-          <AskButton helper={helper} onOpen={() => (paged() && groupOf(app.dock.root, 'ask') ? closeAsk() : openAsk())}>
+          <AskButton helper={helper} onOpen={() => (paged() && groupOf(app.dock.root, 'ask') && !askGoing ? closeAsk() : openAsk())}>
             <Sign of="M2.5 3.5h11v7.5h-6l-3 2.5v-2.5h-2z" />
             Ask
           </AskButton>

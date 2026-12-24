@@ -8,8 +8,7 @@ import type { Begins, Component } from './tree.ts';
 import { isCode, PICTURES, SETS, shippedIds, Tree } from './tree.ts';
 import { LABS } from './labs.ts';
 import { DOT, numberOf, titleOf } from './names.ts';
-import { DONE, doneIn } from './page.ts';
-import { RIGHT, rightIn } from './steps.ts';
+import { DONE, doneIn, markDone, markRight, RIGHT, rightIn } from './progress.ts';
 import { lineOf, ofLine } from './dropping.ts';
 
 export interface Part {
@@ -139,13 +138,13 @@ function carry(kept: Kept, from: string, to: string, pieces: readonly Component[
       if (text !== null) there.write(key, text);
     }
   const right = [...rightIn(here.read(RIGHT))].filter((one) => ids.has(one));
-  if (right.length) there.write(RIGHT, JSON.stringify(right));
+  markRight(there, ...right);
   // Its folder is not there now: the part is the lesson.
   const open = here.read('moonforge.open')?.replace(/^f-/, 'l-') ?? null;
   if (open !== null && ids.has(open)) there.write('moonforge.open', open);
   const done = doneIn(kept.read(DONE));
   const more = [...done].map(ofLine).filter(({ part, component }) => part === from && component !== null && ids.has(component)).map(({ component }) => lineOf(to, component!));
-  if (more.length) kept.write(DONE, JSON.stringify([...new Set([...done, ...more])]));
+  markDone(kept, ...more);
 }
 
 /** The lessons that ship, in the part they stood in, that is a part of its own now: each, which it is by the lab's id. */
