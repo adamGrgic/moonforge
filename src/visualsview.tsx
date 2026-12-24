@@ -8,15 +8,34 @@ import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import type { ProseFence, ProseProps } from '../../moonglass/src/preact/index.ts';
 import { DiagramView, PageFrame } from '../../moonglass/src/preact/index.ts';
 import { refusedHeard } from './contract.ts';
-import { asFigures, readDiagram, simSays } from './visuals.ts';
+import { asFigures, inked, inkFor, readDiagram, simSays } from './visuals.ts';
 
 /** What the notebook is given to draw visuals with: the app, the figures of the lesson that is open, and how a page is shown. */
 export interface Visuals {
   app: MoonGlass;
   /** The figures the lesson came with, by the address its words give them. */
   figures?: Readonly<Record<string, string>>;
+  /** The look's words ink, which an SVG figure is drawn in (`useInk`). */
+  ink?: string;
   /** Shows a page in a frame of no origin, as any page the agent makes: the address it is at. */
   show: (html: string) => Promise<string>;
+}
+
+/** The look's words ink as the page has it now. */
+const inkOfPage = (): string => {
+  const html = document.documentElement;
+  const style = getComputedStyle(html);
+  return inkFor((name) => style.getPropertyValue(name), html.dataset.light === 'true' || html.hasAttribute('data-light'));
+};
+/** The look's words ink, read again as the look changes (its theme, or light and dark): figures drawn in it follow. */
+export function useInk(): string {
+  const [ink, setInk] = useState(inkOfPage);
+  useEffect(() => {
+    const watch = new MutationObserver(() => setInk(inkOfPage()));
+    watch.observe(document.documentElement, { attributeFilter: ['data-light', 'data-theme', 'data-tier', 'style', 'class'] });
+    return () => watch.disconnect();
+  }, []);
+  return ink;
 }
 
 /** How tall a simulation stands in its cell: room for its stage, its transport and its controls. */
@@ -68,8 +87,9 @@ function Sim({ code, show }: { code: string; show: Visuals['show'] }) {
 
 /** What Prose is handed to draw a text cell with its visuals: the words, with a figure for each image alone on its line, and the
  *  fences, charts and images it draws them by. */
-export function visualProse({ app, figures = {}, show }: Visuals, words: string): Pick<ProseProps, 'source' | 'fences' | 'charts' | 'resolveImage'> {
-  const image = (src: string): string | null => figures[src] ?? null;
+export function visualProse({ app, figures = {}, show, ink = inkOfPage() }: Visuals, words: string): Pick<ProseProps, 'source' | 'fences' | 'charts' | 'resolveImage'> {
+  // An SVG figure is still an image of a data address, its ink the look's put into its words: never markup on the page.
+  const image = (src: string): string | null => (figures[src] ? inked(figures[src], ink) : null);
   const diagram: ProseFence = ({ text }) => {
     const { diagram: read, failed } = readDiagram(text);
     return <DiagramView diagram={read} failed={failed} source={text} lang="diagram" app={app} />;

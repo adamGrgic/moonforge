@@ -6,7 +6,7 @@ import type { ProgramLab, RecipeLab, ShaderLab } from '../labs.ts';
 import type { Language, Stand } from '../program.ts';
 import { endingOf, LANGUAGES, speak } from '../program.ts';
 import { lookedCheck, lookedOf, timesOf } from './looked.ts';
-import { isOwnFigure } from '../visuals.ts';
+import { isFigureAddress, isOwnFigure } from '../visuals.ts';
 
 /** The folder a lesson stands in within its part, where the part is a course of several parts joined as one: one of those parts. */
 export interface Group {
@@ -83,7 +83,7 @@ export function packsOf(said: unknown): Pack[] {
                 const examples = (Array.isArray(one.examples) ? (one.examples as Raw[]) : []).filter(mine).map(({ id, file, start }) => ({ ...labOf({ id, file, start, title: `${one.title}, ${file}`, lesson: one.lesson }), example: true as const }));
                 const files = [...steps, ...examples];
                 // A figure is a picture it came with, whole: nothing is fetched for it.
-                const figures = Object.fromEntries(Object.entries(typeof one.figures === 'object' && one.figures ? (one.figures as Record<string, unknown>) : {}).filter(([src, at]) => isOwnFigure(src) && typeof at === 'string' && /^data:image\/(svg\+xml|png|jpeg|gif|webp);base64,/.test(at)));
+                const figures = Object.fromEntries(Object.entries(typeof one.figures === 'object' && one.figures ? (one.figures as Record<string, unknown>) : {}).filter(([src, at]) => isOwnFigure(src) && isFigureAddress(at)));
                 const lab = { ...labOf(one), ...(files.length ? { steps: files } : {}), ...(Object.keys(figures).length ? { figures: figures as Record<string, string> } : {}) };
                 return id(group?.id) && words(group.name) ? { ...lab, group: { id: group.id, name: group.name } } : lab;
               }),
