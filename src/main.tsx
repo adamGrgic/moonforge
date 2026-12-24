@@ -1390,10 +1390,28 @@ const app: Template = {
         }
       }
       const place = [...info.panels, ...PAGE_PANELS].find((one) => one.id === id)?.home;
+      const back = paged() && id === 'ask' && !groupOf(app.dock.root, 'ask') ? keepPage() : null;
       if (paged()) app.setDock((was) => openOnPage(was, id));
       else if (place) app.setDock((was) => homed(was, id, place, homes(bench.code?.kind === 'recipe')));
       opens(id);
+      back?.();
     };
+    /** Ask coming or going puts the page in a split of the dock or takes it out of one, and the dock draws the page anew there: where
+     *  it was scrolled and the cell in focus are put back, and what of it began to fade in as it was drawn anew is ended at once,
+     *  before it is painted, so that only Ask moves. Called before the dock changes; what it gives back, after. */
+    function keepPage(): () => void {
+      const top = pageNow()?.querySelector<HTMLElement>('.pg-main > .nb')?.scrollTop ?? 0;
+      const cell = focus.chosen;
+      return () =>
+        requestAnimationFrame(() => {
+          for (const one of document.getAnimations()) {
+            const target = (one.effect as KeyframeEffect | null)?.target;
+            if (one instanceof CSSAnimation && one.animationName === 'mg-presence-fade-in' && target instanceof Element && target.closest('.mg-workbench') && !target.closest('[data-group="ask"]')) one.finish();
+          }
+          pageNow()?.querySelector<HTMLElement>('.pg-main > .nb')?.scrollTo({ top });
+          if (cell !== null) focus.choose(cell);
+        });
+    }
     app.commands.add({
       id: 'layout.page',
       name: 'Lesson as one page',
@@ -1491,7 +1509,9 @@ const app: Template = {
       const leaves = calm || !part ? 0 : durationsOf(null, root.getPropertyValue('--mg-motion-leave')).leave;
       const gone = () => {
         askGoing = true;
+        const back = keepPage();
         app.closeTab('ask');
+        back();
         askGoing = false;
         if (askFrom?.isConnected) askFrom.focus();
         askFrom = null;

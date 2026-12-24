@@ -101,6 +101,24 @@ try {
         await page.evaluate(() => document.documentElement.removeAttribute('data-desktop'));
       }
       await page.waitForFunction(() => !document.querySelector('.mg-group[data-group="ask"]'), null, { timeout: 2000 }).catch(() => {});
+      // The dock draws the page anew as Ask comes and goes: it stays where it was scrolled, and does not fade in again.
+      const target = await page.evaluate(() => {
+        const nb = document.querySelector('.pg-main > .nb');
+        const to = Math.min(300, nb.scrollHeight - nb.clientHeight);
+        nb.scrollTo({ top: to });
+        return to;
+      });
+      await page.waitForTimeout(300);
+      const kept = [];
+      for (let k = 0; k < 2; k++) {
+        await page.click('.ask-button');
+        await page.waitForTimeout(700);
+        kept.push(await page.evaluate(() => [Math.round(document.querySelector('.pg-main > .nb')?.scrollTop ?? -1), document.getAnimations().filter((one) => one.animationName === 'mg-presence-fade-in' && one.playState === 'running').length]));
+      }
+      // A narrower page wraps its words again, so it may stand a few lines from where it was; never back at its top.
+      const stays = target > 50 && kept.every(([top, fading]) => Math.abs(top - target) < 80 && fading === 0);
+      console.log(`${stays ? 'ok' : 'not ok'}  the page stays where it was scrolled as Ask opens and closes, with nothing fading in again (at ${target}: ${JSON.stringify(kept)})`);
+      failed += stays ? 0 : 1;
       // A fold of the index: the first line under a folded branch grows in, and shrinks away as it is folded again.
       // One folded, or, where an earlier run left every one unfolded, one that holds no lesson open folded first.
       const branch = await page.evaluate(async () => {
