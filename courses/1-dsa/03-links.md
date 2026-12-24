@@ -10,6 +10,18 @@ A list has to lie in one piece. A **linked list** does not: each thing says wher
 
 On a real machine chains are slow to walk, since every step may go to a far part of memory. Still, they are inside everything that has to change in the middle.
 
+Putting 3 in after 2: the new node takes over the old link first. The dashed link is let go.
+
+```diagram
+across
+title: Putting 3 in after 2: the new node takes over the old link, then the 2 points to it
+one[1]:::0 --> two[2]:::0
+two -- now --> three(3):::2
+three -- takes over --> four[4]:::0
+two -.-> four
+four --> none(None):::7
+```
+
 > **Try it.** Write `to_list(node)`, which walks along the chain, and `put_after(node, value)`, which puts a new one in behind `node`.
 
 ```python start chain.py
@@ -214,6 +226,60 @@ At each step:
 1. remember the next one,
 2. point this one back,
 3. move both fingers along.
+
+Step it, and watch the three fingers: `after` is kept, `now` is pointed back, and both move on.
+
+```sim
+// Turning a chain round: at each step the next node is remembered, this node's link is pointed back, and the fingers move on, until every link points the other way.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [{ name: 'size', kind: 'number', default: 6, range: [1, 10, 1], says: 'How many nodes the chain has' }],
+        measures: [{ name: 'turned' }],
+      },
+      init: (params) => ({ next: Array.from({ length: params.size }, (_, at) => (at + 1 < params.size ? at + 1 : -1)), back: -1, now: 0, turned: 0 }),
+      step(state) {
+        if (state.now < 0) return state;
+        const next = [...state.next];
+        const after = next[state.now];
+        next[state.now] = state.back;
+        return { ...state, next, back: state.now, now: after, turned: state.turned + 1 };
+      },
+      measures: (state) => ({ turned: state.turned }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const n = state.next.length;
+        const gap = (view.width - 40) / n;
+        const y = view.height / 2 - 20;
+        c.font = '14px sans-serif';
+        for (let at = 0; at < n; at += 1) {
+          const x = 20 + at * gap;
+          c.fillStyle = at === state.now ? view.look.accent : at === state.back ? view.look.tints.green : view.look.inks[0];
+          c.fillRect(x, y, 36, 36);
+          c.fillStyle = view.look.ground;
+          c.fillText(String(at + 1), x + 13, y + 23);
+          const to = state.next[at];
+          c.strokeStyle = view.look.ink;
+          c.beginPath();
+          if (to === at + 1) (c.moveTo(x + 38, y + 12), c.lineTo(x + gap - 2, y + 12), c.lineTo(x + gap - 8, y + 7));
+          else if (to === at - 1) (c.moveTo(x - 2, y + 26), c.lineTo(x - gap + 38, y + 26), c.lineTo(x - gap + 44, y + 31));
+          else (c.moveTo(x + 18, y + 38), c.lineTo(x + 18, y + 52), c.moveTo(x + 10, y + 52), c.lineTo(x + 26, y + 52));
+          c.stroke();
+        }
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        const name = (at) => (at < 0 ? 'None' : String(at + 1));
+        c.fillText(`back is ${name(state.back)}, now is ${name(state.now)}: ${state.turned} links turned`, 20, view.height - 20);
+      },
+      says: (state) => `${state.turned} links turned.`,
+    },
+  },
+  { title: 'Three fingers', steps: 12, rate: 2 },
+);
+```
 
 > **Try it.** Write `reverse(first)`. It gives back the new first one, and makes no new nodes.
 
@@ -471,6 +537,66 @@ Send **two walkers**. One takes one step at a time, the other two.
 - If the chain ends, the fast one gets there.
 - If it goes round, the fast one comes up behind the slow one. It gains one step each turn, so it cannot jump past.
 
+Step it: the slow walker takes one link a step and the fast one two. Once both are in the ring, the fast one gains one place each step, so it cannot jump past.
+
+```sim
+// Two walkers on a chain whose last link points back into it: a tail, then a ring. The fast one goes two links a step and the slow one one; they meet in the ring.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'tail', kind: 'number', default: 4, range: [0, 10, 1], says: 'How many nodes come before the ring' },
+          { name: 'ring', kind: 'number', default: 8, range: [1, 16, 1], says: 'How many nodes the ring has' },
+        ],
+        measures: [{ name: 'steps' }, { name: 'apart' }],
+      },
+      init: (params) => ({ tail: params.tail, ring: params.ring, slow: 0, fast: 0, steps: 0, met: false }),
+      step(state) {
+        if (state.met) return state;
+        const on = (at, by) => {
+          let place = at + by;
+          if (place >= state.tail + state.ring) place = state.tail + ((place - state.tail) % state.ring);
+          return place;
+        };
+        const slow = on(state.slow, 1);
+        const fast = on(state.fast, 2);
+        return { ...state, slow, fast, steps: state.steps + 1, met: slow === fast };
+      },
+      measures(state) {
+        const n = state.tail + state.ring;
+        return { steps: state.steps, apart: (state.fast - state.slow + n) % n };
+      },
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const r = Math.min(view.height / 2 - 40, 120);
+        const cx = view.width - r - 40;
+        const cy = view.height / 2;
+        const spot = (at) => {
+          if (at < state.tail) return [30 + (at * (cx - r - 60)) / Math.max(1, state.tail), cy];
+          const turn = Math.PI + ((at - state.tail) * 2 * Math.PI) / state.ring;
+          return [cx + r * Math.cos(turn), cy + r * Math.sin(turn)];
+        };
+        for (let at = 0; at < state.tail + state.ring; at += 1) {
+          const [x, y] = spot(at);
+          c.fillStyle = at === state.slow && at === state.fast ? view.look.tints.green : at === state.slow ? view.look.accent : at === state.fast ? view.look.tints.orange : view.look.faint;
+          c.beginPath();
+          c.arc(x, y, 10, 0, 2 * Math.PI);
+          c.fill();
+        }
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        c.fillText(state.met ? `They meet after ${state.steps} steps` : `Step ${state.steps}: slow at ${state.slow}, fast at ${state.fast}`, 20, view.height - 16);
+      },
+      says: (state) => (state.met ? `They meet after ${state.steps} steps.` : `Slow at ${state.slow}, fast at ${state.fast}.`),
+    },
+  },
+  { title: 'The slow and the fast', steps: 40, rate: 3, charts: ['apart'] },
+);
+```
+
 > **Try it.** Write `goes_round(first)`. Then use the same two walkers for `middle(first)`: when the fast one is at the end, where is the slow one?
 
 ```python start walkers.py
@@ -727,6 +853,55 @@ It is right wherever something has to be finished before what it stands in can b
 
 And so are brackets. In `{ [ ( ) ] }` the bracket that closes must match **the last one still open**.
 
+Step it: an opening bracket goes on the pile; a closing one takes the top off, and they must be partners.
+
+```sim
+// Brackets checked with a pile: each opening one is put on top, each closing one must match the top, which comes off. Watch what is left when the text ends.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [{ name: 'text', kind: 'choice', default: '{[()()]}', options: ['{[()()]}', '([)]', '(()', '())', 'f(a[1], {b: 2})'], says: 'The text to check' }],
+        measures: [{ name: 'held' }],
+      },
+      init: (params) => ({ text: params.text, at: 0, pile: [], wrong: null }),
+      step(state) {
+        if (state.wrong !== null || state.at >= state.text.length) return state;
+        const one = state.text[state.at];
+        const partner = { ')': '(', ']': '[', '}': '{' }[one];
+        if ('([{'.includes(one)) return { ...state, at: state.at + 1, pile: [...state.pile, one] };
+        if (partner && state.pile.at(-1) !== partner) return { ...state, wrong: state.at };
+        return { ...state, at: state.at + 1, pile: partner ? state.pile.slice(0, -1) : state.pile };
+      },
+      measures: (state) => ({ held: state.pile.length }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        c.font = '20px sans-serif';
+        [...state.text].forEach((one, at) => {
+          c.fillStyle = at === state.wrong ? view.look.error : at < state.at ? view.look.faint : at === state.at ? view.look.accent : view.look.ink;
+          c.fillText(one, 20 + at * 20, 40);
+        });
+        state.pile.forEach((one, at) => {
+          c.fillStyle = at === state.pile.length - 1 ? view.look.accent : view.look.inks[0];
+          c.fillRect(view.width / 2 - 30, view.height - 50 - at * 34, 60, 30);
+          c.fillStyle = view.look.ground;
+          c.fillText(one, view.width / 2 - 6, view.height - 28 - at * 34);
+        });
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        const ended = state.at >= state.text.length;
+        const said = state.wrong !== null ? `${state.text[state.wrong]} does not match the top: not balanced` : ended ? (state.pile.length ? `${state.pile.length} left open: not balanced` : 'Nothing left open: balanced') : `Reading ${state.text[state.at]}`;
+        c.fillText(said, 20, 70);
+      },
+      says: (state) => `${state.pile.length} on the pile after ${state.at} letters.`,
+    },
+  },
+  { title: 'A pile of brackets', steps: 16, rate: 2 },
+);
+```
+
 > **Try it.** Write `balanced(text)`. Put each opening bracket on the pile. At a closing one, the top must be its partner.
 
 ```python start brackets.py
@@ -876,6 +1051,8 @@ A new day comes. While it is warmer than the top of the pile, the top has its an
 
 Each day goes on once and off once: O(n). It is called a **monotonic stack**.
 
+![Seven days as bars, and an arrow from each day to the next warmer one: the warmest day answers four days at once](figures/warmer.svg)
+
 > **Try it.** Write `wait(days)`. Put places on the pile, not temperatures. A day that never gets warmer says 0.
 
 ```python start warmer.py
@@ -1010,6 +1187,66 @@ So do not move them. Keep a fixed row of places, and remember where the first on
 `%` does that: in a ring of 4 places, place 5 is `5 % 4`, which is 1.
 
 Sound, network cards and keyboards all hand over their data through rings like this.
+
+Step it: things go in and out at random. Watch what is held wrap round past the last place.
+
+```sim
+// A queue kept in a ring of fixed room: the first one and the end go round as things are put in and taken out, and nothing ever moves.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'room', kind: 'number', default: 8, range: [2, 16, 1], says: 'How many places the ring has' },
+          { name: 'puts', kind: 'number', default: 0.55, range: [0, 1], says: 'How often a step puts one in, not takes one out' },
+        ],
+        measures: [{ name: 'held' }],
+      },
+      init: (params, seed) => ({ room: params.room, puts: params.puts, places: Array(params.room).fill(null), first: 0, held: 0, count: 0, random: seed, said: 'Empty' }),
+      step(state) {
+        const [chance, random] = drawn(state.random);
+        const places = [...state.places];
+        if (chance < state.puts) {
+          if (state.held === state.room) return { ...state, random, said: 'Full: nothing put in' };
+          places[(state.first + state.held) % state.room] = state.count + 1;
+          return { ...state, random, places, held: state.held + 1, count: state.count + 1, said: `Put in ${state.count + 1}` };
+        }
+        if (!state.held) return { ...state, random, said: 'Empty: nothing to take' };
+        const one = places[state.first];
+        places[state.first] = null;
+        return { ...state, random, places, first: (state.first + 1) % state.room, held: state.held - 1, said: `Took out ${one}` };
+      },
+      measures: (state) => ({ held: state.held }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const r = Math.min(view.width, view.height) / 2 - 50;
+        const cx = view.width / 2;
+        const cy = view.height / 2 - 10;
+        c.font = '13px sans-serif';
+        state.places.forEach((one, at) => {
+          const turn = -Math.PI / 2 + (at * 2 * Math.PI) / state.room;
+          const x = cx + r * Math.cos(turn);
+          const y = cy + r * Math.sin(turn);
+          c.fillStyle = at === state.first && state.held ? view.look.accent : one === null ? view.look.faint : view.look.inks[0];
+          c.beginPath();
+          c.arc(x, y, 16, 0, 2 * Math.PI);
+          c.fill();
+          if (one !== null) {
+            c.fillStyle = view.look.ground;
+            c.fillText(String(one), x - 7, y + 5);
+          }
+        });
+        c.fillStyle = view.look.ink;
+        c.fillText(`${state.said}. ${state.held} held, the first at place ${state.first}`, 20, view.height - 14);
+      },
+      says: (state) => `${state.held} held; the first at place ${state.first}.`,
+    },
+  },
+  { title: 'A queue in a ring', steps: 60, rate: 4, charts: ['held'] },
+);
+```
 
 > **Try it.** Write `put` and `take`. `put` says False when the ring is full, `take` says None when it is empty.
 

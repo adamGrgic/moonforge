@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 310" width="540" height="310" font-family="sans-serif" font-size="13" fill="currentColor">
+<title>Seven days, and an arrow from each to the next warmer day</title>
+<text x="20" y="22">Each arrow goes from a day to the next day that is warmer</text>
+<rect x="40" y="110" width="40" height="140" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-opacity="0.6"/>
+<text x="60" y="268" text-anchor="middle">30°</text>
+<text x="60" y="286" text-anchor="middle" fill-opacity="0.75" font-size="12">waits 5</text>
+<rect x="110" y="138" width="40" height="112" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-opacity="0.6"/>
+<text x="130" y="268" text-anchor="middle">28°</text>
+<text x="130" y="286" text-anchor="middle" fill-opacity="0.75" font-size="12">waits 4</text>
+<rect x="180" y="180" width="40" height="70" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-opacity="0.6"/>
+<text x="200" y="268" text-anchor="middle">25°</text>
+<text x="200" y="286" text-anchor="middle" fill-opacity="0.75" font-size="12">waits 1</text>
+<rect x="250" y="152" width="40" height="98" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-opacity="0.6"/>
+<text x="270" y="268" text-anchor="middle">27°</text>
+<text x="270" y="286" text-anchor="middle" fill-opacity="0.75" font-size="12">waits 2</text>
+<rect x="320" y="166" width="40" height="84" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-opacity="0.6"/>
+<text x="340" y="268" text-anchor="middle">26°</text>
+<text x="340" y="286" text-anchor="middle" fill-opacity="0.75" font-size="12">waits 1</text>
+<rect x="390" y="96" width="40" height="154" fill="currentColor" fill-opacity="0.4" stroke="currentColor" stroke-opacity="0.6"/>
+<text x="410" y="268" text-anchor="middle">31°</text>
+<text x="410" y="286" text-anchor="middle" fill-opacity="0.75" font-size="12">waits 0</text>
+<rect x="460" y="124" width="40" height="126" fill="currentColor" fill-opacity="0.4" stroke="currentColor" stroke-opacity="0.6"/>
+<text x="480" y="268" text-anchor="middle">29°</text>
+<text x="480" y="286" text-anchor="middle" fill-opacity="0.75" font-size="12">waits 0</text>
+<path d="M60 106 Q231.0 43 402 92" fill="none" stroke="currentColor" stroke-opacity="0.8"/>
+<path d="M397 85 L402 92 L405 84" fill="none" stroke="currentColor" stroke-opacity="0.8"/>
+<path d="M130 134 Q266.0 50 402 92" fill="none" stroke="currentColor" stroke-opacity="0.8"/>
+<path d="M397 85 L402 92 L405 84" fill="none" stroke="currentColor" stroke-opacity="0.8"/>
+<path d="M200 176 Q231.0 127 262 148" fill="none" stroke="currentColor" stroke-opacity="0.8"/>
+<path d="M257 141 L262 148 L265 140" fill="none" stroke="currentColor" stroke-opacity="0.8"/>
+<path d="M270 148 Q336.0 64 402 92" fill="none" stroke="currentColor" stroke-opacity="0.8"/>
+<path d="M397 85 L402 92 L405 84" fill="none" stroke="currentColor" stroke-opacity="0.8"/>
+<path d="M340 162 Q371.0 71 402 92" fill="none" stroke="currentColor" stroke-opacity="0.8"/>
+<path d="M397 85 L402 92 L405 84" fill="none" stroke="currentColor" stroke-opacity="0.8"/>
+<text x="20" y="300" fill-opacity="0.75" font-size="12">The filled days never meet a warmer one. The 31° day answers four at once.</text>
+</svg>
