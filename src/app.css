@@ -2870,3 +2870,23 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
   align-self: flex-start;
   border-radius: var(--mg-radius);
 }
+
+/* The caret drawn on a line past a code block's end, till something is typed there. */
+.mg-code-box:has(.nb-caret) {
+  position: relative;
+}
+.nb-caret {
+  position: absolute;
+  width: 1px;
+  background: var(--mg-text);
+  pointer-events: none;
+  animation: nb-caret 1.1s steps(1) infinite;
+}
+@keyframes nb-caret {
+  50% {
+    opacity: 0;
+  }
+}
+.pg-beside > .mg-small-heading {
+  margin: 0;
+}

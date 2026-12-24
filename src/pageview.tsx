@@ -180,7 +180,9 @@ export function Context({ app, bench, focus, picture, canvas, output }: ContextP
           {ran && ran.states.length > 1 && <span class="pg-when">{step === null ? 'Not run yet' : step >= last ? `After all ${last} steps` : `Step ${step} of ${last}`}</span>}
         </div>
       )}
-      {tabs.length > 0 && !stacked && <ViewTabs label="Beside the lesson" look="tools" tabs={tabs.map((id) => ({ id, name: NAMES[id] }))} at={shown ?? ''} onPick={(id) => focus.pick(id as Beside)} />}
+      {/* Tabs where there are two or more to choose between; one part alone is headed as the stacked ones are. */}
+      {tabs.length > 1 && !stacked && <ViewTabs label="Beside the lesson" look="tools" tabs={tabs.map((id) => ({ id, name: NAMES[id] }))} at={shown ?? ''} onPick={(id) => focus.pick(id as Beside)} />}
+      {tabs.length === 1 && <SmallHeading level={3}>{NAMES[tabs[0]!]}</SmallHeading>}
       <div class={stacked ? 'pg-body pg-stacked' : 'pg-body'} data-shows={stacked ? undefined : (shown ?? undefined)}>
         {body}
       </div>

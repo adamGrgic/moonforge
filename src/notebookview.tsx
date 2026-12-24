@@ -235,13 +235,13 @@ export function Notebook({ app, bench, sliders, light, onOpen, focus, onward }: 
                 ? undefined
                 : (event) => {
                     focus?.choose(at);
-                    // The room under a code block's last line is the code's: a press there puts the caret at its end.
+                    // The room under a code block's last line is the code's, as past the end in an editor: a press on a line of it puts
+                    // the caret there, and the lines up to it are written only as something is typed (pastEnd).
                     const area = (event.currentTarget as HTMLElement).querySelector<HTMLTextAreaElement>('.mg-code-box textarea');
-                    const inside = (event.target as Element).closest('.mg-code-box');
+                    const inside = (event.target as Element).closest<HTMLElement>('.mg-code-box');
                     if (!area || !inside || event.target === area || event.clientY <= area.getBoundingClientRect().bottom) return;
                     event.preventDefault();
-                    area.focus();
-                    area.setSelectionRange(area.value.length, area.value.length);
+                    pastEnd(area, inside, event.clientY);
                   }
             }
             onFocusOut={piece.kind === 'assembly' ? (event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && keys(null) : undefined}
@@ -318,7 +318,7 @@ function Programmed({ app, bench, file, name, beside = false }: { app: MoonGlass
   const ran = bench.programs.of(file);
   return (
     <div class="nb-ran">
-      {/* On the page a cell is run from ▶ by its name, and what it printed is under it and in Output beside it. */}
+      {/* On the page a cell is run from ▶ by its name, and what it printed is in Output beside it alone; here only how it went. */}
       <div class="mf-go">
         {!beside && (
           <button type="button" class="mg-control mg-button" disabled={ran.busy} onClick={() => void bench.programs.run({ id: file, name }, bench.codeOf(file))}>
@@ -329,7 +329,7 @@ function Programmed({ app, bench, file, name, beside = false }: { app: MoonGlass
           {went(ran)}
         </p>
       </div>
-      <Outcome app={app} bench={bench} ran={ran} />
+      {!beside && <Outcome app={app} bench={bench} ran={ran} />}
     </div>
   );
 }
@@ -462,4 +462,42 @@ function Cook({ cooked: { done, wrong, problems } }: { cooked: Cooked }) {
       {done && !wrong && <p class="nb-came">{done.said}</p>}
     </>
   );
+}
+
+/**
+ * A press on line N of the room under a code block's last line: the caret stands there, drawn where it would be, and the newlines up to
+ * it are put in only as something is typed; anything else (a press elsewhere, an arrow, leaving) lets it go and changes nothing.
+ */
+function pastEnd(area: HTMLTextAreaElement, box: HTMLElement, y: number): void {
+  const rows = Math.max(1, area.value.split('\n').length);
+  const row = area.getBoundingClientRect().height / rows;
+  const beyond = Math.max(1, Math.min(3, Math.floor((y - area.getBoundingClientRect().bottom) / row) + 1));
+  area.focus();
+  area.setSelectionRange(area.value.length, area.value.length);
+  box.querySelector('.nb-caret')?.remove();
+  const caret = document.createElement('span');
+  caret.className = 'nb-caret';
+  caret.setAttribute('aria-hidden', 'true');
+  const at = area.getBoundingClientRect();
+  const from = box.getBoundingClientRect();
+  caret.style.top = `${at.bottom - from.top + (beyond - 1) * row}px`;
+  caret.style.left = `${at.left - from.left + parseFloat(getComputedStyle(area).paddingLeft || '0')}px`;
+  caret.style.height = `${row}px`;
+  box.append(caret);
+  const done = () => {
+    caret.remove();
+    area.removeEventListener('beforeinput', typed);
+    area.removeEventListener('keydown', moved);
+    area.removeEventListener('blur', done);
+  };
+  const typed = (event: InputEvent) => {
+    done();
+    if (!event.inputType.startsWith('insert')) return;
+    area.setRangeText('\n'.repeat(beyond), area.value.length, area.value.length, 'end');
+    area.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  const moved = (event: KeyboardEvent) => (event.key.startsWith('Arrow') || event.key === 'Escape' ? done() : undefined);
+  area.addEventListener('beforeinput', typed);
+  area.addEventListener('keydown', moved);
+  area.addEventListener('blur', done);
 }
