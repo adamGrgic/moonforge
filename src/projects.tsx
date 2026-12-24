@@ -2,7 +2,7 @@
 // everything in the editor shows. Which workspace is open is said at the top left, and nothing pressed here changes it. It is the kit's outline; this says what its lines are and what is done as one is pressed, moved or asked of.
 
 import type { ComponentChildren } from 'preact';
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import type { Kept } from '../../moonglass/src/core/kept.ts';
 import type { OutlineNode, OutlineSource } from '../../moonglass/src/core/outline.ts';
@@ -179,12 +179,34 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
     else line.removeAttribute('data-tip');
   };
   const level = sections?.level() ?? null;
-  const reading = sections?.reading() ?? null;
+  // The one line lit: the one pressed or reached by the keys; the section being read is told by its yellow dot alone, never by a ground.
+  // What a press lights is bound to the lesson open once it has opened, so that a lesson gone to by a press keeps its pressed line lit, and
+  // one gone to another way (Next lesson, the palette) lights its own row instead.
+  const lit = useRef<{ line: string; lesson: string | null } | null>(null);
+  const [, relit] = useState(0);
+  const setLit = (line: string) => ((lit.current = { line, lesson: null }), relit((n) => n + 1));
+  const openLesson = sections?.of().lesson ?? null;
+  if (lit.current && lit.current.lesson === null) lit.current.lesson = openLesson;
+  const shownLit = lit.current && lit.current.lesson === openLesson ? lit.current.line : null;
+  /** The row a lesson is drawn as: its own line, or the folder or part line it is taken into (`opens`). */
+  const lessonRow = (lesson: string | null): string | null => {
+    if (!lesson) return null;
+    const find = (all: readonly OutlineNode[]): string | null => {
+      for (const one of all) {
+        if (one.id === lesson || (one as { opens?: string }).opens === lesson) return one.id;
+        const deeper = one.children ? find(one.children) : null;
+        if (deeper) return deeper;
+      }
+      return null;
+    };
+    return find(source.nodes());
+  };
   const goUp = (event: KeyboardEvent) => {
     if (!sections || level !== 'project') return;
     const typing = (event.target as Element | null)?.closest('input, textarea, [contenteditable]');
     if ((event.key === 'Backspace' && !typing) || (event.key === 'ArrowUp' && event.altKey)) (event.preventDefault(), sections.up());
   };
+  const litLine = sections ? (shownLit ?? lessonRow(openLesson) ?? lineOf(here)) : bench.chosen === null ? lineOf(here) : lineOf(here, bench.chosenOutput ?? bench.chosen);
   return (
     <div class="mf-projects" onKeyDown={goUp} onPointerOver={wholeName} onFocusIn={wholeName}>
       {/* On the page the index is headed by the level it is of, with a chevron up to the one above where there is one. */}
@@ -212,7 +234,9 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
         icon={sign}
         expanded={sections ? [...new Set([...unfolded, ...sections.of().under])] : unfolded}
         onExpanded={unfold}
-        current={reading !== null ? sectionLine(reading) : bench.chosen === null ? lineOf(here) : lineOf(here, bench.chosenOutput ?? bench.chosen)}
+        current={litLine}
+        // On the page the keyboard's line is the lit one, so that one line alone has a ground; moving it by the keys moves what is lit.
+        {...(sections ? { cursor: litLine, onCursor: (id: string | null) => id && id !== litLine && setLit(id) } : {})}
         currentFill
         tagInk="accent"
         cursorMark="focus"
@@ -222,6 +246,8 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
         onOpen={(node) => {
           const section = sectionOf(node.id);
           const of = sectionFor(node.id);
+          // What is pressed is lit, in the lesson it opens or stands in.
+          if (sections) setLit(node.id);
           // A section of another lesson: that lesson is opened, and then gone to there.
           if (section !== null && of) {
             const { part, component } = ofLine(of);

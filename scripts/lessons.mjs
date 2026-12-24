@@ -38,8 +38,17 @@ try {
         const cells = document.querySelectorAll('#view-notebook .nb-piece').length;
         return at >= 0 && (cells < 2 || level(all[at + 1]) > level(all[at]));
       }, shown.replace(/^\d+ · /, ''));
-      const right = !!shown && (shown.includes(said.replace(/^\d+ · /, '')) || said !== '') && intro;
-      console.log(`${right ? 'ok' : 'not ok'}  ${project}: ${said} opens ${shown || 'nothing'}${intro ? ', its plan under it' : ', with no plan under it'}`);
+      // One line alone is lit: the one pressed. The cell being read has its yellow dot, and no ground of its own.
+      await page.mouse.move(0, 0);
+      await page.waitForTimeout(250);
+      const lit = await page.evaluate(() =>
+        [...document.querySelectorAll('.pg-left .mg-outline-tree .mg-outline-line')].filter((one) => {
+          const drawn = getComputedStyle(one);
+          return drawn.backgroundImage !== 'none' || !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(drawn.backgroundColor);
+        }).length,
+      );
+      const right = !!shown && (shown.includes(said.replace(/^\d+ · /, '')) || said !== '') && intro && lit === 1;
+      console.log(`${right ? 'ok' : 'not ok'}  ${project}: ${said} opens ${shown || 'nothing'}${intro ? ', its plan under it' : ', with no plan under it'}, ${lit} line${lit === 1 ? '' : 's'} lit`);
       failed += right ? 0 : 1;
     }
     await page.click('.mf-level-up');
