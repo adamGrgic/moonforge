@@ -65,6 +65,111 @@ def brighter(i, old):
     return min(255, old[i] * 3 // 2)
 ```
 
+## A thread may read anything
+A thread is not held to one number. Here each dot of the picture is a colour, three numbers: red, green and blue. The thread still reads its own place and writes its own place, so it is still a map, and still one round.
+
+The eye sees green as the brightest light and blue as the darkest. So a grey that looks as bright as a colour takes 299 thousandths of its red, 587 of its green and 114 of its blue.
+
+> **Then.** Write the thread `grey(i, old)`: dot `i` as one grey, in whole numbers, rounded down.
+
+```python start grey.py on
+def grey(i, old):
+    """What thread i writes: its colour (red, green, blue) as one grey, rounded down."""
+    return old[i]
+
+
+colours = [(255, 0, 0), (0, 255, 0), (0, 0, 255), (90, 120, 30)]
+print('grey:', together(len(colours), grey, colours))
+```
+```python tests
+check('pure red', lambda: grey(0, ((255, 0, 0),)), 76)
+check('pure green is brighter', lambda: grey(0, ((0, 255, 0),)), 149)
+check('pure blue is darker', lambda: grey(0, ((0, 0, 255),)), 29)
+check('thread 1 reads dot 1', lambda: grey(1, ((0, 0, 0), (90, 120, 30))), 100)
+check('white stays white', lambda: grey(0, ((255, 255, 255),)), 255)
+check('the four, in one round', lambda: together(4, grey, [(255, 0, 0), (0, 255, 0), (0, 0, 255), (90, 120, 30)]), [76, 149, 29, 100])
+```
+```done
+Not a third of each: green counts five times as much as blue. The thread read three numbers and wrote one, and no thread waited for another.
+```
+```python answer
+ROUNDS = 0
+
+
+def together(n, thread, old):
+    global ROUNDS
+    ROUNDS += 1
+    before = tuple(old)
+    return [thread(i, before) for i in range(n)]
+
+
+def brighter(i, old):
+    return min(255, old[i] * 3 // 2)
+
+
+def grey(i, old):
+    r, g, b = old[i]
+    return (299 * r + 587 * g + 114 * b) // 1000
+```
+
+## Two maps, or one
+`fused(colours)` makes the picture grey and then brighter. It is right, and it takes **two** rounds. Between them the whole picture is written out, and read back in.
+
+On a card that trip to memory costs far more than the sums. So two maps in a row are worth joining into one: a thread that does both, for one round.
+
+> **Then.** Make `fused` give the same picture in one round.
+
+```python start fused.py on
+def fused(colours):
+    """The colour dots as grey, half as bright again: in one round."""
+    n = len(colours)
+    return together(n, brighter, together(n, grey, colours))
+
+
+ROUNDS = 0
+print(fused(colours), 'in', ROUNDS, 'rounds')
+```
+```python tests
+def _rounds(run):
+    global ROUNDS
+    ROUNDS = 0
+    run()
+    return ROUNDS
+
+
+_colours = [(255, 0, 0), (0, 255, 0), (0, 0, 255), (90, 120, 30), (250, 250, 250)]
+check('the same picture', lambda: fused(_colours), [114, 223, 43, 150, 255])
+check('one round', lambda: _rounds(lambda: fused(_colours)), 1)
+check('a thousand dots, one round', lambda: _rounds(lambda: fused([(10, 20, 30)] * 1000)), 1)
+check('one dot', lambda: fused([(0, 100, 0)]), [87])
+```
+```done
+One round, and the picture never went back to memory in between. Joining maps like this is called fusing them, and it is much of what makes a program for a card quick.
+```
+```python answer
+ROUNDS = 0
+
+
+def together(n, thread, old):
+    global ROUNDS
+    ROUNDS += 1
+    before = tuple(old)
+    return [thread(i, before) for i in range(n)]
+
+
+def brighter(i, old):
+    return min(255, old[i] * 3 // 2)
+
+
+def grey(i, old):
+    r, g, b = old[i]
+    return (299 * r + 587 * g + 114 * b) // 1000
+
+
+def fused(colours):
+    return together(len(colours), lambda i, old: min(255, grey(i, old) * 3 // 2), colours)
+```
+
 # Reduce: many into one
 A sum looks like work that has to wait: the total so far is needed for the next step. A thousand numbers, 999 steps, one after another.
 
@@ -150,6 +255,121 @@ def reduce(numbers, op):
     while len(now) > 1:
         now = together((len(now) + 1) // 2, pair, now)
     return now[0]
+```
+
+## Which ops may be paired?
+Your reduce joins in pairs. For a sum that gives what one after another gives. For minus it does not, as the first step printed.
+
+Before you run anything, work out on paper what your reduce gives for `[8, 4, 2, 1, 9, 3, 6, 5]` with minus: the four pairs, then two, then one.
+
+Then think about each op in the list. Which give the same answer in pairs as one after another, for any numbers?
+
+> **Then.** Write what you worked out in `PAIRS`, and the names of the ops that may be paired in `SAFE`.
+
+```python start pairs.py on
+PAIRS = None    # what reduce gives for 8, 4, 2, 1, 9, 3, 6, 5 with minus, worked out on paper
+SAFE = set()    # choose from: 'sum', 'product', 'minus', 'largest', 'mean of two', 'join'
+```
+```python tests
+check('decided', lambda: PAIRS is not None, True)
+check('minus, in pairs', lambda: PAIRS, -2)
+check('the ops that may be paired', lambda: sorted(SAFE), ['join', 'largest', 'product', 'sum'])
+```
+```done
+-2, where one after another gives -22. Joining words may be paired too: it cares about order, and reduce keeps the order, but not about grouping. The mean of two cares about grouping, as the next step shows.
+```
+```python answer
+ROUNDS = 0
+
+
+def together(n, thread, old):
+    global ROUNDS
+    ROUNDS += 1
+    before = tuple(old)
+    return [thread(i, before) for i in range(n)]
+
+
+def reduce(numbers, op):
+    now = list(numbers)
+
+    def pair(i, old):
+        if 2 * i + 1 < len(old):
+            return op(old[2 * i], old[2 * i + 1])
+        return old[2 * i]
+
+    while len(now) > 1:
+        now = together((len(now) + 1) // 2, pair, now)
+    return now[0]
+
+
+PAIRS = -2
+SAFE = {'sum', 'product', 'largest', 'join'}
+```
+
+## The mean of means
+Here is a mean made by reduce, from the mean of two. Run it: for four numbers it is right, and for five it is wrong.
+
+Find out why on paper. Follow the five through the rounds. What happens to the one without a partner, and how much does it count for at the end?
+
+> **Then.** Mend `mean` so that it is right for any count, still with reduce doing the work in rounds.
+
+```python start mean.py on
+def mean(numbers):
+    """The mean of the numbers, by reduce."""
+    return reduce(numbers, lambda a, b: (a + b) / 2)
+
+
+print(mean([2, 4, 6, 8]), 'should be 5')
+print(mean([1, 2, 3, 4, 5]), 'should be 3')
+```
+```python tests
+def _rounds(run):
+    global ROUNDS
+    ROUNDS = 0
+    run()
+    return ROUNDS
+
+
+check('four numbers', lambda: mean([2, 4, 6, 8]), 5.0)
+check('five numbers', lambda: mean([1, 2, 3, 4, 5]), 3.0)
+check('three numbers', lambda: mean([0, 0, 9]), 3.0)
+check('one number', lambda: mean([7]), 7.0)
+check('a thousand', lambda: mean(list(range(1000))), 499.5)
+check('a thousand, added up in 10 rounds', lambda: _rounds(lambda: mean(list(range(1000)))), 10)
+```
+```done
+The one without a partner skipped a round, so it was halved once less than the rest, and counted twice as much. With four, eight or any power of two every number is halved alike, which is why it hid. Add up in pairs, and divide once at the end.
+```
+```python answer
+ROUNDS = 0
+
+
+def together(n, thread, old):
+    global ROUNDS
+    ROUNDS += 1
+    before = tuple(old)
+    return [thread(i, before) for i in range(n)]
+
+
+def reduce(numbers, op):
+    now = list(numbers)
+
+    def pair(i, old):
+        if 2 * i + 1 < len(old):
+            return op(old[2 * i], old[2 * i + 1])
+        return old[2 * i]
+
+    while len(now) > 1:
+        now = together((len(now) + 1) // 2, pair, now)
+    return now[0]
+
+
+PAIRS = -2
+SAFE = {'sum', 'product', 'largest', 'join'}
+
+
+def mean(numbers):
+    return reduce(numbers, lambda a, b: a + b) / len(numbers)
 ```
 
 # Scan: every total so far
@@ -238,6 +458,126 @@ def scan(numbers):
     return now
 ```
 
+## A round, by hand
+After each round a place holds the sum of more numbers than before. Which ones exactly?
+
+Take `[3, 1, 4, 1, 5, 9, 2, 6]` and a pencil. Write the eight places after the first round, when each adds the place 1 to its left, and after the second, when each adds the place 2 to its left. Do not run the scan to find out: the check runs the rounds itself.
+
+> **Then.** Write the two lists, and in `HOLDS_5` the places of the numbers that place 5 holds the sum of after round two.
+
+```python start rounds.py on
+AFTER_ONE = []    # the eight places after the first round
+AFTER_TWO = []    # and after the second
+HOLDS_5 = []      # place 5 after round two is the sum of the numbers at these places
+```
+```python tests
+def _round(old, step):
+    return [old[i] + old[i - step] if i >= step else old[i] for i in range(len(old))]
+
+
+_eight = [3, 1, 4, 1, 5, 9, 2, 6]
+check('after the first round', lambda: AFTER_ONE, _round(_eight, 1))
+check('after the second', lambda: AFTER_TWO, _round(_round(_eight, 1), 2))
+check('what place 5 holds', lambda: sorted(HOLDS_5), [2, 3, 4, 5])
+```
+```done
+After round two place 5 holds four numbers, places 2 to 5: twice as many as after round one. Round three adds the four before those, and then it holds all six.
+```
+```python answer
+ROUNDS = 0
+
+
+def together(n, thread, old):
+    global ROUNDS
+    ROUNDS += 1
+    before = tuple(old)
+    return [thread(i, before) for i in range(n)]
+
+
+def scan(numbers):
+    now = list(numbers)
+    step = 1
+
+    def reach(i, old):
+        return old[i] + old[i - step] if i >= step else old[i]
+
+    while step < len(now):
+        now = together(len(now), reach, now)
+        step *= 2
+    return now
+
+
+AFTER_ONE = [3, 4, 5, 5, 6, 14, 11, 8]
+AFTER_TWO = [3, 4, 8, 9, 11, 19, 17, 22]
+HOLDS_5 = [2, 3, 4, 5]
+```
+
+## Where each one writes
+Mark the numbers to keep with 1 and the rest with 0: `[1, 0, 1, 1, 0, 1]`. A kept one has to know where to go. That is how many kept ones come **before** it, not counting itself: `[0, 1, 1, 2, 3, 3]`.
+
+That is a scan without its own number in it, called an exclusive scan. You need not write another scan. One more round will do, and as before every place is written through `together`.
+
+> **Then.** Write `before(numbers)`: for each place, the total of all the places before it.
+
+```python start before.py on
+def before(numbers):
+    """For each place, the total of all the places before it: [3, 1, 4] gives [0, 3, 4]."""
+    return scan(numbers)
+
+
+print(before([1, 0, 1, 1, 0, 1]))
+```
+```python tests
+def _rounds(run):
+    global ROUNDS
+    ROUNDS = 0
+    run()
+    return ROUNDS
+
+
+check('three numbers', lambda: before([3, 1, 4]), [0, 3, 4])
+check('the marks', lambda: before([1, 0, 1, 1, 0, 1]), [0, 1, 1, 2, 3, 3])
+check('one number', lambda: before([5]), [0])
+check('a thousand ones', lambda: before([1] * 1000), list(range(1000)))
+check('a thousand take a scan and one round more', lambda: _rounds(lambda: before([1] * 1000)), 11)
+```
+```done
+Eleven rounds: the scan, and one round that takes each place's own number away, or moves every total one place on. With it a list keeps only some of its numbers: each kept one is written to the place this says.
+```
+```python answer
+ROUNDS = 0
+
+
+def together(n, thread, old):
+    global ROUNDS
+    ROUNDS += 1
+    before = tuple(old)
+    return [thread(i, before) for i in range(n)]
+
+
+def scan(numbers):
+    now = list(numbers)
+    step = 1
+
+    def reach(i, old):
+        return old[i] + old[i - step] if i >= step else old[i]
+
+    while step < len(now):
+        now = together(len(now), reach, now)
+        step *= 2
+    return now
+
+
+AFTER_ONE = [3, 4, 5, 5, 6, 14, 11, 8]
+AFTER_TWO = [3, 4, 8, 9, 11, 19, 17, 22]
+HOLDS_5 = [2, 3, 4, 5]
+
+
+def before(numbers):
+    totals = scan(numbers)
+    return together(len(totals), lambda i, old: totals[i] - numbers[i], totals)
+```
+
 # On your own: the lowest an account stood
 This part ends with only the machine given: `together`, and its count of rounds. The rest is yours.
 
@@ -295,7 +635,7 @@ check('the report of 8 days takes 6 to 12 rounds', lambda: 6 <= _rounds(lambda: 
 check('the report of a thousand takes 20 to 40', lambda: 20 <= _rounds(lambda: report(_many)) <= 40)
 ```
 ```done
-The lowest was -30, and it was below zero on three days of four. A scan, a map and two reduces, in about thirty rounds for a thousand days: most parallel programs are these three, put together. The next parts of this course are not written yet.
+The lowest was -30, and it was below zero on three days of four. A scan, a map and two reduces, in about thirty rounds for a thousand days: most parallel programs are these three, put together.
 ```
 ```python answer
 ROUNDS = 0
@@ -311,16 +651,26 @@ def together(n, thread, old):
 def stood(amounts):
     now = list(amounts)
     step = 1
+
+    def reach(i, old):
+        return old[i] + old[i - step] if i >= step else old[i]
+
     while step < len(now):
-        now = together(len(now), lambda i, old: old[i] + old[i - step] if i >= step else old[i], now)
+        now = together(len(now), reach, now)
         step *= 2
     return now
 
 
 def reduce(numbers, op):
     now = list(numbers)
+
+    def pair(i, old):
+        if 2 * i + 1 < len(old):
+            return op(old[2 * i], old[2 * i + 1])
+        return old[2 * i]
+
     while len(now) > 1:
-        now = together((len(now) + 1) // 2, lambda i, old: op(old[2 * i], old[2 * i + 1]) if 2 * i + 1 < len(old) else old[2 * i], now)
+        now = together((len(now) + 1) // 2, pair, now)
     return now[0]
 
 
@@ -328,4 +678,106 @@ def report(amounts):
     each = stood(amounts)
     below = together(len(each), lambda i, old: 1 if old[i] < 0 else 0, each)
     return (reduce(each, min), reduce(below, lambda a, b: a + b))
+```
+
+## Both answers in one reduce
+Your report walks over the days more than once. A scan of a thousand days takes 10 rounds, and each reduce 10 more. But both reduces read the same days.
+
+A reduce may join pairs of anything, not only numbers: a pair of the lowest so far and the days below zero so far is joined with another such pair just as well.
+
+> **Then.** Write `quicker(amounts)`: the same pair as `report`, in at most 21 rounds for a thousand days.
+
+```python start quicker.py on
+def quicker(amounts):
+    """The same as report: the lowest it stood, and on how many days below zero. In fewer rounds."""
+    return report(amounts)
+
+
+ROUNDS = 0
+print(quicker([1, -2] * 500), 'in', ROUNDS, 'rounds')
+```
+```python tests
+def _rounds(run):
+    global ROUNDS
+    ROUNDS = 0
+    run()
+    return ROUNDS
+
+
+_plain = together
+_last = []
+
+
+def together(n, thread, old):
+    _last[:] = [_plain(n, thread, old)]
+    return _last[0]
+
+
+def _out_of_the_last_round(amounts):
+    quicker(amounts)
+    return [tuple(one) for one in _last[0]]
+
+
+_eight = [3, -5, 4, -6, 1, 1, 1, 1]
+_many = [1, -2] * 500
+check('four days', lambda: tuple(quicker([50, -80, 20, -10])), (-30, 3))
+check('never below zero', lambda: tuple(quicker([5, 5, -3, 1, 1, 1, 1, 1])), (5, 0))
+check('one day', lambda: tuple(quicker([-7])), (-7, 1))
+check('a day at exactly zero is not below it', lambda: tuple(quicker([10, -10, 5])), (0, 0))
+check('eight days', lambda: tuple(quicker(_eight)), (-4, 5))
+check('a thousand days', lambda: tuple(quicker(_many)), (-500, 998))
+check('a thousand days in 20 or 21 rounds', lambda: 20 <= _rounds(lambda: quicker(_many)) <= 21)
+check('eight days in 6 or 7 rounds', lambda: 6 <= _rounds(lambda: quicker(_eight)) <= 7)
+check('both answers come out of the last round', lambda: _out_of_the_last_round(_many), [(-500, 998)])
+```
+```done
+A third fewer rounds, from one reduce of pairs. It is worth asking of any program: which walks over the same data, and could go as one? The next parts of this course are not written yet.
+```
+```python answer
+ROUNDS = 0
+
+
+def together(n, thread, old):
+    global ROUNDS
+    ROUNDS += 1
+    before = tuple(old)
+    return [thread(i, before) for i in range(n)]
+
+
+def stood(amounts):
+    now = list(amounts)
+    step = 1
+
+    def reach(i, old):
+        return old[i] + old[i - step] if i >= step else old[i]
+
+    while step < len(now):
+        now = together(len(now), reach, now)
+        step *= 2
+    return now
+
+
+def reduce(numbers, op):
+    now = list(numbers)
+
+    def pair(i, old):
+        if 2 * i + 1 < len(old):
+            return op(old[2 * i], old[2 * i + 1])
+        return old[2 * i]
+
+    while len(now) > 1:
+        now = together((len(now) + 1) // 2, pair, now)
+    return now[0]
+
+
+def report(amounts):
+    each = stood(amounts)
+    below = together(len(each), lambda i, old: 1 if old[i] < 0 else 0, each)
+    return (reduce(each, min), reduce(below, lambda a, b: a + b))
+
+
+def quicker(amounts):
+    each = stood(amounts)
+    marked = together(len(each), lambda i, old: (old[i], 1 if old[i] < 0 else 0), each)
+    return reduce(marked, lambda a, b: (min(a[0], b[0]), a[1] + b[1]))
 ```
