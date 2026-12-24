@@ -2459,3 +2459,26 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
 .mf-level-up .mf-level-name {
   padding-left: 0;
 }
+
+/* On the page the scroll bars keep out of sight: none at rest, a 2px line while the pointer is over what scrolls, 4px when it is
+   pointed at itself. */
+:is(.pg-main, .pg-body, .pg-part-body)::-webkit-scrollbar-thumb {
+  border-width: 5px;
+  background-color: transparent;
+}
+:is(.pg-main, .pg-body, .pg-part-body):hover::-webkit-scrollbar-thumb {
+  background-color: var(--mf-scroll);
+}
+:is(.pg-main, .pg-body, .pg-part-body)::-webkit-scrollbar-thumb:hover,
+:is(.pg-main, .pg-body, .pg-part-body)::-webkit-scrollbar-thumb:active {
+  border-width: 4px;
+  background-color: var(--mf-scroll-here);
+}
+@supports not selector(::-webkit-scrollbar) {
+  :is(.pg-main, .pg-body, .pg-part-body) {
+    scrollbar-color: transparent transparent;
+  }
+  :is(.pg-main, .pg-body, .pg-part-body):hover {
+    scrollbar-color: var(--mf-scroll) transparent;
+  }
+}
