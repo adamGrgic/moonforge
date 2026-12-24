@@ -1353,3 +1353,11 @@ def match(x_guess, o_guess, games=40):
         won[winner(board)] += 1
     return won
 ```
+
+## What this part gave you
+- A game is a search with a second player, and a utility said always from one side.
+- Minimax works values up from the ends; a table of what is known keeps it from working anything out twice.
+- Alpha-beta gives the same answer from far fewer ends, and the fewest when the best move is tried first.
+- A depth limit and an evaluation function let a search play a game it cannot see to the end. The horizon hides what lies past the limit, and a better guess can be worth a level of search.
+
+Game programs for chess and its kin are these same pieces, made very fast.

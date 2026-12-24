@@ -2137,3 +2137,11 @@ def consistent(kb):
 def needed(clues):
     return [at for at in range(len(clues)) if culprit(clues[:at] + clues[at + 1:]) is None]
 ```
+
+## What this part gave you
+- Knowledge is sentences, and a model says which symbols are true.
+- A knowledge base entails what is true in every model it allows. Model checking tests that, and a contradiction entails anything.
+- Every sentence can be put into clauses, and resolution on clauses proves by contradiction, with no models made.
+- First-order logic speaks of objects and relations, and rules with variables are matched to facts and chained until nothing new is made.
+
+These are the bones of the solvers, checkers and rule engines that reason for programs today.

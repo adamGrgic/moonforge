@@ -1692,3 +1692,12 @@ def errand_guess(state):
     square, been = state
     return steps(square, HOME) if been else steps(square, WELL) + steps(WELL, HOME)
 ```
+
+## What this part gave you
+- A problem is four parts: states, actions, a result and a goal test. A good state holds what the future depends on.
+- One frontier, taken out in different orders: a queue goes wide, a pile goes deep, a heap goes where the guess points.
+- Breadth-first gives the fewest moves; iterative deepening gives the same and holds only one way.
+- Greedy follows the guess alone, and is quick and often wrong.
+- A* adds the road behind to the guess ahead. With a guess that never says too much, it finds the cheapest way, and a larger such guess finds it sooner.
+
+These are the searches that route-finders, puzzle solvers and planners are made of.
