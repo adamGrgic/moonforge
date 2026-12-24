@@ -470,8 +470,19 @@ const app: Template = {
         <p>Open a lesson from the tree, and it opens in this tab.</p>
       </div>
     );
-    const tabDraw = (id: string) => () => (held[id] ? (frontTab() === id ? lessonPage() : null) : blankPage());
-    const addBlank = (id: string, title = held[id]?.name || 'New tab') => app.views.add({ id, title, home: 'code', body: { kind: 'custom', component: () => <Paged id={id} draw={tabDraw(id)} /> } });
+    // Each tab's drawing is made once and kept by its id: a new one each time would have Preact draw the whole notebook again, and the
+    // caret, what is being typed, its undo and the steppers would go with it. A new title is given to the same drawing.
+    const tabsDrawn = new Map<string, ComponentType>();
+    const tabDrawing = (id: string): ComponentType => {
+      let one = tabsDrawn.get(id);
+      if (!one) {
+        const draw = () => (held[id] ? (frontTab() === id ? lessonPage() : null) : blankPage());
+        one = () => <Paged id={id} draw={draw} />;
+        tabsDrawn.set(id, one);
+      }
+      return one;
+    };
+    const addBlank = (id: string, title = held[id]?.name || 'New tab') => app.views.add({ id, title, home: 'code', body: { kind: 'custom', component: tabDrawing(id) } });
     const keepBlanks = (all: readonly string[]) => kept.write(BLANKS, JSON.stringify(all));
     for (const id of blanksIn(kept.read(BLANKS))) addBlank(id);
     const newBlank = () => {
@@ -1199,6 +1210,8 @@ const app: Template = {
       if (lab.kind === 'shader' && code) await bench.onRun(code.id);
       const dots = lab.kind === 'shader' && lab.check ? await picture.dots() : null;
       if (lab.kind !== 'shader' || !lab.check) return say('There is nothing to get right here: try it and look.');
+      // What was drawn and looked at is of the code checked: where another cell was gone into meanwhile, it is said of none.
+      if (bench.code !== code) return;
       bench.said(dots ? lab.check(dots) : { right: false, says: 'There is no picture yet to look at. Open the Picture panel and try again.' });
     };
     const fresh = () => {
