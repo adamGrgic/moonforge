@@ -12,7 +12,7 @@ only in the part before them. `./moonforge do` does the same acts from the comma
 
 | Command | What it says | Keys | The agent's act |
 |---|---|---|---|
-| `layout.tab` | New tab |  | none: How the panels lie is the person’s own; the agent opens what it shows (act=open). |
+| `layout.tab` | New tab | `alt+l` | none: How the panels lie is the person’s own; the agent opens what it shows (act=open). |
 | `code.says` | What is this word? | `alt+q` | `point` (line=N says="what it means") |
 | `names.tidy` | Tidy names… |  | `tidy` |
 | `part.new` | New part… | `alt+shift+t` | `part` |
@@ -52,7 +52,7 @@ only in the part before them. `./moonforge do` does the same acts from the comma
 | `see.full` | Full screen | `alt+enter` | none: Only the person’s own press may put something on the whole screen or open a window of its own. |
 | `see.window` | Open the picture in its own window | `alt+o` | none: Only the person’s own press may put something on the whole screen or open a window of its own. |
 | `see.browser` | Open the picture in the browser | `alt+shift+o` | none: Only the person’s own press may put something on the whole screen or open a window of its own. |
-| `layout.page` | Lesson as one page |  | none: How the panels lie is the person’s own; the agent opens what it shows (act=open). |
+| `layout.page` | Lesson as one page | `alt+shift+q` | none: How the panels lie is the person’s own; the agent opens what it shows (act=open). |
 | `tabs.new` | Open a widget |  | `open` |
 | `sky.*` |  |  | none: How Moonforge looks is the person’s own choice. |
 | `sky.next` | Next background | `alt+k` | none: How Moonforge looks is the person’s own choice. |
@@ -174,6 +174,7 @@ only in the part before them. `./moonforge do` does the same acts from the comma
 | commands | COMMAND | `write` (the recipe with the line in it) |
 | apart | PANEL-full, PANEL-window, PANEL-browser | none: Only the person’s own press may put something on the whole screen or open a window of its own. |
 | panels | PANEL | `open` |
+| gear | gear-MENU | none: A way to the commands, each of which has its own line above. |
 
 ## In the panels
 

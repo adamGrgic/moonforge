@@ -57,7 +57,7 @@ test('every panel closed, one opened again is seen', () => {
 
 test('a fresh start opens the lesson as one page: the tree, the notebook and the column beside it', () => {
   assert.deepEqual(views(info.dock(info.defaults).root), views(pageDock().root));
-  assert.deepEqual(views(pageDock().root), ['contents', 'notebook']);
+  assert.deepEqual(views(pageDock().root), ['notebook']);
 });
 
 test('the panels as they were open what the first lesson needs, its lesson, its code and its registers, and no shader and no picture', async () => {

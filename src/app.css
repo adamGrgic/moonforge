@@ -2178,3 +2178,76 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
 .mg-workbench .mg-tabbar .mg-tab-mark::before {
   content: none;
 }
+
+/* On the page the tabs are the top of the window: the bar of menus goes, and what is left of it (Ask, Open in another window, the gear,
+   and on the desktop the window's own buttons) stands at the right end of the tabs' row, which leaves it room. */
+[data-page] .tpl {
+  position: relative;
+}
+[data-page] .mg-topbar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 20;
+  justify-content: flex-end;
+  /* Over the tabs' row, which takes the presses its buttons leave: the row's empty part is what moves the desktop window. */
+  pointer-events: none;
+  height: calc(38px * var(--mg-tall));
+  padding: 0 8px;
+  background: none;
+  border: 0;
+}
+[data-page] .mg-topbar :is(.mg-brand, .tpl-menubar, .mg-topbar-end) {
+  display: none;
+}
+[data-page] .mg-topbar > * {
+  pointer-events: auto;
+}
+[data-page] .mf-top {
+  flex: none;
+  gap: 4px;
+  margin-left: 0;
+}
+.mf-gear {
+  display: none;
+}
+[data-page] .mf-gear {
+  display: inline-grid;
+}
+[data-page] .mg-workbench .mg-group > .mg-tabbar {
+  padding-right: 180px;
+}
+[data-page][data-desktop] .mg-workbench .mg-group > .mg-tabbar {
+  padding-right: 330px;
+}
+/* Ask's head is under the row the tabs and the gear are in. */
+[data-page] .pg-ask-head {
+  padding-top: calc(44px * var(--mg-tall));
+}
+
+/* Each tab of the page: the workspace and the tree at its left, what the tab holds beside them. */
+.pg-frame {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+}
+.pg-left {
+  display: flex;
+  flex: 0 0 300px;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.pg-left > .mf-projects {
+  flex: 1;
+  min-height: 0;
+}
+.pg-where {
+  padding: 10px 16px 6px;
+}
+.pg-right {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}

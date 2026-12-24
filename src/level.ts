@@ -111,6 +111,8 @@ export const MENUS: Readonly<Record<string, Readonly<Record<string, Level>>>> = 
   commands: { 'COMMAND': act('write', 'the recipe with the line in it') },
   apart: { 'PANEL-full, PANEL-window, PANEL-browser': APART },
   panels: { 'PANEL': act('open') },
+  // The menus of the bar, under the gear on the page: each line is one of the commands above, and has its line there.
+  gear: { 'gear-MENU': { not: 'A way to the commands, each of which has its own line above.' } },
 };
 
 /** What a person may do beside the commands and menus, with nothing but the panel it is in, and the act for each. */

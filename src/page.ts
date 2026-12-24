@@ -3,7 +3,8 @@
 // ground with no tab strips or rims between them. A choice in View; the layout of panels it came from stays one press away. Pure.
 
 import type { Dock, Group } from '../../moonglass/src/core/dock.ts';
-import { dock, group, groupOf, groups, split, swap } from '../../moonglass/src/core/dock.ts';
+import { dock, group, groupOf, groups, open, split, swap, withStrip } from '../../moonglass/src/core/dock.ts';
+import { homed } from './homes.ts';
 import type { OutlineNode } from '../../moonglass/src/core/outline.ts';
 import type { Piece } from './notebook.ts';
 import type { Code } from './tree.ts';
@@ -17,32 +18,27 @@ export const isPage = (kept: string | null): boolean => kept !== 'off';
 export const PAGE_PANELS = [{ id: 'contents', title: 'Contents', home: 'contents' }] as const;
 
 /** A group of the page: on the page's ground, and with no tab strip where it is `bare`. */
-const bare = (id: string, tabs: string[]): Group => ({ ...group(id, tabs), strip: false, ground: 'page' });
 const flush = (id: string, tabs: string[]): Group => ({ ...group(id, tabs), ground: 'page' });
 
-const LEFT = { firstPx: 300 };
+/** How the page lies to begin with: its tabs at the top of the window, the lesson's the first. Each tab has the tree at its left. */
+export const pageDock = (): Dock => dock(flush('code', ['notebook']));
 
-/** How the page lies to begin with: the tree, and the page's tabs beside it, the lesson's the first. */
-export const pageDock = (): Dock => dock(split('whole', 'row', LEFT, bare('contents', ['contents']), flush('code', ['notebook'])));
+/** Where Ask stands on the page: a column of its own at the right of the tabs, with no tab strip, as it has a head of its own. */
+export const pagePlaces = (): Dock => dock(split('whole', 'row', { secondPx: 380 }, flush('code', ['notebook']), { ...group('ask', ['ask']), strip: false }));
 
-/** Where a panel opened on the page stands, by the home its panel says: a file by itself among the page's tabs, what was made of one
- *  beside them, and Ask in a column of its own at the right, as it is beside the panels. All of it on the page's ground. */
-export const pagePlaces = (): Dock =>
-  dock(
-    split(
-      'whole',
-      'row',
-      LEFT,
-      split('left', 'column', { ratio: 0.6 }, bare('contents', ['contents']), flush('lesson', ['lesson', 'projects'])),
-      split(
-        'beside',
-        'row',
-        { secondPx: 380 },
-        split('middle', 'row', { ratio: 0.65 }, flush('code', ['notebook', 'assembly', 'shader', 'recipe', 'program']), split('came', 'column', { ratio: 0.5 }, flush('see', ['artifacts', 'canvas', 'picture', 'output', 'time', 'made']), flush('more', ['tune', 'sliders', 'graphics']))),
-        split('right', 'column', { ratio: 0.6 }, { ...group('ask', ['ask']), strip: false }, flush('registers', ['registers', 'steps'])),
-      ),
-    ),
-  );
+/** The group of the page's tabs: the one with the lesson or a blank tab in it, else the first that is not Ask. */
+export const pagesOf = (state: Dock): Group | null => groups(state.root).find((one) => one.tabs.some((tab) => tab === 'notebook' || isBlank(tab))) ?? groups(state.root).find((one) => one.id !== 'ask') ?? null;
+
+/** The page with a panel opened on it: Ask beside the tabs with no strip, any other a tab among the page's tabs. */
+export function openOnPage(state: Dock, view: string): Dock {
+  if (groupOf(state.root, view)) return state;
+  if (view === 'ask') {
+    const placed = homed(state, 'ask', 'ask', pagePlaces());
+    const holder = groupOf(placed.root, 'ask');
+    return holder ? withStrip(placed, holder.id, false) : open(placed, 'ask');
+  }
+  return open(state, view, pagesOf(state)?.id);
+}
 
 /** A tab of the page with nothing in it yet, by its number: a lesson opened while it is in front fills it. */
 const BLANK = /^blank-(\d+)$/;

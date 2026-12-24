@@ -41,7 +41,7 @@ import { putIn } from './engine/recipe.ts';
 import { Played, PLAYED_ITEMS, PLAYED_KEYS, playedCommands, playingNow } from './played.tsx';
 import { homed } from './homes.ts';
 import { classic, info, places as homes } from './info.ts';
-import { besideFor, blanksIn, closable, fillBlank, isBlank, isPage, nextBlank, PAGE, PAGE_PANELS, pageDock, pagePlaces, sectionsOf } from './page.ts';
+import { besideFor, blanksIn, closable, fillBlank, isBlank, isPage, nextBlank, openOnPage, PAGE, PAGE_PANELS, pageDock, pagesOf, sectionsOf } from './page.ts';
 import { Context, PageFocus } from './pageview.tsx';
 import { piecesOf } from './notebook.ts';
 import { HOW, lessonOf } from './lessons.ts';
@@ -255,8 +255,31 @@ const app: Template = {
     const titled = (id: string, title = home(id).title) => {
       if (app.views.get(id)?.title !== title) app.views.add({ id, title, home: home(id).home, body: { kind: 'custom', component: drawn.get(id) } });
     };
+    /** On the page every tab has the tree at its left, with the workspace over it: what is drawn of a panel among the page's tabs is
+     *  put beside it. The tree is drawn in the tab in front alone, so that there is one of it. */
+    function Paged({ id, draw: Draw }: { id: string; draw: ComponentType }) {
+      useHeard((heard) => app.listen(heard));
+      const pages = paged() ? pagesOf(app.dock) : null;
+      if (!pages || !pages.tabs.includes(id)) return <Draw />;
+      return (
+        <div class="pg-frame">
+          <div class="pg-left">
+            <div class="pg-where">
+              <Where places={places} />
+            </div>
+            {pages.active === id && drawn.get('contents') ? (() => {
+              const Tree = drawn.get('contents')!;
+              return <Tree />;
+            })() : null}
+          </div>
+          <div class="pg-right">
+            <Draw />
+          </div>
+        </div>
+      );
+    }
     const panel = (id: string, draw: ComponentType) => {
-      drawn.set(id, draw);
+      drawn.set(id, () => <Paged id={id} draw={draw} />);
       titled(id);
     };
     panel('lesson', () => <Lesson app={app} bench={bench} onOpen={(id) => reveal(id, true)} />);
@@ -339,7 +362,7 @@ const app: Template = {
         <p>Open a lesson from the tree, and it opens in this tab.</p>
       </div>
     );
-    const addBlank = (id: string) => app.views.add({ id, title: 'New tab', home: 'code', body: { kind: 'custom', component: blankPage } });
+    const addBlank = (id: string) => app.views.add({ id, title: 'New tab', home: 'code', body: { kind: 'custom', component: () => <Paged id={id} draw={blankPage} /> } });
     const keepBlanks = (all: readonly string[]) => kept.write(BLANKS, JSON.stringify(all));
     for (const id of blanksIn(kept.read(BLANKS))) addBlank(id);
     const newBlank = () => {
@@ -347,9 +370,10 @@ const app: Template = {
       const id = nextBlank([...all, ...shownIn(app.dock.root)]);
       addBlank(id);
       keepBlanks([...all, id]);
-      app.setDock((was) => openIn(was, id, groups(was.root).find((one) => one.tabs.some((tab) => tab === 'notebook' || isBlank(tab)))?.id ?? 'code'));
+      app.setDock((was) => openIn(was, id, pagesOf(was)?.id));
     };
     app.commands.add({ id: 'layout.tab', name: 'New tab', run: newBlank });
+    bind({ 'alt+l': 'layout.tab', 'alt+shift+q': 'layout.page' });
     panel('time', () => <OverTime bench={bench} />);
     app.views.add({ id: 'sliders', title: 'Sliders', home: home('sliders').home, body: { kind: 'immediate', panel: sliders } });
     const tier = () => (document.documentElement.dataset.tier as 'full' | 'reduced' | 'flat') ?? 'full';
@@ -1020,12 +1044,12 @@ const app: Template = {
     // The layout as it was left is left alone, but for a panel that has come since: it is put in its place once, in front.
     const here = keptStore();
     const laid = here.read('moonforge.layout');
-    if (!SEE && laid !== '4') {
-      here.write('moonforge.layout', '4');
+    if (!SEE && laid !== '5') {
+      here.write('moonforge.layout', '5');
       requestAnimationFrame(() => {
         // The page came once, in place of the panels as they lay: they are one choice away in View.
         if (paged()) return app.setDock(() => pageDock());
-        if (laid === '3') return;
+        if (laid === '3' || laid === '4') return;
         if (!groupOf(app.dock.root, 'projects')) app.openView('projects');
         // Beside the lesson, which stays in front; a layout with no lesson open has it where it is.
         const beside = groupOf(app.dock.root, 'lesson');
@@ -1033,11 +1057,19 @@ const app: Template = {
       });
     }
 
+    // On the page its tabs are the top of the window: the row's empty part moves the desktop window, as its bar did.
+    const dragged = () => {
+      const pages = paged() ? pagesOf(app.dock) : null;
+      document.querySelectorAll('.mg-tabbar[data-drag-region]').forEach((one) => one.removeAttribute('data-drag-region'));
+      if (pages) document.querySelector(`[data-group="${CSS.escape(pages.id)}"] > .mg-tabbar`)?.setAttribute('data-drag-region', '');
+    };
+    app.listen(() => requestAnimationFrame(dragged));
+    requestAnimationFrame(dragged);
     // A layout kept is read back without what says a group has no tab strip: the page's tree and Ask are given theirs again.
     if (!SEE)
       requestAnimationFrame(() => {
         if (!paged()) return;
-        for (const id of ['contents', 'ask']) {
+        for (const id of ['ask']) {
           const holder = groupOf(app.dock.root, id);
           if (holder && holder.tabs.length === 1 && holder.strip !== false) app.setDock((was) => withStrip(was, holder.id, false));
         }
@@ -1050,7 +1082,8 @@ const app: Template = {
         // On the page the tree is the lesson's, and what a piece comes to is a tab of the column beside it.
         const beside = besideFor(id);
         if (beside) return void (focus.pick(beside), app.openView('notebook'));
-        if (id === 'lesson' || id === 'projects') return void opens('contents');
+        // The tree is in every tab of the page.
+        if (id === 'lesson' || id === 'projects' || id === 'contents') return;
         // A lesson opened while a blank tab is in front fills it.
         if (id === 'notebook') {
           const filled = groups(app.dock.root).find((one) => isBlank(one.active))?.active;
@@ -1059,11 +1092,9 @@ const app: Template = {
         }
       }
       const place = [...info.panels, ...PAGE_PANELS].find((one) => one.id === id)?.home;
-      if (place) app.setDock((was) => homed(was, id, place, paged() ? pagePlaces() : homes(bench.code?.kind === 'recipe')));
+      if (paged()) app.setDock((was) => openOnPage(was, id));
+      else if (place) app.setDock((was) => homed(was, id, place, homes(bench.code?.kind === 'recipe')));
       opens(id);
-      // Ask on the page has its own head, and no tab over it: the bar's Ask opens and closes it.
-      const asks = id === 'ask' && paged() ? groupOf(app.dock.root, 'ask') : null;
-      if (asks && asks.tabs.length === 1 && asks.strip !== false) app.setDock((was) => withStrip(was, asks.id, false));
     };
     app.commands.add({
       id: 'layout.page',
@@ -1137,6 +1168,26 @@ const app: Template = {
     app.dialogs.add({ id: 'settings', title: 'Settings', key: 'mod+,', width: 620 });
     app.dialogs.addSection('settings', { id: 'looks', title: 'Settings', body: () => <Settings app={app} bench={bench} sky={() => sky} onMotion={motion} onSky={choose} free={() => changesFreely(kept)} onFree={(on) => (kept.write(ASKS_FIRST, on ? '' : 'first'), bench.tell())} /> });
     if (!kept.lasting) say('What you write here is gone when the page is closed.');
+    /** The menus, in the bar beside the panels and under the gear on the page: each a submenu of it, with what the kit adds to them. */
+    const gearOf = (menus: { name: string; items: string[] }[]) => {
+      const looks = ['look.appearance.dark', 'look.appearance.light', 'look.appearance.system'];
+      const all = [
+        ...menus.map((one) => (one.name === 'View' ? { ...one, items: [...one.items, '-', ...looks] } : one)),
+        { name: 'Widgets', items: [...info.panels.map((one) => `panel.${one.id}`), '-', 'layout.reset'] },
+        { name: 'Help', items: ['help.shortcuts', 'palette.open'] },
+      ];
+      app.menus.add({
+        id: 'gear',
+        title: 'Menu',
+        items: () =>
+          all.map(({ name, items }) => ({
+            id: `gear-${name.toLowerCase()}`,
+            label: name,
+            items: items.flatMap((id, at) => (id === '-' ? [{ kind: 'separator' as const }] : app.commands.get(id) ? [{ id: `gear-${at}-${id.replace(/\W/g, '-')}`, command: id }] : [])),
+          })),
+      });
+      return withWidgets(menus, info.panels);
+    };
     return {
       bar: () => SEE ? <div class="mf-top">{home(SEE).title}</div> : (
         <TopLine places={places}>
@@ -1150,14 +1201,21 @@ const app: Template = {
           }}>
             <Sign of="M6.5 3.5h-4v10h10v-4M9 2.5h4.5v4.5M13.5 2.5l-6 6" />
           </button>
+          {/* On the page the menus are under one gear, in place of the bar of them. */}
+          <button type="button" class="mg-control mg-button quiet mf-gear" aria-label="Menu" aria-haspopup="menu" {...tooltip('Menu')} onClick={(event) => {
+            const { right, bottom } = event.currentTarget.getBoundingClientRect();
+            app.menus.show('gear', { x: right - 240, y: bottom + 2 }, null, event.currentTarget.matches(':focus-visible'), { from: event.currentTarget });
+          }}>
+            <Sign of="M8 5.6a2.4 2.4 0 1 0 0 4.8a2.4 2.4 0 1 0 0-4.8M8 1.8v1.7M8 12.5v1.7M1.8 8h1.7M12.5 8h1.7M3.6 3.6l1.2 1.2M11.2 11.2l1.2 1.2M3.6 12.4l1.2-1.2M11.2 4.8l1.2-1.2" />
+          </button>
         </TopLine>
       ),
-      menus: withWidgets([
+      menus: gearOf([
         { name: 'Project', items: ['new.lesson', 'new.notebook', 'new.assembly', 'new.shader', 'new.recipe', 'new.program', 'new.folder', '-', 'component.rename', 'component.copy', 'component.remove', '-', 'part.new', 'part.rename', 'part.remove', '-', 'project.new', 'project.rename', 'project.remove', '-', 'names.tidy'] },
         { name: 'Lesson', items: ['code.says', 'notebook.open', '-', 'lab.next', 'lab.back', '-', 'lab.check', 'lab.fresh'] },
         { name: 'Run', items: ['program.run', 'pack.install', 'pack.remove', '-', 'transport.play', 'transport.step', 'transport.back', 'transport.start', '-', 'transport.faster', 'transport.slower', '-', ...PLAYED_ITEMS] },
         { name: 'View', items: ['layout.page', '-', 'see.full', 'see.window', 'see.browser', '-', 'dialog.settings', 'motion.turn', '-', 'sky.next', ...SKIES.map((one) => `sky.${one.id}`), '-', 'look.tier'] },
-      ], info.panels),
+      ]),
     };
   },
 };
@@ -1166,6 +1224,12 @@ if (SEE) document.documentElement.dataset.see = [SEE, ...(GRAPHIC.includes(SEE) 
 const { app: running } = mountTemplate(app, document.getElementById('root')!, { keep: !SEE });
 paintCode(document.body);
 nameWidgets(running, info.panels);
+// The page's own panels are not widgets to show or hide: the tree is in every tab, and a blank tab is closed by its ×.
+for (const { id } of pagePanels) {
+  const shows = running.commands.get(`panel.${id}`);
+  if (shows) running.commands.add({ ...shows, paletteOnly: true });
+}
+if (isDesktop()) document.documentElement.dataset.desktop = '';
 document.title = SEE ? `${info.panels.find((one) => one.id === SEE)!.title}, Moonforge` : info.defaults.title!; // the kit writes the app's few words after it, and this one has none
 (window as unknown as { app: typeof running }).app = running; // for the look: it asks which commands no key reaches
 
