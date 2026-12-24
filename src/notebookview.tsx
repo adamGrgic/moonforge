@@ -24,7 +24,9 @@ import type { Code } from './tree.ts';
 import type { PageFocus } from './pageview.tsx';
 import { calledOf, Check } from './pageview.tsx';
 import type { Onward } from './pageview.tsx';
-import { checkedAt, focusOf } from './page.ts';
+import { focusOf } from './page.ts';
+import type { Judged } from './steps.ts';
+import { introOf, stepAfter } from './steps.ts';
 
 const NAMES: Readonly<Record<Code, string>> = { assembly: 'Assembly', shader: 'Shader', recipe: 'Recipe', program: 'Program' };
 const LANG: Readonly<Record<Code, string>> = { assembly: 'shell', shader: 'glsl', recipe: '', program: 'python' };
@@ -186,8 +188,30 @@ export function Notebook({ app, bench, sliders, light, onOpen, focus, onward, pa
   useHeard(focus ? focus.listen : () => () => {});
   useEffect(() => void focus?.choose(null), [lesson?.id, folder?.id]);
   const focused = focus ? focusOf(pieces, focus.chosen) : null;
-  // On the page Check my answer stands under the piece it judges, the lesson's file.
-  const checks = focus && lesson ? checkedAt(pieces, tree.labOf(lesson) as Parameters<typeof checkedAt>[1]) : -1;
+  // On the page Check my answer stands under each piece it judges: the lesson's file, and the file of each step after it.
+  const judged: Judged[] = focus && lesson ? bench.judged : [];
+  // A cell gone into is the file worked on, so that what is checked, run and shown beside it is that cell's. Before anyone goes into
+  // one, what was opened stays as it is.
+  const focusedFile = focus && focus.chosen !== null && focused === focus.chosen ? pieces[focused]?.file : null;
+  useEffect(() => {
+    if (focusedFile && bench.code?.id !== focusedFile && tree.get(focusedFile)) bench.open(focusedFile);
+  }, [focusedFile]);
+  /** Where a right answer of a step goes on to: the next step, down the page; after the last, on as the lesson goes. */
+  const onwardFrom = (step: Judged) => (): Onward | null => {
+    const next = stepAfter(judged, step.file);
+    if (!next) return onward?.() ?? null;
+    return {
+      label: 'Next step',
+      sign: '↓',
+      go: () => {
+        const cells = page.current?.querySelectorAll<HTMLElement>('.nb-piece');
+        const calm = document.documentElement.dataset.motion === 'calm' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+        cells?.[introOf(pieces, step.at, next)]?.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
+        focus?.choose(next.at);
+        cells?.[next.at]?.querySelector<HTMLElement>('textarea')?.focus({ preventScroll: true });
+      },
+    };
+  };
   useEffect(() => {
     if (!focus) return;
     const piece = focused === null ? null : pieces[focused]!;
@@ -279,7 +303,8 @@ export function Notebook({ app, bench, sliders, light, onOpen, focus, onward, pa
                       {focus && piece.kind !== 'assembly' && <IconButton label="Run this cell" icon="play" keys="Ctrl+Enter" class="nb-run-cell" onPress={() => runPiece(at)} />}
                       {/* What a program's language needs that is not here, offered in one line under its label. */}
                       {focus && packs && piece.kind === 'program' && <PackCell packs={packs} language={languageNamed(piece.name).id} failed={failed ?? (() => {})} />}
-                      {pieces.slice(0, at).some((one) => one.kind === piece.kind || (piece.kind === 'shader' && one.kind === 'recipe')) && (
+                      {/* A program runs by itself, so only the other kinds go on from a cell above. */}
+                      {piece.kind !== 'program' && pieces.slice(0, at).some((one) => one.kind === piece.kind || (piece.kind === 'shader' && one.kind === 'recipe')) && (
                         <button type="button" class="mg-control mg-button quiet" aria-pressed={goesOn(piece, rest)} onClick={() => turn(at)}>
                           {goesOn(piece, rest) ? 'Goes on from above' : 'Begins anew'}
                         </button>
@@ -295,7 +320,9 @@ export function Notebook({ app, bench, sliders, light, onOpen, focus, onward, pa
                 {piece.kind === 'assembly' && piece.text.trim() && <Stepped app={app} at={at} ran={ran[at]!} stepping={works.stepping(at)} standing={stood(at)} played={!!focus} />}
                 {piece.kind === 'program' && piece.file && <Programmed app={app} bench={bench} file={piece.file} name={piece.name} beside={!!focus} />}
                 {piece.kind === 'recipe' && <Cook cooked={cooked.get(at)!} />}
-                {at === checks && <Check app={app} bench={bench} onward={onward} />}
+                {judged.filter((step) => step.at === at).map((step) => (
+                  <Check key={step.file} app={app} bench={bench} file={step.file} onward={onwardFrom(step)} onCheck={() => (bench.code?.id !== step.file && bench.open(step.file), focus?.choose(at))} />
+                ))}
                 {/* On the page the picture is in the column beside it, and drawn once. */}
                 {piece.kind === 'shader' && piece.text.trim() && !focus && (works.prints.none ? <p class="nb-wrong">{works.prints.none}</p> : <canvas class="nb-picture" ref={usePlace(works.prints, at)} width={WIDE} height={TALL} role="img" aria-label={`The picture of piece ${at + 1}`} />)}
                 {at === slid && !focus && (

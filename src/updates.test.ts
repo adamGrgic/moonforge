@@ -247,11 +247,46 @@ test('a part that is one lesson has its words and its file at its top, with no f
   const held = new Map<string, string>();
   const kept = store(held);
   const tree = new Tree(kept, 'loop', true);
-  assert.deepEqual(tree.children(null).map((one) => [one.kind, one.name]), [['lesson', 'Lesson'], ['assembly', 'loop.s'], ['conversation', 'Conversation']]);
+  assert.deepEqual(tree.children(null).map((one) => [one.kind, one.name]), [['lesson', 'Lesson'], ['assembly', 'loop.s'], ['assembly', 'countdown.s'], ['conversation', 'Conversation']]);
   assert.equal(tree.titleOf(tree.get('l-loop')!), '1 · Add up with a loop', 'its lesson is called as the lab is');
   assert.deepEqual(Object.keys(JSON.parse(held.get('moonforge.taken')!).lessons), ['loop'], 'it ships, and is merged as any part that ships');
   tree.write('loop', 'my code');
   const again = new Tree(kept, 'loop', true);
-  assert.deepEqual([again.children(null).map((one) => one.name), again.words('loop')], [['Lesson', 'loop.s', 'Conversation'], 'my code']);
+  assert.deepEqual([again.children(null).map((one) => one.name), again.words('loop')], [['Lesson', 'loop.s', 'countdown.s', 'Conversation'], 'my code']);
   assert.deepEqual(again.all.map((one) => again.markOf(one)).filter(Boolean), []);
+});
+
+test('a step that comes to a lesson is put in after its files, one that ships no longer goes unless they wrote in it, and what they wrote in one stays theirs', () => {
+  const [A, B] = abc('u20');
+  ships('u20', A, B);
+  const kept = store();
+  new Tree(kept, 'u20', true);
+  const step = (n: number, start = `print(${n})`, file = `a${n}.py`): ProgramLab => ({ kind: 'program', id: `u20-a--${n}`, title: `A, step ${n}`, lesson: A.lesson, start, file });
+  ships('u20', { ...A, steps: [step(2), step(3)] }, B);
+  let tree = new Tree(kept, 'u20', true);
+  assert.deepEqual(shape(tree), [{ '01 · A': ['Lesson', 'a.py', 'a2.py', 'a3.py'] }, { '02 · B': ['Lesson', 'b.py'] }]);
+  assert.deepEqual([tree.words('u20-a--2'), tree.labOf(tree.get('u20-a--3'))?.id], ['print(2)', 'u20-a--3'], 'each step begins with its own code, and has its own lab');
+  tree.write('u20-a--3', 'mine');
+  // Step 2 is renamed with new code, step 3 ships no longer, and a step 4 comes.
+  ships('u20', { ...A, steps: [step(2, 'print("two")', 'two.py'), step(4)] }, B);
+  tree = new Tree(kept, 'u20', true);
+  assert.deepEqual(shape(tree), [{ '01 · A': ['Lesson', 'a.py', 'two.py', 'a3.py', 'a4.py'] }, { '02 · B': ['Lesson', 'b.py'] }]);
+  assert.deepEqual([tree.words('u20-a--2'), tree.words('u20-a--3')], ['print("two")', 'mine']);
+  assert.deepEqual(tree.all.map((one) => tree.markOf(one)).filter(Boolean), [], 'nothing is marked: a step is not settled as a lesson is');
+  // The lesson ships no longer: a step they wrote in is theirs, so the lesson stays, marked, with what they wrote.
+  ships('u20', B);
+  tree = new Tree(kept, 'u20', true);
+  assert.deepEqual(shape(tree), [{ '01 · A': ['Lesson', 'a.py', 'two.py', 'a3.py', 'a4.py'] }, { '02 · B': ['Lesson', 'b.py'] }]);
+  assert.deepEqual([tree.markOf(tree.get('f-u20-a')!), tree.words('u20-a--3'), tree.words('u20-a--4')], ['gone', 'mine', 'print(4)']);
+});
+
+test('a lesson with steps that nobody wrote in goes whole as it ships no longer, its steps with it', () => {
+  const [A, B] = abc('u21');
+  const step: ProgramLab = { kind: 'program', id: 'u21-a--2', title: 'A, step 2', lesson: A.lesson, start: 'print(2)', file: 'more.py' };
+  ships('u21', { ...A, steps: [step] }, B);
+  const kept = store();
+  assert.deepEqual(shape(new Tree(kept, 'u21', true)), [{ '01 · A': ['Lesson', 'a.py', 'more.py'] }, { '02 · B': ['Lesson', 'b.py'] }]);
+  ships('u21', B);
+  const tree = new Tree(kept, 'u21', true);
+  assert.deepEqual([shape(tree), tree.get('u21-a--2')], [[{ '02 · B': ['Lesson', 'b.py'] }], null]);
 });

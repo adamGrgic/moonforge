@@ -393,7 +393,8 @@ const app: Template = {
     };
     // A lesson is done once its answer is right, and stays so: its line in the index is marked with it.
     bench.listen(() => {
-      const lesson = bench.answer?.right ? sectionsNow().lesson : null;
+      // A lesson of several steps is done once each of them is right.
+      const lesson = bench.answer?.right && bench.lessonRight ? sectionsNow().lesson : null;
       const done = doneIn(kept.read(DONE));
       if (!lesson || done.has(lesson)) return;
       kept.write(DONE, JSON.stringify([...done, lesson]));

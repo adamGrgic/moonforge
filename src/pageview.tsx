@@ -190,16 +190,19 @@ export function Context({ app, bench, focus, picture, canvas, output }: ContextP
   );
 }
 
-/** Where one goes on to once an answer is right: the next lesson of the part, else the next part; none where nothing follows. */
+/** Where one goes on to once an answer is right: the next step of the lesson, the next lesson of the part, else the next part; none
+ *  where nothing follows. `sign` points where it goes: on (→, the default) or down the page (↓). */
 export interface Onward {
   label: string;
   go: () => void;
+  sign?: string;
 }
 
-/** Check my answer, under the piece it judges, and what it says back under it; right, the one step on, which takes the keyboard. */
-export function Check({ app, bench, onward }: { app: MoonGlass; bench: Bench; onward?: () => Onward | null }) {
+/** Check my answer, under the piece it judges, and what it says back under it; right, the one step on, which takes the keyboard. Of a
+ *  lesson's step it is that step's file that is judged (`file`): what it said of it stays under it while another step is worked on. */
+export function Check({ app, bench, onward, file, onCheck }: { app: MoonGlass; bench: Bench; onward?: () => Onward | null; file?: string; onCheck?: () => void }) {
   useHeard(bench.listen);
-  const { answer } = bench;
+  const answer = file === undefined ? bench.answer : (bench.answers.get(file) ?? null);
   const next = answer?.right ? (onward?.() ?? null) : null;
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -207,7 +210,7 @@ export function Check({ app, bench, onward }: { app: MoonGlass; bench: Bench; on
   }, [Boolean(next), answer]);
   return (
     <div class="pg-check">
-      <button type="button" class="mg-control mg-button mf-check" aria-keyshortcuts="Control+Shift+Enter" {...tooltip("Check my answer", "Ctrl+Shift+Enter")} onClick={() => app.run("lab.check")}>
+      <button type="button" class="mg-control mg-button mf-check" aria-keyshortcuts="Control+Shift+Enter" {...tooltip("Check my answer", "Ctrl+Shift+Enter")} onClick={() => (onCheck?.(), app.run('lab.check'))}>
         Check my answer
       </button>
       <div class="mf-answer" role="status" data-right={answer ? String(answer.right) : undefined}>
@@ -218,8 +221,8 @@ export function Check({ app, bench, onward }: { app: MoonGlass; bench: Bench; on
         )}
       </div>
       {next && (
-        <button ref={button} type="button" class="mg-control mg-button primary pg-onward" aria-keyshortcuts="Alt+N" {...tooltip(next.label, 'Alt+N')} onClick={next.go}>
-          {next.label} →
+        <button ref={button} type="button" class="mg-control mg-button primary pg-onward" aria-keyshortcuts={next.sign ? undefined : 'Alt+N'} {...tooltip(next.label, next.sign ? null : 'Alt+N')} onClick={next.go}>
+          {next.label} {next.sign ?? '→'}
         </button>
       )}
     </div>

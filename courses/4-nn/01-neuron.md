@@ -46,6 +46,40 @@ AND = ([1, 1], -1.5)
 NOT = ([-1], 0.5)
 ```
 
+The same small sum can take a vote. Give a neuron three inputs, and have it say 1 when **at least two** of them are on.
+
+> **Then.** Find the weights and the bias of `MAJORITY`.
+
+```python start vote.py
+def neuron(inputs, weights, bias):
+    total = sum(x * w for x, w in zip(inputs, weights)) + bias
+    return 1 if total > 0 else 0
+
+
+MAJORITY = ([0, 0, 0], 0)
+
+for a in (0, 1):
+    for b in (0, 1):
+        for c in (0, 1):
+            print(a, b, c, '  vote', neuron([a, b, c], *MAJORITY))
+```
+```python tests
+check('two of three are enough', lambda: [neuron(one, *MAJORITY) for one in ([1, 1, 0], [1, 0, 1], [0, 1, 1])], [1, 1, 1])
+check('one alone is not', lambda: [neuron(one, *MAJORITY) for one in ([1, 0, 0], [0, 1, 0], [0, 0, 1])], [0, 0, 0])
+check('none and all', lambda: [neuron([0, 0, 0], *MAJORITY), neuron([1, 1, 1], *MAJORITY)], [0, 1])
+```
+```done
+The bias is the threshold: how many have to agree before it says yes.
+```
+```python answer
+def neuron(inputs, weights, bias):
+    total = sum(x * w for x, w in zip(inputs, weights)) + bias
+    return 1 if total > 0 else 0
+
+
+MAJORITY = ([1, 1, 1], -1.5)
+```
+
 # What one cannot do
 XOR says 1 when exactly one of two is on. Try to find weights for it. You will not: a neuron draws **one straight line**, and here no line has the two 1s on one side and the two 0s on the other.
 
@@ -87,6 +121,42 @@ def xor(a, b):
     either = neuron([a, b], [1, 1], -0.5)
     both = neuron([a, b], [1, 1], -1.5)
     return neuron([either, both], [1, -1], -0.5)
+```
+
+Here is XOR built another way: **either** of the two, and **not both**, joined by an AND. It prints the wrong answers, and one number is to blame.
+
+> **Then.** Read the four answers it prints, find the number that is wrong, and mend it.
+
+```python start xor_again.py
+def neuron(inputs, weights, bias):
+    return 1 if sum(x * w for x, w in zip(inputs, weights)) + bias > 0 else 0
+
+
+def xor(a, b):
+    either = neuron([a, b], [1, 1], -0.5)
+    not_both = neuron([a, b], [-1, -1], 1.5)
+    return neuron([either, not_both], [1, 1], -0.5)
+
+
+for a in (0, 1):
+    for b in (0, 1):
+        print(a, b, xor(a, b))
+```
+```python tests
+check('all four', lambda: [xor(a, b) for a in (0, 1) for b in (0, 1)], [0, 1, 1, 0])
+```
+```done
+The last neuron said OR where it had to say AND. A bias wrong by one is easy to miss, and the answers show it.
+```
+```python answer
+def neuron(inputs, weights, bias):
+    return 1 if sum(x * w for x, w in zip(inputs, weights)) + bias > 0 else 0
+
+
+def xor(a, b):
+    either = neuron([a, b], [1, 1], -0.5)
+    not_both = neuron([a, b], [-1, -1], 1.5)
+    return neuron([either, not_both], [1, 1], -1.5)
 ```
 
 # Why it has to bend
@@ -136,6 +206,86 @@ def tent(x):
     return WEIGHTS[0] * relu(x - 1) + WEIGHTS[1] * relu(x - 2) + WEIGHTS[2] * relu(x - 3)
 ```
 
+The same bends make other shapes. A **ramp** is 0 up to 1, rises to 1 at 2, and stays at 1 after that.
+
+> **Then.** Write `ramp(x)` from `relu` alone. How many bends does it need, and which way does each one turn?
+
+```python start ramp.py on
+def ramp(x):
+    return relu(x - 1)
+
+
+for i in range(0, 81):
+    print('@line ramp', i / 20, ramp(i / 20))
+```
+```python tests
+check('before it', lambda: ramp(0.5), 0)
+check('half way up', lambda: ramp(1.5), 0.5)
+check('level after', lambda: (ramp(2), ramp(3), ramp(10)), (1, 1, 1))
+```
+```done
+Two bends: up at 1, and level again at 2. A network does the same with thousands of them.
+```
+```python answer
+def relu(x):
+    return max(0, x)
+
+
+WEIGHTS = [1, -2, 1]
+
+
+def tent(x):
+    return WEIGHTS[0] * relu(x - 1) + WEIGHTS[1] * relu(x - 2) + WEIGHTS[2] * relu(x - 3)
+
+
+def ramp(x):
+    return relu(x - 1) - relu(x - 2)
+```
+
+Two tents, the second a step to the right: `twice(x)` adds `tent(x)` and `tent(x - 1)`. Each of them tops out at 1.
+
+> **Then.** Before you run it, decide how high `twice` goes, and write that in `TOP`. Then run it, and look at the line.
+
+```python start twice.py on
+def twice(x):
+    return tent(x) + tent(x - 1)
+
+
+TOP = None
+
+for i in range(0, 101):
+    print('@line twice', i / 20, twice(i / 20))
+```
+```python tests
+check('decided before it ran', lambda: TOP is not None, True)
+check('as high as it goes', lambda: TOP == max(twice(i / 100) for i in range(0, 601)), True)
+```
+```done
+Not 2: where one tent goes down the other goes up, and from 2 to 3 they add up to a flat 1. Bends add up as lines do.
+```
+```python answer
+def relu(x):
+    return max(0, x)
+
+
+WEIGHTS = [1, -2, 1]
+
+
+def tent(x):
+    return WEIGHTS[0] * relu(x - 1) + WEIGHTS[1] * relu(x - 2) + WEIGHTS[2] * relu(x - 3)
+
+
+def ramp(x):
+    return relu(x - 1) - relu(x - 2)
+
+
+def twice(x):
+    return tent(x) + tent(x - 1)
+
+
+TOP = 1
+```
+
 # A whole layer at once
 A layer is many neurons that see the same inputs. Put the weights of each in a row, and the layer is a **table of numbers**, a matrix. What the layer does is: that table times the inputs, plus the biases.
 
@@ -175,6 +325,47 @@ def layer(W, b, x):
 
 def size(sizes):
     return sum(a * c + c for a, c in zip(sizes, sizes[1:]))
+```
+
+Many weights of a trained network are 0, and a sum need not multiply by them. Count the work, and do less of it.
+
+> **Then.** Write `counted(W, b, x)`: the same answers as `layer`, and how many multiplications it took, skipping every weight that is 0.
+
+```python start counted.py on
+def counted(W, b, x):
+    return layer(W, b, x), sum(len(row) for row in W)
+
+
+SPARSE = [[0, 0, 2], [1, 0, 0], [0, 0, 0]]
+print(counted(SPARSE, [0, 0, 1], [3, 4, 5]))
+```
+```python tests
+check('the same answers', lambda: counted([[0, 0, 2], [1, 0, 0], [0, 0, 0]], [0, 0, 1], [3, 4, 5])[0], [10, 3, 1])
+check('only the weights that are not 0', lambda: counted([[0, 0, 2], [1, 0, 0], [0, 0, 0]], [0, 0, 1], [3, 4, 5])[1], 2)
+check('a full table', lambda: counted([[1, 2], [3, 4]], [0, 0], [1, 1]), ([3, 7], 4))
+```
+```done
+Two of nine. Skipping zeros is how a sparse network saves its work, where enough of the weights are 0 to pay for asking.
+```
+```python answer
+def layer(W, b, x):
+    return [sum(w * v for w, v in zip(row, x)) + bias for row, bias in zip(W, b)]
+
+
+def size(sizes):
+    return sum(a * c + c for a, c in zip(sizes, sizes[1:]))
+
+
+def counted(W, b, x):
+    out, done = [], 0
+    for row, bias in zip(W, b):
+        total = bias
+        for w, v in zip(row, x):
+            if w != 0:
+                total += w * v
+                done += 1
+        out.append(total)
+    return out, done
 ```
 
 # From scores to chances
@@ -218,4 +409,40 @@ def softmax(scores):
     raised = [math.exp(one - top) for one in scores]
     total = sum(raised)
     return [one / total for one in raised]
+```
+
+A language model divides its scores by a **temperature** before softmax. Below 1 it grows surer of its first choice, and above 1 it spreads its chances out.
+
+> **Then.** Write `warm(scores, t)`: softmax of each score divided by `t`, with the trick still in it.
+
+```python start warm.py on
+def warm(scores, t):
+    return softmax(scores)
+
+
+print([round(one, 2) for one in warm([2.0, 1.0, 0.1], 0.5)])
+print([round(one, 2) for one in warm([2.0, 1.0, 0.1], 5)])
+```
+```python tests
+check('a temperature of 1 is softmax', lambda: [round(one, 3) for one in warm([2.0, 1.0, 0.1], 1)], [0.659, 0.242, 0.099])
+check('cold is sure', lambda: round(warm([2.0, 1.0, 0.1], 0.1)[0], 3), 1.0)
+check('hot spreads out', lambda: round(warm([2.0, 1.0, 0.1], 100)[0], 2), 0.34)
+check('large scores, and cold', lambda: [round(one, 3) for one in warm([1000, 999], 0.01)], [1.0, 0.0])
+```
+```done
+A model run cold gives its likeliest words, and run hot, its surprises.
+```
+```python answer
+import math
+
+
+def softmax(scores):
+    top = max(scores)
+    raised = [math.exp(one - top) for one in scores]
+    total = sum(raised)
+    return [one / total for one in raised]
+
+
+def warm(scores, t):
+    return softmax([one / t for one in scores])
 ```

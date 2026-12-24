@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { GIVEN } from '../src/places.ts';
-import { namesWrong, packed, partOf, partsIn, standsIn } from './courses.mjs';
+import { namesWrong, packed, partOf, partsIn, standsIn, wordsWrong } from './courses.mjs';
 
 test('a course is read from its Markdown, and a lesson of it keeps the code that is only words', () => {
   const { workspace, part } = partOf('workspace: w | W\nproject: w1 | 1 · One\n\n# First\nWords.\n```python\nshown\n```\n> **Try it.** Do.\n```python start a_b.py\n# not a title\nx = 1\n```\n```python tests\ncheck("x", x, 2)\n```\n```done\nWell.\n```\n```python answer\nx = 2\n```\n', 'x.md');
@@ -149,4 +149,111 @@ test('every lesson that ships is packed with its words, and the app reads every 
       const got = read.find((each) => each.id === pack.id)?.parts.find((each) => each.id === part.id)?.lessons ?? [];
       assert.equal(got.length, part.lessons.length, `${pack.id}/${part.id}: the app reads ${got.length} of its ${part.lessons.length} lessons`);
     }
+});
+
+/** A lesson of three steps: the first, one that goes on from it, and one that begins anew. */
+const STEPPED = `workspace: w | W
+project: w1 | 1 · One
+
+# First
+The words of the first.
+
+> **Try it.** Make it two.
+
+\`\`\`python start a.py
+x = 1
+\`\`\`
+\`\`\`python tests
+check('x', lambda: x, 2)
+\`\`\`
+\`\`\`python answer
+x = 2
+\`\`\`
+
+The words of the second.
+
+> **Then.** Make y four.
+
+\`\`\`python start b.py on
+y = x
+\`\`\`
+\`\`\`python tests
+check('y', lambda: y, 4)
+\`\`\`
+\`\`\`done
+Four.
+\`\`\`
+\`\`\`python answer
+x = 2
+y = x * 2
+\`\`\`
+
+The words of the third.
+
+> **Further.** Print it.
+
+\`\`\`python start c.py
+print('nothing yet')
+\`\`\`
+\`\`\`expect
+it
+\`\`\`
+\`\`\`python answer
+print('it')
+\`\`\`
+`;
+
+test('a lesson may have several steps, each its own program with its own checks and answer after its own words, and one that goes on begins as the answer above it', () => {
+  const [one] = partOf(STEPPED, 'x.md').part.lessons;
+  assert.deepEqual([one.id, one.file, one.start, one.tests, one.answer], ['w1-a', 'a.py', 'x = 1', "check('x', lambda: x, 2)", 'x = 2']);
+  assert.deepEqual(one.cells, ['The words of the first.\n\n> **Try it.** Make it two.', 'The words of the second.\n\n> **Then.** Make y four.', 'The words of the third.\n\n> **Further.** Print it.']);
+  const [second, third] = one.steps;
+  assert.deepEqual([second.id, second.file, second.start, second.done, second.on], ['w1-a--2', 'b.py', 'x = 2\n\n\ny = x', 'Four.', true]);
+  assert.deepEqual([third.id, third.start, third.expect, third.on], ['w1-a--3', "print('nothing yet')", ['it'], undefined]);
+  // The app is given the words of each step with its file under them, and no answer.
+  assert.equal(one.lesson, 'The words of the first.\n\n> **Try it.** Make it two.\n\n```file\na.py\n```\n\nThe words of the second.\n\n> **Then.** Make y four.\n\n```file\nb.py\n```\n\nThe words of the third.\n\n> **Further.** Print it.\n\n```file\nc.py\n```');
+  const [pack] = packed([partOf(STEPPED, 'x.md')]);
+  const given = pack.parts[0].lessons[0];
+  assert.deepEqual(given.steps, [{ id: 'w1-a--2', file: 'b.py', start: 'x = 2\n\n\ny = x', tests: "check('y', lambda: y, 4)", done: 'Four.' }, { id: 'w1-a--3', file: 'c.py', start: "print('nothing yet')", expect: ['it'] }]);
+  assert.ok(!JSON.stringify(pack).includes('answer'), 'no answer is given to the app');
+  // The app reads each step as a lab of its own, with the lesson's words.
+  const [lab] = packsOf([pack])[0].parts[0].lessons;
+  assert.deepEqual(lab.steps.map((step) => [step.id, step.kind, step.title, step.file, step.lesson === lab.lesson]), [['w1-a--2', 'program', '1 · First, step 2', 'b.py', true], ['w1-a--3', 'program', '1 · First, step 3', 'c.py', true]]);
+  // A lesson of one step is given as it was, its words alone.
+  const [single] = partOf('workspace: w | W\nproject: w1 | 1 · One\n\n# First\nWords.\n\n> **Try it.** Do.\n```python start a.py\nx = 1\n```\n', 'x.md').part.lessons;
+  assert.deepEqual([single.lesson, single.steps], ['Words.\n\n> **Try it.** Do.', []]);
+});
+
+test('a step that cannot be read says which lesson and why', () => {
+  const head = 'workspace: w | W\nproject: w1 | 1 · One\n\n# First\nWords.\n\n> **Try it.** Do.\n```python start a.py\nx = 1\n```\n';
+  assert.throws(() => partOf(`${head}More.\n\n> **Then.** Do.\n\`\`\`js start b.js\nlet x\n\`\`\`\n`, 'x.md'), /has a step in js, and begins in python/);
+  assert.throws(() => partOf(`${head}More.\n\n> **Then.** Do.\n\`\`\`python start a.py\nx\n\`\`\`\n`, 'x.md'), /two programs called a\.py/);
+  assert.throws(() => partOf(`${head}More.\n\n> **Then.** Do.\n\`\`\`python start b.py on\nx\n\`\`\`\n`, 'x.md'), /goes on from the step above, which has no answer/);
+  assert.throws(() => partOf(`${head}\`\`\`python start b.py\nx\n\`\`\`\n`, 'x.md'), /step 2 with no words of its own/);
+  assert.throws(() => partOf(`${head}More.\n\`\`\`python start b.py id=w1-b\nx\n\`\`\`\n`, 'x.md'), /says an id on a step after its first/);
+  assert.throws(() => partOf('workspace: w | W\nproject: w1 | 1 · One\n\n# First\nWords.\n```python start a.py on\nx\n```\n', 'x.md'), /begins with a program that goes on/);
+});
+
+test('each text cell of a lesson is held to 150 words by itself, the first ends with Try it, and each step after it with Then or Further', () => {
+  const [one] = partOf(STEPPED, 'x.md').part.lessons;
+  assert.deepEqual(wordsWrong(one), []);
+  const many = (n) => Array.from({ length: n }, () => 'word').join(' ');
+  // Three cells of a hundred words each: 300 in the lesson, and none of them over.
+  assert.deepEqual(wordsWrong({ ...one, cells: [`${many(100)}\n\n> **Try it.** Do.`, `${many(100)}\n\n> **Then.** Do.`, `${many(100)}\n\n> **Further.** Do.`] }), []);
+  assert.deepEqual(wordsWrong({ ...one, cells: [one.cells[0], `${many(160)}\n\n> **Then.** Do.`] }), ['step 2 has 162 words, and at most 150 are read']);
+  assert.deepEqual(wordsWrong({ ...one, cells: [one.cells[0], 'Words, and nothing to do.'] }), ['step 2 does not end with "> **Then.**", "> **Further.**" or "> **Try it.**" and one more thing to do']);
+  assert.deepEqual(wordsWrong({ ...one, cells: ['> **Then.** Do.', one.cells[1]] }), ['step 1 does not end with "> **Try it.**" and one thing to do']);
+  // A lesson of one cell is as it was.
+  assert.deepEqual(wordsWrong({ lesson: `${many(151)}\n\n> **Try it.** Do.`, start: '' }), ['154 words, and at most 150 are read']);
+});
+
+test('every lesson of the neuron part goes on past its first exercise: a step or two after it, each file under its own words', () => {
+  const [part] = partsIn([join(import.meta.dirname, '..', 'courses', '4-nn')]).filter(({ part: one }) => one.id === 'nn1');
+  assert.equal(part.part.lessons.length, 5);
+  for (const one of part.part.lessons) {
+    assert.ok(one.steps.length >= 1 && one.steps.length <= 2, `${one.id} has ${one.steps.length} steps after its first`);
+    const named = [...one.lesson.matchAll(/^```file\n(.+)\n```$/gm)].map((each) => each[1]);
+    assert.deepEqual(named, [one.file, ...one.steps.map((step) => step.file)], `${one.id} names each file once, in its order`);
+    assert.deepEqual(wordsWrong(one), []);
+  }
 });

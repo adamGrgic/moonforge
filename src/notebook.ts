@@ -30,6 +30,9 @@ const FENCE = /^```(asm|glsl|rf|file)(?:[ \t]+(on|anew))?[ \t]*\n((?:(?!```)[^\n
 
 /** Whether a lesson is a notebook: something in it runs where it stands. */
 export const isNotebook = (text: string): boolean => new RegExp(FENCE.source, 'm').test(text);
+/** Whether code is written in a lesson's own words, not only the files it names: a lesson that ships names where the file of each of its
+ *  steps stands, and is a lesson still. */
+export const writesCode = (text: string): boolean => /^```(asm|glsl|rf)(?:[ \t]+(on|anew))?[ \t]*\n/m.test(text);
 
 export interface File {
   id: string;

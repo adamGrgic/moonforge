@@ -98,7 +98,7 @@ test('the project is there as its tree, with the id each is opened by', () => {
   const mine = on.tree.add('assembly', 'mine', 'f-loop');
   on.open(mine.id);
   const said = screenOf(on, about);
-  assert.match(said, new RegExp(`- 1 · Add up with a loop \\(folder, id f-loop\\)\\n  - Lesson \\(lesson, id l-loop\\)\\n  - loop\\.s \\(assembly, id loop\\)\\n  - mine\\.s \\(assembly, id ${mine.id}\\), open`));
+  assert.match(said, new RegExp(`- 1 · Add up with a loop \\(folder, id f-loop\\)\\n  - Lesson \\(lesson, id l-loop\\)\\n  - loop\\.s \\(assembly, id loop\\)\\n  - countdown\\.s \\(assembly, id loop--2\\)\\n  - mine\\.s \\(assembly, id ${mine.id}\\), open`));
   assert.match(said, /The lesson beside it: 1 · Add up with a loop/);
 });
 

@@ -12,6 +12,9 @@ import { artifactsOf } from './artifacts.ts';
 import { Kitchen } from './engine/kitchen.ts';
 import { Playhead, whichever } from './playhead.ts';
 import type { Folder } from './notebook.ts';
+import { piecesOf } from './notebook.ts';
+import type { Judged } from './steps.ts';
+import { allRight, judgedOf, RIGHT, rightIn } from './steps.ts';
 import type { Run } from './runs.ts';
 import type { Came } from './program.ts';
 import { joined } from './program.ts';
@@ -47,6 +50,8 @@ export class Bench {
   /** Every state of the run, from its beginning to its end. */
   states: Machine[] = [];
   answer: Answer | null = null;
+  /** What checking said last of each file, while it is not written again: each step of a lesson shows its own under it. */
+  readonly answers = new Map<string, Answer>();
   /** A line somebody points at in the code being worked on, with a few words: until the code or the step is another. */
   pointed: { line: number; says: string } | null = null;
   private readonly heard = new Set<() => void>();
@@ -102,6 +107,7 @@ export class Bench {
     this.runs = new Runs(kept);
     this.programs.enter(kept);
     this.compared = null;
+    this.answers.clear();
     const all = [this.tree.listen(() => this.changed()), kept.listen?.((key, value) => this.came(key, value))];
     this.unheard = () => all.forEach((one) => one?.());
     this.code = this.simulation = null;
@@ -358,6 +364,7 @@ export class Bench {
     this.tree.write(id, code);
     if (isCode(one)) this.settle();
     this.answer = null;
+    this.answers.delete(id);
     this.pointed = null;
     if (id === this.assembly?.id) this.read();
     if (id === this.recipe?.id) this.cook();
@@ -390,7 +397,7 @@ export class Bench {
   checkProgram(): void {
     const end = this.states.at(-1);
     const { lab } = this;
-    this.answer = !this.program || !end ? { right: false, says: 'Mend what is marked in the code first, and then it can be run.' } : lab?.kind === 'assembly' ? lab.check(end) : null;
+    this.noted(!this.program || !end ? { right: false, says: 'Mend what is marked in the code first, and then it can be run.' } : lab?.kind === 'assembly' ? lab.check(end) : null);
     this.tell();
   }
 
@@ -421,8 +428,33 @@ export class Bench {
   }
 
   said(answer: Answer): void {
-    this.answer = answer;
+    this.noted(answer);
     this.tell();
+  }
+  /** An answer, of the code being worked on: kept for its file, and its file kept as right where it is. */
+  private noted(answer: Answer | null): void {
+    this.answer = answer;
+    const { code } = this;
+    if (!code || !answer) return;
+    this.answers.set(code.id, answer);
+    const right = rightIn(this.kept.read(RIGHT));
+    if (answer.right && !right.has(code.id)) this.kept.write(RIGHT, JSON.stringify([...right, code.id]));
+  }
+
+  /** The steps of the lesson that is open, each a cell with a file of its own that a Check my answer judges, in their order. */
+  get judged(): Judged[] {
+    const { lesson, files } = this.folder;
+    if (!lesson) return [];
+    const pieces = piecesOf(this.codeOf(lesson.id), files.map(({ id, kind, name }) => ({ id, kind: kind as Code, name, text: this.codeOf(id) })));
+    const own = (file: string) => {
+      const one = this.tree.get(file);
+      return one?.lab ? this.tree.labOf(one) : null;
+    };
+    return judgedOf(pieces, own, this.tree.labOf(lesson));
+  }
+  /** Whether every step of the lesson that is open has been answered right, each at some time: then the lesson is done. */
+  get lessonRight(): boolean {
+    return allRight(this.judged, rightIn(this.kept.read(RIGHT)));
   }
 
   private read(): void {

@@ -8,7 +8,7 @@ const store = (held = new Map<string, string>()): Kept => ({ read: (key) => held
 const names = (tree: Tree, from: string | null = null): unknown[] => tree.children(from).map((one) => (one.kind === 'folder' ? { [one.name]: names(tree, one.id) } : one.name));
 
 test('a project begins with a folder for each lab, and its conversation', () =>
-  assert.deepEqual(names(new Tree(store())), [{ '1 · Add up with a loop': ['Lesson', 'loop.s'] }, { '2 · A list in memory': ['Lesson', 'list.s'] }, { '3 · A picture from a few lines': ['Lesson', 'dots.glsl'] }, { '4 · The moon on the water': ['Lesson', 'moon.glsl'] }, 'Conversation']));
+  assert.deepEqual(names(new Tree(store())), [{ '1 · Add up with a loop': ['Lesson', 'loop.s', 'countdown.s'] }, { '2 · A list in memory': ['Lesson', 'list.s', 'mend.s', 'largest.s'] }, { '3 · A picture from a few lines': ['Lesson', 'dots.glsl', 'two.glsl'] }, { '4 · The moon on the water': ['Lesson', 'moon.glsl', 'mirror.glsl'] }, 'Conversation']));
 
 test('what was written before there was a tree is in the file of its lab', () => {
   const tree = new Tree(store(new Map([['moonforge.code.loop', 'li t0, 7']])));
@@ -40,7 +40,7 @@ test('whatever stands in a lab’s folder has its lab, however deep, and what st
 test('things are moved between folders and among what is there, and never into themselves', () => {
   const tree = new Tree(store());
   assert.equal(tree.move('loop', 'f-list', 0), undefined);
-  assert.deepEqual(names(tree, 'f-list'), ['loop.s', 'Lesson', 'list.s']);
+  assert.deepEqual(names(tree, 'f-list'), ['loop.s', 'Lesson', 'list.s', 'mend.s', 'largest.s']);
   assert.equal(tree.move('talk', null, 0), undefined);
   assert.equal(tree.children(null)[0]!.id, 'talk');
   const inner = tree.add('folder', 'Inner', 'f-list');

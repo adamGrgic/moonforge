@@ -1,0 +1,148 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import type { Kept } from '../../moonglass/src/core/kept.ts';
+import { Bench } from './bench.ts';
+import type { AssemblyLab, Dots, Lab, ShaderLab } from './labs.ts';
+import { LABS } from './labs.ts';
+import type { Piece } from './notebook.ts';
+import { piecesOf } from './notebook.ts';
+import { assemble, runOf } from './riscv.ts';
+import { allRight, checkable, introOf, judgedOf, rightIn, stepAfter } from './steps.ts';
+
+const store = (held = new Map<string, string>()): Kept => ({ read: (key) => held.get(key) ?? null, write: (key, value) => void held.set(key, value), lasting: true });
+const [loop, list, dots, moon] = LABS as [AssemblyLab, AssemblyLab, ShaderLab, ShaderLab];
+const stepOf = <T extends Lab>(lab: Lab, n: number) => lab.steps![n - 2] as T;
+const ran = (lab: AssemblyLab, code: string) => lab.check(runOf(assemble(code).program!).at(-1)!);
+
+const words = (text: string): Piece => ({ kind: 'words', text, file: null, name: '', way: null, whole: null, inside: null });
+const file = (id: string): Piece => ({ kind: 'program', text: '', file: id, name: `${id}.py`, way: null, whole: null, inside: null });
+const program = { kind: 'program', tests: 'check()' };
+
+test('each file of a lesson whose own lab can be checked is a step, in the order they stand; with none of its own, the lesson’s lab judges its first file', () => {
+  const pieces = [words('First.'), file('a'), words('Then.'), file('b'), file('mine')];
+  const own = (id: string) => (id === 'mine' ? null : program);
+  assert.deepEqual(judgedOf(pieces, own, program), [{ at: 1, file: 'a' }, { at: 3, file: 'b' }]);
+  assert.deepEqual(judgedOf(pieces, () => null, program), [{ at: 1, file: 'a' }], 'a lesson somebody made from one keeps its one check');
+  assert.deepEqual(judgedOf(pieces, () => null, { kind: 'program' }), [], 'nothing to get right, nothing judged');
+  assert.deepEqual([checkable({ kind: 'program', expect: ['x'] }), checkable({ kind: 'shader', check: () => null }), checkable({ kind: 'recipe' }), checkable(null)], [true, true, false, false]);
+});
+
+test('a right step goes on to the next, from the words that introduce it, and a lesson is right once all its steps are', () => {
+  const pieces = [words('First.'), file('a'), words('Then.'), file('b'), file('c')];
+  const steps = judgedOf(pieces, () => program, null);
+  assert.deepEqual([stepAfter(steps, 'a'), stepAfter(steps, 'b'), stepAfter(steps, 'c'), stepAfter(steps, 'nothing')], [steps[1], steps[2], null, null]);
+  assert.deepEqual([introOf(pieces, 1, steps[1]!), introOf(pieces, 3, steps[2]!)], [2, 4], 'the words above it, else the cell itself');
+  assert.deepEqual([allRight(steps, new Set(['a', 'b'])), allRight(steps, new Set(['a', 'b', 'c'])), allRight([], new Set())], [false, true, true]);
+  assert.deepEqual([[...rightIn('["a"]')], [...rightIn('{')], [...rightIn(null)]], [['a'], [], []]);
+});
+
+test('every one of Assembly’s first lessons has a step after its first, whose file stands under its own words, each begun anew', () => {
+  for (const lab of LABS) {
+    assert.ok(lab.steps?.length, `${lab.id} has no step after its first`);
+    const files = [{ id: lab.id, kind: lab.kind, name: lab.file ?? `${lab.id}.${lab.kind === 'assembly' ? 's' : 'glsl'}`, text: lab.start }, ...lab.steps!.map((one) => ({ id: one.id, kind: one.kind, name: one.file!, text: one.start }))];
+    const pieces = piecesOf(lab.lesson, files);
+    assert.deepEqual(pieces.map((one) => one.file ?? one.kind), ['words', lab.id, ...lab.steps!.flatMap((one) => ['words', one.id])], `${lab.id}: words, its file, then the words and the file of each step`);
+    assert.deepEqual(pieces.filter((one) => one.file && one.file !== lab.id).map((one) => one.way), lab.steps!.map(() => 'anew'));
+    for (const [at, step] of lab.steps!.entries()) {
+      assert.equal(step.id, `${lab.id}--${at + 2}`);
+      assert.match(pieces[2 * at + 2]!.text, /\n\n> \*\*(Then|Further)\.\*\* [^\n]+$/, `${step.id}'s words end with the one more thing to do`);
+    }
+  }
+});
+
+test('predict, then run: the guess in line 1 is right only where it is what the loop comes to', () => {
+  const countdown = stepOf<AssemblyLab>(loop, 2);
+  const guess = (n: number) => countdown.start.replace('li   a0, 0', `li   a0, ${n}`);
+  assert.equal(ran(countdown, countdown.start).right, false);
+  assert.match(ran(countdown, countdown.start).says, /still 0/);
+  assert.match(ran(countdown, guess(24)).says, /You said 24, and t1 ends at 25/);
+  assert.match(ran(countdown, guess(25).replace('t0, 9', 't0, 11')).says, /Only line 1 is yours/);
+  assert.equal(ran(countdown, guess(25)).right, true);
+});
+
+test('break it, then mend it: the list adds up once it reads where t0 points, and not by writing the sum', () => {
+  const mend = stepOf<AssemblyLab>(list, 2);
+  assert.match(ran(mend, mend.start).says, /still 11/);
+  assert.match(ran(mend, `${mend.start.split('.text')[0]}.text\nla t0, list\naddi t0, t0, 20\nli t2, 14`).says, /did not add it up one number at a time/);
+  assert.match(ran(mend, mend.start.replace('3, 1, 4', '3, 2, 4').replace('4(t0)', '0(t0)')).says, /walk over the list 3, 1, 4, 1, 5/);
+  assert.equal(ran(mend, mend.start.replace('4(t0)', '0(t0)')).right, true);
+});
+
+test('the same walk elsewhere: the largest of the list, and not its sum, its last, or a last that is the largest', () => {
+  const largest = stepOf<AssemblyLab>(list, 3);
+  const kept = largest.start.replace('add  t2, t2, t3    # this adds it: keep the larger instead', 'bge  t2, t3, skip\nmv   t2, t3\nskip:');
+  assert.match(ran(largest, largest.start).says, /the sum/);
+  assert.match(ran(largest, largest.start.replace('add  t2, t2, t3', 'mv   t2, t3')).says, /the last number read/);
+  assert.match(ran(largest, kept.replace('4, 9, 2, 7', '4, 2, 7, 9')).says, /largest is the last/);
+  assert.match(ran(largest, `${largest.start.split('.text')[0]}.text\nla t0, list\naddi t0, t0, 16\nli t2, 9`).says, /did not look at each number/);
+  assert.equal(ran(largest, kept).right, true);
+  assert.equal(ran(largest, kept.replace('4, 9, 2, 7', '12, 9, 2, 7')).right, true);
+});
+
+/** A picture as a check is given it, drawn by a colour for each place as a shader draws it: time 0, size 0.4 and no glow. */
+type Vec = [number, number, number];
+const drawn = (colour: (x: number, y: number) => Vec): Dots => {
+  const size = 64;
+  const rgb = new Float32Array(size * size * 3);
+  const bright = Float32Array.from({ length: size * size }, (_, at) => {
+    const [x, y] = [((at % size) + 0.5) / size * 2 - 1, 1 - (Math.floor(at / size) + 0.5) / size * 2];
+    const [r, g, b] = colour(x, y).map((each) => Math.min(1, Math.max(0, each))) as Vec;
+    rgb.set([r, g, b], at * 3);
+    return (r + g + b) / 3;
+  });
+  return { size, bright, rgb };
+};
+
+test('extend it: a second sun, smaller and on the left, beside the first; one sun, or two alike, is not it', () => {
+  const two = stepOf<ShaderLab & { check: NonNullable<ShaderLab['check']> }>(dots, 2);
+  const [sun, sky]: [Vec, Vec] = [[1, 0.75, 0.3], [0.04, 0.07, 0.16]];
+  const suns = (second: [number, number, number] | null) => drawn((x, y) => (Math.hypot(x - 0.5, y) < 0.4 || (second && Math.hypot(x - second[0], y - second[1]) < second[2]) ? sun : sky));
+  assert.match(two.check(suns(null)).says, /There is one sun/);
+  assert.match(two.check(suns([-0.5, 0.3, 0.4])).says, /as large as the first/);
+  assert.match(two.check(suns([0.3, -0.6, 0.2])).says, /should be at \(−0.5, 0.3\)/);
+  assert.equal(two.check(suns([-0.5, 0.3, 0.2])).right, true);
+});
+
+test('break it, then mend it: the sea gives the moon back once it asks the place as far above the line', () => {
+  const mirror = stepOf<ShaderLab & { check: NonNullable<ShaderLab['check']> }>(moon, 2);
+  assert.match(mirror.start, /horizon - deep \+ lean/, 'the mistake is planted where the mirror is');
+  // The moon's night as its shader draws it, the mirror's line either way.
+  const night = (mended: boolean) =>
+    drawn((x, y) => {
+      const sky = (px: number, py: number): Vec => (Math.hypot(px, py - 0.3) < 0.22 ? [1, 0.93, 0.78] : [0.03 * (1.4 - py), 0.05 * (1.4 - py), 0.15 * (1.4 - py)]);
+      const horizon = -0.15;
+      if (y > horizon) return sky(x, y);
+      const deep = horizon - y;
+      const swell = Math.sin(30 / (deep + 0.3));
+      const ripple = Math.sin(y * 100);
+      const wave = (swell * 0.05 + ripple * 0.02) * deep;
+      const lean = swell * 0.3 * deep;
+      const seen = sky(x + wave, (mended ? horizon + deep : horizon - deep) + lean);
+      return seen.map((one, k) => [0, 0.02, 0.05][k]! + one * (0.5 + 0.2 * swell)) as Vec;
+    });
+  assert.match(mirror.check(night(false)).says, /still dark/);
+  assert.equal(mirror.check(night(true)).right, true);
+  assert.equal(moon.check!(night(true)).right, false, 'the first step still wants its crescent');
+});
+
+test('a lesson of several steps is right once every step is, each answer stays under its own step, and that is kept', () => {
+  const held = new Map<string, string>();
+  const bench = new Bench(store(held));
+  bench.open('loop');
+  assert.deepEqual(bench.judged.map((one) => one.file), ['loop', 'loop--2']);
+  bench.write('loop', loop.start.replace('t0, 5', 't0, 10'));
+  bench.checkProgram();
+  assert.deepEqual([bench.answer?.right, bench.lessonRight], [true, false], 'one step of two');
+  bench.open('loop--2');
+  assert.equal(bench.lab?.id, 'loop--2', 'the step is checked by its own lab');
+  bench.write('loop--2', bench.codeOf('loop--2').replace('li   a0, 0', 'li   a0, 25'));
+  bench.checkProgram();
+  assert.deepEqual([bench.answer?.right, bench.lessonRight, bench.answers.get('loop')?.right, bench.answers.get('loop--2')?.right], [true, true, true, true]);
+  bench.write('loop', 'li t0, 1');
+  assert.deepEqual([bench.answers.has('loop'), bench.lessonRight], [false, true], 'a step written again says nothing under it, and the lesson stays right');
+  const again = new Bench(store(held));
+  again.open('loop');
+  assert.deepEqual([again.lessonRight, again.answers.size], [true, 0]);
+  again.open('list');
+  assert.equal(again.lessonRight, false);
+});

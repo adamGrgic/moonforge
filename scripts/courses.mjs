@@ -23,6 +23,11 @@
 //   ```done                        what is said once it is right
 //   ```python answer               an answer, which the check runs and the app is never given
 //
+//   More words, at most 150, and last "> **Then.**" or "> **Further.**" (or "> **Try it.**") with one more thing to do.
+//   ```python start more.py on     a further step: another program, with its own tests, expect, done and answer after it. `on` says
+//                                  it goes on from the step above: it begins as that step's answer, with what is written here after it.
+//                                  Without `on` it begins anew. Each step is checked by itself, and the lesson is done once all are right
+//
 // stands/<ending>.json and .head (and .foot) beside them say how a language whose own tool is not here is run by another, and what
 // language it is where the app does not know it (src/program.ts, Stand).
 
@@ -32,7 +37,7 @@ import { availableParallelism, tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { faultsOf, numberOf, seriesFaults } from '../src/names.ts';
 
-const OWN = /^(?:(\S+)[ \t]+(start|tests|answer)(?:[ \t]+(?!id=)(\S+))?(?:[ \t]+id=(\S+))?|(expect|done))$/;
+const OWN = /^(?:(\S+)[ \t]+(start|tests|answer)(?:[ \t]+(?!id=|on$|anew$)(\S+))?(?:[ \t]+(on|anew)(?=$|[ \t]))?(?:[ \t]+id=(\S+))?|(expect|done))$/;
 
 export function partOf(text, named) {
   const wrong = (says) => {
@@ -49,18 +54,28 @@ export function partOf(text, named) {
   const lessons = [];
   let now = null;
   let block = null;
+  // Words go to the lesson until its first program; after that to the step that follows, as they are read before it.
+  const said = (words) => (now.start === undefined ? (now.lesson += words) : (now.pending += words));
   for (const line of text.split('\n')) {
     if (block) {
       if (line === block.ends) {
-        const { way, lang, file, lines, fixed } = block;
+        const { way, lang, file, goes, lines, fixed } = block;
         const body = lines.join('\n');
-        if (way === 'words') now.lesson += `${block.head}\n${body}\n${line}\n`;
+        const step = now.more.at(-1) ?? now;
+        if (way === 'words') said(`${block.head}\n${body}\n${line}\n`);
         // A line that begins with `or ` is another way the line before it may read: one of them is printed.
-        else if (way === 'expect') now.expect = lines.filter((one) => one.trim()).reduce((all, one) => (/^or /.test(one) && all.length ? [...all.slice(0, -1), `${all.at(-1)}\n${one.slice(3)}`] : [...all, one]), []);
-        else if (way === 'done') now.done = lines.join(' ').trim();
+        else if (way === 'expect') step.expect = lines.filter((one) => one.trim()).reduce((all, one) => (/^or /.test(one) && all.length ? [...all.slice(0, -1), `${all.at(-1)}\n${one.slice(3)}`] : [...all, one]), []);
+        else if (way === 'done') step.done = lines.join(' ').trim();
+        else if (way === 'start' && now.start !== undefined) {
+          // Another program is a step of its own, after the words read since the step above.
+          if (lang !== now.lang) wrong(`"${now.title}" has a step in ${lang}, and begins in ${now.lang}: the steps of a lesson are in one language`);
+          if (fixed) wrong(`"${now.title}" says an id on a step after its first: only the first program says the lesson's id`);
+          now.more.push({ words: now.pending, start: body, file, lang, ...(goes === 'on' ? { on: true } : {}) });
+          now.pending = '';
+        } else if (way !== 'start' && now.start === undefined) wrong(`"${now.title}" has ${way} before its program`);
         else {
-          now[way] = body;
-          if (way === 'start') (now.file = file), (now.lang = lang), fixed && (now.fixed = fixed);
+          step[way] = body;
+          if (way === 'start') (now.file = file), (now.lang = lang), fixed && (now.fixed = fixed), goes === 'on' && wrong(`"${now.title}" begins with a program that goes on: only a step after the first goes on from the one above`);
         }
         block = null;
       } else block.lines.push(line);
@@ -69,19 +84,42 @@ export function partOf(text, named) {
     const fence = /^(`{3,})(.*)$/.exec(line);
     if (fence && now) {
       const own = OWN.exec(fence[2].trim());
-      block = { ends: fence[1], head: line, lines: [], way: own ? (own[2] ?? own[5]) : 'words', lang: own?.[1], file: own?.[3], fixed: own?.[4] };
+      block = { ends: fence[1], head: line, lines: [], way: own ? (own[2] ?? own[6]) : 'words', lang: own?.[1], file: own?.[3], goes: own?.[4], fixed: own?.[5] };
     } else if (line.startsWith('# ')) {
       const heading = line.slice(2).trim();
-      lessons.push((now = { title: `${lessons.length + 1} · ${heading}`, heading, lesson: '' }));
-    } else if (now) now.lesson += `${line}\n`;
+      lessons.push((now = { title: `${lessons.length + 1} · ${heading}`, heading, lesson: '', pending: '', more: [] }));
+    } else if (now) said(`${line}\n`);
   }
   if (block) wrong('a block that does not end');
+  const tidy = (words) => words.replace(/\n{3,}/g, '\n\n').trim();
   for (const one of lessons) {
     if (!one.start || !one.file) wrong(`"${one.title}" has no program that says the name of its file`);
     if (one.fixed !== undefined && !/^[a-z0-9-]{1,38}$/.test(one.fixed)) wrong(`"${one.title}" says id=${one.fixed}, and an id is small letters, digits and dashes, at most 38`);
     one.id = one.fixed ?? `${project}-${one.file.replace(/\.[a-z]+$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`.slice(0, 38);
     delete one.fixed;
-    one.lesson = one.lesson.replace(/\n{3,}/g, '\n\n').trim();
+    const { more, pending } = one;
+    delete one.more;
+    delete one.pending;
+    // Words after the last program are that step's, as they are the lesson's where it has one.
+    if (more.length) more.at(-1).words += pending;
+    else one.lesson += pending;
+    one.cells = [tidy(one.lesson), ...more.map((step) => tidy(step.words))];
+    const files = [one.file];
+    one.steps = more.map((step, at) => {
+      const { words: _, lang: __, on, ...rest } = step;
+      const n = at + 2;
+      if (!step.file) wrong(`"${one.title}" has a step ${n} that does not say the name of its file`);
+      if (files.some((each) => each.toLowerCase() === step.file.toLowerCase())) wrong(`"${one.title}" has two programs called ${step.file}: each step has a file of its own`);
+      if (!one.cells[at + 1]) wrong(`"${one.title}" has a step ${n} with no words of its own before it`);
+      files.push(step.file);
+      const above = at === 0 ? one : more[at - 1];
+      if (on && !above.answer) wrong(`"${one.title}": step ${n} goes on from the step above, which has no answer to begin from`);
+      // A step that goes on begins as the answer of the one above, with its own code after it.
+      const start = on ? (step.start.trim() ? `${above.answer.trimEnd()}\n\n\n${step.start}` : above.answer) : step.start;
+      return { ...rest, id: `${one.id}--${n}`, start, ...(on ? { on: true } : {}) };
+    });
+    // A lesson of several steps is a notebook: the words of each step, and the file of that step under them.
+    one.lesson = one.steps.length ? one.cells.map((words, at) => `${words}\n\n\`\`\`file\n${files[at]}\n\`\`\``).join('\n\n') : one.cells[0];
   }
   return { file: named, workspace: { id: workspace, name: workspaceName.trim() }, part: { id: project, name: projectName.trim(), lessons }, ...(own ? { in: { id: own[1], name: own[2].trim() } } : {}), ...(joins ? { joins: { id: joins[1], name: joins[2].trim() } } : {}) };
 }
@@ -134,8 +172,10 @@ export function standsIn(folders) {
   return found;
 }
 
-/** A lesson as the app is given it: no answer, and the folder it stands in where its part is one of several joined as one. */
-const handed = ({ id, title, lesson, file, start, tests, expect, done }, group) => ({ id, title, lesson, file, start, ...(tests ? { tests } : {}), ...(expect ? { expect } : {}), ...(done ? { done } : {}), ...(group ? { group } : {}) });
+/** A lesson as the app is given it: no answer, each step after its first with its own program and checks, and the folder it stands in
+ *  where its part is one of several joined as one. */
+const program = ({ file, start, tests, expect, done }) => ({ file, start, ...(tests ? { tests } : {}), ...(expect ? { expect } : {}), ...(done ? { done } : {}) });
+const handed = ({ id, title, lesson, steps = [], ...first }, group) => ({ id, title, lesson, ...program(first), ...(steps.length ? { steps: steps.map((step) => ({ id: step.id, ...program(step) })) } : {}), ...(group ? { group } : {}) });
 
 /** The courses as the app is given them, each a project with its parts. A course that joins a project is one part of it, after the parts
  *  before it there and those the app gives it itself (`gives`, by the project's id): named after the course, holding its lessons, and
@@ -208,29 +248,44 @@ async function ran(file, code) {
   }
 }
 
+/** What is wrong with the words of a lesson, each said in a sentence. An "In practice" aside, where a lesson has one, is the textbook's
+ *  box beside the lesson: counted on its own, apart from the 150 words a learner reads before they act. Each text cell of a lesson of
+ *  several steps is held to them by itself, and each step's words end with the one more thing it asks. */
+export function wordsWrong(one) {
+  const wrong = [];
+  const say = (says) => wrong.push(says);
+  const count = (text) => text.replace(/[`*>#|]/g, ' ').split(/\s+/).filter(Boolean).length;
+  const cells = one.cells ?? [one.lesson];
+  const asides = cells.flatMap((cell) => cell.match(/^\*\*In practice\.\*\* [^\n]+$/gm) ?? []);
+  cells.forEach((cell, at) => {
+    const of = cells.length > 1 ? `step ${at + 1} has ` : '';
+    const words = count(asides.reduce((rest, aside) => rest.replace(aside, ''), cell));
+    if (words > 150) say(`${of}${words} words, and at most 150 are read`);
+    if (at === 0 && !/\n\n> \*\*Try it\.\*\* [^\n]+$/.test(cell)) say(`${cells.length > 1 ? 'step 1 ' : ''}does not end with "> **Try it.**" and one thing to do`);
+    if (at > 0 && !/(?:^|\n\n)> \*\*(?:Then|Further|Try it)\.\*\* [^\n]+$/.test(cell)) say(`step ${at + 1} does not end with "> **Then.**", "> **Further.**" or "> **Try it.**" and one more thing to do`);
+  });
+  if (asides.length > 1) say('has more than one "**In practice.**" paragraph');
+  for (const aside of asides) if (count(aside) > 62) say(`an "In practice" paragraph of ${count(aside) - 2} words, and at most 60 are read`);
+  if (/[\u2014\t]/.test(cells.join('') + [one, ...(one.steps ?? [])].map((each) => each.start).join(''))) say('has a long dash or a tab');
+  return wrong;
+}
+
 async function check(parts, only) {
   const { answerOf, joined, readOutput, ...more } = await import('../src/program.ts');
   const { GIVEN } = await import('../src/places.ts');
   stoodIn = more.stoodIn;
   for (const [ending, { language }] of Object.entries(stands)) if (language) more.speak(ending, language);
   packed(parts, GIVEN);
-  const all = parts.flatMap(({ part }) => part.lessons).filter((one) => !only || one.id.includes(only));
+  const lessons = parts.flatMap(({ part }) => part.lessons).filter((one) => !only || one.id.includes(only));
   const wrong = only ? [] : namesWrong(parts, GIVEN);
+  for (const one of lessons) for (const says of wordsWrong(one)) wrong.push(`${one.id}: ${says}`);
+  // Every program of every lesson is run: its first, and each step after it, by itself.
+  const all = lessons.flatMap((one) => [{ ...one, says: one.id }, ...(one.steps ?? []).map((step, at) => ({ ...step, says: `${one.id}: step ${at + 2}` }))]);
   let [unrun, slowest, waiting] = [0, [0, ''], 0];
   const next = async () => {
     while (waiting < all.length) {
       const one = all[waiting++];
-      const say = (says) => wrong.push(`${one.id}: ${says}`);
-      // An "In practice" aside, where a lesson has one, is the textbook's box beside the lesson: counted on its own, apart from
-      // the 150 words a learner reads before they act.
-      const count = (text) => text.replace(/[`*>#|]/g, ' ').split(/\s+/).filter(Boolean).length;
-      const asides = one.lesson.match(/^\*\*In practice\.\*\* [^\n]+$/gm) ?? [];
-      const words = count(asides.reduce((rest, aside) => rest.replace(aside, ''), one.lesson));
-      if (words > 150) say(`${words} words, and at most 150 are read`);
-      if (asides.length > 1) say('has more than one "**In practice.**" paragraph');
-      for (const aside of asides) if (count(aside) > 62) say(`an "In practice" paragraph of ${count(aside) - 2} words, and at most 60 are read`);
-      if (!/\n\n> \*\*Try it\.\*\* [^\n]+$/.test(one.lesson)) say('does not end with "> **Try it.**" and one thing to do');
-      if (/[—\t]/.test(one.lesson + one.start)) say('has a long dash or a tab');
+      const say = (says) => wrong.push(`${one.says}: ${says}`);
       for (const line of one.start.split('\n')) if (line.length > 100) say(`a line of ${line.length} letters: ${line.slice(0, 50)}…`);
       // What a page runs is played in one (the browser checks), and not here.
       const first = await ran(one.file, one.start);
@@ -239,7 +294,7 @@ async function check(parts, only) {
         unrun += 1;
         continue;
       }
-      if (first.ms > slowest[0]) slowest = [first.ms, one.id];
+      if (first.ms > slowest[0]) slowest = [first.ms, one.says];
       const hopes = one.tests || one.expect;
       // Where the fault is the lesson, it may break as it begins.
       if (!hopes && first.exit !== 0) say(`does not run as it begins: ${first.errors.trim().split('\n').at(-1)}`);
@@ -253,13 +308,13 @@ async function check(parts, only) {
       if (answerOf(one, before).right) say('is right as it begins');
       const said = answerOf(one, after);
       if (!said.right) say(`its answer is not right: ${said.says}`);
-      if (after.ms > slowest[0]) slowest = [after.ms, one.id];
+      if (after.ms > slowest[0]) slowest = [after.ms, one.says];
     }
   };
   // Half the processors: each lesson runs up to two at once.
   await Promise.all(Array.from({ length: Math.max(2, Math.floor(availableParallelism() / 2)) }, next));
   for (const one of wrong.sort()) console.log(`wrong: ${one}`);
-  console.log(`${all.length} lessons in ${parts.length} parts, ${wrong.length} wrong${unrun ? `, ${unrun} not run: nothing here runs their language` : ''}. The slowest: ${slowest[1]}, ${Math.round(slowest[0])} ms.`);
+  console.log(`${lessons.length} lessons${all.length > lessons.length ? `, with ${all.length - lessons.length} steps after their first,` : ''} in ${parts.length} parts, ${wrong.length} wrong${unrun ? `, ${unrun} not run: nothing here runs their language` : ''}. The slowest: ${slowest[1]}, ${Math.round(slowest[0])} ms.`);
   process.exitCode = wrong.length ? 1 : 0;
 }
 

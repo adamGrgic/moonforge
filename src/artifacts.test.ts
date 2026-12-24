@@ -11,8 +11,9 @@ const ids = (bench: Bench) => artifactsOf(bench).map((one) => `${one.type} ${one
 test('every file has its outputs, each of a type, and a simulation is one itself', () => {
   const bench = new Bench(store());
   bench.tree.add('simulation', 'ball', null, { text: '<p>' });
-  assert.deepEqual(ids(bench).slice(0, 6), ['table loop:registers', 'chart loop:time', 'table list:registers', 'chart list:time', 'picture dots:picture', 'picture moon:picture']);
-  assert.match(ids(bench)[6]!, /^page /);
+  // A step of a lesson is a file of its own, with the outputs of its kind.
+  assert.deepEqual(ids(bench).slice(0, 14), ['table loop:registers', 'chart loop:time', 'table loop--2:registers', 'chart loop--2:time', 'table list:registers', 'chart list:time', 'table list--2:registers', 'chart list--2:time', 'table list--3:registers', 'chart list--3:time', 'picture dots:picture', 'picture dots--2:picture', 'picture moon:picture', 'picture moon--2:picture']);
+  assert.match(ids(bench)[14]!, /^page /);
   assert.deepEqual(ids(new Bench(store(), 'tried')).slice(0, 2), ['picture tried-layers:picture', 'table tried-layers:steps']);
 });
 
@@ -44,11 +45,11 @@ test('one that is kept is as it was then, under its file, whatever the file beco
   const content = contentOf(again.codeOf(made.id));
   assert.ok(content?.type === 'table');
   assert.deepEqual(content.rows.map((one) => [one.name, one.value]), [['t0', 0], ['t1', 15]]);
-  assert.deepEqual(again.tree.shownIn('f-loop').map((one) => one.kind), ['lesson', 'assembly']);
+  assert.deepEqual(again.tree.shownIn('f-loop').map((one) => one.id), ['l-loop', 'loop', 'loop--2']);
   assert.deepEqual(again.tree.keptOf(again.tree.get('loop')!).map((one) => one.id), [made.id]);
   // Its file gone, it is there still, where the file was.
   again.tree.remove('loop');
-  assert.deepEqual(again.tree.shownIn('f-loop').map((one) => one.kind), ['lesson', 'artifact']);
+  assert.deepEqual(again.tree.shownIn('f-loop').map((one) => one.id), ['l-loop', 'loop--2', made.id]);
   assert.ok(artifactsOf(again).some((one) => one.id === made.id && one.of === null));
 });
 

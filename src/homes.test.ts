@@ -68,5 +68,6 @@ test('the panels as they were open what the first lesson needs, its lesson, its 
   const kept = { read: (key: string) => held.get(key) ?? null, write: (key: string, value: string) => void held.set(key, value), lasting: true };
   const places = new Places(kept);
   assert.deepEqual([places.project.name, places.part.name], ['Assembly', '1 · Add up with a loop']);
-  assert.deepEqual(treeIn(kept, places.part).all.map((one) => one.kind).sort(), ['assembly', 'conversation', 'lesson']);
+  // Its first program, and the one of its second step.
+  assert.deepEqual(treeIn(kept, places.part).all.map((one) => one.kind).sort(), ['assembly', 'assembly', 'conversation', 'lesson']);
 });

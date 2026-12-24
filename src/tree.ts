@@ -6,7 +6,7 @@ import type { Kept } from '../../moonglass/src/core/kept.ts';
 import type { Lab } from './labs.ts';
 import type { Type } from './artifacts.ts';
 import type { Lesson } from './lessons.ts';
-import { isNotebook } from './notebook.ts';
+import { isNotebook, writesCode } from './notebook.ts';
 import { LABS } from './labs.ts';
 import { GPU_1, GPU_2 } from './course/gpu.ts';
 import type { Group, Pack } from './course/packs.ts';
@@ -73,7 +73,9 @@ export const SETS: Record<Begins, readonly Lab[]> = {
 };
 /** What a part of Assembly begins with that is one of its first lessons, by the lab's id: the part is that lesson, with no folder. */
 const BARE: ReadonlySet<Begins> = new Set(ASSEMBLY.map((one) => one.id));
-let ALL: readonly Lab[] = Object.values(SETS).flat();
+/** Every lab there is, each step of one too: a step's file has its own lab, by its id. */
+const everyLab = (): readonly Lab[] => Object.values(SETS).flat().flatMap((one) => [one, ...(one.steps ?? [])]);
+let ALL: readonly Lab[] = everyLab();
 /** Whether the courses that ship are known: where they could not be read, nothing is taken as no longer shipped. */
 let TAUGHT = false;
 /** Courses that came as data, before any project is opened: a part by the id of the project it is. `known` where they were read. */
@@ -83,7 +85,7 @@ export function teach(packs: readonly Pack[], known = false): void {
     // A course joined to a project as one part: each part it was made of is still found by its id, as it was, for whoever has it so.
     for (const was of part.was ?? []) SETS[was] ??= part.lessons.filter((one) => (one.group?.id ?? part.was![0]) === was).map(({ group: _, ...one }) => one);
   }
-  ALL = Object.values(SETS).flat();
+  ALL = everyLab();
   TAUGHT ||= known;
 }
 
@@ -95,7 +97,8 @@ const ended = (kind: Kind, name: string): string => (name.toLowerCase().endsWith
 const shipsOf = (labs: readonly Lab[], bare = false): Ships[] =>
   labs.map((lab) => {
     const group = (lab as { group?: Group }).group;
-    return { id: lab.id, kind: lab.kind, title: lab.title, file: ended(lab.kind, lab.file ?? lab.id), words: lab.lesson, code: lab.start, ...(group ? { group } : {}), ...(bare ? { bare: true as const } : {}) };
+    const steps = (lab.steps ?? []).map((step) => ({ id: step.id, kind: step.kind, file: ended(step.kind, step.file ?? step.id), code: step.start }));
+    return { id: lab.id, kind: lab.kind, title: lab.title, file: ended(lab.kind, lab.file ?? lab.id), words: lab.lesson, code: lab.start, ...(steps.length ? { steps } : {}), ...(group ? { group } : {}), ...(bare ? { bare: true as const } : {}) };
   });
 /** A project as it begins: a folder for each lab, each in the folder of its group where it has one, and its conversation. A lab's code has
  *  the lab's own id. */
@@ -104,7 +107,8 @@ const begins = (of: Begins): Component[] => [...laidOut(shipsOf(SETS[of] ?? [], 
 /** The tree as it was kept; null where none was, or none that can be read. */
 function stored(text: string | null): Component[] | null {
   try {
-    const all = (JSON.parse(text ?? '') as Component[]).filter((one) => /^[a-z0-9-]{1,40}$/.test(one.id) && KINDS.includes(one.kind) && typeof one.name === 'string');
+    // An id is at most 44 long: a step's is its lesson's, at most 38, with `--` and its number.
+    const all = (JSON.parse(text ?? '') as Component[]).filter((one) => /^[a-z0-9-]{1,44}$/.test(one.id) && KINDS.includes(one.kind) && typeof one.name === 'string');
     const folders = new Set(all.filter((one) => one.kind === 'folder').map((one) => one.id));
     // One whose folder is not there is at the top, and not lost.
     if (all.some((one) => one.kind === 'conversation')) return all.map((one) => (one.in !== null && !folders.has(one.in) ? { ...one, in: null } : one));
@@ -312,7 +316,7 @@ export class Tree {
   /** What a lesson is called: its folder, the lab it is where it is the part's own at its top, or itself where it stands in none. */
   titleOf = (lesson: Component): string => (isOwn(lesson) ? lesson.name : (this.get(lesson.in)?.name ?? (lesson.in === null ? this.lab(lesson.lab)?.title : undefined) ?? lesson.name));
   /** Whether a lesson is a notebook: made as one, or with something in it that runs. */
-  isBook = (one: Component): boolean => one.kind === 'lesson' && (one.book === true || isNotebook(this.words(one.id)));
+  isBook = (one: Component): boolean => one.kind === 'lesson' && (one.book === true || (one.lab ? writesCode : isNotebook)(this.words(one.id)));
 
   /** How the pieces of a lesson go on from each other, seen as a notebook. */
   goOn(id: string, on: boolean): void {

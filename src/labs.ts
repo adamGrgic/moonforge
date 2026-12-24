@@ -29,6 +29,9 @@ interface Common {
   /** The lesson, in Markdown. */
   lesson: string;
   start: string;
+  /** The steps after its first, each a lab of its own: its own file, the code it begins with and what is true once it is answered.
+   *  Their words stand in the lesson's, each above its file (notebook.ts), and the lesson is done once every step is right. */
+  steps?: readonly Lab[];
 }
 
 export interface AssemblyLab extends Common {
@@ -68,6 +71,32 @@ export type Lab = AssemblyLab | ShaderLab | RecipeLab | ProgramLab;
 
 const register = (end: Machine, name: string) => end.registers[(REGISTERS as readonly string[]).indexOf(name)]!;
 
+/** Loop's second step: predict, then run. Only the guess in a0 is the learner's; the rest is the loop as it came. */
+const countdown: AssemblyLab = {
+  kind: 'assembly',
+  id: 'loop--2',
+  file: 'countdown.s',
+  title: '1 · Add up with a loop, step 2',
+  lesson: '',
+  uses: { a0: 'what you decided t1 will be', t0: 'the number to add next', t1: 'the sum so far' },
+  watch: 't1',
+  start: `li   a0, 0         # what you decide t1 will be
+li   t0, 9         # the first number
+li   t1, 0         # the sum so far
+loop:
+add  t1, t1, t0    # sum = sum + t0
+addi t0, t0, -2    # two less
+bgtz t0, loop      # still above zero? go round again`,
+  check(end) {
+    if (end.failed) return { right: false, says: end.stopped! };
+    const [guess, sum, left] = [register(end, 'a0'), register(end, 't1'), register(end, 't0')];
+    if (sum !== 25 || left !== -1) return { right: false, says: 'Only line 1 is yours to change here. Put the other lines back as they came, and run it again.' };
+    if (guess === 0) return { right: false, says: 'a0 is still 0. Decide what t1 will be, write it in line 1, and then run it.' };
+    if (guess !== sum) return { right: false, says: `You said ${guess}, and t1 ends at ${sum}. Step through it and watch t0: which numbers were added, and which was the last?` };
+    return { right: true, says: 'You said 25, and it is 25: 9 + 7 + 5 + 3 + 1. The loop stopped once t0 went past 0 to −1, so 1 was the last number added.' };
+  },
+};
+
 const loop: AssemblyLab = {
   kind: 'assembly',
   id: 'loop',
@@ -89,13 +118,103 @@ This program adds 5 + 4 + 3 + 2 + 1.
 - Line 6 is the jump. \`bnez\` means "branch if not equal to zero": go back to \`loop\` as long as \`t0\` is not 0.
 - Press **Step forward** and watch \`t1\` grow. Step back if you miss something.
 
-> **Try it.** Change line 1 so that it adds up the numbers from 1 to 10. What do you think \`t1\` will be at the end?`,
+> **Try it.** Change line 1 so that it adds up the numbers from 1 to 10. What do you think \`t1\` will be at the end?
+
+\`\`\`file
+loop.s
+\`\`\`
+
+This loop goes down by two, and \`bgtz\` ("branch if greater than zero") sends it round while \`t0\` is above 0. Decide what \`t1\` will be at the end before you run it.
+
+> **Then.** Write your answer in line 1, in place of the 0, and only then step through it. Was it what you thought?
+
+\`\`\`file anew
+countdown.s
+\`\`\``,
+  steps: [countdown],
   check(end) {
     const sum = register(end, 't1');
     if (end.failed) return { right: false, says: end.stopped! };
     if (sum === 55) return { right: true, says: 't1 is 55, which is 1 + 2 + … + 10. The loop went round ten times, and you changed one number.' };
     if (sum === 15) return { right: false, says: 't1 is still 15, the sum from 1 to 5. Line 1 says how many numbers there are.' };
     return { right: false, says: `t1 ends at ${sum}. The numbers from 1 to 10 come to something else: look at line 1 again.` };
+  },
+};
+
+/** The words of a list in memory, as many as the run walked over: from where it begins to where t0 ended. */
+const walked = (end: Machine): number[] => Array.from({ length: Math.max(0, Math.min(64, (register(end, 't0') - MEMORY_FROM) / 4)) }, (_, at) => wordAt(end.memory, MEMORY_FROM + at * 4));
+
+/** Whether a run went round its loop once for each of so many numbers, reading each and counting it off: at least five steps each. */
+const looped = (end: Machine, numbers: number): boolean => register(end, 't1') === 0 && end.steps >= numbers * 5;
+
+/** A list's second step: break it, then mend it. It reads one ahead of where t0 points. */
+const mend: AssemblyLab = {
+  kind: 'assembly',
+  id: 'list--2',
+  file: 'mend.s',
+  title: '2 · A list in memory, step 2',
+  lesson: '',
+  uses: { t0: 'where in the list it is', t1: 'how many are left', t2: 'the sum so far', t3: 'the number just read' },
+  watch: 't3',
+  start: `.data
+list: .word 3, 1, 4, 1, 5
+
+.text
+la   t0, list      # t0 is where the list begins
+li   t1, 5         # how many are left
+li   t2, 0         # the sum so far
+next:
+lw   t3, 4(t0)     # read the number t0 points to
+add  t2, t2, t3    # add it
+addi t0, t0, 4     # go to the next: each takes 4 bytes
+addi t1, t1, -1    # one fewer left
+bnez t1, next      # more to read? go round again`,
+  check(end) {
+    if (end.failed) return { right: false, says: end.stopped! };
+    const sum = register(end, 't2');
+    const read = walked(end);
+    if (read.join() !== '3,1,4,1,5') return { right: false, says: 'The program should walk over the list 3, 1, 4, 1, 5 as it is, all five. Put the list and the count back, and look for the line that reads.' };
+    if (sum === 11) return { right: false, says: 't2 is still 11: 1 + 4 + 1 + 5, and a 0 from past the end. The first number is never read. Which line says where to read from?' };
+    if (sum !== 14) return { right: false, says: `t2 ends at ${sum}, and 3 + 1 + 4 + 1 + 5 is 14.` };
+    if (!looped(end, 5)) return { right: false, says: 't2 is 14, but the loop did not add it up one number at a time. Put the loop back, and mend the line that reads.' };
+    return { right: true, says: 't2 is 14. lw t3, 4(t0) reads 4 bytes after where t0 points: one number ahead. 0(t0) reads where it points.' };
+  },
+};
+
+/** A list's third step: the same walk, looking for the largest. */
+const largest: AssemblyLab = {
+  kind: 'assembly',
+  id: 'list--3',
+  file: 'largest.s',
+  title: '2 · A list in memory, step 3',
+  lesson: '',
+  uses: { t0: 'where in the list it is', t1: 'how many are left', t2: 'the largest so far', t3: 'the number just read' },
+  watch: 't2',
+  start: `.data
+list: .word 4, 9, 2, 7
+
+.text
+la   t0, list      # t0 is where the list begins
+li   t1, 4         # how many are left
+li   t2, 0         # the largest so far
+next:
+lw   t3, 0(t0)     # read the number t0 points to
+add  t2, t2, t3    # this adds it: keep the larger instead
+addi t0, t0, 4     # go to the next: each takes 4 bytes
+addi t1, t1, -1    # one fewer left
+bnez t1, next      # more to read? go round again`,
+  check(end) {
+    if (end.failed) return { right: false, says: end.stopped! };
+    const most = register(end, 't2');
+    const read = walked(end);
+    if (read.length < 3) return { right: false, says: 'The program should walk over the whole list. Put back how many there are, in line 6.' };
+    const top = Math.max(...read);
+    if (most === read.reduce((all, one) => all + one, 0)) return { right: false, says: `t2 is ${most}, the sum. Line 10 still adds: keep t3 only where it is larger than t2.` };
+    if (read.at(-1) === top && read.indexOf(top) === read.length - 1 && most === top) return { right: false, says: 'The largest is the last in the list, so keeping the last number found it too. Put the largest earlier, and run it again.' };
+    if (most === read.at(-1)) return { right: false, says: `t2 is ${most}, the last number read. Keep t3 only where it is larger than t2: bge t2, t3, skip jumps past the copy.` };
+    if (most !== top) return { right: false, says: `t2 ends at ${most}, and the largest is ${top}.` };
+    if (!looped(end, read.length)) return { right: false, says: `t2 is ${top}, but the loop did not look at each number. Keep the loop, and change only what it does with t3.` };
+    return { right: true, says: `t2 is ${top}. The same walk along memory: only what is done with each number changed.` };
   },
 };
 
@@ -128,7 +247,31 @@ The list here begins at address 1000. Each number takes 4 bytes, so they are at 
 
 Step through it and watch \`t0\` move along the memory.
 
-> **Try it.** Put a fifth number, 30, at the end of the list, and have it added too. Two lines have to change. Why two?`,
+> **Try it.** Put a fifth number, 30, at the end of the list, and have it added too. Two lines have to change. Why two?
+
+\`\`\`file
+list.s
+\`\`\`
+
+This program should add up 3, 1, 4, 1 and 5, which is 14. It says 11. One line is wrong.
+
+> **Then.** Step through it and watch what \`t3\` reads each time. Mend the line that is wrong.
+
+\`\`\`file anew
+mend.s
+\`\`\`
+
+The same walk along memory can look for something instead of adding it up. Here \`t2\` should end as the **largest** number in the list.
+
+- \`bge t2, t3, skip\` jumps to a line \`skip:\` when \`t2\` is already as large as \`t3\`.
+- \`mv t2, t3\` copies \`t3\` into \`t2\`.
+
+> **Further.** Change line 10 so that \`t2\` ends as 9, the largest, and not the sum.
+
+\`\`\`file anew
+largest.s
+\`\`\``,
+  steps: [mend, largest],
   check(end) {
     const sum = register(end, 't2');
     if (end.failed) return { right: false, says: end.stopped! };
@@ -136,6 +279,71 @@ Step through it and watch \`t0\` move along the memory.
     if (sum === 72 && kept) return { right: true, says: 't2 is 72. The memory does not know how long your list is: only your program does, and that is why two lines changed.' };
     if (kept) return { right: false, says: `The 30 is in memory, but t2 ends at ${sum}. How many numbers does the program think there are?` };
     return { right: false, says: 'There is no 30 after the 7 yet. Put it at the end of line 2, after a comma.' };
+  },
+};
+
+/** Where a dot of a check's picture is, as `p` is in the shader: (0, 0) is the middle, and y goes up. */
+const placeOf = (size: number, at: number): [number, number] => [((at % size) + 0.5) / size * 2 - 1, 1 - (Math.floor(at / size) + 0.5) / size * 2];
+
+/** The lit shapes of a picture, each its dots that touch: how many dots it has and where its middle is, the largest first. */
+function shapesOf({ size, bright }: Dots, lit: (one: number) => boolean): { dots: number; x: number; y: number }[] {
+  const seen = new Uint8Array(size * size);
+  const shapes: { dots: number; x: number; y: number }[] = [];
+  for (let from = 0; from < size * size; from += 1) {
+    if (seen[from] || !lit(bright[from]!)) continue;
+    const next = [from];
+    seen[from] = 1;
+    const shape = { dots: 0, x: 0, y: 0 };
+    for (let at = next.pop(); at !== undefined; at = next.pop()) {
+      const [x, y] = placeOf(size, at);
+      [shape.dots, shape.x, shape.y] = [shape.dots + 1, shape.x + x, shape.y + y];
+      const [column, row] = [at % size, Math.floor(at / size)];
+      for (const [c, r] of [[column + 1, row], [column - 1, row], [column, row + 1], [column, row - 1]] as const) {
+        const one = r * size + c;
+        if (c < 0 || r < 0 || c >= size || r >= size || seen[one] || !lit(bright[one]!)) continue;
+        seen[one] = 1;
+        next.push(one);
+      }
+    }
+    shapes.push({ dots: shape.dots, x: shape.x / shape.dots, y: shape.y / shape.dots });
+  }
+  return shapes.sort((a, b) => b.dots - a.dots);
+}
+
+/** The picture's second step: extend it, with a second sun, smaller, on the left. */
+const two: ShaderLab & { check: NonNullable<ShaderLab['check']> } = {
+  kind: 'shader',
+  id: 'dots--2',
+  file: 'two.glsl',
+  title: '3 · A picture from a few lines, step 2',
+  lesson: '',
+  start: `// Runs once for every dot of the picture, all at once.
+// p is where the dot is: (0, 0) is the middle.
+vec3 colour(vec2 p) {
+  vec3 sun = vec3(1.0, 0.75, 0.3);      // red, green, blue
+  vec3 sky = vec3(0.04, 0.07, 0.16);
+
+  float far = length(p - vec2(0.5, 0.0)); // how far from the sun
+  float edge = size + 0.03 * sin(time * 2.0);
+
+  if (far < edge) return sun;
+  return sky + sun * glow * 0.1 / far;  // brighter near the sun
+}`,
+  check(picture) {
+    const top = Math.max(...picture.bright);
+    const low = Math.min(...picture.bright);
+    const shapes = top - low < 0.2 ? [] : shapesOf(picture, (one) => one >= (top + low) / 2).filter((one) => one.dots > 3);
+    const near = (one: { x: number; y: number }, x: number, y: number) => Math.hypot(one.x - x, one.y - y) < 0.12;
+    const first = shapes.find((one) => near(one, 0.5, 0));
+    const second = shapes.find((one) => near(one, -0.5, 0.3));
+    if (!shapes.length) return { right: false, says: 'There is no sun to be seen in the picture.' };
+    if (!first) return { right: false, says: 'The first sun should stay on the right, at (0.5, 0). Keep line 7 as it is, and ask a second distance beside it.' };
+    if (shapes.length < 2) return { right: false, says: 'There is one sun. A dot is sun where it is near the first || near the second: length(p - vec2(-0.5, 0.3)).' };
+    if (!second) return { right: false, says: `There is a second sun, at about (${shapes.find((one) => one !== first)!.x.toFixed(1)}, ${shapes.find((one) => one !== first)!.y.toFixed(1)}). It should be at (−0.5, 0.3).` };
+    const ratio = second.dots / first.dots;
+    if (ratio > 0.6) return { right: false, says: 'The second sun is as large as the first. Half as large is half the edge: edge / 2.0.' };
+    if (ratio < 0.1) return { right: false, says: 'The second sun is very small. Half as large is half the edge: edge / 2.0.' };
+    return { right: true, says: 'Two suns from one question asked twice. Each dot still works alone: it only asks one more distance.' };
   },
 };
 
@@ -165,7 +373,20 @@ Your graphics card asks it for every dot of the picture, hundreds of thousands a
 
 Change a number and the picture follows. Make a mistake, and the last good picture stays while you mend it.
 
-> **Try it.** Move the sun to the right, by half. There is nothing to move: only line 7 asks how far a dot is from the middle. What if the middle was somewhere else?`,
+> **Try it.** Move the sun to the right, by half. There is nothing to move: only line 7 asks how far a dot is from the middle. What if the middle was somewhere else?
+
+\`\`\`file
+dots.glsl
+\`\`\`
+
+Here the sun is on the right, as you put it. A dot can ask two questions as easily as one: how far it is from each of two places.
+
+> **Then.** Put a second sun on the left, at (−0.5, 0.3), half as large as the first. \`||\` joins two questions, and either may be true.
+
+\`\`\`file anew
+two.glsl
+\`\`\``,
+  steps: [two],
   check({ size, bright }) {
     let [sum, x, y] = [0, 0, 0];
     const top = Math.max(...bright);
@@ -185,8 +406,6 @@ Change a number and the picture follows. Make a mistake, and the last good pictu
   },
 };
 
-/** Where a dot of a check's picture is, as `p` is in the shader: (0, 0) is the middle, and y goes up. */
-const placeOf = (size: number, at: number): [number, number] => [((at % size) + 0.5) / size * 2 - 1, 1 - (Math.floor(at / size) + 0.5) / size * 2];
 
 /** Whether a row or a column of these dots has two lit pieces with dark between: a shape with a bite out of its side. */
 function bitten(lit: ReadonlySet<number>, size: number): boolean {
@@ -221,11 +440,8 @@ function holed(lit: ReadonlySet<number>, size: number): boolean {
   return out.size + lit.size < size * size;
 }
 
-const moon: ShaderLab & { check: NonNullable<ShaderLab['check']> } = {
-  kind: 'shader',
-  id: 'moon',
-  title: '4 · The moon on the water',
-  start: `// The sky: asked of every dot above the sea, and below it.
+/** The night of the moon's lesson as it begins. */
+const MOON = `// The sky: asked of every dot above the sea, and below it.
 vec3 sky(vec2 p) {
   vec2 moon = vec2(0.0, 0.45 - 0.15 * cos(time * 0.3)); // it rises
   vec3 light = vec3(1.0, 0.93, 0.78);                   // red, green, blue
@@ -252,7 +468,34 @@ vec3 colour(vec2 p) {
   vec2 seen = vec2(p.x + wave, horizon + deep + lean);  // as far above the line
   vec3 sea = vec3(0.0, 0.02, 0.05);                     // the water's own colour
   return sea + sky(seen) * (0.5 + 0.2 * swell);         // it gives back less light
-}`,
+}`;
+
+/** The moon's second step: break it, then mend it. The water asks the place it is at, not the one as far above the line. */
+const mirror: ShaderLab & { check: NonNullable<ShaderLab['check']> } = {
+  kind: 'shader',
+  id: 'moon--2',
+  file: 'mirror.glsl',
+  title: '4 · The moon on the water, step 2',
+  lesson: '',
+  start: MOON.replace('horizon + deep + lean', 'horizon - deep + lean'),
+  check({ size, bright }) {
+    let [sky, water] = [0, 0];
+    bright.forEach((one, at) => {
+      const [, y] = placeOf(size, at);
+      if (y > -0.1 && one > 0.5) sky += 1;
+      if (y < -0.2 && one > 0.2) water += 1;
+    });
+    if (sky < 4) return { right: false, says: 'There is no moon to be seen in the sky. Mend the water, and leave the sky as it came.' };
+    if (water < 8) return { right: false, says: 'The sea is still dark under the moon. A dot of water should ask the sky at the place as far above the line as it is below it.' };
+    return { right: true, says: 'The road of light is back. Below the line is horizon − deep; as far above it is horizon + deep, and that is the place to ask.' };
+  },
+};
+
+const moon: ShaderLab & { check: NonNullable<ShaderLab['check']> } = {
+  kind: 'shader',
+  id: 'moon',
+  title: '4 · The moon on the water',
+  start: MOON,
   lesson: `The same question as before, **what colour are you?**, now makes a whole night. Two new ideas do it.
 
 **A mirror.** A dot under the horizon does not work out a colour of its own. It asks the sky, at the place as far above the line as it is below.
@@ -267,7 +510,20 @@ vec3 colour(vec2 p) {
 - The water asks a little to the side of the mirrored place, by \`wave\`, and so the moon wobbles.
 - A wave leans, and shows a piece of sky a little higher or lower. That breaks the moon into a road of light.
 
-> **Try it.** Make the moon a crescent: a circle with a second circle taken out of it, a little to one side. Only line 10 has to change. \`&&\` joins two questions, and both have to be true. What happens to the moon in the water?`,
+> **Try it.** Make the moon a crescent: a circle with a second circle taken out of it, a little to one side. Only line 10 has to change. \`&&\` joins two questions, and both have to be true. What happens to the moon in the water?
+
+\`\`\`file
+moon.glsl
+\`\`\`
+
+Here the sea has stopped giving the moon back. One line of the mirror asks the wrong place.
+
+> **Then.** Find that line and mend it, so that the road of light is under the moon again.
+
+\`\`\`file anew
+mirror.glsl
+\`\`\``,
+  steps: [mirror],
   check({ size, bright }) {
     const sky = new Set<number>();
     let water = 0;

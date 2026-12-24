@@ -155,6 +155,13 @@ an `expect` block, an optional `done` block, and an `answer` block. The lesson's
 answer with its tests (it must be right). That is 1,130 runs today: once for each of the 378 lessons whose language can be run, and
 twice more for the 376 of them that have checks or lines they must print.
 
+**A lesson of several steps.** After the first program's blocks, more words and another `start` begin a step: its own file, tests,
+`expect`, `done` and `answer`, in the lesson's language. Its words end with "> **Then.**" or "> **Further.**" and one more thing to
+do, and each text cell is held to 150 words by itself. `start more.py on` begins the step as the answer of the step above, with what
+is written after it. Each step is packed as a lab of its own (`<id>--2`, `<id>--3`), its file under its words in the lesson's text
+(a `file` block), and judged by a Check my answer of its own under it. A right step offers "Next step ↓", the last one "Next lesson
+→", and the lesson is done once every step has been right. Assembly's four labs have steps the same way, written in `src/labs.ts`.
+
 The checks are written in the lesson's language, against a small `check` that `src/program.ts` puts before them (`CHECKS`: one for
 Python and one for JavaScript). Each prints `@ok` or `@no` and the check's sentence. The answer is never given to the app: `packed()`
 leaves it out of what is packed.

@@ -27,7 +27,7 @@ test('there is a project and a part from the first: Assembly, whose first lesson
   assert.deepEqual(gpus.parts.map((one) => one.name), ['1 · First steps', '2 · What a GPU is', '3 · Thinking in parallel'], 'the lessons that draw a picture are GPUs’ first steps');
   assert.deepEqual(treeIn(store(new Map()), gpus.parts[0]!).children(null).map((one) => [one.name, one.lab]), [['1 · A picture from a few lines', 'dots'], ['2 · The moon on the water', 'moon'], ['Conversation', undefined]]);
   const tree = treeIn(store(new Map()), places.part);
-  assert.deepEqual(tree.children(null).map((one) => [one.kind, one.name]), [['lesson', 'Lesson'], ['assembly', 'loop.s'], ['conversation', 'Conversation']], 'the part is the lesson, with no folder');
+  assert.deepEqual(tree.children(null).map((one) => [one.kind, one.name]), [['lesson', 'Lesson'], ['assembly', 'loop.s'], ['assembly', 'countdown.s'], ['conversation', 'Conversation']], 'the part is the lesson, with no folder, and its steps');
   assert.equal(tree.labOf(tree.get('loop'))?.id, 'loop');
   const before = new Places(store());
   assert.deepEqual(before.project.parts.map((one) => one.id), ['first'], 'an install that has First steps keeps it, and is not given its lessons again');

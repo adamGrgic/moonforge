@@ -12,6 +12,13 @@ export interface Group {
   id: string;
   name: string;
 }
+/** A step of a lesson after its first, as it ships: a file of its own beside the lesson's, by an id the lesson's with `--` and its number. */
+export interface Step {
+  id: string;
+  kind: Code;
+  file: string;
+  code: string;
+}
 /** A lesson as it ships. */
 export interface Ships {
   id: string;
@@ -20,6 +27,8 @@ export interface Ships {
   file: string;
   words: string;
   code: string;
+  /** Its steps after the first, each a file beside its own. */
+  steps?: readonly Step[];
   group?: Group;
   /** Where the part is this one lesson: its words and its file stand at the top of the part, in no folder of their own. */
   bare?: true;
@@ -101,10 +110,10 @@ export const TALK: Component = { id: 'talk', kind: 'conversation', name: 'Conver
 /** The folder of a group, which holds the lessons that ship in it; null for the top of the part. */
 export const homeOf = (group: Group | undefined): string | null => (group ? `g-${group.id}` : null);
 const groupFolder = (group: Group): Component => ({ id: homeOf(group)!, kind: 'folder', name: group.name, in: null });
-/** The components a lesson begins as: its folder, in its group's where it has one, its words, its file. Where the part is the one
- *  lesson, its words and its file stand at the top with no folder. */
-export const piecesOf = (one: Pick<Ships, 'id' | 'kind' | 'title' | 'file' | 'group' | 'bare'>): Component[] =>
-  one.bare
+/** The components a lesson begins as: its folder, in its group's where it has one, its words, its file, and a file for each step
+ *  after its first. Where the part is the one lesson, its words and its files stand at the top with no folder. */
+export function piecesOf(one: Pick<Ships, 'id' | 'kind' | 'title' | 'file' | 'group' | 'bare' | 'steps'>): Component[] {
+  const own: Component[] = one.bare
     ? [
         { id: `l-${one.id}`, kind: 'lesson', name: 'Lesson', in: null, lab: one.id },
         { id: one.id, kind: one.kind, name: one.file, in: null, lab: one.id },
@@ -114,9 +123,15 @@ export const piecesOf = (one: Pick<Ships, 'id' | 'kind' | 'title' | 'file' | 'gr
         { id: `l-${one.id}`, kind: 'lesson', name: 'Lesson', in: `f-${one.id}`, lab: one.id },
         { id: one.id, kind: one.kind, name: one.file, in: `f-${one.id}`, lab: one.id },
       ];
+  return [...own, ...(one.steps ?? []).map((step) => stepPiece(step, one.bare ? null : `f-${one.id}`))];
+}
+/** A step's file, in the lesson's folder: its lab is its own, by its id. */
+const stepPiece = (step: Step, folder: string | null): Component => ({ id: step.id, kind: step.kind, name: step.file, in: folder, lab: step.id });
+/** Whether a component is a step of a lesson after its first. */
+const isStepOf = (one: Component, lesson: string): boolean => one.id.startsWith(`${lesson}--`) && one.lab === one.id;
 
 /** Lessons as they begin, in their order: each group's folder before the first lesson in it. */
-export function laidOut(all: readonly Pick<Ships, 'id' | 'kind' | 'title' | 'file' | 'group' | 'bare'>[]): Component[] {
+export function laidOut(all: readonly Pick<Ships, 'id' | 'kind' | 'title' | 'file' | 'group' | 'bare' | 'steps'>[]): Component[] {
   const made = new Set<string>();
   return all.flatMap((one) => {
     const group = one.group && !made.has(one.group.id) ? [groupFolder(one.group)] : [];
@@ -236,13 +251,15 @@ class Look {
   /** What is in a lesson that is theirs: anything in its folder but its words and its file, or what was kept of its file. */
   private ownInside(id: string): boolean {
     const { folder, lesson, code } = this.pieces.get(id) ?? {};
-    const ours = new Set([folder?.id, lesson?.id, code?.id]);
-    return this.tree.some((one) => (folder && one.in === folder.id && !ours.has(one.id)) || (code && one.from === code.id));
+    // A step's file is the lesson's, as its first is: what they wrote in one is theirs by what they wrote (untaken).
+    const steps = new Set(this.tree.filter((one) => isStepOf(one, id)).map((one) => one.id));
+    const ours = new Set([folder?.id, lesson?.id, code?.id, ...steps]);
+    return this.tree.some((one) => (folder && one.in === folder.id && !ours.has(one.id)) || (one.from !== undefined && (one.from === code?.id || steps.has(one.from))));
   }
   /** Its folder, its words and its file, and all that is in its folder. */
   private drop(id: string): void {
     const { folder, lesson, code } = this.pieces.get(id) ?? {};
-    const gone = new Set([folder?.id, lesson?.id, code?.id].filter((one): one is string => !!one));
+    const gone = new Set([folder?.id, lesson?.id, code?.id, ...this.tree.filter((one) => isStepOf(one, id)).map((one) => one.id)].filter((one): one is string => !!one));
     for (let more = true; more; ) {
       more = false;
       for (const one of this.tree) if (one.in !== null && gone.has(one.in) && !gone.has(one.id)) more = !!gone.add(one.id);
@@ -265,6 +282,34 @@ class Look {
     else {
       const one = field === 'words' ? has.lesson : has.code;
       if (one && this.layer.mine(one.id) !== null) writes.push([one.id, now[field]]);
+    }
+  }
+  /**
+   * A lesson's steps after its first as they ship now. A step that came is put in after the lesson's last file; one that ships no
+   * longer goes where they never wrote in it; the name of one they never renamed is taken, and its code where theirs is as it was
+   * taken. What they wrote in one stays theirs, and is not offered as an update: a step is merged as a whole lesson's file is not.
+   */
+  private restep(id: string, was: readonly Step[], now: readonly Step[], writes: [string, string][]): void {
+    const has = this.pieces.get(id) ?? {};
+    const bare = !!(this.taken.lessons[id] ?? this.now.get(id))?.bare;
+    const home = has.folder?.id ?? (bare ? null : undefined);
+    if (home === undefined) return;
+    const wrote = (step: Step) => this.layer.mine(step.id);
+    for (const step of was)
+      if (!now.some((each) => each.id === step.id) && this.get(step.id) && (wrote(step) ?? step.code) === step.code) this.tree = this.tree.filter((one) => one.id !== step.id);
+    for (const step of now) {
+      const had = this.get(step.id);
+      const before = was.find((each) => each.id === step.id);
+      if (had) {
+        if (before && had.name === before.file && before.file !== step.file) this.tree = this.tree.map((one) => (one.id === step.id ? { ...one, name: step.file, kind: step.kind } : one));
+        if (before && wrote(step) !== null && wrote(step) === before.code && before.code !== step.code) writes.push([step.id, step.code]);
+        continue;
+      }
+      if (before) continue;
+      // After the last file of the lesson that stands where its steps do.
+      const last = this.tree.findLastIndex((one) => one.in === home && (one.id === id || isStepOf(one, id)));
+      const at = last >= 0 ? last + 1 : this.tree.length;
+      this.tree = [...this.tree.slice(0, at), stepPiece(step, home), ...this.tree.slice(at)];
     }
   }
   /** Puts a lesson's folder where it ships, at the top or in its group's folder: after the nearest one before it that stands there, else
@@ -353,6 +398,9 @@ class Look {
       }
       // The group it ships in is taken with its place, unless both moved it and it waits to be settled.
       if (!held.includes(id)) grouped(next, this.now.get(id)!.group);
+      this.restep(id, was.steps ?? [], this.now.get(id)!.steps ?? [], writes);
+      if (this.now.get(id)!.steps?.length) next.steps = this.now.get(id)!.steps;
+      else delete next.steps;
       lessons[id] = next;
     }
     for (const [id, was] of Object.entries(this.taken.lessons)) {
@@ -370,7 +418,7 @@ class Look {
         fresh.delete(id);
         continue;
       }
-      for (const [one, text] of [[has.lesson, was.words], [has.code, was.code]] as const) if (one && this.layer.mine(one.id) === null) writes.push([one.id, text]);
+      for (const [one, text] of [[has.lesson, was.words], [has.code, was.code], ...(was.steps ?? []).map((step) => [this.get(step.id) ?? undefined, step.code] as const)] as const) if (one && this.layer.mine(one.id) === null) writes.push([one.id, text]);
       lessons[id] = { ...was, gone: true };
     }
     for (const id of this.order) if (placed.has(id)) this.place(id);
@@ -387,6 +435,8 @@ class Look {
       { own: (has.code?.name ?? was.file) !== was.file },
       { own: !!has.lesson && (this.layer.mine(has.lesson.id) ?? was.words) !== was.words },
       { own: !!has.code && (this.layer.mine(has.code.id) ?? was.code) !== was.code },
+      // A step's file they wrote in, also one kept as it shipped no longer.
+      { own: this.tree.some((one) => isStepOf(one, id) && this.layer.mine(one.id) !== null && this.layer.mine(one.id) !== was.steps?.find((step) => step.id === one.id)?.code) },
       { own: this.movedOwn(id) || (!!has.code && has.code.in !== (folder?.id ?? (was.bare ? null : undefined))) },
     ];
   }
@@ -431,7 +481,7 @@ export const upToDate = (taken: Taken, ships: readonly Ships[]): boolean =>
   taken.order.length === ships.length &&
   ships.every((one, at) => {
     const was = taken.lessons[one.id];
-    return taken.order[at] === one.id && !!was && !was.gone && was.kind === one.kind && was.title === one.title && was.file === one.file && was.words === one.words && was.code === one.code && was.group?.id === one.group?.id && was.group?.name === one.group?.name && was.bare === one.bare;
+    return taken.order[at] === one.id && !!was && !was.gone && was.kind === one.kind && was.title === one.title && was.file === one.file && was.words === one.words && was.code === one.code && was.group?.id === one.group?.id && was.group?.name === one.group?.name && was.bare === one.bare && JSON.stringify(was.steps ?? []) === JSON.stringify(one.steps ?? []);
   });
 
 /** What was taken, as it was kept; null where nothing was, or nothing that can be read. */
@@ -441,7 +491,9 @@ export function readTaken(text: string | null): Taken | null {
     if (!Array.isArray(said.order) || typeof said.lessons !== 'object' || said.lessons === null) return null;
     const good = (one: Took) => typeof one?.title === 'string' && typeof one.file === 'string' && typeof one.words === 'string' && typeof one.code === 'string' && CODE.has(one.kind);
     const grouped = (one: Took): Took => (one.group === undefined || (typeof one.group?.id === 'string' && typeof one.group.name === 'string') ? one : (({ group: _, ...rest }) => rest)(one));
-    const lessons = Object.fromEntries(Object.entries(said.lessons).filter(([, one]) => good(one)).map(([id, one]) => [id, grouped(one)]));
+    const step = (one: Step) => typeof one?.id === 'string' && typeof one.file === 'string' && typeof one.code === 'string' && CODE.has(one.kind);
+    const stepped = (one: Took): Took => (one.steps === undefined || (Array.isArray(one.steps) && one.steps.every(step)) ? one : (({ steps: _, ...rest }) => rest)(one));
+    const lessons = Object.fromEntries(Object.entries(said.lessons).filter(([, one]) => good(one)).map(([id, one]) => [id, stepped(grouped(one))]));
     return { order: said.order.filter((one) => typeof one === 'string' && lessons[one]), lessons, fresh: Array.isArray(said.fresh) ? said.fresh.filter((one) => typeof one === 'string') : [] };
   } catch {
     return null;

@@ -33,6 +33,16 @@ const OWN: Readonly<Record<string, 'shader' | 'recipe'>> = { glsl: 'shader', rf:
 const words = (one: unknown): one is string => typeof one === 'string' && one !== '';
 const id = (one: unknown): one is string => words(one) && /^[a-z0-9]{1,24}$/.test(one);
 
+/** A lesson or a step as it was packed, before it is read. */
+type Raw = Partial<ProgramLab> & { id: string; title: string; lesson: string; start: string; file: string; group?: Group; steps?: unknown };
+/** Whether a lesson or a step has a program in a language that is known here. */
+const runs = (one: Partial<Raw>): boolean => words(one?.start) && words(one.file) && (endingOf(one.file) in LANGUAGES || endingOf(one.file) in OWN);
+/** A lesson or a step as a lab: a shader or a recipe by the ending of its file, else a program with its checks. */
+function labOf(one: Raw): ProgramLab | ShaderLab | RecipeLab {
+  const { group: _, steps: __, ...rest } = one;
+  return endingOf(one.file) in OWN ? { kind: OWN[endingOf(one.file)]!, id: one.id, title: one.title, lesson: one.lesson, start: one.start, file: one.file } : { ...(rest as ProgramLab), kind: 'program' as const };
+}
+
 export function packsOf(said: unknown): Pack[] {
   if (!Array.isArray(said)) return [];
   return (said as Pack[]).flatMap((pack) =>
@@ -44,11 +54,15 @@ export function packsOf(said: unknown): Pack[] {
           parts: pack.parts.filter((part) => id(part?.id) && words(part.name) && Array.isArray(part.lessons)).map((part) => ({
             id: part.id,
             name: part.name,
-            lessons: part.lessons
-              .filter((one) => /^[a-z0-9-]{1,38}$/.test(one?.id) && words(one.title) && words(one.lesson) && words(one.start) && words(one.file) && (endingOf(one.file!) in LANGUAGES || endingOf(one.file!) in OWN))
+            lessons: (part.lessons as unknown as Raw[])
+              .filter((one) => /^[a-z0-9-]{1,38}$/.test(one?.id) && words(one.title) && words(one.lesson) && runs(one))
               .map((one): Taught => {
-                const { group, ...rest } = one;
-                const lab: Taught = endingOf(one.file!) in OWN ? { kind: OWN[endingOf(one.file!)]!, id: one.id, title: one.title, lesson: one.lesson, start: one.start, file: one.file! } : { ...(rest as ProgramLab), kind: 'program' as const };
+                const { group } = one;
+                // A step after the first is a lab of its own, with the lesson's words: one that cannot be read is left out, not the lesson.
+                const steps = (Array.isArray(one.steps) ? (one.steps as Raw[]) : [])
+                  .filter((step) => typeof step?.id === 'string' && step.id.startsWith(`${one.id}--`) && /^[a-z0-9-]{1,44}$/.test(step.id) && runs(step))
+                  .map((step, at) => labOf({ ...step, title: `${one.title}, step ${at + 2}`, lesson: one.lesson }));
+                const lab = { ...labOf(one), ...(steps.length ? { steps } : {}) };
                 return id(group?.id) && words(group.name) ? { ...lab, group: { id: group.id, name: group.name } } : lab;
               }),
             ...(Array.isArray(part.was) && part.was.length && part.was.every(id) ? { was: [...part.was] } : {}),
