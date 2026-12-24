@@ -45,6 +45,73 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 }
 ```
 
+## Fewer threads than numbers
+A list may hold a million numbers, and a card runs only some thousands of threads at a time. So one thread often takes several: its own place, then the place as far on as there are threads, and so on until the list ends.
+
+Here 4 threads have 8 numbers. `ran` counts the threads, so you can see that nobody started more, and `done` counts the numbers worked on.
+
+> **Then.** Let each of the 4 threads work on two numbers, so that each of the 8 is done once.
+
+```wgsl start two.wgsl
+//! a = 1 2 3 4 5 6 7 8
+//! out = 8 * 0
+//! ran = 0
+//! done = 0
+//! run main 1
+//! show out
+//! show ran
+//! show done
+
+@group(0) @binding(0) var<storage, read> a: array<f32>;
+@group(0) @binding(1) var<storage, read_write> out: array<f32>;
+@group(0) @binding(2) var<storage, read_write> ran: atomic<u32>;
+@group(0) @binding(3) var<storage, read_write> done: atomic<u32>;
+
+fn work(i: u32) {
+  atomicAdd(&done, 1);                // one more number worked on
+  out[i] = a[i] * a[i] + 1.0;
+}
+
+@compute @workgroup_size(4)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+  atomicAdd(&ran, 1);                 // one more thread
+  let threads = 4u;                   // how many there are in all
+  work(id.x);
+}
+```
+```expect
+out: 2 5 10 17 26 37 50 65
+ran: 4
+done: 8
+```
+```done
+Each number once, and four threads for eight. A loop that steps on by the number of threads works for any list, however long: it is called a grid-stride loop.
+```
+```wgsl answer
+//! a = 1 2 3 4 5 6 7 8
+//! out = 8 * 0
+//! ran = 0
+//! done = 0
+//! run main 1
+//! show out
+//! show ran
+//! show done
+@group(0) @binding(0) var<storage, read> a: array<f32>;
+@group(0) @binding(1) var<storage, read_write> out: array<f32>;
+@group(0) @binding(2) var<storage, read_write> ran: atomic<u32>;
+@group(0) @binding(3) var<storage, read_write> done: atomic<u32>;
+fn work(i: u32) {
+  atomicAdd(&done, 1);
+  out[i] = a[i] * a[i] + 1.0;
+}
+@compute @workgroup_size(4)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+  atomicAdd(&ran, 1);
+  let threads = 4u;
+  for (var i = id.x; i < arrayLength(&a); i += threads) { work(i); }
+}
+```
+
 # Groups
 Threads come in **groups**. Those of one group run together on one part of the card, and can work together. Between groups there is no order, and nothing is promised.
 
@@ -86,6 +153,105 @@ Now turn it round: id.x is the group times 4, plus the place. Everything on a ca
 @compute @workgroup_size(4)
 fn main(@builtin(global_invocation_id) id: vec3u, @builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) place: u32) {
   out[id.x] = group.x * 10 + place;
+}
+```
+
+## Trace it by hand
+Here each thread writes its own `id.x`, but not at its own place. Thread 5 is in group 1, at place 1, so it writes 5 into `out[1 * 3 + 1]`, which is `out[4]`.
+
+This program does not show `out`. It only says how many of your twelve numbers are wrong.
+
+> **Then.** On paper, work out all twelve numbers of `out`, and write them into the line `//! guess`. Change nothing else.
+
+```wgsl start trace.wgsl
+//! out = 12 * 0
+//! guess = 12 * 0
+//! wrong = 0
+//! run main 3
+//! run compare 1
+//! show wrong
+
+@group(0) @binding(0) var<storage, read_write> out: array<u32>;
+@group(0) @binding(1) var<storage, read> guess: array<u32>;
+@group(0) @binding(2) var<storage, read_write> wrong: u32;
+
+@compute @workgroup_size(4)
+fn main(@builtin(global_invocation_id) id: vec3u,
+        @builtin(workgroup_id) group: vec3u,
+        @builtin(local_invocation_index) place: u32) {
+  out[place * 3 + group.x] = id.x;
+}
+
+@compute @workgroup_size(1)
+fn compare() {
+  for (var i = 0u; i < 12; i++) { if (out[i] != guess[i]) { wrong += 1; } }
+}
+```
+```expect
+wrong: 0
+```
+```done
+Read down the columns: each group's four threads landed three places apart. Turning rows into columns like this is a transpose, and it is all in one sum.
+```
+```wgsl answer
+//! out = 12 * 0
+//! guess = 0 4 8 1 5 9 2 6 10 3 7 11
+//! wrong = 0
+//! run main 3
+//! run compare 1
+//! show wrong
+@group(0) @binding(0) var<storage, read_write> out: array<u32>;
+@group(0) @binding(1) var<storage, read> guess: array<u32>;
+@group(0) @binding(2) var<storage, read_write> wrong: u32;
+@compute @workgroup_size(4)
+fn main(@builtin(global_invocation_id) id: vec3u, @builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) place: u32) {
+  out[place * 3 + group.x] = id.x;
+}
+@compute @workgroup_size(1)
+fn compare() {
+  for (var i = 0u; i < 12; i++) { if (out[i] != guess[i]) { wrong += 1; } }
+}
+```
+
+## Rows and columns
+A table has two sides, and so can the threads. `@workgroup_size(4, 2)` is 4 across and 2 down, and `run main 2 3` starts 2 groups across and 3 down. Then `id.x` is the column, and `id.y` the row.
+
+In memory the table is still one long list, row after row. How far along that list does row 2 begin?
+
+> **Then.** Write each cell's row times 10, plus its column, at the cell's own place in `out`.
+
+```wgsl start rows.wgsl
+//! out = 48 * 0
+//! run main 2 3
+//! grid out 8
+//! show out
+
+@group(0) @binding(0) var<storage, read_write> out: array<u32>;
+
+@compute @workgroup_size(4, 2)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+  let column = id.x;          // 0 to 7: 2 groups across, 4 wide each
+  let row = id.y;             // 0 to 5: 3 groups down, 2 high each
+  out[column] = row * 10 + column;
+}
+```
+```expect
+out: 0 1 2 3 4 5 6 7 10 11 12 13 14 15 16 17 20 21 22 23 24 25 26 27 30 31 32 33 34 35 36 37 40 41 42 43 44 45 46 47 50 51 52 53 54 55 56 57
+```
+```done
+A row is as long as the whole table is wide, never as one group. Every picture on a card is found this way: y times the width, plus x.
+```
+```wgsl answer
+//! out = 48 * 0
+//! run main 2 3
+//! grid out 8
+//! show out
+@group(0) @binding(0) var<storage, read_write> out: array<u32>;
+@compute @workgroup_size(4, 2)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+  let column = id.x;
+  let row = id.y;
+  out[row * 8 + column] = row * 10 + column;
 }
 ```
 
@@ -133,6 +299,118 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 }
 ```
 
+## The largest and the smallest
+An atomic box can do more than add. `atomicMax` keeps the larger of what it holds and what it is given, in one go, and `atomicMin` keeps the smaller.
+
+Here 16 threads each bring one number, and `box[0]` ends as the largest. Before you run your change, ask what `box[1]` holds as it begins.
+
+> **Then.** Find the smallest of the 16 as well, in `box[1]`.
+
+```wgsl start extremes.wgsl
+//! a = 41 7 93 18 64 3 77 52 29 88 15 60 36 97 24 70
+//! box = 2 * 0
+//! run main 1
+//! show box
+
+@group(0) @binding(0) var<storage, read> a: array<u32>;
+@group(0) @binding(1) var<storage, read_write> box: array<atomic<u32>, 2>;
+
+@compute @workgroup_size(16)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+  atomicMax(&box[0], a[id.x]);        // the largest
+  // the smallest, into box[1]
+}
+```
+```expect
+box: 97 3
+```
+```done
+A box for the smallest has to begin above every number it may meet, or it never moves from 0. A box for a sum begins at 0, one for a product at 1: each at what changes nothing.
+```
+```wgsl answer
+//! a = 41 7 93 18 64 3 77 52 29 88 15 60 36 97 24 70
+//! box = 0 4294967295
+//! run main 1
+//! show box
+@group(0) @binding(0) var<storage, read> a: array<u32>;
+@group(0) @binding(1) var<storage, read_write> box: array<atomic<u32>, 2>;
+@compute @workgroup_size(16)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+  atomicMax(&box[0], a[id.x]);
+  atomicMin(&box[1], a[id.x]);
+}
+```
+
+## A ticket each
+`atomicAdd` gives back what the box held before it added. So it is a ticket machine: each thread that calls it gets a number of its own, 0, 1, 2 and on, and no two get the same.
+
+Here the threads keep only the numbers above 20, and every one of them writes into `kept[0]`. Then `add` sums `kept` from the front, as far as `n` says.
+
+Once it is right, run it twice, and look at the order in `kept`.
+
+> **Then.** Give each kept number a place of its own at the front of `kept`.
+
+```wgsl start tickets.wgsl
+//! a = 32 9 13 16 27 20 4 5 6 3 26 29 31 7 23 1 28 14 24 17 8 30 15 2 18 22 19 11 10 25 12 21
+//! kept = 32 * 0
+//! n = 0
+//! total = 0
+//! run main 1
+//! run add 1
+//! show kept
+//! show n
+//! show total
+
+@group(0) @binding(0) var<storage, read> a: array<u32>;
+@group(0) @binding(1) var<storage, read_write> kept: array<u32>;
+@group(0) @binding(2) var<storage, read_write> n: atomic<u32>;
+@group(0) @binding(3) var<storage, read_write> total: u32;
+
+@compute @workgroup_size(32)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+  if (a[id.x] <= 20) { return; }
+  atomicAdd(&n, 1);
+  kept[0] = a[id.x];
+}
+
+@compute @workgroup_size(1)
+fn add() {
+  for (var i = 0u; i < atomicLoad(&n); i++) { total += kept[i]; }     // from the front
+}
+```
+```expect
+n: 12
+total: 318
+```
+```done
+Twelve numbers, packed tight at the front, and nobody had to know where the others went. Which ticket a thread gets is not promised, so on a card the order may change from run to run.
+```
+```wgsl answer
+//! a = 32 9 13 16 27 20 4 5 6 3 26 29 31 7 23 1 28 14 24 17 8 30 15 2 18 22 19 11 10 25 12 21
+//! kept = 32 * 0
+//! n = 0
+//! total = 0
+//! run main 1
+//! run add 1
+//! show kept
+//! show n
+//! show total
+@group(0) @binding(0) var<storage, read> a: array<u32>;
+@group(0) @binding(1) var<storage, read_write> kept: array<u32>;
+@group(0) @binding(2) var<storage, read_write> n: atomic<u32>;
+@group(0) @binding(3) var<storage, read_write> total: u32;
+@compute @workgroup_size(32)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+  if (a[id.x] <= 20) { return; }
+  let ticket = atomicAdd(&n, 1);
+  kept[ticket] = a[id.x];
+}
+@compute @workgroup_size(1)
+fn add() {
+  for (var i = 0u; i < atomicLoad(&n); i++) { total += kept[i]; }
+}
+```
+
 # A table for the group
 The threads of a group share a small, very fast memory: `var<workgroup>`. And they can wait for each other: at `workgroupBarrier()` nobody goes on until all of the group have come.
 
@@ -173,6 +451,102 @@ fn main(@builtin(global_invocation_id) id: vec3u, @builtin(local_invocation_inde
   table[place] = a[id.x];
   workgroupBarrier();
   a[id.x] = table[7 - place];
+}
+```
+
+## Everyone reads the whole table
+After the barrier, a thread may read every place of the table, not only one. Nobody writes to it again, so nobody has to wait a second time.
+
+Here are three classes of 8, each with its own scores. Each score is to become how far it lies from the mean of **its own** class: above it, or below.
+
+> **Then.** Work out `mean` from the table, and see each class come out around 0.
+
+```wgsl start mean.wgsl
+//! a = 3 9 4 8 6 2 7 1, 10 10 10 10 20 20 20 20, 5 0 5 0 5 0 5 40
+//! out = 24 * 0
+//! run main 3
+//! show out
+
+@group(0) @binding(0) var<storage, read> a: array<f32>;
+@group(0) @binding(1) var<storage, read_write> out: array<f32>;
+var<workgroup> table: array<f32, 8>;
+
+@compute @workgroup_size(8)
+fn main(@builtin(global_invocation_id) id: vec3u, @builtin(local_invocation_index) place: u32) {
+  table[place] = a[id.x];
+  workgroupBarrier();
+  var mean = 0.0;
+  out[id.x] = a[id.x] - mean;
+}
+```
+```expect
+out: -2 4 -1 3 1 -3 2 -4 -5 -5 -5 -5 5 5 5 5 -2.5 -7.5 -2.5 -7.5 -2.5 -7.5 -2.5 32.5
+```
+```done
+Each of the 8 added up the same table, and none of them went back to the card's large, slow memory for it. That is what the table is for.
+```
+```wgsl answer
+//! a = 3 9 4 8 6 2 7 1, 10 10 10 10 20 20 20 20, 5 0 5 0 5 0 5 40
+//! out = 24 * 0
+//! run main 3
+//! show out
+@group(0) @binding(0) var<storage, read> a: array<f32>;
+@group(0) @binding(1) var<storage, read_write> out: array<f32>;
+var<workgroup> table: array<f32, 8>;
+@compute @workgroup_size(8)
+fn main(@builtin(global_invocation_id) id: vec3u, @builtin(local_invocation_index) place: u32) {
+  table[place] = a[id.x];
+  workgroupBarrier();
+  var mean = 0.0;
+  for (var k = 0u; k < 8; k++) { mean += table[k]; }
+  mean /= 8.0;
+  out[id.x] = a[id.x] - mean;
+}
+```
+
+## Sixteen on a table for eight
+A group may keep more on its table than it has threads. Then each thread puts down two numbers, and takes up two.
+
+Here 8 threads are to turn round 16 numbers at a time. Each puts down its own number and the one 8 places on, and the barrier stays between putting down and taking up.
+
+> **Then.** Put down each thread's second number, and take up its second one, so that every block of 16 is turned round.
+
+```wgsl start sixteen.wgsl
+//! a = 1..48
+//! run main 3
+//! show a
+
+@group(0) @binding(0) var<storage, read_write> a: array<f32>;
+var<workgroup> table: array<f32, 16>;
+
+@compute @workgroup_size(8)
+fn main(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) place: u32) {
+  let block = group.x * 16;           // where this group's 16 begin
+  table[place] = a[block + place];
+  workgroupBarrier();
+  a[block + place] = table[15 - place];
+}
+```
+```expect
+a: 16 15 14 13 12 11 10 9 8 7 6 5 4 3 2 1 32 31 30 29 28 27 26 25 24 23 22 21 20 19 18 17 48 47 46 45 44 43 42 41 40 39 38 37 36 35 34 33
+```
+```done
+Fewer threads, each with more to do, and still one barrier. On a card that is often quicker: the table is shared by fewer, and each thread's start costs less.
+```
+```wgsl answer
+//! a = 1..48
+//! run main 3
+//! show a
+@group(0) @binding(0) var<storage, read_write> a: array<f32>;
+var<workgroup> table: array<f32, 16>;
+@compute @workgroup_size(8)
+fn main(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) place: u32) {
+  let block = group.x * 16;
+  table[place] = a[block + place];
+  table[place + 8] = a[block + place + 8];
+  workgroupBarrier();
+  a[block + place] = table[15 - place];
+  a[block + place + 8] = table[7 - place];
 }
 ```
 
@@ -247,5 +621,144 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   let alive = cell(x, y);
   let next = select(0u, 1u, around == 3 || (alive == 1 && around == 2));
   if (round % 2 == 0) { b[id.y * 8 + id.x] = next; } else { a[id.y * 8 + id.x] = next; }
+}
+```
+
+## The other way
+The rule says nothing of walking, and nothing of a way to go. The glider walks down and to the right only because of its shape.
+
+The line `//! a` is the field as it begins, row after row, 8 to a row: a 1 is a living cell. Draw the glider's 3 by 3 corner on paper first.
+
+> **Then.** Change only the line `//! a`: turn the glider upside down and left to right, in the same corner, and see it walk up and to the left.
+
+```wgsl start back.wgsl
+//! a = 1 * 0, 1, 8 * 0, 1, 5 * 0, 1 1 1, 45 * 0
+//! b = 64 * 0
+//! run main 1 times 16
+//! grid a 8 every 2
+//! show a
+
+@group(0) @binding(0) var<storage, read_write> a: array<u32>;
+@group(0) @binding(1) var<storage, read_write> b: array<u32>;
+@group(0) @binding(2) var<uniform> round: u32;
+
+fn cell(x: u32, y: u32) -> u32 {
+  let i = (y % 8) * 8 + x % 8;
+  if (round % 2 == 0) { return a[i]; }
+  return b[i];
+}
+
+@compute @workgroup_size(8, 8)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+  let x = id.x + 8;
+  let y = id.y + 8;
+  let around = cell(x - 1, y - 1) + cell(x, y - 1) + cell(x + 1, y - 1) + cell(x - 1, y)
+             + cell(x + 1, y) + cell(x - 1, y + 1) + cell(x, y + 1) + cell(x + 1, y + 1);
+  let alive = cell(x, y);
+  let next = select(0u, 1u, around == 3 || (alive == 1 && around == 2));
+  if (round % 2 == 0) { b[id.y * 8 + id.x] = next; } else { a[id.y * 8 + id.x] = next; }
+}
+```
+```expect
+a: 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 0 0 0 0 0 1 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0
+```
+```done
+Mirrored, it walks the other way, out over the top and the left, and back in at the bottom and the right. The rule was never told.
+```
+```wgsl answer
+//! a = 1 1 1, 5 * 0, 1, 8 * 0, 1, 46 * 0
+//! b = 64 * 0
+//! run main 1 times 16
+//! grid a 8 every 2
+//! show a
+@group(0) @binding(0) var<storage, read_write> a: array<u32>;
+@group(0) @binding(1) var<storage, read_write> b: array<u32>;
+@group(0) @binding(2) var<uniform> round: u32;
+fn cell(x: u32, y: u32) -> u32 {
+  let i = (y % 8) * 8 + x % 8;
+  if (round % 2 == 0) { return a[i]; }
+  return b[i];
+}
+@compute @workgroup_size(8, 8)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+  let x = id.x + 8;
+  let y = id.y + 8;
+  let around = cell(x - 1, y - 1) + cell(x, y - 1) + cell(x + 1, y - 1) + cell(x - 1, y)
+             + cell(x + 1, y) + cell(x - 1, y + 1) + cell(x, y + 1) + cell(x + 1, y + 1);
+  let alive = cell(x, y);
+  let next = select(0u, 1u, around == 3 || (alive == 1 && around == 2));
+  if (round % 2 == 0) { b[id.y * 8 + id.x] = next; } else { a[id.y * 8 + id.x] = next; }
+}
+```
+
+## Count them as you go
+How many cells live after each round? Each thread knows only its own cell. So each one adds what it will be to a box for that round, and the boxes are atomic, as in the lesson on many writers.
+
+This field begins with five cells in another shape, near the middle. It does not walk: it grows, and on so small a field it soon meets itself round the edges.
+
+> **Then.** Count the living after each round into `alive`, one box for each of the 16 rounds.
+
+```wgsl start alive.wgsl
+//! a = 20 * 0, 1 1, 5 * 0, 1 1, 7 * 0, 1, 27 * 0
+//! b = 64 * 0
+//! alive = 16 * 0
+//! run main 1 times 16
+//! grid a 8 every 2
+//! show alive
+
+@group(0) @binding(0) var<storage, read_write> a: array<u32>;
+@group(0) @binding(1) var<storage, read_write> b: array<u32>;
+@group(0) @binding(2) var<uniform> round: u32;
+@group(0) @binding(3) var<storage, read_write> alive: array<atomic<u32>, 16>;
+
+fn cell(x: u32, y: u32) -> u32 {
+  let i = (y % 8) * 8 + x % 8;
+  if (round % 2 == 0) { return a[i]; }
+  return b[i];
+}
+
+@compute @workgroup_size(8, 8)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+  let x = id.x + 8;
+  let y = id.y + 8;
+  let around = cell(x - 1, y - 1) + cell(x, y - 1) + cell(x + 1, y - 1) + cell(x - 1, y)
+             + cell(x + 1, y) + cell(x - 1, y + 1) + cell(x, y + 1) + cell(x + 1, y + 1);
+  let here = cell(x, y);
+  let next = select(0u, 1u, around == 3 || (here == 1 && around == 2));
+  if (round % 2 == 0) { b[id.y * 8 + id.x] = next; } else { a[id.y * 8 + id.x] = next; }
+}
+```
+```expect
+alive: 6 7 9 8 9 12 11 18 11 12 11 13 13 18 13 14
+```
+```done
+Five cells became fourteen, and no thread ever saw more than its own nine. Counting while the work goes on costs one atomic add, and saves reading the whole field back.
+```
+```wgsl answer
+//! a = 20 * 0, 1 1, 5 * 0, 1 1, 7 * 0, 1, 27 * 0
+//! b = 64 * 0
+//! alive = 16 * 0
+//! run main 1 times 16
+//! grid a 8 every 2
+//! show alive
+@group(0) @binding(0) var<storage, read_write> a: array<u32>;
+@group(0) @binding(1) var<storage, read_write> b: array<u32>;
+@group(0) @binding(2) var<uniform> round: u32;
+@group(0) @binding(3) var<storage, read_write> alive: array<atomic<u32>, 16>;
+fn cell(x: u32, y: u32) -> u32 {
+  let i = (y % 8) * 8 + x % 8;
+  if (round % 2 == 0) { return a[i]; }
+  return b[i];
+}
+@compute @workgroup_size(8, 8)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+  let x = id.x + 8;
+  let y = id.y + 8;
+  let around = cell(x - 1, y - 1) + cell(x, y - 1) + cell(x + 1, y - 1) + cell(x - 1, y)
+             + cell(x + 1, y) + cell(x - 1, y + 1) + cell(x, y + 1) + cell(x + 1, y + 1);
+  let here = cell(x, y);
+  let next = select(0u, 1u, around == 3 || (here == 1 && around == 2));
+  if (round % 2 == 0) { b[id.y * 8 + id.x] = next; } else { a[id.y * 8 + id.x] = next; }
+  atomicAdd(&alive[round], next);
 }
 ```
