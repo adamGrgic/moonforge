@@ -9,6 +9,22 @@ Max takes the move with the highest value, and Min the lowest, each knowing that
 
 Here is a game of two moves, as a tree. A list is a choice, and a number is an end. Max chooses one of the three lists, then Min chooses a number in it.
 
+```diagram
+title: The game of two moves: Max chooses one of three lists, then Min chooses a number in it
+r(Max chooses):::0 --> m0(Min chooses):::1
+m0 --> e00[7]:::7
+m0 --> e01[2]:::7
+m0 --> e02[9]:::7
+r(Max chooses):::0 --> m1(Min chooses):::1
+m1 --> e10[5]:::7
+m1 --> e11[6]:::7
+m1 --> e12[8]:::7
+r(Max chooses):::0 --> m2(Min chooses):::1
+m2 --> e20[1]:::7
+m2 --> e21[10]:::7
+m2 --> e22[4]:::7
+```
+
 > **Try it.** By hand, write in `MINS` what Min would take in each of the three lists, and in `ROOT` what the game is worth to Max.
 
 ```python start tree.py
@@ -159,6 +175,25 @@ A real game is too large to write as a tree. It is written as the parts of a pro
 
 Here is a game for two. A pile of lanterns lies between them. Each in turn takes 1, 2 or 4 lanterns, never 3, and whoever takes the **last** lantern wins.
 
+```diagram
+title: A pile of six: each arrow takes 1, 2 or 4, and whoever reaches the empty pile has won
+p6(6) --> p5(5)
+p6(6) --> p4(4)
+p6(6) --> p2(2)
+p5(5) --> p4(4)
+p5(5) --> p3(3)
+p5(5) --> p1(1)
+p4(4) --> p3(3)
+p4(4) --> p2(2)
+p4(4) --> p0(0)
+p3(3) --> p2(2)
+p3(3) --> p1(1)
+p2(2) --> p1(1)
+p2(2) --> p0(0)
+p1(1) --> p0(0)
+p0(0, empty):::3
+```
+
 - A state is `(lanterns, who)`, where `who` is the player to move: `'max'` or `'min'`.
 - Run it a few times: two players who choose at random.
 
@@ -288,6 +323,14 @@ The pile of 20 can be reached in many ways: 1 and 2 taken, or 2 and 1, or 4 and 
 
 A game has few states and many ways to them. Keep each value once it is known, in a dictionary, and give it back the next time.
 
+| Lanterns | Calls, plain | Calls, with a table |
+|---:|---:|---:|
+| 4 | 13 | 12 |
+| 8 | 127 | 35 |
+| 12 | 1208 | 59 |
+| 16 | 11460 | 83 |
+| 20 | 108689 | 107 |
+
 > **Then.** Make `value` keep what it knows, so that the pile of 20 takes fewer than 200 calls.
 
 ```python start kept.py on
@@ -316,7 +359,7 @@ check('fewer than 200 calls', lambda: counted(20)[1] < 200, True)
 check('and a pile that is lost', lambda: value((21, 'max')), -1)
 ```
 ```done
-A few dozen calls instead of a hundred thousand. Chess programs keep such a table of positions they have seen, for the same reason.
+About a hundred calls instead of over a hundred thousand. Chess programs keep such a table of positions they have seen, for the same reason.
 ```
 ```python answer
 def moves(state):
@@ -535,6 +578,106 @@ def alphabeta(tree, maxing, alpha=-math.inf, beta=math.inf):
 Alpha-beta skips most when each player's **best move comes first**: then every later move is shown to be worse as soon as it can be. In the worst order it skips almost nothing.
 
 A real game does not know its values before it searches. It orders its moves by a cheap guess: in chess, a move that takes a piece is tried first. Here, to see the most that good order can give, sort the tree by its true values.
+
+```sim
+// Alpha-beta on a tree of three moves: Max, then Min, then Max, over 27 ends. Lit ends are looked at; a faded branch is cut, as it can no longer change the choice. Change the order of the moves, and watch how many ends it needs.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [{ name: 'order', kind: 'choice', default: 'as it is', options: ['as it is', 'best first', 'worst first'], says: 'The order each choice tries its moves in' }],
+        measures: [{ name: 'looked' }],
+      },
+      init(params) {
+        const big = [[[7, 9, 3], [12, 15, 4], [2, 2, 0]], [[12, 17, 9], [1, 7, 16], [17, 11, 8]], [[5, 3, 8], [6, 0, 20], [8, 8, 6]]];
+        const value = (tree, maxing) => (Array.isArray(tree) ? (maxing ? Math.max : Math.min)(...tree.map((one) => value(one, !maxing))) : tree);
+        // Each choice's moves sorted by what they are worth: for best first, Max's highest and Min's lowest come first.
+        const sorted = (tree, maxing, best) => {
+          if (!Array.isArray(tree)) return tree;
+          const kids = tree.map((one) => sorted(one, !maxing, best));
+          const up = maxing === best;
+          return [...kids].sort((a, b) => (up ? value(b, !maxing) - value(a, !maxing) : value(a, !maxing) - value(b, !maxing)));
+        };
+        const tree = params.order === 'as it is' ? big : sorted(big, true, params.order === 'best first');
+        const trace = [];
+        const search = (tree, path, maxing, alpha, beta) => {
+          if (!Array.isArray(tree)) {
+            trace.push({ looked: path, alpha, beta });
+            return tree;
+          }
+          let best = maxing ? -Infinity : Infinity;
+          for (let at = 0; at < tree.length; at += 1) {
+            const got = search(tree[at], path + at, !maxing, alpha, beta);
+            best = maxing ? Math.max(best, got) : Math.min(best, got);
+            if (maxing) alpha = Math.max(alpha, best);
+            else beta = Math.min(beta, best);
+            if (alpha >= beta) {
+              for (let left = at + 1; left < tree.length; left += 1) trace.push({ cut: path + left, alpha, beta });
+              break;
+            }
+          }
+          return best;
+        };
+        const root = search(tree, '', true, -Infinity, Infinity);
+        return { tree, trace, at: 0, root };
+      },
+      step: (state) => (state.at >= state.trace.length ? state : { ...state, at: state.at + 1 }),
+      measures: (state) => ({ looked: state.trace.slice(0, state.at).filter((one) => one.looked !== undefined).length }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const done = state.trace.slice(0, state.at);
+        const looked = new Set(done.filter((one) => one.looked !== undefined).map((one) => one.looked));
+        const cut = done.filter((one) => one.cut !== undefined).map((one) => one.cut);
+        const isCut = (path) => cut.some((one) => path.startsWith(one));
+        const floor = view.height - 56;
+        const place = (path) => {
+          let index = 0;
+          for (const one of path) index = index * 3 + Number(one);
+          const across = 3 ** path.length;
+          return [12 + ((index + 0.5) * (view.width - 24)) / across, 18 + (path.length * (floor - 18)) / 3];
+        };
+        const paths = [''];
+        for (let depth = 0; depth < 3; depth += 1) for (const one of paths.filter((p) => p.length === depth)) for (let k = 0; k < 3; k += 1) paths.push(one + k);
+        for (const path of paths.filter((p) => p.length)) {
+          const [x, y] = place(path);
+          const [px, py] = place(path.slice(0, -1));
+          c.strokeStyle = isCut(path) ? view.look.faint : view.look.line;
+          c.beginPath();
+          c.moveTo(px, py);
+          c.lineTo(x, y);
+          c.stroke();
+        }
+        c.font = '12px sans-serif';
+        c.textAlign = 'center';
+        for (const path of paths) {
+          const [x, y] = place(path);
+          if (path.length === 3) {
+            const value = state.tree[path[0]][path[1]][path[2]];
+            c.fillStyle = looked.has(path) ? view.look.accent : isCut(path) ? view.look.faint : view.look.dim;
+            c.fillText(String(value), x, y + 14);
+          } else {
+            c.fillStyle = path.length % 2 ? view.look.tints.orange : view.look.tints.blue;
+            c.beginPath();
+            c.arc(x, y, 5, 0, Math.PI * 2);
+            c.fill();
+          }
+        }
+        c.textAlign = 'left';
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        const last = done.at(-1);
+        const shown = (n) => (n === Infinity ? 'none yet' : n === -Infinity ? 'none yet' : n);
+        const said = state.at >= state.trace.length ? `Worth ${state.root}, from ${looked.size} of the 27 ends.` : last ? `${looked.size} ends looked at. Max is sure of ${shown(last.alpha)}, Min of ${shown(last.beta)}.` : 'Blue chooses as Max, orange as Min.';
+        c.fillText(said, 12, view.height - 14);
+      },
+      says: (state) => `${state.trace.slice(0, state.at).filter((one) => one.looked !== undefined).length} ends looked at.`,
+    },
+  },
+  { title: 'What alpha-beta cuts', steps: 40, rate: 3, charts: ['looked'] },
+);
+```
 
 > **Then.** Write `sort_tree(tree, maxing)`: the same tree with each choice's children in order, Max's from the highest value down and Min's from the lowest up.
 
@@ -787,6 +930,12 @@ There is a fact about this game to use. With an **even** number of coins left, t
 
 - Max searches to depth 2 here, against Min at depth 2, over 100 rows. With `ahead` alone Max ends 693 ahead in all.
 
+| Max searches to depth | Max ahead over 100 rows, by `ahead` alone |
+|---:|---:|
+| 1 | 461 |
+| 2 | 693 |
+| 3 | 725 |
+
 > **Then.** Write `better(state)`, so that Max ends more than 760 ahead.
 
 ```python start better.py on
@@ -886,6 +1035,8 @@ ROWS = [tuple(RANDOM.randint(1, 9) for _ in range(RANDOM.choice([8, 10, 12]))) f
 This lesson puts the part together: a player for a game of drops, built from its parts up.
 
 The board stands upright, five columns wide and four rows high. X and O take turns to drop a counter into a column that is not full, and it falls to the lowest free place. Three in a row of one's own, along a row, a column or a slant, wins. A full board with no three is a draw.
+
+![A board of five columns and four rows: X has three along the bottom, and two more of the 34 lines are dashed](figures/board.svg)
 
 - A board is five strings, one for each column from the bottom up: `('X', '', 'OX', '', '')`.
 - `LINES` lists every three places in a row, 34 of them. `at` gives what is in a place, and `'.'` where it is empty.
@@ -1359,5 +1510,11 @@ def match(x_guess, o_guess, games=40):
 - Minimax works values up from the ends; a table of what is known keeps it from working anything out twice.
 - Alpha-beta gives the same answer from far fewer ends, and the fewest when the best move is tried first.
 - A depth limit and an evaluation function let a search play a game it cannot see to the end. The horizon hides what lies past the limit, and a better guess can be worth a level of search.
+
+| X guesses with | O guesses with | X wins | O wins |
+|---|---|---:|---:|
+| `nothing` | `nothing` | 21 | 19 |
+| `open_lines` | `nothing` | 35 | 5 |
+| `nothing` | `open_lines` | 5 | 35 |
 
 Game programs for chess and its kin are these same pieces, made very fast.
