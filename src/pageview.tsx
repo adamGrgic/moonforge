@@ -3,7 +3,7 @@
 
 import type { ComponentChildren } from 'preact';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
-import { FigureTable, Prose, SmallHeading, ViewTabs, useChanged, useHeard } from '../../moonglass/src/preact/index.ts';
+import { FigureTable, Prose, SmallHeading, tooltip, ViewTabs, useChanged, useHeard } from '../../moonglass/src/preact/index.ts';
 import type { Bench } from './bench.ts';
 import type { Piece, Ran, Standing } from './notebook.ts';
 import { standingAt } from './notebook.ts';
@@ -28,6 +28,8 @@ export class PageFocus {
   now: InFocus | null = null;
   /** The piece the keyboard last went into, by its number in the lesson; null for the lesson's first piece of code. */
   chosen: number | null = null;
+  /** Runs the piece in focus, as its ▶ does; told by the notebook, false where there is none. */
+  run: () => boolean = () => false;
   /** The tab of the column chosen by a press, kept while pieces of the same kind come and go. */
   tab: Beside | null = null;
   private readonly heard = new Set<() => void>();
@@ -180,7 +182,7 @@ export function Check({ app, bench }: { app: MoonGlass; bench: Bench }) {
   const { answer } = bench;
   return (
     <div class="pg-check">
-      <button type="button" class="mg-control mg-button mf-check" aria-keyshortcuts="Control+Enter" onClick={() => app.run('lab.check')}>
+      <button type="button" class="mg-control mg-button mf-check" aria-keyshortcuts="Control+Shift+Enter" {...tooltip("Check my answer", "Ctrl+Shift+Enter")} onClick={() => app.run("lab.check")}>
         Check my answer
       </button>
       <div class="mf-answer" role="status" data-right={answer ? String(answer.right) : undefined}>

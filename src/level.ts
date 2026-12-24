@@ -50,6 +50,7 @@ export const LEVEL: Readonly<Record<string, Level>> = {
   'lab.next': act('go', 'to=next'),
   'lab.back': act('go', 'to=back'),
   'lab.check': act('check'),
+  'cell.run': act('run'),
   'lab.fresh': act('fresh'),
   // The Run menu.
   'program.run': act('run'),
@@ -87,6 +88,7 @@ export const LEVEL: Readonly<Record<string, Level>> = {
   'motion.turn': LOOKS,
   'layout.page': LAID,
   'layout.tab': LAID,
+  'layout.index': LAID,
   'dialog.settings': LOOKS,
   'look.*': LOOKS,
   'layout.reset': LAID,

@@ -2765,15 +2765,33 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
    are everywhere: a tab shown fades in where it is, as does a line of the index as its section opens, and Ask as it opens; Ask fades
    out where it stands as it closes. A lesson and the column beside it fade in by the kit's own changed content (`data-changed`). */
 [data-page] .mg-group > .mg-body > .mg-view:not([hidden]),
-[data-page] .mf-projects .mg-outline-line,
-[data-page] .mg-workbench .mg-group[data-group='ask'] {
+[data-page] .mf-projects .mg-outline-line {
   animation: mg-presence-fade-in var(--mg-motion-enter) var(--mg-motion-ease-enter);
 }
-[data-page] .mg-workbench .mg-group[data-group='ask'].mf-leaving {
-  animation: mg-presence-fade-out var(--mg-motion-leave) var(--mg-motion-ease-leave) forwards;
+/* Ask comes in from the right as a drawer does: its column grows from nothing, the page giving up its room as it does, and Ask itself,
+   as wide as it ends, is drawn from its right edge, so it slides in; as it closes, the same the other way. */
+[data-page] .mg-part:has(> .mg-group[data-group='ask']) {
+  overflow: hidden;
+  animation: mf-ask-in var(--mg-motion-enter) var(--mg-motion-ease-enter);
 }
-:root[data-tier='flat'] [data-page] :is(.mg-view, .mf-projects .mg-outline-line, .mg-group[data-group='ask']),
-:root[data-tier='flat'][data-page] :is(.mg-view, .mf-projects .mg-outline-line, .mg-group[data-group='ask']) {
+[data-page] .mg-part:has(> .mg-group[data-group='ask'].mf-leaving) {
+  animation: mf-ask-out var(--mg-motion-leave) var(--mg-motion-ease-leave) forwards;
+}
+[data-page] .mg-part:has(> .mg-group[data-group='ask']) > .mg-group[data-group='ask'] {
+  min-width: 380px;
+  margin-left: auto;
+}
+@keyframes mf-ask-in {
+  from {
+    flex-basis: 0;
+  }
+}
+@keyframes mf-ask-out {
+  to {
+    flex-basis: 0;
+  }
+}
+:root[data-tier='flat'][data-page] :is(.mg-view, .mf-projects .mg-outline-line, .mg-part) {
   animation: none;
 }
 .agent-pop-rule {
@@ -2785,4 +2803,18 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
 .agent-pop-item:disabled {
   cursor: default;
   opacity: 0.6;
+}
+
+/* The index folded away to the left by Ctrl+\ on the page, sliding as the kit has things leave and come, and the page taking its room. */
+.pg-left {
+  overflow: hidden;
+  transition: flex-basis var(--mg-motion-leave) var(--mg-motion-ease-leave), opacity var(--mg-motion-leave) var(--mg-motion-ease-leave);
+}
+:root[data-index='folded'] .pg-left {
+  flex-basis: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+:root[data-tier='flat'] .pg-left {
+  transition: none;
 }

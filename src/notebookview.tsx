@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import type { CodeProblem } from '../../moonglass/src/core/code.ts';
 import type { ImmediatePanel } from '../../moonglass/src/core/immediate.ts';
-import { CodeView, ImmediateView, MarkdownEditor, Prose, Segmented, TransportBar, useChanged, useHeard } from '../../moonglass/src/preact/index.ts';
+import { CodeView, IconButton, ImmediateView, MarkdownEditor, Prose, Segmented, TransportBar, useChanged, useHeard } from '../../moonglass/src/preact/index.ts';
 import type { Bench } from './bench.ts';
 import type { Done } from './engine/cook.ts';
 import { Kitchen } from './engine/kitchen.ts';
@@ -185,6 +185,22 @@ export function Notebook({ app, bench, sliders, light, onOpen, focus }: Notebook
     focus.saw(piece && focused !== null ? { lesson: lesson?.id ?? folder?.id ?? null, at: focused, kind: piece.kind as Code, name: calledOf(piece, focused), ran: ran[focused] ?? null, step: ran[focused] ? works.stepping(focused).at : null } : null);
   });
 
+  /** Runs a piece and shows what it makes, with no score: a program run, assembly run to its end, a shader drawn again from its code
+   *  now, a recipe cooked again. */
+  const runPiece = (at: number) => {
+    const piece = pieces[at];
+    if (!piece || piece.kind === 'words') return;
+    focus?.choose(at);
+    if (piece.kind === 'program' && piece.file) return void bench.programs.run({ id: piece.file, name: piece.name }, bench.codeOf(piece.file));
+    if (piece.kind === 'assembly' && ran[at]?.states.length) return works.stepping(at).transport.timeline!.seek(ran[at]!.states.length - 1, true);
+    if (piece.kind === 'shader') {
+      if (piece.file) bench.onWritten(piece.file, bench.codeOf(piece.file));
+      return works.prints.again();
+    }
+    const chain = chains.findIndex((one) => one.pieces.some((each) => each.at === at));
+    if (chain >= 0) works.kitchen(chain).cook(chains[chain]!.text, true);
+  };
+  if (focus) focus.run = () => (focused === null ? false : (runPiece(focused), true));
   // Another lesson in the same place fades in where it is, as the kit has changed content do (decision 0175): at once with calm motion.
   const shownNow = lesson?.id ?? folder?.id ?? null;
   const changed = useChanged(shownNow);
@@ -211,7 +227,20 @@ export function Notebook({ app, bench, sliders, light, onOpen, focus }: Notebook
             data-focus={focus && at === focused ? '' : undefined}
             style={piece.kind === 'words' ? undefined : (() => { const n = piece.text.split('\n').length; return { '--nb-1': n + 1, '--nb-2': n + 2, '--nb-3': n + 3 }; })()}
             onFocusIn={piece.kind === 'assembly' ? () => (keys(at), focus?.choose(at)) : piece.kind !== 'words' ? () => focus?.choose(at) : undefined}
-            onPointerDown={focus && piece.kind !== 'words' ? () => focus.choose(at) : undefined}
+            onPointerDown={
+              piece.kind === 'words'
+                ? undefined
+                : (event) => {
+                    focus?.choose(at);
+                    // The room under a code block's last line is the code's: a press there puts the caret at its end.
+                    const area = (event.currentTarget as HTMLElement).querySelector<HTMLTextAreaElement>('.mg-code-box textarea');
+                    const inside = (event.target as Element).closest('.mg-code-box');
+                    if (!area || !inside || event.target === area || event.clientY <= area.getBoundingClientRect().bottom) return;
+                    event.preventDefault();
+                    area.focus();
+                    area.setSelectionRange(area.value.length, area.value.length);
+                  }
+            }
             onFocusOut={piece.kind === 'assembly' ? (event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && keys(null) : undefined}
           >
             {piece.kind === 'words' ? (
@@ -243,6 +272,7 @@ export function Notebook({ app, bench, sliders, light, onOpen, focus }: Notebook
                           ))}
                         </select>
                       )}
+                      {focus && <IconButton label="Run this cell" icon="play" keys="Ctrl+Enter" class="nb-run-cell" onPress={() => runPiece(at)} />}
                       {pieces.slice(0, at).some((one) => one.kind === piece.kind || (piece.kind === 'shader' && one.kind === 'recipe')) && (
                         <button type="button" class="mg-control mg-button quiet" aria-pressed={goesOn(piece, rest)} onClick={() => turn(at)}>
                           {goesOn(piece, rest) ? 'Goes on from above' : 'Begins anew'}
@@ -284,16 +314,18 @@ function Programmed({ app, bench, file, name, beside = false }: { app: MoonGlass
   const ran = bench.programs.of(file);
   return (
     <div class="nb-ran">
+      {/* On the page a cell is run from ▶ by its name, and what it printed is under it and in Output beside it. */}
       <div class="mf-go">
-        <button type="button" class="mg-control mg-button" disabled={ran.busy} onClick={() => void bench.programs.run({ id: file, name }, bench.codeOf(file))}>
-          Run
-        </button>
+        {!beside && (
+          <button type="button" class="mg-control mg-button" disabled={ran.busy} onClick={() => void bench.programs.run({ id: file, name }, bench.codeOf(file))}>
+            Run
+          </button>
+        )}
         <p class="mf-says" role="status">
           {went(ran)}
         </p>
       </div>
-      {/* On the page what it printed is in the column beside it. */}
-      {!beside && <Outcome app={app} bench={bench} ran={ran} />}
+      <Outcome app={app} bench={bench} ran={ran} />
     </div>
   );
 }

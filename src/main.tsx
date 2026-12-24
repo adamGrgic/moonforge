@@ -16,7 +16,7 @@
 import { type ComponentChildren, type ComponentType, render } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { mountBackdrop } from '../../moonglass/src/backdrop/index.ts';
-import { activate, dock, group, groupOf, groups, move, open as openIn, views as shownIn, withStrip } from '../../moonglass/src/core/dock.ts';
+import { activate, dock, fold as foldGroup, group, groupOf, groups, move, open as openIn, views as shownIn, withStrip } from '../../moonglass/src/core/dock.ts';
 import { panel as controls } from '../../moonglass/src/core/immediate.ts';
 import { firstShownStop, focusLater } from '../../moonglass/src/core/keyboard.ts';
 import { isDesktop } from '../../moonglass/src/core/desktop.ts';
@@ -1063,6 +1063,13 @@ const app: Template = {
     app.commands.add({ id: 'lab.next', name: 'Next lesson', run: () => go(1) });
     app.commands.add({ id: 'lab.back', name: 'Lesson before', run: () => go(-1) });
     app.commands.add({ id: 'lab.check', name: 'Check my answer', run: () => void check().catch((error: Error) => app.toasts.add(error.message, { kind: 'error' })) });
+    // A cell run and shown, with no score: the piece in focus on the page; beside the panels, the program, or the run to its end.
+    app.commands.add({ id: 'cell.run', name: 'Run this cell', run: () => {
+      if (paged() && focus.run()) return;
+      if (bench.source) return app.run('program.run');
+      if (bench.code?.kind === 'assembly') return bench.run.timeline!.seek(bench.steps, true);
+      say('There is nothing here to run.');
+    } });
     bench.programs.stands = stands;
     bench.programs.here = { wgsl: (code) => compute(code, card) };
     let able: Promise<string[]> | null = null;
@@ -1106,7 +1113,7 @@ const app: Template = {
     playedCommands(app, say);
     bind(PLAYED_KEYS);
     app.commands.add({ id: 'transport.start', name: 'Back to the start', run: () => bench.run.timeline!.seek(0, true) });
-    bind({ 'mod+enter': 'lab.check', 'alt+n': 'lab.next', 'alt+b': 'lab.back', 'alt+shift+r': 'lab.fresh', 'alt+p': 'transport.play', 'alt+.': 'transport.step', 'alt+,': 'transport.back', 'alt+home': 'transport.start', 'alt+=': 'transport.faster', 'alt+-': 'transport.slower' });
+    bind({ 'mod+enter': 'cell.run', 'mod+shift+enter': 'lab.check', 'alt+n': 'lab.next', 'alt+b': 'lab.back', 'alt+shift+r': 'lab.fresh', 'alt+p': 'transport.play', 'alt+.': 'transport.step', 'alt+,': 'transport.back', 'alt+home': 'transport.start', 'alt+=': 'transport.faster', 'alt+-': 'transport.slower' });
     const apart = (panel: string, way: 'window' | 'browser') => void openApart(panel, way).catch((error: Error) => app.toasts.add(error.message, { kind: 'error' }));
     const big = (panel: string) => {
       const seen = () => document.getElementById(`view-${panel}`);
@@ -1186,6 +1193,25 @@ const app: Template = {
     };
     app.listen(() => requestAnimationFrame(dragged));
     requestAnimationFrame(dragged);
+    // On the page Ctrl+\ folds the index away to the left and back, with a slide, and the page is never folded itself: the kit's own
+    // fold is kept for the panels as they were. Which way the index stands is kept.
+    const INDEX = 'moonforge.index';
+    const markIndex = () => (paged() && kept.read(INDEX) === 'folded' ? (document.documentElement.dataset.index = 'folded') : delete document.documentElement.dataset.index);
+    markIndex();
+    app.commands.add({ id: 'layout.index', name: 'Fold or unfold the index', run: () => {
+      if (!paged()) return app.run('panel.fold');
+      kept.write(INDEX, kept.read(INDEX) === 'folded' ? 'open' : 'folded');
+      markIndex();
+    } });
+    bind({ 'mod+\\': 'layout.index' });
+    const folds = app.commands.get('panel.fold');
+    if (folds) app.commands.add({ ...folds, run: () => (paged() ? app.run('layout.index') : folds.run()) });
+    // A page folded by the kit's own fold before it was the index's comes back as it starts.
+    if (!SEE)
+      requestAnimationFrame(() => {
+        if (!paged()) return;
+        for (const one of groups(app.dock.root)) if (one.folded) app.setDock((was) => foldGroup(was, one.id, false));
+      });
     // A layout kept is read back without what says a group has no tab strip: the page's tree and Ask are given theirs again.
     if (!SEE)
       requestAnimationFrame(() => {
@@ -1289,13 +1315,22 @@ const app: Template = {
     app.dialogs.add({ id: 'settings', title: 'Settings', key: 'mod+,', width: 620 });
     app.dialogs.addSection('settings', { id: 'looks', title: 'Settings', body: () => <Settings app={app} bench={bench} sky={() => sky} onMotion={motion} onSky={choose} free={() => changesFreely(kept)} onFree={(on) => (kept.write(ASKS_FIRST, on ? '' : 'first'), bench.tell())} /> });
     /** Ask on the page fades out where it stands before its column goes, for as long as the kit has a thing leave: at once with calm motion. */
+    // Ask slides in from the right as it opens, the page giving up its room with it, and out again as it closes (app.css), as long as
+    // the kit has a thing come and leave; the keyboard goes into it, and back where it was as it goes.
+    let askFrom: HTMLElement | null = null;
+    const openAsk = () => {
+      askFrom = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+      app.run('ask.open');
+      requestAnimationFrame(() => document.querySelector<HTMLElement>('.pg-ask textarea')?.focus());
+    };
     const closeAsk = () => {
       const section = document.querySelector<HTMLElement>('.mg-group[data-group="ask"]');
       const calm = motionNow().calm || motionNow().tier === 'flat';
       const leaves = calm || !section ? 0 : parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--mg-motion-leave')) || 0;
-      if (!leaves) return void app.closeTab('ask');
+      const gone = () => (app.closeTab('ask'), askFrom?.isConnected && askFrom.focus(), (askFrom = null));
+      if (!leaves) return void gone();
       section!.classList.add('mf-leaving');
-      setTimeout(() => app.closeTab('ask'), leaves);
+      setTimeout(gone, leaves);
     };
     if (!kept.lasting) say('What you write here is gone when the page is closed.');
     /** The menus, in the bar beside the panels and under the gear on the page: each a submenu of it, with what the kit adds to them. */
@@ -1325,7 +1360,7 @@ const app: Template = {
           <div class="mf-where-top">
             <Where places={places} />
           </div>
-          <AskButton helper={helper} onOpen={() => (paged() && groupOf(app.dock.root, 'ask') ? closeAsk() : app.run('ask.open'))}>
+          <AskButton helper={helper} onOpen={() => (paged() && groupOf(app.dock.root, 'ask') ? closeAsk() : openAsk())}>
             <Sign of="M2.5 3.5h11v7.5h-6l-3 2.5v-2.5h-2z" />
             Ask
           </AskButton>

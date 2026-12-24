@@ -41,7 +41,8 @@ only in the part before them. `./moonforge do` does the same acts from the comma
 | `component.move` | Move what is open… |  | `move` (id=ID into=ID, into=top, to=ID, to=project) |
 | `lab.next` | Next lesson | `alt+n` | `go` (to=next) |
 | `lab.back` | Lesson before | `alt+b` | `go` (to=back) |
-| `lab.check` | Check my answer | `mod+enter` | `check` |
+| `lab.check` | Check my answer | `mod+shift+enter` | `check` |
+| `cell.run` | Run this cell | `mod+enter` | `run` |
 | `pack.install` | Install what this lesson runs on |  | none: Only the person’s own press downloads a pack, accepting its maker’s licence; and only theirs removes what they installed. |
 | `pack.remove` | Remove what this lesson runs on |  | none: Only the person’s own press downloads a pack, accepting its maker’s licence; and only theirs removes what they installed. |
 | `program.run` | Run the program | `alt+r` | `run` |
@@ -54,6 +55,7 @@ only in the part before them. `./moonforge do` does the same acts from the comma
 | `see.full` | Full screen | `alt+enter` | none: Only the person’s own press may put something on the whole screen or open a window of its own. |
 | `see.window` | Open the picture in its own window | `alt+o` | none: Only the person’s own press may put something on the whole screen or open a window of its own. |
 | `see.browser` | Open the picture in the browser | `alt+shift+o` | none: Only the person’s own press may put something on the whole screen or open a window of its own. |
+| `layout.index` | Fold or unfold the index | `mod+\\` | none: How the panels lie is the person’s own; the agent opens what it shows (act=open). |
 | `layout.page` | Lesson as one page | `alt+shift+q` | none: How the panels lie is the person’s own; the agent opens what it shows (act=open). |
 | `tabs.new` | Open a widget |  | `open` |
 | `sky.*` |  |  | none: How Moonforge looks is the person’s own choice. |
