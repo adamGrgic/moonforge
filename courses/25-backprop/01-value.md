@@ -3,6 +3,7 @@ project: backprop1 | 1 · A value that remembers
 joins: nn | Neural networks
 
 # A number and where it came from
+## A value keeps its past
 In Machine learning you fitted a line to eight flats, `price = 2.976 · size + 0.268`. For that you worked out on paper how the error changes with each of its two numbers. A model with a million numbers needs a million of those.
 
 This course builds an **engine**: a program that does them for any formula. It ends by fitting that same line.
@@ -134,7 +135,128 @@ const d = a.mul(b).add(c);   // 2 * -3 + 10
 table(d);
 ```
 
+## Known by which, not by what
+`all` lists a value once, however often it is used. It asks `found.includes(one)`, and that asks whether it is **the same value**. Two values that hold the same number are still two.
+
+So two sums can print the same numbers and keep different records. In `shared`, the one value `a` is used three times. In `copies`, three values each hold 2.
+
+> **Then.** Before you run it, write how many rows each table will have. Then write `uses(last, one)`: how many times `one` is taken in, anywhere in the sum that ends in `last`.
+
+```js start shared.js
+class Value {
+  constructor(data, from = [], how = '') {
+    this.data = data;
+    this.from = from;
+    this.how = how;
+  }
+
+  add(other) {
+    return new Value(this.data + other.data, [this, other], '+');
+  }
+
+  mul(other) {
+    return new Value(this.data * other.data, [this, other], '*');
+  }
+}
+
+function all(last, found = []) {
+  if (!found.includes(last)) {
+    found.push(last);
+    for (const one of last.from) all(one, found);
+  }
+  return found;
+}
+
+function table(last) {
+  for (const one of all(last)) {
+    const from = one.from.map((each) => each.data).join(' and ');
+    console.log(String(one.data).padEnd(8) + (one.how || 'given').padEnd(10) + from);
+  }
+}
+
+const a = new Value(2);
+const shared = a.mul(a).add(a);                                     // 2 * 2 + 2
+const copies = new Value(2).mul(new Value(2)).add(new Value(2));   // 2 * 2 + 2
+
+const ROWS_SHARED = 0;   // how many rows the table of shared has: decide before you run it
+const ROWS_COPIES = 0;   // and the table of copies
+
+// How many times one is taken in, anywhere in the sum that ends in last.
+function uses(last, one) {
+  return 0;
+}
+
+console.log('shared');
+table(shared);
+console.log('copies');
+table(copies);
+console.log('a is taken in', uses(shared, a), 'times');
+```
+```js tests
+{
+  check('the rows of shared', () => ROWS_SHARED, 3);
+  check('the rows of copies', () => ROWS_COPIES, 5);
+  check('a is taken in three times in a * a + a', () => uses(shared, a), 3);
+  check('in copies, each 2 is taken in once', () => uses(copies, copies.from[1]), 1);
+  check('a value that is not in the sum is taken in 0 times', () => uses(shared, new Value(2)), 0);
+  check('in (x + x) * (x + x), with the one sum used twice, x is taken in twice', () => {
+    const x = new Value(1);
+    const twice = x.add(x);
+    return [uses(twice.mul(twice), x), uses(twice.mul(twice), twice)];
+  }, [2, 2]);
+}
+```
+```done
+Same numbers, different records. When the way back comes, a value taken in three times will be handed something three times, and part 2 says what to do with that.
+```
+```js answer
+class Value {
+  constructor(data, from = [], how = '') {
+    this.data = data;
+    this.from = from;
+    this.how = how;
+  }
+
+  add(other) {
+    return new Value(this.data + other.data, [this, other], '+');
+  }
+
+  mul(other) {
+    return new Value(this.data * other.data, [this, other], '*');
+  }
+}
+
+function all(last, found = []) {
+  if (!found.includes(last)) {
+    found.push(last);
+    for (const one of last.from) all(one, found);
+  }
+  return found;
+}
+
+function table(last) {
+  for (const one of all(last)) {
+    const from = one.from.map((each) => each.data).join(' and ');
+    console.log(String(one.data).padEnd(8) + (one.how || 'given').padEnd(10) + from);
+  }
+}
+
+const a = new Value(2);
+const shared = a.mul(a).add(a);
+const copies = new Value(2).mul(new Value(2)).add(new Value(2));
+
+const ROWS_SHARED = 3;
+const ROWS_COPIES = 5;
+
+function uses(last, one) {
+  let count = 0;
+  for (const each of all(last)) count += each.from.filter((from) => from === one).length;
+  return count;
+}
+```
+
 # Add and multiply
+## How far it moves
 Move `a` a little, and the result moves too. Its **slope** says how many times as far: the move of the result, divided by the small move of `a`. Another name for it is the **derivative**.
 
 - `a + b`: move `a` and the sum moves just as far. For `b` too: both slopes are 1.
@@ -251,7 +373,111 @@ for (let x = -2; x <= 2; x += 0.5) {
 }
 ```
 
+## A step of your own
+Every new step brings its own two slopes, and nothing else changes. Here are two more: `a - b`, and `a / b`.
+
+Work their slopes out on paper first. Move `a` a little, and how far does the result move? Then move `b`. For `a / b`, the slope for `b` is the hard one: try it with numbers, such as 6 / 3 and 6 / 3.1, before you write it down.
+
+The program prints what you kept beside what trying finds, for both.
+
+> **Then.** Write `sub` and `div`, each with its two slopes, so that kept and tried agree.
+
+```js start divide.js
+class Value {
+  constructor(data, from = [], how = '', slopes = []) {
+    this.data = data;
+    this.from = from;
+    this.how = how;
+    this.slopes = slopes;
+  }
+
+  add(other) {
+    return new Value(this.data + other.data, [this, other], '+', [1, 1]);
+  }
+
+  mul(other) {
+    return new Value(this.data * other.data, [this, other], '*', [other.data, this.data]);
+  }
+
+  sub(other) {
+    return new Value(0, [this, other], '-', [0, 0]);
+  }
+
+  div(other) {
+    return new Value(0, [this, other], '/', [0, 0]);
+  }
+}
+
+const little = 0.0001;
+function tried(step, x, y) {
+  const at = step(new Value(x), new Value(y)).data;
+  const movedX = step(new Value(x + little), new Value(y)).data;
+  const movedY = step(new Value(x), new Value(y + little)).data;
+  return [(movedX - at) / little, (movedY - at) / little].map((one) => Number(one.toFixed(3)));
+}
+
+for (const [x, y] of [[6, 3], [2, -4]]) {
+  const kept = [new Value(x).sub(new Value(y)), new Value(x).div(new Value(y))];
+  console.log(x + ' - ' + y + ' is', kept[0].data, '  kept', kept[0].slopes.join(' and '),
+    '  tried', tried((p, q) => p.sub(q), x, y).join(' and '));
+  console.log(x + ' / ' + y + ' is', kept[1].data, '  kept', kept[1].slopes.join(' and '),
+    '  tried', tried((p, q) => p.div(q), x, y).join(' and '));
+}
+```
+```js tests
+{
+  check('6 - 2 is 4', () => new Value(6).sub(new Value(2)).data, 4);
+  check('the slopes of 6 - 2', () => new Value(6).sub(new Value(2)).slopes, [1, -1]);
+  check('6 / 3 is 2', () => new Value(6).div(new Value(3)).data, 2);
+  check('the slopes of 6 / 3', () => new Value(6).div(new Value(3)).slopes, [1 / 3, -2 / 3]);
+  check('the slopes of 2 / -4', () => new Value(2).div(new Value(-4)).slopes, [-0.25, -0.125]);
+  check('both keep the two values they were made from', () => {
+    const [x, y] = [new Value(6), new Value(3)];
+    return [x.sub(y), x.div(y)].every((one) => one.from[0] === x && one.from[1] === y);
+  });
+}
+```
+```done
+The slope of `a / b` for `b` is minus `a` over `b` times `b`: a larger `b` makes the result smaller, and it matters less the larger `b` already is. Trying found it before you had to be sure.
+```
+```js answer
+class Value {
+  constructor(data, from = [], how = '', slopes = []) {
+    this.data = data;
+    this.from = from;
+    this.how = how;
+    this.slopes = slopes;
+  }
+
+  add(other) {
+    return new Value(this.data + other.data, [this, other], '+', [1, 1]);
+  }
+
+  mul(other) {
+    return new Value(this.data * other.data, [this, other], '*', [other.data, this.data]);
+  }
+
+  sub(other) {
+    return new Value(this.data - other.data, [this, other], '-', [1, -1]);
+  }
+
+  div(other) {
+    const slopes = [1 / other.data, -this.data / (other.data * other.data)];
+    return new Value(this.data / other.data, [this, other], '/', slopes);
+  }
+}
+
+const little = 0.0001;
+function tried(step, x, y) {
+  const at = step(new Value(x), new Value(y)).data;
+  const movedX = step(new Value(x + little), new Value(y)).data;
+  const movedY = step(new Value(x), new Value(y + little)).data;
+  return [(movedX - at) / little, (movedY - at) / little].map((one) => Number(one.toFixed(3)));
+}
+```
+
 # The way back
+## A grad for every value
 In `d = a * b + c`, how does `d` move when `a` moves a little? `a` is two steps away, and no value kept that slope.
 
 So go back one step at a time. Each value gets a **grad**, short for gradient: how many times as far the last value moves as this one, for a small move.
@@ -401,7 +627,194 @@ for (const [name, one] of Object.entries({ a, b, c, product, d })) {
 }
 ```
 
+## On paper first
+Before the engine does it, do it yourself once. Here the sum is `(a * b) * c`, with `a` at 3, `b` at -2 and `c` at 4. Call the first product `ab`.
+
+Start at the end with a grad of 1. Hand it back one step: what do `ab` and `c` get? Then hand back from `ab` to `a` and `b`, each its grad times its slope.
+
+> **Then.** Write the four grads you worked out in `PAPER`, before you run it. The program then works them out with `back`, to hold yours to.
+
+```js start paper.js
+class Value {
+  constructor(data, from = [], how = '', slopes = []) {
+    this.data = data;
+    this.from = from;
+    this.how = how;
+    this.slopes = slopes;
+    this.grad = 0;
+  }
+
+  add(other) {
+    return new Value(this.data + other.data, [this, other], '+', [1, 1]);
+  }
+
+  mul(other) {
+    return new Value(this.data * other.data, [this, other], '*', [other.data, this.data]);
+  }
+
+  back() {
+    for (let i = 0; i < this.from.length; i += 1) {
+      this.from[i].grad = this.grad * this.slopes[i];
+    }
+  }
+}
+
+// Worked out by hand, before it is run.
+const PAPER = { a: null, b: null, c: null, ab: null };
+
+const a = new Value(3);
+const b = new Value(-2);
+const c = new Value(4);
+const ab = a.mul(b);
+const out = ab.mul(c);
+out.grad = 1;
+out.back();
+ab.back();
+console.log('engine:', { a: a.grad, b: b.grad, c: c.grad, ab: ab.grad });
+console.log('paper: ', PAPER);
+```
+```js tests
+{
+  check('the grad of a', () => PAPER.a, -8);
+  check('the grad of b', () => PAPER.b, 12);
+  check('the grad of c', () => PAPER.c, -6);
+  check('the grad of ab', () => PAPER.ab, 4);
+}
+```
+```done
+`a` was handed 4 times -2, which is -8: everything that came after it, multiplied together. Of a product of many numbers, the grad of each is the product of all the others.
+```
+```js answer
+class Value {
+  constructor(data, from = [], how = '', slopes = []) {
+    this.data = data;
+    this.from = from;
+    this.how = how;
+    this.slopes = slopes;
+    this.grad = 0;
+  }
+
+  add(other) {
+    return new Value(this.data + other.data, [this, other], '+', [1, 1]);
+  }
+
+  mul(other) {
+    return new Value(this.data * other.data, [this, other], '*', [other.data, this.data]);
+  }
+
+  back() {
+    for (let i = 0; i < this.from.length; i += 1) {
+      this.from[i].grad = this.grad * this.slopes[i];
+    }
+  }
+}
+
+const PAPER = { a: -8, b: 12, c: -6, ab: 4 };
+```
+
+## What a grad is good for
+A grad says how far the result moves for a **small** move of one number. So the grads guess the result after a move, with no need to work the sum out again: the result as it was, and for each number its grad times its move.
+
+That guess is only good close by. In `a * b + c`, move all three by 0.01, and it is nearly right. Move them by 1, and it is not.
+
+> **Then.** Write `guess(moves)`, which takes a move for `a`, `b` and `c` and gives the result the grads foresee. Compare it with the sum worked out again.
+
+```js start guess.js
+class Value {
+  constructor(data, from = [], how = '', slopes = []) {
+    this.data = data;
+    this.from = from;
+    this.how = how;
+    this.slopes = slopes;
+    this.grad = 0;
+  }
+
+  add(other) {
+    return new Value(this.data + other.data, [this, other], '+', [1, 1]);
+  }
+
+  mul(other) {
+    return new Value(this.data * other.data, [this, other], '*', [other.data, this.data]);
+  }
+
+  back() {
+    for (let i = 0; i < this.from.length; i += 1) {
+      this.from[i].grad = this.grad * this.slopes[i];
+    }
+  }
+}
+
+const a = new Value(2);
+const b = new Value(-3);
+const c = new Value(10);
+const product = a.mul(b);
+const d = product.add(c);
+d.grad = 1;
+d.back();
+product.back();
+
+// The result the grads foresee, when a, b and c move by moves[0], moves[1] and moves[2].
+function guess(moves) {
+  return d.data;
+}
+
+const again = ([x, y, z]) => (a.data + x) * (b.data + y) + (c.data + z);
+for (const moves of [[0.01, 0.01, 0.01], [0.1, 0, 0], [1, 1, 1]]) {
+  console.log('moved by', moves.join(', '), '  guessed', guess(moves), '  again', again(moves));
+}
+```
+```js tests
+{
+  check('a small move of a alone', () => guess([0.1, 0, 0]), 3.7);
+  check('a small move of all three', () => Math.abs(guess([0.01, 0.01, 0.01]) - 4.0001) < 0.001);
+  check('a large move: the grads still foresee 4, though 5 comes out', () => guess([1, 1, 1]), 4);
+  check('a move of c alone is foreseen exactly', () => guess([0, 0, -3]), 1);
+}
+```
+```done
+Close by the guess is nearly exact, and far off it is wrong. This is why learning takes many small steps, each measured afresh: a grad is only true near where it was found.
+```
+```js answer
+class Value {
+  constructor(data, from = [], how = '', slopes = []) {
+    this.data = data;
+    this.from = from;
+    this.how = how;
+    this.slopes = slopes;
+    this.grad = 0;
+  }
+
+  add(other) {
+    return new Value(this.data + other.data, [this, other], '+', [1, 1]);
+  }
+
+  mul(other) {
+    return new Value(this.data * other.data, [this, other], '*', [other.data, this.data]);
+  }
+
+  back() {
+    for (let i = 0; i < this.from.length; i += 1) {
+      this.from[i].grad = this.grad * this.slopes[i];
+    }
+  }
+}
+
+const a = new Value(2);
+const b = new Value(-3);
+const c = new Value(10);
+const product = a.mul(b);
+const d = product.add(c);
+d.grad = 1;
+d.back();
+product.back();
+
+function guess(moves) {
+  return d.data + a.grad * moves[0] + b.grad * moves[1] + c.grad * moves[2];
+}
+```
+
 # A longer sum by yourself
+## Nothing filled in
 This time nothing is filled in. `add`, `mul` and `back` do nothing yet, and no comment says what goes in them. Everything they need is in the three labs before this one.
 
 The sum is one step longer: `(a * b + c) * f`. So `back` is called three times by hand, the last value first.
@@ -569,4 +982,123 @@ for (const [name, one] of Object.entries({ a, b, c, f, product, d, e })) {
   const found = name in tried ? String(tried[name]) : '';
   console.log(name.padEnd(10) + String(one.data).padEnd(9) + String(one.grad).padEnd(7) + found);
 }
+```
+
+## Somebody else's engine
+Here is the same sum on an engine somebody else wrote. It runs, and it prints a grad for everything. Some of them are wrong.
+
+Do not read the code first. Read the table: which rows disagree with trying, and which agree? What do the wrong ones have in common? Only then look for the line that does it.
+
+> **Then.** Find the one line that is wrong, and mend it, so that every grad agrees with trying.
+
+```js start theirs.js
+class Value {
+  constructor(data, from = [], how = '', slopes = []) {
+    this.data = data;
+    this.from = from;
+    this.how = how;
+    this.slopes = slopes;
+    this.grad = 0;
+  }
+
+  add(other) {
+    return new Value(this.data + other.data, [this, other], '+', [1, 1]);
+  }
+
+  mul(other) {
+    return new Value(this.data * other.data, [this, other], '*', [other.data, this.data]);
+  }
+
+  back() {
+    for (let i = 0; i < this.from.length; i += 1) {
+      this.from[i].grad = this.grad * this.slopes[0];
+    }
+  }
+}
+
+const a = new Value(2);
+const b = new Value(-3);
+const c = new Value(10);
+const f = new Value(-2);
+const product = a.mul(b);
+const d = product.add(c);
+const e = d.mul(f);
+e.grad = 1;
+e.back();
+d.back();
+product.back();
+
+const little = 0.0001;
+const again = (x, y, z, w) => (x * y + z) * w;
+const whole = again(a.data, b.data, c.data, f.data);
+const moved = (to) => Number(((to - whole) / little).toFixed(3));
+const tried = {
+  a: moved(again(a.data + little, b.data, c.data, f.data)),
+  b: moved(again(a.data, b.data + little, c.data, f.data)),
+  c: moved(again(a.data, b.data, c.data + little, f.data)),
+  f: moved(again(a.data, b.data, c.data, f.data + little)),
+};
+console.log('value'.padEnd(10) + 'grad'.padEnd(7) + 'tried');
+for (const [name, one] of Object.entries({ a, b, c, f })) {
+  console.log(name.padEnd(10) + String(one.grad).padEnd(7) + tried[name]);
+}
+```
+```js tests
+{
+  check('the grads of a, b, c and f', () => [a.grad, b.grad, c.grad, f.grad], [6, -4, -2, 4]);
+  check('a grad of 2 on 3 * 7 is handed back as 14 and 6', () => {
+    const [x, y] = [new Value(3), new Value(7)];
+    const z = x.mul(y);
+    z.grad = 2;
+    z.back();
+    return [x.grad, y.grad];
+  }, [14, 6]);
+  check('a sum hands back its grad to both', () => {
+    const [x, y] = [new Value(3), new Value(7)];
+    const z = x.add(y);
+    z.grad = 5;
+    z.back();
+    return [x.grad, y.grad];
+  }, [5, 5]);
+}
+```
+```done
+`b` and `f` were wrong, and both are the second number of a product: each was handed the slope that belongs to the first. In an add the two slopes are alike, so there the fault hid. A table held against trying finds such a fault in a minute, and reading the code can take an hour.
+```
+```js answer
+class Value {
+  constructor(data, from = [], how = '', slopes = []) {
+    this.data = data;
+    this.from = from;
+    this.how = how;
+    this.slopes = slopes;
+    this.grad = 0;
+  }
+
+  add(other) {
+    return new Value(this.data + other.data, [this, other], '+', [1, 1]);
+  }
+
+  mul(other) {
+    return new Value(this.data * other.data, [this, other], '*', [other.data, this.data]);
+  }
+
+  back() {
+    for (let i = 0; i < this.from.length; i += 1) {
+      this.from[i].grad = this.grad * this.slopes[i];
+    }
+  }
+}
+
+const a = new Value(2);
+const b = new Value(-3);
+const c = new Value(10);
+const f = new Value(-2);
+const product = a.mul(b);
+const d = product.add(c);
+const e = d.mul(f);
+e.grad = 1;
+e.back();
+d.back();
+product.back();
 ```
