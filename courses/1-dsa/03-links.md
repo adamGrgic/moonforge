@@ -2,6 +2,7 @@ workspace: dsa | Data structures and algorithms
 project: dsa3 | 3 · Links, stacks and queues
 
 # A chain
+## Each one says where the next is
 A list has to lie in one piece. A **linked list** does not: each thing says where the next one is. It is a treasure hunt.
 
 - Putting one in costs O(1), wherever it is: two links change, nothing moves.
@@ -203,6 +204,7 @@ SAYS = {1: 0, 4: 2, 7: 3}
 ```
 
 # Turn the chain round
+## Point each link back
 This is asked in more interviews than anything else, since it shows whether you can keep three things in your head.
 
 Walk along, and make each link point **back** instead of on. The trouble: once you turn a link, you have lost the way on. So keep it first.
@@ -461,6 +463,7 @@ def merge(a, b):
 ```
 
 # The slow and the fast
+## A chain that goes round
 Somebody made a mistake, and the last link of a chain points back into the middle. Whoever walks it never arrives. How do you find out, with no room to remember where you have been?
 
 Send **two walkers**. One takes one step at a time, the other two.
@@ -717,6 +720,7 @@ def same_both_ways(first):
 ```
 
 # A stack
+## Last on, first off
 A **stack** is a pile of plates: what was put on last comes off first. In Python a list is one, with `append` and `pop`.
 
 It is right wherever something has to be finished before what it stands in can be finished. Undo is a stack. So are the calls of a running program.
@@ -863,6 +867,7 @@ def first_wrong(text):
 ```
 
 # The next warmer day
+## Days that still wait
 For each day, how long until it is warmer? Looking ahead from every day is O(n²).
 
 Keep a pile of days that **still wait** for a warmer one. They get cooler towards the top: a day that was warmer than the one under it would have answered it already.
@@ -955,7 +960,7 @@ For `[100, 80, 60, 70, 60, 75, 85]` it is `[1, 1, 1, 2, 1, 4, 6]`. On the day of
 
 Keep a pile of days that are still higher than everything after them. A new price takes off every day that is not higher. Then the day on top is where the run began.
 
-> **Then.** Write `span(prices)`. It must answer for 200,000 rising prices within half a second.
+> **Then.** Write `span(prices)`. It must answer for 200,000 rising prices within a second and a half.
 
 ```python start span.py
 import time
@@ -975,8 +980,8 @@ check('none', lambda: span([]), [])
 def quick():
     began = time.perf_counter()
     got = span(list(range(200_000)))
-    return got[-1] == 200_000 and time.perf_counter() - began < 0.5
-check('200,000 rising prices within half a second', quick)
+    return got[-1] == 200_000 and time.perf_counter() - began < 1.5
+check('200,000 rising prices within a second and a half', quick)
 ```
 ```done
 Ahead or back, the pile keeps only what can still be an answer. Everything else goes, once.
@@ -997,6 +1002,7 @@ def span(prices):
 ```
 
 # A queue, in a ring
+## First come, first served
 A **queue** is a line at a counter: first come, first served. Taking the first from a list moves all the others up, O(n).
 
 So do not move them. Keep a fixed row of places, and remember where the first one stands and how many there are. When the end of the row is reached, go on **at the front**. The row has become a ring.

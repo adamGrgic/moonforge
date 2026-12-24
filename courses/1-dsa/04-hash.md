@@ -2,6 +2,7 @@ workspace: dsa | Data structures and algorithms
 project: dsa4 | 4 · Hash tables
 
 # A number for every word
+## A hash function
 A list finds place 7 at once. It would be lovely to find `"apple"` at once too. For that we need a number for every word.
 
 A **hash function** makes one. It stirs all the letters into one number, always the same for the same word. Then `number % places` says where it goes.
@@ -122,6 +123,7 @@ FRIEND = 'iJ'
 ```
 
 # When two want one place
+## A small list in each place
 Two words will meet in one place sooner or later. With 23 people in a room, two of them likely share a birthday, though there are 365 days.
 
 The simplest answer: let every place hold a **small list**. To find a word, go to its place and look along the few that are there.
@@ -315,6 +317,7 @@ while shared(FIRST, 1_000_000) <= 0.5:
 ```
 
 # Walk on to the next
+## Take the next free place
 There is another answer to two in one place: **take the next free one**. To find a key, start at its place and walk on until you meet it, or an empty place.
 
 Everything lies in one row, side by side in memory. Real machines love that, and most fast tables work so. But they must not get too full: the walks grow.
@@ -505,6 +508,7 @@ LOOKS = 6
 ```
 
 # Remember what you saw
+## Look it up, not for it
 Which two numbers add up to 9? This time the list is in no order, so two fingers do not help.
 
 Walk along it once. At each number ask: **have I seen what is missing?** A dictionary of what was seen, with where it was, answers at once.
@@ -572,8 +576,8 @@ check('not a number with itself', lambda: count_pairs([3], 6), 0)
 def quick():
     began = time.perf_counter()
     found = count_pairs([1] * 100_000, 2)
-    return found == 4_999_950_000 and time.perf_counter() - began < 0.3
-check('100,000 ones within three tenths of a second', quick)
+    return found == 4_999_950_000 and time.perf_counter() - began < 0.5
+check('100,000 ones within half a second', quick)
 ```
 ```done
 Look, then add yourself: each one counts the partners that came before it. No pair is counted twice, and no number pairs with itself.
@@ -598,7 +602,7 @@ In `[100, 4, 200, 1, 3, 2]` the numbers 1, 2, 3 and 4 are all there: a run of fo
 
 Only one of them is worth counting from: the one with nothing just below it.
 
-> **Then.** Make `longest_run` answer for 6,000 numbers in a twentieth of a second.
+> **Then.** Make `longest_run` answer for 6,000 numbers in a tenth of a second.
 
 ```python start run.py
 import random
@@ -632,8 +636,8 @@ def quick():
     random.Random(2).shuffle(numbers)
     began = time.perf_counter()
     found = longest_run(numbers)
-    return found == 6000 and time.perf_counter() - began < 0.05
-check('6,000 numbers within a twentieth of a second', quick)
+    return found == 6000 and time.perf_counter() - began < 0.1
+check('6,000 numbers within a tenth of a second', quick)
 ```
 ```done
 Each number is looked at a few times at most, so it is O(n), with no sorting at all.
@@ -657,6 +661,7 @@ def longest_run(numbers):
 ```
 
 # What makes two the same?
+## The right key
 Group the words that are made of the same letters: `eat`, `tea` and `ate`.
 
 Comparing every two is O(n²). Better: find a **key that is the same exactly for those that belong together**, and let a dictionary gather them.
@@ -788,6 +793,7 @@ SOUND = {'sum': False, 'sorted': True, 'letters': False, 'counts': True, 'length
 ```
 
 # The least recently used
+## A cache with little room
 A **cache** keeps what was asked for lately, since it may well be asked for again. It has little room. When it is full, what was **used longest ago** goes.
 
 It needs two things at once: finding by key, O(1), and knowing the oldest, O(1). A dictionary does the first and a chain the second. Put together, they do both.

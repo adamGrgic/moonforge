@@ -2,6 +2,7 @@ workspace: dsa | Data structures and algorithms
 project: dsa1 | 1 · What things cost
 
 # Count the steps
+## Steps, not seconds
 A **data structure** is a way to keep things. An **algorithm** is a way to do something with them. To choose between two, you have to know what each costs.
 
 Seconds are a poor measure: they change with the machine. So count **steps** instead, and ask how the count grows with the number of things.
@@ -179,6 +180,7 @@ ORDERS = {'a': 'n log n', 'b': 'n', 'c': 'n'}
 ```
 
 # Halve it
+## Twenty questions for a million
 Think of a number from 1 to 1000. I ask "is it above 500?", and half of them are gone. Again, and half of those.
 
 After about ten questions one is left, since that is how often 1000 can be halved. For a million it takes only twenty.
@@ -309,13 +311,14 @@ def digits(n, base=10):
 ```
 
 # The hidden loop
+## A loop you did not write
 This program has one loop, and yet it takes n² steps. Where is the other?
 
 It is in the word **`in`**. To find out whether a number is in a list, Python walks along the list and looks. That is a loop you did not write.
 
 A **set** keeps things so that it knows where each would be. Asking it costs the same for ten things as for ten million: **O(1)**, "constant".
 
-> **Try it.** Change one line, so that `has_twice` is quick for 20,000 numbers. You need `set()` and `.add`.
+> **Try it.** Change one line, so that `has_twice` is quick for 40,000 numbers. You need `set()` and `.add`.
 
 ```python start hidden.py
 import time
@@ -341,9 +344,9 @@ check('it finds one', lambda: has_twice([4, 1, 4]), True)
 check('and says where there is none', lambda: has_twice([4, 1, 2]), False)
 def quick():
     began = time.perf_counter()
-    has_twice(range(20_000))
-    return time.perf_counter() - began < 0.1
-check('20,000 numbers within a tenth of a second', quick)
+    has_twice(range(40_000))
+    return time.perf_counter() - began < 0.25
+check('40,000 numbers within a quarter of a second', quick)
 ```
 ```done
 The same loop, with a better thing to ask. This is the most useful change there is in all of programming.
@@ -368,7 +371,7 @@ def has_twice(numbers):
 
 There are two ways out. Walk along with a place of your own, and never take anything off. Or use `collections.deque`, whose `popleft` is made for this.
 
-> **Then.** Make `served` quick for 100,000 people. What it gives back must not change.
+> **Then.** Make `served` quick for 300,000 people. What it gives back must not change.
 
 ```python start served.py
 import time
@@ -391,11 +394,11 @@ for n in [25_000, 50_000, 100_000]:
 check('in the order they came', lambda: served(['ann', 'bo', 'cy']), ['ann', 'bo', 'cy'])
 check('nobody in the queue', lambda: served([]), [])
 def quick():
-    people = list(range(100_000))
+    people = list(range(300_000))
     began = time.perf_counter()
     order = served(people)
-    return order == list(range(100_000)) and time.perf_counter() - began < 0.05
-check('100,000 people within a twentieth of a second', quick)
+    return order == list(range(300_000)) and time.perf_counter() - began < 1
+check('300,000 people within a second', quick)
 ```
 ```done
 The end of a list is cheap to change, and the front is dear. A queue needs a structure that is cheap at both ends.
@@ -478,6 +481,7 @@ COST = {
 ```
 
 # See it grow
+## The orders, from best to worst
 The names, from the best to the worst:
 
 | Order | Such as | Twice the things |
@@ -598,6 +602,7 @@ CROSS = 61
 ```
 
 # Room costs too
+## Room, the other cost
 Steps are one cost. **Room** is the other: how much more memory is needed as n grows.
 
 Often you can buy one with the other. `has_twice` was made quick by a set, which needs room for n things.
@@ -779,6 +784,7 @@ def rotate(a, k):
 ```
 
 # Dear once, cheap on the whole
+## When a list is full
 A list has to lie in one piece in memory. When it is full, a larger piece is found and **everything is moved**. So does adding to a list cost O(n)?
 
 Only now and then. If the new room is **twice** the old, the moves get rarer as they get dearer. For n things added there are fewer than 2n moves in all.

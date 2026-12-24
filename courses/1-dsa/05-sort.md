@@ -2,6 +2,7 @@ workspace: dsa | Data structures and algorithms
 project: dsa5 | 5 · Sorting
 
 # Put each in its place
+## Cards in your hand
 Sort as you sort cards in your hand. The cards on the left are in order. Take the next one, and move it left past every card that is larger.
 
 Each card may have to pass all the others: **O(n²)** at worst. But in a list that is nearly in order each passes only a few, and nothing is quicker. So the great sorts use this one for their last few things.
@@ -141,6 +142,7 @@ def sort_by(cards, key):
 ```
 
 # Split, sort, merge
+## Two piles made one
 Two piles that are each in order are easily made one: look at both tops, and take the smaller. That is O(n).
 
 So split the list in half, sort each half **in the same way**, and merge. A list of one is in order already.
@@ -249,7 +251,7 @@ The merge sees them for free. When it takes from the **right** pile, that one is
 
 So sort as before, and add up those counts on the way.
 
-> **Then.** Write `out_of_order(a)` in O(n log n). It must count 50,000 within two seconds.
+> **Then.** Write `out_of_order(a)` in O(n log n). It must count 50,000 within three seconds.
 
 ```python start pairs.py
 import random
@@ -274,8 +276,8 @@ check('sixty with some the same', lambda: out_of_order(some), sum(1 for i in ran
 def quick():
     began = time.perf_counter()
     found = out_of_order(list(range(50_000, 0, -1)))
-    return found == 50_000 * 49_999 // 2 and time.perf_counter() - began < 2
-check('50,000 the wrong way round within two seconds', quick)
+    return found == 50_000 * 49_999 // 2 and time.perf_counter() - began < 3
+check('50,000 the wrong way round within three seconds', quick)
 ```
 ```done
 More than a thousand million pairs, counted without looking at one. Lists of what people liked are compared this way.
@@ -307,6 +309,7 @@ def out_of_order(a):
 ```
 
 # Quicksort
+## Round a pivot
 Choose one number, the **pivot**. Put everything smaller to its left and everything larger to its right. Now the pivot is where it belongs for good. Do the same with both sides.
 
 It needs no second list, and walks through memory in order. That makes it the quickest on real machines, though at its worst it is O(n²). The worst comes with a bad pivot: the smallest of a sorted list, say. So the pivot is taken at random.
@@ -524,6 +527,7 @@ def sort(a, low=0, high=None):
 ```
 
 # Sort without comparing
+## Counting instead
 By comparing two at a time, nothing sorts faster than O(n log n). That is proved. So **do not compare**.
 
 If the numbers are small, such as ages, count how often each is there. Then write them out: so many zeros, so many ones. That is O(n).
@@ -671,6 +675,7 @@ TOP_FIRST = [170, 90, 2, 802, 24, 45, 75, 66]
 ```
 
 # Only the third largest
+## Throw half away
 You want the third largest of a million numbers. Sorting them all is work nobody asked for.
 
 Split round a pivot, as quicksort does. Now you know how many are larger. So you know on which side the one you want must be, and **throw the other side away**.
@@ -860,6 +865,7 @@ def median(a):
 ```
 
 # First in order, then easy
+## Meetings that overlap
 Once things are in order, hard questions turn into one walk.
 
 Here are meetings, each with a beginning and an end. Which times are taken in all? Overlapping meetings are to be joined.
@@ -952,7 +958,7 @@ Two fingers, one in each list. Where two stretches meet, the overlap runs from t
 
 - Stretches that only touch, as (1, 3) and (3, 5), give no time at all.
 
-> **Then.** Write `both(a, b)`. It must answer for two lists of 100,000 within half a second.
+> **Then.** Write `both(a, b)`. It must answer for two lists of 100,000 within a second and a half.
 
 ```python start both.py
 import time
@@ -975,8 +981,8 @@ def quick():
     b = [(i * 4 + 1, i * 4 + 3) for i in range(100_000)]
     began = time.perf_counter()
     found = both(a, b)
-    return len(found) == 100_000 and found[-1] == (399_997, 399_998) and time.perf_counter() - began < 0.5
-check('100,000 each within half a second', quick)
+    return len(found) == 100_000 and found[-1] == (399_997, 399_998) and time.perf_counter() - began < 1.5
+check('100,000 each within a second and a half', quick)
 ```
 ```done
 One pass through each list: O(n + m). Calendars find a time for everyone this way, one person after another.

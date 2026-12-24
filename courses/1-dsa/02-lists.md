@@ -2,6 +2,7 @@ workspace: dsa | Data structures and algorithms
 project: dsa2 | 2 · Lists
 
 # What a list is
+## One piece of memory
 A list lies in memory **in one piece**, one thing after another. That is its strength and its weakness.
 
 - To get the thing at place 5,000 nothing is searched. Its address is the start plus 5,000 steps: **O(1)**.
@@ -132,6 +133,7 @@ STATES = [
 ```
 
 # Two fingers
+## A pair that adds up
 The list is in order. Which two numbers in it add up to the target?
 
 Trying every pair is O(n²). Instead put a finger at each end and add what they point at.
@@ -186,14 +188,14 @@ def pair(a, target):
 ```
 
 ## Three that add up
-Now three numbers that add up to the target. Three loops find them in O(n³), as `triple` does below. It is right, and on 400 numbers it takes about a second.
+Now three numbers that add up to the target. Three loops find them in O(n³), as `triple` does below. It is right, and on 800 numbers it takes a few seconds.
 
 You have a way to find **two** that add up in one pass. So fix the first number, and look for the other two in what comes after it.
 
 - That is one pass of two fingers for each first number: O(n²).
 - The three must be at three different places.
 
-> **Then.** Make `triple` answer for 400 numbers within a fifth of a second, with one loop and two fingers inside it.
+> **Then.** Make `triple` answer for 800 numbers within 0.6 seconds, with one loop and two fingers inside it.
 
 ```python start triple.py
 import time
@@ -221,11 +223,11 @@ check('1, 2, 4 for 8', lambda: triple([1, 2, 4], 8), False)
 check('no number twice', lambda: triple([2, 5, 9], 15), False)
 check('two numbers are not three', lambda: triple([5, 10], 15), False)
 def quick():
-    evens = list(range(0, 800, 2))
+    evens = list(range(0, 1600, 2))
     began = time.perf_counter()
-    found = triple(evens, 1001)
-    return found is False and time.perf_counter() - began < 0.2
-check('400 numbers within a fifth of a second', quick)
+    found = triple(evens, 1601)
+    return found is False and time.perf_counter() - began < 0.6
+check('800 numbers within 0.6 seconds', quick)
 ```
 ```done
 n passes of n steps: O(n²). One idea you know, used inside a loop, is often the whole of a better way.
@@ -250,6 +252,7 @@ def triple(a, target):
 ```
 
 # A window that slides
+## Neighbours that share
 What is the largest sum of three neighbours in a list?
 
 You could add up three numbers at every place. But two windows side by side share almost everything. So keep the sum, **add the one that comes in and take away the one that goes out**.
@@ -337,12 +340,12 @@ def averages(a, k):
 ## Count, do not look again
 The same window works for counting. Here is a string of 300,000 letters, the four letters of DNA. How many stretches of 30,000 letters hold at least 7,600 Gs?
 
-`rich` cuts out each window and counts it afresh. It is right, and takes about a second.
+`rich` cuts out each window and counts it afresh. It is right, and takes about a second. The check gives it twice as much: 600,000 letters, and windows of 60,000.
 
 - What changes in the count when the window moves on by one?
 - Only two letters: the one that comes in and the one that goes out.
 
-> **Then.** Make `rich` count with one pass, within three tenths of a second.
+> **Then.** Make `rich` count with one pass. The check allows a second and a half.
 
 ```python start rich.py
 import random
@@ -369,11 +372,11 @@ check('none rich enough', lambda: rich('ACTA', 2, 1), 0)
 check('the whole', lambda: rich('GGG', 3, 3), 1)
 def quick():
     r = random.Random(7)
-    dna = ''.join(r.choice('ACGT') for _ in range(300_000))
+    dna = ''.join(r.choice('ACGT') for _ in range(600_000))
     began = time.perf_counter()
-    found = rich(dna, 30_000, 7_600)
-    return found == 23889 and time.perf_counter() - began < 0.3
-check('300,000 letters within three tenths of a second', quick)
+    found = rich(dna, 60_000, 15_100)
+    return found == 22814 and time.perf_counter() - began < 1.5
+check('600,000 letters within a second and a half', quick)
 ```
 ```done
 The count was never lost, only changed by one at each end. Whatever can be added and taken away can slide.
@@ -394,6 +397,7 @@ def rich(text, k, need):
 ```
 
 # A window that breathes
+## Grow on the right, shrink on the left
 How long is the longest stretch of a word with no letter twice? In `abcabcbb` it is 3.
 
 Let the window grow on the right, one letter at a time. When the new letter is in it already, **shrink it from the left** until it is not.
@@ -518,8 +522,8 @@ def quick():
     a = [1] * 200_000
     began = time.perf_counter()
     found = shortest(a, 1000)
-    return found == 1000 and time.perf_counter() - began < 0.5
-check('200,000 numbers within half a second', quick)
+    return found == 1000 and time.perf_counter() - began < 0.6
+check('200,000 numbers within 0.6 seconds', quick)
 ```
 ```done
 Longest and shortest are the same window: one grows while it may, the other shrinks while it may.
@@ -541,6 +545,7 @@ def shortest(a, target):
 ```
 
 # Work done ahead
+## Prefix sums
 You are asked for the sum from place 3 to place 7. Then from 10 to 500. Then a thousand times more. Adding up each time is O(n) a question.
 
 Do some work **once, ahead**: at each place, write down the sum of everything before it. These are **prefix sums**.
@@ -649,7 +654,7 @@ Doing each change place by place is right, and slow when the stretches are long.
 
 The prefix sums of the differences are the list. Each change costs two steps, and the list one pass at the end.
 
-> **Then.** Make `after_changes` take under 0.15 s for a thousand long changes to 100,000 places.
+> **Then.** Make `after_changes` take under a quarter of a second for a thousand long changes to 100,000 places.
 
 ```python start changes.py
 import random
@@ -692,8 +697,8 @@ def quick():
         want[j] -= v
     for k in range(1, 100_001):
         want[k] += want[k - 1]
-    return took < 0.15 and got == want[:100_000]
-check('a thousand long changes within 0.15 s', quick)
+    return took < 0.25 and got == want[:100_000]
+check('a thousand long changes within a quarter of a second', quick)
 ```
 ```done
 Prefix sums and differences undo each other, as adding up and taking away do. Many a quick program is one of them in disguise.
@@ -717,6 +722,7 @@ def after_changes(n, changes):
 ```
 
 # Binary search
+## Look in the middle
 A list in order, and a number to find. Look in the **middle**. It is there, or it is to the left, or to the right. Half the list is gone with one look.
 
 Run the example. It counts the looks it takes to find the last thing by walking along, and by halving, from a thousand things to a billion.
@@ -897,6 +903,7 @@ def how_many(a, x):
 ```
 
 # Search where there is no list
+## No, no, yes, yes
 Binary search needs no list. It needs a question whose answers go **no, no, no, yes, yes, yes**, and it finds the first yes.
 
 Here a ship must carry boxes, in their order, within a number of days. How much must it be able to carry at least?

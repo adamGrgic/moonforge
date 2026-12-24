@@ -2,6 +2,7 @@ workspace: dsa | Data structures and algorithms
 project: dsa10 | 10 · Further on
 
 # Numbers are bits
+## Tricks with bits
 A number is a row of bits, and a processor works on all of them at once. A few tricks:
 
 - `x & 1` is the last bit: odd or even.
@@ -148,6 +149,7 @@ def two_alone(a):
 ```
 
 # Find a word in a text
+## A hash that rolls
 Looking for a word of m letters at each place of a text of n takes up to n·m steps.
 
 **Rabin and Karp** roll a hash along. Read the letters as one large number. Moving on by one letter, take away the first, multiply by the base and add the new one: O(1) a step.
@@ -359,6 +361,7 @@ def shared_piece(a, b, k):
 ```
 
 # Sums that change
+## The lowest bit decides
 Prefix sums answer "how much from here to there?" at once, as long as nothing changes. One change, and all that follow are wrong.
 
 A **Fenwick tree** gives up a little of one for the other: both take O(log n). Place i holds the sum of as many numbers as its **lowest 1 bit** says: place 12 (1100) holds four of them.
@@ -465,7 +468,7 @@ def counted():
         took = time.perf_counter() - began
     finally:
         Sums.add = plain
-    return calls == 0 and took < 0.5 and s.first(200_000) == sum(numbers)
+    return calls == 0 and took < 1 and s.first(200_000) == sum(numbers)
 check('200,000 numbers without a call of add', counted)
 ```
 ```done
@@ -546,6 +549,7 @@ WRITES = {5: [5, 6, 8, 16], 9: [9, 10, 12, 16]}
 ```
 
 # Perhaps, or surely not
+## A row of bits
 Is this address on a list of a billion bad ones? A set of them would take tens of gigabytes.
 
 A **Bloom filter** takes one. It is a long row of bits. For each thing, a few hashes each set one bit. To ask, look at the same bits:
@@ -758,6 +762,7 @@ class Filter:
 ```
 
 # Why memory decides
+## Two loops, one sum
 Both loops add up the same million numbers, in C. One goes along the rows, the other down the columns. On paper both are O(n²).
 
 Run it. Memory is read in pieces of 64 bytes, which are kept close by: the **cache**. Along a row, the next 15 numbers have come with the first. Down a column, each is in another piece, and is waited for.

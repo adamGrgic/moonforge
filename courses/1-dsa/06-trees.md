@@ -2,6 +2,7 @@ workspace: dsa | Data structures and algorithms
 project: dsa6 | 6 · Trees and heaps
 
 # A tree, and how to think of it
+## Ask the sides
 A **tree** is a node with smaller trees under it. That sentence is also how to work with one: solve it for the smaller trees, and put the answers together.
 
 How high is a tree? An empty one is 0 high. Any other is **one more than the higher of its two sides**. That is the whole program.
@@ -183,6 +184,7 @@ SAYS = {'depths': 6, 'ends': [1, 6, 10]}
 ```
 
 # Ways to walk through it
+## Four orders
 In which order should the nodes be visited? Three ways go down one side whole before the other:
 
 - **before**: the node, left, right. To copy a tree.
@@ -355,6 +357,7 @@ LEVELS = [5, 2, 8, 1, 4, 9, 3]
 ```
 
 # A tree that is searched
+## Smaller left, larger right
 In a **search tree** everything to the left of a node is smaller, and everything to the right is larger. So finding is binary search, one step down each time.
 
 Unlike a sorted list, putting one in is as cheap as finding its place.
@@ -562,6 +565,7 @@ def low_tree(values):
 ```
 
 # Is it one at all?
+## A check that is too simple
 Is this a search tree? It is tempting to check that each left child is smaller and each right child larger. That is **wrong**:
 
 ```
@@ -739,6 +743,7 @@ def swapped(tree):
 ```
 
 # A heap
+## The smallest on top
 Often only the smallest matters: the next job, the nearest place. A **heap** keeps the smallest at the top, and is content with that.
 
 It is a tree that needs no links, since it lies in a list. The children of place `i` are at `2i + 1` and `2i + 2`, its parent at `(i - 1) // 2`.
@@ -759,6 +764,7 @@ for i in range(len(heap)):
     print(f'place {i} holds {heap[i]}, and its children hold {children}')
 ```
 
+## What a heap promises
 Every parent is smaller than its children, and nothing more is promised: 6, at the bottom, is smaller than 7 and 8 a level above it.
 
 <!-- cell -->
@@ -957,6 +963,7 @@ AFTER = {1: [2, 3, 8, 7, 5, 9], 2: [3, 5, 8, 7, 9]}
 ```
 
 # The best ten of a stream
+## A heap of ten
 Numbers come without end, and at any moment you want the ten largest so far. You cannot keep them all.
 
 Keep a heap of **ten**, with the **smallest of the ten on top**. A new number is compared with that one alone. Is it larger? Then it takes its place.
@@ -1106,6 +1113,7 @@ def merged(lists):
 ```
 
 # A tree of letters
+## Words that begin alike
 Type `al`, and see `algebra` and `algorithm` offered. A dictionary cannot do that: it knows whole words only.
 
 A **trie** has a letter on each step down. Words that begin alike share their way. To find all that begin with `al`, go two steps down, and gather what is below.
@@ -1179,7 +1187,7 @@ for word in ['algebra', 'algorithm', 'apple', 'al', 'bat']:
 ## How many begin so?
 To say how many words begin with `a`, `begins` gathers all of them. For a list of names that a box suggests as you type, that is too slow.
 
-Trade room for time. Let each node keep a **count** of the words that pass through it, under the key `'#'`. `put` adds one at every node on its way. Then the answer is one walk down, and a look at the count.
+Trade room for time. Let each node keep a **count** of the words that pass through it, under the key `'#'`. `put` adds one at every node on its way. Then the answer is one walk down, and a look at the count. The check counts every look at a node.
 
 > **Then.** Change `put` to keep the counts, let `begins` pass over them, and write `count_begins(trie, start)`. The words put in are all different.
 
@@ -1210,14 +1218,39 @@ check('a and b', lambda: [count_begins(made(['algebra', 'algorithm', 'apple', 'a
 check('nothing begins so', lambda: count_begins(made(['bat']), 'x'), 0)
 check('all of them', lambda: count_begins(made(['bat', 'be', 'b']), ''), 3)
 check('begins still works', lambda: begins(made(['bat', 'be']), 'b'), ['bat', 'be'])
-def quick():
+class Watched(dict):
+    looks = 0
+    def __getitem__(self, key):
+        Watched.looks += 1
+        return super().__getitem__(key)
+    def get(self, key, default=None):
+        Watched.looks += 1
+        return super().get(key, default)
+    def __contains__(self, key):
+        Watched.looks += 1
+        return super().__contains__(key)
+    def __iter__(self):
+        Watched.looks += 1
+        return super().__iter__()
+    def items(self):
+        Watched.looks += 1
+        return super().items()
+    def keys(self):
+        Watched.looks += 1
+        return super().keys()
+    def values(self):
+        Watched.looks += 1
+        return super().values()
+def watched(trie):
+    return Watched({key: watched(one) if isinstance(one, dict) else one for key, one in trie.items()})
+def few():
     r = random.Random(4)
     all = {''.join(r.choice('abcdefghij') for _ in range(8)) for _ in range(20_000)}
-    trie = made(all)
-    began = time.perf_counter()
-    found = [count_begins(trie, letter) for letter in 'abcdefghij' * 20]
-    return sum(found[:10]) == len(all) and time.perf_counter() - began < 0.02
-check('200 questions within a fiftieth of a second', quick)
+    trie = watched(made(all))
+    Watched.looks = 0
+    found = [count_begins(trie, letter) for letter in 'abcdefghij']
+    return sum(found) == len(all) and Watched.looks <= 100
+check('ten questions of 20,000 words, in at most 100 looks', few)
 ```
 ```done
 A number at every node, and the question costs the length of what was typed. Many a structure is made quick by one number kept up to date.

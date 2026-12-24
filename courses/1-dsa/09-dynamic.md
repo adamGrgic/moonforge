@@ -2,6 +2,7 @@ workspace: dsa | Data structures and algorithms
 project: dsa9 | 9 · Dynamic programming
 
 # Never work it out twice
+## Recursion that remembers
 Each Fibonacci number is the sum of the two before it. Written just so, `fib(30)` makes over a million calls, since it works out the same numbers again and again.
 
 **Write down what you have worked out.** Before working out, look whether it is there. Now `fib(30)` takes 31 steps.
@@ -136,6 +137,7 @@ def ways(n):
 ```
 
 # From the smallest up
+## What was the last coin?
 The fewest coins for 11, with coins of 1, 4 and 5? Greedy says 5 + 5 + 1, three coins, and is right. For 8 it says 5 + 1 + 1 + 1, and is wrong: 4 + 4.
 
 Ask instead: **what was the last coin?** If it was a 4, the rest was the best for 7. So the best for 11 is one more than the best of 10, 7 and 6.
@@ -271,6 +273,7 @@ def ways(coins, amount):
 ```
 
 # Take it or leave it
+## A bag of 10 kilos
 A bag holds 10 kilos. Each thing has a weight and a worth. What is the most you can carry?
 
 Trying every bag works, for four things. Run the example, and see what forty would take.
@@ -431,6 +434,7 @@ TAKEN = [1, 2]
 ```
 
 # How far apart are two words?
+## Three kinds of change
 From `kitten` to `sitting` takes three changes: k to s, e to i, and a g at the end. A change puts in, takes out or replaces one letter.
 
 Look at the **last letters** of both. Are they the same? Then they cost nothing, and it is the distance without them. Otherwise it is 1 more than the least of three smaller cases:
@@ -581,6 +585,7 @@ def shared(a, b):
 ```
 
 # The longest way up
+## Runs that rise
 Strike out numbers from a list until what is left only rises. How long can it be? In 10, 9, 2, 5, 3, 7, 101, 18 it is 4: 2, 3, 7, 18.
 
 The plain way asks at each number: what is the longest that **ends here**? One more than the longest that ends at a smaller number before it. That is O(n²).

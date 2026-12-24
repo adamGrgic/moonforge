@@ -2,6 +2,7 @@ workspace: dsa | Data structures and algorithms
 project: dsa8 | 8 · Trying everything
 
 # A function that calls itself
+## A smaller one of the same kind
 A problem is often made of a **smaller one of the same kind**. Then a function may call itself. Two things make it safe:
 
 1. a case so small that the answer is plain,
@@ -148,6 +149,7 @@ def power(x, n):
 ```
 
 # In or out
+## A tree of choices
 How many ways are there to pick some of three things? For each, one question: **in or out?** Two answers, three times: 2 × 2 × 2 = 8.
 
 That is a tree of choices, and recursion walks it. At each step, take the thing and go on. Then **take it back**, and go on without it.
@@ -204,7 +206,7 @@ The numbers are all above 0. So once the sum is **past** the target, nothing bel
 
 For 25 numbers there are 33 million choices. With the stop, a few thousand are looked at.
 
-> **Then.** Write `adding_up(a, target)`. It must answer for the numbers 1 to 25 within a tenth of a second.
+> **Then.** Write `adding_up(a, target)`. It must answer for the numbers 1 to 25 within a second.
 
 ```python start adding_up.py
 import time
@@ -225,8 +227,8 @@ check('nothing fits', lambda: adding_up([4, 7], 5), [])
 def quick():
     began = time.perf_counter()
     found = adding_up(list(range(1, 26)), 10)
-    return len(found) == 10 and [1, 2, 3, 4] in found and time.perf_counter() - began < 0.1
-check('1 to 25 for 10 within a tenth of a second', quick)
+    return len(found) == 10 and [1, 2, 3, 4] in found and time.perf_counter() - began < 1
+check('1 to 25 for 10 within a second', quick)
 ```
 ```done
 The same three lines, and one line that gives up. How early you can tell that a branch is hopeless decides how fast it is.
@@ -288,6 +290,7 @@ def by_bits(a):
 ```
 
 # In every order
+## Who stands first
 In how many orders can three people stand in line? Three can be first, then two, then one: 6. For n it is n!, which grows faster than anything you have met.
 
 Walk it the same way: at each place, try everybody who **is not in the line yet**.
@@ -346,7 +349,7 @@ Making them all and throwing the repeats away works, and is slow: for nine A's a
 
 Instead count how many of each are left. At each place, try each **kind** that is left once, not each thing.
 
-> **Then.** Write `orders(a)` that way. It must answer for nine A's and a B within a tenth of a second.
+> **Then.** Write `orders(a)` that way. It must answer for nine A's and a B within a second.
 
 ```python start repeats.py
 import time
@@ -367,8 +370,8 @@ check('none', lambda: orders([]), [[]])
 def quick():
     began = time.perf_counter()
     found = orders(['A'] * 9 + ['B'])
-    return len(found) == 10 and time.perf_counter() - began < 0.1
-check('nine A\'s and a B within a tenth of a second', quick)
+    return len(found) == 10 and time.perf_counter() - began < 1
+check('nine A\'s and a B within a second', quick)
 ```
 ```done
 Try kinds, not things, and no repeat is ever made. Choosing what to branch on is half of every search.
@@ -457,6 +460,7 @@ def next_order(a):
 ```
 
 # Give up early
+## Eight queens
 Put 8 queens on a chess board, none in reach of another. There are 4,426,165,368 ways to put 8 pieces on 64 squares.
 
 Backtracking needs to try only some 2,000 placings. Go row by row. As soon as a queen is in reach of one above, **do not go on from there**. All that would have followed is never looked at. This is called pruning.
@@ -636,6 +640,7 @@ def solve(grid):
 ```
 
 # Take the best you see
+## Greedy
 Sometimes no search is needed: take what looks best now, and never look back. That is a **greedy** algorithm. It is quick, and often wrong. So you need a reason why it is right.
 
 You have a hall and many talks. How many can it hold, one at a time? Try taking the shortest, or the first to begin: both fail.

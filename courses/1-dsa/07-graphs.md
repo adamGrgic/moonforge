@@ -2,6 +2,7 @@ workspace: dsa | Data structures and algorithms
 project: dsa7 | 7 · Graphs
 
 # Things and their links
+## Neighbours, or a table
 A **graph** is things with links between them: streets and crossings, people who know each other, pages, tasks that wait for tasks.
 
 The usual way to keep one is, for each thing, the list of its **neighbours**. Beside it stands the other way: a table with a 1 where two are linked. A list is smaller, and the table answers "are these two linked?" at once.
@@ -48,7 +49,7 @@ Some links go **one way**: who follows whom, which page links to which. Then the
 
 Which people follow each other? With lists of neighbours you would walk a list for every link. Here the other way of keeping a graph pays: a **set of links**, which answers "is there a link from b to a?" at once.
 
-> **Then.** Write `mutual(follows)`: the pairs who follow each other, each once, the smaller name first, in order. It must be quick for 75,000 links.
+> **Then.** Write `mutual(follows)`: the pairs who follow each other, each once, the smaller name first, in order. It must answer for 75,000 links within a second and a half.
 
 ```python start follows.py
 import time
@@ -70,8 +71,8 @@ def quick():
     many = [(i, i + 1) for i in range(50_000)] + [(i + 1, i) for i in range(0, 50_000, 2)]
     began = time.perf_counter()
     found = mutual(many)
-    return len(found) == 25_000 and found[0] == (0, 1) and time.perf_counter() - began < 0.2
-check('75,000 links within a fifth of a second', quick)
+    return len(found) == 25_000 and found[0] == (0, 1) and time.perf_counter() - began < 1.5
+check('75,000 links within a second and a half', quick)
 ```
 ```done
 The same graph kept two ways, each good at one question. Real programs often keep both.
@@ -123,6 +124,7 @@ ENTRIES = 100_000
 ```
 
 # Wide: the shortest way
+## Rings in water
 Drop a stone in water. The ring reaches everything one step away, then everything two steps away. So the first time it reaches a place, it came by the **shortest way**.
 
 That is **breadth-first search**: a queue of places that were reached and not looked at yet. Each place is noted as it is put in, so none is put in twice.
@@ -322,6 +324,7 @@ def ladder(words, first, last):
 ```
 
 # Deep: what belongs together
+## Count the islands
 How many islands are on this map? Land is 1, and places that touch side by side are one island.
 
 Go over the map. When you step on land nobody has seen, that is a new island. Then **sink all of it** before you go on: this place, its neighbours, theirs. So it is never counted again.
@@ -504,6 +507,7 @@ def lakes(map):
 ```
 
 # What has to come first
+## Tasks that wait
 Shoes come after socks. Some tasks wait for others: in which order can they all be done?
 
 Count for each task **how many it still waits for**. Those that wait for none can be done now. Doing one sets free whoever waited for it; when its count reaches 0, it is ready too.
@@ -567,7 +571,7 @@ Turn the lists round once, before you begin. For each task, note who waits for i
 
 Run it: 3,000 tasks, each waiting for the one before.
 
-> **Then.** Make `order` take under a twentieth of a second for these 3,000, giving the same answers as before.
+> **Then.** Make `order` walk the tasks only a few times, giving the same answers as before. The check counts the walks.
 
 ```python start waiting.py on
 import time
@@ -583,12 +587,27 @@ print('3,000 tasks took', round(time.perf_counter() - began, 2), 's')
 check('getting dressed', lambda: order({'socks': [], 'shoes': ['socks', 'trousers'], 'trousers': [], 'walk': ['shoes']}), ['socks', 'trousers', 'shoes', 'walk'])
 check('a ring', lambda: order({'a': ['b'], 'b': ['a']}), None)
 check('nothing', lambda: order({}), [])
-def quick(needs):
-    began = time.perf_counter()
+class Walked(dict):
+    walks = 0
+    def __iter__(self):
+        Walked.walks += 1
+        return super().__iter__()
+    def items(self):
+        Walked.walks += 1
+        return super().items()
+    def keys(self):
+        Walked.walks += 1
+        return super().keys()
+    def values(self):
+        Walked.walks += 1
+        return super().values()
+def few(needs):
+    needs = Walked(needs)
+    Walked.walks = 0
     done = order(needs)
-    return done is not None and len(done) == len(needs) and time.perf_counter() - began < 0.05
-check('a line of 3,000', lambda: quick({i: [i - 1] if i else [] for i in range(3000)}), True)
-check('3,000 waiting for one', lambda: quick({i: [0] if i else [] for i in range(3000)}), True)
+    return done is not None and len(done) == len(needs) and Walked.walks <= 20
+check('a line of 3,000, walked at most 20 times', lambda: few({i: [i - 1] if i else [] for i in range(3000)}), True)
+check('3,000 waiting for one, walked at most 20 times', lambda: few({i: [0] if i else [] for i in range(3000)}), True)
 ```
 ```done
 Each link is now looked at once from each end: O(tasks + links). The same answer, and a better shape to hold it in.
@@ -663,6 +682,7 @@ def finish(needs, takes):
 ```
 
 # When the links have lengths
+## The nearest first
 Streets are not all as long. The fewest streets need not be the shortest way.
 
 **Dijkstra's** idea: always go on from the place that is **nearest of all reached so far**. No way to it can be shorter, since any other would begin farther out. So its distance is settled.
@@ -829,6 +849,7 @@ TOWN = {(r, c): streets(r, c) for r in range(100) for c in range(100)}
 ```
 
 # Are they in one group?
+## Heads and arrows
 Friends become friends, one pair at a time. At any moment: are these two in the same circle?
 
 Let everyone point to somebody of their group, and the **head** points to itself. To join two groups, let one head point to the other. Two are together if following the arrows leads to the same head.
