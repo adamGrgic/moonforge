@@ -1117,6 +1117,11 @@ html[data-see~='graphic'] :is(.tpl-dock, .mg-workbench, .mg-group, .mg-group > .
   background: none;
 }
 
+/* A notebook's code block has the room of three more lines under its last, so it never looks packed; the room is not part of the file. */
+.nb .mg-code-box {
+  padding-bottom: calc(3 * 1.5 * 12px * var(--mg-size));
+}
+
 .nb-words {
   position: relative;
 }
