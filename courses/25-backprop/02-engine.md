@@ -3,6 +3,7 @@ project: backprop2 | 2 · The engine
 joins: nn | Neural networks
 
 # The order matters
+## Hand back in the right order
 Last time `back` was called by hand, the last value first. Call it the other way round and the numbers get nothing: a value would hand back a grad it has not been given yet.
 
 So the rule is: **a value hands back only after every value made from it has.**
@@ -112,7 +113,7 @@ for (const [one, name] of names) {
 }
 ```
 ```done
-The engine found its own way back through this sum. Handing every grad back in this order is called backpropagation. A value used twice still goes wrong, and that is next.
+The engine found its own way back through this sum. Handing every grad back in this order is called backpropagation. A value used twice still goes wrong, and that is the next lesson.
 ```
 ```js answer
 class Value {
@@ -178,7 +179,259 @@ for (const [one, name] of names) {
 }
 ```
 
+## Walk it by hand
+The walk is the same every time: it goes into each value's `from` in the order they stand, and puts a value on the list only on its way out.
+
+Here the sum is shaped differently: `(a + b) * (c * f)`. The left half is walked first, all the way down, before the right half is begun.
+
+> **Then.** On paper, follow the walk from `e`, and write in `ORDER` the names as they go on the list. Then run it.
+
+```js start trace.js
+class Value {
+  constructor(data, from = [], how = '') {
+    this.data = data;
+    this.from = from;
+    this.how = how;
+  }
+
+  add(other) {
+    return new Value(this.data + other.data, [this, other], '+');
+  }
+
+  mul(other) {
+    return new Value(this.data * other.data, [this, other], '*');
+  }
+}
+
+function order(last) {
+  const list = [];
+  const seen = new Set();
+  function walk(value) {
+    if (seen.has(value)) return;
+    seen.add(value);
+    for (const one of value.from) walk(one);
+    list.push(value);
+  }
+  walk(last);
+  return list;
+}
+
+const [a, b, c, f] = [new Value(1), new Value(2), new Value(3), new Value(4)];
+const sum = a.add(b);
+const product = c.mul(f);
+const e = sum.mul(product);
+
+// The names as the walk puts them on the list, worked out by hand.
+const ORDER = [];
+
+const names = new Map([[a, 'a'], [b, 'b'], [c, 'c'], [f, 'f']]);
+names.set(sum, 'sum').set(product, 'product').set(e, 'e');
+console.log('the walk:', order(e).map((one) => names.get(one)).join(', '));
+console.log('yours:   ', ORDER.join(', '));
+```
+```js tests
+{
+  const walked = ['a', 'b', 'sum', 'c', 'f', 'product', 'e'];
+  check('as the walk puts them on the list', () => ORDER, walked);
+}
+```
+```done
+Down the left to `a`, then `b`, then `sum`, and only then the right. The way back reads the list from its end: `e`, `product`, `f`, `c`, `sum`, `b`, `a`. Any order that keeps each value after what it was made from would do as well.
+```
+```js answer
+class Value {
+  constructor(data, from = [], how = '') {
+    this.data = data;
+    this.from = from;
+    this.how = how;
+  }
+
+  add(other) {
+    return new Value(this.data + other.data, [this, other], '+');
+  }
+
+  mul(other) {
+    return new Value(this.data * other.data, [this, other], '*');
+  }
+}
+
+function order(last) {
+  const list = [];
+  const seen = new Set();
+  function walk(value) {
+    if (seen.has(value)) return;
+    seen.add(value);
+    for (const one of value.from) walk(one);
+    list.push(value);
+  }
+  walk(last);
+  return list;
+}
+
+const [a, b, c, f] = [new Value(1), new Value(2), new Value(3), new Value(4)];
+const sum = a.add(b);
+const product = c.mul(f);
+const e = sum.mul(product);
+
+const ORDER = ['a', 'b', 'sum', 'c', 'f', 'product', 'e'];
+```
+
+## A walk too deep
+`walk` calls itself for each value it goes into, and every call waits for the one inside it. A program can hold only so many waiting calls, some thousands of them.
+
+A sum of a hundred thousand adds, one after the other, is no rare thing: a long text read one word at a time makes one. On it, `order` breaks.
+
+The way out is to keep the waiting values yourself, on a list of your own, a **stack**: what to walk into next, and how far into its `from` you have gone.
+
+> **Then.** Run it and see it break. Then write `order` again with no call to itself, so that the long chain is ordered too.
+
+```js start deep.js
+class Value {
+  constructor(data, from = [], how = '', slopes = []) {
+    this.data = data;
+    this.from = from;
+    this.how = how;
+    this.slopes = slopes;
+    this.grad = 0;
+  }
+
+  add(other) {
+    return new Value(this.data + other.data, [this, other], '+', [1, 1]);
+  }
+
+  mul(other) {
+    return new Value(this.data * other.data, [this, other], '*', [other.data, this.data]);
+  }
+
+  back() {
+    for (let i = 0; i < this.from.length; i += 1) {
+      this.from[i].grad += this.grad * this.slopes[i];
+    }
+  }
+}
+
+// Write it again, with no call to itself: keep a stack of [value, how far into its from].
+function order(last) {
+  const list = [];
+  const seen = new Set();
+  function walk(value) {
+    if (seen.has(value)) return;
+    seen.add(value);
+    for (const one of value.from) walk(one);
+    list.push(value);
+  }
+  walk(last);
+  return list;
+}
+
+function backward(last) {
+  const list = order(last);
+  for (const value of list) value.grad = 0;
+  last.grad = 1;
+  for (const value of list.reverse()) value.back();
+}
+
+// x, and then a hundred thousand ones added to it one after the other.
+const x = new Value(0);
+let chain = x;
+for (let i = 0; i < 100000; i += 1) chain = chain.add(new Value(1));
+backward(chain);
+console.log('the chain is', chain.data, 'and the grad of x is', x.grad);
+```
+```js tests
+{
+  const made = () => {
+    const [p, q, r, s] = [new Value(2), new Value(-3), new Value(10), new Value(5)];
+    const out = p.mul(q).add(r).mul(s);
+    return { p, q, r, s, out };
+  };
+  check('every value of (2 * -3 + 10) * 5 once, each after what it was made from', () => {
+    const list = order(made().out);
+    const placed = (each, at) => list.includes(each) && list.indexOf(each) < at;
+    return list.length === 7 && list.every((one, at) => one.from.every((it) => placed(it, at)));
+  });
+  check('the last value is last', () => {
+    const all = made();
+    return order(all.out).at(-1) === all.out;
+  });
+  check('a value used in two places is listed once', () => {
+    const p = new Value(3);
+    return order(p.add(p).mul(p)).length;
+  }, 3);
+  check('the long chain is ordered: x, the ones and the sums', () => order(chain).length, 200001);
+  check('and x has its grad', () => x.grad, 1);
+  check('backward still gives the grads of a short sum', () => {
+    const all = made();
+    backward(all.out);
+    return [all.p.grad, all.q.grad, all.r.grad, all.s.grad];
+  }, [-15, 10, 5, 4]);
+}
+```
+```done
+The same order, with no call waiting on another. Libraries for deep learning walk their records this way for the same reason: a record can be far deeper than any program's calls.
+```
+```js answer
+class Value {
+  constructor(data, from = [], how = '', slopes = []) {
+    this.data = data;
+    this.from = from;
+    this.how = how;
+    this.slopes = slopes;
+    this.grad = 0;
+  }
+
+  add(other) {
+    return new Value(this.data + other.data, [this, other], '+', [1, 1]);
+  }
+
+  mul(other) {
+    return new Value(this.data * other.data, [this, other], '*', [other.data, this.data]);
+  }
+
+  back() {
+    for (let i = 0; i < this.from.length; i += 1) {
+      this.from[i].grad += this.grad * this.slopes[i];
+    }
+  }
+}
+
+function order(last) {
+  const list = [];
+  const seen = new Set([last]);
+  const stack = [[last, 0]];
+  while (stack.length) {
+    const top = stack[stack.length - 1];
+    const [value, at] = top;
+    if (at < value.from.length) {
+      top[1] += 1;
+      const next = value.from[at];
+      if (!seen.has(next)) {
+        seen.add(next);
+        stack.push([next, 0]);
+      }
+    } else {
+      stack.pop();
+      list.push(value);
+    }
+  }
+  return list;
+}
+
+function backward(last) {
+  const list = order(last);
+  for (const value of list) value.grad = 0;
+  last.grad = 1;
+  for (const value of list.reverse()) value.back();
+}
+
+const x = new Value(0);
+let chain = x;
+for (let i = 0; i < 100000; i += 1) chain = chain.add(new Value(1));
+backward(chain);
+```
+
 # One value used twice
+## Grads add up
 `a + a` is twice `a`, so its slope for `a` is 2. What will the engine say? Decide, then run it.
 
 It says 1. Look at `back`: `a` is in the sum twice, so it is handed a grad twice, and the second **replaces** the first.
@@ -350,14 +603,153 @@ both('(a + a) * a', (a) => a.add(a).mul(a), 3);
 both('a * a + a', (a) => a.mul(a).add(a), 3);
 ```
 
+## One value, many times
+With `+=` the engine is right however often a value is used. Here is a value used many times over: `x` to a power, made by multiplying `x` by itself.
+
+On paper, the slope of `x` to the 5th is 5 times `x` to the 4th. The engine knows nothing of powers. It sees only products, each taking `x` in once more, and adds up what each hands back.
+
+> **Then.** Before you run it, write in `GUESS` the grad of `x` in `power(x, 5)` at 2. Then write `power(x, n)`, made of `mul` alone, and see whether the engine agrees with you.
+
+```js start power.js
+class Value {
+  constructor(data, from = [], how = '', slopes = []) {
+    this.data = data;
+    this.from = from;
+    this.how = how;
+    this.slopes = slopes;
+    this.grad = 0;
+  }
+
+  add(other) {
+    return new Value(this.data + other.data, [this, other], '+', [1, 1]);
+  }
+
+  mul(other) {
+    return new Value(this.data * other.data, [this, other], '*', [other.data, this.data]);
+  }
+
+  back() {
+    for (let i = 0; i < this.from.length; i += 1) {
+      this.from[i].grad += this.grad * this.slopes[i];
+    }
+  }
+}
+
+function order(last) {
+  const list = [];
+  const seen = new Set();
+  function walk(value) {
+    if (seen.has(value)) return;
+    seen.add(value);
+    for (const one of value.from) walk(one);
+    list.push(value);
+  }
+  walk(last);
+  return list;
+}
+
+function backward(last) {
+  const list = order(last);
+  for (const value of list) value.grad = 0;
+  last.grad = 1;
+  for (const value of list.reverse()) value.back();
+}
+
+const GUESS = null;   // the grad of x in power(x, 5) at 2: decide before you run it
+
+// x multiplied by itself, n values of x in all: power(x, 3) is x * x * x. n is 1 or more.
+function power(x, n) {
+  return x;
+}
+
+const x = new Value(2);
+const out = power(x, 5);
+backward(out);
+console.log('2 to the 5th is', out.data, ' the grad of x', x.grad, ' you said', GUESS);
+```
+```js tests
+{
+  const grad = (at, n) => {
+    const one = new Value(at);
+    const made = power(one, n);
+    backward(made);
+    return [made.data, one.grad];
+  };
+  check('your guess', () => GUESS, 80);
+  check('2 to the 5th, and the grad of x', () => grad(2, 5), [32, 80]);
+  check('3 to the 3rd', () => grad(3, 3), [27, 27]);
+  check('x to the 1st is x, and its grad is 1', () => grad(7, 1), [7, 1]);
+  check('it is made of x alone, with no copies: three values in all for the 3rd power', () => {
+    return order(power(new Value(2), 3)).length;
+  }, 3);
+}
+```
+```done
+Four products, each handing `x` something, added up to 5 times 2 to the 4th. Nobody taught the engine the rule for powers: it came out of `+=`.
+```
+```js answer
+class Value {
+  constructor(data, from = [], how = '', slopes = []) {
+    this.data = data;
+    this.from = from;
+    this.how = how;
+    this.slopes = slopes;
+    this.grad = 0;
+  }
+
+  add(other) {
+    return new Value(this.data + other.data, [this, other], '+', [1, 1]);
+  }
+
+  mul(other) {
+    return new Value(this.data * other.data, [this, other], '*', [other.data, this.data]);
+  }
+
+  back() {
+    for (let i = 0; i < this.from.length; i += 1) {
+      this.from[i].grad += this.grad * this.slopes[i];
+    }
+  }
+}
+
+function order(last) {
+  const list = [];
+  const seen = new Set();
+  function walk(value) {
+    if (seen.has(value)) return;
+    seen.add(value);
+    for (const one of value.from) walk(one);
+    list.push(value);
+  }
+  walk(last);
+  return list;
+}
+
+function backward(last) {
+  const list = order(last);
+  for (const value of list) value.grad = 0;
+  last.grad = 1;
+  for (const value of list.reverse()) value.back();
+}
+
+const GUESS = 80;
+
+function power(x, n) {
+  let made = x;
+  for (let i = 1; i < n; i += 1) made = made.mul(x);
+  return made;
+}
+```
+
 # A bend in the line
+## A step that is not straight
 Add, and multiply by a fixed number, as often as you like: what comes out is still a straight line. Most things worth learning are not straight.
 
 The simplest thing that is not is a **bend**. Below 0 it gives 0. From 0 up it gives the number as it is. Its usual name is ReLU.
 
 Its slope needs no working out. Where the line lies flat, the slope is 0. Where it rises, the result moves as far as the number: the slope is 1. Right at 0 the line has a corner. This engine takes a slope of 1 there; others take 0.
 
-A new step is only its number, what it was made from, and its slopes. `back` and `order` stay as they are.
+A new step is only its number, what it was made from, and its slopes. Nothing else changes.
 
 **In practice.** This bend is one of the most common steps between the layers of a neural network. Its slope is cheap, only 0 or 1, and unlike some older curves it does not flatten out for large inputs, which helps deep networks learn.
 
@@ -535,7 +927,193 @@ for (const at of [1, -1]) {
 }
 ```
 
+## Right at the corner
+At 0 the bend has a corner, and a corner has no one slope. To the right of 0 the line rises, and to the left it lies flat. So what trying finds at 0 depends on which way it looks.
+
+It can look to the right, or to the left. Most trying looks to both sides at once: the result a little to the right, less the result a little to the left, over the distance between them.
+
+> **Then.** Before you run it, write what each of the three ways of trying finds at exactly 0. The engine itself says 1.
+
+```js start corner.js
+const bend = (x) => (x < 0 ? 0 : x);
+const little = 0.001;
+
+// What each way of trying finds at 0: decide before you run it.
+const RIGHT = null;   // (bend(little) - bend(0)) / little
+const LEFT = null;    // (bend(0) - bend(-little)) / little
+const BOTH = null;    // (bend(little) - bend(-little)) / (2 * little)
+
+console.log('to the right', (bend(little) - bend(0)) / little, '  you said', RIGHT);
+console.log('to the left ', (bend(0) - bend(-little)) / little, '  you said', LEFT);
+console.log('both sides  ', (bend(little) - bend(-little)) / (2 * little), '  you said', BOTH);
+```
+```js tests
+{
+  check('to the right', () => RIGHT, 1);
+  check('to the left', () => LEFT, 0);
+  check('both sides', () => BOTH, 0.5);
+}
+```
+```done
+Three answers, and each is fair: at a corner there is no slope, and an engine has to choose one. It seldom matters, since a number is hardly ever exactly 0. When it is, as the last lab of part 3 shows, the choice decides whether anything learns.
+```
+```js answer
+const bend = (x) => (x < 0 ? 0 : x);
+const little = 0.001;
+
+const RIGHT = 1;
+const LEFT = 0;
+const BOTH = 0.5;
+```
+
+## A curve of your own
+The bend is not the only step that is not straight. Another that networks use is `exp`: e, about 2.718, to the power of the number.
+
+It has an odd slope. Move `x` a little, and `exp(x)` moves as far as **itself**: at 0 the slope is 1, at 1 it is about 2.718. Its slope is its own result.
+
+> **Then.** Write `exp`, a step as `bend` is: its number, what it was made from, and its one slope. The picture holds the engine's grad of `exp(2 * x)` against trying.
+
+```js start exp.js
+class Value {
+  constructor(data, from = [], how = '', slopes = []) {
+    this.data = data;
+    this.from = from;
+    this.how = how;
+    this.slopes = slopes;
+    this.grad = 0;
+  }
+
+  add(other) {
+    return new Value(this.data + other.data, [this, other], '+', [1, 1]);
+  }
+
+  mul(other) {
+    return new Value(this.data * other.data, [this, other], '*', [other.data, this.data]);
+  }
+
+  // e to the power of this value. Math.exp(n) works out the number.
+  exp() {
+    return new Value(0, [this], 'exp', [0]);
+  }
+
+  back() {
+    for (let i = 0; i < this.from.length; i += 1) {
+      this.from[i].grad += this.grad * this.slopes[i];
+    }
+  }
+}
+
+function order(last) {
+  const list = [];
+  const seen = new Set();
+  function walk(value) {
+    if (seen.has(value)) return;
+    seen.add(value);
+    for (const one of value.from) walk(one);
+    list.push(value);
+  }
+  walk(last);
+  return list;
+}
+
+function backward(last) {
+  const list = order(last);
+  for (const value of list) value.grad = 0;
+  last.grad = 1;
+  for (const value of list.reverse()) value.back();
+}
+
+const little = 0.0001;
+const twice = (x) => new Value(2).mul(x).exp();
+for (let at = -1; at <= 1; at += 0.25) {
+  const x = new Value(at);
+  backward(twice(x));
+  const [above, below] = [twice(new Value(at + little)).data, twice(new Value(at - little)).data];
+  const tried = (above - below) / (2 * little);
+  console.log('@line exp/grad-from-the-engine', at, x.grad);
+  console.log('@line exp/grad-by-trying', at, tried);
+}
+```
+```js tests
+{
+  const grad = (at, sum) => {
+    const x = new Value(at);
+    backward(sum(x));
+    return x.grad;
+  };
+  check('exp(0) is 1, and exp(1) is e', () => {
+    return [new Value(0).exp().data, new Value(1).exp().data];
+  }, [1, Math.E]);
+  check('its slope at 0 is 1', () => new Value(0).exp().slopes, [1]);
+  check('its slope at 2 is e times e', () => new Value(2).exp().slopes[0], Math.exp(2));
+  check('it keeps the value it was made from', () => {
+    const x = new Value(0.5);
+    return x.exp().from[0] === x;
+  });
+  check('the grad of x in exp(2 * x) at 0.5 is 2 e', () => {
+    return grad(0.5, (x) => new Value(2).mul(x).exp());
+  }, 2 * Math.E);
+  check('in exp(x) * exp(x), x is used twice over', () => {
+    return grad(1, (x) => x.exp().mul(x.exp()));
+  }, 2 * Math.exp(2));
+}
+```
+```done
+One line and one slope, and the engine handles `exp` inside any sum. With `exp` and a division, the chances of softmax and the curve of sigmoid can be built, and the engine finds their slopes too.
+```
+```js answer
+class Value {
+  constructor(data, from = [], how = '', slopes = []) {
+    this.data = data;
+    this.from = from;
+    this.how = how;
+    this.slopes = slopes;
+    this.grad = 0;
+  }
+
+  add(other) {
+    return new Value(this.data + other.data, [this, other], '+', [1, 1]);
+  }
+
+  mul(other) {
+    return new Value(this.data * other.data, [this, other], '*', [other.data, this.data]);
+  }
+
+  exp() {
+    const data = Math.exp(this.data);
+    return new Value(data, [this], 'exp', [data]);
+  }
+
+  back() {
+    for (let i = 0; i < this.from.length; i += 1) {
+      this.from[i].grad += this.grad * this.slopes[i];
+    }
+  }
+}
+
+function order(last) {
+  const list = [];
+  const seen = new Set();
+  function walk(value) {
+    if (seen.has(value)) return;
+    seen.add(value);
+    for (const one of value.from) walk(one);
+    list.push(value);
+  }
+  walk(last);
+  return list;
+}
+
+function backward(last) {
+  const list = order(last);
+  for (const value of list) value.grad = 0;
+  last.grad = 1;
+  for (const value of list.reverse()) value.back();
+}
+```
+
 # The whole engine by yourself
+## All four, from nothing
 This time you write the engine whole: `bend`, `back`, `order` and `backward`. Only `add` and `mul` are given, and no comment says what goes where. All of it is in the three labs before this one. Handing grads back like this is **backpropagation**.
 
 `backward` starts every grad from 0, so that a second run gives the same. And `order` must tell values apart by which they are, not by the numbers they hold: in `2 * 3 + 1 * 6` two different values hold 6, and both must be on the list.
@@ -757,5 +1335,160 @@ for (let at = -1.75; at <= 3.75; at += 0.5) {
   if (Math.abs(at % 1) === 0.25) {
     console.log('x', at, ' gives', out.data, ' engine', x.grad, ' tried', Number(tried.toFixed(3)));
   }
+}
+```
+
+## Steps made of steps
+In part 1, `sub` needed slopes of its own. It need not have. `a - b` can be written with an add and a multiply, and the engine already knows the slopes of both.
+
+A step made of steps the engine knows needs no slopes of its own: the engine finds them by itself, through the steps it is made of.
+
+> **Then.** Write `neg`, `sub` and `square` from `add`, `mul` and `new Value` alone, with no slopes of their own. Then see that the engine finds the grads of `(a - b)` squared.
+
+```js start made.js
+class Value {
+  constructor(data, from = [], how = '', slopes = []) {
+    this.data = data;
+    this.from = from;
+    this.how = how;
+    this.slopes = slopes;
+    this.grad = 0;
+  }
+
+  add(other) {
+    return new Value(this.data + other.data, [this, other], '+', [1, 1]);
+  }
+
+  mul(other) {
+    return new Value(this.data * other.data, [this, other], '*', [other.data, this.data]);
+  }
+
+  // Each of these three is made of add and mul.
+  neg() {
+    return this;
+  }
+
+  sub(other) {
+    return this;
+  }
+
+  square() {
+    return this;
+  }
+
+  back() {
+    for (let i = 0; i < this.from.length; i += 1) {
+      this.from[i].grad += this.grad * this.slopes[i];
+    }
+  }
+}
+
+function order(last) {
+  const list = [];
+  const seen = new Set();
+  function walk(value) {
+    if (seen.has(value)) return;
+    seen.add(value);
+    for (const one of value.from) walk(one);
+    list.push(value);
+  }
+  walk(last);
+  return list;
+}
+
+function backward(last) {
+  const list = order(last);
+  for (const value of list) value.grad = 0;
+  last.grad = 1;
+  for (const value of list.reverse()) value.back();
+}
+
+const a = new Value(5);
+const b = new Value(2);
+const out = a.sub(b).square();
+backward(out);
+console.log('(5 - 2) squared is', out.data, '  the grads of a and b:', a.grad, b.grad);
+```
+```js tests
+{
+  const grads = (sum, ...at) => {
+    const all = at.map((one) => new Value(one));
+    backward(sum(...all));
+    return all.map((one) => one.grad);
+  };
+  check('-(4) is -4', () => new Value(4).neg().data, -4);
+  check('6 - 2 is 4, and the grads are 1 and -1', () => {
+    return [new Value(6).sub(new Value(2)).data, ...grads((p, q) => p.sub(q), 6, 2)];
+  }, [4, 1, -1]);
+  check('3 squared is 9, and its grad is 6', () => {
+    return [new Value(3).square().data, ...grads((p) => p.square(), 3)];
+  }, [9, 6]);
+  check('(5 - 2) squared: the grads of a and b', () => {
+    return grads((p, q) => p.sub(q).square(), 5, 2);
+  }, [6, -6]);
+  check('none of them has slopes of its own: each is made by add or mul', () => {
+    const [p, q] = [new Value(1), new Value(2)];
+    return [p.neg().how, p.sub(q).how, p.square().how];
+  }, ['*', '+', '*']);
+}
+```
+```done
+Three new steps and no new slope. Libraries for deep learning are built so: a few hundred steps with slopes of their own, and everything else made of them.
+```
+```js answer
+class Value {
+  constructor(data, from = [], how = '', slopes = []) {
+    this.data = data;
+    this.from = from;
+    this.how = how;
+    this.slopes = slopes;
+    this.grad = 0;
+  }
+
+  add(other) {
+    return new Value(this.data + other.data, [this, other], '+', [1, 1]);
+  }
+
+  mul(other) {
+    return new Value(this.data * other.data, [this, other], '*', [other.data, this.data]);
+  }
+
+  neg() {
+    return this.mul(new Value(-1));
+  }
+
+  sub(other) {
+    return this.add(other.neg());
+  }
+
+  square() {
+    return this.mul(this);
+  }
+
+  back() {
+    for (let i = 0; i < this.from.length; i += 1) {
+      this.from[i].grad += this.grad * this.slopes[i];
+    }
+  }
+}
+
+function order(last) {
+  const list = [];
+  const seen = new Set();
+  function walk(value) {
+    if (seen.has(value)) return;
+    seen.add(value);
+    for (const one of value.from) walk(one);
+    list.push(value);
+  }
+  walk(last);
+  return list;
+}
+
+function backward(last) {
+  const list = order(last);
+  for (const value of list) value.grad = 0;
+  last.grad = 1;
+  for (const value of list.reverse()) value.back();
 }
 ```
