@@ -3,6 +3,7 @@ project: ret3 | 3 · Using it
 joins: ai | Building with AI
 
 # Put it in front of the model
+## In the prompt
 A **language model** is a program that writes an answer to the text it is given, its **prompt**. It can get a fact wrong, and it knows nothing of your handbook.
 
 So the passages found are written into the prompt, before the question, with a line to answer from them. The model then has less need to guess. This is **retrieval-augmented generation**, or RAG.
@@ -94,7 +95,102 @@ function promptOf(asked, found) {
 }
 ```
 
+## Within a budget
+Each passage in the prompt is paid for and read, every time. So a program keeps to a budget: the passages in their order, as long as they still fit, and none after the first that does not.
+
+> **Then.** Write `fitting(found, most)`: from the first, the passages whose words together come to at most `most`; stop at the first that does not fit.
+
+```js start fitting.js on
+// The passages found, in their order, as many as fit in `most` words.
+// `one.says.split(' ').length` is how many words a passage holds.
+function fitting(found, most) {
+  return found;
+}
+
+const ranked = rank(question.at, passages);
+console.log(promptOf(question.says, fitting(ranked, 12)));
+```
+```js tests
+const three = [{ says: 'a b c' }, { says: 'd e' }, { says: 'f g h i' }];
+check('two fit in six', () => fitting(three, 6), three.slice(0, 2));
+check('all fit in nine', () => fitting(three, 9), three);
+check('none fits in two', () => fitting(three, 2), []);
+check('it stops at the first that does not fit', () => fitting([{ says: 'a b c d' }, { says: 'e' }], 3), []);
+```
+```done
+Stopping at the first that does not fit keeps the order honest: a short passage further down is not let in ahead of a better one. Real programs count tokens, not words, but the rule is the same.
+```
+```js answer
+const passages = [
+  { name: 'bread', says: 'Bread is baked each morning.', at: [0.9, 0.1, 0.1] },
+  { name: 'bus', says: 'The bus leaves at eight.', at: [0.1, 0.9, 0.2] },
+  { name: 'ticket', says: 'A bus ticket costs two coins.', at: [0.1, 0.7, 0.7] },
+  { name: 'soup', says: 'Soup is cheap on Mondays.', at: [0.8, 0.0, 0.5] },
+  { name: 'train', says: 'The train is late in snow.', at: [0.0, 0.9, 0.1] },
+];
+const question = { says: 'What does the bus cost?', at: [0.1, 0.6, 0.8] };
+// How many passages are put in front of the model.
+const K = 2;
+// Two answers a model might give. Both name passage 1. `claim` is what each says is in it.
+const answers = [
+  { says: 'Two coins. [1]', cites: 1, claim: 'two coins' },
+  { says: 'Three coins. [1]', cites: 1, claim: 'three coins' },
+];
+
+function cosine(a, b) {
+  const dot = (x, y) => x[0] * y[0] + x[1] * y[1] + x[2] * y[2];
+  return dot(a, b) / Math.sqrt(dot(a, a) * dot(b, b));
+}
+
+function rank(at, list) {
+  const scored = list.map((one, i) => ({ i, says: one.says, score: cosine(at, one.at) }));
+  return scored.sort((a, b) => b.score - a.score);
+}
+
+// The text a model is given: what to do, the passages found, and the question last.
+function promptOf(asked, found) {
+  const lines = ['Answer from these passages alone, and name the one you used.'];
+  found.forEach((one, i) => lines.push(`[${i + 1}] ${one.says}`));
+  lines.push(`Question: ${asked}`);
+  return lines.join('\n');
+}
+
+// Whether a passage says what an answer claims. Here it looks for the words of the claim.
+// A person, or a second model, reads the two and judges better.
+function supports(passage, claim) {
+  return passage.says.includes(claim);
+}
+
+// A number to two places, for printing.
+const round = (n) => Math.round(n * 100) / 100 || 0;
+
+const taken = rank(question.at, passages).slice(0, K);
+const scores = passages.map((one) => round(cosine(question.at, one.at)));
+console.log(`@bars score ${JSON.stringify(scores)} ${taken.map((one) => one.i).join(' ')}`);
+console.log(promptOf(question.says, taken));
+console.log('');
+for (const one of answers) {
+  const says = supports(taken[one.cites - 1], one.claim) ? 'says so' : 'does not say so';
+  console.log(`A model might answer: ${one.says}  Passage ${one.cites} ${says}.`);
+}
+
+function fitting(found, most) {
+  const kept = [];
+  let words = 0;
+  for (const one of found) {
+    words += one.says.split(' ').length;
+    if (words > most) break;
+    kept.push(one);
+  }
+  return kept;
+}
+
+const ranked = rank(question.at, passages);
+console.log(promptOf(question.says, fitting(ranked, 12)));
+```
+
 # When it finds the wrong thing
+## A floor
 **Decide, then run.** The handbook says nothing of a bank. What will the search find for "Where is the bank?", and how near will it be? Run it, then read on.
 
 There is always a nearest passage, even where nothing fits, and its score can sound near. In front of a model, a wrong passage is worse than none: the model was told to answer from it, and may write something that sounds right.
@@ -104,6 +200,14 @@ So a **floor** is set: a score under which nothing counts as found. Then the pro
 - The bars: the scores for both questions, with the nearest marked.
 
 **In practice.** A good assistant built on retrieval says it does not know when nothing found fits. Without a floor or something like it, a question about what is not in the documents still hands the model the nearest passage, fit or not.
+
+```diagram
+across
+title: The floor: what is found counts only above it
+q[A question]:::0 --> best(The nearest passage):::1
+best -- above the floor --> used[Put in front of the model]:::2
+best -- under it --> none{Nothing found: say so}:::3
+```
 
 > **Try it.** Make `found` give back `null` where the score of the best is under the floor.
 
@@ -179,6 +283,7 @@ function found(at, list, floor) {
 ```
 
 # Did it help?
+## Measure it
 Every choice so far was a guess: the cosine, the size of a chunk, k, the floor. Whether a change helps is measured, on a **test set**, as in Evaluating: questions written down, each with what should come of it.
 
 Two things are counted. **Found**: the search gave the right passage, or none where none is right. **Supported**: the passage found says what the answer claims.
@@ -302,3 +407,7 @@ function scores(tests, list, floor) {
   return { found: found / tests.length, supported: supported / tests.length };
 }
 ```
+
+<!-- cell -->
+
+Places for meaning, chunks to search, a ranking, a floor, and a measure of whether it helped: that is retrieval. A model given good passages answers from them; given poor ones, it answers from them too, which is why the finding is most of the work.
