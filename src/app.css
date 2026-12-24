@@ -2217,10 +2217,10 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
   mask: var(--mf-tab-sign) center / contain no-repeat;
   --mf-tab-sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5'/%3E%3C/svg%3E");
 }
-.mg-workbench .mg-tabbar .mg-tab#tab-notebook::after {
+.mg-workbench .mg-tabbar .mg-tab:is(#tab-notebook, [id^='tab-blank-'])::after {
   --mf-tab-sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 2.5h11v11h-11zM2.5 6h11'/%3E%3C/svg%3E");
 }
-.mg-workbench .mg-tabbar .mg-tab[id^='tab-blank-']::after {
+.mg-workbench .mg-tabbar .mg-tab[id^='tab-blank-'][data-tip='New tab']::after {
   --mf-tab-sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 2h5.5L12.5 5v9h-8.5zM9.5 2v3h3'/%3E%3C/svg%3E");
 }
 .mg-workbench .mg-tabbar .mg-tab + .mg-tab::before {
@@ -2947,4 +2947,12 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
    middle, where the chevron ends. */
 [data-page] .mf-projects .mg-outline-line[aria-expanded='true'] + .mg-outline-line .mg-outline-joint {
   top: calc(6px - var(--mg-outline-height, 28px) * var(--mg-tall, 1) / 2);
+}
+/* In the index only the open lesson's title is bold: a line marked as here for holding it, a cell being read, or a lesson open in
+   another tab is of the usual weight. */
+[data-page] .mf-projects .mg-outline-line.is-now:not(.is-open) .mg-outline-name {
+  font-weight: inherit;
+}
+[data-page] .mf-projects .mg-outline[data-current] .mg-outline-line.is-open .mg-outline-name {
+  font-weight: 600;
 }

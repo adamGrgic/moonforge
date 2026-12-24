@@ -5,7 +5,7 @@ import { groupOf, groups, views } from '../../moonglass/src/core/dock.ts';
 import { info } from './info.ts';
 import { piecesOf } from './notebook.ts';
 import { close, dock as docked, group } from '../../moonglass/src/core/dock.ts';
-import { atLevel, cellName, checkedAt, doneIn, sectionFor, indexed, levelOf, readingAt, besideFor, besideOf, laidOf, blanksIn, closable, fillBlank, focusOf, isBlank, isPage, nextBlank, openOnPage, pageDock, sectionOf, sectionLine, sectionsOf, shownOf, withSections } from './page.ts';
+import { atLevel, cellName, checkedAt, doneIn, sectionFor, indexed, levelOf, readingAt, besideFor, besideOf, laidOf, blanksIn, heldIn, holderOf, isPageTab, closable, fillBlank, focusOf, isBlank, isPage, nextBlank, openOnPage, pageDock, sectionOf, sectionLine, sectionsOf, shownOf, withSections } from './page.ts';
 
 const LESSON = `A processor has no "repeat". It runs one line, then the next.
 
@@ -61,6 +61,20 @@ test('a lesson opened while a blank tab is in front fills that tab, in its place
   assert.deepEqual(fillBlank(none, 'notebook'), none);
   const behind = docked(group('code', ['blank-1', 'ask'], 'ask'));
   assert.deepEqual(fillBlank(behind, 'notebook'), behind, 'a blank tab behind another is left as it is');
+});
+
+test('each tab of the page holds a lesson of its own, kept whole or not at all, and a lesson is found in the one tab that holds it', () => {
+  assert.equal(isPageTab('notebook'), true);
+  assert.equal(isPageTab('blank-3'), true);
+  assert.equal(isPageTab('ask'), false);
+  const held = heldIn(JSON.stringify({ notebook: { part: 'p1', lesson: 'l1', name: 'One', scroll: 120, cell: 2 }, 'blank-1': { part: 'p2', lesson: 'l9' }, 'blank-2': { part: 'p2' }, ask: { part: 'p1', lesson: 'l1' } }));
+  assert.deepEqual(Object.keys(held), ['notebook', 'blank-1']);
+  assert.deepEqual(held['blank-1'], { part: 'p2', lesson: 'l9', name: '', scroll: 0, cell: null });
+  assert.equal(holderOf(held, 'p2', 'l9'), 'blank-1');
+  assert.equal(holderOf(held, 'p2', 'l9', 'blank-1'), null, 'the tab asking is not another');
+  assert.equal(holderOf(held, 'p1', 'l9'), null, 'the same lesson id in another part is another lesson');
+  assert.deepEqual(heldIn('not json'), {});
+  assert.deepEqual(heldIn('[1]'), {});
 });
 
 test('every tab of the page may be closed but the last, and a panel’s tab always may', () => {
@@ -167,7 +181,7 @@ test('the index holds lessons and their plan of cells, no file or conversation o
   assert.deepEqual(seen(indexed(nodes, { done: new Set(['a/l']), now: 'b/l', reading: 1 })), [
     'Assembly - - -',
     '  1 · Add up ● done Done',
-    '  2 · A list ● now You are here',
+    '  2 · A list ● now,open You are here',
     '    Registers are few ● done Read',
     '    list.s ● now You are here',
     '    Going on ○ later Not started',
@@ -178,7 +192,10 @@ test('the index holds lessons and their plan of cells, no file or conversation o
 test('a part of lesson folders is done when every lesson in it is, and here when it holds the one open', () => {
   const part = (id: string, ...lessons: string[]) => ({ id, name: id, kind: 'part', children: lessons.map((one) => ({ id: one, name: one, kind: 'folder', children: [{ id: `${one}/l`, name: 'Lesson', kind: 'lesson' }, { id: `${one}/f`, name: 'steps.py', kind: 'program' }] })) });
   const all = indexed([part('P', 'x', 'y'), part('Q', 'z')], { done: new Set(['x/l', 'y/l']), now: 'z/l', reading: null });
-  assert.deepEqual(all.map((one) => [one.name, one.state, one.children?.map((each) => [each.name, each.state, each.children])]), [['P', 'done', [['x', 'done', undefined], ['y', 'done', undefined]]], ['Q', 'now', [['z', 'now', undefined]]]]);
+  assert.deepEqual(all.map((one) => [one.name, one.state, one.children?.map((each) => [each.name, each.state, each.children])]), [['P', 'done', [['x', 'done', undefined], ['y', 'done', undefined]]], ['Q', 'now', [['z', ['now', 'open'], undefined]]]]);
+  // A lesson open in another tab is here as well, and its folder with it; only the one open is drawn as open.
+  const tabs = indexed([part('P', 'x', 'y'), part('Q', 'z')], { done: new Set(), now: 'z/l', reading: null, held: new Set(['x/l']) });
+  assert.deepEqual(tabs.map((one) => [one.name, one.state, one.children?.map((each) => [each.name, each.state])]), [['P', 'now', [['x', 'now'], ['y', 'later']]], ['Q', 'now', [['z', ['now', 'open']]]]]);
 });
 
 test('lessons kept as done are read as they were written, and nothing else', () => {

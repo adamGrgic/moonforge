@@ -55,6 +55,39 @@ export const blanksIn = (kept: string | null): string[] => {
   }
 };
 
+/** A tab of the page: the first, the notebook's own, or one opened since by its +. Each holds a lesson of its own, or none yet. */
+export const isPageTab = (id: string | null | undefined): boolean => id === 'notebook' || isBlank(id);
+
+/** What a tab of the page holds: a lesson, by its part and its id, its name for the tab's title, how far its page was scrolled and the
+ *  cell in focus there, so that going back to the tab shows it as it was left. A tab with nothing in it yet has no entry. */
+export interface Held {
+  part: string;
+  lesson: string;
+  name: string;
+  scroll: number;
+  cell: number | null;
+}
+
+/** The tabs' lessons kept, read as they were written: an entry that is not whole is left out. */
+export function heldIn(kept: string | null): Record<string, Held> {
+  try {
+    const all = JSON.parse(kept ?? '{}') as unknown;
+    if (!all || typeof all !== 'object' || Array.isArray(all)) return {};
+    const out: Record<string, Held> = {};
+    for (const [tab, one] of Object.entries(all as Record<string, Partial<Held>>)) {
+      if (!isPageTab(tab) || !one || typeof one.part !== 'string' || typeof one.lesson !== 'string') continue;
+      out[tab] = { part: one.part, lesson: one.lesson, name: typeof one.name === 'string' ? one.name : '', scroll: typeof one.scroll === 'number' ? one.scroll : 0, cell: typeof one.cell === 'number' ? one.cell : null };
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+/** The tab other than `but` that holds a lesson already, where one does: a lesson is open in one tab at a time. */
+export const holderOf = (held: Readonly<Record<string, Held>>, part: string, lesson: string, but: string | null = null): string | null =>
+  Object.entries(held).find(([tab, one]) => tab !== but && one.part === part && one.lesson === lesson)?.[0] ?? null;
+
 /** The page's tabs with `view` in the place of the blank one in front, where one is; as they were where none is. */
 export function fillBlank(state: Dock, view: string): Dock {
   const front = groups(state.root).find((one) => isBlank(one.active));
@@ -194,10 +227,14 @@ export interface Progress {
   done: ReadonlySet<string>;
   now: string | null;
   reading: number | null;
+  /** The lessons open in the page's other tabs, by their lines: each is marked as here as the open one is. */
+  held?: ReadonlySet<string>;
 }
 const KEPT = new Set(['project', 'part', 'folder', 'lesson', 'notebook']);
 type Stand = 'done' | 'now' | 'later';
 const MARKS: Readonly<Record<Stand, [string, string]>> = { done: ['●', 'Done'], now: ['●', 'You are here'], later: ['○', 'Not started'] };
+/** The open lesson's row, marked as here and as open (`is-open`): its title alone is drawn bold, every other line here of the usual weight. */
+const openRow = (node: OutlineNode): OutlineNode => ({ ...node, state: ['now', 'open'] });
 const marked = (node: OutlineNode, stand: Stand, read = false): OutlineNode => ({ ...node, state: stand, mark: MARKS[stand][0], note: read && stand === 'done' ? 'Read' : MARKS[stand][1] });
 
 /**
@@ -205,7 +242,7 @@ const marked = (node: OutlineNode, stand: Stand, read = false): OutlineNode => (
  * and each line marked as done, here or not started. A section is done once it is read past; a folder or part is done when every lesson
  * in it is, and here when it holds the lesson open. The open lesson is the line its sections stand under.
  */
-export function indexed(nodes: readonly OutlineNode[], { done, now, reading }: Progress): OutlineNode[] {
+export function indexed(nodes: readonly OutlineNode[], { done, now, reading, held = new Set() }: Progress): OutlineNode[] {
   const walk = (list: readonly OutlineNode[]): { lines: OutlineNode[]; lessons: Stand[] } => {
     const lines: OutlineNode[] = [];
     const lessons: Stand[] = [];
@@ -219,11 +256,12 @@ export function indexed(nodes: readonly OutlineNode[], { done, now, reading }: P
       }
       if (!KEPT.has(one.kind ?? '')) continue;
       if (one.kind === 'lesson' || one.kind === 'notebook') {
-        const stand: Stand = done.has(one.id) ? 'done' : one.id === now ? 'now' : 'later';
+        const stand: Stand = done.has(one.id) ? 'done' : one.id === now || held.has(one.id) ? 'now' : 'later';
         lessons.push(stand);
         // Its plan, all read where it is done, else not begun.
         const plan = one.children?.filter((each) => sectionFor(each.id) !== null).map((each) => marked(each, stand === 'done' ? 'done' : 'later', true));
-        lines.push(marked({ ...one, children: plan?.length ? plan : undefined }, stand));
+        const line = marked({ ...one, children: plan?.length ? plan : undefined }, stand);
+        lines.push(one.id === now && stand === 'now' ? openRow(line) : line);
         continue;
       }
       const under = walk(one.children ?? []);
@@ -245,7 +283,7 @@ export function indexed(nodes: readonly OutlineNode[], { done, now, reading }: P
             : 'later';
       lessons.push(...(single ? [stand] : under.lessons.length ? under.lessons : []));
       const line = { ...one, children: children.length ? children : undefined, ...(opens ? { opens } : {}) };
-      lines.push(one.kind === 'project' ? line : marked(line, stand));
+      lines.push(one.kind === 'project' ? line : single && opens === now && stand === 'now' ? openRow(marked(line, stand)) : marked(line, stand));
     }
     return { lines, lessons };
   };
