@@ -12,6 +12,64 @@ A list lies in memory **in one piece**, one thing after another. That is its str
 
 Run it and watch the bars: every marked one had to move to make room at the front.
 
+Step it: a place is added at the end, then each one from the back moves one along, until the place for the new one is free.
+
+```sim
+// Putting one in at a place of a list: everything from there on moves one along, the last first, so nothing is written over before it has moved.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'size', kind: 'number', default: 8, range: [2, 16, 1], says: 'How many the list holds' },
+          { name: 'at', kind: 'number', default: 2, range: [0, 16, 1], says: 'Where the new one goes' },
+        ],
+        measures: [{ name: 'moves' }],
+      },
+      init(params) {
+        const list = Array.from({ length: params.size }, (_, n) => 2 + ((n * 5) % 9));
+        const at = Math.min(params.at, params.size);
+        return { list: [...list, null], at, now: params.size, moves: 0, done: false };
+      },
+      step(state) {
+        if (state.done) return state;
+        const list = [...state.list];
+        if (state.now > state.at) {
+          list[state.now] = list[state.now - 1];
+          return { ...state, list, now: state.now - 1, moves: state.moves + 1 };
+        }
+        list[state.at] = 12;
+        return { ...state, list, done: true };
+      },
+      measures: (state) => ({ moves: state.moves }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const n = state.list.length;
+        const wide = (view.width - 24) / n;
+        state.list.forEach((value, at) => {
+          const x = 12 + at * wide + 2;
+          if (value === null) {
+            c.strokeStyle = view.look.dim;
+            c.strokeRect(x, view.height - 100, wide - 4, 60);
+            return;
+          }
+          const tall = ((view.height - 90) * value) / 12;
+          c.fillStyle = state.done && at === state.at ? view.look.tints.green : !state.done && at === state.now ? view.look.accent : at > state.now ? view.look.inks[0] : view.look.faint;
+          c.fillRect(x, view.height - 40 - tall, wide - 4, tall);
+        });
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        c.fillText(state.done ? `In at place ${state.at}, after ${state.moves} moves` : `Moving place ${state.now - 1} to ${state.now}`, 12, view.height - 14);
+      },
+      says: (state) => `${state.moves} moves so far.`,
+    },
+  },
+  { title: 'Making room', steps: 20, rate: 3 },
+);
+```
+
 > **Try it.** Write `insert(a, at, x)` with no help from Python's own. Add a place at the end with `a.append(None)`, then move things along, **from the back**.
 
 ```python start insert.py
@@ -143,6 +201,69 @@ Trying every pair is O(n²). Instead put a finger at each end and add what they 
 
 Each step rules out one number for good, so there are at most n steps.
 
+Step it: the sum of the two is too small, and the left finger moves on; too large, and the right one moves back.
+
+```sim
+// Two fingers on a sorted list, closing in on a pair that adds up to the target: each look rules out one number for good.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'size', kind: 'number', default: 16, range: [4, 32, 1], says: 'How many numbers the list holds' },
+          { name: 'there', kind: 'flag', default: true, says: 'Whether some pair adds up to the target' },
+        ],
+        measures: [{ name: 'looks' }],
+      },
+      init(params, seed) {
+        let random = seed;
+        const list = [];
+        let at = 0;
+        for (let n = 0; n < params.size; n += 1) {
+          const [gap, next] = drawn(random);
+          random = next;
+          at += 1 + Math.floor(gap * 5);
+          list.push(at);
+        }
+        const [pick] = drawn(random);
+        const a = Math.floor(pick * (params.size - 1));
+        const target = params.there ? list[a] + list[params.size - 1 - Math.floor(a / 2)] : 2 * list[params.size - 1] + 1;
+        return { list, target, left: 0, right: params.size - 1, looks: 0, found: false };
+      },
+      step(state) {
+        if (state.found || state.left >= state.right) return state;
+        const now = state.list[state.left] + state.list[state.right];
+        const looks = state.looks + 1;
+        if (now === state.target) return { ...state, looks, found: true };
+        return now < state.target ? { ...state, looks, left: state.left + 1 } : { ...state, looks, right: state.right - 1 };
+      },
+      measures: (state) => ({ looks: state.looks }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const n = state.list.length;
+        const wide = (view.width - 24) / n;
+        const top = state.list[n - 1];
+        state.list.forEach((value, at) => {
+          const tall = ((view.height - 80) * value) / top;
+          const finger = at === state.left || at === state.right;
+          c.fillStyle = finger ? (state.found ? view.look.tints.green : view.look.accent) : at > state.left && at < state.right ? view.look.inks[0] : view.look.faint;
+          c.fillRect(12 + at * wide + 1, view.height - 40 - tall, Math.max(1, wide - 2), tall);
+        });
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        const sum = state.list[state.left] + state.list[state.right];
+        const said = state.found ? `${state.list[state.left]} + ${state.list[state.right]} = ${state.target}, in ${state.looks} looks` : state.left >= state.right ? `No pair adds up to ${state.target}: ${state.looks} looks` : `Looking for ${state.target}: ${state.list[state.left]} + ${state.list[state.right]} = ${sum}`;
+        c.fillText(said, 12, view.height - 14);
+      },
+      says: (state) => `${state.looks} looks, the fingers at ${state.left} and ${state.right}.`,
+    },
+  },
+  { title: 'Two fingers', steps: 32, rate: 3 },
+);
+```
+
 > **Try it.** Write it. Give back the two places, or `None` where no pair fits. Print the bars as you go, and watch the fingers close in.
 
 ```python start two_fingers.py
@@ -260,6 +381,54 @@ You could add up three numbers at every place. But two windows side by side shar
 For a window of 3 it hardly matters. For one of 10,000 it is 10,000 times less work.
 
 This is how a moving average is made, and how a network counts the requests of the last minute.
+
+Step it: at each move one number comes in on the right and one goes out on the left, and the sum changes by their difference alone.
+
+```sim
+// A window of k neighbours slides along a list: one comes in, one goes out, and the sum is kept, never added up again.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [{ name: 'k', kind: 'number', default: 3, range: [1, 8, 1], says: 'How many neighbours the window holds' }],
+        measures: [{ name: 'sum' }, { name: 'best' }],
+      },
+      init(params) {
+        const list = [2, 1, 5, 1, 3, 2, 9, 1, 4, 6, 2, 7, 3, 1, 8, 2];
+        const sum = list.slice(0, params.k).reduce((a, b) => a + b, 0);
+        return { list, k: params.k, end: params.k, sum, best: sum, bestAt: 0 };
+      },
+      step(state) {
+        if (state.end >= state.list.length) return state;
+        const sum = state.sum + state.list[state.end] - state.list[state.end - state.k];
+        const better = sum > state.best;
+        return { ...state, end: state.end + 1, sum, best: better ? sum : state.best, bestAt: better ? state.end - state.k + 1 : state.bestAt };
+      },
+      measures: (state) => ({ sum: state.sum, best: state.best }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const n = state.list.length;
+        const wide = (view.width - 24) / n;
+        const from = state.end - state.k;
+        state.list.forEach((value, at) => {
+          const tall = ((view.height - 100) * value) / 9;
+          c.fillStyle = at >= from && at < state.end ? view.look.accent : at >= state.bestAt && at < state.bestAt + state.k ? view.look.tints.green : view.look.faint;
+          c.fillRect(12 + at * wide + 2, view.height - 60 - tall, wide - 4, tall);
+        });
+        c.strokeStyle = view.look.ink;
+        c.strokeRect(12 + from * wide, view.height - 60 - (view.height - 100) - 6, state.k * wide, view.height - 100 + 12);
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        c.fillText(`The window holds ${state.sum}; the best so far, in green, ${state.best}`, 12, view.height - 20);
+      },
+      says: (state) => `The window from ${state.end - state.k} holds ${state.sum}; the best is ${state.best}.`,
+    },
+  },
+  { title: 'A sliding window', steps: 16, rate: 2, charts: ['sum'] },
+);
+```
 
 > **Try it.** Write `best(a, k)`: the largest sum of k neighbours. Use one loop, and no `sum` inside it.
 
@@ -403,6 +572,53 @@ How long is the longest stretch of a word with no letter twice? In `abcabcbb` it
 Let the window grow on the right, one letter at a time. When the new letter is in it already, **shrink it from the left** until it is not.
 
 There is a loop inside a loop, and yet it is O(n). Each letter comes in once and goes out at most once. That is 2n moves, however they are spread.
+
+Step it: the right end takes a letter each step. When that letter is in the window already, the left end walks on until it is not.
+
+```sim
+// A window over a word grows on the right and shrinks on the left, so that no letter is in it twice; the longest it has been is kept.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [{ name: 'word', kind: 'choice', default: 'abcabcbb', options: ['abcabcbb', 'pwwkew', 'abba', 'algorithms', 'bbbbb'], says: 'The word the window runs over' }],
+        measures: [{ name: 'length' }, { name: 'longest' }],
+      },
+      init: (params) => ({ word: params.word, left: 0, right: -1, longest: 0, shrinking: false }),
+      step(state) {
+        const next = state.right + 1;
+        if (next >= state.word.length) return { ...state, shrinking: false };
+        const inside = state.word.slice(state.left, next);
+        if (inside.includes(state.word[next])) return { ...state, left: state.left + 1, shrinking: true };
+        const right = next;
+        return { ...state, right, longest: Math.max(state.longest, right - state.left + 1), shrinking: false };
+      },
+      measures: (state) => ({ length: Math.max(0, state.right - state.left + 1), longest: state.longest }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const n = state.word.length;
+        const wide = Math.min(48, (view.width - 24) / n);
+        c.font = '22px sans-serif';
+        for (let at = 0; at < n; at += 1) {
+          const inside = at >= state.left && at <= state.right;
+          c.fillStyle = inside ? view.look.accent : at === state.right + 1 && state.shrinking ? view.look.tints.orange : view.look.faint;
+          c.fillRect(12 + at * wide + 2, 80, wide - 4, 44);
+          c.fillStyle = view.look.ground;
+          c.fillText(state.word[at], 12 + at * wide + wide / 2 - 7, 110);
+        }
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        const said = state.shrinking ? `${state.word[state.right + 1]} is in the window already: the left end walks on` : `The window is ${Math.max(0, state.right - state.left + 1)} long; the longest has been ${state.longest}`;
+        c.fillText(said, 12, 160);
+      },
+      says: (state) => `The window runs from ${state.left} to ${state.right}; the longest has been ${state.longest}.`,
+    },
+  },
+  { title: 'A window that breathes', steps: 24, rate: 2, charts: ['length'] },
+);
+```
 
 > **Try it.** Write `longest(word)`. Keep the letters of the window in a set.
 
@@ -601,6 +817,8 @@ Prefix sums work in two directions. For a table of numbers, let `t[r][c]` be the
 Then any rectangle is four numbers of `t`. Take what is up to its far corner. Take away what is above it, and what is left of it. The part above **and** left was taken away twice: add it back once.
 
 The same thought builds `t` itself, one place at a time, from the places above and to the left.
+
+![The sum of a rectangle from four corners of t: what is up to its far corner, less what is above it and what is left of it, and the corner above and left added back once](figures/rectangle.svg)
 
 > **Further.** Write `table(grid)` and `area(t, r0, c0, r1, c1)`: the sum from row r0 up to r1 and column c0 up to c1, without r1 and c1.
 
@@ -974,6 +1192,20 @@ Here a ship must carry boxes, in their order, within a number of days. How much 
 
 - With too little room it takes too many days. From some room on it is always enough. That is no, no, yes, yes.
 - `days_for` says how many days a given room takes.
+
+Days against room, for six other boxes, 5, 1, 4, 2, 7 and 3. Press **Chart**: the line only ever falls, so each question goes no, no, then yes from some room on.
+
+| Room | Days |
+|---:|---:|
+| 7 | 4 |
+| 8 | 4 |
+| 9 | 4 |
+| 10 | 3 |
+| 11 | 3 |
+| 12 | 2 |
+| 16 | 2 |
+| 21 | 2 |
+| 22 | 1 |
 
 > **Try it.** Finish `least`. Search from the heaviest box up to all the boxes together.
 
