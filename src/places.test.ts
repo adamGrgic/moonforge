@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { Kept } from '../../moonglass/src/core/kept.ts';
 import { Bench } from './bench.ts';
 import { LABS } from './labs.ts';
-import { GIVEN, keptIn, Places, treeIn } from './places.ts';
+import { GIVEN, keptIn, lessonsIn, Places, treeIn } from './places.ts';
 import type { Pack } from './course/packs.ts';
 import { RECIPES } from './engine/tried.ts';
 import { packed, partsIn } from '../scripts/courses.mjs';
@@ -533,6 +533,29 @@ test('a part called First steps that somebody renamed, or put something of their
   assert.ok(tree.all.some((one) => one.name === 'My own'), 'their lesson stays where they put it');
   assert.equal(tree.words('moon'), '// my moon');
   assert.equal(new Places(kept).partOf('dots'), null, 'and its lessons are not given a second time');
+});
+
+test('a part called First steps whose lesson’s own words somebody changed is left as it is, with their words', () => {
+  const kept = stepped();
+  kept.write('moonforge.p.pictures.code.l-moon', '# The moon\n\nMy own words for it.');
+  const places = new Places(kept, [], { known: true });
+  assert.deepEqual(named(places, 'gpus'), ['1 · First steps', '2 · What a GPU is', '3 · Thinking in parallel']);
+  assert.equal(treeIn(kept, places.partOf('pictures')!).words('l-moon'), '# The moon\n\nMy own words for it.');
+  assert.equal(places.partOf('moon'), null);
+});
+
+test('what is kept of every piece of a lesson goes with it as First steps gives way, its words as well as its code', () => {
+  const kept = stepped();
+  const ships = treeIn(kept, { id: 'pictures', name: '1 · First steps', begins: 'pictures' }).came('l-moon');
+  kept.write('moonforge.p.pictures.code.l-moon', ships);
+  const places = new Places(kept, [], { known: true });
+  assert.equal(keptIn(kept, 'moon').read('moonforge.code.l-moon'), ships, 'written down as it ships, and carried all the same');
+  assert.equal(treeIn(kept, places.partOf('moon')!).words('moon'), '// my moon');
+});
+
+test('a lesson is found by its lab’s id less all after the --, so an example’s file is never taken for a lesson of its own', () => {
+  const of = (lab: string) => ({ id: lab, kind: 'shader' as const, name: 'x.glsl', in: null, lab });
+  assert.deepEqual(lessonsIn([of('dots'), of('dots--2'), of('dots--s-stripes'), of('dots--e-glow'), of('moon--e-tide')]), ['dots', 'moon']);
 });
 
 test('Assembly’s First steps, from before its first lessons were parts, gives way to them, and the two that draw go to GPUs before its parts', () => {
