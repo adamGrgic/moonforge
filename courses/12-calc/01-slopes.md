@@ -13,6 +13,76 @@ Rise over run. With a small `h` it is near the slope **at** the point, which is 
 
 Learning is made of this. A network asks of every weight: if you moved a little, how much would the loss move? Then each weight moves the way that makes the loss smaller.
 
+```sim
+// A slope measured on the curve x³/4 - x: a line through the points a step h to each side of x. Each step halves h.
+// Watch the line turn until it only touches the curve at x, the tangent, and the measured slope settle at 3x²/4 - 1.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'x', kind: 'number', default: 1, range: [-2, 2, 0.25], says: 'Where on the curve the slope is measured' },
+          { name: 'h', kind: 'number', default: 1.5, range: [0.25, 2, 0.25], says: 'The step to each side at first' },
+        ],
+        measures: [{ name: 'slope' }, { name: 'step' }],
+      },
+      init: (params) => ({ x: params.x, h: params.h }),
+      step: (state) => ({ ...state, h: Math.max(state.h / 2, 1e-4) }),
+      measures(state) {
+        const hill = (x) => (x * x * x) / 4 - x;
+        return { slope: (hill(state.x + state.h) - hill(state.x - state.h)) / (2 * state.h), step: state.h };
+      },
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const hill = (x) => (x * x * x) / 4 - x;
+        const left = 30;
+        const right = view.width - 20;
+        const top = 20;
+        const bottom = view.height - 40;
+        const X = (x) => left + ((x + 3) / 6) * (right - left);
+        const Y = (y) => bottom - ((y + 3) / 6) * (bottom - top);
+        c.strokeStyle = view.look.faint;
+        c.lineWidth = 1;
+        c.beginPath();
+        c.moveTo(X(-3), Y(0));
+        c.lineTo(X(3), Y(0));
+        c.stroke();
+        c.strokeStyle = view.look.inks[0];
+        c.lineWidth = 2.5;
+        c.beginPath();
+        for (let i = 0; i <= 120; i += 1) {
+          const x = -2.6 + i / 23;
+          if (i === 0) c.moveTo(X(x), Y(hill(x)));
+          else c.lineTo(X(x), Y(hill(x)));
+        }
+        c.stroke();
+        const slope = (hill(state.x + state.h) - hill(state.x - state.h)) / (2 * state.h);
+        const through = (hill(state.x + state.h) + hill(state.x - state.h)) / 2;
+        c.strokeStyle = view.look.accent;
+        c.lineWidth = 2;
+        c.beginPath();
+        c.moveTo(X(state.x - 2.5), Y(through - 2.5 * slope));
+        c.lineTo(X(state.x + 2.5), Y(through + 2.5 * slope));
+        c.stroke();
+        c.fillStyle = view.look.accent;
+        for (const x of [state.x - state.h, state.x + state.h]) {
+          c.beginPath();
+          c.arc(X(x), Y(hill(x)), 5, 0, Math.PI * 2);
+          c.fill();
+        }
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        c.fillText(`h = ${state.h.toPrecision(3)}: measured slope ${slope.toFixed(4)}; at x = ${state.x} it is ${((3 * state.x * state.x) / 4 - 1).toFixed(4)}`, 12, view.height - 14);
+      },
+      says: (state) => `A step of ${state.h} to each side of ${state.x}.`,
+    },
+  },
+  { title: 'A slope measured with a shrinking step', steps: 12, rate: 1.5, charts: ['slope'] },
+);
+```
+
 > **Try it.** Write `slope(f, x, h)`. Then read the chart: where is the slope of the hill zero?
 
 ```python start slope.py
@@ -164,6 +234,22 @@ So `1 + 3x + 2x²` has slope `3 + 4x`.
 
 Here a polynomial is the list of its numbers, lowest power first: `[1, 3, 2]`.
 
+| x | 1 + 3x + 2x² | Its slope, 3 + 4x |
+|---:|---:|---:|
+| -2.5 | 6.000 | -7.00 |
+| -2.25 | 4.375 | -6.00 |
+| -2 | 3.000 | -5.00 |
+| -1.75 | 1.875 | -4.00 |
+| -1.5 | 1.000 | -3.00 |
+| -1.25 | 0.375 | -2.00 |
+| -1 | 0.000 | -1.00 |
+| -0.75 | -0.125 | 0.00 |
+| -0.5 | 0.000 | 1.00 |
+| -0.25 | 0.375 | 2.00 |
+| 0 | 1.000 | 3.00 |
+| 0.25 | 1.875 | 4.00 |
+| 0.5 | 3.000 | 5.00 |
+
 > **Try it.** Write `derivative(p)`, which gives the polynomial of the slope: `[1, 3, 2]` becomes `[3, 4]`.
 
 ```python start rules.py
@@ -267,6 +353,13 @@ That is the **chain rule**: multiply the slopes, the outer one taken **at the va
 `slope of f(g(x)) = f'(g(x)) · g'(x)`
 
 A network is functions inside functions, a hundred deep. Its slopes are found with this one rule, used again and again.
+
+```diagram
+across
+title: (3x + 1)² as gears: x turns the inside 3 times as far, and the inside turns the square 2 · inside times as far
+x(x):::0 -- times 3, plus 1, slope 3 --> u(the inside, 3x + 1):::1
+u -- squared, slope 2 times the inside --> y(the whole, its square):::3
+```
 
 > **Try it.** Finish `inside(outer, inner)`. A function is a pair here, itself and its slope, and so is what comes back.
 
@@ -427,6 +520,8 @@ Take one example, `x = 3` and `y = 7`. The error is `(w · 3 + b - 7)²`: a squa
 
 Machine learning calls this the slope on paper, and fits its line by it.
 
+![The error of one example as a valley over w and b, its floor the line 3w + b = 7, and the way down from w = 1, b = 0](figures/valley.svg)
+
 > **Try it.** Write `partial(f, point, i, h)`, the measured slope for input `i`, and `by_rule(w, b)`, both slopes from the rule.
 
 ```python start partial.py
@@ -571,6 +666,15 @@ Write two things:
 - `by_rule(a, b)`: the two slopes of the function above, as a list, from the power rule and the chain rule.
 
 Whoever writes a slope by rule checks it like this, every time.
+
+| Inputs | Runs, a step to each side | Runs, a step to one side |
+|---:|---:|---:|
+| 1 | 2 | 2 |
+| 2 | 4 | 3 |
+| 5 | 10 | 6 |
+| 10 | 20 | 11 |
+| 100 | 200 | 101 |
+| 1000 | 2000 | 1001 |
 
 > **Try it.** Write both. At `a = 2` and `b = -1` the inside is 1. Which of the two slopes is larger there? Decide, then run.
 
