@@ -38,8 +38,9 @@ export function useInk(): string {
   return ink;
 }
 
-/** How tall a simulation stands in its cell: room for its stage, its transport and its controls. */
-const SIM_TALL = 460;
+/** How tall a simulation stands in its cell: room for its stage, its transport and its controls. The template keeps 320 px below the
+ *  stage for its measures and parameters, so the stage itself has about 240 px of this. */
+const SIM_TALL = 700;
 
 /** A simulation written in a cell, played where it stands: its page made from its script, shown, and any refusal said under it. */
 function Sim({ code, show }: { code: string; show: Visuals['show'] }) {
