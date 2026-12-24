@@ -200,7 +200,16 @@ export interface Onward {
 
 /** Check my answer, under the piece it judges, and what it says back under it; right, the one step on, which takes the keyboard. Of a
  *  lesson's step it is that step's file that is judged (`file`): what it said of it stays under it while another step is worked on. */
-export function Check({ app, bench, onward, file, onCheck }: { app: MoonGlass; bench: Bench; onward?: () => Onward | null; file?: string; onCheck?: () => void }) {
+/** Run, under a cell that runs: the kit's plain button, before Check my answer where the cell is judged, alone where it is not. */
+export function Run({ onRun }: { onRun: () => void }) {
+  return (
+    <button type="button" class="mg-control mg-button mf-run" aria-keyshortcuts="Control+Enter" {...tooltip('Run this cell', 'Ctrl+Enter')} onClick={onRun}>
+      Run
+    </button>
+  );
+}
+
+export function Check({ app, bench, onward, file, onCheck, onRun }: { app: MoonGlass; bench: Bench; onward?: () => Onward | null; file?: string; onCheck?: () => void; onRun?: () => void }) {
   useHeard(bench.listen);
   const answer = file === undefined ? bench.answer : (bench.answers.get(file) ?? null);
   const next = answer?.right ? (onward?.() ?? null) : null;
@@ -210,9 +219,12 @@ export function Check({ app, bench, onward, file, onCheck }: { app: MoonGlass; b
   }, [Boolean(next), answer]);
   return (
     <div class="pg-check">
-      <button type="button" class="mg-control mg-button mf-check" aria-keyshortcuts="Control+Shift+Enter" {...tooltip("Check my answer", "Ctrl+Shift+Enter")} onClick={() => (onCheck?.(), app.run('lab.check'))}>
-        Check my answer
-      </button>
+      <div class="pg-check-row">
+        {onRun && <Run onRun={onRun} />}
+        <button type="button" class="mg-control mg-button mf-check" aria-keyshortcuts="Control+Shift+Enter" {...tooltip("Check my answer", "Ctrl+Shift+Enter")} onClick={() => (onCheck?.(), app.run('lab.check'))}>
+          Check my answer
+        </button>
+      </div>
       <div class="mf-answer" role="status" data-right={answer ? String(answer.right) : undefined}>
         {answer && (
           <>

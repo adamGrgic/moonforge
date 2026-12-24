@@ -2150,6 +2150,12 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
 .pg-check .mf-check {
   align-self: flex-start;
 }
+/* Run and Check my answer, side by side under a cell, Run first. */
+.pg-check-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
 
 /* The window's tabs as a browser's (moonglass's `tab-sizing: even`): a band of their own, darker than the page, with the tabs all one
    width in it from 8 px in, each its icon, its title cut short with three dots and its ×, a thin upright line between two that are not
@@ -2830,19 +2836,6 @@ html:root {
   animation: none;
 }
 
-/* A cell's ▶ is its icon alone: no ground as it is pointed at or pressed, only the icon brighter. */
-.nb-run-cell,
-.nb-run-cell:is(:hover, :active, [aria-pressed='true']) {
-  background: none;
-  box-shadow: none;
-}
-.nb-run-cell {
-  color: var(--mg-dim);
-}
-.nb-run-cell:is(:hover, :focus-visible) {
-  color: var(--mg-text);
-}
-
 /* The + beside the search (Add project) is pointed at as a circle, as the tabs' + is. */
 .mf-projects .mg-outline-head-tool[data-tool='add-project'] {
   border-radius: 50%;
@@ -2939,4 +2932,17 @@ html:root {
 }
 [data-page] .mf-projects .mg-outline[data-current] .mg-outline-line.is-open .mg-outline-name {
   font-weight: 600;
+}
+/* An icon-only button on the page lights up as it is pointed at, its icon from the dim ink to the words', with no ground behind it: a
+   line's ⋯ in the index, the + beside the search and the tabs' +, Open in another window and the gear. The keyboard's glow stays, and
+   so does the ground of one whose menu is open. */
+.tpl :is(.mf-projects .mg-more, .mf-projects .mg-outline-head-tool, .mf-top > .mg-button:not(.ask-button)):hover:not(:focus-visible, [aria-expanded='true'], [aria-pressed='true']) {
+  background: none;
+  color: var(--mg-text);
+}
+.tpl .mf-projects .mg-more {
+  color: var(--mg-dim);
+}
+.tpl .mg-workbench .mg-tabs-new:hover:not(:focus-visible, [aria-expanded='true'])::before {
+  background: none;
 }

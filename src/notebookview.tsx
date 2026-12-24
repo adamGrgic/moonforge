@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import type { CodeProblem } from '../../moonglass/src/core/code.ts';
 import type { ImmediatePanel } from '../../moonglass/src/core/immediate.ts';
-import { CodeView, IconButton, ImmediateView, MarkdownEditor, Prose, Segmented, TransportBar, useChanged, useHeard } from '../../moonglass/src/preact/index.ts';
+import { CodeView, ImmediateView, MarkdownEditor, Prose, Segmented, TransportBar, useChanged, useHeard } from '../../moonglass/src/preact/index.ts';
 import type { Bench } from './bench.ts';
 import type { Done } from './engine/cook.ts';
 import { Kitchen } from './engine/kitchen.ts';
@@ -22,7 +22,7 @@ import type { ToolPacks } from './toolpacks.ts';
 import { PackCell } from './toolpackview.tsx';
 import type { Code } from './tree.ts';
 import type { PageFocus } from './pageview.tsx';
-import { calledOf, Check } from './pageview.tsx';
+import { calledOf, Check, Run } from './pageview.tsx';
 import type { Onward } from './pageview.tsx';
 import { focusOf } from './page.ts';
 import type { Judged } from './steps.ts';
@@ -313,8 +313,6 @@ export function Notebook({ app, bench, sliders, light, onOpen, focus, onward, pa
                           ))}
                         </select>
                       )}
-                      {/* A cell with a playhead of its own (assembly's steps) runs from it; the others have ▶ beside their name. */}
-                      {focus && piece.kind !== 'assembly' && <IconButton label="Run this cell" icon="play" keys="Ctrl+Enter" class="nb-run-cell" onPress={() => runPiece(at)} />}
                       {/* What a program's language needs that is not here, offered in one line under its label. */}
                       {focus && packs && piece.kind === 'program' && <PackCell packs={packs} language={languageNamed(piece.name).id} failed={failed ?? (() => {})} />}
                       {!piece.file && (
@@ -328,9 +326,18 @@ export function Notebook({ app, bench, sliders, light, onOpen, focus, onward, pa
                 {piece.kind === 'assembly' && piece.text.trim() && <Stepped app={app} at={at} ran={ran[at]!} stepping={works.stepping(at)} standing={stood(at)} played={!!focus} />}
                 {piece.kind === 'program' && piece.file && <Programmed app={app} bench={bench} file={piece.file} name={piece.name} beside={!!focus} />}
                 {piece.kind === 'recipe' && <Cook cooked={cooked.get(at)!} />}
+                {/* Under a cell on the page: Run, then Check my answer where the cell is judged; Run alone where it is not; an assembly cell
+                    runs from its own playhead, so it has Check my answer alone where it is judged. */}
                 {judged.filter((step) => step.at === at).map((step) => (
-                  <Check key={step.file} app={app} bench={bench} file={step.file} onward={onwardFrom(step)} onCheck={() => (bench.code?.id !== step.file && bench.open(step.file), focus?.choose(at))} />
+                  <Check key={step.file} app={app} bench={bench} file={step.file} onward={onwardFrom(step)} onCheck={() => (bench.code?.id !== step.file && bench.open(step.file), focus?.choose(at))} onRun={piece.kind === 'assembly' ? undefined : () => runPiece(at)} />
                 ))}
+                {focus && piece.kind !== 'assembly' && !judged.some((step) => step.at === at) && (
+                  <div class="pg-check">
+                    <div class="pg-check-row">
+                      <Run onRun={() => runPiece(at)} />
+                    </div>
+                  </div>
+                )}
                 {/* On the page the picture is in the column beside it, and drawn once. */}
                 {piece.kind === 'shader' && piece.text.trim() && !focus && (works.prints.none ? <p class="nb-wrong">{works.prints.none}</p> : <canvas class="nb-picture" ref={usePlace(works.prints, at)} width={WIDE} height={TALL} role="img" aria-label={`The picture of piece ${at + 1}`} />)}
                 {at === slid && !focus && (
