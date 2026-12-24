@@ -2,11 +2,12 @@
 // what is needed before there is an agent. What an answer brings (code, a page) is offered under it.
 
 import type { ComponentChildren } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { Presence } from '../../../moonglass/src/preact/presence.tsx';
 import { askSure, Composer, Doing, MessageList, Pill, Prose, useHeard } from '../../../moonglass/src/preact/index.ts';
 import type { Helper, Invitation, Made, Trouble } from './helper.ts';
 import { blocksOf, inShort, runnable } from './helper.ts';
+import { AgentLine } from './agentline.tsx';
 import type { Door } from './connecting.ts';
 import { CUSTOM, custom, easy, shown, THEN, WAITING } from './connecting.ts';
 import { ASK_AGAIN_EVERY, awayShown, lasted, UNREACHED } from './standing.ts';
@@ -29,14 +30,25 @@ export interface ChatProps {
   /** Said where the page has no Mythwright behind it, and where nobody is signed in. */
   none: ComponentChildren;
   out: ComponentChildren;
+  /** What may be asked while nothing has been in this conversation (starters.ts), fitting what is open. */
+  starters?: () => string[];
 }
 
-export function Chat({ helper, places, onMade, sees, onSees, none, out }: ChatProps) {
+export function Chat({ helper, places, onMade, sees, onSees, none, out, starters }: ChatProps) {
   useHeard(helper.listen);
   useHeard(helper.app.listen);
   useEffect(helper.open, []);
   const { standing, programs, on, trouble, steps } = helper;
   const { how } = helper;
+  // A starter pressed is put in the box, with the keyboard there, to be changed before it is sent.
+  const [started, setStarted] = useState<{ text: string; n: number } | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!started) return;
+    const area = box.current?.querySelector<HTMLTextAreaElement>('textarea');
+    area?.focus();
+    area?.setSelectionRange(area.value.length, area.value.length);
+  }, [started?.n]);
   // How it stands changes with time alone: it is looked at again while it does not listen.
   const [, again] = useState(0);
   const passes = Boolean(on?.own) && how !== 'listening';
@@ -48,16 +60,29 @@ export function Chat({ helper, places, onMade, sees, onSees, none, out }: ChatPr
   if (standing === 'opening') return <p class="ask-says">Opening…</p>;
   if (standing === 'none' || standing === 'out') return <div class="ask-says">{standing === 'none' ? none : out}</div>;
   const title = on && (programs.find((one) => one.name === on.program)?.title ?? on.program);
-  const leave = async () => {
-    const sure = await askSure({
-      title: `Disconnect ${title}?`,
-      says: on?.own ? 'It can no longer see this app or answer here. What was said stays. To have it back, connect it again.' : 'It is stopped, and answers nothing more here. What was said stays.',
-      does: 'Disconnect',
-      danger: true,
-      cancel: 'Stay connected',
-    });
-    if (sure) await helper.leave();
-  };
+  // What may be asked, under the first line while nothing has been asked in this conversation; gone once something is.
+  const offered = starters && helper.source.messages().length === 0 ? (
+
+            <div
+              class="mg-button-lines bare ask-starters"
+              role="group"
+              aria-label="Things to ask"
+              onKeyDown={(event) => {
+                if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+                const all = [...event.currentTarget.querySelectorAll<HTMLElement>('button')];
+                const at = all.indexOf(document.activeElement as HTMLElement);
+                event.preventDefault();
+                all[(at + (event.key === 'ArrowDown' ? 1 : -1) + all.length) % all.length]?.focus();
+              }}
+            >
+              {starters().map((one) => (
+                <button key={one} type="button" class="mg-control mg-button mg-button-line bare" onClick={() => setStarted({ text: one, n: (started?.n ?? 0) + 1 })}>
+                  {one}
+                </button>
+              ))}
+            </div>
+          
+  ) : null;
   return (
     <div class="ask">
       {/* Nobody to ask and nothing said yet: the ways to connect one have the whole of it. */}
@@ -67,7 +92,16 @@ export function Chat({ helper, places, onMade, sees, onSees, none, out }: ChatPr
             source={helper.source}
             label="Questions and answers"
             me="you"
-            empty={on ? 'Ask about anything you see. It already knows which lab you are in and where you are in it.' : ''}
+            empty={
+              on ? (
+                <>
+                  <p class="ask-first">Ask about anything you see. It already knows which lab you are in and where you are in it.</p>
+                  {offered}
+                </>
+              ) : (
+                ''
+              )
+            }
             parts={(message) => {
               const code = message.kind === 'agent' ? blocksOf(message.text).flatMap(({ lang, code }) => places.filter((one) => one.langs.includes(lang)).map((place) => ({ place, code }))) : [];
               const made = helper.madeIn(message.id);
@@ -93,13 +127,13 @@ export function Chat({ helper, places, onMade, sees, onSees, none, out }: ChatPr
         <div class="ask-write">
           {steps.length > 1 ? <Doing name={<strong>{title}</strong>} steps={steps} label={`What ${title} is doing`} sinceAfter={20_000} /> : <AtIt helper={helper} title={title ?? ''} />}
           {trouble && <Wrong helper={helper} trouble={trouble} />}
-          <Composer look="flush" label="Ask" placeholder="Ask about what you see" rows={8} clearAtOnce recall={helper.source.messages().filter((one) => one.author === 'you').map((one) => one.text)} onSend={({ text }) => (text.trim() ? helper.send(text.trim()) : false)} />
+          <AgentLine helper={helper} />
+          <div ref={box} class="ask-box">
+          <Composer key={started?.n ?? 0} initial={started?.text ?? ''} look="flush" label="Ask" placeholder="Ask about what you see" rows={8} clearAtOnce recall={helper.source.messages().filter((one) => one.author === 'you').map((one) => one.text)} onSend={({ text }) => (text.trim() ? helper.send(text.trim()) : false)} />
+          </div>
           {on.own && on.wake && (how === 'kept' || how === 'silent' || how === 'stopped') && <Quiet helper={helper} title={title ?? ''} wake={on.wake} />}
           <p class="ask-sees">
             <Sees how={how} title={title ?? ''} sees={sees()} onSees={onSees} />
-            <button type="button" class="mg-control mg-button quiet" onClick={() => void leave()}>
-              Disconnect
-            </button>
           </p>
           {/* All it is shown, for checking what it is told: from the command palette, not from the line above. */}
           {helper.showing && (

@@ -236,3 +236,9 @@ export function indexed(nodes: readonly OutlineNode[], { done, now, reading }: P
   };
   return walk(nodes).lines;
 }
+
+/** The piece a lesson's Check my answer judges: its file of the lab's kind, where the lab can be checked; none (-1) where it cannot. */
+export function checkedAt(pieces: readonly Piece[], lab: { kind: string; check?: unknown; tests?: unknown; expect?: unknown } | null): number {
+  if (!lab || (!lab.check && !(lab.kind === 'program' && (lab.tests || lab.expect)))) return -1;
+  return pieces.findIndex((one) => one.file !== null && one.kind === lab.kind);
+}

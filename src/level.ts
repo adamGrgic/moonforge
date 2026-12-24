@@ -80,6 +80,8 @@ export const LEVEL: Readonly<Record<string, Level>> = {
   'view.open.*': act('open'),
   'ask.open': { not: 'The agent is in that conversation already.' },
   'ask.shown': { not: 'It reads what it is shown already: this lays it out for the person.' },
+  'ask.switch': { not: 'Which agent answers is the person’s own choice; an agent does not hand itself over.' },
+  'ask.disconnect': { not: 'Which agent answers is the person’s own choice; an agent does not disconnect itself.' },
   'sky.next': LOOKS,
   'sky.*': LOOKS,
   'motion.turn': LOOKS,

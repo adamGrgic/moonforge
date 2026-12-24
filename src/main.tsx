@@ -29,6 +29,9 @@ import { ViewBody } from '../../moonglass/src/preact/viewbody.tsx';
 import { askSure, askWords, focusOutlineSearch, Glyph, ImmediateView, tooltip, useHeard, WorkspaceSwitcher } from '../../moonglass/src/preact/index.ts';
 import { GRAPHIC, openApart, seeing } from './apart.ts';
 import { Chat, Sees } from './ask/chat.tsx';
+import { disconnect, DISCONNECT_KEYS, switchAgent, SWITCH_KEYS } from './ask/agentline.tsx';
+import { startersFor } from './ask/starters.ts';
+import { standingAt } from './notebook.ts';
 import { AskButton } from './ask/button.tsx';
 import { Helper } from './ask/helper.ts';
 import { arrive, call } from './ask/link.ts';
@@ -875,6 +878,14 @@ const app: Template = {
           ...Object.entries(LANGUAGES).map(([ending, { id }]) => ({ langs: [id, ending, ...(ending === 'cpp' ? ['c++'] : [])], label: 'Put this in a program', put: put('program', ending) })),
         ]}
         sees={() => seenPages(bench)}
+        starters={() => {
+          // What fits what is open: a blank tab in front, else the piece in focus and its line, else the lesson's words.
+          const front = groups(app.dock.root).find((one) => one.tabs.includes('notebook') || one.tabs.some(isBlank))?.active;
+          if (paged() && isBlank(front)) return startersFor('blank', null);
+          const now = focus.now;
+          const step = now?.ran ? standingAt(now.ran, now.step ?? 0)?.line ?? null : null;
+          return startersFor(now?.kind ?? (bench.lesson ? 'words' : 'blank'), step);
+        }}
         onSees={(id) => reveal(id)}
         onMade={(one) => {
           // It becomes part of the project as it is first opened, and is there from then on: pressed again, wherever it was put, it
@@ -916,10 +927,12 @@ const app: Template = {
       const title = helper.on && (helper.programs.find((one) => one.name === helper.on?.program)?.title ?? helper.on.program);
       return (
         <div class="pg-ask">
-          <header class="pg-ask-head">
-            <h2>Ask</h2>
-            {helper.on && <Sees how={helper.how} title={title ?? ''} sees={seenPages(bench)} onSees={(id) => reveal(id)} />}
-          </header>
+          {/* What it sees heads it; its name is the top row's Ask, which opens and closes it. */}
+          {helper.on && (
+            <header class="pg-ask-head" aria-label="What Ask sees">
+              <Sees how={helper.how} title={title ?? ''} sees={seenPages(bench)} onSees={(id) => reveal(id)} />
+            </header>
+          )}
           <div class="pg-ask-body">{children}</div>
         </div>
       );
@@ -1062,6 +1075,10 @@ const app: Template = {
     app.commands.add({ id: 'lab.fresh', name: 'Put this file back as it came', run: fresh });
     app.commands.add({ id: 'ask.open', name: 'Ask an agent', run: () => app.openView('ask') });
     app.commands.add({ id: 'ask.shown', name: 'What the agent is shown', run: () => (app.openView('ask'), helper.showScreen(true)) });
+    // The agent line's two (ask/agentline.tsx), each asked first.
+    app.commands.add({ id: 'ask.switch', name: 'Switch agent…', run: () => void (helper.on ? switchAgent(helper) : say('No agent is connected')) });
+    app.commands.add({ id: 'ask.disconnect', name: 'Disconnect the agent', run: () => void (helper.on ? disconnect(helper) : say('No agent is connected')) });
+    bind({ [SWITCH_KEYS]: 'ask.switch', [DISCONNECT_KEYS]: 'ask.disconnect' });
     bind({ 'alt+a': 'ask.open', 'alt+j': 'panel.projects', 'alt+shift+5': 'panel.recipe', 'alt+shift+6': 'panel.canvas', 'alt+shift+7': 'panel.steps', 'alt+shift+8': 'panel.tune' });
     transportCommands(app, bench.run, 'transport');
     playedCommands(app, say);

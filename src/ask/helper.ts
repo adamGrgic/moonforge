@@ -118,6 +118,9 @@ export interface On {
   sign?: number | null;
   /** For one of their own: the words that wake it once it has stopped listening. */
   wake?: string;
+  /** The model it said it runs on, and those it said it offers; none where it said nothing, as none is ever guessed. */
+  model?: string;
+  models?: string[];
 }
 
 /** What brings in an agent of the person's own: lines for one that runs commands; for an app that cannot, three things. */

@@ -20,8 +20,8 @@ import { languageNamed } from './program.ts';
 import { Outcome, went } from './programview.tsx';
 import type { Code } from './tree.ts';
 import type { PageFocus } from './pageview.tsx';
-import { calledOf } from './pageview.tsx';
-import { focusOf } from './page.ts';
+import { calledOf, Check } from './pageview.tsx';
+import { checkedAt, focusOf } from './page.ts';
 
 const NAMES: Readonly<Record<Code, string>> = { assembly: 'Assembly', shader: 'Shader', recipe: 'Recipe', program: 'Program' };
 const LANG: Readonly<Record<Code, string>> = { assembly: 'shell', shader: 'glsl', recipe: '', program: 'python' };
@@ -177,6 +177,8 @@ export function Notebook({ app, bench, sliders, light, onOpen, focus }: Notebook
   useHeard(focus ? focus.listen : () => () => {});
   useEffect(() => void focus?.choose(null), [lesson?.id, folder?.id]);
   const focused = focus ? focusOf(pieces, focus.chosen) : null;
+  // On the page Check my answer stands under the piece it judges, the lesson's file.
+  const checks = focus && lesson ? checkedAt(pieces, tree.labOf(lesson) as Parameters<typeof checkedAt>[1]) : -1;
   useEffect(() => {
     if (!focus) return;
     const piece = focused === null ? null : pieces[focused]!;
@@ -253,6 +255,7 @@ export function Notebook({ app, bench, sliders, light, onOpen, focus }: Notebook
                 {piece.kind === 'assembly' && piece.text.trim() && <Stepped app={app} at={at} ran={ran[at]!} stepping={works.stepping(at)} standing={stood(at)} />}
                 {piece.kind === 'program' && piece.file && <Programmed app={app} bench={bench} file={piece.file} name={piece.name} beside={!!focus} />}
                 {piece.kind === 'recipe' && <Cook cooked={cooked.get(at)!} />}
+                {at === checks && <Check app={app} bench={bench} />}
                 {/* On the page the picture is in the column beside it, and drawn once. */}
                 {piece.kind === 'shader' && piece.text.trim() && !focus && (works.prints.none ? <p class="nb-wrong">{works.prints.none}</p> : <canvas class="nb-picture" ref={usePlace(works.prints, at)} width={WIDE} height={TALL} role="img" aria-label={`The picture of piece ${at + 1}`} />)}
                 {at === slid && !focus && (

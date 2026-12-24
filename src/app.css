@@ -2006,9 +2006,8 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
   border: 0;
 }
 
-/* Ask: a section of its own over the page, a step off it on moonglass's raised ground, with a line down its left side. */
+/* Ask: a section of its own over the page, on the page's own ground, parted from it by a line down its left side alone. */
 .mg-workbench .mg-group[data-group='ask'] {
-  background: var(--mg-raised);
   border-left: 1px solid var(--mg-line);
 }
 .pg-ask {
@@ -2017,18 +2016,29 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
   height: 100%;
   min-height: 0;
 }
+.pg-ask {
+  --mf-ask-in: 18px;
+}
 .pg-ask-head {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 12px 16px 10px;
+  padding: 10px var(--mf-ask-in) 4px;
 }
-.pg-ask-head h2 {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--mg-dim);
+/* What it sees heads it: moonglass's pills, as tall as the tabs' words. */
+.pg-ask-head .ask-seen-page .mg-pill {
+  padding: 2px 8px;
+  font-size: 12.5px;
+}
+/* One inset for all of it: what was said, the box it is asked in, and what stands under that. */
+[data-page] .pg-ask-body .ask {
+  padding: 6px 0 14px;
+}
+[data-page] .pg-ask-body :is(.ask-said, .ask-write, .ask-says, .ask-connect) {
+  padding-inline: var(--mf-ask-in);
+}
+[data-page] .pg-ask-body .ask-write {
+  border-top: 0;
 }
 .pg-ask-body {
   flex: 1;
@@ -2271,7 +2281,7 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
   /* Over the tabs' row, which takes the presses its buttons leave: the row's empty part is what moves the desktop window. */
   pointer-events: none;
   /* The room at the window's two edges, beside the row, is tinted as the row is. */
-  background: linear-gradient(to right, var(--mf-row-tint) 8px, transparent 8px calc(100% - 8px), var(--mf-row-tint) calc(100% - 8px));
+  background: linear-gradient(to right, var(--mf-row-tint) 8px, transparent 8px);
   height: calc(40px * var(--mg-tall));
   padding: 0 8px;
   border: 0;
@@ -2303,11 +2313,21 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
 }
 /* Over Ask the row goes on, tinted the same, behind the bar's buttons. */
 [data-page] .mg-workbench .mg-group[data-group='ask'] {
-  background: linear-gradient(var(--mf-row-tint), var(--mf-row-tint)) top / 100% calc(40px * var(--mg-tall)) no-repeat, var(--mg-raised);
+  border-left: 0;
+  background:
+    linear-gradient(var(--mf-row-tint), var(--mf-row-tint)) 1px 0 / calc(100% - 1px) calc(40px * var(--mg-tall)) no-repeat,
+    linear-gradient(var(--mg-line), var(--mg-line)) left calc(40px * var(--mg-tall)) / 1px 100% no-repeat;
+}
+/* On the page the dock keeps no room at the window's right and foot: the tabs' band and Ask reach its edge. */
+[data-page] .tpl {
+  --mg-dock-padding: 0px;
+  /* No room between the page's tabs and Ask: the band runs on over Ask unbroken, and Ask's own line is their edge. */
+  --mg-dock-edge: 0px;
 }
 /* Ask's head is under the row the tabs and the gear are in. */
-[data-page] .pg-ask-head {
-  padding-top: calc(44px * var(--mg-tall));
+[data-page] .pg-ask {
+  padding-top: calc(40px * var(--mg-tall));
+  box-sizing: border-box;
 }
 
 /* Each tab of the page: the workspace and the tree at its left, what the tab holds beside them. */
@@ -2470,23 +2490,206 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
 
 /* On the page the scroll bars keep out of sight: none at rest, a 2px line while the pointer is over what scrolls, 4px when it is
    pointed at itself. */
-:is(.pg-main, .pg-body, .pg-part-body)::-webkit-scrollbar-thumb {
+:is(.pg-main, .pg-main > .nb, .pg-body, .pg-part-body, .pg-left .mg-outline, .pg-ask-body, .pg-ask-body *)::-webkit-scrollbar-thumb {
   border-width: 5px;
   background-color: transparent;
 }
-:is(.pg-main, .pg-body, .pg-part-body):hover::-webkit-scrollbar-thumb {
+:is(.pg-main, .pg-main > .nb, .pg-body, .pg-part-body, .pg-left .mg-outline, .pg-ask-body, .pg-ask-body *):hover::-webkit-scrollbar-thumb {
   background-color: var(--mf-scroll);
 }
-:is(.pg-main, .pg-body, .pg-part-body)::-webkit-scrollbar-thumb:hover,
-:is(.pg-main, .pg-body, .pg-part-body)::-webkit-scrollbar-thumb:active {
+:is(.pg-main, .pg-main > .nb, .pg-body, .pg-part-body, .pg-left .mg-outline, .pg-ask-body, .pg-ask-body *)::-webkit-scrollbar-thumb:hover,
+:is(.pg-main, .pg-main > .nb, .pg-body, .pg-part-body, .pg-left .mg-outline, .pg-ask-body, .pg-ask-body *)::-webkit-scrollbar-thumb:active {
   border-width: 4px;
   background-color: var(--mf-scroll-here);
 }
 @supports not selector(::-webkit-scrollbar) {
-  :is(.pg-main, .pg-body, .pg-part-body) {
+  :is(.pg-main, .pg-main > .nb, .pg-body, .pg-part-body, .pg-left .mg-outline, .pg-ask-body, .pg-ask-body *) {
     scrollbar-color: transparent transparent;
   }
-  :is(.pg-main, .pg-body, .pg-part-body):hover {
+  :is(.pg-main, .pg-main > .nb, .pg-body, .pg-part-body, .pg-left .mg-outline, .pg-ask-body, .pg-ask-body *):hover {
     scrollbar-color: var(--mf-scroll) transparent;
   }
+}
+
+/* Nothing on the page scrolls sideways, Ask open or not: a line's note for screen readers is held inside its line (a fix that belongs to
+   moonglass's Outline), the column beside the notebook gives up room before the notebook does, and the notebook's head wraps. */
+.mf-projects .mg-outline-note {
+  top: 0;
+  left: 0;
+}
+.pg-side {
+  flex: 0 1 380px;
+  min-width: 280px;
+}
+.pg-main {
+  min-width: 300px;
+}
+[data-page] .nb-head {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+[data-page] .pg-main > .nb {
+  overflow-x: hidden;
+}
+[data-page] .pg-main .nb-page,
+[data-page] .pg-main .nb-piece {
+  min-width: 0;
+}
+/* A piece's play bar wraps its scrubber under its buttons where the notebook is narrow. */
+[data-page] .nb .mg-transport {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+[data-page] .nb .mg-transport .mg-scrub {
+  min-width: 160px;
+}
+
+/* The agent over Ask's input, as ArgoFab draws it on purpose (ask/agentline.tsx): one 17 px line at the input's right end, so the input
+   never moves; its dot lit while it listens and breathing while it works, its name and its model quiet word buttons, and "working…"
+   alone at the left end. */
+.agent-line {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  height: 17px;
+  margin: 0 6px 6px;
+  color: var(--mg-dim);
+  font-size: 12px;
+  line-height: 17px;
+}
+.agent-line-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mg-faint);
+  transition: background-color 0.3s ease;
+}
+.agent-line.is-listening .agent-line-dot {
+  background: var(--mg-accent);
+}
+.agent-line.is-working .agent-line-dot {
+  background: var(--mg-accent);
+  animation: agent-working 1.8s ease-in-out infinite;
+}
+@keyframes agent-working {
+  50% {
+    opacity: 0.35;
+  }
+}
+:root[data-motion='calm'] .agent-line.is-working .agent-line-dot {
+  animation: none;
+}
+.agent-line-state.is-working {
+  order: -1;
+  margin-right: auto;
+  color: var(--mg-faint);
+}
+.agent-line-dots {
+  display: inline-block;
+  width: 1.2em;
+}
+.agent-line :is(.agent-line-name, .agent-line-model) {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.agent-line .agent-line-model {
+  color: var(--mg-faint);
+}
+.agent-line :is(.agent-line-name, .agent-line-model):hover {
+  color: var(--mg-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.agent-line :is(.agent-line-name, .agent-line-model):focus-visible {
+  outline: 2px solid var(--mg-focus-ring, var(--mg-accent));
+  outline-offset: 1px;
+}
+.agent-line-twist {
+  margin-left: 3px;
+  font-size: 10px;
+}
+.agent-pop {
+  min-width: 220px;
+  padding: 4px;
+}
+.agent-pop-head {
+  margin: 0;
+  padding: 6px 10px 4px;
+  color: var(--mg-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+.agent-pop-head span {
+  color: var(--mg-faint);
+  font-weight: 400;
+}
+.agent-pop-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: var(--mg-radius);
+  background: none;
+  color: var(--mg-text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.agent-pop-item:is(:hover, :focus-visible) {
+  background: var(--mg-hover, color-mix(in srgb, var(--mg-text) 7%, transparent));
+  outline: none;
+}
+.agent-pop-item kbd {
+  color: var(--mg-faint);
+  font: inherit;
+  font-size: 11px;
+}
+.agent-pop-item.is-model {
+  cursor: default;
+}
+.agent-pop-note {
+  margin: 0;
+  padding: 4px 10px 8px;
+  color: var(--mg-faint);
+  font-size: 12px;
+}
+
+/* Ask on the page: one left edge for all of it. What was said, its first line, the things to ask and the box line up with what it sees. */
+.pg-ask .mg-messages-empty {
+  margin-left: 0;
+}
+.pg-ask .agent-line {
+  margin: 0 0 6px;
+}
+.ask-first {
+  margin: 0;
+}
+.ask-starters {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  margin: 12px 0 0;
+}
+.ask-starters .mg-button-line {
+  height: auto;
+  min-height: 28px;
+  padding: 4px 8px;
+  margin-left: -9px;
+  color: var(--mg-dim);
+  text-align: left;
+}
+.ask-starters .mg-button-line:hover {
+  color: var(--mg-text);
 }

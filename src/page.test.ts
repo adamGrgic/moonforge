@@ -5,7 +5,7 @@ import { groupOf, groups, views } from '../../moonglass/src/core/dock.ts';
 import { info } from './info.ts';
 import { piecesOf } from './notebook.ts';
 import { close, dock as docked, group } from '../../moonglass/src/core/dock.ts';
-import { atLevel, doneIn, indexed, levelOf, readingAt, besideFor, besideOf, laidOf, blanksIn, closable, fillBlank, focusOf, isBlank, isPage, nextBlank, openOnPage, pageDock, sectionOf, sectionLine, sectionsOf, shownOf, withSections } from './page.ts';
+import { atLevel, checkedAt, doneIn, indexed, levelOf, readingAt, besideFor, besideOf, laidOf, blanksIn, closable, fillBlank, focusOf, isBlank, isPage, nextBlank, openOnPage, pageDock, sectionOf, sectionLine, sectionsOf, shownOf, withSections } from './page.ts';
 
 const LESSON = `A processor has no "repeat". It runs one line, then the next.
 
@@ -175,4 +175,13 @@ test('a part of lesson folders is done when every lesson in it is, and here when
 test('lessons kept as done are read as they were written, and nothing else', () => {
   assert.deepEqual([...doneIn('["a/l","b/l",3]')], ['a/l', 'b/l']);
   assert.deepEqual([...doneIn('nope')], []);
+});
+
+test('Check my answer stands under the lesson’s file of the lab’s kind, and nowhere where the lab cannot be checked', () => {
+  const pieces = piecesOf('Words.\n\n```asm\nli t0, 1\n```\n', files);
+  assert.deepEqual(pieces.map((one) => [one.kind, one.file]), [['words', null], ['assembly', null], ['assembly', 'f1']]);
+  assert.equal(checkedAt(pieces, { kind: 'assembly', check: () => null }), 2, 'the file, not a piece of the lesson itself');
+  assert.equal(checkedAt(pieces, { kind: 'assembly' }), -1);
+  assert.equal(checkedAt(pieces, { kind: 'program', tests: 'x' }), -1, 'no file of its kind');
+  assert.equal(checkedAt(pieces, null), -1);
 });

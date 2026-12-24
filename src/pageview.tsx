@@ -135,8 +135,6 @@ export function Context({ app, bench, focus, picture, canvas, output }: ContextP
   const kind = now?.kind ?? null;
   const tabs = besideOf(kind);
   const shown = shownOf(kind, focus.tab);
-  const { lab, answer } = bench;
-  const checks = lab && ('check' in lab || (lab.kind === 'program' && (lab.tests || lab.expect)));
   const ran = now?.ran ?? null;
   const last = ran ? Math.max(0, ran.states.length - 1) : 0;
   const step = now?.step ?? null;
@@ -169,22 +167,26 @@ export function Context({ app, bench, focus, picture, canvas, output }: ContextP
       <div class={stacked ? 'pg-body pg-stacked' : 'pg-body'} data-shows={stacked ? undefined : (shown ?? undefined)}>
         {body}
       </div>
-      {(checks || answer) && (
-        <div class="pg-check">
-          {checks && (
-            <button type="button" class="mg-control mg-button mf-check" onClick={() => app.run('lab.check')}>
-              Check my answer
-            </button>
-          )}
-          <div class="mf-answer" role="status" data-right={answer ? String(answer.right) : undefined}>
-            {answer && (
-              <>
-                <strong>{answer.right ? 'That is it.' : 'Not yet.'}</strong> {answer.markdown ? <Prose source={answer.says} look="article" /> : answer.says}
-              </>
-            )}
-          </div>
-        </div>
-      )}
+    </div>
+  );
+}
+
+/** Check my answer, under the piece it judges, and what it says back under it. */
+export function Check({ app, bench }: { app: MoonGlass; bench: Bench }) {
+  useHeard(bench.listen);
+  const { answer } = bench;
+  return (
+    <div class="pg-check">
+      <button type="button" class="mg-control mg-button mf-check" aria-keyshortcuts="Control+Enter" onClick={() => app.run('lab.check')}>
+        Check my answer
+      </button>
+      <div class="mf-answer" role="status" data-right={answer ? String(answer.right) : undefined}>
+        {answer && (
+          <>
+            <strong>{answer.right ? 'That is it.' : 'Not yet.'}</strong> {answer.markdown ? <Prose source={answer.says} look="article" /> : answer.says}
+          </>
+        )}
+      </div>
     </div>
   );
 }
