@@ -48,6 +48,95 @@ def alone(a):
     return left
 ```
 
+## One 1 alone
+A power of two has **one** 1 in binary: 8 is `1000`. Take its lowest 1 away with `x & (x - 1)`, and nothing is left. Any other number keeps a 1.
+
+The other way round: what is the smallest power of two that is at least x? Tables, rings and buffers are often made that size, so that `% size` can be `& (size - 1)`.
+
+- `x.bit_length()` is how many bits x needs.
+
+> **Further.** Write `power_of_two(x)` with no loop, and `next_power(x)` for x of 1 or more.
+
+```python start powers.py
+def power_of_two(x):
+    return False
+
+
+def next_power(x):
+    return x
+
+
+print([x for x in range(20) if power_of_two(x)], next_power(5), next_power(1000))
+```
+```python tests
+check('powers of two up to 20', lambda: [x for x in range(20) if power_of_two(x)], [1, 2, 4, 8, 16])
+check('a large one, and one more', lambda: (power_of_two(1 << 40), power_of_two((1 << 40) + 1)), (True, False))
+check('the next power', lambda: [next_power(x) for x in (1, 2, 3, 5, 8, 9, 1000)], [1, 2, 4, 8, 8, 16, 1024])
+```
+```done
+`x > 0 and x & (x - 1) == 0`. One line, and no loop: the processor does it in one step.
+```
+```python answer
+def power_of_two(x):
+    return x > 0 and x & (x - 1) == 0
+
+
+def next_power(x):
+    return 1 << (x - 1).bit_length()
+```
+
+## Two alone
+Now **two** numbers stand once, and every other twice. `^` over all of them leaves the two put together: a ^ b. How to part them?
+
+a and b differ, so a ^ b has a 1 somewhere. Take its lowest 1, with `x & -x`. In that bit, one of the two has a 1 and the other a 0.
+
+So split all the numbers by that bit. Each pile holds one of the two, and pairs. `^` each pile.
+
+> **Further.** Write `two_alone(a)`, the smaller first, with no dictionary or set. The check watches the memory.
+
+```python start two.py
+import tracemalloc
+
+
+def two_alone(a):
+    return 0, 0
+
+
+print(two_alone([1, 2, 1, 3, 2, 5]))
+```
+```python tests
+check('1, 2, 1, 3, 2, 5', lambda: two_alone([1, 2, 1, 3, 2, 5]), (3, 5))
+check('only the two', lambda: two_alone([7, 4]), (4, 7))
+check('one of them is 0', lambda: two_alone([0, 6, 6, 9]), (0, 9))
+def room():
+    a = list(range(50_000)) * 2 + [10 ** 6, 10 ** 6 + 3]
+    tracemalloc.start()
+    found = two_alone(a)
+    most = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    return found == (10 ** 6, 10 ** 6 + 3) and most < 10_000
+check('100,002 numbers in O(1) room', room)
+```
+```done
+One bit was enough to tell them apart. Bits that say "which side" are behind many tricks of this kind.
+```
+```python answer
+import tracemalloc
+
+
+def two_alone(a):
+    both = 0
+    for one in a:
+        both ^= one
+    bit = both & -both
+    first = 0
+    for one in a:
+        if one & bit:
+            first ^= one
+    second = both ^ first
+    return min(first, second), max(first, second)
+```
+
 # Find a word in a text
 Looking for a word of m letters at each place of a text of n takes up to n·m steps.
 
@@ -117,6 +206,148 @@ def find(text, word):
     return -1
 ```
 
+## How often are letters compared?
+The letters are compared only where the hashes agree. How often is that? It depends on how large `SIZE` is.
+
+`compared` works out each hash afresh, which is slow, and counts the comparing. Take `SIZE` to be 1: every hash is 0, so every place agrees.
+
+- It stops at the first place where the word is.
+- With `SIZE` large, two different pieces seldom agree.
+
+> **Then.** Write in `COMPARED` how often the letters are compared in each case. Then run it.
+
+```python start compared.py
+BASE = 257
+TEXT = 'the cat sat on the mat'
+
+
+def hashed(piece, size):
+    now = 0
+    for letter in piece:
+        now = (now * BASE + ord(letter)) % size
+    return now
+
+
+def compared(text, word, size):
+    want, count = hashed(word, size), 0
+    for at in range(len(text) - len(word) + 1):
+        if hashed(text[at:at + len(word)], size) == want:
+            count += 1
+            if text[at:at + len(word)] == word:
+                return count
+    return count
+
+
+COMPARED = {('sat', 1): None, ('sat', 1_000_003): None, ('dog', 1): None}
+
+for (word, size), said in COMPARED.items():
+    print(word, 'with SIZE', size, ': you said', said)
+    print('   and it is', compared(TEXT, word, size))
+```
+```python tests
+for (word, size) in COMPARED:
+    check(f'{word} with SIZE {size}', lambda: COMPARED[word, size], compared(TEXT, word, size))
+```
+```done
+9, 1 and 20. With a hash that tells nothing, it is the slow way again. A good size makes a false agreement about one in a million.
+```
+```python answer
+BASE = 257
+TEXT = 'the cat sat on the mat'
+
+
+def hashed(piece, size):
+    now = 0
+    for letter in piece:
+        now = (now * BASE + ord(letter)) % size
+    return now
+
+
+def compared(text, word, size):
+    want, count = hashed(word, size), 0
+    for at in range(len(text) - len(word) + 1):
+        if hashed(text[at:at + len(word)], size) == want:
+            count += 1
+            if text[at:at + len(word)] == word:
+                return count
+    return count
+
+
+COMPARED = {('sat', 1): 9, ('sat', 1_000_003): 1, ('dog', 1): 20}
+```
+
+## A piece in both
+Has some piece of k letters been copied from one text into another? Roll the hash along the first text, and keep every hash with the places where it came. Then roll along the second. Where a hash is kept, compare the letters.
+
+Keeping the pieces themselves would be simpler, and for long pieces it takes a great deal of room. The check gives two texts of 20,000 letters, k of 2,000, and watches the memory.
+
+> **Then.** Write `shared_piece(a, b, k)` with rolled hashes.
+
+```python start copied.py
+import random
+import tracemalloc
+
+BASE, SIZE = 257, 1_000_003
+
+
+def shared_piece(a, b, k):
+    """Whether some piece of k letters is in both a and b."""
+    return False
+
+
+print(shared_piece('the cat sat', 'a sat mat', 3), shared_piece('abc', 'xyz', 2))
+```
+```python tests
+check('the cat sat, a sat mat', lambda: shared_piece('the cat sat', 'a sat mat', 3), True)
+check('nothing shared', lambda: shared_piece('abc', 'xyz', 2), False)
+check('longer than a text', lambda: shared_piece('ab', 'ab', 3), False)
+def long():
+    r = random.Random(3)
+    a = ''.join(r.choice('ab') for _ in range(20_000))
+    b = ''.join(r.choice('ab') for _ in range(20_000))
+    copied = b[:9_000] + a[5_000:7_000] + b[11_000:]
+    tracemalloc.start()
+    found = shared_piece(a, copied, 2_000), shared_piece(a, b, 2_000)
+    most = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    return found == (True, False) and most < 20_000_000
+check('20,000 letters, pieces of 2,000', long)
+```
+```done
+A number for each piece instead of the piece. Programs that find copied work keep only some of those numbers, and still see what was copied.
+```
+```python answer
+import random
+import tracemalloc
+
+BASE, SIZE = 257, 1_000_003
+
+
+def rolled(text, k):
+    """The hash of every piece of k letters, with its place."""
+    first = pow(BASE, k - 1, SIZE)
+    now = 0
+    for letter in text[:k]:
+        now = (now * BASE + ord(letter)) % SIZE
+    yield 0, now
+    for at in range(len(text) - k):
+        now = ((now - ord(text[at]) * first) * BASE + ord(text[at + k])) % SIZE
+        yield at + 1, now
+
+
+def shared_piece(a, b, k):
+    if k > len(a) or k > len(b):
+        return False
+    kept = {}
+    for at, one in rolled(a, k):
+        kept.setdefault(one, []).append(at)
+    for at, one in rolled(b, k):
+        for place in kept.get(one, []):
+            if a[place:place + k] == b[at:at + k]:
+                return True
+    return False
+```
+
 # Sums that change
 Prefix sums answer "how much from here to there?" at once, as long as nothing changes. One change, and all that follow are wrong.
 
@@ -177,6 +408,131 @@ class Sums:
             total += self.held[i]
             i -= i & -i
         return total
+```
+
+## Built in one pass
+Putting n numbers in with `add` takes n log n. There is a quicker way, since every place hands its sum on to just one other: its **parent**, `i + (i & -i)`.
+
+So copy the numbers in, then walk the places once from 1 up. Each place, now whole, adds itself to its parent, if there is one. By the time a place is reached, everything below has handed it its part.
+
+> **Then.** Write `built(numbers)` that way, without `add`. The check counts the calls of `add`.
+
+```python start built.py on
+import time
+
+
+def built(numbers):
+    """Sums of these numbers, made in one pass."""
+    s = Sums(len(numbers))
+    for i, one in enumerate(numbers, 1):
+        s.add(i, one)
+    return s
+
+
+print(built([3, 1, 4, 1, 5, 9, 2, 6]).held)
+```
+```python tests
+def by_adding(numbers):
+    s = Sums(len(numbers))
+    for i, one in enumerate(numbers, 1):
+        s.add(i, one)
+    return s.held
+check('eight numbers', lambda: built([3, 1, 4, 1, 5, 9, 2, 6]).held, by_adding([3, 1, 4, 1, 5, 9, 2, 6]))
+check('it still answers', lambda: built([3, 1, 4, 1, 5, 9, 2, 6]).first(5), 14)
+check('none', lambda: built([]).held, [0])
+def counted():
+    calls = 0
+    plain = Sums.add
+    def add(self, i, more):
+        nonlocal calls
+        calls += 1
+        plain(self, i, more)
+    Sums.add = add
+    try:
+        numbers = list(range(200_000))
+        began = time.perf_counter()
+        s = built(numbers)
+        took = time.perf_counter() - began
+    finally:
+        Sums.add = plain
+    return calls == 0 and took < 0.5 and s.first(200_000) == sum(numbers)
+check('200,000 numbers without a call of add', counted)
+```
+```done
+O(n): each place is touched twice. Built once and changed often, it is the shape most such sums take.
+```
+```python answer
+import time
+
+
+class Sums:
+    def __init__(self, n):
+        self.held = [0] * (n + 1)
+
+    def add(self, i, more):
+        while i < len(self.held):
+            self.held[i] += more
+            i += i & -i
+
+    def first(self, i):
+        total = 0
+        while i:
+            total += self.held[i]
+            i -= i & -i
+        return total
+
+
+def built(numbers):
+    s = Sums(len(numbers))
+    s.held[1:] = numbers
+    n = len(numbers)
+    for i in range(1, n + 1):
+        parent = i + (i & -i)
+        if parent <= n:
+            s.held[parent] += s.held[i]
+    return s
+```
+
+## Which places, by hand
+In a tree of 16 places, write the places that each of these touches, in the order it touches them. Work in binary.
+
+- `first(13)`: 13 is `1101`. Strike out the lowest 1, again and again.
+- `first(16)`.
+- `add(5, …)`: 5 is `0101`. Add the lowest 1, while the place is at most 16.
+- `add(9, …)`.
+
+> **Then.** Fill in `READS` and `WRITES`. Then run it.
+
+```python start by_hand.py
+READS = {13: [], 16: []}
+WRITES = {5: [], 9: []}
+
+print('you said', READS, WRITES)
+```
+```python tests
+def reads(i):
+    out = []
+    while i:
+        out.append(i)
+        i -= i & -i
+    return out
+def writes(i):
+    out = []
+    while i <= 16:
+        out.append(i)
+        i += i & -i
+    return out
+check('first(13)', lambda: READS[13], reads(13))
+check('first(16)', lambda: READS[16], reads(16))
+check('add(5)', lambda: WRITES[5], writes(5))
+check('add(9)', lambda: WRITES[9], writes(9))
+```
+```done
+Never more than log n places either way: one for each bit. Place 16 holds all sixteen, so `first(16)` reads it alone.
+```
+```python answer
+READS = {13: [13, 12, 8], 16: [16]}
+WRITES = {5: [5, 6, 8, 16], 9: [9, 10, 12, 16]}
 ```
 
 # Perhaps, or surely not
@@ -249,6 +605,148 @@ class Filter:
         return all(self.bits[at] for at in self.places(word))
 ```
 
+## How many bits?
+How often it is wrong can be worked out ahead. With m bits, n things and k hashes, a bit is still 0 after all are put in with a chance of about e^(-kn/m). A word that was never put in is "probably there" when all k of its bits are 1:
+
+(1 - e^(-kn/m))^k
+
+That lets you choose m before you build it.
+
+> **Then.** Write `wrong_rate(bits, things, hashes)` from the formula. Then find `BITS`: the fewest bits for which 1,000 things and 3 hashes are wrong less than once in a hundred.
+
+```python start rate.py
+import hashlib
+import math
+
+
+def wrong_rate(bits, things, hashes):
+    return 0.0
+
+
+BITS = None
+
+row = [0] * 2000
+for n in range(200):
+    stirred = hashlib.sha256(f'bad{n}'.encode()).digest()
+    for k in (0, 4, 8):
+        row[int.from_bytes(stirred[k:k + 4], 'big') % 2000] = 1
+print('the formula says', round(wrong_rate(2000, 200, 3), 4))
+print('the row has', sum(row), 'of 2000 bits set')
+```
+```python tests
+check('2,000 bits and 200 things', lambda: wrong_rate(2000, 200, 3), (1 - math.exp(-600 / 2000)) ** 3)
+check('nothing put in', lambda: wrong_rate(100, 0, 3), 0.0)
+def fewest():
+    m = 1
+    while (1 - math.exp(-3000 / m)) ** 3 >= 0.01:
+        m += 1
+    return m
+check('bits for 1,000 things', lambda: BITS, fewest())
+```
+```done
+12,365 bits, about 1.5 kilobytes, for a thousand things wrong once in a hundred. Ten bits a thing for one in a hundred is the rule of thumb.
+```
+```python answer
+import math
+
+
+def wrong_rate(bits, things, hashes):
+    return (1 - math.exp(-hashes * things / bits)) ** hashes
+
+
+BITS = 1
+while wrong_rate(BITS, 1000, 3) >= 0.01:
+    BITS += 1
+```
+
+## Taking one out
+A bad address is struck off the list. Clearing its bits seems right, and it is a trap: other things set some of those bits too, and now they say "surely not". The filter **misses**, which it promised never to do.
+
+Run it: 200 are put in, 100 struck off, and some of the 100 left are missed.
+
+The cure is to **count** instead of setting a bit. Put adds one to each of its places, and taking out takes one away. A place is set while its count is above 0.
+
+> **Then.** Mend `Filter` with counts.
+
+```python start counted.py
+import hashlib
+
+
+class Filter:
+    def __init__(self, bits):
+        self.bits = [0] * bits
+
+    def places(self, word):
+        stirred = hashlib.sha256(word.encode()).digest()
+        return [int.from_bytes(stirred[k:k + 4], 'big') % len(self.bits) for k in (0, 4, 8)]
+
+    def put(self, word):
+        for at in self.places(word):
+            self.bits[at] = 1
+
+    def remove(self, word):
+        for at in self.places(word):
+            self.bits[at] = 0
+
+    def maybe(self, word):
+        return all(self.bits[at] for at in self.places(word))
+
+
+f = Filter(2000)
+for n in range(200):
+    f.put(f'bad{n}')
+for n in range(100):
+    f.remove(f'bad{n}')
+print(sum(not f.maybe(f'bad{n}') for n in range(100, 200)), 'of the 100 left are missed')
+```
+```python tests
+def made():
+    f = Filter(2000)
+    for n in range(200):
+        f.put(f'bad{n}')
+    for n in range(100):
+        f.remove(f'bad{n}')
+    return f
+check('none of those left is missed', lambda: all(made().maybe(f'bad{n}') for n in range(100, 200)), True)
+check('those struck off are mostly gone', lambda: sum(made().maybe(f'bad{n}') for n in range(100)) < 10, True)
+def emptied():
+    f = Filter(50)
+    f.put('a')
+    f.put('a')
+    f.remove('a')
+    once = f.maybe('a')
+    f.remove('a')
+    return once, f.maybe('a')
+check('put twice, out twice', emptied, (True, False))
+```
+```done
+A small count in place of each bit, and things can be taken out. The price is room: four bits a place instead of one, as usually built.
+```
+```python answer
+import hashlib
+
+
+class Filter:
+    def __init__(self, bits):
+        self.bits = [0] * bits
+
+    def places(self, word):
+        stirred = hashlib.sha256(word.encode()).digest()
+        return [int.from_bytes(stirred[k:k + 4], 'big') % len(self.bits) for k in (0, 4, 8)]
+
+    def put(self, word):
+        for at in self.places(word):
+            self.bits[at] += 1
+
+    def remove(self, word):
+        if self.maybe(word):
+            for at in self.places(word):
+                self.bits[at] -= 1
+
+    def maybe(self, word):
+        return all(self.bits[at] > 0 for at in self.places(word))
+```
+
 # Why memory decides
 Both loops add up the same million numbers, in C. One goes along the rows, the other down the columns. On paper both are O(n²).
 
@@ -283,5 +781,156 @@ int main(void) {
     const char *way = down ? "down the columns" : "along the rows  ";
     printf("%s: %.2f ns a number (%.0f)\n", way, each, sum);
   }
+}
+```
+
+## Rows and columns at once
+To turn a table over, `b[j][i] = a[i][j]`, one of the two is always read or written down its columns. Changing the order of the loops only moves the trouble to the other.
+
+So work in **tiles**: a square of 32 by 32 at a time. A tile of `a` and a tile of `b` together fit in the cache, so both are walked while their pieces are close by.
+
+> **Then.** Write `tiled`, which does the same as `plain`, one tile at a time. Run it, and compare the times.
+
+```c start tiles.c
+#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
+#define N 2048
+#define TILE 32
+
+static double seconds(void) {
+  struct timespec t;
+  clock_gettime(CLOCK_MONOTONIC, &t);
+  return t.tv_sec + t.tv_nsec / 1e9;
+}
+
+static void plain(const float *a, float *b) {
+  for (int i = 0; i < N; i++)
+    for (int j = 0; j < N; j++) b[j * N + i] = a[i * N + j];
+}
+
+static void tiled(const float *a, float *b) {
+  /* the same, one TILE by TILE square at a time */
+}
+
+int main(void) {
+  float *a = malloc(sizeof(float) * N * N);
+  float *b = calloc((size_t)N * N, sizeof(float));
+  float *c = calloc((size_t)N * N, sizeof(float));
+  for (long i = 0; i < (long)N * N; i++) a[i] = (float)(i % 1000);
+  double began = seconds();
+  plain(a, b);
+  double between = seconds();
+  tiled(a, c);
+  double ended = seconds();
+  printf("plain: %.1f ms, ", (between - began) * 1e3);
+  printf("in tiles: %.1f ms\n", (ended - between) * 1e3);
+  int same = 1;
+  for (long i = 0; i < (long)N * N; i++)
+    if (b[i] != c[i]) same = 0;
+  puts(same ? "the same" : "not the same");
+}
+```
+```expect
+the same
+```
+```done
+The same work in another order, in about half the time here, and more on larger tables. Matrix programs on every processor and graphics card are written in tiles.
+```
+```c answer
+#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
+#define N 2048
+#define TILE 32
+
+static double seconds(void) {
+  struct timespec t;
+  clock_gettime(CLOCK_MONOTONIC, &t);
+  return t.tv_sec + t.tv_nsec / 1e9;
+}
+
+static void plain(const float *a, float *b) {
+  for (int i = 0; i < N; i++)
+    for (int j = 0; j < N; j++) b[j * N + i] = a[i * N + j];
+}
+
+static void tiled(const float *a, float *b) {
+  for (int top = 0; top < N; top += TILE)
+    for (int left = 0; left < N; left += TILE)
+      for (int i = top; i < top + TILE; i++)
+        for (int j = left; j < left + TILE; j++) b[j * N + i] = a[i * N + j];
+}
+
+int main(void) {
+  float *a = malloc(sizeof(float) * N * N);
+  float *b = calloc((size_t)N * N, sizeof(float));
+  float *c = calloc((size_t)N * N, sizeof(float));
+  for (long i = 0; i < (long)N * N; i++) a[i] = (float)(i % 1000);
+  double began = seconds();
+  plain(a, b);
+  double between = seconds();
+  tiled(a, c);
+  double ended = seconds();
+  printf("plain: %.1f ms, ", (between - began) * 1e3);
+  printf("in tiles: %.1f ms\n", (ended - between) * 1e3);
+  int same = 1;
+  for (long i = 0; i < (long)N * N; i++)
+    if (b[i] != c[i]) same = 0;
+  puts(same ? "the same" : "not the same");
+}
+```
+
+## How large is a node?
+A chain's node here holds a letter, a number and a link: 1 byte, 8 bytes and 8 bytes. Is it 17 bytes?
+
+The processor reads an 8-byte number fastest from an address that is a multiple of 8. So the compiler puts empty bytes in, to keep each field in its place. That is called **padding**.
+
+- After the 1-byte `tag`, where can `value` begin?
+- How many whole nodes fit in a piece of 64 bytes? And how many floats?
+
+> **Then.** Write your answers in `GUESS` and `PER_PIECE`. Then run it.
+
+```c start node.c
+#include <stdio.h>
+
+struct node {
+  char tag;
+  double value;
+  struct node *next;
+};
+
+#define GUESS 0
+#define PER_PIECE 0
+
+int main(void) {
+  puts(GUESS == sizeof(struct node) ? "the node: right" : "the node: not yet");
+  puts(PER_PIECE == 64 / sizeof(struct node) ? "per piece: right" : "per piece: not yet");
+  printf("and a piece holds %zu floats\n", 64 / sizeof(float));
+}
+```
+```expect
+the node: right
+per piece: right
+```
+```done
+24 bytes, 7 of them empty, and two nodes to a piece. A list of floats puts 16 in the same piece: that, more than any O, is why it is walked faster.
+```
+```c answer
+#include <stdio.h>
+
+struct node {
+  char tag;
+  double value;
+  struct node *next;
+};
+
+#define GUESS 24
+#define PER_PIECE 2
+
+int main(void) {
+  puts(GUESS == sizeof(struct node) ? "the node: right" : "the node: not yet");
+  puts(PER_PIECE == 64 / sizeof(struct node) ? "per piece: right" : "per piece: not yet");
+  printf("and a piece holds %zu floats\n", 64 / sizeof(float));
 }
 ```
