@@ -9,7 +9,7 @@ Moonforge is an editor for learning the building blocks of today's AI and comput
 to change and run. You see what it did, step by step where that helps, and most lessons check whether you got it right. An agent
 of yours can sit beside you, see the lesson you have open, and explain it or add to it.
 
-![Moonforge: the projects, a lesson with its code, what it printed, and an agent beside it](docs/pictures/moonforge-still.png)
+![Moonforge: a lesson with its code, its registers, and an agent beside it answering step by step](docs/pictures/moonforge-still.png)
 
 [A short video of it in use](docs/pictures/moonforge.webm).
 
@@ -27,7 +27,7 @@ first lesson. A workspace still called Learning, its name before, is renamed onc
 Each lesson is a lab, and you need to have written small programs before: most are in Python, and nine courses are in JavaScript.
 
 **Every lesson is a program you run.** There are 455 in the courses, in 98 parts, and 440 of them check whether what you wrote
-is right. Most go on past their first exercise, in 470 further steps, and 32 open with a worked example. Where each runs:
+is right. Most go on past their first exercise, in 598 further steps, and 33 open with a worked example. Where each runs:
 
 | Lessons | In | Where it runs |
 |---|---|---|
