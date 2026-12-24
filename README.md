@@ -60,7 +60,8 @@ A short course is a part of the project it belongs to, and a course of several p
 2. **Probability and statistics**, with probability for ML (drawing by chance, scores into chances, surprise, and the loss) as its third
    part. After the first part of Machine learning.
 3. **Neural networks**, with backpropagation from scratch as its sixth part: a tiny engine of gradients, and a neuron trained with it.
-4. **Language models**, with tokenizers as its fifth part: a small byte-pair encoder, and why models stumble on spelling.
+4. **Language models**, with tokenizers as its fifth part: a small byte-pair encoder, and why models stumble on spelling. Its sixth
+   part is four challenges, each needing several parts at once.
 
 Beside them: **Linear algebra**, from vectors to multiplying matrices in tiles, whose first part comes before Language models, and
 **Reinforcement learning**: learning by trying.
