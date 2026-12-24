@@ -44,6 +44,83 @@ def stir(word):
     return number
 ```
 
+## How many places?
+The number of places matters as much as the function. `n % 16` keeps only the last four bits of n. Numbers that differ only higher up all land together.
+
+Here are 400 ids, each a multiple of 16, as ids handed out in blocks often are. Run it: all of them fall into one place of 16.
+
+- What does `% 18` do with numbers that are all even?
+- Which counts of places share no factor with 16?
+
+> **Then.** Choose `PLACES`, from 16 to 20, so that no place holds more than 30 of these ids.
+
+```python start places.py
+IDS = [16 * i for i in range(400)]
+PLACES = 16
+
+places = [0] * PLACES
+for one in IDS:
+    places[one % PLACES] += 1
+print('@bars ids', places)
+print(PLACES, 'places, and the fullest holds', max(places))
+```
+```python tests
+def fullest():
+    places = [0] * PLACES
+    for one in IDS:
+        places[one % PLACES] += 1
+    return max(places)
+check('from 16 to 20 places', lambda: 16 <= PLACES <= 20, True)
+check('no place holds more than 30', lambda: fullest() <= 30, True)
+```
+```done
+17 or 19: a count of places that shares no factor with the pattern spreads it out. Tables that keep a power of two stir the number once more first.
+```
+```python answer
+IDS = [16 * i for i in range(400)]
+PLACES = 17
+```
+
+## Make two words meet
+Even a good hash has words that meet. If somebody can find them, they can send a server thousands of keys that all land in one place. Every look then walks a long list.
+
+Find one yourself. `stir` is the one with 31 you wrote. Look at `'hi'`: 104 × 31 + 105.
+
+- Make the first letter one larger. How much smaller must the second be?
+
+> **Then.** Write in `FRIEND` another word of two letters with the same number as `'hi'`.
+
+```python start collide.py
+def stir(word):
+    number = 0
+    for letter in word:
+        number = number * 31 + ord(letter)
+    return number
+
+
+FRIEND = 'hi'
+
+print(stir('hi'), stir(FRIEND))
+```
+```python tests
+check('two letters', lambda: len(FRIEND) == 2 and FRIEND.isalpha(), True)
+check('not hi itself', lambda: FRIEND != 'hi', True)
+check('the same number', lambda: stir(FRIEND), stir('hi'))
+```
+```done
+`iJ`. That is why Python stirs every word with a secret number of its own, chosen anew each time it starts: nobody outside can know which words meet.
+```
+```python answer
+def stir(word):
+    number = 0
+    for letter in word:
+        number = number * 31 + ord(letter)
+    return number
+
+
+FRIEND = 'iJ'
+```
+
 # When two want one place
 Two words will meet in one place sooner or later. With 23 people in a room, two of them likely share a birthday, though there are 365 days.
 
@@ -114,6 +191,129 @@ class Table:
         return None
 ```
 
+## Grow before it is slow
+Eight places are fine for twenty keys. For a million, each little list is 125,000 long, and O(1) is gone.
+
+So a table **grows**: when it holds twice as many keys as it has places, it doubles its places. Doubling, as in the first part, keeps that cheap on the whole.
+
+There is a catch. Where a key belongs depends on how many places there are. After growing, every key has to be **put in again**.
+
+> **Then.** Write `Growing`, a `Table` that counts its keys and grows. Putting a key that is there already does not count.
+
+```python start growing.py on
+class Growing(Table):
+    def __init__(self, places=8):
+        super().__init__(places)
+        self.held = 0
+
+    def put(self, key, value):
+        super().put(key, value)
+
+
+t = Growing()
+for i in range(1000):
+    t.put(i, i)
+print(t.held, 'keys in', len(t.places), 'places')
+print('the longest list is', max(len(one) for one in t.places))
+```
+```python tests
+def filled(n):
+    t = Growing()
+    for i in range(n):
+        t.put(i, i * 2)
+    return t
+check('it counts its keys', lambda: filled(1000).held, 1000)
+check('it has grown', lambda: len(filled(1000).places) >= 500, True)
+check('and every key is still found', lambda: all(filled(1000).get(i) == i * 2 for i in range(1000)), True)
+check('the lists stay short', lambda: max(len(one) for one in filled(1000).places) <= 4, True)
+def again():
+    t = Growing()
+    for _ in range(3):
+        t.put('a', 1)
+    return t.held
+check('the same key three times is one', again, 1)
+```
+```done
+Every key moves when the table doubles, and still each put is O(1) on the whole. Python's dictionary grows in the same way.
+```
+```python answer
+class Table:
+    def __init__(self, places=8):
+        self.places = [[] for _ in range(places)]
+
+    def _place(self, key):
+        return self.places[hash(key) % len(self.places)]
+
+    def put(self, key, value):
+        place = self._place(key)
+        for entry in place:
+            if entry[0] == key:
+                entry[1] = value
+                return
+        place.append([key, value])
+
+    def get(self, key):
+        for entry in self._place(key):
+            if entry[0] == key:
+                return entry[1]
+        return None
+
+
+class Growing(Table):
+    def __init__(self, places=8):
+        super().__init__(places)
+        self.held = 0
+
+    def put(self, key, value):
+        if not any(entry[0] == key for entry in self._place(key)):
+            self.held += 1
+        super().put(key, value)
+        if self.held > 2 * len(self.places):
+            entries = [entry for place in self.places for entry in place]
+            self.places = [[] for _ in range(2 * len(self.places))]
+            for key, value in entries:
+                super().put(key, value)
+```
+
+## Sooner than you think
+Back to the birthdays. The chance that **nobody** shares is easier to work out. The second person misses the first: 364 in 365. The third misses both: 363 in 365. Multiply on.
+
+The chance that two do share is 1 less that.
+
+> **Then.** Write `shared(people, days)`. Then find `FIRST`, the fewest keys at which two in one place is more likely than not, for a table of a million places.
+
+```python start birthdays.py
+def shared(people, days):
+    """The chance that at least two of so many people share a day."""
+    return 0.0
+
+
+FIRST = None
+
+print(round(shared(23, 365), 3), 'for 23 people')
+```
+```python tests
+check('23 people', lambda: shared(23, 365), 0.5072972343239857)
+check('one person alone', lambda: shared(1, 365), 0.0)
+check('more people than days', lambda: shared(366, 365), 1.0)
+check('a million places', lambda: FIRST, 1178)
+```
+```done
+1,178 keys, for a million places. Meeting comes at about the root of the number of places, so a table has to plan for it from the start.
+```
+```python answer
+def shared(people, days):
+    none = 1.0
+    for i in range(people):
+        none *= (days - i) / days
+    return 1 - none
+
+
+FIRST = 1
+while shared(FIRST, 1_000_000) <= 0.5:
+    FIRST += 1
+```
+
 # Walk on to the next
 There is another answer to two in one place: **take the next free one**. To find a key, start at its place and walk on until you meet it, or an empty place.
 
@@ -160,6 +360,150 @@ def walk(row, key):
     return at
 ```
 
+## Taking one out
+Taking a key out of such a row has a trap. Put 1, 9 and 17 into 8 places: all belong at place 1, so they lie at 1, 2 and 3.
+
+Now take 9 out by writing `None` there. Look for 17: the walk starts at 1, meets the empty place 2, and stops. 17 is lost, though it is still there.
+
+The cure is a **gravestone**. A key taken out leaves `GONE` in its place. A walk goes past it, as past any other key, and `put` may use the first one it passes.
+
+> **Then.** Mend `remove`, and let `put` use the first gravestone on its walk.
+
+```python start gone.py
+GONE = 'gone'
+
+
+class Row:
+    def __init__(self, room=8):
+        self.row = [None] * room
+
+    def _walk(self, key):
+        at = key % len(self.row)
+        while self.row[at] is not None and self.row[at] != key:
+            at = (at + 1) % len(self.row)
+        return at
+
+    def has(self, key):
+        return self.row[self._walk(key)] == key
+
+    def put(self, key):
+        self.row[self._walk(key)] = key
+
+    def remove(self, key):
+        at = self._walk(key)
+        if self.row[at] == key:
+            self.row[at] = None
+
+
+r = Row()
+for key in [1, 9, 17]:
+    r.put(key)
+r.remove(9)
+print(r.row, 'and 17 is found:', r.has(17))
+```
+```python tests
+def made():
+    r = Row()
+    for key in [1, 9, 17]:
+        r.put(key)
+    r.remove(9)
+    return r
+check('17 is found after 9 goes', lambda: made().has(17), True)
+check('9 is gone', lambda: made().has(9), False)
+def back():
+    r = made()
+    r.put(9)
+    return r.has(9) and r.has(17)
+check('9 can come back', back)
+def reused():
+    r = made()
+    r.put(25)
+    return r.row[2] == 25 and r.has(25)
+check('a new key takes the gravestone', reused)
+check('taking out what is not there', lambda: (made().remove(4), True)[1], True)
+```
+```done
+A gravestone says "keep walking". Too many of them make walks long, so a table that has had many removed is built again from what is left.
+```
+```python answer
+GONE = 'gone'
+
+
+class Row:
+    def __init__(self, room=8):
+        self.row = [None] * room
+
+    def _walk(self, key):
+        at = key % len(self.row)
+        while self.row[at] is not None and self.row[at] != key:
+            at = (at + 1) % len(self.row)
+        return at
+
+    def has(self, key):
+        return self.row[self._walk(key)] == key
+
+    def put(self, key):
+        if self.has(key):
+            return
+        at = key % len(self.row)
+        while self.row[at] is not None and self.row[at] != GONE:
+            at = (at + 1) % len(self.row)
+        self.row[at] = key
+
+    def remove(self, key):
+        at = self._walk(key)
+        if self.row[at] == key:
+            self.row[at] = GONE
+```
+
+## Walk it on paper
+Small numbers are their own hash in Python, so you can follow a row by hand. Ten places, and each key belongs at its last digit.
+
+Put in, in this order: 12, 22, 5, 32, 15. Write where each one ends up.
+
+Then look for 42, which is not there. Count every place the walk looks at, the empty one where it stops with them.
+
+- The keys that belong at 2 and at 5 have run into each other. Such a run is called a **cluster**.
+
+> **Then.** Fill in `WHERE` and `LOOKS`. Then run it to see the row.
+
+```python start cluster.py
+WHERE = {12: None, 22: None, 5: None, 32: None, 15: None}
+LOOKS = None
+
+row = [None] * 10
+for key in WHERE:
+    at = key % 10
+    while row[at] is not None:
+        at = (at + 1) % 10
+    row[at] = key
+print(row)
+```
+```python tests
+def went():
+    row = [None] * 10
+    where = {}
+    for key in [12, 22, 5, 32, 15]:
+        at = key % 10
+        while row[at] is not None:
+            at = (at + 1) % 10
+        row[at] = key
+        where[key] = at
+    looks, at = 1, 2
+    while row[at] is not None:
+        looks, at = looks + 1, (at + 1) % 10
+    return where, looks
+check('where each one is', lambda: WHERE, went()[0])
+check('the looks for 42', lambda: LOOKS, went()[1])
+```
+```done
+Six looks for a key that is not there, in a row of ten holding five. Clusters grow into each other, which is why walks get long so suddenly.
+```
+```python answer
+WHERE = {12: 2, 22: 3, 5: 5, 32: 4, 15: 6}
+LOOKS = 6
+```
+
 # Remember what you saw
 Which two numbers add up to 9? This time the list is in no order, so two fingers do not help.
 
@@ -196,6 +540,120 @@ def two_sum(a, target):
             return (seen[target - one], at)
         seen[one] = at
     return None
+```
+
+## Count them, all of them
+Now count **every** pair of places that adds up to the target. In `[1, 5, 7, -1, 5]` for 6 there are three: 1 and 5, 1 and the other 5, and 7 and -1.
+
+A number can pair with each one seen before it that it fits. So the dictionary must say how many times each number was seen, not where.
+
+The check gives it 100,000 ones and asks for 2. Every two places make a pair, so the count is large: nearly five thousand million.
+
+> **Then.** Write `count_pairs(a, target)` with one pass.
+
+```python start count.py
+import time
+
+
+def count_pairs(a, target):
+    """How many pairs of places i < j have a[i] + a[j] == target."""
+    seen = {}                # number -> how many times it was seen
+    count = 0
+    return count
+
+
+print(count_pairs([1, 5, 7, -1, 5], 6))
+```
+```python tests
+check('1, 5, 7, -1, 5 for 6', lambda: count_pairs([1, 5, 7, -1, 5], 6), 3)
+check('three the same', lambda: count_pairs([3, 3, 3], 6), 3)
+check('none', lambda: count_pairs([1, 2], 5), 0)
+check('not a number with itself', lambda: count_pairs([3], 6), 0)
+def quick():
+    began = time.perf_counter()
+    found = count_pairs([1] * 100_000, 2)
+    return found == 4_999_950_000 and time.perf_counter() - began < 0.3
+check('100,000 ones within three tenths of a second', quick)
+```
+```done
+Look, then add yourself: each one counts the partners that came before it. No pair is counted twice, and no number pairs with itself.
+```
+```python answer
+import time
+
+
+def count_pairs(a, target):
+    seen = {}
+    count = 0
+    for one in a:
+        count += seen.get(target - one, 0)
+        seen[one] = seen.get(one, 0) + 1
+    return count
+```
+
+## The longest run
+In `[100, 4, 200, 1, 3, 2]` the numbers 1, 2, 3 and 4 are all there: a run of four. How long is the longest run?
+
+`longest_run` puts them in a set, and counts up from **every** number. It is right. But in a run of 6,000, it counts the run from each of its 6,000 numbers.
+
+Only one of them is worth counting from: the one with nothing just below it.
+
+> **Then.** Make `longest_run` answer for 6,000 numbers in a twentieth of a second.
+
+```python start run.py
+import random
+import time
+
+
+def longest_run(numbers):
+    """The most numbers in a row, such as 4, 5, 6, 7, that are all in the list."""
+    have = set(numbers)
+    most = 0
+    for x in have:
+        length = 1
+        while x + length in have:
+            length += 1
+        most = max(most, length)
+    return most
+
+
+numbers = list(range(6000))
+random.Random(2).shuffle(numbers)
+began = time.perf_counter()
+print(longest_run(numbers), 'in', round(time.perf_counter() - began, 2), 's')
+```
+```python tests
+check('100, 4, 200, 1, 3, 2', lambda: longest_run([100, 4, 200, 1, 3, 2]), 4)
+check('twice the same', lambda: longest_run([5, 5, 6]), 2)
+check('none', lambda: longest_run([]), 0)
+check('two runs', lambda: longest_run([10, 11, 1, 2, 3, 12, 13, 14]), 5)
+def quick():
+    numbers = list(range(6000))
+    random.Random(2).shuffle(numbers)
+    began = time.perf_counter()
+    found = longest_run(numbers)
+    return found == 6000 and time.perf_counter() - began < 0.05
+check('6,000 numbers within a twentieth of a second', quick)
+```
+```done
+Each number is looked at a few times at most, so it is O(n), with no sorting at all.
+```
+```python answer
+import random
+import time
+
+
+def longest_run(numbers):
+    have = set(numbers)
+    most = 0
+    for x in have:
+        if x - 1 in have:
+            continue
+        length = 1
+        while x + length in have:
+            length += 1
+        most = max(most, length)
+    return most
 ```
 
 # What makes two the same?
@@ -241,6 +699,92 @@ def groups(words):
     for word in words:
         all.setdefault(key(word), []).append(word)
     return list(all.values())
+```
+
+## The same, moved along
+Another kind of same: words that are one another moved along the alphabet. `abc`, `bcd` and `xyz` are one shape. So are `az` and `ba`, since after z comes a again.
+
+What stays the same when a word is moved? Not its letters. The **steps** between neighbouring letters do.
+
+- The step from `a` to `c` is 2, and from `x` to `z` too.
+- From `z` to `a` is 1, counted round: `% 26`.
+
+> **Then.** Write a new `key`, so that `groups` gathers the words of one shape.
+
+```python start shifted.py
+def key(word):
+    return word
+
+
+def groups(words):
+    all = {}
+    for word in words:
+        all.setdefault(key(word), []).append(word)
+    return list(all.values())
+
+
+print(groups(['abc', 'bcd', 'acd', 'xyz', 'az', 'ba', 'a', 'z']))
+```
+```python tests
+check('eight words', lambda: groups(['abc', 'bcd', 'acd', 'xyz', 'az', 'ba', 'a', 'z']), [['abc', 'bcd', 'xyz'], ['acd'], ['az', 'ba'], ['a', 'z']])
+check('the length counts', lambda: groups(['ab', 'abc']), [['ab'], ['abc']])
+check('none', lambda: groups([]), [])
+```
+```done
+A tuple of steps, with `% 26`. The key is whatever stays when the thing you do not care about changes.
+```
+```python answer
+def key(word):
+    return tuple((ord(b) - ord(a)) % 26 for a, b in zip(word, word[1:]))
+
+
+def groups(words):
+    all = {}
+    for word in words:
+        all.setdefault(key(word), []).append(word)
+    return list(all.values())
+```
+
+## Which keys are sound?
+A key must be the same for every two words that belong together, and **differ** for every two that do not. Most wrong keys fail the second half.
+
+Here are five keys for words of the same letters. Read each, and decide which are sound, before you run anything.
+
+- For each wrong one, can you think of two words it puts together that do not belong?
+
+> **Then.** Write `True` or `False` for each in `SOUND`. Then run it: it looks for two words each key gets wrong.
+
+```python start sound.py
+from itertools import product
+
+KEYS = {
+    'sum': lambda word: sum(ord(c) for c in word),
+    'sorted': lambda word: ''.join(sorted(word)),
+    'letters': lambda word: frozenset(word),
+    'counts': lambda word: tuple(word.count(c) for c in 'abcdefghijklmnopqrstuvwxyz'),
+    'length': lambda word: len(word),
+}
+
+SOUND = {name: None for name in KEYS}
+
+words = [''.join(one) for n in (2, 3) for one in product('abcd', repeat=n)]
+for name, key in KEYS.items():
+    pairs = ((a, b) for a in words for b in words if key(a) == key(b) and sorted(a) != sorted(b))
+    wrong = next(pairs, None)
+    print(f'{name:8} you said {SOUND[name]}, and it gets wrong: {wrong}')
+```
+```python tests
+check('sum', lambda: SOUND['sum'], False)
+check('sorted', lambda: SOUND['sorted'], True)
+check('letters', lambda: SOUND['letters'], False)
+check('counts', lambda: SOUND['counts'], True)
+check('length', lambda: SOUND['length'], False)
+```
+```done
+Two sound keys: the sorted letters, and the count of each letter. The second costs one pass, and sorting costs more.
+```
+```python answer
+SOUND = {'sum': False, 'sorted': True, 'letters': False, 'counts': True, 'length': False}
 ```
 
 # The least recently used
@@ -306,4 +850,211 @@ class Cache:
         self.held[key] = value
         if len(self.held) > self.room:
             del self.held[next(iter(self.held))]
+```
+
+## How much room is enough?
+A cache is only worth its room if it is **hit**: if what is asked for is in it. The share of requests that are found is its hit rate.
+
+Here are 20,000 requests for pages, a few of them very popular, as on a real site. Use your `Cache`. A request that misses is put in.
+
+> **Then.** Write `hit_rate(requests, room)`. Then find `SMALLEST`, the smallest of the rooms printed that finds at least nine requests in ten.
+
+```python start hits.py on
+import random
+
+
+def hit_rate(requests, room):
+    """The share of requests found in a Cache of this room."""
+    return 0.0
+
+
+r = random.Random(5)
+pages = [int(r.paretovariate(1.2)) for _ in range(20_000)]
+ROOMS = [1, 2, 4, 8, 16, 32, 64]
+for room in ROOMS:
+    print(room, 'places:', round(hit_rate(pages, room), 3))
+SMALLEST = None
+```
+```python tests
+check('a b a c b a with room for 2', lambda: hit_rate('abacba', 2), 1 / 6)
+check('and with room for 3', lambda: hit_rate('abacba', 3), 0.5)
+check('nothing asked', lambda: hit_rate([], 2), 0.0)
+check('the smallest room for nine in ten', lambda: SMALLEST, min(room for room in ROOMS if hit_rate(pages, room) >= 0.9))
+```
+```done
+A few places catch most of it, and each doubling after that buys less. Measure before you buy room.
+```
+```python answer
+import random
+
+
+class Cache:
+    def __init__(self, room):
+        self.room = room
+        self.held = {}
+
+    def get(self, key):
+        if key not in self.held:
+            return None
+        value = self.held.pop(key)
+        self.held[key] = value
+        return value
+
+    def put(self, key, value):
+        self.held.pop(key, None)
+        self.held[key] = value
+        if len(self.held) > self.room:
+            del self.held[next(iter(self.held))]
+
+
+def hit_rate(requests, room):
+    if not requests:
+        return 0.0
+    cache = Cache(room)
+    hits = 0
+    for one in requests:
+        if cache.get(one) is None:
+            cache.put(one, True)
+        else:
+            hits += 1
+    return hits / len(requests)
+
+
+r = random.Random(5)
+pages = [int(r.paretovariate(1.2)) for _ in range(20_000)]
+ROOMS = [1, 2, 4, 8, 16, 32, 64]
+SMALLEST = 16
+```
+
+## With your own chain
+Most languages have no dictionary that keeps order. There the cache is built from its two parts: a dictionary that finds a key's **node**, and a chain of nodes from the oldest to the newest.
+
+The chain has links both ways and a stand-in at each end, so taking a node out of the middle is two links, with no special cases.
+
+- Used: take its node out, and put it back just before `newest`.
+- Too many: the node after `oldest` goes, from the chain and from the dictionary.
+
+> **Then.** Write `_unlink`, `_append`, `get` and `put`, keeping the order in the chain alone.
+
+```python start chained.py
+class Node:
+    def __init__(self, key=None, value=None):
+        self.key, self.value = key, value
+        self.before = self.after = None
+
+
+class Cache:
+    def __init__(self, room):
+        self.room = room
+        self.held = {}                      # key -> its node
+        self.oldest, self.newest = Node(), Node()
+        self.oldest.after, self.newest.before = self.newest, self.oldest
+
+    def _unlink(self, node):
+        pass
+
+    def _append(self, node):
+        """Puts node just before self.newest."""
+        pass
+
+    def get(self, key):
+        return None
+
+    def put(self, key, value):
+        pass
+
+    def order(self):
+        """The keys, oldest first, as the chain holds them."""
+        out, node = [], self.oldest.after
+        while node is not self.newest:
+            out.append(node.key)
+            node = node.after
+        return out
+
+
+c = Cache(2)
+c.put('a', 1)
+c.put('b', 2)
+c.get('a')
+c.put('c', 3)
+print(c.order(), '(b was used longest ago)')
+```
+```python tests
+def play():
+    c = Cache(2)
+    c.put('a', 1); c.put('b', 2)
+    said = [c.get('a')]
+    c.put('c', 3)
+    said += [c.get('b'), c.get('a'), c.get('c')]
+    c.put('a', 9)
+    c.put('d', 4)
+    said += [c.get('c'), c.get('a'), c.get('d'), len(c.held)]
+    return said
+check('used ones stay', play, [1, None, 1, 3, None, 9, 4, 2])
+def order():
+    c = Cache(3)
+    for key in 'abc':
+        c.put(key, key)
+    c.get('a')
+    c.put('b', 'B')
+    c.put('d', 'd')
+    back, node = [], c.newest.before
+    while node is not c.oldest:
+        back.append(node.key)
+        node = node.before
+    return c.order(), back
+check('the chain, both ways', order, (['a', 'b', 'd'], ['d', 'b', 'a']))
+```
+```done
+A dictionary of nodes, and a chain with two stand-ins: this is how most caches are built, in every language.
+```
+```python answer
+class Node:
+    def __init__(self, key=None, value=None):
+        self.key, self.value = key, value
+        self.before = self.after = None
+
+
+class Cache:
+    def __init__(self, room):
+        self.room = room
+        self.held = {}
+        self.oldest, self.newest = Node(), Node()
+        self.oldest.after, self.newest.before = self.newest, self.oldest
+
+    def _unlink(self, node):
+        node.before.after = node.after
+        node.after.before = node.before
+
+    def _append(self, node):
+        node.before, node.after = self.newest.before, self.newest
+        self.newest.before.after = node
+        self.newest.before = node
+
+    def get(self, key):
+        node = self.held.get(key)
+        if node is None:
+            return None
+        self._unlink(node)
+        self._append(node)
+        return node.value
+
+    def put(self, key, value):
+        node = self.held.get(key)
+        if node:
+            self._unlink(node)
+        node = Node(key, value)
+        self.held[key] = node
+        self._append(node)
+        if len(self.held) > self.room:
+            gone = self.oldest.after
+            self._unlink(gone)
+            del self.held[gone.key]
+
+    def order(self):
+        out, node = [], self.oldest.after
+        while node is not self.newest:
+            out.append(node.key)
+            node = node.after
+        return out
 ```
