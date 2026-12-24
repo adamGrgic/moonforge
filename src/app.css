@@ -2854,6 +2854,9 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
 /* The + beside the search (Add project) is pointed at as a circle, as the tabs' + is. */
 .mf-projects .mg-outline-head-tool[data-tool='add-project'] {
   border-radius: 50%;
+  /* As large as the tabs' + is, so the two read as one control. */
+  width: calc(26px * var(--mg-tall));
+  height: calc(26px * var(--mg-tall));
 }
 /* A shader written since it was drawn: its last picture stays, marked faintly as changed. */
 .pg-stale {
