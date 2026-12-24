@@ -18,6 +18,8 @@ export interface InFocus {
   at: number;
   kind: Code;
   name: string;
+  /** The file it is, where it is one. */
+  file?: string | null;
   ran: Ran | null;
   /** Where it was stepped to, where it was; null before anybody steps. */
   step: number | null;
@@ -140,11 +142,20 @@ export function Context({ app, bench, focus, picture, canvas, output }: ContextP
   const ran = now?.ran ?? null;
   const last = ran ? Math.max(0, ran.states.length - 1) : 0;
   const step = now?.step ?? null;
-  const standing = ran ? standingAt(ran, step ?? last) : null;
+  // Nothing is shown of a run till it is played: before, and after an edit, its registers stand as they begin and nothing is output.
+  const standing = ran ? standingAt(ran, step ?? 0) : null;
+  const stale = now?.file ? bench.stale.has(now.file) : false;
   const partOf = (one: Beside): ComponentChildren => {
     if (one === 'registers') return ran ? <PieceRegisters bench={bench} ran={ran} standing={standing} /> : null;
-    if (one === 'output') return kind === 'assembly' ? (ran ? <Steps ran={ran} upTo={step ?? last} /> : null) : output();
-    return one === 'picture' ? picture() : canvas();
+    if (one === 'output') return kind === 'assembly' ? (ran ? step === null ? <p class="mf-none">Press ▶ to run it.</p> : <Steps ran={ran} upTo={step} /> : null) : output();
+    if (one === 'picture')
+      return (
+        <>
+          {stale && <p class="pg-stale">Changed; ▶ to draw it again.</p>}
+          {picture()}
+        </>
+      );
+    return canvas();
   };
   const stacked = laidOf(kind) === 'stacked' && tabs.length > 1;
   let body: ComponentChildren;
@@ -165,7 +176,7 @@ export function Context({ app, bench, focus, picture, canvas, output }: ContextP
       {now && (
         <div class="pg-of">
           <span class="pg-name">{now.name}</span>
-          {ran && ran.states.length > 1 && <span class="pg-when">{step === null ? `After all ${last} steps` : `Step ${step} of ${last}`}</span>}
+          {ran && ran.states.length > 1 && <span class="pg-when">{step === null ? 'Not run yet' : step >= last ? `After all ${last} steps` : `Step ${step} of ${last}`}</span>}
         </div>
       )}
       {tabs.length > 0 && !stacked && <ViewTabs label="Beside the lesson" look="tools" tabs={tabs.map((id) => ({ id, name: NAMES[id] }))} at={shown ?? ''} onPick={(id) => focus.pick(id as Beside)} />}

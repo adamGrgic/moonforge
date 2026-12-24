@@ -2142,7 +2142,7 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
   gap: 10px;
   overflow: hidden;
 }
-.pg-body[data-shows='picture'] > :first-child {
+.pg-body[data-shows='picture'] > :not(.pg-stale, .pg-sliders) {
   flex: 1;
   min-height: 160px;
 }
@@ -2854,4 +2854,10 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
 /* The + beside the search (Add project) is pointed at as a circle, as the tabs' + is. */
 .mf-projects .mg-outline-head-tool[data-tool='add-project'] {
   border-radius: 50%;
+}
+/* A shader written since it was drawn: its last picture stays, marked faintly as changed. */
+.pg-stale {
+  margin: 0 0 4px;
+  color: var(--mg-faint);
+  font-size: 12px;
 }

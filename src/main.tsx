@@ -961,7 +961,19 @@ const app: Template = {
     }
     panel('made', () => <Simulation app={app} bench={bench} />);
     if (!SEE || SEE === 'ask') helper.arrived(arrived);
-    bench.onWritten = (id, text) => void (id === bench.shader?.id && picture.write(text));
+    // On the page nothing is drawn as it is typed: a shader written is marked changed, and drawn as it is run.
+    bench.onWritten = (id, text) => {
+      if (!paged()) return void (id === bench.shader?.id && picture.write(text));
+      if (id !== bench.shader?.id || bench.stale.has(id)) return;
+      bench.stale.add(id);
+      bench.tell();
+    };
+    bench.onRun = (id) => {
+      if (id !== bench.shader?.id) return;
+      bench.stale.delete(id);
+      void picture.write(bench.codeOf(id));
+      bench.tell();
+    };
 
     /** The widget each kind of component is itself in. What a file comes to is opened by whoever wants to see it, and not with the file. */
     const SEEN: Readonly<Record<Kind, readonly string[]>> = { folder: [], lesson: ['lesson'], assembly: ['assembly'], shader: ['shader'], recipe: ['recipe'], program: ['program'], simulation: ['made'], artifact: ['artifacts'], conversation: ['ask'] };
@@ -1047,6 +1059,8 @@ const app: Template = {
       show(code);
       // The picture is drawn where it is seen: it is looked at there.
       if (lab.kind === 'shader') app.openView('picture');
+      // Checked, a shader is drawn from its code as it is, as a run would.
+      if (lab.kind === 'shader' && code) bench.onRun(code.id);
       const dots = lab.kind === 'shader' && lab.check ? await picture.dots() : null;
       if (lab.kind !== 'shader' || !lab.check) return say('There is nothing to get right here: try it and look.');
       bench.said(dots ? lab.check(dots) : { right: false, says: 'There is no picture yet to look at. Open the Picture panel and try again.' });

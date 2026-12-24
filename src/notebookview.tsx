@@ -182,7 +182,7 @@ export function Notebook({ app, bench, sliders, light, onOpen, focus }: Notebook
   useEffect(() => {
     if (!focus) return;
     const piece = focused === null ? null : pieces[focused]!;
-    focus.saw(piece && focused !== null ? { lesson: lesson?.id ?? folder?.id ?? null, at: focused, kind: piece.kind as Code, name: calledOf(piece, focused), ran: ran[focused] ?? null, step: ran[focused] ? works.stepping(focused).at : null } : null);
+    focus.saw(piece && focused !== null ? { lesson: lesson?.id ?? folder?.id ?? null, at: focused, kind: piece.kind as Code, name: calledOf(piece, focused), file: piece.file, ran: ran[focused] ?? null, step: ran[focused] ? works.stepping(focused).at : null } : null);
   });
 
   /** Runs a piece and shows what it makes, with no score: a program run, assembly run to its end, a shader drawn again from its code
@@ -194,7 +194,7 @@ export function Notebook({ app, bench, sliders, light, onOpen, focus }: Notebook
     if (piece.kind === 'program' && piece.file) return void bench.programs.run({ id: piece.file, name: piece.name }, bench.codeOf(piece.file));
     if (piece.kind === 'assembly' && ran[at]?.states.length) return works.stepping(at).transport.timeline!.seek(ran[at]!.states.length - 1, true);
     if (piece.kind === 'shader') {
-      if (piece.file) bench.onWritten(piece.file, bench.codeOf(piece.file));
+      if (piece.file) bench.onRun(piece.file);
       return works.prints.again();
     }
     const chain = chains.findIndex((one) => one.pieces.some((each) => each.at === at));
@@ -287,7 +287,7 @@ export function Notebook({ app, bench, sliders, light, onOpen, focus }: Notebook
                     </span>
                   }
                 />
-                {piece.kind === 'assembly' && piece.text.trim() && <Stepped app={app} at={at} ran={ran[at]!} stepping={works.stepping(at)} standing={stood(at)} />}
+                {piece.kind === 'assembly' && piece.text.trim() && <Stepped app={app} at={at} ran={ran[at]!} stepping={works.stepping(at)} standing={stood(at)} played={!!focus} />}
                 {piece.kind === 'program' && piece.file && <Programmed app={app} bench={bench} file={piece.file} name={piece.name} beside={!!focus} />}
                 {piece.kind === 'recipe' && <Cook cooked={cooked.get(at)!} />}
                 {at === checks && <Check app={app} bench={bench} />}
@@ -387,7 +387,7 @@ function Written({ text, draft, height }: { text: string; draft: { current: stri
 const marksOf = (standing: Standing | null) => (standing?.line ? [{ line: standing.line, says: 'Runs next' }] : []);
 
 /** A piece of assembly with the lab's bar under it: what the whole run came to until somebody steps, and then that step. */
-function Stepped({ app, at, ran, stepping, standing }: { app: MoonGlass; at: number; ran: Ran; stepping: Stepping; standing: Standing | null }) {
+function Stepped({ app, at, ran, stepping, standing, played = false }: { app: MoonGlass; at: number; ran: Ran; stepping: Stepping; standing: Standing | null; played?: boolean }) {
   return (
     <>
       {ran.states.length > 1 && (
@@ -395,7 +395,8 @@ function Stepped({ app, at, ran, stepping, standing }: { app: MoonGlass; at: num
           <TransportBar model={stepping.transport} app={app} label={`The run of piece ${at + 1}`} />
         </div>
       )}
-      {standing ? <Stood standing={standing} /> : <Came ran={ran} />}
+      {/* On the page nothing is said of a run until it is played: an edit puts it back before its first step. */}
+      {standing ? <Stood standing={standing} /> : played ? null : <Came ran={ran} />}
     </>
   );
 }
