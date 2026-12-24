@@ -86,37 +86,38 @@ export const shownOf = (kind: Code | null, chosen: Beside | null): Beside | null
 /** A panel opened by its own key or command is, on the page, a tab of the column beside the lesson where it is one. */
 export const besideFor = (panel: string): Beside | null => (panel === 'registers' || panel === 'time' ? 'registers' : panel === 'output' ? 'output' : panel === 'picture' || panel === 'sliders' ? 'picture' : panel === 'canvas' ? 'canvas' : null);
 
-/** A section of a lesson, as its line in the tree: the piece it is in, and where in that piece it begins. */
+/** A section of a lesson, as its line in the tree: one of its cells, by its place in the lesson. */
 export interface Section {
   name: string;
   piece: number;
-  /** The file it is, where it is a piece that is one: its own line in the tree goes, as the section stands for it. */
+  /** The kind of cell it is: its sign in the tree is its kind's, a text cell's a section's. */
+  kind: 'words' | Code;
+  /** The file it is, where it is a cell that is one: its own line in the tree goes, as the section stands for it. */
   file: string | null;
-  /** A heading in the piece's words, or its Try it; none for the piece's top. */
-  at: { heading: string } | { tryIt: true } | null;
+  /** Always null now: a section begins where its cell does. Kept so that what reads it need not change. */
+  at: null;
 }
 
 const NAMED: Readonly<Record<Code, string>> = { assembly: 'Assembly', shader: 'Shader', recipe: 'Recipe', program: 'Program' };
-const plain = (text: string) => text.replace(/[*_`]/g, '').trim();
+const plain = (text: string) => text.replace(/[*_`[\]]/g, '').replace(/\(([^)]*)\)/g, '').trim();
+/** How many words of a sentence a text cell is listed by, before it is cut with "…". */
+const SAID = 6;
 
-/** The sections of a lesson, in the order they stand: the words before any heading, each heading, each Try it and each piece of code by
- *  its file's name. Words with no heading that open the lesson are its Introduction. */
+/** What a text cell is listed by: its own first heading, else the first words of its first sentence, cut short with "…". */
+export function cellName(text: string): string {
+  const heading = text.split('\n').map((line) => /^#{1,4}\s+(.+?)\s*#*\s*$/.exec(line)?.[1]).find(Boolean);
+  if (heading) return plain(heading);
+  const first = text.split('\n').find((line) => line.trim() && !/^\s*(>|[-*]\s|\d+\.\s|```)/.test(line)) ?? text.split('\n').find((line) => line.trim()) ?? '';
+  const sentence = plain(first.replace(/^>\s*/, '')).split(/(?<=[.!?:])\s/)[0]!.replace(/[.!?:]$/, '');
+  const words = sentence.split(/\s+/).filter(Boolean);
+  return words.length > SAID ? `${words.slice(0, SAID).join(' ')}…` : words.join(' ');
+}
+
+/** The plan of a lesson: its cells in their order, a code cell by its file's name, a text cell by its heading or first words. A lesson of
+ *  one cell has no plan. */
 export function sectionsOf(pieces: readonly Piece[]): Section[] {
-  const all: Section[] = [];
-  pieces.forEach((piece, at) => {
-    if (piece.kind !== 'words') return void all.push({ name: piece.name || NAMED[piece.kind], piece: at, file: piece.file, at: null });
-    const lines = piece.text.split('\n');
-    const first = lines.findIndex((line) => line.trim() !== '');
-    let opened = false;
-    lines.forEach((line, k) => {
-      const heading = /^#{1,4}\s+(.+?)\s*#*\s*$/.exec(line);
-      if (heading) return void ((opened = true), all.push({ name: plain(heading[1]!), piece: at, file: null, at: { heading: plain(heading[1]!) } }));
-      if (/^>\s*\*\*Try it\.?\*\*/i.test(line)) return void ((opened = true), all.push({ name: 'Try it', piece: at, file: null, at: { tryIt: true } }));
-      if (k === first && !opened && all.length === 0) all.push({ name: 'Introduction', piece: at, file: null, at: null });
-      opened = true;
-    });
-  });
-  return all;
+  if (pieces.length < 2) return [];
+  return pieces.map((piece, at): Section => ({ name: piece.kind === 'words' ? cellName(piece.text) || 'Text' : piece.name || NAMED[piece.kind], piece: at, kind: piece.kind, file: piece.file, at: null }));
 }
 
 const SECTION = 'section:';
@@ -133,8 +134,8 @@ export function withSections(nodes: readonly OutlineNode[], lesson: string | nul
   // Every other lesson holds its plan under its line, its words' sections alone, to be unfolded or gone to.
   const planned = (all: readonly OutlineNode[]): OutlineNode[] =>
     all.map((one) => {
-      const plan = one.id !== lesson ? others.get(one.id)?.filter((each) => !each.file) : undefined;
-      if (plan?.length) return { ...one, children: plan.map((each, k): OutlineNode => ({ id: sectionLine(k, one.id), name: each.name, kind: 'section' })) };
+      const plan = one.id !== lesson ? others.get(one.id) : undefined;
+      if (plan?.length) return { ...one, children: plan.map((each, k): OutlineNode => ({ id: sectionLine(k, one.id), name: each.name, kind: each.kind === 'words' ? 'section' : each.kind })) };
       return one.children ? { ...one, children: planned(one.children) } : one;
     });
   nodes = others.size ? planned(nodes) : nodes;
@@ -144,7 +145,7 @@ export function withSections(nodes: readonly OutlineNode[], lesson: string | nul
     const at = all.findIndex((one) => one.id === lesson);
     if (at < 0) return all.map((one) => (one.children ? { ...one, children: put(one.children) } : one));
     const kinds = new Map(all.filter((one) => files.has(one.id)).map((one) => [files.get(one.id)!, one.kind]));
-    const under = sections.map((one, k): OutlineNode => ({ id: sectionLine(k), name: one.name, kind: (one.file && kinds.get(one.file)) || 'section' }));
+    const under = sections.map((one, k): OutlineNode => ({ id: sectionLine(k), name: one.name, kind: (one.file && kinds.get(one.file)) || (one.kind === 'words' ? 'section' : one.kind) }));
     return [...all.slice(0, at).filter((one) => !files.has(one.id)), ...under, ...all.slice(at + 1).filter((one) => !files.has(one.id))];
   };
   return put(nodes);
@@ -208,13 +209,12 @@ export function indexed(nodes: readonly OutlineNode[], { done, now, reading }: P
   const walk = (list: readonly OutlineNode[]): { lines: OutlineNode[]; lessons: Stand[] } => {
     const lines: OutlineNode[] = [];
     const lessons: Stand[] = [];
-    // A section that is a piece of code is a file, and the index shows no files: the section read is then the last shown before it.
-    const shown = list.filter((one) => sectionOf(one.id) !== null && one.kind === 'section').map((one) => sectionOf(one.id)!);
-    const here = reading === null ? null : (shown.filter((one) => one <= reading).at(-1) ?? null);
+    // Every cell is a step of the plan, a code cell by its file's name as well as a text cell.
+    const here = reading;
     for (const one of list) {
       const section = sectionOf(one.id);
       if (section !== null && sectionFor(one.id) === null) {
-        if (one.kind === 'section') lines.push(marked(one, here === null ? 'later' : section < here ? 'done' : section === here ? 'now' : 'later', true));
+        lines.push(marked(one, here === null ? 'later' : section < here ? 'done' : section === here ? 'now' : 'later', true));
         continue;
       }
       if (!KEPT.has(one.kind ?? '')) continue;

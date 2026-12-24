@@ -1,6 +1,6 @@
 // A check in a browser that every lesson of the index opens from its line: in each project at the top level, its second and its last
-// line pressed show on the page the lesson that line is (its own name, or for a part, its first lesson's), with that lesson's plan
-// (its Introduction, or its first heading) under its line in the index.
+// line pressed show on the page the lesson that line is (its own name, or for a part, its first lesson's), with that lesson's plan,
+// its cells, under its line in the index where it has more than one.
 //
 //   node scripts/lessons.mjs LINK    LINK as `./moonforge open` prints it (with MOONFORGE_COPY for a copy of its own)
 //
@@ -34,7 +34,9 @@ try {
         const all = [...document.querySelectorAll('.pg-left .mg-outline-tree [role=treeitem]')];
         const at = all.findIndex((one) => one.textContent.includes(shown));
         const level = (one) => Number(one?.getAttribute('aria-level') ?? 0);
-        return at >= 0 && level(all[at + 1]) > level(all[at]);
+        // A lesson of one cell has no plan; one of more holds them under it.
+        const cells = document.querySelectorAll('#view-notebook .nb-piece').length;
+        return at >= 0 && (cells < 2 || level(all[at + 1]) > level(all[at]));
       }, shown.replace(/^\d+ · /, ''));
       const right = !!shown && (shown.includes(said.replace(/^\d+ · /, '')) || said !== '') && intro;
       console.log(`${right ? 'ok' : 'not ok'}  ${project}: ${said} opens ${shown || 'nothing'}${intro ? ', its plan under it' : ', with no plan under it'}`);

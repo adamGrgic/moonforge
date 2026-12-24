@@ -5,7 +5,7 @@ import { groupOf, groups, views } from '../../moonglass/src/core/dock.ts';
 import { info } from './info.ts';
 import { piecesOf } from './notebook.ts';
 import { close, dock as docked, group } from '../../moonglass/src/core/dock.ts';
-import { atLevel, checkedAt, doneIn, sectionFor, indexed, levelOf, readingAt, besideFor, besideOf, laidOf, blanksIn, closable, fillBlank, focusOf, isBlank, isPage, nextBlank, openOnPage, pageDock, sectionOf, sectionLine, sectionsOf, shownOf, withSections } from './page.ts';
+import { atLevel, cellName, checkedAt, doneIn, sectionFor, indexed, levelOf, readingAt, besideFor, besideOf, laidOf, blanksIn, closable, fillBlank, focusOf, isBlank, isPage, nextBlank, openOnPage, pageDock, sectionOf, sectionLine, sectionsOf, shownOf, withSections } from './page.ts';
 
 const LESSON = `A processor has no "repeat". It runs one line, then the next.
 
@@ -71,23 +71,31 @@ test('every tab of the page may be closed but the last, and a panel’s tab alwa
   assert.equal(closable(docked(group('ask', ['ask'])), 'ask'), true);
 });
 
-test('a lesson’s sections are its introduction, its Try it and each piece of code by its file’s name', () => {
-  assert.deepEqual(sectionsOf(piecesOf(LESSON, files)).map((one) => [one.name, one.piece]), [['Introduction', 0], ['Try it', 0], ['loop.s', 1]]);
+test('a lesson’s plan is its cells in order: a text cell by its first words, a code cell by its file’s name, and no Try it', () => {
+  assert.deepEqual(sectionsOf(piecesOf(LESSON, files)).map((one) => [one.name, one.piece, one.kind]), [['A processor has no "repeat"', 0, 'words'], ['loop.s', 1, 'assembly']]);
 });
 
-test('a heading is a section by its own words, and words that begin with one have no introduction', () => {
-  const pieces = piecesOf('## The *loop*\nIt goes round.\n\n## Memory\nA long row.\n', []);
-  assert.deepEqual(sectionsOf(pieces).map((one) => [one.name, one.at]), [['The loop', { heading: 'The loop' }], ['Memory', { heading: 'Memory' }]]);
+test('a text cell is listed by its own first heading, else by the first words of its first sentence, cut short with "…"', () => {
+  const cases: [string, string][] = [
+    ['## The *loop*\nIt goes round.', 'The loop'],
+    ['A processor has no "repeat". It runs one line.', 'A processor has no "repeat"'],
+    ['Registers are few, and everything else is in memory, one long row.', 'Registers are few, and everything else…'],
+    ['- a list first\n\nThen words.', 'Then words'],
+    ['> **Try it.** Change line 1.', 'Try it'],
+  ];
+  for (const [text, name] of cases) assert.equal(cellName(text), name, text);
 });
 
-test('a piece of code in the lesson itself is named by its kind', () => {
-  assert.deepEqual(sectionsOf(piecesOf('Look.\n\n```asm\nli t0, 1\n```\n', [])).map((one) => one.name), ['Introduction', 'Assembly']);
+test('a lesson of four cells is planned with all four, a cell of its own added among them too, and one of a single cell has none', () => {
+  const four = 'First the idea. It is short.\n\n```file\nloop.s\n```\n\n## Going on\nNow make it count down.\n\n```asm\nli t0, 9\n```\n';
+  assert.deepEqual(sectionsOf(piecesOf(four, files)).map((one) => one.name), ['First the idea', 'loop.s', 'Going on', 'Assembly']);
+  assert.deepEqual(sectionsOf(piecesOf('Only words, and nothing to run.', [])), []);
 });
 
 test('the sections stand in the place of the open lesson’s line, the file’s line going as its section stands for it', () => {
   const nodes = [{ id: 'p', name: 'Assembly', children: [{ id: 'l', name: 'Lesson' }, { id: 'L/f1', name: 'loop.s', kind: 'assembly' }, { id: 'o', name: 'Other' }] }];
   const put = withSections(nodes, 'l', sectionsOf(piecesOf(LESSON, files)), (file) => `L/${file}`);
-  assert.deepEqual(put[0]!.children!.map((one) => [one.id, one.name, one.kind]), [[sectionLine(0), 'Introduction', 'section'], [sectionLine(1), 'Try it', 'section'], [sectionLine(2), 'loop.s', 'assembly'], ['o', 'Other', undefined]]);
+  assert.deepEqual(put[0]!.children!.map((one) => [one.id, one.name, one.kind]), [[sectionLine(0), 'A processor has no "repeat"', 'section'], [sectionLine(1), 'loop.s', 'assembly'], ['o', 'Other', undefined]]);
   assert.deepEqual(withSections(nodes, 'gone', sectionsOf(piecesOf(LESSON, files))), nodes);
 });
 
@@ -146,22 +154,23 @@ test('the section being read is the last whose top has passed the reading line, 
   assert.equal(readingAt([], 100), null);
 });
 
-test('the index holds lessons and their plan alone, no file, each marked done, here or not started', () => {
+test('the index holds lessons and their plan of cells, no file or conversation of their own, each marked done, here or not started', () => {
   const nodes = [
     { id: 'p1', name: 'Assembly', kind: 'project', children: [
       { id: 'a', name: '1 · Add up', kind: 'part', children: [{ id: 'a/l', name: 'Lesson', kind: 'lesson' }, { id: 'a/f', name: 'loop.s', kind: 'assembly' }, { id: 'a/c', name: 'Conversation', kind: 'conversation' }] },
-      { id: 'b', name: '2 · A list', kind: 'part', children: [{ id: sectionLine(0), name: 'Introduction', kind: 'section' }, { id: sectionLine(1), name: 'Try it', kind: 'section' }, { id: sectionLine(2), name: 'list.s', kind: 'assembly' }, { id: 'b/c', name: 'Conversation', kind: 'conversation' }] },
+      { id: 'b', name: '2 · A list', kind: 'part', children: [{ id: sectionLine(0), name: 'Registers are few', kind: 'section' }, { id: sectionLine(1), name: 'list.s', kind: 'assembly' }, { id: sectionLine(2), name: 'Going on', kind: 'section' }, { id: 'b/c', name: 'Conversation', kind: 'conversation' }] },
       { id: 'c', name: '3 · Numbers', kind: 'part', children: [{ id: 'c/l', name: 'Lesson', kind: 'lesson' }] },
     ] },
   ];
   const seen = (all: OutlineNode[]): string[] => all.flatMap((one) => [`${one.name} ${one.mark ?? '-'} ${one.state ?? '-'} ${one.note ?? '-'}`, ...seen(one.children ?? []).map((each) => `  ${each}`)]);
-  assert.equal(seen(indexed(nodes, { done: new Set(), now: 'b/l', reading: 2 }))[4], '    Try it ● now You are here', 'the file read is the plan’s step before it');
+  assert.equal(seen(indexed(nodes, { done: new Set(), now: 'b/l', reading: 1 }))[4], '    list.s ● now You are here', 'a code cell is a step of the plan too');
   assert.deepEqual(seen(indexed(nodes, { done: new Set(['a/l']), now: 'b/l', reading: 1 })), [
     'Assembly - - -',
     '  1 · Add up ● done Done',
     '  2 · A list ● now You are here',
-    '    Introduction ● done Read',
-    '    Try it ● now You are here',
+    '    Registers are few ● done Read',
+    '    list.s ● now You are here',
+    '    Going on ○ later Not started',
     '  3 · Numbers ○ later Not started',
   ]);
 });
@@ -201,8 +210,8 @@ test('every lesson line holds its plan under it, the open one’s and every othe
   const all = indexed(withSections(nodes, 'a/x/l', plan, (file) => (file === 'f1' ? 'a/x/f' : file), others), { done: new Set(['b/l']), now: 'a/x/l', reading: 0 });
   const part = all[0]!.children![0]!;
   const [open, next] = part.children!;
-  assert.deepEqual(open!.children!.map((one) => one.name), ['Introduction', 'Try it']);
-  assert.deepEqual([next!.name, (next as { opens?: string }).opens, next!.children!.map((one) => [one.name, sectionFor(one.id), one.state])], ['2 · What one cannot do', 'a/y/l', [['Introduction', 'a/y/l', 'later'], ['Try it', 'a/y/l', 'later']]]);
+  assert.deepEqual(open!.children!.map((one) => one.name), ['A processor has no "repeat"', 'loop.s']);
+  assert.deepEqual([next!.name, (next as { opens?: string }).opens, next!.children!.map((one) => [one.name, sectionFor(one.id), one.state])], ['2 · What one cannot do', 'a/y/l', [['A processor has no "repeat"', 'a/y/l', 'later'], ['loop.s', 'a/y/l', 'later']]]);
   const whole = all[0]!.children![1]!;
   assert.deepEqual([(whole as { opens?: string }).opens, whole.children!.map((one) => one.state)], ['b/l', ['done', 'done']], 'a part that is one lesson, done, its plan read');
   assert.equal((open as { opens?: string }).opens, 'a/x/l');

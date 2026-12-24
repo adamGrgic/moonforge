@@ -344,13 +344,8 @@ const app: Template = {
       for (let at = folder ?? null; at; at = bench.tree.get(at.in) ?? null) round.push(lineOf(here, at.id));
       return { lesson: lineOf(here, open.id), under: [lineOf(here, open.id), lineOf(here), projectLine(places.project.id), ...round], all };
     };
-    /** Where a section begins on the page that is drawn: its piece, or the heading or Try it in that piece. */
-    const anchorOf = (section: ReturnType<typeof sectionsNow>['all'][number]): HTMLElement | null => {
-      const piece = document.querySelectorAll<HTMLElement>('#view-notebook .nb-piece')[section.piece];
-      if (!piece) return null;
-      const inside = section.at === null ? null : 'tryIt' in section.at ? [...piece.querySelectorAll<HTMLElement>('blockquote')].find((one) => /^\s*Try it/i.test(one.textContent ?? '')) : [...piece.querySelectorAll<HTMLElement>('h1, h2, h3, h4')].find((one) => one.textContent?.trim() === (section.at as { heading: string }).heading);
-      return inside ?? piece;
-    };
+    /** Where a section begins on the page that is drawn: its cell. */
+    const anchorOf = (section: ReturnType<typeof sectionsNow>['all'][number]): HTMLElement | null => document.querySelectorAll<HTMLElement>('#view-notebook .nb-piece')[section.piece] ?? null;
     // The index of one big page: the level the tree is at, and the section being read, which it marks as the page is scrolled.
     const told = new Set<() => void>();
     const tellIndex = () => told.forEach((one) => one());
