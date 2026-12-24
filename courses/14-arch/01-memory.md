@@ -3,6 +3,7 @@ project: arch1 | 1 · Near and far
 joins: learning | Assembly
 
 # What a fetch costs
+## Near and far
 A processor adds two numbers in one tick of its clock, a **cycle**: about a third of a thousand-millionth of a second. But first it has to **have** the numbers.
 
 Roughly, to fetch one number:
@@ -11,6 +12,13 @@ Roughly, to fetch one number:
 - from **main memory**, far away across the board: 200 cycles.
 
 A fetch that finds its number in the cache is a **hit**. One that does not is a **miss**.
+
+```diagram
+across
+title: The further a number lies from the processor, the longer it takes to fetch
+reg(The processor's own registers: no wait):::3 --> l1[The cache: 4 cycles]:::2
+l1 --> mem[Main memory: 200 cycles]:::0
+```
 
 So a loop over a list is paced by its fetches, and not by its sums.
 
@@ -69,7 +77,57 @@ def waiting(reads, misses):
     return fetching(reads, misses) / cycles(reads, misses)
 ```
 
+## A second cache
+Real processors put a second, larger cache between the first and main memory. It is further away than the first, and far nearer than memory: here, 12 cycles.
+
+A fetch that misses the first cache looks in the second. Only what misses both goes all the way out.
+
+Most processors have three levels, each larger and slower than the one before. A card has two, and a model's weights are far too large for either, so a model mostly reads from the furthest memory there is.
+
+> **Then.** Write `cycles2(reads, first, second)`: `first` fetches miss the first cache, and of those, `second` miss the second as well. How much does the second cache save a loop where one fetch in ten misses the first, and one in a hundred misses both? Decide, then run.
+
+```python start second.py on
+SECOND = 12   # cycles to fetch a number from the second cache
+
+
+def cycles2(reads, first, second):
+    """The cycles of a loop with two caches: first misses of the first, second misses of both."""
+    return 0
+
+
+print('one cache: ', cycles(1000, 100), 'cycles')
+print('two caches:', cycles2(1000, 100, 10), 'cycles')
+```
+```python tests
+check('no misses', lambda: cycles2(1000, 0, 0), cycles(1000, 0))
+check('every miss of the first found in the second', lambda: cycles2(1000, 100, 0), 1000 + 900 * 4 + 100 * 12)
+check('one in ten, and one in a hundred', lambda: cycles2(1000, 100, 10), 7680)
+check('the second finds nothing', lambda: cycles2(1000, 100, 100), cycles(1000, 100))
+```
+```done
+7 680 cycles in place of 24 600: three times as quick, from a cache that fetched only nine tenths of what the first one missed.
+```
+```python answer
+HIT = 4
+MISS = 200
+WORK = 1
+SECOND = 12
+
+
+def fetching(reads, misses):
+    return (reads - misses) * HIT + misses * MISS
+
+
+def cycles(reads, misses):
+    return reads * WORK + fetching(reads, misses)
+
+
+def cycles2(reads, first, second):
+    return reads * WORK + (reads - first) * HIT + (first - second) * SECOND + second * MISS
+```
+
 # A cache keeps what is near
+## Lines and slots
 The cache does not fetch one number. It fetches a **line**: 64 bytes that lie together, which is 8 numbers of 8 bytes. Whoever asks for the neighbours next has them at once.
 
 The simplest cache has a few **slots**, and every line has one slot it may sit in:
@@ -78,6 +136,57 @@ The simplest cache has a few **slots**, and every line has one slot it may sit i
 - its slot is `line % slots`.
 
 ![Memory in lines of 64 bytes, and the one slot each line may sit in: line % 4 with four slots, so lines 0 and 4 want the same slot](figures/lines.svg)
+
+```sim
+// A cache of a few slots, each holding one line of 64 bytes, fetched along memory at a stride. Each step is one fetch: it hits if its
+// line already sits in its slot, and misses, throwing out whatever sat there, if not. Small strides share lines; large ones do not.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'slots', kind: 'number', default: 4, range: [2, 16, 1], says: 'How many lines the cache holds' },
+          { name: 'stride', kind: 'number', default: 1, range: [1, 32, 1], says: 'Numbers of 8 bytes from one fetch to the next' },
+        ],
+        measures: [{ name: 'hits' }, { name: 'misses' }],
+      },
+      init: (params) => ({ slots: Array(params.slots).fill(null), stride: params.stride, at: 0, hits: 0, misses: 0, last: null }),
+      step(state) {
+        const address = state.at * state.stride * 8;
+        const line = Math.floor(address / 64);
+        const slot = line % state.slots.length;
+        const slots = [...state.slots];
+        const hit = slots[slot] === line;
+        slots[slot] = line;
+        return { ...state, slots, at: state.at + 1, hits: state.hits + (hit ? 1 : 0), misses: state.misses + (hit ? 0 : 1), last: { address, line, slot, hit } };
+      },
+      measures: (state) => ({ hits: state.hits, misses: state.misses }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const wide = Math.min(80, (view.width - 24) / state.slots.length);
+        c.font = '13px sans-serif';
+        state.slots.forEach((line, slot) => {
+          const now = state.last && state.last.slot === slot;
+          c.fillStyle = now ? (state.last.hit ? view.look.accent : view.look.tints.orange) : view.look.faint;
+          c.fillRect(12 + slot * wide, 30, wide - 6, 40);
+          c.fillStyle = view.look.ink;
+          c.fillText(line === null ? 'empty' : `line ${line}`, 16 + slot * wide, 55);
+          c.fillStyle = view.look.dim;
+          c.fillText(`slot ${slot}`, 16 + slot * wide, 88);
+        });
+        c.fillStyle = view.look.ink;
+        const said = state.last ? `address ${state.last.address}: line ${state.last.line}, slot ${state.last.slot}, a ${state.last.hit ? 'hit' : 'miss'}` : 'The cache begins empty.';
+        c.fillText(said, 12, 18);
+        c.fillText(`${state.hits} hits, ${state.misses} misses`, 12, view.height - 14);
+      },
+      says: (state) => `${state.hits} hits and ${state.misses} misses after ${state.at} fetches.`,
+    },
+  },
+  { title: 'Lines in slots', steps: 64, rate: 4, charts: ['misses'] },
+);
+```
 
 On a fetch, look in the slot. If that line is there, it is a hit. If not, it is a miss: the line is fetched, and whatever sat in the slot is thrown out.
 
@@ -132,8 +241,73 @@ def misses(addresses, slots):
     return missed
 ```
 
+## Two places for each line
+In the cache above, two lines that want the same slot push each other out, though every other slot is empty. Reading two lists side by side whose lines fall on the same slots misses every time.
+
+So most caches give each line a **set** of places: here, 2. A line may sit in either of the two places of set `line % sets`. When both are full, the one used longest ago is thrown out.
+
+> **Then.** Write `misses2(addresses, sets)`, for a cache of two places in each set. Read two lists side by side, 16 KB apart, in a cache of 64 places either way: how many misses each? Decide, then run.
+
+```python start ways.py on
+def misses2(addresses, sets):
+    """Misses in a cache of `sets` sets of two places each, the one used longest ago thrown out."""
+    return 0
+
+
+side_by_side = [one for i in range(512) for one in (i * 8, 16384 + i * 8)]
+print('one place, 64 slots: ', misses(side_by_side, 64), 'of', len(side_by_side))
+print('two places, 32 sets: ', misses2(side_by_side, 32), 'of', len(side_by_side))
+```
+```python tests
+check('side by side, two places', lambda: misses2([one for i in range(512) for one in (i * 8, 16384 + i * 8)], 32), 128)
+check('along memory, as before', lambda: misses2(list(range(0, 4096, 8)), 8), 64)
+check('three lines on one set', lambda: misses2([0, 64 * 4, 64 * 8, 0], 4), 4)
+check('the one used longest ago goes', lambda: misses2([0, 64 * 4, 0, 64 * 8, 0], 4), 3)
+```
+```done
+1 024 misses become 128: the two lists each keep a place in every set. Two places, or four, or eight, cost a little more circuit and save most of these collisions.
+```
+```python answer
+LINE = 64
+
+
+def misses(addresses, slots):
+    cache = [None] * slots
+    missed = 0
+    for address in addresses:
+        line = address // LINE
+        if cache[line % slots] != line:
+            cache[line % slots] = line
+            missed += 1
+    return missed
+
+
+def misses2(addresses, sets):
+    cache = [[] for _ in range(sets)]
+    missed = 0
+    for address in addresses:
+        line = address // LINE
+        places = cache[line % sets]
+        if line in places:
+            places.remove(line)
+        else:
+            missed += 1
+            if len(places) == 2:
+                places.pop(0)
+        places.append(line)
+    return missed
+```
+
 # Rows before columns
+## One long list
 A table of numbers lies in memory as one long list: its first row, then its second, and on. In a table of `n` columns, the number at row `i`, column `j` is at place `i · n + j`, and each takes 8 bytes.
+
+```diagram
+across
+title: A table of 3 rows kept as one list: row 0, then row 1, then row 2
+r0[row 0: places 0 to n-1]:::0 --> r1[row 1: places n to 2n-1]:::1
+r1 --> r2[row 2: places 2n to 3n-1]:::2
+```
 
 Add the table up along its rows, and you walk straight through memory. Add it up down its columns, and every step jumps a whole row ahead.
 
@@ -219,7 +393,61 @@ def by_columns(n):
     return [(i * n + j) * 8 for j in range(n) for i in range(n)]
 ```
 
+## In tiles
+Sometimes a loop must go down the columns: to turn a table over, say. It can still be kind to the cache. Walk the table in **tiles** of 8 by 8, and down the columns inside each tile: a tile's 8 rows are 8 lines, and all of them stay while the tile is walked.
+
+> **Then.** Write `by_tiles(n, t)`: the addresses, tile after tile along the rows of tiles, and inside each tile column after column. How many misses for 64 by 64, against the plain walk down the columns? Decide, then run.
+
+```python start tiles.py on
+def by_tiles(n, t):
+    """The addresses of an n by n table, in tiles of t by t, each tile walked down its columns."""
+    return []
+
+
+for n in (16, 32, 64):
+    down, tiled = misses(by_columns(n), 64), misses(by_tiles(n, 8), 64)
+    print(f'{n:3} by {n:<3}  down columns: {down:5}   in tiles of 8: {tiled:5}')
+```
+```python tests
+check('every address once', lambda: sorted(by_tiles(16, 8)), sorted(by_rows(16)))
+check('the first tile first', lambda: by_tiles(16, 8)[:3], [0, 16 * 8, 2 * 16 * 8])
+check('64 by 64 in tiles misses as along the rows', lambda: misses(by_tiles(64, 8), 64), misses(by_rows(64), 64))
+check('a tile of 4', lambda: len(by_tiles(8, 4)), 64)
+```
+```done
+512 misses, as few as along the rows, though every tile is walked down its columns. It is the tiling of Writing fast kernels, seen from the cache.
+```
+```python answer
+LINE = 64
+
+
+def misses(addresses, slots):
+    cache = [None] * slots
+    missed = 0
+    for address in addresses:
+        line = address // LINE
+        if cache[line % slots] != line:
+            cache[line % slots] = line
+            missed += 1
+    return missed
+
+
+def by_rows(n):
+    return [(i * n + j) * 8 for i in range(n) for j in range(n)]
+
+
+def by_columns(n):
+    return [(i * n + j) * 8 for j in range(n) for i in range(n)]
+
+
+def by_tiles(n, t):
+    return [(i * n + j) * 8
+            for top in range(0, n, t) for left in range(0, n, t)
+            for j in range(left, min(n, left + t)) for i in range(top, min(n, top + t))]
+```
+
 # On your own: what the slow walk costs
+## Costs only
 Nothing is given here.
 
 Down its columns, the table of 64 by 64 missed eight times as often as along its rows. Is the loop eight times as slow?
@@ -228,7 +456,7 @@ Down its columns, the table of 64 by 64 missed eight times as often as along its
 - a line is 64 bytes, and its slot is `line % slots`,
 - a number takes 8 bytes, and row `i`, column `j` of an `n` by `n` table is at place `i · n + j`.
 
-Write `cycles(addresses, slots)`: the cycles of a loop that fetches these addresses in order, from an empty cache. And `slower(n, slots)`: the cycles of the walk down the columns, by those along the rows.
+Write `cycles(addresses, slots)`: the cycles of a loop fetching these addresses in order, from an empty cache. And `slower(n, slots)`: the cycles of the walk down the columns, by those along the rows.
 
 **In practice.** Models are full of sizes that are powers of two, such as rows of 4096 numbers, and those are just the sizes whose columns fall on few slots. Programs that run them often pad each row with a few numbers nobody reads, so that the lines of a column spread over the cache.
 
@@ -283,5 +511,55 @@ def cycles(addresses, slots):
 def slower(n, slots):
     rows = [(i * n + j) * 8 for i in range(n) for j in range(n)]
     columns = [(i * n + j) * 8 for j in range(n) for i in range(n)]
+    return cycles(columns, slots) / cycles(rows, slots)
+```
+
+## A few numbers nobody reads
+The walk down 64 by 64 was slow because its column's lines fell on 8 slots. Make each row a little longer than the table, with numbers nobody reads at its end, and the column's lines move apart.
+
+> **Then.** Write `padded(n, pad, slots)`: the cycles of the walk down the columns of an `n` by `n` table kept in rows of `n + pad` numbers, by the cycles of the walk along the rows of the plain table. Which is better for 64 by 64: a pad of 1 or of 8? Decide, then run.
+
+```python start padded.py on
+def padded(n, pad, slots):
+    """Cycles down the columns of rows padded to n + pad, by those along the plain rows."""
+    return 0.0
+
+
+for pad in (0, 1, 8):
+    times = padded(64, pad, 64)
+    print(f'64 by 64, rows padded by {pad}: {times:.2f} times the walk along the rows')
+```
+```python tests
+check('no pad is as before', lambda: padded(64, 0, 64), slower(64, 64))
+check('a pad of one', lambda: round(padded(64, 1, 64), 3), 1.247)
+check('a pad of eight', lambda: padded(64, 8, 64), 1.0)
+```
+```done
+A pad of 8, a whole line, makes the slow walk cost no more than the quick one: each line of a column falls on a slot of its own. That is an eighth more memory, for a loop more than six times as fast.
+```
+```python answer
+def cycles(addresses, slots):
+    cache = [None] * slots
+    spent = 0
+    for address in addresses:
+        line = address // 64
+        if cache[line % slots] == line:
+            spent += 1 + 4
+        else:
+            cache[line % slots] = line
+            spent += 1 + 200
+    return spent
+
+
+def slower(n, slots):
+    rows = [(i * n + j) * 8 for i in range(n) for j in range(n)]
+    columns = [(i * n + j) * 8 for j in range(n) for i in range(n)]
+    return cycles(columns, slots) / cycles(rows, slots)
+
+
+def padded(n, pad, slots):
+    width = n + pad
+    rows = [(i * n + j) * 8 for i in range(n) for j in range(n)]
+    columns = [(i * width + j) * 8 for j in range(n) for i in range(n)]
     return cycles(columns, slots) / cycles(rows, slots)
 ```
