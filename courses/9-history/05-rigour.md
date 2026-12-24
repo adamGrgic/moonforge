@@ -62,6 +62,63 @@ def first_n(eps):
     return n
 ```
 
+## Some come slowly
+Not every sequence comes so quickly. The sums `1 - 1/3 + 1/5 - 1/7 + …`, found in India by the Kerala school in the 1400s and later by Leibniz, come to `π/4`, and very slowly.
+
+> **Then.** Write `first_for(seq, limit, eps)`: the first `n` at which `seq(n)` is within `eps` of `limit`, for any sequence. Then try it on those sums.
+
+```python start slow.py on
+def first_for(seq, limit, eps):
+    """The first n at which seq(n) is closer to limit than eps."""
+    return 1
+
+
+def quarter(n):
+    """1 - 1/3 + 1/5 - ..., n terms."""
+    return sum((-1) ** k / (2 * k + 1) for k in range(n))
+
+
+print('(1 + 1/n)^n, within a thousandth:', first_for(a, math.e, 1e-3))
+print('the quarter of pi, within a thousandth:', first_for(quarter, math.pi / 4, 1e-3))
+```
+```python tests
+check('as first_n does', lambda: first_for(a, math.e, 1e-2), first_n(1e-2))
+check('one over n', lambda: first_for(lambda n: 1 / n, 0, 0.01), 101)
+check('the quarter of pi', lambda: first_for(quarter, math.pi / 4, 1e-3), 250)
+```
+```done
+250 terms for three digits of π/4. A limit says only that a sequence gets as close as you like; it says nothing of how soon, and that is often the question that matters.
+```
+```python answer
+import math
+
+
+def a(n):
+    return (1 + 1 / n) ** n
+
+
+L = math.e
+
+
+def first_n(eps):
+    n = 1
+    while abs(a(n) - L) >= eps:
+        n += 1
+    return n
+
+
+
+def first_for(seq, limit, eps):
+    n = 1
+    while abs(seq(n) - limit) >= eps:
+        n += 1
+    return n
+
+
+def quarter(n):
+    return sum((-1) ** k / (2 * k + 1) for k in range(n))
+```
+
 # Geometry without the fifth postulate
 **When and where:** Kazan, 1829: Nikolai Lobachevsky. Hungary, 1832: János Bolyai. Carl Friedrich Gauss had the same thoughts, by his letters, and printed nothing of them.
 
@@ -129,6 +186,60 @@ def angles(tri):
 EIGHTH = [(0, 0, 1), (1, 0, 0), (0, 1, 0)]
 s = 0.01
 SMALL = [(0, 0, 1), (s, 0, math.sqrt(1 - s * s)), (0, s, math.sqrt(1 - s * s))]
+```
+
+## Three places on the earth
+A place on the earth is a point on a sphere, from its latitude and longitude. Any three places are a triangle whose sides run the shortest way along the surface, and its angles add to more than 180 degrees.
+
+> **Then.** Write `on_sphere(lat, lon)`, in degrees, as the point `(cos lat · cos lon, cos lat · sin lon, sin lat)`. Then find the angles of the triangle between the pole and two places on the equator 90 degrees apart.
+
+```python start places.py on
+def on_sphere(lat, lon):
+    """The point of the unit sphere at this latitude and longitude, in degrees."""
+    return (0.0, 0.0, 1.0)
+
+
+tri = [on_sphere(90, 0), on_sphere(0, 0), on_sphere(0, 90)]
+print([round(one, 6) for one in angles(tri)], 'adding to', round(sum(angles(tri)), 6))
+```
+```python tests
+check('the north pole', lambda: [round(x, 9) for x in on_sphere(90, 0)], [0.0, 0.0, 1.0])
+check('on the equator', lambda: [round(x, 9) for x in on_sphere(0, 90)], [0.0, 1.0, 0.0])
+check('the pole and two places 90 apart', lambda: round(sum(angles([on_sphere(90, 0), on_sphere(0, 0), on_sphere(0, 90)])), 6), 270.0)
+check('a small triangle is nearly flat', lambda: abs(sum(angles([on_sphere(0, 0), on_sphere(0, 1), on_sphere(1, 0)])) - 180) < 0.01, True)
+```
+```done
+Three right angles. A pilot flying the shortest way between two cities flies along such a side, which is why the route on a flat map looks bent.
+```
+```python answer
+import math
+
+
+def dot(a, b):
+    return sum(x * y for x, y in zip(a, b))
+
+
+def angle_at(a, b, c):
+    tb = [y - dot(a, b) * x for x, y in zip(a, b)]
+    tc = [y - dot(a, c) * x for x, y in zip(a, c)]
+    cos = dot(tb, tc) / math.sqrt(dot(tb, tb) * dot(tc, tc))
+    return math.degrees(math.acos(max(-1.0, min(1.0, cos))))
+
+
+def angles(tri):
+    a, b, c = tri
+    return [angle_at(a, b, c), angle_at(b, c, a), angle_at(c, a, b)]
+
+
+EIGHTH = [(0, 0, 1), (1, 0, 0), (0, 1, 0)]
+s = 0.01
+SMALL = [(0, 0, 1), (s, 0, math.sqrt(1 - s * s)), (0, s, math.sqrt(1 - s * s))]
+
+
+
+def on_sphere(lat, lon):
+    la, lo = math.radians(lat), math.radians(lon)
+    return (math.cos(la) * math.cos(lo), math.cos(la) * math.sin(lo), math.sin(la))
 ```
 
 # Galois and groups
@@ -200,4 +311,71 @@ def generated(moves):
 
 
 swap, turn = (1, 0, 2), (1, 2, 0)
+```
+
+## How often until it returns
+Do one move again and again, and sooner or later it comes back to where it began. How many times it takes is its **order**. A swap has order 2, and a turn of three things order 3.
+
+> **Then.** Write `order(p)`: how many times `p` is composed with itself before it is the identity.
+
+```python start order.py on
+def order(p):
+    """How many times p must be done before everything is back in place."""
+    return 1
+
+
+ring, both = (1, 2, 3, 0), (1, 0, 3, 4, 2)
+moves = (('swap', swap), ('turn', turn), ('four in a ring', ring), ('both', both))
+for name, move in moves:
+    print(name, 'has order', order(move))
+```
+```python tests
+check('a swap', lambda: order(swap), 2)
+check('a turn', lambda: order(turn), 3)
+check('doing nothing', lambda: order((0, 1, 2)), 1)
+check('a swap and a turn at once', lambda: order((1, 0, 3, 4, 2)), 6)
+```
+```done
+A swap of two and a turn of three done at once come back after 6, the least number both 2 and 3 divide. Lagrange proved that the order of any move divides the size of its group.
+```
+```python answer
+def compose(p, q):
+    return tuple(p[q[i]] for i in range(len(q)))
+
+
+def generated(moves):
+    found = {tuple(range(len(moves[0])))}
+    new = list(found)
+    while new:
+        more = []
+        for a in new:
+            for m in moves:
+                b = compose(m, a)
+                if b not in found:
+                    found.add(b)
+                    more.append(b)
+        new = more
+    return found
+
+
+swap, turn = (1, 0, 2), (1, 2, 0)
+
+
+
+def order(p):
+    identity = tuple(range(len(p)))
+    now, count = p, 1
+    while now != identity:
+        now, count = compose(p, now), count + 1
+    return count
+```
+
+<!-- cell -->
+
+## Rigour, in order
+```diagram
+across
+title: The 1800s make old ideas exact, and find new worlds
+cauchy[1820s: limits made exact]:::0 --> lob[1829 and 1832: geometry without the fifth postulate]:::1
+lob --> galois[1832: Galois, the night before his duel]:::2
 ```

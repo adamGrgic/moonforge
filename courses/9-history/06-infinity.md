@@ -49,6 +49,51 @@ random.seed(4)
 rows = [[random.randint(0, 1) for _ in range(12)] for _ in range(12)]
 ```
 
+## Decimals, carefully
+Cantor's argument is usually told with decimals between 0 and 1. Change the `n`th digit of the `n`th number. But careful: `0.4999…` and `0.5000…` are one number, so a change to 9 or to 0 could land on a number already in the list. Change every digit to 5, or a 5 to 4, and no such pair can arise.
+
+> **Then.** Write `missing(rows)`: from rows of decimal digits, the digits of a number that differs from row `n` in its `n`th digit, using only 4 and 5.
+
+```python start decimals.py on
+def missing(rows):
+    """Digits that differ from row n at place n, each a 4 or a 5."""
+    return []
+
+
+random.seed(7)
+numbers = [[random.randint(0, 9) for _ in range(10)] for _ in range(10)]
+new = missing(numbers)
+print('0.' + ''.join(map(str, new)))
+```
+```python tests
+check('differs from every row at its place', lambda: all(missing(numbers)[i] != row[i] for i, row in enumerate(numbers)), True)
+check('only 4s and 5s', lambda: set(missing(numbers)) <= {4, 5}, True)
+check('a row of fives', lambda: missing([[5, 5], [5, 5]]), [4, 4])
+```
+```done
+A number of 4s and 5s that is in no row, and no second way of writing it. Care about such details is what turned Cantor's idea into a proof.
+```
+```python answer
+import random
+
+
+def diagonal(rows):
+    return [1 - row[i] for i, row in enumerate(rows)]
+
+
+random.seed(4)
+rows = [[random.randint(0, 1) for _ in range(12)] for _ in range(12)]
+
+
+
+def missing(rows):
+    return [4 if row[i] == 5 else 5 for i, row in enumerate(rows)]
+
+
+random.seed(7)
+numbers = [[random.randint(0, 9) for _ in range(10)] for _ in range(10)]
+```
+
 # Gödel, Turing, and what cannot be computed
 **When and where:** in 1928 David Hilbert asked for a mechanical way to decide whether any statement follows from the axioms. In Vienna, 1931, Kurt Gödel showed that any consistent system of proof that can do arithmetic has true statements it cannot prove. In 1936 Alonzo Church and Alan Turing each showed that no mechanical way can decide them all.
 
@@ -112,4 +157,64 @@ def run(tape, rules, state='carry', steps=1000):
         cells[head] = write
         head += -1 if way == 'L' else 1
     return ''.join(cells[i] for i in sorted(cells)).strip('_')
+```
+
+## One less
+A machine of a few rules can as well take one away. From the right: a 0 becomes 1 and the borrow goes on to the left; the first 1 becomes 0, and it is done.
+
+> **Then.** Write `MINUS`, the rules that take 1 from a number in base 2, starting in the state `'borrow'` at the right end.
+
+```python start minus.py on
+MINUS = {}
+
+
+for tape in ('1000', '101', '1'):
+    print(tape, 'less one is', run(tape, MINUS, state='borrow'))
+```
+```python tests
+check('1000 less one', lambda: run('1000', MINUS, state='borrow'), '0111')
+check('101 less one', lambda: run('101', MINUS, state='borrow'), '100')
+check('one less one', lambda: run('1', MINUS, state='borrow'), '0')
+```
+```done
+Two rules this time. Turing showed that rules like these, enough of them, do anything any machine can, and that some questions no set of rules can answer.
+```
+```python answer
+RULES = {
+    ('carry', '1'): ('0', 'L', 'carry'),
+    ('carry', '0'): ('1', 'L', 'done'),
+    ('carry', '_'): ('1', 'L', 'done'),
+}
+
+
+def run(tape, rules, state='carry', steps=1000):
+    cells = dict(enumerate(tape))
+    head = len(tape) - 1
+    for _ in range(steps):
+        if state == 'done':
+            break
+        read = cells.get(head, '_')
+        if (state, read) not in rules:
+            return f'stuck: no rule for {state} reading {read}'
+        write, way, state = rules[(state, read)]
+        cells[head] = write
+        head += -1 if way == 'L' else 1
+    return ''.join(cells[i] for i in sorted(cells)).strip('_')
+
+
+
+MINUS = {
+    ('borrow', '0'): ('1', 'L', 'borrow'),
+    ('borrow', '1'): ('0', 'L', 'done'),
+}
+```
+
+<!-- cell -->
+
+## Infinity, in order
+```diagram
+across
+title: What infinity holds, and what cannot be done
+cantor[1891: Cantor's diagonal]:::0 --> godel[1931: Gödel's incompleteness]:::1
+godel --> turing[1936: Turing's machines]:::2
 ```
