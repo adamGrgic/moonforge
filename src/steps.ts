@@ -49,3 +49,27 @@ export function introOf(pieces: readonly Piece[], before: number, step: Judged):
 /** Whether every step of a lesson is right: each file among those that were. A lesson of one step is right once that step is. */
 export const allRight = (steps: readonly Judged[], right: ReadonlySet<string>): boolean => steps.every((one) => right.has(one.file));
 
+
+/** The step before the one a file is; null for the first, and for a file that is no step. */
+export function stepBefore(steps: readonly Judged[], file: string): Judged | null {
+  const at = steps.findIndex((one) => one.file === file);
+  return at > 0 ? steps[at - 1]! : null;
+}
+
+/**
+ * What a step that goes on from the one above (`on`) adds after it: its start, which the course packs as the answer of the step above
+ * with the step's own code after three empty lines, less that answer. A start that does not begin with it is all the step's own.
+ */
+export function ownStart(start: string, above: string | undefined): string {
+  if (!above?.trim()) return start;
+  const head = above.trimEnd();
+  if (start.trimEnd() === head) return '';
+  return start.startsWith(`${head}\n\n\n`) ? start.slice(head.length + 3) : start;
+}
+
+/** The code a step that goes on begins with once the step above is right: the learner's own code there, and its own after it. */
+export const carried = (learner: string, own: string): string => (own.trim() ? `${learner.trimEnd()}\n\n\n${own}` : learner);
+
+/** The steps that go on from the one above and wait for it: folded, their code not shown, until the step above is right. */
+export const waitingOf = (steps: readonly Judged[], goesOn: (file: string) => boolean, right: ReadonlySet<string>): Set<string> =>
+  new Set(steps.filter((one) => { const above = stepBefore(steps, one.file); return !!above && goesOn(one.file) && !right.has(above.file); }).map((one) => one.file));

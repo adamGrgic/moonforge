@@ -368,12 +368,15 @@ const app: Template = {
       if (!page || !page.checkVisibility()) return read(null);
       const line = page.getBoundingClientRect().top + 72;
       // At the foot of the page the last section is the one being read, however short it is.
-      if (page.scrollHeight > page.clientHeight + 2 && page.scrollTop + page.clientHeight >= page.scrollHeight - 2) return read(sectionsNow().all.length ? sectionsNow().all.length - 1 : null);
-      read(readingAt(sectionsNow().all.map((one) => anchorOf(one)?.getBoundingClientRect().top ?? null), line));
+      const { all } = sectionsNow();
+      if (page.scrollHeight > page.clientHeight + 2 && page.scrollTop + page.clientHeight >= page.scrollHeight - 2) return read(all.length ? all.length - 1 : null);
+      read(readingAt(all.map((one) => anchorOf(one)?.getBoundingClientRect().top ?? null), line));
     };
+    // Read once a frame at most, however many scrolls and changes of the bench come in it.
     let scrolled = 0;
-    document.addEventListener('scroll', (event) => (event.target as Element).matches?.('.pg-main > .nb') && (cancelAnimationFrame(scrolled), (scrolled = requestAnimationFrame(readNow))), true);
-    bench.listen(() => requestAnimationFrame(readNow));
+    const readSoon = () => (cancelAnimationFrame(scrolled), (scrolled = requestAnimationFrame(readNow)));
+    document.addEventListener('scroll', (event) => (event.target as Element).matches?.('.pg-main > .nb') && readSoon(), true);
+    bench.listen(readSoon);
     /** The keyboard, where it was in the tree, is given to a line of the level gone to, once it is drawn. */
     const keepKeys = (line: () => string | null) => {
       if (!document.activeElement?.closest('.mf-projects')) return;
@@ -433,7 +436,7 @@ const app: Template = {
         anchor.classList.add('mf-landed');
         read(at);
         const piece = (pageNow()?.querySelectorAll<HTMLElement>('.nb-piece') ?? [])[section.piece];
-        if (section.at === null && piece?.dataset.mfLang) focus.choose(section.piece);
+        if (piece?.dataset.mfLang) focus.choose(section.piece);
       });
     };
     for (const id of ['contents', 'context'] as const) {
@@ -457,8 +460,19 @@ const app: Template = {
         <p>Open a lesson from the tree, and it opens in this tab.</p>
       </div>
     );
-    const tabDraw = (id: string) => () => (held[id] ? (frontTab() === id ? lessonPage() : null) : blankPage());
-    const addBlank = (id: string, title = held[id]?.name || 'New tab') => app.views.add({ id, title, home: 'code', body: { kind: 'custom', component: () => <Paged id={id} draw={tabDraw(id)} /> } });
+    // Each tab's drawing is made once and kept by its id: a new one each time would have Preact draw the whole notebook again, and the
+    // caret, what is being typed, its undo and the steppers would go with it. A new title is given to the same drawing.
+    const tabsDrawn = new Map<string, ComponentType>();
+    const tabDrawing = (id: string): ComponentType => {
+      let one = tabsDrawn.get(id);
+      if (!one) {
+        const draw = () => (held[id] ? (frontTab() === id ? lessonPage() : null) : blankPage());
+        one = () => <Paged id={id} draw={draw} />;
+        tabsDrawn.set(id, one);
+      }
+      return one;
+    };
+    const addBlank = (id: string, title = held[id]?.name || 'New tab') => app.views.add({ id, title, home: 'code', body: { kind: 'custom', component: tabDrawing(id) } });
     const keepBlanks = (all: readonly string[]) => kept.write(BLANKS, JSON.stringify(all));
     for (const id of blanksIn(kept.read(BLANKS))) addBlank(id);
     const newBlank = () => {
@@ -683,7 +697,7 @@ const app: Template = {
         ...drivesOn({
           bench,
           check: () => check(),
-          run: () => app.run('program.run'),
+          run: () => runCell(),
           simulation: playingNow,
           open: (id) => app.openView(id),
         }),
@@ -1128,6 +1142,13 @@ const app: Template = {
       reveal(first.id);
       if (first.kind === 'lesson' || inside.some((each) => each.kind === 'lesson')) app.openView(paged() ? 'notebook' : 'lesson');
     };
+    /** Runs the cell in focus on the page; beside the panels, the program, or the run to its end. False where nothing runs. */
+    function runCell(): boolean {
+      if (paged() && focus.run()) return true;
+      if (bench.source) return (app.run('program.run'), true);
+      if (bench.code?.kind === 'assembly' && bench.run.timeline) return (bench.run.timeline.seek(bench.steps, true), true);
+      return false;
+    }
     /** Opens something of the project; `apart`, by itself also where a notebook is in front. */
     function reveal(id: string, apart = false): void {
       bench.open(id);
@@ -1182,6 +1203,8 @@ const app: Template = {
       if (lab.kind === 'shader' && code) await bench.onRun(code.id);
       const dots = lab.kind === 'shader' && lab.check ? await picture.dots() : null;
       if (lab.kind !== 'shader' || !lab.check) return say('There is nothing to get right here: try it and look.');
+      // What was drawn and looked at is of the code checked: where another cell was gone into meanwhile, it is said of none.
+      if (bench.code !== code) return;
       if (!dots) return bench.said({ right: false, says: 'There is no picture yet to look at. Open the Picture panel and try again.' });
       // A check that looks at other times than the first is given the picture at each, as it would be then.
       const at = new Map([[0, dots]]);
@@ -1201,12 +1224,7 @@ const app: Template = {
     app.commands.add({ id: 'lab.back', name: 'Lesson before', run: () => go(-1) });
     app.commands.add({ id: 'lab.check', name: 'Check my answer', run: () => void check().catch((error: Error) => app.toasts.add(error.message, { kind: 'error' })) });
     // A cell run and shown, with no score: the piece in focus on the page; beside the panels, the program, or the run to its end.
-    app.commands.add({ id: 'cell.run', name: 'Run this cell', run: () => {
-      if (paged() && focus.run()) return;
-      if (bench.source) return app.run('program.run');
-      if (bench.code?.kind === 'assembly') return bench.run.timeline!.seek(bench.steps, true);
-      say('There is nothing here to run.');
-    } });
+    app.commands.add({ id: 'cell.run', name: 'Run this cell', run: () => void (runCell() || say('There is nothing here to run.')) });
     bench.programs.stands = stands;
     bench.programs.here = { wgsl: (code) => compute(code, card) };
     let able: Promise<string[]> | null = null;
@@ -1242,8 +1260,8 @@ const app: Template = {
     app.commands.add({ id: 'ask.open', name: 'Ask an agent', run: () => app.openView('ask') });
     app.commands.add({ id: 'ask.shown', name: 'What the agent is shown', run: () => (app.openView('ask'), helper.showScreen(true)) });
     // The agent line's two (ask/agentline.tsx), each asked first.
-    app.commands.add({ id: 'ask.switch', name: 'Switch agent…', run: () => void (helper.on ? (app.openView('ask'), requestAnimationFrame(switchAgent)) : say('No agent is connected')) });
-    app.commands.add({ id: 'ask.disconnect', name: 'Disconnect the agent', run: () => void (helper.on ? disconnect(helper) : say('No agent is connected')) });
+    app.commands.add({ id: 'ask.switch', name: 'Switch agent…', run: () => void (helper.on ? (app.openView('ask'), requestAnimationFrame(switchAgent)) : say('No agent is connected.')) });
+    app.commands.add({ id: 'ask.disconnect', name: 'Disconnect the agent', run: () => void (helper.on ? disconnect(helper) : say('No agent is connected.')) });
     bind({ [SWITCH_KEYS]: 'ask.switch', [DISCONNECT_KEYS]: 'ask.disconnect' });
     bind({ 'alt+a': 'ask.open', 'alt+j': 'panel.projects', 'alt+shift+5': 'panel.recipe', 'alt+shift+6': 'panel.canvas', 'alt+shift+7': 'panel.steps', 'alt+shift+8': 'panel.tune' });
     transportCommands(app, bench.run, 'transport');

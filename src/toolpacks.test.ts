@@ -34,7 +34,7 @@ test('with no NVIDIA driver the offer says so, and offers nothing to press', () 
 
 test('installed, it says so with the room it takes, and offers Remove', () => {
   const offered = offerOf(cuda({ state: 'installed', room: 311_414_666 }));
-  assert.equal(offered.says, "CUDA for your graphics card is installed: version 13.3.1, in Moonforge's own folder (311 MB). Its lessons are built and run on your graphics card.");
+  assert.equal(offered.says, "CUDA for your graphics card is installed: NVIDIA's CUDA compiler, nvcc, with its runtime and the headers a lesson is built with, version 13.3.1, in Moonforge's own folder (311 MB).");
   assert.deepEqual(offered.press, { label: 'Remove', does: 'remove' });
 });
 

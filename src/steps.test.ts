@@ -7,7 +7,7 @@ import { LABS } from './labs.ts';
 import type { Piece } from './notebook.ts';
 import { piecesOf } from './notebook.ts';
 import { assemble, runOf } from './riscv.ts';
-import { allRight, checkable, introOf, judgedOf, stepAfter } from './steps.ts';
+import { allRight, carried, checkable, introOf, judgedOf, ownStart, stepAfter, stepBefore, waitingOf } from './steps.ts';
 import { rightIn } from './progress.ts';
 
 const store = (held = new Map<string, string>()): Kept => ({ read: (key) => held.get(key) ?? null, write: (key, value) => void held.set(key, value), lasting: true });
@@ -195,4 +195,25 @@ test('an example of a lesson is run and kept as any file, has no Check my answer
   assert.deepEqual(sectionsOf(pieces, bench.tree.isExample).map((one) => [one.name, one.example ?? false]), [['Here is a walk', false], ['walk.py', true], ['Now you', false], ['total.py', false], ['What you have built', false]]);
   bench.write('ex1-total--e-walk', 'print(2)');
   assert.equal(new Bench(store(held), 'ex1').codeOf('ex1-total--e-walk'), 'print(2)', 'what is written in an example is kept');
+});
+
+test('a step that goes on from the one above is folded until that step is right, and then begins as what the learner wrote there', () => {
+  const steps = [{ at: 1, file: 'one' }, { at: 3, file: 'two' }, { at: 5, file: 'three' }];
+  const goesOn = (file: string) => file === 'two';
+  assert.deepEqual([...waitingOf(steps, goesOn, new Set())], ['two'], 'folded while the step above is not right');
+  assert.deepEqual([...waitingOf(steps, goesOn, new Set(['one']))], [], 'open once it is');
+  assert.deepEqual([...waitingOf(steps, () => true, new Set())], ['two', 'three'], 'the first step never waits');
+  assert.equal(stepBefore(steps, 'two')?.file, 'one');
+  assert.equal(stepBefore(steps, 'one'), null);
+  // The course packs a step that goes on as the answer above with its own code after it: only its own is kept of that.
+  const answer = 'total = sum(numbers)\nprint(total)\n';
+  assert.equal(ownStart(`total = sum(numbers)\nprint(total)\n\n\nprint(total / len(numbers))\n`, answer), 'print(total / len(numbers))\n');
+  assert.equal(ownStart(answer, answer), '');
+  assert.equal(ownStart('print(1)\n', answer), 'print(1)\n', 'a start that is not built on the answer is all its own');
+  // What it begins with is the learner's own code, never the packed answer.
+  const mine = 'total = 0\nfor n in numbers:\n    total += n\nprint(total)\n';
+  const begun = carried(mine, 'print(total / len(numbers))\n');
+  assert.equal(begun, 'total = 0\nfor n in numbers:\n    total += n\nprint(total)\n\n\nprint(total / len(numbers))\n');
+  assert.ok(!begun.includes('sum(numbers)'), 'the packed answer is not in it');
+  assert.equal(carried(mine, ''), mine);
 });

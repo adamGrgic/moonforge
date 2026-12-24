@@ -24,34 +24,38 @@ export function linesUnder(root: Element, id: string): HTMLElement[] {
   return under;
 }
 
-/** Each line from nothing to its height, or the other way, clipped as it goes. */
-function moved(lines: readonly HTMLElement[], coming: boolean): Promise<unknown> {
+/** Each line from nothing to its height, or the other way, clipped as it goes: the animations, and when they have all ended. */
+function moved(lines: readonly HTMLElement[], coming: boolean): { all: Animation[]; ended: Promise<unknown> } {
   // The tokens as the kit reads them: a browser may give a time in seconds, `.26s`, as well as in milliseconds.
   const durations = durationsOf(token('--mg-motion-enter'), token('--mg-motion-leave'));
   const duration = coming ? durations.enter : durations.leave;
   const easing = token(coming ? '--mg-motion-ease-enter' : '--mg-motion-ease-leave') || 'ease';
-  return Promise.all(
-    lines.map((line) => {
-      const height = `${line.getBoundingClientRect().height || line.offsetHeight}px`;
-      const frames = [
-        { height: '0px', opacity: 0, overflow: 'hidden' },
-        { height, opacity: 1, overflow: 'hidden' },
-      ];
-      return line.animate(coming ? frames : [...frames].reverse(), { duration, easing, fill: coming ? 'none' : 'forwards' }).finished.catch(() => undefined);
-    }),
-  );
+  const all = lines.map((line) => {
+    const height = `${line.getBoundingClientRect().height || line.offsetHeight}px`;
+    const frames = [
+      { height: '0px', opacity: 0, overflow: 'hidden' },
+      { height, opacity: 1, overflow: 'hidden' },
+    ];
+    return line.animate(coming ? frames : [...frames].reverse(), { duration, easing, fill: coming ? 'none' : 'forwards' });
+  });
+  return { all, ended: Promise.all(all.map((one) => one.finished.catch(() => undefined))) };
 }
 
 /** Folds the branches after their lines have shrunk away; at once where nothing moves or nothing is drawn under them. */
 export function shrinkThen(root: Element | null, ids: readonly string[], fold: () => void): void {
   const lines = root ? ids.flatMap((id) => linesUnder(root, id)) : [];
   if (still() || !lines.length) return fold();
-  void moved(lines, false).then(fold);
+  // A shrink holds its lines at nothing till they go; any still drawn after the fold (unfolded again meanwhile) are let go of it.
+  const shrinking = moved(lines, false);
+  void shrinking.ended.then(() => {
+    fold();
+    requestAnimationFrame(() => shrinking.all.forEach((one) => one.cancel()));
+  });
 }
 
 /** The lines just drawn under branches unfolded grow in; called before the browser paints them. */
 export function grow(root: Element | null, ids: readonly string[]): void {
   if (!root || still()) return;
   const lines = ids.flatMap((id) => linesUnder(root, id));
-  if (lines.length) void moved(lines, true);
+  if (lines.length) moved(lines, true);
 }

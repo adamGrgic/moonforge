@@ -14,7 +14,7 @@ import { Playhead, whichever } from './playhead.ts';
 import type { Folder } from './notebook.ts';
 import { piecesOf } from './notebook.ts';
 import type { Judged } from './steps.ts';
-import { allRight, judgedOf } from './steps.ts';
+import { allRight, carried, judgedOf, ownStart, stepAfter, waitingOf } from './steps.ts';
 import { markRight, RIGHT, rightIn } from './progress.ts';
 import type { Run } from './runs.ts';
 import type { Came } from './program.ts';
@@ -432,13 +432,31 @@ export class Bench {
     this.noted(answer);
     this.tell();
   }
-  /** An answer, of the code being worked on: kept for its file, and its file kept as right where it is. */
+  /** An answer, of the code being worked on: kept for its file, and its file kept as right where it is. A step right lets the step
+   *  after it that goes on from it begin, as the learner's own code here with its own after it, where nothing is written there yet. */
   private noted(answer: Answer | null): void {
     this.answer = answer;
     const { code } = this;
     if (!code || !answer) return;
     this.answers.set(code.id, answer);
-    if (answer.right) markRight(this.kept, code.id);
+    if (!answer.right) return;
+    markRight(this.kept, code.id);
+    const next = stepAfter(this.judged, code.id);
+    if (!next || !this.goesOn(next.file) || this.kept.read(`moonforge.code.${next.file}`) !== null) return;
+    this.tree.write(next.file, carried(this.codeOf(code.id), ownStart(this.labFor(next.file)?.start ?? '', this.labFor(code.id)?.answer)));
+  }
+  private labFor(file: string): Lab | null {
+    const one = this.tree.get(file);
+    return one?.lab ? this.tree.labOf(one) : null;
+  }
+  /** Whether a step goes on from the one above, as its course says. */
+  private goesOn(file: string): boolean {
+    return this.labFor(file)?.on === true;
+  }
+  /** The steps of the lesson that is open that go on from the step above and wait for it to be right: folded on the page, their code
+   *  neither shown nor told to the agent. */
+  get waiting(): Set<string> {
+    return waitingOf(this.judged, (file) => this.goesOn(file), rightIn(this.kept.read(RIGHT)));
   }
 
   /** The steps of the lesson that is open, each a cell with a file of its own that a Check my answer judges, in their order. */

@@ -127,8 +127,6 @@ export interface Section {
   kind: 'words' | Code;
   /** The file it is, where it is a cell that is one: its own line in the tree goes, as the section stands for it. */
   file: string | null;
-  /** Always null now: a section begins where its cell does. Kept so that what reads it need not change. */
-  at: null;
   /** Of a code cell: it is an example, run and not judged, and its line is quieter. */
   example?: true;
 }
@@ -152,7 +150,7 @@ export function cellName(text: string): string {
  *  one cell has no plan. `isExample` says which files are examples, whose lines are quieter. */
 export function sectionsOf(pieces: readonly Piece[], isExample: (file: string) => boolean = () => false): Section[] {
   if (pieces.length < 2) return [];
-  return pieces.map((piece, at): Section => ({ name: piece.kind === 'words' ? cellName(piece.text) || 'Text' : piece.name || NAMED[piece.kind], piece: at, kind: piece.kind, file: piece.file, at: null, ...(piece.file && isExample(piece.file) ? { example: true as const } : {}) }));
+  return pieces.map((piece, at): Section => ({ name: piece.kind === 'words' ? cellName(piece.text) || 'Text' : piece.name || NAMED[piece.kind], piece: at, kind: piece.kind, file: piece.file, ...(piece.file && isExample(piece.file) ? { example: true as const } : {}) }));
 }
 /** The sign of a section's line in the tree: a text cell's, an example's, or its code's kind. */
 const signOf = (one: Section): string => (one.kind === 'words' ? 'section' : one.example ? 'example' : one.kind);
@@ -324,8 +322,3 @@ export function indexed(nodes: readonly OutlineNode[], { done, now, reading, hel
   return walk(nodes).lines;
 }
 
-/** The piece a lesson's Check my answer judges: its file of the lab's kind, where the lab can be checked; none (-1) where it cannot. */
-export function checkedAt(pieces: readonly Piece[], lab: { kind: string; check?: unknown; tests?: unknown; expect?: unknown } | null): number {
-  if (!lab || (!lab.check && !(lab.kind === 'program' && (lab.tests || lab.expect)))) return -1;
-  return pieces.findIndex((one) => one.file !== null && one.kind === lab.kind);
-}

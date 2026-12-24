@@ -35,7 +35,8 @@ function driving(sim: Simulated | null = null) {
   const acts = drivesOn({
     bench: on,
     check: async () => void (done.push('check'), on.checkProgram()),
-    run: () => void done.push('run'),
+    // As Run and Ctrl+Enter: a cell in focus where there is one to run, here the program that is open.
+    run: () => (on.source ? (done.push('run'), true) : false),
     simulation: () => sim,
     open: (panel) => void done.push(`open ${panel}`),
   });
@@ -81,9 +82,9 @@ test('the answer is checked as Check my answer does, and the agent is told what 
   assert.deepEqual(done, ['check']);
 });
 
-test('a program is run as Run the program does, and its output opened; a part with none says so', () => {
+test('the cell in focus is run as Run and Ctrl+Enter run it, a program with its output opened; with nothing to run it says so', () => {
   const { on, act, done } = driving();
-  assert.equal(act('run'), 'This part has no program to run.');
+  assert.equal(act('run'), 'There is nothing here to run.');
   const program = on.tree.add('program', 'count.py', null, { text: 'print(1)' });
   on.open(program.id);
   assert.equal(act('run'), undefined);

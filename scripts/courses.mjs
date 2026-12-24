@@ -157,7 +157,8 @@ export function partOf(text, named) {
       const start = step.on ? (step.start.trim() ? `${above.answer.trimEnd()}\n\n\n${step.start}` : above.answer) : step.start;
       const { kind: _, lang: __, words: ___, fixed: ____, ...rest } = step;
       // Named after its file, as an example is, so that a step put in before it does not move what was written in it onto another.
-      return { ...rest, id: `${one.id}--s-${step.fixed ?? stemOf(step.file)}`.slice(0, 64), start };
+      // What the app is given of a step that goes on is its own code alone (`own`): it begins there as what the learner wrote above.
+      return { ...rest, id: `${one.id}--s-${step.fixed ?? stemOf(step.file)}`.slice(0, 64), start, ...(step.on ? { own: step.start } : {}) };
     });
     for (const [at, step] of one.steps.entries())
       if (one.steps.findIndex((each) => each.id === step.id) !== at) wrong(`"${one.title}" has two steps whose files give them one id, ${step.id}: rename one, or say id= on it`);
@@ -257,9 +258,10 @@ export function standsIn(folders) {
 }
 
 /** A lesson as the app is given it: no answer, each step after its first with its own program and checks, and the folder it stands in
- *  where its part is one of several joined as one. */
+ *  where its part is one of several joined as one. A step that goes on from the one above is given as such (`on`), with its own code
+ *  alone as its start, never the answer above it. */
 const program = ({ file, start, tests, expect, done }) => ({ file, start, ...(tests ? { tests } : {}), ...(expect ? { expect } : {}), ...(done ? { done } : {}) });
-const handed = ({ id, title, lesson, steps = [], examples = [], figures, ...first }, group) => ({ id, title, lesson, ...program(first), ...(steps.length ? { steps: steps.map((step) => ({ id: step.id, ...program(step) })) } : {}), ...(examples.length ? { examples: examples.map(({ id: own, file, start }) => ({ id: own, file, start })) } : {}), ...(figures ? { figures } : {}), ...(group ? { group } : {}) });
+const handed = ({ id, title, lesson, steps = [], examples = [], figures, ...first }, group) => ({ id, title, lesson, ...program(first), ...(steps.length ? { steps: steps.map((step) => ({ id: step.id, ...program(step.on ? { ...step, start: step.own } : step), ...(step.on ? { on: true } : {}) })) } : {}), ...(examples.length ? { examples: examples.map(({ id: own, file, start }) => ({ id: own, file, start })) } : {}), ...(figures ? { figures } : {}), ...(group ? { group } : {}) });
 
 /** The courses as the app is given them, each a project with its parts. A course that joins a project is one part of it, after the parts
  *  before it there and those the app gives it itself (`gives`, by the project's id): named after the course, holding its lessons, and

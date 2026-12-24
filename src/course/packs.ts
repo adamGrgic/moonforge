@@ -42,8 +42,9 @@ const runs = (one: Partial<Raw>): boolean => words(one?.start) && words(one.file
 /** A lesson or a step as a lab: a shader or a recipe by the ending of its file, else a program with its checks. */
 function labOf(one: Raw): ProgramLab | ShaderLab | RecipeLab {
   const { group: _, steps: __, examples: ___, figures: ____, ...rest } = one;
-  if (!(endingOf(one.file) in OWN)) return { ...(rest as ProgramLab), kind: 'program' as const };
-  const lab = { kind: OWN[endingOf(one.file)]!, id: one.id, title: one.title, lesson: one.lesson, start: one.start, file: one.file };
+  const on = one.on === true ? { on: true as const } : {};
+  if (!(endingOf(one.file) in OWN)) return { ...(rest as ProgramLab), kind: 'program' as const, ...on };
+  const lab = { kind: OWN[endingOf(one.file)]!, id: one.id, title: one.title, lesson: one.lesson, start: one.start, file: one.file, ...on };
   return lab.kind === 'shader' ? { ...lab, kind: 'shader', ...shaderCheckOf(one) } : { ...lab, kind: 'recipe' };
 }
 

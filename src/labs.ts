@@ -37,6 +37,10 @@ interface Common {
   example?: true;
   /** The figures its words show, by the address they give each, as pictures it came with (data addresses). */
   figures?: Readonly<Record<string, string>>;
+  /** Of a step after the first: it goes on from the step above, beginning as what the learner wrote there (steps.ts, `carried`). */
+  on?: true;
+  /** The code that answers it, as the course gives it. */
+  answer?: string;
 }
 
 export interface AssemblyLab extends Common {

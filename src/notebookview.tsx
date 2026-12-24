@@ -264,9 +264,13 @@ export function Notebook({ app, bench, light, lightHeard, onOpen, focus, onward,
     const chain = chains.findIndex((one) => one.pieces.some((each) => each.at === at));
     if (chain >= 0) works.kitchen(chain).cook(chains[chain]!.text, true);
   };
-  if (focus) focus.run = () => (focused === null ? false : (runPiece(focused), true));
+  // What Run and Ctrl+Enter run is told the page's focus once this is drawn, never while it is drawn.
+  useEffect(() => {
+    if (focus) focus.run = () => (focused === null ? false : (runPiece(focused), true));
+  });
   // Another lesson in the same place fades in where it is, as the kit has changed content do (decision 0175): at once with calm motion.
   const shownNow = lesson?.id ?? folder?.id ?? null;
+  const waiting = focus ? bench.waiting : new Set<string>();
   const changed = useChanged(shownNow);
   return (
     <div class="nb">
@@ -289,6 +293,10 @@ export function Notebook({ app, bench, light, lightHeard, onOpen, focus, onward,
           >
             {piece.kind === 'words' ? (
               <Words text={piece.text} visuals={visuals} writing={editing === at} onWriting={(on) => setEditing(on ? at : null)} onWrite={(body) => (body.trim() ? write(piece, body) : change((now) => without(now, piece)))} />
+            ) : piece.file && waiting.has(piece.file) ? (
+              // A step that goes on from the one above waits for it: one quiet line, its code neither shown nor reached, until the step
+              // above is right, and then it begins as what was written there.
+              <p class="nb-waits">Finish the step above first</p>
             ) : (
               <>
                 <CodeView
@@ -333,7 +341,7 @@ export function Notebook({ app, bench, light, lightHeard, onOpen, focus, onward,
                 {piece.kind === 'recipe' && <Cook cooked={cooked.get(at)!} />}
                 {/* Under a cell on the page: Run, then Check my answer where the cell is judged; Run alone where it is not; an assembly cell
                     runs from its own playhead, so it has Check my answer alone where it is judged. */}
-                {judged.filter((step) => step.at === at).map((step) => (
+                {judged.filter((step) => step.at === at && !waiting.has(step.file)).map((step) => (
                   <Check key={step.file} app={app} bench={bench} file={step.file} onward={onwardFrom(step)} onCheck={() => (bench.code?.id !== step.file && bench.open(step.file), focus?.choose(at))} onRun={piece.kind === 'assembly' ? undefined : () => runPiece(at)} />
                 ))}
                 {focus && piece.kind !== 'assembly' && !judged.some((step) => step.at === at) && (

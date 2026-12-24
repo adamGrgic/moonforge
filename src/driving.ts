@@ -33,8 +33,8 @@ export interface Driving {
   bench: Bench;
   /** Check my answer: what it found is in the bench's answer once it is done. */
   check: () => Promise<void>;
-  /** Run the program. */
-  run: () => void;
+  /** Runs the cell in focus, as Run under it and Ctrl+Enter do: false where there is nothing to run. */
+  run: () => boolean;
   /** The simulation that was opened last, where there is one. */
   simulation: () => Simulated | null;
   open: (panel: string) => void;
@@ -126,11 +126,10 @@ export const drivesOn = ({ bench, check, run, simulation, open }: Driving): Act[
     name: 'run',
     takes: '',
     shows: true,
-    says: 'Runs the program that is open on their computer, as Run the program does. The first run asks them first. screen.md says what came of it once it ends.',
+    says: 'Runs the cell in focus, as Run under it and Ctrl+Enter do: a program on their computer (its first run asks them first), a shader drawn again, a recipe cooked, assembly to its end. screen.md says what came of it.',
     run: () => {
-      if (!bench.source) return 'This part has no program to run.';
-      run();
-      open('output');
+      if (!run()) return 'There is nothing here to run.';
+      if (bench.source) open('output');
     },
   },
   {
