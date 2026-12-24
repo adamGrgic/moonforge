@@ -6,6 +6,15 @@ joins: nn | Neural networks
 ## Weights, a bias and a bend
 A **neuron** is a small sum with numbers of its own. It takes some numbers in, its **inputs**. It multiplies each by a **weight**, adds the products up, adds one more number, its **bias**, and bends what comes out. With two inputs: `bend(w1 * x1 + w2 * x2 + b)`.
 
+```diagram
+across
+title: One neuron with two inputs: each input times its weight, the bias added, and the sum bent
+x1[Input x1]:::0 -- times w1 --> sum(Sum):::1
+x2[Input x2]:::0 -- times w2 --> sum
+b[Bias b]:::4 --> sum
+sum --> out(bend):::2
+```
+
 A weight says how much its input counts. The bias moves the whole sum up or down. Learning will change these numbers, and nothing else.
 
 Made of values, a neuron remembers how its answer came about. Call `backward` on the answer, and every weight has a grad: how many times as far the answer moves as that weight, for a small move.
@@ -201,6 +210,17 @@ console.log('@bars grad-of-each-weight ' + JSON.stringify(weights.map((weight) =
 
 ## A layer of neurons
 One neuron sees its inputs and gives one number. A **layer** is several neurons side by side, each with weights and a bias of its own, all given the **same** inputs. It gives one number for each neuron.
+
+```diagram
+across
+title: A layer of three neurons: each sees both inputs, with weights of its own, and says one number
+x1[Input 1]:::0 --> n1(Neuron 1):::1
+x1 --> n2(Neuron 2):::1
+x1 --> n3(Neuron 3):::1
+x2[Input 2]:::0 --> n1
+x2 --> n2
+x2 --> n3
+```
 
 Nothing new is needed for it: a layer is only the neurons, one after the other, and their answers in a list.
 
@@ -469,6 +489,16 @@ const GUESS = [1.5, -0.5];
 To learn, a neuron needs one number that says how wrong it is: its **loss**. At 0 it is exactly right.
 
 An **example** is an input and the answer wanted for it. For one example, take what the neuron gave, take away what was wanted, and multiply that difference by itself. So a miss is never below 0, and a big one counts for far more. For many examples, add the losses up.
+
+| Miss | Loss |
+|---:|---:|
+| -3 | 9 |
+| -2 | 4 |
+| -1 | 1 |
+| 0 | 0 |
+| 1 | 1 |
+| 2 | 4 |
+| 3 | 9 |
 
 The loss is made of values too, the last of them. After `backward(loss)`, a weight's grad says which way the loss goes. Above 0, a slightly smaller weight should lower the loss. Below 0, a slightly larger one.
 
@@ -988,7 +1018,67 @@ weight = weight - rate * grad
 
 The **rate**, in full the **learning rate**, is how much of the grad to take: a small number such as 0.01. Too big, and the weight jumps past the lowest loss and lands higher on the other side. Too small, and it takes all day.
 
-One step is not enough: a grad is only true close to where it was measured. So do it again. Each round runs the neuron afresh, works out the loss, goes backward, and steps.
+One step is not enough: a grad is only true close to where it was measured. So do it again.
+
+Play it, and turn the rate.
+
+```sim
+// One weight stepping downhill on the loss of a bent neuron, (bend(w) - 2)², whose best weight is 2.
+// Watch the dot: with a small rate it creeps, with a larger one it settles fast, larger still it swings
+// across 2, and once a step lands it below 0, where the bend is flat, its grad is 0 and it is stuck.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'rate', kind: 'number', default: 0.1, range: [0.02, 1.6, 0.02], says: 'How much of the grad each step takes' },
+          { name: 'start', kind: 'number', default: 0.5, range: [-1, 5, 0.5], says: 'The weight it begins from' },
+        ],
+        measures: [{ name: 'loss' }, { name: 'w' }],
+      },
+      init: (params) => ({ rate: params.rate, w: params.start, trail: [params.start], t: 0 }),
+      step(s) {
+        const grad = s.w >= 0 ? 2 * (s.w - 2) : 0;
+        const w = Math.max(-50, Math.min(50, s.w - s.rate * grad));
+        return { ...s, w, trail: [...s.trail, w], t: s.t + 1 };
+      },
+      measures: (s) => ({ loss: (Math.max(0, s.w) - 2) ** 2, w: s.w }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, s, view) {
+        const loss = (w) => (Math.max(0, w) - 2) ** 2;
+        const left = 30, right = view.width - 20, top = 20, floor = view.height - 50;
+        const x = (w) => left + ((right - left) * (w + 2)) / 8;
+        const y = (l) => floor - ((floor - top) * Math.min(l, 9)) / 9;
+        c.strokeStyle = view.look.line;
+        c.beginPath(); c.moveTo(left, floor); c.lineTo(right, floor); c.stroke();
+        c.strokeStyle = view.look.dim;
+        c.beginPath();
+        for (let i = 0; i <= 160; i += 1) {
+          const w = -2 + i / 20;
+          if (i) c.lineTo(x(w), y(loss(w)));
+          else c.moveTo(x(w), y(loss(w)));
+        }
+        c.stroke();
+        s.trail.forEach((w, at) => {
+          if (w < -2 || w > 6) return;
+          c.fillStyle = at === s.trail.length - 1 ? view.look.accent : view.look.faint;
+          c.beginPath(); c.arc(x(w), y(loss(w)), at === s.trail.length - 1 ? 7 : 4, 0, 2 * Math.PI); c.fill();
+        });
+        c.fillStyle = view.look.dim;
+        c.font = '12px sans-serif';
+        for (const mark of [-2, 0, 2, 4, 6]) c.fillText(String(mark), x(mark) - 4, floor + 16);
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        c.fillText(`round ${s.t}: w = ${s.w.toFixed(3)}, loss ${loss(s.w).toFixed(3)}`, left, view.height - 12);
+      },
+      says: (s) => `Round ${s.t}: the weight is ${s.w.toFixed(3)}.`,
+    },
+  },
+  { title: 'Stepping downhill', steps: 30, rate: 3, charts: ['loss'] },
+);
+```
 
 Nothing has to be set back by hand between rounds: `backward` starts every grad from 0, since `back` adds to what is there.
 
@@ -1364,6 +1454,14 @@ One round:
 1. Run the neuron on every point and work out the loss. Here the misses are added up and divided by how many points there are, the **mean**, so that the loss does not grow with their number.
 2. `backward(loss)`: every grad at once.
 3. `step`: the weight and the bias each move a little downhill.
+
+```diagram
+title: One round of gradient descent, done again and again
+run[Run the neuron on every point]:::0 --> loss(Work out the loss):::1
+loss --> back(backward: every grad):::4
+back --> step(step: each number a little downhill):::2
+step -- the next round --> run
+```
 
 Nobody tells the neuron where the bend is. The grads do.
 
@@ -1790,6 +1888,8 @@ const ENDS = 'a flat line';
 ## Two neurons
 Two neurons can. One bends upward to the right, the other upward to the left, and their two answers are added up. Together they have four numbers to learn: two weights and two biases.
 
+![Two bends added make a V](figures/bp3-vee.svg)
+
 The engine does not care that there are two. It goes backward from the one loss, and every number of both neurons gets its grad.
 
 > **Then.** Write `model(numbers, x)`, the two neurons added, and `lossOf`, the mean of their misses. Then train all four numbers on the V.
@@ -1992,6 +2092,17 @@ for (let round = 0; round <= 400; round += 1) {
 # Eight flats by yourself
 ## The flats again, from nothing
 The eight flats of Machine learning are back: a size and a price each. There the two slopes were worked out on paper. Here nothing is worked out by hand: the engine finds them.
+
+| Size, in hundreds of m² | Price, in hundreds of thousands |
+|---:|---:|
+| 0.30 | 1.18 |
+| 0.45 | 1.60 |
+| 0.50 | 1.72 |
+| 0.62 | 2.15 |
+| 0.75 | 2.50 |
+| 0.80 | 2.62 |
+| 0.95 | 3.10 |
+| 1.10 | 3.55 |
 
 The engine is given. The rest does nothing yet, and no comment says how: `neuron`, `miss`, `lossOf`, `step` and `train`. All of it is in the four labs before this one.
 
