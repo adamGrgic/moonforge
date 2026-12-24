@@ -614,12 +614,12 @@ def first(rate, a, b):
     return rate * (1 - a) / math.sqrt(1 - b)
 ```
 
-## One rate for both
-Without Adam, one rate serves both weights of this lesson's first program: the flat one, whose slope is `0.01 · (w - 3)`, and the steep one, `1000 · (w - 3)`.
+## One rate, or one for each
+Without Adam, one rate serves both weights of this lesson's first program: a flat one, whose slope is `0.01 · (w - 3)`, and a steep one, `1000 · (w - 3)`. The steep one decides how large that rate may be. Run it: at 0.0019, near that border, the flat one has hardly moved in 200 steps.
 
-The steep weight decides how large that rate may be. Above some border it jumps over its floor and flies away.
+If you knew how steep each weight's place is, you could give each a rate of its own, by dividing its slope by its steepness.
 
-> **Then.** Find `RATE`, as large as you can while the steep weight still lands within 0.01 of 3 in 200 steps. Then read how far the flat one still has to go, and write it in `FLAT_LEFT`, to two places.
+> **Then.** Write `own(steep, rate, steps)`: each weight steps by `rate` times its slope, over its own steepness. Do both land within 20 steps?
 
 ```python start one_rate.py
 def plain(rate, steps=200):
@@ -630,18 +630,24 @@ def plain(rate, steps=200):
     return w
 
 
-RATE = 0.1
-FLAT_LEFT = None
+def own(steep, rate, steps):
+    w = [0.0] * len(steep)
+    for _ in range(steps):
+        g = [k * (one - 3) for k, one in zip(steep, w)]
+        w = [one - rate * s for one, s in zip(w, g)]
+    return w
 
-print('after 200 steps at', RATE, ':', plain(RATE))
+
+print('one rate, 200 steps:     ', [round(one, 3) for one in plain(0.0019)])
+print('a rate for each, 20 steps:', [round(one, 3) for one in own([0.01, 1000], 0.5, 20)])
 ```
 ```python tests
-check('the steep one lands', lambda: abs(plain(RATE)[1] - 3) < 0.01)
-check('as large as it may be, nearly', lambda: RATE >= 0.0015)
-check('how far the flat one has to go', lambda: round(FLAT_LEFT, 2), round(3 - plain(RATE)[0], 2))
+check('one step goes half way, for each', lambda: [round(one, 9) for one in own([0.01, 1000], 0.5, 1)], [1.5, 1.5])
+check('both land in 20 steps', lambda: max(abs(one - 3) for one in own([0.01, 1000], 0.5, 20)) < 0.01)
+check('whatever the steepness', lambda: max(abs(one - 3) for one in own([5, 0.2, 300], 0.5, 20)) < 0.01)
 ```
 ```done
-At the largest safe rate the flat weight has hardly moved: it would need some 300,000 steps to come as near. Adam got both there in 200, because each weight's step was measured against its own slope.
+With a rate of its own, each weight halved its distance every step, flat or steep. But you had to be told how steep each place was. Adam is never told: `√v`, the size of the slopes it has seen, stands in for the steepness, and that is why it got both there in 200.
 ```
 ```python answer
 def plain(rate, steps=200):
@@ -652,8 +658,12 @@ def plain(rate, steps=200):
     return w
 
 
-RATE = 0.0019
-FLAT_LEFT = 2.99
+def own(steep, rate, steps):
+    w = [0.0] * len(steep)
+    for _ in range(steps):
+        g = [k * (one - 3) for k, one in zip(steep, w)]
+        w = [one - rate * s / k for one, s, k in zip(w, g, steep)]
+    return w
 ```
 
 # How many at a time?
