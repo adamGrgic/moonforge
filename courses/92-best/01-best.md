@@ -214,6 +214,87 @@ There is a cheaper cure than looking further: keep the small steps, and **climb 
 
 Every placement on this map was tried once, off the page: none walks less than 19. So we can count how often a few climbs find it. Each climb that misses is another ticket in a lottery, and the chance that all of them miss falls fast.
 
+Play the climb: from the far corners, from the west, or thrown anew by each seed, as a restart is.
+
+```sim
+// Hill climbing on the map: each step moves one well one square, to the neighbour that walks least, until no neighbour is better.
+// Watch where it stops. From the far corners it reaches the three villages; from the west village it stays there, unless a well may jump.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'start', kind: 'choice', default: 'far corners', options: ['far corners', 'west village', 'thrown by the seed'], says: 'Where the three wells begin' },
+          { name: 'jumps', kind: 'flag', default: false, says: 'Whether a well may jump to any square, not only step to the next' },
+        ],
+        measures: [{ name: 'walking' }],
+      },
+      init(params, seed) {
+        const houses = [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [1, 2], [0, 2], [8, 1], [9, 1], [9, 0], [8, 0], [4, 8], [5, 9], [3, 9], [4, 9], [5, 8]];
+        let wells = params.start === 'west village' ? [[0, 0], [1, 2], [2, 1]] : [[0, 9], [9, 9], [0, 5]];
+        if (params.start === 'thrown by the seed') {
+          let random = seed;
+          wells = [0, 1, 2].map(() => {
+            const [x, after] = drawn(random);
+            const [y, next] = drawn(after);
+            random = next;
+            return [Math.floor(x * 10), Math.floor(y * 10)];
+          });
+        }
+        return { houses, wells, jumps: params.jumps, stuck: false, steps: 0 };
+      },
+      step(state) {
+        if (state.stuck) return state;
+        const walking = (wells) => state.houses.reduce((sum, [x, y]) => sum + Math.min(...wells.map(([a, b]) => Math.abs(x - a) + Math.abs(y - b))), 0);
+        const near = [];
+        state.wells.forEach(([x, y], i) => {
+          const to = state.jumps
+            ? Array.from({ length: 100 }, (_, n) => [n % 10, Math.floor(n / 10)]).filter(([a, b]) => a !== x || b !== y)
+            : [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]].filter(([a, b]) => a >= 0 && a < 10 && b >= 0 && b < 10);
+          for (const one of to) near.push(state.wells.map((well, j) => (j === i ? one : well)));
+        });
+        let best = near[0];
+        for (const one of near) if (walking(one) < walking(best)) best = one;
+        if (walking(best) >= walking(state.wells)) return { ...state, stuck: true };
+        return { ...state, wells: best, steps: state.steps + 1 };
+      },
+      measures: (state) => ({ walking: state.houses.reduce((sum, [x, y]) => sum + Math.min(...state.wells.map(([a, b]) => Math.abs(x - a) + Math.abs(y - b))), 0) }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const cell = Math.min((view.width - 24) / 10, (view.height - 44) / 10);
+        const left = (view.width - cell * 10) / 2;
+        const top = 8;
+        c.strokeStyle = view.look.line;
+        for (let n = 0; n <= 10; n += 1) {
+          c.beginPath();
+          c.moveTo(left + n * cell, top);
+          c.lineTo(left + n * cell, top + cell * 10);
+          c.moveTo(left, top + n * cell);
+          c.lineTo(left + cell * 10, top + n * cell);
+          c.stroke();
+        }
+        c.fillStyle = view.look.dim;
+        for (const [x, y] of state.houses) c.fillRect(left + x * cell + cell * 0.3, top + y * cell + cell * 0.3, cell * 0.4, cell * 0.4);
+        state.wells.forEach(([x, y], i) => {
+          c.fillStyle = view.look.inks[i];
+          c.beginPath();
+          c.arc(left + (x + 0.5) * cell, top + (y + 0.5) * cell, cell * 0.32, 0, Math.PI * 2);
+          c.fill();
+        });
+        const walking = state.houses.reduce((sum, [x, y]) => sum + Math.min(...state.wells.map(([a, b]) => Math.abs(x - a) + Math.abs(y - b))), 0);
+        c.fillStyle = state.stuck ? view.look.tints.green : view.look.ink;
+        c.font = '13px sans-serif';
+        c.fillText(state.stuck ? `Stuck after ${state.steps} moves: no neighbour walks less than ${walking}.` : `Move ${state.steps}: the houses walk ${walking}.`, 12, view.height - 12);
+      },
+      says: (state) => (state.stuck ? `Stopped after ${state.steps} moves.` : `${state.steps} moves so far.`),
+    },
+  },
+  { title: 'Wells climbing to a top', steps: 30, rate: 3, charts: ['walking'] },
+);
+```
+
 > **Further.** Write `restarts(n, seed)`, the best end of `n` climbs from `random_wells`, all drawn from one `random.Random(seed)`. Then write `found(n)`: of the seeds 0 to 99, the share where `n` climbs find 19.
 
 ```python start again.py on
@@ -299,6 +380,19 @@ def found(n):
     return sum(walking(restarts(n, seed)) == BEST for seed in range(100)) / 100
 ```
 
+## How quickly restarts pay
+If one climb misses a quarter of the time, and climbs miss by themselves, all of `n` miss a quarter to the power of `n`. The table holds what you counted beside that rule.
+
+| Climbs | Found the best, of 100 seeds | One less a quarter to the power of n |
+|---:|---:|---:|
+| 1 | 0.75 | 0.750 |
+| 2 | 0.91 | 0.938 |
+| 3 | 0.95 | 0.984 |
+| 4 | 0.99 | 0.996 |
+| 8 | 1.00 | 1.000 |
+
+The counts sit a little under the rule: climbs from nearby throws often miss together. Still, a handful of restarts is nearly sure.
+
 # A walk on a ridge in fog
 ## Sometimes step down
 A hill climber never takes a step down, so the first bump stops it. **Simulated annealing** sometimes does. Pick a neighbour at random. If it is higher, go. If it is lower by `worse`, go with the chance `exp(-worse / t)`.
@@ -327,6 +421,75 @@ for cooling in (0.999, 0.99):
 A walker on a ridge in fog can feel only the posts on either side. The ridge has 60 posts, and many small bumps on the way to its top. A hill climber from post 0 stops on the first bump, at post 1.
 
 The walk is given its start, a seed for its random numbers, a temperature, a cooling and a number of steps. At each step it picks the post to the left or the right, and takes it by `accept`.
+
+Play it first. The orange bar along the top is the temperature. Hot, the dot crosses bumps both ways. Cool it faster, and watch it freeze sooner, wherever it happens to be.
+
+```sim
+// Simulated annealing on a ridge with many small bumps: a walker steps left or right, always taking a step up and a step down only by chance.
+// Watch the temperature fall: hot, the dot wanders over the bumps; cold, it only climbs, and stays on whichever hill it is on.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'temperature', kind: 'number', default: 20, range: [0, 40, 1], says: 'How hot the walk begins' },
+          { name: 'cooling', kind: 'number', default: 0.999, range: [0.995, 0.9995, 0.0005], says: 'What the temperature is multiplied by after each step' },
+        ],
+        measures: [{ name: 'height' }, { name: 'temperature' }],
+      },
+      init(params, seed) {
+        const height = Array.from({ length: 60 }, (_, x) => Math.round((30 * Math.exp(-(((x - 45) / 10) ** 2)) + 5 * Math.sin(x * 1.3) + 0.2 * x) * 10) / 10);
+        return { height, x: 0, t: params.temperature, cooling: params.cooling, random: seed, walked: 0, trail: [] };
+      },
+      step(state) {
+        // Each step of the player is 20 steps of the walk.
+        let { x, t, random } = state;
+        for (let n = 0; n < 20; n += 1) {
+          const [side, after] = drawn(random);
+          const [chance, next] = drawn(after);
+          random = next;
+          const y = x + (side < 0.5 ? -1 : 1);
+          if (y >= 0 && y < 60) {
+            const worse = state.height[x] - state.height[y];
+            if (worse <= 0 || (t > 0 && chance < Math.exp(-worse / t))) x = y;
+          }
+          t *= state.cooling;
+        }
+        return { ...state, x, t, random, walked: state.walked + 20, trail: [...state.trail.slice(-39), x] };
+      },
+      measures: (state) => ({ height: state.height[state.x], temperature: state.t }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const top = Math.max(...state.height);
+        const low = Math.min(...state.height);
+        const across = (x) => 16 + (x * (view.width - 32)) / 59;
+        const up = (h) => view.height - 40 - ((h - low) * (view.height - 90)) / (top - low);
+        c.strokeStyle = view.look.dim;
+        c.lineWidth = 2;
+        c.beginPath();
+        state.height.forEach((h, x) => (x ? c.lineTo(across(x), up(h)) : c.moveTo(across(x), up(h))));
+        c.stroke();
+        c.fillStyle = view.look.faint;
+        state.trail.forEach((x) => c.fillRect(across(x) - 2, up(state.height[x]) - 2, 4, 4));
+        c.fillStyle = view.look.accent;
+        c.beginPath();
+        c.arc(across(state.x), up(state.height[state.x]), 7, 0, Math.PI * 2);
+        c.fill();
+        // The temperature as a bar along the top: full at 40 degrees.
+        c.fillStyle = view.look.tints.orange;
+        c.fillRect(16, 12, Math.min(1, state.t / 40) * (view.width - 32), 6);
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        c.fillText(`step ${state.walked}   temperature ${state.t.toFixed(2)}   post ${state.x}, height ${state.height[state.x]}`, 16, view.height - 12);
+      },
+      says: (state) => `At post ${state.x}, temperature ${state.t.toFixed(2)}.`,
+    },
+  },
+  { title: 'Annealing on a ridge', steps: 250, rate: 15, charts: ['height', 'temperature'] },
+);
+```
 
 > **Try it.** Write `accept(worse, t)`, and the loop of `anneal`. It gives back where the walk ends.
 
@@ -547,6 +710,8 @@ A potter makes bowls and vases. A bowl earns 3 coins, and a vase 5. This week th
 | a bowl | 2 kg | 1 hour | 1 jar |
 | a vase | 3 kg | 4 hours | 1 jar |
 
+![The plans that keep all three limits: a shape with straight sides, its corners where two limit lines cross](figures/region.svg)
+
 Each **limit** is a straight line, `a · bowls + b · vases ≤ c`. The plans that keep every limit fill a shape with straight sides. The earnings are straight too, so the best is at a **corner**, where two limits cross: **linear programming**.
 
 **In practice.** Crews for flights, the blends of a refinery and the diet of a farm's animals are planned this way, with thousands of limits in place of three.
@@ -663,6 +828,8 @@ def best(limits, profit):
 At the best corner, two limits are met exactly: they **bind**. The rest have some to spare. A limit with some to spare is worth nothing more: another jar of glaze earns not a coin.
 
 A binding limit is worth something. Give the potter one more kilogram of clay, and the corner moves a little, and earns a little more. That extra is called the **shadow price** of clay. It says what the potter should pay, at most, for one more kilogram.
+
+![Each corner with what it earns: the best, 12 bowls and 12 vases for 96, is where clay and kiln both bind](figures/best.svg)
 
 Decide first: which is worth more, an hour of kiln or a kilogram of clay?
 
@@ -903,6 +1070,18 @@ A **constraint satisfaction** problem has **variables**, each with a **domain** 
 
 Run it: four houses in a row are painted red or blue, no two neighbours alike, and the last one red. Watch it go back, all the way to the first house.
 
+```diagram
+title: The search for four houses: down the first way, nothing fits the last house, so it goes back all the way to a and tries blue
+start(Start) --> a1[a red]:::0
+a1 --> b1[b blue]:::5
+b1 --> c1[c red]:::0
+c1 -- red is the neighbour's, blue is not allowed --> d1[d: nothing fits]:::7
+start -- back to a --> a2[a blue]:::5
+a2 --> b2[b red]:::0
+b2 --> c2[c blue]:::5
+c2 --> d2(d red: done):::3
+```
+
 ```python example paint.py
 HOUSES = ['a', 'b', 'c', 'd']
 COLOURS = ['red', 'blue']
@@ -930,6 +1109,8 @@ print(paint([]))
 
 ## Twelve exams
 A school has twelve exams and three days, `SLOTS`. Two exams clash where a pupil sits both: they cannot be on one day.
+
+![The twelve exams, a line between each two that clash; history and music clash with seven others each](figures/clashes.svg)
 
 The exams are the variables, the days their domain, and each clash a constraint. Every day the search checks for an exam is one **try**: the count says how much work it did.
 
@@ -1249,6 +1430,15 @@ A new pupil wants two exams that do not clash yet. For some pairs that is fine. 
 
 To say "no timetable" the search has to try everything that is left, so a problem with no answer is the dearest kind. With art and music clashing, the plain order takes 9,534 tries to say so, and the two tricks take 48. That is cheap enough to ask of every pair.
 
+What the orders cost, as you counted them:
+
+| Order | Tries |
+|---|---:|
+| In the order of the list | 1884 |
+| The roomiest day alone | 1472 |
+| The fewest days left first | 27 |
+| Both | 24 |
+
 > **Further.** Write `impossible(a, b)` with the two tricks, and `breakers()`. Which new pairs should the school refuse?
 
 ```python start breaks.py on
@@ -1378,6 +1568,15 @@ for a in X:
 
 ## A dinner in four hours
 A cook has four hours, and five things to do: knead the dough, bake the bread, roast, make the sauce, and serve. Some must come before others, and the sauce is made the hour before serving. Each constraint is a pair of tasks and a rule for their two hours.
+
+```diagram
+across
+title: The dinner's order: each arrow points from a task to one that has to come after it
+knead[Knead]:::0 -- before --> bake[Bake]:::1
+bake -- before --> roast[Roast]:::2
+roast -- before --> serve(Serve):::3
+sauce[Sauce]:::4 -- the hour before --> serve
+```
 
 The bread bakes after the kneading, so it cannot bake at hour 1: no hour of kneading goes with that.
 
@@ -1715,11 +1914,111 @@ def solve(domains, constraints):
     return None
 ```
 
+## AC-3, arc by arc
+Here is the dinner pruned one revise at a time. Each step takes one arc from the queue. A struck hour turns red as it goes, and the arcs that lean on that task go back in the queue.
+
+With four hours, one plan is left when the queue runs dry. With three, a task runs out of hours, and the search never needs to begin. With five or six, choices are left for a search to make.
+
+```sim
+// AC-3 pruning the dinner's hours, one arc at a time: each revise strikes the hours of one task that no hour of another goes with.
+// Watch the queue: an arc whose task lost an hour sends the arcs that lean on it back in. With 4 hours one plan is left; with 3, a task runs dry.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [{ name: 'hours', kind: 'number', default: 4, range: [3, 6, 1], says: 'How many hours the cook has' }],
+        measures: [{ name: 'queue' }, { name: 'left' }],
+      },
+      init(params) {
+        const tasks = ['knead', 'bake', 'roast', 'sauce', 'serve'];
+        const pairs = [['knead', 'bake', '<'], ['bake', 'roast', '<'], ['roast', 'serve', '<'], ['sauce', 'serve', '-1']];
+        const arcs = pairs.flatMap(([x, y]) => [[x, y], [y, x]]);
+        const domains = Object.fromEntries(tasks.map((one) => [one, Array.from({ length: params.hours }, (_, n) => n + 1)]));
+        return { tasks, pairs, hours: params.hours, domains, struck: [], queue: arcs, now: null, dry: null };
+      },
+      step(state) {
+        if (!state.queue.length || state.dry) return state.now ? { ...state, now: null } : state;
+        const [[x, y], ...rest] = state.queue;
+        const allows = (a, b) => {
+          for (const [p, q, rule] of state.pairs) {
+            const [u, v] = p === x && q === y ? [a, b] : p === y && q === x ? [b, a] : [null, null];
+            if (u === null) continue;
+            return rule === '<' ? u < v : u === v - 1;
+          }
+          return true;
+        };
+        const kept = state.domains[x].filter((a) => state.domains[y].some((b) => allows(a, b)));
+        const lost = state.domains[x].filter((a) => !kept.includes(a));
+        const domains = { ...state.domains, [x]: kept };
+        const struck = [...state.struck, ...lost.map((hour) => [x, hour])];
+        let queue = rest;
+        if (lost.length) {
+          const back = state.pairs.flatMap(([p, q]) => [[p, q], [q, p]]).filter(([z, w]) => w === x && z !== y);
+          queue = [...rest, ...back.filter(([z, w]) => !rest.some(([a, b]) => a === z && b === w))];
+        }
+        return { ...state, domains, struck, queue, now: [x, y, lost], dry: kept.length ? null : x };
+      },
+      measures: (state) => ({ queue: state.queue.length, left: Object.values(state.domains).reduce((sum, one) => sum + one.length, 0) }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const left = 80;
+        const cell = Math.min((view.width - left - 16) / state.hours, (view.height - 60) / state.tasks.length);
+        c.font = '13px sans-serif';
+        state.tasks.forEach((task, row) => {
+          const y = 12 + row * cell;
+          const now = state.now && (state.now[0] === task || state.now[1] === task);
+          c.fillStyle = now ? (state.now[0] === task ? view.look.accent : view.look.ink) : view.look.dim;
+          c.fillText(task, 12, y + cell / 2 + 4);
+          for (let hour = 1; hour <= state.hours; hour += 1) {
+            const x = left + (hour - 1) * cell;
+            const alive = state.domains[task].includes(hour);
+            c.strokeStyle = view.look.line;
+            c.strokeRect(x + 2, y + 2, cell - 4, cell - 4);
+            if (alive) {
+              c.fillStyle = state.dry ? view.look.tints.red : state.queue.length ? view.look.inks[0] : view.look.tints.green;
+              c.globalAlpha = 0.5;
+              c.fillRect(x + 4, y + 4, cell - 8, cell - 8);
+              c.globalAlpha = 1;
+            } else {
+              const fresh = state.now && state.now[0] === task && state.now[2].includes(hour);
+              c.strokeStyle = fresh ? view.look.tints.red : view.look.faint;
+              c.beginPath();
+              c.moveTo(x + 8, y + 8);
+              c.lineTo(x + cell - 8, y + cell - 8);
+              c.moveTo(x + cell - 8, y + 8);
+              c.lineTo(x + 8, y + cell - 8);
+              c.stroke();
+            }
+            c.fillStyle = view.look.ink;
+            if (row === 0) c.fillText(`hour ${hour}`, x + 4, 10);
+          }
+        });
+        c.fillStyle = view.look.ink;
+        const said = state.dry
+          ? `${state.dry} has no hour left: there is no plan.`
+          : state.now
+            ? `Revised ${state.now[0]} by ${state.now[1]}: ${state.now[2].length ? `struck ${state.now[2].join(', ')}` : 'nothing to strike'}. ${state.queue.length} arcs wait.`
+            : state.queue.length
+              ? `${state.queue.length} arcs wait to be revised.`
+              : 'The queue is empty: every arc holds.';
+        c.fillText(said, 12, view.height - 12);
+      },
+      says: (state) => (state.dry ? `${state.dry} ran dry.` : `${state.queue.length} arcs in the queue.`),
+    },
+  },
+  { title: 'AC-3 on the dinner', steps: 30, rate: 2, charts: ['queue', 'left'] },
+);
+```
+
 # On your own: seats at a wedding
 ## Rules first, then the best
 This part ends without a program to begin from. Everything in it is yours.
 
 Ten guests sit at two round tables. `seats` lists them: places 0 to 4 are one table, 5 to 9 the other. Each is a ring, so its first and last place are side by side.
+
+![Two round tables: places 0 to 4 at one and 5 to 9 at the other, each ring closing from its last place back to its first](figures/tables.svg)
 
 Pairs in `APART` must not share a table: a **rule**. Pairs in `FRIENDS` like to sit side by side: a **score**, to make as large as it can be.
 

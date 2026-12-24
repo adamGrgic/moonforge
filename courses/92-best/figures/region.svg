@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 320" width="420" height="320" font-family="sans-serif" font-size="12" fill="none">
+<title>The plans that keep all three limits: a shape with straight sides, its corners where two limit lines cross</title>
+<polygon points="50.0,280.0 300.0,280.0 200.0,170.0 170.0,148.0 50.0,115.0" fill="currentColor" fill-opacity="0.12" stroke="none"/>
+<line x1="50" y1="280" x2="380" y2="280" stroke="currentColor" stroke-opacity="0.6"/>
+<line x1="50" y1="280" x2="50" y2="30" stroke="currentColor" stroke-opacity="0.6"/>
+<text x="50" y="296" text-anchor="middle" fill="currentColor" fill-opacity="0.7">0</text>
+<text x="150" y="296" text-anchor="middle" fill="currentColor" fill-opacity="0.7">10</text>
+<text x="250" y="296" text-anchor="middle" fill="currentColor" fill-opacity="0.7">20</text>
+<text x="350" y="296" text-anchor="middle" fill="currentColor" fill-opacity="0.7">30</text>
+<text x="42" y="174" text-anchor="end" fill="currentColor" fill-opacity="0.7">10</text>
+<text x="42" y="64" text-anchor="end" fill="currentColor" fill-opacity="0.7">20</text>
+<text x="380" y="312" text-anchor="end" fill="currentColor">bowls</text>
+<text x="50" y="20" text-anchor="middle" fill="currentColor">vases</text>
+<line x1="350" y1="280" x2="50" y2="60" stroke="#46a8c8" stroke-width="2"/>
+<text x="322" y="250" text-anchor="start" fill="#46a8c8">clay ≤ 60 kg</text>
+<line x1="370" y1="203" x2="50" y2="115" stroke="#e08a3c" stroke-width="2"/>
+<text x="372" y="194" text-anchor="end" fill="#e08a3c">kiln ≤ 60 hours</text>
+<line x1="300" y1="280" x2="80" y2="38" stroke="#9b7fd6" stroke-width="2"/>
+<text x="92" y="40" text-anchor="start" fill="#9b7fd6">glaze ≤ 25 jars</text>
+<circle cx="50" cy="280" r="4" fill="currentColor"/>
+<circle cx="300" cy="280" r="4" fill="currentColor"/>
+<circle cx="200" cy="170" r="4" fill="currentColor"/>
+<circle cx="170" cy="148" r="4" fill="currentColor"/>
+<circle cx="50" cy="115" r="4" fill="currentColor"/>
+<text x="80" y="230" fill="currentColor" fill-opacity="0.8">every plan in here</text>
+<text x="80" y="245" fill="currentColor" fill-opacity="0.8">keeps all three limits</text>
+</svg>
