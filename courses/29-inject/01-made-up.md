@@ -3,6 +3,7 @@ project: inject1 | 1 · When it makes things up
 joins: ai | Building with AI
 
 # A sure answer that is wrong
+## Sure and wrong
 A language **model** is a program that writes the words most likely to come next. Likely is not the same as true. Asked about something it never learned, it still writes an answer, and in the same sure voice. Such a made-up answer is called a **hallucination**.
 
 No real model is used in this course. A few lines stand in for one, so that you can read how they fail. This stand-in knows four capitals. For a country that is not in its table, it makes up a name that sounds likely.
@@ -10,6 +11,14 @@ No real model is used in this course. A few lines stand in for one, so that you 
 Two of the six countries below do not exist. What will it say of them? Decide, then run.
 
 **In practice.** Real chat models make up facts, names and sources too, in the same sure voice.
+
+```diagram
+across
+title: An answer is given only from what is known; elsewhere, saying so is the answer
+q[A country]:::0 --> known{In what is known?}:::1
+known -- yes --> city[Its capital]:::2
+known -- no --> none[I do not know.]:::3
+```
 
 > **Try it.** Change `answer` so that it gives `I do not know.` for a country that is not in `KNOWN`.
 
@@ -82,6 +91,7 @@ console.log('@bars how-sure-it-sounds ' + JSON.stringify(sure));
 ```
 
 # Ask where it is from
+## Quote and source
 You cannot look inside a model. You can ask it where an answer is from. A **source** is where an answer is taken from: here, one of three notes that a shop keeps. The stand-in gives each answer as a **quote**, the very words, with the number of the note they are from.
 
 A model makes up a source as easily as an answer. Three of the five below are made up. One names a note that does not exist. One names a real note that does not hold those words. One gives no quote at all.
@@ -202,6 +212,7 @@ console.log('@bars found-in-its-note ' + JSON.stringify(marks));
 ```
 
 # Hold it against what is known
+## Numbers not there
 Often the model writes a sentence with no quote in it. It can still be checked, where the program holds what is true.
 
 A shop keeps a table of the parcels it sends. The stand-in writes a sentence about one of them. About one time in three it gets the price wrong. Chance decides which times. It starts from a **seed**, a fixed number, so every run is the same.
@@ -315,7 +326,93 @@ for (let round = 0; round < 12; round += 1) {
 console.log('@bars sent-and-held-back ' + JSON.stringify([sent, held]));
 ```
 
+## Right number, wrong place
+`strange` passes a sentence whose numbers all belong to the parcel, even where they stand in the wrong places: 4 pens in 3 days, of a parcel of 3 pens in 4 days. Each number has a word after it that says what it counts.
+
+> **Then.** Write `misplaced(text, one)`: of `pens`, `cents` and `days`, each word whose number in the text is not the parcel's.
+
+```js start placed.js on
+// The words of pens, cents and days whose number before them in the text is not the parcel's.
+// /(\d+) (pens|cents|days)/g finds each number with its word after it.
+function misplaced(text, one) {
+  return [];
+}
+
+const swapped = 'Parcel 11: 4 pens for 90 cents, in 3 days.';
+console.log(strange(swapped, PARCELS[0]), misplaced(swapped, PARCELS[0]));
+```
+```js tests
+check('pens and days swapped', () => misplaced('Parcel 11: 4 pens for 90 cents, in 3 days.', PARCELS[0]), ['pens', 'days']);
+check('a wrong price alone', () => misplaced('Parcel 11: 3 pens for 150 cents, in 4 days.', PARCELS[0]), ['cents']);
+check('a right sentence has none', () => misplaced('Parcel 12: 10 pens for 300 cents, in 2 days.', PARCELS[1]), []);
+check('a word with no number says nothing', () => misplaced('Parcel 13 comes soon.', PARCELS[2]), []);
+```
+```done
+Read with what each number counts, the swapped sentence is caught. The check is still of numbers alone: "in two days", written out, it would not see.
+```
+```js answer
+// The shop's own table of parcels: what is known.
+const PARCELS = [
+  { parcel: 11, pens: 3, cents: 90, days: 4 },
+  { parcel: 12, pens: 10, cents: 300, days: 2 },
+  { parcel: 13, pens: 2, cents: 60, days: 7 },
+];
+
+// Chance from a seed: the same numbers on every run.
+let seed = 5;
+function chance() {
+  seed = (seed * 48271) % 2147483647;
+  return seed / 2147483647;
+}
+
+// The stand-in writes a sentence about a parcel. About one time in three the price is wrong.
+function model(one) {
+  const cents = chance() < 1 / 3 ? one.cents + 60 : one.cents;
+  const begins = 'Parcel ' + one.parcel + ': ' + one.pens + ' pens for ';
+  return begins + cents + ' cents, in ' + one.days + ' days.';
+}
+
+// Every number in a text: numbersIn('3 pens for 90 cents') is [3, 90].
+function numbersIn(text) {
+  return (text.match(/\d+/g) ?? []).map(Number);
+}
+
+// The numbers in the text that the parcel does not have. Now it finds none.
+// Object.values(one) gives the numbers of a parcel: [11, 3, 90, 4].
+// list.includes(n) is true where n is in a list, and !list.includes(n) where it is not.
+// list.filter((n) => ...) keeps the numbers for which ... is true.
+function strange(text, one) {
+  const known = Object.values(one);
+  return numbersIn(text).filter((n) => !known.includes(n));
+}
+
+let sent = 0;
+let held = 0;
+for (let round = 0; round < 12; round += 1) {
+  const one = PARCELS[round % 3];
+  const text = model(one);
+  const odd = strange(text, one);
+  if (odd.length === 0) sent += 1;
+  else held += 1;
+  console.log((odd.length === 0 ? 'sent: ' : 'held back for ' + odd.join(', ') + ': ') + text);
+}
+// Two bars: the sentences that were sent, and those that were held back.
+console.log('@bars sent-and-held-back ' + JSON.stringify([sent, held]));
+
+function misplaced(text, one) {
+  const out = [];
+  for (const [, number, word] of text.matchAll(/(\d+) (pens|cents|days)/g)) {
+    if (Number(number) !== one[word] && !out.includes(word)) out.push(word);
+  }
+  return out;
+}
+
+const swapped = 'Parcel 11: 4 pens for 90 cents, in 3 days.';
+console.log(strange(swapped, PARCELS[0]), misplaced(swapped, PARCELS[0]));
+```
+
 # Only what the handbook says
+## Four checks
 This lab has no hints. It takes all three ideas of this part.
 
 A firm keeps a handbook of three pages. The stand-in answers questions about it. Each reply has a text for the person, a quote, and the page that the quote is said to be from. Some replies are made up, each in a way you have met.
@@ -482,3 +579,7 @@ for (const question of ASKED) {
 }
 console.log('@bars answers-that-went-out ' + JSON.stringify(out));
 ```
+
+<!-- cell -->
+
+A model writes what is likely, and the likely is not always so. A program cannot make it right; it can ask where an answer is from, hold its numbers against what is known, and send nothing that is not borne out. The next part is a worse fault: text that gives the model orders.
