@@ -14,6 +14,14 @@ That is a matrix times an unknown vector: `A · [x, y] = [5, 6]`. To solve it, *
 
 Before each step the row with the largest number in that column is brought to the top, so that nothing is divided by 0. The same steps, written down in China some two thousand years ago, are how computers solve such systems.
 
+```diagram
+title: Elimination, a column at a time, and then back up
+rows[The rows, each with its right side]:::0 --> pick{The largest in this column goes to the top}:::1
+pick --> take[A share of the top row is taken from each row below]:::2
+take -- another column --> pick
+take -- the last column is done --> back(Back substitution, from the bottom row up):::3
+```
+
 > **Try it.** Write the line that takes `f` times row `top` away from row `r`.
 
 ```python start solve.py
@@ -188,6 +196,15 @@ For two by two there is a rule. The inverse of `[[a, b], [c, d]]` is `[[d, -b], 
 
 In practice programs solve with elimination instead of making an inverse: it is cheaper, and loses fewer digits.
 
+```diagram
+across
+title: A matrix and its inverse go there and back; a flat matrix has no way back
+v[v]:::0 -- A --> av[A · v]:::1
+av -- the inverse of A --> again(v again):::3
+plane[The whole plane]:::0 -- a flat matrix --> line[One line]:::6
+line -.-> none{No way back}:::7
+```
+
 > **Try it.** Write `inverse(m)`, giving `None` where there is none.
 
 ```python start inverse.py
@@ -284,6 +301,71 @@ A matrix sends the square with sides `[1, 0]` and `[0, 1]` to a slanted box, who
 - Below 0: the plane is flipped over, as in a mirror.
 
 With three rows, the determinant is the **volume** that the cube of side 1 becomes. It is worked out along the top row: each number there, times the two by two determinant of what is left without its row and its column, with the signs `+ - +`.
+
+```sim
+// The unit square, moved by [[1, shear], [0, stretch]]. Watch the area it becomes, which is the determinant: a shear
+// slants the square and leaves its area alone, and a stretch below 0 flips it over, so the area passes 0 and goes below.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'shear', kind: 'number', default: 1, range: [-2, 2, 0.25], says: 'How far the top slides along' },
+          { name: 'stretch', kind: 'number', default: -1, range: [-2, 2, 0.25], says: 'How far up the top ends' },
+        ],
+        measures: [{ name: 'area' }],
+      },
+      init: (params) => ({ t: 0, shear: params.shear, stretch: params.stretch }),
+      step: (state) => ({ ...state, t: Math.min(1, state.t + 0.05) }),
+      measures: (state) => ({ area: 1 - state.t + state.t * state.stretch }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const t = state.t;
+        const b = t * state.shear;
+        const d = 1 - t + t * state.stretch;
+        const unit = Math.min(view.width, view.height) * 0.2;
+        const ox = view.width / 2 - unit * 0.5;
+        const oy = view.height / 2 + 10;
+        const at = (x, y) => [ox + (x + b * y) * unit, oy - d * y * unit];
+        c.strokeStyle = view.look.faint;
+        c.lineWidth = 1;
+        c.strokeRect(ox, oy - unit, unit, unit);
+        c.beginPath();
+        c.moveTo(ox - 2.2 * unit, oy);
+        c.lineTo(ox + 3.2 * unit, oy);
+        c.stroke();
+        c.fillStyle = d >= 0 ? view.look.tints.green : view.look.tints.red;
+        c.globalAlpha = 0.45;
+        c.beginPath();
+        c.moveTo(...at(0, 0));
+        c.lineTo(...at(1, 0));
+        c.lineTo(...at(1, 1));
+        c.lineTo(...at(0, 1));
+        c.fill();
+        c.globalAlpha = 1;
+        c.lineWidth = 3;
+        c.strokeStyle = view.look.inks[0];
+        c.beginPath();
+        c.moveTo(...at(0, 0));
+        c.lineTo(...at(1, 0));
+        c.stroke();
+        c.strokeStyle = view.look.inks[1];
+        c.beginPath();
+        c.moveTo(...at(0, 0));
+        c.lineTo(...at(0, 1));
+        c.stroke();
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        c.fillText(`[[1, ${b.toFixed(2)}], [0, ${d.toFixed(2)}]]   area ${d.toFixed(2)}${d < 0 ? ', flipped' : ''}`, 12, view.height - 12);
+      },
+      says: (state) => `The square's area is now ${(1 - state.t + state.t * state.stretch).toFixed(2)}.`,
+    },
+  },
+  { title: 'The area a square becomes', steps: 24, rate: 8, charts: ['area'] },
+);
+```
 
 > **Try it.** Write `det3(m)`, the determinant of a three by three matrix.
 

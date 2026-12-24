@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 300" width="340" height="300" font-family="sans-serif" font-size="13" fill="none" stroke="currentColor">
+<title>A tile of C is made of a row of tiles of A times a column of tiles of B, each pair loaded once into fast memory</title>
+<g stroke-opacity="0.3">
+<rect x="20" y="150" width="120" height="120"/><path d="M50 150 V270 M80 150 V270 M110 150 V270 M20 180 H140 M20 210 H140 M20 240 H140"/>
+<rect x="190" y="20" width="120" height="120"/><path d="M220 20 V140 M250 20 V140 M280 20 V140 M190 50 H310 M190 80 H310 M190 110 H310"/>
+<rect x="190" y="150" width="120" height="120"/><path d="M220 150 V270 M250 150 V270 M280 150 V270 M190 180 H310 M190 210 H310 M190 240 H310"/>
+</g>
+<g fill="currentColor" fill-opacity="0.18">
+<rect x="20" y="180" width="120" height="30"/>
+<rect x="220" y="20" width="30" height="120"/>
+</g>
+<rect x="220" y="180" width="30" height="30" fill="currentColor" fill-opacity="0.55"/>
+<path d="M20 180 h30 v30 h-30 z M220 20 h30 v30 h-30 z" stroke-width="2.5"/>
+<g fill="currentColor" stroke="none">
+<text x="70" y="290" text-anchor="middle">A</text>
+<text x="320" y="84">B</text>
+<text x="320" y="214">C</text>
+<text x="20" y="30">One tile of C:</text>
+<text x="20" y="48" fill-opacity="0.75">the shaded row of A</text>
+<text x="20" y="66" fill-opacity="0.75">times the shaded column of B,</text>
+<text x="20" y="84" fill-opacity="0.75">a pair of tiles at a time</text>
+<text x="20" y="102" fill-opacity="0.75">(the first pair outlined)</text>
+</g>
+</svg>

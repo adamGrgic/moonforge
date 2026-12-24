@@ -11,6 +11,81 @@ Each row of the matrix makes one number of what comes out: the dot product of th
 
 Look at its **columns**: the first is where `[1, 0]` goes, the second where `[0, 1]` goes. Since a matrix keeps adding and scaling, those two say where everything else goes. The program draws a grid of points before and after.
 
+```sim
+// A matrix moving the plane. The grid slides from where it was to where the matrix sends it: watch the two arrows,
+// where [1, 0] and [0, 1] end up. They are the matrix's columns, and every other point follows them.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'move', kind: 'choice', default: 'shear', options: ['stretch', 'turn', 'shear', 'flip'], says: 'Which matrix moves the plane' },
+          { name: 'pace', kind: 'number', default: 0.05, range: [0.02, 0.25, 0.01], says: 'How far it moves each step' },
+        ],
+        measures: [{ name: 'done' }],
+      },
+      init: (params) => ({ t: 0, move: params.move, pace: params.pace }),
+      step: (state) => ({ ...state, t: Math.min(1, state.t + state.pace) }),
+      measures: (state) => ({ done: state.t }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const ends = { stretch: [[2, 0], [0, 1]], turn: null, shear: [[1, 1], [0, 1]], flip: [[0, 1], [1, 0]] };
+        const t = state.t;
+        let m;
+        if (state.move === 'turn') {
+          const a = (t * Math.PI) / 2;
+          m = [[Math.cos(a), -Math.sin(a)], [Math.sin(a), Math.cos(a)]];
+        } else {
+          const e = ends[state.move];
+          m = [[1 - t + t * e[0][0], t * e[0][1]], [t * e[1][0], 1 - t + t * e[1][1]]];
+        }
+        const unit = Math.min(view.width, view.height) * 0.16;
+        const ox = view.width / 2;
+        const oy = view.height / 2 + 10;
+        const at = (x, y) => [ox + (m[0][0] * x + m[0][1] * y) * unit, oy - (m[1][0] * x + m[1][1] * y) * unit];
+        c.lineWidth = 1;
+        c.strokeStyle = view.look.faint;
+        for (let k = -2; k <= 2; k += 1) {
+          c.beginPath();
+          c.moveTo(...at(k, -2));
+          c.lineTo(...at(k, 2));
+          c.moveTo(...at(-2, k));
+          c.lineTo(...at(2, k));
+          c.stroke();
+        }
+        c.fillStyle = view.look.line;
+        c.beginPath();
+        c.moveTo(...at(0, 0));
+        c.lineTo(...at(1, 0));
+        c.lineTo(...at(1, 1));
+        c.lineTo(...at(0, 1));
+        c.fill();
+        c.lineWidth = 3;
+        for (const [x, y, colour] of [[1, 0, view.look.inks[0]], [0, 1, view.look.inks[1]]]) {
+          c.strokeStyle = colour;
+          c.beginPath();
+          c.moveTo(...at(0, 0));
+          c.lineTo(...at(x, y));
+          c.stroke();
+        }
+        const said = (v) => `[${v.map((one) => one.toFixed(2)).join(', ')}]`;
+        c.font = '13px sans-serif';
+        c.fillStyle = view.look.inks[0];
+        c.fillText(`[1, 0] goes to ${said([m[0][0], m[1][0]])}`, 12, 20);
+        c.fillStyle = view.look.inks[1];
+        c.fillText(`[0, 1] goes to ${said([m[0][1], m[1][1]])}`, 12, 38);
+        c.fillStyle = view.look.ink;
+        c.fillText(`${state.move}, ${Math.round(t * 100)}% of the way`, 12, view.height - 12);
+      },
+      says: (state) => `The ${state.move}, ${Math.round(state.t * 100)} percent of the way.`,
+    },
+  },
+  { title: 'Where a matrix sends the plane', steps: 30, rate: 8 },
+);
+```
+
 > **Try it.** Write `apply(m, v)`, then change `TURN` so that it turns everything a quarter turn to the left.
 
 ```python start matvec.py
@@ -169,6 +244,14 @@ The number in row `i`, column `j` of `A × B` is the dot product of row `i` of `
 
 A camera in a 3D scene is a product of matrices: where a thing stands, where the camera is, how the picture is cut. Each layer of a neural network is a matrix too.
 
+```diagram
+across
+title: A × B on a vector: B acts first and A after it, which is the one matrix A × B
+v[v]:::0 -- B first --> bv[B · v]:::1
+bv -- then A --> abv(A · B · v):::3
+v -- A × B, in one move --> abv
+```
+
 > **Try it.** Write `matmul(a, b)`, for any sizes that fit.
 
 ```python start matmul.py
@@ -289,6 +372,14 @@ Two matrices of `n` rows and `n` columns. Their product has `n · n` numbers, an
 But look at the `n · n` numbers of the answer: none of them needs any other. All of them could be worked out at the same moment.
 
 That is why a graphics card is good at this. It has thousands of small cores, and each can work on its own numbers of the answer. Training a neural network is mostly this one job.
+
+| n | Multiplications | Numbers in the answer |
+|---:|---:|---:|
+| 2 | 8 | 4 |
+| 4 | 64 | 16 |
+| 8 | 512 | 64 |
+| 16 | 4096 | 256 |
+| 32 | 32768 | 1024 |
 
 > **Try it.** Put `steps[0] += 1` where a multiplication is done, and see how the count grows each time `n` doubles.
 

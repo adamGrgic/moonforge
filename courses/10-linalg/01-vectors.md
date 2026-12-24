@@ -12,6 +12,8 @@ Two things are done with vectors, and nearly all of linear algebra is built from
 
 A colour, a point of a picture and a word in a language model are all vectors. Only the length of the list changes.
 
+![Adding two arrows: b put on the end of a, and a + b from the start of a to the end of b](figures/add.svg)
+
 > **Try it.** Write `add(a, b)` and `scale(k, v)`, for lists of any length, and look at the arrows.
 
 ```python start vectors.py
@@ -108,6 +110,94 @@ That number says how much two arrows go the same way:
 - below 0: roughly opposite ways.
 
 A neuron in a neural network is little more than this: the dot product of what comes in with its weights. A large network does billions of them for each word it reads.
+
+```sim
+// Two arrows and their dot product. a stays put and b turns round it: watch the bar on the right, above 0 while the two
+// point roughly the same way, 0 when they stand at a right angle, and below 0 once b points away.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'length', kind: 'number', default: 1.5, range: [0.5, 2, 0.25], says: 'How long b is' },
+          { name: 'turn', kind: 'number', default: 10, range: [2, 30, 1], says: 'Degrees b turns each step' },
+        ],
+        measures: [{ name: 'dot' }, { name: 'angle' }],
+      },
+      init: (params) => ({ angle: 0, length: params.length, turn: params.turn }),
+      step: (state) => ({ ...state, angle: (state.angle + state.turn) % 360 }),
+      measures: (state) => ({ dot: 2 * state.length * Math.cos((state.angle * Math.PI) / 180), angle: state.angle }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const unit = Math.min(view.width, view.height) * 0.17;
+        const ox = view.width * 0.38;
+        const oy = view.height * 0.52;
+        const turn = (state.angle * Math.PI) / 180;
+        const bx = state.length * Math.cos(turn);
+        const by = state.length * Math.sin(turn);
+        const arrow = (x, y, colour, width) => {
+          const [ex, ey] = [ox + x * unit, oy - y * unit];
+          const back = Math.atan2(oy - ey, ox - ex);
+          c.strokeStyle = colour;
+          c.fillStyle = colour;
+          c.lineWidth = width;
+          c.beginPath();
+          c.moveTo(ox, oy);
+          c.lineTo(ex, ey);
+          c.stroke();
+          c.beginPath();
+          c.moveTo(ex, ey);
+          c.lineTo(ex + 10 * Math.cos(back - 0.4), ey + 10 * Math.sin(back - 0.4));
+          c.lineTo(ex + 10 * Math.cos(back + 0.4), ey + 10 * Math.sin(back + 0.4));
+          c.fill();
+        };
+        c.strokeStyle = view.look.faint;
+        c.lineWidth = 1;
+        c.beginPath();
+        c.moveTo(ox - 2.4 * unit, oy);
+        c.lineTo(ox + 2.4 * unit, oy);
+        c.stroke();
+        c.setLineDash([4, 4]);
+        c.strokeStyle = view.look.dim;
+        c.beginPath();
+        c.moveTo(ox + bx * unit, oy - by * unit);
+        c.lineTo(ox + bx * unit, oy);
+        c.stroke();
+        c.setLineDash([]);
+        c.strokeStyle = view.look.accent;
+        c.lineWidth = 5;
+        c.beginPath();
+        c.moveTo(ox, oy + 8);
+        c.lineTo(ox + bx * unit, oy + 8);
+        c.stroke();
+        arrow(2, 0, view.look.inks[0], 3);
+        arrow(bx, by, view.look.inks[1], 3);
+        const dot = 2 * bx;
+        const barX = view.width - 70;
+        const tall = (dot / 4) * (view.height * 0.35);
+        c.fillStyle = dot >= 0 ? view.look.tints.green : view.look.tints.red;
+        c.fillRect(barX, oy - Math.max(tall, 0), 28, Math.abs(tall));
+        c.strokeStyle = view.look.dim;
+        c.lineWidth = 1;
+        c.beginPath();
+        c.moveTo(barX - 8, oy);
+        c.lineTo(barX + 36, oy);
+        c.stroke();
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        c.fillText('a', ox + 2 * unit + 8, oy - 6);
+        c.fillText('b', ox + bx * unit + 8, oy - by * unit - 6);
+        c.fillText(`angle ${Math.round(state.angle)}°   a · b = ${dot.toFixed(2)}`, 12, view.height - 12);
+        c.fillText('a · b', barX - 2, 18);
+      },
+      says: (state) => `b at ${Math.round(state.angle)} degrees from a: the dot product is ${(2 * state.length * Math.cos((state.angle * Math.PI) / 180)).toFixed(2)}.`,
+    },
+  },
+  { title: 'The dot product as b turns', steps: 72, rate: 6, charts: ['dot'] },
+);
+```
 
 > **Try it.** Write `dot(a, b)`. Then read the three lines it prints: which is which?
 
@@ -249,6 +339,8 @@ The dot product also knows the angle between two arrows:
 `dot(a, b) = length(a) · length(b) · cos(angle)`
 
 So the angle is `acos(dot(a, b) / (length(a) · length(b)))`. The fraction alone is called **cosine similarity**. Search engines and language models use it to say how alike two meanings are: 1 is the same, 0 is unrelated.
+
+![The dot product as a shadow: how far b reaches along a, times the length of a](figures/shadow.svg)
 
 > **Try it.** Write `length(v)` and `angle(a, b)`, the angle in degrees.
 

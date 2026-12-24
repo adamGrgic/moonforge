@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 300" width="320" height="300" font-family="sans-serif" font-size="13" fill="none" stroke="currentColor">
+<title>The arrow v = [3, 1] measured with the rulers b1 = [1, 1] and b2 = [1, -1]: 2 of b1 and 1 of b2</title>
+<defs><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor" stroke="none"/></marker></defs>
+<clipPath id="room"><rect x="0" y="36" width="320" height="264"/></clipPath>
+<g stroke-opacity="0.15" clip-path="url(#room)"><path d="M-26 220 L164 30 M-26 220 L126 372 M12 258 L202 68 M12 182 L164 334 M50 296 L240 106 M50 144 L202 296 M88 334 L278 144 M88 106 L240 258 M126 372 L316 182 M126 68 L278 220"/></g>
+<path d="M50 220 L88 182" stroke-width="2.5" marker-end="url(#head)"/>
+<path d="M50 220 L88 258" stroke-width="2.5" marker-end="url(#head)"/>
+<path d="M50 220 L126 144 L164 182" stroke-dasharray="6 3" stroke-width="2"/>
+<path d="M50 220 L164 182" stroke-width="3.5" stroke-opacity="0.75" marker-end="url(#head)"/>
+<g fill="currentColor" stroke="none">
+<text x="54" y="178">b1</text>
+<text x="94" y="272">b2</text>
+<text x="68" y="138">2 of b1</text>
+<text x="142" y="154">then 1 of b2</text>
+<text x="124" y="210">v = [3, 1]</text>
+<text x="20" y="24">In these rulers, v is [2, 1]</text>
+</g>
+</svg>

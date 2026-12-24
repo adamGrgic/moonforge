@@ -11,6 +11,8 @@ Six points lie nearly on a line, but not quite. Each row of `A` is `[x, 1]`, and
 
 `Aᵀ` is the **transpose** of `A`: its rows made into columns. `Aᵀ · A` is only two by two, however many points there are.
 
+![Least squares: each miss is the side of a square, and the line is the one whose squares add up to the least](figures/squares.svg)
+
 > **Try it.** Write `transpose(m)`: what is at row `i`, column `j` goes to row `j`, column `i`.
 
 ```python start fit.py
@@ -230,6 +232,18 @@ A layer of a neural network is a matrix times a vector, and then a bend: every n
 
 So running and training a network is mostly matrix multiply, which is why it is done on graphics cards. The weights here are chosen by hand to say whether one of two inputs is 1, but not both.
 
+```diagram
+across
+title: The layer of this lesson: two inputs and a 1, two neurons that bend, one output
+x1[First input]:::0 --> h1(h1 bends at 0):::2
+x2[Second input]:::0 --> h1
+x1 --> h2(h2 bends at 0):::2
+x2 --> h2
+one[A 1]:::7 -- weight minus 1 --> h2
+h1 -- weight 1 --> out[Out]:::3
+h2 -- weight minus 2 --> out
+```
+
 > **Try it.** Make `layer(w, x)` make every number below 0 into 0.
 
 ```python start layer.py
@@ -338,6 +352,16 @@ So cut the matrices into **tiles** of `t` by `t`. A group of threads loads one t
 - Tiles of 16 fetch 16 times less.
 
 The chart shows the fetches for each size of tile. The answer must stay the same.
+
+![A tile of C is made of a row of tiles of A times a column of tiles of B, each pair loaded once into fast memory](figures/tiles.svg)
+
+| Tile size | Fetched, in tiles | Fetched, the plain way |
+|---:|---:|---:|
+| 1 | 8192 | 8192 |
+| 2 | 4096 | 8192 |
+| 4 | 2048 | 8192 |
+| 8 | 1024 | 8192 |
+| 16 | 512 | 8192 |
 
 > **Try it.** Write the three loops that multiply the two tiles in fast memory, adding into `c[i0 + i][j0 + j]`.
 

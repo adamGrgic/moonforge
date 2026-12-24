@@ -12,6 +12,8 @@ Any two arrows that do not lie on one line will do as well. Every vector of the 
 
 Many hard problems are easy in the right basis. Picture formats keep a picture as amounts of waves instead of dots, and most of the amounts are near 0.
 
+![The arrow v measured with the rulers b1 and b2 of this lesson: 2 of b1 and 1 of b2](figures/rulers.svg)
+
 > **Try it.** Write `coords(b1, b2, v)`: how many of `b1` and of `b2` make `v`.
 
 ```python start basis.py
@@ -118,6 +120,74 @@ For two by two, the eigenvalues are the two roots of
 `λ² - (a + d) · λ + (a·d - b·c) = 0`
 
 `a + d` is called the **trace**, and the last part is the determinant again.
+
+```sim
+// An arrow v goes round the circle, and A · v is drawn from the same point. Watch the gap between their ways: for most v
+// it is wide, and at the eigenvectors it closes to 0. A turn keeps no arrow's way, and its gap never closes.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'matrix', kind: 'choice', default: 'even', options: ['even', 'lopsided', 'turn'], says: 'even is [[2, 1], [1, 2]], lopsided [[4, 1], [2, 3]], turn [[0, -1], [1, 0]]' },
+          { name: 'turn', kind: 'number', default: 5, range: [1, 20, 1], says: 'Degrees v goes round each step' },
+        ],
+        measures: [{ name: 'gap' }],
+      },
+      init: (params) => ({ angle: 0, matrix: params.matrix, turn: params.turn }),
+      step: (state) => ({ ...state, angle: (state.angle + state.turn) % 360 }),
+      measures(state) {
+        const m = { even: [[2, 1], [1, 2]], lopsided: [[4, 1], [2, 3]], turn: [[0, -1], [1, 0]] }[state.matrix];
+        const a = (state.angle * Math.PI) / 180;
+        const [x, y] = [Math.cos(a), Math.sin(a)];
+        const [u, w] = [m[0][0] * x + m[0][1] * y, m[1][0] * x + m[1][1] * y];
+        const cos = (x * u + y * w) / Math.hypot(u, w);
+        const gap = (Math.acos(Math.max(-1, Math.min(1, cos))) * 180) / Math.PI;
+        return { gap: Math.min(gap, 180 - gap) };
+      },
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const m = { even: [[2, 1], [1, 2]], lopsided: [[4, 1], [2, 3]], turn: [[0, -1], [1, 0]] }[state.matrix];
+        const a = (state.angle * Math.PI) / 180;
+        const [x, y] = [Math.cos(a), Math.sin(a)];
+        const [u, w] = [m[0][0] * x + m[0][1] * y, m[1][0] * x + m[1][1] * y];
+        const unit = Math.min(view.width, view.height) * 0.07;
+        const ox = view.width / 2;
+        const oy = view.height / 2;
+        const cos = (x * u + y * w) / Math.hypot(u, w);
+        const gap = (Math.acos(Math.max(-1, Math.min(1, cos))) * 180) / Math.PI;
+        const lined = Math.min(gap, 180 - gap) < 3;
+        c.strokeStyle = view.look.faint;
+        c.lineWidth = 1;
+        c.beginPath();
+        c.arc(ox, oy, unit * 1.5, 0, Math.PI * 2);
+        c.stroke();
+        const line = (dx, dy, colour, width) => {
+          c.strokeStyle = colour;
+          c.lineWidth = width;
+          c.beginPath();
+          c.moveTo(ox, oy);
+          c.lineTo(ox + dx * unit, oy - dy * unit);
+          c.stroke();
+        };
+        line(u, w, lined ? view.look.tints.green : view.look.inks[1], lined ? 5 : 3);
+        line(x * 1.5, y * 1.5, view.look.inks[0], 3);
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        c.fillText(`v at ${Math.round(state.angle)}°: the gap between v and A · v is ${Math.round(Math.min(gap, 180 - gap))}°`, 12, view.height - 12);
+        c.fillStyle = view.look.inks[0];
+        c.fillText('v', 12, 20);
+        c.fillStyle = view.look.inks[1];
+        c.fillText('A · v', 32, 20);
+      },
+      says: (state) => `v at ${Math.round(state.angle)} degrees.`,
+    },
+  },
+  { title: 'Looking for the arrows that only stretch', steps: 72, rate: 6, charts: ['gap'] },
+);
+```
 
 > **Try it.** Write `eigenvalues(m)`, the larger first.
 
@@ -271,6 +341,76 @@ A large matrix has no rule for its eigenvalues. But multiply almost any vector b
 This is **power iteration**. One early way of ranking pages on the web by the links between them was exactly this, on a matrix with a row for every page.
 
 Look at the chart: each number of `v` settles on its place.
+
+```sim
+// Power iteration: v is multiplied by A and made length 1 again, step by step. A stretches by 1 along the dashed line and
+// by `share` across it. Watch v swing onto the dashed line: the nearer the share is to 1, the slower it settles.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'share', kind: 'number', default: 0.7, range: [0, 0.95, 0.05], says: 'The second eigenvalue over the largest' },
+          { name: 'start', kind: 'number', default: 120, range: [0, 180, 5], says: 'The way v points at first, in degrees' },
+        ],
+        measures: [{ name: 'off' }],
+      },
+      init: (params) => ({ angle: params.start, share: params.share, trail: [params.start] }),
+      step(state) {
+        const a = ((state.angle - 30) * Math.PI) / 180;
+        const [along, across] = [Math.cos(a), Math.sin(a) * state.share];
+        const angle = 30 + (Math.atan2(across, along) * 180) / Math.PI;
+        return { ...state, angle, trail: [...state.trail, angle].slice(-40) };
+      },
+      measures(state) {
+        const off = Math.abs(((state.angle - 30 + 540) % 360) - 180);
+        return { off: Math.min(off, 180 - off) };
+      },
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const r = Math.min(view.width, view.height) * 0.36;
+        const ox = view.width / 2;
+        const oy = view.height / 2;
+        const to = (deg, len) => [ox + Math.cos((deg * Math.PI) / 180) * len, oy - Math.sin((deg * Math.PI) / 180) * len];
+        c.strokeStyle = view.look.faint;
+        c.lineWidth = 1;
+        c.beginPath();
+        c.arc(ox, oy, r, 0, Math.PI * 2);
+        c.stroke();
+        c.setLineDash([6, 5]);
+        c.strokeStyle = view.look.dim;
+        c.beginPath();
+        c.moveTo(...to(210, r * 1.15));
+        c.lineTo(...to(30, r * 1.15));
+        c.stroke();
+        c.setLineDash([]);
+        state.trail.forEach((deg, at) => {
+          c.fillStyle = view.look.inks[1];
+          c.globalAlpha = 0.25 + (0.75 * at) / state.trail.length;
+          c.beginPath();
+          c.arc(...to(deg, r), 4, 0, Math.PI * 2);
+          c.fill();
+        });
+        c.globalAlpha = 1;
+        c.strokeStyle = view.look.inks[0];
+        c.lineWidth = 3;
+        c.beginPath();
+        c.moveTo(ox, oy);
+        c.lineTo(...to(state.angle, r));
+        c.stroke();
+        const off = Math.abs(((state.angle - 30 + 540) % 360) - 180);
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        c.fillText(`v is ${Math.min(off, 180 - off).toFixed(1)}° off the eigenvector`, 12, view.height - 12);
+      },
+      says: (state) => `v points at ${state.angle.toFixed(1)} degrees.`,
+    },
+  },
+  { title: 'v settling on the largest eigenvector', steps: 40, rate: 3, charts: ['off'] },
+);
+```
 
 > **Try it.** Write the two lines in the loop: `v` becomes `m` times `v`, then is made length 1.
 
