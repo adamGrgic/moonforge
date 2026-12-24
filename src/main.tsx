@@ -11,12 +11,15 @@
 //   projects.tsx that tree, drawn
 //   engine/    rocketfactory's engine: its recipes, the worker it runs in, and what is seen of it
 //   panels.tsx what each panel draws             shader.ts  the live shader       skies.ts  what is behind it all
+//   tabbed.ts  the page's tabs as plain values   pagetabs.tsx  those tabs put to work, each with a lesson of its own
+//   pageindex.ts the index beside the page      placecommands.ts  workspaces, projects, parts and what is in them, by command
+//   opening.ts how a panel opens on the page, and Ask's slide   pagechrome.ts  the band, the index's fold, the window's drag
 // This file puts them together: the panels, every command with its key, the menus, and the look.
 
 import { type ComponentChildren, type ComponentType, render } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { mountBackdrop } from '../../moonglass/src/backdrop/index.ts';
-import { activate, dock, fold as foldGroup, group, groupOf, groups, move, open as openIn, views as shownIn, withStrip } from '../../moonglass/src/core/dock.ts';
+import { activate, dock, group, groupOf, groups, move, views as shownIn } from '../../moonglass/src/core/dock.ts';
 import { firstShownStop, focusLater } from '../../moonglass/src/core/keyboard.ts';
 import { isDesktop } from '../../moonglass/src/core/desktop.ts';
 import { keptStore } from '../../moonglass/src/core/kept.ts';
@@ -25,8 +28,7 @@ import { transportCommands } from '../../moonglass/src/core/transport.ts';
 import type { Template } from '../../moonglass/src/templates/kit.tsx';
 import { mountTemplate } from '../../moonglass/src/templates/kit.tsx';
 import { ViewBody } from '../../moonglass/src/preact/viewbody.tsx';
-import { askSure, askWords, focusOutlineSearch, Glyph, motionNow, tooltip, useHeard, WorkspaceSwitcher } from '../../moonglass/src/preact/index.ts';
-import { durationsOf } from '../../moonglass/src/core/presence.ts';
+import { askSure, Glyph, tooltip, useHeard, WorkspaceSwitcher } from '../../moonglass/src/preact/index.ts';
 import { GRAPHIC, openApart, seeing } from './apart.ts';
 import { Chat, Sees } from './ask/chat.tsx';
 import { disconnect, DISCONNECT_KEYS, switchAgent, SWITCH_KEYS } from './ask/agentline.tsx';
@@ -42,28 +44,28 @@ import { contracted, isContract } from './contract.ts';
 import { EnginePicture, RecipeCode, Steps, ThisStep } from './engine/panels.tsx';
 import { putIn } from './engine/recipe.ts';
 import { Played, PLAYED_ITEMS, PLAYED_KEYS, playedCommands, playingNow } from './played.tsx';
-import { homed } from './homes.ts';
-import { classic, info, places as homes } from './info.ts';
-import { besideFor, blanksIn, closable, heldIn, holderOf, isBlank, isPage, isPageTab, LEVEL, levelOf, nextBlank, openOnPage, PAGE, PAGE_PANELS, pageDock, pagesOf, readingAt, sectionsOf } from './page.ts';
-import type { Held } from './page.ts';
-import { DONE, doneIn, markDone } from './progress.ts';
+import { classic, info } from './info.ts';
+import { isBlank, isPage, LEVEL, PAGE, PAGE_PANELS, pageDock, pagesOf } from './page.ts';
+import { pageTabs, type PageTabs } from './pagetabs.tsx';
+import { keptTabs } from './tabbed.ts';
+import { placeCommands } from './placecommands.ts';
+import { pageIndex } from './pageindex.ts';
+import { pageChrome } from './pagechrome.ts';
+import { pageOpening } from './opening.ts';
 import { Context, PageFocus } from './pageview.tsx';
-import { piecesOf } from './notebook.ts';
 import { HOW, lessonOf } from './lessons.ts';
 import { Notebook } from './notebookview.tsx';
 import { AssemblyCode, Lesson, OverTime, Registers, ShaderCode } from './panels.tsx';
 import type { Part } from './places.ts';
 import { FIRST, keptIn, Places, shipped, treeIn } from './places.ts';
 import { makesOn, placeOf, projectsSaid } from './making.ts';
-import { ASKS_FIRST, changesFreely, changesOn, moveIn } from './changing.ts';
+import { ASKS_FIRST, changesFreely, changesOn } from './changing.ts';
 import { drivesOn, simulationSaid } from './driving.ts';
 import { askChange } from './offerview.tsx';
-import { applyTidy, lessonNamed, offerOnce, tidyNames } from './tidy.ts';
-import { askTidy } from './tidyview.tsx';
+import { lessonNamed } from './tidy.ts';
 import type { Code, Component, Kind } from './tree.ts';
 import { CODES, isCode, isOwn, teach } from './tree.ts';
-import { LABEL as PROJECTS, lineOf, ofLine, projectLine, projectOf, Projects } from './projects.tsx';
-import { addProject } from './projectlines.ts';
+import { Projects } from './projects.tsx';
 import { REGISTERS } from './riscv.ts';
 import { card } from './card.ts';
 import { compute } from './compute.ts';
@@ -218,8 +220,8 @@ function Drawn({ app, view }: { app: MoonGlass; view: Parameters<typeof ViewBody
 
 // What the page holds beside the panels: its tree, and the blank tabs kept. A layout kept is held to the panels the app has, so these are
 // among them before it is read.
-const BLANKS = 'moonforge.blanks';
-const pagePanels = [...PAGE_PANELS.map((one) => ({ ...one, kind: 'text' as const })), ...blanksIn(kept.read(BLANKS)).map((id) => ({ id, title: 'New tab', kind: 'text' as const, home: 'code' }))];
+const tabsAtStart = keptTabs(kept);
+const pagePanels = [...PAGE_PANELS.map((one) => ({ ...one, kind: 'text' as const })), ...tabsAtStart.blanks.map((id) => ({ id, title: 'New tab', kind: 'text' as const, home: 'code' }))];
 const app: Template = {
   ...info,
   panels: [...info.panels, ...pagePanels] as Template['panels'],
@@ -251,22 +253,15 @@ const app: Template = {
     const titled = (id: string, title = home(id).title) => {
       if (app.views.get(id)?.title !== title) app.views.add({ id, title, home: home(id).home, body: { kind: 'custom', component: drawn.get(id) } });
     };
-    // Each tab of the page holds a lesson of its own (page.ts, `Held`), kept by the tab's id: the bench has one lesson open, the one of
-    // the tab in front, and going to another tab opens that one's lesson as it was left. A tab with no entry is blank.
-    const TABS = 'moonforge.tabs';
-    let held: Record<string, Held> = heldIn(kept.read(TABS));
-    const tabsHeard = new Set<() => void>();
-    const keepHeld = () => (kept.write(TABS, JSON.stringify(held)), tabsHeard.forEach((one) => one()));
-    /** The tab of the page in front, where one is: none beside the panels, or with a widget in front among the page's tabs. */
-    const frontTab = (): string | null => {
-      const pages = paged() ? pagesOf(app.dock) : null;
-      return pages?.active && isPageTab(pages.active) ? pages.active : null;
-    };
+    // Each tab of the page holds a lesson of its own (pagetabs.tsx, made below once what it draws is): the bench has the lesson of the
+    // tab in front open, and going to another tab opens that one's lesson as it was left.
+    let tabbing!: PageTabs;
+    const frontTab = (): string | null => tabbing.front();
     /** On the page every tab has the tree at its left, with the workspace over it: what is drawn of a panel among the page's tabs is
      *  put beside it. The tree is drawn in the tab in front alone, so that there is one of it. */
     function Paged({ id, draw: Draw }: { id: string; draw: ComponentType }) {
       useHeard((heard) => app.listen(heard));
-      useHeard((heard) => (tabsHeard.add(heard), () => void tabsHeard.delete(heard)));
+      useHeard((heard) => tabbing.listen(heard));
       const pages = paged() ? pagesOf(app.dock) : null;
       if (!pages || !pages.tabs.includes(id)) return <Draw />;
       return (
@@ -311,7 +306,9 @@ const app: Template = {
               if (page && !page.contains(event.target as Node)) page.scrollBy({ top: event.deltaY, left: 0 });
             }}
           >
-            <Notebook app={app} bench={bench} light={light} lightHeard={heardTime} onOpen={(id) => reveal(id, true)} focus={focus} onward={onward} packs={toolPacks} failed={(error) => app.toasts.add(error.message, { kind: 'error' })} show={showPage} />
+            <tabbing.Placed>
+              <Notebook app={app} bench={bench} light={light} lightHeard={heardTime} onOpen={(id) => reveal(id, true)} focus={focus} onward={onward} packs={toolPacks} failed={(error) => app.toasts.add(error.message, { kind: 'error' })} show={showPage} />
+            </tabbing.Placed>
           </div>
           <aside class="pg-side" aria-label="Beside the lesson">
             {(() => {
@@ -341,104 +338,7 @@ const app: Template = {
       const part = parts[parts.findIndex((one) => one.id === places.part.id) + 1];
       return part ? { label: 'Next part', go: () => app.run('lab.next') } : null;
     };
-    // The page's tree: the projects, with the open lesson's sections under its line, as a wiki's side tree runs into a page's headings.
-    const sectionsNow = () => {
-      const { folder, lesson: open, files } = bench.folder;
-      if (!open) return { lesson: null, under: [], all: [] };
-      const all = sectionsOf(piecesOf(bench.codeOf(open.id), files.map(({ id, kind, name }) => ({ id, kind: kind as Code, name, text: bench.codeOf(id) }))), bench.tree.isExample);
-      const here = places.part.id;
-      // Every folder round it is open, however deep it lies: a course joined as one part holds its own parts as folders of lessons.
-      const round: string[] = [];
-      for (let at = folder ?? null; at; at = bench.tree.get(at.in) ?? null) round.push(lineOf(here, at.id));
-      return { lesson: lineOf(here, open.id), under: [lineOf(here, open.id), lineOf(here), projectLine(places.project.id), ...round], all };
-    };
-    /** Where a section begins on the page that is drawn: its cell. */
-    const anchorOf = (section: ReturnType<typeof sectionsNow>['all'][number]): HTMLElement | null => (pageNow()?.querySelectorAll<HTMLElement>('.nb-piece') ?? [])[section.piece] ?? null;
-    // The index of one big page: the level the tree is at, and the section being read, which it marks as the page is scrolled.
-    const told = new Set<() => void>();
-    const tellIndex = () => told.forEach((one) => one());
-    let reading: number | null = null;
-    const read = (at: number | null) => {
-      if (at === reading) return;
-      reading = at;
-      tellIndex();
-    };
-    const readNow = () => {
-      const page = pageNow()?.querySelector<HTMLElement>('.pg-main > .nb');
-      if (!page || !page.checkVisibility()) return read(null);
-      const line = page.getBoundingClientRect().top + 72;
-      // At the foot of the page the last section is the one being read, however short it is.
-      const { all } = sectionsNow();
-      if (page.scrollHeight > page.clientHeight + 2 && page.scrollTop + page.clientHeight >= page.scrollHeight - 2) return read(all.length ? all.length - 1 : null);
-      read(readingAt(all.map((one) => anchorOf(one)?.getBoundingClientRect().top ?? null), line));
-    };
-    // Read once a frame at most, however many scrolls and changes of the bench come in it.
-    let scrolled = 0;
-    const readSoon = () => (cancelAnimationFrame(scrolled), (scrolled = requestAnimationFrame(readNow)));
-    document.addEventListener('scroll', (event) => (event.target as Element).matches?.('.pg-main > .nb') && readSoon(), true);
-    bench.listen(readSoon);
-    /** The keyboard, where it was in the tree, is given to a line of the level gone to, once it is drawn. */
-    const keepKeys = (line: () => string | null) => {
-      if (!document.activeElement?.closest('.mf-projects')) return;
-      requestAnimationFrame(() => {
-        const at = line();
-        (document.querySelector<HTMLElement>(at ? `.mf-projects [data-line="${CSS.escape(at)}"]` : '.mf-projects [data-line]') ?? document.querySelector<HTMLElement>('.mf-projects [data-line]'))?.focus();
-      });
-    };
-    const index = {
-      level: () => levelOf(kept.read(LEVEL)),
-      up: () => {
-        keepKeys(() => projectLine(places.project.id));
-        kept.write(LEVEL, 'all');
-        tellIndex();
-      },
-      down: (project: string) => {
-        keepKeys(() => null);
-        if (project && project !== places.project.id) staying(() => places.go(project));
-        kept.write(LEVEL, 'project');
-        tellIndex();
-      },
-      reading: () => reading,
-      progress: () => ({ done: doneIn(kept.read(DONE)), now: sectionsNow().lesson, reading, held: new Set(Object.values(held).map((one) => lineOf(one.part, one.lesson))) }),
-      listen: (heard: () => void) => (told.add(heard), () => void told.delete(heard)),
-    };
-    // A lesson open in another tab is marked in the index as well, as tabs come to hold lessons and let them go.
-    tabsHeard.add(tellIndex);
-    // A lesson is done once its answer is right, and stays so: its line in the index is marked with it.
-    bench.listen(() => {
-      // A lesson of several steps is done once each of them is right.
-      const lesson = bench.answer?.right && bench.lessonRight ? sectionsNow().lesson : null;
-      if (!lesson || doneIn(kept.read(DONE)).has(lesson)) return;
-      markDone(kept, lesson);
-      tellIndex();
-    });
-    const toSection = (at: number) => {
-      const section = sectionsNow().all[at];
-      if (!section) return;
-      if (paged() ? !frontTab() : groupOf(app.dock.root, 'notebook')?.active !== 'notebook') app.openView('notebook');
-      requestAnimationFrame(() => {
-        const anchor = anchorOf(section);
-        if (!anchor) return;
-        const calm = document.documentElement.dataset.motion === 'calm' || matchMedia('(prefers-reduced-motion: reduce)').matches;
-        // A section the page cannot bring to its top is given the room it needs under the page's end, only then and only as much as
-        // that: a lesson that fits the window has no scroll bar until a section is gone to.
-        const page = anchor.closest<HTMLElement>('.nb');
-        const sheet = page?.querySelector<HTMLElement>(':scope > .nb-page');
-        if (page && sheet) {
-          const from = anchor.getBoundingClientRect().top - page.getBoundingClientRect().top + page.scrollTop - 16;
-          const short = from - (page.scrollHeight - page.clientHeight - (parseFloat(sheet.style.paddingBottom) || 0));
-          sheet.style.paddingBottom = short > 0 ? `${Math.ceil(short)}px` : '';
-          page.scrollTo({ top: Math.max(0, from), behavior: calm ? 'auto' : 'smooth' });
-        } else anchor.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
-        // Where it went is lit for a moment, so a press that moves nothing far is still seen to land.
-        anchor.classList.remove('mf-landed');
-        void anchor.offsetWidth;
-        anchor.classList.add('mf-landed');
-        read(at);
-        const piece = (pageNow()?.querySelectorAll<HTMLElement>('.nb-piece') ?? [])[section.piece];
-        if (piece?.dataset.mfLang) focus.choose(section.piece);
-      });
-    };
+    const { sectionsNow, index, tellIndex, toSection } = pageIndex({ app, bench, places, kept, focus, paged, frontTab, pageNow, staying: (go) => staying(go), held: () => tabbing.held() });
     for (const id of ['contents', 'context'] as const) {
       drawn.set(id, id === 'contents' ? () => tree({ of: sectionsNow, onSection: toSection, ...index }) : () => (
         <Context
@@ -454,134 +354,11 @@ const app: Template = {
       ));
     }
     for (const { id, title, home: at } of PAGE_PANELS) app.views.add({ id, title, home: at, body: { kind: 'custom', component: drawn.get(id) } });
-    // The page's blank tabs, each kept by its id until it is closed or filled: an empty page on the same ground.
-    const blankPage = () => (
-      <div class="pg-blank">
-        <p>Open a lesson from the tree, and it opens in this tab.</p>
-      </div>
-    );
-    // Each tab's drawing is made once and kept by its id: a new one each time would have Preact draw the whole notebook again, and the
-    // caret, what is being typed, its undo and the steppers would go with it. A new title is given to the same drawing.
-    const tabsDrawn = new Map<string, ComponentType>();
-    const tabDrawing = (id: string): ComponentType => {
-      let one = tabsDrawn.get(id);
-      if (!one) {
-        const draw = () => (held[id] ? (frontTab() === id ? lessonPage() : null) : blankPage());
-        one = () => <Paged id={id} draw={draw} />;
-        tabsDrawn.set(id, one);
-      }
-      return one;
-    };
-    const addBlank = (id: string, title = held[id]?.name || 'New tab') => app.views.add({ id, title, home: 'code', body: { kind: 'custom', component: tabDrawing(id) } });
-    const keepBlanks = (all: readonly string[]) => kept.write(BLANKS, JSON.stringify(all));
-    for (const id of blanksIn(kept.read(BLANKS))) addBlank(id);
-    const newBlank = () => {
-      const all = blanksIn(kept.read(BLANKS));
-      const id = nextBlank([...all, ...shownIn(app.dock.root)]);
-      addBlank(id);
-      keepBlanks([...all, id]);
-      app.setDock((was) => openIn(was, id, pagesOf(was)?.id));
-    };
-    app.commands.add({ id: 'layout.tab', name: 'New tab', run: newBlank });
+    tabbing = pageTabs({ app, bench, places, focus, kept, tabs: tabsAtStart, paged, reveal: (id) => reveal(id), level: index.level, toLevel: (level) => (kept.write(LEVEL, level), tellIndex()), titled, Paged, lessonPage });
+    // A lesson open in another tab is marked in the index as well, as tabs come to hold lessons and let them go.
+    tabbing.listen(tellIndex);
+    app.commands.add({ id: 'layout.tab', name: 'New tab', run: tabbing.add });
     bind({ 'alt+l': 'layout.tab', 'alt+shift+q': 'layout.page' });
-    /** The lesson the bench has open, by its part and its id: a lesson, or a folder seen as a notebook. */
-    const lessonNow = (): { part: string; lesson: string } | null => {
-      const { folder, lesson } = bench.folder;
-      const id = lesson?.id ?? folder?.id ?? null;
-      return id ? { part: places.part.id, lesson: id } : null;
-    };
-    const lessonName = () => {
-      const { folder, lesson, files } = bench.folder;
-      return folder?.name ?? (lesson ? bench.tree.titleOf(lesson) : null) ?? files[0]?.name ?? 'Lesson';
-    };
-    const holds = (tab: string, now = lessonNow()) => !!now && held[tab]?.part === now.part && held[tab]?.lesson === now.lesson;
-    const scrollerOf = (tab: string) => document.getElementById(`view-${tab}`)?.querySelector<HTMLElement>('.pg-main > .nb') ?? null;
-    /** Each tab's title is its lesson's name; a blank tab's says so. */
-    const retitle = (tab: string) => {
-      const name = held[tab]?.name || (tab === 'notebook' ? lessonName() : 'New tab');
-      if (tab === 'notebook') titled('notebook', name);
-      else if (app.views.get(tab)?.title !== name) addBlank(tab, name);
-    };
-    /** Where the tab in front was left: how far its page is scrolled and the cell in focus, while it still shows its own lesson. */
-    const leave = (tab: string) => {
-      const one = held[tab];
-      if (!one || !holds(tab)) return;
-      held = { ...held, [tab]: { ...one, scroll: scrollerOf(tab)?.scrollTop ?? one.scroll, cell: focus.chosen } };
-      keepHeld();
-    };
-    // Until the tab in front has been shown as it starts, a lesson the bench opens of itself is not one chosen in a tab.
-    let switching = !SEE;
-    let front = frontTab();
-    /** A tab come to the front shows its lesson as it was left; a blank one the index at its top level. */
-    const arrive = (tab: string) => {
-      const one = held[tab];
-      if (!one) {
-        if (index.level() !== 'all') (kept.write(LEVEL, 'all'), tellIndex());
-        return retitle(tab);
-      }
-      if (!holds(tab)) {
-        switching = true;
-        if (places.part.id !== one.part) places.goTo(one.part);
-        reveal(one.lesson);
-        requestAnimationFrame(() => (switching = false));
-      }
-      if (index.level() !== 'project') (kept.write(LEVEL, 'project'), tellIndex());
-      // After the page has been drawn, and after a lesson opened has gone to its top, it is put back where it was.
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
-          if (frontTab() !== tab) return;
-          scrollerOf(tab)?.scrollTo({ top: one.scroll });
-          if (one.cell !== null) focus.choose(one.cell);
-        }),
-      );
-    };
-    app.listen(() => {
-      const tab = frontTab();
-      if (tab === front) return;
-      if (front) leave(front);
-      front = tab;
-      if (tab) arrive(tab);
-    });
-    // A lesson opened in the tab in front is that tab's, unless another tab holds it already: then that tab is gone to, and this one
-    // keeps its own. Going to another tab's lesson as it comes to the front is not opening one.
-    bench.listen(() => {
-      const tab = frontTab();
-      const now = lessonNow();
-      if (!tab || !now || switching) return;
-      if (holds(tab, now)) {
-        if (held[tab]!.name !== lessonName()) ((held = { ...held, [tab]: { ...held[tab]!, name: lessonName() } }), keepHeld(), retitle(tab));
-        return;
-      }
-      const other = holderOf(held, now.part, now.lesson, tab);
-      if (other && groupOf(app.dock.root, other)) return void requestAnimationFrame(() => app.setDock((was) => activate(was, other)));
-      held = { ...held, [tab]: { ...now, name: lessonName(), scroll: 0, cell: null } };
-      keepHeld();
-      retitle(tab);
-    });
-    // Where the tab in front is scrolled to is kept as it is scrolled, so that a reload finds it there too.
-    let keeping: ReturnType<typeof setTimeout> | undefined;
-    document.addEventListener('scroll', (event) => {
-      const tab = frontTab();
-      if (!tab || !(event.target as Element).matches?.('.pg-main > .nb')) return;
-      clearTimeout(keeping);
-      keeping = setTimeout(() => leave(tab), 250);
-    }, true);
-    focus.listen(() => front && held[front] && holds(front) && held[front]!.cell !== focus.chosen && leave(front));
-    // As it starts, the tab in front shows its own lesson; the first tab holds the lesson open where it holds none yet.
-    if (!SEE)
-      requestAnimationFrame(() => {
-        if (!paged()) return void (switching = false);
-        // The tabs are kept with the layout, in this browser; what another browser's tabs held is let go.
-        const tabs = pagesOf(app.dock)?.tabs ?? [];
-        const gone = Object.keys(held).filter((tab) => !tabs.includes(tab));
-        if (gone.length) ((held = Object.fromEntries(Object.entries(held).filter(([tab]) => tabs.includes(tab)))), keepHeld());
-        const now = lessonNow();
-        if (!held.notebook && now && tabs.includes('notebook')) ((held = { ...held, notebook: { ...now, name: lessonName(), scroll: 0, cell: null } }), keepHeld());
-        for (const tab of tabs) if (isPageTab(tab)) retitle(tab);
-        front = frontTab();
-        if (front) arrive(front);
-        requestAnimationFrame(() => (switching = false));
-      });
     panel('time', () => <OverTime bench={bench} />);
     const tier = () => (document.documentElement.dataset.tier as 'full' | 'reduced' | 'flat') ?? 'full';
     const noPicture = (why: string | null) => void (why && app.toasts.add(`The picture cannot be drawn here. ${why}`, { kind: 'error' }));
@@ -726,277 +503,7 @@ const app: Template = {
     document.addEventListener('visibilitychange', looked);
     const called = document.title;
     helper.listen(() => (document.title = helper.unread ? `(${helper.unread}) ${document.title.replace(/^\(\d+\) /, '')}` : document.title.replace(/^\(\d+\) /, '') || called));
-    const named = async (title: string, does: string, value: string, among: readonly { id: string; name: string }[], but: string, then: (name: string) => void) => {
-      const name = await askWords({ title, label: 'Name', value, does, refuse: (one) => places.refuses(one, among, but) });
-      if (name) then(name);
-    };
-    /** Somewhere else, gone to from Projects: that is still what is looked at. */
-    const staying = (go: () => void) => {
-      const there = document.getElementById('view-projects')?.checkVisibility();
-      go();
-      if (there) app.openView('projects');
-    };
-    const undone = (name: string, back: (() => void) | string) => {
-      if (typeof back === 'string') app.toasts.add(back, { kind: 'error' });
-      else app.toasts.add(`${name} was deleted`, { action: { label: 'Undo', run: () => staying(back) } });
-    };
-    const gone = (count: number, what: string) => `${count === 1 ? `Its ${what} goes` : `Its ${count} ${what}s go`} with it. You can undo it right after.`;
-    const sure = (name: string, says: string) => askSure({ title: `Delete ${name}?`, says, does: 'Delete', cancel: 'Keep it', danger: true });
-    const doing = (go: () => (() => void) | string): (() => void) | string => {
-      let back: (() => void) | string = '';
-      staying(() => (back = go()));
-      return back;
-    };
-    const partOf = (id: string) => places.ownerOf(id).parts.find((one) => one.id === id) ?? places.part;
-    const renamePart = (id = places.part.id) => void named(`Rename ${partOf(id).name}`, 'Rename', partOf(id).name, places.ownerOf(id).parts, id, (name) => places.renamePart(name, id));
-    const removePart = (id = places.part.id) => {
-      const { name } = partOf(id);
-      undone(name, doing(() => places.removePart(id)));
-    };
-    // The renames that would put the person's names into the convention, each chosen or left: nothing else renames what they typed.
-    /** How many were renamed, or null where none was. */
-    const tidyNow = async (only?: readonly string[]): Promise<number | null> => {
-      const renames = tidyNames(places, treeOf).filter((one) => !only || only.includes(one.key));
-      if (!renames.length) return (say('Every name here is written as Moonforge writes names'), null);
-      const chosen = await askTidy(renames);
-      if (!chosen) return null;
-      const back = applyTidy(places, treeOf, chosen);
-      bench.tell();
-      app.toasts.add(`${chosen.length === 1 ? 'One name was' : `${chosen.length} names were`} renamed`, { action: { label: 'Undo', run: () => (back(), bench.tell()) } });
-      return chosen.length;
-    };
-    app.commands.add({ id: 'names.tidy', name: 'Tidy names…', run: () => void tidyNow() });
-    // Offered once, where there is something to offer.
-    if (!SEE) {
-      const renames = tidyNames(places, treeOf);
-      if (offerOnce(kept, renames)) app.toasts.add(`${renames.length === 1 ? 'A name here is' : `${renames.length} names here are`} written another way than Moonforge writes names now`, { ms: 0, action: { label: 'Tidy names…', run: () => void tidyNow() } });
-    }
-    app.commands.add({ id: 'part.new', name: 'New part…', run: () => void named(`A new part of ${places.project.name}`, 'Create', '', places.project.parts, '', (name) => staying(() => places.addPart(name))) });
-    app.commands.add({ id: 'part.rename', name: 'Rename this part…', paletteOnly: true, run: () => renamePart() });
-    app.commands.add({ id: 'part.remove', name: 'Delete this part', paletteOnly: true, run: () => removePart() });
-    const renameProject = ({ id, name: was } = places.project) => void named(`Rename ${was}`, 'Rename', was, places.projects, id, (name) => places.renameProject(name, id));
-    /** With all its parts, so it is asked of first. It can be put back for as long as that is offered. */
-    const removeProject = async ({ id, name, parts } = places.project) => {
-      if (places.projects.length > 1 && !(await sure(name, gone(parts.length, 'part')))) return;
-      undone(name, doing(() => places.removeProject(id)));
-    };
-    // Made by the agent's own act at the end of the tree, where the person sees it, and named at once: what they type is kept as typed.
-    const lineOfProject = (id: string) => document.querySelector<HTMLElement>(`.mf-projects [data-line="${CSS.escape(projectLine(id))}"]`);
-    const newProject = async () => {
-      app.openView('projects');
-      const made = await addProject({
-        places,
-        acts: helper.app.acts,
-        here: { project: places.part.id, open: true },
-        // Once its line is drawn, it is brought into sight under the question.
-        name: async (one) => {
-          await new Promise((drawn) => requestAnimationFrame(drawn));
-          lineOfProject(one.id)?.scrollIntoView({ block: 'nearest' });
-          return askWords({ title: `A new project in ${places.workspace.name}`, label: 'Name', value: one.name, does: 'Name it', refuse: (said) => places.refuses(said, places.projects, one.id) });
-        },
-      });
-      if (typeof made === 'string') return void app.toasts.add(made, { kind: 'error' });
-      lineOfProject(made.id)?.focus();
-      const back = () => {
-        const why = doing(() => places.removeProject(made.id));
-        if (typeof why === 'string') app.toasts.add(why, { kind: 'error' });
-      };
-      app.toasts.add(`${made.name} was added`, { action: { label: 'Undo', run: back } });
-    };
-    app.commands.add({ id: 'project.new', name: 'New project…', run: () => void newProject() });
-    app.commands.add({ id: 'projects.search', name: 'Search projects', run: () => void (app.openView('projects'), requestAnimationFrame(() => focusOutlineSearch(PROJECTS))) });
-    app.commands.add({ id: 'project.rename', name: 'Rename this project…', run: () => renameProject() });
-    app.commands.add({ id: 'project.remove', name: 'Delete this project…', run: () => void removeProject() });
-    /** With all its parts, to the end of another workspace, by its name: there is Undo after. */
-    const moveProject = (of = places.project, to?: string) => {
-      const others = places.workspaces.filter((one) => !one.projects.some((each) => each.id === of.id));
-      if (!others.length) return say('There is no other workspace to move it to. Make one first.');
-      const go = (id: string) => {
-        const back = doing(() => places.moveProject(of.id, id));
-        if (typeof back === 'string') app.toasts.add(back, { kind: 'error' });
-        else app.toasts.add(`${of.name} was moved to ${places.workspaces.find((one) => one.id === id)!.name}`, { action: { label: 'Undo', run: () => staying(back) } });
-      };
-      if (to) return go(to);
-      const named = (name: string) => others.find((one) => one.name.toLowerCase() === name.trim().toLowerCase());
-      void askWords({ title: `Move ${of.name} to another workspace`, label: 'Workspace', value: others[0]!.name, does: 'Move', says: `One of ${others.map((one) => one.name).join(', ')}.`, refuse: (name) => (named(name) ? null : `There is no other workspace called ${name.trim()}.`) }).then((name) => name && go(named(name)!.id));
-    };
-    app.commands.add({ id: 'project.move', name: 'Move this project to another workspace…', paletteOnly: true, run: () => moveProject() });
-    app.commands.add({ id: 'workspace.new', name: 'New workspace…', run: () => void named('A new workspace', 'Create', '', places.workspaces, '', (name) => staying(() => places.addWorkspace(name))) });
-    const renameWorkspace = ({ id, name: was } = places.workspace) => void named(`Rename ${was}`, 'Rename', was, places.workspaces, id, (name) => places.renameWorkspace(name, id));
-    const removeWorkspace = async ({ id, name, projects } = places.workspace) => {
-      if (places.workspaces.length > 1 && !(await sure(name, gone(projects.length, 'project')))) return;
-      undone(name, doing(() => places.removeWorkspace(id)));
-    };
-    app.commands.add({ id: 'workspace.remove', name: 'Delete this workspace…', paletteOnly: true, run: () => void removeWorkspace() });
-    app.commands.add({ id: 'workspace.rename', name: 'Rename this workspace…', run: () => renameWorkspace() });
-    app.commands.add({ id: 'places.open', name: 'Workspaces', run: () => document.querySelector<HTMLElement>('.mf-places button')?.click() });
-    bind({ 'alt+w': 'places.open', 'alt+shift+k': 'projects.search', 'alt+shift+n': 'project.new', 'alt+shift+m': 'project.rename', 'alt+shift+delete': 'project.remove', 'alt+shift+t': 'part.new', 'alt+shift+s': 'workspace.new', 'alt+shift+e': 'workspace.rename' });
-    /** Where both the person and a newer version renamed a project or a part that ships: which of the two names it keeps. */
-    const nameUpdate = (kind: 'part' | 'project', id: string) => {
-      const now = places.renamed(kind, id);
-      return now === null ? [] : [{ id: 'take-name', label: `Take theirs: ${now}`, run: () => places.settleName(kind, id, true) }, { id: 'keep-name', label: 'Keep my name', run: () => places.settleName(kind, id, false) }, { kind: 'separator' as const }];
-    };
-    // The projects of the one that is open are in the tree, and here are the workspaces alone.
-    app.menus.add({
-      id: 'places',
-      title: 'Workspaces',
-      items: () => [
-        ...places.workspaces.map(({ id, name }) => ({ id: `w-${id}`, label: name, checked: id === places.workspace.id, run: () => staying(() => places.goWorkspace(id)) })),
-        { kind: 'separator' },
-        { id: 'new-workspace', command: 'workspace.new' },
-        { id: 'rename-workspace', command: 'workspace.rename' },
-        ...(places.workspaces.length > 1 ? [{ id: 'remove-workspace', label: 'Delete this workspace…', danger: true, run: () => void removeWorkspace() }] : []),
-      ],
-    });
-    app.menus.add({
-      id: 'project',
-      title: 'A project',
-      items: (line) => {
-        const of = places.projects.find(({ id }) => id === projectOf(line)) ?? places.project;
-        return [
-          ...nameUpdate('project', of.id),
-          { id: 'rename', label: 'Rename…', run: () => renameProject(of) },
-          { id: 'add', label: 'Add', items: [adding(() => staying(() => places.go(of.id)), 'part.new', 'Part…'), { kind: 'separator' }, ...addIn(() => staying(() => places.go(of.id))), { kind: 'separator' }, adding(() => {}, 'project.new', 'Project…')] },
-          ...(places.workspaces.length > 1 ? [{ id: 'move', label: 'Move to', items: places.workspaces.filter((one) => one.id !== places.workspace.id).map(({ id, name }) => ({ id: `to-${id}`, label: name, run: () => moveProject(of, id) })) }] : []),
-          { kind: 'separator' },
-          { id: 'remove', label: 'Delete…', danger: true, run: () => void removeProject(of) },
-        ];
-      },
-    });
-    // Something new of the project: it is named, put beside what is open or in the folder asked for, and opened.
-    const WHAT: Partial<Record<Kind, [string, string]>> = { folder: ['A new folder', 'Folder'], assembly: ['A new assembly file', 'program.s'], shader: ['A new shader', 'picture.glsl'], recipe: ['A new recipe', 'recipe.rf'], program: ['A new program', 'program.py'] };
-    const create = async (kind: Kind, into = bench.tree.get(bench.chosen)?.in ?? null) => {
-      const [title, value] = WHAT[kind]!;
-      const name = await askWords({ title, label: 'Name', value, does: 'Create', refuse: (one) => bench.tree.refuses(one, into) });
-      if (!name) return;
-      const made = bench.tree.add(kind, name, into);
-      if (kind !== 'folder') reveal(made.id);
-    };
-    const lesson = async () => {
-      const title = await askWords({ title: 'A new lesson', label: 'What is it about?', value: '', does: 'Create', refuse: (one) => bench.tree.refuses(one, null) });
-      if (!title) return;
-      const made = bench.tree.addLesson({ title, text: '', files: [{ kind: bench.code && isCode(bench.code) ? bench.code.kind : 'assembly', text: '' }] });
-      reveal(made.id);
-      app.openView('lesson');
-    };
-    const rename = async (one: Component | null) => {
-      if (!one) return say('Choose something under Projects first.');
-      const name = await askWords({ title: `Rename ${one.name}`, label: 'Name', value: one.name, does: 'Rename', refuse: (said) => bench.tree.refuses(said, one.in, one.id) });
-      if (name) bench.tree.rename(one.id, name);
-    };
-    const copy = (one: Component | null) => {
-      const made = one && bench.tree.copy(one.id);
-      if (made) reveal(made.id);
-      else say('Only code is copied.');
-    };
-    const remove = (one: Component | null) => {
-      if (!one) return say('Choose something under Projects first.');
-      const { tree } = bench;
-      const taken = tree.remove(one.id);
-      if (typeof taken === 'string') app.toasts.add(taken, { kind: 'error' });
-      else app.toasts.add(`${one.name} was deleted`, { action: { label: 'Undo', run: () => tree.putBack(taken) } });
-    };
-    /** Where things of the open part may go: the top of it, a folder of it that is in none of them, and another part of its project,
-     *  each with its name. */
-    const placesFor = (ones: readonly Component[]) => {
-      const inside = new Set(ones.flatMap((one) => [one.id, ...bench.tree.listed(one.id).map((each) => each.id)]));
-      const folders = bench.tree.listed().filter((each) => each.kind === 'folder' && !inside.has(each.id) && !ones.every((one) => one.in === each.id));
-      return [
-        ...(ones.every((one) => one.in === null) ? [] : [{ id: 'top', name: `The top of ${places.part.name}`, part: places.part, into: null }]),
-        ...folders.map((each) => ({ id: each.id, name: each.name, part: places.part, into: each.id })),
-        ...places.project.parts.filter((each) => each.id !== places.part.id).map((each) => ({ id: `part-${each.id}`, name: each.name, part: each, into: null })),
-      ];
-    };
-    /** Several are moved together in the order they are drawn, as one change that one Undo puts back. */
-    const moveTo = (ones: readonly Component[], to: { name: string; part: Part; into: string | null }) => {
-      const back = moveIn(treeOf, places.part, ones.map((one) => one.id), to.part, to.into);
-      if (typeof back === 'string') return app.toasts.add(back, { kind: 'error' });
-      bench.tell();
-      app.toasts.add(`${ones.length === 1 ? ones[0]!.name : `${ones.length} things`} ${ones.length === 1 ? 'was' : 'were'} moved to ${to.name}`, { action: { label: 'Undo', run: () => (back(), bench.tell()) } });
-    };
-    /** What is moved: the things of the open part chosen together where `one` is among them, or `one` alone. */
-    const movedWith = (one: Component): Component[] => {
-      const all = chosenLines.map(ofLine).filter((each) => each.part === places.part.id && each.component && !each.output).map((each) => bench.tree.get(each.component)!).filter(Boolean);
-      return all.length > 1 && all.some((each) => each.id === one.id) ? all : [one];
-    };
-    const moveThing = async (one: Component | null) => {
-      if (!one) return say('Choose something under Projects first.');
-      const ones = movedWith(one);
-      const all = placesFor(ones);
-      if (!all.length) return say('There is nowhere else in this project to move it to.');
-      const named = (name: string) => all.find((each) => each.name.toLowerCase() === name.trim().toLowerCase());
-      const name = await askWords({ title: `Move ${ones.length === 1 ? one.name : `${ones.length} things`}`, label: 'To', value: all[0]!.name, does: 'Move', says: `A folder, the top of the part or another part: ${all.map((each) => each.name).join(', ')}.`, refuse: (said) => (named(said) ? null : `There is nowhere called ${said.trim()} to move it to.`) });
-      if (name) moveTo(ones, named(name)!);
-    };
-    const chosenNow = () => bench.tree.get(bench.chosen);
-    app.commands.add({ id: 'new.assembly', name: 'New assembly file…', run: () => void create('assembly') });
-    app.commands.add({ id: 'new.shader', name: 'New shader…', run: () => void create('shader') });
-    app.commands.add({ id: 'new.recipe', name: 'New recipe…', run: () => void create('recipe') });
-    app.commands.add({ id: 'new.program', name: 'New program…', run: () => void create('program') });
-    app.commands.add({ id: 'new.lesson', name: 'New lesson…', run: () => void lesson() });
-    app.commands.add({ id: 'new.notebook', name: 'New notebook…', run: () => void (async () => {
-      const title = await askWords({ title: 'A new notebook', label: 'What is it about?', value: '', does: 'Create', refuse: (one) => bench.tree.refuses(one, null) });
-      if (!title) return;
-      const made = bench.tree.add('lesson', title, null, { text: '', book: true });
-      bench.open(made.id);
-      app.openView('notebook');
-    })() });
-    app.commands.add({ id: 'notebook.open', name: 'See this as a notebook', run: () => app.openView('notebook') });
-    app.commands.add({ id: 'new.folder', name: 'New folder…', run: () => void create('folder') });
-    app.commands.add({ id: 'component.rename', name: 'Rename what is open…', run: () => void rename(chosenNow()) });
-    app.commands.add({ id: 'component.copy', name: 'Copy what is open', run: () => copy(chosenNow()) });
-    app.commands.add({ id: 'component.remove', name: 'Delete what is open', run: () => remove(chosenNow()) });
-    app.commands.add({ id: 'component.move', name: 'Move what is open…', paletteOnly: true, run: () => void moveThing(chosenNow()) });
-    bind({ 'alt+shift+1': 'new.assembly', 'alt+shift+2': 'new.shader', 'alt+shift+3': 'new.folder', 'alt+shift+4': 'new.recipe', 'alt+shift+x': 'new.program', 'alt+shift+9': 'new.lesson', 'alt+shift+0': 'new.notebook', 'alt+m': 'notebook.open', 'alt+shift+h': 'panel.notebook', 'alt+shift+i': 'panel.artifacts', 'alt+shift+d': 'component.copy' });
-    bind({ f2: 'component.rename', delete: 'component.remove' }, 'not-typing');
-    const NEW = { assembly: 'Assembly file…', shader: 'Shader…', recipe: 'Recipe…', program: 'Program…', folder: 'Folder…' } as const;
-    const KINDS = ['assembly', 'shader', 'recipe', 'program', 'folder'] as const;
-    const newIn = (into?: string | null) => KINDS.map((kind) => ({ id: `new-${kind}`, label: NEW[kind], run: () => void create(kind, into) }));
-    /** A line that adds something, where `first` has gone to: a project, or a part of one. */
-    const adding = (first: () => void, command: string, label: string) => ({ id: command.replace('.', '-'), label, run: () => (first(), app.commands.get(command)!.run()) });
-    const addIn = (first: () => void) => [adding(first, 'new.lesson', 'Lesson…'), adding(first, 'new.notebook', 'Notebook…'), ...KINDS.map((kind) => ({ id: `new-${kind}`, label: NEW[kind], run: () => (first(), void create(kind, null)) }))];
-    // A line of another part is of that one: it is gone to first.
-    const lineMenu = (line: string | null) => {
-      const { part, component } = ofLine(line ?? '');
-      return { component, there: (work: (one: Component | null) => void) => () => (places.goTo(part), work(bench.tree.get(component))) };
-    };
-    app.menus.add({
-      id: 'component',
-      title: 'A component',
-      items: (line) => {
-        const { component, there } = lineMenu(line);
-        const one = ofLine(line ?? '').part === places.part.id ? bench.tree.get(component) : null;
-        const folder = one?.kind === 'folder';
-        return [
-          ...(one && (folder || isCode(one) || one.kind === 'lesson') ? [{ id: 'notebook', label: 'See as a notebook', run: there((each) => {
-            const first = each?.kind === 'folder' ? bench.tree.children(each.id).find((inside) => inside.kind === 'lesson' || isCode(inside)) : each;
-            if (!first) return say('There is nothing in this folder yet.');
-            bench.open(first.id);
-            app.openView('notebook');
-          }) }] : []),
-          ...(folder ? [{ id: 'add', label: 'Add', items: newIn(component) }] : [{ id: 'open', label: 'Open', run: there((each) => each && reveal(each.id)) }]),
-          { kind: 'separator' },
-          { id: 'rename', label: 'Rename…', run: there((each) => void rename(each)) },
-          ...(isCode(one) ? [{ id: 'copy', label: 'Copy', run: there(copy) }] : []),
-          ...(one && placesFor(movedWith(one)).length ? [{ id: 'move', label: movedWith(one).length > 1 ? `Move ${movedWith(one).length} to` : 'Move to', items: placesFor(movedWith(one)).map((to) => ({ id: `to-${to.id}`, label: to.name, run: () => moveTo(movedWith(one), to) })) }] : []),
-          ...(one?.kind === 'conversation' ? [] : [{ id: 'remove', label: 'Delete', danger: true, run: there(remove) }]),
-        ];
-      },
-    });
-    app.menus.add({
-      id: 'part',
-      title: 'A part',
-      items: (line) => {
-        const { there } = lineMenu(line);
-        return [
-          ...nameUpdate('part', ofLine(line ?? '').part),
-          { id: 'rename', label: 'Rename…', run: () => renamePart(ofLine(line ?? '').part) },
-          { id: 'add', label: 'Add', items: [...addIn(there(() => {})), { kind: 'separator' }, adding(there(() => {}), 'part.new', 'Part…')] },
-          { kind: 'separator' },
-          { id: 'remove', label: 'Delete', danger: true, run: () => removePart(ofLine(line ?? '').part) },
-        ];
-      },
-    });
+    const { staying, tidyNow } = placeCommands({ app, bench, places, kept, say, bind, acts: () => helper.app.acts, offerTidy: !SEE, treeOf, reveal, chosenLines: () => chosenLines });
     // Code from an answer goes into the file of its kind that is open, or into a new one where there is none.
     const put = (kind: Code, ending?: string) => (code: string) => {
       const open = bench.shown[kind];
@@ -1024,7 +531,7 @@ const app: Template = {
         starters={() => {
           // What fits what is open: a blank tab in front, else the piece in focus and its line, else the lesson's words.
           const tab = frontTab();
-          if (tab && !held[tab]) return startersFor('blank', null);
+          if (tab && tabbing.blank(tab)) return startersFor('blank', null);
           const now = focus.now;
           const step = now?.ran ? standingAt(now.ran, now.step ?? 0)?.line ?? null : null;
           return startersFor(now?.kind ?? (bench.lesson ? 'words' : 'blank'), step);
@@ -1316,117 +823,9 @@ const app: Template = {
       });
     }
 
-    // Where each row's chosen tab is, for the band's cut (app.css): told while the gliding mark moves, and as rows change or scroll.
-    let gliding = 0;
-    const placeCuts = () => {
-      for (const row of document.querySelectorAll<HTMLElement>('.mg-workbench .mg-tabbar .mg-tabs')) {
-        const mark = row.querySelector<HTMLElement>(':scope > .mg-tab-mark');
-        const at = mark?.getBoundingClientRect();
-        const box = row.getBoundingClientRect();
-        if (!at || !at.width) continue;
-        row.style.setProperty('--mf-mark-x', `${at.left - box.left}px`);
-        row.style.setProperty('--mf-mark-y', `${at.top - box.top}px`);
-        row.style.setProperty('--mf-mark-w', `${at.width}px`);
-        row.style.setProperty('--mf-mark-h', `${at.height}px`);
-      }
-    };
-    const followCuts = () => {
-      const until = performance.now() + 400;
-      cancelAnimationFrame(gliding);
-      const frame = () => (placeCuts(), performance.now() < until && (gliding = requestAnimationFrame(frame)));
-      gliding = requestAnimationFrame(frame);
-    };
-    app.listen(followCuts);
-    addEventListener('resize', followCuts);
-    document.addEventListener('scroll', (event) => (event.target as Element).matches?.('.mg-tabs') && placeCuts(), true);
-    followCuts();
-    // On the page its tabs are the top of the window: the row's empty part moves the desktop window, as its bar did.
-    const dragged = () => {
-      const pages = paged() ? pagesOf(app.dock) : null;
-      document.querySelectorAll('.mg-tabbar[data-drag-region]').forEach((one) => one.removeAttribute('data-drag-region'));
-      if (pages) document.querySelector(`[data-group="${CSS.escape(pages.id)}"] > .mg-tabbar`)?.setAttribute('data-drag-region', '');
-    };
-    app.listen(() => requestAnimationFrame(dragged));
-    requestAnimationFrame(dragged);
-    // On the page Ctrl+\ folds the index away to the left and back, with a slide, and the page is never folded itself: the kit's own
-    // fold is kept for the panels as they were. Which way the index stands is kept.
-    const INDEX = 'moonforge.index';
-    const markIndex = () => (paged() && kept.read(INDEX) === 'folded' ? (document.documentElement.dataset.index = 'folded') : delete document.documentElement.dataset.index);
-    markIndex();
-    app.commands.add({ id: 'layout.index', name: 'Fold or unfold the index', run: () => {
-      if (!paged()) return app.run('panel.fold');
-      kept.write(INDEX, kept.read(INDEX) === 'folded' ? 'open' : 'folded');
-      markIndex();
-    } });
-    bind({ 'mod+\\': 'layout.index' });
-    const folds = app.commands.get('panel.fold');
-    if (folds) app.commands.add({ ...folds, run: () => (paged() ? app.run('layout.index') : folds.run()) });
-    // A page folded by the kit's own fold before it was the index's comes back as it starts.
-    if (!SEE)
-      requestAnimationFrame(() => {
-        if (!paged()) return;
-        for (const one of groups(app.dock.root)) if (one.folded) app.setDock((was) => foldGroup(was, one.id, false));
-      });
-    // A layout kept is read back without what says a group has no tab strip: the page's tree and Ask are given theirs again.
-    if (!SEE)
-      requestAnimationFrame(() => {
-        if (!paged()) return;
-        for (const id of ['ask']) {
-          const holder = groupOf(app.dock.root, id);
-          if (holder && holder.tabs.length === 1 && holder.strip !== false) app.setDock((was) => withStrip(was, holder.id, false));
-        }
-      });
+    pageChrome({ app, kept, bind, paged, see: !!SEE });
 
-    /** While Ask slides out, closing it again does nothing more; it goes at the end of its slide. Opening it again then (its button,
-     *  its keys) takes the slide back, and Ask stays. */
-    let askGoing = false;
-    let leaving: Animation | null = null;
-    // However a closed panel is opened again (its key, the Window menu, the palette, the +), it stands where it stood.
-    const opens = app.openView.bind(app);
-    app.openView = (id) => {
-      if (id === 'ask' && leaving) {
-        leaving.cancel();
-        leaving = null;
-        askGoing = false;
-        return;
-      }
-      if (paged()) {
-        // On the page the tree is the lesson's, and what a piece comes to is a tab of the column beside it.
-        const beside = besideFor(id);
-        if (beside) return void (focus.pick(beside), app.openView('notebook'));
-        // The tree is in every tab of the page.
-        if (id === 'lesson' || id === 'projects' || id === 'contents') return;
-        // The lesson is shown in the tab in front, which holds it; with a widget in front, in the tab last in front.
-        if (id === 'notebook') {
-          if (frontTab()) return;
-          const pages = pagesOf(app.dock);
-          const to = pages?.tabs.find((one) => one === front) ?? pages?.tabs.find(isPageTab);
-          if (to) return void app.setDock((was) => activate(was, to));
-        }
-      }
-      const place = [...info.panels, ...PAGE_PANELS].find((one) => one.id === id)?.home;
-      const back = paged() && id === 'ask' && !groupOf(app.dock.root, 'ask') ? keepPage() : null;
-      if (paged()) app.setDock((was) => openOnPage(was, id));
-      else if (place) app.setDock((was) => homed(was, id, place, homes(bench.code?.kind === 'recipe')));
-      opens(id);
-      back?.();
-    };
-    /** Ask coming or going puts the page in a split of the dock or takes it out of one, and the dock draws the page anew there: where
-     *  it was scrolled and the cell in focus are put back, and what of it began to fade in as it was drawn anew is ended at once,
-     *  before it is painted, so that only Ask moves. Called before the dock changes; what it gives back, after. */
-    function keepPage(): () => void {
-      const top = pageNow()?.querySelector<HTMLElement>('.pg-main > .nb')?.scrollTop ?? 0;
-      const cell = focus.chosen;
-      return () =>
-        requestAnimationFrame(() => {
-          for (const one of document.getAnimations()) {
-            const target = (one.effect as KeyframeEffect | null)?.target;
-            if (one instanceof CSSAnimation && one.animationName === 'mg-presence-fade-in' && target instanceof Element && target.closest('.mg-workbench') && !target.closest('[data-group="ask"]')) one.finish();
-          }
-          pageNow()?.querySelector<HTMLElement>('.pg-main > .nb')?.scrollTo({ top });
-          if (cell !== null) focus.choose(cell);
-        });
-    }
+    const { openAsk, closeAsk, askGoing } = pageOpening({ app, bench, focus, paged, see: !!SEE, say, frontTab, tabbing: () => tabbing, pageNow });
     app.commands.add({
       id: 'layout.page',
       name: 'Lesson as one page',
@@ -1442,20 +841,6 @@ const app: Template = {
         say(on ? 'The lesson is one page' : 'The panels are as they were');
       },
     });
-    if (SEE) app.openView = () => {};
-    const closes = app.closeTab.bind(app);
-    if (SEE) app.closeTab = () => false;
-    else
-      app.closeTab = (id) => {
-        // However Ask is closed on the page (its button, a key, the palette, the Widgets menu), it slides out first, and only then goes.
-        if (paged() && id === 'ask' && !askGoing && groupOf(app.dock.root, 'ask')) return (closeAsk(), true);
-        if (paged() && !closable(app.dock, id)) return (say('The last tab stays open'), false);
-        const done = closes(id);
-        if (done && isBlank(id)) keepBlanks(blanksIn(kept.read(BLANKS)).filter((one) => one !== id));
-        if (done && held[id]) ((held = Object.fromEntries(Object.entries(held).filter(([tab]) => tab !== id))), keepHeld());
-        return done;
-      };
-    app.toggleView = (id) => void (groupOf(app.dock.root, id) ? app.closeTab(id) : app.openView(id));
 
     // A + after the tabs of each group lists every panel there is: one that is closed opens here, one open elsewhere is shown.
     app.menus.add({
@@ -1477,7 +862,7 @@ const app: Template = {
       const plus = document.activeElement?.closest<HTMLElement>('.mg-tabs-new') ?? document.querySelector<HTMLElement>('.mg-tabs-new');
       if (!plus) return;
       const pages = groups(app.dock.root).find((one) => one.tabs.some((tab) => tab === 'notebook' || isBlank(tab)));
-      if (paged() && pages && plus.closest<HTMLElement>('[data-group]')?.dataset.group === pages.id) return newBlank();
+      if (paged() && pages && plus.closest<HTMLElement>('[data-group]')?.dataset.group === pages.id) return tabbing.add();
       const { left, bottom } = plus.getBoundingClientRect();
       app.menus.show('panels', { x: left, y: bottom + 2 }, plus.closest<HTMLElement>('[data-group]')?.dataset.group ?? null, plus.matches(':focus-visible'), { from: plus });
     } });
@@ -1501,54 +886,6 @@ const app: Template = {
     bind({ 'alt+shift+a': 'motion.turn' });
     app.dialogs.add({ id: 'settings', title: 'Settings', key: 'mod+,', width: 620 });
     app.dialogs.addSection('settings', { id: 'looks', title: 'Settings', body: () => <Settings app={app} bench={bench} sky={() => sky} onMotion={motion} onSky={choose} free={() => changesFreely(kept)} onFree={(on) => (kept.write(ASKS_FIRST, on ? '' : 'first'), bench.tell())} /> });
-    /** Ask on the page fades out where it stands before its column goes, for as long as the kit has a thing leave: at once with calm motion. */
-    // Ask slides in from the right as it opens, the page giving up its room with it, and out again as it closes (app.css), as long as
-    // the kit has a thing come and leave; the keyboard goes into it, and back where it was as it goes.
-    let askFrom: HTMLElement | null = null;
-    const openAsk = () => {
-      askFrom = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
-      app.run('ask.open');
-      requestAnimationFrame(() => document.querySelector<HTMLElement>('.pg-ask textarea')?.focus());
-    };
-    // Its column is closed by an animation of its own (the Web Animations API), not a class: what the dock draws again while it goes
-    // (as an agent's answer comes in, or a button is pressed) keeps an animation, where a class put on its group would be drawn away
-    // and Ask would vanish at once. The page beside it takes its room back on the same curve, and the group goes once it has.
-    function closeAsk(): void {
-      if (askGoing) return;
-      const part = document.querySelector<HTMLElement>('.mg-group[data-group="ask"]')?.parentElement ?? null;
-      const calm = motionNow().calm || motionNow().tier === 'flat';
-      const root = getComputedStyle(document.documentElement);
-      // Read as the kit reads its tokens: the browser may give `.18s` for 180 ms.
-      const leaves = calm || !part ? 0 : durationsOf(null, root.getPropertyValue('--mg-motion-leave')).leave;
-      const gone = () => {
-        askGoing = true;
-        const back = keepPage();
-        app.closeTab('ask');
-        back();
-        askGoing = false;
-        if (askFrom?.isConnected) askFrom.focus();
-        askFrom = null;
-      };
-      if (!leaves || !part) return gone();
-      askGoing = true;
-      const width = part.getBoundingClientRect().width;
-      const still = { flexGrow: 0, flexShrink: 0 };
-      const going = part.animate([{ ...still, flexBasis: `${width}px` }, { ...still, flexBasis: '0px' }], { duration: leaves, easing: root.getPropertyValue('--mg-motion-ease-leave').trim() || 'ease-in', fill: 'forwards' });
-      leaving = going;
-      // Gone at the end of its slide, unless it was opened again meanwhile (`openAsk`), which cancels the slide.
-      void going.finished.then(
-        () => ((leaving = null), (askGoing = false), gone()),
-        () => undefined,
-      );
-    }
-    // Esc in Ask closes it, as a drawer is closed, where nothing open inside it (a picker, a menu) takes the key first.
-    document.addEventListener('keydown', (event) => {
-      if (event.key !== 'Escape' || event.defaultPrevented || !paged()) return;
-      if (!(event.target as Element | null)?.closest?.('.mg-group[data-group="ask"]')) return;
-      if (document.querySelector('.mg-menu-layer, .mg-popup, .mg-dialog-head')) return;
-      event.preventDefault();
-      closeAsk();
-    });
     if (!kept.lasting) say('What you write here is gone when the page is closed.');
     /** The menus, in the bar beside the panels and under the gear on the page: each a submenu of it, with what the kit adds to them. */
     const gearOf = (menus: { name: string; items: string[] }[]) => {
@@ -1577,7 +914,7 @@ const app: Template = {
           <div class="mf-where-top">
             <Where places={places} />
           </div>
-          <AskButton helper={helper} onOpen={() => (paged() && groupOf(app.dock.root, 'ask') && !askGoing ? closeAsk() : openAsk())}>
+          <AskButton helper={helper} onOpen={() => (paged() && groupOf(app.dock.root, 'ask') && !askGoing() ? closeAsk() : openAsk())}>
             <Sign of="M2.5 3.5h11v7.5h-6l-3 2.5v-2.5h-2z" />
             Ask
           </AskButton>

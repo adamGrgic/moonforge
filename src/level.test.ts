@@ -18,7 +18,8 @@ import { keptIn, Places, treeIn } from './places.ts';
 import { actsOn } from './seen.ts';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
-const MAIN = read('./main.tsx');
+// The app's own commands, added in main.tsx and in the parts it puts together.
+const MAIN = ['./main.tsx', './placecommands.ts', './pagechrome.ts', './opening.ts', './pagetabs.tsx', './pageindex.ts'].map(read).join('\n');
 const PLAYED = read('./played.tsx');
 const KIT = ['../../moonglass/src/templates/kit.tsx', '../../moonglass/src/preact/palette.tsx', '../../moonglass/src/preact/shortcuts.tsx'].map(read).join('\n');
 

@@ -14,6 +14,27 @@ only in the part before them. `./moonforge do` does the same acts from the comma
 |---|---|---|---|
 | `layout.tab` | New tab | `alt+l` | none: How the panels lie is the person’s own; the agent opens what it shows (act=open). |
 | `code.says` | What is this word? | `alt+q` | `point` (line=N says="what it means") |
+| `lab.next` | Next lesson | `alt+n` | `go` (to=next) |
+| `lab.back` | Lesson before | `alt+b` | `go` (to=back) |
+| `lab.check` | Check my answer | `mod+shift+enter` | `check` |
+| `cell.run` | Run this cell | `mod+enter` | `run` |
+| `pack.install` | Install what this lesson runs on |  | none: Only the person’s own press downloads a pack, accepting its maker’s licence; and only theirs removes what they installed. |
+| `pack.remove` | Remove what this lesson runs on |  | none: Only the person’s own press downloads a pack, accepting its maker’s licence; and only theirs removes what they installed. |
+| `program.run` | Run the program | `alt+r` | `run` |
+| `lab.fresh` | Put this file back as it came | `alt+shift+r` | `fresh` |
+| `ask.open` | Ask an agent | `alt+a` | none: The agent is in that conversation already. |
+| `ask.shown` | What the agent is shown |  | none: It reads what it is shown already: this lays it out for the person. |
+| `ask.switch` | Switch agent… |  | none: Which agent answers is the person’s own choice; an agent does not hand itself over. |
+| `ask.disconnect` | Disconnect the agent |  | none: Which agent answers is the person’s own choice; an agent does not disconnect itself. |
+| `transport.start` | Back to the start | `alt+home` | `step` (to=0) |
+| `see.full` | Full screen | `alt+enter` | none: Only the person’s own press may put something on the whole screen or open a window of its own. |
+| `see.window` | Open the picture in its own window | `alt+o` | none: Only the person’s own press may put something on the whole screen or open a window of its own. |
+| `see.browser` | Open the picture in the browser | `alt+shift+o` | none: Only the person’s own press may put something on the whole screen or open a window of its own. |
+| `layout.page` | Lesson as one page | `alt+shift+q` | none: How the panels lie is the person’s own; the agent opens what it shows (act=open). |
+| `tabs.new` | Open a widget |  | `open` |
+| `sky.*` |  |  | none: How Moonforge looks is the person’s own choice. |
+| `sky.next` | Next background | `alt+k` | none: How Moonforge looks is the person’s own choice. |
+| `motion.turn` | Turn animations on or off | `alt+shift+a` | none: How Moonforge looks is the person’s own choice. |
 | `names.tidy` | Tidy names… |  | `tidy` |
 | `part.new` | New part… | `alt+shift+t` | `part` |
 | `part.rename` | Rename this part… |  | `rename` (part=ID) |
@@ -39,28 +60,7 @@ only in the part before them. `./moonforge do` does the same acts from the comma
 | `component.copy` | Copy what is open | `alt+shift+d` | `copy` |
 | `component.remove` | Delete what is open |  | `remove` (id=ID) |
 | `component.move` | Move what is open… |  | `move` (id=ID into=ID, into=top, to=ID, to=project) |
-| `lab.next` | Next lesson | `alt+n` | `go` (to=next) |
-| `lab.back` | Lesson before | `alt+b` | `go` (to=back) |
-| `lab.check` | Check my answer | `mod+shift+enter` | `check` |
-| `cell.run` | Run this cell | `mod+enter` | `run` |
-| `pack.install` | Install what this lesson runs on |  | none: Only the person’s own press downloads a pack, accepting its maker’s licence; and only theirs removes what they installed. |
-| `pack.remove` | Remove what this lesson runs on |  | none: Only the person’s own press downloads a pack, accepting its maker’s licence; and only theirs removes what they installed. |
-| `program.run` | Run the program | `alt+r` | `run` |
-| `lab.fresh` | Put this file back as it came | `alt+shift+r` | `fresh` |
-| `ask.open` | Ask an agent | `alt+a` | none: The agent is in that conversation already. |
-| `ask.shown` | What the agent is shown |  | none: It reads what it is shown already: this lays it out for the person. |
-| `ask.switch` | Switch agent… |  | none: Which agent answers is the person’s own choice; an agent does not hand itself over. |
-| `ask.disconnect` | Disconnect the agent |  | none: Which agent answers is the person’s own choice; an agent does not disconnect itself. |
-| `transport.start` | Back to the start | `alt+home` | `step` (to=0) |
-| `see.full` | Full screen | `alt+enter` | none: Only the person’s own press may put something on the whole screen or open a window of its own. |
-| `see.window` | Open the picture in its own window | `alt+o` | none: Only the person’s own press may put something on the whole screen or open a window of its own. |
-| `see.browser` | Open the picture in the browser | `alt+shift+o` | none: Only the person’s own press may put something on the whole screen or open a window of its own. |
 | `layout.index` | Fold or unfold the index | `mod+\\` | none: How the panels lie is the person’s own; the agent opens what it shows (act=open). |
-| `layout.page` | Lesson as one page | `alt+shift+q` | none: How the panels lie is the person’s own; the agent opens what it shows (act=open). |
-| `tabs.new` | Open a widget |  | `open` |
-| `sky.*` |  |  | none: How Moonforge looks is the person’s own choice. |
-| `sky.next` | Next background | `alt+k` | none: How Moonforge looks is the person’s own choice. |
-| `motion.turn` | Turn animations on or off | `alt+shift+a` | none: How Moonforge looks is the person’s own choice. |
 | `transport.play` | Play or pause | `alt+p` | `play` |
 | `transport.step` | Step forward | `alt+.` | `step` (to=N) |
 | `transport.back` | Step back | `alt+,` | `step` (to=N) |
