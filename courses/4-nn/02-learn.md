@@ -2,6 +2,7 @@ workspace: nn | Neural networks
 project: nn2 | 2 · How it learns
 
 # Gears
+## Slopes multiply along a chain
 Turn a gear, and it turns the next one twice as fast, which turns a third three times as fast. How fast does the third turn? 2 × 3 = 6 times. That is the **chain rule**, and all of learning rests on it.
 
 A network is such a chain: the weight changes the sum, the sum changes the output, the output changes the loss. How much does the loss change with the weight? **Multiply the slopes along the way.**
@@ -55,7 +56,114 @@ def slope(w, x=0.5, y=0.8):
     return 2 * (a - y) * (1 - a * a) * x
 ```
 
+## A longer chain, and a shared start
+Put a second neuron after the first: `h = tanh(w · x)`, then `a = tanh(v · h)`, then the loss. Now there are two weights, and a chain from each to the loss.
+
+The chain from `v` is short: loss, `a`, `v`. The one from `w` is longer: loss, `a`, `h`, `w`. But both **begin** with the same two gears, from the loss back to `a`. Work those out once, and use them for both.
+
+> **Then.** Write both slopes in `slopes(w, v)`, and hold them against the slopes that were felt.
+
+```python start chain.py
+import math
+
+
+def loss(w, v, x=0.5, y=0.8):
+    return (math.tanh(v * math.tanh(w * x)) - y) ** 2
+
+
+def slopes(w, v, x=0.5, y=0.8):
+    h = math.tanh(w * x)
+    a = math.tanh(v * h)
+    dl_dw = 0
+    dl_dv = 0
+    return dl_dw, dl_dv
+
+
+e = 1e-6
+for w, v in ((0.5, 1.0), (2.0, -1.0)):
+    felt = ((loss(w + e, v) - loss(w - e, v)) / 2 / e, (loss(w, v + e) - loss(w, v - e)) / 2 / e)
+    print(w, v, ' on paper', slopes(w, v), ' felt', felt)
+```
+```python tests
+e = 1e-6
+felt = lambda w, v: ((loss(w + e, v) - loss(w - e, v)) / 2 / e, (loss(w, v + e) - loss(w, v - e)) / 2 / e)
+near = lambda w, v: max(abs(a - c) for a, c in zip(slopes(w, v), felt(w, v))) < 1e-6
+check('at 0.5 and 1', lambda: near(0.5, 1.0))
+check('at 2 and -1', lambda: near(2.0, -1.0))
+check('at 0 and 3, where h is 0', lambda: near(0.0, 3.0))
+```
+```done
+The part they share is what a layer hands back to the layer before it. The way back works it out once, for every weight behind it.
+```
+```python answer
+import math
+
+
+def loss(w, v, x=0.5, y=0.8):
+    return (math.tanh(v * math.tanh(w * x)) - y) ** 2
+
+
+def slopes(w, v, x=0.5, y=0.8):
+    h = math.tanh(w * x)
+    a = math.tanh(v * h)
+    shared = 2 * (a - y) * (1 - a * a)
+    return shared * v * (1 - h * h) * x, shared * h
+```
+
+## Two roads to one weight
+Here `w` is used twice: `p = w · tanh(w · x)`. Turn `w`, and `p` changes by two roads at once. One goes straight, as `w` itself grows. The other goes through `tanh`.
+
+The chain rule does not choose between them. Each road is a chain of its own, multiplied along the way, and what the two give **is added**.
+
+> **Then.** Write `slope(w)` for this loss. Is one road enough? Try it, and look at what was felt.
+
+```python start roads.py
+import math
+
+
+def loss(w, x=0.5, y=0.8):
+    return (w * math.tanh(w * x) - y) ** 2
+
+
+def slope(w, x=0.5, y=0.8):
+    a = math.tanh(w * x)
+    p = w * a
+    return 0.0
+
+
+e = 1e-6
+for w in (0.5, 1.5, -2.0):
+    felt = (loss(w + e) - loss(w - e)) / 2 / e
+    print(w, ' on paper', round(slope(w), 6), ' felt', round(felt, 6))
+```
+```python tests
+e = 1e-6
+felt = lambda w: (loss(w + e) - loss(w - e)) / 2 / e
+check('at 0.5', lambda: abs(slope(0.5) - felt(0.5)) < 1e-6)
+check('at 1.5', lambda: abs(slope(1.5) - felt(1.5)) < 1e-6)
+check('at -2', lambda: abs(slope(-2.0) - felt(-2.0)) < 1e-6)
+```
+```done
+Each use of a number hands back its own share, and the shares add up. That is the `+=` you are about to meet.
+```
+```python answer
+import math
+
+
+def loss(w, x=0.5, y=0.8):
+    return (w * math.tanh(w * x) - y) ** 2
+
+
+def slope(w, x=0.5, y=0.8):
+    a = math.tanh(w * x)
+    p = w * a
+    straight = a
+    through = w * (1 - a * a) * x
+    return 2 * (p - y) * (straight + through)
+```
+
 # Numbers that remember
+## Numbers that hand back blame
 Doing this by hand for every network would be misery. So make numbers that **remember how they were made**. When all is worked out, go back along the way, and each hands the blame on to those it came from.
 
 - In `c = a + b`, both get the blame of c as it is.
@@ -147,7 +255,187 @@ class Value:
         return out
 ```
 
+## On paper, before it runs
+Here is a sum of four steps made of your values. The blame begins at `e` as 1, and is handed back one step at a time: from `e` to `d`, from `d` to `c` and `a`, from `c` to `a` and `b`.
+
+`a` is used twice, once in `c` and once in `d`. Mind where its blame comes from.
+
+> **Then.** Before you run it, work out on paper how much `e` changes with each of the four, and write them in `PAPER`. Then run it. Was it what you thought?
+
+```python start paper.py on
+a, b = Value(2.0), Value(-3.0)
+c = a * b
+d = c + a
+e = d * d
+
+PAPER = {'d': None, 'c': None, 'a': None, 'b': None}
+
+e.grad = 1.0
+for one in (e, d, c):
+    one.back()
+print('d', d.grad, '  c', c.grad, '  a', a.grad, '  b', b.grad)
+```
+```python tests
+check('worked out on paper', lambda: PAPER, {'d': -8, 'c': -8, 'a': 16, 'b': -16})
+check('and the values agree', lambda: (d.grad, c.grad, a.grad, b.grad), (-8.0, -8.0, 16.0, -16.0))
+```
+```done
+`a` got -3 times -8 through `c`, and -8 through `d`: 24 less 8 is 16. Had either been forgotten, it would have been wrong with nothing to show it.
+```
+```python answer
+class Value:
+    def __init__(self, data, made_of=(), back=lambda: None):
+        self.data, self.grad = data, 0.0
+        self.made_of, self.back = made_of, back
+
+    def __add__(self, other):
+        out = Value(self.data + other.data, (self, other))
+
+        def back():
+            self.grad += out.grad
+            other.grad += out.grad
+
+        out.back = back
+        return out
+
+    def __mul__(self, other):
+        out = Value(self.data * other.data, (self, other))
+
+        def back():
+            self.grad += out.grad * other.data
+            other.grad += out.grad * self.data
+
+        out.back = back
+        return out
+
+
+a, b = Value(2.0), Value(-3.0)
+c = a * b
+d = c + a
+e = d * d
+
+PAPER = {'d': -8, 'c': -8, 'a': 16, 'b': -16}
+
+e.grad = 1.0
+for one in (e, d, c):
+    one.back()
+```
+
+## A step that bends
+Adding and multiplying make only straight lines. A neuron needs a bend, such as `tanh`. A new kind of step needs only two things: its value, and its own slope to hand the blame back by.
+
+The slope of `tanh` you have met: `1 - t²`, where `t` is what it gave.
+
+> **Then.** Write the `back` of `tanh`, so that a whole neuron, `tanh(x · w + b)`, hands the right blame to each of its numbers.
+
+```python start bends.py on
+import math
+
+
+def tanh(self):
+    t = math.tanh(self.data)
+    out = Value(t, (self,))
+
+    def back():
+        pass
+
+    out.back = back
+    return out
+
+
+Value.tanh = tanh
+
+x, w, b = Value(0.5), Value(-1.5), Value(0.25)
+xw = x * w
+s = xw + b
+n = s.tanh()
+n.grad = 1.0
+for one in (n, s, xw):
+    one.back()
+print('w', w.grad, '  b', b.grad, '  x', x.grad)
+```
+```python tests
+t = math.tanh(-0.5)
+check('the blame of w', lambda: w.grad, (1 - t * t) * 0.5)
+check('of b', lambda: b.grad, 1 - t * t)
+check('of x', lambda: x.grad, (1 - t * t) * -1.5)
+def twice():
+    a = Value(0.3)
+    out = a.tanh() + a.tanh()
+    out.grad = 1.0
+    out.back()
+    out.made_of[0].back()
+    out.made_of[1].back()
+    return a.grad
+check('a number bent twice', twice, 2 * (1 - math.tanh(0.3) ** 2))
+```
+```done
+Any step can be added so: say what it gives, and its slope. Libraries hold hundreds of them, and none knows of the others.
+```
+```python answer
+class Value:
+    def __init__(self, data, made_of=(), back=lambda: None):
+        self.data, self.grad = data, 0.0
+        self.made_of, self.back = made_of, back
+
+    def __add__(self, other):
+        out = Value(self.data + other.data, (self, other))
+
+        def back():
+            self.grad += out.grad
+            other.grad += out.grad
+
+        out.back = back
+        return out
+
+    def __mul__(self, other):
+        out = Value(self.data * other.data, (self, other))
+
+        def back():
+            self.grad += out.grad * other.data
+            other.grad += out.grad * self.data
+
+        out.back = back
+        return out
+
+
+a, b = Value(2.0), Value(-3.0)
+c = a * b
+d = c + a
+e = d * d
+
+PAPER = {'d': -8, 'c': -8, 'a': 16, 'b': -16}
+
+e.grad = 1.0
+for one in (e, d, c):
+    one.back()
+import math
+
+
+def tanh(self):
+    t = math.tanh(self.data)
+    out = Value(t, (self,))
+
+    def back():
+        self.grad += out.grad * (1 - t * t)
+
+    out.back = back
+    return out
+
+
+Value.tanh = tanh
+
+x, w, b = Value(0.5), Value(-1.5), Value(0.25)
+xw = x * w
+s = xw + b
+n = s.tanh()
+n.grad = 1.0
+for one in (n, s, xw):
+    one.back()
+```
+
 # The way back
+## In which order?
 In which order should the blame be handed on? A number may hand it on only once it has got **all of its own**, from everyone who used it.
 
 So list the numbers such that each comes after those it was made of. Then go through that list **from the end**. If you did the algorithms course: it is a topological sort.
@@ -250,7 +538,187 @@ def backward(end):
         one.back()
 ```
 
+## Some blame comes twice
+This `backward` has lost a line. On a sum where every number is used once it is right, and so it passed a first look.
+
+Here `y` is used twice, in `y * y` and in `+ y`. Work out on paper what `w` should get: the loss is `y² + y`, so its slope for `y` is `2y + 1`. Then look at what is printed.
+
+> **Then.** Find what is missing, and mend it.
+
+```python start twice.py
+class Value:
+    def __init__(self, data, made_of=(), back=lambda: None):
+        self.data, self.grad, self.made_of, self.back = data, 0.0, made_of, back
+
+    def __add__(self, other):
+        out = Value(self.data + other.data, (self, other))
+        out.back = lambda: (self.take(out.grad), other.take(out.grad))
+        return out
+
+    def __mul__(self, other):
+        out = Value(self.data * other.data, (self, other))
+        out.back = lambda: (self.take(out.grad * other.data), other.take(out.grad * self.data))
+        return out
+
+    def take(self, blame):
+        self.grad += blame
+
+
+def backward(end):
+    order = []
+
+    def visit(one):
+        for each in one.made_of:
+            visit(each)
+        order.append(one)
+
+    visit(end)
+    end.grad = 1.0
+    for one in reversed(order):
+        one.back()
+
+
+x, w = Value(3.0), Value(2.0)
+y = x * w
+loss = y * y + y
+backward(loss)
+print('y:', y.grad, '  w:', w.grad, '  x:', x.grad)
+```
+```python tests
+def play():
+    x, w = Value(3.0), Value(2.0)
+    y = x * w
+    loss = y * y + y
+    backward(loss)
+    return y.grad, w.grad, x.grad
+check('y² + y', play, (13.0, 39.0, 26.0))
+def deep():
+    x = Value(1.0)
+    y = x
+    for _ in range(10):
+        y = y + y
+    backward(y)
+    return x.grad
+check('doubled ten times', deep, 1024.0)
+```
+```done
+Without `seen`, `y` was in the list three times and handed its blame back three times. Doubled ten times, the list held two thousand entries for eleven numbers.
+```
+```python answer
+class Value:
+    def __init__(self, data, made_of=(), back=lambda: None):
+        self.data, self.grad, self.made_of, self.back = data, 0.0, made_of, back
+
+    def __add__(self, other):
+        out = Value(self.data + other.data, (self, other))
+        out.back = lambda: (self.take(out.grad), other.take(out.grad))
+        return out
+
+    def __mul__(self, other):
+        out = Value(self.data * other.data, (self, other))
+        out.back = lambda: (self.take(out.grad * other.data), other.take(out.grad * self.data))
+        return out
+
+    def take(self, blame):
+        self.grad += blame
+
+
+def backward(end):
+    order, seen = [], set()
+
+    def visit(one):
+        if one in seen:
+            return
+        seen.add(one)
+        for each in one.made_of:
+            visit(each)
+        order.append(one)
+
+    visit(end)
+    end.grad = 1.0
+    for one in reversed(order):
+        one.back()
+```
+
+## Blame left over
+`take` adds blame with `+=`, so that a number used twice gets both shares. But nothing ever takes the blame away again.
+
+Here a weight learns, step after step, and the same `w` is used in each step's sum. Its floor is at 3. Run it and look at the line before you read the code: it swings round 3, and never settles.
+
+> **Then.** Find why, and mend `train`, so that each step goes by the blame of that step alone.
+
+```python start left.py on
+def train(steps, rate=0.05):
+    w = Value(0.0)
+    for _ in range(steps):
+        error = w * Value(2.0) + Value(-6.0)
+        loss = error * error            # (2w - 6)², its floor at w = 3
+        backward(loss)
+        w.data -= rate * w.grad
+    return w
+
+
+for n in range(31):
+    print('@line w', n, train(n).data)
+```
+```python tests
+check('the first step', lambda: round(train(1).data, 9), 1.2)
+check('the second goes by its own blame', lambda: round(train(2).data, 9), 1.92)
+check('it settles at the floor', lambda: abs(train(30).data - 3) < 0.001)
+check('and the grad it ends with is that of its last step alone', lambda: round(train(1).grad, 9), -24.0)
+```
+```done
+Each step added its blame to what was left from all the steps before, so `w` was pushed by its whole past. Libraries add blame the same way, on purpose, and so every training loop sets the grads to 0 before each way back.
+```
+```python answer
+class Value:
+    def __init__(self, data, made_of=(), back=lambda: None):
+        self.data, self.grad, self.made_of, self.back = data, 0.0, made_of, back
+
+    def __add__(self, other):
+        out = Value(self.data + other.data, (self, other))
+        out.back = lambda: (self.take(out.grad), other.take(out.grad))
+        return out
+
+    def __mul__(self, other):
+        out = Value(self.data * other.data, (self, other))
+        out.back = lambda: (self.take(out.grad * other.data), other.take(out.grad * self.data))
+        return out
+
+    def take(self, blame):
+        self.grad += blame
+
+
+def backward(end):
+    order, seen = [], set()
+
+    def visit(one):
+        if one in seen:
+            return
+        seen.add(one)
+        for each in one.made_of:
+            visit(each)
+        order.append(one)
+
+    visit(end)
+    end.grad = 1.0
+    for one in reversed(order):
+        one.back()
+
+
+def train(steps, rate=0.05):
+    w = Value(0.0)
+    for _ in range(steps):
+        error = w * Value(2.0) + Value(-6.0)
+        loss = error * error
+        w.grad = 0.0
+        backward(loss)
+        w.data -= rate * w.grad
+    return w
+```
+
 # It finds XOR by itself
+## Let the weights be found
 Earlier you set the weights for XOR by hand. Now let them be found.
 
 Two inputs, four neurons that bend, one that answers. The way back is written out here, as it is for a whole layer at a time:
@@ -340,7 +808,177 @@ for _ in range(2001):
         c -= 0.1 * error
 ```
 
+## How many does it need?
+By hand you built XOR with two neurons in the middle. So two are enough to hold it. Are two enough to **find** it?
+
+`learns(n, seed)` trains a network with `n` in the middle, begun at random from a seed, and says whether it found XOR. Begun from another seed, the same network may find it or not.
+
+> **Then.** Before you run it, guess how many of ten beginnings find XOR with 2. Then write `share(n)`, and set `FEWEST` to the fewest in the middle that find it every time.
+
+```python start share.py
+import math
+import random
+
+DATA = [((0, 0), 0), ((0, 1), 1), ((1, 0), 1), ((1, 1), 0)]
+
+
+def learns(n, seed):
+    rnd = random.Random(seed)
+    W = [[rnd.uniform(-1, 1) for _ in range(2)] for _ in range(n)]
+    b, V, c = [0.0] * n, [rnd.uniform(-1, 1) for _ in range(n)], 0.0
+
+    def run(x):
+        h = [math.tanh(w[0] * x[0] + w[1] * x[1] + one) for w, one in zip(W, b)]
+        return h, sum(v * one for v, one in zip(V, h)) + c
+
+    for _ in range(1000):
+        for x, y in DATA:
+            h, said = run(x)
+            error = said - y
+            blame = [error * V[j] * (1 - h[j] ** 2) for j in range(n)]
+            for j in range(n):
+                V[j] -= 0.1 * error * h[j]
+                b[j] -= 0.1 * blame[j]
+                W[j] = [w - 0.1 * blame[j] * one for w, one in zip(W[j], x)]
+            c -= 0.1 * error
+    return all(abs(run(x)[1] - y) < 0.25 for x, y in DATA)
+
+
+def share(n):
+    return 0                # of the beginnings from seeds 0 to 9, how many find it
+
+
+for n in (1, 2, 3, 4):
+    print(n, 'in the middle:', share(n), 'of 10 find it')
+FEWEST = None
+```
+```python tests
+check('one alone never finds it', lambda: share(1), 0)
+check('two', lambda: share(2), 7)
+check('three', lambda: share(3), 10)
+check('the fewest that always do', lambda: FEWEST, 3)
+```
+```done
+Two can hold XOR, but three beginnings in ten never reach it. More neurons than the task needs make the way down easier to find, which is one reason networks are made so large.
+```
+```python answer
+import math
+import random
+
+DATA = [((0, 0), 0), ((0, 1), 1), ((1, 0), 1), ((1, 1), 0)]
+
+
+def learns(n, seed):
+    rnd = random.Random(seed)
+    W = [[rnd.uniform(-1, 1) for _ in range(2)] for _ in range(n)]
+    b, V, c = [0.0] * n, [rnd.uniform(-1, 1) for _ in range(n)], 0.0
+
+    def run(x):
+        h = [math.tanh(w[0] * x[0] + w[1] * x[1] + one) for w, one in zip(W, b)]
+        return h, sum(v * one for v, one in zip(V, h)) + c
+
+    for _ in range(1000):
+        for x, y in DATA:
+            h, said = run(x)
+            error = said - y
+            blame = [error * V[j] * (1 - h[j] ** 2) for j in range(n)]
+            for j in range(n):
+                V[j] -= 0.1 * error * h[j]
+                b[j] -= 0.1 * blame[j]
+                W[j] = [w - 0.1 * blame[j] * one for w, one in zip(W[j], x)]
+            c -= 0.1 * error
+    return all(abs(run(x)[1] - y) < 0.25 for x, y in DATA)
+
+
+def share(n):
+    return sum(learns(n, seed) for seed in range(10))
+
+
+FEWEST = 3
+```
+
+## Three inputs
+Nothing in the way back knows there were two inputs. Give it three, and ask for **odd**: 1 where one or all three are on, and else 0. By hand that would take some thought. Here only the sizes change.
+
+> **Then.** Make the network take three inputs, and write the eight rows of `DATA`. Does four in the middle still do?
+
+```python start odd.py
+import math
+import random
+
+random.seed(3)
+N = 4
+W = [[random.uniform(-1, 1) for _ in range(2)] for _ in range(N)]
+b = [0.0] * N
+V = [random.uniform(-1, 1) for _ in range(N)]
+c = 0.0
+DATA = []           # eight rows: ((a, b, c), 1 where an odd number of them are on)
+
+
+def run(x):
+    h = [math.tanh(w[0] * x[0] + w[1] * x[1] + one) for w, one in zip(W, b)]
+    return h, sum(v * one for v, one in zip(V, h)) + c
+
+
+for round in range(2001):
+    total = 0
+    for x, y in DATA:
+        h, said = run(x)
+        error = said - y
+        total += error ** 2
+        blame = [error * V[j] * (1 - h[j] ** 2) for j in range(N)]
+        for j in range(N):
+            V[j] -= 0.1 * error * h[j]
+            b[j] -= 0.1 * blame[j]
+            for i in range(2):
+                W[j][i] -= 0.1 * blame[j] * x[i]
+        c -= 0.1 * error
+    if round % 100 == 0:
+        print('@line loss', round, total)
+```
+```python tests
+rows = [(a, b_, c_) for a in (0, 1) for b_ in (0, 1) for c_ in (0, 1)]
+check('eight rows, each once', lambda: sorted(tuple(x) for x, _ in DATA), rows)
+check('odd is 1', lambda: [y for x, y in sorted((tuple(x), y) for x, y in DATA)], [sum(x) % 2 for x in rows])
+check('it learned all eight', lambda: [int(run(x)[1] > 0.5) for x in rows], [sum(x) % 2 for x in rows])
+check('and closely', lambda: max(abs(run(x)[1] - sum(x) % 2) for x in rows) < 0.1)
+```
+```done
+Odd of three is XOR of XOR, two layers of thought by hand. The network found it with the same few lines.
+```
+```python answer
+import math
+import random
+
+random.seed(3)
+N = 4
+W = [[random.uniform(-1, 1) for _ in range(3)] for _ in range(N)]
+b = [0.0] * N
+V = [random.uniform(-1, 1) for _ in range(N)]
+c = 0.0
+DATA = [((p, q, r), (p + q + r) % 2) for p in (0, 1) for q in (0, 1) for r in (0, 1)]
+
+
+def run(x):
+    h = [math.tanh(sum(wi * xi for wi, xi in zip(w, x)) + one) for w, one in zip(W, b)]
+    return h, sum(v * one for v, one in zip(V, h)) + c
+
+
+for _ in range(2001):
+    for x, y in DATA:
+        h, said = run(x)
+        error = said - y
+        blame = [error * V[j] * (1 - h[j] ** 2) for j in range(N)]
+        for j in range(N):
+            V[j] -= 0.1 * error * h[j]
+            b[j] -= 0.1 * blame[j]
+            for i in range(3):
+                W[j][i] -= 0.1 * blame[j] * x[i]
+        c -= 0.1 * error
+```
+
 # Trust, and check
+## Feel each slope, once
 A mistake in the way back is sly. The network learns anyway, only worse, and you look for the fault everywhere else.
 
 So check it, once, on a tiny network. Feel each slope by trying: change the one weight a little each way, and see what the loss does. It must agree with what your way back says.
@@ -405,4 +1043,147 @@ def felt(f, w, i, e=1e-5):
 
 
 WRONG = 1
+```
+
+## The same check on a neuron
+A small neuron has three weights: `v · tanh(w1 · x1 + w2 · x2)`, held against a truth by a squared loss. Its slopes were written by hand, and one of the three is wrong.
+
+Do not read the code to find it. Let the check find it: that is how it goes when there are a thousand slopes and not three.
+
+> **Then.** Write `worst(grads, f, p)`, the place of the slope that is most apart from what is felt. Use it to find the wrong one, and mend it.
+
+```python start neuron.py on
+import math
+
+X, Y = [1.0, -2.0], 0.5
+
+
+def net(p):
+    w1, w2, v = p
+    return (v * math.tanh(w1 * X[0] + w2 * X[1]) - Y) ** 2
+
+
+def grads(p):
+    w1, w2, v = p
+    h = math.tanh(w1 * X[0] + w2 * X[1])
+    d = 2 * (v * h - Y)
+    return [d * v * (1 - h * h) * X[0], d * v * (1 - h * h) * X[0], d * h]
+
+
+def worst(grads, f, p):
+    return 0
+
+
+p = [0.3, 0.2, -1.1]
+print('the most apart is', worst(grads, net, p))
+```
+```python tests
+right = lambda p: [felt(net, p, i) for i in range(3)]
+check('it finds a slope that is off', lambda: worst(lambda p: [r + (5 if i == 2 else 0) for i, r in enumerate(right(p))], net, [0.3, 0.2, -1.1]), 2)
+check('and one too small', lambda: worst(lambda p: [r - (5 if i == 1 else 0) for i, r in enumerate(right(p))], net, [1.0, -0.5, 2.0]), 1)
+check('the slopes agree now', lambda: all(apart(g, felt(net, [0.3, 0.2, -1.1], i)) < 1e-6 for i, g in enumerate(grads([0.3, 0.2, -1.1]))))
+check('elsewhere too', lambda: all(apart(g, felt(net, [-1.0, 0.7, 0.4], i)) < 1e-6 for i, g in enumerate(grads([-1.0, 0.7, 0.4]))))
+```
+```done
+The second slope took the first input in place of its own. Copied lines are where such slips hide, and the check found it without reading a line.
+```
+```python answer
+import math
+
+
+def f(w):
+    return (w[0] * 2 + w[1] * w[1] - 1) ** 2
+
+
+def slopes(w):
+    inside = w[0] * 2 + w[1] * w[1] - 1
+    return [2 * inside * 2, 2 * inside * w[1]]
+
+
+def felt(f, w, i, e=1e-5):
+    more, less = list(w), list(w)
+    more[i] += e
+    less[i] -= e
+    return (f(more) - f(less)) / (2 * e)
+
+
+def apart(a, b):
+    return abs(a - b) / max(abs(a) + abs(b), 1e-12)
+
+
+WRONG = 1
+import math
+
+X, Y = [1.0, -2.0], 0.5
+
+
+def net(p):
+    w1, w2, v = p
+    return (v * math.tanh(w1 * X[0] + w2 * X[1]) - Y) ** 2
+
+
+def grads(p):
+    w1, w2, v = p
+    h = math.tanh(w1 * X[0] + w2 * X[1])
+    d = 2 * (v * h - Y)
+    return [d * v * (1 - h * h) * X[0], d * v * (1 - h * h) * X[1], d * h]
+
+
+def worst(grads, f, p):
+    said = grads(p)
+    return max(range(len(p)), key=lambda i: apart(said[i], felt(f, p, i)))
+```
+
+## How small a nudge?
+The check nudges each weight by `e` and looks at the change. A large nudge feels the bend of the curve as well as its slope. But a computer keeps only about 16 digits, and with a very small nudge the change is mostly rounding.
+
+Here the slope is known exactly: `x³` at 1 has slope 3.
+
+> **Then.** Write `error(h)`, how far the slope felt with a nudge of `h` is from 3. Before you run it, guess which nudge of the list is best, and write it in `BEST`. Then look.
+
+```python start nudge.py
+import math
+
+
+def f(x):
+    return x ** 3
+
+
+def felt(h):
+    return (f(1 + h) - f(1 - h)) / (2 * h)
+
+
+def error(h):
+    return 0.0
+
+
+BEST = None
+for k in range(1, 14):
+    print('a nudge of', 10.0 ** -k, '  off by', error(10.0 ** -k))
+```
+```python tests
+check('a large nudge feels the bend', lambda: round(error(0.1), 6), 0.01)
+check('and a very small one, rounding', lambda: error(1e-12) > 1e-5)
+check('the best of them', lambda: BEST is not None and round(math.log10(BEST)), -6)
+```
+```done
+Neither end: about a millionth. Too large and the curve misleads, too small and rounding does. That is why the check above used 0.00001, and why it compares in proportion.
+```
+```python answer
+import math
+
+
+def f(x):
+    return x ** 3
+
+
+def felt(h):
+    return (f(1 + h) - f(1 - h)) / (2 * h)
+
+
+def error(h):
+    return abs(felt(h) - 3)
+
+
+BEST = 1e-6
 ```
