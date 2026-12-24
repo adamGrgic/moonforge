@@ -41,14 +41,20 @@ export function Chat({ helper, places, onMade, sees, onSees, none, out, starters
   const { standing, programs, on, trouble, steps } = helper;
   const { how } = helper;
   // A starter pressed is put in the box, with the keyboard there, to be changed before it is sent.
-  const [started, setStarted] = useState<{ text: string; n: number } | null>(null);
+  // The box is never drawn anew for it, so nothing already typed there is lost: the starter goes in where it is empty, and after what
+  // is there where it is not, as typed, so its undo keeps it.
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!started) return;
+  const start = (text: string) => {
     const area = box.current?.querySelector<HTMLTextAreaElement>('textarea');
-    area?.focus();
-    area?.setSelectionRange(area.value.length, area.value.length);
-  }, [started?.n]);
+    if (!area) return;
+    area.focus();
+    area.setSelectionRange(area.value.length, area.value.length);
+    const put = area.value.trim() ? `${area.value.endsWith(' ') || area.value.endsWith('\n') ? '' : ' '}${text}` : text;
+    if (!document.execCommand('insertText', false, put)) {
+      area.setRangeText(put, area.value.length, area.value.length, 'end');
+      area.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  };
   // How it stands changes with time alone: it is looked at again while it does not listen.
   const [, again] = useState(0);
   const passes = Boolean(on?.own) && how !== 'listening';
@@ -76,7 +82,7 @@ export function Chat({ helper, places, onMade, sees, onSees, none, out, starters
               }}
             >
               {starters().map((one) => (
-                <button key={one} type="button" class="mg-control mg-button mg-button-line bare" onClick={() => setStarted({ text: one, n: (started?.n ?? 0) + 1 })}>
+                <button key={one} type="button" class="mg-control mg-button mg-button-line bare" onClick={() => start(one)}>
                   {one}
                 </button>
               ))}
@@ -129,7 +135,7 @@ export function Chat({ helper, places, onMade, sees, onSees, none, out, starters
           {trouble && <Wrong helper={helper} trouble={trouble} />}
           <AgentLine helper={helper} />
           <div ref={box} class="ask-box">
-          <Composer key={started?.n ?? 0} initial={started?.text ?? ''} look="flush" label="Ask" placeholder="Ask about what you see" rows={8} clearAtOnce recall={helper.source.messages().filter((one) => one.author === 'you').map((one) => one.text)} onSend={({ text }) => (text.trim() ? helper.send(text.trim()) : false)} />
+          <Composer look="flush" label="Ask" placeholder="Ask about what you see" rows={8} clearAtOnce recall={helper.source.messages().filter((one) => one.author === 'you').map((one) => one.text)} onSend={({ text }) => (text.trim() ? helper.send(text.trim()) : false)} />
           </div>
           {on.own && on.wake && (how === 'kept' || how === 'silent' || how === 'stopped') && <Quiet helper={helper} title={title ?? ''} wake={on.wake} />}
           <p class="ask-sees">

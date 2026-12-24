@@ -41,7 +41,7 @@ export function offerOf(pack: ToolPack): Offered {
   const nothing = { licence: null, press: null, done: null };
   if (pack.state === 'unavailable') return { ...nothing, says: pack.why ?? 'It cannot be installed on this computer.' };
   if (pack.state === 'installed')
-    return { ...nothing, says: `${pack.title} is installed: version ${pack.version}, in Moonforge's own folder${pack.room ? ` (${megabytes(pack.room)})` : ''}. Its lessons are built and run on your graphics card.`, press: { label: 'Remove', does: 'remove' } };
+    return { ...nothing, says: `${pack.title} is installed: ${pack.what}, version ${pack.version}, in Moonforge's own folder${pack.room ? ` (${megabytes(pack.room)})` : ''}.`, press: { label: 'Remove', does: 'remove' } };
   if (pack.state === 'installing') {
     if (pack.stage === 'checking') return { ...nothing, says: `Checking that each file is what ${pack.from} says it is…`, done: 1 };
     if (pack.stage === 'unpacking') return { ...nothing, says: "Unpacking it into Moonforge's own folder…", done: 1 };

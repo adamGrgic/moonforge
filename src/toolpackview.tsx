@@ -57,7 +57,7 @@ export function PackCell({ packs, language, failed }: { packs: ToolPacks; langua
   const install = () => (setAsking(false), void packs.install(pack.id, true).catch(failed));
   const asked = askedOf(pack);
   const line =
-    pack.state === 'installed' ? `${pack.title} is installed: its cells are built and run on your graphics card.`
+    pack.state === 'installed' ? `${pack.title} is installed: ${pack.what}.`
     : pack.state === 'offered' && !pack.failed ? first(pack.says)
     : says;
   return (
