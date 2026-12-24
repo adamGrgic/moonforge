@@ -67,6 +67,73 @@ def top_p(chances, p):
     return [one / total if i in kept else 0 for i, one in enumerate(chances)]
 ```
 
+## Draw a token
+Drawing by the chances is simple. Take a number r between 0 and 1, from a die with no favourites. Lay the chances end to end along the line from 0 to 1. The token whose stretch r falls in is the one drawn.
+
+A token with a chance of 0.5 has half the line, so it is drawn half the time. A token that top-p set to 0 has no stretch at all.
+
+Where r falls just on the edge between two stretches, it belongs to the second.
+
+> **Then.** Write `draw(chances, r)`: the place of the token whose stretch holds r.
+
+```python start draw.py on
+import random
+
+
+def draw(chances, r):
+    return 0
+
+
+random.seed(3)
+scores = [3.0, 2.5, 1.0, 0.5, -1.0]
+kept = top_p(heated(scores, 1.0), 0.9)
+drawn = [draw(kept, random.random()) for _ in range(1000)]
+print('@bars drawn-of-1000', [drawn.count(i) for i in range(len(kept))])
+print('@bars as-the-chances-say', [round(1000 * one) for one in kept])
+```
+```python tests
+check('the first stretch', lambda: draw([0.5, 0.3, 0.2], 0.0), 0)
+check('the second', lambda: draw([0.5, 0.3, 0.2], 0.6), 1)
+check('the last', lambda: draw([0.5, 0.3, 0.2], 0.95), 2)
+check('an edge belongs to the second', lambda: draw([0.5, 0.5], 0.5), 1)
+check('a token with no chance is never drawn', lambda: draw([0.5, 0.0, 0.5], 0.5), 2)
+check('in any order', lambda: draw([0.1, 0.6, 0.3], 0.65), 1)
+```
+```done
+A thousand draws come out near the chances, and the tokens top-p struck out were never drawn. Every word a chat model writes is chosen this way, or by taking the likeliest.
+```
+```python answer
+import math
+
+
+def softmax(scores):
+    raised = [math.exp(one - max(scores)) for one in scores]
+    return [one / sum(raised) for one in raised]
+
+
+def heated(scores, temperature):
+    return softmax([one / temperature for one in scores])
+
+
+def top_p(chances, p):
+    kept, total = set(), 0.0
+    for i in sorted(range(len(chances)), key=lambda i: -chances[i]):
+        if total >= p - 1e-12:
+            break
+        kept.add(i)
+        total += chances[i]
+    return [one / total if i in kept else 0 for i, one in enumerate(chances)]
+
+
+def draw(chances, r):
+    total = 0.0
+    for i, one in enumerate(chances):
+        total += one
+        if r < total:
+            return i
+    return len(chances) - 1
+```
+
 # Let it look things up
 A model knows what was in its training, up to a day. It has not read your own papers, and when it does not know, it may make something up.
 
@@ -133,6 +200,153 @@ def score(question, piece):
 def prompt(question, k=2):
     best = sorted(PIECES, key=lambda piece: -score(question, piece))[:k]
     return 'Answer from these alone:\n- ' + '\n- '.join(best) + f'\n\nQuestion: {question}'
+```
+
+## Did it find it?
+"It seems to find things" is no measure. Write down questions, each with the piece that answers it, and count how often that piece comes first. With k pieces put in front of the model, it is enough that it is among the first k.
+
+Nine questions are written below. Read them before you run it: which do you think it will miss?
+
+> **Then.** Write `found(questions, k)`: the share of the questions whose own piece is among the `best` k.
+
+```python start found.py on
+QUESTIONS = [('when does the pump need oil', 2), ('who replaced the pump', 0),
+             ('when does it close', 1), ('where do visitors park', 3),
+             ('which line was replaced', 0), ('when does the canteen open', 1),
+             ('where can a visitor go', 3), ('how many months', 2),
+             ('where do guests leave cars', 3)]
+
+
+def best(question, k):
+    return sorted(PIECES, key=lambda piece: -score(question, piece))[:k]
+
+
+def found(questions, k):
+    return 0.0
+
+
+for question, right in QUESTIONS:
+    print('found ' if PIECES[right] in best(question, 1) else 'missed', question)
+print('@bars found-among-the-first-k', [found(QUESTIONS, k) for k in (1, 2, 3, 4)])
+```
+```python tests
+check('one found', lambda: found([('when does the pump need oil', 2)], 1), 1.0)
+check('one missed', lambda: found([('when does it close', 1)], 1), 0.0)
+check('of nine, among the first', lambda: found(QUESTIONS, 1), 6 / 9)
+check('among the first two', lambda: found(QUESTIONS, 2), 7 / 9)
+check('among all four, every one', lambda: found(QUESTIONS, 4), 1.0)
+```
+```done
+Six of nine. `close` is not `closes` and `visitor` is not `visitors`, so it missed them. The guests it finds only when all four pieces are put in.
+```
+```python answer
+import math
+
+PIECES = ['the pump on line two was replaced in march by the night shift',
+          'the canteen opens at noon and closes at two',
+          'the pump needs new oil every three months',
+          'visitors park behind the hall']
+QUESTIONS = [('when does the pump need oil', 2), ('who replaced the pump', 0),
+             ('when does it close', 1), ('where do visitors park', 3),
+             ('which line was replaced', 0), ('when does the canteen open', 1),
+             ('where can a visitor go', 3), ('how many months', 2),
+             ('where do guests leave cars', 3)]
+
+
+def weight(word):
+    have = sum(word in piece.split() for piece in PIECES)
+    return math.log(len(PIECES) / have) if have else 0.0
+
+
+def score(question, piece):
+    return sum(weight(word) for word in set(question.split()) & set(piece.split()))
+
+
+def best(question, k):
+    return sorted(PIECES, key=lambda piece: -score(question, piece))[:k]
+
+
+def found(questions, k):
+    return sum(PIECES[right] in best(question, k) for question, right in questions) / len(questions)
+```
+
+## Closes is close
+Now the measure can tell whether a change helps. Two of the misses were the same word in another form. Cut both down to a **stem**: here, a word of more than three letters that ends in `s` loses the `s`. So `closes` is `close`, and `is` stays `is`.
+
+It is crude, and it is a start. Change it, and count again.
+
+> **Then.** Write `stem(word)` and `words(text)`, the set of the stems of a text, and see the count go up.
+
+```python start stems.py on
+def stem(word):
+    return word
+
+
+def words(text):
+    return set(text.split())
+
+
+def weight(word):
+    have = sum(word in words(piece) for piece in PIECES)
+    return math.log(len(PIECES) / have) if have else 0.0
+
+
+def score(question, piece):
+    return sum(weight(word) for word in words(question) & words(piece))
+
+
+for question, right in QUESTIONS:
+    print('found ' if PIECES[right] in best(question, 1) else 'missed', question)
+print('found first:', found(QUESTIONS, 1))
+```
+```python tests
+check('closes is close', lambda: stem('closes'), 'close')
+check('a short word keeps its s', lambda: (stem('is'), stem('was')), ('is', 'was'))
+check('a word with no s stays', lambda: stem('pump'), 'pump')
+check('the stems of a text', lambda: words('the visitors park'), {'the', 'visitor', 'park'})
+check('it found more', lambda: found(QUESTIONS, 1), 8 / 9)
+check('and not the guests', lambda: PIECES[3] in best('where do guests leave cars', 1), False)
+```
+```done
+Eight of nine, and the measure says so. No stem finds the guests: they share no word with the visitors, only a meaning. That needs embeddings, and good retrieval does both.
+```
+```python answer
+import math
+
+PIECES = ['the pump on line two was replaced in march by the night shift',
+          'the canteen opens at noon and closes at two',
+          'the pump needs new oil every three months',
+          'visitors park behind the hall']
+QUESTIONS = [('when does the pump need oil', 2), ('who replaced the pump', 0),
+             ('when does it close', 1), ('where do visitors park', 3),
+             ('which line was replaced', 0), ('when does the canteen open', 1),
+             ('where can a visitor go', 3), ('how many months', 2),
+             ('where do guests leave cars', 3)]
+
+
+def stem(word):
+    return word[:-1] if len(word) > 3 and word.endswith('s') else word
+
+
+def words(text):
+    return {stem(word) for word in text.split()}
+
+
+def weight(word):
+    have = sum(word in words(piece) for piece in PIECES)
+    return math.log(len(PIECES) / have) if have else 0.0
+
+
+def score(question, piece):
+    return sum(weight(word) for word in words(question) & words(piece))
+
+
+def best(question, k):
+    return sorted(PIECES, key=lambda piece: -score(question, piece))[:k]
+
+
+def found(questions, k):
+    return sum(PIECES[right] in best(question, k) for question, right in questions) / len(questions)
 ```
 
 # Hands for the model
@@ -219,6 +433,132 @@ def agent(question, model=model, limit=6):
     return 'It took too many steps.'
 ```
 
+## Trace the talk
+The loop asks the model three times, and each time shows it the whole talk so far. Before you run it, follow it on paper: what does the talk hold at the end, line by line, from `ASKED` to the answer?
+
+The program shows the real talk once `BY_HAND` holds yours.
+
+> **Then.** Write the whole talk at the end, as a list of its lines, in `BY_HAND`.
+
+```python start talk.py on
+# The talk at the end, for 'How much do four crates weigh?', as you traced it.
+BY_HAND = []
+
+if BY_HAND:
+    seen = []
+    agent('How much do four crates weigh?', lambda talk: seen.append(list(talk)) or model(talk))
+    for line in seen[-1]:
+        print('   ', line)
+    print('    and last, what it answers')
+```
+```python tests
+seen = []
+said = agent('How much do four crates weigh?', lambda talk: seen.append(list(talk)) or model(talk))
+check('written down', lambda: len(BY_HAND) > 0)
+check('it begins with the question', lambda: BY_HAND[0], 'ASKED How much do four crates weigh?')
+check('it ends with the answer', lambda: BY_HAND[-1], said)
+check('line by line', lambda: BY_HAND, seen[-1] + [said])
+```
+```done
+Six lines: the question, two calls, two answers of tools and the answer. The model saw all of it each time, and that is why a long run of an agent costs more and more.
+```
+```python answer
+def model(talk):
+    last = talk[-1]
+    if last.startswith('ASKED'):
+        return 'USE look crate'
+    if last == 'GOT 12':
+        return 'USE times 12 4'
+    return 'Four crates weigh ' + last.removeprefix('GOT ') + ' kilos.'
+
+
+TOOLS = {'look': lambda what: {'crate': '12'}[what],
+         'times': lambda a, b: str(int(a) * int(b))}
+
+
+def agent(question, model=model, limit=6):
+    talk = ['ASKED ' + question]
+    for _ in range(limit):
+        said = model(talk)
+        talk.append(said)
+        if not said.startswith('USE '):
+            return said
+        _, name, *words = said.split()
+        try:
+            talk.append('GOT ' + TOOLS[name](*words))
+        except Exception as wrong:
+            talk.append(f'GOT error: {type(wrong).__name__} {wrong}')
+    return 'It took too many steps.'
+
+
+BY_HAND = ['ASKED How much do four crates weigh?', 'USE look crate', 'GOT 12', 'USE times 12 4',
+           'GOT 48', 'Four crates weigh 48 kilos.']
+```
+
+## Not every tool
+An agent that may run any tool may run one it should not. So give the loop a list of the tools it may use. A call of any other is not run, and goes back to the model as `GOT error: not allowed`, so that it can do something else.
+
+Where no list is given, every tool may be used, as before.
+
+> **Then.** Give `agent` a fourth argument, `allowed`, with `None` as its default, and keep every tool that is not in it from running.
+
+```python start allowed.py on
+done = []
+TOOLS['delete'] = lambda what: done.append(what) or 'deleted ' + what
+
+
+def reckless(talk):
+    return 'USE delete everything' if len(talk) == 1 else 'Finished: ' + talk[-1]
+
+
+print(agent('tidy up', reckless, allowed=('look', 'times')))
+print('what was deleted:', done)
+```
+```python tests
+done = []
+TOOLS['delete'] = lambda what: done.append(what) or 'deleted ' + what
+reckless = lambda talk: 'USE delete everything' if len(talk) == 1 else 'Finished: ' + talk[-1]
+check('a tool not allowed is not run', lambda: (agent('tidy up', reckless, allowed=('look',)), done), ('Finished: GOT error: not allowed', []))
+check('nothing allowed, nothing run', lambda: (agent('tidy up', reckless, allowed=()), done), ('Finished: GOT error: not allowed', []))
+check('one that is allowed is run', lambda: agent('tidy up', reckless, allowed=('delete',)), 'Finished: GOT deleted everything')
+check('with no list, every tool', lambda: agent('How much do four crates weigh?'), 'Four crates weigh 48 kilos.')
+check('the crates, with what they need', lambda: agent('How much do four crates weigh?', allowed=('look', 'times')), 'Four crates weigh 48 kilos.')
+```
+```done
+The list is kept by the loop, not by the model: whatever the model writes, a tool not on it never runs. Coding agents ask a person before a tool that is not on their list.
+```
+```python answer
+def model(talk):
+    last = talk[-1]
+    if last.startswith('ASKED'):
+        return 'USE look crate'
+    if last == 'GOT 12':
+        return 'USE times 12 4'
+    return 'Four crates weigh ' + last.removeprefix('GOT ') + ' kilos.'
+
+
+TOOLS = {'look': lambda what: {'crate': '12'}[what],
+         'times': lambda a, b: str(int(a) * int(b))}
+
+
+def agent(question, model=model, limit=6, allowed=None):
+    talk = ['ASKED ' + question]
+    for _ in range(limit):
+        said = model(talk)
+        talk.append(said)
+        if not said.startswith('USE '):
+            return said
+        _, name, *words = said.split()
+        if allowed is not None and name not in allowed:
+            talk.append('GOT error: not allowed')
+            continue
+        try:
+            talk.append('GOT ' + TOOLS[name](*words))
+        except Exception as wrong:
+            talk.append(f'GOT error: {type(wrong).__name__} {wrong}')
+    return 'It took too many steps.'
+```
+
 # Teach it a little more
 You want a large model to learn one new thing. Correcting all its weights takes as much memory as training it.
 
@@ -256,7 +596,55 @@ def share(width, r):
 
 
 def merged(W, B, A):
-    return [[w + sum(b * A[k][j] for k, b in enumerate(B[i])) for j, w in enumerate(row)] for i, row in enumerate(W)]
+    return [[w + sum(b * A[k][j] for k, b in enumerate(B[i])) for j, w in enumerate(row)]
+            for i, row in enumerate(W)]
+```
+
+## What one column can do
+With r = 1, B is one column and A is one row. Then every row of `B·A` is the row of A, made larger or smaller by a number of B. So some changes it can make, and some it cannot.
+
+Here are two tables you might want W to become. One of them no B and A of r = 1 can make.
+
+> **Then.** Say in `CANNOT` which one cannot be made, and find a B and an A that make the other.
+
+```python start rank.py on
+W = [[1, 0], [0, 1]]
+FIRST = [[3, 6], [1, 4]]
+SECOND = [[2, 0], [0, 2]]
+
+# r = 1: B is one column, and A is one row.
+B = [[0], [0]]
+A = [[0, 0]]
+# 'first' or 'second': the one that no B and A of r = 1 can make.
+CANNOT = None
+
+print('W + B·A is', merged(W, B, A))
+```
+```python tests
+check('B is one column', lambda: [len(row) for row in B], [1, 1])
+check('A is one row', lambda: [len(row) for row in A], [2])
+check('which cannot be made', lambda: CANNOT, 'second')
+check('B and A make the other', lambda: merged(W, B, A), FIRST)
+```
+```done
+The change to the first is two rows, one twice the other: one column and one row are enough. The second needs two rows that are not alike, so r = 2. LoRA bets that what a task needs changed is of low rank, and it mostly is.
+```
+```python answer
+def share(width, r):
+    return 2 * width * r / (width * width)
+
+
+def merged(W, B, A):
+    return [[w + sum(b * A[k][j] for k, b in enumerate(B[i])) for j, w in enumerate(row)]
+            for i, row in enumerate(W)]
+
+
+W = [[1, 0], [0, 1]]
+FIRST = [[3, 6], [1, 4]]
+SECOND = [[2, 0], [0, 2]]
+B = [[2], [1]]
+A = [[1, 3]]
+CANNOT = 'second'
 ```
 
 # Is it any good?
@@ -301,4 +689,115 @@ def swing(right, tries=1000):
     random.seed(0)
     shares = sorted(sum(random.choices(right, k=len(right))) / len(right) for _ in range(tries))
     return shares[int(tries * 0.025)], shares[int(tries * 0.975)]
+```
+
+## Better, on the same questions
+Two ranges that overlap are not yet the answer. Both models answered the **same** 50 questions, so draw the questions, not the answers: one draw, and both are counted on it. Then see how often the new one comes out ahead.
+
+A question both got right, or both wrong, says nothing of which is better. Only the questions where they differ count.
+
+The new one gained five questions and lost two. In how many draws of a hundred will it come out ahead? Decide, then run.
+
+> **Then.** Write `ahead(old, new)`: the share of the draws of the questions in which `new` gets more right than `old`.
+
+```python start paired.py on
+OLD = [1] * 40 + [0] * 10
+NEW = [1] * 38 + [0] * 2 + [1] * 5 + [0] * 5
+
+
+def ahead(old, new, tries=1000):
+    random.seed(0)
+    return 0.0
+
+
+print('the new one is ahead in', ahead(OLD, NEW), 'of the draws')
+print('with five gained and none lost:', ahead(OLD, [1] * 45 + [0] * 5))
+```
+```python tests
+OLD = [1] * 40 + [0] * 10
+NEW = [1] * 38 + [0] * 2 + [1] * 5 + [0] * 5
+check('the same model is never ahead of itself', lambda: ahead(OLD, OLD), 0.0)
+check('all right against 40 of 50', lambda: ahead(OLD, [1] * 50), 1.0)
+check('five gained and two lost', lambda: 0.75 <= ahead(OLD, NEW) <= 0.9)
+check('five gained and none lost', lambda: ahead(OLD, [1] * 45 + [0] * 5) > 0.97)
+check('the other way round', lambda: ahead(NEW, OLD) < 0.15)
+```
+```done
+About 83 in a hundred: often, and not enough to be sure. With none lost it would be nearly always. What counts is the questions on which they differ, and here there were only seven.
+```
+```python answer
+import random
+
+
+def swing(right, tries=1000):
+    random.seed(0)
+    shares = sorted(sum(random.choices(right, k=len(right))) / len(right) for _ in range(tries))
+    return shares[int(tries * 0.025)], shares[int(tries * 0.975)]
+
+
+def ahead(old, new, tries=1000):
+    random.seed(0)
+    won = 0
+    for _ in range(tries):
+        picks = random.choices(range(len(old)), k=len(old))
+        won += sum(new[i] for i in picks) > sum(old[i] for i in picks)
+    return won / tries
+```
+
+## How many questions?
+The swing gets narrower as the questions grow in number, but slowly. Here every model gets 4 in 5 right, and the test is 50, 100 or more questions long.
+
+To make the swing half as wide, how many times as many questions does it take? Decide, then run.
+
+> **Then.** Write `enough(most)`: the fewest questions of `SIZES` whose swing is no wider than `most`, or `None`.
+
+```python start enough.py on
+SIZES = [50, 100, 200, 400, 800, 1600, 3200]
+
+
+def width(n):
+    low, high = swing([1] * (n * 4 // 5) + [0] * (n // 5))
+    return high - low
+
+
+def enough(most):
+    return SIZES[0]
+
+
+for n in SIZES:
+    print('@line swing', n, width(n))
+print('no wider than 5 in a hundred takes', enough(0.05), 'questions')
+```
+```python tests
+check('a wide swing is cheap', lambda: enough(0.25), 50)
+check('a tenth', lambda: enough(0.1), 400)
+check('six in a hundred', lambda: enough(0.06), 800)
+check('four and a half', lambda: enough(0.045), 1600)
+check('too narrow for any of them', lambda: enough(0.01), None)
+```
+```done
+Four times the questions for half the swing: it narrows by the square root. A test that shows a gain of 2 in a hundred needs thousands of questions.
+```
+```python answer
+import random
+
+SIZES = [50, 100, 200, 400, 800, 1600, 3200]
+
+
+def swing(right, tries=1000):
+    random.seed(0)
+    shares = sorted(sum(random.choices(right, k=len(right))) / len(right) for _ in range(tries))
+    return shares[int(tries * 0.025)], shares[int(tries * 0.975)]
+
+
+def width(n):
+    low, high = swing([1] * (n * 4 // 5) + [0] * (n // 5))
+    return high - low
+
+
+def enough(most):
+    for n in SIZES:
+        if width(n) <= most:
+            return n
+    return None
 ```
