@@ -2850,3 +2850,8 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
 .nb-run-cell:is(:hover, :focus-visible) {
   color: var(--mg-text);
 }
+
+/* The + beside the search (Add project) is pointed at as a circle, as the tabs' + is. */
+.mf-projects .mg-outline-head-tool[data-tool='add-project'] {
+  border-radius: 50%;
+}
