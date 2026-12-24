@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 320" width="440" height="320" font-family="sans-serif" font-size="12" color="#8b96b9">
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker></defs>
+<title>run main 2: two groups of four threads, each thread reading and writing the place of its own id</title>
+<text x="20" y="22" font-size="12" text-anchor="start" fill="currentColor">a, in memory</text>
+<text x="20" y="284" font-size="12" text-anchor="start" fill="currentColor">out, in memory</text>
+<rect x="40" y="30" width="40" height="26" rx="2" fill="#46a8c8" fill-opacity="0.15" stroke="#46a8c8"/>
+<text x="60" y="48" font-size="12" text-anchor="middle" fill="currentColor">1</text>
+<rect x="40" y="236" width="40" height="26" rx="2" fill="#e08a3c" fill-opacity="0.15" stroke="#e08a3c"/>
+<text x="60" y="254" font-size="12" text-anchor="middle" fill="currentColor">?</text>
+<circle cx="60" cy="146" r="15" fill="#9a7fe0" fill-opacity="0.25" stroke="#9a7fe0"/>
+<text x="60" y="150" font-size="12" text-anchor="middle" fill="currentColor">0</text>
+<line x1="60" y1="58" x2="60" y2="128" stroke="currentColor" stroke-width="1" marker-end="url(#arrow)"/>
+<line x1="60" y1="163" x2="60" y2="232" stroke="currentColor" stroke-width="1" marker-end="url(#arrow)"/>
+<rect x="88" y="30" width="40" height="26" rx="2" fill="#46a8c8" fill-opacity="0.15" stroke="#46a8c8"/>
+<text x="108" y="48" font-size="12" text-anchor="middle" fill="currentColor">2</text>
+<rect x="88" y="236" width="40" height="26" rx="2" fill="#e08a3c" fill-opacity="0.15" stroke="#e08a3c"/>
+<text x="108" y="254" font-size="12" text-anchor="middle" fill="currentColor">?</text>
+<circle cx="108" cy="146" r="15" fill="#9a7fe0" fill-opacity="0.25" stroke="#9a7fe0"/>
+<text x="108" y="150" font-size="12" text-anchor="middle" fill="currentColor">1</text>
+<line x1="108" y1="58" x2="108" y2="128" stroke="currentColor" stroke-width="1" marker-end="url(#arrow)"/>
+<line x1="108" y1="163" x2="108" y2="232" stroke="currentColor" stroke-width="1" marker-end="url(#arrow)"/>
+<rect x="136" y="30" width="40" height="26" rx="2" fill="#46a8c8" fill-opacity="0.15" stroke="#46a8c8"/>
+<text x="156" y="48" font-size="12" text-anchor="middle" fill="currentColor">3</text>
+<rect x="136" y="236" width="40" height="26" rx="2" fill="#e08a3c" fill-opacity="0.15" stroke="#e08a3c"/>
+<text x="156" y="254" font-size="12" text-anchor="middle" fill="currentColor">?</text>
+<circle cx="156" cy="146" r="15" fill="#9a7fe0" fill-opacity="0.25" stroke="#9a7fe0"/>
+<text x="156" y="150" font-size="12" text-anchor="middle" fill="currentColor">2</text>
+<line x1="156" y1="58" x2="156" y2="128" stroke="currentColor" stroke-width="1" marker-end="url(#arrow)"/>
+<line x1="156" y1="163" x2="156" y2="232" stroke="currentColor" stroke-width="1" marker-end="url(#arrow)"/>
+<rect x="184" y="30" width="40" height="26" rx="2" fill="#46a8c8" fill-opacity="0.15" stroke="#46a8c8"/>
+<text x="204" y="48" font-size="12" text-anchor="middle" fill="currentColor">4</text>
+<rect x="184" y="236" width="40" height="26" rx="2" fill="#e08a3c" fill-opacity="0.15" stroke="#e08a3c"/>
+<text x="204" y="254" font-size="12" text-anchor="middle" fill="currentColor">?</text>
+<circle cx="204" cy="146" r="15" fill="#9a7fe0" fill-opacity="0.25" stroke="#9a7fe0"/>
+<text x="204" y="150" font-size="12" text-anchor="middle" fill="currentColor">3</text>
+<line x1="204" y1="58" x2="204" y2="128" stroke="currentColor" stroke-width="1" marker-end="url(#arrow)"/>
+<line x1="204" y1="163" x2="204" y2="232" stroke="currentColor" stroke-width="1" marker-end="url(#arrow)"/>
+<rect x="232" y="30" width="40" height="26" rx="2" fill="#46a8c8" fill-opacity="0.15" stroke="#46a8c8"/>
+<text x="252" y="48" font-size="12" text-anchor="middle" fill="currentColor">5</text>
+<rect x="232" y="236" width="40" height="26" rx="2" fill="#e08a3c" fill-opacity="0.15" stroke="#e08a3c"/>
+<text x="252" y="254" font-size="12" text-anchor="middle" fill="currentColor">?</text>
+<circle cx="252" cy="146" r="15" fill="#9a7fe0" fill-opacity="0.25" stroke="#9a7fe0"/>
+<text x="252" y="150" font-size="12" text-anchor="middle" fill="currentColor">4</text>
+<line x1="252" y1="58" x2="252" y2="128" stroke="currentColor" stroke-width="1" marker-end="url(#arrow)"/>
+<line x1="252" y1="163" x2="252" y2="232" stroke="currentColor" stroke-width="1" marker-end="url(#arrow)"/>
+<rect x="280" y="30" width="40" height="26" rx="2" fill="#46a8c8" fill-opacity="0.15" stroke="#46a8c8"/>
+<text x="300" y="48" font-size="12" text-anchor="middle" fill="currentColor">6</text>
+<rect x="280" y="236" width="40" height="26" rx="2" fill="#e08a3c" fill-opacity="0.15" stroke="#e08a3c"/>
+<text x="300" y="254" font-size="12" text-anchor="middle" fill="currentColor">?</text>
+<circle cx="300" cy="146" r="15" fill="#9a7fe0" fill-opacity="0.25" stroke="#9a7fe0"/>
+<text x="300" y="150" font-size="12" text-anchor="middle" fill="currentColor">5</text>
+<line x1="300" y1="58" x2="300" y2="128" stroke="currentColor" stroke-width="1" marker-end="url(#arrow)"/>
+<line x1="300" y1="163" x2="300" y2="232" stroke="currentColor" stroke-width="1" marker-end="url(#arrow)"/>
+<rect x="328" y="30" width="40" height="26" rx="2" fill="#46a8c8" fill-opacity="0.15" stroke="#46a8c8"/>
+<text x="348" y="48" font-size="12" text-anchor="middle" fill="currentColor">7</text>
+<rect x="328" y="236" width="40" height="26" rx="2" fill="#e08a3c" fill-opacity="0.15" stroke="#e08a3c"/>
+<text x="348" y="254" font-size="12" text-anchor="middle" fill="currentColor">?</text>
+<circle cx="348" cy="146" r="15" fill="#9a7fe0" fill-opacity="0.25" stroke="#9a7fe0"/>
+<text x="348" y="150" font-size="12" text-anchor="middle" fill="currentColor">6</text>
+<line x1="348" y1="58" x2="348" y2="128" stroke="currentColor" stroke-width="1" marker-end="url(#arrow)"/>
+<line x1="348" y1="163" x2="348" y2="232" stroke="currentColor" stroke-width="1" marker-end="url(#arrow)"/>
+<rect x="376" y="30" width="40" height="26" rx="2" fill="#46a8c8" fill-opacity="0.15" stroke="#46a8c8"/>
+<text x="396" y="48" font-size="12" text-anchor="middle" fill="currentColor">8</text>
+<rect x="376" y="236" width="40" height="26" rx="2" fill="#e08a3c" fill-opacity="0.15" stroke="#e08a3c"/>
+<text x="396" y="254" font-size="12" text-anchor="middle" fill="currentColor">?</text>
+<circle cx="396" cy="146" r="15" fill="#9a7fe0" fill-opacity="0.25" stroke="#9a7fe0"/>
+<text x="396" y="150" font-size="12" text-anchor="middle" fill="currentColor">7</text>
+<line x1="396" y1="58" x2="396" y2="128" stroke="currentColor" stroke-width="1" marker-end="url(#arrow)"/>
+<line x1="396" y1="163" x2="396" y2="232" stroke="currentColor" stroke-width="1" marker-end="url(#arrow)"/>
+<rect x="30" y="100" width="188" height="92" rx="6" fill="#9a7fe0" fill-opacity="0.06" stroke="#9a7fe0" stroke-dasharray="4 3"/>
+<text x="124" y="186" font-size="11" text-anchor="middle" fill="currentColor">group 0: @workgroup_size(4)</text>
+<rect x="222" y="100" width="188" height="92" rx="6" fill="#9a7fe0" fill-opacity="0.06" stroke="#9a7fe0" stroke-dasharray="4 3"/>
+<text x="316" y="186" font-size="11" text-anchor="middle" fill="currentColor">group 1: @workgroup_size(4)</text>
+<text x="220" y="308" font-size="11" text-anchor="middle" fill="currentColor">thread id.x reads a[id.x] and writes out[id.x], all eight at once</text>
+</svg>

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 240" width="440" height="240" font-family="sans-serif" font-size="12" color="#8b96b9">
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker></defs>
+<title>Four threads and eight numbers: each thread takes its own place, then the place as far on as there are threads</title>
+<rect x="40" y="150" width="40" height="30" rx="2" fill="#46a8c8" fill-opacity="0.25" stroke="#46a8c8"/>
+<text x="60" y="170" font-size="12" text-anchor="middle" fill="currentColor">0</text>
+<rect x="88" y="150" width="40" height="30" rx="2" fill="#e08a3c" fill-opacity="0.25" stroke="#e08a3c"/>
+<text x="108" y="170" font-size="12" text-anchor="middle" fill="currentColor">1</text>
+<rect x="136" y="150" width="40" height="30" rx="2" fill="#9a7fe0" fill-opacity="0.25" stroke="#9a7fe0"/>
+<text x="156" y="170" font-size="12" text-anchor="middle" fill="currentColor">2</text>
+<rect x="184" y="150" width="40" height="30" rx="2" fill="#4fb77a" fill-opacity="0.25" stroke="#4fb77a"/>
+<text x="204" y="170" font-size="12" text-anchor="middle" fill="currentColor">3</text>
+<rect x="232" y="150" width="40" height="30" rx="2" fill="#46a8c8" fill-opacity="0.25" stroke="#46a8c8"/>
+<text x="252" y="170" font-size="12" text-anchor="middle" fill="currentColor">4</text>
+<rect x="280" y="150" width="40" height="30" rx="2" fill="#e08a3c" fill-opacity="0.25" stroke="#e08a3c"/>
+<text x="300" y="170" font-size="12" text-anchor="middle" fill="currentColor">5</text>
+<rect x="328" y="150" width="40" height="30" rx="2" fill="#9a7fe0" fill-opacity="0.25" stroke="#9a7fe0"/>
+<text x="348" y="170" font-size="12" text-anchor="middle" fill="currentColor">6</text>
+<rect x="376" y="150" width="40" height="30" rx="2" fill="#4fb77a" fill-opacity="0.25" stroke="#4fb77a"/>
+<text x="396" y="170" font-size="12" text-anchor="middle" fill="currentColor">7</text>
+<text x="220" y="204" font-size="11" text-anchor="middle" fill="currentColor">the list: 8 places</text>
+<circle cx="64" cy="60" r="17" fill="#46a8c8" fill-opacity="0.3" stroke="#46a8c8"/>
+<text x="64" y="64" font-size="12" text-anchor="middle" fill="currentColor">0</text>
+<line x1="64" y1="78" x2="60" y2="146" stroke="#46a8c8" stroke-width="1" marker-end="url(#arrow)"/>
+<line x1="64" y1="78" x2="252" y2="146" stroke="#46a8c8" stroke-width="1" marker-end="url(#arrow)" stroke-dasharray="4 3"/>
+<circle cx="160" cy="60" r="17" fill="#e08a3c" fill-opacity="0.3" stroke="#e08a3c"/>
+<text x="160" y="64" font-size="12" text-anchor="middle" fill="currentColor">1</text>
+<line x1="160" y1="78" x2="108" y2="146" stroke="#e08a3c" stroke-width="1" marker-end="url(#arrow)"/>
+<line x1="160" y1="78" x2="300" y2="146" stroke="#e08a3c" stroke-width="1" marker-end="url(#arrow)" stroke-dasharray="4 3"/>
+<circle cx="256" cy="60" r="17" fill="#9a7fe0" fill-opacity="0.3" stroke="#9a7fe0"/>
+<text x="256" y="64" font-size="12" text-anchor="middle" fill="currentColor">2</text>
+<line x1="256" y1="78" x2="156" y2="146" stroke="#9a7fe0" stroke-width="1" marker-end="url(#arrow)"/>
+<line x1="256" y1="78" x2="348" y2="146" stroke="#9a7fe0" stroke-width="1" marker-end="url(#arrow)" stroke-dasharray="4 3"/>
+<circle cx="352" cy="60" r="17" fill="#4fb77a" fill-opacity="0.3" stroke="#4fb77a"/>
+<text x="352" y="64" font-size="12" text-anchor="middle" fill="currentColor">3</text>
+<line x1="352" y1="78" x2="204" y2="146" stroke="#4fb77a" stroke-width="1" marker-end="url(#arrow)"/>
+<line x1="352" y1="78" x2="396" y2="146" stroke="#4fb77a" stroke-width="1" marker-end="url(#arrow)" stroke-dasharray="4 3"/>
+<text x="220" y="26" font-size="11" text-anchor="middle" fill="currentColor">thread t: place t first, then t + 4 (dashed)</text>
+<text x="220" y="228" font-size="11" text-anchor="middle" fill="currentColor">neighbouring threads read neighbouring places at each step</text>
+</svg>

@@ -10,6 +10,8 @@ Lines with `//!` are for Moonforge: what is in the list, how much is run, and wh
 
 - `run main 2` starts 2 groups. Each has 4 threads, as `@workgroup_size(4)` says. Eight in all.
 
+![run main 2: two groups of four threads, and each thread reads and writes the place of its own id](figures/p5-dispatch.svg)
+
 > **Try it.** Give back each number times itself, plus 1.
 
 ```wgsl start list.wgsl
@@ -49,6 +51,8 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 A list may hold a million numbers, and a card runs only some thousands of threads at a time. So one thread often takes several: its own place, then the place as far on as there are threads, and so on until the list ends.
 
 Here 4 threads have 8 numbers. `ran` counts the threads, so you can see that nobody started more, and `done` counts the numbers worked on.
+
+![Four threads and eight numbers: each takes its own place, then the place as far on as there are threads](figures/p5-stride.svg)
 
 > **Then.** Let each of the 4 threads work on two numbers, so that each of the 8 is done once.
 
@@ -120,6 +124,8 @@ A thread can ask for three numbers:
 - `workgroup_id`: which group,
 - `local_invocation_index`: its place in the group,
 - `global_invocation_id`: both at once, its place among all.
+
+![Three groups of four: the group, the place in it, and the place among all, as each thread may ask](figures/p5-ids.svg)
 
 A card has dozens of such parts. When you start 1000 groups, each part takes one, and then the next that is waiting.
 
@@ -216,6 +222,8 @@ fn compare() {
 ## Rows and columns
 A table has two sides, and so can the threads. `@workgroup_size(4, 2)` is 4 across and 2 down, and `run main 2 3` starts 2 groups across and 3 down. Then `id.x` is the column, and `id.y` the row.
 
+![Groups of 4 by 2, started 2 across and 3 down: one thread for each cell of a table of 8 by 6](figures/p5-grid.svg)
+
 In memory the table is still one long list, row after row. How far along that list does row 2 begin?
 
 > **Then.** Write each cell's row times 10, plus its column, at the cell's own place in `out`.
@@ -278,6 +286,84 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 
 ## Why most were lost
 Two threads read the box in the same moment, add one each, and write the same number back. One of the two is lost, and with dozens at once, most are. How many depends on your card, and may change from run to run.
+
+```sim
+// Many threads add 1 to one box. Each plain add is two moves, a read and then a write, and others may come between: watch the box
+// fall behind the threads that have finished. Turn on atomic, and each add is one move that nobody can come between.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'threads', kind: 'number', default: 8, range: [2, 16, 1], says: 'How many threads each add 1 to the box' },
+          { name: 'atomic', kind: 'flag', default: false, says: 'Whether each add reads, adds and writes in one go' },
+        ],
+        measures: [{ name: 'box' }, { name: 'finished' }, { name: 'lost' }],
+      },
+      init(params, seed) {
+        return { box: 0, held: Array.from({ length: params.threads }, () => null), done: Array.from({ length: params.threads }, () => false), atomic: params.atomic, random: seed, last: null };
+      },
+      step(state) {
+        const waiting = state.done.map((one, at) => (one ? -1 : at)).filter((at) => at >= 0);
+        if (!waiting.length) return { ...state, last: null };
+        const [pick, random] = drawn(state.random);
+        const who = waiting[Math.floor(pick * waiting.length)];
+        const held = [...state.held];
+        const done = [...state.done];
+        let box = state.box;
+        if (state.atomic) (box += 1), (done[who] = true);
+        else if (held[who] === null) held[who] = box;
+        else (box = held[who] + 1), (done[who] = true);
+        return { ...state, box, held, done, random, last: who };
+      },
+      measures: (state) => {
+        const finished = state.done.filter(Boolean).length;
+        return { box: state.box, finished, lost: finished - state.box };
+      },
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const n = state.done.length;
+        const wide = Math.min(56, (view.width - 24) / n);
+        const left = (view.width - wide * n) / 2;
+        c.font = '13px sans-serif';
+        c.textAlign = 'center';
+        c.fillStyle = view.look.ink;
+        c.fillText('the box', view.width / 2, 28);
+        c.font = '28px sans-serif';
+        c.fillText(String(state.box), view.width / 2, 66);
+        c.font = '12px sans-serif';
+        state.done.forEach((done, at) => {
+          const x = left + at * wide + wide / 2;
+          const y = view.height / 2 + 30;
+          c.fillStyle = done ? view.look.tints.green : state.held[at] !== null ? view.look.tints.orange : view.look.faint;
+          c.beginPath();
+          c.arc(x, y, Math.min(18, wide / 2 - 3), 0, Math.PI * 2);
+          c.fill();
+          if (at === state.last) {
+            c.strokeStyle = view.look.accent;
+            c.lineWidth = 2;
+            c.beginPath();
+            c.moveTo(x, y - 22);
+            c.lineTo(view.width / 2, 74);
+            c.stroke();
+          }
+          c.fillStyle = view.look.ink;
+          c.fillText(state.held[at] !== null && !done ? `read ${state.held[at]}` : done ? 'done' : 'waits', x, y + 36);
+        });
+        const finished = state.done.filter(Boolean).length;
+        c.textAlign = 'left';
+        c.fillStyle = view.look.dim;
+        c.font = '13px sans-serif';
+        c.fillText(`${finished} of ${n} have added 1, and the box says ${state.box}: ${finished - state.box} lost.`, 12, view.height - 14);
+      },
+      says: (state) => `The box says ${state.box}, and ${state.done.filter(Boolean).length} threads have added to it.`,
+    },
+  },
+  { title: 'Adding to one box', steps: 40, rate: 3, charts: ['box', 'lost'] },
+);
+```
 
 So the box is `atomic`: `atomicAdd(&box, 1)` reads, adds and writes in one go, and nobody comes between.
 
@@ -437,6 +523,8 @@ The threads of a group share a small, very fast memory: `var<workgroup>`. And th
 
 So: put your number on the table, wait, then take what another put there.
 
+![The threads of a group put their numbers down at different moments, and none goes past the barrier until all have](figures/p5-barrier.svg)
+
 Here each group of 8 is to turn its numbers round. Without the barrier, some would take before the other has put anything down.
 
 > **Try it.** Put in the barrier, and take the right one.
@@ -580,6 +668,66 @@ A field of cells, each alive or not. In every round:
 That is all, and yet things walk about in it. This one is called a glider.
 
 All cells change at the same moment, so there are two fields: read from one and write to the other, and change over each round. `round` counts them. At the edge it goes on at the other side.
+
+```sim
+// A glider in the game of Life, one round a step. With two fields every cell reads the round before; with one, a cell reads
+// neighbours that this round has already changed. Watch the glider walk with two, and fall apart with one.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'size', kind: 'number', default: 10, range: [6, 16, 1], says: 'How many cells on each side of the field' },
+          { name: 'two fields', kind: 'flag', default: true, says: 'Read from one field and write the other, or write into the field being read' },
+        ],
+        measures: [{ name: 'alive' }, { name: 'round' }],
+      },
+      init(params) {
+        const n = params.size;
+        const cells = Array.from({ length: n * n }, () => 0);
+        for (const [x, y] of [[1, 0], [2, 1], [0, 2], [1, 2], [2, 2]]) cells[y * n + x] = 1;
+        return { n, cells, two: params['two fields'], round: 0 };
+      },
+      step(state) {
+        const { n } = state;
+        const read = state.two ? [...state.cells] : state.cells;
+        const next = state.two ? [...state.cells] : [...state.cells];
+        const from = state.two ? read : next;
+        for (let y = 0; y < n; y += 1)
+          for (let x = 0; x < n; x += 1) {
+            let around = 0;
+            for (let dy = -1; dy <= 1; dy += 1)
+              for (let dx = -1; dx <= 1; dx += 1) if (dx || dy) around += from[((y + dy + n) % n) * n + ((x + dx + n) % n)];
+            const alive = from[y * n + x];
+            next[y * n + x] = around === 3 || (alive === 1 && around === 2) ? 1 : 0;
+          }
+        return { ...state, cells: next, round: state.round + 1 };
+      },
+      measures: (state) => ({ alive: state.cells.reduce((sum, one) => sum + one, 0), round: state.round }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const { n } = state;
+        const side = Math.min(view.width - 24, view.height - 48) / n;
+        const left = (view.width - side * n) / 2;
+        for (let y = 0; y < n; y += 1)
+          for (let x = 0; x < n; x += 1) {
+            c.fillStyle = state.cells[y * n + x] ? view.look.accent : view.look.faint;
+            c.globalAlpha = state.cells[y * n + x] ? 1 : 0.25;
+            c.fillRect(left + x * side + 1, 12 + y * side + 1, side - 2, side - 2);
+          }
+        c.globalAlpha = 1;
+        c.fillStyle = view.look.dim;
+        c.font = '13px sans-serif';
+        c.fillText(`Round ${state.round}, ${state.two ? 'two fields' : 'one field'}: ${state.cells.reduce((s, one) => s + one, 0)} alive.`, 12, view.height - 14);
+      },
+      says: (state) => `Round ${state.round}: ${state.cells.reduce((s, one) => s + one, 0)} cells alive.`,
+    },
+  },
+  { title: 'One field or two', steps: 40, rate: 4, charts: ['alive'] },
+);
+```
 
 - Play the grid in Output.
 
