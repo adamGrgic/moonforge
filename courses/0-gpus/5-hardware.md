@@ -11,6 +11,74 @@ Both programs do the very same amount of work. One thread in eight has 32 times 
 
 On a card, threads march in step, some 16 to 64 together. Where one has much to do, all the others beside it wait. So `mixed` takes far longer.
 
+```sim
+// Lanes marching in step: a group's eight lanes take one step of work together, and a lane that is done waits, faint, until the
+// busiest lane of its group is done too. Watch how long the groups take when the busy items are spread, one in each group, and when
+// they sit together in one group.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'spread', kind: 'flag', default: true, says: 'Whether the busy items are spread, one in every group, or together in one' },
+          { name: 'heavy', kind: 'number', default: 8, range: [2, 16, 1], says: 'How many times the work of an easy item a busy one has' },
+        ],
+        measures: [{ name: 'steps' }, { name: 'waiting' }],
+      },
+      init(params) {
+        // Eight groups of eight lanes, and eight busy items among the 64.
+        const work = Array.from({ length: 64 }, (_, at) => ((params.spread ? at % 8 === 0 : at < 8) ? params.heavy : 1));
+        return { work, group: 0, done: 0, steps: 0, idle: 0, busy: 0 };
+      },
+      step(state) {
+        if (state.group >= 8) return state;
+        const lanes = state.work.slice(state.group * 8, state.group * 8 + 8);
+        const longest = Math.max(...lanes);
+        const done = state.done + 1;
+        const idle = state.idle + lanes.filter((one) => one < done).length;
+        const busy = state.busy + 8;
+        return done >= longest ? { ...state, group: state.group + 1, done: 0, steps: state.steps + 1, idle, busy } : { ...state, done, steps: state.steps + 1, idle, busy };
+      },
+      measures: (state) => ({ steps: state.steps, waiting: state.busy ? Math.round((100 * state.idle) / state.busy) : 0 }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const most = Math.max(...state.work);
+        const tall = (view.height - 70) / 8;
+        c.font = '12px sans-serif';
+        for (let g = 0; g < 8; g += 1) {
+          const y = 12 + g * tall;
+          c.fillStyle = view.look.dim;
+          c.fillText(`group ${g}`, 4, y + tall / 2 + 4);
+          for (let lane = 0; lane < 8; lane += 1) {
+            const need = state.work[g * 8 + lane];
+            const did = g < state.group ? need : g === state.group ? Math.min(need, state.done) : 0;
+            const x = 60 + lane * ((view.width - 70) / 8);
+            const w = (view.width - 70) / 8 - 6;
+            c.fillStyle = view.look.faint;
+            c.fillRect(x, y + 2, w, tall - 6);
+            c.fillStyle = need > 1 ? view.look.tints.orange : view.look.accent;
+            c.fillRect(x, y + 2, (w * did) / most, tall - 6);
+            // A lane that is done while its group still works only waits.
+            if (g === state.group && did >= need && state.done > 0) {
+              c.fillStyle = view.look.ink;
+              c.fillText('waits', x + 4, y + tall / 2 + 4);
+            }
+          }
+        }
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        const now = state.group >= 8 ? 'All eight groups are done' : `Group ${state.group} at step ${state.done}`;
+        c.fillText(`${now}: ${state.steps} steps so far, and lanes waited ${state.busy ? Math.round((100 * state.idle) / state.busy) : 0}% of them.`, 12, view.height - 16);
+      },
+      says: (state) => `${state.steps} steps, lanes idle ${state.busy ? Math.round((100 * state.idle) / state.busy) : 0}% of the time.`,
+    },
+  },
+  { title: 'A group waits for its busiest lane', steps: 140, rate: 12, charts: ['steps', 'waiting'] },
+);
+```
+
 > **Try it.** Guess the two times before you run it. Then make the busy ones 1 in 64, and guess again.
 
 ```wgsl start step.wgsl
@@ -44,6 +112,15 @@ Mostly you cannot choose which items are hard: they come as they come. Here item
 What you can choose is **which thread takes which item**. Only `item(t)` decides it. Let the first 8192 threads, 128 whole groups, take the busy items in order: thread `t` takes item `8t`. The threads after them take the others in order: 1 to 7, then 9 to 15, and so on.
 
 `who` shows the item each thread took, and `tally` runs last to see that every item was taken once and none twice. Watch the time of `sorted` against `mixed`.
+
+```diagram
+across
+title: Which item each thread takes: the busy items first, in whole groups of their own, then the easy ones in order
+first[Threads 0 to 8191]:::1 -- item 8t --> busy[Items 0, 8, 16 and on: all busy]:::2
+rest[Threads 8192 to 65535]:::1 -- in order --> easy[Items 1 to 7, 9 to 15 and on: all easy]:::0
+busy --> slow(128 groups, every lane busy)
+easy --> quick(896 groups, every lane easy)
+```
 
 > **Then.** Write `item(t)`. Work out on paper which items threads 8192 and 8199 take before you write it.
 
@@ -155,6 +232,8 @@ In the algorithms course, going along a row was quick and down a column slow. He
 
 A card looks at what the threads beside each other want at the same moment, and fetches it in one piece. So on many cards the columns win.
 
+![Four neighbouring threads at one step: down a column their reads are four pieces apart, along a row they are one piece](figures/p7-reads.svg)
+
 > **Try it.** Run it. Which way is quicker on your card, and by how much? Why would a processor say the opposite?
 
 ```wgsl start order.wgsl
@@ -188,6 +267,15 @@ Some work goes both ways. To **turn a table over**, row 5 of `a` becomes column 
 The way out is the group's table. A group of 8 × 8 reads a square of `a` the quick way, row by row, into `tile`. After the barrier it writes the square to its turned place in `b`, also row by row. Only inside `tile`, which is fast, does anything go down a column.
 
 Where each thread writes is given: `x2` and `y2`. `clear` wipes `b` after `plain`, and `look` counts the places of `b` that are wrong.
+
+```diagram
+across
+title: Turning a table over, plainly and through the group's table: only the tile is ever gone down a column
+a[a, in memory]:::0 -- plain: read along a row --> p(one thread):::3
+p -- write down a column: slow --> b[b, in memory]:::2
+a -- tiled: read a square row by row --> tile(tile, in the group: quick either way):::1
+tile -- after the barrier, write the turned square row by row --> b
+```
 
 > **Then.** Say which number of `tile`, and not of `a`, belongs at `(x2, y2)`. Turn a square of 2 × 2 on paper first.
 
@@ -287,6 +375,56 @@ All come to the same sum. How long they take is another matter.
 
 This is why a histogram is counted on the group's table first, and why good programs avoid asking everyone to agree.
 
+```sim
+// Many threads adding 1 to few counters: a counter takes one add at a time, so the others queue. Watch the queues drain, and how
+// the steps it takes fall as the same adds are spread over more counters.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'threads', kind: 'number', default: 256, range: [64, 512, 64], says: 'How many threads each add 1' },
+          { name: 'counters', kind: 'number', default: 1, range: [1, 32, 1], says: 'How many counters the adds are spread over' },
+        ],
+        measures: [{ name: 'waiting' }, { name: 'steps' }],
+      },
+      init(params) {
+        const queues = Array.from({ length: params.counters }, (_, at) => Math.floor(params.threads / params.counters) + (at < params.threads % params.counters ? 1 : 0));
+        return { queues, counted: 0, steps: 0, threads: params.threads };
+      },
+      step(state) {
+        if (state.queues.every((one) => one === 0)) return state;
+        // In each step every counter takes the next add of its own queue: one each, never two.
+        const served = state.queues.filter((one) => one > 0).length;
+        return { ...state, queues: state.queues.map((one) => Math.max(0, one - 1)), counted: state.counted + served, steps: state.steps + 1 };
+      },
+      measures: (state) => ({ waiting: state.queues.reduce((sum, one) => sum + one, 0), steps: state.steps }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const n = state.queues.length;
+        const wide = (view.width - 24) / n;
+        const most = Math.ceil(state.threads / n);
+        const floor = view.height - 40;
+        const scale = (floor - 20) / Math.max(most, 1);
+        state.queues.forEach((one, at) => {
+          c.fillStyle = view.look.faint;
+          c.fillRect(12 + at * wide + 1, floor - most * scale, Math.max(1, wide - 2), most * scale);
+          c.fillStyle = view.look.accent;
+          c.fillRect(12 + at * wide + 1, floor - one * scale, Math.max(1, wide - 2), one * scale);
+        });
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        c.fillText(`${state.counted} of ${state.threads} adds done in ${state.steps} steps; each bar is a counter's queue.`, 12, view.height - 14);
+      },
+      says: (state) => `${state.counted} of ${state.threads} adds done in ${state.steps} steps.`,
+    },
+  },
+  { title: 'Queues at the counters', steps: 520, rate: 30, charts: ['waiting'] },
+);
+```
+
 > **Try it.** Which is quickest here? Then let each group hold 256 threads in `first`, and run a quarter as many groups.
 
 ```wgsl start counter.wgsl
@@ -323,6 +461,14 @@ Here is `first` as somebody changed it: groups of 256 threads, and a quarter as 
 It comes to 0, every time, on every card. Nothing crashed and nothing was refused: every thread did what it was told.
 
 Read it as one thread would, thread 0, then thread 255. Which of them goes to the counter?
+
+```diagram
+title: Each of a group's 256 threads asks the same question of its own place, and the answer decides who goes to the counter
+t0[Thread 0: place 0]:::0 --> ask{place == 256?}:::3
+t1[Thread 1: place 1]:::0 --> ask
+tn[Thread 255: place 255]:::0 --> ask
+ask -- no, for every one of them --> none(Nobody adds the table to the counter):::2
+```
 
 > **Then.** Find why nobody goes to the counter, and mend it so that exactly one thread of each group does.
 
@@ -367,6 +513,15 @@ Now with eight boxes in place of one counter. 4096 numbers between 0 and 1 are e
 Each group counts its 64 numbers on its own `table` of eight. Then, after the barrier, the first eight threads of the group each take one box of the table: they write it into the group's row of `mine`, and add it to `boxes` once.
 
 The grid shows `mine`: a row for each group. The rows differ, and yet each comes near the same shape.
+
+```diagram
+across
+title: A histogram counted at home: 64 adds to the group's own table, and only 8 to the boxes every group shares
+n[64 numbers of a group]:::0 -- each adds 1 to its box --> t(table: 8 boxes, in the group):::1
+t -- barrier --> e[Threads 0 to 7, a box each]:::3
+e -- write --> m[The group's row of mine]:::2
+e -- add once --> b[boxes, shared by all 64 groups]:::2
+```
 
 > **Then.** Count on the table, wait, and let the first eight threads carry it out.
 
@@ -433,6 +588,8 @@ Both of these do the same 65,536 threads of work. One sends them one by one, the
 
 It is the most common mistake of beginners, and the easiest to mend.
 
+![A row of 32 lanes runs one group at a time: a group of one thread leaves 31 lanes empty, a group of 64 fills two rows](figures/p7-bus.svg)
+
 > **Try it.** Run it, then try groups of 8, 16 and 32 for `tiny`, with as many fewer groups. From where on does it not matter any more?
 
 ```wgsl start bus.wgsl
@@ -468,6 +625,8 @@ Real work seldom comes in a number the bus divides. Here there are **1000** item
 So the usual way is: round the number of groups up, and let every thread first ask whether it has an item at all. `arrayLength(&out)` says how many there are.
 
 `done` counts the items that were worked on.
+
+![1000 items in groups of 64: fifteen full groups carry 960, and the sixteenth carries 40, with 24 threads past the end](figures/p7-last.svg)
 
 > **Then.** Make it work every one of the 1000 items once, and nothing more.
 
@@ -606,3 +765,20 @@ fn poly(@builtin(global_invocation_id) id: vec3u) {
   out[id.x] = fma(fma(fma(fma(2.0, x, -3.0), x, 1.0), x, -4.0), x, 5.0);
 }
 ```
+
+
+## Two speeds, and the lesser wins
+What a program reaches is set by the lesser of two speeds: how fast the card sums, and how fast memory feeds it. Count the sums a program does for each byte it moves. Few, as in `copy` and `poly`, and memory holds it back. Many, as in `strong.wgsl` above, which moves nothing, and the sums do.
+
+Here is a made-up card, though a likely one: 20 TFLOPS of sums, and memory that moves half a million million bytes a second.
+
+| Sums for each byte moved | At most, in TFLOPS | Held back by |
+|---:|---:|---|
+| 0.125 (`copy`) | 0.06 | memory |
+| 1 (`poly`) | 0.5 | memory |
+| 4 | 2 | memory |
+| 16 | 8 | memory |
+| 40 | 20 | both |
+| 100 | 20 | sums |
+
+This is why fast programs on a card keep what they read in the group's table and use it many times over.
