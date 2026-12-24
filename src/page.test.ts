@@ -5,7 +5,7 @@ import { groupOf, groups, views } from '../../moonglass/src/core/dock.ts';
 import { info } from './info.ts';
 import { piecesOf } from './notebook.ts';
 import { close, dock as docked, group } from '../../moonglass/src/core/dock.ts';
-import { atLevel, checkedAt, doneIn, indexed, levelOf, readingAt, besideFor, besideOf, laidOf, blanksIn, closable, fillBlank, focusOf, isBlank, isPage, nextBlank, openOnPage, pageDock, sectionOf, sectionLine, sectionsOf, shownOf, withSections } from './page.ts';
+import { atLevel, checkedAt, doneIn, sectionFor, indexed, levelOf, readingAt, besideFor, besideOf, laidOf, blanksIn, closable, fillBlank, focusOf, isBlank, isPage, nextBlank, openOnPage, pageDock, sectionOf, sectionLine, sectionsOf, shownOf, withSections } from './page.ts';
 
 const LESSON = `A processor has no "repeat". It runs one line, then the next.
 
@@ -184,4 +184,26 @@ test('Check my answer stands under the lesson’s file of the lab’s kind, and 
   assert.equal(checkedAt(pieces, { kind: 'assembly' }), -1);
   assert.equal(checkedAt(pieces, { kind: 'program', tests: 'x' }), -1, 'no file of its kind');
   assert.equal(checkedAt(pieces, null), -1);
+});
+
+test('every lesson line holds its plan under it, the open one’s and every other’s, and a lesson taken into its folder opens from it', () => {
+  const plan = sectionsOf(piecesOf(LESSON, files));
+  const nodes = [
+    { id: 'p1', name: 'Networks', kind: 'project', children: [
+      { id: 'a', name: '1 · A neuron', kind: 'part', children: [
+        { id: 'a/x', name: '1 · A neuron, and a few more', kind: 'folder', children: [{ id: 'a/x/l', name: 'Lesson', kind: 'lesson' }, { id: 'a/x/f', name: 'n.py', kind: 'program' }] },
+        { id: 'a/y', name: '2 · What one cannot do', kind: 'folder', children: [{ id: 'a/y/l', name: 'Lesson', kind: 'lesson' }, { id: 'a/y/f', name: 'm.py', kind: 'program' }] },
+      ] },
+      { id: 'b', name: '2 · A list', kind: 'part', children: [{ id: 'b/l', name: 'Lesson', kind: 'lesson' }, { id: 'b/f', name: 'list.s', kind: 'assembly' }] },
+    ] },
+  ];
+  const others = new Map([['a/y/l', plan], ['b/l', plan]]);
+  const all = indexed(withSections(nodes, 'a/x/l', plan, (file) => (file === 'f1' ? 'a/x/f' : file), others), { done: new Set(['b/l']), now: 'a/x/l', reading: 0 });
+  const part = all[0]!.children![0]!;
+  const [open, next] = part.children!;
+  assert.deepEqual(open!.children!.map((one) => one.name), ['Introduction', 'Try it']);
+  assert.deepEqual([next!.name, (next as { opens?: string }).opens, next!.children!.map((one) => [one.name, sectionFor(one.id), one.state])], ['2 · What one cannot do', 'a/y/l', [['Introduction', 'a/y/l', 'later'], ['Try it', 'a/y/l', 'later']]]);
+  const whole = all[0]!.children![1]!;
+  assert.deepEqual([(whole as { opens?: string }).opens, whole.children!.map((one) => one.state)], ['b/l', ['done', 'done']], 'a part that is one lesson, done, its plan read');
+  assert.equal((open as { opens?: string }).opens, 'a/x/l');
 });

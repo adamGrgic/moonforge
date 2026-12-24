@@ -120,13 +120,24 @@ export function sectionsOf(pieces: readonly Piece[]): Section[] {
 }
 
 const SECTION = 'section:';
-export const sectionLine = (at: number): string => `${SECTION}${at}`;
-/** The section a line of the tree is, by its number among the lesson's; null for any other line. */
-export const sectionOf = (line: string): number | null => (line.startsWith(SECTION) ? Number(line.slice(SECTION.length)) : null);
+/** A section's line: by its number among the open lesson's, or among another lesson's, whose line follows it after `@`. */
+export const sectionLine = (at: number, of?: string): string => `${SECTION}${at}${of ? `@${of}` : ''}`;
+/** The section a line of the tree is, by its number among its lesson's; null for any other line. */
+export const sectionOf = (line: string): number | null => (line.startsWith(SECTION) ? Number.parseInt(line.slice(SECTION.length), 10) : null);
+/** The lesson a section's line is of, where it is not the open one's: its line; null for the open lesson's and for any other line. */
+export const sectionFor = (line: string): string | null => (line.startsWith(SECTION) && line.includes('@') ? line.slice(line.indexOf('@') + 1) : null);
 
 /** The tree with the lesson's sections in the place of its line, among what stands beside it, and without the lines of the files they
  *  stand for (`fileLine` names a file's line); as it was where that line is not in it. A file's section keeps its kind's sign. */
-export function withSections(nodes: readonly OutlineNode[], lesson: string | null, sections: readonly Section[], fileLine: (file: string) => string = (file) => file): OutlineNode[] {
+export function withSections(nodes: readonly OutlineNode[], lesson: string | null, sections: readonly Section[], fileLine: (file: string) => string = (file) => file, others: ReadonlyMap<string, readonly Section[]> = new Map()): OutlineNode[] {
+  // Every other lesson holds its plan under its line, its words' sections alone, to be unfolded or gone to.
+  const planned = (all: readonly OutlineNode[]): OutlineNode[] =>
+    all.map((one) => {
+      const plan = one.id !== lesson ? others.get(one.id)?.filter((each) => !each.file) : undefined;
+      if (plan?.length) return { ...one, children: plan.map((each, k): OutlineNode => ({ id: sectionLine(k, one.id), name: each.name, kind: 'section' })) };
+      return one.children ? { ...one, children: planned(one.children) } : one;
+    });
+  nodes = others.size ? planned(nodes) : nodes;
   if (!lesson || !sections.length) return [...nodes];
   const files = new Map(sections.flatMap((one) => (one.file ? [[fileLine(one.file), one.file] as const] : [])));
   const put = (all: readonly OutlineNode[]): OutlineNode[] => {
@@ -202,7 +213,7 @@ export function indexed(nodes: readonly OutlineNode[], { done, now, reading }: P
     const here = reading === null ? null : (shown.filter((one) => one <= reading).at(-1) ?? null);
     for (const one of list) {
       const section = sectionOf(one.id);
-      if (section !== null) {
+      if (section !== null && sectionFor(one.id) === null) {
         if (one.kind === 'section') lines.push(marked(one, here === null ? 'later' : section < here ? 'done' : section === here ? 'now' : 'later', true));
         continue;
       }
@@ -210,7 +221,9 @@ export function indexed(nodes: readonly OutlineNode[], { done, now, reading }: P
       if (one.kind === 'lesson' || one.kind === 'notebook') {
         const stand: Stand = done.has(one.id) ? 'done' : one.id === now ? 'now' : 'later';
         lessons.push(stand);
-        lines.push(marked({ ...one, children: undefined }, stand));
+        // Its plan, all read where it is done, else not begun.
+        const plan = one.children?.filter((each) => sectionFor(each.id) !== null).map((each) => marked(each, stand === 'done' ? 'done' : 'later', true));
+        lines.push(marked({ ...one, children: plan?.length ? plan : undefined }, stand));
         continue;
       }
       const under = walk(one.children ?? []);
@@ -218,7 +231,9 @@ export function indexed(nodes: readonly OutlineNode[], { done, now, reading }: P
       const own = under.lines.filter((each) => each.kind === 'lesson' || each.kind === 'notebook');
       const opened = under.lines.some((each) => sectionOf(each.id) !== null);
       const single = (own.length === 1 && under.lines.length === 1) || (opened && own.length === 0 && !under.lines.some((each) => each.kind === 'folder' || each.kind === 'part'));
-      const children = single && own.length === 1 ? [] : under.lines;
+      // Taken into its folder or part, a lesson's plan goes with it, and a press on the line opens the lesson (`opens`).
+      const children = single && own.length === 1 ? (own[0]!.children ?? []) : under.lines;
+      const opens = single ? (own.length === 1 ? own[0]!.id : now) : undefined;
       const stand: Stand = single
         ? opened
           ? done.has(now ?? '') ? 'done' : 'now'
@@ -229,7 +244,7 @@ export function indexed(nodes: readonly OutlineNode[], { done, now, reading }: P
             ? 'now'
             : 'later';
       lessons.push(...(single ? [stand] : under.lessons.length ? under.lessons : []));
-      const line = { ...one, children: children.length ? children : undefined };
+      const line = { ...one, children: children.length ? children : undefined, ...(opens ? { opens } : {}) };
       lines.push(one.kind === 'project' ? line : marked(line, stand));
     }
     return { lines, lessons };

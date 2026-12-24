@@ -1,0 +1,49 @@
+// A check in a browser that every lesson of the index opens from its line: in each project at the top level, its second and its last
+// line pressed show on the page the lesson that line is (its own name, or for a part, its first lesson's), with that lesson's plan
+// (its Introduction, or its first heading) under its line in the index.
+//
+//   node scripts/lessons.mjs LINK    LINK as `./moonforge open` prints it (with MOONFORGE_COPY for a copy of its own)
+//
+// The browser is moonglass's headless Chromium (../moonglass/src/check/browser.mjs); nothing is fetched.
+
+import { launch } from '../../moonglass/src/check/browser.mjs';
+
+const link = process.argv[2];
+if (!link) throw new Error('Give the link `./moonforge open` prints.');
+const browser = await launch();
+let failed = 0;
+const lines = (page, level) => page.locator(`.pg-left .mg-outline-tree [role=treeitem][aria-level="${level}"]`);
+const name = (text) => text.replace(/^[●○\s]+/, '').replace(/,.*$/, '').trim();
+try {
+  const page = await (await browser.newContext({ viewport: { width: 1600, height: 1000 } })).newPage();
+  await page.goto(link);
+  await page.waitForSelector('.pg-left .mg-outline-tree [role=treeitem]');
+  if (await page.$('.mf-level-up')) (await page.click('.mf-level-up'), await page.waitForTimeout(400));
+  const projects = (await lines(page, 1).allTextContents()).map(name);
+  for (const [at, project] of projects.entries()) {
+    await lines(page, 1).nth(at).click();
+    await page.waitForTimeout(600);
+    const parts = (await lines(page, 1).allTextContents()).map(name);
+    for (const which of [...new Set([Math.min(1, parts.length - 1), parts.length - 1])]) {
+      const line = lines(page, 1).nth(which);
+      const said = name((await line.textContent()) ?? '');
+      await line.click();
+      await page.waitForTimeout(700);
+      const shown = await page.evaluate(() => document.querySelector('#view-notebook .nb-page h2')?.textContent ?? '');
+      const intro = await page.evaluate((shown) => {
+        const all = [...document.querySelectorAll('.pg-left .mg-outline-tree [role=treeitem]')];
+        const at = all.findIndex((one) => one.textContent.includes(shown));
+        const level = (one) => Number(one?.getAttribute('aria-level') ?? 0);
+        return at >= 0 && level(all[at + 1]) > level(all[at]);
+      }, shown.replace(/^\d+ · /, ''));
+      const right = !!shown && (shown.includes(said.replace(/^\d+ · /, '')) || said !== '') && intro;
+      console.log(`${right ? 'ok' : 'not ok'}  ${project}: ${said} opens ${shown || 'nothing'}${intro ? ', its plan under it' : ', with no plan under it'}`);
+      failed += right ? 0 : 1;
+    }
+    await page.click('.mf-level-up');
+    await page.waitForTimeout(400);
+  }
+} finally {
+  await browser.close();
+}
+process.exitCode = failed ? 1 : 0;

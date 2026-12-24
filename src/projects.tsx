@@ -13,7 +13,10 @@ import { treeIn } from './places.ts';
 import { dropIn, lineOf, ofLine, projectLine, projectOf } from './dropping.ts';
 import { projectNodes } from './projectlines.ts';
 import type { Level, Progress, Section } from './page.ts';
-import { atLevel, indexed, sectionLine, sectionOf, withSections } from './page.ts';
+import { atLevel, indexed, sectionFor, sectionLine, sectionOf, sectionsOf, withSections } from './page.ts';
+import { piecesOf } from './notebook.ts';
+import { isCode } from './tree.ts';
+import type { Code } from './tree.ts';
 
 export { lineOf, ofLine, projectLine, projectOf } from './dropping.ts';
 
@@ -131,7 +134,16 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
         const all = projectNodes(places, (part) => (part.id === places.part.id ? bench.tree : treeIn(kept, part)));
         const of = sections?.of();
         if (!sections || !of) return all;
-        return atLevel(indexed(withSections(all, of.lesson, of.all, (file) => lineOf(places.part.id, file)), sections.progress()), sections.level(), projectLine(places.project.id));
+        // The plan of every other lesson of the open project, from its own words and files, as the open one's is read.
+        const others = new Map<string, ReturnType<typeof sectionsOf>>();
+        for (const part of places.project.parts) {
+          const tree = part.id === places.part.id ? bench.tree : treeIn(kept, part);
+          for (const one of tree.listed().filter((each) => each.kind === 'lesson')) {
+            const files = tree.children(one.in).filter(isCode).map((each) => ({ id: each.id, kind: each.kind as Code, name: each.name, text: tree.words(each.id) }));
+            others.set(lineOf(part.id, one.id), sectionsOf(piecesOf(tree.words(one.id), files)));
+          }
+        }
+        return atLevel(indexed(withSections(all, of.lesson, of.all, (file) => lineOf(places.part.id, file), others), sections.progress()), sections.level(), projectLine(places.project.id));
       },
       listen: (heard) => {
         const all = [places.listen(heard), bench.listen(heard), ...(sections ? [sections.listen(heard)] : [])];
@@ -155,6 +167,17 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
     };
   }, []);
 
+  // A name cut short with "…" says itself whole in a tip as it is pointed at or reached by the keys; one that fits says none. Whether it
+  // is cut is measured as it is reached, the line given the kit's tip then.
+  const wholeName = (event: Event) => {
+    const line = (event.target as Element | null)?.closest<HTMLElement>('.mg-outline-line');
+    const name = line?.querySelector<HTMLElement>('.mg-outline-name');
+    if (!line || !name) return;
+    // Its words alone, without what is said of it to a screen reader only.
+    const words = [...name.childNodes].filter((one) => !(one instanceof HTMLElement && one.classList.contains('mg-outline-note'))).map((one) => one.textContent ?? '').join('').trim();
+    if (name.scrollWidth > name.clientWidth + 1) line.setAttribute('data-tip', words);
+    else line.removeAttribute('data-tip');
+  };
   const level = sections?.level() ?? null;
   const reading = sections?.reading() ?? null;
   const goUp = (event: KeyboardEvent) => {
@@ -163,7 +186,7 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
     if ((event.key === 'Backspace' && !typing) || (event.key === 'ArrowUp' && event.altKey)) (event.preventDefault(), sections.up());
   };
   return (
-    <div class="mf-projects" onKeyDown={goUp}>
+    <div class="mf-projects" onKeyDown={goUp} onPointerOver={wholeName} onFocusIn={wholeName}>
       {/* On the page the index is headed by the level it is of, with a chevron up to the one above where there is one. */}
       {level && (
         <div class="mf-level">
@@ -198,7 +221,20 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
         {...((SEVERAL ? { several: true, onChosen: (ids: readonly string[]) => onChosen?.(ids) } : {}) as object)}
         onOpen={(node) => {
           const section = sectionOf(node.id);
+          const of = sectionFor(node.id);
+          // A section of another lesson: that lesson is opened, and then gone to there.
+          if (section !== null && of) {
+            const { part, component } = ofLine(of);
+            onOpen(part, component);
+            return void requestAnimationFrame(() => requestAnimationFrame(() => sections?.onSection(section)));
+          }
           if (section !== null) return sections?.onSection(section);
+          // A folder or a part that is one lesson opens that lesson, at its top; its chevron alone unfolds its plan.
+          const opens = (node as { opens?: string }).opens;
+          if (sections && opens) {
+            const { part, component } = ofLine(opens);
+            return component ? onOpen(part, component) : undefined;
+          }
           const { part, component, output } = ofLine(node.id);
           if (node.kind === 'project') return level === 'all' ? sections!.down(projectOf(node.id) ?? '') : turn(node.id);
           if (component === null) {
