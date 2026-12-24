@@ -7,6 +7,15 @@ Ordinary programs are rules somebody wrote. In **machine learning** you write a 
 
 Here are flats: how large, and what they cost. The rule is a line: `price = w * size + b`. Two numbers are open, `w` and `b`. They are called **parameters**, and the rule is a **model**.
 
+```diagram
+across
+title: A model: a rule with open numbers, found from examples, then asked about something new
+ex[Examples: sizes and prices]:::0 -- found from --> wb(The numbers w and b):::1
+wb --> model[The rule: w times size, plus b]:::2
+flat[A new flat's size]:::3 --> model
+model --> price(Its price, as the model guesses it):::4
+```
+
 - Run it. The dots are the examples, the other dots are what the model says.
 - With w = 1 and b = 0 it says far too little.
 
@@ -100,6 +109,8 @@ Somebody typed the last price as 35, where it was 355. Now the line through the 
 
 You can still choose which two flats to draw through. Not every pair is as good: two flats close together give a slope that a little noise throws far off.
 
+![The same mistake of 10 in one point: through two points close together the line tilts far off the true one, through two far apart it hardly moves](figures/ml1-two-points.svg)
+
 > **Then.** Set `PICK` to the places of two flats in the list, so that the line is never more than 6 off any of the seven that were typed right.
 
 ```python start typo.py
@@ -150,6 +161,8 @@ To get better by itself, the computer needs **one number** that says how wrong t
 
 The usual one: at each example take the difference, square it, and take the mean. Squaring does two things. Too much and too little both count, and one large mistake counts more than many small ones.
 
+![Each mistake drawn as a square on the gap between an example and the line: the loss is the mean of their areas, and one large mistake makes the largest square](figures/ml1-squares.svg)
+
 The chart shows the loss for many values of `w`. It is a valley, and the best `w` is at its floor. Learning is finding the floor.
 
 **In practice.** The mean of the squared differences is the usual loss wherever a model guesses a number, such as a price or a temperature. Because big mistakes count most, a few wild examples can pull the whole model towards them.
@@ -190,6 +203,17 @@ def loss(w, b):
 There is another way to say how wrong: the mean of the mistakes' sizes, with no squaring. The two can disagree about which model is better.
 
 Model A is 10 off at every flat. Model B is exactly right at seven flats, and 40 off at the eighth.
+
+How each way counts a mistake of each size, as a chart:
+
+| Mistake | Its size | Its square |
+|---:|---:|---:|
+| 0 | 0 | 0 |
+| 5 | 5 | 25 |
+| 10 | 10 | 100 |
+| 20 | 20 | 400 |
+| 30 | 30 | 900 |
+| 40 | 40 | 1600 |
 
 > **Then.** Write `squared(errors)` and `absolute(errors)`. Before you run it, decide which model each one calls better, and write `'A'` or `'B'` in the two names below.
 
@@ -295,7 +319,7 @@ The slope can be felt by trying: how much does the loss change if `w` is a tiny 
 - A slope above 0: going right goes up. So step left.
 - The step is the slope times a small number, the **learning rate**. Steep slopes make long steps, and near the floor they get short by themselves.
 
-With a rate of 0.1 each step closes a fifth of the gap. See the table as a chart: the loss falls fast, then slowly.
+At a rate of 0.1 each step closes a fifth of the gap: see the table as a chart. Then play the valley below it.
 
 | Step | w | Loss |
 |---:|---:|---:|
@@ -308,6 +332,59 @@ With a rate of 0.1 each step closes a fifth of the gap. See the table as a chart
 | 10 | 2.678 | 1.104 |
 | 15 | 2.894 | 1.011 |
 | 20 | 2.965 | 1.001 |
+
+```sim
+// Gradient descent on the valley (w - 3)² + 1: watch each step's length follow the slope, long where it is steep and short near the floor.
+// Change the rate and where it starts: a small rate creeps, a larger one gets there in fewer steps.
+simContract(
+  {
+    model: {
+      meta: {
+        params: [
+          { name: 'rate', kind: 'number', default: 0.1, range: [0.02, 0.45, 0.01], says: 'How long a step is, for each unit of slope' },
+          { name: 'start', kind: 'number', default: -1, range: [-2, 8, 0.5], says: 'The w it starts from' },
+        ],
+        measures: [{ name: 'loss' }, { name: 'w' }],
+      },
+      init: (params) => ({ w: params.start, rate: params.rate, trail: [params.start], steps: 0 }),
+      step(state) {
+        const w = state.w - state.rate * 2 * (state.w - 3);
+        return { ...state, w, trail: [...state.trail, w].slice(-30), steps: state.steps + 1 };
+      },
+      measures: (state) => ({ loss: (state.w - 3) ** 2 + 1, w: state.w }),
+    },
+    stage: {
+      kind: '2d',
+      draw(c, state, view) {
+        const x = (w) => 30 + ((w + 2) / 10) * (view.width - 60);
+        const y = (loss) => view.height - 40 - (loss / 27) * (view.height - 70);
+        c.strokeStyle = view.look.dim;
+        c.lineWidth = 2;
+        c.beginPath();
+        for (let w = -2; w <= 8.001; w += 0.1) (w === -2 ? c.moveTo : c.lineTo).call(c, x(w), y((w - 3) ** 2 + 1));
+        c.stroke();
+        c.fillStyle = view.look.faint;
+        for (const w of state.trail) c.fillRect(x(w) - 3, y((w - 3) ** 2 + 1) - 3, 6, 6);
+        const slope = 2 * (state.w - 3);
+        c.strokeStyle = view.look.accent;
+        c.beginPath();
+        c.moveTo(x(state.w - 0.8), y((state.w - 3) ** 2 + 1 - 0.8 * slope));
+        c.lineTo(x(state.w + 0.8), y((state.w - 3) ** 2 + 1 + 0.8 * slope));
+        c.stroke();
+        c.fillStyle = view.look.accent;
+        c.beginPath();
+        c.arc(x(state.w), y((state.w - 3) ** 2 + 1), 7, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = view.look.ink;
+        c.font = '13px sans-serif';
+        c.fillText(`step ${state.steps}: w = ${state.w.toFixed(3)}, slope ${slope.toFixed(2)}, next step ${(-state.rate * slope).toFixed(3)}`, 30, view.height - 12);
+      },
+      says: (state) => `After ${state.steps} steps w is ${state.w.toFixed(3)}, and the floor is at 3.`,
+    },
+  },
+  { title: 'Rolling down the valley', steps: 40, rate: 4, charts: ['loss'] },
+);
+```
 
 **In practice.** Nearly every neural network, language models among them, is trained by a form of gradient descent. There are only far more parameters.
 
@@ -472,6 +549,8 @@ The learning rate is the number people turn most. Run it and look at the three l
 
 On this valley there is an exact border. Above it, every step ends higher.
 
+![The same valley walked with a rate too small, one about right, and one too large, whose every jump lands higher than the last](figures/ml1-steps.svg)
+
 **In practice.** The learning rate is usually the first thing looked at when training goes wrong. Large models often begin with a small rate, raise it, and then lower it slowly as they near the floor.
 
 > **Try it.** Find a rate for `BEST` that is at the floor within 5 steps, closer than 0.001. Then find the border where it begins to fly away.
@@ -619,6 +698,19 @@ The loss of one example is `(w·x + b - y)²`. Call what is in the brackets `err
 - the slope for `b` is `2 · error`.
 
 Over all examples, take the mean. Read it: a parameter is to blame as much as the mistake is large **and** as its input was.
+
+```diagram
+across
+title: One example's loss, built step by step from w and b: the slope of each is the blame handed back along its arrows
+w[w]:::1 --> times(w times x)
+x[x]:::0 --> times
+times --> plus(plus b)
+b[b]:::1 --> plus
+plus -- the guess --> error(less y: the error)
+y[y]:::0 --> error
+error --> square(squared):::2
+square --> loss[The loss]:::3
+```
 
 **In practice.** Real training does not feel its slopes by trying, since that is far too slow. A program works them out, as you did here on paper.
 
@@ -806,6 +898,16 @@ def floor(xs, ys):
 # More than one thing to go by
 ## A weight for each input
 A flat has a size, a floor and an age. Each gets a weight of its own, and the model adds up: `w1·x1 + w2·x2 + w3·x3 + b`.
+
+```diagram
+across
+title: Three inputs, each times its own weight, added up with b: a dot product, and the model's guess
+x1[Size]:::0 -- times w1 --> sum(Add up):::2
+x2[Floor]:::0 -- times w2 --> sum
+x3[Age]:::0 -- times w3 --> sum
+b[b]:::1 --> sum
+sum --> price[The guessed price]:::3
+```
 
 Multiplying two rows of numbers one by one and adding up is the **dot product**. You will meet it everywhere: it is nearly all that a neural network does.
 
