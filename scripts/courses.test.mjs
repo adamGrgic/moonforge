@@ -208,20 +208,25 @@ test('a lesson may have several steps, each its own program with its own checks 
   assert.deepEqual([one.id, one.file, one.start, one.tests, one.answer], ['w1-a', 'a.py', 'x = 1', "check('x', lambda: x, 2)", 'x = 2']);
   assert.deepEqual(one.cells, ['The words of the first.\n\n> **Try it.** Make it two.', 'The words of the second.\n\n> **Then.** Make y four.', 'The words of the third.\n\n> **Further.** Print it.']);
   const [second, third] = one.steps;
-  assert.deepEqual([second.id, second.file, second.start, second.done, second.on], ['w1-a--2', 'b.py', 'x = 2\n\n\ny = x', 'Four.', true]);
-  assert.deepEqual([third.id, third.start, third.expect, third.on], ['w1-a--3', "print('nothing yet')", ['it'], undefined]);
+  assert.deepEqual([second.id, second.file, second.start, second.done, second.on], ['w1-a--s-b', 'b.py', 'x = 2\n\n\ny = x', 'Four.', true], 'a step is named after its file');
+  assert.deepEqual([third.id, third.start, third.expect, third.on], ['w1-a--s-c', "print('nothing yet')", ['it'], undefined]);
   // The app is given the words of each step with its file under them, and no answer.
   assert.equal(one.lesson, 'The words of the first.\n\n> **Try it.** Make it two.\n\n```file\na.py\n```\n\nThe words of the second.\n\n> **Then.** Make y four.\n\n```file\nb.py\n```\n\nThe words of the third.\n\n> **Further.** Print it.\n\n```file\nc.py\n```');
   const [pack] = packed([partOf(STEPPED, 'x.md')]);
   const given = pack.parts[0].lessons[0];
-  assert.deepEqual(given.steps, [{ id: 'w1-a--2', file: 'b.py', start: 'x = 2\n\n\ny = x', tests: "check('y', lambda: y, 4)", done: 'Four.' }, { id: 'w1-a--3', file: 'c.py', start: "print('nothing yet')", expect: ['it'] }]);
+  assert.deepEqual(given.steps, [{ id: 'w1-a--s-b', file: 'b.py', start: 'x = 2\n\n\ny = x', tests: "check('y', lambda: y, 4)", done: 'Four.' }, { id: 'w1-a--s-c', file: 'c.py', start: "print('nothing yet')", expect: ['it'] }]);
   assert.ok(!JSON.stringify(pack).includes('answer'), 'no answer is given to the app');
   // The app reads each step as a lab of its own, with the lesson's words.
   const [lab] = packsOf([pack])[0].parts[0].lessons;
-  assert.deepEqual(lab.steps.map((step) => [step.id, step.kind, step.title, step.file, step.lesson === lab.lesson]), [['w1-a--2', 'program', '1 · First, step 2', 'b.py', true], ['w1-a--3', 'program', '1 · First, step 3', 'c.py', true]]);
+  assert.deepEqual(lab.steps.map((step) => [step.id, step.kind, step.title, step.file, step.lesson === lab.lesson]), [['w1-a--s-b', 'program', '1 · First, step 2', 'b.py', true], ['w1-a--s-c', 'program', '1 · First, step 3', 'c.py', true]]);
   // A lesson of one step is given as it was, its words alone.
   const [single] = partOf('workspace: w | W\nproject: w1 | 1 · One\n\n# First\nWords.\n\n> **Try it.** Do.\n```python start a.py\nx = 1\n```\n', 'x.md').part.lessons;
   assert.deepEqual([single.lesson, single.steps], ['Words.\n\n> **Try it.** Do.', []]);
+});
+
+test('a step whose file is renamed keeps the id its old name gave it, by id=', () => {
+  const text = 'workspace: w | W\nproject: w1 | 1 · One\n\n# First\nWords.\n\n> **Try it.** Do.\n```python start a.py\nx = 1\n```\nMore.\n\n> **Then.** Do.\n```python start better.py id=b\nx\n```\n';
+  assert.deepEqual(partOf(text, 'x.md').part.lessons[0].steps.map((one) => [one.id, one.file]), [['w1-a--s-b', 'better.py']]);
 });
 
 test('a step that cannot be read says which lesson and why', () => {
@@ -230,7 +235,10 @@ test('a step that cannot be read says which lesson and why', () => {
   assert.throws(() => partOf(`${head}More.\n\n> **Then.** Do.\n\`\`\`python start a.py\nx\n\`\`\`\n`, 'x.md'), /two programs called a\.py/);
   assert.throws(() => partOf(`${head}More.\n\n> **Then.** Do.\n\`\`\`python start b.py on\nx\n\`\`\`\n`, 'x.md'), /goes on from the step above, which has no answer/);
   assert.throws(() => partOf(`${head}\`\`\`python start b.py\nx\n\`\`\`\n`, 'x.md'), /step 2 with no words of its own/);
-  assert.throws(() => partOf(`${head}More.\n\`\`\`python start b.py id=w1-b\nx\n\`\`\`\n`, 'x.md'), /says an id on a step after its first/);
+  assert.throws(() => partOf(`${head}More.\n\`\`\`python start b.py id=B_x\nx\n\`\`\`\n`, 'x.md'), /a step's id is small letters, digits and dashes/);
+  const two = (first, second) => `${head}More.\n\n> **Then.** Do.\n\`\`\`python start ${first}\nx\n\`\`\`\nMore.\n\n> **Then.** Do.\n\`\`\`python start ${second}\nx\n\`\`\`\n`;
+  assert.throws(() => partOf(two('b-c.py', 'b_c.py'), 'x.md'), /two steps whose files give them one id, w1-a--s-b-c/);
+  assert.throws(() => partOf(two('b.py', 'c.py id=b'), 'x.md'), /two steps whose files give them one id, w1-a--s-b/);
   assert.throws(() => partOf('workspace: w | W\nproject: w1 | 1 · One\n\n# First\nWords.\n```python start a.py on\nx\n```\n', 'x.md'), /begins with a program that goes on/);
 });
 

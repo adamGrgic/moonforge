@@ -14,6 +14,7 @@ import { endingOf, LANGUAGES } from './program.ts';
 import { titleOf } from './names.ts';
 import type { Differs, Ships, Taken as Took } from './updates.ts';
 import { differs, laidOut, lessonOf, merge, readTaken, settle, TALK, tookOf, treeOf, upToDate } from './updates.ts';
+import { unmarkRight } from './progress.ts';
 
 export type Kind = 'folder' | 'lesson' | Code | 'simulation' | 'artifact' | 'conversation';
 /** What is written and run. */
@@ -113,7 +114,8 @@ export const shippedIds = (of: Begins): ReadonlySet<string> => new Set(begins(of
 /** The tree as it was kept; null where none was, or none that can be read. */
 function stored(text: string | null): Component[] | null {
   try {
-    // An id is at most 64 long: a step's is its lesson's, at most 38, with `--` and its number, and an example's with its file's name.
+    // An id is at most 64 long: a step's is its lesson's, at most 38, with `--s-` and its file's name (`--` and its number, in a lesson
+    // that comes with the app itself), and an example's with `--e-` and its file's name.
     const all = (JSON.parse(text ?? '') as Component[]).filter((one) => /^[a-z0-9-]{1,64}$/.test(one.id) && KINDS.includes(one.kind) && typeof one.name === 'string');
     const folders = new Set(all.filter((one) => one.kind === 'folder').map((one) => one.id));
     // One whose folder is not there is at the top, and not lost.
@@ -164,8 +166,10 @@ export class Tree {
     this.taken = taken;
     if (upToDate(taken, ships)) return;
     const had = stored(this.kept.read(KEY));
-    const { tree, taken: next, writes } = merge(taken, ships, this.layer(had ?? treeOf(taken)), this.of);
+    const { tree, taken: next, writes, unjudged = [] } = merge(taken, ships, this.layer(had ?? treeOf(taken)), this.of);
     for (const [id, text] of writes) this.write(id, text);
+    // A step whose code changed as it shipped is to be answered again: what was right of it was right of what it was.
+    unmarkRight(this.kept, ...unjudged);
     this.taken = next;
     if (JSON.stringify(next) !== JSON.stringify(taken)) this.kept.write(TAKEN, JSON.stringify(next));
     this.now = tree;

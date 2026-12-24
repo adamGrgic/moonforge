@@ -11,6 +11,7 @@ import { DOT, numberOf, titleOf } from './names.ts';
 import { DONE, doneIn, markDone, markRight, RIGHT, rightIn } from './progress.ts';
 import { lessonOf } from './steps.ts';
 import { lineOf, ofLine } from './dropping.ts';
+import { carrySteps, STEPS_NAMED } from './restepped.ts';
 
 export interface Part {
   id: string;
@@ -235,7 +236,7 @@ const FIRSTS: Project = { id: 'learning', name: 'Assembly', parts: [], last: LES
 export const GIVEN: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
   [...new Set([...LESSONS, ...SINCE].map(({ project }) => project.id))].map((id) => [id, [...LESSONS, ...SINCE].filter(({ project }) => project.id === id).map(({ part }) => part.name)]),
 );
-const beginsWith = (offered: Offered): All => ({ at: HOME.id, all: since([{ ...HOME, projects: [FIRSTS], last: FIRSTS.id }], offered), came: cameWith(offered, [LESSONS_APART]) });
+const beginsWith = (offered: Offered): All => ({ at: HOME.id, all: since([{ ...HOME, projects: [FIRSTS], last: FIRSTS.id }], offered), came: cameWith(offered, [LESSONS_APART, STEPS_NAMED]) });
 
 interface Move {
   project: string;
@@ -357,7 +358,17 @@ export class Places {
     this.kept = kept;
     this.offered = [...LESSONS, ...SINCE, ...ofPacks(packs)];
     this.now = read(kept, this.offered);
+    if (known) this.stepsNamed();
     if (known) this.takeUp();
+  }
+
+  /** What was kept under the old names of a course's steps, by their place, carried to the names of their files, once: where the
+   *  courses could be read, and written at once, so that it is never carried again over what was done since (restepped.ts). */
+  private stepsNamed(): void {
+    if (this.now.came?.includes(STEPS_NAMED)) return;
+    carrySteps(this.kept, this.now.all.flatMap((one) => one.projects).flatMap((one) => one.parts), (part) => keptIn(this.kept, part));
+    this.now = { ...this.now, came: [...(this.now.came ?? []), STEPS_NAMED] };
+    this.kept.write(KEY, JSON.stringify(this.now));
   }
 
   /** The newer names of what ships, three ways as a lesson is (updates.ts): the one taken, the one now, and theirs. A part that ships no
