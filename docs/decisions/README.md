@@ -36,3 +36,4 @@
 | [0033](0033-the-factory-is-a-workspace-of-its-own-whose-lessons-build-its-ai.md) | The factory is a workspace of its own, whose lessons build the AI that runs it | proposed | 2026-12-23 |
 | [0034](0034-no-part-is-called-first-steps.md) | No part is called First steps: the first lessons are numbered in their project's series | proposed | 2026-12-23 |
 | [0035](0035-a-cell-runs-when-it-is-run-and-goes-on-from-those-above.md) | A cell runs when the learner runs it, and goes on from the cells above | accepted | 2026-12-23 |
+| [0036](0036-it-answers-at-names-the-person-lists.md) | It answers at names the person lists, beside this machine's own | proposed | 2026-12-24 |

@@ -2,6 +2,8 @@
 # Moonforge from a checkout: its page, its own server (server/, Rust), and an agent beside you where you ask for one.
 #
 #   ./moonforge open     start it where it is not running, and print a link that opens it (once, within two minutes)
+#   ./moonforge open --link --at NAME   a link at a name of your own listed with reach, for a device of yours (once, ten minutes)
+#   ./moonforge reach [list | add NAME | remove NAME]   names of your own it answers at, such as your private network's (machine:port)
 #   ./moonforge window   in its own window on Windows, as desktop/windows.sh last built it; ends as the window closes
 #   ./moonforge see window|browser PANEL    one panel, such as picture, in a window of its own or in the browser
 #   ./moonforge stop     stop it, and the Mythwright that runs its agent; what you made and what was said stay
@@ -162,7 +164,26 @@ start() {
 
 case ${1:-} in
   build) build ;;
-  open) build; start; "$server" open --data "$data" ;;
+  open)
+    shift
+    at=""
+    while [ $# -gt 0 ]; do
+      case $1 in
+        --link) ;;
+        --at) at=${2:?say the name after --at, as listed by ./moonforge reach}; shift ;;
+        *) echo "moonforge: open takes --link and --at NAME, not $1." >&2; exit 2 ;;
+      esac
+      shift
+    done
+    build; start
+    if [ -n "$at" ]; then exec "$server" open --data "$data" --at "$at"; fi
+    "$server" open --data "$data"
+    ;;
+  reach)
+    shift
+    [ -x "$server" ] || { echo "moonforge: its server is not built yet: ./moonforge build builds it." >&2; exit 1; }
+    exec "$server" reach --data "$data" "$@"
+    ;;
   window|see)
     # The whole app, or one panel of it: `see window picture`, `see browser picture`.
     way=window panel="" id=moonforge${copy:+-$copy} title="Moonforge${copy:+ ($copy)}"
@@ -245,5 +266,5 @@ case ${1:-} in
     { "$server" open --data "$data" >/dev/null 2>&1 && [ "$(cat "$data/id" 2>/dev/null)" = moonforge ]; } || { build; start; }
     exec node "$here/scripts/do.mjs" --data "$data" "$@"
     ;;
-  *) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

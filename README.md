@@ -157,6 +157,19 @@ and it can be undone there ([decision 0021](docs/decisions/0021-an-agent-changes
 ./moonforge do move id=ID into=top  # a lesson, a folder or a file to the top of its part
 ```
 
+**On another device of yours**, such as a phone, Moonforge opens through a private network of your own that serves this machine's
+port to your devices over https. It answers only at names you list on this machine
+([decision 0036](docs/decisions/0036-it-answers-at-names-the-person-lists.md)), and none is listed until you add one:
+
+```sh
+./moonforge reach add my-computer.example.net:8443   # the name your network serves it at, with its port
+./moonforge open --link --at my-computer.example.net:8443
+```
+
+The second prints a link that signs that device in once, within ten minutes. A phone has no command line, so you, or an agent at
+this machine's, make the link here and send it to the phone. `./moonforge reach list` says what is listed, and
+`./moonforge reach remove NAME` takes a name off.
+
 **The page alone** is one file, which opens in a browser by itself, with no server:
 
 ```sh

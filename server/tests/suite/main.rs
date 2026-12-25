@@ -18,6 +18,7 @@ use app_server::served::Server;
 use serde_json::{Value, json};
 
 mod packs;
+mod reach;
 mod runners;
 
 struct Rig {

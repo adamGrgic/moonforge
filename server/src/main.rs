@@ -15,7 +15,10 @@ use serde_json::{Value, json};
 const HELP: &str =
     "moonforge-server serve --id ID --title TITLE --app DIR --data DIR --port PORT --engine PROGRAM [--opens PROGRAM] [--was ID] [-- MORE FOR IT]
     --was: the id the app had before, whose kept names and project are given ID as it starts
-moonforge-server open --data DIR     prints a link that opens the app, once, within two minutes
+moonforge-server open --data DIR [--at NAME]     prints a link that opens the app, once, within two minutes; at NAME, one
+    listed with reach, for a device of your own that reaches this machine there, within ten minutes
+moonforge-server reach --data DIR [list | add NAME | remove NAME]     the names of your own the app answers at beside this
+    machine's, such as the one your private network serves it under (machine:port); none until you add one
 moonforge-server stop --data DIR     stops it, and the Mythwright it runs the agent with
 moonforge-server connect --data DIR --id ID [--mw PROGRAM] URL
     has the Mythwright you run at URL (http://127.0.0.1:PORT) used in place of the one the app carries, with a key your own
@@ -84,9 +87,21 @@ fn run() -> Result<(), String> {
             Ok(())
         }
         Some("open") => {
-            println!("{}", asked(&data()?, "/api/link")?["link"].as_str().unwrap_or_default());
+            let (data, at) = (data()?, given("--at").ok());
+            // Said here first in the person's words: the server refuses it too, but its answer reaches the command line plainly.
+            if let Some(at) = &at {
+                let one = app_server::reach::name(at)?;
+                if !app_server::reach::answers(&data, &one) {
+                    return Err(format!(
+                        "Moonforge was not told it is reached at {one}. List it first: ./moonforge reach add {one}"
+                    ));
+                }
+            }
+            let said = asked_with(&data, "/api/link", &json!({ "at": at }))?;
+            println!("{}", said["link"].as_str().unwrap_or_default());
             Ok(())
         }
+        Some("reach") => reach(&data()?, said),
         Some("stop") => asked(&data()?, "/api/stop").map(|_| println!("stopped")),
         Some("connect") if said.iter().any(|one| one == "--off") => {
             let data = data()?;
@@ -165,9 +180,53 @@ fn connect(data: &Path, id: &str, url: &str, mw: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// The names listed, one added or one taken away: in the data folder, so that whoever can read the folder says them, and the
+/// running server reads them as it is asked.
+fn reach(data: &Path, said: &[String]) -> Result<(), String> {
+    let words: Vec<&str> = said
+        .iter()
+        .enumerate()
+        .skip(1)
+        .filter(|(at, one)| *one != "--data" && said.get(at - 1).is_none_or(|before| before != "--data"))
+        .map(|(_, one)| one.as_str())
+        .collect();
+    match words.as_slice() {
+        [] | ["list"] => {
+            let all = app_server::reach::listed(data);
+            if all.is_empty() {
+                println!(
+                    "Moonforge answers at this machine alone. To open it from a device of your own, add the name it reaches this machine at: reach add NAME"
+                );
+            }
+            for one in all {
+                println!("{one}");
+            }
+            Ok(())
+        }
+        ["add", name] => {
+            let one = app_server::reach::add(data, name)?;
+            println!("Moonforge answers at {one} too, over https. A link that opens it there: open --at {one}");
+            Ok(())
+        }
+        ["remove", name] => {
+            if app_server::reach::remove(data, name)? {
+                println!("Moonforge no longer answers at {}.", app_server::reach::name(name)?);
+            } else {
+                println!("{} was not listed.", app_server::reach::name(name)?);
+            }
+            Ok(())
+        }
+        _ => Err(format!("Say list, add NAME or remove NAME.\n\n{HELP}")),
+    }
+}
+
 fn asked(data: &Path, path: &str) -> Result<Value, String> {
+    asked_with(data, path, &json!({}))
+}
+
+fn asked_with(data: &Path, path: &str, body: &Value) -> Result<Value, String> {
     let read = |name: &str| fs::read_to_string(data.join(name)).map_err(|_| "it is not running here".to_string());
     let port = read("port")?.trim().parse().map_err(|_| "it is not running here")?;
-    client::proved(port, read("secret")?.trim(), path, &json!({}))
+    client::proved(port, read("secret")?.trim(), path, body)
         .map_err(|refused| if refused.status == 0 { "it is not running here".into() } else { refused.says })
 }

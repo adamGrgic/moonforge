@@ -23,10 +23,12 @@ use crate::http::{self, Answer, Request};
 use crate::kept::Kept;
 use crate::packs::Packs;
 use crate::runners;
-use crate::{page, same, secret};
+use crate::{page, reach, same, secret};
 
-/// How long a link may wait to be opened, and how many pages are kept signed in.
+/// How long a link may wait to be opened, and how many pages are kept signed in. One at a name of the person's own (`reach`) is
+/// for another device of theirs, which has no command line: it is made here and sent there, so it waits longer, and still works once.
 const LINK_LASTS: Duration = Duration::from_secs(120);
+const LINK_ELSEWHERE_LASTS: Duration = Duration::from_secs(600);
 const MOST_PAGES: usize = 20;
 
 /// A page an agent made: it runs, and reaches nothing at all.
@@ -45,7 +47,8 @@ pub struct Server {
     opens: Option<PathBuf>,
     /// What the command line proves itself with: whoever can read the folder.
     secret: String,
-    links: Mutex<HashMap<String, Instant>>,
+    /// Each link not yet used, with when it was made and how long it waits.
+    links: Mutex<HashMap<String, (Instant, Duration)>>,
     pages: Mutex<Vec<String>>,
     /// The machine's graphics card, as its driver says it.
     graphics: Graphics,
@@ -124,7 +127,7 @@ impl Server {
             Err(error) => return Err(error),
         };
         if !self.ours(&request) {
-            return Answer::refused(403, Code::AskedFromElsewhere, "This is asked from somewhere else.").send(stream);
+            return Answer::refused(403, Code::AskedFromElsewhere, &self.elsewhere(&request)).send(stream);
         }
         let path = request.path.split('?').next().unwrap_or_default();
         // Asked by an app on this machine with the door's secret, and by its name here (`ours`), never by a page of another site.
@@ -149,10 +152,28 @@ impl Server {
     }
 
     /// Whether it is asked by its own name, and from its own page where a page says which it is.
+    /// Asked at this machine's own address, or at a name the person listed (`reach`), and by a page of that same address.
     fn ours(&self, request: &Request) -> bool {
         let names = [format!("127.0.0.1:{}", self.port), format!("localhost:{}", self.port)];
-        request.header("host").is_some_and(|host| names.iter().any(|one| one == host))
-            && request.header("origin").is_none_or(|from| names.iter().any(|one| from == format!("http://{one}")))
+        let Some(host) = request.header("host") else { return false };
+        if names.iter().any(|one| one == host) {
+            return request.header("origin").is_none_or(|from| names.iter().any(|one| from == format!("http://{one}")));
+        }
+        // A name the person listed, reached through what serves it to them over https: a page of that name alone, or none.
+        reach::answers(&self.data, host)
+            && request
+                .header("origin")
+                .is_none_or(|from| reach::name(host).is_ok_and(|one| from == format!("https://{one}")))
+    }
+
+    /// Why a request was refused, and what to run where it was asked at a name of the person's own.
+    fn elsewhere(&self, request: &Request) -> String {
+        match request.header("host").map(reach::name) {
+            Some(Ok(host)) if !reach::answers(&self.data, &host) => format!(
+                "This is asked from somewhere else. To open Moonforge at {host}, list that name on the machine it runs on: ./moonforge reach add {host}"
+            ),
+            _ => "This is asked from somewhere else.".into(),
+        }
     }
 
     fn cookie(&self) -> String {
@@ -193,15 +214,35 @@ impl Server {
         }
         match (method, path) {
             ("POST", "/api/link") if self.proved(request) => {
+                // At a name of the person's own where one is said, which must be listed: a link opens only where it is let in.
+                let (at, lasts) = match body()["at"].as_str().filter(|one| !one.trim().is_empty()).map(reach::name) {
+                    None => (format!("http://127.0.0.1:{}", self.port), LINK_LASTS),
+                    Some(Ok(at)) if reach::answers(&self.data, &at) => (format!("https://{at}"), LINK_ELSEWHERE_LASTS),
+                    Some(Ok(at)) => {
+                        return Ok(Answer::refused(
+                            400,
+                            Code::NotReachedThere,
+                            &format!(
+                                "Moonforge was not told it is reached at {at}. List it first: ./moonforge reach add {at}"
+                            ),
+                        ));
+                    }
+                    Some(Err(says)) => return Ok(Answer::refused(400, Code::NotReachedThere, &says)),
+                };
                 let once = secret();
                 let mut links = self.links.lock().expect("links lock");
-                links.retain(|_, made| made.elapsed() < LINK_LASTS);
-                links.insert(once.clone(), Instant::now());
-                return Ok(Answer::json(&json!({ "link": format!("http://127.0.0.1:{}/#once={once}", self.port) })));
+                links.retain(|_, (made, lasts)| made.elapsed() < *lasts);
+                links.insert(once.clone(), (Instant::now(), lasts));
+                return Ok(Answer::json(&json!({ "link": format!("{at}/#once={once}") })));
             }
             ("POST", "/api/enter") => {
                 let once = body()["once"].as_str().unwrap_or_default().to_string();
-                if self.links.lock().expect("links lock").remove(&once).is_none_or(|made| made.elapsed() >= LINK_LASTS)
+                if self
+                    .links
+                    .lock()
+                    .expect("links lock")
+                    .remove(&once)
+                    .is_none_or(|(made, lasts)| made.elapsed() >= lasts)
                 {
                     return Ok(Answer::refused(
                         403,
