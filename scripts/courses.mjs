@@ -314,7 +314,7 @@ const started = ([program, ...args], cwd, seconds) =>
 let stands = {};
 let stoodIn;
 /** Where a card and its compiler are here, they run it; else its stand-in does. */
-if ((process.env.PATH ?? '').split(':').some((one) => existsSync(join(one, 'nvcc')))) RUN.cu = ['main.cu', ['nvcc', '-O2', '-o', 'main', 'main.cu'], ['./main']];
+if ((process.env.PATH ?? '').split(':').some((one) => existsSync(join(one, 'nvcc')))) RUN.cu = ['main.cu', ['nvcc', '-O2', '-arch=native', '-o', 'main', 'main.cu'], ['./main']];
 /** Builds take their turns, a few at once: a compiler takes much memory, and a build each for every lesson run at once ran past its
  *  time on a busy machine, which is no fault of the lesson's. A build's time is counted from its turn. */
 const building = (() => {

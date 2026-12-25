@@ -143,6 +143,11 @@ Assembly's three labs and the first two parts of GPUs are the app's own, in `src
 | CUDA where `nvcc` is missing, and LLVM's language | Their stand-ins, as C++ and as Python | `courses/stands/cu.json` and `ll.json`, read by `stoodIn` in `src/program.ts` |
 | Anything else in the page alone | Not run: "Programs are run by the app, and this is its page alone." | `src/programs.ts` |
 
+**The course check builds a CUDA lesson for the card it finds** (`nvcc -O2 -arch=native`), where `nvcc` is on its path. Built for
+nvcc's default target, a program carries PTX that the driver compiles as it loads, and a driver older than the toolkit refuses it
+("the provided PTX was compiled with an unsupported toolchain"): the kernel never runs and nothing is printed. Built for the card
+itself, it needs no compiling at load. Every lesson of `10-cuda` and of the CUDA pack was run so on a real card on 2026-12-24.
+
 **The README said more than the code did**, until 2026-12-23. Its table *What runs with what* said the page alone runs "the 112 lessons
 written in JavaScript"; it now says they run in the Mythwright Moonforge carries. The code runs only WGSL in the page
 (`src/main.tsx:789`); a JavaScript lesson goes to the engine, and in the page alone says the sentence above. This design would run
