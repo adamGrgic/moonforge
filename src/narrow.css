@@ -1,0 +1,194 @@
+/* The page on a narrow screen, such as a phone's (narrow.tsx): one column. The notebook fills the screen; the index is a drawer from
+   the left under the top band; what the piece in focus comes to and Ask are views of their own over it, gone to from the foot. Every
+   rule is held to `data-mf-narrow`, which narrow.tsx puts on the root only while the window is narrow, so a wider page is untouched. */
+
+:root[data-mf-narrow] {
+  --mf-band: calc(40px * var(--mg-tall, 1));
+  --mf-foot: 56px;
+}
+
+/* The frame ends above the foot, and is as tall as what the browser shows of the page, its own bars and the keyboard left out. */
+:root[data-mf-narrow] .tpl {
+  box-sizing: border-box;
+  height: 100dvh;
+  padding-bottom: var(--mf-foot);
+}
+:root[data-mf-narrow] .tpl-dock {
+  padding-left: 0;
+}
+
+/* The top band: the index's button at its left, the tabs after it, the workspace and the gear at its right. Ask and Open in another
+   window are left to the foot and the gear. */
+:root[data-mf-narrow][data-page] .mg-topbar {
+  justify-content: flex-start;
+  padding: 0 4px;
+}
+:root[data-mf-narrow][data-page] .mf-top {
+  flex: 1;
+  min-width: 0;
+}
+:root[data-mf-narrow] .mf-index-button {
+  margin-right: auto;
+}
+:root[data-mf-narrow] .mf-top > .mg-button:not(.mf-gear, .mf-index-button) {
+  display: none;
+}
+:root[data-mf-narrow] .mf-top .mg-switcher-name {
+  max-width: 24vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:root[data-mf-narrow] .mf-top :is(.mg-button, .mg-switcher) {
+  min-width: 44px;
+  min-height: 40px;
+}
+/* The tabs stand after the index's button: the tab in front alone, the others a press away in the kit's list of every tab (⌄). */
+:root[data-mf-narrow][data-page] .mg-workbench .mg-group[data-group='code'] > .mg-tabbar {
+  --mf-room: 200px;
+  padding-left: 44px;
+}
+:root[data-mf-narrow][data-page] .mg-group[data-group='code'] .mg-tab:not([aria-selected='true']) {
+  display: none;
+}
+:root[data-mf-narrow][data-page] .mg-tab {
+  max-width: 46vw;
+}
+
+/* The index: a drawer from the left, over the page, under the band and over the foot's top. */
+:root[data-mf-narrow] .pg-left,
+:root[data-mf-narrow][data-index='folded'] .pg-left {
+  position: fixed;
+  top: var(--mf-band);
+  bottom: var(--mf-foot);
+  left: 0;
+  z-index: 40;
+  flex: none;
+  width: min(86vw, 340px);
+  opacity: 1;
+  pointer-events: auto;
+  background: var(--mg-panel-solid);
+  border-right: 1px solid var(--mg-line);
+  transform: translateX(-100%);
+  visibility: hidden;
+  transition:
+    transform var(--mg-motion-leave, 0.16s) var(--mg-motion-ease-leave, ease-in),
+    visibility 0s linear var(--mg-motion-leave, 0.16s);
+}
+:root[data-mf-narrow][data-mf-drawer='open'] .pg-left {
+  transform: none;
+  visibility: visible;
+  transition:
+    transform var(--mg-motion-enter, 0.22s) var(--mg-motion-ease-enter, ease-out),
+    visibility 0s;
+}
+:root[data-mf-narrow] .pg-left > .mf-projects {
+  min-width: 0;
+}
+:root[data-mf-narrow][data-tier='flat'] .pg-left {
+  transition: none;
+}
+/* Behind the open drawer: a shade that takes the press that closes it. */
+.mf-shade {
+  position: fixed;
+  top: var(--mf-band);
+  right: 0;
+  bottom: var(--mf-foot);
+  left: 0;
+  z-index: 39;
+  padding: 0;
+  border: 0;
+  background: rgb(0 0 0 / 0.3);
+}
+
+/* The lesson in front fills the screen; what its piece comes to is a view of its own. */
+:root[data-mf-narrow] .pg-side {
+  display: none;
+}
+:root[data-mf-narrow][data-mf-view='output'] .pg-main {
+  display: none;
+}
+:root[data-mf-narrow][data-mf-view='output'] .pg-side {
+  display: block;
+  flex: 1 1 auto;
+  overflow: auto;
+  padding: 8px 12px 16px;
+}
+:root[data-mf-narrow] .pg-main > .nb {
+  width: 100%;
+  padding: 8px 14px 40px;
+}
+/* A picture, a simulation and a diagram are as wide as the column at most. */
+:root[data-mf-narrow] :is(.pg-side, .pg-main) :is(canvas, img, svg, iframe, video) {
+  max-width: 100%;
+}
+
+/* Ask, open: the whole screen between the band and the foot, risen in from below. Its column in the dock takes no room. */
+:root[data-mf-narrow] .mg-workbench .mg-part:has(> .mg-group[data-group='ask']) {
+  flex: 0 0 0 !important;
+  min-width: 0;
+  width: 0;
+}
+:root[data-mf-narrow] .mg-workbench .mg-edge:has(+ .mg-part > .mg-group[data-group='ask']) {
+  display: none;
+}
+:root[data-mf-narrow][data-page] .mg-workbench .mg-group[data-group='ask'] {
+  position: fixed;
+  top: var(--mf-band);
+  right: 0;
+  bottom: var(--mf-foot);
+  left: 0;
+  z-index: 30;
+  border-left: 0;
+  background: var(--mg-panel-solid);
+  animation: mf-rise var(--mg-motion-enter, 0.22s) var(--mg-motion-ease-enter, ease-out);
+}
+:root[data-mf-narrow][data-page] .pg-ask {
+  padding-top: 0;
+}
+:root[data-mf-narrow][data-tier='flat'][data-page] .mg-workbench .mg-group[data-group='ask'] {
+  animation: none;
+}
+@keyframes mf-rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+/* The foot: three views, a finger wide each, flush with the page. */
+.mf-foot {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 45;
+  display: flex;
+  height: var(--mf-foot);
+  padding-bottom: env(safe-area-inset-bottom, 0);
+  background: var(--mg-panel-solid);
+  border-top: 1px solid var(--mg-line);
+}
+.mf-foot-button {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  color: var(--mg-muted);
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+}
+.mf-foot-button[aria-pressed='true'] {
+  color: var(--mg-text);
+  box-shadow: inset 0 2px 0 var(--mg-accent);
+}
+.mf-foot-button svg {
+  width: 18px;
+  height: 18px;
+}

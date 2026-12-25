@@ -55,6 +55,7 @@ import { pageOpening } from './opening.ts';
 import { Context, PageFocus } from './pageview.tsx';
 import { HOW, lessonOf } from './lessons.ts';
 import { Notebook } from './notebookview.tsx';
+import { drawer, IndexButton, NarrowBar, narrowing } from './narrow.tsx';
 import { AssemblyCode, Lesson, OverTime, Registers, ShaderCode } from './panels.tsx';
 import type { Part } from './places.ts';
 import { FIRST, keptIn, Places, shipped, treeIn } from './places.ts';
@@ -328,7 +329,7 @@ const app: Template = {
     panel('graphics', () => <Graphics packs={toolPacks} failed={(error) => app.toasts.add(error.message, { kind: 'error' })} />);
     /** The lines chosen together, in the order they are drawn, where the tree lets several be chosen. */
     let chosenLines: readonly string[] = [];
-    const tree = (sections?: Parameters<typeof Projects>[0]['sections']) => <Projects app={app} places={places} bench={bench} kept={kept} onAdd={() => app.run('project.new')} onChosen={(lines) => (chosenLines = lines)} onOpen={(part, component) => (places.goTo(part), reveal(component), sections && requestAnimationFrame(() => { const page = pageNow()?.querySelector<HTMLElement>('.pg-main > .nb'); page?.querySelector<HTMLElement>(':scope > .nb-page')?.style.removeProperty('padding-bottom'); page?.scrollTo({ top: 0 }); }))} onSee={(part, artifact) => (places.goTo(part), bench.see(artifact), app.openView('artifacts'))} sections={sections} />;
+    const tree = (sections?: Parameters<typeof Projects>[0]['sections']) => <Projects app={app} places={places} bench={bench} kept={kept} onAdd={() => app.run('project.new')} onChosen={(lines) => (chosenLines = lines)} onOpen={(part, component) => (drawer(false), places.goTo(part), reveal(component), sections && requestAnimationFrame(() => { const page = pageNow()?.querySelector<HTMLElement>('.pg-main > .nb'); page?.querySelector<HTMLElement>(':scope > .nb-page')?.style.removeProperty('padding-bottom'); page?.scrollTo({ top: 0 }); }))} onSee={(part, artifact) => (places.goTo(part), bench.see(artifact), app.openView('artifacts'))} sections={sections} />;
     panel('projects', () => tree());
     /** Where a right answer goes on to: the next lesson of the part, as Next lesson does, else the next part; none at the very end. */
     const onward = () => {
@@ -908,10 +909,17 @@ const app: Template = {
       });
       return withWidgets(menus, info.panels);
     };
+    /** The foot of the page on a narrow screen (narrow.tsx), drawn again as Ask's column comes and goes. */
+    function Foot() {
+      useHeard((heard) => app.listen(heard));
+      return <NarrowBar askOpen={!!groupOf(app.dock.root, 'ask') && !askGoing()} openAsk={openAsk} closeAsk={closeAsk} />;
+    }
+    narrowing(() => !!groupOf(app.dock.root, 'ask') && !askGoing());
     return {
       bar: () => SEE ? <div class="mf-top">{home(SEE).title}</div> : (
         <TopLine places={places}>
           {/* On the page the workspace stands here, first of the row's buttons; beside the panels it is where the app's name is. */}
+          <IndexButton />
           <div class="mf-where-top">
             <Where places={places} />
           </div>
@@ -932,6 +940,7 @@ const app: Template = {
           }}>
             <Glyph name="gear" />
           </button>
+          {paged() && <Foot />}
         </TopLine>
       ),
       menus: gearOf([
