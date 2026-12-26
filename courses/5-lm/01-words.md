@@ -391,7 +391,7 @@ At each place take the chance the model gave to what really came. The mean of `-
 - Always sure and right: 1.
 - A blind guess among 27 signs: 27.
 
-Its surprise at one place, `-log(chance)`, costs little at a half, and without end near 0:
+Its surprise at one place, `-log(chance)`, grows without end near 0:
 
 | Chance it gave | Surprise |
 |---:|---:|
@@ -405,7 +405,7 @@ Its surprise at one place, `-log(chance)`, costs little at a half, and without e
 
 **In practice.** Perplexity on text held back from training is still a common way to compare language models. The loss inside it, the mean of `-log(chance)`, is just what training makes smaller.
 
-The lab gives the counting model of the first lesson two texts it has not seen: `the rat sat on the mat `, then `the dog sat on the mat `. What will it print for the dog? Decide, then run.
+The lab gives the counting model of the first lesson two texts it has not seen: `the rat sat on the mat `, then `the dog sat on the mat `. What will your `perplexity` print for the dog? Decide before you run it.
 
 > **Try it.** Write `perplexity(chances)`, for the list of chances it gave to what came.
 

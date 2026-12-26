@@ -1399,6 +1399,7 @@ check('scores 2, 1, 0 and -1, the second right', lambda: [round(one, 4) for one 
 check('as felt by trying', lambda: both([2.0, 1.0, 0.0, -1.0], 1) < 1e-6)
 check('and with the last one right', lambda: both([2.0, 1.0, 0.0, -1.0], 3) < 1e-6)
 check('the slopes add up to 0', lambda: abs(sum(stated([3.0, -2.0, 0.5], 2))) < 1e-9)
+check('two scores alike, the first right: stated, not felt', lambda: stated([0.0, 0.0], 0), [-0.5, 0.5])
 ```
 ```done
 They agree to four places. The slopes add up to 0: what one score gains in chance, the others lose. You will meet `p - y` again where a language model learns its table.
