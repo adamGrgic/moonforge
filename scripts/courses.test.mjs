@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { GIVEN } from '../src/places.ts';
 import { INK, inked } from '../src/visuals.ts';
 import { execFileSync } from 'node:child_process';
-import { namesAstray, packed, partOf, partsIn, shaderWrong, standsIn, visualsWrong, wordsWrong } from './courses.mjs';
+import { namesAstray, ownLessons, ownNamesAstray, packed, partOf, partsIn, shaderWrong, standsIn, visualsWrong, wordsWrong } from './courses.mjs';
 
 test('a course is read from its Markdown, and a lesson of it keeps the code that is only words', () => {
   const { workspace, part } = partOf('workspace: w | W\nproject: w1 | 1 · One\n\n# First\nWords.\n```python\nshown\n```\n> **Try it.** Do.\n```python start a_b.py\n# not a title\nx = 1\n```\n```python tests\ncheck("x", x, 2)\n```\n```done\nWell.\n```\n```python answer\nx = 2\n```\n', 'x.md');
@@ -111,6 +111,65 @@ test('a course whose name strays from the convention is warned of, and the check
     assert.match(said, /^warning: .*"Machine Learning" has a capital on every word/m);
     assert.doesNotMatch(said, /^wrong:/m);
     assert.match(said, /1 lessons in 1 parts, 0 wrong, 4 names stray from the convention \(a warning\)/);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+test("a stray title, a number out of its place and a stray part name of the app's own lessons are each warned of with their file", () => {
+  const { astray, looked } = ownNamesAstray(
+    [
+      { file: 'src/labs.ts', titles: ['1 · Add up with a loop', 'BeginnerLessons'] },
+      { file: 'src/course/gpu.ts', titles: ['1 · One small program', '3 · Each one knows its place'] },
+    ],
+    { learning: ['1 · Add up with a loop', '2 · A list in memory (revised)'] },
+  );
+  assert.deepEqual(astray, [
+    'src/labs.ts: "BeginnerLessons" writes "BeginnerLessons" as one word in code style: write it in words, "Beginner lessons"',
+    'src/labs.ts: "BeginnerLessons" has no number, and the others beside it have: a series is numbered all through, or not at all',
+    'src/course/gpu.ts: "3 · Each one knows its place" is numbered 3 and stands 2nd',
+    'src/places.ts: "2 · A list in memory (revised)" says what state it is in ("(revised)"): that belongs in its history or a note',
+  ]);
+  assert.equal(looked, 6);
+});
+
+test("the names of the app's own lessons and of the parts they stand in are all looked at", async () => {
+  const { LABS } = await import('../src/labs.ts');
+  const { GPU_1, GPU_2 } = await import('../src/course/gpu.ts');
+  const own = await ownLessons();
+  assert.deepEqual(
+    own.map(({ file, titles }) => [file, titles.length]),
+    [
+      ['src/labs.ts', LABS.length],
+      ['src/course/gpu.ts', GPU_1.length],
+      ['src/course/gpu.ts', GPU_2.length],
+    ],
+  );
+  const parts = Object.values(GIVEN).flat().length;
+  // Whether one strays is a warning, and no test holds it: only that each was looked at.
+  const { looked } = ownNamesAstray(own, GIVEN);
+  assert.equal(looked, LABS.length + GPU_1.length + GPU_2.length + parts);
+  assert.ok(looked >= 17 + 6, `only ${looked} names were looked at: the app has 17 lessons of its own and 6 parts they stand in`);
+});
+
+test("a stray name among the app's own lessons is warned of where the check runs, and leaves its exit code at 0", () => {
+  const folder = mkdtempSync(join(tmpdir(), 'own-astray-'));
+  try {
+    mkdirSync(join(folder, 'beginner'));
+    writeFileSync(join(folder, 'beginner', '1-lessons.md'), 'workspace: beginner | Beginner lessons\nproject: beginner1 | 1 · Lists\n\n# Machine learning\nWords.\n\n> **Try it.** Run it.\n```js start first.js\nconsole.log(1);\n```\n');
+    // The first lesson of LABS is renamed as it is loaded, for this run alone, whatever it is called: so is the part it stands in, in
+    // src/places.ts. No name of today's is written here, so none renamed later fails this test.
+    const hooks = `export async function load(url, context, next) {
+      const got = await next(url, context);
+      return url.endsWith('/src/labs.ts') ? { ...got, source: String(got.source) + "\\nLABS[0].title = 'BeginnerLessons';\\n" } : got;
+    }`;
+    const register = `import { register } from 'node:module'; register(${JSON.stringify(`data:text/javascript,${encodeURIComponent(hooks)}`)});`;
+    // It ends with 0, or execFileSync throws.
+    const said = execFileSync(process.execPath, ['--import', `data:text/javascript,${encodeURIComponent(register)}`, join(import.meta.dirname, 'courses.mjs'), 'check', join(folder, 'beginner')], { encoding: 'utf8' });
+    assert.match(said, /^warning: src\/labs\.ts: "BeginnerLessons" writes "BeginnerLessons" as one word in code style/m);
+    assert.match(said, /^warning: src\/places\.ts: "(1 · )?BeginnerLessons" writes "BeginnerLessons" as one word in code style/m);
+    assert.doesNotMatch(said, /^wrong:/m);
+    assert.match(said, /1 lessons in 1 parts, 0 wrong, \d+ names stray from the convention \(a warning\)/);
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
