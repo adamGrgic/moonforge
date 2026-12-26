@@ -1,6 +1,7 @@
 // The labs of this first look, as data: a lesson, the code to start from, and what is true once it is answered. How a lab is
 // written as a folder of its own is still to be settled; this is its shape in one file.
 
+import type { Need } from './hall/data.ts';
 import type { Machine } from './riscv.ts';
 import { MEMORY_FROM, REGISTERS, wordAt } from './riscv.ts';
 
@@ -74,6 +75,8 @@ export interface ProgramLab extends Common {
   file: string;
   /** Put after the program to look at its answer, in its own language: each check prints how it went. */
   tests?: string;
+  /** What a lesson of the factory works on, by count: it is put before the program (src/hall/data.ts). */
+  hall?: Need;
   /** Lines it has to print, in this order. */
   expect?: string[];
   /** What is said once it is right, in Markdown: a line, as one of the lesson. */

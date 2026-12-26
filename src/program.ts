@@ -240,6 +240,59 @@ const CHECKS: Readonly<Record<string, string>> = { py: PYTHON, js: JAVASCRIPT };
 /** The program with what looks at its answer after it: the lines of what was written keep their numbers. */
 export const joined = (code: string, { file, tests }: Pick<ProgramLab, 'file' | 'tests'>): string => (tests ? `${code.trimEnd()}\n\n${CHECKS[endingOf(file)] ?? ''}\n${tests.trimEnd()}\n` : code);
 
+/** The most bytes a program may be as it is sent, whole: what runs it refuses a larger one. */
+export const MOST_SENT = 262_144;
+
+/** What a lesson's program is given to work on, as two whole lines of Python: `first` stands before the program, and `second` among its
+ *  tests, which only Check runs (src/hall/data.ts). */
+export interface Given {
+  first: string;
+  second: string;
+}
+/** A program as it is sent to be run, and what came of it with its lines as whoever wrote it sees them. */
+export interface Prepared {
+  text: string;
+  said(came: Came): Came;
+}
+/** A program made ready for Run, for Check and for the check of the courses, so that the three cannot differ: with what looks at its answer
+ *  after it where it is `checked`, and with what its lesson works on where that is `given`. The second line stands after the checks' own
+ *  code, and not right after the program: of a program that is not whole Python shows the line that comes next. */
+export function prepared(code: string, lab: Pick<ProgramLab, 'file' | 'tests'>, checked: boolean, given: Given | null = null): Prepared {
+  const whole = checked ? joined(code, given && lab.tests ? { ...lab, tests: `${given.second}\n${lab.tests}` } : lab) : code;
+  if (!given) return { text: whole, said: (came) => came };
+  const theirs = (text: string) => linesTheirs(text, code.trimEnd().split('\n').length, given);
+  return { text: `${given.first}\n${whole}`, said: (came) => ({ ...came, output: theirs(came.output), errors: theirs(came.errors) }) };
+}
+
+/** The files Python names that are its own: under its library, or nowhere, as `<frozen os>` is. */
+const LIBRARY = /^<|[\\/]lib(?:64)?[\\/]python|[\\/]Lib[\\/]/;
+/** What Python said, with every line of the learner's program by the number it has on their page, one less than where it ran: in a place it
+ *  names, in a warning, and in the words of an error of syntax. A line of what was given is never shown. `last` is the learner's last. */
+function linesTheirs(text: string, last: number, { first, second }: Given): string {
+  // The first place that is the program's own, however the runner calls its file.
+  const program = /^[\s|+-]*File "([^"\n]+)", line \d+(?:, in <module>)?$/m.exec(text)?.[1];
+  const isTheirs = (file: string) => file === program || !LIBRARY.test(file);
+  const back = (n: string) => Math.max(1, Number(n) - 1);
+  const heads = [first, second].map((line) => line.slice(0, line.indexOf('(')));
+  const out: string[] = [];
+  let [theirs, hidden] = [false, false];
+  for (const line of text.split('\n')) {
+    // Where a line of what was given is left out, the marks under it are too.
+    if (hidden && /^[\s|]*[\^~]+\s*$/.test(line)) continue;
+    hidden = heads.some((head) => line.replace(/^[\s|]+/, '').startsWith(head));
+    if (hidden) continue;
+    const place = /^([\s|+-]*File "([^"]+)", line )(\d+)(.*)$/.exec(line);
+    const warned = /^((\S.*?):)(\d+)(: \w*Warning: .*)$/.exec(line);
+    if (place) theirs = isTheirs(place[2]!);
+    const [, before, file, n, after] = place ?? warned ?? [];
+    if (file !== undefined) out.push(isTheirs(file) ? `${before}${back(n!)}${after}` : line);
+    // A text that is never closed goes on into the checks and is found at their end, which is said as the learner's own last line.
+    else if (theirs && /^[\s|]*(?:SyntaxError|IndentationError|TabError): /.test(line)) out.push(line.replace(/\bline (\d+)/g, (_, one: string) => `line ${Math.min(last, back(one))}`));
+    else out.push(line);
+  }
+  return out.join('\n');
+}
+
 /** The last line that says why a program broke, without where it was: `IndexError: list index out of range`. */
 const why = (errors: string): string => errors.trim().split('\n').findLast((line) => /\S/.test(line) && !/^\s*[\^~|]/.test(line))?.trim().slice(0, 300) ?? '';
 

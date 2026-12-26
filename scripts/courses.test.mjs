@@ -6,7 +6,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { GIVEN } from '../src/places.ts';
 import { INK, inked } from '../src/visuals.ts';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { largest, ROLES } from '../src/hall/largest.ts';
 import { namesAstray, ownLessons, ownNamesAstray, packed, partOf, partsIn, shaderWrong, standsIn, visualsWrong, wordsWrong } from './courses.mjs';
 
 test('a course is read from its Markdown, and a lesson of it keeps the code that is only words', () => {
@@ -524,6 +525,116 @@ test('a figure is packed whole from the course’s folder, a missing one or a di
     assert.equal(pack.parts[0].lessons[1].figures, undefined);
     assert.deepEqual(Object.keys(packsOf([pack])[0].parts[0].lessons[0].figures), ['figures/heap.svg']);
     assert.equal(packsOf([{ ...pack, parts: [{ ...pack.parts[0], lessons: [{ ...pack.parts[0].lessons[0], figures: { 'figures/heap.svg': 'https://x.org/a.svg', '../a.svg': 'data:image/png;base64,AA' } }] }] }])[0].parts[0].lessons[0].figures, undefined, 'only a picture it came with, at its own address');
+  } finally {
+    rmSync(at, { recursive: true, force: true });
+  }
+});
+
+/** A small lesson of the factory: it calls a car faulty where one thing on it is likely enough to be a fault. */
+const JUDGE = (more = '', from = '0.3') => `workspace: hall | Hall
+project: hall1 | 1 · One
+
+# Called, or not
+\`\`\`hall
+step: inspect.judge
+data: cars good 300 faulty 100
+\`\`\`
+Words.
+
+> **Try it.** Do.
+
+\`\`\`python start judge.py
+def faulty(car):
+    return False
+
+
+for car in HALL["cars"][:3]:
+    print(car["product"], [one["what"] for one in car["seen"]])
+\`\`\`
+\`\`\`python tests
+_called = [faulty(car) for car in _UNSEEN["cars"]]
+_missed = sum(bad and not one for one, bad in zip(_called, _UNSEEN["answers"]))
+_stopped = sum(one and not bad for one, bad in zip(_called, _UNSEEN["answers"]))
+check("at most 40 faulty ones are missed", lambda: _missed <= 40)
+check("at most 80 good ones are called", lambda: _stopped <= 80)
+\`\`\`
+\`\`\`python answer
+def faulty(car):
+    return any((one["sure"] if one["taken"] == "fault" else 1 - one["sure"]) >= ${from} for one in car["seen"])
+\`\`\`
+\`\`\`python answer easy-going
+def faulty(car):
+    return any(one["taken"] == "fault" and one["sure"] >= 0.7 for one in car["seen"])
+\`\`\`
+\`\`\`python fails hold-all
+def faulty(car):
+    return True
+\`\`\`
+\`\`\`python fails hold-none
+def faulty(car):
+    return False
+\`\`\`
+${more}
+\`\`\`python example first.py
+print(len(HALL["cars"]))
+\`\`\`
+`;
+
+test('a lesson of the factory is packed with what it works on, for each of its programs, and with none of its answers', () => {
+  const part = partOf(JUDGE(), 'x.md');
+  const [one] = part.part.lessons;
+  assert.deepEqual(one.hall, { step: 'inspect.judge', data: 'cars', good: 300, faulty: 100 });
+  assert.doesNotMatch(one.lesson, /hall|inspect/, 'the fence is not among its words');
+  assert.deepEqual([one.others.map(({ name }) => name), one.fails.map(({ name }) => name)], [['easy-going'], ['hold-all', 'hold-none']]);
+  const [pack] = packed([part]);
+  assert.doesNotMatch(JSON.stringify(pack), /easy-going|hold-all|return True/);
+  const [read] = packsOf([pack])[0].parts[0].lessons;
+  assert.deepEqual([read.hall, read.steps.map((each) => each.hall)], [one.hall, [one.hall]]);
+  assert.deepEqual(packsOf([{ ...pack, parts: [{ ...pack.parts[0], lessons: [{ ...pack.parts[0].lessons[0], hall: { step: 'inspect.gate', data: 'calls' } }] }] }])[0].parts[0].lessons, [], 'one that works on what this app cannot make is left out');
+  for (const [text, says] of [
+    [JUDGE().replace('faulty 100', 'faulty 101'), /^Error: x\.md: "1 · Called, or not": its hall fence asks for 300 and 101: each is at least 1, and together they are at most 400$/],
+    [JUDGE('```hall\nstep: a.b\n```'), /has two hall fences/],
+    [JUDGE().replace('answer easy-going', 'answer'), /has a second answer with no name: say one after "answer"/],
+    [JUDGE().replaceAll('```python', '```js').replaceAll('.py', '.js'), /has a hall fence and a program that is not in Python/],
+  ]) assert.throws(() => partOf(text, 'x.md'), says);
+});
+
+test('a lesson of the factory is checked with every factory file beside its courses, and where there is none that is said plainly', () => {
+  const at = mkdtempSync(join(tmpdir(), 'hall-'));
+  const folder = join(at, 'courses', '1-inspect');
+  const lesson = (text) => writeFileSync(join(folder, '01-judge.md'), text);
+  const checked = () => {
+    const { status, stdout, stderr } = spawnSync(process.execPath, [join(import.meta.dirname, 'courses.mjs'), 'check', folder], { encoding: 'utf8' });
+    assert.equal(stderr, '');
+    return { status, wrong: stdout.split('\n').filter((line) => line.startsWith('wrong: ')).map((line) => line.slice('wrong: hall1-judge: '.length)), last: stdout.trim().split('\n').at(-1) };
+  };
+  try {
+    mkdirSync(folder, { recursive: true });
+    lesson(JUDGE());
+    assert.deepEqual(checked().wrong, ['has a hall fence, and was not run: there is no folder hall/ beside its courses/. Put roles.json and a factory file there']);
+    mkdirSync(join(at, 'hall'));
+    const file = (name, what) => writeFileSync(join(at, 'hall', name), JSON.stringify(what));
+    file('one.json', largest('plain', 1));
+    assert.deepEqual(checked().wrong, ['has a hall fence, and was not run: the folder hall/ beside its courses/ has no roles.json']);
+    file('roles.json', ROLES);
+    file('two.json', largest('wide', 3));
+    const right = checked();
+    assert.deepEqual([right.status, right.wrong], [0, []]);
+    assert.match(right.last, /^1 lessons, with 1 examples, in 1 parts, 0 wrong\./, 'it is one lesson, in however many factories it is tried');
+    // Each of its answers is tried, in each factory.
+    lesson(JUDGE('', '0.01').replace('return True', 'return car["seen"][0]["sure"] > 0').replace('and one["sure"] >= 0.7', 'and one["sure"] >= 0.5'));
+    const { status, wrong } = checked();
+    assert.equal(status, 1);
+    assert.equal(wrong.length, 4);
+    for (const name of ['one.json', 'two.json']) {
+      assert.ok(wrong.some((one) => one.startsWith(`with ${name}: its answer is not right: at most 80 good ones are called.`)), wrong.join('\n'));
+      assert.ok(wrong.includes(`with ${name}: "hold-all" must run and not be right, and it breaks: IndexError: list index out of range`), wrong.join('\n'));
+    }
+    lesson(JUDGE().replace('inspect.judge', 'inspect.look'));
+    assert.deepEqual(checked().wrong, ['its hall fence names the step inspect.look, and the role "inspect" has no such step: its steps are known, score, judge, gate']);
+    lesson(JUDGE());
+    file('two.json', { ...largest('plain', 1), makes: 12 });
+    assert.deepEqual(checked().wrong, ['was not run with two.json: makes is 12: it is what the factory makes, in the plural and in plain words, such as "cars".']);
   } finally {
     rmSync(at, { recursive: true, force: true });
   }

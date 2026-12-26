@@ -10,6 +10,9 @@ import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rea
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { dataLines } from '../src/hall/data.ts';
+import { largest } from '../src/hall/largest.ts';
+import { prepared } from '../src/program.ts';
 import { carriedIn, carry, PROGRAM, tested } from './engine.mjs';
 
 const HERE = fileURLToPath(new URL('..', import.meta.url));
@@ -522,7 +525,7 @@ test('a Mythwright of the person\'s is used only once they connect it, the one i
     }
   }));
 
-test('the Mythwright the build carried starts on a folder and port of its own, runs a program behind its wall, and ends with the app', { skip: (noServer || (!existsSync(CARRIED) && `the build has carried no Mythwright to ${CARRIED}`)), timeout: 120_000 }, () =>
+test('the Mythwright the build carried starts on a folder and port of its own, runs a program behind its wall, and ends with the app', { skip: (noServer || (!existsSync(CARRIED) && `the build has carried no Mythwright to ${CARRIED}`)), timeout: 120_000 }, (t) =>
   scratch(async (at) => {
     // A copy of what was carried, as start() puts it beside the server.
     const inside = join(at, 'mythwright');
@@ -534,18 +537,29 @@ test('the Mythwright the build carried starts on a folder and port of its own, r
       assert.notEqual(port, '7700');
       assert.ok(existsSync(join(data, 'engine/data')), 'its data is in the app\'s folder');
       if (runs.said.ready.includes('python')) {
-        let allow = [];
-        for (;;) {
-          const ran = await ask('POST', '/run', { code: 'print(6 * 7)', language: 'python', allow });
-          assert.equal(ran.status, 200, JSON.stringify(ran.said));
-          if (ran.said.asks && !allow.includes(ran.said.asks)) {
+        const outcomeOf = async (code) => {
+          let allow = [];
+          for (;;) {
+            const ran = await ask('POST', '/run', { code, language: 'python', allow });
+            assert.equal(ran.status, 200, JSON.stringify(ran.said).slice(0, 2000));
+            if (!ran.said.asks || allow.includes(ran.said.asks)) return ran.said.run.outcome;
             allow = [...allow, ran.said.asks];
-            continue;
           }
-          const { outcome } = ran.said.run;
-          assert.equal(outcome.output.trim(), '42', JSON.stringify(ran.said));
-          assert.equal(outcome.walled, true, 'it ran behind the wall');
-          break;
+        };
+        const outcome = await outcomeOf('print(6 * 7)');
+        assert.equal(outcome.output.trim(), '42', JSON.stringify(outcome));
+        assert.equal(outcome.walled, true, 'it ran behind the wall');
+        // A lesson of the factory with both its sets, at the largest they may be, goes through the same way whole (src/hall/data.ts), and
+        // an error in the learner's code says the learner's own line, whatever the runner calls the file it runs.
+        // The first has the most products, and the second the most bytes (src/hall/data.test.ts measures both with no server).
+        for (const file of [largest('plain', 6), largest('wide', 4, true)]) {
+          const lines = dataLines(file, { step: 'orders.read', data: 'orders', plain: 1, hard: 399 });
+          const lab = { file: 'read.py', tests: 'check("both sets are here", len(HALL["orders"]) + len(_UNSEEN["orders"]), 800)' };
+          const [whole, broken] = ['print(len(HALL["orders"]))', 'a = 1\n\nprint(b)'].map((code) => prepared(code, lab, true, lines));
+          t.diagnostic(`a program of ${Buffer.byteLength(whole.text)} bytes is sent`);
+          const came = whole.said(await outcomeOf(whole.text));
+          assert.equal(came.output.trim(), '400\n@ok both sets are here', JSON.stringify(came).slice(0, 2000));
+          assert.match(broken.said(await outcomeOf(broken.text)).errors, /line 3, in <module>/);
         }
       }
       await stop();

@@ -175,6 +175,15 @@ test('products whose names an order cannot tell apart are refused', () => {
   says((file) => (file.products[2].name = 'Estate'), 'products[2].name is "Estate", and products[1] is called that too. Give each a name that is not in another\'s.');
 });
 
+test('a product whose name holds a word of its own options is refused, for every order for it would name that word', () => {
+  says((file) => (file.products[0].name = 'White tin loaf'), 'products[0].name is "White tin loaf", which holds "White", a colour of its own. Call the product something else.');
+  says((file) => (file.products[0].name = 'Seed and sesame loaf'), 'products[0].name is "Seed and sesame loaf", which holds "Sesame seed", a trim of its own. Call the product something else.');
+  says((file) => (file.products[2].name = 'Poppy'), 'products[2].name is "Poppy", which holds "Poppy", a top of its own. Call the product something else.');
+  // A part of a word of its own does no harm, nor does a word of another product's options.
+  says((file) => (file.products[0].name = 'Seed loaf'));
+  says((file) => (file.products[2].name = 'White roll'));
+});
+
 test('an option has one to eight words, and a product one to six options with something to choose', () => {
   says((file) => (file.products[1].options.colour = []), 'products[1].options.colour is empty: an option has one to eight words.');
   says((file) => (file.products[1].options = {}), 'products[1].options is empty: a product has one to six options, each with its words, such as "colour": ["White", "Red"].');

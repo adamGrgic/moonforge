@@ -3,7 +3,7 @@
 // is kept for the whole app. What came of the last run of each file is kept with it.
 
 import type { TransportModel } from '../../moonglass/src/core/transport.ts';
-import type { Came, Read, Stand } from './program.ts';
+import type { Came, Prepared, Read, Stand } from './program.ts';
 import { endingOf, LANGUAGES, languageNamed, readOutput, stepsOf, stoodIn } from './program.ts';
 import { Playhead } from './playhead.ts';
 import type { Shared } from './shared.ts';
@@ -92,8 +92,14 @@ export class Programs {
     if (line.length < MOST) this.kept.write(`moonforge.ran.${id}`, line);
   }
 
-  /** Runs a file, with what looks at its answer after it where `whole` has that. Null where nothing came of it. */
-  async run({ id, name }: { id: string; name: string }, code: string, whole = code): Promise<Came | null> {
+  /** Says why a file is not run. What came of it before is still there. */
+  refuse(id: string, says: string): null {
+    this.set(id, { ...this.of(id), busy: false, refused: says });
+    return null;
+  }
+
+  /** Runs a file, made ready (`prepared`) where more than its code is sent. Null where nothing came of it. */
+  async run({ id, name }: { id: string; name: string }, code: string, { text: whole, said: theirs }: Prepared = { text: code, said: (came) => came }): Promise<Came | null> {
     const { held, kept, runner } = this;
     const turn = (this.runs.get(id) ?? 0) + 1;
     this.runs.set(id, turn);
@@ -107,7 +113,7 @@ export class Programs {
     const ours = Object.hasOwn(this.here, languageNamed(name).id) ? this.here[languageNamed(name).id] : undefined;
     if (ours) {
       this.set(id, { ...before, busy: true, refused: null });
-      const came = await ours(whole);
+      const came = theirs(await ours(whole));
       if (over()) return null;
       this.keep(id, code, came);
       return came;
@@ -135,7 +141,7 @@ export class Programs {
         }
         const outcome = said.run?.outcome;
         if (!outcome) return refuse('Nothing came of it.');
-        const came: Came = stood ? { ...outcome, stood: stood.says } : outcome;
+        const came = theirs(stood ? { ...outcome, stood: stood.says } : outcome);
         if (over()) return null;
         this.keep(id, code, came);
         return came;

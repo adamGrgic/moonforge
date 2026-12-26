@@ -31,6 +31,13 @@
 //                                  by those places, so its steps go `on` as any other
 //   ```done                        what is said once it is right
 //   ```python answer               an answer, which the check runs and the app is never given
+//   ```python answer easy-going    another right answer, with a name, and
+//   ```python fails hold-all       one that must run and not be right, with a name. There may be several of both, and the app is given none
+//
+//   ```hall                        for a lesson of the factory (docs/factory.md), in Python: the step it builds, and what it works on, by
+//   step: inspect.judge            count. Its programs are given that as `HALL`, and its tests the second set as `_UNSEEN`
+//   data: cars good 300 faulty 100 (src/hall/data.ts). The check runs the lesson once with each factory file in hall/, beside the courses/
+//   ```                            folder it is in, and holds the step to the roles.json there
 //
 //   More words, at most 150, and last "> **Then.**" or "> **Further.**" (or "> **Try it.**") with one more thing to do.
 //   ```python start more.py on     a further step: another program, with its own tests, expect, done and answer after it. `on` says
@@ -60,8 +67,10 @@
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { dirname } from 'node:path';
+import { dataLines, needIn } from '../src/hall/data.ts';
+import { hallProblems, rolesOf } from '../src/hall/file.ts';
 import { faultsOf, numberOf, seriesFaults } from '../src/names.ts';
 import { diagramProblem, FIGURE_MOST, FIGURE_TYPES, figuresIn, inkedSvg, simProblems, svgAddress, visualsIn, withoutVisuals } from '../src/visuals.ts';
 
@@ -70,7 +79,7 @@ const stemOf = (file) => file.replace(/\.[a-z]+$/, '').toLowerCase().replace(/[^
 
 /** A line that ends a text cell, so that another may follow it. */
 const CELL = '<!-- cell -->';
-const OWN = /^(?:(\S+)[ \t]+(start|example|tests|answer)(?:[ \t]+(?!id=|on$|anew$)(\S+))?(?:[ \t]+(on|anew)(?=$|[ \t]))?(?:[ \t]+id=(\S+))?|(expect|done))$/;
+const OWN = /^(?:(\S+)[ \t]+(start|example|tests|answer|fails)(?:[ \t]+(?!id=|on$|anew$)(\S+))?(?:[ \t]+(on|anew)(?=$|[ \t]))?(?:[ \t]+id=(\S+))?|(expect|done|hall))$/;
 
 export function partOf(text, named) {
   const wrong = (says) => {
@@ -118,12 +127,22 @@ export function partOf(text, named) {
           }
           const langs = new Set(now.cells.filter((one) => one.kind !== 'words').map((one) => one.lang));
           if (langs.size > 1) wrong(`"${now.title}" has a${way === 'example' ? 'n example' : ' step'} in ${lang}, and begins in ${now.cells.find((one) => one.kind !== 'words').lang}: the programs of a lesson are in one language`);
+        } else if (way === 'hall') {
+          if (now.hall) wrong(`"${now.title}" has two hall fences: it builds one step`);
+          try {
+            now.hall = needIn(body);
+          } catch (error) {
+            wrong(`"${now.title}": ${error.message}`);
+          }
         } else if (!code) wrong(`"${now.title}" has ${way} before its program`);
         else if (code.kind === 'example') wrong(`"${now.title}" has ${way} after the example ${code.file}: an example is run and not judged, so it has no ${way}`);
         // A line that begins with `or ` is another way the line before it may read: one of them is printed.
         else if (way === 'expect') code.expect = lines.filter((one) => one.trim()).reduce((all, one) => (/^or /.test(one) && all.length ? [...all.slice(0, -1), `${all.at(-1)}\n${one.slice(3)}`] : [...all, one]), []);
         else if (way === 'done') code.done = lines.join(' ').trim();
-        else code[way] = body;
+        else if (way === 'fails' || (way === 'answer' && code.answer !== undefined)) {
+          if (!file) wrong(`"${now.title}" has ${way === 'fails' ? 'an answer that must fail' : 'a second answer'} with no name: say one after "${way}"`);
+          (code[way === 'fails' ? 'fails' : 'others'] ??= []).push({ name: file, code: body });
+        } else code[way] = body;
         block = null;
       } else block.lines.push(line);
       continue;
@@ -150,7 +169,8 @@ export function partOf(text, named) {
     if (first.fixed !== undefined && !/^[a-z0-9-]{1,38}$/.test(first.fixed)) wrong(`"${one.title}" says id=${first.fixed}, and an id is small letters, digits and dashes, at most 38`);
     // The lesson's id is its first judged program's: an example before it does not move what people wrote.
     one.id = first.fixed ?? `${project}-${first.file.replace(/\.[a-z]+$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`.slice(0, 38);
-    for (const key of ['file', 'lang', 'start', 'tests', 'expect', 'done', 'answer']) if (first[key] !== undefined) one[key] = first[key];
+    if (one.hall && cells.some((cell) => cell.file && !cell.file.endsWith('.py'))) wrong(`"${one.title}" has a hall fence and a program that is not in Python: what a lesson of the factory works on is given to it as Python`);
+    for (const key of ['file', 'lang', 'start', 'tests', 'expect', 'done', 'answer', 'others', 'fails']) if (first[key] !== undefined) one[key] = first[key];
     const files = [];
     for (const each of cells.filter((cell) => cell.kind !== 'words')) {
       if (!each.file) wrong(`"${one.title}" has a${each.kind === 'example' ? 'n example' : ' program'} that does not say the name of its file`);
@@ -301,7 +321,7 @@ const placeOf = (id) => /^(.+)-py$/.exec(id)?.[1];
  *  where its part is one of several joined as one. A step that goes on from the one above is given as such (`on`), with its own code
  *  alone as its start, never the answer above it. */
 const program = ({ file, start, tests, expect, done }) => ({ file, start, ...(tests ? { tests } : {}), ...(expect ? { expect } : {}), ...(done ? { done } : {}) });
-const handed = ({ id, title, lesson, steps = [], examples = [], figures, ...first }, group) => ({ id, title, lesson, ...program(first), ...(steps.length ? { steps: steps.map((step) => ({ id: step.id, ...program(step.on ? { ...step, start: step.own } : step), ...(step.on ? { on: true } : {}) })) } : {}), ...(examples.length ? { examples: examples.map(({ id: own, file, start }) => ({ id: own, file, start })) } : {}), ...(figures ? { figures } : {}), ...(group ? { group } : {}), ...(placeOf(id) ? { was: placeOf(id) } : {}) });
+const handed = ({ id, title, lesson, steps = [], examples = [], figures, hall, ...first }, group) => ({ id, title, lesson, ...program(first), ...(hall ? { hall } : {}), ...(steps.length ? { steps: steps.map((step) => ({ id: step.id, ...program(step.on ? { ...step, start: step.own } : step), ...(step.on ? { on: true } : {}) })) } : {}), ...(examples.length ? { examples: examples.map(({ id: own, file, start }) => ({ id: own, file, start })) } : {}), ...(figures ? { figures } : {}), ...(group ? { group } : {}), ...(placeOf(id) ? { was: placeOf(id) } : {}) });
 
 /** The courses as the app is given them, each a project with its parts. A course that joins a project is one part of it, after the parts
  *  before it there and those the app gives it itself (`gives`, by the project's id): named after the course, holding its lessons, and
@@ -476,8 +496,46 @@ export async function shaderWrong(one) {
   return out;
 }
 
+/** The factories a lesson with a `hall` fence is tried in: every factory file in hall/, beside the courses/ folder its own file is in, and
+ *  the roles its step is one of. `wrong` says, each in a sentence, why there is none, or what is wrong with one that is there. */
+export function factoriesOf(file) {
+  let at = dirname(resolve(file));
+  while (basename(at) !== 'courses' && dirname(at) !== at) at = dirname(at);
+  const not = (why) => ({ roles: null, factories: [], wrong: [`has a hall fence, and was not run: ${why}`] });
+  if (basename(at) !== 'courses') return not('it is in no folder called courses, which the folder hall/ with the factory files stands beside');
+  const hall = join(dirname(at), 'hall');
+  if (!existsSync(hall)) return not('there is no folder hall/ beside its courses/. Put roles.json and a factory file there');
+  const names = inOrder(readdirSync(hall).filter((one) => one.endsWith('.json')));
+  const files = names.filter((one) => one !== 'roles.json');
+  if (files.length === names.length) return not('the folder hall/ beside its courses/ has no roles.json');
+  if (!files.length) return not('the folder hall/ beside its courses/ has no factory file, such as car.json');
+  const read = (name) => readFileSync(join(hall, name), 'utf8');
+  let roles;
+  try {
+    roles = JSON.parse(read('roles.json'));
+  } catch (error) {
+    return not(`hall/roles.json is not JSON: ${error.message}`);
+  }
+  const wrong = [];
+  const factories = files.flatMap((name) => {
+    const problems = hallProblems(read(name), roles);
+    wrong.push(...problems.map((says) => `was not run with ${name}: ${says}`));
+    return problems.length ? [] : [{ name, file: JSON.parse(read(name)) }];
+  });
+  return { roles, factories, wrong };
+}
+
+/** What is wrong with the step a `hall` fence names, by the roles there are; null where nothing is. */
+function stepWrong({ step }, roles) {
+  const [role, name] = step.split('.');
+  const all = rolesOf(roles);
+  const steps = all.find(([id]) => id === role)?.[1].steps;
+  if (!steps) return `its hall fence names the step ${step}, and roles.json has no role "${role}": the roles are ${all.map(([id]) => id).join(', ')}`;
+  return Object.hasOwn(steps, name) ? null : `its hall fence names the step ${step}, and the role "${role}" has no such step: its steps are ${Object.keys(steps).join(', ')}`;
+}
+
 async function check(parts, only) {
-  const { answerOf, joined, readOutput, ...more } = await import('../src/program.ts');
+  const { answerOf, prepared, readOutput, ...more } = await import('../src/program.ts');
   const { GIVEN } = await import('../src/places.ts');
   stoodIn = more.stoodIn;
   for (const [ending, { language }] of Object.entries(stands)) if (language) more.speak(ending, language);
@@ -489,11 +547,28 @@ async function check(parts, only) {
   const astray = only ? [] : [...namesAstray(parts, GIVEN), ...ownNamesAstray(await ownLessons(), GIVEN).astray];
   for (const one of lessons) for (const says of [...wordsWrong(one), ...visualsWrong(one)]) wrong.push(`${one.id}: ${says}`);
   // Every program of every lesson is run: its first, and each step after it, by itself.
-  const all = lessons.flatMap((one) => [
-    { ...one, says: one.id },
-    ...(one.steps ?? []).map((step, at) => ({ ...step, says: `${one.id}: step ${at + 2}` })),
-    ...(one.examples ?? []).map((example) => ({ ...example, example: true, says: `${one.id}: the example ${example.file}` })),
+  const programs = lessons.flatMap((one) => [
+    { ...one, says: one.id, of: one },
+    ...(one.steps ?? []).map((step, at) => ({ ...step, says: `${one.id}: step ${at + 2}`, of: one })),
+    ...(one.examples ?? []).map((example) => ({ ...example, example: true, says: `${one.id}: the example ${example.file}`, of: one })),
   ]);
+  // A lesson of the factory is run once in each there is, with what it works on made from that one's file.
+  const given = new Map();
+  for (const { file, part } of parts) {
+    for (const one of part.lessons.filter((each) => each.hall && lessons.includes(each))) {
+      const { roles, factories, wrong: amiss } = factoriesOf(file);
+      const step = roles && stepWrong(one.hall, roles);
+      for (const says of [...amiss, ...(step ? [step] : [])]) wrong.push(`${one.id}: ${says}`);
+      given.set(one, factories.map(({ name, file: made }) => ({ name, lines: dataLines(made, one.hall) })));
+    }
+  }
+  const all = programs.flatMap((one) => (given.has(one.of) ? given.get(one.of).map(({ name, lines }) => ({ ...one, given: lines, says: `${one.says}, with ${name}` })) : [one]));
+  /** What came of a program of a lesson: made ready just as the page does it, for Run or for Check. */
+  const tried = async (one, code, checked) => {
+    const { text, said } = prepared(code, one, checked, one.given ?? null);
+    const came = await ran(one.file, text);
+    return came && said(came);
+  };
   let [unrun, slowest, waiting] = [0, [0, ''], 0];
   const next = async () => {
     while (waiting < all.length) {
@@ -506,7 +581,7 @@ async function check(parts, only) {
         continue;
       }
       // What a page runs is played in one (the browser checks), and not here.
-      const first = await ran(one.file, one.start);
+      const first = await tried(one, one.start, false);
       if (!first) {
         if ((one.tests || one.expect) && !one.answer) say('has checks and no answer to hold them to');
         if (!one.example) unrun += 1;
@@ -523,11 +598,21 @@ async function check(parts, only) {
         say('has checks and no answer to hold them to');
         continue;
       }
-      const [before, after] = await Promise.all([ran(one.file, joined(one.start, one)), ran(one.file, joined(one.answer, one))]);
+      const [before, after] = await Promise.all([tried(one, one.start, true), tried(one, one.answer, true)]);
       if (answerOf(one, before).right) say('is right as it begins');
       const said = answerOf(one, after);
       if (!said.right) say(`its answer is not right: ${said.says}`);
       if (after.ms > slowest[0]) slowest = [after.ms, one.says];
+      for (const { name, code } of one.others ?? []) {
+        const other = answerOf(one, await tried(one, code, true));
+        if (!other.right) say(`its answer "${name}" is not right: ${other.says}`);
+      }
+      for (const { name, code } of one.fails ?? []) {
+        const came = await tried(one, code, true);
+        if (answerOf(one, came).right) say(`"${name}" is right, and must fail`);
+        // One that breaks is turned away for that, and shows nothing of what the check lets through.
+        else if (came.exit !== 0) say(`"${name}" must run and not be right, and it breaks: ${came.stopped ?? came.errors.trim().split('\n').at(-1)}`);
+      }
     }
   };
   // Half the processors: each lesson runs up to two at once.
@@ -535,8 +620,8 @@ async function check(parts, only) {
   // A warning is said, and is not wrong: the lesson still reads.
   for (const one of [...astray, ...lessons.flatMap((each) => (each.warned ?? []).map((says) => `${each.id}: ${says}`))].sort()) console.log(`warning: ${one}`);
   for (const one of wrong.sort()) console.log(`wrong: ${one}`);
-  const steps = all.filter((one) => one.id !== undefined && !one.example).length - lessons.length;
-  const examples = all.filter((one) => one.example).length;
+  const steps = programs.filter((one) => one.id !== undefined && !one.example).length - lessons.length;
+  const examples = programs.filter((one) => one.example).length;
   console.log(`${lessons.length} lessons${steps || examples ? `, with ${[steps && `${steps} steps after their first`, examples && `${examples} examples`].filter(Boolean).join(' and ')},` : ''} in ${parts.length} parts, ${wrong.length} wrong${astray.length ? `, ${astray.length === 1 ? 'one name strays' : `${astray.length} names stray`} from the convention (a warning)` : ''}${unrun ? `, ${unrun} not run: nothing here runs their language` : ''}. The slowest: ${slowest[1]}, ${Math.round(slowest[0])} ms.`);
   process.exitCode = wrong.length ? 1 : 0;
 }
