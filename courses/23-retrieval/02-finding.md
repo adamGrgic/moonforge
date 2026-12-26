@@ -14,190 +14,244 @@ Here a chunk's numbers are the **mean** of its sentences' numbers: added place b
 
 **In practice.** A search program can cut a handbook at its headings and keep each heading with the chunk beneath it. A passage about opening hours then carries the name of the place it describes.
 
-> **Try it.** Write `chunks(list, size)`: pieces of `size` in order, where `list.slice(at, at + size)` is the piece that begins at `at`.
+> **Try it.** Write `chunks(items, size)`: pieces of `size` in order, where `items[at:at + size]` is the piece that begins at `at`.
 
-```js start chunks.js
-// A handbook, sentence by sentence, each with its three numbers: food, travel and money.
-const handbook = [
-  { says: 'The bakery opens at six.', at: [0.8, 0.1, 0.1] },
-  { says: 'Bread is baked each morning.', at: [0.9, 0.1, 0.1] },
-  { says: 'The bus leaves at eight.', at: [0.1, 0.9, 0.2] },
-  { says: 'A ticket costs two coins.', at: [0.1, 0.7, 0.7] },
-  { says: 'Soup is cheap on Mondays.', at: [0.8, 0.0, 0.5] },
-  { says: 'The market sells fruit.', at: [0.7, 0.1, 0.4] },
-];
-const question = { says: 'What does the bus cost?', at: [0.1, 0.6, 0.8] };
+```python start chunks.py id=ret2-chunks-py
+import math
 
-// A list cut into pieces of `size`, which is 1 or more, in order. The last piece may be shorter.
-function chunks(list, size) {
-  const pieces = [];
-  pieces.push(list); // The whole list as one piece. Push a piece for each `size` of it.
-  return pieces;
-}
+# A handbook, sentence by sentence, each with its three numbers: food, travel and money.
+HANDBOOK = [
+    {'says': 'The bakery opens at six.', 'at': [0.8, 0.1, 0.1]},
+    {'says': 'Bread is baked each morning.', 'at': [0.9, 0.1, 0.1]},
+    {'says': 'The bus leaves at eight.', 'at': [0.1, 0.9, 0.2]},
+    {'says': 'A ticket costs two coins.', 'at': [0.1, 0.7, 0.7]},
+    {'says': 'Soup is cheap on Mondays.', 'at': [0.8, 0.0, 0.5]},
+    {'says': 'The market sells fruit.', 'at': [0.7, 0.1, 0.4]},
+]
+QUESTION = {'says': 'What does the bus cost?', 'at': [0.1, 0.6, 0.8]}
 
-function cosine(a, b) {
-  const dot = (x, y) => x[0] * y[0] + x[1] * y[1] + x[2] * y[2];
-  return dot(a, b) / Math.sqrt(dot(a, a) * dot(b, b));
-}
 
-// What stands in for a model: a chunk's numbers are the mean of its sentences' numbers.
-function placeOf(chunk) {
-  const mean = [0, 0, 0];
-  for (const one of chunk) {
-    for (let i = 0; i < 3; i += 1) mean[i] += one.at[i] / chunk.length;
-  }
-  return mean;
-}
+# A list cut into pieces of `size`, which is 1 or more, in order. The last piece may be shorter,
+# and none is empty. `range(0, 6, 2)` gives 0, 2 and 4: from 0, in twos, and 6 is where it stops.
+def chunks(items, size):
+    pieces = []
+    pieces.append(items)  # The whole list as one piece. Append a piece for each `size` of it.
+    return pieces
 
-// The chunk nearest to the question, where the handbook is cut into chunks of `size`.
-function nearestChunk(size) {
-  let best = { score: -1, says: '' };
-  for (const chunk of chunks(handbook, size)) {
-    const score = cosine(question.at, placeOf(chunk));
-    if (score > best.score) best = { score, says: chunk.map((one) => one.says).join(' ') };
-  }
-  return best;
-}
 
-// A number to two places, for printing.
-const round = (n) => Math.round(n * 100) / 100 || 0;
+def dot(a, b):
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 
-console.log(question.says);
-for (let size = 1; size <= handbook.length; size += 1) {
-  const best = nearestChunk(size);
-  console.log(`@line nearest-chunk ${size} ${round(best.score)}`);
-  console.log(`chunks of ${size}: ${round(best.score).toFixed(2)}  ${best.says}`);
-}
+
+# An empty chunk has the numbers [0, 0, 0], and with those Python stops here: a division by 0.
+def cosine(a, b):
+    return dot(a, b) / math.sqrt(dot(a, a) * dot(b, b))
+
+
+# What stands in for a model: a chunk's numbers are the mean of its sentences' numbers.
+def place_of(chunk):
+    mean = [0, 0, 0]
+    for one in chunk:
+        for i in range(3):  # 0, 1 and 2
+            mean[i] += one['at'][i] / len(chunk)
+    return mean
+
+
+# Of these pieces, how near the one nearest to the question is, and what it says.
+def nearest_chunk(pieces):
+    best, says = -1, ''  # two names, and a value for each
+    for chunk in pieces:
+        score = cosine(QUESTION['at'], place_of(chunk))
+        if score > best:
+            # `' '.join(...)` makes one text of several, with a space between them.
+            best, says = score, ' '.join(one['says'] for one in chunk)
+    return best, says
+
+
+# A number to two places, for printing.
+def rounded(n):
+    return math.floor((n or 0) * 100 + 0.5) / 100
+
+
+print(QUESTION['says'])
+for size in range(1, len(HANDBOOK) + 1):
+    best, says = nearest_chunk(chunks(HANDBOOK, size))
+    print('@line nearest-chunk', size, rounded(best))
+    print(f'chunks of {size}: {rounded(best):.2f}  {says}')
 ```
-```js tests
-check('six in twos', () => chunks([1, 2, 3, 4, 5, 6], 2), [[1, 2], [3, 4], [5, 6]]);
-check('five in twos, and the last is shorter', () => chunks([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);
-check('one at a time', () => chunks(['a', 'b', 'c'], 1), [['a'], ['b'], ['c']]);
-check('a size larger than the list', () => chunks([1, 2, 3], 5), [[1, 2, 3]]);
-check('the list itself is left as it was', () => {
-  const list = [1, 2, 3];
-  chunks(list, 2);
-  return list;
-}, [1, 2, 3]);
+```python tests
+def _left():
+    """A list of three, after it was cut into chunks."""
+    items = [1, 2, 3]
+    chunks(items, 2)
+    return items
+
+
+check('six in twos', lambda: chunks([1, 2, 3, 4, 5, 6], 2), [[1, 2], [3, 4], [5, 6]])
+check('five in twos, and the last is shorter', lambda: chunks([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]])
+check('one at a time', lambda: chunks(['a', 'b', 'c'], 1), [['a'], ['b'], ['c']])
+check('a size larger than the list', lambda: chunks([1, 2, 3], 5), [[1, 2, 3]])
+check('the list itself is left as it was', _left, [1, 2, 3])
 ```
 ```done
 One sentence alone is nearest, and "A ticket costs two coins." does not say which ticket. The chunk of two does. In threes the bus falls into another chunk, which is why real chunks often overlap.
 ```
-```js answer
-function chunks(list, size) {
-  const pieces = [];
-  for (let at = 0; at < list.length; at += size) {
-    pieces.push(list.slice(at, at + size));
-  }
-  return pieces;
-}
+```python answer
+import math
+
+# A handbook, sentence by sentence, each with its three numbers: food, travel and money.
+HANDBOOK = [
+    {'says': 'The bakery opens at six.', 'at': [0.8, 0.1, 0.1]},
+    {'says': 'Bread is baked each morning.', 'at': [0.9, 0.1, 0.1]},
+    {'says': 'The bus leaves at eight.', 'at': [0.1, 0.9, 0.2]},
+    {'says': 'A ticket costs two coins.', 'at': [0.1, 0.7, 0.7]},
+    {'says': 'Soup is cheap on Mondays.', 'at': [0.8, 0.0, 0.5]},
+    {'says': 'The market sells fruit.', 'at': [0.7, 0.1, 0.4]},
+]
+QUESTION = {'says': 'What does the bus cost?', 'at': [0.1, 0.6, 0.8]}
+
+
+# A list cut into pieces of `size`, which is 1 or more, in order. The last piece may be shorter.
+def chunks(items, size):
+    return [items[at:at + size] for at in range(0, len(items), size)]
+
+
+def dot(a, b):
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+def cosine(a, b):
+    return dot(a, b) / math.sqrt(dot(a, a) * dot(b, b))
+
+
+# What stands in for a model: a chunk's numbers are the mean of its sentences' numbers.
+def place_of(chunk):
+    mean = [0, 0, 0]
+    for one in chunk:
+        for i in range(3):
+            mean[i] += one['at'][i] / len(chunk)
+    return mean
+
+
+# Of these pieces, how near the one nearest to the question is, and what it says.
+def nearest_chunk(pieces):
+    best, says = -1, ''
+    for chunk in pieces:
+        score = cosine(QUESTION['at'], place_of(chunk))
+        if score > best:
+            best, says = score, ' '.join(one['says'] for one in chunk)
+    return best, says
+
+
+# A number to two places, for printing.
+def rounded(n):
+    return math.floor((n or 0) * 100 + 0.5) / 100
+
+
+print(QUESTION['says'])
+for size in range(1, len(HANDBOOK) + 1):
+    best, says = nearest_chunk(chunks(HANDBOOK, size))
+    print('@line nearest-chunk', size, rounded(best))
+    print(f'chunks of {size}: {rounded(best):.2f}  {says}')
 ```
 
 ## Pieces that overlap
 In threes, the bus and its ticket fell into two chunks, and neither held both. Chunks that **overlap** keep a sentence in two neighbouring pieces, so what is said across a cut still stands together in one of them.
 
-> **Then.** Write `overlapping(list, size, step)`: a piece of `size` beginning every `step` sentences, as long as a piece still begins inside the list.
+> **Then.** Write `overlapping(items, size, step)`: a piece of `size` beginning every `step` sentences, as long as a piece still begins inside the list.
 
-```js start overlap.js on
-// Pieces of `size`, the first at 0, the next at `step`, and so on; the last may be shorter.
-function overlapping(list, size, step) {
-  return chunks(list, size);
-}
+```python start overlap.py on
+# Pieces of `size`, the first at 0, the next at `step`, and so on; the last may be shorter.
+def overlapping(items, size, step):
+    return chunks(items, size)
 
-for (const step of [3, 2, 1]) {
-  let best = { score: -1, says: '' };
-  for (const chunk of overlapping(handbook, 3, step)) {
-    const score = cosine(question.at, placeOf(chunk));
-    if (score > best.score) best = { score, says: chunk.map((one) => one.says).join(' ') };
-  }
-  console.log(`threes, a new one every ${step}: ${round(best.score).toFixed(2)}  ${best.says}`);
-}
+
+for step in [3, 2, 1]:
+    best, says = nearest_chunk(overlapping(HANDBOOK, 3, step))
+    print(f'threes, a new one every {step}: {rounded(best):.2f}  {says}')
 ```
-```js tests
-check('threes every two', () => overlapping([1, 2, 3, 4, 5], 3, 2), [[1, 2, 3], [3, 4, 5], [5]]);
-check('every one', () => overlapping([1, 2, 3], 2, 1), [[1, 2], [2, 3], [3]]);
-check('a step as long as the piece is chunks again', () => overlapping([1, 2, 3, 4], 2, 2), [[1, 2], [3, 4]]);
-check('nothing in, nothing out', () => overlapping([], 3, 1), []);
+```python tests
+check('threes every two', lambda: overlapping([1, 2, 3, 4, 5], 3, 2), [[1, 2, 3], [3, 4, 5], [5]])
+check('every one', lambda: overlapping([1, 2, 3], 2, 1), [[1, 2], [2, 3], [3]])
+check('a step as long as the piece is chunks again', lambda: overlapping([1, 2, 3, 4], 2, 2), [[1, 2], [3, 4]])
+check('nothing in, nothing out', lambda: overlapping([], 3, 1), [])
 ```
 ```done
 Begun every two, one chunk of three holds the bus and its ticket together again. The price is more chunks to store and search, and the same sentence found twice.
 ```
-```js answer
-// A handbook, sentence by sentence, each with its three numbers: food, travel and money.
-const handbook = [
-  { says: 'The bakery opens at six.', at: [0.8, 0.1, 0.1] },
-  { says: 'Bread is baked each morning.', at: [0.9, 0.1, 0.1] },
-  { says: 'The bus leaves at eight.', at: [0.1, 0.9, 0.2] },
-  { says: 'A ticket costs two coins.', at: [0.1, 0.7, 0.7] },
-  { says: 'Soup is cheap on Mondays.', at: [0.8, 0.0, 0.5] },
-  { says: 'The market sells fruit.', at: [0.7, 0.1, 0.4] },
-];
-const question = { says: 'What does the bus cost?', at: [0.1, 0.6, 0.8] };
+```python answer
+import math
 
-// A list cut into pieces of `size`, which is 1 or more, in order. The last piece may be shorter.
-function chunks(list, size) {
-  const pieces = [];
-  for (let at = 0; at < list.length; at += size) {
-    pieces.push(list.slice(at, at + size));
-  }
-  return pieces;
-}
+# A handbook, sentence by sentence, each with its three numbers: food, travel and money.
+HANDBOOK = [
+    {'says': 'The bakery opens at six.', 'at': [0.8, 0.1, 0.1]},
+    {'says': 'Bread is baked each morning.', 'at': [0.9, 0.1, 0.1]},
+    {'says': 'The bus leaves at eight.', 'at': [0.1, 0.9, 0.2]},
+    {'says': 'A ticket costs two coins.', 'at': [0.1, 0.7, 0.7]},
+    {'says': 'Soup is cheap on Mondays.', 'at': [0.8, 0.0, 0.5]},
+    {'says': 'The market sells fruit.', 'at': [0.7, 0.1, 0.4]},
+]
+QUESTION = {'says': 'What does the bus cost?', 'at': [0.1, 0.6, 0.8]}
 
-function cosine(a, b) {
-  const dot = (x, y) => x[0] * y[0] + x[1] * y[1] + x[2] * y[2];
-  return dot(a, b) / Math.sqrt(dot(a, a) * dot(b, b));
-}
 
-// What stands in for a model: a chunk's numbers are the mean of its sentences' numbers.
-function placeOf(chunk) {
-  const mean = [0, 0, 0];
-  for (const one of chunk) {
-    for (let i = 0; i < 3; i += 1) mean[i] += one.at[i] / chunk.length;
-  }
-  return mean;
-}
+# A list cut into pieces of `size`, which is 1 or more, in order. The last piece may be shorter.
+def chunks(items, size):
+    return [items[at:at + size] for at in range(0, len(items), size)]
 
-// The chunk nearest to the question, where the handbook is cut into chunks of `size`.
-function nearestChunk(size) {
-  let best = { score: -1, says: '' };
-  for (const chunk of chunks(handbook, size)) {
-    const score = cosine(question.at, placeOf(chunk));
-    if (score > best.score) best = { score, says: chunk.map((one) => one.says).join(' ') };
-  }
-  return best;
-}
 
-// A number to two places, for printing.
-const round = (n) => Math.round(n * 100) / 100 || 0;
+def dot(a, b):
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 
-console.log(question.says);
-for (let size = 1; size <= handbook.length; size += 1) {
-  const best = nearestChunk(size);
-  console.log(`@line nearest-chunk ${size} ${round(best.score)}`);
-  console.log(`chunks of ${size}: ${round(best.score).toFixed(2)}  ${best.says}`);
-}
 
-function overlapping(list, size, step) {
-  const pieces = [];
-  for (let at = 0; at < list.length; at += step) pieces.push(list.slice(at, at + size));
-  return pieces;
-}
+def cosine(a, b):
+    return dot(a, b) / math.sqrt(dot(a, a) * dot(b, b))
 
-for (const step of [3, 2, 1]) {
-  let best = { score: -1, says: '' };
-  for (const chunk of overlapping(handbook, 3, step)) {
-    const score = cosine(question.at, placeOf(chunk));
-    if (score > best.score) best = { score, says: chunk.map((one) => one.says).join(' ') };
-  }
-  console.log(`threes, a new one every ${step}: ${round(best.score).toFixed(2)}  ${best.says}`);
-}
+
+# What stands in for a model: a chunk's numbers are the mean of its sentences' numbers.
+def place_of(chunk):
+    mean = [0, 0, 0]
+    for one in chunk:
+        for i in range(3):
+            mean[i] += one['at'][i] / len(chunk)
+    return mean
+
+
+# Of these pieces, how near the one nearest to the question is, and what it says.
+def nearest_chunk(pieces):
+    best, says = -1, ''
+    for chunk in pieces:
+        score = cosine(QUESTION['at'], place_of(chunk))
+        if score > best:
+            best, says = score, ' '.join(one['says'] for one in chunk)
+    return best, says
+
+
+# A number to two places, for printing.
+def rounded(n):
+    return math.floor((n or 0) * 100 + 0.5) / 100
+
+
+print(QUESTION['says'])
+for size in range(1, len(HANDBOOK) + 1):
+    best, says = nearest_chunk(chunks(HANDBOOK, size))
+    print('@line nearest-chunk', size, rounded(best))
+    print(f'chunks of {size}: {rounded(best):.2f}  {says}')
+
+
+def overlapping(items, size, step):
+    return [items[at:at + size] for at in range(0, len(items), step)]
+
+
+for step in [3, 2, 1]:
+    best, says = nearest_chunk(overlapping(HANDBOOK, 3, step))
+    print(f'threes, a new one every {step}: {rounded(best):.2f}  {says}')
 ```
 
 # Rank what was found
 ## In order
 The nearest passage is not always the one with the answer. The second or the third may be. So every passage gets its **score**, the cosine with the question, and they are put in order, the highest first. That order is a **ranking**.
 
-JavaScript sorts by a rule for two things, `a` and `b`: where the rule gives a number below 0, `a` goes first. So `numbers.sort((a, b) => a - b)` puts the smallest number first. Here the things are passages, each with a `score`, and the highest goes first.
+Python sorts by a **key**, a function that says what to compare. `sorted(words, key=lambda word: len(word))` puts the shortest word first: `lambda word:` is a nameless function that gives what follows the colon. With `reverse=True` the largest goes first. Here each passage has a `score`, and the highest goes first.
 
 Look at the second place. The bus and the train are about travel, and their scores are close. A ranking shows how close a call was, which the nearest alone does not.
 
@@ -207,77 +261,117 @@ Look at the second place. The bus and the train are about travel, and their scor
 
 > **Try it.** Sort `scored` in `rank`, the highest score first.
 
-```js start rank.js
-const passages = [
-  { name: 'bread', says: 'Bread is baked each morning.', at: [0.9, 0.1, 0.1] },
-  { name: 'bus', says: 'The bus leaves at eight.', at: [0.1, 0.9, 0.2] },
-  { name: 'ticket', says: 'A bus ticket costs two coins.', at: [0.1, 0.7, 0.7] },
-  { name: 'soup', says: 'Soup is cheap on Mondays.', at: [0.8, 0.0, 0.5] },
-  { name: 'train', says: 'The train is late in snow.', at: [0.0, 0.9, 0.1] },
-];
-const question = { says: 'When does the bus go?', at: [0.1, 0.9, 0.3] };
+```python start rank.py id=ret2-rank-py
+import math
 
-function cosine(a, b) {
-  const dot = (x, y) => x[0] * y[0] + x[1] * y[1] + x[2] * y[2];
-  return dot(a, b) / Math.sqrt(dot(a, a) * dot(b, b));
-}
+PASSAGES = [
+    {'name': 'bread', 'says': 'Bread is baked each morning.', 'at': [0.9, 0.1, 0.1]},
+    {'name': 'bus', 'says': 'The bus leaves at eight.', 'at': [0.1, 0.9, 0.2]},
+    {'name': 'ticket', 'says': 'A bus ticket costs two coins.', 'at': [0.1, 0.7, 0.7]},
+    {'name': 'soup', 'says': 'Soup is cheap on Mondays.', 'at': [0.8, 0.0, 0.5]},
+    {'name': 'train', 'says': 'The train is late in snow.', 'at': [0.0, 0.9, 0.1]},
+]
+QUESTION = {'says': 'When does the bus go?', 'at': [0.1, 0.9, 0.3]}
 
-// Every passage of a list with its score, the highest first.
-function rank(at, list) {
-  const scored = [];
-  for (const one of list) {
-    scored.push({ name: one.name, says: one.says, score: cosine(at, one.at) });
-  }
-  // Sort `scored` here, the highest score first.
-  return scored;
-}
 
-// A number to two places, for printing.
-const round = (n) => Math.round(n * 100) / 100 || 0;
+def dot(a, b):
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 
-const ranked = rank(question.at, passages);
-console.log(question.says);
-ranked.forEach((one, i) => console.log(`${i + 1}. ${round(one.score).toFixed(2)}  ${one.says}`));
-console.log(`@bars score ${JSON.stringify(ranked.map((one) => round(one.score)))}`);
+
+def cosine(a, b):
+    return dot(a, b) / math.sqrt(dot(a, a) * dot(b, b))
+
+
+# Every passage of a list with its score, the highest first.
+def rank(at, passages):
+    scored = []
+    for one in passages:
+        scored.append({'name': one['name'], 'says': one['says'], 'score': cosine(at, one['at'])})
+    # Sort `scored` here, the highest score first. `sorted(scored, ...)` gives a new list, and two
+    # that are equal keep their order. `scored.sort(...)` sorts the list itself, and gives None.
+    return scored
+
+
+# A number to two places, for printing.
+def rounded(n):
+    return math.floor((n or 0) * 100 + 0.5) / 100
+
+
+ranked = rank(QUESTION['at'], PASSAGES)
+print(QUESTION['says'])
+# `enumerate` numbers the values as it goes through them, here from 1.
+for place, one in enumerate(ranked, start=1):
+    print(f'{place}. {rounded(one["score"]):.2f}  {one["says"]}')
+print('@bars score', [rounded(one['score']) for one in ranked])
 ```
-```js tests
-{
-  const list = [
-    { name: 'a', says: '', at: [1, 0, 0] },
-    { name: 'b', says: '', at: [0, 1, 0] },
-    { name: 'c', says: '', at: [0, 0, 1] },
-  ];
-  const names = (at, from) => rank(at, from).map((one) => one.name);
-  check('the highest score first', () => names([0.2, 0.9, 0.5], list), ['b', 'c', 'a']);
-  check('another question, another order', () => names([0.3, 0.2, 0.9], list), ['c', 'a', 'b']);
-  check('a list that is in order already', () => names([0.9, 0.5, 0.1], list), ['a', 'b', 'c']);
-  const close = [
-    { name: 'near', says: '', at: [1, 1, 0.1] },
-    { name: 'nearer', says: '', at: [1, 1, 0.05] },
-    { name: 'large', says: '', at: [9, 0, 0] },
-  ];
-  check('two scores that are close keep their order', () => names([1, 1, 0], close), ['nearer', 'near', 'large']);
-  check('each keeps its score', () => rank([1, 0, 0], list)[0].score, 1);
-  check('none is lost', () => rank([1, 1, 1], list).length, 3);
-}
+```python tests
+_THREE = [
+    {'name': 'a', 'says': '', 'at': [1, 0, 0]},
+    {'name': 'b', 'says': '', 'at': [0, 1, 0]},
+    {'name': 'c', 'says': '', 'at': [0, 0, 1]},
+]
+_CLOSE = [
+    {'name': 'near', 'says': '', 'at': [1, 1, 0.1]},
+    {'name': 'nearer', 'says': '', 'at': [1, 1, 0.05]},
+    {'name': 'large', 'says': '', 'at': [9, 0, 0]},
+]
+
+
+def _names(at, passages):
+    """The names of a ranking, in its order, or None where none is given back."""
+    got = rank(at, passages)
+    return None if got is None else [one['name'] for one in got]
+
+
+check('the highest score first', lambda: _names([0.2, 0.9, 0.5], _THREE), ['b', 'c', 'a'])
+check('another question, another order', lambda: _names([0.3, 0.2, 0.9], _THREE), ['c', 'a', 'b'])
+check('a list that is in order already', lambda: _names([0.9, 0.5, 0.1], _THREE), ['a', 'b', 'c'])
+check('two scores that are close keep their order', lambda: _names([1, 1, 0], _CLOSE), ['nearer', 'near', 'large'])
+check('each keeps its score', lambda: (rank([1, 0, 0], _THREE) or [{}])[0].get('score'), 1.0)
+check('none is lost', lambda: len(rank([1, 1, 1], _THREE) or []), 3)
 ```
 ```done
 The bus is first, and the train close behind it. The whole order is kept: the next step chooses from it.
 ```
-```js answer
-function cosine(a, b) {
-  const dot = (x, y) => x[0] * y[0] + x[1] * y[1] + x[2] * y[2];
-  return dot(a, b) / Math.sqrt(dot(a, a) * dot(b, b));
-}
+```python answer
+import math
 
-function rank(at, list) {
-  const scored = [];
-  for (const one of list) {
-    scored.push({ name: one.name, says: one.says, score: cosine(at, one.at) });
-  }
-  scored.sort((a, b) => b.score - a.score);
-  return scored;
-}
+PASSAGES = [
+    {'name': 'bread', 'says': 'Bread is baked each morning.', 'at': [0.9, 0.1, 0.1]},
+    {'name': 'bus', 'says': 'The bus leaves at eight.', 'at': [0.1, 0.9, 0.2]},
+    {'name': 'ticket', 'says': 'A bus ticket costs two coins.', 'at': [0.1, 0.7, 0.7]},
+    {'name': 'soup', 'says': 'Soup is cheap on Mondays.', 'at': [0.8, 0.0, 0.5]},
+    {'name': 'train', 'says': 'The train is late in snow.', 'at': [0.0, 0.9, 0.1]},
+]
+QUESTION = {'says': 'When does the bus go?', 'at': [0.1, 0.9, 0.3]}
+
+
+def dot(a, b):
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+def cosine(a, b):
+    return dot(a, b) / math.sqrt(dot(a, a) * dot(b, b))
+
+
+# Every passage of a list with its score, the highest first.
+def rank(at, passages):
+    scored = []
+    for one in passages:
+        scored.append({'name': one['name'], 'says': one['says'], 'score': cosine(at, one['at'])})
+    return sorted(scored, key=lambda one: one['score'], reverse=True)
+
+
+# A number to two places, for printing.
+def rounded(n):
+    return math.floor((n or 0) * 100 + 0.5) / 100
+
+
+ranked = rank(QUESTION['at'], PASSAGES)
+print(QUESTION['says'])
+for place, one in enumerate(ranked, start=1):
+    print(f'{place}. {rounded(one["score"]):.2f}  {one["says"]}')
+print('@bars score', [rounded(one['score']) for one in ranked])
 ```
 
 ## How close a call
@@ -285,63 +379,78 @@ A ranking says more than who won: the gap between the first and the second says 
 
 > **Then.** Write `margin(ranked)`: the first score less the second; the first's own score where there is only one, and 0 for none.
 
-```js start margin.js on
-// How far the first of a ranking is ahead of the second.
-function margin(ranked) {
-  return 0;
-}
+```python start margin.py on
+# How far the first of a ranking is ahead of the second.
+# Look at how many there are first: Python stops at ranked[1] where there is only one.
+def margin(ranked):
+    return 0
 
-console.log(`The bus is ahead of the train by ${round(margin(ranked)).toFixed(2)}.`);
+
+print(f'The bus is ahead of the train by {rounded(margin(ranked)):.2f}.')
 ```
-```js tests
-check('first less second', () => margin([{ score: 0.9 }, { score: 0.6 }, { score: 0.1 }]), 0.9 - 0.6);
-check('one alone is ahead by all it has', () => margin([{ score: 0.4 }]), 0.4);
-check('none is ahead by nothing', () => margin([]), 0);
-check('the bus is only a little ahead', () => margin(rank(question.at, passages)) < 0.1);
+```python tests
+def _below(one, most):
+    return one is not None and one < most
+
+
+check('first less second', lambda: margin([{'score': 0.9}, {'score': 0.6}, {'score': 0.1}]), 0.9 - 0.6)
+check('one alone is ahead by all it has', lambda: margin([{'score': 0.4}]), 0.4)
+check('none is ahead by nothing', lambda: margin([]), 0.0)
+check('the bus is only a little ahead', lambda: _below(margin(rank(QUESTION['at'], PASSAGES)), 0.1))
 ```
 ```done
 A gap under a tenth is a close call. A program may bring both, or ask the person which they meant, where a wide gap lets it answer from the first alone.
 ```
-```js answer
-const passages = [
-  { name: 'bread', says: 'Bread is baked each morning.', at: [0.9, 0.1, 0.1] },
-  { name: 'bus', says: 'The bus leaves at eight.', at: [0.1, 0.9, 0.2] },
-  { name: 'ticket', says: 'A bus ticket costs two coins.', at: [0.1, 0.7, 0.7] },
-  { name: 'soup', says: 'Soup is cheap on Mondays.', at: [0.8, 0.0, 0.5] },
-  { name: 'train', says: 'The train is late in snow.', at: [0.0, 0.9, 0.1] },
-];
-const question = { says: 'When does the bus go?', at: [0.1, 0.9, 0.3] };
+```python answer
+import math
 
-function cosine(a, b) {
-  const dot = (x, y) => x[0] * y[0] + x[1] * y[1] + x[2] * y[2];
-  return dot(a, b) / Math.sqrt(dot(a, a) * dot(b, b));
-}
+PASSAGES = [
+    {'name': 'bread', 'says': 'Bread is baked each morning.', 'at': [0.9, 0.1, 0.1]},
+    {'name': 'bus', 'says': 'The bus leaves at eight.', 'at': [0.1, 0.9, 0.2]},
+    {'name': 'ticket', 'says': 'A bus ticket costs two coins.', 'at': [0.1, 0.7, 0.7]},
+    {'name': 'soup', 'says': 'Soup is cheap on Mondays.', 'at': [0.8, 0.0, 0.5]},
+    {'name': 'train', 'says': 'The train is late in snow.', 'at': [0.0, 0.9, 0.1]},
+]
+QUESTION = {'says': 'When does the bus go?', 'at': [0.1, 0.9, 0.3]}
 
-// Every passage of a list with its score, the highest first.
-function rank(at, list) {
-  const scored = [];
-  for (const one of list) {
-    scored.push({ name: one.name, says: one.says, score: cosine(at, one.at) });
-  }
-  scored.sort((a, b) => b.score - a.score);
-  return scored;
-}
 
-// A number to two places, for printing.
-const round = (n) => Math.round(n * 100) / 100 || 0;
+def dot(a, b):
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 
-const ranked = rank(question.at, passages);
-console.log(question.says);
-ranked.forEach((one, i) => console.log(`${i + 1}. ${round(one.score).toFixed(2)}  ${one.says}`));
-console.log(`@bars score ${JSON.stringify(ranked.map((one) => round(one.score)))}`);
 
-function margin(ranked) {
-  if (ranked.length === 0) return 0;
-  if (ranked.length === 1) return ranked[0].score;
-  return ranked[0].score - ranked[1].score;
-}
+def cosine(a, b):
+    return dot(a, b) / math.sqrt(dot(a, a) * dot(b, b))
 
-console.log(`The bus is ahead of the train by ${round(margin(ranked)).toFixed(2)}.`);
+
+# Every passage of a list with its score, the highest first.
+def rank(at, passages):
+    scored = []
+    for one in passages:
+        scored.append({'name': one['name'], 'says': one['says'], 'score': cosine(at, one['at'])})
+    return sorted(scored, key=lambda one: one['score'], reverse=True)
+
+
+# A number to two places, for printing.
+def rounded(n):
+    return math.floor((n or 0) * 100 + 0.5) / 100
+
+
+ranked = rank(QUESTION['at'], PASSAGES)
+print(QUESTION['says'])
+for place, one in enumerate(ranked, start=1):
+    print(f'{place}. {rounded(one["score"]):.2f}  {one["says"]}')
+print('@bars score', [rounded(one['score']) for one in ranked])
+
+
+def margin(ranked):
+    if not ranked:
+        return 0
+    if len(ranked) == 1:
+        return ranked[0]['score']
+    return ranked[0]['score'] - ranked[1]['score']
+
+
+print(f'The bus is ahead of the train by {rounded(margin(ranked)):.2f}.')
 ```
 
 # How many to bring back
@@ -360,110 +469,167 @@ Nothing of this part is given.
 
 > **Try it.** Write `bring(at, sentences, size, k)` whole: cut into chunks, score each by the cosine, and give back the k highest.
 
-```js start many.js
-// A handbook, sentence by sentence, each with its three numbers: food, travel and money.
-const handbook = [
-  { name: 'bakery', says: 'The bakery opens at six.', at: [0.8, 0.1, 0.1] },
-  { name: 'bread', says: 'Bread is baked each morning.', at: [0.9, 0.1, 0.1] },
-  { name: 'bus', says: 'The bus leaves at eight.', at: [0.1, 0.9, 0.2] },
-  { name: 'ticket', says: 'A ticket costs two coins.', at: [0.1, 0.7, 0.7] },
-  { name: 'soup', says: 'Soup is cheap on Mondays.', at: [0.8, 0.0, 0.5] },
-  { name: 'fruit', says: 'The market sells fruit.', at: [0.7, 0.1, 0.4] },
-  { name: 'train', says: 'The train is late in snow.', at: [0.0, 0.9, 0.1] },
-  { name: 'maps', says: 'The station sells maps.', at: [0.0, 0.7, 0.5] },
-];
-// Each question, with the name of the sentence that answers it.
-const questions = [
-  { says: 'What does the bus cost?', at: [0.1, 0.6, 0.8], right: 'ticket' },
-  { says: 'When is bread ready?', at: [0.9, 0.2, 0.1], right: 'bread' },
-  { says: 'When can I ride into town?', at: [0.05, 0.9, 0.1], right: 'bus' },
-  { says: 'What is cheap to eat?', at: [0.9, 0.1, 0.3], right: 'soup' },
-];
-// How many sentences there are in a chunk.
-const SIZE = 2;
+```python start many.py id=ret2-many-py
+import math
 
-// From part 1.
-function cosine(a, b) {
-  const dot = (x, y) => x[0] * y[0] + x[1] * y[1] + x[2] * y[2];
-  return dot(a, b) / Math.sqrt(dot(a, a) * dot(b, b));
-}
+# A handbook, sentence by sentence, each with its three numbers: food, travel and money.
+HANDBOOK = [
+    {'name': 'bakery', 'says': 'The bakery opens at six.', 'at': [0.8, 0.1, 0.1]},
+    {'name': 'bread', 'says': 'Bread is baked each morning.', 'at': [0.9, 0.1, 0.1]},
+    {'name': 'bus', 'says': 'The bus leaves at eight.', 'at': [0.1, 0.9, 0.2]},
+    {'name': 'ticket', 'says': 'A ticket costs two coins.', 'at': [0.1, 0.7, 0.7]},
+    {'name': 'soup', 'says': 'Soup is cheap on Mondays.', 'at': [0.8, 0.0, 0.5]},
+    {'name': 'fruit', 'says': 'The market sells fruit.', 'at': [0.7, 0.1, 0.4]},
+    {'name': 'train', 'says': 'The train is late in snow.', 'at': [0.0, 0.9, 0.1]},
+    {'name': 'maps', 'says': 'The station sells maps.', 'at': [0.0, 0.7, 0.5]},
+]
+# Each question, with the name of the sentence that answers it.
+QUESTIONS = [
+    {'says': 'What does the bus cost?', 'at': [0.1, 0.6, 0.8], 'right': 'ticket'},
+    {'says': 'When is bread ready?', 'at': [0.9, 0.2, 0.1], 'right': 'bread'},
+    {'says': 'When can I ride into town?', 'at': [0.05, 0.9, 0.1], 'right': 'bus'},
+    {'says': 'What is cheap to eat?', 'at': [0.9, 0.1, 0.3], 'right': 'soup'},
+]
+# How many sentences there are in a chunk.
+SIZE = 2
 
-// What stands in for a model: a chunk's numbers are the mean of its sentences' numbers.
-function placeOf(chunk) {
-  const mean = [0, 0, 0];
-  for (const one of chunk) {
-    for (let i = 0; i < 3; i += 1) mean[i] += one.at[i] / chunk.length;
-  }
-  return mean;
-}
 
-// Cut `sentences` into chunks of `size`, in order. Score each chunk: the cosine of placeOf(chunk)
-// with `at`. Give back the k chunks with the highest scores, the highest first.
-// A chunk is a list of sentences, as they stand in `sentences`.
-function bring(at, sentences, size, k) {
-}
+def dot(a, b):
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 
-for (const one of questions) {
-  const first = (bring(one.at, handbook, SIZE, 1) || [])[0] || [];
-  console.log(`${one.says}  ->  ${first.map((each) => each.says).join(' ') || 'nothing yet'}`);
-}
-for (let k = 1; k <= handbook.length / SIZE; k += 1) {
-  let found = 0;
-  for (const one of questions) {
-    const brought = bring(one.at, handbook, SIZE, k) || [];
-    if (brought.flat().some((each) => each.name === one.right)) found += 1;
-  }
-  console.log(`@line answers-found ${k} ${found}`);
-  console.log(`@line sentences-brought ${k} ${k * SIZE}`);
-  console.log(`k = ${k}: ${found} of ${questions.length} answers found, ${k * SIZE} sentences`);
-}
+
+# From part 1. With an empty chunk it is a division by 0, and Python stops.
+def cosine(a, b):
+    return dot(a, b) / math.sqrt(dot(a, a) * dot(b, b))
+
+
+# What stands in for a model: a chunk's numbers are the mean of its sentences' numbers.
+def place_of(chunk):
+    mean = [0, 0, 0]
+    for one in chunk:
+        for i in range(3):
+            mean[i] += one['at'][i] / len(chunk)
+    return mean
+
+
+# Cut `sentences` into chunks of `size`, in order. Score each chunk: the cosine of place_of(chunk)
+# with `at`. Give back the k chunks with the highest scores, the highest first.
+# A chunk is a list of sentences, as they stand in `sentences`.
+def bring(at, sentences, size, k):
+    pass
+
+
+for one in QUESTIONS:
+    # `a or b` is b where a is None or empty: here a list of one empty chunk, and then the words.
+    brought = bring(one['at'], HANDBOOK, SIZE, 1) or [[]]
+    says = ' '.join(each['says'] for each in brought[0]) or 'nothing yet'
+    print(f'{one["says"]}  ->  {says}')
+for k in range(1, len(HANDBOOK) // SIZE + 1):  # `//` divides, and leaves out what is over
+    found = 0
+    for one in QUESTIONS:
+        brought = bring(one['at'], HANDBOOK, SIZE, k) or []
+        names = [each['name'] for chunk in brought for each in chunk]  # of every chunk, one list
+        if one['right'] in names:
+            found += 1
+    print('@line answers-found', k, found)
+    print('@line sentences-brought', k, k * SIZE)
+    print(f'k = {k}: {found} of {len(QUESTIONS)} answers found, {k * SIZE} sentences')
 ```
-```js tests
-{
-  const s = (name, at) => ({ name, at });
-  const six = [
-    s('a', [1, 0, 0]), s('b', [1, 0.2, 0]), s('c', [0, 1, 0]), s('d', [0, 1, 0.2]), s('e', [0, 0, 1]), s('f', [0.2, 0, 1]),
-  ];
-  const names = (got) => (Array.isArray(got) ? got.map((chunk) => chunk.map((one) => one.name).join('+')) : got);
-  check('chunks of 2, and the nearest one', () => names(bring([0, 1, 0], six, 2, 1)), ['c+d']);
-  check('the two nearest, the highest first', () => names(bring([0.1, 0.3, 1], six, 2, 2)), ['e+f', 'c+d']);
-  check('all three, in their order', () => names(bring([1, 0.5, 0.1], six, 2, 3)), ['a+b', 'c+d', 'e+f']);
-  check('chunks of 3, and the last is shorter', () => names(bring([0, 0, 1], six.slice(0, 5), 3, 2)), ['d+e', 'a+b+c']);
-  check('chunks of 1', () => names(bring([0, 1, 0.3], six, 1, 2)), ['d', 'c']);
-  check('a k larger than the number of chunks', () => names(bring([1, 0, 0], six, 2, 9)), ['a+b', 'e+f', 'c+d']);
-  check('a chunk is its sentences, as they were', () => bring([1, 0, 0], six, 2, 1), [[s('a', [1, 0, 0]), s('b', [1, 0.2, 0])]]);
-  check('the sentences are left in their order', () => {
-    bring([0, 0, 1], six, 2, 3);
-    return six.map((one) => one.name).join('');
-  }, 'abcdef');
-}
+```python tests
+def _s(name, at):
+    return {'name': name, 'at': at}
+
+
+_SIX = [
+    _s('a', [1, 0, 0]), _s('b', [1, 0.2, 0]), _s('c', [0, 1, 0]),
+    _s('d', [0, 1, 0.2]), _s('e', [0, 0, 1]), _s('f', [0.2, 0, 1]),
+]
+
+
+def _names(got):
+    """Each chunk as the names in it, and anything but a list as it is."""
+    return ['+'.join(one['name'] for one in chunk) for chunk in got] if isinstance(got, list) else got
+
+
+def _left():
+    """The names of the six sentences in their order, after a search among them."""
+    bring([0, 0, 1], _SIX, 2, 3)
+    return ''.join(one['name'] for one in _SIX)
+
+
+check('chunks of 2, and the nearest one', lambda: _names(bring([0, 1, 0], _SIX, 2, 1)), ['c+d'])
+check('the two nearest, the highest first', lambda: _names(bring([0.1, 0.3, 1], _SIX, 2, 2)), ['e+f', 'c+d'])
+check('all three, in their order', lambda: _names(bring([1, 0.5, 0.1], _SIX, 2, 3)), ['a+b', 'c+d', 'e+f'])
+check('chunks of 3, and the last is shorter', lambda: _names(bring([0, 0, 1], _SIX[:5], 3, 2)), ['d+e', 'a+b+c'])
+check('chunks of 1', lambda: _names(bring([0, 1, 0.3], _SIX, 1, 2)), ['d', 'c'])
+check('a k larger than the number of chunks', lambda: _names(bring([1, 0, 0], _SIX, 2, 9)), ['a+b', 'e+f', 'c+d'])
+check('a chunk is its sentences, as they were', lambda: bring([1, 0, 0], _SIX, 2, 1), [[_s('a', [1, 0, 0]), _s('b', [1, 0.2, 0])]])
+check('the sentences are left in their order', _left, 'abcdef')
 ```
 ```done
 With k = 1 two of the four answers are found, and with k = 2 all of them: a recall of 0.5, then of 1. After that a larger k only adds reading. You wrote the whole of finding.
 ```
-```js answer
-function cosine(a, b) {
-  const dot = (x, y) => x[0] * y[0] + x[1] * y[1] + x[2] * y[2];
-  return dot(a, b) / Math.sqrt(dot(a, a) * dot(b, b));
-}
+```python answer
+import math
 
-function placeOf(chunk) {
-  const mean = [0, 0, 0];
-  for (const one of chunk) {
-    for (let i = 0; i < 3; i += 1) mean[i] += one.at[i] / chunk.length;
-  }
-  return mean;
-}
+# A handbook, sentence by sentence, each with its three numbers: food, travel and money.
+HANDBOOK = [
+    {'name': 'bakery', 'says': 'The bakery opens at six.', 'at': [0.8, 0.1, 0.1]},
+    {'name': 'bread', 'says': 'Bread is baked each morning.', 'at': [0.9, 0.1, 0.1]},
+    {'name': 'bus', 'says': 'The bus leaves at eight.', 'at': [0.1, 0.9, 0.2]},
+    {'name': 'ticket', 'says': 'A ticket costs two coins.', 'at': [0.1, 0.7, 0.7]},
+    {'name': 'soup', 'says': 'Soup is cheap on Mondays.', 'at': [0.8, 0.0, 0.5]},
+    {'name': 'fruit', 'says': 'The market sells fruit.', 'at': [0.7, 0.1, 0.4]},
+    {'name': 'train', 'says': 'The train is late in snow.', 'at': [0.0, 0.9, 0.1]},
+    {'name': 'maps', 'says': 'The station sells maps.', 'at': [0.0, 0.7, 0.5]},
+]
+# Each question, with the name of the sentence that answers it.
+QUESTIONS = [
+    {'says': 'What does the bus cost?', 'at': [0.1, 0.6, 0.8], 'right': 'ticket'},
+    {'says': 'When is bread ready?', 'at': [0.9, 0.2, 0.1], 'right': 'bread'},
+    {'says': 'When can I ride into town?', 'at': [0.05, 0.9, 0.1], 'right': 'bus'},
+    {'says': 'What is cheap to eat?', 'at': [0.9, 0.1, 0.3], 'right': 'soup'},
+]
+SIZE = 2
 
-function bring(at, sentences, size, k) {
-  const scored = [];
-  for (let from = 0; from < sentences.length; from += size) {
-    const chunk = sentences.slice(from, from + size);
-    scored.push({ chunk, score: cosine(at, placeOf(chunk)) });
-  }
-  scored.sort((a, b) => b.score - a.score);
-  return scored.slice(0, k).map((one) => one.chunk);
-}
+
+def dot(a, b):
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+def cosine(a, b):
+    return dot(a, b) / math.sqrt(dot(a, a) * dot(b, b))
+
+
+# What stands in for a model: a chunk's numbers are the mean of its sentences' numbers.
+def place_of(chunk):
+    mean = [0, 0, 0]
+    for one in chunk:
+        for i in range(3):
+            mean[i] += one['at'][i] / len(chunk)
+    return mean
+
+
+def bring(at, sentences, size, k):
+    pieces = [sentences[start:start + size] for start in range(0, len(sentences), size)]
+    ranked = sorted(pieces, key=lambda chunk: cosine(at, place_of(chunk)), reverse=True)
+    return ranked[:k]
+
+
+for one in QUESTIONS:
+    brought = bring(one['at'], HANDBOOK, SIZE, 1) or [[]]
+    says = ' '.join(each['says'] for each in brought[0]) or 'nothing yet'
+    print(f'{one["says"]}  ->  {says}')
+for k in range(1, len(HANDBOOK) // SIZE + 1):
+    found = 0
+    for one in QUESTIONS:
+        brought = bring(one['at'], HANDBOOK, SIZE, k) or []
+        names = [each['name'] for chunk in brought for each in chunk]
+        if one['right'] in names:
+            found += 1
+    print('@line answers-found', k, found)
+    print('@line sentences-brought', k, k * SIZE)
+    print(f'k = {k}: {found} of {len(QUESTIONS)} answers found, {k * SIZE} sentences')
 ```
 
 <!-- cell -->

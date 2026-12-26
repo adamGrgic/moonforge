@@ -18,48 +18,89 @@ How alike are two lists? Multiply them place by place, and add. That sum is the 
 
 > **Try it.** Write the dot product in `alike(a, b)`, and read which passage wins.
 
-```js start places.js
-// Each passage with its three numbers: how much it is about food, travel and money.
-const passages = [
-  { name: 'bread', says: 'Bread is baked each morning.', at: [0.9, 0.1, 0.1] },
-  { name: 'bus', says: 'The bus leaves at eight.', at: [0.1, 0.9, 0.2] },
-  { name: 'ticket', says: 'A bus ticket costs two coins.', at: [0.1, 0.7, 0.7] },
-  { name: 'soup', says: 'Soup is cheap on Mondays.', at: [0.8, 0.0, 0.5] },
-  { name: 'train', says: 'The train is late in snow.', at: [0.0, 0.9, 0.1] },
-];
-const question = { name: 'question', says: 'What does the bus cost?', at: [0.1, 0.6, 0.8] };
+```python start places.py id=ret1-places-py
+import math  # Python's own tools for numbers
 
-// The dot product of two lists of three numbers. a[0] is the first number of a, and a[2] its last.
-function alike(a, b) {
-  return 0;
-}
+# Each passage with its three numbers: how much it is about food, travel and money.
+# What stands in {} is a dict: values, each under a name. `one['says']` is what a passage says.
+PASSAGES = [
+    {'name': 'bread', 'says': 'Bread is baked each morning.', 'at': [0.9, 0.1, 0.1]},
+    {'name': 'bus', 'says': 'The bus leaves at eight.', 'at': [0.1, 0.9, 0.2]},
+    {'name': 'ticket', 'says': 'A bus ticket costs two coins.', 'at': [0.1, 0.7, 0.7]},
+    {'name': 'soup', 'says': 'Soup is cheap on Mondays.', 'at': [0.8, 0.0, 0.5]},
+    {'name': 'train', 'says': 'The train is late in snow.', 'at': [0.0, 0.9, 0.1]},
+]
+QUESTION = {'name': 'question', 'says': 'What does the bus cost?', 'at': [0.1, 0.6, 0.8]}
 
-// A number to two places, for printing.
-const round = (n) => Math.round(n * 100) / 100 || 0;
 
-for (const one of [...passages, question]) {
-  console.log(`@dot food-and-travel/${one.name} ${one.at[0]} ${one.at[1]}`);
-  console.log(`@dot travel-and-money/${one.name} ${one.at[1]} ${one.at[2]}`);
-}
-console.log(question.says);
-const sums = passages.map((one) => round(alike(question.at, one.at)));
-passages.forEach((one, i) => console.log(`  ${sums[i].toFixed(2)}  ${one.says}`));
-console.log(`@bars alike ${JSON.stringify(sums)}`);
+# The dot product of two lists of three numbers. a[0] is the first number of a, and a[2] its last.
+def alike(a, b):
+    return 0
+
+
+# A number to two places, for printing. `math.floor` goes down to a whole number, so 0.5 is added
+# first, and a half goes up. `n or 0` is 0 where n is None: no value, as from a function that
+# has no `return`.
+def rounded(n):
+    return math.floor((n or 0) * 100 + 0.5) / 100
+
+
+# `+` puts two lists together. In a text with an f before it, what stands in {} is worked out.
+for one in PASSAGES + [QUESTION]:
+    food, travel, money = one['at']  # a name for each of the three numbers
+    print(f'@dot food-and-travel/{one["name"]} {food} {travel}')
+    print(f'@dot travel-and-money/{one["name"]} {travel} {money}')
+print(QUESTION['says'])
+# `[... for one in PASSAGES]` is a list with one value for each passage.
+sums = [rounded(alike(QUESTION['at'], one['at'])) for one in PASSAGES]
+# `zip` goes through two lists side by side. `:.2f` writes two places after the point.
+for score, one in zip(sums, PASSAGES):
+    print(f'  {score:.2f}  {one["says"]}')
+print('@bars alike', sums)
 ```
-```js tests
-check('alike([1, 2, 3], [4, 5, 6]) is 4 + 10 + 18', () => alike([1, 2, 3], [4, 5, 6]), 32);
-check('the question and the ticket', () => alike([0.1, 0.6, 0.8], [0.1, 0.7, 0.7]), 0.99);
-check('the question and the bread', () => alike([0.1, 0.6, 0.8], [0.9, 0.1, 0.1]), 0.23);
-check('two lists that share nothing', () => alike([1, 0, 0], [0, 1, 0]), 0);
-check('numbers below 0', () => alike([1, -2, 3], [1, 2, -1]), -6);
+```python tests
+check('alike([1, 2, 3], [4, 5, 6]) is 4 + 10 + 18', lambda: alike([1, 2, 3], [4, 5, 6]), 32.0)
+check('the question and the ticket', lambda: alike([0.1, 0.6, 0.8], [0.1, 0.7, 0.7]), 0.99)
+check('the question and the bread', lambda: alike([0.1, 0.6, 0.8], [0.9, 0.1, 0.1]), 0.23)
+check('two lists that share nothing', lambda: alike([1, 0, 0], [0, 1, 0]), 0.0)
+check('numbers below 0', lambda: alike([1, -2, 3], [1, 2, -1]), -6.0)
 ```
 ```done
 The ticket has the largest dot product, 0.99. The program was never told that a bus has tickets. Whoever wrote the numbers knew, and a real model learns it from the text it has read.
 ```
-```js answer
-function alike(a, b) {
-  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-}
+```python answer
+import math  # Python's own tools for numbers
+
+# Each passage with its three numbers: how much it is about food, travel and money.
+PASSAGES = [
+    {'name': 'bread', 'says': 'Bread is baked each morning.', 'at': [0.9, 0.1, 0.1]},
+    {'name': 'bus', 'says': 'The bus leaves at eight.', 'at': [0.1, 0.9, 0.2]},
+    {'name': 'ticket', 'says': 'A bus ticket costs two coins.', 'at': [0.1, 0.7, 0.7]},
+    {'name': 'soup', 'says': 'Soup is cheap on Mondays.', 'at': [0.8, 0.0, 0.5]},
+    {'name': 'train', 'says': 'The train is late in snow.', 'at': [0.0, 0.9, 0.1]},
+]
+QUESTION = {'name': 'question', 'says': 'What does the bus cost?', 'at': [0.1, 0.6, 0.8]}
+
+
+# The dot product of two lists of three numbers. a[0] is the first number of a, and a[2] its last.
+def alike(a, b):
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+# A number to two places, for printing.
+def rounded(n):
+    return math.floor((n or 0) * 100 + 0.5) / 100
+
+
+for one in PASSAGES + [QUESTION]:
+    food, travel, money = one['at']
+    print(f'@dot food-and-travel/{one["name"]} {food} {travel}')
+    print(f'@dot travel-and-money/{one["name"]} {travel} {money}')
+print(QUESTION['says'])
+sums = [rounded(alike(QUESTION['at'], one['at'])) for one in PASSAGES]
+for score, one in zip(sums, PASSAGES):
+    print(f'  {score:.2f}  {one["says"]}')
+print('@bars alike', sums)
 ```
 
 ## Numbers from words
@@ -67,84 +108,101 @@ The numbers above were written by hand. Even a crude program can make some: coun
 
 > **Then.** Write `placed(text)`: of the words of `text` in `SUBJECT`, the share that is about food, travel and money, in that order; `[0, 0, 0]` where none is.
 
-```js start placed.js on
-// Which subject a word belongs to. Words not here say nothing.
-const SUBJECT = {
-  bread: 0, baked: 0, soup: 0,
-  bus: 1, train: 1, ticket: 1, leaves: 1, late: 1,
-  costs: 2, coins: 2, cheap: 2,
-};
+```python start placed.py on
+import re  # Python's own tools for finding pieces of a text
 
-// `text.toLowerCase().split(/[^a-z]+/)` gives its words, in small letters.
-function placed(text) {
-  return [0, 0, 0];
+# Which subject a word belongs to. Words not here say nothing.
+SUBJECT = {
+    'bread': 0, 'baked': 0, 'soup': 0,
+    'bus': 1, 'train': 1, 'ticket': 1, 'leaves': 1, 'late': 1,
+    'costs': 2, 'coins': 2, 'cheap': 2,
 }
 
-for (const one of passages) {
-  const at = placed(one.says);
-  console.log(JSON.stringify(at).padEnd(16), round(alike(question.at, at)).toFixed(2), one.says);
-}
+
+# `re.findall('[a-z]+', text.lower())` gives its words, in small letters.
+# `word in SUBJECT` asks whether a word is there: SUBJECT[word] stops Python where it is not.
+# So does a division by 0, where none of the words is there.
+# `counts[1] += 1` adds one to the second number of a list called counts.
+def placed(text):
+    return [0, 0, 0]
+
+
+for one in PASSAGES:
+    at = placed(one['says'])
+    # `str` makes a text of the list, and `:<16` puts spaces after it, to 16 letters.
+    print(f'{str(at):<16} {rounded(alike(QUESTION["at"], at)):.2f} {one["says"]}')
 ```
-```js tests
-check('two travel words and two of money', () => placed('A bus ticket costs two coins.'), [0, 0.5, 0.5]);
-check('all food', () => placed('Bread is baked each morning.'), [1, 0, 0]);
-check('a word of each, in their order', () => placed('cheap soup on the bus'), [1 / 3, 1 / 3, 1 / 3]);
-check('nothing it knows', () => placed('Hello there.'), [0, 0, 0]);
-check('capitals aside', () => placed('BUS'), [0, 1, 0]);
+```python tests
+def _six(numbers):
+    """A list with its numbers to six places, and anything else as it is."""
+    return [round(one, 6) for one in numbers] if isinstance(numbers, list) else numbers
+
+
+check('two travel words and two of money', lambda: _six(placed('A bus ticket costs two coins.')), [0, 0.5, 0.5])
+check('all food', lambda: _six(placed('Bread is baked each morning.')), [1, 0, 0])
+check('a word of each, in their order', lambda: _six(placed('cheap soup on the bus')), _six([1 / 3, 1 / 3, 1 / 3]))
+check('nothing it knows', lambda: _six(placed('Hello there.')), [0, 0, 0])
+check('capitals aside', lambda: _six(placed('BUS')), [0, 1, 0])
 ```
 ```done
 Counted, the ticket is still nearest the question. A count knows only the words it was given: "fare" or "price" would say nothing to it. A model that has read a great deal knows they are near "costs".
 ```
-```js answer
-// Each passage with its three numbers: how much it is about food, travel and money.
-const passages = [
-  { name: 'bread', says: 'Bread is baked each morning.', at: [0.9, 0.1, 0.1] },
-  { name: 'bus', says: 'The bus leaves at eight.', at: [0.1, 0.9, 0.2] },
-  { name: 'ticket', says: 'A bus ticket costs two coins.', at: [0.1, 0.7, 0.7] },
-  { name: 'soup', says: 'Soup is cheap on Mondays.', at: [0.8, 0.0, 0.5] },
-  { name: 'train', says: 'The train is late in snow.', at: [0.0, 0.9, 0.1] },
-];
-const question = { name: 'question', says: 'What does the bus cost?', at: [0.1, 0.6, 0.8] };
+```python answer
+import math  # Python's own tools for numbers
 
-// The dot product of two lists of three numbers. a[0] is the first number of a, and a[2] its last.
-function alike(a, b) {
-  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+# Each passage with its three numbers: how much it is about food, travel and money.
+PASSAGES = [
+    {'name': 'bread', 'says': 'Bread is baked each morning.', 'at': [0.9, 0.1, 0.1]},
+    {'name': 'bus', 'says': 'The bus leaves at eight.', 'at': [0.1, 0.9, 0.2]},
+    {'name': 'ticket', 'says': 'A bus ticket costs two coins.', 'at': [0.1, 0.7, 0.7]},
+    {'name': 'soup', 'says': 'Soup is cheap on Mondays.', 'at': [0.8, 0.0, 0.5]},
+    {'name': 'train', 'says': 'The train is late in snow.', 'at': [0.0, 0.9, 0.1]},
+]
+QUESTION = {'name': 'question', 'says': 'What does the bus cost?', 'at': [0.1, 0.6, 0.8]}
+
+
+# The dot product of two lists of three numbers. a[0] is the first number of a, and a[2] its last.
+def alike(a, b):
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+# A number to two places, for printing.
+def rounded(n):
+    return math.floor((n or 0) * 100 + 0.5) / 100
+
+
+for one in PASSAGES + [QUESTION]:
+    food, travel, money = one['at']
+    print(f'@dot food-and-travel/{one["name"]} {food} {travel}')
+    print(f'@dot travel-and-money/{one["name"]} {travel} {money}')
+print(QUESTION['says'])
+sums = [rounded(alike(QUESTION['at'], one['at'])) for one in PASSAGES]
+for score, one in zip(sums, PASSAGES):
+    print(f'  {score:.2f}  {one["says"]}')
+print('@bars alike', sums)
+
+
+import re
+
+SUBJECT = {
+    'bread': 0, 'baked': 0, 'soup': 0,
+    'bus': 1, 'train': 1, 'ticket': 1, 'leaves': 1, 'late': 1,
+    'costs': 2, 'coins': 2, 'cheap': 2,
 }
 
-// A number to two places, for printing.
-const round = (n) => Math.round(n * 100) / 100 || 0;
 
-for (const one of [...passages, question]) {
-  console.log(`@dot food-and-travel/${one.name} ${one.at[0]} ${one.at[1]}`);
-  console.log(`@dot travel-and-money/${one.name} ${one.at[1]} ${one.at[2]}`);
-}
-console.log(question.says);
-const sums = passages.map((one) => round(alike(question.at, one.at)));
-passages.forEach((one, i) => console.log(`  ${sums[i].toFixed(2)}  ${one.says}`));
-console.log(`@bars alike ${JSON.stringify(sums)}`);
+def placed(text):
+    counts = [0, 0, 0]
+    for word in re.findall('[a-z]+', text.lower()):
+        if word in SUBJECT:
+            counts[SUBJECT[word]] += 1
+    found = sum(counts)
+    return [one / found for one in counts] if found else counts
 
-const SUBJECT = {
-  bread: 0, baked: 0, soup: 0,
-  bus: 1, train: 1, ticket: 1, leaves: 1, late: 1,
-  costs: 2, coins: 2, cheap: 2,
-};
 
-function placed(text) {
-  const counts = [0, 0, 0];
-  let found = 0;
-  for (const word of text.toLowerCase().split(/[^a-z]+/)) {
-    if (Object.hasOwn(SUBJECT, word)) {
-      counts[SUBJECT[word]] += 1;
-      found += 1;
-    }
-  }
-  return found ? counts.map((one) => one / found) : counts;
-}
-
-for (const one of passages) {
-  const at = placed(one.says);
-  console.log(JSON.stringify(at).padEnd(16), round(alike(question.at, at)).toFixed(2), one.says);
-}
+for one in PASSAGES:
+    at = placed(one['says'])
+    print(f'{str(at):<16} {rounded(alike(QUESTION["at"], at)):.2f} {one["says"]}')
 ```
 
 # How near is near
@@ -163,68 +221,109 @@ What is left is the **cosine**: 1 where two lists point the same way, 0 where th
 
 > **Try it.** Make `cosine(a, b)` give the dot product divided by both lengths, and see which passage wins now.
 
-```js start near.js
-const passages = [
-  { name: 'bread', says: 'Bread is baked each morning.', at: [0.9, 0.1, 0.1] },
-  { name: 'bus', says: 'The bus leaves at eight.', at: [0.1, 0.9, 0.2] },
-  { name: 'ticket', says: 'A bus ticket costs two coins.', at: [0.1, 0.7, 0.7] },
-  { name: 'soup', says: 'Soup is cheap on Mondays.', at: [0.8, 0.0, 0.5] },
-  { name: 'train', says: 'The train is late in snow.', at: [0.0, 0.9, 0.1] },
-  { name: 'bakery', says: 'Loaves, rolls, cakes and pies are baked here.', at: [2.7, 0.3, 0.9] },
-];
-const question = { says: 'What does the bus cost?', at: [0.1, 0.6, 0.8] };
+```python start near.py id=ret1-near-py
+import math
 
-// The dot product, as you wrote it.
-function alike(a, b) {
-  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-}
+PASSAGES = [
+    {'name': 'bread', 'says': 'Bread is baked each morning.', 'at': [0.9, 0.1, 0.1]},
+    {'name': 'bus', 'says': 'The bus leaves at eight.', 'at': [0.1, 0.9, 0.2]},
+    {'name': 'ticket', 'says': 'A bus ticket costs two coins.', 'at': [0.1, 0.7, 0.7]},
+    {'name': 'soup', 'says': 'Soup is cheap on Mondays.', 'at': [0.8, 0.0, 0.5]},
+    {'name': 'train', 'says': 'The train is late in snow.', 'at': [0.0, 0.9, 0.1]},
+    {'name': 'bakery', 'says': 'Loaves, rolls, cakes and pies are baked here.',
+     'at': [2.7, 0.3, 0.9]},
+]
+QUESTION = {'says': 'What does the bus cost?', 'at': [0.1, 0.6, 0.8]}
 
-// How long a list is: the square root of its dot product with itself.
-function lengthOf(a) {
-  return Math.sqrt(alike(a, a));
-}
 
-// The dot product, divided by the length of each list.
-function cosine(a, b) {
-  return alike(a, b);
-}
+# The dot product, as you wrote it.
+def alike(a, b):
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 
-// A number to two places, for printing.
-const round = (n) => Math.round(n * 100) / 100 || 0;
 
-function shown(title, measure) {
-  const scores = passages.map((one) => round(measure(question.at, one.at)));
-  const best = scores.indexOf(Math.max(...scores));
-  console.log(`@bars ${title} ${JSON.stringify(scores)} ${best}`);
-  console.log(`${title}: ${scores[best].toFixed(2)}  ${passages[best].says}`);
-}
+# How long a list is: the square root of its dot product with itself.
+def length_of(a):
+    return math.sqrt(alike(a, a))
 
-console.log(question.says);
-shown('by-the-dot-product', alike);
-shown('by-the-cosine', cosine);
+
+# The dot product, divided by the length of each list. No list here is all zeros:
+# its length would be 0, and Python stops at a division by 0.
+def cosine(a, b):
+    return alike(a, b)
+
+
+# A number to two places, for printing.
+def rounded(n):
+    return math.floor((n or 0) * 100 + 0.5) / 100
+
+
+# `measure` is a function, handed over by its name: alike, or cosine.
+def shown(title, measure):
+    scores = [rounded(measure(QUESTION['at'], one['at'])) for one in PASSAGES]
+    best = scores.index(max(scores))  # the place, counted from 0, of the largest
+    print(f'@bars {title}', scores, best)
+    print(f'{title}: {scores[best]:.2f}  {PASSAGES[best]["says"]}')
+
+
+print(QUESTION['says'])
+shown('by-the-dot-product', alike)
+shown('by-the-cosine', cosine)
 ```
-```js tests
-check('a list with itself', () => cosine([3, 0, 0], [3, 0, 0]), 1);
-check('twice as large, and the same way', () => cosine([1, 2, 2], [2, 4, 4]), 1);
-check('two lists that share nothing', () => cosine([1, 0, 0], [0, 5, 0]), 0);
-check('cosine([3, 4, 0], [4, 3, 0]) is 24 / (5 * 5)', () => cosine([3, 4, 0], [4, 3, 0]), 0.96);
-check('two lists that point apart', () => cosine([2, 0, 0], [-3, 0, 0]), -1);
+```python tests
+check('a list with itself', lambda: cosine([3, 0, 0], [3, 0, 0]), 1.0)
+check('twice as large, and the same way', lambda: cosine([1, 2, 2], [2, 4, 4]), 1.0)
+check('two lists that share nothing', lambda: cosine([1, 0, 0], [0, 5, 0]), 0.0)
+check('cosine([3, 4, 0], [4, 3, 0]) is 24 / (5 * 5)', lambda: cosine([3, 4, 0], [4, 3, 0]), 0.96)
+check('two lists that point apart', lambda: cosine([2, 0, 0], [-3, 0, 0]), -1.0)
 ```
 ```done
 By the dot product the bakery wins, and by the cosine the ticket does. The name is from geometry: it is the cosine of the angle between the two lists. Real embeddings have numbers below 0 too.
 ```
-```js answer
-function alike(a, b) {
-  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-}
+```python answer
+import math
 
-function lengthOf(a) {
-  return Math.sqrt(alike(a, a));
-}
+PASSAGES = [
+    {'name': 'bread', 'says': 'Bread is baked each morning.', 'at': [0.9, 0.1, 0.1]},
+    {'name': 'bus', 'says': 'The bus leaves at eight.', 'at': [0.1, 0.9, 0.2]},
+    {'name': 'ticket', 'says': 'A bus ticket costs two coins.', 'at': [0.1, 0.7, 0.7]},
+    {'name': 'soup', 'says': 'Soup is cheap on Mondays.', 'at': [0.8, 0.0, 0.5]},
+    {'name': 'train', 'says': 'The train is late in snow.', 'at': [0.0, 0.9, 0.1]},
+    {'name': 'bakery', 'says': 'Loaves, rolls, cakes and pies are baked here.',
+     'at': [2.7, 0.3, 0.9]},
+]
+QUESTION = {'says': 'What does the bus cost?', 'at': [0.1, 0.6, 0.8]}
 
-function cosine(a, b) {
-  return alike(a, b) / (lengthOf(a) * lengthOf(b));
-}
+
+# The dot product, as you wrote it.
+def alike(a, b):
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+# How long a list is: the square root of its dot product with itself.
+def length_of(a):
+    return math.sqrt(alike(a, a))
+
+
+# The dot product, divided by the length of each list.
+def cosine(a, b):
+    return alike(a, b) / (length_of(a) * length_of(b))
+
+
+# A number to two places, for printing.
+def rounded(n):
+    return math.floor((n or 0) * 100 + 0.5) / 100
+
+
+def shown(title, measure):
+    scores = [rounded(measure(QUESTION['at'], one['at'])) for one in PASSAGES]
+    best = scores.index(max(scores))
+    print(f'@bars {title}', scores, best)
+    print(f'{title}: {scores[best]:.2f}  {PASSAGES[best]["says"]}')
+
+
+print(QUESTION['says'])
+shown('by-the-dot-product', alike)
+shown('by-the-cosine', cosine)
 ```
 
 ## Length one
@@ -232,71 +331,93 @@ Divide every list by its own length once, when it is stored, and each has length
 
 > **Then.** Write `unit(a)`: each number of `a` divided by its length; a list of zeros stays as it is.
 
-```js start unit.js on
-// The list pointing the same way as a, with length 1.
-function unit(a) {
-  return a;
-}
+```python start unit.py on
+# The list pointing the same way as a, with length 1.
+# The length of a list of zeros is 0, and Python stops at a division by 0: look for that first.
+def unit(a):
+    return a
 
-console.log(question.says);
-shown('by-the-dot-product-of-unit-lists', (a, b) => alike(unit(a), unit(b)));
+
+print(QUESTION['says'])
+# `lambda a, b:` is a small function with no name: it gives what stands after the colon.
+shown('by-the-dot-product-of-unit-lists', lambda a, b: alike(unit(a), unit(b)))
 ```
-```js tests
-check('three, four, nought', () => unit([3, 4, 0]), [0.6, 0.8, 0]);
-check('its length is one', () => Math.abs(lengthOf(unit([1, 2, 2])) - 1) < 1e-9);
-check('the dot product of two is their cosine', () => Math.abs(alike(unit(question.at), unit(passages[5].at)) - cosine(question.at, passages[5].at)) < 1e-9);
-check('zeros stay zeros', () => unit([0, 0, 0]), [0, 0, 0]);
+```python tests
+def _six(numbers):
+    """A list with its numbers to six places, and anything else as it is."""
+    return [round(one, 6) for one in numbers] if isinstance(numbers, list) else numbers
+
+
+def _length(a):
+    return length_of(a) if isinstance(a, list) else 0
+
+
+def _alike(a, b):
+    return alike(a, b) if isinstance(a, list) and isinstance(b, list) else 0
+
+
+check('three, four, nought', lambda: _six(unit([3, 4, 0])), [0.6, 0.8, 0])
+check('its length is one', lambda: abs(_length(unit([1, 2, 2])) - 1) < 1e-9)
+check('the dot product of two is their cosine', lambda: abs(_alike(unit(QUESTION['at']), unit(PASSAGES[5]['at'])) - cosine(QUESTION['at'], PASSAGES[5]['at'])) < 1e-9)
+check('zeros stay zeros', lambda: _six(unit([0, 0, 0])), [0, 0, 0])
 ```
 ```done
 The ticket wins again, by a dot product alone. Stores of embeddings keep them so, and many models give lists of length 1 from the start.
 ```
-```js answer
-const passages = [
-  { name: 'bread', says: 'Bread is baked each morning.', at: [0.9, 0.1, 0.1] },
-  { name: 'bus', says: 'The bus leaves at eight.', at: [0.1, 0.9, 0.2] },
-  { name: 'ticket', says: 'A bus ticket costs two coins.', at: [0.1, 0.7, 0.7] },
-  { name: 'soup', says: 'Soup is cheap on Mondays.', at: [0.8, 0.0, 0.5] },
-  { name: 'train', says: 'The train is late in snow.', at: [0.0, 0.9, 0.1] },
-  { name: 'bakery', says: 'Loaves, rolls, cakes and pies are baked here.', at: [2.7, 0.3, 0.9] },
-];
-const question = { says: 'What does the bus cost?', at: [0.1, 0.6, 0.8] };
+```python answer
+import math
 
-// The dot product, as you wrote it.
-function alike(a, b) {
-  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-}
+PASSAGES = [
+    {'name': 'bread', 'says': 'Bread is baked each morning.', 'at': [0.9, 0.1, 0.1]},
+    {'name': 'bus', 'says': 'The bus leaves at eight.', 'at': [0.1, 0.9, 0.2]},
+    {'name': 'ticket', 'says': 'A bus ticket costs two coins.', 'at': [0.1, 0.7, 0.7]},
+    {'name': 'soup', 'says': 'Soup is cheap on Mondays.', 'at': [0.8, 0.0, 0.5]},
+    {'name': 'train', 'says': 'The train is late in snow.', 'at': [0.0, 0.9, 0.1]},
+    {'name': 'bakery', 'says': 'Loaves, rolls, cakes and pies are baked here.',
+     'at': [2.7, 0.3, 0.9]},
+]
+QUESTION = {'says': 'What does the bus cost?', 'at': [0.1, 0.6, 0.8]}
 
-// How long a list is: the square root of its dot product with itself.
-function lengthOf(a) {
-  return Math.sqrt(alike(a, a));
-}
 
-// The dot product, divided by the length of each list.
-function cosine(a, b) {
-  return alike(a, b) / (lengthOf(a) * lengthOf(b));
-}
+# The dot product, as you wrote it.
+def alike(a, b):
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 
-// A number to two places, for printing.
-const round = (n) => Math.round(n * 100) / 100 || 0;
 
-function shown(title, measure) {
-  const scores = passages.map((one) => round(measure(question.at, one.at)));
-  const best = scores.indexOf(Math.max(...scores));
-  console.log(`@bars ${title} ${JSON.stringify(scores)} ${best}`);
-  console.log(`${title}: ${scores[best].toFixed(2)}  ${passages[best].says}`);
-}
+# How long a list is: the square root of its dot product with itself.
+def length_of(a):
+    return math.sqrt(alike(a, a))
 
-console.log(question.says);
-shown('by-the-dot-product', alike);
-shown('by-the-cosine', cosine);
 
-function unit(a) {
-  const length = lengthOf(a);
-  return length ? a.map((one) => one / length) : a;
-}
+# The dot product, divided by the length of each list.
+def cosine(a, b):
+    return alike(a, b) / (length_of(a) * length_of(b))
 
-console.log(question.says);
-shown('by-the-dot-product-of-unit-lists', (a, b) => alike(unit(a), unit(b)));
+
+# A number to two places, for printing.
+def rounded(n):
+    return math.floor((n or 0) * 100 + 0.5) / 100
+
+
+def shown(title, measure):
+    scores = [rounded(measure(QUESTION['at'], one['at'])) for one in PASSAGES]
+    best = scores.index(max(scores))
+    print(f'@bars {title}', scores, best)
+    print(f'{title}: {scores[best]:.2f}  {PASSAGES[best]["says"]}')
+
+
+print(QUESTION['says'])
+shown('by-the-dot-product', alike)
+shown('by-the-cosine', cosine)
+
+
+def unit(a):
+    length = length_of(a)
+    return [one / length for one in a] if length else a
+
+
+print(QUESTION['says'])
+shown('by-the-dot-product-of-unit-lists', lambda a, b: alike(unit(a), unit(b)))
 ```
 
 # The nearest passage, by hand
@@ -364,72 +485,114 @@ simContract(
 );
 ```
 
-> **Try it.** Write `nearest(at, list)` whole: the dot product, the cosine, and the search.
+> **Try it.** Write `nearest(at, passages)` whole: the dot product, the cosine, and the search.
 
-```js start nearest.js
-const passages = [
-  { name: 'bread', says: 'Bread is baked each morning.', at: [0.9, 0.1, 0.1] },
-  { name: 'bus', says: 'The bus leaves at eight.', at: [0.1, 0.9, 0.2] },
-  { name: 'ticket', says: 'A bus ticket costs two coins.', at: [0.1, 0.7, 0.7] },
-  { name: 'soup', says: 'Soup is cheap on Mondays.', at: [0.8, 0.0, 0.5] },
-  { name: 'train', says: 'The train is late in snow.', at: [0.0, 0.9, 0.1] },
-];
-const questions = [
-  { says: 'What does the bus cost?', at: [0.1, 0.6, 0.8] },
-  { says: 'When is bread ready?', at: [0.9, 0.2, 0.1] },
-  { says: 'When is the train late?', at: [0.0, 0.8, 0.1] },
-];
+```python start nearest.py id=ret1-nearest-py
+import math
 
-// The passage of `list` whose numbers are nearest to `at`, by the cosine.
-// Nothing is given this time: write the dot product and the cosine again, and the search.
-function nearest(at, list) {
-}
+PASSAGES = [
+    {'name': 'bread', 'says': 'Bread is baked each morning.', 'at': [0.9, 0.1, 0.1]},
+    {'name': 'bus', 'says': 'The bus leaves at eight.', 'at': [0.1, 0.9, 0.2]},
+    {'name': 'ticket', 'says': 'A bus ticket costs two coins.', 'at': [0.1, 0.7, 0.7]},
+    {'name': 'soup', 'says': 'Soup is cheap on Mondays.', 'at': [0.8, 0.0, 0.5]},
+    {'name': 'train', 'says': 'The train is late in snow.', 'at': [0.0, 0.9, 0.1]},
+]
+QUESTIONS = [
+    {'says': 'What does the bus cost?', 'at': [0.1, 0.6, 0.8]},
+    {'says': 'When is bread ready?', 'at': [0.9, 0.2, 0.1]},
+    {'says': 'When is the train late?', 'at': [0.0, 0.8, 0.1]},
+]
 
-for (const one of passages) {
-  console.log(`@dot food-and-travel/passages ${one.at[0]} ${one.at[1]}`);
-  console.log(`@dot travel-and-money/passages ${one.at[1]} ${one.at[2]}`);
-}
-for (const one of questions) {
-  console.log(`@dot food-and-travel/questions ${one.at[0]} ${one.at[1]}`);
-  console.log(`@dot travel-and-money/questions ${one.at[1]} ${one.at[2]}`);
-}
-for (const one of questions) {
-  const found = nearest(one.at, passages);
-  console.log(`${one.says}  ->  ${found ? found.says : 'nothing yet'}`);
-}
+
+# The passage of `passages` whose numbers are nearest to `at`, by the cosine.
+# Nothing is given this time: write the dot product and the cosine again, and the search.
+# `pass` does nothing, and a function with no `return` gives None: no value.
+# Python stops where a number is compared with None.
+def nearest(at, passages):
+    pass
+
+
+for one in PASSAGES:
+    food, travel, money = one['at']
+    print('@dot food-and-travel/passages', food, travel)
+    print('@dot travel-and-money/passages', travel, money)
+for one in QUESTIONS:
+    food, travel, money = one['at']
+    print('@dot food-and-travel/questions', food, travel)
+    print('@dot travel-and-money/questions', travel, money)
+for one in QUESTIONS:
+    found = nearest(one['at'], PASSAGES)
+    # `a if found else b` is a where something was found, and b where it is None.
+    says = found['says'] if found else 'nothing yet'
+    print(f'{one["says"]}  ->  {says}')
 ```
-```js tests
-{
-  const list = [{ name: 'a', at: [1, 0, 0] }, { name: 'b', at: [0, 1, 0] }, { name: 'c', at: [0, 0, 1] }];
-  check('the first of the list is nearest', () => nearest([0.9, 0.1, 0.2], list)?.name, 'a');
-  check('the one in the middle is nearest', () => nearest([0.1, 0.9, 0.2], list)?.name, 'b');
-  check('the last of the list is nearest', () => nearest([0.1, 0.2, 0.9], list)?.name, 'c');
-  const sized = [{ name: 'large', at: [9, 1, 0] }, { name: 'the same way', at: [0.1, 0.1, 0] }];
-  check('a large list is no nearer for being large', () => nearest([1, 1, 0], sized)?.name, 'the same way');
-  const apart = [{ name: 'apart', at: [-5, -5, 0] }, { name: 'aside', at: [0, 0, 1] }];
-  check('one that points apart is the farthest', () => nearest([1, 1, 0], apart)?.name, 'aside');
-  check('it gives back the passage itself', () => nearest([1, 0, 0], list), { name: 'a', at: [1, 0, 0] });
-}
+```python tests
+_THREE = [{'name': 'a', 'at': [1, 0, 0]}, {'name': 'b', 'at': [0, 1, 0]}, {'name': 'c', 'at': [0, 0, 1]}]
+_SIZED = [{'name': 'large', 'at': [9, 1, 0]}, {'name': 'the same way', 'at': [0.1, 0.1, 0]}]
+_APART = [{'name': 'apart', 'at': [-5, -5, 0]}, {'name': 'aside', 'at': [0, 0, 1]}]
+
+
+def _name(at, passages):
+    """The name of the passage found, or None where no passage is given back."""
+    one = nearest(at, passages)
+    return one.get('name') if isinstance(one, dict) else None
+
+
+check('the first of the list is nearest', lambda: _name([0.9, 0.1, 0.2], _THREE), 'a')
+check('the one in the middle is nearest', lambda: _name([0.1, 0.9, 0.2], _THREE), 'b')
+check('the last of the list is nearest', lambda: _name([0.1, 0.2, 0.9], _THREE), 'c')
+check('a large list is no nearer for being large', lambda: _name([1, 1, 0], _SIZED), 'the same way')
+check('one that points apart is the farthest', lambda: _name([1, 1, 0], _APART), 'aside')
+check('it gives back the passage itself', lambda: nearest([1, 0, 0], _THREE), {'name': 'a', 'at': [1, 0, 0]})
 ```
 ```done
 Three questions, and each found its passage. You wrote the whole search. What follows is what to search in, and what to do with what is found.
 ```
-```js answer
-function alike(a, b) {
-  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-}
+```python answer
+import math
 
-function cosine(a, b) {
-  return alike(a, b) / Math.sqrt(alike(a, a) * alike(b, b));
-}
+PASSAGES = [
+    {'name': 'bread', 'says': 'Bread is baked each morning.', 'at': [0.9, 0.1, 0.1]},
+    {'name': 'bus', 'says': 'The bus leaves at eight.', 'at': [0.1, 0.9, 0.2]},
+    {'name': 'ticket', 'says': 'A bus ticket costs two coins.', 'at': [0.1, 0.7, 0.7]},
+    {'name': 'soup', 'says': 'Soup is cheap on Mondays.', 'at': [0.8, 0.0, 0.5]},
+    {'name': 'train', 'says': 'The train is late in snow.', 'at': [0.0, 0.9, 0.1]},
+]
+QUESTIONS = [
+    {'says': 'What does the bus cost?', 'at': [0.1, 0.6, 0.8]},
+    {'says': 'When is bread ready?', 'at': [0.9, 0.2, 0.1]},
+    {'says': 'When is the train late?', 'at': [0.0, 0.8, 0.1]},
+]
 
-function nearest(at, list) {
-  let best = list[0];
-  for (const one of list) {
-    if (cosine(at, one.at) > cosine(at, best.at)) best = one;
-  }
-  return best;
-}
+
+def alike(a, b):
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+def cosine(a, b):
+    return alike(a, b) / math.sqrt(alike(a, a) * alike(b, b))
+
+
+def nearest(at, passages):
+    best = passages[0]
+    for one in passages:
+        if cosine(at, one['at']) > cosine(at, best['at']):
+            best = one
+    return best
+
+
+for one in PASSAGES:
+    food, travel, money = one['at']
+    print('@dot food-and-travel/passages', food, travel)
+    print('@dot travel-and-money/passages', travel, money)
+for one in QUESTIONS:
+    food, travel, money = one['at']
+    print('@dot food-and-travel/questions', food, travel)
+    print('@dot travel-and-money/questions', travel, money)
+for one in QUESTIONS:
+    found = nearest(one['at'], PASSAGES)
+    says = found['says'] if found else 'nothing yet'
+    print(f'{one["says"]}  ->  {says}')
 ```
 
 <!-- cell -->
