@@ -124,6 +124,47 @@ test('Numbers are still held to a millionth.', () => {
   assert.deepEqual(rightIn('js', ["check('a', 0.1 + 0.2, 0.3)", "check('b', 1000000.5, 1000000)", "check('c', [4], [4.0000001])", "check('d', { x: 1.00001 }, { x: 1 })", "check('e', 1000002, 1000000)"]), [true, true, true, false, false]);
 });
 
+/** What the JavaScript checks say, line by line. */
+const saidIn = (tests: readonly string[], code = 'const inf = Infinity;\n'): string[] => {
+  const said: string[] = [];
+  runInNewContext(joined(code, { file: 'x.js', tests: tests.join('\n') }), { console: { log: (line: string) => said.push(line) } });
+  return said;
+};
+
+test('A check that wants an endless number says so when it is given another.', () => {
+  assert.deepEqual(saidIn(["check('a', 0, inf)", "check('b', () => 1e308, -inf)", "check('c', 1, NaN)", "check('d', inf, 0)", "check('e', -inf, inf)"]), [
+    '@no a. It gave 0, and should give Infinity',
+    '@no b. It gave 1e+308, and should give -Infinity',
+    '@no c. It gave 1, and should give NaN',
+    '@no d. It gave Infinity, and should give 0',
+    '@no e. It gave -Infinity, and should give Infinity',
+  ]);
+});
+
+test('Infinity, minus Infinity and NaN are said as themselves inside a list and an object too.', () => {
+  assert.deepEqual(saidIn(["check('a', [1, 0], [1, inf])", "check('b', { x: 1e300 }, { x: -inf })", "check('c', [[NaN], { y: [inf, -inf] }], [[0], { y: [0, 0] }])", "check('d', { 'a b': [-inf] }, { 'a b': [] })"]), [
+    '@no a. It gave [1,0], and should give [1,Infinity]',
+    '@no b. It gave {"x":1e+300}, and should give {"x":-Infinity}',
+    '@no c. It gave [[NaN],{"y":[Infinity,-Infinity]}], and should give [[0],{"y":[0,0]}]',
+    '@no d. It gave {"a b":[-Infinity]}, and should give {"a b":[]}',
+  ]);
+});
+
+test('Every other value is said as before.', () => {
+  const values = ['0', '-1.5', '"words"', '"~Infinity~"', '["~-Infinity~", "~~NaN~~", "~"]', '{ "~Infinity~": "~NaN~" }', 'null', 'true', '[1, [2, null], {}]', '{ a: "say \\"hi\\"", b: undefined, c: [undefined] }', 'new Date(0)', '"line\\nnext"', '1n', 'undefined', '[(n) => n]', '{ f: (n) => n }', 'cycle'];
+  const before = (one: unknown): string => {
+    try {
+      return JSON.stringify(one) ?? String(one);
+    } catch {
+      return String(one);
+    }
+  };
+  const code = 'const cycle = { a: 1 }; cycle.self = cycle;\n';
+  const said = saidIn(values.map((value, at) => `check('${at}', ${value}, Symbol.for('other'))`), code);
+  const wanted = values.map((value, at) => `@no ${at}. It gave ${before(runInNewContext(`${code}(${value})`))}, and should give Symbol(other)`.replace(/\n/g, ' '));
+  assert.deepEqual(said, wanted);
+});
+
 const store = (held = new Map<string, string>()) => ({ held, read: (key: string) => held.get(key) ?? null, write: (key: string, value: string) => void held.set(key, value), lasting: true });
 test('whoever is here is asked once before anything is run, and what came of a file is there the next time', async () => {
   const kept = store();
