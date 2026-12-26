@@ -4,9 +4,9 @@ joins: ai | Building with AI
 
 # Reading a program
 ## Read it from the top
-Every lab of this course is a short program in JavaScript, the language a web page runs. You change a little of it and run it, and a check says whether it is right. It helps to have written a little code before. This lab shows how these programs read.
+Every lab of this course is a short program in Python, a language much used for work with models. You change a little of it and run it, and a check says whether it is right. It helps to have written a little code before. This lab shows how these programs read.
 
-A program is read from the top. What stands after `//` is a note for you, which the computer skips. The notes in this one say what each kind of line does.
+A program is read from the top. What stands after `#` is a note for you, which the computer skips. The notes in this one say what each kind of line does.
 
 The six words of its sentence are all as long as each other. Which will it call the longest? Decide, then run.
 
@@ -14,53 +14,55 @@ The six words of its sentence are all as long as each other. Which will it call 
 
 > **Try it.** Change `longest` so that, of words of the same length, it gives the last one: one mark more is enough.
 
-```js start reading.js
-// `const` gives a value a name. Text stands in quotes.
-const SENTENCE = 'the cat and the dog sat';
+```python start reading.py id=talk1-reading-py
+# `=` gives a value a name. Text stands in quotes.
+SENTENCE = 'the cat and the dog sat'
 
-// A list is values in order, in square brackets: ['the', 'cat', 'and']. This one is made by cutting
-// the sentence at its spaces. `words[0]` is its first value, and `words.length` is how many it has.
-const words = SENTENCE.split(' ');
+# A list is values in order, in square brackets: ['the', 'cat', 'and']. This one is made by cutting
+# the sentence at its spaces. `words[0]` is its first value, and `len(words)` is how many it has.
+words = SENTENCE.split()
 
-// A function is given values, and gives one back with `return`. It runs where it is called.
-function longest(list) {
-  let best = ''; // `let` names a value that will change
-  for (const word of list) {
-    // What stands in these braces is done once for each value of the list, in order.
-    // `>` is "more than", `>=` is "at least", and `===` is "the same as".
-    if (word.length > best.length) best = word; // done only where what is in the brackets is true
-  }
-  return best;
-}
 
-// `console.log` prints what it is given. Here `longest` is called with the list of words.
-console.log('There are', words.length, 'words, and the first is', words[0]);
-console.log('The longest is', longest(words));
+# A function is given values, and gives one back with `return`. It runs where it is called.
+def longest(items):
+    best = ''
+    for word in items:
+        # The lines set in under `for` are done once for each value of the list, in order.
+        # `>` is "more than", `>=` is "at least", and `==` is "the same as".
+        if len(word) > len(best):
+            best = word  # set in once more: done only where what `if` asks is true
+    return best
+
+
+# `print` writes out what it is given. Here `longest` is called with the list of words.
+print('There are', len(words), 'words, and the first is', words[0])
+print('The longest is', longest(words))
 ```
-```js tests
-check('of words that are as long as each other, the last', () => longest(['ab', 'cd', 'ef']), 'ef');
-check('a longer word is still the longest, wherever it stands', () => longest(['a', 'bcd', 'ef']), 'bcd');
-check('at the end too', () => longest(['a', 'b', 'cde']), 'cde');
-check('of this sentence it is sat', () => longest(words), 'sat');
+```python tests
+check('of words that are as long as each other, the last', lambda: longest(['ab', 'cd', 'ef']), 'ef')
+check('a longer word is still the longest, wherever it stands', lambda: longest(['a', 'bcd', 'ef']), 'bcd')
+check('at the end too', lambda: longest(['a', 'b', 'cde']), 'cde')
+check('of this sentence it is sat', lambda: longest(words), 'sat')
 ```
 ```done
 You read a program and changed what it does. The labs ahead ask for a line or two at a time, and their notes say what is new in each.
 ```
-```js answer
-const SENTENCE = 'the cat and the dog sat';
+```python answer
+SENTENCE = 'the cat and the dog sat'
 
-const words = SENTENCE.split(' ');
+words = SENTENCE.split()
 
-function longest(list) {
-  let best = '';
-  for (const word of list) {
-    if (word.length >= best.length) best = word;
-  }
-  return best;
-}
 
-console.log('There are', words.length, 'words, and the first is', words[0]);
-console.log('The longest is', longest(words));
+def longest(items):
+    best = ''
+    for word in items:
+        if len(word) >= len(best):
+            best = word
+    return best
+
+
+print('There are', len(words), 'words, and the first is', words[0])
+print('The longest is', longest(words))
 ```
 
 ## Count as you go
@@ -70,58 +72,60 @@ Every lab ahead adds something up this way: tokens, dollars, answers that were r
 
 How many of the six words have three letters or more? Decide, then run.
 
-> **Then.** Write `count(list, size)`: how many words of the list have at least `size` letters.
+> **Then.** Write `count(items, size)`: how many words of the list have at least `size` letters.
 
-```js start counting.js on
-// How many words of the list have at least `size` letters. `n += 1` adds one to n.
-function count(list, size) {
-  let n = 0;
-  return n;
-}
+```python start counting.py on
+# How many words of the list have at least `size` letters. `n += 1` adds one to n.
+def count(items, size):
+    n = 0
+    return n
 
-console.log('Words of three letters or more:', count(words, 3));
-console.log('Words of four letters or more:', count(words, 4));
+
+print('Words of three letters or more:', count(words, 3))
+print('Words of four letters or more:', count(words, 4))
 ```
-```js tests
-check('two of three have two letters or more', () => count(['a', 'bcd', 'ef'], 2), 2);
-check('an empty list has none', () => count([], 1), 0);
-check('every word of the sentence has three letters', () => count(words, 3), 6);
-check('and none has four', () => count(words, 4), 0);
+```python tests
+check('two of three have two letters or more', lambda: count(['a', 'bcd', 'ef'], 2), 2)
+check('an empty list has none', lambda: count([], 1), 0)
+check('every word of the sentence has three letters', lambda: count(words, 3), 6)
+check('and none has four', lambda: count(words, 4), 0)
 ```
 ```done
 A loop that keeps a count is the shape of most programs ahead: go through what there is, and keep what you need of it.
 ```
-```js answer
-const SENTENCE = 'the cat and the dog sat';
+```python answer
+SENTENCE = 'the cat and the dog sat'
 
-const words = SENTENCE.split(' ');
+words = SENTENCE.split()
 
-function longest(list) {
-  let best = '';
-  for (const word of list) {
-    if (word.length >= best.length) best = word;
-  }
-  return best;
-}
 
-console.log('There are', words.length, 'words, and the first is', words[0]);
-console.log('The longest is', longest(words));
+def longest(items):
+    best = ''
+    for word in items:
+        if len(word) >= len(best):
+            best = word
+    return best
 
-function count(list, size) {
-  let n = 0;
-  for (const word of list) {
-    if (word.length >= size) n += 1;
-  }
-  return n;
-}
 
-console.log('Words of three letters or more:', count(words, 3));
-console.log('Words of four letters or more:', count(words, 4));
+print('There are', len(words), 'words, and the first is', words[0])
+print('The longest is', longest(words))
+
+
+def count(items, size):
+    n = 0
+    for word in items:
+        if len(word) >= size:
+            n += 1
+    return n
+
+
+print('Words of three letters or more:', count(words, 3))
+print('Words of four letters or more:', count(words, 4))
 ```
 
 <!-- cell -->
 
-That is nearly all the JavaScript this course asks for: names, lists, functions, loops and `if`. Where a lab uses something new, its notes say so beside it.
+That is nearly all the Python this course asks for: names, lists, functions, loops and `if`. Where a lab uses something new, its notes say so beside it.
 
 # Tokens, not letters
 ## Cut by a table
@@ -147,74 +151,73 @@ ev --> able(able):::3
 
 > **Try it.** Add one piece to `TABLE` so that `unbelievable` is cut into fewer tokens, and run it again.
 
-```js start tokens.js
-// The pieces this model knows. Add yours at the end.
-const TABLE = ['the', 'cat', 'sat', 'on', 'mat', 'un', 'be', 'li', 'ev', 'able'];
+```python start tokens.py id=talk1-tokens-py
+# The pieces this model knows. Add yours at the end, after a comma.
+TABLE = ['the', 'cat', 'sat', 'on', 'mat', 'un', 'be', 'li', 'ev', 'able']
 
-// Cuts a text into tokens: at each place, the longest piece of the table that fits there.
-function cut(text) {
-  const tokens = [];
-  let at = 0;
-  while (at < text.length) {
-    let best = text[at]; // a letter that begins no piece is a token by itself
-    for (const piece of TABLE) {
-      if (text.startsWith(piece, at) && piece.length > best.length) best = piece;
-    }
-    tokens.push(best);
-    at += best.length;
-  }
-  return tokens;
-}
 
-const SENTENCE = 'the cat sat on the unbelievable mat';
-const counts = [];
-let total = 0;
-for (const word of SENTENCE.split(' ')) {
-  const tokens = cut(word);
-  console.log(word.padEnd(13), tokens.length, ' ', tokens.join(' | '));
-  counts.push(tokens.length);
-  total += tokens.length;
-}
-console.log('@bars tokens-in-each-word', JSON.stringify(counts));
-console.log(total, 'tokens for', counts.length, 'words');
+# Cuts a text into tokens: at each place, the longest piece of the table that fits there.
+def cut(text):
+    tokens = []
+    at = 0
+    while at < len(text):
+        best = text[at]  # a letter that begins no piece is a token by itself
+        for piece in TABLE:
+            if text.startswith(piece, at) and len(piece) > len(best):
+                best = piece
+        tokens.append(best)
+        at += len(best)
+    return tokens
+
+
+SENTENCE = 'the cat sat on the unbelievable mat'
+counts = []
+total = 0
+for word in SENTENCE.split():
+    tokens = cut(word)
+    # `f'{word:<13}'` is the word with spaces after it, to 13 letters, so that the columns line up.
+    print(f'{word:<13}', len(tokens), ' ', ' | '.join(tokens))
+    counts.append(len(tokens))
+    total += len(tokens)
+print('@bars tokens-in-each-word', counts)
+print(total, 'tokens for', len(counts), 'words')
 ```
-```js tests
-check('the tokens still spell the word', () => cut('unbelievable').join(''), 'unbelievable');
-check('unbelievable is cut into fewer than 5 tokens', () => cut('unbelievable').length < 5);
-check('a word with no piece in the table is cut into its letters', () => cut('zzz'), ['z', 'z', 'z']);
-check('cat is still one token', () => cut('cat'), ['cat']);
+```python tests
+check('the tokens still spell the word', lambda: ''.join(cut('unbelievable')), 'unbelievable')
+check('unbelievable is cut into fewer than 5 tokens', lambda: len(cut('unbelievable')) < 5)
+check('a word with no piece in the table is cut into its letters', lambda: cut('zzz'), ['z', 'z', 'z'])
+check('cat is still one token', lambda: cut('cat'), ['cat'])
 ```
 ```done
 The long word costs less now. A real table is made by a program that reads a great deal of text and keeps the pieces that come most often, so what people write most is cheapest.
 ```
-```js answer
-const TABLE = ['the', 'cat', 'sat', 'on', 'mat', 'un', 'be', 'li', 'ev', 'able', 'believ'];
+```python answer
+TABLE = ['the', 'cat', 'sat', 'on', 'mat', 'un', 'be', 'li', 'ev', 'able', 'believ']
 
-function cut(text) {
-  const tokens = [];
-  let at = 0;
-  while (at < text.length) {
-    let best = text[at];
-    for (const piece of TABLE) {
-      if (text.startsWith(piece, at) && piece.length > best.length) best = piece;
-    }
-    tokens.push(best);
-    at += best.length;
-  }
-  return tokens;
-}
 
-const SENTENCE = 'the cat sat on the unbelievable mat';
-const counts = [];
-let total = 0;
-for (const word of SENTENCE.split(' ')) {
-  const tokens = cut(word);
-  console.log(word.padEnd(13), tokens.length, ' ', tokens.join(' | '));
-  counts.push(tokens.length);
-  total += tokens.length;
-}
-console.log('@bars tokens-in-each-word', JSON.stringify(counts));
-console.log(total, 'tokens for', counts.length, 'words');
+def cut(text):
+    tokens = []
+    at = 0
+    while at < len(text):
+        best = text[at]
+        for piece in TABLE:
+            if text.startswith(piece, at) and len(piece) > len(best):
+                best = piece
+        tokens.append(best)
+        at += len(best)
+    return tokens
+
+
+SENTENCE = 'the cat sat on the unbelievable mat'
+counts = []
+total = 0
+for word in SENTENCE.split():
+    tokens = cut(word)
+    print(f'{word:<13}', len(tokens), ' ', ' | '.join(tokens))
+    counts.append(len(tokens))
+    total += len(tokens)
+print('@bars tokens-in-each-word', counts)
+print(total, 'tokens for', len(counts), 'words')
 ```
 
 ## Letters in a token
@@ -222,74 +225,73 @@ Since a model is paid and limited by tokens, what matters about a text is how ma
 
 Of the three texts below, which carries the fewest letters a token? Decide, then run.
 
-> **Then.** Write `perToken(text)`: the letters of the text, spaces left out, divided by its tokens, each word cut by itself.
+> **Then.** Write `per_token(text)`: the letters of the text, spaces left out, divided by its tokens, each word cut by itself.
 
-```js start letters.js on
-// Letters for each token, on average.
-// `text.split(' ')` gives the words, and `cut(word)` a word's tokens.
-function perToken(text) {
-  return 0;
-}
+```python start letters.py on
+# Letters for each token, on average.
+# `text.split()` gives the words, and `cut(word)` a word's tokens.
+def per_token(text):
+    return 0
 
-const TEXTS = ['the cat sat on the mat', 'unbelievable', 'zzz qqq xx'];
-for (const text of TEXTS) console.log(text.padEnd(24), perToken(text).toFixed(2));
-const shares = TEXTS.map((text) => Number(perToken(text).toFixed(2)));
-console.log('@bars letters-per-token', JSON.stringify(shares));
+
+TEXTS = ['the cat sat on the mat', 'unbelievable', 'zzz qqq xx']
+for text in TEXTS:
+    print(f'{text:<24}', f'{per_token(text):.2f}')  # `:.2f` writes two places after the point
+# `[... for text in TEXTS]` is a list with one value for each text.
+print('@bars letters-per-token', [round(per_token(text), 2) for text in TEXTS])
 ```
-```js tests
-check('one token of three letters', () => perToken('cat'), 3);
-check('letters the table lacks are one a token', () => perToken('zz'), 1);
-check('spaces are not letters', () => perToken('the cat'), 3);
-check('a long word, by the table you made', () => perToken('unbelievable'), 12 / cut('unbelievable').length);
-check('an empty text has no tokens to share among', () => perToken(''), 0);
+```python tests
+check('one token of three letters', lambda: per_token('cat'), 3.0)
+check('letters the table lacks are one a token', lambda: per_token('zz'), 1.0)
+check('spaces are not letters', lambda: per_token('the cat'), 3.0)
+check('a long word, by the table you made', lambda: per_token('unbelievable'), 12 / len(cut('unbelievable')))
+check('an empty text has no tokens to share among', lambda: per_token(''), 0.0)
 ```
 ```done
 The table's own words carry the most, letters it lacks the fewest. A real table holds about four letters a token of ordinary English, and far fewer of names, rare languages and strings of numbers, so those cost more for what they say.
 ```
-```js answer
-const TABLE = ['the', 'cat', 'sat', 'on', 'mat', 'un', 'be', 'li', 'ev', 'able', 'believ'];
+```python answer
+TABLE = ['the', 'cat', 'sat', 'on', 'mat', 'un', 'be', 'li', 'ev', 'able', 'believ']
 
-function cut(text) {
-  const tokens = [];
-  let at = 0;
-  while (at < text.length) {
-    let best = text[at];
-    for (const piece of TABLE) {
-      if (text.startsWith(piece, at) && piece.length > best.length) best = piece;
-    }
-    tokens.push(best);
-    at += best.length;
-  }
-  return tokens;
-}
 
-const SENTENCE = 'the cat sat on the unbelievable mat';
-const counts = [];
-let total = 0;
-for (const word of SENTENCE.split(' ')) {
-  const tokens = cut(word);
-  console.log(word.padEnd(13), tokens.length, ' ', tokens.join(' | '));
-  counts.push(tokens.length);
-  total += tokens.length;
-}
-console.log('@bars tokens-in-each-word', JSON.stringify(counts));
-console.log(total, 'tokens for', counts.length, 'words');
+def cut(text):
+    tokens = []
+    at = 0
+    while at < len(text):
+        best = text[at]
+        for piece in TABLE:
+            if text.startswith(piece, at) and len(piece) > len(best):
+                best = piece
+        tokens.append(best)
+        at += len(best)
+    return tokens
 
-function perToken(text) {
-  const words = text.split(' ').filter((word) => word !== '');
-  let letters = 0;
-  let tokens = 0;
-  for (const word of words) {
-    letters += word.length;
-    tokens += cut(word).length;
-  }
-  return tokens ? letters / tokens : 0;
-}
 
-const TEXTS = ['the cat sat on the mat', 'unbelievable', 'zzz qqq xx'];
-for (const text of TEXTS) console.log(text.padEnd(24), perToken(text).toFixed(2));
-const shares = TEXTS.map((text) => Number(perToken(text).toFixed(2)));
-console.log('@bars letters-per-token', JSON.stringify(shares));
+SENTENCE = 'the cat sat on the unbelievable mat'
+counts = []
+total = 0
+for word in SENTENCE.split():
+    tokens = cut(word)
+    print(f'{word:<13}', len(tokens), ' ', ' | '.join(tokens))
+    counts.append(len(tokens))
+    total += len(tokens)
+print('@bars tokens-in-each-word', counts)
+print(total, 'tokens for', len(counts), 'words')
+
+
+def per_token(text):
+    letters = 0
+    tokens = 0
+    for word in text.split():
+        letters += len(word)
+        tokens += len(cut(word))
+    return letters / tokens if tokens else 0
+
+
+TEXTS = ['the cat sat on the mat', 'unbelievable', 'zzz qqq xx']
+for text in TEXTS:
+    print(f'{text:<24}', f'{per_token(text):.2f}')
+print('@bars letters-per-token', [round(per_token(text), 2) for text in TEXTS])
 ```
 
 # The window it reads through
@@ -306,91 +308,95 @@ Run it. The window is said to be 12 tokens, and still it sees all 31. The bars a
 
 > **Try it.** Write `seen` so that it gives back only the last `size` tokens. What will it say of your name then? Decide, then run.
 
-```js start window.js
-const WINDOW = 12; // how many tokens the model reads at once
+```python start window.py id=talk1-window-py
+WINDOW = 12  # how many tokens the model reads at once
 
-const TALK = [
-  'my name is Ada and I like tea',
-  'hello Ada what tea do you like',
-  'green tea and sometimes mint tea',
-  'both are good in the morning',
-  'what is my name',
-];
+TALK = [
+    'my name is Ada and I like tea',
+    'hello Ada what tea do you like',
+    'green tea and sometimes mint tea',
+    'both are good in the morning',
+    'what is my name',
+]
 
-// What the model sees: the chat program cuts, and sends on the last `size` tokens.
-function seen(tokens, size) {
-  return tokens;
-}
 
-// A stand-in for a model: it looks for a name in what it sees.
-function model(tokens) {
-  const at = tokens.indexOf('name');
-  if (at >= 0 && tokens[at + 1] === 'is') return 'Your name is ' + tokens[at + 2] + '.';
-  return 'I do not know your name.';
-}
+# What the model sees: the chat program cuts, and sends on the last `size` tokens.
+def seen(tokens, size):
+    return tokens
 
-const sent = TALK.join(' ').split(' ');
-const read = seen(sent, WINDOW);
-console.log('It is sent', sent.length, 'tokens and sees', read.length + ':');
-console.log(read.join(' '));
-console.log('It says:', model(read));
 
-// How many tokens of each message it sees: the oldest are the first to fall out.
-let unseen = sent.length - read.length;
-const bars = [];
-for (const message of TALK) {
-  const tokens = message.split(' ').length;
-  const lost = Math.min(tokens, unseen);
-  unseen -= lost;
-  bars.push(tokens - lost);
-}
-console.log('@bars seen-of-each-message', JSON.stringify(bars));
+# A stand-in for a model: it looks for a name in what it sees. `partition` cuts a text in three:
+# what stands before "name is ", those words, and what follows. The last two are empty where the
+# words are not there.
+def model(tokens):
+    before, found, after = ' '.join(tokens).partition('name is ')
+    if found:
+        return 'Your name is ' + after.split()[0] + '.'
+    return 'I do not know your name.'
+
+
+sent = ' '.join(TALK).split()
+read = seen(sent, WINDOW)
+print('It is sent', len(sent), 'tokens and sees', f'{len(read)}:')
+print(' '.join(read))
+print('It says:', model(read))
+
+# How many tokens of each message it sees: the oldest are the first to fall out.
+unseen = len(sent) - len(read)
+bars = []
+for message in TALK:
+    tokens = len(message.split())
+    lost = min(tokens, unseen)
+    unseen -= lost
+    bars.append(tokens - lost)
+print('@bars seen-of-each-message', bars)
 ```
-```js tests
-check('the last three of five', () => seen(['a', 'b', 'c', 'd', 'e'], 3), ['c', 'd', 'e']);
-check('all of them where they fit', () => seen(['a', 'b'], 12), ['a', 'b']);
-check('in a window of 12 the name is out of sight', () => model(seen(sent, 12)), 'I do not know your name.');
-check('in a window of 40 it is seen', () => model(seen(sent, 40)), 'Your name is Ada.');
+```python tests
+check('the last three of five', lambda: seen(['a', 'b', 'c', 'd', 'e'], 3), ['c', 'd', 'e'])
+check('all of them where they fit', lambda: seen(['a', 'b'], 12), ['a', 'b'])
+check('in a window of 12 the name is out of sight', lambda: model(seen(sent, 12)), 'I do not know your name.')
+check('in a window of 40 it is seen', lambda: model(seen(sent, 40)), 'Your name is Ada.')
 ```
 ```done
 The model did not forget the name: it was never shown it. A real window holds from a few thousand tokens to a million, and a long chat still fills it. A service may refuse a conversation that is too long, or shorten it if the program asks it to.
 ```
-```js answer
-const WINDOW = 12;
+```python answer
+WINDOW = 12
 
-const TALK = [
-  'my name is Ada and I like tea',
-  'hello Ada what tea do you like',
-  'green tea and sometimes mint tea',
-  'both are good in the morning',
-  'what is my name',
-];
+TALK = [
+    'my name is Ada and I like tea',
+    'hello Ada what tea do you like',
+    'green tea and sometimes mint tea',
+    'both are good in the morning',
+    'what is my name',
+]
 
-function seen(tokens, size) {
-  return tokens.slice(-size);
-}
 
-function model(tokens) {
-  const at = tokens.indexOf('name');
-  if (at >= 0 && tokens[at + 1] === 'is') return 'Your name is ' + tokens[at + 2] + '.';
-  return 'I do not know your name.';
-}
+def seen(tokens, size):
+    return tokens[-size:]
 
-const sent = TALK.join(' ').split(' ');
-const read = seen(sent, WINDOW);
-console.log('It is sent', sent.length, 'tokens and sees', read.length + ':');
-console.log(read.join(' '));
-console.log('It says:', model(read));
 
-let unseen = sent.length - read.length;
-const bars = [];
-for (const message of TALK) {
-  const tokens = message.split(' ').length;
-  const lost = Math.min(tokens, unseen);
-  unseen -= lost;
-  bars.push(tokens - lost);
-}
-console.log('@bars seen-of-each-message', JSON.stringify(bars));
+def model(tokens):
+    before, found, after = ' '.join(tokens).partition('name is ')
+    if found:
+        return 'Your name is ' + after.split()[0] + '.'
+    return 'I do not know your name.'
+
+
+sent = ' '.join(TALK).split()
+read = seen(sent, WINDOW)
+print('It is sent', len(sent), 'tokens and sees', f'{len(read)}:')
+print(' '.join(read))
+print('It says:', model(read))
+
+unseen = len(sent) - len(read)
+bars = []
+for message in TALK:
+    tokens = len(message.split())
+    lost = min(tokens, unseen)
+    unseen -= lost
+    bars.append(tokens - lost)
+print('@bars seen-of-each-message', bars)
 ```
 
 ## Keep what matters in sight
@@ -400,71 +406,75 @@ With the first five tokens kept and a window of 12, will it know the name? Decid
 
 > **Then.** Write `pinned(tokens, size, keep)`: the first `keep` tokens, then the newest that still fit in `size`.
 
-```js start pinned.js on
-// The first `keep` tokens always, then as many of the newest as still fit:
-// never more than `size` in all.
-function pinned(tokens, size, keep) {
-  return seen(tokens, size);
-}
+```python start pinned.py on
+# The first `keep` tokens always, then as many of the newest as still fit:
+# never more than `size` in all.
+def pinned(tokens, size, keep):
+    return seen(tokens, size)
 
-const kept = pinned(sent, WINDOW, 5);
-console.log('Pinned, it sees:', kept.join(' '));
-console.log('It says:', model(kept));
+
+kept = pinned(sent, WINDOW, 5)
+print('Pinned, it sees:', ' '.join(kept))
+print('It says:', model(kept))
 ```
-```js tests
-check('the first two and the last two', () => pinned(['a', 'b', 'c', 'd', 'e', 'f'], 4, 2), ['a', 'b', 'e', 'f']);
-check('all of them where they fit', () => pinned(['a', 'b', 'c'], 12, 2), ['a', 'b', 'c']);
-check('it knows the name in a window of 12', () => model(pinned(sent, 12, 5)), 'Your name is Ada.');
-check('never more than the window', () => pinned(sent, 12, 5).length, 12);
+```python tests
+check('the first two and the last two', lambda: pinned(['a', 'b', 'c', 'd', 'e', 'f'], 4, 2), ['a', 'b', 'e', 'f'])
+check('all of them where they fit', lambda: pinned(['a', 'b', 'c'], 12, 2), ['a', 'b', 'c'])
+check('it knows the name in a window of 12', lambda: model(pinned(sent, 12, 5)), 'Your name is Ada.')
+check('never more than the window', lambda: len(pinned(sent, 12, 5)), 12)
 ```
 ```done
 This is how a long chat keeps its first instructions in sight: they are pinned, and the middle goes. What was said in the middle is still lost, which is why some programs write a summary of it into the window instead.
 ```
-```js answer
-const WINDOW = 12;
+```python answer
+WINDOW = 12
 
-const TALK = [
-  'my name is Ada and I like tea',
-  'hello Ada what tea do you like',
-  'green tea and sometimes mint tea',
-  'both are good in the morning',
-  'what is my name',
-];
+TALK = [
+    'my name is Ada and I like tea',
+    'hello Ada what tea do you like',
+    'green tea and sometimes mint tea',
+    'both are good in the morning',
+    'what is my name',
+]
 
-function seen(tokens, size) {
-  return tokens.slice(-size);
-}
 
-function model(tokens) {
-  const at = tokens.indexOf('name');
-  if (at >= 0 && tokens[at + 1] === 'is') return 'Your name is ' + tokens[at + 2] + '.';
-  return 'I do not know your name.';
-}
+def seen(tokens, size):
+    return tokens[-size:]
 
-const sent = TALK.join(' ').split(' ');
-const read = seen(sent, WINDOW);
-console.log('It is sent', sent.length, 'tokens and sees', read.length + ':');
-console.log(read.join(' '));
-console.log('It says:', model(read));
 
-let unseen = sent.length - read.length;
-const bars = [];
-for (const message of TALK) {
-  const tokens = message.split(' ').length;
-  const lost = Math.min(tokens, unseen);
-  unseen -= lost;
-  bars.push(tokens - lost);
-}
-console.log('@bars seen-of-each-message', JSON.stringify(bars));
+def model(tokens):
+    before, found, after = ' '.join(tokens).partition('name is ')
+    if found:
+        return 'Your name is ' + after.split()[0] + '.'
+    return 'I do not know your name.'
 
-function pinned(tokens, size, keep) {
-  if (tokens.length <= size) return tokens;
-  return tokens.slice(0, keep).concat(tokens.slice(tokens.length - (size - keep)));
-}
 
-const kept = pinned(sent, WINDOW, 5);
-console.log('Pinned, it sees:', kept.join(' '));
-console.log('It says:', model(kept));
+sent = ' '.join(TALK).split()
+read = seen(sent, WINDOW)
+print('It is sent', len(sent), 'tokens and sees', f'{len(read)}:')
+print(' '.join(read))
+print('It says:', model(read))
+
+unseen = len(sent) - len(read)
+bars = []
+for message in TALK:
+    tokens = len(message.split())
+    lost = min(tokens, unseen)
+    unseen -= lost
+    bars.append(tokens - lost)
+print('@bars seen-of-each-message', bars)
+
+
+def pinned(tokens, size, keep):
+    if len(tokens) <= size:
+        return tokens
+    newest = len(tokens) - (size - keep)
+    return tokens[:keep] + tokens[newest:]
+
+
+kept = pinned(sent, WINDOW, 5)
+print('Pinned, it sees:', ' '.join(kept))
+print('It says:', model(kept))
 ```
 
 # What a reply costs
@@ -481,112 +491,108 @@ Once `cost` is right, will the line climb through all twelve turns? Decide, then
 
 > **Try it.** Write `cost`: the dollars to send a conversation, cut into tokens and held to `INPUT_BUDGET`, and to be written a reply.
 
-```js start cost.js
-const IN = 3; // dollars for a million tokens sent to the model
-const OUT = 15; // dollars for a million tokens it writes
-// The most tokens that are sent: a window of 300, less the 200 kept for the reply.
-// Of a longer conversation the oldest are left out.
-const INPUT_BUDGET = 100;
+```python start cost.py id=talk1-cost-py
+IN = 3  # dollars for a million tokens sent to the model
+OUT = 15  # dollars for a million tokens it writes
+# The most tokens that are sent: a window of 300, less the 200 kept for the reply.
+# Of a longer conversation the oldest are left out.
+INPUT_BUDGET = 100
 
-// From "Tokens, not letters": a text cut into tokens, word by word.
-const TABLE = ['the', 'cat', 'sat', 'on', 'mat', 'un', 'be', 'li', 'ev', 'able', 'believ'];
-function cut(text) {
-  const tokens = [];
-  for (const word of text.split(' ')) {
-    let at = 0;
-    while (at < word.length) {
-      let best = word[at];
-      for (const piece of TABLE) {
-        if (word.startsWith(piece, at) && piece.length > best.length) best = piece;
-      }
-      tokens.push(best);
-      at += best.length;
-    }
-  }
-  return tokens;
-}
+# From "Tokens, not letters": a text cut into tokens, word by word.
+TABLE = ['the', 'cat', 'sat', 'on', 'mat', 'un', 'be', 'li', 'ev', 'able', 'believ']
 
-// From "The window it reads through": the last `size` tokens.
-function seen(tokens, size) {
-  return tokens.slice(-size);
-}
 
-// What one turn costs, in dollars. `talk` is a list of messages, all of which are sent as far as
-// they fit in INPUT_BUDGET. `reply` is the text the model writes back, which is paid for whole.
-// `talk.join(' ')` is the messages as one text.
-function cost(talk, reply) {
-  return 0;
-}
+def cut(text):
+    tokens = []
+    for word in text.split():
+        at = 0
+        while at < len(word):
+            best = word[at]
+            for piece in TABLE:
+                if word.startswith(piece, at) and len(piece) > len(best):
+                    best = piece
+            tokens.append(best)
+            at += len(best)
+    return tokens
 
-// A chat of 12 turns: the same question of 9 tokens each time, and the same reply of 6.
-const ASKED = 'the cat sat on the unbelievable mat';
-const REPLIED = 'the cat sat on the mat';
-const talk = [];
-for (let turn = 1; turn <= 12; turn += 1) {
-  talk.push(ASKED);
-  const dollars = Math.round(cost(talk, REPLIED) * 1000000);
-  talk.push(REPLIED);
-  console.log('@line dollars-for-a-million-such-turns', turn, dollars);
-  if (turn === 1 || turn === 7 || turn === 12) {
-    console.log('A million turns like turn', turn, 'cost', dollars, 'dollars.');
-  }
-}
+
+# From "The window it reads through": the last `size` tokens.
+def seen(tokens, size):
+    return tokens[-size:]
+
+
+# What one turn costs, in dollars. `talk` is a list of messages, all of which are sent as far as
+# they fit in INPUT_BUDGET. `reply` is the text the model writes back, which is paid for whole.
+# `' '.join(talk)` is the messages as one text.
+def cost(talk, reply):
+    return 0
+
+
+# A chat of 12 turns: the same question of 9 tokens each time, and the same reply of 6.
+ASKED = 'the cat sat on the unbelievable mat'
+REPLIED = 'the cat sat on the mat'
+talk = []
+for turn in range(1, 13):  # from 1 up to 12: the 13 is where it stops
+    talk.append(ASKED)
+    dollars = round(cost(talk, REPLIED) * 1000000)
+    talk.append(REPLIED)
+    print('@line dollars-for-a-million-such-turns', turn, dollars)
+    if turn in [1, 7, 12]:
+        print('A million turns like turn', turn, 'cost', dollars, 'dollars.')
 ```
-```js tests
-check('two tokens in and two out', () => cost(['the cat'], 'the mat') * 1000000, 36);
-check('a long word is paid for by its tokens', () => cost(['unbelievable'], '') * 1000000, 9);
-check('every message of the conversation is sent', () => cost(['the cat', 'sat on', 'the mat'], '') * 1000000, 18);
-check('a long word in the reply is paid for by its tokens too', () => cost([], 'unbelievable') * 1000000, 45);
-check('no more than the budget is sent', () => cost(Array(150).fill('the'), 'cat') * 1000000, 315);
-check('the reply is paid for whole, where it is longer than the budget too', () => cost([], Array(150).fill('cat').join(' ')) * 1000000, 2250);
-check('nothing costs nothing', () => cost([], ''), 0);
+```python tests
+check('two tokens in and two out', lambda: cost(['the cat'], 'the mat') * 1000000, 36.0)
+check('a long word is paid for by its tokens', lambda: cost(['unbelievable'], '') * 1000000, 9.0)
+check('every message of the conversation is sent', lambda: cost(['the cat', 'sat on', 'the mat'], '') * 1000000, 18.0)
+check('a long word in the reply is paid for by its tokens too', lambda: cost([], 'unbelievable') * 1000000, 45.0)
+check('no more than the budget is sent', lambda: cost(['the'] * 150, 'cat') * 1000000, 315.0)
+check('the reply is paid for whole, where it is longer than the budget too', lambda: cost([], ' '.join(['cat'] * 150)) * 1000000, 2250.0)
+check('nothing costs nothing', lambda: cost([], ''), 0.0)
 ```
 ```done
 It climbs while the conversation fits and is flat once the budget is full: what is not sent is not paid for, and not read either. That is why what is sent again and again is worth keeping short.
 ```
-```js answer
-const IN = 3;
-const OUT = 15;
-const INPUT_BUDGET = 100;
+```python answer
+IN = 3
+OUT = 15
+INPUT_BUDGET = 100
 
-const TABLE = ['the', 'cat', 'sat', 'on', 'mat', 'un', 'be', 'li', 'ev', 'able', 'believ'];
-function cut(text) {
-  const tokens = [];
-  for (const word of text.split(' ')) {
-    let at = 0;
-    while (at < word.length) {
-      let best = word[at];
-      for (const piece of TABLE) {
-        if (word.startsWith(piece, at) && piece.length > best.length) best = piece;
-      }
-      tokens.push(best);
-      at += best.length;
-    }
-  }
-  return tokens;
-}
+TABLE = ['the', 'cat', 'sat', 'on', 'mat', 'un', 'be', 'li', 'ev', 'able', 'believ']
 
-function seen(tokens, size) {
-  return tokens.slice(-size);
-}
 
-function cost(talk, reply) {
-  const sent = seen(cut(talk.join(' ')), INPUT_BUDGET);
-  return (sent.length * IN + cut(reply).length * OUT) / 1000000;
-}
+def cut(text):
+    tokens = []
+    for word in text.split():
+        at = 0
+        while at < len(word):
+            best = word[at]
+            for piece in TABLE:
+                if word.startswith(piece, at) and len(piece) > len(best):
+                    best = piece
+            tokens.append(best)
+            at += len(best)
+    return tokens
 
-const ASKED = 'the cat sat on the unbelievable mat';
-const REPLIED = 'the cat sat on the mat';
-const talk = [];
-for (let turn = 1; turn <= 12; turn += 1) {
-  talk.push(ASKED);
-  const dollars = Math.round(cost(talk, REPLIED) * 1000000);
-  talk.push(REPLIED);
-  console.log('@line dollars-for-a-million-such-turns', turn, dollars);
-  if (turn === 1 || turn === 7 || turn === 12) {
-    console.log('A million turns like turn', turn, 'cost', dollars, 'dollars.');
-  }
-}
+
+def seen(tokens, size):
+    return tokens[-size:]
+
+
+def cost(talk, reply):
+    sent = seen(cut(' '.join(talk)), INPUT_BUDGET)
+    return (len(sent) * IN + len(cut(reply)) * OUT) / 1000000
+
+
+ASKED = 'the cat sat on the unbelievable mat'
+REPLIED = 'the cat sat on the mat'
+talk = []
+for turn in range(1, 13):
+    talk.append(ASKED)
+    dollars = round(cost(talk, REPLIED) * 1000000)
+    talk.append(REPLIED)
+    print('@line dollars-for-a-million-such-turns', turn, dollars)
+    if turn in [1, 7, 12]:
+        print('A million turns like turn', turn, 'cost', dollars, 'dollars.')
 ```
 
 ## Pay less for what was sent before
@@ -596,88 +602,91 @@ But a cache only helps while the start stays the same. Once the budget is full a
 
 Where will the line go once the cut begins? Decide, then run.
 
-> **Further.** Write `cachedCost(talk, reply)`: as `cost`, but while nothing is cut, the tokens before the newest message cost a tenth of `IN`.
+> **Further.** Write `cached_cost(talk, reply)`: as `cost`, but while nothing is cut, the tokens before the newest message cost a tenth of `IN`.
 
-```js start cached.js on
-// As cost, but where the whole conversation fits, all but its newest message
-// was read before, and costs a tenth of IN a token.
-function cachedCost(talk, reply) {
-  return cost(talk, reply);
-}
+```python start cached.py on
+# As cost, but where the whole conversation fits, all but its newest message
+# was read before, and costs a tenth of IN a token.
+def cached_cost(talk, reply):
+    return cost(talk, reply)
 
-const again = [];
-for (let turn = 1; turn <= 12; turn += 1) {
-  again.push(ASKED);
-  console.log('@line dollars-with-a-cache', turn, Math.round(cachedCost(again, REPLIED) * 1000000));
-  again.push(REPLIED);
-}
+
+again = []
+for turn in range(1, 13):
+    again.append(ASKED)
+    # Half a dollar goes up: `int` leaves out what is after the point, so 0.5 is added first.
+    # `round` takes a half to the even number beside it, which may be the one below.
+    dollars = int(cached_cost(again, REPLIED) * 1000000 + 0.5)
+    print('@line dollars-with-a-cache', turn, dollars)
+    again.append(REPLIED)
 ```
-```js tests
-check('the newest message at full price, the rest at a tenth', () => Math.round(cachedCost(['the cat', 'the mat'], '') * 10000000), 66);
-check('a first message has nothing before it', () => Math.round(cachedCost(['the cat'], 'the mat') * 1000000), 36);
-check('once the budget cuts, nothing is cached', () => Math.round(cachedCost(Array(150).fill('the'), '') * 1000000), 300);
-check('the reply is paid in full', () => Math.round(cachedCost([], 'cat') * 1000000), 15);
+```python tests
+check('the newest message at full price, the rest at a tenth', lambda: round(cached_cost(['the cat', 'the mat'], '') * 10000000), 66)
+check('a first message has nothing before it', lambda: round(cached_cost(['the cat'], 'the mat') * 1000000), 36)
+check('once the budget cuts, nothing is cached', lambda: round(cached_cost(['the'] * 150, '') * 1000000), 300)
+check('the reply is paid in full', lambda: round(cached_cost([], 'cat') * 1000000), 15)
 ```
 ```done
 With a cache the early turns cost little, then the line jumps once the cut begins: each turn's prompt starts somewhere new, and nothing is the same as before. Keeping a conversation's opening fixed, as pinning does, keeps it cached as well as in sight.
 ```
-```js answer
-const IN = 3;
-const OUT = 15;
-const INPUT_BUDGET = 100;
+```python answer
+IN = 3
+OUT = 15
+INPUT_BUDGET = 100
 
-const TABLE = ['the', 'cat', 'sat', 'on', 'mat', 'un', 'be', 'li', 'ev', 'able', 'believ'];
-function cut(text) {
-  const tokens = [];
-  for (const word of text.split(' ')) {
-    let at = 0;
-    while (at < word.length) {
-      let best = word[at];
-      for (const piece of TABLE) {
-        if (word.startsWith(piece, at) && piece.length > best.length) best = piece;
-      }
-      tokens.push(best);
-      at += best.length;
-    }
-  }
-  return tokens;
-}
+TABLE = ['the', 'cat', 'sat', 'on', 'mat', 'un', 'be', 'li', 'ev', 'able', 'believ']
 
-function seen(tokens, size) {
-  return tokens.slice(-size);
-}
 
-function cost(talk, reply) {
-  const sent = seen(cut(talk.join(' ')), INPUT_BUDGET);
-  return (sent.length * IN + cut(reply).length * OUT) / 1000000;
-}
+def cut(text):
+    tokens = []
+    for word in text.split():
+        at = 0
+        while at < len(word):
+            best = word[at]
+            for piece in TABLE:
+                if word.startswith(piece, at) and len(piece) > len(best):
+                    best = piece
+            tokens.append(best)
+            at += len(best)
+    return tokens
 
-const ASKED = 'the cat sat on the unbelievable mat';
-const REPLIED = 'the cat sat on the mat';
-const talk = [];
-for (let turn = 1; turn <= 12; turn += 1) {
-  talk.push(ASKED);
-  const dollars = Math.round(cost(talk, REPLIED) * 1000000);
-  talk.push(REPLIED);
-  console.log('@line dollars-for-a-million-such-turns', turn, dollars);
-  if (turn === 1 || turn === 7 || turn === 12) {
-    console.log('A million turns like turn', turn, 'cost', dollars, 'dollars.');
-  }
-}
 
-function cachedCost(talk, reply) {
-  const all = cut(talk.join(' '));
-  if (all.length > INPUT_BUDGET || talk.length === 0) return cost(talk, reply);
-  const newest = cut(talk[talk.length - 1]).length;
-  return ((all.length - newest) * IN / 10 + newest * IN + cut(reply).length * OUT) / 1000000;
-}
+def seen(tokens, size):
+    return tokens[-size:]
 
-const again = [];
-for (let turn = 1; turn <= 12; turn += 1) {
-  again.push(ASKED);
-  console.log('@line dollars-with-a-cache', turn, Math.round(cachedCost(again, REPLIED) * 1000000));
-  again.push(REPLIED);
-}
+
+def cost(talk, reply):
+    sent = seen(cut(' '.join(talk)), INPUT_BUDGET)
+    return (len(sent) * IN + len(cut(reply)) * OUT) / 1000000
+
+
+ASKED = 'the cat sat on the unbelievable mat'
+REPLIED = 'the cat sat on the mat'
+talk = []
+for turn in range(1, 13):
+    talk.append(ASKED)
+    dollars = round(cost(talk, REPLIED) * 1000000)
+    talk.append(REPLIED)
+    print('@line dollars-for-a-million-such-turns', turn, dollars)
+    if turn in [1, 7, 12]:
+        print('A million turns like turn', turn, 'cost', dollars, 'dollars.')
+
+
+def cached_cost(talk, reply):
+    tokens = len(cut(' '.join(talk)))
+    if tokens > INPUT_BUDGET or not talk:
+        return cost(talk, reply)
+    newest = len(cut(talk[-1]))
+    before = tokens - newest
+    return (before * IN / 10 + newest * IN + len(cut(reply)) * OUT) / 1000000
+
+
+again = []
+for turn in range(1, 13):
+    again.append(ASKED)
+    dollars = int(cached_cost(again, REPLIED) * 1000000 + 0.5)
+    print('@line dollars-with-a-cache', turn, dollars)
+    again.append(REPLIED)
 ```
 
 <!-- cell -->
