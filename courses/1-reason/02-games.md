@@ -25,6 +25,8 @@ m2 --> e21[10]:::7
 m2 --> e22[4]:::7
 ```
 
+**In practice.** Outside games, the same rule is used when nothing is known of the chances: take the choice whose worst outcome is best, as if the world were an opponent. It is called the maximin rule.
+
 > **Try it.** By hand, write in `MINS` what Min would take in each of the three lists, and in `ROOT` what the game is worth to Max.
 
 ```python start tree.py
@@ -219,6 +221,8 @@ print('the game is over, and', state[1], 'is to move with nothing left')
 When the pile is empty, the player to move has nothing to take. The one who moved before them took the last lantern, and won.
 
 - The utility is always said from Max's side: +1 when Max won, -1 when Min won.
+
+**In practice.** Many game programs say each value from the side of the player to move instead, and turn its sign at every level. Then one rule, take the largest, serves both players. This is called negamax.
 
 > **Try it.** Write `utility(state)` for a state where the game is over.
 
@@ -761,6 +765,8 @@ Here is a game. A row of coins lies on the table. Each in turn takes the coin at
 
 - `choose` is alpha-beta with a depth limit. Read it: at depth 0 it calls `evaluate`.
 
+**In practice.** A chess program that stops just after taking a queen may miss that its own queen is about to fall. It can search a little further through captures and other urgent moves. This is called quiescence search.
+
 > **Try it.** Write `result(state, end)`, which takes the coin at `'left'` or `'right'` for the player to move.
 
 ```python start coins.py
@@ -1040,6 +1046,8 @@ The board stands upright, five columns wide and four rows high. X and O take tur
 
 - A board is five strings, one for each column from the bottom up: `('X', '', 'OX', '', '')`.
 - `LINES` lists every three places in a row, 34 of them. `at` gives what is in a place, and `'.'` where it is empty.
+
+**In practice.** The game Connect Four has seven columns and six rows, and needs four in a row. In 1988, computer searches established that the first player can force a win by starting in the middle column.
 
 > **Try it.** Write `winner(board)`: `'X'` or `'O'` where one has three in a row, and else `None`.
 

@@ -39,6 +39,8 @@ That surprises people. "If the moon is made of cheese, then I am a cat" is a tru
 | false | true | true | false | true | true | false |
 | false | false | true | false | false | true | true |
 
+**In practice.** A computer's chips are built of these connectives: each of *not*, *and* and *or* is a small circuit, called a logic gate, with true and false carried as two voltages. Every sum the computer does is made of them.
+
 > **Try it.** Teach `holds` the two connectives `'if'` and `'iff'`.
 
 ```python start sentences.py
@@ -244,6 +246,8 @@ A **knowledge base** is a list of sentences taken as true. It **entails** a sent
 **Model checking** tests it the plain way: make every model of the symbols used, keep those where the knowledge base holds, and look at the query in each.
 
 - Here is what we know of the garden this morning, from the last lesson: rain wets the grass, and the grass is icy exactly when it is wet and cold. It rained, and it is cold.
+
+**In practice.** Chip designers use something of the same name, model checking: a program tests a rule in every state a design can reach. Where the rule fails, it gives back a run that breaks it, so that the designers can see the fault.
 
 > **Try it.** Write `entails(kb, query)`, and find out whether the grass is icy.
 
@@ -632,6 +636,8 @@ s[Any sentence]:::7 -- take out if and iff --> a[Only and, or, not]:::0
 a -- push each not onto a symbol --> b[Not only on symbols]:::1
 b -- spread or over and --> c[A set of clauses]:::3
 ```
+
+**In practice.** Programs that look for a model of a set of clauses are called SAT solvers, and share one format, DIMACS CNF. Each symbol gets a number, with a minus sign before it for not. A clause is a row of these, and 0 ends it.
 
 > **Try it.** Write `eliminate(sentence)`, so that no `'if'` and no `'iff'` is left, and the sentence means what it did.
 
@@ -1350,6 +1356,8 @@ for person in PEOPLE:
 ## For all, and there exists
 A sentence is built as before, with two more forms: `('forall', '?x', body)` and `('exists', '?x', body)`. `holds` carries a **binding**, a dictionary from variables to objects, down into the body. An atom such as `('parent', '?x', 'Sia')` holds when, with its variables put in, it is among the facts.
 
+**In practice.** A database answers questions of this kind over a finite world of rows: "who has a child?" is a there exists. Its languages for asking rest on first-order logic, through what is called the relational calculus.
+
 > **Try it.** Teach `holds` the two quantifiers. Give the body one binding more for each person, and ask all of them, or any.
 
 ```python start objects.py
@@ -1611,6 +1619,8 @@ In the night someone left the orchard gate open, and the goats are in the cabbag
 
 - The symbols: `ash`, `bryn`, `cal`, `dara` for who did it, and `bark`, `key`, `mud`, `late`.
 - Read each clue twice before you write it. Clue 4 has an or inside an if.
+
+**In practice.** Faults in machines can be found the same way: how each part works, and what was seen, are written as sentences. The parts that could be at fault are the suspects they leave, often more than one. It is called model-based diagnosis.
 
 > **Try it.** Write clues 2 to 7 in symbols.
 
