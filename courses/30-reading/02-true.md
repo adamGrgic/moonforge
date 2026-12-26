@@ -243,15 +243,15 @@ console.log('put the means', apart.toFixed(1), 'or more apart.');
 # Reading a formula
 A formula is a loop written short. The mean you wrote is x̄ = (1/n) Σ xᵢ.
 
-**Σ**, sigma, says: add up what follows, once for each i. Below it stands where i begins, above it where i ends, or to its right in a line: Σᵢ₌₁ⁿ, said "the sum for i from 1 to n". With none, i goes over the whole list.
+**Σ**, sigma, says: add up what follows, once for each i. Below it stands where i begins, above it where i ends, or to its right: Σᵢ₌₁ⁿ, said "the sum for i from 1 to n". With none, i goes over the whole list.
 
-**xᵢ**, said "x i", is the i-th number of x. Papers count from 1 and programs from 0: x₁ is `x[0]`, xₙ is `x[n - 1]`.
+**xᵢ**, said "x i", is the i-th number of x. Most papers count from 1 and programs from 0: x₁ is `x[0]`, xₙ is `x[n - 1]`.
 
 A mark above names something new: x̄, "x bar", is the mean, and ŷ, "y hat", a guess at y. ² squares: multiplies by itself.
 
-Guesses of numbers are scored so: MSE = (1/n) Σᵢ₌₁ⁿ (yᵢ − ŷᵢ)².
+The **mean squared error** scores guesses of numbers: MSE = (1/n) Σᵢ₌₁ⁿ (yᵢ − ŷᵢ)².
 
-**In practice.** This is the **mean squared error**, the usual score of a method that guesses numbers, such as a price. Lower is better. Squaring makes a miss of 2 count four times one of 1, and a miss below as much as one above.
+**In practice.** It is the usual score of a method that guesses numbers, such as a price. Lower is better. Squaring makes a miss of 2 count four times one of 1, and a miss below as much as one above.
 
 > **Try it.** Say it aloud, then write `mse(y, yHat)`: yᵢ the true numbers, ŷᵢ the guesses.
 
@@ -274,6 +274,7 @@ for (let i = 1; i <= n; i += 1) {
 console.log('MSE =', mse(y, yHat).toFixed(3));
 ```
 ```js tests
+check('it reads no number past the last: yₙ is y[n - 1]', () => !Number.isNaN(mse([1, 2], [1, 3])));
 check('the six parcels', () => mse(y, yHat), 0.245);
 check('one parcel 3 off counts 9', () => mse([5], [2]), 9);
 check('a miss below counts as much as one above', () => mse([3, 5], [1, 7]), 4);
@@ -303,7 +304,7 @@ console.log('MSE =', mse(y, yHat).toFixed(3));
 ```
 
 ## The other way round
-Going back is the same reading. Some papers leave out a method's first timing, which is slow while it starts. The program holds such a loop, over a list x of n timings. Which of these does it stand for?
+Going back is the same reading. Some papers leave out a method's first timing, which is slow while it starts. The program holds such a loop, over a list x of n timings. Which of these does it stand for? They count from 1, as most papers do.
 
 1. (1/n) Σᵢ₌₁ⁿ xᵢ
 2. (1/(n − 1)) Σᵢ₌₁ⁿ⁻¹ xᵢ
@@ -408,7 +409,7 @@ check(
 );
 ```
 ```done
-The three in the paper are the top three of eight. Over all eight, Lantern is ahead on two as printed, and one of them is Leaves, which the runs have just undone. On the mean it is 0.7 behind. The abstract said "on the 3 sets we show", and that is true. When a paper says "on three tasks", ask how many there were.
+The three in the paper are the top three of eight. Over all eight, Lantern is ahead on two as printed, and one of them is Leaves, which the runs undid. On the mean it is 0.7 behind. The abstract said "on the 3 sets we show", and that is true. When a paper says "on three tasks", ask how many there were.
 ```
 ```js answer
 const TASKS = ['Bells', 'Birds', 'Coins', 'Keys', 'Leaves', 'Maps', 'Shells', 'Stamps'];
