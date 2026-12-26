@@ -77,8 +77,13 @@ An old one that was only begun stands right after the new one. One that was done
 line, **Kept from before**, at the end of its part or of its folder of lessons (`src/before.ts`). Nothing in the tree is moved for that,
 and one the person had put somewhere themselves stays there. Where an old lesson and its new one both have a line, each says its language.
 Next, Back and the count pass over the old ones, and Tidy names and the numbers of new lessons leave them out. An old one says at its head
-that its check went with it, and which lesson took its place, with a press that opens that one, also where the person moved it to another
-part. The agent is told the same, with that lesson's id.
+that its check went with it, and which lesson took its place, with a press that opens that one, also where that stands in another part. The
+agent is told the same, with that lesson's id.
+
+All of this holds in a part of the person's own too ([0039](decisions/0039-a-lesson-is-turned-where-the-person-put-it.md)): the new one
+comes where they put the old one, and not where it ships as well. Whether they changed the old one is told by digests of every text it ever
+shipped with, since the texts there are of the day it was moved. They are in `courses/turned/earlier.json`, made from the repository's
+history by `node scripts/courses.mjs earlier courses`.
 
 Where the lesson open last was a done one, the app opens the one that took its place, once, as the update is taken. One that was only
 begun stays open, and so does an old one the person opens again themselves. Tidy names offers itself only for a name the person or their

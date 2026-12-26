@@ -6,13 +6,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import type { Kept } from '../../moonglass/src/core/kept.ts';
 import { Bench } from './bench.ts';
+import { moveIn } from './changing.ts';
 import type { Pack, Taught } from './course/packs.ts';
 import { packsOf } from './course/packs.ts';
 import { lineOf } from './dropping.ts';
 import { cellStands } from './page.ts';
 import { keptIn, Places, treeIn } from './places.ts';
 import { DONE, doneIn, markDone, RIGHT, rightIn } from './progress.ts';
-import { SETS, teach, Tree } from './tree.ts';
+import type { Tree } from './tree.ts';
+import { SETS, teach } from './tree.ts';
 
 const store = (held = new Map<string, string>()): Kept => ({ read: (key) => held.get(key) ?? null, write: (key, value) => void held.set(key, value), lasting: true });
 type Said = Record<string, unknown>;
@@ -131,17 +133,17 @@ test('where the course puts a lesson elsewhere as it is turned, it stands where 
   assert.deepEqual(folders(treeOf(kept, 't13')), ['f-t13-b-py', 'f-t13-c-py', 'f-t13-a-py', 'f-t13-a']);
 });
 
-test('a lesson done after it was moved to another part is done in Python too, where it ships', () => {
+test('a lesson done after it was moved to another part is done in Python too, where they put it and not where it ships (ownturned.test.ts)', () => {
   const kept = store();
-  starts(kept, ships('t7', three(js, 't7')));
-  const tree = treeOf(kept, 't7');
-  const own = new Tree(keptIn(kept, 'mine'), 'empty');
-  own.bring(tree.carried('f-t7-a')!, null);
-  tree.remove('f-t7-a');
-  markDone(kept, line('mine', 't7-a'));
+  const places = starts(kept, ships('t7', three(js, 't7')));
+  const mine = places.addPart('Mine', places.ownerOf('t7').id, false);
+  assert.equal(typeof moveIn((part) => treeIn(kept, part), places.partOf('t7')!, 'f-t7-a', mine, null), 'function');
+  treeIn(kept, mine).write('t7-a', 'mine');
+  markDone(kept, line(mine.id, 't7-a'));
   starts(kept, ships('t7', three(py, 't7')));
-  assert.ok(done(kept).has(line('t7', 't7-a-py')));
-  assert.equal(new Tree(keptIn(kept, 'mine'), 'empty').words('t7-a'), '// t7-a', 'and the one they moved is as it was');
+  assert.deepEqual([...done(kept)], [line(mine.id, 't7-a'), line(mine.id, 't7-a-py')]);
+  assert.deepEqual([folders(treeIn(kept, mine)), folders(treeOf(kept, 't7'))], [['f-t7-a-py', 'f-t7-a'], ['f-t7-b-py', 'f-t7-c-py']]);
+  assert.equal(treeIn(kept, mine).words('t7-a'), 'mine', 'and the one they moved is as it was');
 });
 
 /** A lesson of two steps, the second going on from the first, whose files end in `end`. */

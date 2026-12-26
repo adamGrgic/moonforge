@@ -394,12 +394,12 @@ test('a file of the old lesson that was open last gives way with it, and another
   assert.equal(other.opensOn(other.update()).lesson, 'l-c4-b');
 });
 
-test('an old lesson that was moved to another part, done and open last gives way too, in the part of the one that took its place', () => {
+test('an old lesson that was moved to another part, done and open last gives way too, in the part they put it in', () => {
   const { kept, own, update, opensOn } = openLast('c5', (on) => {
     intoMine('c5')(on);
     markDone(on.kept, line(on.own.id, 'c5-a'));
   });
-  assert.deepEqual(opensOn(update()), { part: 'c5', lesson: 'l-c5-a-py', tab: 'l-c5-a-py' });
+  assert.deepEqual(opensOn(update()), { part: own.id, lesson: 'l-c5-a-py', tab: 'l-c5-a-py' });
   assert.ok(treeIn(kept, own).get('l-c5-a'), 'and it is where they put it');
 });
 
@@ -409,9 +409,9 @@ test('an old lesson moved to another part has the notice at its head, and the ag
   assert.equal(places.part.id, own.id, 'begun and not done, it stays open where they put it');
   const { bench, said } = checked(kept, places, own, 'l-c6-a', false);
   assert.equal(bench.gone, true);
-  assert.deepEqual([bench.tookPlace?.lesson.id, bench.tookPlace?.language, bench.tookPlace?.part], ['f-c6-a-py', 'Python', 'c6']);
-  assert.equal(said, 'This lesson is no longer shipped, and its check went with it. Its Python lesson, “1 · A”, id f-c6-a-py in the part c6, took its place.');
-  const line = /id[ =]f-c6-a\)[^\n]*, kept from before: its Python lesson, id f-c6-a-py in the part c6, took its place, and its check went with it/;
+  assert.deepEqual([bench.tookPlace?.lesson.id, bench.tookPlace?.language, bench.tookPlace?.part], ['f-c6-a-py', 'Python', null], 'right before it, in the part they put it in');
+  assert.equal(said, 'This lesson is no longer shipped, and its check went with it. Its Python lesson, “1 · A”, id f-c6-a-py, took its place.');
+  const line = /id[ =]f-c6-a\)[^\n]*, kept from before: its Python lesson, id f-c6-a-py, took its place, and its check went with it/;
   assert.match(screenOf(bench, { open: [], chosen: '', where: '' }), line);
   places.goTo('c6');
   assert.match(projectsSaid(places, treesOf(kept)), line, 'a part that is not open is listed by its folders');

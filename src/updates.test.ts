@@ -163,7 +163,7 @@ test('a lesson no longer shipped goes quietly where they never changed it, and s
   assert.equal(bench.gone, true);
 });
 
-test('a part of somebody’s own, or any copy of one that ships, is never touched by what ships', () => {
+test('a part of somebody’s own, or any copy of one that ships, is touched by no newer version of a lesson that ships', () => {
   const [A, B] = abc('u9');
   ships('u9', A, B);
   const kept = store();
