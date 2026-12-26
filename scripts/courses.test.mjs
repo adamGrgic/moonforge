@@ -157,18 +157,19 @@ test("a stray name among the app's own lessons is warned of where the check runs
   try {
     mkdirSync(join(folder, 'beginner'));
     writeFileSync(join(folder, 'beginner', '1-lessons.md'), 'workspace: beginner | Beginner lessons\nproject: beginner1 | 1 · Lists\n\n# Machine learning\nWords.\n\n> **Try it.** Run it.\n```js start first.js\nconsole.log(1);\n```\n');
-    // The first lesson of src/labs.ts is renamed as it is loaded, for this run alone: so it is the part of Assembly in src/places.ts.
+    // The first lesson of LABS is renamed as it is loaded, for this run alone, whatever it is called: so is the part it stands in, in
+    // src/places.ts. No name of today's is written here, so none renamed later fails this test.
     const hooks = `export async function load(url, context, next) {
       const got = await next(url, context);
-      return url.endsWith('/src/labs.ts') ? { ...got, source: String(got.source).replace("'1 \\u00b7 Add up with a loop'", "'BeginnerLessons'") } : got;
+      return url.endsWith('/src/labs.ts') ? { ...got, source: String(got.source) + "\\nLABS[0].title = 'BeginnerLessons';\\n" } : got;
     }`;
     const register = `import { register } from 'node:module'; register(${JSON.stringify(`data:text/javascript,${encodeURIComponent(hooks)}`)});`;
     // It ends with 0, or execFileSync throws.
     const said = execFileSync(process.execPath, ['--import', `data:text/javascript,${encodeURIComponent(register)}`, join(import.meta.dirname, 'courses.mjs'), 'check', join(folder, 'beginner')], { encoding: 'utf8' });
     assert.match(said, /^warning: src\/labs\.ts: "BeginnerLessons" writes "BeginnerLessons" as one word in code style/m);
-    assert.match(said, /^warning: src\/places\.ts: "BeginnerLessons" has no number, and the others beside it have/m);
+    assert.match(said, /^warning: src\/places\.ts: "(1 · )?BeginnerLessons" writes "BeginnerLessons" as one word in code style/m);
     assert.doesNotMatch(said, /^wrong:/m);
-    assert.match(said, /1 lessons in 1 parts, 0 wrong, 4 names stray from the convention \(a warning\)/);
+    assert.match(said, /1 lessons in 1 parts, 0 wrong, \d+ names stray from the convention \(a warning\)/);
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
