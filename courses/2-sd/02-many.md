@@ -367,7 +367,7 @@ check('a share, of five servers', lambda: 0.2 <= largest('ABCDE', 100) < 1)
 check('many places even them out', lambda: largest('ABCDE', 100) < largest('ABCDE', 1))
 ```
 ```done
-With one place each, the busiest owns nearly two fifths; with a hundred, not far over a fifth. Those many places are called virtual nodes, and every such ring has them.
+With one place each, the busiest owns nearly two fifths; with a hundred, not far over a fifth. Those many places are called virtual nodes.
 ```
 ```python answer
 import hashlib
