@@ -58,6 +58,8 @@ export function resultProblems(result: unknown): string[] {
     if (!has(field)) all.push(`The result has no "${field}". It has ${fields.join(', ')}, all of them.`);
     else if (field === 'first') all.push(...firstProblems(result[field]));
     else if (!isCount(result[field])) all.push(`"${field}" is ${shown(result[field])}, and should be a whole number, 0 or more.`);
+    // The hall divides by it: what an order costs to read is the tokens for each.
+    else if (field === 'orders' && result[field] === 0) all.push('"orders" is 0, and should be 1 or more: with no order read there is nothing to measure.');
   }
 
   const count = (field: string): number | null => {

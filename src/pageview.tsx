@@ -278,7 +278,7 @@ export function Check({ app, bench, onward, file, onCheck, onRun }: { app: MoonG
       <div class="mf-answer" role="status" data-right={answer ? String(answer.right) : undefined}>
         {answer && (
           <>
-            {verdictOf(answer) && <strong>{verdictOf(answer)}</strong>} {answer.markdown ? <Prose source={answer.says} look="article" /> : answer.says}
+            {verdictOf(answer) && <strong>{verdictOf(answer)}</strong>} {answer.markdown ? <Prose source={answer.says} look="article" /> : answer.says}{answer.besides && <p class="mf-besides"> {answer.besides}</p>}
           </>
         )}
       </div>

@@ -5,6 +5,7 @@ import { languageNamed } from './program.ts';
 import type { Act } from './ask/helper.ts';
 import { beforeSaid } from './before.ts';
 import type { Bench } from './bench.ts';
+import { saidOf } from './bench.ts';
 import type { Param } from './engine/recipe.ts';
 import { artifactsOf, contentOf, csvOf, taken } from './artifacts.ts';
 import type { Piece, Ran } from './notebook.ts';
@@ -193,13 +194,13 @@ export function screenOf(bench: Bench, { open, chosen, where, projects = '', als
     // The lesson is told once, as its cells, with each run as it stands on the page.
     said.push(pageOf(bench, page));
     if (open.includes('Artifacts') && bench.artifact) said.push(artifactOf(bench));
-    if (bench.answer) said.push(`The last Check my answer: ${bench.answer.right ? 'right' : 'not yet'}. It said: ${bench.answer.says}`);
+    if (bench.answer) said.push(`The last Check my answer: ${bench.answer.right ? 'right' : 'not yet'}. It said: ${saidOf(bench.answer)}`);
     return said.join('\n\n');
   }
   if (lesson) said.push(`## The lesson beside it: ${bench.tree.titleOf(lesson)}\n\n${bench.codeOf(lesson.id)}`);
   if (open.includes('Notebook')) said.push(notebookOf(bench));
   if (open.includes('Artifacts') && bench.artifact) said.push(artifactOf(bench));
-  if (bench.answer) said.push(`The last Check my answer: ${bench.answer.right ? 'right' : 'not yet'}. It said: ${bench.answer.says}`);
+  if (bench.answer) said.push(`The last Check my answer: ${bench.answer.right ? 'right' : 'not yet'}. It said: ${saidOf(bench.answer)}`);
   if (!code) return said.join('\n\n');
   if (code.kind === 'shader') {
     said.push(`## Their shader (GLSL; a function \`colour\`, with \`time\` given, and anything else it draws with, such as a size, a line of its own; \`picture(p)\` is the colour at p of what the recipe beside it made, and \`pixel\` how far one of its pixels is from the next)\n\n\`\`\`glsl\n${numbered(bench.codeOf(code.id), new Map())}\n\`\`\`\n${wrong(bench.shaderProblems)}`);

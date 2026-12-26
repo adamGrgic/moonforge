@@ -41,6 +41,12 @@ test('every count is a whole number, and none is below 0', () => {
   }
 });
 
+test('a reader read one order or more, since the hall divides by them; of bad and good ones there may be none', () => {
+  assert.deepEqual(resultProblems({ ...READ, orders: 0, wrong: 0, unlisted: 0, tokens: 0 }), ['"orders" is 0, and should be 1 or more: with no order read there is nothing to measure.']);
+  assert.deepEqual(resultProblems({ ...READ, orders: 1, wrong: 1, unlisted: 0 }), []);
+  assert.deepEqual(resultProblems({ bad: 0, missed: 0, good: 0, stopped: 0 }), []);
+});
+
 test('no part is above its whole', () => {
   assert.deepEqual(resultProblems({ ...SORTED, missed: 101 }), ['"missed" is 101 and "bad" is 100: a part is never above its whole.']);
   assert.deepEqual(resultProblems({ ...SORTED, stopped: 301 }), ['"stopped" is 301 and "good" is 300: a part is never above its whole.']);

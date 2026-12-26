@@ -37,7 +37,10 @@
 //   ```hall                        for a lesson of the factory (docs/factory.md), in Python: the step it builds, and what it works on, by
 //   step: inspect.judge            count. Its programs are given that as `HALL`, and its tests the second set as `_UNSEEN`
 //   data: cars good 300 faulty 100 (src/hall/data.ts). The check runs the lesson once with each factory file in hall/, beside the courses/
-//   ```                            folder it is in, and holds the step to the roles.json there
+//   ```                            folder it is in, and holds the step to the roles.json there. Where that says the step `gives` a result,
+//                                  the tests of the last cell that is judged end with `_result(bad=100, missed=12, good=300, stopped=31)`,
+//                                  which hands it over (src/hall/measured.ts). That cell brings two right answers or more, each of which
+//                                  hands over one good result, and where the step sorts, two or more that must fail
 //
 //   More words, at most 150, and last "> **Then.**" or "> **Further.**" (or "> **Try it.**") with one more thing to do.
 //   ```python start more.py on     a further step: another program, with its own tests, expect, done and answer after it. `on` says
@@ -71,6 +74,7 @@ import { basename, join, resolve } from 'node:path';
 import { dirname } from 'node:path';
 import { dataLines, needIn } from '../src/hall/data.ts';
 import { hallProblems, rolesOf } from '../src/hall/file.ts';
+import { handedOver, roleStep } from '../src/hall/measured.ts';
 import { faultsOf, numberOf, seriesFaults } from '../src/names.ts';
 import { diagramProblem, FIGURE_MOST, FIGURE_TYPES, figuresIn, inkedSvg, simProblems, svgAddress, visualsIn, withoutVisuals } from '../src/visuals.ts';
 
@@ -534,6 +538,21 @@ function stepWrong({ step }, roles) {
   return Object.hasOwn(steps, name) ? null : `its hall fence names the step ${step}, and the role "${role}" has no such step: its steps are ${Object.keys(steps).join(', ')}`;
 }
 
+/** The cell a lesson hands its result over from: the last of its programs that is judged; undefined where none is. */
+const lastCell = (one) => [one, ...(one.steps ?? [])].findLast((each) => each.tests || each.expect);
+/** What is wrong with the answers of a lesson whose step acts, by the form of result it `gives`: with one right answer there is no trade-off
+ *  to see, and a check that sorts must turn away whoever holds everything, and whoever holds nothing. */
+function answersWrong(one, gives) {
+  const cell = lastCell(one);
+  if (!cell) return ['its step acts, and none of its programs has a check to hand a result over'];
+  const right = (cell.answer === undefined ? 0 : 1) + (cell.others?.length ?? 0);
+  const fails = cell.fails?.length ?? 0;
+  return [
+    ...(right < 2 ? [`its step acts, and ${cell.file} has ${right || 'no'} right answer${right === 1 ? '' : 's'}: it needs two or more, of different trade-offs. Write another as "python answer easy-going"`] : []),
+    ...(gives === 'sorting' && fails < 2 ? [`its step sorts good from bad, and ${cell.file} has ${fails || 'no'} answer${fails === 1 ? '' : 's'} that must fail: it needs two or more, such as "python fails hold-all" and "python fails hold-none"`] : []),
+  ];
+}
+
 async function check(parts, only) {
   const { answerOf, prepared, readOutput, ...more } = await import('../src/program.ts');
   const { GIVEN } = await import('../src/places.ts');
@@ -548,17 +567,21 @@ async function check(parts, only) {
   for (const one of lessons) for (const says of [...wordsWrong(one), ...visualsWrong(one)]) wrong.push(`${one.id}: ${says}`);
   // Every program of every lesson is run: its first, and each step after it, by itself.
   const programs = lessons.flatMap((one) => [
-    { ...one, says: one.id, of: one },
-    ...(one.steps ?? []).map((step, at) => ({ ...step, says: `${one.id}: step ${at + 2}`, of: one })),
+    { ...one, says: one.id, of: one, cell: one },
+    ...(one.steps ?? []).map((step, at) => ({ ...step, says: `${one.id}: step ${at + 2}`, of: one, cell: step })),
     ...(one.examples ?? []).map((example) => ({ ...example, example: true, says: `${one.id}: the example ${example.file}`, of: one })),
   ]);
   // A lesson of the factory is run once in each there is, with what it works on made from that one's file.
   const given = new Map();
+  /** The cells that hand a result over, each with the roles that say so. */
+  const handing = new Map();
   for (const { file, part } of parts) {
     for (const one of part.lessons.filter((each) => each.hall && lessons.includes(each))) {
       const { roles, factories, wrong: amiss } = factoriesOf(file);
       const step = roles && stepWrong(one.hall, roles);
-      for (const says of [...amiss, ...(step ? [step] : [])]) wrong.push(`${one.id}: ${says}`);
+      const gives = roleStep(roles, one.hall.step)?.gives;
+      if (gives) handing.set(lastCell(one), roles);
+      for (const says of [...amiss, ...(step ? [step] : []), ...(gives ? answersWrong(one, gives) : [])]) wrong.push(`${one.id}: ${says}`);
       given.set(one, factories.map(({ name, file: made }) => ({ name, lines: dataLines(made, one.hall) })));
     }
   }
@@ -600,13 +623,16 @@ async function check(parts, only) {
       }
       const [before, after] = await Promise.all([tried(one, one.start, true), tried(one, one.answer, true)]);
       if (answerOf(one, before).right) say('is right as it begins');
-      const said = answerOf(one, after);
-      if (!said.right) say(`its answer is not right: ${said.says}`);
+      /** Says what is wrong with a right answer, called `which`: that it is not right, or that it hands over no good result where it is to. */
+      const held = (which, came) => {
+        const said = answerOf(one, came);
+        if (!said.right) return say(`${which} is not right: ${said.says}`);
+        const over = handing.has(one.cell) && handedOver(readOutput(came.output).results, one.of.hall, handing.get(one.cell));
+        for (const says of (over && over.wrong) || []) say(`${which} is right, and hands over no good result: ${says}`);
+      };
+      held('its answer', after);
       if (after.ms > slowest[0]) slowest = [after.ms, one.says];
-      for (const { name, code } of one.others ?? []) {
-        const other = answerOf(one, await tried(one, code, true));
-        if (!other.right) say(`its answer "${name}" is not right: ${other.says}`);
-      }
+      for (const { name, code } of one.others ?? []) held(`its answer "${name}"`, await tried(one, code, true));
       for (const { name, code } of one.fails ?? []) {
         const came = await tried(one, code, true);
         if (answerOf(one, came).right) say(`"${name}" is right, and must fail`);

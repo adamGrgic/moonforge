@@ -12,6 +12,9 @@ export interface Answer {
   /** Said only where `says` is a lesson's own words, in Markdown. Any other is plain, and shown as it stands: it may hold a sum
    *  (2 * -3), a list ([1, 2]) or what a program printed, and none of that is Markdown. */
   markdown?: true;
+  /** Of a right answer: why what it measured is not kept for the hall. It is plain, whatever `says` is, for it may quote what a program
+   *  printed, and is shown after it. */
+  besides?: string;
 }
 
 /** A small picture read back from the GPU: how bright each dot is, 0 to 1, the top row first. */

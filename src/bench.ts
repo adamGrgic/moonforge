@@ -8,14 +8,16 @@ import { bothIn } from './revision.ts';
 import type { Shared } from './shared.ts';
 import { draftOf, draftsIn, swapped, withDraft } from './shared.ts';
 import type { TransportModel } from '../../moonglass/src/core/transport.ts';
-import type { Answer, AssemblyLab, Lab } from './labs.ts';
+import type { Answer, AssemblyLab, Lab, ProgramLab } from './labs.ts';
 import type { Machine, Program } from './riscv.ts';
 import { assemble, REGISTERS, runOf } from './riscv.ts';
 import type { Artifact } from './artifacts.ts';
 import { artifactsOf } from './artifacts.ts';
 import { Kitchen } from './engine/kitchen.ts';
 import { dataLines } from './hall/data.ts';
-import type { HallFile } from './hall/file.ts';
+import type { HallFile, Roles } from './hall/file.ts';
+import type { Bound, By, Measured } from './hall/measured.ts';
+import { boundTo, handedOver, measuredOf, standingOf } from './hall/measured.ts';
 import { Playhead, whichever } from './playhead.ts';
 import type { Folder } from './notebook.ts';
 import { piecesOf } from './notebook.ts';
@@ -23,8 +25,8 @@ import type { Judged } from './steps.ts';
 import { allRight, carried, judgedOf, ownStart, stepAfter, waitingOf } from './steps.ts';
 import { markRight, RIGHT, rightIn } from './progress.ts';
 import type { Run } from './runs.ts';
-import type { Came } from './program.ts';
-import { endingOf, prepared } from './program.ts';
+import type { Came, Given } from './program.ts';
+import { endingOf, prepared, readOutput } from './program.ts';
 import { Programs } from './programs.ts';
 import { Runs } from './runs.ts';
 import type { Begins, Code, Component } from './tree.ts';
@@ -38,9 +40,14 @@ const WHERE = 'moonforge.where';
 export const CHECK_CHANGED = 'The code was changed while it was checked. Check it again.';
 /** Said under a shader whose check ran while another cell was opened: the picture looked at may not be of its code, and is thrown away. */
 export const CHECK_LEFT = 'Another cell was opened while this was checked. Check it again.';
+/** Said under a cell where what its lesson works on, or what looks at its answer, became another while its check ran. */
+export const DATA_CHANGED = 'What this lesson works on was changed while it was checked. Check it again.';
+export const TESTS_CHANGED = 'What looks at the answer was changed while it was checked. Check it again.';
+const THROWN: readonly string[] = [CHECK_CHANGED, CHECK_LEFT, DATA_CHANGED, TESTS_CHANGED];
 /** What an answer is called before what it says. A verdict thrown away judged nothing: it reads as its sentence alone. */
-export const verdictOf = (answer: Answer): 'That is it.' | 'Not yet.' | null =>
-  answer.says === CHECK_CHANGED || answer.says === CHECK_LEFT ? null : answer.right ? 'That is it.' : 'Not yet.';
+export const verdictOf = (answer: Answer): 'That is it.' | 'Not yet.' | null => (THROWN.includes(answer.says) ? null : answer.right ? 'That is it.' : 'Not yet.');
+/** All that an answer says, in a line, for whoever is told it in words. */
+export const saidOf = ({ says, besides }: Answer): string => (besides ? `${says} ${besides}` : says);
 
 /** What came of a write, and the text that is there now: what was written, with what was written since in other places where there was
  *  some; or where it was refused, what was there. */
@@ -141,6 +148,7 @@ export class Bench {
     this.programs.enter(kept);
     this.compared = null;
     this.answers.clear();
+    this.checks.clear();
     this.refusal = this.refusalOf = this.looked = null;
     const all = [this.tree.listen(() => this.changed()), kept.listen?.((key, value) => this.came(key, value)), kept.refused?.((key) => this.wasRefused(key.slice('moonforge.code.'.length)))];
     this.unheard = () => all.forEach((one) => one?.());
@@ -556,6 +564,26 @@ export class Bench {
 
   /** The factory whose cars and orders a lesson works on, where one is here (docs/factory.md). */
   factory: HallFile | null = null;
+  /** The roles of that factory: which steps act, and so hand a result over. */
+  roles: Roles | null = null;
+  /** The checks that ended and are not said yet, by their file: what each was of as it began, who asked for it, and what it handed over. */
+  private readonly checks = new Map<string, { of: Bound; by: By; printed: string[] }>();
+  private by: By = 'person';
+  /** Does something as the agent: a check that begins in it, before it answers, is one the agent asked for. */
+  asAgent<T>(does: () => T): T {
+    const was = this.by;
+    this.by = 'agent';
+    try {
+      return does();
+    } finally {
+      this.by = was;
+    }
+  }
+  /** What a file's lesson works on. It is given as lines of Python: a file in another language, which somebody put beside the lesson's, is
+   *  run as it is. */
+  private givenTo(name: string, lab: ProgramLab): Given | null {
+    return this.factory && lab.hall && endingOf(name) === 'py' ? dataLines(this.factory, lab.hall) : null;
+  }
   /** Runs the program that is open, and answers what came of it; `checked` with what looks at its lesson's answer after it. */
   async runProgram(checked = false): Promise<Came | null> {
     const { source } = this;
@@ -571,10 +599,40 @@ export class Bench {
     const code = this.codeOf(id);
     const lab = this.tree.labOf(this.tree.get(id));
     if (lab?.kind !== 'program') return this.programs.run({ id, name }, code);
-    // It is given as a line of Python: a file in another language, which somebody put beside the lesson's, is run as it is.
-    const need = endingOf(name) === 'py' ? lab.hall : undefined;
-    if (need && !this.factory) return this.programs.refuse(id, 'This lesson works on what a factory makes, and there is no factory here yet.');
-    return this.programs.run({ id, name }, code, prepared(code, lab, checked, need && this.factory ? dataLines(this.factory, need) : null));
+    if (lab.hall && endingOf(name) === 'py' && !this.factory) return this.programs.refuse(id, 'This lesson works on what a factory makes, and there is no factory here yet.');
+    const given = this.givenTo(name, lab);
+    const began = checked ? { of: boundTo(code, lab, given), by: this.by } : null;
+    this.checks.delete(id);
+    const came = await this.programs.run({ id, name }, code, prepared(code, lab, checked, given));
+    if (came && began) this.checks.set(id, { ...began, printed: readOutput(came.output).results });
+    return came;
+  }
+  /** Why a check that began on this is of something else now; null where it is not. */
+  private changedSince(file: string, was: Bound): string | null {
+    const one = this.tree.get(file);
+    const lab = this.tree.labOf(one);
+    if (!one || lab?.kind !== 'program') return TESTS_CHANGED;
+    const now = boundTo(this.codeOf(file), lab, this.givenTo(one.name, lab));
+    return now.code !== was.code ? CHECK_CHANGED : now.data !== was.data ? DATA_CHANGED : now.check !== was.check ? TESTS_CHANGED : null;
+  }
+  /** Keeps what a right answer measured, where its file is the last cell of a lesson whose step acts. Where it handed over no good result it
+   *  is as right, and says why nothing is kept. */
+  private measured(answer: Answer, file: string, { of, by, printed }: { of: Bound; by: By; printed: string[] }): Answer {
+    const one = this.tree.get(file);
+    const lab = this.tree.labOf(one);
+    const lesson = this.tree.lastCellOf(one);
+    if (lesson === null || lab?.kind !== 'program' || !lab.hall) return answer;
+    const over = handedOver(printed, lab.hall, this.roles);
+    if (!over) return answer;
+    const key = measuredOf(lesson);
+    if ('wrong' in over) {
+      // What the very same code, data and check were measured at before no longer holds either: they are to be measured again.
+      if (standingOf(this.kept.read(key), of).is === 'good') this.kept.write(key, '');
+      return { ...answer, besides: `What it measured is not kept for the hall. ${over.wrong[0]}` };
+    }
+    const kept: Measured = { v: 1, step: lab.hall.step, by, at: new Date().toISOString().replace(/\.\d+Z$/, 'Z'), result: over.result, of };
+    this.kept.write(key, JSON.stringify(kept));
+    return answer;
   }
 
   /** The line of the program that was done last at the step that is looked at, where it was gone through step by step. */
@@ -592,14 +650,20 @@ export class Bench {
   }
 
   /** What a check found, of `of`, the file and the text it began on. It is that file's, whichever cell is open by then; where its text
-   *  is another, or `open` and another cell was opened, nothing of it is kept and that cell says why. What is said is answered, for the agent. */
+   *  is another, or what a program works on or is judged by, or `open` and another cell was opened, nothing of it is kept and that cell says
+   *  why. What is said is answered, for the agent. */
   said(answer: Answer, of?: { file: string; text: string; open?: boolean } | null): Answer {
-    const thrown = !of ? null : this.codeOf(of.file) !== of.text ? CHECK_CHANGED : of.open && this.code?.id !== of.file ? CHECK_LEFT : null;
+    const check = of ? this.checks.get(of.file) : undefined;
+    if (of) this.checks.delete(of.file);
+    const thrown = !of ? null : this.codeOf(of.file) !== of.text ? CHECK_CHANGED : of.open && this.code?.id !== of.file ? CHECK_LEFT : check ? this.changedSince(of.file, check.of) : null;
     if (of && thrown) {
       answer = { right: false, says: thrown };
       this.answers.set(of.file, answer);
       if (this.code?.id === of.file) this.shows(answer);
-    } else this.noted(answer, of ? this.tree.get(of.file) : this.code);
+    } else {
+      if (of && check && answer.right) answer = this.measured(answer, of.file, check);
+      this.noted(answer, of ? this.tree.get(of.file) : this.code);
+    }
     this.tell();
     return answer;
   }

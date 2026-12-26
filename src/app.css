@@ -506,6 +506,11 @@ html {
   color: var(--mg-go);
 }
 
+/* Why what a right answer measured is not kept, after what it says. */
+.mf-besides {
+  margin: 6px 0 0;
+}
+
 /* A closing sentence drawn from Markdown goes on in the line of the verdict, in its size and colour. */
 .mf-lesson .mf-answer > :not(strong),
 .mf-lesson .mf-answer > :not(strong) > p {
