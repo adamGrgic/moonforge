@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs';
 import type { ToolPack } from './toolpacks.ts';
 import { askedOf, offerOf, ToolPacks } from './toolpacks.ts';
 
-/** The CUDA pack as the server says it, from the file that ships. */
-const shipped = JSON.parse(readFileSync(new URL('../packs/cuda.json', import.meta.url), 'utf8')) as ToolPack & { files: { url: string; size: number }[] };
+/** The CUDA pack as the server says it, from the file that ships, which holds besides what the server alone reads. */
+const shipped = JSON.parse(readFileSync(new URL('../packs/cuda.json', import.meta.url), 'utf8')) as ToolPack & { files: { url: string; size: number }[]; needs: { missing: string } };
 const size = shipped.files.reduce((all, one) => all + one.size, 0);
 const cuda = (more: Partial<ToolPack>): ToolPack => ({ ...shipped, size, host: 'developer.download.nvidia.com', state: 'offered', ...more });
 

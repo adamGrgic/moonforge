@@ -908,6 +908,8 @@ const app: Template = {
     if (!kept.lasting) say('What you write here is gone when the page is closed.');
     /** The menus, in the bar beside the panels and under the gear on the page: each a submenu of it, with what the kit adds to them. */
     const gearOf = (menus: { name: string; items: string[] }[]) => {
+      /** A line of one of its submenus: a command, or the rule between two groups of them. */
+      type Line = { kind: 'separator' } | { id: string; command: string };
       const looks = ['look.appearance.dark', 'look.appearance.light', 'look.appearance.system'];
       const all = [
         ...menus.map((one) => (one.name === 'View' ? { ...one, items: [...one.items, '-', ...looks] } : one)),
@@ -921,7 +923,7 @@ const app: Template = {
           all.map(({ name, items }) => ({
             id: `gear-${name.toLowerCase()}`,
             label: name,
-            items: items.flatMap((id, at) => (id === '-' ? [{ kind: 'separator' as const }] : app.commands.get(id) ? [{ id: `gear-${at}-${id.replace(/\W/g, '-')}`, command: id }] : [])),
+            items: items.flatMap((id, at): Line[] => (id === '-' ? [{ kind: 'separator' }] : app.commands.get(id) ? [{ id: `gear-${at}-${id.replace(/\W/g, '-')}`, command: id }] : [])),
           })),
       });
       return withWidgets(menus, info.panels);
