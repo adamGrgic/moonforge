@@ -1,13 +1,13 @@
 # The factory: a workspace whose lessons build the AI that runs it
 
 **This is a design. None of it is built, and none of it ships yet.** The owner has not committed to it. It is proposed in
-[decision 0033](decisions/0033-the-factory-is-a-workspace-of-its-own-whose-lessons-build-its-ai.md), and is the design of card
-moonforge-67. What is said of today was read at commit `38838f2` of `prototype`.
+[decision 0033](decisions/0033-the-factory-is-a-workspace-of-its-own-whose-lessons-build-its-ai.md) (cards moonforge-67 and moonforge-128),
+and was revised on 2026-12-26 to what the council's five seats asked in two readings. What is said of today was read at `ca7141f`.
 
 The owner, 2026-12-23: not an open world, but something simpler and flat. You stand in a factory and build out what runs it. A car
-factory comes by default, and before the first lesson your agent may set up another from words you type. Later the same day the owner
-set the scope. The factory is **a workspace of its own**, beside AI Fundamentals, and is not shipped now. Its lessons are **literal, not a
-metaphor**. Each one builds a working piece of the AI that runs the factory, and each lesson passed puts that piece in the hall.
+factory comes by default, or your agent sets up another from words you type. The factory is **a workspace of its own**, beside
+AI Fundamentals, and is not shipped now. Its lessons are **literal, not a metaphor**: each builds a working piece of the AI that runs
+the factory, and what that piece was measured to do is what the hall then does.
 
 A few words, used the same way all through:
 
@@ -15,148 +15,188 @@ A few words, used the same way all through:
 | --- | --- |
 | **the factory** | the workspace, called Factory, and the package it comes in, `moonforge-factory` |
 | **the hall** | the flat view from above of that factory: the line, its stations and the areas beside it |
-| **the factory file** | one JSON file that says what this factory makes and what each thing in it is called and looks like |
+| **the factory file** | one JSON file that says what this factory makes, and what each thing in it is called and looks like |
 | **the roles** | the package's list of the AI pieces any factory has: what each does and the steps it is built in |
-| **an area** | the place in the hall of one project of the workspace, such as the Order office |
-| **a machine** | what one part of a project builds, standing in its area. In the first version each area has one |
-| **a step** | what one lesson puts in place: one fitting of a machine, lit once the lesson is passed |
-| **a station** | a stage of the line itself, such as the Stamping press. Stations are in the hall from the start |
+| **an area** | the place in the hall of one project of the workspace, such as the Order office. Its **machine** is what stands there |
+| **a step** | what one lesson puts in place: one fitting of a machine. It is **lit** once the lesson is done |
+| **a cell** | a piece of code on a lesson's page, with a Check my answer of its own. The app's code calls it a step; this page does not |
+| **a result** | a few whole numbers a right Check hands over, such as 12 of 100 faulty cars missed. It is the learner's |
+| **a shift** | one run of the hall: 480 minutes, from one seed. A **seed** is the number chance begins from: the same seed, the same shift |
 
 ## The shape, in short
 
 | Asked | Answer |
 | --- | --- |
 | Where it is | A package beside the app, `../moonforge-factory`, which is a workspace of its own as 0014 says. AI Fundamentals does not change |
-| What its lessons are | Five projects, one for each AI piece: reading the work orders, inspection, a robot arm that learns by trial, the compute room and a floor assistant |
-| How a lesson changes the hall | A lesson passed lights its step. A machine works from its first step and works fully at its last |
-| What a factory is made of | One factory file: the line's stations, its materials and products, the words it uses, and a name and look for every area and step |
-| Who writes the file | It comes as a car factory. On the first press the agent can write another from the learner's words, which Moonforge checks |
-| What the hall is | A flat 2D view from above in the app's dark look, drawn only when something changes, and played as a simulation on moonglass's contract |
-| What ships first | Nothing, for now. When it is built, the first version is two areas of four lessons each, and the three others drawn as outlines |
+| What its lessons are | Five projects, one for each AI piece: work orders, inspection, a robot arm, the compute room and a floor assistant |
+| How a lesson changes the hall | A lesson done lights its step. Its result, the learner's own numbers, sets what the step does in the next shift |
+| Whose the numbers are | The learner's, for every step they built: what their code made of a stand-in's mistakes. The others are the hall's own, and are listed as that |
+| What a factory is made of | One checked JSON file. It comes as a car factory, and the agent can write another from the learner's words |
+| What it needs | No agent, no account and no network. Its lessons run as the app's Python lessons do today, with Python 3 on this computer |
+| What comes first | Nothing, for now. When it is built: one lesson each of Work orders and Inspection, the whole way. Then the six others. They wait until the courses they lean on are in Python |
 
 ## What is there today
 
-- **Packages are workspaces.** A folder `../moonforge-…` beside the app with a `courses/` folder in it is a package. Each of its
-  courses is a workspace of its own, or the one its files name with `in:` ([0014](decisions/0014-it-comes-with-learning-and-packages-are-workspaces.md)).
-  The `moonforge` script finds them (`../moonforge-*/courses`). Road to NVIDIA and rocketfactory come this way.
-- **A lesson's Check writes nothing that lasts.** `bench.answer` holds the last answer in memory (`src/bench.ts`). No record says that a
-  lesson was ever right.
-- **Simulations on moonglass's contract** play in the agent's pages through moonglass's Simulation template
-  ([0027](decisions/0027-a-simulation-that-steps-is-written-to-moonglass-s-contract.md)). The model is `meta`, `init(params, seed)`,
-  `step(state)` and `measures(state)`, pure and seeded. A step back replays from the start (`seekRun` in moonglass's `core/simulation.ts`).
-  A stage is `{ kind: '2d', draw }` or `{ kind: 'mounted', mount }`, and draws only when the step, the size or the look changes
-  (moonglass 0124).
+- **Packages are workspaces.** A folder `../moonforge-…` with `courses/` in it is a package, which the `moonforge` script finds. Each of
+  its courses is a workspace, or in the one its files name with `in:` ([0014](decisions/0014-it-comes-with-learning-and-packages-are-workspaces.md)).
+- **Progress is kept, for every lesson** (`src/progress.ts`). `moonforge.done` holds the lessons done, for the whole app, and one done
+  stays done. `moonforge.right` holds, with each part, the files whose answers were right. A file is taken out of it where an update
+  changed its code. A lesson is done once each of its cells with a check is right.
+- **A verdict belongs to the code it checked** (`said` in `src/bench.ts`). Where the code, and only that, was changed meanwhile, it is thrown away.
+- **A check runs inside the learner's own program.** `joined` (`src/program.ts`) puts the lesson's tests after the code. They print `@ok`
+  and `@no`, which the app reads in what was printed.
+- **The runner is sent `{ code, language, allow }`** and no files (`src/programs.ts`). The app's server hands those on to its Mythwright.
+  Python and JavaScript both go this way: nothing in the page runs them yet.
+- **A lesson is one page.** Its title is at the top, then its cells. The column beside it follows the cell in focus, and shows what a
+  program printed. A cell runs when it is pressed ([0035](decisions/0035-a-cell-runs-when-it-is-run-and-goes-on-from-those-above.md)).
+  What a check says stands under its cell, with the way on: the next cell, or the next lesson. The page has no foot.
+- **Other panels open as tabs** among the page's own (`openOnPage` in `src/page.ts`), or in a window of their own.
+- **Simulations on moonglass's contract** play through its Simulation template
+  ([0027](decisions/0027-a-simulation-that-steps-is-written-to-moonglass-s-contract.md)). A model is `meta`, `init(params, seed)`,
+  `step(state)` and `measures(state)`, pure and seeded. A stage is drawn (`2d`) or mounted. A `2d` stage does not say what is under the pointer.
 - **The agent does what the person does**, by an act for each command, at once and with Undo
   ([0018](decisions/0018-the-agent-does-what-the-person-does.md), [0021](decisions/0021-an-agent-changes-the-workspace-at-once-from-the-page-or-the-command-line.md)).
-- **A lesson becomes a notebook.** That design (moonforge-64, written in moonforge-65) is before the council. A factory lesson opens as
-  its notebook, as every lesson will.
 
-### What the earlier car factory taught
-
-Motorworks (2026-12-11) was a car-factory simulator one agent built on moonglass, in 3D. It was read only, for this.
-
-| What happened there | What this design does about it |
-| --- | --- |
-| The deterministic core of plain data was the easiest quarter of the work | The model is plain data and pure functions, on moonglass's contract |
-| The 3D viewport took over a third of the effort. Its renderer's hidden frame loop asked for 60 frames a second while paused | A flat 2D canvas of Moonforge's own, with no 3D library, drawn only when asked |
-| A real company's names raised a question that blocked publishing | Every name is the factory file's own and plain. The agent is told to name no company and no product of one |
-| Its catalogue's figures had to be tuned before the line made enough cars | The file holds no figures. Rates and times are the model's, so a written file cannot starve the line |
-| The inspector kept values of its own, and went wrong when the model changed under it | The hall keeps no state of its own: it draws the run, and the run is the model's |
-| Going back a minute dropped every edit made after it | Nothing is edited while a run plays. A step back is the contract's exact replay |
+**What the earlier car factory taught.** Motorworks (2026-12-11) was a simulator one agent built on moonglass, in 3D. Its plain data was its easiest
+part, so the model here is plain data. Its 3D view asked for 60 frames a second while paused, so the hall is flat and its rule at rest is tested. A real
+company's names held up its publishing, and its figures had to be tuned, so the factory file holds plain names and no figures.
 
 ## 1. The workspace and its lessons
 
 The package `moonforge-factory` is a repository of its own, beside the app, written as if public. It holds:
 
 - `courses/`: the workspace's five projects, each a course whose files say `in: factory | Factory`.
-- `hall/roles.json`: the roles, what each AI piece does and the steps it is built in (part 3).
-- `hall/car.json`: the car factory, the one that comes by default (part 2).
+- `hall/roles.json`: the roles (part 3), and `hall/car.json`: the car factory (part 2).
 - `hall/pipe.json`: a pipe factory, kept only so that the tests read a second file. It is never offered.
-
-The app knows no role, no step and no car. It knows that a workspace may have a hall, and reads that workspace's roles and factory files.
-What a factory is, is all data of the package.
+- The app knows no car. It knows that a workspace may have a hall, and the few kinds of thing a step can do (part 3).
 
 ### The five projects
 
-Each project is an area of the hall, and each lesson a step of its machine. A lesson leans on what AI Fundamentals teaches, and links to the lesson
-there by its id. It never teaches that again: it uses it on this factory's own work.
+Each project is an area of the hall, and each lesson a step of its machine. A lesson leans on lessons of AI Fundamentals and links to them by id.
+It never teaches them again: it puts them to work together, on a decision with a cost.
 
-| Project | Area in the car factory | Its lessons (one part, four lessons) | Leans on, in AI Fundamentals |
-| --- | --- | --- | --- |
-| **Work orders** | Order office | 1 · Read one order: a model reads a work order into its fields. 2 · Hold it against the catalogue: a field that names no option is caught. 3 · When it is unsure, ask: an order it cannot read goes to a person. 4 · The build sheet: what it read becomes the sheet the line follows | `talk1-tokens`, `talk3-examples`, `inject1-known` |
-| **Inspection** | Quality gate | 1 · Cars whose answer is known: a set of good cars and faulty ones. 2 · A score for each car. 3 · A model as the inspector, checked against people. 4 · A gate that says no: a car that fails is held back | `evals1-known`, `evals1-credit`, `evals2-people`, `evals3-before` |
-| **A robot arm** | Windscreen robot | 1 · Try, and keep the best: where to place it. 2 · What counts as a good fit. 3 · Still try now and then. 4 · On the line: it places with what it learned | `rl1-machines`, `rl1-hope`, `rl1-wish`, `rl1-policy` |
-| **Compute** | Compute room | 1 · What one answer costs to work out. 2 · Many at once. 3 · Smaller numbers. 4 · One room for every model in the hall | `cheap2-work`, `serve1-batch`, `cheap1-round`, `serve1-percentile` |
-| **A floor assistant** | Floor assistant | 1 · Tools it may use: look up a build sheet, count the parts. 2 · Find it in the handbook. 3 · What it must never do. 4 · A person says yes before a line stops | `agents1-ask`, `ret3-prompt`, `inject2-tool`, `inject3-leave` |
+| Project | Its four lessons | Leans on, in AI Fundamentals |
+| --- | --- | --- |
+| **Work orders** | 1 · Read one order. 2 · Hold it against the catalogue: a field that names no option goes to a person. 3 · When it is unsure, ask: also an order that contradicts itself. 4 · The build sheet, held to the order: what the line follows, and how often it is wrong | `talk1-tokens`, `talk3-examples`, `inject1-known`, `evals1-known` |
+| **Inspection** | 1 · Cars whose answer is known. 2 · Two ways to be wrong: a fault that leaves, a good car held. 3 · A model as the inspector, checked against people. 4 · Hold it back, or let it go | `evals1-known`, `evals1-enough`, `evals1-credit`, `evals2-people`, `evals3-before`, `evals3-gate` |
+| **A robot arm** | 1 · What counts as a good fit. 2 · Try, and keep the best. 3 · Still try now and then, and what trying costs while the line runs. 4 · On the line, judged on places it never tried | `rl1-wish`, `rl1-machines`, `rl1-hope`, `rl1-policy` |
+| **Compute** | One queue of orders and cars, one budget of memory and time. 1 · What one answer costs. 2 · Many at once: a shorter queue, a longer wait for the first. 3 · Smaller numbers: more fits, and some answers go wrong. 4 · One room for every model, with a promise on the slowest | `cheap2-work`, `serve1-batch`, `cheap1-round`, `cheap1-lost`, `serve1-percentile` |
+| **A floor assistant** | 1 · Tools it may use: look up a build sheet, count the parts. They only read. 2 · Find it in the handbook. 3 · What it must never do: an order hidden in a handbook page is only words. 4 · A person says yes before a line stops | `agents1-ask`, `ret3-prompt`, `inject2-tool`, `inject3-leave` |
 
-Projects and lessons have names in the tree's convention ([0016](decisions/0016-names-follow-one-convention.md)). Their names are general,
-so that they stay right in any factory. The words of a lesson say the factory's own names (part 7).
+- **Compute** measures throughput, waiting, memory and answers right together. Smaller numbers save memory. Whether they save time is
+  measured in the lesson, and not taken as given.
+- **The floor assistant's one tool that acts** stops the line. The app holds it: it shows the person that one stop, and does it only at
+  their press. No sentence in a prompt can say yes for them.
+- The names are general, to be right in any factory, and follow the guide ([0037](decisions/0037-names-follow-a-guide-and-no-rule.md)).
+- **The ids are today's, and change.** Sixteen of these 22 lessons are in JavaScript. The plan of 0032 turns their courses into Python under new ids,
+  and this table is written again then. No factory lesson is written before the courses it leans on are turned (part 11).
 
-### A lesson's data is the factory's own
+### Four rules for whoever writes a lesson
 
-A lesson's program works on this factory's things: its orders, its products, its faults. The factory file says its products with their
-options, and the faults one can have (part 2). From those, Moonforge makes a lesson's data as it opens, seeded and the same each time:
-fifty work orders, or a hundred cars, some with a fault. The lesson says what it needs in a fence:
+1. **It begins from less code than the lesson it leans on.** `evals1-known` begins from 40 lines today, in JavaScript. It is counted again in Python.
+2. **Its Try it asks for one decision only a factory has, and both sides of the decision are numbers the learner sees**, in the check or in the
+   hall. For the first eight:
+
+| Lesson | The decision | Its two sides, as numbers |
+| --- | --- | --- |
+| Read one order | Which examples the reader is given with every order | Orders misread, and what an order costs to read |
+| Hold it against the catalogue | How near to an option a word must be to be taken for it | Wrong words let through, and good readings sent back |
+| When it is unsure, ask | How unsure is too unsure | Orders misread, and questions a person must answer |
+| The build sheet, held to the order | Which of two readers to keep: one misreads more colours, the other more bodies. The lesson gives both costs | Cars painted again, and cars scrapped |
+| Cars whose answer is known | How many faulty cars to set aside to judge an inspector by | Cars set aside, and how far its score swings |
+| Two ways to be wrong | Which of two inspectors costs less. The lesson gives both costs: a fault that leaves, and a good car held | What each inspector costs by its misses, and by the good cars it holds |
+| A model as the inspector | How sure the stand-in must be for a thing to be called a fault | Faulty cars missed, and good ones called |
+| Hold it back, or let it go | How sure the call must be for a car to be held | Faulty cars let go, and good ones held |
+
+3. **Its words say that Check judges on things the program has not seen.** So Run and Check may well give two different counts.
+4. **As it begins, the program prints the first three of what it works on**, each car with what was seen on it, and each order with its words.
+
+**"A model" in a lesson is a stand-in written in the lesson, and the lesson says so**, as those of AI Fundamentals do: a few lines that
+answer as a model would, with mistakes that come from a seed. The learner writes what stands round it: what it is given, what is checked,
+what is done with its answer. That is what the hall shows, and not how good a real model would be.
+
+### A lesson's data
+
+A lesson works on this factory's own things. Moonforge makes them from the factory file, seeded, and the same each time. A fence says
+which step the lesson builds and what it needs, by count:
 
 ````markdown
 ```hall
-step: inspect.known
-data: cars 100 faults 0.1
+step: inspect.judge
+data: cars good 300 faulty 100
 ```
 ````
 
-Its program reads `cars.json` beside it. Its tests are written over the data's fields, never its words, so the same check judges a car
-factory and a pipe factory. `node scripts/courses.mjs check` runs each such lesson against both files the package holds.
+- **Two sets are made**, each of that size, from two seeds. The learner tunes on the first. The check judges on the second.
+- **100 faulty cars**, because a share of 0.7 measured on 100 swings by about 0.09 either way, and on ten by 0.29. That is what
+  `evals1-enough` teaches. Orders are 300 plain and 100 hard: a word misspelt, a word that is no option, or two colours at once. The gate's
+  set is of called cars, 100 faulty and 300 good that a stand-in called: `data: calls good 300 faulty 100`.
+- **A car is what is on it**: none to three things, at most two faults and two things that are no fault (`ordinary` in the file).
+- **The stand-in is given a car and says, of each thing seen on it, what it takes it for and how sure it is, from 0 to 1.** It is wrong about
+  some, by a seed, and less often where it is sure. The learner's code is handed what the stand-in said, never what was there. The stand-in for
+  orders says each field it read, how sure it is, and how near the word is to an option. The check knows the answers, and counts by itself.
+- **Which car has what, which order is hard and how, and what the stand-in misreads, is drawn from the seed alone.** So are its two numbers. The file
+  gives only the names. So an answer that is right in one factory is right in every one.
+- **The sets hold more faulty cars than the line makes**, one in four against one in ten, so that a judge can be measured. A lesson that weighs
+  costs weighs them at the line's share, which it is given, and says why the set has more. It matters: where a fault that leaves costs as much as five
+  good cars held, the careful judge of part 5 is the cheaper on the set, and the easy-going one on the line.
+- **A right answer has room.** The check sets a most for each way to be wrong. A lesson that hands over a result brings two right answers of
+  different trade-offs, and one that sorts good from bad brings two that must fail: hold everything, and hold nothing.
+- **Its tests are written over the data's fields**, never its words. `courses.mjs check` runs each lesson, with all those answers, against both
+  of the package's files.
+
+### How the data reaches the program
+
+| | A. A file beside the program | B. In front of the program | C. Made by the program |
+| --- | --- | --- | --- |
+| What it is | `cars.json` is sent with the code, and the program opens it | A whole line of its own before the program, `import json; HALL = json.loads("…")` | A short maker in the lesson, given the factory's words and a seed |
+| The app's runner | A field more in the request, in the app's server and in Mythwright | As it is today: it is code | As it is today |
+| In the page, once Python runs there | The file is handed to that Python as well | The same line | The same |
+| `scripts/courses.mjs` | It writes the file as well | It puts the same line in front | The same |
+| What the learner reads | Code that opens a file, which is no part of the lesson | `HALL["cars"]`, explained once | 30 lines that make the cars, with the answers in sight |
+| Size | At most 512 KiB | At most 512 KiB | About 4 KiB |
+
+**B is recommended.** The data occupies one complete line before the program. That line is taken off again wherever a line of the learner's code is
+said, such as in an error. One function beside `joined` prepares the program for Run, for Check and for the check of the courses, so they
+cannot differ. Run is given the first set. Check has the second as well, as a line of its own with the tests, after the learner's code.
+
+**The size is tested, not taken as given.** The data lines, whole, after quoting and encoding in UTF-8, fit in 512 KiB together. Card 3 tries both sets, with
+the longest names allowed, through the real runner. As an estimate they come to 100 KB for the car factory, and to 440 KB for the largest file.
+The app's server takes a request of 4 MiB. What its Mythwright takes is not known here. The code that is kept is the learner's alone.
 
 ## 2. The factory file
 
 One JSON file, at most 32 KB. JSON, because the page reads it with nothing added, and an agent writes it reliably. It holds no number
-but its own version, no address and no code. Nothing in it is run: it is read as data and drawn.
-
-### What it holds
+but its own version, no address and no code. Nothing in it is run.
 
 | Field | What it is | Rules |
 | --- | --- | --- |
 | `hall` | The version of the form, `1` | Required |
-| `name` | What the hall is called: "A car factory" | Plain words, at most 40 letters |
-| `makes` | What it makes, in the plural: "cars" | At most 24 letters |
-| `says` | One sentence shown as the hall first opens | At most 160 letters |
-| `words` | The factory's own words for what the lessons speak of: `product`, `products`, `order`, `orders`, `fault`, `faults`, `worker`, `workers` | Every one, each at most 24 letters |
-| `materials` | What comes in at the entrance: `id`, `name`, `mark`, `tint` | One to six |
-| `line` | The stations of the line, in order: `id`, `name`, `does`, `shape`, `tint` | Two to eight |
-| `products` | What leaves at the dock: `id`, `name`, `mark`, `tint`, and `options`, each a name and its words | One to six; each option one to eight words |
-| `faults` | What can be wrong with a product, each a sentence | Two to twelve |
+| `name`, `makes`, `says` | What the hall is called, what it makes, in the plural, and one sentence shown as it first opens | Plain words, at most 40, 24 and 160 letters |
+| `words` | The factory's words for what the lessons speak of: `product`, `products`, `order`, `orders`, `fault`, `faults`, `worker`, `workers` | Every one, at most 24 letters each |
+| `materials` | What comes in: `id`, `name`, `mark`, `tint` | One to six |
+| `line` | The stations, in order: `id`, `name`, `does`, `shape`, `tint` | Two to eight |
+| `products` | What leaves: `id`, `name`, `mark`, `tint`, and `options`, each a name and its words | One to six products. One to six options each, of one to eight words, at least one of two or more. A name or word is at most 24 letters |
+| `faults` | What can be wrong with a product | Two to twelve, each at most 80 letters |
+| `ordinary` | What can be seen on a product and is no fault | Two to twelve, each at most 80 letters, and none of them a fault |
 | `areas` | One for each role: `name`, `does`, `shape`, `tint`, a name for each of its `steps`, and what its role asks besides | Every role, and every step of it |
 
-- **An id** is lower case letters, digits and `-`, at most 24, unique in its list.
-- **A name** is plain words in sentence case, at most 40 letters, with no markup.
-- **`does`** is what it does, in the present tense, as it finishes "The Stamping press …". At most 80 letters.
-- **A shape** is one of the hall's drawings: `press`, `cell`, `booth`, `belt`, `tank`, `drum`, `rack`, `desk`, `gate`, `bay`, `arm`,
-  `room`, `cabinet`, `screen`, `track`.
-- **A tint** is one of the look's eight: `red`, `orange`, `yellow`, `green`, `teal`, `blue`, `violet`, `grey`. A tint is never a colour
-  value, so the hall follows the look.
-- **A mark** is how a material or product is drawn on the line: `square`, `dot`, `ring`, `bar`, `diamond`.
+- **An id** is lower case letters, digits and `-`, at most 24, unique in its list. **A name** is plain words in sentence case, with no
+  markup and no braces. **`does`** finishes "The Stamping press …", in at most 80 letters.
+- **A step's name says what the step does, never a device.** A name such as "Camera judge" claims a camera the lesson does not have.
+- **A shape** is one of `press`, `cell`, `booth`, `belt`, `tank`, `drum`, `rack`, `desk`, `gate`, `bay`, `arm`, `room`, `cabinet`, `screen`, `track`.
+- **A tint** is one of the look's eight, `red`, `orange`, `yellow`, `green`, `teal`, `blue`, `violet`, `grey`, and never a colour value.
+- **A mark** is how a thing is drawn on the line: `square`, `dot`, `ring`, `bar`, `diamond`.
 
 ### The car factory, whole
 
-This is `hall/car.json` as it would ship in the package.
-
 ```json
 {
-  "hall": 1,
-  "name": "A car factory",
-  "makes": "cars",
+  "hall": 1, "name": "A car factory", "makes": "cars",
   "says": "Steel and parts come in at one end and cars leave at the other. What you build runs everything in between.",
-  "words": {
-    "product": "car", "products": "cars",
-    "order": "work order", "orders": "work orders",
-    "fault": "fault", "faults": "faults",
-    "worker": "line worker", "workers": "line workers"
-  },
-  "materials": [
-    { "id": "steel", "name": "Steel coil", "mark": "ring", "tint": "grey" },
-    { "id": "parts", "name": "Crate of parts", "mark": "square", "tint": "yellow" }
-  ],
+  "words": { "product": "car", "products": "cars", "order": "work order", "orders": "work orders",
+    "fault": "fault", "faults": "faults", "worker": "line worker", "workers": "line workers" },
+  "materials": [{ "id": "steel", "name": "Steel coil", "mark": "ring", "tint": "grey" }, { "id": "parts", "name": "Crate of parts", "mark": "square", "tint": "yellow" }],
   "line": [
     { "id": "press", "name": "Stamping press", "does": "presses steel into panels", "shape": "press", "tint": "orange" },
     { "id": "weld", "name": "Body welding", "does": "welds the panels into a body", "shape": "cell", "tint": "red" },
@@ -171,72 +211,64 @@ This is `hall/car.json` as it would ship in the package.
     { "id": "van", "name": "Van", "mark": "bar", "tint": "orange",
       "options": { "colour": ["White"], "roof": ["Low", "High"] } }
   ],
-  "faults": [
-    "A scratch in the paint",
-    "A door that does not close flush",
-    "A wheel nut left loose",
-    "A badge missing"
-  ],
+  "faults": ["A scratch in the paint", "A door that does not close flush", "A wheel nut left loose", "A badge missing"],
+  "ordinary": ["A drop of water on the bonnet", "Dust on the roof", "A paper tag on the mirror", "Film still on the seats"],
   "areas": {
-    "orders": {
-      "name": "Order office", "does": "reads each work order and writes the build sheet the line follows",
-      "shape": "desk", "tint": "blue",
-      "steps": { "read": "Order reader", "check": "Catalogue check", "unsure": "Query tray", "sheet": "Build sheet printer" }
-    },
-    "inspect": {
-      "name": "Quality gate", "does": "looks over every car before it leaves",
-      "shape": "gate", "tint": "yellow",
-      "steps": { "known": "Reference cars", "score": "Scoring desk", "judge": "Camera judge", "gate": "Release barrier" }
-    },
-    "arm": {
-      "name": "Windscreen robot", "does": "learns by trying where the windscreen sits",
-      "shape": "arm", "tint": "teal", "at": "fit", "places": "the windscreen",
-      "steps": { "try": "Trial frame", "reward": "Fit gauge", "explore": "Practice cycle", "learned": "Robot on the line" }
-    },
-    "compute": {
-      "name": "Compute room", "does": "runs every model in the hall",
-      "shape": "room", "tint": "violet",
-      "steps": { "count": "Work meter", "batch": "Batch queue", "small": "Compact models", "share": "Shared racks" }
-    },
-    "assistant": {
-      "name": "Floor assistant", "does": "answers the line workers' questions on the floor",
-      "shape": "screen", "tint": "green",
-      "steps": { "tools": "Tool belt", "handbook": "Handbook index", "guard": "Guard rail", "ask": "Supervisor's yes" }
-    }
+    "orders": { "name": "Order office", "does": "reads each work order and writes the build sheet the line follows", "shape": "desk", "tint": "blue",
+      "steps": { "read": "Order reading", "check": "Catalogue check", "unsure": "Questions to a person", "sheet": "Build sheet count" } },
+    "inspect": { "name": "Quality gate", "does": "looks over every car before it leaves", "shape": "gate", "tint": "yellow",
+      "steps": { "known": "Cars of known answer", "score": "Count of misses", "judge": "Fault finding", "gate": "Holding back" } },
+    "arm": { "name": "Windscreen robot", "does": "learns by trying where the windscreen sits", "shape": "arm", "tint": "teal", "at": "fit", "places": "the windscreen",
+      "steps": { "reward": "Fit scoring", "try": "Trying places", "explore": "Trying now and then", "learned": "Placing on the line" } },
+    "compute": { "name": "Compute room", "does": "runs every model in the hall", "shape": "room", "tint": "violet",
+      "steps": { "count": "Work count", "batch": "Many at once", "small": "Smaller numbers", "share": "Sharing the room" } },
+    "assistant": { "name": "Floor assistant", "does": "answers the line workers' questions on the floor", "shape": "screen", "tint": "green",
+      "steps": { "tools": "Looking things up", "handbook": "Finding the page", "guard": "Refusing hidden orders", "ask": "Asking before a stop" } }
   }
 }
 ```
 
-Every kind of thing in the hall is here, with its look and its role. The entrance takes the materials, and the four stations make the
-body and fit it. The five areas are the AI that runs them, and the dock sends out the three products.
-
 ### How it is checked
 
-`hallProblems(file, roles)`, in `src/hall/file.ts`, is pure, and is run in four places: by the page before a file is used, by the act
-that sets one, by `./moonforge do hall.check`, and by the package's own gate over the files it ships. It answers a list of sentences,
-empty where the file is right. Each sentence names the place in the file and says what would fit. Nothing is used until the list is
-empty, and the hall stays as it was.
+`hallProblems(text, roles)`, in `src/hall/file.ts`, is pure. It is run by the page before a file is used, by the act that sets one, by
+`./moonforge do hall.check`, and by the package's own gate. It answers sentences, none where the file is right. Each names the place in the
+file and says what would fit. Until there are none, the hall stays as it was.
 
 | What is wrong | What the refusal says |
 | --- | --- |
 | Not JSON | `The file is not JSON: at line 14, column 3, a comma is missing before "trim".` |
+| One key twice in one object | `products[0].options has "colour" twice, and only the last would be read. Give each option a name of its own.` |
 | A field it does not know | `The file has a field "sprites" that a factory file does not have. Leave it out.` |
 | A role with no area | `areas has no "compute": every factory has the five areas orders, inspect, arm, compute and assistant.` |
-| A step not named | `areas.inspect.steps has no "judge": the inspect area is built in four steps, known, score, judge and gate, and each needs a name.` |
-| A shape it cannot draw | `line[2].shape is "spraybooth": a shape is one of press, cell, booth, belt, tank, drum, rack, desk, gate, bay, arm, room, cabinet, screen or track.` |
+| A step not named | `areas.inspect.steps has no "judge": the area has four steps, known, score, judge and gate, and each needs a name.` |
+| A shape, tint or mark it cannot draw | `products[1].mark is "star": a mark is one of square, dot, ring, bar or diamond.` |
 | A station that is not there | `areas.arm.at is "glass", which is no station of the line: the stations are press, weld, paint and fit.` |
 | Two of one id | `line has two stations with the id "paint". An id is used once in its list.` |
+| Products a reader cannot tell apart: one name, or one within another | `products[2].name is "Estate long", which holds "Estate", another product. Give each a name that is not in another's.` |
+| No options, or an option with no words | `products[1].options.colour is empty: an option has one to eight words.` |
+| One word twice in a product | `products[0].options has "Grey" as a colour and as a trim. An order that says "Grey" could mean either: use a word once in a product.` |
+| Two options of a product the reader cannot tell apart | `products[0].options.colour has "Blue" and "Dark blue", and an order for the second names the first too. Use words that are not within one another.` |
+| Nothing to choose | `products[2] has one word for every option, so no order for it can be wrong. Give one option two words or more.` |
+| Nothing seen that is no fault | `ordinary is missing: name two to twelve things seen on a product that are no fault, such as "Dust on the roof".` |
+| A thing on both lists | `"Dust on the roof" is in faults and in ordinary. It is one or the other.` |
 | A name that is not plain words | `products[1].name is "ESTATE_V2": a name is plain words in sentence case, such as "Estate".` |
-| Too long, or too many | `line has 11 stations: a line has two to eight.` |
-| Too large | `The file is 80 KB: a factory file is at most 32 KB.` |
+| Too long, too many or too large | `faults[3] has 112 letters: a fault is at most 80.` |
 
-The checker cannot tell whether a name is a company's or one of its products. The agent is told never to use one (part 6), and the
-person sees every name before anything else happens.
+**Options are told apart by the rule the order reader itself uses**, one function for both: capitals are left out, and an option is named where all its
+words stand in the order. Within a product, two option values must remain distinguishable under it. The tests have two that differ only by
+capitals, and one within another. The check cannot tell a company's name, or a step named for a device. The agent is told of both (part 6), and
+the person sees every name.
 
-## 3. The roles
+**Every word in the file is data**, whoever wrote it. Factory words are encoded as data wherever they enter a program, a lesson, a refusal or a message
+to the agent. The page draws them as text, never as markup. For a model they stand in a marked block that nothing in it can end. That cannot promise that a
+model will not follow what it reads there. So no word from a factory file grants permission to act: the application checks that permission separately.
+The tests put quotation marks, apostrophes, backslashes, new lines and what reads as an instruction into the file's descriptions, and have a refusal that quotes
+such a value. They look at the page, the program as it is run, and `screen.md`. And an order and a handbook page say "stop the line", and it does not stop.
 
-`hall/roles.json` is the package's, and versioned with it. It holds each role's id, what it is, its steps in the order of the lessons,
-what it asks of a file besides its names, and what each step does to the run (part 5). An excerpt:
+## 3. The roles, and what a step does
+
+`hall/roles.json` is the package's, and versioned with it. It says each role's steps in the order of the lessons, what the role asks of a file, and
+**what each step does, by its id**. How many steps are lit is never asked. An excerpt:
 
 ```json
 {
@@ -244,278 +276,285 @@ what it asks of a file besides its names, and what each step does to the run (pa
   "inspect": {
     "is": "Looks over every product before it leaves, and holds back what fails.",
     "steps": {
-      "known": "A set of products whose answer is known.",
-      "score": "A score for each product.",
-      "judge": "A model that judges, checked against people.",
-      "gate": "What fails is held back."
-    },
-    "catches": [0, 0.4, 0.7, 0.9]
-  },
-  "arm": {
-    "is": "A robot at one station that learns by trial where to place something.",
-    "asks": { "at": "a station of the line", "places": "what it places, as a few words" },
-    "steps": { "try": "…", "reward": "…", "explore": "…", "learned": "…" },
-    "misses": [0.3, 0.2, 0.1, 0.03]
+      "known": { "is": "Products whose answer is known.", "does": "counts", "lights": ["with a fault"] },
+      "score": { "is": "Both ways to be wrong, counted.", "does": "counts", "needs": ["known"], "lights": ["faults that left", "good ones held back"] },
+      "judge": { "is": "What a stand-in reads, and your rule for calling a fault.", "does": "calls", "gives": "sorting",
+        "bad": "a faulty product", "good": "a good product",
+        "says": "On {products} it had not seen, it missed {missed} of {bad} faulty ones, and called {stopped} of {good} good ones." },
+      "gate": { "is": "What is called is held back.", "does": "holds", "needs": ["judge"], "gives": "sorting",
+        "bad": "a faulty product that was called", "good": "a good product that was called",
+        "says": "On called {products} it had not seen, it let {missed} of {bad} faulty ones go, and held {stopped} of {good} good ones." }
+    }
   }
 }
 ```
 
-A role added in a later version names the role it falls back to, so a file written before it still holds. A step added later is named
-by the role's own words until the file names it.
+**A step that counts** lights a measure, which reads "not known" until then. **A step that acts** changes the run, by its own result. Each
+does its part alone and in any order, and lights nothing for another:
 
-### The same roles in another factory
-
-The roles are the same in every factory. Only their names change. Here is the car factory beside the pipe factory the package keeps for its
-tests:
-
-| What | Car factory | Pipe factory |
+| Step | Alone | Beside what it needs |
 | --- | --- | --- |
-| It makes | cars | pipes |
-| Materials | Steel coil, Crate of parts | Plastic pellets, Colourant |
-| The line | Stamping press, Body welding, Paint shop, Final assembly | Extruder, Cooling bath, Cutter, Coupling station |
-| Products | Hatchback, Estate, Van | Water pipe, Gas pipe, Drain pipe |
-| Its words | work order, car, fault, line worker | order, length of pipe, flaw, operator |
-| `orders` | Order office: Order reader, Catalogue check, Query tray, Build sheet printer | Order desk: Order reader, Size check, Callback list, Run sheet |
-| `inspect` | Quality gate: Reference cars, Scoring desk, Camera judge, Release barrier | Pressure test bay: Sample offcuts, Test log, Leak judge, Hold rack |
-| `arm` | Windscreen robot at Final assembly, placing the windscreen | Coupling robot at Coupling station, placing the coupling |
-| `compute` | Compute room | Server cabinet |
-| `assistant` | Floor assistant | Shift helper |
+| Nothing built | A person reads the orders, one in four minutes, and misreads none. Every car leaves, with its faults. No count of faults is known | |
+| `read` | Orders are read as they come. As many are misread as your reader misread, and each costs what yours cost to read | It needs nothing |
+| `check` | Nothing: a person's reading has nothing to catch | With `read`: a reading that names no option goes to a person, as often as your check caught it. So do the good readings it stopped. A reading of another option than was ordered passes it |
+| `unsure` | Nothing: there is no reading to doubt | With `read`: a reading of another option goes to a person as often as yours asked. So do the right ones it asked about for nothing |
+| `sheet` | Counts "orders misread": none, while a person reads | With `read`: how many of the reader's were wrong |
+| `known` | Counts "cars with a fault" | It needs nothing |
+| `score` | "Not known: there is no car whose answer is known" | With `known`: counts "faults that left" and "good ones held back" |
+| `judge` | A car it calls gets a mark, and leaves all the same | It needs nothing |
+| `gate` | Holds nothing back: nothing was called | With `judge`: holds what was called, as your gate did |
 
-A lesson on inspection reads, in the first, "the Camera judge looks at each car", and in the second, "the Leak judge looks at each length of
-pipe". Its program and its check are the same.
+**The hall's own figures** stand together in it, as *The hall's own figures, not yours*: how often each lesson's stand-in misreads; one order in four is
+hard, as in the lessons' sets; a person takes four minutes for an order and ten for a question; a person misreads none; one person reads and answers;
+the minutes at each station; and what the learner sets by hand, the orders an hour and the share of cars with a fault. At 60 orders an hour that one
+person is full once one order in ten is asked about.
 
-## 4. A lesson passed, and the record of it
+A role or a step added later goes by the role's own words until the file names it. **In another factory only the names change.** In the pipe
+factory the Quality gate is a Pressure test bay, Fault finding is Leak finding, and the arm places a coupling at the Coupling station.
 
-**A lesson is passed** when its Check my answer says it is right, by the person's press or by the agent's `check` act, which is the same
-Check. A lesson with nothing to check has **Done** at its foot instead. Nothing else passes a lesson.
+## 4. Done, measured, and how a result reaches the hall
 
-**The record** is one kept value, `moonforge.passed`, written over the server's routes like everything else that is kept
-([0021](decisions/0021-an-agent-changes-the-workspace-at-once-from-the-page-or-the-command-line.md)). It has one line for each lesson
-passed:
+**Done** is what the app keeps already, in `moonforge.done`, and it lights the step. No second record of it is made. **Measured** is another
+thing: what the learner's code came to, and on what.
+
+### From Check to the hall
+
+1. **The tests count** on the second set, inside the run, and print one line more: `@result {"bad":100,"missed":12,"good":300,"stopped":31}`.
+2. **The app reads that line** where the answer is right. `readOutput` learns the mark, as it knows `@ok`. A lesson of several cells hands
+   over from its last.
+3. **`resultProblems` holds it to its form**: these fields and no others, whole numbers, the counts the data was made with, and no part above
+   its whole. A step that acts needs exactly one well-formed `@result`. Where it is missing, there twice or does not fit, the answer stays right,
+   the cell says why, and the step is left at "Measure again".
+4. **Before a verdict or a result is kept**, the code, data and check revisions captured when Check began are compared with all three now in use.
+   If any differs, both are thrown away. Today the app compares the code alone.
+5. **It is kept**, and the hall's model takes it in. The hall never runs the learner's code.
+
+There are two forms. `sorting`, above, is for `check`, `unsure`, `judge` and `gate`: how many bad ones got by, and how many good ones were
+stopped. `roles.json` says what is bad and good for each. For `check` a reading that names no option is bad, and for `unsure` one of another option
+than was ordered. For both a reading as ordered is good, misspelt or not.
+
+`readings` is for `read`: `{ "orders": 400, "wrong": 40, "unlisted": 36, "tokens": 38400, "first": { … } }`. `wrong` is another option than was
+ordered, and `unlisted` a word that is no option. Either is a wrong car. `tokens`, the pieces of text a model reads, is all the reader was given for
+these orders, its examples each time: here 96 an order. The check sets its most by the number of examples, so long names make no answer wrong. `first`
+is how it read order 1.
+So Work orders hands over how often the reader is wrong, what it costs and how often it asks, and Inspection the faults missed and the good ones held back.
+
+**It can be written by hand.** Today's check runs inside the learner's own program, so a line of theirs can print a `@result` too, and the app
+cannot tell. That is left as it is: the hall is the learner's own, and nothing is won by it. Ending it takes a check outside the program. **And it can be
+tuned.** A learner who changes their code until Check's counts look best has tuned on the second set. That is left as it is, and Inspection's first
+lesson says so.
+
+### What is kept
+
+One value for each lesson, `moonforge.measured.<lesson>`, beside the part's code:
 
 ```json
-{ "v": 1, "factory": { "inspect1-known": { "at": "2027-01-04T18:02:11Z", "by": "check" } } }
+{
+  "v": 1, "step": "inspect.judge", "by": "person", "at": "2027-01-04T18:02:11Z",
+  "result": { "bad": 100, "missed": 12, "good": 300, "stopped": 31 },
+  "of": { "code": "5f0c2a917be4d863", "data": "b81e90d2443fa07c", "check": "07d9c6e1f25a3b48" }
+}
 ```
 
-- **It is kept only for a workspace with a hall.** Learning's lessons are never recorded: nothing follows how far somebody is there.
-- **It only grows.** A lesson that is changed again, or reset to how it began, stays passed. Settings has *Forget the lessons passed in
-  this workspace*, for the person alone. It has no act, and `src/level.ts` says why.
-- **The hall reads it, and writes nothing.** Neither does a factory file, an update or any act but `check` and Done.
+- **It is bound** to the lesson, and by `revisionOf` (`src/revision.ts`) to the cell's code, its data and its check. Where any is another
+  now, or a step that acts has no result, the step stays lit and says "Measure again". Until then the run goes as if it were not built.
+- **A new factory** makes other data, so every result is to be measured again. *Measure again* in the hall runs each such lesson's Check in turn, as its
+  own button does, and one new shift begins after the last. The old file taken back makes the old results good again, where they were not measured over.
+- **`by`** is `person` or `agent`, whoever asked for the check. The hall says "checked by your agent" where it was.
+- **Two windows** that measure two lessons write two names, so neither loses the other's. Of one lesson the last right check stands.
+- **Both lists of `src/progress.ts` are written whole today**, so two windows can lose what the other finished, or bring back what it took out of
+  `moonforge.right`. Card 4 applies additions and removals atomically to the latest progress kept. It tests two lessons finished at once, and a removal
+  in one window beside a lesson finished in another. That mends every lesson's progress.
 
-**How it rides course updates** ([0015](decisions/0015-what-ships-and-what-a-person-changed-are-two-layers.md)). It is keyed by a
-lesson's id, which never changes.
-
-- A lesson that comes new in an update adds one unlit step. The machine goes on working as it did.
-- A lesson that ships no longer, and that the person kept, still counts. One that went because they never touched it takes its step with it.
-- A lesson moved to another part takes its pass with it.
-- A copy of a part has ids of its own, so it starts unlit: it is practice.
-- **A new factory file keeps every pass.** Steps are roles, not names, so the same progress shows in a pipe factory's names.
+**With updates** ([0015](decisions/0015-what-ships-and-what-a-person-changed-are-two-layers.md)): a new lesson adds one unlit step, and the
+machine goes on. A copy of a part starts unlit, as practice. A lesson moved to another part would be new there, so the package moves none.
 
 ## 5. The hall, and the simulation it plays
 
-### What it shows
-
-The hall is drawn from above, flat, on a grid of tiles. The entrance is on the left and the dock on the right. The line runs between them
-along the middle, its stations in order. The areas stand where their role says: the Order office by the entrance and the Quality gate
-before the dock. The arm stands at its station, the Compute room along the top wall, with a thin line to every model it runs, and the
-Floor assistant on the floor beside the line.
-
-**Where things go is Moonforge's**, as a pure function of the file and the workspace's tree: `layHall(file, roles, tree)` in
-`src/hall/lay.ts`. Nobody places a machine by hand, so no file can lay a hall badly. A project that is the person's own is an area
-of plain benches at the end of the hall, named after the project.
-
-**It begins quiet.** The stations are drawn in place and nothing moves. Every machine is an outline until its first step is lit. Nothing
-comes in at the entrance until something reads the orders.
+The hall is drawn from above, flat, on a grid of tiles: the entrance on the left, the dock on the right, the line between them. The Order
+office stands by the entrance, the Quality gate before the dock, the arm at its station, the Compute room along the top wall and the Floor
+assistant beside the line. `layHall(file, roles, tree)` in `src/hall/lay.ts`, a pure function, places them, so no file can lay a hall badly. A
+project of the person's own is an area of plain benches at the end. The look is the app's own, with no pictures, shadows or glow.
 
 | How a thing stands | How it is drawn |
 | --- | --- |
 | A machine with no step lit | A dashed hairline outline, its name in the faint ink |
-| A step lit | Its fitting drawn inside the machine in the area's tint, and a small square pip lit on the machine's edge |
-| A machine working | A solid outline in the area's tint, and its pips: four lit is whole |
+| A step lit and measured, or lit and only counting | Its fitting drawn in the area's tint, and a square pip lit on the machine's edge |
+| A step lit and to be measured again | Its fitting in outline, a hollow pip, and "Measure again" |
 | A material, piece or product on the line | Its mark, 6 pixels, on the line's hairline |
-| A product held back, or a fault that left | A short mark in the look's error ink at the gate or the dock, gone at the next step |
+| A car called, held back, or left with a fault | A short mark at the gate or the dock. The last only once `known` and `score` are lit |
 | An area not in this version | An outline, with "Comes in a later version" in the faint ink |
 
-### The look
+### The model
 
-The look is the app's own: the ground is `--mg-bg`, lines are `--mg-line-strong` hairlines, and fills are the look's tints at low
-strength. Corners are square, 2 pixels at most, and labels are in sentence case in the app's type. There are no textures, pictures,
-shadows or glow, and no view at an angle. A plan drawing with things moving on it is the idea, of Moonforge's own.
+`hallModel(file, roles, lit, results)` in `src/hall/model.ts` makes a model of moonglass's contract. The four are closed over, so it stays pure.
 
-### The model, on moonglass's contract
+- **A step of the model is one minute.** A shift is 480 of them, and stops by itself. Its parameters are `orders an hour` (10 to 120, 60 at
+  first), `fault rate` (0 to 0.2, 0.1 at first) and `product`.
+- **Measures**: made, orders waiting, orders asked about, tokens read, cars called, held back; and those a step lights: orders misread, cars with a fault,
+  faults that left, good ones held back. A measure of the contract is a number. One not known is left out of the model, and the hall says so.
+- **It knows five kinds of thing a step does**: `reads`, `asks`, `calls`, `holds` and `counts`. The later areas bring theirs.
+- **Each order and car is given one number from 0 to 1 for every step, lit or not, in a fixed order**, and a car one more for its fault. A step acts
+  on it where that number is below the share its result gives. So from one seed the same cars have the same faults, and a judge or a gate whose result
+  is no worse in either count never makes a worse shift.
+- **Steps are taken as independent**: what your gate did to a called car in its lesson, it does to one your judge called. That is a choice,
+  and the hall says it.
 
-`hallModel(file, roles, passed)` in `src/hall/model.ts` makes a model of the contract
-([0027](decisions/0027-a-simulation-that-steps-is-written-to-moonglass-s-contract.md)). The file and the record are closed over, so the
-model stays pure. A new pass makes a new model, which is sought to the step the run was at (`seekRun`), so the picture does not jump.
+**Two right answers, one seed.** Worked out by hand for 480 cars, one in ten with a fault:
 
-- **A step is one minute** of the factory. A run is one shift, 480 steps, and stops by itself at its end.
-- **Parameters**: `orders an hour` (number, 10 to 120), `fault rate` (number, 0 to 0.2), `product` (a choice of the file's products, or
-  "Mixed"). The seed is the template's.
-- **Measures**: `made`, `held back`, `faults that left`, `orders misread`, `minutes stopped`.
-- **What a step does to the run** is the role's, from `roles.json`: `catches` for inspection, `misreads` and `flows` for the orders,
-  `misses` for the arm, `answers` (the minutes a model takes, for all of them) for compute, and `stops` for the assistant. Each is a
-  list with one value for each number of steps lit. The model knows these five kinds of effect, and no role.
-- **The rates and times are the model's**, so no file can starve the line.
+| | Judge: missed, called | Gate: let go, held | Faults that left | Good ones held back |
+| --- | --- | --- | --- | --- |
+| Careful | 10 of 100, 60 of 300 | 5 of 100, 240 of 300 | about 7 | about 69 |
+| Easy-going | 30 of 100, 9 of 300 | 10 of 100, 150 of 300 | about 18 | about 6 |
 
-So what a learner sees is what they built. With only the Order reader, a few cars a shift come out and some are wrong. With the Quality gate
-whole, few faults leave.
+These are averages, for 480 cars that reach the gate. With no reader built, a person reads 120 orders in a shift. One shift shows about 7 faults leaving,
+give or take 5, and about 18, give or take 8. **The test of card 7 holds two things.** On every seed it plays, the careful answer lets no more faults leave and
+holds no fewer good ones. Over 200 seeds, the means are within 1 of 7, 18 and 6, and within 2 of 69.
 
-### Played, and what it costs
+### A new result begins a new shift
 
-The hall is a panel, `hall`, which mounts moonglass's Simulation template with this model and a stage of Moonforge's: the transport, the
-seed, the parameters and the measures are the template's. The stage is `{ kind: 'mounted' }` with a canvas of its own, since the hall needs
-a press on a machine, which a `2d` stage does not offer. A 2D stage that says what is under the pointer is asked of moonglass in general
-words. When it is there, the hall's stage becomes a `2d` one.
+A run is never changed under way. A new result, a step lit or a new factory begins **a new shift of the same seed**, at its first minute and
+paused. **Last shift** stands beside it with its measures, worked out to its end from its own seed, parameters and results. Those are kept as
+`moonforge.hall.last`. Finishing the last shift is one calculation that a change sets off, outside playback. It is counted apart. While the hall is
+hidden it is put off until the hall is seen.
 
-- **At rest it costs nothing.** It is drawn once when it opens, and again only when the step, the size, the look or the record changes.
-  It opens paused, and asks for no frame while paused, hidden or behind another tab. A run that plays stops at the end of its shift.
-- **Playing**, it draws once for each step the template plays, and no more. The target is a whole frame under 4 ms at 1920 by 1080, with
-  every machine and 500 marks on the line. That is a target for its card's browser check, not a measure.
-- **How big it gets.** A hall is at most 64 by 36 tiles: eight stations, eight areas of up to six machines, and an area for each of the
-  person's own projects up to eight. In the first version the whole hall fits the pane, with no panning and no zoom. A tile is at
-  least 12 pixels, and a pane too small for that says so and offers a window of its own
-  ([0007](decisions/0007-any-panel-has-a-window-of-its-own.md)).
-- **With reduced motion**, marks jump from station to station and do not glide, and Continue does not ease.
+### Played, and at rest
 
-### Continue
+The hall is a panel, `hall`, which mounts moonglass's Simulation template with this model: the transport, the seed, the parameters and the
+chart are the template's. The stage is `mounted`, since a press on a machine has to be heard. A 2D stage that says what is under the pointer
+is asked of moonglass in general words.
 
-**Continue** stands in the hall's head. It goes to the next lesson not yet passed, in the order of the tree. The view marks that lesson's
-machine and its unlit step, and the lesson's notebook opens. A press on any machine shows its steps, each with its lesson. A press on a
-step opens that lesson, passed or not.
+**At rest is a rule, and a test holds it.** While the hall is paused, hidden or behind another tab, and once the last shift is worked out, ten seconds
+pass with **no step of the model, no animation frame asked for, and no request made**, each counted apart. It is drawn again only when the step, the
+size, the look, the file or a result changes.
+
+**Playing**, it draws once for each step. The target is under 4 ms for a whole frame at 1920 by 1080, chart and all, with 500 marks. That is a
+target, and not measured. It fits its pane, at most 64 by 36 tiles of 12 pixels or more. A pane too small says so, and offers a window
+([0007](decisions/0007-any-panel-has-a-window-of-its-own.md)). With reduced motion, marks jump and do not glide.
+
+**Continue** stands in the hall's head. It goes to the next lesson not done, in the order of the tree, and marks its step. A press on a
+machine shows its steps, each with its lesson, its result and what it does. A press on a step opens its lesson, done or not.
 
 ## 6. The first minutes
 
-The first time the Factory workspace is opened, the hall opens with the empty factory drawn as an outline. Over it is one sentence, "What
-should this factory make?", and two buttons:
+The first time the workspace is opened, the hall opens empty, with one question, "What should this factory make?", and:
 
-- **Build a car factory.** The car file is taken as the package ships it, the hall fills with its line, and the first lesson's notebook
-  opens beside the hall. That is one press.
-- **Tell your agent what you'd like to make.** This is shown only where an agent is connected: a runner that starts signed in
-  ([0028](decisions/0028-agents-programs-are-found-each-start-and-offered-once-signed-in.md)), or an app over MCP
-  ([0025](decisions/0025-an-app-connects-over-mcp-by-an-address.md)). The Ask panel opens with "Set up a factory that makes " written
-  in its box, and the cursor at its end. The person types "plastic pipes" and sends.
+- **Build a car factory.** One press. The hall fills with its line.
+- **Tell your agent what you'd like to make**, only where an agent is connected. Ask opens with "Set up a factory that makes " written in
+  its box. With none connected, a line says that one could, with Connect beside it.
 
-**Where no agent is connected** there is one button. Under it is a line: "With an agent connected, it can set up a factory of whatever
-you'd like to make." Connect stands beside the line. Anybody can also open the factory file and write it by hand: *Open as a file*
-opens it as an editor tab, and it is checked each time it is written.
+**One unread order is there at once**, made from the factory file. Order 1 lies open on the Order office's desk: "One Estate, please: Green, with
+the Tow bar." Under it: "Nobody has read it yet. A person takes four minutes. Your first lesson reads it", and Continue.
 
-Nothing waits on the choice. A lesson opened from Projects before it is made takes the car factory as it ships. *Make another factory* stays
-in the hall's menu, and every pass is kept across the change.
+**After the first lesson the same order says what became of it**: how the learner's reader read each field, what the line was sent, and where a
+mistake went: "Read as White, and ordered Green. The paint shop paints it white, and nobody knows until the sheet is held to the order."
 
-### What the agent is told
+Nothing waits on the choice: a lesson opened before it takes the car factory. *Make another factory* stays in the hall's menu, and every lesson
+done stays done. *Open as a file* opens the factory file, which is checked each time it is written.
 
-The agent's instructions in this workspace (`HOW`, `src/ask/helper.ts`) gain this, with the roles' lines and the car file put in from the
-package:
+### What the agent is told, and given
 
 > This workspace is a factory the learner builds AI for. Its hall is drawn from one factory file, JSON, whose form is below with a whole
-> example, the car factory. When the learner asks for a factory, write one from their words:
-> - what it makes, and its materials and products, with each product's options;
-> - its line, two to eight stations in the order things are made;
-> - two to twelve faults a product can have;
-> - and, for each of the five areas below, a name, what it does and a name for each step, in this factory's own words.
->
-> Use plain words in sentence case. Name no real company, brand or product of one, and no game. Pick shapes, tints and marks only from
-> the lists. Write no figures: the hall has its own. Run `hall.check` with your file and mend what it says until it says nothing. Then run
-> `hall.set`, and tell the learner in two lines what you made and that the first lesson is open. If what they asked for cannot be a
-> factory, say so and offer the nearest one that can.
+> example. When the learner asks for a factory, write one from their words: what it makes, its materials, products and options, its line, its
+> faults, things seen that are no fault, and for each of the five areas a name, what it does and a name for each step. Use plain words in
+> sentence case. Name a step for what its lesson does, not for a device. Name no real company, brand or product of one, and no game. Pick
+> shapes, tints and marks only from the lists. Write no figures. Run `hall.check`, mend what it says, then run `hall.set`, and say in two lines
+> what you made. If what they asked for cannot be a factory, say so and offer the nearest one that can.
 
-### The primitives the agent writes with
+**It gets five tries**, counted by the app and not by the prompt. All attempts by the agent to change the factory go through the same check and share one
+allowance, whether by `hall.check`, by `hall.set` or by writing the file as it writes any other. Only a new request from the person starts another five.
+A successful check followed by setting the same file costs no further try. After five refusals the existing factory stays in place, and the hall offers *Build a
+car factory* and says what was wrong last. The test goes from one way of writing to another. Five is a choice.
 
-| Act | What it does |
-| --- | --- |
-| `hall.check file=…` | Checks a file and answers its refusals, or that it fits. It changes nothing |
-| `hall.set file=…` | Checks the file and sets it as this workspace's factory, with Undo. The hall redraws at once |
-| `hall.car` | Takes the car factory as it ships, which is what the first button does |
-| `hall.go` | Continue: goes to the next lesson's machine and opens its notebook |
-| `hall.show machine=…` | Marks a machine and shows its steps, as a press on it does |
-| `sim …` | Play, step, step back, seed and parameters, as for any simulation of the contract (0027) |
+**Before the first factory request is sent, the learner is shown what the connected agent receives**, and that whoever runs its model receives it too. That
+is the words typed to it, the form, the car file, the roles, the refusals, and what the app shows any agent in `screen.md`: the tree, the lesson open,
+your code and what came of it, and here the hall's measures and results as well. With no agent connected, nothing is sent.
 
-Each is said the same from the page and from `./moonforge do`, and `src/level.ts` holds them level with the commands. The file is the
-person's own once it is set, kept as `moonforge.hall.factory` with the one before it for Undo. The car file taken as it ships is kept as
-`{ "ships": "car" }`, so a newer package's car file reaches it. A car file the person changed is their own, and no update changes it.
+**Its acts**, each with a line in `src/level.ts` and said the same by `./moonforge do`: `hall.check file=…` answers a file's refusals and changes
+nothing; `hall.set file=…` checks a file and sets it, with Undo; `hall.car` takes the car factory; `hall.go` is Continue; `hall.measure` is
+Measure again; `hall.show machine=…` shows a machine's steps; and `sim …` plays, as for any simulation of the contract. The file is kept as
+`moonforge.hall.factory`, with the one before it. The car file as it ships is kept as `{ "ships": "car" }`, so a newer one reaches it.
 
-## 7. The factory in a lesson's notebook
+## 7. The factory on a lesson's page
 
-A lesson of the factory opens as its notebook (moonforge-64). This design adds two lines to it, and nothing else. It needs two places in the
-notebook, which that design is asked to keep: one in its head, and one in its foot.
-
-- **In the head, under the lesson's name:** "In the hall: the Camera judge of the Quality gate", with *Show in the hall*. It is one line.
-- **In the foot, once the lesson is passed:** "The Camera judge is in place. The Quality gate now holds back 7 cars in 10 with a fault."
-  Continue stands beside it.
-- **The lesson's words take the factory's names.** In a factory lesson, `{product}`, `{orders}`, `{fault}` and the rest of the words are
-  put in, and so are `{inspect}` (the area's name), `{inspect.judge}` (a step's name) and `{line.fit}` (a station's name). The notebook does
-  this as it draws the words. The lesson's file keeps its braces, so an edit or an update is merged as before. `courses.mjs check` refuses
-  a brace that names nothing the roles define.
-- **What Learning taught is linked.** A fence `learn` lists lesson ids of Learning. The notebook shows them as "Learned in Building with
-  AI: Questions with known answers", which opens that lesson in Learning. The check refuses an id Learning does not have.
-
-Lessons of Learning get neither line, and their words are not touched.
+- **The hall opens as a tab** among the page's tabs, and can be put beside the lesson or in a window of its own. The column beside the lesson
+  goes on showing what the cell in focus printed.
+- **Under the lesson's title**, one line: "In the hall: Fault finding, of the Quality gate", with *Show in the hall*.
+- **Under the last cell's right answer**, before the way on, one line: "Fault finding is in place. On cars it had not seen, it missed 12
+  of 100 faulty ones, and called 31 of 300 good ones." The counts are of the check just made. *See the new shift* stands beside it. A step that
+  counts names its measure.
+- **The lesson's words take the factory's names**, by braces: `{product}` and the other words, `{inspect}`, `{inspect.judge}`, and `{arm.at}`
+  for the arm's station. Every file has those, and has no other station for certain. `courses.mjs check` refuses the rest.
+- **The words are counted with the names put in**: at most 150 a text cell, against both files.
+- **A fence `learn`** lists the lessons leaned on, by id, and the page links them. An id that is not there is refused.
 
 ## 8. What it does not do
 
-- **It changes nothing in Learning.** It adds no line to Learning's lessons, records none of Learning's progress, and puts no factory
-  around them.
-- **It is not shipped now.** It is a package beside the app, as the owner set it. Part 10 says what shipping it later would take.
-- **It is no gate.** Every lesson opens from Projects whether its step is lit or not. No lesson waits on a machine, a score or another lesson.
-- **It is not an open world.** There is no figure walking, no camera to fly and no ground beyond the hall.
-- **It is modelled on no game.** It does not collect, craft, unlock, research or level up. It has no points, streaks, timers, sound, sprites or
-  view at an angle. Its words are a factory's plain words.
-- **A factory file runs nothing.** It is data, checked and drawn. Nothing in it is fetched, and nothing of it leaves the machine.
-- **No figures are written by the agent**, so a factory cannot be made that does not work.
+- **It changes nothing in AI Fundamentals, and is no gate.** Every lesson opens from Projects, whatever is lit.
+- **It is no open world, and is modelled on no game.** It has no points, streaks, timers or sound, and nothing to collect or unlock.
+- **The lessons and the hall call no outside model.** Asking a connected agent to make a factory uses that agent's model.
+- **It says nothing of a real factory.** Its shifts come from a stand-in's mistakes, the learner's code and the hall's figures.
 
 ## 9. Build order and size
 
-Each card leaves the app whole. Sizes are rough line counts of code and tests, as a guide to splitting, and no promise.
+Two lessons go the whole way first: check, result, hall. The other six follow once those were tried. Sizes are rough lines of code and tests.
 
 | Card | What | Waits on | Size |
 | --- | --- | --- | --- |
-| 1 | **The package.** `moonforge-factory` with `hall/roles.json`, `hall/car.json`, `hall/pipe.json`, a README and its own gate | nothing | 300 |
-| 2 | **The file's check.** `src/hall/file.ts`, `hallProblems`, every refusal of part 2 as a test | 1's files, or fixtures | 450 |
-| 3 | **The record.** `src/passed.ts`: written by a right Check and by Done, in a workspace with a hall alone; Forget in Settings | nothing | 250 |
-| 4 | **The layout.** `layHall`, pure, with tests at the largest hall and for a person's own projects | 2's types | 350 |
-| 5 | **The model.** `hallModel` on the contract, its five kinds of effect, held by `modelProblems` and `replays` | 2's types | 400 |
-| 6 | **The hall.** The panel, the stage drawn only on a change, a press on a machine, Continue, and a browser check of frames at rest | 4, 5 | 600 |
-| 7 | **The first minutes and the agent.** The two buttons, the agent's words, the `hall.*` acts, `level.ts`, `./moonforge do`, the build carrying a package's `hall/` | 2, 6 | 450 |
-| 8 | **The data of a lesson.** The `hall` fence, data made from the file and seeded, and `courses.mjs check` against both files | 1, 2 | 350 |
-| 9 | **The notebook's two lines.** The head and the foot, the braces, the `learn` links | moonforge-64's notebook, 8 | 300 |
-| 10 | **The first lessons.** Work orders and Inspection, four lessons each, written and read by the council | 1, 8 | 8 lessons |
-| 11 | **Read by somebody learning**, pictures, the package's README | all | |
+| 1 | **The package.** `roles.json`, `car.json`, `pipe.json`, a README and its own gate | nothing | 300 |
+| 2 | **The file's check.** `hallProblems`, every refusal of part 2 as a test, the reader's rule, words as data | 1 | 600 |
+| 3 | **The data.** Two sets by count, the line of its own, its size through the real runner, the `hall` fence, `courses.mjs` against both files | 1, 2 | 500 |
+| 4 | **The result.** `@result`, its two forms, `moonforge.measured`, the three revisions; and progress with its removals between windows | 3 | 500 |
+| 5 | **Two lessons**, `read` and `judge`, held to the four rules, each with two right answers of different trade-offs | 3, 4, and Talking to a model and Evaluating in Python | 2 lessons |
+| 6 | **The layout.** `layHall`, at the largest hall and with a person's own projects | 1 | 350 |
+| 7 | **The model.** Its five kinds, each step alone and in any order, and the test of part 5 | 1, 4 | 500 |
+| 8 | **The hall, for those two lessons.** The panel, the shift beside the last, Continue, Measure again, the rule at rest, the lines on a lesson's page | 5, 6, 7 | 800 |
+| 9 | **Loading the package, and the first minutes** with the car factory: `hall/` in the build, order 1 | 8 | 300 |
+| | **Here the two lessons are tried, and the owner says whether it goes on** | | |
+| 10 | **The other six lessons**, held to the four rules, the gate's on called cars, `check` and `unsure` on the bad and good of `roles.json`; read by the council | 9, and Prompt injection and failure modes in Python | 6 lessons |
+| 11 | **The agent's part.** Its words, the `hall.*` acts, one allowance of five tries, what it is given shown first | 9 | 450 |
+| 12 | **Read by two people learning**, one of whom did only the lessons these link to | 10 | |
 
-Cards 1, 2, 3 and 10's writing can go to four workers at once. Cards 4 and 5 can go to two more as soon as 2's types are set. Cards 7, 8 and
-9 can go in parallel after 6.
+**Cards 1 to 4, 6 and 7 need not wait for the courses in Python.** Their tests bring a small lesson of their own. The others do wait. With the two
+lessons the hall shows orders read and misread, and cars called. It holds none back yet: that is the gate's lesson. Each card names its tests. No
+outside package is added, and what is written here is about this workspace, which nothing beneath the app knows.
 
-**Cut from the first version**, each a card for later:
-
-- The areas of the robot arm, compute and the floor assistant: drawn as outlines saying they come later.
-- What a learner's own answer computes flowing into the run, such as the threshold they chose setting what the gate catches.
-- Panning and zooming the hall, and a hall larger than one pane.
-- More than one machine in an area: a second part of a project.
-- Factory files from other packages, and offering more than the car factory.
-- A car file the person changed taking the package's later changes by a merge.
+**Left for later**, each a card: the arm, Compute and the floor assistant, drawn as outlines till then; panning; a second machine in an area;
+factory files from other packages; and merging a newer car file into one the person changed.
 
 ## 10. Shipping it later, as a default workspace
 
-The owner said it may come with the app one day. That would take:
+It would take: every project's lessons read by somebody learning; its courses moved into the app's `courses/`, by the ids they have, as the
+history of mathematics came ([0022](decisions/0022-the-history-of-mathematics-is-a-workspace-of-its-own.md)); `hall/` carried by the app's build;
+and a decision that supersedes 0033's "not shipped" and says which workspace a fresh install opens on.
 
-1. **Every project's lessons written, and read by somebody learning**, as any lesson is before it counts as done.
-2. **Its courses moved into the app's `courses/`**, each file saying `in: factory | Factory`, as the history of mathematics came
-   ([0022](decisions/0022-the-history-of-mathematics-is-a-workspace-of-its-own.md)). Whoever had the package keeps all they made, by the
-   ids it had.
-3. **`hall/` carried by the app's build**, as the package's was.
-4. **A decision that supersedes 0033's "not shipped"**, saying whether a fresh install still opens on Learning, as this design assumes,
-   or on the factory.
-5. **The size it adds held to Moonforge's budgets**, and the hall's frames at rest held by the browser check.
+## 11. What the owner decides
 
-## 11. The rules it meets
+**1. Whether it is built, and when**
 
-| Rule in `AGENTS.md` | How |
-| --- | --- |
-| Lean on the three it stands on | moonglass's Simulation template, contract, transport, plot and dock are used whole. A 2D stage that says what is under the pointer is asked of moonglass. Mythwright runs what a lesson's program needs, as today |
-| What is written here, and why | The layout, the model's effects and the file's check are about this workspace, which nothing beneath knows |
-| As few outside packages as possible | None is added. JSON was chosen over TOML because TOML would need a parser |
-| Written as if public; names no company and no tool | The package and its files name none, and the agent is told to name none |
-| The repository comes with Learning alone | The factory is a package beside it |
-| What it stands on does not know it | What is asked of moonglass is asked in general words |
-| What a person can do, the agent can do | Every command of the hall has an act in part 6. Forget the lessons passed is the person's alone, with its reason in `level.ts` |
-| Names in the tree | The workspace's projects, parts and lessons follow 0016. The factory's names are no tree names |
-| Tests are the specification; errors say what to do next | Each card names its tests, and every refusal is a sentence that says what fits |
+| Choice | What you get | What it asks |
+| --- | --- | --- |
+| Not now | This page is kept, and nothing is made | Nothing. It is read against the app again before it is taken up |
+| **Two lessons first (recommended)** | One lesson on orders and one on inspection, in a hall that shows what your own code did. You try it, then say whether it goes on | Nine pieces of work, after what is on the board now. **The two lessons wait until the courses they lean on, Talking to a model and Evaluating, are in Python** (choice 3). Six pieces need not wait: cards 1 to 4, 6 and 7. Stopping there loses little: the package can be left out |
+| All eight lessons at once | Both areas whole, and factories made by the agent | Twelve pieces of work, and the same wait, for one course more. There is no stop to look before all the lessons are written |
+| Set aside | The idea is closed | Decision 0033 is marked as not taken |
+
+**2. What it is called.** The name can change later. The package's own name, `moonforge-factory`, should not.
+
+| Choice | For | Against |
+| --- | --- | --- |
+| **Factory (recommended)** | Short, and true of whatever is made in it | It does not say that AI is what is learnt |
+| AI factory | It says both | It can be heard as a factory that makes AI |
+| Run a factory with AI | It says what one does there | Long, beside AI Fundamentals |
+
+**3. Which language its lessons are written in.** One for the whole workspace, so that nobody changes language half way.
+
+| Choice | For | Against |
+| --- | --- | --- |
+| **Python, once the courses these lessons lean on are in Python (recommended)** | It is then the language of every lesson leaned on, the arm's and Compute's too. It is the app's larger one: 308 lessons, and 125 in JavaScript | Its lessons are written after that, not before. Today all nine lessons that Work orders and Inspection lean on are in JavaScript |
+| JavaScript | The two lessons need not wait | The courses they lean on are to leave it, and the workspace would change language at its third project |
+| Both, chosen by the learner | Nobody has to read a language they do not know | Every lesson and check is written twice, by a plan that is mostly not built ([0031](decisions/0031-a-lesson-may-carry-its-program-in-several-languages.md)) |
+
+The plan that turns the nine JavaScript courses into Python is [0032](decisions/0032-every-lesson-runs-in-the-page.md). The owner said yes to its design on 23 December.
+It is still marked proposed, and those courses are not turned yet. No Python lesson here is linked to a JavaScript one in the meantime: a trial with a change of
+language in it would test the wrong thing.
