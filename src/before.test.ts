@@ -356,7 +356,7 @@ const checked = (kept: Kept, places: Places, part: Part, lesson: string, isShipp
   bench.open(lesson);
   const none = () => assert.fail('nothing is run for a lesson that has no check');
   const act = drivesOn({ bench, check: none, run: none, simulation: () => null, open: () => {} } as unknown as Parameters<typeof drivesOn>[0]).find((one) => one.name === 'check')!;
-  return { bench, said: String(act.run({})) };
+  return { bench, said: String(act.run({}, { project: 'first', open: true })) };
 };
 
 test('an old lesson that was done and open last gives way to the one that took its place, once, with the fold shut', () => {

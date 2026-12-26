@@ -994,7 +994,7 @@ int main(void) {
 the same
 ```
 ```done
-The same work in another order, in about half the time here, and more on larger tables. Matrix programs on every processor and graphics card are written in tiles.
+The same work in another order, and in less time: often a quarter to a third less. Matrix programs on every processor and graphics card are written in tiles.
 ```
 ```c answer
 #include <stdio.h>
