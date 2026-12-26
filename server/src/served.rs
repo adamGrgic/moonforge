@@ -327,7 +327,7 @@ impl Server {
                 self.agent.ready_door(project, &request.text())?;
                 let secret = self.door.open().map_err(failed)?;
                 let url = format!("http://127.0.0.1:{}{}", self.port, door::PATH);
-                let lines = runners::mcp_lines(&self.app.join("runners"), &self.id, &url, &secret);
+                let lines = runners::mcp_lines(self.agent.runners(), &self.id, &url, &secret);
                 json!({ "url": url, "secret": secret, "name": self.id, "title": self.agent.title(), "lines": lines })
             }
             ("POST", "/api/ask/leave") => {

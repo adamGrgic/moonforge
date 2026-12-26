@@ -4,6 +4,7 @@
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::Write;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
@@ -16,6 +17,7 @@ use crate::client::{self, Refused};
 use crate::code::Code;
 use crate::engine::{Engine, Way, keep, theirs_to_do};
 use crate::found::{Ready, judged};
+use crate::runners::{self, Runner};
 
 /// Its channel there, where each project of the app has one; the name of one started for the person, and of one they brought themselves.
 const ROOM: &str = "ask";
@@ -33,6 +35,8 @@ pub struct Agent {
     /// The id the app had before, whose project there is given the id it has now as it is first opened.
     was: Option<String>,
     title: String,
+    /// Where the runners are, which say what one program needs to be told (`runners`).
+    runners: PathBuf,
     /// The channel of each project of the app, by the channel's id.
     rooms: Mutex<HashMap<String, String>>,
     /// The project whose screen was written last: what the agent does in the app is done there.
@@ -79,12 +83,13 @@ fn found<'a>(all: &'a Value, field: &str, is: &str) -> Option<&'a Value> {
 }
 
 impl Agent {
-    pub fn new(engine: Engine, id: &str, was: Option<&str>, title: &str) -> Arc<Self> {
+    pub fn new(engine: Engine, id: &str, was: Option<&str>, title: &str, runners: PathBuf) -> Arc<Self> {
         Arc::new(Self {
             engine,
             id: id.into(),
             was: was.filter(|was| *was != id).map(Into::into),
             title: title.into(),
+            runners,
             rooms: Mutex::default(),
             seen: Mutex::default(),
             following: Mutex::new(false),
@@ -366,7 +371,15 @@ impl Agent {
             (Some(one), _) => json!({ "program": one["adapter"], "own": false, "state": "listening" }),
             // Invited and not come yet is nobody yet.
             (None, Some(one)) if one["external"]["joined"] == true => {
-                json!({ "program": one["program"].as_str().unwrap_or("Your agent"), "own": true, "state": standing(&one["external"]).0, "sign": standing(&one["external"]).1, "wake": waking_words(&self.title, &self.id, &self.engine.command_word(), &format!("http://127.0.0.1:{}", way.port)) })
+                let wake = waking_words(
+                    &self.title,
+                    &self.id,
+                    &self.engine.command_word(),
+                    &format!("http://127.0.0.1:{}", way.port),
+                    one["program"].as_str().unwrap_or_default(),
+                    &runners::all(&self.runners),
+                );
+                json!({ "program": one["program"].as_str().unwrap_or("Your agent"), "own": true, "state": standing(&one["external"]).0, "sign": standing(&one["external"]).1, "wake": wake })
             }
             _ => Value::Null,
         };
@@ -521,6 +534,7 @@ impl Agent {
             &self.engine.command_word(),
             &format!("http://127.0.0.1:{}", way.port),
             &invitation,
+            &runners::all(&self.runners),
         ))
     }
 
@@ -605,6 +619,11 @@ impl Agent {
             return Err(broke(said.trim().lines().last().unwrap_or("it ended, and said nothing").to_string()));
         }
         Ok(())
+    }
+
+    /// Where the runners are.
+    pub fn runners(&self) -> &Path {
+        &self.runners
     }
 
     /// The app's name, as people read it.
@@ -903,25 +922,45 @@ pub fn passed(event: &Value, rooms: &HashMap<String, String>, seen: &str, act: &
     })
 }
 
-/// How one of the person's own waits. Only some programs are woken by a command that ends in the background; any other has to stay in
-/// its turn, waiting in front, or it hears nothing more.
-fn waiting(mw: &str, at: &str) -> String {
+/// What one that no runner knows is told of waiting. Only some programs are woken by a command that ends in the background; any other
+/// has to stay in its turn, waiting in front, or it hears nothing more.
+const UNKNOWN_WAITS: &str = "if your program wakes you when a command in the background ends, run it in the background. If it does not, or you are not sure, run it in the foreground, and let it run as long as your program lets a command run.";
+
+/// How one of the person's own waits, as the runner of its program says it. `program` is what it said it is; where that is not known
+/// yet, whichever it is finds itself in the words: each program a runner speaks of, and then any other.
+fn waiting(mw: &str, at: &str, program: Option<&str>, runners: &[Runner]) -> String {
+    let speak: Vec<(&Runner, &str)> = runners.iter().filter_map(|one| Some((one, one.waits.as_deref()?))).collect();
+    let how = match program {
+        Some(said) => sentence(speak.iter().find(|(one, _)| one.is_of(said)).map_or(UNKNOWN_WAITS, |(_, waits)| waits)),
+        None if speak.is_empty() => sentence(UNKNOWN_WAITS),
+        None => {
+            let each: String = speak.iter().map(|(one, waits)| format!("If you are {}, {waits} ", one.title)).collect();
+            format!("{each}Any other program: {UNKNOWN_WAITS}")
+        }
+    };
     format!(
-        "{mw} --as {OWN} --url '{at}' agent connect --wait 1800\nIt ends with my next question, or after half an hour with none. If you are Claude Code, run it in the background: you are woken as it ends. Any other program is not woken, and that is so for Codex: run it in the foreground, let it run as long as your program lets a command run, and run it again each time it ends, whether or not there was a question. Each time costs tokens, so do not ask sooner whether it has ended. Do not end your turn and do not tell me that you are waiting: a turn that ends leaves me with nobody to ask. Go on until I say stop."
+        "{mw} --as {OWN} --url '{at}' agent connect --wait 1800\nIt ends with my next question, or after half an hour with none. {how} Run it again each time it ends, whether or not there was a question. Each time costs tokens, so do not ask sooner whether it has ended. Do not end your turn and do not tell me that you are waiting: a turn that ends leaves me with nobody to ask. Go on until I say stop."
     )
 }
 
-/// What wakes one that has stopped, pasted into the same conversation of its own, which still knows the rest.
-pub fn waking_words(title: &str, id: &str, mw: &str, at: &str) -> String {
+/// Words that go on from others, as a sentence of their own.
+fn sentence(words: &str) -> String {
+    let mut all = words.chars();
+    all.next().map(|first| first.to_uppercase().chain(all).collect()).unwrap_or_default()
+}
+
+/// What wakes one that has stopped, pasted into the same conversation of its own, which still knows the rest. `program` is what it said
+/// it is as it joined, or nothing.
+pub fn waking_words(title: &str, id: &str, mw: &str, at: &str, program: &str, runners: &[Runner]) -> String {
     format!(
         "There is a question for you in {title}. Read what I see with {mw} --as {OWN} --url '{at}' file read {id} screen.md, answer me there as you were told, and then go on waiting: {}",
-        waiting(mw, at)
+        waiting(mw, at, Some(program), runners)
     )
 }
 
 /// The words that bring in an agent of the person's own: lines for one that runs commands, and for an app that cannot, the
-/// command to run once, what goes in its settings and what to say to it.
-pub fn invitation_words(title: &str, id: &str, mw: &str, at: &str, invitation: &str) -> Value {
+/// command to run once, what goes in its settings and what to say to it. Which program they are pasted to is not known yet.
+pub fn invitation_words(title: &str, id: &str, mw: &str, at: &str, invitation: &str, runners: &[Runner]) -> Value {
     let join =
         |program: &str| format!("printf '%s' '{invitation}' | {mw} agent join --url '{at}' --program \"{program}\"");
     let lines = [
@@ -930,7 +969,7 @@ pub fn invitation_words(title: &str, id: &str, mw: &str, at: &str, invitation: &
         ),
         format!("Join as {OWN} (the invitation works once, within the hour): {}", join("<the program you are>")),
         format!("Then read everything you are told: {mw} --as {OWN} --url '{at}' file read {id} {TOLD}"),
-        format!("Then wait for my questions, and after each answer wait again: {}", waiting(mw, at)),
+        format!("Then wait for my questions, and after each answer wait again: {}", waiting(mw, at, None, runners)),
     ];
     let config = json!({ "mcpServers": { id: { "command": mw, "args": ["mcp", "--as", OWN, "--url", at] } } });
     json!({ "lines": lines.join("\n"), "app": { "join": join("<the app's name>"), "config": serde_json::to_string_pretty(&config).unwrap_or_default(), "say": say_words(title, id) } })

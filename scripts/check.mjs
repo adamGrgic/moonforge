@@ -40,7 +40,6 @@ export const NAMED = [
 
 const NEVER_REWRITTEN = 'a decision is never rewritten: it was written before the template had this part';
 const GRAPHICS = "the driver's program and the compiler are named here alone";
-const BEFORE_120 = 'a real break, mended by the card moonforge-120: let be until then, so that the check can say yes';
 
 /** What the steps let be, each with its reason. Each names one file, by its path, and the one name or kind it is let be for: a name of
  *  NAMED in tools, home, email or key in private, and a part of the template in decisions. */
@@ -49,8 +48,6 @@ export const LET_BE = [
   { step: 'tools', path: 'server/src/graphics.rs', word: 'NVIDIA', why: GRAPHICS },
   { step: 'tools', path: 'server/src/graphics.rs', word: 'nvcc', why: GRAPHICS },
   { step: 'tools', path: 'server/src/graphics.rs', word: 'CUDA', why: GRAPHICS },
-  { step: 'tools', path: 'server/src/agent.rs', word: 'Claude', why: BEFORE_120 },
-  { step: 'tools', path: 'server/src/agent.rs', word: 'Codex', why: BEFORE_120 },
   ...['0006-rocketfactory-runs-in-the-page-as-recipes.md', '0007-any-panel-has-a-window-of-its-own.md', '0008-a-notebook-is-the-lesson-seen-another-way.md', '0009-what-a-file-comes-to-is-asked-for.md']
     .flatMap((file) => ['Reasons', 'Alternatives considered', 'Consequences', 'Where it lives'].map((word) => ({ step: 'decisions', path: `docs/decisions/${file}`, word, why: NEVER_REWRITTEN }))),
   { step: 'decisions', path: 'docs/decisions/0012-a-workspace-holds-projects-and-a-project-its-parts.md', word: 'Where it lives', why: NEVER_REWRITTEN },

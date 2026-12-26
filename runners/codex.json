@@ -1,0 +1,6 @@
+{
+  "about": "A runner, as claude-code.json says what one is. It says only how its program waits, and no line that adds an MCP server: none has been tried.",
+  "id": "codex",
+  "title": "Codex",
+  "waits": "run it in the foreground, and let it run as long as your program lets a command run: you are not woken when one in the background ends."
+}

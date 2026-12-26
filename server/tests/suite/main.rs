@@ -40,8 +40,8 @@ fn rig() -> Rig {
     fs::write(folder.join("outside.txt"), "not yours").unwrap();
     let data = folder.join("data");
     let engine = Engine::new(folder.join("no-such-program"), data.join("engine"), "shop", &scopes("shop"), Vec::new());
-    let (server, listener) =
-        Server::open("shop", folder.join("app"), data, 0, Agent::new(engine, "shop", None, "Shop"), None).unwrap();
+    let agent = Agent::new(engine, "shop", None, "Shop", folder.join("app/runners"));
+    let (server, listener) = Server::open("shop", folder.join("app"), data, 0, agent, None).unwrap();
     let serving = server.clone();
     std::thread::spawn(move || serving.serve(&listener));
     Rig { server, folder }
@@ -337,12 +337,12 @@ fn only_the_agent_itself_moves_the_app_and_only_its_own_channels_are_heard() {
 
 #[test]
 fn an_agent_of_the_persons_own_is_given_words_that_run_as_they_stand() {
-    let words = app_server::agent::invitation_words("Shop", "shop", "mw", "http://127.0.0.1:7001", "inv_abc");
+    let words = app_server::agent::invitation_words("Shop", "shop", "mw", "http://127.0.0.1:7001", "inv_abc", &[]);
     let lines = words["lines"].as_str().unwrap();
     assert_eq!(lines.lines().count(), 5);
     // Nothing wakes most programs once their turn has ended, so they are told to wait in front and not to end it.
     assert!(lines.contains("agent connect --wait 1800\n") && lines.contains("Do not end your turn"), "{lines}");
-    let wake = app_server::agent::waking_words("Shop", "shop", "mw", "http://127.0.0.1:7001");
+    let wake = app_server::agent::waking_words("Shop", "shop", "mw", "http://127.0.0.1:7001", "", &[]);
     assert!(wake.contains("file read shop screen.md") && wake.contains("agent connect --wait 1800"), "{wake}");
     assert!(lines.contains("printf '%s' 'inv_abc' | mw agent join --url 'http://127.0.0.1:7001'"), "{lines}");
     assert!(lines.contains("mw --as my-agent --url 'http://127.0.0.1:7001' file read shop told.md"), "{lines}");

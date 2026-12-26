@@ -16,6 +16,7 @@
 //   STANDIN_REFUSES   the name of one the agent's slot cannot be given
 //   STANDIN_RAN       JSON by the program's name: each thing said is answered at once, by a program that says it ran on that model
 //   STANDIN_SLOT      JSON of the slot as it was left, with `reported`, what a program last said it ran on
+//   STANDIN_OWN       an agent of the person's own that has joined, by the program it said it is; one may be invited, too
 //
 // Given a data folder (--data) that another of it serves, it says so and ends, as Mythwright does.
 
@@ -65,6 +66,7 @@ if (args[0] === 'version') {
   const agent = { name: 'guide', adapter: 'standin', active: false, model: null, created: 1, updated: 1, ...slot };
   let reported = left ?? process.env.STANDIN_REPORTED ?? null;
   const [ran, takesFor] = [JSON.parse(process.env.STANDIN_RAN ?? 'null'), JSON.parse(process.env.STANDIN_TAKES ?? '0')];
+  const own = process.env.STANDIN_OWN === undefined ? [] : [{ name: 'my-agent', active: true, adapter: '', program: process.env.STANDIN_OWN, external: { joined: true } }];
   const messages = [];
   let late = 0;
   const channels = [];
@@ -108,7 +110,8 @@ if (args[0] === 'version') {
         };
         const named = () => (agent.model ? (MODELS[agent.adapter]?.find((one) => one.id === agent.model)?.label ?? agent.model) : (reported ?? MODELS[agent.adapter]?.find((one) => one.default && one.id !== 'default')?.label ?? null));
         const slotted = () => ({ ...agent, model_name: named(), model_reported: reported });
-        if (route === 'GET /api/agents') return say(200, { agents: agent.updated > 1 || agent.active ? [slotted()] : [], providers: [] });
+        if (route === 'GET /api/agents') return say(200, { agents: [...(agent.updated > 1 || agent.active ? [slotted()] : []), ...own], providers: [] });
+        if (route === 'POST /api/agent/invite') return say(200, { invitation: 'inv_abc' });
         if (route === 'POST /api/agents') {
           const said = JSON.parse(body || '{}');
           record({ slot: said });

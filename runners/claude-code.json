@@ -1,6 +1,7 @@
 {
-  "about": "A runner: what one program Moonforge does not carry needs of it, so that Moonforge's code names none. Read by the server (server/src/runners.rs), which fills in {name}, {url} and {secret} and gives the line to the page with the address of its MCP door; decisions 0001 and 0025.",
+  "about": "A runner: what one program Moonforge does not carry needs of it, so that Moonforge's code names none. Read by the server (server/src/runners.rs). mcp is the line that adds an MCP server: the server fills in {name}, {url} and {secret} and gives it to the page with the address of its MCP door. waits is how the program waits for the next question, in words that go on from 'If you are <title>, ': the server puts them in what is pasted to an agent of the person's own. A runner says one of the two, or both; decisions 0001 and 0025.",
   "id": "claude-code",
   "title": "Claude Code",
-  "mcp": "claude mcp add --transport http {name} {url} --header \"Authorization: Bearer {secret}\""
+  "mcp": "claude mcp add --transport http {name} {url} --header \"Authorization: Bearer {secret}\"",
+  "waits": "run it in the background: you are woken as it ends."
 }

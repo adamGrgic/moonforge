@@ -69,16 +69,11 @@ fn run() -> Result<(), String> {
                 kept::carry(&data.join("kept"), was, &id)
                     .map_err(|error| format!("what was kept as {was} could not be carried: {error}"))?;
             }
-            let agent = Agent::new(engine, &id, was.as_deref(), &given("--title")?);
-            let (server, listener) = Server::open(
-                &id,
-                given("--app")?.into(),
-                data.clone(),
-                port,
-                agent,
-                given("--opens").ok().map(Into::into),
-            )
-            .map_err(|error| format!("it cannot listen at 127.0.0.1:{port}: {error}"))?;
+            let app = PathBuf::from(given("--app")?);
+            let agent = Agent::new(engine, &id, was.as_deref(), &given("--title")?, app.join("runners"));
+            let (server, listener) =
+                Server::open(&id, app, data.clone(), port, agent, given("--opens").ok().map(Into::into))
+                    .map_err(|error| format!("it cannot listen at 127.0.0.1:{port}: {error}"))?;
             fs::write(data.join("port"), server.port.to_string()).map_err(|error| error.to_string())?;
             // Which app it serves, so that one started under another id is known, and started again as this one.
             fs::write(data.join("id"), &id).map_err(|error| error.to_string())?;

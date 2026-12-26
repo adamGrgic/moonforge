@@ -367,6 +367,23 @@ test('a switch that cannot be done leaves the one that answered as it was, and s
     });
 });
 
+test('the words pasted to an agent of the person\'s own say how it waits by the runners beside the page, and name none that no runner names', { skip: noServer }, async () => {
+  const ran = (own, runners, work) =>
+    scratch(async (at) => {
+      mkdirSync(join(at, 'app/runners'), { recursive: true });
+      for (const [name, says] of Object.entries(runners)) writeFileSync(join(at, 'app/runners', `${name}.json`), JSON.stringify(says));
+      await served(at, STANDIN, { STANDIN_AGENT: '1', ...(own !== null && { STANDIN_OWN: own }) }, ({ ask }) => work(ask));
+    });
+  const runners = { behind: { id: 'behind', title: 'Behind', waits: 'wait behind.' }, before: { id: 'before', title: 'Before', waits: 'wait in front.' } };
+  const nameless = /with none\. If your program wakes you when a command in the background ends, run it in the background\. If it does not, or you are not sure, run it in the foreground/;
+  const wake = async (ask) => (await ask('GET', '/ask?in=first')).said.on.wake;
+  const invited = async (ask) => (await ask('POST', '/ask/invite?in=first', 'told')).said.lines;
+  await ran('Behind 2.1', runners, async (ask) => assert.match(await wake(ask), /with none\. Wait behind\. Run it again each time it ends/));
+  await ran('Nobody knows it', runners, async (ask) => assert.match(await wake(ask), nameless));
+  await ran(null, runners, async (ask) => assert.match(await invited(ask), /with none\. If you are Before, wait in front\. If you are Behind, wait behind\. Any other program: if your program wakes you/));
+  await ran(null, {}, async (ask) => assert.match(await invited(ask), nameless));
+});
+
 test('what held.sh starts ends when what started it is killed, by any signal, and what another started goes on', { timeout: 120_000 }, () =>
   scratch(async (at) => {
     const serve = (name) => {
