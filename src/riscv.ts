@@ -75,6 +75,8 @@ const SHAPE: Readonly<Record<string, string>> = {
   ...Object.fromEntries(BRANCH.map((op) => [op, 'rra'])),
   lui: 'rn', auipc: 'rn', jal: 'ra', jalr: 'rm', ecall: '', ebreak: '', fence: '', ...SHORT,
 };
+/** The directives the assembler knows. */
+const DIRECTIVES: readonly string[] = ['.data', '.text', '.globl', '.global', '.align', '.word', '.half', '.byte', '.zero'];
 /** What is written with nothing after it. */
 const ALONE = Object.keys(SHAPE).filter((op) => !SHAPE[op]);
 const SAID: Readonly<Record<string, string>> = { r: 'a register', n: 'a number', a: 'a label', m: 'a place in memory such as 0(t0)' };
@@ -160,9 +162,19 @@ export function assemble(text: string, before: Before | null = null): { program:
       words = words.slice(label[0].length);
       from += label[0].length;
     }
-    const semicolon = words.indexOf(';');
-    if (semicolon >= 0)
-      throw new Wrong(words.slice(semicolon + 1).trim() ? 'One instruction on a line: put what comes after ; on a line of its own.' : 'A line ends an instruction by itself: leave out the ;.', { text: ';', from: from + semicolon });
+    // A directive that is not known is said first, whatever it holds, as .string "a; b" would be.
+    const directive = /^\s*(\.[^\s,;]*)/.exec(words)?.[1]?.toLowerCase();
+    const semicolon = directive && !DIRECTIVES.includes(directive) ? -1 : words.indexOf(';');
+    if (semicolon >= 0) {
+      const after = words.slice(semicolon + 1).trim();
+      const next = /^[^\s,;]*/.exec(after)![0].toLowerCase();
+      // In many assemblers ; begins a note: where no instruction, label or directive follows it, it most likely was one.
+      const another = SHAPE[next] !== undefined || DIRECTIVES.includes(next) || /^[A-Za-z_.][\w.]*\s*:/.test(after);
+      throw new Wrong(
+        !after ? 'A line ends an instruction by itself: leave out the ;.' : another ? 'One instruction on a line: put what comes after ; on a line of its own.' : 'A note begins with #: write # in place of the ;.',
+        { text: ';', from: from + semicolon },
+      );
+    }
     const all: Word[] = [...words.matchAll(/-?\w*\([^)]*\)|[^\s,]+/g)].map((one) => ({ text: one[0], from: from + one.index }));
     const first = all.shift();
     if (!first) return;

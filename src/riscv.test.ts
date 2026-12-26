@@ -147,6 +147,21 @@ test('two instructions on a line, or a semicolon after one, are each said at the
   assert.deepEqual(marked('li t0, 1;'), [{ line: 1, at: ';', says: 'A line ends an instruction by itself: leave out the ;.' }]);
 });
 
+test('a semicolon is said to put what follows on a line of its own only where an instruction, a label or a directive follows it', () => {
+  const own = 'One instruction on a line: put what comes after ; on a line of its own.';
+  for (const text of ['li t0, 1; LI t1, 2', 'li t0, 1 ; loop: nop', 'nop; .word 5']) assert.deepEqual(marked(text), [{ line: 1, at: ';', says: own }], text);
+});
+
+test('a semicolon with other words after it, after an instruction or alone on its line, is said to be written # for a note', () => {
+  const note = 'A note begins with #: write # in place of the ;.';
+  assert.deepEqual(marked('li t0, 1 ; a note'), [{ line: 1, at: ';', says: note }]);
+  assert.deepEqual(marked('nop\n; a note'), [{ line: 2, at: ';', says: note }]);
+});
+
+test('a directive that is not known is said before a semicolon in what it holds', () => {
+  assert.deepEqual(marked('.data\n.string "a; b"'), [{ line: 2, at: '.string', says: '.string is not known here. There are .data, .text, .word, .half, .byte and .zero.' }]);
+});
+
 test('a number put in zero is not marked, so that it runs as on a real processor, and the step there says zero is always 0', () => {
   // Marking it would have the page and the notebook hide its run until it was mended, so it is said as it runs instead.
   const program = read('li zero, 5\nli t0, 1');
