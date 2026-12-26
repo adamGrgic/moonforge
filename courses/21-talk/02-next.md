@@ -16,104 +16,100 @@ It takes the likeliest each time. What will its twelve words read like? Decide, 
 
 > **Try it.** Write `chances` so that each count is divided by the sum of them all.
 
-```js start small.js
-// For each word: the words that followed it in what the model read, and how often.
-// A table in braces gives each name a value: `FOLLOWS.the` is a row, and `FOLLOWS.the.cat` is 10.
-const FOLLOWS = {
-  the: { cat: 10, dog: 6, mat: 3, moon: 1 },
-  a: { cat: 5, dog: 3, moon: 2 },
-  cat: { sat: 6, ran: 3, sang: 1 },
-  dog: { ran: 5, sat: 4, sang: 1 },
-  sat: { on: 8, and: 2 },
-  ran: { to: 6, and: 4 },
-  sang: { to: 6, and: 4 },
-  on: { the: 9, a: 1 },
-  to: { the: 9, a: 1 },
-  and: { the: 6, ran: 3, sat: 1 },
-  mat: { and: 1 },
-  moon: { and: 1 },
-};
-
-// The counts of one row made into chances, which add up to 1.
-function chances(row) {
-  const out = {}; // a table with nothing in it yet
-  // Once for each name of the row: `row[word]` is the count of that word.
-  for (const word in row) out[word] = row[word];
-  return out;
+```python start small.py id=talk2-small-py
+# For each word: the words that followed it in what the model read, and how often.
+# A table in braces gives each name a value: `FOLLOWS['the']` is a row, and `FOLLOWS['the']['cat']`
+# is 10.
+FOLLOWS = {
+    'the': {'cat': 10, 'dog': 6, 'mat': 3, 'moon': 1},
+    'a': {'cat': 5, 'dog': 3, 'moon': 2},
+    'cat': {'sat': 6, 'ran': 3, 'sang': 1},
+    'dog': {'ran': 5, 'sat': 4, 'sang': 1},
+    'sat': {'on': 8, 'and': 2},
+    'ran': {'to': 6, 'and': 4},
+    'sang': {'to': 6, 'and': 4},
+    'on': {'the': 9, 'a': 1},
+    'to': {'the': 9, 'a': 1},
+    'and': {'the': 6, 'ran': 3, 'sat': 1},
+    'mat': {'and': 1},
+    'moon': {'and': 1},
 }
 
-// Writes on from a word. Each time, the likeliest next word is taken.
-function write(word, length) {
-  const text = [word];
-  while (text.length < length) {
-    const next = chances(FOLLOWS[word]);
-    let best = null;
-    for (const one in next) {
-      if (best === null || next[one] > next[best]) best = one;
-    }
-    text.push(best);
-    word = best;
-  }
-  return text.join(' ');
-}
 
-const next = chances(FOLLOWS.the);
-for (const word in next) console.log('after "the":', word.padEnd(4), next[word]);
-console.log('@bars chances-after-the', JSON.stringify(Object.values(next)));
-console.log(write('the', 12));
+# The counts of one row made into chances, which add up to 1.
+def chances(row):
+    out = {}  # a table with nothing in it yet
+    # Once for each name of the row, with its value. `row.values()` is the values alone.
+    for word, count in row.items():
+        out[word] = count
+    return out
+
+
+# Writes on from a word. Each time, the likeliest next word is taken.
+def write(word, length):
+    text = [word]
+    while len(text) < length:
+        row = chances(FOLLOWS[word])
+        word = max(row, key=row.get)  # the name with the largest value in the row
+        text.append(word)
+    return ' '.join(text)
+
+
+after_the = chances(FOLLOWS['the'])
+for word, chance in after_the.items():
+    print('after "the":', f'{word:<4}', chance)
+print('@bars chances-after-the', list(after_the.values()))
+print(write('the', 12))
 ```
-```js tests
-check('two that came as often have half each', () => chances({ yes: 2, no: 2 }), { yes: 0.5, no: 0.5 });
-check('after "the", the cat has half', () => chances(FOLLOWS.the).cat, 0.5);
-check('and the moon a twentieth', () => chances(FOLLOWS.the).moon, 0.05);
-check('a row of one word is sure of it', () => chances({ and: 7 }), { and: 1 });
-check('the table is left as it was', () => chances(FOLLOWS.the) && FOLLOWS.the.cat, 10);
+```python tests
+check('two that came as often have half each', lambda: chances({'yes': 2, 'no': 2}), {'yes': 0.5, 'no': 0.5})
+check('after "the", the cat has half', lambda: chances(FOLLOWS['the'])['cat'], 0.5)
+check('and the moon a twentieth', lambda: chances(FOLLOWS['the'])['moon'], 0.05)
+check('a row of one word is sure of it', lambda: chances({'and': 7}), {'and': 1.0})
+check('the table is left as it was', lambda: chances(FOLLOWS['the']) and FOLLOWS['the']['cat'], 10)
 ```
 ```done
 That is a language model. And taking the likeliest every time, it goes round in circles: the next lessons let chance in.
 ```
-```js answer
-const FOLLOWS = {
-  the: { cat: 10, dog: 6, mat: 3, moon: 1 },
-  a: { cat: 5, dog: 3, moon: 2 },
-  cat: { sat: 6, ran: 3, sang: 1 },
-  dog: { ran: 5, sat: 4, sang: 1 },
-  sat: { on: 8, and: 2 },
-  ran: { to: 6, and: 4 },
-  sang: { to: 6, and: 4 },
-  on: { the: 9, a: 1 },
-  to: { the: 9, a: 1 },
-  and: { the: 6, ran: 3, sat: 1 },
-  mat: { and: 1 },
-  moon: { and: 1 },
-};
-
-function chances(row) {
-  let sum = 0;
-  for (const word in row) sum += row[word];
-  const out = {};
-  for (const word in row) out[word] = row[word] / sum;
-  return out;
+```python answer
+FOLLOWS = {
+    'the': {'cat': 10, 'dog': 6, 'mat': 3, 'moon': 1},
+    'a': {'cat': 5, 'dog': 3, 'moon': 2},
+    'cat': {'sat': 6, 'ran': 3, 'sang': 1},
+    'dog': {'ran': 5, 'sat': 4, 'sang': 1},
+    'sat': {'on': 8, 'and': 2},
+    'ran': {'to': 6, 'and': 4},
+    'sang': {'to': 6, 'and': 4},
+    'on': {'the': 9, 'a': 1},
+    'to': {'the': 9, 'a': 1},
+    'and': {'the': 6, 'ran': 3, 'sat': 1},
+    'mat': {'and': 1},
+    'moon': {'and': 1},
 }
 
-function write(word, length) {
-  const text = [word];
-  while (text.length < length) {
-    const next = chances(FOLLOWS[word]);
-    let best = null;
-    for (const one in next) {
-      if (best === null || next[one] > next[best]) best = one;
-    }
-    text.push(best);
-    word = best;
-  }
-  return text.join(' ');
-}
 
-const next = chances(FOLLOWS.the);
-for (const word in next) console.log('after "the":', word.padEnd(4), next[word]);
-console.log('@bars chances-after-the', JSON.stringify(Object.values(next)));
-console.log(write('the', 12));
+def chances(row):
+    total = sum(row.values())
+    out = {}
+    for word, count in row.items():
+        out[word] = count / total
+    return out
+
+
+def write(word, length):
+    text = [word]
+    while len(text) < length:
+        row = chances(FOLLOWS[word])
+        word = max(row, key=row.get)
+        text.append(word)
+    return ' '.join(text)
+
+
+after_the = chances(FOLLOWS['the'])
+for word, chance in after_the.items():
+    print('after "the":', f'{word:<4}', chance)
+print('@bars chances-after-the', list(after_the.values()))
+print(write('the', 12))
 ```
 
 ## A whole reply
@@ -121,83 +117,79 @@ The chance of a reply is the chance of each of its words after the one before, m
 
 Taking the likeliest word each time need not give the likeliest reply. Which is likelier here: what `write` wrote in six words, or "the dog ran to the cat"? Decide, then run.
 
-> **Then.** Write `replyChance(words)`: the chance of each word after the one before, multiplied.
+> **Then.** Write `reply_chance(words)`: the chance of each word after the one before, multiplied.
 
-```js start reply.js on
-// A reply's chance, word by word: FOLLOWS[before] is the row, and chances(row)[word] its chance.
-// A word that never followed the one before has no chance there, nor has a word with no row.
-function replyChance(words) {
-  return 1;
-}
+```python start reply.py on
+# A reply's chance, word by word: FOLLOWS[before] is the row, and chances(row)[word] its chance.
+# A word that never followed the one before has no chance there, nor has a word with no row.
+# Asked for a name it does not have, a table stops the program. `row.get(word, 0)` gives 0 then.
+def reply_chance(words):
+    return 1
 
-for (const reply of [write('the', 6), 'the dog ran to the cat', 'the moon sang']) {
-  console.log(reply.padEnd(26), replyChance(reply.split(' ')).toFixed(4));
-}
+
+for reply in [write('the', 6), 'the dog ran to the cat', 'the moon sang']:
+    print(f'{reply:<26}', f'{reply_chance(reply.split()):.4f}')
 ```
-```js tests
-check('one word alone is given', () => replyChance(['the']), 1);
-check('two steps, multiplied', () => replyChance(['the', 'cat', 'sat']), 0.3);
-check('a word that never followed has no chance', () => replyChance(['the', 'moon', 'sang']), 0);
-check('what write wrote in six words', () => Math.round(replyChance(write('the', 6).split(' ')) * 1000), 108);
+```python tests
+check('one word alone is given', lambda: reply_chance(['the']), 1.0)
+check('two steps, multiplied', lambda: reply_chance(['the', 'cat', 'sat']), 0.3)
+check('a word that never followed has no chance', lambda: reply_chance(['the', 'moon', 'sang']), 0.0)
+check('what write wrote in six words', lambda: round(reply_chance(write('the', 6).split()) * 1000), 108)
 ```
 ```done
 A long reply's chance shrinks fast, since each word multiplies it again. Here the greedy reply was the likelier one, though not always: a likely first word can lead somewhere unlikely, which is why some programs look a few words ahead.
 ```
-```js answer
-const FOLLOWS = {
-  the: { cat: 10, dog: 6, mat: 3, moon: 1 },
-  a: { cat: 5, dog: 3, moon: 2 },
-  cat: { sat: 6, ran: 3, sang: 1 },
-  dog: { ran: 5, sat: 4, sang: 1 },
-  sat: { on: 8, and: 2 },
-  ran: { to: 6, and: 4 },
-  sang: { to: 6, and: 4 },
-  on: { the: 9, a: 1 },
-  to: { the: 9, a: 1 },
-  and: { the: 6, ran: 3, sat: 1 },
-  mat: { and: 1 },
-  moon: { and: 1 },
-};
-
-function chances(row) {
-  let sum = 0;
-  for (const word in row) sum += row[word];
-  const out = {};
-  for (const word in row) out[word] = row[word] / sum;
-  return out;
+```python answer
+FOLLOWS = {
+    'the': {'cat': 10, 'dog': 6, 'mat': 3, 'moon': 1},
+    'a': {'cat': 5, 'dog': 3, 'moon': 2},
+    'cat': {'sat': 6, 'ran': 3, 'sang': 1},
+    'dog': {'ran': 5, 'sat': 4, 'sang': 1},
+    'sat': {'on': 8, 'and': 2},
+    'ran': {'to': 6, 'and': 4},
+    'sang': {'to': 6, 'and': 4},
+    'on': {'the': 9, 'a': 1},
+    'to': {'the': 9, 'a': 1},
+    'and': {'the': 6, 'ran': 3, 'sat': 1},
+    'mat': {'and': 1},
+    'moon': {'and': 1},
 }
 
-function write(word, length) {
-  const text = [word];
-  while (text.length < length) {
-    const next = chances(FOLLOWS[word]);
-    let best = null;
-    for (const one in next) {
-      if (best === null || next[one] > next[best]) best = one;
-    }
-    text.push(best);
-    word = best;
-  }
-  return text.join(' ');
-}
 
-const next = chances(FOLLOWS.the);
-for (const word in next) console.log('after "the":', word.padEnd(4), next[word]);
-console.log('@bars chances-after-the', JSON.stringify(Object.values(next)));
-console.log(write('the', 12));
+def chances(row):
+    total = sum(row.values())
+    out = {}
+    for word, count in row.items():
+        out[word] = count / total
+    return out
 
-function replyChance(words) {
-  let out = 1;
-  for (let at = 1; at < words.length; at += 1) {
-    const row = FOLLOWS[words[at - 1]];
-    out *= row ? (chances(row)[words[at]] ?? 0) : 0;
-  }
-  return out;
-}
 
-for (const reply of [write('the', 6), 'the dog ran to the cat', 'the moon sang']) {
-  console.log(reply.padEnd(26), replyChance(reply.split(' ')).toFixed(4));
-}
+def write(word, length):
+    text = [word]
+    while len(text) < length:
+        row = chances(FOLLOWS[word])
+        word = max(row, key=row.get)
+        text.append(word)
+    return ' '.join(text)
+
+
+after_the = chances(FOLLOWS['the'])
+for word, chance in after_the.items():
+    print('after "the":', f'{word:<4}', chance)
+print('@bars chances-after-the', list(after_the.values()))
+print(write('the', 12))
+
+
+def reply_chance(words):
+    out = 1
+    for before, word in zip(words, words[1:]):
+        row = FOLLOWS.get(before, {})
+        out *= chances(row).get(word, 0)
+    return out
+
+
+for reply in [write('the', 6), 'the dog ran to the cat', 'the moon sang']:
+    print(f'{reply:<26}', f'{reply_chance(reply.split()):.4f}')
 ```
 
 # Temperature
@@ -282,170 +274,171 @@ simContract(
 
 > **Try it.** Set `TEMPERATURE` so that the cat's chance after `the` is over 0.8 and under 0.9.
 
-```js start heat.js
-const TEMPERATURE = 1; // your own setting of the dial
+```python start heat.py id=talk2-heat-py
+import math  # more to reckon with: here a number without end, `math.inf`
 
-const FOLLOWS = {
-  the: { cat: 10, dog: 6, mat: 3, moon: 1 },
-  a: { cat: 5, dog: 3, moon: 2 },
-  cat: { sat: 6, ran: 3, sang: 1 },
-  dog: { ran: 5, sat: 4, sang: 1 },
-  sat: { on: 8, and: 2 },
-  ran: { to: 6, and: 4 },
-  sang: { to: 6, and: 4 },
-  on: { the: 9, a: 1 },
-  to: { the: 9, a: 1 },
-  and: { the: 6, ran: 3, sat: 1 },
-  mat: { and: 1 },
-  moon: { and: 1 },
-};
+TEMPERATURE = 1  # your own setting of the dial
 
-// The numbers of one row, each divided by the sum of them all.
-function chances(row) {
-  let sum = 0;
-  for (const word in row) sum += row[word];
-  const out = {};
-  for (const word in row) out[word] = row[word] / sum;
-  return out;
+FOLLOWS = {
+    'the': {'cat': 10, 'dog': 6, 'mat': 3, 'moon': 1},
+    'a': {'cat': 5, 'dog': 3, 'moon': 2},
+    'cat': {'sat': 6, 'ran': 3, 'sang': 1},
+    'dog': {'ran': 5, 'sat': 4, 'sang': 1},
+    'sat': {'on': 8, 'and': 2},
+    'ran': {'to': 6, 'and': 4},
+    'sang': {'to': 6, 'and': 4},
+    'on': {'the': 9, 'a': 1},
+    'to': {'the': 9, 'a': 1},
+    'and': {'the': 6, 'ran': 3, 'sat': 1},
+    'mat': {'and': 1},
+    'moon': {'and': 1},
 }
 
-// A dice: the same seed gives the same rolls every time. A roll is a number from 0 up to 1.
-// `() => { ... }` is a function with no name, and `%` is what is left over after dividing.
-function dice(seed) {
-  let now = seed * 16807 + 11;
-  return () => {
-    now = (now * 48271) % 2147483647;
-    return now / 2147483647;
-  };
-}
 
-// Draws a word: each has a share of 0 to 1 as wide as its chance, and the roll lands in one.
-function drawn(next, roll) {
-  let last = null;
-  for (const word in next) {
-    if (next[word] > 0) last = word;
-    roll -= next[word];
-    if (roll < 0) return word;
-  }
-  return last;
-}
+# The numbers of one row, each divided by the sum of them all. A table can be made in one line:
+# `{word: ... for word, one in row.items()}` has a value for each name of the row.
+def chances(row):
+    total = sum(row.values())
+    return {word: one / total for word, one in row.items()}
 
-// The dial. Each chance is raised to the power 1 / temperature with `Math.pow`: at 0.5 that is
-// the chance times itself. Then they are made to add up to 1 again.
-// Each is divided by the largest first, so that a setting near 0 still gives numbers.
-// The dial goes from 0 up: at 0 itself the likeliest is sure.
-function heated(next, temperature) {
-  let most = 0;
-  for (const word in next) most = Math.max(most, next[word]);
-  const raised = {};
-  for (const word in next) {
-    raised[word] = next[word] === most ? 1 : Math.pow(next[word] / most, 1 / temperature);
-  }
-  return chances(raised);
-}
 
-function write(word, length, temperature, seed) {
-  const roll = dice(seed);
-  const text = [word];
-  while (text.length < length) {
-    word = drawn(heated(chances(FOLLOWS[word]), temperature), roll());
-    text.push(word);
-  }
-  return text.join(' ');
-}
+# A dice: the same seed gives the same rolls every time. A roll is a number from 0 up to 1.
+# `roll` is a function made inside another, and `nonlocal` lets it change the `now` out there.
+# `%` is what is left over after dividing.
+def dice(seed):
+    now = seed * 16807 + 11
 
-for (const temperature of [0.1, 0.5, 1, 2, 10]) {
-  const bars = Object.values(heated(chances(FOLLOWS.the), temperature));
-  console.log('@bars chances-after-the', JSON.stringify(bars.map((one) => Number(one.toFixed(3)))));
-  console.log('at', String(temperature).padEnd(3), write('the', 12, temperature, 24));
-}
-const yours = heated(chances(FOLLOWS.the), TEMPERATURE);
-console.log('At your setting of', TEMPERATURE, 'the cat has', yours.cat.toFixed(3), 'after "the":');
-console.log(write('the', 12, TEMPERATURE, 24));
+    def roll():
+        nonlocal now
+        now = now * 48271 % 2147483647
+        return now / 2147483647
+
+    return roll
+
+
+# Draws a word: each has a share of 0 to 1 as wide as its chance, and the roll lands in one.
+def drawn(row, roll):
+    last = None
+    for word, chance in row.items():
+        if chance > 0:
+            last = word
+        roll -= chance
+        if roll < 0:
+            return word
+    return last
+
+
+# The dial. Each chance is raised to the power 1 / temperature with `**`: at 0.5 that is
+# the chance times itself. Then they are made to add up to 1 again.
+# Each is divided by the largest first, so that a setting near 0 still gives numbers.
+# The dial goes from 0 up: at 0 itself, which nothing can be divided by, the likeliest is sure.
+def heated(row, temperature):
+    most = max(row.values())
+    power = 1 / temperature if temperature > 0 else math.inf
+    return chances({word: (chance / most) ** power for word, chance in row.items()})
+
+
+def write(word, length, temperature, seed):
+    roll = dice(seed)
+    text = [word]
+    while len(text) < length:
+        word = drawn(heated(chances(FOLLOWS[word]), temperature), roll())
+        text.append(word)
+    return ' '.join(text)
+
+
+for temperature in [0.1, 0.5, 1, 2, 10]:
+    row = heated(chances(FOLLOWS['the']), temperature)
+    print('@bars chances-after-the', [round(chance, 3) for chance in row.values()])
+    print('at', f'{temperature:<3}', write('the', 12, temperature, 24))
+yours = heated(chances(FOLLOWS['the']), TEMPERATURE)
+print('At your setting of', TEMPERATURE, 'the cat has', f'{yours["cat"]:.3f}', 'after "the":')
+print(write('the', 12, TEMPERATURE, 24))
 ```
-```js tests
-check('the cat has over 0.8 after "the" at your setting', () => heated(chances(FOLLOWS.the), TEMPERATURE).cat > 0.8);
-check('and under 0.9', () => heated(chances(FOLLOWS.the), TEMPERATURE).cat < 0.9);
-check('the dial itself is as it was: at 1 nothing changes', () => heated({ a: 0.5, b: 0.3, c: 0.2 }, 1), { a: 0.5, b: 0.3, c: 0.2 });
-check('and at 0.5 each chance is multiplied by itself', () => heated({ a: 0.75, b: 0.25 }, 0.5), { a: 0.9, b: 0.1 });
-check('at 0 and next to it the likeliest is sure', () => [heated({ a: 0.6, b: 0.4 }, 0), heated({ a: 0.6, b: 0.4 }, 0.0001)], [{ a: 1, b: 0 }, { a: 1, b: 0 }]);
-check('the table is as it was', () => chances(FOLLOWS.the), { cat: 0.5, dog: 0.3, mat: 0.15, moon: 0.05 });
+```python tests
+def to_six_places(row):
+    return {word: round(chance, 6) for word, chance in row.items()}
+
+check('the cat has over 0.8 after "the" at your setting', lambda: heated(chances(FOLLOWS['the']), TEMPERATURE)['cat'] > 0.8)
+check('and under 0.9', lambda: heated(chances(FOLLOWS['the']), TEMPERATURE)['cat'] < 0.9)
+check('the dial itself is as it was: at 1 nothing changes', lambda: to_six_places(heated({'a': 0.5, 'b': 0.3, 'c': 0.2}, 1)), {'a': 0.5, 'b': 0.3, 'c': 0.2})
+check('and at 0.5 each chance is multiplied by itself', lambda: to_six_places(heated({'a': 0.75, 'b': 0.25}, 0.5)), {'a': 0.9, 'b': 0.1})
+check('at 0 and next to it the likeliest is sure', lambda: [to_six_places(heated({'a': 0.6, 'b': 0.4}, near)) for near in [0, 0.0001]], [{'a': 1.0, 'b': 0.0}, {'a': 1.0, 'b': 0.0}])
+check('the table is as it was', lambda: to_six_places(chances(FOLLOWS['the'])), {'cat': 0.5, 'dog': 0.3, 'mat': 0.15, 'moon': 0.05})
 ```
 ```done
 Down, towards 0. Cold, it writes the likeliest continuation over and over, which can still be wrong. Hot, it says anything. The dial belongs to softmax, the sum that makes scores into chances. Here it is a dial to turn, and Probability for ML is the course that takes it apart.
 ```
-```js answer
-const TEMPERATURE = 0.3;
+```python answer
+import math
 
-const FOLLOWS = {
-  the: { cat: 10, dog: 6, mat: 3, moon: 1 },
-  a: { cat: 5, dog: 3, moon: 2 },
-  cat: { sat: 6, ran: 3, sang: 1 },
-  dog: { ran: 5, sat: 4, sang: 1 },
-  sat: { on: 8, and: 2 },
-  ran: { to: 6, and: 4 },
-  sang: { to: 6, and: 4 },
-  on: { the: 9, a: 1 },
-  to: { the: 9, a: 1 },
-  and: { the: 6, ran: 3, sat: 1 },
-  mat: { and: 1 },
-  moon: { and: 1 },
-};
+TEMPERATURE = 0.3
 
-function chances(row) {
-  let sum = 0;
-  for (const word in row) sum += row[word];
-  const out = {};
-  for (const word in row) out[word] = row[word] / sum;
-  return out;
+FOLLOWS = {
+    'the': {'cat': 10, 'dog': 6, 'mat': 3, 'moon': 1},
+    'a': {'cat': 5, 'dog': 3, 'moon': 2},
+    'cat': {'sat': 6, 'ran': 3, 'sang': 1},
+    'dog': {'ran': 5, 'sat': 4, 'sang': 1},
+    'sat': {'on': 8, 'and': 2},
+    'ran': {'to': 6, 'and': 4},
+    'sang': {'to': 6, 'and': 4},
+    'on': {'the': 9, 'a': 1},
+    'to': {'the': 9, 'a': 1},
+    'and': {'the': 6, 'ran': 3, 'sat': 1},
+    'mat': {'and': 1},
+    'moon': {'and': 1},
 }
 
-function dice(seed) {
-  let now = seed * 16807 + 11;
-  return () => {
-    now = (now * 48271) % 2147483647;
-    return now / 2147483647;
-  };
-}
 
-function drawn(next, roll) {
-  let last = null;
-  for (const word in next) {
-    if (next[word] > 0) last = word;
-    roll -= next[word];
-    if (roll < 0) return word;
-  }
-  return last;
-}
+def chances(row):
+    total = sum(row.values())
+    return {word: one / total for word, one in row.items()}
 
-function heated(next, temperature) {
-  let most = 0;
-  for (const word in next) most = Math.max(most, next[word]);
-  const raised = {};
-  for (const word in next) {
-    raised[word] = next[word] === most ? 1 : Math.pow(next[word] / most, 1 / temperature);
-  }
-  return chances(raised);
-}
 
-function write(word, length, temperature, seed) {
-  const roll = dice(seed);
-  const text = [word];
-  while (text.length < length) {
-    word = drawn(heated(chances(FOLLOWS[word]), temperature), roll());
-    text.push(word);
-  }
-  return text.join(' ');
-}
+def dice(seed):
+    now = seed * 16807 + 11
 
-for (const temperature of [0.1, 0.5, 1, 2, 10]) {
-  const bars = Object.values(heated(chances(FOLLOWS.the), temperature));
-  console.log('@bars chances-after-the', JSON.stringify(bars.map((one) => Number(one.toFixed(3)))));
-  console.log('at', String(temperature).padEnd(3), write('the', 12, temperature, 24));
-}
-const yours = heated(chances(FOLLOWS.the), TEMPERATURE);
-console.log('At your setting of', TEMPERATURE, 'the cat has', yours.cat.toFixed(3), 'after "the":');
-console.log(write('the', 12, TEMPERATURE, 24));
+    def roll():
+        nonlocal now
+        now = now * 48271 % 2147483647
+        return now / 2147483647
+
+    return roll
+
+
+def drawn(row, roll):
+    last = None
+    for word, chance in row.items():
+        if chance > 0:
+            last = word
+        roll -= chance
+        if roll < 0:
+            return word
+    return last
+
+
+def heated(row, temperature):
+    most = max(row.values())
+    power = 1 / temperature if temperature > 0 else math.inf
+    return chances({word: (chance / most) ** power for word, chance in row.items()})
+
+
+def write(word, length, temperature, seed):
+    roll = dice(seed)
+    text = [word]
+    while len(text) < length:
+        word = drawn(heated(chances(FOLLOWS[word]), temperature), roll())
+        text.append(word)
+    return ' '.join(text)
+
+
+for temperature in [0.1, 0.5, 1, 2, 10]:
+    row = heated(chances(FOLLOWS['the']), temperature)
+    print('@bars chances-after-the', [round(chance, 3) for chance in row.values()])
+    print('at', f'{temperature:<3}', write('the', 12, temperature, 24))
+yours = heated(chances(FOLLOWS['the']), TEMPERATURE)
+print('At your setting of', TEMPERATURE, 'the cat has', f'{yours["cat"]:.3f}', 'after "the":')
+print(write('the', 12, TEMPERATURE, 24))
 ```
 
 ## How many choices
@@ -453,117 +446,113 @@ A row may list four words and still be nearly sure of one. A single number says 
 
 How many choices does "the" leave at 0.1, at 1 and at 10? Decide, then run.
 
-> **Then.** Write `choices(next)`: 2 raised to that sum, words with a chance of 0 left out.
+> **Then.** Write `choices(row)`: 2 raised to that sum, words with a chance of 0 left out.
 
-```js start choices.js on
-// As unsure as how many equally likely words? `Math.log2(p)` is the power of 2 that gives p,
-// and `2 ** x` is 2 raised to x.
-function choices(next) {
-  return 1;
-}
+```python start choices.py on
+# As unsure as how many equally likely words? `math.log2(p)` is the power of 2 that gives p,
+# and `2 ** x` is 2 raised to x.
+def choices(row):
+    return 1
 
-for (const temperature of [0.1, 0.5, 1, 2, 10]) {
-  const many = choices(heated(chances(FOLLOWS.the), temperature));
-  console.log('at', String(temperature).padEnd(3), 'about', many.toFixed(2), 'choices');
-  console.log('@line choices-after-the', temperature, Number(many.toFixed(2)));
-}
+
+for temperature in [0.1, 0.5, 1, 2, 10]:
+    many = choices(heated(chances(FOLLOWS['the']), temperature))
+    print('at', f'{temperature:<3}', 'about', f'{many:.2f}', 'choices')
+    print('@line choices-after-the', temperature, round(many, 2))
 ```
-```js tests
-check('two even words are two choices', () => choices({ a: 0.5, b: 0.5 }), 2);
-check('a sure word is one', () => choices({ a: 1, b: 0 }), 1);
-check('four even words are four', () => Math.round(choices({ a: 0.25, b: 0.25, c: 0.25, d: 0.25 }) * 1000) / 1000, 4);
-check('the row after "the" is between two and four', () => choices(chances(FOLLOWS.the)) > 2 && choices(chances(FOLLOWS.the)) < 4);
+```python tests
+check('two even words are two choices', lambda: choices({'a': 0.5, 'b': 0.5}), 2.0)
+check('a sure word is one', lambda: choices({'a': 1, 'b': 0}), 1.0)
+check('four even words are four', lambda: round(choices({'a': 0.25, 'b': 0.25, 'c': 0.25, 'd': 0.25}), 3), 4.0)
+check('the row after "the" is between two and four', lambda: 2 < choices(chances(FOLLOWS['the'])) < 4)
 ```
 ```done
 Cold, it is choosing among about one word; hot, among nearly all four. Measured on text a model never saw, the same number is how models are compared: a good one is left with few choices where people would be too.
 ```
-```js answer
-const TEMPERATURE = 0.3;
+```python answer
+import math
 
-const FOLLOWS = {
-  the: { cat: 10, dog: 6, mat: 3, moon: 1 },
-  a: { cat: 5, dog: 3, moon: 2 },
-  cat: { sat: 6, ran: 3, sang: 1 },
-  dog: { ran: 5, sat: 4, sang: 1 },
-  sat: { on: 8, and: 2 },
-  ran: { to: 6, and: 4 },
-  sang: { to: 6, and: 4 },
-  on: { the: 9, a: 1 },
-  to: { the: 9, a: 1 },
-  and: { the: 6, ran: 3, sat: 1 },
-  mat: { and: 1 },
-  moon: { and: 1 },
-};
+TEMPERATURE = 0.3
 
-function chances(row) {
-  let sum = 0;
-  for (const word in row) sum += row[word];
-  const out = {};
-  for (const word in row) out[word] = row[word] / sum;
-  return out;
+FOLLOWS = {
+    'the': {'cat': 10, 'dog': 6, 'mat': 3, 'moon': 1},
+    'a': {'cat': 5, 'dog': 3, 'moon': 2},
+    'cat': {'sat': 6, 'ran': 3, 'sang': 1},
+    'dog': {'ran': 5, 'sat': 4, 'sang': 1},
+    'sat': {'on': 8, 'and': 2},
+    'ran': {'to': 6, 'and': 4},
+    'sang': {'to': 6, 'and': 4},
+    'on': {'the': 9, 'a': 1},
+    'to': {'the': 9, 'a': 1},
+    'and': {'the': 6, 'ran': 3, 'sat': 1},
+    'mat': {'and': 1},
+    'moon': {'and': 1},
 }
 
-function dice(seed) {
-  let now = seed * 16807 + 11;
-  return () => {
-    now = (now * 48271) % 2147483647;
-    return now / 2147483647;
-  };
-}
 
-function drawn(next, roll) {
-  let last = null;
-  for (const word in next) {
-    if (next[word] > 0) last = word;
-    roll -= next[word];
-    if (roll < 0) return word;
-  }
-  return last;
-}
+def chances(row):
+    total = sum(row.values())
+    return {word: one / total for word, one in row.items()}
 
-function heated(next, temperature) {
-  let most = 0;
-  for (const word in next) most = Math.max(most, next[word]);
-  const raised = {};
-  for (const word in next) {
-    raised[word] = next[word] === most ? 1 : Math.pow(next[word] / most, 1 / temperature);
-  }
-  return chances(raised);
-}
 
-function write(word, length, temperature, seed) {
-  const roll = dice(seed);
-  const text = [word];
-  while (text.length < length) {
-    word = drawn(heated(chances(FOLLOWS[word]), temperature), roll());
-    text.push(word);
-  }
-  return text.join(' ');
-}
+def dice(seed):
+    now = seed * 16807 + 11
 
-for (const temperature of [0.1, 0.5, 1, 2, 10]) {
-  const bars = Object.values(heated(chances(FOLLOWS.the), temperature));
-  console.log('@bars chances-after-the', JSON.stringify(bars.map((one) => Number(one.toFixed(3)))));
-  console.log('at', String(temperature).padEnd(3), write('the', 12, temperature, 24));
-}
-const yours = heated(chances(FOLLOWS.the), TEMPERATURE);
-console.log('At your setting of', TEMPERATURE, 'the cat has', yours.cat.toFixed(3), 'after "the":');
-console.log(write('the', 12, TEMPERATURE, 24));
+    def roll():
+        nonlocal now
+        now = now * 48271 % 2147483647
+        return now / 2147483647
 
-function choices(next) {
-  let sum = 0;
-  for (const word in next) {
-    const p = next[word];
-    if (p > 0) sum -= p * Math.log2(p);
-  }
-  return 2 ** sum;
-}
+    return roll
 
-for (const temperature of [0.1, 0.5, 1, 2, 10]) {
-  const many = choices(heated(chances(FOLLOWS.the), temperature));
-  console.log('at', String(temperature).padEnd(3), 'about', many.toFixed(2), 'choices');
-  console.log('@line choices-after-the', temperature, Number(many.toFixed(2)));
-}
+
+def drawn(row, roll):
+    last = None
+    for word, chance in row.items():
+        if chance > 0:
+            last = word
+        roll -= chance
+        if roll < 0:
+            return word
+    return last
+
+
+def heated(row, temperature):
+    most = max(row.values())
+    power = 1 / temperature if temperature > 0 else math.inf
+    return chances({word: (chance / most) ** power for word, chance in row.items()})
+
+
+def write(word, length, temperature, seed):
+    roll = dice(seed)
+    text = [word]
+    while len(text) < length:
+        word = drawn(heated(chances(FOLLOWS[word]), temperature), roll())
+        text.append(word)
+    return ' '.join(text)
+
+
+for temperature in [0.1, 0.5, 1, 2, 10]:
+    row = heated(chances(FOLLOWS['the']), temperature)
+    print('@bars chances-after-the', [round(chance, 3) for chance in row.values()])
+    print('at', f'{temperature:<3}', write('the', 12, temperature, 24))
+yours = heated(chances(FOLLOWS['the']), TEMPERATURE)
+print('At your setting of', TEMPERATURE, 'the cat has', f'{yours["cat"]:.3f}', 'after "the":')
+print(write('the', 12, TEMPERATURE, 24))
+
+
+def choices(row):
+    entropy = 0
+    for p in row.values():
+        if p > 0:
+            entropy -= p * math.log2(p)
+    return 2 ** entropy
+
+
+for temperature in [0.1, 0.5, 1, 2, 10]:
+    many = choices(heated(chances(FOLLOWS['the']), temperature))
+    print('at', f'{temperature:<3}', 'about', f'{many:.2f}', 'choices')
+    print('@line choices-after-the', temperature, round(many, 2))
 ```
 
 # Only the likeliest few
@@ -580,176 +569,174 @@ Run it. The temperature is 2, and the three texts are the same still: whatever `
 
 > **Try it.** Write `kept` so that only the `k` likeliest words stay. What will `k` at 1 write? Decide, then run.
 
-```js start few.js
-const FOLLOWS = {
-  the: { cat: 10, dog: 6, mat: 3, moon: 1 },
-  a: { cat: 5, dog: 3, moon: 2 },
-  cat: { sat: 6, ran: 3, sang: 1 },
-  dog: { ran: 5, sat: 4, sang: 1 },
-  sat: { on: 8, and: 2 },
-  ran: { to: 6, and: 4 },
-  sang: { to: 6, and: 4 },
-  on: { the: 9, a: 1 },
-  to: { the: 9, a: 1 },
-  and: { the: 6, ran: 3, sat: 1 },
-  mat: { and: 1 },
-  moon: { and: 1 },
-};
+```python start few.py id=talk2-few-py
+import math
 
-// The numbers of one row, each divided by the sum of them all.
-function chances(row) {
-  let sum = 0;
-  for (const word in row) sum += row[word];
-  const out = {};
-  for (const word in row) out[word] = row[word] / sum;
-  return out;
+FOLLOWS = {
+    'the': {'cat': 10, 'dog': 6, 'mat': 3, 'moon': 1},
+    'a': {'cat': 5, 'dog': 3, 'moon': 2},
+    'cat': {'sat': 6, 'ran': 3, 'sang': 1},
+    'dog': {'ran': 5, 'sat': 4, 'sang': 1},
+    'sat': {'on': 8, 'and': 2},
+    'ran': {'to': 6, 'and': 4},
+    'sang': {'to': 6, 'and': 4},
+    'on': {'the': 9, 'a': 1},
+    'to': {'the': 9, 'a': 1},
+    'and': {'the': 6, 'ran': 3, 'sat': 1},
+    'mat': {'and': 1},
+    'moon': {'and': 1},
 }
 
-// A dice: the same seed gives the same rolls every time. A roll is a number from 0 up to 1.
-function dice(seed) {
-  let now = seed * 16807 + 11;
-  return () => {
-    now = (now * 48271) % 2147483647;
-    return now / 2147483647;
-  };
-}
 
-// Draws a word: each has a share of 0 to 1 as wide as its chance, and the roll lands in one.
-function drawn(next, roll) {
-  let last = null;
-  for (const word in next) {
-    if (next[word] > 0) last = word;
-    roll -= next[word];
-    if (roll < 0) return word;
-  }
-  return last;
-}
+# The numbers of one row, each divided by the sum of them all.
+def chances(row):
+    total = sum(row.values())
+    return {word: one / total for word, one in row.items()}
 
-function heated(next, temperature) {
-  let most = 0;
-  for (const word in next) most = Math.max(most, next[word]);
-  const raised = {};
-  for (const word in next) {
-    raised[word] = next[word] === most ? 1 : Math.pow(next[word] / most, 1 / temperature);
-  }
-  return chances(raised);
-}
 
-// The words of a row, the likeliest first.
-function likeliest(next) {
-  return Object.keys(next).sort((one, other) => next[other] - next[one]);
-}
+# A dice: the same seed gives the same rolls every time. A roll is a number from 0 up to 1.
+def dice(seed):
+    now = seed * 16807 + 11
 
-// The chances with only the k likeliest words left: the others are 0, and what stays adds up to 1.
-// `likeliest(next).slice(0, k)` is the list of those that stay, and `chances` divides by the sum.
-function kept(next, k) {
-  return next;
-}
+    def roll():
+        nonlocal now
+        now = now * 48271 % 2147483647
+        return now / 2147483647
 
-function write(word, length, temperature, k, seed) {
-  const roll = dice(seed);
-  const text = [word];
-  while (text.length < length) {
-    word = drawn(kept(heated(chances(FOLLOWS[word]), temperature), k), roll());
-    text.push(word);
-  }
-  return text.join(' ');
-}
+    return roll
 
-for (const k of [4, 2, 1]) {
-  const bars = Object.values(kept(heated(chances(FOLLOWS.the), 2), k));
-  console.log('@bars chances-after-the', JSON.stringify(bars.map((one) => Number(one.toFixed(3)))));
-  console.log('k is', k, ':', write('the', 14, 2, k, 3));
-}
+
+# Draws a word: each has a share of 0 to 1 as wide as its chance, and the roll lands in one.
+def drawn(row, roll):
+    last = None
+    for word, chance in row.items():
+        if chance > 0:
+            last = word
+        roll -= chance
+        if roll < 0:
+            return word
+    return last
+
+
+def heated(row, temperature):
+    most = max(row.values())
+    power = 1 / temperature if temperature > 0 else math.inf
+    return chances({word: (chance / most) ** power for word, chance in row.items()})
+
+
+# The words of a row, the likeliest first.
+def likeliest(row):
+    return sorted(row, key=row.get, reverse=True)
+
+
+# The chances with only the k likeliest words left: the others are 0, and what stays adds up to 1.
+# `likeliest(row)[:k]` is the list of those that stay, `word in stay` asks whether a word is one
+# of them, and `chances` divides by the sum.
+def kept(row, k):
+    return row
+
+
+def write(word, length, temperature, k, seed):
+    roll = dice(seed)
+    text = [word]
+    while len(text) < length:
+        word = drawn(kept(heated(chances(FOLLOWS[word]), temperature), k), roll())
+        text.append(word)
+    return ' '.join(text)
+
+
+for k in [4, 2, 1]:
+    row = kept(heated(chances(FOLLOWS['the']), 2), k)
+    print('@bars chances-after-the', [round(chance, 3) for chance in row.values()])
+    print('k is', k, ':', write('the', 14, 2, k, 3))
 ```
-```js tests
-check('the two likeliest of four', () => kept({ a: 0.1, b: 0.4, c: 0.3, d: 0.2 }, 2), { a: 0, b: 4 / 7, c: 3 / 7, d: 0 });
-check('the likeliest alone is sure', () => kept({ a: 0.2, b: 0.8 }, 1), { a: 0, b: 1 });
-check('as many as there are changes nothing', () => kept({ a: 0.25, b: 0.75 }, 2), { a: 0.25, b: 0.75 });
-check('nor does more than there are', () => kept({ a: 0.25, b: 0.75 }, 5), { a: 0.25, b: 0.75 });
-check('with k at 2 the cat never sings', () => write('the', 300, 2, 2, 5).includes('sang'), false);
+```python tests
+def to_six_places(row):
+    return {word: round(chance, 6) for word, chance in row.items()}
+
+check('the two likeliest of four', lambda: to_six_places(kept({'a': 0.1, 'b': 0.4, 'c': 0.3, 'd': 0.2}, 2)), to_six_places({'a': 0, 'b': 4 / 7, 'c': 3 / 7, 'd': 0}))
+check('the likeliest alone is sure', lambda: to_six_places(kept({'a': 0.2, 'b': 0.8}, 1)), {'a': 0, 'b': 1.0})
+check('as many as there are changes nothing', lambda: to_six_places(kept({'a': 0.25, 'b': 0.75}, 2)), {'a': 0.25, 'b': 0.75})
+check('nor does more than there are', lambda: to_six_places(kept({'a': 0.25, 'b': 0.75}, 5)), {'a': 0.25, 'b': 0.75})
+check('with k at 2 the cat never sings', lambda: 'sang' in write('the', 300, 2, 2, 5), False)
 ```
 ```done
 Hot, and held to the likeliest two: lively still, and the cat no longer sings or sits on the moon. Not every model lets you set these: some newer ones choose them themselves, and refuse a request that sets them.
 ```
-```js answer
-const FOLLOWS = {
-  the: { cat: 10, dog: 6, mat: 3, moon: 1 },
-  a: { cat: 5, dog: 3, moon: 2 },
-  cat: { sat: 6, ran: 3, sang: 1 },
-  dog: { ran: 5, sat: 4, sang: 1 },
-  sat: { on: 8, and: 2 },
-  ran: { to: 6, and: 4 },
-  sang: { to: 6, and: 4 },
-  on: { the: 9, a: 1 },
-  to: { the: 9, a: 1 },
-  and: { the: 6, ran: 3, sat: 1 },
-  mat: { and: 1 },
-  moon: { and: 1 },
-};
+```python answer
+import math
 
-function chances(row) {
-  let sum = 0;
-  for (const word in row) sum += row[word];
-  const out = {};
-  for (const word in row) out[word] = row[word] / sum;
-  return out;
+FOLLOWS = {
+    'the': {'cat': 10, 'dog': 6, 'mat': 3, 'moon': 1},
+    'a': {'cat': 5, 'dog': 3, 'moon': 2},
+    'cat': {'sat': 6, 'ran': 3, 'sang': 1},
+    'dog': {'ran': 5, 'sat': 4, 'sang': 1},
+    'sat': {'on': 8, 'and': 2},
+    'ran': {'to': 6, 'and': 4},
+    'sang': {'to': 6, 'and': 4},
+    'on': {'the': 9, 'a': 1},
+    'to': {'the': 9, 'a': 1},
+    'and': {'the': 6, 'ran': 3, 'sat': 1},
+    'mat': {'and': 1},
+    'moon': {'and': 1},
 }
 
-function dice(seed) {
-  let now = seed * 16807 + 11;
-  return () => {
-    now = (now * 48271) % 2147483647;
-    return now / 2147483647;
-  };
-}
 
-function drawn(next, roll) {
-  let last = null;
-  for (const word in next) {
-    if (next[word] > 0) last = word;
-    roll -= next[word];
-    if (roll < 0) return word;
-  }
-  return last;
-}
+def chances(row):
+    total = sum(row.values())
+    return {word: one / total for word, one in row.items()}
 
-function heated(next, temperature) {
-  let most = 0;
-  for (const word in next) most = Math.max(most, next[word]);
-  const raised = {};
-  for (const word in next) {
-    raised[word] = next[word] === most ? 1 : Math.pow(next[word] / most, 1 / temperature);
-  }
-  return chances(raised);
-}
 
-function likeliest(next) {
-  return Object.keys(next).sort((one, other) => next[other] - next[one]);
-}
+def dice(seed):
+    now = seed * 16807 + 11
 
-function kept(next, k) {
-  const stay = likeliest(next).slice(0, k);
-  const out = {};
-  for (const word in next) out[word] = stay.includes(word) ? next[word] : 0;
-  return chances(out);
-}
+    def roll():
+        nonlocal now
+        now = now * 48271 % 2147483647
+        return now / 2147483647
 
-function write(word, length, temperature, k, seed) {
-  const roll = dice(seed);
-  const text = [word];
-  while (text.length < length) {
-    word = drawn(kept(heated(chances(FOLLOWS[word]), temperature), k), roll());
-    text.push(word);
-  }
-  return text.join(' ');
-}
+    return roll
 
-for (const k of [4, 2, 1]) {
-  const bars = Object.values(kept(heated(chances(FOLLOWS.the), 2), k));
-  console.log('@bars chances-after-the', JSON.stringify(bars.map((one) => Number(one.toFixed(3)))));
-  console.log('k is', k, ':', write('the', 14, 2, k, 3));
-}
+
+def drawn(row, roll):
+    last = None
+    for word, chance in row.items():
+        if chance > 0:
+            last = word
+        roll -= chance
+        if roll < 0:
+            return word
+    return last
+
+
+def heated(row, temperature):
+    most = max(row.values())
+    power = 1 / temperature if temperature > 0 else math.inf
+    return chances({word: (chance / most) ** power for word, chance in row.items()})
+
+
+def likeliest(row):
+    return sorted(row, key=row.get, reverse=True)
+
+
+def kept(row, k):
+    stay = likeliest(row)[:k]
+    return chances({word: chance if word in stay else 0 for word, chance in row.items()})
+
+
+def write(word, length, temperature, k, seed):
+    roll = dice(seed)
+    text = [word]
+    while len(text) < length:
+        word = drawn(kept(heated(chances(FOLLOWS[word]), temperature), k), roll())
+        text.append(word)
+    return ' '.join(text)
+
+
+for k in [4, 2, 1]:
+    row = kept(heated(chances(FOLLOWS['the']), 2), k)
+    print('@bars chances-after-the', [round(chance, 3) for chance in row.values()])
+    print('k is', k, ':', write('the', 14, 2, k, 3))
 ```
 
 ## Enough to be sure
@@ -757,127 +744,123 @@ Top-k keeps the same number of words whether the model is sure or not. **Top-p**
 
 At p = 0.75, how many words stay after `the`, after `sat`, after `and`? Decide, then run.
 
-> **Then.** Write `nucleus(next, p)`: only the fewest likeliest words whose chances add up to at least `p` stay.
+> **Then.** Write `nucleus(row, p)`: only the fewest likeliest words whose chances add up to at least `p` stay.
 
-```js start nucleus.js on
-// The fewest of the likeliest words whose chances reach p stay; the others are 0,
-// and what stays adds up to 1 again.
-function nucleus(next, p) {
-  return next;
-}
+```python start nucleus.py on
+# The fewest of the likeliest words whose chances reach p stay; the others are 0,
+# and what stays adds up to 1 again.
+def nucleus(row, p):
+    return row
 
-for (const word of ['the', 'sat', 'and']) {
-  const left = nucleus(chances(FOLLOWS[word]), 0.75);
-  const stay = Object.keys(left).filter((one) => left[one] > 0);
-  console.log('after', word.padEnd(4), 'at p = 0.75:', stay.join(', '));
-}
+
+for word in ['the', 'sat', 'and']:
+    left = nucleus(chances(FOLLOWS[word]), 0.75)
+    stay = [one for one in left if left[one] > 0]
+    print('after', f'{word:<4}', 'at p = 0.75:', ', '.join(stay))
 ```
-```js tests
-check('the two that reach 0.7', () => nucleus({ a: 0.125, b: 0.5, c: 0.25, d: 0.125 }, 0.7), { a: 0, b: 0.5 / 0.75, c: 0.25 / 0.75, d: 0 });
-check('a sure word stays alone', () => nucleus({ a: 0.9, b: 0.1 }, 0.8), { a: 1, b: 0 });
-check('p of 1 keeps them all', () => nucleus({ a: 0.75, b: 0.25 }, 1), { a: 0.75, b: 0.25 });
-check('after "sat", only "on"', () => nucleus(chances(FOLLOWS.sat), 0.75).and, 0);
+```python tests
+def to_six_places(row):
+    return {word: round(chance, 6) for word, chance in row.items()}
+
+check('the two that reach 0.7', lambda: to_six_places(nucleus({'a': 0.125, 'b': 0.5, 'c': 0.25, 'd': 0.125}, 0.7)), to_six_places({'a': 0, 'b': 0.5 / 0.75, 'c': 0.25 / 0.75, 'd': 0}))
+check('a sure word stays alone', lambda: to_six_places(nucleus({'a': 0.9, 'b': 0.1}, 0.8)), {'a': 1.0, 'b': 0})
+check('p of 1 keeps them all', lambda: to_six_places(nucleus({'a': 0.75, 'b': 0.25}, 1)), {'a': 0.75, 'b': 0.25})
+check('after "sat", only "on"', lambda: nucleus(chances(FOLLOWS['sat']), 0.75)['and'], 0)
 ```
 ```done
-Where the model is sure, top-p keeps one word; where it is not, it keeps several. Since it bends with the model's own certainty, it is the commoner setting of the two.
+Where the model is sure, top-p keeps one word; where it is not, it keeps several. It bends with the model's own certainty, and is often offered beside top-k.
 ```
-```js answer
-const FOLLOWS = {
-  the: { cat: 10, dog: 6, mat: 3, moon: 1 },
-  a: { cat: 5, dog: 3, moon: 2 },
-  cat: { sat: 6, ran: 3, sang: 1 },
-  dog: { ran: 5, sat: 4, sang: 1 },
-  sat: { on: 8, and: 2 },
-  ran: { to: 6, and: 4 },
-  sang: { to: 6, and: 4 },
-  on: { the: 9, a: 1 },
-  to: { the: 9, a: 1 },
-  and: { the: 6, ran: 3, sat: 1 },
-  mat: { and: 1 },
-  moon: { and: 1 },
-};
+```python answer
+import math
 
-function chances(row) {
-  let sum = 0;
-  for (const word in row) sum += row[word];
-  const out = {};
-  for (const word in row) out[word] = row[word] / sum;
-  return out;
+FOLLOWS = {
+    'the': {'cat': 10, 'dog': 6, 'mat': 3, 'moon': 1},
+    'a': {'cat': 5, 'dog': 3, 'moon': 2},
+    'cat': {'sat': 6, 'ran': 3, 'sang': 1},
+    'dog': {'ran': 5, 'sat': 4, 'sang': 1},
+    'sat': {'on': 8, 'and': 2},
+    'ran': {'to': 6, 'and': 4},
+    'sang': {'to': 6, 'and': 4},
+    'on': {'the': 9, 'a': 1},
+    'to': {'the': 9, 'a': 1},
+    'and': {'the': 6, 'ran': 3, 'sat': 1},
+    'mat': {'and': 1},
+    'moon': {'and': 1},
 }
 
-function dice(seed) {
-  let now = seed * 16807 + 11;
-  return () => {
-    now = (now * 48271) % 2147483647;
-    return now / 2147483647;
-  };
-}
 
-function drawn(next, roll) {
-  let last = null;
-  for (const word in next) {
-    if (next[word] > 0) last = word;
-    roll -= next[word];
-    if (roll < 0) return word;
-  }
-  return last;
-}
+def chances(row):
+    total = sum(row.values())
+    return {word: one / total for word, one in row.items()}
 
-function heated(next, temperature) {
-  let most = 0;
-  for (const word in next) most = Math.max(most, next[word]);
-  const raised = {};
-  for (const word in next) {
-    raised[word] = next[word] === most ? 1 : Math.pow(next[word] / most, 1 / temperature);
-  }
-  return chances(raised);
-}
 
-function likeliest(next) {
-  return Object.keys(next).sort((one, other) => next[other] - next[one]);
-}
+def dice(seed):
+    now = seed * 16807 + 11
 
-function kept(next, k) {
-  const stay = likeliest(next).slice(0, k);
-  const out = {};
-  for (const word in next) out[word] = stay.includes(word) ? next[word] : 0;
-  return chances(out);
-}
+    def roll():
+        nonlocal now
+        now = now * 48271 % 2147483647
+        return now / 2147483647
 
-function write(word, length, temperature, k, seed) {
-  const roll = dice(seed);
-  const text = [word];
-  while (text.length < length) {
-    word = drawn(kept(heated(chances(FOLLOWS[word]), temperature), k), roll());
-    text.push(word);
-  }
-  return text.join(' ');
-}
+    return roll
 
-for (const k of [4, 2, 1]) {
-  const bars = Object.values(kept(heated(chances(FOLLOWS.the), 2), k));
-  console.log('@bars chances-after-the', JSON.stringify(bars.map((one) => Number(one.toFixed(3)))));
-  console.log('k is', k, ':', write('the', 14, 2, k, 3));
-}
 
-function nucleus(next, p) {
-  const stay = [];
-  let sum = 0;
-  for (const word of likeliest(next)) {
-    if (sum >= p) break;
-    stay.push(word);
-    sum += next[word];
-  }
-  const out = {};
-  for (const word in next) out[word] = stay.includes(word) ? next[word] : 0;
-  return chances(out);
-}
+def drawn(row, roll):
+    last = None
+    for word, chance in row.items():
+        if chance > 0:
+            last = word
+        roll -= chance
+        if roll < 0:
+            return word
+    return last
 
-for (const word of ['the', 'sat', 'and']) {
-  const left = nucleus(chances(FOLLOWS[word]), 0.75);
-  const stay = Object.keys(left).filter((one) => left[one] > 0);
-  console.log('after', word.padEnd(4), 'at p = 0.75:', stay.join(', '));
-}
+
+def heated(row, temperature):
+    most = max(row.values())
+    power = 1 / temperature if temperature > 0 else math.inf
+    return chances({word: (chance / most) ** power for word, chance in row.items()})
+
+
+def likeliest(row):
+    return sorted(row, key=row.get, reverse=True)
+
+
+def kept(row, k):
+    stay = likeliest(row)[:k]
+    return chances({word: chance if word in stay else 0 for word, chance in row.items()})
+
+
+def write(word, length, temperature, k, seed):
+    roll = dice(seed)
+    text = [word]
+    while len(text) < length:
+        word = drawn(kept(heated(chances(FOLLOWS[word]), temperature), k), roll())
+        text.append(word)
+    return ' '.join(text)
+
+
+for k in [4, 2, 1]:
+    row = kept(heated(chances(FOLLOWS['the']), 2), k)
+    print('@bars chances-after-the', [round(chance, 3) for chance in row.values()])
+    print('k is', k, ':', write('the', 14, 2, k, 3))
+
+
+def nucleus(row, p):
+    stay = []
+    total = 0
+    for word in likeliest(row):
+        if total >= p:
+            break
+        stay.append(word)
+        total += row[word]
+    return chances({word: chance if word in stay else 0 for word, chance in row.items()})
+
+
+for word in ['the', 'sat', 'and']:
+    left = nucleus(chances(FOLLOWS[word]), 0.75)
+    stay = [one for one in left if left[one] > 0]
+    print('after', f'{word:<4}', 'at p = 0.75:', ', '.join(stay))
 ```
 
 # The same seed, the same answer
@@ -903,180 +886,176 @@ few -- a roll of the dice --> word{The next word}:::4
 
 > **Try it.** Write `written`: twelve words that begin with `the`, each drawn with these three settings.
 
-```js start seed.js
-const FOLLOWS = {
-  the: { cat: 10, dog: 6, mat: 3, moon: 1 },
-  a: { cat: 5, dog: 3, moon: 2 },
-  cat: { sat: 6, ran: 3, sang: 1 },
-  dog: { ran: 5, sat: 4, sang: 1 },
-  sat: { on: 8, and: 2 },
-  ran: { to: 6, and: 4 },
-  sang: { to: 6, and: 4 },
-  on: { the: 9, a: 1 },
-  to: { the: 9, a: 1 },
-  and: { the: 6, ran: 3, sat: 1 },
-  mat: { and: 1 },
-  moon: { and: 1 },
-};
-const WORDS = Object.keys(FOLLOWS);
+```python start seed.py id=talk2-seed-py
+import math
 
-// From "A model small enough to read": the numbers of one row, each divided by their sum.
-function chances(row) {
-  let sum = 0;
-  for (const word in row) sum += row[word];
-  const out = {};
-  for (const word in row) out[word] = row[word] / sum;
-  return out;
+FOLLOWS = {
+    'the': {'cat': 10, 'dog': 6, 'mat': 3, 'moon': 1},
+    'a': {'cat': 5, 'dog': 3, 'moon': 2},
+    'cat': {'sat': 6, 'ran': 3, 'sang': 1},
+    'dog': {'ran': 5, 'sat': 4, 'sang': 1},
+    'sat': {'on': 8, 'and': 2},
+    'ran': {'to': 6, 'and': 4},
+    'sang': {'to': 6, 'and': 4},
+    'on': {'the': 9, 'a': 1},
+    'to': {'the': 9, 'a': 1},
+    'and': {'the': 6, 'ran': 3, 'sat': 1},
+    'mat': {'and': 1},
+    'moon': {'and': 1},
 }
+WORDS = list(FOLLOWS)  # its names, in their order
 
-// From "Temperature": the chances at a temperature.
-function heated(next, temperature) {
-  let most = 0;
-  for (const word in next) most = Math.max(most, next[word]);
-  const raised = {};
-  for (const word in next) {
-    raised[word] = next[word] === most ? 1 : Math.pow(next[word] / most, 1 / temperature);
-  }
-  return chances(raised);
-}
 
-// From "Only the likeliest few": the chances with only the k likeliest words left.
-function kept(next, k) {
-  const stay = Object.keys(next).sort((one, other) => next[other] - next[one]).slice(0, k);
-  const out = {};
-  for (const word in next) out[word] = stay.includes(word) ? next[word] : 0;
-  return chances(out);
-}
+# From "A model small enough to read": the numbers of one row, each divided by their sum.
+def chances(row):
+    total = sum(row.values())
+    return {word: one / total for word, one in row.items()}
 
-// A dice: the same seed gives the same rolls every time. `const roll = dice(5)` begins one,
-// and each `roll()` after it is its next number, from 0 up to 1.
-function dice(seed) {
-  let now = seed * 16807 + 11;
-  return () => {
-    now = (now * 48271) % 2147483647;
-    return now / 2147483647;
-  };
-}
 
-// Draws a word: each has a share of 0 to 1 as wide as its chance, and the roll lands in one.
-function drawn(next, roll) {
-  let last = null;
-  for (const word in next) {
-    if (next[word] > 0) last = word;
-    roll -= next[word];
-    if (roll < 0) return word;
-  }
-  return last;
-}
+# From "Temperature": the chances at a temperature.
+def heated(row, temperature):
+    most = max(row.values())
+    power = 1 / temperature if temperature > 0 else math.inf
+    return chances({word: (chance / most) ** power for word, chance in row.items()})
 
-// Twelve words with a space between them. The first is "the". Each next one is drawn from the row
-// of the word before it: its chances, at this temperature, held to the k likeliest, by one roll.
-function written(seed, temperature, k) {
-  return 'the';
-}
 
-const rows = [];
-for (const [seed, temperature, k] of [[7, 1, 4], [7, 1, 4], [8, 1, 4], [7, 0.1, 4], [8, 0.1, 4]]) {
-  const text = written(seed, temperature, k);
-  console.log('seed', seed, 'at', String(temperature).padEnd(3), ':', text);
-  rows.push(text.split(' ').map((word) => WORDS.indexOf(word)));
-}
-console.log('@grid words-drawn', JSON.stringify(rows));
+# From "Only the likeliest few": the chances with only the k likeliest words left.
+def kept(row, k):
+    stay = sorted(row, key=row.get, reverse=True)[:k]
+    return chances({word: chance if word in stay else 0 for word, chance in row.items()})
+
+
+# A dice: the same seed gives the same rolls every time. `roll = dice(5)` begins one,
+# and each `roll()` after it is its next number, from 0 up to 1.
+def dice(seed):
+    now = seed * 16807 + 11
+
+    def roll():
+        nonlocal now
+        now = now * 48271 % 2147483647
+        return now / 2147483647
+
+    return roll
+
+
+# Draws a word: each has a share of 0 to 1 as wide as its chance, and the roll lands in one.
+def drawn(row, roll):
+    last = None
+    for word, chance in row.items():
+        if chance > 0:
+            last = word
+        roll -= chance
+        if roll < 0:
+            return word
+    return last
+
+
+# Twelve words with a space between them. The first is "the". Each next one is drawn from the row
+# of the word before it: its chances, at this temperature, held to the k likeliest, by one roll.
+def written(seed, temperature, k):
+    return 'the'
+
+
+rows = []
+for seed, temperature, k in [(7, 1, 4), (7, 1, 4), (8, 1, 4), (7, 0.1, 4), (8, 0.1, 4)]:
+    text = written(seed, temperature, k)
+    print('seed', seed, 'at', f'{temperature:<3}', ':', text)
+    rows.append([WORDS.index(word) for word in text.split()])
+print('@grid words-drawn', rows)
 ```
-```js tests
-check('twelve words that begin with "the"', () => [written(2, 1, 4).split(' ').length, written(2, 1, 4).split(' ')[0]], [12, 'the']);
-check('each word may follow the one before it', () => written(2, 1, 4).split(' ').every((word, at, text) => at === 0 || word in FOLLOWS[text[at - 1]]));
-check('the same seed and settings write the same', () => written(7, 1, 4) === written(7, 1, 4));
-check('and still do after another seed was asked for', () => [written(3, 1, 4), written(4, 1, 4), written(3, 1, 4)].map((one) => one === written(3, 1, 4)), [true, false, true]);
-check('another seed writes something else', () => written(7, 1, 4) !== written(8, 1, 4));
-check('so does a seed two on: 7 and 9', () => written(7, 1, 4) !== written(9, 1, 4));
-check('seed 7 at temperature 1, with k at 4', () => written(7, 1, 4), 'the dog sang to a dog sat on the dog sat on');
-check('with k at 1 the likeliest is taken every time', () => written(5, 1, 1), 'the cat sat on the cat sat on the cat sat on');
-check('with k at 2 the cat never sings, hot as it is', () => [1, 2, 3, 4, 5, 6, 7, 8, 9].some((seed) => written(seed, 2, 2).includes('sang')), false);
-check('with every word let in, it sings for some seed', () => [1, 2, 3, 4, 5, 6, 7, 8, 9].some((seed) => written(seed, 2, 4).includes('sang')));
-check('the temperature is used: seed 6 writes other things at 0.1 and at 10', () => written(6, 0.1, 4) !== written(6, 10, 4));
+```python tests
+def each_may_follow(words):
+    return all(word in FOLLOWS[before] for before, word in zip(words, words[1:]))
+
+check('twelve words that begin with "the"', lambda: [len(written(2, 1, 4).split()), written(2, 1, 4).split()[0]], [12, 'the'])
+check('each word may follow the one before it', lambda: each_may_follow(written(2, 1, 4).split()))
+check('the same seed and settings write the same', lambda: written(7, 1, 4) == written(7, 1, 4))
+check('and still do after another seed was asked for', lambda: [one == written(3, 1, 4) for one in [written(3, 1, 4), written(4, 1, 4), written(3, 1, 4)]], [True, False, True])
+check('another seed writes something else', lambda: written(7, 1, 4) != written(8, 1, 4))
+check('so does a seed two on: 7 and 9', lambda: written(7, 1, 4) != written(9, 1, 4))
+check('seed 7 at temperature 1, with k at 4', lambda: written(7, 1, 4), 'the dog sang to a dog sat on the dog sat on')
+check('with k at 1 the likeliest is taken every time', lambda: written(5, 1, 1), 'the cat sat on the cat sat on the cat sat on')
+check('with k at 2 the cat never sings, hot as it is', lambda: any('sang' in written(seed, 2, 2) for seed in range(1, 10)), False)
+check('with every word let in, it sings for some seed', lambda: any('sang' in written(seed, 2, 4) for seed in range(1, 10)))
+check('the temperature is used: seed 6 writes other things at 0.1 and at 10', lambda: written(6, 0.1, 4) != written(6, 10, 4))
 ```
 ```done
 Cold, the seed hardly matters: the likeliest is taken nearly every time, whatever is rolled. A real model takes a seed too, where its maker offers one, and then the same seed and settings give the same reply nearly every time.
 ```
-```js answer
-const FOLLOWS = {
-  the: { cat: 10, dog: 6, mat: 3, moon: 1 },
-  a: { cat: 5, dog: 3, moon: 2 },
-  cat: { sat: 6, ran: 3, sang: 1 },
-  dog: { ran: 5, sat: 4, sang: 1 },
-  sat: { on: 8, and: 2 },
-  ran: { to: 6, and: 4 },
-  sang: { to: 6, and: 4 },
-  on: { the: 9, a: 1 },
-  to: { the: 9, a: 1 },
-  and: { the: 6, ran: 3, sat: 1 },
-  mat: { and: 1 },
-  moon: { and: 1 },
-};
-const WORDS = Object.keys(FOLLOWS);
+```python answer
+import math
 
-function chances(row) {
-  let sum = 0;
-  for (const word in row) sum += row[word];
-  const out = {};
-  for (const word in row) out[word] = row[word] / sum;
-  return out;
+FOLLOWS = {
+    'the': {'cat': 10, 'dog': 6, 'mat': 3, 'moon': 1},
+    'a': {'cat': 5, 'dog': 3, 'moon': 2},
+    'cat': {'sat': 6, 'ran': 3, 'sang': 1},
+    'dog': {'ran': 5, 'sat': 4, 'sang': 1},
+    'sat': {'on': 8, 'and': 2},
+    'ran': {'to': 6, 'and': 4},
+    'sang': {'to': 6, 'and': 4},
+    'on': {'the': 9, 'a': 1},
+    'to': {'the': 9, 'a': 1},
+    'and': {'the': 6, 'ran': 3, 'sat': 1},
+    'mat': {'and': 1},
+    'moon': {'and': 1},
 }
+WORDS = list(FOLLOWS)
 
-function heated(next, temperature) {
-  let most = 0;
-  for (const word in next) most = Math.max(most, next[word]);
-  const raised = {};
-  for (const word in next) {
-    raised[word] = next[word] === most ? 1 : Math.pow(next[word] / most, 1 / temperature);
-  }
-  return chances(raised);
-}
 
-function kept(next, k) {
-  const stay = Object.keys(next).sort((one, other) => next[other] - next[one]).slice(0, k);
-  const out = {};
-  for (const word in next) out[word] = stay.includes(word) ? next[word] : 0;
-  return chances(out);
-}
+def chances(row):
+    total = sum(row.values())
+    return {word: one / total for word, one in row.items()}
 
-function dice(seed) {
-  let now = seed * 16807 + 11;
-  return () => {
-    now = (now * 48271) % 2147483647;
-    return now / 2147483647;
-  };
-}
 
-function drawn(next, roll) {
-  let last = null;
-  for (const word in next) {
-    if (next[word] > 0) last = word;
-    roll -= next[word];
-    if (roll < 0) return word;
-  }
-  return last;
-}
+def heated(row, temperature):
+    most = max(row.values())
+    power = 1 / temperature if temperature > 0 else math.inf
+    return chances({word: (chance / most) ** power for word, chance in row.items()})
 
-function written(seed, temperature, k) {
-  const roll = dice(seed);
-  let word = 'the';
-  const text = [word];
-  while (text.length < 12) {
-    word = drawn(kept(heated(chances(FOLLOWS[word]), temperature), k), roll());
-    text.push(word);
-  }
-  return text.join(' ');
-}
 
-const rows = [];
-for (const [seed, temperature, k] of [[7, 1, 4], [7, 1, 4], [8, 1, 4], [7, 0.1, 4], [8, 0.1, 4]]) {
-  const text = written(seed, temperature, k);
-  console.log('seed', seed, 'at', String(temperature).padEnd(3), ':', text);
-  rows.push(text.split(' ').map((word) => WORDS.indexOf(word)));
-}
-console.log('@grid words-drawn', JSON.stringify(rows));
+def kept(row, k):
+    stay = sorted(row, key=row.get, reverse=True)[:k]
+    return chances({word: chance if word in stay else 0 for word, chance in row.items()})
+
+
+def dice(seed):
+    now = seed * 16807 + 11
+
+    def roll():
+        nonlocal now
+        now = now * 48271 % 2147483647
+        return now / 2147483647
+
+    return roll
+
+
+def drawn(row, roll):
+    last = None
+    for word, chance in row.items():
+        if chance > 0:
+            last = word
+        roll -= chance
+        if roll < 0:
+            return word
+    return last
+
+
+def written(seed, temperature, k):
+    roll = dice(seed)
+    word = 'the'
+    text = [word]
+    while len(text) < 12:
+        word = drawn(kept(heated(chances(FOLLOWS[word]), temperature), k), roll())
+        text.append(word)
+    return ' '.join(text)
+
+
+rows = []
+for seed, temperature, k in [(7, 1, 4), (7, 1, 4), (8, 1, 4), (7, 0.1, 4), (8, 0.1, 4)]:
+    text = written(seed, temperature, k)
+    print('seed', seed, 'at', f'{temperature:<3}', ':', text)
+    rows.append([WORDS.index(word) for word in text.split()])
+print('@grid words-drawn', rows)
 ```
 
 <!-- cell -->
