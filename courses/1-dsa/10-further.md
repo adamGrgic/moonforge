@@ -684,7 +684,7 @@ simContract(
 );
 ```
 
-**In practice.** Nothing can be taken out of such a filter: setting its bits back to 0 might also remove something else. Where things come and go, a counting Bloom filter keeps a small number in each place, and not a bit.
+**In practice.** Two filters with as many bits and the same hashes can be joined: a bit is 1 where it is 1 in either. That is the filter of both lists. So machines that each saw some addresses can share what they saw.
 
 > **Try it.** Write `put` and `maybe`, with the three places that `places` gives.
 

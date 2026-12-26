@@ -11,7 +11,7 @@ The usual way to keep one is, for each thing, the list of its **neighbours**. Be
 
 ![The five links of the lesson, each a line, since each goes both ways: 2 has three neighbours, and 4 has one](figures/links.svg)
 
-**In practice.** For a million people the table has a million million places. Nearly all hold a 0, since each person knows only a few of the others. Such a table is called a sparse matrix, and programs usually keep only what is not 0.
+**In practice.** A table that is nearly all zeros is called a sparse matrix. Programs keep only what is not 0, and where it stands. The table of which page links to which is one: a page links to a few others, of thousands of millions.
 
 > **Try it.** Write `neighbours(links)`. Each link goes both ways. Every thing has an entry, its neighbours in the order in which they come.
 

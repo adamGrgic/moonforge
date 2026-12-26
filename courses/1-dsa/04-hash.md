@@ -148,7 +148,7 @@ p2[place 2]:::7 --> pear[pear: 5]:::0
 p3[place 3]:::7 --> fig[fig: 2]:::0 --> kiwi[kiwi: 4]:::0 --> lime[lime: 1]:::0
 ```
 
-**In practice.** Somebody may choose keys that all land in one place, and a server slows to a crawl. This is called hash flooding. Against it, Python stirs a secret random number into the hashes of words, a new one at each start.
+**In practice.** Python stirs a secret random number into the hash of every word, a new one each time it starts. So nobody outside can work out which words will meet. It is called hash randomisation.
 
 > **Try it.** Write `get` and `put`. `put` must change a key that is there already, and not add it twice.
 
@@ -403,7 +403,7 @@ simContract(
 );
 ```
 
-**In practice.** Taking a key out needs care. An empty place would end the walk to keys that lie behind it, and they would seem lost. So many tables leave a mark there, called a tombstone, and walks go on past it.
+**In practice.** Python's own dictionary walks on to a free place too, but not to the next one. It jumps about, led by the whole of the key's hash, so that keys which begin at one place soon part, and do not pile up side by side.
 
 > **Try it.** Write `walk(row, key)`. It gives back the place of the key, or of the first empty one (`None`) after where it belongs.
 

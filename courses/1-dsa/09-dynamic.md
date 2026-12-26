@@ -227,7 +227,7 @@ simContract(
 );
 ```
 
-**In practice.** With the coins of the euro or the US dollar, greedy always gives the fewest. So a cashier can simply begin with the largest coin that fits. Coins with this property are called a canonical coin system.
+**In practice.** Until 1970 Britain had a half crown, worth 30 pence, and a florin, worth 24. For 48 pence, greedy gives 30, 12 and 6, though two florins would do. The coins of the euro and the dollar never fool it: such coins are called canonical.
 
 > **Try it.** Write `fewest(coins, amount)`, or None where it cannot be paid.
 

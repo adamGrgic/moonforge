@@ -434,7 +434,7 @@ simContract(
 );
 ```
 
-**In practice.** Daily counts of an illness often dip at weekends, when fewer cases are reported. So they are often shown as a seven-day moving average. Each window holds every day of the week once, and the weekly dip disappears.
+**In practice.** Daily counts of an illness often dip at weekends, when fewer cases are reported. A window of seven days holds every day of the week once, so its average does not dip. Charts of such counts are often drawn so.
 
 > **Try it.** Write `best(a, k)`: the largest sum of k neighbours. Use one loop, and no `sum` inside it.
 

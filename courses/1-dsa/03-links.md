@@ -1258,7 +1258,7 @@ simContract(
 );
 ```
 
-**In practice.** A full ring need not refuse. Linux keeps its own messages in one, and writes new ones over the oldest. So on a machine that has been on for long, `dmesg` may no longer show how it started.
+**In practice.** A sound card plays from a ring while the program fills it ahead. If the program falls behind, the card comes to places not yet filled, and a click is heard. This is called a buffer underrun.
 
 > **Try it.** Write `put` and `take`. `put` says False when the ring is full, `take` says None when it is empty.
 

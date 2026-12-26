@@ -74,7 +74,7 @@ simContract(
 );
 ```
 
-**In practice.** Real lists are often partly in order already, such as a sorted one with a few new things at the end. Python's own sort makes use of that. It grew out of Timsort, and sorts short stretches in much this way.
+**In practice.** Real lists are often partly in order already, such as a sorted one with a few new things at the end. Python's own sort looks first for such stretches, called runs, and keeps them whole. A list in order costs it one pass.
 
 > **Try it.** Finish `sort(a)`. It changes the list itself.
 
@@ -235,7 +235,7 @@ Steps, as the list grows. Press **Chart**, and see n log n stay near the floor w
 | 100,000 | 1,660,964 | 10,000,000,000 |
 | 1,000,000 | 19,931,569 | 1,000,000,000,000 |
 
-**In practice.** Several servers each write down what happens, in order of time. To read these records as one, nothing has to be sorted again: take the earliest of all the tops, again and again. With more than two piles it is called a k-way merge.
+**In practice.** Many databases write new data into small sorted files, and never change a file once it is written. Now and then they merge several into one larger file, as this lesson merges piles. It is called compaction.
 
 > **Try it.** Write `merge(a, b)`. `sort` is there already, and uses it.
 
@@ -881,7 +881,7 @@ What is left to look at after each split of a million, if each split halves it, 
 | 8 | 7,812 | 1,992,187 |
 | 10 | 1,953 | 1,998,046 |
 
-**In practice.** A median filter removes specks from a photo. Each point gets the middle value of those around it, and one wild value hardly moves the middle, as it would move an average. Only the middle one is needed, not the whole order.
+**In practice.** A median filter takes specks out of a photo. Each point gets the middle value of those around it, so one wild point is simply outvoted. At each point only the middle one is needed, not the whole order.
 
 > **Try it.** Write `largest(a, k)`: the k-th largest, with k = 1 for the largest of all. Build lists of the larger, the equal and the smaller ones.
 
