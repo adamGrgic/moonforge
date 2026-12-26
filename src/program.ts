@@ -184,24 +184,26 @@ export function linesOf(chart: Chart): { labels: string[]; series: { name: strin
 /** How many steps there are to go through: those of the longest picture after its first. */
 export const stepsOf = (drawings: readonly Drawing[]): number => Math.max(0, ...drawings.map((one) => (one.kind === 'chart' ? 0 : one.frames.length - 1)));
 
-/** What the checks of a Python lesson are written with. It catches what goes wrong, so that one that breaks does not hide the rest. */
+/** What the checks of a Python lesson are written with. It catches what goes wrong, so that one that breaks does not hide the rest.
+ *  A number is held to a millionth only where the one wanted is finite: a millionth of an endless one is endless, and takes any. */
 const PYTHON = `
 def check(says, got, want=True):
     try:
         got = got() if callable(got) else got
-        near = isinstance(want, float) and isinstance(got, (int, float)) and abs(got - want) <= 1e-6 * max(1.0, abs(want))
+        near = isinstance(want, float) and abs(want) < float('inf') and isinstance(got, (int, float)) and abs(got - want) <= 1e-6 * max(1.0, abs(want))
     except Exception as wrong:
         print(f"@no {says}: {type(wrong).__name__}: {wrong}".replace("\\n", " ")[:400])
         return
     print((f"@ok {says}" if near or got == want else f"@no {says}. It gave {got!r}, and should give {want!r}").replace("\\n", " ")[:400])
 `;
-/** The same for a JavaScript lesson: check('what it says', () => f(1), 2). Numbers are held to a millionth, also inside a list or an
- *  object. It uses the language's own alone, so that it runs wherever the lesson does. */
+/** The same for a JavaScript lesson: check('what it says', () => f(1), 2). Numbers are held to a millionth where the one wanted is
+ *  finite, also inside a list or an object; an endless one only by itself. It uses the language's own alone, so that it runs wherever
+ *  the lesson does. */
 const JAVASCRIPT = `
 function check(says, got, want = true) {
   const same = (one, other) =>
     typeof one === 'number' && typeof other === 'number'
-      ? one === other || Math.abs(one - other) <= 1e-6 * Math.max(1, Math.abs(other))
+      ? one === other || (Number.isFinite(other) && Math.abs(one - other) <= 1e-6 * Math.max(1, Math.abs(other)))
       : one !== null && other !== null && typeof one === 'object' && typeof other === 'object'
         ? Array.isArray(one) === Array.isArray(other) && Object.keys(one).length === Object.keys(other).length && Object.keys(other).every((key) => Object.keys(one).includes(key) && same(one[key], other[key]))
         : one === other;

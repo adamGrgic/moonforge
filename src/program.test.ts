@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { lessonOf } from './lessons.ts';
@@ -92,6 +93,35 @@ test('the checks of a JavaScript lesson say which are right, what one gave where
   assert.deepEqual(said, ['@ok four', '@no a list. It gave [2], and should give [3]', '@ok nearly', '@no breaks: ReferenceError: missing is not defined', '@ok true', '@no other names. It gave {"a":1}, and should give {"b":1}']);
   assert.deepEqual(readOutput(said.join('\n')).cases.map((one) => one.ok), [true, false, true, false, true, false]);
   assert.equal(joined('int main() {}', { file: 'x.c', tests: 'more' }), 'int main() {}\n\n\nmore\n', 'a language with no checks of its own is joined as it was');
+});
+
+/** Whether each check is right, run as a lesson's checks are run: JavaScript here, and Python by python3, as the courses' check runs it. */
+const rightIn = (language: 'py' | 'js', tests: readonly string[]): boolean[] => {
+  const whole = joined(language === 'py' ? 'import math\ninf = math.inf\n' : 'const inf = Infinity;\n', { file: `x.${language}`, tests: tests.join('\n') });
+  const said: string[] = [];
+  if (language === 'js') runInNewContext(whole, { console: { log: (line: string) => said.push(line) } });
+  else {
+    const ran = spawnSync('python3', ['-c', whole], { encoding: 'utf8' });
+    assert.equal(ran.error, undefined, 'python3 runs the Python checks: put it on the PATH and run the tests again');
+    assert.equal(ran.status, 0, ran.stderr);
+    said.push(...ran.stdout.trim().split('\n'));
+  }
+  return readOutput(said.join('\n')).cases.map((one) => one.ok);
+};
+
+test('A check that wants an endless number takes no other number.', () => {
+  assert.deepEqual(rightIn('py', ["check('a', 0, inf)", "check('b', 1e308, inf)", "check('c', 10 ** 300, inf)", "check('d', lambda: 0.0, -inf)"]), [false, false, false, false]);
+  assert.deepEqual(rightIn('js', ["check('a', 0, inf)", "check('b', 1e308, inf)", "check('c', () => 0, -inf)", "check('d', [1, 0], [1, inf])", "check('e', { x: 1e300 }, { x: inf })"]), [false, false, false, false, false]);
+});
+
+test('It takes the endless number of the same sign, and not of the other.', () => {
+  assert.deepEqual(rightIn('py', ["check('a', inf, inf)", "check('b', lambda: -inf, -inf)", "check('c', -inf, inf)", "check('d', inf, -inf)"]), [true, true, false, false]);
+  assert.deepEqual(rightIn('js', ["check('a', inf, inf)", "check('b', () => -inf, -inf)", "check('c', -inf, inf)", "check('d', inf, -inf)", "check('e', [1, -inf], [1, -inf])", "check('f', { x: inf }, { x: inf })", "check('g', [-inf], [inf])", "check('h', { x: -inf }, { x: inf })"]), [true, true, false, false, true, true, false, false]);
+});
+
+test('Numbers are still held to a millionth.', () => {
+  assert.deepEqual(rightIn('py', ["check('a', 0.1 + 0.2, 0.3)", "check('b', 1000000.5, 1000000.0)", "check('c', 4, 4.0000001)", "check('d', 1.00001, 1.0)", "check('e', 1000002.0, 1000000.0)"]), [true, true, true, false, false]);
+  assert.deepEqual(rightIn('js', ["check('a', 0.1 + 0.2, 0.3)", "check('b', 1000000.5, 1000000)", "check('c', [4], [4.0000001])", "check('d', { x: 1.00001 }, { x: 1 })", "check('e', 1000002, 1000000)"]), [true, true, true, false, false]);
 });
 
 const store = (held = new Map<string, string>()) => ({ held, read: (key: string) => held.get(key) ?? null, write: (key: string, value: string) => void held.set(key, value), lasting: true });
