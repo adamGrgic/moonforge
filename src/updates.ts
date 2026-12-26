@@ -486,8 +486,9 @@ class Look {
     const writes: [string, string][] = [];
     const took: Took = { ...this.taken.lessons[id]! };
     let { order } = this.taken;
-    for (const { field } of this.differs(id)) {
-      if (take) this.apply(id, field, writes);
+    // One already as it ships, as a file whose code was written just before is, is settled with the rest.
+    for (const { field, same } of this.fields(id).filter((one) => one.up && one.own)) {
+      if (take && !same) this.apply(id, field, writes);
       if (field === 'place') (order = putAfter(order, id, this.order)), grouped(took, this.now.get(id)!.group);
       else took[field] = this.now.get(id)![field];
       if (field === 'file') took.kind = this.now.get(id)!.kind;

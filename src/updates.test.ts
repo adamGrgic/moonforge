@@ -463,3 +463,21 @@ test('Undo of a taken name and place puts the lesson back as and where it was, a
   const restarted = new Tree(kept, 'u36', true);
   assert.deepEqual([restarted.update('u36-a').length, restarted.update('u36-c').length], [1, 1], 'also after a restart');
 });
+
+test('an update taken is settled: what is written in the lesson after does not bring its line again', () => {
+  const [A, B] = abc('u99');
+  ships('u99', A, B);
+  const kept = store();
+  const first = new Tree(kept, 'u99', true);
+  first.write('u99-a', 'my code');
+  ships('u99', { ...A, start: 'their code' }, B);
+  const bench = new Bench(kept, 'u99', { ships: true });
+  bench.open('u99-a');
+  assert.deepEqual(bench.update.map((one) => one.field), ['code']);
+  bench.settleUpdate(true);
+  assert.deepEqual(bench.update, []);
+  bench.write('u99-a', 'their code, and my answer');
+  assert.deepEqual(bench.update, [], 'and written in, it says no update');
+  const again = new Tree(kept, 'u99', true);
+  assert.deepEqual([again.words('u99-a'), again.update('u99-a')], ['their code, and my answer', []], 'nor the next time');
+});
