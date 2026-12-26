@@ -65,6 +65,24 @@ test('a change the person leaves changes nothing, and the agent is told they lef
   assert.equal(bench.codeOf('loop'), was);
 });
 
+test('a text the person changed before they pressed is not written over: the agent is told so, and makes it again itself', async () => {
+  const { act, bench, places, kept, answered } = changing();
+  const came = act('write', { id: 'loop', code: 'li t0, 3' });
+  bench.write('loop', `${bench.codeOf('loop')}\n# mine`);
+  const mine = bench.codeOf('loop');
+  const said = 'loop.s was changed since you read it, so nothing was written. Look at it again, and write from what it says now.';
+  assert.equal(await answered(came), said);
+  assert.equal(bench.codeOf('loop'), mine);
+  assert.deepEqual(bench.draftsOf('loop'), [], 'no draft is made of an agent’s text');
+  // The same in a part that is not open.
+  const first = places.part;
+  places.addPart('2 · More');
+  const later = act('write', { id: 'loop', code: 'li t0, 3' }, { project: first.id, open: false });
+  treeIn(kept, first).write('loop', 'li t0, 8');
+  assert.equal(await answered(later), said);
+  assert.equal(treeIn(kept, first).words('loop'), 'li t0, 8');
+});
+
 test('a lesson’s words are written the same way, and a notebook’s pieces with them, since a notebook is its lesson', async () => {
   const { act, bench, answered } = changing();
   await answered(act('write', { id: 'l-loop', text: 'A loop goes round.\n\n```asm\nli t0, 1\n```' }));

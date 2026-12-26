@@ -8,7 +8,7 @@ import { localFiles } from '../../moonglass/src/core/localfiles.ts';
 import { FigureTable, Plot, Segmented, useHeard } from '../../moonglass/src/preact/index.ts';
 import type { Artifact, Content, Type } from './artifacts.ts';
 import { artifactsOf, contentOf, csvOf, keptName, outputsOf, taken, TYPE_NAMES, TYPES } from './artifacts.ts';
-import type { Bench } from './bench.ts';
+import type { Bench, Wrote } from './bench.ts';
 import { EnginePicture, Steps } from './engine/panels.tsx';
 import { Compared } from './compareview.tsx';
 import { whatChanged } from './runs.ts';
@@ -81,10 +81,11 @@ function Earlier({ app, bench, file }: { app: MoonGlass; bench: Bench; file: str
   if (!runs.length) return null;
   const back = () => {
     if (!earlier) return;
-    const put = (text: string) => (bench.write(file, text), bench.onWritten(file, text));
-    put(earlier.code);
+    const put = ({ written, text }: Wrote) => void (written && bench.onWritten(file, text));
+    const back = earlier.code;
+    put(bench.write(file, back));
     bench.compare(null);
-    app.toasts.add('That code is back', { action: { label: 'Undo', run: () => put(code) } });
+    app.toasts.add('That code is back', { action: { label: 'Undo', run: () => put(bench.takeBack(file, code, back)) } });
   };
   return (
     <div class="af-runs">

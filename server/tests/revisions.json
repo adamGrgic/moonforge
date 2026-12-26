@@ -1,0 +1,7 @@
+[
+  { "text": "", "revision": "811c9dc59e3779b9" },
+  { "text": "li t0, 5", "revision": "9864c3fdabcea682" },
+  { "text": "li t0, 5\n", "revision": "dda07dd5b034f5c7" },
+  { "text": "li t0, 5\r\n", "revision": "b894cd2e8d826b29" },
+  { "text": "# Größe, 大きさ, 🌙\n\n```asm\nli t0, 1 # ä\n```\n", "revision": "132478fe11a72ab7" }
+]

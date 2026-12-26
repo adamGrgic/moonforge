@@ -84,7 +84,7 @@ function Update({ bench, title }: { bench: Bench; title: string }) {
 
 export function Lesson({ app, bench, onOpen }: { app: MoonGlass; bench: Bench; onOpen: (id: string) => void }) {
   useHeard(bench.listen);
-  const { answer, lessons, lesson } = bench;
+  const { answer, lessons, lesson, refusal } = bench;
   const lab = bench.tree.labOf(lesson);
   const [writing, setWriting] = useState<string | null>(null);
   if (!lesson && !bench.code)
@@ -130,8 +130,9 @@ export function Lesson({ app, bench, onOpen }: { app: MoonGlass; bench: Bench; o
         </button>
       )}
       {/* No paragraph of its own: what the kit draws from Markdown brings one. */}
-      <div class="mf-answer" role="status" data-right={answer ? String(answer.right) : undefined}>
-        {answer && (
+      <div class="mf-answer" role="status" data-right={answer && !refusal ? String(answer.right) : undefined}>
+        {refusal}
+        {answer && !refusal && (
           <>
             <strong>{answer.right ? 'That is it.' : 'Not yet.'}</strong> {answer.markdown ? <Prose source={answer.says} look="article" /> : answer.says}
           </>

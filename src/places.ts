@@ -646,14 +646,18 @@ export const keptIn = (kept: Shared, part: string): Shared => {
   const at = (key: string) => (part === FIRST ? key : key.replace(/^moonforge\./, own));
   return {
     read: (key) => kept.read(at(key)),
-    write: (key, value) => kept.write(at(key), value),
+    write: (key, value, from) => kept.write(at(key), value, from),
     lasting: kept.lasting,
     listen: (heard) =>
       kept.listen?.((key, value) => {
         if (part === FIRST ? !key.startsWith('moonforge.p.') : key.startsWith(own)) heard(part === FIRST ? key : `moonforge.${key.slice(own.length)}`, value);
       }) ?? (() => {}),
+    refused: (told) =>
+      kept.refused?.((key) => {
+        if (part === FIRST ? !key.startsWith('moonforge.p.') : key.startsWith(own)) told(part === FIRST ? key : `moonforge.${key.slice(own.length)}`);
+      }) ?? (() => {}),
   };
 };
 
 /** The tree of any part, also of one that is not open. */
-export const treeIn = (kept: Kept, part: Part): Tree => new Tree(keptIn(kept, part.id), part.begins, shipped(part));
+export const treeIn = (kept: Shared, part: Part): Tree => new Tree(keptIn(kept, part.id), part.begins, shipped(part));

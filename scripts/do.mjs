@@ -8,6 +8,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { doIn } from '../src/doing.ts';
 import { packsOf, standsOf } from '../src/course/packs.ts';
+import { revisionOf } from '../src/revision.ts';
+import { isText } from '../src/shared.ts';
 
 /** Who wrote it, as an open page is told: not itself, so it takes the change up. */
 const BY = 'command line';
@@ -34,8 +36,8 @@ const read = (name) => {
   }
 };
 const [port, secret] = [read('port'), read('secret')];
-const ask = async (method, path, body) => {
-  const answer = await fetch(`http://127.0.0.1:${port}${path}`, { method, headers: { 'x-secret': secret, 'x-page': BY }, body }).catch(() => null);
+const ask = async (method, path, body, heads = {}) => {
+  const answer = await fetch(`http://127.0.0.1:${port}${path}`, { method, headers: { 'x-secret': secret, 'x-page': BY, ...heads }, body }).catch(() => null);
   if (!answer) fail(`its server does not answer at 127.0.0.1:${port}: ./moonforge open starts it again.`);
   const said = await answer.json().catch(() => null);
   if (!answer.ok) fail(said?.says ?? `it was refused (${answer.status}).`);
@@ -49,5 +51,10 @@ const index = await fetch(`http://127.0.0.1:${port}/courses/index.json`).then((o
 standsOf(index.stands);
 const came = await doIn(kept, packsOf(index.courses), Array.isArray(index.courses), act, given, dry);
 if (came.refused) fail(came.said.join('\n'));
-for (const [name, text] of came.writes) await ask('PUT', `/api/kept/${name}`, text);
+// The text of a file or a lesson says which text it was made from, so that what somebody wrote meanwhile is not lost. The texts go
+// first, since what is kept of them all, the tree, may name one.
+for (const [name, text] of [...came.writes].sort(([one], [other]) => Number(isText(other)) - Number(isText(one)))) {
+  const said = await ask('PUT', `/api/kept/${name}`, text, isText(name) ? { 'x-from': kept[name] === undefined ? 'none' : revisionOf(kept[name]) } : {});
+  if (said.written === false) fail(`${name.replace(/^.*\.code\./, '')} was changed while this was done, so it was not written. Do it again, from what it says now.`);
+}
 console.log(came.said.join('\n'));

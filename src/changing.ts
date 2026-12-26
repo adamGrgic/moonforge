@@ -154,8 +154,9 @@ export interface Changing {
   treeOf: (part: Part) => Tree;
   bench: Bench;
   ask: Asking;
-  /** Told once words went into a file or a lesson, with what was there before, for what follows from it and the way back. */
-  wrote?: (part: Part, id: string, was: string) => void;
+  /** Told once words went into a file or a lesson, with what was there before and what was written, for what follows from it and the way
+   *  back, which takes out that change alone (`Bench.takeBack`). */
+  wrote?: (part: Part, id: string, was: string, wrote: string) => void;
   /** Says that something was deleted, with the way to have it back. */
   undone: (name: string, back: () => void) => void;
   /** Says that something was moved, a project to another workspace or a thing of a part elsewhere, with the way to have it back. */
@@ -205,14 +206,17 @@ export const changesOn = ({ places, treeOf, bench, ask, wrote, undone, moved, re
     const still = places.partOf(part.id);
     return still ? treeOf(still) : null;
   };
-  /** Words put into a file or a lesson, as the person's typing goes in. */
-  const put = (part: Part, id: string, text: string): string | void => {
+  /** Words put into a file or a lesson, made from the text `from`: where another is there by now, nothing is written. */
+  const put = (part: Part, id: string, text: string, from: string): string | void => {
     const tree = now(part);
-    if (!tree?.get(id)) return 'It was deleted before they pressed.';
-    const was = tree.words(id);
-    if (tree === bench.tree) bench.write(id, text);
+    const one = tree?.get(id);
+    if (!tree || !one) return 'It was deleted before they pressed.';
+    const refused = `${one.kind === 'lesson' ? tree.titleOf(one) : one.name} was changed since you read it, so nothing was written. Look at it again, and write from what it says now.`;
+    if (tree === bench.tree) {
+      if (!bench.write(id, text, from, 'agent').written) return refused;
+    } else if (tree.words(id) !== from) return refused;
     else tree.write(id, text);
-    wrote?.(part, id, was);
+    wrote?.(part, id, from, text);
   };
   /** Shown to them as a change, which is done once they press `does`; done at once where the agent changes things without asking. */
   const offered = (what: string, change: { title: string; says: string; older: string; newer: string; does: string }, done: () => string | void | Done): Asked | string | void | Done =>
@@ -299,7 +303,7 @@ export const changesOn = ({ places, treeOf, bench, ask, wrote, undone, moved, re
         const older = tree.words(one.id);
         if (older === text) return `${one.name} says that already.`;
         const name = one.kind === 'lesson' ? tree.titleOf(one) : one.name;
-        return offered(`The change to ${name}`, { title: `A change to ${name}`, says: `Offered by the agent, for ${where(part)}. It goes in as you see it here, and you can undo it after.`, older, newer: text, does: 'Put it in' }, () => put(part, one.id, text));
+        return offered(`The change to ${name}`, { title: `A change to ${name}`, says: `Offered by the agent, for ${where(part)}. It goes in as you see it here, and you can undo it after.`, older, newer: text, does: 'Put it in' }, () => put(part, one.id, text, older));
       },
     },
     {
@@ -417,7 +421,7 @@ export const changesOn = ({ places, treeOf, bench, ask, wrote, undone, moved, re
         const newer = saying(text, at, { [param.name]: to });
         if (newer === text) return `Line ${at} says that already.`;
         const part = places.part;
-        return offered(`The change to line ${at} of ${recipe.name}`, { title: `A change to ${recipe.name}`, says: `Offered by the agent: ${param.name} of line ${at} becomes ${to}.`, older: text, newer, does: 'Put it in' }, () => put(part, recipe.id, newer));
+        return offered(`The change to line ${at} of ${recipe.name}`, { title: `A change to ${recipe.name}`, says: `Offered by the agent: ${param.name} of line ${at} becomes ${to}.`, older: text, newer, does: 'Put it in' }, () => put(part, recipe.id, newer, text));
       },
     },
     {
@@ -528,7 +532,7 @@ export const changesOn = ({ places, treeOf, bench, ask, wrote, undone, moved, re
         const older = at.tree.words(one.id);
         const came = at.tree.came(one.id);
         if (older === came) return `${one.name} is as it came already.`;
-        return offered(`Putting ${one.name} back as it came`, { title: `Put ${one.name} back as it came?`, says: 'The agent asks to put it back as it came. What you wrote in it goes, and you can undo it after.', older, newer: came, does: 'Put it back' }, () => put(at.part, one.id, came));
+        return offered(`Putting ${one.name} back as it came`, { title: `Put ${one.name} back as it came?`, says: 'The agent asks to put it back as it came. What you wrote in it goes, and you can undo it after.', older, newer: came, does: 'Put it back' }, () => put(at.part, one.id, came, older));
       },
     },
     {

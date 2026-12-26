@@ -2,7 +2,7 @@
 // of them, or what one of them comes to as it runs. Pure but for where it is kept: the tree in one place, what is in each component
 // beside it under its own id.
 
-import type { Kept } from '../../moonglass/src/core/kept.ts';
+import type { Shared } from './shared.ts';
 import type { Lab } from './labs.ts';
 import type { Type } from './artifacts.ts';
 import type { Lesson } from './lessons.ts';
@@ -133,7 +133,7 @@ const fresh = (): string => Array.from(crypto.getRandomValues(new Uint8Array(10)
 
 export class Tree {
   private now: readonly Component[];
-  private readonly kept: Kept;
+  private readonly kept: Shared;
   private readonly heard = new Set<() => void>();
   private readonly of: Begins;
   /** What was taken of the lessons that ship, where the part is one that ships; null where it is somebody's own. */
@@ -141,7 +141,7 @@ export class Tree {
   private marked: Map<string, Mark> | null = null;
 
   /** `ships` where it is a part that comes with the app or a package: what is new of it is merged with what is there (updates.ts). */
-  constructor(kept: Kept, of: Begins = 'labs', ships = false) {
+  constructor(kept: Shared, of: Begins = 'labs', ships = false) {
     this.kept = kept;
     this.of = of;
     this.now = read(kept.read(KEY), of);
@@ -283,7 +283,7 @@ export class Tree {
     return this.lab(id)?.start ?? '';
   }
   write(id: string, text: string): void {
-    this.kept.write(`moonforge.code.${id}`, text);
+    this.kept.write(`moonforge.code.${id}`, text, this.words(id));
     this.marked = null;
   }
 

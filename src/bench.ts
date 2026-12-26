@@ -2,7 +2,9 @@
 // assembly among them and of the recipe, and where in each we are.
 
 import type { CodeProblem } from '../../moonglass/src/core/code.ts';
+import { bothIn } from './revision.ts';
 import type { Shared } from './shared.ts';
+import { draftOf, draftsIn, withDraft } from './shared.ts';
 import type { TransportModel } from '../../moonglass/src/core/transport.ts';
 import type { Answer, AssemblyLab, Lab } from './labs.ts';
 import type { Machine, Program } from './riscv.ts';
@@ -26,6 +28,13 @@ import type { Differs } from './updates.ts';
 import { CODES, isCode, isOwn, Tree } from './tree.ts';
 
 const WHERE = 'moonforge.where';
+
+/** What came of a write, and the text that is there now: what was written, with what was written since in other places where there was
+ *  some; or where it was refused, what was there. */
+export interface Wrote {
+  written: boolean;
+  text: string;
+}
 
 export class Bench {
   /** The project that is open: all that is shown is something of it. */
@@ -53,6 +62,8 @@ export class Bench {
   answer: Answer | null = null;
   /** What checking said last of each file, while it is not written again: each step of a lesson shows its own under it. */
   readonly answers = new Map<string, Answer>();
+  /** That a text was refused, in a sentence, until something else is opened or an answer is asked for. */
+  refusal: string | null = null;
   /** A line somebody points at in the code being worked on, with a few words: until the code or the step is another. */
   pointed: { line: number; says: string } | null = null;
   private readonly heard = new Set<() => void>();
@@ -109,7 +120,8 @@ export class Bench {
     this.programs.enter(kept);
     this.compared = null;
     this.answers.clear();
-    const all = [this.tree.listen(() => this.changed()), kept.listen?.((key, value) => this.came(key, value))];
+    this.refusal = null;
+    const all = [this.tree.listen(() => this.changed()), kept.listen?.((key, value) => this.came(key, value)), kept.refused?.((key) => this.wasRefused(key.slice('moonforge.code.'.length)))];
     this.unheard = () => all.forEach((one) => one?.());
     this.code = this.simulation = null;
     for (const kind of CODES) this.shown[kind] = null;
@@ -186,6 +198,7 @@ export class Bench {
     this.chosen = one?.id ?? null;
     this.chosenOutput = null;
     this.answer = null;
+    this.refusal = null;
     this.pointed = null;
     // A lesson is opened with the code it is about.
     if (one?.kind === 'simulation') this.simulation = one;
@@ -358,7 +371,24 @@ export class Bench {
     if (to) this.open((!isOwn(to) && this.tree.beside(to, CODES)?.id) || to.id);
   }
 
-  write(id: string, code: string): void {
+  /**
+   * Writes the text of a file or a lesson. `from` is the text it was made from, for whoever held one while others may have written; where
+   * none is said, it is the one that is there. Where that is another by now, a person's is put together with it if the two changed
+   * different places, and is else refused and kept as a draft. An agent's is refused, and is the agent's to write again.
+   */
+  write(id: string, code: string, from = this.codeOf(id), by: 'person' | 'agent' = 'person'): Wrote {
+    const there = this.codeOf(id);
+    if (from !== there && code !== there) {
+      const both = by === 'agent' ? null : bothIn(from, code, there);
+      if (both === null) {
+        if (by === 'person') {
+          this.draft(id, code);
+          this.wasRefused(id);
+        }
+        return { written: false, text: there };
+      }
+      code = both;
+    }
     const one = this.tree.get(id);
     // What there was before the first change is the first run there is to go back to.
     if (isCode(one) && !this.runs.of(id).length && code !== this.codeOf(id)) this.runs.note(id, this.runOfNow(id));
@@ -369,6 +399,28 @@ export class Bench {
     this.pointed = null;
     if (id === this.assembly?.id) this.read();
     if (id === this.recipe?.id) this.cook();
+    this.tell();
+    return { written: true, text: code };
+  }
+  /** Takes one change out of a text, that from `was` to `wrote`, and leaves what was written since. Where that is in the same place the
+   *  two cannot be told apart: nothing is taken out, and what was there before the change is kept as a draft. */
+  takeBack(id: string, was: string, wrote: string): Wrote {
+    const there = this.codeOf(id);
+    const without = bothIn(wrote, was, there);
+    if (without !== null) return this.write(id, without);
+    this.draft(id, was);
+    this.wasRefused(id, 'was changed since in the same place, so Undo took nothing out. The text from before that change is kept beside it.');
+    return { written: false, text: there };
+  }
+  /** The texts of a file or a lesson that were refused, the last one last. */
+  draftsOf = (id: string): string[] => draftsIn(this.kept.read(draftOf(`moonforge.code.${id}`)));
+  private draft(id: string, text: string): void {
+    const key = draftOf(`moonforge.code.${id}`);
+    this.kept.write(key, withDraft(this.kept.read(key), text));
+  }
+  private wasRefused(id: string, says = 'was changed elsewhere while you wrote, in the same place. The newer text stands, and yours is kept beside it.'): void {
+    const one = this.tree.get(id);
+    this.refusal = `${one ? (one.kind === 'lesson' ? this.tree.titleOf(one) : one.name) : 'A text'} ${says}`;
     this.tell();
   }
 
@@ -435,6 +487,7 @@ export class Bench {
   /** An answer, of the code being worked on: kept for its file, and its file kept as right where it is. A step right lets the step
    *  after it that goes on from it begin, as the learner's own code here with its own after it, where nothing is written there yet. */
   private noted(answer: Answer | null): void {
+    this.refusal = null;
     this.answer = answer;
     const { code } = this;
     if (!code || !answer) return;

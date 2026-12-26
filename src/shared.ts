@@ -1,22 +1,267 @@
 // What is kept, shared by every window the app is open in: a change made in one is heard in the others. The app's server tells them
 // (ask/link.ts); with no server it is this browser's own store, which tells its other tabs.
+//
+// The text of a file or a lesson is written from the text it was made from, and the two are compared where it is kept, in one step
+// across windows. Where another window wrote first, what each changed is put together if they changed different places; if they
+// changed the same place, the newer text stands and the other is kept beside it as a draft. All else is written as it is said.
 
 import type { Kept } from '../../moonglass/src/core/kept.ts';
+import { bothIn, revisionOf } from './revision.ts';
 
 export interface Shared extends Kept {
-  /** Hears what another window wrote; what this one writes is not heard. */
+  /** `from`, for the text of a file or a lesson: the text it was made from, where nothing is kept of it yet and it is seen as it came. */
+  write: (key: string, value: string, from?: string) => void;
+  /** Hears what another window wrote; what this one writes is not heard, but for where it was put together with another's. */
   listen?: (heard: (key: string, value: string) => void) => () => void;
+  /** Told the name of a text this window wrote that was refused, and is kept as a draft. */
+  refused?: (told: (key: string) => void) => () => void;
 }
 
-export const sharedHere = (kept: Kept): Shared => ({
-  read: kept.read,
-  write: (key, value) => {
-    if (kept.read(key) !== value) kept.write(key, value);
-  },
-  lasting: kept.lasting,
-  listen: (heard) => {
-    const on = ({ key, newValue }: StorageEvent) => void (key !== null && newValue !== null && heard(key, newValue));
-    addEventListener('storage', on);
-    return () => removeEventListener('storage', on);
-  },
-});
+const TEXT = /^(moonforge\.(?:p\.[a-z0-9]+\.)?)(?:code|draft)\./;
+/** Whether it is a text, whose writes are compared: that of a file or a lesson, or the drafts beside one. */
+export const isText = (key: string): boolean => TEXT.test(key);
+/** Where the texts that were refused of a file or a lesson are kept: `moonforge.draft.<id>`, a line of JSON for each, the last one last. */
+export const draftOf = (key: string): string => key.replace(TEXT, '$1draft.');
+const isDraft = (key: string) => draftOf(key) === key;
+const linesOf = (said: string | null): string[] => (said ?? '').split('\n').filter(Boolean);
+export const draftsIn = (said: string | null): string[] =>
+  linesOf(said).flatMap((line) => {
+    try {
+      const text = JSON.parse(line) as unknown;
+      return typeof text === 'string' ? [text] : [];
+    } catch {
+      return [];
+    }
+  });
+export const withDraft = (said: string | null, text: string): string => [...new Set([...linesOf(said), JSON.stringify(text)])].join('\n');
+/** Drafts two windows changed at once: those there, without the ones taken out here, and with the ones put in here. */
+const draftsBoth = (from: string, mine: string, theirs: string): string => {
+  const [was, now] = [new Set(linesOf(from)), new Set(linesOf(mine))];
+  return [...new Set([...linesOf(theirs).filter((one) => now.has(one) || !was.has(one)), ...[...now].filter((one) => !was.has(one))])].join('\n');
+};
+
+/** Compares and writes a text in one step, wherever it is kept: null where it was written, else the text that is there. `from` is the
+ *  text it was made from, null where there was none. It fails where nothing answered, and then nobody knows whether it was written. */
+export type Put = (key: string, text: string, from: string | null) => Promise<string | null>;
+
+interface Text {
+  /** The text as this window has it. */
+  held: string | null;
+  /** The text that was last known to be kept, which `held` was made from. */
+  base: string | null;
+  /** What it was made from where none was kept: the words it came with. */
+  came: string;
+  /** What was sent and not answered: it may have been written. */
+  sent: string | null;
+  busy: boolean;
+  /** What another window wrote meanwhile. */
+  late: string | null;
+}
+
+/** The texts a window has, each written on in its turn: one write of a text at a time, made from what is known to be kept. */
+export class Texts {
+  private readonly all = new Map<string, Text>();
+  private readonly first: (key: string) => string | null;
+  private readonly put: Put;
+  private readonly tell: (key: string, value: string) => void;
+  private readonly refused: (key: string) => void;
+
+  /** `first` is what is kept of a text as it is first asked for; `tell` is told of a text that is another than this window had. */
+  constructor(first: (key: string) => string | null, put: Put, tell: (key: string, value: string) => void, refused: (key: string) => void) {
+    this.first = first;
+    this.put = put;
+    this.tell = tell;
+    this.refused = refused;
+  }
+
+  private of(key: string): Text {
+    let one = this.all.get(key);
+    if (!one) {
+      const held = this.first(key);
+      this.all.set(key, (one = { held, base: held, came: '', sent: null, busy: false, late: null }));
+    }
+    return one;
+  }
+
+  read = (key: string): string | null => this.of(key).held;
+
+  write(key: string, value: string, from = ''): void {
+    const one = this.of(key);
+    if (one.held === value) return;
+    if (one.held === null) one.came = from;
+    one.held = value;
+    void this.send(key, one);
+  }
+
+  /** What another window wrote. */
+  heard(key: string, value: string): void {
+    const one = this.all.get(key);
+    if (!one) {
+      this.all.set(key, { held: value, base: value, came: '', sent: null, busy: false, late: null });
+      return this.tell(key, value);
+    }
+    one.late = value;
+    this.settle(key, one);
+  }
+  /** What was heard of a text until now was written before this window's own last write of it, which stands. */
+  passed(key: string): void {
+    const one = this.all.get(key);
+    if (one) one.late = null;
+  }
+  /** Sends what could not be sent before. */
+  again(): void {
+    for (const [key, one] of this.all) void this.send(key, one);
+  }
+
+  private settle(key: string, one: Text): void {
+    const { late } = one;
+    if (one.busy || late === null) return;
+    one.late = null;
+    this.over(key, one, late);
+    void this.send(key, one);
+  }
+
+  private async send(key: string, one: Text): Promise<void> {
+    if (one.busy) return;
+    one.busy = true;
+    try {
+      while (one.held !== null && one.held !== one.base) {
+        const text = one.held;
+        const before = one.sent;
+        one.sent = text;
+        const there = await this.put(key, text, one.base);
+        one.sent = null;
+        if (there === null) one.base = text;
+        // It was written before, and the answer was lost.
+        else if (there === before) one.base = there;
+        // Refused from the very text that is there: asked again it would be refused again.
+        else if (there === one.base) break;
+        else this.over(key, one, there);
+      }
+    } catch {
+      /* Nothing answered: it is sent with the next change, or once there is an answer again. */
+    } finally {
+      one.busy = false;
+    }
+    this.settle(key, one);
+  }
+
+  /** Another text is there: what this window has not written yet is put together with it, or kept as a draft. */
+  private over(key: string, one: Text, there: string): void {
+    const { held, base, came } = one;
+    one.base = there;
+    if (held === there) return;
+    const mine = held !== base && held !== null ? held : null;
+    const both = mine === null ? there : isDraft(key) ? draftsBoth(base ?? '', mine, there) : bothIn(base ?? came, mine, there);
+    one.held = both ?? there;
+    if (both === null) {
+      const drafts = draftOf(key);
+      this.write(drafts, withDraft(this.read(drafts), mine!));
+    }
+    if (one.held !== held) this.tell(key, one.held);
+    if (both === null) this.refused(key);
+  }
+}
+
+/** Those who listen, and what tells them all. */
+export function hearers<T extends unknown[]>(): { tell: (...said: T) => void; add: (one: (...said: T) => void) => () => void } {
+  const all = new Set<(...said: T) => void>();
+  return { tell: (...said) => all.forEach((one) => one(...said)), add: (one) => (all.add(one), () => void all.delete(one)) };
+}
+
+/** Where windows with no server compare and write a text in one step, and the text that is there. */
+export interface Step {
+  put: Put;
+  look: (key: string) => Promise<string | null>;
+}
+
+const done = <T>(asked: IDBRequest<T>): Promise<T> =>
+  new Promise((then, failed) => {
+    asked.onsuccess = () => then(asked.result);
+    asked.onerror = () => failed(asked.error ?? new Error('It could not be read.'));
+  });
+
+/**
+ * The step in a browser. Its store of names and words (`kept`) says nothing of when another window's write is seen, so to read there just
+ * before writing is no comparing. A transaction of its database is one step for every window: a text is compared and written in one,
+ * and put into the store within it, where it is read as the app opens. Where there is no database it is compared with the store.
+ */
+export function stepIn(kept: Kept, database: () => IDBFactory | undefined): Step {
+  let opened: Promise<IDBDatabase | null> | null = null;
+  const open = () =>
+    (opened ??= (async () => {
+      const asked = database()?.open('moonforge.texts', 1);
+      if (!asked) return null;
+      asked.onupgradeneeded = () => void asked.result.createObjectStore('texts');
+      const all = await done(asked);
+      // Closed by the browser, it is opened again for the next text.
+      all.onclose = () => void (opened = null);
+      return all;
+    })().catch(() => null));
+  const writes = (there: string | null, from: string | null) => there === null || (from !== null && revisionOf(there) === revisionOf(from));
+  return {
+    put: async (key, text, from) => {
+      const all = await open();
+      if (!all) {
+        const there = kept.read(key);
+        if (!writes(there, from)) return there;
+        kept.write(key, text);
+        return null;
+      }
+      return new Promise((then, failed) => {
+        const step = all.transaction('texts', 'readwrite');
+        const texts = step.objectStore('texts');
+        const asked = texts.get(key) as IDBRequest<string | undefined>;
+        let refused: string | null = null;
+        asked.onsuccess = () => {
+          const there = asked.result ?? null;
+          if (writes(there, from)) texts.put(text, key);
+          else refused = there;
+          // Within the step, so that the store has what was written last here too.
+          kept.write(key, refused ?? text);
+        };
+        step.oncomplete = () => then(refused);
+        step.onabort = () => failed(step.error ?? new Error('It could not be written.'));
+      });
+    },
+    look: async (key) => {
+      const all = await open();
+      if (!all) return kept.read(key);
+      return (await done(all.transaction('texts').objectStore('texts').get(key) as IDBRequest<string | undefined>)) ?? kept.read(key);
+    },
+  };
+}
+
+/** What other windows of this browser wrote, as it tells of it. */
+const told = (heard: (key: string, value: string) => void): void => {
+  addEventListener('storage', ({ key, newValue }: StorageEvent) => void (key !== null && newValue !== null && heard(key, newValue)));
+};
+
+export function sharedHere(kept: Kept, step: Step = stepIn(kept, () => globalThis.indexedDB), hear: typeof told = told): Shared {
+  const heard = hearers<[string, string]>();
+  const refused = hearers<[string]>();
+  const put: Put = async (key, text, from) => {
+    const there = await step.put(key, text, from);
+    // Steps come one after another: what was looked at before this one is older than what it answers.
+    texts.passed(key);
+    return there;
+  };
+  const texts: Texts = new Texts(kept.read, put, heard.tell, refused.tell);
+  // That another window wrote a text is told late, and maybe after this one wrote it again: what is there now is looked at.
+  hear((key, value) => (isText(key) ? void step.look(key).then((there) => texts.heard(key, there ?? value), () => {}) : heard.tell(key, value)));
+  return {
+    read: (key) => (isText(key) ? texts.read(key) : kept.read(key)),
+    write: (key, value, from) => {
+      if (!isText(key)) return void (kept.read(key) !== value && kept.write(key, value));
+      if (texts.read(key) === null && kept.read(key) === null) {
+        // One that is new is written at once: where there is no room for it, it is not there, and whoever wrote it sees that.
+        kept.write(key, value);
+        if (kept.read(key) !== value) return;
+      }
+      texts.write(key, value, from);
+    },
+    lasting: kept.lasting,
+    listen: heard.add,
+    refused: refused.add,
+  };
+}

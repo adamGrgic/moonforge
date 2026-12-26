@@ -1,7 +1,9 @@
 // The page's way to the app's own server, and to nothing else: let in by a link that works once, after which a cookie the page
 // itself cannot read says who it is.
 
-import type { Shared } from '../shared.ts';
+import { revisionOf } from '../revision.ts';
+import type { Put, Shared } from '../shared.ts';
+import { hearers, isText, Texts } from '../shared.ts';
 
 /** The server did not answer, or not in its own words: the one number the page itself gives. */
 const UNANSWERED = 1001;
@@ -16,8 +18,8 @@ export class Refused extends Error {
 }
 
 /** One request: what is said is words, or JSON where it is not. */
-export async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const answer = await fetch(`/api${path}`, { method, credentials: 'same-origin', headers: { 'x-page': PAGE }, body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body) }).catch(() => null);
+export async function call<T>(method: string, path: string, body?: unknown, heads: Readonly<Record<string, string>> = {}): Promise<T> {
+  const answer = await fetch(`/api${path}`, { method, credentials: 'same-origin', headers: { 'x-page': PAGE, ...heads }, body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body) }).catch(() => null);
   if (!answer) throw new Refused(UNANSWERED, 'The app’s server does not answer. It may be starting again; if this stays, open the app again.');
   const said = (await answer.json().catch(() => null)) as ({ says?: string; code?: number } & T) | null;
   if (!answer.ok || said === null) throw new Refused(said?.code ?? UNANSWERED, said?.says ?? `It was refused (${answer.status}).`);
@@ -47,18 +49,46 @@ export async function arrive(): Promise<Arrived> {
   return { how: 'in', agent: said.agent === true, kept: keptThere(await call<Record<string, string>>('GET', '/kept')) };
 }
 
-/** What a person makes, kept by the server for every page of theirs: read once, and each change sent on in its turn. */
-function keptThere(all: Record<string, string>): Shared {
+/** How long a write that was answered waits to be told of among all there are, in thousandths of a second. */
+const TOLD_WITHIN = 1000;
+
+/** What a person makes, kept by the server for every page of theirs: read once, and each change sent on in its turn. A text is sent
+ *  with the revision it was made from, which the server compares (shared.ts). */
+export function keptThere(all: Record<string, string>): Shared {
   const held = new Map(Object.entries(all));
   const waiting = new Set<string>();
-  const heard = new Set<(key: string, value: string) => void>();
+  const heard = hearers<[string, string]>();
+  const refused = hearers<[string]>();
+  const stream = new EventSource('/api/kept/events');
+  /** What waits until this page's own write of a text is told of. */
+  const own = new Map<string, () => void>();
+  const put: Put = async (key, text, from) => {
+    const told = new Promise<void>((then) => own.set(key, then));
+    const said = await call<{ written?: boolean; there?: string }>('PUT', `/kept/${key}`, text, { 'x-from': from === null ? 'none' : revisionOf(from) });
+    if (said.written === false) return said.there ?? '';
+    // Each write is told of in its turn, so all that is heard before this page's own is older than it.
+    if (stream.readyState === EventSource.OPEN) {
+      let late: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([told, new Promise((then) => (late = setTimeout(then, TOLD_WITHIN)))]);
+      clearTimeout(late);
+    }
+    return null;
+  };
+  const texts = new Texts((key) => held.get(key) ?? null, put, heard.tell, refused.tell);
   // Another page of the same app that changes something is heard; what this one wrote is not heard again.
-  new EventSource('/api/kept/events').onmessage = ({ data }) => {
+  stream.onmessage = ({ data }) => {
     const { key, value, by } = JSON.parse(data as string) as { key: string; value: string; by: string };
+    if (isText(key)) {
+      if (by !== PAGE) return texts.heard(key, value);
+      texts.passed(key);
+      return own.get(key)?.();
+    }
     if (by === PAGE || waiting.has(key) || held.get(key) === value) return;
     held.set(key, value);
-    for (const one of heard) one(key, value);
+    heard.tell(key, value);
   };
+  // The server answers, maybe again: what could not be sent to it is sent.
+  stream.onopen = () => texts.again();
   let sending: Promise<void> | null = null;
   const send = async () => {
     for (const key of waiting) {
@@ -68,18 +98,17 @@ function keptThere(all: Record<string, string>): Shared {
     sending = null;
   };
   return {
-    read: (key) => held.get(key) ?? null,
-    write: (key, value) => {
+    read: (key) => (isText(key) ? texts.read(key) : (held.get(key) ?? null)),
+    write: (key, value, from) => {
+      if (isText(key)) return texts.write(key, value, from);
       if (held.get(key) === value) return;
       held.set(key, value);
       waiting.add(key);
       sending ??= Promise.resolve().then(send);
     },
     lasting: true,
-    listen: (one) => {
-      heard.add(one);
-      return () => heard.delete(one);
-    },
+    listen: heard.add,
+    refused: refused.add,
   };
 }
 const PAGE = crypto.randomUUID();

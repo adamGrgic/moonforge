@@ -13,7 +13,7 @@ use std::sync::Arc;
 
 use app_server::agent::{Agent, passed, scopes};
 use app_server::engine::Engine;
-use app_server::kept::{carry, is_name};
+use app_server::kept::{carry, is_name, revision};
 use app_server::served::Server;
 use serde_json::{Value, json};
 
@@ -181,6 +181,49 @@ fn what_is_kept_is_there_for_every_page_and_no_name_leads_elsewhere() {
         assert!(!is_name(name));
     }
     assert_eq!(fs::read_dir(rig.folder.join("data/kept")).unwrap().count(), 1);
+}
+
+#[test]
+fn the_page_and_the_server_work_out_the_same_revision() {
+    let all: Value = serde_json::from_str(include_str!("../revisions.json")).unwrap();
+    for one in all.as_array().unwrap() {
+        let text = one["text"].as_str().unwrap();
+        assert_eq!(revision(text.as_bytes()), one["revision"].as_str().unwrap(), "{text:?}");
+    }
+}
+
+#[test]
+fn a_write_made_from_an_older_text_is_refused_with_the_text_that_is_there() {
+    let rig = rig();
+    let page = rig.page();
+    let write = |text: &str, from: &str| {
+        rig.ask("PUT", "/api/kept/shop.code.loop", &format!("{page}x-from: {from}\r\n"), text).json()
+    };
+    assert_eq!(write("li t0, 1", "none"), json!({ "written": true }));
+    assert_eq!(write("li t0, 2", &revision(b"li t0, 1")), json!({ "written": true }));
+    let hears = rig.server.kept_hears();
+    for from in [revision(b"li t0, 1"), "none".to_string()] {
+        assert_eq!(write("li t0, 3", &from), json!({ "written": false, "there": "li t0, 2" }), "{from}");
+    }
+    assert!(hears.try_recv().is_err(), "nobody is told of what was not written");
+    assert_eq!(rig.ask("GET", "/api/kept", &page, "").json(), json!({ "shop.code.loop": "li t0, 2" }));
+}
+
+#[test]
+fn of_many_who_write_at_once_from_one_text_one_is_written() {
+    let rig = rig();
+    let page = rig.page();
+    let from = format!("{page}x-from: none\r\n");
+    let written = std::thread::scope(|all| {
+        let asked: Vec<_> = (0..8)
+            .map(|n| {
+                let (rig, from) = (&rig, &from);
+                all.spawn(move || rig.ask("PUT", "/api/kept/shop.code.loop", from, &format!("li t0, {n}")).json())
+            })
+            .collect();
+        asked.into_iter().map(|one| one.join().unwrap()).filter(|one| one["written"] == true).count()
+    });
+    assert_eq!(written, 1);
 }
 
 #[test]

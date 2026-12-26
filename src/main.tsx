@@ -249,6 +249,19 @@ const app: Template = {
       waiting = setTimeout(() => void picture.write(code), 120);
     };
 
+    /** Undo of a change to a text: that change goes, and what was written since stays. */
+    const takeBack = (id: string, was: string, wrote: string) => {
+      const { written, text } = bench.takeBack(id, was, wrote);
+      if (written && id === bench.shader?.id) void picture.write(text);
+    };
+    // That a text was refused is said where the Lesson panel says its answer. Where that is not in front, as on the page, it is said here.
+    let refusal = bench.refusal;
+    bench.listen(() => {
+      if (bench.refusal === refusal) return;
+      refusal = bench.refusal;
+      if (refusal && groupOf(app.dock.root, 'lesson')?.active !== 'lesson') app.toasts.add(refusal, { kind: 'error' });
+    });
+
     const home = (id: string) => info.panels.find((one) => one.id === id)!;
     // A panel of a file says the file's name on its tab, by the same panel under another title.
     const drawn = new Map<string, ComponentType>();
@@ -455,11 +468,11 @@ const app: Template = {
           treeOf,
           bench,
           ask: { sure: ({ title, says, does }) => askSure({ title, says, does, danger: does === 'Delete' }), change: askChange },
-          wrote: (part, id, was) => {
+          wrote: (part, id, was, wrote) => {
             if (part.id !== places.part.id) return;
             if (id === bench.shader?.id) void picture.write(bench.codeOf(id));
             const one = bench.tree.get(id);
-            if (one) app.toasts.add(`The agent’s change is in ${one.name}`, { action: { label: 'Undo', run: () => (bench.write(id, was), id === bench.shader?.id && void picture.write(was)) } });
+            if (one) app.toasts.add(`The agent’s change is in ${one.name}`, { action: { label: 'Undo', run: () => takeBack(id, was, wrote) } });
           },
           undone: (name, back) => app.toasts.add(`${name} was deleted`, { action: { label: 'Undo', run: () => staying(back) } }),
           moved: (name, to, back) => app.toasts.add(`The agent moved ${name} to ${to}`, { action: { label: 'Undo', run: () => staying(back) } }),
@@ -511,13 +524,10 @@ const app: Template = {
       const open = bench.shown[kind];
       const into = open && (!ending || open.name.endsWith(`.${ending}`)) ? open : bench.tree.add(kind, ending ? `program.${ending}` : '', open?.in ?? null);
       const was = bench.codeOf(into.id);
-      const write = (text: string) => {
-        bench.write(into.id, text);
-        if (bench.shader?.id === into.id) void picture.write(text);
-      };
       reveal(into.id);
-      write(code);
-      app.toasts.add(`The code is in ${into.name}`, { action: { label: 'Undo', run: () => write(was) } });
+      bench.write(into.id, code);
+      if (bench.shader?.id === into.id) void picture.write(code);
+      app.toasts.add(`The code is in ${into.name}`, { action: { label: 'Undo', run: () => takeBack(into.id, was, code) } });
     };
     panel('ask', () => (
       <AskSection>
@@ -725,8 +735,9 @@ const app: Template = {
       if (!code) return say('There is no code open.');
       const put = (text: string) => (code.kind === 'shader' ? onCode(text) : bench.write(code.id, text));
       const was = bench.codeOf(code.id);
-      put(bench.tree.came(code.id));
-      app.toasts.add(`${code.name} is as it came`, { action: { label: 'Undo', run: () => put(was) } });
+      const came = bench.tree.came(code.id);
+      put(came);
+      app.toasts.add(`${code.name} is as it came`, { action: { label: 'Undo', run: () => takeBack(code.id, was, came) } });
     };
 
     app.commands.add({ id: 'lab.next', name: 'Next lesson', run: () => go(1) });

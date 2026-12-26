@@ -148,10 +148,12 @@ export function Notebook({ app, bench, light, lightHeard, onOpen, focus, onward,
     page.current?.querySelectorAll<HTMLElement>('.nb-piece')[fresh]?.querySelector('textarea')?.focus();
     setFresh(null);
   }, [fresh, pieces]);
-  /** The lesson's text becomes another; a folder that has no lesson yet is given one. */
-  const change = (to: (text: string) => string) => {
+  /** The words that are being written as they were found, with the text they stood in: another window may change it meanwhile. */
+  const found = useRef<{ text: string; piece: Piece } | null>(null);
+  /** The lesson's text becomes another, made from the one that is seen or from `from`; a folder that has no lesson yet is given one. */
+  const change = (to: (text: string) => string, from = text) => {
     const into = lesson ?? tree.lessonFor(folder, files[0] ?? null);
-    bench.write(into.id, to(text));
+    bench.write(into.id, to(from), from);
     if (!lesson) bench.open(files[0]?.id ?? into.id);
   };
   // What a cell's code is wrong in is marked once its writer pauses, about 600 ms after their last key, as a code editor marks it: till
@@ -179,9 +181,9 @@ export function Notebook({ app, bench, light, lightHeard, onOpen, focus, onward,
     setFresh(after + 1);
   };
   const remove = (piece: Piece) => {
-    const was = text;
+    if (!lesson) return;
     change((now) => without(now, piece));
-    app.toasts.add('That cell was deleted', { action: { label: 'Undo', run: () => change(() => was) } });
+    app.toasts.add('That cell was deleted', { action: { label: 'Undo', run: () => void bench.takeBack(lesson.id, text, without(text, piece)) } });
   };
   const Add = ({ after }: { after: number }) => (
     <div class="nb-add" data-end={after === pieces.length - 1 || undefined}>
@@ -281,7 +283,16 @@ export function Notebook({ app, bench, light, lightHeard, onOpen, focus, onward,
             onFocusOut={piece.kind === 'assembly' ? (event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && keys(null) : undefined}
           >
             {piece.kind === 'words' ? (
-              <Words text={piece.text} visuals={visuals} writing={editing === at} onWriting={(on) => setEditing(on ? at : null)} onWrite={(body) => (body.trim() ? write(piece, body) : change((now) => without(now, piece)))} />
+              <Words
+                text={piece.text}
+                visuals={visuals}
+                writing={editing === at}
+                onWriting={(on) => (on && (found.current = { text, piece }), setEditing(on ? at : null))}
+                onWrite={(body) => {
+                  const was = found.current ?? { text, piece };
+                  change((now) => (body.trim() ? written(now, was.piece, body) : without(now, was.piece)), was.text);
+                }}
+              />
             ) : piece.file && waiting.has(piece.file) ? (
               // A step that goes on from the one above waits for it: one quiet line, its code neither shown nor reached, until the step
               // above is right, and then it begins as what was written there.

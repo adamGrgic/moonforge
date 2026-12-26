@@ -286,11 +286,14 @@ impl Server {
         };
         Ok(Answer::json(&match (method, path) {
             ("GET", "/api/kept") => self.kept.all().map_err(failed)?,
-            ("PUT", _) if path.starts_with("/api/kept/") => self
-                .kept
-                .write(&path["/api/kept/".len()..], &request.text(), request.header("x-page").unwrap_or_default())
-                .map(|()| json!({}))
-                .map_err(failed)?,
+            ("PUT", _) if path.starts_with("/api/kept/") => {
+                let by = request.header("x-page").unwrap_or_default();
+                let from = request.header("x-from");
+                match self.kept.write(&path["/api/kept/".len()..], &request.text(), by, from).map_err(failed)? {
+                    None => json!({ "written": true }),
+                    Some(there) => json!({ "written": false, "there": there }),
+                }
+            }
             ("POST", "/api/see") => {
                 let said = body();
                 self.see(said["panel"].as_str().unwrap_or_default(), said["in"].as_str().unwrap_or_default())?
