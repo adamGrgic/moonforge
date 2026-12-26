@@ -1,11 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import type { Kept } from '../../moonglass/src/core/kept.ts';
+import { RIGHT, rightIn } from './progress.ts';
 import type { ProgramLab } from './labs.ts';
 import type { Pack } from './course/packs.ts';
 import { Bench } from './bench.ts';
 import { keptIn, Places, shipped, treeIn } from './places.ts';
 import { SETS, teach, Tree } from './tree.ts';
+import { fieldName } from './updates.ts';
 
 const store = (held = new Map<string, string>()): Kept => ({ read: (key) => held.get(key) ?? null, write: (key, value) => void held.set(key, value), lasting: true });
 const lab = (id: string, title: string, words = `The words of ${title}.`, start = `print("${id}")`): ProgramLab => ({ kind: 'program', id, title, lesson: words, start, file: `${id.split('-').at(-1)}.py` });
@@ -289,4 +292,174 @@ test('a lesson with steps that nobody wrote in goes whole as it ships no longer,
   ships('u21', B);
   const tree = new Tree(kept, 'u21', true);
   assert.deepEqual([shape(tree), tree.get('u21-a--2')], [[{ '02 · B': ['Lesson', 'b.py'] }], null]);
+});
+
+// What is drawn needs the kit and a page, so where the line stands and what it offers are read in the code; what a press does is the
+// bench's, and is tried.
+const source = (file: string) => readFileSync(new URL(file, import.meta.url), 'utf8');
+/** The line an update leaves, as the Lesson panel and the page both draw it. */
+const updateLine = () => {
+  const panels = source('./panels.tsx');
+  return panels.slice(panels.indexOf('export function Update('), panels.indexOf('export function Lesson('));
+};
+/** A part of two lessons, the first of which the person changed, words and code, and a newer version changed too. */
+const bothChanged = (part: string) => {
+  const [A, B] = abc(part);
+  ships(part, A, B);
+  const kept = keptIn(store(), part);
+  const first = new Bench(kept, part, { ships: true });
+  first.write(`l-${part}-a`, 'My words.');
+  first.write(`${part}-a`, 'my code');
+  ships(part, { ...A, lesson: 'Newer words.', start: 'print("newer")' }, B);
+  const open = () => {
+    const bench = new Bench(kept, part, { ships: true });
+    bench.open(`${part}-a`);
+    return bench;
+  };
+  return { A, B, kept, open };
+};
+
+test('a lesson both changed says so at its head on the page, and can be compared, taken or kept there', () => {
+  const { open } = bothChanged('u30');
+  const bench = open();
+  assert.equal(bench.tree.markOf(bench.tree.get('f-u30-a')!), 'update', 'the index tags it');
+  assert.deepEqual(bench.update.map((one) => [one.field, one.mine, one.theirs]), [['words', 'My words.', 'Newer words.'], ['code', 'my code', 'print("newer")']]);
+  // On the page it is the Lesson panel's own line, by the same component, under the lesson's title and before its first cell.
+  const page = source('./notebookview.tsx');
+  assert.match(page, /import \{ Update \} from '\.\/panels\.tsx';/);
+  const head = page.slice(page.indexOf('<div class="nb-head">'), page.indexOf('{pieces.map('));
+  assert.match(head, /\{focus && lesson && <Update key=\{lesson\.id\} app=\{app\} bench=\{bench\} title=\{tree\.titleOf\(lesson\)\} \/>\}/);
+  const line = updateLine();
+  for (const press of ['Compare', 'Keep mine', 'Take theirs']) assert.match(line, new RegExp(`>\\s*${press}\\s*<`), press);
+  assert.match(line, /<DiffView /, 'Compare shows the two side by side');
+  assert.match(line, /bench\.settleUpdate\(take\)/);
+  assert.match(line, /This lesson is no longer shipped\./, 'and so is the line of a lesson no longer shipped');
+  bench.settleUpdate(true);
+  assert.deepEqual([bench.codeOf('l-u30-a'), bench.codeOf('u30-a'), bench.update], ['Newer words.', 'print("newer")', []]);
+});
+
+test('taken, the earlier text can be gone back to; kept, the line goes and does not come again for that version', () => {
+  const { A, B, open } = bothChanged('u31');
+  const bench = open();
+  const back = bench.settleUpdate(true);
+  assert.deepEqual([bench.codeOf('l-u31-a'), bench.codeOf('u31-a')], ['Newer words.', 'print("newer")']);
+  assert.ok(back, 'a press answers its Undo');
+  assert.match(updateLine(), /action: \{ label: 'Undo', run: back \}/, 'which the line offers after it');
+  back();
+  assert.deepEqual([bench.codeOf('l-u31-a'), bench.codeOf('u31-a'), bench.update.length, bench.tree.markOf(bench.tree.get('f-u31-a')!)], ['My words.', 'my code', 2, 'update'], 'Undo puts back all they had, and the line with it');
+  const again = open();
+  assert.equal(again.update.length, 2, 'also after a restart');
+  again.settleUpdate(false);
+  assert.deepEqual([again.codeOf('l-u31-a'), again.codeOf('u31-a'), again.update, again.tree.markOf(again.tree.get('f-u31-a')!)], ['My words.', 'my code', [], null], 'kept, nothing of theirs changes and the line goes');
+  assert.deepEqual(open().update, [], 'and it does not come again for that version');
+  ships('u31', { ...A, lesson: 'Newest words.', start: 'print("newer")' }, B);
+  assert.deepEqual(open().update.map((one) => [one.field, one.mine, one.theirs]), [['words', 'My words.', 'Newest words.']], 'a newer version that changes the same again says so again');
+});
+
+test('a lesson with nothing to settle has no line', () => {
+  const [A, B] = abc('u32');
+  ships('u32', A, B);
+  const kept = keptIn(store(), 'u32');
+  new Bench(kept, 'u32', { ships: true }).write('l-u32-b', 'My words of B.');
+  // A, only the newer version changed; B, only the person.
+  ships('u32', { ...A, lesson: 'Newer words.' }, B);
+  const bench = new Bench(kept, 'u32', { ships: true });
+  for (const id of ['u32-a', 'u32-b']) {
+    bench.open(id);
+    assert.deepEqual([bench.update, bench.gone], [[], false], id);
+  }
+  assert.match(updateLine(), /if \(!update\.length\) return null;/, 'and the line draws nothing then');
+});
+
+test('a step’s own file both changed is said in the same line by the file’s name, and settled with the lesson', () => {
+  const [A, B] = abc('u33');
+  const id = 'u33-a--s-more';
+  const step = (start: string): ProgramLab => ({ kind: 'program', id, title: 'A, a step', lesson: A.lesson, start, file: 'more.py' });
+  ships('u33', { ...A, steps: [step('print(1)')] }, B);
+  const kept = keptIn(store(), 'u33');
+  new Tree(kept, 'u33', true).write(id, 'mine');
+  ships('u33', { ...A, steps: [step('print(2)')] }, B);
+  const open = () => {
+    const bench = new Bench(kept, 'u33', { ships: true });
+    bench.open(id);
+    return bench;
+  };
+  const bench = open();
+  assert.deepEqual(bench.update, [{ field: 'code', mine: 'mine', theirs: 'print(2)', file: 'more.py', step: id }]);
+  assert.equal(bench.tree.markOf(bench.tree.get('f-u33-a')!), 'update');
+  assert.deepEqual(bench.update.map(fieldName), ['the code of more.py'], 'the line names it by its file');
+  assert.match(updateLine(), /update\.map\(fieldName\)/);
+  kept.write(RIGHT, JSON.stringify([id]));
+  const again = open();
+  assert.equal(again.update.length, 1, 'it says so until it is settled');
+  assert.deepEqual([...rightIn(kept.read(RIGHT))], [id], 'and what was answered right since is not taken away at each start');
+  const back = again.settleUpdate(true)!;
+  assert.deepEqual([again.codeOf(id), again.update], ['print(2)', []]);
+  back();
+  assert.deepEqual([again.codeOf(id), again.update.length], ['mine', 1], 'taken, theirs can be gone back to');
+  again.settleUpdate(false);
+  assert.deepEqual([again.codeOf(id), again.update], ['mine', []]);
+  assert.deepEqual(new Tree(kept, 'u33', true).update('u33-a'), [], 'kept, it stays settled');
+});
+
+test('Undo of a taken update keeps what was typed after it, in that lesson and in every other', () => {
+  const [A, B] = abc('u34');
+  ships('u34', A, B);
+  const kept = keptIn(store(), 'u34');
+  const first = new Bench(kept, 'u34', { ships: true });
+  first.write('l-u34-a', 'My words.');
+  first.write('u34-a', 'my code');
+  first.write('l-u34-b', 'My words of B.');
+  ships('u34', { ...A, lesson: 'Newer words.', start: 'print("newer")' }, B);
+  const bench = new Bench(kept, 'u34', { ships: true });
+  bench.open('u34-a');
+  const back = bench.settleUpdate(true)!;
+  bench.write('l-u34-a', 'Newer words.\nA line typed after.');
+  bench.write('u34-a', 'print("newer")\nprint("typed after")');
+  bench.write('l-u34-b', 'My words of B.\nMore of B, typed after.');
+  back();
+  assert.deepEqual([bench.codeOf('l-u34-a'), bench.codeOf('u34-a')], ['My words.\nA line typed after.', 'my code\nprint("typed after")'], 'what was taken goes, and what was typed under it stays');
+  assert.equal(bench.codeOf('l-u34-b'), 'My words of B.\nMore of B, typed after.', 'another lesson is not touched');
+  assert.deepEqual(bench.update.map((one) => one.field), ['words', 'code'], 'and the update is there again');
+  // Typed over what was taken, in the same place: Undo takes nothing out there, and keeps the text of before beside it.
+  const again = bench.settleUpdate(true)!;
+  bench.write('l-u34-a', 'Words of my own now.\nA line typed after.');
+  again();
+  assert.equal(bench.codeOf('l-u34-a'), 'Words of my own now.\nA line typed after.');
+  assert.deepEqual(bench.draftsOf('l-u34-a'), ['My words.\nA line typed after.']);
+  assert.match(bench.refusal ?? '', /Undo took nothing out/);
+});
+
+test('a file added after an update was taken is there after Undo', () => {
+  const { open } = bothChanged('u35');
+  const bench = open();
+  const back = bench.settleUpdate(true)!;
+  const added = bench.tree.add('program', 'more.py', 'f-u35-a', { text: 'print("mine")' });
+  bench.tree.rename('u35-b', 'renamed.py');
+  back();
+  assert.deepEqual([bench.tree.get(added.id)?.name, bench.codeOf(added.id), bench.tree.get('u35-b')?.name], ['more.py', 'print("mine")', 'renamed.py']);
+  assert.equal(bench.codeOf('u35-a'), 'my code');
+});
+
+test('Undo of a taken name and place puts the lesson back as and where it was, and leaves what was named since', () => {
+  const [A, B, C] = abc('u36');
+  ships('u36', A, B, C);
+  const kept = keptIn(store(), 'u36');
+  const first = new Tree(kept, 'u36', true);
+  first.rename('f-u36-a', 'My A');
+  first.move('f-u36-c', null, 0);
+  ships('u36', { ...A, title: '01 · A, theirs' }, C, B);
+  const bench = new Bench(kept, 'u36', { ships: true });
+  bench.open('u36-a');
+  const name = bench.settleUpdate(true)!;
+  bench.open('u36-c');
+  const place = bench.settleUpdate(true)!;
+  bench.tree.rename('f-u36-b', 'B, named since');
+  assert.deepEqual(shape(bench.tree), [{ '01 · A, theirs': ['Lesson', 'a.py'] }, { '03 · C': ['Lesson', 'c.py'] }, { 'B, named since': ['Lesson', 'b.py'] }]);
+  place();
+  name();
+  assert.deepEqual(shape(bench.tree), [{ '03 · C': ['Lesson', 'c.py'] }, { 'My A': ['Lesson', 'a.py'] }, { 'B, named since': ['Lesson', 'b.py'] }]);
+  assert.deepEqual([bench.tree.update('u36-a').map((one) => one.field), bench.tree.update('u36-c').map((one) => one.field)], [['title'], ['place']], 'each update is there again');
+  const restarted = new Tree(kept, 'u36', true);
+  assert.deepEqual([restarted.update('u36-a').length, restarted.update('u36-c').length], [1, 1], 'also after a restart');
 });

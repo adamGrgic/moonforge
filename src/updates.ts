@@ -34,8 +34,14 @@ export interface Ships {
   /** Where the part is this one lesson: its words and its file stand at the top of the part, in no folder of their own. */
   bare?: true;
 }
+/** A step as a person last took it. Where both they and a newer version changed its code, `was` is the code it was taken with before:
+ *  what they wrote is weighed against it, and the step says an update is there, until it is settled. */
+export interface Held extends Step {
+  was?: string;
+}
 /** A lesson as a person last took it. One no longer shipped that they had changed is kept, `gone`. */
-export interface Took extends Omit<Ships, 'id'> {
+export interface Took extends Omit<Ships, 'id' | 'steps'> {
+  steps?: readonly Held[];
   gone?: true;
 }
 /** What was taken of a part: each lesson, the order they stood in, and those that came since and are not opened yet. */
@@ -46,12 +52,17 @@ export interface Taken {
 }
 export type Field = 'title' | 'file' | 'words' | 'code' | 'place';
 export const FIELDS: readonly Field[] = ['title', 'file', 'words', 'code', 'place'];
-/** A field both changed, as each has it. */
+/** A field both changed, as each has it. Of a step's own file, its code, with the file's name as they have it and the step's id. */
 export interface Differs {
   field: Field;
   mine: string;
   theirs: string;
+  file?: string;
+  step?: string;
 }
+const FIELD_NAMES: Readonly<Record<Field, string>> = { title: 'its name', file: 'the name of its file', words: 'its words', code: 'its code', place: 'where it stands' };
+/** What of a lesson both changed is called where it is said: a step's own file by its name. */
+export const fieldName = (one: Differs): string => (one.file ? `the code of ${one.file}` : FIELD_NAMES[one.field]);
 /** A person's layer: their tree of the part, and what they wrote in a component, where they did. */
 export interface Layer {
   tree: readonly Component[];
@@ -94,7 +105,7 @@ export function movedIn(was: readonly string[], now: readonly string[]): Set<str
   return new Set(a.filter((one) => !kept.has(one)));
 }
 /** An order with one put after the nearest of those before it in another, or first. */
-const putAfter = (order: readonly string[], id: string, from: readonly string[]): string[] => {
+export const putAfter = (order: readonly string[], id: string, from: readonly string[]): string[] => {
   const rest = order.filter((one) => one !== id);
   const after = before(from, id, (one) => rest.includes(one));
   const at = after === null ? 0 : rest.indexOf(after) + 1;
@@ -290,13 +301,15 @@ class Look {
   /**
    * A lesson's steps after its first as they ship now. A step that came is put in after the lesson's last file; one that ships no
    * longer goes where they never wrote in it; the name of one they never renamed is taken, and its code where theirs is as it was
-   * taken. What they wrote in one stays theirs, and is not offered as an update: a step is merged as a whole lesson's file is not.
+   * taken. Where both changed its code, what they wrote stays theirs and the step says an update is there, as a lesson's file does:
+   * answered, by the step's id, with the code it was taken with before, which theirs is weighed against until it is settled.
    */
-  private restep(id: string, was: readonly Step[], now: readonly Step[], writes: [string, string][], unjudged: string[]): void {
+  private restep(id: string, was: readonly Held[], now: readonly Step[], writes: [string, string][], unjudged: string[]): Map<string, string> {
+    const held = new Map<string, string>();
     const has = this.pieces.get(id) ?? {};
     const bare = !!(this.taken.lessons[id] ?? this.now.get(id))?.bare;
     const home = has.folder?.id ?? (bare ? null : undefined);
-    if (home === undefined) return;
+    if (home === undefined) return held;
     const wrote = (step: Step) => this.layer.mine(step.id);
     for (const step of was)
       if (!now.some((each) => each.id === step.id) && this.get(step.id) && (wrote(step) ?? step.code) === step.code) this.tree = this.tree.filter((one) => one.id !== step.id);
@@ -306,7 +319,11 @@ class Look {
       if (before && before.code !== step.code) unjudged.push(step.id);
       if (had) {
         if (before && had.name === before.file && before.file !== step.file) this.tree = this.tree.map((one) => (one.id === step.id ? { ...one, name: step.file, kind: step.kind } : one));
-        if (before && wrote(step) !== null && wrote(step) === before.code && before.code !== step.code) writes.push([step.id, step.code]);
+        const mine = wrote(step);
+        if (before && mine !== null && mine === before.code && before.code !== step.code) writes.push([step.id, step.code]);
+        // Both changed its code since it was last settled: theirs stays, and it is said.
+        const base = before?.was ?? before?.code;
+        if (base !== undefined && mine !== null && mine !== base && mine !== step.code && base !== step.code) held.set(step.id, base);
         continue;
       }
       if (before) continue;
@@ -315,6 +332,7 @@ class Look {
       const at = last >= 0 ? last + 1 : this.tree.length;
       this.tree = [...this.tree.slice(0, at), stepPiece(step, home), ...this.tree.slice(at)];
     }
+    return held;
   }
   /** Puts a lesson's folder where it ships, at the top or in its group's folder: after the nearest one before it that stands there, else
    *  before the nearest after it, else first in its group's folder or last at the top. */
@@ -403,8 +421,9 @@ class Look {
       }
       // The group it ships in is taken with its place, unless both moved it and it waits to be settled.
       if (!held.includes(id)) grouped(next, this.now.get(id)!.group);
-      this.restep(id, was.steps ?? [], this.now.get(id)!.steps ?? [], writes, unjudged);
-      if (this.now.get(id)!.steps?.length) next.steps = this.now.get(id)!.steps;
+      const both = this.restep(id, was.steps ?? [], this.now.get(id)!.steps ?? [], writes, unjudged);
+      const steps = this.now.get(id)!.steps;
+      if (steps?.length) next.steps = steps.map((step) => (both.has(step.id) ? { ...step, was: both.get(step.id)! } : step));
       else delete next.steps;
       lessons[id] = next;
     }
@@ -452,6 +471,16 @@ class Look {
     if (!was || was.gone || !this.now.has(id) || !this.pieces.has(id)) return [];
     return this.fields(id).filter((one) => one.up && one.own && !one.same);
   }
+  /** The steps of a lesson whose code both changed, each by its file's name as they have it. */
+  heldSteps(id: string): Differs[] {
+    const was = this.taken.lessons[id];
+    if (!was || was.gone || !this.now.has(id) || !this.pieces.has(id)) return [];
+    return (was.steps ?? []).flatMap((step): Differs[] => {
+      const one = this.get(step.id);
+      const mine = one ? this.layer.mine(step.id) : null;
+      return one && step.was !== undefined && mine !== null && mine !== step.was && mine !== step.code ? [{ field: 'code', mine, theirs: step.code, file: one.name, step: step.id }] : [];
+    });
+  }
   /** Settles what both changed: theirs is kept, or the newer version is taken. Either way it is what was taken now. */
   settle(id: string, take: boolean): Merged {
     const writes: [string, string][] = [];
@@ -463,6 +492,9 @@ class Look {
       else took[field] = this.now.get(id)![field];
       if (field === 'file') took.kind = this.now.get(id)!.kind;
     }
+    for (const one of this.heldSteps(id)) if (take) writes.push([one.step!, one.theirs]);
+    // Settled either way: what they have of each step is weighed against what ships from now on.
+    if (took.steps?.some((step) => step.was !== undefined)) took.steps = took.steps.map(({ was: _, ...step }) => step);
     return { tree: this.tree, taken: { ...this.taken, order, lessons: { ...this.taken.lessons, [id]: took } }, writes };
   }
 }
@@ -470,7 +502,10 @@ class Look {
 /** A newer version of a part, merged with what a person has of it. */
 export const merge = (taken: Taken, ships: readonly Ships[], layer: Layer, of: string): Merged => new Look(taken, ships, layer, of).merge();
 /** What both they and the newer version changed of a lesson, each as it has it. */
-export const differs = (taken: Taken, ships: readonly Ships[], layer: Layer, of: string, id: string): Differs[] => new Look(taken, ships, layer, of).differs(id).map(({ field, mine, theirs }) => ({ field, mine, theirs }));
+export const differs = (taken: Taken, ships: readonly Ships[], layer: Layer, of: string, id: string): Differs[] => {
+  const look = new Look(taken, ships, layer, of);
+  return [...look.differs(id).map(({ field, mine, theirs }) => ({ field, mine, theirs })), ...look.heldSteps(id)];
+};
 /** What both changed of a lesson, settled: `take` the newer version, or keep theirs. */
 export const settle = (taken: Taken, ships: readonly Ships[], layer: Layer, of: string, id: string, take: boolean): Merged => new Look(taken, ships, layer, of).settle(id, take);
 /** The shipped lesson a component is of, where it is one. */
@@ -496,7 +531,7 @@ export function readTaken(text: string | null): Taken | null {
     if (!Array.isArray(said.order) || typeof said.lessons !== 'object' || said.lessons === null) return null;
     const good = (one: Took) => typeof one?.title === 'string' && typeof one.file === 'string' && typeof one.words === 'string' && typeof one.code === 'string' && CODE.has(one.kind);
     const grouped = (one: Took): Took => (one.group === undefined || (typeof one.group?.id === 'string' && typeof one.group.name === 'string') ? one : (({ group: _, ...rest }) => rest)(one));
-    const step = (one: Step) => typeof one?.id === 'string' && typeof one.file === 'string' && typeof one.code === 'string' && CODE.has(one.kind);
+    const step = (one: Held) => typeof one?.id === 'string' && typeof one.file === 'string' && typeof one.code === 'string' && CODE.has(one.kind) && (one.was === undefined || typeof one.was === 'string');
     const stepped = (one: Took): Took => (one.steps === undefined || (Array.isArray(one.steps) && one.steps.every(step)) ? one : (({ steps: _, ...rest }) => rest)(one));
     const lessons = Object.fromEntries(Object.entries(said.lessons).filter(([, one]) => good(one)).map(([id, one]) => [id, stepped(grouped(one))]));
     return { order: said.order.filter((one) => typeof one === 'string' && lessons[one]), lessons, fresh: Array.isArray(said.fresh) ? said.fresh.filter((one) => typeof one === 'string') : [] };

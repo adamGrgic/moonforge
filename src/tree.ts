@@ -13,7 +13,7 @@ import type { Group, Pack } from './course/packs.ts';
 import { endingOf, LANGUAGES } from './program.ts';
 import { titleOf } from './names.ts';
 import type { Differs, Ships, Taken as Took } from './updates.ts';
-import { differs, laidOut, lessonOf, merge, readTaken, settle, TALK, tookOf, treeOf, upToDate } from './updates.ts';
+import { differs, laidOut, lessonOf, merge, putAfter, readTaken, settle, TALK, tookOf, treeOf, upToDate } from './updates.ts';
 import { unmarkRight } from './progress.ts';
 
 export type Kind = 'folder' | 'lesson' | Code | 'simulation' | 'artifact' | 'conversation';
@@ -128,6 +128,11 @@ function stored(text: string | null): Component[] | null {
 const read = (text: string | null, of: Begins): Component[] => stored(text) ?? begins(of);
 /** How a lesson that ships stands for a person: new since they last took it, both changed it, or it ships no longer. */
 export type Mark = 'new' | 'update' | 'gone';
+/** An update settled: each text it wrote, by its id, as it was and as it was made; and how to put back the rest of what it changed. */
+export interface Settled {
+  wrote: [string, string, string][];
+  back: () => void;
+}
 
 const fresh = (): string => Array.from(crypto.getRandomValues(new Uint8Array(10)), (one) => (one % 36).toString(36)).join('');
 
@@ -191,15 +196,46 @@ export class Tree {
     const ships = this.taken && lesson !== null && this.ships();
     return ships && !upToDate(this.taken!, ships) ? differs(this.taken!, ships, this.layer(), this.of, lesson!) : [];
   }
-  /** Settles what both changed of a lesson: the newer version taken, or theirs kept. */
-  settle(lesson: string, take: boolean): void {
+  /** Settles what both changed of a lesson: the newer version taken, or theirs kept. Answers each text it wrote, as it was and as it
+   *  was made, for the bench to take back one change at a time, and how to put back the rest of what it changed (`unsettle`). */
+  settle(lesson: string, take: boolean): Settled {
     const ships = this.taken && this.ships();
-    if (!ships) return;
-    const { tree, taken, writes } = settle(this.taken!, ships, this.layer(), this.of, lesson, take);
-    for (const [id, text] of writes) this.write(id, text);
+    if (!ships) return { wrote: [], back: () => {} };
+    const [before, had] = [this.now, this.taken!];
+    const { tree, taken, writes } = settle(had, ships, this.layer(), this.of, lesson, take);
+    const wrote = writes.flatMap(([id, text]): [string, string, string][] => {
+      const was = this.words(id);
+      this.write(id, text);
+      return was === text ? [] : [[id, was, text]];
+    });
     this.taken = taken;
     this.kept.write(TAKEN, JSON.stringify(taken));
     this.become(tree);
+    return { wrote, back: () => this.unsettle(lesson, had, taken, before, tree) };
+  }
+  /**
+   * Puts back what settling an update of one lesson changed but its texts, and nothing else: its name, its file's name and its place,
+   * each where it still stands as settling left it; a group's folder settling made, where nothing is in it; and what was taken of this
+   * lesson alone, where nothing took it since. What was added, renamed or written since stays as it is.
+   */
+  private unsettle(lesson: string, had: Took, gave: Took, before: readonly Component[], left: readonly Component[]): void {
+    const among = (all: readonly Component[], one: Component) => all.filter((each) => each.in === one.in).findIndex((each) => each.id === one.id);
+    for (const was of before) {
+      if (this.lessonOf(was) !== lesson) continue;
+      const [then, now] = [left.find((one) => one.id === was.id), this.get(was.id)];
+      if (!then || !now) continue;
+      if ((then.name !== was.name || then.kind !== was.kind) && now.name === then.name && now.kind === then.kind) this.become(this.now.map((one) => (one.id === was.id ? { ...one, name: was.name, kind: was.kind } : one)));
+      if ((then.in !== was.in || among(left, then) !== among(before, was)) && now.in === then.in) this.move(was.id, was.in, among(before, was));
+    }
+    const made = left.filter((one) => one.kind === 'folder' && !before.some((each) => each.id === one.id) && this.get(one.id) && !this.children(one.id).length);
+    if (made.length) this.become(this.now.filter((one) => !made.some((each) => each.id === one.id)));
+    const taken = this.taken;
+    if (taken && had.lessons[lesson] && JSON.stringify(taken.lessons[lesson]) === JSON.stringify(gave.lessons[lesson])) {
+      const order = had.order.indexOf(lesson) === gave.order.indexOf(lesson) ? taken.order : putAfter(taken.order, lesson, had.order);
+      this.taken = { ...taken, order, lessons: { ...taken.lessons, [lesson]: had.lessons[lesson]! } };
+      this.kept.write(TAKEN, JSON.stringify(this.taken));
+    }
+    this.tell();
   }
   /** How each lesson that ships stands, where it is new, changed by both or no longer shipped: by its folder, or itself where it has none. */
   markOf(one: Component): Mark | null {

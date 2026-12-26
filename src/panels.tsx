@@ -6,7 +6,8 @@ import { CodeView, Dialog, DiffView, FigureTable, MarkdownEditor, Plot, Prose, t
 import type { Bench } from './bench.ts';
 import { verdictOf } from './bench.ts';
 import type { Code, Component } from './tree.ts';
-import type { Field } from './updates.ts';
+import type { Differs } from './updates.ts';
+import { fieldName } from './updates.ts';
 import { isCode } from './tree.ts';
 import { explained, MEMORY_FROM, MEMORY_SIZE, REGISTERS, wordAt } from './riscv.ts';
 
@@ -22,12 +23,12 @@ function FileName({ bench, lesson, name, onOpen }: { bench: Bench; lesson: Compo
   ) : null;
 }
 
-const FIELD_NAMES: Readonly<Record<Field, string>> = { title: 'its name', file: 'the name of its file', words: 'its words', code: 'its code', place: 'where it stands' };
 const listed = (all: readonly string[]) => (all.length < 2 ? (all[0] ?? '') : `${all.slice(0, -1).join(', ')} and ${all.at(-1)}`);
 
 /** A lesson both the person and a newer version changed: theirs is what is seen, and they choose. Compare shows the two side by side, in a
- *  dialog wide enough for both. */
-function Update({ bench, title }: { bench: Bench; title: string }) {
+ *  dialog wide enough for both. Drawn at the head of the lesson, in the Lesson panel and on the page alike; after a press, Undo puts
+ *  back what they had. */
+export function Update({ app, bench, title }: { app: MoonGlass; bench: Bench; title: string }) {
   const [comparing, setComparing] = useState(false);
   const { update, gone } = bench;
   if (gone)
@@ -37,7 +38,11 @@ function Update({ bench, title }: { bench: Bench; title: string }) {
       </p>
     );
   if (!update.length) return null;
-  const settle = (take: boolean) => (setComparing(false), bench.settleUpdate(take));
+  const settle = (take: boolean) => {
+    setComparing(false);
+    const back = bench.settleUpdate(take);
+    if (back) app.toasts.add(take ? `The newer version of ${title} is taken` : `${title} is kept as you had it`, { action: { label: 'Undo', run: back } });
+  };
   const choices = (
     <>
       <button type="button" class="mg-control mg-button ghost" onClick={() => settle(false)}>
@@ -48,11 +53,11 @@ function Update({ bench, title }: { bench: Bench; title: string }) {
       </button>
     </>
   );
-  const named = (field: Field) => FIELD_NAMES[field].replace(/^./, (first) => first.toUpperCase());
+  const named = (one: Differs) => fieldName(one).replace(/^./, (first) => first.toUpperCase());
   return (
     <div class="mf-update" role="status">
       <p>
-        <strong>An update to this lesson is available.</strong> You changed {listed(update.map((one) => FIELD_NAMES[one.field]))}, and so did the newer version. What you see is yours.
+        <strong>An update to this lesson is available.</strong> You changed {listed(update.map(fieldName))}, and so did the newer version. What you see is yours.
       </p>
       <div class="ask-row">
         <button type="button" class="mg-control mg-button ghost" onClick={() => setComparing(true)}>
@@ -64,10 +69,10 @@ function Update({ bench, title }: { bench: Bench; title: string }) {
         <div class="mf-compare">
           {update.map((one) =>
             one.field === 'words' || one.field === 'code' ? (
-              <DiffView key={one.field} older={one.mine} newer={one.theirs} label={`The two versions of ${FIELD_NAMES[one.field]}`} layout="side" names={['Mine', 'Theirs']} head={<strong>{named(one.field)}</strong>} />
+              <DiffView key={one.step ?? one.field} older={one.mine} newer={one.theirs} label={`The two versions of ${fieldName(one)}`} layout="side" names={['Mine', 'Theirs']} head={<strong>{named(one)}</strong>} />
             ) : (
               <dl key={one.field} class="mf-sides">
-                <dt>{named(one.field)}</dt>
+                <dt>{named(one)}</dt>
                 <dd>
                   Mine: <strong>{one.mine}</strong>
                 </dd>
@@ -122,7 +127,7 @@ export function Lesson({ app, bench, onOpen }: { app: MoonGlass; bench: Bench; o
           Notebook
         </button>
       </div>
-      <Update key={lesson.id} bench={bench} title={bench.tree.titleOf(lesson)} />
+      <Update key={lesson.id} app={app} bench={bench} title={bench.tree.titleOf(lesson)} />
       <h2>{bench.tree.titleOf(lesson)}</h2>
       {edits ? <MarkdownEditor label="The lesson" value={text} onChange={(said) => (setWriting(lesson.id), bench.write(lesson.id, said))} groups={[]} kinds={[]} placeholder="What is it, why is it so, and what is there to try?" /> : <Prose source={text} look="article" fences={{ file: ({ text: name }) => <FileName bench={bench} lesson={lesson} name={name.trim()} onOpen={onOpen} /> }} />}
       {!edits && lab && ('check' in lab || (lab.kind === 'program' && (lab.tests || lab.expect))) && (

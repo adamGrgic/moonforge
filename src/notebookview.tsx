@@ -24,6 +24,7 @@ import type { PageFocus } from './pageview.tsx';
 import { calledOf, Check, Run } from './pageview.tsx';
 import type { Onward } from './pageview.tsx';
 import { focusOf } from './page.ts';
+import { Update } from './panels.tsx';
 import type { Judged } from './steps.ts';
 import { introOf, stepAfter } from './steps.ts';
 import type { Visuals } from './visualsview.tsx';
@@ -302,6 +303,8 @@ export function Notebook({ app, bench, light, lightHeard, onOpen, focus, onward,
         <div class="nb-head">
           <h2>{folder?.name ?? (lesson && focus ? tree.titleOf(lesson) : lesson?.name) ?? files[0]?.name ?? 'Nothing here yet'}</h2>
         </div>
+        {/* On the page, what an update left to settle stands under the title: the Lesson panel's own line, which never opens here. */}
+        {focus && lesson && <Update key={lesson.id} app={app} bench={bench} title={tree.titleOf(lesson)} />}
         {pieces.length > 0 && <Add after={-1} />}
         {Writing({ after: -1 })}
         {pieces.map((piece, at) => (

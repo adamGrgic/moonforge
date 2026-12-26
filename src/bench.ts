@@ -441,17 +441,31 @@ export class Bench {
     const folder = lesson && (this.tree.get(lesson.in) ?? lesson);
     return !!folder && this.tree.markOf(folder) === 'gone';
   }
-  /** Settles the update of the lesson that is open: theirs, the newer version, taken, or the person's kept. What their file had is noted
-   *  as a run first, so that it can be gone back to. */
-  settleUpdate(take: boolean): void {
+  /** Settles the update of the lesson that is open: theirs, the newer version, taken, or the person's kept. What each file had, the
+   *  lesson's and each step's, is noted as a run first. Answers Undo, which takes out what settling changed of this lesson and nothing
+   *  else: each text it wrote goes back as one change (`takeBack`), so that what was typed since stays, and the update is there again. */
+  settleUpdate(take: boolean): (() => void) | null {
     const lesson = this.tree.lessonOf(this.lesson);
-    if (lesson === null) return;
+    if (lesson === null) return null;
     const file = this.tree.fileOf(lesson);
-    const code = this.update.find((one) => one.field === 'code');
-    if (take && file && code) this.write(file.id, code.theirs);
-    this.tree.settle(lesson, take);
+    const wrote: [string, string, string][] = [];
+    for (const one of take ? this.update : []) {
+      const id = one.field === 'code' ? (one.step ?? file?.id) : undefined;
+      const was = id && this.codeOf(id);
+      if (id && was !== one.theirs && this.write(id, one.theirs).written) wrote.push([id, was!, one.theirs]);
+    }
+    const settled = this.tree.settle(lesson, take);
+    wrote.push(...settled.wrote);
     this.answer = null;
     this.tell();
+    return () => {
+      settled.back();
+      for (const [id, was, made] of [...wrote].reverse()) if (this.tree.get(id)) this.takeBack(id, was, made);
+      this.answer = null;
+      if (this.assembly) this.read();
+      if (this.recipe) this.cook();
+      this.tell();
+    };
   }
 
   checkProgram(): void {
