@@ -10,7 +10,7 @@ A real model reads their meaning. The stand-in only counts the words they share 
 
 Three tools, two questions each: how many of the six will be answered? Decide, then run.
 
-**In practice.** A real service is sent each tool's name, a description and a description of its input, much as here. The model never sees the tool's code, so how a tool is described decides much of how well it is used.
+**In practice.** A tool for looking up a train needs a clear description. Does it take a station name, a train number or both? The model uses that description to choose what to send.
 
 > **Try it.** Give `tool2` and `tool3` a name, a sentence for `does` and a `takes` that say what they are, until all six questions are answered.
 
@@ -327,7 +327,7 @@ So an error is written for the model to read. `error: not found` tells it nothin
 
 The stand-in asks for the price of `Pencils`, as the person typed it. The list has `pencil`. When an error comes back, it looks in it for a word that `Pencils` begins with, and asks for that.
 
-**In practice.** Agents meet failing tools all the time: a file that is not there, a page that will not load. An error that says what went wrong and what would work often lets the model mend its next call without a person stepping in.
+**In practice.** A coding assistant may ask to read a file that has moved. A tool that says which file was missing lets the assistant look for it and try again.
 
 > **Try it.** Make the error of `price` name what was asked for, and list every name in `PRICES`. Keep `error` as its first word.
 
@@ -552,7 +552,7 @@ Do not go too far. One tool that does everything, with a word in its input to sa
 
 The stand-in uses `total` where there is one. It is not finished, and gives 0.
 
-**In practice.** Each tool's description is sent with every request, so a long list of tools costs tokens each round. Builders of agents weigh the same choice as here: fewer tools, each the size of something people ask.
+**In practice.** A shopping assistant can look up each price and add them, or ask one tool for the whole bill. The second choice can save several trips to the model.
 
 > **Try it.** Finish `total`: add to `sum` what each thing on the list costs, so that `'pencil 3, pen 2'` gives 96.
 
@@ -777,7 +777,7 @@ You know what it needs:
 
 The stand-in is the one you know. It reads an error for a word like the one it asked for.
 
-**In practice.** A tool is how a program gives a model what it cannot know, such as today's hours or a stock count. Otherwise the model knows only what it read in training and what is in its window.
+**In practice.** A shop's opening hours can change after a model was trained. A tool that reads today's timetable lets the assistant answer from the shop's current record.
 
 > **Try it.** Add a tool to `TOOLS` that answers from `HOURS`, until all three questions are answered.
 

@@ -12,7 +12,7 @@ A reply ends when the token taken means the end, or at a limit set for it. This 
 
 It takes the likeliest each time. What will its twelve words read like? Decide, then run. The bars should be chances, and are counts.
 
-**In practice.** A real model does the same at every step: it gives each token in its table a chance, one is taken, and it is asked again. That is why a reply comes out one token at a time.
+**In practice.** When you ask a language model to finish a sentence, each token it writes becomes part of what it reads to choose the next. Even a short beginning can lead to many different endings.
 
 > **Try it.** Write `chances` so that each count is divided by the sum of them all.
 
@@ -210,7 +210,7 @@ Its output steps through five settings.
 
 The last line is for your own setting. After `the`, the cat has a chance of 0.5. Which way must the dial go for it to pass 0.8? Decide, then run.
 
-**In practice.** Most services that sell a model let you set a temperature with each request. A low one suits answers that should not wander; a higher one suits drafts and stories.
+**In practice.** A model's temperature setting changes how much variety you get. Try asking for several titles for the same story at two different temperatures.
 
 ```sim
 // The chances after "the" at a temperature, and words drawn from them, one a step.
@@ -890,7 +890,7 @@ Nothing of `written` is written for you: this lab ends the part, and needs all o
 
 Once it is right: at a temperature of 0.1, will seeds 7 and 8 write different texts? Decide, then run.
 
-**In practice.** Some model services accept a seed, and programs that run a model on your own machine usually do. Even so, a service may not promise the very same text every time, so tests of a program built on a model often check what a reply means, not its exact words.
+**In practice.** Some model services let you give a seed to help repeat a result. Even with the same seed and question, the service may give different words.
 
 ```diagram
 down

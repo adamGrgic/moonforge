@@ -235,7 +235,7 @@ This question takes two tools. `price` looks up what one thing costs. `calculato
 
 The loop below runs each tool, and then throws the result away. What will the model ask for in round two? Decide, then run.
 
-**In practice.** A real program sends the whole list of messages with every request, tool results among them. So a task with many tool calls makes each round longer, and dearer, than the one before.
+**In practice.** A shopping assistant can ask a tool for a price and use the result in its reply. Keeping earlier tool results in the conversation takes more room in the model's window.
 
 > **Try it.** After the tool has run, push its result onto `talk`, as `{ from: 'tool', text: String(result) }`.
 
@@ -456,7 +456,7 @@ So it does not count rounds. It watches for a sign that the model is done. The l
 
 The sign is that the model asks for **no tool**. In these labs, a reply with no call is the answer.
 
-**In practice.** Real agents stop the same way: a reply that calls no tool is the answer. Many also keep a limit on rounds.
+**In practice.** An agent can finish when the model answers without asking for a tool. A limit on rounds can also stop it with work still to do.
 
 > **Try it.** Change `run` so that it stops when the model asks for no tool, whatever it says.
 

@@ -477,7 +477,7 @@ Nothing of `cost` is written for you. It needs `cut` and `seen` from the two lab
 
 Once `cost` is right, will the line climb through all twelve turns? Decide, then run.
 
-**In practice.** Services that sell a model by the token usually charge more for output than for input. Because the whole conversation is sent again each turn, a question late in a long chat costs more than the same question in a fresh one.
+**In practice.** A model's price list can give different prices for input and output. When a chat sends earlier turns again, those turns can add to the cost of the next reply.
 
 > **Try it.** Write `cost`: the dollars to send a conversation, cut into tokens and held to `INPUT_BUDGET`, and to be written a reply.
 

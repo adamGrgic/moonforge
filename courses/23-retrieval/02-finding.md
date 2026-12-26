@@ -356,7 +356,7 @@ Nothing of this part is given.
 
 - The lines: for each k, how many answers are found, and how many sentences are brought.
 
-**In practice.** How many passages go into the prompt is a real choice in every retrieval system. More cost tokens and can bury the answer; fewer can miss it.
+**In practice.** When searching a handbook, try several values of k and measure recall at k. Bringing back more passages can find a missing answer while giving the model more unrelated text to read.
 
 > **Try it.** Write `bring(at, sentences, size, k)` whole: cut into chunks, score each by the cosine, and give back the k highest.
 

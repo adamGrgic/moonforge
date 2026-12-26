@@ -10,7 +10,7 @@ No real model is used in this course. A few lines stand in for one, so that you 
 
 Two of the six countries below do not exist. What will it say of them? Decide, then run.
 
-**In practice.** Real chat models make up facts, names and sources too, in the same sure voice.
+**In practice.** A chat model can sound certain about a book that does not exist. Look for the book in a library catalogue before relying on it.
 
 ```diagram
 across
@@ -98,7 +98,7 @@ A model makes up a source as easily as an answer. Three of the five below are ma
 
 So a source is worth something only when it is looked up. A program can do that, each time.
 
-**In practice.** Made-up citations have reached real court filings.
+**In practice.** In the court case *Mata v. Avianca*, lawyers filed references to cases a chat model had invented. The court asked for copies of the decisions.
 
 > **Try it.** Write `found`: true only where the quote is more than spaces, the note exists, and the note holds the quote.
 
@@ -419,7 +419,7 @@ A firm keeps a handbook of three pages. The stand-in answers questions about it.
 
 An answer may go out only where four things hold. The quote is more than spaces. The page exists. The page holds the quote. Every number in the text is also in the quote.
 
-**In practice.** Many assistants that answer from a firm's documents put found passages into the prompt. Checks like these keep answers to them.
+**In practice.** An assistant can look up a passage in a handbook before answering. Finding the quoted words on the right page still leaves a question. Do they support the answer?
 
 > **Try it.** Write `checked`: the text and its page, as in `The office opens at 8. (page 2)`, where all four hold, and `I do not know.` where one does not.
 
