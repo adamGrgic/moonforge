@@ -335,6 +335,12 @@ export function Notebook({ app, bench, light, lightHeard, onOpen, focus, onward,
               <p class="nb-waits">Finish the step above first</p>
             ) : (
               <>
+                {/* The words of whoever points at a line stand over the code, as in the panels: the code box says them to a reader alone. */}
+                {pointedAt(at)?.says && (
+                  <p class="mf-pointed" aria-hidden="true">
+                    Line {pointedAt(at)!.line}: {pointedAt(at)!.says}
+                  </p>
+                )}
                 <CodeView
                   // The box holds three empty lines past the code's last, its own room (the kit's `roomBelow`): pressed, gone into
                   // with ↓ or typed in as any line, and never kept. What is typed there is the code from then on, and the room moves on.
