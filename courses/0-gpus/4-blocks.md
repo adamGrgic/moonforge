@@ -84,6 +84,8 @@ For a million numbers it is twenty rounds. This is called a reduction, and it fi
 
 - Step through the bars.
 
+**In practice.** Computers working together on a simulation may need the total energy of all its parts. MPI, a standard for programs that run on many computers, offers a reduction that gives the total to one of them.
+
 > **Try it.** Write what the first half does. `half` is 8, 4, 2 and 1.
 
 ```wgsl start sum.wgsl
@@ -255,6 +257,8 @@ simContract(
 Two lists again, read and write, changed over each round. Those at the front, with nobody so far back, hand their number on.
 
 You will need it for sorting, for packing and for drawing trees. It is the most useful thing in this whole part.
+
+**In practice.** Run along the rows of a picture and then down its columns, a running sum gives a summed-area table. From it, the sum of any upright rectangle takes only four reads, however large the rectangle is.
 
 > **Try it.** Write `next`.
 
@@ -536,6 +540,8 @@ simContract(
 
 Here the numbers are 0 to 63, and the box is the last digit of their square, counted in eights. The bars show that some boxes stay empty for ever.
 
+**In practice.** A photograph whose brightness falls within a narrow range can look flat. A method called histogram equalization spreads the brightness values out, which can make details easier to see.
+
 > **Try it.** Work out the box, `i · i % 8`, and count.
 
 ```wgsl start histogram.wgsl
@@ -742,6 +748,8 @@ simContract(
 
 - Play the bars: the large ones wander to the right.
 
+**In practice.** Which pairs are compared is fixed before any number is seen. A sort like that is called a sorting network. It can be built straight into a chip, out of parts that each put two numbers in order.
+
 > **Try it.** Write the swap.
 
 ```wgsl start sort.wgsl
@@ -897,6 +905,8 @@ The result goes into a second picture. If you wrote into the first, some dots wo
 What of the edge? A dot there has neighbours outside. The usual way: take the nearest one that is inside. `clamp(x, 0, 7)` does it. The coordinates are `i32`, since x - 1 may be below 0.
 
 ![The mean of a 3 by 3 window, and at the corner, the nearest dot inside taken for each one outside](figures/p6-window.svg)
+
+**In practice.** Programs that look for edges in a photograph often blur it a little first, so that specks are not taken for edges. A well-known method that does so is the Canny edge detector.
 
 > **Try it.** Write the line inside the two loops.
 
@@ -1257,6 +1267,8 @@ So a group of 4 × 4 threads works through a tile at a time. Each thread fetches
 ![A product in tiles: the group for one tile of c fetches a tile of a and one of b into its tables, and then the next two](figures/p6-tiles.svg)
 
 This program fetches the tiles, and then does not use them: its loop still goes to memory. `reads` counts every read.
+
+**In practice.** Libraries for multiplying tables cut them into blocks that fit in fast memory. The standard collection of operations called BLAS includes this multiplication.
 
 > **Then.** Make the loop take its numbers from `ta` and `tb`, so that `c` stays the same and `reads` falls to 256.
 

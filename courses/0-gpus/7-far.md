@@ -96,6 +96,8 @@ simContract(
 );
 ```
 
+**In practice.** These equations come from a model of chemical reactions called the Gray–Scott model. Changing how fast one substance is supplied or the other removed can turn spots into stripes.
+
 > **Try it.** Play the grid and watch them grow. Then set `FEED` to 0.055: the spots turn into a maze. What does 0.085 do?
 
 ```wgsl start spots.wgsl
@@ -351,6 +353,8 @@ So the result is a table too, 4 × 2, and it is the matrix product you know, wit
 - `x` holds an example in each row, `w` a neuron in each row.
 
 ![One thread for each example and neuron: it goes along one row of x and one row of w, and writes one cell of out](figures/p9-layer.svg)
+
+**In practice.** A server can put several people's requests through a neural network together. It may wait a little for more requests to arrive before it starts. This is called dynamic batching.
 
 > **Try it.** Write the loop, the bias and the bend: ReLU is `max(0.0, sum)`.
 
@@ -677,6 +681,8 @@ simContract(
 );
 ```
 
+**In practice.** Twice as long a text makes this table four times as large, which is one reason why long texts are costly. A method called FlashAttention works it out in blocks, and never writes the whole table to the card's main memory.
+
 > **Try it.** Write the fit, the dot product of `q` and `k`. And leave out those ahead.
 
 ```wgsl start attention.wgsl
@@ -918,6 +924,8 @@ Last of all, let your card learn by itself. 64 examples, one for each thread, of
 Each round: every thread works out its error and its share of the slopes. The group adds them up as a cup tournament, with a barrier in each round. Then one thread takes the step. 400 times, and nothing leaves the card in between.
 
 ![The cup tournament on the group's table: each round the first half adds the one half a table on, and all wait](figures/p9-tournament.svg)
+
+**In practice.** Training a large model can take weeks on many cards, and one may fail on the way. So the model is copied off the cards every so often, to go on from there. Such a copy is called a checkpoint.
 
 > **Try it.** Write the two slopes: `2 · error · x` and `2 · error`.
 

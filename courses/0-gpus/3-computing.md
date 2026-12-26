@@ -12,6 +12,8 @@ Lines with `//!` are for Moonforge: what is in the list, how much is run, and wh
 
 ![run main 2: two groups of four threads, and each thread reads and writes the place of its own id](figures/p5-dispatch.svg)
 
+**In practice.** Using a graphics card for work beyond drawing pictures is called GPGPU. Weather forecasting and training neural networks both make use of it.
+
 > **Try it.** Give back each number times itself, plus 1.
 
 ```wgsl start list.wgsl
@@ -128,6 +130,8 @@ A thread can ask for three numbers:
 ![Three groups of four: the group, the place in it, and the place among all, as each thread may ask](figures/p5-ids.svg)
 
 A card has dozens of such parts. When you start 1000 groups, each part takes one, and then the next that is waiting.
+
+**In practice.** A program that counts on group 0 being done before group 1 may work on your card and fail on another. This fault is called a race condition: the result depends on who happens to come first.
 
 > **Try it.** Write into `out`: the group times 10, plus the place in the group.
 
@@ -369,6 +373,8 @@ So the box is `atomic`: `atomicAdd(&box, 1)` reads, adds and writes in one go, a
 
 WGSL does not even let you write to such a box in another way. CUDA does, and you find out later.
 
+**In practice.** Two people book the last seat at the same moment. Both programs read that it is free, both write a name, and one name is gone. Databases call this a lost update, and have ways to prevent it.
+
 > **Try it.** Count the even ones in `count[0]`, and add up all the odd ones in `count[1]`.
 
 ```wgsl start count.wgsl
@@ -526,6 +532,8 @@ So: put your number on the table, wait, then take what another put there.
 ![The threads of a group put their numbers down at different moments, and none goes past the barrier until all have](figures/p5-barrier.svg)
 
 Here each group of 8 is to turn its numbers round. Without the barrier, some would take before the other has put anything down.
+
+**In practice.** If only some threads of a group came to a barrier, they could wait for ever for the rest. So WGSL refuses a program where that might happen, before it runs. The check is called uniformity analysis.
 
 > **Try it.** Put in the barrier, and take the right one.
 
@@ -730,6 +738,8 @@ simContract(
 ```
 
 - Play the grid in Output.
+
+**In practice.** This is Conway's Game of Life. With gliders as signals, people have built clocks and even whole computers inside it, out of nothing but these rules.
 
 > **Try it.** Write the rule. `select(no, yes, condition)` chooses.
 

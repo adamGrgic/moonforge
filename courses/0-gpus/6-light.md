@@ -83,6 +83,8 @@ simContract(
 );
 ```
 
+**In practice.** Games know the fault that this small step prevents: dark speckles or stripes where a surface shades itself, called shadow acne. Too large a step has a price as well: the shadow comes loose from the thing that throws it.
+
 > **Try it.** Put a second ball into `world`, higher and to the left. Its shadow comes by itself: you need not say a word about it.
 
 ```glsl start shadow.glsl
@@ -339,6 +341,8 @@ simContract(
 );
 ```
 
+**In practice.** The soft part of a shadow is called the penumbra. In a total eclipse of the sun, people in the moon's penumbra see only a part of the sun covered. Those in the small dark middle see all of it covered.
+
 > **Try it.** Change `SIZE` from 0.1 to 0.02 and 0.4. Where is the shadow sharp, and where is it soft, and why there?
 
 ```glsl start soft.glsl
@@ -523,6 +527,8 @@ How much light is left after each time round, for the balls, which mirror 0.85 o
 | 4 | 0.52 | 0.004 |
 | 8 | 0.27 | 0.00002 |
 
+**In practice.** Many games save this work, and look for the mirrored thing in the picture they have already drawn. What lies outside that picture is then missing from the mirror. This is called screen-space reflection.
+
 > **Try it.** Set `TIMES` to 1, then 2, then 8. Look for yourself in the ball in the ball.
 
 ```glsl start mirror.glsl
@@ -675,6 +681,8 @@ The same three numbers, divided by their sum, say how near the dot is to each co
 Cards have a part built for this. It does thousands of millions of dots a second.
 
 ![A dot p in a triangle cuts it in three: each part, against the whole, is the share of the corner opposite it](figures/p8-shares.svg)
+
+**In practice.** A dot may lie exactly on an edge that two triangles share. Painted twice, it would show as a line in glass and other things you see through. A common cure is the top-left rule, which gives it to one triangle only.
 
 > **Try it.** Find the one dot whose three shares are equal, and paint the dots near it white. Where is it, as the triangle turns?
 
@@ -972,6 +980,8 @@ simContract(
 );
 ```
 
+**In practice.** Depth is kept with only so many digits. Where two surfaces lie almost in the same place, now one wins and now the other, and the picture flickers in patches. This is called z-fighting.
+
 > **Try it.** Take out `depth < best`, and see the far sides paint over the near ones.
 
 ```glsl start cube.glsl
@@ -1149,6 +1159,8 @@ One floor dot's grain: the spread of its grey over 64 tries, worked out here fro
 | 16 | 0.042 |
 | 64 | 0.024 |
 | 256 | 0.013 |
+
+**In practice.** To lose the last grain by more paths alone takes very long. So films and games often stop early, and a program smooths out what is left while it tries to keep the edges. That step is called denoising.
 
 > **Try it.** Set `PATHS` to 2, then to 64. Why is there less grain where the sky is bright?
 

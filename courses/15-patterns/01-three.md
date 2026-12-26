@@ -40,6 +40,8 @@ print('in a loop: ', walked)
 
 A thread never sees what another writes in the same round. That is what lets them all go at once.
 
+**In practice.** Work like this is called embarrassingly parallel. The pictures of an animated film can be made so: each is worked out on a different computer, and none waits for another.
+
 > **Try it.** Write the thread `brighter(i, old)`: dot `i` of a picture, half as bright again, and never above 255.
 
 ```python start map.py
@@ -290,6 +292,8 @@ How many rounds a sum takes, one after another and in pairs:
 | 64 | 63 | 6 |
 | 1000 | 999 | 10 |
 | 1000000 | 999999 | 20 |
+
+**In practice.** MapReduce uses both patterns to work through data on many computers. When the work allows it, each computer can add up its own share before sending the smaller results across the network.
 
 > **Try it.** Make `reduce(numbers, op)` work in rounds. Thread `i` joins places `2i` and `2i + 1`, and a last one without a partner goes on as it is.
 
@@ -574,6 +578,8 @@ simContract(
 );
 ```
 
+**In practice.** Threads may each have a different amount to write. A scan of the amounts tells every thread where its part begins, so all can write at once, with no gaps. Libraries often call a scan a prefix sum.
+
 > **Try it.** Finish `scan(numbers)`: the thread, and a step that doubles.
 
 ```python start scan.py
@@ -792,6 +798,8 @@ stood -- map: 1 where below zero --> marks[Marks, 1 or 0]:::2
 marks -- reduce: add --> below(Days below zero):::3
 stood -- reduce: the smaller --> lowest(The lowest it stood):::3
 ```
+
+**In practice.** A scan can check whether parentheses balance. Count one for each opening parenthesis and take one away for each closing one. The running total must never fall below zero and must end at zero.
 
 > **Try it.** Write both. For the four days above, what is the lowest, and on how many days was it below zero? Decide, then run.
 

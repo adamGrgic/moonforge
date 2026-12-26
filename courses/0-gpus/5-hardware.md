@@ -122,6 +122,8 @@ busy --> slow(128 groups, every lane busy)
 easy --> quick(896 groups, every lane easy)
 ```
 
+**In practice.** When a picture is drawn with rays, one ray may escape into the sky while another bounces many times. This can cause divergence. Putting rays with similar work together can leave fewer threads waiting.
+
 > **Then.** Write `item(t)`. Work out on paper which items threads 8192 and 8199 take before you write it.
 
 ```wgsl start sorted.wgsl
@@ -233,6 +235,8 @@ In the algorithms course, going along a row was quick and down a column slow. He
 A card looks at what the threads beside each other want at the same moment, and fetches it in one piece. So on many cards the columns win.
 
 ![Four neighbouring threads at one step: down a column their reads are four pieces apart, along a row they are one piece](figures/p7-reads.svg)
+
+**In practice.** This decides how data is laid out. For a million points, programs for cards often keep every x together, then every y, then every z, so that threads side by side read neighbours. Look up structure of arrays.
 
 > **Try it.** Run it. Which way is quicker on your card, and by how much? Why would a processor say the opposite?
 
@@ -425,6 +429,8 @@ simContract(
 );
 ```
 
+**In practice.** Websites meet the same queue when very many people press one button. Some spread the count over several counters, and add them up when somebody asks. That is a sharded counter, and its price is a slower read.
+
 > **Try it.** Which is quickest here? Then let each group hold 256 threads in `first`, and run a quarter as many groups.
 
 ```wgsl start counter.wgsl
@@ -590,6 +596,8 @@ It is the most common mistake of beginners, and the easiest to mend.
 
 ![A row of 32 lanes runs one group at a time: a group of one thread leaves 31 lanes empty, a group of 64 fills two rows](figures/p7-bus.svg)
 
+**In practice.** Vulkan and WebGPU call a set of threads that work together like this a subgroup. Its size can differ between cards. A group size that fills every lane on one card may leave lanes idle on another.
+
 > **Try it.** Run it, then try groups of 8, 16 and 32 for `tiny`, with as many fewer groups. From where on does it not matter any more?
 
 ```wgsl start bus.wgsl
@@ -685,6 +693,8 @@ Here each thread does 4096 rounds. A round is a multiply and an add, on four num
 Divide by the milliseconds you see, and you have thousand millions a millisecond, which is **TFLOPS**. If it says 0.50 ms, that is 17.
 
 Nothing is read from memory here. With memory it would be far less, and that is how it nearly always is.
+
+**In practice.** The TOP500 list ranks supercomputers by the number of sums a second they achieve on a test called LINPACK. A program that spends much of its time fetching numbers can achieve far fewer on the same machine.
 
 > **Try it.** Work out the number for your card. Then turn `fma` into `sin(x)`, and see what a harder sum costs.
 
