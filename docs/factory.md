@@ -1,7 +1,7 @@
 # The factory: a workspace whose lessons build the AI that runs it
 
 **It is being built, two lessons first, and none of it ships yet.** The owner said yes to that on 2026-12-26: they try the two lessons, and then
-say whether it goes on (part 11). What is said here of the hall is the design, until its card is done. It was decided in
+say whether it goes on (part 11). The file's check (part 2) and a lesson's data (part 1) are built. What is said here of the hall is the design, until its card is done. It was decided in
 [decision 0033](decisions/0033-the-factory-is-a-workspace-of-its-own-whose-lessons-build-its-ai.md) (cards moonforge-67 and moonforge-128),
 and was revised on 2026-12-26 to what the council's five seats asked in two readings. What is said of today was read at `ca7141f`.
 
@@ -34,7 +34,7 @@ A few words, used the same way all through:
 | Whose the numbers are | The learner's, for every step they built: what their code made of a stand-in's mistakes. The others are the hall's own, and are listed as that |
 | What a factory is made of | One checked JSON file. It comes as a car factory, and the agent can write another from the learner's words |
 | What it needs | No agent, no account and no network. Its lessons run as the app's Python lessons do today, with Python 3 on this computer |
-| What comes first | One lesson each of Work orders and Inspection, the whole way. The owner tries them, and says whether the six others follow. Each lesson waits until the courses it leans on are in Python |
+| What comes first | One lesson each of Work orders and Inspection, the whole way. The owner tries them, and says whether the six others follow. The courses they lean on are in Python, as they are |
 
 ## What is there today
 
@@ -78,23 +78,23 @@ It never teaches them again: it puts them to work together, on a decision with a
 
 | Project | Its four lessons | Leans on, in AI Fundamentals |
 | --- | --- | --- |
-| **Work orders** | 1 · Read one order. 2 · Hold it against the catalogue: a field that names no option goes to a person. 3 · When it is unsure, ask: also an order that contradicts itself. 4 · The build sheet, held to the order: what the line follows, and how often it is wrong | `talk1-tokens`, `talk3-examples`, `inject1-known`, `evals1-known` |
-| **Inspection** | 1 · Cars whose answer is known. 2 · Two ways to be wrong: a fault that leaves, a good car held. 3 · A model as the inspector, checked against people. 4 · Hold it back, or let it go | `evals1-known`, `evals1-enough`, `evals1-credit`, `evals2-people`, `evals3-before`, `evals3-gate` |
+| **Work orders** | 1 · Read one order. 2 · Hold it against the catalogue: a field that names no option goes to a person. 3 · When it is unsure, ask: also an order that contradicts itself. 4 · The build sheet, held to the order: what the line follows, and how often it is wrong | `talk1-tokens-py`, `talk3-examples-py`, `inject1-known-py`, `evals1-known-py` |
+| **Inspection** | 1 · Cars whose answer is known. 2 · Two ways to be wrong: a fault that leaves, a good car held. 3 · A model as the inspector, checked against people. 4 · Hold it back, or let it go | `evals1-known-py`, `evals1-enough-py`, `evals1-credit-py`, `evals2-people-py`, `evals3-before-py`, `evals3-gate-py` |
 | **A robot arm** | 1 · What counts as a good fit. 2 · Try, and keep the best. 3 · Still try now and then, and what trying costs while the line runs. 4 · On the line, judged on places it never tried | `rl1-wish`, `rl1-machines`, `rl1-hope`, `rl1-policy` |
-| **Compute** | One queue of orders and cars, one budget of memory and time. 1 · What one answer costs. 2 · Many at once: a shorter queue, a longer wait for the first. 3 · Smaller numbers: more fits, and some answers go wrong. 4 · One room for every model, with a promise on the slowest | `cheap2-work`, `serve1-batch`, `cheap1-round`, `cheap1-lost`, `serve1-percentile` |
-| **A floor assistant** | 1 · Tools it may use: look up a build sheet, count the parts. They only read. 2 · Find it in the handbook. 3 · What it must never do: an order hidden in a handbook page is only words. 4 · A person says yes before a line stops | `agents1-ask`, `ret3-prompt`, `inject2-tool`, `inject3-leave` |
+| **Compute** | One queue of orders and cars, one budget of memory and time. 1 · What one answer costs. 2 · Many at once: a shorter queue, a longer wait for the first. 3 · Smaller numbers: more fits, and some answers go wrong. 4 · One room for every model, with a promise on the slowest | `cheap2-work-py`, `serve1-batch`, `cheap1-round-py`, `cheap1-lost-py`, `serve1-percentile` |
+| **A floor assistant** | 1 · Tools it may use: look up a build sheet, count the parts. They only read. 2 · Find it in the handbook. 3 · What it must never do: an order hidden in a handbook page is only words. 4 · A person says yes before a line stops | `agents1-ask-py`, `ret3-prompt-py`, `inject2-tool-py`, `inject3-leave-py` |
 
 - **Compute** measures throughput, waiting, memory and answers right together. Smaller numbers save memory. Whether they save time is
   measured in the lesson, and not taken as given.
 - **The floor assistant's one tool that acts** stops the line. The app holds it: it shows the person that one stop, and does it only at
   their press. No sentence in a prompt can say yes for them.
 - The names are general, to be right in any factory, and follow the guide ([0037](decisions/0037-names-follow-a-guide-and-no-rule.md)).
-- **The ids are today's, and change.** Sixteen of these 22 lessons are in JavaScript. The plan of 0032 turns their courses into Python under new ids,
-  and this table is written again then. No factory lesson is written before the courses it leans on are turned (part 11).
+- **All 22 of these lessons are in Python.** Sixteen were in JavaScript, and were turned as the plan of 0032 says, under new ids that end in `-py`.
+  The arm's four, `serve1-batch` and `serve1-percentile` were always in Python, and keep the ids they had.
 
 ### Four rules for whoever writes a lesson
 
-1. **It begins from less code than the lesson it leans on.** `evals1-known` begins from 40 lines today, in JavaScript. It is counted again in Python.
+1. **It begins from less code than the lesson it leans on.** `evals1-known-py` begins from 47 lines, blank ones counted.
 2. **Its Try it asks for one decision only a factory has, and both sides of the decision are numbers the learner sees**, in the check or in the
    hall. For the first eight:
 
@@ -130,8 +130,9 @@ data: cars good 300 faulty 100
 
 - **Two sets are made**, each of that size, from two seeds. The learner tunes on the first. The check judges on the second.
 - **100 faulty cars**, because a share of 0.7 measured on 100 swings by about 0.09 either way, and on ten by 0.29. That is what
-  `evals1-enough` teaches. Orders are 300 plain and 100 hard: a word misspelt, a word that is no option, or two colours at once. The gate's
-  set is of called cars, 100 faulty and 300 good that a stand-in called: `data: calls good 300 faulty 100`.
+  `evals1-enough-py` teaches. Orders are 300 plain and 100 hard, `data: orders plain 300 hard 100`: a word misspelt, a word that is no option, or two
+  words for one option, of which the later stands. A set has at most 400 cars or orders. The gate's set is of called cars, 100 faulty and 300 good
+  that a stand-in called: `data: calls good 300 faulty 100`. That one comes with the gate's lesson, and is not made yet.
 - **A car is what is on it**: none to three things, at most two faults and two things that are no fault (`ordinary` in the file).
 - **The stand-in is given a car and says, of each thing seen on it, what it takes it for and how sure it is, from 0 to 1.** It is wrong about
   some, by a seed, and less often where it is sure. The learner's code is handed what the stand-in said, never what was there. The stand-in for
@@ -144,7 +145,20 @@ data: cars good 300 faulty 100
 - **A right answer has room.** The check sets a most for each way to be wrong. A lesson that hands over a result brings two right answers of
   different trade-offs, and one that sorts good from bad brings two that must fail: hold everything, and hold nothing.
 - **Its tests are written over the data's fields**, never its words. `courses.mjs check` runs each lesson, with all those answers, against both
-  of the package's files.
+  of the package's files: every factory file in `hall/`, beside the `courses/` folder the lesson is in. Where there is none, it says so and fails.
+- **The further answers are fences of the lesson**: `python answer easy-going` for another that is right, and `python fails hold-all` for one that must
+  fail. The check alone reads them, and they are never packed.
+
+What the program finds, in `HALL`:
+
+| | Each one has | `HALL["answers"]` says, in the same order |
+| --- | --- | --- |
+| `HALL["cars"]` | `product`, and `seen`, a list of things: `what` it is, what it is `taken` for (`"fault"` or `"ordinary"`), and how `sure` the stand-in is | Whether the car has a fault, `True` or `False` |
+| `HALL["orders"]` | `words`, the order itself; `product`; `kind` (`"plain"`, `"misspelt"`, `"unlisted"` or `"twice"`); and two readings, `read` and `shown` | The words that were ordered, one for each option |
+
+A reading is a list with one field for each option: `option`, `word`, how `sure`, and how `near` the word is to an option, 1 where it is one. `read` is
+how the stand-in reads the order by itself, and `shown` how it does once it was shown an order of the same kind. An example never makes a reading
+worse. It always reads the product right, and misreads at most one option of an order.
 
 ### How the data reaches the program
 
@@ -157,13 +171,17 @@ data: cars good 300 faulty 100
 | What the learner reads | Code that opens a file, which is no part of the lesson | `HALL["cars"]`, explained once | 30 lines that make the cars, with the answers in sight |
 | Size | At most 512 KiB | At most 512 KiB | About 4 KiB |
 
-**B is recommended.** The data occupies one complete line before the program. That line is taken off again wherever a line of the learner's code is
-said, such as in an error. One function beside `joined` prepares the program for Run, for Check and for the check of the courses, so they
-cannot differ. Run is given the first set. Check has the second as well, as a line of its own with the tests, after the learner's code.
+**B was recommended, and is what is built.** The data occupies one complete line before the program. That line is taken off again wherever a line of the
+learner's code is said, such as in an error. One function beside `joined`, `prepared`, prepares the program for Run, for Check and for the check of the
+courses, so they cannot differ. Run is given the first set. Check has the second as well, `_UNSEEN`, as a line of its own with the tests, after the learner's code.
 
-**The size is tested, not taken as given.** The data lines, whole, after quoting and encoding in UTF-8, fit in 512 KiB together. Card 3 tries both sets, with
-the longest names allowed, through the real runner. As an estimate they come to 100 KB for the car factory, and to 440 KB for the largest file.
-The app's server takes a request of 4 MiB. What its Mythwright takes is not known here. The code that is kept is the learner's alone.
+**Each word stands in the line once**, in a list, and Python puts it back wherever the data names it. Written out in every order, the words of a large
+factory would not fit. What the learner's code is handed is the table above, whole. As the line stands first, a program cannot begin with
+`from __future__ import …`.
+
+**The size is tested, not taken as given.** The two data lines, whole, after quoting and encoding in UTF-8, fit in 512 KiB together. For the car factory
+they come to 94 KiB of cars or 174 KiB of orders, and to 469 KiB in the largest factory tried, with the longest names. A test of the carried Mythwright sends
+that one whole. The app's server takes a request of 4 MiB. The code that is kept is the learner's alone.
 
 ## 2. The factory file
 
@@ -246,6 +264,7 @@ file and says what would fit. Until there are none, the hall stays as it was.
 | A station that is not there | `areas.arm.at is "glass", which is no station of the line: the stations are press, weld, paint and fit.` |
 | Two of one id | `line has two stations with the id "paint". An id is used once in its list.` |
 | Products a reader cannot tell apart: one name, or one within another | `products[2].name is "Estate long", which holds "Estate", another product. Give each a name that is not in another's.` |
+| A product named by one of its own options | `products[0].name is "White hatchback", which holds "White", a colour of its own. Call the product something else.` |
 | No options, or an option with no words | `products[1].options.colour is empty: an option has one to eight words.` |
 | One word twice in a product | `products[0].options has "Grey" as a colour and as a trim. An order that says "Grey" could mean either: use a word once in a product.` |
 | Two options of a product the reader cannot tell apart | `products[0].options.colour has "Blue" and "Dark blue", and an order for the second names the first too. Use words that are not within one another.` |
@@ -520,8 +539,8 @@ Two lessons go the whole way first: check, result, hall. The other six follow on
 | 11 | **The agent's part.** Its words, the `hall.*` acts, one allowance of five tries, what it is given shown first | 9 | 450 |
 | 12 | **Read by two people learning**, one of whom did only the lessons these link to | 10 | |
 
-**Cards 1 to 4, 6 and 7 need not wait for the courses in Python.** Their tests bring a small lesson of their own. The others do wait. With the two
-lessons the hall shows orders read and misread, and cars called. It holds none back yet: that is the gate's lesson. Each card names its tests. No
+**The courses that cards 5 and 10 wait on are in Python now**, so nothing waits on them any more. The tests of cards 1 to 4, 6 and 7 bring a small lesson
+of their own. With the two lessons the hall shows orders read and misread, and cars called. It holds none back yet: that is the gate's lesson. Each card names its tests. No
 outside package is added, and what is written here is about this workspace, which nothing beneath the app knows.
 
 **Left for later**, each a card: the arm, Compute and the floor assistant, drawn as outlines till then; panning; a second machine in an area;
@@ -537,6 +556,9 @@ and a decision that supersedes 0033's "not shipped" and says which workspace a f
 
 **The owner chose on 2026-12-26: two lessons first, the name Factory, and Python.** Once they have tried the two lessons they say whether it goes on.
 What each choice was made among is kept below, as it was put to them.
+
+**What is so now, and was not then:** the nine JavaScript courses are turned into Python. So all nine lessons that Work orders and Inspection lean on are in
+Python, and the wait that choices 1 and 3 speak of is over.
 
 **1. Whether it is built, and when: two lessons first**
 
@@ -563,6 +585,6 @@ What each choice was made among is kept below, as it was put to them.
 | JavaScript | The two lessons need not wait | The courses they lean on are to leave it, and the workspace would change language at its third project |
 | Both, chosen by the learner | Nobody has to read a language they do not know | Every lesson and check is written twice, by a plan that is mostly not built ([0031](decisions/0031-a-lesson-may-carry-its-program-in-several-languages.md)) |
 
-The plan that turns the nine JavaScript courses into Python is [0032](decisions/0032-every-lesson-runs-in-the-page.md). The owner said yes to its design on 23 December.
-It is still marked proposed, and those courses are not turned yet. No Python lesson here is linked to a JavaScript one in the meantime: a trial with a change of
-language in it would test the wrong thing.
+The plan that turned the nine JavaScript courses into Python is [0032](decisions/0032-every-lesson-runs-in-the-page.md). The owner said yes to its design on
+23 December. It is still marked proposed, for the rest of it is not built, but those courses are turned. So every lesson linked to here is in Python: a trial
+with a change of language in it would test the wrong thing.

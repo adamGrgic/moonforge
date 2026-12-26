@@ -334,7 +334,8 @@ interface Choice {
   word: string;
 }
 /** The name of an option within a sentence: one plain word as it is, anything else as data. */
-const asA = ({ option }: Choice): string => `as ${/^[aeiou]/i.test(option) ? 'an' : 'a'} ${/^\p{L}{1,24}$/u.test(option) ? option : quoted(option)}`;
+const aOf = (option: string): string => `${/^[aeiou]/i.test(option) ? 'an' : 'a'} ${/^\p{L}{1,24}$/u.test(option) ? option : quoted(option)}`;
+const asA = ({ option }: Choice): string => `as ${aOf(option)}`;
 
 /** Words that an order may choose, one of each option, which together name a word that was not chosen: "Dark blue" and "Light leather" name
  *  "Light blue" too. The fewest that do, or null. */
@@ -525,6 +526,15 @@ function wrongWith(file: unknown, roles: Roles): string[] {
       else if (inOne) say(['products', first, 'name'], `is ${quoted(one)}, which holds ${quoted(later)}, another product. ${apartBy}`);
     }
   });
+  // Every order for a product says its name, so a word of its own options in that name would be chosen in every one.
+  for (const [at, called] of products) {
+    const its = own((own(file, 'products') as unknown[])[at], 'options');
+    for (const [option, words] of isThing(its) ? Object.entries(its).slice(0, MOST_OPTIONS) : []) {
+      for (const word of Array.isArray(words) ? words.slice(0, LISTS.words.most) : []) {
+        if (typeof word === 'string' && isNamed(word, called)) say(['products', at, 'name'], `is ${quoted(called)}, which holds ${quoted(word)}, ${aOf(option)} of its own. Call the product something else.`);
+      }
+    }
+  }
   const same = (said: string): string => wordsOf(said).join(' ');
   const [faults, ordinary] = [textsOf('faults'), textsOf('ordinary')];
   for (const [key, list] of [['faults', faults], ['ordinary', ordinary]] as const) {

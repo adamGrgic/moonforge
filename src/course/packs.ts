@@ -2,6 +2,7 @@
 // They are written in Markdown (courses/, and any folder beside it) and made into one file as the app is built (scripts/courses.mjs), so a
 // course can be added with no change to the app. What cannot be read is left out.
 
+import { isNeed } from '../hall/data.ts';
 import type { ProgramLab, RecipeLab, ShaderLab } from '../labs.ts';
 import type { Language, Stand } from '../program.ts';
 import { endingOf, LANGUAGES, speak } from '../program.ts';
@@ -38,8 +39,8 @@ const lessonId = (one: unknown): one is string => words(one) && /^[a-z0-9-]{1,38
 
 /** A lesson or a step as it was packed, before it is read. */
 type Raw = Partial<ProgramLab> & { id: string; title: string; lesson: string; start: string; file: string; group?: Group; steps?: unknown; examples?: unknown; figures?: unknown };
-/** Whether a lesson or a step has a program in a language that is known here. */
-const runs = (one: Partial<Raw>): boolean => words(one?.start) && words(one.file) && (endingOf(one.file) in LANGUAGES || endingOf(one.file) in OWN);
+/** Whether a lesson or a step has a program in a language that is known here, and works on nothing that is not. */
+const runs = (one: Partial<Raw>): boolean => words(one?.start) && words(one.file) && (endingOf(one.file) in LANGUAGES || endingOf(one.file) in OWN) && (one.hall === undefined || isNeed(one.hall));
 /** A lesson or a step as a lab: a shader or a recipe by the ending of its file, else a program with its checks. */
 function labOf(one: Raw): ProgramLab | ShaderLab | RecipeLab {
   const { group: _, steps: __, examples: ___, figures: ____, was: _____, ...rest } = one;
@@ -78,11 +79,13 @@ export function packsOf(said: unknown): Pack[] {
               .filter((one) => lessonId(one?.id) && words(one.title) && words(one.lesson) && runs(one))
               .map((one): Taught => {
                 const { group } = one;
+                // What a lesson of the factory works on is given to every program of it.
+                const hall = one.hall ? { hall: one.hall } : {};
                 // A step after the first is a lab of its own, with the lesson's words: one that cannot be read is left out, not the lesson.
                 const mine = (step: Raw) => typeof step?.id === 'string' && step.id.startsWith(`${one.id}--`) && /^[a-z0-9-]{1,64}$/.test(step.id) && runs(step);
-                const steps = (Array.isArray(one.steps) ? (one.steps as Raw[]) : []).filter(mine).map((step, at) => labOf({ ...step, title: `${one.title}, step ${at + 2}`, lesson: one.lesson }));
+                const steps = (Array.isArray(one.steps) ? (one.steps as Raw[]) : []).filter(mine).map((step, at) => labOf({ ...step, ...hall, title: `${one.title}, step ${at + 2}`, lesson: one.lesson }));
                 // An example is a file of the lesson that is run and never judged: whatever checks it came with are left out.
-                const examples = (Array.isArray(one.examples) ? (one.examples as Raw[]) : []).filter(mine).map(({ id, file, start }) => ({ ...labOf({ id, file, start, title: `${one.title}, ${file}`, lesson: one.lesson }), example: true as const }));
+                const examples = (Array.isArray(one.examples) ? (one.examples as Raw[]) : []).filter(mine).map(({ id, file, start }) => ({ ...labOf({ id, file, start, ...hall, title: `${one.title}, ${file}`, lesson: one.lesson }), example: true as const }));
                 const files = [...steps, ...examples];
                 // A figure is a picture it came with, whole: nothing is fetched for it.
                 const figures = Object.fromEntries(Object.entries(typeof one.figures === 'object' && one.figures ? (one.figures as Record<string, unknown>) : {}).filter(([src, at]) => isOwnFigure(src) && isFigureAddress(at)));

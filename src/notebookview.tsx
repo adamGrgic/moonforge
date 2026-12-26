@@ -310,7 +310,7 @@ export function Notebook({ app, bench, light, lightHeard, onOpen, onLesson = onO
     const piece = pieces[at];
     if (!piece || piece.kind === 'words') return;
     focus?.choose(at);
-    if (piece.kind === 'program' && piece.file) return void bench.programs.run({ id: piece.file, name: piece.name }, bench.codeOf(piece.file));
+    if (piece.kind === 'program' && piece.file) return void bench.runFile({ id: piece.file, name: piece.name });
     if (piece.kind === 'assembly' && ran[at]?.states.length) return steppingAt(at).transport.timeline!.seek(ran[at]!.states.length - 1, true);
     if (piece.kind === 'shader') {
       if (piece.file) void bench.onRun(piece.file);
@@ -480,7 +480,7 @@ function Programmed({ app, bench, file, name, beside = false }: { app: MoonGlass
       {/* On the page a cell is run from ▶ by its name, and what it printed is in Output beside it alone; here only how it went. */}
       <div class="mf-go">
         {!beside && (
-          <button type="button" class="mg-control mg-button" disabled={ran.busy} onClick={() => void bench.programs.run({ id: file, name }, bench.codeOf(file))}>
+          <button type="button" class="mg-control mg-button" disabled={ran.busy} onClick={() => void bench.runFile({ id: file, name })}>
             Run
           </button>
         )}

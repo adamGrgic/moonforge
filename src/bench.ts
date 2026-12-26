@@ -12,6 +12,8 @@ import { assemble, REGISTERS, runOf } from './riscv.ts';
 import type { Artifact } from './artifacts.ts';
 import { artifactsOf } from './artifacts.ts';
 import { Kitchen } from './engine/kitchen.ts';
+import { dataLines } from './hall/data.ts';
+import type { HallFile } from './hall/file.ts';
 import { Playhead, whichever } from './playhead.ts';
 import type { Folder } from './notebook.ts';
 import { piecesOf } from './notebook.ts';
@@ -20,7 +22,7 @@ import { allRight, carried, judgedOf, ownStart, stepAfter, waitingOf } from './s
 import { markRight, RIGHT, rightIn } from './progress.ts';
 import type { Run } from './runs.ts';
 import type { Came } from './program.ts';
-import { joined } from './program.ts';
+import { endingOf, prepared } from './program.ts';
 import { Programs } from './programs.ts';
 import { Runs } from './runs.ts';
 import type { Begins, Code, Component } from './tree.ts';
@@ -551,16 +553,27 @@ export class Bench {
     this.tell();
   }
 
+  /** The factory whose cars and orders a lesson works on, where one is here (docs/factory.md). */
+  factory: HallFile | null = null;
   /** Runs the program that is open, and answers what came of it; `checked` with what looks at its lesson's answer after it. */
   async runProgram(checked = false): Promise<Came | null> {
     const { source } = this;
     if (!source) return null;
     const { runs } = this;
     const code = this.codeOf(source.id);
-    const lab = this.tree.labOf(source);
-    const came = await this.programs.run(source, code, checked && lab?.kind === 'program' ? joined(code, lab) : code);
+    const came = await this.runFile(source, checked);
     if (came && came.exit === 0) runs.note(source.id, { code });
     return came;
+  }
+  /** Runs a program's file, whichever is open, with what its lesson works on before it. */
+  async runFile({ id, name }: { id: string; name: string }, checked = false): Promise<Came | null> {
+    const code = this.codeOf(id);
+    const lab = this.tree.labOf(this.tree.get(id));
+    if (lab?.kind !== 'program') return this.programs.run({ id, name }, code);
+    // It is given as a line of Python: a file in another language, which somebody put beside the lesson's, is run as it is.
+    const need = endingOf(name) === 'py' ? lab.hall : undefined;
+    if (need && !this.factory) return this.programs.refuse(id, 'This lesson works on what a factory makes, and there is no factory here yet.');
+    return this.programs.run({ id, name }, code, prepared(code, lab, checked, need && this.factory ? dataLines(this.factory, need) : null));
   }
 
   /** The line of the program that was done last at the step that is looked at, where it was gone through step by step. */
