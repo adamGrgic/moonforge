@@ -6,7 +6,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { GIVEN } from '../src/places.ts';
 import { INK, inked } from '../src/visuals.ts';
-import { namesWrong, packed, partOf, partsIn, shaderWrong, standsIn, visualsWrong, wordsWrong } from './courses.mjs';
+import { execFileSync } from 'node:child_process';
+import { namesAstray, packed, partOf, partsIn, shaderWrong, standsIn, visualsWrong, wordsWrong } from './courses.mjs';
 
 test('a course is read from its Markdown, and a lesson of it keeps the code that is only words', () => {
   const { workspace, part } = partOf('workspace: w | W\nproject: w1 | 1 · One\n\n# First\nWords.\n```python\nshown\n```\n> **Try it.** Do.\n```python start a_b.py\n# not a title\nx = 1\n```\n```python tests\ncheck("x", x, 2)\n```\n```done\nWell.\n```\n```python answer\nx = 2\n```\n', 'x.md');
@@ -62,11 +63,6 @@ test('a lesson’s id is its part and the name of its file, and one whose file i
   assert.throws(() => partOf(`${head}# First\n\`\`\`python start a.py id=Not.One\nx\n\`\`\`\n`, 'x.md'), /says id=Not\.One/);
 });
 
-test('every name of every course that comes with the app keeps the convention', () => {
-  const folders = readdirSync(join(import.meta.dirname, '..', 'courses')).map((one) => join(import.meta.dirname, '..', 'courses', one));
-  assert.deepEqual(namesWrong(partsIn(folders), GIVEN), []);
-});
-
 test('every closing sentence of every course is one line that is whole when it is drawn, a link allowed and no tag, and no check’s name has code marks, for it is shown as it stands', () => {
   const folders = readdirSync(join(import.meta.dirname, '..', 'courses')).map((one) => join(import.meta.dirname, '..', 'courses', one));
   const lessons = partsIn(folders).flatMap(({ part }) => part.lessons);
@@ -81,10 +77,10 @@ test('every closing sentence of every course is one line that is whole when it i
   for (const { id, tests = '' } of lessons) for (const [, , name] of tests.matchAll(/\bcheck\(\s*f?(['"])((?:\\.|(?!\1).)*)\1/g)) assert.doesNotMatch(name, /`|\*\*\S+\*\*/, `${id}: a check called ${name}`);
 });
 
-test('a course that breaks the convention is named, each name with what is wrong with it', () => {
+test('a course whose names stray from the convention is warned of each, with how it strays', () => {
   const lesson = (title) => `# ${title}\n> **Try it.** Do.\n\`\`\`python start ${title.length}.py\nx = 1\n\`\`\`\n`;
   const part = (course, id, name, ...titles) => ({ ...partOf(`workspace: w | ${course}\nproject: ${id} | ${name}\n\n${titles.map(lesson).join('')}`, `${id}.md`) });
-  const wrong = namesWrong([
+  const wrong = namesAstray([
     part('Machine Learning', 'a1', '01 · Lists', 'BeginnerLessons', '3 · Loops', 'Sorting (revised)'),
     part('Machine Learning', 'a2', 'Graphs', 'graphs'),
     part('Machine Learning', 'a3', '4 · Trees', 'Trees'),
@@ -100,7 +96,32 @@ test('a course that breaks the convention is named, each name with what is wrong
     'a2.md: "Graphs" has no number, and the others beside it have: a series is numbered all through, or not at all',
     'a3.md: "4 · Trees" is numbered 4 and stands 3rd',
   ]);
-  assert.deepEqual(namesWrong([part('GPUs', 'gpu3', '3 · Computing', 'Kernels')], { w: ['1 · One', '2 · Two'] }), [], 'a course goes on from the parts the app gives it');
+  assert.deepEqual(namesAstray([part('GPUs', 'gpu3', '3 · Computing', 'Kernels')], { w: ['1 · One', '2 · Two'] }), [], 'a course goes on from the parts the app gives it');
+});
+
+test('a course whose name strays from the convention is warned of, and the check still passes', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'astray-'));
+  try {
+    mkdirSync(join(folder, 'beginner'));
+    writeFileSync(join(folder, 'beginner', '1-lessons.md'), 'workspace: beginner | BeginnerLessons\nproject: beginner1 | 01 · Lists (revised)\n\n# Machine Learning\nWords.\n\n> **Try it.** Run it.\n```js start first.js\nconsole.log(1);\n```\n');
+    // It ends with 0, or execFileSync throws.
+    const said = execFileSync(process.execPath, [join(import.meta.dirname, 'courses.mjs'), 'check', join(folder, 'beginner')], { encoding: 'utf8' });
+    assert.match(said, /^warning: .*"BeginnerLessons" writes "BeginnerLessons" as one word in code style/m);
+    assert.match(said, /^warning: .*"01 · Lists \(revised\)" says what state it is in/m);
+    assert.match(said, /^warning: .*"Machine Learning" has a capital on every word/m);
+    assert.doesNotMatch(said, /^wrong:/m);
+    assert.match(said, /1 lessons in 1 parts, 0 wrong, 4 names stray from the convention \(a warning\)/);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+test('what the check needs to work it still refuses: a part with no name, and two of one id', () => {
+  const lesson = '# First\n> **Try it.** Do.\n```python start a.py\nx = 1\n```\n';
+  assert.throws(() => partOf(`workspace: w | W\nproject: w1 | \n\n${lesson}`, 'x.md'), /x\.md: the line "project: w1 \|" gives no name: write one after the bar/);
+  assert.throws(() => partOf(`workspace: w |\nproject: w1 | One\n\n${lesson}`, 'x.md'), /no line "workspace: id \| Name"/);
+  const one = partOf(`workspace: w | W\nproject: w1 | One\n\n${lesson}`, 'x.md');
+  assert.throws(() => packed([one, { ...one, file: 'y.md' }]), /two lessons or parts are called w1/);
 });
 
 test('a course that joins a project is one part of it, after its own and those the app gives it, and its parts are folders in it', () => {

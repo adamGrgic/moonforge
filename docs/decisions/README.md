@@ -17,7 +17,7 @@
 | [0013](0013-moonforge-is-called-pluto.md) | Moonforge is called Pluto, and its id stays | accepted, superseded in part by [0017](0017-its-id-is-pluto-too.md) and [0019](0019-the-name-is-moonforge-again.md) | 2026-12-21 |
 | [0014](0014-it-comes-with-learning-and-packages-are-workspaces.md) | It comes with Learning, and a package beside it is a workspace of its own | accepted, superseded in part by [0022](0022-the-history-of-mathematics-is-a-workspace-of-its-own.md) | 2026-12-21 |
 | [0015](0015-what-ships-and-what-a-person-changed-are-two-layers.md) | What ships and what a person changed are two layers, merged a lesson at a time | accepted | 2026-12-21 |
-| [0016](0016-names-follow-one-convention.md) | Names in a workspace's tree follow one convention | accepted | 2026-12-21 |
+| [0016](0016-names-follow-one-convention.md) | Names in a workspace's tree follow one convention | accepted, superseded in part by [0037](0037-names-follow-a-guide-and-no-rule.md) (proposed) | 2026-12-21 |
 | [0017](0017-its-id-is-pluto-too.md) | Its id is pluto too, and what was kept under the old one is carried to it | accepted, superseded in part by [0019](0019-the-name-is-moonforge-again.md) | 2026-12-22 |
 | [0018](0018-the-agent-does-what-the-person-does.md) | The agent beside the person does what they do, by an act for each command | accepted, superseded in part by [0021](0021-an-agent-changes-the-workspace-at-once-from-the-page-or-the-command-line.md) | 2026-12-22 |
 | [0019](0019-the-name-is-moonforge-again.md) | The name is Moonforge again | accepted | 2026-12-22 |
@@ -37,3 +37,4 @@
 | [0034](0034-no-part-is-called-first-steps.md) | No part is called First steps: the first lessons are numbered in their project's series | proposed | 2026-12-23 |
 | [0035](0035-a-cell-runs-when-it-is-run-and-goes-on-from-those-above.md) | A cell runs when the learner runs it, and goes on from the cells above | accepted | 2026-12-23 |
 | [0036](0036-it-answers-at-names-the-person-lists.md) | It answers at names the person lists, beside this machine's own | proposed | 2026-12-24 |
+| [0037](0037-names-follow-a-guide-and-no-rule.md) | Names in a workspace's tree follow a guide, and no rule | proposed | 2026-12-26 |

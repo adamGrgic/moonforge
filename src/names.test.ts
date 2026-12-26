@@ -1,8 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { faultsOf, nextIn, numberOf, seriesFaults, seriesOf, tidied } from './names.ts';
-import { LABS } from './labs.ts';
-import { GPU_1, GPU_2 } from './course/gpu.ts';
+import { asGiven, exactly, faultsOf, nextIn, numberOf, seriesFaults, seriesOf, tidied } from './names.ts';
 
 test('a name joined in code style is written in words, a capital only at its start', () => {
   assert.equal(tidied('BeginnerLessons'), 'Beginner lessons');
@@ -47,10 +45,7 @@ test('a series is numbered all through in the order it stands, or not at all', (
   assert.deepEqual([nextIn('00 · Why', []), nextIn('Why', ['1 · A']), nextIn('Why', ['A']), nextIn('8 · Why', ['A', 'B', 'C'])], ['1 · Why', '2 · Why', 'Why', '4 · Why']);
 });
 
-test('every name of a lesson that comes with the app keeps the convention, and its labs are numbered in their part', () => {
-  for (const part of [LABS, GPU_1, GPU_2]) {
-    for (const one of part) assert.deepEqual(faultsOf(one.title), [], one.title);
-    assert.deepEqual(seriesFaults(part.map((one) => one.title)), [], part[0]!.title);
-    assert.ok(part.every((one) => numberOf(one.title)), 'each is numbered');
-  }
+test('a name an act is told to keep exactly is kept as it was given, but for the spaces at its ends', () => {
+  assert.deepEqual([exactly(true), exactly('true'), exactly('yes'), exactly(undefined), exactly('false'), exactly('no')], [true, true, true, false, false, false]);
+  assert.equal(asGiven('  BeginnerLessons '), 'BeginnerLessons');
 });

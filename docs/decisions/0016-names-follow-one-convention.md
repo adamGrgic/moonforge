@@ -2,7 +2,7 @@
 
 ## Status
 
-accepted
+accepted, superseded in part by [0037](0037-names-follow-a-guide-and-no-rule.md) (proposed)
 
 ## Date
 

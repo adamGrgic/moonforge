@@ -31,8 +31,9 @@ Read [README.md](README.md) for what it is, [docs/plan.md](docs/plan.md) for the
 
 ## Names in a workspace's tree
 
-One convention for every name a person sees in the Projects tree: of a workspace, a project, a part, a folder and a lesson
-([0016](docs/decisions/0016-names-follow-one-convention.md), `src/names.ts`).
+This is how names are written here, for every name a person sees in the Projects tree: of a workspace, a project, a part, a folder
+and a lesson ([0016](docs/decisions/0016-names-follow-one-convention.md), `src/names.ts`). It is a guide, not a rule that holds up
+work: nothing fails for a name ([0037](docs/decisions/0037-names-follow-a-guide-and-no-rule.md)).
 
 - **Plain words in sentence case**: a capital at the start and for names alone, never joined or in code style ("Beginner lessons",
   not "BeginnerLessons" or "beginner_lessons").
@@ -41,10 +42,11 @@ One convention for every name a person sees in the Projects tree: of a workspace
 - **No state in a name** ("revised", "new", "draft"): what changed goes in the lesson's history or a note.
 - **A lab among lessons is numbered in their series**, or kept in a part of its own.
 
-What ships is held to it by `node scripts/courses.mjs check courses/*` and by the tests of the app's own lessons. A course's lessons
-are numbered as the courses are packed, so a lesson's `# ` title has no number of its own. The agent's acts put every name it gives
-into the convention, and say where they changed one. A person's own names are never changed by themselves: Tidy names, in the Project
-menu and offered once by itself, lists each rename to be chosen or left, and what they type is kept as typed.
+`node scripts/courses.mjs check courses/*` warns of a name that strays, and passes. A course's lessons are numbered as the courses are
+packed, so a lesson's `# ` title has no number of its own. The agent's acts put a name of the agent's own making into the convention,
+and say where they changed one; a name the person asked for in so many words is given with `exact=true` and kept as they said it. A
+person's own names are never changed by themselves: Tidy names, in the Project menu and offered once by itself, lists each rename to be
+chosen or left, and what they type is kept as typed.
 
 ## How it is written
 

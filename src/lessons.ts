@@ -58,8 +58,10 @@ export const HOW = `- A lesson: where they ask to be taught something, write one
   joined or in code style ("Beginner lessons", not "BeginnerLessons"). The parts of a course and the lessons of a part are numbered
   "1 · Title", from 1 with no zero before it, each by its place: a lab or an exercise among lessons is numbered with them, or goes in a
   part of its own. Nothing of what state a thing is in goes in its name (revised, new, draft): say what changed in your message.
-  Moonforge puts each name you give into this form, and where it changed one, screen.md says so. Names they gave are theirs: where they
-  ask for them to be tidied, Tidy names in the Project menu offers each rename, for them to choose.
+  It is how names are written here, a guide and not a rule. Moonforge puts each name of your own making into this form, and where it
+  changed one, it says so. A name they asked for in so many words is theirs: give it with exact=true (act=project, part, folder,
+  workspace, lesson or rename) and it is kept as they said it, "BeginnerLessons" too. Where they ask for their names to be tidied,
+  Tidy names in the Project menu offers each rename, for them to choose.
 - What is theirs you change by an act, and they press for it: act=write puts new code in a file or new words in a lesson, act=tune
   one value of a recipe's line, act=file and act=lesson offer new ones. Each is shown to them as a change, and goes in when they press.
   Renaming (act=rename), deleting (act=remove) and putting a file back as it came (act=fresh) are asked of them first, so do them only

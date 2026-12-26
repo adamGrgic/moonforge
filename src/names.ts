@@ -1,7 +1,7 @@
-// How a name in a workspace's tree is written (docs/decisions/0015): plain words in sentence case, never joined or in code style;
-// `N · Title` from 1, with no zero before it; no state in a title. Each rule says in a sentence what is wrong with a name, and puts
-// it right. A series (the parts of a project, the lessons of a part or a folder) is numbered in the order it stands, or not at all.
-// Pure.
+// How a name in a workspace's tree is written (docs/decisions/0016, a guide since 0037): plain words in sentence case, never joined or
+// in code style; `N · Title` from 1, with no zero before it; no state in a title. Each rule says in a sentence where a name strays
+// from it, and puts it right. A series (the parts of a project, the lessons of a part or a folder) is numbered in the order it stands,
+// or not at all. Nothing fails for a name: the course check warns, and a name the person asked for in so many words is kept. Pure.
 
 import { LANGUAGES } from './program.ts';
 
@@ -146,6 +146,13 @@ export function tidied(name: string, series?: { at: number; numbered: boolean })
   if (!series || (!series.numbered && !numberOf(right))) return right;
   return `${series.at}${DOT}${titleOf(right)}`;
 }
+
+/** Whether an act was told to keep a name as it was given (`exact=true`), as where the person asked for it in so many words. */
+export const exactly = (given: unknown): boolean => given === true || given === 'true' || given === 'yes';
+/** A name kept as it was given: only its spaces at the ends go. */
+export const asGiven = (name: string): string => name.trim();
+/** What the agent is told where its act put a name into the convention. */
+export const KEPT_IF_ASKED = 'Where the person asked for that name in so many words, rename it with act=rename and exact=true, and it is kept as they said it; give exact=true from the start next time.';
 
 /** A series as it should be named, in the order it stands: each numbered from 1 where any of it is, else none. */
 export function seriesOf(names: readonly string[]): string[] {

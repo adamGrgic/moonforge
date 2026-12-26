@@ -5,6 +5,7 @@ import type { Asked, Done, Here, Outcome } from './ask/helper.ts';
 import { doAct, told } from './ask/helper.ts';
 import { Bench } from './bench.ts';
 import { changesOn } from './changing.ts';
+import { KEPT_IF_ASKED } from './names.ts';
 import type { Part } from './places.ts';
 import { keptIn, Places, treeIn } from './places.ts';
 
@@ -160,7 +161,7 @@ test('renaming asks the person first, puts the name into the convention, and is 
   const came = act('rename', { id: 'f-loop', name: 'adding_up' }) as Asked;
   assert.match(came.asked, /They are asked whether to rename the folder "1 · Add up with a loop" to "1 · Adding up"/);
   assert.equal(bench.tree.get('f-loop')!.name, '1 · Add up with a loop', 'nothing is renamed before they press');
-  assert.deepEqual(await answered(came), { done: '"adding_up" is called "1 · Adding up", as names are written here.' });
+  assert.deepEqual(await answered(came), { done: `"adding_up" is called "1 · Adding up", as names are written here. ${KEPT_IF_ASKED}` });
   assert.equal(bench.tree.get('f-loop')!.name, '1 · Adding up');
   await answered(act('rename', { project: places.project.id, name: 'Machine code' }));
   assert.equal(places.project.name, 'Machine code');
@@ -170,6 +171,28 @@ test('renaming asks the person first, puts the name into the convention, and is 
   assert.equal(places.part.name, 'Basics');
   assert.equal(asked.length, 4);
   assert.equal(asked.every((one) => one.kind === 'sure'), true);
+});
+
+test('a name the person asked for in so many words is kept by the agent’s rename, of a thing of a part, a part, a project and a workspace', async () => {
+  const { act, bench, places, answered } = changing();
+  const came = act('rename', { id: 'f-loop', name: 'BeginnerLessons', exact: 'true' }) as Asked;
+  assert.match(came.asked, /rename the folder "1 · Add up with a loop" to "BeginnerLessons"/);
+  assert.deepEqual(await answered(came), { done: 'They pressed Rename.' }, 'nothing was changed of the name, so nothing more is said of it');
+  assert.equal(bench.tree.get('f-loop')!.name, 'BeginnerLessons');
+  await answered(act('rename', { part: places.part.id, name: '00 · basics (draft)', exact: true }));
+  assert.equal(places.part.name, '00 · basics (draft)');
+  await answered(act('rename', { project: places.project.id, name: 'machine_code', exact: 'yes' }));
+  assert.equal(places.project.name, 'machine_code');
+  await answered(act('rename', { workspace: places.workspace.id, name: 'My Own Things', exact: 'true' }));
+  assert.equal(places.workspace.name, 'My Own Things');
+});
+
+test('a lesson’s title the person asked for in so many words is kept by the agent’s act', async () => {
+  const { act, bench, answered, asked } = changing();
+  const done = (await answered(act('lesson', { text: '# BeginnerLessons\n\nA register holds a number.\n\n```asm start\nli t0, 5\n```\n', exact: 'true' }))) as Done;
+  assert.equal(asked[0]!.title, 'A new lesson, BeginnerLessons');
+  assert.ok(bench.tree.children(null).some((one) => one.name === 'BeginnerLessons'));
+  assert.doesNotMatch(done.done, /is called/);
 });
 
 test('a rename the person says no to changes nothing, and one that cannot be is said before anybody is asked', async () => {
@@ -304,7 +327,7 @@ test('the connected agent moves the lessons out of a folder to the top of the pa
   for (const [n, one] of lessons.entries()) {
     assert.equal(doAct(acts, { act: 'move', id: one.id, into: 'top' }, here).said, `Done: move. ${one.name} is in the top of Practice now.`);
     // Numbered by its place at the top, where the folder it came from stands first.
-    assert.match(doAct(acts, { act: 'rename', id: one.id, name: one.name.replace(/^\d+/, String(n + 1)) }, here).said, new RegExp(`^Done: rename\\. ".*" is called "${n + 2} · [^"(]+", as names are written here\\.$`));
+    assert.match(doAct(acts, { act: 'rename', id: one.id, name: one.name.replace(/^\d+/, String(n + 1)) }, here).said, new RegExp(`^Done: rename\\. ".*" is called "${n + 2} · [^"(]+", as names are written here\\. Where the person asked for that name in so many words, rename it with act=rename and exact=true`));
   }
   const tree = treeOf(part);
   assert.deepEqual(tree.children(null).filter((one) => one.kind === 'folder').map((one) => one.name), ['BeginnerLessons', '2 · Follow a number', '3 · Choose a path', '4 · Build a loop', '5 · Walk through memory', '6 · Count empty slots', '7 · Read individual bits', '8 · Traverse a grid', '9 · Build a running scoreboard']);

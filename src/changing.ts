@@ -11,7 +11,7 @@ import { artifactsOf, keptName, taken } from './artifacts.ts';
 import type { Bench } from './bench.ts';
 import { saying } from './engine/recipe.ts';
 import { lessonOf } from './lessons.ts';
-import { numberOf, tidied, titleOf } from './names.ts';
+import { asGiven, exactly, KEPT_IF_ASKED, numberOf, tidied, titleOf } from './names.ts';
 import type { Part, Places } from './places.ts';
 import type { Rename } from './tidy.ts';
 import { applyTidy, isLessonLike, lessonNamed, tidyNames } from './tidy.ts';
@@ -192,7 +192,7 @@ const yes = (given: unknown): boolean | null => (given === true || given === 'tr
 
 /** A name it gave, in the convention: one of a series is numbered by its place in it, where the series is numbered. */
 const inSeries = (name: string, series: readonly string[], at: number): string => tidied(name, { at: at + 1, numbered: series.some((one, k) => k !== at && numberOf(one) !== null) || numberOf(name) !== null });
-const said = (given: string, name: string): Done | void => (given !== name ? { done: `"${given}" is called "${name}", as names are written here.` } : undefined);
+const said = (given: string, name: string): Done | void => (given !== name ? { done: `"${given}" is called "${name}", as names are written here. ${KEPT_IF_ASKED}` } : undefined);
 
 export const changesOn = ({ places, treeOf, bench, ask, wrote, undone, moved, renamed, free = () => false, made, tidy, tidyDone, picture }: Changing): Act[] => {
   /** The part it is done in: the one named, else the one whose screen the agent was last shown. */
@@ -338,7 +338,7 @@ export const changesOn = ({ places, treeOf, bench, ask, wrote, undone, moved, re
     {
       name: 'lesson',
       takes: 'text="# What a loop is\\n…" in=ID',
-      says: 'Offers a lesson, written as a lesson you attach is (its "# " title, its words, and the code it begins with in a block marked start), at the end of the part, or of a folder by in=ID; book=true makes it a notebook, whose blocks marked asm, glsl and rf run where they stand. Its name is put into the convention.',
+      says: 'Offers a lesson, written as a lesson you attach is (its "# " title, its words, and the code it begins with in a block marked start), at the end of the part, or of a folder by in=ID; book=true makes it a notebook, whose blocks marked asm, glsl and rf run where they stand. Its name is put into the convention; with exact=true it is kept as its title says, where the person asked for that title in so many words.',
       run: (given, here): Outcome => {
         const text = wordsOf(given.text, 'text');
         if (typeof text !== 'string') return text.why;
@@ -351,16 +351,17 @@ export const changesOn = ({ places, treeOf, bench, ask, wrote, undone, moved, re
         const into = inside(tree, place.in, part);
         if (into && typeof into === 'object') return into.why;
         const book = yes(given.book) === true;
-        const title = lessonNamed(tree, into, lesson.title);
+        const name = (there: Tree): string => (exactly(given.exact) ? asGiven(lesson.title) : lessonNamed(there, into, lesson.title));
+        const title = name(tree);
         const why = tree.refuses(title, into);
         if (why) return why;
         return offered(`The lesson "${title}"`, { title: `A new ${book ? 'notebook' : 'lesson'}, ${title}`, says: `Offered by the agent, for ${where(part)}.`, older: '', newer: text, does: 'Add the lesson' }, () => {
           const there = now(part);
           if (!there) return 'Its part was deleted before they pressed.';
-          const named = lessonNamed(there, into, lesson.title);
+          const named = name(there);
           const one = book ? there.add('lesson', named, into, { text: lesson.text, book: true }) : there.addLesson({ ...lesson, title: named }, undefined, into);
           made();
-          return { done: `${named !== lesson.title ? `"${lesson.title}" is called "${named}", as names are written here. ` : ''}It is in ${part.name}, and act=go id=${one.id} opens it.` };
+          return { done: `${named !== lesson.title ? `"${lesson.title}" is called "${named}", as names are written here. ${KEPT_IF_ASKED} ` : ''}It is in ${part.name}, and act=go id=${one.id} opens it.` };
         });
       },
     },
@@ -427,10 +428,13 @@ export const changesOn = ({ places, treeOf, bench, ask, wrote, undone, moved, re
     {
       name: 'rename',
       takes: 'id=ID name="Loops"',
-      says: 'Renames something of the part by its id, or a part, a project or a workspace (part=ID, project=ID, workspace=ID, with no id), as Rename does, and can be undone. A name is put into the convention, a file\'s is not.',
+      says: 'Renames something of the part by its id, or a part, a project or a workspace (part=ID, project=ID, workspace=ID, with no id), as Rename does, and can be undone. A name is put into the convention, a file\'s is not; with exact=true it is kept as given: say it where the person asked for that name in so many words.',
       run: (given, here): Outcome => {
         const to = typeof given.name === 'string' || typeof given.name === 'number' ? String(given.name).trim() : '';
         if (!to) return 'Say the name it is to have: name="…".';
+        // A name the person asked for in so many words is theirs, and kept as they said it (docs/decisions/0037).
+        const exact = exactly(given.exact);
+        const put = (name: () => string): string => (exact ? asGiven(to) : name());
         const rename = (what: string, was: string, name: string, why: string | null, done: (to: string) => void) => {
           if (why) return why;
           if (name === was) return `It is called ${was} already.`;
@@ -447,26 +451,26 @@ export const changesOn = ({ places, treeOf, bench, ask, wrote, undone, moved, re
           const one = at.tree.get(String(given.id));
           if (!one) return `There is nothing in ${at.part.name} with the id ${String(given.id)}.`;
           if (one.kind === 'conversation') return 'A part\'s conversation keeps its name.';
-          const name = nameFor(at.tree, one, to);
+          const name = put(() => nameFor(at.tree, one, to));
           return rename(`the ${one.kind}`, one.name, name, at.tree.refuses(name, one.in, one.id), (to) => now(at.part)?.rename(one.id, to));
         }
         if (given.workspace !== undefined) {
           const one = places.workspaces.find((each) => each.id === String(given.workspace));
           if (!one) return `There is no workspace with the id ${String(given.workspace)}.`;
-          const name = tidied(to);
+          const name = put(() => tidied(to));
           return rename('the workspace', one.name, name, places.refuses(name, places.workspaces, one.id), (to) => places.renameWorkspace(to, one.id));
         }
         if (given.project !== undefined) {
           const one = places.projects.find((each) => each.id === String(given.project));
           if (!one) return `There is no project with the id ${String(given.project)} in this workspace.`;
-          const name = tidied(to);
+          const name = put(() => tidied(to));
           return rename('the project', one.name, name, places.refuses(name, places.projects, one.id), (to) => places.renameProject(to, one.id));
         }
         if (given.part !== undefined) {
           const part = places.partOf(String(given.part));
           if (!part) return `There is no part with the id ${String(given.part)}.`;
           const parts = places.ownerOf(part.id).parts;
-          const name = inSeries(to, parts.map((one) => one.name), parts.findIndex((one) => one.id === part.id));
+          const name = put(() => inSeries(to, parts.map((one) => one.name), parts.findIndex((one) => one.id === part.id)));
           return rename('the part', part.name, name, places.refuses(name, parts, part.id), (to) => places.renamePart(to, part.id));
         }
         return 'Say what is renamed: id=ID, part=ID, project=ID or workspace=ID.';

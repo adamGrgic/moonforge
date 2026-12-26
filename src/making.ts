@@ -1,10 +1,11 @@
 // What an agent beside the person may make: a workspace, and in the one that is open a project, a part of one, a folder of a part,
 // each empty and by name, and what it is told of them. It only adds: nothing it does renames, moves or removes what is there, and nothing it
-// makes is opened or unfolded. Each name is put into the convention (src/names.ts) before it is written, and the agent is told where
-// it was changed. Pure but for the places and trees it is handed.
+// makes is opened or unfolded. A name of the agent's own making is put into the convention (src/names.ts) before it is written, and the
+// agent is told where it was changed; one the person asked for in so many words (exact=true) is kept as given (docs/decisions/0037).
+// Pure but for the places and trees it is handed.
 
 import type { Act, Done } from './ask/helper.ts';
-import { nextIn, tidied } from './names.ts';
+import { asGiven, exactly, KEPT_IF_ASKED, nextIn, tidied } from './names.ts';
 import type { Part, Places } from './places.ts';
 import type { Tree } from './tree.ts';
 
@@ -29,8 +30,12 @@ const named = (given: unknown, what: string, put: (name: string) => string = tid
 const renamed = (pairs: readonly [unknown, string][]): Done | void => {
   const changed = pairs.filter(([given, name]) => String(given).trim() !== name);
   if (!changed.length) return;
-  return { done: `${changed.map(([given, name]) => `"${String(given).trim()}" is called "${name}"`).join(', and ')}, as names are written here: plain words in sentence case, numbered "1 · Title", with nothing of what state it is in.` };
+  return { done: `${changed.map(([given, name]) => `"${String(given).trim()}" is called "${name}"`).join(', and ')}, as names are written here: plain words in sentence case, numbered "1 · Title", with nothing of what state it is in. ${KEPT_IF_ASKED}` };
 };
+/** How a name is put: as it was given where the act says exact=true, else by `put`. */
+const putting = (exact: unknown, put: (name: string) => string = tidied): ((name: string) => string) => (exactly(exact) ? asGiven : put);
+/** What each act that names says of exact=true. */
+const EXACT = ' With exact=true its name is kept as given: say it where the person asked for that name in so many words.';
 
 /** The projects of the workspace that is open, each with its parts and the folders of each, with the ids they are named by. */
 export function projectsSaid(places: Places, treeOf: Making['treeOf']): string {
@@ -49,9 +54,9 @@ export const makesOn = ({ places, treeOf, made }: Making): Act[] => [
   {
     name: 'workspace',
     takes: 'name="Compilers"',
-    says: 'Makes a workspace, with one empty project in it, at the end of the workspaces. It is not opened.',
-    run: ({ name }) => {
-      const workspace = named(name, 'workspace');
+    says: `Makes a workspace, with one empty project in it, at the end of the workspaces. It is not opened.${EXACT}`,
+    run: ({ name, exact }) => {
+      const workspace = named(name, 'workspace', putting(exact));
       if (typeof workspace !== 'string') return workspace.why;
       const why = places.refuses(workspace, places.workspaces);
       if (why) return why;
@@ -62,11 +67,11 @@ export const makesOn = ({ places, treeOf, made }: Making): Act[] => [
   {
     name: 'project',
     takes: 'name="Lean" part="1 · Numbers"',
-    says: 'Makes a project, empty, at the end of the workspace that is open, with one part called part (Part 1 where none is named). It is not opened.',
-    run: ({ name, part }) => {
-      const project = named(name, 'project');
+    says: `Makes a project, empty, at the end of the workspace that is open, with one part called part (Part 1 where none is named). It is not opened.${EXACT}`,
+    run: ({ name, part, exact }) => {
+      const project = named(name, 'project', putting(exact));
       if (typeof project !== 'string') return project.why;
-      const first = part === undefined ? 'Part 1' : named(part, 'part', (one) => nextIn(one, []));
+      const first = part === undefined ? 'Part 1' : named(part, 'part', putting(exact, (one) => nextIn(one, [])));
       if (typeof first !== 'string') return first.why;
       const why = places.refuses(project, places.projects);
       if (why) return why;
@@ -77,12 +82,12 @@ export const makesOn = ({ places, treeOf, made }: Making): Act[] => [
   {
     name: 'part',
     takes: 'project=ID name="2 · Proofs"',
-    says: 'Adds a part, empty, at the end of a project of the workspace that is open, by the project id screen.md gives. It is not opened.',
-    run: ({ project, name }) => {
+    says: `Adds a part, empty, at the end of a project of the workspace that is open, by the project id screen.md gives. It is not opened.${EXACT}`,
+    run: ({ project, name, exact }) => {
       const to = places.projects.find((one) => one.id === String(project));
       if (!to) return `There is no project with the id ${String(project)} in this workspace.`;
       // A part is one of a series: numbered where the others are, by its place at their end.
-      const part = named(name, 'part', (one) => nextIn(one, to.parts.map((each) => each.name)));
+      const part = named(name, 'part', putting(exact, (one) => nextIn(one, to.parts.map((each) => each.name))));
       if (typeof part !== 'string') return part.why;
       const why = places.refuses(part, to.parts);
       if (why) return why;
@@ -93,11 +98,11 @@ export const makesOn = ({ places, treeOf, made }: Making): Act[] => [
   {
     name: 'folder',
     takes: 'part=ID name="Exercises"',
-    says: 'Adds a folder, empty, at the top of a part by its id; with in=ID, in a folder of that part. It is not opened or unfolded.',
-    run: ({ part, name, in: inside }) => {
+    says: `Adds a folder, empty, at the top of a part by its id; with in=ID, in a folder of that part. It is not opened or unfolded.${EXACT}`,
+    run: ({ part, name, in: inside, exact }) => {
       const to = places.projects.flatMap((one) => one.parts).find((one) => one.id === String(part));
       if (!to) return `There is no part with the id ${String(part)} in this workspace.`;
-      const folder = named(name, 'folder');
+      const folder = named(name, 'folder', putting(exact));
       if (typeof folder !== 'string') return folder.why;
       const tree = treeOf(to);
       const into = inside === undefined ? null : String(inside);

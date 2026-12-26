@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Kept } from '../../moonglass/src/core/kept.ts';
 import { doIn, doingOn, givenOf, heldOf } from './doing.ts';
+import { KEPT_IF_ASKED } from './names.ts';
 import type { Part } from './places.ts';
 import { Places, treeIn } from './places.ts';
 import { applyTidy, tidyNames } from './tidy.ts';
@@ -82,10 +83,19 @@ test('a rename is done at once and put into the convention; one that cannot be i
   const tree = treeIn(store(new Map(Object.entries(read))), part);
   const folder = tree.children(null).find((one) => one.name === 'BeginnerLessons')!;
   const came = await doIn(read, [], false, 'rename', [`part=${part.id}`, `id=${folder.id}`, 'name=Beginner lessons']);
-  assert.equal(came.said[0], '"Beginner lessons" is called "4 · Beginner lessons", as names are written here.');
+  assert.equal(came.said[0], `"Beginner lessons" is called "4 · Beginner lessons", as names are written here. ${KEPT_IF_ASKED}`);
   assert.equal(namesIn(after(read, came.writes), part).at(-1)![0], '4 · Beginner lessons');
   const none = await doIn(read, [], false, 'rename', [`part=${part.id}`, 'id=nothing', 'name=X']);
   assert.deepEqual([none.refused, none.said, none.writes], [true, ['There is nothing in Practice with the id nothing.'], []]);
+});
+
+test('from the command line, a name the person asked for in so many words is kept with exact=true', async () => {
+  const { read, part } = kept();
+  const tree = treeIn(store(new Map(Object.entries(read))), part);
+  const folder = tree.children(null).find((one) => one.name === 'Multiply by adding')!;
+  const came = await doIn(read, [], false, 'rename', [`part=${part.id}`, `id=${folder.id}`, 'name=MultiplyByAdding', 'exact=true']);
+  assert.equal(came.said[0], 'Multiply by adding is called MultiplyByAdding now.');
+  assert.ok(namesIn(after(read, came.writes), part).includes('MultiplyByAdding'), 'not "3 · Multiply by adding"');
 });
 
 test('move takes a lesson out of its folder to the top of the part with its Lesson and its program, and a project to another workspace', async () => {

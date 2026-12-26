@@ -6,6 +6,7 @@ import { lessonOf } from './lessons.ts';
 import type { Part } from './places.ts';
 import { keptIn, Places, treeIn } from './places.ts';
 import { makesOn, placeOf, projectsSaid } from './making.ts';
+import { KEPT_IF_ASKED } from './names.ts';
 import { screenOf } from './seen.ts';
 
 /** An install from before Assembly's first lessons were parts of their own: its first part, First steps, holds them, kept so where First
@@ -121,17 +122,36 @@ test('the agent is told each act that makes, how a lesson names its place, that 
   assert.match(said, /Moving something is theirs alone/);
 });
 
-test('each name the agent gives is put into the convention before it is written, and it is told where one was changed', () => {
+test('a name of the agent’s own making is still put into the convention, and it is told where one was changed and how to keep one as asked', () => {
   const { places, act, treeOf } = made();
   const said = act('project', { name: 'BeginnerLessons', part: '00 · Why assembly exists (revised)' }) as { done: string };
   const beginner = places.projects.at(-1)!;
   assert.deepEqual([beginner.name, beginner.parts.map((one) => one.name)], ['Beginner lessons', ['1 · Why assembly exists']]);
-  assert.equal(said.done, '"BeginnerLessons" is called "Beginner lessons", and "00 · Why assembly exists (revised)" is called "1 · Why assembly exists", as names are written here: plain words in sentence case, numbered "1 · Title", with nothing of what state it is in.');
-  assert.deepEqual(act('part', { project: beginner.id, name: '08 · Build a running score' }), { done: '"08 · Build a running score" is called "2 · Build a running score", as names are written here: plain words in sentence case, numbered "1 · Title", with nothing of what state it is in.' }, 'a part is numbered by its place among the others');
+  assert.equal(said.done, `"BeginnerLessons" is called "Beginner lessons", and "00 · Why assembly exists (revised)" is called "1 · Why assembly exists", as names are written here: plain words in sentence case, numbered "1 · Title", with nothing of what state it is in. ${KEPT_IF_ASKED}`);
+  assert.deepEqual(act('part', { project: beginner.id, name: '08 · Build a running score' }), { done: `"08 · Build a running score" is called "2 · Build a running score", as names are written here: plain words in sentence case, numbered "1 · Title", with nothing of what state it is in. ${KEPT_IF_ASKED}` }, 'a part is numbered by its place among the others');
   assert.equal(act('part', { project: beginner.id, name: 'Loops' }) && places.projects.at(-1)!.parts.at(-1)!.name, '3 · Loops', 'numbered where the others are');
   assert.equal(act('part', { project: beginner.id, name: '4 · Memory' }), undefined, 'a name as it should be is made and nothing more is said');
   act('folder', { part: beginner.parts[0]!.id, name: 'extra_exercises' });
   assert.ok(treeOf(beginner.parts[0]!).all.some((one) => one.name === 'Extra exercises'));
+});
+
+test('a name the person asked for in so many words is kept by the agent’s act', () => {
+  const { places, act, treeOf } = made();
+  assert.equal(act('workspace', { name: 'compilers_course', exact: 'true' }), undefined, 'nothing was changed, so nothing more is said');
+  assert.equal(places.workspaces.at(-1)!.name, 'compilers_course');
+  assert.equal(act('project', { name: ' BeginnerLessons ', part: '00 · Why assembly exists (revised)', exact: true }), undefined);
+  const beginner = places.projects.at(-1)!;
+  assert.deepEqual([beginner.name, beginner.parts.map((one) => one.name)], ['BeginnerLessons', ['00 · Why assembly exists (revised)']]);
+  act('part', { project: beginner.id, name: 'loops', exact: 'yes' });
+  assert.equal(places.projects.at(-1)!.parts.at(-1)!.name, 'loops', 'not numbered among the others either');
+  act('folder', { part: beginner.parts[0]!.id, name: 'extra_exercises', exact: 'true' });
+  assert.ok(treeOf(beginner.parts[0]!).all.some((one) => one.name === 'extra_exercises'));
+  act('part', { project: beginner.id, name: 'loops_again', exact: 'false' });
+  assert.equal(places.projects.at(-1)!.parts.at(-1)!.name, '3 · Loops again', 'exact=false is as if nothing were said: put into the convention, and numbered where the others are');
+});
+
+test('each act that names tells the agent of exact=true', () => {
+  for (const one of makesOn({ places: new Places(store()), treeOf: () => null!, made: () => {} })) assert.match(one.says, /With exact=true its name is kept as given: say it where the person asked for that name in so many words\./, one.name);
 });
 
 test('a lesson the agent made is numbered by its place at the end of the lessons where it goes', async () => {
@@ -148,7 +168,7 @@ test('a lesson the agent made is numbered by its place at the end of the lessons
 test('a workspace is made at the end, with its name in the convention, and the person stays in the one they were in', () => {
   const { places, act } = made();
   const was = places.workspace.id;
-  assert.deepEqual(act('workspace', { name: 'compilers_course' }), { done: '"compilers_course" is called "Compilers course", as names are written here: plain words in sentence case, numbered "1 · Title", with nothing of what state it is in.' });
+  assert.deepEqual(act('workspace', { name: 'compilers_course' }), { done: `"compilers_course" is called "Compilers course", as names are written here: plain words in sentence case, numbered "1 · Title", with nothing of what state it is in. ${KEPT_IF_ASKED}` });
   assert.equal(places.workspaces.at(-1)!.name, 'Compilers course');
   assert.equal(places.workspace.id, was);
   assert.equal(act('workspace', { name: 'Compilers course' }), 'There is one called Compilers course already.');

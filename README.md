@@ -104,8 +104,9 @@ Beside AI Fundamentals, **A history of mathematics** comes in a workspace of its
 The newest courses were written by agents and read by a council of reviewing agents, which sent each back with what was wrong before
 it went in. A lesson still counts as done only once somebody who is learning has read it.
 
-Courses are Markdown files in [courses/](courses/), and `node scripts/courses.mjs check courses/*` holds every name to the convention
-([decision 0016](docs/decisions/0016-names-follow-one-convention.md)) and runs every lesson as it begins and with its answer. A lesson
+Courses are Markdown files in [courses/](courses/), and `node scripts/courses.mjs check courses/*` runs every lesson as it begins and
+with its answer, and warns of a name that strays from the convention ([decision 0016](docs/decisions/0016-names-follow-one-convention.md),
+a guide since [0037](docs/decisions/0037-names-follow-a-guide-and-no-rule.md)) without failing for it. A lesson
 whose language is not on the machine is not run, and the check says how many those were.
 
 AI Fundamentals keeps changing, and what you change of it stays yours. When a newer version comes, a lesson only it changed is taken as it
@@ -218,7 +219,7 @@ Nothing of another Mythwright on your machine is looked for or asked. To have on
 ```sh
 node --test "src/**/*.test.ts" "scripts/*.test.mjs"        # the page's, and the courses'
 cargo test --offline --manifest-path server/Cargo.toml     # the server's
-node scripts/courses.mjs check courses/*                   # every name, and every lesson
+node scripts/courses.mjs check courses/*                   # every lesson; a name that strays is a warning
 ```
 
 Last checked with moonglass 0.274.0, and with the Mythwright `checked-with.toml` names.

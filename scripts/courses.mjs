@@ -1,8 +1,9 @@
 // courses.mjs pack <index.json> <folder…> [--apart <folder…>]
 //                                             makes the courses in these folders into the one file the app reads: those after --apart
 //                                             (the packages beside the app) are each a workspace of its own, and the others in Learning
-// courses.mjs check <folder…> [--only words]  holds every name to the convention (src/names.ts), and runs every lesson: as it begins it
-//                                             must run and not be right, and its answer must be right
+// courses.mjs check <folder…> [--only words]  runs every lesson: as it begins it must run and not be right, and its answer must be
+//                                             right. A name that strays from the convention (src/names.ts) is warned of, and fails
+//                                             nothing (docs/decisions/0037)
 //
 // A course is a folder of Markdown files, each a part of it:
 //
@@ -70,7 +71,11 @@ export function partOf(text, named) {
   const wrong = (says) => {
     throw new Error(`${named}: ${says}`);
   };
-  const head = (word) => /^(\S+)\s*\|\s*(.+)$/.exec(new RegExp(`^${word}:\\s*(.+)$`, 'm').exec(text)?.[1] ?? '') ?? wrong(`no line "${word}: id | Name"`);
+  const head = (word) => {
+    const found = /^(\S+)\s*\|\s*(.+)$/.exec(new RegExp(`^${word}:\\s*(.+)$`, 'm').exec(text)?.[1] ?? '') ?? wrong(`no line "${word}: id | Name"`);
+    if (!found[2].trim()) wrong(`the line "${word}: ${found[1]} |" gives no name: write one after the bar`);
+    return found;
+  };
   const [, workspace, workspaceName] = head('workspace');
   const [, project, projectName] = head('project');
   // The words `workspace` and `project` are from before there were three levels (docs/decisions/0012): they say a project and a part.
@@ -183,9 +188,10 @@ export function partOf(text, named) {
   return { file: named, workspace: { id: workspace, name: workspaceName.trim() }, part: { id: project, name: projectName.trim(), lessons }, ...(own ? { in: { id: own[1], name: own[2].trim() } } : {}), ...(joins ? { joins: { id: joins[1], name: joins[2].trim() } } : {}) };
 }
 
-/** Every name of these parts that breaks the convention, each said with the file it is in. A course's parts are numbered from 1, or from
- *  after the parts the app gives it itself (`given`, by the course's id); its lessons are numbered by their place, so a title has none. */
-export function namesWrong(parts, given = {}) {
+/** Every name of these parts that strays from the convention, each said with the file it is in: a warning, which fails nothing, for the
+ *  convention is a guide (docs/decisions/0037). A course's parts are numbered from 1, or from after the parts the app gives it itself
+ *  (`given`, by the course's id); its lessons are numbered by their place, so a title has none. */
+export function namesAstray(parts, given = {}) {
   const wrong = [];
   const said = (file, name, says) => wrong.push(`${file}: "${name}" ${says}`);
   const seen = new Set();
@@ -437,7 +443,9 @@ async function check(parts, only) {
   for (const [ending, { language }] of Object.entries(stands)) if (language) more.speak(ending, language);
   packed(parts, GIVEN);
   const lessons = parts.flatMap(({ part }) => part.lessons).filter((one) => !only || one.id.includes(only));
-  const wrong = only ? [] : namesWrong(parts, GIVEN);
+  const wrong = [];
+  // A name that strays from the convention is warned of, as a figure's colour is, and the check still passes.
+  const astray = only ? [] : namesAstray(parts, GIVEN);
   for (const one of lessons) for (const says of [...wordsWrong(one), ...visualsWrong(one)]) wrong.push(`${one.id}: ${says}`);
   // Every program of every lesson is run: its first, and each step after it, by itself.
   const all = lessons.flatMap((one) => [
@@ -484,11 +492,11 @@ async function check(parts, only) {
   // Half the processors: each lesson runs up to two at once.
   await Promise.all(Array.from({ length: Math.max(2, Math.floor(availableParallelism() / 2)) }, next));
   // A warning is said, and is not wrong: the lesson still reads.
-  for (const one of lessons.flatMap((each) => (each.warned ?? []).map((says) => `${each.id}: ${says}`)).sort()) console.log(`warning: ${one}`);
+  for (const one of [...astray, ...lessons.flatMap((each) => (each.warned ?? []).map((says) => `${each.id}: ${says}`))].sort()) console.log(`warning: ${one}`);
   for (const one of wrong.sort()) console.log(`wrong: ${one}`);
   const steps = all.filter((one) => one.id !== undefined && !one.example).length - lessons.length;
   const examples = all.filter((one) => one.example).length;
-  console.log(`${lessons.length} lessons${steps || examples ? `, with ${[steps && `${steps} steps after their first`, examples && `${examples} examples`].filter(Boolean).join(' and ')},` : ''} in ${parts.length} parts, ${wrong.length} wrong${unrun ? `, ${unrun} not run: nothing here runs their language` : ''}. The slowest: ${slowest[1]}, ${Math.round(slowest[0])} ms.`);
+  console.log(`${lessons.length} lessons${steps || examples ? `, with ${[steps && `${steps} steps after their first`, examples && `${examples} examples`].filter(Boolean).join(' and ')},` : ''} in ${parts.length} parts, ${wrong.length} wrong${astray.length ? `, ${astray.length === 1 ? 'one name strays' : `${astray.length} names stray`} from the convention (a warning)` : ''}${unrun ? `, ${unrun} not run: nothing here runs their language` : ''}. The slowest: ${slowest[1]}, ${Math.round(slowest[0])} ms.`);
   process.exitCode = wrong.length ? 1 : 0;
 }
 
