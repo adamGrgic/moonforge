@@ -29,7 +29,7 @@ function standIn(t, files, { git = false } = {}) {
 /** Runs the check on a stand-in, with what it says kept rather than printed. */
 async function checked(root, options = {}) {
   const said = [];
-  const outcome = await check({ root, moonglass: root, say: (line) => said.push(line), ...options });
+  const outcome = await check({ root, moonglass: root, modules: join(options.moonglass ?? root, 'node_modules'), say: (line) => said.push(line), ...options });
   return { ...outcome, said, of: (key) => outcome.results.find((one) => one.step.key === key) };
 }
 
@@ -79,6 +79,74 @@ test('the courses fail where the course check fails', async (t) => {
   assert.equal(of('courses').state, 'failed');
   assert.deepEqual(of('courses').details, ['one-first: its answer is wrong', '1 lesson, 1 wrong, given check courses/one']);
   assert.equal(code, 1);
+});
+
+/** The step `types` on a stand-in with moonglass beside it. The stand-in for the compiler is a script of these lines, put in the
+ *  node_modules folder named; where there are none, it is not there. */
+function typesChecked(t, compiler, modules = 'moonglass/node_modules') {
+  const beside = standIn(t, {
+    'app/tsconfig.json': '{}\n',
+    'moonglass/package.json': '{}\n',
+    ...(compiler ? { [`${modules}/.bin/tsc`]: ['#!/bin/sh', ...compiler, ''].join('\n') } : {}),
+  });
+  if (compiler) chmodSync(join(beside, modules, '.bin/tsc'), 0o755);
+  return checked(join(beside, 'app'), { only: 'types', moonglass: join(beside, 'moonglass'), modules: join(beside, modules) });
+}
+const saying = (words, ends) => ["cat <<'END'", ...words, 'END', `exit ${ends}`];
+const THEIRS = "../moonglass/src/core/app.ts(3,1): error TS2304: Cannot find name 'x'.";
+
+test('where the compiler is not there the types are not run, and how to get it is said', async (t) => {
+  const { of, code, last } = await typesChecked(t, null);
+  assert.equal(of('types').state, 'not run');
+  assert.match(of('types').said, /run npm ci in \.\.\/moonglass/);
+  assert.equal(last, 'All is well: yes, but not run: the types.');
+  assert.equal(code, 2);
+});
+
+test('the types pass where the compiler finds nothing', async (t) => {
+  const { of, code, last } = await typesChecked(t, ['exit 0']);
+  assert.equal(of('types').state, 'passed');
+  assert.equal(last, 'All is well: yes.');
+  assert.equal(code, 0);
+});
+
+test('the types fail where the compiler finds two errors, each said with its file and line, and one in moonglass is counted apart', async (t) => {
+  const { of, code, last } = await typesChecked(t, saying([
+    "src/one.ts(12,5): error TS2322: Type 'null' is not assignable to type 'string'.",
+    THEIRS,
+    'src/two.tsx(7,20): error TS2345: It is of another type.',
+    '  It has no name.',
+  ], 2));
+  assert.equal(of('types').state, 'failed');
+  assert.equal(of('types').said, "2 found, and 1 in moonglass's files, for its own check");
+  assert.deepEqual(of('types').details, [
+    "src/one.ts:12: Type 'null' is not assignable to type 'string'. (TS2322)",
+    'src/two.tsx:7: It is of another type. It has no name. (TS2345)',
+  ]);
+  assert.equal(last, 'All is well: no. Failed: the types.');
+  assert.equal(code, 1);
+});
+
+test('errors in moonglass’s files alone fail nothing here, and how many there are is said', async (t) => {
+  const { of } = await typesChecked(t, saying([THEIRS], 2));
+  assert.equal(of('types').state, 'passed');
+  assert.match(of('types').said, /, and 1 in moonglass's files/);
+});
+
+test('a compiler that cannot read its settings, or breaks, or ends badly with nothing said, has not passed the types', async (t) => {
+  const settings = (await typesChecked(t, saying(["error TS5083: Cannot read file 'tsconfig.json'."], 1))).of('types');
+  assert.equal(settings.state, 'failed');
+  assert.deepEqual(settings.details, ["Cannot read file 'tsconfig.json'. (TS5083)"]);
+  for (const compiler of [saying([THEIRS], 134), ['exit 2'], ['kill -9 $$']]) assert.equal((await typesChecked(t, compiler)).of('types').state, 'failed', compiler.join('\n'));
+});
+
+test('where another folder holds the packages its compiler is run, with settings that name that folder', async (t) => {
+  // The stand-in says the settings it was handed as an error of theirs, so that they can be read here.
+  const { of } = await typesChecked(t, ['for last; do :; done', 'printf "error TS1: "', 'cat "$last"', 'exit 1'], 'elsewhere/node_modules');
+  const handed = JSON.parse(of('types').details[0].replace(/ \(TS1\)$/, ''));
+  assert.match(handed.extends, /\/app\/tsconfig\.json$/);
+  assert.match(handed.compilerOptions.typeRoots[0], /\/elsewhere\/node_modules\/@types$/);
+  assert.match(handed.compilerOptions.paths.preact[0], /\/elsewhere\/node_modules\/preact$/);
 });
 
 test('nothing private fails on a home folder’s path, an email and a key in a file git keeps, and says none of them again', async (t) => {
@@ -280,10 +348,13 @@ test('--fast leaves out the courses and the server’s tests, and says so on the
     'docs/decisions/template.md': TEMPLATE,
     'docs/decisions/README.md': index('proposed'),
     'docs/decisions/0001-a-decision.md': entry('proposed'),
+    'tsconfig.json': '{}\n',
+    'node_modules/.bin/tsc': '#!/bin/sh\nexit 0\n',
   }, { git: true });
+  chmodSync(join(root, 'node_modules/.bin/tsc'), 0o755);
   const { results, code, last } = await checked(root, { fast: true, cargo: join(root, 'no-cargo-here') });
   assert.deepEqual(results.map((one) => [one.step.key, one.state]), [
-    ['tests', 'passed'], ['server', 'left out'], ['courses', 'left out'], ['private', 'passed'], ['tools', 'passed'], ['decisions', 'passed'],
+    ['tests', 'passed'], ['server', 'left out'], ['courses', 'left out'], ['types', 'passed'], ['private', 'passed'], ['tools', 'passed'], ['decisions', 'passed'],
   ]);
   assert.equal(last, "All is well: yes. Left out by --fast: the server's tests, the courses.");
   assert.equal(code, 0);

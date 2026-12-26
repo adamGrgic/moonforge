@@ -4,6 +4,8 @@
 //   tests      the page's tests and the courses': node --test "src/**/*.test.ts" "scripts/*.test.mjs", with moonglass beside this folder
 //   server     the server's tests: cargo test --offline --manifest-path server/Cargo.toml
 //   courses    every lesson, and a warning for a name that strays: node scripts/courses.mjs check courses/*
+//   types      no error of types in this repository's own files, by tsconfig.json, which takes moonglass's own settings: the compiler is tsc
+//              in moonglass's node_modules, or in the node_modules folder MOONGLASS_NODE_MODULES names
 //   private    nothing private in a file git keeps: no home folder's path, no email but a no-reply address, nothing shaped like a key
 //   tools      no company or tool named in the app's own code (src/, server/src/, desktop/), by the list NAMED below
 //   decisions  every decision has the template's parts and a status, and its row in the index says the same
@@ -13,13 +15,15 @@
 // The tests of the app, and the tests of its own in the server and the desktop, are left out of tools: they name them to hold them out.
 // Each exception stands in LET_BE below, with its reason.
 //
-// A step that cannot run, for want of moonglass, the server, or cargo and a toolchain for it, is said as not run, and never as passed.
+// A step that cannot run, for want of moonglass, its compiler, the server, or cargo and a toolchain for it, is said as not run, and never as
+// passed.
 // It exits with 0 where every step it ran passed, with 1 where one failed, and with 2 where none failed but one could not run.
 // It uses no outside package.
 
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = fileURLToPath(new URL('..', import.meta.url));
@@ -82,6 +86,7 @@ export const STEPS = [
   { key: 'tests', name: 'the tests', run: tests },
   { key: 'server', name: "the server's tests", run: server, slow: true },
   { key: 'courses', name: 'the courses', run: courses, slow: true },
+  { key: 'types', name: 'the types', run: types },
   { key: 'private', name: 'nothing private', run: nothingPrivate },
   { key: 'tools', name: 'no company or tool named', run: noToolNamed },
   { key: 'decisions', name: 'the decisions', run: decisions },
@@ -153,6 +158,59 @@ async function courses(ctx) {
   const last = lastLines(said, 1)[0] ?? '';
   if (code === 0) return passed(last);
   return failed(`node scripts/courses.mjs check ended with ${code}`, lastLines(said.split('\n').filter((line) => !line.startsWith('warning: ')).join('\n'), 15));
+}
+
+/** The errors the compiler said, each with its file and line (no file where it is of none, as one of the settings is), its words and its
+ *  code. What it goes on to say of one, on lines set in under it, is put after its words. */
+function typeErrorsIn(said) {
+  const found = [];
+  for (const line of said.split('\n')) {
+    const error = line.match(/^(?:(.+?)\((\d+),\d+\): )?error (TS\d+): (.*)$/);
+    if (error) found.push({ file: error[1] ?? null, line: error[2], code: error[3], words: error[4].trim() });
+    else if (/^\s+\S/.test(line) && found.length) found.at(-1).words += ` ${line.trim()}`;
+  }
+  return found;
+}
+
+/** The settings the compiler is handed: tsconfig.json, which names moonglass's node_modules. Where the packages are in another folder, a
+ *  file that takes all of it and names that folder instead, taken away once `done` is called. */
+function typeSettings(ctx) {
+  const own = join(ctx.root, 'tsconfig.json');
+  if (ctx.modules === resolve(ctx.moonglass, 'node_modules')) return { path: own, done: () => {} };
+  const folder = mkdtempSync(join(tmpdir(), 'moonforge-types-'));
+  const path = join(folder, 'tsconfig.json');
+  const compilerOptions = {
+    typeRoots: [join(ctx.modules, '@types')],
+    paths: { preact: [join(ctx.modules, 'preact')], 'preact/*': [join(ctx.modules, 'preact/*')] },
+  };
+  writeFileSync(path, JSON.stringify({ extends: own, compilerOptions }));
+  return { path, done: () => rmSync(folder, { recursive: true, force: true }) };
+}
+
+async function types(ctx) {
+  const without = noMoonglass(ctx);
+  if (without) return without;
+  if (!existsSync(join(ctx.root, 'tsconfig.json'))) return notRun('there is no tsconfig.json here');
+  const compiler = join(ctx.modules, '.bin', 'tsc');
+  const noCompiler = "moonglass's compiler (tsc) is not there: run npm ci in ../moonglass, or name a node_modules folder that has it in MOONGLASS_NODE_MODULES";
+  if (!existsSync(compiler)) return notRun(noCompiler);
+  const settings = typeSettings(ctx);
+  const { code, said, missing } = await run(compiler, ['--noEmit', '--pretty', 'false', '-p', settings.path], { cwd: ctx.root, env: plainEnv() });
+  settings.done();
+  if (missing) return notRun(noCompiler);
+  // The compiler names a file by its path from here: one outside this folder is moonglass's, and moonglass's own check answers for it.
+  const isOwn = ({ file }) => {
+    if (file === null) return true;
+    const path = relative(ctx.root, resolve(ctx.root, file));
+    return !path.startsWith('..') && !isAbsolute(path);
+  };
+  const all = typeErrorsIn(said);
+  const own = all.filter(isOwn);
+  const besides = all.length > own.length ? `, and ${all.length - own.length} in moonglass's files, for its own check` : '';
+  if (own.length) return failed(`${own.length} found${besides}`, own.map((one) => `${one.file === null ? '' : `${one.file}:${one.line}: `}${one.words} (${one.code})`));
+  // It ends with 1 or 2 where it found errors. Any other end, or one of these with no error said, says nothing of the types.
+  if (code === 0 || (besides && (code === 1 || code === 2))) return passed(`none wrong in this repository's files${besides}`);
+  return failed(`tsc ended with ${code}`, lastLines(said, 10));
 }
 
 /** Every file git keeps, or would keep: those it has, and new ones it does not leave out. Null where git cannot say. */
@@ -336,8 +394,8 @@ async function decisions(ctx) {
 const MOST_SHOWN = 20;
 
 /** Runs the steps asked for, saying a line for each as it ends, and gives what each came to, the last line, and the exit code. */
-export async function check({ root = HERE, fast = false, only = null, moonglass = join(root, '..', 'moonglass'), cargo = 'cargo', say = console.log } = {}) {
-  const ctx = { root, moonglass, cargo };
+export async function check({ root = HERE, fast = false, only = null, moonglass = join(root, '..', 'moonglass'), modules = process.env.MOONGLASS_NODE_MODULES || join(moonglass, 'node_modules'), cargo = 'cargo', say = console.log } = {}) {
+  const ctx = { root, moonglass, modules: resolve(modules), cargo };
   const results = [];
   for (const step of STEPS) {
     if (only && step.key !== only) continue;

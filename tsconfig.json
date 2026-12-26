@@ -1,0 +1,14 @@
+// How the types are checked (node scripts/check.mjs --only types): by moonglass's own settings, so as strictly as it checks itself.
+{
+  "extends": "../moonglass/tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    // The packages stand in moonglass's node_modules alone, where nothing looked for from this folder would find them.
+    "typeRoots": ["../moonglass/node_modules/@types"],
+    "paths": {
+      "preact": ["../moonglass/node_modules/preact"],
+      "preact/*": ["../moonglass/node_modules/preact/*"]
+    }
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx"]
+}

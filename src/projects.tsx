@@ -186,6 +186,17 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
   /** The lines last drawn, for the row a lesson is drawn as. */
   const drawnLines = useRef<readonly OutlineNode[]>([]);
   const source = useMemo((): OutlineSource => {
+    // A drop into a folder or a part moves the things there; one between the parts of a project makes each a part of it. Where
+    // something left its part, it is said, with Undo, which puts back all of it at once. One line and several are moved alike.
+    const moved = (lines: readonly string[], parent: string | null, index: number): string | undefined => {
+      if (lines.some((one) => sectionOf(one) !== null)) return 'A section moves with its lesson.';
+      const treeOf = (part: Part) => (part.id === places.part.id ? bench.tree : treeIn(kept, part));
+      const came = dropIn(places, treeOf, lines, parent, index);
+      if (typeof came === 'string') return came;
+      bench.tell();
+      if (came.says) app.toasts.add(came.says, { ms: UNDO_MS, action: { label: 'Undo', run: () => (came.back(), bench.tell()) } });
+      return undefined;
+    };
     // The part that is open is drawn as it is now, any other as it is kept.
     return {
       nodes: () => {
@@ -229,21 +240,9 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
         const all = [places.listen(heard), bench.listen(heard), ...(sections ? [sections.listen(heard)] : []), () => void retold.current.delete(heard)];
         return () => all.forEach((one) => one());
       },
+      move: (id: string, parent: string | null, index: number) => moved([id], parent, index),
       // Several lines chosen together come to the kit's `moveSeveral`, in the order they are drawn, its place counted as `move`'s is.
-      moveSeveral(ids: readonly string[], parent: string | null, index: number) {
-        return this.move(ids, parent, index);
-      },
-      // A drop into a folder or a part moves the things there; one between the parts of a project makes each a part of it. Where
-      // something left its part, it is said, with Undo, which puts back all of it at once.
-      move: (lines: string | readonly string[], parent: string | null, index: number) => {
-        if ((typeof lines === 'string' ? [lines] : lines).some((one) => sectionOf(one) !== null)) return 'A section moves with its lesson.';
-        const treeOf = (part: Part) => (part.id === places.part.id ? bench.tree : treeIn(kept, part));
-        const came = dropIn(places, treeOf, typeof lines === 'string' ? [lines] : lines, parent, index);
-        if (typeof came === 'string') return came;
-        bench.tell();
-        if (came.says) app.toasts.add(came.says, { ms: UNDO_MS, action: { label: 'Undo', run: () => (came.back(), bench.tell()) } });
-        return undefined;
-      },
+      moveSeveral: (ids: readonly string[], parent: string | null, index: number) => moved(ids, parent, index),
     };
   }, []);
 
@@ -320,6 +319,8 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
           // A section of another lesson: that lesson is opened, and then gone to there.
           if (section !== null && of) {
             const { part, component } = ofLine(of);
+            // The line a section is of is a lesson's, which names its component: one that names none has nothing to open.
+            if (component === null) return;
             onOpen(part, component);
             return void requestAnimationFrame(() => requestAnimationFrame(() => sections?.onSection(section)));
           }

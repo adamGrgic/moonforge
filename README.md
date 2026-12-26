@@ -215,8 +215,8 @@ Nothing of another Mythwright on your machine is looked for or asked. To have on
 ```
 
 **Whether all is well** is one command, with moonglass beside this folder. It says a line for each step and ends in a plain yes or
-no. A step that cannot run, for want of moonglass, the server or `cargo`, is said as not run, and never as passed. It exits with 0
-only where every step it ran passed:
+no. A step that cannot run, for want of moonglass, its compiler, the server or `cargo`, is said as not run, and never as passed. It
+exits with 0 only where every step it ran passed:
 
 ```sh
 node scripts/check.mjs            # all of it
@@ -232,6 +232,9 @@ cargo test --offline --manifest-path server/Cargo.toml     # server: the server'
 node scripts/courses.mjs check courses/*                   # courses: every lesson; a name that strays is a warning
 ```
 
+- **types**: no error of types in this repository's own files, held to moonglass's own settings (`tsconfig.json`), by the compiler in
+  `../moonglass/node_modules`, which `npm ci` in `../moonglass` puts there, or in the `node_modules` folder `MOONGLASS_NODE_MODULES`
+  names. An error in moonglass's files is counted apart, and fails nothing here.
 - **private**: no home folder's path, no email but a no-reply address, and nothing shaped like a key, in any file git keeps.
 - **tools**: no company or tool named in the app's own code (`src/`, `server/src/` and `desktop/`), by a short list in the script.
   Its tests are left out, since they name them to hold them out, and each exception stands in the script with its reason.

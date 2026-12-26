@@ -35,7 +35,7 @@ function actsNow(): Act[] {
     ...actsOn(bench, { open: () => {}, go: () => {}, panels: info.panels }),
     ...makesOn({ places, treeOf, made: () => {} }),
     ...changesOn({ places, treeOf, bench, ask: { sure: no, change: no }, undone: () => {}, made: () => {}, tidy: () => Promise.resolve(null) }),
-    ...drivesOn({ bench, check: () => Promise.resolve(), run: () => {}, simulation: () => null, open: () => {} }),
+    ...drivesOn({ bench, check: () => Promise.resolve(), run: () => false, simulation: () => null, open: () => {} }),
   ];
 }
 
