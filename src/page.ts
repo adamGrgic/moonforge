@@ -241,47 +241,52 @@ export interface Progress {
   held?: ReadonlySet<string>;
   /** How each cell of a lesson stands (`cellStands`), by the lesson's line: null for a cell with no mark (an example). */
   cells?: (lesson: string) => readonly (Stand | null)[] | null;
+  /** How a lesson's cells were done where that was in the lesson before it (before.ts), by the lesson's line. */
+  how?: (lesson: string) => string | null;
 }
 
 /** A cell of a lesson as its index marks it: words, an example (run, never judged), a step a Check my answer judges (right or not
- *  yet), or other code. */
-export type Cell = { kind: 'words' } | { kind: 'example' } | { kind: 'judged'; right: boolean } | { kind: 'code' };
+ *  yet, or `before` where it was done in the lesson this one took the place of), or other code. */
+export type Cell = { kind: 'words' } | { kind: 'example' } | { kind: 'judged'; right: boolean; before?: true } | { kind: 'code' };
 
 /**
  * How each cell of a lesson stands in its index. Green (done) only for what is completed: a judged step once its answer was right; a
  * text cell once the step it leads to is (the first judged cell after it, before any other text), or, where it leads to none (a
  * closing cell, or one before only an example), once the whole lesson is done; other code once the lesson is done. An example is never
  * green, and has no mark (null). Yellow (here) is the cell being read, unless it is green; every other is not started. Scrolling past a
- * cell does not make it done.
+ * cell does not make it done. What was done in the lesson this one took the place of is green too, and says so (`before`).
  */
 export function cellStands(cells: readonly Cell[], lessonDone: boolean, reading: number | null): (Stand | null)[] {
-  const done = (at: number): boolean => {
+  const stepDone = (step: Cell & { kind: 'judged' }): Stand | null => (step.right ? 'done' : step.before ? 'before' : null);
+  const whole: Stand | null = !lessonDone ? null : cells.some((one) => one.kind === 'judged' && one.before) ? 'before' : 'done';
+  const done = (at: number): Stand | null => {
     const cell = cells[at]!;
-    if (cell.kind === 'judged') return cell.right;
-    if (cell.kind === 'code') return lessonDone;
+    if (cell.kind === 'judged') return stepDone(cell);
+    if (cell.kind === 'code') return whole;
     for (let next = at + 1; next < cells.length && cells[next]!.kind !== 'words'; next += 1) {
       const step = cells[next]!;
-      if (step.kind === 'judged') return step.right;
+      if (step.kind === 'judged') return stepDone(step);
     }
-    return lessonDone;
+    return whole;
   };
-  return cells.map((cell, at) => (cell.kind === 'example' ? null : done(at) ? 'done' : at === reading ? 'now' : 'later'));
+  return cells.map((cell, at) => (cell.kind === 'example' ? null : (done(at) ?? (at === reading ? 'now' : 'later'))));
 }
 const KEPT = new Set(['project', 'part', 'folder', 'lesson', 'notebook']);
-export type Stand = 'done' | 'now' | 'later';
-const MARKS: Readonly<Record<Stand, [string, string]>> = { done: ['●', 'Done'], now: ['●', 'You are here'], later: ['○', 'Not started'] };
+export type Stand = 'done' | 'before' | 'now' | 'later';
+const MARKS: Readonly<Record<Stand, [string, string]>> = { done: ['●', 'Done'], before: ['●', 'Done'], now: ['●', 'You are here'], later: ['○', 'Not started'] };
 /** The open lesson's row, marked as here and as open (`is-open`): its title alone is drawn bold, every other line here of the usual weight. */
 const openRow = (node: OutlineNode): OutlineNode => ({ ...node, state: ['now', 'open'] });
-const marked = (node: OutlineNode, stand: Stand): OutlineNode => ({ ...node, state: stand, mark: MARKS[stand][0], note: MARKS[stand][1] });
+const marked = (node: OutlineNode, stand: Stand, how: string | null = null): OutlineNode => ({ ...node, state: stand === 'before' ? 'done' : stand, mark: MARKS[stand][0], note: (stand === 'before' && how) || MARKS[stand][1] });
 /** A cell's line, marked as it stands; one with no mark (an example) drawn with its sign alone. */
-const cellMarked = (node: OutlineNode, stand: Stand | null): OutlineNode => (stand ? marked(node, stand) : node);
+const cellMarked = (node: OutlineNode, stand: Stand | null, how: string | null = null): OutlineNode => (stand ? marked(node, stand, how) : node);
 
 /**
  * The index of lessons and their plan alone: no file or conversation, a lesson that is all its folder or part holds taken into that line,
  * and each line marked as done, here or not started. A section is done once it is read past; a folder or part is done when every lesson
- * in it is, and here when it holds the lesson open. The open lesson is the line its sections stand under.
+ * in it is, and here when it holds the lesson open. The open lesson is the line its sections stand under. A lesson that ships no longer
+ * (`old`) keeps no folder or part from being done, and the line old ones are folded into has no mark of its own.
  */
-export function indexed(nodes: readonly OutlineNode[], { done, now, reading, held = new Set(), cells }: Progress): OutlineNode[] {
+export function indexed(nodes: readonly OutlineNode[], { done, now, reading, held = new Set(), cells, how }: Progress): OutlineNode[] {
   const walk = (list: readonly OutlineNode[]): { lines: OutlineNode[]; lessons: Stand[] } => {
     const lines: OutlineNode[] = [];
     const lessons: Stand[] = [];
@@ -291,7 +296,13 @@ export function indexed(nodes: readonly OutlineNode[], { done, now, reading, hel
       const section = sectionOf(one.id);
       if (section !== null && sectionFor(one.id) === null) {
         const stands = now ? cells?.(now) : null;
-        lines.push(cellMarked(one, stands ? (stands[section] ?? null) : section === here ? 'now' : 'later'));
+        lines.push(cellMarked(one, stands ? (stands[section] ?? null) : section === here ? 'now' : 'later', now ? how?.(now) : null));
+        continue;
+      }
+      if (one.kind === 'before') {
+        const old = walk(one.children ?? []);
+        lines.push({ ...one, children: old.lines });
+        lessons.push(...old.lessons);
         continue;
       }
       if (!KEPT.has(one.kind ?? '')) continue;
@@ -300,7 +311,7 @@ export function indexed(nodes: readonly OutlineNode[], { done, now, reading, hel
         lessons.push(stand);
         // Its plan, each cell as it stands; with nothing said of its cells, all done where it is done, else not begun.
         const stands = cells?.(one.id);
-        const plan = one.children?.filter((each) => sectionFor(each.id) !== null).map((each) => (stands ? cellMarked(each, stands[sectionOf(each.id) ?? -1] ?? null) : marked(each, stand === 'done' ? 'done' : 'later')));
+        const plan = one.children?.filter((each) => sectionFor(each.id) !== null).map((each) => (stands ? cellMarked(each, stands[sectionOf(each.id) ?? -1] ?? null, how?.(one.id)) : marked(each, stand === 'done' ? 'done' : 'later')));
         const line = marked({ ...one, children: plan?.length ? plan : undefined }, stand);
         lines.push(one.id === now && stand === 'now' ? openRow(line) : line);
         continue;
@@ -322,7 +333,8 @@ export function indexed(nodes: readonly OutlineNode[], { done, now, reading, hel
           : under.lessons.includes('now') || opened
             ? 'now'
             : 'later';
-      lessons.push(...(single ? [stand] : under.lessons.length ? under.lessons : []));
+      const count = single ? [stand] : under.lessons;
+      lessons.push(...((one as { old?: true }).old ? count.filter((each) => each === 'now') : count));
       const line = { ...one, children: children.length ? children : undefined, ...(opens ? { opens } : {}) };
       lines.push(one.kind === 'project' ? line : single && opens === now && stand === 'now' ? openRow(marked(line, stand)) : marked(line, stand));
     }

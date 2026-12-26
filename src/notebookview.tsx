@@ -77,6 +77,8 @@ export interface NotebookProps {
   lightHeard: (heard: () => void) => () => void;
   /** Opens a file by itself. */
   onOpen: (file: string) => void;
+  /** On the page, goes to another lesson: the one that took the place of this one. */
+  onLesson?: (lesson: string) => void;
   /** Opens the lesson's own text, its Markdown, as a file by itself. */
   onFile: () => void;
   /** On the page, told the piece in focus, which the column beside it follows. */
@@ -96,7 +98,7 @@ interface Kept {
   one: Writing;
 }
 
-export function Notebook({ app, bench, light, lightHeard, onOpen, onFile, focus, onward, packs, failed, show }: NotebookProps) {
+export function Notebook({ app, bench, light, lightHeard, onOpen, onLesson = onOpen, onFile, focus, onward, packs, failed, show }: NotebookProps) {
   const works = useMemo(() => new Works(app, light), []);
   useHeard(bench.listen);
   useHeard(works.listen);
@@ -372,7 +374,7 @@ export function Notebook({ app, bench, light, lightHeard, onOpen, onFile, focus,
           )}
         </div>
         {/* On the page, what an update left to settle stands under the title: the Lesson panel's own line, which never opens here. */}
-        {focus && lesson && <Update key={lesson.id} app={app} bench={bench} title={tree.titleOf(lesson)} />}
+        {focus && lesson && <Update key={lesson.id} app={app} bench={bench} title={tree.titleOf(lesson)} onLesson={onLesson} />}
         {lesson && <DraftLine bench={bench} id={lesson.id} />}
         {writings.filter((one) => one.slot === null).map((one, k) => writingAt(`lost:${k}`, one, true))}
         {pieces.length > 0 && <Add after={-1} />}

@@ -465,6 +465,14 @@ html {
   font-weight: 600;
 }
 
+/* The lesson that took the place of one no longer shipped: its title among the words, which opens it. */
+.mf-update .mf-took {
+  display: inline;
+  color: var(--mg-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .mf-compare {
   display: flex;
   flex-direction: column;

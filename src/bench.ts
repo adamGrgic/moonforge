@@ -20,7 +20,7 @@ import { allRight, carried, judgedOf, ownStart, stepAfter, waitingOf } from './s
 import { markRight, RIGHT, rightIn } from './progress.ts';
 import type { Run } from './runs.ts';
 import type { Came } from './program.ts';
-import { joined, languageNamed } from './program.ts';
+import { joined } from './program.ts';
 import { Programs } from './programs.ts';
 import { Runs } from './runs.ts';
 import type { Begins, Code, Component } from './tree.ts';
@@ -379,10 +379,20 @@ export class Bench {
     this.tell();
   }
 
-  /** The lesson so many places on or back, with its code, held to the first and the last. */
+  /** The lessons that Next, Back and "3 of 12" go by: one that ships no longer is passed over. */
+  get series(): Component[] {
+    return this.lessons.filter((one) => !this.tree.isGone(one));
+  }
+  /** The lesson so many places on or back from the one that is open; null where there is none. From one that ships no longer it is the
+   *  nearest that does, on or back from where the old one stands. */
+  onTo(by: number): Component | null {
+    const open = this.lesson?.id;
+    const all = this.lessons.filter((one) => one.id === open || !this.tree.isGone(one));
+    return all[all.findIndex((one) => one.id === open) + by] ?? null;
+  }
+  /** Opens that one, with its code. */
   go(by: number): void {
-    const all = this.lessons;
-    const to = all[all.findIndex((one) => one.id === this.lesson?.id) + by];
+    const to = this.onTo(by);
     if (to) this.open((!isOwn(to) && this.tree.beside(to, CODES)?.id) || to.id);
   }
 
@@ -504,8 +514,8 @@ export class Bench {
   /** The lesson that took the place of the one that is open, where that ships no longer: its folder, and the language it is in. */
   get tookPlace(): { lesson: Component; language: string } | null {
     const lesson = this.tree.tookPlaceOf(this.tree.lessonOf(this.lesson));
-    const file = lesson && this.tree.children(lesson.id).find(isCode);
-    return lesson && file ? { lesson, language: languageNamed(file.name).name } : null;
+    const language = lesson && this.tree.languageOf(lesson);
+    return lesson && language ? { lesson, language } : null;
   }
   /** Settles the update of the lesson that is open: theirs, the newer version, taken, or the person's kept. What each file had, the
    *  lesson's and each step's, is noted as a run first. Answers Undo, which takes out what settling changed of this lesson and nothing

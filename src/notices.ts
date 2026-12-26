@@ -9,6 +9,19 @@ export interface Notices {
   dismiss(id: number): boolean;
 }
 
+/** What the head of a lesson no longer shipped says, in its parts: `took` where another took its place, its title between the two halves,
+ *  which leads there. */
+export interface Gone {
+  first: string;
+  took: { before: string; title: string; after: string } | null;
+  last: string;
+}
+export const goneSaid = (took: { title: string; language: string } | null): Gone => ({
+  first: 'This lesson is no longer shipped, and its check went with it.',
+  took: took && { before: `Its ${took.language} lesson, “`, title: took.title, after: '”, took its place.' },
+  last: 'You changed this one, so it is kept here as you left it.',
+});
+
 // The notice of the last update settled, by the notices it is in: it outlives the part that drew the update.
 const settled = new WeakMap<Notices, number>();
 

@@ -70,8 +70,14 @@ uses it, and a program that calls it is told so. Stop keeps what was printed bef
 **A lesson turned into Python** has a new id, as below. The learner's mark of having finished the old one is carried to the new one, and
 the old one, if they changed it, is kept and marked as theirs. *This is built.* The new id is the old one with `-py` after it, and the
 packer says the rest (`was`, in the head of `scripts/courses.mjs`). The mark is carried once, as the update is taken, and none of the right
-answers of its steps with it: they were of other code. The old one stands right after the new one, where the person had it, and says which
-lesson took its place.
+answers of its steps with it: they were of other code. The index has those steps done all the same, and says how: "Done in the JavaScript
+lesson". On the page each is still there to be done.
+
+An old one that was only begun stands right after the new one. One that was done goes out of the way: the index draws it in one folded
+line, **Kept from before**, at the end of its part or of its folder of lessons (`src/before.ts`). Nothing in the tree is moved for that,
+and one the person had put somewhere themselves stays there. Where an old lesson and its new one both have a line, each says its language.
+Next, Back and the count pass over the old ones, and Tidy names and the numbers of new lessons leave them out. An old one says at its head
+that its check went with it, and which lesson took its place, with a press that opens that one.
 
 **A pack asks the person, always.** Where the agent asks for one, the person is still asked, by the same press, as 0029 has it. The agent
 has no act for it.
@@ -348,7 +354,7 @@ Two have a time to keep to: `dsa1-hidden` (0.1 s) and `dsa2-two-fingers` (1 s). 
 **Each turned lesson gets a new id**, such as `tokens1-bytes-py` (`id=` in its first line). This matters. An update is merged a field at a time
 ([0015](decisions/0015-what-ships-and-what-a-person-changed-are-two-layers.md), `src/updates.ts`). Under the old id, whoever had changed the
 code would keep their JavaScript and be given the new file name, ending in `.py`. It would then never run. With a new id, a lesson they never
-changed goes, the Python one comes marked *new*, and one they changed stays, marked *no longer shipped*, and still runs.
+changed goes, the Python one comes marked *new*, and one they changed stays, says that it is no longer shipped, and still runs.
 
 ## What a person who has it keeps
 

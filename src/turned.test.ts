@@ -105,8 +105,6 @@ test('an old lesson they changed stays right after its Python one, with its code
   assert.deepEqual([bench.gone, bench.tookPlace?.language, bench.tookPlace?.lesson.name], [true, 'Python', '2 · B']);
   bench.open('t5-b-py');
   assert.deepEqual([bench.gone, bench.tookPlace], [false, null]);
-  const panels = readFileSync(new URL('./panels.tsx', import.meta.url), 'utf8');
-  assert.match(panels, /This lesson is no longer shipped\.<\/strong> \{tookPlace && `Its \$\{tookPlace\.language\} lesson, “\$\{tookPlace\.lesson\.name\}”, took its place\. `\}You changed it, so it is kept here as you left it\./);
   assert.deepEqual(folders(treeOf(kept, 't5')), ['f-t5-a-py', 'f-t5-b-py', 'f-t5-b', 'f-t5-c-py'], 'also at the next start');
 });
 
@@ -167,8 +165,8 @@ test('a lesson with steps is done in Python with none of its steps right, and no
   assert.deepEqual([...bench.waiting], ['t8-a-py--s-two'], 'in a lesson that is not done it waits for the one above');
   bench.isDone = () => done(kept).has(line('t8', bench.folder.lesson!.id.slice(2)));
   assert.deepEqual([[...bench.waiting], bench.lessonRight], [[], false]);
-  // The index has the lesson done and says of each step that it is not started, as the page does: each open, with no answer under it.
-  assert.deepEqual(cellStands([{ kind: 'words' }, { kind: 'judged', right: false }, { kind: 'words' }, { kind: 'judged', right: false }], true, null), ['later', 'later', 'later', 'later']);
+  // The index has each step done, in the lesson before this one (before.test.ts); the page has each open, with no answer under it.
+  assert.deepEqual(cellStands([{ kind: 'words' }, { kind: 'judged', right: false, before: true }, { kind: 'words' }, { kind: 'judged', right: false, before: true }], true, null), ['before', 'before', 'before', 'before']);
   // Its first step right, the second begins from it as in any lesson.
   bench.write('t8-a-py', 'one = 1');
   bench.said({ right: true, says: 'Yes.' }, { file: 't8-a-py', text: 'one = 1' });
