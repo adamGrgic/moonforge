@@ -14,185 +14,246 @@ Three tools, two questions each: how many of the six will be answered? Decide, t
 
 > **Try it.** Give `tool2` and `tool3` a name, a sentence for `does` and a `takes` that say what they are, until all six questions are answered.
 
-```javascript start name.js
-const WEATHER = { Oslo: 'snow', Lima: 'sun' };
-const STOCK = { pencils: 40, pens: 0, rulers: 7 };
+```python start name.py id=agents2-name-py
+import re
 
-const TOOLS = [
-  {
-    name: 'weather',
-    does: 'says whether a city has sun, rain or snow',
-    takes: 'a city, as Oslo',
-    run: (city) => (Object.hasOwn(WEATHER, city) ? WEATHER[city] : 'error: no city ' + city),
-  },
-  {
-    name: 'tool2',
-    does: 'does things',
-    takes: 'x',
-    // '17 times 23' gives 391, and '9 plus 16' gives 25.
-    run(sum) {
-      const [a, word, b] = sum.split(' ');
-      if (word === 'times') return Number(a) * Number(b);
-      if (word === 'plus') return Number(a) + Number(b);
-      return 'error: that is no sum';
+WEATHER = {'Oslo': 'snow', 'Lima': 'sun'}
+STOCK = {'pencils': 40, 'pens': 0, 'rulers': 7}
+
+
+# 'Oslo' gives 'snow'. A city that is not in WEATHER gives an error, as text.
+def find_weather(city):
+    return WEATHER.get(city, f'error: no city {city}')
+
+
+# '17 times 23' gives 391, and '9 plus 16' gives 25.
+# found[1] is what the first ( ) of the pattern hold, and int('17') is the number 17.
+def work_out(text):
+    found = re.fullmatch('([0-9]+) (times|plus) ([0-9]+)', text)
+    if not found:
+        return 'error: that is no sum'
+    a, b = int(found[1]), int(found[3])
+    return a * b if found[2] == 'times' else a + b
+
+
+# 'pencils' gives 40: how many the shop has.
+def count_stock(thing):
+    return STOCK.get(thing, f'error: no {thing}')
+
+
+# What the model reads of each tool, and under 'run' the function, which it never sees.
+TOOLS = [
+    {
+        'name': 'weather',
+        'does': 'says whether a city has sun, rain or snow',
+        'takes': 'a city, as Oslo',
+        'run': find_weather,
     },
-  },
-  {
-    name: 'tool3',
-    does: 'gets data',
-    takes: 'x',
-    // 'pencils' gives 40: how many the shop has.
-    run: (thing) => (Object.hasOwn(STOCK, thing) ? STOCK[thing] : 'error: no ' + thing),
-  },
-];
+    {
+        'name': 'tool2',
+        'does': 'does things',
+        'takes': 'x',
+        'run': work_out,
+    },
+    {
+        'name': 'tool3',
+        'does': 'gets data',
+        'takes': 'x',
+        'run': count_stock,
+    },
+]
 
-// Words that say nothing of what is wanted.
-const SMALL = ['what', 'is', 'the', 'in', 'a', 'of', 'how', 'much', 'many', 'are', 'any', 'there'];
-const wordsOf = (text) =>
-  text.toLowerCase().split(/[^a-z0-9]+/).filter((one) => one && !SMALL.includes(one));
+# Words that say nothing of what is wanted.
+SMALL = ['what', 'is', 'the', 'in', 'a', 'of', 'how', 'much', 'many', 'are', 'any', 'there']
 
-// How many words of the question are in what the tool says of itself.
-function shared(question, tool) {
-  const said = wordsOf(tool.name + ' ' + tool.does + ' ' + tool.takes);
-  return wordsOf(question).filter((one) => said.includes(one)).length;
+
+# The words of a text, in small letters, less those. re.findall gives every piece that fits.
+def words_of(text):
+    return [one for one in re.findall('[a-z0-9]+', text.lower()) if one not in SMALL]
+
+
+# How many words of the question are in what the tool says of itself.
+def shared(question, tool):
+    said = words_of(f'{tool["name"]} {tool["does"]} {tool["takes"]}')
+    return len([one for one in words_of(question) if one in said])
+
+
+# The names of an input that the stand-in knows how to find in a question.
+# In a pattern, [A-Za-z0-9_]+ is a word.
+FINDS = {
+    'city': 'in ([A-Z][a-z]+)',  # the word after "in" that begins with a capital
+    'sum': '([0-9]+ [A-Za-z0-9_]+ [0-9]+)',  # a number, a word and a number
+    'thing': '([A-Za-z0-9_]+) in stock',  # the word before "in stock"
 }
 
-// The names of an input that the stand-in knows how to find in a question.
-const FINDS = {
-  city: /in ([A-Z][a-z]+)/, // the word after "in" that begins with a capital
-  sum: /(\d+ \w+ \d+)/, // a number, a word and a number
-  thing: /(\w+) in stock/, // the word before "in stock"
-};
 
-// The stand-in for the model. Here it has one round: it picks a tool and fills in its input.
-function model(question, tools) {
-  let best = null;
-  for (const tool of tools) {
-    if (shared(question, tool) > (best ? shared(question, best) : 0)) best = tool;
-  }
-  if (!best) return { say: 'I do not know which tool to use.' };
-  const known = Object.keys(FINDS).find((name) => wordsOf(best.takes).includes(name));
-  const found = known ? FINDS[known].exec(question) : null;
-  return { call: best.name, input: found ? found[1] : question };
-}
+# The stand-in for the model. Here it has one round: it picks a tool and fills in its input.
+# re.search gives the first piece of a text that fits, or None, which is no value.
+# `best is None` asks whether no tool was picked.
+def model(question, tools):
+    best = None
+    most = 0
+    for tool in tools:
+        if shared(question, tool) > most:
+            best = tool
+            most = shared(question, tool)
+    if best is None:
+        return {'say': 'I do not know which tool to use.'}
+    known = [name for name in FINDS if name in words_of(best['takes'])]
+    found = re.search(FINDS[known[0]], question) if known else None
+    return {'call': best['name'], 'input': found[1] if found else question}
 
-function ask(question) {
-  const said = model(question, TOOLS);
-  if (!said.call) return said.say;
-  return TOOLS.find((one) => one.name === said.call).run(said.input);
-}
 
-const QUESTIONS = [
-  'What is the weather in Oslo?',
-  'Is there rain in Lima?',
-  'How much is 17 times 23?',
-  'What is 9 plus 16?',
-  'How many pencils in stock?',
-  'Are any pens in stock?',
-];
-for (const question of QUESTIONS) {
-  // A bar for each tool: how many words it shares with this question.
-  console.log('@bars shared ' + JSON.stringify(TOOLS.map((tool) => shared(question, tool))));
-  const said = model(question, TOOLS);
-  const came = said.call ? said.call + '(' + said.input + ') gives ' + ask(question) : said.say;
-  console.log(question + ' -> ' + came);
-}
+def ask(question):
+    said = model(question, TOOLS)
+    if not said.get('call'):
+        return said.get('say')
+    for tool in TOOLS:
+        if tool['name'] == said['call']:
+            return tool['run'](said['input'])
+
+
+QUESTIONS = [
+    'What is the weather in Oslo?',
+    'Is there rain in Lima?',
+    'How much is 17 times 23?',
+    'What is 9 plus 16?',
+    'How many pencils in stock?',
+    'Are any pens in stock?',
+]
+for question in QUESTIONS:
+    # A bar for each tool: how many words it shares with this question.
+    print('@bars shared', [shared(question, tool) for tool in TOOLS])
+    said = model(question, TOOLS)
+    came = ask(question)
+    if said.get('call'):
+        came = f'{said["call"]}({said["input"]}) gives {came}'
+    print(question, '->', came)
 ```
-```javascript tests
-{
-  const asBefore = (one) => /^tool\d*$/.test(one.name) || one.takes === 'x' || one.does === 'does things' || one.does === 'gets data';
-  check('a question with "times" goes to the calculator, with its sum alone', () => ask('How much is 6 times 7?'), 42);
-  check('and so does one with "plus"', () => ask('What is 30 plus 12?'), 42);
-  check('a question about stock is answered from the stock', () => ask('How many rulers in stock?'), 7);
-  check('also where there are none', () => ask('Are any pens in stock?'), 0);
-  check('the weather is still found', () => [ask('Is there rain in Lima?'), ask('What is the weather in Oslo?')], ['sun', 'snow']);
-  // A sentence, as far as a check can tell: four words or more, at least four of them different.
-  const sentence = (text) => new Set(String(text).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)).size >= 4;
-  check('no tool is still called tool2 or tool3, says "does things" or "gets data", or takes x', () => TOOLS.filter(asBefore).map((one) => one.name), []);
-  check('each tool has a name of its own', () => new Set(TOOLS.map((one) => one.name)).size, TOOLS.length);
-  check('each name is a word, or words, of three letters or more', () => TOOLS.filter((one) => !/^[a-z][a-z ]{2,}$/i.test(String(one.name))).map((one) => one.name), []);
-  check('each does is a sentence of four different words or more, not a list of words to match', () => TOOLS.filter((one) => !sentence(one.does)).map((one) => one.name), []);
-}
+```python tests
+def _as_before(tool):
+    return bool(re.fullmatch('tool[0-9]*', str(tool.get('name')))) or tool.get('takes') == 'x' or tool.get('does') in ['does things', 'gets data']
+
+
+def _sentence(text):
+    """A sentence, as far as a check can tell: four words or more, at least four of them different."""
+    return len(set(re.findall('[a-z0-9]+', str(text).lower()))) >= 4
+
+
+check('a question with "times" goes to the calculator, with its sum alone', lambda: ask('How much is 6 times 7?'), 42)
+check('and so does one with "plus"', lambda: ask('What is 30 plus 12?'), 42)
+check('a question about stock is answered from the stock', lambda: ask('How many rulers in stock?'), 7)
+check('also where there are none', lambda: ask('Are any pens in stock?'), 0)
+check('the weather is still found', lambda: [ask('Is there rain in Lima?'), ask('What is the weather in Oslo?')], ['sun', 'snow'])
+check('no tool is still called tool2 or tool3, says "does things" or "gets data", or takes x', lambda: [one.get('name') for one in TOOLS if _as_before(one)], [])
+check('each tool has a name of its own', lambda: len({one.get('name') for one in TOOLS}), len(TOOLS))
+check('each name is a word, or words, of three letters or more', lambda: [one.get('name') for one in TOOLS if not re.fullmatch('[A-Za-z][A-Za-z ]{2,}', str(one.get('name')))], [])
+check('each does is a sentence of four different words or more, not a list of words to match', lambda: [one.get('name') for one in TOOLS if not _sentence(one.get('does'))], [])
 ```
 ```done
 A real model reads the meaning as well as the words. Say what the tool does, when to use it, and what its input looks like.
 ```
-```javascript answer
-const WEATHER = { Oslo: 'snow', Lima: 'sun' };
-const STOCK = { pencils: 40, pens: 0, rulers: 7 };
+```python answer
+import re
 
-const TOOLS = [
-  {
-    name: 'weather',
-    does: 'says whether a city has sun, rain or snow',
-    takes: 'a city, as Oslo',
-    run: (city) => (Object.hasOwn(WEATHER, city) ? WEATHER[city] : 'error: no city ' + city),
-  },
-  {
-    name: 'calculator',
-    does: 'works out a sum with plus or times',
-    takes: 'a sum, as 6 times 7',
-    run(sum) {
-      const [a, word, b] = sum.split(' ');
-      if (word === 'times') return Number(a) * Number(b);
-      if (word === 'plus') return Number(a) + Number(b);
-      return 'error: that is no sum';
+WEATHER = {'Oslo': 'snow', 'Lima': 'sun'}
+STOCK = {'pencils': 40, 'pens': 0, 'rulers': 7}
+
+
+def find_weather(city):
+    return WEATHER.get(city, f'error: no city {city}')
+
+
+def work_out(text):
+    found = re.fullmatch('([0-9]+) (times|plus) ([0-9]+)', text)
+    if not found:
+        return 'error: that is no sum'
+    a, b = int(found[1]), int(found[3])
+    return a * b if found[2] == 'times' else a + b
+
+
+def count_stock(thing):
+    return STOCK.get(thing, f'error: no {thing}')
+
+
+TOOLS = [
+    {
+        'name': 'weather',
+        'does': 'says whether a city has sun, rain or snow',
+        'takes': 'a city, as Oslo',
+        'run': find_weather,
     },
-  },
-  {
-    name: 'stock',
-    does: 'says how many of a thing the shop has in stock',
-    takes: 'a thing, as pencils',
-    run: (thing) => (Object.hasOwn(STOCK, thing) ? STOCK[thing] : 'error: no ' + thing),
-  },
-];
+    {
+        'name': 'calculator',
+        'does': 'works out a sum with plus or times',
+        'takes': 'a sum, as 6 times 7',
+        'run': work_out,
+    },
+    {
+        'name': 'stock',
+        'does': 'says how many of a thing the shop has in stock',
+        'takes': 'a thing, as pencils',
+        'run': count_stock,
+    },
+]
 
-const SMALL = ['what', 'is', 'the', 'in', 'a', 'of', 'how', 'much', 'many', 'are', 'any', 'there'];
-const wordsOf = (text) =>
-  text.toLowerCase().split(/[^a-z0-9]+/).filter((one) => one && !SMALL.includes(one));
+SMALL = ['what', 'is', 'the', 'in', 'a', 'of', 'how', 'much', 'many', 'are', 'any', 'there']
 
-function shared(question, tool) {
-  const said = wordsOf(tool.name + ' ' + tool.does + ' ' + tool.takes);
-  return wordsOf(question).filter((one) => said.includes(one)).length;
+
+def words_of(text):
+    return [one for one in re.findall('[a-z0-9]+', text.lower()) if one not in SMALL]
+
+
+def shared(question, tool):
+    said = words_of(f'{tool["name"]} {tool["does"]} {tool["takes"]}')
+    return len([one for one in words_of(question) if one in said])
+
+
+FINDS = {
+    'city': 'in ([A-Z][a-z]+)',
+    'sum': '([0-9]+ [A-Za-z0-9_]+ [0-9]+)',
+    'thing': '([A-Za-z0-9_]+) in stock',
 }
 
-const FINDS = {
-  city: /in ([A-Z][a-z]+)/,
-  sum: /(\d+ \w+ \d+)/,
-  thing: /(\w+) in stock/,
-};
 
-function model(question, tools) {
-  let best = null;
-  for (const tool of tools) {
-    if (shared(question, tool) > (best ? shared(question, best) : 0)) best = tool;
-  }
-  if (!best) return { say: 'I do not know which tool to use.' };
-  const known = Object.keys(FINDS).find((name) => wordsOf(best.takes).includes(name));
-  const found = known ? FINDS[known].exec(question) : null;
-  return { call: best.name, input: found ? found[1] : question };
-}
+def model(question, tools):
+    best = None
+    most = 0
+    for tool in tools:
+        if shared(question, tool) > most:
+            best = tool
+            most = shared(question, tool)
+    if best is None:
+        return {'say': 'I do not know which tool to use.'}
+    known = [name for name in FINDS if name in words_of(best['takes'])]
+    found = re.search(FINDS[known[0]], question) if known else None
+    return {'call': best['name'], 'input': found[1] if found else question}
 
-function ask(question) {
-  const said = model(question, TOOLS);
-  if (!said.call) return said.say;
-  return TOOLS.find((one) => one.name === said.call).run(said.input);
-}
 
-const QUESTIONS = [
-  'What is the weather in Oslo?',
-  'Is there rain in Lima?',
-  'How much is 17 times 23?',
-  'What is 9 plus 16?',
-  'How many pencils in stock?',
-  'Are any pens in stock?',
-];
-for (const question of QUESTIONS) {
-  console.log('@bars shared ' + JSON.stringify(TOOLS.map((tool) => shared(question, tool))));
-  const said = model(question, TOOLS);
-  const came = said.call ? said.call + '(' + said.input + ') gives ' + ask(question) : said.say;
-  console.log(question + ' -> ' + came);
-}
+def ask(question):
+    said = model(question, TOOLS)
+    if not said.get('call'):
+        return said.get('say')
+    for tool in TOOLS:
+        if tool['name'] == said['call']:
+            return tool['run'](said['input'])
+
+
+QUESTIONS = [
+    'What is the weather in Oslo?',
+    'Is there rain in Lima?',
+    'How much is 17 times 23?',
+    'What is 9 plus 16?',
+    'How many pencils in stock?',
+    'Are any pens in stock?',
+]
+for question in QUESTIONS:
+    print('@bars shared', [shared(question, tool) for tool in TOOLS])
+    said = model(question, TOOLS)
+    came = ask(question)
+    if said.get('call'):
+        came = f'{said["call"]}({said["input"]}) gives {came}'
+    print(question, '->', came)
 ```
 
 ## Two that sound alike
@@ -200,123 +261,153 @@ Two tools whose words overlap leave the model guessing. Here `stock` and `order`
 
 > **Then.** Write `ties(question, tools)`: the names of every tool that shares the most words with the question, or none where no tool shares a word.
 
-```javascript start alike.js on
-const TWINS = [
-  { name: 'stock', does: 'says how many of a thing are in stock', takes: 'a thing' },
-  { name: 'order', does: 'orders more of a thing for the stock', takes: 'a thing' },
-];
+```python start alike.py on
+TWINS = [
+    {'name': 'stock', 'does': 'says how many of a thing are in stock', 'takes': 'a thing'},
+    {'name': 'order', 'does': 'orders more of a thing for the stock', 'takes': 'a thing'},
+]
 
-// The names of the tools that share the most words with the question; [] where none shares one.
-function ties(question, tools) {
-  return [];
-}
 
-const ASKED = ['How many pencils in stock?', 'Order more pens for the stock', 'Is it windy?'];
-for (const question of ASKED) {
-  console.log(question.padEnd(30), '->', ties(question, TWINS));
-}
+# The names of the tools that share the most words with the question; [] where none shares one.
+# max(numbers) is the largest of a list. An empty list has none, and stops the program:
+# max(numbers, default=0) gives 0 there.
+def ties(question, tools):
+    return []
+
+
+ASKED = ['How many pencils in stock?', 'Order more pens for the stock', 'Is it windy?']
+for question in ASKED:
+    # `{question:<30}` is the question with spaces after it, to 30 letters.
+    print(f'{question:<30}', '->', ties(question, TWINS))
 ```
-```javascript tests
-check('the stock question leaves both', () => ties('How many pencils in stock?', TWINS), ['stock', 'order']);
-check('ordering is plain', () => ties('Order more pens for the stock', TWINS), ['order']);
-check('none where no word is shared', () => ties('Is it windy?', TWINS), []);
-check('your own six are each plain', () => QUESTIONS.every((one) => ties(one, TOOLS).length === 1));
+```python tests
+check('the stock question leaves both', lambda: ties('How many pencils in stock?', TWINS), ['stock', 'order'])
+check('ordering is plain', lambda: ties('Order more pens for the stock', TWINS), ['order'])
+check('none where no word is shared', lambda: ties('Is it windy?', TWINS), [])
+check('your own six are each plain', lambda: all(len(ties(one, TOOLS)) == 1 for one in QUESTIONS))
 ```
 ```done
 Where two tools tie, the model's pick is chance. Say what sets them apart in each: "says how many there are now", "orders more for later". Words that only one of them uses do the work.
 ```
-```javascript answer
-const WEATHER = { Oslo: 'snow', Lima: 'sun' };
-const STOCK = { pencils: 40, pens: 0, rulers: 7 };
+```python answer
+import re
 
-const TOOLS = [
-  {
-    name: 'weather',
-    does: 'says whether a city has sun, rain or snow',
-    takes: 'a city, as Oslo',
-    run: (city) => (Object.hasOwn(WEATHER, city) ? WEATHER[city] : 'error: no city ' + city),
-  },
-  {
-    name: 'calculator',
-    does: 'works out a sum with plus or times',
-    takes: 'a sum, as 6 times 7',
-    run(sum) {
-      const [a, word, b] = sum.split(' ');
-      if (word === 'times') return Number(a) * Number(b);
-      if (word === 'plus') return Number(a) + Number(b);
-      return 'error: that is no sum';
+WEATHER = {'Oslo': 'snow', 'Lima': 'sun'}
+STOCK = {'pencils': 40, 'pens': 0, 'rulers': 7}
+
+
+def find_weather(city):
+    return WEATHER.get(city, f'error: no city {city}')
+
+
+def work_out(text):
+    found = re.fullmatch('([0-9]+) (times|plus) ([0-9]+)', text)
+    if not found:
+        return 'error: that is no sum'
+    a, b = int(found[1]), int(found[3])
+    return a * b if found[2] == 'times' else a + b
+
+
+def count_stock(thing):
+    return STOCK.get(thing, f'error: no {thing}')
+
+
+TOOLS = [
+    {
+        'name': 'weather',
+        'does': 'says whether a city has sun, rain or snow',
+        'takes': 'a city, as Oslo',
+        'run': find_weather,
     },
-  },
-  {
-    name: 'stock',
-    does: 'says how many of a thing the shop has in stock',
-    takes: 'a thing, as pencils',
-    run: (thing) => (Object.hasOwn(STOCK, thing) ? STOCK[thing] : 'error: no ' + thing),
-  },
-];
+    {
+        'name': 'calculator',
+        'does': 'works out a sum with plus or times',
+        'takes': 'a sum, as 6 times 7',
+        'run': work_out,
+    },
+    {
+        'name': 'stock',
+        'does': 'says how many of a thing the shop has in stock',
+        'takes': 'a thing, as pencils',
+        'run': count_stock,
+    },
+]
 
-const SMALL = ['what', 'is', 'the', 'in', 'a', 'of', 'how', 'much', 'many', 'are', 'any', 'there'];
-const wordsOf = (text) =>
-  text.toLowerCase().split(/[^a-z0-9]+/).filter((one) => one && !SMALL.includes(one));
+SMALL = ['what', 'is', 'the', 'in', 'a', 'of', 'how', 'much', 'many', 'are', 'any', 'there']
 
-function shared(question, tool) {
-  const said = wordsOf(tool.name + ' ' + tool.does + ' ' + tool.takes);
-  return wordsOf(question).filter((one) => said.includes(one)).length;
+
+def words_of(text):
+    return [one for one in re.findall('[a-z0-9]+', text.lower()) if one not in SMALL]
+
+
+def shared(question, tool):
+    said = words_of(f'{tool["name"]} {tool["does"]} {tool["takes"]}')
+    return len([one for one in words_of(question) if one in said])
+
+
+FINDS = {
+    'city': 'in ([A-Z][a-z]+)',
+    'sum': '([0-9]+ [A-Za-z0-9_]+ [0-9]+)',
+    'thing': '([A-Za-z0-9_]+) in stock',
 }
 
-const FINDS = {
-  city: /in ([A-Z][a-z]+)/,
-  sum: /(\d+ \w+ \d+)/,
-  thing: /(\w+) in stock/,
-};
 
-function model(question, tools) {
-  let best = null;
-  for (const tool of tools) {
-    if (shared(question, tool) > (best ? shared(question, best) : 0)) best = tool;
-  }
-  if (!best) return { say: 'I do not know which tool to use.' };
-  const known = Object.keys(FINDS).find((name) => wordsOf(best.takes).includes(name));
-  const found = known ? FINDS[known].exec(question) : null;
-  return { call: best.name, input: found ? found[1] : question };
-}
+def model(question, tools):
+    best = None
+    most = 0
+    for tool in tools:
+        if shared(question, tool) > most:
+            best = tool
+            most = shared(question, tool)
+    if best is None:
+        return {'say': 'I do not know which tool to use.'}
+    known = [name for name in FINDS if name in words_of(best['takes'])]
+    found = re.search(FINDS[known[0]], question) if known else None
+    return {'call': best['name'], 'input': found[1] if found else question}
 
-function ask(question) {
-  const said = model(question, TOOLS);
-  if (!said.call) return said.say;
-  return TOOLS.find((one) => one.name === said.call).run(said.input);
-}
 
-const QUESTIONS = [
-  'What is the weather in Oslo?',
-  'Is there rain in Lima?',
-  'How much is 17 times 23?',
-  'What is 9 plus 16?',
-  'How many pencils in stock?',
-  'Are any pens in stock?',
-];
-for (const question of QUESTIONS) {
-  console.log('@bars shared ' + JSON.stringify(TOOLS.map((tool) => shared(question, tool))));
-  const said = model(question, TOOLS);
-  const came = said.call ? said.call + '(' + said.input + ') gives ' + ask(question) : said.say;
-  console.log(question + ' -> ' + came);
-}
+def ask(question):
+    said = model(question, TOOLS)
+    if not said.get('call'):
+        return said.get('say')
+    for tool in TOOLS:
+        if tool['name'] == said['call']:
+            return tool['run'](said['input'])
 
-const TWINS = [
-  { name: 'stock', does: 'says how many of a thing are in stock', takes: 'a thing' },
-  { name: 'order', does: 'orders more of a thing for the stock', takes: 'a thing' },
-];
 
-function ties(question, tools) {
-  const most = Math.max(0, ...tools.map((tool) => shared(question, tool)));
-  if (most === 0) return [];
-  return tools.filter((tool) => shared(question, tool) === most).map((tool) => tool.name);
-}
+QUESTIONS = [
+    'What is the weather in Oslo?',
+    'Is there rain in Lima?',
+    'How much is 17 times 23?',
+    'What is 9 plus 16?',
+    'How many pencils in stock?',
+    'Are any pens in stock?',
+]
+for question in QUESTIONS:
+    print('@bars shared', [shared(question, tool) for tool in TOOLS])
+    said = model(question, TOOLS)
+    came = ask(question)
+    if said.get('call'):
+        came = f'{said["call"]}({said["input"]}) gives {came}'
+    print(question, '->', came)
 
-const ASKED = ['How many pencils in stock?', 'Order more pens for the stock', 'Is it windy?'];
-for (const question of ASKED) {
-  console.log(question.padEnd(30), '->', ties(question, TWINS));
-}
+
+TWINS = [
+    {'name': 'stock', 'does': 'says how many of a thing are in stock', 'takes': 'a thing'},
+    {'name': 'order', 'does': 'orders more of a thing for the stock', 'takes': 'a thing'},
+]
+
+
+def ties(question, tools):
+    most = max([shared(question, tool) for tool in tools], default=0)
+    if most == 0:
+        return []
+    return [tool['name'] for tool in tools if shared(question, tool) == most]
+
+
+ASKED = ['How many pencils in stock?', 'Order more pens for the stock', 'Is it windy?']
+for question in ASKED:
+    print(f'{question:<30}', '->', ties(question, TWINS))
 ```
 
 # Say what went wrong
@@ -331,127 +422,144 @@ The stand-in asks for the price of `Pencils`, as the person typed it. The list h
 
 > **Try it.** Make the error of `price` name what was asked for, and list every name in `PRICES`. Keep `error` as its first word.
 
-```javascript start wrong.js
-const PRICES = { pencil: 12, pen: 30, ruler: 45 };
-const TOOLS = {
-  // 'pencil' gives 12, its price in cents.
-  price(input) {
-    // Object.hasOwn(PRICES, 'pen') is true: PRICES itself has a price under that name.
-    // Object.keys(PRICES).join(', ') gives the text 'pencil, pen, ruler'.
-    if (!Object.hasOwn(PRICES, input)) return 'error: not found';
-    return PRICES[input];
-  },
-};
+```python start wrong.py id=agents2-wrong-py
+import re
 
-// A word of the error that the model has not asked for yet, and that what the person typed
-// begins with, capitals aside. The longest, where there are several.
-function near(typed, error, tried) {
-  const words = error.split(/[^A-Za-z]+/).filter((word) => word && !tried.includes(word));
-  const fits = words.filter((word) => typed.toLowerCase().startsWith(word.toLowerCase()));
-  return fits.sort((a, b) => b.length - a.length)[0];
-}
+PRICES = {'pencil': 12, 'pen': 30, 'ruler': 45}
 
-// The stand-in asks for the price of the last word of the question, as it was typed.
-function model(talk) {
-  const typed = talk[0].text.replace('?', '').split(' ').pop();
-  const last = talk[talk.length - 1];
-  if (last.from === 'person') return { call: 'price', input: typed };
-  if (!last.text.startsWith('error')) return { say: 'That costs ' + last.text + ' cents.' };
-  // What it has asked for so far: the last word of each of its calls.
-  const tried = talk.filter((one) => one.from === 'model').map((one) => one.text.split(' ').pop());
-  const word = near(typed, last.text, tried);
-  if (word) return { call: 'price', input: word };
-  return { say: 'I could not find a price.' };
-}
 
-function run(question, model) {
-  const talk = [{ from: 'person', text: question }];
-  for (let round = 1; round <= 5; round += 1) {
-    const said = model(talk);
-    // A reply with no call is the answer.
-    if (!said.call) {
-      talk.push({ from: 'model', text: said.say });
-      return talk;
-    }
-    // Words it said beside the call, if any, are kept in the same line.
-    const words = said.say ? said.say + ' ' : '';
-    talk.push({ from: 'model', text: words + 'call ' + said.call + ' with ' + said.input });
-    talk.push({ from: 'tool', text: String(TOOLS[said.call](said.input)) });
-  }
-  talk.push({ from: 'program', text: 'The rounds ran out.' });
-  return talk;
-}
+# 'pencil' gives 12, its price in cents.
+# 'pen' in PRICES is True: there is a price under that name. PRICES['Pens'] stops the program.
+# ', '.join(PRICES) gives the text 'pencil, pen, ruler'.
+def price(thing):
+    if thing not in PRICES:
+        return 'error: not found'
+    return PRICES[thing]
 
-const talk = run('What is the price of Pencils?', model);
-for (const one of talk) console.log(one.from + ': ' + one.text);
+
+TOOLS = {'price': price}
+
+
+# A word of the error that the model has not asked for yet, and that what the person typed
+# begins with, capitals aside. The longest, where there are several, or None.
+# text.lower() is the text in small letters, and text.startswith('pen') says whether it begins so.
+# max with key=len gives the longest, and default is what it gives of an empty list.
+def near(typed, error, tried):
+    words = [word for word in re.findall('[A-Za-z]+', error) if word not in tried]
+    fits = [word for word in words if typed.lower().startswith(word.lower())]
+    return max(fits, key=len, default=None)
+
+
+# The stand-in asks for the price of the last word of the question, as it was typed.
+def model(talk):
+    typed = talk[0]['text'].replace('?', '', 1).split(' ')[-1]  # with the first ? taken out
+    last = talk[-1]
+    if last['from'] == 'person':
+        return {'call': 'price', 'input': typed}
+    if not last['text'].startswith('error'):
+        return {'say': f'That costs {last["text"]} cents.'}
+    # What it has asked for so far: the last word of each of its calls.
+    tried = [one['text'].split(' ')[-1] for one in talk if one['from'] == 'model']
+    word = near(typed, last['text'], tried)
+    if word:
+        return {'call': 'price', 'input': word}
+    return {'say': 'I could not find a price.'}
+
+
+def run(question, model):
+    talk = [{'from': 'person', 'text': question}]
+    for turn in range(5):  # at most 5 rounds
+        said = model(talk)
+        # A reply with no call is the answer.
+        if not said.get('call'):
+            talk.append({'from': 'model', 'text': said['say']})
+            return talk
+        # Words it said beside the call, if any, are kept in the same line.
+        words = said['say'] + ' ' if said.get('say') else ''
+        talk.append({'from': 'model', 'text': f'{words}call {said["call"]} with {said["input"]}'})
+        talk.append({'from': 'tool', 'text': str(TOOLS[said['call']](said['input']))})
+    talk.append({'from': 'program', 'text': 'The rounds ran out.'})
+    return talk
+
+
+for one in run('What is the price of Pencils?', model):
+    print(f'{one["from"]}: {one["text"]}')
 ```
-```javascript tests
-{
-  const answer = (question) => run(question, model).at(-1).text;
-  const error = (thing) => String(TOOLS.price(thing));
-  check('after the error the model asks for pencil, and answers', () => answer('What is the price of Pencils?'), 'That costs 12 cents.');
-  check('Pens finds pen, and Rulers finds ruler', () => [answer('What is the price of Pens?'), answer('What is the price of Rulers?')], ['That costs 30 cents.', 'That costs 45 cents.']);
-  check('a question typed in small letters is mended as well', () => answer('What is the price of pencils?'), 'That costs 12 cents.');
-  check('Pencil with a capital finds pencil, and not pen', () => answer('What is the price of Pencil?'), 'That costs 12 cents.');
-  check('the error begins with "error" and names what was asked for', () => [error('Glue').startsWith('error'), error('Glue').toLowerCase().includes('glue'), error('Tape').toLowerCase().includes('tape')], [true, true, true]);
-  check('the error lists every name there is', () => ['pencil', 'pen', 'ruler'].filter((name) => !error('Glue').includes(name)), []);
-  check('a thing that is there has its price as before', () => [TOOLS.price('pencil'), TOOLS.price('ruler')], [12, 45]);
-  check('where nothing in the list fits, the model says so', () => answer('What is the price of Glue?'), 'I could not find a price.');
-  check('a name that every object has, as constructor or toString, has no price either', () => [error('constructor').startsWith('error'), error('toString').startsWith('error'), answer('What is the price of constructor?')], [true, true, 'I could not find a price.']);
-}
+```python tests
+def _answer(question):
+    return run(question, model)[-1]['text']
+
+
+def _error(thing):
+    return str(TOOLS['price'](thing))
+
+
+check('after the error the model asks for pencil, and answers', lambda: _answer('What is the price of Pencils?'), 'That costs 12 cents.')
+check('Pens finds pen, and Rulers finds ruler', lambda: [_answer('What is the price of Pens?'), _answer('What is the price of Rulers?')], ['That costs 30 cents.', 'That costs 45 cents.'])
+check('a question typed in small letters is mended as well', lambda: _answer('What is the price of pencils?'), 'That costs 12 cents.')
+check('Pencil with a capital finds pencil, and not pen', lambda: _answer('What is the price of Pencil?'), 'That costs 12 cents.')
+check('the error begins with "error" and names what was asked for', lambda: [_error('Glue').startswith('error'), 'glue' in _error('Glue').lower(), 'tape' in _error('Tape').lower()], [True, True, True])
+check('the error lists every name there is', lambda: [name for name in ['pencil', 'pen', 'ruler'] if name not in _error('Glue')], [])
+check('a thing that is there has its price as before', lambda: [TOOLS['price']('pencil'), TOOLS['price']('ruler')], [12, 45])
+check('where nothing in the list fits, the model says so', lambda: _answer('What is the price of Glue?'), 'I could not find a price.')
+check('whatever else is not in the list, as paper or nothing at all, has no price either', lambda: [_error('paper').startswith('error'), _error('').startswith('error'), _answer('What is the price of paper?')], [True, True, 'I could not find a price.'])
 ```
 ```done
 An error is read by the model. Say what was wrong and what would be right, and it can mend its own call.
 ```
-```javascript answer
-const PRICES = { pencil: 12, pen: 30, ruler: 45 };
-const TOOLS = {
-  price(input) {
-    const names = Object.keys(PRICES).join(', ');
-    if (!Object.hasOwn(PRICES, input)) {
-      return 'error: no price for "' + input + '". There is: ' + names;
-    }
-    return PRICES[input];
-  },
-};
+```python answer
+import re
 
-function near(typed, error, tried) {
-  const words = error.split(/[^A-Za-z]+/).filter((word) => word && !tried.includes(word));
-  const fits = words.filter((word) => typed.toLowerCase().startsWith(word.toLowerCase()));
-  return fits.sort((a, b) => b.length - a.length)[0];
-}
+PRICES = {'pencil': 12, 'pen': 30, 'ruler': 45}
 
-function model(talk) {
-  const typed = talk[0].text.replace('?', '').split(' ').pop();
-  const last = talk[talk.length - 1];
-  if (last.from === 'person') return { call: 'price', input: typed };
-  if (!last.text.startsWith('error')) return { say: 'That costs ' + last.text + ' cents.' };
-  const tried = talk.filter((one) => one.from === 'model').map((one) => one.text.split(' ').pop());
-  const word = near(typed, last.text, tried);
-  if (word) return { call: 'price', input: word };
-  return { say: 'I could not find a price.' };
-}
 
-function run(question, model) {
-  const talk = [{ from: 'person', text: question }];
-  for (let round = 1; round <= 5; round += 1) {
-    const said = model(talk);
-    // A reply with no call is the answer.
-    if (!said.call) {
-      talk.push({ from: 'model', text: said.say });
-      return talk;
-    }
-    // Words it said beside the call, if any, are kept in the same line.
-    const words = said.say ? said.say + ' ' : '';
-    talk.push({ from: 'model', text: words + 'call ' + said.call + ' with ' + said.input });
-    talk.push({ from: 'tool', text: String(TOOLS[said.call](said.input)) });
-  }
-  talk.push({ from: 'program', text: 'The rounds ran out.' });
-  return talk;
-}
+def price(thing):
+    if thing not in PRICES:
+        return f'error: no price for "{thing}". There is: {", ".join(PRICES)}'
+    return PRICES[thing]
 
-const talk = run('What is the price of Pencils?', model);
-for (const one of talk) console.log(one.from + ': ' + one.text);
+
+TOOLS = {'price': price}
+
+
+def near(typed, error, tried):
+    words = [word for word in re.findall('[A-Za-z]+', error) if word not in tried]
+    fits = [word for word in words if typed.lower().startswith(word.lower())]
+    return max(fits, key=len, default=None)
+
+
+def model(talk):
+    typed = talk[0]['text'].replace('?', '', 1).split(' ')[-1]
+    last = talk[-1]
+    if last['from'] == 'person':
+        return {'call': 'price', 'input': typed}
+    if not last['text'].startswith('error'):
+        return {'say': f'That costs {last["text"]} cents.'}
+    tried = [one['text'].split(' ')[-1] for one in talk if one['from'] == 'model']
+    word = near(typed, last['text'], tried)
+    if word:
+        return {'call': 'price', 'input': word}
+    return {'say': 'I could not find a price.'}
+
+
+def run(question, model):
+    talk = [{'from': 'person', 'text': question}]
+    for turn in range(5):
+        said = model(talk)
+        # A reply with no call is the answer.
+        if not said.get('call'):
+            talk.append({'from': 'model', 'text': said['say']})
+            return talk
+        # Words it said beside the call, if any, are kept in the same line.
+        words = said['say'] + ' ' if said.get('say') else ''
+        talk.append({'from': 'model', 'text': f'{words}call {said["call"]} with {said["input"]}'})
+        talk.append({'from': 'tool', 'text': str(TOOLS[said['call']](said['input']))})
+    talk.append({'from': 'program', 'text': 'The rounds ran out.'})
+    return talk
+
+
+for one in run('What is the price of Pencils?', model):
+    print(f'{one["from"]}: {one["text"]}')
 ```
 
 ## Take what was meant
@@ -461,85 +569,91 @@ Be generous in what a tool takes, and strict in what it gives back.
 
 > **Then.** Write `plain(thing)`: in small letters, and without a last `s` where the rest is a name in `PRICES`.
 
-```javascript start plain.js on
-// What was typed, made into a name of PRICES where it plainly is one.
-function plain(thing) {
-  return thing;
-}
+```python start plain.py on
+# What was typed, made into a name of PRICES where it plainly is one.
+# thing.endswith('s') says whether its last letter is an s, and thing[:-1] is all but its last.
+def plain(thing):
+    return thing
 
-for (const typed of ['Pencils', 'pen', 'RULERS', 'glass']) {
-  console.log(typed.padEnd(8), '->', plain(typed), TOOLS.price(plain(typed)));
-}
+
+for typed in ['Pencils', 'pen', 'RULERS', 'glass']:
+    # `{typed:<8}` is what was typed with spaces after it, to 8 letters.
+    print(f'{typed:<8}', '->', plain(typed), TOOLS['price'](plain(typed)))
 ```
-```javascript tests
-check('capitals and a plural', () => plain('Pencils'), 'pencil');
-check('a name as it is', () => plain('pen'), 'pen');
-check('all capitals', () => plain('RULERS'), 'ruler');
-check('an s that is part of the word stays', () => plain('glass'), 'glass');
-check('a price at the first call', () => TOOLS.price(plain('Pens')), 30);
+```python tests
+check('capitals and a plural', lambda: plain('Pencils'), 'pencil')
+check('a name as it is', lambda: plain('pen'), 'pen')
+check('all capitals', lambda: plain('RULERS'), 'ruler')
+check('an s that is part of the word stays', lambda: plain('glass'), 'glass')
+check('a price at the first call', lambda: TOOLS['price'](plain('Pens')), 30)
 ```
 ```done
 One call where three were needed. A tool that takes what was meant spares rounds; one that guesses too freely, taking `pens` for `pencil`, does harm. Make it generous only where the meaning is plain.
 ```
-```javascript answer
-const PRICES = { pencil: 12, pen: 30, ruler: 45 };
-const TOOLS = {
-  price(input) {
-    const names = Object.keys(PRICES).join(', ');
-    if (!Object.hasOwn(PRICES, input)) {
-      return 'error: no price for "' + input + '". There is: ' + names;
-    }
-    return PRICES[input];
-  },
-};
+```python answer
+import re
 
-function near(typed, error, tried) {
-  const words = error.split(/[^A-Za-z]+/).filter((word) => word && !tried.includes(word));
-  const fits = words.filter((word) => typed.toLowerCase().startsWith(word.toLowerCase()));
-  return fits.sort((a, b) => b.length - a.length)[0];
-}
+PRICES = {'pencil': 12, 'pen': 30, 'ruler': 45}
 
-function model(talk) {
-  const typed = talk[0].text.replace('?', '').split(' ').pop();
-  const last = talk[talk.length - 1];
-  if (last.from === 'person') return { call: 'price', input: typed };
-  if (!last.text.startsWith('error')) return { say: 'That costs ' + last.text + ' cents.' };
-  const tried = talk.filter((one) => one.from === 'model').map((one) => one.text.split(' ').pop());
-  const word = near(typed, last.text, tried);
-  if (word) return { call: 'price', input: word };
-  return { say: 'I could not find a price.' };
-}
 
-function run(question, model) {
-  const talk = [{ from: 'person', text: question }];
-  for (let round = 1; round <= 5; round += 1) {
-    const said = model(talk);
-    // A reply with no call is the answer.
-    if (!said.call) {
-      talk.push({ from: 'model', text: said.say });
-      return talk;
-    }
-    // Words it said beside the call, if any, are kept in the same line.
-    const words = said.say ? said.say + ' ' : '';
-    talk.push({ from: 'model', text: words + 'call ' + said.call + ' with ' + said.input });
-    talk.push({ from: 'tool', text: String(TOOLS[said.call](said.input)) });
-  }
-  talk.push({ from: 'program', text: 'The rounds ran out.' });
-  return talk;
-}
+def price(thing):
+    if thing not in PRICES:
+        return f'error: no price for "{thing}". There is: {", ".join(PRICES)}'
+    return PRICES[thing]
 
-const talk = run('What is the price of Pencils?', model);
-for (const one of talk) console.log(one.from + ': ' + one.text);
 
-function plain(thing) {
-  const small = thing.toLowerCase();
-  if (small.endsWith('s') && Object.hasOwn(PRICES, small.slice(0, -1))) return small.slice(0, -1);
-  return small;
-}
+TOOLS = {'price': price}
 
-for (const typed of ['Pencils', 'pen', 'RULERS', 'glass']) {
-  console.log(typed.padEnd(8), '->', plain(typed), TOOLS.price(plain(typed)));
-}
+
+def near(typed, error, tried):
+    words = [word for word in re.findall('[A-Za-z]+', error) if word not in tried]
+    fits = [word for word in words if typed.lower().startswith(word.lower())]
+    return max(fits, key=len, default=None)
+
+
+def model(talk):
+    typed = talk[0]['text'].replace('?', '', 1).split(' ')[-1]
+    last = talk[-1]
+    if last['from'] == 'person':
+        return {'call': 'price', 'input': typed}
+    if not last['text'].startswith('error'):
+        return {'say': f'That costs {last["text"]} cents.'}
+    tried = [one['text'].split(' ')[-1] for one in talk if one['from'] == 'model']
+    word = near(typed, last['text'], tried)
+    if word:
+        return {'call': 'price', 'input': word}
+    return {'say': 'I could not find a price.'}
+
+
+def run(question, model):
+    talk = [{'from': 'person', 'text': question}]
+    for turn in range(5):
+        said = model(talk)
+        # A reply with no call is the answer.
+        if not said.get('call'):
+            talk.append({'from': 'model', 'text': said['say']})
+            return talk
+        # Words it said beside the call, if any, are kept in the same line.
+        words = said['say'] + ' ' if said.get('say') else ''
+        talk.append({'from': 'model', 'text': f'{words}call {said["call"]} with {said["input"]}'})
+        talk.append({'from': 'tool', 'text': str(TOOLS[said['call']](said['input']))})
+    talk.append({'from': 'program', 'text': 'The rounds ran out.'})
+    return talk
+
+
+for one in run('What is the price of Pencils?', model):
+    print(f'{one["from"]}: {one["text"]}')
+
+
+def plain(thing):
+    small = thing.lower()
+    if small.endswith('s') and small[:-1] in PRICES:
+        return small[:-1]
+    return small
+
+
+for typed in ['Pencils', 'pen', 'RULERS', 'glass']:
+    print(f'{typed:<8}', '->', plain(typed), TOOLS['price'](plain(typed)))
 ```
 
 # Small tools, or one large one
@@ -554,201 +668,216 @@ The stand-in uses `total` where there is one. It is not finished, and gives 0.
 
 **In practice.** A shopping assistant can look up each price and add them, or ask one tool for the whole bill. The second choice can save several trips to the model.
 
-> **Try it.** Finish `total`: add to `sum` what each thing on the list costs, so that `'pencil 3, pen 2'` gives 96.
+> **Try it.** Finish `total`: add to `bill` what each thing on the list costs, so that `'pencil 3, pen 2'` gives 96.
 
-```javascript start small.js
-const PRICES = { pencil: 12, pen: 30, ruler: 45 };
+```python start small.py id=agents2-small-py
+import re
 
-const SMALL = {
-  price(input) {
-    return Object.hasOwn(PRICES, input) ? PRICES[input] : 'error: no price for ' + input;
-  },
-  // It knows + - and *. For anything else it gives an error, as text.
-  calculator(input) {
-    // A sum is a number, a sign and a number, with one space before the sign and one after.
-    if (!/^-?\d+(\.\d+)? [-+*] -?\d+(\.\d+)?$/.test(input)) {
-      return 'error: "' + input + '" is no sum it knows. It knows + - and *, as in 17 * 23';
-    }
-    const [a, sign, b] = input.split(' ');
-    if (sign === '*') return Number(a) * Number(b);
-    if (sign === '+') return Number(a) + Number(b);
-    return Number(a) - Number(b);
-  },
-};
+PRICES = {'pencil': 12, 'pen': 30, 'ruler': 45}
 
-const LARGER = {
-  price: SMALL.price,
-  calculator: SMALL.calculator,
-  // 'pencil 3, pen 2' gives 3 * 12 + 2 * 30 = 96.
-  total(input) {
-    let sum = 0;
-    for (const piece of input.split(', ')) {
-      // Of the piece 'pencil 3', thing is 'pencil' and count is '3'. Nothing may come after.
-      const [thing, count, more] = piece.split(' ');
-      if (!Object.hasOwn(PRICES, thing)) return 'error: no price for ' + thing;
-      // How many is a whole number, 0 or more, written in digits.
-      if (!/^\d+$/.test(count) || more !== undefined) {
-        return 'error: "' + piece + '" is no thing and how many. Write it as pencil 3';
-      }
-      // Add to sum what that many of the thing cost. Number(count) makes a number of '3'.
 
-    }
-    return sum;
-  },
-};
+def price(thing):
+    return PRICES.get(thing, f'error: no price for {thing}')
 
-// The stand-in uses total where there is one. Else it goes the long way, a call at a time.
-function model(talk, tools) {
-  const results = talk.filter((one) => one.from === 'tool').map((one) => one.text);
-  if (tools.total) {
-    if (results.length === 0) return { call: 'total', input: 'pencil 3, pen 2' };
-    return { say: 'That costs ' + results[0] + ' cents.' };
-  }
-  const calls = [
-    ['price', 'pencil'],
-    ['price', 'pen'],
-    ['calculator', '3 * ' + results[0]],
-    ['calculator', '2 * ' + results[1]],
-    ['calculator', results[2] + ' + ' + results[3]],
-  ];
-  if (results.length < calls.length) {
-    const [call, input] = calls[results.length];
-    return { call, input };
-  }
-  return { say: 'That costs ' + results[4] + ' cents.' };
-}
 
-function run(question, tools) {
-  const talk = [{ from: 'person', text: question }];
-  for (let round = 1; round <= 10; round += 1) {
-    const said = model(talk, tools);
-    // A reply with no call is the answer.
-    if (!said.call) {
-      talk.push({ from: 'model', text: said.say });
-      return talk;
-    }
-    // Words it said beside the call, if any, are kept in the same line.
-    const words = said.say ? said.say + ' ' : '';
-    talk.push({ from: 'model', text: words + 'call ' + said.call + ' with ' + said.input });
-    talk.push({ from: 'tool', text: String(tools[said.call](said.input)) });
-  }
-  return talk;
-}
+# It knows + - and *. For anything else it gives an error, as text.
+def calculator(text):
+    # A sum is a number, a sign and a number, with one space before the sign and one after.
+    if not re.fullmatch(r'-?[0-9]+(\.[0-9]+)? [-+*] -?[0-9]+(\.[0-9]+)?', text):
+        return f'error: "{text}" is no sum it knows. It knows + - and *, as in 17 * 23'
+    a, sign, b = text.split(' ')
+    if sign == '*':
+        result = float(a) * float(b)
+    elif sign == '+':
+        result = float(a) + float(b)
+    else:
+        result = float(a) - float(b)
+    # A whole number goes back without its point.
+    return int(result) if result.is_integer() else result
 
-// A round is one time the model was asked.
-const rounds = (talk) => talk.filter((one) => one.from === 'model').length;
-const small = run('What do 3 pencils and 2 pens cost?', SMALL);
-const larger = run('What do 3 pencils and 2 pens cost?', LARGER);
-for (const one of small) console.log(one.from + ': ' + one.text);
-console.log('');
-for (const one of larger) console.log(one.from + ': ' + one.text);
-console.log('');
-console.log('Small tools alone: ' + rounds(small) + ' rounds.');
-console.log('With total: ' + rounds(larger) + ' rounds.');
-console.log('@bars rounds ' + JSON.stringify([rounds(small), rounds(larger)]));
+
+# 'pencil 3, pen 2' gives 3 * 12 + 2 * 30 = 96.
+def total(text):
+    bill = 0
+    for piece in text.split(', '):
+        # partition cuts at the first space: of 'pencil 3', thing is 'pencil' and count is '3'.
+        # With no space there, count is ''.
+        thing, space, count = piece.partition(' ')
+        if thing not in PRICES:
+            return f'error: no price for {thing}'
+        # How many is a whole number, 0 or more, written in digits. Nothing may come after.
+        if not re.fullmatch('[0-9]+', count):
+            return f'error: "{piece}" is no thing and how many. Write it as pencil 3'
+        # Add to bill what that many of the thing cost. int(count) makes a number of '3'.
+
+    return bill
+
+
+SMALL = {'price': price, 'calculator': calculator}
+LARGER = {'price': price, 'calculator': calculator, 'total': total}
+
+
+# The stand-in uses total where there is one. Else it goes the long way, a call at a time.
+def model(talk, tools):
+    results = [one['text'] for one in talk if one['from'] == 'tool']
+    if 'total' in tools:
+        if len(results) == 0:
+            return {'call': 'total', 'input': 'pencil 3, pen 2'}
+        return {'say': f'That costs {results[0]} cents.'}
+    if len(results) == 0:
+        return {'call': 'price', 'input': 'pencil'}
+    if len(results) == 1:
+        return {'call': 'price', 'input': 'pen'}
+    if len(results) == 2:
+        return {'call': 'calculator', 'input': f'3 * {results[0]}'}
+    if len(results) == 3:
+        return {'call': 'calculator', 'input': f'2 * {results[1]}'}
+    if len(results) == 4:
+        return {'call': 'calculator', 'input': f'{results[2]} + {results[3]}'}
+    return {'say': f'That costs {results[4]} cents.'}
+
+
+def run(question, tools):
+    talk = [{'from': 'person', 'text': question}]
+    for turn in range(10):  # at most 10 rounds
+        said = model(talk, tools)
+        # A reply with no call is the answer.
+        if not said.get('call'):
+            talk.append({'from': 'model', 'text': said['say']})
+            return talk
+        # Words it said beside the call, if any, are kept in the same line.
+        words = said['say'] + ' ' if said.get('say') else ''
+        talk.append({'from': 'model', 'text': f'{words}call {said["call"]} with {said["input"]}'})
+        talk.append({'from': 'tool', 'text': str(tools[said['call']](said['input']))})
+    return talk
+
+
+# A round is one time the model was asked.
+def rounds(talk):
+    return len([one for one in talk if one['from'] == 'model'])
+
+
+small = run('What do 3 pencils and 2 pens cost?', SMALL)
+larger = run('What do 3 pencils and 2 pens cost?', LARGER)
+for talk in [small, larger]:
+    for one in talk:
+        print(f'{one["from"]}: {one["text"]}')
+    print()
+print(f'Small tools alone: {rounds(small)} rounds.')
+print(f'With total: {rounds(larger)} rounds.')
+print('@bars rounds', [rounds(small), rounds(larger)])
 ```
-```javascript tests
-{
-  const total = (input) => String(LARGER.total(input));
-  check('3 pencils and 2 pens cost 96', () => total('pencil 3, pen 2'), '96');
-  check('one thing alone', () => total('ruler 1'), '45');
-  check('a longer list, in another order', () => total('ruler 2, pencil 10, pen 1'), '240');
-  check('none of a thing costs nothing', () => total('pen 0, pencil 2'), '24');
-  check('a thing with no price is still an error', () => [total('pencil 1, glue 2').startsWith('error'), total('tape 1').startsWith('error')], [true, true]);
-  check('that names the thing, and no other', () => [total('pencil 1, glue 2').includes('glue'), total('pencil 1, glue 2').includes('pencil')], [true, false]);
-  check('how many that is no whole number in digits is an error that names the item', () => ['pen two', 'pen -1', 'pen 1.5', 'pen'].filter((item) => !(total(item).startsWith('error') && total(item).includes(item))), []);
-  check('and so is an item with more after how many', () => [total('pen 2 extra').startsWith('error'), total('pencil 1, pen 2 extra').includes('pen 2 extra')], [true, true]);
-  check('a name that every object has, as constructor, has no price', () => [total('constructor 1').startsWith('error'), String(SMALL.price('toString')).startsWith('error')], [true, true]);
-  check('with total the model answers in two rounds', () => run('What do 3 pencils and 2 pens cost?', LARGER).map((one) => one.text).slice(1), ['call total with pencil 3, pen 2', '96', 'That costs 96 cents.']);
-  check('a sign the calculator does not know gives an error, and no wrong number', () => [String(SMALL.calculator('3 / 12')).startsWith('error'), SMALL.calculator('3 - 12')], [true, -9]);
-}
+```python tests
+def _total(text):
+    return str(LARGER['total'](text))
+
+
+def _is_error(text):
+    return str(text).startswith('error')
+
+
+check('3 pencils and 2 pens cost 96', lambda: _total('pencil 3, pen 2'), '96')
+check('one thing alone', lambda: _total('ruler 1'), '45')
+check('a longer list, in another order', lambda: _total('ruler 2, pencil 10, pen 1'), '240')
+check('none of a thing costs nothing', lambda: _total('pen 0, pencil 2'), '24')
+check('a thing with no price is still an error', lambda: [_is_error(_total('pencil 1, glue 2')), _is_error(_total('tape 1'))], [True, True])
+check('that names the thing, and no other', lambda: ['glue' in _total('pencil 1, glue 2'), 'pencil' in _total('pencil 1, glue 2')], [True, False])
+check('how many that is no whole number in digits is an error that names the item', lambda: [item for item in ['pen two', 'pen -1', 'pen 1.5', 'pen'] if not (_is_error(_total(item)) and item in _total(item))], [])
+check('and so is an item with more after how many', lambda: [_is_error(_total('pen 2 extra')), 'pen 2 extra' in _total('pencil 1, pen 2 extra')], [True, True])
+check('a name that is only near one in PRICES has no price', lambda: [_is_error(_total('pencils 1')), _is_error(SMALL['price']('Pen'))], [True, True])
+check('with total the model answers in two rounds', lambda: [one['text'] for one in run('What do 3 pencils and 2 pens cost?', LARGER)][1:], ['call total with pencil 3, pen 2', '96', 'That costs 96 cents.'])
+check('a sign the calculator does not know gives an error, and no wrong number', lambda: [_is_error(SMALL['calculator']('3 / 12')), SMALL['calculator']('3 - 12')], [True, -9])
 ```
 ```done
 Six rounds became two. Watch what is asked for often, and give that a tool of its own.
 ```
-```javascript answer
-const PRICES = { pencil: 12, pen: 30, ruler: 45 };
+```python answer
+import re
 
-const SMALL = {
-  price(input) {
-    return Object.hasOwn(PRICES, input) ? PRICES[input] : 'error: no price for ' + input;
-  },
-  calculator(input) {
-    // A sum is a number, a sign and a number, with one space before the sign and one after.
-    if (!/^-?\d+(\.\d+)? [-+*] -?\d+(\.\d+)?$/.test(input)) {
-      return 'error: "' + input + '" is no sum it knows. It knows + - and *, as in 17 * 23';
-    }
-    const [a, sign, b] = input.split(' ');
-    if (sign === '*') return Number(a) * Number(b);
-    if (sign === '+') return Number(a) + Number(b);
-    return Number(a) - Number(b);
-  },
-};
+PRICES = {'pencil': 12, 'pen': 30, 'ruler': 45}
 
-const LARGER = {
-  price: SMALL.price,
-  calculator: SMALL.calculator,
-  total(input) {
-    let sum = 0;
-    for (const piece of input.split(', ')) {
-      const [thing, count, more] = piece.split(' ');
-      if (!Object.hasOwn(PRICES, thing)) return 'error: no price for ' + thing;
-      if (!/^\d+$/.test(count) || more !== undefined) {
-        return 'error: "' + piece + '" is no thing and how many. Write it as pencil 3';
-      }
-      sum = sum + PRICES[thing] * Number(count);
-    }
-    return sum;
-  },
-};
 
-function model(talk, tools) {
-  const results = talk.filter((one) => one.from === 'tool').map((one) => one.text);
-  if (tools.total) {
-    if (results.length === 0) return { call: 'total', input: 'pencil 3, pen 2' };
-    return { say: 'That costs ' + results[0] + ' cents.' };
-  }
-  const calls = [
-    ['price', 'pencil'],
-    ['price', 'pen'],
-    ['calculator', '3 * ' + results[0]],
-    ['calculator', '2 * ' + results[1]],
-    ['calculator', results[2] + ' + ' + results[3]],
-  ];
-  if (results.length < calls.length) {
-    const [call, input] = calls[results.length];
-    return { call, input };
-  }
-  return { say: 'That costs ' + results[4] + ' cents.' };
-}
+def price(thing):
+    return PRICES.get(thing, f'error: no price for {thing}')
 
-function run(question, tools) {
-  const talk = [{ from: 'person', text: question }];
-  for (let round = 1; round <= 10; round += 1) {
-    const said = model(talk, tools);
-    // A reply with no call is the answer.
-    if (!said.call) {
-      talk.push({ from: 'model', text: said.say });
-      return talk;
-    }
-    // Words it said beside the call, if any, are kept in the same line.
-    const words = said.say ? said.say + ' ' : '';
-    talk.push({ from: 'model', text: words + 'call ' + said.call + ' with ' + said.input });
-    talk.push({ from: 'tool', text: String(tools[said.call](said.input)) });
-  }
-  return talk;
-}
 
-const rounds = (talk) => talk.filter((one) => one.from === 'model').length;
-const small = run('What do 3 pencils and 2 pens cost?', SMALL);
-const larger = run('What do 3 pencils and 2 pens cost?', LARGER);
-for (const one of small) console.log(one.from + ': ' + one.text);
-console.log('');
-for (const one of larger) console.log(one.from + ': ' + one.text);
-console.log('');
-console.log('Small tools alone: ' + rounds(small) + ' rounds.');
-console.log('With total: ' + rounds(larger) + ' rounds.');
-console.log('@bars rounds ' + JSON.stringify([rounds(small), rounds(larger)]));
+def calculator(text):
+    # A sum is a number, a sign and a number, with one space before the sign and one after.
+    if not re.fullmatch(r'-?[0-9]+(\.[0-9]+)? [-+*] -?[0-9]+(\.[0-9]+)?', text):
+        return f'error: "{text}" is no sum it knows. It knows + - and *, as in 17 * 23'
+    a, sign, b = text.split(' ')
+    if sign == '*':
+        result = float(a) * float(b)
+    elif sign == '+':
+        result = float(a) + float(b)
+    else:
+        result = float(a) - float(b)
+    return int(result) if result.is_integer() else result
+
+
+def total(text):
+    bill = 0
+    for piece in text.split(', '):
+        thing, space, count = piece.partition(' ')
+        if thing not in PRICES:
+            return f'error: no price for {thing}'
+        if not re.fullmatch('[0-9]+', count):
+            return f'error: "{piece}" is no thing and how many. Write it as pencil 3'
+        bill += PRICES[thing] * int(count)
+    return bill
+
+
+SMALL = {'price': price, 'calculator': calculator}
+LARGER = {'price': price, 'calculator': calculator, 'total': total}
+
+
+def model(talk, tools):
+    results = [one['text'] for one in talk if one['from'] == 'tool']
+    if 'total' in tools:
+        if len(results) == 0:
+            return {'call': 'total', 'input': 'pencil 3, pen 2'}
+        return {'say': f'That costs {results[0]} cents.'}
+    if len(results) == 0:
+        return {'call': 'price', 'input': 'pencil'}
+    if len(results) == 1:
+        return {'call': 'price', 'input': 'pen'}
+    if len(results) == 2:
+        return {'call': 'calculator', 'input': f'3 * {results[0]}'}
+    if len(results) == 3:
+        return {'call': 'calculator', 'input': f'2 * {results[1]}'}
+    if len(results) == 4:
+        return {'call': 'calculator', 'input': f'{results[2]} + {results[3]}'}
+    return {'say': f'That costs {results[4]} cents.'}
+
+
+def run(question, tools):
+    talk = [{'from': 'person', 'text': question}]
+    for turn in range(10):
+        said = model(talk, tools)
+        # A reply with no call is the answer.
+        if not said.get('call'):
+            talk.append({'from': 'model', 'text': said['say']})
+            return talk
+        # Words it said beside the call, if any, are kept in the same line.
+        words = said['say'] + ' ' if said.get('say') else ''
+        talk.append({'from': 'model', 'text': f'{words}call {said["call"]} with {said["input"]}'})
+        talk.append({'from': 'tool', 'text': str(tools[said['call']](said['input']))})
+    return talk
+
+
+def rounds(talk):
+    return len([one for one in talk if one['from'] == 'model'])
+
+
+small = run('What do 3 pencils and 2 pens cost?', SMALL)
+larger = run('What do 3 pencils and 2 pens cost?', LARGER)
+for talk in [small, larger]:
+    for one in talk:
+        print(f'{one["from"]}: {one["text"]}')
+    print()
+print(f'Small tools alone: {rounds(small)} rounds.')
+print(f'With total: {rounds(larger)} rounds.')
+print('@bars rounds', [rounds(small), rounds(larger)])
 ```
 
 <!-- cell -->
@@ -781,244 +910,292 @@ The stand-in is the one you know. It reads an error for a word like the one it a
 
 > **Try it.** Add a tool to `TOOLS` that answers from `HOURS`, until all three questions are answered.
 
-```javascript start own.js
-const PRICES = { pencil: 12, pen: 30, ruler: 45 };
-// When the shop opens and closes, by the hour. On sunday it does not open.
-const HOURS = {
-  monday: [9, 17],
-  tuesday: [9, 17],
-  wednesday: [9, 17],
-  thursday: [9, 19],
-  friday: [9, 17],
-  saturday: [10, 14],
-  sunday: null,
-};
+```python start own.py id=agents2-own-py
+import re
 
-const TOOLS = [
-  {
-    name: 'price',
-    does: 'says the cost of a thing in cents',
-    takes: 'thing',
-    run(thing) {
-      return Object.hasOwn(PRICES, thing) ? PRICES[thing] : 'error: no price for ' + thing;
+PRICES = {'pencil': 12, 'pen': 30, 'ruler': 45}
+# When the shop opens and closes, by the hour. On sunday it does not open: None is no value.
+HOURS = {
+    'monday': [9, 17],
+    'tuesday': [9, 17],
+    'wednesday': [9, 17],
+    'thursday': [9, 19],
+    'friday': [9, 17],
+    'saturday': [10, 14],
+    'sunday': None,
+}
+
+
+def price(thing):
+    return PRICES.get(thing, f'error: no price for {thing}')
+
+
+# A function stands above TOOLS, which names it under 'run'.
+# A tool has all four: one that is missing stops the program with a KeyError.
+TOOLS = [
+    {
+        'name': 'price',
+        'does': 'says the cost of a thing in cents',
+        'takes': 'thing',
+        'run': price,
     },
-  },
-];
+]
 
-// Words that say nothing of what is wanted.
-const SMALL = ['what', 'is', 'the', 'in', 'on', 'a', 'an', 'of', 'does', 'do', 'are', 'there'];
-const wordsOf = (text) =>
-  text.toLowerCase().split(/[^a-z0-9]+/).filter((one) => one && !SMALL.includes(one));
+# Words that say nothing of what is wanted.
+SMALL = ['what', 'is', 'the', 'in', 'on', 'a', 'an', 'of', 'does', 'do', 'are', 'there']
 
-// How many words of the question are in what the tool says of itself.
-function shared(question, tool) {
-  const said = wordsOf(tool.name + ' ' + tool.does + ' ' + tool.takes);
-  return wordsOf(question).filter((one) => said.includes(one)).length;
+
+def words_of(text):
+    return [one for one in re.findall('[a-z0-9]+', text.lower()) if one not in SMALL]
+
+
+# How many words of the question are in what the tool says of itself.
+def shared(question, tool):
+    said = words_of(f'{tool["name"]} {tool["does"]} {tool["takes"]}')
+    return len([one for one in words_of(question) if one in said])
+
+
+# The names of an input that the stand-in knows how to find in a question.
+# In a pattern, n? is an n or none, and \b is where a word begins or ends.
+FINDS = {
+    'thing': 'does an? ([A-Za-z0-9_]+) cost',  # the word between "does a" and "cost"
+    'day': r'\bon ([A-Za-z0-9_]+)',  # the word after "on"
 }
 
-// The names of an input that the stand-in knows how to find in a question.
-const FINDS = {
-  thing: /does an? (\w+) cost/, // the word between "does a" and "cost"
-  day: /\bon (\w+)/, // the word after "on"
-};
 
-// A word of the error that the model has not asked for yet, and that what the person typed
-// begins with, capitals aside. The longest, where there are several.
-function near(typed, error, tried) {
-  const words = error.split(/[^A-Za-z]+/).filter((word) => word && !tried.includes(word));
-  const fits = words.filter((word) => typed.toLowerCase().startsWith(word.toLowerCase()));
-  return fits.sort((a, b) => b.length - a.length)[0];
-}
+# A word of the error that the model has not asked for yet, and that what the person typed
+# begins with, capitals aside. The longest, where there are several, or None.
+def near(typed, error, tried):
+    words = [word for word in re.findall('[A-Za-z]+', error) if word not in tried]
+    fits = [word for word in words if typed.lower().startswith(word.lower())]
+    return max(fits, key=len, default=None)
 
-// The stand-in picks a tool by shared words, and fills in its input.
-// Handed an error, it asks the same tool for a word of the error that is near what was typed.
-function model(talk, tools) {
-  const question = talk[0].text;
-  const last = talk[talk.length - 1];
-  if (last.from === 'tool' && !last.text.startsWith('error')) {
-    return { say: 'The answer is: ' + last.text };
-  }
-  let best = null;
-  for (const tool of tools) {
-    if (shared(question, tool) > (best ? shared(question, best) : 0)) best = tool;
-  }
-  if (!best) return { say: 'I have no tool for that.' };
-  const known = Object.keys(FINDS).find((name) => wordsOf(best.takes).includes(name));
-  const found = known ? FINDS[known].exec(question) : null;
-  const typed = found ? found[1] : question;
-  if (last.from === 'person') return { call: best.name, input: typed };
-  const tried = talk.filter((one) => one.from === 'model').map((one) => one.text.split(' ').pop());
-  const word = near(typed, last.text, tried);
-  if (word) return { call: best.name, input: word };
-  return { say: 'I could not find it.' };
-}
 
-function run(question, tools) {
-  const talk = [{ from: 'person', text: question }];
-  for (let round = 1; round <= 5; round += 1) {
-    const said = model(talk, tools);
-    // A reply with no call is the answer.
-    if (!said.call) {
-      talk.push({ from: 'model', text: said.say });
-      return talk;
-    }
-    // Words it said beside the call, if any, are kept in the same line.
-    const words = said.say ? said.say + ' ' : '';
-    talk.push({ from: 'model', text: words + 'call ' + said.call + ' with ' + said.input });
-    const tool = tools.find((one) => one.name === said.call);
-    talk.push({ from: 'tool', text: String(tool.run(said.input)) });
-  }
-  talk.push({ from: 'program', text: 'The rounds ran out.' });
-  return talk;
-}
+# The stand-in picks a tool by shared words, and fills in its input.
+# Handed an error, it asks the same tool for a word of the error that is near what was typed.
+def model(talk, tools):
+    question = talk[0]['text']
+    last = talk[-1]
+    if last['from'] == 'tool' and not last['text'].startswith('error'):
+        return {'say': f'The answer is: {last["text"]}'}
+    best = None
+    most = 0
+    for tool in tools:
+        if shared(question, tool) > most:
+            best = tool
+            most = shared(question, tool)
+    if best is None:
+        return {'say': 'I have no tool for that.'}
+    known = [name for name in FINDS if name in words_of(best['takes'])]
+    found = re.search(FINDS[known[0]], question) if known else None
+    typed = found[1] if found else question
+    if last['from'] == 'person':
+        return {'call': best['name'], 'input': typed}
+    tried = [one['text'].split(' ')[-1] for one in talk if one['from'] == 'model']
+    word = near(typed, last['text'], tried)
+    if word:
+        return {'call': best['name'], 'input': word}
+    return {'say': 'I could not find it.'}
 
-const QUESTIONS = [
-  'What does a pen cost?',
-  'Is the shop open on thursday?',
-  'When is the shop open on Sundays?',
-];
-for (const question of QUESTIONS) {
-  for (const one of run(question, TOOLS)) console.log(one.from + ': ' + one.text);
-  console.log('');
-}
+
+def run(question, tools):
+    talk = [{'from': 'person', 'text': question}]
+    for turn in range(5):  # at most 5 rounds
+        said = model(talk, tools)
+        # A reply with no call is the answer.
+        if not said.get('call'):
+            talk.append({'from': 'model', 'text': said['say']})
+            return talk
+        # Words it said beside the call, if any, are kept in the same line.
+        words = said['say'] + ' ' if said.get('say') else ''
+        talk.append({'from': 'model', 'text': f'{words}call {said["call"]} with {said["input"]}'})
+        tool = [one for one in tools if one['name'] == said['call']][0]
+        talk.append({'from': 'tool', 'text': str(tool['run'](said['input']))})
+    talk.append({'from': 'program', 'text': 'The rounds ran out.'})
+    return talk
+
+
+QUESTIONS = [
+    'What does a pen cost?',
+    'Is the shop open on thursday?',
+    'When is the shop open on Sundays?',
+]
+for question in QUESTIONS:
+    for one in run(question, TOOLS):
+        print(f'{one["from"]}: {one["text"]}')
+    print()
 ```
-```javascript tests
-{
-  const mine = () => TOOLS.find((one) => one.name !== 'price');
-  const answer = (question) => run(question, TOOLS).at(-1).text;
-  const results = (question) => run(question, TOOLS).filter((one) => one.from === 'tool').map((one) => one.text);
-  const error = (day) => String(mine().run(day));
-  const days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
-  // The whole numbers in a text: 'open from 9 to 19' gives [9, 19].
-  const numbers = (text) => (text.match(/\d+/g) ?? []).map(Number);
-  // A sentence, as far as a check can tell: four words or more, at least four of them different.
-  const sentence = (text) => new Set(String(text).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)).size >= 4;
-  check('there is one more tool in TOOLS', () => TOOLS.filter((one) => one.name !== 'price').length, 1);
-  check('it has a name, a does, a takes and a run', () => [typeof mine().name, typeof mine().does, typeof mine().takes, typeof mine().run], ['string', 'string', 'string', 'function']);
-  check('its name is a word, or words, of three letters or more', () => /^[a-z][a-z ]{2,}$/i.test(mine().name));
-  check('its does is a sentence of four different words or more, not a list of words to match', () => sentence(mine().does));
-  check('a question about a day goes to it, and one call answers', () => results('Is the shop open on thursday?').length, 1);
-  // Which of the hours 9, 10, 14, 17 and 19 a result has in it.
-  const hours = (text) => [9, 10, 14, 17, 19].filter((hour) => numbers(text).includes(hour));
-  check('that one result has the two hours of thursday in it, 9 and 19, and no other day’s', () => hours(results('Is the shop open on thursday?')[0]), [9, 19]);
-  check('monday has its own two hours, 9 and 17', () => hours(answer('Is the shop open on monday?')), [9, 17]);
-  check('and saturday has 10 and 14', () => hours(answer('Is the shop open on saturday?')), [10, 14]);
-  check('on sunday it says closed, and gives no hours', () => [answer('Is the shop open on sunday?').toLowerCase().includes('closed'), hours(answer('Is the shop open on sunday?'))], [true, []]);
-  check('its error begins with "error" and names what was asked for', () => [error('Funday').startsWith('error'), error('Funday').toLowerCase().includes('funday'), error('Noday').toLowerCase().includes('noday')], [true, true, true]);
-  check('its error lists every day there is', () => days.filter((day) => !error('Funday').toLowerCase().includes(day)), []);
-  check('a name that every object has, as constructor or toString, is no day in HOURS either', () => [error('constructor').startsWith('error'), error('toString').startsWith('error')], [true, true]);
-  check('Sundays is mended to sunday by the error', () => answer('When is the shop open on Sundays?').toLowerCase().includes('closed'));
-  check('and Saturdays to saturday', () => hours(answer('When is the shop open on Saturdays?')), [10, 14]);
-  check('a day that is none is not found, and the model says so', () => answer('Is the shop open on Funday?'), 'I could not find it.');
-  check('a price is still asked of price', () => answer('What does a pen cost?'), 'The answer is: 30');
-}
+```python tests
+def _mine():
+    """The tool that was added, or an empty one where there is none."""
+    added = [one for one in TOOLS if one.get('name') != 'price']
+    return added[0] if added else {}
+
+
+def _error(day):
+    """What the added tool gives for a day, as text."""
+    return str(_mine()['run'](day)) if 'run' in _mine() else ''
+
+
+def _answer(question):
+    return run(question, TOOLS)[-1]['text']
+
+
+def _results(question):
+    return [one['text'] for one in run(question, TOOLS) if one['from'] == 'tool']
+
+
+def _hours(text):
+    """Which of the hours 9, 10, 14, 17 and 19 a text has in it."""
+    numbers = [int(one) for one in re.findall('[0-9]+', text)]
+    return [hour for hour in [9, 10, 14, 17, 19] if hour in numbers]
+
+
+def _sentence(text):
+    """A sentence, as far as a check can tell: four words or more, at least four of them different."""
+    return len(set(re.findall('[a-z0-9]+', str(text).lower()))) >= 4
+
+
+_days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
+
+check('there is one more tool in TOOLS', lambda: len([one for one in TOOLS if one.get('name') != 'price']), 1)
+check('it has a name, a does, a takes and a run', lambda: [*[type(_mine().get(key)) is str for key in ['name', 'does', 'takes']], callable(_mine().get('run'))], [True, True, True, True])
+check('its name is a word, or words, of three letters or more', lambda: bool(re.fullmatch('[A-Za-z][A-Za-z ]{2,}', _mine().get('name', ''))))
+check('its does is a sentence of four different words or more, not a list of words to match', lambda: _sentence(_mine().get('does', '')))
+check('a question about a day goes to it, and one call answers', lambda: len(_results('Is the shop open on thursday?')), 1)
+check('that one result has the two hours of thursday in it, 9 and 19, and no other day’s', lambda: _hours(' '.join(_results('Is the shop open on thursday?')[:1])), [9, 19])
+check('monday has its own two hours, 9 and 17', lambda: _hours(_answer('Is the shop open on monday?')), [9, 17])
+check('and saturday has 10 and 14', lambda: _hours(_answer('Is the shop open on saturday?')), [10, 14])
+check('on sunday it says closed, and gives no hours', lambda: ['closed' in _answer('Is the shop open on sunday?').lower(), _hours(_answer('Is the shop open on sunday?'))], [True, []])
+check('its error begins with "error" and names what was asked for', lambda: [_error('Funday').startswith('error'), 'funday' in _error('Funday').lower(), 'noday' in _error('Noday').lower()], [True, True, True])
+check('its error lists every day there is', lambda: [day for day in _days if day not in _error('Funday').lower()], [])
+check('whatever else is no day in HOURS, as holiday or nothing at all, is an error too', lambda: [_error('holiday').startswith('error'), _error('').startswith('error')], [True, True])
+check('Sundays is mended to sunday by the error', lambda: 'closed' in _answer('When is the shop open on Sundays?').lower())
+check('and Saturdays to saturday', lambda: _hours(_answer('When is the shop open on Saturdays?')), [10, 14])
+check('a day that is none is not found, and the model says so', lambda: _answer('Is the shop open on Funday?'), 'I could not find it.')
+check('a price is still asked of price', lambda: _answer('What does a pen cost?'), 'The answer is: 30')
 ```
 ```done
 A name the model can find, an answer in one call, and an error it can act on. That is a tool designed.
 ```
-```javascript answer
-const PRICES = { pencil: 12, pen: 30, ruler: 45 };
-const HOURS = {
-  monday: [9, 17],
-  tuesday: [9, 17],
-  wednesday: [9, 17],
-  thursday: [9, 19],
-  friday: [9, 17],
-  saturday: [10, 14],
-  sunday: null,
-};
+```python answer
+import re
 
-const TOOLS = [
-  {
-    name: 'price',
-    does: 'says the cost of a thing in cents',
-    takes: 'thing',
-    run(thing) {
-      return Object.hasOwn(PRICES, thing) ? PRICES[thing] : 'error: no price for ' + thing;
+PRICES = {'pencil': 12, 'pen': 30, 'ruler': 45}
+HOURS = {
+    'monday': [9, 17],
+    'tuesday': [9, 17],
+    'wednesday': [9, 17],
+    'thursday': [9, 19],
+    'friday': [9, 17],
+    'saturday': [10, 14],
+    'sunday': None,
+}
+
+
+def price(thing):
+    return PRICES.get(thing, f'error: no price for {thing}')
+
+
+def hours(day):
+    if day not in HOURS:
+        return f'error: no day "{day}". There is: {", ".join(HOURS)}'
+    if HOURS[day] is None:
+        return 'closed'
+    opens, closes = HOURS[day]
+    return f'open from {opens} to {closes}'
+
+
+TOOLS = [
+    {
+        'name': 'price',
+        'does': 'says the cost of a thing in cents',
+        'takes': 'thing',
+        'run': price,
     },
-  },
-  {
-    name: 'hours',
-    does: 'says when the shop is open on a day',
-    takes: 'day',
-    run(day) {
-      const days = Object.keys(HOURS).join(', ');
-      if (!Object.hasOwn(HOURS, day)) return 'error: no day "' + day + '". There is: ' + days;
-      if (HOURS[day] === null) return 'closed';
-      return 'open from ' + HOURS[day][0] + ' to ' + HOURS[day][1];
+    {
+        'name': 'hours',
+        'does': 'says when the shop is open on a day',
+        'takes': 'day',
+        'run': hours,
     },
-  },
-];
+]
 
-const SMALL = ['what', 'is', 'the', 'in', 'on', 'a', 'an', 'of', 'does', 'do', 'are', 'there'];
-const wordsOf = (text) =>
-  text.toLowerCase().split(/[^a-z0-9]+/).filter((one) => one && !SMALL.includes(one));
+SMALL = ['what', 'is', 'the', 'in', 'on', 'a', 'an', 'of', 'does', 'do', 'are', 'there']
 
-function shared(question, tool) {
-  const said = wordsOf(tool.name + ' ' + tool.does + ' ' + tool.takes);
-  return wordsOf(question).filter((one) => said.includes(one)).length;
+
+def words_of(text):
+    return [one for one in re.findall('[a-z0-9]+', text.lower()) if one not in SMALL]
+
+
+def shared(question, tool):
+    said = words_of(f'{tool["name"]} {tool["does"]} {tool["takes"]}')
+    return len([one for one in words_of(question) if one in said])
+
+
+FINDS = {
+    'thing': 'does an? ([A-Za-z0-9_]+) cost',
+    'day': r'\bon ([A-Za-z0-9_]+)',
 }
 
-const FINDS = {
-  thing: /does an? (\w+) cost/,
-  day: /\bon (\w+)/,
-};
 
-function near(typed, error, tried) {
-  const words = error.split(/[^A-Za-z]+/).filter((word) => word && !tried.includes(word));
-  const fits = words.filter((word) => typed.toLowerCase().startsWith(word.toLowerCase()));
-  return fits.sort((a, b) => b.length - a.length)[0];
-}
+def near(typed, error, tried):
+    words = [word for word in re.findall('[A-Za-z]+', error) if word not in tried]
+    fits = [word for word in words if typed.lower().startswith(word.lower())]
+    return max(fits, key=len, default=None)
 
-function model(talk, tools) {
-  const question = talk[0].text;
-  const last = talk[talk.length - 1];
-  if (last.from === 'tool' && !last.text.startsWith('error')) {
-    return { say: 'The answer is: ' + last.text };
-  }
-  let best = null;
-  for (const tool of tools) {
-    if (shared(question, tool) > (best ? shared(question, best) : 0)) best = tool;
-  }
-  if (!best) return { say: 'I have no tool for that.' };
-  const known = Object.keys(FINDS).find((name) => wordsOf(best.takes).includes(name));
-  const found = known ? FINDS[known].exec(question) : null;
-  const typed = found ? found[1] : question;
-  if (last.from === 'person') return { call: best.name, input: typed };
-  const tried = talk.filter((one) => one.from === 'model').map((one) => one.text.split(' ').pop());
-  const word = near(typed, last.text, tried);
-  if (word) return { call: best.name, input: word };
-  return { say: 'I could not find it.' };
-}
 
-function run(question, tools) {
-  const talk = [{ from: 'person', text: question }];
-  for (let round = 1; round <= 5; round += 1) {
-    const said = model(talk, tools);
-    // A reply with no call is the answer.
-    if (!said.call) {
-      talk.push({ from: 'model', text: said.say });
-      return talk;
-    }
-    // Words it said beside the call, if any, are kept in the same line.
-    const words = said.say ? said.say + ' ' : '';
-    talk.push({ from: 'model', text: words + 'call ' + said.call + ' with ' + said.input });
-    const tool = tools.find((one) => one.name === said.call);
-    talk.push({ from: 'tool', text: String(tool.run(said.input)) });
-  }
-  talk.push({ from: 'program', text: 'The rounds ran out.' });
-  return talk;
-}
+def model(talk, tools):
+    question = talk[0]['text']
+    last = talk[-1]
+    if last['from'] == 'tool' and not last['text'].startswith('error'):
+        return {'say': f'The answer is: {last["text"]}'}
+    best = None
+    most = 0
+    for tool in tools:
+        if shared(question, tool) > most:
+            best = tool
+            most = shared(question, tool)
+    if best is None:
+        return {'say': 'I have no tool for that.'}
+    known = [name for name in FINDS if name in words_of(best['takes'])]
+    found = re.search(FINDS[known[0]], question) if known else None
+    typed = found[1] if found else question
+    if last['from'] == 'person':
+        return {'call': best['name'], 'input': typed}
+    tried = [one['text'].split(' ')[-1] for one in talk if one['from'] == 'model']
+    word = near(typed, last['text'], tried)
+    if word:
+        return {'call': best['name'], 'input': word}
+    return {'say': 'I could not find it.'}
 
-const QUESTIONS = [
-  'What does a pen cost?',
-  'Is the shop open on thursday?',
-  'When is the shop open on Sundays?',
-];
-for (const question of QUESTIONS) {
-  for (const one of run(question, TOOLS)) console.log(one.from + ': ' + one.text);
-  console.log('');
-}
+
+def run(question, tools):
+    talk = [{'from': 'person', 'text': question}]
+    for turn in range(5):
+        said = model(talk, tools)
+        # A reply with no call is the answer.
+        if not said.get('call'):
+            talk.append({'from': 'model', 'text': said['say']})
+            return talk
+        # Words it said beside the call, if any, are kept in the same line.
+        words = said['say'] + ' ' if said.get('say') else ''
+        talk.append({'from': 'model', 'text': f'{words}call {said["call"]} with {said["input"]}'})
+        tool = [one for one in tools if one['name'] == said['call']][0]
+        talk.append({'from': 'tool', 'text': str(tool['run'](said['input']))})
+    talk.append({'from': 'program', 'text': 'The rounds ran out.'})
+    return talk
+
+
+QUESTIONS = [
+    'What does a pen cost?',
+    'Is the shop open on thursday?',
+    'When is the shop open on Sundays?',
+]
+for question in QUESTIONS:
+    for one in run(question, TOOLS):
+        print(f'{one["from"]}: {one["text"]}')
+    print()
 ```
 
 <!-- cell -->
