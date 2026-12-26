@@ -518,7 +518,7 @@ A value used in two places moves the result along two ways, and what comes back 
 
 That is why every grad starts at 0, and why `backward` sets each to 0 again before a run: else a second run would add to the first. And it is why `order` lists a value only once: it should hand back once, when everything has come in.
 
-**In practice.** Libraries add grads up for the same reason. A weight used in many places, such as at every step of a sequence, gets the sum of what each use hands back. Some libraries also add each run's grads to the last, so training code clears them before every step.
+**In practice.** Libraries add grads up for the same reason: a weight used in many places gets the sum of what each use hands back. Some libraries also add each run's grads to the last, so training code clears them before every step.
 
 > **Try it.** Change one sign in `back`, so that every grad agrees with trying.
 

@@ -19,7 +19,7 @@ middle -- nothing moved --> rest(At rest):::3
 
 Each step can only make the distances smaller, so it comes to rest. Where it rests depends on where it began. So it is run a few times, and the best is kept.
 
-**In practice.** K-means is used to group customers by how they buy, and to cut the colours of a picture down to a few. Common tools run it several times from random starts, and keep the best.
+**In practice.** K-means is used to group customers by how they buy, and to cut the colours of a picture down to a few. Common tools have a setting for how many starts to try, and keep the best.
 
 > **Try it.** Write `step(points, centres)`, which does both once, and gives the new centres. One that nobody goes to stays where it is.
 

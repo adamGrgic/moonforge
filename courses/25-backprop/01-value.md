@@ -277,7 +277,7 @@ A value now keeps its `slopes` as well, one for each value it was made from, in 
 
 A slope can also be found by trying: move a number a little, and measure. The program does both.
 
-**In practice.** Finding a slope by trying is called a numerical gradient check. Library authors use it to test the slopes they wrote for a new operation: it is too slow for training, but simple enough to trust.
+**In practice.** Comparing a slope with one found by trying is called a gradient check. Library authors use it to test the slopes they wrote for a new operation: trying is too slow for training, but simple enough to trust.
 
 > **Try it.** Give `mul` its two slopes, so that kept and tried agree.
 

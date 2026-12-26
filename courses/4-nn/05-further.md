@@ -21,7 +21,7 @@ s2 -- a --> s3
 
 A task it can do with one neuron: remember whether there was ever a 1. Once on, it must stay on by itself.
 
-**In practice.** For years recurrent networks were the usual way to handle speech, text and other sequences. Most language models now use another design, but carrying a state from step to step is still in use.
+**In practice.** For years recurrent networks were the usual way to handle speech, text and other sequences. Most language models now use another design, the transformer, which looks back at every word instead of carrying one state.
 
 > **Try it.** Find `A` and `B`. The state must stay above 0.5 for 20 steps after a single 1, and at 0 where there was none.
 

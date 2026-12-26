@@ -551,7 +551,7 @@ On this valley there is an exact border. Above it, every step ends higher.
 
 ![The same valley walked with a rate too small, one about right, and one too large, whose every jump lands higher than the last](figures/ml1-steps.svg)
 
-**In practice.** The learning rate is usually the first thing looked at when training goes wrong. Large models often begin with a small rate, raise it, and then lower it slowly as they near the floor.
+**In practice.** The learning rate is usually the first thing looked at when training goes wrong. Large models often begin with a small rate, raise it over the first steps, and then lower it slowly to the end.
 
 > **Try it.** Find a rate for `BEST` that is at the floor within 5 steps, closer than 0.001. Then find the border where it begins to fly away.
 

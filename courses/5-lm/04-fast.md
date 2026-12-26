@@ -503,7 +503,7 @@ For one person at a time, each word needs the whole model carried once. A model 
 
 For many at once, the model is carried once for **all of them**. That is batching. Now the sums begin to count.
 
-**In practice.** Services batch many people on one card for just this reason. Alone, a card is held up by its memory, not its sums.
+**In practice.** Services batch many people on one card for just this reason. Alone, a card is held up by how fast its memory carries, not by its sums.
 
 > **Try it.** Write `speed(people)`, words a second for all together. A word takes `SUMS` for each person. The slower of the two decides.
 

@@ -500,7 +500,7 @@ Encode and then decode, and the text is back byte for byte. That holds for any t
 
 A piece alone need not be a letter. What will each piece of `é` print alone? Decide, then run.
 
-**In practice.** A model writes one piece at a time, and a piece may end in the middle of a letter, such as half of `é`. A program that shows an answer as it is written has to hold such bytes back until the letter is whole.
+**In practice.** A model writes one piece at a time, and a piece may end in the middle of a letter, such as half of `é`. A program that shows an answer as it is written holds such bytes back until the letter is whole.
 
 > **Try it.** Finish `unjoin`: where a piece is `256 + k`, put `a` and `b` into `out`, and otherwise the piece itself.
 

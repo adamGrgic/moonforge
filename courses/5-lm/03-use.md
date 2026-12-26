@@ -92,7 +92,7 @@ simContract(
 );
 ```
 
-**In practice.** Many chat services and model interfaces let you set the temperature and top-p yourself. A low temperature gives steadier answers, and a higher one more varied text.
+**In practice.** Programs that run a model on your own machine let you set the temperature and top-p. Model services differ: some of the newest models refuse the setting. A low temperature gives steadier answers, and a higher one more varied text.
 
 > **Try it.** Write `heated(scores, temperature)` and `top_p(chances, p)`, which sets the others to 0 and makes the rest add up to 1 again.
 

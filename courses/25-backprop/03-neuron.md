@@ -504,7 +504,7 @@ The loss is made of values too, the last of them. After `backward(loss)`, a weig
 
 Where the loss is lowest the grad is 0. Is it 0 anywhere else? Decide, then run.
 
-**In practice.** Squaring the miss is the usual loss for predicting a number, such as a price. Models that choose among answers, such as the next word, use a different loss, but are trained the same way.
+**In practice.** Squaring the miss is the usual loss for predicting a number, such as a price. Models that choose among answers, such as the next word, use another loss, called cross-entropy, but are trained the same way.
 
 > **Try it.** Write `miss`, and look along the picture for every grad of 0.
 

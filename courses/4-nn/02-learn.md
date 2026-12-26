@@ -15,7 +15,7 @@ z -- how a moves with z --> a[a = tanh z]:::2
 a -- how the loss moves with a --> loss[Loss = the square of a - y]:::3
 ```
 
-**In practice.** Nearly every neural network learns by this rule. A large one has millions of weights, and for each the slopes are multiplied along the way from that weight to the loss.
+**In practice.** Nearly every neural network learns by this rule. A large one has thousands of millions of weights, and for each the slopes are multiplied along the way from that weight to the loss.
 
 > **Try it.** Here `loss = (tanh(w · x) - y)²`. Write the slope of each step, and multiply. The slope of `tanh(z)` is `1 - tanh(z)²`.
 

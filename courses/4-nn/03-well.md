@@ -81,7 +81,7 @@ simContract(
 
 Each neuron adds up `n` inputs. To keep the size as it is, the weights should have a spread of **√(2/n)** where ReLU is used, since ReLU throws half away.
 
-**In practice.** Libraries begin each layer's weights at random, with a spread worked out from its number of inputs. Without that care, a deep network may not learn at all.
+**In practice.** Libraries begin each layer's weights at random, with a spread worked out from the layer's size. Without that care, a deep network may not learn at all.
 
 > **Try it.** Set `spread` so that the size stays near 1 through all 30 layers.
 

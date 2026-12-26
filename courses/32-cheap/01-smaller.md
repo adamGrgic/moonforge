@@ -19,7 +19,7 @@ To use a weight, turn its number back into where that level lies. It comes back 
 
 The program does this to sixteen weights and draws both rows.
 
-**In practice.** Models that people run on their own machines are often shared already rounded to 8 or 4 bits, so that they fit in less memory. Real schemes usually place the levels for each small group of weights, and not once for the whole model. Then one large weight does not stretch the levels for all the others.
+**In practice.** Some models are shared with their weights already rounded to four or eight bits. One way to do this is to choose the levels separately for each small group of weights. A large weight then stretches the levels of its own group alone.
 
 > **Try it.** Write `worst(before, after)`: the largest distance between a weight and what came back for it.
 
@@ -220,7 +220,7 @@ The program asks 200 questions of the exact model and of the rounded one, and co
 
 Decide first at how many bits an answer changes. Then write it and run.
 
-**In practice.** Whoever rounds a real model checks it in the same way. The rounded model and the exact one are asked the same questions, and their answers compared. Fewer bits change more answers, and how many depends on the model and on how it was rounded.
+**In practice.** To test a rounded model, ask it and the original model the same questions. Count how many answers each gets right. An answer that changes need not be a worse one.
 
 > **Try it.** Write `rounded(weights, bits)`: a new row, each weight moved to the nearest of `2 ** bits` levels, evenly spaced from the smallest to the largest.
 
@@ -439,7 +439,7 @@ A model is named by its weights: "7B" has seven thousand million.
 
 The program lists three models at 32, 16, 8 and 4 bits. Each gets the smallest card that holds its weights and a fifth more: our allowance for the room a model works in.
 
-**In practice.** This is the sum people make before they choose a card, or a model to run on their own: the number of weights times the bytes for each. A long conversation needs more room than the weights alone, since what the model keeps of it grows with every token.
+**In practice.** Before choosing a graphics card, work out how much memory the weights need. Leave room for the numbers the model makes as it works. A model whose weights just fit may run out of memory when asked a long question.
 
 > **Try it.** Write `gigabytes(billions, bits)`: the GB that so many thousand million weights take at so many bits each.
 
@@ -572,7 +572,7 @@ The toy model of "What is lost" stands for a large one. You want the smallest ca
 
 Decide first: at 4 bits a 70B model fits a card of 48 GB. May it, where at most 3 answers may change? Then write it and run.
 
-**In practice.** Whoever runs a model of their own can choose the same way. First comes a test of answers that must still pass, then the fewest bits and the smallest card that pass it. Without the test, the cheapest choice looks best even where it answers worse.
+**In practice.** A smaller model file is useful only if the model still answers well enough. Try several ways of rounding the weights on the same questions before choosing which to keep.
 
 > **Try it.** Write `cheapest(billions, limit)`: it gives `{ bits, card }`, the bits and the card's GB.
 

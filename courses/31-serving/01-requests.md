@@ -22,7 +22,7 @@ Reading is fast, thousands of tokens a second. Writing is slow, tens. At 5000 an
 | 5000 | 1.03 |
 | 20000 | 4.03 | A long prompt delays the start, and a long answer the end.
 
-**In practice.** Chat services show an answer token by token as it is written, so a person reads the first words long before the last. That is why the time to the first token is measured on its own, apart from the whole time. A long document pasted into the prompt makes the start slower, just as here.
+**In practice.** A chat service can show the first words while the model is still writing. That is why tests of language model servers measure time to first token separately from the time for the whole answer.
 
 > **Try it.** Write `first_token(prompt, reads, writes)` and `whole(prompt, answer, reads, writes)`, in seconds. `reads` and `writes` are tokens a second.
 
@@ -109,7 +109,7 @@ A pass costs a fixed part, and a little more for each request in it:
 
 So a larger batch writes more tokens a second in all, which is its **throughput**. But every request in it waits for the longer pass, which is its **latency**. One is bought with the other, and serving is choosing where to stand.
 
-**In practice.** Servers that run language models put many people's requests into one pass of the model, for this reason. Whoever runs one chooses how large a batch may grow. Larger serves more people on the same cards, and smaller keeps each answer quick.
+**In practice.** A language model server can put several requests through the model together. A larger batch can raise the number of tokens written each second, while making each person wait longer between tokens.
 
 > **Try it.** Write `throughput(batch, fixed, each)`, in tokens a second, and `largest(limit, fixed, each)`: the largest batch whose pass takes no more than `limit` milliseconds, or 0. How many times the throughput of one request does a batch of 64 have? Decide, then run.
 
@@ -242,7 +242,7 @@ To find it among `n` times, sort them, and take the one at place `p · n / 100`,
 
 Whoever sends many requests meets the slow ones often. So a promise is made as "p99 under 500 ms", and not as a mean.
 
-**In practice.** Services that answer over a network are watched by their p50, p95 and p99, and promises to their users are often written that way. A mean hides the slow requests, and the slow ones are what people notice. A page that waits on many requests is held up by the slowest of them.
+**In practice.** A web page may need answers from several services before it can open. One slow answer can hold up the whole page. That is one reason people running services watch p99 as well as the mean.
 
 > **Try it.** Write `percentile(times, p)`. Two requests in a hundred are slow here. What will p90 be, and p99? Decide, then run.
 
@@ -345,7 +345,7 @@ Write three things:
 - `p95(requests, batch)`: the time that 95 in 100 of these requests stay within, found as in the lesson before.
 - `largest(requests, promise)`: the largest batch, up to 64, at which that p95 is within the promise, in seconds. 0 if none is.
 
-**In practice.** Whoever runs a model for many people makes this sum: how many requests may share a pass before the slow ones break the promise. The answer depends on the prompts and answers people really send. So it is worked out from requests that were measured, and not from one average request.
+**In practice.** To choose a batch size, try requests like those the service receives, with short and long answers among them. Measure p95 at each size. A single request of average length cannot tell you how long the slow ones take.
 
 > **Try it.** Write them. Of twenty requests, one has an answer ten times as long as the others. Does p95 see it? Decide, then run.
 
