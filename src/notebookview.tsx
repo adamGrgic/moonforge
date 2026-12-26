@@ -10,7 +10,7 @@ import type { Done } from './engine/cook.ts';
 import { Kitchen } from './engine/kitchen.ts';
 import { sharedWorker } from './engine/shared.ts';
 import type { Piece, Ran, Standing, Way } from './notebook.ts';
-import { addable, chainsOf, bare, keptOf, retyped, piecesOf, putAfter, ranAll, readsFrom, ROOM, standingAt, without, written } from './notebook.ts';
+import { addable, bare, cellsOf, chainsOf, keptOf, PAGE_WAY, putAfter, ranAll, readsFrom, retyped, ROOM, standingAt, without, written } from './notebook.ts';
 import { Stepping } from './playhead.ts';
 import type { Print } from './prints.ts';
 import { Prints, TALL, WIDE } from './prints.ts';
@@ -95,15 +95,13 @@ export function Notebook({ app, bench, light, lightHeard, onOpen, focus, onward,
   const text = lesson ? bench.codeOf(lesson.id) : '';
   const all = files.map(({ id, kind, name }) => ({ id, kind: kind as Code, name, text: bench.codeOf(id) }));
   // Each cell goes on from those above it: one lesson-wide choice of it is to come back as a design of its own.
-  const rest: Way = 'on';
+  const rest: Way = PAGE_WAY;
   // How a cell runs, going on from the one above or from nothing, is as its course says, never the learner's to turn: a file's cell
-  // takes its way from the lesson as it came, so that a way turned here before is let go of quietly.
+  // takes its way from the lesson as it came, so that a way turned here before is let go of quietly (cellsOf, which screen.md reads too).
   const came = lesson ? tree.came(lesson.id) : '';
   const key = JSON.stringify([text, all, rest, came]);
   const { pieces, ran, chains } = useMemo(() => {
-    const ways = new Map<string, Way | null>(piecesOf(came, all).flatMap((one) => (one.file ? [[one.file, one.way] as const] : [])));
-    const wayOf = (file: string): Way | null => ways.get(file) ?? null;
-    const pieces: Piece[] = piecesOf(text, all).map((one) => (one.file && ways.has(one.file) ? { ...one, way: wayOf(one.file) } : one));
+    const pieces: Piece[] = cellsOf(text, came, all);
     return { pieces, ran: ranAll(pieces, rest), chains: chainsOf(pieces, rest) };
   }, [key]);
   useEffect(() => chains.forEach((chain, at) => works.kitchen(at).cook(chain.text, true)), [chains]);
@@ -259,6 +257,41 @@ export function Notebook({ app, bench, light, lightHeard, onOpen, focus, onward,
   });
   // Another lesson in the same place fades in where it is, as the kit has changed content do (decision 0175): at once with calm motion.
   const shownNow = lesson?.id ?? folder?.id ?? null;
+  /** The step a piece stands at on the page, and the code it was run from: a line pointed at is shown while both are as they were. */
+  const stepOf = (at: number): number | null => (ran[at] ? works.stepping(at).at : null);
+  const sourceOf = (at: number): string => ran[at]?.source ?? pieces[at]?.text ?? '';
+  const pointed = focus?.pointed;
+  const pointedAt = (at: number) => (pointed && pointed.lesson === shownNow && pointed.at === at && pointed.source === sourceOf(at) && pointed.step === stepOf(at) ? pointed : null);
+  const pointMarks = (at: number) => {
+    const one = pointedAt(at);
+    return one ? [{ line: one.line, says: one.says, tone: 2 as const }] : [];
+  };
+  // The agent beside the person is told the lesson as it is drawn here, and steps, points and focuses here, so that what it says of a
+  // run is what is on the screen (seen.ts). Told after each drawing, as Run is, and taken back once no notebook is drawn.
+  useEffect(() => {
+    if (!focus) return;
+    const marked = pieces.map((_, at) => pointedAt(at)).find(Boolean) ?? null;
+    focus.page = {
+      pieces,
+      ran,
+      focused,
+      stepOf,
+      marked: marked && { at: marked.at, line: marked.line, says: marked.says },
+      focus: (at) => {
+        focus.choose(at);
+        const calm = document.documentElement.dataset.motion === 'calm' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+        page.current?.querySelectorAll<HTMLElement>('.nb-piece')[at]?.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
+      },
+      seek: (at, to) => works.stepping(at).transport.timeline!.seek(to, true),
+      point: (at, mark) => focus.point(mark && { lesson: shownNow, at, ...mark, source: sourceOf(at), step: stepOf(at) }),
+    };
+  });
+  useEffect(
+    () => () => {
+      if (focus) focus.page = null;
+    },
+    [],
+  );
   const waiting = focus ? bench.waiting : new Set<string>();
   const changed = useChanged(shownNow);
   return (
@@ -299,7 +332,7 @@ export function Notebook({ app, bench, light, lightHeard, onOpen, focus, onward,
                   find={false}
                   tall="60vh"
                   onChange={(body) => (typing(at), write(piece, keptOf(body, piece.text)))}
-                  marks={piece.kind === 'assembly' ? marksOf(stood(at)) : undefined}
+                  marks={[...pointMarks(at), ...(piece.kind === 'assembly' ? marksOf(stood(at)) : [])]}
                   problems={settled(at, piece.kind === 'assembly' ? (ran[at]?.problems ?? []) : piece.kind === 'recipe' ? (cooked.get(at)?.problems ?? []) : piece.kind === 'program' ? [] : works.prints.problems(piece.text))}
                   head={
                     <span class="nb-bar">

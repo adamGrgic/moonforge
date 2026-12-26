@@ -2,20 +2,46 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { blocksOf, inShort } from './ask/helper.ts';
 import { Bench } from './bench.ts';
-import { actsOn, screenOf, seenIn, seenPages, seenParts } from './seen.ts';
+import { PAGE_WAY, ranAll } from './notebook.ts';
+import type { OnPage } from './seen.ts';
+import { actsOn, cellsIn, screenOf, seenIn, seenPages, seenParts } from './seen.ts';
 
 const bench = () => {
   const held = new Map<string, string>();
   return new Bench({ read: (key) => held.get(key) ?? null, write: (key, value) => void held.set(key, value), lasting: true });
 };
 const about = { open: ['Lesson', 'Assembly'], chosen: '', where: 'Project Assembly, part 1 · Add up with a loop.' };
-const hands = (done: string[] = []) => ({ open: (id: string) => void done.push(`open ${id}`), go: (id: string) => void done.push(`go ${id}`), panels: [{ id: 'time', title: 'Over time' }] });
-const act = (on: Bench, name: string, given: Record<string, unknown>, done: string[] = []) => {
+const hands = (done: string[] = [], page: OnPage | null = null) => ({ open: (id: string) => void done.push(`open ${id}`), go: (id: string) => void done.push(`go ${id}`), panels: [{ id: 'time', title: 'Over time' }], page: () => page });
+const act = (on: Bench, name: string, given: Record<string, unknown>, done: string[] = [], page: OnPage | null = null) => {
   try {
-    return actsOn(on, hands(done)).find((one) => one.name === name)!.run(given, { project: 'first', open: true });
+    return actsOn(on, hands(done, page)).find((one) => one.name === name)!.run(given, { project: 'first', open: true });
   } catch (error) {
     return (error as Error).message;
   }
+};
+
+/** The lesson open as the notebook draws it on the page: its cells as cellsIn reads them, each piece of assembly stepped by itself as
+ *  the notebook steps it, and the first cell of code in focus. */
+const pageOf = (on: Bench): OnPage => {
+  const pieces = cellsIn(on);
+  const steps = new Map<number, number>();
+  const page: OnPage = {
+    pieces,
+    ran: ranAll(pieces, PAGE_WAY),
+    focused: pieces.findIndex((one) => one.kind !== 'words'),
+    stepOf: (at) => steps.get(at) ?? null,
+    marked: null,
+    focus: (at) => void (page.focused = at),
+    seek: (at, to) => void steps.set(at, to),
+    point: (at, mark) => void (page.marked = mark && { at, ...mark }),
+  };
+  return page;
+};
+/** A lesson of the learner's own with two cells of assembly, the second going on from the first, opened. */
+const twoCells = (on: Bench) => {
+  const made = on.tree.add('lesson', 'Two', 'f-loop', { text: 'Put 5 in t0.\n\n```asm\nli t0, 5\n```\n\nThen add one.\n\n```asm\naddi t0, t0, 1\n```\n', book: true });
+  on.open(made.id);
+  return made;
 };
 
 test('the screen says the lab, the step, the line that runs next and every register, as they are', () => {
@@ -141,4 +167,76 @@ test('the agent is told what a text cell shows, so that it can explain it: a dia
   assert.match(said, /- a simulation that plays in place: Halving: The list halves with each look\./);
   assert.match(said, /- a figure \(figures\/heap\.svg\): A heap, filled/);
   assert.match(said, /- a table, which they may see as a chart/);
+});
+
+test('an assembly cell stepped to 9 on the page is told as step 9, with the registers of step 9', () => {
+  const on = bench();
+  // The panels' run stands elsewhere, and nobody sees it while the page is shown.
+  on.transport.timeline!.seek(3, true);
+  const page = pageOf(on);
+  assert.equal(page.pieces[page.focused!]?.file, 'loop', 'the cell of loop.s is in focus');
+  assert.equal(act(on, 'step', { to: 9 }, [], page), undefined);
+  assert.equal(page.stepOf(page.focused!), 9);
+  assert.equal(on.at, 3, 'the panels’ run is not moved');
+  const said = screenOf(on, { ...about, page });
+  assert.match(said, /Step 9 of 17, as the page shows it\. The next step: t0 becomes 3 − 1 = 2\./);
+  assert.match(said, /^ 5 > addi t0, t0, -1/m);
+  assert.match(said, /\| t1 \| the sum so far \| 9 \| 12 \|/);
+  assert.doesNotMatch(said, /Step 3 of 17/);
+});
+
+test('step and point open no tab while the cell is on the page', () => {
+  const on = bench();
+  const page = pageOf(on);
+  const done: string[] = [];
+  assert.equal(act(on, 'step', { to: 4 }, done, page), undefined);
+  assert.equal(act(on, 'point', { line: 4, says: 'the sum grows here' }, done, page), undefined);
+  assert.deepEqual(done, [], 'no tab is opened over the lesson');
+  assert.deepEqual(page.marked, { at: page.focused, line: 4, says: 'the sum grows here' }, 'the line is marked in the cell');
+  assert.equal(on.pointed, null, 'nothing is marked in a tab nobody sees');
+  const said = screenOf(on, { ...about, page });
+  assert.match(said, /^ 4 \* add {2}t1, t1, t0/m);
+  assert.match(said, /^ 6 > bnez t0, loop/m);
+  assert.match(said, /The line marked \* is the one you pointed at: the sum grows here/);
+  assert.match(String(act(on, 'point', { line: 7 }, done, page)), /from 0 to 6, and not 7/);
+  act(on, 'point', { line: 0 }, done, page);
+  assert.equal(page.marked, null);
+  assert.deepEqual(done, []);
+});
+
+test('the screen marks the cell in focus, and go piece=N moves it', () => {
+  const on = bench();
+  twoCells(on);
+  const page = pageOf(on);
+  const done: string[] = [];
+  let said = screenOf(on, { ...about, page });
+  assert.match(said, /### Cell 1: words\n\nPut 5 in t0\./);
+  assert.match(said, /### Cell 2: a block of assembly, in focus/);
+  assert.match(said, /### Cell 4: a block of assembly\n/);
+  assert.equal(said.split('Then add one.').length, 2, 'the lesson’s words are told once');
+  assert.deepEqual(act(on, 'go', { piece: 4 }, done, page), { done: 'Cell 4 is in focus: a block, assembly.' });
+  said = screenOf(on, { ...about, page });
+  assert.match(said, /### Cell 4: a block of assembly, in focus/);
+  assert.match(said, /### Cell 2: a block of assembly\n/);
+  assert.match(said, /Cell 4 is in focus: Run/);
+  assert.match(String(act(on, 'go', { piece: 3 }, done, page)), /Cell 3 is words, and only a cell of code is put in focus\. The cells of code are 2, 4\./);
+  assert.match(String(act(on, 'go', { piece: 9 }, done, page)), /from 1 to 4, and not 9/);
+  assert.match(String(act(on, 'go', { piece: 2 })), /no page is shown/);
+  assert.deepEqual(done, []);
+});
+
+test('a lesson turned to begin anew before 0035 is told as the page runs it', () => {
+  const on = bench();
+  const made = twoCells(on);
+  on.tree.goOn(made.id, false);
+  assert.equal(on.tree.get(made.id)?.anew, true, 'the way it was turned to is kept');
+  const panels = screenOf(on, { ...about, open: ['Notebook'] });
+  assert.doesNotMatch(panels, /begins anew/);
+  assert.match(panels, /4\. assembly, goes on from above\. t0 5 → 6/);
+  const page = pageOf(on);
+  act(on, 'go', { piece: 4 }, [], page);
+  act(on, 'step', { to: 1 }, [], page);
+  const said = screenOf(on, { ...about, page });
+  assert.doesNotMatch(said, /begins anew/);
+  assert.match(said, /\| t0 \| {2}\| 5 \| 6 \|/);
 });
