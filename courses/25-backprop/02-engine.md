@@ -390,6 +390,7 @@ class Value:
 # Write it again, with no call to itself: keep a stack of [value, how far into its made_from].
 # A list can be a stack: stack.append(x) puts x on top, stack[-1] is the one on top, and
 # stack.pop() takes it off. `while stack:` goes on for as long as there is anything on it.
+# Keep `seen` a set: a list is searched from its start every time.
 def order(last):
     listed = []
     seen = set()
@@ -447,14 +448,23 @@ def _used_twice():
     return len(order(p.add(p).mul(p)))
 
 
+def _shared_after():
+    p = Value(3)
+    listed = order(p.mul(p).add(p))
+    return len(listed) == 3 and all(
+        each in listed[:at] for at, one in enumerate(listed) for each in one.made_from)
+
+
 # Python can be told to hold more waiting calls. The walk is to do without.
 def _in_few_calls():
-    room = _sys.getrecursionlimit()
-    _sys.setrecursionlimit(500)
+    room, its = _sys.getrecursionlimit(), _sys.setrecursionlimit
+    its(500)
+    _sys.setrecursionlimit = lambda limit: None
     try:
         return len(order(chain))
     finally:
-        _sys.setrecursionlimit(room)
+        _sys.setrecursionlimit = its
+        its(room)
 
 
 def _grads():
@@ -466,6 +476,7 @@ def _grads():
 check('every value of (2 * -3 + 10) * 5 once, each after what it was made from', _each_after)
 check('the last value is last', _last_is_last)
 check('a value used in two places is listed once', _used_twice, 3)
+check('in a * a + a, the product is listed after a', _shared_after)
 check('the long chain is ordered: x, the ones and the sums', lambda: len(order(chain)), 200001)
 check('with room for no more than 500 waiting calls, too', _in_few_calls, 200001)
 check('and x has its grad', lambda: x.grad, 1)

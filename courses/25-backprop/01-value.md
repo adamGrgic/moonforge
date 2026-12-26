@@ -147,7 +147,7 @@ table(d)
 ```
 
 ## Known by which, not by what
-`every_value` lists a value once, however often it is used. It asks `last not in found`, and that asks whether it is **the same value**. Two values that hold the same number are still two.
+`every_value` lists a value once, however often it is used. It asks `last not in found`, and for a value of a class like this one that asks whether it is **the same value**. Two values that hold the same number are still two.
 
 So two sums can print the same numbers and keep different records. In `shared`, the one value `a` is used three times. In `copies`, three values each hold 2.
 
@@ -468,7 +468,7 @@ check('the slopes of 2 / -4', lambda: _six(Value(2).div(Value(-4)).slopes), [-0.
 check('both keep the two values they were made from', _keep)
 ```
 ```done
-The slope of `a / b` for `b` is minus `a` over `b` times `b`: a larger `b` makes the result smaller, and it matters less the larger `b` already is. Trying found it before you had to be sure.
+The slope of `a / b` for `b` is minus `a` over the square of `b`: a larger `b` makes the result smaller, and it matters less the larger `b` already is. Trying found it before you had to be sure.
 ```
 ```python answer
 class Value:
