@@ -5,7 +5,7 @@
 // `DiagramView`), sees the table as a chart (Prose's `charts`) and plays the simulation (its contract, in a frame of no origin).
 
 import type { Diagram, DiagramEdge, DiagramNode } from '../../moonglass/src/core/diagram.ts';
-import { diagramFault, diagramSaid } from '../../moonglass/src/core/diagram.ts';
+import { diagramFault, diagramSaid, diagramWidth, layDiagram } from '../../moonglass/src/core/diagram.ts';
 import { begin, drawn, modelProblems, paramsOf, stepped } from '../../moonglass/src/core/simulation.ts';
 import type { SimModel, SimParam } from '../../moonglass/src/core/simulation.ts';
 import { lookOf } from '../../moonglass/src/core/simstage.ts';
@@ -138,6 +138,21 @@ export function readDiagram(text: string): { diagram: Diagram | null; failed: st
   const fault = diagramFault(diagram);
   return fault ? no(fault) : { diagram, failed: null };
 }
+
+/** The size a diagram's words are drawn at before the look's `--mg-size`, as the kit's `DiagramView` draws them: it does not export it. */
+export const DIAGRAM_TEXT = 13;
+
+/** How wide a diagram is laid out across, by the kit with words of the size `measure` gives; 0 for one written downward. */
+export const acrossWidth = (diagram: Diagram, measure: (label: string) => { width: number; height: number }): number =>
+  diagram.direction === 'right' ? layDiagram(diagram, measure).width : 0;
+
+/**
+ * The diagram as a column so wide draws it. One written across stays across where the kit draws all of it, made smaller or
+ * not (`diagramWidth`); where across would be cut off, scrolled sideways, it is turned downward, which is narrower. It goes by
+ * the column alone, so one width always draws it the same way. `across` is its width laid out across (`acrossWidth`).
+ */
+export const drawnIn = (diagram: Diagram, across: number, column: number, text: number): Diagram =>
+  diagram.direction === 'right' && diagramWidth(across, column, text).scrolls ? { ...diagram, direction: 'down' } : diagram;
 
 /** A diagram said in words, for Ask: its name and each link, as the kit says it to whoever hears it read. */
 export const diagramWords = (text: string): string => {

@@ -1311,14 +1311,15 @@ PROOF = [(1, 3, {'wet'}), (2, 6, {'-cold', 'icy'}), (4, 7, {'icy'}), (5, 8, set(
 
 ## Where it is used
 ```diagram
-title: The proof that the grass is icy: each clause is made from the two above it, down to the empty clause
+across
+title: The proof that the grass is icy: each clause is made from the two before it, on to the empty clause, which says they cannot all hold
 c1[not rain, or wet]:::7 --> c6[wet]:::0
 c3[rain]:::7 --> c6
 c2[not wet, or not cold, or icy]:::7 --> c7[not cold, or icy]:::0
 c6 --> c7
 c4[cold]:::7 --> c8[icy]:::0
 c7 --> c8
-c5[not icy: the query denied]:::2 --> c9(empty: they cannot all hold):::3
+c5[not icy: the query denied]:::2 --> c9(empty clause):::3
 c8 --> c9
 ```
 
@@ -2262,6 +2263,7 @@ def needed(clues):
 - First-order logic speaks of objects and relations, and rules with variables are matched to facts and chained until nothing new is made.
 
 ```diagram
+across
 title: How the clues settle it: each arrow runs from what is known to what follows from it
 c2[2: if Ash, the dog barked]:::7 --> na(not Ash):::2
 c3[3: no bark]:::7 --> na

@@ -140,8 +140,8 @@ The client gives each payment a number of its own, and sends the same one when i
 down
 title: A payment with a key: the same key again is answered as the first time, and the money moves once
 pay[A payment, key k1]:::0 --> seen{Seen k1 before?}:::1
-seen --> move(No: move the money, keep the answer):::2
-seen --> again[Yes, the same amount: the kept answer]:::3
+seen --> move(No: pay, keep the answer):::2
+seen --> again[Yes, same amount: the kept answer]:::3
 seen --> conflict[Yes, another amount: conflict]:::4
 ```
 

@@ -742,8 +742,8 @@ How likely is a mail with the word "win" spam? **Bayes**: how common is spam, ti
 ```diagram
 title: Naive Bayes judging one mail: each kind gets a score from its own counts, and the larger wins
 mail[A mail]:::0 --> words(Its words)
-words --> spam[Spam: the log of how common spam is, plus the log of each word's chance in spam]:::1
-words --> good[Good: the same, from good mail's counts]:::2
+words --> spam[Spam: log of how common spam is, plus log of each word's chance]:::1
+words --> good[Good: the same, from good mail]:::2
 spam --> which{Which is larger?}
 good --> which
 which --> said(Spam, or good):::3
