@@ -494,23 +494,23 @@ def shared(words, layers, width, heads, groups):
 
 # What holds it up?
 ## Carrying and computing
-How many words a second can a card write? Two things may hold it up:
+How many tokens a second can a card write? Two things may hold it up:
 
 - **Computing**: how many sums it can do.
 - **Carrying**: how fast numbers come from its memory.
 
-For one person at a time, each word needs the whole model carried once. A model of 8 GB on a card that carries 500 GB a second: **at most 62 words a second**, however many sums it could do.
+For one person at a time, each token needs the whole model carried once. A model of 8 GB on a card that carries 500 GB a second: **at most 62 tokens a second**, however many sums it could do.
 
-For many at once, the model is carried once for **all of them**. That is batching. Now the sums begin to count.
+For many at once, the model is carried once for **all of them**, and a round gives each person one token. That is batching. Now the sums begin to count.
 
 **In practice.** Services batch many people on one card for just this reason. Alone, a card is held up by how fast its memory carries, not by its sums.
 
-> **Try it.** Write `speed(people)`, words a second for all together. A word takes `SUMS` for each person. The slower of the two decides.
+> **Try it.** Write `speed(people)`, tokens a second for all together. A token takes `SUMS` for each person. The slower of the two decides.
 
 ```python start holds.py
 MODEL = 8e9               # bytes, carried once a round
 CARRIES = 500e9           # bytes a second
-SUMS = 16e9               # for one word of one person
+SUMS = 16e9               # for one token of one person
 DOES = 20e12              # sums a second, as it really gets
 
 
@@ -520,16 +520,19 @@ def speed(people):
     return 0.0
 
 
-for people in (1, 2, 4, 8, 16, 32, 64, 128):
-    print('@line words-a-second', people, speed(people))
+for people in (1, 2, 4, 8, 16, 20, 32, 64, 128):
+    print('@line tokens-a-second-for-all-together', people, speed(people))
+    print('@line tokens-a-second-for-each-person', people, speed(people) / people)
 ```
 ```python tests
 check('one person', lambda: speed(1), 62.5)
 check('eight', lambda: speed(8), 500.0)
 check('a hundred and twenty-eight', lambda: speed(128), 1250.0)
+check('twenty: each is as fast as one alone', lambda: speed(20) / 20, 62.5)
+check('a hundred and twenty-eight: each gets 9.77', lambda: round(speed(128) / 128, 2), 9.77)
 ```
 ```done
-Up to 20 people it is free, and above that nobody gains. That corner is what engineers look for.
+In this simplified model, adding people up to 20 leaves each person's speed unchanged. Above 20, all together stay at 1,250 tokens a second, and each gets less of it: 9.77 among 128. That corner is what engineers look for.
 ```
 ```python answer
 MODEL = 8e9
@@ -545,11 +548,11 @@ def speed(people):
 ```
 
 ## Where is the corner?
-The line bends where computing takes as long as carrying: up to there more people cost nothing, and after it each one slows all. Engineers look for that corner first.
+The line bends where computing takes as long as carrying: up to there each person goes as fast as one alone, and after it each one slows all. Engineers look for that corner first.
 
 What the card of the first step writes, all people together:
 
-| People at once | Words a second |
+| People at once | Tokens a second |
 |---:|---:|
 | 1 | 62.5 |
 | 2 | 125 |

@@ -1354,3 +1354,76 @@ def error(h):
 
 BEST = 1e-6
 ```
+
+## The slope of a right answer
+A network that chooses ends in two steps. A softmax turns its scores into chances, and the loss is `-log` of the chance it gave to the right one. Through both, the slope of the loss for each score comes out plain: **`p - y`**.
+
+`p` is the chance that score got, and `y` is 1 for the right one and 0 for the others. A wrong one's slope is the chance it took. The right one's is below 0, by what it lacks to 1: raising it lowers the loss.
+
+Why it comes out so is the chain rule, through the `log` and the softmax, and Calculus has the rules for it. Here, state it, and feel it by trying.
+
+> **Then.** Write `stated(scores, right)`, the list of `p - y`. Does it agree with `felt`?
+
+```python start stated.py
+import math
+
+
+def softmax(scores):
+    raised = [math.exp(one - max(scores)) for one in scores]
+    return [one / sum(raised) for one in raised]
+
+
+def loss(scores, right):
+    return -math.log(softmax(scores)[right])
+
+
+def felt(scores, right, i, e=1e-5):
+    more, less = list(scores), list(scores)
+    more[i] += e
+    less[i] -= e
+    return (loss(more, right) - loss(less, right)) / (2 * e)
+
+
+def stated(scores, right):
+    return [0.0 for one in scores]
+
+
+scores, right = [2.0, 1.0, 0.0, -1.0], 1              # the second is the right one
+for i, one in enumerate(stated(scores, right)):
+    print(i, 'stated', round(one, 4), '  felt', round(felt(scores, right, i), 4))
+```
+```python tests
+def both(scores, right):
+    return max(abs(one - felt(scores, right, i)) for i, one in enumerate(stated(scores, right)))
+check('scores 2, 1, 0 and -1, the second right', lambda: [round(one, 4) for one in stated([2.0, 1.0, 0.0, -1.0], 1)], [0.6439, -0.7631, 0.0871, 0.0321])
+check('as felt by trying', lambda: both([2.0, 1.0, 0.0, -1.0], 1) < 1e-6)
+check('and with the last one right', lambda: both([2.0, 1.0, 0.0, -1.0], 3) < 1e-6)
+check('the slopes add up to 0', lambda: abs(sum(stated([3.0, -2.0, 0.5], 2))) < 1e-9)
+check('two scores alike, the first right: stated, not felt', lambda: stated([0.0, 0.0], 0), [-0.5, 0.5])
+```
+```done
+They agree to four places. The slopes add up to 0: what one score gains in chance, the others lose. You will meet `p - y` again where a language model learns its table.
+```
+```python answer
+import math
+
+
+def softmax(scores):
+    raised = [math.exp(one - max(scores)) for one in scores]
+    return [one / sum(raised) for one in raised]
+
+
+def loss(scores, right):
+    return -math.log(softmax(scores)[right])
+
+
+def felt(scores, right, i, e=1e-5):
+    more, less = list(scores), list(scores)
+    more[i] += e
+    less[i] -= e
+    return (loss(more, right) - loss(less, right)) / (2 * e)
+
+
+def stated(scores, right):
+    return [p - (1 if i == right else 0) for i, p in enumerate(softmax(scores))]
+```
