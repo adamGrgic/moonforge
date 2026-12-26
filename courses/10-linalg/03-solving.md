@@ -22,6 +22,8 @@ take -- another column --> pick
 take -- the last column is done --> back(Back substitution, from the bottom row up):::3
 ```
 
+**In practice.** Programs that simulate electric circuits, such as SPICE, write an equation for each point where parts join, and solve them all by elimination. Most numbers in such a matrix are 0, and skipping those saves much of the work.
+
 > **Try it.** Write the line that takes `f` times row `top` away from row `r`.
 
 ```python start solve.py
@@ -205,6 +207,8 @@ plane[The whole plane]:::0 -- a flat matrix --> line[One line]:::6
 line -.-> none{No way back}:::7
 ```
 
+**In practice.** A matrix can also be nearly singular. It has an inverse, but a tiny error in what goes in, such as a measurement, can become a large error in what comes out. Such a matrix is called ill-conditioned.
+
 > **Try it.** Write `inverse(m)`, giving `None` where there is none.
 
 ```python start inverse.py
@@ -366,6 +370,8 @@ simContract(
   { title: 'The area a square becomes', steps: 24, rate: 8, charts: ['area'] },
 );
 ```
+
+**In practice.** Take two sides of a triangle on the screen, from the same corner, as the columns. The determinant's sign then tells which way round the corners run. Graphics cards use this to skip triangles seen from behind: back-face culling.
 
 > **Try it.** Write `det3(m)`, the determinant of a three by three matrix.
 

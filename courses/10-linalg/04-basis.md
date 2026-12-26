@@ -14,6 +14,8 @@ Many hard problems are easy in the right basis. Picture formats keep a picture a
 
 ![The arrow v measured with the rulers b1 and b2 of this lesson: 2 of b1 and 1 of b2](figures/rulers.svg)
 
+**In practice.** JPEG pictures usually change the rulers for colour too. Red, green and blue become one amount for brightness and two for colour, called YCbCr. The eye sees less detail in colour, so those two are often kept more coarsely.
+
 > **Try it.** Write `coords(b1, b2, v)`: how many of `b1` and of `b2` make `v`.
 
 ```python start basis.py
@@ -188,6 +190,8 @@ simContract(
   { title: 'Looking for the arrows that only stretch', steps: 72, rate: 6, charts: ['gap'] },
 );
 ```
+
+**In practice.** Engineers use eigenvectors to find how a bridge or a building can shake. The matrix comes from its stiffness and mass. Each eigenvector is one shape of shaking, and its eigenvalue gives how fast. Look up normal modes.
 
 > **Try it.** Write `eigenvalues(m)`, the larger first.
 
@@ -411,6 +415,8 @@ simContract(
   { title: 'v settling on the largest eigenvector', steps: 40, rate: 3, charts: ['off'] },
 );
 ```
+
+**In practice.** The closer the second largest eigenvalue is in size to the largest, the slower this settles. The page ranking above, PageRank, adds a small chance of jumping to any page, which keeps the two apart.
 
 > **Try it.** Write the two lines in the loop: `v` becomes `m` times `v`, then is made length 1.
 

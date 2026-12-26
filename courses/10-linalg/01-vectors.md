@@ -14,6 +14,8 @@ A colour, a point of a picture and a word in a language model are all vectors. O
 
 ![Adding two arrows: b put on the end of a, and a + b from the start of a to the end of b](figures/add.svg)
 
+**In practice.** Many games move things this way. A thing's velocity is an arrow: how fast it goes, and which way. At each step it is scaled by the time that has passed, and added to the thing's position. This simple rule is called Euler's method.
+
 > **Try it.** Write `add(a, b)` and `scale(k, v)`, for lists of any length, and look at the arrows.
 
 ```python start vectors.py
@@ -199,6 +201,8 @@ simContract(
 );
 ```
 
+**In practice.** 3D graphics use it for light. How bright a matte surface looks comes from the dot product of two arrows of length 1: one straight out of the surface, one towards the light. This is Lambert's cosine law.
+
 > **Try it.** Write `dot(a, b)`. Then read the three lines it prints: which is which?
 
 ```python start dot.py
@@ -341,6 +345,8 @@ The dot product also knows the angle between two arrows:
 So the angle is `acos(dot(a, b) / (length(a) · length(b)))`. The fraction alone is called **cosine similarity**. Search engines and language models use it to say how alike two meanings are: 1 is the same, 0 is unrelated.
 
 ![The dot product as a shadow: how far b reaches along a, times the length of a](figures/shadow.svg)
+
+**In practice.** Dividing by the lengths means that length no longer counts. When texts are compared by how often each word occurs, a short text and a long one can come out as alike. This is called the vector space model.
 
 > **Try it.** Write `length(v)` and `angle(a, b)`, the angle in degrees.
 

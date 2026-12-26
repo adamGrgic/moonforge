@@ -86,6 +86,8 @@ simContract(
 );
 ```
 
+**In practice.** Web pages do this too. The CSS transform called matrix can turn, stretch and slant a box on the page. Its first four numbers are the two columns of a matrix, and its last two move the box.
+
 > **Try it.** Write `apply(m, v)`, then change `TURN` so that it turns everything a quarter turn to the left.
 
 ```python start matvec.py
@@ -252,6 +254,8 @@ bv -- then A --> abv(A · B · v):::3
 v -- A × B, in one move --> abv
 ```
 
+**In practice.** The position of a robot arm is worked out this way. Each joint gives one matrix, and their product, taken in order from the base, says where the hand is. This is called forward kinematics.
+
 > **Try it.** Write `matmul(a, b)`, for any sizes that fit.
 
 ```python start matmul.py
@@ -380,6 +384,8 @@ That is why a graphics card is good at this. It has thousands of small cores, an
 | 8 | 512 | 64 |
 | 16 | 4096 | 256 |
 | 32 | 32768 | 1024 |
+
+**In practice.** There are ways with fewer multiplications. Strassen's algorithm cuts each matrix into four blocks and needs 7 products of blocks, not 8, and does the same inside each block. It pays only for large matrices, so the plain way is still common.
 
 > **Try it.** Put `steps[0] += 1` where a multiplication is done, and see how the count grows each time `n` doubles.
 

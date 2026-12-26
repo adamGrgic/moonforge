@@ -13,6 +13,8 @@ Six points lie nearly on a line, but not quite. Each row of `A` is `[x, 1]`, and
 
 ![Least squares: each miss is the side of a square, and the line is the one whose squares add up to the least](figures/squares.svg)
 
+**In practice.** Squaring makes large misses count most, so one wrong point can pull the whole line towards it. Look at the points before trusting the line: Anscombe's quartet is four very different sets of points with nearly the same best line.
+
 > **Try it.** Write `transpose(m)`: what is at row `i`, column `j` goes to row `j`, column `i`.
 
 ```python start fit.py
@@ -244,6 +246,8 @@ h1 -- weight 1 --> out[Out]:::3
 h2 -- weight minus 2 --> out
 ```
 
+**In practice.** A neuron whose sum is below 0 for every input always gives 0. While that lasts, training cannot improve its weights, since a small change to them changes nothing. This is known as the dying ReLU problem.
+
 > **Try it.** Make `layer(w, x)` make every number below 0 into 0.
 
 ```python start layer.py
@@ -362,6 +366,8 @@ The chart shows the fetches for each size of tile. The answer must stay the same
 | 4 | 2048 | 8192 |
 | 8 | 1024 | 8192 |
 | 16 | 512 | 8192 |
+
+**In practice.** Ordinary processors gain from this too. They keep numbers used lately in a small fast memory called a cache, and libraries for matrices work in blocks that fit it. Look up loop tiling.
 
 > **Try it.** Write the three loops that multiply the two tiles in fast memory, adding into `c[i0 + i][j0 + j]`.
 
