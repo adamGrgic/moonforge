@@ -19,6 +19,8 @@ mid --> leaf(One of 250,000 at the bottom):::2
 leaf --> row{The row}:::3
 ```
 
+**In practice.** A database such as PostgreSQL can show its plan for answering a question, including which index it would use. For a small table the plan may read every row because that takes less work.
+
 > **Try it.** Write `looks(rows, wide)`: how many levels a tree needs in which each node has `wide` ways on. And `helps(index, asked)`: an index helps if its **first** column is asked for.
 
 ```python start index.py
@@ -86,6 +88,8 @@ more -- yes --> was
 more -- no --> done[Write done]:::3
 ```
 
+**In practice.** A database using write-ahead logging can wait until its account of a change is safely stored before it reports success. After a crash it can use the log to recover changes missing from the main files.
+
 > **Try it.** Write `recover(accounts, log)`. Each line is `('was', name, amount)`, what stood there before a change, or `('done',)`. Undo, from the end, whatever comes after the last `done`.
 
 ```python start log.py
@@ -147,6 +151,8 @@ One database does the writing, the **leader**. Others follow it and answer reads
 But the copies are a moment behind. You change your name, the page loads again, and shows the old one. It was read from a copy that had not heard yet. People think it was not saved.
 
 A cure: for a short while after somebody writes, **their own** reads go to the leader. Nobody else minds.
+
+**In practice.** The delay before a copy catches up is called replication lag. When writes arrive faster than a copy can apply them, the delay can grow. A service can then send reads that need the newest data elsewhere.
 
 > **Try it.** Write `read`. `lag` is how far the copy is behind. Who wrote within the last `lag` seconds reads from the leader.
 
@@ -212,6 +218,8 @@ When even writing is too much for one machine, the data is cut into **shards**, 
 - By **person**: even, and what belongs to one person is together.
 
 What you pay: a question that needs everybody has to ask **every** shard. So choose the key by the question that is asked most.
+
+**In practice.** A payment between accounts on different shards may need both machines to agree before either makes its change final. One way to arrange this is called two-phase commit. It takes extra messages between the machines.
 
 > **Try it.** Write `busiest(writes, key, shards)`: the share of all writes that the fullest shard gets. `key` gives the value to cut by; use `place(value) % shards`. Which key is best?
 
@@ -335,6 +343,8 @@ If **W + R > N**, then whoever you ask, at least one of them has the newest. The
 - W = 1, R = 1: quick, and you may well read something old.
 
 Each value has a number that says how new it is. Of the answers, take the newest.
+
+**In practice.** etcd, a store for settings that many machines share, needs more than half of its copies to confirm a write. So it is usually run with 3 or 5 copies, not 4: four can lose only one, just like three.
 
 > **Try it.** Write `sure(n, w, r)`, `may_fail(n, w, r)`: how many can be down with reads and writes both still possible, and `newest(answers)`.
 

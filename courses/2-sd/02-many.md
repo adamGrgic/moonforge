@@ -20,6 +20,8 @@ pick --> b[Server 12: load 9]:::2
 a -- the lighter --> takes{Server 7 takes it}:::3
 ```
 
+**In practice.** The last rule is known as the power of two choices. It also helps where several balancers work side by side: if each sent its next request to the least busy server, they could all pick the same one, and flood it.
+
 > **Try it.** Write `least(load)` and `two(load)`: the place of the server chosen. `load` says how much each has to do.
 
 ```python start balance.py
@@ -97,6 +99,8 @@ Most requests ask for the same few things. So keep those close by, in memory: a 
 `time = hits · 1 + misses · 100`
 
 Read it well: from 98% hits to 99% **halves** the time, nearly. The last few matter most. And if the cache dies, the database gets fifty times its usual load at once.
+
+**In practice.** A browser can keep pictures it has already fetched. A content delivery network keeps copies of files near the people asking for them. Both can save a trip to the site's own server.
 
 > **Try it.** Write `mean(hit_rate)`, and `rate(asked, room)`: the share of hits when only the most popular `room` things are kept. `asked` says how often each is asked for.
 
@@ -199,6 +203,8 @@ The price changes in the database, and the cache still has the old one. There ar
 
 And when a popular thing expires, a thousand requests miss at once, and all run to the database. Let **one** go, and the others wait for it.
 
+**In practice.** A website can tell a browser how long a saved file stays fresh. This is part of HTTP caching. Giving a changed file a new name lets the page ask for the new copy straight away.
+
 > **Try it.** Write `get` and `set` of this store. `self.reads` counts how often the database was read.
 
 ```python start stale.py
@@ -281,6 +287,8 @@ A million keys are to be spread over 4 caches. `hash(key) % 4` does it well, unt
 **Consistent hashing**: put the servers on a ring, each at the place its hash says. A key belongs to the next server round the ring. A new server takes over only the stretch before it, and nobody else notices.
 
 With one place each, the stretches are uneven. So give each server many places.
+
+**In practice.** Many places help when a server dies, too. Its keys are then shared out among the others, where with one place each they would all fall on a single neighbour. Look up virtual nodes, the usual name for these places.
 
 > **Try it.** Write `owner(ring, key)`. `ring` is a sorted list of `(place, server)`. After the last comes the first.
 
@@ -400,6 +408,8 @@ Somebody sends a photo. Making five sizes of it takes 3 seconds. Must they wait?
 A queue also takes up a rush. For a minute 500 come each second, and the workers manage 200. The queue grows, and after the rush it is worked off. Nothing is lost, only later.
 
 How much later? What waits, over what is done a second. And if more always comes than is done, it grows for ever. Watch its **length**.
+
+**In practice.** Some notes can never be done, such as one for a photo that is damaged. Tried again and again, they waste the workers' time. So after a few tries many systems move them to a dead letter queue, where somebody can look.
 
 > **Try it.** Write `lengths(comes, does)`: how long the queue is at the end of each second. It never falls below 0.
 

@@ -15,6 +15,8 @@ To design a system you need a feeling for how long things take. Nobody can feel 
 
 So a program that asks across the ocean a hundred times, one after another, is slow whatever else you do.
 
+**In practice.** A program that fetches a list, then asks the database again for each thing on it, has the N+1 query problem. It is easy to miss: on the programmer's own machine the database is near and the list is short.
+
 > **Try it.** Write `takes(steps)`: the milliseconds a request takes, where each step is `(what, how often)`. Then bring the page below under 200 ms by asking the database once, not 50 times.
 
 ```python start takes.py
@@ -100,6 +102,8 @@ print(round(at_once(GROUPS), 1), 'ms')
 - 2 million new photos a day × 1 MB = 2 TB a day, 700 TB a year, and three copies of each.
 
 Right within a factor of two is enough. It tells you whether this is one machine or a thousand.
+
+**In practice.** A rough calculation from a few quantities you can estimate is called a Fermi estimate. If the measured result is ten times as large, go back and check the assumptions and the measurement.
 
 > **Try it.** Write `busiest(people, each)`, requests a second, and `year(things_a_day, size_mb, copies)`, in TB, with 365 days and 1,000,000 MB to the TB.
 
@@ -188,6 +192,8 @@ print(machines(busiest(10_000_000, 20), 1_000), 'machines')
 "On average it takes 50 ms." That may hide that one in a hundred waits for 2 seconds. So look at **percentiles**. p50 is what half of all stay under. p99 is what 99 in a hundred stay under.
 
 It gets worse. A page that asks 100 services has to wait for the **slowest**. If each is slow once in a hundred times, then 63 of 100 pages are slow.
+
+**In practice.** A service can promise that 99 in 100 requests finish within a certain time. This is a service level objective. To find p99 across several servers, combine their measurements before finding the percentile.
 
 > **Try it.** Write `percentile(times, p)`: sort, and take the place `ceil(p / 100 · n) - 1`. And `page_slow(share, asks)`: how often at least one of them is slow.
 
@@ -308,6 +314,8 @@ simContract(
   { title: 'A queue at one server', steps: 400, rate: 20 },
 );
 ```
+
+**In practice.** Many banks and airports have one line for all their counters. With a line for each, one counter can stand idle while people wait at the next. The study of such lines is called queueing theory, and it holds for servers too.
 
 > **Try it.** Write `law(service, busy)`. Then write the one line of the simulation: when does a request begin, if the server may still be at work?
 

@@ -11,6 +11,8 @@ And still all come back in the same second, since all failed in the same second.
 
 - Compare the two bars: the same clients, with and without.
 
+**In practice.** Tries multiply. If an app, the service it asks and the service behind that each try three times, the database at the end can be asked 27 times for one request. Look up retry storm. Often only one of them should try again.
+
 > **Try it.** Write `wait(attempt, jitter)`: attempt 0 waits up to 1 second, 1 up to 2, and never more than 30.
 
 ```python start again.py
@@ -143,6 +145,8 @@ seen --> again[Yes, the same amount: the kept answer]:::3
 seen --> conflict[Yes, another amount: conflict]:::4
 ```
 
+**In practice.** HTTP calls a request idempotent when repeating it has the same intended effect as making it once. Fetching a page is an example. Sending a form that places an order may need extra care to meet that rule.
+
 > **Try it.** Write `pay`. The same key gets the same answer, and the money moves once. The same key with another amount is a mistake: say `'conflict'`.
 
 ```python start once.py
@@ -202,6 +206,8 @@ half --> fails(It fails: open again):::3
 works -.-> shut
 fails -.-> open
 ```
+
+**In practice.** A shop can keep selling while its recommendations are unavailable. This is called graceful degradation. If a payment request has already gone out and no answer comes back, the shop must find out whether it went through.
 
 > **Try it.** Write `call(work, now)`. While open it gives `'open'` and does no work.
 
@@ -271,6 +277,8 @@ One client sends ten thousand requests a second, by mistake or on purpose. The o
 A **token bucket** allows short bursts. It holds up to 10 tokens, and 5 a second drip in. Each request takes one. If there is none, the answer is "too many, try later".
 
 No clock has to tick for it. When a request comes, work out how much has dripped in since the last one.
+
+**In practice.** A limit kept separately on each of ten servers can let one person make ten times as many requests as intended. A shared token bucket can enforce one limit across them, at the cost of extra communication.
 
 > **Try it.** Write `allow(now)`.
 
@@ -391,6 +399,8 @@ print('greedy got', greedy, 'of 20, and quiet', quiet, 'of 3')
 - **Side by side**: either of two will do. It is down only when both are. Two of 99% give 99.99%.
 
 That is, if they fail for different reasons. Two copies in one building share its power cable.
+
+**In practice.** A service level agreement can promise a certain share of time working and offer credit if the service falls short. Read how it counts time down and which interruptions it leaves out.
 
 > **Try it.** Write `chain(parts)`, `either(parts)` and `hours(up)`, the hours down in a year of 8,760.
 

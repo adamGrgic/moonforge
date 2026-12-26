@@ -11,6 +11,8 @@ The classic first question. Somebody gives a long address and gets a short one. 
 
 **Then** the rest: a table of name and address, cut up by name.
 
+**In practice.** A short link can answer with an HTTP 301 redirect. A browser may save that answer and go straight to the destination next time. The short-link server then misses that visit in its count.
+
 > **Try it.** Write `short(n)` and `number(name)`, which undoes it.
 
 ```python start links.py
@@ -127,6 +129,8 @@ kept -- read with the feed --> feed[A reader's feed]:::4
 out --> feed
 ```
 
+**In practice.** The second way is called fan-out on write. It has a later cost too: a post that is changed or deleted already lies in many lists. If the lists hold only each post's number, there is one text to change.
+
 > **Try it.** Write `post` and `feed`. Whoever has more than `FAMOUS` followers is not handed out. A feed has the newest first.
 
 ```python start feed.py
@@ -204,6 +208,8 @@ A message must come within a moment, in the right order, and must not get lost, 
 - The phone remembers the last number it has. When it comes back it says "I have up to 41", and gets the rest. Nothing is lost, and nothing needs to be guessed.
 - The phone may send twice. Each message has an id made by the phone, so the second is recognised.
 
+**In practice.** Apache Kafka keeps messages in ordered lists called partitions. Each reader can save its place in each partition and start there again, provided the messages it needs are still kept.
+
 > **Try it.** Write `send` and `since`.
 
 ```python start chat.py
@@ -256,6 +262,8 @@ class Conversation:
 If about right will do, there is a trick. Hash each visitor, and look at how many **zeros** the hash begins with. Ten zeros in a row are as rare as ten heads in a row. Whoever has seen that has probably seen about 1,000 different ones.
 
 One such guess is wild. So keep many of them side by side, and take a careful mean. **HyperLogLog** counts thousands of millions in 12 KB, within 1%.
+
+**In practice.** Such a counter says how many came, but never who: you cannot ask it whether Ann was there. For that there is the Bloom filter, which is small too. Its "no" is certain, and its "yes" is now and then wrong.
 
 > **Try it.** Write `add`. The first 8 bits say which of 256 places, and `zeros(rest)` + 1 is kept there if it is larger.
 
@@ -409,6 +417,8 @@ A question of our own time. A thousand people talk to a model at once. Cards are
 One after another wastes the card. Wait for 32 and run them together, and the one with the shortest answer waits for the longest.
 
 **Continuous batching**: work one word at a time. After each word, whoever is finished leaves, and whoever waits takes their seat **at once**.
+
+**In practice.** A program called vLLM can let new requests join a batch while older ones are still writing. It must also find room in memory for what each request keeps of the conversation.
 
 > **Try it.** Write the line that fills the empty seats. `lengths` is how many words each needs, and the answer is the number of rounds.
 
