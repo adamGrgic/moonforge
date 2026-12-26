@@ -5,6 +5,7 @@
 //! Nothing here names the app but what it is started with, so that the next app can be given the same server.
 
 pub mod agent;
+pub mod brought;
 pub mod client;
 pub mod code;
 pub mod door;

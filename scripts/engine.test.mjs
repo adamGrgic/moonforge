@@ -264,6 +264,63 @@ test('only a model its program offers can be chosen, it is sent by the slot\'s n
     });
   }));
 
+/** The two stand-in programs side by side, as a test of what changes from one to the other has them. */
+const TWO = (at, more = {}) => ({ STANDIN_AGENT: '1', STANDIN_OTHER: '1', HOME: join(at, 'home'), STANDIN_RECORD: join(at, 'own.jsonl'), ...more });
+/** What of the model Ask is told. */
+const modelTold = ({ said: { on } }) => ({ program: on?.program, model: on?.model, chosen: on?.chosen, reported: on?.reported });
+
+test('another program in place of the one that answers runs on its own default, or its first, and nothing of the old one\'s is shown', { skip: noServer }, () =>
+  scratch(async (at) => {
+    const ran = { standin: 'maker-deep-5-5-20261101', other: 'other-6-20261201' };
+    await served(at, STANDIN, TWO(at, { STANDIN_RAN: JSON.stringify(ran) }), async ({ ask }) => {
+      assert.equal((await ask('POST', '/ask/connect?in=first', { program: 'standin', told: 'x' })).status, 200);
+      await ask('POST', '/ask/say?in=first', 'Which are you?');
+      const { chosen, reported } = modelTold(await ask('GET', '/ask?in=first'));
+      assert.deepEqual([chosen, reported], ['deep', ran.standin]);
+      const slot = () => lines(join(at, 'own.jsonl')).filter((one) => one.slot).at(-1).slot;
+
+      await ask('POST', '/ask/connect?in=first', { program: 'other', told: 'x' });
+      const other = await ask('GET', '/ask?in=first');
+      assert.deepEqual(modelTold(other), { program: 'other', model: 'Other 6', chosen: 'other-6', reported: undefined }, 'its own, before it has said anything');
+      assert.equal(slot().model, 'other-6', 'and the next question runs on it');
+      await ask('POST', '/ask/say?in=first', 'And you?');
+      assert.equal(modelTold(await ask('GET', '/ask?in=first')).reported, ran.other, 'what it says it ran on is told, though its list has no such id');
+
+      await ask('POST', '/ask/connect?in=first', { program: 'standin', told: 'x' });
+      assert.deepEqual(modelTold(await ask('GET', '/ask?in=first')), { program: 'standin', model: 'Deep', chosen: 'deep', reported: undefined }, 'and back');
+    });
+  }));
+
+test('a program that says it ran on the very id the one before it said is believed once it has answered', { skip: noServer }, () =>
+  scratch(async (at) => {
+    const ran = { standin: 'maker-deep-5-5', other: 'maker-deep-5-5' };
+    await served(at, STANDIN, TWO(at, { STANDIN_RAN: JSON.stringify(ran) }), async ({ ask }) => {
+      await ask('POST', '/ask/connect?in=first', { program: 'standin', told: 'x' });
+      await ask('POST', '/ask/say?in=first', 'Which are you?');
+      await ask('POST', '/ask/connect?in=first', { program: 'other', told: 'x' });
+      assert.equal(modelTold(await ask('GET', '/ask?in=first')).reported, undefined);
+      await ask('POST', '/ask/say?in=first', 'And you?');
+      assert.equal(modelTold(await ask('GET', '/ask?in=first')).reported, 'maker-deep-5-5');
+    });
+  }));
+
+test('a copy left with another program\'s model puts itself right as Ask is opened, and one left whole is as it was', { skip: noServer }, async () => {
+  const opened = (slot, work) =>
+    scratch((at) => served(at, STANDIN, TWO(at, { STANDIN_SLOT: JSON.stringify({ active: true, updated: 5, ...slot }) }), async ({ ask }) => work(modelTold(await ask('GET', '/ask?in=first')), lines(join(at, 'own.jsonl')).filter((one) => one.slot).map((one) => one.slot), ask)));
+  await opened({ adapter: 'other', model: 'deep', reported: 'maker-deep-5-5' }, async (told, sent, ask) => {
+    assert.deepEqual(told, { program: 'other', model: 'Other 6', chosen: 'other-6', reported: undefined });
+    assert.deepEqual(sent, [{ name: 'guide', model: 'other-6' }], 'its slot is given it too, so it is what runs');
+    assert.deepEqual(modelTold(await ask('GET', '/ask?in=first')), told, 'and it stays so');
+  });
+  await opened({ adapter: 'standin', model: 'other-6', reported: 'other-6-20261201' }, (told, sent) => {
+    assert.deepEqual(told, { program: 'standin', model: 'Deep', chosen: 'deep', reported: undefined });
+    assert.deepEqual(sent, [{ name: 'guide', model: 'deep' }]);
+  });
+  await opened({ adapter: 'other', model: 'other-6-mini', reported: 'maker-deep-5-5' }, (told, sent) => {
+    assert.deepEqual([told.chosen, told.reported, sent], ['other-6-mini', undefined, []], 'one chosen since is kept, and what no answer since bears out is not told');
+  });
+});
+
 test('what held.sh starts ends when what started it is killed, by any signal, and what another started goes on', { timeout: 120_000 }, () =>
   scratch(async (at) => {
     const serve = (name) => {

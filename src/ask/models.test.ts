@@ -62,3 +62,11 @@ test('where the server says nothing of the default, and nothing was reported, th
   assert.equal(modelsOf({}).line, null);
   assert.equal(modelsOf({ model: 'Default' }).line, null, 'never a word that is no model');
 });
+
+test('a model chosen that its program does not offer is never shown, nor what was reported beside it; one reported alone is, though not listed', () => {
+  const left = modelsOf({ model: 'tiny-old', chosen: 'tiny-old', reported: 'maker-old-3', models: offers.slice(1) });
+  assert.deepEqual([left.line, left.list.some((one) => one.chosen)], [null, false], 'both are of the program that answered before');
+  assert.equal(modelsOf({ model: 'tiny-old', chosen: 'tiny-old', models: offers, default_is: 'deep' }).line, 'Deep 5.5', 'its own default, where that is known');
+  assert.equal(modelsOf({ chosen: 'swift', reported: 'maker-new-7-20261201', models: offers }).line, 'New 7', 'what this program ran on is the fact');
+  assert.equal(modelsOf({ model: 'Tiny', chosen: 'tiny' }).line, 'Tiny', 'with nothing offered, there is nothing to hold it against');
+});

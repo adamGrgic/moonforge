@@ -278,6 +278,11 @@ impl Engine {
         self.folder.join("door")
     }
 
+    /// Where it is noted which program was brought in to answer last (`brought`).
+    pub fn brought_file(&self) -> PathBuf {
+        self.folder.join("brought.json")
+    }
+
     /// The program as that agent runs it: the one inside, or the person's own `mw` where they connected theirs.
     pub fn door_command(&self) -> Command {
         let program = if connected(self.data()).is_some() { PathBuf::from("mw") } else { self.program.clone() };

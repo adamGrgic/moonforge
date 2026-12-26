@@ -59,9 +59,12 @@ const family = (name: string | null | undefined) => (name ?? '').split(' ')[0]!.
 
 /** The line's name, and the list: the offered models but the default entry, the one that runs checked, the default's own marked. What
  *  the program reports it ran on is the fact, and is shown and checked over any other; only a choice made since its last report (`fresh`)
- *  is shown before it reports again. */
-export function modelsOf(on: Known, fresh = false): { line: string | null; list: Listed[] } {
-  const all = on.models ?? [];
+ *  is shown before it reports again. A model chosen that is not offered was chosen for another program, whose report is then beside it:
+ *  neither is shown. One reported need not be offered, as a dated or fuller id is not. */
+export function modelsOf(told: Known, fresh = false): { line: string | null; list: Listed[] } {
+  const all = told.models ?? [];
+  const foreign = all.length > 0 && !!told.chosen && !all.some((one) => one.id === told.chosen);
+  const on: Known = foreign ? { models: all, default_is: told.default_is } : told;
   const own = all.find((one) => one.id === 'default');
   const list: Listed[] = all
     .filter((one) => one !== own)

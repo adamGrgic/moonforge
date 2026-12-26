@@ -257,13 +257,26 @@ pub fn first_model(offers: Option<&Value>) -> Option<(String, String)> {
         .collect();
     let one = all.iter().find(|one| one["default"] == true).or(all.first())?;
     let id = one["id"].as_str()?.trim().to_string();
-    let name = one["label"]
-        .as_str()
+    let name = label_of(offers, &id);
+    Some((id, name))
+}
+
+/// The id of the model a program runs on as it is brought in: its default, or its first, or the one that a default of its own is
+/// known to stand for. None where it says none, or does not say which that is.
+pub fn usual(offers: Option<&Value>) -> Option<String> {
+    first_model(offers).map(|(id, _)| id).or_else(|| stands_for(offers, None))
+}
+
+/// The name a person is shown for the offered model of this id: its label, or its id where it has none.
+pub fn label_of(offers: Option<&Value>, id: &str) -> String {
+    offers
+        .and_then(|said| said["models"].as_array())
+        .and_then(|all| all.iter().find(|one| one["id"] == id))
+        .and_then(|one| one["label"].as_str())
         .map(str::trim)
         .filter(|label| !label.is_empty())
-        .map(str::to_string)
-        .unwrap_or_else(|| id.clone());
-    Some((id, name))
+        .unwrap_or(id)
+        .to_string()
 }
 
 /// Which offered model a program's own default stands for, by the id it is chosen by (its alias): the one whose id is a word of the

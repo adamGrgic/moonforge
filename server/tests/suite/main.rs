@@ -1,5 +1,6 @@
 //! The server as a page and a stranger meet it: asked over a real connection, with no Mythwright at all.
 
+mod brought;
 mod door;
 mod found;
 mod graphics;

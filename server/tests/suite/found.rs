@@ -11,7 +11,7 @@ use app_server::client::Refused;
 use app_server::code::Code;
 use app_server::found::{
     EMPTY_KEPT, Ready, Source, first_model, found, joined, judged, kept_still, login_path, modelled, offered,
-    offers_model, signed_out, stands_for, with_model,
+    offers_model, signed_out, stands_for, usual, with_model,
 };
 use serde_json::{Value, json};
 
@@ -272,4 +272,15 @@ fn an_unchosen_slot_is_given_the_model_its_default_stands_for_by_its_own_id_from
         { "id": "swift", "label": "Swift", "note": "Quick" },
     ] });
     assert_eq!(stands_for(Some(&by_id), None).as_deref(), Some("deep"), "by its id");
+}
+
+#[test]
+fn a_program_is_brought_in_on_its_default_its_first_or_what_a_default_of_its_own_stands_for() {
+    let of = |models: Value| usual(Some(&json!({ "models": models })));
+    assert_eq!(of(json!([{ "id": "s1" }, { "id": "s2", "default": true }])).as_deref(), Some("s2"));
+    assert_eq!(of(json!([{ "id": "s1" }, { "id": "s2" }])).as_deref(), Some("s1"));
+    let own = json!([{ "id": "default", "note": "The usual (currently Deep 5.5)" }, { "id": "s1" }, { "id": "deep" }]);
+    assert_eq!(of(own).as_deref(), Some("deep"));
+    assert_eq!(of(json!([{ "id": "default" }, { "id": "s1" }])), None, "it does not say which: its program chooses");
+    assert_eq!(of(json!([])), None);
 }
