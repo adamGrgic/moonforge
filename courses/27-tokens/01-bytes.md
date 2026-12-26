@@ -16,66 +16,67 @@ The text below is 17 letters, spaces and signs. How many bytes will it be? Decid
 
 **In practice.** UTF-8 is the most widely used text encoding on the web. Many tokenizers start from its bytes, so that any text at all, in any script, can be turned into numbers.
 
-> **Try it.** Write `bytesIn(letter)`, how many bytes one letter takes: `bytesOf` gives the bytes of any text.
+> **Try it.** Write `bytes_in(letter)`, how many bytes one letter takes: `bytes_of` gives the bytes of any text.
 
-```js start bytes.js
-// How to read this, if JavaScript is new to you:
-//   const gives a name to something that stays as it is, and let to something that changes.
-//   function makes a piece of program with a name. What it is given stands in the brackets,
-//   and return hands back what it made. (one) => bytesIn(one) is a small one without a name.
-//   for (const letter of letters) goes through a list, one thing at a time.
-//   console.log prints what it is given. What follows // on a line is for you to read.
-const TEXT = 'The café is open.';
+```python start bytes.py id=tokens1-bytes-py
+# How to read this, if Python is new to you:
+#   = gives a name to something. Text stands in quotes.
+#   def makes a piece of program with a name. What it is given stands in the brackets,
+#   and return hands back what it made. The lines that belong to it are set in.
+#   for letter in TEXT goes through a text, one letter at a time, or through a list.
+#   if does the lines set in under it only where what it asks is so. > is "more than".
+#   print writes out what it is given. What follows # on a line is for you to read.
+TEXT = 'The café is open.'
 
-// The bytes of a text in UTF-8, as a list of numbers. TextEncoder comes with every browser.
-function bytesOf(text) {
-  return Array.from(new TextEncoder().encode(text));
-}
 
-// How many bytes one letter takes.
-function bytesIn(letter) {
-  return 1;
-}
+# The bytes of a text in UTF-8, as a list of numbers. Every text in Python can encode itself.
+def bytes_of(text):
+    return list(text.encode('utf-8'))
 
-// The text cut into its letters. (A few signs are several put together: they are cut apart.)
-const letters = Array.from(TEXT);
-console.log(TEXT);
-console.log(bytesOf(TEXT).join(' '));
-console.log(letters.length, 'letters, spaces and signs in', bytesOf(TEXT).length, 'bytes');
 
-let counted = 0;
-for (const letter of letters) {
-  counted += bytesIn(letter);
-  if (bytesIn(letter) > 1) console.log(letter, 'takes', bytesIn(letter));
-}
-console.log('bytesIn counts', counted, 'bytes');
-console.log('@bars bytes-in-each-letter', JSON.stringify(letters.map((one) => bytesIn(one))));
+# How many bytes one letter takes.
+def bytes_in(letter):
+    return 1
+
+
+# len says how long something is: how many letters a text has, or how many numbers a list.
+# (A few signs are several put together: Python counts each of those by itself.)
+print(TEXT)
+print(*bytes_of(TEXT))  # the star hands over the numbers one by one, not as a list in brackets
+print(len(TEXT), 'letters, spaces and signs in', len(bytes_of(TEXT)), 'bytes')
+
+counted = 0
+for letter in TEXT:
+    counted += bytes_in(letter)  # += adds to what is there
+    if bytes_in(letter) > 1:
+        print(letter, 'takes', bytes_in(letter))
+print('bytes_in counts', counted, 'bytes')
+# [... for letter in TEXT] is a list with one value for each letter.
+print('@bars bytes-in-each-letter', [bytes_in(letter) for letter in TEXT])
 ```
-```js tests
-{
-  check('a plain letter takes one byte', () => bytesIn('a'), 1);
-  check('and so does a space', () => bytesIn(' '), 1);
-  check('é takes two', () => bytesIn('é'), 2);
-  check('ß takes two as well', () => bytesIn('ß'), 2);
-  check('and so does я', () => bytesIn('я'), 2);
-  check('ह takes three', () => bytesIn('ह'), 3);
-  check('€ takes three', () => bytesIn('€'), 3);
-  check('a smiling face takes four', () => bytesIn('🙂'), 4);
-}
+```python tests
+check('a plain letter takes one byte', lambda: bytes_in('a'), 1)
+check('and so does a space', lambda: bytes_in(' '), 1)
+check('é takes two', lambda: bytes_in('é'), 2)
+check('ß takes two as well', lambda: bytes_in('ß'), 2)
+check('and so does я', lambda: bytes_in('я'), 2)
+check('ह takes three', lambda: bytes_in('ह'), 3)
+check('€ takes three', lambda: bytes_in('€'), 3)
+check('a smiling face takes four', lambda: bytes_in('🙂'), 4)
 ```
 ```done
 18 bytes for 17: `é` took two. Put `€` and `🙂` in the text, and they take three bytes and four.
 ```
-```js answer
-const TEXT = 'The café is open.';
+```python answer
+TEXT = 'The café is open.'
 
-function bytesOf(text) {
-  return Array.from(new TextEncoder().encode(text));
-}
 
-function bytesIn(letter) {
-  return bytesOf(letter).length;
-}
+def bytes_of(text):
+    return list(text.encode('utf-8'))
+
+
+def bytes_in(letter):
+    return len(bytes_of(letter))
 ```
 
 ## The first byte says how many
@@ -85,54 +86,59 @@ The first byte says how long the letter is. Below 128 it is one byte, from 192 t
 
 So a program can read UTF-8 from left to right, and always knows where the next letter begins.
 
-> **Then.** Write `lengthFrom(first)`: how many bytes a letter takes, read from its first byte alone, and 0 for a byte that begins no letter.
+> **Then.** Write `length_from(first)`: how many bytes a letter takes, read from its first byte alone, and 0 for a byte that begins no letter.
 
-```js start first.js on
-// How many bytes a letter takes, read from its first byte. 0 for a byte that begins none.
-// < asks whether a number is below another.
-function lengthFrom(first) {
-  return 1;
-}
+```python start first.py on
+# How many bytes a letter takes, read from its first byte. 0 for a byte that begins none.
+# < asks whether a number is below another.
+def length_from(first):
+    return 1
 
-// [first, ...rest] takes the first byte apart, and keeps the others in rest.
-for (const letter of ['a', 'é', 'я', '€', 'ह', '🙂']) {
-  const [first, ...rest] = bytesOf(letter);
-  console.log(letter, first, rest.join(' '), ' the first says', lengthFrom(first));
-  console.log('   and the rest say', rest.map(lengthFrom).join(' '));
-}
+
+# first, *rest = ... takes the first byte apart, and keeps the others in the list rest.
+for letter in ['a', 'é', 'я', '€', 'ह', '🙂']:
+    first, *rest = bytes_of(letter)
+    print(letter, first, *rest, ' the first says', length_from(first))
+    print('   and the rest say', *[length_from(one) for one in rest])
 ```
-```js tests
-{
-  check('a plain letter', () => [97, 32, 127].map(lengthFrom), [1, 1, 1]);
-  check('two bytes', () => [195, 208, 223].map(lengthFrom), [2, 2, 2]);
-  check('three', () => [224, 226, 239].map(lengthFrom), [3, 3, 3]);
-  check('four', () => [240, 244].map(lengthFrom), [4, 4]);
-  check('a byte that comes after the first begins nothing', () => [128, 169, 191].map(lengthFrom), [0, 0, 0]);
-  const letters = ['a', 'é', 'я', '€', 'ह', '🙂'];
-  check('every letter, by its first byte', () => letters.map((one) => lengthFrom(bytesOf(one)[0])), letters.map(bytesIn));
-}
+```python tests
+def _lengths(row):
+    return [length_from(one) for one in row]
+
+
+_letters = ['a', 'é', 'я', '€', 'ह', '🙂']
+check('a plain letter', lambda: _lengths([97, 32, 127]), [1, 1, 1])
+check('two bytes', lambda: _lengths([195, 208, 223]), [2, 2, 2])
+check('three', lambda: _lengths([224, 226, 239]), [3, 3, 3])
+check('four', lambda: _lengths([240, 244]), [4, 4])
+check('a byte that comes after the first begins nothing', lambda: _lengths([128, 169, 191]), [0, 0, 0])
+check('every letter, by its first byte', lambda: _lengths([bytes_of(one)[0] for one in _letters]), [bytes_in(one) for one in _letters])
 ```
 ```done
 One byte says it all. That is why a program can begin reading anywhere: it skips the bytes from 128 to 191 until it finds a letter's first.
 ```
-```js answer
-const TEXT = 'The café is open.';
+```python answer
+TEXT = 'The café is open.'
 
-function bytesOf(text) {
-  return Array.from(new TextEncoder().encode(text));
-}
 
-function bytesIn(letter) {
-  return bytesOf(letter).length;
-}
+def bytes_of(text):
+    return list(text.encode('utf-8'))
 
-function lengthFrom(first) {
-  if (first < 128) return 1;
-  if (first < 192) return 0;
-  if (first < 224) return 2;
-  if (first < 240) return 3;
-  return 4;
-}
+
+def bytes_in(letter):
+    return len(bytes_of(letter))
+
+
+def length_from(first):
+    if first < 128:
+        return 1
+    if first < 192:
+        return 0
+    if first < 224:
+        return 2
+    if first < 240:
+        return 3
+    return 4
 ```
 
 ## Cut in the middle
@@ -142,55 +148,62 @@ So cut where a letter begins: take the longest beginning of at most so many byte
 
 What will 5 bytes of `a 🙂 b` be? Decide, then run.
 
-> **Then.** Write `cutAt(bytes, most)`: the bytes of the longest beginning, at most `most` long, that cuts no letter in two.
+> **Then.** Write `cut_at(row, most)`: the bytes of the longest beginning, at most `most` long, that cuts no letter in two.
 
-```js start cut.js on
-// The longest beginning of the bytes, at most most of them, that cuts no letter in two.
-// bytes.slice(0, n) is the first n bytes.
-function cutAt(bytes, most) {
-  return bytes.slice(0, most);
-}
+```python start cut.py on
+# The longest beginning of a row of bytes, at most `most` of them, that cuts no letter in two.
+# row[:n] is the first n bytes, and row[at] the byte at place at, counted from 0.
+# while does the lines set in under it again and again, as long as what it asks is so.
+# Past the end there is no row[at], and Python stops with an IndexError. So ask for
+# at < len(row) first: after `and`, the second question is asked only where the first is so.
+def cut_at(row, most):
+    return row[:most]
 
-const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
-for (let most = 1; most <= 7; most++) {
-  const cut = cutAt(bytesOf('a 🙂 b'), most);
-  console.log(most, 'bytes at most:', JSON.stringify(decoder.decode(new Uint8Array(cut))));
-}
+
+# range(1, 8) is the numbers from 1 to 7: the 8 is where it stops.
+for most in range(1, 8):
+    cut = cut_at(bytes_of('a 🙂 b'), most)
+    # Bytes as the text they are. errors='replace' puts the sign that says "no letter here"
+    # where they are none; without it Python stops there. repr is the text in its quotes.
+    text = bytes(cut).decode('utf-8', errors='replace')
+    print(most, 'bytes at most:', repr(text))
 ```
-```js tests
-{
-  check('plain letters are cut anywhere', () => cutAt(bytesOf('abc'), 2), [97, 98]);
-  check('never through é', () => cutAt(bytesOf('café'), 4), [99, 97, 102]);
-  check('but after it', () => cutAt(bytesOf('café'), 5), [99, 97, 102, 195, 169]);
-  check('nor through a face', () => cutAt(bytesOf('a 🙂 b'), 5), [97, 32]);
-  check('the face whole', () => cutAt(bytesOf('a 🙂 b'), 6), [97, 32, 240, 159, 153, 130]);
-  check('too little room for the first letter', () => cutAt(bytesOf('🙂'), 3), []);
-  check('more room than there is', () => cutAt(bytesOf('hi'), 10), [104, 105]);
-  const given = bytesOf('é');
-  check('the bytes it was given stay as they were', () => (cutAt(given, 1), given), [195, 169]);
-}
+```python tests
+check('plain letters are cut anywhere', lambda: cut_at(bytes_of('abc'), 2), [97, 98])
+check('never through é', lambda: cut_at(bytes_of('café'), 4), [99, 97, 102])
+check('but after it', lambda: cut_at(bytes_of('café'), 5), [99, 97, 102, 195, 169])
+check('nor through a face', lambda: cut_at(bytes_of('a 🙂 b'), 5), [97, 32])
+check('the face whole', lambda: cut_at(bytes_of('a 🙂 b'), 6), [97, 32, 240, 159, 153, 130])
+check('too little room for the first letter', lambda: cut_at(bytes_of('🙂'), 3), [])
+check('more room than there is', lambda: cut_at(bytes_of('hi'), 10), [104, 105])
+_given = bytes_of('é')
+check('the bytes it was given stay as they were', lambda: (cut_at(_given, 1), _given)[1], [195, 169])
 ```
 ```done
 A whole letter or none of it, and the first byte of each says where to stop. A program that shows a model's answer as it comes does the same with the bytes of its pieces.
 ```
-```js answer
-function bytesOf(text) {
-  return Array.from(new TextEncoder().encode(text));
-}
+```python answer
+def bytes_of(text):
+    return list(text.encode('utf-8'))
 
-function lengthFrom(first) {
-  if (first < 128) return 1;
-  if (first < 192) return 0;
-  if (first < 224) return 2;
-  if (first < 240) return 3;
-  return 4;
-}
 
-function cutAt(bytes, most) {
-  let at = 0;
-  while (at < bytes.length && at + lengthFrom(bytes[at]) <= most) at += lengthFrom(bytes[at]);
-  return bytes.slice(0, at);
-}
+def length_from(first):
+    if first < 128:
+        return 1
+    if first < 192:
+        return 0
+    if first < 224:
+        return 2
+    if first < 240:
+        return 3
+    return 4
+
+
+def cut_at(row, most):
+    at = 0
+    while at < len(row) and at + length_from(row[at]) <= most:
+        at += length_from(row[at])
+    return row[:at]
 ```
 
 # Count the pairs
@@ -201,84 +214,89 @@ Take two bytes that stand side by side: a **pair**. In `the` the pairs are `th` 
 
 A pair that comes often is worth a number of its own: the next lab gives it one. In English, `th` is everywhere.
 
-The program names each pair by its two bytes with a comma between: `116,104` is `th`. It leaves out a pair with a space in it, so that no pair spans two words. That is this tokenizer's choice, and others choose otherwise.
+The program names each pair by its two bytes in brackets: `(116, 104)` is `th`. It leaves out a pair with a space in it, so that no pair spans two words. That is this tokenizer's choice, and others choose otherwise.
 
 Which pair will come most often here? Decide, then run.
 
 **In practice.** Many tokenizers first split text into words, numbers and spaces, much as this one keeps pairs from spanning a space. Only pairs within one part are then counted.
 
-> **Try it.** Finish `countPairs`: add one to `counts[pair]` for each pair that comes.
+> **Try it.** Finish `count_pairs`: add one to `counts[pair]` for each pair that comes.
 
-```js start pairs.js
-const TEXT = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.';
-const SPACE = 32;
+```python start pairs.py id=tokens1-pairs-py
+TEXT = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.'
+SPACE = 32
 
-function bytesOf(text) {
-  return Array.from(new TextEncoder().encode(text));
-}
 
-// How often each pair of neighbours comes: { '116,104': 7, ... }
-function countPairs(row) {
-  // An empty table. counts[name] is what the table keeps under a name.
-  const counts = {};
-  for (let i = 0; i + 1 < row.length; i++) {
-    // A pair with a space in it is left out: continue goes on to the next i.
-    // === asks whether two things are the same, and || means or.
-    if (row[i] === SPACE || row[i + 1] === SPACE) continue;
-    const pair = row[i] + ',' + row[i + 1];
-    // Add one to counts[pair]. The first time, nothing is there yet:
-    // (counts[pair] || 0) is what is there, or 0 where nothing is.
-  }
-  return counts;
-}
+def bytes_of(text):
+    return list(text.encode('utf-8'))
 
-// A pair as the two letters it stands for.
-function lettersOf(pair) {
-  const bytes = pair.split(',').map(Number);
-  return new TextDecoder('utf-8', { ignoreBOM: true }).decode(new Uint8Array(bytes));
-}
 
-const counts = countPairs(bytesOf(TEXT));
-// The pairs, the commonest first.
-const pairs = Object.keys(counts).sort((one, other) => counts[other] - counts[one]);
-const top = pairs.slice(0, 7);
-console.log(pairs.length, 'different pairs, and the commonest of them:');
-for (const pair of top) console.log(lettersOf(pair), ' ', pair, ' ', counts[pair], 'times');
-const heights = top.map((pair) => counts[pair]);
-if (top.length) console.log('@bars the-commonest-pairs', JSON.stringify(heights));
+# How often each pair of neighbours comes: {(116, 104): 7, ...}
+def count_pairs(row):
+    # An empty table, a dict. counts[name] is what the table keeps under a name.
+    counts = {}
+    # row[1:] is the row without its first number. zip goes along both side by side, so b is
+    # always the number after a. It ends where the shorter one does.
+    for a, b in zip(row, row[1:]):
+        # A pair with a space in it is left out: continue goes on to the next pair.
+        # == asks whether two things are the same.
+        if a == SPACE or b == SPACE:
+            continue
+        pair = (a, b)  # the two numbers as one thing, a tuple, which can be a name in a table
+        # A list, [a, b], cannot: Python stops with a TypeError. And (1, 2) is never the same
+        # as [1, 2], so compare a pair with a pair.
+        # Add one to counts[pair]. The first time, nothing is there yet, and asking for
+        # counts[pair] then stops Python with a KeyError:
+        # counts.get(pair, 0) is what is there, or 0 where nothing is.
+    return counts
+
+
+# A pair as the two letters it stands for.
+def letters_of(pair):
+    return bytes(pair).decode('utf-8', errors='replace')
+
+
+counts = count_pairs(bytes_of(TEXT))
+# The pairs, the commonest first: sorted by what counts.get says of each, and reverse=True puts
+# the most in front. Pairs that come equally often stay in the order they came in.
+pairs = sorted(counts, key=counts.get, reverse=True)
+top = pairs[:7]
+print(len(pairs), 'different pairs, and the commonest of them:')
+for pair in top:
+    print(letters_of(pair), ' ', pair, ' ', counts[pair], 'times')
+if top:  # a list with nothing in it counts as no
+    print('@bars the-commonest-pairs', [counts[pair] for pair in top])
 ```
-```js tests
-{
-  const text = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.';
-  check('each pair is counted', () => countPairs([1, 2, 3]), { '1,2': 1, '2,3': 1 });
-  check('one that comes again is counted again', () => countPairs([1, 2, 1, 2, 1]), { '1,2': 2, '2,1': 2 });
-  check('three alike are two pairs', () => countPairs([7, 7, 7]), { '7,7': 2 });
-  check('a pair with a space in it is left out', () => countPairs([1, 32, 2, 3]), { '2,3': 1 });
-  check('one byte has no pair', () => countPairs([5]), {});
-  check('th comes 7 times in the text', () => countPairs(bytesOf(text))['116,104'], 7);
-  check('and at comes 9 times', () => countPairs(bytesOf(text))['97,116'], 9);
-}
+```python tests
+_text = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.'
+check('each pair is counted', lambda: count_pairs([1, 2, 3]), {(1, 2): 1, (2, 3): 1})
+check('one that comes again is counted again', lambda: count_pairs([1, 2, 1, 2, 1]), {(1, 2): 2, (2, 1): 2})
+check('three alike are two pairs', lambda: count_pairs([7, 7, 7]), {(7, 7): 2})
+check('a pair with a space in it is left out', lambda: count_pairs([1, 32, 2, 3]), {(2, 3): 1})
+check('one byte has no pair', lambda: count_pairs([5]), {})
+check('th comes 7 times in the text', lambda: count_pairs(bytes_of(_text)).get((116, 104)), 7)
+check('and at comes 9 times', lambda: count_pairs(bytes_of(_text)).get((97, 116)), 9)
 ```
 ```done
 `at` comes 9 times, more than `th` or any other pair. It is the first to get a number of its own.
 ```
-```js answer
-const TEXT = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.';
-const SPACE = 32;
+```python answer
+TEXT = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.'
+SPACE = 32
 
-function bytesOf(text) {
-  return Array.from(new TextEncoder().encode(text));
-}
 
-function countPairs(row) {
-  const counts = {};
-  for (let i = 0; i + 1 < row.length; i++) {
-    if (row[i] === SPACE || row[i + 1] === SPACE) continue;
-    const pair = row[i] + ',' + row[i + 1];
-    counts[pair] = (counts[pair] || 0) + 1;
-  }
-  return counts;
-}
+def bytes_of(text):
+    return list(text.encode('utf-8'))
+
+
+def count_pairs(row):
+    counts = {}
+    for a, b in zip(row, row[1:]):
+        if a == SPACE or b == SPACE:
+            continue
+        pair = (a, b)
+        counts[pair] = counts.get(pair, 0) + 1
+    return counts
 ```
 
 ## What the space rule keeps out
@@ -298,59 +316,58 @@ With the rule, as the step before counted them, the commonest pairs of the text 
 
 Count them all, spaces too. Before you run it, read the text again, and say in `SPANNING` how many of the seven commonest pairs will hold a space.
 
-> **Then.** Write `countAll(row)`, which counts every pair, and say in `SPANNING` how many of the seven commonest hold a space.
+> **Then.** Write `count_all(row)`, which counts every pair, and say in `SPANNING` how many of the seven commonest hold a space.
 
-```js start spanning.js on
-// How many of the seven commonest pairs hold a space, once spaces are counted too.
-const SPANNING = null;
+```python start spanning.py on
+# How many of the seven commonest pairs hold a space, once spaces are counted too.
+# None is Python's word for nothing: put your number in its place.
+SPANNING = None
 
-// The same as countPairs, without leaving out the pairs with a space in them.
-function countAll(row) {
-  const counts = {};
-  return counts;
-}
 
-function lettersOf(pair) {
-  const bytes = pair.split(',').map(Number);
-  return new TextDecoder('utf-8', { ignoreBOM: true }).decode(new Uint8Array(bytes));
-}
+# The same as count_pairs, without leaving out the pairs with a space in them.
+def count_all(row):
+    counts = {}
+    return counts
 
-const all = countAll(bytesOf(TEXT));
-const top = Object.keys(all).sort((one, other) => all[other] - all[one]).slice(0, 7);
-for (const pair of top) console.log(JSON.stringify(lettersOf(pair)), ' ', all[pair], 'times');
-console.log('you said', SPANNING, 'of them hold a space');
+
+def letters_of(pair):
+    return bytes(pair).decode('utf-8', errors='replace')
+
+
+every = count_all(bytes_of(TEXT))
+top = sorted(every, key=every.get, reverse=True)[:7]
+for pair in top:
+    print(repr(letters_of(pair)), ' ', every[pair], 'times')
+print('you said', SPANNING, 'of them hold a space')
 ```
-```js tests
-{
-  const text = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.';
-  check('each pair is counted', () => countAll([1, 2, 3]), { '1,2': 1, '2,3': 1 });
-  check('a pair with a space is counted too', () => countAll([1, 32, 2]), { '1,32': 1, '32,2': 1 });
-  check('and two spaces', () => countAll([32, 32]), { '32,32': 1 });
-  check('e and a space, 7 times', () => countAll(bytesOf(text))['101,32'], 7);
-  check('at, as before', () => countAll(bytesOf(text))['97,116'], 9);
-  check('how many of the seven hold a space', () => SPANNING, 4);
-}
+```python tests
+_text = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.'
+check('each pair is counted', lambda: count_all([1, 2, 3]), {(1, 2): 1, (2, 3): 1})
+check('a pair with a space is counted too', lambda: count_all([1, 32, 2]), {(1, 32): 1, (32, 2): 1})
+check('and two spaces', lambda: count_all([32, 32]), {(32, 32): 1})
+check('e and a space, 7 times', lambda: count_all(bytes_of(_text)).get((101, 32)), 7)
+check('at, as before', lambda: count_all(bytes_of(_text)).get((97, 116)), 9)
+check('how many of the seven hold a space', lambda: SPANNING, 4)
 ```
 ```done
 Four of the seven. Counted so, the first joins would go to the ends and starts of words, such as `e ` and ` t`. With the rule, every join goes to a piece of a word.
 ```
-```js answer
-const TEXT = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.';
+```python answer
+TEXT = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.'
 
-function bytesOf(text) {
-  return Array.from(new TextEncoder().encode(text));
-}
 
-function countAll(row) {
-  const counts = {};
-  for (let i = 0; i + 1 < row.length; i++) {
-    const pair = row[i] + ',' + row[i + 1];
-    counts[pair] = (counts[pair] || 0) + 1;
-  }
-  return counts;
-}
+def bytes_of(text):
+    return list(text.encode('utf-8'))
 
-const SPANNING = 4;
+
+def count_all(row):
+    counts = {}
+    for pair in zip(row, row[1:]):
+        counts[pair] = counts.get(pair, 0) + 1
+    return counts
+
+
+SPANNING = 4
 ```
 
 # Join the commonest pair
@@ -432,100 +449,93 @@ How long will the row of 73 be after the join? Decide, then run.
 
 **In practice.** The tokenizers of many language models are built by repeating this join, often tens of thousands of times. Each join adds one piece to the vocabulary: the full list of pieces a model knows.
 
-> **Try it.** Finish `join`: where `a` is here and `b` is next, put `id` and step over both.
+> **Try it.** Finish `join`: where `a` is here and `b` is next, put `new` and step over both.
 
-```js start join.js
-const TEXT = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.';
-const SPACE = 32;
+```python start join.py id=tokens1-join-py
+TEXT = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.'
+SPACE = 32
 
-function bytesOf(text) {
-  return Array.from(new TextEncoder().encode(text));
-}
 
-function countPairs(row) {
-  const counts = {};
-  for (let i = 0; i + 1 < row.length; i++) {
-    if (row[i] === SPACE || row[i + 1] === SPACE) continue;
-    const pair = row[i] + ',' + row[i + 1];
-    counts[pair] = (counts[pair] || 0) + 1;
-  }
-  return counts;
-}
+def bytes_of(text):
+    return list(text.encode('utf-8'))
 
-// The pair that comes most often, as its two numbers, or null where there is no pair.
-// Of pairs that come equally often, it is the one that came first in the row.
-function commonest(counts) {
-  // null stands for nothing yet. for (const pair in counts) goes through the names in the table.
-  let best = null;
-  for (const pair in counts) {
-    if (best === null || counts[pair] > counts[best]) best = pair;
-  }
-  return best === null ? null : best.split(',').map(Number);
-}
 
-// A new row, with id wherever a was followed by b. The row it is given stays as it was.
-function join(row, a, b, id) {
-  const out = [];
-  let i = 0;
-  // while goes round as long as what stands in its brackets is so. && means and.
-  while (i < row.length) {
-    // Where a is here and b is next, put id and step over both.
-    out.push(row[i]);
-    i += 1;
-  }
-  return out;
-}
+def count_pairs(row):
+    counts = {}
+    for a, b in zip(row, row[1:]):
+        if a == SPACE or b == SPACE:
+            continue
+        pair = (a, b)
+        counts[pair] = counts.get(pair, 0) + 1
+    return counts
 
-const bytes = bytesOf(TEXT);
-// [a, b] takes the two numbers of the pair apart, and gives each a name.
-const [a, b] = commonest(countPairs(bytes));
-const row = join(bytes, a, b, 256);
-const letters = new TextDecoder('utf-8', { ignoreBOM: true }).decode(new Uint8Array([a, b]));
-console.log('the commonest pair is', a, 'and', b, 'which is', letters);
-console.log(row.join(' '));
-console.log(bytes.length, 'bytes before,', row.length, 'pieces after');
-console.log('@bars before-and-after', JSON.stringify([bytes.length, row.length]));
+
+# The pair that comes most often, as its two numbers, or None where there is no pair.
+# max goes through the names in the table and takes the one counts.get says the most of.
+# Of pairs that come equally often, it is the one that came first in the row.
+def commonest(counts):
+    return max(counts, key=counts.get, default=None)
+
+
+# A new row, with new wherever a was followed by b. The row it is given stays as it was.
+def join(row, a, b, new):
+    out = []
+    i = 0
+    while i < len(row):
+        # Where a is here and b is next, put new and step over both.
+        # At the last place there is no next: row[i + 1] stops Python there with an IndexError,
+        # so ask for i + 1 < len(row) before it. Lines under else: are done where the if is not so.
+        out.append(row[i])  # append puts one more at the end of a list
+        i += 1
+    return out
+
+
+before = bytes_of(TEXT)
+# a, b = ... takes the two numbers of the pair apart, and gives each a name.
+a, b = commonest(count_pairs(before))
+after = join(before, a, b, 256)
+letters = bytes([a, b]).decode('utf-8', errors='replace')
+print('the commonest pair is', a, 'and', b, 'which is', letters)
+print(*after)
+print(len(before), 'bytes before,', len(after), 'pieces after')
+print('@bars before-and-after', [len(before), len(after)])
 ```
-```js tests
-{
-  const text = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.';
-  check('a pair becomes one piece', () => join([1, 2, 3], 1, 2, 9), [9, 3]);
-  check('every time it comes', () => join([1, 2, 1, 2, 3], 1, 2, 9), [9, 9, 3]);
-  check('also at the end of the row', () => join([3, 1, 2], 1, 2, 9), [3, 9]);
-  check('what is left at the end stays', () => join([1, 2, 1], 1, 2, 9), [9, 1]);
-  check('no piece is used twice', () => join([7, 7, 7], 7, 7, 9), [9, 7]);
-  check('b and then a is another pair', () => join([2, 1, 3], 1, 2, 9), [2, 1, 3]);
-  check('they have to be neighbours', () => join([1, 3, 2], 1, 2, 9), [1, 3, 2]);
-  check('11 is not 1, and 23 is not 2', () => join([11, 2, 1, 23], 1, 2, 9), [11, 2, 1, 23]);
-  check('the text is 9 shorter', () => join(bytesOf(text), 97, 116, 256).length, 64);
-  const given = [1, 2, 3];
-  check('the row it was given stays as it was', () => (join(given, 1, 2, 9), given), [1, 2, 3]);
-}
+```python tests
+_text = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.'
+check('a pair becomes one piece', lambda: join([1, 2, 3], 1, 2, 9), [9, 3])
+check('every time it comes', lambda: join([1, 2, 1, 2, 3], 1, 2, 9), [9, 9, 3])
+check('also at the end of the row', lambda: join([3, 1, 2], 1, 2, 9), [3, 9])
+check('what is left at the end stays', lambda: join([1, 2, 1], 1, 2, 9), [9, 1])
+check('no piece is used twice', lambda: join([7, 7, 7], 7, 7, 9), [9, 7])
+check('b and then a is another pair', lambda: join([2, 1, 3], 1, 2, 9), [2, 1, 3])
+check('they have to be neighbours', lambda: join([1, 3, 2], 1, 2, 9), [1, 3, 2])
+check('11 is not 1, and 23 is not 2', lambda: join([11, 2, 1, 23], 1, 2, 9), [11, 2, 1, 23])
+check('the text is 9 shorter', lambda: len(join(bytes_of(_text), 97, 116, 256)), 64)
+_given = [1, 2, 3]
+check('the row it was given stays as it was', lambda: (join(_given, 1, 2, 9), _given)[1], [1, 2, 3])
 ```
 ```done
 73 bytes are 64 pieces now, and the text is all still there. The next lab is yours alone: one whole round.
 ```
-```js answer
-const TEXT = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.';
+```python answer
+TEXT = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.'
 
-function bytesOf(text) {
-  return Array.from(new TextEncoder().encode(text));
-}
 
-function join(row, a, b, id) {
-  const out = [];
-  let i = 0;
-  while (i < row.length) {
-    if (row[i] === a && row[i + 1] === b) {
-      out.push(id);
-      i += 2;
-    } else {
-      out.push(row[i]);
-      i += 1;
-    }
-  }
-  return out;
-}
+def bytes_of(text):
+    return list(text.encode('utf-8'))
+
+
+def join(row, a, b, new):
+    out = []
+    i = 0
+    while i < len(row):
+        if i + 1 < len(row) and row[i] == a and row[i + 1] == b:
+            out.append(new)
+            i += 2
+        else:
+            out.append(row[i])
+            i += 1
+    return out
 ```
 
 ## Three joins, by hand
@@ -539,55 +549,51 @@ The program shows its own rows once `BY_HAND` holds yours.
 
 > **Then.** Work out the row after all three joins, and write it in `BY_HAND`.
 
-```js start byhand.js on
-// The row of 'aaabaab' after the three joins, as you worked it out on paper.
-const BY_HAND = [];
+```python start byhand.py on
+# The row of 'aaabaab' after the three joins, as you worked it out on paper.
+BY_HAND = []
 
-const JOINS = [[97, 97, 256], [97, 98, 257], [256, 98, 258]];
-if (BY_HAND.length) {
-  let row = bytesOf('aaabaab');
-  console.log('the bytes', row.join(' '));
-  for (const [a, b, id] of JOINS) {
-    row = join(row, a, b, id);
-    console.log('join', a, b, 'into', id, ' gives', row.join(' '));
-  }
-  console.log('you wrote', BY_HAND.join(' '));
-}
+JOINS = [(97, 97, 256), (97, 98, 257), (256, 98, 258)]
+if BY_HAND:
+    row = bytes_of('aaabaab')
+    print('the bytes', *row)
+    for a, b, new in JOINS:
+        row = join(row, a, b, new)
+        print('join', a, b, 'into', new, ' gives', *row)
+    print('you wrote', *BY_HAND)
 ```
-```js tests
-{
-  let row = bytesOf('aaabaab');
-  for (const [a, b, id] of [[97, 97, 256], [97, 98, 257], [256, 98, 258]]) row = join(row, a, b, id);
-  check('written down', () => BY_HAND.length > 0);
-  check('as the three joins give it', () => BY_HAND, row);
-}
+```python tests
+_row = bytes_of('aaabaab')
+for _a, _b, _new in [(97, 97, 256), (97, 98, 257), (256, 98, 258)]:
+    _row = join(_row, _a, _b, _new)
+check('written down', lambda: len(BY_HAND) > 0)
+check('as the three joins give it', lambda: BY_HAND, _row)
 ```
 ```done
 256 257 258. After the first join the third 97 was left alone, and it joined the 98 after it. One join changes what the next one finds.
 ```
-```js answer
-const TEXT = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.';
+```python answer
+TEXT = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.'
 
-function bytesOf(text) {
-  return Array.from(new TextEncoder().encode(text));
-}
 
-function join(row, a, b, id) {
-  const out = [];
-  let i = 0;
-  while (i < row.length) {
-    if (row[i] === a && row[i + 1] === b) {
-      out.push(id);
-      i += 2;
-    } else {
-      out.push(row[i]);
-      i += 1;
-    }
-  }
-  return out;
-}
+def bytes_of(text):
+    return list(text.encode('utf-8'))
 
-const BY_HAND = [256, 257, 258];
+
+def join(row, a, b, new):
+    out = []
+    i = 0
+    while i < len(row):
+        if i + 1 < len(row) and row[i] == a and row[i + 1] == b:
+            out.append(new)
+            i += 2
+        else:
+            out.append(row[i])
+            i += 1
+    return out
+
+
+BY_HAND = [256, 257, 258]
 ```
 
 ## From the left, or the right?
@@ -595,78 +601,75 @@ const BY_HAND = [256, 257, 258];
 
 Is that ever more than where the leftover stands? Could the two ways give rows of different lengths? Say what you think in `AS_LONG` first.
 
-> **Then.** Write `joinFromRight(row, a, b, id)`, and say in `AS_LONG` whether the two ways always give rows as long as each other.
+> **Then.** Write `join_from_right(row, a, b, new)`, and say in `AS_LONG` whether the two ways always give rows as long as each other.
 
-```js start right.js on
-// true or false: whether join and joinFromRight always give rows of the same length.
-const AS_LONG = null;
+```python start right.py on
+# True or False: whether join and join_from_right always give rows of the same length.
+AS_LONG = None
 
-// The same as join, from the right end of the row to the left.
-// out.unshift(x) puts x at the front of out.
-function joinFromRight(row, a, b, id) {
-  return join(row, a, b, id);
-}
 
-for (const row of [[7, 7, 7], [7, 7, 7, 7], [1, 2, 1, 2], [5, 5, 5, 6, 5, 5]]) {
-  console.log(row.join(' '), ' from the left:', join(row, row[0], row[1], 9).join(' '),
-    ' from the right:', joinFromRight(row, row[0], row[1], 9).join(' '));
-}
+# The same as join, from the right end of the row to the left.
+# out.insert(0, x) puts x at the front of out.
+# Take care at place 0: row[i - 1] is then row[-1], which in Python is the last of the row.
+def join_from_right(row, a, b, new):
+    return join(row, a, b, new)
+
+
+for row in [[7, 7, 7], [7, 7, 7, 7], [1, 2, 1, 2], [5, 5, 5, 6, 5, 5]]:
+    a, b = row[0], row[1]
+    print(*row, ' from the left:', *join(row, a, b, 9),
+          ' from the right:', *join_from_right(row, a, b, 9))
 ```
-```js tests
-{
-  check('from the right, the leftover is at the front', () => joinFromRight([7, 7, 7], 7, 7, 9), [7, 9]);
-  check('four alike are two pieces either way', () => joinFromRight([7, 7, 7, 7], 7, 7, 9), [9, 9]);
-  check('two that differ', () => joinFromRight([1, 2, 1, 2, 3], 1, 2, 9), [9, 9, 3]);
-  check('at the very front', () => joinFromRight([1, 2, 3], 1, 2, 9), [9, 3]);
-  check('a run in the middle', () => joinFromRight([5, 5, 5, 6, 5, 5], 5, 5, 9), [5, 9, 6, 9]);
-  check('b and then a is no pair', () => joinFromRight([2, 1], 1, 2, 9), [2, 1]);
-  const given = [7, 7, 7];
-  check('the row it was given stays as it was', () => (joinFromRight(given, 7, 7, 9), given), [7, 7, 7]);
-  check('as long as each other', () => AS_LONG, true);
-}
+```python tests
+check('from the right, the leftover is at the front', lambda: join_from_right([7, 7, 7], 7, 7, 9), [7, 9])
+check('four alike are two pieces either way', lambda: join_from_right([7, 7, 7, 7], 7, 7, 9), [9, 9])
+check('two that differ', lambda: join_from_right([1, 2, 1, 2, 3], 1, 2, 9), [9, 9, 3])
+check('at the very front', lambda: join_from_right([1, 2, 3], 1, 2, 9), [9, 3])
+check('a run in the middle', lambda: join_from_right([5, 5, 5, 6, 5, 5], 5, 5, 9), [5, 9, 6, 9])
+check('b and then a is no pair', lambda: join_from_right([2, 1], 1, 2, 9), [2, 1])
+_given = [7, 7, 7]
+check('the row it was given stays as it was', lambda: (join_from_right(_given, 7, 7, 9), _given)[1], [7, 7, 7])
+check('as long as each other', lambda: AS_LONG, True)
+check('AS_LONG is True or False, and not 1 or 0', lambda: type(AS_LONG) is bool)
 ```
 ```done
 Always as long: only where a pair is twice the same byte can the two differ, and then only in where the leftover stands. Still, the pieces differ, so a tokenizer keeps to one way in training and in use.
 ```
-```js answer
-function join(row, a, b, id) {
-  const out = [];
-  let i = 0;
-  while (i < row.length) {
-    if (row[i] === a && row[i + 1] === b) {
-      out.push(id);
-      i += 2;
-    } else {
-      out.push(row[i]);
-      i += 1;
-    }
-  }
-  return out;
-}
+```python answer
+def join(row, a, b, new):
+    out = []
+    i = 0
+    while i < len(row):
+        if i + 1 < len(row) and row[i] == a and row[i + 1] == b:
+            out.append(new)
+            i += 2
+        else:
+            out.append(row[i])
+            i += 1
+    return out
 
-function joinFromRight(row, a, b, id) {
-  const out = [];
-  let i = row.length - 1;
-  while (i >= 0) {
-    if (i > 0 && row[i - 1] === a && row[i] === b) {
-      out.unshift(id);
-      i -= 2;
-    } else {
-      out.unshift(row[i]);
-      i -= 1;
-    }
-  }
-  return out;
-}
 
-const AS_LONG = true;
+def join_from_right(row, a, b, new):
+    out = []
+    i = len(row) - 1
+    while i >= 0:
+        if i > 0 and row[i - 1] == a and row[i] == b:
+            out.insert(0, new)
+            i -= 2
+        else:
+            out.insert(0, row[i])
+            i -= 1
+    return out
+
+
+AS_LONG = True
 ```
 
 # One whole round
 ## Your own round
 No program to finish here. All of this part goes into one function, and you write it whole. Look back if you must, but write it yourself: that shows what you know.
 
-`oneRound(text)` does one round on a text. It takes the bytes, counts the pairs, finds the commonest, joins it into piece 256 all along the row, and gives back the new row.
+`one_round(text)` does one round on a text. It takes the bytes, counts the pairs, finds the commonest, joins it into piece 256 all along the row, and gives back the new row.
 
 The rules are the ones you have met. A pair with a space in it is not counted. Of pairs that come equally often, the one that came first in the row is taken. No piece is used twice. Where there is no pair at all, the bytes come back as they are.
 
@@ -685,90 +688,84 @@ j --> r[The new row]:::0
 
 **In practice.** Byte pair encoding began as a way to compress data, by this same rule: put a new symbol in place of the commonest pair. Language models took it up later to cut text into pieces.
 
-> **Try it.** Write `oneRound(text)`, with `bytesOf` given and nothing else.
+> **Try it.** Write `one_round(text)`, with `bytes_of` given and nothing else.
 
-```js start round.js
-const TEXTS = ['the cat sat on the mat. the cat ate the rat.', 'ééé', 'a b c'];
-// A space is byte 32.
-const SPACE = 32;
+```python start round.py id=tokens1-round-py
+TEXTS = ['the cat sat on the mat. the cat ate the rat.', 'ééé', 'a b c']
+# A space is byte 32.
+SPACE = 32
 
-// The bytes of a text, as a list of numbers.
-function bytesOf(text) {
-  return Array.from(new TextEncoder().encode(text));
-}
 
-// One round: the bytes of the text, with its commonest pair joined into piece 256.
-function oneRound(text) {
-  return [];
-}
+# The bytes of a text, as a list of numbers.
+def bytes_of(text):
+    return list(text.encode('utf-8'))
 
-for (const text of TEXTS) {
-  const row = oneRound(text);
-  console.log(text);
-  console.log('  ', bytesOf(text).length, 'bytes, and after one round', row.length, 'pieces');
-  console.log('  ', row.join(' '));
-  console.log('@bars bytes-then-pieces', JSON.stringify([bytesOf(text).length, row.length]));
-}
+
+# One round: the bytes of the text, with its commonest pair joined into piece 256.
+# Three things stop Python here: a place past the end of the row, a name that is not in a table
+# yet, and max of an empty table, unless default= says what it gives then.
+def one_round(text):
+    return []
+
+
+for text in TEXTS:
+    row = one_round(text)
+    print(text)
+    print('  ', len(bytes_of(text)), 'bytes, and after one round', len(row), 'pieces')
+    print('  ', *row)
+    print('@bars bytes-then-pieces', [len(bytes_of(text)), len(row)])
 ```
-```js tests
-{
-  const sentence = [116, 104, 101, 32, 99, 256, 32, 115, 256, 32, 111, 110, 32, 116, 104, 101, 32, 109, 256];
-  const apart = [120, 32, 121, 32, 120, 32, 121, 32, 120, 32, 121, 32, 256];
-  check('the commonest pair becomes piece 256', () => oneRound('aaab'), [256, 97, 98]);
-  check('all along the row', () => oneRound('abcabcab'), [256, 99, 256, 99, 256]);
-  check('no piece is used twice', () => oneRound('aaaa'), [256, 256]);
-  check('and one may be left over', () => oneRound('aaa'), [256, 97]);
-  check('a pair with a space in it is not counted', () => oneRound('x y x y x y zz'), apart);
-  check('three alike are two pairs, as before', () => oneRound('bcbc aaaa'), [98, 99, 98, 99, 32, 256, 256]);
-  check('spaces stay where they were, also at the ends', () => oneRound(' ab  ab '), [32, 256, 32, 32, 256, 32]);
-  check('a space after a letter of two bytes', () => oneRound('é ab ab'), [195, 169, 32, 256, 32, 256]);
-  check('of pairs that come equally often, the one that came first', () => oneRound('abcd'), [256, 99, 100]);
-  check('the first in the row, not the lowest bytes', () => oneRound('dcba'), [256, 98, 97]);
-  check('of two pairs that come twice, the one that came first', () => oneRound('abcdcd ab'), [256, 99, 100, 99, 100, 32, 256]);
-  check('with no pair at all, the bytes as they are', () => oneRound('a b c'), [97, 32, 98, 32, 99]);
-  check('one letter is its bytes', () => oneRound('a'), [97]);
-  check('an empty text is an empty row', () => oneRound(''), []);
-  check('a letter of two bytes is a pair itself', () => oneRound('ééé'), [256, 256, 256]);
-  check('a whole sentence', () => oneRound('the cat sat on the mat'), sentence);
-}
+```python tests
+_sentence = [116, 104, 101, 32, 99, 256, 32, 115, 256, 32, 111, 110, 32, 116, 104, 101, 32, 109, 256]
+_apart = [120, 32, 121, 32, 120, 32, 121, 32, 120, 32, 121, 32, 256]
+check('the commonest pair becomes piece 256', lambda: one_round('aaab'), [256, 97, 98])
+check('all along the row', lambda: one_round('abcabcab'), [256, 99, 256, 99, 256])
+check('no piece is used twice', lambda: one_round('aaaa'), [256, 256])
+check('and one may be left over', lambda: one_round('aaa'), [256, 97])
+check('a pair with a space in it is not counted', lambda: one_round('x y x y x y zz'), _apart)
+check('three alike are two pairs, as before', lambda: one_round('bcbc aaaa'), [98, 99, 98, 99, 32, 256, 256])
+check('spaces stay where they were, also at the ends', lambda: one_round(' ab  ab '), [32, 256, 32, 32, 256, 32])
+check('a space after a letter of two bytes', lambda: one_round('é ab ab'), [195, 169, 32, 256, 32, 256])
+check('of pairs that come equally often, the one that came first', lambda: one_round('abcd'), [256, 99, 100])
+check('the first in the row, not the lowest bytes', lambda: one_round('dcba'), [256, 98, 97])
+check('of two pairs that come twice, the one that came first', lambda: one_round('abcdcd ab'), [256, 99, 100, 99, 100, 32, 256])
+check('with no pair at all, the bytes as they are', lambda: one_round('a b c'), [97, 32, 98, 32, 99])
+check('one letter is its bytes', lambda: one_round('a'), [97])
+check('an empty text is an empty row', lambda: one_round(''), [])
+check('a letter of two bytes is a pair itself', lambda: one_round('ééé'), [256, 256, 256])
+check('a whole sentence', lambda: one_round('the cat sat on the mat'), _sentence)
 ```
 ```done
 Three: each `é` was a pair of bytes, and became a piece. One round, and all of it yours. The next part does round after round.
 ```
-```js answer
-const SPACE = 32;
+```python answer
+SPACE = 32
 
-function bytesOf(text) {
-  return Array.from(new TextEncoder().encode(text));
-}
 
-function oneRound(text) {
-  const row = bytesOf(text);
-  const counts = {};
-  for (let i = 0; i + 1 < row.length; i++) {
-    if (row[i] === SPACE || row[i + 1] === SPACE) continue;
-    const pair = row[i] + ',' + row[i + 1];
-    counts[pair] = (counts[pair] || 0) + 1;
-  }
-  let best = null;
-  for (const pair in counts) {
-    if (best === null || counts[pair] > counts[best]) best = pair;
-  }
-  if (best === null) return row;
-  const [a, b] = best.split(',').map(Number);
-  const out = [];
-  let i = 0;
-  while (i < row.length) {
-    if (row[i] === a && row[i + 1] === b) {
-      out.push(256);
-      i += 2;
-    } else {
-      out.push(row[i]);
-      i += 1;
-    }
-  }
-  return out;
-}
+def bytes_of(text):
+    return list(text.encode('utf-8'))
+
+
+def one_round(text):
+    row = bytes_of(text)
+    counts = {}
+    for a, b in zip(row, row[1:]):
+        if a == SPACE or b == SPACE:
+            continue
+        counts[(a, b)] = counts.get((a, b), 0) + 1
+    if not counts:
+        return row
+    best = max(counts, key=counts.get)
+    out = []
+    i = 0
+    while i < len(row):
+        if i + 1 < len(row) and (row[i], row[i + 1]) == best:
+            out.append(256)
+            i += 2
+        else:
+            out.append(row[i])
+            i += 1
+    return out
 ```
 
 ## In other writing
@@ -776,81 +773,74 @@ The same round on other writing. In Russian most letters are two bytes, and in H
 
 So what will the first piece be? In `кот и кошка`, and in `मेरा नाम`, will it spell a letter, or something less? Decide, then run.
 
-> **Then.** Write `firstPiece(text)`: the two numbers the round joins into piece 256, or `null` where it joins none.
+> **Then.** Write `first_piece(text)`: the two numbers the round joins into piece 256, or `None` where it joins none.
 
-```js start other.js on
-// The pair one round joins into piece 256, as its two numbers; null where there is no pair.
-function firstPiece(text) {
-  return null;
-}
+```python start other.py on
+# The pair one round joins into piece 256, as its two numbers, (a, b); None where there is no pair.
+def first_piece(text):
+    return None
 
-const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
-for (const text of ['the cat sat', 'кот и кошка', 'γάτα και γατάκι', 'मेरा नाम']) {
-  const pair = firstPiece(text);
-  const spelt = pair ? JSON.stringify(decoder.decode(new Uint8Array(pair))) : 'nothing';
-  console.log(text, ' its first piece is', pair, 'which spells', spelt);
-}
+
+for text in ['the cat sat', 'кот и кошка', 'γάτα και γατάκι', 'मेरा नाम']:
+    pair = first_piece(text)
+    spelt = 'nothing'
+    if pair:  # None counts as no
+        spelt = repr(bytes(pair).decode('utf-8', errors='replace'))
+    print(text, ' its first piece is', pair, 'which spells', spelt)
 ```
-```js tests
-{
-  check('the commonest pair', () => firstPiece('aaab'), [97, 97]);
-  check('of pairs as common, the first in the row', () => firstPiece('dcba'), [100, 99]);
-  check('with no pair, nothing', () => firstPiece('a b'), null);
-  check('in Russian, a whole letter', () => firstPiece('кот и кошка'), [208, 186]);
-  check('in Greek, a whole letter', () => firstPiece('γάτα και γατάκι'), [206, 177]);
-  check('in Hindi, the first two bytes of one', () => firstPiece('मेरा नाम'), [224, 164]);
-}
+```python tests
+# The two numbers may stand in square brackets as well.
+def _piece(text):
+    pair = first_piece(text)
+    return tuple(pair) if isinstance(pair, list) else pair
+
+
+check('the commonest pair', lambda: _piece('aaab'), (97, 97))
+check('of pairs as common, the first in the row', lambda: _piece('dcba'), (100, 99))
+check('with no pair, nothing', lambda: _piece('a b'), None)
+check('in Russian, a whole letter', lambda: _piece('кот и кошка'), (208, 186))
+check('in Greek, a whole letter', lambda: _piece('γάτα και γατάκι'), (206, 177))
+check('in Hindi, the first two bytes of one', lambda: _piece('मेरा नाम'), (224, 164))
 ```
 ```done
 In Russian and Greek a whole letter. In Hindi two bytes of three, which alone spell no letter at all: nearly every Devanagari letter begins 224 164. A piece is bytes that come together, and need not be a letter.
 ```
-```js answer
-const SPACE = 32;
+```python answer
+SPACE = 32
 
-function bytesOf(text) {
-  return Array.from(new TextEncoder().encode(text));
-}
 
-function oneRound(text) {
-  const row = bytesOf(text);
-  const counts = {};
-  for (let i = 0; i + 1 < row.length; i++) {
-    if (row[i] === SPACE || row[i + 1] === SPACE) continue;
-    const pair = row[i] + ',' + row[i + 1];
-    counts[pair] = (counts[pair] || 0) + 1;
-  }
-  let best = null;
-  for (const pair in counts) {
-    if (best === null || counts[pair] > counts[best]) best = pair;
-  }
-  if (best === null) return row;
-  const [a, b] = best.split(',').map(Number);
-  const out = [];
-  let i = 0;
-  while (i < row.length) {
-    if (row[i] === a && row[i + 1] === b) {
-      out.push(256);
-      i += 2;
-    } else {
-      out.push(row[i]);
-      i += 1;
-    }
-  }
-  return out;
-}
+def bytes_of(text):
+    return list(text.encode('utf-8'))
 
-function firstPiece(text) {
-  const row = bytesOf(text);
-  const counts = {};
-  for (let i = 0; i + 1 < row.length; i++) {
-    if (row[i] === SPACE || row[i + 1] === SPACE) continue;
-    const pair = row[i] + ',' + row[i + 1];
-    counts[pair] = (counts[pair] || 0) + 1;
-  }
-  let best = null;
-  for (const pair in counts) {
-    if (best === null || counts[pair] > counts[best]) best = pair;
-  }
-  return best === null ? null : best.split(',').map(Number);
-}
+
+def one_round(text):
+    row = bytes_of(text)
+    counts = {}
+    for a, b in zip(row, row[1:]):
+        if a == SPACE or b == SPACE:
+            continue
+        counts[(a, b)] = counts.get((a, b), 0) + 1
+    if not counts:
+        return row
+    best = max(counts, key=counts.get)
+    out = []
+    i = 0
+    while i < len(row):
+        if i + 1 < len(row) and (row[i], row[i + 1]) == best:
+            out.append(256)
+            i += 2
+        else:
+            out.append(row[i])
+            i += 1
+    return out
+
+
+def first_piece(text):
+    row = bytes_of(text)
+    counts = {}
+    for a, b in zip(row, row[1:]):
+        if a == SPACE or b == SPACE:
+            continue
+        counts[(a, b)] = counts.get((a, b), 0) + 1
+    return max(counts, key=counts.get, default=None)
 ```

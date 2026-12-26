@@ -6,7 +6,7 @@ joins: lm | Language models
 ## Round after round
 One join made the row shorter. Do it again, on the new row.
 
-A joined piece counts like any other. Once `th` is piece 257, the pair `257,101` is `th` and then `e`. Where that is now the commonest, it becomes piece 258, `the`. So pieces grow.
+A joined piece counts like any other. Once `th` is piece 257, the pair `(257, 101)` is `th` and then `e`. Where that is the commonest, it becomes piece 258, `the`. So pieces grow.
 
 Each round is the same: count the pairs, take the commonest, join it into the next free number, and write the join down. Of equally common pairs, the one that came first is taken.
 
@@ -28,140 +28,142 @@ Will any piece hold a full stop? Decide, then run.
 
 > **Try it.** Fill in the loop of `learn`: join the pair along the row, and keep it in `joins`.
 
-```js start learn.js
-const TRAINING = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.';
-const SPACE = 32;
+```python start learn.py id=tokens2-learn-py
+TRAINING = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.'
+SPACE = 32
 
-// The joins learned from a text, in their order. Join number n makes piece 256 + n.
-function learn(text, howMany) {
-  let row = bytesOf(text);
-  const joins = [];
-  for (let n = 0; n < howMany; n++) {
-    const pair = commonest(countPairs(row));
-    if (pair === null) break;
-    // Join the pair into piece 256 + n. join gives a new row: keep it in row.
-    // Then keep the pair in joins. Its two numbers are pair[0] and pair[1].
-  }
-  return joins;
-}
 
-const joins = learn(TRAINING, 7);
-// What each piece spells, as bytes: to show the pieces.
-const spelt = {};
-for (let byte = 0; byte < 256; byte++) spelt[byte] = [byte];
-let row = bytesOf(TRAINING);
-console.log('@line pieces-in-the-row 0', row.length);
-// forEach goes through the joins: [a, b] is a join's two numbers, and n is its place in the list.
-joins.forEach(([a, b], n) => {
-  spelt[256 + n] = spelt[a].concat(spelt[b]);
-  row = join(row, a, b, 256 + n);
-  console.log(256 + n, 'is', a, 'and', b, 'which spell', textOf(spelt[256 + n]));
-  console.log('@line pieces-in-the-row', n + 1, row.length);
-});
-console.log(row.length, 'pieces:', row.map((piece) => textOf(spelt[piece])).join('|'));
+# The joins learned from a text, in their order. Join number n makes piece 256 + n.
+def learn(text, how_many):
+    row = bytes_of(text)
+    joins = []
+    for n in range(how_many):  # the numbers from 0 up to how_many, and not how_many itself
+        pair = commonest(count_pairs(row))
+        if pair is None:  # asks whether there is nothing
+            break  # leaves the loop
+        # Join the pair into piece 256 + n. join gives a new row: keep it in row.
+        # Then keep the pair in joins. Its two numbers are pair[0] and pair[1].
+    return joins
 
-// Bytes as the text they are. ignoreBOM keeps every byte, also a mark some files begin with.
-function textOf(bytes) {
-  return new TextDecoder('utf-8', { ignoreBOM: true }).decode(new Uint8Array(bytes));
-}
 
-// What the first part built, as it was. There is nothing to change below here.
-function bytesOf(text) {
-  return Array.from(new TextEncoder().encode(text));
-}
+# What the first part built, as it was. There is nothing to change below here.
+def bytes_of(text):
+    return list(text.encode('utf-8'))
 
-function countPairs(row) {
-  const counts = {};
-  for (let i = 0; i + 1 < row.length; i++) {
-    if (row[i] === SPACE || row[i + 1] === SPACE) continue;
-    const pair = row[i] + ',' + row[i + 1];
-    counts[pair] = (counts[pair] || 0) + 1;
-  }
-  return counts;
-}
 
-function commonest(counts) {
-  let best = null;
-  for (const pair in counts) {
-    if (best === null || counts[pair] > counts[best]) best = pair;
-  }
-  return best === null ? null : best.split(',').map(Number);
-}
+def count_pairs(row):
+    counts = {}
+    for a, b in zip(row, row[1:]):
+        if a == SPACE or b == SPACE:
+            continue
+        pair = (a, b)
+        counts[pair] = counts.get(pair, 0) + 1
+    return counts
 
-// found ? id : row[i] is id where found is true, and row[i] where it is not.
-function join(row, a, b, id) {
-  const out = [];
-  let i = 0;
-  while (i < row.length) {
-    const found = row[i] === a && row[i + 1] === b;
-    out.push(found ? id : row[i]);
-    i += found ? 2 : 1;
-  }
-  return out;
-}
+
+def commonest(counts):
+    return max(counts, key=counts.get, default=None)
+
+
+def join(row, a, b, new):
+    out = []
+    i = 0
+    while i < len(row):
+        if i + 1 < len(row) and row[i] == a and row[i + 1] == b:
+            out.append(new)
+            i += 2
+        else:
+            out.append(row[i])
+            i += 1
+    return out
+
+
+# Bytes as the text they are.
+def text_of(row):
+    return bytes(row).decode('utf-8', errors='replace')
+
+
+joins = learn(TRAINING, 7)
+# What each piece spells, as bytes: to show the pieces. This makes a table with a name for each
+# number below 256, and + puts one list after another.
+spelt = {byte: [byte] for byte in range(256)}
+row = bytes_of(TRAINING)
+print('@line pieces-in-the-row 0', len(row))
+# enumerate gives each join with its place in the list: n is the place, and a and b its numbers.
+for n, (a, b) in enumerate(joins):
+    new = 256 + n
+    spelt[new] = spelt[a] + spelt[b]
+    row = join(row, a, b, new)
+    print(new, 'is', a, 'and', b, 'which spell', text_of(spelt[new]))
+    print('@line pieces-in-the-row', n + 1, len(row))
+# '|'.join(texts) is the texts as one, with | between them. It is Python's own, and no join of ours.
+print(len(row), 'pieces:', '|'.join([text_of(spelt[piece]) for piece in row]))
 ```
-```js tests
-{
-  const text = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.';
-  const seven = [[97, 116], [116, 104], [257, 101], [99, 256], [256, 46], [115, 256], [111, 110]];
-  check('one round keeps the commonest pair', () => learn('aaab', 1), [[97, 97]]);
-  check('as many joins as were asked for', () => learn('abababab', 1).length, 1);
-  check('a piece that was joined is joined again', () => learn('abababab', 2), [[97, 98], [256, 256]]);
-  check('each join makes the next free number', () => learn('abab cdcd abab', 3), [[97, 98], [256, 256], [99, 100]]);
-  check('it stops where no pair is left', () => learn('ab', 5), [[97, 98]]);
-  check('the seven joins of the text', () => learn(text, 7), seven);
-}
+```python tests
+# A join may be kept in round brackets or in square ones.
+def _pairs(joins):
+    if not isinstance(joins, list):
+        return joins
+    return [tuple(one) if isinstance(one, list) else one for one in joins]
+
+
+_text = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.'
+_seven = [(97, 116), (116, 104), (257, 101), (99, 256), (256, 46), (115, 256), (111, 110)]
+check('one round keeps the commonest pair', lambda: _pairs(learn('aaab', 1)), [(97, 97)])
+check('as many joins as were asked for', lambda: len(learn('abababab', 1)), 1)
+check('a piece that was joined is joined again', lambda: _pairs(learn('abababab', 2)), [(97, 98), (256, 256)])
+check('each join makes the next free number', lambda: _pairs(learn('abab cdcd abab', 3)), [(97, 98), (256, 256), (99, 100)])
+check('it stops where no pair is left', lambda: _pairs(learn('ab', 5)), [(97, 98)])
+check('the seven joins of the text', lambda: _pairs(learn(_text, 7)), _seven)
 ```
 ```done
 Seven joins, and 73 bytes are 40 pieces. One of them is `at.`, full stop and all: a piece need not be a word. A real tokenizer does much the same on a great deal of text, and learns tens of thousands of joins.
 ```
-```js answer
-const SPACE = 32;
+```python answer
+SPACE = 32
 
-function learn(text, howMany) {
-  let row = bytesOf(text);
-  const joins = [];
-  for (let n = 0; n < howMany; n++) {
-    const pair = commonest(countPairs(row));
-    if (pair === null) break;
-    row = join(row, pair[0], pair[1], 256 + n);
-    joins.push(pair);
-  }
-  return joins;
-}
 
-function bytesOf(text) {
-  return Array.from(new TextEncoder().encode(text));
-}
+def learn(text, how_many):
+    row = bytes_of(text)
+    joins = []
+    for n in range(how_many):
+        pair = commonest(count_pairs(row))
+        if pair is None:
+            break
+        row = join(row, pair[0], pair[1], 256 + n)
+        joins.append(pair)
+    return joins
 
-function countPairs(row) {
-  const counts = {};
-  for (let i = 0; i + 1 < row.length; i++) {
-    if (row[i] === SPACE || row[i + 1] === SPACE) continue;
-    const pair = row[i] + ',' + row[i + 1];
-    counts[pair] = (counts[pair] || 0) + 1;
-  }
-  return counts;
-}
 
-function commonest(counts) {
-  let best = null;
-  for (const pair in counts) {
-    if (best === null || counts[pair] > counts[best]) best = pair;
-  }
-  return best === null ? null : best.split(',').map(Number);
-}
+def bytes_of(text):
+    return list(text.encode('utf-8'))
 
-function join(row, a, b, id) {
-  const out = [];
-  let i = 0;
-  while (i < row.length) {
-    const found = row[i] === a && row[i + 1] === b;
-    out.push(found ? id : row[i]);
-    i += found ? 2 : 1;
-  }
-  return out;
-}
+
+def count_pairs(row):
+    counts = {}
+    for a, b in zip(row, row[1:]):
+        if a == SPACE or b == SPACE:
+            continue
+        pair = (a, b)
+        counts[pair] = counts.get(pair, 0) + 1
+    return counts
+
+
+def commonest(counts):
+    return max(counts, key=counts.get, default=None)
+
+
+def join(row, a, b, new):
+    out = []
+    i = 0
+    while i < len(row):
+        if i + 1 < len(row) and row[i] == a and row[i + 1] == b:
+            out.append(new)
+            i += 2
+        else:
+            out.append(row[i])
+            i += 1
+    return out
 ```
 
 ## When to stop
@@ -169,109 +171,102 @@ Each join makes the row shorter, until one does not. Ask `learn` for a hundred j
 
 The line shows how long the row is after each number of joins. How short can this text get? And why does it stop there? Decide, then run.
 
-> **Then.** Write `enoughJoins(text, most)`: the fewest joins that bring the row to at most `most` pieces, or `null` where no number of joins will.
+> **Then.** Write `enough_joins(text, most)`: the fewest joins that bring the row to at most `most` pieces, or `None` where no number of joins will.
 
-```js start enough.js on
-// The row of a text after the joins it learned, done in their order.
-function rowAfter(text, joins) {
-  let row = bytesOf(text);
-  joins.forEach(([a, b], n) => {
-    row = join(row, a, b, 256 + n);
-  });
-  return row;
-}
+```python start enough.py on
+# The row of a text after the joins it learned, done in their order.
+def row_after(text, joins):
+    row = bytes_of(text)
+    for n, (a, b) in enumerate(joins):
+        row = join(row, a, b, 256 + n)
+    return row
 
-// The fewest joins that bring the row to most pieces or fewer, or null where none do.
-function enoughJoins(text, most) {
-  return 0;
-}
 
-const TEXT = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.';
-for (let n = 0; n <= 20; n++) {
-  console.log('@line pieces-after-n-joins', n, rowAfter(TEXT, learn(TEXT, n)).length);
-}
-for (const most of [64, 40, 35, 30]) {
-  console.log('at most', most, 'pieces takes', enoughJoins(TEXT, most), 'joins');
-}
+# The fewest joins that bring the row to most pieces or fewer, or None where none do.
+def enough_joins(text, most):
+    return 0
+
+
+TEXT = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.'
+for n in range(21):
+    print('@line pieces-after-n-joins', n, len(row_after(TEXT, learn(TEXT, n))))
+for most in [64, 40, 35, 30]:
+    print('at most', most, 'pieces takes', enough_joins(TEXT, most), 'joins')
 ```
-```js tests
-{
-  const text = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.';
-  check('short enough already', () => enoughJoins(text, 73), 0);
-  check('one join', () => enoughJoins(text, 64), 1);
-  check('forty pieces', () => enoughJoins(text, 40), 7);
-  check('as short as it gets', () => enoughJoins(text, 35), 12);
-  check('shorter than that, never', () => enoughJoins(text, 30), null);
-  check('a small one', () => enoughJoins('abab', 2), 1);
-  check('two words of two letters', () => enoughJoins('ab cd', 2), null);
-}
+```python tests
+_text = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.'
+check('short enough already', lambda: enough_joins(_text, 73), 0)
+check('one join', lambda: enough_joins(_text, 64), 1)
+check('forty pieces', lambda: enough_joins(_text, 40), 7)
+check('as short as it gets', lambda: enough_joins(_text, 35), 12)
+check('shorter than that, never', lambda: enough_joins(_text, 30), None)
+check('a small one', lambda: enough_joins('abab', 2), 1)
+check('two words of two letters', lambda: enough_joins('ab cd', 2), None)
 ```
 ```done
 Seven joins for 40 pieces, twelve for 35, and then no pair is left: every word is one piece, with a space between. A tokenizer learns no more joins than its text holds.
 ```
-```js answer
-const SPACE = 32;
+```python answer
+SPACE = 32
 
-function learn(text, howMany) {
-  let row = bytesOf(text);
-  const joins = [];
-  for (let n = 0; n < howMany; n++) {
-    const pair = commonest(countPairs(row));
-    if (pair === null) break;
-    row = join(row, pair[0], pair[1], 256 + n);
-    joins.push(pair);
-  }
-  return joins;
-}
 
-function bytesOf(text) {
-  return Array.from(new TextEncoder().encode(text));
-}
+def learn(text, how_many):
+    row = bytes_of(text)
+    joins = []
+    for n in range(how_many):
+        pair = commonest(count_pairs(row))
+        if pair is None:
+            break
+        row = join(row, pair[0], pair[1], 256 + n)
+        joins.append(pair)
+    return joins
 
-function countPairs(row) {
-  const counts = {};
-  for (let i = 0; i + 1 < row.length; i++) {
-    if (row[i] === SPACE || row[i + 1] === SPACE) continue;
-    const pair = row[i] + ',' + row[i + 1];
-    counts[pair] = (counts[pair] || 0) + 1;
-  }
-  return counts;
-}
 
-function commonest(counts) {
-  let best = null;
-  for (const pair in counts) {
-    if (best === null || counts[pair] > counts[best]) best = pair;
-  }
-  return best === null ? null : best.split(',').map(Number);
-}
+def bytes_of(text):
+    return list(text.encode('utf-8'))
 
-function join(row, a, b, id) {
-  const out = [];
-  let i = 0;
-  while (i < row.length) {
-    const found = row[i] === a && row[i + 1] === b;
-    out.push(found ? id : row[i]);
-    i += found ? 2 : 1;
-  }
-  return out;
-}
 
-function rowAfter(text, joins) {
-  let row = bytesOf(text);
-  joins.forEach(([a, b], n) => {
-    row = join(row, a, b, 256 + n);
-  });
-  return row;
-}
+def count_pairs(row):
+    counts = {}
+    for a, b in zip(row, row[1:]):
+        if a == SPACE or b == SPACE:
+            continue
+        pair = (a, b)
+        counts[pair] = counts.get(pair, 0) + 1
+    return counts
 
-function enoughJoins(text, most) {
-  for (let n = 0; ; n++) {
-    const joins = learn(text, n);
-    if (rowAfter(text, joins).length <= most) return n;
-    if (joins.length < n) return null;
-  }
-}
+
+def commonest(counts):
+    return max(counts, key=counts.get, default=None)
+
+
+def join(row, a, b, new):
+    out = []
+    i = 0
+    while i < len(row):
+        if i + 1 < len(row) and row[i] == a and row[i + 1] == b:
+            out.append(new)
+            i += 2
+        else:
+            out.append(row[i])
+            i += 1
+    return out
+
+
+def row_after(text, joins):
+    row = bytes_of(text)
+    for n, (a, b) in enumerate(joins):
+        row = join(row, a, b, 256 + n)
+    return row
+
+
+def enough_joins(text, most):
+    # Each join makes the row at least one shorter, so there are never more joins than bytes.
+    joins = learn(text, len(bytes_of(text)))
+    for n in range(len(joins) + 1):
+        if len(row_after(text, joins[:n])) <= most:
+            return n
+    return None
 ```
 
 # Text into pieces
@@ -306,98 +301,95 @@ Which will be more pieces when you are done, `that cat` or `a dog`? Decide, then
 
 > **Try it.** Write `encode`: do every join on the row, the first one first, where join number `k` makes piece `256 + k`.
 
-```js start encode.js
-// What the last lab learned: seven joins, in their order. Join number k makes piece 256 + k.
-const JOINS = [[97, 116], [116, 104], [257, 101], [99, 256], [256, 46], [115, 256], [111, 110]];
+```python start encode.py id=tokens2-encode-py
+# What the last lab learned: seven joins, in their order. Join number k makes piece 256 + k.
+JOINS = [(97, 116), (116, 104), (257, 101), (99, 256), (256, 46), (115, 256), (111, 110)]
 
-// A text as its row of pieces.
-function encode(text, joins) {
-  let row = bytesOf(text);
-  // Do every join on the row, the first one first.
-  return row;
-}
 
-const names = namesOf(JOINS);
-for (const text of ['the cat sat on the mat.', 'that cat', 'a dog']) {
-  const row = encode(text, JOINS);
-  console.log(text);
-  console.log('  ', row.join(' '));
-  console.log('  ', row.map((piece) => names[piece]).join('|'));
-  console.log('  ', bytesOf(text).length, 'bytes,', row.length, 'pieces');
-  console.log('@bars bytes-and-pieces', JSON.stringify([bytesOf(text).length, row.length]));
-}
+# A text as its row of pieces.
+def encode(text, joins):
+    row = bytes_of(text)
+    # Do every join on the row, the first one first.
+    # enumerate, as in the last lab, gives each join with its place in the list.
+    return row
 
-// What was built before, as it was. There is nothing to change below here.
-function bytesOf(text) {
-  return Array.from(new TextEncoder().encode(text));
-}
 
-function join(row, a, b, id) {
-  const out = [];
-  let i = 0;
-  while (i < row.length) {
-    const found = row[i] === a && row[i + 1] === b;
-    out.push(found ? id : row[i]);
-    i += found ? 2 : 1;
-  }
-  return out;
-}
+# What was built before, as it was. There is nothing to change below here.
+def bytes_of(text):
+    return list(text.encode('utf-8'))
 
-// What each piece spells, to show it: names[256] is 'at'.
-function namesOf(joins) {
-  const spelt = {};
-  for (let byte = 0; byte < 256; byte++) spelt[byte] = [byte];
-  joins.forEach(([a, b], k) => {
-    spelt[256 + k] = spelt[a].concat(spelt[b]);
-  });
-  const names = {};
-  const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
-  for (const piece in spelt) names[piece] = decoder.decode(new Uint8Array(spelt[piece]));
-  return names;
-}
+
+def join(row, a, b, new):
+    out = []
+    i = 0
+    while i < len(row):
+        if i + 1 < len(row) and row[i] == a and row[i + 1] == b:
+            out.append(new)
+            i += 2
+        else:
+            out.append(row[i])
+            i += 1
+    return out
+
+
+# What each piece spells, to show it: names[256] is 'at'.
+def names_of(joins):
+    spelt = {byte: [byte] for byte in range(256)}
+    for k, (a, b) in enumerate(joins):
+        spelt[256 + k] = spelt[a] + spelt[b]
+    # items gives each name in a table with what is kept under it.
+    return {piece: bytes(row).decode('utf-8', errors='replace') for piece, row in spelt.items()}
+
+
+names = names_of(JOINS)
+for text in ['the cat sat on the mat.', 'that cat', 'a dog']:
+    row = encode(text, JOINS)
+    print(text)
+    print('  ', *row)
+    print('  ', '|'.join([names[piece] for piece in row]))
+    print('  ', len(bytes_of(text)), 'bytes,', len(row), 'pieces')
+    print('@bars bytes-and-pieces', [len(bytes_of(text)), len(row)])
 ```
-```js tests
-{
-  const seven = [[97, 116], [116, 104], [257, 101], [99, 256], [256, 46], [115, 256], [111, 110]];
-  const whole = [258, 32, 259, 32, 261, 32, 262, 32, 258, 32, 109, 260];
-  check('with no joins, the bytes', () => encode('hi', []), [104, 105]);
-  check('spaces at the ends are bytes too, and are kept', () => encode(' hi ', []), [32, 104, 105, 32]);
-  check('and so are two spaces in a row', () => encode('at  at', seven), [256, 32, 32, 256]);
-  check('one join, wherever it fits', () => encode('abab', [[97, 98]]), [256, 256]);
-  check('each join makes its own piece', () => encode('abab cd', [[97, 98], [99, 100]]), [256, 256, 32, 257]);
-  check('a join of a piece that was joined', () => encode('abc', [[97, 98], [256, 99]]), [257]);
-  check('words of the training text are a piece each', () => encode('the cat', seven), [258, 32, 259]);
-  check('a word it never saw stays in bytes', () => encode('dog', seven), [100, 111, 103]);
-  check('a late join, where the ones before it found nothing', () => encode('on', seven), [262]);
-  check('a whole sentence', () => encode('the cat sat on the mat.', seven), whole);
-}
+```python tests
+_seven = [(97, 116), (116, 104), (257, 101), (99, 256), (256, 46), (115, 256), (111, 110)]
+_whole = [258, 32, 259, 32, 261, 32, 262, 32, 258, 32, 109, 260]
+check('with no joins, the bytes', lambda: encode('hi', []), [104, 105])
+check('spaces at the ends are bytes too, and are kept', lambda: encode(' hi ', []), [32, 104, 105, 32])
+check('and so are two spaces in a row', lambda: encode('at  at', _seven), [256, 32, 32, 256])
+check('one join, wherever it fits', lambda: encode('abab', [(97, 98)]), [256, 256])
+check('each join makes its own piece', lambda: encode('abab cd', [(97, 98), (99, 100)]), [256, 256, 32, 257])
+check('a join of a piece that was joined', lambda: encode('abc', [(97, 98), (256, 99)]), [257])
+check('words of the training text are a piece each', lambda: encode('the cat', _seven), [258, 32, 259])
+check('a word it never saw stays in bytes', lambda: encode('dog', _seven), [100, 111, 103])
+check('a late join, where the ones before it found nothing', lambda: encode('on', _seven), [262])
+check('a whole sentence', lambda: encode('the cat sat on the mat.', _seven), _whole)
 ```
 ```done
 `that cat` is four pieces and `a dog` is five, though it is shorter: what a tokenizer saw often is cheap.
 ```
-```js answer
-function encode(text, joins) {
-  let row = bytesOf(text);
-  joins.forEach(([a, b], k) => {
-    row = join(row, a, b, 256 + k);
-  });
-  return row;
-}
+```python answer
+def encode(text, joins):
+    row = bytes_of(text)
+    for k, (a, b) in enumerate(joins):
+        row = join(row, a, b, 256 + k)
+    return row
 
-function bytesOf(text) {
-  return Array.from(new TextEncoder().encode(text));
-}
 
-function join(row, a, b, id) {
-  const out = [];
-  let i = 0;
-  while (i < row.length) {
-    const found = row[i] === a && row[i + 1] === b;
-    out.push(found ? id : row[i]);
-    i += found ? 2 : 1;
-  }
-  return out;
-}
+def bytes_of(text):
+    return list(text.encode('utf-8'))
+
+
+def join(row, a, b, new):
+    out = []
+    i = 0
+    while i < len(row):
+        if i + 1 < len(row) and row[i] == a and row[i + 1] == b:
+            out.append(new)
+            i += 2
+        else:
+            out.append(row[i])
+            i += 1
+    return out
 ```
 
 ## The lowest join first
@@ -407,87 +399,81 @@ The plain way goes through every join, also the thousands that find nothing in a
 
 Will the two ways always give the same pieces? Decide, then run.
 
-> **Then.** Write `encodeByRank(text, joins)`, the lowest join first, and see whether it agrees with `encode`.
+> **Then.** Write `encode_by_rank(text, joins)`, the lowest join first, and see whether it agrees with `encode`.
 
-```js start rank.js on
-const JOINS = [[97, 116], [116, 104], [257, 101], [99, 256], [256, 46], [115, 256], [111, 110]];
+```python start rank.py on
+JOINS = [(97, 116), (116, 104), (257, 101), (99, 256), (256, 46), (115, 256), (111, 110)]
 
-// A text as its row of pieces: again and again, the pair in the row whose join came first.
-// rank['97,116'] is the place of that join in the list, where it is one.
-function encodeByRank(text, joins) {
-  const rank = {};
-  joins.forEach(([a, b], k) => {
-    rank[a + ',' + b] = k;
-  });
-  let row = bytesOf(text);
-  return row;
-}
 
-const TEXTS = ['the cat sat on the mat.', 'that cat', 'a dog', 'then the rat sat on that hat.'];
-for (const text of TEXTS) {
-  const one = encode(text, JOINS);
-  const other = encodeByRank(text, JOINS);
-  console.log(text);
-  const same = one.join() === other.join();
-  console.log('   ', one.join(' '), ' and ', other.join(' '), same ? 'agree' : 'differ');
-}
+# A text as its row of pieces: again and again, the pair in the row whose join came first.
+# rank[(97, 116)] is the place of that join in the list. For a pair that is no join,
+# rank[pair] stops Python with a KeyError, and rank.get(pair) is None. None cannot be compared
+# with a number by <, so ask first whether it is None.
+def encode_by_rank(text, joins):
+    rank = {(a, b): k for k, (a, b) in enumerate(joins)}
+    row = bytes_of(text)
+    return row
+
+
+TEXTS = ['the cat sat on the mat.', 'that cat', 'a dog', 'then the rat sat on that hat.']
+for text in TEXTS:
+    one = encode(text, JOINS)
+    other = encode_by_rank(text, JOINS)
+    # x if question else y is x where the answer is yes, and y where it is no.
+    same = 'agree' if one == other else 'differ'
+    print(text)
+    print('   ', *one, ' and ', *other, same)
 ```
-```js tests
-{
-  const seven = [[97, 116], [116, 104], [257, 101], [99, 256], [256, 46], [115, 256], [111, 110]];
-  const texts = ['the cat sat on the mat.', 'that cat', 'a dog', '  at  at ', 'on', 'then the rat sat on that hat.', ''];
-  check('with no joins, the bytes', () => encodeByRank('hi', []), [104, 105]);
-  check('a join of a piece that was joined', () => encodeByRank('abc abab', [[97, 98], [256, 99]]), [257, 32, 256, 256]);
-  check('three alike', () => encodeByRank('aaa', [[97, 97]]), [256, 97]);
-  check('the earliest join first, wherever it stands', () => encodeByRank('bcab', [[97, 98], [98, 99]]), [257, 256]);
-  check('it agrees with encode', () => texts.map((one) => encodeByRank(one, seven)), texts.map((one) => encode(one, seven)));
-}
+```python tests
+_seven = [(97, 116), (116, 104), (257, 101), (99, 256), (256, 46), (115, 256), (111, 110)]
+_texts = ['the cat sat on the mat.', 'that cat', 'a dog', '  at  at ', 'on', 'then the rat sat on that hat.', '']
+check('with no joins, the bytes', lambda: encode_by_rank('hi', []), [104, 105])
+check('a join of a piece that was joined', lambda: encode_by_rank('abc abab', [(97, 98), (256, 99)]), [257, 32, 256, 256])
+check('three alike', lambda: encode_by_rank('aaa', [(97, 97)]), [256, 97])
+check('the earliest join first, wherever it stands', lambda: encode_by_rank('bcab', [(97, 98), (98, 99)]), [257, 256])
+check('it agrees with encode', lambda: [encode_by_rank(one, _seven) for one in _texts], [encode(one, _seven) for one in _texts])
 ```
 ```done
 Always the same. A join can only make pieces that joins after it use, never one before it. Real tokenizers encode much this way: their list holds tens of thousands of joins, and one word meets only a few.
 ```
-```js answer
-const JOINS = [[97, 116], [116, 104], [257, 101], [99, 256], [256, 46], [115, 256], [111, 110]];
+```python answer
+JOINS = [(97, 116), (116, 104), (257, 101), (99, 256), (256, 46), (115, 256), (111, 110)]
 
-function encode(text, joins) {
-  let row = bytesOf(text);
-  joins.forEach(([a, b], k) => {
-    row = join(row, a, b, 256 + k);
-  });
-  return row;
-}
 
-function encodeByRank(text, joins) {
-  const rank = {};
-  joins.forEach(([a, b], k) => {
-    rank[a + ',' + b] = k;
-  });
-  let row = bytesOf(text);
-  while (true) {
-    let best = null;
-    for (let i = 0; i + 1 < row.length; i++) {
-      const k = rank[row[i] + ',' + row[i + 1]];
-      if (k !== undefined && (best === null || k < best)) best = k;
-    }
-    if (best === null) return row;
-    row = join(row, joins[best][0], joins[best][1], 256 + best);
-  }
-}
+def encode(text, joins):
+    row = bytes_of(text)
+    for k, (a, b) in enumerate(joins):
+        row = join(row, a, b, 256 + k)
+    return row
 
-function bytesOf(text) {
-  return Array.from(new TextEncoder().encode(text));
-}
 
-function join(row, a, b, id) {
-  const out = [];
-  let i = 0;
-  while (i < row.length) {
-    const found = row[i] === a && row[i + 1] === b;
-    out.push(found ? id : row[i]);
-    i += found ? 2 : 1;
-  }
-  return out;
-}
+def encode_by_rank(text, joins):
+    rank = {(a, b): k for k, (a, b) in enumerate(joins)}
+    row = bytes_of(text)
+    while True:
+        there = [rank[pair] for pair in zip(row, row[1:]) if pair in rank]
+        if not there:
+            return row
+        best = min(there)
+        a, b = joins[best]
+        row = join(row, a, b, 256 + best)
+
+
+def bytes_of(text):
+    return list(text.encode('utf-8'))
+
+
+def join(row, a, b, new):
+    out = []
+    i = 0
+    while i < len(row):
+        if i + 1 < len(row) and row[i] == a and row[i + 1] == b:
+            out.append(new)
+            i += 2
+        else:
+            out.append(row[i])
+            i += 1
+    return out
 ```
 
 # Pieces back into text
@@ -504,130 +490,132 @@ A piece alone need not be a letter. What will each piece of `é` print alone? De
 
 > **Try it.** Finish `unjoin`: where a piece is `256 + k`, put `a` and `b` into `out`, and otherwise the piece itself.
 
-```js start decode.js
-// The seven joins that were learned, in their order. Join number k makes piece 256 + k.
-const JOINS = [[97, 116], [116, 104], [257, 101], [99, 256], [256, 46], [115, 256], [111, 110]];
+```python start decode.py id=tokens2-decode-py
+# The seven joins that were learned, in their order. Join number k makes piece 256 + k.
+JOINS = [(97, 116), (116, 104), (257, 101), (99, 256), (256, 46), (115, 256), (111, 110)]
 
-// The row with every join undone, the last one first: only bytes are left.
-function unjoin(row, joins) {
-  for (let k = joins.length - 1; k >= 0; k--) {
-    const [a, b] = joins[k];
-    const out = [];
-    for (const piece of row) {
-      // Where the piece is 256 + k, put a and b into out. Where it is not, the piece itself.
-    }
-    row = out;
-  }
-  return row;
-}
 
-// Pieces back into text. ignoreBOM keeps every byte, also a mark that some files begin with.
-function decode(row, joins) {
-  const bytes = new Uint8Array(unjoin(row, joins));
-  return new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes);
-}
+# The row with every join undone, the last one first: only bytes are left.
+def unjoin(row, joins):
+    for k in reversed(range(len(joins))):  # the places in the list, from the last to the first
+        a, b = joins[k]
+        out = []
+        for piece in row:
+            # Where the piece is 256 + k, put a and b into out. Where it is not, the piece itself.
+            pass  # does nothing, and holds the place of your lines: put them here instead
+        row = out
+    return row
 
-for (const text of ['the cat  sat on the mat.', 'a café 🙂']) {
-  const row = encode(text, JOINS);
-  const back = decode(row, JOINS);
-  const alone = row.map((piece) => decode([piece], JOINS));
-  console.log(JSON.stringify(text));
-  console.log('  ', row.join(' '));
-  console.log('  ', JSON.stringify(back), back === text ? 'is the text again' : 'is not the text');
-  console.log('  ', 'each piece alone:', JSON.stringify(alone));
-}
 
-// What was built before, as it was. There is nothing to change below here.
-function bytesOf(text) {
-  return Array.from(new TextEncoder().encode(text));
-}
+# Pieces back into text. bytes takes numbers from 0 to 255 alone: where a piece is left that
+# was not undone, Python stops with a ValueError.
+def decode(row, joins):
+    return bytes(unjoin(row, joins)).decode('utf-8', errors='replace')
 
-function join(row, a, b, id) {
-  const out = [];
-  let i = 0;
-  while (i < row.length) {
-    const found = row[i] === a && row[i + 1] === b;
-    out.push(found ? id : row[i]);
-    i += found ? 2 : 1;
-  }
-  return out;
-}
 
-function encode(text, joins) {
-  let row = bytesOf(text);
-  joins.forEach(([a, b], k) => {
-    row = join(row, a, b, 256 + k);
-  });
-  return row;
-}
+# What was built before, as it was. There is nothing to change below here.
+def bytes_of(text):
+    return list(text.encode('utf-8'))
+
+
+def join(row, a, b, new):
+    out = []
+    i = 0
+    while i < len(row):
+        if i + 1 < len(row) and row[i] == a and row[i + 1] == b:
+            out.append(new)
+            i += 2
+        else:
+            out.append(row[i])
+            i += 1
+    return out
+
+
+def encode(text, joins):
+    row = bytes_of(text)
+    for k, (a, b) in enumerate(joins):
+        row = join(row, a, b, 256 + k)
+    return row
+
+
+for text in ['the cat  sat on the mat.', 'a café 🙂']:
+    row = encode(text, JOINS)
+    back = decode(row, JOINS)
+    alone = [decode([piece], JOINS) for piece in row]
+    print(repr(text))
+    print('  ', *row)
+    print('  ', repr(back), 'is the text again' if back == text else 'is not the text')
+    print('  ', 'each piece alone:', alone)
 ```
-```js tests
-{
-  const seven = [[97, 116], [116, 104], [257, 101], [99, 256], [256, 46], [115, 256], [111, 110]];
-  const back = (text) => decode(encode(text, seven), seven);
-  check('a join is undone', () => unjoin([256], [[97, 98]]), [97, 98]);
-  check('a before b', () => unjoin([256], [[98, 97]]), [98, 97]);
-  check('bytes stay where they are', () => unjoin([104, 256, 105], [[97, 98]]), [104, 97, 98, 105]);
-  check('every time the piece comes', () => unjoin([256, 257, 256], [[97, 98], [99, 100]]), [97, 98, 99, 100, 97, 98]);
-  check('and the joins inside a join', () => unjoin([257, 257], [[97, 98], [256, 99]]), [97, 98, 99, 97, 98, 99]);
-  const given = [256, 104];
-  check('the row it was given stays as it was', () => (unjoin(given, [[97, 98]]), given), [256, 104]);
-  check('pieces are text again', () => decode([258, 32, 259], seven), 'the cat');
-  check('a sentence comes back', () => back('then the rat sat on that hat.'), 'then the rat sat on that hat.');
-  check('with spaces in a row, and at both ends', () => back('  the  cat   sat  '), '  the  cat   sat  ');
-  check('with an accent', () => back('a café'), 'a café');
-  check('with a face the training text never had', () => back('the cat 🙂 sat'), 'the cat 🙂 sat');
-  check('with signs', () => back('cat? hat! (mat) "rat", 3.5%'), 'cat? hat! (mat) "rat", 3.5%');
-  check('in other writing', () => back('猫 кот γάτα قطة'), '猫 кот γάτα قطة');
-  check('with a new line and a tab', () => back('the cat\n\tsat'), 'the cat\n\tsat');
-  check('with the mark that some files begin with', () => back('\uFEFFcat'), '\uFEFFcat');
-  check('an empty text is empty again', () => back(''), '');
-}
+```python tests
+_seven = [(97, 116), (116, 104), (257, 101), (99, 256), (256, 46), (115, 256), (111, 110)]
+
+
+def _back(text):
+    return decode(encode(text, _seven), _seven)
+
+
+check('a join is undone', lambda: unjoin([256], [(97, 98)]), [97, 98])
+check('a before b', lambda: unjoin([256], [(98, 97)]), [98, 97])
+check('bytes stay where they are', lambda: unjoin([104, 256, 105], [(97, 98)]), [104, 97, 98, 105])
+check('every time the piece comes', lambda: unjoin([256, 257, 256], [(97, 98), (99, 100)]), [97, 98, 99, 100, 97, 98])
+check('and the joins inside a join', lambda: unjoin([257, 257], [(97, 98), (256, 99)]), [97, 98, 99, 97, 98, 99])
+_given = [256, 104]
+check('the row it was given stays as it was', lambda: (unjoin(_given, [(97, 98)]), _given)[1], [256, 104])
+check('pieces are text again', lambda: decode([258, 32, 259], _seven), 'the cat')
+check('a sentence comes back', lambda: _back('then the rat sat on that hat.'), 'then the rat sat on that hat.')
+check('with spaces in a row, and at both ends', lambda: _back('  the  cat   sat  '), '  the  cat   sat  ')
+check('with an accent', lambda: _back('a café'), 'a café')
+check('with a face the training text never had', lambda: _back('the cat 🙂 sat'), 'the cat 🙂 sat')
+check('with signs', lambda: _back('cat? hat! (mat) "rat", 3.5%'), 'cat? hat! (mat) "rat", 3.5%')
+check('in other writing', lambda: _back('猫 кот γάτα قطة'), '猫 кот γάτα قطة')
+check('with a new line and a tab', lambda: _back('the cat\n\tsat'), 'the cat\n\tsat')
+check('with the mark that some files begin with', lambda: _back('\ufeffcat'), '\ufeffcat')
+check('an empty text is empty again', lambda: _back(''), '')
 ```
 ```done
 `é` is two bytes, and each alone prints a sign that says "no letter here". Three functions make a tokenizer: learn, encode, decode. Next you write all three.
 ```
-```js answer
-function unjoin(row, joins) {
-  for (let k = joins.length - 1; k >= 0; k--) {
-    const [a, b] = joins[k];
-    const out = [];
-    for (const piece of row) {
-      if (piece === 256 + k) out.push(a, b);
-      else out.push(piece);
-    }
-    row = out;
-  }
-  return row;
-}
+```python answer
+def unjoin(row, joins):
+    for k in reversed(range(len(joins))):
+        a, b = joins[k]
+        out = []
+        for piece in row:
+            if piece == 256 + k:
+                out += [a, b]
+            else:
+                out.append(piece)
+        row = out
+    return row
 
-function decode(row, joins) {
-  const bytes = new Uint8Array(unjoin(row, joins));
-  return new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes);
-}
 
-function bytesOf(text) {
-  return Array.from(new TextEncoder().encode(text));
-}
+def decode(row, joins):
+    return bytes(unjoin(row, joins)).decode('utf-8', errors='replace')
 
-function join(row, a, b, id) {
-  const out = [];
-  let i = 0;
-  while (i < row.length) {
-    const found = row[i] === a && row[i + 1] === b;
-    out.push(found ? id : row[i]);
-    i += found ? 2 : 1;
-  }
-  return out;
-}
 
-function encode(text, joins) {
-  let row = bytesOf(text);
-  joins.forEach(([a, b], k) => {
-    row = join(row, a, b, 256 + k);
-  });
-  return row;
-}
+def bytes_of(text):
+    return list(text.encode('utf-8'))
+
+
+def join(row, a, b, new):
+    out = []
+    i = 0
+    while i < len(row):
+        if i + 1 < len(row) and row[i] == a and row[i + 1] == b:
+            out.append(new)
+            i += 2
+        else:
+            out.append(row[i])
+            i += 1
+    return out
+
+
+def encode(text, joins):
+    row = bytes_of(text)
+    for k, (a, b) in enumerate(joins):
+        row = join(row, a, b, 256 + k)
+    return row
 ```
 
 ## Undone in the wrong order
@@ -637,57 +625,57 @@ Before you run it, work out what it gives for the one piece `[258]`. Piece 258 i
 
 > **Then.** Write in `GUESS` what this `unjoin` gives for `[258]`, then mend it.
 
-```js start order.js
-const JOINS = [[97, 116], [116, 104], [257, 101], [99, 256], [256, 46], [115, 256], [111, 110]];
+```python start order.py
+JOINS = [(97, 116), (116, 104), (257, 101), (99, 256), (256, 46), (115, 256), (111, 110)]
 
-// What you think unjoin gives for [258], as it is written here.
-const GUESS = null;
+# What you think unjoin gives for [258], as it is written here.
+GUESS = None
 
-function unjoin(row, joins) {
-  for (let k = 0; k < joins.length; k++) {
-    const [a, b] = joins[k];
-    const out = [];
-    for (const piece of row) {
-      if (piece === 256 + k) out.push(a, b);
-      else out.push(piece);
-    }
-    row = out;
-  }
-  return row;
-}
 
-console.log('[258] comes back as', unjoin([258], JOINS).join(' '), 'and you said', GUESS);
-console.log('[258, 32, 259] comes back as', unjoin([258, 32, 259], JOINS).join(' '));
+def unjoin(row, joins):
+    for k in range(len(joins)):
+        a, b = joins[k]
+        out = []
+        for piece in row:
+            if piece == 256 + k:
+                out += [a, b]  # puts the two at the end of out
+            else:
+                out.append(piece)
+        row = out
+    return row
+
+
+print('[258] comes back as', *unjoin([258], JOINS), 'and you said', GUESS)
+print('[258, 32, 259] comes back as', *unjoin([258, 32, 259], JOINS))
 ```
-```js tests
-{
-  const seven = [[97, 116], [116, 104], [257, 101], [99, 256], [256, 46], [115, 256], [111, 110]];
-  check('what it gave before it was mended', () => GUESS, [257, 101]);
-  check('the', () => unjoin([258], seven), [116, 104, 101]);
-  check('cat, whose join holds an earlier one', () => unjoin([259], seven), [99, 97, 116]);
-  check('a sentence', () => unjoin([258, 32, 259, 32, 261, 32, 262, 32, 258, 32, 109, 260], seven), Array.from(new TextEncoder().encode('the cat sat on the mat.')));
-  check('only bytes are left', () => unjoin([262, 261, 260], seven).every((one) => one < 256));
-}
+```python tests
+_seven = [(97, 116), (116, 104), (257, 101), (99, 256), (256, 46), (115, 256), (111, 110)]
+_row = [258, 32, 259, 32, 261, 32, 262, 32, 258, 32, 109, 260]
+check('what it gave before it was mended', lambda: GUESS, [257, 101])
+check('the', lambda: unjoin([258], _seven), [116, 104, 101])
+check('cat, whose join holds an earlier one', lambda: unjoin([259], _seven), [99, 97, 116])
+check('a sentence', lambda: unjoin(_row, _seven), list('the cat sat on the mat.'.encode('utf-8')))
+check('only bytes are left', lambda: all(one < 256 for one in unjoin([262, 261, 260], _seven)))
 ```
 ```done
 `[257, 101]`: 258 was undone, and the turn of 257 had already gone by. A byte of 257 is no byte at all. The last join is undone first, because only the joins before it can be inside it.
 ```
-```js answer
-const JOINS = [[97, 116], [116, 104], [257, 101], [99, 256], [256, 46], [115, 256], [111, 110]];
-const GUESS = [257, 101];
+```python answer
+JOINS = [(97, 116), (116, 104), (257, 101), (99, 256), (256, 46), (115, 256), (111, 110)]
+GUESS = [257, 101]
 
-function unjoin(row, joins) {
-  for (let k = joins.length - 1; k >= 0; k--) {
-    const [a, b] = joins[k];
-    const out = [];
-    for (const piece of row) {
-      if (piece === 256 + k) out.push(a, b);
-      else out.push(piece);
-    }
-    row = out;
-  }
-  return row;
-}
+
+def unjoin(row, joins):
+    for k in reversed(range(len(joins))):
+        a, b = joins[k]
+        out = []
+        for piece in row:
+            if piece == 256 + k:
+                out += [a, b]
+            else:
+                out.append(piece)
+        row = out
+    return row
 ```
 
 ## As it is written
@@ -771,94 +759,109 @@ simContract(
 
 > **Then.** Mend `shown(row)`: for each piece, the text it lets be shown, holding back any letter that is not yet whole.
 
-```js start stream.js on
-// What is shown as each piece comes: one text for each piece, '' where nothing is whole yet.
-// A TextDecoder told decode(bytes, { stream: true }) keeps a half letter back until the rest comes.
-function shown(row) {
-  return row.map((piece) => decode([piece]));
-}
+```python start stream.py on
+import codecs  # a part of Python's own library, for reading and writing text as bytes
 
-function decode(row) {
-  return new TextDecoder('utf-8', { ignoreBOM: true }).decode(new Uint8Array(unjoin(row, JOINS)));
-}
 
-function encode(text) {
-  let row = Array.from(new TextEncoder().encode(text));
-  JOINS.forEach(([a, b], k) => {
-    const out = [];
-    let i = 0;
-    while (i < row.length) {
-      const found = row[i] === a && row[i + 1] === b;
-      out.push(found ? 256 + k : row[i]);
-      i += found ? 2 : 1;
-    }
-    row = out;
-  });
-  return row;
-}
+# What is shown as each piece comes: one text for each piece, '' where nothing is whole yet.
+# codecs.getincrementaldecoder('utf-8')(errors='replace') makes a decoder that remembers: its
+# decode(bytes) keeps a half letter back until the rest comes. Hand it bytes(numbers): given a
+# list, Python stops with a TypeError.
+def shown(row):
+    return [decode([piece]) for piece in row]
 
-const row = encode('the café 🙂');
-console.log(row.join(' '));
-console.log(JSON.stringify(shown(row)));
-console.log('all of it:', shown(row).join(''));
+
+def decode(row):
+    return bytes(unjoin(row, JOINS)).decode('utf-8', errors='replace')
+
+
+def join(row, a, b, new):
+    out = []
+    i = 0
+    while i < len(row):
+        if i + 1 < len(row) and row[i] == a and row[i + 1] == b:
+            out.append(new)
+            i += 2
+        else:
+            out.append(row[i])
+            i += 1
+    return out
+
+
+def encode(text):
+    row = list(text.encode('utf-8'))
+    for k, (a, b) in enumerate(JOINS):
+        row = join(row, a, b, 256 + k)
+    return row
+
+
+row = encode('the café 🙂')
+print(*row)
+print(shown(row))
+print('all of it:', ''.join(shown(row)))
 ```
-```js tests
-{
-  const text = 'the café 🙂';
-  check('plain letters come at once', () => shown(encode('the cat')), ['the', ' ', 'cat']);
-  check('é waits for its second byte', () => shown(encode('é')), ['', 'é']);
-  check('a face waits for all four', () => shown(encode('🙂!')), ['', '', '', '🙂', '!']);
-  check('nothing is ever shown that is no letter', () => shown(encode(text)).every((one) => !one.includes('\uFFFD')));
-  check('together they are the text', () => shown(encode(text)).join(''), text);
-  check('one text for each piece', () => shown(encode(text)).length, encode(text).length);
-  check('nothing comes, nothing is shown', () => shown([]), []);
-}
+```python tests
+_text = 'the café 🙂'
+check('plain letters come at once', lambda: shown(encode('the cat')), ['the', ' ', 'cat'])
+check('é waits for its second byte', lambda: shown(encode('é')), ['', 'é'])
+check('a face waits for all four', lambda: shown(encode('🙂!')), ['', '', '', '🙂', '!'])
+check('nothing is ever shown that is no letter', lambda: all('\ufffd' not in one for one in shown(encode(_text))))
+check('together they are the text', lambda: ''.join(shown(encode(_text))), _text)
+check('one text for each piece', lambda: len(shown(encode(_text))), len(encode(_text)))
+check('nothing comes, nothing is shown', lambda: shown([]), [])
 ```
 ```done
 Each piece shows what it finished, and the half letters wait. Chat programs do just this, or they would print broken signs in the middle of every accented word.
 ```
-```js answer
-const JOINS = [[97, 116], [116, 104], [257, 101], [99, 256], [256, 46], [115, 256], [111, 110]];
+```python answer
+import codecs
 
-function unjoin(row, joins) {
-  for (let k = joins.length - 1; k >= 0; k--) {
-    const [a, b] = joins[k];
-    const out = [];
-    for (const piece of row) {
-      if (piece === 256 + k) out.push(a, b);
-      else out.push(piece);
-    }
-    row = out;
-  }
-  return row;
-}
+JOINS = [(97, 116), (116, 104), (257, 101), (99, 256), (256, 46), (115, 256), (111, 110)]
 
-function shown(row) {
-  const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
-  return row.map((piece) => decoder.decode(new Uint8Array(unjoin([piece], JOINS)), { stream: true }));
-}
 
-function encode(text) {
-  let row = Array.from(new TextEncoder().encode(text));
-  JOINS.forEach(([a, b], k) => {
-    const out = [];
-    let i = 0;
-    while (i < row.length) {
-      const found = row[i] === a && row[i + 1] === b;
-      out.push(found ? 256 + k : row[i]);
-      i += found ? 2 : 1;
-    }
-    row = out;
-  });
-  return row;
-}
+def unjoin(row, joins):
+    for k in reversed(range(len(joins))):
+        a, b = joins[k]
+        out = []
+        for piece in row:
+            if piece == 256 + k:
+                out += [a, b]
+            else:
+                out.append(piece)
+        row = out
+    return row
+
+
+def shown(row):
+    decoder = codecs.getincrementaldecoder('utf-8')(errors='replace')
+    return [decoder.decode(bytes(unjoin([piece], JOINS))) for piece in row]
+
+
+def join(row, a, b, new):
+    out = []
+    i = 0
+    while i < len(row):
+        if i + 1 < len(row) and row[i] == a and row[i + 1] == b:
+            out.append(new)
+            i += 2
+        else:
+            out.append(row[i])
+            i += 1
+    return out
+
+
+def encode(text):
+    row = list(text.encode('utf-8'))
+    for k, (a, b) in enumerate(JOINS):
+        row = join(row, a, b, 256 + k)
+    return row
 ```
 
 # The whole tokenizer
 ## Your own tokenizer
-No program to finish here either. You write the tokenizer whole, as three functions. Part 1's functions are given, and `textOf`, which makes text of bytes.
+No program to finish here either. You write the tokenizer whole, as three functions. Part 1's functions are given, and `text_of`, which makes text of bytes.
 
-`learn(text, howMany)` gives the joins learned from a text, in their order, and stops early where no pair is left. `encode(text, joins)` gives the row of pieces of a text. `decode(row, joins)` gives the text of a row. Join number `k` makes piece `256 + k`.
+`learn(text, how_many)` gives the joins learned from a text, in their order, and stops early where no pair is left. `encode(text, joins)` gives the row of pieces of a text. `decode(row, joins)` gives the text of a row. Join number `k` makes piece `256 + k`.
 
 ```diagram
 across
@@ -881,185 +884,191 @@ The program trains two tokenizers on two texts, and cuts one sentence with each.
 
 > **Try it.** Write `learn`, `encode` and `decode`, so that every text comes back from the two as it was.
 
-```js start whole.js
-const SPACE = 32;
-const CATS = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.';
-const DOGS = 'a dog dug in the bog. the dog and a frog sat on a log in the fog.';
-const SENTENCE = 'the dog sat on the mat.';
+```python start whole.py id=tokens2-whole-py
+SPACE = 32
+CATS = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.'
+DOGS = 'a dog dug in the bog. the dog and a frog sat on a log in the fog.'
+SENTENCE = 'the dog sat on the mat.'
 
-// The joins learned from a text, in their order, howMany at most. A join is the two pieces
-// it joined, [a, b], and join number n makes piece 256 + n.
-function learn(text, howMany) {
-  return [];
-}
 
-// A text as its row of pieces.
-function encode(text, joins) {
-  return [];
-}
+# The joins learned from a text, in their order, how_many at most. A join is the two pieces
+# it joined, (a, b), and join number n makes piece 256 + n.
+def learn(text, how_many):
+    return []
 
-// A row of pieces as its text. The row it is given stays as it was.
-function decode(row, joins) {
-  return '';
-}
 
-const lengths = [];
-for (const training of [CATS, DOGS]) {
-  const joins = learn(training, 7);
-  const row = encode(SENTENCE, joins);
-  lengths.push(row.length);
-  console.log('trained on:', training);
-  console.log('  ', JSON.stringify(SENTENCE), 'is', row.length, 'pieces:', row.join(' '));
-  console.log('  ', 'and back:', JSON.stringify(decode(row, joins)));
-}
-console.log('@bars pieces-with-each-tokenizer', JSON.stringify(lengths));
+# A text as its row of pieces.
+def encode(text, joins):
+    return []
 
-// Bytes as the text they are. ignoreBOM keeps every byte, also a mark some files begin with.
-function textOf(bytes) {
-  return new TextDecoder('utf-8', { ignoreBOM: true }).decode(new Uint8Array(bytes));
-}
 
-// What the first part built, as it was. There is nothing to change below here.
-function bytesOf(text) {
-  return Array.from(new TextEncoder().encode(text));
-}
+# A row of pieces as its text. The row it is given stays as it was.
+def decode(row, joins):
+    return ''
 
-function countPairs(row) {
-  const counts = {};
-  for (let i = 0; i + 1 < row.length; i++) {
-    if (row[i] === SPACE || row[i + 1] === SPACE) continue;
-    const pair = row[i] + ',' + row[i + 1];
-    counts[pair] = (counts[pair] || 0) + 1;
-  }
-  return counts;
-}
 
-// The commonest pair as its two numbers, or null where there is no pair.
-function commonest(counts) {
-  let best = null;
-  for (const pair in counts) {
-    if (best === null || counts[pair] > counts[best]) best = pair;
-  }
-  return best === null ? null : best.split(',').map(Number);
-}
+# Bytes as the text they are. bytes takes numbers from 0 to 255 alone: where a piece is left
+# that was not undone, Python stops with a ValueError.
+def text_of(row):
+    return bytes(row).decode('utf-8', errors='replace')
 
-function join(row, a, b, id) {
-  const out = [];
-  let i = 0;
-  while (i < row.length) {
-    const found = row[i] === a && row[i + 1] === b;
-    out.push(found ? id : row[i]);
-    i += found ? 2 : 1;
-  }
-  return out;
-}
+
+# What the first part built, as it was. There is nothing to change below here.
+def bytes_of(text):
+    return list(text.encode('utf-8'))
+
+
+def count_pairs(row):
+    counts = {}
+    for a, b in zip(row, row[1:]):
+        if a == SPACE or b == SPACE:
+            continue
+        pair = (a, b)
+        counts[pair] = counts.get(pair, 0) + 1
+    return counts
+
+
+# The commonest pair as its two numbers, or None where there is no pair.
+def commonest(counts):
+    return max(counts, key=counts.get, default=None)
+
+
+def join(row, a, b, new):
+    out = []
+    i = 0
+    while i < len(row):
+        if i + 1 < len(row) and row[i] == a and row[i + 1] == b:
+            out.append(new)
+            i += 2
+        else:
+            out.append(row[i])
+            i += 1
+    return out
+
+
+lengths = []
+for training in [CATS, DOGS]:
+    joins = learn(training, 7)
+    row = encode(SENTENCE, joins)
+    lengths.append(len(row))
+    print('trained on:', training)
+    print('  ', repr(SENTENCE), 'is', len(row), 'pieces:', *row)
+    print('  ', 'and back:', repr(decode(row, joins)))
+print('@bars pieces-with-each-tokenizer', lengths)
 ```
-```js tests
-{
-  const cats = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.';
-  const seven = [[97, 116], [116, 104], [257, 101], [99, 256], [256, 46], [115, 256], [111, 110]];
-  const whole = [258, 32, 259, 32, 261, 32, 262, 32, 258, 32, 109, 260];
-  const back = (text, joins = seven) => decode(encode(text, joins), joins);
-  check('learn: the commonest pair first', () => learn('aaab', 1), [[97, 97]]);
-  check('learn: as many joins as were asked for', () => learn('abababab', 1).length, 1);
-  check('learn: a piece that was joined is joined again', () => learn('abababab', 2), [[97, 98], [256, 256]]);
-  check('learn: each join makes the next free number', () => learn('abab cdcd abab', 3), [[97, 98], [256, 256], [99, 100]]);
-  check('learn: it stops where no pair is left', () => learn('ab', 5), [[97, 98]]);
-  check('learn: also where pieces are left, with spaces between', () => learn('ab cd', 5), [[97, 98], [99, 100]]);
-  check('learn: asked for none, it gives none', () => learn('abab', 0), []);
-  check('learn: the seven joins of the cats', () => learn(cats, 7), seven);
-  check('encode: with no joins, the bytes, spaces and all', () => encode(' hi  ', []), [32, 104, 105, 32, 32]);
-  check('encode: every join, in its order', () => encode('abc abab', [[97, 98], [256, 99]]), [257, 32, 256, 256]);
-  check('encode: a late join, where the ones before it found nothing', () => encode('on', seven), [262]);
-  check('encode: a whole sentence', () => encode('the cat sat on the mat.', seven), whole);
-  check('decode: a join is undone, and the joins inside it', () => decode([257, 32, 256], [[97, 98], [256, 99]]), 'abc ab');
-  check('decode: every time a piece comes', () => decode([256, 257, 256], [[97, 98], [99, 100]]), 'abcdab');
-  const given = [258, 32, 259];
-  check('decode: the row it was given stays as it was', () => (decode(given, seven), given), [258, 32, 259]);
-  check('and back: a sentence', () => back('then the rat sat on that hat.'), 'then the rat sat on that hat.');
-  check('and back: spaces in a row, and at both ends', () => back('  the  cat   sat  '), '  the  cat   sat  ');
-  check('and back: an accent, and a face it never saw', () => back('a café 🙂'), 'a café 🙂');
-  check('and back: other writing', () => back('猫 кот γάτα قطة'), '猫 кот γάτα قطة');
-  check('and back: the mark that some files begin with', () => back('\uFEFFcat'), '\uFEFFcat');
-  check('and back: an empty text', () => back(''), '');
-  check('and back, with joins it learned itself', () => back('the fat cat sat', learn(cats, 12)), 'the fat cat sat');
-}
+```python tests
+_cats = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.'
+_seven = [(97, 116), (116, 104), (257, 101), (99, 256), (256, 46), (115, 256), (111, 110)]
+_whole = [258, 32, 259, 32, 261, 32, 262, 32, 258, 32, 109, 260]
+
+
+# A join may be kept in round brackets or in square ones.
+def _pairs(joins):
+    if not isinstance(joins, list):
+        return joins
+    return [tuple(one) if isinstance(one, list) else one for one in joins]
+
+
+def _back(text, joins=_seven):
+    return decode(encode(text, joins), joins)
+
+
+check('learn: the commonest pair first', lambda: _pairs(learn('aaab', 1)), [(97, 97)])
+check('learn: as many joins as were asked for', lambda: len(learn('abababab', 1)), 1)
+check('learn: a piece that was joined is joined again', lambda: _pairs(learn('abababab', 2)), [(97, 98), (256, 256)])
+check('learn: each join makes the next free number', lambda: _pairs(learn('abab cdcd abab', 3)), [(97, 98), (256, 256), (99, 100)])
+check('learn: it stops where no pair is left', lambda: _pairs(learn('ab', 5)), [(97, 98)])
+check('learn: also where pieces are left, with spaces between', lambda: _pairs(learn('ab cd', 5)), [(97, 98), (99, 100)])
+check('learn: asked for none, it gives none', lambda: learn('abab', 0), [])
+check('learn: the seven joins of the cats', lambda: _pairs(learn(_cats, 7)), _seven)
+check('encode: with no joins, the bytes, spaces and all', lambda: encode(' hi  ', []), [32, 104, 105, 32, 32])
+check('encode: every join, in its order', lambda: encode('abc abab', [(97, 98), (256, 99)]), [257, 32, 256, 256])
+check('encode: a late join, where the ones before it found nothing', lambda: encode('on', _seven), [262])
+check('encode: a whole sentence', lambda: encode('the cat sat on the mat.', _seven), _whole)
+check('decode: a join is undone, and the joins inside it', lambda: decode([257, 32, 256], [(97, 98), (256, 99)]), 'abc ab')
+check('decode: every time a piece comes', lambda: decode([256, 257, 256], [(97, 98), (99, 100)]), 'abcdab')
+_given = [258, 32, 259]
+check('decode: the row it was given stays as it was', lambda: (decode(_given, _seven), _given)[1], [258, 32, 259])
+check('and back: a sentence', lambda: _back('then the rat sat on that hat.'), 'then the rat sat on that hat.')
+check('and back: spaces in a row, and at both ends', lambda: _back('  the  cat   sat  '), '  the  cat   sat  ')
+check('and back: an accent, and a face it never saw', lambda: _back('a café 🙂'), 'a café 🙂')
+check('and back: other writing', lambda: _back('猫 кот γάτα قطة'), '猫 кот γάτα قطة')
+check('and back: the mark that some files begin with', lambda: _back('\ufeffcat'), '\ufeffcat')
+check('and back: an empty text', lambda: _back(''), '')
+check('and back, with joins it learned itself', lambda: _back('the fat cat sat', learn(_cats, 12)), 'the fat cat sat')
 ```
 ```done
 14 pieces with one and 17 with the other. Each family of models has its own tokenizer, so count tokens with the one of the model you mean to use.
 ```
-```js answer
-const SPACE = 32;
+```python answer
+SPACE = 32
 
-function learn(text, howMany) {
-  let row = bytesOf(text);
-  const joins = [];
-  for (let n = 0; n < howMany; n++) {
-    const pair = commonest(countPairs(row));
-    if (pair === null) break;
-    row = join(row, pair[0], pair[1], 256 + n);
-    joins.push(pair);
-  }
-  return joins;
-}
 
-function encode(text, joins) {
-  let row = bytesOf(text);
-  joins.forEach(([a, b], k) => {
-    row = join(row, a, b, 256 + k);
-  });
-  return row;
-}
+def learn(text, how_many):
+    row = bytes_of(text)
+    joins = []
+    for n in range(how_many):
+        pair = commonest(count_pairs(row))
+        if pair is None:
+            break
+        row = join(row, pair[0], pair[1], 256 + n)
+        joins.append(pair)
+    return joins
 
-function decode(row, joins) {
-  for (let k = joins.length - 1; k >= 0; k--) {
-    const [a, b] = joins[k];
-    const out = [];
-    for (const piece of row) {
-      if (piece === 256 + k) out.push(a, b);
-      else out.push(piece);
-    }
-    row = out;
-  }
-  return textOf(row);
-}
 
-function textOf(bytes) {
-  return new TextDecoder('utf-8', { ignoreBOM: true }).decode(new Uint8Array(bytes));
-}
+def encode(text, joins):
+    row = bytes_of(text)
+    for k, (a, b) in enumerate(joins):
+        row = join(row, a, b, 256 + k)
+    return row
 
-function bytesOf(text) {
-  return Array.from(new TextEncoder().encode(text));
-}
 
-function countPairs(row) {
-  const counts = {};
-  for (let i = 0; i + 1 < row.length; i++) {
-    if (row[i] === SPACE || row[i + 1] === SPACE) continue;
-    const pair = row[i] + ',' + row[i + 1];
-    counts[pair] = (counts[pair] || 0) + 1;
-  }
-  return counts;
-}
+def decode(row, joins):
+    for k in reversed(range(len(joins))):
+        a, b = joins[k]
+        out = []
+        for piece in row:
+            if piece == 256 + k:
+                out += [a, b]
+            else:
+                out.append(piece)
+        row = out
+    return text_of(row)
 
-function commonest(counts) {
-  let best = null;
-  for (const pair in counts) {
-    if (best === null || counts[pair] > counts[best]) best = pair;
-  }
-  return best === null ? null : best.split(',').map(Number);
-}
 
-function join(row, a, b, id) {
-  const out = [];
-  let i = 0;
-  while (i < row.length) {
-    const found = row[i] === a && row[i + 1] === b;
-    out.push(found ? id : row[i]);
-    i += found ? 2 : 1;
-  }
-  return out;
-}
+def text_of(row):
+    return bytes(row).decode('utf-8', errors='replace')
+
+
+def bytes_of(text):
+    return list(text.encode('utf-8'))
+
+
+def count_pairs(row):
+    counts = {}
+    for a, b in zip(row, row[1:]):
+        if a == SPACE or b == SPACE:
+            continue
+        pair = (a, b)
+        counts[pair] = counts.get(pair, 0) + 1
+    return counts
+
+
+def commonest(counts):
+    return max(counts, key=counts.get, default=None)
+
+
+def join(row, a, b, new):
+    out = []
+    i = 0
+    while i < len(row):
+        if i + 1 < len(row) and row[i] == a and row[i + 1] == b:
+            out.append(new)
+            i += 2
+        else:
+            out.append(row[i])
+            i += 1
+    return out
 ```
 
 ## What other languages cost
@@ -1067,107 +1076,103 @@ Your tokenizer was trained on English alone. Here it cuts the same short sentenc
 
 Which will cost the most pieces for each letter? Write its name in `MOST` before you run it.
 
-> **Then.** Write `perLetter(text, joins)`, the pieces of a text for each of its letters, and say in `MOST` which language costs the most.
+> **Then.** Write `per_letter(text, joins)`, the pieces of a text for each of its letters, and say in `MOST` which language costs the most.
 
-```js start languages.js on
-// 'English', 'Spanish', 'German' or 'Russian': which costs the most pieces for each letter.
-const MOST = null;
-const CATS = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.';
+```python start languages.py on
+# 'English', 'Spanish', 'German' or 'Russian': which costs the most pieces for each letter.
+MOST = None
+CATS = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.'
 
-// Array.from(text).length is how many letters a text has.
-function perLetter(text, joins) {
-  return 0;
+
+# len(text) is how many letters a text has. / divides, and stops Python where that is by 0,
+# as it would be for an empty text: none is given here.
+def per_letter(text, joins):
+    return 0
+
+
+SAID = {
+    'English': 'the cat sat on the mat.',
+    'Spanish': 'el gato se sentó en la alfombra.',
+    'German': 'die Katze saß auf der Matte.',
+    'Russian': 'кот сидел на коврике.',
 }
-
-const SAID = {
-  English: 'the cat sat on the mat.',
-  Spanish: 'el gato se sentó en la alfombra.',
-  German: 'die Katze saß auf der Matte.',
-  Russian: 'кот сидел на коврике.',
-};
-const joins = learn(CATS, 7);
-for (const name in SAID) {
-  const pieces = encode(SAID[name], joins).length;
-  const each = perLetter(SAID[name], joins).toFixed(2);
-  console.log(name, ' ', pieces, 'pieces,', each, 'for each letter');
-}
-const heights = Object.values(SAID).map((one) => perLetter(one, joins));
-console.log('@bars pieces-for-each-letter', JSON.stringify(heights));
+joins = learn(CATS, 7)
+for name, text in SAID.items():
+    pieces = len(encode(text, joins))
+    each = f'{per_letter(text, joins):.2f}'  # the number with two places after the point
+    print(name, ' ', pieces, 'pieces,', each, 'for each letter')
+# values is what the table keeps, without the names.
+print('@bars pieces-for-each-letter', [per_letter(text, joins) for text in SAID.values()])
 ```
-```js tests
-{
-  const cats = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.';
-  const joins = learn(cats, 7);
-  check('with no joins, a plain letter is one piece', () => perLetter('abc', []), 1);
-  check('and é is two', () => perLetter('é', []), 2);
-  check('English, which it was trained on', () => perLetter('the cat sat on the mat.', joins), 12 / 23);
-  check('Spanish', () => perLetter('el gato se sentó en la alfombra.', joins), 1);
-  check('Russian', () => perLetter('кот сидел на коврике.', joins), 38 / 21);
-  check('which costs the most', () => MOST, 'Russian');
-}
+```python tests
+_cats = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.'
+_joins = learn(_cats, 7)
+check('with no joins, a plain letter is one piece', lambda: per_letter('abc', []), 1.0)
+check('and é is two', lambda: per_letter('é', []), 2.0)
+check('English, which it was trained on', lambda: per_letter('the cat sat on the mat.', _joins), 12 / 23)
+check('Spanish', lambda: per_letter('el gato se sentó en la alfombra.', _joins), 1.0)
+check('Russian', lambda: per_letter('кот сидел на коврике.', _joins), 38 / 21)
+check('which costs the most', lambda: MOST, 'Russian')
 ```
 ```done
 English half a piece for each letter, Spanish one, Russian nearly two: its letters are two bytes, and no join was learned for them. A tokenizer is cheapest for the writing it was trained on.
 ```
-```js answer
-const SPACE = 32;
-const CATS = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.';
-const MOST = 'Russian';
+```python answer
+SPACE = 32
+CATS = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.'
+MOST = 'Russian'
 
-function perLetter(text, joins) {
-  return encode(text, joins).length / Array.from(text).length;
-}
 
-function learn(text, howMany) {
-  let row = bytesOf(text);
-  const joins = [];
-  for (let n = 0; n < howMany; n++) {
-    const pair = commonest(countPairs(row));
-    if (pair === null) break;
-    row = join(row, pair[0], pair[1], 256 + n);
-    joins.push(pair);
-  }
-  return joins;
-}
+def per_letter(text, joins):
+    return len(encode(text, joins)) / len(text)
 
-function encode(text, joins) {
-  let row = bytesOf(text);
-  joins.forEach(([a, b], k) => {
-    row = join(row, a, b, 256 + k);
-  });
-  return row;
-}
 
-function bytesOf(text) {
-  return Array.from(new TextEncoder().encode(text));
-}
+def learn(text, how_many):
+    row = bytes_of(text)
+    joins = []
+    for n in range(how_many):
+        pair = commonest(count_pairs(row))
+        if pair is None:
+            break
+        row = join(row, pair[0], pair[1], 256 + n)
+        joins.append(pair)
+    return joins
 
-function countPairs(row) {
-  const counts = {};
-  for (let i = 0; i + 1 < row.length; i++) {
-    if (row[i] === SPACE || row[i + 1] === SPACE) continue;
-    const pair = row[i] + ',' + row[i + 1];
-    counts[pair] = (counts[pair] || 0) + 1;
-  }
-  return counts;
-}
 
-function commonest(counts) {
-  let best = null;
-  for (const pair in counts) {
-    if (best === null || counts[pair] > counts[best]) best = pair;
-  }
-  return best === null ? null : best.split(',').map(Number);
-}
+def encode(text, joins):
+    row = bytes_of(text)
+    for k, (a, b) in enumerate(joins):
+        row = join(row, a, b, 256 + k)
+    return row
 
-function join(row, a, b, id) {
-  const out = [];
-  let i = 0;
-  while (i < row.length) {
-    const found = row[i] === a && row[i + 1] === b;
-    out.push(found ? id : row[i]);
-    i += found ? 2 : 1;
-  }
-  return out;
-}
+
+def bytes_of(text):
+    return list(text.encode('utf-8'))
+
+
+def count_pairs(row):
+    counts = {}
+    for a, b in zip(row, row[1:]):
+        if a == SPACE or b == SPACE:
+            continue
+        pair = (a, b)
+        counts[pair] = counts.get(pair, 0) + 1
+    return counts
+
+
+def commonest(counts):
+    return max(counts, key=counts.get, default=None)
+
+
+def join(row, a, b, new):
+    out = []
+    i = 0
+    while i < len(row):
+        if i + 1 < len(row) and row[i] == a and row[i + 1] == b:
+            out.append(new)
+            i += 2
+        else:
+            out.append(row[i])
+            i += 1
+    return out
 ```
