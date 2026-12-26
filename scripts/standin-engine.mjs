@@ -112,7 +112,7 @@ if (args[0] === 'version') {
         if (route === 'POST /api/agents') {
           const said = JSON.parse(body || '{}');
           record({ slot: said });
-          if (said.adapter && said.adapter === process.env.STANDIN_REFUSES) return say(400, { error: 'invalid', message: 'That program cannot be held to it.' });
+          if (said.adapter && said.adapter === process.env.STANDIN_REFUSES) return say(400, { error: { kind: 'invalid', message: 'That program cannot be held to it.' } });
           // As Mythwright keeps a slot: what is not said, or said null, is kept as it was; a model said "" is cleared.
           for (const [key, value] of Object.entries(said)) if (value !== null) agent[key] = value;
           if (said.model === '') agent.model = null;

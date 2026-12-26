@@ -307,8 +307,11 @@ impl Server {
                     project,
                     said["program"].as_str().unwrap_or_default(),
                     said["told"].as_str().unwrap_or_default(),
+                    // An app of the person's that came in through the door is let go: the door is shut behind it.
+                    || self.door.end(),
                 )?
             }
+            ("POST", "/api/ask/ahead") => self.agent.ahead()?,
             ("POST", "/api/ask/invite") => self.agent.invite(project, &request.text())?,
             ("POST", "/api/ask/model") => self.agent.choose_model(body()["model"].as_str().unwrap_or_default())?,
             ("GET", "/api/graphics") => self.graphics.read(),

@@ -38,3 +38,4 @@
 | [0035](0035-a-cell-runs-when-it-is-run-and-goes-on-from-those-above.md) | A cell runs when the learner runs it, and goes on from the cells above | accepted | 2026-12-23 |
 | [0036](0036-it-answers-at-names-the-person-lists.md) | It answers at names the person lists, beside this machine's own | proposed | 2026-12-24 |
 | [0037](0037-names-follow-a-guide-and-no-rule.md) | Names in a workspace's tree follow a guide, and no rule | proposed | 2026-12-26 |
+| [0038](0038-a-switch-asks-the-one-it-is-to.md) | A switch to another agent asks that one alone, and changes nothing until it is ready | proposed | 2026-12-26 |

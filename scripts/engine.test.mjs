@@ -233,7 +233,7 @@ test('the agent started for the person is given the model its line names before 
       // Ask is read as its line is drawn: once while its program's list is empty, and again at once, which does not ask it again.
       await ask('GET', '/ask?in=loop');
       await ask('GET', '/ask?in=loop');
-      const listed = () => lines(record).filter((one) => one.asked === 'GET /api/providers/standin/models').length;
+      const listed = () => lines(record).filter((one) => one.asked?.endsWith(' /api/providers/standin/models')).length;
       assert.equal(listed(), 1, 'an empty list is kept a short while, not asked for at every look');
       // Asked again once that while is over, or at once where the person asks: then it has one.
       await ask('POST', '/ask/check?in=loop');
@@ -319,6 +319,52 @@ test('a copy left with another program\'s model puts itself right as Ask is open
   await opened({ adapter: 'other', model: 'other-6-mini', reported: 'maker-deep-5-5' }, (told, sent) => {
     assert.deepEqual([told.chosen, told.reported, sent], ['other-6-mini', undefined, []], 'one chosen since is kept, and what no answer since bears out is not told');
   });
+});
+
+test('a switch asks the program it is to, and no other, and not again on a later one', { skip: noServer }, () =>
+  scratch(async (at) => {
+    await served(at, STANDIN, TWO(at, { STANDIN_SLOT: JSON.stringify({ active: true, adapter: 'standin', model: 'deep', updated: 5 }) }), async ({ ask }) => {
+      const asked = () => lines(join(at, 'own.jsonl')).filter((one) => one.asked?.startsWith('POST /api/providers/')).map((one) => one.asked.split('/')[3]);
+      const to = async (program) => assert.equal((await ask('POST', '/ask/connect?in=first', { program, told: 'x' })).said.on?.program, program, 'its answer is all that Ask shows');
+      await ask('GET', '/ask?in=first');
+      assert.deepEqual(asked(), [], 'none is started while one answers');
+      await to('other');
+      assert.deepEqual(asked(), ['other']);
+      await to('standin');
+      await to('other');
+      await to('standin');
+      assert.deepEqual(asked(), ['other', 'standin'], 'each once');
+    });
+  }));
+
+test('the programs there are to switch to are asked as the list of them is opened, side by side, and a switch meanwhile waits on its own alone', { skip: noServer }, () =>
+  scratch(async (at) => {
+    const takes = { standin: 1500, other: 300 };
+    await served(at, STANDIN, TWO(at, { STANDIN_TAKES: JSON.stringify(takes), STANDIN_SLOT: JSON.stringify({ active: true, adapter: 'standin', model: 'deep', updated: 5 }) }), async ({ ask }) => {
+      await ask('GET', '/ask?in=first');
+      const all = ask('POST', '/ask/ahead');
+      const began = Date.now();
+      assert.equal((await ask('POST', '/ask/connect?in=first', { program: 'other', told: 'x' })).status, 200);
+      assert.ok(Date.now() - began < 1200, `it did not wait for the slower: ${Date.now() - began} ms`);
+      assert.equal((await all).status, 200);
+      assert.equal(lines(join(at, 'own.jsonl')).filter((one) => one.asked === 'POST /api/providers/other/models').length, 1, 'asked once between the two');
+    });
+  }));
+
+test('a switch that cannot be done leaves the one that answered as it was, and says why', { skip: noServer }, async () => {
+  const left = { active: true, adapter: 'standin', model: 'swift', updated: 5 };
+  for (const [more, why] of [[{ STANDIN_OUT: 'other' }, /not signed in/], [{ STANDIN_REFUSES: 'other' }, /cannot be held to it/], [{ STANDIN_REFUSES: 'other', working: 7 }, /cannot be held to it/]])
+    await scratch(async (at) => {
+      const { working, ...env } = more;
+      await served(at, STANDIN, TWO(at, { ...env, STANDIN_SLOT: JSON.stringify({ ...left, ...(working && { working }) }) }), async ({ ask }) => {
+        await ask('GET', '/ask?in=first');
+        const refused = await ask('POST', '/ask/connect?in=first', { program: 'other', told: 'x' });
+        assert.ok(refused.status >= 400, String(refused.status));
+        assert.match(refused.said.says, why);
+        const { program, chosen } = modelTold(await ask('GET', '/ask?in=first'));
+        assert.deepEqual([program, chosen], ['standin', 'swift']);
+      });
+    });
 });
 
 test('what held.sh starts ends when what started it is killed, by any signal, and what another started goes on', { timeout: 120_000 }, () =>

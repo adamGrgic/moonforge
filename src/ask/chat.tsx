@@ -38,7 +38,7 @@ export function Chat({ helper, places, onMade, sees, onSees, none, out, starters
   useHeard(helper.listen);
   useHeard(helper.app.listen);
   useEffect(helper.open, []);
-  const { standing, programs, on, trouble, steps } = helper;
+  const { standing, on, trouble, steps } = helper;
   const { how } = helper;
   // A starter pressed is put in the box, with the keyboard there, to be changed before it is sent.
   // The box is never drawn anew for it, so nothing already typed there is lost: the starter goes in where it is empty, and after what
@@ -65,7 +65,7 @@ export function Chat({ helper, places, onMade, sees, onSees, none, out, starters
   }, [passes]);
   if (standing === 'opening') return <p class="ask-says">Opening…</p>;
   if (standing === 'none' || standing === 'out') return <div class="ask-says">{standing === 'none' ? none : out}</div>;
-  const title = on && (programs.find((one) => one.name === on.program)?.title ?? on.program);
+  const { title, coming } = helper;
   // What may be asked, under the first line while nothing has been asked in this conversation; gone once something is.
   const offered = starters && helper.source.messages().length === 0 ? (
 
@@ -131,15 +131,15 @@ export function Chat({ helper, places, onMade, sees, onSees, none, out, starters
       )}
       {on ? (
         <div class="ask-write">
-          {steps.length > 1 ? <Doing name={<strong>{title}</strong>} steps={steps} label={`What ${title} is doing`} sinceAfter={20_000} /> : <AtIt helper={helper} title={title ?? ''} />}
+          {steps.length > 1 && !coming ? <Doing name={<strong>{title}</strong>} steps={steps} label={`What ${title} is doing`} sinceAfter={20_000} /> : <AtIt helper={helper} title={title} />}
           {trouble && <Wrong helper={helper} trouble={trouble} />}
           <AgentLine helper={helper} />
           <div ref={box} class="ask-box">
           <Composer look="flush" label="Ask" placeholder="Ask about what you see" rows={8} clearAtOnce recall={helper.source.messages().filter((one) => one.author === 'you').map((one) => one.text)} onSend={({ text }) => (text.trim() ? helper.send(text.trim()) : false)} />
           </div>
-          {on.own && on.wake && (how === 'kept' || how === 'silent' || how === 'stopped') && <Quiet helper={helper} title={title ?? ''} wake={on.wake} />}
+          {on.own && on.wake && (how === 'kept' || how === 'silent' || how === 'stopped') && <Quiet helper={helper} title={title} wake={on.wake} />}
           <p class="ask-sees">
-            <Sees how={how} title={title ?? ''} sees={sees()} onSees={onSees} />
+            <Sees how={how} title={title} sees={sees()} onSees={onSees} />
           </p>
           {/* All it is shown, for checking what it is told: from the command palette, not from the line above. */}
           {helper.showing && (
@@ -173,6 +173,9 @@ export function Sees({ how, title, sees, onSees }: { how: string; title: string;
   );
 }
 
+/** Words with a command between backquotes, which is shown as code. */
+const coded = (says: string): ComponentChildren => says.split('`').map((part, at) => (at % 2 ? <code key={at}>{part}</code> : part));
+
 /** What went wrong, as one line with its number. What there is to know of it opens under it. */
 function Wrong({ helper, trouble }: { helper: Helper; trouble: Trouble }) {
   const [open, setOpen] = useState(false);
@@ -198,7 +201,7 @@ function Wrong({ helper, trouble }: { helper: Helper; trouble: Trouble }) {
   return (
     <div class="ask-wrong">
       <p class="ask-trouble" role="alert">
-        {inShort(trouble)}
+        {coded(inShort(trouble))}
       </p>
       {trouble.code !== null && (
         <>
@@ -331,7 +334,7 @@ function Connect({ helper }: { helper: Helper }) {
         <p>No agent’s program was found on this machine.</p>
       )}
       {signedOut.map((one) => (
-        <p key={one.name}>{(one.says ?? '').split('`').map((part, at) => (at % 2 ? <code key={at}>{part}</code> : part))}</p>
+        <p key={one.name}>{coded(one.says ?? '')}</p>
       ))}
       {(here.length > 0 || signedOut.length > 0) && (
         <p>

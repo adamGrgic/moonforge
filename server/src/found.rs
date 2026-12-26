@@ -10,9 +10,9 @@
 //! `HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment`), each expanded. That is not built: nothing asks it yet.
 //!
 //! Whether a program is signed in is asked of the Mythwright it runs in, which starts the program as a turn would and asks it which
-//! models it offers, sending no prompt (`/api/providers/{name}/models`, the same as `mw agent try`). That is done once a session,
-//! when the chat is first opened with nobody answering in it, and again when the person asks: never as the server starts, and never
-//! by itself.
+//! models it offers, sending no prompt (`/api/providers/{name}/models`, the same as `mw agent try`). That is done once a session for
+//! each: as the chat is first opened with nobody answering in it, as the person opens the list of those to switch to, or as they choose
+//! it, whichever is first; and again when the person asks. Never as the server starts, and never by itself.
 
 use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};

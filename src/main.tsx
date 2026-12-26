@@ -452,8 +452,7 @@ const app: Template = {
       seen: () => !document.hidden && groupOf(app.dock.root, 'ask')?.active === 'ask',
       onAnswer: (text) => {
         const words = text.replace(/```[\s\S]*?```/g, '').replace(/[*_`#>]/g, '').replace(/\s+/g, ' ').trim();
-        const { title, program } = { title: helper.programs.find((one) => one.name === helper.on?.program)?.title, program: helper.on?.program ?? 'The agent' };
-        app.toasts.add(`${title ?? program} answered${words ? `: ${words.length > 90 ? `${words.slice(0, 89)}…` : words}` : ''}`, { action: { label: 'Read it', run: () => app.openView('ask') } });
+        app.toasts.add(`${helper.title || 'The agent'} answered${words ? `: ${words.length > 90 ? `${words.slice(0, 89)}…` : words}` : ''}`, { action: { label: 'Read it', run: () => app.openView('ask') } });
       },
       listen: (changed) => {
         const all = [bench.listen(changed), app.listen(changed)];
@@ -586,13 +585,12 @@ const app: Template = {
       useHeard(helper.listen);
       useHeard(bench.listen);
       if (!paged()) return <>{children}</>;
-      const title = helper.on && (helper.programs.find((one) => one.name === helper.on?.program)?.title ?? helper.on.program);
       return (
         <div class="pg-ask">
           {/* What it sees heads it; its name is the top row's Ask, which opens and closes it. */}
           {helper.on && (
             <header class="pg-ask-head" aria-label="What Ask sees">
-              <Sees how={helper.how} title={title ?? ''} sees={seenPages(bench)} onSees={(id) => reveal(id)} />
+              <Sees how={helper.how} title={helper.title} sees={seenPages(bench)} onSees={(id) => reveal(id)} />
             </header>
           )}
           <div class="pg-ask-body mg-quiet-scrolls">{children}</div>
@@ -782,7 +780,7 @@ const app: Template = {
     app.commands.add({ id: 'ask.open', name: 'Ask an agent', run: () => app.openView('ask') });
     app.commands.add({ id: 'ask.shown', name: 'What the agent is shown', run: () => (app.openView('ask'), helper.showScreen(true)) });
     // The agent line's two (ask/agentline.tsx), each asked first.
-    app.commands.add({ id: 'ask.switch', name: 'Switch agent…', run: () => void (helper.on ? (app.openView('ask'), requestAnimationFrame(switchAgent)) : say('No agent is connected.')) });
+    app.commands.add({ id: 'ask.switch', name: 'Switch agent…', run: () => void (helper.on ? (app.openView('ask'), requestAnimationFrame(() => switchAgent(helper))) : say('No agent is connected.')) });
     app.commands.add({ id: 'ask.disconnect', name: 'Disconnect the agent', run: () => void (helper.on ? disconnect(helper) : say('No agent is connected.')) });
     bind({ [SWITCH_KEYS]: 'ask.switch', [DISCONNECT_KEYS]: 'ask.disconnect' });
     bind({ 'alt+a': 'ask.open', 'alt+j': 'panel.projects', 'alt+shift+5': 'panel.recipe', 'alt+shift+6': 'panel.canvas', 'alt+shift+7': 'panel.steps', 'alt+shift+8': 'panel.tune' });

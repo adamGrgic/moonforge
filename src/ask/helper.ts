@@ -12,7 +12,7 @@ import type { Door } from './connecting.ts';
 import { call, follow, Refused } from './link.ts';
 import type { Arrived, Heard, Said } from './link.ts';
 import type { How } from './standing.ts';
-import { howOf, TAKEN_UP_WITHIN } from './standing.ts';
+import { howOf, TAKEN_UP_WITHIN, UNREACHED } from './standing.ts';
 
 /** Something the agent may do in the app. */
 export interface Act {
@@ -145,6 +145,14 @@ const troubled = (error: unknown): Trouble => ({ code: error instanceof Refused 
 export const inShort = ({ code, says }: Trouble): string =>
   code === null ? says : code < 3000 ? `Service disconnected: error ${code}` : code === 3002 ? `No answer from the agent: error ${code}` : `Refused: error ${code}`;
 
+/** All a chat shows, as the server gives it. */
+interface Looked {
+  on: On | null;
+  programs: Program[];
+  messages: Said[];
+  room: string;
+}
+
 export type Standing = 'opening' | 'none' | 'out' | 'alone' | 'ready';
 
 /** What the agent is told of the app: the same for every app, but for its role and its acts. One of the person's own works in a
@@ -226,6 +234,8 @@ export class Helper {
   /** What went wrong last, said where the person asked for it. */
   trouble: Trouble | null = null;
   busy = false;
+  /** The program that was pressed to answer in place of the one that does, until it is ready or could not be: it is the one shown. */
+  coming: Program | null = null;
   steps: DoingStep[] = [];
   /** Since when it has been at what was asked last; null while nothing is asked of it. */
   began: number | null = null;
@@ -245,6 +255,11 @@ export class Helper {
   private begun = false;
   /** Whether what went wrong is that it was not reached. */
   private lost = false;
+  /** Settled once the switch that goes on is over: what is said meanwhile goes to whoever answers then. */
+  private switching: Promise<unknown> = Promise.resolve();
+  /** The looks taken, each numbered as it is asked for, and the last that is shown: one asked before it is older, and is let go. */
+  private looks = 0;
+  private shown = 0;
   private readonly heard = new Set<() => void>();
   readonly app: AskedApp;
 
@@ -314,22 +329,9 @@ export class Helper {
   /** Reads what is there: who answers, the programs there are, and what was said. */
   private async read(): Promise<void> {
     const project = this.app.project();
+    const look = ++this.looks;
     try {
-      const { on, programs, messages, room } = await call<{ on: On | null; programs: Program[]; messages: Said[]; room: string }>('GET', this.at(''));
-      // Gone on to another while this was asked: that one's is on its way.
-      if (project !== this.app.project()) return;
-      this.room = room;
-      // What was said of not reaching it is over, now that it is reached.
-      if (this.lost) [this.lost, this.trouble] = [false, null];
-      this.on = on;
-      this.programs = programs;
-      this.said = [];
-      for (const one of messages) this.add(one);
-      const last = this.said.at(-1);
-      if (on?.own) this.began = last?.author === 'you' ? last.at : null;
-      this.reading = 'here';
-      this.stand(on ? 'ready' : 'alone');
-      this.look();
+      this.show(await call<Looked>('GET', this.at('')), project, look);
     } catch (error) {
       [this.lost, this.trouble] = [true, troubled(error)];
       if (project === this.app.project()) this.reading = { failed: troubled(error).says };
@@ -338,9 +340,34 @@ export class Helper {
     }
   }
 
+  private show({ on, programs, messages, room }: Looked, project: string, look: number): void {
+    // Gone on to another while this was asked: that one's is on its way. Or a later look than this is shown already.
+    if (project !== this.app.project() || look < this.shown) return;
+    this.shown = look;
+    this.room = room;
+    // What was said of not reaching it is over, now that it is reached.
+    if (this.lost) [this.lost, this.trouble] = [false, null];
+    this.on = on;
+    this.programs = programs;
+    this.said = [];
+    for (const one of messages) this.add(one);
+    const last = this.said.at(-1);
+    if (on?.own) this.began = last?.author === 'you' ? last.at : null;
+    this.reading = 'here';
+    this.stand(on ? 'ready' : 'alone');
+    this.look();
+  }
+
+  /** The name of the one that answers, or of the one on its way: its program's title, as the programs' list says it; none with nobody. */
+  get title(): string {
+    return this.coming?.title ?? (this.on ? (this.programs.find((one) => one.name === this.on?.program)?.title ?? this.on.program) : '');
+  }
+
   /** How it stands with what was asked last. One that is started for the person says itself what it is at. */
   get how(): How {
     if (!this.on) return 'stopped';
+    // Nothing is asked yet of the one on its way.
+    if (this.coming) return 'listening';
     const last = this.said.at(-1);
     const asked = last?.author === 'you' ? last.at : null;
     if (!this.on.own) return this.began !== null ? 'working' : 'listening';
@@ -394,22 +421,47 @@ export class Helper {
     }
   }
 
-  /** An agent on one of the programs here, started because the person pressed it. */
-  connect = (program: string): Promise<unknown> =>
-    this.pressed(async () => {
-      await call('POST', this.at('/connect'), { program, told: told(this.app, false) });
-      this.written = '';
-      await this.read();
-    });
+  /** Has a program here answer from now on, in place of whichever does, and shows what the server then says. */
+  private async bring(program: string): Promise<void> {
+    const project = this.app.project();
+    const looked = await call<Looked>('POST', this.at('/connect'), { program, told: told(this.app, false) });
+    [this.steps, this.began, this.written, this.trouble] = [[], null, '', null];
+    // Whatever was asked for until now may say who answered before.
+    if (project === this.app.project()) this.show(looked, project, ++this.looks);
+    else await this.read();
+  }
 
-  /** Another program in place of the one that answers: it goes, and the one pressed is started. What was said stays. */
-  switchTo = (program: string): Promise<unknown> =>
-    this.pressed(async () => {
-      await call('POST', '/ask/leave');
-      await call('POST', this.at('/connect'), { program, told: told(this.app, false) });
-      this.steps = [];
-      await this.read();
-    });
+  /** An agent on one of the programs here, started because the person pressed it. */
+  connect = (program: string): Promise<unknown> => this.pressed(() => this.bring(program));
+
+  /** Another program in place of the one that answers. It is the one shown from the press on, as on its way; where it cannot be had,
+   *  the one that answers is shown again, with why. What was said stays. */
+  private async replaceBy(program: string): Promise<void> {
+    this.coming = this.programs.find((one) => one.name === program) ?? { name: program, title: program, here: true, installed: true };
+    const { title } = this.coming;
+    this.tell();
+    const work = this.bring(program);
+    this.switching = work.catch(() => {});
+    try {
+      await work;
+    } catch (error) {
+      await this.read().catch(() => {});
+      this.coming = null;
+      // With no server to say it, that is what is wrong, and it is asked for again.
+      if (troubled(error).code === UNREACHED) throw error;
+      throw new Error(`${title} is not connected${this.on ? `, and ${this.title} still answers here` : ''}. ${troubled(error).says}`);
+    } finally {
+      this.coming = null;
+    }
+  }
+
+  switchTo = (program: string): Promise<unknown> => this.pressed(() => this.replaceBy(program));
+
+  /** The person has opened the list of agents to switch to: those not asked yet whether they are signed in are asked now, so that the
+   *  one they choose is sooner ready. What comes of it is the server's to keep. */
+  ahead = (): void => {
+    if (!this.coming && this.on) void call('POST', '/ask/ahead').catch(() => {});
+  };
 
   /** The model the agent started for the person runs on from its next question: by its id, or `default`, its program's own choice. */
   chooseModel = (model: string): Promise<unknown> =>
@@ -444,11 +496,7 @@ export class Helper {
     const last = this.said.at(-1);
     return this.pressed(async () => {
       if (!instead) return;
-      await call('POST', '/ask/leave');
-      await call('POST', this.at('/connect'), { program: instead.name, told: told(this.app, false) });
-      this.written = '';
-      this.steps = [];
-      await this.read();
+      await this.replaceBy(instead.name);
       if (last?.author !== 'you') return;
       const why = await this.send(last.text);
       if (typeof why === 'string') throw new Error(why);
@@ -465,6 +513,7 @@ export class Helper {
   /** Says the person's words, once what they are looking at is written down. */
   send = async (text: string): Promise<boolean | string> => {
     try {
+      await this.switching;
       clearTimeout(this.later);
       await this.write();
       await call('POST', this.at('/say'), text);

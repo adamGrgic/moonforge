@@ -1,7 +1,7 @@
 //! The agent beside the person, as the page is given it: who answers, what was said, what it is doing, and what it asks the app
 //! to do. The page never hears of Mythwright; this is the whole of what passes between them.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::Write;
 use std::process::{Command, Stdio};
@@ -15,6 +15,7 @@ use crate::brought::{Brought, now, truly};
 use crate::client::{self, Refused};
 use crate::code::Code;
 use crate::engine::{Engine, Way, keep, theirs_to_do};
+use crate::found::{Ready, judged};
 
 /// Its channel there, where each project of the app has one; the name of one started for the person, and of one they brought themselves.
 const ROOM: &str = "ask";
@@ -42,8 +43,11 @@ pub struct Agent {
     hearers: Mutex<Vec<Sender<String>>>,
     /// Pages it made, each at an address made for one look.
     shown: Mutex<HashMap<String, String>>,
-    /// Whether each program here is signed in, asked once a session (`found`): held while it is asked, so that it is asked once.
-    ready: Mutex<Option<HashMap<String, crate::found::Ready>>>,
+    /// Whether each program here is signed in, asked once a session (`found`): each held while it is asked, so that it is asked once
+    /// and whoever waits on one waits on no other.
+    ready: Mutex<HashMap<String, Arc<Mutex<Option<Ready>>>>>,
+    /// The packages installed from here, each once: held while one is.
+    installed: Mutex<HashSet<String>>,
     /// The models each program said it offers, read from what its check asked (`found::modelled`), and when that was: kept all session
     /// once it says some, and an empty answer for a short while (`found::kept_still`); `null` where nothing was.
     offers: Mutex<HashMap<String, (Value, Instant)>>,
@@ -88,6 +92,7 @@ impl Agent {
             hearers: Mutex::default(),
             shown: Mutex::default(),
             ready: Mutex::default(),
+            installed: Mutex::default(),
             offers: Mutex::default(),
             noted: Mutex::default(),
         })
@@ -224,60 +229,82 @@ impl Agent {
         self.looked(project, true)
     }
 
-    /// Whether each program found here is signed in, as its package asks it which models it offers, sending no prompt: asked once a
-    /// session, or `again`, all at once. A package that came with Mythwright and is not installed yet is installed first, in the one
-    /// inside alone, as choosing it would; in one of the person's, it is left unknown.
-    fn readiness(&self, way: &Way, packages: &Value, again: bool) -> (HashMap<String, crate::found::Ready>, bool) {
-        use crate::found::{Ready, judged};
-        let mut ready = self.ready.lock().expect("ready lock");
-        if let Some(known) = ready.as_ref().filter(|_| !again) {
-            return (known.clone(), false);
+    /// A package that came with Mythwright and is not installed yet, installed: that takes the owner, so in one of the person's it is
+    /// theirs to do. One at a time, and each once.
+    fn install(&self, way: &Way, package: &str) -> Result<(), Refused> {
+        if way.theirs {
+            return Err(theirs_to_do(&format!("mw package add {package}")));
         }
-        let mut known: HashMap<String, Ready> = HashMap::new();
-        let mut asked: Vec<String> = Vec::new();
+        let mut installed = self.installed.lock().expect("installed lock");
+        if !installed.contains(package) {
+            self.engine.as_owner(way.port, |owner| {
+                client::json(way.port, owner, "POST", "/api/packages", Some(&json!({ "name": package })))
+            })?;
+            installed.insert(package.into());
+        }
+        Ok(())
+    }
+
+    /// Whether one program is signed in: as it is known, unless that is not `enough`, else as `ask` finds it. Whoever wants the same
+    /// one meanwhile waits for that answer.
+    fn standing_of(&self, program: &str, enough: impl Fn(&Ready) -> bool, ask: impl FnOnce() -> Ready) -> Ready {
+        let of = self.ready.lock().expect("ready lock").entry(program.into()).or_default().clone();
+        let mut known = of.lock().expect("one program's lock");
+        if let Some(ready) = known.as_ref().filter(|one| enough(one)) {
+            return ready.clone();
+        }
+        known.insert(ask()).clone()
+    }
+
+    /// Asks a program which models it offers, by its package, sending no prompt: whether it is signed in, and those models kept.
+    fn asked(&self, way: &Way, program: &str) -> Ready {
+        let said = self.send(way, "POST", &format!("/api/providers/{program}/models"), &json!({}));
+        if let Ok(said) = &said {
+            self.offers_now(program, said);
+        }
+        judged(&said)
+    }
+
+    /// Whether each program found here is signed in: asked once a session, or `again`, all at once, each as `asked`. A package that is
+    /// not installed yet is installed first, as choosing it would; in a Mythwright of the person's, it is left unknown. Whether any was
+    /// installed is said with it.
+    fn readiness(&self, way: &Way, packages: &Value, again: bool) -> (HashMap<String, Ready>, bool) {
+        let mut seen: HashSet<&str> = HashSet::new();
+        let mut asking: Vec<(&str, bool)> = Vec::new();
         let mut put = false;
         for list in ["packages", "offered"] {
             for one in packages[list].as_array().into_iter().flatten() {
-                let name = one["name"].as_str().unwrap_or_default().to_string();
-                if one["agent"] != true
-                    || one["available"] != true
-                    || known.contains_key(&name)
-                    || asked.contains(&name)
-                {
+                let name = one["name"].as_str().unwrap_or_default();
+                if one["agent"] != true || one["available"] != true || !seen.insert(name) {
                     continue;
                 }
-                // One at a time, since each is done signed in as the owner.
-                let installed = list == "packages"
-                    || !way.theirs
-                        && self
-                            .engine
-                            .as_owner(way.port, |owner| {
-                                client::json(way.port, owner, "POST", "/api/packages", Some(&json!({ "name": name })))
-                            })
-                            .is_ok();
+                let installed = list == "packages" || self.install(way, name).is_ok();
                 put |= installed && list == "offered";
-                if one["models"] == "asked" && installed {
-                    asked.push(name);
-                } else {
-                    known.insert(name, Ready::Unknown);
-                }
+                asking.push((name, one["models"] == "asked" && installed));
             }
         }
-        let answers: Vec<(String, Ready)> = std::thread::scope(|scope| {
-            let asking: Vec<_> = asked
-                .iter()
-                .map(|name| {
+        let known = std::thread::scope(|scope| {
+            let each: Vec<_> = asking
+                .into_iter()
+                .map(|(name, may)| {
                     scope.spawn(move || {
-                        let said = self.send(way, "POST", &format!("/api/providers/{name}/models"), &json!({}));
-                        (name.clone(), judged(&said))
+                        let ask = || if may { self.asked(way, name) } else { Ready::Unknown };
+                        (name.to_string(), self.standing_of(name, |_| !again, ask))
                     })
                 })
                 .collect();
-            asking.into_iter().filter_map(|one| one.join().ok()).collect()
+            each.into_iter().filter_map(|one| one.join().ok()).collect()
         });
-        known.extend(answers);
-        *ready = Some(known.clone());
         (known, put)
+    }
+
+    /// Asks each program here that was not asked yet whether it is signed in, as the person opens the list of those to switch to, so
+    /// that the one they choose is known, or on its way to be.
+    pub fn ahead(self: &Arc<Self>) -> Result<Value, Refused> {
+        let way = self.open()?;
+        let packages = self.get(&way, "/api/packages")?;
+        self.readiness(&way, &packages, false);
+        Ok(json!({}))
     }
 
     /// The models a program says it offers, as its check asked them: kept, unless `again` or kept empty for longer than a short while.
@@ -293,12 +320,20 @@ impl Agent {
             return said.clone();
         }
         let said = self.get(way, &format!("/api/providers/{adapter}/models")).unwrap_or(Value::Null);
+        self.offers_now(adapter, &said)
+    }
+
+    /// Keeps what a program said of its models, and gives what is kept.
+    fn offers_now(&self, adapter: &str, said: &Value) -> Value {
         let some = |said: &Value| said["models"].as_array().is_some_and(|all| !all.is_empty());
-        if let Some((had, _)) = kept.filter(|(had, _)| some(had) && !some(&said)) {
-            return had;
+        let mut offers = self.offers.lock().expect("offers lock");
+        match offers.get(adapter) {
+            Some((had, _)) if some(had) && !some(said) => had.clone(),
+            _ => {
+                offers.insert(adapter.to_string(), (said.clone(), Instant::now()));
+                said.clone()
+            }
         }
-        self.offers.lock().expect("offers lock").insert(adapter.to_string(), (said.clone(), now));
-        said
     }
 
     /// Changes the note of which program was brought in to answer, where it is another after. One that cannot be written is done
@@ -375,18 +410,7 @@ impl Agent {
         if ready.as_ref().is_some_and(|(_, put)| *put) {
             packages = self.get(&way, "/api/packages")?;
         }
-        let mut programs: Vec<Value> = Vec::new();
-        for (list, installed) in [("packages", true), ("offered", false)] {
-            for one in packages[list].as_array().into_iter().flatten().filter(|one| one["agent"] == true) {
-                if !programs.iter().any(|had| had["name"] == one["name"]) {
-                    programs.push(json!({ "name": one["name"], "title": one["title"], "program": one["program"], "here": one["available"], "installed": installed }));
-                }
-            }
-        }
-        // A program of the person's own, said as this was started.
-        for one in agents["providers"].as_array().into_iter().flatten().filter(|one| one["kind"] == "command") {
-            programs.insert(0, json!({ "name": one["name"], "title": one["title"].as_str().or(one["name"].as_str()), "here": true, "installed": true }));
-        }
+        let mut programs = listed(&agents, &packages);
         if let Some((ready, _)) = &ready {
             programs = crate::found::offered(programs, ready);
         }
@@ -395,27 +419,43 @@ impl Agent {
         )
     }
 
-    /// Brings one in on a program the person chose. Its package is installed as it is first chosen, which takes the owner.
-    pub fn connect(self: &Arc<Self>, project: &str, program: &str, told: &str) -> Result<Value, Refused> {
-        let look = self.look(project)?;
-        let chosen = found(&look["programs"], "name", program).filter(|one| one["here"] == true);
-        let Some(chosen) = chosen else {
+    /// Brings one in on a program the person chose, in place of whichever answers, and gives all a chat then shows. Its package is
+    /// installed as it is first chosen, which takes the owner. The program is asked first whether it is signed in, where that is not
+    /// known, and no other is; only then is anything changed, so that one that cannot be started leaves the one that answers where it
+    /// is. `own_gone` is called where that was one the person brought themselves, which is let go.
+    pub fn connect(
+        self: &Arc<Self>,
+        project: &str,
+        program: &str,
+        told: &str,
+        own_gone: impl FnOnce(),
+    ) -> Result<Value, Refused> {
+        let way = self.open()?;
+        self.room(&way, project)?;
+        let agents = self.get(&way, "/api/agents")?;
+        let packages = self.get(&way, "/api/packages")?;
+        let programs = listed(&agents, &packages);
+        let Some(chosen) = found(&json!(programs), "name", program).filter(|one| one["here"] == true).cloned() else {
             return Err(Refused::new(
                 Code::NoProgram,
                 format!("There is no program called {program} on this machine."),
             ));
         };
-        if let Some(says) = chosen["says"].as_str().filter(|_| chosen["ready"] == false) {
-            return Err(Refused::new(Code::NoProgram, says));
-        }
-        let way = self.open()?;
         if chosen["installed"] == false {
-            if way.theirs {
-                return Err(theirs_to_do(&format!("mw package add {program}")));
-            }
-            self.engine.as_owner(way.port, |owner| {
-                client::json(way.port, owner, "POST", "/api/packages", Some(&json!({ "name": program })))
-            })?;
+            self.install(&way, program)?;
+        }
+        let package = found(&packages["packages"], "name", program).or(found(&packages["offered"], "name", program));
+        let may = package.is_some_and(|one| one["models"] == "asked");
+        // One that was not signed in is asked again: the person may have signed it in since.
+        let ready = self.standing_of(
+            program,
+            |known| *known != Ready::SignedOut,
+            || if may { self.asked(&way, program) } else { Ready::Unknown },
+        );
+        if ready == Ready::SignedOut {
+            let title = chosen["title"].as_str().unwrap_or(program);
+            let command = chosen["program"].as_str().filter(|one| !one.is_empty()).unwrap_or(program);
+            return Err(Refused::new(Code::NoProgram, crate::found::signed_out(title, command)));
         }
         // What it changes in the app it changes by the app's acts, each an event of the app's topic (`emit:`), which the page does at once
         // as the person would: nothing of the app is closed to it. `channels` is where it answers. It reads screen.md in its own folder.
@@ -423,23 +463,47 @@ impl Agent {
         let mut slot = json!({ "name": NAME, "adapter": program, "project": self.id, "channel": room_name(project), "scopes": scopes, "permission_mode": "edit", "instructions": told });
         // On another program than it had, the slot would keep the model of the old one: it is given the new one's own instead, its
         // default or its first, or none (`""`, where nothing said keeps it) until it says what it offers.
-        let agents = self.get(&way, "/api/agents")?;
         let had = found(&agents["agents"], "name", NAME);
+        let answered = had.filter(|one| one["active"] == true);
         let another = had.is_none_or(|had| had["adapter"] != program);
         let offers = self.models_of(&way, program, false);
         let first = crate::found::usual(Some(&offers)).filter(|_| another);
         if another {
             slot["model"] = json!(first.clone().unwrap_or_default());
         }
-        let slot = self.send(&way, "POST", "/api/agents", &slot)?;
+        // One at work is stopped first, so that what it was asked is not answered after it is gone.
+        let at_work = answered.filter(|one| !one["working"].is_null() || !one["waiting"].is_null());
+        if at_work.is_some() {
+            self.send(&way, "DELETE", &format!("/api/agents/{NAME}"), &json!({}))?;
+        }
+        let slot = match self.send(&way, "POST", "/api/agents", &slot) {
+            Ok(slot) => slot,
+            Err(refused) => {
+                if at_work.is_some() {
+                    // Said by its name alone, it is back as it was.
+                    let _ = self.send(&way, "POST", "/api/agents", &json!({ "name": NAME }));
+                }
+                return Err(refused);
+            }
+        };
         if another {
             let was = had.and_then(|had| had["model_reported"].as_str()).map(Into::into);
             let note =
                 Brought { program: program.into(), made: slot["created"].as_i64(), at: first.map(|_| now()), was };
             self.note(|_| Some(note));
         }
-        self.bring_everywhere(&way, NAME)?;
-        Ok(json!({ "on": program }))
+        // One that answered is in every channel there is already.
+        if answered.is_none() {
+            self.bring_everywhere(&way, NAME)?;
+        }
+        if found(&agents["agents"], "name", OWN)
+            .is_some_and(|one| one["active"] == true && one["external"]["joined"] == true)
+        {
+            own_gone();
+            let _ = fs::remove_dir_all(self.engine.door_folder());
+            self.send(&way, "DELETE", &format!("/api/agents/{OWN}"), &json!({}))?;
+        }
+        self.looked(project, false)
     }
 
     /// Invites one the person runs themselves: what is pasted to an agent that runs commands, and what an app that cannot is
@@ -755,6 +819,23 @@ impl Agent {
             *this.following.lock().expect("following lock") = false;
         });
     }
+}
+
+/// The programs an agent may be run on here, as they are shown: those of the packages, installed or not, and before them any of the
+/// person's own, said as the Mythwright was started.
+fn listed(agents: &Value, packages: &Value) -> Vec<Value> {
+    let mut programs: Vec<Value> = Vec::new();
+    for (list, installed) in [("packages", true), ("offered", false)] {
+        for one in packages[list].as_array().into_iter().flatten().filter(|one| one["agent"] == true) {
+            if !programs.iter().any(|had| had["name"] == one["name"]) {
+                programs.push(json!({ "name": one["name"], "title": one["title"], "program": one["program"], "here": one["available"], "installed": installed }));
+            }
+        }
+    }
+    for one in agents["providers"].as_array().into_iter().flatten().filter(|one| one["kind"] == "command") {
+        programs.insert(0, json!({ "name": one["name"], "title": one["title"].as_str().or(one["name"].as_str()), "here": true, "installed": true }));
+    }
+    programs
 }
 
 /// How one of the person's own stands, and when anything was last heard of it: it listens, it has asked for something lately and so is

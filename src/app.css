@@ -806,6 +806,24 @@ html {
   color: inherit;
 }
 
+/* The agent's line, and "connecting…" at its left end while one is on its way, where the kit's line says "working…". */
+.ask-line {
+  position: relative;
+}
+
+.ask-line.is-pressed .mg-popup:has([data-picker='agent']) {
+  visibility: hidden;
+}
+
+.ask-line-coming {
+  position: absolute;
+  left: 6px;
+  top: 0;
+  color: var(--mg-faint);
+  font-size: max(var(--mg-least, 12px), calc(12px * var(--mg-size)));
+  line-height: 17px;
+}
+
 .ask-brought {
   display: flex;
   flex-wrap: wrap;
