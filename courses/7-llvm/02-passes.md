@@ -809,7 +809,7 @@ check('dividing what is never below 0', lambda: cheaper('udiv', '%x', 4), ('lshr
 check('below nothing', lambda: cheaper('mul', '%x', -4), ('mul', '%x', -4))
 ```
 ```done
-LLVM holds thousands of such rules, and a machine proves each of them, since people get them wrong.
+LLVM's writers use a tool called Alive2 to check that changes like these give the right answer.
 ```
 ```python answer
 def cheaper(op, a, b):

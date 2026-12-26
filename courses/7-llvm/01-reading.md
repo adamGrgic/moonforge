@@ -724,7 +724,7 @@ done:
 ## A function that calls itself
 `call i32 @power(i32 %x, i32 %half)` goes to another function, and comes back with a value. A function may call itself. Each call has names of its own, so `%x` here and `%x` there are two things.
 
-Raise x to the n-th power by halving: `xⁿ` is `xʰ · xʰ`, where h is half of n, and once more `· x` if n is odd. For n = 1000 that takes 10 calls, and not 1000.
+Raise x to the n-th power by halving: `xⁿ` is `xʰ · xʰ`, where h is half of n, and once more `· x` if n is odd. For n = 1000 that takes 11 calls in all, including the one for zero.
 
 > **Try it.** Write the block `work`. `lshr i32 %n, 1` halves, and `and i32 %n, 1` is 1 for odd numbers.
 

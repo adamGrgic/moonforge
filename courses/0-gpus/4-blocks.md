@@ -1022,7 +1022,7 @@ b: 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 0 0 0 0 0 1 1 1 0 0 0 0 0 1 1 1 0 0
 reads: 384
 ```
 ```done
-384 reads where the blur above took 576. For a blur 11 dots wide it is 22 a dot against 121, and that is why wide blurs are always done in two passes.
+384 reads where the blur above took 576. For a blur 11 dots wide it is 22 a dot against 121, and that is why wide blurs that can be split this way often use two passes.
 ```
 ```wgsl answer
 //! a = 27 * 0, 9, 36 * 0
