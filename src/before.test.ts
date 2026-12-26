@@ -6,12 +6,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import type { Kept } from '../../moonglass/src/core/kept.ts';
 import type { OutlineNode } from '../../moonglass/src/core/outline.ts';
-import { beforeLine, cellsOf, doneBefore, foldOf, KEPT_BEFORE } from './before.ts';
+import { beforeLine, cellsOf, doneBefore, foldOf, KEPT_BEFORE, lessonAt } from './before.ts';
 import { Bench } from './bench.ts';
 import { moveIn } from './changing.ts';
 import type { Pack, Taught } from './course/packs.ts';
 import { packsOf } from './course/packs.ts';
 import { doingOn, treeSaid } from './doing.ts';
+import { drivesOn } from './driving.ts';
 import { dropIn, lineOf } from './dropping.ts';
 import { projectsSaid } from './making.ts';
 import { piecesOf } from './notebook.ts';
@@ -23,7 +24,8 @@ import { DONE, doneIn, markDone, RIGHT, rightIn } from './progress.ts';
 import { projectNodes } from './projectlines.ts';
 import { screenOf } from './seen.ts';
 import { judgedOf } from './steps.ts';
-import { lessonNamed, tidyNames } from './tidy.ts';
+import { TABBED, tabsKept, tabsSaid } from './tabbed.ts';
+import { lessonNamed, offerOnce, tidyNames } from './tidy.ts';
 import type { Code, Component, Tree } from './tree.ts';
 import { isCode, SETS, teach } from './tree.ts';
 
@@ -318,4 +320,146 @@ test('wherever the agent is given the lessons, one kept from before is said to b
   assert.notEqual(places.part.id, 'b20', 'a part that is not open is listed by its folders');
   assert.match(listed, said);
   assert.doesNotMatch(listed, /id f-b20-a-py\), kept from before/);
+});
+
+/** Two lessons that take the place of two old ones, in a course beside a part of the person's own. They changed the first old one, and had
+ *  it open last, in the part and in a tab; `first` is what else they did before the update. */
+const openLast = (part: string, first: (on: { kept: Shelf; places: Places; own: Part }) => void = () => {}) => {
+  const kept = store();
+  const places = starts(kept, ships(part, many(js, part, ['a', 'b'])));
+  const course = places.ownerOf(part);
+  const own = places.addPart('Mine', course.id, false);
+  treeOf(kept, part).write(`${part}-a`, "let a = 'mine';");
+  places.goTo(part);
+  keptIn(kept, part).write('moonforge.open', `l-${part}-a`);
+  kept.write(TABBED, tabsSaid({ blanks: [], held: { notebook: { part, lesson: `l-${part}-a`, name: '1 · A', scroll: 90, cell: 2 } } }));
+  first({ kept, places, own });
+  const update = () => starts(kept, ships(part, many(py, part, ['a', 'b'])));
+  /** What the app opens on: the part, what is open in it, and what the page's first tab holds. */
+  const opensOn = (now: Places) => {
+    const bench = new Bench(keptIn(kept, now.part.id), now.part.begins, { ships: now.part.id === part });
+    return { part: now.part.id, lesson: bench.lesson?.id, tab: tabsKept((key) => kept.read(key)).tabs.held.notebook?.lesson };
+  };
+  return { kept, own, update, opensOn };
+};
+/** Puts the first old lesson in the person's own part, where it is what they had open. */
+const intoMine = (part: string) => ({ kept, places, own }: { kept: Shelf; places: Places; own: Part }) => {
+  assert.equal(typeof moveIn(treesOf(kept), places.partOf(part)!, [`f-${part}-a`], own, null), 'function');
+  places.goTo(own.id);
+  keptIn(kept, own.id).write('moonforge.open', `l-${part}-a`);
+  kept.write(TABBED, tabsSaid({ blanks: [], held: { notebook: { part: own.id, lesson: `l-${part}-a`, name: '1 · A', scroll: 0, cell: null } } }));
+};
+/** What the agent is answered where it asks for a check, with `lesson` open in a part. */
+const checked = (kept: Kept, places: Places, part: Part, lesson: string, isShipped: boolean) => {
+  const bench = new Bench(keptIn(kept, part.id), part.begins, { ships: isShipped });
+  bench.lessonAt = lessonAt(places, treesOf(kept));
+  bench.open(lesson);
+  const none = () => assert.fail('nothing is run for a lesson that has no check');
+  const act = drivesOn({ bench, check: none, run: none, simulation: () => null, open: () => {} } as unknown as Parameters<typeof drivesOn>[0]).find((one) => one.name === 'check')!;
+  return { bench, said: String(act.run({})) };
+};
+
+test('an old lesson that was done and open last gives way to the one that took its place, once, with the fold shut', () => {
+  const { kept, update, opensOn } = openLast('c1', ({ kept }) => markDone(kept, line('c1', 'c1-a')));
+  const places = update();
+  assert.deepEqual(opensOn(places), { part: 'c1', lesson: 'l-c1-a-py', tab: 'l-c1-a-py' });
+  const tree = treeOf(kept, 'c1');
+  assert.equal(foldOf(tree, 'c1', tree.get('l-c1-a-py'), done(kept)), null, 'so the fold is not held open');
+  assert.equal(tree.words('c1-a'), "let a = 'mine';", 'what they wrote is kept');
+  // One they open again themselves is theirs to have open, also the next time.
+  keptIn(kept, 'c1').write('moonforge.open', 'l-c1-a');
+  kept.write(TABBED, tabsSaid({ blanks: [], held: { notebook: { part: 'c1', lesson: 'l-c1-a', name: '1 · A', scroll: 0, cell: null } } }));
+  assert.deepEqual(opensOn(update()), { part: 'c1', lesson: 'l-c1-a', tab: 'l-c1-a' });
+  assert.match(checked(kept, places, places.part, 'l-c1-a', true).said, /its check went with it\. Its Python lesson, “1 · A”, id f-c1-a-py, took its place\./);
+});
+
+test('an old lesson that was begun and not done stays open after the update', () => {
+  const { kept, update, opensOn } = openLast('c2');
+  const places = update();
+  assert.deepEqual(opensOn(places), { part: 'c2', lesson: 'l-c2-a', tab: 'l-c2-a' });
+  assert.match(checked(kept, places, places.part, 'l-c2-a', true).said, /its check went with it\. Its Python lesson, “1 · A”, id f-c2-a-py, took its place\./);
+});
+
+test('a file of the old lesson that was open last gives way with it, and another lesson that was open stays', () => {
+  const file = openLast('c3', ({ kept }) => {
+    markDone(kept, line('c3', 'c3-a'));
+    keptIn(kept, 'c3').write('moonforge.open', 'c3-a');
+  });
+  assert.equal(file.opensOn(file.update()).lesson, 'l-c3-a-py');
+  const other = openLast('c4', ({ kept }) => {
+    markDone(kept, line('c4', 'c4-a'));
+    treeOf(kept, 'c4').write('c4-b', 'mine');
+    keptIn(kept, 'c4').write('moonforge.open', 'l-c4-b');
+  });
+  assert.equal(other.opensOn(other.update()).lesson, 'l-c4-b');
+});
+
+test('an old lesson that was moved to another part, done and open last gives way too, in the part of the one that took its place', () => {
+  const { kept, own, update, opensOn } = openLast('c5', (on) => {
+    intoMine('c5')(on);
+    markDone(on.kept, line(on.own.id, 'c5-a'));
+  });
+  assert.deepEqual(opensOn(update()), { part: 'c5', lesson: 'l-c5-a-py', tab: 'l-c5-a-py' });
+  assert.ok(treeIn(kept, own).get('l-c5-a'), 'and it is where they put it');
+});
+
+test('an old lesson moved to another part has the notice at its head, and the agent is told the same everywhere', () => {
+  const { kept, own, update } = openLast('c6', intoMine('c6'));
+  const places = update();
+  assert.equal(places.part.id, own.id, 'begun and not done, it stays open where they put it');
+  const { bench, said } = checked(kept, places, own, 'l-c6-a', false);
+  assert.equal(bench.gone, true);
+  assert.deepEqual([bench.tookPlace?.lesson.id, bench.tookPlace?.language, bench.tookPlace?.part], ['f-c6-a-py', 'Python', 'c6']);
+  assert.equal(said, 'This lesson is no longer shipped, and its check went with it. Its Python lesson, “1 · A”, id f-c6-a-py in the part c6, took its place.');
+  const line = /id[ =]f-c6-a\)[^\n]*, kept from before: its Python lesson, id f-c6-a-py in the part c6, took its place, and its check went with it/;
+  assert.match(screenOf(bench, { open: [], chosen: '', where: '' }), line);
+  places.goTo('c6');
+  assert.match(projectsSaid(places, treesOf(kept)), line, 'a part that is not open is listed by its folders');
+  places.goTo(own.id);
+  assert.match(treeSaid(doingOn(kept, ships('c6', many(py, 'c6', ['a', 'b'])), true)), line);
+  // The button goes to that part before it opens the lesson, and a person who asks for a check is told what the notice says.
+  const main = readFileSync(new URL('./main.tsx', import.meta.url), 'utf8');
+  assert.match(main, /onLesson=\{\(id\) => \(toItsPart\(\), reveal\(id, true\)\)\}/);
+  assert.match(main, /if \(!lab && bench\.gone\) return say\(uncheckedSaid\(bench\.tookPlace\)\);/);
+});
+
+test('a lesson of the person’s own is told that it has no lesson beside it, as it was', () => {
+  const { kept, own, update } = openLast('c7', ({ kept, own }) => void treeIn(kept, own).add('program', 'program.py', null));
+  const places = update();
+  const mine = treeIn(kept, own).all.find((one) => one.kind === 'program')!;
+  const { bench, said } = checked(kept, places, own, mine.id, false);
+  assert.deepEqual([bench.gone, bench.tookPlace], [false, null]);
+  assert.equal(said, 'There is nothing to check: the file that is open has no lesson beside it.');
+});
+
+test('Tidy names is not offered by itself for a shipped lesson that was moved, and is for a name of their own beside it', () => {
+  const kept = store();
+  const places = starts(kept, ships('c8', many(js, 'c8', ['a', 'b', 'c', 'd'])));
+  const part = places.partOf('c8')!;
+  const all = () => tidyNames(places, treesOf(kept)).filter((one) => JSON.stringify(one.of).includes('"c8"'));
+  const by = (offered: boolean) => all().filter((one) => one.offered || !offered).map((one) => [one.was, one.now]);
+  assert.equal(typeof moveIn(treesOf(kept), part, ['f-c8-a'], part, null, 4), 'function');
+  assert.deepEqual(by(false), [['2 · B', '1 · B'], ['3 · C', '2 · C'], ['4 · D', '3 · D'], ['1 · A', '4 · A']], 'the command lists what it did');
+  assert.deepEqual(by(true), []);
+  assert.equal(offerOnce(kept, all().filter((one) => one.offered)), false);
+  treeOf(kept, 'c8').add('folder', 'my_notes', null);
+  assert.deepEqual(by(true), [['my_notes', 'My notes']]);
+  // One that ships and that they named themselves is a name they gave.
+  treeOf(kept, 'c8').rename('f-c8-c', 'theThird');
+  assert.deepEqual(by(true).map(([was]) => was).sort(), ['my_notes', 'theThird']);
+  assert.equal(offerOnce(kept, all().filter((one) => one.offered)), true);
+  const commands = readFileSync(new URL('./placecommands.ts', import.meta.url), 'utf8');
+  assert.match(commands, /const renames = tidyNames\(places, treeOf\)\.filter\(\(one\) => one\.offered\);\s+if \(offerOnce\(kept, renames\)\)/);
+  assert.match(commands, /id: 'names\.tidy', name: 'Tidy names…', run: \(\) => void tidyNow\(\) /);
+});
+
+test('the number of a shipped lesson moved among lessons of their own does not have those offered', () => {
+  const { kept, own, update } = openLast('c9', ({ kept, places, own }) => {
+    const mine = treeIn(kept, own);
+    for (const title of ['Proofs', 'Sums']) mine.addLesson({ title, text: 'Mine.', files: [{ kind: 'program', text: '' }] });
+    intoMine('c9')({ kept, places, own });
+  });
+  const places = update();
+  const all = tidyNames(places, treesOf(kept)).filter((one) => 'part' in one.of && one.of.part === own.id);
+  assert.deepEqual(all.map((one) => [one.was, one.offered]), [['Proofs', false], ['Sums', false], ['1 · A', false]]);
 });

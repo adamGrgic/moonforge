@@ -37,6 +37,7 @@ import { standingAt } from './notebook.ts';
 import { AskButton } from './ask/button.tsx';
 import { Helper } from './ask/helper.ts';
 import { arrive, call } from './ask/link.ts';
+import { lessonAt, uncheckedSaid } from './before.ts';
 import { Bench } from './bench.ts';
 import { Big, enterBig } from './big.tsx';
 import { answering } from './fit.ts';
@@ -55,7 +56,7 @@ import { pageOpening } from './opening.ts';
 import { Context, PageFocus } from './pageview.tsx';
 import { HOW, lessonOf } from './lessons.ts';
 import { Notebook } from './notebookview.tsx';
-import { UNDO_MS } from './notices.ts';
+import { savingSaid, UNDO_MS } from './notices.ts';
 import { drawer, IndexButton, NarrowBar, narrowing } from './narrow.tsx';
 import { DraftSeen } from './draftview.tsx';
 import { AssemblyCode, Lesson, LessonFile, OverTime, Registers, ShaderCode } from './panels.tsx';
@@ -265,6 +266,16 @@ const app: Template = {
       if (refusal && groupOf(app.dock.root, 'lesson')?.active !== 'lesson') app.toasts.add(refusal, { kind: 'error', action: { label: 'See it', run: () => (places.goTo(part), bench.look(of)) } });
     });
 
+    // What of this window's changes is not saved, or cannot be, is said in a line, with the name of the file or the lesson it is of.
+    if (kept.saving)
+      savingSaid(app.toasts, kept.saving, (key) => {
+        const [, part = FIRST, id] = /^moonforge\.(?:p\.([a-z0-9]+)\.)?(?:code|draft)\.(.+)$/.exec(key) ?? [];
+        const of = places.partOf(part);
+        const tree = id && of ? treeOf(of) : null;
+        const one = tree?.get(id!);
+        return one ? (one.kind === 'lesson' ? tree!.titleOf(one) : one.name) : null;
+      });
+
     const home = (id: string) => info.panels.find((one) => one.id === id)!;
     // A panel of a file says the file's name on its tab, by the same panel under another title.
     const drawn = new Map<string, ComponentType>();
@@ -300,7 +311,7 @@ const app: Template = {
       drawn.set(id, () => <Paged id={id} draw={draw} />);
       titled(id);
     };
-    panel('lesson', () => <Lesson app={app} bench={bench} onOpen={(id) => reveal(id, true)} />);
+    panel('lesson', () => <Lesson app={app} bench={bench} onOpen={(id) => reveal(id, true)} onLesson={(id) => (toItsPart(), reveal(id, true))} />);
     panel('assembly', () => <AssemblyCode app={app} bench={bench} />);
     panel('shader', () => <ShaderCode bench={bench} onCode={onCode} />);
     panel('recipe', () => <RecipeCode app={app} bench={bench} />);
@@ -443,6 +454,7 @@ const app: Template = {
     const openNow = () => info.panels.filter((one) => shownIn(app.dock.root).includes(one.id)).map((one) => one.title);
     /** The tree of a part: the one that is open as it is drawn, any other as it is kept. */
     const treeOf = (part: Part) => (part.id === places.part.id ? bench.tree : treeIn(kept, part));
+    bench.lessonAt = lessonAt(places, treeOf);
     const helper = new Helper({
       id: info.id,
       project: () => places.part.id,
@@ -672,8 +684,14 @@ const app: Template = {
       bench.open(id);
       show(bench.tree.get(id), apart);
     }
-    /** Goes to a lesson from another's page: it is read from its top. */
+    /** Goes to the part of the lesson that took the place of the one that is open, where that is another. */
+    function toItsPart(): void {
+      const part = bench.tookPlace?.part;
+      if (part) places.goTo(part);
+    }
+    /** Goes to the lesson that took an old one's place, from the old one's page: it is read from its top. */
     function toLesson(id: string): void {
+      toItsPart();
       reveal(id);
       requestAnimationFrame(() => pageNow()?.querySelector('.pg-main > .nb')?.scrollTo({ top: 0 }));
     }
@@ -710,6 +728,7 @@ const app: Template = {
     // What a check found is answered, for the agent; nothing where there is nothing to get right.
     const check = async () => {
       const { lab, code } = bench;
+      if (!lab && bench.gone) return say(uncheckedSaid(bench.tookPlace));
       if (!lab) return say('There is nothing to check: this file has no lesson beside it.');
       // Assembly is checked at once, so what the bench answers is its own.
       if (lab.kind === 'assembly') return (bench.checkProgram(), bench.answer);

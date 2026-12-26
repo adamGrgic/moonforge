@@ -14,7 +14,7 @@ import type { Group, Pack } from './course/packs.ts';
 import { endingOf, languageNamed, LANGUAGES } from './program.ts';
 import { titleOf } from './names.ts';
 import type { Differs, From, Ships, Taken as Took } from './updates.ts';
-import { differs, laidOut, lessonOf, merge, putAfter, readTaken, settle, TALK, tookOf, treeOf, upToDate } from './updates.ts';
+import { differs, homeOf, laidOut, lessonOf, merge, putAfter, readTaken, settle, TALK, tookOf, treeOf, upToDate } from './updates.ts';
 import { unmarkRight } from './progress.ts';
 
 export type Kind = 'folder' | 'lesson' | Code | 'simulation' | 'artifact' | 'conversation';
@@ -199,6 +199,20 @@ export class Tree {
   lessonOf(one: Component | null): string | null {
     const ships = this.taken && this.ships();
     return ships ? lessonOf(this.taken!, ships, one, this.of) : null;
+  }
+  /** The lesson that ships in the place of the old one something is of, by its id, wherever the old one stands now: one that was moved to
+   *  another part is known by its id alone, since that part never had it to say that it ships no longer. Null for any other. */
+  intoOf = (one: Component | null): string | null => turnedInto(this.lessonOf(one) ?? one?.lab);
+  /** The names something that ships came with, as far as they are known: a lesson's folder, or the folder of a group of them. Null for
+   *  what the person or their agent made. */
+  cameAs(one: Component): string[] | null {
+    const ships = this.ships() ?? [];
+    if (one.kind === 'folder' && one.lab !== undefined) {
+      const lesson = this.lessonOf(one) ?? one.lab;
+      return [this.taken?.lessons[lesson]?.title, ships.find((each) => each.id === lesson)?.title, this.lab(one.lab)?.title].filter((name): name is string => name !== undefined);
+    }
+    const groups = [...Object.values(this.taken?.lessons ?? {}), ...ships, ...(ALL as readonly { group?: Group }[])].flatMap(({ group }) => (group && homeOf(group) === one.id ? [group.name] : []));
+    return groups.length ? groups : null;
   }
   /** The lesson that took the place of one that ships no longer, by its folder; null where none did, or where it was taken out. */
   tookPlaceOf(lesson: string | null): Component | null {

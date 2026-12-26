@@ -8,6 +8,7 @@ import type { SimDo, SimRunState } from '../../moonglass/src/core/simbridge.ts';
 import type { TransportModel } from '../../moonglass/src/core/transport.ts';
 import { nextSpeed } from '../../moonglass/src/core/transport.ts';
 import type { Act } from './ask/helper.ts';
+import { uncheckedSaid } from './before.ts';
 import type { Bench } from './bench.ts';
 import { verdictOf } from './bench.ts';
 import type { Answer } from './labs.ts';
@@ -140,6 +141,7 @@ export const drivesOn = ({ bench, check, run, simulation, open }: Driving): Act[
     shows: true,
     says: 'Checks the answer of the lesson that is open, as Check my answer does. screen.md says what it found once it is done.',
     run: () => {
+      if (!bench.lab && bench.gone) return uncheckedSaid(bench.tookPlace, true);
       if (!bench.lab) return 'There is nothing to check: the file that is open has no lesson beside it.';
       // Told what its own check found, and never the last answer there is: another cell may have been checked or gone into meanwhile.
       const told = (answer: Answer | null | void) =>

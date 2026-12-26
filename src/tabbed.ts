@@ -113,6 +113,13 @@ export function started(tabs: Tabs, shown: readonly string[], now: Open | null):
   return same && blanks.length === tabs.blanks.length ? tabs : { blanks, held };
 }
 
+/** The tabs with another lesson in the place of one they hold, as an update has it (places.ts): `instead` answers it for a part and a
+ *  lesson, or null where the tab keeps its own. It is read from its top. */
+export function replaced(tabs: Tabs, instead: (part: string, lesson: string) => Open | null): Tabs {
+  const all = Object.entries(tabs.held).map(([tab, one]) => [tab, one, instead(one.part, one.lesson)] as const);
+  return all.some(([, , now]) => now) ? { ...tabs, held: Object.fromEntries(all.map(([tab, one, now]) => [tab, now ? { ...now, scroll: 0, cell: null } : one])) } : tabs;
+}
+
 /** The tabs of the page among those shown, in their order: the first tab and the blank ones. */
 export const pageTabsOf = (shown: readonly string[]): string[] => shown.filter(isPageTab);
 

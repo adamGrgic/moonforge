@@ -3,7 +3,7 @@
 // the places and trees it is handed.
 
 import type { Kept } from '../../moonglass/src/core/kept.ts';
-import { faultsOf, nextIn, seriesOf, tidied } from './names.ts';
+import { faultsOf, nextIn, seriesOf, tidied, titleOf } from './names.ts';
 import type { Part, Places } from './places.ts';
 import type { Component, Tree } from './tree.ts';
 import { isOwn } from './tree.ts';
@@ -18,6 +18,9 @@ export interface Rename {
   where: string;
   was: string;
   now: string;
+  /** Whether it is offered by itself: the name is one the person or their agent gave, and it strays also where no number of what ships
+   *  is counted. The command lists it either way. */
+  offered: boolean;
 }
 
 /** Whether something of a part is a lesson of its series: one of its own, or a folder that came with a lab, holds a lesson, or holds
@@ -30,31 +33,46 @@ export const lessonsAt = (tree: Tree, into: string | null): Component[] => tree.
 /** What the name of a lesson the agent made is, put at the end of the lessons where it goes. */
 export const lessonNamed = (tree: Tree, into: string | null, title: string): string => nextIn(title, lessonsAt(tree, into).map((one) => one.name));
 
+/** Whether a name is one the person or their agent gave: of what they made, or another than it came with, its number aside, for what
+ *  ships is numbered by its place. One whose first name is not known any more is taken to have come so. */
+const isGiven = (name: string, came: readonly string[] | null): boolean => came === null || (came.length > 0 && !came.some((one) => titleOf(one) === titleOf(name)));
+/** Which of a series are offered by themselves: those they named, where the name strays from the series as it is without the numbers of
+ *  what ships. `came` is what each came with; null for what they made. */
+function offeredIn(all: readonly { name: string; came: readonly string[] | null }[]): boolean[] {
+  const given = all.map(({ name, came }) => isGiven(name, came));
+  const series = seriesOf(all.map(({ name }, n) => (given[n] ? name : titleOf(name))));
+  return all.map(({ name }, n) => given[n]! && series[n] !== name);
+}
+
 /** Renames of one group of things side by side: none that would give two of them one name. */
-function among(all: readonly { of: Named; name: string; now: string }[], where: string): Rename[] {
+function among(all: readonly { of: Named; name: string; now: string; offered: boolean }[], where: string): Rename[] {
   const taken = (one: (typeof all)[number]) => all.some((each) => each !== one && each.now.toLowerCase() === one.now.toLowerCase());
-  return all.filter((one) => one.now !== one.name && !taken(one)).map((one) => ({ key: `${one.of.kind}:${'part' in one.of ? `${one.of.part}:` : ''}${one.of.id}`, of: one.of, where, was: one.name, now: one.now }));
+  return all.filter((one) => one.now !== one.name && !taken(one)).map((one) => ({ key: `${one.of.kind}:${'part' in one.of ? `${one.of.part}:` : ''}${one.of.id}`, of: one.of, where, was: one.name, now: one.now, offered: one.offered }));
 }
 
 /** Every rename the convention would make of what there is, in the order it stands. */
 export function tidyNames(places: Places, treeOf: (part: Part) => Tree): Rename[] {
   const all: Rename[] = [];
-  all.push(...among(places.workspaces.map((one) => ({ of: { kind: 'workspace' as const, id: one.id }, name: one.name, now: tidied(one.name) })), ''));
+  const alone = (kind: 'workspace' | 'project', { id, name }: { id: string; name: string }) => ({ of: { kind, id }, name, now: tidied(name), offered: isGiven(name, places.cameAs(kind, id)) });
+  all.push(...among(places.workspaces.map((one) => alone('workspace', one)), ''));
   for (const space of places.workspaces) {
-    all.push(...among(space.projects.map((one) => ({ of: { kind: 'project' as const, id: one.id }, name: one.name, now: tidied(one.name) })), tidied(space.name)));
+    all.push(...among(space.projects.map((one) => alone('project', one)), tidied(space.name)));
     for (const project of space.projects) {
       const parts = seriesOf(project.parts.map((one) => one.name));
+      const offered = offeredIn(project.parts.map((one) => ({ name: one.name, came: places.cameAs('part', one.id) })));
       const at = `${tidied(space.name)} › ${tidied(project.name)}`;
-      all.push(...among(project.parts.map((one, n) => ({ of: { kind: 'part' as const, id: one.id }, name: one.name, now: parts[n]! })), at));
+      all.push(...among(project.parts.map((one, n) => ({ of: { kind: 'part' as const, id: one.id }, name: one.name, now: parts[n]!, offered: offered[n]! })), at));
       for (const [n, part] of project.parts.entries()) {
         const tree = treeOf(part);
         const level = (into: string | null, where: string) => {
           const here = tree.children(into);
           const lessons = lessonsAt(tree, into);
           const series = seriesOf(lessons.map((one) => one.name));
+          const offers = offeredIn(lessons.map((one) => ({ name: one.name, came: tree.cameAs(one) })));
+          const offered = (one: Component) => (lessons.includes(one) ? offers[lessons.indexOf(one)]! : isGiven(one.name, tree.cameAs(one)));
           // One that ships no longer keeps the name it has, which the lesson that took its place may have too.
           const now = (one: Component) => (tree.isGone(one) ? one.name : lessons.includes(one) ? series[lessons.indexOf(one)]! : tidied(one.name));
-          all.push(...among(here.filter((one) => (one.kind === 'folder' || isOwn(one)) && !tree.isGone(one)).map((one) => ({ of: { kind: 'component' as const, part: part.id, id: one.id }, name: one.name, now: now(one) })), where));
+          all.push(...among(here.filter((one) => (one.kind === 'folder' || isOwn(one)) && !tree.isGone(one)).map((one) => ({ of: { kind: 'component' as const, part: part.id, id: one.id }, name: one.name, now: now(one), offered: offered(one) })), where));
           for (const folder of here.filter((one) => one.kind === 'folder')) level(folder.id, `${where} › ${now(folder)}`);
         };
         level(null, `${at} › ${parts[n]!}`);

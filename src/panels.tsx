@@ -36,8 +36,8 @@ export function Update({ app, bench, title, onLesson }: { app: MoonGlass; bench:
   const [comparing, setComparing] = useState(false);
   const { update, gone, tookPlace } = bench;
   if (gone) {
-    const { first, took, last } = goneSaid(tookPlace && { title: tookPlace.lesson.name, language: tookPlace.language });
-    const words = tookPlace && wordsIn(bench.tree, tookPlace.lesson);
+    const { first, took, last } = goneSaid(tookPlace && { title: tookPlace.lesson.name, language: tookPlace.language ?? 'newer' });
+    const words = tookPlace && wordsIn(tookPlace.tree, tookPlace.lesson);
     return (
       <p class="mf-update" role="status">
         <strong>{first}</strong>{' '}
@@ -105,7 +105,7 @@ export function Update({ app, bench, title, onLesson }: { app: MoonGlass; bench:
   );
 }
 
-export function Lesson({ app, bench, onOpen }: { app: MoonGlass; bench: Bench; onOpen: (id: string) => void }) {
+export function Lesson({ app, bench, onOpen, onLesson }: { app: MoonGlass; bench: Bench; onOpen: (id: string) => void; onLesson: (id: string) => void }) {
   useHeard(bench.listen);
   const { answer, series, lesson, refusal } = bench;
   const lab = bench.tree.labOf(lesson);
@@ -142,7 +142,7 @@ export function Lesson({ app, bench, onOpen }: { app: MoonGlass; bench: Bench; o
           Notebook
         </button>
       </div>
-      <Update key={lesson.id} app={app} bench={bench} title={bench.tree.titleOf(lesson)} onLesson={onOpen} />
+      <Update key={lesson.id} app={app} bench={bench} title={bench.tree.titleOf(lesson)} onLesson={onLesson} />
       <DraftLine bench={bench} id={lesson.id} />
       {bench.code && <DraftLine bench={bench} id={bench.code.id} />}
       <h2>{bench.tree.titleOf(lesson)}</h2>

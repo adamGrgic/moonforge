@@ -10,7 +10,10 @@ import { LABS } from './labs.ts';
 import { DOT, numberOf, titleOf } from './names.ts';
 import { DONE, doneIn, markDone, markRight, RIGHT, rightIn } from './progress.ts';
 import { lessonOf } from './steps.ts';
+import { wordsIn } from './before.ts';
 import { lineOf, ofLine } from './dropping.ts';
+import type { Open } from './tabbed.ts';
+import { replaced, TABBED, tabsKept, tabsSaid } from './tabbed.ts';
 import { carrySteps, STEPS_NAMED } from './restepped.ts';
 
 export interface Part {
@@ -224,6 +227,19 @@ interface All {
   /** The parts that came with the app and were put in, so that none is put in twice. */
   came?: string[];
 }
+/** The same, with one part of them all open. */
+const goneTo = (now: All, part: string): All => {
+  const space = now.all.find((one) => one.projects.some((each) => each.parts.some(({ id }) => id === part)));
+  if (!space) return now;
+  const projects = space.projects.map((one) => (one.parts.some(({ id }) => id === part) ? { ...one, last: part } : one));
+  const project = projects.find((one) => one.parts.some(({ id }) => id === part))!;
+  return { ...now, at: space.id, all: now.all.map((one) => (one === space ? { ...one, projects, last: project.id } : one)) };
+};
+/** A lesson that was done, by the component its words were, and the one that took its place. */
+interface Turned {
+  was: string;
+  now: Open;
+}
 /** The projects of one workspace, and which of them is open. */
 interface Projects {
   at: string;
@@ -404,7 +420,8 @@ export class Places {
     }
     this.now = { ...this.now, all };
     // Every part that ships takes up its lessons now, so that what was taken is known of all of them, also of those not opened.
-    for (const part of parts()) if (shipped(part)) this.stillDone(part.id, treeIn(this.kept, part));
+    const carried = parts().flatMap((part) => (shipped(part) ? this.stillDone(part.id, treeIn(this.kept, part)) : []));
+    if (carried.length) this.openInstead(carried);
     // A part that a course joined to a project was made of still ships, as that part: whoever has it so keeps it as it is.
     const offered = new Set(this.offered.flatMap(({ part, was = [] }) => [part.id, ...was]));
     for (const [id, one] of Object.entries(record.parts)) {
@@ -426,12 +443,48 @@ export class Places {
   }
 
   /** A lesson that took another's place is done where that one was, wherever the person had put it. Only the lesson's own mark goes with
-   *  it: its steps' right answers were of other code. Once, so that what becomes of the mark after it stays so. */
-  private stillDone(part: string, tree: Tree): void {
-    if (!tree.carrying.length) return;
+   *  it: its steps' right answers were of other code. Once, so that what becomes of the mark after it stays so. Answers those that were
+   *  done, each with the lesson that took its place. */
+  private stillDone(part: string, tree: Tree): Turned[] {
+    if (!tree.carrying.length) return [];
     const done = new Set([...doneIn(this.kept.read(DONE))].map((line) => ofLine(line).component));
-    markDone(this.kept, ...tree.carrying.filter(([was]) => done.has(was)).map(([, now]) => lineOf(part, now)));
+    const carried = tree.carrying.filter(([was]) => done.has(was));
+    markDone(this.kept, ...carried.map(([, now]) => lineOf(part, now)));
     tree.carriedOn();
+    return carried.flatMap(([was, lesson]) => {
+      const now = tree.get(lesson);
+      return now ? [{ was, now: { part, lesson, name: tree.titleOf(now) } }] : [];
+    });
+  }
+  /** Where a lesson that was done is what was open last, in a part or in a tab of the page, the one that took its place is open now. As
+   *  the update is taken, and never after it: an old one they open again themselves is open the next time too. */
+  private openInstead(carried: readonly Turned[]): void {
+    const instead = (part: string, open: string | null): Open | null => {
+      if (open === null) return null;
+      // By its own names first: where nothing in it was changed, nothing of it is in the tree any more.
+      const own = (was: string) => [was, was.replace(/^l-/, 'f-'), was.replace(/^l-/, '')].includes(open) || open.startsWith(`${was.replace(/^l-/, '')}--`);
+      const named = carried.find((one) => own(one.was));
+      if (named) return named.now;
+      const at = this.partOf(part);
+      const tree = at && treeIn(this.kept, at);
+      for (let one = tree?.get(open) ?? null; one; one = tree!.get(one.in)) {
+        const words = wordsIn(tree!, one);
+        if (words) return carried.find(({ was }) => was === words.id)?.now ?? null;
+      }
+      return null;
+    };
+    const here = this.part.id;
+    for (const { id } of this.now.all.flatMap((one) => one.projects).flatMap((one) => one.parts)) {
+      const own = keptIn(this.kept, id);
+      const now = instead(id, own.read('moonforge.open') ?? own.read('moonforge.lab'));
+      // One they had moved to another part stays open there, and that part is left only where it is the one that is open.
+      if (!now || (now.part !== id && id !== here)) continue;
+      keptIn(this.kept, now.part).write('moonforge.open', now.lesson);
+      if (now.part !== id) this.now = goneTo(this.now, now.part);
+    }
+    const { tabs } = tabsKept((key) => this.kept.read(key));
+    const next = replaced(tabs, instead);
+    if (next !== tabs) this.kept.write(TABBED, tabsSaid(next));
   }
 
   /** How a project or a part that ships stands: new since it was last taken, renamed by both, or no longer shipped. */
@@ -449,6 +502,21 @@ export class Places {
     const now = kind === 'part' ? offer?.part.name : offer?.project.name;
     const mine = kind === 'part' ? this.partOf(id)?.name : this.now.all.flatMap((one) => one.projects).find((one) => one.id === id)?.name;
     return was !== undefined && now !== undefined && mine !== undefined && now !== was && mine !== was && mine !== now ? now : null;
+  }
+  /** The names a workspace, a project or a part that ships came with, as far as they are known: null for one the person or their agent
+   *  made. */
+  cameAs(kind: 'workspace' | 'project' | 'part', id: string): string[] | null {
+    const known = (...names: (string | undefined)[]) => names.filter((name): name is string => name !== undefined);
+    const offers = (are: (one: Offered[number]) => { id: string; name: string } | undefined) => this.offered.map(are).filter((one) => one?.id === id).map((one) => one!.name);
+    if (kind === 'part') {
+      const part = this.partOf(id);
+      return part && shipped(part) ? known(this.record?.parts[id]?.name, id === FIRST || id === ENGINE.id ? ENGINE.name : undefined, ...offers((one) => one.part)) : null;
+    }
+    const names =
+      kind === 'project'
+        ? known(this.record?.projects[id], ...[FIRSTS, ENGINES].filter((one) => one.id === id).map((one) => one.name), id === FIRSTS.id ? 'Learning' : undefined, ...offers((one) => one.project))
+        : known(...[HOME, ENGINE_SPACE].filter((one) => one.id === id).map((one) => one.name), id === HOME.id ? 'Learning' : undefined, ...offers((one) => one.in));
+    return names.length ? names : null;
   }
   /** Settles a name both changed: the one it ships with taken, or theirs kept. */
   settleName(kind: 'part' | 'project', id: string, take: boolean): void {
