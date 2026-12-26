@@ -26,7 +26,8 @@ const ABSTRACT = [
   'We believe that this opens a new way to build such systems.',
 ];
 
-// A sentence with a digit in it is marked. A number is a clue to the claim, not proof of it.
+// A sentence with a digit in it is marked.
+// A number is a clue to the claim, not proof of it.
 for (const sentence of ABSTRACT) {
   console.log(/[0-9]/.test(sentence) ? 'number >' : '        ', sentence);
 }
@@ -42,10 +43,10 @@ const said = `${method} beats ${baseline} by up to ${points} points on ${tasks} 
 console.log('In one sentence:', said);
 ```
 ```js tests
-check('the method is what is new', () => method === 'Lantern');
-check('the baseline is what it is measured beside', () => baseline === 'Plain');
-check('by how much, as a number', () => points === 6.9);
-check('on how many tasks, as a number', () => tasks === 3);
+check('method: the name of what is new', () => method === 'Lantern');
+check('baseline: the name of what it is measured beside', () => baseline === 'Plain');
+check(typeof points === 'string' ? 'points: wanted as a number, so with no quotes round it' : 'points: by how much it is better', () => points === 6.9);
+check(typeof tasks === 'string' ? 'tasks: wanted as a number, so with no quotes round it' : 'tasks: on how many tasks it was tried', () => tasks === 3);
 ```
 ```done
 Lantern beats Plain by up to 6.9 points on 3 tasks: that is the paper. Keep two of its words in mind. "Up to" is the best case, and Plain is what the paper chose to stand beside. The 5000 was a number that led nowhere, and real claims also say "improving over" or "compared to".

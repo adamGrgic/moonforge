@@ -261,7 +261,7 @@ check('the slope is what is felt when a place is moved a little', lambda: agrees
 check('and for other words', lambda: agrees('dog', 'eats', '.') and agrees('a', 'dog', 'sleeps'))
 check('a slope for each number of both places', lambda: len(slope(chances(0, 1), 2)), 2 * D)
 check('"a dog runs" was never read, and has a fair chance', lambda: chances(AT['a'], AT['dog'])[AT['runs']] > 0.15)
-check('cat lies nearer dog than the', lambda: math.dist(C[AT['cat']], C[AT['dog']]) < math.dist(C[AT['cat']], C[AT['the']]))
+check('cat lies nearer to dog than to "the"', lambda: math.dist(C[AT['cat']], C[AT['dog']]) < math.dist(C[AT['cat']], C[AT['the']]))
 ```
 ```done
 A model that only counts, with nothing put by for what it never read, gives "a dog runs" no chance at all. A softmax gives every word some chance, so what matters is how large it is: here about a fifth. What this shows: places and a network that were learned, from eleven made-up sentences. The paper's network also has a middle layer, and read millions of words.

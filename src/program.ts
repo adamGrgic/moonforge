@@ -185,23 +185,29 @@ export function linesOf(chart: Chart): { labels: string[]; series: { name: strin
 export const stepsOf = (drawings: readonly Drawing[]): number => Math.max(0, ...drawings.map((one) => (one.kind === 'chart' ? 0 : one.frames.length - 1)));
 
 /** What the checks of a Python lesson are written with. It catches what goes wrong, so that one that breaks does not hide the rest.
- *  A number is held to a millionth only where the one wanted is finite: a millionth of an endless one is endless, and takes any. */
+ *  A number is held to a millionth only where the one wanted is finite: a millionth of an endless one is endless, and takes any.
+ *  One written with no wanted value wants True, and where it is not so says only "Not yet.": the learner wrote no True or False. Its
+ *  default is an object of its own, so that a True written out is told apart and says what it gave, and no name is added. */
 const PYTHON = `
-def check(says, got, want=True):
+def check(says, got, want=object()):
+    named = want is not check.__defaults__[0]
+    want = want if named else True
     try:
         got = got() if callable(got) else got
         near = isinstance(want, float) and abs(want) < float('inf') and isinstance(got, (int, float)) and abs(got - want) <= 1e-6 * max(1.0, abs(want))
     except Exception as wrong:
         print(f"@no {says}: {type(wrong).__name__}: {wrong}".replace("\\n", " ")[:400])
         return
-    print((f"@ok {says}" if near or got == want else f"@no {says}. It gave {got!r}, and should give {want!r}").replace("\\n", " ")[:400])
+    print((f"@ok {says}" if near or got == want else f"@no {says}. It gave {got!r}, and should give {want!r}" if named else f"@no {says}. Not yet.").replace("\\n", " ")[:400])
 `;
 /** The same for a JavaScript lesson: check('what it says', () => f(1), 2). Numbers are held to a millionth where the one wanted is
  *  finite, also inside a list or an object; an endless one only by itself. It uses the language's own alone, so that it runs wherever
  *  the lesson does. A value is said as JSON says it, but for Infinity, -Infinity and NaN, which JSON says as null: they are said as
- *  themselves, marked on the way by a run of ~ that is nowhere in what JSON says, so that no string can pass for one. */
+ *  themselves, marked on the way by a run of ~ that is nowhere in what JSON says, so that no string can pass for one. One written with
+ *  no wanted value (or undefined, as the language takes it) wants true, and where it is not so says only "Not yet.". */
 const JAVASCRIPT = `
 function check(says, got, want = true) {
+  const named = arguments.length > 2 && arguments[2] !== undefined;
   const same = (one, other) =>
     typeof one === 'number' && typeof other === 'number'
       ? one === other || (Number.isFinite(other) && Math.abs(one - other) <= 1e-6 * Math.max(1, Math.abs(other)))
@@ -227,7 +233,7 @@ function check(says, got, want = true) {
   } catch (wrong) {
     return say('@no ' + says + ': ' + ((wrong && wrong.name) || 'Error') + ': ' + ((wrong && wrong.message) || wrong));
   }
-  say(same(got, want) ? '@ok ' + says : '@no ' + says + '. It gave ' + shown(got) + ', and should give ' + shown(want));
+  say(same(got, want) ? '@ok ' + says : named ? '@no ' + says + '. It gave ' + shown(got) + ', and should give ' + shown(want) : '@no ' + says + '. Not yet.');
 }
 `;
 const CHECKS: Readonly<Record<string, string>> = { py: PYTHON, js: JAVASCRIPT };
@@ -244,7 +250,8 @@ export function answerOf(lab: Pick<ProgramLab, 'tests' | 'expect' | 'done'>, cam
   if (came.stopped) return no(`It was stopped: ${came.stopped.replace(/^It\b/, 'it')} Is there a loop that never ends?`);
   const { cases, words } = readOutput(came.output);
   const wrong = cases.find((one) => !one.ok);
-  if (wrong) return no(`${wrong.says}.${cases.length > 1 ? ` ${cases.filter((one) => one.ok).length} of ${cases.length} are right.` : ''}`.replace(/([.!?])\./, '$1'));
+  // The page and the Lesson panel already put "Not yet." in front of a wrong answer, so a check's own closing one is left off here.
+  if (wrong) return no(`${wrong.says.replace(/\s*Not yet\.$/, '')}.${cases.length > 1 ? ` ${cases.filter((one) => one.ok).length} of ${cases.length} are right.` : ''}`.replace(/([.!?])\./, '$1'));
   if (came.exit !== 0) return no(`It broke before it ended. ${why(came.errors)}`);
   if (lab.tests && !cases.length) return no('Nothing in it could be looked at.');
   let from = 0;

@@ -8,6 +8,8 @@ import type { Came } from './program.ts';
 import { answerOf, endingFor, joined, languageNamed, linesOf, readOutput, stepsOf, stoodIn } from './program.ts';
 import { standsOf } from './course/packs.ts';
 import { Programs } from './programs.ts';
+import { verdictOf } from './bench.ts';
+import { partOf } from '../scripts/courses.mjs';
 
 const came = (more: Partial<Came> = {}): Came => ({ stage: 'run', output: '', errors: '', exit: 0, ms: 12, stopped: null, ...more });
 
@@ -31,6 +33,16 @@ test('what cannot be drawn is words, and nothing it says is lost', () => {
 test('lines of one chart share what is along the bottom, with a gap where one has nothing', () => {
   const [chart] = readOutput('@line c/a 1 10\n@line c/b 2 20\n@line c/a 3 30').drawings;
   assert.deepEqual(chart?.kind === 'chart' && linesOf(chart), { labels: ['1', '2', '3'], series: [{ name: 'a', values: [10, null, 30] }, { name: 'b', values: [null, 20, null] }] });
+});
+
+test('The answer says Not yet once, in front', () => {
+  const lab = { tests: 'check()', done: 'Well.' };
+  const output = '@ok baseline: the name of what it is measured beside\n@no method: the name of what is new. Not yet.\n@no points: by how much it is better. Not yet.';
+  const answer = answerOf(lab, came({ output }));
+  assert.deepEqual(answer, { right: false, says: 'method: the name of what is new. 1 of 3 are right.' });
+  assert.equal(verdictOf(answer), 'Not yet.', 'the page and the Lesson panel put it in front');
+  assert.deepEqual(answerOf(lab, came({ output: '@no method: the name of what is new. Not yet.' })).says, 'method: the name of what is new.');
+  assert.deepEqual(readOutput(output).cases.filter((one) => !one.ok).map((one) => one.says), ['method: the name of what is new. Not yet.', 'points: by how much it is better. Not yet.'], 'in the list of checks, where nothing stands in front, each keeps it');
 });
 
 test('an answer is right where every check is, and else the first that is not is said', () => {
@@ -95,8 +107,8 @@ test('the checks of a JavaScript lesson say which are right, what one gave where
   assert.equal(joined('int main() {}', { file: 'x.c', tests: 'more' }), 'int main() {}\n\n\nmore\n', 'a language with no checks of its own is joined as it was');
 });
 
-/** Whether each check is right, run as a lesson's checks are run: JavaScript here, and Python by python3, as the courses' check runs it. */
-const rightIn = (language: 'py' | 'js', tests: readonly string[]): boolean[] => {
+/** What each check says, run as a lesson's checks are run: JavaScript here, and Python by python3, as the courses' check runs it. */
+const saidBy = (language: 'py' | 'js', tests: readonly string[]): string[] => {
   const whole = joined(language === 'py' ? 'import math\ninf = math.inf\n' : 'const inf = Infinity;\n', { file: `x.${language}`, tests: tests.join('\n') });
   const said: string[] = [];
   if (language === 'js') runInNewContext(whole, { console: { log: (line: string) => said.push(line) } });
@@ -106,8 +118,50 @@ const rightIn = (language: 'py' | 'js', tests: readonly string[]): boolean[] => 
     assert.equal(ran.status, 0, ran.stderr);
     said.push(...ran.stdout.trim().split('\n'));
   }
-  return readOutput(said.join('\n')).cases.map((one) => one.ok);
+  return said;
 };
+/** Whether each check is right. */
+const rightIn = (language: 'py' | 'js', tests: readonly string[]): boolean[] => readOutput(saidBy(language, tests).join('\n')).cases.map((one) => one.ok);
+
+test('A check that wants only yes says what is not so yet', () => {
+  assert.deepEqual(saidBy('py', ["check('one is two', 1 == 2)", "check('a name', lambda: 'Plain' == 'Lantern')", "check('a number', 0)", "check('right', lambda: 1 == 1)"]), ['@no one is two. Not yet.', '@no a name. Not yet.', '@no a number. Not yet.', '@ok right']);
+  assert.deepEqual(saidBy('js', ["check('one is two', 1 === 2)", "check('a name', () => 'Plain' === 'Lantern')", "check('a number', 0)", "check('left out', () => undefined, undefined)", "check('right', () => 1 === 1)"]), ['@no one is two. Not yet.', '@no a name. Not yet.', '@no a number. Not yet.', '@no left out. Not yet.', '@ok right']);
+});
+
+test('A check that names true as what it wants says what it gave', () => {
+  assert.deepEqual(saidBy('py', ["check('yes', 1 == 2, True)", "check('no', lambda: 1 == 1, False)", "check('yes, by name', 0, want=True)", "check('right', True, True)"]), ['@no yes. It gave False, and should give True', '@no no. It gave True, and should give False', '@no yes, by name. It gave 0, and should give True', '@ok right']);
+  assert.deepEqual(saidBy('js', ["check('yes', 1 === 2, true)", "check('no', () => 1 === 1, false)", "check('right', true, true)"]), ['@no yes. It gave false, and should give true', '@no no. It gave true, and should give false', '@ok right']);
+});
+
+test('A check that wants only yes and breaks says why, as before', () => {
+  assert.deepEqual(saidBy('py', ["check('breaks', lambda: missing)"]), ["@no breaks: NameError: name 'missing' is not defined"]);
+  assert.deepEqual(saidBy('js', ["check('breaks', () => missing)"]), ['@no breaks: ReferenceError: missing is not defined']);
+});
+
+test('In "The abstract in one sentence", a wrong name, a number in quotes and a blank left alone are each told which blank it is, and none is told the answer', () => {
+  const lab = partOf(readFileSync(new URL('../courses/30-reading/01-twenty.md', import.meta.url), 'utf8'), '01-twenty.md').part.lessons[0]!;
+  const told = (method: string, baseline: string, points: string, tasks: string): string[] => {
+    const start = lab.start.replace("method = '?'", `method = ${method}`).replace("baseline = '?'", `baseline = ${baseline}`).replace('points = 0', `points = ${points}`).replace('tasks = 0', `tasks = ${tasks}`);
+    const said: string[] = [];
+    runInNewContext(joined(start, lab), { console: { log: (line: string) => said.push(line) } });
+    return readOutput(said.join('\n')).cases.map((one) => `${one.ok ? 'ok' : 'no'} ${one.says}`);
+  };
+  assert.deepEqual(told("'Plain'", "'Lantern'", "'6.9'", '0'), [
+    'no method: the name of what is new. Not yet.',
+    'no baseline: the name of what it is measured beside. Not yet.',
+    'no points: wanted as a number, so with no quotes round it. Not yet.',
+    'no tasks: on how many tasks it was tried. Not yet.',
+  ]);
+  assert.deepEqual(told("'?'", "'Plain'", '5000', "'3'"), ['no method: the name of what is new. Not yet.', 'ok baseline: the name of what it is measured beside', 'no points: by how much it is better. Not yet.', 'no tasks: wanted as a number, so with no quotes round it. Not yet.']);
+  assert.deepEqual(told("'Lantern'", "'Plain'", '6.9', '3').map((one) => one.slice(0, 3)), ['ok ', 'ok ', 'ok ', 'ok ']);
+  assert.deepEqual(lab.start.split('\n').filter((line) => line.startsWith('//') && line.length > 80), [], 'no comment of the start is cut off at the right of its cell');
+});
+
+test('A check that wants only yes passes and fails as it did', () => {
+  const tests = ["check('a', 1 == 1)", "check('b', 1)", "check('c', 'yes')", "check('d', 0)", "check('e', None)", "check('f', lambda: 2 > 1)"];
+  assert.deepEqual(rightIn('py', tests), [true, true, false, false, false, true]);
+  assert.deepEqual(rightIn('js', tests.map((one) => one.replace('None', 'null').replace('lambda:', '() =>'))), [true, false, false, false, false, true]);
+});
 
 test('A check that wants an endless number takes no other number.', () => {
   assert.deepEqual(rightIn('py', ["check('a', 0, inf)", "check('b', 1e308, inf)", "check('c', 10 ** 300, inf)", "check('d', lambda: 0.0, -inf)"]), [false, false, false, false]);
