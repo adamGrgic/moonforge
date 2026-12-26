@@ -2027,6 +2027,8 @@ Pairs in `APART` must not share a table: a **rule**. Pairs in `FRIENDS` like to 
 - `ways()`: how many choices of who sits at Ada's table break no rule.
 - `seat(seed)`: no quarrels, and the most friends side by side.
 
+**In practice.** Nurse rosters are often planned the same way: some rules must hold, such as enough nurses on every shift, and some wishes are only scored, such as a weekend off that was asked for. The two kinds are called hard and soft constraints.
+
 > **Try it.** Write all four, with any search of this part. How many friends can sit side by side?
 
 ```python start wedding.py

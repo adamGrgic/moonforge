@@ -2099,6 +2099,8 @@ In the first hour, the cat is where its long run puts it. Each hour after, it mo
 - `where(chain, ear, heard)`: the belief in the last hour.
 - `story(chain, ear, heard)`: its likeliest shelves, over as many as 2,000 hours. `math.log(0)` fails: give `-math.inf`.
 
+**In practice.** A robot that must know where it is in a building does the same: its moves are the chain, its sensors the microphone, and its belief is filtered each step. This is called Markov localization.
+
 > **Try it.** Write all four. Which shelves get the most hours? Decide, then run.
 
 ```python start shelves.py

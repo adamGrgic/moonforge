@@ -1516,6 +1516,8 @@ Write five:
 - `mast(w)`: the patch's middle, from the cut `w · lift(p) + b = 0` written as a circle.
 - `reach(w, b)`: its radius.
 
+**In practice.** A learner that finds the smallest ball holding examples of one kind, with room for a few outside it, is called support vector data description. It is used to notice what is new, such as readings unlike any a healthy machine gave.
+
 > **Try it.** Write all five. The checks train on 60 houses: 2000 steps, a rate of 0.01, a price of 0.001.
 
 ```python start mast.py

@@ -22,6 +22,8 @@ start -- press 3 --> d[0 0 1 1]:::1
 
 - Run it. It plays the presses in `PLAN`, and prints each state on the way.
 
+**In practice.** Planning programs take a problem written down in these same parts: the state at the start, each action with what it needs and what it changes, and the goal. A common language for writing them is PDDL, the Planning Domain Definition Language.
+
 > **Try it.** Work it out on paper first, then write in `PLAN` the presses that light all four lamps.
 
 ```python start lamps.py
@@ -402,6 +404,8 @@ f11(11) -.-> f8(8)
 - `came` holds, for each state, the state before it and the action between. The start came from nowhere: `None`.
 - `search` takes the problem as its parts: a start, a goal test, `actions` and `result`.
 
+**In practice.** A web crawler, a program that reads the web by following links, keeps a frontier of the pages it has found and not yet read. Taken first in, first out, it gives the pages near where the crawl began before those far away.
+
 > **Try it.** Write `path(came, state)`: walk back through `came` to the start, and give the actions in the order they are done.
 
 ```python start frontier.py
@@ -669,6 +673,8 @@ Take the frontier's **newest** state instead of its oldest, and the search goes 
 Here both run on an open field of 7 by 7, from the top left corner to the bottom right. The two pictures play the squares in the order each search takes them out, and end with the way it found.
 
 - One line tells them apart: `pop()` or `popleft()`.
+
+**In practice.** Programs that play chess search depth-first, to a limit that they raise by one move each round. When their time runs out, they play the best move the finished rounds found, so an answer is always ready. This is iterative deepening.
 
 > **Try it.** Before you run it, decide which search finds the shorter way, and which takes out fewer squares. Write `'wide'` or `'deep'` for each in `GUESS`, then run it.
 
@@ -1298,6 +1304,8 @@ simContract(
 
 - `best` orders its frontier by g alone. It finds the shortest route, and takes out ten towns on the way.
 
+**In practice.** A* was first published in 1968, by people building a robot that had to plan its way between rooms. Robots and the characters of video games still find their paths with it, or with searches grown from it.
+
 > **Try it.** Make `best` into A* by ordering its frontier by the road behind plus `guess`. It must take out fewer towns.
 
 ```python start astar.py
@@ -1590,6 +1598,8 @@ The map is rows of letters. A road `.` costs 1 to step onto, grass `,` costs 2, 
 
 - `parse` gives back two dictionaries: the cost of every square that can be walked, and where each letter stands.
 - A square is `(x, y)`, with x counted along the row.
+
+**In practice.** Robots that drive over open ground plan on a map like this one: a grid in which each square holds what crossing it costs, from its slope, rocks or mud. It is called a cost map.
 
 > **Try it.** Write `parse(rows)`, and `moves(square)`: each square next to it that can be walked, with what stepping onto it costs.
 

@@ -2176,6 +2176,8 @@ Nothing else is given. Everything in it is yours.
 - `share_right(judge, lines)`: the share of `(line, keeper)` that `judge` gets right.
 - `muddled(lines)`: the lines the bags sort wrong and the pairs right.
 
+**In practice.** Telling writers apart by their habits with words is called stylometry. It often counts small words, such as "the" and "of", that writers use without thinking: they change little with the subject.
+
 > **Try it.** Write all seven. Before you run it, decide which of the two ways will sort `oil low` right.
 
 ```python start keepers.py
