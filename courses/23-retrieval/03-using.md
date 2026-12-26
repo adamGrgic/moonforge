@@ -14,7 +14,7 @@ No model runs here: the answers are written by hand.
 
 - The bars: every passage's score, with the two taken marked.
 
-**In practice.** Assistants that answer from a company's documents, or from search results, work this way. Many show numbered sources beside the answer, and as here, a source named does not prove the answer right.
+**In practice.** A search assistant can give a numbered source beside each answer. Open the source and check whether the passage actually says what the assistant claims.
 
 > **Try it.** In `promptOf`, add a line for each passage found: `[1] ` and what it says, then `[2] `, and so on.
 
@@ -199,7 +199,7 @@ So a **floor** is set: a score under which nothing counts as found. Then the pro
 
 - The bars: the scores for both questions, with the nearest marked.
 
-**In practice.** A good assistant built on retrieval says it does not know when nothing found fits. Without a floor or something like it, a question about what is not in the documents still hands the model the nearest passage, fit or not.
+**In practice.** A handbook search can return the nearest passage even for a question the handbook never answers. Try questions with no answer when choosing how high to set the floor.
 
 ```diagram
 down
@@ -296,7 +296,7 @@ Nothing of this part is given.
 
 - The bars: the share found, and the share supported.
 
-**In practice.** Many teams that build on retrieval keep test sets like this one and run them after each change. Finding the right passage and giving a supported answer are measured apart, because either can fail alone.
+**In practice.** When changing a search assistant, test the search and the answer separately. The right passage can come back while the model still gives an answer that the passage does not support.
 
 > **Try it.** Write `scores(tests, list, floor)` whole: the share of the tests found, and the share supported.
 

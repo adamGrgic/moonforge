@@ -10,7 +10,7 @@ Look at each question, and not only at the sum. A change can put three answers r
 
 Here `marks(table)` gives a 1 for each right answer and a 0 for each wrong one. It is asked for the stand-in model's answers before the change, and after it.
 
-**In practice.** Regression is a word from software testing: a test that passed and now fails.
+**In practice.** A change can break something that used to work. A test that passed before and fails now can uncover such a regression.
 
 > **Try it.** Write `broken(was, now)`: the places, counted from 0, where `was` has a 1 and `now` has a 0.
 
@@ -200,7 +200,7 @@ Suppose it made no difference. Then each of those 12 questions fell one way or t
 
 **Decide, then run.** How often will luck give 9 to 3? Put it in `GUESS`.
 
-**In practice.** This is a significance test, and counting only the questions that changed is known as a sign test. It is used when two versions of a model answer the same questions, so that a lead won by luck is not taken for progress.
+**In practice.** In a sign test, each question where the two versions differ counts as a win or a loss. The test asks how surprising the lead would be if either side were equally likely to win.
 
 > **Try it.** Write `luck(won, lost)`: of 10,000 rounds of `won + lost` tosses, the share with at least `won` heads.
 
@@ -336,7 +336,7 @@ So a higher score does not open the gate where a question of `MUST` is wrong.
 
 The stand-in model's marks are in tables, a 1 for each right answer: before, and after each of three changes.
 
-**In practice.** Many software teams gate changes so: their tests must pass first.
+**In practice.** A software project can require certain checks to pass before a change is accepted. A failed check then holds the change back.
 
 > **Try it.** Write `gate(was, now)`: `true` where both rules hold, and `false` where one does not.
 
@@ -447,7 +447,7 @@ A gate that refuses every fall of one question refuses chance. So this one has t
 
 Each call of `luck` begins from the same seed, so the same marks always get the same verdict.
 
-**In practice.** Software tests failing by chance block good changes too.
+**In practice.** A test can pass and fail on the very same program. Such a test is called flaky, and it can hold back a good change.
 
 > **Try it.** Write `verdict(was, now)`.
 

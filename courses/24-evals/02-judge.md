@@ -10,7 +10,7 @@ A second model reads the answer and grades it: the **judge**. Asked "is this goo
 
 The stand-in judge reads three kinds of line: `says: word`, `never: word` and `at most: number` of words. The list has one line, and all three answers get the full grade of 1: the long one and the wrong one too.
 
-**In practice.** Grading with a model as judge and a written rubric is common where answers are free text, such as summaries or advice. Small yes-or-no questions also make it easier to see why an answer lost marks.
+**In practice.** A model judging a summary can be given a checklist. Does the summary name the main event? Does it add anything that the original never said?
 
 > **Try it.** Add two lines to `LIST`: that the answer says `scatter`, and that it has at most 30 words.
 
@@ -263,7 +263,7 @@ The stand-in judge says "good" when an answer has the known fact in it, and also
 
 **Decide, then run.** What share of the bad ones does it catch? Put it in `GUESS` first.
 
-**In practice.** Before a model judge is trusted, its grades are compared with grades people gave the same answers. Where bad answers are few, agreement alone looks good, so the share of bad ones caught is read too, as a medical test is judged by how many of the sick it finds.
+**In practice.** A judge that accepts every answer agrees with most people’s grades when almost every answer is good. Count separately how many of the bad answers it catches.
 
 > **Try it.** Write `caught(answers)`: of the answers people called bad, the share the judge called bad too.
 
@@ -498,7 +498,7 @@ People called each of twelve answers to "Why is the sky blue?" good or bad. The 
 
 A list **catches** an answer when the judge says no to any of its lines. Three lists are tried, each a line longer than the one before.
 
-**In practice.** Rubrics are tuned like this: tried on answers people have graded, and changed where the judge lets bad ones through.
+**In practice.** To improve a judge's checklist, try it on answers people have graded. Count good answers it refuses as well as bad ones it accepts.
 
 > **Try it.** Write `caught(list, answers)`: of the answers people called bad, the share that the list catches.
 

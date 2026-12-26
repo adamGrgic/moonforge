@@ -10,7 +10,7 @@ A model writes what is likely, and a likely name is not always a real one. It ma
 
 A wrong call is not the end. Treat it as any failure of a tool: hand back an error that says what there is, and let the model choose again.
 
-**In practice.** Models do sometimes ask for a tool that does not exist, or give an input that does not fit. A program that hands back a clear error, and runs only what it was given, keeps that from becoming a crash.
+**In practice.** A program can keep a list of the tools an agent may call. Before running one, it checks both the name and whether the input fits that tool.
 
 > **Try it.** Where there is no such tool, push a result onto `talk` that begins `error` and lists the names in `TOOLS`, and go on to the next round.
 
@@ -243,7 +243,7 @@ The stand-in wants to know how many pencils are in stock. The tool says 0. Its r
 
 The program need not hope. It can keep every call it has run, and know one when it comes again.
 
-**In practice.** Agents can repeat the same call when a result is not what they expected. A program that notices a call it has already run saves the cost of the rounds, and can tell the model why.
+**In practice.** An assistant can get stuck looking up the same stock count. Keeping the earlier result saves another call while the stock record is unchanged.
 
 ```sim
 // An agent that may ask again for what it already asked. Each square is one round:
@@ -702,7 +702,7 @@ So an agent is given a **budget**: the most steps it may take over one question.
 
 The loop below is handed a `budget` and never looks at it. Only a far limit of 500 ends the search for the receipt.
 
-**In practice.** Agent programs commonly set limits: on rounds, on tokens, on time or on money. A limit turns a loop that goes wrong into a short, cheap failure that a person can look at.
+**In practice.** A limit on rounds stops an agent from calling tools forever. If a single call can take a long time, the program also needs a limit on how long it waits.
 
 > **Try it.** Make `run` keep to its budget: after that many rounds with no answer, push `{ from: 'program', text: 'Stopped: the budget is spent.' }` and return.
 
@@ -861,7 +861,7 @@ It is the loop of part 1, with each result as `{ from: 'tool', text }`, and a `b
 
 Each question makes the stand-in go wrong another way.
 
-**In practice.** An agent that touches real things needs guards like these four. The model can be wrong in many ways; the program around it decides what is actually done.
+**In practice.** A shop's assistant might read a customer's note asking for a refund. The program must check whether a refund is allowed before paying it, even when the model asks for one.
 
 ```diagram
 across

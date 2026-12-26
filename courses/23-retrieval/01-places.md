@@ -14,7 +14,7 @@ Here they are written by hand: how much a passage is about food, travel and mone
 
 How alike are two lists? Multiply them place by place, and add. That sum is the **dot product**. For the question and the ticket it is 0.01 + 0.42 + 0.56 = 0.99.
 
-**In practice.** Search by meaning, and the retrieval behind many chat assistants, works this way. Passages are turned into embeddings once, and each question when it comes, so a passage can be found by meaning, not only by shared words.
+**In practice.** A search program can keep an embedding of each passage in a handbook. When a question arrives, it makes an embedding of the question and looks for passages close to it in meaning.
 
 > **Try it.** Write the dot product in `alike(a, b)`, and read which passage wins.
 
@@ -159,7 +159,7 @@ What is left is the **cosine**: 1 where two lists point the same way, 0 where th
 
 - The bars: every passage by the dot product, and by the cosine.
 
-**In practice.** Cosine is the measure most often used to compare embeddings. Many embedding models give lists that all have length 1, and then the dot product and the cosine are the same number.
+**In practice.** A search program can compare questions with one another too. A high cosine can help find two questions that ask the same thing in different words. This is called paraphrase mining.
 
 > **Try it.** Make `cosine(a, b)` give the dot product divided by both lengths, and see which passage wins now.
 
@@ -309,7 +309,7 @@ This search looks at every passage. With millions of them that can take too long
 
 - The dots: the passages and the three questions, seen from two sides.
 
-**In practice.** Stores built for embeddings, often called vector databases, keep such an index. They trade a little accuracy for speed: the nearest is usually found, in a small part of the time.
+**In practice.** A store of embeddings, called a vector database, can offer two searches. One checks every passage. The other uses an index to save time and can miss the nearest passage.
 
 ```sim
 // The passages by travel and money alone, and a question pointing one way.
