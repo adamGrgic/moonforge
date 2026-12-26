@@ -321,17 +321,18 @@ TALK = [
 
 
 # What the model sees: the chat program cuts, and sends on the last `size` tokens.
+# tokens[-3:] is the last three of a list, and tokens[:3] the first three.
 def seen(tokens, size):
     return tokens
 
 
-# A stand-in for a model: it looks for a name in what it sees. `partition` cuts a text in three:
-# what stands before "name is ", those words, and what follows. The last two are empty where the
-# words are not there.
+# A stand-in for a model: it looks for the token 'name', then 'is',
+# then the name itself. index gives the place of the first match.
 def model(tokens):
-    before, found, after = ' '.join(tokens).partition('name is ')
-    if found:
-        return 'Your name is ' + after.split()[0] + '.'
+    if 'name' in tokens:
+        at = tokens.index('name')
+        if at + 2 < len(tokens) and tokens[at + 1] == 'is':
+            return 'Your name is ' + tokens[at + 2] + '.'
     return 'I do not know your name.'
 
 
@@ -377,9 +378,10 @@ def seen(tokens, size):
 
 
 def model(tokens):
-    before, found, after = ' '.join(tokens).partition('name is ')
-    if found:
-        return 'Your name is ' + after.split()[0] + '.'
+    if 'name' in tokens:
+        at = tokens.index('name')
+        if at + 2 < len(tokens) and tokens[at + 1] == 'is':
+            return 'Your name is ' + tokens[at + 2] + '.'
     return 'I do not know your name.'
 
 
@@ -443,9 +445,10 @@ def seen(tokens, size):
 
 
 def model(tokens):
-    before, found, after = ' '.join(tokens).partition('name is ')
-    if found:
-        return 'Your name is ' + after.split()[0] + '.'
+    if 'name' in tokens:
+        at = tokens.index('name')
+        if at + 2 < len(tokens) and tokens[at + 1] == 'is':
+            return 'Your name is ' + tokens[at + 2] + '.'
     return 'I do not know your name.'
 
 

@@ -608,6 +608,7 @@ def model():
 
 
 screen = ''  # what the reader sees
+# `None` means no value yet. `first is None` asks whether that is still so.
 first = None  # when there was first something to read, in milliseconds
 
 
@@ -623,10 +624,12 @@ def streamed():
     screen = ''
     first = None
     grew = []
+    ended = None
     for piece, ms in model():
         show(piece, ms)
+        ended = ms
         grew.append((ms, len(screen)))
-    return {'screen': screen, 'first': first, 'ended': ms, 'grew': grew}
+    return {'screen': screen, 'first': first, 'ended': ended, 'grew': grew}
 
 
 whole = ''.join(REPLY)
@@ -684,10 +687,12 @@ def streamed():
     screen = ''
     first = None
     grew = []
+    ended = None
     for piece, ms in model():
         show(piece, ms)
+        ended = ms
         grew.append((ms, len(screen)))
-    return {'screen': screen, 'first': first, 'ended': ms, 'grew': grew}
+    return {'screen': screen, 'first': first, 'ended': ended, 'grew': grew}
 
 
 whole = ''.join(REPLY)
@@ -702,7 +707,7 @@ print('Streamed:   the first word is read at', first, 'and the screen says:', sc
 ```
 
 ## Stop when it is enough
-A program that streams can also stop. Once the screen holds what it was waiting for, a line or a word that ends the answer, it stops reading, and the rest is never shown. A real program then cancels the request, so the rest is not written or paid for.
+A program that streams can also stop. Once the screen holds what it was waiting for, a line or a word that ends the answer, it stops reading, and the rest is never shown. A program can also ask the service to stop. Some more pieces may already have been written and charged for.
 
 > **Then.** Write `stop_at(word)`: stream as before, but show nothing after the piece that puts `word` on the screen, and say when that was.
 
@@ -757,10 +762,12 @@ def streamed():
     screen = ''
     first = None
     grew = []
+    ended = None
     for piece, ms in model():
         show(piece, ms)
+        ended = ms
         grew.append((ms, len(screen)))
-    return {'screen': screen, 'first': first, 'ended': ms, 'grew': grew}
+    return {'screen': screen, 'first': first, 'ended': ended, 'grew': grew}
 
 
 whole = ''.join(REPLY)

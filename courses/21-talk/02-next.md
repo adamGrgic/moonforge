@@ -768,7 +768,7 @@ check('p of 1 keeps them all', lambda: to_six_places(nucleus({'a': 0.75, 'b': 0.
 check('after "sat", only "on"', lambda: nucleus(chances(FOLLOWS['sat']), 0.75)['and'], 0)
 ```
 ```done
-Where the model is sure, top-p keeps one word; where it is not, it keeps several. Since it bends with the model's own certainty, it is the commoner setting of the two.
+Where the model is sure, top-p keeps one word; where it is not, it keeps several. It bends with the model's own certainty, and is often offered beside top-k.
 ```
 ```python answer
 import math
