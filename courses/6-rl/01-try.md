@@ -62,6 +62,8 @@ simContract(
 );
 ```
 
+**In practice.** Some websites choose headlines this way: most visitors see the one doing best so far, and a few see another, so the site goes on learning while it is in use. The problem is known as the **multi-armed bandit**.
+
 > **Try it.** Write `choose`. Then set `EXPLORE` to 0 and to 1, and look at the chart.
 
 ```python start machines.py
@@ -131,6 +133,8 @@ Trying at random wastes tries on machines you already know to be bad. Better: be
 For each machine take its average, plus a bonus that is large while it was tried seldom: `√(2 · ln(rounds) / tries)`. Play the one with the highest sum.
 
 Either it is good, and you win. Or it is not, and you learn so, and its bonus shrinks. No dice are needed.
+
+**In practice.** This rule is called **UCB1**. It takes for granted that each machine's chances stay the same. Where they drift, as readers' tastes do, old results mislead it, so some versions count old tries less.
 
 > **Try it.** Write `choose(mean, tried, rounds)`. One that was never tried comes first.
 
@@ -257,6 +261,8 @@ Now what you do changes **where you are**. On this map one corner pays 1, and a 
 `worth(place) = the best over all steps of: its reward + 0.9 · worth(where it leads)`
 
 The 0.9 says that later is worth less than now. Begin with zeros, and apply the rule to all places, over and over. Worth flows out from the goal. This is **value iteration**.
+
+**In practice.** The rule is a form of the **Bellman equation**, and a place need not be a spot on a map. In planning a shop's stock, the place is how much is on the shelf, and a step is how much to order.
 
 > **Try it.** Write the line. Then play the grid, and watch it flow.
 
@@ -404,6 +410,8 @@ Value iteration needs the map. A robot in a new house has none. It only knows: I
 `Q += 0.5 · (reward + 0.9 · the best Q of the new place - Q)`
 
 At first it stumbles about. The chart shows how many steps it takes to the goal, try after try.
+
+**In practice.** A real robot that stumbles about can break things, and each try takes time. So robots are often trained in a simulation first. What works there may still fail on a real floor, which is called the **sim-to-real gap**.
 
 > **Try it.** Write that line.
 
@@ -568,6 +576,8 @@ up --> act
 down --> act
 ```
 
+**In practice.** The simplest form of this is called **REINFORCE**. Keeping chances also suits deeds that cannot be listed one by one, such as how far to turn a robot's joint, where there is no end of angles to choose from.
+
 > **Try it.** Write the line that changes the scores.
 
 ```python start policy.py
@@ -640,6 +650,8 @@ A cleaning robot gets a point for each bit of dirt it picks up. It learns to tip
 Here you pay a robot on a line of places. The goal is at place 5. To help it, you give a point for every step to the right. Look what it makes of that.
 
 What is paid should be **getting nearer**, with the same taken back for going away. Then going to and fro comes to nothing.
+
+**In practice.** In the boat racing game **CoastRunners**, a program was rewarded for hitting targets along the course. It learned to go round in circles, hitting the same few targets each time they came back, instead of finishing the race.
 
 > **Try it.** Write `pay(a, b)` so that the best plan of 12 steps ends at the goal.
 
