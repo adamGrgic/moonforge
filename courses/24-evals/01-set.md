@@ -79,6 +79,7 @@ check('nor the whole a part: 4 is not 14, and ice is not nice', lambda: same('4'
 check('at the head either: 40 is not 4, and Parisian is not Paris', lambda: same('40', '4') or same('Parisian', 'Paris'), False)
 check('only a full stop at the end is left out: 3.5 is not 35', lambda: same('3.5', '35'), False)
 check('ten of the twelve are right', lambda: len([ask for ask, known in TEST_SET if same(model(ask), known)]), 10)
+check('same answers True or False, and not 1 or 0', lambda: type(same('four', '4')) is bool and type(same('six', '8')) is bool)
 ```
 ```done
 Ten of twelve, where it said five. The two that are left are the model's own mistakes. Comparing too strictly hides how good a model is.
@@ -154,6 +155,7 @@ check('the second of two', lambda: same_any('the Earth', ['Earth', 'the Earth'])
 check('with what same forgives', lambda: same_any('Light blue.', ['blue', 'light blue']), True)
 check('none of them', lambda: same_any('Mars', ['Earth', 'the Earth']), False)
 check('an empty list has no right answer', lambda: same_any('x', []), False)
+check('same_any answers True or False, and not 1 or 0', lambda: type(same_any('the Earth', ['Earth', 'the Earth'])) is bool and type(same_any('Mars', ['Earth', 'the Earth'])) is bool)
 ```
 ```done
 A test set that knows only one way to be right marks a good answer wrong, and a model that says it otherwise looks worse than it is. Write down every answer you would accept.
@@ -680,6 +682,10 @@ def _own(n):
     return score(n)
 
 
+def _within(one, low, high):
+    return one is not None and low <= one <= high
+
+
 check('a figure is right', lambda: _given(lambda ask: str(_known(ask))), 1)
 check('so is the number in letters', lambda: _given(lambda ask: LETTERS[_known(ask)]), 1)
 check('in capitals and with a full stop', lambda: _given(lambda ask: f'{LETTERS[_known(ask)].upper()}.'), 1)
@@ -693,7 +699,7 @@ check('it is the share: every other one right is a half', lambda: _given(_one_in
 check('of the n it was asked for: one right in four is a quarter of 8', lambda: _given(_one_in(4), 8), 0.25)
 check('it asks the questions 0 to n - 1, each once', lambda: _asked(5), [question(i)[0] for i in range(5)])
 check('of 320 questions it asks 320 that are different', lambda: len(set(_asked(320))), 320)
-check('with its own model, 320 questions come near 0.7: from 0.62 to 0.78', lambda: 0.62 <= _own(320) <= 0.78)
+check('with its own model, 320 questions come near 0.7: from 0.62 to 0.78', lambda: _within(_own(320), 0.62, 0.78))
 ```
 ```done
 A scorer from an empty page: questions with known answers, a comparison that forgives how a thing is said, and a share. Read the line it drew: 0.9 on 20 questions, 0.68 on 80, and 0.71 on 320. It comes near 0.7 only as the questions grow, and here every one of them is a different question.

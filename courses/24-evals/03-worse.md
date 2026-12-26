@@ -246,11 +246,15 @@ def _from(won, lost):
     return luck(won, lost)
 
 
-check('9 to 3: about 7 times in 100, from 0.058 to 0.088', lambda: 0.058 <= _from(9, 3) <= 0.088)
-check('15 to 5: about 2 times in 100, from 0.012 to 0.03', lambda: 0.012 <= _from(15, 5) <= 0.03)
-check('5 to 5: more than half of the time, from 0.59 to 0.66', lambda: 0.59 <= _from(5, 5) <= 0.66)
-check('2 to 0: two heads of two, a time in four, from 0.22 to 0.28', lambda: 0.22 <= _from(2, 0) <= 0.28)
-check('10 to 0: hardly ever, from 0 to 0.005', lambda: 0 <= _from(10, 0) <= 0.005)
+def _within(one, low, high):
+    return one is not None and low <= one <= high
+
+
+check('9 to 3: about 7 times in 100, from 0.058 to 0.088', lambda: _within(_from(9, 3), 0.058, 0.088))
+check('15 to 5: about 2 times in 100, from 0.012 to 0.03', lambda: _within(_from(15, 5), 0.012, 0.03))
+check('5 to 5: more than half of the time, from 0.59 to 0.66', lambda: _within(_from(5, 5), 0.59, 0.66))
+check('2 to 0: two heads of two, a time in four, from 0.22 to 0.28', lambda: _within(_from(2, 0), 0.22, 0.28))
+check('10 to 0: hardly ever, from 0 to 0.005', lambda: _within(_from(10, 0), 0, 0.005))
 check('0 to 10: always, since no heads are needed', lambda: _from(0, 10), 1)
 check('every toss is of chance(), so the same seed gives the same: how far two runs are apart', lambda: abs(_from(6, 2) - _from(6, 2)), 0)
 
@@ -407,6 +411,7 @@ check('one of MUST that was wrong before has to be right after', lambda: gate(_b
 check('a wrong answer outside MUST does not close it', lambda: gate(_but(_ALL, 3, 4), _but(_ALL, 5)), True)
 check('one of MUST that the change put right does not close it', lambda: gate(_but(_ALL, 1), _but(_ALL, 5)), True)
 check('the places are read from MUST: with 5 added to it, a wrong answer there closes it', _with_five, False)
+check('gate answers True or False, and not 1 or 0', lambda: type(gate(WAS, CHANGES['A shorter prompt'])) is bool and type(gate(WAS, CHANGES['A cheaper model'])) is bool)
 ```
 ```done
 The gate let one of three out, and refused one whose score had risen. It is only as good as its test set: when a fault gets past it, add the question that would have caught it.

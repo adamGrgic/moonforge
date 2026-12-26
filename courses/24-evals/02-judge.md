@@ -430,7 +430,7 @@ print(f'You said {in_hundred(GUESS)}.')
 ```
 
 ## The other way wrong
-`caught` counts the bad answers the judge let by. A judge can be wrong the other way too: calling a good answer bad. Both matter, and one number alone hides which way a judge errs.
+`caught` gives the share of bad answers the judge caught. A judge can be wrong the other way too: calling a good answer bad. Both matter, and one number alone hides which way a judge errs.
 
 > **Then.** Write `false_alarms(answers)`: of the answers people called good, the share the judge called bad; 0 where people called none good.
 
