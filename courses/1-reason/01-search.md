@@ -1144,7 +1144,7 @@ ORDER = ['Wood', 'Lake', 'Ridge', 'Cape', 'Peak', 'Harbour']
 ## Near-looking is not near
 Greedy found a route quickly, and looked at only six towns. But it never asked how long the roads behind it were. Lake was a little nearer Harbour than Mill was, and the road on from Lake was long.
 
-**In practice.** Greedy search is used where any answer soon is worth more than the best answer late, as in a game that must move within a frame.
+**In practice.** A planning program called Fast Downward offers greedy best-first search. Instead of towns and roads, it can search through the possible steps of a job, looking for a plan that reaches the goal.
 
 > **Then.** Write `length(route)`, the sum of its roads, and find by hand a route `SHORTER` from Wood to Harbour than greedy's.
 

@@ -135,7 +135,7 @@ int main() {
 ## Take a ticket
 `atomicAdd` also gives back what the number was **before** its add. So it can hand out places: each thread that calls it gets a number no other thread gets, as at a counter where you take a ticket.
 
-**In practice.** This is how a kernel fills a list whose length nobody knows in advance: each thread that has something to keep takes the next free place, and the last value is how long the list came out.
+**In practice.** A kernel can use tickets to collect the numbers that pass a test. Starting at zero, the first ticket gives the first place. When every thread has finished, the counter says how many numbers were kept.
 
 > **Then.** 4096 threads each take a seat with a ticket, and write their own number there. Mend the one line that hands out tickets.
 
@@ -295,7 +295,7 @@ The table pays most where threads read in another order than they write. Turning
 
 A block of 8 by 8 loads its tile of the table, row by row, and writes it out turned, again row by row, so that both the reads and the writes go along memory.
 
-**In practice.** The tile is often one column wider than it needs to be, `[8][9]`. Its use is speed on a real card: the threads' reads of one column fall on different banks of the shared memory, and do not queue.
+**In practice.** Shared memory is divided into banks that can serve different numbers at once. When turning a table over, an extra column can spread the reads over more banks. This trick is called padding.
 
 > **Further.** Write the barrier, and the one number each thread writes out. `out` at (tx, ty) gets the number that came in at the turned place of the tile.
 
@@ -598,7 +598,7 @@ A block of 256 is 8 warps. Each warp sums its own 32 with shuffles. Its first th
 
 That is one barrier for 256 numbers, where the cup tournament took eight.
 
-**In practice.** This is the reduction fast libraries use. Here every warp does the second round too, though only thread 0's result is kept: it keeps all threads of the block taking the same path.
+**In practice.** Another way to finish a block reduction is to let the first warp alone add up the warps' sums. The other warps have finished their share once they have put their sums on the table and reached the barrier.
 
 > **Further.** Write the three parts in `block_sum`. Use `threadIdx.x % 32` for the place in the warp, and `threadIdx.x / 32` for which warp it is.
 
@@ -760,7 +760,7 @@ int main() {
 ## What the table saved
 Every atomic add on the card's memory queues behind the others for the same box. On the table they queue too, but only inside one block, and there it is quick.
 
-**In practice.** Counting on a private copy and adding the copies up at the end is the usual way wherever many threads write few places: histograms, word counts, the votes of a model's experts.
+**In practice.** In a photograph of a clear sky, many dots may have nearly the same brightness. They then crowd into the same few boxes of a histogram. Two pictures of the same size can take different times to count.
 
 > **Then.** No card is needed for this one. Count the atomic adds on the card's memory each way, for 200,000 numbers, 32 blocks and 16 boxes.
 
@@ -888,7 +888,7 @@ int main() {
 
 Copying back every step would cost more than the work, so look every 10.
 
-**In practice.** Solvers for heat, flow and stress stop the same way, when the change falls below a tolerance. Often the check itself is a reduction on the card, so that only one number comes back.
+**In practice.** A solver can also measure how far its answer still falls short of satisfying the equations. That difference is called the residual. A small change since the last step need not mean a small residual.
 
 > **Then.** In place of the 600, go on in rounds of 10 steps. After each round copy the plate back and find the largest change of any place since the last round. Stop once that is under 0.01, and print `settled after N steps` before the middle.
 

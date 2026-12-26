@@ -66,7 +66,7 @@ define i32 @area(i32 %a, i32 %b, i32 %c) {
 ## Dividing
 `sdiv i32 %a, %b` divides whole numbers with their signs, and throws away what is left over: it rounds **toward zero**. So `-4 sdiv 3` is -1, not -2, which is where rounding down would land.
 
-**In practice.** Every language must pick one of the two, and most machines' divide does as `sdiv` does. A program that wants rounding down, as Python's `//` does, has to mend negative numbers itself.
+**In practice.** Python's floor division rounds down. LLVM's signed whole-number division rounds towards zero. For a negative answer with a part left over, a compiler for Python can subtract one from the answer LLVM gives.
 
 > **Then.** Below `@area`, write `@mean3`: the mean of three numbers, as a whole number, in small steps. Before you run it, decide what `mean3(-7, 0, 3)` gives.
 
@@ -258,7 +258,7 @@ second:
 ## Two questions
 A block may ask a question and go two ways, and the block it goes to may ask another. `clamp` keeps a number between two edges: below the lower one it gives that one, above the upper one it gives that.
 
-**In practice.** The same could be written with two `select`s and no blocks at all. Compilers turn small ifs into selects where they can, since a branch the processor guesses wrongly costs some 15 cycles.
+**In practice.** LLVM can choose between two numbers with an instruction called select. A compiler may use it to avoid a branch whose direction is hard to guess. Both numbers must be ready for the choice.
 
 > **Then.** Below `@larger`, write `@clamp(x, lo, hi)` with blocks: one that asks whether x is below lo, one that asks whether it is above hi, and three that give the answer.
 
@@ -661,7 +661,7 @@ done:
 ## Counting, with no branch
 A comparison gives one bit. `zext i1 %bit to i32` widens it to a whole number, 0 or 1, and that can be added. So a count needs no branch either: add the bit.
 
-**In practice.** This is how a compiler turns `if (x > limit) count++` into straight lines, and why a loop of it runs at one speed whatever the numbers are.
+**In practice.** A compiler can sometimes compare several numbers at once and add up the answers together. This is called vectorization. A loop with no choice of path inside it can make that job easier.
 
 > **Then.** Below `@largest`, write `@over(list, n, limit)`: how many of the list's numbers are above `limit`, with `zext` and no branch inside the loop.
 

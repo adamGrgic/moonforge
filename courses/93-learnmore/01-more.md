@@ -351,7 +351,7 @@ The scores doubled with the road, and the distances stayed. A road's **margin** 
 
 Room to spare keeps new houses, built a little off from the old ones, on their side too.
 
-**In practice.** For about ten years, until deep networks took over, support vector machines were the learner to beat on many tasks, such as reading handwritten digits. Where rows are few, they are still a strong first choice.
+**In practice.** A learner that looks for the widest road is a support vector machine. From the late 1990s until deep networks took over, such machines were hard to beat at reading handwritten digits and much else. With few rows, they are still used.
 
 > **Try it.** First look at the four roads drawn, and write the letter of the widest in `GUESS`. Then write `margin(w, b, points)`.
 
@@ -580,8 +580,6 @@ Here the cut was written by hand. Give the lifted cups to the perceptron, and it
 
 ![Cups of tea lifted from t alone onto the curve t squared, where one flat cut sorts them](figures/lift.svg)
 
-**In practice.** Kernels let a support vector machine draw curved borders while it trains as if they were straight. Comparing every pair is also why they grow slow on large data: a million rows make a million million pairs.
-
 > **Try it.** Write `lift(t)`, which gives `[t, t * t]`. Will the perceptron be wrong about any lifted cup? Decide, then run.
 
 ```python start lift.py
@@ -754,6 +752,8 @@ alike -- times count and y, added, plus b --> score
 ```
 
 That `k` is a **kernel**: how alike two points are, as the lift sees them. This one comes to `p · z + |p|² · |z|²`, with no lift made. (Not the small grid of a picture's filter: the word has many uses.)
+
+**In practice.** Kernels let a support vector machine draw curved borders while it trains as if they were straight. Comparing every pair is also why they grow slow on large data: a million rows make a million million pairs.
 
 > **Then.** Write `kernel(p, z)` without calling `lift2`, and `kernel_score(counts, b, points, z)`. Does it choose as the lifted perceptron does?
 
@@ -994,7 +994,7 @@ The squares slow down as the weight shrinks, and never reach 0. The pull on size
 
 It has 15 inputs and only 20 rows to learn from. Three inputs matter, and twelve are noise. Each way's strength is chosen on 100 rows kept for checking, and only then measured on 1000 fresh rows. The pull is a move after each step: `clip(w, pull)`.
 
-**In practice.** The price on squares is often called ridge, and the pull on sizes the lasso. Many tools offer the two mixed, for data where nobody knows how many inputs matter.
+**In practice.** The price on squares is often called ridge, and the pull on sizes the lasso. Many tools offer the two mixed, called the elastic net, for data where nobody knows how many inputs matter.
 
 > **Try it.** Write `choose(kind, seen, checks)`: of `STRENGTHS`, the one whose weights, learned on `seen`, have the least loss on `checks`. Before you run it, write in `GUESS` the way you think does best on the fresh rows.
 

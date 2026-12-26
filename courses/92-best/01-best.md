@@ -10,7 +10,7 @@ The first part of this course went down a slope. Many problems have none: what c
 
 Here is the smallest case: one well on a street of ten places, and five houses. Each house walks to the well, and we want the least walking in all. Better means less, so it climbs down, but the name stays.
 
-**In practice.** Timetables, delivery rounds and the layout of a chip are improved like this, a small change at a time.
+**In practice.** Timetables, delivery rounds and the layout of a chip are improved like this, a small change at a time. Such methods are called local search.
 
 Run it from the far end of the street, and watch where it stops.
 
@@ -399,7 +399,7 @@ A hill climber never takes a step down, so the first bump stops it. **Simulated 
 
 The **temperature** `t` says how much it minds. Hot, a step down is nearly as good as a step up. Cold, it is nearly never taken. After each step `t` is multiplied by a **cooling** a little below 1, so the walk wanders at first and grows careful.
 
-**In practice.** The name is from metal work: metal cooled slowly settles into a stronger order than metal quenched. The same schedule lays out chips and plans routes.
+**In practice.** The name is from metal work: metal cooled slowly settles into a more even order, with fewer flaws, than metal cooled at once. The paper that named the method, in 1983, used it to lay out chips and to plan a salesman's round.
 
 Run it: how a temperature of 20 falls over 5,000 steps at two coolings, and how likely a step 5 lower is on the way.
 
@@ -1066,7 +1066,7 @@ A **constraint satisfaction** problem has **variables**, each with a **domain** 
 
 **Backtracking** fills in one variable at a time, with the first value that fits. When one has no value left, it goes back to the one before, and tries its next value.
 
-**In practice.** Timetables, rosters, the seating of a conference and puzzles such as sudoku are all solved like this, with the tricks of the next steps.
+**In practice.** Timetables, rosters and puzzles such as sudoku can be solved like this, with the tricks of the next steps. Programs that do it are called constraint solvers.
 
 Run it: four houses in a row are painted red or blue, no two neighbours alike, and the last one red. Watch it go back, all the way to the first house.
 
@@ -1553,7 +1553,7 @@ Before any search, some values can be ruled out. Say `x` and `y` are each a numb
 
 A value with no **partner** across a constraint is dead. To **revise** `x` by `y` is to take every dead value from `x`. An **arc** is such a pair read one way, and **arc consistency** is reached when no revise takes anything any more.
 
-**In practice.** Solvers for timetables and rosters prune like this before and during their search, because a value cut early is a branch never searched.
+**In practice.** Pruning of this kind is called constraint propagation. Somebody solving a sudoku does it by hand: to strike from a square every digit already in its row, its column and its box is a revise.
 
 Run it: each value of `x`, and its partners in `y`.
 

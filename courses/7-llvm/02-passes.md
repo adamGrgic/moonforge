@@ -216,7 +216,7 @@ program = [('%h', 'mul', 60, 60), ('%d', 'mul', '%h', 24),
 ## Half known
 `(x + 3) + 4` has no line both of whose sides are numbers, and still it is `x + 7`. An add of a number to a name that was itself a name plus a number can add the two numbers at once.
 
-**In practice.** Loops are full of this: `i + 1`, then that `+ 1` again, and an address `+ 4` on top. Folding what is half known turns three adds into one.
+**In practice.** A compiler can put the fixed numbers in a long sum beside one another so that they can be added beforehand. LLVM calls a pass that rearranges calculations this way Reassociate.
 
 > **Then.** Write `fold_more(lines)`: an `add` of a number to a name that was made by an `add` of a name and a number becomes one add of the first name and the two numbers together. Every line stays; only what it adds changes.
 
@@ -325,7 +325,7 @@ program = [('%a', 'add', '%x', 1), ('%b', 'mul', '%a', '%a'), ('%c', 'add', '%b'
 ## Passes in turn
 One pass alone does little. Fold first, and lines that turned into numbers are gone; then clean, and what only they used goes too. A compiler runs its passes one after another, as a **pipeline**.
 
-**In practice.** LLVM's pipeline for a quick program runs some ninety passes, several of them more than once, since each one leaves work for the others.
+**In practice.** LLVM has a tool called opt that lets you choose passes and see what they change. Trying two passes in the opposite order can show why a compiler returns to a pass it has run before.
 
 > **Then.** `fold` is given here. Write `optimise(lines, out)`: fold, then clean from what is given back, which may itself have become a number. It gives the lines left, and what is given back.
 
@@ -581,7 +581,7 @@ program = [('%x', 'alloca', None, None), ('%y', 'alloca', None, None), (None, 's
 ## A place handed away
 Once a place's address is handed to a call, the function called may write there, and nobody here can see it. Such a place has **escaped**: its loads and stores must stay as they are.
 
-**In practice.** Whether an address escapes is among the first things a compiler asks. A variable whose address is never taken becomes names; one whose address is handed out stays in memory, and is slower.
+**In practice.** A compiler can sometimes put the body of a called function in place of the call. This is called inlining. It may then see exactly what happens to an address passed there and remove the need for that place in memory.
 
 > **Then.** Write `to_names_safe(lines)`: as `to_names`, but a place that is ever handed to a `call`, as its `a`, keeps its `alloca`, its stores and its loads.
 
@@ -947,7 +947,7 @@ program = [('a',), ('b',), ('c', 'a', 'b'), ('d', 'c', 'a'), ('e', 'd'), ('f', '
 ## How few will do
 A card's thread gets as many registers as it needs, up to a limit, and the card's registers are shared among all its threads. So the fewest a program needs with no spill decides how many threads fit at once.
 
-**In practice.** Compilers for cards try hard to need fewer registers, even at the cost of a few more instructions: twice the threads at once often matters more.
+**In practice.** A compiler can be told to limit how many registers a thread uses. Set the limit too low and some values spill into slower memory. CUDA's profiling tools can help you see whether the extra threads were worth those spills.
 
 > **Then.** Write `fewest(lines)`: the fewest registers with which `place` spills nothing.
 

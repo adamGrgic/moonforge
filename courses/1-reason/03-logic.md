@@ -1322,7 +1322,7 @@ c5[not icy: the query denied]:::2 --> c9(empty: they cannot all hold):::3
 c8 --> c9
 ```
 
-**In practice.** Programs that check chips and software for faults rest on solvers for such clauses, which handle millions of them. Resolution is the idea beneath their way of learning a new clause from each dead end.
+**In practice.** A program called a SAT solver can use resolution to learn a new clause when its choices lead to a contradiction. The clause helps it avoid making the same mistake again. This is called clause learning.
 
 # Things and their relations
 ## Objects, not only facts
