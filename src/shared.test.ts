@@ -22,6 +22,8 @@ const PAGES = (await Promise.all([1, 2, 3, 4].map((n) => import(`./ask/link.ts?w
 
 /** Something windows are opened in, and what is kept there. */
 interface Around {
+  /** Whether the windows stop hearing of each other's writes: only what goes through the server can be made to. */
+  deaf?: (is: boolean) => void;
   window: () => Shared;
   kept: (key: string) => string | undefined;
   /** From now on what is asked is done and its answer is lost on its way, or is answered again. */
@@ -358,12 +360,12 @@ test('a lesson done, a file added and one taken out whose answer was lost are se
         const acts = [() => (markDone(one, LINES[0]), unmarkRight(partOf(one), 'loop')), () => (markDone(other, LINES[1]), markRight(partOf(other), 'sum'))];
         if (loser === 'other') acts.reverse();
         place.loses(true);
-        if ('deaf' in place) place.deaf(deaf);
+        place.deaf?.(deaf);
         acts[0]!();
         if (loser === 'both') acts[1]!();
         await quiet();
         place.loses(false);
-        if ('deaf' in place) place.deaf(false);
+        place.deaf?.(false);
         if (loser !== 'both') acts[1]!();
         await quiet();
         t.mock.timers.tick(1000);
@@ -385,13 +387,13 @@ test('a file put in and taken out again while no answer came is out, though anot
     const place = around({ [PART_RIGHT]: '["list"]' });
     const [one, other] = [place.window(), place.window()];
     place.loses(true);
-    if ('deaf' in place) place.deaf(true);
+    place.deaf?.(true);
     markRight(partOf(one), 'loop');
     await quiet();
     place.loses(false);
     markRight(partOf(other), 'sum');
     await quiet();
-    if ('deaf' in place) place.deaf(false);
+    place.deaf?.(false);
     unmarkRight(partOf(one), 'loop');
     await quiet();
     t.mock.timers.tick(1000);
