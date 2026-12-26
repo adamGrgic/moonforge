@@ -765,7 +765,7 @@ Here is a game. A row of coins lies on the table. Each in turn takes the coin at
 
 - `choose` is alpha-beta with a depth limit. Read it: at depth 0 it calls `evaluate`.
 
-**In practice.** Chess programs do not stop at the depth limit while pieces are still being taken: the guess there could be wrong a move later. They search on, along those moves alone, until the position is quiet. This is called quiescence search.
+**In practice.** A chess program that stops just after taking a queen may miss that its own queen is about to fall. It can search a little further through captures and other urgent moves. This is called quiescence search.
 
 > **Try it.** Write `result(state, end)`, which takes the coin at `'left'` or `'right'` for the player to move.
 
@@ -1047,7 +1047,7 @@ The board stands upright, five columns wide and four rows high. X and O take tur
 - A board is five strings, one for each column from the bottom up: `('X', '', 'OX', '', '')`.
 - `LINES` lists every three places in a row, 34 of them. `at` gives what is in a place, and `'.'` where it is empty.
 
-**In practice.** The same game with four in a row, on seven columns and six rows, was solved by computer in 1988. The first player can force a win, if the first counter goes in the middle column.
+**In practice.** The game Connect Four has seven columns and six rows, and needs four in a row. In 1988, computer searches established that the first player can force a win by starting in the middle column.
 
 > **Try it.** Write `winner(board)`: `'X'` or `'O'` where one has three in a row, and else `None`.
 

@@ -637,7 +637,7 @@ a -- push each not onto a symbol --> b[Not only on symbols]:::1
 b -- spread or over and --> c[A set of clauses]:::3
 ```
 
-**In practice.** Programs that look for a model of a set of clauses share one plain format, called DIMACS CNF. Each clause is a line: a number for each of its literals, a minus sign for not, and 0 at the end.
+**In practice.** Programs that look for a model of a set of clauses are called SAT solvers, and share one format, DIMACS CNF. Each symbol gets a number, with a minus sign before it for not. A clause is a row of these, and 0 ends it.
 
 > **Try it.** Write `eliminate(sentence)`, so that no `'if'` and no `'iff'` is left, and the sentence means what it did.
 
@@ -1620,7 +1620,7 @@ In the night someone left the orchard gate open, and the goats are in the cabbag
 - The symbols: `ash`, `bryn`, `cal`, `dara` for who did it, and `bark`, `key`, `mud`, `late`.
 - Read each clue twice before you write it. Clue 4 has an or inside an if.
 
-**In practice.** Faults in machines can be found the same way: how each part works, and what was seen, are written as sentences, and the part at fault is the suspect they leave. It is called model-based diagnosis.
+**In practice.** Faults in machines can be found the same way: how each part works, and what was seen, are written as sentences. The parts that could be at fault are the suspects they leave, often more than one. It is called model-based diagnosis.
 
 > **Try it.** Write clues 2 to 7 in symbols.
 

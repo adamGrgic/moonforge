@@ -674,7 +674,7 @@ Here both run on an open field of 7 by 7, from the top left corner to the bottom
 
 - One line tells them apart: `pop()` or `popleft()`.
 
-**In practice.** Programs that play chess search depth-first, to a limit that they raise by one move each round. When their time runs out, they play the best move the finished rounds found, so an answer is always ready. This is iterative deepening.
+**In practice.** A chess program can use iterative deepening to play against a clock. If time runs out during a search, it can still play the best move from the last search it finished.
 
 > **Try it.** Before you run it, decide which search finds the shorter way, and which takes out fewer squares. Write `'wide'` or `'deep'` for each in `GUESS`, then run it.
 
@@ -1304,7 +1304,7 @@ simContract(
 
 - `best` orders its frontier by g alone. It finds the shortest route, and takes out ten towns on the way.
 
-**In practice.** A* was first published in 1968, by people building a robot that had to plan its way between rooms. Robots and the characters of video games still find their paths with it, or with searches grown from it.
+**In practice.** Peter Hart, Nils Nilsson and Bertram Raphael published A* in 1968 while working on a robot called Shakey. Finding a path around obstacles was one of the problems the robot had to solve.
 
 > **Try it.** Make `best` into A* by ordering its frontier by the road behind plus `guess`. It must take out fewer towns.
 
