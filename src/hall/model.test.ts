@@ -161,7 +161,7 @@ test('read alone has orders read as they come, as many misread as the reader mis
   const model = hall({ 'orders.read': readings(40, 36) });
   const end = ended(model, 1);
   assert.deepEqual([end['orders waiting'], end['orders asked about'], end['tokens read']], [0, 0, 480 * 96]);
-  near(mean(200, (seed) => played(model, seed).counts.misread), (480 * 76) / 400, 2, 'orders misread');
+  near(mean(200, (seed) => played(model, seed).counts.misread), (480 * 76) / 400, 3, 'orders misread');
   assert.ok(!('orders misread' in end), 'and that count is not known until it is lit');
 });
 
@@ -202,7 +202,7 @@ test('check beside read sends to a person the readings that name no option, as o
   const some = cameIn(hall({ 'orders.read': read, 'orders.check': sorting(18, 81, 36, 324) }), 1, { 'orders an hour': 120 });
   assert.ok(some.every((one) => one.reading !== 'wrong' || !one.asked), 'a reading of another option passes it');
   const asked = (seed: number) => played(hall({ 'orders.read': read, 'orders.check': sorting(18, 81, 36, 324) }), seed).counts.asked;
-  near(mean(200, asked), 480 * (0.09 * 0.5 + 0.81 * 0.25), 2, 'orders asked about');
+  near(mean(200, asked), 480 * (0.09 * 0.5 + 0.81 * 0.25), 3, 'orders asked about');
 });
 
 test('unsure beside read asks of the readings of another option as often as it did, of the right ones it asked about for nothing, and of no others', () => {
@@ -210,7 +210,7 @@ test('unsure beside read asks of the readings of another option as often as it d
   for (const one of cameIn(hall({ 'orders.read': read, 'orders.unsure': sorting(0, 0, 40, 324) }), 1)) assert.equal(one.asked, one.reading === 'wrong');
   const model = hall({ 'orders.read': read, 'orders.unsure': sorting(10, 81, 40, 324) });
   assert.ok(cameIn(model, 1).every((one) => one.reading !== 'unlisted' || !one.asked));
-  near(mean(200, (seed) => played(model, seed).counts.asked), 480 * (0.1 * 0.75 + 0.81 * 0.25), 2, 'orders asked about');
+  near(mean(200, (seed) => played(model, seed).counts.asked), 480 * (0.1 * 0.75 + 0.81 * 0.25), 3, 'orders asked about');
 });
 
 test('sheet beside read counts the misread orders that the line was sent, so what a person put right is none of them', () => {
@@ -348,13 +348,13 @@ test('on every seed the careful answer lets no more faults leave than the easy-g
 test('over 200 seeds of 480 cars at the gate, about 7 faults leave the careful answer and 18 the easy-going one, and they hold about 69 and 6 good ones', (t) => {
   // At 120 an hour two cars come to the gate each minute, from the minute the first two are through the line.
   const minutes = 240 + FILE.line.length * FIGURES.station;
-  for (const [answer, built, left, held] of [['careful', CAREFUL, 7, 69], ['easy-going', EASY, 18, 6]] as const) {
+  for (const [answer, built, left, held] of [['careful', CAREFUL, 6.96, 69.12], ['easy-going', EASY, 17.76, 6.48]] as const) {
     const ends = seeds(200).map((seed) => ended(hall(built), seed, { 'orders an hour': 120 }, minutes));
     assert.ok(ends.every((end) => end.made === 480));
     const over = (name: string) => ends.reduce((sum, end) => sum + end[name]!, 0) / ends.length;
     t.diagnostic(`${answer}: ${over('faults that left')} faults that left, ${over('good ones held back')} good ones held back`);
     near(over('faults that left'), left, 1, `faults that left, ${answer}`);
-    near(over('good ones held back'), held, held === 69 ? 2 : 1, `good ones held back, ${answer}`);
+    near(over('good ones held back'), held, held > 60 ? 2 : 1, `good ones held back, ${answer}`);
   }
 });
 

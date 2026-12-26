@@ -3,11 +3,13 @@
 //
 // The text of a file or a lesson is written from the text it was made from, and the two are compared where it is kept, in one step
 // across windows. Where another window wrote first, what each changed is put together if they changed different places; if they
-// changed the same place, the newer text stands and the other is kept beside it as a draft. All else is written as it is said.
+// changed the same place, the newer text stands and the other is kept beside it as a draft. The two lists of progress.ts are compared in
+// the same step and always fit together, so nothing is said of them and no draft is made. All else is written as it is said.
 //
 // What was not answered is sent again until it is, by one wait for all of a window's changes (saving.ts).
 
 import type { Kept } from '../../moonglass/src/core/kept.ts';
+import { bothProgress, isProgress } from './progress.ts';
 import { bothIn, revisionOf } from './revision.ts';
 import { NotTaken, Saving } from './saving.ts';
 
@@ -25,8 +27,10 @@ export interface Shared extends Kept {
 }
 
 const TEXT = /^(moonforge\.(?:p\.[a-z0-9]+\.)?)(?:code|draft)\./;
-/** Whether it is a text, whose writes are compared: that of a file or a lesson, or the drafts beside one. */
+/** Whether it is a text: that of a file or a lesson, or the drafts beside one. */
 export const isText = (key: string): boolean => TEXT.test(key);
+/** Whether its writes are compared where it is kept: a text, or a list of progress.ts. */
+export const isCompared = (key: string): boolean => isText(key) || isProgress(key);
 /** Where the texts that were refused of a file or a lesson are kept: `moonforge.draft.<id>`, a line of JSON for each, the last one last. */
 export const draftOf = (key: string): string => key.replace(TEXT, '$1draft.');
 const isDraft = (key: string) => draftOf(key) === key;
@@ -59,6 +63,16 @@ const draftsBoth = (from: string, mine: string, theirs: string): string => {
  *  text it was made from, null where there was none. It fails with NotTaken where the text will never be taken; any other way it fails,
  *  nothing answered, and nobody knows whether it was written. */
 export type Put = (key: string, text: string, from: string | null) => Promise<string | null>;
+
+/** Writes a list of progress.ts that was made from `was`, for whoever writes once and hears nothing (scripts/do.mjs): put together with
+ *  what is there until it is written. */
+export async function putProgress(put: Put, key: string, mine: string, was: string | null): Promise<void> {
+  for (let [from, now] = [was, mine]; now !== from; ) {
+    const there = await put(key, now, from);
+    if (there === null) return;
+    [from, now] = [there, bothProgress([from], now, there)];
+  }
+}
 
 interface Text {
   /** The text as this window has it. */
@@ -129,6 +143,20 @@ export class Texts {
     const one = this.all.get(key);
     if (one) one.late = null;
   }
+  /** This window's own write is told of, in its turn among those of others. Of a list whose answer was lost it says that it was written:
+   *  what another window takes out of it after that is not put in again. */
+  told(key: string, value: string): void {
+    this.passed(key);
+    const one = this.all.get(key);
+    if (!one || !isProgress(key)) return;
+    // Told of so late that it was not waited for: what others wrote before it may have been taken up since, and this was kept after that.
+    if (!one.sent.has(value)) return this.heard(key, value);
+    one.base = value;
+    for (const was of one.sent) {
+      one.sent.delete(was);
+      if (was === value) break;
+    }
+  }
   /** Sends what was not answered before. */
   again(): void {
     for (const [key, one] of this.all) void this.send(key, one);
@@ -159,7 +187,7 @@ export class Texts {
         else if (mine.has(there)) one.base = there;
         // Refused from the very text that is there: asked again it would be refused again.
         else if (there === one.base) throw new NotTaken('It could not be told from what is kept.');
-        else this.over(key, one, there);
+        else this.over(key, one, there, mine);
         this.saving.taken(key, unsent(one));
       } catch (error) {
         if (!(error instanceof NotTaken)) {
@@ -176,12 +204,19 @@ export class Texts {
     this.settle(key, one);
   }
 
-  /** Another text is there: what this window has not written yet is put together with it, or kept as a draft. */
-  private over(key: string, one: Text, there: string): void {
+  /** Another text is there: what this window has not written yet is put together with it, or kept as a draft. `sent` is what was sent
+   *  before and not answered. */
+  private over(key: string, one: Text, there: string, sent: ReadonlySet<string> = one.sent): void {
     const { held, base, came } = one;
+    const known = [base, ...sent];
     one.base = there;
     one.sent.clear();
     if (held === there) return;
+    if (isProgress(key)) {
+      one.held = bothProgress(known, held, there);
+      if (one.held !== held) this.tell(key, one.held);
+      return;
+    }
     const mine = held !== base && held !== null ? held : null;
     const both = mine === null ? there : isDraft(key) ? draftsBoth(base ?? '', mine, there) : bothIn(base ?? came, mine, there);
     one.held = both ?? there;
@@ -215,7 +250,8 @@ const done = <T>(asked: IDBRequest<T>): Promise<T> =>
 /**
  * The step in a browser. Its store of names and words (`kept`) says nothing of when another window's write is seen, so to read there just
  * before writing is no comparing. A transaction of its database is one step for every window: a text is compared and written in one,
- * and put into the store within it, where it is read as the app opens. Where there is no database it is compared with the store.
+ * and put into the store within it, where it is read as the app opens. Where there is no database it is compared with the store, and so
+ * is a list of progress.ts that the database has not yet: before the lists were compared, they were kept in the store alone.
  */
 export function stepIn(kept: Kept, database: () => IDBFactory | undefined): Step {
   let opened: Promise<IDBDatabase | null> | null = null;
@@ -245,7 +281,7 @@ export function stepIn(kept: Kept, database: () => IDBFactory | undefined): Step
         const asked = texts.get(key) as IDBRequest<string | undefined>;
         let refused: string | null = null;
         asked.onsuccess = () => {
-          const there = asked.result ?? null;
+          const there = asked.result ?? (isProgress(key) ? kept.read(key) : null);
           if (writes(there, from)) texts.put(text, key);
           else refused = there;
           // Within the step, so that the store has what was written last here too.
@@ -280,12 +316,12 @@ export function sharedHere(kept: Kept, step: Step = stepIn(kept, () => globalThi
   const saving = new Saving(() => texts.again());
   const texts: Texts = new Texts(kept.read, put, heard.tell, refused.tell, saving);
   // That another window wrote a text is told late, and maybe after this one wrote it again: what is there now is looked at.
-  hear((key, value) => (isText(key) ? void step.look(key).then((there) => texts.heard(key, there ?? value), () => {}) : heard.tell(key, value)));
+  hear((key, value) => (isCompared(key) ? void step.look(key).then((there) => texts.heard(key, there ?? value), () => {}) : heard.tell(key, value)));
   return {
-    read: (key) => (isText(key) ? texts.read(key) : kept.read(key)),
+    read: (key) => (isCompared(key) ? texts.read(key) : kept.read(key)),
     write: (key, value, from) => {
-      if (!isText(key)) return void (kept.read(key) !== value && kept.write(key, value));
-      if (texts.read(key) === null && kept.read(key) === null) {
+      if (!isCompared(key)) return void (kept.read(key) !== value && kept.write(key, value));
+      if (isText(key) && texts.read(key) === null && kept.read(key) === null) {
         // One that is new is written at once: where there is no room for it, it is not there, and whoever wrote it sees that.
         kept.write(key, value);
         if (kept.read(key) !== value) return;

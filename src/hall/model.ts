@@ -245,7 +245,7 @@ export function hallModel(file: HallFile, roles: Roles, lit: readonly string[], 
       'One person reads and answers, and misreads none.',
       `Each ${product} is at each station for ${minutes(FIGURES.station)}.`,
       'The orders an hour and the fault rate are set by hand.',
-      'Each step does here what it did in its lesson, whatever the steps before it did.',
+      'The hall takes each step to do here what it did in its lesson, whatever the steps before it did. On what your own earlier steps hand it, yours might do otherwise.',
     ],
   };
 }

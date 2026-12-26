@@ -288,22 +288,23 @@ test('what is longer than the server takes is not sent at all, by the number the
 
 test('what another window wrote is written over by what waits here, and taken up where nothing does, as before', async (t) => {
   const { kept, files, does, other, after } = await served(t);
-  other(DONE, '["theirs"]');
-  assert.equal(kept.read(DONE), '["theirs"]');
+  const SKY = 'moonforge.sky';
+  other(SKY, 'theirs');
+  assert.equal(kept.read(SKY), 'theirs');
   does('away');
-  kept.write(DONE, '["mine"]');
+  kept.write(SKY, 'mine');
   await quiet();
   does('answers');
-  other(DONE, '["theirs again"]');
-  assert.equal(kept.read(DONE), '["mine"]');
+  other(SKY, 'theirs again');
+  assert.equal(kept.read(SKY), 'mine');
   await after(1000);
-  assert.deepEqual([kept.read(DONE), files.get(DONE)], ['["mine"]', '["mine"]']);
+  assert.deepEqual([kept.read(SKY), files.get(SKY)], ['mine', 'mine']);
   // While this one is on its way, whichever the server wrote last is what both have in the end.
-  kept.write(DONE, '["mine too"]');
+  kept.write(SKY, 'mine too');
   await Promise.resolve();
-  other(DONE, '["before it"]');
+  other(SKY, 'before it');
   await quiet();
-  assert.deepEqual([kept.read(DONE), files.get(DONE)], ['["mine too"]', '["mine too"]']);
+  assert.deepEqual([kept.read(SKY), files.get(SKY)], ['mine too', 'mine too']);
 });
 
 test('with no server a text that could not be written is tried again too, and one there is no room for is said', async (t) => {

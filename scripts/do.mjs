@@ -8,8 +8,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { doIn } from '../src/doing.ts';
 import { packsOf, standsOf } from '../src/course/packs.ts';
+import { isProgress } from '../src/progress.ts';
 import { revisionOf } from '../src/revision.ts';
-import { isText } from '../src/shared.ts';
+import { isText, putProgress } from '../src/shared.ts';
 
 /** Who wrote it, as an open page is told: not itself, so it takes the change up. */
 const BY = 'command line';
@@ -52,9 +53,16 @@ standsOf(index.stands);
 const came = await doIn(kept, packsOf(index.courses), Array.isArray(index.courses), act, given, dry);
 if (came.refused) fail(came.said.join('\n'));
 // The text of a file or a lesson says which text it was made from, so that what somebody wrote meanwhile is not lost. The texts go
-// first, since what is kept of them all, the tree, may name one.
+// first, since what is kept of them all, the tree, may name one. The lessons done and the files that were right are put together with
+// what a window wrote meanwhile, and are never refused.
+const put = async (name, text, was) => {
+  const said = await ask('PUT', `/api/kept/${name}`, text, { 'x-from': was === null ? 'none' : revisionOf(was) });
+  return said.written === false ? said.there : null;
+};
 for (const [name, text] of [...came.writes].sort(([one], [other]) => Number(isText(other)) - Number(isText(one)))) {
-  const said = await ask('PUT', `/api/kept/${name}`, text, isText(name) ? { 'x-from': kept[name] === undefined ? 'none' : revisionOf(kept[name]) } : {});
-  if (said.written === false) fail(`${name.replace(/^.*\.code\./, '')} was changed while this was done, so it was not written. Do it again, from what it says now.`);
+  const was = kept[name] ?? null;
+  if (isProgress(name)) await putProgress(put, name, text, was);
+  else if (!isText(name)) await ask('PUT', `/api/kept/${name}`, text);
+  else if ((await put(name, text, was)) !== null) fail(`${name.replace(/^.*\.code\./, '')} was changed while this was done, so it was not written. Do it again, from what it says now.`);
 }
 console.log(came.said.join('\n'));
