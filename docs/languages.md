@@ -399,7 +399,7 @@ program's comments, which each version writes for itself. That includes the comm
 this, if JavaScript is new to you": the Python version says how to read Python.
 
 **Words that speak of the language itself.** The words of 10 lessons name Python or JavaScript (counted): `dsa1-hidden`, `dsa2-insert`,
-`dsa3-brackets`, `dsa4-lru`, `llvm2-compiler`, `hist3-cubic`, `talk1-reading`, `agents3-there`, `ret2-rank` and `backprop1-remembers`.
+`dsa3-brackets`, `dsa4-lru`, `llvm2-compiler`, `hist3-cubic`, `talk1-reading`, `agents3-there`, `ret2-rank` and `backprop1-remembers-py`.
 `dsa1-hidden`, for one, is about a loop hidden in Python's word `in`. For such a lesson a version may bring words of its own: a `words`
 block whose head names its language, written after its `start`, held to every rule of words (at most 150, and last "> **Try it.**"), and
 read by the council beside the original's. Where the idea does not hold in a language at all, as there is no hidden loop in C, the

@@ -450,9 +450,12 @@ def _used_twice():
 
 def _shared_after():
     p = Value(3)
-    listed = order(p.mul(p).add(p))
-    return len(listed) == 3 and all(
-        each in listed[:at] for at, one in enumerate(listed) for each in one.made_from)
+    for last in [p.mul(p).add(p), p.add(p.mul(p))]:
+        listed = order(last)
+        if len(listed) != 3 or not all(
+                each in listed[:at] for at, one in enumerate(listed) for each in one.made_from):
+            return False
+    return True
 
 
 # Python can be told to hold more waiting calls. The walk is to do without.
@@ -476,7 +479,7 @@ def _grads():
 check('every value of (2 * -3 + 10) * 5 once, each after what it was made from', _each_after)
 check('the last value is last', _last_is_last)
 check('a value used in two places is listed once', _used_twice, 3)
-check('in a * a + a, the product is listed after a', _shared_after)
+check('in a * a + a and in a + a * a, the product is listed after a', _shared_after)
 check('the long chain is ordered: x, the ones and the sums', lambda: len(order(chain)), 200001)
 check('with room for no more than 500 waiting calls, too', _in_few_calls, 200001)
 check('and x has its grad', lambda: x.grad, 1)
