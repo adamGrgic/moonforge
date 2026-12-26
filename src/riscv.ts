@@ -75,6 +75,8 @@ const SHAPE: Readonly<Record<string, string>> = {
   ...Object.fromEntries(BRANCH.map((op) => [op, 'rra'])),
   lui: 'rn', auipc: 'rn', jal: 'ra', jalr: 'rm', ecall: '', ebreak: '', fence: '', ...SHORT,
 };
+/** What is written with nothing after it. */
+const ALONE = Object.keys(SHAPE).filter((op) => !SHAPE[op]);
 const SAID: Readonly<Record<string, string>> = { r: 'a register', n: 'a number', a: 'a label', m: 'a place in memory such as 0(t0)' };
 
 const registerOf = (word: string): number => {
@@ -84,6 +86,8 @@ const registerOf = (word: string): number => {
   const at = /^x(\d{1,2})$/.exec(word);
   return at && Number(at[1]) < 32 ? Number(at[1]) : -1;
 };
+/** What is said of a register written in capitals, which the assembler does not take. */
+const small = (word: string): string => `Registers are written in small letters: write ${word.toLowerCase()}.`;
 const numberOf = (word: string): number => (/^[-+]?(\d+|0x[\da-f]+|0b[01]+)$/i.test(word) ? (word.startsWith('-') ? -Number(word.slice(1)) : Number(word.replace(/^\+/, ''))) : Number.NaN);
 
 interface Word {
@@ -101,7 +105,8 @@ class Wrong extends Error {
   }
 }
 
-/** The nearest word that is known, where one is near enough to have been meant. */
+/** The nearest word that is known, where one is near enough to have been meant: a letter wrong, left out or put in, or two in
+ *  words of five letters or more. Two of four is another word altogether, as `push` is to `sh`. */
 function near(word: string, known: readonly string[]): string {
   const far = (a: string, b: string): number => {
     let row = Array.from({ length: b.length + 1 }, (_, k) => k);
@@ -113,7 +118,7 @@ function near(word: string, known: readonly string[]): string {
     return row[b.length]!;
   };
   const best = [...known].sort((a, b) => far(word, a) - far(word, b))[0];
-  return best && far(word, best) <= (word.length > 3 ? 2 : 1) ? ` Did you mean ${best}?` : '';
+  return best && far(word, best) <= (Math.min(word.length, best.length) > 4 ? 2 : 1) ? ` Did you mean ${best}?` : '';
 }
 
 const within = (n: number, least: number, most: number, at: Word, why: string) => {
@@ -155,20 +160,37 @@ export function assemble(text: string, before: Before | null = null): { program:
       words = words.slice(label[0].length);
       from += label[0].length;
     }
+    const semicolon = words.indexOf(';');
+    if (semicolon >= 0)
+      throw new Wrong(words.slice(semicolon + 1).trim() ? 'One instruction on a line: put what comes after ; on a line of its own.' : 'A line ends an instruction by itself: leave out the ;.', { text: ';', from: from + semicolon });
     const all: Word[] = [...words.matchAll(/-?\w*\([^)]*\)|[^\s,]+/g)].map((one) => ({ text: one[0], from: from + one.index }));
     const first = all.shift();
     if (!first) return;
     const op = first.text.toLowerCase();
     if (op.startsWith('.')) return direct(op, first, all);
+    // A name that is no instruction, with an instruction after it or nothing at all, is most likely a label without its colon. It is
+    // taken as one, so that what jumps to it is not marked as well.
+    if (SHAPE[op] === undefined && /^[A-Za-z_][\w.]*$/.test(first.text) && !own.has(first.text)) {
+      const next = all[0];
+      const before = next && (next.text.startsWith('.') || SHAPE[next.text.toLowerCase()] !== undefined);
+      if (before || (!next && !near(op, ALONE))) {
+        own.add(first.text);
+        if (inData) named.set(first.text, MEMORY_FROM + filled);
+        else places.set(first.text, instructions.length * 4);
+        throw new Wrong(`${before ? '' : `There is no instruction called ${first.text}. `}A label ends with a colon: put one after ${first.text}.`, first);
+      }
+    }
     if (inData) throw new Wrong('This is among the data. Write .text on a line of its own before the instructions.', first);
     const shape = SHAPE[op];
-    if (shape === undefined) throw new Wrong(`There is no instruction called ${first.text}.${near(op, Object.keys(SHAPE))}`, first);
+    // What is guessed takes something after it where something was written, and nothing where nothing was: pop t0 is not nop.
+    if (shape === undefined) throw new Wrong(`There is no instruction called ${first.text}.${near(op, all.length ? Object.keys(SHAPE).filter((one) => SHAPE[one]) : ALONE)}`, first);
     if (all.length !== shape.length && !(op === 'jal' && all.length === 1) && !(op === 'jalr' && all.length === 1))
       throw new Wrong(shape ? `${op} takes ${[...shape].map((one) => SAID[one]).join(', then ')}.` : `${op} takes nothing after it.`, all[shape.length] ?? first);
     const register = (at: number) => {
       const word = all[at]!;
       const n = registerOf(word.text);
-      if (n < 0) throw new Wrong(Number.isNaN(numberOf(word.text)) ? `${word.text} is not a register. There are t0 to t6, s0 to s11, a0 to a7, sp, ra and zero.` : `${word.text} is a number, and ${op} wants a register here.${op === 'add' && at === 2 ? ' To add a number, write addi.' : ''}`, word);
+      if (n < 0 && registerOf(word.text.toLowerCase()) >= 0) throw new Wrong(small(word.text), word);
+      if (n < 0) throw new Wrong(Number.isNaN(numberOf(word.text)) ? `${word.text} is not a register. There are t0 to t6, s0 to s11, a0 to a7, sp, ra and zero.` : `${word.text} is a number, and ${op} wants a register here.${op === 'add' && at === 2 ? ' To add a number, write addi.' : op === 'mv' && at === 1 ? ' To put a number in, write li.' : ''}`, word);
       return n;
     };
     const number = (at: number) => {
@@ -192,6 +214,7 @@ export function assemble(text: string, before: Before | null = null): { program:
       const match = /^([-+]?\w*)\(\s*(\w+)\s*\)$/.exec(word.text);
       const base = match ? registerOf(match[2]!) : -1;
       const off = match ? (match[1] ? numberOf(match[1]) : 0) : Number.NaN;
+      if (match && base < 0 && registerOf(match[2]!.toLowerCase()) >= 0) throw new Wrong(small(match[2]!), word);
       if (base < 0 || Number.isNaN(off)) throw new Wrong(`${word.text} is not a place in memory. Write a distance and a register, such as 0(t0).`, word);
       within(off, -2048, 2047, word, 'a distance is');
       return [off, base];
