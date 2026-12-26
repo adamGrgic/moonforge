@@ -1,6 +1,7 @@
 # The factory: a workspace whose lessons build the AI that runs it
 
-**This is a design. None of it is built, and none of it ships yet.** The owner has not committed to it. It is proposed in
+**It is being built, two lessons first, and none of it ships yet.** The owner said yes to that on 2026-12-26: they try the two lessons, and then
+say whether it goes on (part 11). What is said here of the hall is the design, until its card is done. It was decided in
 [decision 0033](decisions/0033-the-factory-is-a-workspace-of-its-own-whose-lessons-build-its-ai.md) (cards moonforge-67 and moonforge-128),
 and was revised on 2026-12-26 to what the council's five seats asked in two readings. What is said of today was read at `ca7141f`.
 
@@ -33,7 +34,7 @@ A few words, used the same way all through:
 | Whose the numbers are | The learner's, for every step they built: what their code made of a stand-in's mistakes. The others are the hall's own, and are listed as that |
 | What a factory is made of | One checked JSON file. It comes as a car factory, and the agent can write another from the learner's words |
 | What it needs | No agent, no account and no network. Its lessons run as the app's Python lessons do today, with Python 3 on this computer |
-| What comes first | Nothing, for now. When it is built: one lesson each of Work orders and Inspection, the whole way. Then the six others. They wait until the courses they lean on are in Python |
+| What comes first | One lesson each of Work orders and Inspection, the whole way. The owner tries them, and says whether the six others follow. Each lesson waits until the courses it leans on are in Python |
 
 ## What is there today
 
@@ -258,6 +259,10 @@ file and says what would fit. Until there are none, the hall stays as it was.
 words stand in the order. Within a product, two option values must remain distinguishable under it. The tests have two that differ only by
 capitals, and one within another. The check cannot tell a company's name, or a step named for a device. The agent is told of both (part 6), and
 the person sees every name.
+
+**The same rule is asked of a whole order**: "Dark blue" with "Light leather" names "Light blue" too, so a product cannot have all three. Beyond
+the table, a value of the wrong kind, a field left out, a thing named twice in one list, an address, and a number written in any text but an id are refused.
+Names, `makes`, `says` and `words` are plain words. A description (`does`, `faults`, `ordinary`) may hold any mark, since it is only data.
 
 **Every word in the file is data**, whoever wrote it. Factory words are encoded as data wherever they enter a program, a lesson, a refusal or a message
 to the agent. The page draws them as text, never as markup. For a model they stand in a marked block that nothing in it can end. That cannot promise that a
@@ -528,9 +533,12 @@ It would take: every project's lessons read by somebody learning; its courses mo
 history of mathematics came ([0022](decisions/0022-the-history-of-mathematics-is-a-workspace-of-its-own.md)); `hall/` carried by the app's build;
 and a decision that supersedes 0033's "not shipped" and says which workspace a fresh install opens on.
 
-## 11. What the owner decides
+## 11. What the owner decided
 
-**1. Whether it is built, and when**
+**The owner chose on 2026-12-26: two lessons first, the name Factory, and Python.** Once they have tried the two lessons they say whether it goes on.
+What each choice was made among is kept below, as it was put to them.
+
+**1. Whether it is built, and when: two lessons first**
 
 | Choice | What you get | What it asks |
 | --- | --- | --- |
@@ -539,7 +547,7 @@ and a decision that supersedes 0033's "not shipped" and says which workspace a f
 | All eight lessons at once | Both areas whole, and factories made by the agent | Twelve pieces of work, and the same wait, for one course more. There is no stop to look before all the lessons are written |
 | Set aside | The idea is closed | Decision 0033 is marked as not taken |
 
-**2. What it is called.** The name can change later. The package's own name, `moonforge-factory`, should not.
+**2. What it is called: Factory.** The name can change later. The package's own name, `moonforge-factory`, should not.
 
 | Choice | For | Against |
 | --- | --- | --- |
@@ -547,7 +555,7 @@ and a decision that supersedes 0033's "not shipped" and says which workspace a f
 | AI factory | It says both | It can be heard as a factory that makes AI |
 | Run a factory with AI | It says what one does there | Long, beside AI Fundamentals |
 
-**3. Which language its lessons are written in.** One for the whole workspace, so that nobody changes language half way.
+**3. Which language its lessons are written in: Python.** One for the whole workspace, so that nobody changes language half way.
 
 | Choice | For | Against |
 | --- | --- | --- |

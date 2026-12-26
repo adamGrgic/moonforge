@@ -2,7 +2,8 @@
 
 ## Status
 
-proposed. The owner has not committed to it. It is a later workspace, a package beside the app, and is not shipped.
+accepted, at the owner's word on 2026-12-26. They chose two lessons first, one of Work orders and one of Inspection, which they then try, and say
+whether it goes on; the name Factory; and Python for its lessons. It is a package beside the app, and is not shipped.
 
 ## Date
 
@@ -50,7 +51,7 @@ inspectors saw the same hall. A check already belongs to the code it checked, an
 - **Both sides of each lesson's decision are numbers the learner sees**, and each lesson says that Check judges on things the program has not seen.
 - **The workspace's lessons are in one language, Python, once the courses they lean on are in Python.** They are written after that, not before,
   and none is linked to a JavaScript lesson meanwhile. [0032](0032-every-lesson-runs-in-the-page.md) turns those courses. The owner said yes to its
-  design on 2026-12-23, and it is still marked proposed. The language is the owner's to choose.
+  design on 2026-12-23, and it is still marked proposed. The owner chose Python on 2026-12-26.
 - **A factory is one checked JSON file**, of the package or written by the agent. It holds stations, materials, products with their options,
   faults, things seen that are no fault, and a name and look for every area and step. A step is named for what it does, never for a
   device. It holds no figures and no code. `hallProblems` refuses what does not fit, in sentences that say what would.
@@ -64,7 +65,7 @@ inspectors saw the same hall. A check already belongs to the code it checked, an
   car factory is offered. The agent has an act for every command of the hall ([0018](0018-the-agent-does-what-the-person-does.md)).
 - **Two lessons go the whole way first**, one of Work orders and one of Inspection: check, result, hall. The other six are written after them.
 
-The design in full is [docs/factory.md](../factory.md). Its last part is what the owner decides.
+The design in full is [docs/factory.md](../factory.md). Its last part is what the owner decided.
 
 ## Reasons
 
@@ -99,7 +100,7 @@ The design in full is [docs/factory.md](../factory.md). Its last part is what th
 
 ## Consequences
 
-- Nothing is built until the owner says so, and nothing ships until the owner decides to.
+- Nothing past the first two lessons is built until the owner has tried them and says so, and nothing ships until the owner decides to.
 - The two trial lessons wait until Talking to a model and Evaluating are in Python. The package, the file's check, the data, the result, the layout and
   the model need not wait. The ids of the lessons leaned on are today's, and change then.
 - `src/program.ts` learns one more line that a check may print, `@result`. A lesson that hands one over brings two right answers of different trade-offs.
@@ -114,6 +115,7 @@ The design in full is [docs/factory.md](../factory.md). Its last part is what th
 
 ## Where it lives
 
-Nothing yet. When built: `../moonforge-factory` (`courses/`, `hall/`), `src/hall/`, the hall's panel and stage, `src/program.ts`, `src/programs.ts`,
+`src/hall/file.ts`, the check of a factory file. When the rest is built:
+`../moonforge-factory` (`courses/`, `hall/`), `src/hall/`, the hall's panel and stage, `src/program.ts`, `src/programs.ts`,
 `src/bench.ts`, `src/progress.ts`, `src/page.ts`, `src/notebookview.tsx`, `src/level.ts`, `src/ask/helper.ts`, `scripts/courses.mjs`, `scripts/do.mjs` and the
 `moonforge` script's build. The design is `docs/factory.md`.
