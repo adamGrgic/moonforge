@@ -62,6 +62,7 @@ import { DraftSeen } from './draftview.tsx';
 import { AssemblyCode, Lesson, LessonFile, OverTime, Registers, ShaderCode } from './panels.tsx';
 import type { Part } from './places.ts';
 import { FIRST, keptIn, Places, shipped, treeIn } from './places.ts';
+import { isProgress } from './progress.ts';
 import { makesOn, placeOf, projectsSaid } from './making.ts';
 import { ASKS_FIRST, changesFreely, changesOn } from './changing.ts';
 import { drivesOn, simulationSaid } from './driving.ts';
@@ -119,6 +120,8 @@ kept.listen?.((key) => {
   const tree = /^moonforge\.(?:p\.([a-z0-9]+)\.)?tree$/.exec(key);
   if (key === 'moonforge.workspaces') places.again();
   else if (tree && (tree[1] ?? FIRST) !== places.part.id) bench.tell();
+  // A lesson finished in another window is drawn as done in this one too.
+  else if (isProgress(key)) bench.tell();
 });
 let sky = skyOf(kept.read('moonforge.sky'));
 /** Told once the backdrop is there: wears the sky chosen. */

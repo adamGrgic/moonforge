@@ -4,7 +4,7 @@
 import { revisionOf } from '../revision.ts';
 import type { Put, Shared } from '../shared.ts';
 import { NotTaken, Saving } from '../saving.ts';
-import { hearers, isText, Texts } from '../shared.ts';
+import { hearers, isCompared, Texts } from '../shared.ts';
 
 /** The server did not answer, or not in its own words: the one number the page itself gives. */
 const UNANSWERED = 1001;
@@ -80,8 +80,9 @@ async function sent(key: string, text: string, heads?: Readonly<Record<string, s
 }
 
 /** What a person makes, kept by the server for every page of theirs: read once, and each change sent on in its turn, until it is
- *  answered (saving.ts). A text is sent with the revision it was made from, which the server compares (shared.ts). All else is written
- *  whole, one name at a time and as it is when it is sent, so that an older value never comes after a newer one. */
+ *  answered (saving.ts). A text, or a list of progress.ts, is sent with the revision it was made from, which the server compares
+ *  (shared.ts). All else is written whole, one name at a time and as it is when it is sent, so that an older value never comes after a
+ *  newer one. */
 export function keptThere(all: Record<string, string>): Shared {
   const held = new Map(Object.entries(all));
   /** The names whose value is not sent yet, or was sent and not answered. */
@@ -116,9 +117,9 @@ export function keptThere(all: Record<string, string>): Shared {
   // Another page of the same app that changes something is heard; what this one wrote is not heard again.
   stream.onmessage = ({ data }) => {
     const { key, value, by } = JSON.parse(data as string) as { key: string; value: string; by: string };
-    if (isText(key)) {
+    if (isCompared(key)) {
       if (by !== PAGE) return texts.heard(key, value);
-      texts.passed(key);
+      texts.told(key, value);
       return own.get(key)?.();
     }
     // What this page has not sent yet is written over whatever is there. While it is being sent, what another wrote is taken up once it is
@@ -155,9 +156,9 @@ export function keptThere(all: Record<string, string>): Shared {
     sending = null;
   };
   return {
-    read: (key) => (isText(key) ? texts.read(key) : (held.get(key) ?? null)),
+    read: (key) => (isCompared(key) ? texts.read(key) : (held.get(key) ?? null)),
     write: (key, value, from) => {
-      if (isText(key)) return texts.write(key, value, from);
+      if (isCompared(key)) return texts.write(key, value, from);
       if (held.get(key) === value) return;
       held.set(key, value);
       waiting.add(key);
