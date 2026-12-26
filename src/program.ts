@@ -198,7 +198,8 @@ def check(says, got, want=True):
 `;
 /** The same for a JavaScript lesson: check('what it says', () => f(1), 2). Numbers are held to a millionth where the one wanted is
  *  finite, also inside a list or an object; an endless one only by itself. It uses the language's own alone, so that it runs wherever
- *  the lesson does. */
+ *  the lesson does. A value is said as JSON says it, but for Infinity, -Infinity and NaN, which JSON says as null: they are said as
+ *  themselves, marked on the way by a run of ~ that is nowhere in what JSON says, so that no string can pass for one. */
 const JAVASCRIPT = `
 function check(says, got, want = true) {
   const same = (one, other) =>
@@ -209,7 +210,13 @@ function check(says, got, want = true) {
         : one === other;
   const shown = (one) => {
     try {
-      return JSON.stringify(one) ?? String(one);
+      const plain = JSON.stringify(one);
+      if (plain === undefined) return String(one);
+      let mark = '~';
+      while (plain.includes(mark)) mark += '~';
+      let text = JSON.stringify(one, (key, value) => (typeof value === 'number' && !Number.isFinite(value) ? mark + value + mark : value));
+      for (const endless of ['Infinity', '-Infinity', 'NaN']) text = text.split('"' + mark + endless + mark + '"').join(endless);
+      return text;
     } catch {
       return String(one);
     }
