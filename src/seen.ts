@@ -155,7 +155,8 @@ function pageOf(bench: Bench, page: OnPage): string {
   const into = focused === null ? 'No cell is in focus: the lesson has no code.' : `Cell ${focused + 1} is in focus: Run, Check my answer and the keys are about it, and act=step and act=point work in it. act=go piece=N puts another in focus.`;
   const title = lesson ? `${bench.tree.titleOf(lesson)} (id ${lesson.id})` : (folder?.name ?? pieces.find((one) => one.file)?.name ?? 'nothing yet');
   const recipe = pieces.some((one) => one.kind === 'recipe') && !bench.kitchen.none ? [`## What a line of a recipe may say\n\n${commandsOf(bench)}`] : [];
-  return [`## The lesson on their page: ${title}\n\nIt is one page, its cells from top to bottom, numbered here as they stand. A cell of code runs when they run it, and goes on from the cells above it, but one that begins anew. ${into}`, ...cells, ...recipe].join('\n\n');
+  const anew = pieces.some((one) => one.kind !== 'words' && !goesOn(one, PAGE_WAY)) ? ', but one that begins anew' : '';
+  return [`## The lesson on their page: ${title}\n\nIt is one page, its cells from top to bottom, numbered here as they stand. A cell of code runs when they run it, and goes on from the cells above it${anew}. ${into}`, ...cells, ...recipe].join('\n\n');
 }
 
 /** Everything that may be put in a line of a recipe, and how. */
