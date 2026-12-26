@@ -3,7 +3,7 @@
 //                                             (the packages beside the app) are each a workspace of its own, and the others in Learning
 // courses.mjs check <folder…> [--only words]  runs every lesson: as it begins it must run and not be right, and its answer must be
 //                                             right. A name that strays from the convention (src/names.ts) is warned of, and fails
-//                                             nothing (docs/decisions/0037)
+//                                             nothing (docs/decisions/0037): a course's, and the app's own lessons' and their parts'
 //
 // A course is a folder of Markdown files, each a part of it:
 //
@@ -215,6 +215,32 @@ export function namesAstray(parts, given = {}) {
     for (const { name, says } of seriesFaults(of.map(({ part }) => part.name), (given[course]?.length ?? 0) + 1)) said(files.get(name), name, says);
   }
   return wrong;
+}
+
+/** The names of the app's own lessons and of the parts they stand in that stray from the convention, each said with the file it is in:
+ *  a warning, as a course's are (docs/decisions/0037). `lessons` are series of titles, each with its file; `given` is the part names
+ *  of each project, as `GIVEN` has them, which are in `givenIn`. Each list is a series numbered from 1. It says how many it looked at. */
+export function ownNamesAstray(lessons, given = {}, givenIn = 'src/places.ts') {
+  const astray = [];
+  const said = (file, name, says) => astray.push(`${file}: "${name}" ${says}`);
+  const all = [...lessons, ...Object.values(given).map((titles) => ({ file: givenIn, titles }))];
+  for (const { file, titles } of all) {
+    for (const title of titles) for (const says of faultsOf(title)) said(file, title, says);
+    for (const { name, says } of seriesFaults(titles)) said(file, name, says);
+  }
+  return { astray, looked: all.reduce((sum, { titles }) => sum + titles.length, 0) };
+}
+
+/** The app's own lessons, as series of titles with the file each is in: the lessons of `LABS`, of `GPU_1` and of `GPU_2`. */
+export async function ownLessons() {
+  const { LABS } = await import('../src/labs.ts');
+  const { GPU_1, GPU_2 } = await import('../src/course/gpu.ts');
+  const titles = (labs) => labs.map(({ title }) => title);
+  return [
+    { file: 'src/labs.ts', titles: titles(LABS) },
+    { file: 'src/course/gpu.ts', titles: titles(GPU_1) },
+    { file: 'src/course/gpu.ts', titles: titles(GPU_2) },
+  ];
 }
 
 /** Numbers in names count as numbers: 2-sd comes before 10-cuda. */
@@ -445,7 +471,8 @@ async function check(parts, only) {
   const lessons = parts.flatMap(({ part }) => part.lessons).filter((one) => !only || one.id.includes(only));
   const wrong = [];
   // A name that strays from the convention is warned of, as a figure's colour is, and the check still passes.
-  const astray = only ? [] : namesAstray(parts, GIVEN);
+  // So is a name of the app's own lessons, and of the parts they stand in (src/labs.ts, src/course/gpu.ts, src/places.ts).
+  const astray = only ? [] : [...namesAstray(parts, GIVEN), ...ownNamesAstray(await ownLessons(), GIVEN).astray];
   for (const one of lessons) for (const says of [...wordsWrong(one), ...visualsWrong(one)]) wrong.push(`${one.id}: ${says}`);
   // Every program of every lesson is run: its first, and each step after it, by itself.
   const all = lessons.flatMap((one) => [

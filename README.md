@@ -105,7 +105,7 @@ The newest courses were written by agents and read by a council of reviewing age
 it went in. A lesson still counts as done only once somebody who is learning has read it.
 
 Courses are Markdown files in [courses/](courses/), and `node scripts/courses.mjs check courses/*` runs every lesson as it begins and
-with its answer, and warns of a name that strays from the convention ([decision 0016](docs/decisions/0016-names-follow-one-convention.md),
+with its answer, and warns of a name that strays from the convention, in a course or among the app's own lessons ([decision 0016](docs/decisions/0016-names-follow-one-convention.md),
 a guide since [0037](docs/decisions/0037-names-follow-a-guide-and-no-rule.md)) without failing for it. A lesson
 whose language is not on the machine is not run, and the check says how many those were.
 
