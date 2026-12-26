@@ -240,6 +240,9 @@ const CHECKS: Readonly<Record<string, string>> = { py: PYTHON, js: JAVASCRIPT };
 /** The program with what looks at its answer after it: the lines of what was written keep their numbers. */
 export const joined = (code: string, { file, tests }: Pick<ProgramLab, 'file' | 'tests'>): string => (tests ? `${code.trimEnd()}\n\n${CHECKS[endingOf(file)] ?? ''}\n${tests.trimEnd()}\n` : code);
 
+/** The most bytes a program may be as it is sent, whole: what runs it refuses a larger one. */
+export const MOST_SENT = 262_144;
+
 /** What a lesson's program is given to work on, as two whole lines of Python: `first` stands before the program, and `second` among its
  *  tests, which only Check runs (src/hall/data.ts). */
 export interface Given {

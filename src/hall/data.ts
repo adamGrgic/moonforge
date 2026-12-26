@@ -7,6 +7,7 @@
 
 import { drawn } from '../../../moonglass/src/core/simulation.ts';
 import type { Given } from '../program.ts';
+import { MOST_SENT } from '../program.ts';
 import type { HallFile } from './file.ts';
 import { asData, isNamed } from './file.ts';
 
@@ -15,7 +16,8 @@ export type Need = { step: string } & ({ data: 'cars'; good: number; faulty: num
 
 /** The two counts of each kind of data, in the order they are written. */
 const COUNTED: Readonly<Record<Need['data'], readonly [string, string]>> = { cars: ['good', 'faulty'], orders: ['plain', 'hard'] };
-/** The most cars or orders in one set: with it both sets fit in what a program may be, in any factory. */
+/** The most cars or orders in one set: with it both sets come to `MOST_OF_DATA` at most, in any factory. A fence that asks for more is refused
+ *  as its course is packed. */
 export const MOST_IN_A_SET = 400;
 const SUCH = '"data: cars good 300 faulty 100" or "data: orders plain 300 hard 100"';
 
@@ -200,15 +202,16 @@ function fitting<T>(all: Iterable<T>, does: (one: T) => boolean): T {
   return first!.is;
 }
 
-/** An order with its sentence still in pieces: the same few words come again in every order, and are written down once. */
-type Pieced = Omit<Order, 'words'> & { pieces: string[] };
+/** An order with how its sentence was made: which wording it has, and which option is hard or misread, with the words it says for that one.
+ *  Of every other option the sentence, both readings and the answer have one and the same word. */
+type Made = Order & { way: number; at: number; said: string[] };
 
-function ordersOf(file: HallFile, plain: number, hard: number, seed: number): { orders: Pieced[]; answers: string[][] } {
+function ordersOf(file: HallFile, plain: number, hard: number, seed: number): { orders: Made[]; answers: string[][] } {
   const chance = chanceFrom(seed);
   const HARD: readonly Kind[] = ['misspelt', 'unlisted', 'twice'];
   const kinds = mixed([...Array<Kind>(plain).fill('plain'), ...Array.from({ length: hard }, (_, k) => HARD[k % HARD.length]!)], chance);
   const answers: string[][] = [];
-  const orders = kinds.map((kind): Pieced => {
+  const orders = kinds.map((kind): Made => {
     const u = Array.from({ length: 21 }, chance);
     const product = file.products[one(file.products.length, u[0]!)]!;
     const options = Object.entries(product.options);
@@ -219,20 +222,24 @@ function ordersOf(file: HallFile, plain: number, hard: number, seed: number): { 
     const at = open[one(open.length, u[1]!)]!;
     const [words, meant] = [options[at]![1], ordered[at]!];
 
-    const piecesOf = ([before, after, instead]: (typeof WORDED)[number], said: readonly string[]) => [before, product.name, after, ...ordered.flatMap((word, k) => [...(k ? [', '] : []), ...(k === at ? said.flatMap((each, nth) => (nth ? [instead, each] : [each])) : [word])]), '.'].filter(Boolean);
+    const sentence = (way: number, said: readonly string[]) => {
+      const [before, after, instead] = WORDED[way]!;
+      return `${before}${product.name}${after}${ordered.map((word, k) => (k === at ? said.join(instead) : word)).join(', ')}.`;
+    };
     /** Whether an order names what it says and nothing else, by the rule it is read by. */
-    const isClear = (pieces: readonly string[], said: readonly string[]) => {
-      const whole = pieces.join('');
+    const isClear = (way: number, said: readonly string[]) => {
+      const whole = sentence(way, said);
       return options.every(([, all], k) => all.every((word) => isNamed(word, whole) === (k === at ? said : [ordered[k]!]).includes(word)));
     };
-    const bare = WORDED.at(-1)!;
-    const clear = (said: readonly string[]) => isClear(piecesOf(bare, said), said);
+    const bare = WORDED.length - 1;
+    const clear = (said: readonly string[]) => isClear(bare, said);
     const said =
       kind === 'misspelt' ? [fitting(misspellings(meant, u[5]!, u[6]!), (word) => clear([word]))]
       : kind === 'unlisted' ? [fitting(strangers(u[5]!), (word) => clear([word]))]
       : kind === 'twice' ? [fitting(from(words.filter((word) => word !== meant), u[5]!), (word) => clear([word, meant])), meant]
       : [meant];
-    const pieces = fitting([WORDED[one(WORDED.length, u[7]!)]!, bare].map((way) => piecesOf(way, said)), (each) => isClear(each, said));
+    const way = fitting([one(WORDED.length, u[7]!), bare], (each) => isClear(each, said));
+    const whole = sentence(way, said);
     if (kind === 'unlisted') ordered[at] = said[0]!;
     answers.push(ordered);
 
@@ -245,7 +252,7 @@ function ordersOf(file: HallFile, plain: number, hard: number, seed: number): { 
       // It is never less sure of the rest than of that one, so that a product of many options is no harder than one of few.
       return options.map(([option], k) => (k === at ? { option, word, sure: sure / 100, near: near / 100 } : { option, word: ordered[k]!, sure: Math.max(sure, hundredths(SURE, u[15 + k]!)) / 100, near: 1 }));
     };
-    return { pieces, product: product.name, kind, read: reading(MISREADS[kind].read), shown: reading(MISREADS[kind].shown) };
+    return { words: whole, product: product.name, kind, read: reading(MISREADS[kind].read), shown: reading(MISREADS[kind].shown), way, at, said };
   });
   return { orders, answers };
 }
@@ -255,29 +262,61 @@ export function setsOf(file: HallFile, need: Need): (Cars | Orders)[] {
   return SEEDS.map((seed) => {
     if (need.data === 'cars') return carsOf(file, need.good, need.faulty, seed);
     const { orders, answers } = ordersOf(file, need.plain, need.hard, seed);
-    return { orders: orders.map(({ pieces, ...order }) => ({ words: pieces.join(''), ...order })), answers };
+    return { orders: orders.map(({ way: _, at: __, said: ___, ...order }) => order), answers };
   });
 }
 
 // ——— The line before a program ———
 
-/** What puts the words back as Python reads the data: `w` is a text of these words, one after the other, and `f` is one field of a reading. */
-const PUT_BACK = '"".join(words[at] for at in one["w"]) if "w" in one else {"option": words[one["f"][0]], "word": words[one["f"][1]], "sure": one["f"][2], "near": one["f"][3]} if "f" in one else one';
+/** The most bytes the two lines come to. What is left of a program (`MOST_SENT`) is for the learner's code and the lesson's tests. */
+export const MOST_OF_DATA = MOST_SENT - 64 * 1024;
 
-/** A set as one line of Python. Each word of the file stands in it once, in a list, and is named by its place from there on: written out in
- *  every order, the words of a large factory would be more than a program may hold. */
-function lineOf(before: string, json: string, set: Cars | { orders: Pieced[]; answers: string[][] }): string {
+/** A list in which each thing stands once, and where in it one stands. */
+function listed(): { all: string[]; at(one: string): number } {
   const places = new Map<string, number>();
-  const at = (word: string): number => places.get(word) ?? (places.set(word, places.size), places.size - 1);
-  const text = (...words: string[]) => ({ w: words.map(at) });
-  const fields = (all: readonly Field[]) => all.map(({ option, word, sure, near }) => ({ f: [at(option), at(word), sure, near] }));
-  const data =
-    'cars' in set
-      ? { cars: set.cars.map(({ product, seen }) => ({ product: text(product), seen: seen.map(({ what, ...rest }) => ({ what: text(what), ...rest })) })), answers: set.answers }
-      : { orders: set.orders.map(({ pieces, product, kind, read, shown }) => ({ words: text(...pieces), product: text(product), kind, read: fields(read), shown: fields(shown) })), answers: set.answers.map((one) => one.map((word) => text(word))) };
+  const all: string[] = [];
+  return { all, at: (one) => places.get(one) ?? (places.set(one, all.length), all.push(one) - 1) };
+}
+const whole = (part: number): number => Math.round(part * 100);
+
+// What Python makes a set of again. It uses no name of Python's own, such as `zip`: the second line comes after the learner's code, which may
+// have made something else of one.
+const CARS_BACK =
+  'lambda words, all: {"cars": [{"product": words[product], "seen": [{"what": words[n // 200], "taken": "fault" if n % 2 else "ordinary", "sure": n // 2 % 100 / 100} for n in seen]} for product, bad, seen in all], ' +
+  '"answers": [bad == 1 for product, bad, seen in all]}';
+/** Each field of an order is made nine things: its option, the words the order says, the word ordered, and the word, how sure and how near of
+ *  each reading. */
+const FIELDS_BACK = '[[fields[n // 10000][0], [fields[n // 10000][1]], fields[n // 10000][1], fields[n // 10000][1], n // 100 % 100, 100, fields[n // 10000][1], n % 100, 100] for n in ';
+const readingBack = (from: number): string => `[{"option": words[one[0]], "word": words[one[${from}]], "sure": one[${from + 1}] / 100, "near": one[${from + 2}] / 100} for one in order]`;
+const ORDERS_BACK =
+  'lambda words, fields, ways, all: (lambda all: {"orders": [{"words": ways[way][0] + words[product] + ways[way][1] + ", ".join([ways[way][2].join([words[at] for at in one[1]]) for one in order]) + ".", ' +
+  `"product": words[product], "kind": words[kind], "read": ${readingBack(3)}, "shown": ${readingBack(6)}} for way, product, kind, order in all], ` +
+  `"answers": [[words[one[2]] for one in order] for way, product, kind, order in all]})([[way, product, kind, ${FIELDS_BACK}before] + [odd] + ${FIELDS_BACK}after]] for way, product, kind, before, odd, after in all])`;
+
+/** A set as one line of Python, in few bytes, for a program may hold no more than `MOST_SENT`. Each word stands in it once, in a list, and is
+ *  named by its place. A thing seen on a car, and a field of an order that both readings have right, is one number: which it is, and then how
+ *  sure the stand-in is, in two digits each time. */
+function lineOf(before: string, json: string, set: Cars | { orders: Made[]; answers: string[][] }): string {
+  const words = listed();
+  const { at } = words;
+  let back = CARS_BACK;
+  let rest: unknown[];
+  if ('cars' in set) rest = [set.cars.map(({ product, seen }, k) => [at(product), set.answers[k] ? 1 : 0, seen.map(({ what, taken, sure }) => at(what) * 200 + whole(sure) * 2 + (taken === 'fault' ? 1 : 0))])];
+  else {
+    back = ORDERS_BACK;
+    const fields = listed();
+    const { answers } = set;
+    const all = set.orders.map(({ way, product, kind, read, shown, at: odd, said }, k) => {
+      const both = read.map(({ option, word, sure }, nth) => fields.at(JSON.stringify([at(option), at(word)])) * 10000 + whole(sure) * 100 + whole(shown[nth]!.sure));
+      const [one, other] = [read[odd]!, shown[odd]!];
+      const hard = [at(one.option), said.map(at), at(answers[k]![odd]!), at(one.word), whole(one.sure), whole(one.near), at(other.word), whole(other.sure), whole(other.near)];
+      return [way, at(product), at(kind), both.slice(0, odd), hard, both.slice(odd + 1)];
+    });
+    rest = [fields.all.map((one) => JSON.parse(one) as unknown), WORDED, all];
+  }
   // Each word is made data by itself, and the whole once more: so Python reads back the very word, whatever letters it has.
-  const words = `[${[...places.keys()].map(asData).join(',')}]`;
-  return `${before}${json}.loads(${asData(JSON.stringify(data))}, object_hook=lambda one, words=${json}.loads(${asData(words)}): ${PUT_BACK})`;
+  const data = `[[${words.all.map(asData).join(',')}],${JSON.stringify(rest).slice(1)}`;
+  return `${before}(${back})(*${json}.loads(${asData(data)}))`;
 }
 
 /** The lines a lesson's program is given: `HALL`, the first set, before it, and `_UNSEEN`, the second, among the tests. The second brings no

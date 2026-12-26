@@ -551,13 +551,16 @@ test('the Mythwright the build carried starts on a folder and port of its own, r
         assert.equal(outcome.walled, true, 'it ran behind the wall');
         // A lesson of the factory with both its sets, at the largest they may be, goes through the same way whole (src/hall/data.ts), and
         // an error in the learner's code says the learner's own line, whatever the runner calls the file it runs.
-        const lines = dataLines(largest('plain', 6), { step: 'orders.read', data: 'orders', plain: 1, hard: 399 });
-        const lab = { file: 'read.py', tests: 'check("both sets are here", len(HALL["orders"]) + len(_UNSEEN["orders"]), 800)' };
-        const [whole, broken] = ['print(len(HALL["orders"]))', 'a = 1\n\nprint(b)'].map((code) => prepared(code, lab, true, lines));
-        t.diagnostic(`a program of ${Math.round(Buffer.byteLength(whole.text) / 1024)} KiB is sent`);
-        const came = whole.said(await outcomeOf(whole.text));
-        assert.equal(came.output.trim(), '400\n@ok both sets are here', JSON.stringify(came).slice(0, 2000));
-        assert.match(broken.said(await outcomeOf(broken.text)).errors, /line 3, in <module>/);
+        // The first has the most products, and the second the most bytes (src/hall/data.test.ts measures both with no server).
+        for (const file of [largest('plain', 6), largest('wide', 4, true)]) {
+          const lines = dataLines(file, { step: 'orders.read', data: 'orders', plain: 1, hard: 399 });
+          const lab = { file: 'read.py', tests: 'check("both sets are here", len(HALL["orders"]) + len(_UNSEEN["orders"]), 800)' };
+          const [whole, broken] = ['print(len(HALL["orders"]))', 'a = 1\n\nprint(b)'].map((code) => prepared(code, lab, true, lines));
+          t.diagnostic(`a program of ${Buffer.byteLength(whole.text)} bytes is sent`);
+          const came = whole.said(await outcomeOf(whole.text));
+          assert.equal(came.output.trim(), '400\n@ok both sets are here', JSON.stringify(came).slice(0, 2000));
+          assert.match(broken.said(await outcomeOf(broken.text)).errors, /line 3, in <module>/);
+        }
       }
       await stop();
       const gone = await fetch(`http://127.0.0.1:${port}/api/me`).then(() => false, () => true);

@@ -7,11 +7,11 @@ import { test } from 'node:test';
 import { Bench } from '../bench.ts';
 import type { ProgramLab } from '../labs.ts';
 import type { Came, Given } from '../program.ts';
-import { answerOf, prepared } from '../program.ts';
+import { answerOf, MOST_SENT, prepared } from '../program.ts';
 import { revisionOf } from '../revision.ts';
 import { SETS, teach } from '../tree.ts';
 import type { Cars, Need, Orders } from './data.ts';
-import { dataLines, isNeed, MOST_IN_A_SET, needIn, setsOf } from './data.ts';
+import { dataLines, isNeed, MOST_IN_A_SET, MOST_OF_DATA, needIn, setsOf } from './data.ts';
 import type { HallFile } from './file.ts';
 import { hallProblems, isNamed, MOST_BYTES } from './file.ts';
 import { largest, ROLES } from './largest.ts';
@@ -228,7 +228,8 @@ test('the page sends a lesson’s program with its data, by Run and by Check, an
   bench.programs.runner = { ready: () => Promise.resolve(true), ask: () => Promise.resolve(true), send: ({ code }) => (sent.push(code), Promise.resolve({ run: { outcome: { stage: 'run', output: '', errors, exit: 1, ms: 1, stopped: null } } })) };
   assert.equal(await bench.runProgram(), null);
   assert.match(bench.programs.of('hl-judge').refused!, /there is no factory here yet/);
-  assert.deepEqual(sent, [], 'with no factory nothing is run');
+  // A copy, so that the check does not narrow the type of `sent` to a list with nothing in it.
+  assert.deepEqual([...sent], [], 'with no factory nothing is run');
   bench.factory = CAR;
   await bench.runProgram();
   await bench.runFile({ id: 'hl-judge', name: 'judge.py' });
@@ -241,7 +242,7 @@ test('the page sends a lesson’s program with its data, by Run and by Check, an
   for (const [key, value] of held) assert.doesNotMatch(value, /HALL|_UNSEEN|loads/, key);
 });
 
-test('both sets fit in 512 KiB as they are sent, in the largest factory a file may say, with the longest names', (t) => {
+test('both sets, at the most a fence may ask for and with the longest names a file may have, fit in what is run with 64 KiB left for the code', (t) => {
   let most = 0;
   let which = '';
   let tried = 0;
@@ -261,5 +262,9 @@ test('both sets fit in 512 KiB as they are sent, in the largest factory a file m
   assert.equal(tried, 4);
   const usual = [CARS, ORDERS].map((need) => Buffer.byteLength(Object.values(dataLines(CAR, need)).join('\n')));
   t.diagnostic(`the largest is ${Math.round(most / 1024)} KiB (${which}); the car factory's cars are ${Math.round(usual[0]! / 1024)} KiB and its orders ${Math.round(usual[1]! / 1024)} KiB`);
-  assert.ok(most <= 512 * 1024, `${most} bytes`);
+  assert.ok(most <= MOST_OF_DATA && MOST_OF_DATA + 64 * 1024 === MOST_SENT, `${most} bytes`);
+  // What Check sends, whole, as the runner is given it: a learner's program of 60 KiB still goes with it.
+  const file = largest('plain', 6);
+  const sent = prepared(`${'a = 1  # a line of a program\n'.repeat(2100)}`, { file: 'x.py', tests: 'check("one", a, 1)' }, true, dataLines(file, { ...ORDERS, plain: 1, hard: MOST_IN_A_SET - 1 })).text;
+  assert.ok(Buffer.byteLength(sent) <= MOST_SENT, `${Buffer.byteLength(sent)} bytes`);
 });

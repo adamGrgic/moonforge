@@ -169,19 +169,23 @@ worse. It always reads the product right, and misreads at most one option of an 
 | In the page, once Python runs there | The file is handed to that Python as well | The same line | The same |
 | `scripts/courses.mjs` | It writes the file as well | It puts the same line in front | The same |
 | What the learner reads | Code that opens a file, which is no part of the lesson | `HALL["cars"]`, explained once | 30 lines that make the cars, with the answers in sight |
-| Size | At most 512 KiB | At most 512 KiB | About 4 KiB |
+| Size | At most 192 KiB | At most 192 KiB | About 4 KiB |
 
 **B was recommended, and is what is built.** The data occupies one complete line before the program. That line is taken off again wherever a line of the
 learner's code is said, such as in an error. One function beside `joined`, `prepared`, prepares the program for Run, for Check and for the check of the
 courses, so they cannot differ. Run is given the first set. Check has the second as well, `_UNSEEN`, as a line of its own with the tests, after the learner's code.
 
-**Each word stands in the line once**, in a list, and Python puts it back wherever the data names it. Written out in every order, the words of a large
-factory would not fit. What the learner's code is handed is the table above, whole. As the line stands first, a program cannot begin with
-`from __future__ import …`.
+**The line says the data in few bytes.** Each word stands in it once, in a list. A thing seen on a car, or a field of an order, is a number that says which
+it is and how sure the stand-in is. The line itself makes the table above of that, whole, and the learner's code is handed nothing else. As the line
+stands first, a program cannot begin with `from __future__ import …`.
 
-**The size is tested, not taken as given.** The two data lines, whole, after quoting and encoding in UTF-8, fit in 512 KiB together. For the car factory
-they come to 94 KiB of cars or 174 KiB of orders, and to 469 KiB in the largest factory tried, with the longest names. A test of the carried Mythwright sends
-that one whole. The app's server takes a request of 4 MiB. The code that is kept is the learner's alone.
+**The size is tested, not taken as given.** Mythwright runs a program of at most 262,144 bytes, which is 256 KiB, and refuses a larger one. The two data
+lines, whole, after quoting and encoding in UTF-8, are held to 192 KiB of that together. The other 64 KiB are for the learner's code and the lesson's tests.
+For the car factory the lines come to 12 KiB of cars or 43 KiB of orders, and to 151 KiB in the largest factory tried, with 400 orders in each set and the
+longest names. So a set has at most 400, and a fence that asks for more is refused, in a sentence, as its course is packed. One test measures this with no
+server, and another sends the largest through the carried Mythwright. The code that is kept is the learner's alone.
+
+The estimate this design began with, 512 KiB, which decision 0033 still names, was made before what Mythwright takes was known.
 
 ## 2. The factory file
 
