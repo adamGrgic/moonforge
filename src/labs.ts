@@ -41,6 +41,8 @@ interface Common {
   on?: true;
   /** The code that answers it, as the course gives it. */
   answer?: string;
+  /** Of a lesson: the id of the one whose place it takes, the same lesson as it was in another language (scripts/courses.mjs). */
+  was?: string;
 }
 
 export interface AssemblyLab extends Common {

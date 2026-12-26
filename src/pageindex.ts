@@ -92,6 +92,11 @@ export function pageIndex(on: IndexOn) {
     progress: () => ({ done: doneIn(kept.read(DONE)), now: sectionsNow().lesson, reading, held: new Set(on.held().map((one) => lineOf(one.part, one.lesson))) }),
     listen: (heard: () => void) => (told.add(heard), () => void told.delete(heard)),
   };
+  // No step of a lesson that is done waits, so that the page shows what the index says.
+  bench.isDone = () => {
+    const { lesson } = bench.folder;
+    return !!lesson && doneIn(kept.read(DONE)).has(lineOf(places.part.id, lesson.id));
+  };
   // A lesson is done once its answer is right, and stays so: its line in the index is marked with it.
   bench.listen(() => {
     // A lesson of several steps is done once each of them is right.

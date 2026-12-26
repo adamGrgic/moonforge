@@ -183,6 +183,30 @@ test('what the check needs to work it still refuses: a part with no name, and tw
   assert.throws(() => packed([one, { ...one, file: 'y.md' }]), /two lessons or parts are called w1/);
 });
 
+test('a lesson whose id ends in -py is packed with the id of the lesson it takes the place of, and the app reads it; no other lesson says one', () => {
+  const lesson = (title, says) => `# ${title}\n> **Try it.** Do.\n\`\`\`python start ${says}\nx = 1\n\`\`\`\n`;
+  const part = partOf(`workspace: w | W\nproject: w1 | 1 · One\njoins: p | P\n\n${lesson('First', 'known.py id=w1-known-py')}${lesson('Second', 'happy.py')}`, 'x.md');
+  const packs = packed([part]);
+  assert.deepEqual(packs[0].parts[0].lessons.map((one) => [one.id, one.was, 'was' in one]), [['w1-known-py', 'w1-known', true], ['w1-happy', undefined, false]]);
+  assert.deepEqual(packsOf(packs)[0].parts[0].lessons.map((one) => one.was), ['w1-known', undefined]);
+});
+
+test('a lesson turned into Python is refused where the old one still ships, in its part or in another, and where two would take one’s place', () => {
+  const part = (id, ...says) => partOf(`workspace: ${id} | W\nproject: ${id}1 | 1 · One\n\n${says.map((one, at) => `# Lesson ${at}\n> **Try it.** Do.\n\`\`\`python start ${one}\nx = 1\n\`\`\`\n`).join('')}`, `${id}.md`);
+  const ships = /w1-known-py takes the place of w1-known, which still ships: take the old lesson out/;
+  assert.throws(() => packed([part('w', 'known.py', 'turned.py id=w1-known-py')]), ships);
+  assert.throws(() => packed([part('w', 'turned.py id=w1-known-py'), part('v', 'other.py id=w1-known')]), ships);
+  assert.throws(() => packed([part('w', 'turned.py id=w1-known-py'), part('v', 'other.py id=w1-known-py')]), /two lessons take the place of w1-known, both called w1-known-py/);
+  // The check says so and fails, as the build does.
+  const folder = mkdtempSync(join(tmpdir(), 'turned-'));
+  try {
+    writeFileSync(join(folder, '1-one.md'), `workspace: w | W\nproject: w1 | 1 · One\n\n${['known.py', 'turned.py id=w1-known-py'].map((one, at) => `# Lesson ${at}\nWords.\n\n> **Try it.** Do.\n\`\`\`python start ${one}\nx = 1\n\`\`\`\n`).join('')}`);
+    assert.throws(() => execFileSync(process.execPath, [join(import.meta.dirname, 'courses.mjs'), 'check', folder], { encoding: 'utf8', stdio: 'pipe' }), (error) => error.status !== 0 && ships.test(error.stderr));
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
 test('a course that joins a project is one part of it, after its own and those the app gives it, and its parts are folders in it', () => {
   const lesson = (title, file) => `# ${title}\n> **Try it.** Do.\n\`\`\`python start ${file}.py\nx = 1\n\`\`\`\n`;
   const part = (course, name, id, partName, joins, ...titles) => partOf(`workspace: ${course} | ${name}\nproject: ${id} | ${partName}\n${joins ? `joins: ${joins}\n` : ''}\n${titles.map((one, at) => lesson(one, `${id}${at}`)).join('')}`, `${id}.md`);
