@@ -444,7 +444,8 @@ print('once very wrong |', perplexity([0.9, 0.9, 0.9, 0.0001]))
 for text in ('the rat sat on the mat ', 'the dog sat on the mat '):
     try:
         print(text, '|', perplexity(given(model, text)))
-    except ValueError as wrong:            # math domain error, or expected a positive input: there is no log of 0
+    except ValueError as wrong:
+        # math domain error, or expected a positive input: there is no log of 0
         print(text, '| it broke:', wrong)
 for k in range(1, 100):
     print('@line surprise', k / 100, -math.log(k / 100))
@@ -701,12 +702,14 @@ def counted():
 
 def step(scores, rate):
     chances = [softmax(row) for row in scores]         # all of them, before any score moves
-    rate = rate / len(PAIRS)                           # each pair moves a score by its share of the rate: the mean
+    # each pair moves a score by its share of the rate: the mean
+    rate = rate / len(PAIRS)
     for last, next in PAIRS:
         for j in range(N):
             p = chances[last][j]
             y = 1 if j == next else 0
-            pass                                       # the one line: scores[last][j] moves against its slope
+            # the one line: scores[last][j] moves against its slope
+            pass
 
 
 scores = [[0.0] * N for _ in range(N)]

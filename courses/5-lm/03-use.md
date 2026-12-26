@@ -875,8 +875,10 @@ def swing(right, tries=1000):
 
 old = [1] * 40 + [0] * 10
 new = [1] * 43 + [0] * 7
-print('old', sum(old) / 50, '| the middle 95 in 100 of the counts lie from %.2f to %.2f' % swing(old))
-print('new', sum(new) / 50, '| the middle 95 in 100 of the counts lie from %.2f to %.2f' % swing(new))
+print('old', sum(old) / 50,
+      '| the middle 95 in 100 of the counts lie from %.2f to %.2f' % swing(old))
+print('new', sum(new) / 50,
+      '| the middle 95 in 100 of the counts lie from %.2f to %.2f' % swing(new))
 ```
 ```python tests
 low, high = swing([1] * 40 + [0] * 10)
@@ -976,14 +978,16 @@ def differ(old, new):
 
 
 def coin(fixed, broken):
-    """Of every way fixed + broken coins can fall, the share with heads and tails as far apart as fixed and broken, or further."""
+    """Of every way fixed + broken coins can fall, the share with heads and tails
+    as far apart as fixed and broken, or further."""
     return 1.0
 
 
 print('before | the middle 95 in 100 of the counts lie from %.2f to %.2f' % swing(BEFORE))
 print('after  | the middle 95 in 100 of the counts lie from %.2f to %.2f' % swing(AFTER))
 for fixed, broken in (differ(BEFORE, AFTER), (3, 0), (8, 5)):
-    print(fixed, 'fixed and', broken, 'broken: coins come as far apart in', round(coin(fixed, broken), 3), 'of the ways')
+    print(fixed, 'fixed and', broken, 'broken: coins come as far apart in',
+          round(coin(fixed, broken), 3), 'of the ways')
 ```
 ```python tests
 check('the two ranges overlap', lambda: (swing(BEFORE), swing(AFTER)), ((0.7, 0.9), (0.84, 0.98)))
