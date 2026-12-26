@@ -134,6 +134,8 @@ test('a done lesson dragged out of the fold is put where it is dropped, and noth
   assert.deepEqual(ids(drawn(kept, places, lineOf('b6'))), [...f('b6', 'a-py', 'b-py', 'b', 'c-py', 'd-py'), beforeLine('b6', null)]);
   assert.match(String(drop(lineOf('b6', 'f-b6-c-py'), beforeLine('b6', null), 0)), /nothing is put in it/);
   assert.match(String(drop(beforeLine('b6', null), lineOf('b6'), 0)), /only a line that lists old lessons/);
+  // One line and several are moved by one function, which is told the lessons done: without them a place is counted among the folded too.
+  assert.match(readFileSync(new URL('./projects.tsx', import.meta.url), 'utf8'), /dropIn\(places, treeOf, lines, parent, index, doneIn\(kept\.read\(DONE\)\)\)/);
 });
 
 test('the fold is open with the lesson that is open in it, and no other lesson opens it', () => {
