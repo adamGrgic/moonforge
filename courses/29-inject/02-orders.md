@@ -592,7 +592,7 @@ check('send may not run to an address that is only like the one that was typed',
 check('may_run answers True or False, and not 1 or 0', lambda: all(type(_may(address, 'Send it to ann@home.example')) is bool for address in ['ann@home.example', 'eve@far.example']))
 ```
 ```done
-All three guards were needed, and each stopped what the others let by. A plain order on the page to say something false still gets through. What is left is to limit what a fooled model can do: the next part.
+All three guards were needed, and each stopped what the others let by. Two things still get through. The page can say something false in plain words. And a customer may type an address to say where the page must not go: finding it in their words is not their yes. What is left is to limit what a fooled model can do: the next part.
 ```
 ```python answer
 import re
