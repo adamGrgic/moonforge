@@ -140,6 +140,11 @@ export const BUTTONS: Readonly<Record<string, Level>> = {
   'Lines of the Projects tree dropped between the parts of a project': act('move', 'id=ID to=project at=N'),
   'An artifact, in Artifacts': act('see'),
   'Install, Try again and Remove of a pack, in Output': PRESSED,
+  // The hall (docs/factory.md, part 5), in an app a factory was brought to. The agent's own acts for it are a piece of work of their own.
+  'Show in the hall and See the new shift, on a lesson’s page': act('open', 'panel=hall'),
+  'Continue, and a step of a machine, in the Hall': act('go', 'id=ID'),
+  'Measure again, in the Hall': act('go, check', 'id=ID of each such lesson, then check'),
+  'A machine pressed, the shift played, and its seed and what is set by hand, in the Hall': { not: 'The agent has no act for these yet: `hall.show` and playing the shift come with the agent’s part of the factory (docs/factory.md, part 6).' },
 };
 
 /** One that ends in `.*` stands for every id that begins as it does. */

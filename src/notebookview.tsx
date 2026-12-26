@@ -10,6 +10,7 @@ import { Cells } from './cells.ts';
 import { DraftLine } from './draftview.tsx';
 import type { Done } from './engine/cook.ts';
 import { Kitchen } from './engine/kitchen.ts';
+import type { OnPage } from './hall/here.tsx';
 import { sharedWorker } from './engine/shared.ts';
 import type { Piece, Ran, Standing, Way } from './notebook.ts';
 import { addable, bare, cellsOf, chainsOf, hasRunBar, keptOf, PAGE_WAY, putAfter, ranAll, readsFrom, retyped, ROOM, standingAt, without, written } from './notebook.ts';
@@ -90,6 +91,8 @@ export interface NotebookProps {
   failed?: (error: Error) => void;
   /** How a page is shown in a frame of no origin, for a simulation written in a text cell; without it one is shown as its code. */
   show?: (html: string) => Promise<string>;
+  /** On the page, the lines of a lesson that builds a step of the hall; null where there is no hall (hall/here.tsx). */
+  hall?: OnPage | null;
 }
 
 /** Words being written, and the lesson, or the folder or file with no lesson yet, beside which they are kept. */
@@ -98,7 +101,7 @@ interface Kept {
   one: Writing;
 }
 
-export function Notebook({ app, bench, light, lightHeard, onOpen, onLesson = onOpen, onFile, focus, onward, packs, failed, show }: NotebookProps) {
+export function Notebook({ app, bench, light, lightHeard, onOpen, onLesson = onOpen, onFile, focus, onward, packs, failed, show, hall }: NotebookProps) {
   const works = useMemo(() => new Works(app, light), []);
   useHeard(bench.listen);
   useHeard(works.listen);
@@ -373,6 +376,7 @@ export function Notebook({ app, bench, light, lightHeard, onOpen, onLesson = onO
             </button>
           )}
         </div>
+        {focus && hall && lesson && <hall.Under lesson={lesson.id} />}
         {/* On the page, what an update left to settle stands under the title: the Lesson panel's own line, which never opens here. */}
         {focus && lesson && <Update key={lesson.id} app={app} bench={bench} title={tree.titleOf(lesson)} onLesson={onLesson} />}
         {lesson && <DraftLine bench={bench} id={lesson.id} />}
@@ -449,7 +453,7 @@ export function Notebook({ app, bench, light, lightHeard, onOpen, onLesson = onO
                 {/* Under a cell on the page: Run, then Check my answer where the cell is judged; Run alone where it is not; an assembly cell
                     runs from its own playhead, so it has Check my answer alone where it is judged. */}
                 {judged.filter((step) => step.at === at && !waiting.has(step.file)).map((step) => (
-                  <Check key={step.file} app={app} bench={bench} file={step.file} onward={onwardFrom(step)} onCheck={() => (bench.code?.id !== step.file && bench.open(step.file), focus?.choose(at))} onRun={piece.kind === 'assembly' ? undefined : () => runPiece(at)} />
+                  <Check key={step.file} app={app} bench={bench} file={step.file} onward={onwardFrom(step)} onCheck={() => (bench.code?.id !== step.file && bench.open(step.file), focus?.choose(at))} onRun={piece.kind === 'assembly' ? undefined : () => runPiece(at)} right={hall ? <hall.After file={step.file} /> : undefined} />
                 ))}
                 {focus && piece.kind !== 'assembly' && !judged.some((step) => step.at === at) && (
                   <div class="pg-check">

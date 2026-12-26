@@ -4,9 +4,11 @@
 
 import type { ProgramLab } from '../labs.ts';
 import type { Given } from '../program.ts';
+import { endingOf } from '../program.ts';
 import { revisionOf } from '../revision.ts';
 import type { Need } from './data.ts';
-import type { Roles, RoleStep } from './file.ts';
+import { dataLines } from './data.ts';
+import type { HallFile, Roles, RoleStep } from './file.ts';
 import { asData, rolesOf } from './file.ts';
 import type { Result } from './results.ts';
 import { resultProblems } from './results.ts';
@@ -36,6 +38,9 @@ export interface Measured {
 /** Where the result of a lesson is kept, in its part's own store, beside its code: by the lesson's id. */
 export const measuredOf = (lesson: string): string => `moonforge.measured.${lesson}`;
 
+/** What a lesson's file works on in a factory. It is given as lines of Python: a file in another language, which somebody put beside the
+ *  lesson's, is run as it is. */
+export const givenFor = (factory: HallFile | null, name: string, hall: Need | undefined): Given | null => (factory && hall && endingOf(name) === 'py' ? dataLines(factory, hall) : null);
 /** What a check of this code is of: `given` is what the lesson works on (`dataLines`), null where that is nothing. */
 export const boundTo = (code: string, { tests, expect, hall }: Pick<ProgramLab, 'tests' | 'expect' | 'hall'>, given: Given | null): Bound => ({
   code: revisionOf(code),

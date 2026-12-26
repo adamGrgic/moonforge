@@ -60,6 +60,9 @@ import { savingSaid, UNDO_MS } from './notices.ts';
 import { drawer, IndexButton, NarrowBar, narrowing } from './narrow.tsx';
 import { DraftSeen } from './draftview.tsx';
 import { AssemblyCode, Lesson, LessonFile, OverTime, Registers, ShaderCode } from './panels.tsx';
+import type { HallFile, Roles } from './hall/file.ts';
+import { hallHere } from './hall/here.tsx';
+import { panelsWith } from './hall/stand.ts';
 import type { Part } from './places.ts';
 import { FIRST, keptIn, Places, shipped, treeIn } from './places.ts';
 import { isProgress } from './progress.ts';
@@ -96,14 +99,19 @@ import { carryHere } from './renamed.ts';
 carryHere(info.id);
 const arrived = await arrive();
 const kept = arrived.kept ?? sharedHere(keptStore());
+/** What a package brings of a factory, its file and its roles (docs/factory.md): nothing loads one yet, and until both are here there is no
+ *  hall anywhere in the app. */
+const brought: { factory: HallFile | null; roles: Roles | null } = { factory: null, roles: null };
+const panels = panelsWith(info.panels, brought) as Template['panels'];
 /** The one panel this window is of, where it is no whole one. */
-const SEE = seeing(info.panels);
+const SEE = seeing(panels);
 // Courses that came as data are there before any project is opened.
 const { courses, stands, known } = arrived.how === 'in' ? await packs() : { courses: [], stands: {}, known: false };
 teach(courses, known);
 // What ships now is merged with what was taken of it and what the person made (updates.ts); a window of one panel follows another's.
 const places = new Places(kept, courses, { known: known && SEE === null });
 const bench = new Bench(keptIn(kept, places.part.id), places.part.begins, { follows: SEE !== null, ships: shipped(places.part) });
+[bench.factory, bench.roles] = [brought.factory, brought.roles];
 places.seen(places.part.id);
 // What a lesson needs that Moonforge does not carry, fetched at a press (decision 0029): only where its own server is there to fetch it.
 const toolPacks = arrived.how === 'in' ? new ToolPacks(call, (asked) => askSure(asked)) : null;
@@ -231,7 +239,7 @@ const tabsAtStart = keptTabs(kept);
 const pagePanels = [...PAGE_PANELS.map((one) => ({ ...one, kind: 'text' as const })), ...tabsAtStart.blanks.map((id) => ({ id, title: 'New tab', kind: 'text' as const, home: 'code' }))];
 const app: Template = {
   ...info,
-  panels: [...info.panels, ...pagePanels] as Template['panels'],
+  panels: [...panels, ...pagePanels] as Template['panels'],
   ...(SEE ? { dock: () => dock(group('only', [SEE])), chrome: { bar: true } } : { dock: () => (paged() ? pageDock() : classic()), main: 'notebook' }),
   parts(app, _options, { bind, say }) {
     // The window's tabs as a browser's, all one width and cut out of a darker band (the kit's own sizing and look), unless the person chose.
@@ -279,7 +287,7 @@ const app: Template = {
         return one ? (one.kind === 'lesson' ? tree!.titleOf(one) : one.name) : null;
       });
 
-    const home = (id: string) => info.panels.find((one) => one.id === id)!;
+    const home = (id: string) => panels.find((one) => one.id === id)!;
     // A panel of a file says the file's name on its tab, by the same panel under another title.
     const drawn = new Map<string, ComponentType>();
     const titled = (id: string, title = home(id).title) => {
@@ -324,6 +332,8 @@ const app: Template = {
     panel('steps', () => <Steps bench={bench} />);
     panel('tune', () => <ThisStep app={app} bench={bench} />);
     panel('artifacts', () => <Artifacts app={app} bench={bench} light={light} page={() => <Simulation app={app} bench={bench} />} />);
+    /** The hall, once a factory is here (made below, with what it opens lessons by); null in an app with none. */
+    let hall: ReturnType<typeof hallHere> = null;
     // On the page a tab with a lesson is its notebook with the column beside it, what the piece in focus comes to. It is drawn in the
     // tab in front alone, as the bench has that tab's lesson open: the others are drawn again as they come to the front.
     const lessonPage = () =>
@@ -339,7 +349,7 @@ const app: Template = {
             }}
           >
             <tabbing.Placed>
-              <Notebook app={app} bench={bench} light={light} lightHeard={heardTime} onOpen={(id) => reveal(id, true)} onLesson={toLesson} onFile={() => app.openView('markdown')} focus={focus} onward={onward} packs={toolPacks} failed={(error) => app.toasts.add(error.message, { kind: 'error' })} show={showPage} />
+              <Notebook app={app} bench={bench} light={light} lightHeard={heardTime} onOpen={(id) => reveal(id, true)} onLesson={toLesson} onFile={() => app.openView('markdown')} focus={focus} onward={onward} packs={toolPacks} failed={(error) => app.toasts.add(error.message, { kind: 'error' })} show={showPage} hall={hall} />
             </tabbing.Placed>
           </div>
           <aside class="pg-side" aria-label="Beside the lesson">
@@ -454,10 +464,29 @@ const app: Template = {
         });
       },
     });
-    const openNow = () => info.panels.filter((one) => shownIn(app.dock.root).includes(one.id)).map((one) => one.title);
+    const openNow = () => panels.filter((one) => shownIn(app.dock.root).includes(one.id)).map((one) => one.title);
     /** The tree of a part: the one that is open as it is drawn, any other as it is kept. */
     const treeOf = (part: Part) => (part.id === places.part.id ? bench.tree : treeIn(kept, part));
     bench.lessonAt = lessonAt(places, treeOf);
+    // The hall, where a package brought a factory: a panel, and the lines on the pages of the lessons that build it (hall/here.tsx).
+    hall = hallHere({
+      app,
+      bench,
+      places,
+      kept,
+      // While a part is gone to, the bench has the tree of the one before it for a moment still.
+      treeOf: (part) => (part.id === open ? bench.tree : treeIn(kept, part)),
+      see: !!SEE,
+      open: (part, lesson) => {
+        // On the page the tab the lesson opens in comes to the front first, with what it held: only then is another part gone to in it.
+        if (paged()) app.openView('notebook');
+        places.goTo(part);
+        reveal(lesson);
+        requestAnimationFrame(() => pageNow()?.querySelector('.pg-main > .nb')?.scrollTo({ top: 0 }));
+      },
+      apart: (id) => apart(id, 'window'),
+    });
+    if (hall) panel('hall', hall.Panel);
     const helper = new Helper({
       id: info.id,
       project: () => places.part.id,
@@ -476,7 +505,7 @@ const app: Template = {
       },
       // What the person does by a command, the agent does by an act (src/level.ts holds the two level).
       acts: [
-        ...actsOn(bench, { open: (id) => app.openView(id), go: (id) => reveal(id), panels: info.panels.filter((one) => one.id !== 'ask'), page: () => (paged() ? focus.page : null) }),
+        ...actsOn(bench, { open: (id) => app.openView(id), go: (id) => reveal(id), panels: panels.filter((one) => one.id !== 'ask'), page: () => (paged() ? focus.page : null) }),
         ...makesOn({ places, treeOf, made: () => bench.tell() }),
         ...changesOn({
           places,
@@ -830,14 +859,14 @@ const app: Template = {
       { id: `${panel}-window`, label: 'Open in its own window', run: () => apart(panel, 'window') },
       { id: `${panel}-browser`, label: 'Open in the browser', run: () => apart(panel, 'browser') },
     ];
-    app.tabLines.add({ id: 'apart', items: (view) => (info.panels.some((one) => one.id === view) ? lines(view) : []) });
+    app.tabLines.add({ id: 'apart', items: (view) => (panels.some((one) => one.id === view) ? lines(view) : []) });
     // What there is to see of what is open, and then every panel that is.
     const graphic = () => (bench.code?.kind === 'recipe' ? 'canvas' : bench.chosen === bench.simulation?.id && bench.simulation ? 'made' : bench.shader ? 'picture' : bench.recipe ? 'canvas' : 'made');
     app.menus.add({
       id: 'apart',
       title: 'Open in another window',
       items: () => {
-        const open = info.panels.filter((one) => one.id !== graphic() && shownIn(app.dock.root).includes(one.id) && !GRAPHIC.includes(one.id));
+        const open = panels.filter((one) => one.id !== graphic() && shownIn(app.dock.root).includes(one.id) && !GRAPHIC.includes(one.id));
         return [graphic(), ...GRAPHIC.filter((one) => one !== graphic() && shownIn(app.dock.root).includes(one)), ...open.map((one) => one.id)].flatMap((id) => [{ kind: 'heading' as const, label: home(id).title }, ...lines(id)]);
       },
     });
@@ -887,7 +916,7 @@ const app: Template = {
       id: 'panels',
       title: 'Widgets',
       items: (into) =>
-        info.panels.map(({ id, title }) => ({
+        panels.map(({ id, title }) => ({
           id,
           label: title,
           checked: groupOf(app.dock.root, id) !== null,
@@ -934,7 +963,7 @@ const app: Template = {
       const looks = ['look.appearance.dark', 'look.appearance.light', 'look.appearance.system'];
       const all = [
         ...menus.map((one) => (one.name === 'View' ? { ...one, items: [...one.items, '-', ...looks] } : one)),
-        { name: 'Widgets', items: [...info.panels.map((one) => `panel.${one.id}`), '-', 'layout.reset'] },
+        { name: 'Widgets', items: [...panels.map((one) => `panel.${one.id}`), '-', 'layout.reset'] },
         { name: 'Help', items: ['help.shortcuts', 'palette.open'] },
       ];
       app.menus.add({
@@ -947,7 +976,7 @@ const app: Template = {
             items: items.flatMap((id, at): Line[] => (id === '-' ? [{ kind: 'separator' }] : app.commands.get(id) ? [{ id: `gear-${at}-${id.replace(/\W/g, '-')}`, command: id }] : [])),
           })),
       });
-      return withWidgets(menus, info.panels);
+      return withWidgets(menus, panels);
     };
     /** The foot of the page on a narrow screen (narrow.tsx), drawn again as Ask's column comes and goes. */
     function Foot() {
@@ -998,14 +1027,14 @@ const app: Template = {
 if (SEE) document.documentElement.dataset.see = [SEE, ...(GRAPHIC.includes(SEE) ? ['graphic'] : []), ...(isDesktop() ? ['desktop'] : [])].join(' ');
 const { app: running } = mountTemplate(app, document.getElementById('root')!, { keep: !SEE });
 paintCode(document.body);
-nameWidgets(running, info.panels);
+nameWidgets(running, panels);
 // The page's own panels are not widgets to show or hide: the tree is in every tab, and a blank tab is closed by its ×.
 for (const { id } of pagePanels) {
   const shows = running.commands.get(`panel.${id}`);
   if (shows) running.commands.add({ ...shows, paletteOnly: true });
 }
 if (isDesktop()) document.documentElement.dataset.desktop = '';
-document.title = SEE ? `${info.panels.find((one) => one.id === SEE)!.title}, Moonforge` : info.defaults.title!; // the kit writes the app's few words after it, and this one has none
+document.title = SEE ? `${panels.find((one) => one.id === SEE)!.title}, Moonforge` : info.defaults.title!; // the kit writes the app's few words after it, and this one has none
 (window as unknown as { app: typeof running }).app = running; // for the look: it asks which commands no key reaches
 
 // The sky, by day in the light look and by night in the dark one.

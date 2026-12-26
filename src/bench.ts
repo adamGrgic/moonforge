@@ -8,16 +8,15 @@ import { bothIn } from './revision.ts';
 import type { Shared } from './shared.ts';
 import { draftOf, draftsIn, swapped, withDraft } from './shared.ts';
 import type { TransportModel } from '../../moonglass/src/core/transport.ts';
-import type { Answer, AssemblyLab, Lab, ProgramLab } from './labs.ts';
+import type { Answer, AssemblyLab, Lab } from './labs.ts';
 import type { Machine, Program } from './riscv.ts';
 import { assemble, REGISTERS, runOf } from './riscv.ts';
 import type { Artifact } from './artifacts.ts';
 import { artifactsOf } from './artifacts.ts';
 import { Kitchen } from './engine/kitchen.ts';
-import { dataLines } from './hall/data.ts';
 import type { HallFile, Roles } from './hall/file.ts';
 import type { Bound, By, Measured } from './hall/measured.ts';
-import { boundTo, handedOver, measuredOf, standingOf } from './hall/measured.ts';
+import { boundTo, givenFor, handedOver, measuredOf, standingOf } from './hall/measured.ts';
 import { Playhead, whichever } from './playhead.ts';
 import type { Folder } from './notebook.ts';
 import { piecesOf } from './notebook.ts';
@@ -25,7 +24,7 @@ import type { Judged } from './steps.ts';
 import { allRight, carried, judgedOf, ownStart, stepAfter, waitingOf } from './steps.ts';
 import { markRight, RIGHT, rightIn } from './progress.ts';
 import type { Run } from './runs.ts';
-import type { Came, Given } from './program.ts';
+import type { Came } from './program.ts';
 import { endingOf, prepared, readOutput } from './program.ts';
 import { Programs } from './programs.ts';
 import { Runs } from './runs.ts';
@@ -579,11 +578,6 @@ export class Bench {
       this.by = was;
     }
   }
-  /** What a file's lesson works on. It is given as lines of Python: a file in another language, which somebody put beside the lesson's, is
-   *  run as it is. */
-  private givenTo(name: string, lab: ProgramLab): Given | null {
-    return this.factory && lab.hall && endingOf(name) === 'py' ? dataLines(this.factory, lab.hall) : null;
-  }
   /** Runs the program that is open, and answers what came of it; `checked` with what looks at its lesson's answer after it. */
   async runProgram(checked = false): Promise<Came | null> {
     const { source } = this;
@@ -600,7 +594,7 @@ export class Bench {
     const lab = this.tree.labOf(this.tree.get(id));
     if (lab?.kind !== 'program') return this.programs.run({ id, name }, code);
     if (lab.hall && endingOf(name) === 'py' && !this.factory) return this.programs.refuse(id, 'This lesson works on what a factory makes, and there is no factory here yet.');
-    const given = this.givenTo(name, lab);
+    const given = givenFor(this.factory, name, lab.hall);
     const began = checked ? { of: boundTo(code, lab, given), by: this.by } : null;
     this.checks.delete(id);
     const came = await this.programs.run({ id, name }, code, prepared(code, lab, checked, given));
@@ -612,7 +606,7 @@ export class Bench {
     const one = this.tree.get(file);
     const lab = this.tree.labOf(one);
     if (!one || lab?.kind !== 'program') return TESTS_CHANGED;
-    const now = boundTo(this.codeOf(file), lab, this.givenTo(one.name, lab));
+    const now = boundTo(this.codeOf(file), lab, givenFor(this.factory, one.name, lab.hall));
     return now.code !== was.code ? CHECK_CHANGED : now.data !== was.data ? DATA_CHANGED : now.check !== was.check ? TESTS_CHANGED : null;
   }
   /** Keeps what a right answer measured, where its file is the last cell of a lesson whose step acts. Where it handed over no good result it

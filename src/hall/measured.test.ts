@@ -11,7 +11,7 @@ import { SETS, teach } from '../tree.ts';
 import type { Need } from './data.ts';
 import { dataLines } from './data.ts';
 import type { HallFile, Roles } from './file.ts';
-import { boundTo, handedOver, measuredOf, roleStep, standingOf } from './measured.ts';
+import { boundTo, givenFor, handedOver, measuredOf, roleStep, standingOf } from './measured.ts';
 
 /** The car factory, as docs/factory.md has it whole. */
 const CAR = JSON.parse(/### The car factory, whole\s+```json\n([\s\S]*?)\n```/.exec(readFileSync(new URL('../../docs/factory.md', import.meta.url), 'utf8'))![1]!) as HallFile;
@@ -154,7 +154,7 @@ function checking(lab: ProgramLab = LESSON, open = lab.id) {
     return came ? bench.said(answerOf(judged as ProgramLab, came), of) : undefined;
   };
   /** How the lesson's result stands now, as the hall asks it. */
-  const stands = (one = lab, id = one.id) => standingOf(held.get(measuredOf(lab.id)) ?? null, boundTo(bench.codeOf(id), one, bench.factory && dataLines(bench.factory, one.hall!)));
+  const stands = (one = lab, id = one.id) => standingOf(held.get(measuredOf(lab.id)) ?? null, boundTo(bench.codeOf(id), one, givenFor(bench.factory, one.file, one.hall)));
   return { bench, held, on, check, stands, teaches };
 }
 

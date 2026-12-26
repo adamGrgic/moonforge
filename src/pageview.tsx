@@ -259,7 +259,8 @@ export function Run({ onRun }: { onRun: () => void }) {
   );
 }
 
-export function Check({ app, bench, onward, file, onCheck, onRun }: { app: MoonGlass; bench: Bench; onward?: () => Onward | null; file?: string; onCheck?: () => void; onRun?: () => void }) {
+/** `right` stands under a right answer, before the way on. */
+export function Check({ app, bench, onward, file, onCheck, onRun, right }: { app: MoonGlass; bench: Bench; onward?: () => Onward | null; file?: string; onCheck?: () => void; onRun?: () => void; right?: ComponentChildren }) {
   useHeard(bench.listen);
   const answer = file === undefined ? bench.answer : (bench.answers.get(file) ?? null);
   const next = answer?.right ? (onward?.() ?? null) : null;
@@ -282,6 +283,7 @@ export function Check({ app, bench, onward, file, onCheck, onRun }: { app: MoonG
           </>
         )}
       </div>
+      {answer?.right && right}
       {next && (
         <button ref={button} type="button" class="mg-control mg-button primary pg-onward" aria-keyshortcuts={next.sign ? undefined : 'Alt+N'} {...tooltip(next.label, next.sign ? null : 'Alt+N')} onClick={next.go}>
           {next.label} {next.sign ?? '→'}
