@@ -765,7 +765,8 @@ import codecs  # a part of Python's own library, for reading and writing text as
 
 # What is shown as each piece comes: one text for each piece, '' where nothing is whole yet.
 # codecs.getincrementaldecoder('utf-8')(errors='replace') makes a decoder that remembers: its
-# decode(bytes) keeps a half letter back until the rest comes.
+# decode(bytes) keeps a half letter back until the rest comes. Hand it bytes(numbers): given a
+# list, Python stops with a TypeError.
 def shown(row):
     return [decode([piece]) for piece in row]
 

@@ -243,6 +243,8 @@ def count_pairs(row):
         if a == SPACE or b == SPACE:
             continue
         pair = (a, b)  # the two numbers as one thing, a tuple, which can be a name in a table
+        # A list, [a, b], cannot: Python stops with a TypeError. And (1, 2) is never the same
+        # as [1, 2], so compare a pair with a pair.
         # Add one to counts[pair]. The first time, nothing is there yet, and asking for
         # counts[pair] then stops Python with a KeyError:
         # counts.get(pair, 0) is what is there, or 0 where nothing is.
