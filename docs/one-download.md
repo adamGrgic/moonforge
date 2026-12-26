@@ -357,7 +357,7 @@ changed goes, the Python one comes marked *new*, and one they changed stays, mar
   [0010](decisions/0010-programs-are-run-by-mythwright-or-by-the-page.md) promised before. A file of theirs that found one on their machine
   all the same no longer does, and the page says which is missing.
 - **What came of their last runs** is kept beside each file (`moonforge.ran.…`) and is shown as it was, until they run it again.
-- **Their yes to running programs** (`moonforge.programs`) stays, and is now for the machine alone.
+- **Their yes to running programs** (`moonforge.programs.…`, one for each language) stays, and is now for the machine alone.
 - **CUDA with `nvcc` installed:** a program of theirs that the translator does not know can still be run by it, through Mythwright, as *On this
   computer*. No lesson needs that.
 - **Python, Node, `gcc` and bubblewrap** are no longer needed for any lesson. Moonforge touches none of them.

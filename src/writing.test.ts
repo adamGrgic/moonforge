@@ -168,6 +168,16 @@ test('A text that was refused can be opened, compared, put in or thrown away, an
   assert.doesNotThrow(() => toasts.add('It was refused', { kind: 'error', action: { label: 'See it', run: () => {} } }));
 });
 
+test('A draft beside what is there, and a change that is offered, hand on the layout that is chosen.', () => {
+  for (const [file, begins] of [['./draftview.tsx', "'side'"], ['./offerview.tsx', 'undefined']] as const) {
+    const view = source(file);
+    assert.ok(view.includes(`const [layout, setLayout] = useState<Parameters<typeof DiffView>[0]['layout']>(${begins});`), file);
+    const views = view.match(/<DiffView .*\/>/g) ?? [];
+    assert.equal(views.length, 1, file);
+    assert.match(views[0]!, / layout=\{layout\} onLayout=\{setLayout\} /, file);
+  }
+});
+
 test('Only Edit opens a lesson’s words for writing; a double press picks a word.', () => {
   const page = source('./notebookview.tsx');
   assert.doesNotMatch(page, /onDblClick/);

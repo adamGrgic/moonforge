@@ -338,6 +338,14 @@ test('a lesson both changed says so at its head on the page, and can be compared
   assert.deepEqual([bench.codeOf('l-u30-a'), bench.codeOf('u30-a'), bench.update], ['Newer words.', 'print("newer")', []]);
 });
 
+test('Compare on an update hands on the layout that is chosen, and begins side by side', () => {
+  const line = updateLine();
+  assert.match(line, /const \[layout, setLayout\] = useState<[^;]*>\('side'\);/);
+  const views = line.match(/<DiffView .*\/>/g) ?? [];
+  assert.equal(views.length, 1);
+  assert.match(views[0]!, / layout=\{layout\} onLayout=\{setLayout\} /);
+});
+
 test('taken, the earlier text can be gone back to; kept, the line goes and does not come again for that version', () => {
   const { A, B, open } = bothChanged('u31');
   const bench = open();

@@ -31,6 +31,7 @@ const listed = (all: readonly string[]) => (all.length < 2 ? (all[0] ?? '') : `$
  *  dialog wide enough for both. Drawn at the head of the lesson, in the Lesson panel and on the page alike; after a press, Undo puts
  *  back what they had. */
 export function Update({ app, bench, title }: { app: MoonGlass; bench: Bench; title: string }) {
+  const [layout, setLayout] = useState<Parameters<typeof DiffView>[0]['layout']>('side');
   const [comparing, setComparing] = useState(false);
   const { update, gone, tookPlace } = bench;
   if (gone)
@@ -71,7 +72,7 @@ export function Update({ app, bench, title }: { app: MoonGlass; bench: Bench; ti
         <div class="mf-compare">
           {update.map((one) =>
             one.field === 'words' || one.field === 'code' ? (
-              <DiffView key={one.step ?? one.field} older={one.mine} newer={one.theirs} label={`The two versions of ${fieldName(one)}`} layout="side" names={['Mine', 'Theirs']} head={<strong>{named(one)}</strong>} />
+              <DiffView key={one.step ?? one.field} older={one.mine} newer={one.theirs} label={`The two versions of ${fieldName(one)}`} layout={layout} onLayout={setLayout} names={['Mine', 'Theirs']} head={<strong>{named(one)}</strong>} />
             ) : (
               <dl key={one.field} class="mf-sides">
                 <dt>{named(one)}</dt>

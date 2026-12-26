@@ -1,6 +1,6 @@
 // Running the programs of a project. The app's own server has Mythwright do it, behind a wall with no network and held to a time, so nothing
-// is run in the page; whoever is here is asked once before anything is run on their computer at all. What came of the last run of each
-// file is kept with it.
+// is run in the page; whoever is here is asked once for each language before anything in it is run on their computer at all, and their yes
+// is kept for the whole app. What came of the last run of each file is kept with it.
 
 import type { TransportModel } from '../../moonglass/src/core/transport.ts';
 import type { Came, Read, Stand } from './program.ts';
@@ -26,7 +26,8 @@ export interface Runner {
   ask: (what: 'first' | string, said: string) => Promise<boolean>;
 }
 const NOTHING: Ran = { busy: false, came: null, read: null, code: '', refused: null };
-const MAY = 'moonforge.programs';
+/** Where a yes to a language is kept, for the whole app. One kept under `moonforge.programs` alone, a part's, named no language and is no yes here. */
+const mayRun = (language: string): string => `moonforge.programs.${language}`;
 /** What is kept of a run. A long one is seen until the app is closed. */
 const MOST = 200_000;
 
@@ -112,14 +113,15 @@ export class Programs {
       return came;
     }
     if (!runner) return refuse('Programs are run by the app, and this is its page alone.');
-    if (kept.read(MAY) !== 'yes') {
-      if (!(await runner.ask('first', 'It runs behind a wall: it sees a folder of its own and none of your files, it has no network, and it is stopped after ten seconds. You are asked once.'))) return null;
-      kept.write(MAY, 'yes');
+    const { id: own, name: called } = languageNamed(name);
+    const app = kept.whole ?? kept;
+    if (app.read(mayRun(own)) !== 'yes') {
+      if (!(await runner.ask('first', `It runs behind a wall: it sees a folder of its own and none of your files, it has no network, and it is stopped after ten seconds. You are asked once for ${called}.`))) return null;
+      app.write(mayRun(own), 'yes');
     }
     if (over()) return null;
     this.set(id, { ...before, busy: true, refused: null });
     const allow: string[] = [];
-    const own = languageNamed(name).id;
     const stand = this.stands[endingOf(name)];
     try {
       const stood = stand && !(await runner.ready(own)) ? stand : null;

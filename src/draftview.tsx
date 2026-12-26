@@ -29,6 +29,8 @@ export function DraftLine({ bench, id }: { bench: Bench; id: string }) {
 export function DraftSeen({ app, bench }: { app: MoonGlass; bench: Bench }) {
   useHeard(bench.listen);
   const [back, setBack] = useState(0);
+  // Held here, and not by what draws it, so that Earlier and Later keep the way that was chosen.
+  const [layout, setLayout] = useState<Parameters<typeof DiffView>[0]['layout']>('side');
   const id = bench.looked;
   const drafts = id === null ? [] : bench.draftsOf(id);
   const at = Math.max(0, drafts.length - 1 - back);
@@ -74,7 +76,7 @@ export function DraftSeen({ app, bench }: { app: MoonGlass; bench: Bench }) {
       {draft !== undefined && (
         <div class="mf-compare">
           <p>Put in, the draft takes the place of the whole text that is there now.</p>
-          <DiffView key={`${id}:${at}`} older={there} newer={draft} label={`${name} as it is now, and the draft`} layout="side" names={['There now', 'The draft']} head={<strong>{name}</strong>} />
+          <DiffView key={`${id}:${at}`} older={there} newer={draft} label={`${name} as it is now, and the draft`} layout={layout} onLayout={setLayout} names={['There now', 'The draft']} head={<strong>{name}</strong>} />
         </div>
       )}
     </Dialog>
