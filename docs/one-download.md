@@ -1,6 +1,7 @@
 # One download, and every lesson in the page
 
-**This is a design. Of it, only the CUDA pack is built, by another decision.** The decision it goes with is
+**This is a design. Of it, only the CUDA pack is built, by another decision, and how a lesson turned into Python takes the old one's
+place.** The decision it goes with is
 [0032](decisions/0032-every-lesson-runs-in-the-page.md), proposed. The council has read both: [What the council asked of
 it](#what-the-council-asked-of-it-and-what-was-built-since) says what that changed, and holds where a later section says otherwise.
 
@@ -67,7 +68,10 @@ stays this design's proposal for a computer with no wall, Windows first, and is 
 uses it, and a program that calls it is told so. Stop keeps what was printed before it.
 
 **A lesson turned into Python** has a new id, as below. The learner's mark of having finished the old one is carried to the new one, and
-the old one, if they changed it, is kept and marked as theirs.
+the old one, if they changed it, is kept and marked as theirs. *This is built.* The new id is the old one with `-py` after it, and the
+packer says the rest (`was`, in the head of `scripts/courses.mjs`). The mark is carried once, as the update is taken, and none of the right
+answers of its steps with it: they were of other code. The old one stands right after the new one, where the person had it, and says which
+lesson took its place.
 
 **A pack asks the person, always.** Where the agent asks for one, the person is still asked, by the same press, as 0029 has it. The agent
 has no act for it.

@@ -34,6 +34,7 @@ export interface Pack {
 const OWN: Readonly<Record<string, 'shader' | 'recipe'>> = { glsl: 'shader', rf: 'recipe' };
 const words = (one: unknown): one is string => typeof one === 'string' && one !== '';
 const id = (one: unknown): one is string => words(one) && /^[a-z0-9]{1,24}$/.test(one);
+const lessonId = (one: unknown): one is string => words(one) && /^[a-z0-9-]{1,38}$/.test(one);
 
 /** A lesson or a step as it was packed, before it is read. */
 type Raw = Partial<ProgramLab> & { id: string; title: string; lesson: string; start: string; file: string; group?: Group; steps?: unknown; examples?: unknown; figures?: unknown };
@@ -41,7 +42,7 @@ type Raw = Partial<ProgramLab> & { id: string; title: string; lesson: string; st
 const runs = (one: Partial<Raw>): boolean => words(one?.start) && words(one.file) && (endingOf(one.file) in LANGUAGES || endingOf(one.file) in OWN);
 /** A lesson or a step as a lab: a shader or a recipe by the ending of its file, else a program with its checks. */
 function labOf(one: Raw): ProgramLab | ShaderLab | RecipeLab {
-  const { group: _, steps: __, examples: ___, figures: ____, ...rest } = one;
+  const { group: _, steps: __, examples: ___, figures: ____, was: _____, ...rest } = one;
   const on = one.on === true ? { on: true as const } : {};
   if (!(endingOf(one.file) in OWN)) return { ...(rest as ProgramLab), kind: 'program' as const, ...on };
   const lab = { kind: OWN[endingOf(one.file)]!, id: one.id, title: one.title, lesson: one.lesson, start: one.start, file: one.file, ...on };
@@ -74,7 +75,7 @@ export function packsOf(said: unknown): Pack[] {
             id: part.id,
             name: part.name,
             lessons: (part.lessons as unknown as Raw[])
-              .filter((one) => /^[a-z0-9-]{1,38}$/.test(one?.id) && words(one.title) && words(one.lesson) && runs(one))
+              .filter((one) => lessonId(one?.id) && words(one.title) && words(one.lesson) && runs(one))
               .map((one): Taught => {
                 const { group } = one;
                 // A step after the first is a lab of its own, with the lesson's words: one that cannot be read is left out, not the lesson.
@@ -85,7 +86,7 @@ export function packsOf(said: unknown): Pack[] {
                 const files = [...steps, ...examples];
                 // A figure is a picture it came with, whole: nothing is fetched for it.
                 const figures = Object.fromEntries(Object.entries(typeof one.figures === 'object' && one.figures ? (one.figures as Record<string, unknown>) : {}).filter(([src, at]) => isOwnFigure(src) && isFigureAddress(at)));
-                const lab = { ...labOf(one), ...(files.length ? { steps: files } : {}), ...(Object.keys(figures).length ? { figures: figures as Record<string, string> } : {}) };
+                const lab = { ...labOf(one), ...(files.length ? { steps: files } : {}), ...(Object.keys(figures).length ? { figures: figures as Record<string, string> } : {}), ...(lessonId(one.was) ? { was: one.was } : {}) };
                 return id(group?.id) && words(group.name) ? { ...lab, group: { id: group.id, name: group.name } } : lab;
               }),
             ...(Array.isArray(part.was) && part.was.length && part.was.every(id) ? { was: [...part.was] } : {}),

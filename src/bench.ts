@@ -20,7 +20,7 @@ import { allRight, carried, judgedOf, ownStart, stepAfter, waitingOf } from './s
 import { markRight, RIGHT, rightIn } from './progress.ts';
 import type { Run } from './runs.ts';
 import type { Came } from './program.ts';
-import { joined } from './program.ts';
+import { joined, languageNamed } from './program.ts';
 import { Programs } from './programs.ts';
 import { Runs } from './runs.ts';
 import type { Begins, Code, Component } from './tree.ts';
@@ -90,6 +90,8 @@ export class Bench {
   /** The shaders written since they were last drawn: their picture is the last one run until they are run again. */
   readonly stale = new Set<string>();
   private unheard = () => {};
+  /** Whether the lesson that is open is among those done, which are kept for the whole app: said by whoever reads them (pageindex.ts). */
+  isDone: () => boolean = () => false;
 
   /** Where in the assembly's run we are, and the recipe with its own. */
   private readonly play = new Playhead(() => this.steps, (sought) => this.moved(sought), (heard) => this.listen(heard));
@@ -499,6 +501,12 @@ export class Bench {
     const folder = lesson && (this.tree.get(lesson.in) ?? lesson);
     return !!folder && this.tree.markOf(folder) === 'gone';
   }
+  /** The lesson that took the place of the one that is open, where that ships no longer: its folder, and the language it is in. */
+  get tookPlace(): { lesson: Component; language: string } | null {
+    const lesson = this.tree.tookPlaceOf(this.tree.lessonOf(this.lesson));
+    const file = lesson && this.tree.children(lesson.id).find(isCode);
+    return lesson && file ? { lesson, language: languageNamed(file.name).name } : null;
+  }
   /** Settles the update of the lesson that is open: theirs, the newer version, taken, or the person's kept. What each file had, the
    *  lesson's and each step's, is noted as a run first. Answers Undo, which takes out what settling changed of this lesson and nothing
    *  else: each text it wrote goes back as one change (`takeBack`), so that what was typed since stays, and the update is there again. */
@@ -597,8 +605,9 @@ export class Bench {
     return this.labFor(file)?.on === true;
   }
   /** The steps of the lesson that is open that go on from the step above and wait for it to be right: folded on the page, their code
-   *  neither shown nor told to the agent. */
+   *  neither shown nor told to the agent. In a lesson that is done none waits, also where a step of it is not answered as it is now. */
   get waiting(): Set<string> {
+    if (this.isDone()) return new Set();
     return waitingOf(this.judged, (file) => this.goesOn(file), rightIn(this.kept.read(RIGHT)));
   }
 

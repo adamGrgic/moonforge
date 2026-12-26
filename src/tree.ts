@@ -105,7 +105,7 @@ const shipsOf = (labs: readonly Lab[], bare = false): Ships[] =>
   labs.map((lab) => {
     const group = (lab as { group?: Group }).group;
     const steps = (lab.steps ?? []).map((step) => ({ id: step.id, kind: step.kind, file: ended(step.kind, step.file ?? step.id), code: step.start }));
-    return { id: lab.id, kind: lab.kind, title: lab.title, file: ended(lab.kind, lab.file ?? lab.id), words: lab.lesson, code: lab.start, ...(steps.length ? { steps } : {}), ...(group ? { group } : {}), ...(bare ? { bare: true as const } : {}) };
+    return { id: lab.id, kind: lab.kind, title: lab.title, file: ended(lab.kind, lab.file ?? lab.id), words: lab.lesson, code: lab.start, ...(steps.length ? { steps } : {}), ...(group ? { group } : {}), ...(bare ? { bare: true as const } : {}), ...(lab.was ? { was: lab.was } : {}) };
   });
 /** A project as it begins: a folder for each lab, each in the folder of its group where it has one, and its conversation. A lab's code has
  *  the lab's own id. */
@@ -190,6 +190,22 @@ export class Tree {
   lessonOf(one: Component | null): string | null {
     const ships = this.taken && this.ships();
     return ships ? lessonOf(this.taken!, ships, one, this.of) : null;
+  }
+  /** The lesson that took the place of one that ships no longer, by its folder; null where none did, or where it was taken out. */
+  tookPlaceOf(lesson: string | null): Component | null {
+    const now = lesson === null || !this.taken?.lessons[lesson]?.gone ? undefined : this.ships()?.find((one) => one.was === lesson);
+    return now ? this.get(`f-${now.id}`) : null;
+  }
+  /** Lessons that took another's place and wait to hear whether that one was done: the component its words were, and the one theirs are. */
+  get carrying(): readonly (readonly [string, string])[] {
+    return this.taken?.carry ?? [];
+  }
+  /** Says that it was carried, so that it never is again. */
+  carriedOn(): void {
+    if (!this.taken?.carry) return;
+    const { carry: _, ...taken } = this.taken;
+    this.taken = taken;
+    this.kept.write(TAKEN, JSON.stringify(taken));
   }
   /** The file of a lesson that ships. */
   fileOf = (lesson: string): Component | null => this.now.find((one) => isCode(one) && this.lessonOf(one) === lesson) ?? null;

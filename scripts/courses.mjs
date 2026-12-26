@@ -19,6 +19,11 @@
 //   Its words, at most 150, and last "> **Try it.**" with one thing to do.
 //   ```python start pairs.py       the program it begins with, and the name of its file; its part and that name are the lesson's id,
 //                                  which never changes: a lesson whose file is renamed says the id it had, `start new.py id=dsa1-pairs`
+//                                  An id that ends in `-py` is that of a lesson turned into Python: it takes the place of the lesson
+//                                  whose id is the same without that ending (`start known.py id=evals1-known-py` takes evals1-known's),
+//                                  and is packed with that id as `was`, so that it is done for whoever had done the old one. The ending
+//                                  is all a course writes for it. The check refuses it while the old lesson still ships, and where two
+//                                  lessons would take one's place
 //   ```python tests                put after it to look at the answer: check('what it says', lambda: f(1), 2)
 //   ```expect                      or lines it has to print, in their order; a line `or …` is another way the one before may read.
 //                                  For a shader, the places it must show something at: `at 0.3 -0.8 dark: why`, `at 0 0 time 2 lit`,
@@ -289,11 +294,14 @@ export function standsIn(folders) {
   return found;
 }
 
+/** The id of the lesson that one turned into Python takes the place of: its own without its ending; undefined for any other. */
+const placeOf = (id) => /^(.+)-py$/.exec(id)?.[1];
+
 /** A lesson as the app is given it: no answer, each step after its first with its own program and checks, and the folder it stands in
  *  where its part is one of several joined as one. A step that goes on from the one above is given as such (`on`), with its own code
  *  alone as its start, never the answer above it. */
 const program = ({ file, start, tests, expect, done }) => ({ file, start, ...(tests ? { tests } : {}), ...(expect ? { expect } : {}), ...(done ? { done } : {}) });
-const handed = ({ id, title, lesson, steps = [], examples = [], figures, ...first }, group) => ({ id, title, lesson, ...program(first), ...(steps.length ? { steps: steps.map((step) => ({ id: step.id, ...program(step.on ? { ...step, start: step.own } : step), ...(step.on ? { on: true } : {}) })) } : {}), ...(examples.length ? { examples: examples.map(({ id: own, file, start }) => ({ id: own, file, start })) } : {}), ...(figures ? { figures } : {}), ...(group ? { group } : {}) });
+const handed = ({ id, title, lesson, steps = [], examples = [], figures, ...first }, group) => ({ id, title, lesson, ...program(first), ...(steps.length ? { steps: steps.map((step) => ({ id: step.id, ...program(step.on ? { ...step, start: step.own } : step), ...(step.on ? { on: true } : {}) })) } : {}), ...(examples.length ? { examples: examples.map(({ id: own, file, start }) => ({ id: own, file, start })) } : {}), ...(figures ? { figures } : {}), ...(group ? { group } : {}), ...(placeOf(id) ? { was: placeOf(id) } : {}) });
 
 /** The courses as the app is given them, each a project with its parts. A course that joins a project is one part of it, after the parts
  *  before it there and those the app gives it itself (`gives`, by the project's id): named after the course, holding its lessons, and
@@ -324,6 +332,12 @@ export function packed(parts, gives = {}) {
     into.parts.push({ id: course.id, name: `${(gives[joins.id]?.length ?? 0) + into.parts.length + 1} · ${course.name}`, was: own.map((part) => part.id), lessons });
   }
   const packs = [...all.values()].map(({ joined: _, ...one }) => one);
+  // A lesson turned into Python takes the place of one that ships no longer, and no other takes it.
+  const lessons = packs.flatMap((one) => one.parts).flatMap((one) => one.lessons);
+  for (const { id, was } of lessons.filter((one) => one.was)) {
+    if (lessons.some((one) => one.id === was)) throw new Error(`${id} takes the place of ${was}, which still ships: take the old lesson out, or give the new one an id that does not end in -py`);
+    if (lessons.filter((one) => one.was === was).length > 1) throw new Error(`two lessons take the place of ${was}, both called ${id}: give one of them another id`);
+  }
   const ids = packs.flatMap((one) => one.parts).flatMap((one) => [one.id, ...one.lessons.map((each) => each.id)]);
   const twice = ids.find((one, at) => ids.indexOf(one) !== at);
   if (twice) throw new Error(`two lessons or parts are called ${twice}`);

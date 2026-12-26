@@ -404,7 +404,7 @@ export class Places {
     }
     this.now = { ...this.now, all };
     // Every part that ships takes up its lessons now, so that what was taken is known of all of them, also of those not opened.
-    for (const part of parts()) if (shipped(part)) treeIn(this.kept, part);
+    for (const part of parts()) if (shipped(part)) this.stillDone(part.id, treeIn(this.kept, part));
     // A part that a course joined to a project was made of still ships, as that part: whoever has it so keeps it as it is.
     const offered = new Set(this.offered.flatMap(({ part, was = [] }) => [part.id, ...was]));
     for (const [id, one] of Object.entries(record.parts)) {
@@ -423,6 +423,15 @@ export class Places {
     if (JSON.stringify(record) !== JSON.stringify(said)) this.kept.write(SHIPPED, JSON.stringify(record));
     // The first time, what they have is written down as theirs, so that a part that ships no longer is found where it stood.
     if (!said || JSON.stringify(this.now) !== start) this.kept.write(KEY, JSON.stringify(this.now));
+  }
+
+  /** A lesson that took another's place is done where that one was, wherever the person had put it. Only the lesson's own mark goes with
+   *  it: its steps' right answers were of other code. Once, so that what becomes of the mark after it stays so. */
+  private stillDone(part: string, tree: Tree): void {
+    if (!tree.carrying.length) return;
+    const done = new Set([...doneIn(this.kept.read(DONE))].map((line) => ofLine(line).component));
+    markDone(this.kept, ...tree.carrying.filter(([was]) => done.has(was)).map(([, now]) => lineOf(part, now)));
+    tree.carriedOn();
   }
 
   /** How a project or a part that ships stands: new since it was last taken, renamed by both, or no longer shipped. */

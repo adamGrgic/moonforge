@@ -32,11 +32,11 @@ const listed = (all: readonly string[]) => (all.length < 2 ? (all[0] ?? '') : `$
  *  back what they had. */
 export function Update({ app, bench, title }: { app: MoonGlass; bench: Bench; title: string }) {
   const [comparing, setComparing] = useState(false);
-  const { update, gone } = bench;
+  const { update, gone, tookPlace } = bench;
   if (gone)
     return (
       <p class="mf-update" role="status">
-        <strong>This lesson is no longer shipped.</strong> You changed it, so it is kept here as you left it.
+        <strong>This lesson is no longer shipped.</strong> {tookPlace && `Its ${tookPlace.language} lesson, “${tookPlace.lesson.name}”, took its place. `}You changed it, so it is kept here as you left it.
       </p>
     );
   if (!update.length) return null;

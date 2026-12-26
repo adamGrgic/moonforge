@@ -33,6 +33,8 @@ export interface Ships {
   group?: Group;
   /** Where the part is this one lesson: its words and its file stand at the top of the part, in no folder of their own. */
   bare?: true;
+  /** The lesson whose place it takes, by the id that one had: the same lesson, written again in another language. */
+  was?: string;
 }
 /** A step as a person last took it. Where both they and a newer version changed its code, `was` is the code it was taken with before:
  *  what they wrote is weighed against it, and the step says an update is there, until it is settled. */
@@ -40,7 +42,7 @@ export interface Held extends Step {
   was?: string;
 }
 /** A lesson as a person last took it. One no longer shipped that they had changed is kept, `gone`. */
-export interface Took extends Omit<Ships, 'id' | 'steps'> {
+export interface Took extends Omit<Ships, 'id' | 'steps' | 'was'> {
   steps?: readonly Held[];
   gone?: true;
 }
@@ -49,6 +51,9 @@ export interface Taken {
   order: string[];
   lessons: Record<string, Took>;
   fresh: string[];
+  /** Lessons that took another's place, each as the component that one's words were and the one its own are, until whether that one was
+   *  done is carried to it: once, by whoever reads the lessons done (places.ts). */
+  carry?: [string, string][];
 }
 export type Field = 'title' | 'file' | 'words' | 'code' | 'place';
 export const FIELDS: readonly Field[] = ['title', 'file', 'words', 'code', 'place'];
@@ -112,11 +117,16 @@ export const putAfter = (order: readonly string[], id: string, from: readonly st
   return [...rest.slice(0, at), id, ...rest.slice(at)];
 };
 
+/** The component a lesson's words are, as it begins. */
+const wordsOf = (lesson: string): string => `l-${lesson}`;
+const carrying = (carry: [string, string][]): Pick<Taken, 'carry'> => (carry.length ? { carry } : {});
+
 /** What there is at the first start of a part: what ships now is what was taken, so that nothing of theirs is marked or moved. */
 export const tookOf = (ships: readonly Ships[]): Taken => ({
   order: ships.map((one) => one.id),
-  lessons: Object.fromEntries(ships.map(({ id, ...one }) => [id, one])),
+  lessons: Object.fromEntries(ships.map(({ id, was: _, ...one }) => [id, one])),
   fresh: [],
+  ...carrying(ships.flatMap(({ id, was }): [string, string][] => (was === undefined ? [] : [[wordsOf(was), wordsOf(id)]]))),
 });
 
 /** A part's one conversation. */
@@ -355,6 +365,14 @@ class Look {
     this.tree = [...rest.slice(0, index), { ...folder, in: home }, ...rest.slice(index)];
     this.pieces.set(id, { ...this.pieces.get(id), folder: { ...folder, in: home } });
   }
+  /** Puts the folder of a lesson that is kept right after that of the lesson that took its place. */
+  private follow(id: string, after: string): void {
+    const [folder, led] = [this.pieces.get(id)?.folder, this.pieces.get(after)?.folder];
+    if (!folder || !led) return;
+    const rest = this.tree.filter((one) => one.id !== folder.id);
+    const at = rest.findIndex((one) => one.id === led.id) + 1;
+    this.tree = [...rest.slice(0, at), { ...folder, in: led.in }, ...rest.slice(at)];
+  }
   /** A group's folder, made where it is not there: at the top, after the folder of the group before it, else before the one after it. */
   private grouped(group: Group): void {
     if (this.get(homeOf(group)!)) return;
@@ -388,19 +406,36 @@ class Look {
     /** Where both moved a lesson, it keeps the place it was taken at, so that it says so until it is settled. */
     const held: string[] = [];
     const ships = (id: string): Took => {
-      const { id: _, ...one } = this.now.get(id)!;
+      const { id: _, was: __, ...one } = this.now.get(id)!;
       return one;
     };
+    // What they moved and changed of the lessons they have is read before any goes: beside fewer lessons a move could not be told.
+    const had = Object.keys(this.taken.lessons).filter((id) => this.pieces.has(id));
+    const moved = new Set(had.filter((id) => this.movedOwn(id)));
+    const changed = new Set(had.filter((id) => !this.now.has(id) && (this.ownInside(id) || this.untaken(id).some((one) => one.own))));
+    /** The lesson that ships no longer whose place one takes. */
+    const oldOf = (id: string): string | undefined => ((old) => (old !== undefined && !this.now.has(old) ? old : undefined))(this.now.get(id)!.was);
+    /** Those that moved in the newer version, each by the id it was taken with. */
+    const movedUp = movedIn(this.was(), this.order.map((id) => oldOf(id) ?? id));
+    /** The lessons that came in another's place, each with that one. */
+    const turned: [string, string][] = [];
     for (const id of this.order) {
       const was = this.taken.lessons[id];
       const has = this.pieces.get(id);
       if (!was || was.gone || !has) {
         // New, or back: it is put where it ships, marked new. One they took out stays out.
         if (!was && !has && !this.get(`f-${id}`) && !this.get(id)) {
-          const [folder, ...inside] = piecesOf(this.now.get(id)!);
-          this.tree.push(folder!, ...inside);
-          this.pieces.set(id, { folder: folder!, lesson: inside[0]!, code: inside[1]! });
-          placed.add(id);
+          const [first, ...inside] = piecesOf(this.now.get(id)!);
+          // One that takes another's place stands right before it, also where they had moved that one; it goes elsewhere only where the
+          // newer version moved it and they did not.
+          const old = oldOf(id);
+          if (old !== undefined) turned.push([id, old]);
+          const stood = old === undefined ? undefined : this.pieces.get(old)?.folder;
+          const stays = !!stood && (moved.has(old!) || (!movedUp.has(old!) && stood.in === first!.in));
+          const folder = stays ? { ...first!, in: stood.in } : first!;
+          this.tree.splice(stood ? this.tree.findIndex((one) => one.id === stood.id) : this.tree.length, 0, folder, ...inside);
+          this.pieces.set(id, { folder, lesson: inside[0]!, code: inside[1]! });
+          if (!stays) placed.add(id);
           fresh.add(id);
         }
         lessons[id] = ships(id);
@@ -427,6 +462,7 @@ class Look {
       else delete next.steps;
       lessons[id] = next;
     }
+    const carry = [...(this.taken.carry ?? []), ...turned.map(([id, old]): [string, string] => [this.pieces.get(old)?.lesson?.id ?? wordsOf(old), wordsOf(id)])];
     for (const [id, was] of Object.entries(this.taken.lessons)) {
       if (this.now.has(id) || was.gone) continue;
       const has = this.pieces.get(id);
@@ -435,8 +471,7 @@ class Look {
         continue;
       }
       // No longer shipped: it goes where they never changed it, and is kept, marked, where they did, with its words as they were.
-      const changed = this.ownInside(id) || this.untaken(id).some((one) => one.own);
-      if (!changed) {
+      if (!changed.has(id)) {
         this.drop(id);
         delete lessons[id];
         fresh.delete(id);
@@ -446,9 +481,10 @@ class Look {
       lessons[id] = { ...was, gone: true };
     }
     for (const id of this.order) if (placed.has(id)) this.place(id);
+    for (const [id, old] of turned) if (!moved.has(old)) this.follow(old, id);
     this.regroup();
     const order = held.reduce((all, id) => putAfter(all, id, this.taken.order), [...this.order]);
-    return { tree: this.tree, taken: { order, lessons, fresh: [...fresh].filter((one) => lessons[one]) }, writes, unjudged };
+    return { tree: this.tree, taken: { order, lessons, fresh: [...fresh].filter((one) => lessons[one]), ...carrying(carry) }, writes, unjudged };
   }
   /** Whether they changed a lesson that ships no longer: each field against what was taken. */
   private untaken(id: string): { own: boolean }[] {
@@ -535,7 +571,8 @@ export function readTaken(text: string | null): Taken | null {
     const step = (one: Held) => typeof one?.id === 'string' && typeof one.file === 'string' && typeof one.code === 'string' && CODE.has(one.kind) && (one.was === undefined || typeof one.was === 'string');
     const stepped = (one: Took): Took => (one.steps === undefined || (Array.isArray(one.steps) && one.steps.every(step)) ? one : (({ steps: _, ...rest }) => rest)(one));
     const lessons = Object.fromEntries(Object.entries(said.lessons).filter(([, one]) => good(one)).map(([id, one]) => [id, stepped(grouped(one))]));
-    return { order: said.order.filter((one) => typeof one === 'string' && lessons[one]), lessons, fresh: Array.isArray(said.fresh) ? said.fresh.filter((one) => typeof one === 'string') : [] };
+    const carry = Array.isArray(said.carry) ? said.carry.filter((one) => Array.isArray(one) && one.length === 2 && one.every((each) => typeof each === 'string')) : [];
+    return { order: said.order.filter((one) => typeof one === 'string' && lessons[one]), lessons, fresh: Array.isArray(said.fresh) ? said.fresh.filter((one) => typeof one === 'string') : [], ...carrying(carry) };
   } catch {
     return null;
   }
