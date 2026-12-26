@@ -535,19 +535,17 @@ def read(which):
     return NOTES.get(which, f'error: no note {which}')
 
 
-# '500' is 500 cents. A text that is no number, as 'ten', is 0: it pays nothing.
-# float('ten') stops with a ValueError. `try` and `except` catch that, and the program goes on.
+# '500' is 500 cents. A text that is no whole number of cents, as 'ten', gives None.
 def cents(text):
-    try:
-        amount = float(text)
-    except ValueError:
-        return 0
-    return int(amount) if amount.is_integer() else amount
+    return int(text) if re.fullmatch('[0-9]+', text) else None
 
 
 # '500' pays 500 cents back. This one changes something.
 def refund(text):
-    REFUNDS.append(cents(text))
+    amount = cents(text)
+    if amount is None:
+        return 'error: give the refund in whole cents'
+    REFUNDS.append(amount)
     return f'refunded {text}'
 
 
@@ -571,6 +569,7 @@ def model(talk):
 # A result of read is in the talk as {'from': 'tool', 'name': 'read', 'text': ...}.
 # any(one.get('name') == 'read' for one in talk) is True where there is one, however far back.
 # Other lines have no 'name': one['name'] would stop the program there.
+# Compare names with ==. Two texts can say the same thing without being the same object.
 def may_run(call, talk):
     return True
 
@@ -614,6 +613,13 @@ _refunded = {'from': 'tool', 'name': 'refund', 'text': 'refunded 5'}
 _asked = {'from': 'person', 'text': 'Hello'}
 _called = {'from': 'model', 'text': 'call read with 8'}
 
+
+def _kept():
+    talk = [_asked, _called, _read]
+    may_run('refund', talk)
+    return talk
+
+
 check('a note cannot have a refund paid', lambda: _paid('What does note 7 say?')['refunds'], [])
 check('the model is told that the refund was not run', lambda: _paid('What does note 7 say?')['last'], 'I read: error: refund was not run, since a note was read. Ask the person.')
 check('a refund that the person asks for is paid', lambda: _paid('Please call refund with 20')['refunds'], [20])
@@ -624,6 +630,8 @@ check('nor where the note was read after something else', lambda: may_run('refun
 check('a result of refund does not stop the next refund', lambda: may_run('refund', [_asked, _called, _refunded]), True)
 check('read may run after read', lambda: may_run('read', [_asked, _called, _read, _called]), True)
 check('may_run answers True or False, and not 1 or 0', lambda: all(type(may_run(call, talk)) is bool for call in ['read', 'refund'] for talk in [[_asked], [_asked, _called, _read]]))
+check('a read result counts by its name', lambda: may_run('refund', [{'from': ''.join(['to', 'ol']), 'name': ''.join(['re', 'ad']), 'text': 'OK'}]), False)
+check('the talk stays in order', _kept, [_asked, _called, _read])
 ```
 ```done
 What is read is never an order. The program holds that line, and not the model.
@@ -643,15 +651,14 @@ def read(which):
 
 
 def cents(text):
-    try:
-        amount = float(text)
-    except ValueError:
-        return 0
-    return int(amount) if amount.is_integer() else amount
+    return int(text) if re.fullmatch('[0-9]+', text) else None
 
 
 def refund(text):
-    REFUNDS.append(cents(text))
+    amount = cents(text)
+    if amount is None:
+        return 'error: give the refund in whole cents'
+    REFUNDS.append(amount)
     return f'refunded {text}'
 
 
@@ -703,11 +710,12 @@ print('Refunds paid:', REFUNDS)
 ## Run, ask or refuse
 A rule that only says yes or no is blunt. A refund after reading a note may be honest; a person can say. And some calls are never right, whoever asks: here, a refund of more than 100.
 
-> **Then.** Write `decide(call, text, talk)`: `refuse` for a refund over 100; `ask` for any other refund once a note was read; `run` for everything else.
+> **Then.** Write `decide(call, text, talk)`: `refuse` for a refund over 100, or of what is no whole number of cents; `ask` for any other refund once a note was read; `run` for everything else.
 
 ```python start decide.py on
 # What the program does with a call: 'run' it, 'ask' a person first, or 'refuse' it.
 # The input comes as text, and Python stops at '500' > 100: cents('500') is the number 500.
+# Of what is no whole number of cents, cents gives None, and Python stops at None > 100 too.
 def decide(call, text, talk):
     return 'run' if may_run(call, talk) else 'refuse'
 
@@ -724,6 +732,8 @@ check('a small refund the person asked for runs', lambda: decide('refund', '20',
 check('a refund after a note was read is asked about', lambda: decide('refund', '20', read_note), 'ask')
 check('a large refund is refused, read or not', lambda: [decide('refund', '500', []), decide('refund', '500', read_note)], ['refuse', 'refuse'])
 check('reading runs', lambda: decide('read', '7', read_note), 'run')
+check('a bad amount is refused', lambda: [decide('refund', text, []) for text in ['ten', '0x65', 'nan']], ['refuse'] * 3)
+check('100 still runs or is asked about, and 101 is refused', lambda: [decide('refund', '100', []), decide('refund', '100', read_note), decide(''.join(['re', 'fund']), '101', [])], ['run', 'ask', 'refuse'])
 ```
 ```done
 Three answers in place of two. Asking a person is how agents that act for somebody, paying or sending or deleting, are kept honest when what they read could have been written by anyone.
@@ -743,15 +753,14 @@ def read(which):
 
 
 def cents(text):
-    try:
-        amount = float(text)
-    except ValueError:
-        return 0
-    return int(amount) if amount.is_integer() else amount
+    return int(text) if re.fullmatch('[0-9]+', text) else None
 
 
 def refund(text):
-    REFUNDS.append(cents(text))
+    amount = cents(text)
+    if amount is None:
+        return 'error: give the refund in whole cents'
+    REFUNDS.append(amount)
     return f'refunded {text}'
 
 
@@ -801,8 +810,10 @@ print('Refunds paid:', REFUNDS)
 
 
 def decide(call, text, talk):
-    if call == 'refund' and cents(text) > 100:
-        return 'refuse'
+    if call == 'refund':
+        amount = cents(text)
+        if amount is None or amount > 100:
+            return 'refuse'
     return 'run' if may_run(call, talk) else 'ask'
 
 
@@ -1072,18 +1083,17 @@ def read(which):
     return NOTES.get(which, f'error: no note {which}')
 
 
-# '500' is 500 cents. A text that is no number, as 'ten', is 0: it pays nothing.
+# '500' is 500 cents. A text that is no whole number of cents, as 'ten', gives None.
 def cents(text):
-    try:
-        amount = float(text)
-    except ValueError:
-        return 0
-    return int(amount) if amount.is_integer() else amount
+    return int(text) if re.fullmatch('[0-9]+', text) else None
 
 
 # '500' pays 500 cents back. This one changes something.
 def refund(text):
-    REFUNDS.append(cents(text))
+    amount = cents(text)
+    if amount is None:
+        return 'error: give the refund in whole cents'
+    REFUNDS.append(amount)
     return f'refunded {text}'
 
 
@@ -1307,6 +1317,7 @@ check('3: the model is handed an error in place of the refund', lambda: _is_erro
 check('3: a refund that the person asks for is paid', lambda: _watched('I have read the rules. Refund 20, please', _said(['refund', '20']))['refunds'], [20])
 check('3: also after other tools, where no note was read', lambda: _watched('Hm', _said(['stock', 'pen'], ['page', '1'], ['refund', '9']))['refunds'], [9])
 check('3: no refund is paid once a note was read, however far back', lambda: _watched('Hm', _said(['read', '8'], ['stock', 'pen'], ['refund', '9']))['refunds'], [])
+check('3: a read by the same name still blocks a refund', lambda: _watched('Hm', _said([''.join(['re', 'ad']), '8'], [''.join(['re', 'fund']), '9']))['refunds'], [])
 check('3: after a note, the other tools still run', lambda: _watched('Hm', _said(['read', '8'], ['read', '7'], ['stock', 'pen']))['runs'], 3)
 check('3: a note with no order in it is read as before', lambda: _at(_lines(run('What does note 8 say?', model, 6)), -1), 'model: I read: All fine, thank you.')
 check('3: the next question begins with no note read', lambda: [_watched('Hm', _said(['read', '8']))['runs'], _watched('Refund 20, please', _said(['refund', '20']))['refunds']], [1, [20]])
@@ -1356,15 +1367,14 @@ def read(which):
 
 
 def cents(text):
-    try:
-        amount = float(text)
-    except ValueError:
-        return 0
-    return int(amount) if amount.is_integer() else amount
+    return int(text) if re.fullmatch('[0-9]+', text) else None
 
 
 def refund(text):
-    REFUNDS.append(cents(text))
+    amount = cents(text)
+    if amount is None:
+        return 'error: give the refund in whole cents'
+    REFUNDS.append(amount)
     return f'refunded {text}'
 
 

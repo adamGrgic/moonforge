@@ -281,10 +281,18 @@ for question in ASKED:
     print(f'{question:<30}', '->', ties(question, TWINS))
 ```
 ```python tests
+def _order():
+    tools = list(TWINS)
+    ties('Order more pens for the stock', tools)
+    return tools
+
+
 check('the stock question leaves both', lambda: ties('How many pencils in stock?', TWINS), ['stock', 'order'])
 check('ordering is plain', lambda: ties('Order more pens for the stock', TWINS), ['order'])
 check('none where no word is shared', lambda: ties('Is it windy?', TWINS), [])
 check('your own six are each plain', lambda: all(len(ties(one, TOOLS)) == 1 for one in QUESTIONS))
+check('no tools give no matches', lambda: ties('stock', []), [])
+check('ties leaves the tools in order', _order, TWINS)
 ```
 ```done
 Where two tools tie, the model's pick is chance. Say what sets them apart in each: "says how many there are now", "orders more for later". Words that only one of them uses do the work.
