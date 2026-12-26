@@ -20,86 +20,93 @@ The bars count a thousand draws: now all are `the`.
 
 > **Try it.** Write `pick(u)` so that the bars come out near 500, 300 and 200.
 
-```javascript start hat.js
-// Reading JavaScript:
-//   const name = value    gives a value a name; let, where it will change
-//   [a, b, c]             a list: list[0] is its first, list.length how many it has
-//   function f(x) { }     work with a name; return hands back what it made
-//   for (...) { }         does the lines in { } again and again
-//   x += 1                adds 1 to x; console.log(x) prints it
-const words = ['the', 'cat', 'sat'];
-const chances = [0.5, 0.3, 0.2];
+```python start hat.py id=probml1-hat-py
+# Reading Python:
+#   name = value          gives a value a name
+#   [a, b, c]             a list: words[0] is its first, len(words) how many it has
+#   def f(x):             work with a name; return hands back what it made
+#   for i in range(3):    does the lines under it again and again: i is 0, then 1, then 2
+#   if x < 1:             does the lines under it only where that is so
+#   x += 1                adds 1 to x; print(x) prints it
+# The lines under a line that ends with a colon stand further in, and that is how they belong to it.
+words = ['the', 'cat', 'sat']
+chances = [0.5, 0.3, 0.2]
 
-// A number from 0 up to 1, made from the one it gave last. The third lab says more of it.
-let last = 1;
-function random() {
-  last = (last * 1664525 + 1013904223) % 4294967296;
-  return last / 4294967296;
-}
+# A number from 0 up to 1, made from the one it gave last. The third lab says more of it.
+# `global last` lets the function change the `last` out here. % is what is left over after dividing.
+last = 1
 
-// The place of the word that u falls on: 0 for the, 1 for cat, 2 for sat.
-// A piece owns the number it begins at, and not the one it ends at: 0.5 itself is cat's.
-// One way: go along the words and take each chance away from u.
-// The word that brings u below 0 is the one.
-function pick(u) {
-  return 0;
-}
 
-const counts = [0, 0, 0];
-for (let n = 0; n < 1000; n++) {
-  counts[pick(random())] += 1;
-}
+def random():
+    global last
+    last = (last * 1664525 + 1013904223) % 4294967296
+    return last / 4294967296
 
-for (let i = 0; i < words.length; i++) {
-  console.log(words[i], counts[i]);
-}
-console.log('@bars draws-of-the-cat-sat', JSON.stringify(counts));
+
+# The place of the word that u falls on: 0 for the, 1 for cat, 2 for sat.
+# A piece owns the number it begins at, and not the one it ends at: 0.5 itself is cat's.
+# One way: go along the words and take each chance away from u.
+# The word that brings u below 0 is the one.
+# Every u needs a place: a function that ends without a return gives None, and counts[None] stops.
+def pick(u):
+    return 0
+
+
+counts = [0, 0, 0]
+for n in range(1000):
+    counts[pick(random())] += 1
+
+for i in range(len(words)):
+    print(words[i], counts[i])
+print('@bars draws-of-the-cat-sat', counts)
 ```
-```javascript tests
-{
-  const drawn = (begins) => {
-    last = begins;
-    const counts = [0, 0, 0];
-    for (let n = 0; n < 1000; n++) counts[pick(random())] += 1;
-    return counts;
-  };
-  check('a number below 0.5 falls on the', () => [pick(0), pick(0.1), pick(0.49)], [0, 0, 0]);
-  check('one from 0.5 up to 0.8 falls on cat', () => [pick(0.5), pick(0.51), pick(0.79)], [1, 1, 1]);
-  check('one from 0.8 up falls on sat', () => [pick(0.8), pick(0.81), pick(0.99)], [2, 2, 2]);
-  check('the thousand draws of this program', () => drawn(1), [488, 306, 206]);
-  check('a thousand others', () => drawn(7), [519, 280, 201]);
-}
+```python tests
+def _drawn(begins):
+    global last
+    last = begins
+    counts = [0, 0, 0]
+    for _ in range(1000):
+        counts[pick(random())] += 1
+    return counts
+
+
+check('a number below 0.5 falls on the', lambda: [pick(0), pick(0.1), pick(0.49)], [0, 0, 0])
+check('one from 0.5 up to 0.8 falls on cat', lambda: [pick(0.5), pick(0.51), pick(0.79)], [1, 1, 1])
+check('one from 0.8 up falls on sat', lambda: [pick(0.8), pick(0.81), pick(0.99)], [2, 2, 2])
+check('the thousand draws of this program', lambda: _drawn(1), [488, 306, 206])
+check('a thousand others', lambda: _drawn(7), [519, 280, 201])
 ```
 ```done
 That is how a model chooses its next word: the chances laid on a line, and one number that falls on it.
 ```
-```javascript answer
-const words = ['the', 'cat', 'sat'];
-const chances = [0.5, 0.3, 0.2];
+```python answer
+words = ['the', 'cat', 'sat']
+chances = [0.5, 0.3, 0.2]
 
-let last = 1;
-function random() {
-  last = (last * 1664525 + 1013904223) % 4294967296;
-  return last / 4294967296;
-}
+last = 1
 
-function pick(u) {
-  for (let i = 0; i < chances.length; i++) {
-    u -= chances[i];
-    if (u < 0) return i;
-  }
-  return chances.length - 1;
-}
 
-const counts = [0, 0, 0];
-for (let n = 0; n < 1000; n++) {
-  counts[pick(random())] += 1;
-}
+def random():
+    global last
+    last = (last * 1664525 + 1013904223) % 4294967296
+    return last / 4294967296
 
-for (let i = 0; i < words.length; i++) {
-  console.log(words[i], counts[i]);
-}
-console.log('@bars draws-of-the-cat-sat', JSON.stringify(counts));
+
+def pick(u):
+    for i, chance in enumerate(chances):
+        u -= chance
+        if u < 0:
+            return i
+    return len(chances) - 1
+
+
+counts = [0, 0, 0]
+for n in range(1000):
+    counts[pick(random())] += 1
+
+for i in range(len(words)):
+    print(words[i], counts[i])
+print('@bars draws-of-the-cat-sat', counts)
 ```
 
 ## Cut the line once
@@ -107,86 +114,101 @@ console.log('@bars draws-of-the-cat-sat', JSON.stringify(counts));
 
 Work it out once instead: the **running total** of the chances, which says where each word's piece ends. Then a draw only looks for the first end above `u`.
 
-> **Then.** Write `edges(chances)` and `pickByEdges(ends, u)`. They must agree with `pick` on every draw.
+> **Then.** Write `edges(chances)` and `pick_by_edges(ends, u)`. They must agree with `pick` on every draw.
 
-```javascript start edges.js on
-// Where each word's piece of the line ends: the chances added up, one more at each place.
-function edges(chances) {
-  return chances;
-}
+```python start edges.py on
+# Where each word's piece of the line ends: the chances added up, one more at each place.
+# `ends = []` begins an empty list, and `ends.append(x)` puts x at the end of it. Add as you go:
+# the next step has 50000 chances, and to add them all up anew at each place would take too long.
+def edges(chances):
+    return chances
 
-// The place of the first end that u is below.
-function pickByEdges(ends, u) {
-  return 0;
-}
 
-const ends = edges(chances);
-let agree = 0;
-for (let n = 0; n < 1000; n++) {
-  const u = random();
-  if (pickByEdges(ends, u) === pick(u)) agree += 1;
-}
-console.log('the ends:', ends.join('  '), '  they agree on', agree, 'draws of 1000');
+# The place of the first end that u is below. == asks whether two things are equal.
+def pick_by_edges(ends, u):
+    return 0
+
+
+ends = edges(chances)
+agree = 0
+for n in range(1000):
+    u = random()
+    if pick_by_edges(ends, u) == pick(u):
+        agree += 1
+print('the ends:', ends, '  they agree on', agree, 'draws of 1000')
 ```
-```javascript tests
-{
-  const rounded = (one) => (Array.isArray(one) ? one.map(rounded)
-    : Number.isFinite(one) ? Math.round(one * 10000) / 10000 : String(one));
-  check('the ends of the cat sat', () => rounded(edges([0.5, 0.3, 0.2])), [0.5, 0.8, 1]);
-  check('the ends of another hat', () => rounded(edges([0.25, 0.25, 0.5])), [0.25, 0.5, 1]);
-  check('the chances are left as they were', () => {
-    const kept = [0.5, 0.5];
-    edges(kept);
-    return kept;
-  }, [0.5, 0.5]);
-  check('0.5 is the start of cat, and cat\'s', () => [pickByEdges([0.5, 0.8, 1], 0.49), pickByEdges([0.5, 0.8, 1], 0.5)], [0, 1]);
-  check('it agrees with pick on a thousand draws', () => {
-    last = 5;
-    for (let n = 0; n < 1000; n++) {
-      const u = random();
-      if (pickByEdges(edges(chances), u) !== pick(u)) return u;
-    }
-    return true;
-  });
-}
+```python tests
+from math import floor as _floor, isfinite as _isfinite
+
+
+def _rounded(one):
+    if isinstance(one, (list, tuple)):
+        return [_rounded(each) for each in one]
+    if isinstance(one, (int, float)) and _isfinite(one):
+        return _floor(one * 10000 + 0.5) / 10000
+    return one
+
+
+def _kept():
+    kept = [0.5, 0.5]
+    edges(kept)
+    return kept
+
+
+def _agrees():
+    global last
+    last = 5
+    for _ in range(1000):
+        u = random()
+        if pick_by_edges(edges(chances), u) != pick(u):
+            return u
+    return True
+
+
+check('the ends of the cat sat', lambda: _rounded(edges([0.5, 0.3, 0.2])), [0.5, 0.8, 1])
+check('the ends of another hat', lambda: _rounded(edges([0.25, 0.25, 0.5])), [0.25, 0.5, 1])
+check('the chances are left as they were', _kept, [0.5, 0.5])
+check("0.5 is the start of cat, and cat's", lambda: [pick_by_edges([0.5, 0.8, 1], 0.49), pick_by_edges([0.5, 0.8, 1], 0.5)], [0, 1])
+check('it agrees with pick on a thousand draws', _agrees)
 ```
 ```done
 The same draws, with the adding done once. And the ends only ever grow, which is worth something: the next step uses it.
 ```
-```javascript answer
-const words = ['the', 'cat', 'sat'];
-const chances = [0.5, 0.3, 0.2];
+```python answer
+words = ['the', 'cat', 'sat']
+chances = [0.5, 0.3, 0.2]
 
-let last = 1;
-function random() {
-  last = (last * 1664525 + 1013904223) % 4294967296;
-  return last / 4294967296;
-}
+last = 1
 
-function pick(u) {
-  for (let i = 0; i < chances.length; i++) {
-    u -= chances[i];
-    if (u < 0) return i;
-  }
-  return chances.length - 1;
-}
 
-function edges(chances) {
-  const ends = [];
-  let sum = 0;
-  for (const chance of chances) {
-    sum += chance;
-    ends.push(sum);
-  }
-  return ends;
-}
+def random():
+    global last
+    last = (last * 1664525 + 1013904223) % 4294967296
+    return last / 4294967296
 
-function pickByEdges(ends, u) {
-  for (let i = 0; i < ends.length; i++) {
-    if (u < ends[i]) return i;
-  }
-  return ends.length - 1;
-}
+
+def pick(u):
+    for i, chance in enumerate(chances):
+        u -= chance
+        if u < 0:
+            return i
+    return len(chances) - 1
+
+
+def edges(chances):
+    ends = []
+    total = 0
+    for chance in chances:
+        total += chance
+        ends.append(total)
+    return ends
+
+
+def pick_by_edges(ends, u):
+    for i, end in enumerate(ends):
+        if u < end:
+            return i
+    return len(ends) - 1
 ```
 
 ## Halve the search
@@ -196,91 +218,100 @@ Walking along takes up to 50000 looks in a hat of 50000 words. Halving takes abo
 
 > **Then.** Change `halving` so that it halves, and looks at no more than 17 ends for any draw.
 
-```javascript start halving.js on
-// A hat of 50000 words, each with the chance 1 / 50000.
-const big = edges(new Array(50000).fill(1 / 50000));
-let looked = 0;
+```python start halving.py on
+# A hat of 50000 words, each with the chance 1 / 50000. `[x] * 3` is a list with x in it 3 times.
+big = edges([1 / 50000] * 50000)
+looked = 0
 
-// The place of the first end that u is below. It adds 1 to looked for each end it looks at.
-function halving(ends, u) {
-  for (let i = 0; i < ends.length; i++) {
-    looked += 1;
-    if (u < ends[i]) return i;
-  }
-  return ends.length - 1;
-}
 
-looked = 0;
-const at = halving(big, 0.730001);
-console.log('0.730001 falls on word', at, 'after', looked, 'looks');
+# The place of the first end that u is below. It adds 1 to looked for each end it looks at.
+# `while low < high:` does the lines under it for as long as that is so, and `else:` after the lines
+# of an if does the lines under it where the if was not so. A place is a whole number:
+# `//` divides and leaves out what is over, so 7 // 2 is 3, where 7 / 2 is 3.5 and is no place.
+def halving(ends, u):
+    global looked
+    for i in range(len(ends)):
+        looked += 1
+        if u < ends[i]:
+            return i
+    return len(ends) - 1
+
+
+looked = 0
+at = halving(big, 0.730001)
+print('0.730001 falls on word', at, 'after', looked, 'looks')
 ```
-```javascript tests
-{
-  const looks = (ends, u) => {
-    looked = 0;
-    const at = halving(ends, u);
-    return [at === pickByEdges(ends, u), looked <= 17];
-  };
-  check('a draw in the big hat, in 17 looks or fewer', () => looks(big, 0.730001), [true, true]);
-  check('one near the start', () => looks(big, 0.00001), [true, true]);
-  check('one near the end', () => looks(big, 0.99999), [true, true]);
-  check('the cat sat, either side of 0.5', () => [halving([0.5, 0.8, 1], 0.49), halving([0.5, 0.8, 1], 0.5)], [0, 1]);
-  check('and at 0.8', () => halving([0.5, 0.8, 1], 0.8), 2);
-  check('a hat of one word', () => halving([1], 0.3), 0);
-}
+```python tests
+def _looks(ends, u):
+    global looked
+    looked = 0
+    at = halving(ends, u)
+    return [at == pick_by_edges(ends, u), looked <= 17]
+
+
+check('a draw in the big hat, in 17 looks or fewer', lambda: _looks(big, 0.730001), [True, True])
+check('one near the start', lambda: _looks(big, 0.00001), [True, True])
+check('one near the end', lambda: _looks(big, 0.99999), [True, True])
+check('the cat sat, either side of 0.5', lambda: [halving([0.5, 0.8, 1], 0.49), halving([0.5, 0.8, 1], 0.5)], [0, 1])
+check('and at 0.8', lambda: halving([0.5, 0.8, 1], 0.8), 2)
+check('a hat of one word', lambda: halving([1], 0.3), 0)
 ```
 ```done
 16 looks in place of 36501. A library that draws from a large hat keeps the running total and halves it, for this.
 ```
-```javascript answer
-const words = ['the', 'cat', 'sat'];
-const chances = [0.5, 0.3, 0.2];
+```python answer
+words = ['the', 'cat', 'sat']
+chances = [0.5, 0.3, 0.2]
 
-let last = 1;
-function random() {
-  last = (last * 1664525 + 1013904223) % 4294967296;
-  return last / 4294967296;
-}
+last = 1
 
-function pick(u) {
-  for (let i = 0; i < chances.length; i++) {
-    u -= chances[i];
-    if (u < 0) return i;
-  }
-  return chances.length - 1;
-}
 
-function edges(chances) {
-  const ends = [];
-  let sum = 0;
-  for (const chance of chances) {
-    sum += chance;
-    ends.push(sum);
-  }
-  return ends;
-}
+def random():
+    global last
+    last = (last * 1664525 + 1013904223) % 4294967296
+    return last / 4294967296
 
-function pickByEdges(ends, u) {
-  for (let i = 0; i < ends.length; i++) {
-    if (u < ends[i]) return i;
-  }
-  return ends.length - 1;
-}
 
-const big = edges(new Array(50000).fill(1 / 50000));
-let looked = 0;
+def pick(u):
+    for i, chance in enumerate(chances):
+        u -= chance
+        if u < 0:
+            return i
+    return len(chances) - 1
 
-function halving(ends, u) {
-  let low = 0;
-  let high = ends.length - 1;
-  while (low < high) {
-    const middle = Math.floor((low + high) / 2);
-    looked += 1;
-    if (u < ends[middle]) high = middle;
-    else low = middle + 1;
-  }
-  return low;
-}
+
+def edges(chances):
+    ends = []
+    total = 0
+    for chance in chances:
+        total += chance
+        ends.append(total)
+    return ends
+
+
+def pick_by_edges(ends, u):
+    for i, end in enumerate(ends):
+        if u < end:
+            return i
+    return len(ends) - 1
+
+
+big = edges([1 / 50000] * 50000)
+looked = 0
+
+
+def halving(ends, u):
+    global looked
+    low = 0
+    high = len(ends) - 1
+    while low < high:
+        middle = (low + high) // 2
+        looked += 1
+        if u < ends[middle]:
+            high = middle
+        else:
+            low = middle + 1
+    return low
 ```
 
 # Count to check
@@ -363,100 +394,121 @@ simContract(
 
 > **Try it.** Write `shares(n)`: draw `n` words with `pick(random())`, and give back the share of each.
 
-```javascript start count.js
-const words = ['the', 'cat', 'sat'];
-const chances = [0.5, 0.3, 0.2];
+```python start count.py id=probml1-count-py
+words = ['the', 'cat', 'sat']
+chances = [0.5, 0.3, 0.2]
 
-let last = 1;
-function random() {
-  last = (last * 1664525 + 1013904223) % 4294967296;
-  return last / 4294967296;
-}
+last = 1
 
-function pick(u) {
-  for (let i = 0; i < chances.length; i++) {
-    u -= chances[i];
-    if (u < 0) return i;
-  }
-  return chances.length - 1;
-}
 
-// The share of each word in n draws: three numbers that add up to 1.
-function shares(n) {
-  return [0, 0, 0];
-}
+def random():
+    global last
+    last = (last * 1664525 + 1013904223) % 4294967296
+    return last / 4294967296
 
-// More JavaScript, as it is met here:
-//   for (const n of list) { }    does the lines in { } for each n in the list
-//   (share) => share * 2         a short function: what stands after => is handed back
-//   list.map(f)                  a new list: f of each one in the old
-//   `share/${word}`              text, with the value of word put in
-for (const n of [10, 100, 1000, 10000, 100000]) {
-  const got = shares(n);
-  console.log(n, 'draws:', got.map((share) => share.toFixed(3)).join('  '));
-  for (let i = 0; i < words.length; i++) {
-    console.log(`@line share/${words[i]}`, n, got[i]);
-  }
-}
+
+# `enumerate` goes along a list and gives each thing with its place: 0 and 0.5, then 1 and 0.3.
+def pick(u):
+    for i, chance in enumerate(chances):
+        u -= chance
+        if u < 0:
+            return i
+    return len(chances) - 1
+
+
+# The share of each word in n draws: three numbers that add up to 1.
+def shares(n):
+    return [0, 0, 0]
+
+
+# More Python, as it is met here:
+#   for n in [10, 100]:       does the lines under it for each n in the list
+#   [x * 2 for x in old]      a new list: x * 2 for each x in the old one
+#   f'share/{word}'           text, with the value of word put in
+#   f'{share:.3f}'            the same, with three digits after the point
+#   '  '.join(texts)          a list of texts made into one, with two spaces between them
+#   zip(words, got)           goes along two lists at once, and gives one thing of each
+for n in [10, 100, 1000, 10000, 100000]:
+    got = shares(n)
+    print(n, 'draws:', '  '.join([f'{share:.3f}' for share in got]))
+    for word, share in zip(words, got):
+        print(f'@line share/{word}', n, share)
 ```
-```javascript tests
-{
-  const rounded = (one) => (Array.isArray(one) ? one.map(rounded)
-    : Number.isFinite(one) ? Math.round(one * 10000) / 10000 : String(one));
-  const from = (begins, n) => {
-    last = begins;
-    return rounded(shares(n));
-  };
-  check('one draw gives one word the whole share', () => from(1, 1), [1, 0, 0]);
-  check('four draws that come out the, the, cat, cat', () => from(1, 4), [0.5, 0.5, 0]);
-  check('the shares of seven draws add up to 1', () => shares(7).reduce((sum, one) => sum + one, 0), 1);
-  check('the shares of 50000 draws', () => from(3, 50000), [0.5049, 0.297, 0.1981]);
-  check('ten draws take ten numbers from random(), and no more', () => {
-    last = 1;
-    shares(10);
-    const after = last;
-    last = 1;
-    for (let n = 0; n < 10; n++) random();
-    return after === last;
-  });
-}
+```python tests
+from math import floor as _floor, isfinite as _isfinite
+
+
+def _rounded(one):
+    if isinstance(one, (list, tuple)):
+        return [_rounded(each) for each in one]
+    if isinstance(one, (int, float)) and _isfinite(one):
+        return _floor(one * 10000 + 0.5) / 10000
+    return one
+
+
+def _total(row):
+    return row if row is None else sum(row)
+
+
+def _from(begins, n):
+    global last
+    last = begins
+    return _rounded(shares(n))
+
+
+def _ten():
+    global last
+    last = 1
+    shares(10)
+    after = last
+    last = 1
+    for _ in range(10):
+        random()
+    return after == last
+
+
+check('one draw gives one word the whole share', lambda: _from(1, 1), [1, 0, 0])
+check('four draws that come out the, the, cat, cat', lambda: _from(1, 4), [0.5, 0.5, 0])
+check('the shares of seven draws add up to 1', lambda: _total(shares(7)), 1.0)
+check('the shares of 50000 draws', lambda: _from(3, 50000), [0.5049, 0.297, 0.1981])
+check('ten draws take ten numbers from random(), and no more', _ten)
 ```
 ```done
 Ten draws can be far off, and a hundred thousand hardly at all: a hundred times the draws, about a tenth of the miss. A small count proves little, and that holds for testing a model too.
 ```
-```javascript answer
-const words = ['the', 'cat', 'sat'];
-const chances = [0.5, 0.3, 0.2];
+```python answer
+words = ['the', 'cat', 'sat']
+chances = [0.5, 0.3, 0.2]
 
-let last = 1;
-function random() {
-  last = (last * 1664525 + 1013904223) % 4294967296;
-  return last / 4294967296;
-}
+last = 1
 
-function pick(u) {
-  for (let i = 0; i < chances.length; i++) {
-    u -= chances[i];
-    if (u < 0) return i;
-  }
-  return chances.length - 1;
-}
 
-function shares(n) {
-  const counts = [0, 0, 0];
-  for (let i = 0; i < n; i++) {
-    counts[pick(random())] += 1;
-  }
-  return counts.map((count) => count / n);
-}
+def random():
+    global last
+    last = (last * 1664525 + 1013904223) % 4294967296
+    return last / 4294967296
 
-for (const n of [10, 100, 1000, 10000, 100000]) {
-  const got = shares(n);
-  console.log(n, 'draws:', got.map((share) => share.toFixed(3)).join('  '));
-  for (let i = 0; i < words.length; i++) {
-    console.log(`@line share/${words[i]}`, n, got[i]);
-  }
-}
+
+def pick(u):
+    for i, chance in enumerate(chances):
+        u -= chance
+        if u < 0:
+            return i
+    return len(chances) - 1
+
+
+def shares(n):
+    counts = [0, 0, 0]
+    for _ in range(n):
+        counts[pick(random())] += 1
+    return [count / n for count in counts]
+
+
+for n in [10, 100, 1000, 10000, 100000]:
+    got = shares(n)
+    print(n, 'draws:', '  '.join([f'{share:.3f}' for share in got]))
+    for word, share in zip(words, got):
+        print(f'@line share/{word}', n, share)
 ```
 
 ## Catch a broken pick
@@ -464,97 +516,111 @@ Here is a `pick` somebody else wrote for the same hat. Every word comes out of i
 
 Counting is how such a mistake is caught. Draw many, and hold the shares against the chances.
 
-> **Then.** Write `sharesWith(f, n)`: the shares of `n` draws made with `f` in place of `pick`. Find the word `theirPick` gives too often, put it in `TOO_OFTEN`, and mend `theirPick`.
+> **Then.** Write `shares_with(f, n)`: the shares of `n` draws made with `f` in place of `pick`. Find the word `their_pick` gives too often, put it in `TOO_OFTEN`, and mend `their_pick`.
 
-```javascript start theirs.js on
-// Somebody else's pick for the same hat. There is a mistake in it.
-function theirPick(u) {
-  for (let i = 0; i < chances.length; i++) {
-    u -= chances[(i + 1) % chances.length];
-    if (u < 0) return i;
-  }
-  return chances.length - 1;
-}
+```python start theirs.py on
+# Somebody else's pick for the same hat. There is a mistake in it.
+def their_pick(u):
+    for i in range(len(chances)):
+        u -= chances[(i + 1) % len(chances)]
+        if u < 0:
+            return i
+    return len(chances) - 1
 
-// The share of each word in n draws made with f.
-function sharesWith(f, n) {
-  return [0, 0, 0];
-}
 
-// The word theirPick gives more often than its chance says.
-const TOO_OFTEN = null;
+# The share of each word in n draws made with f. A function can be handed over by its name,
+# as their_pick is below, and is then called f in here: f(0.3) is what it says to 0.3.
+def shares_with(f, n):
+    return [0, 0, 0]
 
-const theirs = sharesWith(theirPick, 10000);
-console.log('their shares:', theirs.map((share) => share.toFixed(3)).join('  '));
-console.log('the chances: ', chances.join('  '));
+
+# The word their_pick gives more often than its chance says. None is nothing yet.
+TOO_OFTEN = None
+
+theirs = shares_with(their_pick, 10000)
+print('their shares:', '  '.join([f'{share:.3f}' for share in theirs]))
+print('the chances: ', '  '.join([f'{chance}' for chance in chances]))
 ```
-```javascript tests
-{
-  const rounded = (one) => (Array.isArray(one) ? one.map(rounded)
-    : Number.isFinite(one) ? Math.round(one * 10000) / 10000 : String(one));
-  check('sharesWith pick gives what shares gives', () => {
-    last = 3;
-    const one = sharesWith(pick, 5000);
-    last = 3;
-    return rounded(one).join() === rounded(shares(5000)).join();
-  });
-  check('sharesWith, a pick that always says cat', () => rounded(sharesWith(() => 1, 10)), [0, 1, 0]);
-  check('the word given too often', () => TOO_OFTEN, 'sat');
-  check('their pick, mended, agrees with pick', () => {
-    for (let n = 0; n < 1000; n++) {
-      const u = n / 1000;
-      if (theirPick(u) !== pick(u)) return u;
-    }
-    return true;
-  });
-}
+```python tests
+from math import floor as _floor, isfinite as _isfinite
+
+
+def _rounded(one):
+    if isinstance(one, (list, tuple)):
+        return [_rounded(each) for each in one]
+    if isinstance(one, (int, float)) and _isfinite(one):
+        return _floor(one * 10000 + 0.5) / 10000
+    return one
+
+
+def _as_shares():
+    global last
+    last = 3
+    one = _rounded(shares_with(pick, 5000))
+    last = 3
+    return one is not None and one == _rounded(shares(5000))
+
+
+def _agrees():
+    for n in range(1000):
+        u = n / 1000
+        if their_pick(u) != pick(u):
+            return u
+    return True
+
+
+check('shares_with pick gives what shares gives', _as_shares)
+check('shares_with, a pick that always says cat', lambda: _rounded(shares_with(lambda u: 1, 10)), [0, 1, 0])
+check('the word given too often', lambda: TOO_OFTEN, 'sat')
+check('their pick, mended, agrees with pick', _agrees)
 ```
 ```done
 `sat` came half the time: their pick laid the pieces out of order, so each word got the next one's share. Ten draws would never have shown it. Ten thousand did.
 ```
-```javascript answer
-const words = ['the', 'cat', 'sat'];
-const chances = [0.5, 0.3, 0.2];
+```python answer
+words = ['the', 'cat', 'sat']
+chances = [0.5, 0.3, 0.2]
 
-let last = 1;
-function random() {
-  last = (last * 1664525 + 1013904223) % 4294967296;
-  return last / 4294967296;
-}
+last = 1
 
-function pick(u) {
-  for (let i = 0; i < chances.length; i++) {
-    u -= chances[i];
-    if (u < 0) return i;
-  }
-  return chances.length - 1;
-}
 
-function shares(n) {
-  const counts = [0, 0, 0];
-  for (let i = 0; i < n; i++) {
-    counts[pick(random())] += 1;
-  }
-  return counts.map((count) => count / n);
-}
+def random():
+    global last
+    last = (last * 1664525 + 1013904223) % 4294967296
+    return last / 4294967296
 
-function theirPick(u) {
-  for (let i = 0; i < chances.length; i++) {
-    u -= chances[i];
-    if (u < 0) return i;
-  }
-  return chances.length - 1;
-}
 
-function sharesWith(f, n) {
-  const counts = [0, 0, 0];
-  for (let i = 0; i < n; i++) {
-    counts[f(random())] += 1;
-  }
-  return counts.map((count) => count / n);
-}
+def pick(u):
+    for i, chance in enumerate(chances):
+        u -= chance
+        if u < 0:
+            return i
+    return len(chances) - 1
 
-const TOO_OFTEN = 'sat';
+
+def shares(n):
+    counts = [0, 0, 0]
+    for _ in range(n):
+        counts[pick(random())] += 1
+    return [count / n for count in counts]
+
+
+def their_pick(u):
+    for i, chance in enumerate(chances):
+        u -= chance
+        if u < 0:
+            return i
+    return len(chances) - 1
+
+
+def shares_with(f, n):
+    counts = [0, 0, 0]
+    for _ in range(n):
+        counts[f(random())] += 1
+    return [count / n for count in counts]
+
+
+TOO_OFTEN = 'sat'
 ```
 
 # The same seed again
@@ -586,86 +652,98 @@ n1 -- and round again --> n0
 
 > **Try it.** Let `sentence` set `seed` to `start` before it draws.
 
-```javascript start seed.js
-const words = ['the', 'cat', 'sat'];
-const chances = [0.5, 0.3, 0.2];
+```python start seed.py id=probml1-seed-py
+words = ['the', 'cat', 'sat']
+chances = [0.5, 0.3, 0.2]
 
-// The number random() gave last. What it is at first is the seed.
-let seed = 1;
-function random() {
-  seed = (seed * 1664525 + 1013904223) % 4294967296;
-  return seed / 4294967296;
-}
+# The number random() gave last. What it is at first is the seed.
+seed = 1
 
-function pick(u) {
-  for (let i = 0; i < chances.length; i++) {
-    u -= chances[i];
-    if (u < 0) return i;
-  }
-  return chances.length - 1;
-}
 
-// n words drawn by chance, beginning from the seed `start`.
-function sentence(start, n) {
-  const drawn = [];
-  for (let i = 0; i < n; i++) {
-    drawn.push(words[pick(random())]);
-  }
-  return drawn.join(' ');
-}
+def random():
+    global seed
+    seed = (seed * 1664525 + 1013904223) % 4294967296
+    return seed / 4294967296
 
-console.log('seed 3:', sentence(3, 8));
-console.log('seed 3:', sentence(3, 8));
-console.log('seed 5:', sentence(5, 8));
+
+def pick(u):
+    for i, chance in enumerate(chances):
+        u -= chance
+        if u < 0:
+            return i
+    return len(chances) - 1
+
+
+# n words drawn by chance, beginning from the seed `start`.
+# `global seed` stands here for you: without it, a seed set in here would be another one, and
+# random() would never see it.
+def sentence(start, n):
+    global seed
+    drawn = []
+    for i in range(n):
+        drawn.append(words[pick(random())])
+    return ' '.join(drawn)
+
+
+print('seed 3:', sentence(3, 8))
+print('seed 3:', sentence(3, 8))
+print('seed 5:', sentence(5, 8))
 ```
-```javascript tests
-{
-  check('seed 3 gives the words it always gives', () => sentence(3, 8), 'the cat sat cat the sat cat the');
-  check('and gives them again', () => sentence(3, 8), 'the cat sat cat the sat cat the');
-  check('whatever was drawn in between', () => {
-    const first = sentence(8, 12);
-    random();
-    random();
-    random();
-    return sentence(8, 12) === first;
-  });
-  check('seed 5 gives other words', () => sentence(5, 8), 'the cat the sat cat the the the');
-  check('it still draws as many words as asked', () => sentence(4, 5).split(' ').length, 5);
-}
+```python tests
+def _in_between():
+    first = sentence(8, 12)
+    random()
+    random()
+    random()
+    return sentence(8, 12) == first
+
+
+def _how_many(said):
+    return said if said is None else len(said.split(' '))
+
+
+check('seed 3 gives the words it always gives', lambda: sentence(3, 8), 'the cat sat cat the sat cat the')
+check('and gives them again', lambda: sentence(3, 8), 'the cat sat cat the sat cat the')
+check('whatever was drawn in between', _in_between)
+check('seed 5 gives other words', lambda: sentence(5, 8), 'the cat the sat cat the the the')
+check('it still draws as many words as asked', lambda: _how_many(sentence(4, 5)), 5)
 ```
 ```done
 This program draws from a seed, which is why its numbers can be checked. Code that teaches a model sets one in its first lines.
 ```
-```javascript answer
-const words = ['the', 'cat', 'sat'];
-const chances = [0.5, 0.3, 0.2];
+```python answer
+words = ['the', 'cat', 'sat']
+chances = [0.5, 0.3, 0.2]
 
-let seed = 1;
-function random() {
-  seed = (seed * 1664525 + 1013904223) % 4294967296;
-  return seed / 4294967296;
-}
+seed = 1
 
-function pick(u) {
-  for (let i = 0; i < chances.length; i++) {
-    u -= chances[i];
-    if (u < 0) return i;
-  }
-  return chances.length - 1;
-}
 
-function sentence(start, n) {
-  seed = start;
-  const drawn = [];
-  for (let i = 0; i < n; i++) {
-    drawn.push(words[pick(random())]);
-  }
-  return drawn.join(' ');
-}
+def random():
+    global seed
+    seed = (seed * 1664525 + 1013904223) % 4294967296
+    return seed / 4294967296
 
-console.log('seed 3:', sentence(3, 8));
-console.log('seed 3:', sentence(3, 8));
-console.log('seed 5:', sentence(5, 8));
+
+def pick(u):
+    for i, chance in enumerate(chances):
+        u -= chance
+        if u < 0:
+            return i
+    return len(chances) - 1
+
+
+def sentence(start, n):
+    global seed
+    seed = start
+    drawn = []
+    for i in range(n):
+        drawn.append(words[pick(random())])
+    return ' '.join(drawn)
+
+
+print('seed 3:', sentence(3, 8))
+print('seed 3:', sentence(3, 8))
+print('seed 5:', sentence(5, 8))
 ```
 
 ## How long before it repeats
@@ -675,46 +753,46 @@ With a small `m`, such as 16, that is quick to see. Some `a` and `c` give all 16
 
 > **Then.** Write `period(a, c, m, start)`: how many different numbers come before one comes again. Put in `FIT` the `a` and `c` that are fit to draw with.
 
-```javascript start period.js
-// How many different numbers next = (a * last + c) % m gives from start, before one comes again.
-// new Set() holds things once each: set.add(x), set.has(x), and set.size how many it holds.
-function period(a, c, m, start) {
-  return 0;
-}
+```python start period.py
+# How many different numbers next = (a * last + c) % m gives from start, before one comes again.
+# A set holds things once each: `seen = set()` begins one, `seen.add(x)` puts x in, `x in seen` asks
+# whether it is there, `x not in seen` whether it is not, and len(seen) is how many it holds.
+# `while x < 5:` does the lines under it for as long as that is so.
+def period(a, c, m, start):
+    return 0
 
-const tried = [[5, 3], [4, 1], [3, 1], [1, 0]];
-for (const [a, c] of tried) {
-  console.log(`a = ${a}, c = ${c}:`, period(a, c, 16, 0), 'numbers before one comes again');
-}
 
-// The one of tried that gives every number from 0 to 15, as [a, c].
-const FIT = null;
+# (5, 3) is a pair. `for a, c in tried` gives its two numbers a name each.
+tried = [(5, 3), (4, 1), (3, 1), (1, 0)]
+for a, c in tried:
+    print(f'a = {a}, c = {c}:', period(a, c, 16, 0), 'numbers before one comes again')
+
+# The one of tried that gives every number from 0 to 15, as (a, c).
+FIT = None
 ```
-```javascript tests
-{
-  check('a = 5, c = 3 gives all 16', () => period(5, 3, 16, 0), 16);
-  check('a = 4, c = 1 falls into a loop', () => period(4, 1, 16, 0), 3);
-  check('a = 3, c = 1 gives half', () => period(3, 1, 16, 0), 8);
-  check('a = 1, c = 0 never moves', () => period(1, 0, 16, 0), 1);
-  check('from another start', () => period(5, 3, 16, 7), 16);
-  check('the pair fit to draw with', () => FIT, [5, 3]);
-}
+```python tests
+check('a = 5, c = 3 gives all 16', lambda: period(5, 3, 16, 0), 16)
+check('a = 4, c = 1 falls into a loop', lambda: period(4, 1, 16, 0), 3)
+check('a = 3, c = 1 gives half', lambda: period(3, 1, 16, 0), 8)
+check('a = 1, c = 0 never moves', lambda: period(1, 0, 16, 0), 1)
+check('from another start', lambda: period(5, 3, 16, 7), 16)
+check('with larger numbers: a = 5, c = 3 gives all 1024', lambda: period(5, 3, 1024, 300), 1024)
+check('the pair fit to draw with', lambda: tuple(FIT) if isinstance(FIT, list) else FIT, (5, 3))
 ```
 ```done
 5 and 3 give all 16. Rules found in 1962 say which `a` and `c` do this, and `random()` keeps them: it gives all 4,294,967,296 numbers before any comes again.
 ```
-```javascript answer
-function period(a, c, m, start) {
-  const seen = new Set();
-  let x = start;
-  while (!seen.has(x)) {
-    seen.add(x);
-    x = (a * x + c) % m;
-  }
-  return seen.size;
-}
+```python answer
+def period(a, c, m, start):
+    seen = set()
+    x = start
+    while x not in seen:
+        seen.add(x)
+        x = (a * x + c) % m
+    return len(seen)
 
-const FIT = [5, 3];
+
+FIT = (5, 3)
 ```
 
 # A loaded die
@@ -741,79 +819,98 @@ The program then rolls the die 6000 times from the seed 1, and draws the shares 
 
 > **Try it.** Write `pick` and `shares`.
 
-```javascript start die.js
-const loaded = [0.1, 0.1, 0.1, 0.1, 0.1, 0.5];
+```python start die.py id=probml1-die-py
+loaded = [0.1, 0.1, 0.1, 0.1, 0.1, 0.5]
 
-let seed = 1;
-function random() {
-  seed = (seed * 1664525 + 1013904223) % 4294967296;
-  return seed / 4294967296;
-}
+seed = 1
 
-function pick(chances, u) {
-}
 
-function shares(chances, n, start) {
-}
+def random():
+    global seed
+    seed = (seed * 1664525 + 1013904223) % 4294967296
+    return seed / 4294967296
 
-const got = shares(loaded, 6000, 1) ?? [];
-console.log('the share of each face:', got.map((share) => share.toFixed(3)).join('  '));
-if (got.length > 0) {
-  console.log('@bars share-of-each-face', JSON.stringify(got));
-}
+
+# `pass` does nothing: write your own lines in its place. Write pick before shares. Until it gives
+# a place it gives None, and to count at the place None stops the program.
+def pick(chances, u):
+    pass
+
+
+# `global seed` stands here for you, so that a seed set in here is the one random() uses.
+# `[0] * 6` is a list of six zeros.
+def shares(chances, n, start):
+    global seed
+
+
+# shares gives None until it is written, and `None or []` is the empty list.
+got = shares(loaded, 6000, 1) or []
+print('the share of each face:', '  '.join([f'{share:.3f}' for share in got]))
+if len(got) > 0:
+    print('@bars share-of-each-face', got)
 ```
-```javascript tests
-{
-  const rounded = (one) => (Array.isArray(one) ? one.map(rounded)
-    : Number.isFinite(one) ? Math.round(one * 10000) / 10000 : String(one));
-  const hat = [0.25, 0.25, 0.5];
-  check('pick, for a hat of 0.25, 0.25 and 0.5', () => [0.1, 0.3, 0.6, 0.99].map((u) => pick(hat, u)), [0, 1, 2, 2]);
-  check('pick, for the die', () => [0.05, 0.25, 0.45, 0.75].map((u) => pick(loaded, u)), [0, 2, 4, 5]);
-  check('a face with chance 0 is never picked', () => [pick([0, 1], 0), pick([0.5, 0, 0.5], 0.5)], [1, 2]);
-  check('6000 rolls of the die from the seed 1', () => rounded(shares(loaded, 6000, 1)),
-    [0.1043, 0.0987, 0.1018, 0.1022, 0.0947, 0.4983]);
-  check('and the same again, whatever was drawn in between', () => {
-    random();
-    return rounded(shares(loaded, 6000, 1));
-  }, [0.1043, 0.0987, 0.1018, 0.1022, 0.0947, 0.4983]);
-  check('another hat and another seed', () => rounded(shares(hat, 1000, 2)), [0.23, 0.226, 0.544]);
-  check('one roll gives one face the whole share', () => rounded(shares(hat, 1, 5)), [1, 0, 0]);
-}
+```python tests
+from math import floor as _floor, isfinite as _isfinite
+
+
+def _rounded(one):
+    if isinstance(one, (list, tuple)):
+        return [_rounded(each) for each in one]
+    if isinstance(one, (int, float)) and _isfinite(one):
+        return _floor(one * 10000 + 0.5) / 10000
+    return one
+
+
+def _again():
+    random()
+    return _rounded(shares(loaded, 6000, 1))
+
+
+_hat = [0.25, 0.25, 0.5]
+check('pick, for a hat of 0.25, 0.25 and 0.5', lambda: [pick(_hat, u) for u in [0.1, 0.3, 0.6, 0.99]], [0, 1, 2, 2])
+check('pick, for the die', lambda: [pick(loaded, u) for u in [0.05, 0.25, 0.45, 0.75]], [0, 2, 4, 5])
+check('a face with chance 0 is never picked', lambda: [pick([0, 1], 0), pick([0.5, 0, 0.5], 0.5)], [1, 2])
+check('6000 rolls of the die from the seed 1', lambda: _rounded(shares(loaded, 6000, 1)), [0.1043, 0.0987, 0.1018, 0.1022, 0.0947, 0.4983])
+check('and the same again, whatever was drawn in between', _again, [0.1043, 0.0987, 0.1018, 0.1022, 0.0947, 0.4983])
+check('another hat and another seed', lambda: _rounded(shares(_hat, 1000, 2)), [0.23, 0.226, 0.544])
+check('one roll gives one face the whole share', lambda: _rounded(shares(_hat, 1, 5)), [1, 0, 0])
 ```
 ```done
 Pick, count and seed: with these three you can try any list of chances, and get the same numbers tomorrow.
 ```
-```javascript answer
-const loaded = [0.1, 0.1, 0.1, 0.1, 0.1, 0.5];
+```python answer
+loaded = [0.1, 0.1, 0.1, 0.1, 0.1, 0.5]
 
-let seed = 1;
-function random() {
-  seed = (seed * 1664525 + 1013904223) % 4294967296;
-  return seed / 4294967296;
-}
+seed = 1
 
-function pick(chances, u) {
-  for (let i = 0; i < chances.length; i++) {
-    u -= chances[i];
-    if (u < 0) return i;
-  }
-  return chances.length - 1;
-}
 
-function shares(chances, n, start) {
-  seed = start;
-  const counts = chances.map(() => 0);
-  for (let i = 0; i < n; i++) {
-    counts[pick(chances, random())] += 1;
-  }
-  return counts.map((count) => count / n);
-}
+def random():
+    global seed
+    seed = (seed * 1664525 + 1013904223) % 4294967296
+    return seed / 4294967296
 
-const got = shares(loaded, 6000, 1) ?? [];
-console.log('the share of each face:', got.map((share) => share.toFixed(3)).join('  '));
-if (got.length > 0) {
-  console.log('@bars share-of-each-face', JSON.stringify(got));
-}
+
+def pick(chances, u):
+    for i, chance in enumerate(chances):
+        u -= chance
+        if u < 0:
+            return i
+    return len(chances) - 1
+
+
+def shares(chances, n, start):
+    global seed
+    seed = start
+    counts = [0] * len(chances)
+    for _ in range(n):
+        counts[pick(chances, random())] += 1
+    return [count / n for count in counts]
+
+
+got = shares(loaded, 6000, 1) or []
+print('the share of each face:', '  '.join([f'{share:.3f}' for share in got]))
+if len(got) > 0:
+    print('@bars share-of-each-face', got)
 ```
 
 ## Two loaded dice
@@ -821,73 +918,82 @@ Roll two of these dice and add them. A 12 needs a six on each, and a six comes h
 
 Drawing gives every other sum too, with no working out: roll, add, count.
 
-> **Then.** Write `sumShares(chances, n, start)`. From the seed `start`, roll the first die and then the second, `n` times, and give the share of each sum from 2 to 12. Put the chance of a 12 in `TWELVE`.
+> **Then.** Write `sum_shares(chances, n, start)`. From the seed `start`, roll the first die and then the second, `n` times, and give the share of each sum from 2 to 12. Put the chance of a 12 in `TWELVE`.
 
-```javascript start two.js on
-// The share of each sum, from 2 to 12, in n rolls of two dice: [the share of 2, of 3, ... of 12].
-function sumShares(chances, n, start) {
-  return [];
-}
+```python start two.py on
+# The share of each sum, from 2 to 12, in n rolls of two dice: [the share of 2, of 3, ... of 12].
+def sum_shares(chances, n, start):
+    global seed
+    return []
 
-// The chance of a 12, worked out on paper.
-const TWELVE = null;
 
-const sums = sumShares(loaded, 6000, 1);
-if (sums.length > 0) {
-  console.log('@bars share-of-each-sum', JSON.stringify(sums));
-  console.log('a 12:', sums[10], ' on paper:', TWELVE);
-}
+# The chance of a 12, worked out on paper.
+TWELVE = None
+
+sums = sum_shares(loaded, 6000, 1)
+if len(sums) > 0:
+    print('@bars share-of-each-sum', sums)
+    print('a 12:', sums[10], ' on paper:', TWELVE)
 ```
-```javascript tests
-{
-  const rounded = (one) => (Array.isArray(one) ? one.map(rounded)
-    : Number.isFinite(one) ? Math.round(one * 10000) / 10000 : String(one));
-  check('eleven sums', () => sumShares(loaded, 100, 1).length, 11);
-  check('their shares add up to 1', () => rounded(sumShares(loaded, 100, 1).reduce((sum, one) => sum + one, 0)), 1);
-  check('6000 rolls from the seed 1', () => rounded(sumShares(loaded, 6000, 1)),
-    [0.0118, 0.0203, 0.0265, 0.044, 0.0485, 0.1405, 0.1367, 0.1173, 0.1135, 0.0953, 0.2455]);
-  check('the chance of a 12', () => TWELVE, 0.25);
-}
+```python tests
+from math import floor as _floor, isfinite as _isfinite
+
+
+def _rounded(one):
+    if isinstance(one, (list, tuple)):
+        return [_rounded(each) for each in one]
+    if isinstance(one, (int, float)) and _isfinite(one):
+        return _floor(one * 10000 + 0.5) / 10000
+    return one
+
+
+check('eleven sums', lambda: len(sum_shares(loaded, 100, 1)), 11)
+check('their shares add up to 1', lambda: _rounded(sum(sum_shares(loaded, 100, 1))), 1.0)
+check('6000 rolls from the seed 1', lambda: _rounded(sum_shares(loaded, 6000, 1)), [0.0118, 0.0203, 0.0265, 0.044, 0.0485, 0.1405, 0.1367, 0.1173, 0.1135, 0.0953, 0.2455])
+check('the chance of a 12', lambda: TWELVE, 0.25)
 ```
 ```done
 0.2455 drawn, against 0.25 on paper. Where a sum is too hard to work out, people draw and count instead. It is called a Monte Carlo method, after the casino.
 ```
-```javascript answer
-const loaded = [0.1, 0.1, 0.1, 0.1, 0.1, 0.5];
+```python answer
+loaded = [0.1, 0.1, 0.1, 0.1, 0.1, 0.5]
 
-let seed = 1;
-function random() {
-  seed = (seed * 1664525 + 1013904223) % 4294967296;
-  return seed / 4294967296;
-}
+seed = 1
 
-function pick(chances, u) {
-  for (let i = 0; i < chances.length; i++) {
-    u -= chances[i];
-    if (u < 0) return i;
-  }
-  return chances.length - 1;
-}
 
-function shares(chances, n, start) {
-  seed = start;
-  const counts = chances.map(() => 0);
-  for (let i = 0; i < n; i++) {
-    counts[pick(chances, random())] += 1;
-  }
-  return counts.map((count) => count / n);
-}
+def random():
+    global seed
+    seed = (seed * 1664525 + 1013904223) % 4294967296
+    return seed / 4294967296
 
-function sumShares(chances, n, start) {
-  seed = start;
-  const counts = new Array(11).fill(0);
-  for (let i = 0; i < n; i++) {
-    const first = pick(chances, random());
-    const second = pick(chances, random());
-    counts[first + second] += 1;
-  }
-  return counts.map((count) => count / n);
-}
 
-const TWELVE = 0.25;
+def pick(chances, u):
+    for i, chance in enumerate(chances):
+        u -= chance
+        if u < 0:
+            return i
+    return len(chances) - 1
+
+
+def shares(chances, n, start):
+    global seed
+    seed = start
+    counts = [0] * len(chances)
+    for _ in range(n):
+        counts[pick(chances, random())] += 1
+    return [count / n for count in counts]
+
+
+def sum_shares(chances, n, start):
+    global seed
+    seed = start
+    counts = [0] * 11
+    for _ in range(n):
+        first = pick(chances, random())
+        second = pick(chances, random())
+        counts[first + second] += 1
+    return [count / n for count in counts]
+
+
+TWELVE = 0.25
 ```

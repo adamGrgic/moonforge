@@ -29,152 +29,196 @@ ran -- always --> the
 
 > **Try it.** Write `hats(counts)`: the table, each row divided by its sum.
 
-```javascript start after.js
-// The text, as a list of its words.
-const text = 'the cat sat the cat ran the rat sat the cat sat the rat ran the cat sat'.split(' ');
-const words = ['the', 'cat', 'rat', 'sat', 'ran'];
+```python start after.py id=probml2-after-py
+# The text, as a list of its words: `split()` cuts a text where its spaces are.
+text = 'the cat sat the cat ran the rat sat the cat sat the rat ran the cat sat'.split()
+words = ['the', 'cat', 'rat', 'sat', 'ran']
 
-// counts[a][b]: how often the word at place b came next after the word at place a.
-// A table is a list of rows, and a row a list of numbers.
-// words.indexOf('cat') is the place of cat in the list: 1.
-function count(text) {
-  const counts = words.map(() => words.map(() => 0));
-  for (let i = 0; i + 1 < text.length; i++) {
-    counts[words.indexOf(text[i])][words.indexOf(text[i + 1])] += 1;
-  }
-  return counts;
-}
 
-// The same table, each row made into chances that add up to 1.
-function hats(counts) {
-  return counts;
-}
+# counts[a][b]: how often the word at place b came next after the word at place a.
+# A table is a list of rows, and a row a list of numbers. It begins as a row of 0s for each word.
+# words.index('cat') is the place of cat in the list: 1.
+# `text[1:]` is the text without its first word, so zip gives each word with the one after it.
+def count(text):
+    counts = [[0] * len(words) for word in words]
+    for before, after in zip(text, text[1:]):
+        counts[words.index(before)][words.index(after)] += 1
+    return counts
 
-const counts = count(text);
-const given = hats(counts);
-for (let a = 0; a < words.length; a++) {
-  const row = given[a].map((chance) => chance.toFixed(3)).join('  ');
-  console.log('after', words[a].padEnd(4), row);
-}
-console.log('@grid counts', JSON.stringify(counts));
-console.log('@grid chances-given-the-last-word', JSON.stringify(given));
+
+# The same table, each row made into chances that add up to 1. `sum(row)` adds up a list.
+def hats(counts):
+    return counts
+
+
+# In f'{word:<4}' the word takes the room of four letters, so that the rows stand under each other.
+counts = count(text)
+given = hats(counts)
+for word, row in zip(words, given):
+    print('after', f'{word:<4}', '  '.join([f'{chance:.3f}' for chance in row]))
+print('@grid counts', counts)
+print('@grid chances-given-the-last-word', given)
 ```
-```javascript tests
-{
-  const rounded = (one) => (Array.isArray(one) ? one.map(rounded)
-    : Number.isFinite(one) ? Math.round(one * 10000) / 10000 : String(one));
-  check('the table of this text', () => rounded(hats(count(text))), [
+```python tests
+from math import floor as _floor, isfinite as _isfinite
+
+
+def _rounded(one):
+    if isinstance(one, (list, tuple)):
+        return [_rounded(each) for each in one]
+    if isinstance(one, (int, float)) and _isfinite(one):
+        return _floor(one * 10000 + 0.5) / 10000
+    return one
+
+
+def _sums(table):
+    return table if table is None else _rounded([sum(row) for row in table])
+
+
+def _kept():
+    table = [[1, 3], [2, 2]]
+    hats(table)
+    return table
+
+
+check('the table of this text', lambda: _rounded(hats(count(text))), [
     [0, 0.6667, 0.3333, 0, 0],
     [0, 0, 0, 0.75, 0.25],
     [0, 0, 0, 0.5, 0.5],
     [1, 0, 0, 0, 0],
     [1, 0, 0, 0, 0],
-  ]);
-  check('a table of two words', () => rounded(hats([[1, 3], [2, 2]])), [[0.25, 0.75], [0.5, 0.5]]);
-  check('every row adds up to 1', () => rounded(hats([[5, 1, 2], [1, 1, 1], [0, 9, 3]])
-    .map((row) => row.reduce((sum, one) => sum + one, 0))), [1, 1, 1]);
-  check('the counts are left as they were', () => {
-    const table = [[1, 3], [2, 2]];
-    hats(table);
-    return table;
-  }, [[1, 3], [2, 2]]);
-}
+])
+check('a table of two words', lambda: _rounded(hats([[1, 3], [2, 2]])), [[0.25, 0.75], [0.5, 0.5]])
+check('every row adds up to 1', lambda: _sums(hats([[5, 1, 2], [1, 1, 1], [0, 9, 3]])), [1, 1, 1])
+check('the counts are left as they were', _kept, [[1, 3], [2, 2]])
 ```
 ```done
 Five hats, one for each last word. This is a language model already, though a very small one: it answers with the next word's chances, given what came last.
 ```
-```javascript answer
-const text = 'the cat sat the cat ran the rat sat the cat sat the rat ran the cat sat'.split(' ');
-const words = ['the', 'cat', 'rat', 'sat', 'ran'];
+```python answer
+text = 'the cat sat the cat ran the rat sat the cat sat the rat ran the cat sat'.split()
+words = ['the', 'cat', 'rat', 'sat', 'ran']
 
-function count(text) {
-  const counts = words.map(() => words.map(() => 0));
-  for (let i = 0; i + 1 < text.length; i++) {
-    counts[words.indexOf(text[i])][words.indexOf(text[i + 1])] += 1;
-  }
-  return counts;
-}
 
-function hats(counts) {
-  return counts.map((row) => {
-    let sum = 0;
-    for (const one of row) {
-      sum += one;
-    }
-    return row.map((one) => one / sum);
-  });
-}
+def count(text):
+    counts = [[0] * len(words) for word in words]
+    for before, after in zip(text, text[1:]):
+        counts[words.index(before)][words.index(after)] += 1
+    return counts
 
-const counts = count(text);
-const given = hats(counts);
-for (let a = 0; a < words.length; a++) {
-  const row = given[a].map((chance) => chance.toFixed(3)).join('  ');
-  console.log('after', words[a].padEnd(4), row);
-}
-console.log('@grid counts', JSON.stringify(counts));
-console.log('@grid chances-given-the-last-word', JSON.stringify(given));
+
+def hats(counts):
+    table = []
+    for row in counts:
+        total = sum(row)
+        table.append([one / total for one in row])
+    return table
+
+
+counts = count(text)
+given = hats(counts)
+for word, row in zip(words, given):
+    print('after', f'{word:<4}', '  '.join([f'{chance:.3f}' for chance in row]))
+print('@grid counts', counts)
+print('@grid chances-given-the-last-word', given)
 ```
 
 ## A word that nothing followed
-This text ends with `mat`, and `mat` comes nowhere else in it. So its row of counts is all 0. Dividing by a sum of 0 gives `NaN`, not a number, and a model that meets `mat` can then say nothing at all.
+This text ends with `mat`, and `mat` comes nowhere else in it. So its row of counts is all 0. Dividing by a sum of 0 stops Python with an error. The tools that models are trained with go on with `nan`, not a number, and a model that meets `mat` can then say nothing at all.
 
 What should it say? Nothing is known of what follows `mat`. So no word is likelier than another.
 
 > **Then.** Mend `hats`, so that a row with nothing in it becomes a hat in which every word has the same chance.
 
-```javascript start nothing.js on
-// Another text, which ends with a word that nothing followed. mat joins the list of words.
-const more = 'the cat sat the rat ran the cat sat the mat'.split(' ');
-words.push('mat');
+```python start nothing.py on
+import math  # brings in more to reckon with: `math.nan` is what is not a number
 
-const table = hats(count(more));
-for (let a = 0; a < words.length; a++) {
-  console.log('after', words[a].padEnd(4), table[a].map((chance) => chance.toFixed(3)).join('  '));
-}
+# Another text, which ends with a word that nothing followed. mat joins the list of words.
+more = 'the cat sat the rat ran the cat sat the mat'.split()
+words.append('mat')
+
+
+# One number over another. Where Python would stop, at a total of 0, this goes on with nan,
+# as the tools that models are trained with do.
+def over(one, total):
+    if total == 0:
+        return math.nan
+    return one / total
+
+
+# hats as it was, but that it divides with `over`, so that you see what comes of it. Mend it here.
+def hats(counts):
+    table = []
+    for row in counts:
+        total = sum(row)
+        table.append([over(one, total) for one in row])
+    return table
+
+
+table = hats(count(more))
+for word, row in zip(words, table):
+    print('after', f'{word:<4}', '  '.join([f'{chance:.3f}' for chance in row]))
 ```
-```javascript tests
-{
-  const rounded = (one) => (Array.isArray(one) ? one.map(rounded)
-    : Number.isFinite(one) ? Math.round(one * 10000) / 10000 : String(one));
-  check('a row with nothing in it', () => rounded(hats([[0, 0, 0], [1, 1, 2]])), [[0.3333, 0.3333, 0.3333], [0.25, 0.25, 0.5]]);
-  check('after mat, every word alike', () => rounded(hats(count(more))[5]), [0.1667, 0.1667, 0.1667, 0.1667, 0.1667, 0.1667]);
-  check('the other rows as before', () => rounded(hats(count(more))[0]), [0, 0.5, 0.25, 0, 0, 0.25]);
-  check('no NaN anywhere', () => hats(count(more)).every((row) => row.every((one) => Number.isFinite(one))));
-  check('the counts are left as they were', () => {
-    const table = [[0, 0], [2, 2]];
-    hats(table);
-    return table;
-  }, [[0, 0], [2, 2]]);
-}
+```python tests
+from math import floor as _floor, isfinite as _isfinite
+
+
+def _rounded(one):
+    if isinstance(one, (list, tuple)):
+        return [_rounded(each) for each in one]
+    if isinstance(one, (int, float)) and _isfinite(one):
+        return _floor(one * 10000 + 0.5) / 10000
+    return one
+
+
+def _row(table, at):
+    return table if table is None else _rounded(table[at])
+
+
+def _all_numbers(table):
+    return table is not None and all(one is not None and _isfinite(one) for row in table for one in row)
+
+
+def _kept():
+    table = [[0, 0], [2, 2]]
+    hats(table)
+    return table
+
+
+check('a row with nothing in it', lambda: _rounded(hats([[0, 0, 0], [1, 1, 2]])), [[0.3333, 0.3333, 0.3333], [0.25, 0.25, 0.5]])
+check('after mat, every word alike', lambda: _row(hats(count(more)), 5), [0.1667, 0.1667, 0.1667, 0.1667, 0.1667, 0.1667])
+check('the other rows as before', lambda: _row(hats(count(more)), 0), [0, 0.5, 0.25, 0, 0, 0.25])
+check('no nan anywhere', lambda: _all_numbers(hats(count(more))))
+check('the counts are left as they were', _kept, [[0, 0], [2, 2]])
 ```
 ```done
 A flat hat, for what was never seen. Real models meet this all the time, and so they keep a little chance for every word, even after words they know well.
 ```
-```javascript answer
-const text = 'the cat sat the cat ran the rat sat the cat sat the rat ran the cat sat'.split(' ');
-const words = ['the', 'cat', 'rat', 'sat', 'ran'];
+```python answer
+text = 'the cat sat the cat ran the rat sat the cat sat the rat ran the cat sat'.split()
+words = ['the', 'cat', 'rat', 'sat', 'ran']
 
-function count(text) {
-  const counts = words.map(() => words.map(() => 0));
-  for (let i = 0; i + 1 < text.length; i++) {
-    counts[words.indexOf(text[i])][words.indexOf(text[i + 1])] += 1;
-  }
-  return counts;
-}
 
-function hats(counts) {
-  return counts.map((row) => {
-    let sum = 0;
-    for (const one of row) {
-      sum += one;
-    }
-    if (sum === 0) return row.map(() => 1 / row.length);
-    return row.map((one) => one / sum);
-  });
-}
+def count(text):
+    counts = [[0] * len(words) for word in words]
+    for before, after in zip(text, text[1:]):
+        counts[words.index(before)][words.index(after)] += 1
+    return counts
 
-const more = 'the cat sat the rat ran the cat sat the mat'.split(' ');
-words.push('mat');
+
+more = 'the cat sat the rat ran the cat sat the mat'.split()
+words.append('mat')
+
+
+def hats(counts):
+    table = []
+    for row in counts:
+        total = sum(row)
+        if total == 0:
+            table.append([1 / len(row)] * len(row))
+        else:
+            table.append([one / total for one in row])
+    return table
 ```
 
 ## Write like the text
@@ -184,98 +228,114 @@ What comes out was never in the text. Every pair of words in it was.
 
 > **Further.** Write `babble(first, n, start)`: `n` words in all, the first given, each next one drawn with `pick(row, random())` from the seed `start`.
 
-```javascript start babble.js on
-let seed = 1;
-function random() {
-  seed = (seed * 1664525 + 1013904223) % 4294967296;
-  return seed / 4294967296;
-}
+```python start babble.py on
+seed = 1
 
-function pick(chances, u) {
-  for (let i = 0; i < chances.length; i++) {
-    u -= chances[i];
-    if (u < 0) return i;
-  }
-  return chances.length - 1;
-}
 
-// The hats of the first text.
-const given = hats(count(text));
+# `global seed` lets a function change the `seed` out here. % is what is left over after dividing.
+def random():
+    global seed
+    seed = (seed * 1664525 + 1013904223) % 4294967296
+    return seed / 4294967296
 
-// n words, the first given, each drawn from the hat of the one before, from the seed start.
-function babble(first, n, start) {
-  return [first];
-}
 
-console.log(babble('the', 12, 1).join(' '));
+# `enumerate` goes along a list and gives each thing with its place.
+def pick(chances, u):
+    for i, chance in enumerate(chances):
+        u -= chance
+        if u < 0:
+            return i
+    return len(chances) - 1
+
+
+# The hats of the first text.
+given = hats(count(text))
+
+
+# n words, the first given, each drawn from the hat of the one before, from the seed start.
+# `said[-1]` is the last thing in the list said, and `said.append(x)` puts x after it.
+def babble(first, n, start):
+    global seed
+    return [first]
+
+
+print(' '.join(babble('the', 12, 1)))
 ```
-```javascript tests
-{
-  const pairs = new Set();
-  for (let i = 0; i + 1 < text.length; i++) pairs.add(`${text[i]} ${text[i + 1]}`);
-  check('twelve words from the seed 1', () => babble('the', 12, 1).join(' '), 'the cat sat the rat sat the rat ran the cat sat');
-  check('six from rat and the seed 2', () => babble('rat', 6, 2).join(' '), 'rat sat the cat sat the');
-  check('one word is only the first', () => babble('sat', 1, 5), ['sat']);
-  check('every pair of words was in the text', () => {
-    const said = babble('cat', 200, 9);
-    return said.length === 200 && said.every((one, i) => i === 0 || pairs.has(`${said[i - 1]} ${one}`));
-  });
-  check('the same seed gives the same words', () => babble('the', 20, 4).join() === babble('the', 20, 4).join());
-}
+```python tests
+_pairs = set(zip(text, text[1:]))
+
+
+def _joined(said):
+    return said if said is None else ' '.join(said)
+
+
+def _from_the_text():
+    said = babble('cat', 200, 9)
+    return said is not None and len(said) == 200 and all(pair in _pairs for pair in zip(said, said[1:]))
+
+
+check('twelve words from the seed 1', lambda: _joined(babble('the', 12, 1)), 'the cat sat the rat sat the rat ran the cat sat')
+check('six from rat and the seed 2', lambda: _joined(babble('rat', 6, 2)), 'rat sat the cat sat the')
+check('one word is only the first', lambda: babble('sat', 1, 5), ['sat'])
+check('every pair of words was in the text', _from_the_text)
+check('the same seed gives the same words', lambda: babble('the', 20, 4) == babble('the', 20, 4))
 ```
 ```done
 This is a language model writing, each word given the last. The large ones look back over thousands of words, and draw in just this way.
 ```
-```javascript answer
-const text = 'the cat sat the cat ran the rat sat the cat sat the rat ran the cat sat'.split(' ');
-const words = ['the', 'cat', 'rat', 'sat', 'ran'];
+```python answer
+text = 'the cat sat the cat ran the rat sat the cat sat the rat ran the cat sat'.split()
+words = ['the', 'cat', 'rat', 'sat', 'ran']
 
-function count(text) {
-  const counts = words.map(() => words.map(() => 0));
-  for (let i = 0; i + 1 < text.length; i++) {
-    counts[words.indexOf(text[i])][words.indexOf(text[i + 1])] += 1;
-  }
-  return counts;
-}
 
-function hats(counts) {
-  return counts.map((row) => {
-    let sum = 0;
-    for (const one of row) {
-      sum += one;
-    }
-    if (sum === 0) return row.map(() => 1 / row.length);
-    return row.map((one) => one / sum);
-  });
-}
+def count(text):
+    counts = [[0] * len(words) for word in words]
+    for before, after in zip(text, text[1:]):
+        counts[words.index(before)][words.index(after)] += 1
+    return counts
 
-words.push('mat');
 
-let seed = 1;
-function random() {
-  seed = (seed * 1664525 + 1013904223) % 4294967296;
-  return seed / 4294967296;
-}
+def hats(counts):
+    table = []
+    for row in counts:
+        total = sum(row)
+        if total == 0:
+            table.append([1 / len(row)] * len(row))
+        else:
+            table.append([one / total for one in row])
+    return table
 
-function pick(chances, u) {
-  for (let i = 0; i < chances.length; i++) {
-    u -= chances[i];
-    if (u < 0) return i;
-  }
-  return chances.length - 1;
-}
 
-const given = hats(count(text));
+words.append('mat')
 
-function babble(first, n, start) {
-  seed = start;
-  const said = [first];
-  while (said.length < n) {
-    const row = given[words.indexOf(said[said.length - 1])];
-    said.push(words[pick(row, random())]);
-  }
-  return said;
-}
+seed = 1
+
+
+def random():
+    global seed
+    seed = (seed * 1664525 + 1013904223) % 4294967296
+    return seed / 4294967296
+
+
+def pick(chances, u):
+    for i, chance in enumerate(chances):
+        u -= chance
+        if u < 0:
+            return i
+    return len(chances) - 1
+
+
+given = hats(count(text))
+
+
+def babble(first, n, start):
+    global seed
+    seed = start
+    said = [first]
+    while len(said) < n:
+        row = given[words.index(said[-1])]
+        said.append(words[pick(row, random())])
+    return said
 ```
 
 # The other way round
@@ -294,115 +354,120 @@ The chance of one thing given another is not the chance of the other given the o
 
 > **Try it.** Write `before(counts)`: the table with each column divided by its sum.
 
-```javascript start before.js
-const text = 'the cat sat the cat ran the rat sat the cat sat the rat ran the cat sat'.split(' ');
-const words = ['the', 'cat', 'rat', 'sat', 'ran'];
+```python start before.py id=probml2-before-py
+text = 'the cat sat the cat ran the rat sat the cat sat the rat ran the cat sat'.split()
+words = ['the', 'cat', 'rat', 'sat', 'ran']
 
-function count(text) {
-  const counts = words.map(() => words.map(() => 0));
-  for (let i = 0; i + 1 < text.length; i++) {
-    counts[words.indexOf(text[i])][words.indexOf(text[i + 1])] += 1;
-  }
-  return counts;
-}
 
-function hats(counts) {
-  return counts.map((row) => {
-    let sum = 0;
-    for (const one of row) {
-      sum += one;
-    }
-    return row.map((one) => one / sum);
-  });
-}
+def count(text):
+    counts = [[0] * len(words) for word in words]
+    for last, then in zip(text, text[1:]):
+        counts[words.index(last)][words.index(then)] += 1
+    return counts
 
-// before(counts)[a][b]: the chance that the word at place a came last,
-// given that the word at place b came next. Each column adds up to 1.
-// A word that never came next would have no answer: 0 divided by 0. Here every word does.
-function before(counts) {
-  return counts.map((row) => row.map(() => 0));
-}
 
-const counts = count(text);
-const rat = words.indexOf('rat');
-const sat = words.indexOf('sat');
-for (let a = 0; a < words.length; a++) {
-  console.log('sat came after', words[a].padEnd(4), counts[a][sat], 'times');
-}
-console.log('sat, given that rat came last:', hats(counts)[rat][sat].toFixed(3));
-console.log('rat, given that sat came next:', before(counts)[rat][sat].toFixed(3));
-console.log('@grid given-the-last-word', JSON.stringify(hats(counts)));
-console.log('@grid given-the-next-word', JSON.stringify(before(counts)));
+def hats(counts):
+    table = []
+    for row in counts:
+        total = sum(row)
+        table.append([one / total for one in row])
+    return table
+
+
+# before(counts)[a][b]: the chance that the word at place a came last,
+# given that the word at place b came next. Each column adds up to 1.
+# A word that never came next would have no answer: Python stops at 0 divided by 0. Here every word
+# does come next. Make each row of a new table a list of its own: `[[0] * 5] * 5` is one row that
+# stands there five times, and what is put in one of them is in all.
+def before(counts):
+    return [[0 for one in row] for row in counts]
+
+
+counts = count(text)
+rat = words.index('rat')
+sat = words.index('sat')
+for word, row in zip(words, counts):
+    print('sat came after', f'{word:<4}', row[sat], 'times')
+print('sat, given that rat came last:', f'{hats(counts)[rat][sat]:.3f}')
+print('rat, given that sat came next:', f'{before(counts)[rat][sat]:.3f}')
+print('@grid given-the-last-word', hats(counts))
+print('@grid given-the-next-word', before(counts))
 ```
-```javascript tests
-{
-  const rounded = (one) => (Array.isArray(one) ? one.map(rounded)
-    : Number.isFinite(one) ? Math.round(one * 10000) / 10000 : String(one));
-  check('rat, given that sat came next', () => rounded(before(count(text))[2][3]), 0.25);
-  check('the table of this text', () => rounded(before(count(text))), [
+```python tests
+from math import floor as _floor, isfinite as _isfinite
+
+
+def _rounded(one):
+    if isinstance(one, (list, tuple)):
+        return [_rounded(each) for each in one]
+    if isinstance(one, (int, float)) and _isfinite(one):
+        return _floor(one * 10000 + 0.5) / 10000
+    return one
+
+
+def _cell(table, a, b):
+    return table if table is None else _rounded(table[a][b])
+
+
+def _column_sums(table):
+    return table if table is None else _rounded([sum(column) for column in zip(*table)])
+
+
+def _kept():
+    table = [[1, 3], [2, 2]]
+    before(table)
+    return table
+
+
+check('rat, given that sat came next', lambda: _cell(before(count(text)), 2, 3), 0.25)
+check('the table of this text', lambda: _rounded(before(count(text))), [
     [0, 1, 1, 0, 0],
     [0, 0, 0, 0.75, 0.5],
     [0, 0, 0, 0.25, 0.5],
     [0.6, 0, 0, 0, 0],
     [0.4, 0, 0, 0, 0],
-  ]);
-  check('a table of two words', () => rounded(before([[1, 3], [2, 2]])), [[0.3333, 0.6], [0.6667, 0.4]]);
-  check('every column adds up to 1', () => {
-    const table = before([[5, 1, 2], [1, 1, 1], [4, 8, 3]]);
-    return rounded([0, 1, 2].map((b) => table[0][b] + table[1][b] + table[2][b]));
-  }, [1, 1, 1]);
-  check('the counts are left as they were', () => {
-    const table = [[1, 3], [2, 2]];
-    before(table);
-    return table;
-  }, [[1, 3], [2, 2]]);
-}
+])
+check('a table of two words', lambda: _rounded(before([[1, 3], [2, 2]])), [[0.3333, 0.6], [0.6667, 0.4]])
+check('every column adds up to 1', lambda: _column_sums(before([[5, 1, 2], [1, 1, 1], [4, 8, 3]])), [1, 1, 1])
+check('the counts are left as they were', _kept, [[1, 3], [2, 2]])
 ```
 ```done
 One time in two against one time in four, from the same count of 1. Always ask which way round a chance is given.
 ```
-```javascript answer
-const text = 'the cat sat the cat ran the rat sat the cat sat the rat ran the cat sat'.split(' ');
-const words = ['the', 'cat', 'rat', 'sat', 'ran'];
+```python answer
+text = 'the cat sat the cat ran the rat sat the cat sat the rat ran the cat sat'.split()
+words = ['the', 'cat', 'rat', 'sat', 'ran']
 
-function count(text) {
-  const counts = words.map(() => words.map(() => 0));
-  for (let i = 0; i + 1 < text.length; i++) {
-    counts[words.indexOf(text[i])][words.indexOf(text[i + 1])] += 1;
-  }
-  return counts;
-}
 
-function hats(counts) {
-  return counts.map((row) => {
-    let sum = 0;
-    for (const one of row) {
-      sum += one;
-    }
-    return row.map((one) => one / sum);
-  });
-}
+def count(text):
+    counts = [[0] * len(words) for word in words]
+    for last, then in zip(text, text[1:]):
+        counts[words.index(last)][words.index(then)] += 1
+    return counts
 
-function before(counts) {
-  const sums = counts[0].map(() => 0);
-  for (const row of counts) {
-    for (let b = 0; b < row.length; b++) {
-      sums[b] += row[b];
-    }
-  }
-  return counts.map((row) => row.map((one, b) => one / sums[b]));
-}
 
-const counts = count(text);
-const rat = words.indexOf('rat');
-const sat = words.indexOf('sat');
-for (let a = 0; a < words.length; a++) {
-  console.log('sat came after', words[a].padEnd(4), counts[a][sat], 'times');
-}
-console.log('sat, given that rat came last:', hats(counts)[rat][sat].toFixed(3));
-console.log('rat, given that sat came next:', before(counts)[rat][sat].toFixed(3));
-console.log('@grid given-the-last-word', JSON.stringify(hats(counts)));
-console.log('@grid given-the-next-word', JSON.stringify(before(counts)));
+def hats(counts):
+    table = []
+    for row in counts:
+        total = sum(row)
+        table.append([one / total for one in row])
+    return table
+
+
+def before(counts):
+    sums = [sum(column) for column in zip(*counts)]
+    return [[one / total for one, total in zip(row, sums)] for row in counts]
+
+
+counts = count(text)
+rat = words.index('rat')
+sat = words.index('sat')
+for word, row in zip(words, counts):
+    print('sat came after', f'{word:<4}', row[sat], 'times')
+print('sat, given that rat came last:', f'{hats(counts)[rat][sat]:.3f}')
+print('rat, given that sat came next:', f'{before(counts)[rat][sat]:.3f}')
+print('@grid given-the-last-word', hats(counts))
+print('@grid given-the-next-word', before(counts))
 ```
 
 ## Turn it round with Bayes' rule
@@ -410,88 +475,86 @@ A model keeps only the hats: the next word, given the last. Can it still answer 
 
 Of all that came before `sat`, how much was `rat`? Take the chance of `rat` coming last, times the chance of `sat` after it. Then divide by the same, added up for every word that could have come last. That is **Bayes' rule**.
 
-> **Then.** Write `lastShares(counts)` and `turned(a, b)` from `hats` and `lastShares` alone, and hold it against `before`.
+> **Then.** Write `last_shares(counts)` and `turned(a, b)` from `hats` and `last_shares` alone, and hold it against `before`.
 
-```javascript start bayes.js on
-// How often each word came last, as a share of all the times a word came last.
-function lastShares(counts) {
-  return counts.map(() => 0);
-}
+```python start bayes.py on
+# How often each word came last, as a share of all the times a word came last.
+def last_shares(counts):
+    return [0 for row in counts]
 
-// The chance that the word at place a came last, given that the word at place b came next.
-function turned(a, b) {
-  return hats(counts)[a][b];
-}
 
-console.log('rat, given that sat came next, by Bayes\' rule:', turned(rat, sat).toFixed(3));
-console.log('and by counting a column:                    ', before(counts)[rat][sat].toFixed(3));
+# The chance that the word at place a came last, given that the word at place b came next.
+def turned(a, b):
+    return hats(counts)[a][b]
+
+
+print("rat, given that sat came next, by Bayes' rule:", f'{turned(rat, sat):.3f}')
+print('and by counting a column:                    ', f'{before(counts)[rat][sat]:.3f}')
 ```
-```javascript tests
-{
-  const rounded = (one) => (Array.isArray(one) ? one.map(rounded)
-    : Number.isFinite(one) ? Math.round(one * 10000) / 10000 : String(one));
-  check('how often each word came last', () => rounded(lastShares(count(text))), [0.3529, 0.2353, 0.1176, 0.1765, 0.1176]);
-  check('rat, given that sat came next', () => rounded(turned(rat, sat)), 0.25);
-  check('every cell agrees with before', () => {
-    const want = before(count(text));
-    return words.every((_, a) => words.every((__, b) => Math.abs(turned(a, b) - want[a][b]) < 1e-9));
-  });
-}
+```python tests
+from math import floor as _floor, isfinite as _isfinite
+
+
+def _rounded(one):
+    if isinstance(one, (list, tuple)):
+        return [_rounded(each) for each in one]
+    if isinstance(one, (int, float)) and _isfinite(one):
+        return _floor(one * 10000 + 0.5) / 10000
+    return one
+
+
+def _agrees():
+    want = before(count(text))
+    places = range(len(words))
+    cells = [(turned(a, b), want[a][b]) for a in places for b in places]
+    return all(one is not None and abs(one - other) < 1e-9 for one, other in cells)
+
+
+check('how often each word came last', lambda: _rounded(last_shares(count(text))), [0.3529, 0.2353, 0.1176, 0.1765, 0.1176])
+check('rat, given that sat came next', lambda: _rounded(turned(rat, sat)), 0.25)
+check('every cell agrees with before', _agrees)
 ```
 ```done
 The same 0.25, by another road. Bayes' rule turns a chance round, and needs one thing more to do it: how common each answer was to begin with.
 ```
-```javascript answer
-const text = 'the cat sat the cat ran the rat sat the cat sat the rat ran the cat sat'.split(' ');
-const words = ['the', 'cat', 'rat', 'sat', 'ran'];
+```python answer
+text = 'the cat sat the cat ran the rat sat the cat sat the rat ran the cat sat'.split()
+words = ['the', 'cat', 'rat', 'sat', 'ran']
 
-function count(text) {
-  const counts = words.map(() => words.map(() => 0));
-  for (let i = 0; i + 1 < text.length; i++) {
-    counts[words.indexOf(text[i])][words.indexOf(text[i + 1])] += 1;
-  }
-  return counts;
-}
 
-function hats(counts) {
-  return counts.map((row) => {
-    let sum = 0;
-    for (const one of row) {
-      sum += one;
-    }
-    return row.map((one) => one / sum);
-  });
-}
+def count(text):
+    counts = [[0] * len(words) for word in words]
+    for last, then in zip(text, text[1:]):
+        counts[words.index(last)][words.index(then)] += 1
+    return counts
 
-function before(counts) {
-  const sums = counts[0].map(() => 0);
-  for (const row of counts) {
-    for (let b = 0; b < row.length; b++) {
-      sums[b] += row[b];
-    }
-  }
-  return counts.map((row) => row.map((one, b) => one / sums[b]));
-}
 
-const counts = count(text);
-const rat = words.indexOf('rat');
-const sat = words.indexOf('sat');
+def hats(counts):
+    table = []
+    for row in counts:
+        total = sum(row)
+        table.append([one / total for one in row])
+    return table
 
-function lastShares(counts) {
-  const sums = counts.map((row) => row.reduce((sum, one) => sum + one, 0));
-  const all = sums.reduce((sum, one) => sum + one, 0);
-  return sums.map((one) => one / all);
-}
 
-function turned(a, b) {
-  const given = hats(counts);
-  const shares = lastShares(counts);
-  let all = 0;
-  for (let other = 0; other < words.length; other++) {
-    all += shares[other] * given[other][b];
-  }
-  return (shares[a] * given[a][b]) / all;
-}
+def before(counts):
+    sums = [sum(column) for column in zip(*counts)]
+    return [[one / total for one, total in zip(row, sums)] for row in counts]
+
+
+counts = count(text)
+rat = words.index('rat')
+sat = words.index('sat')
+
+
+def last_shares(counts):
+    sums = [sum(row) for row in counts]
+    return [one / sum(sums) for one in sums]
+
+
+def turned(a, b):
+    ways = [share * row[b] for share, row in zip(last_shares(counts), hats(counts))]
+    return ways[a] / sum(ways)
 ```
 
 # The chance of a sentence
@@ -517,101 +580,107 @@ A longer text never gets a larger chance: each further word multiplies it by a n
 
 **In practice.** A translation program looks for a whole sentence with a high chance. Taking the likeliest word at each step can miss it, since a less likely word may lead to a likelier sentence. Beam search keeps several beginnings, and goes on with the best.
 
-> **Try it.** Write `chanceOf(sentence)`: the chances along it, multiplied.
+> **Try it.** Write `chance_of(sentence)`: the chances along it, multiplied.
 
-```javascript start sentence.js
-const text = 'the cat sat the cat ran the rat sat the cat sat the rat ran the cat sat'.split(' ');
-const words = ['the', 'cat', 'rat', 'sat', 'ran'];
+```python start sentence.py id=probml2-sentence-py
+text = 'the cat sat the cat ran the rat sat the cat sat the rat ran the cat sat'.split()
+words = ['the', 'cat', 'rat', 'sat', 'ran']
 
-function count(text) {
-  const counts = words.map(() => words.map(() => 0));
-  for (let i = 0; i + 1 < text.length; i++) {
-    counts[words.indexOf(text[i])][words.indexOf(text[i + 1])] += 1;
-  }
-  return counts;
-}
 
-function hats(counts) {
-  return counts.map((row) => {
-    let sum = 0;
-    for (const one of row) {
-      sum += one;
-    }
-    return row.map((one) => one / sum);
-  });
-}
+def count(text):
+    counts = [[0] * len(words) for word in words]
+    for before, after in zip(text, text[1:]):
+        counts[words.index(before)][words.index(after)] += 1
+    return counts
 
-// given[a][b]: the chance of the word at place b, given that the word at place a came last.
-const given = hats(count(text));
 
-// The chance of the words of a sentence after its first, each given the one before it.
-// Ask it only for the five words of the text: given a word it never saw, the table has no answer.
-function chanceOf(sentence) {
-  return 1;
-}
+def hats(counts):
+    table = []
+    for row in counts:
+        total = sum(row)
+        table.append([one / total for one in row])
+    return table
 
-const tried = [
-  'the cat sat', 'the cat sat the', 'the rat ran', 'the cat sat the cat sat', 'the cat cat',
-];
-for (const said of tried) {
-  console.log(said.padEnd(24), chanceOf(said.split(' ')).toFixed(4));
-}
+
+# given[a][b]: the chance of the word at place b, given that the word at place a came last.
+given = hats(count(text))
+
+
+# The chance of the words of a sentence after its first, each given the one before it.
+# Ask it only for the five words of the text: given a word it never saw, the table has no answer.
+# There, and past the last word of a sentence, Python stops with an error.
+def chance_of(sentence):
+    return 1
+
+
+tried = [
+    'the cat sat', 'the cat sat the', 'the rat ran', 'the cat sat the cat sat', 'the cat cat',
+]
+for said in tried:
+    print(f'{said:<24}', f'{chance_of(said.split()):.4f}')
 ```
-```javascript tests
-{
-  const rounded = (one) => (Array.isArray(one) ? one.map(rounded)
-    : Number.isFinite(one) ? Math.round(one * 10000) / 10000 : String(one));
-  const of = (said) => rounded(chanceOf(said.split(' ')));
-  check('the cat sat: 4/6 times 3/4', () => of('the cat sat'), 0.5);
-  check('the rat ran: 2/6 times 1/2', () => of('the rat ran'), 0.1667);
-  check('a sentence that begins elsewhere: cat sat the rat', () => of('cat sat the rat'), 0.25);
-  check('one word more, sure to come, leaves the chance as it was', () => of('the cat sat the'), 0.5);
-  check('a longer one has a smaller chance', () => of('the cat sat the cat sat'), 0.25);
-  check('what never followed has the chance 0', () => of('the cat cat'), 0);
-  check('one word alone: nothing to multiply', () => of('sat'), 1);
-}
+```python tests
+from math import floor as _floor, isfinite as _isfinite
+
+
+def _rounded(one):
+    if isinstance(one, (list, tuple)):
+        return [_rounded(each) for each in one]
+    if isinstance(one, (int, float)) and _isfinite(one):
+        return _floor(one * 10000 + 0.5) / 10000
+    return one
+
+
+def _of(said):
+    return _rounded(chance_of(said.split()))
+
+
+check('the cat sat: 4/6 times 3/4', lambda: _of('the cat sat'), 0.5)
+check('the rat ran: 2/6 times 1/2', lambda: _of('the rat ran'), 0.1667)
+check('a sentence that begins elsewhere: cat sat the rat', lambda: _of('cat sat the rat'), 0.25)
+check('one word more, sure to come, leaves the chance as it was', lambda: _of('the cat sat the'), 0.5)
+check('a longer one has a smaller chance', lambda: _of('the cat sat the cat sat'), 0.25)
+check('what never followed has the chance 0', lambda: _of('the cat cat'), 0.0)
+check('one word alone: nothing to multiply', lambda: _of('sat'), 1.0)
 ```
 ```done
 A model that writes does this backwards: it draws each word from the hat of what came before, and the chance of what it wrote is this product.
 ```
-```javascript answer
-const text = 'the cat sat the cat ran the rat sat the cat sat the rat ran the cat sat'.split(' ');
-const words = ['the', 'cat', 'rat', 'sat', 'ran'];
+```python answer
+text = 'the cat sat the cat ran the rat sat the cat sat the rat ran the cat sat'.split()
+words = ['the', 'cat', 'rat', 'sat', 'ran']
 
-function count(text) {
-  const counts = words.map(() => words.map(() => 0));
-  for (let i = 0; i + 1 < text.length; i++) {
-    counts[words.indexOf(text[i])][words.indexOf(text[i + 1])] += 1;
-  }
-  return counts;
-}
 
-function hats(counts) {
-  return counts.map((row) => {
-    let sum = 0;
-    for (const one of row) {
-      sum += one;
-    }
-    return row.map((one) => one / sum);
-  });
-}
+def count(text):
+    counts = [[0] * len(words) for word in words]
+    for before, after in zip(text, text[1:]):
+        counts[words.index(before)][words.index(after)] += 1
+    return counts
 
-const given = hats(count(text));
 
-function chanceOf(sentence) {
-  let chance = 1;
-  for (let i = 0; i + 1 < sentence.length; i++) {
-    chance *= given[words.indexOf(sentence[i])][words.indexOf(sentence[i + 1])];
-  }
-  return chance;
-}
+def hats(counts):
+    table = []
+    for row in counts:
+        total = sum(row)
+        table.append([one / total for one in row])
+    return table
 
-const tried = [
-  'the cat sat', 'the cat sat the', 'the rat ran', 'the cat sat the cat sat', 'the cat cat',
-];
-for (const said of tried) {
-  console.log(said.padEnd(24), chanceOf(said.split(' ')).toFixed(4));
-}
+
+given = hats(count(text))
+
+
+def chance_of(sentence):
+    chance = 1
+    for before, after in zip(sentence, sentence[1:]):
+        chance *= given[words.index(before)][words.index(after)]
+    return chance
+
+
+tried = [
+    'the cat sat', 'the cat sat the', 'the rat ran', 'the cat sat the cat sat', 'the cat cat',
+]
+for said in tried:
+    print(f'{said:<24}', f'{chance_of(said.split()):.4f}')
 ```
 
 ## Too small to hold
@@ -619,81 +688,98 @@ Each word multiplies the chance by a number below 1, so a long text has a tiny o
 
 The way out is the logarithm. It turns a product into a sum: the logarithm of `a · b` is the logarithm of `a` plus that of `b`. A sum of nearly 6000 logarithms is a plain number.
 
-> **Then.** Write `logChanceOf(sentence)`: the logarithms of the chances along it, added up, with no product made.
+> **Then.** Write `log_chance_of(sentence)`: the logarithms of the chances along it, added up, with no product made.
 
-```javascript start logs.js on
-// The same sentence, 2000 times over.
-const long = [];
-for (let i = 0; i < 2000; i++) {
-  long.push('the', 'cat', 'sat');
-}
+```python start logs.py on
+import math  # brings in more to reckon with, such as `math.log`
 
-// The logarithm of the chance of a sentence, with Math.log.
-function logChanceOf(sentence) {
-  return Math.log(chanceOf(sentence));
-}
+# The same sentence, 2000 times over.
+long = ['the', 'cat', 'sat'] * 2000
 
-console.log('the chance of the long one:', chanceOf(long));
-console.log('its logarithm:             ', logChanceOf(long));
+
+# The logarithm of a chance. At 0 math.log stops with an error. This goes on with minus infinity,
+# `-math.inf`, as the tools that models are trained with do.
+def log(chance):
+    if chance == 0:
+        return -math.inf
+    return math.log(chance)
+
+
+# The logarithm of the chance of a sentence, with log.
+def log_chance_of(sentence):
+    return log(chance_of(sentence))
+
+
+print('the chance of the long one:', chance_of(long))
+print('its logarithm:             ', log_chance_of(long))
 ```
-```javascript tests
-{
-  const rounded = (one) => (Array.isArray(one) ? one.map(rounded)
-    : Number.isFinite(one) ? Math.round(one * 10000) / 10000 : String(one));
-  check('the cat sat: the logarithm of 0.5', () => rounded(logChanceOf('the cat sat'.split(' '))), -0.6931);
-  check('the rat ran', () => rounded(logChanceOf('the rat ran'.split(' '))), rounded(Math.log(1 / 6)));
-  check('one word alone: the logarithm of 1', () => rounded(logChanceOf(['sat'])), 0);
-  check('the long one, where the product is 0', () => rounded(logChanceOf(long)), -1386.2944);
-  check('what never followed is still impossible', () => rounded(logChanceOf('the cat cat'.split(' '))), '-Infinity');
-}
+```python tests
+from math import floor as _floor, inf as _inf, isfinite as _isfinite, log as _log
+
+
+def _rounded(one):
+    if isinstance(one, (list, tuple)):
+        return [_rounded(each) for each in one]
+    if isinstance(one, (int, float)) and _isfinite(one):
+        return _floor(one * 10000 + 0.5) / 10000
+    return one
+
+
+check('the cat sat: the logarithm of 0.5', lambda: _rounded(log_chance_of(['the', 'cat', 'sat'])), -0.6931)
+check('the rat ran', lambda: _rounded(log_chance_of(['the', 'rat', 'ran'])), _rounded(_log(1 / 6)))
+check('one word alone: the logarithm of 1', lambda: _rounded(log_chance_of(['sat'])), 0.0)
+check('the long one, where the product is 0', lambda: _rounded(log_chance_of(long)), -1386.2944)
+check('what never followed is still impossible', lambda: _rounded(log_chance_of(['the', 'cat', 'cat'])), -_inf)
 ```
 ```done
--1386.29, where the product said 0 and its logarithm minus Infinity. Models work with the logarithms of their chances for this reason, and the loss in the last part of this course is one.
+-1386.29, where the product said 0 and its logarithm minus infinity. Models work with the logarithms of their chances for this reason, and the loss in the last part of this course is one.
 ```
-```javascript answer
-const text = 'the cat sat the cat ran the rat sat the cat sat the rat ran the cat sat'.split(' ');
-const words = ['the', 'cat', 'rat', 'sat', 'ran'];
+```python answer
+import math
 
-function count(text) {
-  const counts = words.map(() => words.map(() => 0));
-  for (let i = 0; i + 1 < text.length; i++) {
-    counts[words.indexOf(text[i])][words.indexOf(text[i + 1])] += 1;
-  }
-  return counts;
-}
+text = 'the cat sat the cat ran the rat sat the cat sat the rat ran the cat sat'.split()
+words = ['the', 'cat', 'rat', 'sat', 'ran']
 
-function hats(counts) {
-  return counts.map((row) => {
-    let sum = 0;
-    for (const one of row) {
-      sum += one;
-    }
-    return row.map((one) => one / sum);
-  });
-}
 
-const given = hats(count(text));
+def count(text):
+    counts = [[0] * len(words) for word in words]
+    for before, after in zip(text, text[1:]):
+        counts[words.index(before)][words.index(after)] += 1
+    return counts
 
-function chanceOf(sentence) {
-  let chance = 1;
-  for (let i = 0; i + 1 < sentence.length; i++) {
-    chance *= given[words.indexOf(sentence[i])][words.indexOf(sentence[i + 1])];
-  }
-  return chance;
-}
 
-const long = [];
-for (let i = 0; i < 2000; i++) {
-  long.push('the', 'cat', 'sat');
-}
+def hats(counts):
+    table = []
+    for row in counts:
+        total = sum(row)
+        table.append([one / total for one in row])
+    return table
 
-function logChanceOf(sentence) {
-  let sum = 0;
-  for (let i = 0; i + 1 < sentence.length; i++) {
-    sum += Math.log(given[words.indexOf(sentence[i])][words.indexOf(sentence[i + 1])]);
-  }
-  return sum;
-}
+
+given = hats(count(text))
+
+
+def chance_of(sentence):
+    chance = 1
+    for before, after in zip(sentence, sentence[1:]):
+        chance *= given[words.index(before)][words.index(after)]
+    return chance
+
+
+long = ['the', 'cat', 'sat'] * 2000
+
+
+def log(chance):
+    if chance == 0:
+        return -math.inf
+    return math.log(chance)
+
+
+def log_chance_of(sentence):
+    total = 0
+    for before, after in zip(sentence, sentence[1:]):
+        total += log(given[words.index(before)][words.index(after)])
+    return total
 ```
 
 # Letters in place of words
@@ -704,9 +790,9 @@ Count what follows what in `text`, and write:
 
 - `after(a, b)`: the chance that `b` comes next, given that `a` came last.
 - `before(a, b)`: the chance that `a` came last, given that `b` came next.
-- `chanceOf(word)`: the chance of the letters of `word` after its first, each given the one before it.
+- `chance_of(word)`: the chance of the letters of `word` after its first, each given the one before it.
 
-`text[i]` is the letter at place `i`, and `text.length` how many there are.
+`text[i]` is the letter at place `i`, and `len(text)` how many there are.
 
 Given a letter that is not in the text, such as `z`, the table has no answer: 0 divided by 0. The tests ask only for letters that are there.
 
@@ -716,73 +802,84 @@ Is `h` after `t` as likely as `t` before `h`? Decide, then run.
 
 > **Try it.** Write the three.
 
-```javascript start letters.js
-const text = 'the cat sat on the mat and the rat sat on the hat that the cat had '
-  + 'then the rat ran and the cat ran after the rat to the tin of tea ';
+```python start letters.py id=probml2-letters-py
+# Two texts that stand in brackets, with nothing between them, are one text.
+text = ('the cat sat on the mat and the rat sat on the hat that the cat had '
+        'then the rat ran and the cat ran after the rat to the tin of tea ')
 
-function after(a, b) {
-}
 
-function before(a, b) {
-}
+# `pass` does nothing: write your own lines in its place. Until then a function gives None.
+# Python stops with an error at a division by 0, and at text[i + 1] where i is the last place.
+# text[i - 1] where i is 0 does not stop: text[-1] is the last letter, and not one before the first.
+def after(a, b):
+    pass
 
-function chanceOf(word) {
-}
 
-console.log('h, given that t came last:', after('t', 'h'));
-console.log('t, given that h came next:', before('t', 'h'));
-console.log('the, once t has come:     ', chanceOf('the'));
+def before(a, b):
+    pass
+
+
+# Write this one last. If it asks after, and after gives None, there is nothing to multiply with.
+def chance_of(word):
+    pass
+
+
+print('h, given that t came last:', after('t', 'h'))
+print('t, given that h came next:', before('t', 'h'))
+print('the, once t has come:     ', chance_of('the'))
 ```
-```javascript tests
-{
-  const rounded = (one) => (Array.isArray(one) ? one.map(rounded)
-    : Number.isFinite(one) ? Math.round(one * 10000) / 10000 : String(one));
-  check('h after t: 11 of the 26 times that t came last', () => rounded(after('t', 'h')), 0.4231);
-  check('t before h: 11 of the 13 times that h came next', () => rounded(before('t', 'h')), 0.8462);
-  check('a space after t', () => rounded(after('t', ' ')), 0.4231);
-  check('t after a space', () => rounded(after(' ', 't')), 0.4063);
-  check('a space before t', () => rounded(before(' ', 't')), 0.52);
-  check('what never followed: t after t', () => rounded(after('t', 't')), 0);
-  check('the, once t has come', () => rounded(chanceOf('the')), 0.3254);
-  check('cat, once c has come', () => rounded(chanceOf('cat')), 0.6111);
-  check('one letter alone: nothing to multiply', () => rounded(chanceOf('t')), 1);
-}
+```python tests
+from math import floor as _floor, isfinite as _isfinite
+
+
+def _rounded(one):
+    if isinstance(one, (list, tuple)):
+        return [_rounded(each) for each in one]
+    if isinstance(one, (int, float)) and _isfinite(one):
+        return _floor(one * 10000 + 0.5) / 10000
+    return one
+
+
+check('h after t: 11 of the 26 times that t came last', lambda: _rounded(after('t', 'h')), 0.4231)
+check('t before h: 11 of the 13 times that h came next', lambda: _rounded(before('t', 'h')), 0.8462)
+check('a space after t', lambda: _rounded(after('t', ' ')), 0.4231)
+check('t after a space', lambda: _rounded(after(' ', 't')), 0.4063)
+check('a space before t', lambda: _rounded(before(' ', 't')), 0.52)
+check('what never followed: t after t', lambda: _rounded(after('t', 't')), 0.0)
+check('the, once t has come', lambda: _rounded(chance_of('the')), 0.3254)
+check('cat, once c has come', lambda: _rounded(chance_of('cat')), 0.6111)
+check('one letter alone: nothing to multiply', lambda: _rounded(chance_of('t')), 1.0)
 ```
 ```done
-11 of the 26 `t` are followed by `h`, and 11 of the 13 `h` come after `t`: 0.42 one way and 0.85 the other. Ask for `after('z', 'o')` and the computer most likely says `NaN`, not a number: no `z` was ever seen, so there is nothing to divide by. A table of letters like this is the first model in the course Language models.
+11 of the 26 `t` are followed by `h`, and 11 of the 13 `h` come after `t`: 0.42 one way and 0.85 the other. Ask for `after('z', 'o')` and Python most likely stops with a `ZeroDivisionError`: no `z` was ever seen, so there is nothing to divide by. A table of letters like this is the first model in the course Language models.
 ```
-```javascript answer
-const text = 'the cat sat on the mat and the rat sat on the hat that the cat had '
-  + 'then the rat ran and the cat ran after the rat to the tin of tea ';
+```python answer
+text = ('the cat sat on the mat and the rat sat on the hat that the cat had '
+        'then the rat ran and the cat ran after the rat to the tin of tea ')
 
-// How many times a letter and the one after it pass a test.
-function times(test) {
-  let n = 0;
-  for (let i = 0; i + 1 < text.length; i++) {
-    if (test(text[i], text[i + 1])) n += 1;
-  }
-  return n;
-}
+PAIRS = list(zip(text, text[1:]))
 
-function after(a, b) {
-  return times((last, next) => last === a && next === b) / times((last) => last === a);
-}
 
-function before(a, b) {
-  return times((last, next) => last === a && next === b) / times((last, next) => next === b);
-}
+def after(a, b):
+    followed = [two for one, two in PAIRS if one == a]
+    return followed.count(b) / len(followed)
 
-function chanceOf(word) {
-  let chance = 1;
-  for (let i = 0; i + 1 < word.length; i++) {
-    chance *= after(word[i], word[i + 1]);
-  }
-  return chance;
-}
 
-console.log('h, given that t came last:', after('t', 'h'));
-console.log('t, given that h came next:', before('t', 'h'));
-console.log('the, once t has come:     ', chanceOf('the'));
+def before(a, b):
+    preceded = [one for one, two in PAIRS if two == b]
+    return preceded.count(a) / len(preceded)
+
+
+def chance_of(word):
+    chance = 1
+    for one, two in zip(word, word[1:]):
+        chance *= after(one, two)
+    return chance
+
+
+print('h, given that t came last:', after('t', 'h'))
+print('t, given that h came next:', before('t', 'h'))
+print('the, once t has come:     ', chance_of('the'))
 ```
 
 ## Always the likeliest
@@ -792,81 +889,68 @@ Where two letters come after one as often as each other, take the one met first 
 
 > **Then.** Write `likeliest(a)`, and `greedy(first, n)`: `n` letters in all, each the likeliest after the one before.
 
-```javascript start greedy.js on
-// The letter that most often came after a; of two as often, the one met first in the text.
-function likeliest(a) {
-}
+```python start greedy.py on
+# The letter that most often came after a; of two as often, the one met first in the text.
+# A set forgets the order things were put in, so it cannot say which was met first.
+def likeliest(a):
+    pass
 
-// n letters, the first given, each the likeliest after the one before.
-function greedy(first, n) {
-}
 
-console.log(JSON.stringify(greedy('t', 20)));
+# n letters, the first given, each the likeliest after the one before. Write it after likeliest.
+# + puts one text after another: 'th' + 'e' is 'the'. said[-1] is the last letter of said.
+def greedy(first, n):
+    pass
+
+
+# repr shows a text between its quotes, so that a space at its end is seen.
+print(repr(greedy('t', 20)))
 ```
-```javascript tests
-{
-  check('after t, h and a space tie, and h was met first', () => likeliest('t'), 'h');
-  check('after h', () => likeliest('h'), 'e');
-  check('after a space', () => likeliest(' '), 't');
-  check('after a', () => likeliest('a'), 't');
-  check('twenty letters from t', () => greedy('t', 20), 'the the the the the ');
-  check('twelve from c', () => greedy('c', 12), 'cathe the th');
-  check('one letter is only the first', () => greedy('o', 1), 'o');
-}
+```python tests
+check('after t, h and a space tie, and h was met first', lambda: likeliest('t'), 'h')
+check('after h', lambda: likeliest('h'), 'e')
+check('after a space', lambda: likeliest(' '), 't')
+check('after a', lambda: likeliest('a'), 't')
+check('twenty letters from t', lambda: greedy('t', 20), 'the the the the the ')
+check('twelve from c', lambda: greedy('c', 12), 'cathe the th')
+check('one letter is only the first', lambda: greedy('o', 1), 'o')
 ```
 ```done
 the the the: once it comes back to a letter it has written, it goes round the same loop for ever. That is why models draw their words by chance: one that always takes the likeliest word tends to say the same thing over and over.
 ```
-```javascript answer
-const text = 'the cat sat on the mat and the rat sat on the hat that the cat had '
-  + 'then the rat ran and the cat ran after the rat to the tin of tea ';
+```python answer
+text = ('the cat sat on the mat and the rat sat on the hat that the cat had '
+        'then the rat ran and the cat ran after the rat to the tin of tea ')
 
-function times(test) {
-  let n = 0;
-  for (let i = 0; i + 1 < text.length; i++) {
-    if (test(text[i], text[i + 1])) n += 1;
-  }
-  return n;
-}
+PAIRS = list(zip(text, text[1:]))
 
-function after(a, b) {
-  return times((last, next) => last === a && next === b) / times((last) => last === a);
-}
 
-function before(a, b) {
-  return times((last, next) => last === a && next === b) / times((last, next) => next === b);
-}
+def after(a, b):
+    followed = [two for one, two in PAIRS if one == a]
+    return followed.count(b) / len(followed)
 
-function chanceOf(word) {
-  let chance = 1;
-  for (let i = 0; i + 1 < word.length; i++) {
-    chance *= after(word[i], word[i + 1]);
-  }
-  return chance;
-}
 
-function likeliest(a) {
-  let best = null;
-  let most = 0;
-  for (let i = 0; i + 1 < text.length; i++) {
-    if (text[i] !== a) continue;
-    const next = text[i + 1];
-    const n = times((last, one) => last === a && one === next);
-    if (n > most) {
-      best = next;
-      most = n;
-    }
-  }
-  return best;
-}
+def before(a, b):
+    preceded = [one for one, two in PAIRS if two == b]
+    return preceded.count(a) / len(preceded)
 
-function greedy(first, n) {
-  let said = first;
-  while (said.length < n) {
-    said += likeliest(said[said.length - 1]);
-  }
-  return said;
-}
+
+def chance_of(word):
+    chance = 1
+    for one, two in zip(word, word[1:]):
+        chance *= after(one, two)
+    return chance
+
+
+def likeliest(a):
+    followed = [two for one, two in PAIRS if one == a]
+    return max(followed, key=followed.count)
+
+
+def greedy(first, n):
+    said = first
+    while len(said) < n:
+        said += likeliest(said[-1])
+    return said
 ```
 
 ## Round and round
