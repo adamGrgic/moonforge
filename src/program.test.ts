@@ -143,9 +143,10 @@ test('In "The abstract in one sentence", a wrong name, a number in quotes and a 
   const lab = partOf(readFileSync(new URL('../courses/30-reading/01-twenty.md', import.meta.url), 'utf8'), '01-twenty.md').part.lessons[0]!;
   const told = (method: string, baseline: string, points: string, tasks: string): string[] => {
     const start = lab.start.replace("method = '?'", `method = ${method}`).replace("baseline = '?'", `baseline = ${baseline}`).replace('points = 0', `points = ${points}`).replace('tasks = 0', `tasks = ${tasks}`);
-    const said: string[] = [];
-    runInNewContext(joined(start, lab), { console: { log: (line: string) => said.push(line) } });
-    return readOutput(said.join('\n')).cases.map((one) => `${one.ok ? 'ok' : 'no'} ${one.says}`);
+    const ran = spawnSync('python3', ['-c', joined(start, lab)], { encoding: 'utf8' });
+    assert.equal(ran.error, undefined, 'python3 runs the lesson: put it on the PATH and run the tests again');
+    assert.equal(ran.status, 0, ran.stderr);
+    return readOutput(ran.stdout).cases.map((one) => `${one.ok ? 'ok' : 'no'} ${one.says}`);
   };
   assert.deepEqual(told("'Plain'", "'Lantern'", "'6.9'", '0'), [
     'no method: the name of what is new. Not yet.',
@@ -155,7 +156,7 @@ test('In "The abstract in one sentence", a wrong name, a number in quotes and a 
   ]);
   assert.deepEqual(told("'?'", "'Plain'", '5000', "'3'"), ['no method: the name of what is new. Not yet.', 'ok baseline: the name of what it is measured beside', 'no points: by how much it is better. Not yet.', 'no tasks: wanted as a number, so with no quotes round it. Not yet.']);
   assert.deepEqual(told("'Lantern'", "'Plain'", '6.9', '3').map((one) => one.slice(0, 3)), ['ok ', 'ok ', 'ok ', 'ok ']);
-  assert.deepEqual(lab.start.split('\n').filter((line) => line.startsWith('//') && line.length > 80), [], 'no comment of the start is cut off at the right of its cell');
+  assert.deepEqual(lab.start.split('\n').filter((line) => line.startsWith('#') && line.length > 80), [], 'no comment of the start is cut off at the right of its cell');
 });
 
 test('A check that wants only yes passes and fails as it did', () => {
