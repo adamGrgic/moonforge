@@ -12,7 +12,7 @@ A model gave `sat` a chance of 0.2, and `sat` came. How surprised should the mod
 - Chance 1/2: one halving. That is 1 **bit** of surprise.
 - Chance 1/8: three halvings, 3 bits.
 
-`Math.log2` does the counting. It says how many doublings make a number from 1: 3 for 8, and -1 for 1/2, since a halving is a doubling undone. So the surprise is `-Math.log2(p)`, for the chances in between too.
+`math.log2` does the counting. It says how many doublings make a number from 1: 3 for 8, and -1 for 1/2, since a halving is a doubling undone. So the surprise is `-math.log2(p)`, for the chances in between too.
 
 The chance of two words in a row is the first's chance times the second's given the first. So their surprises add.
 
@@ -30,96 +30,141 @@ The chance of two words in a row is the first's chance times the second's given 
 
 > **Try it.** Write `surprise(p)`, and watch it fall along the line.
 
-```javascript start surprise.js
-// How surprising it is that something with the chance p came, in bits.
-function surprise(p) {
-  return 0;
-}
+```python start surprise.py id=probml4-surprise-py
+import math  # brings in more to reckon with, such as `math.log2`
 
-for (const p of [1, 0.5, 0.125, 0.9, 0.2]) {
-  console.log('chance', p, 'surprise', surprise(p).toFixed(3), 'bits');
-}
-// `the` came with the chance 0.5, and then `sat` with the chance 0.2 given `the`.
-console.log('0.5 and then 0.2:', surprise(0.5 * 0.2).toFixed(3), 'bits');
 
-for (let i = 1; i <= 20; i++) {
-  const p = i / 20;
-  console.log('@line surprise', p, surprise(p));
-}
+# How surprising it is that something with the chance p came, in bits.
+def surprise(p):
+    return 0
+
+
+# Minus 0 is a number of its own in Python, -0.0, and `+ 0` makes it a plain 0.
+for p in [1, 0.5, 0.125, 0.9, 0.2]:
+    print('chance', p, 'surprise', f'{surprise(p) + 0:.3f}', 'bits')
+# `the` came with the chance 0.5, and then `sat` with the chance 0.2 given `the`.
+print('0.5 and then 0.2:', f'{surprise(0.5 * 0.2):.3f}', 'bits')
+
+for i in range(1, 21):  # i goes from 1 to 20: the end is not one of them
+    p = i / 20
+    print('@line surprise', p, surprise(p))
 ```
-```javascript tests
-{
-  const rounded = (one) => (Array.isArray(one) ? one.map(rounded)
-    : Number.isFinite(one) ? Math.round(one * 10000) / 10000 : String(one));
-  check('what was sure is no surprise', () => rounded(surprise(1)), 0);
-  check('a chance of 1/2 is 1 bit', () => rounded(surprise(0.5)), 1);
-  check('a chance of 1/8 is 3 bits', () => rounded(surprise(0.125)), 3);
-  check('a chance of 0.2', () => rounded(surprise(0.2)), 2.3219);
-  check('a chance of 0.9', () => rounded(surprise(0.9)), 0.152);
-  check('for two words in a row the surprises add', () => rounded(surprise(0.5 * 0.2) - surprise(0.5) - surprise(0.2)), 0);
-}
+```python tests
+from math import floor as _floor, isfinite as _isfinite
+
+
+def _rounded(one):
+    if isinstance(one, (list, tuple)):
+        return [_rounded(each) for each in one]
+    if isinstance(one, (int, float)) and _isfinite(one):
+        return _floor(one * 10000 + 0.5) / 10000
+    return one
+
+
+def _apart():
+    both, first, second = surprise(0.5 * 0.2), surprise(0.5), surprise(0.2)
+    return None if None in (both, first, second) else _rounded(both - first - second)
+
+
+check('what was sure is no surprise', lambda: _rounded(surprise(1)), 0.0)
+check('a chance of 1/2 is 1 bit', lambda: _rounded(surprise(0.5)), 1.0)
+check('a chance of 1/8 is 3 bits', lambda: _rounded(surprise(0.125)), 3.0)
+check('a chance of 0.2', lambda: _rounded(surprise(0.2)), 2.3219)
+check('a chance of 0.9', lambda: _rounded(surprise(0.9)), 0.152)
+check('for two words in a row the surprises add', _apart, 0.0)
 ```
 ```done
 A model that is sure and right is hardly surprised. One that gave what came a small chance pays for it in bits.
 ```
-```javascript answer
-function surprise(p) {
-  return -Math.log2(p);
-}
+```python answer
+import math
 
-for (const p of [1, 0.5, 0.125, 0.9, 0.2]) {
-  console.log('chance', p, 'surprise', surprise(p).toFixed(3), 'bits');
-}
-console.log('0.5 and then 0.2:', surprise(0.5 * 0.2).toFixed(3), 'bits');
 
-for (let i = 1; i <= 20; i++) {
-  const p = i / 20;
-  console.log('@line surprise', p, surprise(p));
-}
+def surprise(p):
+    return -math.log2(p)
+
+
+for p in [1, 0.5, 0.125, 0.9, 0.2]:
+    print('chance', p, 'surprise', f'{surprise(p) + 0:.3f}', 'bits')
+print('0.5 and then 0.2:', f'{surprise(0.5 * 0.2):.3f}', 'bits')
+
+for i in range(1, 21):
+    p = i / 20
+    print('@line surprise', p, surprise(p))
 ```
 
 ## A sure mistake
-What if the model gave the word that came the chance 0? It said the word was impossible, and the word came. Decide what `surprise(0)` gives, then run.
+What if the model gave the word that came the chance 0? It said the word was impossible, and the word came. Python's own `math.log2(0)` stops with an error. The tools that models are trained with go on there, and so does `log2` below. Decide what `surprise(0)` gives, then run.
 
 One such word, and the surprise of a whole text is endless along with it. Training code guards against this: no chance is taken as smaller than a tiny number, such as `1e-12`.
 
 > **Then.** Write your guess in `AT_ZERO`, and then `guarded(p)`: the surprise, with that guard.
 
-```javascript start guard.js on
-// Decided before the run: what surprise(0) gives.
-const AT_ZERO = null;
+```python start guard.py on
+# math.log2, but that it goes on at 0. However often 1 is halved it is never 0, so no number of
+# doublings will do: it gives minus infinity, which Python writes -math.inf.
+def log2(p):
+    if p == 0:
+        return -math.inf
+    return math.log2(p)
 
-// The surprise at p, where no chance counts as smaller than 1e-12.
-function guarded(p) {
-  return surprise(p);
-}
 
-console.log('surprise(0) is', surprise(0));
-console.log('guarded(0) is ', guarded(0));
+# The surprise as it was, with that logarithm.
+def surprise(p):
+    return -log2(p)
+
+
+# Decided before the run: what surprise(0) gives.
+AT_ZERO = None
+
+
+# The surprise at p, where no chance counts as smaller than 1e-12.
+def guarded(p):
+    return surprise(p)
+
+
+print('surprise(0) is', surprise(0))
+print('guarded(0) is ', guarded(0))
 ```
-```javascript tests
-{
-  const rounded = (one) => (Array.isArray(one) ? one.map(rounded)
-    : Number.isFinite(one) ? Math.round(one * 10000) / 10000 : String(one));
-  check('what surprise(0) gives', () => AT_ZERO, Infinity);
-  check('guarded at 0', () => rounded(guarded(0)), 39.8631);
-  check('guarded below the guard', () => rounded(guarded(1e-20)), 39.8631);
-  check('guarded leaves the rest alone', () => rounded([guarded(0.5), guarded(0.125), guarded(1)]), [1, 3, 0]);
-}
+```python tests
+from math import floor as _floor, inf as _inf, isfinite as _isfinite
+
+
+def _rounded(one):
+    if isinstance(one, (list, tuple)):
+        return [_rounded(each) for each in one]
+    if isinstance(one, (int, float)) and _isfinite(one):
+        return _floor(one * 10000 + 0.5) / 10000
+    return one
+
+
+check('what surprise(0) gives', lambda: AT_ZERO, _inf)
+check('guarded at 0', lambda: _rounded(guarded(0)), 39.8631)
+check('guarded below the guard', lambda: _rounded(guarded(1e-20)), 39.8631)
+check('guarded leaves the rest alone', lambda: _rounded([guarded(0.5), guarded(0.125), guarded(1)]), [1, 3, 0])
 ```
 ```done
-`Infinity`, and with the guard about 40 bits: a heavy price, but one that can be paid. Saying never is the costliest thing a model can get wrong.
+`inf`, and with the guard about 40 bits: a heavy price, but one that can be paid. Saying never is the costliest thing a model can get wrong.
 ```
-```javascript answer
-function surprise(p) {
-  return -Math.log2(p);
-}
+```python answer
+import math
 
-const AT_ZERO = Infinity;
 
-function guarded(p) {
-  return surprise(Math.max(p, 1e-12));
-}
+def log2(p):
+    if p == 0:
+        return -math.inf
+    return math.log2(p)
+
+
+def surprise(p):
+    return -log2(p)
+
+
+AT_ZERO = math.inf
+
+
+def guarded(p):
+    return surprise(max(p, 1e-12))
 ```
 
 # Entropy
@@ -140,67 +185,75 @@ A word with chance 0 never comes, so it adds nothing. Leave it out: the computer
 
 > **Try it.** Write `entropy(chances)`. The line is a coin's, for each chance of heads.
 
-```javascript start entropy.js
-function surprise(p) {
-  return -Math.log2(p);
-}
+```python start entropy.py id=probml4-entropy-py
+import math
 
-// The surprise that a draw with these chances brings on average, in bits.
-// For the hat of 0.5, 0.3 and 0.2: 0.5 * 1 + 0.3 * 1.737 + 0.2 * 2.322 = 1.485
-function entropy(chances) {
-  return 0;
-}
 
-console.log('a coin      ', entropy([0.5, 0.5]).toFixed(3));
-console.log('four alike  ', entropy([0.25, 0.25, 0.25, 0.25]).toFixed(3));
-console.log('the hat     ', entropy([0.5, 0.3, 0.2]).toFixed(3));
-console.log('nearly sure ', entropy([0.98, 0.01, 0.01]).toFixed(3));
-console.log('sure        ', entropy([1, 0, 0]).toFixed(3));
+def surprise(p):
+    return -math.log2(p)
 
-for (let i = 0; i <= 20; i++) {
-  const heads = i / 20;
-  console.log('@line entropy-of-a-coin', heads, entropy([heads, 1 - heads]));
-}
+
+# The surprise that a draw with these chances brings on average, in bits.
+# For the hat of 0.5, 0.3 and 0.2: 0.5 * 1 + 0.3 * 1.737 + 0.2 * 2.322 = 1.485
+# Do not ask for surprise(0): math.log2(0) stops Python with an error.
+def entropy(chances):
+    return 0
+
+
+print('a coin      ', f'{entropy([0.5, 0.5]):.3f}')
+print('four alike  ', f'{entropy([0.25, 0.25, 0.25, 0.25]):.3f}')
+print('the hat     ', f'{entropy([0.5, 0.3, 0.2]):.3f}')
+print('nearly sure ', f'{entropy([0.98, 0.01, 0.01]):.3f}')
+print('sure        ', f'{entropy([1, 0, 0]):.3f}')
+
+for i in range(21):
+    heads = i / 20
+    print('@line entropy-of-a-coin', heads, entropy([heads, 1 - heads]))
 ```
-```javascript tests
-{
-  const rounded = (one) => (Array.isArray(one) ? one.map(rounded)
-    : Number.isFinite(one) ? Math.round(one * 10000) / 10000 : String(one));
-  check('a coin is 1 bit', () => rounded(entropy([0.5, 0.5])), 1);
-  check('four words alike are 2 bits', () => rounded(entropy([0.25, 0.25, 0.25, 0.25])), 2);
-  check('the hat of 0.5, 0.3 and 0.2', () => rounded(entropy([0.5, 0.3, 0.2])), 1.4855);
-  check('a coin that lands heads 9 times in 10', () => rounded(entropy([0.9, 0.1])), 0.469);
-  check('a half and two quarters', () => rounded(entropy([0.5, 0.25, 0.25])), 1.5);
-  check('one word sure is 0 bits', () => rounded(entropy([1, 0, 0])), 0);
-  check('a word that never comes adds nothing', () => rounded(entropy([0.5, 0, 0.5])), 1);
-}
+```python tests
+from math import floor as _floor, isfinite as _isfinite
+
+
+def _rounded(one):
+    if isinstance(one, (list, tuple)):
+        return [_rounded(each) for each in one]
+    if isinstance(one, (int, float)) and _isfinite(one):
+        return _floor(one * 10000 + 0.5) / 10000
+    return one
+
+
+check('a coin is 1 bit', lambda: _rounded(entropy([0.5, 0.5])), 1.0)
+check('four words alike are 2 bits', lambda: _rounded(entropy([0.25, 0.25, 0.25, 0.25])), 2.0)
+check('the hat of 0.5, 0.3 and 0.2', lambda: _rounded(entropy([0.5, 0.3, 0.2])), 1.4855)
+check('a coin that lands heads 9 times in 10', lambda: _rounded(entropy([0.9, 0.1])), 0.469)
+check('a half and two quarters', lambda: _rounded(entropy([0.5, 0.25, 0.25])), 1.5)
+check('one word sure is 0 bits', lambda: _rounded(entropy([1, 0, 0])), 0.0)
+check('a word that never comes adds nothing', lambda: _rounded(entropy([0.5, 0, 0.5])), 1.0)
 ```
 ```done
 Flat chances, high entropy: the model is unsure. Sharp chances, low entropy: it has made up its mind.
 ```
-```javascript answer
-function surprise(p) {
-  return -Math.log2(p);
-}
+```python answer
+import math
 
-function entropy(chances) {
-  let sum = 0;
-  for (const p of chances) {
-    if (p > 0) sum += p * surprise(p);
-  }
-  return sum;
-}
 
-console.log('a coin      ', entropy([0.5, 0.5]).toFixed(3));
-console.log('four alike  ', entropy([0.25, 0.25, 0.25, 0.25]).toFixed(3));
-console.log('the hat     ', entropy([0.5, 0.3, 0.2]).toFixed(3));
-console.log('nearly sure ', entropy([0.98, 0.01, 0.01]).toFixed(3));
-console.log('sure        ', entropy([1, 0, 0]).toFixed(3));
+def surprise(p):
+    return -math.log2(p)
 
-for (let i = 0; i <= 20; i++) {
-  const heads = i / 20;
-  console.log('@line entropy-of-a-coin', heads, entropy([heads, 1 - heads]));
-}
+
+def entropy(chances):
+    return sum([p * surprise(p) for p in chances if p > 0])
+
+
+print('a coin      ', f'{entropy([0.5, 0.5]):.3f}')
+print('four alike  ', f'{entropy([0.25, 0.25, 0.25, 0.25]):.3f}')
+print('the hat     ', f'{entropy([0.5, 0.3, 0.2]):.3f}')
+print('nearly sure ', f'{entropy([0.98, 0.01, 0.01]):.3f}')
+print('sure        ', f'{entropy([1, 0, 0]):.3f}')
+
+for i in range(21):
+    heads = i / 20
+    print('@line entropy-of-a-coin', heads, entropy([heads, 1 - heads]))
 ```
 
 ## Which hat is the most unsure?
@@ -212,49 +265,46 @@ Which is the least sure, and which the most? Decide before you run it.
 
 > **Then.** Put the three names in `ORDER`, the highest entropy first.
 
-```javascript start unsure.js on
-const hats = {
-  halves: [0.5, 0.5, 0, 0],
-  leaning: [0.4, 0.3, 0.2, 0.1],
-  one: [0.7, 0.1, 0.1, 0.1],
-};
-
-// Decided before the run: the names of the hats, the highest entropy first.
-const ORDER = [];
-
-for (const [name, chances] of Object.entries(hats)) {
-  console.log(name.padEnd(8), entropy(chances).toFixed(3), 'bits');
+```python start unsure.py on
+# A table in braces gives each name a value: hats['one'] is the list beside 'one'.
+hats = {
+    'halves': [0.5, 0.5, 0, 0],
+    'leaning': [0.4, 0.3, 0.2, 0.1],
+    'one': [0.7, 0.1, 0.1, 0.1],
 }
+
+# Decided before the run: the names of the hats, each in quotes, the highest entropy first.
+ORDER = []
+
+for name, chances in hats.items():  # each name of the table with its value
+    print(f'{name:<8}', f'{entropy(chances):.3f}', 'bits')
 ```
-```javascript tests
-{
-  check('the order you decided', () => ORDER, ['leaning', 'one', 'halves']);
-  check('and the entropies agree', () => [...ORDER].sort((a, b) => entropy(hats[b]) - entropy(hats[a])), ORDER);
-}
+```python tests
+check('the order you decided', lambda: list(ORDER), ['leaning', 'one', 'halves'])
+check('and the entropies agree', lambda: sorted(ORDER, key=lambda name: entropy(hats[name]), reverse=True) == list(ORDER))
 ```
 ```done
 The halves are least unsure, at 1 bit: two words are left out entirely, and that rules out the most. A hat that leaves every word some chance stays unsure, even where it leans.
 ```
-```javascript answer
-function surprise(p) {
-  return -Math.log2(p);
+```python answer
+import math
+
+
+def surprise(p):
+    return -math.log2(p)
+
+
+def entropy(chances):
+    return sum([p * surprise(p) for p in chances if p > 0])
+
+
+hats = {
+    'halves': [0.5, 0.5, 0, 0],
+    'leaning': [0.4, 0.3, 0.2, 0.1],
+    'one': [0.7, 0.1, 0.1, 0.1],
 }
 
-function entropy(chances) {
-  let sum = 0;
-  for (const p of chances) {
-    if (p > 0) sum += p * surprise(p);
-  }
-  return sum;
-}
-
-const hats = {
-  halves: [0.5, 0.5, 0, 0],
-  leaning: [0.4, 0.3, 0.2, 0.1],
-  one: [0.7, 0.1, 0.1, 0.1],
-};
-
-const ORDER = ['leaning', 'one', 'halves'];
+ORDER = ['leaning', 'one', 'halves']
 ```
 
 ## The dial and the entropy
@@ -262,71 +312,67 @@ Softmax has a dial for how sharp a hat is: the temperature. Entropy measures how
 
 Where can the line go? Four words can be no more unsure than all alike, and no less than one of them sure.
 
-> **Then.** Write `entropyAt(scores, t)`: the entropy of the chances at the temperature `t`. The line is the entropy of four words, from cold to hot.
+> **Then.** Write `entropy_at(scores, t)`: the entropy of the chances at the temperature `t`. The line is the entropy of four words, from cold to hot.
 
-```javascript start dial.js on
-function softmax(scores) {
-  const largest = Math.max(...scores);
-  const raised = scores.map((score) => Math.exp(score - largest));
-  let sum = 0;
-  for (const one of raised) {
-    sum += one;
-  }
-  return raised.map((one) => one / sum);
-}
+```python start dial.py on
+def softmax(scores):
+    largest = max(scores)
+    raised = [math.exp(score - largest) for score in scores]
+    total = sum(raised)
+    return [one / total for one in raised]
 
-// The entropy of the chances that these scores give at the temperature t, in bits.
-function entropyAt(scores, t) {
-  return 0;
-}
 
-const scores = [2, 1, 0, -1];
-for (let i = 1; i <= 40; i++) {
-  const t = i / 10;
-  console.log('@line entropy-at-a-temperature', t, entropyAt(scores, t));
-}
+# The entropy of the chances that these scores give at the temperature t, in bits.
+def entropy_at(scores, t):
+    return 0
+
+
+scores = [2, 1, 0, -1]
+for i in range(1, 41):  # i goes from 1 to 40: the end is not one of them
+    t = i / 10
+    print('@line entropy-at-a-temperature', t, entropy_at(scores, t))
 ```
-```javascript tests
-{
-  const rounded = (one) => (Array.isArray(one) ? one.map(rounded)
-    : Number.isFinite(one) ? Math.round(one * 10000) / 10000 : String(one));
-  const scores = [2, 1, 0, -1];
-  check('at 1', () => rounded(entropyAt(scores, 1)), 1.367);
-  check('cold', () => rounded(entropyAt(scores, 0.25)), 0.1343);
-  check('hot', () => rounded(entropyAt(scores, 4)), 1.9451);
-  check('very cold, nearly 0', () => rounded(entropyAt(scores, 0.01)), 0);
-  check('very hot, nearly 2', () => Math.round(entropyAt(scores, 1000) * 100) / 100, 2);
-}
+```python tests
+from math import floor as _floor, isfinite as _isfinite
+
+
+def _rounded(one, parts=10000):
+    if isinstance(one, (int, float)) and _isfinite(one):
+        return _floor(one * parts + 0.5) / parts
+    return one
+
+
+_scores = [2, 1, 0, -1]
+check('at 1', lambda: _rounded(entropy_at(_scores, 1)), 1.367)
+check('cold', lambda: _rounded(entropy_at(_scores, 0.25)), 0.1343)
+check('hot', lambda: _rounded(entropy_at(_scores, 4)), 1.9451)
+check('very cold, nearly 0', lambda: _rounded(entropy_at(_scores, 0.01)), 0.0)
+check('very hot, nearly 2', lambda: _rounded(entropy_at(_scores, 1000), 100), 2.0)
 ```
 ```done
 From 0, one word sure, up towards 2 bits, all alike. Turning the temperature up raises the entropy, and that is all it does: the order of the words stays.
 ```
-```javascript answer
-function surprise(p) {
-  return -Math.log2(p);
-}
+```python answer
+import math
 
-function entropy(chances) {
-  let sum = 0;
-  for (const p of chances) {
-    if (p > 0) sum += p * surprise(p);
-  }
-  return sum;
-}
 
-function softmax(scores) {
-  const largest = Math.max(...scores);
-  const raised = scores.map((score) => Math.exp(score - largest));
-  let sum = 0;
-  for (const one of raised) {
-    sum += one;
-  }
-  return raised.map((one) => one / sum);
-}
+def surprise(p):
+    return -math.log2(p)
 
-function entropyAt(scores, t) {
-  return entropy(softmax(scores.map((score) => score / t)));
-}
+
+def entropy(chances):
+    return sum([p * surprise(p) for p in chances if p > 0])
+
+
+def softmax(scores):
+    largest = max(scores)
+    raised = [math.exp(score - largest) for score in scores]
+    total = sum(raised)
+    return [one / total for one in raised]
+
+
+def entropy_at(scores, t):
+    return entropy(softmax([score / t for score in scores]))
 ```
 
 # Cross-entropy
@@ -345,98 +391,98 @@ The truth is a coin, 0.7 for heads. The line tries beliefs from 0.05 to 0.95. Wh
 
 **In practice.** What the cross-entropy has above the entropy of the truth is called the KL divergence. It is also used to teach a small model from a large one: the large model's chances stand in for the truth, and training brings the divergence down.
 
-> **Try it.** Write `surprise` again, then `crossEntropy(p, q)`.
+> **Try it.** Write `surprise` again, then `cross_entropy(p, q)`.
 
-```javascript start cross.js
-// You wrote this two labs ago. Write it again.
-function surprise(p) {
-  return 0;
-}
+```python start cross.py id=probml4-cross-py
+import math
 
-function entropy(chances) {
-  let sum = 0;
-  for (const p of chances) {
-    if (p > 0) sum += p * surprise(p);
-  }
-  return sum;
-}
 
-// The surprise, on average, of a model that believes q when words come with the chances p.
-// With the truth 0.7 and 0.3, and the belief 0.5 and 0.5: 0.7 * 1 + 0.3 * 1 = 1
-// A word that never comes adds nothing, whatever the model believes of it: leave it out.
-function crossEntropy(p, q) {
-  return 0;
-}
+# You wrote this two labs ago. Write it again.
+def surprise(p):
+    return 0
 
-const truth = [0.7, 0.3];
-console.log('the entropy of the truth', entropy(truth).toFixed(3));
-console.log('believing 0.7 and 0.3   ', crossEntropy(truth, [0.7, 0.3]).toFixed(3));
-console.log('believing 0.5 and 0.5   ', crossEntropy(truth, [0.5, 0.5]).toFixed(3));
-console.log('believing 0.1 and 0.9   ', crossEntropy(truth, [0.1, 0.9]).toFixed(3));
 
-for (let i = 1; i < 20; i++) {
-  const heads = i / 20;
-  console.log('@line bits/cross-entropy', heads, crossEntropy(truth, [heads, 1 - heads]));
-  console.log('@line bits/entropy-of-the-truth', heads, entropy(truth));
-}
+# An `if` at the end of a list made in one line leaves out the things for which it is not so.
+def entropy(chances):
+    return sum([p * surprise(p) for p in chances if p > 0])
+
+
+# The surprise, on average, of a model that believes q when words come with the chances p.
+# With the truth 0.7 and 0.3, and the belief 0.5 and 0.5: 0.7 * 1 + 0.3 * 1 = 1
+# A word that never comes adds nothing, whatever the model believes of it: leave it out.
+# Its surprise may not even be asked for: math.log2(0) stops Python with an error.
+def cross_entropy(p, q):
+    return 0
+
+
+truth = [0.7, 0.3]
+print('the entropy of the truth', f'{entropy(truth):.3f}')
+print('believing 0.7 and 0.3   ', f'{cross_entropy(truth, [0.7, 0.3]):.3f}')
+print('believing 0.5 and 0.5   ', f'{cross_entropy(truth, [0.5, 0.5]):.3f}')
+print('believing 0.1 and 0.9   ', f'{cross_entropy(truth, [0.1, 0.9]):.3f}')
+
+for i in range(1, 20):  # i goes from 1 to 19: the end is not one of them
+    heads = i / 20
+    print('@line bits/cross-entropy', heads, cross_entropy(truth, [heads, 1 - heads]))
+    print('@line bits/entropy-of-the-truth', heads, entropy(truth))
 ```
-```javascript tests
-{
-  const rounded = (one) => (Array.isArray(one) ? one.map(rounded)
-    : Number.isFinite(one) ? Math.round(one * 10000) / 10000 : String(one));
-  const hat = [0.5, 0.3, 0.2];
-  check('surprise, written again: 1/2, 1/8 and 0.2', () => rounded([0.5, 0.125, 0.2].map(surprise)), [1, 3, 2.3219]);
-  check('a model that is right has the entropy of the truth', () => rounded(crossEntropy(hat, hat)), 1.4855);
-  check('a coin of 0.7 believed to be fair', () => rounded(crossEntropy([0.7, 0.3], [0.5, 0.5])), 1);
-  check('a fair coin believed to be 0.25', () => rounded(crossEntropy([0.5, 0.5], [0.25, 0.75])), 1.2075);
-  check('the hat believed the wrong way round', () => rounded(crossEntropy(hat, [0.2, 0.3, 0.5])), 1.8821);
-  check('a coin of 0.7 believed to be 0.9', () => rounded(crossEntropy([0.7, 0.3], [0.9, 0.1])), 1.103);
-  check('one word sure, and given 1 chance in 8', () => rounded(crossEntropy([0, 1, 0], [0.25, 0.125, 0.625])), 3);
-  check('a word that never comes adds nothing, though the model gives it 0 too', () => rounded(crossEntropy([1, 0], [1, 0])), 0);
-  check('of the beliefs from 0.05 to 0.95, the lowest is the entropy of the truth', () => {
-    let lowest = Infinity;
-    for (let i = 1; i < 20; i++) {
-      lowest = Math.min(lowest, crossEntropy([0.7, 0.3], [i / 20, 1 - i / 20]));
-    }
-    return rounded(lowest);
-  }, 0.8813);
-}
+```python tests
+from math import floor as _floor, isfinite as _isfinite
+
+
+def _rounded(one):
+    if isinstance(one, (list, tuple)):
+        return [_rounded(each) for each in one]
+    if isinstance(one, (int, float)) and _isfinite(one):
+        return _floor(one * 10000 + 0.5) / 10000
+    return one
+
+
+def _lowest():
+    tried = [cross_entropy([0.7, 0.3], [i / 20, 1 - i / 20]) for i in range(1, 20)]
+    return None if None in tried else _rounded(min(tried))
+
+
+_hat = [0.5, 0.3, 0.2]
+check('surprise, written again: 1/2, 1/8 and 0.2', lambda: _rounded([surprise(p) for p in [0.5, 0.125, 0.2]]), [1, 3, 2.3219])
+check('a model that is right has the entropy of the truth', lambda: _rounded(cross_entropy(_hat, _hat)), 1.4855)
+check('a coin of 0.7 believed to be fair', lambda: _rounded(cross_entropy([0.7, 0.3], [0.5, 0.5])), 1.0)
+check('a fair coin believed to be 0.25', lambda: _rounded(cross_entropy([0.5, 0.5], [0.25, 0.75])), 1.2075)
+check('the hat believed the wrong way round', lambda: _rounded(cross_entropy(_hat, [0.2, 0.3, 0.5])), 1.8821)
+check('a coin of 0.7 believed to be 0.9', lambda: _rounded(cross_entropy([0.7, 0.3], [0.9, 0.1])), 1.103)
+check('one word sure, and given 1 chance in 8', lambda: _rounded(cross_entropy([0, 1, 0], [0.25, 0.125, 0.625])), 3.0)
+check('a word that never comes adds nothing, though the model gives it 0 too', lambda: _rounded(cross_entropy([1, 0], [1, 0])), 0.0)
+check('of the beliefs from 0.05 to 0.95, the lowest is the entropy of the truth', _lowest, 0.8813)
 ```
 ```done
 The line is lowest at 0.7, where the belief is the truth, and there it touches the entropy. A model cannot do better than be right.
 ```
-```javascript answer
-function surprise(p) {
-  return -Math.log2(p);
-}
+```python answer
+import math
 
-function entropy(chances) {
-  let sum = 0;
-  for (const p of chances) {
-    if (p > 0) sum += p * surprise(p);
-  }
-  return sum;
-}
 
-function crossEntropy(p, q) {
-  let sum = 0;
-  for (let i = 0; i < p.length; i++) {
-    if (p[i] > 0) sum += p[i] * surprise(q[i]);
-  }
-  return sum;
-}
+def surprise(p):
+    return -math.log2(p)
 
-const truth = [0.7, 0.3];
-console.log('the entropy of the truth', entropy(truth).toFixed(3));
-console.log('believing 0.7 and 0.3   ', crossEntropy(truth, [0.7, 0.3]).toFixed(3));
-console.log('believing 0.5 and 0.5   ', crossEntropy(truth, [0.5, 0.5]).toFixed(3));
-console.log('believing 0.1 and 0.9   ', crossEntropy(truth, [0.1, 0.9]).toFixed(3));
 
-for (let i = 1; i < 20; i++) {
-  const heads = i / 20;
-  console.log('@line bits/cross-entropy', heads, crossEntropy(truth, [heads, 1 - heads]));
-  console.log('@line bits/entropy-of-the-truth', heads, entropy(truth));
-}
+def entropy(chances):
+    return sum([p * surprise(p) for p in chances if p > 0])
+
+
+def cross_entropy(p, q):
+    return sum([comes * surprise(believed) for comes, believed in zip(p, q) if comes > 0])
+
+
+truth = [0.7, 0.3]
+print('the entropy of the truth', f'{entropy(truth):.3f}')
+print('believing 0.7 and 0.3   ', f'{cross_entropy(truth, [0.7, 0.3]):.3f}')
+print('believing 0.5 and 0.5   ', f'{cross_entropy(truth, [0.5, 0.5]):.3f}')
+print('believing 0.1 and 0.9   ', f'{cross_entropy(truth, [0.1, 0.9]):.3f}')
+
+for i in range(1, 20):
+    heads = i / 20
+    print('@line bits/cross-entropy', heads, cross_entropy(truth, [heads, 1 - heads]))
+    print('@line bits/entropy-of-the-truth', heads, entropy(truth))
 ```
 
 ## A belief of 0
@@ -446,58 +492,87 @@ A common mend is to **smooth** the belief, by mixing it with a flat one. A share
 
 > **Then.** Write `smoothed(q, a)`. Put in `BEST` which of 0.01, 0.1, 0.3 and 0.5 gives the lowest cross-entropy here.
 
-```javascript start smooth.js on
-const came = [0.6, 0.3, 0.1];
-const sure = [0.7, 0.3, 0];
+```python start smooth.py on
+came = [0.6, 0.3, 0.1]
+sure = [0.7, 0.3, 0]
 
-// The belief q, with a share a of all the chance spread evenly over every word.
-function smoothed(q, a) {
-  return q;
-}
 
-for (const a of [0.01, 0.1, 0.3, 0.5]) {
-  console.log('smoothed by', a, ':', crossEntropy(came, smoothed(sure, a)).toFixed(4), 'bits');
-}
+# math.log2(0) stops Python with an error. This surprise goes on there, as the tools that models
+# are trained with do: what was called impossible, and came, is an endless surprise, `math.inf`.
+def surprise(p):
+    if p == 0:
+        return math.inf
+    return -math.log2(p)
 
-// The share, of the four, that gives the lowest cross-entropy.
-const BEST = null;
+
+# The belief q, with a share a of all the chance spread evenly over every word.
+def smoothed(q, a):
+    return q
+
+
+for a in [0.01, 0.1, 0.3, 0.5]:
+    print('smoothed by', a, ':', f'{cross_entropy(came, smoothed(sure, a)):.4f}', 'bits')
+
+# The share, of the four, that gives the lowest cross-entropy.
+BEST = None
 ```
-```javascript tests
-{
-  const rounded = (one) => (Array.isArray(one) ? one.map(rounded)
-    : Number.isFinite(one) ? Math.round(one * 10000) / 10000 : String(one));
-  check('smoothed by 0.1', () => rounded(smoothed([0.7, 0.3, 0], 0.1)), [0.6633, 0.3033, 0.0333]);
-  check('smoothed by 0 is as it was', () => rounded(smoothed([0.7, 0.3, 0], 0)), [0.7, 0.3, 0]);
-  check('smoothed by 1 is flat', () => rounded(smoothed([1, 0, 0, 0], 1)), [0.25, 0.25, 0.25, 0.25]);
-  check('it still adds up to 1', () => rounded(smoothed([0.2, 0.5, 0.3], 0.4).reduce((sum, one) => sum + one, 0)), 1);
-  check('the cross-entropy is no longer endless', () => rounded(crossEntropy(came, smoothed(sure, 0.1))), 1.3623);
-  check('the best of the four', () => BEST, 0.3);
-}
+```python tests
+from math import floor as _floor, inf as _inf, isfinite as _isfinite
+
+
+def _rounded(one):
+    if isinstance(one, (list, tuple)):
+        return [_rounded(each) for each in one]
+    if isinstance(one, (int, float)) and _isfinite(one):
+        return _floor(one * 10000 + 0.5) / 10000
+    return one
+
+
+def _total(row):
+    return row if row is None else _rounded(sum(row))
+
+
+def _kept():
+    kept = [0.7, 0.3, 0]
+    smoothed(kept, 0.5)
+    return kept
+
+
+check('smoothed by 0.1', lambda: _rounded(smoothed([0.7, 0.3, 0], 0.1)), [0.6633, 0.3033, 0.0333])
+check('smoothed by 0 is as it was', lambda: _rounded(smoothed([0.7, 0.3, 0], 0)), [0.7, 0.3, 0])
+check('smoothed by 1 is flat', lambda: _rounded(smoothed([1, 0, 0, 0], 1)), [0.25, 0.25, 0.25, 0.25])
+check('it still adds up to 1', lambda: _total(smoothed([0.2, 0.5, 0.3], 0.4)), 1.0)
+check('before it is smoothed, the cross-entropy is endless', lambda: cross_entropy(came, sure), _inf)
+check('the cross-entropy is no longer endless', lambda: _rounded(cross_entropy(came, smoothed(sure, 0.1))), 1.3623)
+check('the belief is left as it was', _kept, [0.7, 0.3, 0])
+check('the best of the four', lambda: BEST, 0.3)
 ```
 ```done
 0.3 here. Too little, and the rare word still costs much. Too much, and what the model did know is blurred away. The best share depends on how wrong the model is, so it is found by trying.
 ```
-```javascript answer
-function surprise(p) {
-  return -Math.log2(p);
-}
+```python answer
+import math
 
-function crossEntropy(p, q) {
-  let sum = 0;
-  for (let i = 0; i < p.length; i++) {
-    if (p[i] > 0) sum += p[i] * surprise(q[i]);
-  }
-  return sum;
-}
 
-const came = [0.6, 0.3, 0.1];
-const sure = [0.7, 0.3, 0];
+def cross_entropy(p, q):
+    return sum([comes * surprise(believed) for comes, believed in zip(p, q) if comes > 0])
 
-function smoothed(q, a) {
-  return q.map((one) => (1 - a) * one + a / q.length);
-}
 
-const BEST = 0.3;
+came = [0.6, 0.3, 0.1]
+sure = [0.7, 0.3, 0]
+
+
+def surprise(p):
+    if p == 0:
+        return math.inf
+    return -math.log2(p)
+
+
+def smoothed(q, a):
+    return [(1 - a) * one + a / len(q) for one in q]
+
+
+BEST = 0.3
 ```
 
 # The loss of one right answer
@@ -509,9 +584,9 @@ Then the cross-entropy is short. Every word but the right one is multiplied by 0
 That is the **loss** in training code, in two steps:
 
 1. Softmax makes the model's scores into chances.
-2. The loss is `-Math.log` of the chance it gave the right word.
+2. The loss is `-math.log` of the chance it gave the right word.
 
-`Math.log` is the natural logarithm. It is like `Math.log2`, but counts multiplying by e where that counts doubling. Its unit is the **nat**, and 1 bit is 0.693 nats.
+`math.log` is the natural logarithm. It is like `math.log2`, but counts multiplying by e where that counts doubling. Its unit is the **nat**, and 1 bit is 0.693 nats.
 
 Sure and right costs nearly 0. Sure and wrong costs much.
 
@@ -529,212 +604,294 @@ lse -.-> loss
 
 > **Try it.** Write `loss(scores, right)`, where `right` is the place of the word that came.
 
-```javascript start loss.js
-function softmax(scores) {
-  const largest = Math.max(...scores);
-  const raised = scores.map((score) => Math.exp(score - largest));
-  let sum = 0;
-  for (const one of raised) {
-    sum += one;
-  }
-  return raised.map((one) => one / sum);
-}
+```python start loss.py id=probml4-loss-py
+import math
 
-// What a model with these scores pays when the word at the place `right` came, in nats.
-function loss(scores, right) {
-  return 0;
-}
 
-console.log('sure and right ', loss([6, 0, 0, 0], 0).toFixed(3));
-console.log('unsure         ', loss([0, 0, 0, 0], 0).toFixed(3));
-console.log('sure and wrong ', loss([6, 0, 0, 0], 1).toFixed(3));
+def softmax(scores):
+    largest = max(scores)
+    raised = [math.exp(score - largest) for score in scores]
+    total = sum(raised)
+    return [one / total for one in raised]
 
-// The score of the right word goes up from -4 to 6, and the other three stay at 0.
-for (let score = -4; score <= 6; score += 0.5) {
-  console.log('@line loss', score, loss([score, 0, 0, 0], 0));
-}
+
+# What a model with these scores pays when the word at the place `right` came, in nats.
+def loss(scores, right):
+    return 0
+
+
+print('sure and right ', f'{loss([6, 0, 0, 0], 0):.3f}')
+print('unsure         ', f'{loss([0, 0, 0, 0], 0):.3f}')
+print('sure and wrong ', f'{loss([6, 0, 0, 0], 1):.3f}')
+
+# The score of the right word goes up from -4 to 6, and the other three stay at 0.
+for i in range(21):
+    score = -4 + i / 2
+    print('@line loss', score, loss([score, 0, 0, 0], 0))
 ```
-```javascript tests
-{
-  const rounded = (one) => (Array.isArray(one) ? one.map(rounded)
-    : Number.isFinite(one) ? Math.round(one * 10000) / 10000 : String(one));
-  check('the scores 2, 1, 0 and -1 when the first word came', () => rounded(loss([2, 1, 0, -1], 0)), 0.4402);
-  check('and when the last came', () => rounded(loss([2, 1, 0, -1], 3)), 3.4402);
-  check('two words alike', () => rounded(loss([0, 0], 1)), 0.6931);
-  check('four words alike', () => rounded(loss([0, 0, 0, 0], 2)), 1.3863);
-  check('three scores when the likeliest word came', () => rounded(loss([-2, 3, 0.5], 1)), 0.0851);
-  check('and when the least likely came', () => rounded(loss([-2, 3, 0.5], 0)), 5.0851);
-  check('a very large score, and right', () => rounded(loss([1000, 0], 0)), 0);
-}
+```python tests
+from math import floor as _floor, isfinite as _isfinite
+
+
+def _rounded(one):
+    if isinstance(one, (list, tuple)):
+        return [_rounded(each) for each in one]
+    if isinstance(one, (int, float)) and _isfinite(one):
+        return _floor(one * 10000 + 0.5) / 10000
+    return one
+
+
+check('the scores 2, 1, 0 and -1 when the first word came', lambda: _rounded(loss([2, 1, 0, -1], 0)), 0.4402)
+check('and when the last came', lambda: _rounded(loss([2, 1, 0, -1], 3)), 3.4402)
+check('two words alike', lambda: _rounded(loss([0, 0], 1)), 0.6931)
+check('four words alike', lambda: _rounded(loss([0, 0, 0, 0], 2)), 1.3863)
+check('three scores when the likeliest word came', lambda: _rounded(loss([-2, 3, 0.5], 1)), 0.0851)
+check('and when the least likely came', lambda: _rounded(loss([-2, 3, 0.5], 0)), 5.0851)
+check('a very large score, and right', lambda: _rounded(loss([1000, 0], 0)), 0.0)
 ```
 ```done
 This is the loss a training loop works out for each word, and the line is its curve: steep where the model was wrong, flat where it was right.
 ```
-```javascript answer
-function softmax(scores) {
-  const largest = Math.max(...scores);
-  const raised = scores.map((score) => Math.exp(score - largest));
-  let sum = 0;
-  for (const one of raised) {
-    sum += one;
-  }
-  return raised.map((one) => one / sum);
-}
+```python answer
+import math
 
-function loss(scores, right) {
-  return -Math.log(softmax(scores)[right]);
-}
 
-console.log('sure and right ', loss([6, 0, 0, 0], 0).toFixed(3));
-console.log('unsure         ', loss([0, 0, 0, 0], 0).toFixed(3));
-console.log('sure and wrong ', loss([6, 0, 0, 0], 1).toFixed(3));
+def softmax(scores):
+    largest = max(scores)
+    raised = [math.exp(score - largest) for score in scores]
+    total = sum(raised)
+    return [one / total for one in raised]
 
-for (let score = -4; score <= 6; score += 0.5) {
-  console.log('@line loss', score, loss([score, 0, 0, 0], 0));
-}
+
+def loss(scores, right):
+    return -math.log(softmax(scores)[right])
+
+
+print('sure and right ', f'{loss([6, 0, 0, 0], 0):.3f}')
+print('unsure         ', f'{loss([0, 0, 0, 0], 0):.3f}')
+print('sure and wrong ', f'{loss([6, 0, 0, 0], 1):.3f}')
+
+for i in range(21):
+    score = -4 + i / 2
+    print('@line loss', score, loss([score, 0, 0, 0], 0))
 ```
 
 ## Without making the chance first
-`loss([1000, 0], 1)` gives `Infinity`. The chance rounds to 0 before its logarithm is taken. Yet the loss is no more than 1000: the model was sure by a score of 1000, and wrong.
+In `loss([1000, 0], 1)` the chance rounds to 0 before its logarithm is taken. `math.log(0)` stops Python with an error, and the tools that models are trained with go on: there the loss is `inf`. Yet the loss is no more than 1000: the model was sure by a score of 1000, and wrong.
 
-The logarithm undoes the `Math.exp` inside softmax. So `-Math.log` of the right word's chance is the logarithm of the sum of `Math.exp` of every score, less the right word's score. In that sum, take the largest away first.
+The logarithm undoes the `math.exp` inside softmax. So `-math.log` of the right word's chance is the logarithm of the sum of `math.exp` of every score, less the right word's score. In that sum, take the largest away first.
 
-> **Then.** Write `stableLoss(scores, right)` that way, with no chance made.
+> **Then.** Write `stable_loss(scores, right)` that way, with no chance made.
 
-```javascript start stable.js on
-// The same loss, worked out without making a chance.
-function stableLoss(scores, right) {
-  return loss(scores, right);
-}
+```python start stable.py on
+# The logarithm of a chance. At 0 math.log stops with an error. This goes on with minus infinity,
+# `-math.inf`, as the tools that models are trained with do.
+def log(chance):
+    if chance == 0:
+        return -math.inf
+    return math.log(chance)
 
-console.log('sure and right:', stableLoss([1000, 0], 0));
-console.log('sure and wrong:', stableLoss([1000, 0], 1), ' where loss says', loss([1000, 0], 1));
+
+# The loss as it was, with that logarithm.
+def loss(scores, right):
+    return -log(softmax(scores)[right])
+
+
+# The same loss, worked out without making a chance.
+def stable_loss(scores, right):
+    return loss(scores, right)
+
+
+print('sure and right:', stable_loss([1000, 0], 0))
+print('sure and wrong:', stable_loss([1000, 0], 1), ' where loss says', loss([1000, 0], 1))
 ```
-```javascript tests
-{
-  const rounded = (one) => (Array.isArray(one) ? one.map(rounded)
-    : Number.isFinite(one) ? Math.round(one * 10000) / 10000 : String(one));
-  check('sure by 1000, and wrong', () => rounded(stableLoss([1000, 0], 1)), 1000);
-  check('sure by 1000, and right', () => rounded(stableLoss([1000, 0], 0)), 0);
-  check('the scores 2, 1, 0 and -1, and the last came', () => rounded(stableLoss([2, 1, 0, -1], 3)), 3.4402);
-  check('two words alike', () => rounded(stableLoss([0, 0], 1)), 0.6931);
-  check('scores far below 0', () => rounded(stableLoss([-1000, -1001], 1)), 1.3133);
-}
+```python tests
+from math import floor as _floor, isfinite as _isfinite
+
+
+def _rounded(one):
+    if isinstance(one, (list, tuple)):
+        return [_rounded(each) for each in one]
+    if isinstance(one, (int, float)) and _isfinite(one):
+        return _floor(one * 10000 + 0.5) / 10000
+    return one
+
+
+def _kept():
+    kept = [1, 3, 2]
+    stable_loss(kept, 0)
+    return kept
+
+
+check('sure by 1000, and wrong', lambda: _rounded(stable_loss([1000, 0], 1)), 1000.0)
+check('sure by 1000, and right', lambda: _rounded(stable_loss([1000, 0], 0)), 0.0)
+check('the scores 2, 1, 0 and -1, and the last came', lambda: _rounded(stable_loss([2, 1, 0, -1], 3)), 3.4402)
+check('two words alike', lambda: _rounded(stable_loss([0, 0], 1)), 0.6931)
+check('scores far below 0', lambda: _rounded(stable_loss([-1000, -1001], 1)), 1.3133)
+check('the scores are left as they were', _kept, [1, 3, 2])
 ```
 ```done
-1000, and not `Infinity`. Training code gives the scores straight to its loss for this, and never makes the chances first.
+1000, and not `inf`. Training code gives the scores straight to its loss for this, and never makes the chances first.
 ```
-```javascript answer
-function softmax(scores) {
-  const largest = Math.max(...scores);
-  const raised = scores.map((score) => Math.exp(score - largest));
-  let sum = 0;
-  for (const one of raised) {
-    sum += one;
-  }
-  return raised.map((one) => one / sum);
-}
+```python answer
+import math
 
-function loss(scores, right) {
-  return -Math.log(softmax(scores)[right]);
-}
 
-function stableLoss(scores, right) {
-  const largest = Math.max(...scores);
-  let sum = 0;
-  for (const score of scores) {
-    sum += Math.exp(score - largest);
-  }
-  return largest + Math.log(sum) - scores[right];
-}
+def softmax(scores):
+    largest = max(scores)
+    raised = [math.exp(score - largest) for score in scores]
+    total = sum(raised)
+    return [one / total for one in raised]
+
+
+def log(chance):
+    if chance == 0:
+        return -math.inf
+    return math.log(chance)
+
+
+def loss(scores, right):
+    return -log(softmax(scores)[right])
+
+
+def stable_loss(scores, right):
+    largest = max(scores)
+    total = sum([math.exp(score - largest) for score in scores])
+    return largest + math.log(total) - scores[right]
 ```
 
 # The loss of a text
 ## Nothing to begin from
 Now all of it at once. A small model has a row of scores for each last word: `scores[a][b]` is its score for the word at place `b`, given that the word at place `a` came last.
 
-Its loss on a text is the **mean**, or average, of its loss on each next word: softmax of the row of the last word, then `-Math.log` of the chance of the word that came. The mean and not the sum, so that long and short texts can be compared. It is counted for each word, or each **token**, as the pieces a model reads are called.
+Its loss on a text is the **mean**, or average, of its loss on each next word: softmax of the row of the last word, then `-log` of the chance of the word that came. The mean and not the sum, so that long and short texts can be compared. It is counted for each word, or each **token**, as the pieces a model reads are called.
 
-Write softmax again, then `lossOf(scores, text)`.
+Write softmax again, then `loss_of(scores, text)`.
 
 A model whose scores are all 0 knows nothing. What is its loss on a text of these four words? Decide, then run.
 
 **In practice.** In training, the loss is also worked out on text kept apart, which the model does not learn from. Once it stops falling there, training can be ended, even if the loss on the training text still falls. That is called early stopping.
 
-> **Try it.** Write `softmax` and `lossOf`.
+> **Try it.** Write `softmax` and `loss_of`.
 
-```javascript start text.js
-const words = ['the', 'cat', 'sat', 'mat'];
-// A text, as the places of its words: the cat sat the mat sat the cat sat
-const text = [0, 1, 2, 0, 3, 2, 0, 1, 2];
+```python start text.py id=probml4-text-py
+import math
 
-// A model that knows nothing, and one that has learned from texts like this one.
-const blank = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
-const taught = [[-2, 2, -2, 1], [-2, -2, 3, -2], [3, -2, -2, -2], [-2, -2, 3, -2]];
+words = ['the', 'cat', 'sat', 'mat']
+# A text, as the places of its words: the cat sat the mat sat the cat sat
+text = [0, 1, 2, 0, 3, 2, 0, 1, 2]
 
-function softmax(scores) {
-}
+# A model that knows nothing, and one that has learned from texts like this one.
+blank = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]
+taught = [[-2, 2, -2, 1], [-2, -2, 3, -2], [3, -2, -2, -2], [-2, -2, 3, -2]]
 
-// The first word has nothing before it: a text of 9 words has 8 next words.
-function lossOf(scores, text) {
-}
 
-// A second text, which the model that has learned finds unlikely: sat cat the
-const odd = [2, 1, 0];
-const said = (loss) => (typeof loss === 'number' ? loss.toFixed(3) : 'nothing yet');
-console.log('the text:    knows nothing', said(lossOf(blank, text)));
-console.log('the text:    has learned  ', said(lossOf(taught, text)));
-console.log('sat cat the: knows nothing', said(lossOf(blank, odd)));
-console.log('sat cat the: has learned  ', said(lossOf(taught, odd)));
+# The logarithm of a chance: math.log, but that at 0, where math.log stops with an error, this goes
+# on with minus infinity, `-math.inf`, as the tools that models are trained with do.
+def log(chance):
+    if chance == 0:
+        return -math.inf
+    return math.log(chance)
+
+
+# `pass` does nothing: write your own lines in its place. Until then a function gives None.
+def softmax(scores):
+    pass
+
+
+# The first word has nothing before it: a text of 9 words has 8 next words.
+def loss_of(scores, text):
+    pass
+
+
+# A second text, which the model that has learned finds unlikely: sat cat the
+odd = [2, 1, 0]
+
+
+def said(loss):
+    if loss is None:
+        return 'nothing yet'
+    return f'{loss:.3f}'
+
+
+print('the text:    knows nothing', said(loss_of(blank, text)))
+print('the text:    has learned  ', said(loss_of(taught, text)))
+print('sat cat the: knows nothing', said(loss_of(blank, odd)))
+print('sat cat the: has learned  ', said(loss_of(taught, odd)))
 ```
-```javascript tests
-{
-  const rounded = (one) => (Array.isArray(one) ? one.map(rounded)
-    : Number.isFinite(one) ? Math.round(one * 10000) / 10000 : String(one));
-  check('softmax of 2, 1, 0 and -1', () => rounded(softmax([2, 1, 0, -1])), [0.6439, 0.2369, 0.0871, 0.0321]);
-  check('softmax of large scores', () => rounded(softmax([1002, 1001, 1000])), [0.6652, 0.2447, 0.09]);
-  check('softmax where the largest stands in the middle', () => rounded(softmax([0, 1000, 1])), [0, 1, 0]);
-  check('a model that knows nothing pays log 4 for each word', () => rounded(lossOf(blank, text)), 1.3863);
-  check('and the same on a shorter text: it is the mean, not the sum', () => rounded(lossOf(blank, [0, 1, 2])), 1.3863);
-  check('the model that has learned, on the text', () => rounded(lossOf(taught, text)), 0.2649);
-  check('on two words: cat, given that the came last', () => rounded(lossOf(taught, [0, 1])), 0.3397);
-  check('on a text it finds unlikely: sat cat the', () => rounded(lossOf(taught, [2, 1, 0])), 5.02);
-}
+```python tests
+from math import floor as _floor, inf as _inf, isfinite as _isfinite
+
+
+def _rounded(one):
+    if isinstance(one, (list, tuple)):
+        return [_rounded(each) for each in one]
+    if isinstance(one, (int, float)) and _isfinite(one):
+        return _floor(one * 10000 + 0.5) / 10000
+    return one
+
+
+def _kept():
+    kept = [1, 3, 2]
+    softmax(kept)
+    return kept
+
+
+check('softmax of 2, 1, 0 and -1', lambda: _rounded(softmax([2, 1, 0, -1])), [0.6439, 0.2369, 0.0871, 0.0321])
+check('softmax of large scores', lambda: _rounded(softmax([1002, 1001, 1000])), [0.6652, 0.2447, 0.09])
+check('softmax where the largest stands in the middle', lambda: _rounded(softmax([0, 1000, 1])), [0, 1, 0])
+check('softmax leaves the scores as they were', _kept, [1, 3, 2])
+check('a model that knows nothing pays log 4 for each word', lambda: _rounded(loss_of(blank, text)), 1.3863)
+check('and the same on a shorter text: it is the mean, not the sum', lambda: _rounded(loss_of(blank, [0, 1, 2])), 1.3863)
+check('the model that has learned, on the text', lambda: _rounded(loss_of(taught, text)), 0.2649)
+check('on two words: cat, given that the came last', lambda: _rounded(loss_of(taught, [0, 1])), 0.3397)
+check('on a text it finds unlikely: sat cat the', lambda: _rounded(loss_of(taught, [2, 1, 0])), 5.02)
+check('a word that came with the chance 0 costs without end', lambda: loss_of([[1000, 0], [0, 0]], [0, 1]), _inf)
 ```
 ```done
 This is the number a training loop prints: the mean loss for each token, in nats. Knowing nothing about four words costs log 4, which is 1.386, on any text. The model that has learned pays less only on text like what it learned from: 0.265 on the text it predicts well, and 5.020 on `sat cat the`, far more than knowing nothing. And e to the power of this loss is the **perplexity**: 4 for a model that knows nothing of four words.
 ```
-```javascript answer
-const words = ['the', 'cat', 'sat', 'mat'];
-const text = [0, 1, 2, 0, 3, 2, 0, 1, 2];
+```python answer
+import math
 
-const blank = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
-const taught = [[-2, 2, -2, 1], [-2, -2, 3, -2], [3, -2, -2, -2], [-2, -2, 3, -2]];
+words = ['the', 'cat', 'sat', 'mat']
+text = [0, 1, 2, 0, 3, 2, 0, 1, 2]
 
-function softmax(scores) {
-  const largest = Math.max(...scores);
-  const raised = scores.map((score) => Math.exp(score - largest));
-  let sum = 0;
-  for (const one of raised) {
-    sum += one;
-  }
-  return raised.map((one) => one / sum);
-}
+blank = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]
+taught = [[-2, 2, -2, 1], [-2, -2, 3, -2], [3, -2, -2, -2], [-2, -2, 3, -2]]
 
-function lossOf(scores, text) {
-  let sum = 0;
-  for (let i = 0; i + 1 < text.length; i++) {
-    sum += -Math.log(softmax(scores[text[i]])[text[i + 1]]);
-  }
-  return sum / (text.length - 1);
-}
 
-const odd = [2, 1, 0];
-const said = (loss) => (typeof loss === 'number' ? loss.toFixed(3) : 'nothing yet');
-console.log('the text:    knows nothing', said(lossOf(blank, text)));
-console.log('the text:    has learned  ', said(lossOf(taught, text)));
-console.log('sat cat the: knows nothing', said(lossOf(blank, odd)));
-console.log('sat cat the: has learned  ', said(lossOf(taught, odd)));
+def log(chance):
+    if chance == 0:
+        return -math.inf
+    return math.log(chance)
+
+
+def softmax(scores):
+    largest = max(scores)
+    raised = [math.exp(score - largest) for score in scores]
+    total = sum(raised)
+    return [one / total for one in raised]
+
+
+def loss_of(scores, text):
+    losses = [-log(softmax(scores[before])[after]) for before, after in zip(text, text[1:])]
+    return sum(losses) / len(losses)
+
+
+odd = [2, 1, 0]
+
+
+def said(loss):
+    if loss is None:
+        return 'nothing yet'
+    return f'{loss:.3f}'
+
+
+print('the text:    knows nothing', said(loss_of(blank, text)))
+print('the text:    has learned  ', said(loss_of(taught, text)))
+print('sat cat the: knows nothing', said(loss_of(blank, odd)))
+print('sat cat the: has learned  ', said(loss_of(taught, odd)))
 ```
 
 ## A model made of counts
@@ -742,67 +899,87 @@ Earlier in this course, a hat was made for each last word by counting. Make the 
 
 On the text it was counted from, can any model do better? Decide, then run: will its loss be above the taught model's 0.265, or below?
 
-> **Then.** Write `counted(text)`: a row of scores for each last word, the logarithm of each count. A count of 0 gives `-Infinity`.
+> **Then.** Write `counted(text)`: a row of scores for each last word, the logarithm of each count. A count of 0 gives `-math.inf`.
 
-```javascript start counted.js on
-// A row of scores for each last word: Math.log of how often each word came after it in the text.
-function counted(text) {
-  return blank;
-}
+```python start counted.py on
+# A row of scores for each last word: log of how often each word came after it in the text.
+# It is `log` from above that gives -math.inf for 0, and not math.log, which stops there.
+# Begin a new table, and give each word a row of its own: `[[0] * 4] * 4` is one row four times.
+def counted(text):
+    return blank
 
-const fromCounts = counted(text);
-console.log('the text:    from its counts', said(lossOf(fromCounts, text)));
-console.log('sat cat the: from its counts', said(lossOf(fromCounts, odd)));
+
+from_counts = counted(text)
+print('the text:    from its counts', said(loss_of(from_counts, text)))
+print('sat cat the: from its counts', said(loss_of(from_counts, odd)))
 ```
-```javascript tests
-{
-  const rounded = (one) => (Array.isArray(one) ? one.map(rounded)
-    : Number.isFinite(one) ? Math.round(one * 10000) / 10000 : String(one));
-  check('the row of the', () => rounded(counted(text)[0]), ['-Infinity', 0.6931, '-Infinity', 0]);
-  check('the row of sat', () => rounded(counted(text)[2]), [0.6931, '-Infinity', '-Infinity', '-Infinity']);
-  check('its loss on the text it counted', () => rounded(lossOf(counted(text), text)), 0.2387);
-  check('below the taught model', () => lossOf(counted(text), text) < lossOf(taught, text));
-  check('on a text it never saw', () => lossOf(counted(text), odd), Infinity);
-}
+```python tests
+from math import floor as _floor, inf as _inf, isfinite as _isfinite
+
+
+def _rounded(one):
+    if isinstance(one, (list, tuple)):
+        return [_rounded(each) for each in one]
+    if isinstance(one, (int, float)) and _isfinite(one):
+        return _floor(one * 10000 + 0.5) / 10000
+    return one
+
+
+def _row(table, at):
+    return table if table is None else _rounded(table[at])
+
+
+check('the row of the', lambda: _row(counted(text), 0), [-_inf, 0.6931, -_inf, 0])
+check('the row of sat', lambda: _row(counted(text), 2), [0.6931, -_inf, -_inf, -_inf])
+check('its loss on the text it counted', lambda: _rounded(loss_of(counted(text), text)), 0.2387)
+check('below the taught model', lambda: loss_of(counted(text), text) < loss_of(taught, text))
+check('on a text it never saw', lambda: loss_of(counted(text), odd), _inf)
 ```
 ```done
 0.239, below the taught model: on the text it counted, counting is as good as a model of one last word gets. On `sat cat the` its loss is endless, since it never saw `cat` after `sat`. The best model for what it learned from can be the worst for anything else. That is called overfitting.
 ```
-```javascript answer
-const words = ['the', 'cat', 'sat', 'mat'];
-const text = [0, 1, 2, 0, 3, 2, 0, 1, 2];
+```python answer
+import math
 
-const blank = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
-const taught = [[-2, 2, -2, 1], [-2, -2, 3, -2], [3, -2, -2, -2], [-2, -2, 3, -2]];
+words = ['the', 'cat', 'sat', 'mat']
+text = [0, 1, 2, 0, 3, 2, 0, 1, 2]
 
-function softmax(scores) {
-  const largest = Math.max(...scores);
-  const raised = scores.map((score) => Math.exp(score - largest));
-  let sum = 0;
-  for (const one of raised) {
-    sum += one;
-  }
-  return raised.map((one) => one / sum);
-}
+blank = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]
+taught = [[-2, 2, -2, 1], [-2, -2, 3, -2], [3, -2, -2, -2], [-2, -2, 3, -2]]
 
-function lossOf(scores, text) {
-  let sum = 0;
-  for (let i = 0; i + 1 < text.length; i++) {
-    sum += -Math.log(softmax(scores[text[i]])[text[i + 1]]);
-  }
-  return sum / (text.length - 1);
-}
 
-const odd = [2, 1, 0];
-const said = (loss) => (typeof loss === 'number' ? loss.toFixed(3) : 'nothing yet');
+def log(chance):
+    if chance == 0:
+        return -math.inf
+    return math.log(chance)
 
-function counted(text) {
-  const counts = words.map(() => words.map(() => 0));
-  for (let i = 0; i + 1 < text.length; i++) {
-    counts[text[i]][text[i + 1]] += 1;
-  }
-  return counts.map((row) => row.map((one) => Math.log(one)));
-}
+
+def softmax(scores):
+    largest = max(scores)
+    raised = [math.exp(score - largest) for score in scores]
+    total = sum(raised)
+    return [one / total for one in raised]
+
+
+def loss_of(scores, text):
+    losses = [-log(softmax(scores[before])[after]) for before, after in zip(text, text[1:])]
+    return sum(losses) / len(losses)
+
+
+odd = [2, 1, 0]
+
+
+def said(loss):
+    if loss is None:
+        return 'nothing yet'
+    return f'{loss:.3f}'
+
+
+def counted(text):
+    counts = [[0] * len(words) for word in words]
+    for before, after in zip(text, text[1:]):
+        counts[before][after] += 1
+    return [[log(one) for one in row] for row in counts]
 ```
 
 ## Learning the scores
