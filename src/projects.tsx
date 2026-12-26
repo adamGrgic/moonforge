@@ -12,6 +12,7 @@ import type { Part, Places } from './places.ts';
 import { keptIn, treeIn } from './places.ts';
 import { RIGHT, rightIn } from './progress.ts';
 import { judgedOf } from './steps.ts';
+import { UNDO_MS } from './notices.ts';
 import { dropIn, lineOf, ofLine, projectLine, projectOf } from './dropping.ts';
 import { projectNodes } from './projectlines.ts';
 import type { Cell, Level, Progress, Section, Stand } from './page.ts';
@@ -240,7 +241,7 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
         const came = dropIn(places, treeOf, typeof lines === 'string' ? [lines] : lines, parent, index);
         if (typeof came === 'string') return came;
         bench.tell();
-        if (came.says) app.toasts.add(came.says, { action: { label: 'Undo', run: () => (came.back(), bench.tell()) } });
+        if (came.says) app.toasts.add(came.says, { ms: UNDO_MS, action: { label: 'Undo', run: () => (came.back(), bench.tell()) } });
         return undefined;
       },
     };

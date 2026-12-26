@@ -12,6 +12,7 @@ import type { Bench, Wrote } from './bench.ts';
 import { EnginePicture, Steps } from './engine/panels.tsx';
 import { Compared } from './compareview.tsx';
 import { whatChanged } from './runs.ts';
+import { UNDO_MS } from './notices.ts';
 import { OverTime, Registers } from './panels.tsx';
 import { Prints, TALL, WIDE } from './prints.ts';
 import type { Light } from './shader.ts';
@@ -85,7 +86,7 @@ function Earlier({ app, bench, file }: { app: MoonGlass; bench: Bench; file: str
     const back = earlier.code;
     put(bench.write(file, back));
     bench.compare(null);
-    app.toasts.add('That code is back', { action: { label: 'Undo', run: () => put(bench.takeBack(file, code, back)) } });
+    app.toasts.add('That code is back', { ms: UNDO_MS, action: { label: 'Undo', run: () => put(bench.takeBack(file, code, back)) } });
   };
   return (
     <div class="af-runs">

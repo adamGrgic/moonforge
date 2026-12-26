@@ -13,6 +13,7 @@ import { Kitchen } from './engine/kitchen.ts';
 import { sharedWorker } from './engine/shared.ts';
 import type { Piece, Ran, Standing, Way } from './notebook.ts';
 import { addable, bare, cellsOf, chainsOf, keptOf, PAGE_WAY, putAfter, ranAll, readsFrom, retyped, ROOM, standingAt, without, written } from './notebook.ts';
+import { UNDO_MS } from './notices.ts';
 import type { Stepping } from './playhead.ts';
 import { Steppings } from './playhead.ts';
 import type { Print } from './prints.ts';
@@ -232,7 +233,7 @@ export function Notebook({ app, bench, light, lightHeard, onOpen, onFile, focus,
           closed(slot);
           if (!mine) return;
           const back = bench.keepWriting(mine.id, mine.one, null);
-          app.toasts.add(mine.one.add || lost ? 'What you wrote was thrown away' : 'The words are as they were', { action: { label: 'Undo', run: back } });
+          app.toasts.add(mine.one.add || lost ? 'What you wrote was thrown away' : 'The words are as they were', { ms: UNDO_MS, action: { label: 'Undo', run: back } });
         }}
       />
     );
@@ -245,7 +246,7 @@ export function Notebook({ app, bench, light, lightHeard, onOpen, onFile, focus,
   const remove = (piece: Piece) => {
     if (!lesson) return;
     change((now) => without(now, piece));
-    app.toasts.add('That cell was deleted', { action: { label: 'Undo', run: () => void bench.takeBack(lesson.id, text, without(text, piece)) } });
+    app.toasts.add('That cell was deleted', { ms: UNDO_MS, action: { label: 'Undo', run: () => void bench.takeBack(lesson.id, text, without(text, piece)) } });
   };
   const Add = ({ after }: { after: number }) => (
     <div class="nb-add" data-end={after === pieces.length - 1 || undefined}>

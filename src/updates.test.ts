@@ -344,7 +344,7 @@ test('taken, the earlier text can be gone back to; kept, the line goes and does 
   const back = bench.settleUpdate(true);
   assert.deepEqual([bench.codeOf('l-u31-a'), bench.codeOf('u31-a')], ['Newer words.', 'print("newer")']);
   assert.ok(back, 'a press answers its Undo');
-  assert.match(updateLine(), /action: \{ label: 'Undo', run: back \}/, 'which the line offers after it');
+  assert.match(updateLine(), /settledNotice\(app\.toasts, [^;]*, back\);/, 'which the line offers after it, as Undo until it is closed (notices.test.ts)');
   back();
   assert.deepEqual([bench.codeOf('l-u31-a'), bench.codeOf('u31-a'), bench.update.length, bench.tree.markOf(bench.tree.get('f-u31-a')!)], ['My words.', 'my code', 2, 'update'], 'Undo puts back all they had, and the line with it');
   const again = open();

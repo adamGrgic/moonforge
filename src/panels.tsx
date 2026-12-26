@@ -7,6 +7,7 @@ import type { Bench } from './bench.ts';
 import { verdictOf } from './bench.ts';
 import { DraftLine } from './draftview.tsx';
 import type { Code, Component } from './tree.ts';
+import { settledNotice } from './notices.ts';
 import type { Differs } from './updates.ts';
 import { fieldName } from './updates.ts';
 import { isCode } from './tree.ts';
@@ -42,7 +43,7 @@ export function Update({ app, bench, title }: { app: MoonGlass; bench: Bench; ti
   const settle = (take: boolean) => {
     setComparing(false);
     const back = bench.settleUpdate(take);
-    if (back) app.toasts.add(take ? `The newer version of ${title} is taken` : `${title} is kept as you had it`, { action: { label: 'Undo', run: back } });
+    if (back) settledNotice(app.toasts, take ? `The newer version of ${title} is taken` : `${title} is kept as you had it`, back);
   };
   const choices = (
     <>

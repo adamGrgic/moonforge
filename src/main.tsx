@@ -55,6 +55,7 @@ import { pageOpening } from './opening.ts';
 import { Context, PageFocus } from './pageview.tsx';
 import { HOW, lessonOf } from './lessons.ts';
 import { Notebook } from './notebookview.tsx';
+import { UNDO_MS } from './notices.ts';
 import { drawer, IndexButton, NarrowBar, narrowing } from './narrow.tsx';
 import { DraftSeen } from './draftview.tsx';
 import { AssemblyCode, Lesson, LessonFile, OverTime, Registers, ShaderCode } from './panels.tsx';
@@ -474,12 +475,12 @@ const app: Template = {
             if (part.id !== places.part.id) return;
             if (id === bench.shader?.id) void picture.write(bench.codeOf(id));
             const one = bench.tree.get(id);
-            if (one) app.toasts.add(`The agent’s change is in ${one.name}`, { action: { label: 'Undo', run: () => takeBack(id, was, wrote) } });
+            if (one) app.toasts.add(`The agent’s change is in ${one.name}`, { ms: UNDO_MS, action: { label: 'Undo', run: () => takeBack(id, was, wrote) } });
           },
-          undone: (name, back) => app.toasts.add(`${name} was deleted`, { action: { label: 'Undo', run: () => staying(back) } }),
-          moved: (name, to, back) => app.toasts.add(`The agent moved ${name} to ${to}`, { action: { label: 'Undo', run: () => staying(back) } }),
-          renamed: (was, now, back) => app.toasts.add(`The agent renamed ${was} to ${now}`, { action: { label: 'Undo', run: () => staying(back) } }),
-          tidyDone: (renames, back) => app.toasts.add(`The agent renamed ${renames.length === 1 ? 'one name' : `${renames.length} names`} by Tidy names`, { action: { label: 'Undo', run: () => staying(back) } }),
+          undone: (name, back) => app.toasts.add(`${name} was deleted`, { ms: UNDO_MS, action: { label: 'Undo', run: () => staying(back) } }),
+          moved: (name, to, back) => app.toasts.add(`The agent moved ${name} to ${to}`, { ms: UNDO_MS, action: { label: 'Undo', run: () => staying(back) } }),
+          renamed: (was, now, back) => app.toasts.add(`The agent renamed ${was} to ${now}`, { ms: UNDO_MS, action: { label: 'Undo', run: () => staying(back) } }),
+          tidyDone: (renames, back) => app.toasts.add(`The agent renamed ${renames.length === 1 ? 'one name' : `${renames.length} names`} by Tidy names`, { ms: UNDO_MS, action: { label: 'Undo', run: () => staying(back) } }),
           free: () => changesFreely(kept),
           made: () => bench.tell(),
           tidy: (only) => tidyNow(only),
@@ -529,7 +530,7 @@ const app: Template = {
       reveal(into.id);
       bench.write(into.id, code);
       if (bench.shader?.id === into.id) void picture.write(code);
-      app.toasts.add(`The code is in ${into.name}`, { action: { label: 'Undo', run: () => takeBack(into.id, was, code) } });
+      app.toasts.add(`The code is in ${into.name}`, { ms: UNDO_MS, action: { label: 'Undo', run: () => takeBack(into.id, was, code) } });
     };
     panel('ask', () => (
       <AskSection>
@@ -741,7 +742,7 @@ const app: Template = {
       const was = bench.codeOf(code.id);
       const came = bench.tree.came(code.id);
       put(came);
-      app.toasts.add(`${code.name} is as it came`, { action: { label: 'Undo', run: () => takeBack(code.id, was, came) } });
+      app.toasts.add(`${code.name} is as it came`, { ms: UNDO_MS, action: { label: 'Undo', run: () => takeBack(code.id, was, came) } });
     };
 
     app.commands.add({ id: 'lab.next', name: 'Next lesson', run: () => go(1) });

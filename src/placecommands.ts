@@ -6,6 +6,7 @@ import { askSure, askWords, focusOutlineSearch } from '../../moonglass/src/preac
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import type { Bench } from './bench.ts';
 import { moveIn } from './changing.ts';
+import { UNDO_MS } from './notices.ts';
 import type { Part, Places } from './places.ts';
 import { addProject } from './projectlines.ts';
 import { LABEL as PROJECTS, ofLine, projectLine, projectOf } from './projects.tsx';
@@ -45,7 +46,7 @@ export function placeCommands(on: PlacesOn): { staying: (go: () => void) => void
   };
   const undone = (name: string, back: (() => void) | string) => {
     if (typeof back === 'string') app.toasts.add(back, { kind: 'error' });
-    else app.toasts.add(`${name} was deleted`, { action: { label: 'Undo', run: () => staying(back) } });
+    else app.toasts.add(`${name} was deleted`, { ms: UNDO_MS, action: { label: 'Undo', run: () => staying(back) } });
   };
   const gone = (count: number, what: string) => `${count === 1 ? `Its ${what} goes` : `Its ${count} ${what}s go`} with it. You can undo it right after.`;
   const sure = (name: string, says: string) => askSure({ title: `Delete ${name}?`, says, does: 'Delete', cancel: 'Keep it', danger: true });
@@ -69,7 +70,7 @@ export function placeCommands(on: PlacesOn): { staying: (go: () => void) => void
     if (!chosen) return null;
     const back = applyTidy(places, treeOf, chosen);
     bench.tell();
-    app.toasts.add(`${chosen.length === 1 ? 'One name was' : `${chosen.length} names were`} renamed`, { action: { label: 'Undo', run: () => (back(), bench.tell()) } });
+    app.toasts.add(`${chosen.length === 1 ? 'One name was' : `${chosen.length} names were`} renamed`, { ms: UNDO_MS, action: { label: 'Undo', run: () => (back(), bench.tell()) } });
     return chosen.length;
   };
   app.commands.add({ id: 'names.tidy', name: 'Tidy names…', run: () => void tidyNow() });
@@ -108,7 +109,7 @@ export function placeCommands(on: PlacesOn): { staying: (go: () => void) => void
       const why = doing(() => places.removeProject(made.id));
       if (typeof why === 'string') app.toasts.add(why, { kind: 'error' });
     };
-    app.toasts.add(`${made.name} was added`, { action: { label: 'Undo', run: back } });
+    app.toasts.add(`${made.name} was added`, { ms: UNDO_MS, action: { label: 'Undo', run: back } });
   };
   app.commands.add({ id: 'project.new', name: 'New project…', run: () => void newProject() });
   app.commands.add({ id: 'projects.search', name: 'Search projects', run: () => void (app.openView('projects'), requestAnimationFrame(() => focusOutlineSearch(PROJECTS))) });
@@ -121,7 +122,7 @@ export function placeCommands(on: PlacesOn): { staying: (go: () => void) => void
     const go = (id: string) => {
       const back = doing(() => places.moveProject(of.id, id));
       if (typeof back === 'string') app.toasts.add(back, { kind: 'error' });
-      else app.toasts.add(`${of.name} was moved to ${places.workspaces.find((one) => one.id === id)!.name}`, { action: { label: 'Undo', run: () => staying(back) } });
+      else app.toasts.add(`${of.name} was moved to ${places.workspaces.find((one) => one.id === id)!.name}`, { ms: UNDO_MS, action: { label: 'Undo', run: () => staying(back) } });
     };
     if (to) return go(to);
     const named = (name: string) => others.find((one) => one.name.toLowerCase() === name.trim().toLowerCase());
@@ -201,7 +202,7 @@ export function placeCommands(on: PlacesOn): { staying: (go: () => void) => void
     const { tree } = bench;
     const taken = tree.remove(one.id);
     if (typeof taken === 'string') app.toasts.add(taken, { kind: 'error' });
-    else app.toasts.add(`${one.name} was deleted`, { action: { label: 'Undo', run: () => tree.putBack(taken) } });
+    else app.toasts.add(`${one.name} was deleted`, { ms: UNDO_MS, action: { label: 'Undo', run: () => tree.putBack(taken) } });
   };
   /** Where things of the open part may go: the top of it, a folder of it that is in none of them, and another part of its project,
    *  each with its name. */
@@ -219,7 +220,7 @@ export function placeCommands(on: PlacesOn): { staying: (go: () => void) => void
     const back = moveIn(treeOf, places.part, ones.map((one) => one.id), to.part, to.into);
     if (typeof back === 'string') return app.toasts.add(back, { kind: 'error' });
     bench.tell();
-    app.toasts.add(`${ones.length === 1 ? ones[0]!.name : `${ones.length} things`} ${ones.length === 1 ? 'was' : 'were'} moved to ${to.name}`, { action: { label: 'Undo', run: () => (back(), bench.tell()) } });
+    app.toasts.add(`${ones.length === 1 ? ones[0]!.name : `${ones.length} things`} ${ones.length === 1 ? 'was' : 'were'} moved to ${to.name}`, { ms: UNDO_MS, action: { label: 'Undo', run: () => (back(), bench.tell()) } });
   };
   /** What is moved: the things of the open part chosen together where `one` is among them, or `one` alone. */
   const movedWith = (one: Component): Component[] => {

@@ -5,6 +5,7 @@ import { useState } from 'preact/hooks';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import { Dialog, DiffView, useHeard } from '../../moonglass/src/preact/index.ts';
 import type { Bench } from './bench.ts';
+import { UNDO_MS } from './notices.ts';
 
 /** Says at the head of a lesson, or over a cell, that a draft of it is kept, with the way to it; nothing where there is none. */
 export function DraftLine({ bench, id }: { bench: Bench; id: string }) {
@@ -34,7 +35,7 @@ export function DraftSeen({ app, bench }: { app: MoonGlass; bench: Bench }) {
   const draft = drafts[at];
   const name = id === null ? '' : bench.nameOf(id);
   const there = id === null ? '' : bench.codeOf(id);
-  const undo = (says: string, run: () => void) => app.toasts.add(says, { action: { label: 'Undo', run } });
+  const undo = (says: string, run: () => void) => app.toasts.add(says, { ms: UNDO_MS, action: { label: 'Undo', run } });
   const throwAway = () => undo(`The draft of ${name} was thrown away`, bench.throwDraft(id!, draft!));
   const putIn = () => {
     const out = bench.putDraft(id!, draft!, there);
