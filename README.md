@@ -25,7 +25,7 @@ algebra, Probability and statistics, Calculus and optimisation, The papers that 
 ML paper, and Running models. A fresh start opens Assembly's first lesson. A workspace still called Learning, its name before, is
 renamed once; one you named yourself is left as it is.
 
-Each lesson is a lab, and you need to have written small programs before: most are in Python, and ten courses are in JavaScript.
+Each lesson is a lab, and you need to have written small programs before: most are in Python.
 
 **Every lesson is a program you run.** There are 484 in the courses, in 106 parts, and 470 of them check whether what you wrote
 is right. Most go on past their first exercise, in 610 further steps, and 33 open with a worked example. Where each runs:
@@ -34,8 +34,7 @@ is right. Most go on past their first exercise, in 610 further steps, and 33 ope
 |---|---|---|
 | 20 | WGSL | in the page, on your own graphics card, through WebGPU |
 | 6 | shaders (GLSL) | in the page, drawn with WebGL2 |
-| 308 | Python | in the Mythwright Moonforge carries, behind a wall, with no network |
-| 125 | JavaScript | the same |
+| 433 | Python | in the Mythwright Moonforge carries, behind a wall, with no network |
 | 1 | C | the same |
 | 7 | LLVM's language | the same, step by step, by a small interpreter of Moonforge's in Python |
 | 17 | CUDA | the same: on your NVIDIA card once CUDA is installed, and on the processor until then |
@@ -199,7 +198,7 @@ It carries the Mythwright the build carried, so that Windows needs nothing more 
 |---|---|
 | The page alone | The app's own lessons, which are in the page itself: Assembly's two labs on the simulated processor, and GPUs' first four parts, its two lessons that draw and 13 lessons of shaders. No course comes with the page alone. What you write is kept by the browser. |
 | The app | All of the above, and every course to read. The other 26 lessons of GPUs run in the page too, on your own graphics card. What you make is kept on your disk. An agent beside you, on an agent program you have. |
-| The app, and what still needs installing | The 458 lessons that are programs: 308 in Python, 125 in JavaScript, and the rest in C, CUDA and LLVM's language. Each is run behind the wall of the Mythwright Moonforge carries, with no network. A program whose language has no tool here is not run, and says why. |
+| The app, and what still needs installing | The 458 lessons that are programs: 433 in Python, and the rest in C, CUDA and LLVM's language. Each is run behind the wall of the Mythwright Moonforge carries, with no network. A program whose language has no tool here is not run, and says why. |
 
 The Mythwright it carries is started only when a program is first run or an agent first asked for, with its data in Moonforge's own
 folder. It ends with Moonforge's server, however that ends

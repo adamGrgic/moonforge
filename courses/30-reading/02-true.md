@@ -291,7 +291,12 @@ def _places():
     return asked
 
 
-check('it reads no number past the last, and none at a place below 0: y₁ is y[0], and yₙ is y[n - 1]', lambda: all(0 <= at < 3 for at in _places()))
+def _one_way():
+    asked = _places()
+    return all(0 <= at < 3 for at in asked) or all(-3 <= at < 0 for at in asked)
+
+
+check('its places run one way: from y[0] up to y[n - 1], or all counted from the end. y[i - 1] with i at 0 is y[-1], the last', _one_way)
 check('the six parcels', lambda: mse(y, y_hat), 0.245)
 check('one parcel 3 off counts 9', lambda: mse([5], [2]), 9.0)
 check('a miss below counts as much as one above', lambda: mse([3, 5], [1, 7]), 4.0)
