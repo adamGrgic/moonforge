@@ -26,6 +26,8 @@ The chance of two words in a row is the first's chance times the second's given 
 | 0.0625 | 4 |
 | 0.01 | 6.644 |
 
+**In practice.** Programs that run a model can often show the log probability of each word it wrote: its surprise with the sign turned round, often in another unit. A word far below 0 is one the model itself gave little chance, a reason to check it.
+
 > **Try it.** Write `surprise(p)`, and watch it fall along the line.
 
 ```javascript start surprise.js
@@ -133,6 +135,8 @@ Take the average. A word's surprise counts as often as the word comes, so multip
 Flat chances have a high entropy, and sharp ones a low one.
 
 A word with chance 0 never comes, so it adds nothing. Leave it out: the computer cannot multiply 0 by its endless surprise.
+
+**In practice.** Having people label examples takes time. Active learning asks them first about the examples a model is least sure of, and a high entropy in its chances is one way to find those. Examples where the model is sure and wrong are missed.
 
 > **Try it.** Write `entropy(chances)`. The line is a coin's, for each chance of heads.
 
@@ -339,6 +343,8 @@ The truth is a coin, 0.7 for heads. The line tries beliefs from 0.05 to 0.95. Wh
 
 ![The truth p and a belief q of the same hat: each word comes as often as p says, and surprises the model as much as q says](figures/cross.svg)
 
+**In practice.** What the cross-entropy has above the entropy of the truth is called the KL divergence. It is also used to teach a small model from a large one: the large model's chances stand in for the truth, and training brings the divergence down.
+
 > **Try it.** Write `surprise` again, then `crossEntropy(p, q)`.
 
 ```javascript start cross.js
@@ -519,6 +525,8 @@ scores -.-> lse[The log of the sum of e to each, less the right score]:::5
 lse -.-> loss
 ```
 
+**In practice.** In PyTorch, CrossEntropyLoss does both steps itself, so it is to be given scores and not chances. Giving it chances that softmax has already made is easy to miss: no error is shown, but the loss is wrong, and the model usually learns worse.
+
 > **Try it.** Write `loss(scores, right)`, where `right` is the place of the word that came.
 
 ```javascript start loss.js
@@ -650,6 +658,8 @@ Its loss on a text is the **mean**, or average, of its loss on each next word: s
 Write softmax again, then `lossOf(scores, text)`.
 
 A model whose scores are all 0 knows nothing. What is its loss on a text of these four words? Decide, then run.
+
+**In practice.** In training, the loss is also worked out on text kept apart, which the model does not learn from. Once it stops falling there, training can be ended, even if the loss on the training text still falls. That is called early stopping.
 
 > **Try it.** Write `softmax` and `lossOf`.
 

@@ -25,6 +25,8 @@ A model that names the next word gives exactly this: a chance for every word it 
 | 11 | 2 | 0.056 |
 | 12 | 1 | 0.028 |
 
+**In practice.** Genetics counts this way. A Punnett square lists the ways two parents can each pass on one of their two copies of a gene. There are four, each as likely, so a child's chance of a simple inherited trait is a share of four.
+
 > **Try it.** Write `chances(outcomes)`: for each thing in the list, the share of the list that it is.
 
 ```python start chances.py
@@ -225,6 +227,8 @@ simContract(
 );
 ```
 
+**In practice.** Insurance is priced from an expected value: what a customer's claims come to on average, called the pure premium. The price is set above it, to cover costs. People buy all the same, because one large loss could ruin them.
+
 > **Try it.** Write `expect(chances)`. Is the ticket worth its 2 coins?
 
 ```python start expect.py
@@ -311,6 +315,8 @@ Its root is the **standard deviation**, which is in coins again, and not in coin
 The noise in a measurement and the spread of a network's first weights are given as standard deviations. So are many error bars, though not all.
 
 ![Two jobs with the same mean of 100: one never moves from it, the other lands 300 from it, give or take](figures/spread.svg)
+
+**In practice.** Factories watch their machines with a control chart. It marks the usual average of what is measured, and limits that are commonly three standard deviations above and below it. A point outside them is a sign that something has changed.
 
 > **Try it.** Write `variance(chances)` and `deviation(chances)`.
 
@@ -485,6 +491,8 @@ Write four things:
 - `expect(chances)`: what a distribution comes to on average.
 - `deviation(chances)`: how far from that a game lands, give or take.
 - `fair(a, b)`: the price of a ticket at which nobody wins in the long run.
+
+**In practice.** The distribution of a sum of two things that do not affect each other is called a convolution. The same kind of sum, done with a small grid of numbers over a picture, can blur or sharpen it. Convolutional neural networks are named after it.
 
 > **Try it.** Write all four. Is a ticket of 5 coins a good buy for the wheels `[0, 0, 0, 10]` and `[1, 2]`? Decide, then run.
 

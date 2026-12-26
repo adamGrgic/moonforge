@@ -16,6 +16,8 @@ The bars count a thousand draws: now all are `the`.
 
 ![The chances laid end to end from 0 to 1, and u = 0.62 falling on cat](figures/line.svg)
 
+**In practice.** This way of drawing is called inverse transform sampling. A simulation of a shop's queue can use it to draw how long it is until the next customer comes. Run many times, it shows how often the queue grows too long.
+
 > **Try it.** Write `pick(u)` so that the bars come out near 500, 300 and 200.
 
 ```javascript start hat.js
@@ -357,6 +359,8 @@ simContract(
 );
 ```
 
+**In practice.** An opinion poll is such a count, of people chosen by chance. Its margin of error shrinks slowly: to halve it takes about four times as many people. Where some groups are never reached, asking more of the others does not mend it.
+
 > **Try it.** Write `shares(n)`: draw `n` words with `pick(random())`, and give back the share of each.
 
 ```javascript start count.js
@@ -578,6 +582,8 @@ n6 --> n1(1):::1
 n1 -- and round again --> n0
 ```
 
+**In practice.** A seed is a danger where numbers must stay secret. Whoever finds it can make the same draws again, and with them a password or key made that way. For those, programs use a cryptographically secure random number generator, built to be hard to foresee.
+
 > **Try it.** Let `sentence` set `seed` to `start` before it draws.
 
 ```javascript start seed.js
@@ -730,6 +736,8 @@ The program then rolls the die 6000 times from the seed 1, and draws the shares 
 | 4 | 0.1 | 0.167 |
 | 5 | 0.1 | 0.167 |
 | 6 | 0.5 | 0.167 |
+
+**In practice.** To judge whether a real die is loaded, people roll it many times and compare the counts with those expected of a fair one. The chi-squared test says how often a fair die would come out at least that far off by chance alone.
 
 > **Try it.** Write `pick` and `shares`.
 

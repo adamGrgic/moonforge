@@ -22,6 +22,8 @@ The order stays. The highest score gets the highest chance.
 | sat | 0 | 1.000 | 0.087 |
 | mat | -1 | 0.368 | 0.032 |
 
+**In practice.** Programs that name what a photo shows often end in softmax. Its chances share one whole, so a cat and a dog in one photo cannot both come near 1. Where both may be true, each score gets its own chance, by the sigmoid curve.
+
 > **Try it.** Write `softmax(scores)` in these two steps. `the` should get 0.644.
 
 ```javascript start softmax.js
@@ -200,6 +202,8 @@ simContract(
   { title: 'Turning the temperature', steps: 40, rate: 4, charts: ['top'] },
 );
 ```
+
+**In practice.** A trained model can be too sure: of the answers it gives 9 chances in 10, fewer than 9 in 10 are right. Temperature scaling eases this with one temperature, chosen so that the chances better fit how often it is right.
 
 > **Try it.** Write `withTemperature(scores, t)`: softmax of every score divided by `t`.
 
@@ -404,6 +408,8 @@ less --> raised[Math.exp of each, from 0 to 1]:::2
 raised --> shared(Each over their sum):::3
 ```
 
+**In practice.** To save memory, models can be run in float16, a smaller format for numbers. The largest number it holds is 65504, and e to the power of 12 is more than that. There, a score of 12 is already too large.
+
 > **Try it.** Change `softmax` so that it takes the largest score away first. `Math.max(...scores)` finds it.
 
 ```javascript start largest.js
@@ -529,6 +535,8 @@ Nothing is written for you here but `random()`. Write softmax again, and the res
 - `draw(scores, t, u)`: the place of the word that `u` falls on, with those chances.
 
 The program then draws a thousand words at each of three temperatures, and counts them. At which will `the` be drawn most often? Decide, then run.
+
+**In practice.** Many programs cut the list of words before they draw. Nucleus sampling, or top-p, keeps just enough of the likeliest words to reach a set share of the chance. That is few words where the model is sure, and many where it is not.
 
 > **Try it.** Write `chancesAt` and `draw`.
 

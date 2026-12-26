@@ -38,6 +38,8 @@ q7 -- no --> n7(7):::3
 q7 -- yes --> n8(8):::3
 ```
 
+**In practice.** Password strength is often given in these bits. For a password drawn by chance, each bit more doubles the guesses it may take. One that many people choose is worth few bits, however long it is, because common ones are tried first.
+
 > **Try it.** Write `surprise(p)`.
 
 ```python start surprise.py
@@ -146,6 +148,8 @@ Something with chance 0 never comes, and counts nothing.
 | 0.9 | 0.469 |
 | 1 | -0.000 |
 
+**In practice.** Some programs learn a decision tree from examples: questions to ask one after another, until an answer is reached. A common way to choose the next question is information gain. It takes the question expected to leave the least entropy in the answers.
+
 > **Try it.** Write `entropy(chances)`, for a list of chances that add up to 1.
 
 ```python start entropy.py
@@ -248,6 +252,8 @@ Send letters down a wire as bits. There are four letters, so 2 bits each will do
 The best length for a letter is its surprise: a chance of 1 in 2, one bit; 1 in 8, three bits. Then the average length is the entropy.
 
 One rule here: no code may be the start of another. The reader below takes a letter as soon as its bits are a code, so `0` and `01` cannot both be codes.
+
+**In practice.** Morse code gives common letters short codes: E is a single dot. But that is also how other letters begin, such as A, a dot and a dash. So a short pause has to mark where each letter ends.
 
 > **Try it.** Change `code` so that a letter takes 1.75 bits on average, which is the entropy, and the bits still read back.
 
@@ -464,6 +470,8 @@ Write three things:
 - `wasted(text, code)`: the bits that code takes over the whole text, less the bits the entropy asks for.
 
 No code that writes each letter by itself wastes less than 0.
+
+**In practice.** Binwalk, a tool for taking unknown files apart, can measure this over a file's bytes, which are pieces of 8 bits. Where it comes close to 8 bits a byte, the data is probably compressed or encrypted, and compressing it again would save little.
 
 > **Try it.** Write them. Is a letter of `mississippi` worth more than 2 bits, or less? Decide, then run.
 

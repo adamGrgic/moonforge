@@ -25,6 +25,8 @@ sat -- always --> the
 ran -- always --> the
 ```
 
+**In practice.** Speech recognition long used tables like this, called n-gram models, to choose between words that sound alike, such as two and too. The words that came before show which of them fits.
+
 > **Try it.** Write `hats(counts)`: the table, each row divided by its sum.
 
 ```javascript start after.js
@@ -288,6 +290,8 @@ The chance of one thing given another is not the chance of the other given the o
 
 ![The counts of what follows what, with the row of rat and the column of sat shaded](figures/rowcol.svg)
 
+**In practice.** A medical test can find nearly everybody who is ill, and still be wrong about most of those it marks. That happens where the illness is rare, and healthy people marked by mistake outnumber the ill. Overlooking that is called the base rate fallacy.
+
 > **Try it.** Write `before(counts)`: the table with each column divided by its sum.
 
 ```javascript start before.js
@@ -511,6 +515,8 @@ A longer text never gets a larger chance: each further word multiplies it by a n
 | 7 | 0.0078125 | -4.852 |
 | 8 | 0.00390625 | -5.545 |
 
+**In practice.** A translation program looks for a whole sentence with a high chance. Taking the likeliest word at each step can miss it, since a less likely word may lead to a likelier sentence. Beam search keeps several beginnings, and goes on with the best.
+
 > **Try it.** Write `chanceOf(sentence)`: the chances along it, multiplied.
 
 ```javascript start sentence.js
@@ -705,6 +711,8 @@ Count what follows what in `text`, and write:
 Given a letter that is not in the text, such as `z`, the table has no answer: 0 divided by 0. The tests ask only for letters that are there.
 
 Is `h` after `t` as likely as `t` before `h`? Decide, then run.
+
+**In practice.** Which letters follow which differs from one language to another. Language identification can compare a text's letters with tables made from known languages, to guess which one it is in. A very short text has few letters to count, so the guess is less sure.
 
 > **Try it.** Write the three.
 
