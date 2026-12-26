@@ -1272,6 +1272,12 @@ html[data-see~='graphic'] :is(.tpl-dock, .mg-workbench, .mg-group, .mg-group > .
   overflow: hidden;
 }
 
+/* Nearly whole, and so blended by itself: a browser that draws with no graphics card (Chromium's software drawing) did not clear the
+   words over the frame while the backdrop moves behind them, and they stood doubled on a black block. */
+.nb-sim-frame > iframe {
+  opacity: 0.999;
+}
+
 .mf-file {
   font-family: var(--mg-mono, ui-monospace, monospace);
   text-decoration: underline;
