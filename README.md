@@ -214,13 +214,30 @@ Nothing of another Mythwright on your machine is looked for or asked. To have on
 ./moonforge connect --off                   # the one Moonforge carries again
 ```
 
-**Its tests**, with moonglass beside this folder:
+**Whether all is well** is one command, with moonglass beside this folder. It says a line for each step and ends in a plain yes or
+no. A step that cannot run, for want of moonglass, the server or `cargo`, is said as not run, and never as passed. It exits with 0
+only where every step it ran passed:
 
 ```sh
-node --test "src/**/*.test.ts" "scripts/*.test.mjs"        # the page's, and the courses'
-cargo test --offline --manifest-path server/Cargo.toml     # the server's
-node scripts/courses.mjs check courses/*                   # every lesson; a name that strays is a warning
+node scripts/check.mjs            # all of it
+node scripts/check.mjs --fast     # all but the courses and the server's tests, in under a minute
+node scripts/check.mjs --only private
 ```
+
+Its steps, each of which can be run alone with `--only` and its name:
+
+```sh
+node --test "src/**/*.test.ts" "scripts/*.test.mjs"        # tests: the page's, and the courses'
+cargo test --offline --manifest-path server/Cargo.toml     # server: the server's
+node scripts/courses.mjs check courses/*                   # courses: every lesson; a name that strays is a warning
+```
+
+- **private**: no home folder's path, no email but a no-reply address, and nothing shaped like a key, in any file git keeps.
+- **tools**: no company or tool named in the app's own code (`src/`, `server/src/` and `desktop/`), by a short list in the script.
+  Its tests are left out, since they name them to hold them out, and each exception stands in the script with its reason.
+- **decisions**: every decision has the template's parts and a status, and its row in the index says the same.
+
+Among the others a step says the first 20 things it found and how many more; `--only` with its name says them all.
 
 Last checked with moonglass 0.274.0, and with the Mythwright `checked-with.toml` names.
 
