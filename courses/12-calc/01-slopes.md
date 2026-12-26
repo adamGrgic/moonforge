@@ -83,6 +83,8 @@ simContract(
 );
 ```
 
+**In practice.** To find edges in a picture, a program can compare the brightness on either side of each point. Where it changes fast, there is likely an edge. The Sobel operator is a well-known way to do this.
+
 > **Try it.** Write `slope(f, x, h)`. Then read the chart: where is the slope of the hill zero?
 
 ```python start slope.py
@@ -250,6 +252,8 @@ Here a polynomial is the list of its numbers, lowest power first: `[1, 3, 2]`.
 | 0.25 | 1.875 | 4.00 |
 | 0.5 | 3.000 | 5.00 |
 
+**In practice.** Drawing programs make smooth lines from Bézier curves, where polynomials give the place of each point. Their slopes give the curve's direction there, so text set along the curve can turn each letter to follow it.
+
 > **Try it.** Write `derivative(p)`, which gives the polynomial of the slope: `[1, 3, 2]` becomes `[3, 4]`.
 
 ```python start rules.py
@@ -360,6 +364,8 @@ title: (3x + 1)² as gears: x turns the inside 3 times as far, and the inside tu
 x(x):::0 -- times 3, plus 1, slope 3 --> u(the inside, 3x + 1):::1
 u -- squared, slope 2 times the inside --> y(the whole, its square):::3
 ```
+
+**In practice.** Multiply many slopes between 0 and a half, and almost nothing is left. In a deep network, the weights furthest from the loss may then hardly learn. This is called the vanishing gradient problem.
 
 > **Try it.** Finish `inside(outer, inner)`. A function is a pair here, itself and its slope, and so is what comes back.
 
@@ -522,6 +528,8 @@ Machine learning calls this the slope on paper, and fits its line by it.
 
 ![The error of one example as a valley over w and b, its floor the line 3w + b = 7, and the way down from w = 1, b = 0](figures/valley.svg)
 
+**In practice.** Many results are worked out from several measurements, each a little uncertain. The slope for each one says how many times as far the result moves as a small mistake in that measurement. Scientists use this in the propagation of uncertainty.
+
 > **Try it.** Write `partial(f, point, i, h)`, the measured slope for input `i`, and `by_rule(w, b)`, both slopes from the rule.
 
 ```python start partial.py
@@ -675,6 +683,8 @@ Whoever writes a slope by rule checks it like this, every time.
 | 10 | 20 | 11 |
 | 100 | 200 | 101 |
 | 1000 | 2000 | 1001 |
+
+**In practice.** Holding a rule against a measurement is called gradient checking, and some libraries have it ready made. It matters because a wrong slope often stops nothing: the program runs to its end, and only its answer is worse.
 
 > **Try it.** Write both. At `a = 2` and `b = -1` the inside is 1. Which of the two slopes is larger there? Decide, then run.
 
