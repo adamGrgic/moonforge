@@ -79,6 +79,16 @@ export function piecesOf(text: string, files: readonly File[]): Piece[] {
   return pieces;
 }
 
+/** A lesson's cells as the page runs them (decision 0035): each goes on from the cells above it, but a file whose lesson, as it came,
+ *  says it begins anew. A way turned here before, on a file or on the whole lesson, is kept and let go of quietly. `came` is the lesson's
+ *  text as it came. */
+export function cellsOf(text: string, came: string, files: readonly File[]): Piece[] {
+  const ways = new Map<string, Way | null>(piecesOf(came, files).flatMap((one) => (one.file ? [[one.file, one.way] as const] : [])));
+  return piecesOf(text, files).map((one) => (one.file && ways.has(one.file) ? { ...one, way: ways.get(one.file) ?? null } : one));
+}
+/** How the cells of a page go on from each other where they say nothing of it. */
+export const PAGE_WAY: Way = 'on';
+
 const cut = (text: string, [from, to]: readonly [number, number], into: string) => text.slice(0, from) + into + text.slice(to);
 /** A block ends at a line that begins with three of these, so none in it may. */
 const held = (body: string) => body.replace(/^```/gm, ' ```');

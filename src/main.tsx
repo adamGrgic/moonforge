@@ -446,7 +446,7 @@ const app: Template = {
       id: info.id,
       project: () => places.part.id,
       role: 'You are the guide in Moonforge, an app where somebody who is new to it learns assembly, GPUs, AI and maths by writing code, running it and watching what happens. You sit beside them and look at the same screen.',
-      screen: () => screenOf(bench, { open: openNow(), chosen, where: `Workspace ${places.workspace.name}, project ${places.project.name}, part ${places.part.name}.`, projects: projectsSaid(places, treeOf), also: simulationSaid(playingNow()) }) + `\n\n${changesFreely(kept) ? 'What you do here is done at once, and they can undo it.' : 'They asked for what changes their work to be put to them first: it waits for their press.'}`,
+      screen: () => screenOf(bench, { open: openNow(), chosen, where: `Workspace ${places.workspace.name}, project ${places.project.name}, part ${places.part.name}.`, projects: projectsSaid(places, treeOf), also: simulationSaid(playingNow()), page: paged() ? focus.page : null }) + `\n\n${changesFreely(kept) ? 'What you do here is done at once, and they can undo it.' : 'They asked for what changes their work to be put to them first: it waits for their press.'}`,
       makes: HOW,
       asks: () => !changesFreely(kept),
       seen: () => !document.hidden && groupOf(app.dock.root, 'ask')?.active === 'ask',
@@ -461,7 +461,7 @@ const app: Template = {
       },
       // What the person does by a command, the agent does by an act (src/level.ts holds the two level).
       acts: [
-        ...actsOn(bench, { open: (id) => app.openView(id), go: (id) => reveal(id), panels: info.panels.filter((one) => one.id !== 'ask') }),
+        ...actsOn(bench, { open: (id) => app.openView(id), go: (id) => reveal(id), panels: info.panels.filter((one) => one.id !== 'ask'), page: () => (paged() ? focus.page : null) }),
         ...makesOn({ places, treeOf, made: () => bench.tell() }),
         ...changesOn({
           places,

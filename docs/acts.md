@@ -202,10 +202,10 @@ Each is said by `mw emit` of the app's act topic, as the agent is told: `act=NAM
 
 | Act | Takes | What it does |
 |---|---|---|
-| `go` | `id=loop` | Opens a component of the part that is open, by the id the tree in screen.md gives it; to=next or to=back opens the lesson after or before the one open, as Next lesson does. |
+| `go` | `id=loop` | Opens a component of the part that is open, by the id the tree in screen.md gives it; to=next or to=back opens the lesson after or before the one open, as Next lesson does; piece=N puts cell N of the lesson on their page in focus, by the number screen.md gives it. |
 | `see` | `id=loop:time` | Shows an artifact: an output of a file, by the file's id and registers, time, steps or picture; or one that was kept, by its own id. |
-| `step` | `to=9` | Takes the run to that step, forward or back: 0 is before the first line. |
-| `point` | `line=4 says="the sum grows here"` | Marks a line of the code being worked on and writes a few words by it, until they go on. line=0 takes it away. |
+| `step` | `to=9` | Takes the run to that step, forward or back: 0 is before the first line. On their page it is the run of the cell in focus, where they see it. |
+| `point` | `line=4 says="the sum grows here"` | Marks a line of the code being worked on and writes a few words by it, until they go on. line=0 takes it away. On their page it is a line of the cell in focus, marked where it stands. |
 | `open` | `panel=time` | Opens a panel: lesson (Lesson), assembly (Assembly), shader (Shader), registers (Registers and memory), picture (Picture), time (Over time), made (Made for you), ask (Ask), projects (Projects), recipe (Recipe), steps (Steps), canvas (rocketfactory), tune (This step), notebook (Notebook), artifacts (Artifacts), program (Program), output (Output), graphics (Graphics). |
 | `workspace` | `name="Compilers"` | Makes a workspace, with one empty project in it, at the end of the workspaces. It is not opened. |
 | `project` | `name="Lean" part="1 · Numbers"` | Makes a project, empty, at the end of the workspace that is open, with one part called part (Part 1 where none is named). It is not opened. |

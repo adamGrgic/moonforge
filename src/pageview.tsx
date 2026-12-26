@@ -12,6 +12,7 @@ import { standingAt } from './notebook.ts';
 import type { Beside } from './page.ts';
 import { besideOf, laidOf, NAMES, shownOf } from './page.ts';
 import { explained } from './riscv.ts';
+import type { OnPage } from './seen.ts';
 import type { Code } from './tree.ts';
 
 /** What the notebook says of the piece in focus. */
@@ -27,6 +28,16 @@ export interface InFocus {
   step: number | null;
 }
 
+/** A line pointed at in a cell of a lesson, and the code and step of that cell it was pointed at in. */
+export interface Pointed {
+  lesson: string | null;
+  at: number;
+  line: number;
+  says: string;
+  source: string;
+  step: number | null;
+}
+
 /** The piece in focus on the page, told by the notebook and heard by the column beside it and by the tree. */
 export class PageFocus {
   now: InFocus | null = null;
@@ -36,6 +47,10 @@ export class PageFocus {
   run: () => boolean = () => false;
   /** The tab of the column chosen by a press, kept while pieces of the same kind come and go. */
   tab: Beside | null = null;
+  /** The lesson as the notebook draws it on the page, for the agent beside the person (seen.ts); null while no notebook is drawn. */
+  page: OnPage | null = null;
+  /** A line the agent pointed at in a cell, with its words: shown while that cell's code and step are what they were then. */
+  pointed: Pointed | null = null;
   private readonly heard = new Set<() => void>();
   private key = '';
   listen = (heard: () => void): (() => void) => (this.heard.add(heard), () => void this.heard.delete(heard));
@@ -49,6 +64,10 @@ export class PageFocus {
   }
   pick(tab: Beside): void {
     this.tab = tab;
+    this.tell();
+  }
+  point(at: Pointed | null): void {
+    this.pointed = at;
     this.tell();
   }
   /** What the notebook now has in focus: told on only where it changed. */
