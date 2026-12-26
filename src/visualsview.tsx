@@ -1,14 +1,15 @@
 // What a text cell shows besides its words, drawn by moonglass in its place (visuals.ts says how each is read): a diagram laid out by
-// `DiagramView`, a table its reader may see as a chart (Prose's `charts`), a simulation of the contract played in a frame of no origin
-// with the kit's transport and parameters (`PageFrame`, in the player of decision 0027), and a figure of the course with its caption.
+// `DiagramView`, turned downward where across would be cut off in its column (`FittedDiagram`), a table its reader may see as a chart
+// (Prose's `charts`), a simulation of the contract played in a frame of no origin with the kit's transport and parameters (`PageFrame`,
+// in the player of decision 0027), and a figure of the course with its caption.
 
 import type { ComponentChildren } from 'preact';
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import type { ProseFence, ProseProps } from '../../moonglass/src/preact/index.ts';
 import { DiagramView, PageFrame } from '../../moonglass/src/preact/index.ts';
 import { refusedHeard } from './contract.ts';
-import { asFigures, inked, inkFor, readDiagram, simSays } from './visuals.ts';
+import { acrossWidth, asFigures, DIAGRAM_TEXT, drawnIn, inked, inkFor, readDiagram, simSays } from './visuals.ts';
 
 /** What the notebook is given to draw visuals with: the app, the figures of the lesson that is open, and how a page is shown. */
 export interface Visuals {
@@ -36,6 +37,50 @@ export function useInk(): string {
     return () => watch.disconnect();
   }, []);
   return ink;
+}
+
+let ruler: CanvasRenderingContext2D | null = null;
+/** Measures words in the page's own letters at the size given, as the kit's `DiagramView` measures a diagram's. */
+const measurer = (size: number, family: string) => (label: string) => {
+  ruler ??= document.createElement('canvas').getContext('2d');
+  if (!ruler) return { width: label.length * size * 0.55, height: size * 1.3 };
+  ruler.font = `${size}px ${family}`;
+  return { width: ruler.measureText(label).width, height: size * 1.3 };
+};
+
+/**
+ * A diagram of a lesson's words, drawn by the kit in its column. One written across that would be cut off there, scrolled
+ * sideways, is turned downward (`drawnIn`), and across again as its column widens to hold it. Its column and its words' size
+ * are read where it stands, by a line of no height just before it, as the kit reads them. Its code and what Ask is told of it
+ * are its text, as written.
+ */
+function FittedDiagram({ text, app }: { text: string; app: MoonGlass }) {
+  const { diagram: read, failed } = useMemo(() => readDiagram(text), [text]);
+  const line = useRef<HTMLDivElement>(null);
+  const [column, setColumn] = useState(0);
+  const [look, setLook] = useState({ size: DIAGRAM_TEXT, family: 'sans-serif' });
+  useLayoutEffect(() => {
+    const element = line.current;
+    if (!element) return;
+    const measure = () => {
+      const style = getComputedStyle(element);
+      const size = DIAGRAM_TEXT * (parseFloat(style.getPropertyValue('--mg-size')) || 1);
+      setColumn(element.clientWidth);
+      setLook((was) => (was.size === size && was.family === style.fontFamily ? was : { size, family: style.fontFamily }));
+    };
+    measure();
+    const sized = new ResizeObserver(measure);
+    sized.observe(element);
+    return () => sized.disconnect();
+  }, []);
+  const across = useMemo(() => (read ? acrossWidth(read, measurer(look.size, look.family)) : 0), [read, look]);
+  const shown = useMemo(() => (read ? drawnIn(read, across, column, look.size) : null), [read, across, column, look.size]);
+  return (
+    <>
+      <div ref={line} aria-hidden="true" style={{ height: 0 }} />
+      <DiagramView diagram={shown} failed={failed} source={text} lang="diagram" app={app} />
+    </>
+  );
 }
 
 /** How tall a simulation stands in its cell: room for its stage, its transport and its controls. The template keeps 320 px below the
@@ -91,10 +136,7 @@ function Sim({ code, show }: { code: string; show: Visuals['show'] }) {
 export function visualProse({ app, figures = {}, show, ink = inkOfPage() }: Visuals, words: string): Pick<ProseProps, 'source' | 'fences' | 'charts' | 'resolveImage'> {
   // An SVG figure is still an image of a data address, its ink the look's put into its words: never markup on the page.
   const image = (src: string): string | null => (figures[src] ? inked(figures[src], ink) : null);
-  const diagram: ProseFence = ({ text }) => {
-    const { diagram: read, failed } = readDiagram(text);
-    return <DiagramView diagram={read} failed={failed} source={text} lang="diagram" app={app} />;
-  };
+  const diagram: ProseFence = ({ text }) => <FittedDiagram text={text} app={app} />;
   const sim: ProseFence = ({ text }) => <Sim code={text} show={show} />;
   const figure: ProseFence = ({ text }) => {
     const [src = '', ...caption] = text.split('\n');

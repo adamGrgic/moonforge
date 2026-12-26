@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { layDiagram } from '../../moonglass/src/core/diagram.ts';
-import { asFigures, diagramWords, FIGURE_INK, INK, inked, inkedSvg, inkFor, isFigureAddress, svgAddress, figuresIn, isOwnFigure, readDiagram, simProblems, simSays, simWords, visualsIn, withoutVisuals } from './visuals.ts';
+import { diagramSaid, diagramWidth, layDiagram } from '../../moonglass/src/core/diagram.ts';
+import { acrossWidth, asFigures, DIAGRAM_TEXT, diagramWords, drawnIn, FIGURE_INK, INK, inked, inkedSvg, inkFor, isFigureAddress, svgAddress, figuresIn, isOwnFigure, readDiagram, simProblems, simSays, simWords, visualsIn, withoutVisuals } from './visuals.ts';
 
 const course = (file: string) => readFileSync(join(import.meta.dirname, '..', 'courses', file), 'utf8');
 /** The first block of a kind in a course's file, as a lesson writes it. */
@@ -29,6 +29,54 @@ test('the diagram the graphs part shows is read, and the kit lays it out across'
   const at = new Map(laid.nodes.map((one) => [one.id, one]));
   assert.ok(at.get('socks')!.x < at.get('shoes')!.x && at.get('shoes')!.x < at.get('walk')!.x, 'what waits stands to the right of what it waits for');
   assert.equal(at.get('socks')!.rank, at.get('trousers')!.rank);
+});
+
+/** Words measured as the lead's count of the shipped diagrams measures them: each letter a little over half the size of the words. */
+const estimated = (label: string) => ({ width: label.length * DIAGRAM_TEXT * 0.55, height: DIAGRAM_TEXT * 1.3 });
+/** Whether all of a diagram is in sight in a column so wide: as the page turns it, the kit draws it without scrolling. */
+const whole = (text: string, column: number): boolean => {
+  const { diagram } = readDiagram(text);
+  const shown = drawnIn(diagram!, acrossWidth(diagram!, estimated), column, DIAGRAM_TEXT);
+  return !diagramWidth(layDiagram(shown, estimated).width, column, DIAGRAM_TEXT).scrolls;
+};
+const ACROSS = 'across\ntitle: A long row\na[The first of five steps] --> b[The second of five steps] --> c[The third of five steps] --> d[The fourth of five steps] --> e[The last of the five steps]';
+
+test('a diagram across that does not fit its column is laid out downward, and across again where it fits', () => {
+  const { diagram } = readDiagram(ACROSS);
+  const across = acrossWidth(diagram!, estimated);
+  assert.ok(across > 1000, `it is ${across} px wide across`);
+  const at = (column: number) => drawnIn(diagram!, across, column, DIAGRAM_TEXT).direction;
+  assert.deepEqual([at(1400), at(620), at(340), at(1400)], ['right', 'down', 'down', 'right'], 'it follows its column as that narrows and widens');
+  // Exactly where the kit would begin to scroll it across, and at no other width, it turns: one width always draws it one way.
+  const turns = [...Array(1600).keys()].filter((column) => column > 0 && at(column) !== at(column + 1));
+  assert.equal(turns.length, 1, `it turns at ${turns.join(', ')} px`);
+  assert.deepEqual([diagramWidth(across, turns[0]!, DIAGRAM_TEXT).scrolls, diagramWidth(across, turns[0]! + 1, DIAGRAM_TEXT).scrolls], [true, false]);
+  // Turned, it is the same diagram: its things, its links and its name, said as they were.
+  const turned = drawnIn(diagram!, across, 340, DIAGRAM_TEXT);
+  assert.deepEqual({ ...turned, direction: 'right' }, diagram);
+  assert.equal(diagramSaid(turned), diagramSaid(diagram!));
+  assert.ok(layDiagram(turned, estimated).width < across);
+  // One written downward is left as it is written, at any width.
+  const down = readDiagram('a[One] --> b[Two]').diagram!;
+  assert.equal(drawnIn(down, acrossWidth(down, estimated), 10, DIAGRAM_TEXT), down);
+});
+
+test('one that fits made smaller stays across', () => {
+  const { diagram } = readDiagram('across\na[One step] --> b[Another step] --> c[A third step]');
+  const across = acrossWidth(diagram!, estimated);
+  const column = Math.ceil(across * 0.8);
+  assert.deepEqual(diagramWidth(across, column, DIAGRAM_TEXT), { width: column, scrolls: false }, 'the kit draws it made smaller');
+  assert.equal(drawnIn(diagram!, across, column, DIAGRAM_TEXT).direction, 'right');
+  assert.equal(drawnIn(diagram!, across, across + 100, DIAGRAM_TEXT).direction, 'right', 'and as it is where it fits');
+});
+
+test('no shipped diagram is cut off in a column of 620 px', () => {
+  const root = join(import.meta.dirname, '..', 'courses');
+  const lessons = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((one) => (one.isDirectory() ? lessons(join(dir, one.name)) : one.name.endsWith('.md') ? [join(dir, one.name)] : []));
+  const diagrams = lessons(root).flatMap((file) => visualsIn(readFileSync(file, 'utf8')).filter((one) => one.kind === 'diagram').map((one) => ({ file: file.slice(root.length + 1), text: one.text })));
+  assert.ok(diagrams.length > 150, `${diagrams.length} diagrams were found`);
+  const cut = diagrams.filter((one) => !whole(one.text, 620)).map((one) => `${one.file}: ${readDiagram(one.text).diagram?.name ?? one.text.split('\n')[0]}`);
+  assert.deepEqual(cut, [], 'each of these is cut off: shorten its words, or write it across where that is narrower');
 });
 
 test('a text cell’s visual blocks, tables and images are not among its words, and an image alone on its line is a figure with its caption', () => {
