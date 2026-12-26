@@ -7,6 +7,7 @@ import { lessonOf } from './lessons.ts';
 import type { Came } from './program.ts';
 import { answerOf, endingFor, joined, languageNamed, linesOf, readOutput, stepsOf, stoodIn } from './program.ts';
 import { standsOf } from './course/packs.ts';
+import { FIRST, keptIn } from './places.ts';
 import { Programs } from './programs.ts';
 import { verdictOf } from './bench.ts';
 import { partOf } from '../scripts/courses.mjs';
@@ -238,8 +239,70 @@ test('whoever is here is asked once before anything is run, and what came of a f
   assert.deepEqual([later.of('f').code, later.of('f').came?.output], ['2', 'python']);
 });
 
+/** The programs of one part of an app, as a start of it has them, with what was asked and what was run. */
+const started = (app: ReturnType<typeof store>, part: string, answers: () => boolean = () => true) => {
+  const programs = new Programs(() => {}, () => () => {});
+  const asked: string[] = [];
+  const ran: string[] = [];
+  programs.enter(keptIn(app, part));
+  programs.runner = { ready: () => Promise.resolve(true), ask: (_, says) => (asked.push(says), Promise.resolve(answers())), send: ({ language }) => (ran.push(language), Promise.resolve({ run: { outcome: came() } })) };
+  return { programs, asked, ran };
+};
+const PY = { id: 'f', name: 'f.py' };
+
+test('a yes for Python in one part holds in every other, and after a new start', async () => {
+  const app = store();
+  const { programs, asked, ran } = started(app, 'one');
+  assert.ok(await programs.run(PY, '1'));
+  for (const part of ['two', FIRST, 'one']) {
+    programs.enter(keptIn(app, part));
+    assert.ok(await programs.run(PY, '1'), part);
+  }
+  assert.equal(asked.length, 1);
+  assert.match(asked[0]!, /You are asked once for Python\.$/);
+  assert.equal(ran.length, 4);
+  const later = started(store(new Map(app.held)), 'three');
+  assert.ok(await later.programs.run(PY, '1'));
+  assert.deepEqual(later.asked, []);
+});
+
+test('a yes for Python is no yes for C, which asks for itself, once', async () => {
+  let yes = true;
+  const { programs, asked, ran } = started(store(), 'one', () => yes);
+  assert.ok(await programs.run(PY, '1'));
+  yes = false;
+  assert.equal(await programs.run({ id: 'g', name: 'g.c' }, '1'), null);
+  assert.deepEqual(ran, ['python'], 'the no to C ran nothing');
+  assert.match(asked[1]!, /You are asked once for C\.$/);
+  assert.ok(await programs.run(PY, '2'));
+  assert.equal(asked.length, 2, 'and the yes to Python stands');
+});
+
+test('a no is asked again the next time, in any part, and nothing runs before the yes', async () => {
+  const app = store();
+  let yes = false;
+  const { programs, asked, ran } = started(app, 'one', () => yes);
+  assert.equal(await programs.run(PY, '1'), null);
+  programs.enter(keptIn(app, 'two'));
+  assert.equal(await programs.run(PY, '1'), null);
+  assert.deepEqual([asked.length, ran, app.held.size], [2, [], 0], 'asked twice, with nothing run and no answer kept');
+  yes = true;
+  assert.ok(await programs.run(PY, '1'));
+  assert.deepEqual([asked.length, ran], [3, ['python']]);
+});
+
+test('a yes from before, kept by a part and for no language, is asked for once more', async () => {
+  const { programs, asked } = started(store(new Map([['moonforge.programs', 'yes'], ['moonforge.p.one.programs', 'yes']])), 'one');
+  await programs.run(PY, '1');
+  await programs.run(PY, '2');
+  assert.equal(asked.length, 1);
+});
+
+/** A store where these languages were said yes to. */
+const yesTo = (...languages: string[]) => store(new Map(languages.map((one) => [`moonforge.programs.${one}`, 'yes'])));
 test('what Mythwright asks first is asked, and a no runs nothing', async () => {
-  const kept = store(new Map([['moonforge.programs', 'yes']]));
+  standsOf({ cu: STAND });
+  const kept = yesTo('c', 'cuda');
   const programs = new Programs(() => {}, () => () => {});
   programs.enter(kept);
   const sent: string[][] = [];
@@ -254,7 +317,7 @@ test('what Mythwright asks first is asked, and a no runs nothing', async () => {
 
 test('a run that another has overtaken says nothing', async () => {
   const programs = new Programs(() => {}, () => () => {});
-  programs.enter(store(new Map([['moonforge.programs', 'yes']])));
+  programs.enter(yesTo('python'));
   const waiting: (() => void)[] = [];
   programs.runner = { ready: () => Promise.resolve(true), ask: () => Promise.resolve(true), send: ({ code }) => new Promise((done) => waiting.push(() => done({ run: { outcome: came({ output: code }) } }))) };
   const both = [programs.run({ id: 'f', name: 'f.py' }, 'old'), programs.run({ id: 'f', name: 'f.py' }, 'new')];
@@ -273,7 +336,7 @@ const STAND = { language: { id: 'cuda', name: 'CUDA', colours: 'cpp' }, as: 'cpp
 test('a language whose tool is not here is run by its stand-in, which says so', async () => {
   standsOf({ cu: STAND });
   const programs = new Programs(() => {}, () => () => {});
-  programs.enter(store(new Map([['moonforge.programs', 'yes']])));
+  programs.enter(yesTo('cuda', 'python'));
   programs.stands = { cu: STAND };
   const sent: { code: string; language: string }[] = [];
   let here = false;

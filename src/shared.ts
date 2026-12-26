@@ -15,6 +15,8 @@ export interface Shared extends Kept {
   listen?: (heard: (key: string, value: string) => void) => () => void;
   /** Told the name of a text this window wrote that was refused, and is kept as a draft. */
   refused?: (told: (key: string) => void) => () => void;
+  /** Where this is what one part sees (`keptIn`, places.ts): what is kept for the whole app, the same from every part. */
+  whole?: Shared;
 }
 
 const TEXT = /^(moonforge\.(?:p\.[a-z0-9]+\.)?)(?:code|draft)\./;

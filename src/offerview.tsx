@@ -2,6 +2,7 @@
 // does on one button and Leave it on the other. Nothing goes in until they press it. Drawn in the kit's dialog over the page.
 
 import { render } from 'preact';
+import { useState } from 'preact/hooks';
 import { Dialog, DiffView } from '../../moonglass/src/preact/index.ts';
 
 interface Offer {
@@ -13,6 +14,8 @@ interface Offer {
 }
 
 function Offered({ open, offer, answer }: { open: boolean; offer: Offer; answer: (yes: boolean) => void }) {
+  // None until one is chosen: it begins as the kit draws it.
+  const [layout, setLayout] = useState<Parameters<typeof DiffView>[0]['layout']>(undefined);
   return (
     <Dialog
       open={open}
@@ -32,7 +35,7 @@ function Offered({ open, offer, answer }: { open: boolean; offer: Offer; answer:
       }
     >
       <p class="mg-asked-says">{offer.says}</p>
-      <DiffView older={offer.older} newer={offer.newer} label={offer.title} names={['Now', 'Offered']} tall="min(52vh, 480px)" />
+      <DiffView older={offer.older} newer={offer.newer} label={offer.title} layout={layout} onLayout={setLayout} names={['Now', 'Offered']} tall="min(52vh, 480px)" />
     </Dialog>
   );
 }
