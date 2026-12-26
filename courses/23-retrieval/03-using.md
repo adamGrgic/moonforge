@@ -367,6 +367,7 @@ check('and over a floor of 0.5', lambda: _name([1, 1.01, 0], 0.5), 'b')
 check('nothing shared, and any floor above 0', lambda: found([0, 0, 1], _BOTH, 0.1), None)
 check('a score that is the floor itself is not under it', lambda: _name([1, 0, 0], 1), 'a')
 check('the bank, with a floor of 0.9', lambda: found([0.0, 0.1, 0.9], _TICKET, 0.9), None)
+check('a score just below the floor stays below it', lambda: found([1, 0.01, 0], _BOTH, 1), None)
 ```
 ```done
 The bank's nearest was the bus ticket, at 0.78: both are about money. With the floor it finds nothing, and the bus still finds its ticket. No passage met the floor: that is not the same as the handbook not saying.
@@ -492,6 +493,7 @@ def nearest(at, passages):
 # Looking for the words is a simple stand-in. A person, or a second model, reads the two better.
 # `one is None` asks whether there is no value. Ask it first: Python stops at None['name'],
 # and at `None in text`.
+# Compare two names with ==. Two texts can say the same thing without being the same object.
 def scores(tests, passages, floor):
     pass
 
@@ -549,6 +551,7 @@ check('three tests: two found, one supported', lambda: _scores(_THREE, 0.9), _bo
 check('a score of 0.71 is over a floor of 0.5', lambda: _scores([_t([1, 1.01, 0], 'b', 'blue')], 0.5), _both(1, 1))
 check('and under a floor of 0.9', lambda: _scores([_t([1, 1.01, 0], 'b', 'blue')], 0.9), _both(0, 0))
 check('one passage, and a floor of 0.5', lambda: _scores([_t([1, 1, 0], 'a', 'red')], 0.5, _LIST[:1]), _both(1, 1))
+check('equal names and a claim of two words', lambda: _scores([_t([1, 0, 0], ''.join(['red', 'door']), 'red door')], 0.9, [{'name': 'reddoor', 'says': 'a red door here', 'at': [1, 0, 0]}]), _both(1, 1))
 ```
 ```done
 Five of six are found, and four of six answers are supported. The question about cheap food finds the bakery, with a cosine of 1: the wrong passage. Its answer, "cakes and pies are baked here", is supported, for the passage says so, and it does not answer the question. An answer can be true to its passage and beside the point. And the floor was set by looking at one of these questions, so its score flatters it: choose on some questions, and measure on others. Evaluating is the course on this.

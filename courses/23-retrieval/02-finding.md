@@ -329,6 +329,7 @@ check('a list that is in order already', lambda: _names([0.9, 0.5, 0.1], _THREE)
 check('two scores that are close keep their order', lambda: _names([1, 1, 0], _CLOSE), ['nearer', 'near', 'large'])
 check('each keeps its score', lambda: (rank([1, 0, 0], _THREE) or [{}])[0].get('score'), 1.0)
 check('none is lost', lambda: len(rank([1, 1, 1], _THREE) or []), 3)
+check('equal scores keep their order', lambda: _names([1, 1, 1], _THREE), ['a', 'b', 'c'])
 ```
 ```done
 The bus is first, and the train close behind it. The whole order is kept: the next step chooses from it.
@@ -565,6 +566,8 @@ check('chunks of 1', lambda: _names(bring([0, 1, 0.3], _SIX, 1, 2)), ['d', 'c'])
 check('a k larger than the number of chunks', lambda: _names(bring([1, 0, 0], _SIX, 2, 9)), ['a+b', 'e+f', 'c+d'])
 check('a chunk is its sentences, as they were', lambda: bring([1, 0, 0], _SIX, 2, 1), [[_s('a', [1, 0, 0]), _s('b', [1, 0.2, 0])]])
 check('the sentences are left in their order', _left, 'abcdef')
+check('a tie at the cut keeps the earlier chunk', lambda: _names(bring([1, 1, 0], [_SIX[0], _SIX[2]], 1, 1)), ['a'])
+check('a large dot product can have a smaller cosine', lambda: _names(bring([1, 0, 0], [_s('a', [1, 0, 0]), _s('b', [2, 2, 0])], 1, 1)), ['a'])
 ```
 ```done
 With k = 1 two of the four answers are found, and with k = 2 all of them: a recall of 0.5, then of 1. After that a larger k only adds reading. You wrote the whole of finding.

@@ -275,6 +275,7 @@ check('twice as large, and the same way', lambda: cosine([1, 2, 2], [2, 4, 4]), 
 check('two lists that share nothing', lambda: cosine([1, 0, 0], [0, 5, 0]), 0.0)
 check('cosine([3, 4, 0], [4, 3, 0]) is 24 / (5 * 5)', lambda: cosine([3, 4, 0], [4, 3, 0]), 0.96)
 check('two lists that point apart', lambda: cosine([2, 0, 0], [-3, 0, 0]), -1.0)
+check('a cosine is not rounded', lambda: cosine([1, 1, 0], [1, 0, 0]), 0.5 ** 0.5)
 ```
 ```done
 By the dot product the bakery wins, and by the cosine the ticket does. The name is from geometry: it is the cosine of the angle between the two lists. Real embeddings have numbers below 0 too.
@@ -356,10 +357,18 @@ def _alike(a, b):
     return alike(a, b) if isinstance(a, list) and isinstance(b, list) else 0
 
 
+def _left():
+    """A list of three, after unit was asked for its own."""
+    items = [1, 2, 2]
+    unit(items)
+    return items
+
+
 check('three, four, nought', lambda: _six(unit([3, 4, 0])), [0.6, 0.8, 0])
 check('its length is one', lambda: abs(_length(unit([1, 2, 2])) - 1) < 1e-9)
 check('the dot product of two is their cosine', lambda: abs(_alike(unit(QUESTION['at']), unit(PASSAGES[5]['at'])) - cosine(QUESTION['at'], PASSAGES[5]['at'])) < 1e-9)
 check('zeros stay zeros', lambda: _six(unit([0, 0, 0])), [0, 0, 0])
+check('the list itself is left as it was', _left, [1, 2, 2])
 ```
 ```done
 The ticket wins again, by a dot product alone. Stores of embeddings keep them so, and many models give lists of length 1 from the start.
