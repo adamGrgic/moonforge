@@ -378,10 +378,10 @@ const SHIPS: Pack[] = (() => {
   teach(packs);
   return packs;
 })();
-const LEARNING = ['Assembly', 'GPUs', 'Data structures and algorithms', 'Search and reasoning', 'System design', 'Machine learning', 'Neural networks', 'Language models', 'Reinforcement learning', 'LLVM', 'CUDA', 'Linear algebra', 'Probability and statistics', 'Calculus and optimisation', 'Building with AI', 'Reading an ML paper', 'Running models'];
+const LEARNING = ['Assembly', 'GPUs', 'Data structures and algorithms', 'Search and reasoning', 'System design', 'Machine learning', 'Neural networks', 'Language models', 'Reinforcement learning', 'LLVM', 'CUDA', 'Linear algebra', 'Probability and statistics', 'Calculus and optimisation', 'The papers that led to language models', 'Building with AI', 'Reading an ML paper', 'Running models'];
 const named = (places: Places, id: string) => places.workspaces.flatMap((one) => one.projects).find((one) => one.id === id)!.parts.map((one) => one.name);
 
-test('a fresh install has the seventeen projects of Learning in their order, each course that joins another a part of it', () => {
+test('a fresh install has the eighteen projects of Learning in their order, each course that joins another a part of it', () => {
   const kept = store(new Map());
   const places = new Places(kept, SHIPS, { known: true });
   assert.deepEqual(places.workspaces.map((one) => one.name), ['AI Fundamentals', 'A history of mathematics']);
@@ -459,7 +459,7 @@ test('an install regrouped by hand, the old projects deleted and new parts made,
   assert.equal(JSON.stringify(places.workspaces.filter((one) => one.id === 'home')), before, 'nothing added, removed or moved');
   // The two projects they made themselves stand after those that came.
   const made = ['Building with AI', 'Running models'];
-  assert.deepEqual(places.projects.map((one) => one.name), [...LEARNING.filter((one) => !made.includes(one)), ...made], 'which is the seventeen, as they made them');
+  assert.deepEqual(places.projects.map((one) => one.name), [...LEARNING.filter((one) => !made.includes(one)), ...made], 'which is the eighteen, as they made them');
 });
 
 test('a part that ships renumbered, as GPUs’ parts are after its first lessons, keeps the number it has where nothing else changed', () => {

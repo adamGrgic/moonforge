@@ -19,26 +19,26 @@ It had another name and id from 2026-12-21 to 2026-12-22: what was made under th
 
 ## What it comes with
 
-A fresh install opens on one workspace, **AI Fundamentals**, with seventeen projects: Assembly, GPUs, Data structures and algorithms,
+A fresh install opens on one workspace, **AI Fundamentals**, with eighteen projects: Assembly, GPUs, Data structures and algorithms,
 Search and reasoning, System design, Machine learning, Neural networks, Language models, Reinforcement learning, LLVM, CUDA, Linear
-algebra, Probability and statistics, Calculus and optimisation, Building with AI, Reading an ML paper, and Running models. A
-fresh start opens Assembly's first lesson. A workspace still called Learning, its name before, is renamed once; one you named
-yourself is left as it is.
+algebra, Probability and statistics, Calculus and optimisation, The papers that led to language models, Building with AI, Reading an
+ML paper, and Running models. A fresh start opens Assembly's first lesson. A workspace still called Learning, its name before, is
+renamed once; one you named yourself is left as it is.
 
 Each lesson is a lab, and you need to have written small programs before: most are in Python, and ten courses are in JavaScript.
 
-**Every lesson is a program you run.** There are 467 in the courses, in 102 parts, and 453 of them check whether what you wrote
-is right. Most go on past their first exercise, in 600 further steps, and 33 open with a worked example. Where each runs:
+**Every lesson is a program you run.** There are 483 in the courses, in 106 parts, and 469 of them check whether what you wrote
+is right. Most go on past their first exercise, in 609 further steps, and 33 open with a worked example. Where each runs:
 
 | Lessons | In | Where it runs |
 |---|---|---|
 | 20 | WGSL | in the page, on your own graphics card, through WebGPU |
 | 6 | shaders (GLSL) | in the page, drawn with WebGL2 |
-| 293 | Python | in the Mythwright Moonforge carries, behind a wall, with no network |
+| 308 | Python | in the Mythwright Moonforge carries, behind a wall, with no network |
 | 124 | JavaScript | the same |
 | 1 | C | the same |
 | 7 | LLVM's language | the same, step by step, by a small interpreter of Moonforge's in Python |
-| 16 | CUDA | the same: on your NVIDIA card once CUDA is installed, and on the processor until then |
+| 17 | CUDA | the same: on your NVIDIA card once CUDA is installed, and on the processor until then |
 
 Beside the courses, the app's own 17 lessons run in the page: Assembly's two labs on a simulated processor, and GPUs' first four
 parts, in shaders. A shader's steps are checked by what its picture shows at a few points: lit, dark or a colour, at a given time.
@@ -71,6 +71,9 @@ A short course is a part of the project it belongs to, and a course of several p
 4. **Language models**, with tokenizers as its fifth part: a small byte-pair encoder, and why models stumble on spelling. Its sixth
    part is four challenges, each needing several parts at once. Its seventh is what came before neural language models: counts of
    words, bags of words, naive Bayes, and a grammar parsed by a chart.
+5. **The papers that led to language models**: sixteen lessons, from Shannon's measure of information in 1948 to attention computed in
+   tiles in 2022, each with a paper or two and its idea rebuilt small. After Neural networks and Language models, with some Linear
+   algebra; one lesson is in CUDA. What was checked against the papers, and what was not, is in [its own list](courses/20-papers/README.md).
 
 **Reading an ML paper** can be taken at any point, and needs no other course first: a paper's point in twenty minutes, whether it is
 true, and its idea tried small. Its papers are made up, and so is every number in them.
