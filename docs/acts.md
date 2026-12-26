@@ -92,6 +92,7 @@ only in the part before them. `./moonforge do` does the same acts from the comma
 | `panel.program` | Show or hide Program | `alt+shift+y` | `open` |
 | `panel.output` | Show or hide Output | `alt+shift+u` | `open` |
 | `panel.graphics` | Show or hide Graphics |  | `open` |
+| `panel.markdown` | Show or hide Lesson file |  | `open` |
 | `view.open.lesson` | Open view: Lesson |  | `open` |
 | `view.open.assembly` | Open view: Assembly |  | `open` |
 | `view.open.shader` | Open view: Shader |  | `open` |
@@ -110,6 +111,7 @@ only in the part before them. `./moonforge do` does the same acts from the comma
 | `view.open.program` | Open view: Program |  | `open` |
 | `view.open.output` | Open view: Output |  | `open` |
 | `view.open.graphics` | Open view: Graphics |  | `open` |
+| `view.open.markdown` | Open view: Lesson file |  | `open` |
 | `layout.reset` | Reset the layout | `alt+0` | none: How the panels lie is the person’s own; the agent opens what it shows (act=open). |
 | `look.tier` | Next look tier (full, reduced, flat) | `alt+t` | none: How Moonforge looks is the person’s own choice. |
 | `palette.open` | Show all commands | `mod+k` | none: A list of the person’s commands and keys: the agent is told its acts instead. |
@@ -183,6 +185,9 @@ only in the part before them. `./moonforge do` does the same acts from the comma
 | What the person does | The agent's act |
 |---|---|
 | Typing in a file or a lesson, or in a notebook’s piece | `write` |
+| Edit, Done and Escape, of the words of a lesson | `write` |
+| Open as a file, on a lesson | `open` (panel=markdown) |
+| See it, Put it in and Throw it away, of a draft kept beside a text | none: A draft is the person’s own words that met a newer text: only they say which stands. |
 | A value of This step, for a recipe | `tune` |
 | A control or a button a simulation names | `sim` (set=NAME value=…, press=NAME) |
 | The seed, a parameter, a step back and the timeline of a simulation written to the contract, in its own player | `sim` (seed=N, set=NAME value=…, do=back, at=N) |
@@ -206,7 +211,7 @@ Each is said by `mw emit` of the app's act topic, as the agent is told: `act=NAM
 | `see` | `id=loop:time` | Shows an artifact: an output of a file, by the file's id and registers, time, steps or picture; or one that was kept, by its own id. |
 | `step` | `to=9` | Takes the run to that step, forward or back: 0 is before the first line. On their page it is the run of the cell in focus, where they see it. |
 | `point` | `line=4 says="the sum grows here"` | Marks a line of the code being worked on and writes a few words by it, until they go on. line=0 takes it away. On their page it is a line of the cell in focus, marked where it stands. |
-| `open` | `panel=time` | Opens a panel: lesson (Lesson), assembly (Assembly), shader (Shader), registers (Registers and memory), picture (Picture), time (Over time), made (Made for you), ask (Ask), projects (Projects), recipe (Recipe), steps (Steps), canvas (rocketfactory), tune (This step), notebook (Notebook), artifacts (Artifacts), program (Program), output (Output), graphics (Graphics). |
+| `open` | `panel=time` | Opens a panel: lesson (Lesson), assembly (Assembly), shader (Shader), registers (Registers and memory), picture (Picture), time (Over time), made (Made for you), ask (Ask), projects (Projects), recipe (Recipe), steps (Steps), canvas (rocketfactory), tune (This step), notebook (Notebook), artifacts (Artifacts), program (Program), output (Output), graphics (Graphics), markdown (Lesson file). |
 | `workspace` | `name="Compilers"` | Makes a workspace, with one empty project in it, at the end of the workspaces. It is not opened. With exact=true its name is kept as given: say it where the person asked for that name in so many words. |
 | `project` | `name="Lean" part="1 · Numbers"` | Makes a project, empty, at the end of the workspace that is open, with one part called part (Part 1 where none is named). It is not opened. With exact=true its name is kept as given: say it where the person asked for that name in so many words. |
 | `part` | `project=ID name="2 · Proofs"` | Adds a part, empty, at the end of a project of the workspace that is open, by the project id screen.md gives. It is not opened. With exact=true its name is kept as given: say it where the person asked for that name in so many words. |

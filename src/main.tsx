@@ -56,7 +56,8 @@ import { Context, PageFocus } from './pageview.tsx';
 import { HOW, lessonOf } from './lessons.ts';
 import { Notebook } from './notebookview.tsx';
 import { drawer, IndexButton, NarrowBar, narrowing } from './narrow.tsx';
-import { AssemblyCode, Lesson, OverTime, Registers, ShaderCode } from './panels.tsx';
+import { DraftSeen } from './draftview.tsx';
+import { AssemblyCode, Lesson, LessonFile, OverTime, Registers, ShaderCode } from './panels.tsx';
 import type { Part } from './places.ts';
 import { FIRST, keptIn, Places, shipped, treeIn } from './places.ts';
 import { makesOn, placeOf, projectsSaid } from './making.ts';
@@ -259,7 +260,8 @@ const app: Template = {
     bench.listen(() => {
       if (bench.refusal === refusal) return;
       refusal = bench.refusal;
-      if (refusal && groupOf(app.dock.root, 'lesson')?.active !== 'lesson') app.toasts.add(refusal, { kind: 'error' });
+      const [of, part] = [bench.refusalOf, places.part.id];
+      if (refusal && groupOf(app.dock.root, 'lesson')?.active !== 'lesson') app.toasts.add(refusal, { kind: 'error', action: { label: 'See it', run: () => (places.goTo(part), bench.look(of)) } });
     });
 
     const home = (id: string) => info.panels.find((one) => one.id === id)!;
@@ -322,7 +324,7 @@ const app: Template = {
             }}
           >
             <tabbing.Placed>
-              <Notebook app={app} bench={bench} light={light} lightHeard={heardTime} onOpen={(id) => reveal(id, true)} focus={focus} onward={onward} packs={toolPacks} failed={(error) => app.toasts.add(error.message, { kind: 'error' })} show={showPage} />
+              <Notebook app={app} bench={bench} light={light} lightHeard={heardTime} onOpen={(id) => reveal(id, true)} onFile={() => app.openView('markdown')} focus={focus} onward={onward} packs={toolPacks} failed={(error) => app.toasts.add(error.message, { kind: 'error' })} show={showPage} />
             </tabbing.Placed>
           </div>
           <aside class="pg-side" aria-label="Beside the lesson">
@@ -333,11 +335,12 @@ const app: Template = {
           </aside>
         </div>
       ) : (
-        <Notebook app={app} bench={bench} light={light} lightHeard={heardTime} onOpen={(id) => reveal(id, true)} show={showPage} />
+        <Notebook app={app} bench={bench} light={light} lightHeard={heardTime} onOpen={(id) => reveal(id, true)} onFile={() => app.openView('markdown')} show={showPage} />
       );
     panel('notebook', () => (paged() && frontTab() !== 'notebook' ? null : lessonPage()));
     /** The page of the lesson in front: the tab in front's on the page, the notebook's beside the panels. */
     const pageNow = () => document.getElementById(`view-${frontTab() ?? 'notebook'}`);
+    panel('markdown', () => <LessonFile bench={bench} />);
     panel('registers', () => <Registers bench={bench} />);
     panel('graphics', () => <Graphics packs={toolPacks} failed={(error) => app.toasts.add(error.message, { kind: 'error' })} />);
     /** The lines chosen together, in the order they are drawn, where the tree lets several be chosen. */
@@ -679,6 +682,7 @@ const app: Template = {
       const { folder, lesson: read, files } = bench.folder;
       // On the page each tab is titled by the lesson it holds (as each comes to hold it); beside the panels by what is open.
       if (!paged()) titled('notebook', folder?.name ?? read?.name ?? files[0]?.name);
+      titled('markdown', read ? `${bench.tree.titleOf(read)}.md` : undefined);
       titled('made', bench.simulation?.name);
       // The picture after the step that is looked at, for a shader to read.
       const seen = bench.kitchen.now?.picture ?? null;
@@ -927,8 +931,10 @@ const app: Template = {
     }
     narrowing(() => !!groupOf(app.dock.root, 'ask') && !askGoing());
     return {
-      bar: () => SEE ? <div class="mf-top">{home(SEE).title}</div> : (
+      bar: () => SEE ? <div class="mf-top">{home(SEE).title}<DraftSeen app={app} bench={bench} /></div> : (
         <TopLine places={places}>
+          {/* A draft that is looked at, over whatever is open. */}
+          <DraftSeen app={app} bench={bench} />
           {/* On the page the workspace stands here, first of the row's buttons; beside the panels it is where the app's name is. */}
           <IndexButton />
           <div class="mf-where-top">

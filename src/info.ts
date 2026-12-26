@@ -34,6 +34,7 @@ export const info: TemplateInfo = {
     { id: 'program', title: 'Program', kind: 'text', home: 'code' },
     { id: 'output', title: 'Output', kind: 'canvas', home: 'see' },
     { id: 'graphics', title: 'Graphics', kind: 'props', home: 'more' },
+    { id: 'markdown', title: 'Lesson file', kind: 'text', home: 'code' },
   ] as TemplateInfo['panels'],
   chrome: { bar: true },
   defaults: { title: 'Moonforge', label: '', viewport: 'beside', tier: 'full', density: 'comfortable' },
@@ -48,4 +49,4 @@ export const classic = (): Dock => dock(split('whole', 'row', LEFT, left(), code
 
 /** Where every panel stands once it is open, those that are closed to begin with in a column of their own on the right. Beside a recipe
  *  that column is as wide as the recipe: what is looked at most is its picture. */
-export const places = (picture = false): Dock => dock(split('whole', 'row', LEFT, left(['registers', 'steps']), split('beside', 'row', { secondPx: 400 }, split('work', 'row', { ratio: picture ? 0.5 : 0.614 }, code(['assembly', 'shader', 'recipe', 'program', 'notebook']), split('came', 'column', { ratio: 0.5 }, group('see', ['artifacts', 'canvas', 'picture', 'output', 'time', 'made']), group('more', ['tune', 'graphics']))), group('ask', ['ask']))));
+export const places = (picture = false): Dock => dock(split('whole', 'row', LEFT, left(['registers', 'steps']), split('beside', 'row', { secondPx: 400 }, split('work', 'row', { ratio: picture ? 0.5 : 0.614 }, code(['assembly', 'shader', 'recipe', 'program', 'notebook', 'markdown']), split('came', 'column', { ratio: 0.5 }, group('see', ['artifacts', 'canvas', 'picture', 'output', 'time', 'made']), group('more', ['tune', 'graphics']))), group('ask', ['ask']))));

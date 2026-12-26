@@ -7,6 +7,7 @@ import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import { FigureTable, Prose, SmallHeading, tooltip, ViewTabs, useChanged, useHeard } from '../../moonglass/src/preact/index.ts';
 import type { Bench } from './bench.ts';
 import { verdictOf } from './bench.ts';
+import { Cells } from './cells.ts';
 import type { Piece, Ran, Standing } from './notebook.ts';
 import { standingAt } from './notebook.ts';
 import type { Beside } from './page.ts';
@@ -19,6 +20,8 @@ import type { Code } from './tree.ts';
 export interface InFocus {
   lesson: string | null;
   at: number;
+  /** Its key (cells.ts), which it keeps as cells are put in above it. */
+  cell: string;
   kind: Code;
   name: string;
   /** The file it is, where it is one. */
@@ -41,8 +44,12 @@ export interface Pointed {
 /** The piece in focus on the page, told by the notebook and heard by the column beside it and by the tree. */
 export class PageFocus {
   now: InFocus | null = null;
-  /** The piece the keyboard last went into, by its number in the lesson; null for the lesson's first piece of code. */
-  chosen: number | null = null;
+  /** The cells of the lesson that is drawn, each by its key. */
+  readonly cells = new Cells();
+  /** The piece the keyboard last went into, by its cell's key; null for the lesson's first piece of code. */
+  chosen: string | null = null;
+  /** The key each cell had that was kept by its mark, for as long as the app is open. */
+  private readonly marks = new Map<string, string>();
   /** Runs the piece in focus, as its ▶ does; told by the notebook, false where there is none. */
   run: () => boolean = () => false;
   /** The tab of the column chosen by a press, kept while pieces of the same kind come and go. */
@@ -57,10 +64,34 @@ export class PageFocus {
   private tell(): void {
     for (const one of this.heard) one();
   }
+  /** Where the piece chosen stands in the lesson now, by its number; null where none is, or it is gone. */
+  get at(): number | null {
+    return this.cells.at(this.chosen);
+  }
+  /** Puts a piece in focus by its number in the lesson as it is drawn. */
   choose(at: number | null): void {
-    if (at === this.chosen) return;
-    this.chosen = at;
+    this.hold(at === null ? null : this.cells.key(at));
+  }
+  /** Puts one in focus by its key, wherever it stands by now. */
+  hold(cell: string | null): void {
+    if (cell === this.chosen) return;
+    this.chosen = cell;
     this.tell();
+  }
+  /** The piece chosen as a tab keeps it, also until the app is opened again (cells.ts); null where none is. */
+  get mark(): string | null {
+    const at = this.at;
+    const mark = at === null ? null : this.cells.mark(at);
+    if (mark !== null) this.marks.set(mark, this.chosen!);
+    return mark;
+  }
+  /** Puts the piece in focus again that a tab kept: the same cell, also where it was written in since. A number is from before a cell was
+   *  kept by its mark. */
+  back(mark: string | number): void {
+    if (typeof mark === 'number') return this.choose(mark);
+    const cell = this.marks.get(mark) ?? null;
+    if (this.cells.at(cell) !== null) return this.hold(cell);
+    this.choose(this.cells.marked(mark));
   }
   pick(tab: Beside): void {
     this.tab = tab;
@@ -190,7 +221,7 @@ export function Context({ app, bench, focus, picture, canvas, output }: ContextP
     ));
   else body = partOf(shown);
   // A new piece in focus: what it comes to fades in where the last one's stood.
-  const which = now ? `${now.lesson}:${now.at}` : null;
+  const which = now ? `${now.lesson}:${now.cell}` : null;
   const changed = useChanged(which);
   return (
     <div class="pg-beside" key={which ?? ''} data-changed={changed ? '' : undefined}>

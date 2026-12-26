@@ -23,7 +23,8 @@ export const isText = (key: string): boolean => TEXT.test(key);
 /** Where the texts that were refused of a file or a lesson are kept: `moonforge.draft.<id>`, a line of JSON for each, the last one last. */
 export const draftOf = (key: string): string => key.replace(TEXT, '$1draft.');
 const isDraft = (key: string) => draftOf(key) === key;
-const linesOf = (said: string | null): string[] => (said ?? '').split('\n').filter(Boolean);
+/** The drafts beside a text, line by line: a text that was refused, or words being written (writing.ts). */
+export const linesOf = (said: string | null): string[] => (said ?? '').split('\n').filter(Boolean);
 export const draftsIn = (said: string | null): string[] =>
   linesOf(said).flatMap((line) => {
     try {
@@ -34,6 +35,13 @@ export const draftsIn = (said: string | null): string[] =>
     }
   });
 export const withDraft = (said: string | null, text: string): string => [...new Set([...linesOf(said), JSON.stringify(text)])].join('\n');
+/** The drafts with one line in the place of another: `was` null puts it in at the end, `now` null takes it out. */
+export function swapped(said: string | null, was: string | null, now: string | null): string {
+  const lines = linesOf(said);
+  const at = was === null ? -1 : lines.indexOf(was);
+  const put = now === null ? [] : [now];
+  return [...new Set(at < 0 ? [...lines, ...put] : [...lines.slice(0, at), ...put, ...lines.slice(at + 1)])].join('\n');
+}
 /** Drafts two windows changed at once: those there, without the ones taken out here, and with the ones put in here. */
 const draftsBoth = (from: string, mine: string, theirs: string): string => {
   const [was, now] = [new Set(linesOf(from)), new Set(linesOf(mine))];

@@ -1131,6 +1131,21 @@ html[data-see~='graphic'] :is(.tpl-dock, .mg-workbench, .mg-group, .mg-group > .
   width: 100%;
 }
 
+/* Under words being written: that they are not in the lesson yet, and the two ways on. */
+.nb-words.is-written > .nb-writes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.nb-writes p {
+  flex: 1 1 200px;
+  margin: 0;
+  color: var(--mg-dim);
+  font-size: calc(13px * var(--mg-size));
+}
+
 /* What is done to a piece shows as it is pointed at or holds the keyboard; at the end it stands there. */
 .nb-edit,
 .nb-remove,
@@ -2080,11 +2095,6 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
   place-items: center;
   height: 100%;
   color: var(--mg-faint);
-}
-
-/* On the page words are written by a double press on them, with no Edit over them. */
-[data-page] .nb-edit {
-  display: none;
 }
 
 /* On the page the registers a piece of assembly writes are in the column beside it; under the piece stays what its step did. */

@@ -76,7 +76,7 @@ export function pageOpening(on: OpeningOn): { openAsk: () => void; closeAsk: () 
           if (one instanceof CSSAnimation && one.animationName === 'mg-presence-fade-in' && target instanceof Element && target.closest('.mg-workbench') && !target.closest('[data-group="ask"]')) one.finish();
         }
         pageNow()?.querySelector<HTMLElement>('.pg-main > .nb')?.scrollTo({ top });
-        if (cell !== null) focus.choose(cell);
+        if (cell !== null) focus.hold(cell);
       });
   }
   if (on.see) app.openView = () => {};

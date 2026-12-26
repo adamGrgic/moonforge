@@ -123,6 +123,9 @@ export const MENUS: Readonly<Record<string, Readonly<Record<string, Level>>>> = 
 /** What a person may do beside the commands and menus, with nothing but the panel it is in, and the act for each. */
 export const BUTTONS: Readonly<Record<string, Level>> = {
   'Typing in a file or a lesson, or in a notebook’s piece': act('write'),
+  'Edit, Done and Escape, of the words of a lesson': act('write'),
+  'Open as a file, on a lesson': act('open', 'panel=markdown'),
+  'See it, Put it in and Throw it away, of a draft kept beside a text': { not: 'A draft is the person’s own words that met a newer text: only they say which stands.' },
   // A shader has no sliders: how large or bright it draws is a line of its own code, which the agent changes by `write` as the person
   // changes it by typing. Whether its time goes on follows Animations, in Settings.
   'A value of This step, for a recipe': act('tune'),

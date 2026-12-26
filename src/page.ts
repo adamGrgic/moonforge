@@ -65,7 +65,8 @@ export interface Held {
   lesson: string;
   name: string;
   scroll: number;
-  cell: number | null;
+  /** The cell by its mark (cells.ts), not its number, which is another's once a cell is put in above; a number where it was kept before. */
+  cell: string | number | null;
 }
 
 /** The tabs' lessons kept, read as they were written: an entry that is not whole is left out. */
@@ -76,7 +77,7 @@ export function heldIn(kept: string | null): Record<string, Held> {
     const out: Record<string, Held> = {};
     for (const [tab, one] of Object.entries(all as Record<string, Partial<Held>>)) {
       if (!isPageTab(tab) || !one || typeof one.part !== 'string' || typeof one.lesson !== 'string') continue;
-      out[tab] = { part: one.part, lesson: one.lesson, name: typeof one.name === 'string' ? one.name : '', scroll: typeof one.scroll === 'number' ? one.scroll : 0, cell: typeof one.cell === 'number' ? one.cell : null };
+      out[tab] = { part: one.part, lesson: one.lesson, name: typeof one.name === 'string' ? one.name : '', scroll: typeof one.scroll === 'number' ? one.scroll : 0, cell: typeof one.cell === 'string' || typeof one.cell === 'number' ? one.cell : null };
     }
     return out;
   } catch {

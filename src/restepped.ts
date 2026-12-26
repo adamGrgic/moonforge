@@ -47,7 +47,7 @@ export const renamedIn = (text: string, names: ReadonlyMap<string, string>): str
 /** What a part keeps that names its components. */
 const NAMING = ['moonforge.tree', 'moonforge.taken', 'moonforge.open', 'moonforge.lab', 'moonforge.where'];
 /** What a component's own is kept under, by its id. */
-const OWN = ['moonforge.code.', 'moonforge.runs.', 'moonforge.ran.'];
+const OWN = ['moonforge.code.', 'moonforge.draft.', 'moonforge.runs.', 'moonforge.ran.'];
 /** What is kept for every part that names their components. */
 const EVERYWHERE = ['moonforge.tabs'];
 

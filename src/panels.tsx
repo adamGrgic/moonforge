@@ -5,6 +5,7 @@ import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import { CodeView, Dialog, DiffView, FigureTable, MarkdownEditor, Plot, Prose, tooltip, TransportBar, useHeard } from '../../moonglass/src/preact/index.ts';
 import type { Bench } from './bench.ts';
 import { verdictOf } from './bench.ts';
+import { DraftLine } from './draftview.tsx';
 import type { Code, Component } from './tree.ts';
 import type { Differs } from './updates.ts';
 import { fieldName } from './updates.ts';
@@ -128,6 +129,8 @@ export function Lesson({ app, bench, onOpen }: { app: MoonGlass; bench: Bench; o
         </button>
       </div>
       <Update key={lesson.id} app={app} bench={bench} title={bench.tree.titleOf(lesson)} />
+      <DraftLine bench={bench} id={lesson.id} />
+      {bench.code && <DraftLine bench={bench} id={bench.code.id} />}
       <h2>{bench.tree.titleOf(lesson)}</h2>
       {edits ? <MarkdownEditor label="The lesson" value={text} onChange={(said) => (setWriting(lesson.id), bench.write(lesson.id, said))} groups={[]} kinds={[]} placeholder="What is it, why is it so, and what is there to try?" /> : <Prose source={text} look="article" fences={{ file: ({ text: name }) => <FileName bench={bench} lesson={lesson} name={name.trim()} onOpen={onOpen} /> }} />}
       {!edits && lab && ('check' in lab || (lab.kind === 'program' && (lab.tests || lab.expect))) && (
@@ -144,6 +147,25 @@ export function Lesson({ app, bench, onOpen }: { app: MoonGlass; bench: Bench; o
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+/** A lesson's own text as a file, its Markdown whole: the one text its page is drawn from, so that what is written in either is in the
+ *  other at once. */
+export function LessonFile({ bench }: { bench: Bench }) {
+  useHeard(bench.listen);
+  const { lesson } = bench.folder;
+  if (!lesson) return <p class="mf-none">No lesson is open.</p>;
+  return (
+    <div class="mf-lesson" key={lesson.id}>
+      <DraftLine bench={bench} id={lesson.id} />
+      {bench.writingsOf(lesson.id).length > 0 && (
+        <p class="mf-says" role="status">
+          Words are being written on the lesson’s page. They are not in this text until Done is pressed there.
+        </p>
+      )}
+      <MarkdownEditor label={`${bench.tree.titleOf(lesson)}, its Markdown`} value={bench.codeOf(lesson.id)} height={Math.max(360, innerHeight - 200)} onChange={(said) => bench.write(lesson.id, said)} groups={[]} kinds={[]} />
     </div>
   );
 }

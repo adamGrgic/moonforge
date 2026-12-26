@@ -3,6 +3,7 @@
 // beside it under its own id.
 
 import type { Shared } from './shared.ts';
+import { draftOf } from './shared.ts';
 import type { Lab } from './labs.ts';
 import type { Type } from './artifacts.ts';
 import type { Lesson } from './lessons.ts';
@@ -40,10 +41,11 @@ export interface Component {
   alone?: boolean;
 }
 
-/** One component with all that is in it, and the words of each, as it goes to another part. */
+/** One component with all that is in it, the words of each and the drafts kept beside them (shared.ts), as it goes to another part. */
 export interface Carried {
   all: readonly Component[];
   words: readonly (readonly [string, string])[];
+  drafts: readonly (readonly [string, string])[];
 }
 
 /** What is taken out, whole, so that it can be put back as it was. */
@@ -415,10 +417,11 @@ export class Tree {
     const one = this.get(id);
     if (!one) return null;
     const all = [one, ...this.listed(id)];
-    return { all, words: all.filter((each) => each.kind !== 'folder' && each.kind !== 'conversation').map((each) => [each.id, this.words(each.id)] as const) };
+    return { all, words: all.filter((each) => each.kind !== 'folder' && each.kind !== 'conversation').map((each) => [each.id, this.words(each.id)] as const), drafts: all.map((each) => [each.id, this.drafts(each.id)] as const) };
   }
+  private drafts = (id: string): string => this.kept.read(draftOf(`moonforge.code.${id}`)) ?? '';
   /** What was carried from another part, put in a folder (null: the top) at the end, all that is in it with it: nothing, or why not. */
-  bring({ all, words }: Carried, into: string | null): string | void {
+  bring({ all, words, drafts }: Carried, into: string | null): string | void {
     const [one] = all;
     if (!one) return 'There is nothing to bring.';
     if (into !== null && this.get(into)?.kind !== 'folder') return 'Only a folder holds other things.';
@@ -426,6 +429,7 @@ export class Tree {
     const why = this.refuses(one.name, into);
     if (why) return why;
     for (const [id, text] of words) this.write(id, text);
+    for (const [id, said] of drafts) if (said !== this.drafts(id)) this.kept.write(draftOf(`moonforge.code.${id}`), said);
     this.become([...this.now, { ...one, in: into }, ...all.slice(1)]);
   }
 

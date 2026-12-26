@@ -4,7 +4,7 @@
 import type { CodeProblem } from '../../moonglass/src/core/code.ts';
 import { bothIn } from './revision.ts';
 import type { Shared } from './shared.ts';
-import { draftOf, draftsIn, withDraft } from './shared.ts';
+import { draftOf, draftsIn, swapped, withDraft } from './shared.ts';
 import type { TransportModel } from '../../moonglass/src/core/transport.ts';
 import type { Answer, AssemblyLab, Lab } from './labs.ts';
 import type { Machine, Program } from './riscv.ts';
@@ -26,6 +26,8 @@ import { Runs } from './runs.ts';
 import type { Begins, Code, Component } from './tree.ts';
 import type { Differs } from './updates.ts';
 import { CODES, isCode, isOwn, Tree } from './tree.ts';
+import type { Writing } from './writing.ts';
+import { lineOf, writingsIn } from './writing.ts';
 
 const WHERE = 'moonforge.where';
 /** Said under a cell whose code was changed while its Check my answer ran: what it found is of other code, and is thrown away. */
@@ -71,6 +73,10 @@ export class Bench {
   readonly answers = new Map<string, Answer>();
   /** That a text was refused, in a sentence, until something else is opened or an answer is asked for. */
   refusal: string | null = null;
+  /** The file or lesson that text was of. */
+  refusalOf: string | null = null;
+  /** The file or lesson whose drafts are looked at, beside what is there now. */
+  looked: string | null = null;
   /** A line somebody points at in the code being worked on, with a few words: until the code or the step is another. */
   pointed: { line: number; says: string } | null = null;
   private readonly heard = new Set<() => void>();
@@ -127,7 +133,7 @@ export class Bench {
     this.programs.enter(kept);
     this.compared = null;
     this.answers.clear();
-    this.refusal = null;
+    this.refusal = this.refusalOf = this.looked = null;
     const all = [this.tree.listen(() => this.changed()), kept.listen?.((key, value) => this.came(key, value)), kept.refused?.((key) => this.wasRefused(key.slice('moonforge.code.'.length)))];
     this.unheard = () => all.forEach((one) => one?.());
     this.code = this.simulation = null;
@@ -181,7 +187,7 @@ export class Bench {
     else if (key === 'moonforge.tree' || key === 'moonforge.taken') return this.tree.again();
     else if (key === WHERE) this.goWhere(value);
     else if (key === 'moonforge.open' && this.follows) this.put(this.tree.get(value));
-    else return;
+    else if (!key.startsWith('moonforge.draft.')) return;
     this.tell();
   }
 
@@ -421,13 +427,65 @@ export class Bench {
   }
   /** The texts of a file or a lesson that were refused, the last one last. */
   draftsOf = (id: string): string[] => draftsIn(this.kept.read(draftOf(`moonforge.code.${id}`)));
+  /** The words being written in a lesson that are not in it yet, the last one last. */
+  writingsOf = (id: string): Writing[] => writingsIn(this.kept.read(draftOf(`moonforge.code.${id}`)));
+  /** Words as they are being written, in the place of what was kept of them before: `was` null for the first of them, `now` null once they
+   *  are in the lesson or thrown away. Answers how to put back what was kept, in the part it was kept in. */
+  keepWriting = (id: string, was: Writing | null, now: Writing | null): (() => void) => this.redraft(id, was && lineOf(was), now && lineOf(now));
+  /** Throws a draft away, and answers how to have it again. */
+  throwDraft = (id: string, text: string): (() => void) => this.redraft(id, JSON.stringify(text), null);
+  /** One line of the drafts of a text in the place of another; answers how to put the other back. */
+  private redraft(id: string, was: string | null, now: string | null): () => void {
+    const { kept } = this;
+    const key = draftOf(`moonforge.code.${id}`);
+    const swap = (one: string | null, other: string | null) => {
+      const said = kept.read(key);
+      const next = swapped(said, one, other);
+      if (next !== (said ?? '')) kept.write(key, next);
+      // The last draft gone, nothing more is said of the text, and nothing of it looked at.
+      if (kept === this.kept && !draftsIn(next).length) {
+        if (this.looked === id) this.looked = null;
+        if (this.refusalOf === id) this.refusal = this.refusalOf = null;
+      }
+      this.tell();
+    };
+    swap(was, now);
+    return () => swap(now, was);
+  }
+  /** Puts a draft in the place of the text it was compared with, `over`; what was written elsewhere since then is kept as in any write.
+   *  Answers how to take it out again, a draft as it was; null where it was refused, and is a draft still. */
+  putDraft(id: string, text: string, over: string): (() => void) | null {
+    const was = this.codeOf(id);
+    const put = this.write(id, text, over);
+    if (!put.written) return null;
+    this.onWritten(id, put.text);
+    const back = this.throwDraft(id, text);
+    return () => {
+      if (!this.tree.get(id)) return;
+      const taken = this.takeBack(id, was, put.text);
+      if (!taken.written) return;
+      this.onWritten(id, taken.text);
+      back();
+    };
+  }
+  /** Looks at the drafts of a file or a lesson; null puts them away. */
+  look(id: string | null): void {
+    if (id !== null && !this.tree.get(id)) return;
+    this.looked = id;
+    this.tell();
+  }
+  /** What a file or a lesson is called where it is spoken of. */
+  nameOf(id: string): string {
+    const one = this.tree.get(id);
+    return one ? (one.kind === 'lesson' ? this.tree.titleOf(one) : one.name) : 'A text';
+  }
   private draft(id: string, text: string): void {
     const key = draftOf(`moonforge.code.${id}`);
     this.kept.write(key, withDraft(this.kept.read(key), text));
   }
   private wasRefused(id: string, says = 'was changed elsewhere while you wrote, in the same place. The newer text stands, and yours is kept beside it.'): void {
-    const one = this.tree.get(id);
-    this.refusal = `${one ? (one.kind === 'lesson' ? this.tree.titleOf(one) : one.name) : 'A text'} ${says}`;
+    this.refusal = `${this.nameOf(id)} ${says}`;
+    this.refusalOf = id;
     this.tell();
   }
 

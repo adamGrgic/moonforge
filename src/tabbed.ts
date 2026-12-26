@@ -87,7 +87,7 @@ export function opened(tabs: Tabs, tab: string, now: Open): { tabs: Tabs; goTo: 
 }
 
 /** Where a tab was left: how far its page is scrolled and the cell in focus, kept only while it still shows its own lesson. */
-export function left(tabs: Tabs, tab: string, now: Pick<Open, 'part' | 'lesson'> | null, at: { scroll: number | null; cell: number | null }): Tabs {
+export function left(tabs: Tabs, tab: string, now: Pick<Open, 'part' | 'lesson'> | null, at: { scroll: number | null; cell: Held['cell'] }): Tabs {
   const one = tabs.held[tab];
   if (!one || !holds(tabs, tab, now)) return tabs;
   const scroll = at.scroll ?? one.scroll;
@@ -97,7 +97,7 @@ export function left(tabs: Tabs, tab: string, now: Pick<Open, 'part' | 'lesson'>
 
 /** What a tab come to the front asks for: the lesson to open, where it does not show its own already; the index's level (a blank
  *  tab's is the top, one with a lesson its project's); and where its page is put back to once its lesson is drawn. */
-export function arriving(tabs: Tabs, tab: string, now: Pick<Open, 'part' | 'lesson'> | null): { open: Pick<Open, 'part' | 'lesson'> | null; level: 'all' | 'project'; back: { scroll: number; cell: number | null } | null } {
+export function arriving(tabs: Tabs, tab: string, now: Pick<Open, 'part' | 'lesson'> | null): { open: Pick<Open, 'part' | 'lesson'> | null; level: 'all' | 'project'; back: { scroll: number; cell: Held['cell'] } | null } {
   const one = tabs.held[tab];
   if (!one) return { open: null, level: 'all', back: null };
   return { open: holds(tabs, tab, now) ? null : { part: one.part, lesson: one.lesson }, level: 'project', back: { scroll: one.scroll, cell: one.cell } };

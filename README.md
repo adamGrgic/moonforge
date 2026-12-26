@@ -275,6 +275,11 @@ Some lessons open with a worked example, a program to run that nobody judges, an
 aside says where an idea is met in real work. A text cell may also show a diagram, a table seen as a chart, a simulation that plays
 in place, or a figure.
 
+**Its words are yours to write.** Edit, over a text cell, opens its words. What you type is kept as you type it, and is there after
+another lesson or a reload, with a line that says it is not in the lesson yet. Done, or Ctrl+Enter, puts it in, and Escape puts the
+words back as they were. A text that met a newer one in the same place is kept as a draft. *See it* shows the two side by side, to
+put the draft in or throw it away. *Open as a file*, by the lesson's title, opens its Markdown in a tab: it is the same text.
+
 **With an agent beside you**: press **Ask**, or Alt+A, and it slides in from the right. While nothing is asked yet, it offers a few
 things to ask about the cell in focus. Over its input are two pickers: the agent, and the model it runs on, named as it runs.
 

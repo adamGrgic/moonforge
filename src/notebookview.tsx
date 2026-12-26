@@ -4,14 +4,17 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import type { CodeProblem } from '../../moonglass/src/core/code.ts';
-import { CodeView, MarkdownEditor, Prose, TransportBar, useChanged, useHeard } from '../../moonglass/src/preact/index.ts';
+import { CodeView, MarkdownEditor, Prose, tooltip, TransportBar, useChanged, useHeard } from '../../moonglass/src/preact/index.ts';
 import type { Bench } from './bench.ts';
+import { Cells } from './cells.ts';
+import { DraftLine } from './draftview.tsx';
 import type { Done } from './engine/cook.ts';
 import { Kitchen } from './engine/kitchen.ts';
 import { sharedWorker } from './engine/shared.ts';
 import type { Piece, Ran, Standing, Way } from './notebook.ts';
 import { addable, bare, cellsOf, chainsOf, keptOf, PAGE_WAY, putAfter, ranAll, readsFrom, retyped, ROOM, standingAt, without, written } from './notebook.ts';
-import { Stepping } from './playhead.ts';
+import type { Stepping } from './playhead.ts';
+import { Steppings } from './playhead.ts';
 import type { Print } from './prints.ts';
 import { Prints, TALL, WIDE } from './prints.ts';
 import type { Light } from './shader.ts';
@@ -29,6 +32,8 @@ import type { Judged } from './steps.ts';
 import { introOf, stepAfter } from './steps.ts';
 import type { Visuals } from './visualsview.tsx';
 import { useInk, visualProse } from './visualsview.tsx';
+import type { Writing } from './writing.ts';
+import { beganAs, putIn, standsAt } from './writing.ts';
 
 const NAMES: Readonly<Record<Code, string>> = { assembly: 'Assembly', shader: 'Shader', recipe: 'Recipe', program: 'Program' };
 const LANG: Readonly<Record<Code, string>> = { assembly: 'shell', shader: 'glsl', recipe: '', program: 'python' };
@@ -42,9 +47,8 @@ interface Cooked {
 
 /** What a notebook has that outlasts one drawing of it: its kitchens, its prints, and where each piece of assembly is stepped to. */
 class Works {
-  /** What came of each piece, as it was drawn last. */
-  ran: readonly (Ran | null)[] = [];
-  private readonly steppings: Stepping[] = [];
+  /** What came of each piece, as it was drawn last, by its cell's key. */
+  ran: ReadonlyMap<string, Ran | null> = new Map();
   private readonly heard = new Set<() => void>();
   private readonly start = sharedWorker(() => new Worker(new URL('engine/worker.js', document.baseURI), { type: 'module' }));
   private readonly kitchens: Kitchen[] = [];
@@ -57,13 +61,11 @@ class Works {
     for (const one of this.heard) one();
   };
   kitchen = (at: number): Kitchen => (this.kitchens[at] ??= new Kitchen(this.tell, this.listen, this.start));
-  stepping = (at: number): Stepping =>
-    (this.steppings[at] ??= new Stepping(() => {
-      const ran = this.ran[at];
-      return ran?.states.length ? { source: ran.source, steps: ran.states.length - 1 } : null;
-    }, this.tell, this.listen));
-  /** Whether a run is one of this notebook's, which is let go of as it goes. */
-  owns = (run: unknown): boolean => this.steppings.some((one) => one.transport === run);
+  /** Where each piece of assembly is stepped to, held by its cell: a cell put in above it moves no step to another. */
+  readonly steppings = new Steppings((cell) => {
+    const ran = this.ran.get(cell);
+    return ran?.states.length ? { source: ran.source, steps: ran.states.length - 1 } : null;
+  }, this.tell, this.listen);
 }
 
 export interface NotebookProps {
@@ -74,6 +76,8 @@ export interface NotebookProps {
   lightHeard: (heard: () => void) => () => void;
   /** Opens a file by itself. */
   onOpen: (file: string) => void;
+  /** Opens the lesson's own text, its Markdown, as a file by itself. */
+  onFile: () => void;
   /** On the page, told the piece in focus, which the column beside it follows. */
   focus?: PageFocus;
   /** Where one goes on to once an answer is right. */
@@ -85,7 +89,13 @@ export interface NotebookProps {
   show?: (html: string) => Promise<string>;
 }
 
-export function Notebook({ app, bench, light, lightHeard, onOpen, focus, onward, packs, failed, show }: NotebookProps) {
+/** Words being written, and the lesson, or the folder or file with no lesson yet, beside which they are kept. */
+interface Kept {
+  id: string;
+  one: Writing;
+}
+
+export function Notebook({ app, bench, light, lightHeard, onOpen, onFile, focus, onward, packs, failed, show }: NotebookProps) {
   const works = useMemo(() => new Works(app, light), []);
   useHeard(bench.listen);
   useHeard(works.listen);
@@ -106,11 +116,16 @@ export function Notebook({ app, bench, light, lightHeard, onOpen, focus, onward,
     return { pieces, ran: ranAll(pieces, rest), chains: chainsOf(pieces, rest) };
   }, [key]);
   useEffect(() => chains.forEach((chain, at) => works.kitchen(at).cook(chain.text, true)), [chains]);
-  works.ran = ran;
+  // What is held of a cell, that it is in focus, the step it is at and the words being written in it, is held by its key, not its number.
+  const home = lesson?.id ?? folder?.id ?? files[0]?.id ?? '';
+  const own = useMemo(() => new Cells(), []);
+  const cells = (focus?.cells ?? own).look(home, pieces);
+  works.ran = new Map(cells.map((cell, at) => [cell, ran[at] ?? null]));
+  const steppingAt = (at: number): Stepping => works.steppings.of(cells[at]!);
   // The keys step the piece that has the keyboard, and the lab's run again once none has it.
   const keys = (at: number | null) => {
-    if (at !== null) bench.keyed = works.stepping(at).transport;
-    else if (works.owns(bench.keyed)) bench.keyed = null;
+    if (at !== null) bench.keyed = steppingAt(at).transport;
+    else if (works.steppings.owns(bench.keyed)) bench.keyed = null;
   };
   useEffect(() => () => keys(null), []);
 
@@ -136,19 +151,17 @@ export function Notebook({ app, bench, light, lightHeard, onOpen, focus, onward,
   useEffect(() => works.prints.set(prints), [key, ...prints.map((one) => one.reads && 'data' in one.reads && one.reads.data)]);
   useEffect(() => works.prints.again(), [JSON.stringify(light())]);
 
-  const [editing, setEditing] = useState<number | null>(null);
-  /** Words being written that are not there yet, after which piece; and the piece of code just put in, for the keyboard. */
-  const [adding, setAdding] = useState<number | null>(null);
+  /** The words opened by Edit or by Add, where nothing is typed yet: where they stand (`slotOf`), and what they begin from. */
+  const [editing, setEditing] = useState<{ slot: string; one: Writing } | null>(null);
+  /** The piece of code just put in, for the keyboard. */
   const [fresh, setFresh] = useState<number | null>(null);
   const page = useRef<HTMLDivElement>(null);
-  useEffect(() => (setEditing(null), setAdding(null)), [lesson?.id, folder?.id]);
+  useEffect(() => setEditing(null), [lesson?.id, folder?.id]);
   useEffect(() => {
     if (fresh === null) return;
     page.current?.querySelectorAll<HTMLElement>('.nb-piece')[fresh]?.querySelector('textarea')?.focus();
     setFresh(null);
   }, [fresh, pieces]);
-  /** The words that are being written as they were found, with the text they stood in: another window may change it meanwhile. */
-  const found = useRef<{ text: string; piece: Piece } | null>(null);
   /** The lesson's text becomes another, made from the one that is seen or from `from`; a folder that has no lesson yet is given one. */
   const change = (to: (text: string) => string, from = text) => {
     const into = lesson ?? tree.lessonFor(folder, files[0] ?? null);
@@ -174,8 +187,58 @@ export function Notebook({ app, bench, light, lightHeard, onOpen, focus, onward,
     bench.write(piece.file, body);
     bench.onWritten(piece.file, body);
   };
+  // Words are kept as they are typed (writing.ts), and stand where they are written until Done puts them in the lesson or Escape throws
+  // them away: after another lesson, another tab or a reload they are there. Beside a folder with no lesson yet they are its own.
+  const slotOf = (one: Writing): string | null => {
+    const at = standsAt(one, pieces, all);
+    return at === null ? null : one.add ? `+${cells[at] ?? ''}` : cells[at]!;
+  };
+  const writings = [...new Set([lesson?.id, folder?.id, ...files.map((one) => one.id)])].flatMap((id) => (id ? bench.writingsOf(id).map((one): Kept & { slot: string | null } => ({ id, one, slot: slotOf(one) })) : []));
+  const begin = (slot: string, at: number, add: boolean) => setEditing({ slot, one: { from: text, at, add, words: add ? '' : pieces[at]!.text } });
+  /** The writing at a place, closed; its cell keeps the keyboard. */
+  const closed = (slot: string) => {
+    setEditing((now) => (now?.slot === slot ? null : now));
+    const at = cells.indexOf(slot);
+    if (at >= 0) requestAnimationFrame(() => page.current?.querySelectorAll<HTMLElement>('.nb-piece')[at]?.querySelector<HTMLElement>('.nb-edit')?.focus());
+  };
+  /** Words being written at a place, where some are: those kept there last, or those just opened. `lost` where their cell is gone. */
+  const writingAt = (slot: string, kept: Kept | null = writings.findLast((one) => one.slot === slot) ?? null, lost = false) => {
+    const begun = editing?.slot === slot ? editing.one : null;
+    if (!kept && !begun) return null;
+    return (
+      <Writer
+        key={`writing:${slot}`}
+        begun={begun}
+        kept={kept}
+        lost={lost}
+        onType={(was, words) => {
+          const from = was?.one ?? begun ?? kept!.one;
+          const next = words === beganAs(from, all) ? null : { ...from, words };
+          // Back as they began there is nothing to keep, and they are still open.
+          if (!next) setEditing({ slot, one: { ...from, words } });
+          const id = was?.id ?? home;
+          bench.keepWriting(id, was?.one ?? null, next);
+          return next && { id, one: next };
+        }}
+        onDone={(mine) => {
+          closed(slot);
+          if (!mine) return;
+          // In the lesson first, and only then no draft: refused there, they are kept as any text that was refused is.
+          const into = putIn(mine.one, text, pieces, all);
+          if (into && into.to !== into.from) change(() => into.to, into.from);
+          bench.keepWriting(mine.id, mine.one, null);
+        }}
+        onBack={(mine) => {
+          closed(slot);
+          if (!mine) return;
+          const back = bench.keepWriting(mine.id, mine.one, null);
+          app.toasts.add(mine.one.add || lost ? 'What you wrote was thrown away' : 'The words are as they were', { action: { label: 'Undo', run: back } });
+        }}
+      />
+    );
+  };
   const put = (after: number, kind: 'words' | Code) => {
-    if (kind === 'words') return setAdding(after);
+    if (kind === 'words') return begin(`+${cells[after] ?? ''}`, after, true);
     change((now) => putAfter(now, pieces, after, kind, ''));
     setFresh(after + 1);
   };
@@ -199,21 +262,20 @@ export function Notebook({ app, bench, light, lightHeard, onOpen, focus, onward,
   // What a text cell shows besides its words: the lesson's figures, its diagrams, tables and simulations (visualsview.tsx).
   const ink = useInk();
   const visuals: Visuals | undefined = show ? { app, show, ink, figures: (lesson ? tree.labOf(lesson)?.figures : undefined) ?? {} } : undefined;
-  const Writing = ({ after }: { after: number }) => adding === after ? <Words text="" writing onWriting={() => setAdding(null)} onWrite={(body) => body.trim() && change((now) => putAfter(now, pieces, after, 'words', body))} /> : null;
   /** Where a piece of assembly stands at the step it is stepped to; null before anyone steps, and as it is written. */
   const stood = (at: number): Standing | null => {
-    const step = ran[at] ? works.stepping(at).at : null;
+    const step = ran[at] ? steppingAt(at).at : null;
     return step === null ? null : standingAt(ran[at]!, step);
   };
   // The piece in focus, told after each drawing: the column beside the page follows it, and its steps as they are taken.
   useHeard(focus ? focus.listen : () => () => {});
   useEffect(() => void focus?.choose(null), [lesson?.id, folder?.id]);
-  const focused = focus ? focusOf(pieces, focus.chosen) : null;
+  const focused = focus ? focusOf(pieces, focus.at) : null;
   // On the page Check my answer stands under each piece it judges: the lesson's file, and the file of each step after it.
   const judged: Judged[] = focus && lesson ? bench.judged : [];
   // A cell gone into is the file worked on, so that what is checked, run and shown beside it is that cell's. Before anyone goes into
   // one, what was opened stays as it is.
-  const focusedFile = focus && focus.chosen !== null && focused === focus.chosen ? pieces[focused]?.file : null;
+  const focusedFile = focus && focused !== null && focused === focus.at ? pieces[focused]?.file : null;
   useEffect(() => {
     if (focusedFile && bench.code?.id !== focusedFile && tree.get(focusedFile)) bench.open(focusedFile);
   }, [focusedFile]);
@@ -225,18 +287,18 @@ export function Notebook({ app, bench, light, lightHeard, onOpen, focus, onward,
       label: 'Next step',
       sign: '↓',
       go: () => {
-        const cells = page.current?.querySelectorAll<HTMLElement>('.nb-piece');
+        const drawn = page.current?.querySelectorAll<HTMLElement>('.nb-piece');
         const calm = document.documentElement.dataset.motion === 'calm' || matchMedia('(prefers-reduced-motion: reduce)').matches;
-        cells?.[introOf(pieces, step.at, next)]?.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
+        drawn?.[introOf(pieces, step.at, next)]?.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
         focus?.choose(next.at);
-        cells?.[next.at]?.querySelector<HTMLElement>('textarea')?.focus({ preventScroll: true });
+        drawn?.[next.at]?.querySelector<HTMLElement>('textarea')?.focus({ preventScroll: true });
       },
     };
   };
   useEffect(() => {
     if (!focus) return;
     const piece = focused === null ? null : pieces[focused]!;
-    focus.saw(piece && focused !== null ? { lesson: lesson?.id ?? folder?.id ?? null, at: focused, kind: piece.kind as Code, name: calledOf(piece, focused), file: piece.file, ran: ran[focused] ?? null, step: ran[focused] ? works.stepping(focused).at : null } : null);
+    focus.saw(piece && focused !== null ? { lesson: lesson?.id ?? folder?.id ?? null, at: focused, cell: cells[focused]!, kind: piece.kind as Code, name: calledOf(piece, focused), file: piece.file, ran: ran[focused] ?? null, step: ran[focused] ? steppingAt(focused).at : null } : null);
   });
 
   /** Runs a piece and shows what it makes, with no score: a program run, assembly run to its end, a shader drawn again from its code
@@ -246,7 +308,7 @@ export function Notebook({ app, bench, light, lightHeard, onOpen, focus, onward,
     if (!piece || piece.kind === 'words') return;
     focus?.choose(at);
     if (piece.kind === 'program' && piece.file) return void bench.programs.run({ id: piece.file, name: piece.name }, bench.codeOf(piece.file));
-    if (piece.kind === 'assembly' && ran[at]?.states.length) return works.stepping(at).transport.timeline!.seek(ran[at]!.states.length - 1, true);
+    if (piece.kind === 'assembly' && ran[at]?.states.length) return steppingAt(at).transport.timeline!.seek(ran[at]!.states.length - 1, true);
     if (piece.kind === 'shader') {
       if (piece.file) void bench.onRun(piece.file);
       return works.prints.again();
@@ -261,7 +323,7 @@ export function Notebook({ app, bench, light, lightHeard, onOpen, focus, onward,
   // Another lesson in the same place fades in where it is, as the kit has changed content do (decision 0175): at once with calm motion.
   const shownNow = lesson?.id ?? folder?.id ?? null;
   /** The step a piece stands at on the page, and the code it was run from: a line pointed at is shown while both are as they were. */
-  const stepOf = (at: number): number | null => (ran[at] ? works.stepping(at).at : null);
+  const stepOf = (at: number): number | null => (ran[at] ? steppingAt(at).at : null);
   const sourceOf = (at: number): string => ran[at]?.source ?? pieces[at]?.text ?? '';
   const pointed = focus?.pointed;
   const pointedAt = (at: number) => (pointed && pointed.lesson === shownNow && pointed.at === at && pointed.source === sourceOf(at) && pointed.step === stepOf(at) ? pointed : null);
@@ -285,7 +347,7 @@ export function Notebook({ app, bench, light, lightHeard, onOpen, focus, onward,
         const calm = document.documentElement.dataset.motion === 'calm' || matchMedia('(prefers-reduced-motion: reduce)').matches;
         page.current?.querySelectorAll<HTMLElement>('.nb-piece')[at]?.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
       },
-      seek: (at, to) => works.stepping(at).transport.timeline!.seek(to, true),
+      seek: (at, to) => steppingAt(at).transport.timeline!.seek(to, true),
       point: (at, mark) => focus.point(mark && { lesson: shownNow, at, ...mark, source: sourceOf(at), step: stepOf(at) }),
     };
   });
@@ -302,14 +364,21 @@ export function Notebook({ app, bench, light, lightHeard, onOpen, focus, onward,
       <div class="nb-page" ref={page} key={focus ? (shownNow ?? '') : undefined} data-changed={focus && changed ? '' : undefined}>
         <div class="nb-head">
           <h2>{folder?.name ?? (lesson && focus ? tree.titleOf(lesson) : lesson?.name) ?? files[0]?.name ?? 'Nothing here yet'}</h2>
+          {lesson && (
+            <button type="button" class="mg-control mg-button quiet" {...tooltip('The lesson’s own text, its Markdown, in a tab')} onClick={onFile}>
+              Open as a file
+            </button>
+          )}
         </div>
         {/* On the page, what an update left to settle stands under the title: the Lesson panel's own line, which never opens here. */}
         {focus && lesson && <Update key={lesson.id} app={app} bench={bench} title={tree.titleOf(lesson)} />}
+        {lesson && <DraftLine bench={bench} id={lesson.id} />}
+        {writings.filter((one) => one.slot === null).map((one, k) => writingAt(`lost:${k}`, one, true))}
         {pieces.length > 0 && <Add after={-1} />}
-        {Writing({ after: -1 })}
+        {writingAt('+')}
         {pieces.map((piece, at) => (
           <div
-            key={`${lesson?.id}:${piece.file ?? at}`}
+            key={cells[at]}
             class="nb-piece"
             data-kind={piece.kind}
             data-mf-lang={piece.kind === 'words' ? undefined : piece.kind}
@@ -318,17 +387,9 @@ export function Notebook({ app, bench, light, lightHeard, onOpen, focus, onward,
             onPointerDown={piece.kind === 'words' ? undefined : () => focus?.choose(at)}
             onFocusOut={piece.kind === 'assembly' ? (event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && keys(null) : undefined}
           >
+            {piece.file && <DraftLine bench={bench} id={piece.file} />}
             {piece.kind === 'words' ? (
-              <Words
-                text={piece.text}
-                visuals={visuals}
-                writing={editing === at}
-                onWriting={(on) => (on && (found.current = { text, piece }), setEditing(on ? at : null))}
-                onWrite={(body) => {
-                  const was = found.current ?? { text, piece };
-                  change((now) => (body.trim() ? written(now, was.piece, body) : without(now, was.piece)), was.text);
-                }}
-              />
+              (writingAt(cells[at]!) ?? <Words text={piece.text} visuals={visuals} onEdit={() => begin(cells[at]!, at, false)} />)
             ) : piece.file && waiting.has(piece.file) ? (
               // A step that goes on from the one above waits for it: one quiet line, its code neither shown nor reached, until the step
               // above is right, and then it begins as what was written there.
@@ -379,7 +440,7 @@ export function Notebook({ app, bench, light, lightHeard, onOpen, focus, onward,
                     </span>
                   }
                 />
-                {piece.kind === 'assembly' && piece.text.trim() && <Stepped app={app} at={at} ran={ran[at]!} stepping={works.stepping(at)} standing={stood(at)} played={!!focus} />}
+                {piece.kind === 'assembly' && piece.text.trim() && <Stepped app={app} at={at} ran={ran[at]!} stepping={steppingAt(at)} standing={stood(at)} played={!!focus} />}
                 {piece.kind === 'program' && piece.file && <Programmed app={app} bench={bench} file={piece.file} name={piece.name} beside={!!focus} />}
                 {piece.kind === 'recipe' && <Cook cooked={cooked.get(at)!} />}
                 {/* Under a cell on the page: Run, then Check my answer where the cell is judged; Run alone where it is not; an assembly cell
@@ -399,7 +460,7 @@ export function Notebook({ app, bench, light, lightHeard, onOpen, focus, onward,
               </>
             )}
             <Add after={at} />
-            {Writing({ after: at })}
+            {writingAt(`+${cells[at]}`)}
           </div>
         ))}
         {pieces.length === 0 && <Add after={-1} />}
@@ -439,45 +500,78 @@ function usePlace(prints: Prints, at: number): (canvas: HTMLCanvasElement | null
   return one;
 }
 
-/** Words, read until they are to be written: by Edit, or a double press on them. They are kept as they are left. */
-function Words({ text, visuals, writing, onWriting, onWrite }: { text: string; visuals?: Visuals; writing: boolean; onWriting: (on: boolean) => void; onWrite: (text: string) => void }) {
-  const draft = useRef<string | null>(null);
-  const done = () => {
-    const now = draft.current;
-    draft.current = null;
-    onWriting(false);
-    if (now !== null && now !== text) onWrite(now);
+/** Words, read until Edit opens them to be written. A double press picks a word, as it does anywhere. */
+function Words({ text, visuals, onEdit }: { text: string; visuals?: Visuals; onEdit: () => void }) {
+  return (
+    <div class="nb-words">
+      <button type="button" class="mg-control mg-button quiet nb-edit" onClick={onEdit}>
+        Edit
+      </button>
+      <Prose look="article" {...(visuals ? visualProse(visuals, text) : { source: text })} />
+    </div>
+  );
+}
+
+interface WriterProps {
+  /** Words just opened, before anything is typed in them; null where they are there from before. */
+  begun: Writing | null;
+  /** The words as they are kept, from here or from another window. */
+  kept: Kept | null;
+  /** Their cell is no longer in the lesson. */
+  lost: boolean;
+  /** Keeps what is typed in the place of what was kept of it before, and answers what is kept now. */
+  onType: (was: Kept | null, words: string) => Kept | null;
+  onDone: (kept: Kept | null) => void;
+  onBack: (kept: Kept | null) => void;
+}
+/** Words being written, each key kept: Done or Ctrl+Enter puts them in the lesson, and Escape puts them back as they were. Once something
+ *  is typed here it is this window's own writing that is shown, whatever another window writes in the same place. */
+function Writer({ begun, kept, lost, onType, onDone, onBack }: WriterProps) {
+  const typed = useRef<{ kept: Kept | null; words: string } | null>(null);
+  const [, again] = useState(0);
+  const words = typed.current ? typed.current.words : (kept?.one.words ?? begun?.words ?? '');
+  const [height] = useState(() => Math.max(140, Math.min(460, 60 + words.split('\n').length * 24)));
+  const box = useRef<HTMLDivElement>(null);
+  // Opened by a press they take the keyboard; there again after another lesson, they leave it where it is.
+  useEffect(() => {
+    if (begun) box.current?.querySelector('textarea')?.focus();
+  }, []);
+  const mine = () => (typed.current ? typed.current.kept : kept);
+  const end = (how: (kept: Kept | null) => void) => {
+    const was = mine();
+    typed.current = null;
+    how(was);
   };
-  if (!writing)
-    return (
-      <div class="nb-words" onDblClick={() => onWriting(true)}>
-        <button type="button" class="mg-control mg-button quiet nb-edit" onClick={() => onWriting(true)}>
-          Edit
-        </button>
-        <Prose look="article" {...(visuals ? visualProse(visuals, text) : { source: text })} />
-      </div>
-    );
   return (
     <div
       class="nb-words is-written"
       onKeyDown={(event) => {
-        if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) (event.preventDefault(), event.stopPropagation(), done());
+        // An Escape that closed something of the editor's own, or a word half composed, puts nothing back.
+        const escaped = !event.defaultPrevented && !event.isComposing;
+        const how = event.key === 'Enter' && (event.ctrlKey || event.metaKey) ? onDone : escaped && event.key === 'Escape' ? onBack : null;
+        if (how) (event.preventDefault(), event.stopPropagation(), end(how));
       }}
     >
-      <Written text={text} draft={draft} height={Math.max(140, Math.min(460, 60 + text.split('\n').length * 24))} />
-      <button type="button" class="mg-control mg-button" onClick={done}>
-        Done
-      </button>
-    </div>
-  );
-}
-function Written({ text, draft, height }: { text: string; draft: { current: string | null }; height: number }) {
-  const [now, setNow] = useState(draft.current ?? text);
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => box.current?.querySelector('textarea')?.focus(), []);
-  return (
-    <div ref={box}>
-      <MarkdownEditor label="These words" value={now} height={height} onChange={(to) => (setNow(to), (draft.current = to))} />
+      <div ref={box}>
+        <MarkdownEditor
+          label="These words"
+          value={words}
+          height={height}
+          onChange={(to) => {
+            typed.current = { kept: onType(mine(), to), words: to };
+            again((n) => n + 1);
+          }}
+        />
+      </div>
+      <div class="nb-writes">
+        <p role="status">{mine() && (lost ? 'The cell these words were written in is no longer here. They are not in the lesson yet: Done puts them in a cell of their own.' : 'These words are not in the lesson yet.')}</p>
+        <button type="button" class="mg-control mg-button quiet" aria-keyshortcuts="Escape" {...tooltip(lost || (kept?.one ?? begun)?.add ? 'Throws these words away' : 'Puts the words back as they were', 'Esc')} onClick={() => end(onBack)}>
+          {lost || (kept?.one ?? begun)?.add ? 'Throw away' : 'Put back'}
+        </button>
+        <button type="button" class="mg-control mg-button" aria-keyshortcuts="Control+Enter" {...tooltip('Puts these words in the lesson', 'Ctrl+Enter')} onClick={() => end(onDone)}>
+          Done
+        </button>
+      </div>
     </div>
   );
 }

@@ -130,13 +130,13 @@ function since(all: readonly Workspace[], offered: Offered, came: readonly strin
   return now;
 }
 /** What a lesson had in the part it stood in, which goes with it to the part it is now: the text kept of each of its pieces (its own
- *  words, its code and its steps'), their runs, which of them were right, whether it was open, and its line among the lessons done. What
- *  stays behind is not read again. */
+ *  words, its code and its steps') and the drafts beside each, their runs, which of them were right, whether it was open, and its line
+ *  among the lessons done. What stays behind is not read again. */
 function carry(kept: Kept, from: string, to: string, pieces: readonly Component[]): void {
   const [here, there] = [keptIn(kept, from), keptIn(kept, to)];
   const ids = new Set(pieces.map((one) => one.id));
   for (const one of pieces)
-    for (const key of [`moonforge.code.${one.id}`, `moonforge.runs.${one.id}`, `moonforge.ran.${one.id}`]) {
+    for (const key of [`moonforge.code.${one.id}`, `moonforge.draft.${one.id}`, `moonforge.runs.${one.id}`, `moonforge.ran.${one.id}`]) {
       const text = here.read(key);
       if (text !== null) there.write(key, text);
     }

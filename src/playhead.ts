@@ -138,3 +138,26 @@ export class Stepping {
     if (this.of === null && (sought || this.play.transport.playing())) this.of = this.run()?.source ?? null;
   }
 }
+
+/** The playheads of a lesson's pieces, each held by its cell's key (cells.ts) and never by its number: where one stands it stays,
+ *  whatever is put in above it, while what it runs is the same. */
+export class Steppings {
+  private readonly all = new Map<string, Stepping>();
+  private readonly run: (cell: string) => Changing | null;
+  private readonly told: () => void;
+  private readonly hears: TransportModel['listen'];
+
+  constructor(run: (cell: string) => Changing | null, told: () => void, hears: TransportModel['listen']) {
+    this.run = run;
+    this.told = told;
+    this.hears = hears;
+  }
+
+  of(cell: string): Stepping {
+    let one = this.all.get(cell);
+    if (!one) this.all.set(cell, (one = new Stepping(() => this.run(cell), this.told, this.hears)));
+    return one;
+  }
+  /** Whether a run is one of these. */
+  owns = (run: unknown): boolean => [...this.all.values()].some((one) => one.transport === run);
+}

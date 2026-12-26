@@ -181,7 +181,8 @@ export function ranAll(pieces: readonly Piece[], rest: Way): (Ran | null)[] {
   return pieces.map((piece) => {
     if (piece.kind !== 'assembly') return null;
     const from = goesOn(piece, rest) ? before : null;
-    above = goesOn(piece, rest) ? `${above}\n\u0000${piece.text}` : piece.text;
+    // One with nothing in it changes nothing of what goes on from it, which stays at the step it was at.
+    above = !goesOn(piece, rest) ? piece.text : piece.text.trim() ? `${above}\n\u0000${piece.text}` : above;
     const none = { kind: 'assembly' as const, registers: [], memory: [], steps: 0, program: null, states: [], source: above };
     if (from === 'broken') return { ...none, problems: [], wrong: 'This goes on from the cell above, which has to be mended first.' };
     const { program, problems } = assemble(piece.text, from);

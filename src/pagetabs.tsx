@@ -8,7 +8,7 @@ import { activate, groupOf, open as openIn, views as shownIn } from '../../moong
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import { useHeard } from '../../moonglass/src/preact/index.ts';
 import type { Bench } from './bench.ts';
-import { isPageTab, pagesOf } from './page.ts';
+import { type Held, isPageTab, pagesOf } from './page.ts';
 import type { PageFocus } from './pageview.tsx';
 import type { Places } from './places.ts';
 import { added, arriving, closed, heldLessons, holds, left, opened, started, TABBED, tabsSaid, titleOf, type Open, type Tabs } from './tabbed.ts';
@@ -111,12 +111,12 @@ export function pageTabs(on: TabsOn): PageTabs {
   };
   for (const tab of tabs.blanks) view(tab, tabs.held[tab]?.name || 'New tab');
 
-  const leave = (tab: string) => keep(left(tabs, tab, openNow(), { scroll: scrollerOf(tab)?.scrollTop ?? null, cell: focus.chosen }));
+  const leave = (tab: string) => keep(left(tabs, tab, openNow(), { scroll: scrollerOf(tab)?.scrollTop ?? null, cell: focus.mark }));
 
   // Going to a tab's own lesson as it comes to the front is not opening one there: while it is opened, the bench's news is not heard.
   let opening = false;
   /** Where the tab come to the front is to be put back to, once its lesson is drawn. */
-  let back: { tab: string; scroll: number; cell: number | null } | null = null;
+  let back: { tab: string; scroll: number; cell: Held['cell'] } | null = null;
   const arrive = (tab: string) => {
     const asked = arriving(tabs, tab, openNow());
     back = asked.back ? { tab, ...asked.back } : null;
@@ -198,7 +198,7 @@ export function pageTabs(on: TabsOn): PageTabs {
       if (!page) return;
       back = null;
       page.scrollTo({ top: scroll });
-      if (cell !== null) focus.choose(cell);
+      if (cell !== null) focus.back(cell);
     });
     return <>{children}</>;
   }
