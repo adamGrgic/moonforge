@@ -133,7 +133,7 @@ Everything about a model is counted in tokens: how much it can read, and what yo
 
 Each bar is a word of the sentence: its height is its tokens. Read `TABLE`: how many will `unbelievable` be? Decide, then run.
 
-**In practice.** Model services count and bill by tokens, not by words or letters. Rare words and names are cut into more tokens, so they cost more and fill the window sooner.
+**In practice.** A space can be part of a token. Open a token counter and compare a word at the start of a sentence with the same word after a space. The pieces can differ.
 
 ```diagram
 across
@@ -302,7 +302,7 @@ Here a word counts as one token, to keep it short. The stand-in for a model can 
 
 Run it. The window is said to be 12 tokens, and still it sees all 31. The bars are how many tokens of each message it sees.
 
-**In practice.** Every model has a fixed context window, given in tokens. A chat that runs long must drop or summarise old turns, which is why a long conversation can seem to forget how it began.
+**In practice.** Even when a whole document fits in the window, a model can miss an answer buried in the middle. Researchers tested this by moving the same information to different places in the document.
 
 > **Try it.** Write `seen` so that it gives back only the last `size` tokens. What will it say of your name then? Decide, then run.
 
@@ -353,7 +353,7 @@ check('in a window of 12 the name is out of sight', () => model(seen(sent, 12)),
 check('in a window of 40 it is seen', () => model(seen(sent, 40)), 'Your name is Ada.');
 ```
 ```done
-The model did not forget the name: it was never shown it. A real window holds from a few thousand tokens to a million, and a long chat still fills it. The cut is the chat program's work: a real service does not cut a prompt that is longer than its window, it refuses it with an error.
+The model did not forget the name: it was never shown it. A real window holds from a few thousand tokens to a million, and a long chat still fills it. A service may refuse a conversation that is too long, or shorten it if the program asks it to.
 ```
 ```js answer
 const WINDOW = 12;

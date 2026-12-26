@@ -159,7 +159,7 @@ What is left is the **cosine**: 1 where two lists point the same way, 0 where th
 
 - The bars: every passage by the dot product, and by the cosine.
 
-**In practice.** Cosine is the measure most often used to compare embeddings. Many embedding models give lists that all have length 1, and then the dot product and the cosine are the same number.
+**In practice.** A search program can compare questions with one another too. A high cosine can help find two questions that ask the same thing in different words. This is called paraphrase mining.
 
 > **Try it.** Make `cosine(a, b)` give the dot product divided by both lengths, and see which passage wins now.
 

@@ -12,7 +12,7 @@ Here a chunk's numbers are the **mean** of its sentences' numbers: added place b
 
 - The line: how near the nearest chunk is to the question, for chunks of 1 to 6 sentences.
 
-**In practice.** Every retrieval system has to choose how to cut its documents. Many cut by paragraphs or headings, or by a number of tokens with a little overlap, and the best size is found by trying.
+**In practice.** A search program can cut a handbook at its headings and keep each heading with the chunk beneath it. A passage about opening hours then carries the name of the place it describes.
 
 > **Try it.** Write `chunks(list, size)`: pieces of `size` in order, where `list.slice(at, at + size)` is the piece that begins at `at`.
 

@@ -221,7 +221,7 @@ The check need not understand the sentence. It looks for a number that the parce
 
 Run it. All twelve sentences are sent, the wrong ones too.
 
-**In practice.** "Grounded" is the usual word for answers kept to given sources.
+**In practice.** A long answer can have several claims, some supported by the records and some invented. A grounding check can examine each claim separately and show which passage supports it.
 
 > **Try it.** Write `strange`: the numbers in the text that the parcel does not have.
 
