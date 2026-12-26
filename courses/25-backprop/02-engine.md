@@ -94,418 +94,449 @@ simContract(
 
 > **Try it.** Finish `walk`, so that `backward` fills every grad.
 
-```js start order.js
-class Value {
-  constructor(data, from = [], how = '', slopes = []) {
-    this.data = data;       // the number itself
-    this.from = from;       // the values it was made from
-    this.how = how;         // what made it
-    this.slopes = slopes;   // for each value in from, how many times as far this moves
-    this.grad = 0;          // how many times as far the last value moves as this one
-  }
+```python start order.py id=backprop2-order-py
+class Value:
+    def __init__(self, data, made_from=(), how='', slopes=()):
+        self.data = data  # the number itself
+        self.made_from = made_from  # the values it was made from
+        self.how = how  # what made it
+        self.slopes = slopes  # for each value in made_from, how many times as far this moves
+        self.grad = 0  # how many times as far the last value moves as this one
 
-  add(other) {
-    return new Value(this.data + other.data, [this, other], '+', [1, 1]);
-  }
+    def add(self, other):
+        return Value(self.data + other.data, [self, other], '+', [1, 1])
 
-  mul(other) {
-    return new Value(this.data * other.data, [this, other], '*', [other.data, this.data]);
-  }
+    def mul(self, other):
+        return Value(self.data * other.data, [self, other], '*', [other.data, self.data])
 
-  back() {
-    for (let i = 0; i < this.from.length; i += 1) {
-      this.from[i].grad = this.grad * this.slopes[i];
-    }
-  }
-}
+    def back(self):
+        for i, one in enumerate(self.made_from):
+            one.grad = self.grad * self.slopes[i]
 
-// Every value that led to the last one, each after the values it was made from.
-function order(last) {
-  const list = [];
-  const seen = new Set();
-  function walk(value) {
-    if (seen.has(value)) return;
-    seen.add(value);
-    // write it: walk each value in value.from, and then put value on the list
-  }
-  walk(last);
-  return list;
-}
 
-// Every grad of a sum: each from 0, then the last value first, and back from there.
-function backward(last) {
-  const list = order(last);
-  for (const value of list) value.grad = 0;   // each grad starts from 0, whatever was run before
-  last.grad = 1;
-  for (const value of list.reverse()) value.back();
-}
+# Every value that led to the last one, each after the values it was made from.
+# `seen` is a set. It says fast whether a value is in it, but it keeps no order: Python may give its
+# values back in any. So the order is held by a list, `listed`, and never by the set.
+def order(last):
+    listed = []
+    seen = set()
 
-const a = new Value(2);
-const b = new Value(-3);
-const c = new Value(10);
-const f = new Value(5);
-const product = a.mul(b);
-const d = product.add(c);
-const e = d.mul(f);   // (2 * -3 + 10) * 5
-backward(e);
+    # A function inside a function: walk can use listed and seen.
+    def walk(value):
+        if value in seen:
+            return
+        seen.add(value)
+        # write it: walk each value in value.made_from, and then put value on the list
 
-const names = new Map([[a, 'a'], [b, 'b'], [c, 'c'], [f, 'f']]);
-names.set(product, 'product').set(d, 'd').set(e, 'e');
-console.log('the order:', order(e).map((one) => names.get(one)).join(', '));
-for (const [one, name] of names) {
-  console.log(name.padEnd(10) + String(one.data).padEnd(6) + 'grad ' + one.grad);
-}
+    walk(last)
+    return listed
+
+
+# Every grad of a sum: each from 0, then the last value first, and back from there.
+# reversed(listed) goes through the list from its end, and leaves the list as it is.
+def backward(last):
+    listed = order(last)
+    for value in listed:
+        value.grad = 0  # each grad starts from 0, whatever was run before
+    last.grad = 1
+    for value in reversed(listed):
+        value.back()
+
+
+a = Value(2)
+b = Value(-3)
+c = Value(10)
+f = Value(5)
+product = a.mul(b)
+d = product.add(c)
+e = d.mul(f)  # (2 * -3 + 10) * 5
+backward(e)
+
+# A table with a name for each value: names[a] is 'a'.
+names = {a: 'a', b: 'b', c: 'c', f: 'f', product: 'product', d: 'd', e: 'e'}
+print('the order:', ', '.join([names[one] for one in order(e)]))
+for one, name in names.items():  # each value of the table, and the name it has there
+    print(f'{name:<10}{one.data:<6}grad {one.grad}')
 ```
-```js tests
-{
-  const made = () => {
-    const [p, q, r, s] = [new Value(2), new Value(-3), new Value(10), new Value(5)];
-    const pq = p.mul(q);
-    const sum = pq.add(r);
-    const out = sum.mul(s);
-    return { p, q, r, s, pq, sum, out };
-  };
-  check('every value of (2 * -3 + 10) * 5 is on the list, once', () => {
-    const all = made();
-    const list = order(all.out);
-    return list.length === 7 && Object.values(all).every((one) => list.includes(one));
-  });
-  check('each value comes after the values it was made from', () => {
-    const list = order(made().out);
-    const before = (one, at) => one.from.every((each) => list.includes(each) && list.indexOf(each) < at);
-    return list.length > 0 && list.every(before);
-  });
-  check('the last value is last on the list', () => {
-    const all = made();
-    return order(all.out).at(-1) === all.out;
-  });
-  check('a value used in two places is listed once', () => {
-    const p = new Value(3);
-    return order(p.add(p).mul(p)).length;
-  }, 3);
-  check('backward fills the grads of a, b, c and f', () => {
-    const all = made();
-    backward(all.out);
-    return [all.p.grad, all.q.grad, all.r.grad, all.s.grad];
-  }, [-15, 10, 5, 4]);
-}
+```python tests
+def _made():
+    p, q, r, s = Value(2), Value(-3), Value(10), Value(5)
+    pq = p.mul(q)
+    added = pq.add(r)
+    return [p, q, r, s, pq, added, added.mul(s)]
+
+
+def _all_once():
+    made = _made()
+    listed = order(made[-1])
+    return len(listed) == 7 and all(one in listed for one in made)
+
+
+def _each_after():
+    listed = order(_made()[-1])
+    return len(listed) > 0 and all(each in listed[:at] for at, one in enumerate(listed) for each in one.made_from)
+
+
+def _last_is_last():
+    made = _made()
+    return order(made[-1])[-1:] == made[-1:]
+
+
+def _used_twice():
+    p = Value(3)
+    return len(order(p.add(p).mul(p)))
+
+
+def _grads():
+    made = _made()
+    backward(made[-1])
+    return [one.grad for one in made[:4]]
+
+
+check('every value of (2 * -3 + 10) * 5 is on the list, once', _all_once)
+check('each value comes after the values it was made from', _each_after)
+check('the last value is last on the list', _last_is_last)
+check('a value used in two places is listed once', _used_twice, 3)
+check('backward fills the grads of a, b, c and f', _grads, [-15, 10, 5, 4])
 ```
 ```done
 The engine found its own way back through this sum. Handing every grad back in this order is called backpropagation. A value used twice still goes wrong, and that is the next lesson.
 ```
-```js answer
-class Value {
-  constructor(data, from = [], how = '', slopes = []) {
-    this.data = data;       // the number itself
-    this.from = from;       // the values it was made from
-    this.how = how;         // what made it
-    this.slopes = slopes;   // for each value in from, how many times as far this moves
-    this.grad = 0;          // how many times as far the last value moves as this one
-  }
+```python answer
+class Value:
+    def __init__(self, data, made_from=(), how='', slopes=()):
+        self.data = data  # the number itself
+        self.made_from = made_from  # the values it was made from
+        self.how = how  # what made it
+        self.slopes = slopes  # for each value in made_from, how many times as far this moves
+        self.grad = 0  # how many times as far the last value moves as this one
 
-  add(other) {
-    return new Value(this.data + other.data, [this, other], '+', [1, 1]);
-  }
+    def add(self, other):
+        return Value(self.data + other.data, [self, other], '+', [1, 1])
 
-  mul(other) {
-    return new Value(this.data * other.data, [this, other], '*', [other.data, this.data]);
-  }
+    def mul(self, other):
+        return Value(self.data * other.data, [self, other], '*', [other.data, self.data])
 
-  back() {
-    for (let i = 0; i < this.from.length; i += 1) {
-      this.from[i].grad = this.grad * this.slopes[i];
-    }
-  }
-}
+    def back(self):
+        for i, one in enumerate(self.made_from):
+            one.grad = self.grad * self.slopes[i]
 
-// Every value that led to the last one, each after the values it was made from.
-function order(last) {
-  const list = [];
-  const seen = new Set();
-  function walk(value) {
-    if (seen.has(value)) return;
-    seen.add(value);
-    for (const one of value.from) walk(one);
-    list.push(value);
-  }
-  walk(last);
-  return list;
-}
 
-// Every grad of a sum: each from 0, then the last value first, and back from there.
-function backward(last) {
-  const list = order(last);
-  for (const value of list) value.grad = 0;   // each grad starts from 0, whatever was run before
-  last.grad = 1;
-  for (const value of list.reverse()) value.back();
-}
+# Every value that led to the last one, each after the values it was made from.
+def order(last):
+    listed = []
+    seen = set()
 
-const a = new Value(2);
-const b = new Value(-3);
-const c = new Value(10);
-const f = new Value(5);
-const product = a.mul(b);
-const d = product.add(c);
-const e = d.mul(f);   // (2 * -3 + 10) * 5
-backward(e);
+    def walk(value):
+        if value in seen:
+            return
+        seen.add(value)
+        for one in value.made_from:
+            walk(one)
+        listed.append(value)
 
-const names = new Map([[a, 'a'], [b, 'b'], [c, 'c'], [f, 'f']]);
-names.set(product, 'product').set(d, 'd').set(e, 'e');
-console.log('the order:', order(e).map((one) => names.get(one)).join(', '));
-for (const [one, name] of names) {
-  console.log(name.padEnd(10) + String(one.data).padEnd(6) + 'grad ' + one.grad);
-}
+    walk(last)
+    return listed
+
+
+# Every grad of a sum: each from 0, then the last value first, and back from there.
+def backward(last):
+    listed = order(last)
+    for value in listed:
+        value.grad = 0  # each grad starts from 0, whatever was run before
+    last.grad = 1
+    for value in reversed(listed):
+        value.back()
+
+
+a = Value(2)
+b = Value(-3)
+c = Value(10)
+f = Value(5)
+product = a.mul(b)
+d = product.add(c)
+e = d.mul(f)  # (2 * -3 + 10) * 5
+backward(e)
+
+names = {a: 'a', b: 'b', c: 'c', f: 'f', product: 'product', d: 'd', e: 'e'}
+print('the order:', ', '.join([names[one] for one in order(e)]))
+for one, name in names.items():
+    print(f'{name:<10}{one.data:<6}grad {one.grad}')
 ```
 
 ## Walk it by hand
-The walk is the same every time: it goes into each value's `from` in the order they stand, and puts a value on the list only on its way out.
+The walk is the same every time: it goes into each value's `made_from` in the order they stand, and puts a value on the list only on its way out.
 
 Here the sum is shaped differently: `(a + b) * (c * f)`. The left half is walked first, all the way down, before the right half is begun.
 
 > **Then.** On paper, follow the walk from `e`, and write in `ORDER` the names as they go on the list. Then run it.
 
-```js start trace.js
-class Value {
-  constructor(data, from = [], how = '') {
-    this.data = data;
-    this.from = from;
-    this.how = how;
-  }
+```python start trace.py
+class Value:
+    def __init__(self, data, made_from=(), how=''):
+        self.data = data
+        self.made_from = made_from
+        self.how = how
 
-  add(other) {
-    return new Value(this.data + other.data, [this, other], '+');
-  }
+    def add(self, other):
+        return Value(self.data + other.data, [self, other], '+')
 
-  mul(other) {
-    return new Value(this.data * other.data, [this, other], '*');
-  }
-}
+    def mul(self, other):
+        return Value(self.data * other.data, [self, other], '*')
 
-function order(last) {
-  const list = [];
-  const seen = new Set();
-  function walk(value) {
-    if (seen.has(value)) return;
-    seen.add(value);
-    for (const one of value.from) walk(one);
-    list.push(value);
-  }
-  walk(last);
-  return list;
-}
 
-const [a, b, c, f] = [new Value(1), new Value(2), new Value(3), new Value(4)];
-const sum = a.add(b);
-const product = c.mul(f);
-const e = sum.mul(product);
+def order(last):
+    listed = []
+    seen = set()
 
-// The names as the walk puts them on the list, worked out by hand.
-const ORDER = [];
+    def walk(value):
+        if value in seen:
+            return
+        seen.add(value)
+        for one in value.made_from:
+            walk(one)
+        listed.append(value)
 
-const names = new Map([[a, 'a'], [b, 'b'], [c, 'c'], [f, 'f']]);
-names.set(sum, 'sum').set(product, 'product').set(e, 'e');
-console.log('the walk:', order(e).map((one) => names.get(one)).join(', '));
-console.log('yours:   ', ORDER.join(', '));
+    walk(last)
+    return listed
+
+
+a, b, c, f = Value(1), Value(2), Value(3), Value(4)
+total = a.add(b)
+product = c.mul(f)
+e = total.mul(product)
+
+# The names as the walk puts them on the list, worked out by hand: each in quotes, as in ['a', 'b'].
+ORDER = []
+
+names = {a: 'a', b: 'b', c: 'c', f: 'f', total: 'total', product: 'product', e: 'e'}
+print('the walk:', ', '.join([names[one] for one in order(e)]))
+print('yours:   ', ', '.join(ORDER))
 ```
-```js tests
-{
-  const walked = ['a', 'b', 'sum', 'c', 'f', 'product', 'e'];
-  check('as the walk puts them on the list', () => ORDER, walked);
-}
+```python tests
+_walked = ['a', 'b', 'total', 'c', 'f', 'product', 'e']
+check('as the walk puts them on the list', lambda: [*ORDER], _walked)
 ```
 ```done
-Down the left to `a`, then `b`, then `sum`, and only then the right. The way back reads the list from its end: `e`, `product`, `f`, `c`, `sum`, `b`, `a`. Any order that keeps each value after what it was made from would do as well.
+Down the left to `a`, then `b`, then `total`, and only then the right. The way back reads the list from its end: `e`, `product`, `f`, `c`, `total`, `b`, `a`. Any order that keeps each value after what it was made from would do as well.
 ```
-```js answer
-class Value {
-  constructor(data, from = [], how = '') {
-    this.data = data;
-    this.from = from;
-    this.how = how;
-  }
+```python answer
+class Value:
+    def __init__(self, data, made_from=(), how=''):
+        self.data = data
+        self.made_from = made_from
+        self.how = how
 
-  add(other) {
-    return new Value(this.data + other.data, [this, other], '+');
-  }
+    def add(self, other):
+        return Value(self.data + other.data, [self, other], '+')
 
-  mul(other) {
-    return new Value(this.data * other.data, [this, other], '*');
-  }
-}
+    def mul(self, other):
+        return Value(self.data * other.data, [self, other], '*')
 
-function order(last) {
-  const list = [];
-  const seen = new Set();
-  function walk(value) {
-    if (seen.has(value)) return;
-    seen.add(value);
-    for (const one of value.from) walk(one);
-    list.push(value);
-  }
-  walk(last);
-  return list;
-}
 
-const [a, b, c, f] = [new Value(1), new Value(2), new Value(3), new Value(4)];
-const sum = a.add(b);
-const product = c.mul(f);
-const e = sum.mul(product);
+def order(last):
+    listed = []
+    seen = set()
 
-const ORDER = ['a', 'b', 'sum', 'c', 'f', 'product', 'e'];
+    def walk(value):
+        if value in seen:
+            return
+        seen.add(value)
+        for one in value.made_from:
+            walk(one)
+        listed.append(value)
+
+    walk(last)
+    return listed
+
+
+a, b, c, f = Value(1), Value(2), Value(3), Value(4)
+total = a.add(b)
+product = c.mul(f)
+e = total.mul(product)
+
+ORDER = ['a', 'b', 'total', 'c', 'f', 'product', 'e']
 ```
 
 ## A walk too deep
-`walk` calls itself for each value it goes into, and every call waits for the one inside it. A program can hold only so many waiting calls, some thousands of them.
+`walk` calls itself for each value it goes into, and every call waits for the one inside it. A program can hold only so many waiting calls: Python stops it at about a thousand.
 
 A sum of a hundred thousand adds, one after the other, is no rare thing: a long text read one word at a time makes one. On it, `order` breaks.
 
-The way out is to keep the waiting values yourself, on a list of your own, a **stack**: what to walk into next, and how far into its `from` you have gone.
+The way out is to keep the waiting values yourself, on a list of your own, a **stack**: what to walk into next, and how far into its `made_from` you have gone.
 
 > **Then.** Run it and see it break. Then write `order` again with no call to itself, so that the long chain is ordered too.
 
-```js start deep.js
-class Value {
-  constructor(data, from = [], how = '', slopes = []) {
-    this.data = data;
-    this.from = from;
-    this.how = how;
-    this.slopes = slopes;
-    this.grad = 0;
-  }
+```python start deep.py
+class Value:
+    def __init__(self, data, made_from=(), how='', slopes=()):
+        self.data = data
+        self.made_from = made_from
+        self.how = how
+        self.slopes = slopes
+        self.grad = 0
 
-  add(other) {
-    return new Value(this.data + other.data, [this, other], '+', [1, 1]);
-  }
+    def add(self, other):
+        return Value(self.data + other.data, [self, other], '+', [1, 1])
 
-  mul(other) {
-    return new Value(this.data * other.data, [this, other], '*', [other.data, this.data]);
-  }
+    def mul(self, other):
+        return Value(self.data * other.data, [self, other], '*', [other.data, self.data])
 
-  back() {
-    for (let i = 0; i < this.from.length; i += 1) {
-      this.from[i].grad += this.grad * this.slopes[i];
-    }
-  }
-}
+    def back(self):
+        for i, one in enumerate(self.made_from):
+            one.grad += self.grad * self.slopes[i]
 
-// Write it again, with no call to itself: keep a stack of [value, how far into its from].
-function order(last) {
-  const list = [];
-  const seen = new Set();
-  function walk(value) {
-    if (seen.has(value)) return;
-    seen.add(value);
-    for (const one of value.from) walk(one);
-    list.push(value);
-  }
-  walk(last);
-  return list;
-}
 
-function backward(last) {
-  const list = order(last);
-  for (const value of list) value.grad = 0;
-  last.grad = 1;
-  for (const value of list.reverse()) value.back();
-}
+# Write it again, with no call to itself: keep a stack of [value, how far into its made_from].
+# A list can be a stack: stack.append(x) puts x on top, stack[-1] is the one on top, and
+# stack.pop() takes it off. `while stack:` goes on for as long as there is anything on it.
+# Keep `seen` a set: a list is searched from its start every time.
+def order(last):
+    listed = []
+    seen = set()
 
-// x, and then a hundred thousand ones added to it one after the other.
-const x = new Value(0);
-let chain = x;
-for (let i = 0; i < 100000; i += 1) chain = chain.add(new Value(1));
-backward(chain);
-console.log('the chain is', chain.data, 'and the grad of x is', x.grad);
+    def walk(value):
+        if value in seen:
+            return
+        seen.add(value)
+        for one in value.made_from:
+            walk(one)
+        listed.append(value)
+
+    walk(last)
+    return listed
+
+
+def backward(last):
+    listed = order(last)
+    for value in listed:
+        value.grad = 0
+    last.grad = 1
+    for value in reversed(listed):
+        value.back()
+
+
+# x, and then a hundred thousand ones added to it one after the other.
+x = Value(0)
+chain = x
+for i in range(100000):
+    chain = chain.add(Value(1))
+backward(chain)
+print('the chain is', chain.data, 'and the grad of x is', x.grad)
 ```
-```js tests
-{
-  const made = () => {
-    const [p, q, r, s] = [new Value(2), new Value(-3), new Value(10), new Value(5)];
-    const out = p.mul(q).add(r).mul(s);
-    return { p, q, r, s, out };
-  };
-  check('every value of (2 * -3 + 10) * 5 once, each after what it was made from', () => {
-    const list = order(made().out);
-    const placed = (each, at) => list.includes(each) && list.indexOf(each) < at;
-    return list.length === 7 && list.every((one, at) => one.from.every((it) => placed(it, at)));
-  });
-  check('the last value is last', () => {
-    const all = made();
-    return order(all.out).at(-1) === all.out;
-  });
-  check('a value used in two places is listed once', () => {
-    const p = new Value(3);
-    return order(p.add(p).mul(p)).length;
-  }, 3);
-  check('the long chain is ordered: x, the ones and the sums', () => order(chain).length, 200001);
-  check('and x has its grad', () => x.grad, 1);
-  check('backward still gives the grads of a short sum', () => {
-    const all = made();
-    backward(all.out);
-    return [all.p.grad, all.q.grad, all.r.grad, all.s.grad];
-  }, [-15, 10, 5, 4]);
-}
+```python tests
+import sys as _sys
+
+
+def _made():
+    p, q, r, s = Value(2), Value(-3), Value(10), Value(5)
+    return [p, q, r, s, p.mul(q).add(r).mul(s)]
+
+
+def _each_after():
+    listed = order(_made()[-1])
+    return len(listed) == 7 and all(each in listed[:at] for at, one in enumerate(listed) for each in one.made_from)
+
+
+def _last_is_last():
+    made = _made()
+    return order(made[-1])[-1:] == made[-1:]
+
+
+def _used_twice():
+    p = Value(3)
+    return len(order(p.add(p).mul(p)))
+
+
+def _shared_after():
+    p = Value(3)
+    listed = order(p.mul(p).add(p))
+    return len(listed) == 3 and all(
+        each in listed[:at] for at, one in enumerate(listed) for each in one.made_from)
+
+
+# Python can be told to hold more waiting calls. The walk is to do without.
+def _in_few_calls():
+    room, its = _sys.getrecursionlimit(), _sys.setrecursionlimit
+    its(500)
+    _sys.setrecursionlimit = lambda limit: None
+    try:
+        return len(order(chain))
+    finally:
+        _sys.setrecursionlimit = its
+        its(room)
+
+
+def _grads():
+    made = _made()
+    backward(made[-1])
+    return [one.grad for one in made[:4]]
+
+
+check('every value of (2 * -3 + 10) * 5 once, each after what it was made from', _each_after)
+check('the last value is last', _last_is_last)
+check('a value used in two places is listed once', _used_twice, 3)
+check('in a * a + a, the product is listed after a', _shared_after)
+check('the long chain is ordered: x, the ones and the sums', lambda: len(order(chain)), 200001)
+check('with room for no more than 500 waiting calls, too', _in_few_calls, 200001)
+check('and x has its grad', lambda: x.grad, 1)
+check('backward still gives the grads of a short sum', _grads, [-15, 10, 5, 4])
 ```
 ```done
 The same order, with no call waiting on another. Libraries for deep learning walk their records this way for the same reason: a record can be far deeper than any program's calls.
 ```
-```js answer
-class Value {
-  constructor(data, from = [], how = '', slopes = []) {
-    this.data = data;
-    this.from = from;
-    this.how = how;
-    this.slopes = slopes;
-    this.grad = 0;
-  }
+```python answer
+class Value:
+    def __init__(self, data, made_from=(), how='', slopes=()):
+        self.data = data
+        self.made_from = made_from
+        self.how = how
+        self.slopes = slopes
+        self.grad = 0
 
-  add(other) {
-    return new Value(this.data + other.data, [this, other], '+', [1, 1]);
-  }
+    def add(self, other):
+        return Value(self.data + other.data, [self, other], '+', [1, 1])
 
-  mul(other) {
-    return new Value(this.data * other.data, [this, other], '*', [other.data, this.data]);
-  }
+    def mul(self, other):
+        return Value(self.data * other.data, [self, other], '*', [other.data, self.data])
 
-  back() {
-    for (let i = 0; i < this.from.length; i += 1) {
-      this.from[i].grad += this.grad * this.slopes[i];
-    }
-  }
-}
+    def back(self):
+        for i, one in enumerate(self.made_from):
+            one.grad += self.grad * self.slopes[i]
 
-function order(last) {
-  const list = [];
-  const seen = new Set([last]);
-  const stack = [[last, 0]];
-  while (stack.length) {
-    const top = stack[stack.length - 1];
-    const [value, at] = top;
-    if (at < value.from.length) {
-      top[1] += 1;
-      const next = value.from[at];
-      if (!seen.has(next)) {
-        seen.add(next);
-        stack.push([next, 0]);
-      }
-    } else {
-      stack.pop();
-      list.push(value);
-    }
-  }
-  return list;
-}
 
-function backward(last) {
-  const list = order(last);
-  for (const value of list) value.grad = 0;
-  last.grad = 1;
-  for (const value of list.reverse()) value.back();
-}
+def order(last):
+    listed = []
+    seen = {last}
+    stack = [[last, 0]]
+    while stack:
+        value, at = stack[-1]
+        if at < len(value.made_from):
+            stack[-1][1] += 1
+            one = value.made_from[at]
+            if one not in seen:
+                seen.add(one)
+                stack.append([one, 0])
+        else:
+            stack.pop()
+            listed.append(value)
+    return listed
 
-const x = new Value(0);
-let chain = x;
-for (let i = 0; i < 100000; i += 1) chain = chain.add(new Value(1));
-backward(chain);
+
+def backward(last):
+    listed = order(last)
+    for value in listed:
+        value.grad = 0
+    last.grad = 1
+    for value in reversed(listed):
+        value.back()
+
+
+x = Value(0)
+chain = x
+for i in range(100000):
+    chain = chain.add(Value(1))
+backward(chain)
 ```
 
 # One value used twice
@@ -522,163 +553,170 @@ That is why every grad starts at 0, and why `backward` sets each to 0 again befo
 
 > **Try it.** Change one sign in `back`, so that every grad agrees with trying.
 
-```js start twice.js
-class Value {
-  constructor(data, from = [], how = '', slopes = []) {
-    this.data = data;       // the number itself
-    this.from = from;       // the values it was made from
-    this.how = how;         // what made it
-    this.slopes = slopes;   // for each value in from, how many times as far this moves
-    this.grad = 0;          // how many times as far the last value moves as this one
-  }
+```python start twice.py id=backprop2-twice-py
+class Value:
+    def __init__(self, data, made_from=(), how='', slopes=()):
+        self.data = data  # the number itself
+        self.made_from = made_from  # the values it was made from
+        self.how = how  # what made it
+        self.slopes = slopes  # for each value in made_from, how many times as far this moves
+        self.grad = 0  # how many times as far the last value moves as this one
 
-  add(other) {
-    return new Value(this.data + other.data, [this, other], '+', [1, 1]);
-  }
+    def add(self, other):
+        return Value(self.data + other.data, [self, other], '+', [1, 1])
 
-  mul(other) {
-    return new Value(this.data * other.data, [this, other], '*', [other.data, this.data]);
-  }
+    def mul(self, other):
+        return Value(self.data * other.data, [self, other], '*', [other.data, self.data])
 
-  back() {
-    for (let i = 0; i < this.from.length; i += 1) {
-      this.from[i].grad = this.grad * this.slopes[i];
-    }
-  }
-}
+    def back(self):
+        for i, one in enumerate(self.made_from):
+            one.grad = self.grad * self.slopes[i]
 
-function order(last) {
-  const list = [];
-  const seen = new Set();
-  function walk(value) {
-    if (seen.has(value)) return;
-    seen.add(value);
-    for (const one of value.from) walk(one);
-    list.push(value);
-  }
-  walk(last);
-  return list;
-}
 
-function backward(last) {
-  const list = order(last);
-  for (const value of list) value.grad = 0;   // each grad starts from 0, whatever was run before
-  last.grad = 1;
-  for (const value of list.reverse()) value.back();
-}
+def order(last):
+    listed = []
+    seen = set()
 
-// The grad of a in a sum, as the engine finds it and as trying does.
-const little = 0.0001;
-function both(says, sum, at) {
-  const a = new Value(at);
-  const out = sum(a);
-  backward(out);
-  const tried = Number(((sum(new Value(at + little)).data - out.data) / little).toFixed(2));
-  console.log(says.padEnd(14) + 'engine ' + String(a.grad).padEnd(5) + 'tried ' + tried);
-}
+    def walk(value):
+        if value in seen:
+            return
+        seen.add(value)
+        for one in value.made_from:
+            walk(one)
+        listed.append(value)
 
-console.log('with a at 3:');
-both('a + a', (a) => a.add(a), 3);
-both('a * a', (a) => a.mul(a), 3);
-both('(a + a) * a', (a) => a.add(a).mul(a), 3);
-both('a * a + a', (a) => a.mul(a).add(a), 3);
+    walk(last)
+    return listed
+
+
+def backward(last):
+    listed = order(last)
+    for value in listed:
+        value.grad = 0  # each grad starts from 0, whatever was run before
+    last.grad = 1
+    for value in reversed(listed):
+        value.back()
+
+
+# The grad of a in a sum, as the engine finds it and as trying does.
+little = 0.0001
+
+
+def both(says, make, at):
+    a = Value(at)
+    out = make(a)
+    backward(out)
+    tried = round((make(Value(at + little)).data - out.data) / little, 2)
+    print(f'{says:<14}engine {a.grad:<5}tried {tried:g}')
+
+
+print('with a at 3:')
+both('a + a', lambda a: a.add(a), 3)
+both('a * a', lambda a: a.mul(a), 3)
+both('(a + a) * a', lambda a: a.add(a).mul(a), 3)
+both('a * a + a', lambda a: a.mul(a).add(a), 3)
 ```
-```js tests
-{
-  const grad = (sum, at) => {
-    const x = new Value(at);
-    backward(sum(x));
-    return x.grad;
-  };
-  check('the grad of a in a + a is 2', () => grad((x) => x.add(x), 3), 2);
-  check('the grad of a in a * a is twice a', () => grad((x) => x.mul(x), 5), 10);
-  check('the grad of a in (a + a) * a is four times a', () => grad((x) => x.add(x).mul(x), 3), 12);
-  check('the grad of a in a * a + a is twice a, and 1', () => grad((x) => x.mul(x).add(x), 4), 9);
-  check('with u = a * a, the grad of a in u + u is 12 at 3: u is used twice too', () => {
-    return grad((x) => {
-      const u = x.mul(x);
-      return u.add(u);
-    }, 3);
-  }, 12);
-  check('run three times on that same sum, it is 12 each time', () => {
-    const x = new Value(3);
-    const u = x.mul(x);
-    const out = u.add(u);
-    return [1, 2, 3].map(() => {
-      backward(out);
-      return x.grad;
-    });
-  }, [12, 12, 12]);
-  check('values used once are as they were', () => {
-    const [p, q] = [new Value(2), new Value(-3)];
-    backward(p.mul(q));
-    return [p.grad, q.grad];
-  }, [-3, 2]);
-}
+```python tests
+def _grad(make, at):
+    x = Value(at)
+    backward(make(x))
+    return x.grad
+
+
+def _twice_over(x):
+    u = x.mul(x)
+    return u.add(u)
+
+
+def _three_runs():
+    x = Value(3)
+    out = _twice_over(x)
+    grads = []
+    for _ in range(3):
+        backward(out)
+        grads.append(x.grad)
+    return grads
+
+
+def _used_once():
+    p, q = Value(2), Value(-3)
+    backward(p.mul(q))
+    return [p.grad, q.grad]
+
+
+check('the grad of a in a + a is 2', lambda: _grad(lambda x: x.add(x), 3), 2)
+check('the grad of a in a * a is twice a', lambda: _grad(lambda x: x.mul(x), 5), 10)
+check('the grad of a in (a + a) * a is four times a', lambda: _grad(lambda x: x.add(x).mul(x), 3), 12)
+check('the grad of a in a * a + a is twice a, and 1', lambda: _grad(lambda x: x.mul(x).add(x), 4), 9)
+check('with u = a * a, the grad of a in u + u is 12 at 3: u is used twice too', lambda: _grad(_twice_over, 3), 12)
+check('run three times on that same sum, it is 12 each time', _three_runs, [12, 12, 12])
+check('values used once are as they were', _used_once, [-3, 2])
 ```
 ```done
 One sign, and the engine is right for any sum of adds and multiplies, however its values are shared.
 ```
-```js answer
-class Value {
-  constructor(data, from = [], how = '', slopes = []) {
-    this.data = data;       // the number itself
-    this.from = from;       // the values it was made from
-    this.how = how;         // what made it
-    this.slopes = slopes;   // for each value in from, how many times as far this moves
-    this.grad = 0;          // how many times as far the last value moves as this one
-  }
+```python answer
+class Value:
+    def __init__(self, data, made_from=(), how='', slopes=()):
+        self.data = data  # the number itself
+        self.made_from = made_from  # the values it was made from
+        self.how = how  # what made it
+        self.slopes = slopes  # for each value in made_from, how many times as far this moves
+        self.grad = 0  # how many times as far the last value moves as this one
 
-  add(other) {
-    return new Value(this.data + other.data, [this, other], '+', [1, 1]);
-  }
+    def add(self, other):
+        return Value(self.data + other.data, [self, other], '+', [1, 1])
 
-  mul(other) {
-    return new Value(this.data * other.data, [this, other], '*', [other.data, this.data]);
-  }
+    def mul(self, other):
+        return Value(self.data * other.data, [self, other], '*', [other.data, self.data])
 
-  back() {
-    for (let i = 0; i < this.from.length; i += 1) {
-      this.from[i].grad += this.grad * this.slopes[i];
-    }
-  }
-}
+    def back(self):
+        for i, one in enumerate(self.made_from):
+            one.grad += self.grad * self.slopes[i]
 
-function order(last) {
-  const list = [];
-  const seen = new Set();
-  function walk(value) {
-    if (seen.has(value)) return;
-    seen.add(value);
-    for (const one of value.from) walk(one);
-    list.push(value);
-  }
-  walk(last);
-  return list;
-}
 
-function backward(last) {
-  const list = order(last);
-  for (const value of list) value.grad = 0;   // each grad starts from 0, whatever was run before
-  last.grad = 1;
-  for (const value of list.reverse()) value.back();
-}
+def order(last):
+    listed = []
+    seen = set()
 
-// The grad of a in a sum, as the engine finds it and as trying does.
-const little = 0.0001;
-function both(says, sum, at) {
-  const a = new Value(at);
-  const out = sum(a);
-  backward(out);
-  const tried = Number(((sum(new Value(at + little)).data - out.data) / little).toFixed(2));
-  console.log(says.padEnd(14) + 'engine ' + String(a.grad).padEnd(5) + 'tried ' + tried);
-}
+    def walk(value):
+        if value in seen:
+            return
+        seen.add(value)
+        for one in value.made_from:
+            walk(one)
+        listed.append(value)
 
-console.log('with a at 3:');
-both('a + a', (a) => a.add(a), 3);
-both('a * a', (a) => a.mul(a), 3);
-both('(a + a) * a', (a) => a.add(a).mul(a), 3);
-both('a * a + a', (a) => a.mul(a).add(a), 3);
+    walk(last)
+    return listed
+
+
+def backward(last):
+    listed = order(last)
+    for value in listed:
+        value.grad = 0  # each grad starts from 0, whatever was run before
+    last.grad = 1
+    for value in reversed(listed):
+        value.back()
+
+
+# The grad of a in a sum, as the engine finds it and as trying does.
+little = 0.0001
+
+
+def both(says, make, at):
+    a = Value(at)
+    out = make(a)
+    backward(out)
+    tried = round((make(Value(at + little)).data - out.data) / little, 2)
+    print(f'{says:<14}engine {a.grad:<5}tried {tried:g}')
+
+
+print('with a at 3:')
+both('a + a', lambda a: a.add(a), 3)
+both('a * a', lambda a: a.mul(a), 3)
+both('(a + a) * a', lambda a: a.add(a).mul(a), 3)
+both('a * a + a', lambda a: a.mul(a).add(a), 3)
 ```
 
 ## One value, many times
@@ -700,135 +738,134 @@ On paper, the slope of `x` to the 5th is 5 times `x` to the 4th. The engine know
 
 > **Then.** Before you run it, write in `GUESS` the grad of `x` in `power(x, 5)` at 2. Then write `power(x, n)`, made of `mul` alone, and see whether the engine agrees with you.
 
-```js start power.js
-class Value {
-  constructor(data, from = [], how = '', slopes = []) {
-    this.data = data;
-    this.from = from;
-    this.how = how;
-    this.slopes = slopes;
-    this.grad = 0;
-  }
+```python start power.py
+class Value:
+    def __init__(self, data, made_from=(), how='', slopes=()):
+        self.data = data
+        self.made_from = made_from
+        self.how = how
+        self.slopes = slopes
+        self.grad = 0
 
-  add(other) {
-    return new Value(this.data + other.data, [this, other], '+', [1, 1]);
-  }
+    def add(self, other):
+        return Value(self.data + other.data, [self, other], '+', [1, 1])
 
-  mul(other) {
-    return new Value(this.data * other.data, [this, other], '*', [other.data, this.data]);
-  }
+    def mul(self, other):
+        return Value(self.data * other.data, [self, other], '*', [other.data, self.data])
 
-  back() {
-    for (let i = 0; i < this.from.length; i += 1) {
-      this.from[i].grad += this.grad * this.slopes[i];
-    }
-  }
-}
+    def back(self):
+        for i, one in enumerate(self.made_from):
+            one.grad += self.grad * self.slopes[i]
 
-function order(last) {
-  const list = [];
-  const seen = new Set();
-  function walk(value) {
-    if (seen.has(value)) return;
-    seen.add(value);
-    for (const one of value.from) walk(one);
-    list.push(value);
-  }
-  walk(last);
-  return list;
-}
 
-function backward(last) {
-  const list = order(last);
-  for (const value of list) value.grad = 0;
-  last.grad = 1;
-  for (const value of list.reverse()) value.back();
-}
+def order(last):
+    listed = []
+    seen = set()
 
-const GUESS = null;   // the grad of x in power(x, 5) at 2: decide before you run it
+    def walk(value):
+        if value in seen:
+            return
+        seen.add(value)
+        for one in value.made_from:
+            walk(one)
+        listed.append(value)
 
-// x multiplied by itself, n values of x in all: power(x, 3) is x * x * x. n is 1 or more.
-function power(x, n) {
-  return x;
-}
+    walk(last)
+    return listed
 
-const x = new Value(2);
-const out = power(x, 5);
-backward(out);
-console.log('2 to the 5th is', out.data, ' the grad of x', x.grad, ' you said', GUESS);
+
+def backward(last):
+    listed = order(last)
+    for value in listed:
+        value.grad = 0
+    last.grad = 1
+    for value in reversed(listed):
+        value.back()
+
+
+GUESS = None  # the grad of x in power(x, 5) at 2: decide before you run it
+
+
+# x multiplied by itself, n values of x in all: power(x, 3) is x * x * x. n is 1 or more.
+def power(x, n):
+    return x
+
+
+x = Value(2)
+out = power(x, 5)
+backward(out)
+print('2 to the 5th is', out.data, ' the grad of x', x.grad, ' you said', GUESS)
 ```
-```js tests
-{
-  const grad = (at, n) => {
-    const one = new Value(at);
-    const made = power(one, n);
-    backward(made);
-    return [made.data, one.grad];
-  };
-  check('your guess', () => GUESS, 80);
-  check('2 to the 5th, and the grad of x', () => grad(2, 5), [32, 80]);
-  check('3 to the 3rd', () => grad(3, 3), [27, 27]);
-  check('x to the 1st is x, and its grad is 1', () => grad(7, 1), [7, 1]);
-  check('it is made of x alone, with no copies: three values in all for the 3rd power', () => {
-    return order(power(new Value(2), 3)).length;
-  }, 3);
-}
+```python tests
+def _grad(at, n):
+    one = Value(at)
+    made = power(one, n)
+    backward(made)
+    return [made.data, one.grad]
+
+
+check('your guess', lambda: GUESS, 80.0)
+check('2 to the 5th, and the grad of x', lambda: _grad(2, 5), [32, 80])
+check('3 to the 3rd', lambda: _grad(3, 3), [27, 27])
+check('x to the 1st is x, and its grad is 1', lambda: _grad(7, 1), [7, 1])
+check('it is made of x alone, with no copies: three values in all for the 3rd power', lambda: len(order(power(Value(2), 3))), 3)
 ```
 ```done
 Four products, each handing `x` something, added up to 5 times 2 to the 4th. Nobody taught the engine the rule for powers: it came out of `+=`.
 ```
-```js answer
-class Value {
-  constructor(data, from = [], how = '', slopes = []) {
-    this.data = data;
-    this.from = from;
-    this.how = how;
-    this.slopes = slopes;
-    this.grad = 0;
-  }
+```python answer
+class Value:
+    def __init__(self, data, made_from=(), how='', slopes=()):
+        self.data = data
+        self.made_from = made_from
+        self.how = how
+        self.slopes = slopes
+        self.grad = 0
 
-  add(other) {
-    return new Value(this.data + other.data, [this, other], '+', [1, 1]);
-  }
+    def add(self, other):
+        return Value(self.data + other.data, [self, other], '+', [1, 1])
 
-  mul(other) {
-    return new Value(this.data * other.data, [this, other], '*', [other.data, this.data]);
-  }
+    def mul(self, other):
+        return Value(self.data * other.data, [self, other], '*', [other.data, self.data])
 
-  back() {
-    for (let i = 0; i < this.from.length; i += 1) {
-      this.from[i].grad += this.grad * this.slopes[i];
-    }
-  }
-}
+    def back(self):
+        for i, one in enumerate(self.made_from):
+            one.grad += self.grad * self.slopes[i]
 
-function order(last) {
-  const list = [];
-  const seen = new Set();
-  function walk(value) {
-    if (seen.has(value)) return;
-    seen.add(value);
-    for (const one of value.from) walk(one);
-    list.push(value);
-  }
-  walk(last);
-  return list;
-}
 
-function backward(last) {
-  const list = order(last);
-  for (const value of list) value.grad = 0;
-  last.grad = 1;
-  for (const value of list.reverse()) value.back();
-}
+def order(last):
+    listed = []
+    seen = set()
 
-const GUESS = 80;
+    def walk(value):
+        if value in seen:
+            return
+        seen.add(value)
+        for one in value.made_from:
+            walk(one)
+        listed.append(value)
 
-function power(x, n) {
-  let made = x;
-  for (let i = 1; i < n; i += 1) made = made.mul(x);
-  return made;
-}
+    walk(last)
+    return listed
+
+
+def backward(last):
+    listed = order(last)
+    for value in listed:
+        value.grad = 0
+    last.grad = 1
+    for value in reversed(listed):
+        value.back()
+
+
+GUESS = 80
+
+
+def power(x, n):
+    made = x
+    for i in range(1, n):
+        made = made.mul(x)
+    return made
 ```
 
 # A bend in the line
@@ -847,176 +884,176 @@ A new step is only its number, what it was made from, and its slopes. Nothing el
 
 > **Try it.** Write `bend`, and look at its picture: the line, and the grad found along it.
 
-```js start bend.js
-class Value {
-  constructor(data, from = [], how = '', slopes = []) {
-    this.data = data;       // the number itself
-    this.from = from;       // the values it was made from
-    this.how = how;         // what made it
-    this.slopes = slopes;   // for each value in from, how many times as far this moves
-    this.grad = 0;          // how many times as far the last value moves as this one
-  }
+```python start bend.py id=backprop2-bend-py
+class Value:
+    def __init__(self, data, made_from=(), how='', slopes=()):
+        self.data = data  # the number itself
+        self.made_from = made_from  # the values it was made from
+        self.how = how  # what made it
+        self.slopes = slopes  # for each value in made_from, how many times as far this moves
+        self.grad = 0  # how many times as far the last value moves as this one
 
-  add(other) {
-    return new Value(this.data + other.data, [this, other], '+', [1, 1]);
-  }
+    def add(self, other):
+        return Value(self.data + other.data, [self, other], '+', [1, 1])
 
-  mul(other) {
-    return new Value(this.data * other.data, [this, other], '*', [other.data, this.data]);
-  }
+    def mul(self, other):
+        return Value(self.data * other.data, [self, other], '*', [other.data, self.data])
 
-  // Below 0 it gives 0, and from 0 up the number as it is.
-  bend() {
-    let data = this.data;
-    let slope = 1;
-    // write it: where this.data is below 0, data is 0 and slope is 0
-    return new Value(data, [this], 'bend', [slope]);
-  }
+    # Below 0 it gives 0, and from 0 up the number as it is.
+    def bend(self):
+        data = self.data
+        slope = 1
+        # write it: where self.data is below 0, data is 0 and slope is 0
+        return Value(data, [self], 'bend', [slope])
 
-  back() {
-    for (let i = 0; i < this.from.length; i += 1) {
-      this.from[i].grad += this.grad * this.slopes[i];
-    }
-  }
-}
+    def back(self):
+        for i, one in enumerate(self.made_from):
+            one.grad += self.grad * self.slopes[i]
 
-function order(last) {
-  const list = [];
-  const seen = new Set();
-  function walk(value) {
-    if (seen.has(value)) return;
-    seen.add(value);
-    for (const one of value.from) walk(one);
-    list.push(value);
-  }
-  walk(last);
-  return list;
-}
 
-function backward(last) {
-  const list = order(last);
-  for (const value of list) value.grad = 0;   // each grad starts from 0, whatever was run before
-  last.grad = 1;
-  for (const value of list.reverse()) value.back();
-}
+def order(last):
+    listed = []
+    seen = set()
 
-// The bent line, and the grad the engine finds: how bend(x) moves as x does.
-for (let at = -3; at <= 3; at += 0.5) {
-  const x = new Value(at);
-  const out = x.bend();
-  backward(out);
-  console.log('@line bend/bend(x)', at, out.data);
-  console.log('@line bend/grad-of-x', at, x.grad);
-}
+    def walk(value):
+        if value in seen:
+            return
+        seen.add(value)
+        for one in value.made_from:
+            walk(one)
+        listed.append(value)
 
-// In a longer sum, bend(2 * x + 1): the bend lets the grad through, or stops it.
-for (const at of [1, -1]) {
-  const x = new Value(at);
-  const out = new Value(2).mul(x).add(new Value(1)).bend();
-  backward(out);
-  console.log('bend(2 * ' + at + ' + 1) is', out.data, 'and the grad of x is', x.grad);
-}
+    walk(last)
+    return listed
+
+
+def backward(last):
+    listed = order(last)
+    for value in listed:
+        value.grad = 0  # each grad starts from 0, whatever was run before
+    last.grad = 1
+    for value in reversed(listed):
+        value.back()
+
+
+# The bent line, and the grad the engine finds: how bend(x) moves as x does.
+for i in range(13):  # x goes from -3 to 3, half a step at a time
+    at = -3 + i / 2
+    x = Value(at)
+    out = x.bend()
+    backward(out)
+    print('@line bend/bend(x)', at, out.data)
+    print('@line bend/grad-of-x', at, x.grad)
+
+# In a longer sum, bend(2 * x + 1): the bend lets the grad through, or stops it.
+for at in [1, -1]:
+    x = Value(at)
+    out = Value(2).mul(x).add(Value(1)).bend()
+    backward(out)
+    print(f'bend(2 * {at} + 1) is', out.data, 'and the grad of x is', x.grad)
 ```
-```js tests
-{
-  check('above 0 the number stays as it is', () => new Value(3).bend().data, 3);
-  check('below 0 it gives 0', () => new Value(-2).bend().data, 0);
-  check('its slope is 1 above 0, and 0 below', () => {
-    return [new Value(3).bend().slopes[0], new Value(-2).bend().slopes[0]];
-  }, [1, 0]);
-  check('right at 0 it gives 0, and this engine takes a slope of 1', () => {
-    const out = new Value(0).bend();
-    return [out.data, out.slopes[0]];
-  }, [0, 1]);
-  check('it keeps the value it was made from, and leaves it as it was', () => {
-    const x = new Value(-2);
-    const out = x.bend();
-    return out.from.length === 1 && out.from[0] === x && x.data === -2;
-  });
-  check('the grad of x in bend(2 * x + 1) is 2 at 1, and 0 at -1', () => {
-    return [1, -1].map((at) => {
-      const x = new Value(at);
-      backward(new Value(2).mul(x).add(new Value(1)).bend());
-      return x.grad;
-    });
-  }, [2, 0]);
-}
+```python tests
+# Python takes True for 1 and False for 0. A slope is a number, so either is said here as its word.
+def _slopes(of):
+    return [str(one) if isinstance(one, bool) else one for one in of.slopes]
+
+
+def _at_the_corner():
+    out = Value(0).bend()
+    return [out.data, _slopes(out)]
+
+
+def _keeps():
+    x = Value(-2)
+    out = x.bend()
+    return len(out.made_from) == 1 and out.made_from[0] is x and x.data == -2
+
+
+def _in_a_sum(at):
+    x = Value(at)
+    backward(Value(2).mul(x).add(Value(1)).bend())
+    return x.grad
+
+
+check('above 0 the number stays as it is', lambda: Value(3).bend().data, 3)
+check('below 0 it gives 0', lambda: Value(-2).bend().data, 0)
+check('its slope is 1 above 0, and 0 below', lambda: [_slopes(Value(3).bend()), _slopes(Value(-2).bend())], [[1], [0]])
+check('right at 0 it gives 0, and this engine takes a slope of 1', _at_the_corner, [0, [1]])
+check('it keeps the value it was made from, and leaves it as it was', _keeps)
+check('the grad of x in bend(2 * x + 1) is 2 at 1, and 0 at -1', lambda: [_in_a_sum(1), _in_a_sum(-1)], [2, 0])
 ```
 ```done
 Three steps now: add, multiply and bend. With enough of them a program can follow nearly any shape.
 ```
-```js answer
-class Value {
-  constructor(data, from = [], how = '', slopes = []) {
-    this.data = data;       // the number itself
-    this.from = from;       // the values it was made from
-    this.how = how;         // what made it
-    this.slopes = slopes;   // for each value in from, how many times as far this moves
-    this.grad = 0;          // how many times as far the last value moves as this one
-  }
+```python answer
+class Value:
+    def __init__(self, data, made_from=(), how='', slopes=()):
+        self.data = data  # the number itself
+        self.made_from = made_from  # the values it was made from
+        self.how = how  # what made it
+        self.slopes = slopes  # for each value in made_from, how many times as far this moves
+        self.grad = 0  # how many times as far the last value moves as this one
 
-  add(other) {
-    return new Value(this.data + other.data, [this, other], '+', [1, 1]);
-  }
+    def add(self, other):
+        return Value(self.data + other.data, [self, other], '+', [1, 1])
 
-  mul(other) {
-    return new Value(this.data * other.data, [this, other], '*', [other.data, this.data]);
-  }
+    def mul(self, other):
+        return Value(self.data * other.data, [self, other], '*', [other.data, self.data])
 
-  // Below 0 it gives 0, and from 0 up the number as it is.
-  bend() {
-    let data = this.data;
-    let slope = 1;
-    if (this.data < 0) {
-      data = 0;
-      slope = 0;
-    }
-    return new Value(data, [this], 'bend', [slope]);
-  }
+    # Below 0 it gives 0, and from 0 up the number as it is.
+    def bend(self):
+        data = self.data
+        slope = 1
+        if self.data < 0:
+            data = 0
+            slope = 0
+        return Value(data, [self], 'bend', [slope])
 
-  back() {
-    for (let i = 0; i < this.from.length; i += 1) {
-      this.from[i].grad += this.grad * this.slopes[i];
-    }
-  }
-}
+    def back(self):
+        for i, one in enumerate(self.made_from):
+            one.grad += self.grad * self.slopes[i]
 
-function order(last) {
-  const list = [];
-  const seen = new Set();
-  function walk(value) {
-    if (seen.has(value)) return;
-    seen.add(value);
-    for (const one of value.from) walk(one);
-    list.push(value);
-  }
-  walk(last);
-  return list;
-}
 
-function backward(last) {
-  const list = order(last);
-  for (const value of list) value.grad = 0;   // each grad starts from 0, whatever was run before
-  last.grad = 1;
-  for (const value of list.reverse()) value.back();
-}
+def order(last):
+    listed = []
+    seen = set()
 
-// The bent line, and the grad the engine finds: how bend(x) moves as x does.
-for (let at = -3; at <= 3; at += 0.5) {
-  const x = new Value(at);
-  const out = x.bend();
-  backward(out);
-  console.log('@line bend/bend(x)', at, out.data);
-  console.log('@line bend/grad-of-x', at, x.grad);
-}
+    def walk(value):
+        if value in seen:
+            return
+        seen.add(value)
+        for one in value.made_from:
+            walk(one)
+        listed.append(value)
 
-// In a longer sum, bend(2 * x + 1): the bend lets the grad through, or stops it.
-for (const at of [1, -1]) {
-  const x = new Value(at);
-  const out = new Value(2).mul(x).add(new Value(1)).bend();
-  backward(out);
-  console.log('bend(2 * ' + at + ' + 1) is', out.data, 'and the grad of x is', x.grad);
-}
+    walk(last)
+    return listed
+
+
+def backward(last):
+    listed = order(last)
+    for value in listed:
+        value.grad = 0  # each grad starts from 0, whatever was run before
+    last.grad = 1
+    for value in reversed(listed):
+        value.back()
+
+
+# The bent line, and the grad the engine finds: how bend(x) moves as x does.
+for i in range(13):
+    at = -3 + i / 2
+    x = Value(at)
+    out = x.bend()
+    backward(out)
+    print('@line bend/bend(x)', at, out.data)
+    print('@line bend/grad-of-x', at, x.grad)
+
+# In a longer sum, bend(2 * x + 1): the bend lets the grad through, or stops it.
+for at in [1, -1]:
+    x = Value(at)
+    out = Value(2).mul(x).add(Value(1)).bend()
+    backward(out)
+    print(f'bend(2 * {at} + 1) is', out.data, 'and the grad of x is', x.grad)
 ```
 
 ## Right at the corner
@@ -1026,36 +1063,45 @@ It can look to the right, or to the left. Most trying looks to both sides at onc
 
 > **Then.** Before you run it, write what each of the three ways of trying finds at exactly 0. The engine itself says 1.
 
-```js start corner.js
-const bend = (x) => (x < 0 ? 0 : x);
-const little = 0.001;
+```python start corner.py
+def bend(x):
+    return 0 if x < 0 else x
 
-// What each way of trying finds at 0: decide before you run it.
-const RIGHT = null;   // (bend(little) - bend(0)) / little
-const LEFT = null;    // (bend(0) - bend(-little)) / little
-const BOTH = null;    // (bend(little) - bend(-little)) / (2 * little)
 
-console.log('to the right', (bend(little) - bend(0)) / little, '  you said', RIGHT);
-console.log('to the left ', (bend(0) - bend(-little)) / little, '  you said', LEFT);
-console.log('both sides  ', (bend(little) - bend(-little)) / (2 * little), '  you said', BOTH);
+little = 0.001
+
+# What each way of trying finds at 0: decide before you run it.
+RIGHT = None  # (bend(little) - bend(0)) / little
+LEFT = None  # (bend(0) - bend(-little)) / little
+BOTH = None  # (bend(little) - bend(-little)) / (2 * little)
+
+print('to the right', (bend(little) - bend(0)) / little, '  you said', RIGHT)
+print('to the left ', (bend(0) - bend(-little)) / little, '  you said', LEFT)
+print('both sides  ', (bend(little) - bend(-little)) / (2 * little), '  you said', BOTH)
 ```
-```js tests
-{
-  check('to the right', () => RIGHT, 1);
-  check('to the left', () => LEFT, 0);
-  check('both sides', () => BOTH, 0.5);
-}
+```python tests
+# Python takes True for 1 and False for 0: here either is said as its word, and is no number.
+def _number(one):
+    return str(one) if isinstance(one, bool) else one
+
+
+check('to the right', lambda: _number(RIGHT), 1.0)
+check('to the left', lambda: _number(LEFT), 0.0)
+check('both sides', lambda: BOTH, 0.5)
 ```
 ```done
 Three answers, and each is fair: at a corner there is no slope, and an engine has to choose one. It seldom matters, since a number is hardly ever exactly 0. When it is, as the last lab of part 3 shows, the choice decides whether anything learns.
 ```
-```js answer
-const bend = (x) => (x < 0 ? 0 : x);
-const little = 0.001;
+```python answer
+def bend(x):
+    return 0 if x < 0 else x
 
-const RIGHT = 1;
-const LEFT = 0;
-const BOTH = 0.5;
+
+little = 0.001
+
+RIGHT = 1
+LEFT = 0
+BOTH = 0.5
 ```
 
 ## A curve of your own
@@ -1073,143 +1119,153 @@ It has an odd slope. Move `x` a little, and `exp(x)` moves as far as **itself**:
 
 > **Then.** Write `exp`, a step as `bend` is: its number, what it was made from, and its one slope. The picture holds the engine's grad of `exp(2 * x)` against trying.
 
-```js start exp.js
-class Value {
-  constructor(data, from = [], how = '', slopes = []) {
-    this.data = data;
-    this.from = from;
-    this.how = how;
-    this.slopes = slopes;
-    this.grad = 0;
-  }
+```python start exp.py
+import math  # more functions for numbers, which come with Python: math.exp is one
 
-  add(other) {
-    return new Value(this.data + other.data, [this, other], '+', [1, 1]);
-  }
 
-  mul(other) {
-    return new Value(this.data * other.data, [this, other], '*', [other.data, this.data]);
-  }
+class Value:
+    def __init__(self, data, made_from=(), how='', slopes=()):
+        self.data = data
+        self.made_from = made_from
+        self.how = how
+        self.slopes = slopes
+        self.grad = 0
 
-  // e to the power of this value. Math.exp(n) works out the number.
-  exp() {
-    return new Value(0, [this], 'exp', [0]);
-  }
+    def add(self, other):
+        return Value(self.data + other.data, [self, other], '+', [1, 1])
 
-  back() {
-    for (let i = 0; i < this.from.length; i += 1) {
-      this.from[i].grad += this.grad * this.slopes[i];
-    }
-  }
-}
+    def mul(self, other):
+        return Value(self.data * other.data, [self, other], '*', [other.data, self.data])
 
-function order(last) {
-  const list = [];
-  const seen = new Set();
-  function walk(value) {
-    if (seen.has(value)) return;
-    seen.add(value);
-    for (const one of value.from) walk(one);
-    list.push(value);
-  }
-  walk(last);
-  return list;
-}
+    # e to the power of this value. math.exp(n) works out the number.
+    def exp(self):
+        return Value(0, [self], 'exp', [0])
 
-function backward(last) {
-  const list = order(last);
-  for (const value of list) value.grad = 0;
-  last.grad = 1;
-  for (const value of list.reverse()) value.back();
-}
+    def back(self):
+        for i, one in enumerate(self.made_from):
+            one.grad += self.grad * self.slopes[i]
 
-const little = 0.0001;
-const twice = (x) => new Value(2).mul(x).exp();
-for (let at = -1; at <= 1; at += 0.25) {
-  const x = new Value(at);
-  backward(twice(x));
-  const [above, below] = [twice(new Value(at + little)).data, twice(new Value(at - little)).data];
-  const tried = (above - below) / (2 * little);
-  console.log('@line exp/grad-from-the-engine', at, x.grad);
-  console.log('@line exp/grad-by-trying', at, tried);
-}
+
+def order(last):
+    listed = []
+    seen = set()
+
+    def walk(value):
+        if value in seen:
+            return
+        seen.add(value)
+        for one in value.made_from:
+            walk(one)
+        listed.append(value)
+
+    walk(last)
+    return listed
+
+
+def backward(last):
+    listed = order(last)
+    for value in listed:
+        value.grad = 0
+    last.grad = 1
+    for value in reversed(listed):
+        value.back()
+
+
+little = 0.0001
+
+
+def twice(x):
+    return Value(2).mul(x).exp()
+
+
+for i in range(9):  # x goes from -1 to 1, a quarter at a time
+    at = -1 + i / 4
+    x = Value(at)
+    backward(twice(x))
+    above, below = twice(Value(at + little)).data, twice(Value(at - little)).data
+    tried = (above - below) / (2 * little)
+    print('@line exp/grad-from-the-engine', at, x.grad)
+    print('@line exp/grad-by-trying', at, tried)
 ```
-```js tests
-{
-  const grad = (at, sum) => {
-    const x = new Value(at);
-    backward(sum(x));
-    return x.grad;
-  };
-  check('exp(0) is 1, and exp(1) is e', () => {
-    return [new Value(0).exp().data, new Value(1).exp().data];
-  }, [1, Math.E]);
-  check('its slope at 0 is 1', () => new Value(0).exp().slopes, [1]);
-  check('its slope at 2 is e times e', () => new Value(2).exp().slopes[0], Math.exp(2));
-  check('it keeps the value it was made from', () => {
-    const x = new Value(0.5);
-    return x.exp().from[0] === x;
-  });
-  check('the grad of x in exp(2 * x) at 0.5 is 2 e', () => {
-    return grad(0.5, (x) => new Value(2).mul(x).exp());
-  }, 2 * Math.E);
-  check('in exp(x) * exp(x), x is used twice over', () => {
-    return grad(1, (x) => x.exp().mul(x.exp()));
-  }, 2 * Math.exp(2));
-}
+```python tests
+import math as _math
+
+
+def _six(numbers):
+    return [round(one, 6) for one in numbers]
+
+
+def _grad(at, make):
+    x = Value(at)
+    backward(make(x))
+    return x.grad
+
+
+def _keeps():
+    x = Value(0.5)
+    return x.exp().made_from[0] is x
+
+
+check('exp(0) is 1, and exp(1) is e', lambda: _six([Value(0).exp().data, Value(1).exp().data]), [1, 2.718282])
+check('its slope at 0 is 1', lambda: _six(Value(0).exp().slopes), [1])
+check('its slope at 2 is e times e', lambda: Value(2).exp().slopes[0], _math.exp(2))
+check('it keeps the value it was made from', _keeps)
+check('the grad of x in exp(2 * x) at 0.5 is 2 e', lambda: _grad(0.5, lambda x: Value(2).mul(x).exp()), 2 * _math.e)
+check('in exp(x) * exp(x), x is used twice over', lambda: _grad(1, lambda x: x.exp().mul(x.exp())), 2 * _math.exp(2))
 ```
 ```done
 One line and one slope, and the engine handles `exp` inside any sum. With `exp` and a division, the chances of softmax and the curve of sigmoid can be built, and the engine finds their slopes too.
 ```
-```js answer
-class Value {
-  constructor(data, from = [], how = '', slopes = []) {
-    this.data = data;
-    this.from = from;
-    this.how = how;
-    this.slopes = slopes;
-    this.grad = 0;
-  }
+```python answer
+import math
 
-  add(other) {
-    return new Value(this.data + other.data, [this, other], '+', [1, 1]);
-  }
 
-  mul(other) {
-    return new Value(this.data * other.data, [this, other], '*', [other.data, this.data]);
-  }
+class Value:
+    def __init__(self, data, made_from=(), how='', slopes=()):
+        self.data = data
+        self.made_from = made_from
+        self.how = how
+        self.slopes = slopes
+        self.grad = 0
 
-  exp() {
-    const data = Math.exp(this.data);
-    return new Value(data, [this], 'exp', [data]);
-  }
+    def add(self, other):
+        return Value(self.data + other.data, [self, other], '+', [1, 1])
 
-  back() {
-    for (let i = 0; i < this.from.length; i += 1) {
-      this.from[i].grad += this.grad * this.slopes[i];
-    }
-  }
-}
+    def mul(self, other):
+        return Value(self.data * other.data, [self, other], '*', [other.data, self.data])
 
-function order(last) {
-  const list = [];
-  const seen = new Set();
-  function walk(value) {
-    if (seen.has(value)) return;
-    seen.add(value);
-    for (const one of value.from) walk(one);
-    list.push(value);
-  }
-  walk(last);
-  return list;
-}
+    def exp(self):
+        data = math.exp(self.data)
+        return Value(data, [self], 'exp', [data])
 
-function backward(last) {
-  const list = order(last);
-  for (const value of list) value.grad = 0;
-  last.grad = 1;
-  for (const value of list.reverse()) value.back();
-}
+    def back(self):
+        for i, one in enumerate(self.made_from):
+            one.grad += self.grad * self.slopes[i]
+
+
+def order(last):
+    listed = []
+    seen = set()
+
+    def walk(value):
+        if value in seen:
+            return
+        seen.add(value)
+        for one in value.made_from:
+            walk(one)
+        listed.append(value)
+
+    walk(last)
+    return listed
+
+
+def backward(last):
+    listed = order(last)
+    for value in listed:
+        value.grad = 0
+    last.grad = 1
+    for value in reversed(listed):
+        value.back()
 ```
 
 # The whole engine by yourself
@@ -1235,218 +1291,219 @@ The picture is of `bend(x * x + -2 * x)`: `x` is used twice, and there is a bend
 
 > **Try it.** Write the four, so that your grad lies on the one found by trying.
 
-```js start engine.js
-class Value {
-  constructor(data, from = [], how = '', slopes = []) {
-    this.data = data;       // the number itself
-    this.from = from;       // the values it was made from
-    this.how = how;         // what made it
-    this.slopes = slopes;   // for each value in from, how many times as far this moves
-    this.grad = 0;          // how many times as far the last value moves as this one
-  }
+```python start engine.py id=backprop2-engine-py
+class Value:
+    def __init__(self, data, made_from=(), how='', slopes=()):
+        self.data = data  # the number itself
+        self.made_from = made_from  # the values it was made from
+        self.how = how  # what made it
+        self.slopes = slopes  # for each value in made_from, how many times as far this moves
+        self.grad = 0  # how many times as far the last value moves as this one
 
-  add(other) {
-    return new Value(this.data + other.data, [this, other], '+', [1, 1]);
-  }
+    def add(self, other):
+        return Value(self.data + other.data, [self, other], '+', [1, 1])
 
-  mul(other) {
-    return new Value(this.data * other.data, [this, other], '*', [other.data, this.data]);
-  }
+    def mul(self, other):
+        return Value(self.data * other.data, [self, other], '*', [other.data, self.data])
 
-  bend() {
-    return new Value(0);
-  }
+    def bend(self):
+        return Value(0)
 
-  back() {
-  }
-}
+    def back(self):
+        pass
 
-function order(last) {
-  return [];
-}
 
-function backward(last) {
-}
+def order(last):
+    return []
 
-// bend(x * x + -2 * x): x is used twice, and there is a bend.
-const sum = (x) => x.mul(x).add(new Value(-2).mul(x)).bend();
 
-// Its grad at one x after another, from the engine and by trying on both sides of x.
-const little = 0.0001;
-for (let at = -1.75; at <= 3.75; at += 0.5) {
-  const x = new Value(at);
-  const out = sum(x);
-  backward(out);
-  const [above, below] = [sum(new Value(at + little)).data, sum(new Value(at - little)).data];
-  const tried = (above - below) / (2 * little);
-  console.log('@line engine/bend(x*x-2x)', at, out.data);
-  console.log('@line engine/grad-from-the-engine', at, x.grad);
-  console.log('@line engine/grad-by-trying', at, Number(tried.toFixed(3)));
-  if (Math.abs(at % 1) === 0.25) {
-    console.log('x', at, ' gives', out.data, ' engine', x.grad, ' tried', Number(tried.toFixed(3)));
-  }
-}
+def backward(last):
+    pass
+
+
+# bend(x * x + -2 * x): x is used twice, and there is a bend.
+def bent(x):
+    return x.mul(x).add(Value(-2).mul(x)).bend()
+
+
+# Its grad at one x after another, from the engine and by trying on both sides of x.
+little = 0.0001
+for i in range(12):  # x goes from -1.75 to 3.75, half a step at a time
+    at = -1.75 + i / 2
+    x = Value(at)
+    out = bent(x)
+    backward(out)
+    above, below = bent(Value(at + little)).data, bent(Value(at - little)).data
+    tried = round((above - below) / (2 * little), 3)
+    print('@line engine/bend(x*x-2x)', at, out.data)
+    print('@line engine/grad-from-the-engine', at, x.grad)
+    print('@line engine/grad-by-trying', at, tried)
+    if abs(at) % 1 == 0.25:  # what is left of x over a whole number: one row for every other x
+        print(f'x {at:g}  gives {out.data:g}  engine {x.grad:g}  tried {tried:g}')
 ```
-```js tests
-{
-  check('bend gives the number above 0, and 0 below 0 and at 0', () => {
-    return [new Value(3).bend().data, new Value(-2).bend().data, new Value(0).bend().data];
-  }, [3, 0, 0]);
-  check('the slope of bend is 1 above 0 and at 0, and 0 below', () => {
-    return [3, 0, -2].map((at) => new Value(at).bend().slopes[0]);
-  }, [1, 1, 0]);
-  check('bend keeps the value it was made from, and leaves it as it was', () => {
-    const x = new Value(-2);
-    const out = x.bend();
-    return out.from.length === 1 && out.from[0] === x && x.data === -2;
-  });
-  check('back hands on its grad times each slope, and adds it to what is there', () => {
-    const [p, q] = [new Value(3), new Value(7)];
-    const pq = p.mul(q);
-    pq.grad = 2;
-    p.grad = 1;
-    pq.back();
-    return [p.grad, q.grad];
-  }, [15, 6]);
-  const made = () => {
-    const [p, q, r, s] = [new Value(2), new Value(-3), new Value(10), new Value(5)];
-    const pq = p.mul(q);
-    const added = pq.add(r);
-    const out = added.mul(s);
-    return { p, q, r, s, pq, added, out };
-  };
-  check('order lists every value of (2 * -3 + 10) * 5 once, each after what it was made from', () => {
-    const all = made();
-    const list = order(all.out);
-    const before = (one, at) => one.from.every((each) => list.includes(each) && list.indexOf(each) < at);
-    return list.length === 7 && Object.values(all).every((one) => list.includes(one)) && list.every(before);
-  });
-  check('order lists a value used in two places once', () => {
-    const p = new Value(3);
-    return order(p.add(p).mul(p)).length;
-  }, 3);
-  check('order tells values apart by which they are: 2 * 3 + 1 * 6 has seven', () => {
-    const out = new Value(2).mul(new Value(3)).add(new Value(1).mul(new Value(6)));
-    return order(out).length;
-  }, 7);
-  check('backward gives the last value a grad of 1', () => {
-    const out = new Value(2).mul(new Value(3));
-    backward(out);
-    return out.grad;
-  }, 1);
-  check('in 2 * 3 + 1 * 6 the grads of the four numbers are 3, 2, 6 and 1', () => {
-    const four = [new Value(2), new Value(3), new Value(1), new Value(6)];
-    backward(four[0].mul(four[1]).add(four[2].mul(four[3])));
-    return four.map((one) => one.grad);
-  }, [3, 2, 6, 1]);
-  check('with u = x * x, the grad of x in u + u is 12 at 3', () => {
-    const x = new Value(3);
-    const u = x.mul(x);
-    backward(u.add(u));
-    return x.grad;
-  }, 12);
-  check('backward run three times on that same sum gives 12 each time', () => {
-    const x = new Value(3);
-    const u = x.mul(x);
-    const out = u.add(u);
-    return [1, 2, 3].map(() => {
-      backward(out);
-      return x.grad;
-    });
-  }, [12, 12, 12]);
-  check('a grad left over from before does not count: backward starts each from 0', () => {
-    const [p, q] = [new Value(2), new Value(-3)];
-    p.grad = 100;
-    const out = p.mul(q);
-    out.grad = 100;
-    backward(out);
-    return [p.grad, q.grad, out.grad];
-  }, [-3, 2, 1]);
-  check('the grad of x in bend(x * x + -2 * x) is 4 at 3, 0 at 1 and -4 at -1', () => {
-    return [3, 1, -1].map((at) => {
-      const x = new Value(at);
-      backward(x.mul(x).add(new Value(-2).mul(x)).bend());
-      return x.grad;
-    });
-  }, [4, 0, -4]);
-}
+```python tests
+# Python takes True for 1 and False for 0. A slope is a number, so either is said here as its word.
+def _slopes(of):
+    return [str(one) if isinstance(one, bool) else one for one in of.slopes]
+
+
+def _keeps():
+    x = Value(-2)
+    out = x.bend()
+    return len(out.made_from) == 1 and out.made_from[0] is x and x.data == -2
+
+
+def _adds():
+    p, q = Value(3), Value(7)
+    pq = p.mul(q)
+    pq.grad = 2
+    p.grad = 1
+    pq.back()
+    return [p.grad, q.grad]
+
+
+def _in_order():
+    p, q, r, s = Value(2), Value(-3), Value(10), Value(5)
+    pq = p.mul(q)
+    added = pq.add(r)
+    out = added.mul(s)
+    listed = order(out)
+    each_after = all(each in listed[:at] for at, one in enumerate(listed) for each in one.made_from)
+    return len(listed) == 7 and all(one in listed for one in [p, q, r, s, pq, added, out]) and each_after
+
+
+def _used_twice():
+    p = Value(3)
+    return len(order(p.add(p).mul(p)))
+
+
+def _last_grad():
+    out = Value(2).mul(Value(3))
+    backward(out)
+    return out.grad
+
+
+def _four_grads():
+    four = [Value(2), Value(3), Value(1), Value(6)]
+    backward(four[0].mul(four[1]).add(four[2].mul(four[3])))
+    return [one.grad for one in four]
+
+
+def _runs(times):
+    x = Value(3)
+    u = x.mul(x)
+    out = u.add(u)
+    grads = []
+    for _ in range(times):
+        backward(out)
+        grads.append(x.grad)
+    return grads
+
+
+def _left_over():
+    p, q = Value(2), Value(-3)
+    p.grad = 100
+    out = p.mul(q)
+    out.grad = 100
+    backward(out)
+    return [p.grad, q.grad, out.grad]
+
+
+def _bent_grad(at):
+    x = Value(at)
+    backward(x.mul(x).add(Value(-2).mul(x)).bend())
+    return x.grad
+
+
+check('bend gives the number above 0, and 0 below 0 and at 0', lambda: [Value(at).bend().data for at in [3, -2, 0]], [3, 0, 0])
+check('the slope of bend is 1 above 0 and at 0, and 0 below', lambda: [_slopes(Value(at).bend()) for at in [3, 0, -2]], [[1], [1], [0]])
+check('bend keeps the value it was made from, and leaves it as it was', _keeps)
+check('back hands on its grad times each slope, and adds it to what is there', _adds, [15, 6])
+check('order lists every value of (2 * -3 + 10) * 5 once, each after what it was made from', _in_order)
+check('order lists a value used in two places once', _used_twice, 3)
+check('order tells values apart by which they are: 2 * 3 + 1 * 6 has seven', lambda: len(order(Value(2).mul(Value(3)).add(Value(1).mul(Value(6))))), 7)
+check('backward gives the last value a grad of 1', _last_grad, 1)
+check('in 2 * 3 + 1 * 6 the grads of the four numbers are 3, 2, 6 and 1', _four_grads, [3, 2, 6, 1])
+check('with u = x * x, the grad of x in u + u is 12 at 3', lambda: _runs(1), [12])
+check('backward run three times on that same sum gives 12 each time', lambda: _runs(3), [12, 12, 12])
+check('a grad left over from before does not count: backward starts each from 0', _left_over, [-3, 2, 1])
+check('the grad of x in bend(x * x + -2 * x) is 4 at 3, 0 at 1 and -4 at -1', lambda: [_bent_grad(at) for at in [3, 1, -1]], [4, 0, -4])
 ```
 ```done
 That is the whole engine, and you wrote it with nothing to copy from. Every library that trains networks has these four things in it, under other names.
 ```
-```js answer
-class Value {
-  constructor(data, from = [], how = '', slopes = []) {
-    this.data = data;       // the number itself
-    this.from = from;       // the values it was made from
-    this.how = how;         // what made it
-    this.slopes = slopes;   // for each value in from, how many times as far this moves
-    this.grad = 0;          // how many times as far the last value moves as this one
-  }
+```python answer
+class Value:
+    def __init__(self, data, made_from=(), how='', slopes=()):
+        self.data = data  # the number itself
+        self.made_from = made_from  # the values it was made from
+        self.how = how  # what made it
+        self.slopes = slopes  # for each value in made_from, how many times as far this moves
+        self.grad = 0  # how many times as far the last value moves as this one
 
-  add(other) {
-    return new Value(this.data + other.data, [this, other], '+', [1, 1]);
-  }
+    def add(self, other):
+        return Value(self.data + other.data, [self, other], '+', [1, 1])
 
-  mul(other) {
-    return new Value(this.data * other.data, [this, other], '*', [other.data, this.data]);
-  }
+    def mul(self, other):
+        return Value(self.data * other.data, [self, other], '*', [other.data, self.data])
 
-  bend() {
-    let data = this.data;
-    let slope = 1;
-    if (this.data < 0) {
-      data = 0;
-      slope = 0;
-    }
-    return new Value(data, [this], 'bend', [slope]);
-  }
+    def bend(self):
+        data = self.data
+        slope = 1
+        if self.data < 0:
+            data = 0
+            slope = 0
+        return Value(data, [self], 'bend', [slope])
 
-  back() {
-    for (let i = 0; i < this.from.length; i += 1) {
-      this.from[i].grad += this.grad * this.slopes[i];
-    }
-  }
-}
+    def back(self):
+        for i, one in enumerate(self.made_from):
+            one.grad += self.grad * self.slopes[i]
 
-function order(last) {
-  const list = [];
-  const seen = new Set();
-  function walk(value) {
-    if (seen.has(value)) return;
-    seen.add(value);
-    for (const one of value.from) walk(one);
-    list.push(value);
-  }
-  walk(last);
-  return list;
-}
 
-function backward(last) {
-  const list = order(last);
-  for (const value of list) value.grad = 0;   // each grad starts from 0, whatever was run before
-  last.grad = 1;
-  for (const value of list.reverse()) value.back();
-}
+def order(last):
+    listed = []
+    seen = set()
 
-// bend(x * x + -2 * x): x is used twice, and there is a bend.
-const sum = (x) => x.mul(x).add(new Value(-2).mul(x)).bend();
+    def walk(value):
+        if value in seen:
+            return
+        seen.add(value)
+        for one in value.made_from:
+            walk(one)
+        listed.append(value)
 
-// Its grad at one x after another, from the engine and by trying on both sides of x.
-const little = 0.0001;
-for (let at = -1.75; at <= 3.75; at += 0.5) {
-  const x = new Value(at);
-  const out = sum(x);
-  backward(out);
-  const [above, below] = [sum(new Value(at + little)).data, sum(new Value(at - little)).data];
-  const tried = (above - below) / (2 * little);
-  console.log('@line engine/bend(x*x-2x)', at, out.data);
-  console.log('@line engine/grad-from-the-engine', at, x.grad);
-  console.log('@line engine/grad-by-trying', at, Number(tried.toFixed(3)));
-  if (Math.abs(at % 1) === 0.25) {
-    console.log('x', at, ' gives', out.data, ' engine', x.grad, ' tried', Number(tried.toFixed(3)));
-  }
-}
+    walk(last)
+    return listed
+
+
+def backward(last):
+    listed = order(last)
+    for value in listed:
+        value.grad = 0  # each grad starts from 0, whatever was run before
+    last.grad = 1
+    for value in reversed(listed):
+        value.back()
+
+
+# bend(x * x + -2 * x): x is used twice, and there is a bend.
+def bent(x):
+    return x.mul(x).add(Value(-2).mul(x)).bend()
+
+
+# Its grad at one x after another, from the engine and by trying on both sides of x.
+little = 0.0001
+for i in range(12):
+    at = -1.75 + i / 2
+    x = Value(at)
+    out = bent(x)
+    backward(out)
+    above, below = bent(Value(at + little)).data, bent(Value(at - little)).data
+    tried = round((above - below) / (2 * little), 3)
+    print('@line engine/bend(x*x-2x)', at, out.data)
+    print('@line engine/grad-from-the-engine', at, x.grad)
+    print('@line engine/grad-by-trying', at, tried)
+    if abs(at) % 1 == 0.25:
+        print(f'x {at:g}  gives {out.data:g}  engine {x.grad:g}  tried {tried:g}')
 ```
 
 ## Steps made of steps
@@ -1454,152 +1511,142 @@ In part 1, `sub` needed slopes of its own. It need not have. `a - b` can be writ
 
 A step made of steps the engine knows needs no slopes of its own: the engine finds them by itself, through the steps it is made of.
 
-> **Then.** Write `neg`, `sub` and `square` from `add`, `mul` and `new Value` alone, with no slopes of their own. Then see that the engine finds the grads of `(a - b)` squared.
+> **Then.** Write `neg`, `sub` and `square` from `add`, `mul` and `Value(...)` alone, with no slopes of their own. Then see that the engine finds the grads of `(a - b)` squared.
 
-```js start made.js
-class Value {
-  constructor(data, from = [], how = '', slopes = []) {
-    this.data = data;
-    this.from = from;
-    this.how = how;
-    this.slopes = slopes;
-    this.grad = 0;
-  }
+```python start made.py
+class Value:
+    def __init__(self, data, made_from=(), how='', slopes=()):
+        self.data = data
+        self.made_from = made_from
+        self.how = how
+        self.slopes = slopes
+        self.grad = 0
 
-  add(other) {
-    return new Value(this.data + other.data, [this, other], '+', [1, 1]);
-  }
+    def add(self, other):
+        return Value(self.data + other.data, [self, other], '+', [1, 1])
 
-  mul(other) {
-    return new Value(this.data * other.data, [this, other], '*', [other.data, this.data]);
-  }
+    def mul(self, other):
+        return Value(self.data * other.data, [self, other], '*', [other.data, self.data])
 
-  // Each of these three is made of add and mul.
-  neg() {
-    return this;
-  }
+    # Each of these three is made of add and mul. Those take a value, and stop at a plain number.
+    def neg(self):
+        return self
 
-  sub(other) {
-    return this;
-  }
+    def sub(self, other):
+        return self
 
-  square() {
-    return this;
-  }
+    def square(self):
+        return self
 
-  back() {
-    for (let i = 0; i < this.from.length; i += 1) {
-      this.from[i].grad += this.grad * this.slopes[i];
-    }
-  }
-}
+    def back(self):
+        for i, one in enumerate(self.made_from):
+            one.grad += self.grad * self.slopes[i]
 
-function order(last) {
-  const list = [];
-  const seen = new Set();
-  function walk(value) {
-    if (seen.has(value)) return;
-    seen.add(value);
-    for (const one of value.from) walk(one);
-    list.push(value);
-  }
-  walk(last);
-  return list;
-}
 
-function backward(last) {
-  const list = order(last);
-  for (const value of list) value.grad = 0;
-  last.grad = 1;
-  for (const value of list.reverse()) value.back();
-}
+def order(last):
+    listed = []
+    seen = set()
 
-const a = new Value(5);
-const b = new Value(2);
-const out = a.sub(b).square();
-backward(out);
-console.log('(5 - 2) squared is', out.data, '  the grads of a and b:', a.grad, b.grad);
+    def walk(value):
+        if value in seen:
+            return
+        seen.add(value)
+        for one in value.made_from:
+            walk(one)
+        listed.append(value)
+
+    walk(last)
+    return listed
+
+
+def backward(last):
+    listed = order(last)
+    for value in listed:
+        value.grad = 0
+    last.grad = 1
+    for value in reversed(listed):
+        value.back()
+
+
+a = Value(5)
+b = Value(2)
+out = a.sub(b).square()
+backward(out)
+print('(5 - 2) squared is', out.data, '  the grads of a and b:', a.grad, b.grad)
 ```
-```js tests
-{
-  const grads = (sum, ...at) => {
-    const all = at.map((one) => new Value(one));
-    backward(sum(...all));
-    return all.map((one) => one.grad);
-  };
-  check('-(4) is -4', () => new Value(4).neg().data, -4);
-  check('6 - 2 is 4, and the grads are 1 and -1', () => {
-    return [new Value(6).sub(new Value(2)).data, ...grads((p, q) => p.sub(q), 6, 2)];
-  }, [4, 1, -1]);
-  check('3 squared is 9, and its grad is 6', () => {
-    return [new Value(3).square().data, ...grads((p) => p.square(), 3)];
-  }, [9, 6]);
-  check('(5 - 2) squared: the grads of a and b', () => {
-    return grads((p, q) => p.sub(q).square(), 5, 2);
-  }, [6, -6]);
-  check('none of them has slopes of its own: each is made by add or mul', () => {
-    const [p, q] = [new Value(1), new Value(2)];
-    return [p.neg().how, p.sub(q).how, p.square().how];
-  }, ['*', '+', '*']);
-}
+```python tests
+# What a sum of these numbers gives, and then the grad of each of them.
+def _grads(make, *at):
+    given = [Value(one) for one in at]
+    out = make(*given)
+    backward(out)
+    return [out.data, *[one.grad for one in given]]
+
+
+def _made_by():
+    p, q = Value(1), Value(2)
+    return [p.neg().how, p.sub(q).how, p.square().how]
+
+
+check('-(4) is -4', lambda: Value(4).neg().data, -4)
+check('6 - 2 is 4, and the grads are 1 and -1', lambda: _grads(lambda p, q: p.sub(q), 6, 2), [4, 1, -1])
+check('3 squared is 9, and its grad is 6', lambda: _grads(lambda p: p.square(), 3), [9, 6])
+check('(5 - 2) squared: the grads of a and b', lambda: _grads(lambda p, q: p.sub(q).square(), 5, 2)[1:], [6, -6])
+check('none of them has slopes of its own: each is made by add or mul', _made_by, ['*', '+', '*'])
 ```
 ```done
 Three new steps and no new slope. Libraries for deep learning are built so: a few hundred steps with slopes of their own, and everything else made of them.
 ```
-```js answer
-class Value {
-  constructor(data, from = [], how = '', slopes = []) {
-    this.data = data;
-    this.from = from;
-    this.how = how;
-    this.slopes = slopes;
-    this.grad = 0;
-  }
+```python answer
+class Value:
+    def __init__(self, data, made_from=(), how='', slopes=()):
+        self.data = data
+        self.made_from = made_from
+        self.how = how
+        self.slopes = slopes
+        self.grad = 0
 
-  add(other) {
-    return new Value(this.data + other.data, [this, other], '+', [1, 1]);
-  }
+    def add(self, other):
+        return Value(self.data + other.data, [self, other], '+', [1, 1])
 
-  mul(other) {
-    return new Value(this.data * other.data, [this, other], '*', [other.data, this.data]);
-  }
+    def mul(self, other):
+        return Value(self.data * other.data, [self, other], '*', [other.data, self.data])
 
-  neg() {
-    return this.mul(new Value(-1));
-  }
+    def neg(self):
+        return self.mul(Value(-1))
 
-  sub(other) {
-    return this.add(other.neg());
-  }
+    def sub(self, other):
+        return self.add(other.neg())
 
-  square() {
-    return this.mul(this);
-  }
+    def square(self):
+        return self.mul(self)
 
-  back() {
-    for (let i = 0; i < this.from.length; i += 1) {
-      this.from[i].grad += this.grad * this.slopes[i];
-    }
-  }
-}
+    def back(self):
+        for i, one in enumerate(self.made_from):
+            one.grad += self.grad * self.slopes[i]
 
-function order(last) {
-  const list = [];
-  const seen = new Set();
-  function walk(value) {
-    if (seen.has(value)) return;
-    seen.add(value);
-    for (const one of value.from) walk(one);
-    list.push(value);
-  }
-  walk(last);
-  return list;
-}
 
-function backward(last) {
-  const list = order(last);
-  for (const value of list) value.grad = 0;
-  last.grad = 1;
-  for (const value of list.reverse()) value.back();
-}
+def order(last):
+    listed = []
+    seen = set()
+
+    def walk(value):
+        if value in seen:
+            return
+        seen.add(value)
+        for one in value.made_from:
+            walk(one)
+        listed.append(value)
+
+    walk(last)
+    return listed
+
+
+def backward(last):
+    listed = order(last)
+    for value in listed:
+        value.grad = 0
+    last.grad = 1
+    for value in reversed(listed):
+        value.back()
 ```
