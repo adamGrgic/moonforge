@@ -2,8 +2,8 @@
 
 **It is being built, two lessons first, and none of it ships yet.** The owner said yes to that on 2026-12-26: they try the two lessons, and then
 say whether it goes on (part 11). Built, each with its tests, are the file's check (part 2), a lesson's data (part 1), a result from Check to where
-it is kept (part 4), where things stand in the hall and the shift it plays (part 5). Nothing of it is drawn yet, and the app is given no factory yet:
-both are cards 8 and 9 (part 9). What is said here of the hall is the design, until its card is done. It was decided in
+it is kept (part 4), and the hall for those two lessons: its panel, the shift beside the last, and the lines on a lesson's page (parts 5 and 7). The
+app is given no factory yet, which is card 9 (part 9): until it is, there is no hall anywhere in it. Part 6 is the design. It was decided in
 [decision 0033](decisions/0033-the-factory-is-a-workspace-of-its-own-whose-lessons-build-its-ai.md) (cards moonforge-67 and moonforge-128),
 and was revised on 2026-12-26 to what the council's five seats asked in two readings. What is said of today was read at `ca7141f`.
 
@@ -352,7 +352,7 @@ thing: what the learner's code came to, and on what.
 
 ### From Check to the hall
 
-This much is built, but for the hall itself.
+This much is built.
 
 1. **The tests count** on the second set, inside the run, and hand over what they counted by one function that stands beside `check`:
    `_result(bad=100, missed=12, good=300, stopped=31)`. It prints one line more: `@result {"bad": 100, "missed": 12, "good": 300, "stopped": 31}`.
@@ -405,7 +405,7 @@ One value for each lesson, `moonforge.measured.<lesson>`, beside the part's code
   and is good again once that code is back.
 - **A copy of the lesson's file**, made beside it, is practice: checking it hands nothing over.
 - **A new factory** makes other data, so every result is to be measured again. *Measure again* in the hall runs each such lesson's Check in turn, as its
-  own button does, and one new shift begins after the last. The old file taken back makes the old results good again, where they were not measured over.
+  own button does, and one new shift begins after the last. No lesson is opened for it, and what did not come right is said in the hall. The old file taken back makes the old results good again, where they were not measured over.
 - **`by`** is `person` or `agent`, whoever asked for the check. The hall says "checked by your agent" where it was.
 - **Two windows** that measure two lessons write two names, so neither loses the other's. Of one lesson the last right check stands.
 - **Both lists of `src/progress.ts` are mended**, for every lesson. Each was written whole, so two windows could lose what the other finished, or bring
@@ -464,25 +464,38 @@ good ones. Over 200 seeds, the means are held to the sums and not to their round
 
 A run is never changed under way. A new result, a step lit or a new factory begins **a new shift of the same seed**, at its first minute and
 paused. **Last shift** stands beside it with its measures, worked out to its end from its own seed, parameters and results. Those are kept as
-`moonforge.hall.last`. Finishing the last shift is one calculation that a change sets off, outside playback. It is counted apart. While the hall is
-hidden it is put off until the hall is seen.
+`moonforge.hall.last`, with those of the shift on show, as one value. Finishing the last shift is one calculation that a change sets off, outside
+playback. It is counted apart. While the hall is hidden it is put off until the hall is seen.
+
+- **The first step built** is seen beside a shift of a hall with nothing built.
+- **A shift in which a step waits to be measured again is not kept as the last.** The last whole one stands beside it.
+- **A last shift of another factory is not shown**: its names are not here to say it by.
+- **What is new is told a step at a time** (`newsOf` in `src/hall/says.ts`): what it does in the hall, and what it came to now and before. Orders read as
+  another option and as a word that is no option are both said, since one can take from the other and leave the sum as it was.
+- **Every number says whose it is**: your code, the hall's figures, or both.
 
 ### Played, and at rest
 
-The hall is a panel, `hall`, which mounts moonglass's Simulation template with this model: the transport, the seed, the parameters and the
-chart are the template's. The stage is `mounted`, since a press on a machine has to be heard. A 2D stage that says what is under the pointer
-is asked of moonglass in general words.
+The hall is a panel, `hall` (`src/hall/panel.tsx`), put together from the parts of moonglass's Simulation template: its player, stage, transport,
+parameters and chart. The template whole would set the app's title, look and keys. The stage is `mounted` (`src/hall/stage.ts`): the floor is drawn once, and
+the marks over it once for each step. A press on a machine is heard by a button that lies over it. There is one player for as long as the app is open, and a
+new shift is put into it. Its keys act only while the hall has the keyboard: Space, `.` and `,`, Home and End, `[` and `]`, and `n` for another seed.
 
 **At rest is a rule, and a test holds it.** While the hall is paused, hidden or behind another tab, and once the last shift is worked out, ten seconds
 pass with **no step of the model, no animation frame asked for, and no request made**, each counted apart. It is drawn again only when the step, the
 size, the look, the file or a result changes.
 
 **Playing**, it draws once for each step. The target is under 4 ms for a whole frame at 1920 by 1080, chart and all, with 500 marks. That is a
-target, and not measured. It fits its pane, at most 64 by 36 tiles of 12 pixels or more. A pane too small says so, and offers a window
-([0007](decisions/0007-any-panel-has-a-window-of-its-own.md)). With reduced motion, marks jump and do not glide.
+target, and not measured. It fits its pane, at most 64 by 36 tiles of 12 pixels or more; one that is only low scrolls. A pane too narrow says so, and offers
+a window ([0007](decisions/0007-any-panel-has-a-window-of-its-own.md)): its machines are a row of buttons there, and all but the drawing stands. With reduced
+motion, marks jump and do not glide. Out of sight a shift that played is paused, and stays so until it is played again.
 
 **Continue** stands in the hall's head. It goes to the next lesson not done, in the order of the tree, and marks its step. A press on a
-machine shows its steps, each with its lesson, its result and what it does. A press on a step opens its lesson, done or not.
+machine shows its steps, each with its lesson, its result and what it does. A press on a step opens its lesson, done or not. In a window of the hall alone
+no lesson can be opened, and it says so.
+
+**Order 1, on the Order office, is told as what happened in the lesson**, from `first` in the result: "In your lesson, your reader read its colour as White". No
+mark in the hall is that order, since the shift draws every order's reading by chance.
 
 ## 6. The first minutes
 
@@ -547,7 +560,7 @@ Measure again; `hall.show machine=…` shows a machine's steps; and `sim …` pl
 ## 9. Build order and size
 
 Two lessons go the whole way first: check, result, hall. The other six follow once those were tried. Sizes are rough lines of code and tests.
-**Built: cards 2, 3, 4, 6 and 7.** Next is card 5, whose lessons are the first to hand a result over.
+**Built: cards 2, 3, 4, 6, 7 and 8.** Card 9 brings the app its first factory; the lessons of card 5 are the first to hand a result over.
 
 | Card | What | Waits on | Size |
 | --- | --- | --- | --- |

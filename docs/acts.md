@@ -200,6 +200,10 @@ only in the part before them. `./moonforge do` does the same acts from the comma
 | Lines of the Projects tree dropped between the parts of a project | `move` (id=ID to=project at=N) |
 | An artifact, in Artifacts | `see` |
 | Install, Try again and Remove of a pack, in Output | none: Only the person’s own press downloads a pack, accepting its maker’s licence; and only theirs removes what they installed. |
+| Show in the hall and See the new shift, on a lesson’s page | `open` (panel=hall) |
+| Continue, and a step of a machine, in the Hall | `go` (id=ID) |
+| Measure again, in the Hall | `go`, `check` (id=ID of each such lesson, then check) |
+| A machine pressed, the shift played, and its seed and what is set by hand, in the Hall | none: The agent has no act for these yet: `hall.show` and playing the shift come with the agent’s part of the factory (docs/factory.md, part 6). |
 
 ## The acts
 

@@ -8,19 +8,19 @@
 //   below it       three places: the arm has the one under its station, what comes in and the Floor assistant the others
 //   the end        a person's own projects, plain benches in rows of three
 
+import type { Area, HallFile, Roles } from './file.ts';
+import { rolesOf } from './file.ts';
+
 /** The most tiles a hall has, across and down. It is always as wide as this, and as high as what is in it. */
 export const MOST = { wide: 64, high: 36 } as const;
 
 /** The five areas any factory has. */
 export type RoleId = 'orders' | 'inspect' | 'arm' | 'compute' | 'assistant';
-/** What is read of a factory file here. */
-export interface LaidFile {
-  readonly materials: readonly { readonly id: string; readonly name: string }[];
-  readonly line: readonly { readonly id: string; readonly name: string }[];
-  readonly areas: Readonly<Record<RoleId, { readonly name: string }>> & { readonly arm: { readonly at: string } };
-}
-/** What is read of the roles: the steps of each, in the order of its lessons. */
-export type LaidRoles = Readonly<Record<RoleId, { readonly steps: Readonly<Record<string, unknown>> }>>;
+export const ROLE_IDS: readonly RoleId[] = ['orders', 'inspect', 'arm', 'compute', 'assistant'];
+/** What is read of a factory file here: the names and the order of what is in it, and the arm's station. */
+export type LaidFile = { readonly [K in 'materials' | 'line']: readonly Readonly<Pick<HallFile[K][number], 'id' | 'name'>>[] } & {
+  readonly areas: Readonly<Record<string, Readonly<Pick<Area, 'name' | 'at'>>>>;
+};
 /** A project of the workspace, in the order of its tree. One that is an area of the factory says which; any other is the person's own. */
 export interface LaidProject {
   readonly id: string;
@@ -47,12 +47,15 @@ export interface Hall {
   dock: Box;
   /** The line runs along the upper edge of row `y`, from the entrance to the dock, through the middle of all that stands on it. */
   line: { y: number; from: number; to: number };
+  /** Where the orders that wait for a person stand, along the foot of the Order office. */
+  desk: Box;
   /** What comes in, listed: where each one's mark is drawn, and its name beside it. */
   materials: { id: string; mark: Box; name: Name }[];
   /** A hairline straight up from the middle of a station to its name crosses nothing. */
   stations: { id: string; box: Box; name: Name }[];
-  /** An area's machine, and in it the place of each step's fitting. */
-  areas: { id: RoleId; machine: Box; steps: { id: string; box: Box }[]; name: Name }[];
+  /** An area's machine, in it the place of each step's fitting, and where a few words of how it stands are written, `NOTE` letters at the
+   *  most, on the lines its box has. */
+  areas: { id: RoleId; machine: Box; steps: { id: string; box: Box }[]; name: Name; note: Box }[];
   /** The person's own projects, as many as there is room for. */
   own: { id: string; benches: Box[]; name: Name }[];
   /** Said in the last place, where there are more of them than that. */
@@ -65,6 +68,11 @@ const lettersIn = (tiles: number): number => Math.floor((tiles * 5) / 3);
 const tilesOf = (lines: readonly string[]): number => Math.ceil((Math.max(...lines.map((one) => [...one].length)) * 3) / 5);
 /** The room the longest name a file may have, 24 letters, takes on one line. */
 const LONGEST = 15;
+
+/** The most letters of what is written of how an area stands, such as "Comes in a later version". */
+export const NOTE = 24;
+/** A few words on the lines of a box. */
+export const inBox = (words: string, { w }: Box): string[] => wrapped(words, lettersIn(w));
 
 /** A name on lines of so many letters, broken between words; a word longer than a line is broken with a hyphen. */
 function wrapped(name: string, letters: number): string[] {
@@ -108,7 +116,7 @@ const MACHINE = 8;
 /** Three places for the person's own projects, each with its benches in a row. */
 const OWN = { across: 3, w: 20, apart: 21, benches: 4 };
 
-// Down. An area is its name, a free row and its machine; a person's own is its name and its benches, with a free row after it.
+// Down. An area is its name, a row left free for what is said of it, and its machine; a person's own is its name and its benches, with a free row after it.
 const AREA = { name: 1, free: 1, machine: 3 };
 const AREA_HIGH = AREA.name + AREA.free + AREA.machine;
 const BENCH = 2;
@@ -135,9 +143,10 @@ const fitted = (machine: Box, steps: readonly string[]): { id: string; box: Box 
   return steps.map((id, i) => ({ id, box: { ...machine, x: machine.x + i * w, w } }));
 };
 
-export function layHall(file: LaidFile, roles: LaidRoles, tree: readonly LaidProject[]): Hall {
-  const steps = (role: RoleId) => Object.keys(roles[role].steps);
-  const nameOf = (role: RoleId, letters: number) => wrapped(file.areas[role].name, letters);
+export function layHall(file: LaidFile, roles: Roles, tree: readonly LaidProject[]): Hall {
+  const all = new Map(rolesOf(roles));
+  const steps = (role: RoleId) => Object.keys(all.get(role)!.steps);
+  const nameOf = (role: RoleId, letters: number) => wrapped(file.areas[role]!.name, letters);
 
   const wall = 1;
   const at = file.line.map((_, i) => FIRST + Math.round((i * (LAST - FIRST)) / (file.line.length - 1)));
@@ -153,7 +162,7 @@ export function layHall(file: LaidFile, roles: LaidRoles, tree: readonly LaidPro
 
   // The arm takes the place under its station, or the one nearest to it, and stands as near to its middle as that place lets it.
   const low = gate.y + gate.h;
-  const middle = at[file.line.findIndex((one) => one.id === file.areas.arm.at)]! + STATION / 2;
+  const middle = at[file.line.findIndex((one) => one.id === file.areas['arm']!.at)]! + STATION / 2;
   const away = ({ x, w }: { x: number; w: number }) => Math.max(x - middle, middle - (x + w), 0);
   const armAt = PLACES.reduce((best, one) => (away(one) < away(best) ? one : best));
   const [listAt, helpAt] = PLACES.filter((one) => one !== armAt) as [(typeof PLACES)[number], (typeof PLACES)[number]];
@@ -161,22 +170,26 @@ export function layHall(file: LaidFile, roles: LaidRoles, tree: readonly LaidPro
   /** An area against the top wall, under its name. */
   const against = (id: RoleId, { x, w }: { x: number; w: number }) => {
     const machine: Box = { x, y: wall + AREA.name + AREA.free, w, h: AREA.machine };
-    return { id, machine, steps: fitted(machine, steps(id)), name: named(nameOf(id, lettersIn(w)), x, wall, w) };
+    return { id, machine, steps: fitted(machine, steps(id)), name: named(nameOf(id, lettersIn(w)), x, wall, w), note: { x, y: wall + AREA.name, w: LONGEST, h: AREA.free } };
   };
   /** An area below the line, over its name: its machine is what stands by the line. The name begins under it, or as near as there is room. */
   const beside = (id: RoleId, place: { x: number; w: number }, x: number) => {
     const machine: Box = { x, y: low, w: MACHINE, h: AREA.machine };
     const lines = nameOf(id, lettersIn(place.w));
     const w = tilesOf(lines);
-    return { id, machine, steps: fitted(machine, steps(id)), name: named(lines, Math.min(x, place.x + place.w - w), low + AREA.machine + AREA.free, w) };
+    const note: Box = { x: Math.min(x, place.x + place.w - LONGEST), y: low + AREA.machine, w: LONGEST, h: AREA.free };
+    return { id, machine, steps: fitted(machine, steps(id)), name: named(lines, Math.min(x, place.x + place.w - w), low + AREA.machine + AREA.free, w), note };
   };
+  const gateName = named(nameOf('inspect', lettersIn(GATE_NAME.w)), GATE_NAME.x, low, GATE_NAME.w);
   const areas: Hall['areas'] = [
     against('orders', OFFICE),
     {
       id: 'inspect',
       machine: gate,
       steps: [...fitted(above, inspect.slice(0, half)), ...fitted(below, inspect.slice(half))],
-      name: named(nameOf('inspect', lettersIn(GATE_NAME.w)), GATE_NAME.x, low, GATE_NAME.w),
+      name: gateName,
+      // The gate has no free row by its machine: what is said of it stands under its name.
+      note: { ...gateName.box, y: low + gateName.box.h, h: 2 },
     },
     beside('arm', armAt, held(middle - MACHINE / 2, armAt.x, armAt.x + armAt.w - MACHINE)),
     against('compute', ROOM),
@@ -189,7 +202,7 @@ export function layHall(file: LaidFile, roles: LaidRoles, tree: readonly LaidPro
   }));
 
   // The person's own come at the end: as many rows of them as there is still room for, and where that is too few, how many more there are.
-  const end = Math.max(low + AREA_HIGH, low + materials.length, ...areas.map(({ name: { box } }) => box.y + box.h));
+  const end = Math.max(low + AREA_HIGH, low + materials.length, ...areas.flatMap(({ name, note }) => [name.box, note]).map((box) => box.y + box.h));
   const top = end + 1;
   const mine = tree.filter((one) => !one.role);
   const room = OWN.across * Math.floor((MOST.high - top) / OWN_HIGH);
@@ -211,6 +224,7 @@ export function layHall(file: LaidFile, roles: LaidRoles, tree: readonly LaidPro
     entrance: station(ENTRANCE.x, ENTRANCE.w),
     dock: station(DOCK.x, DOCK.w),
     line: { y: row + STATION / 2, from: ENTRANCE.x + ENTRANCE.w, to: DOCK.x },
+    desk: { ...OFFICE, y: wall + AREA_HIGH, h: 1 },
     materials,
     stations: file.line.map(({ id }, i) => ({ id, box: station(at[i]!), name: names[i]! })),
     areas,

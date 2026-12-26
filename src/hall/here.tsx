@@ -1,0 +1,137 @@
+// The hall in the app (docs/factory.md, parts 5 and 7): its panel, and the two lines on the page of a lesson that builds a step of it. All of
+// it is there where a factory and its roles are both here; until then there is none, and the app is as it is without one.
+
+import type { ComponentChildren, ComponentType } from 'preact';
+import type { MoonGlass } from '../../../moonglass/src/core/app.ts';
+import { focusLater } from '../../../moonglass/src/core/keyboard.ts';
+import { useHeard } from '../../../moonglass/src/preact/index.ts';
+import { Bench } from '../bench.ts';
+import type { Part, Places } from '../places.ts';
+import { keptIn, shipped } from '../places.ts';
+import type { Shared } from '../shared.ts';
+import type { Tree } from '../tree.ts';
+import { Measuring } from './measuring.ts';
+import { HallPanel, Picked } from './panel.tsx';
+import { placedSaid, stepName, underTitle } from './says.ts';
+import { Shifts } from './shift.ts';
+import { HALL_PANEL, Standings } from './stand.ts';
+
+/** What a lesson's page shows of the hall: a line under its title, and one under its last cell's right answer. */
+export interface OnPage {
+  Under: ComponentType<{ lesson: string }>;
+  After: ComponentType<{ file: string }>;
+}
+export interface HallHere extends OnPage {
+  Panel: ComponentType;
+}
+
+export interface HereOn {
+  app: MoonGlass;
+  bench: Bench;
+  places: Places;
+  kept: Shared;
+  treeOf: (part: Part) => Tree;
+  /** Whether this window is of one panel alone, where no lesson can be opened. */
+  see: boolean;
+  /** Opens a lesson of a part on its page, read from its top. */
+  open: (part: string, lesson: string) => void;
+  /** Opens a panel in a window of its own. */
+  apart: (panel: string) => void;
+}
+
+export function hallHere({ app, bench, places, kept, treeOf, see, open, apart }: HereOn): HallHere | null {
+  if (!bench.factory || !bench.roles) return null;
+  const standings = new Standings({ kept, factory: () => bench.factory, roles: () => bench.roles, workspaces: () => [places.workspace, ...places.workspaces.filter((one) => one.id !== places.workspace.id)], treeOf });
+  const now = () => standings.now();
+  const shifts = new Shifts({ app, kept, now });
+  const picked = new Picked();
+
+  /** The bench a lesson is checked on: the one there is where its part is open, so that its cell says what came of it; else one of its own,
+   *  which opens nothing before whoever is here. */
+  let spare: Bench | null = null;
+  const benchFor = (part: string): Bench => {
+    if (part === places.part.id) return bench;
+    const of = places.partOf(part);
+    if (!of) throw new Error('Its part is not here any more.');
+    if (spare) spare.enter(keptIn(kept, part), of.begins, shipped(of));
+    else spare = new Bench(keptIn(kept, part), of.begins, { follows: true, ships: shipped(of) });
+    [spare.factory, spare.roles] = [bench.factory, bench.roles];
+    [spare.programs.runner, spare.programs.stands, spare.programs.here] = [bench.programs.runner, bench.programs.stands, bench.programs.here];
+    return spare;
+  };
+  const measuring = new Measuring({ now, named: stepName, benchFor, hold: (on) => shifts.hold(on) });
+
+  // Whatever a shift is made of may be another by now: looked at once for all that was told in one turn, and no more often.
+  let due = false;
+  const soon = () => {
+    if (due) return;
+    due = true;
+    queueMicrotask(() => ((due = false), shifts.look()));
+  };
+  bench.listen(soon);
+  places.listen(soon);
+  kept.listen?.(soon);
+
+  /** Opens the hall with a step's machine pressed, and gives it the keyboard. */
+  const show = (step: string) => {
+    picked.wanted = true;
+    picked.pick(step.split('.')[0]!, step);
+    app.openView(HALL_PANEL.id);
+    // A view that is opened gives the keyboard to the first thing in it a frame later: here it is the hall that is wanted.
+    requestAnimationFrame(() => focusLater(() => document.querySelector<HTMLElement>('.hall-floor')));
+  };
+  const Line = ({ children, step, label }: { children: ComponentChildren; step: string; label: string }) => (
+    <div class="hall-on-page">
+      <p>{children}</p>
+      <button type="button" class="mg-control mg-button quiet" onClick={() => show(step)}>
+        {label}
+      </button>
+    </div>
+  );
+  const lessonWhere = (field: 'lesson' | 'file', id: string) => {
+    const stands = now();
+    const one = stands?.lessons.find((each) => each.part === places.part.id && each[field] === id);
+    return stands && one ? { stands, one } : null;
+  };
+
+  return {
+    Panel: () => (
+      <HallPanel
+        app={app}
+        shifts={shifts}
+        now={now}
+        measuring={measuring}
+        picked={picked}
+        keyed={(transport) => {
+          // Let go of only where it is the hall's: a cell gone into has it by then.
+          if (transport) bench.keyed = transport;
+          else if (bench.keyed === shifts.player) bench.keyed = null;
+        }}
+        open={see ? null : (lesson) => open(lesson.part, lesson.lesson)}
+        apart={see ? null : () => apart(HALL_PANEL.id)}
+      />
+    ),
+    Under({ lesson }) {
+      useHeard(shifts.listen);
+      const found = lessonWhere('lesson', lesson);
+      if (!found) return null;
+      return (
+        <Line step={found.one.step} label="Show in the hall">
+          {underTitle(found.stands, found.one.step)}
+        </Line>
+      );
+    },
+    After({ file }) {
+      useHeard(shifts.listen);
+      const found = lessonWhere('file', file);
+      const said = found && placedSaid(found.stands, found.one);
+      if (!said) return null;
+      return (
+        <Line step={found.one.step} label="See the new shift">
+          {said.says}
+          {said.by && <span class="hall-by"> {said.by}</span>}
+        </Line>
+      );
+    },
+  };
+}

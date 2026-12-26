@@ -83,6 +83,9 @@ const COUNTED: Readonly<Record<string, { of: keyof Counts; name?: (products: str
   'good ones held back': { of: 'goodHeld' },
 };
 
+/** What the measure is called that a step lights, by the words `roles.json` has for it. */
+export const measureOf = (light: string, products: string): string => COUNTED[light]?.name?.(products) ?? light;
+
 /** Whether a step acts on a thing with this number. */
 const acts = ({ bad, missed, good, stopped }: Sorting, isBad: boolean, number: number): boolean =>
   isBad ? number * bad < bad - missed : number * good < stopped;
@@ -124,7 +127,7 @@ export function hallModel(file: HallFile, roles: Roles, lit: readonly string[], 
       const says = isLit ? `Not known: there is no ${product} whose answer is known.` : `Not known until this is built: ${name.replace(/\.$/, '')}.`;
       return lights.flatMap((light) => {
         const what = COUNTED[light];
-        return what ? [{ of: what.of, name: what.name?.(products) ?? light, known: isLit && !lacks, says }] : [];
+        return what ? [{ of: what.of, name: measureOf(light, products), known: isLit && !lacks, says }] : [];
       });
     });
   const known = counted.filter((one) => one.known);

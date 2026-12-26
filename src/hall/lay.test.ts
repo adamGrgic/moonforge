@@ -1,17 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { Box, Hall, LaidFile, LaidProject, LaidRoles, Name, RoleId } from './lay.ts';
-import { layHall, MOST } from './lay.ts';
+import type { Role, Roles } from './file.ts';
+import type { Box, Hall, LaidFile, LaidProject, Name, RoleId } from './lay.ts';
+import { inBox, layHall, MOST, NOTE, ROLE_IDS as ROLES } from './lay.ts';
 
-const four = (...ids: string[]) => ({ steps: Object.fromEntries(ids.map((id) => [id, { is: 'A step.' }])) });
-const roles: LaidRoles = {
+const four = (...ids: string[]): Role => ({ is: 'A role.', steps: Object.fromEntries(ids.map((id) => [id, { is: 'A step.' }])) });
+const roles = {
+  roles: 1,
   orders: four('read', 'check', 'unsure', 'sheet'),
   inspect: four('known', 'score', 'judge', 'gate'),
   arm: four('reward', 'try', 'explore', 'learned'),
   compute: four('count', 'batch', 'small', 'share'),
   assistant: four('tools', 'handbook', 'guard', 'ask'),
-};
-const ROLES = Object.keys(roles) as RoleId[];
+} satisfies Roles;
 const projects = ROLES.map((role): LaidProject => ({ id: `p-${role}`, name: role, role }));
 const mine = (count: number, name = 'My own project'): LaidProject[] => Array.from({ length: count }, (_, i) => ({ id: `own${i}`, name: `${name} ${i + 1}` }));
 
@@ -34,9 +35,10 @@ const largest = factory(8, 6, 0, LONG);
 const things = (hall: Hall): [string, Box][] => [
   ['the entrance', hall.entrance],
   ['the dock', hall.dock],
+  ['the orders that wait', hall.desk],
   ...hall.materials.flatMap((one): [string, Box][] => [[`the mark of ${one.id}`, one.mark], [`the name of ${one.id}`, one.name.box]]),
   ...hall.stations.flatMap((one): [string, Box][] => [[one.id, one.box], [`the name of ${one.id}`, one.name.box]]),
-  ...hall.areas.flatMap((one): [string, Box][] => [[one.id, one.machine], [`the name of ${one.id}`, one.name.box]]),
+  ...hall.areas.flatMap((one): [string, Box][] => [[one.id, one.machine], [`the name of ${one.id}`, one.name.box], [`what is said of ${one.id}`, one.note]]),
   ...hall.own.flatMap((one): [string, Box][] => [...one.benches.map((box, i): [string, Box] => [`bench ${i} of ${one.id}`, box]), [`the name of ${one.id}`, one.name.box]]),
   ...(hall.more ? [['how many more there are', hall.more.box] as [string, Box]] : []),
 ];
@@ -63,7 +65,7 @@ function whole(hall: Hall, file: LaidFile, said: string): void {
     for (const line of lines) assert.ok([...line].length * 0.6 <= box.w + 1e-9, `${said}: "${line}" has no room in ${box.w} tiles`);
   }
   const written = [...hall.materials, ...hall.stations, ...hall.areas].map((one) => joined(one.name));
-  assert.deepEqual(written, [...file.materials, ...file.line, ...ROLES.map((id) => file.areas[id])].map((one) => one.name), `${said}: every name of the file is written whole`);
+  assert.deepEqual(written, [...file.materials, ...file.line, ...ROLES.map((id) => file.areas[id]!)].map((one) => one.name), `${said}: every name of the file is written whole`);
 
   const run: Box = { x: hall.line.from, y: hall.line.y - 1, w: hall.line.to - hall.line.from, h: 2 };
   assert.deepEqual(all.filter(([, box]) => meet(box, run)).map(([what]) => what).sort(), [...hall.stations.map((one) => one.id), 'inspect'].sort(), `${said}: only the stations and the gate stand on the line`);
@@ -74,7 +76,8 @@ function whole(hall: Hall, file: LaidFile, said: string): void {
     for (const [what, there] of all) assert.ok(!meet(up, there), `${said}: the hairline from ${id} to its name crosses ${what}`);
   }
 
-  for (const { id, machine, steps } of hall.areas) {
+  for (const { id, machine, steps, note } of hall.areas) {
+    for (const words of ['Measure again', 'Comes in a later version']) assert.ok(words.length <= NOTE && inBox(words, note).length <= note.h, `${said}: "${words}" has room by ${id}`);
     assert.deepEqual(steps.map((one) => one.id), Object.keys(roles[id].steps), `${said}: every step of ${id}, in the order of the lessons`);
     for (const [i, one] of steps.entries()) {
       assert.ok(one.box.w > 0 && within(one.box, machine), `${said}: ${id}.${one.id} is in its machine`);
