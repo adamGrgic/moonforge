@@ -70,7 +70,7 @@ One pair never seen, and a whole sentence is impossible. The oldest mend: **add 
 
 `NEXT` is every word that can come next, `</s>` too: 22 of them. So the chance of `b` after `a` is `(count + 1) / (before[a] + 22)`. Every row still adds up to 1, and nothing is 0.
 
-**In practice.** Adding one is named after Laplace, who used it to give a chance that the sun rises tomorrow. It is still the first thing tried on counts that may be 0, and naive Bayes uses it too.
+**In practice.** Adding one is named after Laplace, who used it to give a chance that the sun rises tomorrow. It is still often the first thing tried on counts that may be 0, and naive Bayes uses it too.
 
 > **Try it.** Write `laplace(a, b)` and `chance(sentence)`. Does the young girl now have a chance?
 
@@ -458,7 +458,7 @@ one[The word by itself, one added]:::2 -- w1 --> mix
 
 The weights are the model's only settings. They are not counted: they are chosen, as `k` was, on sentences the model never learnt from.
 
-**In practice.** Mixing counts of several lengths was how speech was turned into text, and how text was translated, until about 2015. A good mix of long and short counts was hard to beat for twenty years.
+**In practice.** Mixes of long and short counts were the language model inside systems that turned speech into text, and inside those that translated, until neural networks took their place in the 2010s. The best known is called Kneser-Ney smoothing.
 
 > **Try it.** Write `mixed(weights, a, b, c)`, the chance of `c` after `a` and `b`, and run it with three equal weights.
 
@@ -884,7 +884,7 @@ Here are 25 reviews, each said to be good or bad. Make the vocabulary of all of 
 
 A word of the text that is not in the vocabulary has no place, and is left out. That happens to every new review: there is always a word nobody wrote before.
 
-**In practice.** Bags of words sorted mail, found documents and judged reviews for decades. They are still the first thing tried on a pile of text, as they are quick, and every number in one can be read.
+**In practice.** Bags of words sorted mail, found documents and judged reviews for decades. They are still often the first thing tried on a pile of text, as they are quick, and every number in one can be read.
 
 > **Try it.** Write `vocabulary(texts)` and `bag(text, vocab)`, using `words(text)`.
 
@@ -1304,7 +1304,7 @@ One good review says `Good fish. Good price. Good people.` Its three `good`s cou
 
 For short reviews it often works better to ask only **whether** each word is there: a word counts once in each review, however often it came. Each bag is then 0s and 1s.
 
-**In practice.** Counting each word once is the usual choice for sorting short texts by feeling, such as reviews and messages. For long texts on a subject, the counts carry more.
+**In practice.** Counting each word once is called binary naive Bayes. It often does better where short texts are sorted by feeling, which is called sentiment analysis. For long texts sorted by subject, how often a word comes can tell more.
 
 > **Try it.** Change `train` and `judge` so that, with `once`, each word counts once in each review. Does it sort more of the held-back reviews right?
 
@@ -1801,7 +1801,7 @@ Going the other way is **parsing**: given words, find whether the rules could ha
 
 The words are a sentence if the whole of them can be `S`.
 
-**In practice.** Programming languages are read this way, by a grammar their makers wrote down. For people's languages, grammars written by hand never covered enough, and charts like this one were filled with chances learnt from text.
+**In practice.** Programming languages are read by a grammar their makers wrote down, with quicker ways than this chart. For people's languages, grammars written by hand left too much out. So each rule was given a chance, counted from sentences parsed by hand: a probabilistic grammar.
 
 > **Try it.** Fill in `chart(words)`, so that `recognise` works.
 

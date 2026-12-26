@@ -21,7 +21,7 @@ With `n` bits there are `2ⁿ` patterns. So a byte holds 0 to 255, and no more.
 
 That limit is where this course begins. A number on a machine is one of a fixed set of patterns, and the number you wanted may not be among them.
 
-**In practice.** A model's size is how many weights it has times the bits of each. Seven thousand million weights take 28 gigabytes in 32 bits, 14 in 16 and 7 in 8. So models are often kept in fewer bits, and pay for it: fewer bits are fewer patterns, and each weight must be one of them.
+**In practice.** Seven thousand million weights need 28 gigabytes at 32 bits each, 14 at 16 bits and 7 at 8 bits. Keeping weights in fewer bits is one use of quantization. The model needs room for its working numbers too.
 
 > **Try it.** Write `value(bits)`, from a string such as `'1011'` to its number, and `bits(n, width)`, the way back.
 
@@ -141,7 +141,7 @@ Nothing else changes, and that is why it is used: one adder works for both signs
 
 These are the `int8`, `int32` and `int64` of every language and every card.
 
-**In practice.** A model kept in 8 bits often stores each weight as an `int8`, from -128 to 127, with one scale for many weights: the weight is the pattern read with its sign, times the scale. Two's complement needs no adder of its own, so a processor adds such weights with the circuits it uses for every whole number.
+**In practice.** One way to keep a model in fewer bits is to store each weight as a signed eight-bit number. A group of weights shares a scale. Multiply each stored number by that scale to get an estimate of its weight.
 
 > **Try it.** Write `signed(bits)`: the number a pattern stands for when its top bit counts as minus.
 
@@ -263,7 +263,7 @@ Often it is the wrong thing to do. A bright dot of a picture, made a little brig
 
 Models squeezed into 8 bits saturate. A weight that is clipped is a little wrong. One that wraps is as wrong as it can be.
 
-**In practice.** Two `int8` numbers multiplied can come to 16 384, and one number of a layer adds up thousands of such products. So hardware that multiplies 8-bit weights adds the products up in 32 bits, where they cannot wrap, and only the result is made small again, saturating at the edge.
+**In practice.** Multiplying two signed eight-bit numbers can give 16,384. Some chips that run models add such products up in 32 bits. This gives much more room before the sum overflows, though even that room has a limit.
 
 > **Try it.** Write `wrap(n, width)` and `saturate(n, width)`, for signed numbers of any width. What does -100 - 100 wrap to? Decide, then run.
 
@@ -366,7 +366,7 @@ Write `add(a, b)`. It takes two strings of bits of one width, such as `'01100100
 
 So `add('01111111', '00000001')` gives `('10000000', True)`: 127 + 1 came out as -128.
 
-**In practice.** This adder is the smallest piece of what runs a model. A chip made for models holds thousands of them side by side, each beside a multiplier, all working at once. What each gives when a sum does not fit is decided once, in the circuit, for every number the model will ever add.
+**In practice.** A processor can offer more than one way to add the same two numbers. Some instructions let the answer wrap and others make it saturate. A program that brightens a picture can use saturating addition to keep white dots white.
 
 > **Try it.** Write it, for any width. Does `'11111111'` + `'00000001'` overflow? Decide, then run.
 

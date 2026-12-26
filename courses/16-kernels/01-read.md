@@ -88,7 +88,7 @@ A **stencil** reads each number's neighbours too: `y[i] = (x[i - 1] + x[i] + x[i
 
 How many bytes it moves depends on the cache. Without one that keeps them, each place reads three numbers and writes one. With one, each `x` comes from memory once, as it is first needed, and its two neighbours find it there.
 
-**In practice.** This is why a cache, or a block's shared table, changes what a kernel costs while its arithmetic stays the same. Counting both ways says how much there is to win.
+**In practice.** A tool such as Nsight Compute can measure how many bytes a kernel actually carries to and from memory. Compare that count with yours. A difference can tell you that the cache saved more or less work than you expected.
 
 > **Then.** Write `stencil(n, cached)`, its flops and bytes for `n` places, the bytes with the cache or without it.
 
@@ -201,7 +201,7 @@ def bound(flops, moved):
 ## Where the roof turns
 The two ceilings meet at one intensity: below it a kernel is held by memory, above it by compute. It is the card's peak over its bandwidth, and it says what a kernel must reach before its arithmetic is what holds it.
 
-**In practice.** On cards of recent years it lies between about 10 and 300 flops for each byte, and it grows with each generation, since arithmetic gets faster sooner than memory does.
+**In practice.** The same card can have different arithmetic ceilings for numbers kept in 16 bits and 32 bits. Its memory still carries the same number of bytes a second at its peak. So the point where the roof turns can move.
 
 > **Then.** Write `ridge()`, the intensity where the ceilings meet, and `reachable(intensity)`, the most flops a second a kernel of that intensity can reach.
 
@@ -325,7 +325,7 @@ def held_by(profile):
 ## What to do about it
 Each answer of `held_by` points to one kind of change. A kernel held by memory needs fewer bytes: tiles, a cache, smaller numbers. One held by compute needs fewer or cheaper flops. One held by neither needs the card filled: more work at once, fewer threads waiting.
 
-**In practice.** The commonest mistake is to work on the arithmetic of a kernel held by memory. It changes nothing, however clever.
+**In practice.** After speeding up a kernel, measure it again. Once it moves fewer bytes, the arithmetic may be what holds it back. A second roofline chart can show whether the limit has changed.
 
 > **Then.** Write `advice(profile)`, which says `'move fewer bytes'`, `'do fewer flops'` or `'fill the card'`, from what holds it.
 

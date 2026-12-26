@@ -46,7 +46,7 @@ dry --> wilt[Plant wilted: 2 rows]:::3
 
 `dry` has two parents, so its table has four rows. `away` has none, so one number. A world's chance is still one product, now of five numbers.
 
-**In practice.** Nets like this suggest which illness fits the symptoms, or which part of a machine most likely failed.
+**In practice.** Nets like this suggest which illness fits the symptoms, or which part of a machine most likely failed. One, called Pathfinder, helped doctors tell apart some sixty diseases of the lymph nodes.
 
 > **Try it.** Write `joint(world)`: the chance of one whole world, as a product over the nodes.
 
@@ -330,7 +330,7 @@ Before the run, the bus was late three times in ten; after it, two times in thre
 
 The division is the step people forget. Without it you have the chance of both together, 0.27, which is small only because running is rare.
 
-**In practice.** Enumeration is exact, and slow: it visits every world. Programs that ask nets of hundreds of nodes share sums between worlds, or draw samples, as the next lesson does.
+**In practice.** Enumeration is exact, and slow: it visits every world. Programs that ask nets of hundreds of nodes share sums between worlds, which is called variable elimination, or draw samples, as the next lesson does.
 
 > **Try it.** Write `ask(query, evidence)`: the chance that `query` is true, given `evidence`, a dictionary of what is known.
 
@@ -626,7 +626,7 @@ The share wanders at first, then settles near 0.41. Near, not equal: a sample's 
 
 In the plant's net, make one draw for each node, in the net's order. Draw 20,000, and the share in which the plant wilted comes near 0.2533, the exact answer.
 
-**In practice.** Estimates made by drawing many samples are used where exact sums are out of reach: in physics, in pricing risk, and in large nets like this one.
+**In practice.** Estimates made by drawing many samples are called Monte Carlo methods. They are used where exact sums are out of reach: in physics, in pricing risk, and in nets far larger than this one.
 
 > **Try it.** Write `sample(rng)`: one world, drawn in the net's order with one `rng.random()` for each node.
 
@@ -1677,7 +1677,7 @@ low -.-> signlow[Ferry: ran 0.9, stopped 0.1]:::7
 high -.-> signhigh[Ferry: ran 0.4, stopped 0.6]:::7
 ```
 
-**In practice.** Models like this read speech for decades, and still find genes in DNA.
+**In practice.** Models like this turned speech into text for decades, and still find genes in DNA.
 
 > **Try it.** Write `filtered(seen)`: the belief at the end of each day. On the first day there is nothing to move: begin from `START`.
 

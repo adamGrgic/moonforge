@@ -22,7 +22,7 @@ b1 --> t1(threads 0 to 3: me is 4 to 7):::3
 
 Press Run twice. The blocks may come in another order: they all run at once, and nobody promises which is first. With no CUDA compiler on this computer, the processor stands in for the card, and the line over the output says which ran it.
 
-**In practice.** Real kernels start tens of thousands of threads: one for each number, dot or token. Printing from a kernel is for learning only. With a million threads it is slow, and the lines come in a jumble.
+**In practice.** A CUDA kernel can print while you look for a mistake. The card keeps the messages in a space of limited size. If too many threads print, the newest messages can overwrite the oldest.
 
 > **Try it.** Let each thread also print `me`, a number from 0 to 7 that no other has. How do you get it from the three above?
 
@@ -419,7 +419,7 @@ There is another way, which many real kernels take: start a grid of a size that 
 
 Thread `i` does `i`, then `i` plus the whole grid's width, then twice that, while it is under `n`. The grid's width is `blockDim.x * gridDim.x`.
 
-**In practice.** This is called a grid-stride loop. The grid is sized to the card, a few blocks for each of its processors, and one kernel then serves a list of ten numbers or ten billion.
+**In practice.** This is called a grid-stride loop. For a kernel like this one, you can also start just one thread and let it do the whole list in order. That can make a mistake easier to find.
 
 > **Further.** `main` now starts only 2 blocks of 128, and must not be changed. Make the kernel loop so that all 1000 are still doubled, and the 24 behind the end stay 7.
 
@@ -792,7 +792,7 @@ int main() {
 ## Ask before you start
 Better than hearing a mistake is not making it. The card says what it allows: `cudaGetDeviceProperties(&prop, 0)` fills `prop` with, among others, `maxThreadsPerBlock` and `warpSize`, the number of threads that go in step.
 
-**In practice.** Libraries read these once at start and choose their block sizes from them. A block size that is a whole number of warps, such as 128 or 256, is the usual choice.
+**In practice.** CUDA has tools that suggest a block size from what the kernel needs and what the card has. A size that lets many threads run together is worth trying. Time it against another size before choosing.
 
 > **Then.** Before the first launch, ask the card for its properties. Print `a block may have N threads` and `a warp is N threads`, and start the second launch with `prop.maxThreadsPerBlock` threads in place of 256.
 

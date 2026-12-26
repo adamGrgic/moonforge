@@ -106,7 +106,7 @@ Each thread above reads `2n` numbers from the card's memory, and its neighbours 
 
 The early `return` has to go: every thread must reach both barriers, and a thread past the edge still helps to load the tile, with 0.
 
-**In practice.** Every fast library for this works in tiles, often of several levels: shared memory for the block, and the threads' own registers for smaller tiles inside it. This is most of what makes a model's layers fast.
+**In practice.** A library called CUTLASS uses tiles inside tiles. A block shares a tile in fast memory, and each thread can keep a smaller piece of the calculation in its own registers.
 
 > **Further.** Write the four parts inside the tile loop.
 
@@ -317,7 +317,7 @@ int main() {
 ## Stars on the table
 Every thread reads every star's place from the card's memory: 512 threads, 512 reads each. The places are the same for all, so a block can put 128 of them on its table, let all its threads work through those, and then take the next 128.
 
-**In practice.** For some tens of thousands of stars, n² on a card is the quickest way. Past that, programs group far stars and pull with the group's middle, which is n log n.
+**In practice.** The Barnes–Hut method groups stars that are far away and works out their pull as if their mass were gathered at one point. It saves work at the cost of an approximation.
 
 > **Further.** One step of pulls, worked in tiles of 128, is held to the processor's own sum for each star. Write the two lines the comments ask for.
 
@@ -529,7 +529,7 @@ There is a quicker way when the order does not matter: each thread that keeps it
 
 But who takes the first ticket is a race, so the kept numbers come in whatever order the threads came.
 
-**In practice.** Both are used. Ticket order is fine for a list of work still to do; a running sum is needed where the order is the answer, as in a sort.
+**In practice.** A sort that keeps equal items in their original order is called stable. When sorting numbers one digit at a time, starting with the last digit, keeping that order lets the work on earlier digits survive.
 
 > **Then.** Write `keep`: if its number is above 0, a thread takes the next place with `atomicAdd` on `next` and writes its number there.
 
@@ -695,7 +695,7 @@ int main() {
 ## Stop when it is good enough
 300 steps was chosen by hand, and most of them changed nothing. The loss is worked out on the card in every step anyway: stop once it is small.
 
-**In practice.** Training stops on a schedule, or when the loss on examples held back stops falling. A loss of exactly 0 never comes, so a run stops at a size that is good enough.
+**In practice.** Training can stop when the loss on examples kept apart has failed to improve for several rounds. This is called early stopping. The best weights can be saved along the way and brought back at the end.
 
 > **Then.** Go on for up to 1000 steps, but stop as soon as the loss is under 0.0001, before that step's update. Print `learned in N steps` before the line.
 

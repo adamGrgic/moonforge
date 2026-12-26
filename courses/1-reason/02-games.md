@@ -751,7 +751,7 @@ def sort_tree(tree, maxing):
 ```
 
 ## Where it is used
-**In practice.** Game programs spend much of their skill on the order of moves: they try first the move that was best a level shallower, and moves that took pieces elsewhere in the search.
+**In practice.** A chess program can search one level deep, then two, then three. Each time it can try the best move from the previous search first. This is called iterative deepening.
 
 # Too deep to see the end
 ## Stop, and guess
