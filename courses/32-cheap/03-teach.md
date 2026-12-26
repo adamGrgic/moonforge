@@ -17,61 +17,61 @@ A request here is instructions of 30 tokens, examples of 40 tokens each, a quest
 
 > **Try it.** Write `bill(examples, requests)`: what that many requests cost, each with that many examples in its prompt.
 
-```js start told.js
-const READ = 1; // what one token read costs
-const WRITE = 4; // what one token written costs
+```python start told.py id=cheap3-told-py
+READ = 1  # what one token read costs
+WRITE = 4  # what one token written costs
 
-const INSTRUCTIONS = 30; // tokens
-const EXAMPLE = 40; // tokens in each example
-const QUESTION = 20;
-const ANSWER = 10;
+INSTRUCTIONS = 30  # tokens
+EXAMPLE = 40  # tokens in each example
+QUESTION = 20
+ANSWER = 10
 
-function bill(examples, requests) {
-  return 0; // write this
-}
 
-console.log('one request with no examples:', bill(0, 1));
-console.log('one request with 20 examples:', bill(20, 1));
-console.log('a thousand requests a day for 30 days, with 20 examples:', bill(20, 30000));
-for (let requests = 0; requests <= 1000; requests += 100) {
-  console.log('@line bill/no-examples', requests, bill(0, requests));
-  console.log('@line bill/5-examples', requests, bill(5, requests));
-  console.log('@line bill/20-examples', requests, bill(20, requests));
-}
+def bill(examples, requests):
+    return 0  # write this
+
+
+print('one request with no examples:', bill(0, 1))
+print('one request with 20 examples:', bill(20, 1))
+print('a thousand requests a day for 30 days, with 20 examples:', bill(20, 30000))
+for requests in range(0, 1001, 100):  # 0, 100, 200 and so on to 1000
+    print('@line bill/no-examples', requests, bill(0, requests))
+    print('@line bill/5-examples', requests, bill(5, requests))
+    print('@line bill/20-examples', requests, bill(20, requests))
 ```
-```js tests
-check('one request, no examples: 50 read and 10 written', () => bill(0, 1), 90);
-check('one request with 1 example', () => bill(1, 1), 130);
-check('one request with 20 examples', () => bill(20, 1), 890);
-check('ten requests with 3 examples', () => bill(3, 10), 2100);
-check('no requests', () => bill(20, 0), 0);
-check('a thousand a day for 30 days, with 20', () => bill(20, 30000), 26700000);
+```python tests
+check('one request, no examples: 50 read and 10 written', lambda: bill(0, 1), 90)
+check('one request with 1 example', lambda: bill(1, 1), 130)
+check('one request with 20 examples', lambda: bill(20, 1), 890)
+check('ten requests with 3 examples', lambda: bill(3, 10), 2100)
+check('no requests', lambda: bill(20, 0), 0)
+check('a thousand a day for 30 days, with 20', lambda: bill(20, 30000), 26700000)
 ```
 ```done
 Twenty examples make each request cost about ten times as much, and they are paid for again every time. Many sellers charge less for the start of a prompt that repeats, since they can keep what was worked out for it, as the last part did. Less, but still every time.
 ```
-```js answer
-const READ = 1;
-const WRITE = 4;
+```python answer
+READ = 1
+WRITE = 4
 
-const INSTRUCTIONS = 30;
-const EXAMPLE = 40;
-const QUESTION = 20;
-const ANSWER = 10;
+INSTRUCTIONS = 30
+EXAMPLE = 40
+QUESTION = 20
+ANSWER = 10
 
-function bill(examples, requests) {
-  const read = INSTRUCTIONS + examples * EXAMPLE + QUESTION;
-  return requests * (read * READ + ANSWER * WRITE);
-}
 
-console.log('one request with no examples:', bill(0, 1));
-console.log('one request with 20 examples:', bill(20, 1));
-console.log('a thousand requests a day for 30 days, with 20 examples:', bill(20, 30000));
-for (let requests = 0; requests <= 1000; requests += 100) {
-  console.log('@line bill/no-examples', requests, bill(0, requests));
-  console.log('@line bill/5-examples', requests, bill(5, requests));
-  console.log('@line bill/20-examples', requests, bill(20, requests));
-}
+def bill(examples, requests):
+    read = INSTRUCTIONS + examples * EXAMPLE + QUESTION
+    return requests * (read * READ + ANSWER * WRITE)
+
+
+print('one request with no examples:', bill(0, 1))
+print('one request with 20 examples:', bill(20, 1))
+print('a thousand requests a day for 30 days, with 20 examples:', bill(20, 30000))
+for requests in range(0, 1001, 100):
+    print('@line bill/no-examples', requests, bill(0, requests))
+    print('@line bill/5-examples', requests, bill(5, requests))
+    print('@line bill/20-examples', requests, bill(20, requests))
 ```
 
 ## A prompt the seller keeps
@@ -83,59 +83,64 @@ Every request here begins with the same instructions and examples. Some sellers 
 | read again, kept | 0.1 |
 | written | 4 |
 
-> **Then.** Write `billKept(examples, requests)`: as `bill`, but after the first request the instructions and examples are read at a tenth of the price.
+> **Then.** Write `bill_kept(examples, requests)`: as `bill`, but after the first request the instructions and examples are read at a tenth of the price.
 
-```js start kept.js on
-function billKept(examples, requests) {
-  // the instructions and examples cost a tenth after the first request
-  return bill(examples, requests);
-}
+```python start kept.py on
+def bill_kept(examples, requests):
+    # the instructions and examples cost a tenth after the first request
+    return bill(examples, requests)
 
-console.log('30 000 requests with 20 examples:', bill(20, 30000), 'in full,');
-console.log('and', billKept(20, 30000), 'with the prompt kept');
+
+print('30 000 requests with 20 examples:', bill(20, 30000), 'in full,')
+print('and', bill_kept(20, 30000), 'with the prompt kept')
 ```
-```js tests
-check('one request pays in full', () => billKept(20, 1), bill(20, 1));
-check('two requests', () => Math.round(billKept(20, 2)), Math.round(bill(20, 1) + (30 + 800) * 0.1 + 20 + 40));
-check('no requests', () => billKept(5, 0), 0);
-check('a month of them', () => Math.round(billKept(20, 30000)), Math.round(bill(20, 1) + 29999 * (83 + 20 + 40)));
+```python tests
+def _whole(cost):
+    """A bill to the nearest whole number. Where there is none it stays None."""
+    return None if cost is None else round(cost)
+
+
+check('one request pays in full', lambda: bill_kept(20, 1), float(bill(20, 1)))
+check('two requests', lambda: _whole(bill_kept(20, 2)), round(bill(20, 1) + (30 + 800) * 0.1 + 20 + 40))
+check('no requests', lambda: bill_kept(5, 0), 0.0)
+check('a month of them', lambda: _whole(bill_kept(20, 30000)), round(bill(20, 1) + 29999 * (83 + 20 + 40)))
 ```
 ```done
 With the prompt kept, a request of 20 examples costs 143 in place of 890, and the examples are nearly free. It changes the next two lessons' sum: telling stays cheap far longer.
 ```
-```js answer
-const READ = 1;
-const WRITE = 4;
+```python answer
+READ = 1
+WRITE = 4
 
-const INSTRUCTIONS = 30;
-const EXAMPLE = 40;
-const QUESTION = 20;
-const ANSWER = 10;
-
-function bill(examples, requests) {
-  const read = INSTRUCTIONS + examples * EXAMPLE + QUESTION;
-  return requests * (read * READ + ANSWER * WRITE);
-}
-
-console.log('one request with no examples:', bill(0, 1));
-console.log('one request with 20 examples:', bill(20, 1));
-console.log('a thousand requests a day for 30 days, with 20 examples:', bill(20, 30000));
-for (let requests = 0; requests <= 1000; requests += 100) {
-  console.log('@line bill/no-examples', requests, bill(0, requests));
-  console.log('@line bill/5-examples', requests, bill(5, requests));
-  console.log('@line bill/20-examples', requests, bill(20, requests));
-}
+INSTRUCTIONS = 30
+EXAMPLE = 40
+QUESTION = 20
+ANSWER = 10
 
 
+def bill(examples, requests):
+    read = INSTRUCTIONS + examples * EXAMPLE + QUESTION
+    return requests * (read * READ + ANSWER * WRITE)
 
-function billKept(examples, requests) {
-  if (requests === 0) return 0;
-  const again = (INSTRUCTIONS + examples * EXAMPLE) * READ * 0.1 + QUESTION * READ + ANSWER * WRITE;
-  return bill(examples, 1) + (requests - 1) * again;
-}
 
-console.log('30 000 requests with 20 examples:', bill(20, 30000), 'in full,');
-console.log('and', billKept(20, 30000), 'with the prompt kept');
+print('one request with no examples:', bill(0, 1))
+print('one request with 20 examples:', bill(20, 1))
+print('a thousand requests a day for 30 days, with 20 examples:', bill(20, 30000))
+for requests in range(0, 1001, 100):
+    print('@line bill/no-examples', requests, bill(0, requests))
+    print('@line bill/5-examples', requests, bill(5, requests))
+    print('@line bill/20-examples', requests, bill(20, requests))
+
+
+def bill_kept(examples, requests):
+    if requests == 0:
+        return 0
+    again = (INSTRUCTIONS + examples * EXAMPLE) * READ * 0.1 + QUESTION * READ + ANSWER * WRITE
+    return bill(examples, 1) + (requests - 1) * again
+
+
+print('30 000 requests with 20 examples:', bill(20, 30000), 'in full,')
+print('and', bill_kept(20, 30000), 'with the prompt kept')
 ```
 
 # Teaching is paid for once
@@ -149,135 +154,141 @@ After it a request is short: instructions of 30 tokens and a question of 20 to r
 
 > **Try it.** Write `taught(requests)`: the whole bill, which is the teaching and then that many requests.
 
-```js start taught.js
-// Telling: the usual model, with 20 examples in every prompt, as the last lesson counted.
-function told(requests) {
-  return requests * ((30 + 20 * 40 + 20) * 1 + 10 * 4);
-}
+```python start taught.py id=cheap3-taught-py
+# Telling: the usual model, with 20 examples in every prompt, as the last lesson counted.
+def told(requests):
+    return requests * ((30 + 20 * 40 + 20) * 1 + 10 * 4)
 
-const EXAMPLES = 500; // how many examples it is taught with: what we say this task takes
-const EXAMPLE = 40; // tokens in each
-const PASSES = 3; // how many times they are gone through
-const TEACH = 20; // what one token taught costs
 
-const READ = 2; // with a model of your own: what one token read costs
-const WRITE = 8; // and one written
-const INSTRUCTIONS = 30;
-const QUESTION = 20;
-const ANSWER = 10;
+EXAMPLES = 500  # how many examples it is taught with: what we say this task takes
+EXAMPLE = 40  # tokens in each
+PASSES = 3  # how many times they are gone through
+TEACH = 20  # what one token taught costs
 
-function taught(requests) {
-  return 0; // write this
-}
+READ = 2  # with a model of your own: what one token read costs
+WRITE = 8  # and one written
+INSTRUCTIONS = 30
+QUESTION = 20
+ANSWER = 10
 
-console.log('the teaching, paid once:', taught(0));
-console.log('one request after it:', taught(1) - taught(0));
-console.log('1000 requests told:', told(1000), 'and taught:', taught(1000));
-for (let requests = 0; requests <= 1000; requests += 100) {
-  console.log('@line bill/told', requests, told(requests));
-  console.log('@line bill/taught', requests, taught(requests));
-}
+
+# With no `return` it would give None, and Python stops where one None is taken from another.
+def taught(requests):
+    return 0  # write this
+
+
+print('the teaching, paid once:', taught(0))
+print('one request after it:', taught(1) - taught(0))
+print('1000 requests told:', told(1000), 'and taught:', taught(1000))
+for requests in range(0, 1001, 100):
+    print('@line bill/told', requests, told(requests))
+    print('@line bill/taught', requests, taught(requests))
 ```
-```js tests
-check('the teaching alone: 500 examples of 40 tokens, 3 times, at 20', () => taught(0), 1200000);
-check('one request after it: 50 read at 2 and 10 written at 8', () => taught(1) - taught(0), 180);
-check('the teaching and one request', () => taught(1), 1200180);
-check('the teaching and 1000 requests', () => taught(1000), 1380000);
+```python tests
+check('the teaching alone: 500 examples of 40 tokens, 3 times, at 20', lambda: taught(0), 1200000)
+check('one request after it: 50 read at 2 and 10 written at 8', lambda: taught(1) - taught(0), 180)
+check('the teaching and one request', lambda: taught(1), 1200180)
+check('the teaching and 1000 requests', lambda: taught(1000), 1380000)
 ```
 ```done
 A request now costs 180 where it cost 890, and 1,200,000 was paid before the first one. After 1000 requests telling is still the cheaper, but its line climbs faster. The next lesson finds where they meet. Some sellers bill a model of your own by the hour, used or not: then that is the price to put in. Teaching changes how a model answers: its form, its tone, a kind of task. It can take in facts too, but less surely than a prompt that holds them. A taught model may still get a taught fact wrong, cannot say where it is from, and must be taught again when one changes. Facts that change belong in Retrieval.
 ```
-```js answer
-function told(requests) {
-  return requests * ((30 + 20 * 40 + 20) * 1 + 10 * 4);
-}
+```python answer
+def told(requests):
+    return requests * ((30 + 20 * 40 + 20) * 1 + 10 * 4)
 
-const EXAMPLES = 500;
-const EXAMPLE = 40;
-const PASSES = 3;
-const TEACH = 20;
 
-const READ = 2;
-const WRITE = 8;
-const INSTRUCTIONS = 30;
-const QUESTION = 20;
-const ANSWER = 10;
+EXAMPLES = 500
+EXAMPLE = 40
+PASSES = 3
+TEACH = 20
 
-function taught(requests) {
-  const once = EXAMPLES * EXAMPLE * PASSES * TEACH;
-  const each = (INSTRUCTIONS + QUESTION) * READ + ANSWER * WRITE;
-  return once + requests * each;
-}
+READ = 2
+WRITE = 8
+INSTRUCTIONS = 30
+QUESTION = 20
+ANSWER = 10
 
-console.log('the teaching, paid once:', taught(0));
-console.log('one request after it:', taught(1) - taught(0));
-console.log('1000 requests told:', told(1000), 'and taught:', taught(1000));
-for (let requests = 0; requests <= 1000; requests += 100) {
-  console.log('@line bill/told', requests, told(requests));
-  console.log('@line bill/taught', requests, taught(requests));
-}
+
+def taught(requests):
+    once = EXAMPLES * EXAMPLE * PASSES * TEACH
+    each = (INSTRUCTIONS + QUESTION) * READ + ANSWER * WRITE
+    return once + requests * each
+
+
+print('the teaching, paid once:', taught(0))
+print('one request after it:', taught(1) - taught(0))
+print('1000 requests told:', told(1000), 'and taught:', taught(1000))
+for requests in range(0, 1001, 100):
+    print('@line bill/told', requests, told(requests))
+    print('@line bill/taught', requests, taught(requests))
 ```
 
 ## Taught again
 A handbook changes. When it does, the model must be taught again, and the teaching is paid again. Say the handbook changes every 30 days.
 
-> **Then.** Write `taughtFor(perDay, days)`: the bill for so many days at so many requests a day, the teaching paid at the start of every 30 days, the first included.
+> **Then.** Write `taught_for(per_day, days)`: the bill for so many days at so many requests a day, the teaching paid at the start of every 30 days, the first included.
 
-```js start again.js on
-function taughtFor(perDay, days) {
-  return taught(perDay * days); // and taught again every 30 days
-}
+```python start again.py on
+import math  # Python's own mathematics. math.ceil(1.2) is 2: the next whole number up
 
-console.log('a year at 1000 a day: taught', taughtFor(1000, 365), 'and told', told(365000));
+
+def taught_for(per_day, days):
+    return taught(per_day * days)  # and taught again every 30 days
+
+
+print('a year at 1000 a day: taught', taught_for(1000, 365), 'and told', told(365000))
 ```
-```js tests
-check('one month', () => taughtFor(1000, 30), taught(30000));
-check('31 days is two teachings', () => taughtFor(100, 31), 2 * 1200000 + 3100 * 180);
-check('a year', () => taughtFor(1000, 365), 13 * 1200000 + 365000 * 180);
+```python tests
+check('one month', lambda: taught_for(1000, 30), taught(30000))
+check('31 days is two teachings', lambda: taught_for(100, 31), 2 * 1200000 + 3100 * 180)
+check('a year', lambda: taught_for(1000, 365), 13 * 1200000 + 365000 * 180)
 ```
 ```done
 A year is 13 teachings, 15.6 million, beside 65.7 million for the requests: still far cheaper than 325 million told. Taught again often, it pays only where requests are many.
 ```
-```js answer
-function told(requests) {
-  return requests * ((30 + 20 * 40 + 20) * 1 + 10 * 4);
-}
-
-const EXAMPLES = 500;
-const EXAMPLE = 40;
-const PASSES = 3;
-const TEACH = 20;
-
-const READ = 2;
-const WRITE = 8;
-const INSTRUCTIONS = 30;
-const QUESTION = 20;
-const ANSWER = 10;
-
-function taught(requests) {
-  const once = EXAMPLES * EXAMPLE * PASSES * TEACH;
-  const each = (INSTRUCTIONS + QUESTION) * READ + ANSWER * WRITE;
-  return once + requests * each;
-}
-
-console.log('the teaching, paid once:', taught(0));
-console.log('one request after it:', taught(1) - taught(0));
-console.log('1000 requests told:', told(1000), 'and taught:', taught(1000));
-for (let requests = 0; requests <= 1000; requests += 100) {
-  console.log('@line bill/told', requests, told(requests));
-  console.log('@line bill/taught', requests, taught(requests));
-}
+```python answer
+def told(requests):
+    return requests * ((30 + 20 * 40 + 20) * 1 + 10 * 4)
 
 
+EXAMPLES = 500
+EXAMPLE = 40
+PASSES = 3
+TEACH = 20
 
-function taughtFor(perDay, days) {
-  const teachings = Math.ceil(days / 30);
-  const once = EXAMPLES * EXAMPLE * PASSES * TEACH;
-  const each = (INSTRUCTIONS + QUESTION) * READ + ANSWER * WRITE;
-  return teachings * once + perDay * days * each;
-}
+READ = 2
+WRITE = 8
+INSTRUCTIONS = 30
+QUESTION = 20
+ANSWER = 10
 
-console.log('a year at 1000 a day: taught', taughtFor(1000, 365), 'and told', told(365000));
+
+def taught(requests):
+    once = EXAMPLES * EXAMPLE * PASSES * TEACH
+    each = (INSTRUCTIONS + QUESTION) * READ + ANSWER * WRITE
+    return once + requests * each
+
+
+print('the teaching, paid once:', taught(0))
+print('one request after it:', taught(1) - taught(0))
+print('1000 requests told:', told(1000), 'and taught:', taught(1000))
+for requests in range(0, 1001, 100):
+    print('@line bill/told', requests, told(requests))
+    print('@line bill/taught', requests, taught(requests))
+
+
+import math
+
+
+def taught_for(per_day, days):
+    teachings = math.ceil(days / 30)
+    once = EXAMPLES * EXAMPLE * PASSES * TEACH
+    each = (INSTRUCTIONS + QUESTION) * READ + ANSWER * WRITE
+    return teachings * once + per_day * days * each
+
+
+print('a year at 1000 a day: taught', taught_for(1000, 365), 'and told', told(365000))
 ```
 
 # Where the two lines cross
@@ -295,153 +306,154 @@ Decide first: with 2 examples in the prompt, from how many requests is teaching 
 
 > **Try it.** Write `crossing(examples)`: the first number of requests at which the taught bill is the lower of the two, or the word `'never'`.
 
-```js start cross.js
-// The bill for telling, with that many examples in every prompt.
-function told(examples, requests) {
-  return requests * ((30 + examples * 40 + 20) * 1 + 10 * 4);
-}
-// The bill for teaching: 500 examples of 40 tokens, 3 times, at 20, and short requests after.
-function taught(requests) {
-  return 500 * 40 * 3 * 20 + requests * ((30 + 20) * 2 + 10 * 8);
-}
+```python start cross.py id=cheap3-cross-py
+# The bill for telling, with that many examples in every prompt.
+def told(examples, requests):
+    return requests * ((30 + examples * 40 + 20) * 1 + 10 * 4)
 
-function crossing(examples) {
-  // Ask first what one request costs each way. Then count the requests up until taught is lower.
-  return 0; // write this
-}
 
-for (let requests = 0; requests <= 3000; requests += 250) {
-  console.log('@line bill-with-20-examples/told', requests, told(20, requests));
-  console.log('@line bill-with-20-examples/taught', requests, taught(requests));
-}
-for (const examples of [0, 2, 3, 5, 10, 20, 40]) {
-  const from = crossing(examples);
-  if (from === 'never') {
-    console.log(examples, 'examples: teaching is never the cheaper');
-  } else {
-    console.log(examples, 'examples: teaching is the cheaper from', from, 'requests');
-    console.log('@line requests-before-teaching-wins', examples, from);
-  }
-}
+# The bill for teaching: 500 examples of 40 tokens, 3 times, at 20, and short requests after.
+def taught(requests):
+    return 500 * 40 * 3 * 20 + requests * ((30 + 20) * 2 + 10 * 8)
+
+
+def crossing(examples):
+    # Ask first what one request costs each way. Then count the requests up until taught is lower.
+    return 0  # write this
+
+
+for requests in range(0, 3001, 250):
+    print('@line bill-with-20-examples/told', requests, told(20, requests))
+    print('@line bill-with-20-examples/taught', requests, taught(requests))
+for examples in [0, 2, 3, 5, 10, 20, 40]:
+    first = crossing(examples)
+    if first == 'never':
+        print(examples, 'examples: teaching is never the cheaper')
+    else:
+        print(examples, 'examples: teaching is the cheaper from', first, 'requests')
+        print('@line requests-before-teaching-wins', examples, first)
 ```
-```js tests
-check('with 20 examples', () => crossing(20), 1691);
-check('with 10 examples', () => crossing(10), 3871);
-check('with 5 examples', () => crossing(5), 10910);
-check('with 40 examples', () => crossing(40), 795);
-check('with 3 the two bills are equal at 40000, so teaching is the lower from the next', () => crossing(3), 40001);
-check('with 2 examples a told request costs 170 and a taught one 180', () => crossing(2), 'never');
-check('with no examples', () => crossing(0), 'never');
+```python tests
+check('with 20 examples', lambda: crossing(20), 1691)
+check('with 10 examples', lambda: crossing(10), 3871)
+check('with 5 examples', lambda: crossing(5), 10910)
+check('with 40 examples', lambda: crossing(40), 795)
+check('with 3 the two bills are equal at 40000, so teaching is the lower from the next', lambda: crossing(3), 40001)
+check('with 2 examples a told request costs 170 and a taught one 180', lambda: crossing(2), 'never')
+check('with no examples', lambda: crossing(0), 'never')
 ```
 ```done
 With 20 examples teaching is the cheaper from 1,691 requests, with 3 from 40,001, and with 2 never. Where a seller charges less for a prompt that repeats, telling costs less than was counted here, and the crossing comes later or never. And some of what teaching costs is on no bill: the examples have to be gathered, and it is done again when a better model comes. The bill is the last thing to compare, as the next lesson says.
 ```
-```js answer
-function told(examples, requests) {
-  return requests * ((30 + examples * 40 + 20) * 1 + 10 * 4);
-}
-function taught(requests) {
-  return 500 * 40 * 3 * 20 + requests * ((30 + 20) * 2 + 10 * 8);
-}
+```python answer
+def told(examples, requests):
+    return requests * ((30 + examples * 40 + 20) * 1 + 10 * 4)
 
-function crossing(examples) {
-  // Where a told request costs no more than a taught one, the taught bill never catches up.
-  if (told(examples, 1) <= taught(1) - taught(0)) return 'never';
-  let requests = 1;
-  while (taught(requests) >= told(examples, requests)) requests += 1;
-  return requests;
-}
 
-for (let requests = 0; requests <= 3000; requests += 250) {
-  console.log('@line bill-with-20-examples/told', requests, told(20, requests));
-  console.log('@line bill-with-20-examples/taught', requests, taught(requests));
-}
-for (const examples of [0, 2, 3, 5, 10, 20, 40]) {
-  const from = crossing(examples);
-  if (from === 'never') {
-    console.log(examples, 'examples: teaching is never the cheaper');
-  } else {
-    console.log(examples, 'examples: teaching is the cheaper from', from, 'requests');
-    console.log('@line requests-before-teaching-wins', examples, from);
-  }
-}
+def taught(requests):
+    return 500 * 40 * 3 * 20 + requests * ((30 + 20) * 2 + 10 * 8)
+
+
+def crossing(examples):
+    # Where a told request costs no more than a taught one, the taught bill never catches up.
+    if told(examples, 1) <= taught(1) - taught(0):
+        return 'never'
+    requests = 1
+    while taught(requests) >= told(examples, requests):
+        requests += 1
+    return requests
+
+
+for requests in range(0, 3001, 250):
+    print('@line bill-with-20-examples/told', requests, told(20, requests))
+    print('@line bill-with-20-examples/taught', requests, taught(requests))
+for examples in [0, 2, 3, 5, 10, 20, 40]:
+    first = crossing(examples)
+    if first == 'never':
+        print(examples, 'examples: teaching is never the cheaper')
+    else:
+        print(examples, 'examples: teaching is the cheaper from', first, 'requests')
+        print('@line requests-before-teaching-wins', examples, first)
 ```
 
 ## When prices fall
 Prices for reading tokens fall year by year. Each fall makes telling cheaper, and the crossing moves away.
 
-> **Then.** Write `crossingAt(examples, read)`: as `crossing`, where a token read for a told request costs `read` in place of 1. The taught bill stays as it is.
+> **Then.** Write `crossing_at(examples, read)`: as `crossing`, where a token read for a told request costs `read` in place of 1. The taught bill stays as it is.
 
-```js start prices.js on
-function crossingAt(examples, read) {
-  return crossing(examples); // with reading at `read` a token, for told requests
-}
+```python start prices.py on
+def crossing_at(examples, read):
+    return crossing(examples)  # with reading at `read` a token, for told requests
 
-for (const read of [1, 0.5, 0.25]) {
-  console.log(`reading at ${read}: from`, crossingAt(20, read), 'requests');
-}
+
+for read in [1, 0.5, 0.25]:
+    print(f'reading at {read}: from {crossing_at(20, read)} requests')
 ```
-```js tests
-function _told(examples, requests, read) {
-  return requests * ((30 + examples * 40 + 20) * read + 10 * 4);
-}
-function _from(examples, read) {
-  if (_told(examples, 1, read) <= taught(1) - taught(0)) return 'never';
-  let requests = 1;
-  while (taught(requests) >= _told(examples, requests, read)) requests += 1;
-  return requests;
-}
-check('at the price of before', () => crossingAt(20, 1), crossing(20));
-check('at half', () => crossingAt(20, 0.5), _from(20, 0.5));
-check('at a quarter', () => crossingAt(20, 0.25), _from(20, 0.25));
-check('cheap enough, never', () => crossingAt(2, 0.25), 'never');
+```python tests
+def _told(examples, requests, read):
+    return requests * ((30 + examples * 40 + 20) * read + 10 * 4)
+
+
+def _from(examples, read):
+    if _told(examples, 1, read) <= taught(1) - taught(0):
+        return 'never'
+    requests = 1
+    while taught(requests) >= _told(examples, requests, read):
+        requests += 1
+    return requests
+
+
+check('at the price of before', lambda: crossing_at(20, 1), crossing(20))
+check('at half', lambda: crossing_at(20, 0.5), _from(20, 0.5))
+check('at a quarter', lambda: crossing_at(20, 0.25), _from(20, 0.25))
+check('cheap enough, never', lambda: crossing_at(2, 0.25), 'never')
 ```
 ```done
 Halve the price of reading, and teaching must wait for more than twice as many requests; at a quarter, nearly ten times as many. A sum made once is made again when prices change.
 ```
-```js answer
-function told(examples, requests) {
-  return requests * ((30 + examples * 40 + 20) * 1 + 10 * 4);
-}
-function taught(requests) {
-  return 500 * 40 * 3 * 20 + requests * ((30 + 20) * 2 + 10 * 8);
-}
-
-function crossing(examples) {
-  // Where a told request costs no more than a taught one, the taught bill never catches up.
-  if (told(examples, 1) <= taught(1) - taught(0)) return 'never';
-  let requests = 1;
-  while (taught(requests) >= told(examples, requests)) requests += 1;
-  return requests;
-}
-
-for (let requests = 0; requests <= 3000; requests += 250) {
-  console.log('@line bill-with-20-examples/told', requests, told(20, requests));
-  console.log('@line bill-with-20-examples/taught', requests, taught(requests));
-}
-for (const examples of [0, 2, 3, 5, 10, 20, 40]) {
-  const from = crossing(examples);
-  if (from === 'never') {
-    console.log(examples, 'examples: teaching is never the cheaper');
-  } else {
-    console.log(examples, 'examples: teaching is the cheaper from', from, 'requests');
-    console.log('@line requests-before-teaching-wins', examples, from);
-  }
-}
+```python answer
+def told(examples, requests):
+    return requests * ((30 + examples * 40 + 20) * 1 + 10 * 4)
 
 
+def taught(requests):
+    return 500 * 40 * 3 * 20 + requests * ((30 + 20) * 2 + 10 * 8)
 
-function crossingAt(examples, read) {
-  const toldAt = (requests) => requests * ((30 + examples * 40 + 20) * read + 10 * 4);
-  if (toldAt(1) <= taught(1) - taught(0)) return 'never';
-  let requests = 1;
-  while (taught(requests) >= toldAt(requests)) requests += 1;
-  return requests;
-}
 
-for (const read of [1, 0.5, 0.25]) {
-  console.log(`reading at ${read}: from`, crossingAt(20, read), 'requests');
-}
+def crossing(examples):
+    # Where a told request costs no more than a taught one, the taught bill never catches up.
+    if told(examples, 1) <= taught(1) - taught(0):
+        return 'never'
+    requests = 1
+    while taught(requests) >= told(examples, requests):
+        requests += 1
+    return requests
+
+
+for requests in range(0, 3001, 250):
+    print('@line bill-with-20-examples/told', requests, told(20, requests))
+    print('@line bill-with-20-examples/taught', requests, taught(requests))
+for examples in [0, 2, 3, 5, 10, 20, 40]:
+    first = crossing(examples)
+    if first == 'never':
+        print(examples, 'examples: teaching is never the cheaper')
+    else:
+        print(examples, 'examples: teaching is the cheaper from', first, 'requests')
+        print('@line requests-before-teaching-wins', examples, first)
+
+
+def crossing_at(examples, read):
+    told_one = (30 + examples * 40 + 20) * read + 10 * 4
+    if told_one <= taught(1) - taught(0):
+        return 'never'
+    requests = 1
+    while taught(requests) >= requests * told_one:
+        requests += 1
+    return requests
+
+
+for read in [1, 0.5, 0.25]:
+    print(f'reading at {read}: from {crossing_at(20, read)} requests')
 ```
 
 # Good enough, in time, then cheapest
@@ -461,73 +473,82 @@ Decide first: the small model is the cheapest by far. Is it chosen? Then write i
 
 > **Try it.** Write `choose(ways, requests, least, limit)`: the name of the way that wins, or `'none'`.
 
-```js start choose.js
-// Four ways to run the handbook's assistant, as they were measured.
-// small: a smaller model. told: 20 examples in the prompt. batched: taught, and in large batches.
-const WAYS = [
-  { name: 'small', right: 84, queue: 2, pass: 4, once: 0, each: 70 },
-  { name: 'told', right: 94, queue: 6, pass: 14, once: 0, each: 890 },
-  { name: 'taught', right: 92, queue: 6, pass: 10, once: 1200000, each: 180 },
-  { name: 'batched', right: 92, queue: 40, pass: 10, once: 1200000, each: 60 },
-];
+```python start choose.py id=cheap3-choose-py
+# Four ways to run the handbook's assistant, as they were measured.
+# small: a smaller model. told: 20 examples in the prompt. batched: taught, and in large batches.
+# Each is a table: way['right'] is what stands under that name. Python stops at a name not there.
+WAYS = [
+    {'name': 'small', 'right': 84, 'queue': 2, 'pass': 4, 'once': 0, 'each': 70},
+    {'name': 'told', 'right': 94, 'queue': 6, 'pass': 14, 'once': 0, 'each': 890},
+    {'name': 'taught', 'right': 92, 'queue': 6, 'pass': 10, 'once': 1200000, 'each': 180},
+    {'name': 'batched', 'right': 92, 'queue': 40, 'pass': 10, 'once': 1200000, 'each': 60},
+]
 
-function choose(ways, requests, least, limit) {
-  return 'none'; // write this
-}
 
-for (const requests of [1000, 10000]) {
-  const won = choose(WAYS, requests, 90, 30);
-  console.log(requests, 'requests, at least 90 right, within 30 ticks:', won);
-}
+# Leave `ways` as it was given. To take values out of a list while a loop goes through it skips
+# some. And Python stops where it is asked for the smallest of a list with nothing in it.
+def choose(ways, requests, least, limit):
+    return 'none'  # write this
+
+
+for requests in [1000, 10000]:
+    won = choose(WAYS, requests, 90, 30)
+    print(requests, 'requests, at least 90 right, within 30 ticks:', won)
 ```
-```js tests
-{
-  const way = (name, right, queue, pass, once, each) => ({ name, right, queue, pass, once, each });
-  const few = [way('x', 50, 1, 1, 0, 1), way('y', 70, 5, 5, 100, 1), way('z', 70, 5, 5, 0, 20)];
-  const edge = [way('a', 90, 20, 10, 0, 5), way('b', 99, 1, 1, 0, 9)];
-  check('1,000 requests: the small model is not good enough, and told is the lower bill', () => choose(WAYS, 1000, 90, 30), 'told');
-  check('10,000 requests: the large batches are too slow, and taught is the lower bill', () => choose(WAYS, 10000, 90, 30), 'taught');
-  check('the two bills cross between 1,690 and 1,691', () => [1690, 1691].map((n) => choose(WAYS, n, 90, 30)), ['told', 'taught']);
-  check('where 80 of 100 will do, the small model wins', () => choose(WAYS, 10000, 80, 30), 'small');
-  check('where 60 ticks will do, the large batches win at 10,000', () => choose(WAYS, 10000, 90, 60), 'batched');
-  check('the queue counts: 40 and 10 are not within 45', () => choose(WAYS, 10000, 90, 45), 'taught');
-  check('where none is good enough', () => choose(WAYS, 1000, 95, 30), 'none');
-  check('where none is in time', () => choose(WAYS, 1000, 90, 15), 'none');
-  check('exactly enough right, and exactly in time, pass', () => choose(edge, 10, 90, 30), 'a');
-  check('another list, 4 requests', () => choose(few, 4, 60, 10), 'z');
-  check('the same list, 10 requests', () => choose(few, 10, 60, 10), 'y');
-}
+```python tests
+def _way(name, right, queue, ticks, once, each):
+    return {'name': name, 'right': right, 'queue': queue, 'pass': ticks, 'once': once, 'each': each}
+
+
+def _after(ways):
+    """The names in the list that was handed over, as it is afterwards."""
+    choose(ways, 10, 60, 10)
+    return [way['name'] for way in ways]
+
+
+_FEW = [_way('x', 50, 1, 1, 0, 1), _way('y', 70, 5, 5, 100, 1), _way('z', 70, 5, 5, 0, 20)]
+_EDGE = [_way('a', 90, 20, 10, 0, 5), _way('b', 99, 1, 1, 0, 9)]
+check('1,000 requests: the small model is not good enough, and told is the lower bill', lambda: choose(WAYS, 1000, 90, 30), 'told')
+check('10,000 requests: the large batches are too slow, and taught is the lower bill', lambda: choose(WAYS, 10000, 90, 30), 'taught')
+check('the two bills cross between 1,690 and 1,691', lambda: [choose(WAYS, n, 90, 30) for n in [1690, 1691]], ['told', 'taught'])
+check('where 80 of 100 will do, the small model wins', lambda: choose(WAYS, 10000, 80, 30), 'small')
+check('where 60 ticks will do, the large batches win at 10,000', lambda: choose(WAYS, 10000, 90, 60), 'batched')
+check('the queue counts: 40 and 10 are not within 45', lambda: choose(WAYS, 10000, 90, 45), 'taught')
+check('where none is good enough', lambda: choose(WAYS, 1000, 95, 30), 'none')
+check('where none is in time', lambda: choose(WAYS, 1000, 90, 15), 'none')
+check('exactly enough right, and exactly in time, pass', lambda: choose(_EDGE, 10, 90, 30), 'a')
+check('another list, 4 requests', lambda: choose(_FEW, 4, 60, 10), 'z')
+check('the same list, 10 requests', lambda: choose(_FEW, 10, 60, 10), 'y')
+check('the list it was given is left as it was', lambda: _after([_FEW[1], _FEW[0], _FEW[2]]), ['y', 'x', 'z'])
 ```
 ```done
 The small model costs least and is never chosen here: 84 of 100 is not good enough. The large batches cost less too, and are too slow once the queue is counted. So decide what a good answer must do, and how long somebody can wait. Try the smallest and cheapest that passes both. Only then compare the bills of what is left.
 ```
-```js answer
-const WAYS = [
-  { name: 'small', right: 84, queue: 2, pass: 4, once: 0, each: 70 },
-  { name: 'told', right: 94, queue: 6, pass: 14, once: 0, each: 890 },
-  { name: 'taught', right: 92, queue: 6, pass: 10, once: 1200000, each: 180 },
-  { name: 'batched', right: 92, queue: 40, pass: 10, once: 1200000, each: 60 },
-];
+```python answer
+WAYS = [
+    {'name': 'small', 'right': 84, 'queue': 2, 'pass': 4, 'once': 0, 'each': 70},
+    {'name': 'told', 'right': 94, 'queue': 6, 'pass': 14, 'once': 0, 'each': 890},
+    {'name': 'taught', 'right': 92, 'queue': 6, 'pass': 10, 'once': 1200000, 'each': 180},
+    {'name': 'batched', 'right': 92, 'queue': 40, 'pass': 10, 'once': 1200000, 'each': 60},
+]
 
-function choose(ways, requests, least, limit) {
-  let won = 'none';
-  let lowest = Infinity;
-  for (const way of ways) {
-    if (way.right < least) continue;
-    if (way.queue + way.pass > limit) continue;
-    const bill = way.once + way.each * requests;
-    if (bill < lowest) {
-      lowest = bill;
-      won = way.name;
-    }
-  }
-  return won;
-}
 
-for (const requests of [1000, 10000]) {
-  const won = choose(WAYS, requests, 90, 30);
-  console.log(requests, 'requests, at least 90 right, within 30 ticks:', won);
-}
+def choose(ways, requests, least, limit):
+    won = 'none'
+    lowest = None
+    for way in ways:
+        if way['right'] < least or way['queue'] + way['pass'] > limit:
+            continue
+        bill = way['once'] + way['each'] * requests
+        if lowest is None or bill < lowest:
+            lowest = bill
+            won = way['name']
+    return won
+
+
+for requests in [1000, 10000]:
+    won = choose(WAYS, requests, 90, 30)
+    print(requests, 'requests, at least 90 right, within 30 ticks:', won)
 ```
 
 ## All that pass, in order
@@ -535,60 +556,73 @@ One name hides the rest. Whoever decides may want to see every way that passes, 
 
 > **Then.** Write `ranked(ways, requests, least, limit)`: the names of every way that passes the first two steps, the lowest bill first.
 
-```js start ranked.js on
-function ranked(ways, requests, least, limit) {
-  return []; // the names of the ways that pass, the cheapest first
-}
+```python start ranked.py on
+# sorted(rows, key=cost) gives a new list, the row with the smallest cost(row) first, and rows
+# that cost the same in the order they had. rows.sort() changes the list it is given: leave
+# `ways` as it was. Where two bills are equal, the way that stands first in `ways` comes first.
+def ranked(ways, requests, least, limit):
+    return []  # the names of the ways that pass, the cheapest first
 
-console.log('1000 requests:', ranked(WAYS, 1000, 90, 30));
-console.log('10 000 requests:', ranked(WAYS, 10000, 90, 30));
+
+print('1000 requests:', ranked(WAYS, 1000, 90, 30))
+print('10 000 requests:', ranked(WAYS, 10000, 90, 30))
 ```
-```js tests
-check('1000 requests', () => ranked(WAYS, 1000, 90, 30), ['told', 'taught']);
-check('10 000 requests', () => ranked(WAYS, 10000, 90, 30), ['taught', 'told']);
-check('the first is the chosen one', () => ranked(WAYS, 10000, 90, 60)[0], choose(WAYS, 10000, 90, 60));
-check('none pass', () => ranked(WAYS, 1000, 99, 30), []);
+```python tests
+def _way(name, once, each):
+    return {'name': name, 'right': 90, 'queue': 1, 'pass': 1, 'once': once, 'each': each}
+
+
+def _after(ways):
+    """The names in the list that was handed over, as it is afterwards."""
+    ranked(ways, 10, 90, 30)
+    return [way['name'] for way in ways]
+
+
+# At 10 requests c and a both cost 100, and b costs 50.
+_TIED = [_way('c', 0, 10), _way('b', 0, 5), _way('a', 100, 0)]
+check('1000 requests', lambda: ranked(WAYS, 1000, 90, 30), ['told', 'taught'])
+check('10 000 requests', lambda: ranked(WAYS, 10000, 90, 30), ['taught', 'told'])
+check('the first is the chosen one', lambda: (ranked(WAYS, 10000, 90, 60) or [])[:1], [choose(WAYS, 10000, 90, 60)])
+check('none pass', lambda: ranked(WAYS, 1000, 99, 30), [])
+check('where two bills are equal, the one that stands first in the list', lambda: ranked(list(_TIED), 10, 90, 30), ['b', 'c', 'a'])
+check('the list it was given is left as it was', lambda: _after(list(_TIED)), ['c', 'b', 'a'])
 ```
 ```done
 At 1000 requests telling wins and teaching is second; at 10 000 they swap. The batched way never shows within 30 ticks: its queue alone is 40.
 ```
-```js answer
-const WAYS = [
-  { name: 'small', right: 84, queue: 2, pass: 4, once: 0, each: 70 },
-  { name: 'told', right: 94, queue: 6, pass: 14, once: 0, each: 890 },
-  { name: 'taught', right: 92, queue: 6, pass: 10, once: 1200000, each: 180 },
-  { name: 'batched', right: 92, queue: 40, pass: 10, once: 1200000, each: 60 },
-];
-
-function choose(ways, requests, least, limit) {
-  let won = 'none';
-  let lowest = Infinity;
-  for (const way of ways) {
-    if (way.right < least) continue;
-    if (way.queue + way.pass > limit) continue;
-    const bill = way.once + way.each * requests;
-    if (bill < lowest) {
-      lowest = bill;
-      won = way.name;
-    }
-  }
-  return won;
-}
-
-for (const requests of [1000, 10000]) {
-  const won = choose(WAYS, requests, 90, 30);
-  console.log(requests, 'requests, at least 90 right, within 30 ticks:', won);
-}
+```python answer
+WAYS = [
+    {'name': 'small', 'right': 84, 'queue': 2, 'pass': 4, 'once': 0, 'each': 70},
+    {'name': 'told', 'right': 94, 'queue': 6, 'pass': 14, 'once': 0, 'each': 890},
+    {'name': 'taught', 'right': 92, 'queue': 6, 'pass': 10, 'once': 1200000, 'each': 180},
+    {'name': 'batched', 'right': 92, 'queue': 40, 'pass': 10, 'once': 1200000, 'each': 60},
+]
 
 
+def choose(ways, requests, least, limit):
+    won = 'none'
+    lowest = None
+    for way in ways:
+        if way['right'] < least or way['queue'] + way['pass'] > limit:
+            continue
+        bill = way['once'] + way['each'] * requests
+        if lowest is None or bill < lowest:
+            lowest = bill
+            won = way['name']
+    return won
 
-function ranked(ways, requests, least, limit) {
-  return ways
-    .filter((way) => way.right >= least && way.queue + way.pass <= limit)
-    .sort((a, b) => a.once + a.each * requests - (b.once + b.each * requests))
-    .map((way) => way.name);
-}
 
-console.log('1000 requests:', ranked(WAYS, 1000, 90, 30));
-console.log('10 000 requests:', ranked(WAYS, 10000, 90, 30));
+for requests in [1000, 10000]:
+    won = choose(WAYS, requests, 90, 30)
+    print(requests, 'requests, at least 90 right, within 30 ticks:', won)
+
+
+def ranked(ways, requests, least, limit):
+    passed = [way for way in ways if way['right'] >= least and way['queue'] + way['pass'] <= limit]
+    passed = sorted(passed, key=lambda way: way['once'] + way['each'] * requests)
+    return [way['name'] for way in passed]
+
+
+print('1000 requests:', ranked(WAYS, 1000, 90, 30))
+print('10 000 requests:', ranked(WAYS, 10000, 90, 30))
 ```
