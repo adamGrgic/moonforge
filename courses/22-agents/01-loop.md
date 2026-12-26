@@ -24,207 +24,260 @@ tool -- 391 --> model
 model --> answer[The answer: That makes 391.]:::4
 ```
 
-> **Try it.** In `run`, set `result` to what the tool gives: find it in `TOOLS` by `said.call`, and call it with `said.input`.
+> **Try it.** In `run`, set `result` to what the tool gives: find it in `TOOLS` by `said['call']`, and call it with `said['input']`.
 
-```javascript start ask.js
-// A stand-in for the model. It reads the talk, which is all that was said so far, in order.
-// Then it asks for a tool, or says words.
-function model(talk) {
-  const last = talk[talk.length - 1];
-  if (last.from === 'tool') return { say: 'That makes ' + last.text + '.' };
-  return { call: 'calculator', input: '17 * 23' };
-}
+```python start ask.py id=agents1-ask-py
+import re  # brings in a part of Python that finds patterns in text
 
-const TOOLS = {
-  // '17 * 23' gives 391. It knows + - and *. For anything else it gives an error, as text.
-  calculator(input) {
-    // A sum is a number, a sign and a number, with one space before the sign and one after.
-    if (!/^-?\d+(\.\d+)? [-+*] -?\d+(\.\d+)?$/.test(input)) {
-      return 'error: "' + input + '" is no sum it knows. It knows + - and *, as in 17 * 23';
-    }
-    const [a, sign, b] = input.split(' ');
-    if (sign === '*') return Number(a) * Number(b);
-    if (sign === '+') return Number(a) + Number(b);
-    return Number(a) - Number(b);
-  },
-  // 'banana' gives 6.
-  letters(input) {
-    return input.length;
-  },
-};
 
-function run(question, model) {
-  const talk = [{ from: 'person', text: question }];
-  // At most 5 rounds, so that the loop can never go round for ever. Part 3 comes back to that.
-  for (let round = 1; round <= 5; round += 1) {
-    const said = model(talk);
-    // A reply with no call is the answer.
-    if (!said.call) {
-      talk.push({ from: 'model', text: said.say });
-      return talk;
-    }
-    // Words it said beside the call, if any, are kept in the same line.
-    const words = said.say ? said.say + ' ' : '';
-    talk.push({ from: 'model', text: words + 'call ' + said.call + ' with ' + said.input });
-    let result = 'nothing';
-    // Run the tool the model asked for, and keep what it gives in result.
-    // TOOLS['letters'] is the tool called letters, and TOOLS['letters']('banana') runs it.
+# A stand-in for the model. It reads the talk, which is all that was said so far, in order.
+# Then it asks for a tool, or says words.
+# Curly brackets hold values by their names: last['text'] is the one named 'text'.
+# talk[-1] is the last of a list. f'...' is text with the value of what is in its { } put in.
+def model(talk):
+    last = talk[-1]
+    if last['from'] == 'tool':
+        return {'say': f'That makes {last["text"]}.'}
+    return {'call': 'calculator', 'input': '17 * 23'}
 
-    talk.push({ from: 'tool', text: String(result) });
-  }
-  return talk;
-}
 
-for (const one of run('What is 17 * 23?', model)) console.log(one.from + ': ' + one.text);
+# '17 * 23' gives 391. It knows + - and *. For anything else it gives an error, as text.
+def calculator(text):
+    # A sum is a number, a sign and a number, with one space before the sign and one after.
+    # re.fullmatch says whether the whole text fits a pattern. [0-9]+ is one digit or more.
+    # The r before a pattern keeps every \ in it as it is written.
+    if not re.fullmatch(r'-?[0-9]+(\.[0-9]+)? [-+*] -?[0-9]+(\.[0-9]+)?', text):
+        return f'error: "{text}" is no sum it knows. It knows + - and *, as in 17 * 23'
+    a, sign, b = text.split(' ')  # three pieces, and a name for each
+    # float('17') is the number 17.0. Of what is no number, as 'two', it stops the program,
+    # so the pattern is asked first.
+    if sign == '*':
+        result = float(a) * float(b)
+    elif sign == '+':  # else, if
+        result = float(a) + float(b)
+    else:
+        result = float(a) - float(b)
+    # `one if this else other` is `one` where this is so, and else `other`.
+    # A whole number goes back without its point: 391, and not 391.0.
+    return int(result) if result.is_integer() else result
+
+
+# 'banana' gives 6.
+def letters(text):
+    return len(text)
+
+
+# The tools by their names.
+TOOLS = {'calculator': calculator, 'letters': letters}
+
+
+def run(question, model):
+    talk = [{'from': 'person', 'text': question}]
+    # At most 5 rounds, so that the loop can never go round for ever. Part 3 comes back to that.
+    # `for turn in range(5)` does what is under it 5 times.
+    for turn in range(5):
+        said = model(talk)
+        # A reply with no call is the answer. said.get('call') is None, which is nothing, where
+        # said has no 'call'. said['call'] would stop the program there.
+        if not said.get('call'):
+            talk.append({'from': 'model', 'text': said['say']})  # append adds to the end of a list
+            return talk
+        # Words it said beside the call, if any, are kept in the same line.
+        words = said['say'] + ' ' if said.get('say') else ''
+        talk.append({'from': 'model', 'text': f'{words}call {said["call"]} with {said["input"]}'})
+        result = 'nothing'
+        # Run the tool the model asked for, and keep what it gives in result.
+        # TOOLS['letters'] is the tool called letters, and TOOLS['letters']('banana') runs it.
+
+        talk.append({'from': 'tool', 'text': str(result)})  # str makes text of a number
+    return talk
+
+
+for one in run('What is 17 * 23?', model):
+    print(f'{one["from"]}: {one["text"]}')
 ```
-```javascript tests
-{
-  const asks = (call, input) => (talk) => (talk.length > 1 ? { say: 'It gave ' + talk.at(-1).text + '.' } : { call, input });
-  const added = () => {
-    TOOLS.shout = (input) => input.toUpperCase();
-    try {
-      return run('Louder?', asks('shout', 'hey')).at(-1).text;
-    } finally {
-      delete TOOLS.shout;
-    }
-  };
-  check('the calculator is run, and the model answers with its result', () => run('What is 17 * 23?', model).at(-1).text, 'That makes 391.');
-  check('the result is in the talk, after the call', () => run('What is 17 * 23?', model)[2], { from: 'tool', text: '391' });
-  check('the tool is given what the model said, not always the same sum', () => run('And 2 + 2?', asks('calculator', '2 + 2')).at(-1).text, 'It gave 4.');
-  check('whichever tool the model asks for is the one that runs', () => run('How long is banana?', asks('letters', 'banana')).at(-1).text, 'It gave 6.');
-  check('also a tool that is put into TOOLS later', added, 'It gave HEY.');
-  check('the calculator still knows its three signs', () => [TOOLS.calculator('17 * 23'), TOOLS.calculator('17 + 23'), TOOLS.calculator('17 - 23')], [391, 40, -6]);
-  check('a sign it does not know gives an error that names it, and no wrong number', () => [String(TOOLS.calculator('17 / 23')).startsWith('error'), String(TOOLS.calculator('17 / 23')).includes('17 / 23')], [true, true]);
-  check('and so does all else that is not a number, a sign and a number', () => ['17*23', 'two + 2', '17 * 23 + 1', '17 * ', ' * 5', '17'].filter((sum) => !String(TOOLS.calculator(sum)).startsWith('error')), []);
-  check('a number may be less than nothing, or have a point in it', () => [TOOLS.calculator('-3 * 2'), TOOLS.calculator('3 * -2'), TOOLS.calculator('1.5 + 1.5'), TOOLS.calculator('0 * 5')], [-6, -6, 3, 0]);
-  check('that error goes back to the model as any result does', () => run('And 17 / 23?', asks('calculator', '17 / 23')).at(-1).text.startsWith('It gave error'));
-}
+```python tests
+def _asks(call, text):
+    """A model that makes one call, and then says what it gave."""
+    def asking(talk):
+        if len(talk) > 1:
+            return {'say': f'It gave {talk[-1]["text"]}.'}
+        return {'call': call, 'input': text}
+
+    return asking
+
+
+def _last(talk):
+    """The text of the last line of a talk, or None where there is no talk."""
+    return talk[-1]['text'] if talk else None
+
+
+def _added():
+    TOOLS['shout'] = lambda text: text.upper()
+    try:
+        return _last(run('Louder?', _asks('shout', 'hey')))
+    finally:
+        del TOOLS['shout']
+
+
+def _sum(text):
+    """What the calculator gives, as the text that goes into the talk."""
+    return str(TOOLS['calculator'](text))
+
+
+check('the calculator is run, and the model answers with its result', lambda: _last(run('What is 17 * 23?', model)), 'That makes 391.')
+check('the result is in the talk, after the call', lambda: run('What is 17 * 23?', model)[2], {'from': 'tool', 'text': '391'})
+check('the tool is given what the model said, not always the same sum', lambda: _last(run('And 2 + 2?', _asks('calculator', '2 + 2'))), 'It gave 4.')
+check('whichever tool the model asks for is the one that runs', lambda: _last(run('How long is banana?', _asks('letters', 'banana'))), 'It gave 6.')
+check('also a tool that is put into TOOLS later', _added, 'It gave HEY.')
+check('the calculator still knows its three signs', lambda: [_sum('17 * 23'), _sum('17 + 23'), _sum('17 - 23')], ['391', '40', '-6'])
+check('a sign it does not know gives an error that names it, and no wrong number', lambda: [_sum('17 / 23').startswith('error'), '17 / 23' in _sum('17 / 23')], [True, True])
+check('and so does all else that is not a number, a sign and a number', lambda: [one for one in ['17*23', 'two + 2', '17 * 23 + 1', '17 * ', ' * 5', '17'] if not _sum(one).startswith('error')], [])
+check('a number may be less than nothing, or have a point in it', lambda: [_sum('-3 * 2'), _sum('3 * -2'), _sum('1.5 + 1.5'), _sum('0 * 5')], ['-6', '-6', '3', '0'])
+check('that error goes back to the model as any result does', lambda: _last(run('And 17 / 23?', _asks('calculator', '17 / 23'))).startswith('It gave error'))
 ```
 ```done
 That is all a call of a tool is: the model writes what it wants, and your program does it.
 ```
-```javascript answer
-function model(talk) {
-  const last = talk[talk.length - 1];
-  if (last.from === 'tool') return { say: 'That makes ' + last.text + '.' };
-  return { call: 'calculator', input: '17 * 23' };
-}
+```python answer
+import re
 
-const TOOLS = {
-  calculator(input) {
-    // A sum is a number, a sign and a number, with one space before the sign and one after.
-    if (!/^-?\d+(\.\d+)? [-+*] -?\d+(\.\d+)?$/.test(input)) {
-      return 'error: "' + input + '" is no sum it knows. It knows + - and *, as in 17 * 23';
-    }
-    const [a, sign, b] = input.split(' ');
-    if (sign === '*') return Number(a) * Number(b);
-    if (sign === '+') return Number(a) + Number(b);
-    return Number(a) - Number(b);
-  },
-  letters(input) {
-    return input.length;
-  },
-};
 
-function run(question, model) {
-  const talk = [{ from: 'person', text: question }];
-  for (let round = 1; round <= 5; round += 1) {
-    const said = model(talk);
-    // A reply with no call is the answer.
-    if (!said.call) {
-      talk.push({ from: 'model', text: said.say });
-      return talk;
-    }
-    // Words it said beside the call, if any, are kept in the same line.
-    const words = said.say ? said.say + ' ' : '';
-    talk.push({ from: 'model', text: words + 'call ' + said.call + ' with ' + said.input });
-    let result = 'nothing';
-    result = TOOLS[said.call](said.input);
-    talk.push({ from: 'tool', text: String(result) });
-  }
-  return talk;
-}
+def model(talk):
+    last = talk[-1]
+    if last['from'] == 'tool':
+        return {'say': f'That makes {last["text"]}.'}
+    return {'call': 'calculator', 'input': '17 * 23'}
 
-for (const one of run('What is 17 * 23?', model)) console.log(one.from + ': ' + one.text);
+
+def calculator(text):
+    # A sum is a number, a sign and a number, with one space before the sign and one after.
+    if not re.fullmatch(r'-?[0-9]+(\.[0-9]+)? [-+*] -?[0-9]+(\.[0-9]+)?', text):
+        return f'error: "{text}" is no sum it knows. It knows + - and *, as in 17 * 23'
+    a, sign, b = text.split(' ')
+    if sign == '*':
+        result = float(a) * float(b)
+    elif sign == '+':
+        result = float(a) + float(b)
+    else:
+        result = float(a) - float(b)
+    return int(result) if result.is_integer() else result
+
+
+def letters(text):
+    return len(text)
+
+
+TOOLS = {'calculator': calculator, 'letters': letters}
+
+
+def run(question, model):
+    talk = [{'from': 'person', 'text': question}]
+    for turn in range(5):
+        said = model(talk)
+        # A reply with no call is the answer.
+        if not said.get('call'):
+            talk.append({'from': 'model', 'text': said['say']})
+            return talk
+        # Words it said beside the call, if any, are kept in the same line.
+        words = said['say'] + ' ' if said.get('say') else ''
+        talk.append({'from': 'model', 'text': f'{words}call {said["call"]} with {said["input"]}'})
+        result = TOOLS[said['call']](said['input'])
+        talk.append({'from': 'tool', 'text': str(result)})
+    return talk
+
+
+for one in run('What is 17 * 23?', model):
+    print(f'{one["from"]}: {one["text"]}')
 ```
 
 ## A tool that is not there
-A model may ask for a tool that does not exist, or misspell one. Run as it is, `TOOLS[said.call]` is then nothing, and calling it stops the whole program with an error.
+A model may ask for a tool that does not exist, or misspell one. Run as it is, `TOOLS[said['call']]` then finds nothing, and stops the whole program with an error.
 
 Better to hand the model its mistake as text, as the calculator does with a sum it cannot read. The model reads it next round, and can try again.
 
-> **Then.** Write `use(name, input)`: what the tool of that name gives, or `error: there is no tool called` and the name.
+> **Then.** Write `use(name, text)`: what the tool of that name gives, or `error: there is no tool called` and the name.
 
-```javascript start use.js on
-// A tool's result, or its absence said as text the model can read.
-// `Object.hasOwn(TOOLS, name)` says whether there is a tool of that name.
-function use(name, input) {
-  return TOOLS[name](input);
-}
+```python start use.py on
+# A tool's result, or its absence said as text the model can read.
+# TOOLS[name] stops the program where there is no tool of that name.
+# `name in TOOLS` says whether there is one.
+def use(name, text):
+    return TOOLS[name](text)
 
-console.log(use('calculator', '2 + 2'));
-console.log(use('letters', 'banana'));
+
+print(use('calculator', '2 + 2'))
+print(use('letters', 'banana'))
 ```
-```javascript tests
-check('a tool there is runs', () => use('calculator', '2 + 2'), 4);
-check('and so does the other', () => use('letters', 'banana'), 6);
-check('one that is not there is said so', () => use('weather', 'today'), 'error: there is no tool called weather');
-check('nor is a name every object has, as toString', () => use('toString', ''), 'error: there is no tool called toString');
+```python tests
+check('a tool there is runs', lambda: use('calculator', '2 + 2'), 4)
+check('and so does the other', lambda: use('letters', 'banana'), 6)
+check('one that is not there is said so', lambda: use('weather', 'today'), 'error: there is no tool called weather')
+check('and so is one that is misspelt', lambda: use('leters', 'banana'), 'error: there is no tool called leters')
 ```
 ```done
 A mistake of the model's is now one more line of the talk, not the end of the program. Real agents do the same with a tool's own failures: the error goes back as its result.
 ```
-```javascript answer
-function model(talk) {
-  const last = talk[talk.length - 1];
-  if (last.from === 'tool') return { say: 'That makes ' + last.text + '.' };
-  return { call: 'calculator', input: '17 * 23' };
-}
+```python answer
+import re
 
-const TOOLS = {
-  calculator(input) {
-    // A sum is a number, a sign and a number, with one space before the sign and one after.
-    if (!/^-?\d+(\.\d+)? [-+*] -?\d+(\.\d+)?$/.test(input)) {
-      return 'error: "' + input + '" is no sum it knows. It knows + - and *, as in 17 * 23';
-    }
-    const [a, sign, b] = input.split(' ');
-    if (sign === '*') return Number(a) * Number(b);
-    if (sign === '+') return Number(a) + Number(b);
-    return Number(a) - Number(b);
-  },
-  letters(input) {
-    return input.length;
-  },
-};
 
-function run(question, model) {
-  const talk = [{ from: 'person', text: question }];
-  for (let round = 1; round <= 5; round += 1) {
-    const said = model(talk);
-    // A reply with no call is the answer.
-    if (!said.call) {
-      talk.push({ from: 'model', text: said.say });
-      return talk;
-    }
-    // Words it said beside the call, if any, are kept in the same line.
-    const words = said.say ? said.say + ' ' : '';
-    talk.push({ from: 'model', text: words + 'call ' + said.call + ' with ' + said.input });
-    let result = 'nothing';
-    result = TOOLS[said.call](said.input);
-    talk.push({ from: 'tool', text: String(result) });
-  }
-  return talk;
-}
+def model(talk):
+    last = talk[-1]
+    if last['from'] == 'tool':
+        return {'say': f'That makes {last["text"]}.'}
+    return {'call': 'calculator', 'input': '17 * 23'}
 
-for (const one of run('What is 17 * 23?', model)) console.log(one.from + ': ' + one.text);
 
-function use(name, input) {
-  if (!Object.hasOwn(TOOLS, name)) return 'error: there is no tool called ' + name;
-  return TOOLS[name](input);
-}
+def calculator(text):
+    # A sum is a number, a sign and a number, with one space before the sign and one after.
+    if not re.fullmatch(r'-?[0-9]+(\.[0-9]+)? [-+*] -?[0-9]+(\.[0-9]+)?', text):
+        return f'error: "{text}" is no sum it knows. It knows + - and *, as in 17 * 23'
+    a, sign, b = text.split(' ')
+    if sign == '*':
+        result = float(a) * float(b)
+    elif sign == '+':
+        result = float(a) + float(b)
+    else:
+        result = float(a) - float(b)
+    return int(result) if result.is_integer() else result
 
-console.log(use('calculator', '2 + 2'));
-console.log(use('letters', 'banana'));
+
+def letters(text):
+    return len(text)
+
+
+TOOLS = {'calculator': calculator, 'letters': letters}
+
+
+def run(question, model):
+    talk = [{'from': 'person', 'text': question}]
+    for turn in range(5):
+        said = model(talk)
+        # A reply with no call is the answer.
+        if not said.get('call'):
+            talk.append({'from': 'model', 'text': said['say']})
+            return talk
+        # Words it said beside the call, if any, are kept in the same line.
+        words = said['say'] + ' ' if said.get('say') else ''
+        talk.append({'from': 'model', 'text': f'{words}call {said["call"]} with {said["input"]}'})
+        result = TOOLS[said['call']](said['input'])
+        talk.append({'from': 'tool', 'text': str(result)})
+    return talk
+
+
+for one in run('What is 17 * 23?', model):
+    print(f'{one["from"]}: {one["text"]}')
+
+
+def use(name, text):
+    if name not in TOOLS:
+        return f'error: there is no tool called {name}'
+    return TOOLS[name](text)
+
+
+print(use('calculator', '2 + 2'))
+print(use('letters', 'banana'))
 ```
 
 # The result goes back in
@@ -237,126 +290,163 @@ The loop below runs each tool, and then throws the result away. What will the mo
 
 **In practice.** A shopping assistant can ask a tool for a price and use the result in its reply. Keeping earlier tool results in the conversation takes more room in the model's window.
 
-> **Try it.** After the tool has run, push its result onto `talk`, as `{ from: 'tool', text: String(result) }`.
+> **Try it.** After the tool has run, append its result to `talk`, as `{'from': 'tool', 'text': str(result)}`.
 
-```javascript start back.js
-// The stand-in counts the results in the talk, and so knows how far it has come.
-function model(talk) {
-  const results = talk.filter((one) => one.from === 'tool').map((one) => one.text);
-  if (results.length === 0) return { call: 'price', input: 'pencil' };
-  if (results.length === 1) return { call: 'calculator', input: results[0] + ' * 6' };
-  return { say: 'Six pencils cost ' + results[1] + ' cents.' };
-}
+```python start back.py id=agents1-back-py
+import re
 
-const PRICES = { pencil: 12, pen: 30, ruler: 45 };
-const TOOLS = {
-  // 'pencil' gives 12, its price in cents. A thing with no price gives an error, as text.
-  price(input) {
-    return Object.hasOwn(PRICES, input) ? PRICES[input] : 'error: no price for ' + input;
-  },
-  // '12 * 6' gives 72. It knows + - and *. For anything else it gives an error, as text.
-  calculator(input) {
-    // A sum is a number, a sign and a number, with one space before the sign and one after.
-    if (!/^-?\d+(\.\d+)? [-+*] -?\d+(\.\d+)?$/.test(input)) {
-      return 'error: "' + input + '" is no sum it knows. It knows + - and *, as in 17 * 23';
-    }
-    const [a, sign, b] = input.split(' ');
-    if (sign === '*') return Number(a) * Number(b);
-    if (sign === '+') return Number(a) + Number(b);
-    return Number(a) - Number(b);
-  },
-};
 
-function run(question, model) {
-  const talk = [{ from: 'person', text: question }];
-  for (let round = 1; round <= 4; round += 1) {
-    const said = model(talk);
-    // A reply with no call is the answer.
-    if (!said.call) {
-      talk.push({ from: 'model', text: said.say });
-      return talk;
-    }
-    // Words it said beside the call, if any, are kept in the same line.
-    const words = said.say ? said.say + ' ' : '';
-    talk.push({ from: 'model', text: words + 'call ' + said.call + ' with ' + said.input });
-    const result = TOOLS[said.call](said.input);
-    // The result is thrown away here. Push it onto talk, so that the model reads it next round.
+# The stand-in counts the results in the talk, and so knows how far it has come.
+# [one['text'] for one in talk if ...] is a new list: the text of each line where the `if` holds.
+def model(talk):
+    results = [one['text'] for one in talk if one['from'] == 'tool']
+    if len(results) == 0:
+        return {'call': 'price', 'input': 'pencil'}
+    if len(results) == 1:
+        return {'call': 'calculator', 'input': f'{results[0]} * 6'}
+    return {'say': f'Six pencils cost {results[1]} cents.'}
 
-  }
-  talk.push({ from: 'program', text: 'The rounds ran out.' });
-  return talk;
-}
 
-for (const one of run('What do six pencils cost?', model)) console.log(one.from + ': ' + one.text);
+PRICES = {'pencil': 12, 'pen': 30, 'ruler': 45}
+
+
+# 'pencil' gives 12, its price in cents. A thing with no price gives an error, as text.
+# PRICES.get(thing, other) is the price under that name, or `other` where there is none.
+def price(thing):
+    return PRICES.get(thing, f'error: no price for {thing}')
+
+
+# '12 * 6' gives 72. It knows + - and *. For anything else it gives an error, as text.
+def calculator(text):
+    # A sum is a number, a sign and a number, with one space before the sign and one after.
+    if not re.fullmatch(r'-?[0-9]+(\.[0-9]+)? [-+*] -?[0-9]+(\.[0-9]+)?', text):
+        return f'error: "{text}" is no sum it knows. It knows + - and *, as in 17 * 23'
+    a, sign, b = text.split(' ')
+    if sign == '*':
+        result = float(a) * float(b)
+    elif sign == '+':
+        result = float(a) + float(b)
+    else:
+        result = float(a) - float(b)
+    # A whole number goes back without its point.
+    return int(result) if result.is_integer() else result
+
+
+TOOLS = {'price': price, 'calculator': calculator}
+
+
+def run(question, model):
+    talk = [{'from': 'person', 'text': question}]
+    for turn in range(4):  # at most 4 rounds
+        said = model(talk)
+        # A reply with no call is the answer.
+        if not said.get('call'):
+            talk.append({'from': 'model', 'text': said['say']})
+            return talk
+        # Words it said beside the call, if any, are kept in the same line.
+        words = said['say'] + ' ' if said.get('say') else ''
+        talk.append({'from': 'model', 'text': f'{words}call {said["call"]} with {said["input"]}'})
+        result = TOOLS[said['call']](said['input'])
+        # The result is thrown away here. Append it to talk, so that the model reads it next round.
+
+    talk.append({'from': 'program', 'text': 'The rounds ran out.'})
+    return talk
+
+
+for one in run('What do six pencils cost?', model):
+    print(f'{one["from"]}: {one["text"]}')
 ```
-```javascript tests
-{
-  const asks = (call, input) => (talk) => (talk.at(-1).from === 'tool' ? { say: 'It gave ' + talk.at(-1).text + '.' } : { call, input });
-  const words = () => {
-    TOOLS.colour = () => 'red';
-    try {
-      return run('Which colour?', asks('colour', 'pen')).at(-1).text;
-    } finally {
-      delete TOOLS.colour;
-    }
-  };
-  check('the model reads the price, multiplies, and answers', () => run('What do six pencils cost?', model).at(-1).text, 'Six pencils cost 72 cents.');
-  check('each result comes after the call that asked for it', () => run('What do six pencils cost?', model).map((one) => one.from), ['person', 'model', 'tool', 'model', 'tool', 'model']);
-  check('each result is in the talk as text', () => run('What do six pencils cost?', model).filter((one) => one.from === 'tool').map((one) => one.text), ['12', '72']);
-  check('it is the result of the tool that ran, whichever that was', () => run('And a pen?', asks('price', 'pen')).at(-1).text, 'It gave 30.');
-  check('a result that is words goes back as well as a number', words, 'It gave red.');
-  check('a sign the calculator does not know gives an error, and no wrong number', () => [String(TOOLS.calculator('12 / 6')).startsWith('error'), TOOLS.calculator('12 - 6')], [true, 6]);
-  check('and that error goes back to the model too', () => run('And 12 / 6?', asks('calculator', '12 / 6')).at(-1).text.startsWith('It gave error'));
-}
+```python tests
+def _asks(call, text):
+    """A model that makes one call, and then says what it gave."""
+    def asking(talk):
+        if talk[-1]['from'] == 'tool':
+            return {'say': f'It gave {talk[-1]["text"]}.'}
+        return {'call': call, 'input': text}
+
+    return asking
+
+
+def _last(talk):
+    """The text of the last line of a talk, or None where there is no talk."""
+    return talk[-1]['text'] if talk else None
+
+
+def _words():
+    TOOLS['colour'] = lambda text: 'red'
+    try:
+        return _last(run('Which colour?', _asks('colour', 'pen')))
+    finally:
+        del TOOLS['colour']
+
+
+check('the model reads the price, multiplies, and answers', lambda: _last(run('What do six pencils cost?', model)), 'Six pencils cost 72 cents.')
+check('each result comes after the call that asked for it', lambda: [one['from'] for one in run('What do six pencils cost?', model)], ['person', 'model', 'tool', 'model', 'tool', 'model'])
+check('each result is in the talk as text', lambda: [one['text'] for one in run('What do six pencils cost?', model) if one['from'] == 'tool'], ['12', '72'])
+check('it is the result of the tool that ran, whichever that was', lambda: _last(run('And a pen?', _asks('price', 'pen'))), 'It gave 30.')
+check('a result that is words goes back as well as a number', _words, 'It gave red.')
+check('a sign the calculator does not know gives an error, and no wrong number', lambda: [str(TOOLS['calculator']('12 / 6')).startswith('error'), TOOLS['calculator']('12 - 6')], [True, 6])
+check('and that error goes back to the model too', lambda: _last(run('And 12 / 6?', _asks('calculator', '12 / 6'))).startswith('It gave error'))
 ```
 ```done
 The talk is all the model has. Whatever it should know has to be in it.
 ```
-```javascript answer
-function model(talk) {
-  const results = talk.filter((one) => one.from === 'tool').map((one) => one.text);
-  if (results.length === 0) return { call: 'price', input: 'pencil' };
-  if (results.length === 1) return { call: 'calculator', input: results[0] + ' * 6' };
-  return { say: 'Six pencils cost ' + results[1] + ' cents.' };
-}
+```python answer
+import re
 
-const PRICES = { pencil: 12, pen: 30, ruler: 45 };
-const TOOLS = {
-  price(input) {
-    return Object.hasOwn(PRICES, input) ? PRICES[input] : 'error: no price for ' + input;
-  },
-  calculator(input) {
-    // A sum is a number, a sign and a number, with one space before the sign and one after.
-    if (!/^-?\d+(\.\d+)? [-+*] -?\d+(\.\d+)?$/.test(input)) {
-      return 'error: "' + input + '" is no sum it knows. It knows + - and *, as in 17 * 23';
-    }
-    const [a, sign, b] = input.split(' ');
-    if (sign === '*') return Number(a) * Number(b);
-    if (sign === '+') return Number(a) + Number(b);
-    return Number(a) - Number(b);
-  },
-};
 
-function run(question, model) {
-  const talk = [{ from: 'person', text: question }];
-  for (let round = 1; round <= 4; round += 1) {
-    const said = model(talk);
-    // A reply with no call is the answer.
-    if (!said.call) {
-      talk.push({ from: 'model', text: said.say });
-      return talk;
-    }
-    // Words it said beside the call, if any, are kept in the same line.
-    const words = said.say ? said.say + ' ' : '';
-    talk.push({ from: 'model', text: words + 'call ' + said.call + ' with ' + said.input });
-    const result = TOOLS[said.call](said.input);
-    talk.push({ from: 'tool', text: String(result) });
-  }
-  talk.push({ from: 'program', text: 'The rounds ran out.' });
-  return talk;
-}
+def model(talk):
+    results = [one['text'] for one in talk if one['from'] == 'tool']
+    if len(results) == 0:
+        return {'call': 'price', 'input': 'pencil'}
+    if len(results) == 1:
+        return {'call': 'calculator', 'input': f'{results[0]} * 6'}
+    return {'say': f'Six pencils cost {results[1]} cents.'}
 
-for (const one of run('What do six pencils cost?', model)) console.log(one.from + ': ' + one.text);
+
+PRICES = {'pencil': 12, 'pen': 30, 'ruler': 45}
+
+
+def price(thing):
+    return PRICES.get(thing, f'error: no price for {thing}')
+
+
+def calculator(text):
+    # A sum is a number, a sign and a number, with one space before the sign and one after.
+    if not re.fullmatch(r'-?[0-9]+(\.[0-9]+)? [-+*] -?[0-9]+(\.[0-9]+)?', text):
+        return f'error: "{text}" is no sum it knows. It knows + - and *, as in 17 * 23'
+    a, sign, b = text.split(' ')
+    if sign == '*':
+        result = float(a) * float(b)
+    elif sign == '+':
+        result = float(a) + float(b)
+    else:
+        result = float(a) - float(b)
+    return int(result) if result.is_integer() else result
+
+
+TOOLS = {'price': price, 'calculator': calculator}
+
+
+def run(question, model):
+    talk = [{'from': 'person', 'text': question}]
+    for turn in range(4):
+        said = model(talk)
+        # A reply with no call is the answer.
+        if not said.get('call'):
+            talk.append({'from': 'model', 'text': said['say']})
+            return talk
+        # Words it said beside the call, if any, are kept in the same line.
+        words = said['say'] + ' ' if said.get('say') else ''
+        talk.append({'from': 'model', 'text': f'{words}call {said["call"]} with {said["input"]}'})
+        result = TOOLS[said['call']](said['input'])
+        talk.append({'from': 'tool', 'text': str(result)})
+    talk.append({'from': 'program', 'text': 'The rounds ran out.'})
+    return talk
+
+
+for one in run('What do six pencils cost?', model):
+    print(f'{one["from"]}: {one["text"]}')
 ```
 
 ## Each round is longer
@@ -366,86 +456,107 @@ How many words is the model handed in its third round, here? Decide, then run.
 
 > **Then.** Write `handed(talk)`: for each line from the model, how many words all the lines before it hold.
 
-```javascript start handed.js on
-// For each line of the talk that is from the model: the words of every line before it.
-// `text.split(' ').length` is how many words a text holds.
-function handed(talk) {
-  return [];
-}
+```python start handed.py on
+# For each line of the talk that is from the model: the words of every line before it.
+# `len(text.split(' '))` is how many words a text holds.
+def handed(talk):
+    return []
 
-const pencils = handed(run('What do six pencils cost?', model));
-console.log('Words handed each round:', pencils);
-if (pencils.length) console.log('@bars words-handed-each-round', JSON.stringify(pencils));
+
+pencils = handed(run('What do six pencils cost?', model))
+print('Words handed each round:', pencils)
+if pencils:  # so only where the list has something in it
+    print('@bars words-handed-each-round', pencils)
 ```
-```javascript tests
-const short = [{ from: 'person', text: 'a b' }, { from: 'model', text: 'c' }, { from: 'tool', text: 'd e f' }, { from: 'model', text: 'g' }];
-check('two rounds, two counts', () => handed(short), [2, 6]);
-check('a question alone, answered at once', () => handed([{ from: 'person', text: 'hi there' }, { from: 'model', text: 'hello' }]), [2]);
-check('three rounds for the pencils', () => handed(run('What do six pencils cost?', model)).length, 3);
-check('each round is handed more than the one before', () => handed(run('What do six pencils cost?', model)).every((one, at, all) => at === 0 || one > all[at - 1]));
+```python tests
+_short = [{'from': 'person', 'text': 'a b'}, {'from': 'model', 'text': 'c'}, {'from': 'tool', 'text': 'd e f'}, {'from': 'model', 'text': 'g'}]
+
+
+def _climbs(counts):
+    """Whether each count is more than the one before it."""
+    return all(before < one for before, one in zip(counts, counts[1:]))
+
+
+check('two rounds, two counts', lambda: handed(_short), [2, 6])
+check('a question alone, answered at once', lambda: handed([{'from': 'person', 'text': 'hi there'}, {'from': 'model', 'text': 'hello'}]), [2])
+check('three rounds for the pencils', lambda: len(handed(run('What do six pencils cost?', model))), 3)
+check('each round is handed more than the one before', lambda: _climbs(handed(run('What do six pencils cost?', model))))
 ```
 ```done
 Every round hands over all of the rounds before. An agent of fifty calls reads its first lines fifty times, which is why long tasks are summed up as they go, or split among agents that each see less.
 ```
-```javascript answer
-function model(talk) {
-  const results = talk.filter((one) => one.from === 'tool').map((one) => one.text);
-  if (results.length === 0) return { call: 'price', input: 'pencil' };
-  if (results.length === 1) return { call: 'calculator', input: results[0] + ' * 6' };
-  return { say: 'Six pencils cost ' + results[1] + ' cents.' };
-}
+```python answer
+import re
 
-const PRICES = { pencil: 12, pen: 30, ruler: 45 };
-const TOOLS = {
-  price(input) {
-    return Object.hasOwn(PRICES, input) ? PRICES[input] : 'error: no price for ' + input;
-  },
-  calculator(input) {
-    // A sum is a number, a sign and a number, with one space before the sign and one after.
-    if (!/^-?\d+(\.\d+)? [-+*] -?\d+(\.\d+)?$/.test(input)) {
-      return 'error: "' + input + '" is no sum it knows. It knows + - and *, as in 17 * 23';
-    }
-    const [a, sign, b] = input.split(' ');
-    if (sign === '*') return Number(a) * Number(b);
-    if (sign === '+') return Number(a) + Number(b);
-    return Number(a) - Number(b);
-  },
-};
 
-function run(question, model) {
-  const talk = [{ from: 'person', text: question }];
-  for (let round = 1; round <= 4; round += 1) {
-    const said = model(talk);
-    // A reply with no call is the answer.
-    if (!said.call) {
-      talk.push({ from: 'model', text: said.say });
-      return talk;
-    }
-    // Words it said beside the call, if any, are kept in the same line.
-    const words = said.say ? said.say + ' ' : '';
-    talk.push({ from: 'model', text: words + 'call ' + said.call + ' with ' + said.input });
-    const result = TOOLS[said.call](said.input);
-    talk.push({ from: 'tool', text: String(result) });
-  }
-  talk.push({ from: 'program', text: 'The rounds ran out.' });
-  return talk;
-}
+def model(talk):
+    results = [one['text'] for one in talk if one['from'] == 'tool']
+    if len(results) == 0:
+        return {'call': 'price', 'input': 'pencil'}
+    if len(results) == 1:
+        return {'call': 'calculator', 'input': f'{results[0]} * 6'}
+    return {'say': f'Six pencils cost {results[1]} cents.'}
 
-for (const one of run('What do six pencils cost?', model)) console.log(one.from + ': ' + one.text);
 
-function handed(talk) {
-  const out = [];
-  let words = 0;
-  for (const one of talk) {
-    if (one.from === 'model') out.push(words);
-    words += one.text.split(' ').length;
-  }
-  return out;
-}
+PRICES = {'pencil': 12, 'pen': 30, 'ruler': 45}
 
-const pencils = handed(run('What do six pencils cost?', model));
-console.log('Words handed each round:', pencils);
-if (pencils.length) console.log('@bars words-handed-each-round', JSON.stringify(pencils));
+
+def price(thing):
+    return PRICES.get(thing, f'error: no price for {thing}')
+
+
+def calculator(text):
+    # A sum is a number, a sign and a number, with one space before the sign and one after.
+    if not re.fullmatch(r'-?[0-9]+(\.[0-9]+)? [-+*] -?[0-9]+(\.[0-9]+)?', text):
+        return f'error: "{text}" is no sum it knows. It knows + - and *, as in 17 * 23'
+    a, sign, b = text.split(' ')
+    if sign == '*':
+        result = float(a) * float(b)
+    elif sign == '+':
+        result = float(a) + float(b)
+    else:
+        result = float(a) - float(b)
+    return int(result) if result.is_integer() else result
+
+
+TOOLS = {'price': price, 'calculator': calculator}
+
+
+def run(question, model):
+    talk = [{'from': 'person', 'text': question}]
+    for turn in range(4):
+        said = model(talk)
+        # A reply with no call is the answer.
+        if not said.get('call'):
+            talk.append({'from': 'model', 'text': said['say']})
+            return talk
+        # Words it said beside the call, if any, are kept in the same line.
+        words = said['say'] + ' ' if said.get('say') else ''
+        talk.append({'from': 'model', 'text': f'{words}call {said["call"]} with {said["input"]}'})
+        result = TOOLS[said['call']](said['input'])
+        talk.append({'from': 'tool', 'text': str(result)})
+    talk.append({'from': 'program', 'text': 'The rounds ran out.'})
+    return talk
+
+
+for one in run('What do six pencils cost?', model):
+    print(f'{one["from"]}: {one["text"]}')
+
+
+def handed(talk):
+    counts = []
+    words = 0
+    for one in talk:
+        if one['from'] == 'model':
+            counts.append(words)
+        words += len(one['text'].split(' '))
+    return counts
+
+
+pencils = handed(run('What do six pencils cost?', model))
+print('Words handed each round:', pencils)
+if pencils:
+    print('@bars words-handed-each-round', pencils)
 ```
 
 # Knowing when to stop
@@ -460,145 +571,194 @@ The sign is that the model asks for **no tool**. In these labs, a reply with no 
 
 > **Try it.** Change `run` so that it stops when the model asks for no tool, whatever it says.
 
-```javascript start stop.js
-// The stand-in greets, or looks up two prices and adds them.
-// With its first call it says a few words as well, as a real model often does.
-function model(talk) {
-  if (!talk[0].text.includes('cost')) return { say: 'Hello! Ask me what things cost.' };
-  const results = talk.filter((one) => one.from === 'tool').map((one) => one.text);
-  if (results.length === 0) return { say: 'Let me look that up.', call: 'price', input: 'pencil' };
-  if (results.length === 1) return { call: 'price', input: 'pen' };
-  if (results.length === 2) return { call: 'calculator', input: results[0] + ' + ' + results[1] };
-  return { say: 'Together they cost ' + results[2] + ' cents.' };
-}
+```python start stop.py id=agents1-stop-py
+import re
 
-const PRICES = { pencil: 12, pen: 30, ruler: 45 };
-const TOOLS = {
-  price(input) {
-    return Object.hasOwn(PRICES, input) ? PRICES[input] : 'error: no price for ' + input;
-  },
-  // It knows + - and *. For anything else it gives an error, as text.
-  calculator(input) {
-    // A sum is a number, a sign and a number, with one space before the sign and one after.
-    if (!/^-?\d+(\.\d+)? [-+*] -?\d+(\.\d+)?$/.test(input)) {
-      return 'error: "' + input + '" is no sum it knows. It knows + - and *, as in 17 * 23';
-    }
-    const [a, sign, b] = input.split(' ');
-    if (sign === '*') return Number(a) * Number(b);
-    if (sign === '+') return Number(a) + Number(b);
-    return Number(a) - Number(b);
-  },
-};
 
-function run(question, model) {
-  const talk = [{ from: 'person', text: question }];
-  // 12 is a far limit, so that the loop can never go round for ever.
-  for (let round = 1; round <= 12; round += 1) {
-    const said = model(talk);
-    // The loop takes any words for the answer, and stops there.
-    if (said.say) {
-      talk.push({ from: 'model', text: said.say });
-      return talk;
-    }
-    // Words it said beside the call, if any, are kept in the same line.
-    const words = said.say ? said.say + ' ' : '';
-    talk.push({ from: 'model', text: words + 'call ' + said.call + ' with ' + said.input });
-    talk.push({ from: 'tool', text: String(TOOLS[said.call](said.input)) });
-  }
-  return talk;
-}
+# The stand-in greets, or looks up two prices and adds them.
+# With its first call it says a few words as well, as a real model often does.
+def model(talk):
+    if 'cost' not in talk[0]['text']:  # of a text, `in` asks for a part of it
+        return {'say': 'Hello! Ask me what things cost.'}
+    results = [one['text'] for one in talk if one['from'] == 'tool']
+    if len(results) == 0:
+        return {'say': 'Let me look that up.', 'call': 'price', 'input': 'pencil'}
+    if len(results) == 1:
+        return {'call': 'price', 'input': 'pen'}
+    if len(results) == 2:
+        return {'call': 'calculator', 'input': f'{results[0]} + {results[1]}'}
+    return {'say': f'Together they cost {results[2]} cents.'}
 
-for (const question of ['Hello', 'What do a pencil and a pen cost?']) {
-  for (const one of run(question, model)) console.log(one.from + ': ' + one.text);
-  console.log('');
-}
+
+PRICES = {'pencil': 12, 'pen': 30, 'ruler': 45}
+
+
+def price(thing):
+    return PRICES.get(thing, f'error: no price for {thing}')
+
+
+# It knows + - and *. For anything else it gives an error, as text.
+def calculator(text):
+    # A sum is a number, a sign and a number, with one space before the sign and one after.
+    if not re.fullmatch(r'-?[0-9]+(\.[0-9]+)? [-+*] -?[0-9]+(\.[0-9]+)?', text):
+        return f'error: "{text}" is no sum it knows. It knows + - and *, as in 17 * 23'
+    a, sign, b = text.split(' ')
+    if sign == '*':
+        result = float(a) * float(b)
+    elif sign == '+':
+        result = float(a) + float(b)
+    else:
+        result = float(a) - float(b)
+    # A whole number goes back without its point.
+    return int(result) if result.is_integer() else result
+
+
+TOOLS = {'price': price, 'calculator': calculator}
+
+
+def run(question, model):
+    talk = [{'from': 'person', 'text': question}]
+    # 12 is a far limit, so that the loop can never go round for ever.
+    for turn in range(12):
+        said = model(talk)
+        # The loop takes any words for the answer, and stops there.
+        # said.get('say') is None, which is nothing, where said has no 'say'.
+        if said.get('say'):
+            talk.append({'from': 'model', 'text': said['say']})
+            return talk
+        # Words it said beside the call, if any, are kept in the same line.
+        words = said['say'] + ' ' if said.get('say') else ''
+        talk.append({'from': 'model', 'text': f'{words}call {said["call"]} with {said["input"]}'})
+        talk.append({'from': 'tool', 'text': str(TOOLS[said['call']](said['input']))})
+    return talk
+
+
+for question in ['Hello', 'What do a pencil and a pen cost?']:
+    for one in run(question, model):
+        print(f'{one["from"]}: {one["text"]}')
+    print()
 ```
-```javascript tests
-{
-  const many = (talk) => (talk.length < 15 ? { call: 'calculator', input: talk.length + ' + 1' } : { say: 'Counted.' });
-  // A model that says words beside each of three calls, and then answers.
-  const chatty = (talk) => (talk.length < 7 ? { say: 'One more.', call: 'calculator', input: talk.length + ' + 1' } : { say: 'That is all.' });
-  const prices = 'What do a pencil and a pen cost?';
-  check('a greeting takes one round: the model is asked once', () => run('Hello', model).filter((one) => one.from === 'model').length, 1);
-  check('and what it said is in the talk', () => run('Hello', model).map((one) => one.text), ['Hello', 'Hello! Ask me what things cost.']);
-  check('words said beside a call do not end it: they are kept, and the tool runs', () => run(prices, model).slice(1, 3).map((one) => one.from + ': ' + one.text), ['model: Let me look that up. call price with pencil', 'tool: 12']);
-  check('the prices take three tools, and then the answer ends it', () => run(prices, model).map((one) => one.text).slice(-3), ['call calculator with 12 + 30', '42', 'Together they cost 42 cents.']);
-  check('the answer to the prices is said once', () => run(prices, model).length, 8);
-  check('a model that says words beside every call is heard out', () => run('Count', chatty).map((one) => one.from + ': ' + one.text), ['person: Count', 'model: One more. call calculator with 1 + 1', 'tool: 2', 'model: One more. call calculator with 3 + 1', 'tool: 4', 'model: One more. call calculator with 5 + 1', 'tool: 6', 'model: That is all.']);
-  check('a question of seven tools runs all seven', () => run('Count', many).filter((one) => one.from === 'tool').length, 7);
-  check('and its last line is what the model said', () => run('Count', many).at(-1), { from: 'model', text: 'Counted.' });
-  check('a sign the calculator does not know gives an error, and no wrong number', () => [String(TOOLS.calculator('12 / 30')).startsWith('error'), TOOLS.calculator('12 - 30')], [true, -18]);
-}
+```python tests
+def _many(talk):
+    """A model that makes seven calls, and then answers."""
+    if len(talk) < 15:
+        return {'call': 'calculator', 'input': f'{len(talk)} + 1'}
+    return {'say': 'Counted.'}
+
+
+def _chatty(talk):
+    """A model that says words beside each of three calls, and then answers."""
+    if len(talk) < 7:
+        return {'say': 'One more.', 'call': 'calculator', 'input': f'{len(talk)} + 1'}
+    return {'say': 'That is all.'}
+
+
+def _lines(talk):
+    """The talk as it is printed: who each line is from, and its text."""
+    return [f'{one["from"]}: {one["text"]}' for one in talk]
+
+
+def _count(talk, who):
+    return len([one for one in talk if one['from'] == who])
+
+
+_prices = 'What do a pencil and a pen cost?'
+
+check('a greeting takes one round: the model is asked once', lambda: _count(run('Hello', model), 'model'), 1)
+check('and what it said is in the talk', lambda: [one['text'] for one in run('Hello', model)], ['Hello', 'Hello! Ask me what things cost.'])
+check('words said beside a call do not end it: they are kept, and the tool runs', lambda: _lines(run(_prices, model))[1:3], ['model: Let me look that up. call price with pencil', 'tool: 12'])
+check('the prices take three tools, and then the answer ends it', lambda: [one['text'] for one in run(_prices, model)][-3:], ['call calculator with 12 + 30', '42', 'Together they cost 42 cents.'])
+check('the answer to the prices is said once', lambda: len(run(_prices, model)), 8)
+check('a model that says words beside every call is heard out', lambda: _lines(run('Count', _chatty)), ['person: Count', 'model: One more. call calculator with 1 + 1', 'tool: 2', 'model: One more. call calculator with 3 + 1', 'tool: 4', 'model: One more. call calculator with 5 + 1', 'tool: 6', 'model: That is all.'])
+check('a question of seven tools runs all seven', lambda: _count(run('Count', _many), 'tool'), 7)
+check('and its last line is what the model said', lambda: run('Count', _many)[-1], {'from': 'model', 'text': 'Counted.'})
+check('a sign the calculator does not know gives an error, and no wrong number', lambda: [str(TOOLS['calculator']('12 / 30')).startswith('error'), TOOLS['calculator']('12 - 30')], [True, -18])
 ```
 ```done
 The model is done when it asks for nothing more. A real service also says why a reply ended, since one can be cut short: look at that too. And a model that never stops asking? Part 3 comes to that.
 ```
-```javascript answer
-function model(talk) {
-  if (!talk[0].text.includes('cost')) return { say: 'Hello! Ask me what things cost.' };
-  const results = talk.filter((one) => one.from === 'tool').map((one) => one.text);
-  if (results.length === 0) return { say: 'Let me look that up.', call: 'price', input: 'pencil' };
-  if (results.length === 1) return { call: 'price', input: 'pen' };
-  if (results.length === 2) return { call: 'calculator', input: results[0] + ' + ' + results[1] };
-  return { say: 'Together they cost ' + results[2] + ' cents.' };
-}
+```python answer
+import re
 
-const PRICES = { pencil: 12, pen: 30, ruler: 45 };
-const TOOLS = {
-  price(input) {
-    return Object.hasOwn(PRICES, input) ? PRICES[input] : 'error: no price for ' + input;
-  },
-  calculator(input) {
-    // A sum is a number, a sign and a number, with one space before the sign and one after.
-    if (!/^-?\d+(\.\d+)? [-+*] -?\d+(\.\d+)?$/.test(input)) {
-      return 'error: "' + input + '" is no sum it knows. It knows + - and *, as in 17 * 23';
-    }
-    const [a, sign, b] = input.split(' ');
-    if (sign === '*') return Number(a) * Number(b);
-    if (sign === '+') return Number(a) + Number(b);
-    return Number(a) - Number(b);
-  },
-};
 
-function run(question, model) {
-  const talk = [{ from: 'person', text: question }];
-  for (let round = 1; round <= 12; round += 1) {
-    const said = model(talk);
-    if (!said.call) {
-      talk.push({ from: 'model', text: said.say });
-      return talk;
-    }
-    const words = said.say ? said.say + ' ' : '';
-    talk.push({ from: 'model', text: words + 'call ' + said.call + ' with ' + said.input });
-    talk.push({ from: 'tool', text: String(TOOLS[said.call](said.input)) });
-  }
-  return talk;
-}
+def model(talk):
+    if 'cost' not in talk[0]['text']:
+        return {'say': 'Hello! Ask me what things cost.'}
+    results = [one['text'] for one in talk if one['from'] == 'tool']
+    if len(results) == 0:
+        return {'say': 'Let me look that up.', 'call': 'price', 'input': 'pencil'}
+    if len(results) == 1:
+        return {'call': 'price', 'input': 'pen'}
+    if len(results) == 2:
+        return {'call': 'calculator', 'input': f'{results[0]} + {results[1]}'}
+    return {'say': f'Together they cost {results[2]} cents.'}
 
-for (const question of ['Hello', 'What do a pencil and a pen cost?']) {
-  for (const one of run(question, model)) console.log(one.from + ': ' + one.text);
-  console.log('');
-}
+
+PRICES = {'pencil': 12, 'pen': 30, 'ruler': 45}
+
+
+def price(thing):
+    return PRICES.get(thing, f'error: no price for {thing}')
+
+
+def calculator(text):
+    # A sum is a number, a sign and a number, with one space before the sign and one after.
+    if not re.fullmatch(r'-?[0-9]+(\.[0-9]+)? [-+*] -?[0-9]+(\.[0-9]+)?', text):
+        return f'error: "{text}" is no sum it knows. It knows + - and *, as in 17 * 23'
+    a, sign, b = text.split(' ')
+    if sign == '*':
+        result = float(a) * float(b)
+    elif sign == '+':
+        result = float(a) + float(b)
+    else:
+        result = float(a) - float(b)
+    return int(result) if result.is_integer() else result
+
+
+TOOLS = {'price': price, 'calculator': calculator}
+
+
+def run(question, model):
+    talk = [{'from': 'person', 'text': question}]
+    for turn in range(12):
+        said = model(talk)
+        if not said.get('call'):
+            talk.append({'from': 'model', 'text': said['say']})
+            return talk
+        words = said['say'] + ' ' if said.get('say') else ''
+        talk.append({'from': 'model', 'text': f'{words}call {said["call"]} with {said["input"]}'})
+        talk.append({'from': 'tool', 'text': str(TOOLS[said['call']](said['input']))})
+    return talk
+
+
+for question in ['Hello', 'What do a pencil and a pen cost?']:
+    for one in run(question, model):
+        print(f'{one["from"]}: {one["text"]}')
+    print()
 ```
 
 ## Why a reply ended
 Run this and read it: nothing is asked of you. A real service says why each reply ended. A reply cut off by its length limit has no call, and still is not an answer.
 
-```javascript example ended.js
-// A stand-in that says why each reply ended: 'tool' for a call, 'end' when done, and
-// 'length' when it ran out of room in the middle of its words.
-const REPLIES = [
-  { say: 'Let me look.', call: 'price', input: 'pen', ended: 'tool' },
-  { say: 'A pen costs 30 cents, and a pencil', ended: 'length' },
-  { say: 'A pen costs 30 cents.', ended: 'end' },
-];
+```python example ended.py
+# A stand-in that says why each reply ended: 'tool' for a call, 'end' when done, and
+# 'length' when it ran out of room in the middle of its words.
+REPLIES = [
+    {'say': 'Let me look.', 'call': 'price', 'input': 'pen', 'ended': 'tool'},
+    {'say': 'A pen costs 30 cents, and a pencil', 'ended': 'length'},
+    {'say': 'A pen costs 30 cents.', 'ended': 'end'},
+]
 
-for (const reply of REPLIES) {
-  let what = 'an answer';
-  if (reply.ended === 'tool') what = 'a call: run the tool and ask again';
-  if (reply.ended === 'length') what = 'cut short: ask it to go on, or give it more room';
-  console.log(JSON.stringify(reply.say).padEnd(40), '->', what);
-}
+for reply in REPLIES:
+    if reply['ended'] == 'tool':
+        what = 'a call: run the tool and ask again'
+    elif reply['ended'] == 'length':
+        what = 'cut short: ask it to go on, or give it more room'
+    else:
+        what = 'an answer'
+    quoted = f'"{reply["say"]}"'
+    # `{quoted:<40}` is the text with spaces after it, to 40 letters, so that the columns line up.
+    print(f'{quoted:<40}', '->', what)
 ```
 
 <!-- cell -->
@@ -609,188 +769,248 @@ So "no call" is the sign only where the reply also ended as it meant to. A progr
 ## All of it
 You have mended the loop a line at a time. Now write it whole. Nothing is filled in.
 
-`run` begins the talk with `{ from: 'person', text: question }`. Then it asks the model, round after round.
+`run` begins the talk with `{'from': 'person', 'text': question}`. Then it asks the model, round after round.
 
-- Where the model asks for no tool, its words go into the talk as `{ from: 'model', text }`, and the talk is returned.
-- Where it asks for a tool, the call goes in as one line from `model`. Its text holds any words said with the call, and names the tool and its input. The tool is run, and its result goes in as `{ from: 'tool', text }`, always as text.
+- Where the model asks for no tool, its words go into the talk as `{'from': 'model', 'text': ...}`, and the talk is returned.
+- Where it asks for a tool, the call goes in as one line from `model`. Its text holds any words said with the call, and names the tool and its input. The tool is run, and its result goes in as `{'from': 'tool', 'text': ...}`, always as text.
 - After 12 rounds with no answer, it returns the talk as it is.
 
 **In practice.** Coding assistants and other agents run a loop like this one: ask, run the tool, hand back the result, ask again. A coding assistant's tools read files, change them and run commands.
 
 > **Try it.** Write `run`, so that the shop's assistant answers all three questions.
 
-```javascript start whole.js
-const PRICES = { pencil: 12, pen: 30, ruler: 45 };
-const TOOLS = {
-  // 'pencil' gives 12, its price in cents. A thing with no price gives an error, as text.
-  price(input) {
-    return Object.hasOwn(PRICES, input) ? PRICES[input] : 'error: no price for ' + input;
-  },
-  // '12 + 30' gives 42. It knows + - and *. For anything else it gives an error, as text.
-  calculator(input) {
-    // A sum is a number, a sign and a number, with one space before the sign and one after.
-    if (!/^-?\d+(\.\d+)? [-+*] -?\d+(\.\d+)?$/.test(input)) {
-      return 'error: "' + input + '" is no sum it knows. It knows + - and *, as in 17 * 23';
-    }
-    const [a, sign, b] = input.split(' ');
-    if (sign === '*') return Number(a) * Number(b);
-    if (sign === '+') return Number(a) + Number(b);
-    return Number(a) - Number(b);
-  },
-};
+```python start whole.py id=agents1-whole-py
+import re
 
-// The stand-in greets, looks up one price, or looks up two and adds them.
-// With the one price it says a few words beside its call.
-function model(talk) {
-  const question = talk[0].text;
-  const results = talk.filter((one) => one.from === 'tool').map((one) => one.text);
-  if (!question.includes('cost')) return { say: 'Hello! Ask me what things cost.' };
-  if (!question.includes(' and ')) {
-    if (results.length === 0) return { say: 'Let me look.', call: 'price', input: 'ruler' };
-    return { say: 'A ruler costs ' + results[0] + ' cents.' };
-  }
-  if (results.length === 0) return { call: 'price', input: 'pencil' };
-  if (results.length === 1) return { call: 'price', input: 'pen' };
-  if (results.length === 2) return { call: 'calculator', input: results[0] + ' + ' + results[1] };
-  return { say: 'Together they cost ' + results[2] + ' cents.' };
-}
+PRICES = {'pencil': 12, 'pen': 30, 'ruler': 45}
 
-function run(question, model) {
-  return [];
-}
 
-for (const question of ['Hello', 'What does a ruler cost?', 'What do a pencil and a pen cost?']) {
-  for (const one of run(question, model)) console.log(one.from + ': ' + one.text);
-  console.log('');
-}
+# 'pencil' gives 12, its price in cents. A thing with no price gives an error, as text.
+def price(thing):
+    return PRICES.get(thing, f'error: no price for {thing}')
+
+
+# '12 + 30' gives 42. It knows + - and *. For anything else it gives an error, as text.
+def calculator(text):
+    # A sum is a number, a sign and a number, with one space before the sign and one after.
+    if not re.fullmatch(r'-?[0-9]+(\.[0-9]+)? [-+*] -?[0-9]+(\.[0-9]+)?', text):
+        return f'error: "{text}" is no sum it knows. It knows + - and *, as in 17 * 23'
+    a, sign, b = text.split(' ')
+    if sign == '*':
+        result = float(a) * float(b)
+    elif sign == '+':
+        result = float(a) + float(b)
+    else:
+        result = float(a) - float(b)
+    # A whole number goes back without its point.
+    return int(result) if result.is_integer() else result
+
+
+TOOLS = {'price': price, 'calculator': calculator}
+
+
+# The stand-in greets, looks up one price, or looks up two and adds them.
+# With the one price it says a few words beside its call.
+def model(talk):
+    question = talk[0]['text']
+    results = [one['text'] for one in talk if one['from'] == 'tool']
+    if 'cost' not in question:
+        return {'say': 'Hello! Ask me what things cost.'}
+    if ' and ' not in question:
+        if len(results) == 0:
+            return {'say': 'Let me look.', 'call': 'price', 'input': 'ruler'}
+        return {'say': f'A ruler costs {results[0]} cents.'}
+    if len(results) == 0:
+        return {'call': 'price', 'input': 'pencil'}
+    if len(results) == 1:
+        return {'call': 'price', 'input': 'pen'}
+    if len(results) == 2:
+        return {'call': 'calculator', 'input': f'{results[0]} + {results[1]}'}
+    return {'say': f'Together they cost {results[2]} cents.'}
+
+
+# A reply may lack 'say', or 'call' and 'input': said['call'] stops the program where it does,
+# and said.get('call') is None there.
+def run(question, model):
+    return []
+
+
+for question in ['Hello', 'What does a ruler cost?', 'What do a pencil and a pen cost?']:
+    for one in run(question, model):
+        print(f'{one["from"]}: {one["text"]}')
+    print()
 ```
-```javascript tests
-{
-  const asks = (call, input) => (talk) => (talk.at(-1).from === 'tool' ? { say: 'It gave ' + talk.at(-1).text + '.' } : { call, input });
-  // The same model, with how many times it was asked kept in its times.
-  const counting = (inner) => {
-    const counted = (talk) => {
-      counted.times += 1;
-      return inner(talk);
-    };
-    counted.times = 0;
-    return counted;
-  };
-  // How many times a model was asked over one question.
-  const times = (question, inner) => {
-    const counted = counting(inner);
-    run(question, counted);
-    return counted.times;
-  };
-  // A model that never answers. Asked 40 times, it gives in, so that a loop with no limit still ends.
-  const never = () => {
-    let asked = 0;
-    return () => ((asked += 1) > 40 ? { say: 'Nobody stopped me.' } : { call: 'price', input: 'pen' });
-  };
-  // How many times the tools ran over one question.
-  const runs = (question, inner) => {
-    const real = { ...TOOLS };
-    let ran = 0;
-    for (const name of Object.keys(real)) TOOLS[name] = (input) => ((ran += 1), real[name](input));
-    try {
-      run(question, inner);
-      return ran;
-    } finally {
-      Object.assign(TOOLS, real);
-    }
-  };
-  const added = () => {
-    TOOLS.shout = (input) => input.toUpperCase();
-    try {
-      return run('Louder?', asks('shout', 'hey')).at(-1).text;
-    } finally {
-      delete TOOLS.shout;
-    }
-  };
-  // The talk as it is printed: who each line is from, and its text.
-  const lines = (talk) => talk.map((one) => one.from + ': ' + one.text);
-  check('the talk begins with the question, and a greeting is answered in one round', () => lines(run('Hello', model)), ['person: Hello', 'model: Hello! Ask me what things cost.']);
-  check('the answer is made from the result', () => run('What does a ruler cost?', model).at(-1).text, 'A ruler costs 45 cents.');
-  check('words said beside a call do not end it: one price is a call, its result, and the answer', () => run('What does a ruler cost?', model).map((one) => one.from), ['person', 'model', 'tool', 'model']);
-  check('the line of the call holds the words said with it, and names the tool and its input', () => ['Let me look.', 'price', 'ruler'].filter((part) => !String(run('What does a ruler cost?', model)[1].text).includes(part)), []);
-  check('each result is in the talk as text', () => run('What do a pencil and a pen cost?', model).filter((one) => one.from === 'tool').map((one) => one.text), ['12', '30', '42']);
-  check('two prices and a sum, and then the answer ends it', () => lines(run('What do a pencil and a pen cost?', model)).at(-1), 'model: Together they cost 42 cents.');
-  check('the answer is said once', () => run('What do a pencil and a pen cost?', model).length, 8);
-  check('whichever tool the model asks for runs, also one put into TOOLS later', added, 'It gave HEY.');
-  check('an error of a tool goes back as any result does', () => run('And 12 / 30?', asks('calculator', '12 / 30')).at(-1).text.startsWith('It gave error'));
-  const nothing = () => {
-    TOOLS.shrug = () => undefined;
-    try {
-      return run('Well?', asks('shrug', 'pen')).at(-1).text;
-    } finally {
-      delete TOOLS.shrug;
-    }
-  };
-  check('a tool that gives nothing at all has that go back as text too', nothing, 'It gave undefined.');
-  check('a thing with no price is an error from the tool, and goes back like any result', () => run('And glue?', asks('price', 'glue')).at(-1).text, 'It gave error: no price for glue.');
-  check('the model is asked once a round: twice for one price', () => times('What does a ruler cost?', model), 2);
-  check('each call runs its tool once', () => [runs('What does a ruler cost?', model), runs('What do a pencil and a pen cost?', model)], [1, 3]);
-  check('a model that never answers is asked 12 times, and no more', () => times('Hm', never()), 12);
-  check('and each of its 12 calls is in the talk', () => run('Hm', never()).filter((one) => one.from === 'model').length, 12);
-  check('each question begins a talk of its own', () => [run('Hello', model).length, run('Hello', model).length], [2, 2]);
-}
+```python tests
+def _asks(call, text):
+    """A model that makes one call, and then says what it gave."""
+    def asking(talk):
+        if talk[-1]['from'] == 'tool':
+            return {'say': f'It gave {talk[-1]["text"]}.'}
+        return {'call': call, 'input': text}
+
+    return asking
+
+
+def _times(question, inner):
+    """How many times a model was asked over one question."""
+    asked = 0
+
+    def counted(talk):
+        nonlocal asked
+        asked += 1
+        return inner(talk)
+
+    run(question, counted)
+    return asked
+
+
+def _never():
+    """A model that never answers. Asked 40 times, it gives in, so that a loop with no limit still ends."""
+    asked = 0
+
+    def stubborn(talk):
+        nonlocal asked
+        asked += 1
+        if asked > 40:
+            return {'say': 'Nobody stopped me.'}
+        return {'call': 'price', 'input': 'pen'}
+
+    return stubborn
+
+
+def _runs(question, inner):
+    """How many times the tools ran over one question."""
+    real = dict(TOOLS)
+    ran = 0
+
+    def counting(tool):
+        def counted(text):
+            nonlocal ran
+            ran += 1
+            return tool(text)
+
+        return counted
+
+    for name, tool in real.items():
+        TOOLS[name] = counting(tool)
+    try:
+        run(question, inner)
+        return ran
+    finally:
+        TOOLS.update(real)
+
+
+def _with_tool(name, tool, text):
+    """What the model says at last where it asks for a tool that was put into TOOLS just now."""
+    TOOLS[name] = tool
+    try:
+        return _last(run('Well?', _asks(name, text)))
+    finally:
+        del TOOLS[name]
+
+
+def _last(talk):
+    """The text of the last line of a talk, or None where there is no talk."""
+    return talk[-1]['text'] if talk else None
+
+
+def _lines(talk):
+    """The talk as it is printed: who each line is from, and its text. None where there is no talk."""
+    return talk and [f'{one["from"]}: {one["text"]}' for one in talk]
+
+
+def _called(talk):
+    """The text of the line after the question, or None where there is none."""
+    return str(talk[1]['text']) if talk and len(talk) > 1 else None
+
+
+_ruler = 'What does a ruler cost?'
+_both = 'What do a pencil and a pen cost?'
+
+check('the talk begins with the question, and a greeting is answered in one round', lambda: _lines(run('Hello', model)), ['person: Hello', 'model: Hello! Ask me what things cost.'])
+check('the answer is made from the result', lambda: _last(run(_ruler, model)), 'A ruler costs 45 cents.')
+check('words said beside a call do not end it: one price is a call, its result, and the answer', lambda: [one['from'] for one in run(_ruler, model)], ['person', 'model', 'tool', 'model'])
+check('the line of the call holds the words said with it, and names the tool and its input', lambda: [part for part in ['Let me look.', 'price', 'ruler'] if part not in (_called(run(_ruler, model)) or '')], [])
+check('each result is in the talk as text', lambda: [one['text'] for one in run(_both, model) if one['from'] == 'tool'], ['12', '30', '42'])
+check('two prices and a sum, and then the answer ends it', lambda: (_lines(run(_both, model)) or [None])[-1], 'model: Together they cost 42 cents.')
+check('the answer is said once', lambda: len(run(_both, model)), 8)
+check('whichever tool the model asks for runs, also one put into TOOLS later', lambda: _with_tool('shout', lambda text: text.upper(), 'hey'), 'It gave HEY.')
+check('an error of a tool goes back as any result does', lambda: str(_last(run('And 12 / 30?', _asks('calculator', '12 / 30')))).startswith('It gave error'))
+check('a tool that gives nothing at all has that go back as text too', lambda: _with_tool('shrug', lambda text: None, 'pen'), 'It gave None.')
+check('a thing with no price is an error from the tool, and goes back like any result', lambda: _last(run('And glue?', _asks('price', 'glue'))), 'It gave error: no price for glue.')
+check('the model is asked once a round: twice for one price', lambda: _times(_ruler, model), 2)
+check('each call runs its tool once', lambda: [_runs(_ruler, model), _runs(_both, model)], [1, 3])
+check('a model that never answers is asked 12 times, and no more', lambda: _times('Hm', _never()), 12)
+check('and each of its 12 calls is in the talk', lambda: len([one for one in run('Hm', _never()) if one['from'] == 'model']), 12)
+check('each question begins a talk of its own', lambda: [len(run('Hello', model)), len(run('Hello', model))], [2, 2])
 ```
 ```done
 That is an agent: a model, some tools, and these few lines of yours between them.
 ```
-```javascript answer
-const PRICES = { pencil: 12, pen: 30, ruler: 45 };
-const TOOLS = {
-  price(input) {
-    return Object.hasOwn(PRICES, input) ? PRICES[input] : 'error: no price for ' + input;
-  },
-  calculator(input) {
-    // A sum is a number, a sign and a number, with one space before the sign and one after.
-    if (!/^-?\d+(\.\d+)? [-+*] -?\d+(\.\d+)?$/.test(input)) {
-      return 'error: "' + input + '" is no sum it knows. It knows + - and *, as in 17 * 23';
-    }
-    const [a, sign, b] = input.split(' ');
-    if (sign === '*') return Number(a) * Number(b);
-    if (sign === '+') return Number(a) + Number(b);
-    return Number(a) - Number(b);
-  },
-};
+```python answer
+import re
 
-function model(talk) {
-  const question = talk[0].text;
-  const results = talk.filter((one) => one.from === 'tool').map((one) => one.text);
-  if (!question.includes('cost')) return { say: 'Hello! Ask me what things cost.' };
-  if (!question.includes(' and ')) {
-    if (results.length === 0) return { say: 'Let me look.', call: 'price', input: 'ruler' };
-    return { say: 'A ruler costs ' + results[0] + ' cents.' };
-  }
-  if (results.length === 0) return { call: 'price', input: 'pencil' };
-  if (results.length === 1) return { call: 'price', input: 'pen' };
-  if (results.length === 2) return { call: 'calculator', input: results[0] + ' + ' + results[1] };
-  return { say: 'Together they cost ' + results[2] + ' cents.' };
-}
+PRICES = {'pencil': 12, 'pen': 30, 'ruler': 45}
 
-function run(question, model) {
-  const talk = [{ from: 'person', text: question }];
-  for (let round = 1; round <= 12; round += 1) {
-    const said = model(talk);
-    // A reply with no call is the answer.
-    if (!said.call) {
-      talk.push({ from: 'model', text: said.say });
-      return talk;
-    }
-    // Words it said beside the call, if any, are kept in the same line.
-    const words = said.say ? said.say + ' ' : '';
-    talk.push({ from: 'model', text: words + 'call ' + said.call + ' with ' + said.input });
-    talk.push({ from: 'tool', text: String(TOOLS[said.call](said.input)) });
-  }
-  return talk;
-}
 
-for (const question of ['Hello', 'What does a ruler cost?', 'What do a pencil and a pen cost?']) {
-  for (const one of run(question, model)) console.log(one.from + ': ' + one.text);
-  console.log('');
-}
+def price(thing):
+    return PRICES.get(thing, f'error: no price for {thing}')
+
+
+def calculator(text):
+    # A sum is a number, a sign and a number, with one space before the sign and one after.
+    if not re.fullmatch(r'-?[0-9]+(\.[0-9]+)? [-+*] -?[0-9]+(\.[0-9]+)?', text):
+        return f'error: "{text}" is no sum it knows. It knows + - and *, as in 17 * 23'
+    a, sign, b = text.split(' ')
+    if sign == '*':
+        result = float(a) * float(b)
+    elif sign == '+':
+        result = float(a) + float(b)
+    else:
+        result = float(a) - float(b)
+    return int(result) if result.is_integer() else result
+
+
+TOOLS = {'price': price, 'calculator': calculator}
+
+
+def model(talk):
+    question = talk[0]['text']
+    results = [one['text'] for one in talk if one['from'] == 'tool']
+    if 'cost' not in question:
+        return {'say': 'Hello! Ask me what things cost.'}
+    if ' and ' not in question:
+        if len(results) == 0:
+            return {'say': 'Let me look.', 'call': 'price', 'input': 'ruler'}
+        return {'say': f'A ruler costs {results[0]} cents.'}
+    if len(results) == 0:
+        return {'call': 'price', 'input': 'pencil'}
+    if len(results) == 1:
+        return {'call': 'price', 'input': 'pen'}
+    if len(results) == 2:
+        return {'call': 'calculator', 'input': f'{results[0]} + {results[1]}'}
+    return {'say': f'Together they cost {results[2]} cents.'}
+
+
+def run(question, model):
+    talk = [{'from': 'person', 'text': question}]
+    for turn in range(12):
+        said = model(talk)
+        # A reply with no call is the answer.
+        if not said.get('call'):
+            talk.append({'from': 'model', 'text': said['say']})
+            return talk
+        # Words it said beside the call, if any, are kept in the same line.
+        words = said['say'] + ' ' if said.get('say') else ''
+        talk.append({'from': 'model', 'text': f'{words}call {said["call"]} with {said["input"]}'})
+        talk.append({'from': 'tool', 'text': str(TOOLS[said['call']](said['input']))})
+    return talk
+
+
+for question in ['Hello', 'What does a ruler cost?', 'What do a pencil and a pen cost?']:
+    for one in run(question, model):
+        print(f'{one["from"]}: {one["text"]}')
+    print()
 ```
 
 ## Rounds, counted
@@ -798,86 +1018,98 @@ A task's cost and its time grow with its rounds. A greeting is one round, the ru
 
 > **Then.** Write `rounds(talk)`: how many times the model was asked, the lines from it.
 
-```javascript start rounds.js on
-// How many lines of the talk are from the model: one for each time it was asked.
-function rounds(talk) {
-  return 0;
-}
+```python start rounds.py on
+# How many lines of the talk are from the model: one for each time it was asked.
+def rounds(talk):
+    return 0
 
-const QUESTIONS = ['Hello', 'What does a ruler cost?', 'What do a pencil and a pen cost?'];
-const counted = QUESTIONS.map((one) => rounds(run(one, model)));
-console.log('@bars rounds-of-each-question', JSON.stringify(counted));
+
+QUESTIONS = ['Hello', 'What does a ruler cost?', 'What do a pencil and a pen cost?']
+counted = [rounds(run(one, model)) for one in QUESTIONS]
+print('@bars rounds-of-each-question', counted)
 ```
-```javascript tests
-check('a greeting is one round', () => rounds(run('Hello', model)), 1);
-check('the ruler two', () => rounds(run('What does a ruler cost?', model)), 2);
-check('the pencil and the pen four', () => rounds(run('What do a pencil and a pen cost?', model)), 4);
-check('an empty talk none', () => rounds([]), 0);
+```python tests
+check('a greeting is one round', lambda: rounds(run('Hello', model)), 1)
+check('the ruler two', lambda: rounds(run('What does a ruler cost?', model)), 2)
+check('the pencil and the pen four', lambda: rounds(run('What do a pencil and a pen cost?', model)), 4)
+check('an empty talk none', lambda: rounds([]), 0)
 ```
 ```done
 The loop is yours now, and so is what it costs: each tool is one more round, and each round reads all the others again.
 ```
-```javascript answer
-const PRICES = { pencil: 12, pen: 30, ruler: 45 };
-const TOOLS = {
-  price(input) {
-    return Object.hasOwn(PRICES, input) ? PRICES[input] : 'error: no price for ' + input;
-  },
-  calculator(input) {
-    // A sum is a number, a sign and a number, with one space before the sign and one after.
-    if (!/^-?\d+(\.\d+)? [-+*] -?\d+(\.\d+)?$/.test(input)) {
-      return 'error: "' + input + '" is no sum it knows. It knows + - and *, as in 17 * 23';
-    }
-    const [a, sign, b] = input.split(' ');
-    if (sign === '*') return Number(a) * Number(b);
-    if (sign === '+') return Number(a) + Number(b);
-    return Number(a) - Number(b);
-  },
-};
+```python answer
+import re
 
-function model(talk) {
-  const question = talk[0].text;
-  const results = talk.filter((one) => one.from === 'tool').map((one) => one.text);
-  if (!question.includes('cost')) return { say: 'Hello! Ask me what things cost.' };
-  if (!question.includes(' and ')) {
-    if (results.length === 0) return { say: 'Let me look.', call: 'price', input: 'ruler' };
-    return { say: 'A ruler costs ' + results[0] + ' cents.' };
-  }
-  if (results.length === 0) return { call: 'price', input: 'pencil' };
-  if (results.length === 1) return { call: 'price', input: 'pen' };
-  if (results.length === 2) return { call: 'calculator', input: results[0] + ' + ' + results[1] };
-  return { say: 'Together they cost ' + results[2] + ' cents.' };
-}
+PRICES = {'pencil': 12, 'pen': 30, 'ruler': 45}
 
-function run(question, model) {
-  const talk = [{ from: 'person', text: question }];
-  for (let round = 1; round <= 12; round += 1) {
-    const said = model(talk);
-    // A reply with no call is the answer.
-    if (!said.call) {
-      talk.push({ from: 'model', text: said.say });
-      return talk;
-    }
-    // Words it said beside the call, if any, are kept in the same line.
-    const words = said.say ? said.say + ' ' : '';
-    talk.push({ from: 'model', text: words + 'call ' + said.call + ' with ' + said.input });
-    talk.push({ from: 'tool', text: String(TOOLS[said.call](said.input)) });
-  }
-  return talk;
-}
 
-for (const question of ['Hello', 'What does a ruler cost?', 'What do a pencil and a pen cost?']) {
-  for (const one of run(question, model)) console.log(one.from + ': ' + one.text);
-  console.log('');
-}
+def price(thing):
+    return PRICES.get(thing, f'error: no price for {thing}')
 
-function rounds(talk) {
-  return talk.filter((one) => one.from === 'model').length;
-}
 
-const QUESTIONS = ['Hello', 'What does a ruler cost?', 'What do a pencil and a pen cost?'];
-const counted = QUESTIONS.map((one) => rounds(run(one, model)));
-console.log('@bars rounds-of-each-question', JSON.stringify(counted));
+def calculator(text):
+    # A sum is a number, a sign and a number, with one space before the sign and one after.
+    if not re.fullmatch(r'-?[0-9]+(\.[0-9]+)? [-+*] -?[0-9]+(\.[0-9]+)?', text):
+        return f'error: "{text}" is no sum it knows. It knows + - and *, as in 17 * 23'
+    a, sign, b = text.split(' ')
+    if sign == '*':
+        result = float(a) * float(b)
+    elif sign == '+':
+        result = float(a) + float(b)
+    else:
+        result = float(a) - float(b)
+    return int(result) if result.is_integer() else result
+
+
+TOOLS = {'price': price, 'calculator': calculator}
+
+
+def model(talk):
+    question = talk[0]['text']
+    results = [one['text'] for one in talk if one['from'] == 'tool']
+    if 'cost' not in question:
+        return {'say': 'Hello! Ask me what things cost.'}
+    if ' and ' not in question:
+        if len(results) == 0:
+            return {'say': 'Let me look.', 'call': 'price', 'input': 'ruler'}
+        return {'say': f'A ruler costs {results[0]} cents.'}
+    if len(results) == 0:
+        return {'call': 'price', 'input': 'pencil'}
+    if len(results) == 1:
+        return {'call': 'price', 'input': 'pen'}
+    if len(results) == 2:
+        return {'call': 'calculator', 'input': f'{results[0]} + {results[1]}'}
+    return {'say': f'Together they cost {results[2]} cents.'}
+
+
+def run(question, model):
+    talk = [{'from': 'person', 'text': question}]
+    for turn in range(12):
+        said = model(talk)
+        # A reply with no call is the answer.
+        if not said.get('call'):
+            talk.append({'from': 'model', 'text': said['say']})
+            return talk
+        # Words it said beside the call, if any, are kept in the same line.
+        words = said['say'] + ' ' if said.get('say') else ''
+        talk.append({'from': 'model', 'text': f'{words}call {said["call"]} with {said["input"]}'})
+        talk.append({'from': 'tool', 'text': str(TOOLS[said['call']](said['input']))})
+    return talk
+
+
+for question in ['Hello', 'What does a ruler cost?', 'What do a pencil and a pen cost?']:
+    for one in run(question, model):
+        print(f'{one["from"]}: {one["text"]}')
+    print()
+
+
+def rounds(talk):
+    return len([one for one in talk if one['from'] == 'model'])
+
+
+QUESTIONS = ['Hello', 'What does a ruler cost?', 'What do a pencil and a pen cost?']
+counted = [rounds(run(one, model)) for one in QUESTIONS]
+print('@bars rounds-of-each-question', counted)
 ```
 
 <!-- cell -->
