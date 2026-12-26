@@ -1,4 +1,7 @@
-// How long a notice with Undo stays: long enough to read slowly, or to look at what changed first.
+// How long a notice with Undo stays: long enough to read slowly, or to look at what changed first. And what is said of a change that is
+// not saved, and of a lesson no longer shipped.
+
+import type { Saving } from './saving.ts';
 
 /** How long every notice with Undo stays, in milliseconds, but a settled update's (below). The kit's own 7 seconds were too short. */
 export const UNDO_MS = 20_000;
@@ -7,6 +10,36 @@ export const UNDO_MS = 20_000;
 export interface Notices {
   add(text: string, options: { ms: number; action: { label: string; run: () => void } }): number;
   dismiss(id: number): boolean;
+}
+
+/** What is said while something is not saved: one line, whatever it is of and however much. */
+export const NOT_SAVED = 'What you did last is not saved yet. It is tried again by itself: keep this window open until this line goes.';
+/** What is said of a change that will not be taken: `name` is that of the file or the lesson it is of, null where it is of something else. */
+export const untakenSaid = (name: string | null, why: string): string => `Your last change${name === null ? '' : ` to ${name}`} could not be saved. ${why} What you see is still yours, and is sent again with your next change to it.`;
+
+/** The part of the kit's notices that lines with nothing to press use. */
+export interface Lines {
+  add(text: string, options: { ms: number; kind?: 'error' }): number;
+  dismiss(id: number): boolean;
+}
+/** Says what of a window's changes is not saved (saving.ts): one line where something has not been for a while, which goes once all is;
+ *  and one for each change that will not be taken, once, until it is closed or something else is saved there. `nameOf` names what is kept
+ *  under a name, where the person has a name for it. Answers how to stop. */
+export function savingSaid(notices: Lines, saving: Pick<Saving, 'listen'>, nameOf: (key: string) => string | null): () => void {
+  let line: number | null = null;
+  const untaken = new Map<string, number>();
+  return saving.listen({
+    late: (is) => {
+      if (line !== null) notices.dismiss(line);
+      line = is ? notices.add(NOT_SAVED, { ms: 0 }) : null;
+    },
+    untaken: (key, why) => {
+      const said = untaken.get(key);
+      if (said !== undefined) notices.dismiss(said);
+      untaken.delete(key);
+      if (why !== null) untaken.set(key, notices.add(untakenSaid(nameOf(key), why), { ms: 0, kind: 'error' }));
+    },
+  });
 }
 
 /** What the head of a lesson no longer shipped says, in its parts: `took` where another took its place, its title between the two halves,

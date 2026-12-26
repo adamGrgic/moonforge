@@ -3,10 +3,12 @@
 // tree is moved. What was done in it is said of the lesson that took its place. Pure: it reads the tree and the lessons done.
 
 import { lineOf, ofLine } from './dropping.ts';
+import { goneSaid } from './notices.ts';
 import type { Cell, Section } from './page.ts';
+import type { Part, Places } from './places.ts';
 import { languageNamed } from './program.ts';
 import type { Component, Tree } from './tree.ts';
-import { isOwn, turnedInto } from './tree.ts';
+import { isOwn, SETS } from './tree.ts';
 
 /** What the folded line is called, and its kind among the lines of the tree. */
 export const KEPT_BEFORE = 'Kept from before';
@@ -38,8 +40,7 @@ export function languagesOf(trees: readonly { part: string; tree: Tree }[], done
   const now = new Map(folders.map((each) => [each.one.id, each]));
   const said = new Map<string, string>();
   for (const { part, tree, one } of folders) {
-    // One they moved to another part is known by its id alone: that part never had it to say that it ships no longer.
-    const into = turnedInto(tree.lessonOf(one) ?? one.lab);
+    const into = tree.intoOf(one);
     const led = into === null ? undefined : now.get(`f-${into}`);
     if (!led || (isFolded(tree, part, one, done) && !open(beforeLine(part, one.in)))) continue;
     for (const each of [{ part, tree, one }, led]) {
@@ -79,9 +80,48 @@ export const cellsOf = (plan: readonly Section[], judged: ReadonlyMap<number, st
     return { kind: 'judged', right: right.has(file), ...(!right.has(file) && before?.step(file) ? { before: true as const } : {}) };
   });
 
-/** What the agent is told of a line that is a lesson no longer shipped, after its name; nothing for any other. */
-export function beforeSaid(tree: Tree, one: Component): string {
-  if (one.kind !== 'folder' || !tree.isGone(one)) return '';
-  const now = tree.replacedBy(one);
-  return now ? `, kept from before: its ${tree.languageOf(now) ?? 'newer'} lesson, id ${now.id}, took its place` : ', kept from before: it is no longer shipped';
+/** The part a lesson's folder stands in, by the folder's id, with that part's tree; null where it is in none. */
+export type LessonAt = (folder: string) => { part: string; tree: Tree } | null;
+/** The same, looked for in every part there is, the one that ships it first. */
+export const lessonAt = (places: Places, treeOf: (part: Part) => Tree): LessonAt => (folder) => {
+  const all = places.workspaces.flatMap((one) => one.projects).flatMap((one) => one.parts);
+  const ships = all.filter((one) => SETS[one.begins ?? 'labs']?.some(({ id }) => `f-${id}` === folder));
+  for (const part of new Set([...ships, ...all])) {
+    const tree = treeOf(part);
+    if (tree.get(folder)) return { part: part.id, tree };
+  }
+  return null;
+};
+
+/** The lesson that took an old one's place: its folder, its tree and, where that is another than the old one stands in, its part. */
+export interface TookPlace {
+  lesson: Component;
+  language: string | null;
+  tree: Tree;
+  part: string | null;
+}
+/** That of an old lesson, or of its folder, wherever the two stand; null where none took its place, or where that is not there. */
+export function tookPlaceOf(tree: Tree, one: Component, at: LessonAt): TookPlace | null {
+  const into = tree.intoOf(one);
+  if (into === null) return null;
+  const found = tree.get(`f-${into}`) ? { part: null, tree } : at(`f-${into}`);
+  const lesson = found?.tree.get(`f-${into}`);
+  return found && lesson ? { ...found, lesson, language: found.tree.languageOf(lesson) } : null;
+}
+
+/** How the agent is told the id of that lesson, and its part where that is another. */
+const idOf = ({ lesson, part }: TookPlace): string => `id ${lesson.id}${part === null ? '' : ` in the part ${part}`}`;
+/** What the agent is told of a line that is a lesson no longer shipped, after its name; nothing for any other. It is what the notice at
+ *  the lesson's head says. A lesson is told by its folder's line, and by its own only where it is not in that. */
+export function beforeSaid(tree: Tree, one: Component, at: LessonAt = () => null): string {
+  if (one.kind !== 'folder' && (one.kind !== 'lesson' || tree.get(one.in)?.lab === one.lab)) return '';
+  if (!tree.isGone(one) && tree.intoOf(one) === null) return '';
+  const now = tookPlaceOf(tree, one, at);
+  return `, kept from before: ${now ? `its ${now.language ?? 'newer'} lesson, ${idOf(now)}, took its place` : 'it is no longer shipped'}, and its check went with it`;
+}
+/** What is said where the answer of a lesson no longer shipped is to be checked: what the notice at its head says. The agent is told the
+ *  id of the lesson that took its place with it. */
+export function uncheckedSaid(took: TookPlace | null, agent = false): string {
+  const said = goneSaid(took && { title: took.lesson.name, language: took.language ?? 'newer' });
+  return said.took ? `${said.first} ${said.took.before}${said.took.title}${agent ? `, ${idOf(took!)}` : ''}${said.took.after}` : said.first;
 }

@@ -4,9 +4,12 @@
 // The text of a file or a lesson is written from the text it was made from, and the two are compared where it is kept, in one step
 // across windows. Where another window wrote first, what each changed is put together if they changed different places; if they
 // changed the same place, the newer text stands and the other is kept beside it as a draft. All else is written as it is said.
+//
+// What was not answered is sent again until it is, by one wait for all of a window's changes (saving.ts).
 
 import type { Kept } from '../../moonglass/src/core/kept.ts';
 import { bothIn, revisionOf } from './revision.ts';
+import { NotTaken, Saving } from './saving.ts';
 
 export interface Shared extends Kept {
   /** `from`, for the text of a file or a lesson: the text it was made from, where nothing is kept of it yet and it is seen as it came. */
@@ -15,6 +18,8 @@ export interface Shared extends Kept {
   listen?: (heard: (key: string, value: string) => void) => () => void;
   /** Told the name of a text this window wrote that was refused, and is kept as a draft. */
   refused?: (told: (key: string) => void) => () => void;
+  /** What of this window's changes is not saved yet, and what will not be. */
+  saving?: Saving;
   /** Where this is what one part sees (`keptIn`, places.ts): what is kept for the whole app, the same from every part. */
   whole?: Shared;
 }
@@ -51,7 +56,8 @@ const draftsBoth = (from: string, mine: string, theirs: string): string => {
 };
 
 /** Compares and writes a text in one step, wherever it is kept: null where it was written, else the text that is there. `from` is the
- *  text it was made from, null where there was none. It fails where nothing answered, and then nobody knows whether it was written. */
+ *  text it was made from, null where there was none. It fails with NotTaken where the text will never be taken; any other way it fails,
+ *  nothing answered, and nobody knows whether it was written. */
 export type Put = (key: string, text: string, from: string | null) => Promise<string | null>;
 
 interface Text {
@@ -61,12 +67,17 @@ interface Text {
   base: string | null;
   /** What it was made from where none was kept: the words it came with. */
   came: string;
-  /** What was sent and not answered: it may have been written. */
-  sent: string | null;
+  /** What was sent and not answered: any of it may have been written. */
+  sent: Set<string>;
+  /** A text that will not be taken as it is: it is not sent again until it is another. */
+  barred: string | null;
   busy: boolean;
   /** What another window wrote meanwhile. */
   late: string | null;
 }
+const textOf = (held: string | null): Text => ({ held, base: held, came: '', sent: new Set(), barred: null, busy: false, late: null });
+/** Whether there is something of it to be sent. One put back as it was is sent too, where what was sent before it was not answered. */
+const unsent = (one: Text): boolean => one.held !== null && one.held !== one.barred && (one.held !== one.base || one.sent.size > 0);
 
 /** The texts a window has, each written on in its turn: one write of a text at a time, made from what is known to be kept. */
 export class Texts {
@@ -75,21 +86,20 @@ export class Texts {
   private readonly put: Put;
   private readonly tell: (key: string, value: string) => void;
   private readonly refused: (key: string) => void;
+  private readonly saving: Saving;
 
   /** `first` is what is kept of a text as it is first asked for; `tell` is told of a text that is another than this window had. */
-  constructor(first: (key: string) => string | null, put: Put, tell: (key: string, value: string) => void, refused: (key: string) => void) {
+  constructor(first: (key: string) => string | null, put: Put, tell: (key: string, value: string) => void, refused: (key: string) => void, saving: Saving) {
     this.first = first;
     this.put = put;
     this.tell = tell;
     this.refused = refused;
+    this.saving = saving;
   }
 
   private of(key: string): Text {
     let one = this.all.get(key);
-    if (!one) {
-      const held = this.first(key);
-      this.all.set(key, (one = { held, base: held, came: '', sent: null, busy: false, late: null }));
-    }
+    if (!one) this.all.set(key, (one = textOf(this.first(key))));
     return one;
   }
 
@@ -100,6 +110,7 @@ export class Texts {
     if (one.held === value) return;
     if (one.held === null) one.came = from;
     one.held = value;
+    one.barred = null;
     void this.send(key, one);
   }
 
@@ -107,7 +118,7 @@ export class Texts {
   heard(key: string, value: string): void {
     const one = this.all.get(key);
     if (!one) {
-      this.all.set(key, { held: value, base: value, came: '', sent: null, busy: false, late: null });
+      this.all.set(key, textOf(value));
       return this.tell(key, value);
     }
     one.late = value;
@@ -118,7 +129,7 @@ export class Texts {
     const one = this.all.get(key);
     if (one) one.late = null;
   }
-  /** Sends what could not be sent before. */
+  /** Sends what was not answered before. */
   again(): void {
     for (const [key, one] of this.all) void this.send(key, one);
   }
@@ -133,26 +144,35 @@ export class Texts {
 
   private async send(key: string, one: Text): Promise<void> {
     if (one.busy) return;
+    if (!unsent(one)) return void (one.held !== one.barred && this.saving.none(key));
     one.busy = true;
-    try {
-      while (one.held !== null && one.held !== one.base) {
-        const text = one.held;
-        const before = one.sent;
-        one.sent = text;
+    this.saving.begun(key);
+    while (unsent(one)) {
+      const text = one.held!;
+      const mine = new Set(one.sent);
+      one.sent.add(text);
+      try {
         const there = await this.put(key, text, one.base);
-        one.sent = null;
+        one.sent.clear();
         if (there === null) one.base = text;
-        // It was written before, and the answer was lost.
-        else if (there === before) one.base = there;
+        // One of this window's own was written before, and the answer was lost.
+        else if (mine.has(there)) one.base = there;
         // Refused from the very text that is there: asked again it would be refused again.
-        else if (there === one.base) break;
+        else if (there === one.base) throw new NotTaken('It could not be told from what is kept.');
         else this.over(key, one, there);
+        this.saving.taken(key, unsent(one));
+      } catch (error) {
+        if (!(error instanceof NotTaken)) {
+          // It is sent again after a while, with the next change, or once there is an answer again.
+          this.saving.unanswered();
+          break;
+        }
+        one.sent.delete(text);
+        one.barred = text;
+        this.saving.refused(key, error.message, unsent(one));
       }
-    } catch {
-      /* Nothing answered: it is sent with the next change, or once there is an answer again. */
-    } finally {
-      one.busy = false;
     }
+    one.busy = false;
     this.settle(key, one);
   }
 
@@ -160,6 +180,7 @@ export class Texts {
   private over(key: string, one: Text, there: string): void {
     const { held, base, came } = one;
     one.base = there;
+    one.sent.clear();
     if (held === there) return;
     const mine = held !== base && held !== null ? held : null;
     const both = mine === null ? there : isDraft(key) ? draftsBoth(base ?? '', mine, there) : bothIn(base ?? came, mine, there);
@@ -231,7 +252,7 @@ export function stepIn(kept: Kept, database: () => IDBFactory | undefined): Step
           kept.write(key, refused ?? text);
         };
         step.oncomplete = () => then(refused);
-        step.onabort = () => failed(step.error ?? new Error('It could not be written.'));
+        step.onabort = () => failed(step.error?.name === 'QuotaExceededError' ? new NotTaken('This browser has no room left to keep it.') : (step.error ?? new Error('It could not be written.')));
       });
     },
     look: async (key) => {
@@ -256,7 +277,8 @@ export function sharedHere(kept: Kept, step: Step = stepIn(kept, () => globalThi
     texts.passed(key);
     return there;
   };
-  const texts: Texts = new Texts(kept.read, put, heard.tell, refused.tell);
+  const saving = new Saving(() => texts.again());
+  const texts: Texts = new Texts(kept.read, put, heard.tell, refused.tell, saving);
   // That another window wrote a text is told late, and maybe after this one wrote it again: what is there now is looked at.
   hear((key, value) => (isText(key) ? void step.look(key).then((there) => texts.heard(key, there ?? value), () => {}) : heard.tell(key, value)));
   return {
@@ -273,5 +295,6 @@ export function sharedHere(kept: Kept, step: Step = stepIn(kept, () => globalThi
     lasting: kept.lasting,
     listen: heard.add,
     refused: refused.add,
+    saving,
   };
 }

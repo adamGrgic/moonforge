@@ -2,6 +2,8 @@
 // assembly among them and of the recipe, and where in each we are.
 
 import type { CodeProblem } from '../../moonglass/src/core/code.ts';
+import type { LessonAt, TookPlace } from './before.ts';
+import { tookPlaceOf } from './before.ts';
 import { bothIn } from './revision.ts';
 import type { Shared } from './shared.ts';
 import { draftOf, draftsIn, swapped, withDraft } from './shared.ts';
@@ -92,6 +94,8 @@ export class Bench {
   private unheard = () => {};
   /** Whether the lesson that is open is among those done, which are kept for the whole app: said by whoever reads them (pageindex.ts). */
   isDone: () => boolean = () => false;
+  /** Where a lesson stands that is not in the part that is open: said by whoever has all the parts (main.tsx). */
+  lessonAt: LessonAt = () => null;
 
   /** Where in the assembly's run we are, and the recipe with its own. */
   private readonly play = new Playhead(() => this.steps, (sought) => this.moved(sought), (heard) => this.listen(heard));
@@ -505,17 +509,14 @@ export class Bench {
   get update(): Differs[] {
     return this.tree.update(this.tree.lessonOf(this.lesson));
   }
-  /** Whether the lesson that is open ships no longer, and is kept for what was changed in it. */
+  /** Whether the lesson that is open ships no longer, and is kept for what was changed in it, also where it was moved to another part. */
   get gone(): boolean {
     const { lesson } = this;
-    const folder = lesson && (this.tree.get(lesson.in) ?? lesson);
-    return !!folder && this.tree.markOf(folder) === 'gone';
+    return !!lesson && (this.tree.markOf(this.tree.get(lesson.in) ?? lesson) === 'gone' || this.tree.intoOf(lesson) !== null);
   }
-  /** The lesson that took the place of the one that is open, where that ships no longer: its folder, and the language it is in. */
-  get tookPlace(): { lesson: Component; language: string } | null {
-    const lesson = this.tree.tookPlaceOf(this.tree.lessonOf(this.lesson));
-    const language = lesson && this.tree.languageOf(lesson);
-    return lesson && language ? { lesson, language } : null;
+  /** The lesson that took the place of the one that is open, where that ships no longer, in whichever part it stands. */
+  get tookPlace(): TookPlace | null {
+    return this.lesson && tookPlaceOf(this.tree, this.lesson, this.lessonAt);
   }
   /** Settles the update of the lesson that is open: theirs, the newer version, taken, or the person's kept. What each file had, the
    *  lesson's and each step's, is noted as a run first. Answers Undo, which takes out what settling changed of this lesson and nothing

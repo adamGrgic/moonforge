@@ -3,6 +3,7 @@
 
 import { revisionOf } from '../revision.ts';
 import type { Put, Shared } from '../shared.ts';
+import { NotTaken, Saving } from '../saving.ts';
 import { hearers, isText, Texts } from '../shared.ts';
 
 /** The server did not answer, or not in its own words: the one number the page itself gives. */
@@ -11,9 +12,12 @@ const UNANSWERED = 1001;
 export class Refused extends Error {
   /** Its number, which docs/errors.md says the meaning of. */
   readonly code: number;
-  constructor(code: number, says: string) {
+  /** The status it was answered with; 0 where nothing answered. */
+  readonly status: number;
+  constructor(code: number, says: string, status = 0) {
     super(says);
     this.code = code;
+    this.status = status;
   }
 }
 
@@ -22,7 +26,7 @@ export async function call<T>(method: string, path: string, body?: unknown, head
   const answer = await fetch(`/api${path}`, { method, credentials: 'same-origin', headers: { 'x-page': PAGE, ...heads }, body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body) }).catch(() => null);
   if (!answer) throw new Refused(UNANSWERED, 'The app’s server does not answer. It may be starting again; if this stays, open the app again.');
   const said = (await answer.json().catch(() => null)) as ({ says?: string; code?: number } & T) | null;
-  if (!answer.ok || said === null) throw new Refused(said?.code ?? UNANSWERED, said?.says ?? `It was refused (${answer.status}).`);
+  if (!answer.ok || said === null) throw new Refused(said?.code ?? UNANSWERED, said?.says ?? `It was refused (${answer.status}).`, answer.status);
   return said;
 }
 
@@ -52,11 +56,39 @@ export async function arrive(): Promise<Arrived> {
 /** How long a write that was answered waits to be told of among all there are, in thousandths of a second. */
 const TOLD_WITHIN = 1000;
 
-/** What a person makes, kept by the server for every page of theirs: read once, and each change sent on in its turn. A text is sent
- *  with the revision it was made from, which the server compares (shared.ts). */
+/** The most the server takes in one request, in bytes (server/src/http.rs). It says so before it has read the rest, which a browser may
+ *  hear as no answer at all: so what is longer is not sent. */
+export const MOST_SENT = 4 * 1024 * 1024;
+const bytes = new TextEncoder();
+const isTooLong = (text: string): boolean => text.length * 3 > MOST_SENT && bytes.encode(text).length > MOST_SENT;
+
+/** Why the server will not take what was sent to be kept, as it is said after what it is of. What is wrong for now, such as a server that
+ *  is starting again, is not among them. */
+const whyNot = ({ code, message }: Refused): string =>
+  code === 1002 ? 'This window is not signed in any more: open Moonforge again.' : code === 1007 ? 'It could not be written to the disk: look whether the disk is full.' : `The app’s server refused it: ${message.trim().replace(/\.*$/, '.')}`;
+
+/** Sends one thing to be kept, and answers what the server said. It fails with NotTaken where the server refused it, or would. */
+async function sent(key: string, text: string, heads?: Readonly<Record<string, string>>): Promise<{ written?: boolean; there?: string }> {
+  if (isTooLong(text)) throw new NotTaken('It is longer than 4 MB, the most that is kept of one text: make it shorter.');
+  try {
+    return await call('PUT', `/kept/${key}`, text, heads);
+  } catch (error) {
+    // Asked to wait, or asked too often, it is no refusal.
+    if (error instanceof Refused && error.status >= 400 && error.status < 500 && ![408, 425, 429].includes(error.status)) throw new NotTaken(whyNot(error));
+    throw error;
+  }
+}
+
+/** What a person makes, kept by the server for every page of theirs: read once, and each change sent on in its turn, until it is
+ *  answered (saving.ts). A text is sent with the revision it was made from, which the server compares (shared.ts). All else is written
+ *  whole, one name at a time and as it is when it is sent, so that an older value never comes after a newer one. */
 export function keptThere(all: Record<string, string>): Shared {
   const held = new Map(Object.entries(all));
+  /** The names whose value is not sent yet, or was sent and not answered. */
   const waiting = new Set<string>();
+  /** The name that is being sent, and what another page wrote there meanwhile. */
+  let going: string | null = null;
+  let meanwhile: string | null = null;
   const heard = hearers<[string, string]>();
   const refused = hearers<[string]>();
   const stream = new EventSource('/api/kept/events');
@@ -64,7 +96,7 @@ export function keptThere(all: Record<string, string>): Shared {
   const own = new Map<string, () => void>();
   const put: Put = async (key, text, from) => {
     const told = new Promise<void>((then) => own.set(key, then));
-    const said = await call<{ written?: boolean; there?: string }>('PUT', `/kept/${key}`, text, { 'x-from': from === null ? 'none' : revisionOf(from) });
+    const said = await sent(key, text, { 'x-from': from === null ? 'none' : revisionOf(from) });
     if (said.written === false) return said.there ?? '';
     // Each write is told of in its turn, so all that is heard before this page's own is older than it.
     if (stream.readyState === EventSource.OPEN) {
@@ -74,7 +106,13 @@ export function keptThere(all: Record<string, string>): Shared {
     }
     return null;
   };
-  const texts = new Texts((key) => held.get(key) ?? null, put, heard.tell, refused.tell);
+  const saving = new Saving(() => (texts.again(), push()));
+  const texts: Texts = new Texts((key) => held.get(key) ?? null, put, heard.tell, refused.tell, saving);
+  const take = (key: string, value: string) => {
+    if (held.get(key) === value) return;
+    held.set(key, value);
+    heard.tell(key, value);
+  };
   // Another page of the same app that changes something is heard; what this one wrote is not heard again.
   stream.onmessage = ({ data }) => {
     const { key, value, by } = JSON.parse(data as string) as { key: string; value: string; by: string };
@@ -83,17 +121,36 @@ export function keptThere(all: Record<string, string>): Shared {
       texts.passed(key);
       return own.get(key)?.();
     }
-    if (by === PAGE || waiting.has(key) || held.get(key) === value) return;
-    held.set(key, value);
-    heard.tell(key, value);
+    // What this page has not sent yet is written over whatever is there. While it is being sent, what another wrote is taken up once it is
+    // answered, unless this page's own is told of after it, or is not taken in and is to be sent again.
+    if (by === PAGE) return void (key === going && (meanwhile = null));
+    if (waiting.has(key)) return;
+    if (key === going) return void (meanwhile = value);
+    take(key, value);
   };
-  // The server answers, maybe again: what could not be sent to it is sent.
-  stream.onopen = () => texts.again();
+  // The server answers, maybe again: what was not answered is sent to it.
+  stream.onopen = () => saving.now();
   let sending: Promise<void> | null = null;
+  const push = () => void (sending ??= Promise.resolve().then(send));
   const send = async () => {
     for (const key of waiting) {
       waiting.delete(key);
-      await call('PUT', `/kept/${key}`, held.get(key) ?? '').catch(() => {});
+      [going, meanwhile] = [key, null];
+      try {
+        await sent(key, held.get(key) ?? '');
+        saving.taken(key, waiting.has(key));
+      } catch (error) {
+        if (!(error instanceof NotTaken)) {
+          // Nobody knows whether it was written: it is sent again, as it is by then, and the others that wait with it.
+          waiting.add(key);
+          going = null;
+          saving.unanswered();
+          break;
+        }
+        saving.refused(key, error.message, waiting.has(key));
+      }
+      going = null;
+      if (meanwhile !== null && !waiting.has(key)) take(key, meanwhile);
     }
     sending = null;
   };
@@ -104,11 +161,13 @@ export function keptThere(all: Record<string, string>): Shared {
       if (held.get(key) === value) return;
       held.set(key, value);
       waiting.add(key);
-      sending ??= Promise.resolve().then(send);
+      saving.begun(key);
+      push();
     },
     lasting: true,
     listen: heard.add,
     refused: refused.add,
+    saving,
   };
 }
 const PAGE = crypto.randomUUID();

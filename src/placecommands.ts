@@ -74,10 +74,10 @@ export function placeCommands(on: PlacesOn): { staying: (go: () => void) => void
     return chosen.length;
   };
   app.commands.add({ id: 'names.tidy', name: 'Tidy names…', run: () => void tidyNow() });
-  // Offered once, where there is something to offer.
+  // Offered once, where a name the person or their agent gave strays, and for those alone: the command lists all of them.
   if (on.offerTidy) {
-    const renames = tidyNames(places, treeOf);
-    if (offerOnce(kept, renames)) app.toasts.add(`${renames.length === 1 ? 'A name here is' : `${renames.length} names here are`} written another way than Moonforge writes names now`, { ms: 0, action: { label: 'Tidy names…', run: () => void tidyNow() } });
+    const renames = tidyNames(places, treeOf).filter((one) => one.offered);
+    if (offerOnce(kept, renames)) app.toasts.add(`${renames.length === 1 ? 'A name here is' : `${renames.length} names here are`} written another way than Moonforge writes names now`, { ms: 0, action: { label: 'Tidy names…', run: () => void tidyNow(renames.map((one) => one.key)) } });
   }
   app.commands.add({ id: 'part.new', name: 'New part…', run: () => void named(`A new part of ${places.project.name}`, 'Create', '', places.project.parts, '', (name) => staying(() => places.addPart(name))) });
   app.commands.add({ id: 'part.rename', name: 'Rename this part…', paletteOnly: true, run: () => renamePart() });

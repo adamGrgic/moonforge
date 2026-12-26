@@ -5,7 +5,7 @@
 // Pure but for the places and trees it is handed.
 
 import type { Act, Done } from './ask/helper.ts';
-import { beforeSaid } from './before.ts';
+import { beforeSaid, lessonAt } from './before.ts';
 import { asGiven, exactly, KEPT_IF_ASKED, nextIn, tidied } from './names.ts';
 import type { Part, Places } from './places.ts';
 import type { Tree } from './tree.ts';
@@ -42,7 +42,7 @@ const EXACT = ' With exact=true its name is kept as given: say it where the pers
 export function projectsSaid(places: Places, treeOf: Making['treeOf']): string {
   const { workspace, part: open } = places;
   const folders = (tree: Tree, from: string | null, deep: number): string[] =>
-    tree.children(from).filter((one) => one.kind === 'folder').flatMap((one) => [`${'  '.repeat(deep)}- folder ${one.name} (id ${one.id})${beforeSaid(tree, one)}`, ...folders(tree, one.id, deep + 1)]);
+    tree.children(from).filter((one) => one.kind === 'folder').flatMap((one) => [`${'  '.repeat(deep)}- folder ${one.name} (id ${one.id})${beforeSaid(tree, one, lessonAt(places, treeOf))}`, ...folders(tree, one.id, deep + 1)]);
   const lines = workspace.projects.flatMap((project) => [
     `- ${project.name} (project id ${project.id})`,
     ...project.parts.flatMap((part) => [`  - ${part.name} (part id ${part.id})${part.id === open.id ? ', open: its tree is below' : ''}`, ...(part.id === open.id ? [] : folders(treeOf(part), null, 2))]),

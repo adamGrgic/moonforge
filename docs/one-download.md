@@ -77,7 +77,12 @@ An old one that was only begun stands right after the new one. One that was done
 line, **Kept from before**, at the end of its part or of its folder of lessons (`src/before.ts`). Nothing in the tree is moved for that,
 and one the person had put somewhere themselves stays there. Where an old lesson and its new one both have a line, each says its language.
 Next, Back and the count pass over the old ones, and Tidy names and the numbers of new lessons leave them out. An old one says at its head
-that its check went with it, and which lesson took its place, with a press that opens that one.
+that its check went with it, and which lesson took its place, with a press that opens that one, also where the person moved it to another
+part. The agent is told the same, with that lesson's id.
+
+Where the lesson open last was a done one, the app opens the one that took its place, once, as the update is taken. One that was only
+begun stays open, and so does an old one the person opens again themselves. Tidy names offers itself only for a name the person or their
+agent gave: a shipped lesson that they moved does not set it off.
 
 **A pack asks the person, always.** Where the agent asks for one, the person is still asked, by the same press, as 0029 has it. The agent
 has no act for it.

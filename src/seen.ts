@@ -17,8 +17,8 @@ const numbered = (code: string, marks: ReadonlyMap<number, string>) => code.spli
 const wrong = (problems: readonly { line: number; says: string }[]) => (problems.length ? `\nMarked as wrong:\n${problems.map((one) => `- line ${one.line}: ${one.says}`).join('\n')}\n` : '');
 
 /** The project as its tree, each line with the id a component is opened by. */
-const treeOf = ({ tree, chosen }: Bench): string => {
-  const lines = (from: string | null, deep: number): string[] => tree.children(from).flatMap((one) => [`${'  '.repeat(deep)}- ${one.name} (${one.kind}, id ${one.id})${one.id === chosen ? ', open' : ''}${beforeSaid(tree, one)}`, ...lines(one.id, deep + 1)]);
+const treeOf = ({ tree, chosen, lessonAt }: Bench): string => {
+  const lines = (from: string | null, deep: number): string[] => tree.children(from).flatMap((one) => [`${'  '.repeat(deep)}- ${one.name} (${one.kind}, id ${one.id})${one.id === chosen ? ', open' : ''}${beforeSaid(tree, one, lessonAt)}`, ...lines(one.id, deep + 1)]);
   return lines(null, 0).join('\n');
 };
 
