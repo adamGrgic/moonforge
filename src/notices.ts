@@ -18,7 +18,8 @@ export interface Gone {
 }
 export const goneSaid = (took: { title: string; language: string } | null): Gone => ({
   first: 'This lesson is no longer shipped, and its check went with it.',
-  took: took && { before: `Its ${took.language} lesson, “`, title: took.title, after: '”, took its place.' },
+  // The quotes go with the title, so that no line ends in one.
+  took: took && { before: `Its ${took.language} lesson, `, title: `“${took.title}”`, after: ', took its place.' },
   last: 'You changed this one, so it is kept here as you left it.',
 });
 

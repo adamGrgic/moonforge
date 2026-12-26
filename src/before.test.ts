@@ -261,6 +261,7 @@ test('the notice of an old lesson says that its check went, and leads to the les
     [first, `${took!.before}${took!.title}${took!.after}`, last].join(' '),
     'This lesson is no longer shipped, and its check went with it. Its Python lesson, “4 · What a reply costs”, took its place. You changed this one, so it is kept here as you left it.',
   );
+  assert.equal(took!.title, '“4 · What a reply costs”', 'the quotes go with the title, so that no line ends in one');
   const alone = goneSaid(null);
   assert.deepEqual([alone.first, alone.took, alone.last], [first, null, last]);
   // The title is a button, and what it opens is that lesson.
