@@ -23,6 +23,8 @@ The last solves a riddle. In a list every number stands twice, but for one. Whic
 
 ![Twelve in bits, beside x - 1, x & (x - 1) and x & -x: taking one away strikes out the lowest 1](figures/bits.svg)
 
+**In practice.** RAID 5 protects disks with this. For each group of blocks, one disk holds all the others joined by `^`. If a disk fails, `^` over those that are left gives back what was on it.
+
 > **Try it.** Write `ones(x)` and `alone(a)`, without turning anything into text.
 
 ```python start bits.py
@@ -219,6 +221,8 @@ simContract(
   { title: 'A hash that rolls', steps: 8, rate: 1 },
 );
 ```
+
+**In practice.** The program `rsync` brings an old copy of a file up to date over a network. It rolls a hash along to find the pieces the other side has already, and sends only the rest.
 
 > **Try it.** Write the line that rolls `now` on by one letter.
 
@@ -434,6 +438,8 @@ A **Fenwick tree** gives up a little of one for the other: both take O(log n). P
 `i & -i` is the lowest 1.
 
 ![Sixteen places of the tree, each a bar over the numbers whose sum it holds: place 12 holds four, place 16 all sixteen](figures/fenwick.svg)
+
+**In practice.** Peter Fenwick described this tree for compressing data. A method called arithmetic coding needs the sum of the counts of all signs before the present one, and those counts can change with every sign that is read.
 
 > **Try it.** Write `add` and `first`. Places count from 1.
 
@@ -678,6 +684,8 @@ simContract(
 );
 ```
 
+**In practice.** Two filters with as many bits and the same hashes can be joined: a bit is 1 where it is 1 in either. That is the filter of both lists. So machines that each saw some addresses can share what they saw.
+
 > **Try it.** Write `put` and `maybe`, with the three places that `places` gives.
 
 ```python start bloom.py
@@ -902,6 +910,8 @@ Run it. Memory is read in pieces of 64 bytes, which are kept close by: the **cac
 So O(n) is not the whole truth. A list in one piece beats a chain, though both are walked in n steps.
 
 ![A table of four by four lies in memory one row after another; read along the rows, four reads share one piece of memory, and down the columns each read is in another piece](figures/rowcol.svg)
+
+**In practice.** Adding up one column of a long table is quicker when that column lies together in memory. So files made for such questions store a table column by column, and not row by row. Parquet is a common format of this kind.
 
 > **Try it.** Change `N` to 64. Why is there hardly a difference now?
 

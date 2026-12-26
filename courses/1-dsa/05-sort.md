@@ -74,6 +74,8 @@ simContract(
 );
 ```
 
+**In practice.** Real lists are often partly in order already, such as a sorted one with a few new things at the end. Python's own sort looks first for such stretches, called runs, and keeps them whole. A list in order costs it one pass.
+
 > **Try it.** Finish `sort(a)`. It changes the list itself.
 
 ```python start insertion.py
@@ -232,6 +234,8 @@ Steps, as the list grows. Press **Chart**, and see n log n stay near the floor w
 | 10,000 | 132,877 | 100,000,000 |
 | 100,000 | 1,660,964 | 10,000,000,000 |
 | 1,000,000 | 19,931,569 | 1,000,000,000,000 |
+
+**In practice.** Many databases write new data into small sorted files, and never change a file once it is written. Now and then they merge several into one larger file, as this lesson merges piles. It is called compaction.
 
 > **Try it.** Write `merge(a, b)`. `sort` is there already, and uses it.
 
@@ -476,6 +480,8 @@ simContract(
   { title: 'Quicksort', steps: 300, rate: 10, charts: ['compared'] },
 );
 ```
+
+**In practice.** The sort that comes with C++ usually starts as a quicksort. If too many splits go badly, it changes to another method that is never worse than O(n log n). This mixture is called introsort.
 
 > **Try it.** Write `split(a, low, high)`. The pivot is `a[high]`. `at` is where the next smaller one goes. At the end, put the pivot there, and give that place back.
 
@@ -728,6 +734,8 @@ n75[75] --> b5
 n66[66] --> b6(box 6):::4
 ```
 
+**In practice.** Punched cards were sorted this way before there were electronic computers. A card sorter dropped each card into a box by the hole in one column. Then the pile went through again for the next column, beginning with the last.
+
 > **Try it.** Write `by_digit(a, place)`: the numbers in order of one digit (`n // place % 10`), those with equal digits as they were.
 
 ```python start radix.py
@@ -872,6 +880,8 @@ What is left to look at after each split of a million, if each split halves it, 
 | 6 | 31,250 | 1,968,750 |
 | 8 | 7,812 | 1,992,187 |
 | 10 | 1,953 | 1,998,046 |
+
+**In practice.** A median filter takes specks out of a photo. Each point gets the middle value of those around it, so one wild point is simply outvoted. At each point only the middle one is needed, not the whole order.
 
 > **Try it.** Write `largest(a, k)`: the k-th largest, with k = 1 for the largest of all. Build lists of the larger, the equal and the smaller ones.
 
@@ -1064,6 +1074,8 @@ Here are meetings, each with a beginning and an end. Which times are taken in al
 Sorted by when they begin, a meeting can only touch **the last one you have**. It overlaps, and makes that one longer. Or it does not, and stands by itself.
 
 ![Six meetings on a line of time, sorted by when they begin, and the three stretches they join into](figures/meetings.svg)
+
+**In practice.** Machines read DNA in many short pieces that overlap. Which stretches were read at all? The merge command of the tool bedtools joins the pieces to answer that, and it wants them sorted by where they begin.
 
 > **Try it.** Write `joined(meetings)`. Meetings that only touch, such as (1, 3) and (3, 5), are joined too.
 

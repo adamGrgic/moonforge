@@ -83,6 +83,8 @@ simContract(
 );
 ```
 
+**In practice.** The order of these moves has a use in keeping backups, called the Tower of Hanoi rotation. Each backup tape stands for one disc, and is written over when that disc would move. So a few tapes hold both new and old copies.
+
 > **Try it.** Write it. `moves` gets a pair for every move. How many are there for 10 discs?
 
 ```python start hanoi.py
@@ -230,6 +232,8 @@ ba -- 3 out --> bab(2):::3
 bb -- 3 in --> bba(3):::3
 bb -- 3 out --> bbb(none):::3
 ```
+
+**In practice.** A program with 20 settings, each on or off, can be set up in over a million ways, often too many to test. Pairwise testing makes sure only that any two settings were tried together in every combination.
 
 > **Try it.** Write `subsets(a)`. When all are decided, keep a copy with `out.append(chosen[:])`.
 
@@ -383,6 +387,8 @@ Choices against orders, as things are added. Press **Chart**: 2ⁿ grows fast, a
 | 8 | 256 | 40,320 |
 | 10 | 1,024 | 3,628,800 |
 | 12 | 4,096 | 479,001,600 |
+
+**In practice.** A van with 30 places to visit has far too many orders to try. This is the travelling salesman problem. No quick way is known that always finds the shortest tour, so planners are often content with a good one.
 
 > **Try it.** Write `orders(a)`. All in `a` are different.
 
@@ -607,6 +613,8 @@ simContract(
 );
 ```
 
+**In practice.** A SAT solver does this with yes-or-no choices that have to obey a list of rules. When a rule is broken, it goes back. Such solvers check the designs of chips, and find versions of programs that fit together.
+
 > **Try it.** Write `safe(queens, column)`. `queens[r]` is the column of the queen in row r; the new row is `len(queens)`.
 
 ```python start queens.py
@@ -788,6 +796,8 @@ You have a hall and many talks. How many can it hold, one at a time? Try taking 
 Take the one that **ends first**. It leaves the most time for all the others, so no other choice can do better.
 
 ![Eleven talks sorted by when they end, and the four chosen by always taking the one that ends first among those still free](figures/talks.svg)
+
+**In practice.** Huffman coding, used in ZIP and JPEG files, is greedy and proved best among codes of its kind. It joins the two rarest signs into one, again and again. In the end common signs have short codes and rare ones long codes.
 
 > **Try it.** Write `most(talks)`. A talk may begin as another ends. Then try sorting by the beginning, and see which check fails.
 

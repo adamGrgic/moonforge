@@ -17,6 +17,8 @@ n3 --> n1(1: height 1):::2
 n3 --> n6(6: height 1):::2
 ```
 
+**In practice.** Folders are a tree too, with any number of branches. What a folder holds is its own files, and what each folder in it holds. The command `du` adds up the space on a disk so.
+
 > **Try it.** Write `height(tree)`, and `count(tree)` in the same way: how many nodes there are.
 
 ```python start tree.py
@@ -256,6 +258,8 @@ simContract(
   { title: 'Four ways to walk', steps: 6, rate: 1 },
 );
 ```
+
+**In practice.** Python turns a program into a tree before it runs it, called an abstract syntax tree. For 2 + 3 × 4, the plus is at the top and the times below it. Both sides of a sign are worked out before the sign itself.
 
 > **Try it.** Write `between(tree)` with recursion, and `levels(tree)` with a queue. Both give a list of values.
 
@@ -511,6 +515,8 @@ simContract(
 );
 ```
 
+**In practice.** Databases keep search trees on disk, where each step down is slow. So one node holds many keys, often hundreds, and the tree is only a few steps high. It is called a B-tree.
+
 > **Try it.** Write `put(tree, value)`. It gives back the tree with the value in it; one that is there already changes nothing.
 
 ```python start search_tree.py
@@ -723,6 +729,8 @@ n8 -- left --> n4(4: right of 5, but smaller):::5
 ```
 
 Every node has to lie between limits that come from **all** nodes above it. Going left, the node becomes the upper limit. Going right, it becomes the lower one.
+
+**In practice.** A damaged tree does not complain: a search goes the wrong way, and misses what is there. So the database SQLite can examine its own trees, also for keys out of order. The command is called `integrity_check`.
 
 > **Try it.** Write `sound(tree, low, high)`: whether every value lies between the limits, without touching them. The limits begin without end.
 
@@ -987,6 +995,8 @@ simContract(
 );
 ```
 
+**In practice.** A simulation of a factory can keep all that is still to happen in a heap, by time. It takes the earliest, moves its clock there, and puts in what follows from it. This is called discrete-event simulation.
+
 > **Try it.** `take` is written. Write `put`.
 
 ```python start heap.py
@@ -1193,6 +1203,8 @@ bigger -- yes --> swap[It takes the top's place]:::3
 bigger -- no --> gone(Forgotten):::7
 ```
 
+**In practice.** Asked for the ten largest orders, a database need not sort them all. PostgreSQL can keep only the best ten as it reads. When it explains how it worked, it calls this a top-N heapsort.
+
 > **Try it.** Write `best(stream, k)`: the k largest, the largest first. Use `heapq.heappush` and `heapq.heapreplace`.
 
 ```python start best.py
@@ -1353,6 +1365,8 @@ alg -- ebra --> algebra(algebra):::3
 alg -- orithm --> algorithm(algorithm):::3
 top -- bat --> bat(bat):::3
 ```
+
+**In practice.** With a few links added, a trie finds thousands of words in a text in a single pass. This is the Aho-Corasick algorithm. Virus scanners can use it to look for the marks of many known viruses at once.
 
 > **Try it.** `put` is written. Write `begins(trie, start)`: all words that begin so, in order.
 
