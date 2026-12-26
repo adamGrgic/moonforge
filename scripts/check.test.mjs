@@ -85,7 +85,7 @@ test('the courses fail where the course check fails', async (t) => {
  *  node_modules folder named; where there are none, it is not there. */
 function typesChecked(t, compiler, modules = 'moonglass/node_modules') {
   const beside = standIn(t, {
-    'app/tsconfig.json': '{}\n',
+    'app/tsconfig.types.json': '{}\n',
     'moonglass/package.json': '{}\n',
     ...(compiler ? { [`${modules}/.bin/tsc`]: ['#!/bin/sh', ...compiler, ''].join('\n') } : {}),
   });
@@ -134,9 +134,9 @@ test('errors in moonglass’s files alone fail nothing here, and how many there 
 });
 
 test('a compiler that cannot read its settings, or breaks, or ends badly with nothing said, has not passed the types', async (t) => {
-  const settings = (await typesChecked(t, saying(["error TS5083: Cannot read file 'tsconfig.json'."], 1))).of('types');
+  const settings = (await typesChecked(t, saying(["error TS5083: Cannot read file 'tsconfig.types.json'."], 1))).of('types');
   assert.equal(settings.state, 'failed');
-  assert.deepEqual(settings.details, ["Cannot read file 'tsconfig.json'. (TS5083)"]);
+  assert.deepEqual(settings.details, ["Cannot read file 'tsconfig.types.json'. (TS5083)"]);
   for (const compiler of [saying([THEIRS], 134), ['exit 2'], ['kill -9 $$']]) assert.equal((await typesChecked(t, compiler)).of('types').state, 'failed', compiler.join('\n'));
 });
 
@@ -144,9 +144,14 @@ test('where another folder holds the packages its compiler is run, with settings
   // The stand-in says the settings it was handed as an error of theirs, so that they can be read here.
   const { of } = await typesChecked(t, ['for last; do :; done', 'printf "error TS1: "', 'cat "$last"', 'exit 1'], 'elsewhere/node_modules');
   const handed = JSON.parse(of('types').details[0].replace(/ \(TS1\)$/, ''));
-  assert.match(handed.extends, /\/app\/tsconfig\.json$/);
+  assert.match(handed.extends, /\/app\/tsconfig\.types\.json$/);
   assert.match(handed.compilerOptions.typeRoots[0], /\/elsewhere\/node_modules\/@types$/);
   assert.match(handed.compilerOptions.paths.preact[0], /\/elsewhere\/node_modules\/preact$/);
+});
+
+test('no settings of types stand where the page’s bundler would read them too', () => {
+  for (const name of ['tsconfig.json', 'jsconfig.json']) assert.equal(existsSync(join(ROOT, name)), false, `${name} at the root is read by the bundler as well: call it tsconfig.types.json`);
+  assert.ok(existsSync(join(ROOT, 'tsconfig.types.json')));
 });
 
 test('nothing private fails on a home folder’s path, an email and a key in a file git keeps, and says none of them again', async (t) => {
@@ -348,7 +353,7 @@ test('--fast leaves out the courses and the server’s tests, and says so on the
     'docs/decisions/template.md': TEMPLATE,
     'docs/decisions/README.md': index('proposed'),
     'docs/decisions/0001-a-decision.md': entry('proposed'),
-    'tsconfig.json': '{}\n',
+    'tsconfig.types.json': '{}\n',
     'node_modules/.bin/tsc': '#!/bin/sh\nexit 0\n',
   }, { git: true });
   chmodSync(join(root, 'node_modules/.bin/tsc'), 0o755);

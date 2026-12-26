@@ -4,7 +4,7 @@
 //   tests      the page's tests and the courses': node --test "src/**/*.test.ts" "scripts/*.test.mjs", with moonglass beside this folder
 //   server     the server's tests: cargo test --offline --manifest-path server/Cargo.toml
 //   courses    every lesson, and a warning for a name that strays: node scripts/courses.mjs check courses/*
-//   types      no error of types in this repository's own files, by tsconfig.json, which takes moonglass's own settings: the compiler is tsc
+//   types      no error of types in this repository's own files, by tsconfig.types.json, which takes moonglass's own settings: the compiler is tsc
 //              in moonglass's node_modules, or in the node_modules folder MOONGLASS_NODE_MODULES names
 //   private    nothing private in a file git keeps: no home folder's path, no email but a no-reply address, nothing shaped like a key
 //   tools      no company or tool named in the app's own code (src/, server/src/, desktop/), by the list NAMED below
@@ -172,10 +172,10 @@ function typeErrorsIn(said) {
   return found;
 }
 
-/** The settings the compiler is handed: tsconfig.json, which names moonglass's node_modules. Where the packages are in another folder, a
+/** The settings the compiler is handed: tsconfig.types.json, which names moonglass's node_modules. Where the packages are in another folder, a
  *  file that takes all of it and names that folder instead, taken away once `done` is called. */
 function typeSettings(ctx) {
-  const own = join(ctx.root, 'tsconfig.json');
+  const own = join(ctx.root, 'tsconfig.types.json');
   if (ctx.modules === resolve(ctx.moonglass, 'node_modules')) return { path: own, done: () => {} };
   const folder = mkdtempSync(join(tmpdir(), 'moonforge-types-'));
   const path = join(folder, 'tsconfig.json');
@@ -190,7 +190,7 @@ function typeSettings(ctx) {
 async function types(ctx) {
   const without = noMoonglass(ctx);
   if (without) return without;
-  if (!existsSync(join(ctx.root, 'tsconfig.json'))) return notRun('there is no tsconfig.json here');
+  if (!existsSync(join(ctx.root, 'tsconfig.types.json'))) return notRun('there is no tsconfig.types.json here');
   const compiler = join(ctx.modules, '.bin', 'tsc');
   const noCompiler = "moonglass's compiler (tsc) is not there: run npm ci in ../moonglass, or name a node_modules folder that has it in MOONGLASS_NODE_MODULES";
   if (!existsSync(compiler)) return notRun(noCompiler);

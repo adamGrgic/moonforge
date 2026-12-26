@@ -232,7 +232,7 @@ cargo test --offline --manifest-path server/Cargo.toml     # server: the server'
 node scripts/courses.mjs check courses/*                   # courses: every lesson; a name that strays is a warning
 ```
 
-- **types**: no error of types in this repository's own files, held to moonglass's own settings (`tsconfig.json`), by the compiler in
+- **types**: no error of types in this repository's own files, held to moonglass's own settings (`tsconfig.types.json`), by the compiler in
   `../moonglass/node_modules`, which `npm ci` in `../moonglass` puts there, or in the `node_modules` folder `MOONGLASS_NODE_MODULES`
   names. An error in moonglass's files is counted apart, and fails nothing here.
 - **private**: no home folder's path, no email but a no-reply address, and nothing shaped like a key, in any file git keeps.
