@@ -12,7 +12,7 @@ import type { Done } from './engine/cook.ts';
 import { Kitchen } from './engine/kitchen.ts';
 import { sharedWorker } from './engine/shared.ts';
 import type { Piece, Ran, Standing, Way } from './notebook.ts';
-import { addable, bare, cellsOf, chainsOf, keptOf, PAGE_WAY, putAfter, ranAll, readsFrom, retyped, ROOM, standingAt, without, written } from './notebook.ts';
+import { addable, bare, cellsOf, chainsOf, hasRunBar, keptOf, PAGE_WAY, putAfter, ranAll, readsFrom, retyped, ROOM, standingAt, without, written } from './notebook.ts';
 import { UNDO_MS } from './notices.ts';
 import type { Stepping } from './playhead.ts';
 import { Steppings } from './playhead.ts';
@@ -583,7 +583,7 @@ const marksOf = (standing: Standing | null) => (standing?.line ? [{ line: standi
 function Stepped({ app, at, ran, stepping, standing, played = false }: { app: MoonGlass; at: number; ran: Ran; stepping: Stepping; standing: Standing | null; played?: boolean }) {
   return (
     <>
-      {ran.states.length > 1 && (
+      {hasRunBar(ran) && (
         <div class="nb-run">
           <TransportBar model={stepping.transport} app={app} label={`The run of piece ${at + 1}`} />
         </div>

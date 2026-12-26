@@ -6,7 +6,8 @@ import type { Dock, Group } from '../../moonglass/src/core/dock.ts';
 import { dock, group, groupOf, groups, open, split, swap, withStrip } from '../../moonglass/src/core/dock.ts';
 import { homed } from './homes.ts';
 import type { OutlineNode } from '../../moonglass/src/core/outline.ts';
-import type { Piece } from './notebook.ts';
+import type { Piece, Ran } from './notebook.ts';
+import { hasRunBar } from './notebook.ts';
 import type { Code } from './tree.ts';
 
 /** Kept: `off` where the person chose the panels as they were, anything else the page. */
@@ -117,6 +118,13 @@ export const shownOf = (kind: Code | null, chosen: Beside | null): Beside | null
   const all = besideOf(kind);
   return chosen && all.includes(chosen) ? chosen : (all[0] ?? null);
 };
+/** What Output says of a piece of assembly that was not stepped: to press ▶ only where its run bar is there to press. Where it
+ *  cannot be run, Registers beside it says why, and that is not said twice. */
+export const notStepped = (ran: Ran): string => (hasRunBar(ran) ? 'Press ▶ to run it.' : 'Nothing is run yet.');
+/** The name on the button under a cell that runs as a whole, a shader's among them. */
+export const RUN_BUTTON = 'Run';
+/** What Picture says of a shader changed since it was drawn: the button under its cell is Run, and has no ▶. */
+export const STALE_PICTURE = `Changed; press ${RUN_BUTTON} to draw it again.`;
 /** A panel opened by its own key or command is, on the page, a tab of the column beside the lesson where it is one. */
 export const besideFor = (panel: string): Beside | null => (panel === 'registers' || panel === 'time' ? 'registers' : panel === 'output' ? 'output' : panel === 'picture' ? 'picture' : panel === 'canvas' ? 'canvas' : null);
 

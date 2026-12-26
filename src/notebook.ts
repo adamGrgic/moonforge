@@ -174,6 +174,10 @@ export interface Ran {
   source: string;
 }
 
+/** Whether a run has a bar to play it: where it has a step to take, more than one state. The bar under the cell and the words
+ *  beside it both ask this, so that the words never name a ▶ that is not there. */
+export const hasRunBar = (ran: Ran | null): boolean => !!ran && ran.states.length > 1;
+
 /** Runs the assembly of a notebook, each piece from where the one above it ended, or from nothing. */
 export function ranAll(pieces: readonly Piece[], rest: Way): (Ran | null)[] {
   let before: { program: Program; end: Machine } | 'broken' | null = null;

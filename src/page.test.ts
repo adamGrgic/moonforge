@@ -3,11 +3,11 @@ import type { OutlineNode } from '../../moonglass/src/core/outline.ts';
 import assert from 'node:assert/strict';
 import { groupOf, groups, views } from '../../moonglass/src/core/dock.ts';
 import { info } from './info.ts';
-import { piecesOf } from './notebook.ts';
+import { hasRunBar, piecesOf, ranAll } from './notebook.ts';
 import { close, dock as docked, group } from '../../moonglass/src/core/dock.ts';
 import { doneIn } from './progress.ts';
 import type { Cell } from './page.ts';
-import { atLevel, bareBelow, cellName, cellStands, sectionFor, shownName, indexed, levelOf, readingAt, besideFor, besideOf, laidOf, blanksIn, heldIn, holderOf, isPageTab, closable, fillBlank, focusOf, isBlank, isPage, nextBlank, openOnPage, pageDock, sectionOf, sectionLine, sectionsOf, shownOf, withSections } from './page.ts';
+import { atLevel, bareBelow, cellName, cellStands, sectionFor, shownName, indexed, levelOf, readingAt, besideFor, besideOf, laidOf, blanksIn, heldIn, holderOf, isPageTab, closable, fillBlank, focusOf, isBlank, isPage, nextBlank, notStepped, RUN_BUTTON, STALE_PICTURE, openOnPage, pageDock, sectionOf, sectionLine, sectionsOf, shownOf, withSections } from './page.ts';
 
 const LESSON = `A processor has no "repeat". It runs one line, then the next.
 
@@ -279,4 +279,34 @@ test('a cell is green only once it is completed: a step once its answer is right
     ['an example is never green and has no mark', [E], true, 0, [null]],
   ];
   for (const [said, cells, done, reading, stands] of cases) assert.deepEqual(cellStands(cells, done, reading), stands, said);
+});
+
+const ranOf = (...cells: string[]) => ranAll(piecesOf(cells.map((one) => `\`\`\`asm\n${one}\n\`\`\`\n`).join('\n'), []), 'on');
+const LOOP = 'li t0, 3\nloop:\naddi t0, t0, -1\nbnez t0, loop';
+
+test('a cell with a marked line is not told to press ▶, for it has no run bar to press', () => {
+  const ran = ranOf(LOOP.replace('loop:', 'loop'))[0]!;
+  assert.ok(ran.problems.length > 0, 'the line without its colon is marked');
+  assert.equal(hasRunBar(ran), false);
+  assert.doesNotMatch(notStepped(ran), /▶/);
+});
+
+test('a cell that goes on from a broken one is not told to press ▶, nor one with nothing to run', () => {
+  const [, after] = ranOf('ad t0', 'li t1, 1');
+  assert.equal(hasRunBar(after!), false);
+  assert.doesNotMatch(notStepped(after!), /▶/);
+  const data = ranOf('.data\nlist: .word 7, 8')[0]!;
+  assert.equal(hasRunBar(data), false);
+  assert.doesNotMatch(notStepped(data), /▶/);
+});
+
+test('a cell that can be run and was not is told to press ▶, the button its run bar has', () => {
+  const ran = ranOf(LOOP)[0]!;
+  assert.equal(hasRunBar(ran), true);
+  assert.equal(notStepped(ran), 'Press ▶ to run it.');
+});
+
+test('a changed shader is told to press the button that is under its cell', () => {
+  assert.ok(STALE_PICTURE.includes(`press ${RUN_BUTTON}`), STALE_PICTURE);
+  assert.doesNotMatch(STALE_PICTURE, /▶/);
 });

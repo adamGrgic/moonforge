@@ -11,7 +11,7 @@ import { Cells } from './cells.ts';
 import type { Piece, Ran, Standing } from './notebook.ts';
 import { standingAt } from './notebook.ts';
 import type { Beside } from './page.ts';
-import { besideOf, laidOf, NAMES, shownOf } from './page.ts';
+import { besideOf, laidOf, NAMES, notStepped, RUN_BUTTON, shownOf, STALE_PICTURE } from './page.ts';
 import { explained } from './riscv.ts';
 import type { OnPage } from './seen.ts';
 import type { Code } from './tree.ts';
@@ -199,11 +199,11 @@ export function Context({ app, bench, focus, picture, canvas, output }: ContextP
   const stale = now?.file ? bench.stale.has(now.file) : false;
   const partOf = (one: Beside): ComponentChildren => {
     if (one === 'registers') return ran ? <PieceRegisters bench={bench} ran={ran} standing={standing} /> : null;
-    if (one === 'output') return kind === 'assembly' ? (ran ? step === null ? <p class="mf-none">Press ▶ to run it.</p> : <Steps ran={ran} upTo={step} /> : null) : output();
+    if (one === 'output') return kind === 'assembly' ? (ran ? step === null ? <p class="mf-none">{notStepped(ran)}</p> : <Steps ran={ran} upTo={step} /> : null) : output();
     if (one === 'picture')
       return (
         <>
-          {stale && <p class="pg-stale">Changed; ▶ to draw it again.</p>}
+          {stale && <p class="pg-stale">{STALE_PICTURE}</p>}
           {picture()}
         </>
       );
@@ -255,7 +255,7 @@ export interface Onward {
 export function Run({ onRun }: { onRun: () => void }) {
   return (
     <button type="button" class="mg-control mg-button mf-run" aria-keyshortcuts="Control+Enter" {...tooltip('Run this cell', 'Ctrl+Enter')} onClick={onRun}>
-      Run
+      {RUN_BUTTON}
     </button>
   );
 }
