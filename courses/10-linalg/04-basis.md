@@ -416,7 +416,7 @@ simContract(
 );
 ```
 
-**In practice.** The closer the second largest eigenvalue is in size to the largest, the slower this settles. The page ranking above, PageRank, adds a small chance of jumping to any page, which keeps the two apart.
+**In practice.** The page ranking above is called PageRank. It adds a small chance of jumping to any page at all, which keeps every other eigenvalue smaller in size than the largest. Without that, the ranking might never settle.
 
 > **Try it.** Write the two lines in the loop: `v` becomes `m` times `v`, then is made length 1.
 

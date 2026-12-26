@@ -278,7 +278,7 @@ A **token bucket** allows short bursts. It holds up to 10 tokens, and 5 a second
 
 No clock has to tick for it. When a request comes, work out how much has dripped in since the last one.
 
-**In practice.** A limit kept separately on each of ten servers can let one person make ten times as many requests as intended. A shared token bucket can enforce one limit across them, at the cost of extra communication.
+**In practice.** If ten servers each keep a separate token bucket for the same caller, that caller can get ten times the intended limit. The servers can share one bucket per caller instead, at the cost of extra communication.
 
 > **Try it.** Write `allow(now)`.
 

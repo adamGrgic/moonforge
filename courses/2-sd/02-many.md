@@ -288,7 +288,7 @@ A million keys are to be spread over 4 caches. `hash(key) % 4` does it well, unt
 
 With one place each, the stretches are uneven. So give each server many places.
 
-**In practice.** Many places help when a server dies, too. Its keys are then shared out among the others, where with one place each they would all fall on a single neighbour. Look up virtual nodes, the usual name for these places.
+**In practice.** When a server leaves a ring, its keys need new owners. With one place each, a single neighbour takes them all. With many places each, several servers can share the extra work.
 
 > **Try it.** Write `owner(ring, key)`. `ring` is a sorted list of `(place, server)`. After the last comes the first.
 

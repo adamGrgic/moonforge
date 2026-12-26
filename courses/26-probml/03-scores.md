@@ -536,8 +536,6 @@ Nothing is written for you here but `random()`. Write softmax again, and the res
 
 The program then draws a thousand words at each of three temperatures, and counts them. At which will `the` be drawn most often? Decide, then run.
 
-**In practice.** Many programs cut the list of words before they draw. Nucleus sampling, or top-p, keeps just enough of the likeliest words to reach a set share of the chance. That is few words where the model is sure, and many where it is not.
-
 > **Try it.** Write `chancesAt` and `draw`.
 
 ```javascript start draw.js
@@ -632,6 +630,8 @@ for (const t of [0.25, 1, 4]) {
 At a high temperature, a word that makes no sense is drawn now and then, since every word keeps some chance. Many models cut such words off first.
 
 Keep only the `k` highest scores. Give every other word the chance 0, and share all the chance among those kept, with softmax as before.
+
+**In practice.** Top-k keeps the same number of words whether the model is sure or not. Nucleus sampling, or top-p, keeps just enough of the likeliest words to reach a set share of the chance: few where the model is sure, many where it is not.
 
 > **Then.** Write `drawTopK(scores, t, k, u)`. The scores need not come in order.
 

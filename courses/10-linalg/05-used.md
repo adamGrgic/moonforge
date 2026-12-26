@@ -13,7 +13,7 @@ Six points lie nearly on a line, but not quite. Each row of `A` is `[x, 1]`, and
 
 ![Least squares: each miss is the side of a square, and the line is the one whose squares add up to the least](figures/squares.svg)
 
-**In practice.** Squaring makes large misses count most, so one wrong point can pull the whole line towards it. Look at the points before trusting the line: Anscombe's quartet is four very different sets of points with nearly the same best line.
+**In practice.** The numbers of a best line do not show how the points lie. Anscombe's quartet is four sets of points with nearly the same best line. One of them bends, and in another a single point sets the slope.
 
 > **Try it.** Write `transpose(m)`: what is at row `i`, column `j` goes to row `j`, column `i`.
 
