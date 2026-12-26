@@ -240,6 +240,120 @@ console.log('Of the', deals, 'ways to deal these ten scores into two fives,', fa
 console.log('put the means', apart.toFixed(1), 'or more apart.');
 ```
 
+# Reading a formula
+A formula is a loop written short. The mean you wrote is x̄ = (1/n) Σ xᵢ.
+
+**Σ**, sigma, says: add up what follows, once for each i. Below it stands where i begins, above it where i ends, or to its right in a line: Σᵢ₌₁ⁿ, said "the sum for i from 1 to n". With none, i goes over the whole list.
+
+**xᵢ**, said "x i", is the i-th number of x. Papers count from 1 and programs from 0: x₁ is `x[0]`, xₙ is `x[n - 1]`.
+
+A mark above names something new: x̄, "x bar", is the mean, and ŷ, "y hat", a guess at y. ² squares: multiplies by itself.
+
+Guesses of numbers are scored so: MSE = (1/n) Σᵢ₌₁ⁿ (yᵢ − ŷᵢ)².
+
+**In practice.** This is the **mean squared error**, the usual score of a method that guesses numbers, such as a price. Lower is better. Squaring makes a miss of 2 count four times one of 1, and a miss below as much as one above.
+
+> **Try it.** Say it aloud, then write `mse(y, yHat)`: yᵢ the true numbers, ŷᵢ the guesses.
+
+```js start formula.js
+// A made-up method guesses the weight of six parcels, in kilograms.
+// y holds the true weights and yHat the guesses: y[0] and yHat[0] are y₁ and ŷ₁.
+const y = [2.0, 3.5, 1.2, 4.0, 2.8, 5.1];
+const yHat = [2.4, 3.1, 1.2, 4.9, 2.5, 4.6];
+
+// MSE = (1/n) Σᵢ₌₁ⁿ (yᵢ − ŷᵢ)²
+// a ** 2 is a squared.
+function mse(y, yHat) {
+  return 0;
+}
+
+const n = y.length;
+for (let i = 1; i <= n; i += 1) {
+  console.log('i =', i, '  y' + i, '=', y[i - 1], '  ŷ' + i, '=', yHat[i - 1]);
+}
+console.log('MSE =', mse(y, yHat).toFixed(3));
+```
+```js tests
+check('the six parcels', () => mse(y, yHat), 0.245);
+check('one parcel 3 off counts 9', () => mse([5], [2]), 9);
+check('a miss below counts as much as one above', () => mse([3, 5], [1, 7]), 4);
+check('the sum is divided by n, how many there are', () => mse([2, 2, 2, 2], [0, 0, 0, 0]), 4);
+check('the first pair, y₁ and ŷ₁, is counted', () => mse([9, 1, 1], [6, 1, 1]), 3);
+check('the last pair, yₙ and ŷₙ, is counted', () => mse([1, 1, 9], [1, 1, 6]), 3);
+```
+```done
+The guesses' MSE is 0.245. Aloud, the formula is: one over n, times the sum for i from 1 to n of y i less y hat i, squared. Each piece was a line of your function: the loop is Σ, its first and last turns are the marks around it, and the division is the 1/n.
+```
+```js answer
+const y = [2.0, 3.5, 1.2, 4.0, 2.8, 5.1];
+const yHat = [2.4, 3.1, 1.2, 4.9, 2.5, 4.6];
+
+function mse(y, yHat) {
+  const n = y.length;
+  let sum = 0;
+  for (let i = 0; i < n; i += 1) sum += (y[i] - yHat[i]) ** 2;
+  return sum / n;
+}
+
+const n = y.length;
+for (let i = 1; i <= n; i += 1) {
+  console.log('i =', i, '  y' + i, '=', y[i - 1], '  ŷ' + i, '=', yHat[i - 1]);
+}
+console.log('MSE =', mse(y, yHat).toFixed(3));
+```
+
+## The other way round
+Going back is the same reading. Some papers leave out a method's first timing, which is slow while it starts. The program holds such a loop, over a list x of n timings. Which of these does it stand for?
+
+1. (1/n) Σᵢ₌₁ⁿ xᵢ
+2. (1/(n − 1)) Σᵢ₌₁ⁿ⁻¹ xᵢ
+3. (1/(n − 1)) Σᵢ₌₂ⁿ xᵢ
+4. (1/n) Σᵢ₌₂ⁿ xᵢ
+
+> **Then.** Read the loop, and set `stands` to the number of its formula.
+
+```js start back.js
+// Five times to sort one picture, in thousandths of a second. The numbers are made up.
+const x = [9.0, 3.6, 3.5, 3.8, 3.7];
+
+// The loop of a made-up paper.
+function timing(x) {
+  const n = x.length;
+  let sum = 0;
+  for (let i = 1; i < n; i += 1) sum += x[i];
+  return sum / (n - 1);
+}
+
+console.log('Of', x.join(', '), 'the loop gives', timing(x).toFixed(2));
+
+// The number, 1 to 4, of the formula the loop stands for.
+const stands = 0;
+console.log('The loop stands for formula', stands);
+```
+```js tests
+check('one of the four, by its number', () => [1, 2, 3, 4].includes(stands));
+check('it divides as the loop does', () => [2, 3].includes(stands));
+check('its sum begins and ends where the loop does, counted from 1', () => [3, 4].includes(stands));
+```
+```done
+Formula 3. The loop's i = 1 is x[1], the second timing, which a paper calls x₂; its last, i = n − 1, is xₙ. Formula 2 copies the program's numbers, and leaves out the last timing in place of the first. Where a paper's marks and a program's differ by one, look first at where each counts from.
+```
+```js answer
+const x = [9.0, 3.6, 3.5, 3.8, 3.7];
+
+function timing(x) {
+  const n = x.length;
+  let sum = 0;
+  for (let i = 1; i < n; i += 1) sum += x[i];
+  return sum / (n - 1);
+}
+
+console.log('Of', x.join(', '), 'the loop gives', timing(x).toFixed(2));
+
+const stands = 3;
+console.log('The loop stands for formula', stands);
+```
+
 # What is not shown
 A paper shows what its writers chose to show. What they left out is part of the result too. Look for it in the appendix, in the notes under a table, and behind words such as *selected*.
 
