@@ -116,3 +116,66 @@ test('each mistake has its own sentence, on its line and at its letters', () => 
   assert.match(wrong('ret t0'), /ret takes nothing/);
   assert.deepEqual(assemble('nop\n  add t0, t1, t9').problems.map(({ line, from, to }) => [line, from, to]), [[2, 15, 17]]);
 });
+
+// The usual mistakes that once got a sentence sending them the wrong way, or none: each with what to do, at its letters.
+const marked = (text: string) => assemble(text).problems.map(({ line, from, to, says }) => ({ line, at: text.split('\n')[line - 1]!.slice(from! - 1, to! - 1), says }));
+
+test('a label written without its colon, on a line of its own, is said to want one', () => {
+  assert.deepEqual(marked('li t0, 5\nloop\naddi t0, t0, -1\nbnez t0, loop'), [{ line: 2, at: 'loop', says: 'There is no instruction called loop. A label ends with a colon: put one after loop.' }]);
+});
+
+test('a label written without its colon, before an instruction, is said to want one', () => {
+  assert.deepEqual(marked('loop li t0, 1'), [{ line: 1, at: 'loop', says: 'A label ends with a colon: put one after loop.' }]);
+  assert.deepEqual(marked('.data\nhere .word 5'), [{ line: 2, at: 'here', says: 'A label ends with a colon: put one after here.' }]);
+});
+
+test('an instruction nothing like any there is gets no guess', () => {
+  assert.deepEqual(marked('push t0'), [{ line: 1, at: 'push', says: 'There is no instruction called push.' }]);
+});
+
+test('a register written in capitals is said to be written in small letters', () => {
+  assert.deepEqual(marked('li T0, 1'), [{ line: 1, at: 'T0', says: 'Registers are written in small letters: write t0.' }]);
+  assert.deepEqual(marked('lw t0, 0(SP)'), [{ line: 1, at: '0(SP)', says: 'Registers are written in small letters: write sp.' }]);
+});
+
+test('a number given to mv is said to want li', () => {
+  assert.deepEqual(marked('mv t0, 5'), [{ line: 1, at: '5', says: '5 is a number, and mv wants a register here. To put a number in, write li.' }]);
+});
+
+test('two instructions on a line, or a semicolon after one, are each said at the semicolon', () => {
+  assert.deepEqual(marked('li t0, 1; li t1, 2'), [{ line: 1, at: ';', says: 'One instruction on a line: put what comes after ; on a line of its own.' }]);
+  assert.deepEqual(marked('li t0, 1;'), [{ line: 1, at: ';', says: 'A line ends an instruction by itself: leave out the ;.' }]);
+});
+
+test('a semicolon is said to put what follows on a line of its own only where an instruction, a label or a directive follows it', () => {
+  const own = 'One instruction on a line: put what comes after ; on a line of its own.';
+  for (const text of ['li t0, 1; LI t1, 2', 'li t0, 1 ; loop: nop', 'nop; .word 5']) assert.deepEqual(marked(text), [{ line: 1, at: ';', says: own }], text);
+});
+
+test('a semicolon with other words after it, after an instruction or alone on its line, is said to be written # for a note', () => {
+  const note = 'A note begins with #: write # in place of the ;.';
+  assert.deepEqual(marked('li t0, 1 ; a note'), [{ line: 1, at: ';', says: note }]);
+  assert.deepEqual(marked('nop\n; a note'), [{ line: 2, at: ';', says: note }]);
+});
+
+test('a directive that is not known is said before a semicolon in what it holds', () => {
+  assert.deepEqual(marked('.data\n.string "a; b"'), [{ line: 2, at: '.string', says: '.string is not known here. There are .data, .text, .word, .half, .byte and .zero.' }]);
+});
+
+test('a number put in zero is not marked, so that it runs as on a real processor, and the step there says zero is always 0', () => {
+  // Marking it would have the page and the notebook hide its run until it was mended, so it is said as it runs instead.
+  const program = read('li zero, 5\nli t0, 1');
+  assert.equal(explained(program, runOf(program)[0]!), 'This changes nothing: the register called zero is always 0.');
+  assert.equal(held('li zero, 5\nli t0, 1', 't0'), 1);
+});
+
+test('a guess is made only where the word is near to what was written', () => {
+  const guess = (text: string) => /Did you mean (\w+)\?/.exec(wrong(text))?.[1] ?? null;
+  assert.deepEqual(['mov t0, t1', 'ad t0, t1, t2', 'addii t0, t1, 1', 'bnezz t0, x\nx:', 'rett', 'loop:\nj lop', 'again:\nj agian'].map(guess), ['mv', 'add', 'addi', 'bnez', 'ret', 'loop', 'again']);
+  assert.deepEqual(['push t0', 'pop t0', 'nap t0', 'loop', 'halt', 'loop:\nj end'].map(guess), [null, null, null, null, null, null]);
+});
+
+test('what was taken before is taken still', () => {
+  for (const text of ['add t0 t1 t2', 'LI t0, 1', 'li t0, 1 // words', 'li t0, 1 # words', 'loop: li t0, 1', 'loop:li t0, 1', 'Loop:\nj Loop', 'li x5, 1\nmv fp, x5', '.data\nhere: .word 5\n.text\nla t0, here\nlw t1, 0(t0)'])
+    assert.deepEqual(assemble(text).problems, [], text);
+});
