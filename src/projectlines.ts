@@ -5,6 +5,7 @@ import type { OutlineNode } from '../../moonglass/src/core/outline.ts';
 import { linesOf } from '../../moonglass/src/core/tree.ts';
 import type { Act, Here } from './ask/helper.ts';
 import { outputsOf } from './artifacts.ts';
+import { BEFORE, beforeLine, isFolded, KEPT_BEFORE, languagesOf } from './before.ts';
 import { lineOf, projectLine } from './dropping.ts';
 import type { Part, Places, Project } from './places.ts';
 import type { Component, Tree } from './tree.ts';
@@ -15,12 +16,33 @@ import { isCode } from './tree.ts';
 const TAGS: Readonly<Record<string, [string, string]>> = { new: ['new', 'New since you last took it'], update: ['update', 'An update is here, and you changed it too'], gone: ['no longer shipped', 'No longer shipped; what you changed is kept'] };
 const tagged = (mark: string | null): Partial<OutlineNode> => (mark && TAGS[mark] ? { tag: TAGS[mark]![0], note: TAGS[mark]![1] } : {});
 
+/** What is known of the lessons as the lines are drawn: those done, and whether a line that folds old lessons away is open (before.ts). */
+export interface Known {
+  done: ReadonlySet<string>;
+  open: (line: string) => boolean;
+}
+
 /** Every project of the workspace that is open, with its parts and in each its folders, lessons and files, and under a file its outputs
- *  and what was kept of them. */
-export function projectNodes(places: Places, treeOf: (part: Part) => Tree): OutlineNode[] {
-  const line = (part: string, tree: Tree, one: Component): OutlineNode => ({ id: lineOf(part, one.id), name: one.name, kind: one.kind === 'artifact' ? (one.type ?? 'picture') : tree.isBook(one) ? 'notebook' : one.kind, ...tagged(tree.markOf(one)) });
-  const lines = (part: string, tree: Tree, from: string | null): OutlineNode[] =>
-    tree.shownIn(from).map((one) => {
+ *  and what was kept of them. An old lesson that was done, and whose place another took, is drawn at the end of where it stands, in one
+ *  line with the others there; where an old one and the one that took its place both have a line, each says its language. */
+export function projectNodes(places: Places, treeOf: (part: Part) => Tree, { done, open }: Known = { done: new Set(), open: () => false }): OutlineNode[] {
+  const trees = new Map(places.projects.flatMap((of) => of.parts).map((part) => [part.id, treeOf(part)]));
+  const languages = languagesOf([...trees].map(([part, tree]) => ({ part, tree })), done, open);
+  const line = (part: string, tree: Tree, one: Component): OutlineNode => {
+    const id = lineOf(part, one.id);
+    const language = languages.get(id);
+    return { id, name: one.name, kind: one.kind === 'artifact' ? (one.type ?? 'picture') : tree.isBook(one) ? 'notebook' : one.kind, ...tagged(tree.markOf(one)), ...(language ? { tag: language } : {}), ...(one.kind === 'folder' && tree.isGone(one) ? { old: true } : {}) };
+  };
+  const lines = (part: string, tree: Tree, from: string | null): OutlineNode[] => {
+    const all = tree.shownIn(from);
+    const folded = all.filter((one) => isFolded(tree, part, one, done));
+    const here = drawn(part, tree, all.filter((one) => !folded.includes(one)));
+    if (!folded.length) return here;
+    const note = `${folded.length === 1 ? 'One lesson' : `${folded.length} lessons`} you had done, as you left ${folded.length === 1 ? 'it' : 'them'}, before another took ${folded.length === 1 ? 'its' : 'their'} place`;
+    return [...here, { id: beforeLine(part, from), name: KEPT_BEFORE, kind: BEFORE, tag: String(folded.length), note, children: drawn(part, tree, folded) }];
+  };
+  const drawn = (part: string, tree: Tree, all: readonly Component[]): OutlineNode[] =>
+    all.map((one) => {
       if (one.kind === 'folder') return { ...line(part, tree, one), children: lines(part, tree, one.id) };
       if (!isCode(one)) return line(part, tree, one);
       return { ...line(part, tree, one), children: [...outputsOf(one).map(({ id, name, type }) => ({ id: lineOf(part, id), name, kind: type, small: true })), ...tree.keptOf(one).map((each) => ({ ...line(part, tree, each), small: true }))] };
@@ -31,7 +53,7 @@ export function projectNodes(places: Places, treeOf: (part: Part) => Tree): Outl
     kind: 'project',
     strong: of.id === places.project.id,
     ...tagged(places.markOf('project', of.id)),
-    children: of.parts.map((part) => ({ id: lineOf(part.id), name: part.name, kind: 'part', strong: part.id === places.part.id, ...tagged(places.markOf('part', part.id)), children: lines(part.id, treeOf(part), null) })),
+    children: of.parts.map((part) => ({ id: lineOf(part.id), name: part.name, kind: 'part', strong: part.id === places.part.id, ...tagged(places.markOf('part', part.id)), children: lines(part.id, trees.get(part.id)!, null) })),
   }));
 }
 

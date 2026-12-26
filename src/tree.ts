@@ -11,9 +11,9 @@ import { isNotebook, writesCode } from './notebook.ts';
 import { LABS } from './labs.ts';
 import { GPU_1, GPU_2 } from './course/gpu.ts';
 import type { Group, Pack } from './course/packs.ts';
-import { endingOf, LANGUAGES } from './program.ts';
+import { endingOf, languageNamed, LANGUAGES } from './program.ts';
 import { titleOf } from './names.ts';
-import type { Differs, Ships, Taken as Took } from './updates.ts';
+import type { Differs, From, Ships, Taken as Took } from './updates.ts';
 import { differs, laidOut, lessonOf, merge, putAfter, readTaken, settle, TALK, tookOf, treeOf, upToDate } from './updates.ts';
 import { unmarkRight } from './progress.ts';
 
@@ -83,6 +83,14 @@ const BARE: ReadonlySet<Begins> = new Set([...ASSEMBLY, ...DRAWING].map((one) =>
 /** Every lab there is, each step of one too: a step's file has its own lab, by its id. */
 const everyLab = (): readonly Lab[] => Object.values(SETS).flat().flatMap((one) => [one, ...(one.steps ?? [])]);
 let ALL: readonly Lab[] = everyLab();
+/** The lessons that took another's place, each by the id of that one, where that ships nowhere any more. */
+const turnedNow = (): ReadonlyMap<string, string> => {
+  const ids = new Set(ALL.map((one) => one.id));
+  return new Map(ALL.flatMap((one) => (one.was !== undefined && !ids.has(one.was) ? [[one.was, one.id] as const] : [])));
+};
+let TURNED = turnedNow();
+/** The lesson that ships, in whichever part, in the place of the one with this id; null where that one ships, or none took its place. */
+export const turnedInto = (lesson: string | undefined): string | null => (lesson === undefined ? null : (TURNED.get(lesson) ?? null));
 /** Whether the courses that ship are known: where they could not be read, nothing is taken as no longer shipped. */
 let TAUGHT = false;
 /** Courses that came as data, before any project is opened: a part by the id of the project it is. `known` where they were read. */
@@ -93,6 +101,7 @@ export function teach(packs: readonly Pack[], known = false): void {
     for (const was of part.was ?? []) SETS[was] ??= part.lessons.filter((one) => (one.group?.id ?? part.was![0]) === was).map(({ group: _, ...one }) => one);
   }
   ALL = everyLab();
+  TURNED = turnedNow();
   TAUGHT ||= known;
 }
 
@@ -195,6 +204,39 @@ export class Tree {
   tookPlaceOf(lesson: string | null): Component | null {
     const now = lesson === null || !this.taken?.lessons[lesson]?.gone ? undefined : this.ships()?.find((one) => one.was === lesson);
     return now ? this.get(`f-${now.id}`) : null;
+  }
+  /** Whether something is of a lesson that ships no longer, and is kept for what was changed in it. */
+  isGone(one: Component | null): boolean {
+    if (!this.taken || !one?.lab) return false;
+    const { lessons } = this.taken;
+    return (lessons[one.lab] ?? lessons[`${this.of}-${one.lab}`.slice(0, 38)])?.gone === true;
+  }
+  /** The folder of the lesson that took the place of the one a folder is; null where that one ships, or none that is here took it. */
+  replacedBy = (one: Component | null): Component | null => (one?.kind === 'folder' && this.isGone(one) ? this.tookPlaceOf(this.lessonOf(one)) : null);
+  /** Whether a lesson that ships no longer stands where the person put it themselves, before it was replaced or since. */
+  hasMoved(one: Component): boolean {
+    const lesson = this.isGone(one) ? this.lessonOf(one) : null;
+    return lesson !== null && this.taken!.lessons[lesson]!.moved === true;
+  }
+  /** Keeps whether they put it where it stands, for the folder of a lesson that ships no longer. */
+  private stands(one: Component, moved: boolean): void {
+    if (one.kind !== 'folder' || !this.isGone(one) || this.hasMoved(one) === moved) return;
+    const lesson = this.lessonOf(one)!;
+    const { moved: _, ...took } = this.taken!.lessons[lesson]!;
+    this.taken = { ...this.taken!, lessons: { ...this.taken!.lessons, [lesson]: moved ? { ...took, moved: true } : took } };
+    this.kept.write(TAKEN, JSON.stringify(this.taken));
+  }
+  /** What a lesson that took another's place was before: the component that one's words were and, where they were taken, its file and its
+   *  steps. Null for any other, and while that one still ships. */
+  cameFrom(lesson: string | null): (Pick<From, 'words'> & Partial<From>) | null {
+    const was = lesson === null ? undefined : this.ships()?.find((one) => one.id === lesson)?.was;
+    if (lesson === null || was === undefined || turnedInto(was) !== lesson) return null;
+    return this.taken?.lessons[lesson]?.from ?? { words: `l-${was}` };
+  }
+  /** The language a lesson's folder is in, by its first file; null where it has none. */
+  languageOf(folder: Component): string | null {
+    const file = this.children(folder.id).find(isCode);
+    return file ? languageNamed(file.name).name : null;
   }
   /** Lessons that took another's place and wait to hear whether that one was done: the component its words were, and the one theirs are. */
   get carrying(): readonly (readonly [string, string])[] {
@@ -349,9 +391,15 @@ export class Tree {
     for (let n = 2; taken.has(free.toLowerCase()); n += 1) free = `${stem} ${n}${end ?? ''}`;
     return free;
   }
-  /** Why a name cannot be given there, in a sentence. */
-  refuses = (name: string, beside: string | null, but = ''): string | null =>
-    !name.trim() ? 'It needs a name.' : this.children(beside).some((one) => one.id !== but && one.name.toLowerCase() === name.trim().toLowerCase()) ? `There is one called ${name.trim()} here already.` : null;
+  /** Why a name cannot be given there, in a sentence; `but` is what is to have it, by its id where it is here. A lesson and the one that
+   *  took its place may stand side by side with one name, so that either can be moved beside the other. */
+  refuses = (name: string, beside: string | null, but: string | Component = ''): string | null => {
+    if (!name.trim()) return 'It needs a name.';
+    const own = typeof but === 'string' ? this.get(but) : but;
+    const old = !!this.replacedBy(own);
+    const taken = this.children(beside).some((one) => one.id !== own?.id && one.name.toLowerCase() === name.trim().toLowerCase() && !!this.replacedBy(one) === old);
+    return taken ? `There is one called ${name.trim()} here already.` : null;
+  };
 
   /** Adds one, in a folder or at the top, and answers it. A file's name is given its ending where it has none. */
   add(kind: Kind, name: string, into: string | null, more: { from?: string; text?: string; book?: boolean; alone?: boolean } = {}): Component {
@@ -413,8 +461,9 @@ export class Tree {
     return made;
   }
 
-  /** Puts something in a folder (null: the top) at a place among what is there without it: nothing, or why not. */
-  move(id: string, into: string | null, index: number): string | void {
+  /** Puts something in a folder (null: the top) at a place among what is there without it: nothing, or why not. A lesson that ships no
+   *  longer is then where they put it, and stays there; `moved` is false where a move is undone and it had not been moved before. */
+  move(id: string, into: string | null, index: number, moved = true): string | void {
     const one = this.get(id);
     if (!one) return 'That is not here any more.';
     if (into !== null && this.get(into)?.kind !== 'folder') return 'Only a folder holds other things.';
@@ -425,6 +474,7 @@ export class Tree {
     const among = rest.filter((each) => each.in === into);
     const before = among[index];
     const at = before ? rest.indexOf(before) : rest.length;
+    this.stands(one, moved);
     this.become([...rest.slice(0, at), { ...one, in: into }, ...rest.slice(at)]);
   }
 
@@ -442,8 +492,9 @@ export class Tree {
     if (!one) return 'There is nothing to bring.';
     if (into !== null && this.get(into)?.kind !== 'folder') return 'Only a folder holds other things.';
     if (all.some((each) => this.get(each.id))) return 'It is here already.';
-    const why = this.refuses(one.name, into);
+    const why = this.refuses(one.name, into, one);
     if (why) return why;
+    this.stands(one, true);
     for (const [id, text] of words) this.write(id, text);
     for (const [id, said] of drafts) if (said !== this.drafts(id)) this.kept.write(draftOf(`moonforge.code.${id}`), said);
     this.become([...this.now, { ...one, in: into }, ...all.slice(1)]);

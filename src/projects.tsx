@@ -10,12 +10,13 @@ import { growIn, Outline, shrinkThen, tooltip, useHeard } from '../../moonglass/
 import type { Bench } from './bench.ts';
 import type { Part, Places } from './places.ts';
 import { keptIn, treeIn } from './places.ts';
-import { RIGHT, rightIn } from './progress.ts';
+import { BEFORE, cellsOf, doneBefore, foldOf, isBeforeLine } from './before.ts';
+import { DONE, doneIn, RIGHT, rightIn } from './progress.ts';
 import { judgedOf } from './steps.ts';
 import { UNDO_MS } from './notices.ts';
 import { dropIn, lineOf, ofLine, projectLine, projectOf } from './dropping.ts';
 import { projectNodes } from './projectlines.ts';
-import type { Cell, Level, Progress, Section, Stand } from './page.ts';
+import type { Level, Progress, Section, Stand } from './page.ts';
 import { atLevel, bareBelow, cellStands, indexed, sectionFor, sectionOf, sectionsOf, withSections } from './page.ts';
 import { piecesOf } from './notebook.ts';
 import { isCode } from './tree.ts';
@@ -48,6 +49,8 @@ export const SIGNS: Readonly<Record<string, string>> = {
   project: 'M2.5 5.5h8v8h-8zM5.5 5.5v-3h8v8h-3',
   // A heading of the page, as a wiki's side tree draws one.
   section: 'M5 8h6',
+  // What is kept from before: a box with its lid.
+  before: 'M2.5 3.5h11v3h-11zM3.5 6.5v6.5h9v-6.5M6.5 9h3',
   // An example: a program's sign, smaller and open, drawn faint, since nothing in it is judged.
   example: 'M6.5 5.5l4 2.5l-4 2.5z',
 };
@@ -124,7 +127,12 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
   const box = useRef<HTMLDivElement>(null);
   const tree = (): Element | null => box.current?.querySelector('.mg-outline-tree') ?? null;
   const growing = useRef<string[]>([]);
-  const unfold = (next: readonly string[]) => {
+  // The lesson that is open is always seen: where it is among those kept from before, their line is open for as long as it is, over the
+  // person's own unfolding, which is kept as they left it.
+  const holds = foldOf(bench.tree, here, bench.lesson, doneIn(kept.read(DONE)));
+  const expanded = holds && !unfolded.includes(holds) ? [...unfolded, holds] : unfolded;
+  const unfold = (asked: readonly string[]) => {
+    const next = !holds ? asked : unfolded.includes(holds) ? [...new Set([...asked, holds])] : asked.filter((one) => one !== holds);
     const was = new Set(unfolded);
     const folding = [...was].filter((one) => !next.includes(one));
     // What this press changed is put on the branches open when it lands, not on those open when it was pressed: a second press made
@@ -181,6 +189,13 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
     retold.current.forEach((one) => one());
   };
 
+  // An old lesson says its language, and so does the one that took its place, only while both have a line: the lines are read again as
+  // a line of those kept from before is opened or folded. A search finds what is in one that is folded, so then each says it.
+  const openBefore = useRef<ReadonlySet<string>>(new Set());
+  openBefore.current = new Set(expanded.filter(isBeforeLine));
+  const openNow = [...openBefore.current].sort().join(' ');
+  useEffect(() => retold.current.forEach((one) => one()), [openNow]);
+
   /** Each lesson as last read, by its line, with what it was read from. */
   const lessonsRead = useRef(new Map<string, { key: string; plan: Section[]; judged: Map<number, string> }>());
   /** The lines last drawn, for the row a lesson is drawn as. */
@@ -189,14 +204,15 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
     // The part that is open is drawn as it is now, any other as it is kept.
     return {
       nodes: () => {
-        const all = projectNodes(places, (part) => (part.id === places.part.id ? bench.tree : treeIn(kept, part)));
+        const all = projectNodes(places, (part) => (part.id === places.part.id ? bench.tree : treeIn(kept, part)), { done: doneIn(kept.read(DONE)), open: (line) => searching.current || openBefore.current.has(line) });
         const of = sections?.of();
         if (!sections || !of) return all;
         // The plan of every other lesson of the open project, from its own words and files, as the open one's is read; and how each of
         // a lesson's cells stands (`cellStands`): its steps right or not as kept with its part, the rest by them and the lesson.
         const progress = sections.progress();
         const others = new Map<string, ReturnType<typeof sectionsOf>>();
-        const cellsOf = new Map<string, readonly (Stand | null)[]>();
+        const stands = new Map<string, readonly (Stand | null)[]>();
+        const hows = new Map<string, string>();
         for (const part of places.project.parts) {
           const tree = part.id === places.part.id ? bench.tree : treeIn(kept, part);
           const right = rightIn(keptIn(kept, part.id).read(RIGHT));
@@ -215,12 +231,13 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
             }
             const { plan, judged } = read;
             others.set(line, plan);
-            const cells = plan.map((cell): Cell => (cell.kind === 'words' ? { kind: 'words' } : cell.example ? { kind: 'example' } : judged.has(cell.piece) ? { kind: 'judged', right: right.has(judged.get(cell.piece)!) } : { kind: 'code' }));
-            cellsOf.set(line, cellStands(cells, progress.done.has(line), line === of.lesson ? progress.reading : null));
+            const before = doneBefore(tree, part.id, one, [...judged.values()], progress.done);
+            if (before) hows.set(line, before.how);
+            stands.set(line, cellStands(cellsOf(plan, judged, right, before), progress.done.has(line), line === of.lesson ? progress.reading : null));
           }
         }
         const level = sections.level();
-        const lines = atLevel(indexed(withSections(all, of.lesson, of.all, (file) => lineOf(places.part.id, file), others), { ...progress, cells: (line) => cellsOf.get(line) ?? null }), level, projectLine(places.project.id));
+        const lines = atLevel(indexed(withSections(all, of.lesson, of.all, (file) => lineOf(places.part.id, file), others), { ...progress, cells: (line) => stands.get(line) ?? null, how: (line) => hows.get(line) ?? null }), level, projectLine(places.project.id));
         drawnLines.current = level === 'project' && !searching.current ? bareBelow(lines) : lines;
         return drawnLines.current;
       },
@@ -238,7 +255,7 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
       move: (lines: string | readonly string[], parent: string | null, index: number) => {
         if ((typeof lines === 'string' ? [lines] : lines).some((one) => sectionOf(one) !== null)) return 'A section moves with its lesson.';
         const treeOf = (part: Part) => (part.id === places.part.id ? bench.tree : treeIn(kept, part));
-        const came = dropIn(places, treeOf, typeof lines === 'string' ? [lines] : lines, parent, index);
+        const came = dropIn(places, treeOf, typeof lines === 'string' ? [lines] : lines, parent, index, doneIn(kept.read(DONE)));
         if (typeof came === 'string') return came;
         bench.tell();
         if (came.says) app.toasts.add(came.says, { ms: UNDO_MS, action: { label: 'Undo', run: () => (came.back(), bench.tell()) } });
@@ -301,7 +318,7 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
         fold="chevron"
         guides
         icon={sign}
-        expanded={unfolded}
+        expanded={expanded}
         onExpanded={unfold}
         current={litLine}
         // On the page the keyboard's line is the lit one, so that one line alone has a ground; moving it by the keys moves what is lit.
@@ -309,7 +326,7 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
         currentFill
         tagInk="accent"
         cursorMark="focus"
-        lineMenu={(node) => (node.kind === 'section' ? null : node.kind === 'project' || node.kind === 'part' ? node.kind : ofLine(node.id).output ? null : 'component')}
+        lineMenu={(node) => (node.kind === 'section' || node.kind === BEFORE ? null : node.kind === 'project' || node.kind === 'part' ? node.kind : ofLine(node.id).output ? null : 'component')}
         onRefused={(why) => void app.toasts.add(why, { kind: 'error' })}
         {...((SEVERAL ? { several: true, onChosen: (ids: readonly string[]) => onChosen?.(ids) } : {}) as object)}
         onOpen={(node) => {
@@ -317,6 +334,7 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
           const of = sectionFor(node.id);
           // What is pressed is lit, in the lesson it opens or stands in.
           if (sections) setLit(node.id);
+          if (node.kind === BEFORE) return turn(node.id);
           // A section of another lesson: that lesson is opened, and then gone to there.
           if (section !== null && of) {
             const { part, component } = ofLine(of);

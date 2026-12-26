@@ -3,6 +3,7 @@
 
 import { languageNamed } from './program.ts';
 import type { Act } from './ask/helper.ts';
+import { beforeSaid } from './before.ts';
 import type { Bench } from './bench.ts';
 import type { Param } from './engine/recipe.ts';
 import { artifactsOf, contentOf, csvOf, taken } from './artifacts.ts';
@@ -17,7 +18,7 @@ const wrong = (problems: readonly { line: number; says: string }[]) => (problems
 
 /** The project as its tree, each line with the id a component is opened by. */
 const treeOf = ({ tree, chosen }: Bench): string => {
-  const lines = (from: string | null, deep: number): string[] => tree.children(from).flatMap((one) => [`${'  '.repeat(deep)}- ${one.name} (${one.kind}, id ${one.id})${one.id === chosen ? ', open' : ''}`, ...lines(one.id, deep + 1)]);
+  const lines = (from: string | null, deep: number): string[] => tree.children(from).flatMap((one) => [`${'  '.repeat(deep)}- ${one.name} (${one.kind}, id ${one.id})${one.id === chosen ? ', open' : ''}${beforeSaid(tree, one)}`, ...lines(one.id, deep + 1)]);
   return lines(null, 0).join('\n');
 };
 

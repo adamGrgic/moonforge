@@ -24,8 +24,8 @@ export interface Rename {
  *  lessons of their own, as a folder of lessons does. */
 export const isLessonLike = (tree: Tree, one: Component): boolean =>
   isOwn(one) || (one.kind === 'folder' && (one.lab !== undefined || tree.children(one.id).some((each) => (each.kind === 'lesson' && !isOwn(each)) || isLessonLike(tree, each))));
-/** The lessons that stand in one place of a part, at its top or in a folder, in their order. */
-export const lessonsAt = (tree: Tree, into: string | null): Component[] => tree.children(into).filter((one) => isLessonLike(tree, one));
+/** The lessons of the series in one place of a part, at its top or in a folder, in their order. One that ships no longer is in none. */
+export const lessonsAt = (tree: Tree, into: string | null): Component[] => tree.children(into).filter((one) => isLessonLike(tree, one) && !tree.isGone(one));
 
 /** What the name of a lesson the agent made is, put at the end of the lessons where it goes. */
 export const lessonNamed = (tree: Tree, into: string | null, title: string): string => nextIn(title, lessonsAt(tree, into).map((one) => one.name));
@@ -50,10 +50,11 @@ export function tidyNames(places: Places, treeOf: (part: Part) => Tree): Rename[
         const tree = treeOf(part);
         const level = (into: string | null, where: string) => {
           const here = tree.children(into);
-          const lessons = here.filter((one) => isLessonLike(tree, one));
+          const lessons = lessonsAt(tree, into);
           const series = seriesOf(lessons.map((one) => one.name));
-          const now = (one: Component) => (lessons.includes(one) ? series[lessons.indexOf(one)]! : tidied(one.name));
-          all.push(...among(here.filter((one) => one.kind === 'folder' || isOwn(one)).map((one) => ({ of: { kind: 'component' as const, part: part.id, id: one.id }, name: one.name, now: now(one) })), where));
+          // One that ships no longer keeps the name it has, which the lesson that took its place may have too.
+          const now = (one: Component) => (tree.isGone(one) ? one.name : lessons.includes(one) ? series[lessons.indexOf(one)]! : tidied(one.name));
+          all.push(...among(here.filter((one) => (one.kind === 'folder' || isOwn(one)) && !tree.isGone(one)).map((one) => ({ of: { kind: 'component' as const, part: part.id, id: one.id }, name: one.name, now: now(one) })), where));
           for (const folder of here.filter((one) => one.kind === 'folder')) level(folder.id, `${where} › ${now(folder)}`);
         };
         level(null, `${at} › ${parts[n]!}`);

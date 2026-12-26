@@ -14,7 +14,7 @@ import { lessonOf } from './lessons.ts';
 import { asGiven, exactly, KEPT_IF_ASKED, numberOf, tidied, titleOf } from './names.ts';
 import type { Part, Places } from './places.ts';
 import type { Rename } from './tidy.ts';
-import { applyTidy, isLessonLike, lessonNamed, tidyNames } from './tidy.ts';
+import { applyTidy, lessonNamed, lessonsAt, tidyNames } from './tidy.ts';
 import type { Code, Component, Tree } from './tree.ts';
 import { CODES, isCode } from './tree.ts';
 
@@ -38,9 +38,11 @@ export function movable(tree: Tree, ids: readonly string[], to: Tree, into: stri
   if (to === tree) for (let up = tree.get(into); up; up = tree.get(up.in)) if (chosen.includes(up)) return 'A folder cannot be put in itself.';
   const names = new Set<string>();
   for (const one of chosen) {
-    const why = to.refuses(one.name, into, to === tree ? one.id : '') ?? (names.has(one.name.toLowerCase()) ? `Two of them are called ${one.name}: rename one first.` : null);
+    // A lesson and the one that took its place may have one name, and are told apart.
+    const name = `${to.replacedBy(one) ? 'before ' : ''}${one.name.toLowerCase()}`;
+    const why = to.refuses(one.name, into, one) ?? (names.has(name) ? `Two of them are called ${one.name}: rename one first.` : null);
     if (why) return why;
-    names.add(one.name.toLowerCase());
+    names.add(name);
   }
   return chosen;
 }
@@ -67,10 +69,10 @@ export function moveIn(treeOf: (part: Part) => Tree, from: Part, ids: string | r
 function moveOne(treeOf: (part: Part) => Tree, from: Part, id: string, to: Part, into: string | null, place: number | null): (() => void) | string {
   const here = treeOf(from);
   const one = here.get(id)!;
-  const was = { in: one.in, at: here.children(one.in).indexOf(one) };
+  const was = { in: one.in, at: here.children(one.in).indexOf(one), moved: here.hasMoved(one) };
   if (to.id === from.id) {
     const why = here.move(id, into, place === null ? here.children(into).filter((each) => each.id !== id).length : place - 1);
-    return why ?? (() => void treeOf(from).move(id, was.in, was.at));
+    return why ?? (() => void treeOf(from).move(id, was.in, was.at, was.moved));
   }
   const there = treeOf(to);
   const why = there.bring(here.carried(id)!, into) ?? (() => {
@@ -84,7 +86,7 @@ function moveOne(treeOf: (part: Part) => Tree, from: Part, id: string, to: Part,
     const all = again.carried(id);
     if (!all || back.bring(all, was.in)) return;
     again.remove(id);
-    back.move(id, was.in, was.at);
+    back.move(id, was.in, was.at, was.moved);
   };
 }
 
@@ -243,8 +245,8 @@ export const changesOn = ({ places, treeOf, bench, ask, wrote, undone, moved, re
   /** The name a component is given: a file's as it is, a lesson's or a folder's in the convention, numbered among the lessons beside it. */
   const nameFor = (tree: Tree, one: Component, given: string): string => {
     if (isCode(one) || one.kind === 'simulation' || one.kind === 'artifact') return given.trim();
-    if (!isLessonLike(tree, one)) return tidied(given.trim());
-    const series = tree.children(one.in).filter((each) => isLessonLike(tree, each));
+    const series = lessonsAt(tree, one.in);
+    if (!series.includes(one)) return tidied(given.trim());
     return inSeries(given.trim(), series.map((each) => each.name), series.indexOf(one));
   };
 

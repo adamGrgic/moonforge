@@ -5,6 +5,7 @@
 import type { Kept } from '../../moonglass/src/core/kept.ts';
 import type { Act } from './ask/helper.ts';
 import { doAct } from './ask/helper.ts';
+import { beforeSaid } from './before.ts';
 import type { Bench } from './bench.ts';
 import { changesOn } from './changing.ts';
 import type { Pack } from './course/packs.ts';
@@ -82,7 +83,7 @@ export function treeSaid({ places, treeOf }: Pick<Doing, 'places' | 'treeOf'>): 
   const at = (deep: number) => '  '.repeat(deep);
   const inside = (tree: Tree, from: string | null, deep: number): void => {
     for (const one of tree.children(from)) {
-      lines.push(`${at(deep)}${one.kind} ${one.name} (id=${one.id})`);
+      lines.push(`${at(deep)}${one.kind} ${one.name} (id=${one.id})${beforeSaid(tree, one)}`);
       if (one.kind === 'folder') inside(tree, one.id, deep + 1);
     }
   };

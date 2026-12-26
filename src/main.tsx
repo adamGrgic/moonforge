@@ -325,7 +325,7 @@ const app: Template = {
             }}
           >
             <tabbing.Placed>
-              <Notebook app={app} bench={bench} light={light} lightHeard={heardTime} onOpen={(id) => reveal(id, true)} onFile={() => app.openView('markdown')} focus={focus} onward={onward} packs={toolPacks} failed={(error) => app.toasts.add(error.message, { kind: 'error' })} show={showPage} />
+              <Notebook app={app} bench={bench} light={light} lightHeard={heardTime} onOpen={(id) => reveal(id, true)} onLesson={toLesson} onFile={() => app.openView('markdown')} focus={focus} onward={onward} packs={toolPacks} failed={(error) => app.toasts.add(error.message, { kind: 'error' })} show={showPage} />
             </tabbing.Placed>
           </div>
           <aside class="pg-side" aria-label="Beside the lesson">
@@ -350,9 +350,7 @@ const app: Template = {
     panel('projects', () => tree());
     /** Where a right answer goes on to: the next lesson of the part, as Next lesson does, else the next part; none at the very end. */
     const onward = () => {
-      const lessons = bench.lessons;
-      const at = lessons.findIndex((one) => one.id === bench.lesson?.id);
-      if (at >= 0 && at < lessons.length - 1) return { label: 'Next lesson', go: () => app.run('lab.next') };
+      if (bench.lesson && bench.onTo(1)) return { label: 'Next lesson', go: () => app.run('lab.next') };
       const parts = places.project.parts;
       const part = parts[parts.findIndex((one) => one.id === places.part.id) + 1];
       return part ? { label: 'Next part', go: () => app.run('lab.next') } : null;
@@ -675,6 +673,11 @@ const app: Template = {
       bench.open(id);
       show(bench.tree.get(id), apart);
     }
+    /** Goes to a lesson from another's page: it is read from its top. */
+    function toLesson(id: string): void {
+      reveal(id);
+      requestAnimationFrame(() => pageNow()?.querySelector('.pg-main > .nb')?.scrollTo({ top: 0 }));
+    }
     bench.listen(() => {
       titled('assembly', bench.assembly?.name);
       titled('shader', bench.shader?.name);
@@ -695,11 +698,9 @@ const app: Template = {
     bench.tell();
     const go = (by: number) => {
       // On the page, at the end of a part's lessons, on is the next part's first, and back the part before's.
-      const lessons = bench.lessons;
-      const at = lessons.findIndex((one) => one.id === bench.lesson?.id);
       const parts = places.project.parts;
       const part = parts[parts.findIndex((one) => one.id === places.part.id) + by];
-      if (paged() && (at < 0 || at + by < 0 || at + by >= lessons.length) && part) {
+      if (paged() && (!bench.lesson || !bench.onTo(by)) && part) {
         places.goTo(part.id);
         return void requestAnimationFrame(() => pageNow()?.querySelector('.pg-main > .nb')?.scrollTo({ top: 0 }));
       }

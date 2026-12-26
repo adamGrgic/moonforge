@@ -328,12 +328,12 @@ test('a lesson both changed says so at its head on the page, and can be compared
   const page = source('./notebookview.tsx');
   assert.match(page, /import \{ Update \} from '\.\/panels\.tsx';/);
   const head = page.slice(page.indexOf('<div class="nb-head">'), page.indexOf('{pieces.map('));
-  assert.match(head, /\{focus && lesson && <Update key=\{lesson\.id\} app=\{app\} bench=\{bench\} title=\{tree\.titleOf\(lesson\)\} \/>\}/);
+  assert.match(head, /\{focus && lesson && <Update key=\{lesson\.id\} app=\{app\} bench=\{bench\} title=\{tree\.titleOf\(lesson\)\} onLesson=\{onLesson\} \/>\}/);
   const line = updateLine();
   for (const press of ['Compare', 'Keep mine', 'Take theirs']) assert.match(line, new RegExp(`>\\s*${press}\\s*<`), press);
   assert.match(line, /<DiffView /, 'Compare shows the two side by side');
   assert.match(line, /bench\.settleUpdate\(take\)/);
-  assert.match(line, /This lesson is no longer shipped\./, 'and so is the line of a lesson no longer shipped');
+  assert.match(line, /goneSaid\(tookPlace/, 'and so is the line of a lesson no longer shipped');
   bench.settleUpdate(true);
   assert.deepEqual([bench.codeOf('l-u30-a'), bench.codeOf('u30-a'), bench.update], ['Newer words.', 'print("newer")', []]);
 });

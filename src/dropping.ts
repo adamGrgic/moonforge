@@ -4,6 +4,7 @@
 
 import type { Places, Part } from './places.ts';
 import type { Tree } from './tree.ts';
+import { isBeforeLine, isFolded, KEPT_BEFORE } from './before.ts';
 import { moveIn, partsFrom } from './changing.ts';
 
 /**
@@ -25,11 +26,13 @@ export const ofLine = (line: string): { part: string; component: string | null; 
 export type Dropped = { back: () => void; says: string } | string;
 
 /** The lines dropped under `parent` (null: among the projects) at `index` among what is drawn there without them, as the kit's outline
- *  says a move. */
-export function dropIn(places: Places, treeOf: (part: Part) => Tree, lines: readonly string[], parent: string | null, index: number): Dropped {
+ *  says a move. `done` are the lessons done, by which an old one is kept out of sight (before.ts). */
+export function dropIn(places: Places, treeOf: (part: Part) => Tree, lines: readonly string[], parent: string | null, index: number, done: ReadonlySet<string> = new Set()): Dropped {
   const all = lines.map(ofLine);
   const [first] = all;
   if (!first) return 'Choose something to move first.';
+  if (lines.some(isBeforeLine)) return `${KEPT_BEFORE} is only a line that lists old lessons. Open it, and move the lessons in it.`;
+  if (isBeforeLine(parent)) return `${KEPT_BEFORE} lists the old lessons you had done, and nothing is put in it. Drop it on a folder or a part.`;
   if (lines.some((one) => projectOf(one) !== null) || all.some((one) => one.component === null))
     return 'Projects and their parts stand in the order they were made, and a part goes into nothing else. To put what a part holds somewhere else, open it and drag its things there.';
   if (all.some((one) => one.output)) return 'An output stays with its file. Keep it, and it is a thing of its own.';
@@ -52,8 +55,8 @@ export function dropIn(places: Places, treeOf: (part: Part) => Tree, lines: read
   if (!to) return 'That part is not here any more.';
   const there = treeOf(to);
   if (into.output || (into.component !== null && there.get(into.component)?.kind !== 'folder')) return 'Only a folder holds other things: drop it on a folder or a part, or between the parts of a project.';
-  // The place is counted among the lines that are seen, and some that stand there are listed under their files.
-  const seen = there.shownIn(into.component).filter((one) => !ids.includes(one.id));
+  // The place is counted among the lines that are seen: some that stand there are listed under their files, or kept from before.
+  const seen = there.shownIn(into.component).filter((one) => !ids.includes(one.id) && !isFolded(there, to.id, one, done));
   const among = there.children(into.component).filter((one) => !ids.includes(one.id));
   const back = moveIn(treeOf, from, ids, to, into.component, (seen[index] ? among.indexOf(seen[index]) : among.length) + 1);
   if (typeof back === 'string') return back;

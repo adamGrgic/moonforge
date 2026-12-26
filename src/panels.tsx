@@ -7,7 +7,8 @@ import type { Bench } from './bench.ts';
 import { verdictOf } from './bench.ts';
 import { DraftLine } from './draftview.tsx';
 import type { Code, Component } from './tree.ts';
-import { settledNotice } from './notices.ts';
+import { KEPT_BEFORE, wordsIn } from './before.ts';
+import { goneSaid, settledNotice } from './notices.ts';
 import type { Differs } from './updates.ts';
 import { fieldName } from './updates.ts';
 import { isCode } from './tree.ts';
@@ -29,16 +30,29 @@ const listed = (all: readonly string[]) => (all.length < 2 ? (all[0] ?? '') : `$
 
 /** A lesson both the person and a newer version changed: theirs is what is seen, and they choose. Compare shows the two side by side, in a
  *  dialog wide enough for both. Drawn at the head of the lesson, in the Lesson panel and on the page alike; after a press, Undo puts
- *  back what they had. */
-export function Update({ app, bench, title }: { app: MoonGlass; bench: Bench; title: string }) {
+ *  back what they had. One no longer shipped says so there, and the title of the lesson that took its place opens that (`onLesson`). */
+export function Update({ app, bench, title, onLesson }: { app: MoonGlass; bench: Bench; title: string; onLesson: (id: string) => void }) {
   const [comparing, setComparing] = useState(false);
   const { update, gone, tookPlace } = bench;
-  if (gone)
+  if (gone) {
+    const { first, took, last } = goneSaid(tookPlace && { title: tookPlace.lesson.name, language: tookPlace.language });
+    const words = tookPlace && wordsIn(bench.tree, tookPlace.lesson);
     return (
       <p class="mf-update" role="status">
-        <strong>This lesson is no longer shipped.</strong> {tookPlace && `Its ${tookPlace.language} lesson, “${tookPlace.lesson.name}”, took its place. `}You changed it, so it is kept here as you left it.
+        <strong>{first}</strong>{' '}
+        {took && (
+          <>
+            {took.before}
+            <button type="button" class="mf-step mf-took" onClick={() => words && onLesson(words.id)}>
+              {took.title}
+            </button>
+            {took.after}{' '}
+          </>
+        )}
+        {last}
       </p>
     );
+  }
   if (!update.length) return null;
   const settle = (take: boolean) => {
     setComparing(false);
@@ -92,7 +106,7 @@ export function Update({ app, bench, title }: { app: MoonGlass; bench: Bench; ti
 
 export function Lesson({ app, bench, onOpen }: { app: MoonGlass; bench: Bench; onOpen: (id: string) => void }) {
   useHeard(bench.listen);
-  const { answer, lessons, lesson, refusal } = bench;
+  const { answer, series, lesson, refusal } = bench;
   const lab = bench.tree.labOf(lesson);
   const [writing, setWriting] = useState<string | null>(null);
   if (!lesson && !bench.code)
@@ -112,24 +126,22 @@ export function Lesson({ app, bench, onOpen }: { app: MoonGlass; bench: Bench; o
   if (!lesson) return <p class="mf-none">No lesson goes with this file. Add one under Projects, from ⋯, or ask for one: “Teach me how a loop works”.</p>;
   const text = bench.codeOf(lesson.id);
   const edits = writing === lesson.id || !text;
-  const at = lessons.findIndex((one) => one.id === lesson.id);
+  const at = series.findIndex((one) => one.id === lesson.id);
   return (
     <div class="mf-lesson" key={lesson.id}>
       <div class="mf-which">
-        <span>
-          {at + 1} of {lessons.length}
-        </span>
-        <button type="button" class="mg-control mg-button ghost" disabled={at === 0} onClick={() => app.run('lab.back')}>
+        <span>{at < 0 ? KEPT_BEFORE : `${at + 1} of ${series.length}`}</span>
+        <button type="button" class="mg-control mg-button ghost" disabled={!bench.onTo(-1)} onClick={() => app.run('lab.back')}>
           Back
         </button>
-        <button type="button" class="mg-control mg-button ghost" disabled={at === lessons.length - 1} onClick={() => app.run('lab.next')}>
+        <button type="button" class="mg-control mg-button ghost" disabled={!bench.onTo(1)} onClick={() => app.run('lab.next')}>
           Next
         </button>
         <button type="button" class="mg-control mg-button ghost" {...tooltip('Opens this lesson as one page, its words and its code together, each piece run where it stands')} onClick={() => app.run('notebook.open')}>
           Notebook
         </button>
       </div>
-      <Update key={lesson.id} app={app} bench={bench} title={bench.tree.titleOf(lesson)} />
+      <Update key={lesson.id} app={app} bench={bench} title={bench.tree.titleOf(lesson)} onLesson={onOpen} />
       <DraftLine bench={bench} id={lesson.id} />
       {bench.code && <DraftLine bench={bench} id={bench.code.id} />}
       <h2>{bench.tree.titleOf(lesson)}</h2>
