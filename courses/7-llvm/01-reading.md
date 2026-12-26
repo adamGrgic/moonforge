@@ -124,6 +124,8 @@ It sounds like a burden, and is the best idea in the whole thing. Whoever sees `
 
 Run this first, and read the complaint.
 
+**In practice.** Other compilers use this rule of one value for each name too. You can find it in the descriptions of GCC and the Go compiler.
+
 > **Try it.** Mend it with new names. It should double x, add 3, and double again.
 
 ```ll start once.ll
@@ -332,6 +334,8 @@ loop -- done --> done(done: give it back):::3
 
 - Step through it, and watch `%i`.
 
+**In practice.** When you read what a compiler made of a loop, the phis at its top show what changes from one round to the next. LLVM itself looks there for the loop's counter, which is called the induction variable.
+
 > **Try it.** It counts to n already. Add a second phi, `%sum`, so that it gives 1 + 2 + … + n.
 
 ```ll start loop.ll
@@ -448,6 +452,8 @@ Memory is the one thing that may change. `alloca` gives a place, and its name is
 That is how a compiler first writes down your variables: a place for each, a load before every use and a store after every change. It is clumsy and simple, and needs no phi. A later step turns it into names and phis.
 
 - In the table, `→ 5` is what lies at the address.
+
+**In practice.** Once a compiler has taken a variable's place in memory away, a debugger such as GDB may be unable to show the variable's value where you stopped.
 
 > **Try it.** Write n! with a place for `%i` and one for `%all`. The loop is there.
 
@@ -725,6 +731,8 @@ done:
 `call i32 @power(i32 %x, i32 %half)` goes to another function, and comes back with a value. A function may call itself. Each call has names of its own, so `%x` here and `%x` there are two things.
 
 Raise x to the n-th power by halving: `xⁿ` is `xʰ · xʰ`, where h is half of n, and once more `· x` if n is odd. For n = 1000 that takes 11 calls in all, including the one for zero.
+
+**In practice.** A call that has yet to return usually keeps some memory for itself, on what is called the stack. Too many calls waiting on one another can use up that space. This is a stack overflow.
 
 > **Try it.** Write the block `work`. `lshr i32 %n, 1` halves, and `and i32 %n, 1` is 1 for odd numbers.
 

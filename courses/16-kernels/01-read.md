@@ -379,6 +379,8 @@ Write three things:
 - `least(flops, moved)`: the fewest seconds the card can need for so much.
 - `left(profile)`: how many times as fast a run could become at best, doing the same work. A profile is as before, `{'seconds': 0.03, 'flops': 2e9, 'bytes': 12e9}`. A run that takes the least already has 1 left.
 
+**In practice.** A kernel is one part of a program. If it takes a tenth of the whole time, making it endlessly fast saves only that tenth. This is Amdahl's law, and a reason to look first at the part that takes longest.
+
 > **Try it.** Write them. That profile, a made-up one, is the triad over a thousand million places. Is a week of work on it well spent? Decide, then run.
 
 ```python start left.py

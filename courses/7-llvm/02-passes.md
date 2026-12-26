@@ -20,6 +20,8 @@ plus --> three(3):::0
 
 A fresh name every time, and SSA comes by itself.
 
+**In practice.** CPython, a widely used implementation of Python, turns a program into a tree and then into instructions called bytecode. Python's disassembler lets you read those instructions.
+
 > **Try it.** Write the two lines for a node with two sides: emit the instruction, and give back its name.
 
 ```python start compiler.py
@@ -407,6 +409,8 @@ Here SSA shines. If two lines do the same with the same values, the results are 
 
 Keep a dictionary: from what is done, and with what, to the name that holds it. And for adding and multiplying the order does not count: `a + b` is `b + a`. Put the two in one fixed order before you look.
 
+**In practice.** This is common subexpression elimination. It seldom helps with two calls to a function the compiler cannot see into, since the second might do something else. So programmers keep the result of a costly call in a variable themselves.
+
 > **Try it.** Write `share(lines)`. It gives the lines that are left, and which name now stands for which.
 
 ```python start same.py
@@ -652,6 +656,8 @@ To find it: a block is dominated by itself, and by whatever dominates **all** th
 
 - In the grid: a row for each block, and who dominates it.
 
+**In practice.** The same question helps to find what fills up a program's memory. Eclipse Memory Analyzer, a tool for Java programs, shows a dominator tree: which piece of data, once let go, would free which others.
+
 > **Try it.** Write the rule.
 
 ```python start dominate.py
@@ -788,6 +794,8 @@ Not all instructions cost the same. Multiplying takes a few steps, shifting take
 | divide | 25 |
 
 Careful: `x / 4` is not `x >> 2` when x may be below 0. -7 / 4 is -1, and -7 >> 2 is -2. Most mistakes in compilers are of this kind.
+
+**In practice.** When a whole number is divided by a fixed number such as ten, a compiler can sometimes use multiplication and shifts instead. The numbers chosen for the multiplication are often called magic numbers.
 
 > **Try it.** Write `cheaper(op, a, b)`. It gives another `(op, a, b)`, or just a value. `b` is the number.
 

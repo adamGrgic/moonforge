@@ -139,7 +139,7 @@ This program adds 5 + 4 + 3 + 2 + 1.
 - Line 6 is the jump. \`bnez\` means "branch if not equal to zero": go back to \`loop\` as long as \`t0\` is not 0.
 - Press **Step forward** and watch \`t1\` grow. Step back if you miss something.
 
-**In practice.** A matrix multiply, most of the work of a model, is this loop and little else: each number it gives is a sum of products, added one pair at a time. A model of seven thousand million weights does about that many multiplies and adds for each word it writes. Processors made for models are built to do this one step many times at once.
+**In practice.** Multiplying two tables of numbers is called matrix multiplication. Each number of the answer is a sum like this one, with a multiplication for each term. Processors made for running models can work on many such sums at once.
 
 > **Try it.** Change line 1 so that it adds up the numbers from 1 to 10. What do you think \`t1\` will be at the end?
 
@@ -270,7 +270,7 @@ The list here begins at address 1000. Each number takes 4 bytes, so they are at 
 
 Step through it and watch \`t0\` move along the memory.
 
-**In practice.** A tensor, a table of numbers such as a model's weights, is kept just so: one long row of memory, with an address to begin at and a stride to step by. Here the stride is 4 bytes. Read number after number, as this loop does, memory is at its fastest. Computer architecture and memory shows why.
+**In practice.** A model's weights can be kept in a table of numbers called a tensor. The distance from one number to the next along a row is called a stride. Going down a column can have a much larger stride.
 
 > **Try it.** Put a fifth number, 30, at the end of the list, and have it added too. Two lines have to change. Why two?
 

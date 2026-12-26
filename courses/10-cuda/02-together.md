@@ -382,6 +382,8 @@ r2 --> sum(Place 0 holds the sum):::3
 
 There must be a barrier in **every round**: a partner's sum has to be done before it is taken.
 
+**In practice.** A CUDA library called Thrust has a reduction ready to use. Writing the reduction inside a larger kernel can sometimes save a separate trip to memory.
+
 > **Try it.** Write the line inside the loop, and the barrier.
 
 ```cuda start sum.cu

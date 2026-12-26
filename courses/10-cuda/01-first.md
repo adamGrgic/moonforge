@@ -239,6 +239,8 @@ card --> host
 card -.-> sm(The card's threads read it at some 500 GB a second):::3
 ```
 
+**In practice.** A small job can take longer on the card than on the processor, because of the copies. On many computers the bus between them is called PCI Express.
+
 > **Try it.** Mend it: copy the result back into `back`, and print that.
 
 ```cuda start copy.cu
@@ -486,6 +488,8 @@ Blocks may have two directions, which suits a picture: `dim3(8, 8)` is 8 by 8 th
 In memory the picture is still one long row: dot (x, y) is at `y * width + x`.
 
 This draws the Mandelbrot set. You know it from the GPU course: each dot asks how soon it flies away. There the card found your dot for you. Here you do.
+
+**In practice.** In an ordinary uncompressed BMP picture, extra bytes can be added at the end of each row to make its length a multiple of four bytes. The distance in bytes from one row to the next is called the stride.
 
 > **Try it.** Write `x` and `y`, and the guard.
 
