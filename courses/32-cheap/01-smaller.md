@@ -178,7 +178,7 @@ check('the far weight hurts less in groups', lambda: worst(_spiked, round_in_gro
 check('the row it was given is left as it was', lambda: _after([0, 0.3, 1, 5], 4), [0, 0.3, 1, 5])
 ```
 ```done
-In groups of four, the worst weight moves several times less than with one set of levels for all: only the far weight's own group pays for it.
+In groups of four, the worst weight moves a third less than with one set of levels for all, and it stands in the far weight's own group: only that group still pays for it. In each of the other three, the worst moves less than half as far as before.
 ```
 ```python answer
 seed = 7
@@ -789,6 +789,7 @@ check('200B takes two', lambda: fewest_cards(200, 3), 2)
 check('400B', lambda: fewest_cards(400, 3), 4)
 check('fewer bits, fewer cards', lambda: fewest_cards(400, 20), 2)
 check('107B: 66.875 GB and a fifth more is 80.25, just over one card', lambda: fewest_cards(107, 3), 2)
+check('320B: 200 GB and a fifth more is 240, three cards exactly', lambda: fewest_cards(320, 3), 3)
 ```
 ```done
 Two cards for 200B, and four for 400B. Each card then holds a part of every layer, and the cards must pass numbers to each other at every token: the links between them start to matter as much as the cards.

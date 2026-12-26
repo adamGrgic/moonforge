@@ -506,12 +506,22 @@ for size in [1, 4, 16]:
     print(f'batches of up to {size}: the average wait is {serve_free(size)}')
 ```
 ```python tests
+def _later():
+    saved = came[:]
+    try:
+        came[:] = [at + 2 for at in saved]
+        return serve_free(16)
+    finally:
+        came[:] = saved
+
+
 check('up to 16', lambda: serve_free(16), 13.75)
 check('up to 1 is as before', lambda: serve_free(1), serve(1)[1])
 check('up to 4', lambda: serve_free(4), 17.5)
+check('starting two ticks later leaves the wait unchanged', _later, 13.75)
 ```
 ```done
-Up to 16 at a time, and the average wait is 13.75: less than any batch of a set size, the best of which was 16. The batch is as large as the queue happens to be.
+Up to 16 at a time, and the average wait is 13.75 ticks. Even the best fixed size, five at a time, takes 14.25. The batch is as large as the queue happens to be.
 ```
 ```python answer
 PASS = 10
@@ -604,6 +614,8 @@ check('without it, within 30: none', lambda: best(30, False), 0)
 check('without it one answer takes 382 and a half ticks: within 400', lambda: best(400, False), 16)
 check('without it, within 390: none', lambda: best(390, False), 0)
 check('without it the least wait is 397 and a half: within 397 and a quarter, none', lambda: best(397.25, False), 0)
+check('no batch gives zero rather than False', lambda: best(12, True) is not False)
+check('exactly 16 ticks is in time', lambda: best(16, True), 4)
 ```
 ```done
 Without the cache one answer holds the card for 382 and a half ticks, and no batch brings the wait anywhere near 30. With it, all sixteen at once wait 25 ticks and use the card least. First the work is not done twice, then requests go together, and how long somebody may wait says how many.
@@ -675,19 +687,18 @@ def _wait(size, kept):
 
 
 def _as_quick():
-    """quickest where all sixteen come at once and a pass takes no time. All is put back after."""
-    global SPEED
-    speed, came = SPEED, list(CAME)
-    SPEED, CAME[:] = float('inf'), [0] * 16
+    saved = CAME[:]
     try:
+        CAME[:] = [base + i for base in range(0, 4000, 1000)
+                   for i in (0, 0, 5, 5)]
         return quickest(True)
     finally:
-        SPEED, CAME[:] = speed, came
+        CAME[:] = saved
 
 
 check('with the cache', lambda: quickest(True), min(SIZES, key=lambda size: _wait(size, True)))
 check('without it', lambda: quickest(False), min(SIZES, key=lambda size: _wait(size, False)))
-check('where every size is as quick, the smallest', _as_quick, 1)
+check('2 and 4 tie for least wait, so choose 2', _as_quick, 2)
 ```
 ```done
 Without the cache the passes are so long that the largest batch is quickest: the requests would only queue for the card anyway. With it, a middling batch wins.
