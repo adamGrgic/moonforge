@@ -359,7 +359,6 @@ const app: Template = {
     for (const id of ['contents', 'context'] as const) {
       drawn.set(id, id === 'contents' ? () => tree({ of: sectionsNow, onSection: toSection, ...index }) : () => (
         <Context
-          app={app}
           bench={bench}
           focus={focus}
           picture={() => (

@@ -4,7 +4,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Presence } from '../../../moonglass/src/preact/presence.tsx';
-import { askSure, Composer, Doing, MessageList, Pill, Prose, useHeard } from '../../../moonglass/src/preact/index.ts';
+import { Composer, Doing, MessageList, Pill, Prose, useHeard } from '../../../moonglass/src/preact/index.ts';
 import type { Helper, Invitation, Made, Trouble } from './helper.ts';
 import { blocksOf, inShort, runnable } from './helper.ts';
 import { AgentLine } from './agentline.tsx';

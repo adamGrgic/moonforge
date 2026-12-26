@@ -174,7 +174,6 @@ function Steps({ ran, upTo }: { ran: Ran; upTo: number }) {
 }
 
 export interface ContextProps {
-  app: MoonGlass;
   bench: Bench;
   focus: PageFocus;
   /** The picture of the shader; what a recipe makes; what a program printed. Each drawn by the panel that draws it. */
@@ -184,7 +183,7 @@ export interface ContextProps {
 }
 
 /** The column beside the lesson: what the piece in focus comes to, as tabs on the page's ground, and Check my answer under it. */
-export function Context({ app, bench, focus, picture, canvas, output }: ContextProps) {
+export function Context({ bench, focus, picture, canvas, output }: ContextProps) {
   useHeard(focus.listen);
   useHeard(bench.listen);
   const now = focus.now;
