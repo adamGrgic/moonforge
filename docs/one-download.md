@@ -438,7 +438,8 @@ version taken, and quoted in the card that adds it, before that card is joined.
 Each is a card under moonforge-48, and useful if the next never comes.
 
 1. **Two trials, thrown away after.** Pyodide in the frame, with every connection refused; and the translator on its four lessons. They answer
-   what this page could not: does Pyodide start under that policy, how long does it take, how large is it?
+   what this page could not: does Pyodide start under that policy, how long does it take, how large is it? What came of them: [Python](trials/python.md) and
+   [the translator](trials/translator.md).
 2. **The frame**, with JavaScript in it, Stop, and the line that says what ran.
 3. **Python**, and the check with it. LLVM's lessons come with it.
 4. **The translator**: C, and CUDA with no card. From here every lesson runs with nothing installed.
