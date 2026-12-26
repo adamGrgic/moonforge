@@ -10,7 +10,7 @@ import { nextSpeed } from '../../moonglass/src/core/transport.ts';
 import type { Act } from './ask/helper.ts';
 import { uncheckedSaid } from './before.ts';
 import type { Bench } from './bench.ts';
-import { verdictOf } from './bench.ts';
+import { saidOf, verdictOf } from './bench.ts';
 import type { Answer } from './labs.ts';
 
 /** A simulation that plays, as `played.tsx` holds it. */
@@ -145,8 +145,8 @@ export const drivesOn = ({ bench, check, run, simulation, open }: Driving): Act[
       if (!bench.lab) return 'There is nothing to check: the file that is open has no lesson beside it.';
       // Told what its own check found, and never the last answer there is: another cell may have been checked or gone into meanwhile.
       const told = (answer: Answer | null | void) =>
-        !answer ? 'It has nothing to get right: they try it and look.' : !verdictOf(answer) ? answer.says : `${answer.right ? 'It is right' : 'Not yet'}: ${answer.says}`;
-      return { asked: 'It is being checked.', then: check().then((answer) => ({ done: told(answer) })) };
+        !answer ? 'It has nothing to get right: they try it and look.' : !verdictOf(answer) ? answer.says : `${answer.right ? 'It is right' : 'Not yet'}: ${saidOf(answer)}`;
+      return { asked: 'It is being checked.', then: bench.asAgent(check).then((answer) => ({ done: told(answer) })) };
     },
   },
   {

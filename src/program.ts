@@ -1,7 +1,8 @@
 // A program in an ordinary language, as a file of a project: which language its name says, how its answer is looked at, and how what it
 // prints is read. Most of what it prints is words. A line that begins with one of these marks is drawn instead: `@line` and `@dot` put a
 // point in a chart, `@bars` and `@grid` are one picture of a row or a table of numbers, and several of one name are gone through like the
-// steps of a run. `@step` is a line of the program and the values after it. `@ok` and `@no` say how a check went. Any language can print them, so nothing has to be brought in. Pure.
+// steps of a run. `@step` is a line of the program and the values after it. `@ok` and `@no` say how a check went, and `@result` hands over what
+// it counted (src/hall/measured.ts). Any language can print them, so nothing has to be brought in. Pure.
 
 import type { Answer, ProgramLab } from './labs.ts';
 
@@ -96,6 +97,8 @@ export interface Read {
   words: string;
   drawings: Drawing[];
   cases: Case[];
+  /** What stands after each `@result`, as it was printed: whether it is a result is for whoever takes one to say. */
+  results: string[];
 }
 
 /** More than can be seen apart, and as much as is drawn without a wait. */
@@ -107,11 +110,16 @@ const isRow = (one: unknown): one is number[] => Array.isArray(one) && one.lengt
 export function readOutput(output: string): Read {
   const words: string[] = [];
   const cases: Case[] = [];
+  const results: string[] = [];
   const drawings = new Map<string, Drawing>();
   for (const line of output.split('\n')) {
-    const [, mark, rest = ''] = /^@(ok|no|line|dot|bars|grid|step)\b[ \t]*(.*)$/.exec(line) ?? [];
+    const [, mark, rest = ''] = /^@(ok|no|result|line|dot|bars|grid|step)\b[ \t]*(.*)$/.exec(line) ?? [];
     if (mark === 'ok' || mark === 'no') {
       cases.push({ ok: mark === 'ok', says: rest.trim() });
+      continue;
+    }
+    if (mark === 'result') {
+      results.push(rest.trim());
       continue;
     }
     if (mark === 'line' || mark === 'dot') {
@@ -165,7 +173,7 @@ export function readOutput(output: string): Read {
     }
     words.push(line);
   }
-  return { words: words.join('\n').replace(/\n+$/, ''), drawings: [...drawings.values()], cases };
+  return { words: words.join('\n').replace(/\n+$/, ''), drawings: [...drawings.values()], cases, results };
 }
 
 /** A chart of lines as the kit takes it: a label for every x there is, and a gap where a line has no value there. */
@@ -237,6 +245,12 @@ function check(says, got, want = true) {
 }
 `;
 const CHECKS: Readonly<Record<string, string>> = { py: PYTHON, js: JAVASCRIPT };
+/** What the tests of a lesson of the factory hand their counts over with, beside `check`: _result(bad=100, missed=12, good=300, stopped=31).
+ *  It asks for `json` itself, for what the learner called `json` is theirs, and its own name is one a learner is not likely to use. What
+ *  JSON cannot say is said in Python's words, so that a right answer never breaks on it. */
+const HANDS_OVER = `def _result(**counts):
+    print("@result " + __import__("json").dumps(counts, default=repr))
+`;
 /** The program with what looks at its answer after it: the lines of what was written keep their numbers. */
 export const joined = (code: string, { file, tests }: Pick<ProgramLab, 'file' | 'tests'>): string => (tests ? `${code.trimEnd()}\n\n${CHECKS[endingOf(file)] ?? ''}\n${tests.trimEnd()}\n` : code);
 
@@ -255,10 +269,11 @@ export interface Prepared {
   said(came: Came): Came;
 }
 /** A program made ready for Run, for Check and for the check of the courses, so that the three cannot differ: with what looks at its answer
- *  after it where it is `checked`, and with what its lesson works on where that is `given`. The second line stands after the checks' own
- *  code, and not right after the program: of a program that is not whole Python shows the line that comes next. */
+ *  after it where it is `checked`, and with what its lesson works on where that is `given`, and then with `_result` beside `check`. The
+ *  second line stands after the checks' own code, and not right after the program: of a program that is not whole Python shows the line
+ *  that comes next. */
 export function prepared(code: string, lab: Pick<ProgramLab, 'file' | 'tests'>, checked: boolean, given: Given | null = null): Prepared {
-  const whole = checked ? joined(code, given && lab.tests ? { ...lab, tests: `${given.second}\n${lab.tests}` } : lab) : code;
+  const whole = checked ? joined(code, given && lab.tests ? { ...lab, tests: `${HANDS_OVER}\n${given.second}\n${lab.tests}` } : lab) : code;
   if (!given) return { text: whole, said: (came) => came };
   const theirs = (text: string) => linesTheirs(text, code.trimEnd().split('\n').length, given);
   return { text: `${given.first}\n${whole}`, said: (came) => ({ ...came, output: theirs(came.output), errors: theirs(came.errors) }) };

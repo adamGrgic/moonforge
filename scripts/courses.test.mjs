@@ -640,6 +640,49 @@ test('a lesson of the factory is checked with every factory file beside its cour
   }
 });
 
+test('a lesson whose step acts brings two right answers that each hand over one good result, and one that sorts two that must fail', () => {
+  const at = mkdtempSync(join(tmpdir(), 'hall-'));
+  const folder = join(at, 'courses', '1-inspect');
+  const checked = (text) => {
+    writeFileSync(join(folder, '01-judge.md'), text);
+    const { status, stdout, stderr } = spawnSync(process.execPath, [join(import.meta.dirname, 'courses.mjs'), 'check', folder], { encoding: 'utf8' });
+    assert.equal(stderr, '');
+    const wrong = stdout.split('\n').filter((line) => line.startsWith('wrong: ')).map((line) => line.slice('wrong: hall1-judge: '.length));
+    assert.equal(status, wrong.length ? 1 : 0);
+    return wrong;
+  };
+  const LAST_CHECK = 'check("at most 80 good ones are called", lambda: _stopped <= 80)';
+  const handing = (more = '_result(bad=sum(_UNSEEN["answers"]), missed=_missed, good=300, stopped=_stopped)') => JUDGE().replace(LAST_CHECK, `${LAST_CHECK}\n${more}`);
+  /** A lesson with no more of one kind of its fences than those before it. */
+  const without = (text, fence) => text.replace(new RegExp(`\`\`\`python ${fence}\\n[\\s\\S]*?\\n\`\`\`\\n`), '');
+  try {
+    mkdirSync(folder, { recursive: true });
+    mkdirSync(join(at, 'hall'));
+    const judge = (step) => writeFileSync(join(at, 'hall', 'roles.json'), JSON.stringify({ ...ROLES, inspect: { ...ROLES.inspect, steps: { ...ROLES.inspect.steps, judge: { is: 'A step.', ...step } } } }));
+    judge({ does: 'calls', gives: 'sorting' });
+    writeFileSync(join(at, 'hall', 'one.json'), JSON.stringify(largest('plain', 1)));
+    assert.deepEqual(checked(handing()), []);
+    // Each right answer is held to it, by its name.
+    const both = (says) => ['its answer', 'its answer "easy-going"'].map((which) => `with one.json: ${which} is right, and hands over no good result: ${says}`).sort();
+    assert.deepEqual(checked(JUDGE()), both('The check handed over no result. If your code prints very much, print less and check it again.'));
+    assert.deepEqual(checked(handing('_result(bad=100, missed=_missed, good=300, stopped=_stopped)\n_result(bad=100, missed=0, good=300, stopped=0)')), both('There are 2 lines that begin with @result, and the check prints one. If your code prints one too, take it out and check it again.'));
+    assert.deepEqual(checked(handing('_result(bad=99, missed=_missed, good=300, stopped=_stopped)')), both('"bad" is 99 and "good" is 300, and the lesson is judged on 100 bad and 300 good.'));
+    assert.deepEqual(checked(handing('_result(bad=100, missed=101 if _stopped < 20 else _missed, good=300, stopped=_stopped)')), ['with one.json: its answer "easy-going" is right, and hands over no good result: "missed" is 101 and "bad" is 100: a part is never above its whole.']);
+    // It brings enough of both.
+    assert.deepEqual(checked(without(handing(), 'answer easy-going')), ['its step acts, and judge.py has 1 right answer: it needs two or more, of different trade-offs. Write another as "python answer easy-going"']);
+    assert.deepEqual(checked(without(handing(), 'fails hold-none')), ['its step sorts good from bad, and judge.py has 1 answer that must fail: it needs two or more, such as "python fails hold-all" and "python fails hold-none"']);
+    // A lesson of several cells is held to it in its last alone.
+    const more = `Then.\n\n> **Then.** Do.\n\n\`\`\`python start more.py\nx = 1\n\`\`\`\n\`\`\`python tests\ncheck("x", x, 2)\n_result(bad=100, missed=x, good=300, stopped=4)\n\`\`\`\n\`\`\`python answer\nx = 2\n\`\`\``;
+    const two = JUDGE(`\`\`\`python answer third\n${'def faulty(car):\n    return any(one["taken"] == "fault" for one in car["seen"])'}\n\`\`\`\n${more}`);
+    assert.deepEqual(checked(two), ['its step acts, and more.py has 1 right answer: it needs two or more, of different trade-offs. Write another as "python answer easy-going"', 'its step sorts good from bad, and more.py has no answers that must fail: it needs two or more, such as "python fails hold-all" and "python fails hold-none"']);
+    // One that only counts needs none of it.
+    judge({ does: 'counts' });
+    assert.deepEqual(checked(without(without(JUDGE(), 'answer easy-going'), 'fails hold-none')), []);
+  } finally {
+    rmSync(at, { recursive: true, force: true });
+  }
+});
+
 test('an SVG figure is packed once for every look, its root’s colour the ink the page fills in, and one that fixed its own is warned of and drawn in the look’s', () => {
   const at = mkdtempSync(join(tmpdir(), 'ink-'));
   try {

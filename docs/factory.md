@@ -1,7 +1,9 @@
 # The factory: a workspace whose lessons build the AI that runs it
 
 **It is being built, two lessons first, and none of it ships yet.** The owner said yes to that on 2026-12-26: they try the two lessons, and then
-say whether it goes on (part 11). The file's check (part 2) and a lesson's data (part 1) are built. What is said here of the hall is the design, until its card is done. It was decided in
+say whether it goes on (part 11). Built, each with its tests, are the file's check (part 2), a lesson's data (part 1), a result from Check to where
+it is kept (part 4), where things stand in the hall and the shift it plays (part 5). Nothing of it is drawn yet, and the app is given no factory yet:
+both are cards 8 and 9 (part 9). What is said here of the hall is the design, until its card is done. It was decided in
 [decision 0033](decisions/0033-the-factory-is-a-workspace-of-its-own-whose-lessons-build-its-ai.md) (cards moonforge-67 and moonforge-128),
 and was revised on 2026-12-26 to what the council's five seats asked in two readings. What is said of today was read at `ca7141f`.
 
@@ -42,10 +44,12 @@ A few words, used the same way all through:
   its courses is a workspace, or in the one its files name with `in:` ([0014](decisions/0014-it-comes-with-learning-and-packages-are-workspaces.md)).
 - **Progress is kept, for every lesson** (`src/progress.ts`). `moonforge.done` holds the lessons done, for the whole app, and one done
   stays done. `moonforge.right` holds, with each part, the files whose answers were right. A file is taken out of it where an update
-  changed its code. A lesson is done once each of its cells with a check is right.
-- **A verdict belongs to the code it checked** (`said` in `src/bench.ts`). Where the code, and only that, was changed meanwhile, it is thrown away.
+  changed its code. A lesson is done once each of its cells with a check is right. What two windows change at once in either list is put
+  together, so neither loses what the other did.
+- **A verdict belongs to what it checked** (`said` in `src/bench.ts`). Where the code, what the lesson works on or the check itself was changed
+  meanwhile, it is thrown away, and the cell says which.
 - **A check runs inside the learner's own program.** `joined` (`src/program.ts`) puts the lesson's tests after the code. They print `@ok`
-  and `@no`, which the app reads in what was printed.
+  and `@no`, and in a lesson of the factory `@result`, which the app reads in what was printed.
 - **The runner is sent `{ code, language, allow }`** and no files (`src/programs.ts`). The app's server hands those on to its Mythwright.
   Python and JavaScript both go this way: nothing in the page runs them yet.
 - **A lesson is one page.** Its title is at the top, then its cells. The column beside it follows the cell in focus, and shows what a
@@ -143,7 +147,8 @@ data: cars good 300 faulty 100
   costs weighs them at the line's share, which it is given, and says why the set has more. It matters: where a fault that leaves costs as much as five
   good cars held, the careful judge of part 5 is the cheaper on the set, and the easy-going one on the line.
 - **A right answer has room.** The check sets a most for each way to be wrong. A lesson that hands over a result brings two right answers of
-  different trade-offs, and one that sorts good from bad brings two that must fail: hold everything, and hold nothing.
+  different trade-offs, and one that sorts good from bad brings two that must fail: hold everything, and hold nothing. `courses.mjs check` refuses
+  one that brings fewer, or a right answer that hands over no good result.
 - **Its tests are written over the data's fields**, never its words. `courses.mjs check` runs each lesson, with all those answers, against both
   of the package's files: every factory file in `hall/`, beside the `courses/` folder the lesson is in. Where there is none, it says so and fails.
 - **The further answers are fences of the lesson**: `python answer easy-going` for another that is right, and `python fails hold-all` for one that must
@@ -324,9 +329,9 @@ does its part alone and in any order, and lights nothing for another:
 | --- | --- | --- |
 | Nothing built | A person reads the orders, one in four minutes, and misreads none. Every car leaves, with its faults. No count of faults is known | |
 | `read` | Orders are read as they come. As many are misread as your reader misread, and each costs what yours cost to read | It needs nothing |
-| `check` | Nothing: a person's reading has nothing to catch | With `read`: a reading that names no option goes to a person, as often as your check caught it. So do the good readings it stopped. A reading of another option than was ordered passes it |
+| `check` | Nothing: a person's reading has nothing to catch | With `read`: a reading that names no option goes to a person, as often as your check caught it. So do the good readings it stopped. A reading of another option than was ordered passes it. A check that catches more sends more questions to the one person, who answers one in ten minutes: fewer cars may be made in the shift, and fewer of them are wrong. |
 | `unsure` | Nothing: there is no reading to doubt | With `read`: a reading of another option goes to a person as often as yours asked. So do the right ones it asked about for nothing |
-| `sheet` | Counts "orders misread": none, while a person reads | With `read`: how many of the reader's were wrong |
+| `sheet` | Counts "orders misread": none, while a person reads | With `read`: how many of the orders the line was sent were wrong, after a person's answers. One that a person put right is not counted |
 | `known` | Counts "cars with a fault" | It needs nothing |
 | `score` | "Not known: there is no car whose answer is known" | With `known`: counts "faults that left" and "good ones held back" |
 | `judge` | A car it calls gets a mark, and leaves all the same | It needs nothing |
@@ -334,7 +339,7 @@ does its part alone and in any order, and lights nothing for another:
 
 **The hall's own figures** stand together in it, as *The hall's own figures, not yours*: how often each lesson's stand-in misreads; one order in four is
 hard, as in the lessons' sets; a person takes four minutes for an order and ten for a question; a person misreads none; one person reads and answers;
-the minutes at each station; and what the learner sets by hand, the orders an hour and the share of cars with a fault. At 60 orders an hour that one
+a product is one minute at each station; and what the learner sets by hand, the orders an hour and the share of cars with a fault. At 60 orders an hour that one
 person is full once one order in ten is asked about.
 
 A role or a step added later goes by the role's own words until the file names it. **In another factory only the names change.** In the pipe
@@ -347,24 +352,31 @@ thing: what the learner's code came to, and on what.
 
 ### From Check to the hall
 
-1. **The tests count** on the second set, inside the run, and print one line more: `@result {"bad":100,"missed":12,"good":300,"stopped":31}`.
-2. **The app reads that line** where the answer is right. `readOutput` learns the mark, as it knows `@ok`. A lesson of several cells hands
-   over from its last.
-3. **`resultProblems` holds it to its form**: these fields and no others, whole numbers, the counts the data was made with, and no part above
-   its whole. A step that acts needs exactly one well-formed `@result`. Where it is missing, there twice or does not fit, the answer stays right,
-   the cell says why, and the step is left at "Measure again".
+This much is built, but for the hall itself.
+
+1. **The tests count** on the second set, inside the run, and hand over what they counted by one function that stands beside `check`:
+   `_result(bad=100, missed=12, good=300, stopped=31)`. It prints one line more: `@result {"bad": 100, "missed": 12, "good": 300, "stopped": 31}`.
+   The tests need no `json` of their own, a name the learner may have used. Only a lesson with a `hall` fence has the function.
+2. **The app reads that line** where the answer is right. `readOutput` knows the mark, as it knows `@ok`. A lesson of several cells hands
+   over from its last that is judged, and nothing is said of one that an earlier cell prints.
+3. **`handedOver` (`src/hall/measured.ts`) says whether it is a result.** `resultProblems` (`src/hall/results.ts`) holds it to its form: these fields
+   and no others, whole numbers, and no part above its whole. Then it is held to the step, whose form `roles.json` names, and to the `hall` fence: on
+   cars it has as many bad and good ones as the data was made with, a reader's `orders` are all there were, and what sorts readings has no more than
+   there were orders. A step that acts needs exactly one that fits. Where it is missing, there twice or does not fit, the answer stays right, the cell
+   says why, and the step is left at "Measure again". A step that only counts needs none, and nothing is said of one.
 4. **Before a verdict or a result is kept**, the code, data and check revisions captured when Check began are compared with all three now in use.
-   If any differs, both are thrown away. Today the app compares the code alone.
+   If any differs, both are thrown away. In a lesson of no factory the code and the check are held to this too.
 5. **It is kept**, and the hall's model takes it in. The hall never runs the learner's code.
 
 There are two forms. `sorting`, above, is for `check`, `unsure`, `judge` and `gate`: how many bad ones got by, and how many good ones were
 stopped. `roles.json` says what is bad and good for each. For `check` a reading that names no option is bad, and for `unsure` one of another option
 than was ordered. For both a reading as ordered is good, misspelt or not.
 
-`readings` is for `read`: `{ "orders": 400, "wrong": 40, "unlisted": 36, "tokens": 38400, "first": { … } }`. `wrong` is another option than was
-ordered, and `unlisted` a word that is no option. Either is a wrong car. `tokens`, the pieces of text a model reads, is all the reader was given for
-these orders, its examples each time: here 96 an order. The check sets its most by the number of examples, so long names make no answer wrong. `first`
-is how it read order 1.
+`readings` is for `read`: `{ "orders": 400, "wrong": 40, "unlisted": 36, "tokens": 38400, "first": { "colour": "Green", … } }`. `orders` is at least 1.
+`wrong` is another option than was ordered, and `unlisted` a word that is no option. Either is a wrong car, no order is counted in both, and together they
+are never above `orders`. `tokens`, the pieces of text a model reads, is all the reader was given for these orders, its examples each time: here 96 an
+order. The check sets its most by the number of examples, so long names make no answer wrong. `first` is how it read order 1: the word it read for each
+field, by the field's name.
 So Work orders hands over how often the reader is wrong, what it costs and how often it asks, and Inspection the faults missed and the good ones held back.
 
 **It can be written by hand.** Today's check runs inside the learner's own program, so a line of theirs can print a `@result` too, and the app
@@ -384,15 +396,21 @@ One value for each lesson, `moonforge.measured.<lesson>`, beside the part's code
 }
 ```
 
-- **It is bound** to the lesson, and by `revisionOf` (`src/revision.ts`) to the cell's code, its data and its check. Where any is another
-  now, or a step that acts has no result, the step stays lit and says "Measure again". Until then the run goes as if it were not built.
+- **It is bound** to the lesson, and by `revisionOf` (`src/revision.ts`) to the cell's code, its data and its check (`boundTo`). The check is the
+  lesson's tests, the lines it has to print and the step it is of. Where any is another now, or a step that acts has no result, the step stays lit
+  and says "Measure again". Until then the run goes as if it were not built.
+- **One function says how a result stands now**, `standingOf` in `src/hall/measured.ts`, from what is kept and what a check would be of now: good, to be
+  measured again, or none. Only a good one is handed on, so no result can be shown for other code than it came from.
+- **A right check that hands over no good result** takes away one kept of the very same code, data and check. One kept of other code stays as it was,
+  and is good again once that code is back.
+- **A copy of the lesson's file**, made beside it, is practice: checking it hands nothing over.
 - **A new factory** makes other data, so every result is to be measured again. *Measure again* in the hall runs each such lesson's Check in turn, as its
   own button does, and one new shift begins after the last. The old file taken back makes the old results good again, where they were not measured over.
 - **`by`** is `person` or `agent`, whoever asked for the check. The hall says "checked by your agent" where it was.
 - **Two windows** that measure two lessons write two names, so neither loses the other's. Of one lesson the last right check stands.
-- **Both lists of `src/progress.ts` are written whole today**, so two windows can lose what the other finished, or bring back what it took out of
-  `moonforge.right`. Card 4 applies additions and removals atomically to the latest progress kept. It tests two lessons finished at once, and a removal
-  in one window beside a lesson finished in another. That mends every lesson's progress.
+- **Both lists of `src/progress.ts` are mended**, for every lesson. Each was written whole, so two windows could lose what the other finished, or bring
+  back what it took out of `moonforge.right`. Now what a window adds and takes out is applied to the latest list kept, in one step. The tests finish
+  two lessons at once, and take one out in one window as a lesson is finished in another.
 
 **With updates** ([0015](decisions/0015-what-ships-and-what-a-person-changed-are-two-layers.md)): a new lesson adds one unlit step, and the
 machine goes on. A copy of a part starts unlit, as practice. A lesson moved to another part would be new there, so the package moves none.
@@ -423,8 +441,10 @@ project of the person's own is an area of plain benches at the end. The look is 
   faults that left, good ones held back. A measure of the contract is a number. One not known is left out of the model, and the hall says so.
 - **It knows five kinds of thing a step does**: `reads`, `asks`, `calls`, `holds` and `counts`. The later areas bring theirs.
 - **Each order and car is given one number from 0 to 1 for every step, lit or not, in a fixed order**, and a car one more for its fault. A step acts
-  on it where that number is below the share its result gives. So from one seed the same cars have the same faults, and a judge or a gate whose result
-  is no worse in either count never makes a worse shift.
+  on it where that number is below the share its result gives. So from one seed the same cars have the same faults. A judge or a gate that is no worse in
+  either share lets no more faults leave and holds no more good ones. A reader, a check or a question rule that is no worse in either share sends the
+  line no more misread orders.
+- **Two results are held to each other by share, and not by count**: 10 missed of 50 is worse than 12 of 100.
 - **Steps are taken as independent**: what your gate did to a called car in its lesson, it does to one your judge called. That is a choice,
   and the hall says it.
 
@@ -435,9 +455,10 @@ project of the person's own is an area of plain benches at the end. The look is 
 | Careful | 10 of 100, 60 of 300 | 5 of 100, 240 of 300 | about 7 | about 69 |
 | Easy-going | 30 of 100, 9 of 300 | 10 of 100, 150 of 300 | about 18 | about 6 |
 
-These are averages, for 480 cars that reach the gate. With no reader built, a person reads 120 orders in a shift. One shift shows about 7 faults leaving,
-give or take 5, and about 18, give or take 8. **The test of card 7 holds two things.** On every seed it plays, the careful answer lets no more faults leave and
-holds no fewer good ones. Over 200 seeds, the means are within 1 of 7, 18 and 6, and within 2 of 69.
+These are averages, for 480 cars that reach the gate. In a whole shift at 60 orders an hour, 476 cars reach the gate of a line of four stations, not 480:
+the last four are still on the line. With no reader built, a person reads 120 orders in a shift. One shift shows about 7 faults leaving, give or take 5, and
+about 18, give or take 8. **The test of card 7 holds two things.** On every seed it plays, the careful answer lets no more faults leave and holds no fewer
+good ones. Over 200 seeds, the means are held to the sums and not to their rounding: within 1 of 6.96, 17.76 and 6.48, and within 2 of 69.12.
 
 ### A new result begins a new shift
 
@@ -526,6 +547,7 @@ Measure again; `hall.show machine=…` shows a machine's steps; and `sim …` pl
 ## 9. Build order and size
 
 Two lessons go the whole way first: check, result, hall. The other six follow once those were tried. Sizes are rough lines of code and tests.
+**Built: cards 2, 3, 4, 6 and 7.** Next is card 5, whose lessons are the first to hand a result over.
 
 | Card | What | Waits on | Size |
 | --- | --- | --- | --- |

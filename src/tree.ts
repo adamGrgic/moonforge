@@ -13,6 +13,7 @@ import { GPU_1, GPU_2 } from './course/gpu.ts';
 import type { Group, Pack } from './course/packs.ts';
 import { endingOf, languageNamed, LANGUAGES } from './program.ts';
 import { titleOf } from './names.ts';
+import { checkable, lessonOf as cellOf } from './steps.ts';
 import type { Differs, From, Ships, Taken as Took } from './updates.ts';
 import { differs, homeOf, laidOut, lessonOf, merge, putAfter, readTaken, settle, TALK, tookOf, treeOf, upToDate } from './updates.ts';
 import { unmarkRight } from './progress.ts';
@@ -380,6 +381,15 @@ export class Tree {
   labOf(one: Component | null): Lab | null {
     for (let at = one; at; at = this.get(at.in)) if (at.lab) return this.lab(at.lab);
     return null;
+  }
+  /** The lesson that ships whose last judged cell a file is, by the lesson's id: it is the cell a lesson hands its result over from. Null
+   *  for any other file, a copy of that one too. */
+  lastCellOf(one: Component | null): string | null {
+    const own = one?.lab ? this.lab(one.lab) : null;
+    const lesson = own ? this.lab(cellOf(own.id)) : null;
+    if (!own || !lesson) return null;
+    const last = [lesson, ...(lesson.steps ?? [])].findLast((each) => !each.example && checkable(each));
+    return last?.id === own.id ? lesson.id : null;
   }
   /** The first of these kinds beside something, in the folder it stands in. */
   beside = (one: Component, kinds: readonly Kind[]): Component | null => this.children(one.in).find((each) => kinds.includes(each.kind) && !isOwn(each)) ?? null;

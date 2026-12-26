@@ -157,7 +157,7 @@ export function Lesson({ app, bench, onOpen, onLesson }: { app: MoonGlass; bench
         {refusal}
         {answer && !refusal && (
           <>
-            {verdictOf(answer) && <strong>{verdictOf(answer)}</strong>} {answer.markdown ? <Prose source={answer.says} look="article" /> : answer.says}
+            {verdictOf(answer) && <strong>{verdictOf(answer)}</strong>} {answer.markdown ? <Prose source={answer.says} look="article" /> : answer.says}{answer.besides && <p class="mf-besides"> {answer.besides}</p>}
           </>
         )}
       </div>
