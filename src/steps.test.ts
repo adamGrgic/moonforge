@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Kept } from '../../moonglass/src/core/kept.ts';
-import { Bench } from './bench.ts';
+import { Bench, CHECK_CHANGED, CHECK_LEFT, verdictOf } from './bench.ts';
 import type { AssemblyLab, Dots, Lab, ShaderLab } from './labs.ts';
 import { LABS } from './labs.ts';
 import type { Piece } from './notebook.ts';
@@ -195,6 +195,64 @@ test('an example of a lesson is run and kept as any file, has no Check my answer
   assert.deepEqual(sectionsOf(pieces, bench.tree.isExample).map((one) => [one.name, one.example ?? false]), [['Here is a walk', false], ['walk.py', true], ['Now you', false], ['total.py', false], ['What you have built', false]]);
   bench.write('ex1-total--e-walk', 'print(2)');
   assert.equal(new Bench(store(held), 'ex1').codeOf('ex1-total--e-walk'), 'print(2)', 'what is written in an example is kept');
+});
+
+/** A lesson of two steps of a program, the second going on from the first, with its first open. Its check runs the program, which
+ *  takes a while: what it finds is given to `said` with the file and the text it began on. */
+const twoSteps = async () => {
+  const { packsOf } = await import('./course/packs.ts');
+  const { teach } = await import('./tree.ts');
+  const lesson = 'Add them up.\n\n```file\nsum.py\n```\n\nThen the mean.\n\n```file\nmean.py\n```';
+  const step = { id: 'cg1-sum--2', file: 'mean.py', start: 'print(total)', tests: "check('y', 1, 1)", on: true };
+  teach(packsOf([{ id: 'cg', name: 'Checked', parts: [{ id: 'cg1', name: '1 · One', lessons: [{ id: 'cg1-sum', title: '1 · Add up', lesson, file: 'sum.py', start: 'total = 0', tests: "check('x', 1, 1)", steps: [step] }] }] }]));
+  const bench = new Bench(store(), 'cg1');
+  bench.open('cg1-sum');
+  assert.deepEqual([bench.judged.map((one) => one.file), [...bench.waiting]], [['cg1-sum', 'cg1-sum--2'], ['cg1-sum--2']]);
+  bench.write('cg1-sum', 'total = 1');
+  return { bench, began: { file: 'cg1-sum', text: bench.codeOf('cg1-sum') } };
+};
+const passed = { right: true, says: 'Every check passed.' };
+
+test('a check started on a cell that is changed before it ends gives no verdict, marks nothing right and begins no next step', async () => {
+  const { bench, began } = await twoSteps();
+  bench.write('cg1-sum', 'total = ');
+  assert.deepEqual(bench.said(passed, began), { right: false, says: CHECK_CHANGED }, 'what was found is thrown away, and that is what is answered');
+  assert.deepEqual([bench.answer?.says, bench.answers.get('cg1-sum')?.says], [CHECK_CHANGED, CHECK_CHANGED], 'the cell says so in one sentence');
+  assert.deepEqual([bench.lessonRight, [...bench.waiting]], [false, ['cg1-sum--2']], 'nothing is right, and the next step still waits');
+  assert.equal(bench.codeOf('cg1-sum--2'), bench.tree.came('cg1-sum--2'), 'nor is it begun from the changed code');
+});
+
+test('a check that ends on the code it began on is as before: kept, right, and the next step begun from it', async () => {
+  const { bench, began } = await twoSteps();
+  assert.equal(bench.said(passed, began), passed);
+  assert.deepEqual([bench.answer, bench.answers.get('cg1-sum')], [passed, passed]);
+  assert.deepEqual([...bench.waiting], [], 'the next step no longer waits');
+  assert.ok(bench.codeOf('cg1-sum--2').startsWith('total = 1'), 'and begins as what the learner wrote');
+});
+
+test('a check whose cell was left as it was, for the next, is kept for that cell, which is right and begins the step after it', async () => {
+  const { bench, began } = await twoSteps();
+  bench.open('cg1-sum--2');
+  assert.equal(bench.said(passed, began), passed, 'going to another cell is no change of the code');
+  assert.deepEqual([bench.answer, bench.answers.get('cg1-sum'), bench.answers.has('cg1-sum--2')], [null, passed, false], 'it is said under its own cell, and of none other');
+  assert.deepEqual([...bench.waiting], [], 'it is right');
+  assert.ok(bench.codeOf('cg1-sum--2').startsWith('total = 1'), 'and the step after it begins, though it is the one open');
+});
+
+test('a shader checked while another cell was opened says so under its own cell, and keeps nothing: its picture may be of the other', async () => {
+  const { bench, began } = await twoSteps();
+  bench.open('cg1-sum--2');
+  assert.deepEqual(bench.said(passed, { ...began, open: true }), { right: false, says: CHECK_LEFT });
+  assert.deepEqual([bench.answer, bench.answers.get('cg1-sum')?.says, [...bench.waiting]], [null, CHECK_LEFT, ['cg1-sum--2']]);
+});
+
+test('a verdict thrown away reads as its sentence alone, and one that judged reads as right or not yet before it', async () => {
+  const { bench, began } = await twoSteps();
+  bench.write('cg1-sum', 'total = ');
+  const thrown = bench.said(passed, began);
+  assert.deepEqual([verdictOf(thrown), thrown.says], [null, CHECK_CHANGED]);
+  assert.equal(verdictOf({ right: false, says: CHECK_LEFT }), null);
+  assert.deepEqual([verdictOf(passed), verdictOf({ right: false, says: 'It prints 3.' })], ['That is it.', 'Not yet.']);
 });
 
 test('a step that goes on from the one above is folded until that step is right, and then begins as what the learner wrote there', () => {

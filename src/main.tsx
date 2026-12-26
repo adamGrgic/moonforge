@@ -704,17 +704,21 @@ const app: Template = {
       show(bench.code);
       if (paged()) requestAnimationFrame(() => pageNow()?.querySelector('.pg-main > .nb')?.scrollTo({ top: 0 }));
     };
+    // What a check found is answered, for the agent; nothing where there is nothing to get right.
     const check = async () => {
       const { lab, code } = bench;
       if (!lab) return say('There is nothing to check: this file has no lesson beside it.');
-      if (lab.kind === 'assembly') return bench.checkProgram();
+      // Assembly is checked at once, so what the bench answers is its own.
+      if (lab.kind === 'assembly') return (bench.checkProgram(), bench.answer);
+      // A verdict is of the code it checked: the file and the text the check began on, which bench.said holds it to. A shader's is also
+      // of the picture drawn where it is seen, which is another's once another cell is opened.
+      const of = code && { file: code.id, text: bench.codeOf(code.id), open: lab.kind === 'shader' };
       if (lab.kind === 'program') {
         if (!lab.tests && !lab.expect) return say('There is nothing to get right here: run it and look.');
         const came = await bench.runProgram(true);
-        if (came && bench.lab === lab) bench.said(answerOf(lab, came));
-        return;
+        return came ? bench.said(answerOf(lab, came), of) : undefined;
       }
-      if (bench.shaderProblems.length) return bench.said({ right: false, says: 'Mend what is marked in the code first.' });
+      if (bench.shaderProblems.length) return bench.said({ right: false, says: 'Mend what is marked in the code first.' }, of);
       show(code);
       // The picture is drawn where it is seen: it is looked at there.
       if (lab.kind === 'shader') app.openView('picture');
@@ -722,13 +726,11 @@ const app: Template = {
       if (lab.kind === 'shader' && code) await bench.onRun(code.id);
       const dots = lab.kind === 'shader' && lab.check ? await picture.dots() : null;
       if (lab.kind !== 'shader' || !lab.check) return say('There is nothing to get right here: try it and look.');
-      // What was drawn and looked at is of the code checked: where another cell was gone into meanwhile, it is said of none.
-      if (bench.code !== code) return;
-      if (!dots) return bench.said({ right: false, says: 'There is no picture yet to look at. Open the Picture panel and try again.' });
+      if (!dots) return bench.said({ right: false, says: 'There is no picture yet to look at. Open the Picture panel and try again.' }, of);
       // A check that looks at other times than the first is given the picture at each, as it would be then.
       const at = new Map([[0, dots]]);
       for (const time of lab.times ?? []) if (!at.has(time)) at.set(time, (await picture.dots(time)) ?? dots);
-      bench.said(lab.check(dots, at));
+      return bench.said(lab.check(dots, at), of);
     };
     const fresh = () => {
       const { code } = bench;

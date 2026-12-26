@@ -9,6 +9,8 @@ import type { TransportModel } from '../../moonglass/src/core/transport.ts';
 import { nextSpeed } from '../../moonglass/src/core/transport.ts';
 import type { Act } from './ask/helper.ts';
 import type { Bench } from './bench.ts';
+import { verdictOf } from './bench.ts';
+import type { Answer } from './labs.ts';
 
 /** A simulation that plays, as `played.tsx` holds it. */
 export interface Simulated {
@@ -31,8 +33,8 @@ export interface Simulated {
 
 export interface Driving {
   bench: Bench;
-  /** Check my answer: what it found is in the bench's answer once it is done. */
-  check: () => Promise<void>;
+  /** Check my answer: what this check found once it is done, of the code it began on; nothing where there is nothing to get right. */
+  check: () => Promise<Answer | null | void>;
   /** Runs the cell in focus, as Run under it and Ctrl+Enter do: false where there is nothing to run. */
   run: () => boolean;
   /** The simulation that was opened last, where there is one. */
@@ -139,10 +141,10 @@ export const drivesOn = ({ bench, check, run, simulation, open }: Driving): Act[
     says: 'Checks the answer of the lesson that is open, as Check my answer does. screen.md says what it found once it is done.',
     run: () => {
       if (!bench.lab) return 'There is nothing to check: the file that is open has no lesson beside it.';
-      return {
-        asked: 'It is being checked.',
-        then: check().then(() => (bench.answer ? { done: `${bench.answer.right ? 'It is right' : 'Not yet'}: ${bench.answer.says}` } : { done: 'It has nothing to get right: they try it and look.' })),
-      };
+      // Told what its own check found, and never the last answer there is: another cell may have been checked or gone into meanwhile.
+      const told = (answer: Answer | null | void) =>
+        !answer ? 'It has nothing to get right: they try it and look.' : !verdictOf(answer) ? answer.says : `${answer.right ? 'It is right' : 'Not yet'}: ${answer.says}`;
+      return { asked: 'It is being checked.', then: check().then((answer) => ({ done: told(answer) })) };
     },
   },
   {

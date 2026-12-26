@@ -4,7 +4,7 @@ import { panel as controls } from '../../moonglass/src/core/immediate.ts';
 import type { SimDo } from '../../moonglass/src/core/simbridge.ts';
 import type { TransportModel } from '../../moonglass/src/core/transport.ts';
 import type { Outcome } from './ask/helper.ts';
-import { Bench } from './bench.ts';
+import { Bench, CHECK_CHANGED } from './bench.ts';
 import type { Simulated } from './driving.ts';
 import { drivesOn, simulationSaid } from './driving.ts';
 
@@ -34,7 +34,8 @@ function driving(sim: Simulated | null = null) {
   const done: string[] = [];
   const acts = drivesOn({
     bench: on,
-    check: async () => void (done.push('check'), on.checkProgram()),
+    // As Check my answer does assembly: at once, so the bench's answer is that check's own.
+    check: async () => (done.push('check'), on.checkProgram(), on.answer),
     // As Run and Ctrl+Enter: a cell in focus where there is one to run, here the program that is open.
     run: () => (on.source ? (done.push('run'), true) : false),
     simulation: () => sim,
@@ -80,6 +81,39 @@ test('the answer is checked as Check my answer does, and the agent is told what 
   assert.equal(came.asked, 'It is being checked.');
   assert.match(((await came.then) as { done: string }).done, /^(It is right|Not yet): /);
   assert.deepEqual(done, ['check']);
+});
+
+test('a check started on one cell, with another gone into before it ends, is kept for the first and says nothing of the other, and the agent is told of the first', async () => {
+  const on = bench();
+  on.open('loop--2');
+  const theirs = on.said({ right: false, says: 'It ends on 0, and is to end on 25.' });
+  on.open('loop');
+  // As a check that takes a while: it begins on the step that is open, and the next is gone into before it ends.
+  const check = async () => {
+    const of = { file: 'loop', text: on.codeOf('loop') };
+    on.open('loop--2');
+    return on.said({ right: true, says: 'It ends on 15.' }, of);
+  };
+  const act = drivesOn({ bench: on, check, run: () => false, simulation: () => null, open: () => {} }).find((one) => one.name === 'check')!;
+  const came = act.run({}, { project: 'first', open: true }) as { then: Promise<{ done: string }> };
+  assert.equal((await came.then).done, 'It is right: It ends on 15.', 'told of its own check, and not of the step it is on now');
+  assert.deepEqual([on.code?.id, on.answer, on.answers.get('loop--2')], ['loop--2', null, theirs], 'nothing is said of the step gone into');
+  assert.equal(on.answers.get('loop')?.says, 'It ends on 15.', 'its code was as it was: the verdict is kept for the step it began on');
+  on.said({ right: true, says: 'It ends on 25.' });
+  assert.equal(on.lessonRight, true, 'which is kept as right: with the step open right too, the lesson is');
+});
+
+test('a check whose code was changed before it ends tells the agent the sentence alone', async () => {
+  const on = bench();
+  on.open('loop');
+  const check = async () => {
+    const of = { file: 'loop', text: on.codeOf('loop') };
+    on.write('loop', 'li t0, 1');
+    return on.said({ right: true, says: 'It ends on 15.' }, of);
+  };
+  const act = drivesOn({ bench: on, check, run: () => false, simulation: () => null, open: () => {} }).find((one) => one.name === 'check')!;
+  const came = act.run({}, { project: 'first', open: true }) as { then: Promise<{ done: string }> };
+  assert.equal((await came.then).done, CHECK_CHANGED);
 });
 
 test('the cell in focus is run as Run and Ctrl+Enter run it, a program with its output opened; with nothing to run it says so', () => {

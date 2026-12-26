@@ -6,6 +6,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import { FigureTable, Prose, SmallHeading, tooltip, ViewTabs, useChanged, useHeard } from '../../moonglass/src/preact/index.ts';
 import type { Bench } from './bench.ts';
+import { verdictOf } from './bench.ts';
 import type { Piece, Ran, Standing } from './notebook.ts';
 import { standingAt } from './notebook.ts';
 import type { Beside } from './page.ts';
@@ -228,7 +229,7 @@ export function Check({ app, bench, onward, file, onCheck, onRun }: { app: MoonG
       <div class="mf-answer" role="status" data-right={answer ? String(answer.right) : undefined}>
         {answer && (
           <>
-            <strong>{answer.right ? 'That is it.' : 'Not yet.'}</strong> {answer.markdown ? <Prose source={answer.says} look="article" /> : answer.says}
+            {verdictOf(answer) && <strong>{verdictOf(answer)}</strong>} {answer.markdown ? <Prose source={answer.says} look="article" /> : answer.says}
           </>
         )}
       </div>

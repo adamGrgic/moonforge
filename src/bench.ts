@@ -28,6 +28,13 @@ import type { Differs } from './updates.ts';
 import { CODES, isCode, isOwn, Tree } from './tree.ts';
 
 const WHERE = 'moonforge.where';
+/** Said under a cell whose code was changed while its Check my answer ran: what it found is of other code, and is thrown away. */
+export const CHECK_CHANGED = 'The code was changed while it was checked. Check it again.';
+/** Said under a shader whose check ran while another cell was opened: the picture looked at may not be of its code, and is thrown away. */
+export const CHECK_LEFT = 'Another cell was opened while this was checked. Check it again.';
+/** What an answer is called before what it says. A verdict thrown away judged nothing: it reads as its sentence alone. */
+export const verdictOf = (answer: Answer): 'That is it.' | 'Not yet.' | null =>
+  answer.says === CHECK_CHANGED || answer.says === CHECK_LEFT ? null : answer.right ? 'That is it.' : 'Not yet.';
 
 /** What came of a write, and the text that is there now: what was written, with what was written since in other places where there was
  *  some; or where it was refused, what was there. */
@@ -480,16 +487,27 @@ export class Bench {
     this.tell();
   }
 
-  said(answer: Answer): void {
-    this.noted(answer);
+  /** What a check found, of `of`, the file and the text it began on. It is that file's, whichever cell is open by then; where its text
+   *  is another, or `open` and another cell was opened, nothing of it is kept and that cell says why. What is said is answered, for the agent. */
+  said(answer: Answer, of?: { file: string; text: string; open?: boolean } | null): Answer {
+    const thrown = !of ? null : this.codeOf(of.file) !== of.text ? CHECK_CHANGED : of.open && this.code?.id !== of.file ? CHECK_LEFT : null;
+    if (of && thrown) {
+      answer = { right: false, says: thrown };
+      this.answers.set(of.file, answer);
+      if (this.code?.id === of.file) this.shows(answer);
+    } else this.noted(answer, of ? this.tree.get(of.file) : this.code);
     this.tell();
+    return answer;
   }
-  /** An answer, of the code being worked on: kept for its file, and its file kept as right where it is. A step right lets the step
-   *  after it that goes on from it begin, as the learner's own code here with its own after it, where nothing is written there yet. */
-  private noted(answer: Answer | null): void {
+  /** The answer of the cell that is open, which is said where a text that was refused was. */
+  private shows(answer: Answer | null): void {
     this.refusal = null;
     this.answer = answer;
-    const { code } = this;
+  }
+  /** An answer, of the code being worked on or of `code`: kept for its file, and its file kept as right where it is. A step right lets the step
+   *  after it that goes on from it begin, as the learner's own code here with its own after it, where nothing is written there yet. */
+  private noted(answer: Answer | null, code = this.code): void {
+    if (code?.id === this.code?.id) this.shows(answer);
     if (!code || !answer) return;
     this.answers.set(code.id, answer);
     if (!answer.right) return;

@@ -4,6 +4,7 @@ import { useState } from 'preact/hooks';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import { CodeView, Dialog, DiffView, FigureTable, MarkdownEditor, Plot, Prose, tooltip, TransportBar, useHeard } from '../../moonglass/src/preact/index.ts';
 import type { Bench } from './bench.ts';
+import { verdictOf } from './bench.ts';
 import type { Code, Component } from './tree.ts';
 import type { Field } from './updates.ts';
 import { isCode } from './tree.ts';
@@ -134,7 +135,7 @@ export function Lesson({ app, bench, onOpen }: { app: MoonGlass; bench: Bench; o
         {refusal}
         {answer && !refusal && (
           <>
-            <strong>{answer.right ? 'That is it.' : 'Not yet.'}</strong> {answer.markdown ? <Prose source={answer.says} look="article" /> : answer.says}
+            {verdictOf(answer) && <strong>{verdictOf(answer)}</strong>} {answer.markdown ? <Prose source={answer.says} look="article" /> : answer.says}
           </>
         )}
       </div>
