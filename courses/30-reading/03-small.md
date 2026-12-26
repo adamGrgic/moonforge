@@ -471,7 +471,7 @@ for (const [name, list] of [['The clipping', clipping], ['The second look', look
 # When the looks are wild
 An ablation is true of the data it was run on. Lantern's noise so far is never beyond 3, and clipping is for looks that are now and then wildly off.
 
-So make them so. Keep the noise, but let one look in ten be eight times as large, as from a camera that now and then misfires. Then run the same twenty seeds and compare seed by seed, as before.
+So make them so. Give the noise in each look a one-in-ten chance of being eight times as large, as from a camera that now and then misfires. Then run the same twenty seeds and compare seed by seed, as before.
 
 Here `roll` is a fresh draw of chance, from 0 up to 1, made for each look. A roll below 0.1 comes one time in ten.
 

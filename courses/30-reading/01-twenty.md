@@ -42,13 +42,13 @@ const said = `${method} beats ${baseline} by up to ${points} points on ${tasks} 
 console.log('In one sentence:', said);
 ```
 ```js tests
-check('the method is what is new', method, 'Lantern');
-check('the baseline is what it is measured beside', baseline, 'Plain');
-check('by how much, as a number', points, 6.9);
-check('on how many tasks, as a number', tasks, 3);
+check('the method is what is new', () => method === 'Lantern');
+check('the baseline is what it is measured beside', () => baseline === 'Plain');
+check('by how much, as a number', () => points === 6.9);
+check('on how many tasks, as a number', () => tasks === 3);
 ```
 ```done
-Lantern beats Plain by up to 6.9 points on 3 tasks: that is the paper. Keep two of its words in mind. "Up to" is the best case, and Plain is what the paper chose to stand beside. The 5000 was a number that led nowhere, and real claims say "improving over" or "compared to" as often as "than".
+Lantern beats Plain by up to 6.9 points on 3 tasks: that is the paper. Keep two of its words in mind. "Up to" is the best case, and Plain is what the paper chose to stand beside. The 5000 was a number that led nowhere, and real claims also say "improving over" or "compared to".
 ```
 ```js answer
 const ABSTRACT = [
@@ -101,7 +101,7 @@ const bars = drawn.map((one) => Number(one.toFixed(1)));
 console.log('@bars as-the-paper-draws-it', JSON.stringify(bars));
 console.log('@bars from-zero', JSON.stringify(BIRDS));
 const last = METHODS.length - 1;
-const tall = (drawn[last] / drawn[0]).toFixed(1);
+const tall = (drawn[last] / drawn[0]).toFixed(2);
 const ahead = (BIRDS[last] - BIRDS[0]).toFixed(1);
 console.log('In the figure, the bar of Lantern is', tall, 'times as tall as that of Plain.');
 console.log('Read off the axis, Lantern is', ahead, 'points above Plain.');
@@ -131,7 +131,7 @@ const bars = drawn.map((one) => Number(one.toFixed(1)));
 console.log('@bars as-the-paper-draws-it', JSON.stringify(bars));
 console.log('@bars from-zero', JSON.stringify(BIRDS));
 const last = METHODS.length - 1;
-const tall = (drawn[last] / drawn[0]).toFixed(1);
+const tall = (drawn[last] / drawn[0]).toFixed(2);
 const ahead = (BIRDS[last] - BIRDS[0]).toFixed(1);
 console.log('In the figure, the bar of Lantern is', tall, 'times as tall as that of Plain.');
 console.log('Read off the axis, Lantern is', ahead, 'points above Plain.');

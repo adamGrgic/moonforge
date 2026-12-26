@@ -8,14 +8,15 @@ It has an abstract, a table and three lines of appendix, all in the program. Thi
 
 Read it as you have learned to: the claim first, then what it was measured beside, then how many runs and how many tasks are behind it. Write what you need above your notes, as in any lesson before.
 
-> **Try it.** Fill in your notes: `honest`, the gap for Harbor you would write down, over every task it was tried on and beside the best of the others; and `holds`, the sentence of the abstract, counted from 1, whose claim holds.
+> **Try it.** Fill in your notes: `honest`, the gap for Harbor you would write down, over every task it was tried on and beside the best of the others; and `holds`, the sentence, 2 or 3, that the figures support.
 
 ```js start second.js
 // A second made-up paper. No real paper is quoted, and every number is made up.
 const ABSTRACT = [
   'We present Harbor, which listens to each sound at two speeds.',
-  'On the 3 sets of sounds we show, Harbor is up to 5.8 points better than Basic.',
-  'Over five runs each, Harbor is ahead of every other method on Engines.',
+  'On the 3 sets of sounds we show, Harbor is up to 5.8 points better ' +
+    'than the best of the other methods.',
+  "On Engines, every one of Harbor's five runs beats every one of Moss's five runs.",
   'We believe that it will serve well wherever sounds are sorted.',
 ];
 
@@ -31,7 +32,8 @@ const TABLE = {
 // Its appendix, in three lines.
 // 1. Every task Harbor was tried on, and its score there less the best score of the others.
 const TRIED = { Rain: 0.3, Engines: 3.1, Voices: 0.4, Waves: -2.4, Bells: -1.9 };
-// 2. Five runs on Engines, each from another seed, of Harbor and of the best of the others.
+// 2. Five runs on Engines, each from another seed, of Harbor and of Moss,
+//    the best of the others on Engines.
 const RUNS = {
   Moss: [73.1, 72.8, 73.5, 72.6, 73.0],
   Harbor: [76.2, 75.4, 75.9, 76.6, 75.7],
@@ -48,23 +50,25 @@ console.log('');
 
 // Your notes on the paper. Write what you need above them.
 const honest = 0; // the gap for Harbor, over every task tried, beside the best of the others
-const holds = 0; // the sentence of the abstract, counted from 1, whose claim holds
+const holds = 0; // the sentence, 2 or 3, that the figures support
 
 console.log('My gap for Harbor:', honest);
-console.log('The claim that holds is in sentence', holds);
+console.log('The figures support sentence', holds);
 ```
 ```js tests
-check('the gap over every task tried, beside the best of the others', honest, -0.1);
-check('the claim that holds is the one about Engines', holds, 3);
+check('the gap over every task tried, beside the best of the others', () =>
+  Math.abs(honest - -0.1) < 0.005);
+check('the sentence the figures support', () => holds === 3);
 ```
 ```done
-Over the five tasks it was tried on, Harbor is 0.1 behind the best of the others. The 5.8 was beside Basic, the weakest row, on the three tasks it did best on. But on Engines Harbor is ahead in all 25 pairs of runs, with every method tuned alike. That claim holds, and a careful reading found it as surely as the faults.
+Over the five tasks it was tried on, Harbor is 0.1 behind the best of the others. The 5.8 was the gap beside Basic, the weakest row: beside the best of the others it is 3.1 at most. On Engines Harbor is ahead in all 25 pairs of runs, so that sentence holds.
 ```
 ```js answer
 const ABSTRACT = [
   'We present Harbor, which listens to each sound at two speeds.',
-  'On the 3 sets of sounds we show, Harbor is up to 5.8 points better than Basic.',
-  'Over five runs each, Harbor is ahead of every other method on Engines.',
+  'On the 3 sets of sounds we show, Harbor is up to 5.8 points better ' +
+    'than the best of the other methods.',
+  "On Engines, every one of Harbor's five runs beats every one of Moss's five runs.",
   'We believe that it will serve well wherever sounds are sorted.',
 ];
 
@@ -77,6 +81,7 @@ const TABLE = {
 };
 
 const TRIED = { Rain: 0.3, Engines: 3.1, Voices: 0.4, Waves: -2.4, Bells: -1.9 };
+// Moss is the best of the others on Engines.
 const RUNS = {
   Moss: [73.1, 72.8, 73.5, 72.6, 73.0],
   Harbor: [76.2, 75.4, 75.9, 76.6, 75.7],
@@ -107,7 +112,7 @@ const honest = Number((sum / gaps.length).toFixed(2));
 const holds = 3;
 
 console.log('My gap for Harbor:', honest);
-console.log('The claim that holds is in sentence', holds);
+console.log('The figures support sentence', holds);
 ```
 
 ## What to ask of a paper

@@ -110,7 +110,7 @@ check('the mean of the runs of Lantern', () => mean(RUNS.Lantern), 69.3);
 check('the mean of the runs of Kite', () => mean(RUNS.Kite), 69.7);
 ```
 ```done
-By the means Kite is 0.4 ahead, the other way round from the table. A paper writes a mean as x̄ = (1/n) Σ xᵢ: Σ is your loop, adding up each score xᵢ, and n is how many there are. Whether 0.4 settles it is the next step.
+By the means Kite is 0.4 ahead, the other way round from the table. A paper writes the mean as x̄ = (1/n) Σ xᵢ. Read it so: x̄, said "x bar", is the mean. xᵢ is the i-th score, from x₁ to xₙ. Σ adds them all up, as your loop does. Multiplying by 1/n divides by n, how many there are. Whether 0.4 settles it is the next step.
 ```
 ```js answer
 const RUNS = {
@@ -142,7 +142,7 @@ A mean moves less than one run does, so for means the rule is too strict. Count 
 
 The program also deals the ten scores into two fives, every way there is, as if the method made no difference.
 
-**In practice.** A ± after a score, drawn as **error bars**, says how far a run usually lies from the mean. The highest and lowest of five are over twice that apart. A careful paper says which ± it gives.
+**In practice.** A ± beside a score, or error bars on a figure, can show how much the runs differ or how uncertain their mean is. Look for which one the paper gives before comparing two methods.
 
 > **Then.** Write `ahead(ours, theirs)`: of every pair of one run of ours and one of theirs, how many have ours higher.
 
@@ -337,7 +337,7 @@ The made-up paper's appendix gives each method's time to sort one picture, in th
 | Kite | 76.5 | 1.4 | 120 |
 | Lantern | 78.1 | 3.6 | 130 |
 
-Say a camera sends a picture every 2 thousandths of a second. A method slower than that falls behind. That limit is a **deadline**.
+Say a camera sends a picture every 2 thousandths of a second. A slower method falls behind. That limit is a **deadline**.
 
 Decide first which method you would pick.
 
