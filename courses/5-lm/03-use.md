@@ -239,7 +239,9 @@ prompt --> model(The model answers from them):::4
 
 **In practice.** Assistants that answer from your own documents, or from a web search, mostly work this way. Weighing rare words more, as here, is an old idea of search engines, still used beside embeddings.
 
-> **Try it.** Write `score(question, piece)`: the sum of the weights of the words they share.
+And where nothing fits, **say so**. A piece that scores 0 is no evidence, and a model handed it may answer from it all the same.
+
+> **Try it.** Write `score(question, piece)`: the sum of the weights of the words they share. Then make `prompt` decline.
 
 ```python start look.py
 import math
@@ -248,6 +250,7 @@ PIECES = ['the pump on line two was replaced in march by the night shift',
           'the canteen opens at noon and closes at two',
           'the pump needs new oil every three months',
           'visitors park behind the hall']
+NOTHING = 'The papers say nothing about this.'      # said by the program: the model is not asked
 
 
 def weight(word):
@@ -261,19 +264,25 @@ def score(question, piece):
 
 def prompt(question, k=2):
     best = sorted(PIECES, key=lambda piece: -score(question, piece))[:k]
+    # keep only the pieces that score above 0. None left? Then give back NOTHING
     return 'Answer from these alone:\n- ' + '\n- '.join(best) + f'\n\nQuestion: {question}'
 
 
 print(prompt('when does the pump need oil'))
+print()
+print(prompt('who founded mars'))
 ```
 ```python tests
 check('"the" weighs nothing', lambda: score('the', PIECES[0]), 0.0)
 check('oil and pump', lambda: score('pump oil', PIECES[2]), math.log(4) + math.log(2))
 check('the right piece comes first', lambda: prompt('when does the pump need oil').split('\n')[1], '- ' + PIECES[2])
 check('the canteen', lambda: 'canteen' in prompt('when does the canteen close', 1))
+check('"who founded mars" scores 0 with every piece', lambda: [score('who founded mars', piece) for piece in PIECES], [0.0, 0.0, 0.0, 0.0])
+check('so nothing fits, and it declines', lambda: prompt('who founded mars'), NOTHING)
+check('a piece that scores 0 is left out', lambda: prompt('when does the canteen close').count('\n- '), 1)
 ```
 ```done
-Real ones compare meanings by embeddings as well, so that "car" finds "vehicle". Good ones do both.
+Without the branch, `who founded mars` was handed two pieces about a pump and a canteen. Real ones compare meanings by embeddings as well, so that "car" finds "vehicle". Good ones do both, and decline where nothing comes near.
 ```
 ```python answer
 import math
@@ -282,6 +291,7 @@ PIECES = ['the pump on line two was replaced in march by the night shift',
           'the canteen opens at noon and closes at two',
           'the pump needs new oil every three months',
           'visitors park behind the hall']
+NOTHING = 'The papers say nothing about this.'
 
 
 def weight(word):
@@ -295,6 +305,9 @@ def score(question, piece):
 
 def prompt(question, k=2):
     best = sorted(PIECES, key=lambda piece: -score(question, piece))[:k]
+    best = [piece for piece in best if score(question, piece) > 0]
+    if not best:
+        return NOTHING
     return 'Answer from these alone:\n- ' + '\n- '.join(best) + f'\n\nQuestion: {question}'
 ```
 
@@ -490,7 +503,8 @@ def agent(question, model=model, limit=6):
     for _ in range(limit):
         said = model(talk)
         talk.append(said)
-        # a tool? run it, and append 'GOT ' and its answer. Or 'GOT error: ' and why not
+        # a tool? run it, and append 'GOT ' and its answer. Or 'GOT error: ' and why not:
+        # whatever goes wrong, from reading the line to running the tool, must not break the loop
         return said
     return 'It took too many steps.'
 
@@ -506,6 +520,11 @@ def clumsy(talk):
     seen.append(talk[-1])
     return 'USE saw wood' if len(seen) == 1 else 'Sorry.'
 check('a mistake goes back to it', lambda: (agent('x', clumsy), seen[-1].startswith('GOT error: ')), ('Sorry.', True))
+bare = []
+def mumbles(talk):
+    bare.append(talk[-1])
+    return 'USE ' if len(bare) == 1 else 'Sorry.'
+check('so does a bare "USE " that names no tool', lambda: (agent('x', mumbles), bare[-1].startswith('GOT error: ValueError')), ('Sorry.', True))
 ```
 ```done
 Coding agents are this loop with good tools, and a model that has learned when to use them.
@@ -531,8 +550,8 @@ def agent(question, model=model, limit=6):
         talk.append(said)
         if not said.startswith('USE '):
             return said
-        _, name, *words = said.split()
         try:
+            _, name, *words = said.split()
             talk.append('GOT ' + TOOLS[name](*words))
         except Exception as wrong:
             talk.append(f'GOT error: {type(wrong).__name__} {wrong}')
@@ -589,8 +608,8 @@ def agent(question, model=model, limit=6):
         talk.append(said)
         if not said.startswith('USE '):
             return said
-        _, name, *words = said.split()
         try:
+            _, name, *words = said.split()
             talk.append('GOT ' + TOOLS[name](*words))
         except Exception as wrong:
             talk.append(f'GOT error: {type(wrong).__name__} {wrong}')
@@ -629,6 +648,7 @@ check('nothing allowed, nothing run', lambda: (agent('tidy up', reckless, allowe
 check('one that is allowed is run', lambda: agent('tidy up', reckless, allowed=('delete',)), 'Finished: GOT deleted everything')
 check('with no list, every tool', lambda: agent('How much do four crates weigh?'), 'Four crates weigh 48 kilos.')
 check('the crates, with what they need', lambda: agent('How much do four crates weigh?', allowed=('look', 'times')), 'Four crates weigh 48 kilos.')
+check('a bare "USE " still goes back to it', lambda: agent('x', lambda talk: 'USE ' if len(talk) == 1 else talk[-1], allowed=('look',)).startswith('GOT error: ValueError'))
 ```
 ```done
 The list is kept by the loop, not by the model: whatever the model writes, a tool not on it never runs. Coding agents ask a person before a tool that is not on their list.
@@ -654,11 +674,11 @@ def agent(question, model=model, limit=6, allowed=None):
         talk.append(said)
         if not said.startswith('USE '):
             return said
-        _, name, *words = said.split()
-        if allowed is not None and name not in allowed:
-            talk.append('GOT error: not allowed')
-            continue
         try:
+            _, name, *words = said.split()
+            if allowed is not None and name not in allowed:
+                talk.append('GOT error: not allowed')
+                continue
             talk.append('GOT ' + TOOLS[name](*words))
         except Exception as wrong:
             talk.append(f'GOT error: {type(wrong).__name__} {wrong}')
@@ -762,6 +782,8 @@ CANNOT = 'second'
 
 And then: 43 of 50 is better than 40 of 50, isn't it? It may well be chance. Draw 50 answers out of your 50 at random, with some twice, and count again. Do that a thousand times. The middle 95 in a hundred of the counts show how far your number may swing. This is the **bootstrap**.
 
+`swing` gives the two ends of that middle 95 in 100. It is no wall: 5 counts in 100 fall outside it.
+
 ```sim
 // The bootstrap: each step draws the answers again, as many as there are, some twice, and adds the share right to the pile.
 // Watch the pile take its shape, and the marks of its middle 95 in a hundred settle. More questions, and the pile grows narrow.
@@ -853,8 +875,8 @@ def swing(right, tries=1000):
 
 old = [1] * 40 + [0] * 10
 new = [1] * 43 + [0] * 7
-print('old', sum(old) / 50, 'may be anything from %.2f to %.2f' % swing(old))
-print('new', sum(new) / 50, 'may be anything from %.2f to %.2f' % swing(new))
+print('old', sum(old) / 50, '| the middle 95 in 100 of the counts lie from %.2f to %.2f' % swing(old))
+print('new', sum(new) / 50, '| the middle 95 in 100 of the counts lie from %.2f to %.2f' % swing(new))
 ```
 ```python tests
 low, high = swing([1] * 40 + [0] * 10)
@@ -865,7 +887,7 @@ a, b = swing([1] * 1600 + [0] * 400, 300)
 check('with 2000 questions it is narrow', lambda: b - a < 0.05)
 ```
 ```done
-The two ranges overlap widely. Ask more questions before you celebrate.
+The two ranges overlap. That alone does not say the new one is no better: both runs answered the same questions, and the next steps put that to use.
 ```
 ```python answer
 import random
@@ -928,6 +950,79 @@ def ahead(old, new, tries=1000):
         picks = random.choices(range(len(old)), k=len(old))
         won += sum(new[i] for i in picks) > sum(old[i] for i in picks)
     return won / tries
+```
+
+## A coin for each question
+A change, and 40 of 50 right become 46. The two ranges overlap, so nothing is shown? But a range looks at each run alone, and these two answered the same questions.
+
+So pair them. Count only the questions where they differ: `fixed`, wrong before and right now, and `broken`, the other way.
+
+Had the change done nothing, each of those would have fallen either way, as a flipped coin does. Go through every way that many coins can fall: in what share do heads and tails come at least as far apart as `fixed` and `broken`? A small share says chance alone seldom does as much. This is the **sign test**.
+
+Is 3 fixed and none broken enough? Decide, then run.
+
+> **Then.** Write `differ(old, new)`, giving `fixed` and `broken`, and `coin(fixed, broken)`, that share.
+
+```python start coin.py on
+from itertools import product
+
+BEFORE = [1] * 40 + [0] * 10              # the same 50 questions, in the same order
+AFTER = [1] * 46 + [0] * 4
+
+
+def differ(old, new):
+    """How many went from wrong to right, and how many from right to wrong."""
+    return 0, 0
+
+
+def coin(fixed, broken):
+    """Of every way fixed + broken coins can fall, the share with heads and tails as far apart as fixed and broken, or further."""
+    return 1.0
+
+
+print('before | the middle 95 in 100 of the counts lie from %.2f to %.2f' % swing(BEFORE))
+print('after  | the middle 95 in 100 of the counts lie from %.2f to %.2f' % swing(AFTER))
+for fixed, broken in (differ(BEFORE, AFTER), (3, 0), (8, 5)):
+    print(fixed, 'fixed and', broken, 'broken: coins come as far apart in', round(coin(fixed, broken), 3), 'of the ways')
+```
+```python tests
+check('the two ranges overlap', lambda: (swing(BEFORE), swing(AFTER)), ((0.7, 0.9), (0.84, 0.98)))
+check('40 against 46: 6 fixed and 0 broken', lambda: differ(BEFORE, AFTER), (6, 0))
+check('fixed and broken are told apart', lambda: differ([1, 0, 0, 1, 0], [0, 1, 1, 1, 0]), (2, 1))
+check('3 fixed and 0 broken: 0.25', lambda: round(coin(3, 0), 2), 0.25)
+check('8 fixed and 5 broken: 0.58', lambda: round(coin(8, 5), 2), 0.58)
+check('6 fixed and 0 broken: 0.031', lambda: round(coin(6, 0), 3), 0.031)
+check('5 fixed and 8 broken are as far apart', lambda: coin(5, 8), coin(8, 5))
+check('where nothing differs, every way is as far apart', lambda: coin(0, 0), 1.0)
+```
+```done
+Coins come as far apart as 3 and 0 in a quarter of the ways, and as 8 and 5 in more than half: neither is enough. As 6 and 0, in 0.031 of them, three in a hundred. The ranges overlap, and still the paired test gives evidence of improvement. Overlap does not settle it; the pairs do.
+```
+```python answer
+import random
+from itertools import product
+
+
+def swing(right, tries=1000):
+    random.seed(0)
+    shares = sorted(sum(random.choices(right, k=len(right))) / len(right) for _ in range(tries))
+    return shares[int(tries * 0.025)], shares[int(tries * 0.975)]
+
+
+def differ(old, new):
+    fixed = sum(a == 0 and b == 1 for a, b in zip(old, new))
+    broken = sum(a == 1 and b == 0 for a, b in zip(old, new))
+    return fixed, broken
+
+
+def coin(fixed, broken):
+    ways = list(product((0, 1), repeat=fixed + broken))
+    apart = abs(fixed - broken)
+    return sum(abs(sum(way) - (len(way) - sum(way))) >= apart for way in ways) / len(ways)
+
+
+BEFORE = [1] * 40 + [0] * 10
+AFTER = [1] * 46 + [0] * 4
 ```
 
 ## How many questions?

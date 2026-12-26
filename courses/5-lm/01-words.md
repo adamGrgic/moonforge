@@ -391,7 +391,7 @@ At each place take the chance the model gave to what really came. The mean of `-
 - Always sure and right: 1.
 - A blind guess among 27 signs: 27.
 
-How surprised it is at one place, `-log(chance)`. A chance of a half costs little, and a chance near 0 costs without end:
+Its surprise at one place, `-log(chance)`, costs little at a half, and without end near 0:
 
 | Chance it gave | Surprise |
 |---:|---:|
@@ -405,19 +405,47 @@ How surprised it is at one place, `-log(chance)`. A chance of a half costs littl
 
 **In practice.** Perplexity on text held back from training is still a common way to compare language models. The loss inside it, the mean of `-log(chance)`, is just what training makes smaller.
 
+The lab gives the counting model of the first lesson two texts it has not seen: `the rat sat on the mat `, then `the dog sat on the mat `. What will it print for the dog? Decide, then run.
+
 > **Try it.** Write `perplexity(chances)`, for the list of chances it gave to what came.
 
 ```python start surprise.py
 import math
+
+TEXT = ('the cat sat on the mat and the rat sat on the hat that the cat had '
+        'then the rat ran and the cat ran after the rat to the tin of tea ')
+
+
+def learn(text):
+    after = {}
+    for one, next in zip(text, text[1:]):
+        row = after.setdefault(one, {})
+        row[next] = row.get(next, 0) + 1
+    return after
+
+
+def given(after, text):
+    """The chance the model gave to each letter that really came."""
+    out = []
+    for one, next in zip(text, text[1:]):
+        row = after.get(one, {})
+        out.append(row.get(next, 0) / sum(row.values()) if row else 0.0)
+    return out
 
 
 def perplexity(chances):
     return 0.0
 
 
-print('sure and right  ', perplexity([1, 1, 1]))
-print('a blind guess   ', perplexity([1 / 27] * 10))
-print('once very wrong ', perplexity([0.9, 0.9, 0.9, 0.0001]))
+model = learn(TEXT)
+print('sure and right |', perplexity([1, 1, 1]))
+print('a blind guess |', perplexity([1 / 27] * 10))
+print('once very wrong |', perplexity([0.9, 0.9, 0.9, 0.0001]))
+for text in ('the rat sat on the mat ', 'the dog sat on the mat '):
+    try:
+        print(text, '|', perplexity(given(model, text)))
+    except ValueError as wrong:            # math domain error, or expected a positive input: there is no log of 0
+        print(text, '| it broke:', wrong)
 for k in range(1, 100):
     print('@line surprise', k / 100, -math.log(k / 100))
 ```
@@ -425,16 +453,40 @@ for k in range(1, 100):
 check('sure and right', lambda: perplexity([1, 1, 1]), 1.0)
 check('among 27', lambda: perplexity([1 / 27] * 10), 27.0)
 check('a half and an eighth', lambda: perplexity([0.5, 0.125]), 4.0)
+check('the rat text, never seen', lambda: round(perplexity(given(model, 'the rat sat on the mat ')), 2), 2.42)
+check('the dog text: four chances of 0', lambda: given(model, 'the dog sat on the mat ').count(0), 4)
 ```
 ```done
-One answer it thought nearly impossible spoils the whole. A good model keeps a little doubt.
+The rat text: 2.42, as if it chose among two or three letters. For the dog it broke. `math domain error` (or, in newer Pythons, `expected a positive input`) is no mistake of yours: Python means there is no log of 0. The model never saw a `d` after a space, called it impossible, and one answer it thought impossible spoils the whole.
 ```
 ```python answer
 import math
 
+TEXT = ('the cat sat on the mat and the rat sat on the hat that the cat had '
+        'then the rat ran and the cat ran after the rat to the tin of tea ')
+
+
+def learn(text):
+    after = {}
+    for one, next in zip(text, text[1:]):
+        row = after.setdefault(one, {})
+        row[next] = row.get(next, 0) + 1
+    return after
+
+
+def given(after, text):
+    out = []
+    for one, next in zip(text, text[1:]):
+        row = after.get(one, {})
+        out.append(row.get(next, 0) / sum(row.values()) if row else 0.0)
+    return out
+
 
 def perplexity(chances):
     return math.exp(sum(-math.log(one) for one in chances) / len(chances))
+
+
+model = learn(TEXT)
 ```
 
 ## Never say never
@@ -525,6 +577,209 @@ def mixed(chances, share):
 
 def best_share(chances):
     return min(SHARES, key=lambda share: perplexity(mixed(chances, share)))
+```
+
+## Add one to every count
+The dog text had no score: the counting model called `d` after a space impossible. Mixing in a blind guess mends chances once they are made. An older way mends the counts: **add 1 to every count**, seen or not, before you divide. This is add-one **smoothing**.
+
+After a space the text had 32 letters, and never a `d`. With 27 signs to choose from, the chance of `d` becomes (0 + 1) / (32 + 27): small, and not 0. That of `t` falls from 13/32 to 14/59. What the doubt is given, the sure ones pay. After a letter never seen at all, every sign gets 1/27.
+
+Will the rat text score better than before, or worse? Decide, then run.
+
+> **Then.** Write `chance(after, one, next)` with 1 added to the count of every sign in `SIGNS`.
+
+```python start addone.py on
+TEXT = ('the cat sat on the mat and the rat sat on the hat that the cat had '
+        'then the rat ran and the cat ran after the rat to the tin of tea ')
+SIGNS = 'abcdefghijklmnopqrstuvwxyz '          # the 27 there may be
+
+
+def learn(text):
+    after = {}
+    for one, next in zip(text, text[1:]):
+        row = after.setdefault(one, {})
+        row[next] = row.get(next, 0) + 1
+    return after
+
+
+def chance(after, one, next):
+    row = after.get(one, {})
+    return row.get(next, 0) / sum(row.values()) if row else 0.0       # the plain counts, as before
+
+
+def scored(text):
+    return perplexity([chance(model, one, next) for one, next in zip(text, text[1:])])
+
+
+model = learn(TEXT)
+for text in ('the rat sat on the mat ', 'the dog sat on the mat '):
+    print(text, '|', scored(text))
+print('@bars after-a-space', [round(chance(model, ' ', next), 3) for next in SIGNS])
+```
+```python tests
+check('d after a space', lambda: chance(model, ' ', 'd'), 1 / 59)
+check('t after a space pays for it', lambda: chance(model, ' ', 't'), 14 / 59)
+check('after a letter never seen, a blind guess', lambda: chance(model, 'g', ' '), 1 / 27)
+check('a row still adds up to 1', lambda: sum(chance(model, 't', next) for next in SIGNS), 1.0)
+check('the dog text has a score', lambda: round(scored('the dog sat on the mat '), 2), 8.64)
+check('the rat text', lambda: round(scored('the rat sat on the mat '), 2), 6.17)
+```
+```done
+The dog text has a score, 8.64, and it is the worse of the two, as it should be. The rat text paid for it: 2.42 became 6.17. On so small a text, 1 is a great deal of doubt; with more text it weighs less.
+```
+```python answer
+import math
+
+TEXT = ('the cat sat on the mat and the rat sat on the hat that the cat had '
+        'then the rat ran and the cat ran after the rat to the tin of tea ')
+SIGNS = 'abcdefghijklmnopqrstuvwxyz '
+
+
+def perplexity(chances):
+    if any(one == 0 for one in chances):
+        return math.inf
+    return math.exp(sum(-math.log(one) for one in chances) / len(chances))
+
+
+def learn(text):
+    after = {}
+    for one, next in zip(text, text[1:]):
+        row = after.setdefault(one, {})
+        row[next] = row.get(next, 0) + 1
+    return after
+
+
+def chance(after, one, next):
+    row = after.get(one, {})
+    return (row.get(next, 0) + 1) / (sum(row.values()) + len(SIGNS))
+
+
+def scored(text):
+    return perplexity([chance(model, one, next) for one, next in zip(text, text[1:])])
+
+
+model = learn(TEXT)
+```
+
+## Train the table
+Counting is one way to fill the table. Large models use the other: begin knowing nothing, and **learn**.
+
+Keep a row of scores for each last letter, all 0 at first. A softmax turns a row into chances. The loss is the mean of `-log(chance)` over the 131 pairs of the text.
+
+A step moves every score against its slope, `p - y`, as checked in Neural networks: `p` is the chance its row gave that letter, and `y` is 1 if the letter came next and 0 if not. Each of the 131 pairs moves a score by a 131st of the rate, which is 10: so the step goes by the mean.
+
+What is the loss before any step? Decide, then run.
+
+> **Then.** Write the one line of the step: `score -= rate * (p - y)`.
+
+```python start train.py on
+import math
+
+TEXT = ('the cat sat on the mat and the rat sat on the hat that the cat had '
+        'then the rat ran and the cat ran after the rat to the tin of tea ')
+LETTERS = sorted(set(TEXT))                    # the 14 there are
+N = len(LETTERS)
+PAIRS = [(LETTERS.index(last), LETTERS.index(next)) for last, next in zip(TEXT, TEXT[1:])]
+RATE = 10
+
+
+def softmax(scores):
+    raised = [math.exp(one - max(scores)) for one in scores]
+    return [one / sum(raised) for one in raised]
+
+
+def loss(scores):
+    chances = [softmax(row) for row in scores]
+    return sum(-math.log(chances[last][next]) for last, next in PAIRS) / len(PAIRS)
+
+
+def counted():
+    """The loss of the plain counts, on the text they were counted from."""
+    lasts = [last for last, next in PAIRS]
+    return sum(-math.log(PAIRS.count(pair) / lasts.count(pair[0])) for pair in PAIRS) / len(PAIRS)
+
+
+def step(scores, rate):
+    chances = [softmax(row) for row in scores]         # all of them, before any score moves
+    rate = rate / len(PAIRS)                           # each pair moves a score by its share of the rate: the mean
+    for last, next in PAIRS:
+        for j in range(N):
+            p = chances[last][j]
+            y = 1 if j == next else 0
+            pass                                       # the one line: scores[last][j] moves against its slope
+
+
+scores = [[0.0] * N for _ in range(N)]
+seen, plain = {}, counted()
+for at in range(2001):
+    if at % 20 == 0:
+        seen[at] = loss(scores)
+        print('@line loss/learned', at, seen[at])
+        print('@line loss/counted', at, plain)
+    step(scores, RATE)
+t, h = LETTERS.index('t'), LETTERS.index('h')
+for at in (0, 100, 2000):
+    print('after', at, 'steps the loss is', round(seen[at], 4))
+print('the plain counts give', round(plain, 4))
+print('h after t: learned', round(softmax(scores[t])[h], 3), '| counted', round(11 / 26, 3))
+```
+```python tests
+def once(rate):
+    table = [[0.0] * N for _ in range(N)]
+    step(table, rate)
+    return round(loss(table), 4)
+check('before any step it knows nothing: log 14', lambda: round(seen[0], 4), 2.6391)
+check('one step at rate 1', lambda: once(1), 2.5967)
+check('after 100 steps', lambda: round(seen[100], 4), 1.0807)
+check('after 2,000 steps', lambda: round(seen[2000], 4), 1.0498)
+check('the plain counts', lambda: round(counted(), 4), 1.0484)
+check('near them, and not there', lambda: counted() < seen[2000] < counted() + 0.002)
+```
+```done
+Before any step every letter has the same chance, 1 in 14, and the loss is `log 14`, 2.6391. Learning comes to where counting stood: `h` after `t` has a chance of 0.423 both ways. It comes near 1.0484, the loss of the plain counts on the text it learned from, and never arrives, because a chance of 0 needs a score of minus infinity.
+```
+```python answer
+import math
+
+TEXT = ('the cat sat on the mat and the rat sat on the hat that the cat had '
+        'then the rat ran and the cat ran after the rat to the tin of tea ')
+LETTERS = sorted(set(TEXT))
+N = len(LETTERS)
+PAIRS = [(LETTERS.index(last), LETTERS.index(next)) for last, next in zip(TEXT, TEXT[1:])]
+RATE = 10
+
+
+def softmax(scores):
+    raised = [math.exp(one - max(scores)) for one in scores]
+    return [one / sum(raised) for one in raised]
+
+
+def loss(scores):
+    chances = [softmax(row) for row in scores]
+    return sum(-math.log(chances[last][next]) for last, next in PAIRS) / len(PAIRS)
+
+
+def counted():
+    lasts = [last for last, next in PAIRS]
+    return sum(-math.log(PAIRS.count(pair) / lasts.count(pair[0])) for pair in PAIRS) / len(PAIRS)
+
+
+def step(scores, rate):
+    chances = [softmax(row) for row in scores]
+    rate = rate / len(PAIRS)
+    for last, next in PAIRS:
+        for j in range(N):
+            p = chances[last][j]
+            y = 1 if j == next else 0
+            scores[last][j] -= rate * (p - y)
+
+
+scores = [[0.0] * N for _ in range(N)]
+seen = {}
+for at in range(2001):
+    if at % 20 == 0:
+        seen[at] = loss(scores)
+    step(scores, RATE)
 ```
 
 # Pieces of words

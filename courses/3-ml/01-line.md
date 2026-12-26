@@ -697,6 +697,8 @@ The loss of one example is `(w·x + b - y)²`. Call what is in the brackets `err
 - the slope for `w` is `2 · error · x`,
 - the slope for `b` is `2 · error`.
 
+This is the chain rule, with `error` as the inside: the slope of the square, times that of `error`.
+
 Over all examples, take the mean. Read it: a parameter is to blame as much as the mistake is large **and** as its input was.
 
 ```diagram
