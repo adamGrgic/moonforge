@@ -477,6 +477,7 @@ def softmax(scores):
 # `try` does the lines under it. Where one of them stops with an error named after `except`, the
 # lines under that are done, and the program goes on. An ArithmeticError is a number that is too
 # large to hold, or a division by 0.
+# `as error` gives that error a name, and `{error}` writes what it says.
 def said(scores):
     try:
         return '  '.join([f'{chance:.3f}' for chance in softmax(scores)])
@@ -759,7 +760,7 @@ Keep only the `k` highest scores. Give every other word the chance 0, and share 
 
 ```python start topk.py on
 # The place of the word that u falls on, when only the k highest scores may be drawn.
-# Of two that are as high, the one that stands first is kept.
+# Where two are as high at the cut, one of them or both may stay: tools differ.
 # `sorted(scores, reverse=True)` is a new list, the highest first, and `[:k]` after a list is its
 # first k. -math.inf is a score below every other, and math.exp makes 0 of it.
 def draw_top_k(scores, t, k, u):
@@ -786,7 +787,7 @@ check('the top 2, either side of 0.7311', lambda: [draw_top_k(scores, 1, 2, u) f
 check('scores that are not in order', lambda: [draw_top_k([0, 3, 1, 2], 1, 2, u) for u in [0.1, 0.5, 0.9]], [1, 1, 3])
 check('the top 4 of four is a plain draw', lambda: [draw_top_k(scores, 1, 4, u) for u in [0.1, 0.7, 0.9, 0.99]], [0, 1, 2, 3])
 check('large scores too', lambda: [draw_top_k([1002, 1001, 1000], 1, 2, u) for u in [0.5, 0.95]], [0, 1])
-check('of two as high, the first is kept', lambda: [draw_top_k([2, 1, 1, 0], 1, 2, u) for u in [0.5, 0.99]], [0, 1])
+check('two as high are both among the top 3', lambda: [draw_top_k([2, 1, 1, 0], 1, 3, u) for u in [0.5, 0.7, 0.999]], [0, 1, 2])
 check('the scores are left as they were', _kept, [0, 3, 1, 2])
 ```
 ```done

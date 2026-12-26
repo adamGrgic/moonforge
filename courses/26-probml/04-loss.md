@@ -517,7 +517,7 @@ for a in [0.01, 0.1, 0.3, 0.5]:
 BEST = None
 ```
 ```python tests
-from math import floor as _floor, isfinite as _isfinite
+from math import floor as _floor, inf as _inf, isfinite as _isfinite
 
 
 def _rounded(one):
@@ -542,6 +542,7 @@ check('smoothed by 0.1', lambda: _rounded(smoothed([0.7, 0.3, 0], 0.1)), [0.6633
 check('smoothed by 0 is as it was', lambda: _rounded(smoothed([0.7, 0.3, 0], 0)), [0.7, 0.3, 0])
 check('smoothed by 1 is flat', lambda: _rounded(smoothed([1, 0, 0, 0], 1)), [0.25, 0.25, 0.25, 0.25])
 check('it still adds up to 1', lambda: _total(smoothed([0.2, 0.5, 0.3], 0.4)), 1.0)
+check('before it is smoothed, the cross-entropy is endless', lambda: cross_entropy(came, sure), _inf)
 check('the cross-entropy is no longer endless', lambda: _rounded(cross_entropy(came, smoothed(sure, 0.1))), 1.3623)
 check('the belief is left as it was', _kept, [0.7, 0.3, 0])
 check('the best of the four', lambda: BEST, 0.3)
