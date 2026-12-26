@@ -6,4 +6,4 @@ export function partOf(text: string, named: string): { part: { id: string; name:
 /** Every part in these folders. A test says itself which of a part it reads. */
 export function partsIn(folders: readonly string[]): unknown[];
 /** The courses as the app is given them, read by `packsOf`. */
-export function packed(parts: readonly unknown[], gives?: object): unknown;
+export function packed(parts: readonly unknown[], gives?: object, earlier?: object): unknown;

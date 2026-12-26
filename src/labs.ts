@@ -1,6 +1,7 @@
 // The labs of this first look, as data: a lesson, the code to start from, and what is true once it is answered. How a lab is
 // written as a folder of its own is still to be settled; this is its shape in one file.
 
+import type { Earlier } from './earlier.ts';
 import type { Need } from './hall/data.ts';
 import type { Machine } from './riscv.ts';
 import { MEMORY_FROM, REGISTERS, wordAt } from './riscv.ts';
@@ -44,6 +45,8 @@ interface Common {
   answer?: string;
   /** Of a lesson: the id of the one whose place it takes, the same lesson as it was in another language (scripts/courses.mjs). */
   was?: string;
+  /** What that one ever shipped with, by which its texts are told from the person's in a part of their own (earlier.ts). */
+  earlier?: Earlier;
 }
 
 export interface AssemblyLab extends Common {

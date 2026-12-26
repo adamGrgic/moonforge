@@ -56,7 +56,8 @@ function readShipped(text: string | null): Shipped | null {
   }
 }
 /** A part that comes with the app or a package: it begins with the lessons of its own id, or it is the first, of the labs. A part of
- *  somebody's own, or any copy of one that ships, has an id of its own and is never touched by what ships. */
+ *  somebody's own, or any copy of one that ships, has an id of its own, and what ships touches it only where another lesson took the place
+ *  of one that stands in it (docs/decisions/0039). */
 export const shipped = (part: Part): boolean => (part.id === FIRST ? part.begins === undefined || part.begins === 'labs' : part.begins === part.id);
 /** How a project or a part that ships stands for a person. */
 export type PlaceMark = 'new' | 'update' | 'gone';
@@ -134,8 +135,8 @@ function since(all: readonly Workspace[], offered: Offered, came: readonly strin
 }
 /** What a lesson had in the part it stood in, which goes with it to the part it is now: the text kept of each of its pieces (its own
  *  words, its code and its steps') and the drafts beside each, their runs, which of them were right, whether it was open, and its line
- *  among the lessons done. What stays behind is not read again. */
-function carry(kept: Kept, from: string, to: string, pieces: readonly Component[]): void {
+ *  among the lessons done. What stays behind is not read again. `open` is false where what is open there stays. */
+function carry(kept: Kept, from: string, to: string, pieces: readonly Component[], open = true): void {
   const [here, there] = [keptIn(kept, from), keptIn(kept, to)];
   const ids = new Set(pieces.map((one) => one.id));
   for (const one of pieces)
@@ -146,8 +147,8 @@ function carry(kept: Kept, from: string, to: string, pieces: readonly Component[
   const right = [...rightIn(here.read(RIGHT))].filter((one) => ids.has(one));
   markRight(there, ...right);
   // Its folder is not there now: the part is the lesson.
-  const open = here.read('moonforge.open')?.replace(/^f-/, 'l-') ?? null;
-  if (open !== null && ids.has(open)) there.write('moonforge.open', open);
+  const last = here.read('moonforge.open')?.replace(/^f-/, 'l-') ?? null;
+  if (open && last !== null && ids.has(last)) there.write('moonforge.open', last);
   const done = doneIn(kept.read(DONE));
   const more = [...done].map(ofLine).filter(({ part, component }) => part === from && component !== null && ids.has(component)).map(({ component }) => lineOf(to, component!));
   markDone(kept, ...more);
@@ -235,10 +236,12 @@ const goneTo = (now: All, part: string): All => {
   const project = projects.find((one) => one.parts.some(({ id }) => id === part))!;
   return { ...now, at: space.id, all: now.all.map((one) => (one === space ? { ...one, projects, last: project.id } : one)) };
 };
-/** A lesson that was done, by the component its words were, and the one that took its place. */
+/** A lesson that was done, by the component its words were, and the one that took its place; or one that stands in another part now, and
+ *  the part it `left`. */
 interface Turned {
   was: string;
   now: Open;
+  left?: string;
 }
 /** The projects of one workspace, and which of them is open. */
 interface Projects {
@@ -420,7 +423,9 @@ export class Places {
     }
     this.now = { ...this.now, all };
     // Every part that ships takes up its lessons now, so that what was taken is known of all of them, also of those not opened.
-    const carried = parts().flatMap((part) => (shipped(part) ? this.stillDone(part.id, treeIn(this.kept, part)) : []));
+    const first = new Set(parts().filter((part) => shipped(part) && keptIn(this.kept, part.id).read('moonforge.taken') === null));
+    const trees = new Map(parts().map((part) => [part, treeIn(this.kept, part)] as const));
+    const carried = [...this.turnOwn(trees, first), ...[...trees].flatMap(([part, tree]) => this.stillDone(part.id, tree))];
     if (carried.length) this.openInstead(carried);
     // A part that a course joined to a project was made of still ships, as that part: whoever has it so keeps it as it is.
     const offered = new Set(this.offered.flatMap(({ part, was = [] }) => [part.id, ...was]));
@@ -442,6 +447,42 @@ export class Places {
     if (!said || JSON.stringify(this.now) !== start) this.kept.write(KEY, JSON.stringify(this.now));
   }
 
+  /** Each old lesson that stands in a part of the person's own turned there, whenever the update comes (docs/decisions/0039). The one that
+   *  took its place stands once: where the part it ships in has it too, it is taken out there, with its runs and its marks, as long as
+   *  nothing in it is theirs; where something is, it stays there, and the old one stays as it is. One they took out themselves is not
+   *  given again: `first` are the parts read for the first time, which say nothing of that. Answers those that left a part that ships. */
+  private turnOwn(trees: ReadonlyMap<Part, Tree>, first: ReadonlySet<Part>): Turned[] {
+    const all = [...trees];
+    const left: Turned[] = [];
+    for (const [part, tree] of all) {
+      const { olds } = tree;
+      if (!olds.length) continue;
+      const moves: { from: string; lesson: string; given: NonNullable<ReturnType<Tree['givesUp']>> }[] = [];
+      const carried = new Set<string>();
+      const here = olds.filter(({ old, into, whole }) => {
+        const at = all.find(([, each]) => each.hasLesson(into));
+        // A file alone is no lesson: the new one stays where the rest of it was.
+        if (!at) return !all.some(([each, its]) => !first.has(each) && its.hasTaken(into));
+        const given = whole && shipped(at[0]) ? at[1].givesUp(into) : null;
+        if (!given) return false;
+        if (!given.waits) carried.add(old);
+        moves.push({ from: at[0].id, lesson: into, given });
+        return true;
+      });
+      tree.turn(here, carried);
+      // One done before it was moved here is one that was done here too, and is kept from before as any other.
+      const done = new Set([...doneIn(this.kept.read(DONE))].map((line) => ofLine(line).component));
+      markDone(this.kept, ...here.map(({ old }) => `l-${old}`).filter((words) => done.has(words) && tree.get(words)).map((words) => lineOf(part.id, words)));
+      // Taken out where it ships only once it stands here, so that it is never in neither.
+      for (const { from, lesson, given } of moves) {
+        carry(this.kept, from, part.id, given.pieces, false);
+        given.out();
+        const words = tree.get(`l-${lesson}`);
+        if (words) left.push({ was: words.id, now: { part: part.id, lesson: words.id, name: tree.titleOf(words) }, left: from });
+      }
+    }
+    return left;
+  }
   /** A lesson that took another's place is done where that one was, wherever the person had put it. Only the lesson's own mark goes with
    *  it: its steps' right answers were of other code. Once, so that what becomes of the mark after it stays so. Answers those that were
    *  done, each with the lesson that took its place. */
@@ -464,9 +505,10 @@ export class Places {
       // By its own names first: where nothing in it was changed, nothing of it is in the tree any more.
       const own = (was: string) => [was, was.replace(/^l-/, 'f-'), was.replace(/^l-/, '')].includes(open) || open.startsWith(`${was.replace(/^l-/, '')}--`);
       const named = carried.find((one) => own(one.was));
-      if (named) return named.now;
       const at = this.partOf(part);
       const tree = at && treeIn(this.kept, at);
+      // What was open in a part it was moved out of long since is not what they had open.
+      if (named) return named.now.part === part || named.left === part || tree?.get(open) ? named.now : null;
       for (let one = tree?.get(open) ?? null; one; one = tree!.get(one.in)) {
         const words = wordsIn(tree!, one);
         if (words) return carried.find(({ was }) => was === words.id)?.now ?? null;
