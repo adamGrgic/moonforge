@@ -22,6 +22,8 @@ two -.-> four
 four --> none(None):::7
 ```
 
+**In practice.** The FAT file system, found on many memory cards, keeps the pieces of a file as a chain. A table says for each piece which one is next. If a link is damaged, the rest of the file is hard to find.
+
 > **Try it.** Write `to_list(node)`, which walks along the chain, and `put_after(node, value)`, which puts a new one in behind `node`.
 
 ```python start chain.py
@@ -280,6 +282,8 @@ simContract(
   { title: 'Three fingers', steps: 12, rate: 2 },
 );
 ```
+
+**In practice.** Each version kept by Git says which came before it, and none says which came after. So the history is shown newest first. To begin with the oldest, Git's log in reverse order must first walk the whole way back.
 
 > **Try it.** Write `reverse(first)`. It gives back the new first one, and makes no new nodes.
 
@@ -597,6 +601,8 @@ simContract(
 );
 ```
 
+**In practice.** Simple random number generators make each number from the last one, so sooner or later they go round. A ring that is too short makes them useless. The two walkers, known as Floyd's cycle-finding algorithm, can discover it.
+
 > **Try it.** Write `goes_round(first)`. Then use the same two walkers for `middle(first)`: when the fast one is at the end, where is the slow one?
 
 ```python start walkers.py
@@ -902,6 +908,8 @@ simContract(
 );
 ```
 
+**In practice.** The pile of calls in a running program has limited room. A function that calls itself without end would fill it, which is called a stack overflow. Python stops such a program before that, with a `RecursionError`.
+
 > **Try it.** Write `balanced(text)`. Put each opening bracket on the pile. At a closing one, the top must be its partner.
 
 ```python start brackets.py
@@ -1052,6 +1060,8 @@ A new day comes. While it is warmer than the top of the pile, the top has its an
 Each day goes on once and off once: O(n). It is called a **monotonic stack**.
 
 ![Seven days as bars, and an arrow from each day to the next warmer one: the warmest day answers four days at once](figures/warmer.svg)
+
+**In practice.** A similar pile finds the outline round a set of points, like a rubber band round nails. Each new point throws out those on top that now lie inside. This is the Graham scan.
 
 > **Try it.** Write `wait(days)`. Put places on the pile, not temperatures. A day that never gets warmer says 0.
 
@@ -1247,6 +1257,8 @@ simContract(
   { title: 'A queue in a ring', steps: 60, rate: 4, charts: ['held'] },
 );
 ```
+
+**In practice.** A full ring need not refuse. Linux keeps its own messages in one, and writes new ones over the oldest. So on a machine that has been on for long, `dmesg` may no longer show how it started.
 
 > **Try it.** Write `put` and `take`. `put` says False when the ring is full, `take` says None when it is empty.
 

@@ -18,6 +18,8 @@ word[apple]:::0 -- stir the letters --> number(93029210):::2
 number -- % 16 --> place[place 10]:::3
 ```
 
+**In practice.** Pages that offer a download often give its SHA-256, a hash of the whole file. Work it out for the file you received. If the two differ, the file was damaged or changed on its way.
+
 > **Try it.** Make it better: before adding each letter, multiply what you have by 31. Now the order counts too.
 
 ```python start stir.py
@@ -145,6 +147,8 @@ p1[place 1]:::7
 p2[place 2]:::7 --> pear[pear: 5]:::0
 p3[place 3]:::7 --> fig[fig: 2]:::0 --> kiwi[kiwi: 4]:::0 --> lime[lime: 1]:::0
 ```
+
+**In practice.** Somebody may choose keys that all land in one place, and a server slows to a crawl. This is called hash flooding. Against it, Python stirs a secret random number into the hashes of words, a new one at each start.
 
 > **Try it.** Write `get` and `put`. `put` must change a key that is there already, and not add it twice.
 
@@ -399,6 +403,8 @@ simContract(
 );
 ```
 
+**In practice.** Taking a key out needs care. An empty place would end the walk to keys that lie behind it, and they would seem lost. So many tables leave a mark there, called a tombstone, and walks go on past it.
+
 > **Try it.** Write `walk(row, key)`. It gives back the place of the key, or of the first empty one (`None`) after where it belongs.
 
 ```python start probe.py
@@ -598,6 +604,8 @@ ask -- no --> keep[Remember x and its place]:::2
 keep --> take
 ```
 
+**In practice.** Databases bring orders and customers together like this. They put one table into a dictionary, then walk along the other once and look up each partner. It is called a hash join.
+
 > **Try it.** Write `two_sum(a, target)`. It gives back the two places, the earlier one first.
 
 ```python start two_sum.py
@@ -764,6 +772,8 @@ nat[nat] --> ant
 bat[bat] --> abt(abt):::3
 ```
 
+**In practice.** In real data a good key can be hard to find. Two patients may share a name, and one patient's name may be spelled in two ways. Finding out which records belong to one person is called record linkage.
+
 > **Try it.** Write `key(word)`, and then `groups(words)`. The groups come in the order in which their first word came.
 
 ```python start groups.py
@@ -893,6 +903,8 @@ A **cache** keeps what was asked for lately, since it may well be asked for agai
 It needs two things at once: finding by key, O(1), and knowing the oldest, O(1). A dictionary does the first and a chain the second. Put together, they do both.
 
 Python's dictionary keeps the order in which keys were put in. So taking a key out and putting it in again makes it the newest.
+
+**In practice.** It fails when things are read round and round, and there is one too many for the room. Each is thrown out just before it is needed again. In databases this is called sequential flooding.
 
 > **Try it.** Write `get` and `put`. `next(iter(self.held))` is the oldest key.
 

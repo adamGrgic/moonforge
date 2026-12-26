@@ -70,6 +70,8 @@ simContract(
 );
 ```
 
+**In practice.** A text editor that kept its text so would move all of it for each letter typed at the beginning. Emacs avoids it with a gap buffer: it keeps the free room where you are typing, and not at the end.
+
 > **Try it.** Write `insert(a, at, x)` with no help from Python's own. Add a place at the end with `a.append(None)`, then move things along, **from the back**.
 
 ```python start insert.py
@@ -264,6 +266,8 @@ simContract(
 );
 ```
 
+**In practice.** Databases match two sorted tables in a similar way. One finger goes down each table, and the one at the smaller value moves on. This is called a sort-merge join.
+
 > **Try it.** Write it. Give back the two places, or `None` where no pair fits. Print the bars as you go, and watch the fingers close in.
 
 ```python start two_fingers.py
@@ -429,6 +433,8 @@ simContract(
   { title: 'A sliding window', steps: 16, rate: 2, charts: ['sum'] },
 );
 ```
+
+**In practice.** Daily counts of an illness often dip at weekends, when fewer cases are reported. So they are often shown as a seven-day moving average. Each window holds every day of the week once, and the weekly dip disappears.
 
 > **Try it.** Write `best(a, k)`: the largest sum of k neighbours. Use one loop, and no `sum` inside it.
 
@@ -620,6 +626,8 @@ simContract(
 );
 ```
 
+**In practice.** TCP, which carries much of the internet's traffic, has a window of data that was sent and not yet confirmed. It grows while all goes well, and shrinks when something is lost. Look up its congestion window.
+
 > **Try it.** Write `longest(word)`. Keep the letters of the window in a set.
 
 ```python start breathes.py
@@ -769,6 +777,8 @@ Do some work **once, ahead**: at each place, write down the sum of everything be
 Then any sum is one subtraction: what there was up to the end, less what there was up to the start.
 
 - The bars show the list and its prefix sums.
+
+**In practice.** An electricity meter works like this. It shows only the total so far, and what a month used is one reading less the one before. Such a running total is also called a cumulative sum.
 
 > **Try it.** Write `prefix(a)` and `total(p, i, j)`: the sum from place i up to j, without j. Begin the prefix sums with a 0, and everything fits.
 
@@ -1034,6 +1044,8 @@ It is twenty lines of thought and famous for its mistakes. Most are about the ed
 - When `low == high`, nothing is left.
 - After looking at `middle`, it is out: go on with `middle + 1`, or up to `middle`.
 
+**In practice.** Java's binary search had a mistake that went unnoticed for years. In very long lists, the sum of the two ends became too large for the kind of number that held it. That is called integer overflow, and Python's whole numbers do not have it.
+
 > **Try it.** Write `find(a, x)`: its place, or -1.
 
 ```python start search.py
@@ -1206,6 +1218,8 @@ Days against room, for six other boxes, 5, 1, 4, 2, 7 and 3. Press **Chart**: th
 | 16 | 2 |
 | 21 | 2 |
 | 22 | 1 |
+
+**In practice.** Somewhere among a thousand versions of a program, a mistake came in and stayed: good, good, bad, bad. Git's bisect command has you test the middle one, and goes on halving until it can name the first bad version.
 
 > **Try it.** Finish `least`. Search from the heaviest box up to all the boxes together.
 

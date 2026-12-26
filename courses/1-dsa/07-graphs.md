@@ -11,6 +11,8 @@ The usual way to keep one is, for each thing, the list of its **neighbours**. Be
 
 ![The five links of the lesson, each a line, since each goes both ways: 2 has three neighbours, and 4 has one](figures/links.svg)
 
+**In practice.** For a million people the table has a million million places. Nearly all hold a 0, since each person knows only a few of the others. Such a table is called a sparse matrix, and programs usually keep only what is not 0.
+
 > **Try it.** Write `neighbours(links)`. Each link goes both ways. Every thing has an entry, its neighbours in the order in which they come.
 
 ```python start links.py
@@ -220,6 +222,8 @@ simContract(
   { title: 'Rings on a maze', steps: 14, rate: 2, charts: ['ring'] },
 );
 ```
+
+**In practice.** Mathematicians count steps from Paul Erdős, who wrote papers with hundreds of others. Whoever wrote one with Erdős has the Erdős number 1, their other co-authors have 2, and so on. The shortest way counts.
 
 > **Try it.** Write `far(maze, start)`: how many steps to every place, in a dictionary. Walls are `#`.
 
@@ -455,6 +459,8 @@ simContract(
 );
 ```
 
+**In practice.** Many languages clear up memory by a search like this, called mark and sweep. They start from what the program still uses, follow every link, and mark what they reach. Whatever has no mark is thrown away.
+
 > **Try it.** Write `sink`, and the counting. Each place is looked at a few times at most: O(size of the map).
 
 ```python start deep.py
@@ -647,6 +653,8 @@ Count for each task **how many it still waits for**. Those that wait for none ca
 And if tasks are left over, though none is ready? Then they wait for each other **in a ring**, and it cannot be done.
 
 Every build of a program, and every spreadsheet, works out its order so.
+
+**In practice.** Programs can wait in a ring too, each holding what the next one needs. Then none of them ever goes on, which is called a deadlock. Many databases look for such rings, and stop one of those waiting to free the others.
 
 > **Try it.** Write `order(needs)`. It gives `None` for a ring. Of those that are ready, the earliest to become so is first.
 
@@ -845,6 +853,8 @@ b -- 2 --> d(d):::0
 c -- 8 --> d
 ```
 
+**In practice.** In many large networks each router knows the map, and works out its shortest ways with this algorithm. When a cable breaks, the news goes round and all work them out again. A common standard for this is OSPF.
+
 > **Try it.** Write `far(roads, start)`: the length of the shortest way to each place.
 
 ```python start dijkstra.py
@@ -1026,6 +1036,8 @@ ann[ann]:::0 --> bo[bo]:::0 --> cy[cy]:::0 --> di(di: the head):::3
 ann -.-> di
 bo -.-> di
 ```
+
+**In practice.** To count the cells in a microscope picture, a program can join each point to its neighbours of the same kind. Each group that is left is one shape. This is connected-component labelling, and union-find is a common way to do it.
 
 > **Try it.** Write `head` and `join`. `join` says whether they were apart before.
 

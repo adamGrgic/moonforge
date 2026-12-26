@@ -12,6 +12,8 @@ Seconds are a poor measure: they change with the machine. So count **steps** ins
 
 That growth has a name. One look at each of n things is **O(n)**, said "order n".
 
+**In practice.** In a team where everybody must talk with everybody, the pairs grow much faster than the people. It is one reason behind Brooks's law: adding people to a late software project makes it later.
+
 > **Try it.** Write `pairs(n)`: how many steps two loops inside each other take, each going n times. Guess what happens to it when n doubles.
 
 ```python start steps.py
@@ -192,6 +194,8 @@ How often you can halve n is the **logarithm** of n. Work that halves what is le
 - It is the best growth there is, short of none at all.
 - Look at the chart in **Output**: the line for halving hardly leaves the floor.
 
+**In practice.** A knockout tournament halves its players in every round. The singles at Wimbledon begin with 128 players, and seven rounds leave one winner. Twice as many players would need only one round more.
+
 > **Try it.** Write `halvings(n)`: how often n can be halved, rounding down, before it is 1.
 
 ```python start halve.py
@@ -340,6 +344,8 @@ How many looks the list takes in all, when no number is there twice, beside one 
 | 4,000 | 7,998,000 | 4,000 |
 | 8,000 | 31,996,000 | 8,000 |
 | 16,000 | 127,992,000 | 16,000 |
+
+**In practice.** Databases hide loops too. Asked for one customer, a database may have to read every row, which is called a full table scan. With a hundred rows nobody notices, and with a hundred million everybody waits.
 
 > **Try it.** Change one line, so that `has_twice` is quick for 40,000 numbers. You need `set()` and `.add`.
 
@@ -521,6 +527,8 @@ The last is beyond help: at n = 60, no computer ever built finishes.
 - Only the fastest growing part counts. n² + 5n is O(n²).
 - Nor do fixed factors: 3n is O(n). For small n they still matter.
 
+**In practice.** Growth like that of the last row protects a password. Each character more multiplies the passwords somebody would have to try, so a long random one is out of reach. Trying them all is called a brute-force attack.
+
 > **Try it.** Write `order(before, after)`, which is given the steps for n and for 2n. It says `'1'`, `'n'` or `'n2'`, whichever is nearest.
 
 ```python start grow.py
@@ -644,6 +652,8 @@ Often you can buy one with the other. `has_twice` was made quick by a set, which
 Here a list is turned round by building a second one: O(n) room. It can be done within the list itself, with two fingers that start at the ends and meet in the middle. That takes **O(1)** room.
 
 - Run it, and step through the bars with Alt+. once yours works.
+
+**In practice.** Changing the list itself is called working in place. It matters where the data nearly fills the memory, and a second copy would not fit. The price is that the old order is gone, for everybody who uses that list.
 
 > **Try it.** Write `turn_round(a)` so that it changes `a` itself, and makes no new list. Swap two with `a[i], a[j] = a[j], a[i]`.
 
@@ -924,6 +934,8 @@ simContract(
   { title: 'Growing a list', steps: 200, rate: 10, charts: ['each'] },
 );
 ```
+
+**In practice.** A program that plays sound cannot live by what a step costs on the whole. One dear step at the wrong moment is heard as a gap. So such programs take all the room they need beforehand, which is called preallocation.
 
 > **Try it.** Run it: the room grows by 10 each time. Change `bigger` so that it doubles, and look how the moves go from thousands to hundreds.
 

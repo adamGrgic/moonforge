@@ -30,6 +30,8 @@ Calls with no memory, against calls with one. Press **Chart**: one line climbs a
 | 25 | 242,785 | 26 |
 | 30 | 2,692,537 | 31 |
 
+**In practice.** Remembering is only right where the same question always has the same answer. Remember a price or the weather, and you go on giving the old one. A function that is safe to remember is called a pure function.
+
 > **Try it.** Give `fib` a memory: the dictionary `known`. `calls` counts how often the work is done.
 
 ```python start memory.py
@@ -225,6 +227,8 @@ simContract(
 );
 ```
 
+**In practice.** With the coins of the euro or the US dollar, greedy always gives the fewest. So a cashier can simply begin with the largest coin that fits. Coins with this property are called a canonical coin system.
+
 > **Try it.** Write `fewest(coins, amount)`, or None where it cannot be paid.
 
 ```python start coins.py
@@ -388,6 +392,8 @@ above[row above, same room]:::0 -- leave it --> here(this thing, this room):::3
 left[row above, room less its weight]:::2 -- take it: add its worth --> here
 ```
 
+**In practice.** A town with a fixed budget has to choose among projects. The cost of each is its weight, and the benefit its worth. This is called capital budgeting, and its answer can be no better than the guesses about the benefits.
+
 > **Try it.** Write the line that fills in `table[i][room]`.
 
 ```python start bag.py
@@ -538,6 +544,8 @@ slant[one letter less of each]:::0 -- replace: 1 more, or free if the same --> h
 up[one letter less of the first]:::1 -- take out: 1 more --> here
 left[one letter less of the second]:::2 -- put in: 1 more --> here
 ```
+
+**In practice.** Programs that write down speech are graded with such a table, over words and not letters. The changes needed to reach what was really said, divided by the number of words said, are the word error rate.
 
 > **Try it.** Fill in the table. Its first row and column are there: from nothing to a word takes all its letters.
 
@@ -743,6 +751,8 @@ simContract(
   { title: 'Smallest ends', steps: 8, rate: 1, charts: ['longest'] },
 );
 ```
+
+**In practice.** Git can compare two versions of a file with patience diff. It takes the lines that stand exactly once in each, and keeps as many as it can that are in the same order in both. That is a longest rising run.
 
 > **Try it.** Write it, with `bisect_left(ends, x)` to find the place.
 
