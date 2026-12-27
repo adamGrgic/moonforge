@@ -14,7 +14,7 @@ It takes the likeliest each time. What will its twelve words read like? Decide, 
 
 **In practice.** When you ask a language model to finish a sentence, each token it writes becomes part of what it reads to choose the next. Even a short beginning can lead to many different endings.
 
-> **Try it.** Write `chances` so that each count is divided by the sum of them all.
+> **Try it.** Write `chances` so that each count is divided by their sum, `sum(row.values())`.
 
 ```python start small.py id=talk2-small-py
 # For each word: the words that followed it in what the model read, and how often.
@@ -117,7 +117,7 @@ The chance of a reply is the chance of each of its words after the one before, m
 
 Taking the likeliest word each time need not give the likeliest reply. Which is likelier here: what `write` wrote in six words, or "the dog ran to the cat"? Decide, then run.
 
-> **Then.** Write `reply_chance(words)`: the chance of each word after the one before, multiplied.
+> **Then.** Write `reply_chance(words)`: the chance of each word after the one before, multiplied. `words[1:]` is the list without its first word: go through that, and keep the word before in a name of its own.
 
 ```python start reply.py on
 # A reply's chance, word by word: FOLLOWS[before] is the row, and chances(row)[word] its chance.
@@ -442,7 +442,7 @@ print(write('the', 12, TEMPERATURE, 24))
 ```
 
 ## How many choices
-A row may list four words and still be nearly sure of one. A single number says how spread its chances are: the number of equally likely words that would leave it as unsure. It is 2 raised to the **entropy**, the sum over the words of −p·log₂p.
+A row may list four words and still be nearly sure of one. A single number says how spread its chances are: the number of equally likely words that would leave it as unsure. It is 2 raised to the **entropy**, the sum over the words of −p·log₂p, where p is a word's chance.
 
 How many choices does "the" leave at 0.1, at 1 and at 10? Decide, then run.
 
@@ -467,7 +467,7 @@ check('four even words are four', lambda: round(choices({'a': 0.25, 'b': 0.25, '
 check('the row after "the" is between two and four', lambda: 2 < choices(chances(FOLLOWS['the'])) < 4)
 ```
 ```done
-Cold, it is choosing among about one word; hot, among nearly all four. Measured on text a model never saw, the same number is how models are compared: a good one is left with few choices where people would be too.
+Cold, it is choosing among about one word; hot, among nearly all four. Models are compared by a number of this kind, their **perplexity**, but it is worked out another way: on text a model never saw, from the chance it gave to each word that really came. A model that is sure and wrong has few choices, and a poor score. Language models has it.
 ```
 ```python answer
 import math
