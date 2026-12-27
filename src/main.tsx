@@ -10,7 +10,8 @@
 //   tree.ts    a project as its tree of components, which all that is seen is one of
 //   projects.tsx that tree, drawn
 //   engine/    rocketfactory's engine: its recipes, the worker it runs in, and what is seen of it
-//   panels.tsx what each panel draws             shader.ts  the live shader       skies.ts  what is behind it all
+//   runner/    what runs a program in the page: a frame that reaches nothing, a worker for each run, and what stops one
+//   panels.tsx what each panel draws            shader.ts  the live shader       skies.ts  what is behind it all
 //   tabbed.ts  the page's tabs as plain values   tabbing.ts  those tabs at work, each with a lesson of its own
 //   pagetabs.tsx what those tabs draw
 //   pageindex.ts the index beside the page      placecommands.ts  workspaces, projects, parts and what is in them, by command
@@ -96,6 +97,7 @@ import { ownName } from './meanings.ts';
 import { paintCode } from './painted.ts';
 import { nameWidgets, withWidgets } from './widgets.ts';
 import { carryHere } from './renamed.ts';
+import { frameOn, PageRunner } from './runner/page.ts';
 
 // What is kept is the app's server's where there is one, the same for every page and window; else this browser's.
 // What this browser or window kept under the id Moonforge had before is under its own first, before anything reads it.
@@ -840,7 +842,10 @@ const app: Template = {
     // A cell run and shown, with no score: the piece in focus on the page; beside the panels, the program, or the run to its end.
     app.commands.add({ id: 'cell.run', name: 'Run this cell', run: () => void (runCell() || say('There is nothing here to run.')) });
     bench.programs.stands = stands;
-    bench.programs.here = { wgsl: (code) => compute(code, card) };
+    // What the page runs itself: a card's own language by the page, and the browser's own in a frame that reaches nothing (runner/page.ts).
+    const inFrame = new PageRunner(frameOn(window, './runner.html'));
+    bench.programs.here = { wgsl: (code, stop) => compute(code, card, stop), javascript: inFrame.language({ by: 'the browser’s own JavaScript' }) };
+    bench.programs.ready();
     let able: Promise<string[]> | null = null;
     bench.programs.runner = arrived.how === 'in' ? {
       // Looked at anew each time the app is opened, so that what is installed meanwhile is used.
@@ -869,7 +874,11 @@ const app: Template = {
       app.openView('output');
       void bench.runProgram();
     } });
-    bind({ 'alt+r': 'program.run', 'alt+shift+y': 'panel.program', 'alt+shift+u': 'panel.output' });
+    app.commands.add({ id: 'program.stop', name: 'Stop the program', run: () => {
+      const why = bench.stopProgram();
+      if (why) say(why);
+    } });
+    bind({ 'alt+r': 'program.run', 'alt+x': 'program.stop', 'alt+shift+y': 'panel.program', 'alt+shift+u': 'panel.output' });
     app.commands.add({ id: 'lab.fresh', name: 'Put this file back as it came', run: fresh });
     app.commands.add({ id: 'ask.open', name: 'Ask an agent', run: () => app.openView('ask') });
     app.commands.add({ id: 'ask.shown', name: 'What the agent is shown', run: () => (app.openView('ask'), helper.showScreen(true)) });
@@ -1055,7 +1064,7 @@ const app: Template = {
       menus: gearOf([
         { name: 'Project', items: ['new.lesson', 'new.notebook', 'new.assembly', 'new.shader', 'new.recipe', 'new.program', 'new.folder', '-', 'component.rename', 'component.copy', 'component.remove', '-', 'part.new', 'part.rename', 'part.remove', '-', 'project.new', 'project.rename', 'project.remove', '-', 'names.tidy'] },
         { name: 'Lesson', items: ['code.says', 'notebook.open', '-', 'lab.next', 'lab.back', '-', 'lab.check', 'lab.fresh'] },
-        { name: 'Run', items: ['program.run', 'pack.install', 'pack.remove', '-', 'transport.play', 'transport.step', 'transport.back', 'transport.start', '-', 'transport.faster', 'transport.slower', '-', ...PLAYED_ITEMS] },
+        { name: 'Run', items: ['program.run', 'program.stop', 'pack.install', 'pack.remove', '-', 'transport.play', 'transport.step', 'transport.back', 'transport.start', '-', 'transport.faster', 'transport.slower', '-', ...PLAYED_ITEMS] },
         { name: 'View', items: ['layout.page', '-', 'see.full', 'see.window', 'see.browser', '-', 'dialog.settings', 'motion.turn', '-', 'sky.next', ...SKIES.map((one) => `sky.${one.id}`), '-', 'look.tier'] },
       ]),
     };

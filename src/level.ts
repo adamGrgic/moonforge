@@ -54,6 +54,7 @@ export const LEVEL: Readonly<Record<string, Level>> = {
   'lab.fresh': act('fresh'),
   // The Run menu.
   'program.run': act('run'),
+  'program.stop': act('stop'),
   'pack.install': PRESSED,
   'pack.remove': PRESSED,
   'transport.play': act('play'),

@@ -215,7 +215,7 @@ export class Bench {
     this.code = still(this.code) ?? this.tree.get(CODES.map((kind) => this.shown[kind]?.id).find(Boolean) ?? null);
     this.simulation = still(this.simulation);
     if (!this.tree.get(this.chosen)) this.chosen = this.code?.id ?? null;
-    this.programs.look(this.source?.id ?? '');
+    this.programs.look(this.source?.id ?? '', this.source?.name);
     if (had !== this.assembly?.id) this.read();
     this.cook();
     this.tell();
@@ -242,7 +242,7 @@ export class Bench {
     this.code ??= this.assembly ?? this.shader ?? this.recipe ?? this.source;
     // A lesson that came since it was last taken is new until it is opened.
     if (!this.follows) this.tree.seen(this.tree.lessonOf(one) ?? this.tree.lessonOf(this.code));
-    this.programs.look(this.source?.id ?? '');
+    this.programs.look(this.source?.id ?? '', this.source?.name);
     if (had !== this.assembly?.id || !this.states.length) this.read();
     this.cook();
   }
@@ -604,6 +604,13 @@ export class Bench {
     const came = await this.runFile(source, checked);
     if (came && came.exit === 0) runs.note(source.id, { code });
     return came;
+  }
+  /** Stops the program that is open, or, where that does not run, whichever runs in the page. Why not, in a sentence, where none does: one
+   *  on the computer ends there by itself. */
+  stopProgram(): string | null {
+    const { source, programs } = this;
+    if ((source && programs.stop(source.id)) || programs.stop()) return null;
+    return source && programs.of(source.id).busy ? 'It runs on this computer, where it is stopped after ten seconds: only a program that runs in the page can be stopped before.' : 'No program is running.';
   }
   /** Runs a program's file, whichever is open, with what its lesson works on before it. */
   async runFile({ id, name }: { id: string; name: string }, checked = false): Promise<Came | null> {

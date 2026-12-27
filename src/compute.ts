@@ -9,7 +9,8 @@
 //
 // What it answers is what any program here answers, so it is shown the same way.
 
-import type { Came } from './program.ts';
+import type { By, Came } from './program.ts';
+import { STOPPED } from './program.ts';
 
 type Loose = any;
 
@@ -126,8 +127,8 @@ const SECONDS = 10;
 
 export type Opens = () => Promise<{ device: Loose; name: string }>;
 
-/** Runs one, on the device it is given, and answers as any program does. */
-export async function compute(code: string, open: Opens): Promise<Came> {
+/** Runs one, on the device it is given, and answers as any program does. `stop` ends it before its time. */
+export async function compute(code: string, open: Opens, stop?: AbortSignal): Promise<Came> {
   const came: Came = { stage: 'build', output: '', errors: '', exit: 1, ms: 0, stopped: null };
   let plan: Plan;
   try {
@@ -142,6 +143,7 @@ export async function compute(code: string, open: Opens): Promise<Came> {
     return { ...came, stage: 'run', errors: (error as Error).message };
   }
   const { device, name: gpu } = opened;
+  const by: By = { name: gpu, where: 'card' };
   const made: Loose[] = [];
   const out: string[] = [];
   const module = device.createShaderModule({ code });
@@ -150,7 +152,11 @@ export async function compute(code: string, open: Opens): Promise<Came> {
 
   const began = performance.now();
   let late: ReturnType<typeof setTimeout> | undefined;
-  const over = new Promise<'late'>((done) => (late = setTimeout(() => done('late'), SECONDS * 1000)));
+  const over = new Promise<'late' | 'stopped'>((done) => {
+    late = setTimeout(() => done('late'), SECONDS * 1000);
+    if (stop?.aborted) done('stopped');
+    stop?.addEventListener('abort', () => done('stopped'), { once: true });
+  });
   const work = async (): Promise<string | null> => {
     device.pushErrorScope('validation');
     device.pushErrorScope('out-of-memory');
@@ -211,14 +217,14 @@ export async function compute(code: string, open: Opens): Promise<Came> {
   try {
     const said = await Promise.race([work(), over]);
     const ms = performance.now() - began;
-    if (said === 'late') {
+    if (said === 'late' || said === 'stopped') {
       // What still runs there is let go of with the device; the next run opens another.
       device.destroy();
-      return { ...came, stage: 'run', exit: null, ms, output: out.join('\n'), stopped: `It ran longer than ${SECONDS} seconds.`, gpu };
+      return { ...came, stage: 'run', exit: null, ms, output: out.join('\n'), stopped: said === 'late' ? `It ran longer than ${SECONDS} seconds.` : STOPPED, gpu, by };
     }
-    return { stage: 'run', output: out.join('\n'), errors: said ?? '', exit: said ? 1 : 0, ms, stopped: null, gpu };
+    return { stage: 'run', output: out.join('\n'), errors: said ?? '', exit: said ? 1 : 0, ms, stopped: null, gpu, by };
   } catch (error) {
-    return { ...came, stage: 'run', ms: performance.now() - began, output: out.join('\n'), errors: (error as Error).message, gpu };
+    return { ...came, stage: 'run', ms: performance.now() - began, output: out.join('\n'), errors: (error as Error).message, gpu, by };
   } finally {
     clearTimeout(late);
     for (const one of made) one.destroy();

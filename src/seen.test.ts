@@ -74,7 +74,16 @@ test('the memory of the list is there, and the shader is its own screen', () => 
   assert.doesNotMatch(screenOf(on, about), /Register/);
 });
 
-test('what it is shown is said to the person in a few words', () => assert.equal(seenIn(bench(), 'bnez t0, loop  # not zero yet? go round again'), 'loop.s · step 0 of 17 · “bnez t0, loop # not zero…”'));
+test('the agent is told where a program runs: in the page, or on their computer behind a wall', () => {
+  const on = bench();
+  on.programs.here = { javascript: () => new Promise(() => {}) };
+  on.open(on.tree.add('program', 'one.js', null, { text: 'x' }).id);
+  assert.match(screenOf(on, about), /## Their program \(JavaScript; run in the page, with only what comes with the language: no network, no files/);
+  on.open(on.tree.add('program', 'one.py', null, { text: 'x' }).id);
+  assert.match(screenOf(on, about), /## Their program \(Python; run on their computer behind a wall, with no network/);
+});
+
+test('what it is shown is said to the person in a few words',() => assert.equal(seenIn(bench(), 'bnez t0, loop  # not zero yet? go round again'), 'loop.s · step 0 of 17 · “bnez t0, loop # not zero…”'));
 
 test('the file it is shown is named apart from the rest of the line, with the id that goes to it, and the step stays beside it', () => {
   const on = bench();

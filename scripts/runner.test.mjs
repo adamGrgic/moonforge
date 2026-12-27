@@ -1,0 +1,345 @@
+// The frame a program runs in inside the page, as scripts/runner.mjs builds it: its policy, the frame's half with workers that are made up,
+// and the worker's half in a worker of Node's, which is given what a browser's has and Node's has not. No browser is asked here.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+import { Worker } from 'node:worker_threads';
+import { MOST_PRINTED } from '../runners/python/python.mjs';
+import { STOPPED } from '../src/program.ts';
+import { PageRunner } from '../src/runner/page.ts';
+import { frameText, runnerPage, workerText } from './runner.mjs';
+
+// ---- The file ----
+
+const PAGE = runnerPage();
+const scriptsIn = (page) => [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((one) => one[1]);
+
+test('the frame is one page with one script, and its policy allows that script by the hash of its text', () => {
+  const scripts = scriptsIn(PAGE);
+  assert.equal(scripts.length, 1);
+  assert.equal(PAGE.match(/<\/script/gi).length, 1, 'nothing in the script ends it early');
+  const hash = createHash('sha256').update(scripts[0], 'utf8').digest('base64');
+  const policy = /<meta http-equiv="content-security-policy" content="([^"]+)">/.exec(PAGE)[1];
+  assert.equal(policy, `default-src 'none'; script-src 'sha256-${hash}' blob: 'wasm-unsafe-eval'; worker-src blob:; connect-src 'none'`);
+  assert.ok(PAGE.indexOf('<meta http-equiv') < PAGE.indexOf('<script'), 'it stands before the script');
+  assert.doesNotMatch(PAGE, /\r|https?:\/\/|\bsrc=/, 'and nothing else is loaded');
+});
+
+test('the server sends that policy with what only a server can say, and takes the hash from the file', () => {
+  const rust = readFileSync(new URL('../server/src/page.rs', import.meta.url), 'utf8');
+  const sent = /"(sandbox allow-scripts; [^"]+)"/.exec(rust)[1].replace('{script}', /format!\("('sha256-\{hash\}'[^"]+)"\)/.exec(rust)[1]);
+  const inFile = /content="(default-src[^"]+)"/.exec(PAGE)[1].replace(/sha256-[^']+/, 'sha256-{hash}');
+  assert.equal(sent, `sandbox allow-scripts; ${inFile}; frame-ancestors 'self'`);
+  assert.match(PAGE.split("'sha256-")[1].split("'")[0], /^[A-Za-z0-9+/=]{44}$/, 'the first hash in the file is the one it looks for');
+});
+
+test('the build puts the frame beside the page, for the app and for the page alone', () => {
+  const build = readFileSync(new URL('../moonforge', import.meta.url), 'utf8');
+  assert.match(build, /scripts\/runner\.mjs" "\$here\/dist\/runner\.html"\n\s+cp "\$here\/dist\/runner\.html" "\$data\/app\/runner\.html"/);
+});
+
+// ---- The frame's half ----
+
+const APP = 'http://127.0.0.1:7710';
+/** The frame's script run with a page and workers that are made up: what it told the page, and the workers it made. */
+function framed({ at = APP } = {}) {
+  const told = [];
+  const workers = [];
+  const page = { postMessage: (said, to) => told.push([JSON.parse(JSON.stringify(said)), to]) };
+  let hears;
+  class Made {
+    constructor(address) {
+      Object.assign(this, { address, given: [], isEnded: false });
+      workers.push(this);
+    }
+    postMessage(said) {
+      this.given.push(said);
+    }
+    terminate() {
+      this.isEnded = true;
+    }
+    says(data) {
+      this.onmessage({ data });
+    }
+  }
+  const self = { parent: page, location: new URL(at), Worker: Made, Blob, URL: { createObjectURL: (blob) => `blob:null/${blob.size}` }, addEventListener: (_, heard) => (hears = heard) };
+  self.self = self;
+  runInNewContext(frameText(), self);
+  const from = new URL(at).protocol === 'file:' ? 'null' : new URL(at).origin;
+  const ask = (data, { source = page, origin = from } = {}) => hears({ source, origin, data });
+  return { told, workers, ask, says: () => told.map(([said]) => said) };
+}
+/** One with a worker that has begun, number 7. */
+function begun() {
+  const all = framed();
+  all.ask({ keep: 1 });
+  all.ask({ make: 7, of: 1 });
+  all.workers[0].says({ ready: { anything: 1 } });
+  all.told.length = 0;
+  return all;
+}
+
+test('the frame says it is ready once it listens, to the page of its own address alone', () => {
+  const { told } = framed();
+  assert.deepEqual(told, [[{ is: 'ready' }, APP]]);
+  assert.deepEqual(framed({ at: 'file:///moonforge/runner.html' }).told, [[{ is: 'ready' }, '*']], 'opened from a disk there is no address to name');
+});
+
+test('the frame makes a worker of a kind it was told of, hands it its bytes, and passes on that it is ready', () => {
+  const { workers, ask, says } = framed();
+  const files = { 'a.wasm': new Uint8Array([1, 2]) };
+  ask({ keep: 1, script: 'onmessage = null', files });
+  ask({ keep: 2 });
+  ask({ make: 3, of: 1 });
+  ask({ make: 4, of: 2 });
+  ask({ make: 5, of: 9 });
+  assert.deepEqual(workers.map((one) => one.address), ['blob:null/16', `blob:null/${Buffer.byteLength(workerText())}`], 'one with no script is the frame’s own, and of a kind nobody told of there is none');
+  assert.equal(workers[0].given[0].files, files);
+  workers[1].says({ ready: true });
+  workers[0].says({ none: 'no memory' });
+  assert.deepEqual(says().slice(1), [{ ready: true, of: 4 }, { none: 'no memory', of: 3 }]);
+  assert.deepEqual(workers.map((one) => one.isEnded), [true, false]);
+});
+
+test('what does not come from the page that holds the frame is let go, and so is what has no shape', () => {
+  const { workers, ask, told } = begun();
+  ask({ run: 7, text: 'x' }, { source: {} });
+  ask({ end: 7 }, { origin: 'https://example.com' });
+  for (const one of [null, 'end', 7, [], {}, { run: 7 }, { run: '7', text: 'x' }, { end: '7' }, { make: 7, of: 1 }]) ask(one);
+  assert.deepEqual([workers.length, workers[0].given.length, workers[0].isEnded, told.length], [1, 1, false, 0]);
+  ask({ run: 7, text: 'x' });
+  assert.equal(workers[0].given[1].text, 'x');
+});
+
+test('a worker speaks for its own run alone, whatever number it names, and only in words', () => {
+  const { workers, ask, says } = begun();
+  ask({ make: 8, of: 1 });
+  workers[1].says({ ready: true });
+  workers[0].says({ output: 'mine\n', of: 8, end: 8, ended: true, is: 'ready', ready: true, none: 'x', broke: 'x', make: 9 });
+  assert.deepEqual(says().slice(1), [{ output: 'mine\n', of: 7 }]);
+  assert.equal(workers[1].isEnded, false);
+  for (const one of [null, 'over', { output: { html: '<b>' } }, { errors: ['x'] }, { cut: 'yes' }, { over: true }, { over: { exit: 0 } }, { over: { exit: 'x', ms: 1, broke: null } }, { over: { exit: 0, ms: NaN, broke: null } }]) workers[0].says(one);
+  assert.equal(says().length, 2, 'none of these is passed on');
+});
+
+test('a run that is over is over: its worker is ended, and says nothing after it', () => {
+  const { workers, says } = begun();
+  workers[0].says({ over: { exit: 0, ms: 3, broke: null, of: 8 } });
+  workers[0].says({ output: 'late' });
+  assert.deepEqual(says(), [{ over: { exit: 0, ms: 3, broke: null }, of: 7 }]);
+  assert.equal(workers[0].isEnded, true);
+});
+
+test('a worker that gathers nothing is cut all the same, and that is said once', () => {
+  const { workers, says } = begun();
+  const lump = 'x'.repeat(400_000);
+  for (let n = 0; n < 5; n += 1) workers[0].says({ output: lump });
+  workers[0].says({ cut: true });
+  assert.equal(says().map((one) => one.output ?? '').join('').length, MOST_PRINTED);
+  assert.equal(says().filter((one) => one.cut).length, 1);
+});
+
+test('told to end one, the frame ends it whatever it does, and says so; one that breaks by itself is said to have', () => {
+  const { workers, ask, says } = begun();
+  ask({ end: 7 });
+  ask({ end: 99 });
+  assert.equal(workers[0].isEnded, true);
+  assert.deepEqual(says(), [{ of: 7, ended: true }, { of: 99, ended: true }]);
+  const other = begun();
+  other.workers[0].onerror({ preventDefault() {}, message: 'out of memory' });
+  assert.deepEqual(other.says(), [{ broke: 'out of memory', of: 7 }]);
+});
+
+// ---- The worker's half ----
+
+/** What a worker of a browser's has and one of Node's has not, and none of what Node's has besides: here an address holds its script. */
+const LIKE_A_BROWSER = `
+  const { parentPort } = require('node:worker_threads');
+  const { runInThisContext } = require('node:vm');
+  const own = process;
+  globalThis.self = globalThis;
+  const heard = { message: [], error: [], unhandledrejection: [] };
+  self.addEventListener = (what, does) => void heard[what].push(does);
+  self.postMessage = (said) => parentPort.postMessage(said);
+  self.close = () => {};
+  const texts = new Map();
+  URL.createObjectURL = (blob) => blob.at;
+  self.Blob = class { constructor([text]) { this.at = 'data:text/javascript,' + encodeURIComponent(text); texts.set(this.at, text); } };
+  self.importScripts = (at) => void runInThisContext(texts.get(at), { filename: at });
+  self.fetch = () => new Promise((_, failed) => setImmediateOfNode(() => failed(new TypeError('Failed to fetch'))));
+  const setImmediateOfNode = setImmediate;
+  const event = (more) => ({ preventDefault() {}, ...more });
+  own.on('uncaughtException', (error) => {
+    const line = /^data:[^\\n]*?:(\\d+)\\n/.exec(error?.stack ?? '')?.[1];
+    // Node puts the place and the line itself ahead of what was thrown, which a browser does not.
+    if (line) error.stack = error.stack.replace(/^data:[^]*?\\n\\n/, '');
+    heard.error.forEach((one) => one(event({ error, message: 'Uncaught ' + error, lineno: Number(line ?? 0) })));
+  });
+  own.on('unhandledRejection', (reason) => heard.unhandledrejection.forEach((one) => one(event({ reason }))));
+  parentPort.on('message', (data) => heard.message.forEach((one) => one({ data })));
+  for (const name of ['process', 'Buffer', 'setImmediate', 'clearImmediate', 'global', 'require', 'module', 'exports', '__dirname', '__filename']) delete globalThis[name];
+`;
+/** What came of a program in the frame's own worker; ended by us after `within` where it does not end by itself. */
+const ran = (text, { within = 8000 } = {}) =>
+  new Promise((done, failed) => {
+    const worker = new Worker(`${LIKE_A_BROWSER}\n${workerText()}`, { eval: true });
+    const came = { output: '', errors: '', messages: 0, cut: 0, over: null };
+    const end = () => (clearTimeout(clock), worker.terminate().then(() => done(came)));
+    const clock = setTimeout(end, within);
+    worker.on('error', failed);
+    worker.on('message', (said) => {
+      if (said.ready) return worker.postMessage({ text });
+      came.messages += 1;
+      came.output += said.output ?? '';
+      came.errors += said.errors ?? '';
+      came.cut += said.cut ? 1 : 0;
+      if (said.over) end(((came.over = said.over), undefined));
+    });
+    worker.postMessage({ files: {} });
+  });
+
+test('a JavaScript program runs, prints and is over, and how long it took is said', async () => {
+  const { output, errors, over } = await ran('let sum = 0;\nfor (let n = 1; n <= 4; n += 1) sum += n;\nconsole.log("sum", sum);\nconsole.error("to errors");');
+  assert.deepEqual([output, errors, over.exit, over.broke], ['sum 10\n', 'to errors\n', 0, null]);
+  assert.ok(over.ms >= 0 && over.ms < 2000);
+});
+
+test('it runs as a script does: a name never declared is made, and a comment last does not matter', async () => {
+  const { output, over } = await ran('total = 2;\nconsole.log(total); // the end');
+  assert.deepEqual([output, over.exit], ['2\n', 0]);
+});
+
+test('values are printed as whoever learnt it from a book expects', async () => {
+  const lines = [
+    ['[1, "a", [2]], { a: 1, "b c": null }', "[ 1, 'a', [ 2 ] ] { a: 1, 'b c': null }"],
+    ['[], {}, -0, 10n, undefined, true', '[] {} -0 10n undefined true'],
+    ['new Map([["k", 1]]), new Set([1, 2])', "Map(1) { 'k' => 1 } Set(2) { 1, 2 }"],
+    ['function f() {}, class A {}, () => 1', '[Function: f] [class A] [Function (anonymous)]'],
+    ['new (class Point { x = 1 })()', 'Point { x: 1 }'],
+    ['{ a: { b: { c: { d: 1 } } } }', '{ a: { b: { c: [Object] } } }'],
+    ['new Uint8Array(3), new Date(0)', 'Uint8Array(3) [ 0, 0, 0 ] 1970-01-01T00:00:00.000Z'],
+    ['"%s is %d%%", "x", 5, "more"', 'x is 5% more'],
+    ['new TypeError("no"), [new Error("in")]', 'TypeError: no [ [Error: in] ]'],
+    ['"it\'s", ["it\'s"]', 'it\'s [ "it\'s" ]'],
+    ['cycle', '{ self: [Circular] }'],
+  ];
+  const { output, errors } = await ran(`const cycle = {}; cycle.self = cycle;\n${lines.map(([code]) => `console.log(${code});`).join('\n')}`);
+  assert.equal(errors, '');
+  assert.deepEqual(output.trimEnd().split('\n'), lines.map(([, said]) => said));
+});
+
+test('a long list is laid out on several lines, and the longest is cut', async () => {
+  const { output } = await ran('console.log(Array.from({ length: 150 }, (_, n) => n));');
+  assert.ok(output.startsWith('[\n  0, 1, 2,') && output.endsWith('... 50 more items\n]\n'), output);
+  assert.ok(output.split('\n').every((line) => line.length <= 76));
+});
+
+test('a program that breaks says why last, after the lines it broke in', async () => {
+  const { output, errors, over } = await ran('console.log("before");\nfunction f() {\n  missing();\n}\nf();\nconsole.log("after");');
+  assert.deepEqual([output, errors, over.exit], ['before\n', 'line 5\nline 3, in f\nReferenceError: missing is not defined\n', 1]);
+  assert.match((await ran('throw "words"')).errors, /Uncaught 'words'\n$/);
+});
+
+test('one that cannot be read says so, with its line', async () => {
+  const { errors, over } = await ran('console.log(1);\nlet a = ;\n');
+  assert.deepEqual([errors, over.exit], ["line 2\nSyntaxError: Unexpected token ';'\n", 1]);
+});
+
+test('what only Node has is not there, and the error says that this runs in the page', async () => {
+  for (const name of ['require', 'process', 'Buffer', '__dirname']) {
+    const { errors, over } = await ran(`const a = 1;\n${name}('fs');`);
+    assert.equal(over.exit, 1, name);
+    assert.match(errors, new RegExp(`^line 2\\nReferenceError: ${name} is not defined\\nThere is no ${name} here: this runs in the page, where there is no Node`), name);
+  }
+  assert.equal((await ran('console.log(typeof process, typeof module, typeof postMessage)')).output, 'undefined undefined undefined\n', 'and a program that looks first finds none');
+});
+
+test('what waits is waited for: timers, and promises, and one that nobody caught breaks it', async () => {
+  const later = await ran('setTimeout(() => console.log("later"), 30);\nlet n = 0;\nconst each = setInterval(() => { n += 1; console.log(n); if (n === 2) clearInterval(each); }, 5);\nPromise.resolve("soon").then(console.log);');
+  assert.deepEqual([later.output, later.over.exit], ['soon\n1\n2\nlater\n', 0]);
+  const broke = await ran('Promise.reject(new Error("nobody"));\nsetTimeout(() => console.log("never"), 200);');
+  assert.deepEqual([broke.output, broke.over.exit], ['', 1]);
+  assert.match(broke.errors, /Error: nobody\n$/);
+  assert.match((await ran('setTimeout(() => { throw new Error("in a timer"); });')).errors, /line 1\nError: in a timer\n$/);
+});
+
+test('a program that asks a network hears that it was refused before it is over', async () => {
+  const caught = await ran('fetch("/api/kept").then(() => console.log("got it"), (why) => console.log(String(why)));');
+  assert.deepEqual([caught.output, caught.over.exit], ['TypeError: Failed to fetch\n', 0]);
+  assert.equal((await ran('fetch("/api/kept");')).over.exit, 1, 'and one that does not look breaks');
+});
+
+test('a program written as a module runs as one', async () => {
+  const { output, errors, over } = await ran('const one = await Promise.resolve(41);\nconsole.log(one + 1);');
+  assert.deepEqual([output, errors, over.exit], ['42\n', '', 0]);
+});
+
+test('prints without end are gathered and cut, and that is said once', async () => {
+  const { output, messages, cut } = await ran('for (;;) console.log("again and again");', { within: 1500 });
+  assert.ok(output.length <= MOST_PRINTED && output.length > MOST_PRINTED - 32_768, String(output.length));
+  assert.equal(cut, 1);
+  assert.ok(messages < 1100, `${messages} messages`);
+});
+
+// ---- All three together, but for the browser ----
+
+/** A frame of the frame's own script, whose workers are Node's: what the page's half opens where there is no browser. */
+function openedInNode(workers) {
+  return (hears, loaded) => {
+    const texts = [];
+    class Real {
+      constructor(address) {
+        this.worker = new Worker(`${LIKE_A_BROWSER}\n${texts[address]}`, { eval: true });
+        workers.add(this.worker);
+        this.worker.on('message', (data) => this.onmessage({ data }));
+        this.worker.on('error', (error) => this.onerror({ preventDefault() {}, message: error.message }));
+      }
+      postMessage(said) {
+        this.worker.postMessage(said);
+      }
+      terminate() {
+        workers.delete(this.worker);
+        void this.worker.terminate();
+      }
+    }
+    let heard;
+    let isOpen = true;
+    const page = { postMessage: (said) => setImmediate(() => isOpen && hears(structuredClone(said))) };
+    const self = { parent: page, location: new URL(APP), Worker: Real, Blob: class { constructor([text]) { this.text = text; } }, URL: { createObjectURL: ({ text }) => texts.push(text) - 1 }, addEventListener: (_, does) => (heard = does) };
+    self.self = self;
+    runInNewContext(frameText(), self);
+    setImmediate(loaded);
+    return { post: (said) => setImmediate(() => heard({ source: page, origin: APP, data: structuredClone(said) })), close: () => ((isOpen = false), workers.forEach((one) => one.terminate())) };
+  };
+}
+
+test('a loop that never ends is stopped within a second of the press and of its time, with what it printed, and the next runs at once', async () => {
+  const workers = new Set();
+  const run = new PageRunner(openedInNode(workers), { runs: 1, ready: 3 }).language({ by: 'JavaScript' });
+  try {
+    const stop = new AbortController();
+    const going = run('console.log("before");\nwhile (true) {}', stop.signal);
+    await new Promise((done) => setTimeout(done, 500));
+    const pressed = performance.now();
+    stop.abort();
+    const came = await going;
+    assert.ok(performance.now() - pressed < 1000);
+    assert.deepEqual([came.output, came.stopped], ['before\n', STOPPED]);
+    const late = await run('for (;;) console.log("again");', new AbortController().signal);
+    assert.ok(late.ms < 2000 && late.stopped === 'It ran longer than 1 seconds.', late.stopped);
+    assert.deepEqual([late.cut, late.output.length <= MOST_PRINTED, /^(again\n)+/.test(late.output)], [true, true, true]);
+    const next = await run('console.log("next");', new AbortController().signal);
+    assert.deepEqual([next.output, next.exit, next.stopped], ['next\n', 0, null]);
+  } finally {
+    await Promise.all([...workers].map((one) => one.terminate()));
+  }
+});
+
+test('a program finds none of the worker’s own names, and may take any for itself', async () => {
+  const { output, errors } = await ran('console.log(typeof gathering, typeof printed, typeof WORKER, typeof say);\nconst wait = 1, end = 2, shown = 3, name = 4;\nlet say = wait + end + shown + name;\nconsole.log(say);');
+  assert.deepEqual([output, errors], ['', 'line 1\nReferenceError: Cannot access \'say\' before initialization\n']);
+  assert.equal((await ran('console.log(typeof gathering, typeof printed, typeof WORKER);\nconst say = 1, end = 2, name = 4;\nconsole.log(say + end + name);')).output, 'undefined undefined undefined\n7\n');
+});

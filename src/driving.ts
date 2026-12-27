@@ -1,5 +1,5 @@
 // What an agent beside the person may do with what runs: play or pause the run of the code worked on and change its speed, run a
-// program, check an answer, and play, step and set a simulation. Each is done as the person's command does it, in
+// program and stop it, check an answer, and play, step and set a simulation. Each is done as the person's command does it, in
 // the part that is before them, since it is their screen that shows it. Pure but for what it is handed.
 
 import type { ImmediatePanel } from '../../moonglass/src/core/immediate.ts';
@@ -129,11 +129,18 @@ export const drivesOn = ({ bench, check, run, simulation, open }: Driving): Act[
     name: 'run',
     takes: '',
     shows: true,
-    says: 'Runs the cell in focus, as Run under it and Ctrl+Enter do: a program on their computer (its first run asks them first), a shader drawn again, a recipe cooked, assembly to its end. screen.md says what came of it.',
+    says: 'Runs the cell in focus, as Run under it and Ctrl+Enter do: a program in the page, where its language runs there, or on their computer (its first run asks them first), a shader drawn again, a recipe cooked, assembly to its end. screen.md says what came of it.',
     run: () => {
       if (!run()) return 'There is nothing here to run.';
       if (bench.source) open('output');
     },
+  },
+  {
+    name: 'stop',
+    takes: '',
+    shows: true,
+    says: 'Stops the program that runs in the page, as Stop in place of Run does. What it printed is kept. One that runs on their computer ends by itself after ten seconds.',
+    run: () => bench.stopProgram() ?? undefined,
   },
   {
     name: 'check',

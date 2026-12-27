@@ -51,6 +51,37 @@ export interface Came {
   gpu?: string | null;
   /** What did it where its own language could not be run here, in words: `on the processor, which stands in for …`. */
   stood?: string;
+  /** What ran it and where; none in a run kept from before this was said. */
+  by?: By;
+}
+/** What ran a program: its name, with its version where it has one, and where it ran: in the page, on the graphics card, or on the computer
+ *  by a tool that is installed there. */
+export interface By {
+  name: string;
+  where: 'page' | 'card' | 'machine';
+  /** On the computer with no wall round it, as whoever is here said it may. */
+  open?: true;
+}
+/** Why a run was stopped where somebody stopped it, by Stop or by the act. */
+export const STOPPED = 'It was stopped before it ended.';
+
+/** Where a program ran and what ran it, as the line over its output goes on: `, in the page, by …`. */
+export function placeSaid({ by, gpu, stood }: Pick<Came, 'by' | 'gpu' | 'stood'>): string {
+  // One kept from before is shown as it was.
+  if (!by) return gpu ? `, on ${gpu}` : stood ? `, ${stood}` : '';
+  // A card that does not say its name is called just that.
+  if (by.where === 'card') return `, on your graphics card${gpu && gpu !== 'the graphics card' ? ` (${gpu})` : ''}`;
+  const place = by.where === 'page' ? 'in the page' : `on this computer, ${by.open ? 'with no wall' : 'behind a wall'}`;
+  return `, ${place}, ${stood ?? `by ${by.name}`}`;
+}
+
+/** The most letters of what was printed that are drawn at once: more would hold the page up. */
+export const MOST_SEEN = 60_000;
+/** What is drawn of a text that was printed: all of it, or its beginning up to a whole line, and then how many letters there are in all. */
+export function seenOf(text: string): { text: string; of: number | null } {
+  if (text.length <= MOST_SEEN) return { text, of: null };
+  const at = text.lastIndexOf('\n', MOST_SEEN);
+  return { text: text.slice(0, at > 0 ? at : MOST_SEEN), of: text.length };
 }
 
 /** How a language whose own tool is not on this computer is run by another that is: a few words swapped, and what they stand for put
@@ -315,6 +346,7 @@ const why = (errors: string): string => errors.trim().split('\n').findLast((line
 export function answerOf(lab: Pick<ProgramLab, 'tests' | 'expect' | 'done'>, came: Came): Answer {
   const no = (says: string): Answer => ({ right: false, says });
   if (came.stage === 'build') return no(`It could not be built. ${why(came.errors.replace(/\n\s*\|.*$/gm, '').split('\n').filter((line) => /error/i.test(line)).slice(0, 1).join('')) || 'Output says why.'}`);
+  if (came.stopped === STOPPED) return no('It was stopped before it ended, so there is no answer to look at. Check it again.');
   if (came.stopped) return no(`It was stopped: ${came.stopped.replace(/^It\b/, 'it')} Is there a loop that never ends?`);
   const { cases, words } = readOutput(came.output);
   const wrong = cases.find((one) => !one.ok);
