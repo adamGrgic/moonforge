@@ -2062,7 +2062,8 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
   flex: 1;
 }
 
-/* While the list of what was deleted is open, the notices stand behind it: just under the shade of the kit's dialog, which is at 80. */
+/* While the list of what was deleted, Tidy names or New lessons is open, the notices stand behind it: just under the shade of the kit's
+   dialog, which is at 80. */
 :root[data-notices-behind] {
   --mg-toast-z: 79;
 }
