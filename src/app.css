@@ -2550,10 +2550,11 @@ html:root {
 
 
 /* Nothing on the page scrolls sideways, Ask open or not: the column beside the notebook gives up room before the notebook does, and the
-   notebook's head wraps (a line's note for screen readers is held inside its line by the kit's Outline). */
+   notebook's head wraps (a line's note for screen readers is held inside its line by the kit's Outline). In a window too narrow for the
+   three, the column is what is left beside the index and the notebook's 300px, so that no line in it ends past the window's edge. */
 .pg-side {
   flex: 0 1 380px;
-  min-width: 280px;
+  min-width: min(280px, 100% - 300px);
 }
 .pg-main {
   min-width: 300px;

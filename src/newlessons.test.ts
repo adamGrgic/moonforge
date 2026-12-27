@@ -292,12 +292,14 @@ test('the agent is told what is offered, and does both by an act: put in with a 
   const treeOf = treesOf(kept);
   const no = () => Promise.resolve(false);
   const backs: (() => void)[] = [];
-  const act = (free: boolean) => changesOn({ places, treeOf, bench: new Bench(keptIn(kept, places.part.id), places.part.begins), ask: { sure: () => Promise.resolve(true), change: no }, free: () => free, undone: () => {}, made: () => {}, tidy: () => Promise.resolve(null), putIn: (_, back) => void backs.push(back) }).find((one) => one.name === 'offer')!;
+  const parts: string[] = [];
+  const act = (free: boolean) => changesOn({ places, treeOf, bench: new Bench(keptIn(kept, places.part.id), places.part.begins), ask: { sure: () => Promise.resolve(true), change: no }, free: () => free, undone: () => {}, made: () => {}, tidy: () => Promise.resolve(null), putIn: (_, back, part) => (backs.push(back), void parts.push(part)) }).find((one) => one.name === 'offer')!;
   const run = (given: Record<string, unknown>, free = true) => act(free).run({ act: 'offer', ...given }, { project: own.id, open: true });
   assert.match(projectsSaid(places, treeOf), /Mine \(part id \w+\).*2 new lessons in Numbers are offered there: Lesson e, Lesson f/);
   assert.match(String(run({})), /take=true/);
   assert.match((run({ take: true }) as { done: string }).done, /Lesson e.*Lesson f/);
   assert.equal(names(tree()).length, 6);
+  assert.deepEqual(parts, [own.id], 'told with the part they are in, whose line the keyboard is on after Undo');
   backs[0]!();
   assert.equal(names(tree()).length, 4);
   // Where they are still to be had is said by the act and by the list in the same words, which do not end on the menu's ellipsis.

@@ -4,16 +4,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import type { Dock } from '../../moonglass/src/core/dock.ts';
+import { activate, dock, group, split } from '../../moonglass/src/core/dock.ts';
 import type { Kept } from '../../moonglass/src/core/kept.ts';
-import { doAct } from './ask/helper.ts';
+import { doAct, Helper } from './ask/helper.ts';
 import { Bench } from './bench.ts';
 import { moveIn } from './changing.ts';
 import type { Pack, Taught } from './course/packs.ts';
 import { packsOf } from './course/packs.ts';
-import { drivesOn } from './driving.ts';
+import { drivesOn, type HintShown, noHint, showsHint } from './driving.ts';
 import { ranAll } from './notebook.ts';
+import { openOnPage, pageDock } from './page.ts';
 import { keptIn, Places, shipped, treeIn } from './places.ts';
-import { cellsIn, screenOf } from './seen.ts';
+import { cellsIn, lessonInSight, screenOf } from './seen.ts';
 import { sharedHere, stepIn } from './shared.ts';
 import type { Tree } from './tree.ts';
 import { SETS, teach } from './tree.ts';
@@ -178,6 +181,36 @@ test('the agent opens the next hint by its act, and the person can undo it; an o
   assert.match(act.says, /stuck[\s\S]*offer[\s\S]*only once they/, 'it offers, and opens one only where they want it');
 });
 
+test('once a hint of the agent’s is undone, all that it reads says that it is closed, and has its words no more', () => {
+  const { starts, one } = begun('hm');
+  const bench = starts();
+  const undo: (() => string | null)[] = [];
+  const acts = drivesOn({ bench, check: () => Promise.resolve(), run: () => false, simulation: () => null, open: () => {}, hinted: (_, back) => void undo.push(back), undone: (was, now) => helper.undone(was, now) });
+  const helper: Helper = new Helper({ id: 'app', project: () => 'here', role: '', screen: () => screenOf(bench, about), listen: () => () => {}, acts });
+  /** An act as the agent's server hands it over. */
+  const does = (act: string) => (helper as unknown as { act: (given: object, project: string) => void }).act({ act }, 'here');
+  const last = /## The last thing you did here\n\n(.*)/;
+  does('hint');
+  assert.match(helper.screen(), /Hints opened: 1 of 3\./);
+  assert.match(last.exec(helper.screen())![1]!, /Hint 1 of 3 is open: What do two sums/);
+  assert.equal(undo[0]!(), null);
+  // The count was right before this was mended: it had the words from what came of its last act.
+  assert.match(helper.screen(), /Hints opened: 0 of 3\./);
+  assert.ok(!helper.screen().includes(ONE[0]!));
+  assert.equal(last.exec(helper.screen())![1], 'They closed hint 1 of 3 again with Undo: it is not open now.');
+  // One that stays open, as the hint after it was opened since, is told as it is.
+  does('hint');
+  bench.showHint(one);
+  assert.match(undo[1]!()!, /opened since/);
+  assert.match(last.exec(helper.screen())![1]!, /Hint 1 of 3 is open: What do two sums/);
+  // What it did since stays what it did last.
+  does('hint');
+  does('stop');
+  assert.equal(undo[2]!(), null);
+  assert.match(helper.screen(), /Hints opened: 2 of 3\./);
+  assert.equal(last.exec(helper.screen())![1], 'Not done: No program is running.');
+});
+
 test('what the agent reads says how many hints are open of how many and the words of those, and never one that is not open', () => {
   const { starts, one, two } = begun('hh');
   const bench = starts();
@@ -202,6 +235,73 @@ test('a step that is folded and waits for the one above has no hint to show, and
   const bench = starts();
   assert.deepEqual([bench.hintsOf(two), bench.showHint(two)], [{ open: [], of: 0 }, null]);
   assert.ok(!screens(bench)[1]!.includes('of 2.'));
+});
+
+test('with something else in front of the lesson no hint is opened, by the command or by the agent, and where they are is said', () => {
+  const { starts, one } = begun('hn');
+  const bench = starts();
+  const front = (view: string): Dock => activate(openOnPage(pageDock(), view), view);
+  const isSeen = (state: Dock, paged = true, blank = true) => lessonInSight(state, paged, () => blank);
+  const beside = dock(split('whole', 'row', { ratio: 0.5 }, group('code', ['notebook', 'made']), group('see', ['lesson'])));
+  for (const [what, state, seen] of [
+    ['the lesson', pageDock(), true],
+    ['a simulation', front('made'), false],
+    ['a kept output', front('artifacts'), false],
+    ['the program in a panel of its own, which has no hints under it', front('program'), false],
+    ['the Lesson panel', front('lesson'), true],
+    ['a simulation, with the Lesson panel beside it', activate(beside, 'made'), true],
+  ] as const) assert.equal(isSeen(state), seen, what);
+  assert.deepEqual([isSeen(front('blank-1')), isSeen(front('blank-1'), true, false)], [false, true], 'a new tab, with nothing in it and with a lesson');
+  assert.equal(isSeen(front('made'), false), true, 'with the panels chosen in View it is as it was');
+
+  const behind = 'The hints are of the lesson behind this. Go back to it first.';
+  assert.deepEqual([noHint(bench, false), noHint(bench, true)], [behind, null]);
+  bench.open(bench.tree.add('simulation', 'Bouncing ball', null, { text: '<p>' }).id);
+  const acts = (seen: boolean) => drivesOn({ bench, check: () => Promise.resolve(), run: () => false, simulation: () => null, open: () => {}, hinted: () => assert.ok(seen), inSight: () => seen });
+  const hint = (seen: boolean) => doAct(acts(seen), { act: 'hint' }, { project: 'here', open: true }).said;
+  assert.equal(hint(false), `Not done: ${behind}`);
+  assert.deepEqual(bench.hintsOf(one).open, [], 'none is used up');
+  assert.match(hint(true), /Hint 1 of 3 is open/);
+  bench.open('hn-sum--s-three');
+  assert.equal(noHint(bench, false), 'three.py has no hints.', 'and hints that are nowhere are not said to be behind');
+  // Both ways ask whether the lesson is in sight.
+  const main = readFileSync(new URL('./main.tsx', import.meta.url), 'utf8');
+  assert.match(main, /const isLessonSeen = \(\) => lessonInSight\(app\.dock, paged\(\), tabbing\.blank\);/);
+  assert.match(main, /id: 'lab\.hint'[^\n]*\n\s*const why = noHint\(bench, isLessonSeen\(\)\);\n\s*if \(why\) return say\(why\);/);
+  assert.match(main, /\.\.\.drivesOn\(\{[\s\S]{0,900}?inSight: isLessonSeen,/);
+});
+
+test('with a lesson open that has no program, no hint is opened of the program of the lesson before it', () => {
+  const { starts, one } = begun('ho');
+  const bench = starts();
+  bench.open(bench.tree.add('lesson', 'Notes', null, { text: 'Only words.' }).id);
+  assert.equal(bench.code?.id, one, 'it is the file that is worked on still');
+  assert.match(noHint(bench)!, /^one\.py is of another lesson than the one that is open\. Go back to that one first\.$/);
+  bench.open(one);
+  assert.equal(noHint(bench), null);
+});
+
+test('a hint that is opened is brought into sight; one of the agent’s leaves the page where it is while they write on it, and the keyboard always', () => {
+  const box = (name: string, inside: readonly unknown[] = []) => ({ name, tagName: 'TEXTAREA', isContentEditable: false, matches: () => true, closest: () => null, contains: (one: unknown) => inside.includes(one) });
+  const [code, ask] = [box('code'), box('ask')];
+  const shows = (by: 'person' | 'agent', at: object | null, there = true) => {
+    const moved: unknown[] = [];
+    const asked: string[] = [];
+    const last = { closest: () => box('page', [code]), scrollIntoView: (how: unknown) => void moved.push(how) };
+    const frames: (() => void)[] = [];
+    showsHint('a-1', by, { page: { activeElement: at, querySelector: (which: string) => (asked.push(which), there ? last : null) }, frame: (then: () => void) => void frames.push(then) } as unknown as HintShown);
+    assert.deepEqual(moved, [], 'not before it is drawn');
+    frames.forEach((one) => one());
+    assert.deepEqual(asked, ['.mf-hints[data-file="a-1"] li:last-child']);
+    return moved;
+  };
+  const near = [{ block: 'nearest' }];
+  assert.deepEqual([shows('person', code), shows('person', null)], [near, near]);
+  assert.deepEqual([shows('agent', null), shows('agent', ask), shows('agent', code)], [near, near, []]);
+  assert.deepEqual(shows('agent', ask, false), [], 'where its page is not drawn, nothing moves');
+  const main = readFileSync(new URL('./main.tsx', import.meta.url), 'utf8');
+  assert.match(main, /hinted: \(says, back, file\) => \{\n\s*showsHint\(file, 'agent'\);/);
+  assert.match(main, /bench\.showHint\(id\);\n\s*showsHint\(id, 'person'\);/);
 });
 
 test('hints that are no list of words are left out, and the lesson is not', () => {

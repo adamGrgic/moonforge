@@ -51,6 +51,7 @@ import { classic, info } from './info.ts';
 import { isBlank, isPage, LEVEL, PAGE, PAGE_PANELS, pageDock, pagesOf } from './page.ts';
 import { pageTabs, type PageTabs } from './pagetabs.tsx';
 import { keptTabs } from './tabbed.ts';
+import { landOn } from './keyboard.ts';
 import { placeCommands } from './placecommands.ts';
 import { pageIndex } from './pageindex.ts';
 import { pageChrome } from './pagechrome.ts';
@@ -72,7 +73,7 @@ import { lineOf } from './dropping.ts';
 import { backSaid, waitsSaid } from './steps.ts';
 import { makesOn, placeOf, projectsSaid } from './making.ts';
 import { ASKS_FIRST, changesFreely, changesOn, takenBack } from './changing.ts';
-import { drivesOn, noHint, simulationSaid } from './driving.ts';
+import { drivesOn, noHint, showsHint, simulationSaid } from './driving.ts';
 import { askChange } from './offerview.tsx';
 import { lessonNamed } from './tidy.ts';
 import type { Code, Component, Kind } from './tree.ts';
@@ -88,7 +89,7 @@ import { answerOf, LANGUAGES, languageNamed } from './program.ts';
 import { ToolPacks } from './toolpacks.ts';
 import { Output, ProgramCode } from './programview.tsx';
 import { Picture } from './shader.ts';
-import { actsOn, aheadSaid, besideSaid, screenOf, seenPages, sightOf, simulationNow } from './seen.ts';
+import { actsOn, aheadSaid, besideSaid, lessonInSight, screenOf, seenPages, sightOf, simulationNow } from './seen.ts';
 import { sharedHere } from './shared.ts';
 import { Artifacts } from './artifactsview.tsx';
 import { Graphics } from './graphicsview.tsx';
@@ -523,6 +524,13 @@ const app: Template = {
     });
     /** What is in front of the lesson or in sight beside it, for what Ask is told and lists. */
     const sight = () => sightOf(app.dock, paged());
+    /** Whether the lesson that is open is before the person, with its hints. */
+    const isLessonSeen = () => lessonInSight(app.dock, paged(), tabbing.blank);
+    /** The first thing to be pressed in what the page has in front. */
+    const inFront = () => {
+      const view = document.getElementById(`view-${pagesOf(app.dock)?.active ?? 'notebook'}`);
+      return view && firstShownStop(view, 'button, a[href], textarea, [tabindex]');
+    };
     const openNow = () => panels.filter((one) => shownIn(app.dock.root).includes(one.id)).map((one) => one.title);
     /** The tree of a part: the one that is open as it is drawn, any other as it is kept. */
     const treeOf = (part: Part) => (part.id === places.part.id ? bench.tree : treeIn(kept, part));
@@ -583,7 +591,7 @@ const app: Template = {
           moved: (name, to, back) => app.toasts.add(`The agent moved ${name} to ${to}`, { ms: UNDO_MS, action: { label: 'Undo', run: () => staying(back) } }),
           renamed: (was, now, back) => app.toasts.add(`The agent renamed ${was} to ${now}`, { ms: UNDO_MS, action: { label: 'Undo', run: () => staying(back) } }),
           tidyDone: (renames, back) => app.toasts.add(`The agent renamed ${renames.length === 1 ? 'one name' : `${renames.length} names`} by Tidy names`, { ms: UNDO_MS, action: { label: 'Undo', run: () => staying(back) } }),
-          putIn: (says, back) => app.toasts.add(`The agent put ${says}`, { ms: UNDO_MS, action: { label: 'Undo', run: () => staying(back) } }),
+          putIn: (says, back, part) => app.toasts.add(`The agent put ${says}`, { ms: UNDO_MS, action: { label: 'Undo', run: () => (staying(back), landOn(part, inFront)) } }),
           free: () => changesFreely(kept),
           done: isLessonDone,
           made: () => bench.tell(),
@@ -599,10 +607,15 @@ const app: Template = {
           run: () => runCell(),
           simulation: playingNow,
           open: (id) => app.openView(id),
-          hinted: (says, back) => app.toasts.add(says, { ms: UNDO_MS, action: { label: 'Undo', run: () => {
-            const why = back();
-            if (why) say(why);
-          } } }),
+          hinted: (says, back, file) => {
+            showsHint(file, 'agent');
+            app.toasts.add(says, { ms: UNDO_MS, action: { label: 'Undo', run: () => {
+              const why = back();
+              if (why) say(why);
+            } } });
+          },
+          undone: (was, now) => helper.undone(was, now),
+          inSight: isLessonSeen,
         }),
       ],
     });
@@ -871,11 +884,11 @@ const app: Template = {
     app.commands.add({ id: 'lab.check', name: 'Check my answer', run: () => void check().catch((error: Error) => app.toasts.add(error.message, { kind: 'error' })) });
     // The next hint of the program worked on, opened and brought into sight.
     app.commands.add({ id: 'lab.hint', name: 'Show a hint', run: () => {
-      const why = noHint(bench);
+      const why = noHint(bench, isLessonSeen());
       if (why) return say(why);
       const { id } = bench.code!;
       bench.showHint(id);
-      requestAnimationFrame(() => document.querySelector(`.mf-hints[data-file="${id}"] li:last-child`)?.scrollIntoView({ block: 'nearest' }));
+      showsHint(id, 'person');
     } });
     // A cell run and shown, with no score: the piece in focus on the page; beside the panels, the program, or the run to its end.
     app.commands.add({ id: 'cell.run', name: 'Run this cell', run: () => void (runCell() || say('There is nothing here to run.')) });

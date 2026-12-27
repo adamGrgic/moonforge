@@ -36,6 +36,17 @@ import type { Writing } from './writing.ts';
 import { lineOf, writingsIn } from './writing.ts';
 
 const WHERE = 'moonforge.where';
+/** Whether it is seen by itself, over the file that is worked on: a simulation, or an output that was kept. */
+const isAlone = (one: Component): boolean => one.kind === 'simulation' || one.kind === 'artifact';
+/** The file that was worked on as `WHERE` was last said; null where it says none. */
+function underIn(said: string | null): string | null {
+  try {
+    const { code } = JSON.parse(said ?? '') as { code?: unknown };
+    return typeof code === 'string' ? code : null;
+  } catch {
+    return null;
+  }
+}
 /** Said under a cell whose code was changed while its Check my answer ran: what it found is of other code, and is thrown away. */
 export const CHECK_CHANGED = 'The code was changed while it was checked. Check it again.';
 /** Said under a shader whose check ran while another cell was opened: the picture looked at may not be of its code, and is thrown away. */
@@ -228,6 +239,9 @@ export class Bench {
     this.shaderProblems = [];
     // Before there was a tree, the lab that was open was kept, whose code has the same id.
     const was = this.tree.get(kept.read('moonforge.open') ?? kept.read('moonforge.lab'));
+    // What is seen by itself was opened over a file, which is open behind it still.
+    const under = was && isAlone(was) ? this.tree.get(underIn(kept.read(WHERE))) : null;
+    if (isCode(under)) this.code = this.shown[under.kind] = under;
     this.put(was && was.kind !== 'folder' ? was : (this.tree.listed().find(isCode) ?? null));
     this.beginSteps();
     if (this.follows) this.goWhere(kept.read(WHERE));
@@ -241,9 +255,10 @@ export class Bench {
     }
     this.tell();
   }
-  /** Where in each run we are, for the other windows: said as the person goes there, and not as a run begins. */
+  /** Where in each run we are, for the other windows, and the file worked on, for the next time: said as the person goes there, and not as
+   *  a run begins. */
   private sayWhere(): void {
-    this.kept.write(WHERE, JSON.stringify({ assembly: [this.assembly?.id, this.at], recipe: [this.recipe?.id, this.kitchen.play.at], seen: this.seen }));
+    this.kept.write(WHERE, JSON.stringify({ assembly: [this.assembly?.id, this.at], recipe: [this.recipe?.id, this.kitchen.play.at], seen: this.seen, code: this.code?.id }));
   }
   private goWhere(said: string | null): void {
     try {
@@ -455,6 +470,7 @@ export class Bench {
     if (!one || one.kind === 'folder') return;
     this.kept.write('moonforge.open', id);
     this.put(one);
+    if (isAlone(one)) this.sayWhere();
     this.beginSteps();
     this.tell();
   }

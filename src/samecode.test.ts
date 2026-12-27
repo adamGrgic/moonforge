@@ -2,6 +2,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { sameCode } from './samecode.ts';
 import type { Code } from './tree.ts';
 
@@ -126,6 +127,14 @@ test('assembly, a shader and a recipe: each by its own comments, a colour of a r
     ['another colour', 'fill colour=#aabbcc # red', 'fill colour=#aabbcd # red'],
     ['another colour with a space before it', 'fill #aabbcc', 'fill #aabbcd'],
   ], 'recipe');
+});
+
+test('what stable.py begins with is the same code with the line that says what -0.0 is and without it, so whoever had it right keeps their mark', () => {
+  const lesson = readFileSync(new URL('../courses/26-probml/04-loss.md', import.meta.url), 'utf8');
+  const now = /^```python start stable\.py[^\n]*\n([\s\S]*?)^```/m.exec(lesson)![1]!;
+  const before = now.replace(/^# [^\n]*-0\.0[^\n]*\n(?=print\('sure and right:')/m, '');
+  assert.notEqual(now, before);
+  assert.ok(same('stable.py', before, now));
 });
 
 test('in a language that is not known, or where the language is another, only the same letters are the same', () => {

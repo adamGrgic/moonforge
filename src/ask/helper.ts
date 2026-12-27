@@ -617,6 +617,14 @@ export class Helper {
     this.look();
     this.tell();
   }
+  /** The person undid what it did, which it was told in the words `was`: where those are still what came of its last act, it reads `now` in
+   *  their place. What was said in the conversation stays there. */
+  undone(was: string, now: string): void {
+    if (!this.outcome.includes(was)) return;
+    this.outcome = now;
+    this.look();
+    this.tell();
+  }
 }
 
 const FENCE = /^```([\w-]*)[^\n]*\n([\s\S]*?)^```\s*$/gm;
