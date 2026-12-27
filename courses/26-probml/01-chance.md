@@ -110,7 +110,7 @@ print('@bars draws-of-the-cat-sat', counts)
 ```
 
 ## Cut the line once
-`pick` takes the chances away from `u` one by one, every time it draws. A model draws thousands of words from one hat of fifty thousand, and does all that again for each.
+`pick` takes the chances away from `u` one by one, every time it draws. Draw thousands of words from one hat of fifty thousand, and `pick` does all that again for each.
 
 Work it out once instead: the **running total** of the chances, which says where each word's piece ends. Then a draw only looks for the first end above `u`.
 

@@ -270,7 +270,7 @@ def hats(counts):
 ## Write like the text
 Now turn it round, and write. Begin with a word. Draw the next from its hat, then the next from the hat of that one, and on. The pieces are those of the part before this one, Drawing by chance: `random()` and `pick`.
 
-What comes out was never in the text. Every pair of words in it was.
+What comes out need not stand in the text. Every pair of words in it does.
 
 > **Further.** Write `babble(first, n, start)`: `n` words in all, the first given, each next one drawn with `pick(row, random())` from the seed `start`.
 

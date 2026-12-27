@@ -589,10 +589,10 @@ check('two wheels, as total gives', lambda: total_of([[0, 0, 0, 10], [1, 2]]), t
 check('three coins', lambda: total_of([[0, 1]] * 3), {0: 0.125, 1: 0.375, 2: 0.375, 3: 0.125})
 check('three dice, what to expect', lambda: expect(total_of([_die] * 3)), 10.5)
 check('three dice, a 3', lambda: total_of([_die] * 3)[3], 1 / 216)
-check('the factor', lambda: 3 ** 0.5 if abs(FACTOR - 3 ** 0.5) < 0.01 else FACTOR, 3 ** 0.5)
+check('the factor, to two places: how many times the give or take of one spin', lambda: FACTOR is not None and abs(FACTOR - 3 ** 0.5) < 0.01)
 ```
 ```done
-The root of 3, about 1.73, and not 3: highs and lows partly cancel. Spin a wheel n times, and the mean grows n times, the deviation only the root of n. The next parts of this course are not written yet.
+The root of 3, about 1.73, and not 3: highs and lows partly cancel. Spin a wheel n times, and the mean grows n times, the deviation only the root of n. Samples, the next part, is not written yet. Probability for ML is, and goes on from here.
 ```
 ```python answer
 def total(a, b):

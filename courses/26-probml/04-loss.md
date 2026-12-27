@@ -284,7 +284,7 @@ check('the order you decided', lambda: list(ORDER), ['leaning', 'one', 'halves']
 check('and the entropies agree', lambda: sorted(ORDER, key=lambda name: entropy(hats[name]), reverse=True) == list(ORDER))
 ```
 ```done
-The halves are least unsure, at 1 bit: two words are left out entirely, and that rules out the most. A hat that leaves every word some chance stays unsure, even where it leans.
+The halves are least unsure, at 1 bit: two words are left out entirely, and that rules out the most. The other two leave every word some chance, and are less sure, though both lean.
 ```
 ```python answer
 import math
