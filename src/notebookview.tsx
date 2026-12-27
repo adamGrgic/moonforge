@@ -32,7 +32,7 @@ import { focusOf } from './page.ts';
 import { Update } from './panels.tsx';
 import type { Judged } from './steps.ts';
 import { introOf, stepAfter } from './steps.ts';
-import type { Visuals } from './visualsview.tsx';
+import type { Leans, Visuals } from './visualsview.tsx';
 import { useInk, visualProse } from './visualsview.tsx';
 import type { Writing } from './writing.ts';
 import { beganAs, putIn, standsAt } from './writing.ts';
@@ -93,6 +93,8 @@ export interface NotebookProps {
   show?: (html: string) => Promise<string>;
   /** On the page, the lines of a lesson that builds a step of the hall; null where there is no hall (hall/here.tsx). */
   hall?: OnPage | null;
+  /** The lessons a text cell says it leans on, by their ids. */
+  leans: Leans;
 }
 
 /** Words being written, and the lesson, or the folder or file with no lesson yet, beside which they are kept. */
@@ -101,7 +103,7 @@ interface Kept {
   one: Writing;
 }
 
-export function Notebook({ app, bench, light, lightHeard, onOpen, onLesson = onOpen, onFile, focus, onward, packs, failed, show, hall }: NotebookProps) {
+export function Notebook({ app, bench, light, lightHeard, onOpen, onLesson = onOpen, onFile, focus, onward, packs, failed, show, hall, leans }: NotebookProps) {
   const works = useMemo(() => new Works(app, light), []);
   useHeard(bench.listen);
   useHeard(works.listen);
@@ -267,7 +269,7 @@ export function Notebook({ app, bench, light, lightHeard, onOpen, onLesson = onO
   );
   // What a text cell shows besides its words: the lesson's figures, its diagrams, tables and simulations (visualsview.tsx).
   const ink = useInk();
-  const visuals: Visuals | undefined = show ? { app, show, ink, figures: (lesson ? tree.labOf(lesson)?.figures : undefined) ?? {} } : undefined;
+  const visuals: Visuals | undefined = show ? { app, show, ink, leans, figures: (lesson ? tree.labOf(lesson)?.figures : undefined) ?? {} } : undefined;
   /** Where a piece of assembly stands at the step it is stepped to; null before anyone steps, and as it is written. */
   const stood = (at: number): Standing | null => {
     const step = ran[at] ? steppingAt(at).at : null;
@@ -396,7 +398,7 @@ export function Notebook({ app, bench, light, lightHeard, onOpen, onLesson = onO
           >
             {piece.file && <DraftLine bench={bench} id={piece.file} />}
             {piece.kind === 'words' ? (
-              (writingAt(cells[at]!) ?? <Words text={piece.text} visuals={visuals} onEdit={() => begin(cells[at]!, at, false)} />)
+              (writingAt(cells[at]!) ?? <Words text={bench.inWords(piece.text, lesson)} visuals={visuals} onEdit={() => begin(cells[at]!, at, false)} />)
             ) : piece.file && waiting.has(piece.file) ? (
               // A step that goes on from the one above waits for it: one quiet line, its code neither shown nor reached, until the step
               // above is right, and then it begins as what was written there.

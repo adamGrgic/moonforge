@@ -13,6 +13,8 @@ import type { Differs } from './updates.ts';
 import { fieldName } from './updates.ts';
 import { isCode } from './tree.ts';
 import { explained, MEMORY_FROM, MEMORY_SIZE, REGISTERS, wordAt } from './riscv.ts';
+import type { Leans } from './visualsview.tsx';
+import { LeansOn } from './visualsview.tsx';
 
 /** A file named in a lesson, where a notebook has it whole: its name, which opens it. */
 function FileName({ bench, lesson, name, onOpen }: { bench: Bench; lesson: Component; name: string; onOpen: (id: string) => void }) {
@@ -105,7 +107,7 @@ export function Update({ app, bench, title, onLesson }: { app: MoonGlass; bench:
   );
 }
 
-export function Lesson({ app, bench, onOpen, onLesson }: { app: MoonGlass; bench: Bench; onOpen: (id: string) => void; onLesson: (id: string) => void }) {
+export function Lesson({ app, bench, leans, onOpen, onLesson }: { app: MoonGlass; bench: Bench; leans: Leans; onOpen: (id: string) => void; onLesson: (id: string) => void }) {
   useHeard(bench.listen);
   const { answer, series, lesson, refusal } = bench;
   const lab = bench.tree.labOf(lesson);
@@ -146,7 +148,7 @@ export function Lesson({ app, bench, onOpen, onLesson }: { app: MoonGlass; bench
       <DraftLine bench={bench} id={lesson.id} />
       {bench.code && <DraftLine bench={bench} id={bench.code.id} />}
       <h2>{bench.tree.titleOf(lesson)}</h2>
-      {edits ? <MarkdownEditor label="The lesson" value={text} onChange={(said) => (setWriting(lesson.id), bench.write(lesson.id, said))} groups={[]} kinds={[]} placeholder="What is it, why is it so, and what is there to try?" /> : <Prose source={text} look="article" fences={{ file: ({ text: name }) => <FileName bench={bench} lesson={lesson} name={name.trim()} onOpen={onOpen} /> }} />}
+      {edits ? <MarkdownEditor label="The lesson" value={text} onChange={(said) => (setWriting(lesson.id), bench.write(lesson.id, said))} groups={[]} kinds={[]} placeholder="What is it, why is it so, and what is there to try?" /> : <Prose source={bench.inWords(text, lesson)} look="article" fences={{ file: ({ text: name }) => <FileName bench={bench} lesson={lesson} name={name.trim()} onOpen={onOpen} />, learn: ({ text: ids }) => <LeansOn text={ids} leans={leans} /> }} />}
       {!edits && lab && ('check' in lab || (lab.kind === 'program' && (lab.tests || lab.expect))) && (
         <button type="button" class="mg-control mg-button mf-check" onClick={() => app.run('lab.check')}>
           Check my answer

@@ -3,6 +3,8 @@
 // course can be added with no change to the app. What cannot be read is left out.
 
 import { earlierOf } from '../earlier.ts';
+import type { Brought } from '../hall/chosen.ts';
+import { broughtOf } from '../hall/chosen.ts';
 import { isNeed } from '../hall/data.ts';
 import type { ProgramLab, RecipeLab, ShaderLab } from '../labs.ts';
 import type { Language, Stand } from '../program.ts';
@@ -111,10 +113,10 @@ export function standsOf(said: unknown): Record<string, Stand> {
 }
 
 /** Those that came with the app; none where its page is alone. `known` where they were read: only then is a course that is not among
- *  them one that ships no longer. */
-export async function packs(): Promise<{ courses: Pack[]; stands: Record<string, Stand>; known: boolean }> {
-  const said = (await fetch('courses/index.json').then((one) => (one.ok ? one.json() : {}), () => ({})).catch(() => ({}))) as { courses?: unknown; stands?: unknown };
+ *  them one that ships no longer. `hall` is the factory a package beside the app brought, null where none did. */
+export async function packs(): Promise<{ courses: Pack[]; stands: Record<string, Stand>; known: boolean; hall: Brought | null }> {
+  const said = (await fetch('courses/index.json').then((one) => (one.ok ? one.json() : {}), () => ({})).catch(() => ({}))) as { courses?: unknown; stands?: unknown; hall?: unknown };
   // The languages first: a lesson in one nobody knows is left out.
   const stands = standsOf(said.stands);
-  return { courses: packsOf(said.courses), stands, known: Array.isArray(said.courses) };
+  return { courses: packsOf(said.courses), stands, known: Array.isArray(said.courses), hall: broughtOf(said.hall) };
 }

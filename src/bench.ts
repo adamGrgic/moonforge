@@ -17,6 +17,7 @@ import { Kitchen } from './engine/kitchen.ts';
 import type { HallFile, Roles } from './hall/file.ts';
 import type { Bound, By, Measured } from './hall/measured.ts';
 import { boundTo, givenFor, handedOver, measuredOf, standingOf } from './hall/measured.ts';
+import { named, namesUsed } from './hall/named.ts';
 import { Playhead, whichever } from './playhead.ts';
 import type { Folder } from './notebook.ts';
 import { piecesOf } from './notebook.ts';
@@ -565,6 +566,22 @@ export class Bench {
   factory: HallFile | null = null;
   /** The roles of that factory: which steps act, and so hand a result over. */
   roles: Roles | null = null;
+  /** Told as a lesson of the factory is run: whoever runs one before they chose a factory works on the one that ships, and has it. */
+  onHall: () => void = () => {};
+  /** Whether what is open is a lesson of the factory, whose words may use its names. */
+  private isOfHall(one: Component | null): boolean {
+    const lab = this.tree.labOf(one);
+    return lab?.kind === 'program' && !!lab.hall;
+  }
+  /** The words of a lesson as they are shown: with the factory's own names where it says them by braces. What is written stays as it is.
+   *  `plain`, for a line that is no Markdown. */
+  inWords(text: string, lesson = this.lesson, plain = false): string {
+    return this.factory && this.roles && this.isOfHall(lesson) ? named(text, this.factory, this.roles, plain) : text;
+  }
+  /** The names the words of a lesson use by braces, each with what it stands for here. */
+  namesIn(text: string, lesson = this.lesson): [string, string][] {
+    return this.factory && this.roles && this.isOfHall(lesson) ? namesUsed(text, this.factory, this.roles) : [];
+  }
   /** The checks that ended and are not said yet, by their file: what each was of as it began, who asked for it, and what it handed over. */
   private readonly checks = new Map<string, { of: Bound; by: By; printed: string[] }>();
   private by: By = 'person';
@@ -594,6 +611,7 @@ export class Bench {
     const lab = this.tree.labOf(this.tree.get(id));
     if (lab?.kind !== 'program') return this.programs.run({ id, name }, code);
     if (lab.hall && endingOf(name) === 'py' && !this.factory) return this.programs.refuse(id, 'This lesson works on what a factory makes, and there is no factory here yet.');
+    if (lab.hall) this.onHall();
     const given = givenFor(this.factory, name, lab.hall);
     const began = checked ? { of: boundTo(code, lab, given), by: this.by } : null;
     this.checks.delete(id);
@@ -649,6 +667,9 @@ export class Bench {
   said(answer: Answer, of?: { file: string; text: string; open?: boolean } | null): Answer {
     const check = of ? this.checks.get(of.file) : undefined;
     if (of) this.checks.delete(of.file);
+    // What is said once it is right is the lesson's own words, with the factory's names as in the rest of them.
+    const says = of && answer.right ? this.inWords(answer.says, this.tree.get(of.file)) : answer.says;
+    if (says !== answer.says) answer = { ...answer, says };
     const thrown = !of ? null : this.codeOf(of.file) !== of.text ? CHECK_CHANGED : of.open && this.code?.id !== of.file ? CHECK_LEFT : check ? this.changedSince(of.file, check.of) : null;
     if (of && thrown) {
       answer = { right: false, says: thrown };

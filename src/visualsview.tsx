@@ -9,11 +9,36 @@ import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import type { ProseFence, ProseProps } from '../../moonglass/src/preact/index.ts';
 import { DiagramView, PageFrame } from '../../moonglass/src/preact/index.ts';
 import { refusedHeard } from './contract.ts';
-import { acrossWidth, asFigures, DIAGRAM_TEXT, drawnIn, inked, inkFor, readDiagram, simSays } from './visuals.ts';
+import { acrossWidth, asFigures, DIAGRAM_TEXT, drawnIn, idsIn, inked, inkFor, readDiagram, simSays } from './visuals.ts';
+
+/** A lesson that another leans on, by its id: its name, and what opens it; null where no course here has it. */
+export type Leans = (lesson: string) => { name: string; open: () => void } | null;
+
+/** The lessons one leans on, a `learn` block of its words, as a line of links by their names. One that no course here has is left out:
+ *  there is nothing it could open. */
+export function LeansOn({ text, leans }: { text: string; leans: Leans }) {
+  const all = idsIn(text).flatMap((id) => leans(id) ?? []);
+  if (!all.length) return null;
+  return (
+    <p class="nb-leans">
+      Leans on:{' '}
+      {all.map(({ name, open }, at) => (
+        <span key={name}>
+          {at > 0 && ', '}
+          <button type="button" class="mf-step" onClick={open}>
+            {name}
+          </button>
+        </span>
+      ))}
+    </p>
+  );
+}
 
 /** What the notebook is given to draw visuals with: the app, the figures of the lesson that is open, and how a page is shown. */
 export interface Visuals {
   app: MoonGlass;
+  /** The lessons a lesson leans on, by their ids. */
+  leans: Leans;
   /** The figures the lesson came with, by the address its words give them. */
   figures?: Readonly<Record<string, string>>;
   /** The look's words ink, which an SVG figure is drawn in (`useInk`). */
@@ -133,7 +158,7 @@ function Sim({ code, show }: { code: string; show: Visuals['show'] }) {
 
 /** What Prose is handed to draw a text cell with its visuals: the words, with a figure for each image alone on its line, and the
  *  fences, charts and images it draws them by. */
-export function visualProse({ app, figures = {}, show, ink = inkOfPage() }: Visuals, words: string): Pick<ProseProps, 'source' | 'fences' | 'charts' | 'resolveImage'> {
+export function visualProse({ app, figures = {}, leans, show, ink = inkOfPage() }: Visuals, words: string): Pick<ProseProps, 'source' | 'fences' | 'charts' | 'resolveImage'> {
   // An SVG figure is still an image of a data address, its ink the look's put into its words: never markup on the page.
   const image = (src: string): string | null => (figures[src] ? inked(figures[src], ink) : null);
   const diagram: ProseFence = ({ text }) => <FittedDiagram text={text} app={app} />;
@@ -150,5 +175,6 @@ export function visualProse({ app, figures = {}, show, ink = inkOfPage() }: Visu
       </figure>
     );
   };
-  return { source: asFigures(words), fences: { diagram, sim, figure }, charts: true, resolveImage: image };
+  const learn: ProseFence = ({ text }) => <LeansOn text={text} leans={leans} />;
+  return { source: asFigures(words), fences: { diagram, sim, figure, learn }, charts: true, resolveImage: image };
 }

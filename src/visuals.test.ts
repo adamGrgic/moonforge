@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { diagramSaid, diagramWidth, layDiagram } from '../../moonglass/src/core/diagram.ts';
-import { acrossWidth, asFigures, DIAGRAM_TEXT, diagramWords, drawnIn, FIGURE_INK, INK, inked, inkedSvg, inkFor, isFigureAddress, svgAddress, figuresIn, isOwnFigure, readDiagram, simProblems, simSays, simWords, visualsIn, withoutVisuals } from './visuals.ts';
+import { acrossWidth, asFigures, DIAGRAM_TEXT, diagramWords, drawnIn, FIGURE_INK, INK, inked, inkedSvg, inkFor, isFigureAddress, svgAddress, figuresIn, isOwnFigure, learnIn, readDiagram, simProblems, simSays, simWords, visualsIn, withoutVisuals } from './visuals.ts';
 
 const course = (file: string) => readFileSync(join(import.meta.dirname, '..', 'courses', file), 'utf8');
 /** The first block of a kind in a course's file, as a lesson writes it. */
@@ -87,6 +87,23 @@ test('a text cell’s visual blocks, tables and images are not among its words, 
   assert.deepEqual(figuresIn(words), [{ src: 'figures/heap.svg', caption: 'A heap' }]);
   // Only the course's own files: nothing from the web, from data, from above its folder or not a picture.
   assert.deepEqual(['figures/a.svg', 'a.PNG', 'https://x.org/a.svg', 'data:image/png;base64,AA', '../a.svg', '/a.svg', 'figures/a.html'].map(isOwnFigure), [true, true, false, false, false, false, false]);
+});
+
+test('the lessons one leans on are read an id a line, in their order, and are not among its words', () => {
+  const words = 'Read this.\n\n```learn\ntalk1-tokens-py\n\n  evals1-known-py\n```\n\n> **Try it.** Do.\n\n````learn\nlast\n````\n';
+  assert.deepEqual(learnIn(words), ['talk1-tokens-py', 'evals1-known-py', 'last']);
+  assert.equal(withoutVisuals(words).replace(/\s+/g, ' ').trim(), 'Read this. > **Try it.** Do.');
+  assert.deepEqual([learnIn('Nothing here.'), learnIn('```learning\nx\n```')], [[], []]);
+  assert.deepEqual(visualsIn(words), [], 'they are links, and nothing drawn');
+});
+
+test('the page draws them as links by the lessons’ names, in the notebook and in the Lesson panel, and leaves out one that is not there', () => {
+  const view = readFileSync(new URL('./visualsview.tsx', import.meta.url), 'utf8');
+  assert.match(view, /idsIn\(text\)\.flatMap\(\(id\) => leans\(id\) \?\? \[\]\)/);
+  assert.match(view, /fences: \{ diagram, sim, figure, learn \}/);
+  assert.match(readFileSync(new URL('./panels.tsx', import.meta.url), 'utf8'), /learn: \(\{ text: ids \}\) => <LeansOn text=\{ids\} leans=\{leans\} \/>/);
+  const main = readFileSync(new URL('./main.tsx', import.meta.url), 'utf8');
+  assert.equal(main.match(/leans=\{leans\}/g)?.length, 3);
 });
 
 test('a simulation of the contract plays: the bundled one, and the one binary search shows', () => {

@@ -2,8 +2,8 @@
 
 **It is being built, two lessons first, and none of it ships yet.** The owner said yes to that on 2026-12-26: they try the two lessons, and then
 say whether it goes on (part 11). Built, each with its tests, are the file's check (part 2), a lesson's data (part 1), a result from Check to where
-it is kept (part 4), and the hall for those two lessons: its panel, the shift beside the last, and the lines on a lesson's page (parts 5 and 7). The
-app is given no factory yet, which is card 9 (part 9): until it is, there is no hall anywhere in it. Part 6 is the design. It was decided in
+it is kept (part 4), the hall for those two lessons (part 5), its first minutes (part 6, all but the agent's part) and the factory on a lesson's page
+(part 7). The app has it all where the package stands beside it as it is built, and has no hall anywhere where it does not. It was decided in
 [decision 0033](decisions/0033-the-factory-is-a-workspace-of-its-own-whose-lessons-build-its-ai.md) (cards moonforge-67 and moonforge-128),
 and was revised on 2026-12-26 to what the council's five seats asked in two readings. What is said of today was read at `ca7141f`.
 
@@ -499,20 +499,29 @@ mark in the hall is that order, since the shift draws every order's reading by c
 
 ## 6. The first minutes
 
-The first time the workspace is opened, the hall opens empty, with one question, "What should this factory make?", and:
+Until somebody has chosen what the factory makes, the workspace opens on the hall each time it is gone to by its name. The hall is empty, with one
+question, "What should this factory make?", and:
 
 - **Build a car factory.** One press. The hall fills with its line.
 - **Tell your agent what you'd like to make**, only where an agent is connected. Ask opens with "Set up a factory that makes " written in
-  its box. With none connected, a line says that one could, with Connect beside it.
+  its box. With none connected, a line says that one could, with Connect beside it. **This line is not built**: it comes with card 11.
 
-**One unread order is there at once**, made from the factory file. Order 1 lies open on the Order office's desk: "One Estate, please: Green, with
-the Tow bar." Under it: "Nobody has read it yet. A person takes four minutes. Your first lesson reads it", and Continue.
+**One unread order is there at once**, made from the factory file. Order 1 lies open on the Order office's desk, over the floor: "One Estate, please:
+Green, with the Tow bar." Under it: "Nobody has read it yet. A person takes four minutes. Your first lesson reads it", and Continue.
 
-**After the first lesson the same order says what became of it**: how the learner's reader read each field, what the line was sent, and where a
-mistake went: "Read as White, and ordered Green. The paint shop paints it white, and nobody knows until the sheet is held to the order."
+**After the first lesson the same order says what happened to it there**: "In your lesson, your reader read its colour as White, where Green was
+ordered." It is order 1 of the lesson's check, and the shift draws orders of its own by chance, which may be read another way. So it is told as what
+happened in the lesson, never as what the line did with it, and no mark in the hall is called order 1.
 
-Nothing waits on the choice: a lesson opened before it takes the car factory. *Make another factory* stays in the hall's menu, and every lesson
-done stays done. *Open as a file* opens the factory file, which is checked each time it is written.
+Nothing waits on the choice: a lesson opened before it works on the car factory. Running one, or pressing *Show in the hall* on its page, takes
+the car factory as the choice; reading one does not, so that whoever only looked round still finds the question.
+
+**The hall ends in the factory file**, with *Open as a file* and *Make another factory*. The second asks the question again: the car factory, a file
+of one's own, or the one there is. Every lesson done stays done. **The file is checked at every letter**, and all that is wrong is said under it. The
+hall stays as it was until *Use this file* is pressed, which waits until nothing is wrong; what is being written is kept till then, also over a
+reload. A file that is used is a new shift at once. A result stays where the new factory makes the very same data for its lesson, and is to be
+measured again where it does not. The one before can be taken back. A file that was right and no longer fits a newer version is kept as it was written,
+and the car factory stands in its place until it is mended.
 
 ### What the agent is told, and given
 
@@ -535,7 +544,8 @@ your code and what came of it, and here the hall's measures and results as well.
 **Its acts**, each with a line in `src/level.ts` and said the same by `./moonforge do`: `hall.check file=…` answers a file's refusals and changes
 nothing; `hall.set file=…` checks a file and sets it, with Undo; `hall.car` takes the car factory; `hall.go` is Continue; `hall.measure` is
 Measure again; `hall.show machine=…` shows a machine's steps; and `sim …` plays, as for any simulation of the contract. The file is kept as
-`moonforge.hall.factory`, with the one before it. The car file as it ships is kept as `{ "ships": "car" }`, so a newer one reaches it.
+`moonforge.hall.factory`, with the one before it. The car file as it ships is kept as `{ "ships": "car" }`, so a newer one reaches it. What is
+being written is kept apart, as `moonforge.hall.writing`. The acts are card 11's; the two values are built (`src/hall/chosen.ts`).
 
 ## 7. The factory on a lesson's page
 
@@ -546,9 +556,13 @@ Measure again; `hall.show machine=…` shows a machine's steps; and `sim …` pl
   of 100 faulty ones, and called 31 of 300 good ones." The counts are of the check just made. *See the new shift* stands beside it. A step that
   counts names its measure.
 - **The lesson's words take the factory's names**, by braces: `{product}` and the other words, `{inspect}`, `{inspect.judge}`, and `{arm.at}`
-  for the arm's station. Every file has those, and has no other station for certain. `courses.mjs check` refuses the rest.
+  for the arm's station. Every file has those, and has no other station for certain. `courses.mjs check` refuses the rest. What is said once a cell
+  is right may have them too; a title may not. Code keeps its braces, in a block or in backticks. `{orders}` is the factory's word for its orders,
+  and not the name of the area whose id is the same. The words are written and edited with their braces, and only what is shown has the names in.
 - **The words are counted with the names put in**: at most 150 a text cell, against both files.
-- **A fence `learn`** lists the lessons leaned on, by id, and the page links them. An id that is not there is refused.
+- **A fence `learn`** lists the lessons leaned on, an id a line, and the page draws them as "Leans on: …", each by its name. A press opens the
+  lesson, and the way back is offered. Any lesson of any course may have one. An id that is not there is refused: it is looked for among the courses
+  checked, and then among the app's own.
 
 ## 8. What it does not do
 
@@ -560,7 +574,8 @@ Measure again; `hall.show machine=…` shows a machine's steps; and `sim …` pl
 ## 9. Build order and size
 
 Two lessons go the whole way first: check, result, hall. The other six follow once those were tried. Sizes are rough lines of code and tests.
-**Built: cards 2, 3, 4, 6, 7 and 8.** Card 9 brings the app its first factory; the lessons of card 5 are the first to hand a result over.
+**Built: cards 1 to 9.** The build carries the package's `hall/roles.json` and `hall/car.json` into the app beside its courses, where they are right;
+where they are not it says why, and the app is as it is without them. Here it stops until the owner has tried the two lessons.
 
 | Card | What | Waits on | Size |
 | --- | --- | --- | --- |

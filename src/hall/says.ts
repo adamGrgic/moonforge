@@ -6,7 +6,7 @@ import type { SimMeasures, SimValue } from '../../../moonglass/src/core/simulati
 import type { Orders } from './data.ts';
 import { setsOf } from './data.ts';
 import type { Role, RoleStep } from './file.ts';
-import { rolesOf } from './file.ts';
+import { count, rolesOf } from './file.ts';
 import { roleStep } from './measured.ts';
 import type { HallModel, Shift } from './model.ts';
 import { FIGURES, measureOf, SHIFT } from './model.ts';
@@ -23,6 +23,8 @@ const roleOf = (step: string): string => step.split('.')[0]!;
 /** An area's name, and a step's, as the factory file has them. */
 export const areaName = ({ file, roles }: HallNow, role: string): string => file.areas[role]?.name ?? (roles[role] as Role | undefined)?.is ?? role;
 export const stepName = ({ file, roles }: HallNow, step: string): string => file.areas[roleOf(step)]?.steps[step.split('.')[1]!] ?? roleStep(roles, step)?.is ?? step;
+/** The factory that ships, by its name as it stands within a sentence: "a car factory". */
+export const shipsName = ({ ships }: { ships: { file: HallNow['file'] } }): string => ships.file.name.charAt(0).toLowerCase() + ships.file.name.slice(1);
 /** The steps of every role by their ids, in the order of the roles. */
 const stepsIn = ({ roles }: HallNow): [string, RoleStep][] => rolesOf(roles).flatMap(([role, { steps }]) => Object.entries(steps).map(([id, step]): [string, RoleStep] => [`${role}.${id}`, step]));
 /** Whether an area is only an outline yet: nothing its role has a step for does anything in this version. */
@@ -154,18 +156,43 @@ export const machineSaid = (now: HallNow, role: string): StepSaid[] =>
     return { step, name: stepName(now, step), is, how, stands, lesson, came: how === 'lit' && measured ? resultSaid(now, step, measured.result) : null, by: how === 'lit' && measured ? measuredBy(lesson!) : null };
   });
 
-/** Order 1 of a reader's lesson, and what happened to it there. Nothing in the shift is that order. */
-export function order1Said(now: HallNow, role: string): string | null {
-  const [step] = stepsIn(now).find(([id, one]) => roleOf(id) === role && one.does === 'reads') ?? [];
+/** The first order a reader's lesson is checked on, and what was ordered in it. It is made once for a factory and what the lesson works on. */
+const FIRSTS = new WeakMap<HallNow['file'], Map<string, { order: Orders['orders'][number]; ordered: string[] }>>();
+function firstOf({ file }: HallNow, need: HallLesson['need']) {
+  const held = FIRSTS.get(file) ?? new Map<string, { order: Orders['orders'][number]; ordered: string[] }>();
+  FIRSTS.set(file, held);
+  const key = JSON.stringify(need);
+  if (!held.has(key)) {
+    const { orders, answers } = setsOf(file, need)[1] as Orders;
+    held.set(key, { order: orders[0]!, ordered: answers[0]! });
+  }
+  return held.get(key)!;
+}
+
+/** Order 1, as it lies on the desk of the office that reads orders. */
+export interface Order1 {
+  head: string;
+  words: string;
+  /** What is known of it, a sentence or two each. */
+  says: string[];
+  lesson: HallLesson;
+}
+/** Order 1 of the reader's lesson: nobody has read it until the lesson is done, and then what happened to it there. Nothing in the shift is
+ *  that order, and it is told so, for the shift may have read one like it another way. Null where no lesson here reads orders. */
+export function order1Said(now: HallNow): Order1 | null {
+  const [step] = stepsIn(now).find(([, one]) => one.does === 'reads') ?? [];
   const lesson = step ? lessonFor(now, step) : null;
-  const result = lesson?.done && lesson.measured?.result;
-  if (!lesson || !result || !('first' in result) || lesson.need.data !== 'orders') return null;
-  const { orders, answers } = setsOf(now.file, lesson.need)[1] as Orders;
-  const [order, ordered] = [orders[0]!, answers[0]!];
-  const fields = order.read.map(({ option }, at) => ({ option, read: result.first[option], ordered: ordered[at]! })).filter((one) => one.read !== undefined);
+  if (!lesson || lesson.need.data !== 'orders') return null;
+  const { order: called, orders: many } = now.file.words;
+  const { order, ordered } = firstOf(now, lesson.need);
+  const at = { head: `${capital(called)} 1, on the desk of the ${areaName(now, roleOf(lesson.step))}`, words: order.words, lesson };
+  if (!lesson.done) return { ...at, says: [`Nobody has read it yet. A person takes ${count(FIGURES.reads)} minutes. ${now.lessons[0] === lesson ? 'Your first lesson' : `The lesson ${lesson.name}`} reads it.`] };
+  const result = lesson.measured?.result;
+  if (!result || !('first' in result)) return { ...at, says: ['Your reader is to be measured again. Then this says how it read it.'] };
+  const fields = order.read.map(({ option }, k) => ({ option, read: result.first[option], ordered: ordered[k]! })).filter((one) => one.read !== undefined);
   const wrong = fields.filter((one) => one.read !== one.ordered);
   const how = wrong.length ? listed(wrong.map((one) => `its ${one.option} as ${one.read}, where ${one.ordered} was ordered`)) : 'it as it was ordered';
-  return `The first ${now.file.words.order} of that check was “${order.words}” In your lesson, your reader read ${how}. The shift here has ${now.file.words.orders} of its own, and none of them is this one.`;
+  return { ...at, says: [`In your lesson, your reader read ${how}.`, `The shift here has ${many} of its own, and none of them is this one.`] };
 }
 
 // ——— The shift as it goes ———

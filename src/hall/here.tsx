@@ -1,5 +1,6 @@
-// The hall in the app (docs/factory.md, parts 5 and 7): its panel, and the two lines on the page of a lesson that builds a step of it. All of
-// it is there where a factory and its roles are both here; until then there is none, and the app is as it is without one.
+// The hall in the app (docs/factory.md, parts 5, 6 and 7): its panel, the factory file's, and the two lines on the page of a lesson that
+// builds a step of it. All of it is there where a package beside the app brought a factory; without one there is none, and the app is as it
+// is. The hall is empty until somebody chooses what the factory makes, and a factory chosen, or written, is taken up at once.
 
 import type { ComponentChildren, ComponentType } from 'preact';
 import type { MoonGlass } from '../../../moonglass/src/core/app.ts';
@@ -10,11 +11,14 @@ import type { Part, Places } from '../places.ts';
 import { keptIn, shipped } from '../places.ts';
 import type { Shared } from '../shared.ts';
 import type { Tree } from '../tree.ts';
+import type { Chosen } from './chosen.ts';
+import { CHOSEN, WRITING } from './chosen.ts';
+import { FilePanel } from './filepanel.tsx';
 import { Measuring } from './measuring.ts';
 import { HallPanel, Picked } from './panel.tsx';
 import { placedSaid, stepName, underTitle } from './says.ts';
 import { Shifts } from './shift.ts';
-import { HALL_PANEL, Standings } from './stand.ts';
+import { FILE_PANEL, HALL_PANEL, Standings } from './stand.ts';
 
 /** What a lesson's page shows of the hall: a line under its title, and one under its last cell's right answer. */
 export interface OnPage {
@@ -23,9 +27,15 @@ export interface OnPage {
 }
 export interface HallHere extends OnPage {
   Panel: ComponentType;
+  /** The factory file, open as text. */
+  File: ComponentType;
+  /** Told as a workspace is gone to by its name: the one with the hall's lessons opens on the hall until a factory is chosen. */
+  entered: () => void;
 }
 
 export interface HereOn {
+  /** Which factory it is; null where no package brought one. */
+  chosen: Chosen | null;
   app: MoonGlass;
   bench: Bench;
   places: Places;
@@ -37,13 +47,19 @@ export interface HereOn {
   open: (part: string, lesson: string) => void;
   /** Opens a panel in a window of its own. */
   apart: (panel: string) => void;
+  /** Says what was done, with a way to undo it. */
+  undo: (says: string, back: () => void) => void;
 }
 
-export function hallHere({ app, bench, places, kept, treeOf, see, open, apart }: HereOn): HallHere | null {
-  if (!bench.factory || !bench.roles) return null;
+export function hallHere({ chosen, app, bench, places, kept, treeOf, see, open, apart, undo }: HereOn): HallHere | null {
+  if (!chosen) return null;
+  /** The lessons work on the factory chosen, and on the one that ships until there is one. */
+  const fits = () => void ([bench.factory, bench.roles] = [chosen.file, chosen.roles]);
+  fits();
   const standings = new Standings({ kept, factory: () => bench.factory, roles: () => bench.roles, workspaces: () => [places.workspace, ...places.workspaces.filter((one) => one.id !== places.workspace.id)], treeOf });
   const now = () => standings.now();
-  const shifts = new Shifts({ app, kept, now });
+  // Until a factory is chosen there is no shift, and nothing of one is kept.
+  const shifts = new Shifts({ app, kept, now: () => (chosen.made ? now() : null) });
   const picked = new Picked();
 
   /** The bench a lesson is checked on: the one there is where its part is open, so that its cell says what came of it; else one of its own,
@@ -71,9 +87,21 @@ export function hallHere({ app, bench, places, kept, treeOf, see, open, apart }:
   bench.listen(soon);
   places.listen(soon);
   kept.listen?.(soon);
+  // Another factory, chosen here or in another window, is a new shift at once, and every result it does not fit is to be measured again.
+  chosen.listen(() => {
+    const was = bench.factory;
+    fits();
+    shifts.look();
+    if (bench.factory !== was) bench.tell();
+  });
+  kept.listen?.((key) => void ((key === CHOSEN || key === WRITING) && chosen.tell()));
+  /** Whoever goes on with no choice made has the factory that ships. */
+  const takes = () => void (chosen.made || chosen.take());
+  bench.onHall = takes;
 
   /** Opens the hall with a step's machine pressed, and gives it the keyboard. */
   const show = (step: string) => {
+    takes();
     picked.wanted = true;
     picked.pick(step.split('.')[0]!, step);
     app.openView(HALL_PANEL.id);
@@ -98,6 +126,7 @@ export function hallHere({ app, bench, places, kept, treeOf, see, open, apart }:
     Panel: () => (
       <HallPanel
         app={app}
+        chosen={chosen}
         shifts={shifts}
         now={now}
         measuring={measuring}
@@ -108,9 +137,15 @@ export function hallHere({ app, bench, places, kept, treeOf, see, open, apart }:
           else if (bench.keyed === shifts.player) bench.keyed = null;
         }}
         open={see ? null : (lesson) => open(lesson.part, lesson.lesson)}
+        file={see ? null : () => app.openView(FILE_PANEL.id)}
         apart={see ? null : () => apart(HALL_PANEL.id)}
       />
     ),
+    File: () => <FilePanel chosen={chosen} hall={see ? null : () => app.openView(HALL_PANEL.id)} undo={undo} />,
+    entered() {
+      const { projects } = places.workspace;
+      if (!chosen.made && now()?.lessons.some((one) => projects.some(({ parts }) => parts.some(({ id }) => id === one.part)))) app.openView(HALL_PANEL.id);
+    },
     Under({ lesson }) {
       useHeard(shifts.listen);
       const found = lessonWhere('lesson', lesson);

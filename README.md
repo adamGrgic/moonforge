@@ -332,7 +332,8 @@ Moonforge writes only what none of them has, and follows the newest released ver
 
 - [docs/plan.md](docs/plan.md): what is built, in which order, and when each part counts as done.
 - Designs not built yet: [one download](docs/one-download.md), with every lesson in the page; [a lesson's program in several
-  languages](docs/languages.md); and [a factory whose lessons build its AI](docs/factory.md), a later workspace.
+  languages](docs/languages.md).
+- Being tried: [a factory whose lessons build its AI](docs/factory.md), a workspace that comes in a package of its own.
 - [docs/decisions/](docs/decisions/README.md): what was decided, and why.
 - [AGENTS.md](AGENTS.md): how to work on it.
 

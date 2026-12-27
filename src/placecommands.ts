@@ -30,6 +30,8 @@ export interface PlacesOn {
   reveal: (id: string) => void;
   /** The lines of the tree chosen together, in the order they are drawn. */
   chosenLines: () => readonly string[];
+  /** Told once a workspace was gone to by its name. */
+  entered: () => void;
 }
 
 export function placeCommands(on: PlacesOn): { staying: (go: () => void) => void; tidyNow: (only?: readonly string[]) => Promise<number | null> } {
@@ -149,7 +151,7 @@ export function placeCommands(on: PlacesOn): { staying: (go: () => void) => void
     id: 'places',
     title: 'Workspaces',
     items: () => [
-      ...places.workspaces.map(({ id, name }) => ({ id: `w-${id}`, label: name, checked: id === places.workspace.id, run: () => staying(() => places.goWorkspace(id)) })),
+      ...places.workspaces.map(({ id, name }) => ({ id: `w-${id}`, label: name, checked: id === places.workspace.id, run: () => (staying(() => places.goWorkspace(id)), on.entered()) })),
       { kind: 'separator' },
       { id: 'new-workspace', command: 'workspace.new' },
       { id: 'rename-workspace', command: 'workspace.rename' },

@@ -93,6 +93,7 @@ build() {
   # Courses: those that come with this and those somebody put in the data folder, in Learning; and those of each package beside it
   # (a folder moonforge-… with courses/ in it), each a workspace of its own. Kept, so that no package is lost (decision 0019): one
   # made while it was called pluto, a folder pluto-…, is found too, where there is no moonforge-… of the same name beside it.
+  # A package with a folder hall/ beside its courses/ brings a factory with them, in the same file (docs/factory.md).
   mkdir -p "$data/app/courses"
   set --
   for one in "$here"/../moonforge-*/courses "$here/../$was"-*/courses; do

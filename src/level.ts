@@ -144,6 +144,11 @@ export const BUTTONS: Readonly<Record<string, Level>> = {
   'Show in the hall and See the new shift, on a lesson’s page': act('open', 'panel=hall'),
   'Continue, and a step of a machine, in the Hall': act('go', 'id=ID'),
   'Measure again, in the Hall': act('go, check', 'id=ID of each such lesson, then check'),
+  'Continue, under order 1 in the Hall': act('go', 'id=ID'),
+  'Open as a file, and Go to the hall, of a factory': act('open', 'panel=factory, panel=hall'),
+  'Build a car factory, Make another factory, Write it as a file and Keep the one there is, in the Hall': { not: 'The agent has no act that chooses the factory yet: `hall.car` and `hall.set` come with the agent’s part of the factory (docs/factory.md, part 6). A lesson it runs before one is chosen takes the factory that ships, as one the person runs does.' },
+  'Typing in the Factory file, and Use this file, Put back the one in use, Take a car factory as it ships and Take back the one before': { not: 'The agent does not write the factory file yet: `hall.check` and `hall.set` come with the agent’s part of the factory (docs/factory.md, part 6).' },
+  'A lesson that one leans on, on its page': WHERE,
   'A machine pressed, the shift played, and its seed and what is set by hand, in the Hall': { not: 'The agent has no act for these yet: `hall.show` and playing the shift come with the agent’s part of the factory (docs/factory.md, part 6).' },
 };
 

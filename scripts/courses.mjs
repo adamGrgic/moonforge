@@ -45,6 +45,9 @@
 //                                  the tests of the last cell that is judged end with `_result(bad=100, missed=12, good=300, stopped=31)`,
 //                                  which hands it over (src/hall/measured.ts). That cell brings two right answers or more, each of which
 //                                  hands over one good result, and where the step sorts, two or more that must fail
+//   {product}, {inspect.judge}     in the words, or what is said once it is right, of such a lesson: the factory's own name for it
+//                                  (src/hall/named.ts), so that one lesson reads as each factory's. Braces round anything else are
+//                                  refused, but in code or backticks, and the words are counted with the names of each factory put in
 //
 //   More words, at most 150, and last "> **Then.**" or "> **Further.**" (or "> **Try it.**") with one more thing to do.
 //   ```python start more.py on     a further step: another program, with its own tests, expect, done and answer after it. `on` says
@@ -67,6 +70,11 @@
 //                                  first comment lines say what it shows, each number it takes has a range, and its stage is 2D. It
 //                                  must play 50 steps without an error from its defaults and from each end of each range
 //   ![Caption](figures/heap.svg)   a figure, a file in the course's folder (SVG best), its caption under it. It must be there
+//   ```learn                       the lessons it leans on, an id a line: drawn as "Leans on: …", each by its name, which opens it. Each
+//                                  must be a lesson of the folders checked or of the app
+//
+// A package may bring a factory too (docs/factory.md): its folder hall/, beside its courses/, has roles.json and the factory file that
+// ships, car.json. pack puts the two into the index as `hall`, and nothing where there is none.
 //
 // stands/<ending>.json and .head (and .foot) beside them say how a language whose own tool is not here is run by another, and what
 // language it is where the app does not know it (src/program.ts, Stand).
@@ -80,8 +88,9 @@ import { earlierFrom, earlierIn, versionsIn, writeEarlier } from './earlier.mjs'
 import { dataLines, needIn } from '../src/hall/data.ts';
 import { hallProblems, rolesOf } from '../src/hall/file.ts';
 import { handedOver, roleStep } from '../src/hall/measured.ts';
+import { bracedIn, bracesOf, named as withNames } from '../src/hall/named.ts';
 import { faultsOf, numberOf, seriesFaults } from '../src/names.ts';
-import { diagramProblem, FIGURE_MOST, FIGURE_TYPES, figuresIn, inkedSvg, simProblems, svgAddress, visualsIn, withoutVisuals } from '../src/visuals.ts';
+import { diagramProblem, FIGURE_MOST, FIGURE_TYPES, figuresIn, inkedSvg, learnIn, simProblems, svgAddress, visualsIn, withoutVisuals } from '../src/visuals.ts';
 
 /** A file's name as an id is made of it: less its ending, in small letters, digits and dashes. */
 const stemOf = (file) => file.replace(/\.[a-z]+$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-');
@@ -538,6 +547,69 @@ export function factoriesOf(file) {
   return { roles, factories, wrong };
 }
 
+/** The factory that ships, by its id: the file of that name in a package's hall/. Any other factory file there is for the check alone. */
+const SHIPS = 'car';
+/** What the packages in these folders of courses bring of a factory: the first hall/ beside one that is right, its roles and the factory
+ *  that ships as it is written; null where none has one. What is wrong with one is said by `say`, and it is left out: the app is then as it
+ *  is without it. */
+export function hallIn(folders, say = console.error) {
+  let found = null;
+  for (const hall of folders.map((one) => join(dirname(resolve(one)), 'hall')).filter((one) => existsSync(one))) {
+    if (found) {
+      say(`courses: the factory of ${basename(dirname(hall))} is left out: an earlier package has brought one already.`);
+      continue;
+    }
+    const wrong = [];
+    let [roles, text] = [null, ''];
+    try {
+      roles = JSON.parse(readFileSync(join(hall, 'roles.json'), 'utf8'));
+      text = readFileSync(join(hall, `${SHIPS}.json`), 'utf8');
+      wrong.push(...hallProblems(text, roles).map((says) => `${SHIPS}.json: ${says}`));
+    } catch (error) {
+      wrong.push(error.code === 'ENOENT' ? `there is no ${basename(error.path)} in it` : `roles.json cannot be read: ${error.message}`);
+    }
+    if (wrong.length) for (const says of wrong) say(`courses: the factory of ${basename(dirname(hall))} is left out: ${says}`);
+    else found = { roles, ships: { id: SHIPS, text } };
+  }
+  return found;
+}
+
+/** What is wrong with the lessons one leans on, its `learn` blocks: `known` says whether a course has a lesson of that id. */
+export function leansWrong(one, known) {
+  const all = (one.cells ?? [one.lesson]).flatMap(learnIn);
+  return all.flatMap((id, at) => {
+    if (!/^[a-z0-9-]{1,38}$/.test(id)) return [`its learn fence has the line "${id}", which is no id of a lesson: write one id a line, such as talk1-tokens-py`];
+    if (id === one.id) return ['its learn fence names the lesson itself: name the lessons it leans on'];
+    if (all.indexOf(id) !== at) return [`its learn fence names ${id} twice: name each lesson once`];
+    return known(id) ? [] : [`its learn fence names ${id}, and no course has a lesson of that id`];
+  });
+}
+/** Whether a lesson of an id is there: among these parts, the app's own lessons, or the app's courses, which are read only where they have to
+ *  be. One a package leans on is mostly the app's. */
+export async function lessonsKnown(parts) {
+  const { LABS } = await import('../src/labs.ts');
+  const { GPU_1, GPU_2 } = await import('../src/course/gpu.ts');
+  const here = new Set([...parts.flatMap(({ part }) => part.lessons), ...LABS, ...GPU_1, ...GPU_2].map((one) => one.id));
+  let ours = null;
+  return (id) => here.has(id) || (ours ??= new Set(filesIn([join(import.meta.dirname, '..', 'courses')]).flatMap((file) => partOf(readFileSync(file, 'utf8'), file).part.lessons.map((one) => one.id)))).has(id);
+}
+
+/** What is wrong with the factory's names in the words of a lesson, by braces, and with its words once the names of each factory are in
+ *  them: what fits with one factory may be too long with another. */
+export function namesWrong(one, roles, factories) {
+  const known = bracesOf(roles);
+  const cells = one.cells ?? [one.lesson];
+  const refused = (of, words) => bracedIn(words).filter((name) => !known.includes(name)).map((name) => `${of} has {${name}}, which is no name of a factory: braces hold one of ${known.join(', ')}. Code with braces goes in backticks`);
+  const wrong = [
+    ...(/[{}]/.test(one.title) ? ['its title has braces: a title is the same in every factory, so write it in words'] : []),
+    ...cells.flatMap((words, at) => refused(cells.length > 1 ? `text cell ${at + 1}` : 'its words', words)),
+    ...[one, ...(one.steps ?? [])].flatMap((each) => refused(`what is said once ${each.file} is right`, each.done ?? '')),
+  ];
+  const plain = wordsWrong(one);
+  const put = factories.flatMap(({ name, file }) => wordsWrong({ ...one, cells: cells.map((words) => withNames(words, file, roles)) }).filter((says) => !plain.includes(says)).map((says) => `with ${name}: ${says}`));
+  return [...wrong, ...put];
+}
+
 /** What is wrong with the step a `hall` fence names, by the roles there are; null where nothing is. */
 function stepWrong({ step }, roles) {
   const [role, name] = step.split('.');
@@ -573,7 +645,8 @@ async function check(parts, only) {
   // A name that strays from the convention is warned of, as a figure's colour is, and the check still passes.
   // So is a name of the app's own lessons, and of the parts they stand in (src/labs.ts, src/course/gpu.ts, src/places.ts).
   const astray = only ? [] : [...namesAstray(parts, GIVEN), ...ownNamesAstray(await ownLessons(), GIVEN).astray];
-  for (const one of lessons) for (const says of [...wordsWrong(one), ...visualsWrong(one)]) wrong.push(`${one.id}: ${says}`);
+  const known = await lessonsKnown(parts);
+  for (const one of lessons) for (const says of [...wordsWrong(one), ...visualsWrong(one), ...leansWrong(one, known)]) wrong.push(`${one.id}: ${says}`);
   // Every program of every lesson is run: its first, and each step after it, by itself.
   const programs = lessons.flatMap((one) => [
     { ...one, says: one.id, of: one, cell: one },
@@ -590,7 +663,7 @@ async function check(parts, only) {
       const step = roles && stepWrong(one.hall, roles);
       const gives = roleStep(roles, one.hall.step)?.gives;
       if (gives) handing.set(lastCell(one), roles);
-      for (const says of [...amiss, ...(step ? [step] : []), ...(gives ? answersWrong(one, gives) : [])]) wrong.push(`${one.id}: ${says}`);
+      for (const says of [...amiss, ...(step ? [step] : []), ...(gives ? answersWrong(one, gives) : []), ...(roles ? namesWrong(one, roles, factories) : [])]) wrong.push(`${one.id}: ${says}`);
       given.set(one, factories.map(({ name, file: made }) => ({ name, lines: dataLines(made, one.hall) })));
     }
   }
@@ -679,7 +752,9 @@ if (process.argv[1]?.endsWith('courses.mjs')) {
     const folders = [...here, ...apart];
     const { GIVEN } = await import('../src/places.ts');
     mkdirSync(join(into, '..'), { recursive: true });
-    writeFileSync(into, JSON.stringify({ courses: packed(kept, GIVEN, earlierIn(folders)), stands: standsIn(folders) }));
+    // A factory comes with a package alone: without one the index says nothing of it.
+    const hall = hallIn(apart);
+    writeFileSync(into, JSON.stringify({ courses: packed(kept, GIVEN, earlierIn(folders)), stands: standsIn(folders), ...(hall ? { hall } : {}) }));
   } else if (way === 'check') {
     const at = rest.indexOf('--only');
     const folders = at < 0 ? rest : rest.slice(0, at);
