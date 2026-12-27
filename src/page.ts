@@ -312,9 +312,10 @@ export function indexed(nodes: readonly OutlineNode[], { done, now, reading, hel
     const stands = now ? cells?.(now) : null;
     return cellMarked(one, stands ? (stands[section] ?? null) : section === reading ? 'now' : 'later', now ? how?.(now) : null);
   };
-  const walk = (list: readonly OutlineNode[]): { lines: OutlineNode[]; lessons: Stand[]; loose: boolean } => {
+  const walk = (list: readonly OutlineNode[]): { lines: OutlineNode[]; lessons: Stand[]; loose: boolean; offers: OutlineNode[] } => {
     const lines: OutlineNode[] = [];
     const lessons: Stand[] = [];
+    const offers: OutlineNode[] = [];
     let loose = false;
     for (const one of list) {
       const section = sectionOf(one.id);
@@ -332,6 +333,11 @@ export function indexed(nodes: readonly OutlineNode[], { done, now, reading, hel
         const old = walk(one.children ?? []);
         lines.push({ ...one, children: old.lines });
         lessons.push(...old.lessons);
+        continue;
+      }
+      // New lessons offered at the end of a part: none of them is there yet, so the line has no mark and counts in none.
+      if (one.kind === 'offer') {
+        offers.push(one);
         continue;
       }
       if (!KEPT.has(one.kind ?? '')) continue;
@@ -352,7 +358,7 @@ export function indexed(nodes: readonly OutlineNode[], { done, now, reading, hel
       const opened = under.lines.some((each) => sectionOf(each.id) !== null);
       const single = (own.length === 1 && under.lines.length === 1) || (opened && own.length === 0 && !under.lines.some((each) => each.kind === 'folder' || each.kind === 'part'));
       // Taken into its folder or part, a lesson's plan goes with it, and a press on the line opens the lesson (`opens`).
-      const children = single && own.length === 1 ? (own[0]!.children ?? []) : under.lines;
+      const children = [...(single && own.length === 1 ? (own[0]!.children ?? []) : under.lines), ...under.offers];
       const opens = single ? (own.length === 1 ? own[0]!.id : now) : undefined;
       const stand: Stand = single
         ? opened
@@ -368,7 +374,7 @@ export function indexed(nodes: readonly OutlineNode[], { done, now, reading, hel
       const line = { ...one, children: children.length ? children : undefined, ...(opens ? { opens } : {}) };
       lines.push(one.kind === 'project' || (under.loose && !under.lessons.length && !opened) ? line : single && opens === now && stand === 'now' ? openRow(marked(line, stand)) : marked(line, stand));
     }
-    return { lines, lessons, loose };
+    return { lines, lessons, loose, offers };
   };
   return walk(nodes).lines;
 }

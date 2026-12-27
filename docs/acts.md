@@ -167,6 +167,7 @@ only in the part before them. `./moonforge do` does the same acts from the comma
 | part | take-name | `update` (part=ID take=true) |
 | part | keep-name | `update` (part=ID take=false) |
 | part | rename | `rename` (part=ID) |
+| part | new-lessons | `offer` (part=ID take=true, take=false) |
 | part | add | `lesson`, `file`, `folder`, `part` |
 | part | remove | `remove` (part=ID) |
 | component | notebook | `open` (panel=notebook) |
@@ -199,6 +200,7 @@ only in the part before them. `./moonforge do` does the same acts from the comma
 | A line of the Projects tree | `go` |
 | A line of the Projects tree dragged to another place | `move` (id=ID into=ID at=N, to=ID) |
 | Lines of the Projects tree dropped between the parts of a project | `move` (id=ID to=project at=N) |
+| Put them in and Not now, of the new lessons a line at the end of a part offers | `offer` (part=ID take=true, take=false) |
 | An artifact, in Artifacts | `see` |
 | Install, Try again and Remove of a pack, in Output | none: Only the person’s own press downloads a pack, accepting its maker’s licence; and only theirs removes what they installed. |
 | Show in the hall and See the new shift, on a lesson’s page | `open` (panel=hall) |
@@ -237,6 +239,7 @@ Each is said by `mw emit` of the app's act topic, as the agent is told: `act=NAM
 | `fresh` | `id=loop` | Puts a file back as it came, as Put this file back as it came does, and can be undone. A step that goes on from the one above is put back as it began: with their own code from there, as it is now, and what the step came with after it. |
 | `update` | `take=true` | Settles an update of the lesson that is open where both they and a newer version changed it: take=false keeps theirs, take=true takes the newer one. With part=ID or project=ID, the same of its name. |
 | `move` | `id=ID into=ID` | Moves something of the part by its id, or several in their order (id=A,B,C), each with all that is in it (a lesson's folder with its lesson and its files), as one change: into=ID puts it in a folder, into=top at the top of the part, to=ID in another part (at its top, or in its folder into=ID), and at=N makes it the Nth there. to=project makes each a part of the project the part is of (project=ID of another), as a drop between parts does: a folder becomes a part of its name holding what it held, and goes; a lesson or a file becomes a part holding it; at=N makes the first the Nth part. A project goes to another workspace with project=ID workspace=ID. A name it keeps stays as it is: Tidy names, after, numbers a series again. It can be undone. |
+| `offer` | `part=ID take=true` | Answers the new lessons of a course that are offered in a part of their own, which the projects say after its name: take=true puts them in, each after the lesson of its course before it, and take=false is Not now, after which they are not offered again. They are the person's to choose: do either only where the person asks for it. take=true also puts in those they left before; with id=ID (several apart by commas) those lessons alone. |
 | `tidy` | `only=KEY` | Puts Tidy names before them: each rename that would put their names into the convention, for them to choose or leave; with only=KEY (several apart by commas) those alone. |
 | `play` | `on=true` | Plays the run of the code being worked on (the assembly, the recipe or the program's steps), or pauses it with on=false, as Play or pause does. |
 | `speed` | `to=faster` | Makes the run of the code being worked on faster or slower (to=faster, to=slower, or one of its speeds by its number). |

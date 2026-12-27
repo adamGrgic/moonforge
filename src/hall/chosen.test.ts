@@ -7,7 +7,7 @@ import type { Shared } from '../shared.ts';
 import { lineOf } from '../dropping.ts';
 import { keptIn, Places, treeIn } from '../places.ts';
 import { answerOf } from '../program.ts';
-import { markDone } from '../progress.ts';
+import { HAD, markDone } from '../progress.ts';
 import type { Pack } from '../course/packs.ts';
 import { packsOf } from '../course/packs.ts';
 import { packed, partOf } from '../../scripts/courses.mjs';
@@ -202,9 +202,11 @@ a = 2
 `, `${id}.md`);
 const PACKAGE = packsOf(packed([course('fread', '1 · Orders', 'orders.read', 'orders plain 300 hard 100'), course('fjudge', '2 · Inspection', 'inspect.judge', 'cars good 300 faulty 100')]));
 
-/** What is kept, but for the package's own, the hall's and its two parts', and the lists of the workspaces and of what shipped, which are read
- *  as workspaces. */
-const kept = (held: Map<string, string>) => [...held].filter(([key]) => !/^moonforge\.(hall\.|p\.(fread|fjudge)1\.|workspaces$|shipped$)/.test(key)).sort();
+/** What is kept, but for the package's own, the hall's and its two parts', the lists of the workspaces and of what shipped, which are read
+ *  as workspaces, and the list of the lessons given, which is read as lessons. */
+const kept = (held: Map<string, string>) => [...held].filter(([key]) => !/^moonforge\.(hall\.|p\.(fread|fjudge)1\.|workspaces$|shipped$|lessons\.had$)/.test(key)).sort();
+/** The lessons that were ever given here. */
+const given = (held: Map<string, string>): string[] => JSON.parse(held.get(HAD) ?? '[]');
 const spaces = (places: Places) => places.workspaces.map((one) => one.name);
 
 test('with the package a workspace called Factory is beside AI Fundamentals, which is as it was; without it there is none, and no lesson finds a factory', () => {
@@ -226,7 +228,7 @@ test('an install with work in it is given Factory beside it, and the package tak
   first.addProject('My own', { part: 'Tries' });
   treeIn(store(held), first.part).add('program', 'mine.py', null, { text: 'x = 1' });
   store(held).write('moonforge.p.loop.moonforge.code.loop', 'li t0, 9');
-  const before = { all: structuredClone(new Places(store(held), [], { known: true }).workspaces), kept: kept(held) };
+  const before = { all: structuredClone(new Places(store(held), [], { known: true }).workspaces), kept: kept(held), given: given(held) };
   const places = new Places(store(held), PACKAGE, { known: true });
   assert.deepEqual(spaces(places), ['AI Fundamentals', 'Factory']);
   assert.deepEqual(places.workspaces[0], before.all[0]);
@@ -234,6 +236,7 @@ test('an install with work in it is given Factory beside it, and the package tak
   const gone = new Places(store(held), [], { known: true });
   assert.deepEqual(gone.workspaces, before.all);
   assert.deepEqual(kept(held), before.kept);
+  assert.deepEqual(given(held), [...before.given, 'fread1-fread', 'fjudge1-fjudge'], 'its two lessons were given, and that is remembered: one taken away is not offered when it is back');
   // Back beside the app, it is there again, and so is the choice.
   assert.deepEqual(spaces(new Places(store(held), PACKAGE, { known: true })), ['AI Fundamentals', 'Factory']);
   assert.equal(chosenIn(store(held)).made, true);

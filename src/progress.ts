@@ -1,6 +1,7 @@
 // Where somebody stands in their lessons, kept in one place: the lessons done, by their lines in the index (kept for the whole app),
 // the files whose answers were right, and those that were right until their code changed as it shipped (both kept with each part, as its
-// code is). Everything that reads or writes any of them goes through here, so that there is one writer of each. Each is written whole, and
+// code is); and which lessons that ship they were given, or left as they were offered (docs/decisions/0041, for the whole app too).
+// Everything that reads or writes any of them goes through here, so that there is one writer of each. Each is written whole, and
 // what windows changed at once is put together where it is kept (`bothProgress`, by shared.ts): what each put in is in, and what each took
 // out is out. Pure but for the store it is given.
 
@@ -16,8 +17,13 @@ export const DONE = 'moonforge.done';
 export const RIGHT = 'moonforge.right';
 /** The files that were right until their code changed as it shipped, in a part's own store: said until they are right again. */
 export const AGAIN = 'moonforge.again';
+/** The lessons that ship and were ever given to them, by their ids: one of these that stands nowhere is one they took away. Nothing is kept
+ *  of it until the app first starts with the courses known (docs/decisions/0041). */
+export const HAD = 'moonforge.lessons.had';
+/** The new lessons they answered Not now to, by their ids. */
+export const LEFT = 'moonforge.lessons.left';
 /** Whether it is the name of one of the lists, `moonforge.right` and `moonforge.again` in any part's store. */
-export const isProgress = (key: string): boolean => /^moonforge\.(?:done|(?:p\.[^.]+\.)?(?:right|again))$/.test(key);
+export const isProgress = (key: string): boolean => /^moonforge\.(?:done|lessons\.(?:had|left)|(?:p\.[^.]+\.)?(?:right|again))$/.test(key);
 
 const names = (kept: string | null): Set<string> => {
   try {
@@ -31,6 +37,8 @@ const names = (kept: string | null): Set<string> => {
 export const doneIn = names;
 /** The files whose answers were right, read as they were written; none where nothing is, or nothing that can be read. */
 export const rightIn = names;
+/** The lessons given to them, or left, read as they were written; none where nothing is, or nothing that can be read. */
+export const lessonsKept = names;
 /** The files of a part that are to be answered again, since their code changed after they were right. One that is right is not among them,
  *  also where another window has written the one list and not yet the other. */
 export function againOf(store: Pick<Store, 'read'>): Set<string> {
@@ -63,6 +71,10 @@ const taken = (store: Store, key: string, less: readonly string[]): void => {
 };
 /** Lessons marked done, by their lines, and kept so: a lesson done stays done. */
 export const markDone = (store: Store, ...lines: readonly string[]): void => added(store, DONE, lines);
+/** Lessons said to have been given to them, or no longer: `on` is false where the press that put them in is undone. */
+export const noteHad = (store: Store, lessons: readonly string[], on = true): void => (on ? added : taken)(store, HAD, lessons);
+/** Lessons said to be left as they were offered, or no longer. */
+export const noteLeft = (store: Store, lessons: readonly string[], on = true): void => (on ? added : taken)(store, LEFT, lessons);
 /** Files whose answers were right, kept so in their part's store; none of them is to be answered again. */
 export function markRight(store: Store, ...files: readonly string[]): void {
   added(store, RIGHT, files);

@@ -9,6 +9,7 @@ import { BEFORE, beforeLine, cellsOf, doneBefore, isFolded, KEPT_BEFORE, languag
 import type { Bench } from './bench.ts';
 import { filesOf, isCell } from './bench.ts';
 import { lineOf, projectLine } from './dropping.ts';
+import { newLine, OFFER, offerSaid } from './newlessons.ts';
 import { piecesOf } from './notebook.ts';
 import type { Level, Progress, Section, Stand } from './page.ts';
 import { atLevel, cellStands, indexed, sectionsOf, withSections } from './page.ts';
@@ -59,13 +60,15 @@ export function projectNodes(places: Places, treeOf: (part: Part) => Tree, { don
       return { ...line(part, tree, one), ...loose, children: [...outputsOf(one).map(({ id, name, type }) => ({ id: lineOf(part, id), name, kind: type, small: true })), ...tree.keptOf(one).map((each) => ({ ...line(part, tree, each), small: true }))] };
     });
   };
+  // New lessons of a course that stands in a part of their own: one line at the end of that part, until it is answered.
+  const offers = (part: string): OutlineNode[] => places.newLessons().filter((one) => one.part.id === part && one.lessons.length).map((one) => ({ id: newLine(part, one.course.id), name: offerSaid(one), kind: OFFER, note: 'Press to see which, and to put them in or leave them' }));
   return places.projects.map((of) => ({
     id: projectLine(of.id),
     name: of.name,
     kind: 'project',
     strong: of.id === places.project.id,
     ...tagged(places.markOf('project', of.id)),
-    children: of.parts.map((part) => ({ id: lineOf(part.id), name: part.name, kind: 'part', strong: part.id === places.part.id, ...tagged(places.markOf('part', part.id)), children: lines(part.id, trees.get(part.id)!, null) })),
+    children: of.parts.map((part) => ({ id: lineOf(part.id), name: part.name, kind: 'part', strong: part.id === places.part.id, ...tagged(places.markOf('part', part.id)), children: [...lines(part.id, trees.get(part.id)!, null), ...offers(part.id)] })),
   }));
 }
 

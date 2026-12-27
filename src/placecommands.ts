@@ -6,11 +6,13 @@ import { askSure, askWords, focusOutlineSearch } from '../../moonglass/src/preac
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import type { Bench } from './bench.ts';
 import { moveIn } from './changing.ts';
+import { howMany, offerSaid, putNew } from './newlessons.ts';
+import { askNewLessons } from './newlessonsview.tsx';
 import { UNDO_MS } from './notices.ts';
 import type { Part, Places } from './places.ts';
 import { hintOf, openPlaces } from './placesmenu.ts';
 import { addProject } from './projectlines.ts';
-import { LABEL as PROJECTS, ofLine, projectLine, projectOf } from './projects.tsx';
+import { LABEL as PROJECTS, lineOf, ofLine, projectLine, projectOf } from './projects.tsx';
 import { applyTidy, offerOnce, tidyNames } from './tidy.ts';
 import { askTidy } from './tidyview.tsx';
 import type { Component, Kind } from './tree.ts';
@@ -37,7 +39,7 @@ export interface PlacesOn {
   entered: () => void;
 }
 
-export function placeCommands(on: PlacesOn): { staying: (go: () => void) => void; tidyNow: (only?: readonly string[]) => Promise<number | null> } {
+export function placeCommands(on: PlacesOn): { staying: (go: () => void) => void; tidyNow: (only?: readonly string[]) => Promise<number | null>; newLessons: (part: string, course?: string) => Promise<void> } {
   const { app, bench, places, kept, say, bind, treeOf, reveal } = on;
   const named = async (title: string, does: string, value: string, among: readonly { id: string; name: string }[], but: string, then: (name: string) => void) => {
     const name = await askWords({ title, label: 'Name', value, does, refuse: (one) => places.refuses(one, among, but) });
@@ -84,6 +86,31 @@ export function placeCommands(on: PlacesOn): { staying: (go: () => void) => void
     const renames = tidyNames(places, treeOf).filter((one) => one.offered);
     if (offerOnce(kept, renames)) app.toasts.add(`${renames.length === 1 ? 'A name here is' : `${renames.length} names here are`} written another way than Moonforge writes names now`, { ms: 0, action: { label: 'Tidy names…', run: () => void tidyNow(renames.map((one) => one.key)) } });
   }
+  /** The new lessons of one course that a line of a part offers, or with none named all that are to be had there, those they left too:
+   *  listed, and put in or left as the person answers. Closed with neither, nothing changes. */
+  const newLessons = async (part: string, course?: string) => {
+    const all = places.newLessons().filter((one) => one.part.id === part && (course === undefined || one.course.id === course));
+    const lessons = all.flatMap((one) => (course === undefined ? one.order.flatMap(({ id }) => [...one.lessons, ...one.left].filter((each) => each.id === id)) : one.lessons));
+    if (!all[0] || !lessons.length) return say('There are no new lessons for this part');
+    const into = all[0].part.name;
+    const put = await askNewLessons({ title: all.length === 1 ? offerSaid({ lessons, course: all[0].course }) : howMany(lessons.length), into, lessons });
+    if (put === null) return;
+    const ids = lessons.map((one) => one.id);
+    if (put) {
+      const came = putNew(places, treeOf, part, ids);
+      if (typeof came === 'string') return void app.toasts.add(came, { kind: 'error' });
+      app.toasts.add(`${came.lessons.length === 1 ? 'One lesson was' : `${came.lessons.length} lessons were`} put in ${into}`, { ms: UNDO_MS, action: { label: 'Undo', run: () => (came.back(), bench.tell()) } });
+    } else {
+      // What another window put in while this was open is not left.
+      const still = places.newLessons().flatMap((one) => one.lessons.map(({ id }) => id));
+      places.settleNew(ids.filter((id) => still.includes(id)), 'left');
+    }
+    bench.tell();
+    // The line that was pressed is gone: where the keyboard was on it, it is on the part now.
+    requestAnimationFrame(() => {
+      if (!document.activeElement || document.activeElement === document.body) document.querySelector<HTMLElement>(`.mf-projects [data-line="${CSS.escape(lineOf(part))}"]`)?.focus();
+    });
+  };
   app.commands.add({ id: 'part.new', name: 'New part…', run: () => void named(`A new part of ${places.project.name}`, 'Create', '', places.project.parts, '', (name) => staying(() => places.addPart(name))) });
   app.commands.add({ id: 'part.rename', name: 'Rename this part…', paletteOnly: true, run: () => renamePart() });
   app.commands.add({ id: 'part.remove', name: 'Delete this part', paletteOnly: true, run: () => removePart() });
@@ -306,11 +333,12 @@ export function placeCommands(on: PlacesOn): { staying: (go: () => void) => void
       return [
         ...nameUpdate('part', ofLine(line ?? '').part),
         { id: 'rename', label: 'Rename…', run: () => renamePart(ofLine(line ?? '').part) },
+        ...(places.newLessons().some((one) => one.part.id === ofLine(line ?? '').part) ? [{ id: 'new-lessons', label: 'New lessons…', run: () => void newLessons(ofLine(line ?? '').part) }] : []),
         { id: 'add', label: 'Add', items: [...addIn(there(() => {})), { kind: 'separator' }, adding(there(() => {}), 'part.new', 'Part…')] },
         { kind: 'separator' },
         { id: 'remove', label: 'Delete', danger: true, run: () => removePart(ofLine(line ?? '').part) },
       ];
     },
   });
-  return { staying, tidyNow };
+  return { staying, tidyNow, newLessons };
 }
