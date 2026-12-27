@@ -69,11 +69,39 @@ test('a machine is a button with a name, an area not in this version among them,
   assert.match(panel, /<StageDrawn [^>]*label=\{shiftSaid\(/);
 });
 
-test('a station, and either end of the line, is a button with its name too, and what is said of it is read out as it is pressed', () => {
+test('a station, and either end of the line, is a button with its name too', () => {
   const panel = code('./panel.tsx');
   assert.match(panel, /const places = \[\{ id: ENDS\[0\], box: hall\.entrance \}, \.\.\.hall\.stations, \{ id: ENDS\[1\], box: hall\.dock \}\];/);
   assert.match(panel, /places\.map\(\(\{ id, box: at \}\) => \(\s*<button[^>]*type="button"[^>]*aria-pressed=\{picked\.place === id\}\s*aria-label=\{stationSaid\(now, id\)\?\.name\}/);
-  assert.match(panel, /<p class="hall-says" role="status">\s*\{role !== null \? areaSaid\(now, role\) : \(station\?\.says \?\? 'Press a machine in the hall to see its steps, or a station/);
+});
+
+/** A component of the panel, whole. */
+const part = (name: string): string => code('./panel.tsx').match(new RegExp(`\\nfunction ${name}\\([\\s\\S]*?\\n\\}`))?.[0] ?? '';
+
+test('what is pressed is said in one place that is read out, its name first, and that place is over the floor', () => {
+  const said = part('Said');
+  assert.match(said, /const said = pressedSaid\(now, on\.picked\);/);
+  assert.match(said, /<div role="status">\s*\{said && \(\s*<>\s*<strong>\{said\.name\}<\/strong>\s*<p>\{said\.says\}<\/p>/);
+  assert.equal(said.match(/role="status"/g)?.length, 1);
+  assert.match(said, /<\/div>\s*\{said\?\.steps && \(\s*<button type="button"/, 'the way to the steps is no part of what is read out');
+  assert.doesNotMatch(part('Machine'), /role="status"|aria-live/, 'the steps under the floor are not read out as well');
+  assert.match(code('./panel.tsx'), /<Room box=\{room\} over=\{<Said /);
+  assert.match(rule('.hall-said'), /position: absolute;/, 'nothing moves for it');
+  assert.match(rule('.hall-view'), /position: relative;/);
+});
+
+test('Esc puts away what is said of a box that was pressed, and is let be where nothing is or where it is of what has the keyboard', () => {
+  const player = {} as HallPlayer;
+  let there = true;
+  const away = () => (there ? !(there = false) : false);
+  const inInput = { closest: (selector: string) => selector.includes('input') || null };
+  assert.equal(hallKey({ key: 'Escape', target: inInput }, player, away), false);
+  assert.equal(hallKey({ key: 'Escape', defaultPrevented: true }, player, away), false);
+  assert.equal(there, true);
+  assert.equal(hallKey({ key: 'Escape' }, player, away), true);
+  assert.equal(hallKey({ key: 'Escape' }, player, away), false, 'then it is for whoever else hears it');
+  // What goes with it may have the keyboard, and the box has it then.
+  assert.match(code('./panel.tsx'), /closest\('\.hall-said, \.hall-part\.is-steps'\)\) box\.current!\.querySelector<HTMLElement>\(PRESSED\)\?\.focus\(\);\s*picked\.pick\(null\);/);
 });
 
 test('that this is all for now is said in the hall, and under the right answer of the last lesson', () => {
@@ -92,7 +120,7 @@ const rule = (selector: string): string => {
 test('the floor is drawn in a pane of any width, and where it is wider than that it scrolls in a box of its own', () => {
   const panel = code('./panel.tsx');
   assert.doesNotMatch(panel, /too small|TooSmall/);
-  assert.match(panel, /\{stage && tile !== null && \(\s*<Room box=\{room\}>\s*<div class="hall-floor"/, 'nothing else is asked for it');
+  assert.match(panel, /\{stage && tile !== null && \(\s*<Room box=\{room\} over=\{<Said [^\n]*\/>\}>\s*<div class="hall-floor"/, 'nothing else is asked for it');
   assert.match(rule('.hall-room'), /overflow-x: auto;/);
 });
 
@@ -104,7 +132,8 @@ test('a floor that is cut fades at the edge it is cut at, found by moonglass fro
   assert.match(rule('.hall-room[data-fade-left][data-fade-right]'), /mask-image: linear-gradient\(90deg, transparent 0, #000 28px, #000 calc\(100% - 28px\), transparent 100%\);/);
   assert.doesNotMatch(rule('.hall-room'), /mask/, 'and one that is not cut does not fade');
   assert.match(rule('.hall-room'), /scroll-padding-inline: 32px;/, 'a machine that has the keyboard stands clear of the fade');
-  assert.match(rule('.hall-view:has(> :is([data-fade-left], [data-fade-right]) > .hall-floor:focus-visible)'), /outline: 2px solid/, 'the line is round what is seen of the floor');
+  assert.match(rule('.hall-view:has(> :is([data-fade-left], [data-fade-right]) > .hall-floor:focus-visible)'), /outline: 2px solid var\(--mg-focus-ink, var\(--mg-accent\)\);/, 'the line is round what is seen of the floor');
+  assert.match(rule(".hall-press[aria-pressed='true']:focus-visible"), /outline: 2px solid var\(--mg-focus-ink, [^\n]*\s*outline-offset: 2px;\s*box-shadow: inset/, 'one that is pressed and has the keyboard is told from one that is only pressed');
 });
 
 test('what the last shift and this one came to stands straight before the floor, and not under it', () => {
@@ -129,7 +158,7 @@ test('the way from a right answer to its new shift is drawn as a button, and the
 test('a key is let be where it is written, presses what has the keyboard, or is held with another', () => {
   const app = { frames: { keepGoing: () => () => {}, invalidate: () => {} } } as unknown as MoonGlass;
   const model = hallModel(CAR, ROLES, [], {});
-  const player = new HallPlayer(app, model, { 'orders an hour': 60, 'fault rate': 0.1, product: 'Estate' }, 1, SHIFT, PER_SECOND, SPEEDS);
+  const player = new HallPlayer(app, model, { 'work orders an hour': 60, 'fault rate': 0.1, product: 'Estate' }, 1, SHIFT, PER_SECOND, SPEEDS);
   /** Something that has the keyboard, by the selectors it fits. */
   const on = (...fits: string[]) => ({ closest: (selector: string) => fits.some((one) => selector.split(', ').includes(one)) || null });
   assert.equal(hallKey({ key: '.', target: on() }, player), true);

@@ -21,6 +21,10 @@ export function tileIn(width: number, height: number, high: number): number {
 /** The size of the names, in pixels, at a tile of `t`: as high as a tile, and never so small that they cannot be read. */
 export const typeAt = (t: number): number => Math.max(11, Math.min(t, 15));
 
+/** How far what is written under a machine is let down into the free row that is under it all, in tiles: it stands clear of the line round a
+ *  machine that is pressed, and the hall is no higher for it. */
+export const UNDER = 0.5;
+
 /** Something that moves: an order that waits, or what is made for one on the line, at the gate or at the dock. */
 export interface Moving {
   /** The same for one thing from step to step, so that it is seen to move. It is never shown: no mark in the hall is a lesson's order. */
@@ -124,8 +128,8 @@ export function floorOf(hall: Hall, now: HallNow, t: number, marked: string | nu
   /** A box in hairlines, sharp on whole pixels and a half. */
   const rect = ({ x, y, w, h }: Box, name: string, more: Drawn['at'] = {}, inset = 0) =>
     void all.push({ tag: 'rect', at: { class: name, x: px(x) + inset + 0.5, y: px(y) + inset + 0.5, width: px(w) - 2 * inset - 1, height: px(h) - 2 * inset - 1, ...more } });
-  const words = (lines: readonly string[], { x, y, w }: Box, name: string, middled = false) =>
-    lines.forEach((text, k) => all.push({ tag: 'text', at: { class: middled ? `${name} is-middled` : name, x: px(middled ? x + w / 2 : x), y: px(y + k + 0.8) }, text }));
+  const words = (lines: readonly string[], { x, y, w }: Box, name: string, middled = false, down = 0) =>
+    lines.forEach((text, k) => all.push({ tag: 'text', at: { class: middled ? `${name} is-middled` : name, x: px(middled ? x + w / 2 : x), y: px(y + k + 0.8 + down) }, text }));
   const sign = (shape: Shape, tint: Tint, cx: number, top: number, size: number, name = 'hall-sign') =>
     void all.push({ tag: 'path', at: { class: name, 'data-tint': tint, d: SHAPE_PATHS[shape], transform: `translate(${px(cx) - Math.round((size * t) / 2)} ${px(top)}) scale(${(size * t) / 16})` } });
 
@@ -168,9 +172,10 @@ export function floorOf(hall: Hall, now: HallNow, t: number, marked: string | nu
       }
       if (key === marked) rect(box, 'hall-next', { 'data-step': key }, 1);
     }
-    words(name.lines, name.box, built.length ? 'hall-name' : 'hall-name is-faint');
+    const down = name.box.y > machine.y ? UNDER : 0;
+    words(name.lines, name.box, built.length ? 'hall-name' : 'hall-name is-faint', false, down);
     const says = later ? LATER : built.some((one) => one.how === 'again') ? AGAIN : null;
-    if (says) words(inBox(says, note), note, later ? 'hall-note is-faint' : 'hall-note');
+    if (says) words(inBox(says, note), note, later ? 'hall-note is-faint' : 'hall-note', false, down);
   }
 
   for (const { benches, name } of hall.own) {

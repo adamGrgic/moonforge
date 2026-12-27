@@ -174,13 +174,14 @@ export function layHall(file: LaidFile, roles: Roles, tree: readonly LaidProject
     const machine: Box = { x, y: wall + AREA.name + AREA.free, w, h: AREA.machine };
     return { id, machine, steps: fitted(machine, steps(id)), name: named(nameOf(id, lettersIn(w)), x, wall, w), note: { x, y: wall + AREA.name, w: LONGEST, h: AREA.free } };
   };
-  /** An area below the line, over its name: its machine is what stands by the line. The name begins under it, or as near as there is room. */
+  /** An area below the line, over its name: its machine is what stands by the line. What is said of it and its name begin at one edge, under
+   *  the machine's or as near as there is room for the longer of them: no name is longer than `LONGEST`. */
   const beside = (id: RoleId, place: { x: number; w: number }, x: number) => {
     const machine: Box = { x, y: low, w: MACHINE, h: AREA.machine };
     const lines = nameOf(id, lettersIn(place.w));
-    const w = tilesOf(lines);
-    const note: Box = { x: Math.min(x, place.x + place.w - LONGEST), y: low + AREA.machine, w: LONGEST, h: AREA.free };
-    return { id, machine, steps: fitted(machine, steps(id)), name: named(lines, Math.min(x, place.x + place.w - w), low + AREA.machine + AREA.free, w), note };
+    const edge = Math.min(x, place.x + place.w - LONGEST);
+    const note: Box = { x: edge, y: low + AREA.machine, w: LONGEST, h: AREA.free };
+    return { id, machine, steps: fitted(machine, steps(id)), name: named(lines, edge, low + AREA.machine + AREA.free, tilesOf(lines)), note };
   };
   const gateName = named(nameOf('inspect', lettersIn(GATE_NAME.w)), GATE_NAME.x, low, GATE_NAME.w);
   const areas: Hall['areas'] = [

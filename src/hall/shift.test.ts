@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { hallModel, SHIFT } from './model.ts';
 import { hallKey } from './keys.ts';
 import { LAST, PER_SECOND, Shifts, shiftsIn } from './shift.ts';
-import { CAR, JUDGE, OTHER, READ, READINGS, ROLES, SORTED, works } from './small.ts';
+import { CAR, JUDGE, OTHER, PIPE, READ, READINGS, ROLES, SORTED, works } from './small.ts';
 
 /** The app's frames, as moonglass has them: a task goes on being asked for as long as it says so, and nothing is drawn unless a frame
  *  was asked for. Each that is asked for is counted, and so is each request, whoever makes it. */
@@ -159,13 +159,13 @@ test('the first step built begins a shift beside one of a hall with nothing buil
   shifts.see(true);
   assert.equal(shifts.last, null, 'there is none before the first');
   shifts.player!.setSeed(7);
-  shifts.player!.setParam('orders an hour', 90);
+  shifts.player!.setParam('work orders an hour', 90);
   shifts.player!.seek(100);
   shifts.player!.play(true);
   all.finishes(READ, READINGS);
   shifts.look();
   const player = shifts.player!;
-  assert.deepEqual([player.at(), player.playing(), player.run.seed, player.run.params['orders an hour']], [0, false, 7, 90]);
+  assert.deepEqual([player.at(), player.playing(), player.run.seed, player.run.params['work orders an hour']], [0, false, 7, 90]);
   assert.deepEqual([shifts.made!.lit, shifts.last!.made.lit, shifts.last!.made.seed], [['orders.read'], [], 7]);
 });
 
@@ -212,7 +212,7 @@ test('what the shift on show comes to is known at its first minute, is what play
   shifts.listen(() => (told += 1));
   player.setSeed(5);
   holds(3);
-  player.setParam('orders an hour', 90);
+  player.setParam('work orders an hour', 90);
   holds(4);
   assert.equal(told, 2, 'and whoever shows it is told of each');
 });
@@ -225,7 +225,7 @@ test('the chart is handed a figure for each minute played, the first minute too'
   for (const minute of [0, 1, 240, SHIFT, 100, 0]) {
     player.seek(minute);
     assert.equal(player.run.history.length, minute + 1, `at minute ${minute}`);
-    assert.equal(player.run.history.at(-1)!['orders waiting'], shifts.model!.measures(player.run.state)['orders waiting']);
+    assert.equal(player.run.history.at(-1)!['work orders waiting'], player.run.state.desk.length);
   }
 });
 
@@ -316,6 +316,21 @@ test('what changes while the hall is out of sight is worked out when it is seen,
   const again = new Shifts({ app: page().app, kept: all.kept, now: all.now });
   again.see(true);
   assert.deepEqual([again.made, again.last!.made, again.last!.ended], [all.shifts.made, all.shifts.last!.made, all.shifts.last!.ended]);
+});
+
+test('what was set of the orders an hour is kept over an update and in another factory, each under its own word for an order', () => {
+  const all = hall();
+  // As it was kept before a factory's own word stood in its name.
+  all.kept.write(LAST, JSON.stringify({ v: 1, shift: { seed: 3, params: { 'orders an hour': 90, 'fault rate': 0.05, product: 'Van' }, lit: [], results: {}, of: 'x' }, last: null }));
+  all.shifts.look();
+  all.shifts.see(true);
+  const player = all.shifts.player!;
+  assert.deepEqual(player.run.params, { 'work orders an hour': 90, 'fault rate': 0.05, product: 'Van' });
+  assert.equal(player.run.state.hourly, 90);
+  player.setParam('work orders an hour', 120);
+  all.on.factory = PIPE;
+  all.shifts.look();
+  assert.deepEqual(player.run.params, { 'site requests an hour': 120, 'fault rate': 0.05, product: 'Water main' });
 });
 
 test('what is kept of the shifts and cannot be read is nothing', () => {

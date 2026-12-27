@@ -8,7 +8,7 @@ import { layHall } from './lay.ts';
 import { hallModel, SHIFT } from './model.ts';
 import type { Result } from './results.ts';
 import type { Made } from './shift.ts';
-import { AGAIN, areaSaid, BOTH, cameTo, charted, endSaid, HALLS, LATER, machineSaid, newsOf, order1Said, ownersSaid, placedSaid, rowsOf, shiftSaid, signsSaid, stationSaid, underTitle, whose, whoseSaid } from './says.ts';
+import { AGAIN, areaSaid, BOTH, cameTo, charted, endSaid, HALLS, LATER, machineSaid, newsOf, order1Said, ownersSaid, placedSaid, pressedSaid, rowsOf, shiftSaid, signsSaid, stationSaid, underTitle, whose, whoseSaid } from './says.ts';
 import { CAR, COUNTS, JUDGE, OTHER, PIPE, READ, READINGS, ROLES, SORTED, works } from './small.ts';
 import { lessonFor } from './stand.ts';
 
@@ -76,7 +76,7 @@ test('every measure says whose it is, in this shift and where it was another’s
   const now = works().now()!;
   const [mine, last] = [made({ 'orders.read': READINGS }), NONE];
   const [model, lastModel] = [modelOf(mine), modelOf(last)];
-  const at = { made: 3, 'orders waiting': 0, 'orders asked about': 0, 'tokens read': 960, 'cars called': 0, 'held back': 0 };
+  const at = { made: 3, 'work orders waiting': 0, 'work orders asked about': 0, 'tokens read': 960, 'cars called': 0, 'held back': 0 };
   const rows = rowsOf(now, mine, model, at, { made: last, model: lastModel, ended: { ...at, made: 119, 'tokens read': 0 } });
   assert.ok(rows.every((one) => one.whose.length > 0));
   const row = (name: string) => rows.find((one) => one.name === name)!;
@@ -93,7 +93,7 @@ test('every measure says whose it is, in this shift and where it was another’s
 /** A shift of a factory with these results, played to a minute or to its end. */
 const played = (file: HallFile, of: Made, seed = 1, minutes = SHIFT, hourly = 60) => {
   const model = hallModel(file, ROLES, of.lit, of.results);
-  let state = model.init({ 'orders an hour': hourly, 'fault rate': 0.1, product: file.products[0]!.name }, seed);
+  let state = model.init({ [`${file.words.orders} an hour`]: hourly,'fault rate': 0.1, product: file.products[0]!.name }, seed);
   const all = [state];
   for (let n = 0; n < minutes; n += 1) all.push((state = model.step(state)));
   return { made: of, model, all, ended: model.measures(state) };
@@ -110,7 +110,7 @@ test('a measure that nothing counts yet says so, with the step that will count i
     const rows = rowsOf(now, mine.made, mine.model, mine.ended, last);
     const uncounted = rows.filter((one) => one.now === null).map((one) => [one.name, one.lastSaid, one.nowSaid, one.whose]);
     const later = (step: string) => ['Not counted yet', 'Not counted yet', `${step} will count it, in a later version`];
-    assert.deepEqual(uncounted, [['orders misread', ...later(sheet)], [faults, ...later(known)], ['faults that left', ...later(score)], ['good ones held back', ...later(score)]]);
+    assert.deepEqual(uncounted, [[`${file.words.orders} misread`, ...later(sheet)], [faults, ...later(known)], ['faults that left', ...later(score)], ['good ones held back', ...later(score)]]);
   }
 });
 
@@ -131,13 +131,13 @@ test('a step that ships and is not built is said to count its measure once it is
 test('under what the shifts came to each number has its owner, what is the same for several is said once, and another owner in the last shift is not lost', () => {
   for (const file of [CAR, PIPE]) {
     const now = works([JUDGE], file).now()!;
-    const { products } = file.words;
+    const { products, orders } = file.words;
     const [none, read, both] = [played(file, NONE), played(file, made({ 'orders.read': READINGS })), played(file, made(BOTH_DONE))];
     const under = (mine: typeof none, last: typeof none | null) => whoseSaid(cameTo(now, mine.made, mine.model, mine.ended, last));
     const capital = products.charAt(0).toUpperCase() + products.slice(1);
-    assert.deepEqual(under(read, none), [`${capital} made, orders waiting and tokens read: your code and the hall’s figures. In the last shift, the hall’s figures.`]);
-    assert.deepEqual(under(both, read), [`${capital} made and orders waiting: your code and the hall’s figures.`, `${capital} called: your code and the hall’s figures. In the last shift, the hall’s figures.`]);
-    assert.deepEqual(under(none, null), [`${capital} made and orders waiting: the hall’s figures.`]);
+    assert.deepEqual(under(read, none), [`${capital} made, ${orders} waiting and tokens read: your code and the hall’s figures. In the last shift, the hall’s figures.`]);
+    assert.deepEqual(under(both, read), [`${capital} made and ${orders} waiting: your code and the hall’s figures.`, `${capital} called: your code and the hall’s figures. In the last shift, the hall’s figures.`]);
+    assert.deepEqual(under(none, null), [`${capital} made and ${orders} waiting: the hall’s figures.`]);
   }
 });
 
@@ -145,17 +145,17 @@ test('beside the floor stands what the last shift and this one came to: what is 
   const now = works().now()!;
   const endOf = (of: Made) => {
     const model = modelOf(of);
-    let state = model.init({ 'orders an hour': 60, 'fault rate': 0.1, product: 'Hatchback' }, 1);
+    let state = model.init({ 'work orders an hour': 60, 'fault rate': 0.1, product: 'Hatchback' }, 1);
     for (let n = 0; n < SHIFT; n += 1) state = model.step(state);
     return { made: of, model, ended: model.measures(state) };
   };
   const came = (mine: ReturnType<typeof endOf>, last: ReturnType<typeof endOf> | null) => cameTo(now, mine.made, mine.model, mine.ended, last);
   const [nothing, one, two] = [endOf(NONE), endOf(made({ 'orders.read': READINGS })), endOf(made({ 'orders.read': READINGS, 'inspect.judge': SORTED }))];
   const figures = (all: ReturnType<typeof came>) => all.map(({ name, last, now: is }) => [name, last, is]);
-  assert.deepEqual(figures(came(one, nothing)), [['cars made', 119, 476], ['orders waiting', 360, 0], ['tokens read', 0, one.ended['tokens read']]]);
-  assert.deepEqual(figures(came(two, one)), [['cars made', 476, 476], ['orders waiting', 0, 0], ['cars called', 0, two.ended['cars called']]]);
+  assert.deepEqual(figures(came(one, nothing)), [['cars made', 119, 476], ['work orders waiting', 360, 0], ['tokens read', 0, one.ended['tokens read']]]);
+  assert.deepEqual(figures(came(two, one)), [['cars made', 476, 476], ['work orders waiting', 0, 0], ['cars called', 0, two.ended['cars called']]]);
   assert.ok(Number(two.ended['cars called']) > 0);
-  assert.deepEqual(figures(came(nothing, null)), [['cars made', undefined, 119], ['orders waiting', undefined, 360]]);
+  assert.deepEqual(figures(came(nothing, null)), [['cars made', undefined, 119], ['work orders waiting', undefined, 360]]);
   assert.equal(came(one, nothing)[0]!.whose, 'Your code and the hall’s figures. In the last shift, the hall’s figures', 'and each says whose it is');
 });
 
@@ -173,8 +173,8 @@ test('a machine shows each of its steps with its lesson, how it stands and what 
   writes(JUDGE, 'a = 2');
   assert.deepEqual([machineSaid(now()!, 'inspect')[2]!.stands, machineSaid(now()!, 'inspect')[2]!.came], [AGAIN, null]);
   assert.ok(machineSaid(now()!, 'arm').every((one) => one.stands === LATER));
-  assert.equal(areaSaid(now()!, 'inspect'), 'The Quality gate looks over every car before it leaves.');
-  assert.match(areaSaid(now()!, 'arm'), /^The Windscreen robot learns .+\. Comes in a later version: it is only an outline here\.$/);
+  assert.equal(areaSaid(now()!, 'inspect'), 'Looks over every car before it leaves.');
+  assert.match(areaSaid(now()!, 'arm'), /^Learns by trying .+\. Comes in a later version: it is only an outline here\.$/);
 });
 
 test('order 1 lies unread on the desk until the lesson that reads it is done, and says who would read it and what does', () => {
@@ -205,7 +205,7 @@ test('a minute is said in words, with how many your reader misread in either way
   const now = works().now()!;
   const mine = made({ 'orders.read': READINGS, 'inspect.judge': SORTED });
   const model = modelOf(mine);
-  let state = model.init({ 'orders an hour': 120, 'fault rate': 0.1, product: 'Van' }, 1);
+  let state = model.init({ 'work orders an hour': 120, 'fault rate': 0.1, product: 'Van' }, 1);
   const said = new Set<string>();
   for (let n = 0; n < SHIFT; n += 1) {
     state = model.step(state);
@@ -218,7 +218,7 @@ test('a minute is said in words, with how many your reader misread in either way
   assert.ok(all.some((one) => /Your rule called 1 at the Quality gate\./.test(one)));
   assert.ok(all.every((one) => !/order \d/.test(one)));
   const empty = modelOf(NONE);
-  assert.doesNotMatch(shiftSaid(now, NONE, empty.step(empty.init({ 'orders an hour': 120, 'fault rate': 0.1, product: 'Van' }, 1))), /your reader|Your rule/);
+  assert.doesNotMatch(shiftSaid(now, NONE, empty.step(empty.init({ 'work orders an hour': 120, 'fault rate': 0.1, product: 'Van' }, 1))), /your reader|Your rule/);
 });
 
 test('with both lessons done, every cross and question mark over the floor is counted in the sentence of its minute, and where it stands', () => {
@@ -253,12 +253,20 @@ test('with both lessons done, every cross and question mark over the floor is co
 
 test('a station pressed says in a sentence what is done there and that no lesson builds it, and so do both ends of the line, in either factory', () => {
   const [cars, pipes] = [works([JUDGE], CAR).now()!, works([JUDGE], PIPE).now()!];
-  assert.deepEqual(stationSaid(cars, 'press'), { name: 'Stamping press', says: 'The Stamping press presses steel into panels. Nothing on it is built by a lesson.' });
-  assert.deepEqual(stationSaid(pipes, 'cut'), { name: 'Saw', says: 'The Saw cuts the tube to its length. Nothing on it is built by a lesson.' });
+  assert.deepEqual(stationSaid(cars, 'press'), { name: 'Stamping press', says: 'Presses steel into panels. Nothing on it is built by a lesson.' });
+  assert.deepEqual(stationSaid(pipes, 'cut'), { name: 'Saw', says: 'Cuts the tube to its length. Nothing on it is built by a lesson.' });
   assert.equal(stationSaid(pipes, 'In')!.says, 'What the pipes are made of comes in here. Nothing on it is built by a lesson.');
   assert.equal(stationSaid(cars, 'Out')!.says, 'The cars leave here. Nothing on it is built by a lesson.');
-  for (const now of [cars, pipes]) for (const { id } of now.file.line) assert.match(stationSaid(now, id)!.says, /^The .+\. Nothing on it is built by a lesson\.$/);
+  for (const now of [cars, pipes]) for (const { id, name, does } of now.file.line) assert.equal(stationSaid(now, id)!.says, `${does.charAt(0).toUpperCase()}${does.slice(1)}. Nothing on it is built by a lesson.`, `what ${name} does, with no name put before it`);
   assert.equal(stationSaid(pipes, 'press'), null, 'one of another factory is none here');
+});
+
+test('beside a box that was pressed stand its name and what it does, and only a machine of a lesson has steps to go to', () => {
+  const now = works().now()!;
+  assert.deepEqual(pressedSaid(now, { role: null, place: 'weld' }), { name: 'Body welding', says: 'Welds the panels into a body. Nothing on it is built by a lesson.', steps: false });
+  assert.deepEqual(pressedSaid(now, { role: 'inspect', place: null }), { name: 'Quality gate', says: 'Looks over every car before it leaves.', steps: true });
+  assert.equal(pressedSaid(now, { role: null, place: 'Out' })!.name, 'Out');
+  assert.deepEqual([pressedSaid(now, { role: null, place: null }), pressedSaid(now, { role: null, place: 'seam' }), pressedSaid(now, { role: 'cellar', place: null })], [null, null, null]);
 });
 
 test('once every lesson there is is done it is said that this is all for now and what can still be done, and that goes when a new one ships', () => {
@@ -269,8 +277,11 @@ test('once every lesson there is is done it is said that this is all for now and
     assert.equal(endSaid(now()!), null, 'one is still to do');
     finishes(JUDGE, SORTED);
     assert.equal(endSaid(now()!), `You have built all there is for now: ${built}. The other outlines come in a later version. Today you can still play another seed, set a figure by hand or write another factory.`);
+    const said = endSaid(now()!);
     writes(JUDGE, 'a = 2');
-    assert.ok(endSaid(now()!), 'a lesson that is done stays done');
+    assert.equal(endSaid(now()!), null, 'while one waits to be measured again, that alone is said');
+    finishes(JUDGE, SORTED);
+    assert.equal(endSaid(now()!), said);
   }
   const { now, finishes } = works([JUDGE, COUNTS]);
   finishes(READ, READINGS);
@@ -292,11 +303,15 @@ test('what the hall says of one factory has no name of the other in it', () => {
       ...rows.flatMap((one) => [one.name, one.whose]), ...whoseSaid(rows), endSaid(stands), ...mine.all.map((one) => shiftSaid(stands, mine.made, one)),
       ...['In', 'Out', ...file.line.map((one) => one.id)].map((id) => stationSaid(stands, id)!.says), ...newsOf(stands, mine.made, last.made).flatMap((one) => [one.head, one.does, one.now]),
       ...signsSaid(stands, mine.made).map((one) => one.says), ...Object.keys(file.areas).map((role) => areaSaid(stands, role)),
+      ...ownersSaid(stands, mine.made, charted(mine.model)), ...mine.model.own, ...mine.model.meta.params.map((one) => `${one.name}: ${one.says}`),
+      ...newsOf(stands, made({ 'orders.sheet': null }), null).map((one) => one.does),
     ].join('\n');
   };
   for (const [one, other] of [[CAR, PIPE], [PIPE, CAR]] as const) {
     const said = saidOf(one);
-    // "Orders", "faults" and the words of the measures are the hall's own, in every factory.
+    // An order is called by the factory's own word everywhere, its measures and what is set by hand among them.
+    if (one === PIPE) assert.doesNotMatch(said, /\borders?\b/i);
+    // "Faults" and the other words of the measures are the hall's own, in every factory.
     for (const name of names(other).filter((each) => !['fault', 'faults'].includes(each))) assert.doesNotMatch(said, new RegExp(`\\b${name}\\b`), `${one.name} says "${name}"`);
   }
 });

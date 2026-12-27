@@ -145,6 +145,21 @@ test('the arm stands under its station, whichever that is, and the Floor assista
     }
 });
 
+test('under each area below the line, what is said of it and its name begin at one left edge, and in every one at one height', () => {
+  for (let stations = 2; stations <= 8; stations += 1)
+    for (let at = 0; at < stations; at += 1)
+      for (const names of [SHORT, LONG, ['Windscreen robot', 'Floor assistant']]) {
+        const hall = layHall(factory(stations, 6, at, names), roles, projects);
+        const [arm, assistant] = [area(hall, 'arm'), area(hall, 'assistant')];
+        const said = `station ${at + 1} of ${stations}, "${names[0]}"`;
+        for (const { machine, note, name } of [arm, assistant]) {
+          assert.equal(note.x, name.box.x, said);
+          assert.ok(note.x <= machine.x && note.x + note.w > machine.x, `${said}: it is under its machine`);
+        }
+        assert.deepEqual([arm.note.y, arm.name.box.y], [assistant.note.y, assistant.name.box.y], said);
+      }
+});
+
 test('what comes in is listed at the left, below the entrance, unless the arm works there', () => {
   assert.ok(layHall(factory(4, 3, 3, SHORT), roles, projects).materials.every((one) => one.mark.x === 1));
   assert.ok(layHall(factory(4, 3, 0, SHORT), roles, projects).materials.every((one) => one.mark.x > 1));

@@ -212,7 +212,8 @@ but its own version, no address and no code. Nothing in it is run.
 | `areas` | One for each role: `name`, `does`, `shape`, `tint`, a name for each of its `steps`, and what its role asks besides | Every role, and every step of it |
 
 - **An id** is lower case letters, digits and `-`, at most 24, unique in its list. **A name** is plain words in sentence case, with no
-  markup and no braces. **`does`** finishes "The Stamping press …", in at most 80 letters.
+  markup and no braces. **`does`** finishes "The Stamping press …", in at most 80 letters. The hall says it as a sentence of its own under
+  the name, "Presses steel into panels.", since no article fits every name.
 - **A step's name says what the step does, never a device.** A name such as "Camera judge" claims a camera the lesson does not have.
 - **A shape** is one of `press`, `cell`, `booth`, `belt`, `tank`, `drum`, `rack`, `desk`, `gate`, `bay`, `arm`, `room`, `cabinet`, `screen`, `track`.
 - **A tint** is one of the look's eight, `red`, `orange`, `yellow`, `green`, `teal`, `blue`, `violet`, `grey`, and never a colour value.
@@ -439,6 +440,9 @@ project of the person's own is an area of plain benches at the end. The look is 
 
 - **A step of the model is one minute.** A shift is 480 of them, and stops by itself. Its parameters are `orders an hour` (10 to 120, 60 at
   first), `fault rate` (0 to 0.2, 0.1 at first) and `product`.
+- **A measure is called by the factory's own words** (`measureOf`): where an order is a job ticket, the hall says "job tickets waiting", "job tickets
+  misread" and "job tickets an hour". What was set by hand of the last goes on under another factory's word. The ids in `roles.json`, such as
+  `orders misread`, are the same for every factory, and the names below are those.
 - **Measures**: made, orders waiting, orders asked about, tokens read, cars called, held back; and those a step lights: orders misread, cars with a fault,
   faults that left, good ones held back. A measure of the contract is a number. One with no figure is left out of the model, and the hall
   says "Not counted yet" of it, with the step that will count it, or "Not known" where that step is built and there is nothing to know it by.
@@ -498,11 +502,25 @@ floor scrolls sideways in a box of its own, fading at the edge it is cut at, wit
 ([0007](decisions/0007-any-panel-has-a-window-of-its-own.md)). With reduced motion, marks jump and do not glide. Out of sight a shift that played is paused, and stays so until it is played again.
 
 **Continue** stands in the hall's head. It goes to the next lesson not done, in the order of the tree, and marks its step. A press on a
-machine shows its steps, each with its lesson, its result and what it does. A press on a step opens its lesson, done or not. In a window of the hall alone
-no lesson can be opened, and it says so. A press on a station, or on In or Out, says what is done there, and that no lesson builds it.
+machine shows its steps under the floor, each with its lesson, its result and what it does. A press on a step opens its lesson, done or not. In a window of the
+hall alone no lesson can be opened, and it says so.
+
+**What is pressed is said where it is pressed**, in a note beside its box and over the floor: its name and what it does. Of a station, or In or Out, it says that no
+lesson builds it. Of a machine of a lesson it has a button, "Show its steps", that brings them into sight.
+
+- **Where it goes is worked out apart from the drawing** (`noteBy` in `src/hall/note.ts`), from the box, the note's size and what is seen of the floor and of the
+  pane: under the box, else to its right, its left or over it. It never covers the box, and is whole where the pane has room for it. Where the floor has
+  too little, it lies over a little of what is round the floor.
+- **Nothing moves for it.** It has no place of its own in the page, and is outside the box the floor scrolls in, so the fade does not reach it. It follows its
+  box as the floor scrolls, and gives way where it would hide what the keyboard goes to.
+- **It goes** as the box is pressed again, by Esc, which leaves the keyboard on the box, and as another is pressed.
+- **It is read out once**, its name first. The steps under the floor are not read out with it.
+
+**Where the keyboard is, is a line** in the kit's `--mg-focus-ink`: round the floor, or round what is seen of one that is cut, and round each of its boxes. The kit's
+`--mg-focus-ring` is transparent in the looks that glow, so no sheet here uses it, and a test holds that.
 
 **Once every lesson there is is done**, the hall's head and the line under the last right answer say that this is all for now, that the other outlines come in
-a later version, and what can still be done. It goes when a new lesson ships.
+a later version, and what can still be done. It goes when a new lesson ships, and is not said while a step waits to be measured again.
 
 **Order 1, on the Order office, is told as what happened in the lesson**, from `first` in the result: "In your lesson, your reader read its colour as White". No
 mark in the hall is that order, since the shift draws every order's reading by chance.

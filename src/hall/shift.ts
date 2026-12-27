@@ -12,7 +12,7 @@ import { SimPlayer } from '../../../moonglass/src/templates/simulation/model.ts'
 import type { Store } from '../progress.ts';
 import { revisionOf } from '../revision.ts';
 import type { HallModel, Shift } from './model.ts';
-import { hallModel, SHIFT } from './model.ts';
+import { hallModel, isHourly, SHIFT } from './model.ts';
 import type { Result } from './results.ts';
 import { resultProblems } from './results.ts';
 import type { HallNow } from './stand.ts';
@@ -62,10 +62,12 @@ export function shiftsIn(kept: string | null): Kept | null {
   }
 }
 
-/** The parameters of a model with what was set by hand of them, where it still fits: a factory of other products has no such product. */
+/** The parameters of a model with what was set by hand of them, where it still fits: a factory of other products has no such product. What was
+ *  set of the orders an hour goes on under this factory's own word for them. */
 function fitted(model: HallModel, set: SimParams): SimParams {
-  const fits = model.meta.params.filter((one) => Object.hasOwn(set, one.name) && !paramRefusal(one, set[one.name]!));
-  return paramsOf(model.meta, Object.fromEntries(fits.map((one) => [one.name, set[one.name]!]))).params;
+  const was = (name: string) => (isHourly(name) ? (Object.keys(set).find(isHourly) ?? name) : name);
+  const fits = model.meta.params.filter((one) => Object.hasOwn(set, was(one.name)) && !paramRefusal(one, set[was(one.name)]!));
+  return paramsOf(model.meta, Object.fromEntries(fits.map((one) => [one.name, set[was(one.name)]!]))).params;
 }
 
 /** moonglass's player, which tells of itself at every frame it plays: here it does where there is something new to see, so that whatever
