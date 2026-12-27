@@ -219,7 +219,7 @@ K = 3
 ```
 
 ## Four colours
-The same two steps work on anything with a distance. A picture is points too: each pixel is three numbers, red, green and blue.
+The same two steps work on anything with a distance. A picture is points too: each pixel is three numbers, red, green and blue. The points before had two: if your `step` adds up only two, let it take the middle of all there are.
 
 Group a picture's pixels into four, and paint each pixel the colour of its centre. It still looks like itself, and it needs only four colours.
 
@@ -311,7 +311,7 @@ A person is 1.8 metres tall and earns 40,000 a year. How far apart are two peopl
 
 ![Six people by height and pay. As written, a metre counts as much as a thousand of pay, so they stand on one line and height says nothing; on one scale both columns count](figures/ml5-scale.svg)
 
-So bring every column to the same scale: take away its **mean**, and divide by how far it usually strays, its **standard deviation**. Now 0 is ordinary, and 2 is remarkable, in any column.
+So bring every column to the same scale: take away its **mean**, and divide by how far it usually strays, its **standard deviation**: the root of the mean of the squared distances from the mean. (This is `statistics.pstdev`, and not `stdev`.) Now 0 is ordinary, and 2 is remarkable, in any column.
 
 Gradient descent needs it as well. Without it the valley is a narrow gorge.
 
@@ -466,9 +466,11 @@ Things are often described by a hundred numbers that mostly say the same. Can tw
 
 To find it, multiply any arrow by the table of how the columns vary together. It turns a little towards that direction. Again and again, and it points there. That is **power iteration**.
 
+An arrow is a list of numbers, one for each column. To multiply it by the table, take the dot product of each row with it. Its length is the root of the sum of its squares.
+
 **In practice.** PCA is often the first look at a table with many columns: it draws the points as a picture in two. It is also used to shrink data before a slower model sees it.
 
-> **Try it.** Write the loop body: the arrow times the table, then made 1 long again. These points lie along a line that rises by 1 for every 2 to the right.
+> **Try it.** Write the loop body: the arrow times the table, then divided by its length, to be 1 long again. These points rise by 1 for every 2 to the right.
 
 ```python start pca.py
 import math

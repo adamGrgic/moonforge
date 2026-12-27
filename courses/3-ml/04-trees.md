@@ -357,7 +357,7 @@ BEST = 4
 
 # Grow the tree
 ## The same problem again
-Ask the best question. Now there are two smaller groups. Each is **the same problem again**, so call yourself for both. Stop when a group is all alike, or the tree is deep enough.
+Ask the best question. Now there are two smaller groups. Each is **the same problem again**, so `grow` calls itself for both, and the two calls give back the tree's left and right. `deep` is how many questions deep it may still go: hand on one less each time. Stop, and give the most common kind, when a group is all alike, `deep` is 0, or `best` gives None.
 
 Here the kinds are two moons that hold each other, which no straight line can part. The grid shows what the tree says everywhere.
 
@@ -416,6 +416,7 @@ def right(deep):
     return sum(ask(tree, row) == k for row, k in zip(rows, kinds)) / len(rows)
 check('with no questions it says what is most common', lambda: grow([[0, 0], [1, 1], [2, 2]], [0, 1, 1], 0), 1)
 check('one question', lambda: grow([[0, 0], [1, 1]], [0, 1], 3), (0, 0, 0, 1))
+check('one deep, and no deeper', lambda: grow([[0, 0], [1, 0], [2, 0], [3, 0]], [0, 1, 1, 0], 1), (0, 0, 0, 1))
 check('five deep, over 93 in a hundred', lambda: right(5) > 0.93)
 check('it ends by itself', lambda: right(50), 1.0)
 ```
@@ -755,7 +756,7 @@ def ends(tree):
 
 # The wisdom of a crowd
 ## Many different mistakes
-Ask 800 people how heavy an ox is. Each is off, but the mean of all was once found to be within a pound. Their mistakes cancel out, **if they are different mistakes**.
+Ask 800 people how heavy an ox is. Each is off, but the mean was once within a pound. Their mistakes cancel out, **if they are different mistakes**.
 
 Trees that all learn from the same rows make the same mistakes. So give each tree rows drawn at random, with some twice and some not at all, and let it look at only some of the columns. Then let them vote. That is a **random forest**.
 
@@ -823,11 +824,11 @@ simContract(
 );
 ```
 
-- The chart: each voter is right 60 times in a hundred. How often is the majority?
+- In the chart, each voter is right with chance 0.6.
 
 **In practice.** Random forests need little tuning. They are a common first try on tables.
 
-> **Try it.** Write `majority(n, p)`: n voters, an odd number, each right with chance p. How often is more than half right? `math.comb(n, k)` counts the ways in which k of n are.
+> **Try it.** Write `majority(n, p)`: n voters, an odd number, each right with chance p. How often is more than half right? `math.comb(n, k)` counts the ways in which k of n are, and each has the chance `p**k * (1-p)**(n-k)`.
 
 ```python start crowd.py
 import math
@@ -963,14 +964,14 @@ rows = list(range(10000))
 ## Each learns what the last got wrong
 In a forest all trees learn at once. In **boosting** they learn in turn, and each learns only **what the ones before got wrong**.
 
-Begin with the mean. Look at what is left over at each point. Let a tiny tree with one question learn that. Add a tenth of it to the model, and look again.
+Begin with the mean. Look at what is left over at each point. Let a tiny tree with one question learn that. Add a share of it to the model, here three tenths, and look again.
 
 ```diagram
 across
 title: Boosting: each tiny tree learns what is left over, and a share of it is added
 model(The model so far):::3 --> left[What is left over at each point]:::0
 left --> stump[A tiny tree learns it]:::2
-stump -- a tenth of it --> model
+stump -- a share of it --> model
 ```
 
 After a hundred tiny trees there is a fine curve. On tables of data, this still beats neural networks more often than not.

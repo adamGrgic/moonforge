@@ -113,6 +113,8 @@ A score from a test set is itself a guess, and it swings with which rows happene
 
 Here is a model that is right 8 times in 10, as a coin that falls right with a chance of 0.8. Test it on 20 rows, many times over, and the share it gets right changes from one test set to the next.
 
+`right` asks for a `mixer`: make one with `random.Random(seed)`, once, before the first test set. It gives the same numbers again for the same seed. How far the shares usually stray from their mean is their standard deviation: `statistics.pstdev` works it out.
+
 > **Then.** Write `spread(n)`: give the model 500 test sets of `n` rows, and the spread (the standard deviation) of the share it got right. How many times as many rows halve the spread?
 
 ```python start swing.py
