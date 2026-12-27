@@ -3,12 +3,12 @@
 
 import type { Kept } from '../../moonglass/src/core/kept.ts';
 import type { Shared } from './shared.ts';
-import type { Pack } from './course/packs.ts';
+import type { Group, Pack } from './course/packs.ts';
 import type { Begins, Component } from './tree.ts';
-import { isCode, PICTURES, SETS, shippedIds, Tree } from './tree.ts';
+import { isCode, isKnownOf, PICTURES, SETS, shippedIds, Tree } from './tree.ts';
 import { LABS } from './labs.ts';
 import { DOT, numberOf, titleOf } from './names.ts';
-import { againOf, askAgain, carryMarks, DONE, doneIn, markDone, markRight, RIGHT, rightIn } from './progress.ts';
+import { againOf, askAgain, carryMarks, DONE, doneIn, HAD, LEFT, lessonsKept, markDone, markRight, noteHad, noteLeft, RIGHT, rightIn } from './progress.ts';
 import { sameCode } from './samecode.ts';
 import { lessonOf } from './steps.ts';
 import { wordsIn } from './before.ts';
@@ -16,6 +16,7 @@ import { lineOf, ofLine } from './dropping.ts';
 import type { Open } from './tabbed.ts';
 import { replaced, TABBED, tabsKept, tabsSaid } from './tabbed.ts';
 import { carryIn, carrySteps, STEPS_NAMED } from './restepped.ts';
+import { readTaken } from './updates.ts';
 
 export interface Part {
   id: string;
@@ -230,6 +231,34 @@ function leftBehind(kept: Shared, parts: readonly Part[], others: readonly strin
     }
   return [...found.values()];
 }
+
+/** A new lesson, as it is offered: its title has no number. */
+export interface NewLesson {
+  id: string;
+  title: string;
+}
+/** The new lessons of one course that are to be had in a part of the person's own, the one that holds most of it (docs/decisions/0041). */
+export interface NewLessons {
+  part: Part;
+  course: { id: string; name: string };
+  /** Those not answered yet, which a line at the end of the part offers. */
+  lessons: readonly NewLesson[];
+  /** Those they answered Not now to, which the menu of the part still has. */
+  left: readonly NewLesson[];
+  /** Every lesson of the course in the order it ships them, each with the one whose place it took and the folder it ships in. */
+  order: readonly { id: string; was?: string; group?: Group }[];
+}
+type Lesson = (typeof SETS)[string][number] & { group?: Group };
+/** Whether a lesson is among these, by its own id or by that of the one whose place it took: it is that lesson still. */
+const isAmong = (all: ReadonlySet<string>, { id, was }: Lesson): boolean => all.has(id) || (was !== undefined && all.has(was));
+/** What is made of some things, made again only once one of them is another. */
+const madeOf = <T>(): ((from: readonly unknown[], make: () => T) => T) => {
+  let last: { from: readonly unknown[]; made: T } | null = null;
+  return (from, make) => {
+    if (last?.from.length !== from.length || from.some((one, at) => one !== last!.from[at])) last = { from, made: make() };
+    return last!.made;
+  };
+};
 
 /** The lessons that ship, in the part they stood in, that is a part of its own now: each, which it is by the lab's id. */
 export const lessonsIn = (all: readonly Component[]): string[] => [...new Set(all.flatMap((one) => (one.lab ? [lessonOf(one.lab)] : [])))];
@@ -475,6 +504,86 @@ export class Places {
     if (known) this.stepsNamed();
     if (known) this.takeUp();
     if (known) this.marksBack();
+    if (known) this.noteGiven();
+  }
+
+  /** The courses that ship, each by the part it comes as, with its lessons as they ship now. */
+  private get courses(): { part: Part; was: readonly string[]; lessons: readonly Lesson[] }[] {
+    return this.offered.map(({ part, was = [] }) => ({ part, was, lessons: SETS[part.begins ?? part.id] ?? [] }));
+  }
+  private get parts(): Part[] {
+    return this.now.all.flatMap((one) => one.projects).flatMap((one) => one.parts);
+  }
+  /**
+   * Writes down which lessons that ship they were given by now: those that stand anywhere, and those a part ever took, also a part that is
+   * gone since. By it one that is new is told from one they took away, whatever shipped since the digests were made. The first time, the
+   * digests say it too, for what was given before anything was written down; and of a course that neither they nor any part says anything
+   * of, all that ships that day counts as given, since nothing could tell which lesson they took away (docs/decisions/0041).
+   */
+  private noteGiven(): void {
+    const [said, left] = [this.kept.read(HAD), lessonsKept(this.kept.read(LEFT))];
+    const [first, had] = [said === null, lessonsKept(said)];
+    const asked = this.courses.map((one) => ({ ...one, lessons: one.lessons.filter(({ id }) => !had.has(id)) })).filter((one) => one.lessons.length);
+    if (!asked.length) return;
+    const trees = this.parts.map((part) => treeIn(this.kept, part));
+    const given = asked.flatMap(({ part, was, lessons }) => {
+      const took = [part.id, ...was].flatMap((id) => readTaken(keptIn(this.kept, id).read('moonforge.taken')) ?? []);
+      const isGiven = (id: string) => trees.some((tree) => tree.hasLesson(id) || tree.hasTaken(id)) || took.some((one) => one.lessons[id] !== undefined);
+      const nothingSaid = first && !took.length && !lessons.some(isKnownOf);
+      return lessons.filter((one) => nothingSaid || (first && isKnownOf(one)) || isAmong(had, one) || isGiven(one.id) || (one.was !== undefined && isGiven(one.was)));
+    });
+    noteHad(this.kept, given.map((one) => one.id));
+    noteLeft(this.kept, asked.flatMap((one) => one.lessons).filter((one) => isAmong(left, one)).map((one) => one.id));
+  }
+  private readonly notHad = madeOf<{ part: Part; lessons: readonly Lesson[]; fresh: Lesson[] }[]>();
+  private readonly toBeHad = madeOf<NewLessons[]>();
+  /** The new lessons that are to be had, each course's in the part of the person's own that holds most of its lessons, the first of these
+   *  where two hold as many. None of a course whose own part is there, to which they come by themselves, or of which no part of theirs
+   *  holds any; and none until what they were given is written down. It is asked as often as the tree is drawn, and the trees are read for
+   *  it only while there is something to be had. */
+  newLessons(): readonly NewLessons[] {
+    const [said, saidLeft] = [this.kept.read(HAD), this.kept.read(LEFT)];
+    if (said === null) return [];
+    const { parts } = this;
+    const asked = this.notHad([said, this.now], () => {
+      const had = lessonsKept(said);
+      const come = new Set(parts.filter(shipped).flatMap((part) => (SETS[part.begins ?? 'labs'] ?? []).map((one) => one.id)));
+      return this.courses.map(({ part, lessons }) => ({ part, lessons, fresh: lessons.filter((one) => !isAmong(had, one) && !come.has(one.id)) })).filter((one) => one.fresh.length);
+    });
+    if (!asked.length) return [];
+    return this.toBeHad([asked, saidLeft, ...parts.map((part) => keptIn(this.kept, part.id).read('moonforge.tree'))], () => {
+      const left = lessonsKept(saidLeft);
+      const trees = parts.map((part) => ({ part, tree: treeIn(this.kept, part) }));
+      const stands = (tree: Tree, { id, was }: Lesson) => tree.hasLesson(id) || (was !== undefined && tree.hasLesson(was));
+      return asked.flatMap(({ part: course, lessons, fresh }): NewLessons[] => {
+        const still = fresh.filter((one) => !trees.some(({ tree }) => stands(tree, one)));
+        const holds = trees.filter(({ part }) => !shipped(part)).map(({ part, tree }) => ({ part, count: lessons.filter((one) => stands(tree, one)).length }));
+        const most = Math.max(0, ...holds.map((one) => one.count));
+        if (!still.length || !most) return [];
+        const named = (all: readonly Lesson[]) => all.map(({ id, title }): NewLesson => ({ id, title: titleOf(title) }));
+        return [{
+          part: holds.find((one) => one.count === most)!.part,
+          course: { id: course.id, name: titleOf(course.name) },
+          lessons: named(still.filter((one) => !isAmong(left, one))),
+          left: named(still.filter((one) => isAmong(left, one))),
+          order: lessons.map(({ id, was, group }) => ({ id, ...(was === undefined ? {} : { was }), ...(group ? { group } : {}) })),
+        }];
+      });
+    });
+  }
+  /** Writes down how new lessons were answered: they were put in (`had`), or left. Answers how to have that as it was. */
+  settleNew(lessons: readonly string[], how: 'had' | 'left'): () => void {
+    const was = lessonsKept(this.kept.read(LEFT));
+    const tell = () => { for (const one of this.heard) one(); };
+    if (how === 'had') noteHad(this.kept, lessons);
+    noteLeft(this.kept, lessons, how === 'left');
+    tell();
+    return () => {
+      if (how === 'had') noteHad(this.kept, lessons, false);
+      noteLeft(this.kept, lessons.filter((one) => !was.has(one)), false);
+      noteLeft(this.kept, lessons.filter((one) => was.has(one)));
+      tell();
+    };
   }
 
   /** The marks that were given back as this began (scripts/ownparts.mjs counts them). */

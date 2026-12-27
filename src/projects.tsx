@@ -8,6 +8,7 @@ import type { Kept } from '../../moonglass/src/core/kept.ts';
 import type { OutlineNode, OutlineSource } from '../../moonglass/src/core/outline.ts';
 import { growIn, Outline, shrinkThen, tooltip, useHeard } from '../../moonglass/src/preact/index.ts';
 import type { Bench } from './bench.ts';
+import { isNewLine, OFFER, ofNewLine } from './newlessons.ts';
 import type { Part, Places } from './places.ts';
 import { keptIn, treeIn } from './places.ts';
 import { BEFORE, foldOf, isBeforeLine } from './before.ts';
@@ -48,6 +49,8 @@ export const SIGNS: Readonly<Record<string, string>> = {
   section: 'M5 8h6',
   // What is kept from before: a box with its lid.
   before: 'M2.5 3.5h11v3h-11zM3.5 6.5v6.5h9v-6.5M6.5 9h3',
+  // New lessons offered at the end of a part: more, to be put in.
+  offer: 'M8 4v8M4 8h8',
   // An example: a program's sign, smaller and open, drawn faint, since nothing in it is judged.
   example: 'M6.5 5.5l4 2.5l-4 2.5z',
 };
@@ -67,6 +70,8 @@ export interface ProjectsProps {
   onOpen: (part: string, component: string) => void;
   /** Shows an output of a file, or one that was kept. */
   onSee: (part: string, artifact: string) => void;
+  /** Lists the new lessons of a course that a line of a part offers, to be put in or left. */
+  onNew?: (part: string, course: string) => void;
   /** Told which lines are chosen together, in the order they are drawn, where several may be. */
   onChosen?: (lines: readonly string[]) => void;
   /** Adds a project to the workspace, from the button beside the search (the command `project.new`). */
@@ -103,7 +108,7 @@ export const SEVERAL = true;
 /** The part the tree was last drawn with. Kept apart from the tree, which is made anew where the widgets round it come and go. */
 let last: { here: string; project: string } | null = null;
 
-export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, onAdd, sections }: ProjectsProps) {
+export function Projects({ app, places, bench, kept, onOpen, onSee, onNew, onChosen, onAdd, sections }: ProjectsProps) {
   useHeard(places.listen);
   useHeard(bench.listen);
   useHeard(sections ? sections.listen : () => () => {});
@@ -243,7 +248,9 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
   const setLit = (line: string) => ((lit.current = { line, front: null }), relit((n) => n + 1));
   const front = sections?.front() ?? null;
   if (lit.current && lit.current.front === null) lit.current.front = front;
-  const shownLit = lit.current && lit.current.front === front ? lit.current.line : null;
+  // A line that offered new lessons is gone once it is answered, and is not the one lit any more.
+  const isThere = (line: string) => !isNewLine(line) || places.newLessons().some((one) => one.lessons.length > 0 && one.part.id === ofNewLine(line).part && one.course.id === ofNewLine(line).course);
+  const shownLit = lit.current && lit.current.front === front && isThere(lit.current.line) ? lit.current.line : null;
   /** The row of what is in front, among the lines last drawn; one made since then, as a simulation just opened, is among the lines as they
    *  are now. */
   const frontRow = () => rowOf(drawnLines.current, front) ?? (level === 'project' ? rowOf(source.nodes(), front) : null);
@@ -286,7 +293,7 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
         currentFill
         tagInk="accent"
         cursorMark="focus"
-        lineMenu={(node) => (node.kind === 'section' || node.kind === BEFORE ? null : node.kind === 'project' || node.kind === 'part' ? node.kind : ofLine(node.id).output ? null : 'component')}
+        lineMenu={(node) => (node.kind === 'section' || node.kind === BEFORE || node.kind === OFFER ? null : node.kind === 'project' || node.kind === 'part' ? node.kind : ofLine(node.id).output ? null : 'component')}
         onRefused={(why) => void app.toasts.add(why, { kind: 'error' })}
         {...((SEVERAL ? { several: true, onChosen: (ids: readonly string[]) => onChosen?.(ids) } : {}) as object)}
         onOpen={(node) => {
@@ -295,6 +302,10 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
           // What is pressed is lit, in the lesson it opens or stands in.
           if (sections) setLit(node.id);
           if (node.kind === BEFORE) return turn(node.id);
+          if (node.kind === OFFER) {
+            const { part, course } = ofNewLine(node.id);
+            return onNew?.(part, course);
+          }
           // A section of another lesson: that lesson is opened, and then gone to there.
           if (section !== null && of) {
             const { part, component } = ofLine(of);

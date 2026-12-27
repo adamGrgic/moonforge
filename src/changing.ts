@@ -1,8 +1,8 @@
 // What an agent beside the person may change of what is in a part: the words of a file or a lesson, a new file or lesson, a copy, a
-// kept artifact, a recipe's tunings, a name, something deleted, a project moved, a file put back as it came, an update settled, and
-// Tidy names. Each is checked as the person's own command is, and done in the part whose screen the agent was last shown. What it
-// writes is shown to the person and goes in when they press; what deletes, renames or moves something, or takes their words away, is
-// asked of them first. Pure but for the places, trees and hands it is handed.
+// kept artifact, a recipe's tunings, a name, something deleted, a project moved, a file put back as it came, an update settled,
+// new lessons put in or left, and Tidy names. Each is checked as the person's own command is, and done in the part whose screen the
+// agent was last shown. What it writes is shown to the person and goes in when they press; what deletes, renames or moves something, or
+// takes their words away, is asked of them first. Pure but for the places, trees and hands it is handed.
 
 import type { Kept } from '../../moonglass/src/core/kept.ts';
 import type { Act, Asked, Done, Here, Outcome } from './ask/helper.ts';
@@ -13,6 +13,7 @@ import { lineOf } from './dropping.ts';
 import { saying } from './engine/recipe.ts';
 import { lessonOf } from './lessons.ts';
 import { asGiven, exactly, KEPT_IF_ASKED, numberOf, tidied, titleOf } from './names.ts';
+import { howMany, putNew } from './newlessons.ts';
 import type { Part, Places } from './places.ts';
 import { bothIn } from './revision.ts';
 import { backSaid, waitsSaid } from './steps.ts';
@@ -188,6 +189,8 @@ export interface Changing {
   moved?: (name: string, to: string, back: () => void) => void;
   /** Says that something was renamed, with the way to have it back. */
   renamed?: (was: string, now: string, back: () => void) => void;
+  /** Says that new lessons were put in a part, with the way to have them out again. */
+  putIn?: (says: string, back: () => void) => void;
   /** Whether what the person is asked first in the page is done at once, as a setting says: on unless they turned it off, and not
    *  asked where nothing says. Undo is there either way. */
   free?: () => boolean;
@@ -221,7 +224,7 @@ const yes = (given: unknown): boolean | null => (given === true || given === 'tr
 const inSeries = (name: string, series: readonly string[], at: number): string => tidied(name, { at: at + 1, numbered: series.some((one, k) => k !== at && numberOf(one) !== null) || numberOf(name) !== null });
 const said = (given: string, name: string): Done | void => (given !== name ? { done: `"${given}" is called "${name}", as names are written here. ${KEPT_IF_ASKED}` } : undefined);
 
-export const changesOn = ({ places, treeOf, bench, ask, wrote, undone, moved, renamed, free = () => false, done = () => false, made, tidy, tidyDone, picture }: Changing): Act[] => {
+export const changesOn = ({ places, treeOf, bench, ask, wrote, undone, moved, renamed, putIn, free = () => false, done = () => false, made, tidy, tidyDone, picture }: Changing): Act[] => {
   /** The part it is done in: the one named, else the one whose screen the agent was last shown. */
   const partIn = (given: Readonly<Record<string, unknown>>, here: Here): { part: Part; tree: Tree } | string => {
     const id = String(given.part ?? here.project);
@@ -629,6 +632,38 @@ export const changesOn = ({ places, treeOf, bench, ask, wrote, undone, moved, re
           made();
           moved?.(chosen.length === 1 ? chosen[0]!.name : `${chosen.length} things`, where, () => (back(), made()));
           return { done: `${what} ${chosen.length === 1 ? 'is' : 'are'} in ${where}${other ? `, in ${toPart.name}, now: act=go id=${chosen[0]!.id} part=${toPart.id} opens it there` : ' now'}.` };
+        });
+      },
+    },
+    {
+      name: 'offer',
+      takes: 'part=ID take=true',
+      says: 'Answers the new lessons of a course that are offered in a part of their own, which the projects say after its name: take=true puts them in, each after the lesson of its course before it, and take=false is Not now, after which they are not offered again. They are the person\'s to choose: do either only where the person asks for it. take=true also puts in those they left before; with id=ID (several apart by commas) those lessons alone.',
+      run: (given, here): Outcome => {
+        const at = partIn(given, here);
+        if (typeof at === 'string') return at;
+        const { part } = at;
+        const take = yes(given.take);
+        if (take === null) return 'Say take=true to put the new lessons in, or take=false for Not now.';
+        const only = given.id === undefined ? undefined : String(given.id).split(',').map((one) => one.trim()).filter(Boolean);
+        const offered = places.newLessons().filter((one) => one.part.id === part.id);
+        const all = offered.flatMap((one) => (take ? [...one.lessons, ...one.left] : one.lessons));
+        const unknown = only?.find((id) => !all.some((one) => one.id === id));
+        if (unknown !== undefined) return `No new lesson ${unknown} is offered in ${part.name}. ${all.length ? `There are ${all.map((one) => `${one.title} (id=${one.id})`).join(', ')}.` : 'There is none.'}`;
+        const chosen = all.filter((one) => !only || only.includes(one.id));
+        if (!chosen.length) return `There are no new lessons to ${take ? 'put in' : 'leave in'} ${part.name}.`;
+        const names = chosen.map((one) => one.title).join(', ');
+        if (!take) {
+          places.settleNew(chosen.map((one) => one.id), 'left');
+          made();
+          return { done: `They are not offered again: ${names}. They are still to be had from the menu of ${part.name}, under New lessons….` };
+        }
+        return asked(`put ${howMany(chosen.length)} in ${part.name}`, { title: `Put ${howMany(chosen.length)} in ${part.name}?`, says: `The agent asks to put in ${names}. Nothing that is there changes but the numbers after them, and you can undo it right after.`, does: 'Put them in' }, () => {
+          const came = putNew(places, treeOf, part.id, chosen.map((one) => one.id));
+          if (typeof came === 'string') return came;
+          made();
+          putIn?.(`${howMany(came.lessons.length)} in ${part.name}`, () => (came.back(), made()));
+          return { done: `${came.lessons.map((one) => `${one.title} (id=f-${one.id})`).join(', ')} ${came.lessons.length === 1 ? 'is' : 'are'} in ${part.name} now, and they can undo it.` };
         });
       },
     },

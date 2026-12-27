@@ -112,7 +112,7 @@ export const LEVEL: Readonly<Record<string, Level>> = {
 export const MENUS: Readonly<Record<string, Readonly<Record<string, Level>>>> = {
   places: { 'w-ID': WHERE, 'new-workspace': act('workspace'), 'rename-workspace': act('rename', 'workspace=ID'), 'remove-workspace': act('remove', 'workspace=ID') },
   project: { 'take-name': act('update', 'project=ID take=true'), 'keep-name': act('update', 'project=ID take=false'), rename: act('rename', 'project=ID'), add: act('part, lesson, file, folder, project'), move: act('move', 'project=ID workspace=ID'), remove: act('remove', 'project=ID') },
-  part: { 'take-name': act('update', 'part=ID take=true'), 'keep-name': act('update', 'part=ID take=false'), rename: act('rename', 'part=ID'), add: act('lesson, file, folder, part'), remove: act('remove', 'part=ID') },
+  part: { 'take-name': act('update', 'part=ID take=true'), 'keep-name': act('update', 'part=ID take=false'), rename: act('rename', 'part=ID'), 'new-lessons': act('offer', 'part=ID take=true, take=false'), add: act('lesson, file, folder, part'), remove: act('remove', 'part=ID') },
   component: { notebook: act('open', 'panel=notebook'), add: act('file, folder', 'in=ID'), open: act('go'), rename: act('rename', 'id=ID'), copy: act('copy'), move: act('move', 'id=ID into=ID, into=top, to=ID, to=project'), remove: act('remove', 'id=ID') },
   commands: { 'COMMAND': act('write', 'the recipe with the line in it') },
   apart: { 'PANEL-full, PANEL-window, PANEL-browser': APART },
@@ -139,6 +139,7 @@ export const BUTTONS: Readonly<Record<string, Level>> = {
   'A line of the Projects tree': act('go'),
   'A line of the Projects tree dragged to another place': act('move', 'id=ID into=ID at=N, to=ID'),
   'Lines of the Projects tree dropped between the parts of a project': act('move', 'id=ID to=project at=N'),
+  'Put them in and Not now, of the new lessons a line at the end of a part offers': act('offer', 'part=ID take=true, take=false'),
   'An artifact, in Artifacts': act('see'),
   'Install, Try again and Remove of a pack, in Output': PRESSED,
   // The hall (docs/factory.md, part 5), in an app a factory was brought to. The agent's own acts for it are a piece of work of their own.

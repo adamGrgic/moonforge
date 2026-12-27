@@ -4,6 +4,9 @@
 
 accepted
 
+Superseded in part by [0041](0041-a-new-lesson-is-offered-where-the-person-put-its-course.md) (accepted), in one clause, "no lesson is added
+to a part of their own": none is added unasked, and a new one is offered there and goes in at a press.
+
 Since 2026-12-27, "a step whose code changed" is one that changed in more than its comments, empty lines and spaces at a line's end, here as
 where it ships; it says why its mark went ([languages.md](../languages.md#how-a-lesson-is-held-today)).
 

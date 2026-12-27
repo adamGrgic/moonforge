@@ -19,7 +19,7 @@ import { endingOf, languageNamed, LANGUAGES } from './program.ts';
 import { titleOf } from './names.ts';
 import { checkable, lessonOf as cellOf } from './steps.ts';
 import type { Differs, From, Ships, Taken as Took, Theirs, Turning } from './updates.ts';
-import { asEarlier, differs, homeOf, laidOut, lessonOf, merge, putAfter, readTaken, settle, standing, TALK, tookOf, treeOf, turn, upToDate, weighing, withoutUntouched } from './updates.ts';
+import { asEarlier, differs, homeOf, laidOut, lessonOf, merge, piecesOf as piecesAs, putAfter, readTaken, settle, standing, TALK, tookOf, treeOf, turn, upToDate, weighing, withoutUntouched } from './updates.ts';
 import { againOf, askAgain, carryMarks, RIGHT, rightIn } from './progress.ts';
 
 export type Kind = 'folder' | 'lesson' | Code | 'simulation' | 'artifact' | 'conversation';
@@ -101,6 +101,9 @@ const turnedNow = (): ReadonlyMap<string, string> => {
 let TURNED = turnedNow();
 /** The lab with an id, of a lesson or of a step of one, in whichever part it ships; null where none has it. */
 export const labNamed = (id: string): Lab | null => NAMED.get(id) ?? null;
+/** Whether the digests name a lesson, or the one whose place it took: it shipped before what each person was given was written down
+ *  (docs/decisions/0041). */
+export const isKnownOf = ({ id, ever, earlier }: Pick<Lab, 'id' | 'ever' | 'earlier'>): boolean => ever !== undefined || earlier !== undefined || OWN_EARLIER[id] !== undefined;
 /** The lesson that ships, in whichever part, in the place of the one with this id; null where that one ships, or none took its place. */
 export const turnedInto = (lesson: string | undefined): string | null => (lesson === undefined ? null : (TURNED.get(lesson) ?? null));
 /** Whether the courses that ship are known: where they could not be read, nothing is taken as no longer shipped. */
@@ -375,6 +378,46 @@ export class Tree {
   hasLesson = (lesson: string): boolean => this.piecesOf(lesson).length > 0;
   /** Whether a lesson was taken in this part, also where it was taken out since. */
   hasTaken = (lesson: string): boolean => !!this.taken?.lessons[lesson];
+  /** Where a lesson stands in this part: the folder it is in (null: the top), and the place right after it there. Null where it does not. */
+  placeAfter(lesson: string): { into: string | null; at: number } | null {
+    const pieces = this.piecesOf(lesson);
+    const first = pieces.find((one) => one.kind === 'folder') ?? pieces[0];
+    return first ? { into: first.in, at: this.children(first.in).findLastIndex((one) => pieces.includes(one)) + 1 } : null;
+  }
+  /** Puts a lesson that ships in this part, where it is somebody's own, by their press: in a folder (null: the top) at a place among what
+   *  is there, under the name given. It is marked new, and followed from then on (docs/decisions/0041). Answers its folder; null where it
+   *  does not ship or stands here already. */
+  putLesson(lesson: string, name: string, into: string | null, index: number): Component | null {
+    const ships = this.own ? shipsNow(lesson) : null;
+    if (!ships || this.hasLesson(lesson)) return null;
+    const { id, was: _, group: __, ...took } = ships;
+    const [folder, ...inside] = piecesAs({ ...took, id, title: this.free(name, into) });
+    const had = this.taken ?? { order: [], lessons: {}, fresh: [] };
+    const but = (all: readonly string[]) => all.filter((one) => one !== id);
+    this.taken = { ...had, order: [...but(had.order), id], lessons: { ...had.lessons, [id]: { ...took, title: name } }, fresh: [...but(had.fresh), id] };
+    this.kept.write(TAKEN, JSON.stringify(this.taken));
+    const before = this.children(into)[index];
+    const at = before ? this.now.indexOf(before) : this.now.length;
+    this.become([...this.now.slice(0, at), { ...folder!, in: into }, ...inside, ...this.now.slice(at)]);
+    return this.get(folder!.id);
+  }
+  /** Puts the folder a course's lessons ship in in this part, empty, with the id it ships with: at a place in a folder (null: the top). */
+  putGroup(id: string, name: string, into: string | null, index: number): void {
+    const before = this.children(into)[index];
+    const at = before ? this.now.indexOf(before) : this.now.length;
+    this.become([...this.now.slice(0, at), { id, kind: 'folder', name: this.free(name, into), in: into }, ...this.now.slice(at)]);
+  }
+  /** Takes out what `putLesson` put in, as that is undone: nothing says after it that the lesson was ever here. */
+  unputLesson(lesson: string): void {
+    const gone = new Set(this.piecesOf(lesson).flatMap((one) => [one.id, ...this.listed(one.id).map((each) => each.id)]));
+    if (this.taken?.lessons[lesson]) {
+      const { [lesson]: _, ...lessons } = this.taken.lessons;
+      const but = (all: readonly string[]) => all.filter((one) => one !== lesson);
+      this.taken = { ...this.taken, order: but(this.taken.order), lessons, fresh: but(this.taken.fresh) };
+      this.kept.write(TAKEN, JSON.stringify(this.taken));
+    }
+    this.become(this.now.filter((one) => !gone.has(one.id)));
+  }
   /** What giving a lesson of a part that ships up to another part comes to, where nothing in it is theirs: its components, whether it
    *  still waits to hear if the one before it was done, and how to take it out here, once it stands there; it is not given here again.
    *  Null where something in it is theirs, and it stays. */

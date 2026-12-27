@@ -7,6 +7,7 @@ import type { Places, Part } from './places.ts';
 import type { Tree } from './tree.ts';
 import { isBeforeLine, KEPT_BEFORE } from './before.ts';
 import { moveIn, partsFrom } from './changing.ts';
+import { isNewLine } from './newlessons.ts';
 import { sectionFor, sectionOf } from './page.ts';
 
 /**
@@ -50,7 +51,7 @@ function following(tree: Tree, part: string, into: string | null, drawn: readonl
     if (section) continue;
     const of = section === null ? id : sectionFor(id);
     const thing = of === null ? open() : ofLine(of).component;
-    if (thing !== null && !isBeforeLine(of) && tree.get(thing)?.in === into) return thing;
+    if (thing !== null && !isBeforeLine(of) && !isNewLine(of) &&tree.get(thing)?.in === into) return thing;
   }
   return null;
 }
@@ -64,6 +65,8 @@ export function dropIn(places: Places, treeOf: (part: Part) => Tree, lines: read
   if (!first) return 'Choose something to move first.';
   if (lines.some(isBeforeLine)) return `${KEPT_BEFORE} is only a line that lists old lessons. Open it, and move the lessons in it.`;
   if (isBeforeLine(parent)) return `${KEPT_BEFORE} lists the old lessons you had done, and nothing is put in it. Drop it on a folder or a part.`;
+  if (lines.some(isNewLine)) return 'That line only offers new lessons, and stays at the end of its part. Press it to put them in.';
+  if (isNewLine(parent)) return 'That line only offers new lessons, and nothing is put in it. Drop it on a folder or a part.';
   if (lines.some((one) => projectOf(one) !== null) || all.some((one) => one.component === null))
     return 'Projects and their parts stand in the order they were made, and a part goes into nothing else. To put what a part holds somewhere else, open it and drag its things there.';
   if (all.some((one) => one.output)) return 'An output stays with its file. Keep it, and it is a thing of its own.';

@@ -54,7 +54,8 @@ test('each lesson in a part of somebody’s own is counted by how it stands, bef
       return said.trim().split('\n');
     };
     /** What it says of the lessons, and of the marks that an older move left behind. */
-    const count = () => says().filter((line) => !/\bmarks?\b/.test(line));
+    const count = () => says().filter((line) => !/\bmarks?\b|new lesson/.test(line));
+    const offered = () => says().filter((line) => /new lesson/.test(line));
     const marks = () => says().filter((line) => /\bmarks?\b/.test(line));
     const kept2 = ['  kept: ow-b (code of theirs, a file of theirs)', '  kept: ow-d (a run of code of theirs)'];
     const why = 'Kept for: code of theirs (1), a file of theirs (1), a run of code of theirs (1)';
@@ -79,6 +80,21 @@ test('each lesson in a part of somebody’s own is counted by how it stands, bef
     index.courses[0].parts[0].lessons[0].lesson += ' More.';
     writeFileSync(join(folder, 'index.json'), JSON.stringify(index));
     assert.equal(count()[1], '  to be brought up: ow-a');
+
+    // A lesson that ships since is offered only once the part the course came in is gone, and by its id alone.
+    assert.deepEqual(offered(), ['No new lesson is offered.']);
+    const were = structuredClone(index.courses);
+    index.courses[0].parts[0].lessons.push({ ...structuredClone(index.courses[0].parts[0].lessons[0]), id: 'ow-f', title: '6 · A secret lesson', ever: undefined });
+    writeFileSync(join(folder, 'index.json'), JSON.stringify(index));
+    assert.deepEqual(offered(), ['No new lesson is offered.'], 'it comes to that part by itself');
+    const workspaces = kept.read('moonforge.workspaces');
+    assert.equal(typeof new Places(kept, [], {}).removePart('ow'), 'function');
+    assert.deepEqual(offered(), [`${own.id}, new lessons of ow to be offered: ow-f`, '1 new lesson is offered as the app next starts, and 0 left with Not now. None is put in without a press.']);
+    kept.write('moonforge.lessons.left', JSON.stringify(['ow-f']));
+    assert.deepEqual(offered(), [`${own.id}, new lessons of ow they left: ow-f`, '0 new lessons are offered as the app next starts, and 1 left with Not now. None is put in without a press.']);
+    kept.write('moonforge.lessons.left', '[]');
+    kept.write('moonforge.workspaces', workspaces);
+    index.courses = were;
 
     // One that another took the place of is to be turned, and is not among those that ship no longer, as one that is gone from the course is.
     const { lessons } = index.courses[0].parts[0];
