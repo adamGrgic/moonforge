@@ -8,7 +8,7 @@ import type { Bench } from './bench.ts';
 import { moveIn } from './changing.ts';
 import { UNDO_MS } from './notices.ts';
 import type { Part, Places } from './places.ts';
-import { openPlaces } from './placesmenu.ts';
+import { hintOf, openPlaces } from './placesmenu.ts';
 import { addProject } from './projectlines.ts';
 import { LABEL as PROJECTS, ofLine, projectLine, projectOf } from './projects.tsx';
 import { applyTidy, offerOnce, tidyNames } from './tidy.ts';
@@ -151,12 +151,12 @@ export function placeCommands(on: PlacesOn): { staying: (go: () => void) => void
     const now = places.renamed(kind, id);
     return now === null ? [] : [{ id: 'take-name', label: `Take theirs: ${now}`, run: () => places.settleName(kind, id, true) }, { id: 'keep-name', label: 'Keep my name', run: () => places.settleName(kind, id, false) }, { kind: 'separator' as const }];
   };
-  // The projects of the one that is open are in the tree, and here are the workspaces alone.
+  // The projects of the one that is open are in the tree, and here are the workspaces, each with what is in it said under its name.
   app.menus.add({
     id: 'places',
     title: 'Workspaces',
     items: () => [
-      ...places.workspaces.map(({ id, name }) => ({ id: `w-${id}`, label: name, checked: id === places.workspace.id, run: () => (staying(() => places.goWorkspace(id)), on.entered()) })),
+      ...places.workspaces.map(({ id, name, projects }) => ({ id: `w-${id}`, label: name, ...hintOf({ name, projects }), checked: id === places.workspace.id, run: () => (staying(() => places.goWorkspace(id)), on.entered()) })),
       { kind: 'separator' },
       { id: 'new-workspace', command: 'workspace.new' },
       { id: 'rename-workspace', command: 'workspace.rename' },
