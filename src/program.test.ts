@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { lessonOf } from './lessons.ts';
+import type { ProgramLab } from './labs.ts';
 import type { Came } from './program.ts';
 import { answerOf, endingFor, GONE, GONE_TOO, joined, languageNamed, lateSaid, linesOf, MOST_SEEN, placeSaid, readOutput, seenOf, stepsOf, STOPPED, stoodIn, stopSaid, wrongLines } from './program.ts';
 import { standsOf } from './course/packs.ts';
@@ -81,6 +82,105 @@ test('lines of one chart share what is along the bottom, with a gap where one ha
   assert.deepEqual(chart?.kind === 'chart' && linesOf(chart), { labels: ['1', '2', '3'], series: [{ name: 'a', values: [10, null, 30] }, { name: 'b', values: [null, 20, null] }] });
 });
 
+test('after the checks begin, a picture the program drew gets no more steps, so that the last is its own', () => {
+  const lists = { grid: ['[[1, 2, 3]]', '[[4, 5, 6]]', '[[7]]', '[[8]]'], bars: ['[1, 2, 3]', '[4, 5, 6]', '[7]', '[8]'] };
+  for (const [mark, [one, two, three, four]] of Object.entries(lists)) {
+    const own = `@${mark} map ${one}\n@${mark} map ${two} 1`;
+    const { drawings } = readOutput(`${own}\n@checks\n@${mark} map ${three}\n@ok a\n@${mark} map ${four}\n@ok b\n`);
+    assert.deepEqual(drawings, readOutput(own).drawings);
+    assert.equal(stepsOf(drawings), 1);
+  }
+});
+
+test('after the checks begin, a chart the program drew gets no more points and no more series', () => {
+  const own = '@line loss 0 5\n@line loss 1 3\n@line loss 2 1';
+  const { drawings } = readOutput(`${own}\n@checks\n@line loss 0 9\n@line loss 1 9\n@line loss/other 0 4\n@dot loss 3 3\n@ok a`);
+  assert.deepEqual(drawings, readOutput(own).drawings);
+  const [chart] = drawings;
+  assert.deepEqual(chart?.kind === 'chart' && linesOf(chart), { labels: ['0', '1', '2'], series: [{ name: 'loss', values: [5, 3, 1] }] });
+});
+
+test('after the checks begin, the steps of the program get no more', () => {
+  const own = '@step 1 {"a": 1} it begins\n@step 2 {"a": 2}';
+  assert.deepEqual(readOutput(`${own}\n@checks\n@step 1 {"a": 9}\n@ok a`).drawings, readOutput(own).drawings);
+});
+
+test('a picture too large that a check prints is not told of where the program drew that name or was told of it', () => {
+  const pairs = [[barsOf('coins', 3), barsOf('coins', 1235)], [barsOf('coins', 600), barsOf('coins', 1235)], [gridOf('map', 2, 2), gridOf('map', 200, 200)]] as const;
+  for (const [own, more] of pairs) assert.deepEqual(readOutput(`${own}\n@checks\n${more}\n@ok a`), { ...readOutput(own), cases: [{ ok: true, says: 'a' }] });
+  // Nor is a small one of a check drawn where the learner's own was too large: it would pass for theirs.
+  assert.deepEqual(readOutput(`${gridOf('map', 200, 200)}\n@checks\n${gridOf('map', 2, 2)}`), readOutput(gridOf('map', 200, 200)));
+});
+
+test('a picture that only the checks print is drawn, or told of where it is too large', () => {
+  const theirs = `${gridOf('map', 2, 2)}\n${gridOf('map', 3, 3)}\n@line loss 0 1\n@line loss 1 2\n@step 1 {"a": 1}\n@step 2 {"a": 2}\n${barsOf('coins', 600)}`;
+  assert.deepEqual(readOutput(`@checks\n${theirs}`), readOutput(theirs));
+  assert.equal(readOutput(theirs).drawings.length, 3);
+  // One of another kind is another picture, also under a name the program used.
+  assert.deepEqual(readOutput(`${barsOf('map', 3)}\n@checks\n${gridOf('map', 2, 2)}`).drawings.map((one) => one.kind), ['bars', 'grid']);
+});
+
+test('where the checks begin is seen nowhere, and the words, the checks and the results are as they were', () => {
+  const [own, theirs] = ['hello\n@bars a [1]\n', 'looking for it\n@bars b [2]\n@ok a\n@no b. Not yet.\n@bars a [1, "x"]\n@result {"bad":1}\nbye\n'];
+  const read = readOutput(`${own}@checks\n${theirs}`);
+  assert.deepEqual(read, readOutput(own + theirs));
+  assert.doesNotMatch(JSON.stringify(read), /@checks/);
+  assert.deepEqual(readOutput(`${own}@checks\r\n${theirs}`), read, 'also where a line ends as on Windows');
+  assert.deepEqual(readOutput(`${own}@checks`), readOutput(own), 'also where nothing comes after it');
+  // A program may stop in the middle of a line, and the mark is then at the end of its words.
+  assert.deepEqual(readOutput(`${own}so far@checks\n${theirs}`), readOutput(`${own}so far${theirs}`));
+});
+
+test('a program that breaks before its checks says what it said, and a run kept from before is shown as it was', () => {
+  const broke = came({ output: 'before\n@bars a [1]\n@bars a [2]\n', exit: 1, errors: 'Traceback:\nNameError: no\n' });
+  assert.equal(answerOf({ tests: 'check()' }, broke).says, 'It broke before it ended. NameError: no');
+  assert.equal(stepsOf(readOutput(broke.output).drawings), 1);
+  assert.equal(stepsOf(readOutput('@bars a [1]\n@bars a [2]\n@ok one\n@bars a [3]\n@ok two').drawings), 2, 'one with no mark has the steps of its checks too');
+});
+
+test('Check draws what Run draws, in Python and in JavaScript, whatever the checks call the program with', () => {
+  const python = 'def show(row):\n    print("@bars row", row)\n    return len(row)\nshow([1, 2, 3])\nshow([3, 2, 1])\n';
+  const script = "const show = (row) => {\n  console.log('@bars row ' + JSON.stringify(row));\n  return row.length;\n};\nshow([1, 2, 3]);\nshow([3, 2, 1]);\n";
+  const inScript = (code: string): string => {
+    const said: string[] = [];
+    runInNewContext(code, { console: { log: (line: string) => said.push(line) } });
+    return said.join('\n');
+  };
+  const inPython = (code: string): string => spawnSync('python3', ['-c', code], { encoding: 'utf8' }).stdout;
+  for (const [file, code, tests, run] of [
+    ['x.py', python, 'check("one", lambda: show([7]), 1)\ncheck("two", show([7, 8]), 2)', inPython],
+    ['x.js', script, "check('one', () => show([7]), 1);\ncheck('two', show([7, 8]), 2);", inScript],
+  ] as const) {
+    const [ran, checked] = [readOutput(run(code)), readOutput(run(joined(code, { file, tests })))];
+    assert.equal(stepsOf(ran.drawings), 1);
+    assert.deepEqual(checked.drawings, ran.drawings, file);
+    assert.deepEqual(checked.cases.map((one) => one.ok), [true, true]);
+  }
+});
+
+test('in lessons whose checks call what draws, Check draws what Run draws, as they begin and with their answers', () => {
+  const inPython = (code: string): string => spawnSync('python3', ['-c', code], { encoding: 'utf8' }).stdout;
+  const mended = new Set<string>();
+  // Among them "Cards in your hand", "Count the islands", "What was the last coin?" and "Two means for each weight".
+  for (const file of ['1-dsa/05-sort.md', '1-dsa/07-graphs.md', '1-dsa/09-dynamic.md', '4-nn/03-well.md']) {
+    const { lessons } = partOf(readFileSync(new URL(`../courses/${file}`, import.meta.url), 'utf8'), file).part;
+    const programs = lessons.flatMap((each) => [each, ...(each.steps ?? [])]) as (ProgramLab & { answer?: string })[];
+    for (const one of programs.filter((each) => each.tests)) {
+      for (const code of [one.start, one.answer!].filter((each) => /@(?:line|dot|bars|grid|step)\b/.test(each))) {
+        const printed = inPython(joined(code, one));
+        // What Run prints is what stands before the mark. It is not run a second time, for some of them draw lots.
+        const [ran, read] = [readOutput(printed.split('@checks\n')[0]!), readOutput(printed)];
+        assert.deepEqual(read.drawings, ran.drawings, `${file}: ${one.file}`);
+        // As it was read before there was a mark.
+        const before = readOutput(printed.replace('@checks\n', ''));
+        assert.deepEqual(read.cases, before.cases, `${file}: ${one.file}`);
+        if (JSON.stringify(before.drawings) !== JSON.stringify(ran.drawings)) mended.add(one.file);
+      }
+    }
+  }
+  for (const file of ['insertion.py', 'deep.py', 'coins.py', 'adam.py']) assert.ok(mended.has(file), `${file} would differ with no mark`);
+});
+
 test('The answer says Not yet once, in front', () => {
   const lab = { tests: 'check()', done: 'Well.' };
   const output = '@ok baseline: the name of what it is measured beside\n@no method: the name of what is new. Not yet.\n@no points: by how much it is better. Not yet.';
@@ -140,6 +240,7 @@ test('what looks at an answer stands after it, so that its lines keep their numb
   assert.ok(whole.startsWith('a = 1\nb = 2\n\n'));
   assert.ok(whole.trimEnd().endsWith('check("a", a, 1)'));
   assert.equal(joined('a = 1', { file: 'x.py' }), 'a = 1');
+  assert.doesNotMatch(joined('int main() {}', { file: 'x.c', tests: 'more' }), /@checks/, 'where there is no check of ours, nothing says where they begin');
 });
 
 test('the checks of a JavaScript lesson say which are right, what one gave where it is not, and why one broke', () => {
@@ -148,7 +249,7 @@ test('the checks of a JavaScript lesson say which are right, what one gave where
   const whole = joined('const twice = (n) => n * 2;\n', { file: 'x.js', tests: tests.join('\n') });
   assert.ok(whole.startsWith('const twice = (n) => n * 2;\n\n'));
   runInNewContext(whole, { console: { log: (line: string) => said.push(line) } });
-  assert.deepEqual(said, ['@ok four', '@no a list. It gave [2], and should give [3]', '@ok nearly', '@no breaks: ReferenceError: missing is not defined', '@ok true', '@no other names. It gave {"a":1}, and should give {"b":1}']);
+  assert.deepEqual(said, ['@checks', '@ok four', '@no a list. It gave [2], and should give [3]', '@ok nearly', '@no breaks: ReferenceError: missing is not defined', '@ok true', '@no other names. It gave {"a":1}, and should give {"b":1}']);
   assert.deepEqual(readOutput(said.join('\n')).cases.map((one) => one.ok), [true, false, true, false, true, false]);
   assert.equal(joined('int main() {}', { file: 'x.c', tests: 'more' }), 'int main() {}\n\n\nmore\n', 'a language with no checks of its own is joined as it was');
 });
@@ -164,6 +265,7 @@ const saidBy = (language: 'py' | 'js', tests: readonly string[]): string[] => {
     assert.equal(ran.status, 0, ran.stderr);
     said.push(...ran.stdout.trim().split('\n'));
   }
+  assert.equal(said.shift(), '@checks', 'where the checks begin is said before the first of them');
   return said;
 };
 /** Whether each check is right. */
@@ -229,6 +331,7 @@ test('Numbers are still held to a millionth.', () => {
 const saidIn = (tests: readonly string[], code = 'const inf = Infinity;\n'): string[] => {
   const said: string[] = [];
   runInNewContext(joined(code, { file: 'x.js', tests: tests.join('\n') }), { console: { log: (line: string) => said.push(line) } });
+  assert.equal(said.shift(), '@checks');
   return said;
 };
 
