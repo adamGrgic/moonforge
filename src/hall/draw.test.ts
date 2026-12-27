@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { floorOf, glides, MARK_PATHS, movingOf, SHAPE_PATHS, TILE, tileIn, WAITING } from './draw.ts';
+import { floorOf, glides, MARK_PATHS, movingOf, SHAPE_PATHS, TILE, tileIn, typeAt, WAITING } from './draw.ts';
 import { MARKS, SHAPES } from './file.ts';
 import { layHall, MOST } from './lay.ts';
 import type { Order, Shift } from './model.ts';
@@ -41,21 +41,43 @@ test('what was misread is marked on the line in its own way, and one a person pu
   assert.deepEqual(new Map(all.map((one) => [one.key, one.misread])), new Map([[4, null], [3, null], [2, 'unlisted'], [1, 'wrong']] as const));
 });
 
-test('a car that is called leaves with its mark, one held back stays at the gate, and a fault that left is shown only once it is counted', () => {
+/** Whether a mark stands in a box of the hall, across. */
+const stands = ({ x }: { x: number }, box: { x: number; w: number }) => x > box.x && x < box.x + box.w;
+const { machine: GATE } = HALL.areas.find((one) => one.id === 'inspect')!;
+
+test('a car that is called or held back has its mark at the gate, all others are at Out, and a fault that left is shown only once it is counted', () => {
   const gate = [order(1, { called: true }), order(2, { called: true, held: true }), order(3, { faulty: true }), order(4)];
   const ticks = (lit: string[]) => new Map(at({ gate }, lit).all.map((one) => [one.key, one.tick]));
-  assert.deepEqual(ticks(['inspect.judge']), new Map([[2, 'held'], [1, 'called'], [3, null], [4, null]] as const));
+  assert.deepEqual(ticks(['inspect.judge']), new Map([[1, 'called'], [2, 'held'], [3, null], [4, null]] as const));
   assert.deepEqual(ticks(['inspect.known']).get(3), null, 'known alone counts none that left');
   assert.equal(ticks(['inspect.known', 'inspect.score']).get(3), 'left');
-  const [held] = at({ gate }).all;
-  const { machine } = HALL.areas.find((one) => one.id === 'inspect')!;
-  assert.ok(held!.x > machine.x && held!.x < machine.x + machine.w);
+  const { all } = at({ gate });
+  assert.deepEqual(all.filter((one) => stands(one, GATE)).map((one) => one.key), [1, 2]);
+  assert.deepEqual(all.filter((one) => stands(one, HALL.dock)).map((one) => one.key), [3, 4]);
 });
 
-test('a tile is twelve pixels at the least, and a pane with less room draws no hall', () => {
+test('after both lessons, on seed 1, each car the rule calls is marked at the gate in the minute the words say so, and none at Out', () => {
+  const results: Record<string, Result> = { 'orders.read': READINGS, 'inspect.judge': SORTED };
+  const model = hallModel(CAR, ROLES, Object.keys(results), results);
+  let state = model.init({ 'orders an hour': 60, 'fault rate': 0.1, product: 'Hatchback' }, 1);
+  let called = 0;
+  for (let n = 0; n < SHIFT; n += 1) {
+    state = model.step(state);
+    const marked = movingOf(HALL, now, { lit: Object.keys(results) }, state).all.filter((one) => one.tick === 'called');
+    assert.equal(marked.length, state.gate.filter((one) => one.called).length);
+    for (const one of marked) assert.ok(stands(one, GATE), `minute ${state.minute}: at ${one.x}`);
+    called += marked.length;
+  }
+  assert.ok(called > 20 && called === state.counts.called);
+});
+
+test('there is a floor in a pane of any width: smaller while its names can be read, and as small as that where it is to scroll', () => {
+  // What is left beside the index of a window 1440 and 1280 wide, with Ask open and without.
+  assert.deepEqual([701, 541, 1081, 921].map((width) => tileIn(width, 2000, HALL.high)), [10.75, TILE.least, 16, 14]);
   assert.equal(tileIn(MOST.wide * TILE.least, HALL.high * TILE.least, HALL.high), TILE.least);
-  assert.equal(tileIn(MOST.wide * TILE.least - 1, 2000, HALL.high), null);
+  assert.equal(tileIn(100, 100, HALL.high), TILE.least);
   assert.equal(tileIn(4000, 4000, HALL.high), TILE.most);
+  for (let width = 100; width < 2000; width += 1) assert.ok(typeAt(tileIn(width, 2000, HALL.high)) >= 11, `names at ${width}`);
 });
 
 test('marks glide one step on alone, and with reduced motion they jump', () => {
@@ -95,7 +117,7 @@ test('a step lit has its fitting and a pip in the area’s tint, one to be measu
 });
 
 test('every name of the file is in the hall as words, and all of it lies within its walls', () => {
-  for (const t of [12, 17, 22]) {
+  for (const t of [TILE.least, 10.75, 12, 17, 22]) {
     const all = floorOf(HALL, now, t, 'orders.read');
     const words = all.flatMap((one) => one.text ?? []).join(' ');
     for (const { name } of [...CAR.line, ...CAR.materials, ...Object.values(CAR.areas)]) assert.ok(words.replace(/- /g, '').includes(name), name);

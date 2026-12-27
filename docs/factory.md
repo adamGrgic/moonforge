@@ -428,7 +428,7 @@ project of the person's own is an area of plain benches at the end. The look is 
 | A step lit and measured, or lit and only counting | Its fitting drawn in the area's tint, and a square pip lit on the machine's edge |
 | A step lit and to be measured again | Its fitting in outline, a hollow pip, and "Measure again" |
 | A material, piece or product on the line | Its mark, 6 pixels, on the line's hairline |
-| A car called, held back, or left with a fault | A short mark at the gate or the dock. The last only once `known` and `score` are lit |
+| A car called, held back, or left with a fault | A short mark over it: called or held back at the gate, left with a fault at the dock. The last only once `known` and `score` are lit |
 | An area not in this version | An outline, with "Comes in a later version" in the faint ink |
 
 ### The model
@@ -467,6 +467,9 @@ paused. **Last shift** stands beside it with its measures, worked out to its end
 `moonforge.hall.last`, with those of the shift on show, as one value. Finishing the last shift is one calculation that a change sets off, outside
 playback. It is counted apart. While the hall is hidden it is put off until the hall is seen.
 
+- **What the two come to stands over the floor**, each at its end, whatever minute is played: what is made and what waits, always, and every other measure
+  the change made another (`cameTo` in `src/hall/says.ts`). The shift on show is worked out to its end for it, once for each change and counted apart. The
+  table under the floor has every measure, at the minute played.
 - **The first step built** is seen beside a shift of a hall with nothing built.
 - **A shift in which a step waits to be measured again is not kept as the last.** The last whole one stands beside it.
 - **A last shift of another factory is not shown**: its names are not here to say it by.
@@ -486,9 +489,9 @@ pass with **no step of the model, no animation frame asked for, and no request m
 size, the look, the file or a result changes.
 
 **Playing**, it draws once for each step. The target is under 4 ms for a whole frame at 1920 by 1080, chart and all, with 500 marks. That is a
-target, and not measured. It fits its pane, at most 64 by 36 tiles of 12 pixels or more; one that is only low scrolls. A pane too narrow says so, and offers
-a window ([0007](decisions/0007-any-panel-has-a-window-of-its-own.md)): its machines are a row of buttons there, and all but the drawing stands. With reduced
-motion, marks jump and do not glide. Out of sight a shift that played is paused, and stays so until it is played again.
+target, and not measured. It fits its pane, at most 64 by 36 tiles of 10.5 pixels or more, its names never under 11; a pane that is only low scrolls. In one too narrow for that the
+floor scrolls sideways in a box of its own, with the machine it was opened for in sight, and the hall's head offers a window
+([0007](decisions/0007-any-panel-has-a-window-of-its-own.md)). With reduced motion, marks jump and do not glide. Out of sight a shift that played is paused, and stays so until it is played again.
 
 **Continue** stands in the hall's head. It goes to the next lesson not done, in the order of the tree, and marks its step. A press on a
 machine shows its steps, each with its lesson, its result and what it does. A press on a step opens its lesson, done or not. In a window of the hall alone

@@ -108,10 +108,11 @@ export function hallHere({ chosen, app, bench, places, kept, treeOf, see, open, 
     // A view that is opened gives the keyboard to the first thing in it a frame later: here it is the hall that is wanted.
     requestAnimationFrame(() => focusLater(() => document.querySelector<HTMLElement>('.hall-floor')));
   };
-  const Line = ({ children, step, label }: { children: ComponentChildren; step: string; label: string }) => (
+  /** `quiet` where it is beside the way: under a right answer it is the way on, and is seen to be a button. */
+  const Line = ({ children, step, label, quiet = false }: { children: ComponentChildren; step: string; label: string; quiet?: boolean }) => (
     <div class="hall-on-page">
       <p>{children}</p>
-      <button type="button" class="mg-control mg-button quiet" onClick={() => show(step)}>
+      <button type="button" class={`mg-control mg-button${quiet ? ' quiet' : ''}`} onClick={() => show(step)}>
         {label}
       </button>
     </div>
@@ -151,7 +152,7 @@ export function hallHere({ chosen, app, bench, places, kept, treeOf, see, open, 
       const found = lessonWhere('lesson', lesson);
       if (!found) return null;
       return (
-        <Line step={found.one.step} label="Show in the hall">
+        <Line step={found.one.step} label="Show in the hall" quiet>
           {underTitle(found.stands, found.one.step)}
         </Line>
       );

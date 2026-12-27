@@ -69,6 +69,40 @@ test('a machine is a button with a name, an area not in this version among them,
   assert.match(panel, /<StageDrawn [^>]*label=\{shiftSaid\(/);
 });
 
+/** What the stylesheet says of a selector, its own rule alone. */
+const rule = (selector: string): string => {
+  const all = read('./hall.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  const at = all.indexOf(`\n${selector} {`);
+  assert.ok(at >= 0, `hall.css has a rule for ${selector}`);
+  return all.slice(at, all.indexOf('}', at));
+};
+
+test('the floor is drawn in a pane of any width, and where it is wider than that it scrolls in a box of its own', () => {
+  const panel = code('./panel.tsx');
+  assert.doesNotMatch(panel, /too small|TooSmall/);
+  assert.match(panel, /\{stage && tile !== null && \(\s*<div class="hall-room" ref=\{room\}>\s*<div class="hall-floor"/, 'nothing else is asked for it');
+  assert.match(rule('.hall-room'), /overflow-x: auto;/);
+});
+
+test('what the last shift and this one came to stands straight before the floor, and not under it', () => {
+  const panel = code('./panel.tsx');
+  assert.match(panel, /<CameTo rows=\{cameTo\([^\n]*\)\} \/>\}\s*\{stage && tile !== null && \(\s*<div class="hall-room"/);
+});
+
+test('the chart has all the height of its box, whichever row the template would put it in', () => {
+  assert.match(rule('.hall-chart'), /height: 300px;/);
+  assert.match(rule('.hall-chart .sim-measures'), /display: flex;\s*flex-direction: column;[\s\S]*height: 100%;/);
+  assert.match(rule('.hall-chart .sim-chart'), /flex: 1 1 0;/);
+  assert.match(rule('.hall-chart .sim-figures'), /display: none;/);
+});
+
+test('the way from a right answer to its new shift is drawn as a button, and the line under the title is quiet', () => {
+  const here = code('./here.tsx');
+  assert.match(here, /label="See the new shift">/);
+  assert.match(here, /label="Show in the hall" quiet>/);
+  assert.match(here, /`mg-control mg-button\$\{quiet \? ' quiet' : ''\}`/);
+});
+
 test('a key is let be where it is written, presses what has the keyboard, or is held with another', () => {
   const app = { frames: { keepGoing: () => () => {}, invalidate: () => {} } } as unknown as MoonGlass;
   const model = hallModel(CAR, ROLES, [], {});

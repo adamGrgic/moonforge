@@ -2,7 +2,8 @@
 // open: it puts a task among the frames that is never taken out, so a new shift is put into the player there is, and never makes another.
 //
 // At rest nothing is worked out: no step, no frame and no request, while the shift is paused, or the hall is hidden or behind another tab.
-// Working the last shift out to its end is one calculation, done once for each change and only while the hall is seen, and counted apart.
+// Working the last shift out to its end is one calculation, done once for each change and only while the hall is seen, and counted apart. So
+// is working out what the shift on show comes to.
 
 import type { MoonGlass } from '../../../moonglass/src/core/app.ts';
 import type { SimMeasures, SimModel, SimParams } from '../../../moonglass/src/core/simulation.ts';
@@ -84,6 +85,9 @@ export class HallPlayer extends SimPlayer<Shift> {
   }
 }
 
+/** What a shift comes to in its last minute. */
+const endOf = (model: HallModel, params: SimParams, seed: number): SimMeasures => model.measures(stepped(model, begin(model, params, seed), SHIFT).state);
+
 /** The last shift, worked out to its end. */
 export interface Last {
   made: Made;
@@ -113,9 +117,13 @@ export class Shifts {
   /** The model of the shift on show. */
   model: HallModel | null = null;
   last: Last | null = null;
-  /** The steps of the shift that were worked out, and how often a last shift was finished: what the rule at rest is held by. */
+  /** What the shift on show comes to at its end, whatever minute it is played to: what a lesson changed is seen before anything is played. */
+  ended: SimMeasures | null = null;
+  /** The steps of the shift that were worked out, how often a last shift was finished, and how often the one on show was worked out to its
+   *  end: what the rule at rest is held by. */
   steps = 0;
   finished = 0;
+  endings = 0;
 
   constructor(on: ShiftsOn) {
     this.on = on;
@@ -200,14 +208,21 @@ export class Shifts {
       const params = fitted(model, shows.made.params);
       if (this.player) this.player.begin(params, shows.made.seed);
       else this.begun(params, shows.made.seed);
+      this.ends(params, shows.made.seed);
     }
     const { last } = shows;
     if (last && this.last && JSON.stringify(last) === JSON.stringify(this.last.made)) return;
     this.last = null;
     if (!last) return;
     const model = hallModel(file, roles, last.lit, last.results);
-    this.last = { made: last, model, ended: model.measures(stepped(model, begin(model, fitted(model, last.params), last.seed), SHIFT).state) };
+    this.last = { made: last, model, ended: endOf(model, fitted(model, last.params), last.seed) };
     this.finished += 1;
+  }
+
+  /** Works the shift on show out to its end, beside the one that is played: once for each change of what it is made of. */
+  private ends(params: SimParams, seed: number): void {
+    this.ended = endOf(this.model!, params, seed);
+    this.endings += 1;
   }
 
   /** The one player there is: its model is whichever is on show. */
@@ -234,6 +249,8 @@ export class Shifts {
       const kept = shiftsIn(this.on.kept.read(LAST));
       if (kept && !this.waits) this.keep({ ...kept, shift: { ...kept.shift, params: set, seed: from } });
       this.was = this.on.kept.read(LAST);
+      this.ends(set, from);
+      this.tell();
     });
     this.player = player;
   }

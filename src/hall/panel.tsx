@@ -15,12 +15,11 @@ import { StageDrawn } from '../../../moonglass/src/templates/simulation/stage.ts
 import type { Chosen } from './chosen.ts';
 import { SIGN_PATHS, tileIn } from './draw.ts';
 import { hallKey, KEYS_SAID } from './keys.ts';
-import type { Hall } from './lay.ts';
 import { layHall } from './lay.ts';
 import type { Measuring } from './measuring.ts';
 import { SHIFT } from './model.ts';
-import type { Order1 } from './says.ts';
-import { areaName, areaSaid, charted, comesLater, LATER, machineSaid, newsOf, order1Said, ownersSaid, rowsOf, shiftSaid, shipsName, signsSaid, stepName, YOURS_SAID } from './says.ts';
+import type { Order1, Row } from './says.ts';
+import { areaName, areaSaid, cameTo, charted, comesLater, LATER, machineSaid, newsOf, order1Said, ownersSaid, rowsOf, shiftSaid, shipsName, signsSaid, stepName, YOURS_SAID } from './says.ts';
 import type { HallPlayer, Made, Shifts } from './shift.ts';
 import { hallStage } from './stage.ts';
 import type { HallLesson, HallNow } from './stand.ts';
@@ -168,29 +167,37 @@ function Inside({ on, now, made, player, box, another }: { on: HallOn; now: Hall
   const hall = useMemo(() => layHall(file, roles, projects), [file, roles, projects]);
   const next = nextLesson(now);
   const marked = next?.step ?? null;
-  // As large as its pane has room for: across, and down to three fifths of it, since what it comes to stands under it. A pane that is only
-  // low scrolls.
+  // As large as its pane has room for: across, and down to three fifths of it, since what is said of it stands round it. A pane that is only
+  // low scrolls, and in one too narrow for the smallest the floor scrolls in a box of its own.
   const [tile, setTile] = useState<number | null>(null);
-  const [sized, setSized] = useState(false);
+  const [scrolls, setScrolls] = useState(false);
+  const room = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const pane = box.current!;
     const watch = new ResizeObserver(() => {
       if (!pane.clientWidth) return;
       const { paddingLeft, paddingRight } = getComputedStyle(pane);
-      setTile(tileIn(pane.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight), Math.max(pane.clientHeight * 0.6, hall.high * 12), hall.high));
-      setSized(true);
+      const width = pane.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
+      const fits = tileIn(width, Math.max(pane.clientHeight * 0.6, hall.high * 12), hall.high);
+      setTile(fits);
+      setScrolls(hall.wide * fits > width);
     });
     watch.observe(pane);
     return () => watch.disconnect();
-  }, [hall.high]);
+  }, [hall]);
   const stage = useMemo(() => (tile === null ? null : (hallStage({ hall, now, made, tile, marked, speed: () => player.speed() }) as SimStage)), [hall, now, made.lit, made.results, tile, marked]);
-  // Opened from a lesson's page, the hall takes the keyboard as soon as it is drawn: the floor, or the pane where that has no room for one.
+  // Opened from a lesson's page, the hall takes the keyboard as soon as it is drawn.
   useEffect(() => {
-    if (!picked.wanted || !sized) return;
-    const to = box.current!.querySelector<HTMLElement>('.hall-floor') ?? box.current!;
-    to.focus({ preventScroll: true });
-    if (document.activeElement === to) picked.wanted = false;
+    const floor = box.current!.querySelector<HTMLElement>('.hall-floor');
+    if (!picked.wanted || !floor) return;
+    floor.focus({ preventScroll: true });
+    if (document.activeElement === floor) picked.wanted = false;
   });
+  // And the machine it was opened for is in sight where the floor scrolls. One that was pressed is where the person has it.
+  useEffect(() => {
+    const machine = picked.step === null ? null : hall.areas.find((one) => one.id === picked.role)?.machine;
+    if (scrolls && tile !== null && machine) room.current!.scrollLeft = (machine.x + machine.w / 2) * tile - room.current!.clientWidth / 2;
+  }, [hall, tile, scrolls, picked.role, picked.step]);
   const waiting = toMeasure(now);
   const { busy } = measuring;
   const { last } = shifts;
@@ -216,6 +223,11 @@ function Inside({ on, now, made, player, box, another }: { on: HallOn; now: Hall
           {(waiting.length > 0 || busy) && (
             <button type="button" class="mg-control mg-button" disabled={!!busy} data-hall-measure onClick={() => void measuring.all()}>
               {busy ? `Measuring ${busy.name}, ${busy.at} of ${busy.of}…` : 'Measure again'}
+            </button>
+          )}
+          {scrolls && on.apart && (
+            <button type="button" class="mg-control mg-button quiet" onClick={on.apart}>
+              Open in its own window
             </button>
           )}
         </div>
@@ -245,23 +257,25 @@ function Inside({ on, now, made, player, box, another }: { on: HallOn; now: Hall
           <Desk on={on} now={now} one={order1} />
         </div>
       )}
-      {stage && tile !== null ? (
-        <div class="hall-floor" role="group" aria-label={`The hall. ${KEYS_SAID}`} tabIndex={0} style={{ width: `${hall.wide * tile}px`, height: `${hall.high * tile}px` }}>
-          <Stage app={app} player={seen} stage={stage} now={now} made={made} />
-          {hall.areas.map(({ id, machine }) => (
-            <button
-              key={id}
-              type="button"
-              class="hall-press"
-              aria-pressed={picked.role === id}
-              aria-label={machineLabel(now, id)}
-              style={{ left: `${machine.x * tile}px`, top: `${machine.y * tile}px`, width: `${machine.w * tile}px`, height: `${machine.h * tile}px` }}
-              onClick={() => picked.pick(picked.role === id ? null : id)}
-            />
-          ))}
+      {/* Before the first shift that something was built for there is nothing to lay beside it, and order 1 has the room. */}
+      {shifts.ended && (last || !unread) && <CameTo rows={cameTo(now, made, shifts.model!, shifts.ended, last)} />}
+      {stage && tile !== null && (
+        <div class="hall-room" ref={room}>
+          <div class="hall-floor" role="group" aria-label={`The hall. ${KEYS_SAID}`} tabIndex={0} style={{ width: `${hall.wide * tile}px`, height: `${hall.high * tile}px` }}>
+            <Stage app={app} player={seen} stage={stage} now={now} made={made} />
+            {hall.areas.map(({ id, machine }) => (
+              <button
+                key={id}
+                type="button"
+                class="hall-press"
+                aria-pressed={picked.role === id}
+                aria-label={machineLabel(now, id)}
+                style={{ left: `${machine.x * tile}px`, top: `${machine.y * tile}px`, width: `${machine.w * tile}px`, height: `${machine.h * tile}px` }}
+                onClick={() => picked.pick(picked.role === id ? null : id)}
+              />
+            ))}
+          </div>
         </div>
-      ) : (
-        sized && <TooSmall on={on} now={now} hall={hall} />
       )}
       <div class="hall-transport">
         <TransportBar model={player} app={app} label="The shift" />
@@ -382,25 +396,29 @@ function Stage({ app, player, stage, now, made }: { app: MoonGlass; player: SimP
   return <StageDrawn app={app} player={player} stage={stage} label={shiftSaid(now, made, player.run.state as HallPlayer['run']['state'])} />;
 }
 
-/** In a pane the hall does not fit, all of it but the drawing is there still: its machines are a row of buttons. */
-function TooSmall({ on, now, hall }: { on: HallOn; now: HallNow; hall: Hall }) {
+/** What the last shift and this one come to at their ends, over the floor, whatever minute is played: a table of moonglass's has a row for
+ *  each measure, and would put the floor out of sight. */
+function CameTo({ rows }: { rows: Row[] }) {
   return (
-    <div class="hall-small">
-      <p class="hall-says">
-        This pane is too small to draw the hall in: it takes {hall.wide * 12} pixels across. The shift plays all the same, and what it comes to stands below.
-      </p>
-      <div class="hall-does">
-        {on.apart && (
-          <button type="button" class="mg-control mg-button" onClick={on.apart}>
-            Open in its own window
-          </button>
-        )}
-        {hall.areas.map(({ id }) => (
-          <button key={id} type="button" class="mg-control mg-button quiet" aria-pressed={on.picked.role === id} onClick={() => on.picked.pick(on.picked.role === id ? null : id)}>
-            {areaName(now, id)}
-          </button>
-        ))}
-      </div>
+    <div class="hall-desk">
+      <Part title="At the end of the shift">
+        <dl class="hall-came">
+          {rows.map((one) => (
+            <div key={one.name}>
+              <dt>{one.name}</dt>
+              {one.last !== undefined && (
+                <dd>
+                  Last shift <strong>{said(one.last)}</strong>
+                </dd>
+              )}
+              <dd class="is-now">
+                This shift <strong>{said(one.now)}</strong>
+              </dd>
+              <dd class="hall-by">{one.whose}</dd>
+            </div>
+          ))}
+        </dl>
+      </Part>
     </div>
   );
 }
