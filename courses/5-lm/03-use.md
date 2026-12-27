@@ -123,6 +123,7 @@ check('at 1 it is the softmax', lambda: heated([1, 2], 1), softmax([1, 2]))
 check('cold', lambda: round(heated([1, 2], 0.1)[1], 3), 1.0)
 check('hot', lambda: abs(heated([1, 2], 100)[0] - 0.5) < 0.01)
 check('top-p', lambda: [round(one, 4) for one in top_p([0.5, 0.3, 0.15, 0.05], 0.8)], [0.625, 0.375, 0, 0])
+check('the one that crosses p is kept too', lambda: [round(one, 4) for one in top_p([0.55, 0.25, 0.15, 0.05], 0.6)], [0.6875, 0.3125, 0, 0])
 check('in any order', lambda: [round(one, 2) for one in top_p([0.1, 0.6, 0.3], 0.5)], [0, 1.0, 0])
 ```
 ```done
@@ -149,6 +150,23 @@ def top_p(chances, p):
         kept.add(i)
         total += chances[i]
     return [one / total if i in kept else 0 for i, one in enumerate(chances)]
+```
+```python fails each-by-itself
+import math
+
+
+def softmax(scores):
+    raised = [math.exp(one - max(scores)) for one in scores]
+    return [one / sum(raised) for one in raised]
+
+
+def heated(scores, temperature):
+    return softmax([one / temperature for one in scores])
+
+
+def top_p(chances, p):
+    kept = [one if one >= 1 - p else 0 for one in chances]
+    return [one / sum(kept) for one in kept]
 ```
 
 ## Draw a token
@@ -275,6 +293,7 @@ print(prompt('who founded mars'))
 ```python tests
 check('"the" weighs nothing', lambda: score('the', PIECES[0]), 0.0)
 check('oil and pump', lambda: score('pump oil', PIECES[2]), math.log(4) + math.log(2))
+check('only whole words are shared: "on" is not "months", nor "pumping" "pump"', lambda: [score('on', PIECES[2]), score('pumping', PIECES[2])], [0.0, 0.0])
 check('the right piece comes first', lambda: prompt('when does the pump need oil').split('\n')[1], '- ' + PIECES[2])
 check('the canteen', lambda: 'canteen' in prompt('when does the canteen close', 1))
 check('"who founded mars" scores 0 with every piece', lambda: [score('who founded mars', piece) for piece in PIECES], [0.0, 0.0, 0.0, 0.0])
@@ -301,6 +320,32 @@ def weight(word):
 
 def score(question, piece):
     return sum(weight(word) for word in set(question.split()) & set(piece.split()))
+
+
+def prompt(question, k=2):
+    best = sorted(PIECES, key=lambda piece: -score(question, piece))[:k]
+    best = [piece for piece in best if score(question, piece) > 0]
+    if not best:
+        return NOTHING
+    return 'Answer from these alone:\n- ' + '\n- '.join(best) + f'\n\nQuestion: {question}'
+```
+```python fails parts-of-words
+import math
+
+PIECES = ['the pump on line two was replaced in march by the night shift',
+          'the canteen opens at noon and closes at two',
+          'the pump needs new oil every three months',
+          'visitors park behind the hall']
+NOTHING = 'The papers say nothing about this.'
+
+
+def weight(word):
+    have = sum(word in piece.split() for piece in PIECES)
+    return math.log(len(PIECES) / have) if have else 0.0
+
+
+def score(question, piece):
+    return sum(weight(word) for word in question.split() if word in piece)
 
 
 def prompt(question, k=2):
@@ -412,6 +457,7 @@ print('found first:', found(QUESTIONS, 1))
 check('closes is close', lambda: stem('closes'), 'close')
 check('a short word keeps its s', lambda: (stem('is'), stem('was')), ('is', 'was'))
 check('a word with no s stays', lambda: stem('pump'), 'pump')
+check('it loses one s, and no more', lambda: stem('glass'), 'glas')
 check('the stems of a text', lambda: words('the visitors park'), {'the', 'visitor', 'park'})
 check('it found more', lambda: found(QUESTIONS, 1), 8 / 9)
 check('and not the guests', lambda: PIECES[3] in best('where do guests leave cars', 1), False)
@@ -435,6 +481,44 @@ QUESTIONS = [('when does the pump need oil', 2), ('who replaced the pump', 0),
 
 def stem(word):
     return word[:-1] if len(word) > 3 and word.endswith('s') else word
+
+
+def words(text):
+    return {stem(word) for word in text.split()}
+
+
+def weight(word):
+    have = sum(word in words(piece) for piece in PIECES)
+    return math.log(len(PIECES) / have) if have else 0.0
+
+
+def score(question, piece):
+    return sum(weight(word) for word in words(question) & words(piece))
+
+
+def best(question, k):
+    return sorted(PIECES, key=lambda piece: -score(question, piece))[:k]
+
+
+def found(questions, k):
+    return sum(PIECES[right] in best(question, k) for question, right in questions) / len(questions)
+```
+```python fails every-s-at-the-end
+import math
+
+PIECES = ['the pump on line two was replaced in march by the night shift',
+          'the canteen opens at noon and closes at two',
+          'the pump needs new oil every three months',
+          'visitors park behind the hall']
+QUESTIONS = [('when does the pump need oil', 2), ('who replaced the pump', 0),
+             ('when does it close', 1), ('where do visitors park', 3),
+             ('which line was replaced', 0), ('when does the canteen open', 1),
+             ('where can a visitor go', 3), ('how many months', 2),
+             ('where do guests leave cars', 3)]
+
+
+def stem(word):
+    return word.rstrip('s') if len(word) > 3 else word
 
 
 def words(text):
@@ -524,7 +608,9 @@ bare = []
 def mumbles(talk):
     bare.append(talk[-1])
     return 'USE ' if len(bare) == 1 else 'Sorry.'
-check('so does a bare "USE " that names no tool', lambda: (agent('x', mumbles), bare[-1].startswith('GOT error: ValueError')), ('Sorry.', True))
+check('so does a bare "USE " that names no tool, and it says why not', lambda: (agent('x', mumbles), bare[-1].startswith('GOT error: ') and bare[-1][11:].strip() != ''), ('Sorry.', True))
+sizes = []
+check('each time the model sees the whole talk so far: 1 line, then 3, then 5', lambda: (agent('x', lambda talk: sizes.append(len(talk)) or model(talk)), sizes)[1], [1, 3, 5])
 ```
 ```done
 Coding agents are this loop with good tools, and a model that has learned when to use them.
@@ -555,6 +641,61 @@ def agent(question, model=model, limit=6):
             talk.append('GOT ' + TOOLS[name](*words))
         except Exception as wrong:
             talk.append(f'GOT error: {type(wrong).__name__} {wrong}')
+    return 'It took too many steps.'
+```
+```python answer in-the-errors-own-words
+def model(talk):
+    last = talk[-1]
+    if last.startswith('ASKED'):
+        return 'USE look crate'
+    if last == 'GOT 12':
+        return 'USE times 12 4'
+    return 'Four crates weigh ' + last.removeprefix('GOT ') + ' kilos.'
+
+
+TOOLS = {'look': lambda what: {'crate': '12'}[what],
+         'times': lambda a, b: str(int(a) * int(b))}
+
+
+def agent(question, model=model, limit=6):
+    talk = ['ASKED ' + question]
+    for _ in range(limit):
+        said = model(talk)
+        talk.append(said)
+        if not said.startswith('USE '):
+            return said
+        try:
+            parts = said.split()
+            talk.append('GOT ' + TOOLS[parts[1]](*parts[2:]))
+        except Exception as wrong:
+            talk.append('GOT error: ' + str(wrong))
+    return 'It took too many steps.'
+```
+```python fails forgets-the-talk
+def model(talk):
+    last = talk[-1]
+    if last.startswith('ASKED'):
+        return 'USE look crate'
+    if last == 'GOT 12':
+        return 'USE times 12 4'
+    return 'Four crates weigh ' + last.removeprefix('GOT ') + ' kilos.'
+
+
+TOOLS = {'look': lambda what: {'crate': '12'}[what],
+         'times': lambda a, b: str(int(a) * int(b))}
+
+
+def agent(question, model=model, limit=6):
+    talk = ['ASKED ' + question]
+    for _ in range(limit):
+        said = model(talk)
+        if not said.startswith('USE '):
+            return said
+        try:
+            _, name, *words = said.split()
+            talk = ['GOT ' + TOOLS[name](*words)]
+        except Exception as wrong:
+            talk = [f'GOT error: {type(wrong).__name__} {wrong}']
     return 'It took too many steps.'
 ```
 
@@ -648,7 +789,7 @@ check('nothing allowed, nothing run', lambda: (agent('tidy up', reckless, allowe
 check('one that is allowed is run', lambda: agent('tidy up', reckless, allowed=('delete',)), 'Finished: GOT deleted everything')
 check('with no list, every tool', lambda: agent('How much do four crates weigh?'), 'Four crates weigh 48 kilos.')
 check('the crates, with what they need', lambda: agent('How much do four crates weigh?', allowed=('look', 'times')), 'Four crates weigh 48 kilos.')
-check('a bare "USE " still goes back to it', lambda: agent('x', lambda talk: 'USE ' if len(talk) == 1 else talk[-1], allowed=('look',)).startswith('GOT error: ValueError'))
+check('a bare "USE " still goes back to it as an error', lambda: agent('x', lambda talk: 'USE ' if len(talk) == 1 else talk[-1], allowed=('look',)).startswith('GOT error: '))
 ```
 ```done
 The list is kept by the loop, not by the model: whatever the model writes, a tool not on it never runs. Coding agents ask a person before a tool that is not on their list.
@@ -684,12 +825,45 @@ def agent(question, model=model, limit=6, allowed=None):
             talk.append(f'GOT error: {type(wrong).__name__} {wrong}')
     return 'It took too many steps.'
 ```
+```python answer in-the-errors-own-words
+def model(talk):
+    last = talk[-1]
+    if last.startswith('ASKED'):
+        return 'USE look crate'
+    if last == 'GOT 12':
+        return 'USE times 12 4'
+    return 'Four crates weigh ' + last.removeprefix('GOT ') + ' kilos.'
+
+
+TOOLS = {'look': lambda what: {'crate': '12'}[what],
+         'times': lambda a, b: str(int(a) * int(b))}
+
+
+def agent(question, model=model, limit=6, allowed=None):
+    talk = ['ASKED ' + question]
+    for _ in range(limit):
+        said = model(talk)
+        talk.append(said)
+        if not said.startswith('USE '):
+            return said
+        try:
+            parts = said.split()
+            if allowed is None or parts[1] in allowed:
+                talk.append('GOT ' + TOOLS[parts[1]](*parts[2:]))
+            else:
+                talk.append('GOT error: not allowed')
+        except Exception as wrong:
+            talk.append('GOT error: ' + str(wrong))
+    return 'It took too many steps.'
+```
 
 # Teach it a little more
 ## LoRA
 You want a large model to learn one new thing. Correcting all its weights takes as much memory as training it.
 
 **LoRA** leaves the table W as it is, and learns a **small change** beside it: two thin tables, `B` (width × r) and `A` (r × width). What is used is `W + B·A`. With r = 8 or so that is a few thousandths of the numbers.
+
+`B·A` is a table as large as W: in row i and column j stands the dot product of row i of B and column j of A.
 
 B begins as zeros, so at first nothing is changed. At the end the two can be multiplied out and added to W, and it costs nothing more to run.
 
@@ -714,7 +888,10 @@ print(merged([[1, 0], [0, 1]], [[1], [2]], [[3, 4]]))
 ```python tests
 check('4096 wide, r = 8', lambda: share(4096, 8), 0.00390625)
 check('added in', lambda: merged([[1, 0], [0, 1]], [[1], [2]], [[3, 4]]), [[4, 4], [6, 9]])
+check('r = 2: every column of B counts, with its row of A', lambda: merged([[0, 0], [0, 0]], [[1, 2], [3, 4]], [[5, 6], [7, 8]]), [[19, 22], [43, 50]])
 check('B of zeros changes nothing', lambda: merged([[5, 6]], [[0]], [[7, 8]]), [[5, 6]])
+_kept = [[5, 6]]
+check('and W itself is left as it was', lambda: (merged(_kept, [[1]], [[7, 8]]), _kept)[1], [[5, 6]])
 ```
 ```done
 One large model, and a small change for each task, taken off and put on in a moment.
@@ -727,6 +904,25 @@ def share(width, r):
 def merged(W, B, A):
     return [[w + sum(b * A[k][j] for k, b in enumerate(B[i])) for j, w in enumerate(row)]
             for i, row in enumerate(W)]
+```
+```python fails the-first-column-only
+def share(width, r):
+    return 2 * width * r / (width * width)
+
+
+def merged(W, B, A):
+    return [[w + B[i][0] * A[0][j] for j, w in enumerate(row)] for i, row in enumerate(W)]
+```
+```python fails writes-into-W
+def share(width, r):
+    return 2 * width * r / (width * width)
+
+
+def merged(W, B, A):
+    for i, row in enumerate(W):
+        for j in range(len(row)):
+            row[j] += sum(b * A[k][j] for k, b in enumerate(B[i]))
+    return W
 ```
 
 ## What one column can do
@@ -885,6 +1081,8 @@ low, high = swing([1] * 40 + [0] * 10)
 check('40 of 50: the low end', lambda: 0.64 <= low <= 0.72)
 check('and the high end', lambda: 0.88 <= high <= 0.94)
 check('all right leaves no swing', lambda: swing([1] * 50), (1.0, 1.0))
+c, d = swing([1] * 160 + [0] * 40)
+check('160 of 200: the ends of the middle 95 in 100 lie 0.1 to 0.13 apart', lambda: 0.1 <= round(d - c, 6) <= 0.13)
 a, b = swing([1] * 1600 + [0] * 400, 300)
 check('with 2000 questions it is narrow', lambda: b - a < 0.05)
 ```
@@ -899,6 +1097,25 @@ def swing(right, tries=1000):
     random.seed(0)
     shares = sorted(sum(random.choices(right, k=len(right))) / len(right) for _ in range(tries))
     return shares[int(tries * 0.025)], shares[int(tries * 0.975)]
+```
+```python answer drawn-one-by-one
+import random
+
+
+def swing(right, tries=1000):
+    random.seed(0)
+    shares = sorted(sum(random.choice(right) for _ in right) / len(right) for _ in range(tries))
+    out = tries // 40
+    return shares[out], shares[-1 - out]
+```
+```python fails middle-90
+import random
+
+
+def swing(right, tries=1000):
+    random.seed(0)
+    shares = sorted(sum(random.choices(right, k=len(right))) / len(right) for _ in range(tries))
+    return shares[int(tries * 0.05)], shares[int(tries * 0.95)]
 ```
 
 ## Better, on the same questions
@@ -966,6 +1183,7 @@ Is 3 fixed and none broken enough? Decide, then run.
 > **Then.** Write `differ(old, new)`, giving `fixed` and `broken`, and `coin(fixed, broken)`, that share.
 
 ```python start coin.py on
+# product((0, 1), repeat=3) goes through every way that 3 coins can fall
 from itertools import product
 
 BEFORE = [1] * 40 + [0] * 10              # the same 50 questions, in the same order
@@ -990,7 +1208,7 @@ for fixed, broken in (differ(BEFORE, AFTER), (3, 0), (8, 5)):
           round(coin(fixed, broken), 3), 'of the ways')
 ```
 ```python tests
-check('the two ranges overlap', lambda: (swing(BEFORE), swing(AFTER)), ((0.7, 0.9), (0.84, 0.98)))
+check('the two ranges overlap', lambda: swing(BEFORE)[1] > swing(AFTER)[0], True)
 check('40 against 46: 6 fixed and 0 broken', lambda: differ(BEFORE, AFTER), (6, 0))
 check('fixed and broken are told apart', lambda: differ([1, 0, 0, 1, 0], [0, 1, 1, 1, 0]), (2, 1))
 check('3 fixed and 0 broken: 0.25', lambda: round(coin(3, 0), 2), 0.25)
@@ -1011,6 +1229,33 @@ def swing(right, tries=1000):
     random.seed(0)
     shares = sorted(sum(random.choices(right, k=len(right))) / len(right) for _ in range(tries))
     return shares[int(tries * 0.025)], shares[int(tries * 0.975)]
+
+
+def differ(old, new):
+    fixed = sum(a == 0 and b == 1 for a, b in zip(old, new))
+    broken = sum(a == 1 and b == 0 for a, b in zip(old, new))
+    return fixed, broken
+
+
+def coin(fixed, broken):
+    ways = list(product((0, 1), repeat=fixed + broken))
+    apart = abs(fixed - broken)
+    return sum(abs(sum(way) - (len(way) - sum(way))) >= apart for way in ways) / len(ways)
+
+
+BEFORE = [1] * 40 + [0] * 10
+AFTER = [1] * 46 + [0] * 4
+```
+```python answer with-a-swing-drawn-one-by-one
+import random
+from itertools import product
+
+
+def swing(right, tries=1000):
+    random.seed(0)
+    shares = sorted(sum(random.choice(right) for _ in right) / len(right) for _ in range(tries))
+    out = tries // 40
+    return shares[out], shares[-1 - out]
 
 
 def differ(old, new):

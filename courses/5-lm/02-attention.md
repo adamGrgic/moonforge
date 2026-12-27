@@ -95,7 +95,7 @@ simContract(
 
 **In practice.** Attention is the heart of the transformer, the design behind today's chat models. Every word looks at every word before it, so the work grows with the square of the length, and long texts are costly.
 
-> **Try it.** Write `attend(query, keys, values)`. Divide the fits by `√(length of a key)` before the softmax, so that they do not get too large.
+> **Try it.** Write `attend(query, keys, values)`. Divide the fits by the root of how many numbers a key has, `√(len(key))`, before the softmax, so that they do not get too large.
 
 ```python start attend.py
 import math
@@ -146,7 +146,7 @@ A fit is a sum over the numbers of a key, so wider keys give larger fits. And so
 
 Dividing by the root keeps the fits about as large at any width.
 
-Here one query meets three keys, which fit it less and less. At a width of 64, how large is the largest share, with the root and without it? Decide, then run.
+Here one query meets three keys, which fit it less and less. All their numbers pull the same way, so even with the root the fits grow with the width, only more slowly. At a width of 64, how large is the largest share, with the root and without it? Decide, then run.
 
 > **Then.** Write `largest(width, scaled)`: the largest of the three shares, with the root where `scaled` is true, and without it where it is not.
 
@@ -430,6 +430,7 @@ print('@grid fits', [[round(dot(turn(word, a), turn(word, b)), 2) for b in range
 close = lambda a, b: all(abs(x - y) < 1e-9 for x, y in zip(a, b))
 check('place 0 turns nothing', lambda: close(turn([1, 2, 3, 4], 0), [1, 2, 3, 4]))
 check('place 1, the first pair', lambda: close(turn([1, 0], 1), [math.cos(1), math.sin(1)]))
+check('place 100, the second pair of two: 100 times slower', lambda: [round(one, 4) for one in turn([0, 0, 1, 0], 100)], [0, 0, round(math.cos(1), 4), round(math.sin(1), 4)])
 check('it gets no longer', lambda: abs(math.hypot(*turn([1, 2, 3, 4], 7)) - math.hypot(1, 2, 3, 4)) < 1e-9)
 a, b = [1, 2, 3, 4], [2, 0, 1, 1]
 check('only how far apart they are counts', lambda: abs(dot(turn(a, 3), turn(b, 5)) - dot(turn(a, 103), turn(b, 105))) < 1e-9)
@@ -453,11 +454,27 @@ def turn(v, place):
 
 dot = lambda a, b: sum(x * y for x, y in zip(a, b))
 ```
+```python fails one-speed-for-all
+import math
+
+
+def turn(v, place):
+    out = []
+    for i in range(0, len(v), 2):
+        x, y = v[i], v[i + 1]
+        angle = place
+        cos, sin = math.cos(angle), math.sin(angle)
+        out += [x * cos - y * sin, x * sin + y * cos]
+    return out
+
+
+dot = lambda a, b: sum(x * y for x, y in zip(a, b))
+```
 
 ## Find the wrong sign
 Here is `turn` as somebody else wrote it. It turns nothing at place 0, as it should. But a turn must keep an arrow as long as it was, and this one does not: the line it draws should be flat.
 
-One sign in it is wrong. Work out by hand where `(0, 1)` goes when it is turned a little, and compare.
+One sign in it is wrong. The turn goes against the clock, so `(0, 1)`, which points up, leans to the left. Work out by hand where it goes when it is turned a little, and compare.
 
 > **Then.** Run it, read the line, and mend the sign.
 
@@ -483,7 +500,7 @@ for step in range(0, 64):
 ```python tests
 close = lambda a, b: all(abs(x - y) < 1e-9 for x, y in zip(a, b))
 check('place 0 turns nothing', lambda: close(turn([1, 2, 3, 4], 0), [1, 2, 3, 4]))
-check('(0, 1) turned by 1', lambda: close(turn([0, 1], 1), [-math.sin(1), math.cos(1)]))
+check('(0, 1) turned by 1, against the clock', lambda: [round(one, 4) for one in turn([0, 1], 1)], [round(-math.sin(1), 4), round(math.cos(1), 4)])
 check('it gets no longer', lambda: abs(math.hypot(*turn([0.6, 0.8], 0.7)) - 1) < 1e-9)
 a, b = [1, 2, 3, 4], [2, 0, 1, 1]
 check('only how far apart they are counts', lambda: abs(dot(turn(a, 3), turn(b, 5)) - dot(turn(a, 103), turn(b, 105))) < 1e-9)
@@ -673,11 +690,11 @@ p1 -.-> p2
 p2 --> out[To the next block]:::0
 ```
 
-There is no more to it. Where do the numbers lie? Mostly in the second step.
+Where do the numbers lie? Mostly in the second step. Attention has 4 tables: three make query, key and value from a word's numbers, one mixes the heads.
 
 **In practice.** The size quoted for a model, its parameters, is a count like this. It largely decides how much memory the model needs.
 
-> **Try it.** Write `count(width, blocks, tokens)`. Attention has 4 tables of width × width. Thinking has two: width × 4·width, and back. Each token has a row of width numbers. Leave out biases and norms.
+> **Try it.** Write `count(width, blocks, tokens)`. Attention's 4 tables are width × width. Thinking has two: width × 4·width, and back. Each token has a row of width numbers, used again for the scores at the end: count it once. Leave out biases and norms.
 
 ```python start block.py
 def attention(width):
