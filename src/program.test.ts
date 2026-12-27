@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { lessonOf } from './lessons.ts';
 import type { Came } from './program.ts';
-import { answerOf, endingFor, joined, languageNamed, linesOf, MOST_SEEN, placeSaid, readOutput, seenOf, stepsOf, STOPPED, stoodIn } from './program.ts';
+import { answerOf, endingFor, GONE, GONE_TOO, joined, languageNamed, lateSaid, linesOf, MOST_SEEN, placeSaid, readOutput, seenOf, stepsOf, STOPPED, stoodIn, stopSaid } from './program.ts';
 import { standsOf } from './course/packs.ts';
 import { FIRST, keptIn } from './places.ts';
 import { Programs, went } from './programs.ts';
@@ -396,6 +396,20 @@ test('a long text is drawn up to a whole line, and how long it is in all is said
   assert.ok(text.length <= MOST_SEEN && text.length > MOST_SEEN - 10 && text.endsWith('a line'));
   assert.equal(of, long.length);
   assert.equal(seenOf('x'.repeat(MOST_SEEN + 1)).text.length, MOST_SEEN, 'one line without end is cut where it stands');
+});
+
+test('a program the browser ended is told of memory, and not sent to look for a loop', () => {
+  for (const stopped of [GONE, GONE_TOO]) {
+    const { right, says } = answerOf({ tests: 'check()' }, came({ output: '@ok a', stopped, exit: null }));
+    assert.equal(right, false);
+    assert.match(says, /most likely for the memory .+ took\. Does it add to something without end\?$/);
+    assert.equal(stopSaid({ stopped }), ` ${stopped}`);
+  }
+  // Where it may be either, both are said.
+  assert.match(answerOf({ tests: 'check()' }, came({ stopped: lateSaid(10, true), exit: null })).says, /^It was stopped: it ran longer than 10 seconds, and .+ more memory than the browser gives\. Is there a loop that never ends\?$/);
+  assert.equal(stopSaid({ stopped: lateSaid(10, true) }), ` ${lateSaid(10, true)}`);
+  // The line over the output says already how long it ran, and whoever stopped it knows that they did.
+  assert.deepEqual([null, STOPPED, lateSaid(10)].map((stopped) => stopSaid({ stopped })), ['', '', '']);
 });
 
 test('an answer that was stopped by hand is not judged, and nobody is asked about a loop', () => {

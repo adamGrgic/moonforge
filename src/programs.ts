@@ -5,7 +5,7 @@
 
 import type { TransportModel } from '../../moonglass/src/core/transport.ts';
 import type { By, Came, Prepared, Read, Stand } from './program.ts';
-import { endingOf, LANGUAGES, languageNamed, placeSaid, readOutput, stepsOf, stoodIn } from './program.ts';
+import { endingOf, LANGUAGES, languageNamed, placeSaid, readOutput, stepsOf, stoodIn, stopSaid } from './program.ts';
 import { Playhead } from './playhead.ts';
 import type { Shared } from './shared.ts';
 
@@ -33,7 +33,7 @@ export function went(ran: Ran, isOver = false): string {
   if (refused) return isBefore ? `${refused}${/[.!?…]$/.test(refused) ? '' : '.'} Below is the run before.` : refused;
   if (!came) return 'Not run yet.';
   if (came.stage === 'build') return 'It could not be built.';
-  if (came.stopped) return `Stopped after ${time(came.ms)}${came.by ? placeSaid(came) : ''}.`;
+  if (came.stopped) return `Stopped after ${time(came.ms)}${came.by ? placeSaid(came) : ''}.${stopSaid(came)}`;
   return `${came.exit === 0 ? 'Ran' : 'It broke'} in ${time(came.ms)}${came.built_ms ? `, after ${time(came.built_ms)} of building` : ''}${placeSaid(came)}.`;
 }
 

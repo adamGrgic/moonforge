@@ -3,14 +3,15 @@
 //   node scripts/runners.mjs carry RUNNERS KEPT APP [FROM]
 //
 // RUNNERS holds a folder for each runner, whose runner.toml says its name, version, language, endings, source, licence, and its files, each
-// with its size and SHA-256; the licences' own texts are in its licences/. A folder without a runner.toml is passed by. The files
+// with its size and SHA-256; the licences' own texts are in its licences/. Where the page runs programs with it, `starts` names the module of
+// ours beside it that begins it in a worker (src/runner/starting.js). A folder without a runner.toml is passed by. The files
 // themselves are in no repository: whoever builds fetches them by their own word, and names a folder FROM that holds one for each runner,
 // of the same name as in RUNNERS. Nothing is fetched here.
 //
 // Files are taken only where every one of a runner's is there, and is of the size and sum written down. They are then kept in KEPT, so that
 // a later build needs no FROM, and are held to the same sums again each time they go into the app. APP gets runners/<folder>/, with
-// the files, runner.toml and the whole of licences/, and runners.json, the list of the runners that are there. The list is beside runners/
-// and not in it, for the server reads each .json there as what a program needs to be told.
+// the files, runner.toml, what `starts` names and the whole of licences/, and runners.json, the list of the runners that are there. The list is
+// beside runners/ and not in it, for the server reads each .json there as what a program needs to be told.
 //
 // A runner that is not there, or is wrong, is said and left out, and the build goes on without it.
 
@@ -72,10 +73,16 @@ export function runnerIn(folder) {
   }
   if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) throw wrong('its folder is named in small letters, digits and -');
   for (const field of ['name', 'version', 'language', 'source', 'licence']) if (typeof said[field] !== 'string' || !said[field].trim()) throw wrong(`it says no ${field}`);
-  const { name, version, language, endings, source, licence, files } = said;
+  const { name, version, language, endings, source, licence, files, starts } = said;
   if (!Array.isArray(endings) || !endings.length || endings.some((one) => !/^[a-z0-9]+$/.test(one))) throw wrong('its endings are a list such as ["txt"], in small letters and digits, with no dot');
   if (!Array.isArray(files) || !files.length) throw wrong('it names no files');
   const names = new Set();
+  if (starts !== undefined) {
+    if (typeof starts !== 'string' || !/^\w[\w.-]*$/.test(starts) || [ABOUT, LICENCES].includes(starts)) throw wrong(`${JSON.stringify(starts)} is no name for what starts it`);
+    if (!existsSync(join(folder, starts))) throw wrong(`${starts} starts it, and is not there`);
+    // It goes beside the files, so none of them has its name.
+    names.add(starts);
+  }
   for (const file of files) {
     // A name goes into a path, so it is a plain one, and none of those that go beside the files.
     if (typeof file.name !== 'string' || !/^\w[\w.-]*$/.test(file.name) || [ABOUT, LICENCES].includes(file.name)) throw wrong(`${JSON.stringify(file.name ?? '')} is no name for a file of it`);
@@ -87,7 +94,7 @@ export function runnerIn(folder) {
   // Files are never given out without the texts of their licences, so a runner without them is none.
   if (!holdsText(join(folder, LICENCES))) throw new Error(`${id} has no text of a licence in ${id}/${LICENCES}/, and its files go nowhere without: put the texts there.`);
   for (const [text] of licence.matchAll(/licences\/[\w./-]*\w/g)) if (!existsSync(join(folder, text))) throw new Error(`${id}/${ABOUT} names ${text}, which is not there, and its files go nowhere without: put the text there.`);
-  return { id, name, version, language, endings, source, licence, files, at: folder };
+  return { id, name, version, language, endings, source, licence, files, starts, at: folder };
 }
 
 /** Every runner in a folder of them, in the order of their names, and a sentence for each that is wrong. An ending is one runner's: those
@@ -178,12 +185,13 @@ export function carry(runner, kept, from = '') {
 }
 
 /** What the list says of a runner. `folder` is from where the list is. */
-export const listed = ({ id, name, version, language, endings, files, licence, source }) => ({
+export const listed = ({ id, name, version, language, endings, files, licence, source, starts }) => ({
   name,
   version,
   language,
   endings,
   folder: `runners/${id}`,
+  ...(starts ? { starts } : {}),
   files: files.map((one) => ({ name: one.name, size: one.size })),
   licence,
   source,
@@ -207,7 +215,7 @@ export function bring(folder, kept, app, from = '') {
       if (!files) continue;
       whole(join(within, runner.id), (next) => {
         cpSync(join(runner.at, LICENCES), join(next, LICENCES), { recursive: true });
-        cpSync(join(runner.at, ABOUT), join(next, ABOUT));
+        for (const one of [ABOUT, runner.starts]) if (one) cpSync(join(runner.at, one), join(next, one));
         write(files, next);
       });
       there.push(listed(runner));

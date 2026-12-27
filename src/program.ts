@@ -64,6 +64,15 @@ export interface By {
 }
 /** Why a run was stopped where somebody stopped it, by Stop or by the act. */
 export const STOPPED = 'It was stopped before it ended.';
+/** Why a run ended where the browser took away what it ran in. It says so to nobody, so the page has it from the silence, and says no more
+ *  than is likely. The second is said of each where several ran there. */
+export const GONE = 'The browser ended it, most likely for the memory it took.';
+export const GONE_TOO = 'The browser ended all that ran in the page, most likely for the memory one of them took.';
+/** Why a run was stopped where its time was over. With `isSilent`, what it ran in did not answer then either, which has two likely reasons. */
+export const lateSaid = (seconds: number, isSilent = false): string =>
+  `It ran longer than ${seconds} seconds${isSilent ? ', and what it ran in no longer answered: it may have taken more memory than the browser gives' : ''}.`;
+/** Why a run was stopped, as it goes on after `Stopped after 10.0 s.`: nothing where that says it all, by its time or by a hand. */
+export const stopSaid = ({ stopped }: Pick<Came, 'stopped'>): string => (!stopped || stopped === STOPPED || /^It ran longer than [\d.]+ seconds\.$/.test(stopped) ? '' : ` ${stopped}`);
 
 /** Where a program ran and what ran it, as the line over its output goes on: `, in the page, by …`. */
 export function placeSaid({ by, gpu, stood }: Pick<Came, 'by' | 'gpu' | 'stood'>): string {
@@ -347,6 +356,7 @@ export function answerOf(lab: Pick<ProgramLab, 'tests' | 'expect' | 'done'>, cam
   const no = (says: string): Answer => ({ right: false, says });
   if (came.stage === 'build') return no(`It could not be built. ${why(came.errors.replace(/\n\s*\|.*$/gm, '').split('\n').filter((line) => /error/i.test(line)).slice(0, 1).join('')) || 'Output says why.'}`);
   if (came.stopped === STOPPED) return no('It was stopped before it ended, so there is no answer to look at. Check it again.');
+  if (came.stopped === GONE || came.stopped === GONE_TOO) return no(`${came.stopped} Does it add to something without end?`);
   if (came.stopped) return no(`It was stopped: ${came.stopped.replace(/^It\b/, 'it')} Is there a loop that never ends?`);
   const { cases, words } = readOutput(came.output);
   const wrong = cases.find((one) => !one.ok);

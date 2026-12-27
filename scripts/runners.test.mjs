@@ -70,6 +70,24 @@ test('the list says of each runner that is there its name, version, language, en
   assert.deepEqual(inside(app).filter((one) => one.endsWith('.json')), ['runners.json']);
 });
 
+test('what starts a runner goes into the app beside its files, and the list names it; one that is not there, or has the name of a file, is refused', (t) => {
+  const { runners, app, from, build, list } = place(t);
+  const at = runner(runners, 'one');
+  put(join(from, 'one'));
+  const own = read(at, 'runner.toml');
+  const starts = (name) => writeFileSync(join(at, 'runner.toml'), own.replace('source =', `starts = ${JSON.stringify(name)}\nsource =`));
+  put(at, { 'begins.mjs': 'ours', 'core.mjs': 'ours' });
+  starts('begins.mjs');
+  build(from);
+  assert.equal(list().runners[0].starts, 'begins.mjs');
+  assert.deepEqual(inside(join(app, 'runners/one')), ['begins.mjs', ...WHOLE].sort());
+  assert.equal(read(app, 'runners/one/begins.mjs'), 'ours');
+  for (const [name, why] of [['gone.mjs', 'gone.mjs starts it, and is not there'], ['../begins.mjs', '"../begins.mjs" is no name for what starts it'], ['core.mjs', 'it names core.mjs twice']]) {
+    starts(name);
+    assert.deepEqual([build(from).says, list()], [[`one/runner.toml is wrong: ${why}.`], { runners: [] }]);
+  }
+});
+
 test('a file with one byte other, of another size or missing is said by its name, with what was expected and what came, and nothing is taken', (t) => {
   const { at, runners, kept, app, build, list } = place(t);
   runner(runners, 'one');

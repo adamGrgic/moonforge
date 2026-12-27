@@ -7,10 +7,13 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { runInNewContext, Script } from 'node:vm';
 import { Worker } from 'node:worker_threads';
-import { MOST_PRINTED } from '../runners/python/python.mjs';
+import { FILES, MEMORY, MOST_PRINTED, TOO_DEEP, TOO_MUCH } from '../runners/python/python.mjs';
 import { STOPPED } from '../src/program.ts';
+import { carried } from '../src/runner/carried.ts';
 import { PageRunner } from '../src/runner/page.ts';
-import { frameText, runnerPage, workerText } from './runner.mjs';
+import { frameText, runnerPage, startingText, workerText } from './runner.mjs';
+import { listed, runnerIn } from './runners.mjs';
+import { STAND_IN } from './standin-python.mjs';
 
 // ---- The file ----
 
@@ -104,6 +107,23 @@ test('the frame makes a worker of a kind it was told of, hands it its bytes, and
   assert.deepEqual(workers.map((one) => one.isEnded), [true, false]);
 });
 
+test('a kind that names what starts it has the worker that takes that in, which is told the name', () => {
+  const { workers, ask } = framed();
+  const files = { 'begins.mjs': new Uint8Array([1]) };
+  ask({ keep: 1, starts: 'begins.mjs', files });
+  ask({ make: 2, of: 1 });
+  assert.equal(workers[0].address, `blob:null/${Buffer.byteLength(startingText())}`);
+  assert.deepEqual([workers[0].given[0].files, workers[0].given[0].starts], [files, 'begins.mjs']);
+});
+
+test('asked whether it is there the frame says so at once, whatever its workers do', () => {
+  const { ask, says } = begun();
+  ask({ run: 7, text: 'for (;;);' });
+  ask({ asks: true });
+  ask({ asks: 'yes' });
+  assert.deepEqual(says(), [{ is: 'here' }]);
+});
+
 test('what does not come from the page that holds the frame is let go, and so is what has no shape', () => {
   const { workers, ask, told } = begun();
   ask({ run: 7, text: 'x' }, { source: {} });
@@ -170,7 +190,7 @@ const LIKE_A_BROWSER = `
   self.close = () => {};
   const texts = new Map();
   URL.createObjectURL = (blob) => blob.at;
-  self.Blob = class { constructor([text]) { this.at = 'data:text/javascript,' + encodeURIComponent(text); texts.set(this.at, text); } };
+  self.Blob = class { constructor([of]) { const text = typeof of === 'string' ? of : new TextDecoder().decode(of); this.at = 'data:text/javascript,' + encodeURIComponent(text); texts.set(this.at, text); } };
   // A script that cannot be read is told of as Chromium tells it, with how it was loaded ahead of why.
   self.importScripts = (at) => {
     try {
@@ -327,12 +347,12 @@ test('prints without end are gathered and cut, and that is said once', async () 
 // ---- All three together, but for the browser ----
 
 /** A frame of the frame's own script, whose workers are Node's: what the page's half opens where there is no browser. */
-function openedInNode(workers) {
+function openedInNode(workers, browser = LIKE_A_BROWSER) {
   return (hears, loaded) => {
     const texts = [];
     class Real {
       constructor(address) {
-        this.worker = new Worker(`${LIKE_A_BROWSER}\n${texts[address]}`, { eval: true });
+        this.worker = new Worker(`${browser}\n${texts[address]}`, { eval: true });
         workers.add(this.worker);
         this.worker.on('message', (data) => this.onmessage({ data }));
         this.worker.on('error', (error) => this.onerror({ preventDefault() {}, message: error.message }));
@@ -373,6 +393,58 @@ test('a loop that never ends is stopped within a second of the press and of its 
     assert.deepEqual([late.cut, late.output.length <= MOST_PRINTED, /^(again\n)+/.test(late.output)], [true, true, true]);
     const next = await run('console.log("next");', new AbortController().signal);
     assert.deepEqual([next.output, next.exit, next.stopped], ['next\n', 0, null]);
+  } finally {
+    await Promise.all([...workers].map((one) => one.terminate()));
+  }
+});
+
+/** Node's own Response, which a runner is handed its files by, needs the Buffer that a browser has not. */
+const WITH_BUFFER = LIKE_A_BROWSER.replace("'Buffer', ", '');
+/** The app's folder as the build makes it with a runner's files, here the stand-in's: what the page fetches from it, by its address. */
+function built() {
+  const python = runnerIn(new URL('../runners/python', import.meta.url).pathname);
+  const files = { ...STAND_IN, [python.starts]: readFileSync(new URL('../runners/python/python.mjs', import.meta.url), 'utf8') };
+  const about = { ...python, files: FILES.map((name) => ({ name, size: Buffer.byteLength(STAND_IN[name]) })) };
+  const all = { './runners.json': JSON.stringify({ runners: [listed(about)] }), ...Object.fromEntries(Object.entries(files).map(([name, text]) => [`./runners/python/${name}`, text])) };
+  return (at) => Promise.resolve(new Response(all[at] ?? '', { status: at in all ? 200 : 404 }));
+}
+
+test('a runner the build brought is taken in by the frame and runs its programs, each in a worker of its own, by the list alone', async () => {
+  const workers = new Set();
+  const { python } = await carried(built());
+  const run = new PageRunner(openedInNode(workers, WITH_BUFFER), { runs: 1 }).language({ ...python, readyWithin: 5 });
+  const never = () => new AbortController().signal;
+  try {
+    const { ms, ...came } = await run('print("one"); warn("two"); print(told[2]);', never());
+    assert.deepEqual(came, { stage: 'run', output: 'one\n49152\n', errors: 'two\n', exit: 0, stopped: null, by: { name: 'Python 3.14.2', where: 'page' } });
+    assert.ok(ms < 1000);
+    assert.equal((await run('print(typeof postMessage, typeof close); print(typeof self.postMessage);', never())).output, 'undefined\nundefined\n', 'a program cannot speak past what it prints');
+    // Prints without end are gathered by the runner itself, as those of the frame's own worker are.
+    const stop = new AbortController();
+    const going = run('for (;;) print("again");', stop.signal);
+    await new Promise((done) => setTimeout(done, 700));
+    const pressed = performance.now();
+    stop.abort();
+    const endless = await going;
+    assert.ok(performance.now() - pressed < 1000);
+    assert.deepEqual([endless.stopped, endless.cut, endless.output.length <= MOST_PRINTED], [STOPPED, true, true]);
+    // Memory without end is refused at the most there is, and told in words; so is what goes too deep. The next runs after each.
+    const took = await run(`print("before"); const one = new WebAssembly.Memory({ initial: 1 }); for (;;) one.grow(${MEMORY / 65536 / 8});`, never());
+    assert.deepEqual([took.output, took.errors, took.exit, took.stopped], ['before\n', `${TOO_MUCH}\n`, 1, null]);
+    assert.equal((await run('const down = () => 1 + down(); down();', never())).errors, `${TOO_DEEP}\n`);
+    assert.equal((await run('print("next")', never())).output, 'next\n');
+  } finally {
+    await Promise.all([...workers].map((one) => one.terminate()));
+  }
+});
+
+test('a runner that does not begin says why, and so does a build whose files are not what they were', async () => {
+  const workers = new Set();
+  try {
+    const other = built();
+    const { python } = await carried((at) => (at.endsWith('python_stdlib.zip') ? Promise.resolve(new Response('of python_stdlib.zap')) : other(at)));
+    const run = new PageRunner(openedInNode(workers, WITH_BUFFER)).language({ ...python, readyWithin: 5 });
+    await assert.rejects(run('print(1)', new AbortController().signal), /^Error: What runs it in the page could not start: it was given another python_stdlib\.zip$/);
   } finally {
     await Promise.all([...workers].map((one) => one.terminate()));
   }

@@ -99,6 +99,7 @@ import { ownName } from './meanings.ts';
 import { paintCode } from './painted.ts';
 import { nameWidgets, withWidgets } from './widgets.ts';
 import { carryHere } from './renamed.ts';
+import { carried } from './runner/carried.ts';
 import { frameOn, PageRunner } from './runner/page.ts';
 
 // What is kept is the app's server's where there is one, the same for every page and window; else this browser's.
@@ -114,6 +115,8 @@ const panels = panelsWith(info.panels, factory?.roles ?? null) as Template['pane
 /** The one panel this window is of, where it is no whole one. */
 const SEE = seeing(panels);
 teach(courses, known);
+/** The languages the build brought a runner for, which the page then runs itself. Without one they run on the computer. */
+const inBuild = arrived.how === 'in' ? await carried() : {};
 // What ships now is merged with what was taken of it and what the person made (updates.ts); a window of one panel follows another's.
 const places = new Places(kept, courses, { known: known && SEE === null });
 const bench = new Bench(keptIn(kept, places.part.id), places.part.begins, { follows: SEE !== null, ships: shipped(places.part) });
@@ -857,9 +860,11 @@ const app: Template = {
     // A cell run and shown, with no score: the piece in focus on the page; beside the panels, the program, or the run to its end.
     app.commands.add({ id: 'cell.run', name: 'Run this cell', run: () => void (runCell() || say('There is nothing here to run.')) });
     bench.programs.stands = stands;
-    // What the page runs itself: a card's own language by the page, and the browser's own in a frame that reaches nothing (runner/page.ts).
+    // What the page runs itself: a card's own language by the page, and the browser's own, with those the build brought, in a frame that
+    // reaches nothing (runner/page.ts).
     const inFrame = new PageRunner(frameOn(window, './runner.html'));
-    bench.programs.here = { wgsl: (code, stop) => compute(code, card, stop), javascript: inFrame.language({ by: 'the browser’s own JavaScript' }) };
+    const ofBuild = Object.fromEntries(Object.entries(inBuild).map(([id, one]) => [id, inFrame.language(one)]));
+    bench.programs.here = { ...ofBuild, wgsl: (code, stop) => compute(code, card, stop), javascript: inFrame.language({ by: 'the browser’s own JavaScript' }) };
     bench.programs.ready();
     let able: Promise<string[]> | null = null;
     bench.programs.runner = arrived.how === 'in' ? {

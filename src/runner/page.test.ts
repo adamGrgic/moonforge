@@ -2,29 +2,33 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setTimeout as after } from 'node:timers/promises';
 import type { Came } from '../program.ts';
-import { STOPPED } from '../program.ts';
+import { GONE, GONE_TOO, STOPPED } from '../program.ts';
 import type { PageLanguage, Within } from './page.ts';
 import { frameOn, PageRunner } from './page.ts';
 
-type Asked = { keep?: number; script?: string; files?: Record<string, Uint8Array>; make?: number; of?: number; run?: number; text?: string; end?: number };
+type Asked = { asks?: boolean; starts?: string; keep?: number; script?: string; files?: Record<string, Uint8Array>; make?: number; of?: number; run?: number; text?: string; end?: number };
 /** A frame that is made up. It answers as the frame does, unless it is told to keep silent about something; what a program does is in its
  *  text: a program is lines of JSON, each one thing its worker says, and one with `over` ends. */
 interface MadeUp {
   asked: Asked[];
   says: (said: unknown) => void;
   isClosed: boolean;
+  /** The browser ended it: it says nothing more, and nobody is told. */
+  isGone: boolean;
 }
 function frames({ silent = [] as string[], once = false } = {}) {
   const made: MadeUp[] = [];
-  const opens = (hears: (said: unknown) => void, loaded: () => void) => {
+  const opens = (hearsAll: (said: unknown) => void, loaded: () => void) => {
     const isSilent = (what: string) => silent.includes(what) && !(once && made.length > 1);
-    const one: MadeUp = { asked: [], says: hears, isClosed: false };
+    const hears = (said: unknown) => void (one.isGone || hearsAll(said));
+    const one: MadeUp = { asked: [], says: hears, isClosed: false, isGone: false };
     made.push(one);
     setTimeout(() => (isSilent('ready') || hears({ is: 'ready' }), loaded()));
     return {
       post: (said: unknown) => {
         const what = said as Asked;
         one.asked.push(what);
+        if (what.asks) setTimeout(() => hears({ is: 'here' }));
         if (what.make !== undefined && !isSilent('make')) setTimeout(() => hears({ of: what.make, ready: true }));
         if (what.end !== undefined && !isSilent('end')) setTimeout(() => hears({ of: what.end, ended: true }));
         if (what.run !== undefined) for (const line of (what.text ?? '').split('\n').filter(Boolean)) hears({ ...(JSON.parse(line) as object), of: what.run });
@@ -34,14 +38,14 @@ function frames({ silent = [] as string[], once = false } = {}) {
   };
   return { made, opens };
 }
-const QUICK: Partial<Within> = { opened: 1, loaded: 0.05, ready: 0.2, ended: 0.05, runs: 0.1 };
+const QUICK: Partial<Within> = { opened: 1, loaded: 0.05, ready: 0.2, ended: 0.05, runs: 0.1, asked: 0.02, silent: 0.1 };
 const OVER = '{"over":{"exit":0,"ms":0,"broke":null}}';
 const says = (text: string) => `${JSON.stringify({ output: text })}\n${OVER}`;
 const LANGUAGE: PageLanguage = { by: 'something' };
 const never = () => new AbortController().signal;
-function rig(language = LANGUAGE, silence: Parameters<typeof frames>[0] = {}) {
+function rig(language = LANGUAGE, silence: Parameters<typeof frames>[0] = {}, within: Partial<Within> = {}) {
   const { made, opens } = frames(silence);
-  const runner = new PageRunner(opens, QUICK);
+  const runner = new PageRunner(opens, { ...QUICK, ...within });
   return { made, runner, run: runner.language(language) };
 }
 const of = (one: MadeUp | undefined, what: keyof Asked) => one!.asked.filter((each) => each[what] !== undefined).map((each) => each[what]);
@@ -63,7 +67,7 @@ test('each run has a worker of its own, and the next is begun as soon as one is 
   await after(20);
   assert.equal(of(made[0], 'make').length, 1, 'one is kept ready');
   const going = run('', never());
-  await after(5);
+  await after(20);
   const begun = of(made[0], 'make');
   assert.equal(begun.length, 2, 'the next is begun while the first still runs');
   assert.deepEqual(of(made[0], 'run'), [begun[0]]);
@@ -124,7 +128,7 @@ test('one that is stopped while what runs it still begins is not run at all, and
   await null;
   stop.abort();
   assert.deepEqual([(await going).stopped, (await going).output], [STOPPED, '']);
-  await after(30);
+  await after(60);
   assert.deepEqual(of(made[0], 'run'), []);
   assert.deepEqual(of(made[0], 'end'), [of(made[0], 'make')[0]]);
 });
@@ -153,6 +157,62 @@ test('a program that ran beside one whose frame was taken away says so, and keep
   const [one, two] = await Promise.all(both);
   assert.equal(one!.stopped, STOPPED);
   assert.deepEqual([two!.output, two!.stopped], ['two', 'It ended with another program, which had to be taken away with the frame both ran in.']);
+});
+
+test('where the browser ended the frame a program ran in, that is said long before its time is over, with what it printed, and the next runs at once', async () => {
+  const { made, run } = rig(LANGUAGE, {}, { runs: 5 });
+  const going = run('{"output":"before\\n"}', never());
+  await after(30);
+  const at = performance.now();
+  made[0]!.isGone = true;
+  const came = await going;
+  assert.ok(performance.now() - at < 1000);
+  assert.deepEqual([came.stopped, came.output, came.exit, made[0]!.isClosed], [GONE, 'before\n', null, true]);
+  assert.equal(made.length, 2, 'another is opened at once');
+  assert.equal((await run(says('next'), never())).output, 'next');
+  assert.equal(made.length, 2);
+});
+
+test('of several that ran in it, none is said to be the one that took the memory', async () => {
+  const { made, run } = rig(LANGUAGE, {}, { runs: 5 });
+  const both = [run('', never()), run('', never())];
+  await after(30);
+  made[0]!.isGone = true;
+  assert.deepEqual((await Promise.all(both)).map((one) => one.stopped), [GONE_TOO, GONE_TOO]);
+});
+
+test('a program whose frame answers is left to run until its time is over, however long it says nothing', async () => {
+  const { made, run } = rig(LANGUAGE, {}, { runs: 0.4 });
+  assert.equal((await run('', never())).stopped, 'It ran longer than 0.4 seconds.');
+  assert.ok(of(made[0], 'asks').length > 5, 'it was asked again and again');
+  const asked = made[0]!.asked.length;
+  await after(80);
+  assert.equal(made[0]!.asked.length, asked, 'and once nothing runs, no more');
+});
+
+test('one whose time is over as its frame falls silent is told of memory too, and one that somebody stops then is only stopped', async () => {
+  const late = rig(LANGUAGE, {}, { silent: 5 });
+  const going = late.run('', never());
+  await after(30);
+  late.made[0]!.isGone = true;
+  assert.equal((await going).stopped, 'It ran longer than 0.1 seconds, and what it ran in no longer answered: it may have taken more memory than the browser gives.');
+  const byHand = rig(LANGUAGE, {}, { silent: 5, runs: 5 });
+  const stop = new AbortController();
+  const stopping = byHand.run('', stop.signal);
+  await after(30);
+  byHand.made[0]!.isGone = true;
+  stop.abort();
+  assert.equal((await stopping).stopped, STOPPED);
+});
+
+test('a frame that the browser ended while nothing ran in it is not said of the next program, which runs in another', async () => {
+  const { made, run } = rig();
+  await run(says('one'), never());
+  await after(20);
+  made[0]!.isGone = true;
+  const came = await run(says('two'), never());
+  assert.deepEqual([came.output, came.exit, came.stopped, made.length], ['two', 0, null, 2]);
+  assert.deepEqual(of(made[0], 'text'), [says('one')], 'it was handed to the new one alone');
 });
 
 test('a frame that never says it is ready is said to be missing, in a sentence, and is tried again as the next program is run', async () => {
@@ -186,6 +246,10 @@ test('a language may bring its own worker, with the bytes it begins with, which 
   const kept = made[0]!.asked.filter((one) => one.keep !== undefined);
   assert.deepEqual(kept.map(({ script, files: given }) => [script, given]), [['its worker', files]]);
   assert.ok(made[0]!.asked.filter((one) => one.make !== undefined).every((one) => one.of === kept[0]!.keep));
+  const brought = rig({ by: 'x', begins: () => Promise.resolve({ starts: 'begins.mjs', files }) });
+  await brought.run(says('one'), never());
+  const [one] = brought.made[0]!.asked.filter((each) => each.keep !== undefined);
+  assert.deepEqual([one?.script, one?.starts, one?.files], [undefined, 'begins.mjs', files], 'or name the file that begins it');
 });
 
 test('a worker that cannot begin says why, and one that could not be fetched is asked for again', async () => {
