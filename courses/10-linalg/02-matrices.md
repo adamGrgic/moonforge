@@ -224,7 +224,7 @@ _rows = lambda f: [list(row) for row in matrix_of(f)]
 check('double', lambda: _rows(moves['double']), [[2, 0], [0, 2]])
 check('swap', lambda: _rows(moves['swap']), [[0, 1], [1, 0]])
 check('the columns are where they go', lambda: _rows(lambda v: [v[0] + 2 * v[1], 3 * v[0] - v[1]]), [[1, 2], [3, -1]])
-check('the moves a matrix can do', lambda: set(MATRICES), {'double', 'swap'})
+check('the moves a matrix can do', lambda: set(MATRICES) == {'double', 'swap'})
 ```
 ```done
 A shift moves `[0, 0]`, and a square bends lines, so neither is a matrix. Graphics code gives every point a third number, always 1, so that a shift can be a matrix too.
@@ -277,7 +277,7 @@ The number in row `i`, column `j` of `A × B` is the dot product of row `i` of `
 - The order matters. Turning and then stretching is not stretching and then turning.
 - `A` needs as many columns as `B` has rows.
 
-A camera in a 3D scene is a product of matrices: where a thing stands, where the camera is, how the picture is cut. Each layer of a neural network is a matrix too.
+A camera in a 3D scene is a product of matrices: where a thing stands, where the camera is, how the picture is cut. Each layer of a neural network has a matrix in it too.
 
 ```diagram
 across
@@ -366,11 +366,11 @@ for name, (a, b) in pairs.items():
     print(f'{name:22} a, then b: {matmul(b, a)}   b, then a: {matmul(a, b)}')
 ```
 ```python tests
-check('the pairs whose order does not matter', lambda: set(SAME), {'two stretches', 'two turns'})
-check('and the program agrees', lambda: {name for name, (a, b) in pairs.items() if matmul(a, b) == matmul(b, a)}, set(SAME))
+check('the pairs whose order does not matter', lambda: set(SAME) == {'two stretches', 'two turns'})
+check('and the program agrees', lambda: {name for name, (a, b) in pairs.items() if matmul(a, b) == matmul(b, a)} == set(SAME))
 ```
 ```done
-Stretches along the same rulers, and turns about the same point, may be done in either order. Most pairs may not, which is why a product is always read from the right.
+Stretches along the same rulers, and turns about the same point, may be done in either order. Most pairs may not, so it matters which comes first: in a product, the one on the right.
 ```
 ```python answer
 def matmul(a, b):
@@ -534,7 +534,7 @@ check('three by three', lambda: both([[1, 0, 2], [0, 1, 0], [1, 1, 1]], [[2, 0, 
 check('n = 32 takes two matrix-vector products and no more', lambda: counted(32), 2 * 32 * 32)
 ```
 ```done
-2,048 in place of 33,792. Where the brackets go never changes the answer, and it can change the cost many times over. Libraries that run networks choose the order of a chain for this.
+2,048 in place of 33,792. Where the brackets go never changes the answer, and it can change the cost many times over. Some libraries can choose the order of a chain for this.
 ```
 ```python answer
 steps = [0]

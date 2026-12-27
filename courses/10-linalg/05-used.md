@@ -5,7 +5,9 @@ project: la5 | 5 · Where it is used
 ## No line goes through them all
 Six points lie nearly on a line, but not quite. A line is `y = w · x + c`: `w` is its slope, `c` its height at 0. Each row of `A` is `[x, 1]`, and we want `w` and `c` with `A · [w, c] = y`. Six equations, two unknowns: there is no exact answer.
 
-**Least squares** takes the `w` and `c` that make the sum of the squared misses smallest. They solve a small square system, the **normal equations**:
+<!-- cell -->
+
+**Least squares** takes the `w` and `c` that make the sum of the squared misses smallest. At that line the misses are at a right angle to both columns of `A`. That gives a small square system, the **normal equations**:
 
 `Aᵀ · A · [w, c] = Aᵀ · y`
 
@@ -231,7 +233,7 @@ check('the curve it finds', lambda: [round(one, 3) for one in fitted], [0.5, 0.2
 check('and it passes near every point', lambda: max(abs(at(fitted, x) - y) for x, y in zip(xs, bent)) < 0.2, True)
 ```
 ```done
-A curve, by the same sum as a line. "Linear" in least squares is about the unknowns, not the shape: any mix of fixed curves can be fitted so, from a wave to the first layers of a model.
+A curve, by the same sum as a line. "Linear" in least squares is about the unknowns, not the shape: any mix of fixed curves can be fitted so, waves among them.
 ```
 ```python answer
 def transpose(m):
@@ -325,7 +327,7 @@ check('the hidden layer', lambda: H, [[0, 1, 1, 2], [0, 0, 0, 1]])
 check('one, but not both', lambda: out[0], [0, 1, 1, 0])
 ```
 ```done
-Two matrices and one bend, and it does what no single line can. Learning, in the neural network course, is finding such weights by itself.
+Two matrices and one bend, and it does what no single matrix can. Learning, in the neural network course, is finding such weights by itself.
 ```
 ```python answer
 def matmul(a, b):

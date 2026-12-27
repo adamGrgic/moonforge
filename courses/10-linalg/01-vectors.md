@@ -387,7 +387,7 @@ The dot product also knows the angle between two arrows:
 
 `dot(a, b) = length(a) · length(b) · cos(angle)`
 
-So the angle is `acos(dot(a, b) / (length(a) · length(b)))`: `acos` takes a cosine and gives back its angle. The fraction alone is called **cosine similarity**. Search engines and language models use it to say how alike two meanings are: 1 is the same, 0 is unrelated.
+So the angle is `acos(dot(a, b) / (length(a) · length(b)))`: `acos` takes a cosine and gives back its angle. The fraction alone is called **cosine similarity**. Search engines and language models use it to say how alike two meanings are: 1 for the same way, 0 for unrelated, -1 for opposite.
 
 ![The dot product as a shadow: how far b reaches along a, times the length of a](figures/shadow.svg)
 

@@ -102,7 +102,7 @@ near = lambda v: [round(x, 6) for x in v]
 check('the standard basis', lambda: near(coords_by_dot([1, 0], [0, 1], [5, 7])), [5.0, 7.0])
 check('a basis turned a little', lambda: near(coords_by_dot([0.6, 0.8], [-0.8, 0.6], [3, 1])), [2.6, -1.8])
 check('and it agrees with solving', lambda: near(coords_by_dot([0.6, 0.8], [-0.8, 0.6], [3, 1])), near(coords([0.6, 0.8], [-0.8, 0.6], [3, 1])))
-check('the bases it works for', lambda: set(WORKS), {0, 1})
+check('the bases it works for', lambda: set(WORKS) == {0, 1})
 ```
 ```done
 At a right angle, and of length 1: both must hold. `[1, 1]` and `[1, -1]` are at a right angle, but each is too long, so each amount comes out twice too large. Numerical code turns to orthonormal bases wherever it can, for this.
@@ -149,7 +149,7 @@ Such a `v` is an **eigenvector** of `A`, and `λ`, how much it is stretched, its
 - Run it: `[1, 1]` and `[1, -1]` keep their way, and `[1, 0]` is turned.
 - In a basis of its eigenvectors a matrix only stretches, along each of them. It is the simplest a matrix can be.
 
-For two by two, the eigenvalues are the two roots of
+They are the `λ` that make the matrix flat once `λ` is taken from `a` and from `d`. For two by two, those are the two roots of
 
 `λ² - (a + d) · λ + (a·d - b·c) = 0`
 
@@ -420,7 +420,7 @@ def eigenvalues(m):
 
 # Power iteration
 ## Multiply, and multiply again
-A large matrix has no rule for its eigenvalues. But multiply almost any vector by `A`, again and again, and it turns toward the eigenvector with the **largest** eigenvalue. Along that one it grows fastest, so in the end it wins.
+A large matrix has no rule for its eigenvalues. But multiply almost any vector by `A`, again and again, and it turns toward the eigenvector whose eigenvalue is **largest** in size. Along that one it grows fastest, so in the end it wins.
 
 - Make it length 1 again after each step, or its numbers soon grow too large to hold.
 - At the end, `λ` is `dot(v, A·v)` over `dot(v, v)`.
@@ -594,7 +594,7 @@ for name, m in (('P', P), ('Q', Q), ('R', R)):
     print(name, 'settles in', settles(m), 'steps')
 ```
 ```python tests
-check('the order you decided', lambda: list(ORDER), ['R', 'Q', 'P'])
+check('the order you decided', lambda: list(ORDER) == ['R', 'Q', 'P'])
 check('and the order of the steps', lambda: settles(R) < settles(Q) < settles(P), True)
 check('a close race is long', lambda: 100 < settles(P) < 1000, True)
 check('an easy one is short', lambda: settles(R) < 20, True)

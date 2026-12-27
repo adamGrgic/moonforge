@@ -419,7 +419,7 @@ B = [[1, 2], [0, 1]]
 
 # The determinant is an area
 ## How much a matrix stretches area
-A matrix sends the square with sides `[1, 0]` and `[0, 1]` to a slanted box, whose sides are the matrix's two columns. The **area** of that box is the **determinant**, `a·d - b·c`.
+A matrix sends the square with sides `[1, 0]` and `[0, 1]` to a slanted box, whose sides are the matrix's two columns. The **area** of that box is the **determinant**, `a·d - b·c`, with its sign left off.
 
 - 2: every area doubles.
 - 0: everything is pressed flat onto a line, and there is no inverse.
@@ -579,7 +579,7 @@ def triangle(p, q, r):
 ```
 
 ## Which way the path turns
-Walk from `p` to `q`, then on to `r`. At `q` you turn left, or right, or go straight on. Make the arrow from `p` to `q` the first column of a matrix, and the arrow from `q` to `r` the second. The sign of its determinant says which: above 0 is a left turn, below 0 a right turn, and 0 is straight.
+Walk from `p` to `q`, then on to `r`. At `q` you turn left, or right, or go straight on. Make the arrow from `p` to `q` the first column of a matrix, and the arrow from `q` to `r` the second. The sign of its determinant says which: above 0 is a left turn, below 0 a right turn, and 0 is straight on, or straight back.
 
 Programs that draw maps and games ask this all the time. Is the player left of the wall? Do two roads cross?
 
