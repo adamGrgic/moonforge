@@ -86,7 +86,7 @@ def put_after(node, value):
 ## When the first one goes
 `without(first, value)` takes every node holding `value` out of the chain. To take one out, the node **before** it links past it. Then nothing points to it, and it is gone.
 
-But the first node has nobody before it. Run it: the chain that begins with a 1 keeps that 1.
+But the first node has nobody before it. Run it: the chain that begins with a 1 keeps that 1. (`chain(2, 1, 3)` makes a chain of those values, and `to_list` writes one out. Use both as they stand.)
 
 The usual cure is a **stand-in** node put in front, which holds nothing. Now every real node has one before it. At the end, the chain begins after the stand-in.
 
@@ -127,7 +127,7 @@ print(to_list(without(chain(1, 2, 1, 3), 1)))
 ```python tests
 check('from the middle', lambda: to_list(without(chain(2, 1, 3, 1), 1)), [2, 3])
 check('from the front', lambda: to_list(without(chain(1, 2, 1, 3), 1)), [2, 3])
-check('all of them', lambda: without(chain(1, 1, 1), 1), None)
+check('all of them', lambda: to_list(without(chain(1, 1, 1), 1)), [])
 check('none to take', lambda: to_list(without(chain(2, 3), 1)), [2, 3])
 check('an empty chain', lambda: without(None, 1), None)
 def same():
@@ -174,7 +174,7 @@ Here is a short walk along a chain. It takes two links at each step, and counts 
 Before you run it, read it and say what it gives back for chains of 1, 4 and 7 nodes. Then say in a few words what it counts.
 
 - Where does it stop on a chain of 4?
-- And on a chain of 7, where the last step has only one link left?
+- And on a chain of 7, where one node is left over?
 
 > **Then.** Write your three numbers in `SAYS`. Then run it.
 
@@ -219,7 +219,7 @@ SAYS = {1: 0, 4: 2, 7: 3}
 
 # Turn the chain round
 ## Point each link back
-This is asked in more interviews than anything else, since it shows whether you can keep three things in your head.
+This is asked in many interviews, since it shows whether you can keep three things in your head.
 
 Walk along, and make each link point **back** instead of on. The trouble: once you turn a link, you have lost the way on. So keep it first.
 
@@ -227,7 +227,7 @@ At each step:
 
 1. remember the next one,
 2. point this one back,
-3. move both fingers along.
+3. move `back` and `now` along.
 
 Step it, and watch the three fingers: `after` is kept, `now` is pointed back, and both move on.
 
@@ -541,7 +541,7 @@ Send **two walkers**. One takes one step at a time, the other two.
 - If the chain ends, the fast one gets there.
 - If it goes round, the fast one comes up behind the slow one. It gains one step each turn, so it cannot jump past.
 
-Step it: the slow walker takes one link a step and the fast one two. Once both are in the ring, the fast one gains one place each step, so it cannot jump past.
+Step it: once both are in the ring, the fast one comes closer by one place each step.
 
 ```sim
 // Two walkers on a chain whose last link points back into it: a tail, then a ring. The fast one goes two links a step and the slow one one; they meet in the ring.
@@ -568,8 +568,9 @@ simContract(
         return { ...state, slow, fast, steps: state.steps + 1, met: slow === fast };
       },
       measures(state) {
-        const n = state.tail + state.ring;
-        return { steps: state.steps, apart: (state.fast - state.slow + n) % n };
+        // In the ring, what the fast one has still to walk to come up to the slow one; before it, how far it is ahead.
+        const apart = state.slow < state.tail ? state.fast - state.slow : (state.slow - state.fast + state.ring) % state.ring;
+        return { steps: state.steps, apart };
       },
     },
     stage: {
@@ -603,7 +604,7 @@ simContract(
 
 **In practice.** Simple random number generators make each number from the last one, so sooner or later they go round. A ring that is too short makes them useless. The two walkers, known as Floyd's cycle-finding algorithm, can discover it.
 
-> **Try it.** Write `goes_round(first)`. Then use the same two walkers for `middle(first)`: when the fast one is at the end, where is the slow one?
+> **Try it.** Write `goes_round(first)`. Then use the same two walkers for `middle(first)`, which gives back a node: when the fast one is at the end, where is the slow one? Of two in the middle, either will do.
 
 ```python start walkers.py
 class Node:
@@ -641,6 +642,9 @@ check('one that bites its own tail', lambda: goes_round(ring(1, 0)), True)
 check('an empty one', lambda: goes_round(None), False)
 check('the middle of five', lambda: middle(ring(5, None)).value, 2)
 check('the middle of one', lambda: middle(ring(1, None)).value, 0)
+check('one that ends, of four nodes that all hold 5', lambda: goes_round(Node(5, Node(5, Node(5, Node(5))))), False)
+check('the middle of four, either of the two', lambda: middle(ring(4, None)).value in (1, 2), True)
+check('a tail, and then a ring', lambda: goes_round(ring(8, 3)), True)
 ```
 ```done
 Two fingers again, this time at two speeds.
@@ -702,10 +706,17 @@ check('six, going back to 2', lambda: entrance(ring(6, 2)).value, 2)
 check('a long tail and a short ring', lambda: entrance(ring(50, 47)).value, 47)
 check('a short tail and a long ring', lambda: entrance(ring(50, 1)).value, 1)
 check('all of it a ring', lambda: entrance(ring(9, 0)).value, 0)
-check('one that ends', lambda: entrance(ring(5, None)), None)
+check('one that ends', lambda: [entrance(ring(5, None)), entrance(ring(6, None))], [None, None])
+def alike():
+    nodes = [Node(5) for _ in range(6)]
+    for one, after in zip(nodes, nodes[1:]):
+        one.next = after
+    nodes[-1].next = nodes[2]
+    return entrance(nodes[0]) is nodes[2]
+check('six that all hold 5, going back to the third', alike)
 ```
 ```done
-No room, two walkers, and a little arithmetic. Programs that look for a lost link in memory use this very walk.
+No room, two walkers, and a little arithmetic. Programs that must find a ring among links can use this very walk.
 ```
 ```python answer
 class Node:
@@ -798,6 +809,7 @@ print(same_both_ways(chain(1, 2, 3, 2, 1)), same_both_ways(chain(1, 2, 3)))
 check('an odd one', lambda: same_both_ways(chain(1, 2, 3, 2, 1)), True)
 check('an even one', lambda: same_both_ways(chain(1, 2, 2, 1)), True)
 check('not', lambda: [same_both_ways(chain(1, 2)), same_both_ways(chain(1, 2, 3, 2, 2))], [False, False])
+check('the ends alike, and not the middle', lambda: [same_both_ways(chain(1, 2, 3, 1)), same_both_ways(chain(1, 2, 3, 4, 1))], [False, False])
 check('one, and none', lambda: [same_both_ways(chain(7)), same_both_ways(None)], [True, True])
 def room():
     values = list(range(10_000))
@@ -980,13 +992,13 @@ for text in ['3 4 + 2 *', '10 2 -', '5 1 2 + 4 * + 3 -']:
 ```python tests
 check('3 4 +', lambda: worked_out('3 4 +'), 7)
 check('the order of a minus', lambda: [worked_out('10 2 -'), worked_out('2 10 -')], [8, -8])
-check('the order of a divide', lambda: worked_out('12 4 /'), 3)
+check('the order of a divide, in whole numbers', lambda: [worked_out('12 4 /'), worked_out('7 2 /')], [3, 3])
 check('3 4 + 2 *', lambda: worked_out('3 4 + 2 *'), 14)
 check('5 1 2 + 4 * + 3 -', lambda: worked_out('5 1 2 + 4 * + 3 -'), 14)
 check('a number alone', lambda: worked_out('7'), 7)
 ```
 ```done
-Calculators of old were sold this way, and many machines still run their programs on a pile. A compiler turns brackets into exactly this.
+Calculators of old were sold this way, and many machines still run their programs on a pile. Some compilers turn brackets into this.
 ```
 ```python answer
 def worked_out(text):
@@ -1063,7 +1075,7 @@ Each day goes on once and off once: O(n). It is called a **monotonic stack**.
 
 **In practice.** A similar pile finds the outline round a set of points, like a rubber band round nails. Each new point throws out those on top that now lie inside. This is the Graham scan.
 
-> **Try it.** Write `wait(days)`. Put places on the pile, not temperatures. A day that never gets warmer says 0.
+> **Try it.** Write `wait(days)` with this pile. Put places on it, not temperatures. A day that never gets warmer says 0.
 
 ```python start warmer.py
 def wait(days):
@@ -1082,6 +1094,19 @@ check('eight days', lambda: wait([20, 21, 22, 18, 16, 19, 23, 20]), [1, 1, 4, 2,
 check('always cooler', lambda: wait([3, 2, 1]), [0, 0, 0])
 check('the same is not warmer', lambda: wait([5, 5, 6]), [2, 1, 0])
 check('none', lambda: wait([]), [])
+import contextlib, io
+class Looked(list):
+    looks = 0
+    def __getitem__(self, at):
+        got = super().__getitem__(at)
+        self.looks += len(got) if isinstance(at, slice) else 1
+        return got
+def few_looks():
+    days = Looked(range(200, 0, -1))
+    with contextlib.redirect_stdout(io.StringIO()):
+        wait(days)
+    return days.looks <= 20 * len(days)
+check('200 days, each cooler, with at most 20 looks a day', few_looks)
 ```
 ```done
 "The next larger one" is always a pile like this.
@@ -1129,7 +1154,7 @@ def went():
         all.append(list(waiting))
     return all
 check('one pile for each day', lambda: len(PILES), 8)
-check('each pile as it was', lambda: PILES, went())
+check('the days whose pile is not right yet', lambda: [day for day, pile in enumerate(went()) if PILES[day:day + 1] != [pile]], [])
 ```
 ```done
 Read from the bottom up, each pile gets cooler: that is the monotonic part. Day 6, at 23 degrees, clears everything under it.
@@ -1145,7 +1170,7 @@ The same pile looks back as well as ahead. A shop's price, day by day. For each 
 
 For `[100, 80, 60, 70, 60, 75, 85]` it is `[1, 1, 1, 2, 1, 4, 6]`. On the day of 75, it was at most 75 for four days.
 
-Keep a pile of days that are still higher than everything after them. A new price takes off every day that is not higher. Then the day on top is where the run began.
+Keep a pile of days that are still higher than everything after them. A new price takes off every day that is not higher. Then the run began the day after the one on top, or on the first day if the pile is empty.
 
 > **Then.** Write `span(prices)`. It must answer for 200,000 rising prices within a second and a half.
 
@@ -1165,9 +1190,14 @@ check('the same price counts', lambda: span([5, 5, 5]), [1, 2, 3])
 check('falling', lambda: span([3, 2, 1]), [1, 1, 1])
 check('none', lambda: span([]), [])
 def quick():
-    began = time.perf_counter()
-    got = span(list(range(200_000)))
-    return got[-1] == 200_000 and time.perf_counter() - began < 1.5
+    n = 3_125                    # doubled up to 200,000, so that a slow way is told so before its time is up
+    while n <= 200_000:
+        began = time.perf_counter()
+        got = span(list(range(n)))
+        if got[-1] != n or time.perf_counter() - began > 1.5:
+            return False
+        n *= 2
+    return True
 check('200,000 rising prices within a second and a half', quick)
 ```
 ```done
@@ -1260,7 +1290,7 @@ simContract(
 
 **In practice.** A sound card plays from a ring while the program fills it ahead. If the program falls behind, the card comes to places not yet filled, and a click is heard. This is called a buffer underrun.
 
-> **Try it.** Write `put` and `take`. `put` says False when the ring is full, `take` says None when it is empty.
+> **Try it.** Write `put` and `take`. `put` says True, or False when the ring is full. `take` gives back the first one, or None when empty.
 
 ```python start ring.py
 class Ring:
@@ -1295,6 +1325,15 @@ def long():
         out.append(r.take())
     return out == list(range(50)) and len(r.places) == 2
 check('round and round, with no more room', long)
+def stay():
+    r = Ring(3)
+    for one in 'abc':
+        r.put(one)
+    before = [r.places.index(one) for one in 'bc']
+    r.take()
+    r.put('d')
+    return [r.places.index(one) for one in 'bc'] == before
+check('b and c stay in their places as a goes and d comes', stay)
 ```
 ```done
 Nothing is moved and nothing is made new. Python's own is `collections.deque`.
@@ -1453,6 +1492,15 @@ def same_room():
         last.add(i)
     return len(last.places) == 5
 check('the room never grows', same_room)
+def written_over():
+    last = Last(3)
+    for one in 'abc':
+        last.add(one)
+    before = list(last.places)
+    last.add('d')
+    # A deque moves nothing either, though its first place is another one after.
+    return 1 if not isinstance(last.places, list) else sum(one != now for one, now in zip(before, last.places))
+check('how many places change as a fourth comes into three', written_over, 1)
 ```
 ```done
 A flight recorder works so: it always holds the last hours, and never fills up.
