@@ -269,7 +269,7 @@ export class Tree {
     for (const { one, ever, theirs, look } of this.weighed(ships)) {
       const before = lessons[one.id]?.from ?? from(one.id);
       delete lessons[one.id];
-      if (!theirs.length) lessons[one.id] = { ...look.asTaken(one.id, ever), ...(before ? { from: before } : {}) };
+      if (!theirs.length) lessons[one.id] = { ...look.asTaken(one.id, ever, again.has(one.id)), ...(before ? { from: before } : {}) };
     }
     const order = [...had.order.filter((one) => lessons[one]), ...ships.map((one) => one.id).filter((one) => lessons[one] && !had.order.includes(one))];
     if (!order.length && !this.taken) return null;

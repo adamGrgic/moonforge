@@ -377,6 +377,73 @@ test('a lesson of the app itself is brought up in a part of their own too, by wh
   assert.deepEqual(treeIn(kept, own).standings(), [{ lesson: 'loop', how: 'theirs', theirs: ['words'] }]);
 });
 
+/** The three lessons with a step that goes on from the first and adds nothing. An app before this left such a step out, though the words
+ *  name its file: `without` is what it had. */
+const goingOn = (part: string) => {
+  const now = py(part).map((one) => ({ ...one, steps: one.steps.map((step) => ({ ...step, start: '', on: true })) }));
+  return { now, without: now.map((one) => ({ ...one, steps: [] })) };
+};
+
+for (const since of [false, true])
+  test(`a step the app once left out comes into a lesson with nothing of theirs, moved ${since ? 'with this app' : 'with an app before it'}, and into no other`, () => {
+    const id = since ? 'gp1' : 'gp0';
+    const { now, without } = goingOn(id);
+    const { kept, tree } = mine(id, ({ tree }) => tree().write(`${id}-b`, 'mine = 1'), { since: false, version: without });
+    if (since) starts(kept, ships(id, last(without)));
+    const packs = ships(id, last(now));
+    starts(kept, packs);
+    for (const one of ['a', 'c']) assert.deepEqual(inside(tree(), `f-${id}-${one}`), [`l-${id}-${one}`, `${id}-${one}`, `${id}-${one}--s-two`]);
+    // Followed before the step came, it is merged as where it ships; weighed first now, with code of theirs, it is left alone.
+    assert.deepEqual(inside(tree(), `f-${id}-b`), [`l-${id}-b`, `${id}-b`]);
+    assert.equal(tree().words(`${id}-b`), 'mine = 1');
+    const was = [...kept.held];
+    starts(kept, packs);
+    assert.deepEqual([...kept.held], was, 'the second start writes nothing');
+    // Taken out by them after it came, it stays out.
+    tree().remove(`${id}-a--s-two`);
+    starts(kept, packs);
+    assert.ok(!tree().get(`${id}-a--s-two`));
+  });
+
+test('a step that adds nothing, taken out in the part before the lesson is weighed there, stays out where something was written in it', () => {
+  const { now } = goingOn('gq');
+  const { tree, kept } = mine('gq', ({ tree }) => {
+    tree().write('gq-a--s-two', 'mine = 2');
+    tree().remove('gq-a--s-two');
+  }, { version: now });
+  starts(kept, ships('gq', last(now)));
+  assert.deepEqual(inside(tree(), 'f-gq-a'), ['l-gq-a', 'gq-a']);
+});
+
+test('a lesson with a step that adds nothing is made a part of its own whole, and one moved without that step stays without it', () => {
+  const { now } = goingOn('gs');
+  const kept = store();
+  const packs = ships('gs', last(now));
+  const places = starts(kept, packs);
+  const course = places.partOf('gs')!;
+  treeIn(kept, course).remove('gs-b--s-two');
+  moves(partsFrom(places, treesOf(kept), course, f('gs', 'a', 'b'), places.ownerOf('gs').id));
+  const own = places.ownerOf('gs').parts.slice(-2) as [Part, Part];
+  for (const _ of ['as it is moved', 'at the next start']) {
+    assert.deepEqual(own.map((part) => top(treeIn(kept, part))), [['l-gs-a', 'gs-a', 'gs-a--s-two'], ['l-gs-b', 'gs-b']]);
+    starts(kept, packs);
+  }
+});
+
+test('a lesson moved before its first step was right begins the next step as the learner’s code, where it was moved to', () => {
+  for (const [n, start] of ['', '# more'].entries()) {
+    const id = `gr${n}`;
+    const version = goingOn(id).now.map((one) => ({ ...one, steps: one.steps.map((step) => ({ ...step, start })) }));
+    const { kept, own } = mine(id, undefined, { since: true, version });
+    const bench = new Bench(keptIn(kept, own.id), own.begins);
+    bench.open(`${id}-a`);
+    assert.deepEqual([keptIn(kept, own.id).read(`moonforge.code.${id}-a--s-two`), [...bench.waiting]], [start, [`${id}-a--s-two`]], 'its text was written down as it was moved');
+    bench.write(`${id}-a`, 'mine = 1');
+    bench.said({ right: true, says: 'Yes.' }, { file: `${id}-a`, text: 'mine = 1' });
+    assert.equal(bench.codeOf(`${id}-a--s-two`), start ? `mine = 1\n\n\n${start}` : 'mine = 1');
+  }
+});
+
 test('a file alone, without its lesson, is no lesson and stays as it is', () => {
   const kept = store();
   const places = starts(kept, ships('gm', py('gm')));

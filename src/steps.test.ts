@@ -255,6 +255,93 @@ test('a verdict thrown away reads as its sentence alone, and one that judged rea
   assert.deepEqual([verdictOf(passed), verdictOf({ right: false, says: 'It prints 3.' })], ['That is it.', 'Not yet.']);
 });
 
+/** A part that ships with one lesson, whose second step goes on from the first: `own` is that step's own code, and null where the step did
+ *  not come yet, though the words name it. */
+const goingOn = async (part: string, own: string | null) => {
+  const { packsOf } = await import('./course/packs.ts');
+  const { SETS, teach } = await import('./tree.ts');
+  const id = `${part}-hello`;
+  const lesson = 'Say hello.\n\n```file\nhello.py\n```\n\nThen count.\n\n```file\ncount.py\n```';
+  const steps = own === null ? [] : [{ id: `${id}--s-count`, file: 'count.py', start: own, tests: "check('y', 1, 1)", on: true }];
+  SETS[part] = packsOf([{ id: part, name: 'Going on', parts: [{ id: part, name: '1 · One', lessons: [{ id, title: '1 · Hello', lesson, file: 'hello.py', start: 'hello = 0', tests: "check('x', 1, 1)", steps }] }] }])[0]!.parts[0]!.lessons;
+  teach([], true);
+};
+const MINE = 'hello = 1  # mine';
+/** Somebody who had the first step right before the second one came, and opens the lesson with it there. `then` is what they did between. */
+const rightBefore = async (part: string, own: string, then: (bench: Bench) => void = () => {}) => {
+  const held = new Map<string, string>();
+  const [id, step] = [`${part}-hello`, `${part}-hello--s-count`];
+  await goingOn(part, null);
+  const before = new Bench(store(held), part, { ships: true });
+  before.open(id);
+  before.write(id, MINE);
+  before.said(passed, { file: id, text: MINE });
+  assert.deepEqual([before.judged.length, before.lessonRight, before.tree.get(step)], [1, true, null]);
+  await goingOn(part, own);
+  then(before);
+  const open = () => {
+    const bench = new Bench(store(held), part, { ships: true });
+    bench.open(id);
+    return bench;
+  };
+  return { held, id, step, open };
+};
+
+for (const [n, [what, own, begun]] of ([['nothing of its own', '', MINE], ['code of its own', 'print(hello)', `${MINE}\n\n\nprint(hello)`]] as const).entries()) {
+  test(`a step with ${what} that came after the one above was right begins as the learner’s code there once the lesson is opened`, async () => {
+    const { step, id, open } = await rightBefore(`go${n}`, own);
+    const bench = open();
+    assert.deepEqual([bench.judged.map((one) => one.file), [...bench.waiting]], [[id, step], []]);
+    assert.deepEqual([bench.codeOf(step), bench.codeOf(id)], [begun, MINE]);
+  });
+
+  test(`a step with ${what} in a lesson that is done begins so too, also where it is said to be done after it was opened`, async () => {
+    const { held, step, open } = await rightBefore(`gd${n}`, own);
+    held.delete('moonforge.right');
+    const bench = open();
+    assert.deepEqual([bench.codeOf(step), [...bench.waiting]], [own, [step]], 'neither right above nor done, it waits');
+    bench.isDone = () => true;
+    assert.deepEqual([bench.codeOf(step), [...bench.waiting]], [begun, []]);
+  });
+
+  test(`a step with ${what} that the learner wrote in or emptied is never written over as the lesson is opened`, async () => {
+    const { step, open } = await rightBefore(`gw${n}`, own);
+    for (const mine of ['count = 3', '']) {
+      const bench = open();
+      bench.write(step, mine);
+      const again = open();
+      again.isDone = () => true;
+      assert.equal(again.codeOf(step), mine);
+      again.said(passed, { file: again.judged[0]!.file, text: MINE });
+      assert.equal(again.codeOf(step), mine, 'nor as the one above is right once more');
+    }
+  });
+}
+
+test('in a lesson that is done with nothing written above, a step that goes on is left for when the one above is right', async () => {
+  await goingOn('gn', '');
+  const bench = new Bench(store(), 'gn', { ships: true });
+  bench.open('gn-hello');
+  bench.isDone = () => true;
+  assert.equal(bench.codeOf('gn-hello--s-count'), '', 'the code above is not theirs');
+  bench.write('gn-hello', MINE);
+  bench.said(passed, { file: 'gn-hello', text: MINE });
+  assert.equal(bench.codeOf('gn-hello--s-count'), MINE);
+});
+
+test('a step that goes on and adds nothing is read; a first program, an example and a step that begins anew with no code are not', async () => {
+  const { packsOf } = await import('./course/packs.ts');
+  const read = (first: object, step: object, example: object = {}) => {
+    const lesson = { id: 'em-a', title: '1 · A', lesson: 'Words.', file: 'a.py', start: 'a = 1', ...first, steps: [{ id: 'em-a--s-b', file: 'b.py', start: '', ...step }], examples: [{ id: 'em-a--e-c', file: 'c.py', start: 'c = 1', ...example }] };
+    return packsOf([{ id: 'em', name: 'Empty', parts: [{ id: 'em', name: '1 · One', lessons: [lesson] }] }])[0]!.parts[0]!.lessons.map((one) => [one.id, ...(one.steps ?? []).map((each) => each.id)]);
+  };
+  assert.deepEqual(read({}, { on: true }), [['em-a', 'em-a--s-b', 'em-a--e-c']]);
+  assert.deepEqual(read({}, {}), [['em-a', 'em-a--e-c']], 'it begins anew');
+  assert.deepEqual(read({}, { on: true, start: undefined }), [['em-a', 'em-a--e-c']], 'its start is no text');
+  assert.deepEqual(read({}, { on: true }, { start: '', on: true }), [['em-a', 'em-a--s-b']], 'an example with no code');
+  assert.deepEqual(read({ start: '', on: true }, { on: true }), [], 'a first program with no code');
+});
+
 test('a step that goes on from the one above is folded until that step is right, and then begins as what the learner wrote there', () => {
   const steps = [{ at: 1, file: 'one' }, { at: 3, file: 'two' }, { at: 5, file: 'three' }];
   const goesOn = (file: string) => file === 'two';

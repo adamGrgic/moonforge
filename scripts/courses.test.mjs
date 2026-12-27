@@ -4,6 +4,7 @@ import { packsOf, standsOf } from '../src/course/packs.ts';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { filesNamed } from '../src/notebook.ts';
 import { GIVEN } from '../src/places.ts';
 import { INK, inked } from '../src/visuals.ts';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -256,6 +257,21 @@ test('every lesson that ships is packed with its words, and the app reads every 
       const got = read.find((each) => each.id === pack.id)?.parts.find((each) => each.id === part.id)?.lessons ?? [];
       assert.equal(got.length, part.lessons.length, `${pack.id}/${part.id}: the app reads ${got.length} of its ${part.lessons.length} lessons`);
     }
+});
+
+test('every step and example that is packed is read by the app, and every file a lesson names is there', () => {
+  const folder = join(import.meta.dirname, '..', 'courses');
+  // The languages a stand teaches the app first, or every lesson in one of them would be left out.
+  standsOf(standsIn([folder]));
+  const packs = packed(partsIn([folder]), GIVEN);
+  const read = new Map(packsOf(packs).flatMap((pack) => pack.parts.flatMap((part) => part.lessons.map((one) => [one.id, one]))));
+  const missing = [];
+  for (const one of packs.flatMap((pack) => pack.parts.flatMap((part) => part.lessons))) {
+    const files = [read.get(one.id), ...(read.get(one.id)?.steps ?? [])].filter(Boolean).map(({ id, file }) => ({ id, file }));
+    for (const step of [one, ...(one.steps ?? []), ...(one.examples ?? [])]) if (!files.some(({ id }) => id === step.id)) missing.push(`${one.id}: ${step.file} is packed and not read`);
+    for (const name of filesNamed(one.lesson)) if (!files.some(({ file }) => file === name)) missing.push(`${one.id}: its words name ${name}, which is not there`);
+  }
+  assert.deepEqual(missing, []);
 });
 
 /** A lesson of three steps: the first, one that goes on from it, and one that begins anew. */

@@ -378,15 +378,18 @@ class Look {
    * A lesson that stands in a part of their own, and in which nothing is theirs, as it was taken: its texts as they stand there, which are
    * of the version it was put there with. Merged from there, it comes to what ships now. A name they gave is theirs, and is no update to
    * be settled. A file of it that is not there is one they took out where the words that stand there give it a place, or where its words
-   * or its first file are not there either: it stays out. Any other came since.
+   * or its first file are not there either: it stays out. Any other came since. So did a step with no code of its own, unless something
+   * was written in it here: the app once left such a step out though the words named it, so that it was never there to be taken out. Where
+   * the lesson was `moved` here just now that says nothing: its files may come one at a time, and this one be on its way.
    */
-  asTaken(id: string, ever: Earlier | undefined): Took {
+  asTaken(id: string, ever: Earlier | undefined, moved = false): Took {
     const [now, has] = [this.now.get(id)!, this.pieces.get(id)!];
     const text = (one: Component | undefined) => (one ? this.layer.mine(one.id) : null);
     const name = has.folder?.name;
     const words = text(has.lesson) ?? now.words;
     const named = new Set(filesNamed(words).flatMap((file) => (file ? [file.toLowerCase(), stemOf(file)] : [])));
-    const out = (step: Step) => !has.lesson || !has.code || named.has(step.file.toLowerCase()) || named.has(step.id.slice(id.length + 4));
+    const never = (step: Step) => !moved && step.code === '' && this.layer.mine(step.id) === null;
+    const out = (step: Step) => !has.lesson || !has.code || (!never(step) && (named.has(step.file.toLowerCase()) || named.has(step.id.slice(id.length + 4))));
     const stands = this.tree.filter((one) => isStepOf(one, id));
     const steps: Step[] = [
       ...stands.map((one) => ({ id: one.id, kind: one.kind as Code, file: one.name, code: text(one) ?? now.steps?.find((step) => step.id === one.id)?.code ?? '' })),
