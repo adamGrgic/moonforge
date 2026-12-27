@@ -549,7 +549,7 @@ check('four workers pass round the ring, in 3 to 6 rounds', lambda: 3 <= _rounds
 check('three workers, in 2 to 4 rounds', lambda: 2 <= _rounds(lambda: step(1.0, _uneven, 0.01)) <= 4)
 ```
 ```done
-The same w on every worker, and the same as on one machine: that is the whole of data parallelism. The rest of this course is doing it when the model does not fit on one card, and when the run takes weeks. The next parts of this course are not written yet.
+The same w on every worker, and the same as on one machine: that is the whole of data parallelism. The rest of this course is doing it when the model does not fit on one card, which is the next part, and when the run takes weeks.
 ```
 ```python answer
 ROUNDS = 0
