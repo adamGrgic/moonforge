@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import type { Kept } from '../../moonglass/src/core/kept.ts';
 import { Bench } from './bench.ts';
 import { keptIn } from './places.ts';
-import { bothProgress, DONE, doneIn, isProgress, markDone, markRight, RIGHT, rightIn, unmarkRight } from './progress.ts';
+import { AGAIN, againOf, askAgain, bothProgress, DONE, doneIn, isProgress, markDone, markRight, RIGHT, rightIn, unmarkRight } from './progress.ts';
 import { revisionOf } from './revision.ts';
 import type { Shared } from './shared.ts';
 import { draftsIn, putProgress, sharedHere, stepIn, withDraft } from './shared.ts';
@@ -517,6 +517,30 @@ test('two lists of progress always fit together, and one that comes to what is k
   // What cannot be read has nothing in it, as everywhere else.
   assert.equal(bothProgress([null], '["a"]', 'nonsense'), '["a"]');
   assert.deepEqual([DONE, RIGHT, PART_RIGHT, 'moonforge.code.right', 'moonforge.rights', 'moonforge.p.mine.tree'].map(isProgress), [true, true, true, false, false, false]);
+});
+
+test('a file that is to be answered again is so in every window, and in none once it is right again in one', async () => {
+  for (const [how, around] of ways) {
+    const place = around({ [PART_RIGHT]: '["loop","list"]' });
+    const [one, other] = [place.window(), place.window()];
+    const windows = [one, other];
+    const again = () => windows.map((each) => [...againOf(partOf(each))]);
+    askAgain(partOf(one), 'loop');
+    await quiet();
+    // One that is opened since reads it as it is kept.
+    windows.push(place.window());
+    assert.deepEqual([again(), right(other)], [Array(3).fill(['loop']), ['list']], how);
+    // Both take the update at once, and one of them answers another step.
+    askAgain(partOf(other), 'loop');
+    markRight(partOf(other), 'sum');
+    await quiet();
+    assert.deepEqual([again(), right(one)], [Array(3).fill(['loop']), ['list', 'sum']], how);
+    markRight(partOf(other), 'loop');
+    await quiet();
+    windows.push(place.window());
+    assert.deepEqual([again(), right(one)], [Array(4).fill([]), ['list', 'loop', 'sum']], how);
+  }
+  assert.ok(isProgress(AGAIN) && isProgress('moonforge.p.mine.again') && !isProgress('moonforge.code.again'));
 });
 
 test('the command line puts a list together with what a window wrote meanwhile, and writes until it is there', async () => {

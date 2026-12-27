@@ -4,6 +4,9 @@
 
 accepted
 
+Since 2026-12-27, "a step whose code changed" is one that changed in more than its comments, empty lines and spaces at a line's end, here as
+where it ships; it says why its mark went ([languages.md](../languages.md#how-a-lesson-is-held-today)).
+
 ## Date
 
 2026-12-26

@@ -8,6 +8,7 @@ import { homed } from './homes.ts';
 import type { OutlineNode } from '../../moonglass/src/core/outline.ts';
 import type { Piece, Ran } from './notebook.ts';
 import { hasRunBar } from './notebook.ts';
+import { ANSWER_AGAIN } from './steps.ts';
 import type { Code } from './tree.ts';
 
 /** Kept: `off` where the person chose the panels as they were, anything else the page. */
@@ -248,15 +249,17 @@ export interface Progress {
 }
 
 /** A cell of a lesson as its index marks it: words, an example (run, never judged), a step a Check my answer judges (right or not
- *  yet, or `before` where it was done in the lesson this one took the place of), or other code. */
-export type Cell = { kind: 'words' } | { kind: 'example' } | { kind: 'judged'; right: boolean; before?: true } | { kind: 'code' };
+ *  yet, or `before` where it was done in the lesson this one took the place of, or `again` where it was right until its code changed), or
+ *  other code. */
+export type Cell = { kind: 'words' } | { kind: 'example' } | { kind: 'judged'; right: boolean; before?: true; again?: true } | { kind: 'code' };
 
 /**
  * How each cell of a lesson stands in its index. Green (done) only for what is completed: a judged step once its answer was right; a
  * text cell once the step it leads to is (the first judged cell after it, before any other text), or, where it leads to none (a
  * closing cell, or one before only an example), once the whole lesson is done; other code once the lesson is done. An example is never
  * green, and has no mark (null). Yellow (here) is the cell being read, unless it is green; every other is not started. Scrolling past a
- * cell does not make it done. What was done in the lesson this one took the place of is green too, and says so (`before`).
+ * cell does not make it done. What was done in the lesson this one took the place of is green too, and says so (`before`). A step that was
+ * right until its code changed is not done, and says that instead (`again`), also while it is the cell being read.
  */
 export function cellStands(cells: readonly Cell[], lessonDone: boolean, reading: number | null): (Stand | null)[] {
   const stepDone = (step: Cell & { kind: 'judged' }): Stand | null => (step.right ? 'done' : step.before ? 'before' : null);
@@ -271,11 +274,13 @@ export function cellStands(cells: readonly Cell[], lessonDone: boolean, reading:
     }
     return whole;
   };
-  return cells.map((cell, at) => (cell.kind === 'example' ? null : (done(at) ?? (at === reading ? 'now' : 'later'))));
+  const again = (cell: Cell): Stand | null => (cell.kind === 'judged' && cell.again ? 'again' : null);
+  return cells.map((cell, at) => (cell.kind === 'example' ? null : (done(at) ?? again(cell) ?? (at === reading ? 'now' : 'later'))));
 }
 const KEPT = new Set(['project', 'part', 'folder', 'lesson', 'notebook']);
-export type Stand = 'done' | 'before' | 'now' | 'later';
-const MARKS: Readonly<Record<Stand, [string, string]>> = { done: ['●', 'Done'], before: ['●', 'Done'], now: ['●', 'You are here'], later: ['○', 'Not started'] };
+export type Stand = 'done' | 'before' | 'again' | 'now' | 'later';
+/** Each stand's mark and its words. One to be answered again has a dot half full, so that it is told from the others by its shape too. */
+const MARKS: Readonly<Record<Stand, [string, string]>> = { done: ['●', 'Done'], before: ['●', 'Done'], again: ['◐', ANSWER_AGAIN], now: ['●', 'You are here'], later: ['○', 'Not started'] };
 /** The open lesson's row, marked as here and as open (`is-open`): its title alone is drawn bold, every other line here of the usual weight. */
 const openRow = (node: OutlineNode): OutlineNode => ({ ...node, state: ['now', 'open'] });
 const marked = (node: OutlineNode, stand: Stand, how: string | null = null): OutlineNode => ({ ...node, state: stand === 'before' ? 'done' : stand, mark: MARKS[stand][0], note: (stand === 'before' && how) || MARKS[stand][1] });

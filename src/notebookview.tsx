@@ -27,7 +27,7 @@ import type { ToolPacks } from './toolpacks.ts';
 import { PackCell } from './toolpackview.tsx';
 import type { Code } from './tree.ts';
 import type { PageFocus } from './pageview.tsx';
-import { calledOf, Check, Run } from './pageview.tsx';
+import { Again, calledOf, Check, Run } from './pageview.tsx';
 import type { Onward } from './pageview.tsx';
 import { focusOf } from './page.ts';
 import { Update } from './panels.tsx';
@@ -400,6 +400,8 @@ export function Notebook({ app, bench, light, lightHeard, onOpen, onLesson = onO
             onFocusOut={piece.kind === 'assembly' ? (event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && keys(null) : undefined}
           >
             {piece.file && <DraftLine bench={bench} id={piece.file} />}
+            {/* Also over a step that is folded: it was done, and why it is not now is said before it can be answered. */}
+            {piece.file && <Again bench={bench} file={piece.file} />}
             {piece.kind === 'words' ? (
               (writingAt(cells[at]!) ?? <Words text={bench.inWords(piece.text, lesson)} visuals={visuals} onEdit={() => begin(cells[at]!, at, false)} />)
             ) : piece.file && waiting.has(piece.file) ? (

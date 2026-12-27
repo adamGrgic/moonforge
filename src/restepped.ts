@@ -7,7 +7,7 @@ import type { Kept } from '../../moonglass/src/core/kept.ts';
 import type { Begins } from './tree.ts';
 import { SETS } from './tree.ts';
 import { readTaken } from './updates.ts';
-import { DONE, renamedIn as progressRenamed, RIGHT } from './progress.ts';
+import { AGAIN, DONE, renamedIn as progressRenamed, RIGHT } from './progress.ts';
 
 /** Said among what came once what was kept under a step's old name is under its new one. */
 export const STEPS_NAMED = 'stepnames';
@@ -64,8 +64,8 @@ export function carryIn(here: Kept, names: ReadonlyMap<string, string>): void {
     const text = here.read(key);
     if (text !== null && renamedIn(text, names) !== text) here.write(key, renamedIn(text, names));
   }
-  // What was right is kept by progress.ts, its one writer.
-  progressRenamed(here, RIGHT, (one) => names.get(one) ?? one);
+  // What was right, and what is to be answered again, is kept by progress.ts, its one writer.
+  for (const key of [RIGHT, AGAIN] as const) progressRenamed(here, key, (one) => names.get(one) ?? one);
 }
 
 /** The same in every part, and in what is kept for them all: `at` is where a part keeps its own. Answers how many were carried. */

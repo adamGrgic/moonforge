@@ -244,7 +244,7 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
             others.set(line, plan);
             const before = doneBefore(tree, part.id, one, [...judged.values()], progress.done);
             if (before) hows.set(line, before.how);
-            stands.set(line, cellStands(cellsOf(plan, judged, right, before), progress.done.has(line), line === of.lesson ? progress.reading : null));
+            stands.set(line, cellStands(cellsOf(plan, judged, right, before, tree.toAnswerAgain),progress.done.has(line), line === of.lesson ? progress.reading : null));
           }
         }
         const level = sections.level();
