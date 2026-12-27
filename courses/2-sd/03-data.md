@@ -154,7 +154,7 @@ A cure: for a short while after somebody writes, **their own** reads go to the l
 
 **In practice.** The delay before a copy catches up is called replication lag. When writes arrive faster than a copy can apply them, the delay can grow. A service can then send reads that need the newest data elsewhere.
 
-> **Try it.** Write `read`. `lag` is how far the copy is behind. Who wrote within the last `lag` seconds reads from the leader.
+> **Try it.** Write `read`. `lag` is how far the copy is behind. Who wrote within the last `lag` seconds reads from the leader, which has all that anybody wrote until now. Count those reads in `leader_reads`.
 
 ```python start lag.py
 class Database:
@@ -185,7 +185,14 @@ def play():
     d.write('ann', 'Anna', 10)
     said = [d.read('ann', 10.5), d.read('bo', 10.5), d.read('bo', 12.5), d.read('ann', 13)]
     return said, d.leader_reads
-check('she sees what she wrote', play, (['Anna', 'Ann', 'Anna', 'Anna'], 1))
+def two_write():
+    d = Database(5)
+    d.write('ann', 'Ann', 0)
+    d.write('ann', 'Anna', 11)
+    d.write('bo', 'Bob', 12)
+    return [d.read('ann', 14), d.read('bo', 14), d.read('cy', 14)]
+check('she sees what she wrote, and one read went to the leader', play, (['Anna', 'Ann', 'Anna', 'Anna'], 1))
+check('a lag of 5: ann wrote at 11 and bo at 12. What ann, bo and cy read at 14', two_write, ['Bob', 'Bob', 'Ann'])
 ```
 ```done
 It is called reading your own writes. Most people never ask for more.
@@ -275,7 +282,7 @@ BEST = 'person'
 ## The hot value
 Even a key that cuts well has values far more common than others. Find them before they find you: the value with the most writes, and its share.
 
-> **Then.** Write `hottest(writes, key)`: the value of `key` with the most writes, and the share of all writes it has, as `(value, share)`.
+> **Then.** Write `hottest(writes, key)`: the value of `key` with the most writes, and the share of all writes it has, as `(value, share)`. Here `key` is a name, such as `'day'`, and no longer a function: a write has its value at `one[key]`. With no writes at all, give `(None, 0.0)`.
 
 ```python start hot.py on
 def hottest(writes, key):
@@ -380,6 +387,7 @@ for w, r in [(1, 1), (2, 2), (3, 3), (5, 1), (1, 5)]:
 check('3 and 3 of 5', lambda: (sure(5, 3, 3), may_fail(5, 3, 3)), (True, 2))
 check('2 and 2 of 5', lambda: (sure(5, 2, 2), may_fail(5, 2, 2)), (False, 3))
 check('all must write', lambda: (sure(5, 5, 1), may_fail(5, 5, 1)), (True, 0))
+check('all must be read', lambda: (sure(5, 1, 5), may_fail(5, 1, 5)), (True, 0))
 check('sure means never old', lambda: all(old_reads(5, w, r) == 0 for w in range(1, 6) for r in range(1, 6) if sure(5, w, r)))
 check('the newest', lambda: newest([(3, 'old'), (7, 'new'), (5, 'middle')]), 'new')
 ```

@@ -3,7 +3,7 @@ project: sd1 | 1 · Numbers first
 
 # How long things take
 ## Trips add up
-To design a system you need a feeling for how long things take. Nobody can feel nanoseconds, so stretch them: let one step of the processor last **one second**.
+To design a system you need a feeling for how long things take. Nobody can feel nanoseconds, so stretch them: let one step of the processor last **one second**. A thousand nanoseconds (ns) are one microsecond (µs), a thousand of those one millisecond (ms), and a thousand of those one second.
 
 | What | Really | Stretched |
 |---|---|---|
@@ -17,7 +17,7 @@ So a program that asks across the ocean a hundred times, one after another, is s
 
 **In practice.** A program that fetches a list, then asks the database again for each thing on it, has the N+1 query problem. It is easy to miss: on the programmer's own machine the database is near and the list is short.
 
-> **Try it.** Write `takes(steps)`: the milliseconds a request takes, where each step is `(what, how often)`. Then bring the page below under 200 ms by asking the database once, not 50 times.
+> **Try it.** Write `takes(steps)`: the milliseconds a request takes, where each step is `(what, how often)`. Then bring the page below under 200 ms. Its 50 trips over the ocean are to the database: ask it once, not 50 times, and from a server beside it, so that only the person's own trip crosses the ocean.
 
 ```python start takes.py
 NS = {'memory': 100, 'disk': 100_000, 'data centre': 500_000, 'ocean': 150_000_000}
@@ -34,8 +34,9 @@ print(round(takes(PAGE), 1), 'ms')
 ```python tests
 check('once over the ocean', lambda: takes([('ocean', 1)]), 150.0)
 check('a thousand looks into memory', lambda: takes([('memory', 1000)]), 0.1)
-check('the page', lambda: takes(PAGE) < 200)
-check('it still asks over the ocean once for the person', lambda: PAGE[0], ('ocean', 1))
+check('the page takes under 200 ms', lambda: takes(PAGE) < 200)
+check('it still asks over the ocean once for the person', lambda: ('ocean', 1) in PAGE)
+check('and it still asks the database, over there', lambda: any(what == 'data centre' and times > 0 for what, times in PAGE))
 ```
 ```done
 Fewer trips beat faster machines. It is the first thing to look for.
@@ -44,6 +45,15 @@ Fewer trips beat faster machines. It is the first thing to look for.
 NS = {'memory': 100, 'disk': 100_000, 'data centre': 500_000, 'ocean': 150_000_000}
 
 PAGE = [('ocean', 1), ('data centre', 1), ('data centre', 1), ('memory', 1000)]
+
+
+def takes(steps):
+    return sum(NS[what] * times for what, times in steps) / 1e6
+```
+```python answer the-ocean-not-first
+NS = {'memory': 100, 'disk': 100_000, 'data centre': 500_000, 'ocean': 150_000_000}
+
+PAGE = [('data centre', 1), ('ocean', 1), ('memory', 1000)]
 
 
 def takes(steps):
@@ -70,6 +80,7 @@ print(round(at_once(GROUPS), 1), 'ms')
 check('one group of one', lambda: at_once([[('ocean', 1)]]), 150.0)
 check('two at once take as long as one', lambda: at_once([[('ocean', 1), ('ocean', 1)]]), 150.0)
 check('groups in turn add up', lambda: at_once([[('ocean', 1)], [('data centre', 1), ('disk', 1)]]), 150.5)
+check('a step done three times, beside a short one', lambda: at_once([[('data centre', 3), ('disk', 1)]]), 1.5)
 check('nothing takes nothing', lambda: at_once([]), 0.0)
 ```
 ```done
@@ -162,6 +173,7 @@ print(machines(busiest(10_000_000, 20), 1_000), 'machines')
 check('six thousand a second, a thousand each, two thirds full', lambda: machines(6000, 1000), 10)
 check('full to the brim', lambda: machines(6000, 1000, 1), 6)
 check('a little over is one more', lambda: machines(1001, 1000, 1), 2)
+check('a hundred a second, and one is enough', lambda: machines(100, 1000), 1)
 ```
 ```done
 Ten machines, where six would be full. The four more are not waste: they keep the wait short, and leave room for one to fail.
@@ -221,6 +233,7 @@ for asks in range(0, 201, 10):
 ```
 ```python tests
 check('p50 of four', lambda: percentile([4, 1, 3, 2], 50), 2)
+check('p50 of five', lambda: percentile([50, 10, 40, 20, 30], 50), 30)
 check('p99 of a hundred', lambda: percentile(list(range(1, 101)), 99), 99)
 check('p100', lambda: percentile([5, 9, 7], 100), 9)
 check('a page that asks 100', lambda: round(page_slow(0.01, 100), 3), 0.634)
@@ -330,6 +343,7 @@ def law(service, busy):
 def simulate(service, busy, n=40_000):
     random.seed(1)
     now = free = total = 0.0
+    # random.expovariate(1 / t) draws a time by chance: now short, now long, and t on average
     for _ in range(n):
         now += random.expovariate(busy / service)      # the next one arrives
         begins = now                                   # or later...
@@ -345,8 +359,8 @@ for percent in range(10, 96, 5):
 ```python tests
 check('half busy', lambda: law(10, 0.5), 20.0)
 check('nine tenths', lambda: round(law(10, 0.9), 6), 100.0)
-check('the simulation agrees at half', lambda: 17 < simulate(10, 0.5) < 23)
-check('and at eight tenths', lambda: 40 < simulate(10, 0.8) < 60)
+check('the simulation agrees at half: between 17 and 23 ms', lambda: 17 < simulate(10, 0.5) < 23)
+check('and at eight tenths: between 40 and 60 ms', lambda: 40 < simulate(10, 0.8) < 60)
 ```
 ```done
 So machines are planned to be 60 to 70% busy. The rest is not waste: it is what keeps the wait short.

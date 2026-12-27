@@ -13,7 +13,7 @@ The classic first question. Somebody gives a long address and gets a short one. 
 
 **In practice.** A short link can answer with an HTTP 301 redirect. A browser may save that answer and go straight to the destination next time. The short-link server then misses that visit in its count.
 
-> **Try it.** Write `short(n)` and `number(name)`, which undoes it.
+> **Try it.** Write `short(n)` and `number(name)`, which undoes it. It goes as with our ten signs: the last sign of 125 is 5, what is left over when 125 is divided by ten, and the 12 before it is written the same way.
 
 ```python start links.py
 SIGNS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'
@@ -34,6 +34,7 @@ for n in (0, 61, 62, 125_000_000, 62 ** 7 - 1):
 check('small ones', lambda: [short(n) for n in (0, 9, 10, 61, 62)], ['0', '9', 'a', 'Z', '10'])
 check('there and back', lambda: all(number(short(n)) == n for n in (0, 1, 62, 999, 125_000_000)))
 check('seven signs', lambda: len(short(62 ** 7 - 1)), 7)
+check('there and back, and nothing lost of a number with 19 digits', lambda: number(short(1234567890123456789)), 1234567890123456789)
 ```
 ```done
 Counting up lets anybody guess the next one. If that matters, stir the number first. Say so before they ask.
@@ -131,7 +132,7 @@ out --> feed
 
 **In practice.** The second way is called fan-out on write. It has a later cost too: a post that is changed or deleted already lies in many lists. If the lists hold only each post's number, there is one text to change.
 
-> **Try it.** Write `post` and `feed`. Whoever has more than `FAMOUS` followers is not handed out. A feed has the newest first.
+> **Try it.** Write `post` and `feed`. Whoever has more than `FAMOUS` followers is not handed out. A feed is the texts alone, the newest first.
 
 ```python start feed.py
 FAMOUS = 3
@@ -165,7 +166,18 @@ def play():
     f = Feeds({'ann': ['bo', 'star'], 'bo': ['star'], 'cy': ['star', 'ann'], 'di': ['star']})
     f.post('bo', 1, 'hello'); f.post('star', 2, 'new song'); f.post('ann', 3, 'lunch'); f.post('bo', 4, 'bye')
     return f.feed('ann'), f.feed('cy'), f.feed('bo'), f.writes
+def again():
+    f = Feeds({'ann': ['bo', 'star'], 'bo': ['star'], 'cy': ['star'], 'di': ['star']})
+    f.post('bo', 1, 'hello'); f.post('star', 2, 'new song')
+    return [f.feed('ann'), f.feed('ann')]
+def three():
+    f = Feeds({'ann': ['bo'], 'cy': ['bo'], 'di': ['bo']})
+    f.post('bo', 1, 'hello')
+    f.posts.clear()                      # what was handed out is with the readers by now
+    return f.feed('ann'), f.writes
 check('feeds, with few writes', play, (['bye', 'new song', 'hello'], ['lunch', 'new song'], ['new song'], 3))
+check('read twice, a feed is the same', again, [['new song', 'hello'], ['new song', 'hello']])
+check('three followers are not more than FAMOUS: it was handed out, in 3 writes', three, (['hello'], 3))
 ```
 ```done
 "It depends" is a good answer, if you can say on what. Here it depends on how many follow you.
@@ -210,7 +222,7 @@ A message must come within a moment, in the right order, and must not get lost, 
 
 **In practice.** Apache Kafka keeps messages in ordered lists called partitions. Each reader can save its place in each partition and start there again, provided the messages it needs are still kept.
 
-> **Try it.** Write `send` and `since`.
+> **Try it.** Write `send` and `since`. The first message has the number 1. `since(number)` gives each later one as `(number, text)`.
 
 ```python start chat.py
 class Conversation:
@@ -234,7 +246,11 @@ def play():
     c = Conversation()
     numbers = [c.send('a1', 'hi'), c.send('b1', 'yes'), c.send('a1', 'hi'), c.send('a2', 'good')]
     return numbers, c.since(0), c.since(2), c.since(3)
+def alike():
+    c = Conversation()
+    return [c.send('a1', 'yes'), c.send('a2', 'yes')]
 check('numbered once, and caught up', play, ([1, 2, 1, 3], [(1, 'hi'), (2, 'yes'), (3, 'good')], [(3, 'good')], []))
+check('two messages may say the same: another id is another message', alike, [1, 2])
 ```
 ```done
 "Give me everything after 41" is one of the best ideas there is for keeping two sides alike.
@@ -356,6 +372,15 @@ print('Monday', monday.about(), 'Tuesday', tuesday.about())
 print('both days', joined(monday, tuesday).about())
 ```
 ```python tests
+def untouched():
+    a, b = Counter(), Counter()
+    for n in range(50):
+        a.add(f'a{n}')
+        b.add(f'b{n}')
+    before = list(a.most), list(b.most)
+    joined(a, b)
+    return (a.most, b.most) == before
+check('a new counter: the two it was made from are as they were', untouched)
 check('the larger at each place', lambda: joined(monday, tuesday).most, [max(x, y) for x, y in zip(monday.most, tuesday.most)])
 check('joined with itself, the same', lambda: joined(monday, monday).most, monday.most)
 check('both days are about 50,000', lambda: 45_000 < joined(monday, tuesday).about() < 55_000)
@@ -420,7 +445,7 @@ One after another wastes the card. Wait for 32 and run them together, and the on
 
 **In practice.** A program called vLLM can let new requests join a batch while older ones are still writing. It must also find room in memory for what each request keeps of the conversation.
 
-> **Try it.** Write the line that fills the empty seats. `lengths` is how many words each needs, and the answer is the number of rounds.
+> **Try it.** Write the line that fills the empty seats: who has waited longest sits down first. `lengths` is how many words each needs, and the answer is the number of rounds.
 
 ```python start serve.py
 def fixed(lengths, seats):
@@ -447,6 +472,7 @@ L = [10, 2, 3, 12, 2, 2, 9, 3, 4, 2, 8, 2]
 check('in groups of four', lambda: fixed(L, 4), 29)
 check('continuous', lambda: continuous(L, 4), 20)
 check('one seat', lambda: continuous([2, 3], 1), 5)
+check('in the order they came: two seats, and the long one came last', lambda: continuous([1, 1, 5], 2), 6)
 check('never fewer than the longest', lambda: continuous([7, 1], 8), 7)
 ```
 ```done
