@@ -7,7 +7,7 @@ import { Bench } from './bench.ts';
 import { sharedWorker } from './engine/shared.ts';
 import type { File, Piece } from './notebook.ts';
 import { screenOf } from './seen.ts';
-import { addable, bare, keptOf, ROOM, chainsOf, going, retyped, isNotebook, piecesOf, putAfter, ranAll, readsFrom, standingAt, unmarked, without, written } from './notebook.ts';
+import { addable, bare, keptOf, ROOM, chainsOf, filesNamed, going, retyped, isNotebook, piecesOf, putAfter, ranAll, readsFrom, standingAt, unmarked, without, writesCode, written } from './notebook.ts';
 import { Stepping } from './playhead.ts';
 
 const FILE: File = { id: 'f', kind: 'assembly', name: 'loop.s', text: 'addi t0, t0, 1' };
@@ -277,7 +277,8 @@ test('a lesson of two cells is read whole with no mark between them, any other c
 });
 
 test('a cell’s mark is left out only where it is a line of its own outside a block of code', () => {
-  for (const same of ['', 'Words alone.\n', 'The line `<!-- cell -->` ends a cell.', '<!-- cells -->', ' <!-- cell -->', '```html\n<!-- cell -->\n```\n', '~~~\n<!-- cell -->\n~~~', '````md\n```\n<!-- cell -->\n```\n<!-- cell -->\n````', '```\n~~~\n<!-- cell -->\n```', '```\n<!-- cell -->']) assert.equal(unmarked(same), same, JSON.stringify(same));
+  for (const same of ['', 'Words alone.\n', 'The line `<!-- cell -->` ends a cell.', '<!-- cells -->', ' <!-- cell -->', '```html\n<!-- cell -->\n```\n', '~~~\n<!-- cell -->\n~~~', '````md\n```\n<!-- cell -->\n```\n<!-- cell -->\n````', '```\n~~~\n<!-- cell -->\n```']) assert.equal(unmarked(same), same, JSON.stringify(same));
+  assert.equal(unmarked('```\n<!-- cell -->'), '```\n', 'a block that has no end is none yet, here as on the lesson’s own page');
   assert.equal(unmarked('```html\n<!-- cell -->\n```\n\n<!-- cell -->\n\nEnd.'), '```html\n<!-- cell -->\n```\n\n\n\nEnd.', 'after the block it is a mark again');
   assert.equal(unmarked('``` is `code` in a line\n<!-- cell -->\nEnd.'), '``` is `code` in a line\n\nEnd.', 'which begins no block');
   assert.equal(unmarked('One.\r\n<!-- cell -->\r\nTwo.'), 'One.\r\n\r\nTwo.', 'a file written on Windows');
@@ -304,5 +305,86 @@ test('a code cell’s box is given its code bare, its three empty lines put unde
   // The newline the code ended with is kept, and nothing more.
   assert.equal(keptOf('a\nb\n', 'a\nb\n'), 'a\nb\n');
   assert.equal(keptOf('a\nb\n\n', 'a\nb'), 'a\nb');
+});
+
+const SHOWN = [
+  '```html\n<p>One.</p>\n<!-- cell -->\n<p>Two.</p>\n```',
+  '````md\nSo it is written:\n\n```asm\nli t0, 5\n```\n\n```file\nloop.s\n```\n````',
+  '~~~md\nSo it is written:\n\n```asm\nli t0, 5\n```\n\n```file\nloop.s\n```\n~~~',
+];
+
+test('what stands inside a block of code is code: a cell’s mark there ends no cell, and a block there is no cell and no file’s place', () => {
+  for (const block of SHOWN) {
+    const text = `Before it.\n\n${block}\n\nAfter it.`;
+    assert.deepEqual(shape(piecesOf(text, [])), [text], block);
+    assert.deepEqual([isNotebook(text), writesCode(text), filesNamed(text)], [false, false, []], block);
+    assert.equal(unmarked(text), text, block);
+    // What stands below it is as ever: the mark, the program and the file.
+    const more = `${text}\n\n<!-- cell -->\n\nNext.\n\n\`\`\`asm\nli t0, 6\n\`\`\`\n\n\`\`\`file\nloop.s\n\`\`\`\n`;
+    assert.deepEqual(shape(piecesOf(more, [FILE])), [text, 'Next.', 'assembly: li t0, 6', `assembly loop.s: ${FILE.text}`], block);
+    assert.deepEqual([isNotebook(more), writesCode(more), filesNamed(more)], [true, true, ['loop.s']], block);
+  }
+});
+
+test('a program with a cell’s mark in it is one cell', () => {
+  assert.deepEqual(shape(piecesOf('```asm\nli t0, 5\n<!-- cell -->\n```\n', [])), ['assembly: li t0, 5\n<!-- cell -->']);
+});
+
+test('a block somebody is still writing tears nothing: the cells below it stay as they are at each letter typed', () => {
+  const below = 'Under it.\n\n<!-- cell -->\n\nA cell.\n\n```file\nloop.s\n```\n\n```asm\nli t0, 5\n```\n\n```html\n<b>\n```\n\n~~~md\nwaves\n~~~\n\n````md\nfour\n````\n\n<!-- cell -->\n\nThe end.\n';
+  const [, ...cells] = shape(piecesOf(`Above.\n\n${below}`, [FILE]));
+  assert.equal(cells.length, 5);
+  for (const typed of ['```html\n<p>One.</p>\n```', '```\nplain\n```', '````md\n```js\nx\n```\n````', '~~~md\nwaves\n~~~', '```asm\nli t0, 1']) {
+    for (let at = 0; at <= typed.length; at += 1) {
+      const now = shape(piecesOf(`Above.\n\n${typed.slice(0, at)}\n\n${below}`, [FILE]));
+      assert.deepEqual(now.slice(-cells.length), cells, JSON.stringify(typed.slice(0, at)));
+    }
+  }
+});
+
+test('a block with no end, or with the beginning of another in it, is no block, and every mark and program below it is as ever', () => {
+  const cells = (text: string) => shape(piecesOf(text, []));
+  for (const open of ['```', '```html', '````md', '~~~']) {
+    assert.deepEqual(cells(`${open}\nx\n<!-- cell -->\ny\n\n\`\`\`asm\nnop\n\`\`\`\n`), [`${open}\nx`, 'y', 'assembly: nop'], open);
+    assert.equal(unmarked(`${open}\nx\n<!-- cell -->\ny`), `${open}\nx\n\ny`, open);
+  }
+  // Each of these is closed further down, but by the end of the block that begins between.
+  for (const [open, other, end] of [['```', '```html', '```'], ['````', '````md', '````'], ['~~~', '~~~md', '~~~']]) {
+    assert.deepEqual(cells(`${open}\n<!-- cell -->\n${other}\nx\n${end}`), [open, `${other}\nx\n${end}`], open);
+  }
+});
+
+test('a block of code ends at a line of its own sign, as many or more, with nothing after it', () => {
+  for (const block of ['````\n```\n<!-- cell -->\n````', '```\n~~~\n<!-- cell -->\n`````', '```\r\n<!-- cell -->\r\n```']) assert.deepEqual(shape(piecesOf(`${block}  \n`, [])), [block]);
+});
+
+test('every lesson that ships is cut where its marks and its blocks that run stand, and nowhere else', () => {
+  // By their expressions alone, whatever stands round them: no lesson that ships shows one inside a longer block. One that comes to is
+  // rightly cut otherwise, and is then left out here by its name.
+  const plain = (text: string) =>
+    text
+      .split(/^(```(?:asm|glsl|rf|file)(?:[ \t]+(?:on|anew))?[ \t]*\n(?:(?!```)[^\n]*\n)*```[ \t]*(?:\n|$))/m)
+      .flatMap((part, at) => (at % 2 ? [part] : part.split(/^<!-- cell -->[ \t]*$/m).filter((said) => said.trim())));
+  const courses = join(import.meta.dirname, '..', 'courses');
+  const written = readdirSync(courses, { recursive: true, encoding: 'utf8' }).filter((one) => one.endsWith('.md')).map((one) => [one, readFileSync(join(courses, one), 'utf8')] as const);
+  const { tree } = new Bench(store());
+  const packed = tree.listed().filter((one) => one.kind === 'lesson').map((one) => [one.id, tree.words(one.id)] as const);
+  assert.ok(written.length > 100 && packed.length > 0);
+  for (const [name, text] of [...written, ...packed]) assert.deepEqual(piecesOf(text, []).map((one) => text.slice(...one.whole!)), plain(text), name);
+});
+
+test('a piece is written, put after, taken out and turned into another language under a block that shows such code, which stays letter for letter', () => {
+  for (const block of SHOWN) {
+    const under = (code: string) => `${block}\n\nUnder it.\n\n${code}The end.`;
+    const text = under('```asm\nli t0, 6\n```\n\n');
+    const pieces = piecesOf(text, []);
+    const at = pieces.findIndex((one) => one.text === 'li t0, 6');
+    assert.equal(written(text, pieces[at]!, 'nop'), under('```asm\nnop\n```\n\n'));
+    // What is put in or taken out leaves the text with a newline at its end.
+    assert.equal(putAfter(text, pieces, at, 'assembly', 'nop'), `${under('```asm\nli t0, 6\n```\n\n```asm\nnop\n```\n\n')}\n`);
+    assert.equal(without(text, pieces[at]!), `${under('')}\n`);
+    assert.equal(retyped(text, pieces[at]!, 'shader'), under('```glsl\nli t0, 6\n```\n\n'));
+    assert.equal(going(text, pieces, at, 'anew'), under('```asm anew\nli t0, 6\n```\n\n'));
+  }
 });
 
