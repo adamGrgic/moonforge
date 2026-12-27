@@ -859,7 +859,7 @@ def agent(question, model=model, limit=6, allowed=None):
 
 # Teach it a little more
 ## LoRA
-You want a large model to learn one new thing. Correcting all its weights takes as much memory as training it.
+You want a large model to learn one new thing. Correcting all its weights takes far more memory than running it.
 
 **LoRA** leaves the table W as it is, and learns a **small change** beside it: two thin tables, `B` (width × r) and `A` (r × width). What is used is `W + B·A`. With r = 8 or so that is a few thousandths of the numbers.
 
@@ -1306,7 +1306,7 @@ check('four and a half', lambda: enough(0.045), 1600)
 check('too narrow for any of them', lambda: enough(0.01), None)
 ```
 ```done
-Four times the questions for half the swing: it narrows by the square root. A test that shows a gain of 2 in a hundred needs thousands of questions.
+Four times the questions for half the swing: it narrows by the square root. To show a gain of 2 in a hundred from the two swings alone takes thousands of questions. Asking both models the same ones, and counting where they differ, can take far fewer.
 ```
 ```python answer
 import random

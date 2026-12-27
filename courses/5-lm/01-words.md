@@ -279,7 +279,7 @@ def learn(text, n):
 ## The wall, counted
 How often is a past new? Train on the text, then go through a sentence it never saw. At each place, take the n letters before it, and ask whether the model ever saw that past. The places are those of `learn`: every letter that has n letters before it. In a text too short to have one, the share is 0.
 
-The sentence is made of the same words, put together otherwise: `a fat cat sat on a hat and ate the tea`. Of its pasts of 6 letters, about how many will be new? Decide, then run.
+The sentence is made of much the same words, put together otherwise: `a fat cat sat on a hat and ate the tea`. Of its pasts of 6 letters, about how many will be new? Decide, then run.
 
 > **Then.** Write `unseen(after, text, n)`: the share of the places in `text` whose past of n letters the model never saw.
 
@@ -303,7 +303,7 @@ check('one letter back, nothing is new', lambda: unseen(learn(TEXT, 1), NEW, 1),
 check('six letters back', lambda: round(unseen(learn(TEXT, 6), NEW, 6), 3), 0.697)
 ```
 ```done
-At six letters, seven places in ten are new, and there the model has nothing to say. It knows every word, only not in this order.
+At six letters, seven places in ten are new, and there the model has nothing to say. It knows most of the words, only not in this order.
 ```
 ```python answer
 TEXT = ('the cat sat on the mat and the rat sat on the hat that the cat had '
@@ -1044,7 +1044,7 @@ check('nothing is lost', lambda: ''.join(BY_HAND), 'banana bandana')
 check('as the three rounds give it', lambda: BY_HAND, rounds('banana bandana', 3))
 ```
 ```done
-In the second round `b an` and `an a` came twice each, and the one found first won. Break the tie the other way, and the pieces are other ones: another tokenizer.
+In the second round `b an` and `an a` came twice each, and the one found first won. Break the tie the other way, and round two gives other pieces; here round three comes out the same. In a long text it often does not, and that is another tokenizer.
 ```
 ```python answer
 TEXT = 'the thin thing is the other thing that they think of'
@@ -1150,7 +1150,7 @@ def nearest(place, leave_out=()):
 ## Near, or the same way?
 There is another way to say near: how far apart two places are, along the straight line between them.
 
-Here a `kitten` is added. Its row is the row of `cat`, a third as long: the same way, only shorter. A word that is used less often may have a shorter row like that.
+Here a `kitten` is added. Its row is the row of `cat`, three tenths as long: the same way, only shorter. A word that is used less often may have a shorter row like that.
 
 Which word is nearest to a cat by direction, and which by distance? Decide, then run.
 

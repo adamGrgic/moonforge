@@ -142,11 +142,11 @@ def attend(query, keys, values):
 ```
 
 ## Why the root
-A fit is a sum over the numbers of a key, so wider keys give larger fits. And softmax of large fits is all or nothing: one share near 1, the rest near 0. Then a word hears only one other, and while it learns, a small change to a fit changes nothing at all.
+A fit is a sum over the numbers of a key, so wider keys give larger fits. Softmax of large fits is all or nothing: one share near 1, the rest near 0. Then a word hears only one other, and while it learns, a small change to a fit changes nothing.
 
-Dividing by the root keeps the fits about as large at any width.
+Dividing by the root holds that back: where a key's numbers pull both ways, the fits stay about as large at any width.
 
-Here one query meets three keys, which fit it less and less. All their numbers pull the same way, so even with the root the fits grow with the width, only more slowly. At a width of 64, how large is the largest share, with the root and without it? Decide, then run.
+Here one query meets three keys, which fit it less and less. All their numbers pull the same way, so the fits still grow, only more slowly. At width 64, how large is the largest share, with the root and without it? Decide, then run.
 
 > **Then.** Write `largest(width, scaled)`: the largest of the three shares, with the root where `scaled` is true, and without it where it is not.
 
@@ -336,7 +336,7 @@ def reach(layers, w):
 
 # Where a word stands
 ## Turning by place
-To attention, "dog bites man" and "man bites dog" are the same: a bag of words. It has to be told where each one stands.
+The dot products know nothing of places: to them, "dog bites man" and "man bites dog" are the same bag of words. It has to be told where each one stands.
 
 One way is beautiful. Think of clock hands. The word at place p turns its numbers, two at a time, by `p · speed`. Some pairs turn fast, others slowly.
 

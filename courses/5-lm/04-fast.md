@@ -321,7 +321,7 @@ check('the row at 8 bits', lambda: round(sum_off(row, 8), 1), 16.3)
 check('far less than every one at its worst', lambda: sum_off(row, 4) < 64)
 ```
 ```done
-About 16, the root of 256: the errors go up and down and mostly cancel. That is why the sums of a squeezed model stay good, though no weight is exact.
+Far from 256, here about 16: the errors go up and down and mostly cancel, and what is left grows only with the root of their number. That is why the sums of a squeezed model stay good, though no weight is exact.
 ```
 ```python answer
 import random
@@ -562,7 +562,7 @@ How many tokens a second can a card write? Two things may hold it up:
 - **Computing**: how many sums it can do.
 - **Carrying**: how fast numbers come from its memory.
 
-For one person at a time, each token needs the whole model carried once. A model of 8 GB on a card that carries 500 GB a second: **at most 62 tokens a second**, however many sums it could do.
+For one person at a time, each token needs the whole model carried once. A model of 8 GB on a card that carries 500 GB a second: **at most 62.5 tokens a second**, however many sums it could do.
 
 For many at once, the model is carried once for **all of them**, and a round gives each person one token. That is batching. Now the sums begin to count.
 
@@ -677,7 +677,7 @@ MOVES = 'fewer'
 ## Speculative decoding
 Reading four words takes a large model hardly longer than one, since it is carried only once. But it writes one at a time.
 
-So let a **small** model guess four words ahead. The large one reads them all at once, and keeps those it would have written too, up to the first wrong one. That one it corrects. The text is just what the large one alone would have written. This is **speculative decoding**.
+So let a **small** model guess four words ahead. The large one reads them all at once, and keeps those it would have written too, up to the first wrong one. That one it corrects. Where it takes the likeliest word each time, the text is just what the large one alone would have written. This is **speculative decoding**.
 
 If each guess is right with chance p, a round gives `1 + p + p² + p³ + p⁴` words on the whole.
 
@@ -762,7 +762,7 @@ check('p = 0.5', lambda: gain(0.5, 4), 1.9375)
 check('always right', lambda: gain(1.0, 4), 5.0)
 ```
 ```done
-Faster, and not one word different. Such things are rare, and worth looking for.
+Faster, and where it takes the likeliest word each time, not one word different. Such things are rare, and worth looking for.
 ```
 ```python answer
 def accept(guessed, wanted):
