@@ -32,6 +32,23 @@ const FENCE = /^```(asm|glsl|rf|file)(?:[ \t]+(on|anew))?[ \t]*\n((?:(?!```)[^\n
 export const CELL_LINE = '<!-- cell -->';
 const CELL = /^<!-- cell -->[ \t]*$/gm;
 
+/** A lesson's text as it is read whole, not cell by cell: an empty line for each line that ends a cell, so that the words to either side of
+ *  it stay apart. One inside a block of code is a line of that code and stays, and so does every other comment. */
+export function unmarked(text: string): string {
+  let block: string | null = null;
+  return text
+    .split('\n')
+    .map((line) => {
+      const [, ticks, after] = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line.trimEnd()) ?? [];
+      if (block) {
+        if (ticks?.startsWith(block) && !after) block = null;
+      } else if (ticks && !(ticks[0] === '`' && after!.includes('`'))) block = ticks;
+      else return line.replace(new RegExp(CELL.source, 'm'), '');
+      return line;
+    })
+    .join('\n');
+}
+
 /** Whether a lesson is a notebook: something in it runs where it stands. */
 export const isNotebook = (text: string): boolean => new RegExp(FENCE.source, 'm').test(text);
 /** Whether code is written in a lesson's own words, not only the files it names: a lesson that ships names where the file of each of its

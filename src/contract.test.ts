@@ -82,12 +82,20 @@ test("a model that breaks the contract is refused in the kit's sentence, and so 
   assert.deepEqual(refused(`simContract({ model: { ...${GOOD}, step: (s) => { s.n += 1; return s; } } })`), ['step(state) changed the state it was given at step 0: it is to make a new one.']);
   assert.match(refused(`simContract({ model: { ...${GOOD}, init: (p) => ({ n: Math.random(), rate: 1 }) } })`)[0]!, /^The same seed played otherwise at step 0: a model draws its random numbers from its seed \(drawn\)/);
   assert.deepEqual(refused(`simContract({ model: { ...${GOOD}, measures: () => ({}) } })`), ['measures(state) said no number for n at step 0.']);
-  assert.deepEqual(refused(`simContract({ model: ${GOOD}, stage: { kind: '3d' } })`), ['The stage is { kind: "2d", draw } or { kind: "mounted", mount }.']);
+  assert.deepEqual(refused(`simContract({ model: ${GOOD}, stage: { kind: '3d' } })`), ['The stage is { kind: "2d", draw }, { kind: "scene", marks } or { kind: "mounted", mount }.']);
   assert.deepEqual(refused('const model = {};'), ['Its script never called simContract({ model, stage }).']);
   assert.deepEqual(refused(`simContract({ model: ${GOOD} }); simContract({ model: ${GOOD} })`), ['Its script called simContract 2 times: it hands in one model, once.']);
   assert.match(refused('simContract({ model: ')[0]!, /^Its script failed: Uncaught SyntaxError/);
   assert.deepEqual(refused(`simContract({ model: ${GOOD}, draw: 1 }, { width: 3 })`), ['simContract is handed model and stage, not draw.', "simContract's options are title, params, seed, at, steps, rate, speeds, charts, not width."]);
   assert.deepEqual(refused(`simContract({ model: ${GOOD} }, { params: { rate: 9 } })`), ['rate is from 0 to 5.']);
+});
+
+test("a stage that is a scene is taken with its marks, and refused in the kit's sentence without them", () => {
+  const handed = (stage: string) => refusalOf(played(page(`simContract({ model: ${GOOD}, stage: ${stage} })`)));
+  const taken = handed("{ kind: 'scene', marks: () => [] }");
+  assert.deepEqual(taken.problems, []);
+  assert.equal((taken.code.stage as { kind?: string }).kind, 'scene', 'the player is given it as it came');
+  assert.deepEqual(handed("{ kind: 'scene' }").problems, ['Give the scene a marks function.']);
 });
 
 test('a refusal the frame says is heard with its sentences looked at, and nothing else is one', () => {

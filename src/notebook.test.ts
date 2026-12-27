@@ -1,11 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Kept } from '../../moonglass/src/core/kept.ts';
 import { Bench } from './bench.ts';
 import { sharedWorker } from './engine/shared.ts';
 import type { File, Piece } from './notebook.ts';
 import { screenOf } from './seen.ts';
-import { addable, bare, keptOf, ROOM, chainsOf, going, retyped, isNotebook, piecesOf, putAfter, ranAll, readsFrom, standingAt, without, written } from './notebook.ts';
+import { addable, bare, keptOf, ROOM, chainsOf, going, retyped, isNotebook, piecesOf, putAfter, ranAll, readsFrom, standingAt, unmarked, without, written } from './notebook.ts';
 import { Stepping } from './playhead.ts';
 
 const FILE: File = { id: 'f', kind: 'assembly', name: 'loop.s', text: 'addi t0, t0, 1' };
@@ -260,6 +262,37 @@ test('two text cells may stand in a row, a line between them, and each is writte
   assert.deepEqual(piecesOf(without(text, pieces[0]!), []).map((one) => one.text), ['Two.', 'li t0, 1', 'Three, to close.']);
   // A new text cell after the last is one of its own, and not the end of that one.
   assert.deepEqual(piecesOf(putAfter(text, pieces, 3, 'words', 'Four.'), []).map((one) => one.text).slice(-2), ['Three, to close.', 'Four.']);
+});
+
+test('a lesson of two cells is read whole with no mark between them, any other comment still in it, and its text is the same afterwards', () => {
+  const text = 'One.\n<!-- cell -->\nTwo.\n\n<!-- to do: say why -->\n\n<!-- cell -->  \n\nThree.\n';
+  const bench = new Bench(store());
+  bench.open('loop');
+  const { id } = bench.folder.lesson!;
+  bench.write(id, text);
+  const read = unmarked(bench.inWords(bench.codeOf(id)));
+  assert.equal(read, 'One.\n\nTwo.\n\n<!-- to do: say why -->\n\n\n\nThree.\n', 'an empty line stands where the mark did, so that two cells do not run into one paragraph');
+  assert.equal(bench.codeOf(id), text);
+  assert.deepEqual(piecesOf(bench.codeOf(id), []).map((one) => one.text), ['One.', 'Two.\n\n<!-- to do: say why -->', 'Three.']);
+});
+
+test('a cell’s mark is left out only where it is a line of its own outside a block of code', () => {
+  for (const same of ['', 'Words alone.\n', 'The line `<!-- cell -->` ends a cell.', '<!-- cells -->', ' <!-- cell -->', '```html\n<!-- cell -->\n```\n', '~~~\n<!-- cell -->\n~~~', '````md\n```\n<!-- cell -->\n```\n<!-- cell -->\n````', '```\n~~~\n<!-- cell -->\n```', '```\n<!-- cell -->']) assert.equal(unmarked(same), same, JSON.stringify(same));
+  assert.equal(unmarked('```html\n<!-- cell -->\n```\n\n<!-- cell -->\n\nEnd.'), '```html\n<!-- cell -->\n```\n\n\n\nEnd.', 'after the block it is a mark again');
+  assert.equal(unmarked('``` is `code` in a line\n<!-- cell -->\nEnd.'), '``` is `code` in a line\n\nEnd.', 'which begins no block');
+  assert.equal(unmarked('One.\r\n<!-- cell -->\r\nTwo.'), 'One.\r\n\r\nTwo.', 'a file written on Windows');
+});
+
+test('the two editors that hold a whole lesson hide its comments as it is read, the Lesson panel leaves out the marks alone, and nothing else hides any', () => {
+  const src = import.meta.dirname;
+  const files = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((one) => /\.tsx?$/.test(one) && !/\.test\.ts$/.test(one));
+  const asks = files.flatMap((one) => (readFileSync(join(src, one), 'utf8').match(/hideComments/g) ?? []).map(() => one));
+  assert.deepEqual(asks, ['panels.tsx', 'panels.tsx']);
+  const panels = readFileSync(join(src, 'panels.tsx'), 'utf8');
+  const editors = panels.match(/<MarkdownEditor [^\n]*/g)!;
+  assert.equal(editors.length, 2);
+  for (const one of editors) assert.match(one, /^<MarkdownEditor [^\n]*?prose=\{\{ hideComments: true \}\}[^\n]*? \/>/);
+  assert.match(panels, /<Prose source=\{unmarked\(bench\.inWords\(text, lesson\)\)\} look="article"/);
 });
 
 test('a code cell’s box is given its code bare, its three empty lines put under it by the box, and never kept, run or checked', () => {
