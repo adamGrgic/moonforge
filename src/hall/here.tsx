@@ -15,7 +15,8 @@ import type { Chosen } from './chosen.ts';
 import { CHOSEN, WRITING } from './chosen.ts';
 import { FilePanel } from './filepanel.tsx';
 import { Measuring } from './measuring.ts';
-import { HallPanel, Picked } from './panel.tsx';
+import { Picked } from './note.ts';
+import { HallPanel } from './panel.tsx';
 import { endSaid, placedSaid, stepName, underTitle } from './says.ts';
 import { Shifts } from './shift.ts';
 import { FILE_PANEL, HALL_PANEL, Standings } from './stand.ts';
@@ -99,11 +100,11 @@ export function hallHere({ chosen, app, bench, places, kept, treeOf, see, open, 
   const takes = () => void (chosen.made || chosen.take());
   bench.onHall = takes;
 
-  /** Opens the hall with a step's machine pressed, and gives it the keyboard. */
+  /** Opens the hall with a step's machine marked, and gives it the keyboard. */
   const show = (step: string) => {
     takes();
     picked.wanted = true;
-    picked.pick(step.split('.')[0]!, step);
+    picked.show(step.split('.')[0]!, step);
     app.openView(HALL_PANEL.id);
     // A view that is opened gives the keyboard to the first thing in it a frame later: here it is the hall that is wanted.
     requestAnimationFrame(() => focusLater(() => document.querySelector<HTMLElement>('.hall-floor')));

@@ -1,5 +1,5 @@
-// Where the note goes that says what was pressed (docs/factory.md, part 5): beside its box, whole within what is seen, and never over the
-// box. Pure: all of it is in pixels of the window, and none of it is measured here.
+// The note that says what was pressed (docs/factory.md, part 5): where it goes, which is beside its box, whole within what is seen, and
+// never over the box; and when it is open. Pure: every place is in pixels of the window, and none of it is measured here.
 
 import type { Box } from './lay.ts';
 
@@ -40,7 +40,59 @@ export function noteBy(box: Box, size: Pick<Box, 'w' | 'h'>, floor: Box, pane: B
   return { ...size, x: Math.max(pane.x, Math.min(middle, pane.x + pane.w - size.w)), y: under };
 }
 
-/** What is seen of the floor and of the pane, for the note of a box: `floor` is the box the floor scrolls sideways in. A box the pane was
- *  scrolled past keeps its note beside it, and out of sight with it. */
-export const seenFor = (box: Box, floor: Box, pane: Box): [Box, Box] =>
-  box.y < pane.y + pane.h && pane.y < box.y + box.h ? [common(floor, pane), pane] : [floor, floor];
+/** The place of the note of a box, or null where the box is out of sight, and its note with it: scrolled out of the floor at either side, or
+ *  out of the pane. One partly in sight keeps its note. `floor` is the box the floor scrolls sideways in. */
+export function noteFor(box: Box, size: Pick<Box, 'w' | 'h'>, floor: Box, pane: Box, keyboard: Box | null = null): Box | null {
+  const seen = common(floor, pane);
+  const { w, h } = common(box, seen);
+  // Less than a pixel of it is nothing that is seen: a floor is scrolled to parts of one.
+  return w < 1 || h < 1 ? null : noteBy(box, size, seen, pane, keyboard);
+}
+
+/** The machine whose steps are shown, and the step of it that was asked for; or the place on the line that was pressed. That it is marked is
+ *  one thing, and that its note is open another: a note comes only where a person pressed a box. */
+export class Picked {
+  role: string | null = null;
+  step: string | null = null;
+  /** A station by its id, or an end of the line. */
+  place: string | null = null;
+  /** Whether the note of what is marked is open. */
+  noted = false;
+  /** Whether the hall was opened for it, and is to have the keyboard once it is drawn. */
+  wanted = false;
+  private readonly heard = new Set<() => void>();
+  listen = (heard: () => void): (() => void) => (this.heard.add(heard), () => void this.heard.delete(heard));
+  private be(role: string | null, step: string | null, place: string | null, noted: boolean): void {
+    [this.role, this.step, this.place, this.noted] = [role, step, place, noted];
+    for (const one of this.heard) one();
+  }
+  /** Marks the machine of a step for a lesson that opened the hall: nobody pressed it, so no note comes. */
+  show(role: string, step: string): void {
+    this.be(role, step, null, false);
+  }
+  /** A person pressed a box. Its note comes; where that was open already, the note and the mark go. */
+  press(what: 'role' | 'place', id: string): void {
+    if (this[what] !== id) this.be(what === 'role' ? id : null, null, what === 'place' ? id : null, true);
+    else if (this.noted) this.be(null, null, null, false);
+    else this.be(this.role, this.step, this.place, true);
+  }
+  /** Puts away the note, and once that is away the mark. Says whether there was either. */
+  away(): boolean {
+    if (this.role === null && this.place === null) return false;
+    if (this.noted) this.be(this.role, this.step, this.place, false);
+    else this.be(null, null, null, false);
+    return true;
+  }
+  /** Puts an open note away each time the shift begins to play, by whatever began it, and leaves the mark. One opened as it plays stays.
+   *  `before` is told first: what goes may have the keyboard. */
+  follow(player: { playing(): boolean; listen(heard: () => void): () => void }, before: () => void = () => {}): () => void {
+    let played = player.playing();
+    return player.listen(() => {
+      const was = played;
+      played = player.playing();
+      if (!played || was || !this.noted) return;
+      before();
+      this.be(this.role, this.step, this.place, false);
+    });
+  }
+}

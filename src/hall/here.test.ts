@@ -72,7 +72,7 @@ test('a machine is a button with a name, an area not in this version among them,
 test('a station, and either end of the line, is a button with its name too', () => {
   const panel = code('./panel.tsx');
   assert.match(panel, /const places = \[\{ id: ENDS\[0\], box: hall\.entrance \}, \.\.\.hall\.stations, \{ id: ENDS\[1\], box: hall\.dock \}\];/);
-  assert.match(panel, /places\.map\(\(\{ id, box: at \}\) => \(\s*<button[^>]*type="button"[^>]*aria-pressed=\{picked\.place === id\}\s*aria-label=\{stationSaid\(now, id\)\?\.name\}/);
+  assert.match(panel, /places\.map\(\(\{ id, box: at \}\) => \(\s*<button[^>]*type="button"[^>]*aria-pressed=\{picked\.place === id\}\s*aria-expanded=\{picked\.place === id && picked\.noted\}\s*aria-label=\{stationSaid\(now, id\)\?\.name\}/);
 });
 
 /** A component of the panel, whole. */
@@ -80,7 +80,7 @@ const part = (name: string): string => code('./panel.tsx').match(new RegExp(`\\n
 
 test('what is pressed is said in one place that is read out, its name first, and that place is over the floor', () => {
   const said = part('Said');
-  assert.match(said, /const said = pressedSaid\(now, on\.picked\);/);
+  assert.match(said, /const said = on\.picked\.noted \? pressedSaid\(now, on\.picked\) : null;/, 'and only while its note is open');
   assert.match(said, /<div role="status">\s*\{said && \(\s*<>\s*<strong>\{said\.name\}<\/strong>\s*<p>\{said\.says\}<\/p>/);
   assert.equal(said.match(/role="status"/g)?.length, 1);
   assert.match(said, /<\/div>\s*\{said\?\.steps && \(\s*<button type="button"/, 'the way to the steps is no part of what is read out');
@@ -101,7 +101,37 @@ test('Esc puts away what is said of a box that was pressed, and is let be where 
   assert.equal(hallKey({ key: 'Escape' }, player, away), true);
   assert.equal(hallKey({ key: 'Escape' }, player, away), false, 'then it is for whoever else hears it');
   // What goes with it may have the keyboard, and the box has it then.
-  assert.match(code('./panel.tsx'), /closest\('\.hall-said, \.hall-part\.is-steps'\)\) box\.current!\.querySelector<HTMLElement>\(PRESSED\)\?\.focus\(\);\s*picked\.pick\(null\);/);
+  const panel = code('./panel.tsx');
+  assert.match(panel, /if \(document\.activeElement\?\.closest\(goes\)\) box\.current!\.querySelector<HTMLElement>\(PRESSED\)\?\.focus\(\);/);
+  assert.match(panel, /toBox\('\.hall-said, \.hall-part\.is-steps'\);\s*return picked\.away\(\);/);
+});
+
+test('a lesson marks a machine and presses nothing, a press is a person’s, and a note goes as the shift begins to play', () => {
+  assert.match(code('./here.tsx'), /picked\.show\(step\.split\('\.'\)\[0\]!, step\);/);
+  assert.doesNotMatch(code('./here.tsx'), /picked\.press\(/);
+  const panel = code('./panel.tsx');
+  assert.match(panel, /aria-pressed=\{picked\.role === id\}\s*aria-expanded=\{picked\.role === id && picked\.noted\}/, 'that it is marked is told apart from its note being open');
+  assert.match(panel, /onClick=\{\(\) => picked\.press\('role', id\)\}/);
+  assert.match(panel, /onClick=\{\(\) => picked\.press\('place', id\)\}/);
+  assert.match(panel, /useEffect\(\(\) => \(player \? picked\.follow\(player, \(\) => toBox\('\.hall-said'\)\) : undefined\), \[player\]\);/);
+});
+
+test('the sentence of the minute stands after the signs, clear of the tips that open under the bar, and not over the bar', () => {
+  assert.match(code('./panel.tsx'), /<TransportBar [^\n]*\s*<\/div>\s*(\{\}\s*)?\{signs\.length > 0 && \(\s*<ul class="hall-signs"[\s\S]*?<\/ul>\s*\)\}\s*<MinuteSaid /);
+  assert.match(rule('.hall-transport + .hall-says'), /margin-top: calc\(41px \* var\(--mg-size\)\);/, 'where there are no signs their room is left free');
+});
+
+test('a box the keyboard reaches is brought in whole with the least scrolling, and under a mouse the floor stays where it is', () => {
+  const panel = code('./panel.tsx');
+  assert.match(panel, /const bring = \(one: Element\) => one\.scrollIntoView\(\{ block: 'nearest', inline: 'nearest' \}\);/);
+  assert.match(panel, /if \(\(target as Element\)\.matches\('\.hall-press:focus-visible'\)\) bring\(target as Element\);/);
+  assert.match(panel, /<div class="hall-floor"[^\n]* onFocusIn=\{reached\}>/);
+  assert.equal(panel.match(/\bbring\(/g)?.length, 2, 'for the box that is reached, and for the one whose note is, and nowhere else');
+});
+
+test('a note out of sight with its box takes no press, and is let be for the keyboard', () => {
+  assert.match(rule('.hall-said[data-out]'), /opacity: 0;\s*pointer-events: none;/);
+  assert.match(part('Said'), /if \(its\.hasAttribute\('data-out'\) && its\.contains\(document\.activeElement\)\) return bring\(pressed\), put\(\);/);
 });
 
 test('that this is all for now is said in the hall, and under the right answer of the last lesson', () => {
