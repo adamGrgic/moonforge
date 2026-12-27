@@ -7,22 +7,12 @@ import { Pointed } from './panels.tsx';
 import type { Drawing, Frames, Steps } from './program.ts';
 import { languageOf } from './colours.ts';
 import { RUN_BUTTON, STOP_BUTTON } from './page.ts';
-import { languageNamed, linesOf, placeSaid, seenOf, stepsOf } from './program.ts';
+import { languageNamed, linesOf, seenOf, stepsOf } from './program.ts';
 import type { Ran } from './programs.ts';
+import { went } from './programs.ts';
 import type { ToolPacks } from './toolpacks.ts';
 import { PackOffer } from './toolpackview.tsx';
 
-const time = (ms: number): string => (ms < 1000 ? `${Math.max(1, Math.round(ms))} ms` : `${(ms / 1000).toFixed(1)} s`);
-
-/** How the last run went, in a line. */
-export function went({ came, refused, busy }: Ran): string {
-  if (busy) return 'Running…';
-  if (refused) return refused;
-  if (!came) return 'Not run yet.';
-  if (came.stage === 'build') return 'It could not be built.';
-  if (came.stopped) return `Stopped after ${time(came.ms)}${came.by ? placeSaid(came) : ''}.`;
-  return `${came.exit === 0 ? 'Ran' : 'It broke'} in ${time(came.ms)}${came.built_ms ? `, after ${time(came.built_ms)} of building` : ''}${placeSaid(came)}.`;
-}
 /** Run, and while the program runs where it can be stopped, Stop in its place: the same button, so that the keyboard stays on it. */
 export function RunOrStop({ bench, id, onRun }: { bench: Bench; id: string; onRun: () => void }) {
   const isStop = bench.programs.stops(id);
@@ -189,9 +179,9 @@ export function Output({ app, bench, packs, offer = true }: { app: MoonGlass; be
   return (
     <div class="mf-see mf-output" aria-busy={ran.busy}>
       <p class="mf-says" role="status" data-failed={failed(ran) ? '' : undefined}>
-        {went(ran)}
+        {went(ran, true)}
         {old && !ran.busy && !ran.refused && ' The code was changed since.'}
-        {nothing && !ran.busy && ' It printed nothing.'}
+        {nothing && !ran.busy && !ran.refused && ' It printed nothing.'}
       </p>
       {/* On the page a pack is offered at the top of its cell, and Output holds only how it ran and what it printed. */}
       {packs && offer && <PackOffer packs={packs} language={languageNamed(source.name).id} failed={(error) => app.toasts.add(error.message, { kind: 'error' })} />}
