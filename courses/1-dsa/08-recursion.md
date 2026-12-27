@@ -128,12 +128,12 @@ def hanoi(n, start, goal, other, moves):
 ## Follow the calls
 Recursion is easier to trust once you have followed it by hand, once. Take `hanoi(2, 'A', 'C', 'B', moves)`.
 
-Write each call on its own line, indented under the one that made it, with its four pins. Note each move where it happens.
+Write each call on its own line, indented under the one that made it, with its number of discs and its three pins. Note each move where it happens.
 
 - `hanoi(0, …)` is a call too, and it does nothing.
 - How many calls are there for 3 discs, counting those?
 
-> **Then.** Write the moves for 2 discs in `MOVES`, and the number of calls for 3 in `CALLS`. Then run it.
+> **Then.** Write the moves for 2 discs in `MOVES`, each as a pair: from B to A is `('B', 'A')`. Write the number of calls for 3 in `CALLS`. Then run it.
 
 ```python start by_hand.py
 MOVES = []
@@ -155,14 +155,22 @@ def counted(n):
         hanoi(n - 1, other, goal, start)
     hanoi(n, 'A', 'C', 'B')
     return moves, calls
-check('the moves for 2', lambda: MOVES, counted(2)[0])
-check('the calls for 3', lambda: CALLS, counted(3)[1])
+check('the moves for 2', lambda: [tuple(one) for one in MOVES] == counted(2)[0])
+check('the calls for 3', lambda: CALLS == counted(3)[1])
 ```
 ```done
 A to B, A to C, B to C; and 15 calls, of which 8 do nothing. Each call makes two more, so the calls double with each disc, as the moves do.
 ```
 ```python answer
 MOVES = [('A', 'B'), ('A', 'C'), ('B', 'C')]
+CALLS = 15
+```
+```python answer as-lists
+MOVES = [['A', 'B'], ['A', 'C'], ['B', 'C']]
+CALLS = 15
+```
+```python answer as-words
+MOVES = ['AB', 'AC', 'BC']
 CALLS = 15
 ```
 
@@ -192,6 +200,20 @@ check('in at most 8', lambda: power(2, 10)[1] <= 8, True)
 check('3 to the 1,000', lambda: power(3, 1000)[0], 3 ** 1000)
 check('in at most 20', lambda: power(3, 1000)[1] <= 20, True)
 check('to the 0 and the 1', lambda: (power(5, 0)[0], power(7, 1)[0]), (1, 7))
+class Number(int):
+    made = 0
+    def __mul__(self, other):
+        Number.made += 1
+        return Number(int(self) * int(other))
+    __rmul__ = __mul__
+    def __pow__(self, n):
+        Number.made += max(0, n - 1)
+        return Number(int(self) ** n)
+def made():
+    Number.made = 0
+    power(Number(3), 1000)
+    return Number.made
+check('at most 20 are really made, counted from outside', lambda: made() <= 20)
 ```
 ```done
 About 16 instead of 1,000: O(log n). Every secure web page is opened with powers of numbers hundreds of digits long, worked out just so.
@@ -202,6 +224,28 @@ def power(x, n):
         return 1, 0
     half, times = power(x, n // 2)
     value, times = half * half, times + 1
+    if n % 2:
+        value, times = value * x, times + 1
+    return value, times
+```
+```python answer the-square-first
+def power(x, n):
+    if n == 0:
+        return 1, 0
+    if n == 1:
+        return x, 0
+    if n % 2:
+        value, times = power(x, n - 1)
+        return x * value, times + 1
+    value, times = power(x * x, n // 2)
+    return value, times + 1
+```
+```python fails made-twice-and-counted-once
+def power(x, n):
+    if n == 0:
+        return 1, 0
+    value = power(x, n // 2)[0] * power(x, n // 2)[0]
+    times = power(x, n // 2)[1] + 1
     if n % 2:
         value, times = value * x, times + 1
     return value, times
@@ -337,9 +381,9 @@ def adding_up(a, target):
 ## Choices as bits
 There is a way with no recursion at all. Count from 0 up to 2ⁿ - 1 in binary. Each number is one choice: bit i says whether thing i is in.
 
-For three things, 5 is `101`: the first and the third. So the numbers 0 to 7 are the 8 choices, each once.
+Bits are counted from the right, and the first is bit 0. So for three things, 6 is `110`: the first is out, the second and the third are in. The numbers 0 to 7 are the 8 choices, each once.
 
-`mask >> i & 1` is bit i of `mask`.
+`mask >> i & 1` is bit i of `mask`: `>> i` drops the last i bits, and `& 1` keeps only the last of those left. The program prints each number turned round, so that its first digit stands for the first thing.
 
 > **Then.** Write `by_bits(a)`, giving the choices in the order of the numbers 0, 1, 2 and on.
 
@@ -465,6 +509,20 @@ def quick():
     found = orders(['A'] * 9 + ['B'])
     return len(found) == 10 and time.perf_counter() - began < 1
 check('nine A\'s and a B within a second', quick)
+class Kind(str):
+    asked = 0
+    def __eq__(self, other):
+        Kind.asked += 1
+        return str.__eq__(self, other)
+    def __hash__(self):
+        Kind.asked += 1
+        return str.__hash__(self)
+def never_twice():
+    a = [Kind(one) for one in 'AAAAAAAB']
+    Kind.asked = 0
+    found = orders(a)
+    return len(found) == 8 and Kind.asked <= 10_000
+check('no order is made twice, not even to throw it away', never_twice)
 ```
 ```done
 Try kinds, not things, and no repeat is ever made. Choosing what to branch on is half of every search.
@@ -494,6 +552,39 @@ def orders(a):
     next()
     return out
 ```
+```python answer each-kind-once-at-a-place
+import time
+
+
+def orders(a):
+    out, line, used = [], [], [False] * len(a)
+
+    def go():
+        if len(line) == len(a):
+            out.append(line[:])
+            return
+        tried = []
+        for i, one in enumerate(a):
+            if used[i] or one in tried:
+                continue
+            tried.append(one)
+            used[i] = True
+            line.append(one)
+            go()
+            line.pop()
+            used[i] = False
+
+    go()
+    return out
+```
+```python fails made-and-thrown-away
+import time
+from itertools import permutations
+
+
+def orders(a):
+    return [list(one) for one in set(permutations(a))]
+```
 
 ## The order after this one
 Write all the orders of 1, 2, 3 as words in a dictionary: 123, 132, 213, 231, 312, 321. Which comes **after** 132?
@@ -501,7 +592,7 @@ Write all the orders of 1, 2, 3 as words in a dictionary: 123, 132, 213, 231, 31
 There is a way to step from one to the next, with no search:
 
 1. From the right, find the first number smaller than the one after it.
-2. Swap it with the smallest number on its right that is larger than it.
+2. Swap it with the smallest number on its right that is larger than it. If that one is there twice, take the one farther right.
 3. Turn round everything right of where it was.
 
 If step 1 finds nothing, this was the last order.
@@ -550,6 +641,17 @@ def next_order(a):
     a[i], a[j] = a[j], a[i]
     a[i + 1:] = a[i + 1:][::-1]
     return True
+```
+```python answer word-for-word
+def next_order(a):
+    for i in range(len(a) - 2, -1, -1):
+        if a[i] < a[i + 1]:
+            smallest = min(one for one in a[i + 1:] if one > a[i])
+            j = max(at for at in range(i + 1, len(a)) if a[at] == smallest)
+            a[i], a[j] = a[j], a[i]
+            a[i + 1:] = reversed(a[i + 1:])
+            return True
+    return False
 ```
 
 # Give up early
@@ -866,7 +968,8 @@ print(greedy([1, 3, 4], 6), 'coins by greedy, and', fewest([1, 3, 4], 6), 'at be
 check('greedy for 6 of 1, 3, 4', lambda: greedy([1, 3, 4], 6), 3)
 check('greedy for 37 of 1, 5, 10, 20', lambda: greedy([1, 5, 10, 20], 37), 5)
 check('greedy for nothing', lambda: greedy([1, 5], 0), 0)
-check('the first amount it gets wrong', lambda: FIRST_WRONG, next(a for a in range(1, 100) if greedy([1, 5, 12], a) > fewest([1, 5, 12], a)))
+check('greedy with the coins in no order', lambda: greedy([3, 4, 1], 6), 3)
+check('the first amount it gets wrong', lambda: FIRST_WRONG == next(a for a in range(1, 100) if greedy([1, 5, 12], a) > fewest([1, 5, 12], a)))
 ```
 ```done
 15: greedy pays 12, 1, 1 and 1, and three 5s will do. One example is all it takes to show a greedy way is wrong.
@@ -885,6 +988,48 @@ def fewest(coins, amount):
 def greedy(coins, amount):
     count = 0
     for coin in sorted(coins, reverse=True):
+        count += amount // coin
+        amount %= coin
+    return count
+
+
+FIRST_WRONG = 15
+```
+```python answer a-coin-at-a-time
+from functools import cache
+
+
+def fewest(coins, amount):
+    @cache
+    def best(left):
+        return 0 if left == 0 else 1 + min(best(left - c) for c in coins if c <= left)
+    return best(amount)
+
+
+def greedy(coins, amount):
+    count = 0
+    while amount:
+        amount -= max(coin for coin in coins if coin <= amount)
+        count += 1
+    return count
+
+
+FIRST_WRONG = 15
+```
+```python fails turned-round-and-not-sorted
+from functools import cache
+
+
+def fewest(coins, amount):
+    @cache
+    def best(left):
+        return 0 if left == 0 else 1 + min(best(left - c) for c in coins if c <= left)
+    return best(amount)
+
+
+def greedy(coins, amount):
+    count = 0
+    for coin in coins[::-1]:
         count += amount // coin
         amount %= coin
     return count
