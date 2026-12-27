@@ -60,6 +60,15 @@ check('a chain of 500 jobs', lambda: finish({f'j{i}': (i % 7, [f'j{i - 1}'] if i
 check('500 jobs, each waiting for up to three', lambda: finish({f'j{i}': ((i * 7) % 10, [f'j{j}' for j in sorted({i - 1, i // 2, i - 7}) if 0 <= j < i]) for i in range(500)}), 2250)
 check('500 jobs and one ring among them', lambda: finish({**{f'j{i}': (1, [f'j{i - 1}'] if i else []) for i in range(499)}, 'j0': (1, ['j498'])}), None)
 ```
+```hint
+When you come to a job, what must you know already, to say when it ends? With which jobs can you begin?
+```
+```hint
+A job begins once the last of those it waits for has ended. So take a job only when all of those are worked out, and keep when each one ends.
+```
+```hint
+Each job you finish may free others: count, for every job, how many it still waits for. Once nothing more can be taken, what is true of the jobs in a ring?
+```
 ```done
 It is the longest way through the jobs, counted in time: the critical path, as planners call it. Another way works each job's end out by calling itself on the jobs it waits for, remembering each, and finds a ring by a job that is met again while it is still being worked out.
 ```
@@ -146,6 +155,15 @@ check('100,000 meetings, a few at once', lambda: _plan(_many(100_000, 40)), 'a p
 check('100,000 meetings, one after another', lambda: _plan([(i, i + 1) for i in reversed(range(100_000))]), 'a plan with 1 room')
 check('100,000 meetings, many at once', lambda: _plan(_many(100_000, 300_000)), 'a plan with 30006 rooms')
 ```
+```hint
+Take the meetings in the order they begin. When the next one begins, what do you have to know of the rooms in use?
+```
+```hint
+A room is free again once its meeting has ended. If the meeting that ends first still goes on, no room is free, and a new one is needed.
+```
+```hint
+A heap can hold each meeting that goes on, with its end and its room, the earliest end on top. Remember where each meeting stood in the list, since the answer is in that order.
+```
 ```done
 Sorted by their beginnings, each meeting takes a room that was freed, and the heap says which frees first. Another way sorts beginnings and ends together, an end before a beginning at the same time, and hands out rooms from a stack of those left free.
 ```
@@ -208,6 +226,15 @@ check('200,000 numbers from -4 to 4', lambda: stretches(_drawn(200_000, -4, 4, 3
 check('200,000 numbers, all the same', lambda: stretches([2] * 200_000, 10_000), 195_001)
 check('200,000 numbers, all above zero', lambda: stretches(_drawn(200_000, 1, 9, 4), 5000), 39_908)
 check('200,000 numbers up to a million', lambda: stretches(_drawn(200_000, -1_000_000, 1_000_000, 5), 0), 4)
+```
+```hint
+Add up as you go, and write down the sum so far after each number. What do two of those sums tell you about the numbers between them?
+```
+```hint
+A stretch that ends here comes to `k` where some earlier sum is the sum so far less `k`. How many earlier sums were that?
+```
+```hint
+A table can hold how often each sum has been seen. Which sum has been seen once before the first number?
 ```
 ```done
 One walk, and a table of the sums seen so far. Another way sorts the sums with their places, and searches them. A window that slides cannot do it: numbers may be below zero.
@@ -278,6 +305,18 @@ check('below zero', lambda: _fed([-3, -1, -2, 4, -5, 0]), [-3, -3, -2, -2, -2, -
 check('two streams at once', _two, [1, 100, 1, 50, 2])
 check('200,000 numbers, the middles added up', _long, -9_478_694_126)
 ```
+```hint
+Only the middle is asked for. Do you need all the numbers in order for that, or only to know which are below it and which above?
+```
+```hint
+Keep the numbers in two halves, the lower and the upper. Which number of each half can be the middle, and what gives it to you quickly?
+```
+```hint
+Two heaps do it. Python's has its smallest on top: what can you put in, in place of each number, so that the largest comes first?
+```
+```hint
+After each number two things must hold. Nothing in the lower half is above anything in the upper, and the lower has as many numbers as the upper, or one more.
+```
 ```done
 Two heaps: the lower half with its largest on top, and the upper half with its smallest on top. The middle is always on top of one. Another way keeps a tree that is searched, and counts how many stand under each node.
 ```
@@ -337,6 +376,15 @@ check('a way round and back', lambda: cheapest({'a': {'b': 1}, 'b': {'a': 1, 'c'
 check('a chain of 20,000 places', lambda: cheapest({i: {i + 1: (i * 7) % 10 + 1} for i in range(19_999)} | {19_999: {}}, 0, 19_999), 109_986)
 check('300 places, each joined to every other', lambda: cheapest({i: {j: (i * 31 + j * 17) % 1000 + 1 for j in range(300) if j != i} for i in range(300)}, 7, 9), 0)
 check('20,000 places and 100,000 roads', lambda: cheapest(_town(20_000, ((7, 1), (13, 5), (1, 1), (101, 3), (37, 11))), 0, 19_999), 88)
+```
+```hint
+Two ways come to the same place at the same cost. One still has the ride to use, and the other has used it. Is one as good as the other?
+```
+```hint
+So count each place as two: reached with the ride still to use, and reached with it used. In which ways can you take a road from each, and what does it cost?
+```
+```hint
+Go through them as in "When the links have lengths". The heap holds a cost, a place, and whether the ride was used. What is settled is the last two together, never the place alone.
 ```
 ```done
 Each place is reached twice over: with the ride still to use, and with it used, and the heap goes through both. Another way finds the cheapest from the start to every place, and from every place to the end along the roads turned round, and tries each road free between the two.

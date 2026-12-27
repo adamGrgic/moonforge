@@ -1,5 +1,5 @@
 // What an agent beside the person may do with what runs: play or pause the run of the code worked on and change its speed, run a
-// program and stop it, check an answer, and play, step and set a simulation. Each is done as the person's command does it, in
+// program and stop it, check an answer, open a hint, and play, step and set a simulation. Each is done as the person's command does it, in
 // the part that is before them, since it is their screen that shows it. Pure but for what it is handed.
 
 import type { ImmediatePanel } from '../../moonglass/src/core/immediate.ts';
@@ -41,6 +41,17 @@ export interface Driving {
   /** The simulation that was opened last, where there is one. */
   simulation: () => Simulated | null;
   open: (panel: string) => void;
+  /** Says to the person that a hint was opened for them, with the Undo that closes it again (`Bench.showHint`). */
+  hinted?: (says: string, back: () => string | null) => void;
+}
+
+/** Why no hint can be shown of the file that is worked on, in a sentence; null where one can. */
+export function noHint(bench: Bench): string | null {
+  const { code } = bench;
+  if (!code) return 'There is no code open, so there is no hint to show.';
+  const { open, of } = bench.hintsOf(code.id);
+  if (!of) return `${code.name} has no hints.`;
+  return open.length < of ? null : `Every hint of ${code.name} is open.`;
 }
 
 /** A value as the agent said it, made what a control holds: a number in its range, a switch, or one of its words. */
@@ -104,7 +115,7 @@ function whole(given: unknown, name: string, most = Infinity): number {
 /** Said where a page is asked for what only a model of the contract has. */
 const PAGE_ONLY = 'This simulation is a page: it has no steps to go back to and no seed. One written to the contract (simContract) has both.';
 
-export const drivesOn = ({ bench, check, run, simulation, open }: Driving): Act[] => [
+export const drivesOn = ({ bench, check, run, simulation, open, hinted }: Driving): Act[] => [
   {
     name: 'play',
     takes: 'on=true',
@@ -156,6 +167,19 @@ export const drivesOn = ({ bench, check, run, simulation, open }: Driving): Act[
       const told = (answer: Answer | null | void) =>
         !answer ? 'It has nothing to get right: they try it and look.' : !verdictOf(answer) ? answer.says : `${answer.right ? 'It is right' : 'Not yet'}: ${saidOf(answer)}`;
       return { asked: 'It is being checked.', then: bench.asAgent(check).then((answer) => ({ done: told(answer) })) };
+    },
+  },
+  {
+    name: 'hint',
+    takes: '',
+    shows: true,
+    says: 'Opens the next hint of the program they work on, as Show a hint under Check my answer does; they can undo it. screen.md says how many are open of how many. Where they are stuck and a hint is left, offer it, and open it only once they say yes or ask for one.',
+    run: () => {
+      const why = noHint(bench);
+      if (why) return why;
+      const { n, of, words, back } = bench.showHint(bench.code!.id)!;
+      hinted?.(`The agent opened hint ${n} of ${of}`, back);
+      return { done: `Hint ${n} of ${of} is open: ${words}` };
     },
   },
   {

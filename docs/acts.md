@@ -17,6 +17,7 @@ only in the part before them. `./moonforge do` does the same acts from the comma
 | `lab.next` | Next lesson | `alt+n` | `go` (to=next) |
 | `lab.back` | Lesson before | `alt+b` | `go` (to=back) |
 | `lab.check` | Check my answer | `mod+shift+enter` | `check` |
+| `lab.hint` | Show a hint | `alt+h` | `hint` |
 | `cell.run` | Run this cell | `mod+enter` | `run` |
 | `pack.install` | Install what this lesson runs on |  | none: Only the person’s own press downloads a pack, accepting its maker’s licence; and only theirs removes what they installed. |
 | `pack.remove` | Remove what this lesson runs on |  | none: Only the person’s own press downloads a pack, accepting its maker’s licence; and only theirs removes what they installed. |
@@ -246,4 +247,5 @@ Each is said by `mw emit` of the app's act topic, as the agent is told: `act=NAM
 | `run` |  | Runs the cell in focus, as Run under it and Ctrl+Enter do: a program in the page, where its language runs there, or on their computer (its first run asks them first), a shader drawn again, a recipe cooked, assembly to its end. screen.md says what came of it. |
 | `stop` |  | Stops the program that runs in the page, as Stop in place of Run does. What it printed is kept. One that runs on their computer ends by itself after ten seconds. |
 | `check` |  | Checks the answer of the lesson that is open, as Check my answer does. screen.md says what it found once it is done. |
+| `hint` |  | Opens the next hint of the program they work on, as Show a hint under Check my answer does; they can undo it. screen.md says how many are open of how many. Where they are stuck and a hint is left, offer it, and open it only once they say yes or ask for one. |
 | `sim` | `do=play` | Plays the simulation that is open as its bar does: do=play, pause, step, back (one step back), again (start again), faster, slower, page (all of the room, or as its page was made) or controls (shows or hides them). set=NAME value=… sets what it names, and press=NAME presses what it can be pressed for; screen.md lists both. One written to the contract also takes seed=N (begun again with that seed) and at=N (goes to step N). |

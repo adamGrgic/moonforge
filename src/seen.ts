@@ -119,6 +119,13 @@ const FENCED: Readonly<Record<Exclude<Code, 'program'>, string>> = { assembly: '
 /** What a cell is called where it is spoken of: its file's name, or its kind. */
 const cellName = (piece: Piece): string => (piece.file ? `${piece.name} (${piece.kind}, id ${piece.file})` : `a block of ${piece.kind}`);
 
+/** How many hints of a file are open and the words of those, which they have read: of one that is not open, only that there is one. Nothing
+ *  where it has none. */
+function hintsSaid(bench: Bench, file: string): string[] {
+  const { open, of } = bench.hintsOf(file);
+  return of ? [[`Hints opened: ${open.length} of ${of}.`, ...(open.length ? [open.map((one, at) => `${at + 1}. ${one}`).join('\n')] : [])].join('\n\n')] : [];
+}
+
 /** A piece of assembly as it stands on the page: nothing until it is stepped, and then that step, its next line and its registers. */
 function standsOnPage(bench: Bench, page: OnPage, at: number): { next: number; said: string } {
   const piece = page.pieces[at]!;
@@ -176,6 +183,7 @@ function pageOf(bench: Bench, page: OnPage): string {
       if (busy) said.push(RUNS_NOW);
       if (came || !busy) said.push(came ? `Its last run${ran === bench.codeOf(piece.file) ? '' : ', of the code before they changed it'}: ${came.stopped ?? `it ended with ${came.exit} after ${came.ms} ms.`}\n\n\`\`\`\n${cut(came.output)}\n\`\`\`${came.errors.trim() ? `\n\nErrors:\n\n\`\`\`\n${cut(came.errors)}\n\`\`\`` : ''}` : 'They have not run it yet.');
     }
+    if (piece.file) said.push(...hintsSaid(bench, piece.file));
     return said.filter(Boolean).join('\n\n');
   });
   const into = focused === null ? `No cell is in focus: ${lesson ? 'the lesson has no code' : 'there is no code here'}.` : `Cell ${focused + 1} is in focus: Run, Check my answer and the keys are about it, and act=step and act=point work in it. act=go piece=N puts another in focus.`;
@@ -262,6 +270,7 @@ export function screenOf(bench: Bench, { open, chosen, where, projects = '', als
   if (lesson) said.push(`## ${ahead ? 'The lesson open behind it, which they do not see now' : 'The lesson beside it'}: ${bench.tree.titleOf(lesson)}\n\n${bench.codeOf(lesson.id)}`);
   if (open.includes('Notebook')) said.push(notebookOf(bench, !!ahead));
   if (open.includes('Artifacts') && bench.artifact) said.push(artifactOf(bench));
+  if (code) said.push(...hintsSaid(bench, code.id));
   if (bench.answer) said.push(`The last Check my answer: ${bench.answer.right ? 'right' : 'not yet'}. It said: ${saidOf(bench.answer)}`);
   if (!code) return said.join('\n\n');
   if (ahead) said.push(`## The file open behind it, which they do not see now: ${code.name} (${code.kind}, id ${code.id})`);

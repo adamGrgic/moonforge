@@ -49,10 +49,10 @@ const addsNothing = (step: Partial<Raw>): boolean => step?.on === true && step.s
 const runs = (one: Partial<Raw>, bare = false): boolean => (words(one?.start) || bare) && words(one.file) && (endingOf(one.file) in LANGUAGES || endingOf(one.file) in OWN) && (one.hall === undefined || isNeed(one.hall));
 /** A lesson or a step as a lab: a shader or a recipe by the ending of its file, else a program with its checks. */
 function labOf(one: Raw): ProgramLab | ShaderLab | RecipeLab {
-  const { group: _, steps: __, examples: ___, figures: ____, was: _____, earlier: ______, ever: _______, ...rest } = one;
-  const on = one.on === true ? { on: true as const } : {};
-  if (!(endingOf(one.file) in OWN)) return { ...(rest as ProgramLab), kind: 'program' as const, ...on };
-  const lab = { kind: OWN[endingOf(one.file)]!, id: one.id, title: one.title, lesson: one.lesson, start: one.start, file: one.file, ...on };
+  const { group: _, steps: __, examples: ___, figures: ____, was: _____, earlier: ______, ever: _______, hints, ...rest } = one;
+  const more = { ...(one.on === true ? { on: true as const } : {}), ...(Array.isArray(hints) && hints.length && hints.every(words) ? { hints: [...hints] } : {}) };
+  if (!(endingOf(one.file) in OWN)) return { ...(rest as ProgramLab), kind: 'program' as const, ...more };
+  const lab = { kind: OWN[endingOf(one.file)]!, id: one.id, title: one.title, lesson: one.lesson, start: one.start, file: one.file, ...more };
   return lab.kind === 'shader' ? { ...lab, kind: 'shader', ...shaderCheckOf(one) } : { ...lab, kind: 'recipe' };
 }
 

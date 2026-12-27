@@ -72,7 +72,7 @@ import { lineOf } from './dropping.ts';
 import { backSaid, waitsSaid } from './steps.ts';
 import { makesOn, placeOf, projectsSaid } from './making.ts';
 import { ASKS_FIRST, changesFreely, changesOn, takenBack } from './changing.ts';
-import { drivesOn, simulationSaid } from './driving.ts';
+import { drivesOn, noHint, simulationSaid } from './driving.ts';
 import { askChange } from './offerview.tsx';
 import { lessonNamed } from './tidy.ts';
 import type { Code, Component, Kind } from './tree.ts';
@@ -599,6 +599,10 @@ const app: Template = {
           run: () => runCell(),
           simulation: playingNow,
           open: (id) => app.openView(id),
+          hinted: (says, back) => app.toasts.add(says, { ms: UNDO_MS, action: { label: 'Undo', run: () => {
+            const why = back();
+            if (why) say(why);
+          } } }),
         }),
       ],
     });
@@ -865,6 +869,14 @@ const app: Template = {
     app.commands.add({ id: 'lab.next', name: 'Next lesson', run: () => go(1) });
     app.commands.add({ id: 'lab.back', name: 'Lesson before', run: () => go(-1) });
     app.commands.add({ id: 'lab.check', name: 'Check my answer', run: () => void check().catch((error: Error) => app.toasts.add(error.message, { kind: 'error' })) });
+    // The next hint of the program worked on, opened and brought into sight.
+    app.commands.add({ id: 'lab.hint', name: 'Show a hint', run: () => {
+      const why = noHint(bench);
+      if (why) return say(why);
+      const { id } = bench.code!;
+      bench.showHint(id);
+      requestAnimationFrame(() => document.querySelector(`.mf-hints[data-file="${id}"] li:last-child`)?.scrollIntoView({ block: 'nearest' }));
+    } });
     // A cell run and shown, with no score: the piece in focus on the page; beside the panels, the program, or the run to its end.
     app.commands.add({ id: 'cell.run', name: 'Run this cell', run: () => void (runCell() || say('There is nothing here to run.')) });
     bench.programs.stands = stands;
@@ -919,7 +931,7 @@ const app: Template = {
     playedCommands(app, say);
     bind(PLAYED_KEYS);
     app.commands.add({ id: 'transport.start', name: 'Back to the start', run: () => bench.run.timeline!.seek(0, true) });
-    bind({ 'mod+enter': 'cell.run', 'mod+shift+enter': 'lab.check', 'alt+n': 'lab.next', 'alt+b': 'lab.back', 'alt+shift+r': 'lab.fresh', 'alt+p': 'transport.play', 'alt+.': 'transport.step', 'alt+,': 'transport.back', 'alt+home': 'transport.start', 'alt+=': 'transport.faster', 'alt+-': 'transport.slower' });
+    bind({ 'mod+enter': 'cell.run', 'mod+shift+enter': 'lab.check', 'alt+h': 'lab.hint', 'alt+n': 'lab.next', 'alt+b': 'lab.back', 'alt+shift+r': 'lab.fresh', 'alt+p': 'transport.play', 'alt+.': 'transport.step', 'alt+,': 'transport.back', 'alt+home': 'transport.start', 'alt+=': 'transport.faster', 'alt+-': 'transport.slower' });
     const apart = (panel: string, way: 'window' | 'browser') => void openApart(panel, way).catch((error: Error) => app.toasts.add(error.message, { kind: 'error' }));
     const big = (panel: string) => {
       const seen = () => document.getElementById(`view-${panel}`);
@@ -1091,7 +1103,7 @@ const app: Template = {
       ),
       menus: gearOf([
         { name: 'Project', items: ['new.lesson', 'new.notebook', 'new.assembly', 'new.shader', 'new.recipe', 'new.program', 'new.folder', '-', 'component.rename', 'component.copy', 'component.remove', '-', 'part.new', 'part.rename', 'part.remove', '-', 'project.new', 'project.rename', 'project.remove', '-', 'names.tidy'] },
-        { name: 'Lesson', items: ['code.says', 'notebook.open', '-', 'lab.next', 'lab.back', '-', 'lab.check', 'lab.fresh'] },
+        { name: 'Lesson', items: ['code.says', 'notebook.open', '-', 'lab.next', 'lab.back', '-', 'lab.check', 'lab.hint', 'lab.fresh'] },
         { name: 'Run', items: ['program.run', 'program.stop', 'pack.install', 'pack.remove', '-', 'transport.play', 'transport.step', 'transport.back', 'transport.start', '-', 'transport.faster', 'transport.slower', '-', ...PLAYED_ITEMS] },
         { name: 'View', items: ['layout.page', '-', 'see.full', 'see.window', 'see.browser', '-', 'dialog.settings', 'motion.turn', '-', 'sky.next', ...SKIES.map((one) => `sky.${one.id}`), '-', 'look.tier'] },
       ]),

@@ -23,7 +23,7 @@ import type { Folder } from './notebook.ts';
 import { piecesOf } from './notebook.ts';
 import type { Back, Judged } from './steps.ts';
 import { allRight, carried, judgedOf, ownStart, stepAfter, stepBefore, waitingOf } from './steps.ts';
-import { markRight, RIGHT, rightIn } from './progress.ts';
+import { hintsOpened, isHints, markRight, noteHints, RIGHT, rightIn } from './progress.ts';
 import type { Run } from './runs.ts';
 import type { Came } from './program.ts';
 import { endingOf, prepared, readOutput } from './program.ts';
@@ -274,7 +274,7 @@ export class Bench {
     else if (key === 'moonforge.tree' || key === 'moonforge.taken') return this.tree.again();
     else if (key === WHERE) this.goWhere(value);
     else if (key === 'moonforge.open' && this.follows) this.put(this.tree.get(value));
-    else if (!key.startsWith('moonforge.draft.')) return;
+    else if (!key.startsWith('moonforge.draft.') && !isHints(key)) return;
     this.tell();
   }
 
@@ -834,6 +834,34 @@ export class Bench {
   /** The steps of the lesson that is open, each a cell with a file of its own that a Check my answer judges, in their order. */
   get judged(): Judged[] {
     return judgedIn(this.tree, this.folder);
+  }
+  /** The hints of a step that are open, in their order, and how many it has: the words of the others are given to nobody. None for a file
+   *  that no Check my answer judges, and for a step that is folded and waits for the one above. */
+  hintsOf(file: string): { open: string[]; of: number } {
+    const { tree } = this;
+    const folder = folderOf(tree, tree.get(file));
+    const lab = labFor(tree, file) ?? tree.labOf(folder.lesson);
+    if (!lab?.hints || !judgedIn(tree, folder).some((step) => step.file === file) || this.waiting.has(file)) return { open: [], of: 0 };
+    return { open: lab.hints.slice(0, hintsOpened(this.kept, file)).map((one) => this.inWords(one, folder.lesson)), of: lab.hints.length };
+  }
+  /** Opens the next hint of a step, and keeps it open; null where none is left. `back` closes it again, or says why it does not: where the one
+   *  after it was opened since, both stay. */
+  showHint(file: string): { n: number; of: number; words: string; back: () => string | null } | null {
+    const { open, of } = this.hintsOf(file);
+    if (open.length >= of) return null;
+    const { kept } = this;
+    const n = open.length + 1;
+    noteHints(kept, file, n);
+    this.tell();
+    const back = (): string | null => {
+      const now = hintsOpened(kept, file);
+      if (now > n) return 'The hint after it was opened since, so both stay open.';
+      if (now < n) return null;
+      noteHints(kept, file, n - 1);
+      this.tell();
+      return null;
+    };
+    return { n, of, words: this.hintsOf(file).open.at(-1)!, back };
   }
   /** Whether every step of the lesson that is open has been answered right, each at some time: then the lesson is done. */
   get lessonRight(): boolean {
