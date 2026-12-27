@@ -222,6 +222,11 @@
   background: var(--mg-panel-solid);
   overflow-wrap: anywhere;
 }
+/* Its box is scrolled out of sight. The keyboard can still go to it, and then both are brought in. */
+.hall-said[data-out] {
+  opacity: 0;
+  pointer-events: none;
+}
 .hall-said p {
   color: var(--mg-dim);
 }
@@ -255,6 +260,8 @@
 }
 .hall-press {
   position: absolute;
+  /* Brought into sight, it is with the lines round it. */
+  scroll-margin-block: 6px;
   margin: 0;
   padding: 0;
   border: 0;
@@ -373,10 +380,14 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px 18px;
-  margin: 0;
+  margin: 12px 0 0;
   padding: 0;
   color: var(--mg-dim);
   list-style: none;
+}
+/* With no signs between them, the sentence of the minute leaves the room of a row of them: the tips of the bar open there. */
+.hall-transport + .hall-says {
+  margin-top: calc(41px * var(--mg-size));
 }
 .hall-signs li {
   display: flex;

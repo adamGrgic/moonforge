@@ -513,8 +513,15 @@ lesson builds it. Of a machine of a lesson it has a button, "Show its steps", th
   too little, it lies over a little of what is round the floor.
 - **Nothing moves for it.** It has no place of its own in the page, and is outside the box the floor scrolls in, so the fade does not reach it. It follows its
   box as the floor scrolls, and gives way where it would hide what the keyboard goes to.
-- **It goes** as the box is pressed again, by Esc, which leaves the keyboard on the box, and as another is pressed.
-- **It is read out once**, its name first. The steps under the floor are not read out with it.
+- **It comes only where a person presses a box.** From a lesson the machine is marked and its steps stand under the floor, with no note. A press on a marked
+  box that has no note opens it.
+- **It goes as the shift begins to play**, so that nothing lies over the cars, and the mark and the steps stay. One opened while the shift plays stays until it is
+  put away or the next play begins.
+- **It goes** too as the box is pressed again, which takes the mark away with it, and as another is pressed. Esc puts away the note first and then the mark, and
+  leaves the keyboard on the box.
+- **It is out of sight while its box is**, scrolled out at a side or up or down, and comes back with it. A box partly in sight keeps its note.
+- **It is read out once**, its name first. The steps under the floor are not read out with it. That a box is marked is its `aria-pressed`, and that its note is
+  open its `aria-expanded`.
 
 **Where the keyboard is, is a line** in the kit's `--mg-focus-ink`: round the floor, or round what is seen of one that is cut, and round each of its boxes. The kit's
 `--mg-focus-ring` is transparent in the looks that glow, so no sheet here uses it, and a test holds that.
