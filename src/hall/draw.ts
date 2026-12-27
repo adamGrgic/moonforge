@@ -11,13 +11,16 @@ import { AGAIN, comesLater, LATER, machineSaid } from './says.ts';
 import type { Made } from './shift.ts';
 import type { HallNow } from './stand.ts';
 
-/** The least a tile is, in pixels: the names are as high as one. And the most, past which a hall is only larger and says no more. */
-export const TILE = { least: 12, most: 22 } as const;
-/** How large a tile is in this much room, in whole pixels, so that its hairlines are sharp; null where the hall does not fit it. */
-export function tileIn(width: number, height: number, high: number): number | null {
-  const tile = Math.min(TILE.most, Math.floor(Math.min(width / MOST.wide, height / high)));
-  return tile >= TILE.least ? tile : null;
+/** The least a tile is, in pixels: under it the names could not be read, and a hall with less room than it takes scrolls in its own box. And
+ *  the most, past which a hall is only larger and says no more. */
+export const TILE = { least: 10.5, most: 22 } as const;
+/** How large a tile is in this much room: in whole pixels from 12 on, and under that in quarters, so that as little as can be is lost. */
+export function tileIn(width: number, height: number, high: number): number {
+  const fits = Math.min(TILE.most, width / MOST.wide, height / high);
+  return fits >= 12 ? Math.floor(fits) : Math.max(TILE.least, Math.floor(fits * 4) / 4);
 }
+/** The size of the names, in pixels, at a tile of `t`: as high as a tile, and never so small that they cannot be read. */
+export const typeAt = (t: number): number => Math.max(11, Math.min(t, 15));
 
 /** Something that moves: an order that waits, or what is made for one on the line, at the gate or at the dock. */
 export interface Moving {
@@ -57,18 +60,12 @@ export function movingOf(hall: Hall, { file, roles }: HallNow, { lit }: Pick<Mad
     return here.map((one, k): Moving => ({ key: one.number, x: middle(box) + (k - (here.length - 1) / 2) * 1.2, y, mark: looks.mark, tint: looks.tint, misread: misreadOf(one), tick: null }));
   });
   const gate = hall.areas.find((one) => one.id === 'inspect')!.machine;
-  const [held, left] = [state.gate.filter((one) => one.held), state.gate.filter((one) => !one.held)];
-  const through = [[held, gate], [left, hall.dock]].flatMap(([all, box]) =>
-    (all as Order[]).map((one, k): Moving => ({
-      key: one.number,
-      x: middle(box as Box) + (k - ((all as Order[]).length - 1) / 2) * 1.2,
-      y,
-      mark: product.mark,
-      tint: product.tint,
-      misread: misreadOf(one),
-      tick: one.held ? 'held' : countsFaults && one.faulty ? 'left' : one.called ? 'called' : null,
-    })),
-  );
+  const tickOf = (one: Order): Moving['tick'] => (one.held ? 'held' : countsFaults && one.faulty ? 'left' : one.called ? 'called' : null);
+  // What the gate did to a thing is seen at the gate, in the minute it did it. All else has gone through it by then.
+  const atGate = (one: Order) => tickOf(one) === 'held' || tickOf(one) === 'called';
+  const beside = (all: readonly Order[], box: Box) =>
+    all.map((one, k): Moving => ({ key: one.number, x: middle(box) + (k - (all.length - 1) / 2) * 1.2, y, mark: product.mark, tint: product.tint, misread: misreadOf(one), tick: tickOf(one) }));
+  const through = [...beside(state.gate.filter(atGate), gate), ...beside(state.gate.filter((one) => !atGate(one)), hall.dock)];
   return { all: [...waits, ...line, ...through], more: Math.max(0, state.desk.length - WAITING) };
 }
 

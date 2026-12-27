@@ -87,6 +87,14 @@ export function rowsOf(now: HallNow, made: Made, model: HallModel, at: SimMeasur
   });
 }
 
+/** What the shift on show and the last came to, each at its end, as it stands beside the floor: what is made and what waits, always, and
+ *  whatever else is another than it was. The rest is in the table of all of them. */
+export function cameTo(now: HallNow, made: Made, model: HallModel, ended: SimMeasures, last: { made: Made; model: HallModel; ended: SimMeasures } | null): Row[] {
+  return rowsOf(now, made, model, ended, last)
+    .filter((one) => one.name === 'made' || one.name === 'orders waiting' || (last && one.now !== one.last))
+    .map((one) => (one.name === 'made' ? { ...one, name: `${now.file.words.products} made` } : one));
+}
+
 /** One step of what is new: what happened to it, what that does in the hall, and what it came to now and before. */
 export interface News {
   step: string;

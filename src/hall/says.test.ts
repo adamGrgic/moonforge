@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { hallModel, SHIFT } from './model.ts';
 import type { Result } from './results.ts';
 import type { Made } from './shift.ts';
-import { AGAIN, areaSaid, BOTH, charted, HALLS, LATER, machineSaid, newsOf, order1Said, ownersSaid, placedSaid, rowsOf, shiftSaid, signsSaid, underTitle, whose } from './says.ts';
+import { AGAIN, areaSaid, BOTH, cameTo, charted, HALLS, LATER, machineSaid, newsOf, order1Said, ownersSaid, placedSaid, rowsOf, shiftSaid, signsSaid, underTitle, whose } from './says.ts';
 import { CAR, COUNTS, JUDGE, OTHER, READ, READINGS, ROLES, SORTED, works } from './small.ts';
 import { lessonFor } from './stand.ts';
 
@@ -83,6 +83,24 @@ test('every measure says whose it is, in this shift and where it was another’s
   const judge = made({ 'inspect.judge': SORTED });
   assert.deepEqual(['cars called', 'held back', 'made', 'cars with a fault'].map((name) => whose(now, name, judge)), [BOTH, HALLS, HALLS, HALLS]);
   assert.equal(whose(now, 'made', made({ 'orders.read': null })), HALLS, 'one that waits to be measured does nothing');
+});
+
+test('beside the floor stands what the last shift and this one came to: what is made, what waits, and whatever else the lesson changed', () => {
+  const now = works().now()!;
+  const endOf = (of: Made) => {
+    const model = modelOf(of);
+    let state = model.init({ 'orders an hour': 60, 'fault rate': 0.1, product: 'Hatchback' }, 1);
+    for (let n = 0; n < SHIFT; n += 1) state = model.step(state);
+    return { made: of, model, ended: model.measures(state) };
+  };
+  const came = (mine: ReturnType<typeof endOf>, last: ReturnType<typeof endOf> | null) => cameTo(now, mine.made, mine.model, mine.ended, last);
+  const [nothing, one, two] = [endOf(NONE), endOf(made({ 'orders.read': READINGS })), endOf(made({ 'orders.read': READINGS, 'inspect.judge': SORTED }))];
+  const figures = (all: ReturnType<typeof came>) => all.map(({ name, last, now: is }) => [name, last, is]);
+  assert.deepEqual(figures(came(one, nothing)), [['cars made', 119, 476], ['orders waiting', 360, 0], ['tokens read', 0, one.ended['tokens read']]]);
+  assert.deepEqual(figures(came(two, one)), [['cars made', 476, 476], ['orders waiting', 0, 0], ['cars called', 0, two.ended['cars called']]]);
+  assert.ok(Number(two.ended['cars called']) > 0);
+  assert.deepEqual(figures(came(nothing, null)), [['cars made', undefined, 119], ['orders waiting', undefined, 360]]);
+  assert.equal(came(one, nothing)[0]!.whose, 'Your code and the hall’s figures. In the last shift, the hall’s figures', 'and each says whose it is');
 });
 
 test('a machine shows each of its steps with its lesson, how it stands and what it came to', () => {

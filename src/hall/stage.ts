@@ -4,7 +4,7 @@
 
 import type { SimMounted, SimStage } from '../../../moonglass/src/core/simstage.ts';
 import type { Drawn, Moving } from './draw.ts';
-import { floorOf, glides, MARK_PATHS, movingOf, SIGN_PATHS } from './draw.ts';
+import { floorOf, glides, MARK_PATHS, movingOf, SIGN_PATHS, typeAt } from './draw.ts';
 import type { Hall } from './lay.ts';
 import type { Shift } from './model.ts';
 import { shiftSaid } from './says.ts';
@@ -46,7 +46,7 @@ export function hallStage({ hall, now, made: of, tile, marked, speed }: StageOf)
     says: (state) => shiftSaid(now, of, state),
     mount(into): SimMounted<Shift> {
       const [width, height] = [hall.wide * tile, hall.high * tile];
-      const svg = made({ tag: 'svg', at: { class: 'hall-drawn', width, height, viewBox: `0 0 ${width} ${height}`, 'font-size': Math.min(tile, 15), 'aria-hidden': 'true' } });
+      const svg = made({ tag: 'svg', at: { class: 'hall-drawn', width, height, viewBox: `0 0 ${width} ${height}`, 'font-size': typeAt(tile),'aria-hidden': 'true' } });
       const layer = made({ tag: 'g', at: { class: 'hall-marks' } });
       const more = made({ tag: 'text', at: { class: 'hall-note is-faint', x: (hall.desk.x + 10.5) * tile, y: Math.round((hall.desk.y + 0.8) * tile) } });
       svg.append(...floorOf(hall, now, tile, marked).map(made), more, layer);

@@ -46,12 +46,13 @@ function hall(all = works()) {
 }
 /** Holds that ten seconds pass with nothing done, each kind counted apart. */
 function rests({ shifts, asked, passes }: ReturnType<typeof hall>, what: string): void {
-  const was = { steps: shifts.steps, finished: shifts.finished, ...asked };
+  const was = { steps: shifts.steps, finished: shifts.finished, endings: shifts.endings, ...asked };
   passes(10);
   assert.equal(shifts.steps - was.steps, 0, `${what}: no step of the model`);
   assert.equal(asked.frames - was.frames, 0, `${what}: no frame asked for`);
   assert.equal(asked.requests - was.requests, 0, `${what}: no request`);
   assert.equal(shifts.finished - was.finished, 0, `${what}: no last shift worked out`);
+  assert.equal(shifts.endings - was.endings, 0, `${what}: no shift on show worked out to its end`);
 }
 
 test('a hall that was never seen makes no player and works nothing out', () => {
@@ -172,6 +173,47 @@ test('the last shift is worked out to its end from its own seed, parameters and 
   let state = model.init(shifts.player!.run.params, 5);
   for (let n = 0; n < SHIFT; n += 1) state = model.step(state);
   assert.deepEqual(shifts.last!.ended, model.measures(state));
+});
+
+test('what the shift on show comes to is known at its first minute, is what playing it comes to, and is worked out once for each change', () => {
+  const all = hall();
+  const { shifts } = all;
+  shifts.look();
+  assert.deepEqual([shifts.ended, shifts.endings], [null, 0], 'out of sight nothing is worked out');
+  shifts.see(true);
+  const player = shifts.player!;
+  /** Held to the shift as it is played to its end, and put back to its first minute. */
+  const holds = (times: number) => {
+    assert.deepEqual([player.at(), shifts.endings], [0, times]);
+    const { ended } = shifts;
+    player.seek(SHIFT);
+    assert.deepEqual(player.run.history.at(-1), ended);
+    player.restart();
+    assert.equal(shifts.endings, times, 'playing it works nothing out again');
+  };
+  holds(1);
+  all.finishes(READ, READINGS);
+  for (let n = 0; n < 5; n += 1) shifts.look();
+  holds(2);
+  let told = 0;
+  shifts.listen(() => (told += 1));
+  player.setSeed(5);
+  holds(3);
+  player.setParam('orders an hour', 90);
+  holds(4);
+  assert.equal(told, 2, 'and whoever shows it is told of each');
+});
+
+test('the chart is handed a figure for each minute played, the first minute too', () => {
+  const { shifts } = hall();
+  shifts.look();
+  shifts.see(true);
+  const player = shifts.player!;
+  for (const minute of [0, 1, 240, SHIFT, 100, 0]) {
+    player.seek(minute);
+    assert.equal(player.run.history.length, minute + 1, `at minute ${minute}`);
+    assert.equal(player.run.history.at(-1)!['orders waiting'], shifts.model!.measures(player.run.state)['orders waiting']);
+  }
 });
 
 test('a new shift goes into the player there is, so none leaves a task behind among the frames', () => {

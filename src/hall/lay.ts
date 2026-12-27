@@ -62,8 +62,8 @@ export interface Hall {
   more: Name | null;
 }
 
-/** Five letters stand in three tiles: type as high as a tile, 12 pixels at the least, whose letters are 0.6 of that wide, as those of a
- *  fixed width are. Others are narrower on the whole. */
+/** Five letters stand in three tiles: type as high as a tile, whose letters are 0.6 of that wide, as those of a fixed width are. Others are
+ *  narrower on the whole, which leaves room for the smallest type, half a pixel higher than the smallest tile (`typeAt` in draw.ts). */
 const lettersIn = (tiles: number): number => Math.floor((tiles * 5) / 3);
 const tilesOf = (lines: readonly string[]): number => Math.ceil((Math.max(...lines.map((one) => [...one].length)) * 3) / 5);
 /** The room the longest name a file may have, 24 letters, takes on one line. */
