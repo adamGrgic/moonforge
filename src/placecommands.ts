@@ -318,7 +318,7 @@ export function placeCommands(on: PlacesOn): { staying: (go: () => void) => void
   const onLine = (item: string, several: string, only?: LineMenu) => () => {
     const line = heldLine(document.activeElement);
     if (line === null) return say('Go to a line under Projects by the arrow keys first.');
-    if (on.chosenLines().length > 1) return say(`${several} Choose one.`);
+    if (on.chosenLines().length > 1) return say(`${several} Press Escape to let the others go.`);
     const menu = menuOf(line);
     if (!menu || (only && menu !== only)) return;
     for (const one of app.menus.get(menu)!.items(line)) if ('run' in one && one.id === item) return void one.run?.();
