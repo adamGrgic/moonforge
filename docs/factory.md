@@ -418,6 +418,8 @@ One value for each lesson, `moonforge.measured.<lesson>`, beside the part's code
 
 **With updates** ([0015](decisions/0015-what-ships-and-what-a-person-changed-are-two-layers.md)): a new lesson adds one unlit step, and the
 machine goes on. A copy of a part starts unlit, as practice. A lesson moved to another part would be new there, so the package moves none.
+Since 2026-12-27 a lesson that the person moves is still done where they put it, but what its check measured stays in the part it left, and
+the hall lights only what stands in a part that ships it.
 
 ## 5. The hall, and the simulation it plays
 

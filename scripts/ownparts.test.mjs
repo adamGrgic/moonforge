@@ -45,7 +45,7 @@ test('each lesson in a part of somebody’s own is counted by how it stands, bef
     mkdirSync(join(folder, 'kept'));
     const at = join(folder, 'kept');
     const files = () => readdirSync(at).sort().map((name) => [name, readFileSync(join(at, name), 'utf8')]);
-    const count = () => {
+    const says = () => {
       for (const [name, text] of held) writeFileSync(join(at, name), text);
       const was = files();
       const said = execFileSync(process.execPath, [join(import.meta.dirname, 'ownparts.mjs'), folder, join(folder, 'index.json')], { encoding: 'utf8' });
@@ -53,13 +53,27 @@ test('each lesson in a part of somebody’s own is counted by how it stands, bef
       assert.doesNotMatch(said, /secret/i);
       return said.trim().split('\n');
     };
+    /** What it says of the lessons, and of the marks that an older move left behind. */
+    const count = () => says().filter((line) => !/\bmarks?\b/.test(line));
+    const marks = () => says().filter((line) => /\bmarks?\b/.test(line));
     const kept2 = ['  kept: ow-b (code of theirs, a file of theirs)', '  kept: ow-d (a run of code of theirs)'];
     const why = 'Kept for: code of theirs (1), a file of theirs (1), a run of code of theirs (1)';
-    const says = (all) => [`${own.id}: ${all}`, `1 part of their own, ${all}`];
-    const [before, beforeAll] = says('5 lessons: 1 as they ship, 2 to be brought up, 0 to be turned, 2 kept, 0 that ship no longer');
+    const each = (all) => [`${own.id}: ${all}`, `1 part of their own, ${all}`];
+    const [before, beforeAll] = each('5 lessons: 1 as they ship, 2 to be brought up, 0 to be turned, 2 kept, 0 that ship no longer');
     assert.deepEqual(count(), [before, '  to be brought up: ow-a, ow-c', ...kept2, beforeAll, why, 'They are brought up as the app next starts.']);
+    // What was done of them where they shipped, as an app before took none of it along; and one of a lesson that stands nowhere.
+    assert.deepEqual(marks(), ['No mark was left behind by an older move.']);
+    kept.write('moonforge.done', JSON.stringify(['c:ow:l-ow-a', 'c:ow:l-ow-b', 'c:ow:l-gone']));
+    kept.write('moonforge.p.ow.right', JSON.stringify(['ow-a']));
+    kept.write('moonforge.workspaces', kept.read('moonforge.workspaces').replace(',"marks"', ''));
+    assert.deepEqual(marks(), [
+      `${own.id}, marks to be given back: l-ow-a (done, from ow), l-ow-b (done, from ow), ow-a (right, from ow)`,
+      '3 marks were left behind by an older move: 2 of a lesson done, 1 of a step right, 0 of a step to be answered again. The app gives them back as it next starts.',
+    ]);
     ships(packsOf(index.courses));
-    const [after, afterAll] = says('5 lessons: 3 as they ship, 0 to be brought up, 0 to be turned, 2 kept, 0 that ship no longer');
+    assert.deepEqual(marks(), ['No mark was left behind by an older move.'], 'once the app has started with them');
+    assert.deepEqual(JSON.parse(kept.read('moonforge.done')).slice(3), ['a', 'b'].map((one) => `c:${own.id}:l-ow-${one}`));
+    const [after, afterAll] = each('5 lessons: 3 as they ship, 0 to be brought up, 0 to be turned, 2 kept, 0 that ship no longer');
     assert.deepEqual(count(), [after, ...kept2, afterAll, why, 'Nothing is left to bring up.']);
     // A lesson that is followed and was mended since is counted before the app starts with it, too.
     index.courses[0].parts[0].lessons[0].lesson += ' More.';
@@ -72,7 +86,7 @@ test('each lesson in a part of somebody’s own is counted by how it stands, bef
     assert.equal(gone.id, 'ow-c');
     Object.assign(lessons.at(-1), { id: 'ow-e-py', was: 'ow-e' });
     writeFileSync(join(folder, 'index.json'), JSON.stringify(index));
-    const [turning, turningAll] = says('5 lessons: 0 as they ship, 1 to be brought up, 1 to be turned, 2 kept, 1 that ship no longer');
+    const [turning, turningAll] = each('5 lessons: 0 as they ship, 1 to be brought up, 1 to be turned, 2 kept, 1 that ship no longer');
     const counted = count();
     assert.deepEqual(counted.filter((line) => !line.startsWith('  kept')), [turning, '  to be brought up: ow-a', '  to be turned: ow-e', '  ship no longer: ow-c', turningAll, counted.at(-2), 'They are brought up or turned as the app next starts.']);
     ships(packsOf(index.courses));

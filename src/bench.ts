@@ -255,8 +255,11 @@ export class Bench {
   private changed(): void {
     const still = (one: Component | null) => (one ? this.tree.get(one.id) : null);
     const had = this.assembly?.id;
+    const of = this.code?.id;
     for (const kind of CODES) this.shown[kind] = still(this.shown[kind]) ?? this.first(kind);
     this.code = still(this.code) ?? this.tree.get(CODES.map((kind) => this.shown[kind]?.id).find(Boolean) ?? null);
+    // An answer goes with its file: by what is right of one that was moved or deleted, the lesson open now would be marked done.
+    if (this.code?.id !== of) this.shows(null);
     this.simulation = still(this.simulation);
     if (!this.tree.get(this.chosen)) this.chosen = this.code?.id ?? null;
     this.programs.look(this.source?.id ?? '', this.source?.name);

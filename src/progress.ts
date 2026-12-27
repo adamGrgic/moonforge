@@ -76,6 +76,22 @@ export function askAgain(store: Store, ...files: readonly string[]): void {
   added(store, AGAIN, files);
   unmarkRight(store, ...files);
 }
+/** Where what is done of lessons is marked in one part: its own store, and the line each lesson of it has among those done, by its words. */
+export interface Marked {
+  store: Store;
+  line: (lesson: string) => string;
+}
+/** What was done of things goes with them from one part to another: which lessons are done, which files are right and which are to be
+ *  answered again. `ids` are all the components that go, and `whole` is where the lessons done are kept. A file to be answered again is so
+ *  where it comes too, whatever was right there before. Each is written where it goes before it is taken from where it was. */
+export function carryMarks(whole: Store, from: Marked, to: Marked, ids: readonly string[]): void {
+  const [right, again] = [rightIn(from.store.read(RIGHT)), againOf(from.store)];
+  markRight(to.store, ...ids.filter((one) => right.has(one)));
+  askAgain(to.store, ...ids.filter((one) => again.has(one)));
+  const lines = new Map(ids.map((one) => [from.line(one), to.line(one)]));
+  renamedIn(whole, DONE, (one) => lines.get(one) ?? one);
+  for (const key of [RIGHT, AGAIN]) taken(from.store, key, ids);
+}
 /** What is kept of a list said under other names, each given its new one by `named`: as a step's old name is carried to its new one. */
 export function renamedIn(store: Store, key: typeof DONE | typeof RIGHT | typeof AGAIN, named: (one: string) => string): void {
   const was = [...names(store.read(key))];

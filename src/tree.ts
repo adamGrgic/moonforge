@@ -20,7 +20,7 @@ import { titleOf } from './names.ts';
 import { checkable, lessonOf as cellOf } from './steps.ts';
 import type { Differs, From, Ships, Taken as Took, Theirs, Turning } from './updates.ts';
 import { asEarlier, differs, homeOf, laidOut, lessonOf, merge, putAfter, readTaken, settle, standing, TALK, tookOf, treeOf, turn, upToDate, weighing, withoutUntouched } from './updates.ts';
-import { againOf, askAgain, RIGHT, rightIn } from './progress.ts';
+import { againOf, askAgain, carryMarks, RIGHT, rightIn } from './progress.ts';
 
 export type Kind = 'folder' | 'lesson' | Code | 'simulation' | 'artifact' | 'conversation';
 /** What is written and run. */
@@ -626,6 +626,11 @@ export class Tree {
   /** Those that were right until their code changed as it shipped, and are to be answered again. */
   get toAnswerAgain(): ReadonlySet<string> {
     return againOf(this.kept);
+  }
+  /** What was done of these components goes with them to this part from the one they stood in (progress.ts). `was` and `now` say the line a
+   *  lesson has among those done, there and here. */
+  takeMarks(from: Tree, ids: readonly string[], was: (lesson: string) => string, now: (lesson: string) => string): void {
+    carryMarks(this.kept.whole ?? this.kept, { store: from.kept, line: was }, { store: this.kept, line: now }, ids);
   }
 
   /** A name nothing beside it has: `program.s`, then `program 2.s`. */
