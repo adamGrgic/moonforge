@@ -8,7 +8,7 @@ project: la4 | 4 · Another point of view
 Any two arrows that do not lie on one line will do as well. Every vector of the plane is then some of the first plus some of the second. Those two amounts are its **coordinates** in that basis.
 
 - Going from one basis to another is a **change of basis**.
-- To find the amounts, solve `c1 · b1 + c2 · b2 = v`: two equations, two unknowns.
+- The amounts solve `c1 · b1 + c2 · b2 = v`: two equations, written out below.
 
 Many hard problems are easy in the right basis. Picture formats keep a picture as amounts of waves instead of dots, and most of the amounts are near 0.
 
@@ -21,6 +21,10 @@ Many hard problems are easy in the right basis. Picture formats keep a picture a
 ```python start basis.py
 def coords(b1, b2, v):
     """The c1 and c2 with c1 * b1 + c2 * b2 = v."""
+    # Two equations with two unknowns, c1 and c2:
+    #   b1[0] * c1 + b2[0] * c2 = v[0]
+    #   b1[1] * c1 + b2[1] * c2 = v[1]
+    # So b1 and b2 are the columns of a matrix, and [c1, c2] is what its inverse makes of v.
     return [0, 0]
 
 
@@ -35,6 +39,7 @@ near = lambda v: [round(x, 6) for x in v]
 check('[3, 1] in [1, 1] and [1, -1]', lambda: near(coords([1, 1], [1, -1], [3, 1])), [2.0, 1.0])
 check('in the standard basis it is itself', lambda: near(coords([1, 0], [0, 1], [5, 7])), [5.0, 7.0])
 check('[4, 7] in [2, 1] and [1, 3]', lambda: near(coords([2, 1], [1, 3], [4, 7])), [1.0, 2.0])
+check('[3, 2] in [1, 0] and [1, 1]', lambda: near(coords([1, 0], [1, 1], [3, 2])), [1.0, 2.0])
 ```
 ```done
 The same vector, other numbers. Which numbers you see depends on the rulers you chose.
@@ -45,6 +50,21 @@ def coords(b1, b2, v):
     c1 = (v[0] * b2[1] - b2[0] * v[1]) / det
     c2 = (b1[0] * v[1] - v[0] * b1[1]) / det
     return [c1, c2]
+```
+```python answer one-unknown-after-the-other
+def coords(b1, b2, v):
+    if b1[0] == 0:
+        c2 = v[0] / b2[0]
+        return (v[1] - c2 * b2[1]) / b1[1], c2
+    f = b1[1] / b1[0]
+    c2 = (v[1] - f * v[0]) / (b2[1] - f * b2[0])
+    return (v[0] - c2 * b2[0]) / b1[0], c2
+```
+```python fails rulers-as-rows
+def coords(b1, b2, v):
+    (a, b), (c, d) = b1, b2
+    det = a * d - b * c
+    return [(d * v[0] - b * v[1]) / det, (a * v[1] - c * v[0]) / det]
 ```
 
 ## Rulers at right angles
@@ -82,7 +102,7 @@ near = lambda v: [round(x, 6) for x in v]
 check('the standard basis', lambda: near(coords_by_dot([1, 0], [0, 1], [5, 7])), [5.0, 7.0])
 check('a basis turned a little', lambda: near(coords_by_dot([0.6, 0.8], [-0.8, 0.6], [3, 1])), [2.6, -1.8])
 check('and it agrees with solving', lambda: near(coords_by_dot([0.6, 0.8], [-0.8, 0.6], [3, 1])), near(coords([0.6, 0.8], [-0.8, 0.6], [3, 1])))
-check('the bases it works for', lambda: WORKS, {0, 1})
+check('the bases it works for', lambda: set(WORKS), {0, 1})
 ```
 ```done
 At a right angle, and of length 1: both must hold. `[1, 1]` and `[1, -1]` are at a right angle, but each is too long, so each amount comes out twice too large. Numerical code turns to orthonormal bases wherever it can, for this.
@@ -104,6 +124,18 @@ def coords_by_dot(b1, b2, v):
 
 
 WORKS = {0, 1}
+```
+```python answer as-a-list
+def coords(b1, b2, v):
+    det = b1[0] * b2[1] - b2[0] * b1[1]
+    return [(v[0] * b2[1] - b2[0] * v[1]) / det, (b1[0] * v[1] - v[0] * b1[1]) / det]
+
+
+def coords_by_dot(b1, b2, v):
+    return [v[0] * b1[0] + v[1] * b1[1], v[0] * b2[0] + v[1] * b2[1]]
+
+
+WORKS = [0, 1]
 ```
 
 # Arrows that only stretch
@@ -239,9 +271,11 @@ def apply(m, v):
 ```
 
 ## Which way it points
-An eigenvalue says how much. The eigenvector says which way. For `[[a, b], [c, d]]` and its eigenvalue `λ`, the arrow `[b, λ - a]` is only stretched. Work out its top row of `A · v` by hand, and see why: it comes to `λ · b`.
+An eigenvalue says how much. The eigenvector says which way. For `[[a, b], [c, d]]` and its eigenvalue `λ`, the arrow `[b, λ - a]` is only stretched. Work out the top row of `A · v` by hand, and see why: it comes to `λ · b`.
 
-Where `b` is 0, that arrow may be `[0, 0]`, which points no way at all. Then another serves, found from the bottom row in the same way.
+Where `b` is 0, that arrow may be `[0, 0]`, which points no way at all. Then ask the bottom row: which `[x, y]` makes `c · x + d · y` come to `λ · y`?
+
+For a matrix such as `[[2, 0], [0, 2]]` the bottom row may give `[0, 0]` too. It stretches every arrow alike, so any arrow will do.
 
 > **Then.** Write `eigenvector(m, lam)`. It must never give `[0, 0]`.
 
@@ -257,18 +291,23 @@ for lam in eigenvalues(A):
     print('λ =', lam, '  v =', v, '  A v =', apply(A, v))
 ```
 ```python tests
-def _stretched(m):
+def _wrong(m):
+    """What is wrong with the arrow for each eigenvalue, said in words: nothing where all are right."""
     out = []
     for lam in eigenvalues(m):
         v = eigenvector(m, lam)
-        out.append(any(abs(x) > 1e-9 for x in v) and max(abs(a - lam * b) for a, b in zip(apply(m, v), v)) < 1e-9)
+        if not any(abs(x) > 1e-9 for x in v):
+            out.append(f'for λ = {lam}, {v}, which points no way')
+        elif max(abs(a - lam * b) for a, b in zip(apply(m, v), v)) >= 1e-9:
+            out.append(f'for λ = {lam}, {v}, which goes to {apply(m, v)}')
     return out
 
 
-check('[[2, 1], [1, 2]]', lambda: _stretched([[2, 1], [1, 2]]), [True, True])
-check('[[4, 1], [2, 3]]', lambda: _stretched([[4, 1], [2, 3]]), [True, True])
-check('where b is 0', lambda: _stretched([[3, 0], [1, 2]]), [True, True])
-check('a matrix that only stretches', lambda: _stretched([[5, 0], [0, -2]]), [True, True])
+check('arrows that are wrong for [[2, 1], [1, 2]]', lambda: _wrong([[2, 1], [1, 2]]), [])
+check('arrows that are wrong for [[4, 1], [2, 3]]', lambda: _wrong([[4, 1], [2, 3]]), [])
+check('arrows that are wrong for [[3, 0], [1, 2]], where b is 0', lambda: _wrong([[3, 0], [1, 2]]), [])
+check('arrows that are wrong for [[5, 0], [0, -2]], which only stretches', lambda: _wrong([[5, 0], [0, -2]]), [])
+check('arrows that are wrong for [[2, 0], [0, 2]], which stretches all alike', lambda: _wrong([[2, 0], [0, 2]]), [])
 ```
 ```done
 Two arrows, each kept on its line. Put them side by side as a basis, and in that basis the matrix only stretches: that is what finding them is for.
@@ -293,10 +332,54 @@ def eigenvector(m, lam):
     v = [b, lam - a]
     if v == [0, 0]:
         v = [lam - d, c]
+    if v == [0, 0]:
+        v = [1, 0]
     return v
 
 
 A = [[2, 1], [1, 2]]
+```
+```python answer nearly-0-is-0
+import math
+
+
+def eigenvalues(m):
+    (a, b), (c, d) = m
+    root = math.sqrt((a + d) ** 2 - 4 * (a * d - b * c))
+    return [(a + d + root) / 2, (a + d - root) / 2]
+
+
+def apply(m, v):
+    return [sum(x * y for x, y in zip(row, v)) for row in m]
+
+
+def eigenvector(m, lam):
+    (a, b), (c, d) = m
+    for v in ((lam - d, c), (b, lam - a)):
+        if max(abs(v[0]), abs(v[1])) > 1e-9:
+            return v
+    return (0, 1)
+```
+```python fails no-way-where-all-are-stretched-alike
+import math
+
+
+def eigenvalues(m):
+    (a, b), (c, d) = m
+    root = math.sqrt((a + d) ** 2 - 4 * (a * d - b * c))
+    return [(a + d + root) / 2, (a + d - root) / 2]
+
+
+def apply(m, v):
+    return [sum(x * y for x, y in zip(row, v)) for row in m]
+
+
+def eigenvector(m, lam):
+    (a, b), (c, d) = m
+    v = [b, lam - a]
+    if v == [0, 0]:
+        v = [lam - d, c]
+    return v
 ```
 
 ## When no arrow keeps its way
@@ -496,6 +579,7 @@ def settles(m, within=1e-9):
         steps += 1
         now = sum(x * y for x, y in zip(v, apply(m, v)))
         # stop here once now and lam differ by less than `within`
+        # (the first time round there is no lam yet: it is None)
         lam = now
     return steps
 
@@ -510,10 +594,12 @@ for name, m in (('P', P), ('Q', Q), ('R', R)):
     print(name, 'settles in', settles(m), 'steps')
 ```
 ```python tests
-check('the order you decided', lambda: ORDER, ['R', 'Q', 'P'])
+check('the order you decided', lambda: list(ORDER), ['R', 'Q', 'P'])
 check('and the order of the steps', lambda: settles(R) < settles(Q) < settles(P), True)
 check('a close race is long', lambda: 100 < settles(P) < 1000, True)
 check('an easy one is short', lambda: settles(R) < 20, True)
+check('R turned round, where λ goes down and not up, takes as long as R', lambda: settles([[-3, 0], [0, -1]]), settles(R))
+check('a wider `within` stops sooner', lambda: settles(P, 0.001) < settles(P), True)
 ```
 ```done
 `R`, then `Q`, then `P`: shares of 1/3, 1/2 and 0.95. A matrix whose two largest eigenvalues are close takes many steps by this method, and better methods were made for it.
@@ -537,6 +623,93 @@ def settles(m, within=1e-9):
         now = sum(x * y for x, y in zip(v, apply(m, v)))
         if lam is not None and abs(now - lam) < within:
             return steps
+        lam = now
+    return steps
+
+
+P = [[2, 0], [0, 1.9]]
+Q = [[2, 0], [0, 1]]
+R = [[3, 0], [0, 1]]
+
+ORDER = ['R', 'Q', 'P']
+```
+```python answer in-round-brackets
+import math
+
+
+def apply(m, v):
+    return [sum(x * y for x, y in zip(row, v)) for row in m]
+
+
+def settles(m, within=1e-9):
+    v = [1.0] * len(m)
+    lam, steps = None, 0
+    while steps < 1000:
+        v = apply(m, v)
+        size = math.sqrt(sum(x * x for x in v))
+        v = [x / size for x in v]
+        steps += 1
+        now = sum(x * y for x, y in zip(v, apply(m, v)))
+        if steps > 1 and -within < now - lam < within:
+            break
+        lam = now
+    return steps
+
+
+P = [[2, 0], [0, 1.9]]
+Q = [[2, 0], [0, 1]]
+R = [[3, 0], [0, 1]]
+
+ORDER = ('R', 'Q', 'P')
+```
+```python fails going-down-counts-as-settled
+import math
+
+
+def apply(m, v):
+    return [sum(x * y for x, y in zip(row, v)) for row in m]
+
+
+def settles(m, within=1e-9):
+    v = [1.0] * len(m)
+    lam, steps = None, 0
+    while steps < 1000:
+        v = apply(m, v)
+        size = math.sqrt(sum(x * x for x in v))
+        v = [x / size for x in v]
+        steps += 1
+        now = sum(x * y for x, y in zip(v, apply(m, v)))
+        if lam is not None and now - lam < within:
+            break
+        lam = now
+    return steps
+
+
+P = [[2, 0], [0, 1.9]]
+Q = [[2, 0], [0, 1]]
+R = [[3, 0], [0, 1]]
+
+ORDER = ['R', 'Q', 'P']
+```
+```python fails within-is-not-asked
+import math
+
+
+def apply(m, v):
+    return [sum(x * y for x, y in zip(row, v)) for row in m]
+
+
+def settles(m, within=1e-9):
+    v = [1.0] * len(m)
+    lam, steps = None, 0
+    while steps < 1000:
+        v = apply(m, v)
+        size = math.sqrt(sum(x * x for x in v))
+        v = [x / size for x in v]
+        steps += 1
+        now = sum(x * y for x, y in zip(v, apply(m, v)))
+        if lam is not None and abs(now - lam) < 1e-9:
+            break
         lam = now
     return steps
 
