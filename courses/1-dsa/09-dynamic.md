@@ -147,6 +147,7 @@ def counted(n):
         a, b, c = a + b + c, a, b
     return a
 check('a thousand', lambda: ways(1000), counted(1000))
+check('three thousand, from the bottom up', lambda: ways(3000) == counted(3000), True)
 ```
 ```done
 Three numbers of room, n steps, and a number with 265 digits at the end. Once the rule is found, filling the table is easy.
@@ -247,6 +248,7 @@ print(fewest([1, 4, 5], 8))
 check('8 with 1, 4, 5', lambda: fewest([1, 4, 5], 8), 2)
 check('11 with 1, 2, 5', lambda: fewest([1, 2, 5], 11), 3)
 check('3 with only 2', lambda: fewest([2], 3), None)
+check('3 with only 5', lambda: fewest([5], 3), None)
 check('nothing to pay', lambda: fewest([1], 0), 0)
 check('a large one', lambda: fewest([7, 11, 100], 1234), 25)
 ```
@@ -283,6 +285,7 @@ check('8 with 1, 4, 5', lambda: sorted(paid([1, 4, 5], 8)), [4, 4])
 check('11 with 1, 2, 5', lambda: fine([1, 2, 5], 11, paid([1, 2, 5], 11)), True)
 check('a large one', lambda: fine([7, 11, 100], 1234, paid([7, 11, 100], 1234)), True)
 check('3 with only 2', lambda: paid([2], 3), None)
+check('3 with only 5', lambda: paid([5], 3), None)
 check('nothing to pay', lambda: paid([1], 0), [])
 ```
 ```done
@@ -394,7 +397,7 @@ left[row above, room less its weight]:::2 -- take it: add its worth --> here
 
 **In practice.** A town with a fixed budget has to choose among projects. The cost of each is its weight, and the benefit its worth. This is called capital budgeting, and its answer can be no better than the guesses about the benefits.
 
-> **Try it.** Write the line that fills in `table[i][room]`.
+> **Try it.** Mend the line that fills in one place of `row`: the better of leaving the thing and, where it fits, taking it.
 
 ```python start bag.py
 def most(things, room):
@@ -494,7 +497,7 @@ Four things, and 7 kilos:
 
 Draw the table: a row for each thing, a column for each kilo from 0 to 7. Fill each place with the better of leaving the thing and taking it.
 
-> **Then.** Write the last row in `LAST_ROW`, and the things the best bag holds in `TAKEN`. Then run it.
+> **Then.** Write the last row in `LAST_ROW`. In `TAKEN`, write which things the best bag holds, by their numbers in the first column. Then run it.
 
 ```python start by_hand.py
 THINGS = [(1, 1), (3, 4), (4, 5), (5, 7)]
@@ -531,6 +534,8 @@ TAKEN = [1, 2]
 ## Three kinds of change
 From `kitten` to `sitting` takes three changes: k to s, e to i, and a g at the end. A change puts in, takes out or replaces one letter.
 
+In a table `d`, let `d[i][j]` be the distance from the first i letters of one word to the first j of the other.
+
 Look at the **last letters** of both. Are they the same? Then they cost nothing, and it is the distance without them. Otherwise it is 1 more than the least of three smaller cases:
 
 - take out: `[i-1][j]`
@@ -566,6 +571,7 @@ check('kitten, sitting', lambda: distance('kitten', 'sitting'), 3)
 check('the same', lambda: distance('gpu', 'gpu'), 0)
 check('from nothing', lambda: distance('', 'abc'), 3)
 check('flaw, lawn', lambda: distance('flaw', 'lawn'), 2)
+check('hello, helo', lambda: distance('hello', 'helo'), 1)
 check('intention, execution', lambda: distance('intention', 'execution'), 5)
 ```
 ```done
@@ -608,13 +614,16 @@ for top, under in [lined_up('kitten', 'sitting'), lined_up('flaw', 'lawn')]:
 ```python tests
 def fine(a, b):
     top, under = lined_up(a, b)
-    same = top.replace('-', '') == a and under.replace('-', '') == b and len(top) == len(under)
-    gaps = not any(x == y == '-' for x, y in zip(top, under))
-    return same and gaps and sum(x != y for x, y in zip(top, under)) == distance(a, b)
-check('kitten, sitting', lambda: fine('kitten', 'sitting'), True)
-check('flaw, lawn', lambda: fine('flaw', 'lawn'), True)
-check('intention, execution', lambda: fine('intention', 'execution'), True)
-check('from nothing', lambda: lined_up('', 'ab'), ('--', 'ab'))
+    if (top.replace('-', ''), under.replace('-', '')) != (a, b):
+        return f'without its dashes it is not {a} over {b}'
+    if len(top) != len(under):
+        return 'one word is longer than the other'
+    if any(x == y == '-' for x, y in zip(top, under)):
+        return 'a dash stands over a dash'
+    return f'{sum(x != y for x, y in zip(top, under))} changes'
+for a, b in [('kitten', 'sitting'), ('flaw', 'lawn'), ('intention', 'execution')]:
+    check(f'{a}, {b}', lambda: fine(a, b), f'{distance(a, b)} changes')
+check('from nothing', lambda: tuple(lined_up('', 'ab')), ('--', 'ab'))
 ```
 ```done
 Every place you passed is a column, and each step back is one of the four cases. Comparing versions of a file is this, done with lines in place of letters.
@@ -670,6 +679,7 @@ print(shared('kitten', 'sitting'))
 check('kitten, sitting', lambda: shared('kitten', 'sitting'), 4)
 check('abcde, ace', lambda: shared('abcde', 'ace'), 3)
 check('nothing shared', lambda: shared('abc', 'def'), 0)
+check('ab, ba', lambda: shared('ab', 'ba'), 1)
 check('from nothing', lambda: shared('', 'abc'), 0)
 check('AGGTAB, GXTXAYB', lambda: shared('AGGTAB', 'GXTXAYB'), 4)
 ```
@@ -772,10 +782,32 @@ print(rising([10, 9, 2, 5, 3, 7, 101, 18]))
 ```
 ```python tests
 check('eight numbers', lambda: rising([10, 9, 2, 5, 3, 7, 101, 18]), 4)
+check('3, 4, 1', lambda: rising([3, 4, 1]), 2)
 check('all the same', lambda: rising([7, 7, 7]), 1)
 check('falling', lambda: rising([3, 2, 1]), 1)
 check('in order', lambda: rising(list(range(50))), 50)
 check('none', lambda: rising([]), 0)
+import random
+class Counted(int):
+    looks = 0
+    def __lt__(self, other):
+        Counted.looks += 1
+        return int(self) < int(other)
+    def __gt__(self, other):
+        Counted.looks += 1
+        return int(self) > int(other)
+    def __le__(self, other):
+        Counted.looks += 1
+        return int(self) <= int(other)
+    def __ge__(self, other):
+        Counted.looks += 1
+        return int(self) >= int(other)
+def looks():
+    r = random.Random(5)
+    Counted.looks = 0
+    rising([Counted(r.randrange(10 ** 6)) for _ in range(600)])
+    return Counted.looks
+check('600 numbers, and not each compared with each before it', lambda: looks() < 60_000, True)
 ```
 ```done
 Dynamic programming and binary search in six lines. Few things in programming are as neat.
@@ -866,14 +898,18 @@ def length(a):
 def fine(a):
     run = run_up(a)
     left = iter(a)
-    inside = all(x in left for x in run)
-    return inside and all(x < y for x, y in zip(run, run[1:])) and len(run) == length(a)
-check('eight numbers', lambda: fine([10, 9, 2, 5, 3, 7, 101, 18]), True)
+    if not all(x in left for x in run):
+        return 'not numbers of the list, in the order they stand there'
+    if not all(x < y for x, y in zip(run, run[1:])):
+        return 'it does not rise at every step'
+    return f'a rising run of {len(run)}'
+check('eight numbers', lambda: fine([10, 9, 2, 5, 3, 7, 101, 18]), 'a rising run of 4')
 check('3, 4, 1', lambda: run_up([3, 4, 1]), [3, 4])
-check('all the same', lambda: fine([7, 7, 7]), True)
+check('all the same', lambda: fine([7, 7, 7]), 'a rising run of 1')
 check('none', lambda: run_up([]), [])
 r = random.Random(9)
-check('300 at random', lambda: fine([r.randrange(1000) for _ in range(300)]), True)
+many = [r.randrange(1000) for _ in range(300)]
+check('300 at random', lambda: fine(many), f'a rising run of {length(many)}')
 ```
 ```done
 The quick way for the length, the plain way when you need more. Knowing both lets you choose.
