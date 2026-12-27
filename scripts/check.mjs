@@ -120,16 +120,34 @@ function plainEnv() {
 const lastLines = (text, many) => text.trimEnd().split('\n').filter((line) => line.trim()).slice(-many);
 const noMoonglass = (ctx) => (existsSync(ctx.moonglass) ? null : notRun('moonglass is not beside this folder: put it in ../moonglass, with npm ci run in it'));
 
+/** The files of tests that ended badly with no test in them having failed, each with how it ended. Node's report for people says only their
+ *  names; the one for programs (TAP), which is given here, says the signal or the code too, and says neither of a test. */
+export function endedIn(report) {
+  const found = new Map();
+  for (const [, name, about] of report.matchAll(/^not ok \d+ - (.+)\n {2}---\n((?: {2}.*\n)*?) {2}\.\.\.$/gm)) {
+    const [exit, signal] = ['exitCode', 'signal'].map((word) => about.match(new RegExp(`^  ${word}: '?([^'\\n]+)'?$`, 'm'))?.[1] ?? '~');
+    if (signal !== '~') found.set(name, `ended by ${signal}${signal === 'SIGKILL' ? ', as where the memory it may take has run out' : ''}`);
+    else if (exit !== '~') found.set(name, `ended with ${exit}`);
+  }
+  return found;
+}
+
 async function tests(ctx) {
   const without = noMoonglass(ctx);
   if (without) return without;
-  const { code, said, missing } = await run(process.execPath, ['--test', 'src/**/*.test.ts', 'scripts/*.test.mjs'], { cwd: ctx.root, env: plainEnv() });
+  const folder = mkdtempSync(join(tmpdir(), 'moonforge-tests-'));
+  const report = join(folder, 'report.tap');
+  const reporters = ['--test-reporter=spec', '--test-reporter-destination=stdout', '--test-reporter=tap', `--test-reporter-destination=${report}`];
+  const { code, said, missing } = await run(process.execPath, ['--test', ...reporters, 'src/**/*.test.ts', 'scripts/*.test.mjs'], { cwd: ctx.root, env: plainEnv() });
+  const ended = endedIn(existsSync(report) ? readFileSync(report, 'utf8') : '');
+  rmSync(folder, { recursive: true, force: true });
   if (missing) return notRun('node could not be started');
   const count = (word) => Number(said.match(new RegExp(`^ℹ ${word} (\\d+)`, 'm'))?.[1] ?? 0);
   const [all, pass, fail, skipped] = ['tests', 'pass', 'fail', 'skipped'].map(count);
   const tally = `${pass} of ${all} passed${skipped ? `, ${skipped} skipped` : ''}`;
   if (code === 0) return passed(tally);
-  const wrong = [...new Set(said.split('\n').filter((line) => /^✖ /.test(line)).map((line) => line.replace(/ \([\d.]+m?s\)$/, '')))];
+  const wrong = [...new Set(said.split('\n').filter((line) => /^✖ .* \([\d.]+m?s\)$/.test(line)).map((line) => line.replace(/ \([\d.]+m?s\)$/, '')))]
+    .map((line) => (ended.has(line.slice(2)) ? `${line}: no test in it failed, and the file ${ended.get(line.slice(2))}` : line));
   return failed(fail ? `${fail} failed, ${tally}` : `node --test ended with ${code}`, wrong.length ? wrong : lastLines(said, 10));
 }
 

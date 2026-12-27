@@ -20,9 +20,9 @@ function judge(one, chance) {
   return { chance, start: side(one.start), answer: side(one.answer) };
 }
 
-/** How many a thread does before a new one takes its place. What a run held is not given back while its thread goes on, and only as it ends:
- *  threads that did them all went past 8 GB together. */
-const EACH = 4;
+/** How many threads there are at once, and how many programs each does before a new one takes its place. What a run held is given back only as
+ *  its thread ends: threads that did them all went past 8 GB together, and six that did four each held 2.3 GB, beside all the other tests. */
+const [THREADS, EACH] = [4, 1];
 
 /** Starts them all, and gives for each program's id a promise of what `judge` says of it with each chance, in their order. */
 export function judged(all, chances) {
@@ -40,7 +40,7 @@ export function judged(all, chances) {
     worker.on('exit', begin);
     next();
   };
-  for (let n = 0; n < Math.min(6, availableParallelism()); n++) begin();
+  for (let n = 0; n < Math.min(THREADS, availableParallelism()); n++) begin();
   return found;
 }
 
