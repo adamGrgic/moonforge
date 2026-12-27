@@ -13,6 +13,7 @@ import { info, places as homes } from './info.ts';
 import { besideFor, closable, openOnPage, PAGE_PANELS } from './page.ts';
 import type { PageTabs } from './pagetabs.tsx';
 import type { PageFocus } from './pageview.tsx';
+import { lessonStays } from './stays.ts';
 
 export interface OpeningOn {
   app: MoonGlass;
@@ -58,11 +59,15 @@ export function pageOpening(on: OpeningOn): { openAsk: () => void; closeAsk: () 
     opens(id);
     back?.();
   };
+  const lesson = () => pageNow()?.querySelector<HTMLElement>('.pg-main > .nb') ?? null;
+  const stays = lessonStays({ lesson, which: () => bench.lesson?.id ?? null });
   /** Ask coming or going puts the page in a split of the dock or takes it out of one, and the dock draws the page anew there: where
    *  it was scrolled and the cell in focus are put back, and what of it began to fade in as it was drawn anew is ended at once,
-   *  before it is painted, so that only Ask moves. Called before the dock changes; what it gives back, after. */
+   *  before it is painted, so that only Ask moves. Called before the dock changes; what it gives back, after. In a small window, where the
+   *  lesson's width is another by then, it is put back by its paragraph (stays.ts), and else by its pixels. */
   function keepPage(): () => void {
-    const top = pageNow()?.querySelector<HTMLElement>('.pg-main > .nb')?.scrollTop ?? 0;
+    stays.keep();
+    const top = lesson()?.scrollTop ?? 0;
     const cell = focus.chosen;
     return () =>
       requestAnimationFrame(() => {
@@ -70,7 +75,7 @@ export function pageOpening(on: OpeningOn): { openAsk: () => void; closeAsk: () 
           const target = (one.effect as KeyframeEffect | null)?.target;
           if (one instanceof CSSAnimation && one.animationName === 'mg-presence-fade-in' && target instanceof Element && target.closest('.mg-workbench') && !target.closest('[data-group="ask"]')) one.finish();
         }
-        pageNow()?.querySelector<HTMLElement>('.pg-main > .nb')?.scrollTo({ top });
+        if (!stays.put()) lesson()?.scrollTo({ top });
         if (cell !== null) focus.hold(cell);
       });
   }
@@ -117,6 +122,8 @@ export function pageOpening(on: OpeningOn): { openAsk: () => void; closeAsk: () 
     };
     if (!leaves || !part) return gone();
     askGoing = true;
+    // Before the page takes its room back, which changes the lesson's width from the first frame on.
+    stays.keep();
     const width = part.getBoundingClientRect().width;
     const still = { flexGrow: 0, flexShrink: 0 };
     const going = part.animate([{ ...still, flexBasis: `${width}px` }, { ...still, flexBasis: '0px' }], { duration: leaves, easing: root.getPropertyValue('--mg-motion-ease-leave').trim() || 'ease-in', fill: 'forwards' });
