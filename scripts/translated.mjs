@@ -49,10 +49,14 @@ export const CHANCE = {
 };
 export const chanceOf = (id, which) => CHANCE[`${id} ${which}`] ?? CHANCE[id] ?? null;
 
+/** A line with `-nan` as `nan`. C++ leaves open which sign comes of 0 divided by 0, JavaScript does not tell the two apart, and the sign says
+ *  nothing to a learner. So the two count as the same, by this rule alone: a number beside a nan still differs. */
+const unsigned = (line) => line?.replace(/(?<!\w)-nan\b/g, 'nan');
 /** Where the two differ, each in a sentence. A number that is `near` enough counts as the same. */
 export function differ(page, stand, how) {
   const [a, b] = [page, stand].map((text) => (how?.lines ?? ((all) => all))(text.replace(/\n$/, '').split('\n')));
-  const alike = (one, other) => {
+  const alike = (...both) => {
+    const [one, other] = both.map(unsigned);
     if (one === other) return true;
     if (!how?.near || one === undefined || other === undefined || numbers(one) !== numbers(other)) return false;
     const [x, y] = [one, other].map((line) => (line.match(/-?\d+(\.\d+)?(e[-+]\d+)?/g) ?? []).map(Number));

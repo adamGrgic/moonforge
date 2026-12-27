@@ -76,6 +76,21 @@ test('a line that differs from the compiler’s is said with both, and one that 
   assert.equal(differ('loss 1.01\n', 'loss 1\n', { near: 1e-4 }).length, 1);
 });
 
+test('nan and -nan count as the same for the comparison, whichever side has the sign', () => {
+  assert.deepEqual(differ('it took nan ms, nan\n', 'it took -nan ms, nan\n', null), []);
+  assert.deepEqual(differ('-nan\n', 'nan\n', null), []);
+  assert.deepEqual(differ('nan of 1.00001\n', '-nan of 1\n', { near: 1e-4 }), []);
+});
+
+test('a number beside a nan still differs, and so does all else on a line with one', () => {
+  assert.deepEqual(differ('nan\n', '0.5\n', null), ['line 1: the translator says “nan”, and the compiler “0.5”']);
+  assert.deepEqual(differ('-1\n', '-nan\n', null), ['line 1: the translator says “-1”, and the compiler “-nan”']);
+  assert.equal(differ('nan\n', '0.5\n', { near: 1e-4 }).length, 1);
+  assert.equal(differ('nan 2\n', '-nan 3\n', null).length, 1);
+  assert.equal(differ('-1\n', '1\n', null).length, 1);
+  assert.equal(differ('inf\n', '-inf\n', null).length, 1);
+});
+
 test('no lesson is known to the translator: neither its id, nor a kernel or a line of its own', () => {
   const code = readdirSync(HERE).map((one) => readFileSync(join(HERE, one), 'utf8')).join('\n');
   for (const one of all) {
