@@ -234,10 +234,12 @@ export function Played({ app, id, name, src }: { app: MoonGlass; id: string; nam
                 {name}
               </button>
             ))}
-            <button type="button" class="mg-tbtn" aria-label="Start again" {...tooltip('Start again', 'Alt+Shift+B')} onClick={() => one.ask('restart')}>
-              <Glyph name="sync" />
-            </button>
-            <TransportBar model={one.model} app={app} prefix="sim" label={`${name}: playback`} />
+            <span class="played-run">
+              <button type="button" class="mg-tbtn" aria-label="Start again" {...tooltip('Start again', 'Alt+Shift+B')} onClick={() => one.ask('restart')}>
+                <Glyph name="sync" />
+              </button>
+              <TransportBar model={one.model} app={app} prefix="sim" label={`${name}: playback`} />
+            </span>
           </span>
         )
       }
