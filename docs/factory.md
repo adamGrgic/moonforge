@@ -477,6 +477,8 @@ playback. It is counted apart. While the hall is hidden it is put off until the 
 - **What the two come to stands over the floor**, each at its end, whatever minute is played: what is made and what waits, always, and every other measure
   the change made another (`cameTo` in `src/hall/says.ts`). The shift on show is worked out to its end for it, once for each change and counted apart. The
   table under the floor has every measure, at the minute played.
+- **Under them one quiet line says which way is better** (`betterSaid`), for the factory, of the measures that stand there and in its own words: more made and
+  fewer waiting. More called is not better by itself. It never says that this shift is the better one, and is left out where there is no last shift.
 - **The first step built** is seen beside a shift of a hall with nothing built.
 - **A shift in which a step waits to be measured again is not kept as the last.** The last whole one stands beside it.
 - **A last shift of another factory is not shown**: its names are not here to say it by.
