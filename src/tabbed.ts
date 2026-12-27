@@ -61,6 +61,9 @@ export function keptTabs(kept: { read(key: string): string | null; write(key: st
 export const holds = (tabs: Tabs, tab: string, now: Pick<Open, 'part' | 'lesson'> | null): boolean =>
   !!now && tabs.held[tab]?.part === now.part && tabs.held[tab]?.lesson === now.lesson;
 
+/** The tab that holds the lesson that is open, where one does. */
+export const holderIn = (tabs: Tabs, now: Pick<Open, 'part' | 'lesson'> | null): string | null => (now ? holderOf(tabs.held, now.part, now.lesson) : null);
+
 /** A tab's title: its lesson's name; the first tab with none yet, the name of what is open; a blank one says so. */
 export const titleOf = (tabs: Tabs, tab: string, openName: string): string => tabs.held[tab]?.name || (tab === 'notebook' ? openName : 'New tab');
 
@@ -77,13 +80,15 @@ export function closed(tabs: Tabs, tab: string): Tabs {
 }
 
 /** What a lesson opened in the tab in front comes to. The tab that holds it is retitled where its name changed; where another tab
- *  holds it, that tab is gone to (`goTo`) and this one keeps its own; else this tab holds it now, from its top. */
-export function opened(tabs: Tabs, tab: string, now: Open): { tabs: Tabs; goTo: string | null } {
+ *  holds it, that tab is gone to (`goTo`) and this one keeps its own; else this tab holds it now, from its top, or as it `was` left where
+ *  that is of this very lesson. */
+export function opened(tabs: Tabs, tab: string, now: Open, was: Held | null = null): { tabs: Tabs; goTo: string | null } {
   const mine = tabs.held[tab];
   if (mine && holds(tabs, tab, now)) return { tabs: mine.name === now.name ? tabs : { ...tabs, held: { ...tabs.held, [tab]: { ...mine, name: now.name } } }, goTo: null };
   const other = holderOf(tabs.held, now.part, now.lesson, tab);
   if (other) return { tabs, goTo: other };
-  return { tabs: { ...tabs, held: { ...tabs.held, [tab]: { ...now, scroll: 0, cell: null } } }, goTo: null };
+  const at = was?.part === now.part && was.lesson === now.lesson ? { scroll: was.scroll, cell: was.cell } : { scroll: 0, cell: null };
+  return { tabs: { ...tabs, held: { ...tabs.held, [tab]: { ...now, ...at } } }, goTo: null };
 }
 
 /** Where a tab was left: how far its page is scrolled and the cell in focus, kept only while it still shows its own lesson. */

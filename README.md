@@ -262,7 +262,8 @@ screen under it. Ctrl+\\ folds the index away and back.
 **Tabs** run along the top, as in a browser. Each holds a lesson of its own, kept with where it was scrolled across a reload, and +
 opens another. At the top right are the workspace, Ask, Open in another window, and the gear, with the menus under it: Project,
 Lesson, Run, View, Widgets and Help. The panels it had before the page are a press away: *Lesson as one page*, in View, turns
-the page off and on.
+the page off and on. A workspace chosen opens at the lesson last open in it, whatever is in front: in the tab that holds that lesson,
+else in the tab last in front. Coming back finds that tab's lesson there again, where it was scrolled.
 
 **On a phone** the page is one column, upright or on its side. The notebook fills the screen, and the button at the top left
 puts the index out as a drawer; choosing a lesson in it puts it back. A bar along the foot goes between the Lesson, its Output
