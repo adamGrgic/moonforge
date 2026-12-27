@@ -988,7 +988,7 @@ w3[" the", with its space]:::0 --> n3(32, 258):::3
 w4["THE"]:::0 --> n4(84, 72, 69):::2
 ```
 
-The training text has nine words: `the`, `cat`, `sat`, `on`, `mat`, `ate`, `rat`, `then` and `hat`. For how many of them does a capital at the front cost nothing more? Write what you think in `FREE` first.
+The training text has nine words: `the`, `cat`, `sat`, `on`, `mat`, `ate`, `rat`, `then` and `hat`. The pieces it gave are still `at`, `th`, `the`, `cat`, `at.`, `sat` and `on`, and all else is single letters. For how many of them does a capital at the front cost nothing more? Write what you think in `FREE` first.
 
 > **Then.** Write `forms(word)`: how many pieces the word is in small letters, with a capital and all in capitals. Say in `FREE` for how many of the nine a capital costs nothing more.
 
@@ -1012,11 +1012,17 @@ print('a capital costs nothing more for', len(free), 'of them, and you said', FR
 ```
 ```python tests
 _words = ['the', 'cat', 'sat', 'on', 'mat', 'ate', 'rat', 'then', 'hat']
-check('the', lambda: forms('the'), [1, 3, 3])
-check('then', lambda: forms('then'), [2, 4, 4])
-check('mat', lambda: forms('mat'), [2, 2, 3])
-check('on, where capitals are two pieces either way', lambda: forms('on'), [1, 2, 2])
-check('a word it never saw', lambda: forms('dog'), [3, 3, 3])
+# The three numbers may stand in round brackets or in square ones.
+def _forms(word):
+    three = forms(word)
+    return list(three) if isinstance(three, tuple) else three
+
+
+check('the', lambda: _forms('the'), [1, 3, 3])
+check('then', lambda: _forms('then'), [2, 4, 4])
+check('mat', lambda: _forms('mat'), [2, 2, 3])
+check('on, where capitals are two pieces either way', lambda: _forms('on'), [1, 2, 2])
+check('a word it never saw', lambda: _forms('dog'), [3, 3, 3])
 check('for how many a capital is free', lambda: FREE, len([word for word in _words if forms(word)[1] == forms(word)[0]]))
 check('and that is three', lambda: FREE, 3)
 ```
@@ -1032,6 +1038,70 @@ FREE = 3
 def forms(word):
     capital = word[0].upper() + word[1:]
     return [len(encode(one)) for one in [word, capital, word.upper()]]
+
+
+def bytes_of(text):
+    return list(text.encode('utf-8'))
+
+
+def count_pairs(row):
+    counts = {}
+    for a, b in zip(row, row[1:]):
+        if a == SPACE or b == SPACE:
+            continue
+        pair = (a, b)
+        counts[pair] = counts.get(pair, 0) + 1
+    return counts
+
+
+def commonest(counts):
+    return max(counts, key=counts.get, default=None)
+
+
+def join(row, a, b, new):
+    out = []
+    i = 0
+    while i < len(row):
+        if i + 1 < len(row) and row[i] == a and row[i + 1] == b:
+            out.append(new)
+            i += 2
+        else:
+            out.append(row[i])
+            i += 1
+    return out
+
+
+def learn(text, how_many):
+    row = bytes_of(text)
+    joins = []
+    for n in range(how_many):
+        pair = commonest(count_pairs(row))
+        if pair is None:
+            break
+        row = join(row, pair[0], pair[1], 256 + n)
+        joins.append(pair)
+    return joins
+
+
+JOINS = learn(TRAINING, 7)
+
+
+def encode(text):
+    row = bytes_of(text)
+    for k, (a, b) in enumerate(JOINS):
+        row = join(row, a, b, 256 + k)
+    return row
+```
+```python answer in-round-brackets
+SPACE = 32
+TRAINING = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.'
+FREE = 3
+
+
+def forms(word):
+    small = len(encode(word))
+    front = len(encode(word[0].upper() + word[1:]))
+    return small, front, len(encode(word.upper()))
 
 
 def bytes_of(text):

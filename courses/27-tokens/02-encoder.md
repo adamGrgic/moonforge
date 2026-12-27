@@ -20,7 +20,7 @@ keep -- the new row --> count
 any -- no, or enough joins --> done[The list of joins: the tokenizer]:::5
 ```
 
-The list of joins, in order, is all that is kept: it is the tokenizer. Making it is **training**, on a training text. This way of training is **byte pair encoding**.
+The list of joins, in order, is all that is kept: it is the tokenizer. Making it is **training**, on a training text, by the **byte pair encoding** of Pieces of words.
 
 Will any piece hold a full stop? Decide, then run.
 
@@ -167,7 +167,7 @@ def join(row, a, b, new):
 ```
 
 ## When to stop
-Each join makes the row shorter, until one does not. Ask `learn` for a hundred joins, and it may give fewer.
+Each join makes the row shorter, until one does not. Ask `learn` for a hundred joins, and it may give fewer: then there are no more to try. A longer text may have more than a hundred.
 
 The line shows how long the row is after each number of joins. How short can this text get? And why does it stop there? Decide, then run.
 
@@ -202,6 +202,9 @@ check('as short as it gets', lambda: enough_joins(_text, 35), 12)
 check('shorter than that, never', lambda: enough_joins(_text, 30), None)
 check('a small one', lambda: enough_joins('abab', 2), 1)
 check('two words of two letters', lambda: enough_joins('ab cd', 2), None)
+# Two long words, with no letter twice in either: a join for each letter after the first.
+_long = ''.join([chr(one) for one in range(33, 127)]) + ' zyxwvutsrqponmlkjihgfedcba'
+check('a text that has more than a hundred joins', lambda: enough_joins(_long, 3), 118)
 ```
 ```done
 Seven joins for 40 pieces, twelve for 35, and then no pair is left: every word is one piece, with a space between. A tokenizer learns no more joins than its text holds.
@@ -311,6 +314,8 @@ def encode(text, joins):
     row = bytes_of(text)
     # Do every join on the row, the first one first.
     # enumerate, as in the last lab, gives each join with its place in the list.
+    # In Talking to a model you took the longest piece that fits at each place. That is another
+    # way to cut, and can give other pieces: here the order of the joins alone decides.
     return row
 
 
@@ -359,6 +364,7 @@ check('and so are two spaces in a row', lambda: encode('at  at', _seven), [256, 
 check('one join, wherever it fits', lambda: encode('abab', [(97, 98)]), [256, 256])
 check('each join makes its own piece', lambda: encode('abab cd', [(97, 98), (99, 100)]), [256, 256, 32, 257])
 check('a join of a piece that was joined', lambda: encode('abc', [(97, 98), (256, 99)]), [257])
+check('where two joins want the same letter, the one learned first has it', lambda: encode('abc', [(98, 99), (97, 98)]), [97, 256])
 check('words of the training text are a piece each', lambda: encode('the cat', _seven), [258, 32, 259])
 check('a word it never saw stays in bytes', lambda: encode('dog', _seven), [100, 111, 103])
 check('a late join, where the ones before it found nothing', lambda: encode('on', _seven), [262])
@@ -393,7 +399,7 @@ def join(row, a, b, new):
 ```
 
 ## The lowest join first
-There is another way to encode. Look along the row for the pair whose join came earliest in the list. Join it everywhere. Then look again, until no pair in the row is one of the joins.
+There is another way to encode. Look along the row for the pair whose join came earliest in the list: that is the lowest join. Join it everywhere. Then look again, until no pair in the row is one of the joins.
 
 The plain way goes through every join, also the thousands that find nothing in a short text. This one looks only at the pairs that are there.
 
@@ -431,6 +437,7 @@ check('with no joins, the bytes', lambda: encode_by_rank('hi', []), [104, 105])
 check('a join of a piece that was joined', lambda: encode_by_rank('abc abab', [(97, 98), (256, 99)]), [257, 32, 256, 256])
 check('three alike', lambda: encode_by_rank('aaa', [(97, 97)]), [256, 97])
 check('the earliest join first, wherever it stands', lambda: encode_by_rank('bcab', [(97, 98), (98, 99)]), [257, 256])
+check('also where another join stands before it in the row, and wants its letter', lambda: encode_by_rank('abc', [(98, 99), (97, 98)]), [97, 256])
 check('it agrees with encode', lambda: [encode_by_rank(one, _seven) for one in _texts], [encode(one, _seven) for one in _texts])
 ```
 ```done
@@ -560,6 +567,7 @@ check('a before b', lambda: unjoin([256], [(98, 97)]), [98, 97])
 check('bytes stay where they are', lambda: unjoin([104, 256, 105], [(97, 98)]), [104, 97, 98, 105])
 check('every time the piece comes', lambda: unjoin([256, 257, 256], [(97, 98), (99, 100)]), [97, 98, 99, 100, 97, 98])
 check('and the joins inside a join', lambda: unjoin([257, 257], [(97, 98), (256, 99)]), [97, 98, 99, 97, 98, 99])
+check('a join in a join in a join', lambda: unjoin([258], [(97, 98), (256, 99), (257, 100)]), [97, 98, 99, 100])
 _given = [256, 104]
 check('the row it was given stays as it was', lambda: (unjoin(_given, [(97, 98)]), _given)[1], [256, 104])
 check('pieces are text again', lambda: decode([258, 32, 259], _seven), 'the cat')
@@ -651,11 +659,13 @@ print('[258, 32, 259] comes back as', *unjoin([258, 32, 259], JOINS))
 ```python tests
 _seven = [(97, 116), (116, 104), (257, 101), (99, 256), (256, 46), (115, 256), (111, 110)]
 _row = [258, 32, 259, 32, 261, 32, 262, 32, 258, 32, 109, 260]
-check('what it gave before it was mended', lambda: GUESS, [257, 101])
+# The guess may stand in round brackets or in square ones.
+check('what it gave before it was mended', lambda: list(GUESS) if isinstance(GUESS, tuple) else GUESS, [257, 101])
 check('the', lambda: unjoin([258], _seven), [116, 104, 101])
 check('cat, whose join holds an earlier one', lambda: unjoin([259], _seven), [99, 97, 116])
 check('a sentence', lambda: unjoin(_row, _seven), list('the cat sat on the mat.'.encode('utf-8')))
 check('only bytes are left', lambda: all(one < 256 for one in unjoin([262, 261, 260], _seven)))
+check('a join in a join in a join', lambda: unjoin([258], [(97, 98), (256, 99), (257, 100)]), [97, 98, 99, 100])
 ```
 ```done
 `[257, 101]`: 258 was undone, and the turn of 257 had already gone by. A byte of 257 is no byte at all. The last join is undone first, because only the joins before it can be inside it.
@@ -663,6 +673,23 @@ check('only bytes are left', lambda: all(one < 256 for one in unjoin([262, 261, 
 ```python answer
 JOINS = [(97, 116), (116, 104), (257, 101), (99, 256), (256, 46), (115, 256), (111, 110)]
 GUESS = [257, 101]
+
+
+def unjoin(row, joins):
+    for k in reversed(range(len(joins))):
+        a, b = joins[k]
+        out = []
+        for piece in row:
+            if piece == 256 + k:
+                out += [a, b]
+            else:
+                out.append(piece)
+        row = out
+    return row
+```
+```python answer in-round-brackets
+JOINS = [(97, 116), (116, 104), (257, 101), (99, 256), (256, 46), (115, 256), (111, 110)]
+GUESS = (257, 101)
 
 
 def unjoin(row, joins):
@@ -764,9 +791,12 @@ import codecs  # a part of Python's own library, for reading and writing text as
 
 
 # What is shown as each piece comes: one text for each piece, '' where nothing is whole yet.
-# codecs.getincrementaldecoder('utf-8')(errors='replace') makes a decoder that remembers: its
-# decode(bytes) keeps a half letter back until the rest comes. Hand it bytes(numbers): given a
-# list, Python stops with a TypeError.
+# decoder = codecs.getincrementaldecoder('utf-8')(errors='replace') makes a decoder that
+# remembers. The first brackets choose the kind, and the second make one of it. Make one for the
+# whole row, before its first piece: a new one remembers nothing.
+# decoder.decode(bytes) keeps a half letter back until the rest comes. Hand it bytes(numbers):
+# given a list, Python stops with a TypeError.
+# decode and encode below take one thing alone in this step, and use JOINS by themselves.
 def shown(row):
     return [decode([piece]) for piece in row]
 
@@ -983,9 +1013,11 @@ check('learn: asked for none, it gives none', lambda: learn('abab', 0), [])
 check('learn: the seven joins of the cats', lambda: _pairs(learn(_cats, 7)), _seven)
 check('encode: with no joins, the bytes, spaces and all', lambda: encode(' hi  ', []), [32, 104, 105, 32, 32])
 check('encode: every join, in its order', lambda: encode('abc abab', [(97, 98), (256, 99)]), [257, 32, 256, 256])
+check('encode: where two joins want the same letter, the one learned first has it', lambda: encode('abc', [(98, 99), (97, 98)]), [97, 256])
 check('encode: a late join, where the ones before it found nothing', lambda: encode('on', _seven), [262])
 check('encode: a whole sentence', lambda: encode('the cat sat on the mat.', _seven), _whole)
 check('decode: a join is undone, and the joins inside it', lambda: decode([257, 32, 256], [(97, 98), (256, 99)]), 'abc ab')
+check('decode: a join in a join in a join', lambda: decode([258], [(97, 98), (256, 99), (257, 100)]), 'abcd')
 check('decode: every time a piece comes', lambda: decode([256, 257, 256], [(97, 98), (99, 100)]), 'abcdab')
 _given = [258, 32, 259]
 check('decode: the row it was given stays as it was', lambda: (decode(_given, _seven), _given)[1], [258, 32, 259])
@@ -1076,7 +1108,7 @@ Your tokenizer was trained on English alone. Here it cuts the same short sentenc
 
 Which will cost the most pieces for each letter? Write its name in `MOST` before you run it.
 
-> **Then.** Write `per_letter(text, joins)`, the pieces of a text for each of its letters, and say in `MOST` which language costs the most.
+> **Then.** Write `per_letter(text, joins)`, the pieces of a text for each of its letters, with spaces and signs counted as letters, and say in `MOST` which language costs the most.
 
 ```python start languages.py on
 # 'English', 'Spanish', 'German' or 'Russian': which costs the most pieces for each letter.
