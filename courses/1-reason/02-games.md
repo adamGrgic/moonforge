@@ -56,7 +56,7 @@ ROOT = 5
 ## Worked up from the ends
 A tree can be deeper than two moves, and the rule is the same at every level. At an end, the value is the number there. At a choice, it is the largest of its children's values where Max chooses, and the smallest where Min does, and the two take turns.
 
-A function that calls itself says that in a few lines.
+A function that calls itself says that in a few lines. `isinstance(tree, list)` is true of a choice, and false of an end.
 
 - Mind whose turn it is below a choice: it is always the other player's.
 
@@ -323,9 +323,9 @@ def value(state):
 ```
 
 ## Never work it out twice
-The pile of 20 can be reached in many ways: 1 and 2 taken, or 2 and 1, or 4 and then 4 more by others. Plain minimax works out each of them again from the start. Count the calls: for 20 lanterns it makes over a hundred thousand.
+From 20 lanterns, the pile of 17 with the same player to move is reached in two ways: 1 and then 2 taken, or 2 and then 1. Smaller piles are reached in many more, and plain minimax works each out again every time. Count the calls: for 20 lanterns it makes over a hundred thousand.
 
-A game has few states and many ways to them. Keep each value once it is known, in a dictionary, and give it back the next time.
+This game has few states and many ways to them. Keep each value once it is known, in a dictionary, and give it back the next time.
 
 | Lanterns | Calls, plain | Calls, with a table |
 |---:|---:|---:|
@@ -414,7 +414,7 @@ def lost(n):
 print([n for n in range(1, 40) if lost(n)])
 ```
 ```python tests
-check('the same as the search, up to 60', lambda: [lost(n) for n in range(1, 61)], [value((n, 'max')) == -1 for n in range(1, 61)])
+check('the piles up to 60 where it differs from the search', lambda: [n for n in range(1, 61) if bool(lost(n)) != (value((n, 'max')) == -1)], [])
 ```
 ```done
 A multiple of 3. Whatever you take, 1, 2 or 4, the other player takes enough to bring the pile back to a multiple of 3.
@@ -492,7 +492,7 @@ SKIPPED = [10, 4]
 Write it as minimax with two more arguments. Max's turn: after each child, raise alpha to the best value so far, and stop if alpha has reached beta. Min's turn: the same with beta, lowered.
 
 - Start with alpha as low as can be and beta as high: `-math.inf` and `math.inf`.
-- `LOOKED` counts the ends it looks at. On the first tree it should be 7 of 9.
+- `LOOKED` counts the ends it looks at. On the first tree it should be 7 of 9, and on the big one 17 of 27.
 
 > **Then.** Write `alphabeta(tree, maxing, alpha, beta)`.
 
@@ -533,7 +533,8 @@ def looked(tree, maxing=True):
     return got, LOOKED
 check('the first tree', lambda: looked(TREE), (5, 7))
 check('the big tree, as minimax says', lambda: looked(BIG)[0], minimax(BIG, True))
-check('and fewer ends than all 27', lambda: looked(BIG)[1] < 27, True)
+check('and from 17 of its 27 ends, as both players cut', lambda: looked(BIG)[1], 17)
+check('a list that can only equal what Max has is given up too', lambda: looked([[5, 6], [5, 9]]), (5, 3))
 check('Min at the top', lambda: looked([[1, 2], [3, 0]], False)[0], 2)
 check('an end alone', lambda: looked(4), (4, 1))
 ```
@@ -582,6 +583,8 @@ def alphabeta(tree, maxing, alpha=-math.inf, beta=math.inf):
 Alpha-beta skips most when each player's **best move comes first**: then every later move is shown to be worse as soon as it can be. In the worst order it skips almost nothing.
 
 A real game does not know its values before it searches. It orders its moves by a cheap guess: in chess, a move that takes a piece is tried first. Here, to see the most that good order can give, sort the tree by its true values.
+
+- `sorted(things, key=f, reverse=True)` puts things in order of what the function `f` gives for each, the largest first. Without `reverse=True` the smallest comes first.
 
 ```sim
 // Alpha-beta on a tree of three moves: Max, then Min, then Max, over 27 ends. Lit ends are looked at; a faded branch is cut, as it can no longer change the choice. Change the order of the moves, and watch how many ends it needs.
@@ -707,7 +710,7 @@ check('the same value', lambda: looked(sort_tree(BIG, True))[0], 16)
 check('11 ends looked at, the fewest there can be', lambda: looked(sort_tree(BIG, True))[1], 11)
 ```
 ```done
-11 of 27. With the best first, alpha-beta looks at about the square root of what minimax does, so it can search twice as deep in the same time.
+11 of 27. On a deep tree with the best first, alpha-beta looks at about the square root of what minimax does, so it can search twice as deep in the same time.
 ```
 ```python answer
 import math
@@ -763,9 +766,7 @@ Most games are far too deep to search to their end. So the search stops at a **d
 
 Here is a game. A row of coins lies on the table. Each in turn takes the coin at **either end**, and whoever has more money when the row is gone wins. A state is `(coins, ahead, maxing)`: the coins left, how far Max is ahead, and whether Max is to move. The simplest guess is `ahead`.
 
-- `choose` is alpha-beta with a depth limit. Read it: at depth 0 it calls `evaluate`.
-
-**In practice.** A chess program that stops just after taking a queen may miss that its own queen is about to fall. It can search a little further through captures and other urgent moves. This is called quiescence search.
+- Read `search`, alpha-beta with a depth limit: at 0 it calls `guess`. `choose` gives its move.
 
 > **Try it.** Write `result(state, end)`, which takes the coin at `'left'` or `'right'` for the player to move.
 
@@ -864,12 +865,14 @@ def choose(state, depth, guess=evaluate):
 ## The horizon
 A search that stops at a depth cannot see past it. A trap just beyond is invisible: the move into it looks good, as the harm comes a move too late. That is the **horizon effect**.
 
-Here is a row of six coins, with Max to move: `1, 3, 6, 2, 9, 9`. The 9 on the right looks like a gift. A search to the end, of depth 6, takes the 1 on the left instead.
+**In practice.** A chess program that stops just after taking a queen may miss that its own queen is about to fall. It can search a little further through captures and other urgent moves. This is called quiescence search.
+
+Here is a row of six coins, with Max to move: `1, 3, 8, 6, 9, 7`. The 7 on the right looks like a gift. A search to the end, of depth 6, takes the 1 on the left instead: with the 1 Max wins by 2, and with the 7 it loses by 2.
 
 > **Then.** Before you run it, write in `DEPTH` the smallest depth from which `choose` takes the left coin, as the search to the end does, at that depth and every depth after it.
 
 ```python start horizon.py on
-ROW = ((1, 3, 6, 2, 9, 9), 0, True)
+ROW = ((1, 3, 8, 6, 9, 7), 0, True)
 DEPTH = None
 
 for depth in range(1, 7):
@@ -883,7 +886,7 @@ check('a depth was written', lambda: DEPTH is not None, True)
 check('the depth it needs', lambda: DEPTH, needed())
 ```
 ```done
-Depth 4. To depth 3 the 9 still looks best, and only the fourth move shows what it gives away. Nothing in `ahead` could have warned it.
+Depth 4. To depth 3 the 7 still looks best, and only the fourth move shows what it gives away. Nothing in `ahead` could have warned it.
 ```
 ```python answer
 import math
@@ -925,7 +928,7 @@ def choose(state, depth, guess=evaluate):
     return search(state, depth, guess, -math.inf, math.inf)[1]
 
 
-ROW = ((1, 3, 6, 2, 9, 9), 0, True)
+ROW = ((1, 3, 8, 6, 9, 7), 0, True)
 DEPTH = 4
 ```
 
@@ -934,7 +937,7 @@ Seeing deeper costs time. A better guess at the horizon can buy the same. `ahead
 
 There is a fact about this game to use. With an **even** number of coins left, the player to move can take every coin in an odd place, or every coin in an even place, whichever sum is larger: the other player is always left both ends of the other kind. So that player will end at least the difference between the two sums further ahead.
 
-- Max searches to depth 2 here, against Min at depth 2, over 100 rows. With `ahead` alone Max ends 693 ahead in all.
+- Max and Min both search to depth 2 here, over 100 rows.
 
 | Max searches to depth | Max ahead over 100 rows, by `ahead` alone |
 |---:|---:|
@@ -942,7 +945,7 @@ There is a fact about this game to use. With an **even** number of coins left, t
 | 2 | 693 |
 | 3 | 725 |
 
-> **Then.** Write `better(state)`, so that Max ends more than 760 ahead.
+> **Then.** Write `better(state)`: how far Max is ahead once the player to move has taken the larger kind, and the other the rest. With an odd number, give `ahead`. Max must end over 760 ahead.
 
 ```python start better.py on
 import random
@@ -966,7 +969,9 @@ print('yours:      ', sum(play(row, better) for row in ROWS))
 ```
 ```python tests
 check('the same as ahead where the game is over', lambda: better(((), 7, True)), 7)
-check('Max to move on 1 9 3 4 can be sure of 9 + 4 against 1 + 3', lambda: better(((1, 9, 3, 4), 0, True)) >= 9, True)
+check('Max to move on 1 9 3 4 can be sure of 9 + 4 against 1 + 3', lambda: better(((1, 9, 3, 4), 0, True)), 9)
+check('Min to move on the same, with Max 2 ahead', lambda: better(((1, 9, 3, 4), 2, False)), -7)
+check('with an odd number left, it is ahead alone', lambda: better(((1, 9, 3), 5, True)), 5)
 check('more than 760 ahead', lambda: sum(play(row, better) for row in ROWS) > 760, True)
 ```
 ```done
@@ -1012,7 +1017,7 @@ def choose(state, depth, guess=evaluate):
     return search(state, depth, guess, -math.inf, math.inf)[1]
 
 
-ROW = ((1, 3, 6, 2, 9, 9), 0, True)
+ROW = ((1, 3, 8, 6, 9, 7), 0, True)
 DEPTH = 4
 import random
 
@@ -1194,6 +1199,12 @@ def boards():
 check('a win at once', lambda: choose(('X', 'X', '', 'O', 'O'), 'X', 1), 2)
 check('O stops it', lambda: choose(('X', 'X', '', 'O', ''), 'O', 2), 2)
 check('worth what minimax says, on 25 boards', lambda: [search(b, w, 3, nothing, -math.inf, math.inf)[0] for b, w in boards()], [plain(b, w, 3) for b, w in boards()])
+def guesses():
+    seen = []
+    for b, w in boards():
+        search(b, w, 3, lambda board: seen.append(board) or 0, -math.inf, math.inf)
+    return len(seen)
+check('it cuts: fewer than 1,200 guesses on those boards, where minimax makes 2,222', lambda: guesses() < 1200)
 ```
 ```done
 It wins when it can, stops a win when it must, and agrees with minimax on every board it was tried on.
@@ -1300,6 +1311,7 @@ print(match(open_lines, nothing))
 check('an empty board is even', lambda: open_lines(EMPTY), 0)
 check('one X in the corner', lambda: open_lines(('X', '', '', '', '')), 3)
 check('two X side by side, one O on top', lambda: open_lines(('X', 'XO', '', '', '')), 8)
+check('the same board with X and O changed over', lambda: open_lines(('O', 'OX', '', '', '')), -8)
 check('X wins at least 30 of 40', lambda: match(open_lines, nothing)['X'] >= 30, True)
 ```
 ```done
@@ -1399,9 +1411,9 @@ def match(x_guess, o_guess, games=40):
 ```
 
 ## Sooner, not later
-Here X can win at once, in the fourth column. Run it: at depth 3 the player drops into the third instead. It has seen that it wins there too, a few moves on, and to it a win is a win.
+Here X can win at once, in column 3, counting from 0 as the program does. Run it: at depth 3 the player drops into column 2 instead. It has seen that it wins there too, a few moves on, and to it a win is a win.
 
-That is a fault. A win later gives the other player more chances, against a player that sees deeper than ours. Make a quick win worth more than a slow one: +100 and the number of empty places left, so the sooner the higher. A loss later is then better than a loss soon.
+That is a fault: at its next move it may put the win off again. Make a quick win worth more than a slow one: +100 and the number of empty places left, so the sooner the higher. A loss later is then better than a loss soon.
 
 > **Then.** Mend `search`, so that a won board is worth 100 and its empty places, from X's side, and X takes the win at once.
 
@@ -1412,12 +1424,12 @@ print('X drops into', choose(board, 'X', 3, open_lines))
 ```
 ```python tests
 check('X wins at once', lambda: choose(('O', '', 'XO', '', 'X'), 'X', 3, open_lines), 3)
-check('a won board with 15 empty places', lambda: search(('X', 'X', 'X', '', ''), 'O', 2, nothing, -math.inf, math.inf)[0], 117)
-check('and lost for X', lambda: search(('OOO', 'X', 'X', '', ''), 'X', 2, nothing, -math.inf, math.inf)[0], -115)
+check('a won board with 17 empty places', lambda: search(('X', 'X', 'X', '', ''), 'O', 2, nothing, -math.inf, math.inf)[0], 117)
+check('one that X has lost, with 15', lambda: search(('OOO', 'X', 'X', '', ''), 'X', 2, nothing, -math.inf, math.inf)[0], -115)
 check('still at least 30 of 40', lambda: match(open_lines, nothing)['X'] >= 30, True)
 ```
 ```done
-It wins in the fourth column now, and a player that is losing holds out as long as it can. Everything in this part is in these lines: a game as functions, minimax, alpha-beta, a depth limit and a guess.
+It wins in column 3 now, and a player that is losing holds out as long as it can. Everything in this part is in these lines: a game as functions, minimax, alpha-beta, a depth limit and a guess.
 ```
 ```python answer
 import math
