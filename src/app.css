@@ -1616,7 +1616,8 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
 
 .big-ways {
   display: flex;
-  flex: none;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
   gap: 2px;
 }
 
@@ -1709,9 +1710,29 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
   height: 100%;
 }
 
+/* In a panel too narrow for one line of it, nothing of what plays it is cut off: the line of time gives way first, down to its least, then
+   the speeds go under it, and what the page's own buttons leave no room for goes to a line of its own. It is told to begin at its least
+   (`min-content`) and grow, so that it stays on one line for as long as it can. */
 .played-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  row-gap: 4px;
+}
+
+.played-bar > .mg-transport {
+  flex: 1 1 min-content;
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+
+.played-bar .mg-speeds {
+  flex-wrap: wrap;
+}
+
+.big-foot > span {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .played-bar > .mg-button {

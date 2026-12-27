@@ -83,7 +83,26 @@ export function tabbingOn(on: TabbingOn): Tabbing {
   };
   /** Where the bench is, also in a part with no lesson in it. */
   const where = () => `${places.part.id} ${openNow()?.lesson ?? ''}`;
-  const retitle = (tab: string) => on.titled(tab, titleOf(tabs, tab, headed(), front() === tab && !openNow()));
+  /** Whether a tab draws a page where no lesson is open: a blank one says that it is empty, whatever is open. */
+  const draws = (tab: string) => tab === 'notebook' || !!tabs.held[tab];
+
+  // A file that no lesson goes with is shown over the lesson of the tab in front. With something else in front, a simulation or a new
+  // tab, the bench has that file open still: so the tab it was seen in keeps it, and its name, the press on it and what Ask says is
+  // behind (seen.ts) are one thing. Once anything else is opened, or the file is seen in its own panel, the tab is its lesson's again.
+  /** The file that is open with no lesson, by its part and its id. */
+  const loose = (): string | null => (!openNow() && bench.code ? `${places.part.id} ${bench.code.id}` : null);
+  /** The tab that was left while it showed such a file, and the file. */
+  let showed: { tab: string; file: string } | null = null;
+  /** That tab, while the file is open still and nothing in front shows it; it is named by the file. */
+  let behind: string | null = null;
+  const nameBehind = () => {
+    const tab = front(), was = behind;
+    if (bench.code && pagesOf(app.dock)?.active === bench.code.kind) showed = null;
+    behind = showed && showed.file === loose() && !(tab && draws(tab)) && groupOf(app.dock.root, showed.tab) ? showed.tab : null;
+    for (const one of new Set([was, behind])) if (one && groupOf(app.dock.root, one)) retitle(one);
+  };
+
+  const retitle = (tab: string) => on.titled(tab, titleOf(tabs, tab, headed(), behind === tab || (front() === tab && !openNow())));
   const leave = (tab: string) => keep(left(tabs, tab, openNow(), on.standing(tab)));
 
   // Going to a tab's own lesson as it comes to the front is not opening one there: while it is opened, the bench's news is not heard.
@@ -135,15 +154,21 @@ export function tabbingOn(on: TabbingOn): Tabbing {
   app.listen(() => {
     if (!ready) return;
     const tab = front();
-    if (tab === last) return;
+    if (tab === last) return nameBehind();
     const gone = last;
     if (gone) leave(gone);
     last = tab;
-    // Behind another, a tab is named by the lesson it holds, as a press on it shows that one; a tab that was closed is let be.
+    const file = loose();
+    if (gone && draws(gone)) showed = file ? { tab: gone, file } : null;
+    // Behind another, a tab is named by the lesson it holds, as a press on it shows that one, or by the file it keeps (`nameBehind`); a
+    // tab that was closed is let be.
     if (gone && groupOf(app.dock.root, gone)) retitle(gone);
-    if (!tab) return void (wasAt = where());
+    if (!tab) return (wasAt = where()), nameBehind();
     before = tab;
+    // The file it showed is open still: it is shown again, and its own lesson is not opened over it.
+    if (tab === behind && showed?.file === file) bare = tab;
     arrive(tab);
+    nameBehind();
   });
   // A lesson opened in the tab in front is that tab's, unless another tab holds it already: then that one is gone to, once what
   // opened it has been told to all who hear the bench. Where a widget has come to the front by then, as the hall does when its
@@ -175,17 +200,17 @@ export function tabbingOn(on: TabbingOn): Tabbing {
     }
     retitle(tab);
   });
+  bench.listen(() => void (ready && !opening && nameBehind()));
 
   /** The tab under a widget in front: the one last in front, else the first there is. */
   const under = (): string | null => {
     const all = pagesOf(app.dock)?.tabs ?? [];
     return all.find((one) => one === before) ?? all.find(isPageTab) ?? null;
   };
-  /** Whether a tab draws a page where no lesson is open: a blank one says that it is empty, whatever is open. */
-  const draws = (tab: string) => tab === 'notebook' || !!tabs.held[tab];
-  /** The tab that what is open is shown in, with a widget in front: the one under it, but for a file that no lesson goes with, which a
-   *  blank tab shows nothing of, the first that draws a page. */
+  /** The tab that what is open is shown in, with a widget in front: the one that keeps it, or the one under the widget, but for a file
+   *  that no lesson goes with, which a blank tab shows nothing of, the first that draws a page. */
   const showsIn = (): string | null => {
+    if (behind) return behind;
     const tab = under();
     if (!tab || draws(tab) || openNow() || !bench.code) return tab;
     return pagesOf(app.dock)!.tabs.find((one) => isPageTab(one) && draws(one)) ?? tab;
@@ -196,7 +221,7 @@ export function tabbingOn(on: TabbingOn): Tabbing {
     keep,
     listen: (one) => (heard.add(one), () => void heard.delete(one)),
     front,
-    shown: () => shownLessons(tabs, front() ?? under(), lessonInFront(places, bench, pagesOf(app.dock)?.active ?? null)),
+    shown: () => shownLessons(tabs, behind ?? front() ?? under(), lessonInFront(places, bench, pagesOf(app.dock)?.active ?? null)),
     show: () => {
       if (front()) return true;
       const tab = showsIn();
@@ -239,6 +264,11 @@ export function tabbingOn(on: TabbingOn): Tabbing {
       before = last ?? holderIn(tabs, openNow());
       if (none) bare = last;
       if (last) arrive(last);
+      // Which tab a file was seen in is not kept: it is the one it would be shown in, but where it has its own panel among the tabs. With a
+      // simulation open the bench begins with the first file there is, which nobody opened: then the tab is its lesson's.
+      const file = bench.chosen === bench.code?.id ? loose() : null, its = last && draws(last) ? null : showsIn();
+      if (file && its && draws(its) && !shown.includes(bench.code!.kind)) showed = { tab: its, file };
+      nameBehind();
     },
   };
 }

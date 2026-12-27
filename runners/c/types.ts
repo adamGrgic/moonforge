@@ -72,6 +72,30 @@ export function close(one: Made): Made {
   return one;
 }
 
+/** The most a type of number holds, the least (`lowest`), and what C++ calls its `min`: of a real one the least above 0 with all its digits.
+ *  Undefined for one that is past 2^53, which the page does not hold to its last digit. */
+export function limitOf(which: 'max' | 'min' | 'lowest', type: Type): number | undefined {
+  if (type.k === 'real') {
+    if (which === 'min') return type.size === 4 ? 2 ** -126 : 2 ** -1022;
+    return (which === 'max' ? 1 : -1) * (type.size === 4 ? (2 - 2 ** -23) * 2 ** 127 : Number.MAX_VALUE);
+  }
+  if (type.k !== 'whole') return undefined;
+  if (which !== 'max' && !type.signed) return 0;
+  const bits = type.bool ? 1 : type.size * 8 - (type.signed ? 1 : 0);
+  return bits > 53 ? undefined : which === 'max' ? 2 ** bits - 1 : -(2 ** bits);
+}
+/** The limits C has names for (climits, cfloat), each with its value and its type: those of what is shorter than an int are ints. */
+export const LIMITS: Readonly<Record<string, readonly [number | undefined, Type]>> = {
+  CHAR_BIT: [8, INT], FLT_EPSILON: [2 ** -23, FLOAT], DBL_EPSILON: [2 ** -52, DOUBLE],
+  ...Object.fromEntries(Object.entries<Type>({
+    CHAR, SCHAR: CHAR, UCHAR: whole(1, false), SHRT: whole(2, true), USHRT: whole(2, false), INT, UINT, LONG, ULONG, LLONG: LONG, ULLONG: ULONG, FLT: FLOAT, DBL: DOUBLE,
+  }).flatMap(([name, type]) => {
+    const as = sizeOf(type) < 4 ? INT : type, most = [`${name}_MAX`, [limitOf('max', type), as]];
+    // C has no name for the least of a type without a sign, which is 0.
+    return type.k === 'whole' && !type.signed ? [most] : [most, [`${name}_MIN`, [limitOf('min', type), as]]];
+  })),
+};
+
 /** The type two numbers are brought to before they are worked with, as C++ has it. */
 export function common(a: Type, b: Type): Type {
   if (a.k === 'real' || b.k === 'real') return (a.k === 'real' && a.size === 8) || (b.k === 'real' && b.size === 8) ? DOUBLE : FLOAT;
