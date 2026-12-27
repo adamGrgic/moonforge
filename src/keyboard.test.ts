@@ -9,7 +9,7 @@ import { MoonGlass } from '../../moonglass/src/core/app.ts';
 import { dock, group } from '../../moonglass/src/core/dock.ts';
 import { beforeLine } from './before.ts';
 import { lineOf, projectLine } from './dropping.ts';
-import { landOn, type Landing, leaving, lineContext, menuOf, ON_LINE, repeatsOn } from './keyboard.ts';
+import { chosenLines, landOn, type Landing, leaving, lineContext, menuOf, ON_LINE, repeatsOn, tellChosen, usedTree } from './keyboard.ts';
 import { newLine } from './newlessons.ts';
 import { sectionLine } from './page.ts';
 
@@ -117,6 +117,58 @@ test('where the tree is drawn twice, the search box is that of the one that is s
       assert.ok(has === seen.box, `${other.length} lines, ${foldedFirst ? 'the folded one first' : 'the one seen first'}`);
     }
   }
+});
+
+/** A tree as it is drawn: its lines, and which of them it shows as chosen. */
+function drawnTree(lines: readonly string[]) {
+  const tree = { lines, chosen: [] as readonly string[], isConnected: true, closest: () => tree, querySelectorAll: () => tree.lines.map((line) => ({ getAttribute: (name: string) => (name === 'data-line' ? line : name === 'aria-selected' ? String(tree.chosen.includes(line)) : null) })) };
+  /** It shows these as chosen and says so, or says something else, or with `says` null nothing. */
+  const choose = (chosen: readonly string[], says: readonly string[] | null = chosen) => ((tree.chosen = chosen), says && tellChosen(tree as unknown as Element, says));
+  return { tree, choose, at: tree as unknown as Element };
+}
+
+test('what is chosen is what the tree with the keyboard shows, whatever another tree says and whether or not it said so itself', () => {
+  const [seen, away] = [drawnTree(['a', 'b', 'c']), drawnTree(['a', 'b', 'c'])];
+  seen.choose(['a', 'b']);
+  away.choose([]);
+  assert.deepEqual([chosenLines(seen.at), chosenLines(away.at)], [['a', 'b'], []], 'the other one says that nothing is chosen');
+  seen.choose(['c'], []);
+  away.choose(['a', 'b']);
+  assert.deepEqual(chosenLines(seen.at), ['c'], 'or that two are, where one is here');
+  // Let go, and the same two chosen again, of which it says nothing: neither the one nor the other is missed.
+  seen.choose(['a', 'b']);
+  seen.choose(['a'], null);
+  assert.deepEqual(chosenLines(seen.at), ['a']);
+  seen.choose([]);
+  seen.choose(['a', 'b'], null);
+  assert.deepEqual(chosenLines(seen.at), ['a', 'b']);
+});
+
+test('a line that is chosen and not drawn, as while something is searched for, is chosen still', () => {
+  const { tree, choose, at } = drawnTree(['a', 'b', 'c']);
+  choose(['a', 'b']);
+  tree.lines = ['b'];
+  tree.chosen = ['b'];
+  assert.deepEqual(chosenLines(at), ['a', 'b']);
+  // Where the tree shows another than it said, what it said is of before.
+  Object.assign(tree, { lines: ['c'], chosen: ['c'] });
+  assert.deepEqual(chosenLines(at), ['c']);
+});
+
+test('for a menu, which takes the keyboard, it is what is chosen in the tree that was used last, for as long as that is drawn', () => {
+  const [one, other] = [drawnTree(['a', 'b']), drawnTree(['a', 'b'])];
+  one.choose(['a', 'b']);
+  other.choose(['a']);
+  usedTree(one.at);
+  assert.deepEqual(chosenLines(), ['a', 'b']);
+  usedTree(other.at);
+  assert.deepEqual(chosenLines(), ['a']);
+  usedTree(one.at);
+  one.tree.isConnected = false;
+  assert.deepEqual(chosenLines(), [], 'and none of a tree that is gone');
+  // Every tree says it of itself, and none for another.
+  const projects = readFileSync(new URL('./projects.tsx', import.meta.url), 'utf8');
+  for (const says of [/onChosen: \(ids: readonly string\[\]\) => box\.current && tellChosen\(box\.current, ids\)/, /onFocusIn=\{use\} onPointerDownCapture=\{use\}/]) assert.match(projects, says);
 });
 
 test('new lessons put in, left, undone or put in by another window before leave the keyboard on their part', () => {

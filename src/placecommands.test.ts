@@ -15,7 +15,7 @@ import { Bench } from './bench.ts';
 import type { Taught } from './course/packs.ts';
 import { packsOf } from './course/packs.ts';
 import { lineOf, projectLine } from './dropping.ts';
-import { menuOf } from './keyboard.ts';
+import { menuOf, tellChosen, usedTree } from './keyboard.ts';
 import { newLine } from './newlessons.ts';
 import { sectionLine } from './page.ts';
 import type { Part } from './places.ts';
@@ -106,7 +106,12 @@ function started() {
   };
   // The search box at its head: with words in it, only the lines whose names have them are drawn, one under another.
   const box = { tagName: 'INPUT', type: 'search', value: '', caret: 0, matches: () => true, getAttribute: () => null, closest: (which: string) => (which === '.mf-projects' ? panel : which.includes('input') ? box : null), focus: () => void (has = box), setSelectionRange: (from: number) => void (box.caret = from) };
-  const panel: object = { name: 'the panel', querySelector: (which: string) => (which === '.mg-outline input' ? box : null) };
+  // Each line says whether it is chosen, as the kit's do; one that is not drawn says nothing.
+  const says = (line: string, name: string) => (name === 'data-line' ? line : name === 'aria-selected' ? String(chosen.includes(line)) : null);
+  const panel: object = { name: 'the panel', isConnected: true, querySelector: (which: string) => (which === '.mg-outline input' ? box : null), querySelectorAll: () => rows.map((one) => ({ getAttribute: (name: string) => says(one.line, name) })) };
+  // The page may draw the tree a second time, folded away: it has the same lines and none of them chosen.
+  const away: object = { name: 'the other panel', isConnected: true, querySelectorAll: () => rows.map((one) => ({ getAttribute: (name: string) => (name === 'aria-selected' ? 'false' : says(one.line, name)) })) };
+  usedTree(panel as Element);
   const found = () => (box.value ? asItIs().filter((one) => one.name?.includes(box.value)).map((one) => ({ ...one, deep: 1 })) : asItIs());
   const elementOf = ({ line, deep }: { line: string; deep: number }): Row => {
     const made: Row = elements.get(line) ?? ({ line, focus: () => void (has = made) } as Row);
@@ -151,7 +156,6 @@ function started() {
     offerTidy: false,
     treeOf,
     reveal: (id) => bench.open(id),
-    chosenLines: () => chosen,
     repeats: () => repeats,
     returning: (go) => go(),
     entered: () => {},
@@ -172,7 +176,12 @@ function started() {
     app, places, bench, treeOf, said, notices, extra, more, mine, everything, settle,
     line: { file: lineOf(notes!.id, file.id), folder: lineOf(notes!.id, folder.id), part: lineOf(notes!.id), lastPart: lineOf(more.id), project: projectLine(mine.id), adder: lineOf('loops', ADDER), adderFolder: lineOf('loops', `f-${ADDER}`), adderLesson: lineOf('loops', `l-${ADDER}`), loop: lineOf('loops', LOOP) },
     talk: (part: string) => lineOf(part, treeOf(places.partOf(part)!).all.find((one) => one.kind === 'conversation')!.id),
-    choose: (...lines: string[]) => void (chosen = lines),
+    /** Lines chosen together, or none, which the tree shows and says. */
+    choose: (...lines: string[]) => (draw(), (chosen = lines), tellChosen(panel as Element, lines)),
+    /** The same lines chosen, of which the tree says nothing. */
+    chooseUnsaid: (...lines: string[]) => void (chosen = lines),
+    /** What the tree that is folded away says is chosen in it. */
+    awaySays: (...lines: string[]) => tellChosen(away as Element, lines),
     draw,
     go: (line: string) => (draw(), rows.find((one) => one.line === line)!.focus()),
     /** The keyboard on something that is in this of the page, by its role, and in no line of the tree; or nowhere. */
@@ -325,6 +334,55 @@ test('with several lines chosen together each of the six commands of a line take
   await on.settle();
   assert.deepEqual(on.said, says.map(([, words]) => `${words} Press Escape to let the others go.`));
   assert.deepEqual([on.everything(), asked], [was, []]);
+});
+
+test('two lines let go and chosen again after a search are two still, whatever the tree that is folded away says and whether or not they are said again', async () => {
+  for (const [what, again] of [['the other tree says that nothing is chosen', (on: On, two: string[]) => (on.choose(...two), on.awaySays())], ['nothing is said of the second choice', (on: On, two: string[]) => on.chooseUnsaid(...two)]] as const) {
+    const on = started();
+    const two = [on.line.adder, on.line.loop];
+    const was = on.everything();
+    on.choose(...two);
+    on.go(on.line.adder);
+    on.press('delete');
+    on.choose();
+    on.search('adder.py');
+    on.search('');
+    again(on, two);
+    on.go(on.line.adder);
+    on.press('delete');
+    await on.settle();
+    assert.deepEqual([on.everything(), on.said.length, on.notices], [was, 2, []], what);
+    // Move, from the menu of either of the two, is of both.
+    const move = [...on.app.menus.get('component')!.items(on.line.adder)].find((one) => 'id' in one && one.id === 'move') as unknown as { label: string; items: { label: string; run: () => void }[] };
+    assert.equal(move.label, 'Move 2 to', what);
+    // The menu is answered with the keyboard in it, and moves as many as it said.
+    on.elsewhere('menu');
+    on.choose();
+    move.items.find((one) => one.label === 'The top of 1 · Loops')!.run();
+    await on.settle();
+    assert.deepEqual([ADDER, LOOP].map((id) => on.bench.tree.get(id)?.in), [null, null], what);
+  }
+});
+
+test('one line chosen here is deleted, though the tree that is folded away says that two are chosen there', async () => {
+  const on = started();
+  on.choose(on.line.adder);
+  on.awaySays(on.line.adder, on.line.loop);
+  on.go(on.line.adder);
+  on.press('delete');
+  await on.settle();
+  assert.deepEqual([on.bench.tree.get(ADDER), on.said], [null, []]);
+});
+
+test('of two lines chosen, one that a search has hidden is chosen still, and Delete takes neither', async () => {
+  const on = started();
+  const was = on.everything();
+  on.choose(on.line.adder, on.line.loop);
+  on.search('adder.py');
+  on.go(on.line.adder);
+  on.press('delete');
+  await on.settle();
+  assert.deepEqual([on.everything(), on.said.length], [was, 1]);
 });
 
 test('once the others are let go, a second Delete takes the line the keyboard is on, and no other that was chosen', async () => {

@@ -265,6 +265,101 @@ test('a workspace has projects of its own, is gone back to where it was left, an
   assert.deepEqual(new Places(kept).workspaces.map((one) => one.name), ['AI Fundamentals', 'Trials']);
 });
 
+/** Every order these can be in. */
+const orders = (all: readonly string[]): string[][] => (all.length ? all.flatMap((one) => orders(all.filter((each) => each !== one)).map((rest) => [one, ...rest])) : [[]]);
+/** Four parts, projects or workspaces called a, b, c and d, each made and deleted by its name, and the names there are now. */
+const KINDS: Record<string, () => { places: Places; names: () => string[]; add: (name: string) => void; remove: (name: string) => (() => void) | string }> = {
+  parts: () => {
+    const places = new Places(store());
+    places.addProject('Mine', { part: 'a' });
+    const add = (name: string) => void places.addPart(name, places.project.id, false);
+    return { places, add, names: () => places.project.parts.map((one) => one.name), remove: (name) => places.removePart(places.project.parts.find((one) => one.name === name)!.id) };
+  },
+  projects: () => {
+    const places = new Places(store());
+    places.addWorkspace('Mine');
+    places.renameProject('a');
+    const add = (name: string) => void places.addProject(name, { go: false });
+    return { places, add, names: () => places.projects.map((one) => one.name), remove: (name) => places.removeProject(places.projects.find((one) => one.name === name)!.id) };
+  },
+  workspaces: () => {
+    const places = new Places(store());
+    places.renameWorkspace('a');
+    const add = (name: string) => void places.addWorkspace(name, false);
+    return { places, add, names: () => places.workspaces.map((one) => one.name), remove: (name) => places.removeWorkspace(places.workspaces.find((one) => one.name === name)!.id) };
+  },
+};
+const did = (back: (() => void) | string): (() => void) => (typeof back === 'string' ? assert.fail(back) : back);
+
+for (const [kind, begin] of Object.entries(KINDS)) {
+  test(`three ${kind} deleted in any order and put back in any order stand in their old order`, () => {
+    for (const three of [['a', 'b', 'c'], ['b', 'c', 'd'], ['a', 'c', 'd']]) for (const out of orders(three)) for (const back of orders(three)) {
+      const { names, add, remove } = begin();
+      ['b', 'c', 'd'].forEach(add);
+      const backs = new Map(out.map((name) => [name, did(remove(name))]));
+      for (const name of back) backs.get(name)!();
+      assert.deepEqual(names(), ['a', 'b', 'c', 'd'], `deleted ${out.join(' ')}, back ${back.join(' ')}`);
+    }
+  });
+
+  test(`of ${kind} deleted, those put back stand right among the rest, and one made between stays where it is`, () => {
+    for (const back of orders(['b', 'c'])) {
+      const { names, add, remove } = begin();
+      ['b', 'c', 'd'].forEach(add);
+      const b = did(remove('b'));
+      add('new');
+      const backs = { b, c: did(remove('c')) } as Record<string, () => void>;
+      backs[back[0]!]!();
+      assert.deepEqual(names(), back[0] === 'b' ? ['a', 'b', 'd', 'new'] : ['a', 'c', 'd', 'new']);
+      backs[back[1]!]!();
+      assert.deepEqual(names(), ['a', 'b', 'c', 'd', 'new']);
+      backs[back[0]!]!();
+      assert.equal(names().length, 5, 'and each comes back once');
+    }
+  });
+}
+
+test('a part made between two others while one is deleted has its place when that comes back', () => {
+  const { places, names, add, remove } = KINDS.parts!();
+  ['b', 'c', 'd'].forEach(add);
+  const backs = ['b', 'c'].map((name) => did(remove(name)));
+  places.addPart('new', places.project.id, false, 1);
+  backs.forEach((one) => one());
+  assert.deepEqual(names(), ['a', 'b', 'c', 'new', 'd']);
+});
+
+test('the open part, project or workspace that was deleted is the open one again once it is back, whichever comes first', () => {
+  for (const [kind, begin] of Object.entries(KINDS)) for (const back of orders(['b', 'c'])) {
+    const { places, add, remove } = begin();
+    ['b', 'c', 'd'].forEach(add);
+    const open = () => (kind === 'parts' ? places.part : kind === 'projects' ? places.project : places.workspace).name;
+    if (kind === 'parts') places.goTo(places.project.parts[2]!.id);
+    else if (kind === 'projects') places.go(places.projects[2]!.id);
+    else places.goWorkspace(places.workspaces[2]!.id);
+    assert.equal(open(), 'c');
+    const backs = { b: did(remove('b')), c: did(remove('c')) } as Record<string, () => void>;
+    assert.equal(open(), 'a');
+    for (const name of back) backs[name]!();
+    assert.equal(open(), 'c', `${kind}, back ${back.join(' ')}`);
+  }
+});
+
+test('what is kept of what was deleted is plain data, by which it is put back after it was written down and read again', () => {
+  const kept = store();
+  const places = new Places(kept);
+  places.addProject('Mine', { part: 'a' });
+  for (const name of ['b', 'c', 'd']) places.addPart(name, places.project.id, false);
+  const named = (name: string) => places.project.parts.find((one) => one.name === name)!.id;
+  for (const name of ['b', 'c']) did(places.removePart(named(name)));
+  const written = JSON.stringify(places.gone);
+  const again = new Places(kept);
+  for (const one of JSON.parse(written) as Places['gone']) again.putBack(one);
+  assert.deepEqual(again.project.parts.map((one) => one.name), ['a', 'b', 'c', 'd']);
+  // And here, where it was put back by what was written, it is out no more.
+  for (const one of JSON.parse(written) as Places['gone']) places.putBack(one);
+  assert.deepEqual([places.project.parts.map((one) => one.name), places.gone], [['a', 'b', 'c', 'd'], []]);
+});
+
 /** Courses as they come: one of the app, in Learning, and one of a package beside it, a workspace of its own. */
 const PACKS: Pack[] = [
   { id: 'dsa', name: 'Data Structures', parts: [{ id: 'dsa1', name: '1 · Cost', lessons: [] }] },

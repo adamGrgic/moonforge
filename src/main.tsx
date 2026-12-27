@@ -428,9 +428,7 @@ const app: Template = {
     panel('markdown', () => <LessonFile bench={bench} />);
     panel('registers', () => <Registers bench={bench} />);
     panel('graphics', () => <Graphics packs={toolPacks} failed={(error) => app.toasts.add(error.message, { kind: 'error' })} />);
-    /** The lines chosen together, in the order they are drawn, where the tree lets several be chosen. */
-    let chosenLines: readonly string[] = [];
-    const tree = (sections?: Parameters<typeof Projects>[0]['sections']) => <Projects app={app} places={places} bench={bench} kept={kept} onAdd={() => app.run('project.new')} onChosen={(lines) => (chosenLines = lines)} onOpen={(part, component) => (drawer(false), places.goTo(part), reveal(component), sections && requestAnimationFrame(() => { const page = pageNow()?.querySelector<HTMLElement>('.pg-main > .nb'); page?.querySelector<HTMLElement>(':scope > .nb-page')?.style.removeProperty('padding-bottom'); page?.scrollTo({ top: 0 }); }))} onSee={(part, artifact) => (places.goTo(part), bench.see(artifact), app.openView('artifacts'))} onNew={(part, course) => void newLessons(part, course)} sections={sections} />;
+    const tree = (sections?: Parameters<typeof Projects>[0]['sections']) => <Projects app={app} places={places} bench={bench} kept={kept} onAdd={() => app.run('project.new')} onOpen={(part, component) => (drawer(false), places.goTo(part), reveal(component), sections && requestAnimationFrame(() => { const page = pageNow()?.querySelector<HTMLElement>('.pg-main > .nb'); page?.querySelector<HTMLElement>(':scope > .nb-page')?.style.removeProperty('padding-bottom'); page?.scrollTo({ top: 0 }); }))} onSee={(part, artifact) => (places.goTo(part), bench.see(artifact), app.openView('artifacts'))} onNew={(part, course) => void newLessons(part, course)} sections={sections} />;
     panel('projects', () => tree());
     /** Where a right answer goes on to: the next lesson of the part, as Next lesson does, else the next part; none at the very end. */
     const onward = () => {
@@ -646,7 +644,7 @@ const app: Template = {
     document.addEventListener('visibilitychange', looked);
     const called = document.title;
     helper.listen(() => (document.title = helper.unread ? `(${helper.unread}) ${document.title.replace(/^\(\d+\) /, '')}` : document.title.replace(/^\(\d+\) /, '') || called));
-    const { staying, tidyNow, newLessons } = placeCommands({ app, bench, places, kept, say, bind, acts: () => helper.app.acts, offerTidy: !SEE, treeOf, reveal, chosenLines: () => chosenLines, repeats: repeatsOn(window), returning: (go) => tabbing.returning(go), entered: () => hall?.entered() });
+    const { staying, tidyNow, newLessons } = placeCommands({ app, bench, places, kept, say, bind, acts: () => helper.app.acts, offerTidy: !SEE, treeOf, reveal, repeats: repeatsOn(window), returning: (go) => tabbing.returning(go), entered: () => hall?.entered() });
     // Code from an answer goes into the file of its kind that is open, or into a new one where there is none.
     const put = (kind: Code, ending?: string) => (code: string) => {
       const open = bench.shown[kind];

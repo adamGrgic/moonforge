@@ -15,7 +15,7 @@ import { BEFORE, foldOf, isBeforeLine } from './before.ts';
 import { DONE, doneIn, RIGHT, rightIn } from './progress.ts';
 import { UNDO_MS } from './notices.ts';
 import { dropIn, lineOf, ofLine, projectLine, projectOf } from './dropping.ts';
-import { menuOf } from './keyboard.ts';
+import { menuOf, tellChosen, usedTree } from './keyboard.ts';
 import type { LessonsRead, Opened } from './projectlines.ts';
 import { indexNodes, projectNodes, rowOf } from './projectlines.ts';
 import type { Level, Progress } from './page.ts';
@@ -73,8 +73,6 @@ export interface ProjectsProps {
   onSee: (part: string, artifact: string) => void;
   /** Lists the new lessons of a course that a line of a part offers, to be put in or left. */
   onNew?: (part: string, course: string) => void;
-  /** Told which lines are chosen together, in the order they are drawn, where several may be. */
-  onChosen?: (lines: readonly string[]) => void;
   /** Adds a project to the workspace, from the button beside the search (the command `project.new`). */
   onAdd?: () => void;
   /** On the page: the open lesson's sections, drawn under its line, and what a press on one does. */
@@ -109,7 +107,7 @@ export const SEVERAL = true;
 /** The part the tree was last drawn with. Kept apart from the tree, which is made anew where the widgets round it come and go. */
 let last: { here: string; project: string } | null = null;
 
-export function Projects({ app, places, bench, kept, onOpen, onSee, onNew, onChosen, onAdd, sections }: ProjectsProps) {
+export function Projects({ app, places, bench, kept, onOpen, onSee, onNew, onAdd, sections }: ProjectsProps) {
   useHeard(places.listen);
   useHeard(bench.listen);
   useHeard(sections ? sections.listen : () => () => {});
@@ -131,6 +129,7 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onNew, onCho
   // them jumps. The folds are this panel's, so it moves them itself, on the outline's tree.
   const box = useRef<HTMLDivElement>(null);
   const tree = (): Element | null => box.current?.querySelector('.mg-outline-tree') ?? null;
+  const use = () => usedTree(box.current);
   const growing = useRef<string[]>([]);
   // The lesson that is open is always seen: where it is among those kept from before, their line is open for as long as it is, over the
   // person's own unfolding, which is kept as they left it.
@@ -262,7 +261,7 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onNew, onCho
   };
   const litLine = sections ? (shownLit ?? frontRow() ?? lineOf(here)) : bench.chosen === null ? lineOf(here) : lineOf(here, bench.chosenOutput ?? bench.chosen);
   return (
-    <div class="mf-projects" ref={box} onInput={typed} onKeyUp={typed} onKeyDown={goUp}>
+    <div class="mf-projects" ref={box} onInput={typed} onKeyUp={typed} onKeyDown={goUp} onFocusIn={use} onPointerDownCapture={use}>
       {/* On the page the index is headed by the level it is of, with a chevron up to the one above where there is one. */}
       {level && (
         <div class="mf-level">
@@ -296,7 +295,7 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onNew, onCho
         cursorMark="focus"
         lineMenu={(node) => menuOf(node.id)}
         onRefused={(why) => void app.toasts.add(why, { kind: 'error' })}
-        {...((SEVERAL ? { several: true, onChosen: (ids: readonly string[]) => onChosen?.(ids) } : {}) as object)}
+        {...((SEVERAL ? { several: true, onChosen: (ids: readonly string[]) => box.current && tellChosen(box.current, ids) } : {}) as object)}
         onOpen={(node) => {
           const section = sectionOf(node.id);
           const of = sectionFor(node.id);
