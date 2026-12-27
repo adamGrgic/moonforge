@@ -329,7 +329,7 @@ t -- the sum of their products --> n[One number of c]:::2
 
 **In practice.** Libraries such as cuBLAS provide matrix multiplication. One way to speed it up is to bring small blocks of both matrices into fast shared memory, where many threads can reuse them. This is called tiled matrix multiplication.
 
-> **Try it.** Write the kernel's loop, and read the two times. With no CUDA compiler the page stands in for the card, and they say nothing of one.
+> **Try it.** Write the kernel's loop, and read the two times. With no CUDA compiler the page stands in, and they say nothing.
 
 ```cuda start product.cu
 #include <cuda_runtime.h>
