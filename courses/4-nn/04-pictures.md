@@ -549,7 +549,7 @@ def flat(n, layers, kernels):
 ## Keep the strongest
 "Is there an eye?" does not depend on the exact dot. So after looking for something, keep only the **strongest answer of each little square**: max pooling. The grid gets half as wide and half as high.
 
-It does two things. It forgives a shift by a dot. And the next window, as small as before, now sees twice as far.
+It does two things. It often forgives a shift by a dot. And the next window, as small as before, now sees twice as far.
 
 ![Max pooling by 2: each 2 by 2 square gives its largest number, so the grid is half as wide and half as high](figures/nn4-pool.svg)
 
@@ -671,7 +671,7 @@ TELLS_APART = 'max'
 
 # Read the letters
 ## Three letters, from noisy dots
-Now a whole one. Here are the letters L, T and X, five dots high, each drawn many times with noise. 25 inputs, 3 outputs, softmax at the end, and the loss is minus the log of the right one's chance.
+Now one that learns, of a single layer. Here are the letters L, T and X, five dots high, each drawn many times with noise. 25 inputs, 3 outputs, softmax at the end, and the loss is minus the log of the right one's chance.
 
 The slope is as simple as it gets. For each output, its error is **its chance, less 1 if it is the right one**. That times each input.
 
@@ -935,6 +935,11 @@ def strays(n=200):
     middle = sum(dots) / len(dots)
     return math.sqrt(sum((dot - middle) ** 2 for dot in dots) / len(dots))
 check('an other has the noise of the letters too', lambda: 0.72 < strays() < 0.83)
+def on(n=200):
+    random.seed(9)
+    dots = [dot for _ in range(n) for dot in drawn('other')]
+    return sum(dots) / len(dots)
+check('and 4 dots in 10 are on, as the task says', lambda: 0.35 < on() < 0.45)
 ```
 ```done
 With blank pictures, or noise alone, as its "other", the O is an L again: they are too unlike any letter to teach the border. Examples of "none of these" have to come near the things it knows.

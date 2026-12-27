@@ -5,7 +5,7 @@ project: nn5 | 5 · Memory, and making things up
 ## A note to itself
 A sentence comes word by word, and what a word means depends on what came before. So let the network hand **itself** a note each time: its state.
 
-`state = tanh(a · state + b · input)`. The same three numbers at every step, however long the sentence. This is a **recurrent network**.
+`state = tanh(a · state + b · input)`. The same two numbers, `a` and `b`, at every step, however long the sentence. This is a **recurrent network**.
 
 Unrolled, it is one neuron written out once for each step:
 
@@ -43,7 +43,7 @@ for step, state in enumerate(run([0, 0, 0, 1] + [0] * 20)):
     print('@line state', step, state)
 ```
 ```python tests
-check('it remembers for 20 steps', lambda: run([1] + [0] * 20)[-1] > 0.5)
+check('it remembers for 20 steps, at each of them', lambda: min(run([1] + [0] * 20)) > 0.5)
 check('and imagines nothing', lambda: run([0] * 20)[-1], 0.0)
 check('a 1 that comes late', lambda: run([0] * 10 + [1])[-1] > 0.5)
 ```

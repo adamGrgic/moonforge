@@ -7,7 +7,7 @@ Turn a gear, and it turns the next one twice as fast, which turns a third three 
 
 A network is such a chain: the weight changes the sum, the sum changes the output, the output changes the loss. How much does the loss change with the weight? **Multiply the slopes along the way.**
 
-The output here is bent by `tanh`: a smooth bend like the sigmoid, but from -1 to 1.
+The output here is bent by `tanh`: a smooth bend like the sigmoid of Machine learning, but from -1 to 1.
 
 ```diagram
 across
@@ -318,7 +318,7 @@ class Value:
 ```
 
 ## On paper, before it runs
-Here is a sum of four steps made of your values. The blame begins at `e` as 1, and is handed back one step at a time: from `e` to `d`, from `d` to `c` and `a`, from `c` to `a` and `b`.
+Here is a sum of three steps made of your values. The blame begins at `e` as 1, and is handed back one step at a time: from `e` to `d`, from `d` to `c` and `a`, from `c` to `a` and `b`.
 
 ```diagram
 across
@@ -394,7 +394,7 @@ for one in (e, d, c):
 ```
 
 ## A step that bends
-Adding and multiplying make only straight lines. A neuron needs a bend, such as `tanh`. A new kind of step needs only two things: its value, and its own slope to hand the blame back by.
+Adding, and multiplying by fixed weights, make only straight lines. A neuron needs a bend, such as `tanh`. A new kind of step needs only two things: its value, and its own slope to hand the blame back by.
 
 The slope of `tanh` you have met: `1 - t²`, where `t` is what it gave.
 

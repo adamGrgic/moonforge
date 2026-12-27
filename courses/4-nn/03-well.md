@@ -5,7 +5,7 @@ project: nn3 | 3 · Making it learn well
 ## Random, but how large?
 If all weights begin alike, all neurons of a layer do the same, get the same blame, and stay the same for ever. So they begin at random. But **how large**?
 
-Send numbers through 30 layers. Weights a little too small, and everything fades to nothing. A little too large, and it grows without end. Either way no blame comes back.
+Send numbers through 30 layers. Weights a little too small, and everything fades to nothing. A little too large, and it grows without end. Either way the blame that comes back is of no use.
 
 Play it below, and turn the gain: a little under 1, and the bars sink; a little over, and they climb off the top.
 
@@ -263,7 +263,7 @@ See the table as a chart: what is left after each layer, at three slopes.
 
 This **vanishing gradient** held up deep learning for twenty years.
 
-ReLU has a slope of 1 where it is on. Whatever comes through, comes through whole.
+ReLU has a slope of 1 where it is on. The bend takes nothing from what comes through; the weights still multiply it.
 
 **In practice.** This is why the sigmoid is rarely used between the layers of a deep network today, and ReLU and its cousins are. The sigmoid is still used at the very end, where a yes or no is wanted as a chance.
 
@@ -459,7 +459,7 @@ check('how far off, residual', lambda: round(off(residual, 0.001), 4), 0.1413)
 check('the nearer', lambda: NEARER, 'residual')
 ```
 ```done
-A plain layer must learn a weight of exactly 1 to pass things on, and twenty of them must all learn it. A residual layer passes things on with all its weights at 0, where it begins, and learns only what to add.
+A plain layer must learn a weight of exactly 1 to pass things on, and twenty of them must all learn it. A residual layer passes things on with all its weights at 0, and it begins near there. It learns only what to add.
 ```
 ```python answer
 def plain(x, w, layers=20):
@@ -954,7 +954,7 @@ check('of sixteen', lambda: 1.0 < noise(16) < 1.5)
 check('of a hundred', lambda: 0.4 < noise(100) < 0.6)
 ```
 ```done
-That is why a batch is chosen to fill the graphics card, and no larger.
+That is why a batch is often as large as the cards at hand hold, and seldom larger: four times the rows only halve the noise.
 ```
 ```python answer
 import math

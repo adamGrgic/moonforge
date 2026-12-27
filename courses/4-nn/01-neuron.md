@@ -81,7 +81,7 @@ check('one alone is not', lambda: [neuron(one, *MAJORITY) for one in ([1, 0, 0],
 check('none and all', lambda: [neuron([0, 0, 0], *MAJORITY), neuron([1, 1, 1], *MAJORITY)], [0, 1])
 ```
 ```done
-The bias is the threshold: how many have to agree before it says yes.
+The bias is the threshold with its sign turned: how many have to agree before it says yes.
 ```
 ```python answer
 def neuron(inputs, weights, bias):
@@ -190,7 +190,7 @@ def xor(a, b):
 ## A line of a line is a line
 Layers that only multiply and add can be rolled into one: a line of a line is a line. So between the layers there must be something that **bends**.
 
-The one used most is **ReLU**: what is below 0 becomes 0, and the rest stays. One bend, and it costs next to nothing.
+The plainest one in wide use is **ReLU**: what is below 0 becomes 0, and the rest stays. One bend, and it costs next to nothing.
 
 Play it: each step adds one bend, and the bends together follow a curve ever more closely.
 
@@ -419,7 +419,7 @@ def size(sizes):
 ```
 
 ## Skip the zeros
-Many weights of a trained network are 0, and a sum need not multiply by them. Count the work, and do less of it.
+Many weights of a trained network can be set to 0 with little harm, and a sum need not multiply by a 0. Count the work, and do less of it.
 
 > **Then.** Write `counted(W, b, x)`: the same answers as `layer`, and how many multiplications it took, skipping every weight that is 0.
 
