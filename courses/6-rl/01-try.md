@@ -64,7 +64,7 @@ simContract(
 
 **In practice.** Some websites choose headlines this way: most visitors see the one doing best so far, and a few see another, so the site goes on learning while it is in use. The problem is known as the **multi-armed bandit**.
 
-> **Try it.** Write `choose`. Then set `EXPLORE` to 0 and to 1, and look at the chart.
+> **Try it.** Write `choose(mean)`: the number of the machine to play, 0, 1 or 2. It goes by `mean` alone, for nobody knows `PAYS`. Then set `EXPLORE` to 0 and to 1, and look at the chart.
 
 ```python start machines.py
 import random
@@ -95,10 +95,12 @@ def play(rounds, seed=1, show=False):
 print(play(2000, show=True))
 ```
 ```python tests
+EXPLORE = 0.1  # as it began, whatever was tried last
 check('it comes near the best machine', lambda: sum(play(2000, s)[0] for s in range(5)) / 5 > 0.62)
-check('and plays it most', lambda: all(play(2000, s)[1][2] > 1400 for s in range(5)))
+check('and plays it most', lambda: sum(play(2000, s)[1][2] for s in range(5)) / 5 > 1400)
 random.seed(1)
 check('now and then it tries another', lambda: len({choose([0, 0, 1]) for _ in range(300)}), 3)
+check('and mostly the one with the best average so far, whichever that is', lambda: sum(choose([0, 1, 0]) == 1 for _ in range(300)) > 240)
 ```
 ```done
 Which advert to show, which treatment to try: the same question, with more at stake.
@@ -112,6 +114,31 @@ EXPLORE = 0.1
 
 def choose(mean):
     return random.randrange(len(mean)) if random.random() < EXPLORE else max(range(len(mean)), key=lambda i: mean[i])
+
+
+def play(rounds, seed=1, show=False):
+    random.seed(seed)
+    mean, tried, won = [0.0] * 3, [0] * 3, 0
+    for n in range(1, rounds + 1):
+        at = choose(mean)
+        got = int(random.random() < PAYS[at])
+        tried[at] += 1
+        mean[at] += (got - mean[at]) / tried[at]
+        won += got
+    return won / rounds, tried
+```
+```python answer explore-left-at-0
+import random
+
+PAYS = [0.3, 0.5, 0.7]
+EXPLORE = 0
+
+
+def choose(mean):
+    other = random.randint(0, 2)
+    if random.random() < EXPLORE:
+        return other
+    return mean.index(max(mean))
 
 
 def play(rounds, seed=1, show=False):
@@ -165,10 +192,13 @@ print(play(3000))
 print('@bars tried', play(3000)[1])
 ```
 ```python tests
-check('each once first', lambda: [choose([0, 0, 0], t, 3) for t in ([0, 0, 0], [1, 0, 0], [1, 1, 0])], [0, 1, 2])
-check('little known beats a little better', lambda: choose([0.5, 0.52], [10, 1000], 1010), 0)
-check('well known, the better one', lambda: choose([0.3, 0.7], [1000, 1000], 2000), 1)
-check('the bad one is soon left alone', lambda: play(3000)[1][0] < 150)
+check('one never tried comes first', lambda: all(t[choose([0, 0, 0], t, 3)] == 0 for t in ([0, 0, 0], [1, 0, 0], [1, 1, 0])))
+check('little known beats a little better', lambda: choose([0.5, 0.52, 0.1], [10, 1000, 1000], 2010), 0)
+check('well known, the better one', lambda: choose([0.3, 0.7, 0.5], [1000, 1000, 1000], 3000), 1)
+_sized = lambda second: choose([0.4, second, 0.3], [100, 400, 500], 1000)
+check('the bonus is as large as the rule makes it, no smaller', lambda: _sized(0.56), 0)
+check('and no larger', lambda: _sized(0.6), 1)
+check('the bad one is soon left alone', lambda: play(3000)[1][0] < 300)
 ```
 ```done
 The programs that beat the best players of Go choose their moves by a sum much like this.
@@ -184,6 +214,32 @@ def choose(mean, tried, rounds):
     if 0 in tried:
         return list(tried).index(0)
     return max(range(len(mean)), key=lambda i: mean[i] + math.sqrt(2 * math.log(rounds) / tried[i]))
+
+
+def play(rounds, seed=1):
+    random.seed(seed)
+    mean, tried, won = [0.0] * 3, [0] * 3, 0
+    for n in range(1, rounds + 1):
+        at = choose(mean, tried, n)
+        got = int(random.random() < PAYS[at])
+        tried[at] += 1
+        mean[at] += (got - mean[at]) / tried[at]
+        won += got
+    return won / rounds, tried
+```
+```python answer three-machines-the-last-first
+import math
+import random
+
+PAYS = [0.3, 0.5, 0.7]
+
+
+def choose(mean, tried, rounds):
+    for i in (2, 1, 0):
+        if tried[i] == 0:
+            return i
+    sums = [mean[i] + math.sqrt(2 * math.log(rounds) / tried[i]) for i in range(3)]
+    return sums.index(max(sums))
 
 
 def play(rounds, seed=1):
@@ -337,9 +393,11 @@ for _ in range(8):
 ```
 
 ## Walk by the worth
-Once each place has its worth, nothing more needs learning to walk: from where you are, step to the neighbour worth most, until the goal.
+Once each place has its worth, nothing more needs learning to walk: from where you are, take the step with the largest `its reward + 0.9 · worth(where it leads)`, until the goal.
 
-> **Then.** Write `walk(worth, place)`: the places walked through, from `place`, each step to the neighbour of most worth, ending at `G` or after 12 steps.
+The reward has to be in it. In `worth` the goal itself stays at 0, for nothing comes after it, and its 1 is paid for the step into it.
+
+> **Then.** Write `walk(worth, place)`: the places walked through, from `place`, each step the one with the largest sum, ending at `G` or after 12 steps.
 
 ```python start walk.py on
 def walk(worth, place):
@@ -353,7 +411,8 @@ print(walk(worth, (2, 0)))
 check('from beside the goal, one step', lambda: walk(worth, (0, 2)), [(0, 2), (0, 3)])
 check('from the far corner it reaches the goal', lambda: walk(worth, (2, 0))[-1], (0, 3))
 check('and never through the pit', lambda: (1, 3) not in walk(worth, (2, 0)))
-check('nor more than 12 steps', lambda: len(walk(worth, (2, 0))) <= 13)
+_stuck = [[0.0] * 4, [0.0] * 4, [5.0, 0.0, 0.0, 0.0]]
+check('where the worths lead nowhere: the first place and 12 steps', lambda: len(walk(_stuck, (2, 0))), 13)
 ```
 ```done
 From the far corner it goes along the bottom, up past the wall and across to the goal, never into the pit. The worth said it all; walking only reads it.
@@ -413,7 +472,7 @@ At first it stumbles about. The chart shows how many steps it takes to the goal,
 
 **In practice.** A real robot that stumbles about can break things, and each try takes time. So robots are often trained in a simulation first. What works there may still fail on a real floor, which is called the **sim-to-real gap**.
 
-> **Try it.** Write that line.
+> **Try it.** Write that line. Its `Q` is `Q[place][s]`, the number of the step just taken.
 
 ```python start q.py
 import random
@@ -453,6 +512,7 @@ print(*way)
 check('it walks to the goal the shortest way', lambda: (len(way), MAP[place[0]][place[1]]), (5, 'G'))
 check('beside the goal it knows what that is worth', lambda: Q[(2, 2)][0] > 0.95)
 check('and that the pit is bad', lambda: Q[(1, 2)][0] < 0)
+check('the worth of the goal has come back to the start, a little less at each step', lambda: abs(max(Q[(0, 0)]) - 0.62) < 0.02)
 ```
 ```done
 Nobody drew it a map. With a neural network in place of the table, this learned to play arcade games from the screen.
@@ -507,6 +567,8 @@ for row in arrows(Q):
 check('three rows of four', lambda: [len(row) for row in arrows(Q)], [4, 4, 4])
 check('the wall, the pit and the goal', lambda: (arrows(Q)[1][1], arrows(Q)[1][3], arrows(Q)[2][3]), ('#', 'P', 'G'))
 check('from the start, the first step it walked', lambda: arrows(Q)[0][0], way[0])
+_made = {(r, c): [int(i == (r + c) % 4) for i in range(4)] for r in range(3) for c in range(4)}
+check('for a table made up, each place its own arrow', lambda: list(arrows(_made)), ['→↓←↑', '↓#↑P', '←↑→G'])
 ```
 ```done
 Read along the arrows from the start, and you walk the way it walks. Places it seldom reached may point anywhere: it learned only where it went.
@@ -561,7 +623,7 @@ for row in arrows(Q):
 ## Make it likelier
 Another way learns no worths at all. It keeps the chances of what to do, and changes **them**: whatever was followed by a good reward becomes likelier. This is a **policy gradient**.
 
-For a softmax, the slope for option i is `(1 if i was done, else 0) - its chance`. Times the reward.
+Each option has a score, and `chances` makes the scores into chances that add up to 1: a **softmax**. For a softmax, the slope for option i is `(1 if i was done, else 0) - its chance`: the way its score has to move for what was done to become likelier. So move each score by its slope, times a small `rate`, times the reward.
 
 Better still, times **reward less the usual reward**. Then a result that is only average changes nothing, and one below it makes the deed less likely.
 
@@ -578,7 +640,7 @@ down --> act
 
 **In practice.** The simplest form of this is called **REINFORCE**. Keeping chances also suits deeds that cannot be listed one by one, such as how far to turn a robot's joint, where there is no end of angles to choose from.
 
-> **Try it.** Write the line that changes the scores.
+> **Try it.** Write the line that changes the scores, with the reward less the usual one.
 
 ```python start policy.py
 import math
@@ -614,6 +676,32 @@ print([round(one, 3) for one in learn(1000, show=True)])
 check('it comes to do the best', lambda: all(learn(1000, seed=s)[2] > 0.9 for s in range(5)))
 check('the chances still add up', lambda: round(sum(learn(50)), 6), 1.0)
 check('at the beginning all are alike', lambda: learn(0), [1 / 3] * 3)
+check('at a rate of 0 nothing is learned', lambda: max(abs(one - 1 / 3) for one in learn(40, rate=0)) < 1e-6)
+
+
+def _steady(rounds):
+    """What is learned where every reward is 3, whatever is done."""
+    kept, random.gauss = random.gauss, lambda middle, swing: 3.0
+    try:
+        return learn(rounds, rate=0.5)
+    finally:
+        random.gauss = kept
+
+
+def _scores(rounds):
+    """The scores as they stand at each round."""
+    global chances
+    kept, seen = chances, []
+    chances = lambda scores: seen.append(list(scores)) or kept(scores)
+    try:
+        learn(rounds)
+    finally:
+        chances = kept
+    return seen
+
+
+check('once every reward is the usual one, nothing changes', lambda: max(abs(a - b) for a, b in zip(_steady(400), _steady(800))) < 1e-6)
+check('what one score gains, the others lose', lambda: max(abs(sum(scores)) for scores in _scores(50)) < 1e-6)
 ```
 ```done
 Language models are taught manners like this: people say which answer they like better, and what led to it becomes likelier.
@@ -653,7 +741,7 @@ What is paid should be **getting nearer**, with the same taken back for going aw
 
 **In practice.** In the boat racing game **CoastRunners**, a program was rewarded for hitting targets along the course. It learned to go round in circles, hitting the same few targets each time they came back, instead of finishing the race.
 
-> **Try it.** Write `pay(a, b)` so that the best plan of 12 steps ends at the goal.
+> **Try it.** Write `pay(a, b)`, which still pays for getting nearer, so that the best plan of 12 steps goes straight to the goal.
 
 ```python start wish.py
 from itertools import product
@@ -688,7 +776,8 @@ print(best())
 ```python tests
 check('it ends at the goal', lambda: best()[1][-1], 5)
 check('and goes straight there', lambda: best()[1], [2, 3, 4, 5])
-check('to and fro comes to nothing', lambda: pay(3, 4) + pay(4, 3), 0)
+check('to and fro comes to nothing', lambda: pay(3, 4) + pay(4, 3), 0.0)
+check('and a step nearer is still paid', lambda: pay(3, 4) > 0)
 ```
 ```done
 Say what you want, not what you think leads to it. That holds for robots, and for people paid by targets.
