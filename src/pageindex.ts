@@ -4,11 +4,11 @@
 import { groupOf } from '../../moonglass/src/core/dock.ts';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import type { Bench } from './bench.ts';
-import { LEVEL, levelOf, readingAt } from './page.ts';
+import { LEVEL, levelOf, pagesOf, readingAt } from './page.ts';
 import type { PageFocus } from './pageview.tsx';
 import type { Places } from './places.ts';
 import { DONE, doneIn, markDone } from './progress.ts';
-import { openedIn } from './projectlines.ts';
+import { frontLine, openedIn } from './projectlines.ts';
 import { lineOf, projectLine } from './projects.tsx';
 
 export interface IndexOn {
@@ -79,6 +79,7 @@ export function pageIndex(on: IndexOn) {
       tellIndex();
     },
     reading: () => reading,
+    front: () => frontLine(places, bench, pagesOf(app.dock)?.active ?? null),
     progress: () => ({ done: doneIn(kept.read(DONE)), now: sectionsNow().lesson, reading, held: new Set(on.held().map((one) => lineOf(one.part, one.lesson))) }),
     listen: (heard: () => void) => (told.add(heard), () => void told.delete(heard)),
   };

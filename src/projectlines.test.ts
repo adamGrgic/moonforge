@@ -10,7 +10,7 @@ import { makesOn } from './making.ts';
 import type { Part } from './places.ts';
 import { keptIn, Places, treeIn } from './places.ts';
 import { askAgain, markRight, RIGHT, rightIn } from './progress.ts';
-import { addProject, freeName, indexNodes, openedIn, projectNodes, shownLines } from './projectlines.ts';
+import { addProject, freeName, frontLine, indexNodes, openedIn, projectNodes, rowOf, shownLines } from './projectlines.ts';
 import { ANSWER_AGAIN } from './steps.ts';
 import type { Tree } from './tree.ts';
 import { isCode, teach } from './tree.ts';
@@ -108,9 +108,11 @@ function beside(made: (at: { places: Places; treeOf: (part: Part) => Tree; own: 
   /** What is drawn of a part, each line stepped in, with its mark: a filled dot where one is or what is done, an empty one, or none. */
   const drawn = (part = own, done: readonly string[] = []) => flat(nodes(done).filter((one) => one.id === lineOf(part.id))).map(({ deep, node }) => `${'  '.repeat(deep)}${node.mark ? `${node.mark} ` : ''}${node.name}`);
   const found = (typed: string) => shownLines(nodes(), new Set(), typed).map((one) => one.trim());
-  /** Every file there is in a part has one line, and search finds it, with nothing of the part open, each of `lessons` open, and open again. */
+  /** Every file, simulation and output kept by itself there is in a part has one line, and search finds it, with nothing of the part open,
+   *  each of `lessons` open, and open again. */
   const holds = (...ids: string[]) => {
-    const files = treeOf(own).all.filter(isCode).map((one) => one.name);
+    const things = treeOf(own).all.filter((one) => isCode(one) || one.kind === 'simulation' || (one.kind === 'artifact' && treeOf(own).shownIn(one.in).includes(one)));
+    const files = things.map((one) => one.name);
     const elsewhere = () => open(from, treeOf(from).all.find((one) => one.kind === 'lesson')?.id ?? treeOf(from).all[0]!.id);
     const seen: string[][] = [];
     const look = (when: string) => {
@@ -124,7 +126,7 @@ function beside(made: (at: { places: Places; treeOf: (part: Part) => Tree; own: 
     };
     elsewhere();
     look('with nothing of the part open');
-    for (const id of [...ids, ...ids, ...treeOf(own).all.filter(isCode).map((one) => one.id)]) {
+    for (const id of [...ids, ...ids, ...things.map((one) => one.id)]) {
       open(own, id);
       look(`with ${treeOf(own).get(id)!.name} open`);
     }
@@ -132,8 +134,132 @@ function beside(made: (at: { places: Places; treeOf: (part: Part) => Tree; own: 
     look('with nothing of the part open again');
     for (const lines of seen) assert.deepEqual(lines, seen[0], 'the lines are the same, whichever is open');
   };
-  return { kept, treeOf, own, from, open: (id: string) => open(own, id), nodes, drawn, holds, bench: () => bench };
+  /** A simulation the agent made, opened from its message: put in the part that is open and opened there, as `onMade` does (main.tsx). */
+  const makes = (part: Part, name: string) => {
+    open(part, treeOf(part).all.find((one) => one.kind === 'lesson')!.id);
+    const made = bench.tree.add('simulation', name, null, { from: `made-${name}`, text: '<p>It plays.</p>' });
+    bench.open(made.id);
+    return made;
+  };
+  /** The page read again from what was kept, in the part that is open. */
+  const reload = () => void (bench = new Bench(keptIn(kept, places.part.id), places.part.begins, { ships: places.part.id === 'ships' }));
+  /** The row that is lit with this panel in front, by its name. */
+  const lit = (panel: string | null) => {
+    const row = rowOf(nodes(), frontLine(places, bench, panel));
+    return flat(nodes()).find(({ node }) => node.id === row)?.node.name ?? null;
+  };
+  return { kept, places, treeOf, own, from, open: (id: string) => open(own, id), openIn: open, nodes, drawn, found, holds, makes, reload, lit, bench: () => bench };
 }
+
+test('a simulation the agent made has one line in a part that ships, with no mark, and search finds it, whichever lesson is open', () => {
+  const at = beside(() => {});
+  const lessons = ['l-sums', 'l-lists'].map((id) => lineOf(at.from.id, id));
+  const rows = () => at.drawn(at.from).filter((one) => /^ {2}\S/.test(one));
+  const made = at.makes(at.from, 'Bouncing ball');
+  const looks: [string, () => void, string[]][] = [
+    ['as it is opened', () => {}, ['  ● 1 · Sums', '  ○ 2 · Lists', '  Bouncing ball']],
+    ['with the other lesson open', () => at.openIn(at.from, 'l-lists'), ['  ○ 1 · Sums', '  ● 2 · Lists', '  Bouncing ball']],
+    ['opened again', () => at.openIn(at.from, made.id), ['  ○ 1 · Sums', '  ● 2 · Lists', '  Bouncing ball']],
+    ['after a reload', () => (at.openIn(at.from, 'l-sums'), at.reload()), ['  ● 1 · Sums', '  ○ 2 · Lists', '  Bouncing ball']],
+  ];
+  for (const [when, go, lines] of looks) {
+    go();
+    assert.deepEqual(rows(), lines, when);
+    assert.deepEqual(at.found('bouncing'), ['1 · Ships', 'Bouncing ball'], when);
+  }
+  // With another part open, it is found still.
+  at.open(at.treeOf(at.own).add('program', 'mine.py', null).id);
+  assert.deepEqual(rows(), ['  ○ 1 · Sums', '  ○ 2 · Lists', '  Bouncing ball']);
+  assert.deepEqual(at.found('bouncing'), ['1 · Ships', 'Bouncing ball']);
+  const [part] = at.nodes(lessons).filter((one) => one.id === lineOf(at.from.id));
+  assert.equal(part!.state, 'done', 'it keeps no part from being done');
+  const line = part!.children!.at(-1)!;
+  assert.deepEqual([line.kind, line.mark, line.state, line.children], ['simulation', undefined, undefined, undefined]);
+});
+
+test('a lesson and a simulation in a part of one’s own: both have a line, and the part is not drawn as the lesson alone', () => {
+  const at = beside(({ drop }) => drop('f-sums'));
+  at.makes(at.own, 'Bouncing ball');
+  at.holds('l-sums');
+  at.open('l-sums');
+  assert.deepEqual(at.drawn(), ['● Mine', '  ● 1 · Sums', '    ● Words of sums.py', '    ○ sums.py', '    ○ Words of sums two.py', '    ○ sums two.py', '  Bouncing ball']);
+  // A lesson with no folder round it is its part while it is alone there, and keeps a line of its own once the simulation is beside it.
+  const wrote = beside(({ treeOf, own }) => void treeOf(own).addLesson({ title: 'My lesson', text: 'Mine to read.\n\n```asm\nli t0, 1\n```\n', files: [] }));
+  const { id } = wrote.treeOf(wrote.own).all.find((one) => one.kind === 'lesson')!;
+  const opens = () => (wrote.nodes().find((one) => one.id === lineOf(wrote.own.id)) as { opens?: string }).opens;
+  assert.equal(opens(), lineOf(wrote.own.id, id));
+  wrote.makes(wrote.own, 'Bouncing ball');
+  assert.equal(opens(), undefined, 'a press on the part folds it, and opens no lesson');
+  wrote.holds(id);
+  assert.deepEqual([opens(), wrote.drawn()], [undefined, ['○ Mine', '  ○ My lesson', '    ○ Mine to read', '    ○ Assembly', '  Bouncing ball']]);
+  wrote.open(id);
+  assert.deepEqual([opens(), wrote.drawn()], [undefined, ['● Mine', '  ● My lesson', '    ● Mine to read', '    ○ Assembly', '  Bouncing ball']]);
+});
+
+test('the line of a simulation is the one lit while it is in front, also after a reload, and the lesson’s once that is in front again', () => {
+  const at = beside(({ drop }) => drop('f-sums'));
+  const made = at.makes(at.own, 'Bouncing ball');
+  assert.deepEqual([at.lit('made'), at.lit('notebook')], ['Bouncing ball', '1 · Sums']);
+  at.reload();
+  assert.deepEqual([at.lit('made'), at.lit('notebook')], ['Bouncing ball', '1 · Sums']);
+  // In Artifacts it is lit as well; an output of a file has no line of its own there, and its file's is lit.
+  assert.equal(at.lit('artifacts'), 'Bouncing ball');
+  const file = at.bench().tree.add('assembly', 'loop.s', null);
+  at.bench().see(`${file.id}:registers`);
+  assert.equal(at.lit('artifacts'), 'loop.s');
+  // Deleted, it lights nothing.
+  at.bench().open(made.id);
+  at.bench().tree.remove(made.id);
+  assert.notEqual(at.lit('made'), 'Bouncing ball');
+});
+
+test('a simulation is renamed, moved into a folder and to another part, and deleted, each put back as it was', () => {
+  const at = beside(({ treeOf, own, drop }) => {
+    drop('f-sums');
+    treeOf(own).add('folder', 'Tries', null);
+  });
+  const made = at.makes(at.own, 'Bouncing ball');
+  const line = lineOf(at.own.id, made.id);
+  const tree = () => at.treeOf(at.own);
+  const top = () => at.drawn().filter((one) => /^ {2}\S| Bouncing| Falling/.test(one));
+  const was = top();
+  assert.deepEqual(was, ['  ● 1 · Sums', '  ○ Tries', '  Bouncing ball']);
+  tree().rename(made.id, 'Falling ball');
+  assert.deepEqual([top().at(-1), at.found('falling'), at.found('bouncing')], ['  Falling ball', ['Mine', 'Falling ball'], []]);
+  tree().rename(made.id, 'Bouncing ball');
+  for (const [to, lines] of [[lineOf(at.own.id, tree().all.find((one) => one.name === 'Tries')!.id), ['  ● 1 · Sums', '  Tries', '    Bouncing ball']], [lineOf(at.from.id), ['  ● 1 · Sums', '  ○ Tries']]] as const) {
+    const moved = dropIn(at.places, at.treeOf, [line], to, 0);
+    if (typeof moved === 'string') assert.fail(moved);
+    assert.deepEqual(top(), lines);
+    assert.ok(at.found('bouncing').includes('Bouncing ball'), 'it is found where it was put');
+    moved.back();
+    assert.deepEqual(top(), was);
+  }
+  const taken = tree().remove(made.id);
+  if (typeof taken === 'string') assert.fail(taken);
+  assert.deepEqual([top(), at.found('bouncing')], [was.slice(0, 2), []]);
+  tree().putBack(taken);
+  assert.deepEqual(top(), was);
+});
+
+test('an output that was kept has a line where it stands by itself, and none while its file is beside it', () => {
+  const at = beside(({ drop }) => drop('f-sums'));
+  at.open('l-sums');
+  const tree = at.treeOf(at.own);
+  const file = tree.add('assembly', 'loop.s', null);
+  const made = tree.keep(file, 'chart', 'Counting down', '{}');
+  const ends = () => at.drawn().filter((one) => /^ {2}\S/.test(one)).slice(1);
+  assert.deepEqual(ends(), ['  loop.s']);
+  const taken = tree.remove(file.id);
+  assert.deepEqual(ends(), ['  Counting down']);
+  at.holds('l-sums');
+  at.open(made.id);
+  assert.deepEqual([at.lit('artifacts'), at.lit('notebook')], ['Counting down', '1 · Sums']);
+  const line = at.nodes().find((one) => one.id === lineOf(at.own.id))!.children!.at(-1)!;
+  assert.deepEqual([line.kind, line.mark, line.children], ['chart', undefined, undefined]);
+  if (typeof taken !== 'string') at.treeOf(at.own).putBack(taken);
+  assert.deepEqual(ends(), ['  loop.s']);
+});
 
 test('a lesson that ships, moved to a part of one’s own with two programs beside it: each program has a line there, whatever is open', () => {
   const at = beside(({ treeOf, own, drop }) => {

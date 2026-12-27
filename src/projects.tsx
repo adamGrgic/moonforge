@@ -15,7 +15,7 @@ import { DONE, doneIn, RIGHT, rightIn } from './progress.ts';
 import { UNDO_MS } from './notices.ts';
 import { dropIn, lineOf, ofLine, projectLine, projectOf } from './dropping.ts';
 import type { LessonsRead, Opened } from './projectlines.ts';
-import { indexNodes, projectNodes } from './projectlines.ts';
+import { indexNodes, projectNodes, rowOf } from './projectlines.ts';
 import type { Level, Progress } from './page.ts';
 import { bareBelow, sectionFor, sectionOf } from './page.ts';
 
@@ -81,6 +81,8 @@ export interface ProjectsProps {
     down: (project: string) => void;
     /** The section being read, by its number among the lesson's; told as it changes. */
     reading: () => number | null;
+    /** The line of what is in front on the page: a lesson, or a simulation, a kept output or a file that is a cell of none. */
+    front: () => string | null;
     /** The lessons done and the one open, for each line's mark. */
     progress: () => Progress;
     listen: (heard: () => void) => () => void;
@@ -232,34 +234,23 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
 
   const level = sections?.level() ?? null;
   // The one line lit: the one pressed or reached by the keys; the section being read is told by its yellow dot alone, never by a ground.
-  // What a press lights is bound to the lesson open once it has opened, so that a lesson gone to by a press keeps its pressed line lit, and
-  // one gone to another way (Next lesson, the palette) lights its own row instead.
-  const lit = useRef<{ line: string; lesson: string | null } | null>(null);
+  // What a press lights is bound to what is in front once it has opened, so that a lesson gone to by a press keeps its pressed line lit,
+  // and one gone to another way (Next lesson, the palette, another tab) lights its own row instead.
+  const lit = useRef<{ line: string; front: string | null } | null>(null);
   const [, relit] = useState(0);
-  const setLit = (line: string) => ((lit.current = { line, lesson: null }), relit((n) => n + 1));
-  const openLesson = sections?.of().lesson ?? null;
-  if (lit.current && lit.current.lesson === null) lit.current.lesson = openLesson;
-  const shownLit = lit.current && lit.current.lesson === openLesson ? lit.current.line : null;
-  /** The row what is open is drawn as, a lesson or a file that is a cell of none: its own line, or the folder or part line a lesson is
-   *  taken into (`opens`). */
-  const openRow = (open: string | null): string | null => {
-    if (!open) return null;
-    const find = (all: readonly OutlineNode[]): string | null => {
-      for (const one of all) {
-        if (one.id === open || (one as { opens?: string }).opens === open) return one.id;
-        const deeper = one.children ? find(one.children) : null;
-        if (deeper) return deeper;
-      }
-      return null;
-    };
-    return find(drawnLines.current.length ? drawnLines.current : source.nodes());
-  };
+  const setLit = (line: string) => ((lit.current = { line, front: null }), relit((n) => n + 1));
+  const front = sections?.front() ?? null;
+  if (lit.current && lit.current.front === null) lit.current.front = front;
+  const shownLit = lit.current && lit.current.front === front ? lit.current.line : null;
+  /** The row of what is in front, among the lines last drawn; one made since then, as a simulation just opened, is among the lines as they
+   *  are now. */
+  const frontRow = () => rowOf(drawnLines.current, front) ?? (level === 'project' ? rowOf(source.nodes(), front) : null);
   const goUp = (event: KeyboardEvent) => {
     if (!sections || level !== 'project') return;
     const typing = (event.target as Element | null)?.closest('input, textarea, [contenteditable]');
     if ((event.key === 'Backspace' && !typing) || (event.key === 'ArrowUp' && event.altKey)) (event.preventDefault(), sections.up());
   };
-  const litLine = sections ? (shownLit ?? openRow(openLesson ?? (bench.chosen === null ? null : lineOf(here, bench.chosen))) ?? lineOf(here)) : bench.chosen === null ? lineOf(here) : lineOf(here, bench.chosenOutput ?? bench.chosen);
+  const litLine = sections ? (shownLit ?? frontRow() ?? lineOf(here)) : bench.chosen === null ? lineOf(here) : lineOf(here, bench.chosenOutput ?? bench.chosen);
   return (
     <div class="mf-projects" ref={box} onInput={typed} onKeyUp={typed} onKeyDown={goUp}>
       {/* On the page the index is headed by the level it is of, with a chevron up to the one above where there is one. */}
