@@ -267,7 +267,7 @@ ReLU has a slope of 1 where it is on. Whatever comes through, comes through whol
 
 **In practice.** This is why the sigmoid is rarely used between the layers of a deep network today, and ReLU and its cousins are. The sigmoid is still used at the very end, where a yes or no is wanted as a chance.
 
-> **Try it.** Write `left(slope, layers)`: how much blame is left. Then: how many layers can tanh stand, at an average slope of 0.6, before less than a thousandth is left?
+> **Try it.** Write `left(slope, layers)`: how much blame is left. Then: after how many layers of tanh, at an average slope of 0.6, is less than a thousandth left? Write that in `TANH`.
 
 ```python start fades.py
 def left(slope, layers):
@@ -609,6 +609,7 @@ for step, (a, b) in enumerate(zip(walk(), roll())):
 ```
 ```python tests
 check('with nothing kept it is plain descent', lambda: all(abs(a - b) < 1e-9 for a, b in zip(roll(keep=0.0), walk())))
+check('its loss after two steps, worked out by hand', lambda: round(roll(steps=2)[-1], 4), 72.0107)
 check('after a hundred steps it is far ahead', lambda: roll()[-1] < walk()[-1] / 5)
 ```
 ```done
@@ -635,6 +636,32 @@ def roll(rate=0.03, keep=0.9, steps=100):
     w, v, way = [10.0, 1.0], [0.0, 0.0], []
     for _ in range(steps):
         v = [keep * one + s for one, s in zip(v, slope(w))]
+        w = [a - rate * one for a, one in zip(w, v)]
+        way.append(loss(w))
+    return way
+```
+
+```python fails a-mean-of-the-slopes-and-not-a-speed
+def loss(w):
+    return 0.5 * (w[0] ** 2 + 50 * w[1] ** 2)
+
+
+def slope(w):
+    return [w[0], 50 * w[1]]
+
+
+def walk(rate=0.03, steps=100):
+    w, way = [10.0, 1.0], []
+    for _ in range(steps):
+        w = [a - rate * s for a, s in zip(w, slope(w))]
+        way.append(loss(w))
+    return way
+
+
+def roll(rate=0.03, keep=0.9, steps=100):
+    w, v, way = [10.0, 1.0], [0.0, 0.0], []
+    for _ in range(steps):
+        v = [keep * one + (1 - keep) * s for one, s in zip(v, slope(w))]
         w = [a - rate * one for a, one in zip(w, v)]
         way.append(loss(w))
     return way
@@ -721,11 +748,11 @@ v --> step
 step --> w[The weight]:::4
 ```
 
-The means begin at 0 and are too small at first. That is mended by dividing by `1 - keep^t`, with t the number of the step.
+The means begin at 0 and are too small at first. That is mended for the step alone: use `m / (1 - a^t)` and `v / (1 - b^t)`, with t the number of the step, and leave `m` and `v` themselves to run on. `a` and `b` are how much each mean keeps.
 
 **In practice.** Adam, or a close variant of it, is the usual first choice for training a network, language models among them. Its two `keep`s are 0.9 and 0.999 unless somebody changes them.
 
-> **Try it.** Write the step: correct both means, then `w -= rate * m / (√v + 1e-8)`.
+> **Try it.** Write the step: correct both means, then `w -= rate * m / (√v + 1e-8)` with the corrected two.
 
 ```python start adam.py
 import math
@@ -748,6 +775,7 @@ print(adam(lambda w: [0.01 * (w[0] - 3), 1000 * (w[1] - 3)], [0.0, 0.0]))
 ```
 ```python tests
 check('the first step is as long as the rate', lambda: [round(one, 4) for one in adam(lambda w: [0.001, -500.0], [1.0, 1.0], steps=1)], [0.9, 1.1])
+check('where the slope never changes, five steps are five rates long', lambda: [round(one, 4) for one in adam(lambda w: [2.0, -300.0], [1.0, 1.0], steps=5)], [0.5, 1.5])
 check('flat and steep arrive together', lambda: [round(one, 1) for one in adam(lambda w: [0.01 * (w[0] - 3), 1000 * (w[1] - 3)], [0.0, 0.0])], [3.0, 3.0])
 ```
 ```done
@@ -765,6 +793,21 @@ def adam(slope, w, rate=0.1, steps=200, a=0.9, b=0.999):
             m[i] = a * m[i] + (1 - a) * g[i]
             v[i] = b * v[i] + (1 - b) * g[i] ** 2
             w[i] -= rate * (m[i] / (1 - a ** t)) / (math.sqrt(v[i] / (1 - b ** t)) + 1e-8)
+    return w
+```
+
+```python fails corrected-as-if-each-step-were-the-first
+import math
+
+
+def adam(slope, w, rate=0.1, steps=200, a=0.9, b=0.999):
+    m, v = [0.0] * len(w), [0.0] * len(w)
+    for t in range(1, steps + 1):
+        g = slope(w)
+        for i in range(len(w)):
+            m[i] = a * m[i] + (1 - a) * g[i]
+            v[i] = b * v[i] + (1 - b) * g[i] ** 2
+            w[i] -= rate * (m[i] / (1 - a)) / (math.sqrt(v[i] / (1 - b)) + 1e-8)
     return w
 ```
 
@@ -788,7 +831,7 @@ import math
 def taken(g, rate, a, b):
     m, v = (1 - a) * g, (1 - b) * g ** 2
     return abs(rate * m / (math.sqrt(v) + 1e-12))
-check('worked out by hand', lambda: round(FIRST, 3), 0.316)
+check('worked out by hand, to two places or more', lambda: abs(FIRST - 0.3162) < 0.005)
 check('the usual a and b', lambda: round(first(0.1, 0.9, 0.999), 6), round(taken(-500.0, 0.1, 0.9, 0.999), 6))
 check('other a and b', lambda: round(first(0.01, 0.5, 0.9), 6), round(taken(0.002, 0.01, 0.5, 0.9), 6))
 check('whatever the slope', lambda: round(first(1.0, 0.8, 0.99), 6), round(taken(3.0, 1.0, 0.8, 0.99), 6))
@@ -804,6 +847,14 @@ FIRST = 0.1 * 0.1 / math.sqrt(0.001)
 
 def first(rate, a, b):
     return rate * (1 - a) / math.sqrt(1 - b)
+```
+
+```python answer to-two-places
+FIRST = 0.32
+
+
+def first(rate, a, b):
+    return rate * (1 - a) / (1 - b) ** 0.5
 ```
 
 ## One rate, or one for each
@@ -1028,7 +1079,7 @@ A batch is a table: a row for each example, a column for each number. Layer norm
 
 ![A batch as a table: layer normalisation works along one example's row, batch normalisation down one number's column](figures/nn3-norm.svg)
 
-> **Then.** Write `batch_norm(rows)`, with the same `1e-5`. Before you run it, decide what it makes of a batch of a single row, and write that in `ALONE`.
+> **Then.** Write `batch_norm(rows)`, with the same `1e-5`. Before you run it, decide what it makes of `[[3, 1, 4]]`, a batch of a single row, and write that in `ALONE`, as a list of rows too.
 
 ```python start across.py on
 def batch_norm(rows):
@@ -1045,7 +1096,7 @@ close = lambda a, b: all(abs(x - y) < 1e-3 for one, other in zip(a, b) for x, y 
 check('two rows', lambda: close(batch_norm([[1, 10], [3, 30]]), [[-1, -1], [1, 1]]))
 check('down the columns', lambda: close(batch_norm(BATCH), [[-1.2247, -1.2247, -0.7071], [1.2247, 1.2247, -0.7071], [0, 0, 1.4142]]))
 check('a batch of one', lambda: close(batch_norm([[3, 1, 4]]), [[0, 0, 0]]))
-check('what you decided', lambda: close(ALONE, [[0, 0, 0]]) and len(ALONE[0]) == 3)
+check('what you decided, a list of one row', lambda: ALONE, [[0, 0, 0]])
 ```
 ```done
 A batch of one is all zeros, and what each example becomes depends on the others beside it. That is why language models, which often run one example at a time, normalise along the layer.
@@ -1091,6 +1142,7 @@ check('three and four', lambda: close(rms_norm([3, 4]), [0.8485, 1.1314]))
 check('all alike is not all zero', lambda: close(rms_norm([2, 2]), [1, 1]))
 check('scaled', lambda: close(rms_norm([3, 4], 2), [1.6971, 2.2627]))
 check('a hundred times larger: the same', lambda: close(rms_norm([300, 400]), rms_norm([3, 4])))
+check('all 0, and nothing is divided by 0', lambda: rms_norm([0, 0]), [0, 0])
 ```
 ```done
 Where the numbers already have a mean near 0 the two agree, and RMS is cheaper. Where they do not, as with `[2, 2]`, it keeps what the mean said.
@@ -1116,6 +1168,12 @@ ALONE = [[0.0, 0.0, 0.0]]
 
 def rms_norm(x, scale=1.0):
     root = math.sqrt(sum(one * one for one in x) / len(x) + 1e-5)
+    return [scale * one / root for one in x]
+```
+
+```python fails without-the-tiny-number
+def rms_norm(x, scale=1.0):
+    root = (sum(one * one for one in x) / len(x)) ** 0.5
     return [scale * one / root for one in x]
 ```
 

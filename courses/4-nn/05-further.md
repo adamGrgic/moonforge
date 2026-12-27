@@ -284,6 +284,9 @@ print('@grid given-back', [run(x)[1] for x in INPUTS])
 ```python tests
 check('all eight come back', lambda: [run(x)[1].index(max(run(x)[1])) for x in INPUTS], list(range(8)))
 check('and surely', lambda: min(run(x)[1][k] for k, x in enumerate(INPUTS)) > 0.8)
+# The last blame worked out again, from V as it was before that last correction.
+led = [sum(e * (row[j] + 0.5 * e * h[j]) for e, row in zip(error, V)) * h[j] * (1 - h[j]) for j in range(3)]
+check('each blame is the errors, back through V, times the slope', lambda: max(abs(got - one) for got, one in zip(blame, led)) < 1e-9)
 ```
 ```done
 Squeezed through a needle, it had to understand. Round its codes to 0 and 1, though, and there are seven, not eight: two inputs share one, told apart by a number near a half. Pictures are made small this way before others are made from them.
@@ -309,6 +312,33 @@ for step in range(4000):
         h, out = run(x)
         error = [o - t for o, t in zip(out, x)]
         blame = [sum(error[k] * V[k][j] for k in range(8)) * h[j] * (1 - h[j]) for j in range(3)]
+        for k in range(8):
+            V[k] = [w - 0.5 * error[k] * v for w, v in zip(V[k], h + [1])]
+        for j in range(3):
+            W[j] = [w - 0.5 * blame[j] * v for w, v in zip(W[j], x + [1])]
+```
+
+```python fails half-the-slope-forgotten
+import math
+import random
+
+random.seed(5)
+sig = lambda z: 1 / (1 + math.exp(-z))
+W = [[random.uniform(-1, 1) for _ in range(9)] for _ in range(3)]
+V = [[random.uniform(-1, 1) for _ in range(4)] for _ in range(8)]
+
+
+def run(x):
+    h = [sig(sum(w * v for w, v in zip(row, x + [1]))) for row in W]
+    return h, [sig(sum(w * v for w, v in zip(row, h + [1]))) for row in V]
+
+
+INPUTS = [[int(i == k) for i in range(8)] for k in range(8)]
+for step in range(4000):
+    for x in INPUTS:
+        h, out = run(x)
+        error = [o - t for o, t in zip(out, x)]
+        blame = [sum(error[k] * V[k][j] for k in range(8)) * h[j] for j in range(3)]
         for k in range(8):
             V[k] = [w - 0.5 * error[k] * v for w, v in zip(V[k], h + [1])]
         for j in range(3):
@@ -470,7 +500,7 @@ Here the "pictures" are single numbers, near -2 or near 2. `better(x, s)` is the
 
 **In practice.** Many of today's image generators work this way: they start from noise and take many small steps towards a picture. The words a person types steer which way each step goes.
 
-> **Try it.** Write one step: from noise `s` down to `t`, keep `t / s` of the way between the guess and x.
+> **Try it.** Write one step, from noise `s` down to `t`: from the guess, go `t / s` of the way to x. With `t` at 0, stay at the guess.
 
 ```python start noise.py
 import math
@@ -509,7 +539,8 @@ random.seed(4)
 all = [paint() for _ in range(300)]
 check('what is made looks real', lambda: sum(min(abs(x - k) for k in KINDS) < 0.8 for x in all) > 285)
 check('and is of both kinds', lambda: 90 < sum(x > 0 for x in all) < 210)
-check('with no noise left it is the guess', lambda: step(1.5, 0.5, 0.0) == better(1.5, 0.5))
+check('with no noise left it is the guess', lambda: round(step(1.5, 0.5, 0.0), 9), round(better(1.5, 0.5), 9))
+check('with a quarter of it left, a quarter of the way from the guess to x', lambda: round(step(1.5, 0.4, 0.1), 9), round(better(1.5, 0.4) + (1.5 - better(1.5, 0.4)) / 4, 9))
 ```
 ```done
 From noise to one of two things, and nobody chose which. With a million dots in place of one number, that is a painting.
@@ -533,6 +564,34 @@ def better(x, s):
 def step(x, s, t):
     guess = better(x, s)
     return guess + t / s * (x - guess)
+
+
+def paint(steps=30):
+    sizes = [5 * (1 - i / steps) ** 2 for i in range(steps + 1)]
+    x = random.gauss(0, 5)
+    for s, t in zip(sizes, sizes[1:]):
+        x = step(x, s, t)
+    return x
+```
+
+```python fails straight-to-the-guess
+import math
+import random
+
+random.seed(3)
+KINDS = [-2.0, 2.0]
+OWN = 0.2
+
+
+def better(x, s):
+    spread = OWN ** 2 + s ** 2
+    sure = [math.exp(-(x - k) ** 2 / 2 / spread) + 1e-300 for k in KINDS]
+    guess = [k + OWN ** 2 / spread * (x - k) for k in KINDS]
+    return sum(a * b for a, b in zip(sure, guess)) / sum(sure)
+
+
+def step(x, s, t):
+    return better(x, s)
 
 
 def paint(steps=30):
@@ -688,7 +747,7 @@ for lean in range(0, 9):
 LEAN = None
 ```
 ```python tests
-check('no lean is no steering', lambda: [steered(x, 1.0, 2.0, 0) for x in (-1.0, 0.3)], [better(x, 1.0) for x in (-1.0, 0.3)])
+check('no lean is no steering', lambda: [round(steered(x, 1.0, 2.0, 0), 9) for x in (-1.0, 0.3)], [round(better(x, 1.0), 9) for x in (-1.0, 0.3)])
 check('it leans the way asked', lambda: steered(0.0, 1.0, 2.0, 1) > 0 > steered(0.0, 1.0, -2.0, 1))
 check('enough of either kind', lambda: LEAN is not None and min(share(2.0, LEAN), share(-2.0, LEAN)) >= 0.95)
 check('and no more lean than that', lambda: min(share(2.0, LEAN - 1), share(-2.0, LEAN - 1)) < 0.95)
@@ -717,6 +776,45 @@ def steered(x, s, want, lean):
     sure = [one * math.exp(lean) if k == want else one for one, k in zip(sure, KINDS)]
     guess = [k + OWN ** 2 / spread * (x - k) for k in KINDS]
     return sum(a * b for a, b in zip(sure, guess)) / sum(sure)
+
+
+def paint(want, lean, steps=30):
+    sizes = [5 * (1 - i / steps) ** 2 for i in range(steps + 1)]
+    x = random.gauss(0, 5)
+    for s, t in zip(sizes, sizes[1:]):
+        guess = steered(x, s, want, lean)
+        x = guess + t / s * (x - guess)
+    return x
+
+
+def share(want, lean):
+    random.seed(4)
+    made = [paint(want, lean) for _ in range(300)]
+    return sum(min(KINDS, key=lambda k: abs(x - k)) == want for x in made) / len(made)
+
+
+LEAN = 5
+```
+```python answer by-shares
+import math
+import random
+
+KINDS = [-2.0, 2.0]
+OWN = 0.2
+
+
+def better(x, s):
+    spread = OWN ** 2 + s ** 2
+    sure = [math.exp(-(x - k) ** 2 / 2 / spread) + 1e-300 for k in KINDS]
+    guess = [k + OWN ** 2 / spread * (x - k) for k in KINDS]
+    return sum(a * b for a, b in zip(sure, guess)) / sum(sure)
+
+
+def steered(x, s, want, lean):
+    spread = OWN ** 2 + s ** 2
+    sure = [(math.exp(-(x - k) ** 2 / 2 / spread) + 1e-300) * (math.exp(lean) if k == want else 1) for k in KINDS]
+    shares = [one / sum(sure) for one in sure]
+    return sum(one * (k + OWN ** 2 / spread * (x - k)) for one, k in zip(shares, KINDS))
 
 
 def paint(want, lean, steps=30):
