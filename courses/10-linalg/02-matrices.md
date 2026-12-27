@@ -9,7 +9,7 @@ Each row of the matrix makes one number of what comes out: the dot product of th
 
 `[[a, b], [c, d]]` times `[x, y]` is `[a·x + b·y, c·x + d·y]`.
 
-Look at its **columns**: the first is where `[1, 0]` goes, the second where `[0, 1]` goes. Since a matrix keeps adding and scaling, those two say where everything else goes. The program draws a grid of points before and after.
+Look at its **columns**: the first is where `[1, 0]` goes, the second where `[0, 1]` goes. Add or scale before the matrix or after it, and it comes to the same: a matrix **keeps** adding and scaling. So those two say the rest: `[x, y]` goes to `x` of the first and `y` of the second. The program draws a grid before and after.
 
 ```sim
 // A matrix moving the plane. The grid slides from where it was to where the matrix sends it: watch the two arrows,
@@ -113,8 +113,8 @@ print('[1, 0] goes to', apply(TURN, [1, 0]), 'and [0, 1] to', apply(TURN, [0, 1]
 check('[[2, 0], [0, 1]] times [3, 4]', lambda: apply([[2, 0], [0, 1]], [3, 4]), [6, 4])
 check('[[1, 2], [3, 4]] times [5, 6]', lambda: apply([[1, 2], [3, 4]], [5, 6]), [17, 39])
 check('three rows give three numbers', lambda: apply([[1, 0], [0, 1], [1, 1]], [2, 3]), [2, 3, 5])
-check('TURN sends [1, 0] to [0, 1]', lambda: apply(TURN, [1, 0]), [0, 1])
-check('and [0, 1] to [-1, 0]', lambda: apply(TURN, [0, 1]), [-1, 0])
+check('TURN sends [1, 0] to [0, 1]', lambda: [round(x, 6) for x in apply(TURN, [1, 0])], [0, 1])
+check('and [0, 1] to [-1, 0]', lambda: [round(x, 6) for x in apply(TURN, [0, 1])], [-1, 0])
 ```
 ```done
 To make a matrix, ask where [1, 0] and [0, 1] should go, and write those as its columns.
@@ -128,6 +128,20 @@ STRETCH = [[2, 0],
            [0, 1]]
 TURN = [[0, -1],
         [1, 0]]
+```
+```python answer by-cos-and-sin
+import math
+
+
+def apply(m, v):
+    return [sum(x * y for x, y in zip(row, v)) for row in m]
+
+
+STRETCH = [[2, 0],
+           [0, 1]]
+QUARTER = math.pi / 2
+TURN = [[math.cos(QUARTER), -math.sin(QUARTER)],
+        [math.sin(QUARTER), math.cos(QUARTER)]]
 ```
 
 ## A shear, by hand
@@ -206,10 +220,11 @@ for name, f in moves.items():
     print(f'{name:7} {m}   at [2, 3] the matrix gives {apply(m, [2, 3])}, the move {f([2, 3])}')
 ```
 ```python tests
-check('double', lambda: matrix_of(moves['double']), [[2, 0], [0, 2]])
-check('swap', lambda: matrix_of(moves['swap']), [[0, 1], [1, 0]])
-check('the columns are where they go', lambda: matrix_of(lambda v: [v[0] + 2 * v[1], 3 * v[0] - v[1]]), [[1, 2], [3, -1]])
-check('the moves a matrix can do', lambda: MATRICES, {'double', 'swap'})
+_rows = lambda f: [list(row) for row in matrix_of(f)]
+check('double', lambda: _rows(moves['double']), [[2, 0], [0, 2]])
+check('swap', lambda: _rows(moves['swap']), [[0, 1], [1, 0]])
+check('the columns are where they go', lambda: _rows(lambda v: [v[0] + 2 * v[1], 3 * v[0] - v[1]]), [[1, 2], [3, -1]])
+check('the moves a matrix can do', lambda: set(MATRICES), {'double', 'swap'})
 ```
 ```done
 A shift moves `[0, 0]`, and a square bends lines, so neither is a matrix. Graphics code gives every point a third number, always 1, so that a shift can be a matrix too.
@@ -232,6 +247,24 @@ moves = {
 }
 
 MATRICES = {'double', 'swap'}
+```
+```python answer zipped-and-as-a-list
+def apply(m, v):
+    return [sum(x * y for x, y in zip(row, v)) for row in m]
+
+
+def matrix_of(f):
+    return list(zip(f([1, 0]), f([0, 1])))
+
+
+moves = {
+    'double': lambda v: [2 * v[0], 2 * v[1]],
+    'swap': lambda v: [v[1], v[0]],
+    'shift': lambda v: [v[0] + 1, v[1]],
+    'square': lambda v: [v[0] * v[0], v[1]],
+}
+
+MATRICES = ['swap', 'double']
 ```
 
 # One move after another
@@ -333,8 +366,8 @@ for name, (a, b) in pairs.items():
     print(f'{name:22} a, then b: {matmul(b, a)}   b, then a: {matmul(a, b)}')
 ```
 ```python tests
-check('the pairs whose order does not matter', lambda: SAME, {'two stretches', 'two turns'})
-check('and the program agrees', lambda: {name for name, (a, b) in pairs.items() if matmul(a, b) == matmul(b, a)}, SAME)
+check('the pairs whose order does not matter', lambda: set(SAME), {'two stretches', 'two turns'})
+check('and the program agrees', lambda: {name for name, (a, b) in pairs.items() if matmul(a, b) == matmul(b, a)}, set(SAME))
 ```
 ```done
 Stretches along the same rulers, and turns about the same point, may be done in either order. Most pairs may not, which is why a product is always read from the right.
@@ -364,6 +397,26 @@ pairs = {
 }
 
 SAME = {'two stretches', 'two turns'}
+```
+```python answer as-a-list
+def matmul(a, b):
+    return [[sum(x * y for x, y in zip(row, col)) for col in zip(*b)] for row in a]
+
+
+TURN = [[0, -1], [1, 0]]
+STRETCH = [[2, 0], [0, 1]]
+STRETCH2 = [[1, 0], [0, 3]]
+HALF = [[-1, 0], [0, -1]]
+SHEAR = [[1, 1], [0, 1]]
+
+pairs = {
+    'two stretches': (STRETCH, STRETCH2),
+    'a turn and a stretch': (TURN, STRETCH),
+    'two turns': (TURN, HALF),
+    'a shear and a stretch': (SHEAR, STRETCH),
+}
+
+SAME = ['two turns', 'two stretches']
 ```
 
 # Why it takes n³

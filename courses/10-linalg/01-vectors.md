@@ -307,7 +307,8 @@ print('nearest to cat:', nearest(cat, words))
 check('nearest to cat', lambda: nearest(cat, words), 'the')
 check('nearest to [0, 1, 0]', lambda: nearest([0, 1, 0], words), 'kitten')
 check('nearest among two', lambda: nearest([1, 0], {'a': [2, 0], 'b': [0, 5]}), 'a')
-check('what you guessed', lambda: GUESS, nearest(cat, words))
+check('nearest where both dot products are below 0', lambda: nearest([-1, 0], {'a': [5, 0], 'b': [2, 0]}), 'b')
+check('one of the three words, guessed before it ran', lambda: GUESS in words)
 ```
 ```done
 `the` won, and it means nothing like a cat. Its arrow is only long. A dot product grows with length as well as with how alike two ways are, and the next lesson takes the length out.
@@ -333,6 +334,50 @@ GUESS = 'the'
 def nearest(query, words):
     return max(words, key=lambda name: dot(query, words[name]))
 ```
+```python answer guessed-kitten
+def dot(a, b):
+    return sum(x * y for x, y in zip(a, b))
+
+
+words = {
+    'kitten': [0.9, 0.8, 0.1],
+    'dog': [0.7, 0.1, 0.6],
+    'the': [3.0, 0.2, 3.0],
+}
+cat = [1.0, 0.9, 0.2]
+
+GUESS = 'kitten'
+
+
+def nearest(query, words):
+    best, most = None, None
+    for name, v in words.items():
+        if most is None or dot(query, v) > most:
+            best, most = name, dot(query, v)
+    return best
+```
+```python fails begins-at-0
+def dot(a, b):
+    return sum(x * y for x, y in zip(a, b))
+
+
+words = {
+    'kitten': [0.9, 0.8, 0.1],
+    'dog': [0.7, 0.1, 0.6],
+    'the': [3.0, 0.2, 3.0],
+}
+cat = [1.0, 0.9, 0.2]
+
+GUESS = 'the'
+
+
+def nearest(query, words):
+    best, most = None, 0
+    for name, v in words.items():
+        if dot(query, v) > most:
+            best, most = name, dot(query, v)
+    return best
+```
 
 # Length and angle
 ## Both come from the dot product
@@ -342,7 +387,7 @@ The dot product also knows the angle between two arrows:
 
 `dot(a, b) = length(a) · length(b) · cos(angle)`
 
-So the angle is `acos(dot(a, b) / (length(a) · length(b)))`. The fraction alone is called **cosine similarity**. Search engines and language models use it to say how alike two meanings are: 1 is the same, 0 is unrelated.
+So the angle is `acos(dot(a, b) / (length(a) · length(b)))`: `acos` takes a cosine and gives back its angle. The fraction alone is called **cosine similarity**. Search engines and language models use it to say how alike two meanings are: 1 is the same, 0 is unrelated.
 
 ![The dot product as a shadow: how far b reaches along a, times the length of a](figures/shadow.svg)
 
@@ -475,6 +520,7 @@ check('nearest to cat', lambda: nearest(cat, words), 'kitten')
 check('nearest to [0.7, 0.2, 0.5]', lambda: nearest([0.7, 0.2, 0.5], words), 'dog')
 check('nearest to [1, 0, 0]', lambda: nearest([1, 0, 0], words), 'dog')
 check('nearest to [0, 0, 1]', lambda: nearest([0, 0, 1], words), 'the')
+check('nearest to [-1, 0, 0], where every similarity is below 0', lambda: nearest([-1, 0, 0], words), 'the')
 ```
 ```done
 `kitten`, as it should be. The dot product asks how alike and how long; similarity asks only how alike.
@@ -505,4 +551,66 @@ cat = [1.0, 0.9, 0.2]
 
 def nearest(query, words):
     return max(words, key=lambda name: similarity(query, words[name]))
+```
+```python answer in-a-loop
+import math
+
+
+def dot(a, b):
+    return sum(x * y for x, y in zip(a, b))
+
+
+def length(v):
+    return math.sqrt(dot(v, v))
+
+
+def similarity(a, b):
+    return dot(a, b) / (length(a) * length(b))
+
+
+words = {
+    'kitten': [0.9, 0.8, 0.1],
+    'dog': [0.7, 0.1, 0.6],
+    'the': [3.0, 0.2, 3.0],
+}
+cat = [1.0, 0.9, 0.2]
+
+
+def nearest(query, words):
+    best, most = None, None
+    for name, v in words.items():
+        if most is None or similarity(query, v) > most:
+            best, most = name, similarity(query, v)
+    return best
+```
+```python fails begins-at-0
+import math
+
+
+def dot(a, b):
+    return sum(x * y for x, y in zip(a, b))
+
+
+def length(v):
+    return math.sqrt(dot(v, v))
+
+
+def similarity(a, b):
+    return dot(a, b) / (length(a) * length(b))
+
+
+words = {
+    'kitten': [0.9, 0.8, 0.1],
+    'dog': [0.7, 0.1, 0.6],
+    'the': [3.0, 0.2, 3.0],
+}
+cat = [1.0, 0.9, 0.2]
+
+
+def nearest(query, words):
+    best, most = None, 0
+    for name, v in words.items():
+        if similarity(query, v) > most:
+            best, most = name, similarity(query, v)
+    return best
 ```
