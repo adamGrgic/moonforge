@@ -4,6 +4,8 @@ joins: learning | Assembly
 
 # Bits that count
 ## Two digits
+From here on the programs are in Python, not assembly: bits are quicker to try out there.
+
 A machine keeps every number in **bits**: switches that are 0 or 1. Eight of them are a **byte**.
 
 Bits count as you do, with two digits in place of ten. Each place is worth twice the one to its right: 1, 2, 4, 8, and on.
@@ -201,7 +203,9 @@ To make a number negative, flip every bit and add one. `00000101` is 5: flipped 
 
 It works since a pattern and its flip add up to all ones, which is -1. So the flip is `-n - 1`, and one more is `-n`.
 
-> **Then.** Write `negate(bits)`, by flipping and adding one, without working out the number. Which pattern is its own negative, besides `00000000`? Decide, then run.
+Inside `negate`, `bits` is the pattern it is given, and not the function of that name. `format`, as that function uses it, still writes a number as bits.
+
+> **Then.** Write `negate(bits)`, by flipping and adding one, without asking `signed` for the number. Which pattern is its own negative, besides `00000000`? Decide, then run.
 
 ```python start negate.py on
 def negate(bits):
@@ -410,6 +414,8 @@ flip --> adder[the adder, with 1 carried in]:::2
 a[a]:::0 --> adder
 adder --> out(a - b, and its overflow flag):::3
 ```
+
+One number needs care. The smallest, -128 in 8 bits, has no partner: flipped, with one more, it is itself again. So where `b` is the smallest, the flag that `add` gives for `a + (-b)` is wrong. Judge the flag by the true `a - b`.
 
 > **Then.** Write `subtract(a, b)`, with your `add`. It gives the same pair: the pattern, and whether the signed difference did not fit.
 
