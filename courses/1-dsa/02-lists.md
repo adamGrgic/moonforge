@@ -348,10 +348,14 @@ check('1, 2, 4 for 8', lambda: triple([1, 2, 4], 8), False)
 check('no number twice', lambda: triple([2, 5, 9], 15), False)
 check('two numbers are not three', lambda: triple([5, 10], 15), False)
 def quick():
-    evens = list(range(0, 1600, 2))
-    began = time.perf_counter()
-    found = triple(evens, 1601)
-    return found is False and time.perf_counter() - began < 0.6
+    # Half of them first, a quarter of the work in a quarter of the time: one that is far too slow is found out there.
+    for n, most in ((400, 0.15), (800, 0.6)):
+        evens = list(range(0, 2 * n, 2))
+        began = time.perf_counter()
+        found = triple(evens, 2 * n + 1)
+        if found is not False or time.perf_counter() - began >= most:
+            return False
+    return True
 check('800 numbers within 0.6 seconds', quick)
 ```
 ```done
@@ -546,6 +550,11 @@ check('a short one', lambda: rich('GAGGTA', 3, 2), 3)
 check('none rich enough', lambda: rich('ACTA', 2, 1), 0)
 check('the whole', lambda: rich('GGG', 3, 3), 1)
 def quick():
+    # A sixth of the letters first, in a sixth of the time: one that is far too slow is found out there.
+    began = time.perf_counter()
+    rich('ACGT' * 25_000, 50_000, 12_500)
+    if time.perf_counter() - began >= 0.25:
+        return False
     r = random.Random(7)
     dna = ''.join(r.choice('ACGT') for _ in range(600_000))
     began = time.perf_counter()
@@ -916,6 +925,11 @@ check('up to the end', lambda: after_changes(3, [(0, 3, 2)]), [2, 2, 2])
 def quick():
     r = random.Random(3)
     many = [(r.randrange(50_000), r.randrange(50_000, 100_000), r.randrange(-5, 6)) for _ in range(1000)]
+    # 400 of them first: one that is far too slow is found out there, and need not go through them all.
+    began = time.perf_counter()
+    after_changes(100_000, many[:400])
+    if time.perf_counter() - began >= 0.25:
+        return False
     began = time.perf_counter()
     got = after_changes(100_000, many)
     took = time.perf_counter() - began

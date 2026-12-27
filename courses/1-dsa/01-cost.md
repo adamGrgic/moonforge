@@ -372,9 +372,13 @@ for n in [2_000, 4_000, 8_000]:
 check('it finds one', lambda: has_twice([4, 1, 4]), True)
 check('and says where there is none', lambda: has_twice([4, 1, 2]), False)
 def quick():
-    began = time.perf_counter()
-    has_twice(range(40_000))
-    return time.perf_counter() - began < 0.25
+    # Half of them first: one that is far too slow is found out there, and need not go through them all.
+    for n in (20_000, 40_000):
+        began = time.perf_counter()
+        has_twice(range(n))
+        if time.perf_counter() - began >= 0.25:
+            return False
+    return True
 check('40,000 numbers within a quarter of a second', quick)
 ```
 ```done
@@ -423,10 +427,14 @@ for n in [25_000, 50_000, 100_000]:
 check('in the order they came', lambda: served(['ann', 'bo', 'cy']), ['ann', 'bo', 'cy'])
 check('nobody in the queue', lambda: served([]), [])
 def quick():
-    people = list(range(300_000))
-    began = time.perf_counter()
-    order = served(people)
-    return order == list(range(300_000)) and time.perf_counter() - began < 1
+    # Two fifths of them first, in two fifths of the time: one that is far too slow is found out there.
+    for n, most in ((120_000, 0.4), (300_000, 1)):
+        people = list(range(n))
+        began = time.perf_counter()
+        order = served(people)
+        if time.perf_counter() - began >= most or order != list(range(n)):
+            return False
+    return True
 check('300,000 people within a second', quick)
 ```
 ```done
@@ -453,7 +461,7 @@ Say which is which, before you measure: `'1'` or `'n'` for each.
 - Does it have to look at, or move, every item?
 - `a[1:]` makes a new list. How long is it?
 
-The program times each line on 100,000 numbers and on a million. A line of order n takes about ten times as long on the second. One of order 1 stays near 1, give or take the noise of so short a time.
+The program times each line on 10,000 numbers and on 100,000. A line of order n takes about ten times as long on the second. One of order 1 stays near 1, give or take the noise of so short a time.
 
 > **Then.** Fill in `COST`. Then run it, and read the last column.
 
@@ -475,17 +483,23 @@ COST = {line: '?' for line in LINES}
 
 
 def timed(line, n):
+    """The seconds that 20 times of a line take: the mean of as many rounds as fill 0.02 seconds."""
     a = list(range(n))
     s = set(a)
+    rounds, took = 0, 0
     began = time.perf_counter()
-    for _ in range(20):
-        LINES[line](a, s)
-    return time.perf_counter() - began
+    while took < 0.02:
+        for _ in range(20):
+            LINES[line](a, s)
+        del a[n:]          # as long as before: append and insert made it longer
+        rounds += 1
+        took = time.perf_counter() - began
+    return took / rounds
 
 
 for line in LINES:
-    times = timed(line, 1_000_000) / timed(line, 100_000)
-    print(f'{line:16} you said {COST[line]:3} a million took {times:5.1f} times as long')
+    times = timed(line, 100_000) / timed(line, 10_000)
+    print(f'{line:16} you said {COST[line]:3} ten times as many took {times:5.1f} times as long')
 ```
 ```python tests
 WALKS = {'a.insert(0, 7)', '-1 in a', 'a[1:]', 'max(a)'}
