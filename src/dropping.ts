@@ -2,10 +2,12 @@
 // part, or made parts of a project where they are dropped between its parts; or why not, in a sentence that says what can be done
 // instead. Each is one change, put back whole by what it answers. Pure but for the places and trees it is handed.
 
+import type { OutlineNode } from '../../moonglass/src/core/outline.ts';
 import type { Places, Part } from './places.ts';
 import type { Tree } from './tree.ts';
-import { isBeforeLine, isFolded, KEPT_BEFORE } from './before.ts';
+import { isBeforeLine, KEPT_BEFORE } from './before.ts';
 import { moveIn, partsFrom } from './changing.ts';
+import { sectionFor, sectionOf } from './page.ts';
 
 /**
  * A line of the tree: a project (`w:…`), a part of one (`p:…`), a component of that (`c:part:component`), or an output of it
@@ -25,9 +27,38 @@ export const ofLine = (line: string): { part: string; component: string | null; 
  *  or why it was not done. */
 export type Dropped = { back: () => void; says: string } | string;
 
+/** The lines drawn under a line, wherever that is among those drawn. */
+function drawnUnder(drawn: readonly OutlineNode[], parent: string): readonly OutlineNode[] {
+  const find = (all: readonly OutlineNode[]): OutlineNode | null => {
+    for (const one of all) {
+      const found = one.id === parent ? one : find(one.children ?? []);
+      if (found) return found;
+    }
+    return null;
+  };
+  return find(drawn)?.children ?? [];
+}
+
+/** The thing that follows a place in a folder (null: the top) of a part: that of the first line from the `index`th on, of those drawn there
+ *  without the `lines` dropped, that is a thing standing there; null where none is. The plan of a lesson stands for the lesson: its first
+ *  line is where the lesson begins, and a place further down in it is after the lesson. */
+function following(tree: Tree, part: string, into: string | null, drawn: readonly OutlineNode[], lines: readonly string[], index: number): string | null {
+  // The lesson that is open is drawn as its plan alone, whose lines do not name it: it is the one there with no line of its own.
+  const open = () => tree.children(into).find((one) => one.kind === 'lesson' && !drawn.some((each) => each.id === lineOf(part, one.id)))?.id ?? null;
+  for (const { id } of drawn.filter((one) => !lines.includes(one.id)).slice(index)) {
+    const section = sectionOf(id);
+    if (section) continue;
+    const of = section === null ? id : sectionFor(id);
+    const thing = of === null ? open() : ofLine(of).component;
+    if (thing !== null && !isBeforeLine(of) && tree.get(thing)?.in === into) return thing;
+  }
+  return null;
+}
+
 /** The lines dropped under `parent` (null: among the projects) at `index` among what is drawn there without them, as the kit's outline
- *  says a move. `done` are the lessons done, by which an old one is kept out of sight (before.ts). */
-export function dropIn(places: Places, treeOf: (part: Part) => Tree, lines: readonly string[], parent: string | null, index: number, done: ReadonlySet<string> = new Set()): Dropped {
+ *  says a move. `drawn` is every line as it is drawn where they were dropped: the full tree and the index beside the page draw different
+ *  ones. The things go before the one that follows the place, or last where none does, and what is not drawn keeps its place. */
+export function dropIn(places: Places, treeOf: (part: Part) => Tree, lines: readonly string[], parent: string | null, index: number, drawn: readonly OutlineNode[]): Dropped {
   const all = lines.map(ofLine);
   const [first] = all;
   if (!first) return 'Choose something to move first.';
@@ -55,10 +86,9 @@ export function dropIn(places: Places, treeOf: (part: Part) => Tree, lines: read
   if (!to) return 'That part is not here any more.';
   const there = treeOf(to);
   if (into.output || (into.component !== null && there.get(into.component)?.kind !== 'folder')) return 'Only a folder holds other things: drop it on a folder or a part, or between the parts of a project.';
-  // The place is counted among the lines that are seen: some that stand there are listed under their files, or kept from before.
-  const seen = there.shownIn(into.component).filter((one) => !ids.includes(one.id) && !isFolded(there, to.id, one, done));
+  const next = following(there, to.id, into.component, drawnUnder(drawn, parent), lines, index);
   const among = there.children(into.component).filter((one) => !ids.includes(one.id));
-  const back = moveIn(treeOf, from, ids, to, into.component, (seen[index] ? among.indexOf(seen[index]) : among.length) + 1);
+  const back = moveIn(treeOf, from, ids, to, into.component, next === null ? null : among.findIndex((one) => one.id === next) + 1);
   if (typeof back === 'string') return back;
   if (to.id === from.id) return { back, says: '' };
   const where = into.component === null ? to.name : `${there.get(into.component)!.name}, in ${to.name}`;

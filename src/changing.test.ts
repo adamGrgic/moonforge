@@ -318,7 +318,7 @@ function beginner(free: boolean) {
     tidy: async () => null,
   });
   const here = { project: part.id, open: false };
-  return { part, folder, treeOf, acts, asked, undo, here };
+  return { places, part, folder, treeOf, acts, asked, undo, here };
 }
 
 test('the connected agent moves the lessons out of a folder to the top of the part and renames them with nothing asked, and each can be undone', async () => {
@@ -376,4 +376,34 @@ test('several things are moved at once, in the order given, each with all it hol
   assert.deepEqual(treeOf(part).children(folder.id).map((one) => one.id).slice(1), ids, 'put back as they stood');
   assert.equal(doAct(acts, { act: 'move', id: `${folder.id},${ids[0]}`, into: ids[1]! }, here).said, 'Not done: A folder cannot be put in itself.');
   assert.match(doAct(acts, { act: 'move', id: `${ids[0]},nothing`, into: 'top' }, here).said, /^Not done: There is nothing in Practice with the id nothing\./);
+});
+
+test('things moved to a place stand together there in their order, the first of them the Nth, in the same place and from another part, and one undo puts them back', () => {
+  const { places, part, treeOf, acts, undo } = beginner(true);
+  const [letters, others] = ['Letters', 'Others'].map((name) => places.addPart(name, places.project.id, false)) as [Part, Part];
+  for (const name of ['A', 'B', 'C', 'D', 'E']) treeOf(letters).add('folder', name, null);
+  const box = treeOf(others).add('folder', 'Box', null);
+  for (const name of ['V', 'W', 'X']) treeOf(others).add('folder', name, box.id);
+  const all = () => JSON.stringify([part, letters, others].map((one) => treeOf(one).listed()));
+  const names = (of: Part, into: string | null) => treeOf(of).children(into).map((one) => one.name);
+  /** What stands where they were moved to, before the undo. */
+  const moved = (chosen: readonly string[], at: number, to: Part = letters, into: string | null = null): string[] => {
+    const was = all();
+    const ids = chosen.map((name) => treeOf(letters).children(null).find((one) => one.name === name)!.id).join(',');
+    const { said } = doAct(acts, { act: 'move', id: ids, to: to.id, into: into ?? 'top', at }, { project: letters.id, open: false });
+    assert.match(said, /^Done: move\./);
+    const now = names(to, into);
+    assert.equal(undo.length, 1, 'one undo');
+    undo.pop()!();
+    assert.equal(all(), was, 'and it puts all of it back');
+    return now;
+  };
+  // The conversation is the first there, and is counted.
+  assert.deepEqual([3, 4, 5].map((at) => moved(['A', 'B'], at).slice(1).join('')), ['CABDE', 'CDABE', 'CDEAB']);
+  for (const [to, into] of [[letters, null], [others, null], [others, box.id]] as const) {
+    for (const chosen of [['A'], ['C'], ['E'], ['A', 'B'], ['B', 'D'], ['D', 'E'], ['E', 'A'], ['A', 'C', 'E']]) {
+      const rest = names(to, into).filter((name) => to !== letters || !chosen.includes(name));
+      for (let at = 1; at <= rest.length + 1; at += 1) assert.deepEqual(moved(chosen, at, to, into), [...rest.slice(0, at - 1), ...chosen, ...rest.slice(at - 1)], `${chosen.join(' and ')} to at=${at}`);
+    }
+  }
 });

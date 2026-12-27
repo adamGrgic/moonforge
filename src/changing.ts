@@ -50,30 +50,36 @@ export function movable(tree: Tree, ids: readonly string[], to: Tree, into: stri
 }
 
 /** Things of a part, each with all that is in it, to a folder (null: the top) of that part or of another, in their order, from the
- *  `place`th there or at the end: what puts them all back where they stood, or why they cannot go, in a sentence. Their words go with
- *  them; their runs stay where they were. */
+ *  `place`th there on, counted without them, or at the end: what puts them all back where they stood, or why they cannot go, in a
+ *  sentence. Their words go with them; their runs stay where they were. */
 export function moveIn(treeOf: (part: Part) => Tree, from: Part, ids: string | readonly string[], to: Part, into: string | null, place: number | null = null): (() => void) | string {
   const here = treeOf(from);
   const there = to.id === from.id ? here : treeOf(to);
   const chosen = movable(here, typeof ids === 'string' ? [ids] : ids, there, into);
   if (typeof chosen === 'string') return chosen;
+  // Each goes right before the one that follows them all, whose place is another once one from above it was moved.
+  const next = place === null ? null : (there.children(into).filter((one) => !chosen.some((each) => each.id === one.id))[place - 1]?.id ?? null);
   const backs: (() => void)[] = [];
   const back = () => backs.splice(0).reverse().forEach((one) => one());
-  for (const [n, one] of chosen.entries()) {
-    const why = moveOne(treeOf, from, one.id, to, into, place === null ? null : place + n);
+  for (const one of chosen) {
+    const why = moveOne(treeOf, from, one.id, to, into, next);
     if (typeof why === 'string') return (back(), why);
     backs.push(why);
   }
   return back;
 }
 
-/** One thing of a part, with all that is in it, as `moveIn` moves each. */
-function moveOne(treeOf: (part: Part) => Tree, from: Part, id: string, to: Part, into: string | null, place: number | null): (() => void) | string {
+/** One thing of a part, with all that is in it, as `moveIn` moves each: right before the thing `next`, or at the end where that is null. */
+function moveOne(treeOf: (part: Part) => Tree, from: Part, id: string, to: Part, into: string | null, next: string | null): (() => void) | string {
   const here = treeOf(from);
   const one = here.get(id)!;
   const was = { in: one.in, at: here.children(one.in).indexOf(one), moved: here.hasMoved(one) };
+  const place = (tree: Tree): number => {
+    const among = tree.children(into).filter((each) => each.id !== id);
+    return next === null ? among.length : among.findIndex((each) => each.id === next);
+  };
   if (to.id === from.id) {
-    const why = here.move(id, into, place === null ? here.children(into).filter((each) => each.id !== id).length : place - 1);
+    const why = here.move(id, into, place(here));
     return why ?? (() => void treeOf(from).move(id, was.in, was.at, was.moved));
   }
   const there = treeOf(to);
@@ -82,7 +88,7 @@ function moveOne(treeOf: (part: Part) => Tree, from: Part, id: string, to: Part,
     return typeof taken === 'string' ? taken : undefined;
   })();
   if (why) return why;
-  if (place !== null) there.move(id, into, place - 1);
+  if (next !== null) there.move(id, into, place(there));
   return () => {
     const [back, again] = [treeOf(from), treeOf(to)];
     const all = again.carried(id);

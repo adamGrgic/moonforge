@@ -98,7 +98,7 @@ function beside(made: (at: { places: Places; treeOf: (part: Part) => Tree; own: 
   const from = places.partOf('ships')!;
   open(from, 'l-sums');
   const own = places.addPart('Mine', project, false);
-  const drop = (id: string, parent = lineOf(own.id)) => assert.equal(typeof dropIn(places, treeOf, [lineOf(from.id, id)], parent, 0), 'object');
+  const drop = (id: string, parent = lineOf(own.id)) => assert.equal(typeof dropIn(places, treeOf, [lineOf(from.id, id)], parent, 0, projectNodes(places, treeOf)), 'object');
   made({ places, treeOf, own, from, drop });
   const nodes = (done: readonly string[] = []) => {
     const now = openedIn(places, bench);
@@ -228,7 +228,7 @@ test('a simulation is renamed, moved into a folder and to another part, and dele
   assert.deepEqual([top().at(-1), at.found('falling'), at.found('bouncing')], ['  Falling ball', ['Mine', 'Falling ball'], []]);
   tree().rename(made.id, 'Bouncing ball');
   for (const [to, lines] of [[lineOf(at.own.id, tree().all.find((one) => one.name === 'Tries')!.id), ['  ● 1 · Sums', '  Tries', '    Bouncing ball']], [lineOf(at.from.id), ['  ● 1 · Sums', '  ○ Tries']]] as const) {
-    const moved = dropIn(at.places, at.treeOf, [line], to, 0);
+    const moved = dropIn(at.places, at.treeOf, [line], to, 0, at.nodes());
     if (typeof moved === 'string') assert.fail(moved);
     assert.deepEqual(top(), lines);
     assert.ok(at.found('bouncing').includes('Bouncing ball'), 'it is found where it was put');

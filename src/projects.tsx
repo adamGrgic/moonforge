@@ -196,15 +196,17 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
   useEffect(() => retold.current.forEach((one) => one()), [openNow]);
 
   const lessonsRead = useRef<LessonsRead>(new Map());
-  /** The lines last drawn, for the row a lesson is drawn as. */
+  /** The lines last drawn, for the row a lesson is drawn as, and for the place something is dropped at. */
   const drawnLines = useRef<readonly OutlineNode[]>([]);
   const source = useMemo((): OutlineSource => {
     // A drop into a folder or a part moves the things there; one between the parts of a project makes each a part of it. Where
     // something left its part, it is said, with Undo, which puts back all of it at once. One line and several are moved alike.
-    const moved = (lines: readonly string[], parent: string | null, index: number): string | undefined => {
+    const moved = (lines: readonly string[], above: string | null, index: number): string | undefined => {
       if (lines.some((one) => sectionOf(one) !== null)) return 'A section moves with its lesson.';
+      // The index at the level of a project draws no line above its parts: what is dropped between them is dropped in the project.
+      const parent = above ?? (sections?.level() === 'project' ? projectLine(places.project.id) : null);
       const treeOf = (part: Part) => (part.id === places.part.id ? bench.tree : treeIn(kept, part));
-      const came = dropIn(places, treeOf, lines, parent, index, doneIn(kept.read(DONE)));
+      const came = dropIn(places, treeOf, lines, parent, index, drawnLines.current);
       if (typeof came === 'string') return came;
       bench.tell();
       if (came.says) app.toasts.add(came.says, { ms: UNDO_MS, action: { label: 'Undo', run: () => (came.back(), bench.tell()) } });
@@ -215,7 +217,7 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
       nodes: () => {
         const treeOf = (part: Part) => (part.id === places.part.id ? bench.tree : treeIn(kept, part));
         const open = (line: string) => searching.current || openBefore.current.has(line);
-        if (!sections) return projectNodes(places, treeOf, { done: doneIn(kept.read(DONE)), open });
+        if (!sections) return (drawnLines.current = projectNodes(places, treeOf, { done: doneIn(kept.read(DONE)), open }));
         const level = sections.level();
         const lines = indexNodes(places, treeOf, { opened: sections.of(), progress: sections.progress(), level, open, right: (part) => rightIn(keptIn(kept, part.id).read(RIGHT)), read: lessonsRead.current });
         drawnLines.current = level === 'project' && !searching.current ? bareBelow(lines) : lines;
