@@ -55,9 +55,14 @@ export interface Carried {
   from?: ReadonlyMap<string, From>;
 }
 
-/** What is taken out, whole, so that it can be put back as it was. */
+/** What was taken out, and where each of it stood, so that it can be put back into the tree as that is by then. */
 export interface Taken {
-  was: readonly Component[];
+  /** A folder before what is in it. */
+  gone: readonly Component[];
+  /** All there was, in its order, with what had been taken out before and was not back: it says where each stood, and nothing else. */
+  order: readonly Component[];
+  /** What was taken of the lessons that ship, as these went. */
+  took: Took | null;
 }
 
 const KEY = 'moonforge.tree';
@@ -183,6 +188,27 @@ export interface Old {
 export interface Settled {
   wrote: [string, string, string][];
   back: () => void;
+}
+
+/** What is out of the trees of one store and may be put back, the last one last. What goes after it is told where it stood too, so that
+ *  several come back into their old order in whichever order they are put back. */
+const OUT = new WeakMap<Shared, readonly Taken[]>();
+/** One that was taken out put among what there is now: in its old folder, or at the top where that is gone; after what stood before it
+ *  there, else before what stood after it, else last. */
+function placed(all: readonly Component[], one: Component, order: readonly Component[]): Component[] {
+  const into = all.some((each) => each.id === one.in && each.kind === 'folder') ? one.in : null;
+  const at = (id: string | undefined) => all.findIndex((each) => each.id === id);
+  const beside = (each: Component) => each.in === one.in && all[at(each.id)]?.in === into;
+  const stood = order.findIndex((each) => each.id === one.id);
+  const before = order.slice(0, stood);
+  const prev = before.findLast(beside);
+  const next = prev ? undefined : order.slice(stood + 1).find(beside);
+  // Anywhere from the one it comes after to the next one there is its place in the folder: of those, the nearest to where it was in all.
+  const from = (prev ? at(prev.id) : all.slice(0, next ? at(next.id) : all.length).findLastIndex((each) => each.in === into)) + 1;
+  const to = all.findIndex((each, n) => n >= from && each.in === into);
+  const near = at(before.findLast((each) => at(each.id) >= 0)?.id) + 1;
+  const place = Math.min(Math.max(near, from), to < 0 ? all.length : to);
+  return [...all.slice(0, place), { ...one, in: into }, ...all.slice(place)];
 }
 
 const fresh = (): string => Array.from(crypto.getRandomValues(new Uint8Array(10)), (one) => (one % 36).toString(36)).join('');
@@ -808,13 +834,53 @@ export class Tree {
   remove(id: string): Taken | string {
     const one = this.get(id);
     if (!one) return 'That is not here any more.';
-    const gone = new Set([id, ...this.listed(id).map((each) => each.id)]);
-    if (this.now.some((each) => gone.has(each.id) && each.kind === 'conversation')) return 'A part has its one conversation, which stays with it.';
-    const was = this.now;
-    this.become(this.now.filter((each) => !gone.has(each.id)));
-    return { was };
+    const gone = [one, ...this.listed(id)];
+    if (gone.some((each) => each.kind === 'conversation')) return 'A part has its one conversation, which stays with it.';
+    const taken: Taken = { gone, order: this.stood(), took: this.taken };
+    OUT.set(this.kept.whole ?? this.kept, [...this.out, taken]);
+    this.become(this.now.filter((each) => !gone.includes(each)));
+    return taken;
   }
-  putBack({ was }: Taken): void {
-    this.become(was);
+  /** What was taken out of any part of this store and was not put back. */
+  private get out(): readonly Taken[] {
+    return OUT.get(this.kept.whole ?? this.kept) ?? [];
+  }
+  /** All there is, in its order, with what is out of this part where it would stand. */
+  private stood(): readonly Component[] {
+    let all = this.now;
+    for (const { gone, order } of [...this.out].reverse()) {
+      // A store does not say which part it is of: what stood with nothing that is here was taken out of another.
+      if (!order.some((one) => one.kind !== 'conversation' && this.get(one.id))) continue;
+      for (const one of gone) if (!all.some((each) => each.id === one.id)) all = placed(all, one, order);
+    }
+    return all;
+  }
+  /** Puts back what was taken out, and changes nothing else: what was made, renamed or moved since stays as it is, and what is here again
+   *  already is left where it is. Where its name was taken since, it comes back with a free one. */
+  putBack(taken: Taken): void {
+    const back = taken.gone.filter((one) => !this.get(one.id));
+    if (!back.length) return;
+    OUT.set(this.kept.whole ?? this.kept, this.out.filter((one) => one !== taken));
+    this.tookAgain(taken.took, new Set(back.flatMap(({ lab }) => (lab === undefined || this.hasLesson(cellOf(lab)) ? [] : [cellOf(lab)]))));
+    for (const one of back) {
+      const all = placed(this.now, one, taken.order);
+      const into = all.find((each) => each.id === one.id)!.in;
+      // In a folder that comes back with it, no name was taken since.
+      const name = !back.some((each) => each.id === into) && this.refuses(one.name, into, one) ? this.free(one.name, into) : one.name;
+      this.now = all.map((each) => (each.id === one.id ? { ...each, name } : each));
+    }
+    this.become(this.now);
+  }
+  /** What was taken of these lessons as it was when they went, where they were passed over while they were out (`merge`): an update that
+   *  waited to be settled waits still. */
+  private tookAgain(had: Took | null, lessons: ReadonlySet<string>): void {
+    const was = this.taken;
+    for (const id of lessons) {
+      const took = had?.lessons[id];
+      if (!had || !took || JSON.stringify(took) === JSON.stringify(this.taken?.lessons[id])) continue;
+      const now = this.taken ?? { order: [], lessons: {}, fresh: [] };
+      this.taken = { ...now, order: putAfter(now.order, id, had.order), lessons: { ...now.lessons, [id]: took } };
+    }
+    if (this.taken !== was) this.kept.write(TAKEN, JSON.stringify(this.taken));
   }
 }

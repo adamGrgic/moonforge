@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Kept } from '../../moonglass/src/core/kept.ts';
 import { LABS } from './labs.ts';
+import type { Taken } from './tree.ts';
 import { Tree } from './tree.ts';
 
 const store = (held = new Map<string, string>()): Kept => ({ read: (key) => held.get(key) ?? null, write: (key, value) => void held.set(key, value), lasting: true });
@@ -57,6 +58,140 @@ test('a folder goes with all that is in it, and comes back as it was', () => {
   assert.ok(typeof taken !== 'string');
   tree.putBack(taken);
   assert.deepEqual(names(tree), was);
+});
+
+/** A part with files at its top and nothing else but its conversation, each named by one letter. `tree` reads it anew each time, as a part
+ *  that is not open is read. */
+const files = (...letters: string[]) => {
+  const kept = store();
+  const tree = () => new Tree(kept, 'empty');
+  const ids = Object.fromEntries(letters.map((one) => [one, tree().add('assembly', one, null, { text: `# ${one}` }).id]));
+  const top = () => names(tree()).filter((one) => one !== 'Conversation').map((one) => (typeof one === 'string' ? one.replace(/\.s$/, '') : one));
+  return { tree, ids, top };
+};
+const out = (tree: Tree, id: string): Taken => {
+  const taken = tree.remove(id);
+  return typeof taken === 'string' ? assert.fail(taken) : taken;
+};
+/** Every order of some things. */
+const orders = <T,>(all: readonly T[]): T[][] => (all.length ? all.flatMap((one, n) => orders(all.filter((_, k) => k !== n)).map((rest) => [one, ...rest])) : [[]]);
+
+test('what was made since something was deleted is there after Undo, with what was written in it', () => {
+  const { tree, ids, top } = files('a', 'b', 'c');
+  const taken = out(tree(), ids.a!);
+  const made = tree().add('assembly', 'new', null);
+  tree().write(made.id, 'li t0, 1');
+  tree().putBack(taken);
+  assert.deepEqual(top(), ['a', 'b', 'c', 'new']);
+  assert.deepEqual([tree().words(made.id), tree().words(ids.a!)], ['li t0, 1', '# a']);
+});
+
+test('two that were deleted are both back once both are undone, the older first', () => {
+  const { tree, ids, top } = files('a', 'b', 'c');
+  const [a, b] = [out(tree(), ids.a!), out(tree(), ids.b!)];
+  tree().putBack(a);
+  assert.deepEqual(top(), ['a', 'c']);
+  tree().putBack(b);
+  assert.deepEqual(top(), ['a', 'b', 'c']);
+});
+
+test('what was renamed or moved since something was deleted stays so after Undo', () => {
+  const { tree, ids, top } = files('a', 'b', 'c');
+  const taken = out(tree(), ids.a!);
+  tree().rename(ids.b!, 'better.s');
+  tree().putBack(taken);
+  assert.deepEqual(top(), ['a', 'better', 'c']);
+  const again = out(tree(), ids.a!);
+  const tries = tree().add('folder', 'Tries', null).id;
+  tree().move(tries, null, 0);
+  tree().move(ids.b!, tries, 0);
+  tree().putBack(again);
+  assert.deepEqual(top(), [{ Tries: ['better.s'] }, 'a', 'c']);
+});
+
+test('three deleted from one folder in any order, and put back in any order, stand in their old order again', () => {
+  for (const gone of orders(['b', 'c', 'd']))
+    for (const back of orders(['b', 'c', 'd'])) {
+      const { tree, ids, top } = files('a', 'b', 'c', 'd', 'e');
+      const was = tree().all;
+      const taken = Object.fromEntries(gone.map((one) => [one, out(tree(), ids[one]!)]));
+      for (const one of back) tree().putBack(taken[one]!);
+      assert.deepEqual(top(), ['a', 'b', 'c', 'd', 'e'], `deleted ${gone.join(', ')}, put back ${back.join(', ')}`);
+      assert.deepEqual(tree().all, was);
+    }
+  // All there was, so that nothing they stood beside is left, and a new one among them.
+  for (const gone of orders(['a', 'b', 'c']))
+    for (const back of orders(['a', 'b', 'c'])) {
+      const { tree, ids, top } = files('a', 'b', 'c');
+      const taken = Object.fromEntries(gone.map((one) => [one, out(tree(), ids[one]!)]));
+      tree().add('assembly', 'new', null);
+      for (const one of back) tree().putBack(taken[one]!);
+      assert.deepEqual(top(), ['a', 'b', 'c', 'new'], `deleted ${gone.join(', ')}, put back ${back.join(', ')}`);
+    }
+});
+
+test('a folder comes back with all that was in it, folders in it too, among what was made since, also where it was moved to stand after them', () => {
+  const { tree, ids, top } = files('a', 'b', 'c');
+  const folder = tree().add('folder', 'Tries', null).id;
+  const inner = tree().add('folder', 'Inner', folder).id;
+  tree().move(ids.a!, inner, 0);
+  tree().add('assembly', 'deep', inner);
+  tree().move(ids.b!, folder, 0);
+  // Moved to the end, it is kept after what is in it.
+  tree().add('assembly', 'last', null);
+  tree().move(folder, null, 9);
+  const was = tree().all;
+  const taken = out(tree(), folder);
+  tree().putBack(taken);
+  assert.deepEqual(tree().all, was, 'with nothing made since, it is all as it was');
+  const again = out(tree(), folder);
+  tree().add('assembly', 'new', null);
+  tree().putBack(again);
+  assert.deepEqual(top(), ['c', 'last', { Tries: ['b.s', { Inner: ['a.s', 'deep.s'] }] }, 'new']);
+});
+
+test('what was in a folder that is gone since comes back at the top, and once the folder is back it holds the rest', () => {
+  const { tree, ids, top } = files('a', 'b', 'c');
+  const folder = tree().add('folder', 'Tries', null).id;
+  for (const one of ['a', 'b']) tree().move(ids[one]!, folder, 9);
+  const a = out(tree(), ids.a!);
+  const tries = out(tree(), folder);
+  tree().putBack(a);
+  assert.deepEqual(top(), ['c', 'a']);
+  assert.equal(tree().words(ids.a!), '# a');
+  tree().putBack(tries);
+  assert.deepEqual(top(), ['c', { Tries: ['b.s'] }, 'a']);
+});
+
+test('where the folder is back before what was deleted from it, that goes to its old place in it', () => {
+  const { tree, ids, top } = files('a', 'b', 'c');
+  const folder = tree().add('folder', 'Tries', null).id;
+  for (const one of ['a', 'b', 'c']) tree().move(ids[one]!, folder, 9);
+  const b = out(tree(), ids.b!);
+  const tries = out(tree(), folder);
+  tree().putBack(tries);
+  tree().putBack(b);
+  assert.deepEqual(top(), [{ Tries: ['a.s', 'b.s', 'c.s'] }]);
+});
+
+test('where its name was taken since, what comes back has a free one, and the newer one keeps its own', () => {
+  const { tree, ids, top } = files('a', 'b');
+  const taken = out(tree(), ids.a!);
+  const made = tree().add('assembly', 'a', null);
+  tree().putBack(taken);
+  assert.deepEqual(top(), ['a 2', 'b', 'a']);
+  assert.deepEqual([tree().get(made.id)!.name, tree().get(ids.a!)!.name], ['a.s', 'a 2.s']);
+});
+
+test('put back twice, or moved since it came back, nothing changes', () => {
+  const { tree, ids } = files('a', 'b', 'c');
+  const taken = out(tree(), ids.a!);
+  tree().putBack(taken);
+  tree().move(ids.a!, null, 2);
+  tree().rename(ids.a!, 'mine.s');
+  const was = tree().all;
+  tree().putBack(taken);
+  assert.deepEqual(tree().all, was);
 });
 
 test('a project keeps its conversation, also in a folder', () => {

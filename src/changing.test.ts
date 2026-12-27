@@ -4,7 +4,7 @@ import type { Kept } from '../../moonglass/src/core/kept.ts';
 import type { Asked, Done, Here, Outcome } from './ask/helper.ts';
 import { doAct, told } from './ask/helper.ts';
 import { Bench } from './bench.ts';
-import { changesOn } from './changing.ts';
+import { changesOn, partsFrom } from './changing.ts';
 import { KEPT_IF_ASKED } from './names.ts';
 import type { Part } from './places.ts';
 import { keptIn, Places, treeIn } from './places.ts';
@@ -22,6 +22,7 @@ function changing(answers: { sure?: boolean; change?: boolean } = {}) {
   const treeOf = (part: Part) => (part.id === places.part.id ? bench.tree : treeIn(kept, part));
   const asked: { kind: string; title: string; older?: string; newer?: string }[] = [];
   const undone: string[] = [];
+  const backs: (() => void)[] = [];
   let tidied = 0;
   const acts = changesOn({
     places,
@@ -31,7 +32,7 @@ function changing(answers: { sure?: boolean; change?: boolean } = {}) {
       sure: async ({ title }) => (asked.push({ kind: 'sure', title }), answers.sure ?? true),
       change: async ({ title, older, newer }) => (asked.push({ kind: 'change', title, older, newer }), answers.change ?? true),
     },
-    undone: (name, back) => void (undone.push(name), back),
+    undone: (name, back) => void (undone.push(name), backs.push(back)),
     made: () => {},
     tidy: async () => (tidied += 1, null),
   });
@@ -45,7 +46,7 @@ function changing(answers: { sure?: boolean; change?: boolean } = {}) {
   };
   /** What came of an act once the person answered. */
   const answered = async (came: Outcome) => (came as Asked).then;
-  return { kept, places, bench, treeOf, act, asked, undone, answered, tidied: () => tidied, acts };
+  return { kept, places, bench, treeOf, act, asked, undone, backs, answered, tidied: () => tidied, acts };
 }
 
 test('a change to a file is shown to the person as it is and as it would be, and goes in only once they press Put it in', async () => {
@@ -215,6 +216,37 @@ test('deleting asks the person first, is done once they press Delete, and can be
   await answered(came);
   assert.equal(bench.tree.get('f-loop'), null);
   assert.deepEqual(undone, ['1 · Add up with a loop']);
+});
+
+test('Undo of what the agent deleted leaves what the person made since, also where they left the part and came back', async () => {
+  for (const leaves of [false, true]) {
+    const { act, places, kept, bench, treeOf, answered, backs } = changing();
+    const first = places.part;
+    // Of a part that is not open, the tree is read anew each time it is asked for.
+    if (leaves) places.addPart('2 · More');
+    const was = treeOf(first).children('f-loop').map((one) => one.name);
+    await answered(act('remove', { id: 'loop' }, { project: first.id, open: !leaves }));
+    const made = treeOf(first).add('assembly', 'mine', 'f-loop', { text: 'nop' });
+    backs.at(-1)!();
+    assert.deepEqual(treeOf(first).children('f-loop').map((one) => one.name), [...was, 'mine.s']);
+    assert.equal(treeIn(kept, first).words(made.id), 'nop');
+    assert.equal(bench.tree === treeOf(first), !leaves);
+  }
+});
+
+test('Undo of a folder made a part leaves what was made since where it was made, and puts the folder back with what it held', () => {
+  const { places, treeOf } = changing();
+  const first = places.part;
+  const inside = () => treeOf(first).children('f-loop').map((one) => one.name);
+  const [was, top] = [inside(), treeOf(first).children(null).map((one) => one.name)];
+  const back = partsFrom(places, treeOf, first, ['f-loop', 'f-list'], places.project.id);
+  if (typeof back === 'string') assert.fail(back);
+  assert.equal(treeOf(first).get('f-loop'), null);
+  treeOf(first).add('assembly', 'mine', null);
+  treeOf(first).rename('f-dots', 'Dots');
+  back();
+  assert.deepEqual(inside(), was);
+  assert.deepEqual(treeOf(first).children(null).map((one) => one.name), [...top.map((one) => (one.startsWith('3 · ') ? 'Dots' : one)), 'mine.s']);
 });
 
 test('what is not to be deleted is said, and nobody is asked: the conversation, the last part, project or workspace', () => {

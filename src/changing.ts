@@ -530,7 +530,8 @@ export const changesOn = ({ places, treeOf, bench, ask, wrote, undone, moved, re
             if (!tree) return 'Its part was deleted before they pressed.';
             const was = tree.remove(one.id);
             if (typeof was === 'string') return was;
-            return () => tree.putBack(was);
+            // The tree is asked for again: the part may have been left, or gone to, since.
+            return () => treeOf(at.part).putBack(was);
           });
         }
         if (given.workspace !== undefined) {
