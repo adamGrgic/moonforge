@@ -41,6 +41,18 @@ print(f'{13:b}', ones(13), alone([4, 1, 2, 1, 2]))
 ```
 ```python tests
 check('ones', lambda: [ones(x) for x in (0, 1, 13, 255, 1 << 40)], [0, 1, 3, 8, 1])
+class Mute(int):
+    def __format__(self, how):
+        return '0'
+def muted():
+    global bin
+    def bin(x):
+        return '0b0'
+    try:
+        return ones(Mute(13))
+    finally:
+        del bin
+check('ones of 13, when no text can be made of it', muted, 3)
 check('4, 1, 2, 1, 2', lambda: alone([4, 1, 2, 1, 2]), 4)
 check('only one', lambda: alone([9]), 9)
 ```
@@ -64,11 +76,12 @@ def alone(a):
 ```
 
 ## One 1 alone
-A power of two has **one** 1 in binary: 8 is `1000`. Take its lowest 1 away with `x & (x - 1)`, and nothing is left. Any other number keeps a 1.
+A power of two has **one** 1 in binary: 8 is `1000`. Take its lowest 1 away with `x & (x - 1)`, and nothing is left. Any other number above 0 keeps a 1.
 
 The other way round: what is the smallest power of two that is at least x? Tables, rings and buffers are often made that size, so that `% size` can be `& (size - 1)`.
 
 - `x.bit_length()` is how many bits x needs.
+- `1 << k` is a 1 with k zeros after it: 2ᵏ.
 
 > **Further.** Write `power_of_two(x)` with no loop, and `next_power(x)` for x of 1 or more.
 
@@ -89,7 +102,7 @@ check('a large one, and one more', lambda: (power_of_two(1 << 40), power_of_two(
 check('the next power', lambda: [next_power(x) for x in (1, 2, 3, 5, 8, 9, 1000)], [1, 2, 4, 8, 8, 16, 1024])
 ```
 ```done
-`x > 0 and x & (x - 1) == 0`. One line, and no loop: the processor does it in one step.
+`x > 0 and x & (x - 1) == 0`. One line, and no loop: a few steps for the processor.
 ```
 ```python answer
 def power_of_two(x):
@@ -120,13 +133,13 @@ def two_alone(a):
 print(two_alone([1, 2, 1, 3, 2, 5]))
 ```
 ```python tests
-check('1, 2, 1, 3, 2, 5', lambda: two_alone([1, 2, 1, 3, 2, 5]), (3, 5))
-check('only the two', lambda: two_alone([7, 4]), (4, 7))
-check('one of them is 0', lambda: two_alone([0, 6, 6, 9]), (0, 9))
+check('1, 2, 1, 3, 2, 5', lambda: tuple(two_alone([1, 2, 1, 3, 2, 5])), (3, 5))
+check('only the two', lambda: tuple(two_alone([7, 4])), (4, 7))
+check('one of them is 0', lambda: tuple(two_alone([0, 6, 6, 9])), (0, 9))
 def room():
     a = list(range(50_000)) * 2 + [10 ** 6, 10 ** 6 + 3]
     tracemalloc.start()
-    found = two_alone(a)
+    found = tuple(two_alone(a))
     most = tracemalloc.get_traced_memory()[1]
     tracemalloc.stop()
     return found == (10 ** 6, 10 ** 6 + 3) and most < 10_000
@@ -156,13 +169,13 @@ def two_alone(a):
 ## A hash that rolls
 Looking for a word of m letters at each place of a text of n takes up to n·m steps.
 
-**Rabin and Karp** roll a hash along. Read the letters as one large number. Moving on by one letter, take away the first, multiply by the base and add the new one: O(1) a step.
+**Rabin and Karp** roll a hash along. Read the letters as one large number, kept below `SIZE` with `%`. Moving on by one letter, take away the first, multiply by the base and add the new one: O(1) a step.
 
 Only where the numbers agree are the letters compared. That check matters, since two different words may have the same hash.
 
 It is the sliding window again, over a number.
 
-Step it: the window rolls one letter on, and its hash is changed, not worked out again. Only where the two hashes agree are the letters compared. Make `SIZE` small, and watch false agreements appear.
+Step it: the window rolls one letter on, and its hash is changed, not worked out again. Only where the two hashes agree are the letters compared. Set the size to 1, and watch false agreements appear.
 
 ```sim
 // A rolling hash looking for abra in abracadabra: the window's hash changes by one letter out and one in. Letters are compared only where the hashes agree; a small SIZE agrees falsely.
@@ -259,6 +272,27 @@ import random
 random.seed(4)
 long = ''.join(random.choice('ab') for _ in range(3000))
 check('a long one', lambda: find(long, long[2000:2030]), long.find(long[2000:2030]))
+def alike():
+    global SIZE
+    kept, SIZE = SIZE, 1
+    try:
+        return find('abcbd', 'bd')
+    finally:
+        SIZE = kept
+check('with SIZE 1, where every hash agrees', alike, 3)
+def looked():
+    global ord
+    looks, real = 0, ord
+    def ord(letter):
+        nonlocal looks
+        looks += 1
+        return real(letter)
+    try:
+        find('ab' * 500, 'b' * 100)
+    finally:
+        del ord
+    return looks
+check('rolled on, and not worked out again at each place', lambda: looked() <= 10_000, True)
 ```
 ```done
 Programs that find copied homework, and those that store a file's equal parts once, roll hashes like this.
@@ -379,6 +413,15 @@ print(shared_piece('the cat sat', 'a sat mat', 3), shared_piece('abc', 'xyz', 2)
 check('the cat sat, a sat mat', lambda: shared_piece('the cat sat', 'a sat mat', 3), True)
 check('nothing shared', lambda: shared_piece('abc', 'xyz', 2), False)
 check('longer than a text', lambda: shared_piece('ab', 'ab', 3), False)
+check('the last piece of both', lambda: shared_piece('abxy', 'cdxy', 2), True)
+def alike():
+    global SIZE
+    kept, SIZE = SIZE, 1
+    try:
+        return shared_piece('abcd', 'xbcy', 2), shared_piece('abcd', 'dcba', 2)
+    finally:
+        SIZE = kept
+check('bc in both, then nothing, with SIZE 1, where every hash agrees', alike, (True, False))
 def long():
     r = random.Random(3)
     a = ''.join(r.choice('ab') for _ in range(20_000))
@@ -430,10 +473,10 @@ def shared_piece(a, b, k):
 ## The lowest bit decides
 Prefix sums answer "how much from here to there?" at once, as long as nothing changes. One change, and all that follow are wrong.
 
-A **Fenwick tree** gives up a little of one for the other: both take O(log n). Place i holds the sum of as many numbers as its **lowest 1 bit** says: place 12 (1100) holds four of them.
+A **Fenwick tree** gives up a little of one for the other: both take O(log n). Place i holds the sum of as many numbers as its **lowest 1 bit** says, and number i is the last of them: place 12 (1100) holds four, numbers 9 to 12.
 
-- To add up the first i: take place i, strike out the lowest 1, and go on.
-- To change place i: change it, **add** the lowest 1, and go on.
+- To add up the first i: take place i, strike out the lowest 1 of i, and go on, until i is 0.
+- To change number i: change place i by as much, **add** the lowest 1 to i, and go on, to the end of the places.
 
 `i & -i` is the lowest 1.
 
@@ -471,6 +514,12 @@ def play():
     s.add(3, 10)
     return said, s.first(2), s.first(8), s.held[8]
 check('eight numbers, and one changed', play, ([0, 3, 4, 8, 9, 14, 23, 25, 31], 4, 41, 41))
+def places():
+    s = Sums(8)
+    for i, one in enumerate([3, 1, 4, 1, 5, 9, 2, 6], 1):
+        s.add(i, one)
+    return s.held[3], s.held[6], s.held[4]
+check('place 3 holds one number, place 6 two, place 4 four', places, (4, 14, 9))
 ```
 ```done
 Two lines each, and one of the cleverest uses of how numbers are written.
@@ -523,6 +572,11 @@ def by_adding(numbers):
 check('eight numbers', lambda: built([3, 1, 4, 1, 5, 9, 2, 6]).held, by_adding([3, 1, 4, 1, 5, 9, 2, 6]))
 check('it still answers', lambda: built([3, 1, 4, 1, 5, 9, 2, 6]).first(5), 14)
 check('none', lambda: built([]).held, [0])
+def left():
+    numbers = [3, 1, 4, 1]
+    built(numbers)
+    return numbers
+check('the list it was given, afterwards', left, [3, 1, 4, 1])
 def counted():
     calls = 0
     plain = Sums.add
@@ -532,14 +586,22 @@ def counted():
         plain(self, i, more)
     Sums.add = add
     try:
-        numbers = list(range(200_000))
-        began = time.perf_counter()
-        s = built(numbers)
-        took = time.perf_counter() - began
+        s = built(list(range(200_000)))
     finally:
         Sums.add = plain
-    return calls == 0 and took < 1 and s.first(200_000) == sum(numbers)
-check('200,000 numbers without a call of add', counted)
+    return calls, s.first(200_000)
+check('200,000 numbers: the calls of add, and the sum', counted, (0, 199_999 * 100_000))
+class Counted(int):
+    sums = 0
+    def __add__(self, other):
+        Counted.sums += 1
+        return Counted(int(self) + int(other))
+    __radd__ = __add__
+def sums():
+    Counted.sums = 0
+    built([Counted(1) for _ in range(2 ** 14)])
+    return Counted.sums
+check('16,384 numbers with at most four additions each', lambda: sums() <= 4 * 2 ** 14, True)
 ```
 ```done
 O(n): each place is touched twice. Built once and changed often, it is the shape most such sums take.
@@ -611,7 +673,7 @@ check('add(5)', lambda: WRITES[5], writes(5))
 check('add(9)', lambda: WRITES[9], writes(9))
 ```
 ```done
-Never more than log n places either way: one for each bit. Place 16 holds all sixteen, so `first(16)` reads it alone.
+Never more than log n + 1 places either way: one for each bit. Place 16 holds all sixteen, so `first(16)` reads it alone.
 ```
 ```python answer
 READS = {13: [13, 12, 8], 16: [16]}
@@ -728,6 +790,11 @@ def seldom_wrong():
     return sum(f.maybe(f'good{n}') for n in range(1000)) < 50
 check('and is seldom wrong', seldom_wrong)
 check('an empty one holds nothing', lambda: Filter(100).maybe('a'), False)
+def one_word():
+    f = Filter(2000)
+    f.put('a')
+    return [at for at, bit in enumerate(f.bits) if bit] == sorted(set(f.places('a')))
+check('one word sets its three places, and no other', one_word)
 ```
 ```done
 Databases ask one of these before they go to the disk. A small chance of being wrong buys a great deal.
@@ -757,9 +824,11 @@ How often it is wrong can be worked out ahead. With m bits, n things and k hashe
 
 (1 - e^(-kn/m))^k
 
+Here ^ is "to the power of", which is `**` in Python, and not the `^` between bits. For e^x there is `math.exp(x)`.
+
 That lets you choose m before you build it.
 
-How often 1,000 things and 3 hashes are wrong, by the formula, as bits are added. Press **Chart**: each doubling of the bits buys less.
+How often 1,000 things and 3 hashes are wrong, by the formula, as bits are added. Press **Chart**: each doubling takes less off the share.
 
 | Bits | Wrong, as a share |
 |---:|---:|
@@ -804,7 +873,7 @@ def fewest():
 check('bits for 1,000 things', lambda: BITS, fewest())
 ```
 ```done
-12,365 bits, about 1.5 kilobytes, for a thousand things wrong once in a hundred. Ten bits a thing for one in a hundred is the rule of thumb.
+12,365 bits, about 1.5 kilobytes, for a thousand things wrong once in a hundred. With seven hashes, ten bits a thing would do.
 ```
 ```python answer
 import math
@@ -915,9 +984,9 @@ class Filter:
 
 # Why memory decides
 ## Two loops, one sum
-Both loops add up the same million numbers, in C. One goes along the rows, the other down the columns. On paper both are O(n²).
+Both loops add up the same four million numbers, in C. One goes along the rows, the other down the columns. On paper both are O(n²).
 
-Run it. Memory is read in pieces of 64 bytes, which are kept close by: the **cache**. Along a row, the next 15 numbers have come with the first. Down a column, each is in another piece, and is waited for.
+Run it. Memory is read in pieces of 64 bytes, which are kept close by: the **cache**. Along a row, the next 15 numbers have come with the first. Down a column, each is in another piece, and is waited for. The number in brackets is the sum, kept in a `float`: it stops at 16,777,216, though the true sum is 20,971,520.
 
 So O(n) is not the whole truth. A list in one piece beats a chain, though both are walked in n steps.
 
@@ -956,9 +1025,13 @@ int main(void) {
 ```
 
 ## Rows and columns at once
+A table of 64 by 64 is 16 kilobytes and fits in the cache, so there the order hardly matters.
+
 To turn a table over, `b[j][i] = a[i][j]`, one of the two is always read or written down its columns. Changing the order of the loops only moves the trouble to the other.
 
 So work in **tiles**: a square of 32 by 32 at a time. A tile of `a` and a tile of `b` together fit in the cache, so both are walked while their pieces are close by.
+
+In C, `for (int i = 0; i < N; i += 2)` is `range(0, N, 2)`. The line that copies stays: only the loops around it change.
 
 > **Then.** Write `tiled`, which does the same as `plain`, one tile at a time. Run it, and compare the times.
 
@@ -1060,7 +1133,7 @@ The processor reads an 8-byte number fastest from an address that is a multiple 
 - After the 1-byte `tag`, where can `value` begin?
 - How many whole nodes fit in a piece of 64 bytes? And how many floats?
 
-> **Then.** Write your answers in `GUESS` and `PER_PIECE`. Then run it.
+> **Then.** Write how many bytes a node takes in `GUESS`, and how many whole nodes fit in a piece in `PER_PIECE`. Then run it.
 
 ```c start node.c
 #include <stdio.h>
@@ -1112,6 +1185,6 @@ Every part asked two things of what it built: how many steps, and how much room.
 - Bits do in one step what loops do in many.
 - Rolled hashes and counted trees make sliding and changing cheap.
 - A small chance of being wrong can buy a great deal of room.
-- Memory read in order beats the same work in any other order.
+- Memory used while its pieces are close by beats the same work in a scattered order.
 
 The Challenges after this part ask you to put all of it together, without being told which piece to use.
