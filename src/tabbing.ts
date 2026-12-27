@@ -41,6 +41,9 @@ export interface Tabbing {
   /** Brings the lesson that is open to the front, where a widget is: in the tab last in front, or the one that holds it. False where
    *  the page has no tab to show it in. */
   show: () => boolean;
+  /** Whether a file that is open is to be seen on the page, by `show`, with something else in front, and not in its own panel (`own`): so
+   *  that it is in one tab, as its output is beside the page. Not where its own panel is the one in front, nor where every tab is blank. */
+  showsFile: (own: string) => boolean;
   /** Goes to another place, where it was left: a lesson that gave up its tab when that place was gone from is put back as it was. */
   returning: (go: () => void) => void;
   /** Where the tab in front was left is kept. */
@@ -176,6 +179,15 @@ export function tabbingOn(on: TabbingOn): Tabbing {
     const all = pagesOf(app.dock)?.tabs ?? [];
     return all.find((one) => one === before) ?? all.find(isPageTab) ?? null;
   };
+  /** Whether a tab draws a page where no lesson is open: a blank one says that it is empty, whatever is open. */
+  const draws = (tab: string) => tab === 'notebook' || !!tabs.held[tab];
+  /** The tab that what is open is shown in, with a widget in front: the one under it, but for a file that no lesson goes with, which a
+   *  blank tab shows nothing of, the first that draws a page. */
+  const showsIn = (): string | null => {
+    const tab = under();
+    if (!tab || draws(tab) || openNow() || !bench.code) return tab;
+    return pagesOf(app.dock)!.tabs.find((one) => isPageTab(one) && draws(one)) ?? tab;
+  };
 
   return {
     now: () => tabs,
@@ -185,7 +197,7 @@ export function tabbingOn(on: TabbingOn): Tabbing {
     shown: () => shownLessons(tabs, front() ?? under(), lessonInFront(places, bench, pagesOf(app.dock)?.active ?? null)),
     show: () => {
       if (front()) return true;
-      const tab = under();
+      const tab = showsIn();
       if (!tab) return false;
       const now = openNow();
       // What was opened while the widget was in front is what is shown: only where nothing was does the tab show its own lesson again.
@@ -193,6 +205,11 @@ export function tabbingOn(on: TabbingOn): Tabbing {
       if (!now) bare = to;
       app.setDock((was) => activate(was, to));
       return true;
+    },
+    showsFile: (own) => {
+      if (!paged() || front() || pagesOf(app.dock)?.active === own) return false;
+      const tab = showsIn();
+      return !!tab && (!!openNow() || draws(tab));
     },
     returning: (go) => {
       returns = true;

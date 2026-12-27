@@ -135,18 +135,32 @@ export class Bench {
   onRun: (id: string) => Promise<void> | void = () => {};
   /** The shaders written since they were last drawn: their picture is the last one run until they are drawn again. */
   readonly stale = new Set<string>();
-  /** The shader that was drawn last: its picture stands while a code that cannot be drawn is tried. */
-  private drawn: string | null = null;
-  /** The shader that is open was tried from this code, whoever had it tried. Drawn from its code as it is, its picture is no longer old. Where
-   *  nothing could be drawn of that, the last picture stays, and is old where it is this shader's. Of a code that is not its own any more
-   *  nothing is said: it was written since. */
+  /** The shader that was drawn last, and the text it was drawn from: its picture stands while a code that cannot be drawn is tried. */
+  private drawn: { id: string; code: string } | null = null;
+  /** The shader that is open was tried from this code, whoever had it tried. Where nothing could be drawn of it, the last picture stays. A
+   *  picture of this shader is old where its text is another than the one drawn, also where it was written since, or could not be drawn. */
   tried(code: string, problems: readonly CodeProblem[]): void {
     const id = this.shader?.id;
-    if (id === undefined || this.codeOf(id) !== code) return;
-    if (!problems.length && code.trim()) {
+    if (id === undefined) return;
+    const isDrawn = !problems.length && code.trim() !== '';
+    if (isDrawn) this.drawn = { id, code };
+    if (this.drawn?.id !== id) return;
+    const now = this.codeOf(id);
+    if (now === this.drawn.code && (isDrawn || now !== code)) this.stale.delete(id);
+    else this.stale.add(id);
+  }
+  /** A shader was written, and is not drawn by that: it is changed where its text is another than the one drawn. True where it is back to
+   *  that one, by Undo or by hand: its picture is of what is written again, and nothing is wrong in it. */
+  shaderWritten(id: string): boolean {
+    if (id !== this.shader?.id) return false;
+    const isBack = this.drawn?.id === id && this.drawn.code === this.codeOf(id);
+    if (isBack !== this.stale.has(id)) return false;
+    if (isBack) {
       this.stale.delete(id);
-      this.drawn = id;
-    } else if (this.drawn === id) this.stale.add(id);
+      this.shaderProblems = [];
+    } else this.stale.add(id);
+    this.tell();
+    return isBack;
   }
   private unheard = () => {};
   private asksDone: () => boolean = () => false;

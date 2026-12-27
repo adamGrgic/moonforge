@@ -5,10 +5,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import type { Dock } from '../../moonglass/src/core/dock.ts';
-import { activate, groupOf } from '../../moonglass/src/core/dock.ts';
+import { activate, close as closeIn, groupOf } from '../../moonglass/src/core/dock.ts';
 import { Bench } from './bench.ts';
 import type { OutlineNode } from '../../moonglass/src/core/outline.ts';
-import { openOnPage, pageDock, pagesOf, sectionOf } from './page.ts';
+import { isPageTab, openOnPage, pageDock, pagesOf, sectionOf } from './page.ts';
 import { keptIn, Places, shipped, treeIn, type Workspace } from './places.ts';
 import { indexNodes, openedIn, progressOf } from './projectlines.ts';
 import type { Shared } from './shared.ts';
@@ -81,6 +81,11 @@ function page() {
       app.setDock((was) => activate(openOnPage(was, id), id));
       return id;
     },
+    /** A tab closed by its ×, as opening.ts does it. */
+    close: (tab: string) => {
+      app.setDock((was) => closeIn(was, tab));
+      tabs.keep(closed(tabs.now(), tab));
+    },
     choose: (space: Workspace) => tabs.returning(() => places.goWorkspace(space.id)),
     reveal,
     /** A lesson pressed in the tree, in whichever workspace it is. */
@@ -99,6 +104,8 @@ function page() {
     /** What is shown: the workspace, the lesson open, and the view in front. */
     shown: () => [places.workspace.name, bench.lesson && bench.tree.titleOf(bench.lesson), front()],
     strip: () => pagesOf(app.dock)!.tabs.map((tab) => tabs.now().held[tab]?.name ?? tab),
+    /** What each tab is titled: one of the page by what it shows, the Program panel by its file. */
+    titled: () => pagesOf(app.dock)!.tabs.map((tab) => (isPageTab(tab) ? titles[tab] : tab === 'program' ? bench.source?.name : tab)),
     bench: () => bench,
     /** Something put in the part that is open, at its top, and opened as the page does: a program in the tab in front, a simulation or a
      *  kept output in a panel of its own. */
@@ -374,6 +381,58 @@ test('with two tabs, something else in front of one leaves the lesson of the oth
   }
 });
 
+/** What main.tsx does as a program is pressed in the tree, and as it is run from its panel, whose output is beside the page; and how many
+ *  tabs are titled by a file. */
+const pressing = ({ bench, press, tabs, titled }: ReturnType<typeof page>) => ({
+  file: (id: string) => {
+    bench().open(id);
+    if (tabs().front()) return;
+    if (tabs().showsFile('program')) return void tabs().show();
+    press('program');
+  },
+  run: () => void tabs().show(),
+  named: (name: string) => titled().filter((one) => one === name).length,
+});
+
+test('with a simulation or a kept output in front, a program that is no lesson’s cell is pressed and run in one tab', () => {
+  for (const kind of ['simulation', 'artifact'] as const) {
+    const on = page();
+    const loose = on.bench().tree.add('program', 'loose.py', null, { text: 'print(1)' });
+    on.puts(kind);
+    const { file, run, named } = pressing(on);
+    const was = structuredClone(on.tabs().now());
+    file(loose.id);
+    assert.equal(named('loose.py'), 1, `${kind}: pressed`);
+    run();
+    assert.equal(named('loose.py'), 1, `${kind}: run`);
+    assert.deepEqual([on.front(), on.bench().code?.name], ['notebook', 'loose.py']);
+    assert.deepEqual(on.tabs().now(), was, 'the tab holds its lesson still');
+  }
+});
+
+test('a program pressed with a simulation in front is shown in a tab that can show it, and in its own panel where that is in front or no tab can', () => {
+  // The tab under the simulation is blank, and says that it is empty whatever is open: the one with a lesson shows the program.
+  const on = page();
+  const loose = on.bench().tree.add('program', 'loose.py', null, { text: 'print(1)' });
+  const blank = on.add();
+  on.puts('simulation');
+  pressing(on).file(loose.id);
+  assert.equal(on.front(), 'notebook');
+  assert.equal(pressing(on).named('loose.py'), 1);
+  // The person's own Program panel, in front, stays there with the program in it.
+  on.press('program');
+  pressing(on).file(loose.id);
+  assert.equal(on.front(), 'program');
+  // With the first tab closed from under the simulation there is only the blank one.
+  const alone = page();
+  const other = alone.bench().tree.add('program', 'loose.py', null, { text: 'print(1)' });
+  assert.equal(alone.add(), blank);
+  alone.puts('simulation');
+  alone.close('notebook');
+  pressing(alone).file(other.id);
+  assert.equal(alone.front(), 'program');
+});
+
 test('a program in a folder with no lesson marks nothing as here either', () => {
   const { bench, reveal, here } = page();
   const folder = bench().tree.add('folder', 'Tries', null);
@@ -415,11 +474,15 @@ test('the page does as these tests do: a part gone to shows its lesson, by the t
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
   assert.match(read('./main.tsx'), /bench\.enter\(keptIn\(kept, open\), places\.part\.begins, shipped\(places\.part\)\);[\s\S]{0,400}if \(paged\(\)\) app\.openView\('notebook'\);/);
   assert.match(read('./main.tsx'), /returning: \(go\) => tabbing\.returning\(go\)/);
+  assert.match(read('./main.tsx'), /if \(!apart && isCode\(one\) && tabbing\.showsFile\(SEEN\[one\.kind\]\[0\]!\)\) return app\.openView\('notebook'\);/);
   assert.match(read('./opening.ts'), /if \(id === 'notebook' && on\.tabbing\(\)\.show\(\)\) return;/);
   assert.match(read('./placecommands.ts'), /const staying = [\s\S]{0,140}on\.returning\(go\);/);
   assert.match(read('./placecommands.ts'), /staying\(\(\) => places\.goWorkspace\(id\)\)/);
   assert.match(read('./pagetabs.tsx'), /queueMicrotask\(work\.start\);/);
   assert.match(read('./pageindex.ts'), /progress: \(\) => progressOf\(doneIn\(kept\.read\(DONE\)\), sectionsNow\(\)\.lesson, reading, on\.shown\(\)\)/);
   assert.match(read('./main.tsx'), /shown: \(\) => tabbing\.shown\(\)/);
-  assert.match(read('./main.tsx'), /aheadSaid\(bench, pagesOf\(app\.dock\)\?\.active \?\? null, tabbing\.blank\)/);
+  assert.match(read('./main.tsx'), /const sight = \(\) => sightOf\(app\.dock, paged\(\)\);/);
+  assert.match(read('./main.tsx'), /simulationSaid\(playingNow\(\), simulationNow\(bench, sight\(\)\)\)[\s\S]{0,80}aheadSaid\(bench, sight\(\)\.front, tabbing\.blank\), beside: besideSaid\(bench, sight\(\)\)/);
+  assert.equal(read('./main.tsx').match(/seenPages\(bench, sight\(\)\)/g)?.length, 2, 'the list under Ask’s name, and the one in its panel');
+  assert.match(read('./main.tsx'), /function AskSection\([\s\S]{0,300}useHeard\(\(heard\) => app\.listen\(heard\)\);/, 'and it is drawn again as another tab comes to the front');
 });
