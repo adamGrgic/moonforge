@@ -46,8 +46,6 @@ The 1 before the point is always there, so it is not kept. To that 1 the fractio
 
 Two exponent fields are set apart. All 1s wait for lesson 4. All 0s hold 0, which has no 1 to begin with. They hold some very small numbers too: until the next step, give 0 for them all.
 
-Python's own numbers have 64 bits. Every number of fp32 is among them exactly, so `decode` can give one back.
-
 **In practice.** PyTorch is a library for training models. Give it a list of numbers with a point, and it keeps them in fp32 unless you ask for another type. It calls the type `torch.float32`.
 
 > **Try it.** Write `decode(bits)`: from 32 bits to their number. `pattern` asks `struct`, a part of Python, for the bits. The way back is yours to work out, without `struct`.
@@ -70,7 +68,8 @@ def value(bits):
 
 
 def decode(bits):
-    """The number that 32 bits stand for."""
+    """The number that 32 bits stand for. Python's own numbers have 64 bits.
+    Every number of fp32 is among them exactly, so this can give one back."""
     sign, exponent, fraction = bits[0], bits[1:9], bits[9:]
     return 0.0
 
@@ -300,7 +299,7 @@ def decode_any(bits):
 ## Twice as far apart
 From 1 up to 2 the power stays, and only the fraction changes. It has 2²³ patterns, so the numbers of fp32 lie 2⁻²³ apart there, about 0.00000012.
 
-From 2 up to 4 there are as many patterns, for a stretch twice as long. So they lie twice as far apart, and from 4 up to 8 twice as far again. Whatever falls between two neighbours is not in fp32.
+From 2 up to 4 there are as many patterns, for a stretch twice as long. So they lie twice as far apart, and from 4 up to 8 twice as far again. What falls between is not in fp32.
 
 ```sim
 // The numbers of a made-up small format, marked one after another from 1 up to 16. Each step marks the next one there is. With
@@ -354,11 +353,12 @@ So the power alone gives the gap. If `x` is 1.something × 2ᵖ, the next number
 
 **In practice.** JavaScript's usual numbers have 64 bits, with a point. `Number.MAX_SAFE_INTEGER` is 2⁵³ - 1: beyond it, some whole numbers cannot be held. An id larger than that is safer as text.
 
-> **Try it.** Write `gap(x)`: how far apart the numbers of fp32 lie from `x` up. Here `x` is 2⁻¹²⁶ or more. How far apart at a million? Decide, then run.
+> **Try it.** Write `gap(x)`: how far apart the numbers of fp32 lie from `x` up. Here `x` is 2⁻¹²⁶ or more, and may itself lie between two of them. How far apart at a million? Decide, then run.
 
 ```python start gap.py
 def gap(x):
-    """How far apart the numbers of fp32 lie, from x up."""
+    """How far apart the numbers of fp32 lie, from x up.
+    `while x >= 2:` does the lines under it again and again, as long as x is 2 or more."""
     return 2.0 ** -23
 
 
@@ -384,6 +384,7 @@ check('from 3, as from 2', lambda: [gap(3.0)], [2.0 ** -22])
 check('just below 2, as from 1', lambda: [gap(2 - 2.0 ** -23)], [2.0 ** -23])
 check('from an eighth', lambda: [gap(0.125)], [2.0 ** -26])
 check('at a million', lambda: [gap(1000000.0)], [0.0625])
+check('at 100 000 001, which lies between two of them', lambda: [gap(100000001.0)], [8.0])
 check('from 2⁻¹²⁶, the smallest it is asked for', lambda: [gap(2.0 ** -126)], [2.0 ** -149])
 check('the first of 300 numbers whose gap your computer has otherwise (None: there is none)', lambda: next((x for x in _some if gap(x) != _next_gap(x)), None), None)
 ```
@@ -420,6 +421,14 @@ import math
 def gap(x):
     return math.ulp(x)
 ```
+```python fails the-next-number-less-x
+import struct
+
+
+def gap(x):
+    place = int.from_bytes(struct.pack('>f', x), 'big')
+    return struct.unpack('>f', (place + 1).to_bytes(4, 'big'))[0] - x
+```
 ```python fails a-share-of-x
 def gap(x):
     return x * 2.0 ** -23
@@ -444,7 +453,8 @@ Which ones? From one power of two up to the next, the numbers of fp32 are the mu
 ```python start whole.py on
 import struct
 
-FIRST = None  # the first whole number that fp32 does not hold
+# The first whole number that fp32 does not hold. None means no value: write yours in its place.
+FIRST = None
 
 
 def fp32(x):
@@ -638,11 +648,154 @@ def next_up(bits):
     return format(int(bits, 2) + 2 ** 23, '032b')
 ```
 
+## From a number to its bits
+`decode` went from the bits to the number. Here is the way back, for 5:
+
+- **Sign:** 5 is not below 0, so it is 0.
+- **Exponent:** find the power as for `gap`, from `abs(x)`, the number without its sign. Two halvings leave 1.25. So the power is 2, and 2 + 127 is 129.
+- **Fraction:** take the 1 from 1.25. The 0.25 left, times 2²³, is 2 097 152.
+
+`format(129, '08b')` writes 129 as 8 bits. It takes whole numbers alone, and `int(2097152.0)` makes one.
+
+> **Further.** Write `bits_of(x)`: the 32 bits of a number that fp32 holds, 2⁻¹²⁶ or more in size. The sign, then the power with 127 added, then the fraction as a whole number. What differs between the bits of 5 and of 10? Decide, then run.
+
+```python start tobits.py on
+def bits_of(x):
+    """The 32 bits of x, worked out without struct. pattern asks struct: compare with it."""
+    return '0' * 32
+
+
+for x in (1.0, 5.0, 10.0, 0.15625, -2.5):
+    bits = bits_of(x)
+    print(f'{x:8} is {bits[0]} {bits[1:9]} {bits[9:]}. As in struct? {bits == pattern(x)}')
+```
+```python tests
+import random as _random
+import struct as _struct
+
+
+def _number(bits):
+    return _struct.unpack('>f', int(bits, 2).to_bytes(4, 'big'))[0]
+
+
+def _alone(f):
+    """What f gives while struct refuses to read or write fp32."""
+    names = ('pack', 'unpack', 'pack_into', 'unpack_from', 'iter_unpack', 'Struct')
+    kept = {name: getattr(_struct, name) for name in names}
+
+    def guard(real):
+        def asked(form, *rest):
+            if 'f' in str(form).strip("b'"):
+                raise RuntimeError('work the bits out without struct, here and in what this calls: it would do the step for you')
+            return real(form, *rest)
+        return asked
+
+    for name in names:
+        setattr(_struct, name, guard(kept[name]))
+    try:
+        return f()
+    finally:
+        for name in names:
+            setattr(_struct, name, kept[name])
+
+
+_rng = _random.Random(25)
+_patterns = [_rng.choice('01') + format(_rng.randint(1, 254), '08b') + format(_rng.randrange(2 ** 23), '023b') for _ in range(300)]
+_pairs = [(_number(bits), bits) for bits in _patterns]
+check('1, without struct', lambda: _alone(lambda: bits_of(1.0)), '0' + '01111111' + '0' * 23)
+check('5', lambda: _alone(lambda: bits_of(5.0)), '0' + '10000001' + '01' + '0' * 21)
+check('10', lambda: _alone(lambda: bits_of(10.0)), '0' + '10000010' + '01' + '0' * 21)
+check('0.15625, which is below 1', lambda: _alone(lambda: bits_of(0.15625)), '0' + '01111100' + '01' + '0' * 21)
+check('-2.5', lambda: _alone(lambda: bits_of(-2.5)), '1' + '10000000' + '01' + '0' * 21)
+check('the last place of the fraction', lambda: _alone(lambda: bits_of(1 + 2.0 ** -23)), '0' + '01111111' + '0' * 22 + '1')
+check('the largest there is', lambda: _alone(lambda: bits_of(2.0 ** 128 - 2.0 ** 104)), '0' + '11111110' + '1' * 23)
+check('2⁻¹²⁶, the smallest it is asked for', lambda: _alone(lambda: bits_of(2.0 ** -126)), '0' + '00000001' + '0' * 23)
+check('the first of 300 numbers whose bits your computer has otherwise (None: there is none)', lambda: _alone(lambda: next((x for x, bits in _pairs if bits_of(x) != bits), None)), None)
+```
+```done
+Only the exponent, by one: 10 is 5 doubled, and the fraction stays. That was a number fp32 holds, so nothing had to be rounded. The next lesson is about the others, and the lab asks for the bits of any.
+```
+```python answer
+import struct
+
+
+def gap(x):
+    power = 0
+    while x >= 2:
+        x, power = x / 2, power + 1
+    while x < 1:
+        x, power = x * 2, power - 1
+    return 2.0 ** (power - 23)
+
+
+def pattern(x):
+    return ''.join(f'{byte:08b}' for byte in struct.pack('>f', x))
+
+
+def bits_of(x):
+    sign = '1' if x < 0 else '0'
+    size, power = abs(x), 0
+    while size >= 2:
+        size, power = size / 2, power + 1
+    while size < 1:
+        size, power = size * 2, power - 1
+    return sign + format(power + 127, '08b') + format(int((size - 1) * 2 ** 23), '023b')
+```
+```python answer as-one-whole-number
+import math
+
+
+def bits_of(x):
+    part, power = math.frexp(abs(x))
+    place = (power + 125) * 2 ** 23 + int(part * 2 ** 24)
+    if x < 0:
+        place += 2 ** 31
+    return f'{place:032b}'
+```
+```python fails the-power-without-127
+def bits_of(x):
+    size, power = abs(x), 0
+    while size >= 2:
+        size, power = size / 2, power + 1
+    while size < 1:
+        size, power = size * 2, power - 1
+    return ('1' if x < 0 else '0') + format(power % 256, '08b') + format(int((size - 1) * 2 ** 23), '023b')
+```
+```python fails the-1-is-kept-in-the-fraction
+def bits_of(x):
+    size, power = abs(x), 0
+    while size >= 2:
+        size, power = size / 2, power + 1
+    while size < 1:
+        size, power = size * 2, power - 1
+    return ('1' if x < 0 else '0') + format(power + 127, '08b') + format(int(size * 2 ** 23), '023b')
+```
+```python fails the-sign-is-forgotten
+def bits_of(x):
+    size, power = abs(x), 0
+    while size >= 2:
+        size, power = size / 2, power + 1
+    while size < 1:
+        size, power = size * 2, power - 1
+    return '0' + format(power + 127, '08b') + format(int((size - 1) * 2 ** 23), '023b')
+```
+```python fails asks-struct
+import struct
+
+
+def pattern(x):
+    return ''.join(f'{byte:08b}' for byte in struct.pack('>f', x))
+
+
+def bits_of(x):
+    return pattern(x)
+```
+
 # Rounding
 ## A tenth never ends
 In tens, 1/3 is 0.3333…, without end. In bits, 1/10 has no end either: it is 0.000110011001100… So 0.1 is no number of fp32. The nearest one is taken in its place: it is **rounded**.
 
-It is no number of Python's own either. Those have 64 bits, in the same three fields: 11 for the exponent, and 52 for the fraction. Each has its own nearest to 0.1:
+It is no number of Python's own either. Those have 64 bits, in the same three fields. Each has its own nearest to 0.1:
 
 | Kept in | The nearest to 0.1 |
 |---|---|
@@ -657,7 +810,7 @@ From here on, each printed number says which it is. `fp32(x)` gives the fp32 num
 
 The result of an add is rounded as well, every time.
 
-**In practice.** A program that handles money can count whole cents, since whole numbers add up exactly while they fit. Python also has `decimal`, a type that keeps its numbers in tens. There, 0.1 is exactly 0.1.
+**In practice.** A program that handles money can count whole cents. Python's `decimal` module also has a type that counts in tens. After `from decimal import Decimal`, `Decimal('0.1')` is exactly one tenth. The quotes matter.
 
 > **Try it.** Write `total32(x, n)`: the fp32 of `x`, added `n` times, with the total rounded to fp32 after every add. Does ten times 0.1 make 1, in 32 bits or in 64? Decide, then run.
 
@@ -803,7 +956,8 @@ So take both: within a share of the larger, **or** within a small fixed amount t
 
 ```python start close.py on
 def close(a, b, share=0.000001, least=0.000000001):
-    """True if a and b are within `share` of the larger one, or within `least` of each other."""
+    """True if a and b are no further apart than `share` of the larger one, or than `least`.
+    `max(p, q)` is the larger of two numbers."""
     return a == b
 
 
@@ -829,6 +983,9 @@ check('one thousandth more, either way round', lambda: [close(1000.0, 1001.0), c
 check('one thousandth more, below 0', lambda: [close(-1000.0, -1001.0), close(-1001.0, -1000.0)], [False, False])
 check('5 and -5 are not close', lambda: [close(5.0, -5.0), close(-5.0, 5.0)], [False, False])
 check('two very large ones', lambda: [close(1e30, 1.0000001e30), close(1e30, 1.001e30)], [True, False])
+check('the share has an edge: 9 and 11 ten-thousandths more than 1000', lambda: [close(1000.0, 1000.0009), close(1000.0, 1000.0011)], [True, False])
+check('and so has the fixed amount: 0.5 and 2 thousand-millionths from 0', lambda: [close(0.0, 0.0000000005), close(0.0, 0.000000002)], [True, False])
+check('a number is close to itself, with no share and no fixed amount', lambda: [close(3.0, 3.0, 0, 0), close(0.0, 0.0, 0, 0)], [True, True])
 check('a larger share is used', lambda: close(100.0, 101.0, 0.05), True)
 check('a larger fixed amount is used', lambda: close(0.001, 0.0, 0.000001, 0.01), True)
 ```
@@ -864,7 +1021,7 @@ def close(a, b, share=0.000001, least=0.000000001):
 ```
 ```python answer both-added-up
 def close(a, b, share=0.000001, least=0.000000001):
-    return abs(a - b) < least + share * abs(b)
+    return abs(a - b) <= least + share * abs(b)
 ```
 ```python answer with-isclose
 import math
@@ -889,6 +1046,18 @@ def close(a, b, share=0.000001, least=0.000000001):
 def close(a, b, share=0.000001, least=0.000000001):
     return abs(a - b) <= max(share * max(a, b), least)
 ```
+```python fails ten-times-the-share
+def close(a, b, share=0.000001, least=0.000000001):
+    return abs(a - b) <= max(10 * share * max(abs(a), abs(b)), least)
+```
+```python fails ten-times-the-fixed-amount
+def close(a, b, share=0.000001, least=0.000000001):
+    return abs(a - b) <= max(share * max(abs(a), abs(b)), 10 * least)
+```
+```python fails the-edge-is-left-out
+def close(a, b, share=0.000001, least=0.000000001):
+    return abs(a - b) < max(share * max(abs(a), abs(b)), least)
+```
 ```python fails too-much-counts-as-nothing
 def close(a, b, share=0.000001, least=0.000000001):
     return abs(a - b) <= max(share * max(abs(a), abs(b)), 0.0001)
@@ -905,7 +1074,8 @@ To see which that is, count in gaps. The gap here is 2, and 16 777 217 / 2 is 8 
 
 ```python start halfway.py on
 def on_grid(x, gap):
-    """The multiple of gap nearest to x. Halfway, the one whose count of gaps is even."""
+    """The multiple of gap nearest to x. Halfway, the one whose count of gaps is even.
+    `int(8.5)` is 8: it drops what stands after the point."""
     return x
 
 
@@ -1007,7 +1177,7 @@ num2-decode
 
 Python's own 64 bits reach to about 1.8 × 10³⁰⁸, so `fp32` below brings each result back to 32 bits.
 
-**In practice.** PyTorch has a mode for finding faults, `torch.autograd.detect_anomaly()`. While it is on, training stops with an error if working out how to change the weights gives a `nan`, and points to the step it came from. It is slow.
+**In practice.** PyTorch's `torch.autograd.detect_anomaly()` stops with an error when working out how to change the weights gives a `nan`. Turn it on before the model runs, and it can also show the step it came from. It is slow.
 
 > **Try it.** Write `kind(bits)`: `'number'`, `'inf'`, `'-inf'` or `'nan'`. And what do `inf + 1`, `inf - inf` and `nan == nan` give? Decide, then run.
 
@@ -1112,7 +1282,7 @@ def kind(bits):
 ## One bad example
 A model learns from a **batch**: some examples worked out together. For each, the **loss** says how far off the model was. The loss of the batch is their mean, and every weight is then changed by what follows from it.
 
-A sum with a `nan` in it is `nan`, and so is a product. So one bad example makes the mean `nan`, and after the change the weights as well.
+A sum with a `nan` in it is `nan`, and so is a product. So one bad example makes the mean `nan`. What the weights are changed by then usually has a `nan` in it too, and after the change so have the weights.
 
 <!-- cell -->
 
@@ -1124,6 +1294,7 @@ Here an example is two numbers, `a` and `b`. The model says which share of `a² 
 > **Then.** Write `culprit(losses)`: the place of the first loss that is `nan`, counted from 0, and None if there is none. `math.isnan(x)` asks whether `x` is `nan`. Which of the five examples is it? Decide, then run.
 
 ```python start batch.py on
+# Nothing above `culprit` needs changing. Read `steps`: it is where the trouble begins.
 BATCH = [(3.0, 4.0, 0.5), (1.0, 1.0, 1.0), (1e15, 1.0, 0.0), (2e19, 1e19, 0.5), (0.0, 2.0, 0.5)]
 
 
@@ -1177,7 +1348,7 @@ check('the first of two', lambda: culprit([1.0, _nan, _nan]), 1)
 check('the culprit of this batch', lambda: culprit([steps(a, b, want)[-1][1] for a, b, want in [(3.0, 4.0, 0.5), (1.0, 1.0, 1.0), (1e15, 1.0, 0.0), (2e19, 1e19, 0.5), (0.0, 2.0, 0.5)]]), 3)
 ```
 ```done
-It is the fourth, at place 3. The third is large too, and its loss of 1 is high, but it is a number. An `inf` among the losses would have made the mean `inf`, and not `nan`.
+It is the fourth, at place 3. The third is large too, and its loss of 1 is high, but it is a number. Had the fourth loss been `inf` instead of `nan`, the mean would have been `inf`.
 ```
 ```python answer
 import math
@@ -1436,7 +1607,7 @@ num2-infinity
 - The subnormal numbers count too.
 - Below 0 the sign bit is 1, even where the nearest is 0.
 - After the largest number comes infinity, where 2¹²⁸ would be. Where `x` is nearer to that place than to the largest, or halfway, give infinity, and `math.inf` for how far.
-- `x` is never `inf` or `nan`.
+- `x` is never `-0.0`, `inf` or `nan`.
 
 **In practice.** This is the usual rounding of IEEE 754, the standard that fp32 comes from. The standard has other ways too, such as always towards 0. Whoever needs one has to ask for it.
 
