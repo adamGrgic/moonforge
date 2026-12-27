@@ -246,7 +246,10 @@ def filled(n):
     return t
 check('it counts its keys', lambda: filled(1000).held, 1000)
 check('it has grown', lambda: len(filled(1000).places) >= 500, True)
-check('and every key is still found', lambda: all(filled(1000).get(i) == i * 2 for i in range(1000)), True)
+def all_found():
+    t = filled(1000)
+    return all(t.get(i) == i * 2 for i in range(1000))
+check('and every key is still found', all_found, True)
 check('the lists stay short', lambda: max(len(one) for one in filled(1000).places) <= 4, True)
 def again():
     t = Growing()
