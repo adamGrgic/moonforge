@@ -206,7 +206,7 @@ for i in range(1, 20):
 ## A net typed in a hurry
 A net is only as good as its tables, and a table is easy to get wrong. Three things must hold for every node:
 
-- it has a row for each way its parents can be, and no other rows;
+- it has a row for each way its parents can be, and no other rows. `itertools.product([True, False], repeat=2)` gives every way two parents can be, each as a row is written: `(True, True)`, `(True, False)` and on;
 - each chance is from 0 to 1, both ends allowed;
 - each parent is a node that comes **before** it in the net, so that a world can be built in order, parents first.
 
@@ -422,7 +422,7 @@ def ask(query, evidence):
 ## A second reason for the same thing
 The plant has wilted, and you suspect the gardener. Then the neighbour talks of a heatwave. Does that make it **more** or **less** likely that the gardener is away?
 
-And had the plant been fine, would the neighbour's news change anything about the gardener?
+And before anybody has looked at the plant, would the neighbour's news change anything about the gardener? Last, the news has come: does the wilting then make the heatwave more or less likely?
 
 Decide each before you run anything. Write `'+'`, `'-'` or `'0'` in `GUESS` for each of the three. Then write `shift(query, evidence, more)`: how much the chance of `query` moves when `more` is added to what is known.
 
@@ -603,7 +603,7 @@ def ask(query, evidence):
 ## Let chance play the net
 Enumeration visits every world, and a net of 50 nodes has more worlds than anyone can visit. So let chance play the net instead, many times, and count.
 
-Go through the nodes in order, parents first. Give each one its value by a draw: true when `rng.random()` is below its chance, given what its parents were just given. The world you end with is a **sample**, and each world comes up as often as the net says it happens.
+Go through the nodes in order, parents first. Give each one its value by a draw: true when `rng.random()` is below its chance, given what its parents were just given. Here `rng = random.Random(0)` is Python's own maker of such numbers, from 0 up to 1, begun from the seed 0. The world you end with is a **sample**, and each world comes up as often as the net says it happens.
 
 Run the example: the bus and the runner, drawn. The exact chance that somebody runs is 0.27 + 0.14 = 0.41.
 
@@ -844,6 +844,7 @@ RARE = {'dry': True, 'wilt': False, 'news': True}
 check('the heat, given the rare sight', lambda: abs(weighted('heat', RARE, 4000, random.Random(9)) - ask('heat', RARE)) < 0.025)
 check('the gardener, given the rare sight', lambda: abs(weighted('away', RARE, 8000, random.Random(10)) - ask('away', RARE)) < 0.05)
 check('common evidence too', lambda: abs(weighted('dry', {'wilt': True}, 8000, random.Random(11)) - ask('dry', {'wilt': True})) < 0.02)
+check('the soil, once the plant was seen to be fine', lambda: abs(weighted('dry', {'wilt': False}, 8000, random.Random(14)) - ask('dry', {'wilt': False})) < 0.02)
 check('no evidence, all weights 1', lambda: abs(weighted('away', {}, 8000, random.Random(12)) - 0.2) < 0.02)
 check('what is known is sure', lambda: weighted('dry', RARE, 100, random.Random(13)), 1.0)
 ```
@@ -913,6 +914,55 @@ def weighted(query, evidence, n, rng):
                 weight *= chance_of(name, world[name], world)
             else:
                 world[name] = rng.random() < chance_of(name, True, world)
+        total += weight
+        if world[query]:
+            yes += weight
+    return yes / total
+```
+```python fails known-false-weighed-as-true
+import itertools
+import random
+
+NET = {
+    'away': ([], {(): 0.2}),
+    'heat': ([], {(): 0.1}),
+    'dry': (['away', 'heat'], {(True, True): 0.95, (True, False): 0.6,
+                               (False, True): 0.7, (False, False): 0.05}),
+    'wilt': (['dry'], {(True,): 0.8, (False,): 0.1}),
+    'news': (['heat'], {(True,): 0.9, (False,): 0.05}),
+}
+
+
+def chance_of(name, value, world):
+    parents, table = NET[name]
+    p = table[tuple(world[one] for one in parents)]
+    return p if value else 1 - p
+
+
+def ask(query, evidence):
+    hidden = [name for name in NET if name not in evidence]
+    yes = total = 0.0
+    for values in itertools.product([True, False], repeat=len(hidden)):
+        world = {**evidence, **dict(zip(hidden, values))}
+        p = 1.0
+        for name in NET:
+            p *= chance_of(name, world[name], world)
+        total += p
+        yes += p if world[query] else 0
+    return yes / total
+
+
+def weighted(query, evidence, n, rng):
+    yes = total = 0.0
+    for _ in range(n):
+        world, weight = {}, 1.0
+        for name in NET:
+            p = chance_of(name, True, world)
+            if name in evidence:
+                world[name] = evidence[name]
+                weight *= p
+            else:
+                world[name] = rng.random() < p
         total += weight
         if world[query]:
             yes += weight
@@ -1178,7 +1228,7 @@ for hour in range(11):
 ## The cat's hours
 The lamp settles near five in six, wherever it began. A cat is the same with three states: each hour asleep, eating or out. Asleep now, it is still asleep an hour later with chance 0.7.
 
-For each state next, take the chance of each state now times the chance of moving from it, and add them up.
+To find the chance that the cat is out in an hour, take the chance of each state now, times the chance of moving from that state to out, and add them up. Do the same for asleep and for eating.
 
 ```diagram
 title: The cat's chain: each arrow is the chance of moving in an hour, and what is left of a row is the chance of staying
@@ -1226,7 +1276,7 @@ check('an hour after sleeping', lambda: _round(step(_asleep, CAT)), {'asleep': 0
 check('half asleep, half out', lambda: _round(step({'asleep': 0.5, 'eating': 0.0, 'out': 0.5}, CAT)), {'asleep': 0.5, 'eating': 0.2, 'out': 0.3})
 check('two hours after sleeping', lambda: _round(after(_asleep, CAT, 2)), {'asleep': 0.62, 'eating': 0.18, 'out': 0.2})
 check('no hours at all', lambda: _round(after(_asleep, CAT, 0)), _asleep)
-check('a light that flips', lambda: [after({'on': 1.0, 'off': 0.0}, {'on': {'off': 1.0}, 'off': {'on': 1.0}}, n)['on'] for n in (1, 2, 3)], [0.0, 1.0, 0.0])
+check('a light that flips', lambda: [after({'on': 1.0, 'off': 0.0}, {'on': {'on': 0.0, 'off': 1.0}, 'off': {'on': 1.0, 'off': 0.0}}, n)['on'] for n in (1, 2, 3)], [0.0, 1.0, 0.0])
 ```
 ```done
 The lines flatten within a few hours. Where the cat began matters less and less.
@@ -1245,6 +1295,23 @@ def step(dist, chain):
         for nxt, q in chain[state].items():
             out[nxt] += p * q
     return out
+
+
+def after(dist, chain, n):
+    for _ in range(n):
+        dist = step(dist, chain)
+    return dist
+```
+```python answer every-pair-of-states
+CAT = {
+    'asleep': {'asleep': 0.7, 'eating': 0.2, 'out': 0.1},
+    'eating': {'asleep': 0.5, 'eating': 0.1, 'out': 0.4},
+    'out': {'asleep': 0.3, 'eating': 0.2, 'out': 0.5},
+}
+
+
+def step(dist, chain):
+    return {then: sum(dist[now] * chain[now][then] for now in chain) for then in chain}
 
 
 def after(dist, chain, n):
@@ -1308,7 +1375,7 @@ Run the chain long enough and it forgets where it began. The distribution stops 
 
 Find it by stepping, from an even start, until no chance moves by more than `1e-12`.
 
-Not every chain settles. A light that is on one hour and off the next flips forever when it starts from on. From an even start it is already settled, at a half each. Still, stop after 10,000 steps whatever happens, so that no chain can keep you waiting.
+Not every chain settles. A light that is on one hour and off the next flips forever when it starts from on. From an even start it is already settled, at a half each. Still, stop after 10,000 steps whatever happens, and give what you have by then, so that no chain can keep you waiting.
 
 > **Then.** Write `settle(chain)`.
 
@@ -1326,8 +1393,21 @@ print('a step on: ', step(found, CAT))
 _round = lambda dist: {state: round(p, 6) for state, p in dist.items()}
 check('the cat', lambda: _round(settle(CAT)), {'asleep': round(37 / 66, 6), 'eating': round(12 / 66, 6), 'out': round(17 / 66, 6)})
 check('a step does not change it', lambda: _round(step(settle(CAT), CAT)), _round(settle(CAT)))
-check('a light that flips', lambda: _round(settle({'on': {'off': 1.0}, 'off': {'on': 1.0}})), {'on': 0.5, 'off': 0.5})
-check('a state that is never left', lambda: _round(settle({'a': {'a': 0.5, 'b': 0.5}, 'b': {'b': 1.0}})), {'a': 0.0, 'b': 1.0})
+check('a light that flips', lambda: _round(settle({'on': {'on': 0.0, 'off': 1.0}, 'off': {'on': 1.0, 'off': 0.0}})), {'on': 0.5, 'off': 0.5})
+check('a state that is never left', lambda: _round(settle({'a': {'a': 0.5, 'b': 0.5}, 'b': {'a': 0.0, 'b': 1.0}})), {'a': 0.0, 'b': 1.0})
+
+_step, _taken = step, [0]
+
+
+def step(dist, chain):
+    _taken[0] += 1
+    if _taken[0] > 50000:
+        raise RuntimeError('it was still stepping long after 10,000 steps')
+    return _step(dist, chain)
+
+
+_swings = {'a': {'a': 0.0, 'b': 1.0, 'c': 0.0}, 'b': {'a': 0.5, 'b': 0.0, 'c': 0.5}, 'c': {'a': 0.0, 'b': 1.0, 'c': 0.0}}
+check('a chain that never settles, not from an even start either, is stopped', lambda: round(sum(settle(_swings).values()), 6), 1.0)
 ```
 ```done
 The cat is asleep 37 hours in 66, wherever it began. A chain's long run is a fact about the chain alone, which is what the next step uses.
@@ -1363,9 +1443,49 @@ def settle(chain):
         dist = nxt
     return dist
 ```
+```python answer every-pair-of-states
+CAT = {
+    'asleep': {'asleep': 0.7, 'eating': 0.2, 'out': 0.1},
+    'eating': {'asleep': 0.5, 'eating': 0.1, 'out': 0.4},
+    'out': {'asleep': 0.3, 'eating': 0.2, 'out': 0.5},
+}
+
+
+def step(dist, chain):
+    return {then: sum(dist[now] * chain[now][then] for now in chain) for then in chain}
+
+
+def settle(chain):
+    dist = {state: 1 / len(chain) for state in chain}
+    steps = 0
+    while steps < 10000 and any(abs(p - dist[state]) > 1e-12 for state, p in step(dist, chain).items()):
+        dist = step(dist, chain)
+        steps += 1
+    return dist
+```
+```python fails no-limit
+CAT = {
+    'asleep': {'asleep': 0.7, 'eating': 0.2, 'out': 0.1},
+    'eating': {'asleep': 0.5, 'eating': 0.1, 'out': 0.4},
+    'out': {'asleep': 0.3, 'eating': 0.2, 'out': 0.5},
+}
+
+
+def step(dist, chain):
+    return {then: sum(dist[now] * chain[now][then] for now in chain) for then in chain}
+
+
+def settle(chain):
+    dist = {state: 1 / len(chain) for state in chain}
+    while True:
+        later = step(dist, chain)
+        if all(abs(later[state] - dist[state]) <= 1e-12 for state in chain):
+            return later
+        dist = later
+```
 
 ## A surfer on links
-A small town has five web pages, linked as `LINKS` says. Somebody clicks on and on. With chance 0.85 they follow one of the page's links, each as likely. Otherwise they grow bored and jump to any page at all, each as likely.
+A small town has five web pages, linked as `LINKS` says. Somebody clicks on and on. With chance `d`, here 0.85, they follow one of the page's links, each as likely. Otherwise they jump to any page, each as likely.
 
 ```diagram
 across
@@ -1462,7 +1582,7 @@ simContract(
 
 That is a Markov chain whose states are pages. Its stationary distribution is called **PageRank**: a page ranks high when pages that rank high link to it. A search engine once ordered its answers by it.
 
-So the row of a page gives `(1 - d) / N` to every page, for the jump, and adds `d` split evenly over its links. Without the jump, a surfer could be caught for good in a corner of the web, and the ranks would say only where that corner is.
+So the row of a page gives `(1 - d) / N` to each of the `N` pages, for the jump, and adds `d` split evenly over its links. Without the jump, a surfer could be caught for good in a corner of the web, and the ranks would say only where that corner is.
 
 > **Then.** Write `chain_of(links, d)`, and rank the town's pages with `settle`.
 
@@ -1560,7 +1680,7 @@ park --> notice[Notice board: no links]:::7
 library --> home(Home):::0
 ```
 
-Run it, and look at the total. In the notice board's row only the jumps are left: with chance 0.85 the surfer goes nowhere at all. Each step a little chance leaks out of the chain, and in the long run all of it does. `settle` finds every rank at 0.
+Run it, and look at the total. In the notice board's row only the jumps are left: with chance 0.85 the surfer goes nowhere at all. Each step a little chance leaks out of the chain, and in the long run all of it does. `settle` finds every rank at 0. If yours stops at a division by zero instead, it divides by the number of links before it looks for any: the same mend helps.
 
 The usual mend: a surfer on a page with no links jumps to any page, each as likely. Its row is then even, and adds up to 1 like the rest.
 
@@ -1710,6 +1830,18 @@ _round = lambda dist: {state: round(p, 6) for state, p in dist.items()}
 check('one day it ran', lambda: _round(filtered(['ran'])[0]), {'low': round(0.54 / 0.7, 6), 'high': round(0.16 / 0.7, 6)})
 check('one day it stopped', lambda: _round(filtered(['stopped'])[0]), {'low': 0.2, 'high': 0.8})
 check('two days it stopped', lambda: _round(filtered(['stopped', 'stopped'])[1]), {'low': 0.1, 'high': 0.9})
+
+
+def _begun(start, seen):
+    kept = dict(START)
+    START.update(start)
+    try:
+        return _round(filtered(seen)[0])
+    finally:
+        START.update(kept)
+
+
+check('the first day, begun from a river sure to be low', lambda: _begun({'low': 1.0, 'high': 0.0}, ['ran']), {'low': 1.0, 'high': 0.0})
 check('a belief for each day', lambda: len(filtered(WEEK)), 7)
 check('three years, each day adding up to 1', lambda: all(abs(sum(b.values()) - 1) < 1e-9 for b in filtered(['ran', 'stopped', 'stopped'] * 365)))
 ```
@@ -1744,13 +1876,29 @@ def filtered(seen):
 
 WEEK = ['ran', 'ran', 'stopped', 'stopped', 'ran', 'stopped', 'ran']
 ```
+```python fails first-day-moved-too
+RIVER = {'low': {'low': 0.8, 'high': 0.2}, 'high': {'low': 0.3, 'high': 0.7}}
+FERRY = {'low': {'ran': 0.9, 'stopped': 0.1}, 'high': {'ran': 0.4, 'stopped': 0.6}}
+START = {'low': 0.6, 'high': 0.4}
+WEEK = ['ran', 'ran', 'stopped', 'stopped', 'ran', 'stopped', 'ran']
+
+
+def filtered(seen):
+    beliefs, belief = [], START
+    for sign in seen:
+        moved = {level: sum(belief[was] * RIVER[was][level] for was in RIVER) for level in RIVER}
+        weighed = {level: p * FERRY[level][sign] for level, p in moved.items()}
+        belief = {level: p / sum(weighed.values()) for level, p in weighed.items()}
+        beliefs.append(belief)
+    return beliefs
+```
 
 ## The likeliest story
 Filtering speaks of one day at a time. Sometimes you want the whole week's **story**: the row of levels most likely to have given everything you saw.
 
 The chance of one story is a product: the first day's start and sign, then for each day after it, the move and the sign. Trying every story takes 2 to the power of the days.
 
-Instead, keep for each level the best story so far that ends in it, with its chance. Tomorrow's best story ending in a level is one of today's two, made one day longer: whichever gives the larger chance, times the move, times tomorrow's sign. At the end, take the better of the two. This is the **Viterbi** way, after the engineer who found it.
+Instead, keep for each level the best story so far that ends in it, with its chance. Tomorrow's best story ending in a level is one of today's two, a day longer. Multiply the chance of each by its move and by tomorrow's sign, and only then keep the larger. At the end, take the better of the two. This is the **Viterbi** way, after the engineer who found it.
 
 > **Then.** Write `story(seen)`: the likeliest row of levels, one for each day.
 
