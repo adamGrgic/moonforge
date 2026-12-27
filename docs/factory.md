@@ -42,6 +42,7 @@ A few words, used the same way all through:
 
 - **Packages are workspaces.** A folder `../moonforge-…` with `courses/` in it is a package, which the `moonforge` script finds. Each of
   its courses is a workspace, or in the one its files name with `in:` ([0014](decisions/0014-it-comes-with-learning-and-packages-are-workspaces.md)).
+  Two packages that give one id two names are refused as they are packed. One that is taken away and put back has its workspace again.
 - **Progress is kept, for every lesson** (`src/progress.ts`). `moonforge.done` holds the lessons done, for the whole app, and one done
   stays done. `moonforge.right` holds, with each part, the files whose answers were right. A file is taken out of it where an update
   changed its code. A lesson is done once each of its cells with a check is right. What two windows change at once in either list is put
@@ -70,7 +71,8 @@ company's names held up its publishing, and its figures had to be tuned, so the 
 
 The package `moonforge-factory` is a repository of its own, beside the app, written as if public. It holds:
 
-- `courses/`: the workspace's five projects, each a course whose files say `in: factory | Factory`.
+- `courses/`: the workspace's five projects, each a course whose files say `in: factoryhall | Factory`. The id `factory` is
+  another package's, which people have already.
 - `hall/roles.json`: the roles (part 3), and `hall/car.json`: the car factory (part 2).
 - `hall/pipe.json`: a pipe factory, kept only so that the tests read a second file. It is never offered.
 - The app knows no car. It knows that a workspace may have a hall, and the few kinds of thing a step can do (part 3).

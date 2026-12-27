@@ -9,7 +9,7 @@ import { RECIPES } from './engine/tried.ts';
 import { packed, partsIn } from '../scripts/courses.mjs';
 import { packsOf } from './course/packs.ts';
 import { titleOf } from './names.ts';
-import { teach } from './tree.ts';
+import { SETS, teach } from './tree.ts';
 import { DONE, doneIn } from './progress.ts';
 
 /** An install from before Assembly's first lessons were parts of their own: its first part, First steps, holds them, kept so where First
@@ -323,6 +323,113 @@ test('a course of a package that was given to Learning goes to its own workspace
   assert.deepEqual(shape(new Places(kept, packs)).map((one) => one[0]), ['AI Fundamentals', 'Mine'], 'and once: what is done with it after stays');
   const own = new Places(store(new Map([['moonforge.workspaces', JSON.stringify(was([{ id: 'x', name: 'road', projects: [{ id: 'b', name: 'B', parts: [{ id: 'b', name: 'B' }], last: 'b' }], last: 'b' }]))]])), packs);
   assert.deepEqual(shape(own).map((one) => one.slice(0, 4)), [['AI Fundamentals', ['Assembly', 'first'], ['CUDA', 'cu1'], ['Road', 'nv1', 'nv2']], ['road', ['B', 'b']]], 'nor where somebody has a workspace of its name');
+});
+
+/** Two packages beside the app, each a workspace of its own: Belts, of one course, and Works, of two. A lesson in each part. */
+const packages = (works: { id: string; name: string } = { id: 'works', name: 'Works' }): { belts: Pack[]; works: Pack[] } => {
+  const part = (id: string, name: string) => ({ id, name, lessons: [{ kind: 'program' as const, id: `${id}-a`, title: '1 · A', lesson: 'Words.', start: 'x = 1', file: 'a.py' }] });
+  return {
+    belts: [
+      { id: 'belts', name: 'Belts', in: { id: 'belts', name: 'Belts' }, parts: [part('belt1', '1 · Moving'), part('belt2', '2 · Sorting')] },
+      { id: 'power', name: 'Power', in: { id: 'belts', name: 'Belts' }, parts: [part('power1', '1 · Watts')] },
+    ],
+    works: [
+      { id: 'worders', name: '1 · Orders', in: works, parts: [part('word1', '1 · Read'), part('word2', '2 · Hold')] },
+      { id: 'winspect', name: '2 · Inspection', in: works, parts: [part('wins1', '1 · Judge')] },
+    ],
+  };
+};
+/** A start of the app with these packages beside it and no other: what is not there has no lessons either. */
+const started = (kept: Kept, packs: readonly Pack[]) => {
+  const { belts, works } = packages();
+  for (const { id } of [...belts, ...works].flatMap((one) => one.parts)) delete SETS[id];
+  teach(packs, true);
+  return new Places(kept, packs, { known: true });
+};
+const BELTS = ['Belts', ['Belts', 'belt1', 'belt2'], ['Power', 'power1']];
+const WORKS = ['Works', ['1 · Orders', 'word1', 'word2'], ['2 · Inspection', 'wins1']];
+
+test('two packages are two workspaces, each with its own lessons, and the one somebody had is as it was', () => {
+  const { belts, works } = packages();
+  assert.deepEqual(shape(started(store(new Map()), [...belts, ...works])).slice(1), [BELTS, WORKS]);
+  const kept = store(new Map());
+  const had = started(kept, belts);
+  had.renamePart('My sorting', 'belt2');
+  had.goTo('belt2');
+  const before = structuredClone(had.workspaces);
+  const places = started(kept, [...belts, ...works]);
+  assert.deepEqual(places.workspaces.slice(0, 2), before);
+  assert.deepEqual([places.workspace.name, places.part.name], ['Belts', 'My sorting'], 'whoever was in it is in it still');
+  assert.deepEqual(shape(places).slice(1), [BELTS, WORKS]);
+});
+
+test('a package that landed in the workspace of another, for both gave one id, goes to its own once it says another, with all that was made in it', () => {
+  const { belts, works } = packages();
+  const mixed = packages({ id: 'belts', name: 'Works' }).works;
+  const kept = store(new Map());
+  const had = started(kept, [...belts, ...mixed]);
+  assert.deepEqual(shape(had).slice(1), [[...BELTS, ...WORKS.slice(1)]], 'as it was: no workspace called Works');
+  had.renamePart('My sorting', 'belt2');
+  had.goTo('wins1');
+  treeIn(kept, had.part).add('program', 'mine.py', null);
+  const places = started(kept, [...belts, ...works]);
+  assert.deepEqual(shape(places).slice(1), [BELTS, WORKS]);
+  assert.equal(places.partOf('belt2')!.name, 'My sorting', 'nothing of the other changed');
+  assert.deepEqual([places.workspace.name, places.part.id], ['Works', 'wins1'], 'what was open is open');
+  assert.ok(treeIn(kept, places.part).all.some((one) => one.name === 'mine.py'));
+  // Once: what the person moves after that stays where they put it, and so does what they delete.
+  assert.equal(typeof places.moveProject('worders', 'belts'), 'function');
+  const moved = [[...BELTS, WORKS[1]], ['Works', WORKS[2]]];
+  assert.deepEqual(shape(started(kept, [...belts, ...works])).slice(1), moved);
+  const again = started(kept, [...belts, ...works]);
+  again.removeWorkspace('works');
+  assert.deepEqual(shape(started(kept, [...belts, ...works])).slice(1), [moved[0]]);
+});
+
+test('a package taken away and put back has its workspace again, with its lessons, where nothing in it was changed', () => {
+  const { belts, works } = packages();
+  const kept = store(new Map());
+  const places = started(kept, [...belts, ...works]);
+  // Gone to by its name, no lesson of it opened: what they have is written down then.
+  places.goWorkspace('works');
+  places.goWorkspace('home');
+  assert.deepEqual(shape(started(kept, belts)).slice(1), [BELTS]);
+  assert.deepEqual(shape(started(kept, belts)).slice(1), [BELTS]);
+  const back = started(kept, [...belts, ...works]);
+  assert.deepEqual(shape(back).slice(1), [BELTS, WORKS]);
+  assert.ok(treeIn(kept, back.partOf('word1')!).all.some((one) => one.lab === 'word1-a'), 'and its lessons are in it');
+  assert.deepEqual(shape(started(kept, [...belts, ...works])).slice(1), [BELTS, WORKS], 'and the next start the same');
+  // As often as it is done.
+  started(kept, belts);
+  assert.deepEqual(shape(started(kept, [...belts, ...works])).slice(1), [BELTS, WORKS]);
+});
+
+test('of a package taken away what somebody opened stays, and the rest comes back to its place beside it', () => {
+  const { works } = packages();
+  const kept = store(new Map());
+  const places = started(kept, works);
+  places.goTo('word2');
+  keptIn(kept, 'word2').write('moonforge.open', 'word2-a');
+  assert.deepEqual(shape(started(kept, [])).slice(1), [['Works', ['1 · Orders', 'word2']]]);
+  const back = started(kept, works);
+  assert.deepEqual(shape(back).slice(1), [WORKS]);
+  assert.deepEqual(back.ownerOf('word1').parts.map((one) => one.name), ['1 · Read', '2 · Hold']);
+  assert.equal(back.part.id, 'word2');
+});
+
+test('what somebody deleted of a package does not come back as the package does', () => {
+  const { belts, works } = packages();
+  const all = [...belts, ...works];
+  const kept = store(new Map());
+  const places = started(kept, all);
+  places.removePart('word1');
+  places.removeProject('power');
+  started(kept, []);
+  assert.deepEqual(shape(started(kept, all)).slice(1), [['Belts', BELTS[1]], ['Works', ['1 · Orders', 'word2'], WORKS[2]]]);
+  const again = started(kept, all);
+  again.removeWorkspace('works');
+  started(kept, []);
+  assert.deepEqual(shape(started(kept, all)).slice(1), [['Belts', BELTS[1]]]);
 });
 
 /** The history of mathematics as it ships, its parts as the courses are packed, with no lessons. */

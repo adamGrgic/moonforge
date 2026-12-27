@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { packsOf, standsOf } from '../src/course/packs.ts';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { GIVEN } from '../src/places.ts';
@@ -767,6 +767,32 @@ test('the build carries the factory of a package beside the app, its roles and t
     ({ index, said } = pack(join(one, 'courses'), join(other, 'courses')));
     assert.equal(index.hall.ships.text, text);
     assert.deepEqual(said, ['courses: the factory of moonforge-more is left out: an earlier package has brought one already.']);
+  } finally {
+    rmSync(at, { recursive: true, force: true });
+  }
+});
+
+test('two packages that give one workspace two names are refused, both named, with what to do; with an id each they are two workspaces', () => {
+  const at = mkdtempSync(join(tmpdir(), 'two-'));
+  const write = (name, course, head) => {
+    const folder = join(at, name, 'courses', '1-a');
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, '01-a.md'), `workspace: ${course}\n${head}project: ${course.split(' ')[0]}1 | 1 · One\n\n# First\n> **Try it.** Do.\n\n\`\`\`python start a.py\nx = 1\n\`\`\`\n`);
+    return join(at, name, 'courses');
+  };
+  const into = join(at, 'app', 'index.json');
+  const pack = (...apart) => spawnSync(process.execPath, [join(import.meta.dirname, 'courses.mjs'), 'pack', into, join(at, 'ours'), '--apart', ...apart], { encoding: 'utf8' });
+  try {
+    const belts = write('moonforge-belts', 'works | Belts and works', '');
+    const { status, stderr } = pack(belts, write('moonforge-works', 'orders | 1 · Orders', 'in: works | Works\n'));
+    assert.deepEqual([status, stderr.trim().split('\n')], [1, ['courses: moonforge-belts and moonforge-works both give the workspace id works, the first with the name "Belts and works" and the second with the name "Works". One id is one workspace: give the one that people do not have yet another id, in the line "in: id | Name" of each of its files, or write the same name in both.']]);
+    assert.equal(existsSync(into), false, 'and nothing is packed');
+    // One name in both is one workspace that two packages share; two ids are two.
+    const spaces = () => packsOf(JSON.parse(readFileSync(into, 'utf8')).courses).map((one) => [one.name, one.in]);
+    assert.equal(pack(belts, write('moonforge-works', 'orders | 1 · Orders', 'in: works | Belts and works\n')).status, 0);
+    assert.deepEqual(spaces(), [['Belts and works', { id: 'works', name: 'Belts and works' }], ['1 · Orders', { id: 'works', name: 'Belts and works' }]]);
+    assert.equal(pack(belts, write('moonforge-works', 'orders | 1 · Orders', 'in: hall | Works\n')).status, 0);
+    assert.deepEqual(spaces(), [['Belts and works', { id: 'works', name: 'Belts and works' }], ['1 · Orders', { id: 'hall', name: 'Works' }]]);
   } finally {
     rmSync(at, { recursive: true, force: true });
   }
