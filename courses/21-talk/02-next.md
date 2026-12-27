@@ -467,7 +467,7 @@ check('four even words are four', lambda: round(choices({'a': 0.25, 'b': 0.25, '
 check('the row after "the" is between two and four', lambda: 2 < choices(chances(FOLLOWS['the'])) < 4)
 ```
 ```done
-Cold, it is choosing among about one word; hot, among nearly all four. Measured on text a model never saw, the same number is how models are compared: a good one is left with few choices where people would be too.
+Cold, it is choosing among about one word; hot, among nearly all four. Models are compared by a number of this kind, their **perplexity**, but it is worked out another way: on text a model never saw, from the chance it gave to each word that really came. A model that is sure and wrong has few choices, and a poor score. Language models has it.
 ```
 ```python answer
 import math

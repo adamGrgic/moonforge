@@ -639,7 +639,7 @@ Where will the line go once the cut begins? Decide, then run.
 
 ```python start cached.py on
 # As cost, but where the whole conversation fits, all but its newest message
-# was read before, and costs a tenth of IN a token.
+# counts as read before, and costs a tenth of IN a token.
 def cached_cost(talk, reply):
     return cost(talk, reply)
 
@@ -660,7 +660,7 @@ check('once the budget cuts, nothing is cached', lambda: round(cached_cost(['the
 check('the reply is paid in full', lambda: round(cached_cost(['the'], 'cat') * 1000000), 18)
 ```
 ```done
-With a cache the early turns cost little, then the line jumps once the cut begins: each turn's prompt starts somewhere new, and nothing is the same as before. Keeping a conversation's opening fixed, as pinning does, keeps it cached as well as in sight.
+With a cache the early turns cost little, then the line jumps once the cut begins: each turn's prompt starts somewhere new, and nothing is the same as before. Keeping a conversation's opening fixed, as pinning does, keeps it cached as well as in sight. One thing is kinder here than in a real service: the model's own last reply counts as kept. A service wrote it and has not yet read it as a prompt, so it is charged in full the first time it comes back.
 ```
 ```python answer
 IN = 3

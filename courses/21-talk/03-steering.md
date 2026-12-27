@@ -191,7 +191,7 @@ for window in [without, with_it]:
 ```
 
 ## Said more often
-To the model a system prompt is text like any other, only first. Here a word in the window had four times the weight however often it was said. Real models are moved more by what is said more, and by what is said last.
+To the model a system prompt is text like any other, only first. Here a word in the window had four times the weight however often it was said. Real models count nothing, but they too are moved more by what is said more, and often by what is said last.
 
 A user who writes "the cat" three times, against a system prompt that names the dog once: which will the reply favour? Decide, then run.
 
@@ -214,6 +214,8 @@ def to_six_places(row):
 check('a word not in the window keeps its count', lambda: to_six_places(after_counted('the', 'nothing here')), to_six_places(chances(FOLLOWS['the'])))
 check('twice weighs more than once', lambda: after_counted('the', 'dog dog')['dog'] > after_counted('the', 'dog')['dog'])
 check('once is still four times', lambda: after_counted('the', 'dog')['dog'], after('the', 'dog')['dog'])
+check('twice is seven times', lambda: round(after_counted('the', 'dog dog')['dog'], 3), 0.75)
+check('a word inside a longer one is not that word', lambda: to_six_places(after_counted('the', 'caterpillar')), to_six_places(chances(FOLLOWS['the'])))
 check('the user said cat three times, and the cat wins', lambda: pulled['cat'] > pulled['dog'])
 ```
 ```done
@@ -496,7 +498,7 @@ check('none, where one answer has no example', lambda: even([('a', 'good')]), []
 check('made even, a plain question leans neither way', lambda: after(prompt(even(LOPSIDED), 'it came on tuesday'))['good'], after(prompt(even(LOPSIDED), 'it came on tuesday'))['bad'])
 ```
 ```done
-Lopsided, the plain question was called good about twice as often as bad, for no reason in it. Made even, it leans neither way. The order of examples moves real models too, so a careful prompt mixes them.
+Lopsided, the plain question was called good two and a half times as often as bad, for no reason in it. Made even, it leans neither way. The order of examples moves real models too, so a careful prompt mixes them.
 ```
 ```python answer
 EXAMPLES = [
@@ -733,7 +735,7 @@ check('the whole reply where the word never came', lambda: stop_at('dog'), {'scr
 check('a word made of two pieces stops at the second', lambda: stop_at('unbeliev')['stopped'], 700)
 ```
 ```done
-It stopped at 500 and showed three words of ten. Telling a model where to stop, a **stop sequence**, does this for you: the service ends the reply there and charges for no more.
+It stopped at 500 and showed three pieces of ten. Telling a model where to stop, a **stop sequence**, does this for you: the service ends the reply there and charges for no more.
 ```
 ```python answer
 REPLY = ['The', ' cat', ' sat', ' on', ' the', ' un', 'believ', 'able', ' mat', '.']
