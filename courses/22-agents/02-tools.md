@@ -384,7 +384,7 @@ check('no tools give no matches', lambda: ties('stock', []), [])
 check('ties leaves the tools in order', _order, TWINS)
 ```
 ```done
-Where two tools tie, the model's pick is chance. Say what sets them apart in each: "says how many there are now", "orders more for later". Words that only one of them uses do the work.
+Where two tools tie, nothing in the words decides the pick: the stand-in takes the first. A real model may pick one this time and the other the next. Say what sets them apart in each: "says how many there are now", "orders more for later". Words that only one of them uses do the work.
 ```
 ```python answer
 import re
@@ -698,7 +698,7 @@ check('it is in small letters where no s is taken off, too', lambda: [plain('Pen
 check('a price at the first call', lambda: TOOLS['price'](plain('Pens')), 30)
 ```
 ```done
-One call where three were needed. A tool that takes what was meant spares rounds; one that guesses too freely, taking `pens` for `pencil`, does harm. Make it generous only where the meaning is plain.
+One call where two were needed. A tool that takes what was meant spares rounds; one that guesses too freely, taking `pens` for `pencil`, does harm. Make it generous only where the meaning is plain.
 ```
 ```python answer
 import re
@@ -1190,6 +1190,16 @@ check('and saturday has 10 and 14', lambda: _hours(_answer('Is the shop open on 
 check('on sunday it says closed, and gives no hours', lambda: ['closed' in _answer('Is the shop open on sunday?').lower(), _hours(_answer('Is the shop open on sunday?'))], [True, []])
 check('its error begins with "error" and names what was asked for', lambda: [_error('Funday').startswith('error'), 'funday' in _error('Funday').lower(), 'noday' in _error('Noday').lower()], [True, True, True])
 check('its error lists every day there is', lambda: [day for day in _days if day not in _error('Funday').lower()], [])
+def _day_listed_later():
+    """Whether the error lists a day that was put into HOURS just now."""
+    HOURS['feastday'] = None
+    try:
+        return 'feastday' in _error('Funday').lower()
+    finally:
+        del HOURS['feastday']
+
+
+check('the days are read from HOURS: a day that is put into it later is listed too', _day_listed_later, True)
 check('whatever else is no day in HOURS, as holiday or nothing at all, is an error too', lambda: [_error('holiday').startswith('error'), _error('').startswith('error')], [True, True])
 check('Sundays is mended to sunday by the error', lambda: 'closed' in _answer('When is the shop open on Sundays?').lower())
 check('and Saturdays to saturday', lambda: _hours(_answer('When is the shop open on Saturdays?')), [10, 14])

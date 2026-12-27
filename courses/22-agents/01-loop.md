@@ -500,7 +500,7 @@ check('three rounds for the pencils', lambda: len(handed(run('What do six pencil
 check('each round is handed more than the one before', lambda: _climbs(handed(run('What do six pencils cost?', model))))
 ```
 ```done
-Every round hands over all of the rounds before. An agent of fifty calls reads its first lines fifty times, which is why long tasks are summed up as they go, or split among agents that each see less.
+Every round hands over all of the rounds before. An agent of fifty calls reads its first lines more than fifty times, which is why long tasks are summed up as they go, or split among agents that each see less.
 ```
 ```python answer
 import re

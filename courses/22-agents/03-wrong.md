@@ -221,7 +221,7 @@ check('with a calendar there too, calend is the calendar and calc the calculator
 check('letters that are the same only further on do not count: better is not letters', lambda: nearest('better'), None)
 ```
 ```done
-`error: no tool add. Did you mean calculator?` is a better error still than a list. It is the same courtesy as a good error of any tool: what was wrong, and what would be right.
+`error: no tool calc. Did you mean calculator?` is a better error still than a list. It is the same courtesy as a good error of any tool: what was wrong, and what would be right.
 ```
 ```python answer
 import re
@@ -468,7 +468,7 @@ check('and the tool has still run once', lambda: _counted('Again and again?', _f
 check('the next question begins with nothing asked', lambda: [len(run(_pencils, model)), run(_pencils, model)[2]['text']], [6, '0'])
 ```
 ```done
-The first call was there in the talk, and the model asked again all the same. Do this for tools whose result stays the same: a clock is rightly asked twice.
+The first call was there in the talk, and the model asked again all the same. Do this for tools whose result stays the same while the agent works: a clock is rightly asked twice.
 ```
 ```python answer
 STOCK = {'pencil': 0, 'pen': 25, 'ruler': 7}
@@ -969,7 +969,7 @@ check('a greeting takes one step, and nothing is said of a budget', lambda: run(
 check('a sign the calculator does not know gives an error, and no wrong number', lambda: [str(TOOLS['calculator']('12 / 30')).startswith('error'), TOOLS['calculator']('12 - 30')], [True, -18])
 ```
 ```done
-Every agent you meet has such a limit somewhere. Now you know why.
+Most agents you meet have such a limit somewhere. Now you know why.
 ```
 ```python answer
 import re
@@ -1512,4 +1512,4 @@ print('Refunds paid:', REFUNDS)
 
 <!-- cell -->
 
-Tools that do not exist, calls that go round, orders hidden in what was read, and searches with no end: each is caught by your program, not by hoping the model behaves. The next course gives an agent something to read: a library of its own.
+Tools that do not exist, calls that go round, orders hidden in what was read, and searches with no end: each is caught by your program, not by hoping the model behaves. Prompt injection and failure modes is the course on the third of these.
