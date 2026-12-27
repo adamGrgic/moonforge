@@ -271,8 +271,9 @@ The pilots are a diagram in Data structures' "What has to come first", a chart i
 simulation in Data structures' "Binary search", and a figure in Computer architecture's "A cache keeps what is near".
 
 The checks are written in the lesson's language, against a small `check` that `src/program.ts` puts before them (`CHECKS`: one for
-Python and one for JavaScript). Each prints `@ok` or `@no` and the check's sentence. The answer is never given to the app: `packed()`
-leaves it out of what is packed.
+Python and one for JavaScript). Each prints `@ok` or `@no` and the check's sentence. Before the first of them `@checks` is printed, which is
+never shown: it tells what the learner's program printed from what its checks do, so that the pictures after Check are the learner's own.
+The answer is never given to the app: `packed()` leaves it out of what is packed.
 
 ## 1. One lesson, several programs
 

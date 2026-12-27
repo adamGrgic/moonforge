@@ -127,8 +127,43 @@ test('where the checks begin is seen nowhere, and the words, the checks and the 
   assert.doesNotMatch(JSON.stringify(read), /@checks/);
   assert.deepEqual(readOutput(`${own}@checks\r\n${theirs}`), read, 'also where a line ends as on Windows');
   assert.deepEqual(readOutput(`${own}@checks`), readOutput(own), 'also where nothing comes after it');
-  // A program may stop in the middle of a line, and the mark is then at the end of its words.
-  assert.deepEqual(readOutput(`${own}so far@checks\n${theirs}`), readOutput(`${own}so far${theirs}`));
+  // A program may stop in the middle of a line, and the mark is then at the end of its words. They are a line of their own.
+  assert.deepEqual(readOutput(`${own}so far@checks\n${theirs}`), readOutput(`${own}so far\n${theirs}`));
+  assert.deepEqual(readOutput(`${own}so far@checks`), readOutput(`${own}so far`));
+  assert.deepEqual(readOutput('@bars a [1]@checks\n@ok one'), readOutput('@bars a [1]\n@ok one'), 'a picture there is drawn, as after Run');
+});
+
+test('a check counts also where what was printed before it did not end its line', () => {
+  const lab = { tests: 'check()', done: 'Well done.' };
+  const answer = (output: string) => answerOf(lab, came({ output }));
+  const wrong = { right: false, says: 'the first. It gave 1, and should give 2. 1 of 2 are right.' };
+  assert.deepEqual(answer('1 2 3 @checks\n@no the first. It gave 1, and should give 2\n@ok the second\n'), wrong);
+  assert.equal(answer('1 2 3 @checks\n@ok the first\n').right, true);
+  assert.deepEqual(answer('@checks\n4 5 @no the first. It gave 1, and should give 2\n@ok the second\n'), wrong);
+  assert.deepEqual(answer('@checks\n4 5@no the first. It gave 1, and should give 2\n@ok the second\n'), wrong, 'also with no space between');
+  assert.deepEqual(readOutput('@checks\n4 5 @no one\n6'), { words: '4 5 \n6', drawings: [], cases: [{ ok: false, says: 'one' }], results: [] });
+});
+
+test('what a check hands over or draws counts also in the middle of a line', () => {
+  for (const output of ['1 2 @checks\n@result {"bad":1}', '@checks\n1 2 @result {"bad":1}']) assert.deepEqual(readOutput(output), { words: '1 2 ', drawings: [], cases: [], results: ['{"bad":1}'] });
+  const read = readOutput('@checks\n@bars a [1]@ok one\n@bars a [2] @no two');
+  assert.deepEqual([read.words, read.cases], ['', [{ ok: true, says: 'one' }, { ok: false, says: 'two' }]]);
+  assert.deepEqual(read.drawings, readOutput('@bars a [1]\n@bars a [2]').drawings);
+});
+
+test('the sentence of a check is never cut, and with no mark or before it no line is', () => {
+  const says = 'x. It gave "@ok y", and should give "@no z"';
+  for (const output of [`@no ${says}`, `@checks\n@no ${says}`, `1 @checks\n@no ${says}`, `@checks\n1 @no ${says}`]) assert.deepEqual(readOutput(output).cases, [{ ok: false, says }], output);
+  for (const output of ['1 2 3 @ok one', '1 2 3 @ok one\n@checks']) assert.deepEqual(readOutput(output), { words: '1 2 3 @ok one', drawings: [], cases: [], results: [] });
+});
+
+test('a wrong answer in Python is told as wrong also where it, or what a check calls, prints with no line end', () => {
+  const lab = { file: 'x.py', tests: 'check("the first", lambda: f(1), 2)\ncheck("the second", lambda: f(1), 1)' };
+  for (const code of ['def f(n):\n    return n\nprint(1, end=" ")\n', 'def f(n):\n    print(n, end=" ")\n    return n\n', 'def f(n):\n    print(n, end="")\n    return n\nf(3)\n']) {
+    const { stdout } = spawnSync('python3', ['-c', joined(code, lab)], { encoding: 'utf8' });
+    assert.deepEqual(answerOf(lab, came({ output: stdout })), { right: false, says: 'the first. It gave 1, and should give 2. 1 of 2 are right.' }, code);
+    assert.doesNotMatch(readOutput(stdout).words, /@/);
+  }
 });
 
 test('a program that breaks before its checks says what it said, and a run kept from before is shown as it was', () => {

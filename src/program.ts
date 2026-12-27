@@ -186,13 +186,23 @@ function tooLarge(kind: Frames['kind'], name: string, rows: readonly number[][])
 /** Where the checks begin, as `joined` has it printed. It is at the end of a line of words where the program did not end its last. */
 const BEGIN = /@checks(?:\r?\n|$)/;
 
+/** A line printed once the checks have begun, as two where a check speaks after other text: what a check calls may print with no line end, and
+ *  the check would be taken for words and not be counted. One that begins as a check does is whole, whatever its sentence holds. */
+function apart(line: string): string[] {
+  const at = /^@(?:ok|no|result)\b/.test(line) ? 0 : line.search(/@(?:ok|no|result) /);
+  return at > 0 ? [line.slice(0, at), line.slice(at)] : [line];
+}
+
 /** What was printed, read. The checks call the program with lists of their own, so once they begin, a picture the program printed gets
  *  nothing more: what is seen is what the program drew, as after Run. Output with no such line, as of a run kept from before, is read as one. */
 export function readOutput(output: string): Read {
   const begin = BEGIN.exec(output);
-  // Without the mark every line is as it would be had nothing been printed there.
-  const lines = (begin ? output.slice(0, begin.index) + output.slice(begin.index + begin[0].length) : output).split('\n');
-  const checksAt = begin ? output.slice(0, begin.index).split('\n').length - 1 : Infinity;
+  const lines = output.slice(0, begin?.index).split('\n');
+  // The mark is taken out whole where it is a line of its own. After other text its line end stays, and that text is a line.
+  if (begin && lines.at(-1) === '') lines.pop();
+  const checksAt = begin ? lines.length : Infinity;
+  // Not push(...), which breaks on very many lines.
+  if (begin) for (const line of output.slice(begin.index + begin[0].length).split('\n')) for (const one of apart(line)) lines.push(one);
   /** The pictures the program itself printed, drawn or too large, once its checks have begun. */
   let own: ReadonlySet<string> = new Set();
   const words: string[] = [];
