@@ -1,16 +1,15 @@
-// The keyboard and the lines of the tree: where it goes once what had it is gone, and which lines F2 and Delete mean something on. Nothing
-// is drawn here, and the page is handed in, so that the tests can stand in for it.
+// The keyboard and the lines of the tree: where it goes once what had it is gone, which menu a line has, and where a key acts on the line
+// it is pressed on. Nothing is drawn here, and the page is handed in, so that the tests can stand in for it.
 
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import { typesText } from '../../moonglass/src/core/keyboard.ts';
-import { lineOf } from './dropping.ts';
-import { isNewLine } from './newlessons.ts';
+import { lineOf, ofLine, projectOf } from './dropping.ts';
 
 /** How long what was pressed may take to go: a notice and a list leave softly, and the keyboard is nowhere only once they are gone. */
 const GOING_MS = 1000;
 
 export interface Landing {
-  page: Pick<Document, 'activeElement' | 'body' | 'querySelector'>;
+  page: Pick<Document, 'activeElement' | 'body' | 'querySelector' | 'querySelectorAll'>;
   frame: (then: () => void) => void;
   now: () => number;
 }
@@ -33,15 +32,70 @@ export function landOn(part: string, front: () => HTMLElement | null, { page, fr
   frame(look);
 }
 
-/** Where F2 and Delete act: wherever nothing is typed, but for a line that offers new lessons, which has no name and is nothing to delete. */
-export const NAMED = 'not-typing-and-named';
-export function namedContext({ contexts }: Pick<MoonGlass, 'contexts'>): string {
+/** The menu a line of the tree has, by the line alone: the tree opens it, and the keys do what stands in it. A section of a lesson, an
+ *  output of a file, the line of lessons kept from before and the one that offers new lessons have none. */
+export type LineMenu = 'project' | 'part' | 'component';
+export function menuOf(line: string | null): LineMenu | null {
+  if (projectOf(line) !== null) return 'project';
+  if (!line || !/^[pc]:/.test(line)) return null;
+  const { component, output } = ofLine(line);
+  return component === null ? 'part' : output ? null : 'component';
+}
+
+const TREE = '.mf-projects';
+const LINES = `${TREE} [data-line]`;
+/** The line of the tree the keyboard is on, or null where it is anywhere else. */
+export const heldLine = (at: Element | null | undefined): string | null => at?.closest(LINES)?.getAttribute('data-line') ?? null;
+
+/** Read before a line is deleted: `gone`, called after, gives the keyboard to the line that took its place, the next one that was not
+ *  under it, or the one before it at the end; `back`, called once it was put back, gives it to the line itself. Where something else
+ *  keeps the keyboard, as code that is being written, it stays there. */
+export function leaving(line: string, { page, frame, now }: Landing = here()): { gone: () => void; back: () => void } {
+  const idOf = (row: Element) => row.getAttribute('data-line')!;
+  const rows = () => [...page.querySelectorAll<HTMLElement>(LINES)];
+  const drawn = rows();
+  const held = page.activeElement?.closest(LINES);
+  const row = drawn.find((one) => one === held && idOf(one) === line) ?? drawn.find((one) => idOf(one) === line);
+  const beside: string[] = [];
+  if (row) {
+    const tree = drawn.filter((one) => one.closest(TREE) === row.closest(TREE));
+    const deep = (one: Element) => Number(one.getAttribute('aria-level'));
+    const at = tree.indexOf(row);
+    let next = at + 1;
+    while (tree[next] && deep(tree[next]!) > deep(row)) next++;
+    beside.push(...[...tree.slice(next), ...tree.slice(0, at).reverse()].map(idOf));
+  }
+  const land = (lines: readonly string[], isReady: (there: readonly string[]) => boolean) => {
+    const until = now() + GOING_MS;
+    // Free where the person did not put it: nowhere, or in the tree, or where the kit puts it, by a mark, as a view is opened. Where the
+    // part that is open is deleted another is opened, and its page is given the keyboard before the tree is drawn again.
+    const isFree = () => {
+      const at = page.activeElement;
+      return !at || at === page.body || at.closest('[data-opened]') !== null || (at.closest(TREE) !== null && !typesText(at));
+    };
+    const look = () => {
+      if (isFree()) {
+        const all = rows();
+        const there = all.map(idOf);
+        const to = isReady(there) ? lines.find((one) => there.includes(one)) : undefined;
+        // The tree may be drawn twice, one of them folded away, and a line in that one takes no keyboard.
+        for (const one of all.filter((each) => idOf(each) === to)) {
+          one.focus();
+          if (page.activeElement === one) return;
+        }
+      }
+      if (now() < until) frame(look);
+    };
+    frame(look);
+  };
+  return { gone: () => land(beside, (there) => !there.includes(line)), back: () => land([line], () => true) };
+}
+
+/** On a line of the tree: a key bound here comes before the same key bound for what is open. F2 and Delete are bound here alone, so that
+ *  a stray key anywhere else neither renames nor takes away. */
+export const ON_LINE = 'on-a-line';
+export function lineContext({ contexts }: Pick<MoonGlass, 'contexts'>): string {
   const plain = () => contexts.get('not-typing');
-  contexts.add({
-    id: NAMED,
-    name: 'While nothing is typed, and not on new lessons that are offered',
-    depth: plain()?.depth ?? 1,
-    applies: (at, event) => (plain()?.applies(at, event) ?? !typesText(at)) && !isNewLine(at?.closest('[data-line]')?.getAttribute('data-line') ?? null),
-  });
-  return NAMED;
+  contexts.add({ id: ON_LINE, name: 'On a line of Projects', depth: (plain()?.depth ?? 1) + 1, applies: (at, keys) => (plain()?.applies(at, keys) ?? !typesText(at)) && heldLine(at) !== null });
+  return ON_LINE;
 }

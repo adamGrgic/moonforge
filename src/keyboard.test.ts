@@ -1,15 +1,17 @@
-// Where the keyboard is once what had it is gone, and what F2 and Delete do on the line that offers new lessons. No test here has a page:
-// a few elements stand in for it, which take the keyboard and lose it as a browser's do. That the kit's own notice takes its button away so
-// is seen in a page alone.
+// Where the keyboard is once what had it is gone, which menu a line has, and where a key is of a line (what each does there is in
+// placecommands.test.ts). No test here has a page: a few elements stand in for it, which take the keyboard and lose
+// it as a browser's do. That the kit's own notice takes its button away so is seen in a page alone.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { MoonGlass } from '../../moonglass/src/core/app.ts';
 import { dock, group } from '../../moonglass/src/core/dock.ts';
-import { lineOf } from './dropping.ts';
-import { landOn, type Landing, NAMED, namedContext } from './keyboard.ts';
+import { beforeLine } from './before.ts';
+import { lineOf, projectLine } from './dropping.ts';
+import { landOn, type Landing, lineContext, menuOf, ON_LINE } from './keyboard.ts';
 import { newLine } from './newlessons.ts';
+import { sectionLine } from './page.ts';
 
 (globalThis as { CSS?: unknown }).CSS ??= { escape: (text: string) => text };
 
@@ -90,17 +92,24 @@ test('new lessons put in, left, undone or put in by another window before leave 
   assert.match(newLessons, /bench\.tell\(\);\n    land\(\);$/);
 });
 
-test('F2 and Delete do nothing on the line that offers new lessons, and on any other what they did', () => {
+test('a key of a line is of every line of Projects, before the same key of the whole app, and of nothing anywhere else', () => {
   const app = new MoonGlass(dock(group('only', ['lesson'])));
   app.contexts.add({ id: 'not-typing', name: 'While nothing is typed', depth: 1, applies: (at) => (at as unknown as { typed?: boolean } | null)?.typed !== true });
-  for (const id of ['component.rename', 'component.remove']) app.commands.add({ id, name: id, run: () => {} });
-  const context = namedContext(app);
-  assert.equal(context, NAMED);
-  app.keymaps.add({ id: 'names', bindings: [{ keys: 'f2', command: 'component.rename', context, layer: 'builtin' }, { keys: 'delete', command: 'component.remove', context, layer: 'builtin' }] } as Parameters<typeof app.keymaps.add>[0]);
-  const at = (line: string | null, typed = false) => ({ typed, closest: (which: string) => (which === '[data-line]' && line !== null ? { getAttribute: () => line } : null) }) as unknown as Element;
-  const does = (where: Element) => ['f2', 'delete'].map((key) => app.pressed(key, where)?.command ?? null);
-  assert.deepEqual(does(at(newLine('p-1', 'numbers'))), [null, null]);
-  for (const line of [lineOf('p-1'), lineOf('p-1', 'f-loop'), null]) assert.deepEqual(does(at(line)), ['component.rename', 'component.remove'], String(line));
-  assert.deepEqual(does(at(null, true)), [null, null], 'nor where something is typed');
-  assert.match(readFileSync(new URL('./placecommands.ts', import.meta.url), 'utf8'), /bind\(\{ f2: 'component\.rename', delete: 'component\.remove' \}, namedContext\(app\)\);/);
+  const context = lineContext(app);
+  assert.equal(context, ON_LINE);
+  const bindings = [['delete', 'line.remove', context], ['alt+shift+d', 'line.copy', context], ['alt+shift+d', 'component.copy', 'anywhere']].map(([keys, command, context]) => ({ keys, command, context, layer: 'builtin' }));
+  for (const { command } of bindings) app.commands.add({ id: command!, name: command!, run: () => {} });
+  app.keymaps.add({ id: 'names', bindings } as Parameters<typeof app.keymaps.add>[0]);
+  const at = (line: string | null, typed = false) => ({ typed, closest: (which: string) => (which === '.mf-projects [data-line]' && line !== null ? { getAttribute: () => line } : null) }) as unknown as Element;
+  const does = (where: Element) => ['delete', 'alt+shift+d'].map((key) => app.pressed(key, where)?.command ?? null);
+  for (const line of [projectLine('w-1'), lineOf('p-1'), lineOf('p-1', 'f-loop'), sectionLine(1), beforeLine('p-1', null), newLine('p-1', 'numbers')]) assert.deepEqual(does(at(line)), ['line.remove', 'line.copy'], line);
+  assert.deepEqual(does(at(null)), [null, 'component.copy']);
+  assert.deepEqual(does(at(lineOf('p-1'), true)), [null, 'component.copy'], 'nor where something is typed');
+});
+
+test('a line has the menu of what it is, and a section, an output, old lessons and new ones have none', () => {
+  assert.deepEqual([projectLine('w-1'), lineOf('p-1'), lineOf('p-1', 'f-loop')].map(menuOf), ['project', 'part', 'component']);
+  assert.deepEqual([sectionLine(1), sectionLine(1, lineOf('p-1', 'l-loop')), `${lineOf('p-1', 'loop')}:registers`, beforeLine('p-1', null), beforeLine('p-1', 'f-1'), newLine('p-1', 'numbers'), '', null].map(menuOf), Array(8).fill(null));
+  // The tree asks the same of a line as the keys do, so that no key does what the line's own menu has not.
+  assert.match(readFileSync(new URL('./projects.tsx', import.meta.url), 'utf8'), /lineMenu=\{\(node\) => menuOf\(node\.id\)\}/);
 });

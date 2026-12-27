@@ -31,6 +31,13 @@ export const LEVEL: Readonly<Record<string, Level>> = {
   'component.copy': act('copy'),
   'component.remove': act('remove', 'id=ID'),
   'component.move': act('move', 'id=ID into=ID, into=top, to=ID, to=project'),
+  // The keys on a line of the Projects tree, which do what stands in that line's menu.
+  'line.rename': act('rename', 'id=ID, part=ID, project=ID'),
+  'line.remove': act('remove', 'id=ID, part=ID, project=ID'),
+  'line.copy': act('copy'),
+  'line.notebook': act('open', 'panel=notebook'),
+  'line.project.rename': act('rename', 'project=ID'),
+  'line.project.remove': act('remove', 'project=ID'),
   'part.new': act('part'),
   'part.rename': act('rename', 'part=ID'),
   'part.remove': act('remove', 'part=ID'),

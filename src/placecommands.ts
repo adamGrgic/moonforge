@@ -7,7 +7,7 @@ import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import { firstShownStop } from '../../moonglass/src/core/keyboard.ts';
 import type { Bench } from './bench.ts';
 import { moveIn } from './changing.ts';
-import { landOn, namedContext } from './keyboard.ts';
+import { heldLine, landOn, leaving, lineContext, type LineMenu, menuOf } from './keyboard.ts';
 import { howMany, offerSaid, putNew } from './newlessons.ts';
 import { askNewLessons } from './newlessonsview.tsx';
 import { UNDO_MS } from './notices.ts';
@@ -54,10 +54,14 @@ export function placeCommands(on: PlacesOn): { staying: (go: () => void) => void
     on.returning(go);
     if (there) app.openView('projects');
   };
-  const undone = (name: string, back: (() => void) | string) => {
-    if (typeof back === 'string') app.toasts.add(back, { kind: 'error' });
-    else app.toasts.add(`${name} was deleted`, { ms: UNDO_MS, action: { label: 'Undo', run: () => staying(back) } });
+  /** Says what was deleted, with Undo, or why it was not. Deleted from its line in the tree, `keys` gives the keyboard to the line that
+   *  took its place, and after Undo to the one that came back. */
+  const undone = (name: string, back: (() => void) | string, keys: ReturnType<typeof leaving> | null = null) => {
+    if (typeof back === 'string') return void app.toasts.add(back, { kind: 'error' });
+    app.toasts.add(`${name} was deleted`, { ms: UNDO_MS, action: { label: 'Undo', run: () => (staying(back), keys?.back()) } });
+    keys?.gone();
   };
+  const keysFrom = (line: string | null) => (line === null ? null : leaving(line));
   const gone = (count: number, what: string) => `${count === 1 ? `Its ${what} goes` : `Its ${count} ${what}s go`} with it. You can undo it right after.`;
   const sure = (name: string, says: string) => askSure({ title: `Delete ${name}?`, says, does: 'Delete', cancel: 'Keep it', danger: true });
   const doing = (go: () => (() => void) | string): (() => void) | string => {
@@ -67,9 +71,10 @@ export function placeCommands(on: PlacesOn): { staying: (go: () => void) => void
   };
   const partOf = (id: string) => places.ownerOf(id).parts.find((one) => one.id === id) ?? places.part;
   const renamePart = (id = places.part.id) => void named(`Rename ${partOf(id).name}`, 'Rename', partOf(id).name, places.ownerOf(id).parts, id, (name) => places.renamePart(name, id));
-  const removePart = (id = places.part.id) => {
+  const removePart = (id = places.part.id, line: string | null = null) => {
     const { name } = partOf(id);
-    undone(name, doing(() => places.removePart(id)));
+    const keys = keysFrom(line);
+    undone(name, doing(() => places.removePart(id)), keys);
   };
   // The renames that would put the person's names into the convention, each chosen or left: nothing else renames what they typed.
   /** How many were renamed, or null where none was. */
@@ -123,9 +128,10 @@ export function placeCommands(on: PlacesOn): { staying: (go: () => void) => void
   app.commands.add({ id: 'part.remove', name: 'Delete this part', paletteOnly: true, run: () => removePart() });
   const renameProject = ({ id, name: was } = places.project) => void named(`Rename ${was}`, 'Rename', was, places.projects, id, (name) => places.renameProject(name, id));
   /** With all its parts, so it is asked of first. It can be put back for as long as that is offered. */
-  const removeProject = async ({ id, name, parts } = places.project) => {
+  const removeProject = async ({ id, name, parts } = places.project, line: string | null = null) => {
     if (places.projects.length > 1 && !(await sure(name, gone(parts.length, 'part')))) return;
-    undone(name, doing(() => places.removeProject(id)));
+    const keys = keysFrom(line);
+    undone(name, doing(() => places.removeProject(id)), keys);
   };
   // Made by the agent's own act at the end of the tree, where the person sees it, and named at once: what they type is kept as typed.
   const lineOfProject = (id: string) => document.querySelector<HTMLElement>(`.mf-projects [data-line="${CSS.escape(projectLine(id))}"]`);
@@ -201,14 +207,15 @@ export function placeCommands(on: PlacesOn): { staying: (go: () => void) => void
     id: 'project',
     title: 'A project',
     items: (line) => {
-      const of = places.projects.find(({ id }) => id === projectOf(line)) ?? places.project;
+      const of = line === null ? places.project : places.projects.find(({ id }) => id === projectOf(line));
+      if (!of) return [];
       return [
         ...nameUpdate('project', of.id),
         { id: 'rename', label: 'Rename…', run: () => renameProject(of) },
         { id: 'add', label: 'Add', items: [adding(() => staying(() => places.go(of.id)), 'part.new', 'Part…'), { kind: 'separator' }, ...addIn(() => staying(() => places.go(of.id))), { kind: 'separator' }, adding(() => {}, 'project.new', 'Project…')] },
         ...(places.workspaces.length > 1 ? [{ id: 'move', label: 'Move to', items: places.workspaces.filter((one) => one.id !== places.workspace.id).map(({ id, name }) => ({ id: `to-${id}`, label: name, run: () => moveProject(of, id) })) }] : []),
         { kind: 'separator' },
-        { id: 'remove', label: 'Delete…', danger: true, run: () => void removeProject(of) },
+        { id: 'remove', label: 'Delete…', danger: true, run: () => void removeProject(of, line) },
       ];
     },
   });
@@ -228,22 +235,25 @@ export function placeCommands(on: PlacesOn): { staying: (go: () => void) => void
     reveal(made.id);
     app.openView('lesson');
   };
-  const rename = async (one: Component | null) => {
+  const rename = async (one: Component | null, part = places.part) => {
     if (!one) return say('Choose something under Projects first.');
-    const name = await askWords({ title: `Rename ${one.name}`, label: 'Name', value: one.name, does: 'Rename', refuse: (said) => bench.tree.refuses(said, one.in, one.id) });
-    if (name) bench.tree.rename(one.id, name);
+    const name = await askWords({ title: `Rename ${one.name}`, label: 'Name', value: one.name, does: 'Rename', refuse: (said) => treeOf(part).refuses(said, one.in, one.id) });
+    if (name) (treeOf(part).rename(one.id, name), bench.tell());
   };
   const copy = (one: Component | null) => {
     const made = one && bench.tree.copy(one.id);
     if (made) reveal(made.id);
     else say('Only code is copied.');
   };
-  const remove = (one: Component | null) => {
+  const remove = (one: Component | null, part = places.part, line: string | null = null) => {
     if (!one) return say('Choose something under Projects first.');
-    const { tree } = bench;
-    const taken = tree.remove(one.id);
-    if (typeof taken === 'string') app.toasts.add(taken, { kind: 'error' });
-    else app.toasts.add(`${one.name} was deleted`, { ms: UNDO_MS, action: { label: 'Undo', run: () => tree.putBack(taken) } });
+    const keys = keysFrom(line);
+    const taken = treeOf(part).remove(one.id);
+    if (typeof taken === 'string') return void app.toasts.add(taken, { kind: 'error' });
+    bench.tell();
+    // The tree is asked for again: the part may have been left, or gone to, since.
+    app.toasts.add(`${one.name} was deleted`, { ms: UNDO_MS, action: { label: 'Undo', run: () => (treeOf(part).putBack(taken), bench.tell(), keys?.back()) } });
+    keys?.gone();
   };
   /** Where things of the open part may go: the top of it, a folder of it that is in none of them, and another part of its project,
    *  each with its name. */
@@ -297,23 +307,47 @@ export function placeCommands(on: PlacesOn): { staying: (go: () => void) => void
   app.commands.add({ id: 'component.remove', name: 'Delete what is open', run: () => remove(chosenNow()) });
   app.commands.add({ id: 'component.move', name: 'Move what is open…', paletteOnly: true, run: () => void moveThing(chosenNow()) });
   bind({ 'alt+shift+1': 'new.assembly', 'alt+shift+2': 'new.shader', 'alt+shift+3': 'new.folder', 'alt+shift+4': 'new.recipe', 'alt+shift+x': 'new.program', 'alt+shift+9': 'new.lesson', 'alt+shift+0': 'new.notebook', 'alt+m': 'notebook.open', 'alt+shift+h': 'panel.notebook', 'alt+shift+i': 'panel.artifacts', 'alt+shift+d': 'component.copy' });
-  bind({ f2: 'component.rename', delete: 'component.remove' }, namedContext(app));
+  // On a line of the tree a key does what stands in that line's own menu, by running it, and where that has no such line it does nothing:
+  // it never falls back to what is open, which may be another. `only` is the one kind of line that a key of a project means something on.
+  const onLine = (item: string, several: string, only?: LineMenu) => () => {
+    const line = heldLine(document.activeElement);
+    if (line === null) return say('Go to a line under Projects by the arrow keys first.');
+    if (on.chosenLines().length > 1) return say(`${several} Choose one.`);
+    const menu = menuOf(line);
+    if (!menu || (only && menu !== only)) return;
+    for (const one of app.menus.get(menu)!.items(line)) if ('run' in one && one.id === item) return void one.run?.();
+  };
+  // The sheet of keys is made of these names, so each says what its key does and where. Each has a key, and none is for the palette alone.
+  app.commands.add({ id: 'line.rename', name: 'Rename the line the keyboard is on, under Projects…', run: onLine('rename', 'Rename takes one line at a time.') });
+  app.commands.add({ id: 'line.remove', name: 'Delete the line the keyboard is on, under Projects', run: onLine('remove', 'Delete takes one line at a time.') });
+  app.commands.add({ id: 'line.copy', name: 'Copy the line the keyboard is on, under Projects', run: onLine('copy', 'Copy takes one line at a time.') });
+  app.commands.add({ id: 'line.notebook', name: 'See the line the keyboard is on, under Projects, as a notebook', run: onLine('notebook', 'A notebook is of one line at a time.') });
+  app.commands.add({ id: 'line.project.rename', name: 'Rename the project the keyboard is on, under Projects…', run: onLine('rename', 'Rename takes one line at a time.', 'project') });
+  app.commands.add({ id: 'line.project.remove', name: 'Delete the project the keyboard is on, under Projects…', run: onLine('remove', 'Delete takes one line at a time.', 'project') });
+  bind({ 'f2': 'line.rename', 'delete': 'line.remove', 'alt+shift+d': 'line.copy', 'alt+m': 'line.notebook', 'alt+shift+m': 'line.project.rename', 'alt+shift+delete': 'line.project.remove' }, lineContext(app));
   const NEW = { assembly: 'Assembly file…', shader: 'Shader…', recipe: 'Recipe…', program: 'Program…', folder: 'Folder…' } as const;
   const KINDS = ['assembly', 'shader', 'recipe', 'program', 'folder'] as const;
   const newIn = (into?: string | null) => KINDS.map((kind) => ({ id: `new-${kind}`, label: NEW[kind], run: () => void create(kind, into) }));
   /** A line that adds something, where `first` has gone to: a project, or a part of one. */
   const adding = (first: () => void, command: string, label: string) => ({ id: command.replace('.', '-'), label, run: () => (first(), app.commands.get(command)!.run()) });
   const addIn = (first: () => void) => [adding(first, 'new.lesson', 'Lesson…'), adding(first, 'new.notebook', 'Notebook…'), ...KINDS.map((kind) => ({ id: `new-${kind}`, label: NEW[kind], run: () => (first(), void create(kind, null)) }))];
-  // A line of another part is of that one: it is gone to first.
+  // A line of another part is of that one: it is gone to first by what shows or makes something there (`there`). What renames or deletes
+  // is done where it is (`inPlace`), and what is open stays open.
   const lineMenu = (line: string | null) => {
     const { part, component } = ofLine(line ?? '');
-    return { component, there: (work: (one: Component | null) => void) => () => (places.goTo(part), work(bench.tree.get(component))) };
+    const of = places.partOf(part);
+    return {
+      component,
+      thing: of && treeOf(of).get(component),
+      there: (work: (one: Component | null) => void) => () => (places.goTo(part), work(bench.tree.get(component))),
+      inPlace: (work: (one: Component | null, part?: Part) => void) => () => (of ? work(treeOf(of).get(component), of) : work(null)),
+    };
   };
   app.menus.add({
     id: 'component',
     title: 'A component',
     items: (line) => {
-      const { component, there } = lineMenu(line);
+      const { component, thing, there, inPlace } = lineMenu(line);
       const one = ofLine(line ?? '').part === places.part.id ? bench.tree.get(component) : null;
       const folder = one?.kind === 'folder';
       return [
@@ -325,10 +359,10 @@ export function placeCommands(on: PlacesOn): { staying: (go: () => void) => void
         }) }] : []),
         ...(folder ? [{ id: 'add', label: 'Add', items: newIn(component) }] : [{ id: 'open', label: 'Open', run: there((each) => each && reveal(each.id)) }]),
         { kind: 'separator' },
-        { id: 'rename', label: 'Rename…', run: there((each) => void rename(each)) },
+        { id: 'rename', label: 'Rename…', run: inPlace((each, part) => void rename(each, part)) },
         ...(isCode(one) ? [{ id: 'copy', label: 'Copy', run: there(copy) }] : []),
         ...(one && placesFor(movedWith(one)).length ? [{ id: 'move', label: movedWith(one).length > 1 ? `Move ${movedWith(one).length} to` : 'Move to', items: placesFor(movedWith(one)).map((to) => ({ id: `to-${to.id}`, label: to.name, run: () => moveTo(movedWith(one), to) })) }] : []),
-        ...(one?.kind === 'conversation' ? [] : [{ id: 'remove', label: 'Delete', danger: true, run: there(remove) }]),
+        ...(thing?.kind === 'conversation' ? [] : [{ id: 'remove', label: 'Delete', danger: true, run: inPlace((each, part) => remove(each, part, line)) }]),
       ];
     },
   });
@@ -343,7 +377,7 @@ export function placeCommands(on: PlacesOn): { staying: (go: () => void) => void
         ...(places.newLessons().some((one) => one.part.id === ofLine(line ?? '').part) ? [{ id: 'new-lessons', label: 'New lessons…', run: () => void newLessons(ofLine(line ?? '').part) }] : []),
         { id: 'add', label: 'Add', items: [...addIn(there(() => {})), { kind: 'separator' }, adding(there(() => {}), 'part.new', 'Part…')] },
         { kind: 'separator' },
-        { id: 'remove', label: 'Delete', danger: true, run: () => removePart(ofLine(line ?? '').part) },
+        { id: 'remove', label: 'Delete', danger: true, run: () => removePart(ofLine(line ?? '').part, line) },
       ];
     },
   });
