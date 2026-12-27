@@ -171,6 +171,15 @@ test('the index, the lesson and what it comes to fit beside each other in any wi
   assert.match(css, /\.mf-printed \{[^}]*white-space: pre-wrap;[^}]*overflow-wrap: anywhere;/, 'and a long line is wrapped there, as where there is more room');
 });
 
+// Where the words are drawn is seen in a page alone: here it is only that they leave the heading the room the tree leaves it.
+test('the words said where a search finds nothing leave the heading of the index the same room as the tree does', () => {
+  const css = readFileSync(new URL('./app.css', import.meta.url), 'utf8');
+  const [, parts = '', room] = /^\[data-page\] \.pg-left > \.mf-projects :is\(([^)]*)\) \{\s*margin-top: (\d+)px;/m.exec(css) ?? [];
+  assert.deepEqual(parts.split(', '), ['.mg-outline-tree', '.mg-outline-none']);
+  const tall = Number(/^\.mf-level \{[^}]*\n  height: (\d+)px;/m.exec(css)?.[1]);
+  assert.ok(Number(room) >= tall, `${room} px for a heading of ${tall}`);
+});
+
 test('a panel opened by its key on the page is a tab of the column where it is one', () => {
   assert.equal(besideFor('registers'), 'registers');
   assert.equal(besideFor('picture'), 'picture');

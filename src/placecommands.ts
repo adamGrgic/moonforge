@@ -7,7 +7,7 @@ import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import { firstShownStop } from '../../moonglass/src/core/keyboard.ts';
 import type { Bench } from './bench.ts';
 import { moveIn } from './changing.ts';
-import { heldLine, landOn, leaving, lineContext, type LineMenu, menuOf } from './keyboard.ts';
+import { chosenLines, heldLine, landOn, leaving, lineContext, type LineMenu, menuOf } from './keyboard.ts';
 import { howMany, offerSaid, putNew } from './newlessons.ts';
 import { askNewLessons } from './newlessonsview.tsx';
 import { UNDO_MS } from './notices.ts';
@@ -34,8 +34,6 @@ export interface PlacesOn {
   offerTidy: boolean;
   treeOf: Parameters<typeof tidyNames>[1];
   reveal: (id: string) => void;
-  /** The lines of the tree chosen together, in the order they are drawn. */
-  chosenLines: () => readonly string[];
   /** Whether the key that is heard is one still held down, which says itself again some thirty times a second. */
   repeats: () => boolean;
   /** Goes to another place, where it was left (tabbing.ts). */
@@ -281,7 +279,7 @@ export function placeCommands(on: PlacesOn): { staying: (go: () => void) => void
   };
   /** What is moved: the things of the open part chosen together where `one` is among them, or `one` alone. */
   const movedWith = (one: Component): Component[] => {
-    const all = on.chosenLines().map(ofLine).filter((each) => each.part === places.part.id && each.component && !each.output).map((each) => bench.tree.get(each.component)!).filter(Boolean);
+    const all = chosenLines().map(ofLine).filter((each) => each.part === places.part.id && each.component && !each.output).map((each) => bench.tree.get(each.component)!).filter(Boolean);
     return all.length > 1 && all.some((each) => each.id === one.id) ? all : [one];
   };
   const moveThing = async (one: Component | null) => {
@@ -318,7 +316,7 @@ export function placeCommands(on: PlacesOn): { staying: (go: () => void) => void
   const onLine = (item: string, several: string, only?: LineMenu) => () => {
     const line = heldLine(document.activeElement);
     if (line === null) return say('Go to a line under Projects by the arrow keys first.');
-    if (on.chosenLines().length > 1) return say(`${several} Press Escape to let the others go.`);
+    if (chosenLines(document.activeElement).length > 1) return say(`${several} Press Escape to let the others go.`);
     const menu = menuOf(line);
     if (!menu || (only && menu !== only)) return;
     for (const one of app.menus.get(menu)!.items(line)) if ('run' in one && one.id === item) return void one.run?.();
@@ -356,6 +354,9 @@ export function placeCommands(on: PlacesOn): { staying: (go: () => void) => void
       const { component, thing, there, inPlace } = lineMenu(line);
       const one = ofLine(line ?? '').part === places.part.id ? bench.tree.get(component) : null;
       const folder = one?.kind === 'folder';
+      // As many are moved as the menu says, whatever is chosen by the time it is answered.
+      const ones = one ? movedWith(one) : [];
+      const to = one ? placesFor(ones) : [];
       return [
         ...(one && (folder || isCode(one) || one.kind === 'lesson') ? [{ id: 'notebook', label: 'See as a notebook', run: there((each) => {
           const first = each?.kind === 'folder' ? bench.tree.children(each.id).find((inside) => inside.kind === 'lesson' || isCode(inside)) : each;
@@ -367,7 +368,7 @@ export function placeCommands(on: PlacesOn): { staying: (go: () => void) => void
         { kind: 'separator' },
         { id: 'rename', label: 'Rename…', run: inPlace((each, part) => void rename(each, part)) },
         ...(isCode(one) ? [{ id: 'copy', label: 'Copy', run: there(copy) }] : []),
-        ...(one && placesFor(movedWith(one)).length ? [{ id: 'move', label: movedWith(one).length > 1 ? `Move ${movedWith(one).length} to` : 'Move to', items: placesFor(movedWith(one)).map((to) => ({ id: `to-${to.id}`, label: to.name, run: () => moveTo(movedWith(one), to) })) }] : []),
+        ...(to.length ? [{ id: 'move', label: ones.length > 1 ? `Move ${ones.length} to` : 'Move to', items: to.map((each) => ({ id: `to-${each.id}`, label: each.name, run: () => moveTo(ones, each) })) }] : []),
         ...(thing?.kind === 'conversation' ? [] : [{ id: 'remove', label: 'Delete', danger: true, run: inPlace((each, part) => remove(each, part, line)) }]),
       ];
     },

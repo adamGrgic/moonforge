@@ -2505,12 +2505,13 @@ html:root {
 }
 
 /* On the page the column begins with the Outline's search, level with the page's title, then the level the index is of, with its chevron
-   up where there is a level above, then the index; the level's head stands in the room left over the index. */
+   up where there is a level above, then the index; the level's head stands in the room left over the index, and over the words that stand
+   there instead where a search finds nothing. */
 [data-page] .pg-left > .mf-projects {
   position: relative;
   padding-top: var(--mf-column-top, 8px);
 }
-[data-page] .pg-left > .mf-projects .mg-outline-tree {
+[data-page] .pg-left > .mf-projects :is(.mg-outline-tree, .mg-outline-none) {
   margin-top: 34px;
 }
 .mf-level {

@@ -49,6 +49,25 @@ const SEARCH = '.mg-outline input';
 /** The line of the tree the keyboard is on, or null where it is anywhere else. */
 export const heldLine = (at: Element | null | undefined): string | null => at?.closest(LINES)?.getAttribute('data-line') ?? null;
 
+/** The lines each tree said last that are chosen together in it. The page may draw two trees, and what one says is of that one alone. */
+const TOLD = new WeakMap<Element, readonly string[]>();
+export const tellChosen = (tree: Element, lines: readonly string[]): void => void TOLD.set(tree, lines);
+/** The tree that had the keyboard or was pressed last: a menu, or the list of commands, takes the keyboard from it. */
+let used: Element | null = null;
+export const usedTree = (tree: Element | null): void => void (used = tree);
+/** The lines chosen in the tree that `at` is in, in the order they are drawn, or with none given in the one used last. It is what the tree
+ *  shows now: what it said may be of before. A line that is chosen and not drawn, as while something is searched for, is known by what
+ *  the tree said alone, as long as that agrees with all it shows. */
+export function chosenLines(at?: Element | null): readonly string[] {
+  const tree = at?.closest(TREE) ?? (used?.isConnected ? used : null);
+  if (!tree) return [];
+  const rows = [...tree.querySelectorAll('[data-line]')].map((row) => ({ line: row.getAttribute('data-line')!, on: row.getAttribute('aria-selected') === 'true' }));
+  const shown = rows.filter((one) => one.on).map((one) => one.line);
+  const told = TOLD.get(tree) ?? [];
+  const agrees = shown.every((line) => told.includes(line)) && !rows.some((one) => !one.on && told.includes(one.line));
+  return agrees ? told : shown;
+}
+
 /** Read before a line is deleted: `gone`, called after, gives the keyboard to the line that took its place, the next one that was not
  *  under it, or the one before it at the end, and where a search found no other, to the search box; `back`, called once it was put back,
  *  gives it to the line itself. Where something else keeps the keyboard, as code that is being written, it stays there. */

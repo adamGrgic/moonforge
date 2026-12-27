@@ -486,6 +486,21 @@ const without = <T extends { id: string }>(all: readonly T[], id: string, open: 
 /** One put back among what there is now, at its place. */
 const again = <T extends { id: string }>(all: readonly T[], one: T, at: number): T[] => [...all.slice(0, at), one, ...all.slice(at)];
 
+/** What was deleted and may be put back: plain data, which can be written down. `of` is the project a part was of, or the workspace a
+ *  project was in. `order` is how all stood that were beside it, by their ids, with what had been deleted before and was not back: a number
+ *  would be another place once others are deleted or put back. `open` where it was the open one of them. */
+export type Gone = ({ kind: 'part'; one: Part; of: string } | { kind: 'project'; one: Project; of: string } | { kind: 'workspace'; one: Workspace; of: null }) & { order: readonly string[]; open: boolean };
+/** Where one goes among those there are: right after the nearest that stood before it, else before the nearest that stood after it, else
+ *  last. */
+const placeIn = (ids: readonly string[], id: string, order: readonly string[]): number => {
+  const stood = order.indexOf(id);
+  const before = order.slice(0, stood).findLast((one) => ids.includes(one));
+  if (before !== undefined) return ids.indexOf(before) + 1;
+  const after = order.slice(stood + 1).find((one) => ids.includes(one));
+  return after === undefined ? ids.length : ids.indexOf(after);
+};
+const backAmong = <T extends { id: string }>(all: readonly T[], one: T, order: readonly string[]): T[] => again(all, one, placeIn(all.map((each) => each.id), one.id, order));
+
 export class Places {
   private now: All;
   private readonly kept: Kept;
@@ -911,6 +926,33 @@ export class Places {
 
   // Each is taken out with all that is in it, which is kept, so that it can be put back among what was done since: how to, or why not.
 
+  /** What was deleted here and is not back, the last one last. */
+  gone: readonly Gone[] = [];
+  /** How all stand that are beside one another, by their ids, with those that are deleted where they would stand. */
+  private stood(all: readonly { id: string }[], kind: Gone['kind'], of: string | null): string[] {
+    const ids = all.map((one) => one.id);
+    for (const one of [...this.gone].reverse()) if (one.kind === kind && one.of === of && !ids.includes(one.one.id)) ids.splice(placeIn(ids, one.one.id, one.order), 0, one.one.id);
+    return ids;
+  }
+  private left(gone: Gone): () => void {
+    this.gone = [...this.gone, gone];
+    return () => this.putBack(gone);
+  }
+  /** Puts back what was deleted, and changes nothing else: in its old order among those that are there, and open where it was the open
+   *  one. What is here again already stays as it is, and where the project or workspace it was in is gone, nothing is put back. */
+  putBack(gone: Gone): void {
+    const { one, of, order, open } = gone;
+    const isIn = (all: readonly { id: string }[], id: string | null) => all.some((each) => each.id === id);
+    const projects = this.now.all.flatMap((each) => each.projects);
+    if (gone.kind === 'part' ? !isIn(projects, of) : gone.kind === 'project' && !isIn(this.now.all, of)) return;
+    const isHere = isIn(gone.kind === 'part' ? projects.find((each) => each.id === of)!.parts : gone.kind === 'project' ? projects : this.now.all, one.id);
+    this.gone = this.gone.filter((each) => each.kind !== gone.kind || each.one.id !== one.id);
+    if (isHere) return;
+    if (gone.kind === 'part') this.changedProject(gone.of, (each) => ({ ...each, parts: backAmong(each.parts, gone.one, order), last: open ? one.id : each.last }));
+    else if (gone.kind === 'project') this.changed(gone.of, (each) => ({ ...each, projects: backAmong(each.projects, gone.one, order), last: open ? one.id : each.last }));
+    else this.become({ ...this.now, at: open ? one.id : this.now.at, all: backAmong(this.now.all, gone.one, order) });
+  }
+
   removePart(id = this.part.id): (() => void) | string {
     const project = this.ownerOf(id);
     const at = project.parts.findIndex((one) => one.id === id);
@@ -918,11 +960,12 @@ export class Places {
     if (project.parts.length === 1) return 'A project has at least one part. Add another first.';
     const was = project.parts[at]!;
     const open = project.parts.find((one) => one.id === project.last)?.id ?? project.parts[0]!.id;
+    const order = this.stood(project.parts, 'part', project.id);
     this.changedProject(project.id, (one) => {
       const { rest, at: last } = without(one.parts, id, open);
       return { ...one, parts: rest, last };
     });
-    return () => this.changedProject(project.id, (one) => (one.parts.some((each) => each.id === id) ? one : { ...one, parts: again(one.parts, was, at), last: open === id ? id : one.last }));
+    return this.left({ kind: 'part', one: was, of: project.id, order, open: open === id });
   }
 
   removeProject(id = this.project.id): (() => void) | string {
@@ -932,11 +975,12 @@ export class Places {
     if (holder.projects.length === 1) return 'A workspace has at least one project. Add another first.';
     const was = holder.projects[at]!;
     const open = holder.projects.find((one) => one.id === holder.last)?.id ?? holder.projects[0]!.id;
+    const order = this.stood(holder.projects, 'project', holder.id);
     this.changed(holder.id, (one) => {
       const { rest, at: last } = without(one.projects, id, open);
       return { ...one, projects: rest, last };
     });
-    return () => this.changed(holder.id, (one) => (one.projects.some((each) => each.id === id) ? one : { ...one, projects: again(one.projects, was, at), last: open === id ? id : one.last }));
+    return this.left({ kind: 'project', one: was, of: holder.id, order, open: open === id });
   }
 
   removeWorkspace(id = this.now.at): (() => void) | string {
@@ -944,12 +988,10 @@ export class Places {
     const at = now.all.findIndex((one) => one.id === id);
     if (at < 0) return 'That workspace is not here any more.';
     if (now.all.length === 1) return 'There is always one workspace. Add another first.';
+    const order = this.stood(now.all, 'workspace', null);
     const { rest, at: open } = without(now.all, id, now.at);
     this.become({ ...now, at: open, all: rest });
-    return () => {
-      if (this.now.all.some((one) => one.id === id)) return;
-      this.become({ ...this.now, at: now.at === id ? id : this.now.at, all: again(this.now.all, now.all[at]!, at) });
-    };
+    return this.left({ kind: 'workspace', one: now.all[at]!, of: null, order, open: now.at === id });
   }
 
   /** A project, with all that was made in it, to the end of another workspace. Whoever was in it is in it still. What puts it back where
