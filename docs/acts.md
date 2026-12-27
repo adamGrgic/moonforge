@@ -38,6 +38,7 @@ only in the part before them. `./moonforge do` does the same acts from the comma
 | `sky.next` | Next background | `alt+k` | none: How Moonforge looks is the person’s own choice. |
 | `motion.turn` | Turn animations on or off | `alt+shift+a` | none: How Moonforge looks is the person’s own choice. |
 | `names.tidy` | Tidy names… |  | `tidy` |
+| `deleted.list` | Deleted… |  | `deleted` |
 | `part.new` | New part… | `alt+shift+t` | `part` |
 | `part.rename` | Rename this part… |  | `rename` (part=ID) |
 | `part.remove` | Delete this part |  | `remove` (part=ID) |
@@ -208,6 +209,7 @@ only in the part before them. `./moonforge do` does the same acts from the comma
 | A line of the Projects tree dragged to another place | `move` (id=ID into=ID at=N, to=ID) |
 | Lines of the Projects tree dropped between the parts of a project | `move` (id=ID to=project at=N) |
 | Put them in and Not now, of the new lessons a line at the end of a part offers | `offer` (part=ID take=true, take=false) |
+| Put back, in the list under Deleted… | `deleted` (id=ID) |
 | An artifact, in Artifacts | `see` |
 | Install, Try again and Remove of a pack, in Output | none: Only the person’s own press downloads a pack, accepting its maker’s licence; and only theirs removes what they installed. |
 | Show in the hall and See the new shift, on a lesson’s page | `open` (panel=hall) |
@@ -243,6 +245,7 @@ Each is said by `mw emit` of the app's act topic, as the agent is told: `act=NAM
 | `tune` | `line=3 name=opacity value=0.5` | Offers one value of one line of the recipe that is open, as This step sets it, as a change they can undo. screen.md lists what each command takes. |
 | `rename` | `id=ID name="Loops"` | Renames something of the part by its id, or a part, a project or a workspace (part=ID, project=ID, workspace=ID, with no id), as Rename does, and can be undone. A name is put into the convention, a file's is not; with exact=true it is kept as given: say it where the person asked for that name in so many words. |
 | `remove` | `id=ID` | Deletes something of the part by its id, a folder with all in it, or a part, a project or a workspace (part=ID, project=ID, workspace=ID, with no id), as Delete does, and can be undone. |
+| `deleted` | `id=ID` | Lists the last things that were deleted, by them or by you, each with its id here, as Deleted… in the Project menu does; with id=ID it puts that one back where it was, with its words and its done marks. It goes over nothing made since: where its name was taken it gets a free one, and where its place is gone it goes to the end of its part. |
 | `fresh` | `id=loop` | Puts a file back as it came, as Put this file back as it came does, and can be undone. A step that goes on from the one above is put back as it began: with their own code from there, as it is now, and what the step came with after it. |
 | `update` | `take=true` | Settles an update of the lesson that is open where both they and a newer version changed it: take=false keeps theirs, take=true takes the newer one. With part=ID or project=ID, the same of its name. |
 | `move` | `id=ID into=ID` | Moves something of the part by its id, or several in their order (id=A,B,C), each with all that is in it (a lesson's folder with its lesson and its files), as one change: into=ID puts it in a folder, into=top at the top of the part, to=ID in another part (at its top, or in its folder into=ID), and at=N makes it the Nth there. to=project makes each a part of the project the part is of (project=ID of another), as a drop between parts does: a folder becomes a part of its name holding what it held, and goes; a lesson or a file becomes a part holding it; at=N makes the first the Nth part. A project goes to another workspace with project=ID workspace=ID. A name it keeps stays as it is: Tidy names, after, numbers a series again. It can be undone. |

@@ -2061,6 +2061,60 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
   flex: 1;
 }
 
+/* What was deleted: a line for each, its name with Put back at its right, and under them what it is, where it stood and when it went. */
+.mf-deleted {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  list-style: none;
+  margin: 0;
+  max-height: 50vh;
+  overflow: auto;
+  padding: 0;
+}
+
+.mf-deleted li {
+  align-items: center;
+  column-gap: 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 5px 6px;
+}
+
+.mf-deleted li:hover {
+  background: color-mix(in srgb, var(--mg-text) 6%, transparent);
+}
+
+.mf-deleted button {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+.mf-deleted-name {
+  color: var(--mg-text);
+  overflow-wrap: anywhere;
+}
+
+.mf-deleted-where {
+  color: var(--mg-dim);
+  font-size: calc(var(--mg-size) * 0.9);
+  grid-column: 1;
+  overflow-wrap: anywhere;
+}
+
+.mf-deleted-waits {
+  color: var(--mg-text);
+  display: block;
+}
+
+/* What came of the last press, beside Close. */
+.mf-deleted-said {
+  color: var(--mg-dim);
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 /* The new lessons offered in a part of one's own: their names, a line each (newlessonsview.tsx). */
 .mf-new-lessons {
   color: var(--mg-text);

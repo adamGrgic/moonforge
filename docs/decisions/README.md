@@ -42,3 +42,4 @@
 | [0039](0039-a-lesson-is-turned-where-the-person-put-it.md) | A lesson whose place another took is turned where the person put it, also in a part of their own | accepted, superseded in part by [0040](0040-a-lesson-is-brought-up-where-the-person-put-it.md) (accepted) | 2026-12-26 |
 | [0040](0040-a-lesson-is-brought-up-where-the-person-put-it.md) | A lesson with nothing of theirs in it is brought up to what ships, also in a part of a person's own | accepted, superseded in part by [0041](0041-a-new-lesson-is-offered-where-the-person-put-its-course.md) (accepted) | 2026-12-26 |
 | [0041](0041-a-new-lesson-is-offered-where-the-person-put-its-course.md) | A new lesson of a course is offered in the part of a person's own where the course stands, and goes in at a press | accepted | 2026-12-27 |
+| [0042](0042-the-last-fifty-things-deleted-can-be-put-back.md) | The last fifty things deleted can be put back, also after a reload | accepted | 2026-12-27 |

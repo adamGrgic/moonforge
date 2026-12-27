@@ -591,6 +591,7 @@ const app: Template = {
             if (one) app.toasts.add(`The agent’s change is in ${one.name}${here ? '' : `, in ${part.name}`}`, { ms: UNDO_MS, action: { label: 'Undo', run: () => takeBack(part, id, was, wrote) } });
           },
           undone: (name, back) => app.toasts.add(`${name} was deleted`, { ms: UNDO_MS, action: { label: 'Undo', run: () => staying(back) } }),
+          cameBack: (says) => app.toasts.add(`The agent put something back: ${says}`, { ms: UNDO_MS }),
           moved: (name, to, back) => app.toasts.add(`The agent moved ${name} to ${to}`, { ms: UNDO_MS, action: { label: 'Undo', run: () => staying(back) } }),
           renamed: (was, now, back) => app.toasts.add(`The agent renamed ${was} to ${now}`, { ms: UNDO_MS, action: { label: 'Undo', run: () => staying(back) } }),
           tidyDone: (renames, back) => app.toasts.add(`The agent renamed ${renames.length === 1 ? 'one name' : `${renames.length} names`} by Tidy names`, { ms: UNDO_MS, action: { label: 'Undo', run: () => staying(back) } }),
@@ -1118,7 +1119,7 @@ const app: Template = {
         </TopLine>
       ),
       menus: gearOf([
-        { name: 'Project', items: ['new.lesson', 'new.notebook', 'new.assembly', 'new.shader', 'new.recipe', 'new.program', 'new.folder', '-', 'component.rename', 'component.copy', 'component.remove', '-', 'part.new', 'part.rename', 'part.remove', '-', 'project.new', 'project.rename', 'project.remove', '-', 'names.tidy'] },
+        { name: 'Project', items: ['new.lesson', 'new.notebook', 'new.assembly', 'new.shader', 'new.recipe', 'new.program', 'new.folder', '-', 'component.rename', 'component.copy', 'component.remove', '-', 'part.new', 'part.rename', 'part.remove', '-', 'project.new', 'project.rename', 'project.remove', '-', 'names.tidy', 'deleted.list'] },
         { name: 'Lesson', items: ['code.says', 'notebook.open', '-', 'lab.next', 'lab.back', '-', 'lab.check', 'lab.hint', 'lab.fresh'] },
         { name: 'Run', items: ['program.run', 'program.stop', 'pack.install', 'pack.remove', '-', 'transport.play', 'transport.step', 'transport.back', 'transport.start', '-', 'transport.faster', 'transport.slower', '-', ...PLAYED_ITEMS] },
         { name: 'View', items: ['layout.page', '-', 'see.full', 'see.window', 'see.browser', '-', 'dialog.settings', 'motion.turn', '-', 'sky.next', ...SKIES.map((one) => `sky.${one.id}`), '-', 'look.tier'] },

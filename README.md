@@ -117,6 +117,10 @@ brought up to date there too, as long as nothing in it is yours
 are offered in one line at the end of that part, and go in only when you press Put them in. After Not now they are in the part's menu,
 under New lessons… ([decision 0041](docs/decisions/0041-a-new-lesson-is-offered-where-the-person-put-its-course.md)).
 
+What you or the agent deleted can be put back later too: **Deleted…** in the Project menu lists the last fifty things, and each goes back
+where it was, with its words. Nothing you made since is changed
+([decision 0042](docs/decisions/0042-the-last-fifty-things-deleted-can-be-put-back.md)).
+
 You can make workspaces of your own and switch between them at the top right. A folder `moonforge-…` beside this one, with a `courses/`
 folder in it, is a package: each of its courses comes as a workspace of its own
 ([decision 0014](docs/decisions/0014-it-comes-with-learning-and-packages-are-workspaces.md)). rocketfactory's labs are such a package,

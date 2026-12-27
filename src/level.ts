@@ -50,6 +50,7 @@ export const LEVEL: Readonly<Record<string, Level>> = {
   'workspace.rename': act('rename', 'workspace=ID'),
   'workspace.remove': act('remove', 'workspace=ID'),
   'names.tidy': act('tidy'),
+  'deleted.list': act('deleted'),
   'places.open': WHERE,
   // The Lesson menu.
   'code.says': act('point', 'line=N says="what it means"'),
@@ -148,6 +149,7 @@ export const BUTTONS: Readonly<Record<string, Level>> = {
   'A line of the Projects tree dragged to another place': act('move', 'id=ID into=ID at=N, to=ID'),
   'Lines of the Projects tree dropped between the parts of a project': act('move', 'id=ID to=project at=N'),
   'Put them in and Not now, of the new lessons a line at the end of a part offers': act('offer', 'part=ID take=true, take=false'),
+  'Put back, in the list under Deleted…': act('deleted', 'id=ID'),
   'An artifact, in Artifacts': act('see'),
   'Install, Try again and Remove of a pack, in Output': PRESSED,
   // The hall (docs/factory.md, part 5), in an app a factory was brought to. The agent's own acts for it are a piece of work of their own.

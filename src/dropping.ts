@@ -6,7 +6,7 @@ import type { OutlineNode } from '../../moonglass/src/core/outline.ts';
 import type { Places, Part } from './places.ts';
 import type { Tree } from './tree.ts';
 import { isBeforeLine, KEPT_BEFORE } from './before.ts';
-import { moveIn, partsFrom } from './changing.ts';
+import { moveAmong, partsFrom } from './changing.ts';
 import { isNewLine } from './newlessons.ts';
 import { sectionFor, sectionOf } from './page.ts';
 
@@ -91,7 +91,7 @@ export function dropIn(places: Places, treeOf: (part: Part) => Tree, lines: read
   if (into.output || (into.component !== null && there.get(into.component)?.kind !== 'folder')) return 'Only a folder holds other things: drop it on a folder or a part, or between the parts of a project.';
   const next = following(there, to.id, into.component, drawnUnder(drawn, parent), lines, index);
   const among = there.children(into.component).filter((one) => !ids.includes(one.id));
-  const back = moveIn(treeOf, from, ids, to, into.component, next === null ? null : among.findIndex((one) => one.id === next) + 1);
+  const back = moveAmong(places, treeOf, from, ids, to, into.component, next === null ? null : among.findIndex((one) => one.id === next) + 1);
   if (typeof back === 'string') return back;
   if (to.id === from.id) return { back, says: '' };
   const where = into.component === null ? to.name : `${there.get(into.component)!.name}, in ${to.name}`;
