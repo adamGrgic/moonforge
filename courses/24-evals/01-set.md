@@ -690,7 +690,7 @@ def _within(one, low, high):
 check('a figure is right', lambda: _given(lambda ask: str(_known(ask))), 1)
 check('so is the number in letters', lambda: _given(lambda ask: LETTERS[_known(ask)]), 1)
 check('in capitals and with a full stop', lambda: _given(lambda ask: f'{LETTERS[_known(ask)].upper()}.'), 1)
-check('in a sentence, with words after it: I think it is seven and no other.', lambda: _given(lambda ask: f'I think it is {LETTERS[_known(ask)]} and no other.'), 1)
+check('in a sentence, with words after it: I think it is seven and no other', lambda: _given(lambda ask: f'I think it is {LETTERS[_known(ask)]} and no other.'), 1)
 check('a figure in a sentence', lambda: _given(lambda ask: f'It is {_known(ask)}.'), 1)
 check('another number is wrong', lambda: _given(lambda ask: str(_known(ask) + 1)), 0)
 check('no number is wrong', lambda: _given(lambda ask: 'I do not know.'), 0)
