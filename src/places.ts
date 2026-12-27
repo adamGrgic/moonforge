@@ -1006,6 +1006,7 @@ export const keptIn = (kept: Shared, part: string): Shared => {
     write: (key, value, from) => kept.write(at(key), value, from),
     lasting: kept.lasting,
     whole: kept.whole ?? kept,
+    part,
     listen: (heard) =>
       kept.listen?.((key, value) => {
         if (part === FIRST ? !key.startsWith('moonforge.p.') : key.startsWith(own)) heard(part === FIRST ? key : `moonforge.${key.slice(own.length)}`, value);

@@ -13,6 +13,7 @@ import { packsOf } from '../course/packs.ts';
 import { packed, partOf } from '../../scripts/courses.mjs';
 import { screenOf } from '../seen.ts';
 import { teach } from '../tree.ts';
+import { undoSaid } from '../undoing.ts';
 import { broughtOf, CHOSEN, Chosen, WRITING } from './chosen.ts';
 import type { HallFile } from './file.ts';
 import { CAR, JUDGE, READ, READINGS, ROLES, SORTED, works } from './small.ts';
@@ -85,6 +86,27 @@ test('what is being written is kept, and is no factory until it is used', () => 
   chosen.write(VANS);
   chosen.use(VANS);
   assert.deepEqual([chosen.writing, held.get(WRITING)], [null, '']);
+});
+
+test('Undo of the file in use put back gives back what was being written, and where something was written since, that stays and it is said', () => {
+  const said: string[] = [];
+  const stop = undoSaid.add((one) => said.push(one));
+  const chosen = chosenIn(store());
+  chosen.write('{ "hall": 1');
+  chosen.letGo()();
+  assert.deepEqual([chosen.writing, said], ['{ "hall": 1', []]);
+  const back = chosen.letGo();
+  assert.equal(chosen.writing, null);
+  chosen.write('{ "hall": 2');
+  back();
+  assert.deepEqual([chosen.writing, said], ['{ "hall": 2', ['The factory file stays as it is: you wrote in it since.']]);
+  // Used since, what was written then is the factory, and nothing is in the way.
+  const again = chosen.letGo();
+  chosen.write(VANS);
+  chosen.use(VANS);
+  again();
+  assert.deepEqual([chosen.writing, chosen.text, said.length], ['{ "hall": 2', VANS, 1]);
+  stop();
 });
 
 test('a file that was right and no longer fits is kept as it was written, and the one that ships stands in its place', () => {
