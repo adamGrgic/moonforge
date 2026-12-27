@@ -20,13 +20,20 @@ export interface Begins {
   starts?: string;
   files?: Readonly<Record<string, Uint8Array>>;
 }
+/** A program made into JavaScript, with what is to be known of what runs it. */
+export interface Turned {
+  text: string;
+  notes: string[];
+}
 export interface PageLanguage {
   /** What runs it, with its version where it has one, as the line over the output says it. */
   by: string;
   /** What its workers begin with, asked for once. Left out: the frame's own worker, which runs JavaScript. */
   begins?: () => Promise<Begins>;
   /** What the worker runs for a program, or what came of it where there is nothing to run. Left out: the program as it is. */
-  runs?: (text: string) => string | Came | Promise<string | Came>;
+  runs?: (text: string) => string | Turned | Came | Promise<string | Turned | Came>;
+  /** What it stands in for, where it is not the real thing, as the line over the output goes on: `which stands in for …`. */
+  stands?: string;
   /** How many seconds its worker may take to be ready, where that is more than most need. */
   readyWithin?: number;
 }
@@ -133,7 +140,7 @@ export class PageRunner {
 
   /** A language as the programs of a project have it: what runs one, and what is told that one may soon be run. */
   language(one: PageLanguage): Here {
-    return Object.assign((text: string, stop: AbortSignal) => this.run(one, text, stop), { ready: () => void (this.spares.has(one) || this.spare(one)) });
+    return Object.assign((text: string, stop: AbortSignal) => this.run(one, text, stop), { ready: () => void (this.spares.has(one) || this.spare(one)), stands: one.stands });
   }
 
   // ---- The frame ----
@@ -281,9 +288,11 @@ export class PageRunner {
   // ---- A program ----
 
   private async run(language: PageLanguage, text: string, stop: AbortSignal): Promise<Came> {
-    const came: Came = { stage: 'run', output: '', errors: '', exit: null, ms: 0, stopped: null, by: { name: language.by, where: 'page' } };
-    const runs = (await language.runs?.(text)) ?? text;
-    if (typeof runs !== 'string') return { ...runs, by: came.by };
+    const came: Came = { stage: 'run', output: '', errors: '', exit: null, ms: 0, stopped: null, by: { name: language.by, where: 'page' }, ...(language.stands ? { stood: language.stands } : {}) };
+    const made = (await language.runs?.(text)) ?? text;
+    if (typeof made !== 'string' && 'stage' in made) return { ...made, by: came.by, ...(came.stood ? { stood: came.stood } : {}) };
+    const runs = typeof made === 'string' ? made : made.text;
+    if (typeof made !== 'string' && made.notes.length) came.notes = made.notes;
     if (stop.aborted) return { ...came, stopped: STOPPED };
     let held = this.take(language);
     // The browser may have ended the frame while nothing ran in it. Another is opened then, before the program is handed to nobody.

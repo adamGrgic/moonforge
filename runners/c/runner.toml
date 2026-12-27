@@ -1,0 +1,8 @@
+# CUDA in the page, with no compiler and no card: what turns a program into JavaScript, which the page's frame then runs. It is Moonforge's
+# own, so nothing is fetched for it: the build makes plain JavaScript of `turns` and of what that takes in here, and puts it into the app.
+# A program in C is not among its endings: the one lesson in C measures times, which would be false in the page.
+
+language = "CUDA"
+endings = ["cu"]
+turns = "translator.ts"
+stands = "which stands in for a graphics card"

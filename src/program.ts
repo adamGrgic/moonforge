@@ -53,6 +53,8 @@ export interface Came {
   stood?: string;
   /** What ran it and where; none in a run kept from before this was said. */
   by?: By;
+  /** What is to be known of what ran it, each in a sentence or two. A run that is kept has only those that were said with no run before it. */
+  notes?: string[];
 }
 /** What ran a program: its name, with its version where it has one, and where it ran: in the page, on the graphics card, or on the computer
  *  by a tool that is installed there. */
@@ -82,6 +84,23 @@ export function placeSaid({ by, gpu, stood }: Pick<Came, 'by' | 'gpu' | 'stood'>
   if (by.where === 'card') return `, on your graphics card${gpu && gpu !== 'the graphics card' ? ` (${gpu})` : ''}`;
   const place = by.where === 'page' ? 'in the page' : `on this computer, ${by.open ? 'with no wall' : 'behind a wall'}`;
   return `, ${place}, ${stood ?? `by ${by.name}`}`;
+}
+
+/** Whether what runs a language in the page met a part of it that it does not know, which need be no mistake of the program's. It says so in
+ *  these words, whether it met it as it read the program or as it ran. */
+export const isUnknown = ({ by, errors, exit }: Pick<Came, 'by' | 'errors' | 'exit'>): boolean => by?.where === 'page' && exit !== 0 && /\bnot run in the page yet\b/.test(errors);
+
+/** The lines of a program that what came of it says are wrong, each once and with why, for the code to mark: `line 3: error: …`, as what runs a
+ *  program in the page says it. A mistake found past the program's end, in what checks it, is marked at its last line. */
+export function wrongLines({ errors, exit }: Pick<Came, 'errors' | 'exit'>, code: string): { line: number; says: string }[] {
+  if (exit === 0) return [];
+  const last = code.trimEnd().split('\n').length;
+  const found = new Map<number, string>();
+  for (const [, n, says] of errors.matchAll(/^line (\d+)(?:, letter \d+)?: (?:error: )?(.+)$/gm)) {
+    const line = Math.max(1, Math.min(last, Number(n)));
+    if (!found.has(line)) found.set(line, says!);
+  }
+  return [...found].map(([line, says]) => ({ line, says }));
 }
 
 /** The most letters of what was printed that are drawn at once: more would hold the page up. */

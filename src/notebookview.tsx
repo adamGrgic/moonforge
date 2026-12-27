@@ -426,7 +426,7 @@ export function Notebook({ app, bench, light, lightHeard, onOpen, onLesson = onO
                   tall="60vh"
                   onChange={(body) => (typing(at), write(piece, keptOf(body, piece.text)))}
                   marks={[...pointMarks(at), ...(piece.kind === 'assembly' ? marksOf(stood(at)) : [])]}
-                  problems={settled(at, piece.kind === 'assembly' ? (ran[at]?.problems ?? []) : piece.kind === 'recipe' ? (cooked.get(at)?.problems ?? []) : piece.kind === 'program' ? [] : works.prints.problems(piece.text))}
+                  problems={settled(at, piece.kind === 'assembly' ? (ran[at]?.problems ?? []) : piece.kind === 'recipe' ? (cooked.get(at)?.problems ?? []) : piece.kind === 'program' ? (piece.file ? bench.programs.wrongIn(piece.file, bench.codeOf(piece.file)) : []) : works.prints.problems(piece.text))}
                   head={
                     <span class="nb-bar">
                       {piece.file ? (

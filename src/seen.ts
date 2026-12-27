@@ -102,7 +102,7 @@ export interface OnPage {
 
 const KINDS: Readonly<Record<Code, string>> = { assembly: 'assembly', shader: 'a shader', recipe: 'a recipe', program: 'a program' };
 /** Where a program of this name runs and what it has there, for the agent that writes one. */
-const runsWhere = (bench: Bench, name: string): string => (bench.programs.isHere(name) ? 'run in the page, with only what comes with the language: no network, no files, and nothing of their computer' : 'run on their computer behind a wall, with no network and only what comes with the language');
+const runsWhere = (bench: Bench, name: string): string => (bench.programs.isHere(name) ? `run in the page, ${bench.programs.standsFor(name) ? `${bench.programs.standsFor(name)}, ` : ''}with only what comes with the language: no network, no files, and nothing of their computer` : 'run on their computer behind a wall, with no network and only what comes with the language');
 /** Said of a program that runs, before what the last run gave, so that the one is not read as the other. */
 const RUNS_NOW = 'It is running now, and what this run gives is not here yet.';
 const ABOUT: Readonly<Record<Exclude<Code, 'program'>, string>> = {

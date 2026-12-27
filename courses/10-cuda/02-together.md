@@ -77,7 +77,7 @@ simContract(
 
 `atomicAdd(&count[0], 1)` makes the three steps into one. Nobody can come between. It is slower, for then they queue.
 
-On the processor, which stands in for a card, the threads of a block take turns, so the count may come out whole. The race is there all the same, and Check my answer looks for the atomic add.
+In the page, which stands in for a card, the threads come between each other as they do on one, so adds are lost here too, and not the same number each time. Check my answer looks for the atomic add.
 
 > **Try it.** Mend it.
 

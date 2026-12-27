@@ -23,6 +23,21 @@ test('a course is read from its Markdown, and a lesson of it keeps the code that
   assert.deepEqual(packsOf({}), []);
 });
 
+test('with no compiler on the computer the lessons in CUDA are run as the page runs them, all 17, and the check says so', () => {
+  const at = (one) => join(import.meta.dirname, '..', 'courses', one);
+  let answers = 0;
+  for (const [folder, count, ...more] of [['10-cuda', 16], ['20-papers', 1, '--only', 'paper2-product']]) {
+    const { status, stdout, stderr } = spawnSync(process.execPath, [join(import.meta.dirname, 'courses.mjs'), 'check', at(folder), at('stands'), ...more], { encoding: 'utf8', env: { PATH: '' } });
+    assert.equal(status, 0, stdout + stderr);
+    assert.match(stdout, new RegExp(`^${count} lessons\\b.*, 0 wrong\\.`, 'm'));
+    assert.doesNotMatch(stdout, /not run/);
+    const [, right, of] = /^With no compiler here, CUDA was run as the page runs it: (\d+) of (\d+) answers right\. The slowest: /m.exec(stdout) ?? [];
+    assert.ok(right && right === of, stdout);
+    answers += Number(right);
+  }
+  assert.ok(answers >= 17, String(answers));
+});
+
 test('a course that is not whole says which file and what is missing', () => {
   assert.throws(() => partOf('project: a | A\n', 'x.md'), /x\.md: no line "workspace: id \| Name"/);
   assert.throws(() => partOf('workspace: w | W\nproject: w1 | One\n\n# First\nWords.\n', 'x.md'), /has no program/);

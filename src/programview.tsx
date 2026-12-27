@@ -42,7 +42,7 @@ export function ProgramCode({ app, bench }: { app: MoonGlass; bench: Bench }) {
         </div>
         <Pointed bench={bench} in="program" />
       </div>
-      <CodeView key={source.id} look="page" lang={colours} label={source.name} editable text={bench.codeOf(source.id)} onChange={(text) => bench.write(source.id, text)} marks={[...(pointed && code?.id === source.id ? [{ ...pointed, tone: 2 }] : []), ...(stepped ? [{ line: stepped.line, says: stepped.says || 'Done last' }] : [])]} />
+      <CodeView key={source.id} look="page" lang={colours} label={source.name} editable text={bench.codeOf(source.id)} onChange={(text) => bench.write(source.id, text)} problems={bench.programs.wrongIn(source.id, bench.codeOf(source.id))} marks={[...(pointed && code?.id === source.id ? [{ ...pointed, tone: 2 }] : []), ...(stepped ? [{ line: stepped.line, says: stepped.says || 'Done last' }] : [])]} />
     </div>
   );
 }
@@ -164,6 +164,11 @@ export function Outcome({ app, bench, ran }: { app: MoonGlass; bench: Bench; ran
       <Printed text={read.words} />
       <Printed text={came.errors.trim()} isWrong />
       {came.cut && <p class="cp-note">It printed more than is kept.</p>}
+      {came.notes?.map((one) => (
+        <p key={one} class="cp-note">
+          {one}
+        </p>
+      ))}
     </>
   );
 }

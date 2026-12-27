@@ -8,6 +8,9 @@
 //                                             runners/python, whose four files are in that folder, each held to its size and sum in
 //                                             runner.toml before any lesson runs, and with a stack as small as a browser's.
 //                                             An answer that takes over five seconds there is warned of
+//                                             A lesson in CUDA is run by its compiler where that is here, else by its stand-in in C++, and
+//                                             where there is no compiler at all as the page runs it (runners/c/node.mjs), which the last
+//                                             lines say. An answer that takes over five seconds so is warned of too
 // courses.mjs earlier <folder>                writes turned/earlier.json in that folder of courses, from git's history and the files as they
 //                                             are: every text that each lesson, and each that was turned into another, shipped with
 //                                             (scripts/earlier.mjs), and src/course/ownearlier.ts for the app's own lessons. Run from the
@@ -437,8 +440,11 @@ const SLOW = (SECONDS * 1000) / 2;
 
 let stands = {};
 let stoodIn;
-/** Where a card and its compiler are here, they run it; else its stand-in does. */
-if ((process.env.PATH ?? '').split(':').some((one) => existsSync(join(one, 'nvcc')))) RUN.cu = ['main.cu', ['nvcc', '-O2', '-arch=native', '-o', 'main', 'main.cu'], ['./main']];
+const isFound = (tool) => (process.env.PATH ?? '').split(':').some((one) => one && existsSync(join(one, tool)));
+/** Where a card and its compiler are here, they run it; else its stand-in does, which a compiler of C++ builds; and with neither, what runs it
+ *  in the page (runners/c), as it does for a learner who has nothing installed. */
+if (isFound('nvcc')) RUN.cu = ['main.cu', ['nvcc', '-O2', '-arch=native', '-o', 'main', 'main.cu'], ['./main']];
+const isTurned = (ending) => ending === 'cu' && !RUN.cu && !isFound('g++');
 /** Builds take their turns, a few at once: a compiler takes much memory, and a build each for every lesson run at once ran past its
  *  time on a busy machine, which is no fault of the lesson's. A build's time is counted from its turn. */
 const building = (() => {
@@ -452,6 +458,11 @@ const building = (() => {
 })();
 async function ran(file, code) {
   const ending = /\.([a-z]+)$/.exec(file)?.[1];
+  if (isTurned(ending)) {
+    const { runApart } = await import('../runners/c/node.mjs');
+    await building.take();
+    return runApart(code, { file, seconds: SECONDS }).finally(building.give);
+  }
   const stand = RUN[ending] ? null : stands[ending];
   if (stand) return ran(`main.${stand.as}`, stoodIn(code, file, stand));
   if (page && ending === 'py') return page.run(code);
@@ -715,7 +726,10 @@ async function check(parts, only) {
   /** Every answer the page's Python ran: which, whether it was right, and how long it took. */
   const paged = [];
   const began = performance.now();
-  const inPage = (file) => page && (/\.py$/.test(file) || stands[/\.([a-z]+)$/.exec(file)?.[1]]?.as === 'py');
+  /** The same of every answer in CUDA that was run as the page runs it, where there is no compiler. */
+  const byTurning = [];
+  const endingOf = (file) => /\.([a-z]+)$/.exec(file)?.[1];
+  const inPage = (file) => page && (/\.py$/.test(file) || stands[endingOf(file)]?.as === 'py');
   const next = async () => {
     while (waiting < all.length) {
       const one = all[waiting++];
@@ -750,6 +764,7 @@ async function check(parts, only) {
       const held = (which, came) => {
         const said = answerOf(one, came);
         if (inPage(one.file)) paged.push({ says: `${one.says}: ${which}`, right: said.right, ms: came.ms });
+        if (isTurned(endingOf(one.file))) byTurning.push({ says: `${one.says}: ${which}`, right: said.right, ms: came.ms });
         if (!said.right) return say(`${which} is not right: ${said.says}`);
         const over = handing.has(one.cell) && handedOver(readOutput(came.output).results, one.of.hall, handing.get(one.cell));
         for (const says of (over && over.wrong) || []) say(`${which} is right, and hands over no good result: ${says}`);
@@ -769,9 +784,13 @@ async function check(parts, only) {
   await Promise.all(Array.from({ length: Math.max(2, Math.floor(availableParallelism() / 2)) }, next));
   // A warning is said, and is not wrong: the lesson still reads.
   const seconds = (ms) => `${(ms / 1000).toFixed(1)} s`;
-  const slow = paged.filter(({ ms }) => ms > SLOW).map(({ says, ms }) => `${says} took ${seconds(ms)} in the page, and over ${seconds(SLOW)} is too near the ${SECONDS} s there are: make it do less`);
+  const slow = [...paged, ...byTurning].filter(({ ms }) => ms > SLOW).map(({ says, ms }) => `${says} took ${seconds(ms)} in the page, and over ${seconds(SLOW)} is too near the ${SECONDS} s there are: make it do less`);
   for (const one of [...astray, ...slow, ...lessons.flatMap((each) => (each.warned ?? []).map((says) => `${each.id}: ${says}`))].sort()) console.log(`warning: ${one}`);
   for (const one of wrong.sort()) console.log(`wrong: ${one}`);
+  if (byTurning.length) {
+    const [most] = [...byTurning].sort((one, other) => other.ms - one.ms);
+    console.log(`With no compiler here, CUDA was run as the page runs it: ${byTurning.filter(({ right }) => right).length} of ${byTurning.length} answers right. The slowest: ${most.says} ${seconds(most.ms)}.`);
+  }
   if (page) {
     const five = [...paged].sort((one, other) => other.ms - one.ms).slice(0, 5).map(({ says, ms }) => `${says} ${seconds(ms)}`);
     console.log(`In the page, by ${page.named()}: ${paged.filter(({ right }) => right).length} of ${paged.length} answers right, all of it in ${seconds(performance.now() - began)}.${five.length ? ` The slowest: ${five.join(', ')}.` : ''}`);

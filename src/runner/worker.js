@@ -256,6 +256,14 @@ if (ask)
 // What it says goes by what it prints: a program that spoke to the frame itself, without end, would swamp it.
 give('postMessage');
 give('close');
+// What runs a program of another language that was turned into JavaScript (turned.ts): the program is given what prints its words just as they
+// are, and gives back what it ended with, and why where it broke. No name can be written like this one, so no program comes upon it by chance.
+give('run what was turned', (program) => {
+  const { exit, errors } = program((text) => printed.write('output', text));
+  if (errors) printed.write('errors', errors.endsWith('\n') ? errors : `${errors}\n`);
+  last = now();
+  end(exit);
+});
 
 self.addEventListener('message', ({ data }) => {
   if (typeof data?.text !== 'string') return say({ ready: true });
