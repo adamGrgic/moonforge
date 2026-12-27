@@ -23,6 +23,9 @@ const REAL = words(`
   uint ulong ushort uchar ssize_t half float16 float128
   cudaGetDevice cudaHostAlloc cudaMallocHost cudaFreeHost cudaFreeArray cudaMallocArray cudaMemset2D cudaMemset3D cudaMemcpy2D cudaMemcpy3D cudaMalloc3D cudaMallocPitch cudaEventQuery warpSize
   __clz __clzll __ffs __ffsll __popc __popcll __brev __brevll __sad __usad __fdividef __saturatef __cosf __sinf __tanf __expf __exp10f __logf __log2f __log10f __powf
+  INT8_MIN INT8_MAX INT16_MIN INT16_MAX INT32_MIN INT32_MAX INT64_MIN INT64_MAX UINT8_MAX UINT16_MAX UINT32_MAX UINT64_MAX INTPTR_MIN INTPTR_MAX UINTPTR_MAX INTMAX_MIN INTMAX_MAX UINTMAX_MAX
+  SIZE_MAX SSIZE_MAX PTRDIFF_MIN PTRDIFF_MAX WCHAR_MIN WCHAR_MAX WINT_MIN WINT_MAX RAND_MAX MB_LEN_MAX LONG_BIT WORD_BIT LONG_LONG_MIN LONG_LONG_MAX ULONG_LONG_MAX LDBL_MIN LDBL_MAX LDBL_EPSILON
+  FLT_TRUE_MIN DBL_TRUE_MIN LDBL_TRUE_MIN FLT_NORM_MAX DBL_NORM_MAX FLT_DIG DBL_DIG LDBL_DIG FLT_MANT_DIG DBL_MANT_DIG FLT_MIN_EXP DBL_MIN_EXP FLT_MAX_EXP DBL_MAX_EXP FLT_RADIX MAXFLOAT HUGE_VALF
   laneMask texture surface atomicInc atomicDec atomicAnd atomicOr atomicXor __shfl_sync __shfl_xor_sync __noinline__ __constant__ __managed__ __restrict__ __inline__ __const__ __thread
 `);
 /** Those of C++ alone, which are so called only after `std::`, or where they are called with what is of `std`. */

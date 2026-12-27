@@ -10,7 +10,8 @@ import { Bench } from './bench.ts';
 import type { OutlineNode } from '../../moonglass/src/core/outline.ts';
 import { isPageTab, openOnPage, pageDock, pagesOf, sectionOf } from './page.ts';
 import { keptIn, Places, shipped, treeIn, type Workspace } from './places.ts';
-import { indexNodes, openedIn, progressOf } from './projectlines.ts';
+import { aloneIn, indexNodes, openedIn, progressOf } from './projectlines.ts';
+import { seenPages, sightOf } from './seen.ts';
 import type { Shared } from './shared.ts';
 import { added, closed, NONE, TABBED, type Tabs, tabsIn } from './tabbed.ts';
 import { tabbingOn } from './tabbing.ts';
@@ -107,6 +108,7 @@ function page() {
     /** What each tab is titled: one of the page by what it shows, the Program panel by its file. */
     titled: () => pagesOf(app.dock)!.tabs.map((tab) => (isPageTab(tab) ? titles[tab] : tab === 'program' ? bench.source?.name : tab)),
     bench: () => bench,
+    dock: () => dock,
     /** Something put in the part that is open, at its top, and opened as the page does: a program in the tab in front, a simulation or a
      *  kept output in a panel of its own. */
     puts: (kind: 'program' | 'simulation' | 'artifact') => {
@@ -431,6 +433,92 @@ test('a program pressed with a simulation in front is shown in a tab that can sh
   alone.close('notebook');
   pressing(alone).file(other.id);
   assert.equal(alone.front(), 'program');
+});
+
+/** What Ask says is open behind what is in front: all it lists but that. */
+const askedBehind = ({ bench, dock }: ReturnType<typeof page>) => {
+  const sight = sightOf(dock(), true);
+  return seenPages(bench(), sight).filter((one) => one.id !== aloneIn(bench(), sight.front)?.id).map((one) => one.name);
+};
+
+test('behind a simulation or a kept output, a tab that showed a program of no lesson is named by it, shows it when pressed, and is what Ask says is behind', () => {
+  for (const kind of ['simulation', 'artifact'] as const) {
+    const on = page();
+    const was = structuredClone(on.tabs().now());
+    on.reveal(on.bench().tree.add('program', 'loose.py', null, { text: 'print(1)' }).id);
+    assert.equal(on.titles.notebook, 'loose.py');
+    on.puts(kind);
+    assert.equal(on.titles.notebook, 'loose.py', `${kind}: the tab behind keeps its name`);
+    assert.deepEqual(askedBehind(on), ['loose.py']);
+    assert.deepEqual(on.here(), [0]);
+    on.press('notebook');
+    assert.deepEqual([on.front(), on.bench().code?.name, on.bench().folder.lesson, on.titles.notebook], ['notebook', 'loose.py', null, 'loose.py'], `${kind}: a press shows it`);
+    assert.deepEqual(on.tabs().now(), was, 'and the tab holds its lesson all the while');
+    // The lesson is come back to as before, from the tree, and is what is behind from then on.
+    on.reveal(on.ids.orders);
+    assert.equal(on.titles.notebook, 'Read one order');
+    on.press(kind === 'simulation' ? 'made' : 'artifacts');
+    assert.equal(on.titles.notebook, 'Read one order');
+    assert.equal(askedBehind(on)[0], on.bench().tree.titleOf(on.bench().lesson!));
+    on.press('notebook');
+    assert.deepEqual(on.shown(), ['Factory', 'Read one order', 'notebook']);
+  }
+});
+
+test('after a reload the tab behind is named by what a press on it shows: the program that was open behind the hall, and the lesson behind a simulation', () => {
+  const hall = page();
+  hall.reveal(hall.bench().tree.add('program', 'loose.py', null, { text: 'print(1)' }).id);
+  hall.press('hall');
+  hall.reload();
+  assert.deepEqual([hall.titles.notebook, askedBehind(hall)], ['loose.py', ['loose.py']]);
+  hall.press('notebook');
+  assert.deepEqual([hall.bench().code?.name, hall.titles.notebook], ['loose.py', 'loose.py']);
+  // With a simulation open the bench begins with the first file of the part, which here is one that nobody had opened.
+  const on = page();
+  const loose = on.bench().tree.add('assembly', 'loose', null, { text: 'li t0, 1' });
+  on.bench().tree.move(loose.id, null, 0);
+  on.puts('simulation');
+  on.reload();
+  assert.equal(on.bench().code?.id, loose.id);
+  assert.equal(on.titles.notebook, 'Read one order');
+  on.press('notebook');
+  assert.deepEqual([...on.shown(), on.titles.notebook], ['Factory', 'Read one order', 'notebook', 'Read one order']);
+});
+
+test('a tab behind is named by its lesson again, and shows it, once something else is opened than the program it showed', () => {
+  const on = page();
+  const other = on.add();
+  on.reveal(on.ids.check);
+  on.reveal(on.bench().tree.add('program', 'loose.py', null, { text: 'print(1)' }).id);
+  on.puts('simulation');
+  assert.deepEqual([on.titles.notebook, on.titles[other]], ['Read one order', 'loose.py']);
+  // The other tab shows its own lesson, and the program is open no more.
+  on.press('notebook');
+  assert.deepEqual([on.shown(), on.titles[other]], [['Factory', 'Read one order', 'notebook'], 'Check an order']);
+  on.press(other);
+  assert.deepEqual(on.shown(), ['Factory', 'Check an order', other]);
+});
+
+test('behind a new tab with nothing in it, the tab that showed a program of no lesson keeps it too, until a lesson is opened in the new one', () => {
+  for (const opens of [false, true]) {
+    const on = page();
+    on.reveal(on.bench().tree.add('program', 'loose.py', null, { text: 'print(1)' }).id);
+    const blank = on.add();
+    assert.deepEqual([on.titles.notebook, on.titles[blank], askedBehind(on)], ['loose.py', 'New tab', ['loose.py']]);
+    if (opens) on.reveal(on.ids.check);
+    assert.equal(on.titles.notebook, opens ? 'Read one order' : 'loose.py');
+    on.press('notebook');
+    assert.deepEqual([on.shown()[1], on.titles.notebook], opens ? ['Read one order', 'Read one order'] : [null, 'loose.py']);
+  }
+});
+
+test('a program that is seen in its own panel is in that tab alone, and the tab that showed it has its lesson again', () => {
+  const on = page();
+  on.reveal(on.bench().tree.add('program', 'loose.py', null, { text: 'print(1)' }).id);
+  on.press('program');
+  assert.equal(pressing(on).named('loose.py'), 1);
+  on.press('notebook');
+  assert.deepEqual(on.shown(), ['Factory', 'Read one order', 'notebook']);
 });
 
 test('a program in a folder with no lesson marks nothing as here either', () => {

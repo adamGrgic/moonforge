@@ -425,7 +425,7 @@ test('a slip is explained, and asks nothing: a misspelled name, and one that was
 
 test('what the page does not know still goes on to the computer, also where its name is close to one that is here', () => {
   for (const [body, before] of [
-    ['switch (1) { case 1: break; }'], ['float x = expf(1.0f);'], ['printf("%d", helper(3));'], ['printf("%d", INT_MAX);'], ['printf("%p", stdout);'], ['fprintf(stderr, "one");'], ['char s[9]; sprintf(s, "one");'],
+    ['switch (1) { case 1: break; }'], ['float x = expf(1.0f);'], ['printf("%d", helper(3));'], ['printf("%ld", LONG_MAX);'], ['printf("%d", INT8_MAX);'], ['printf("%Lg", LDBL_MAX);'], ['printf("%d", FLT_DIG);'],['printf("%p", stdout);'], ['fprintf(stderr, "one");'], ['char s[9]; sprintf(s, "one");'],
     ['fputs("one", stdout);'], ['int pos = 1; printf("%g", pow(2.0, pos));'], ['uint n = 1;'], ['int4 v = make_int4(1, 2, 3, 4);'], ['std::map<int, int> m;'], ['std::pair<int, int> p;'], ['int x; cudaGetDevice(&x);'],
     ['int block = 1; printf("%ld", (long)clock());'], ['Thing t;'], ['again: ;'], ['tm *now = nullptr;'], ['thing *t = nullptr;'], ['printf("%zu", offsetof(Large, x));', 'struct Large { int x; };'], ['std::vector<int> v; v.reserve(3);'],
     ['printf("%d", alignof(int));'], ['printf("%zu", std::vector<int>(3).size());'], ['', '__global__ void k(int *a) { atomicAnd(a, 1); }'], ['', '__global__ void k(int *a) { a[0] = warpSize; }'], ['', 'template <class T> T *onto(T *a) { return a; }'],
@@ -438,6 +438,85 @@ test('what the page does not know still goes on to the computer, also where its 
   const from = (header) => run(`#include <cstdio>\n#include <${header}>\nint main() { printf("%d", optind); }`).errors;
   assert.match(from('unistd.h'), /not run in the page yet/);
   assert.match(from('cmath'), /It has to be made above/);
+});
+
+test('the limits of C’s numbers are known to their last digit, each with its type', () => {
+  // As the standard has them for a machine of 64 bits: an int of 4 bytes, a long of 8, and a char that has a sign.
+  assert.equal(line('printf("%d %d %d %d %d %d", CHAR_BIT, CHAR_MIN, CHAR_MAX, SCHAR_MIN, SCHAR_MAX, UCHAR_MAX);'), '8 -128 127 -128 127 255');
+  assert.equal(line('printf("%d %d %d %d %d %u", SHRT_MIN, SHRT_MAX, USHRT_MAX, INT_MIN, INT_MAX, UINT_MAX);'), '-32768 32767 65535 -2147483648 2147483647 4294967295');
+  assert.equal(line('printf("%.9g %.9g %.9g %f", FLT_MAX, FLT_MIN, FLT_EPSILON, FLT_MAX);'), '3.40282347e+38 1.17549435e-38 1.1920929e-07 340282346638528859811704183484516925440.000000');
+  assert.equal(line('printf("%.17g %.17g %.17g", DBL_MAX, DBL_MIN, DBL_EPSILON);'), '1.7976931348623157e+308 2.2250738585072014e-308 2.2204460492503131e-16');
+  // What is shorter than an int has its limits as ints.
+  assert.equal(line('printf("%zu %zu %zu %zu %zu", sizeof(CHAR_MAX), sizeof(INT_MIN), sizeof(UINT_MAX), sizeof(FLT_MAX), sizeof(DBL_MAX));'), '4 4 4 4 8');
+  assert.equal(line('float most = FLT_MAX, twice = most * 2; printf("%g %g %d %d", twice, -FLT_MAX, INT_MIN + 1 == -INT_MAX, UINT_MAX + 1 == 0);'), 'inf -3.40282e+38 1 1');
+});
+
+test('std::numeric_limits gives the most, the least and the least above 0 of a type, as that type', () => {
+  assert.equal(line('printf("%d %d %d %u %d", std::numeric_limits<int>::max(), std::numeric_limits<int>::min(), std::numeric_limits<int>::lowest(), std::numeric_limits<unsigned int>::max(), std::numeric_limits<short>::min());'), '2147483647 -2147483648 -2147483648 4294967295 -32768');
+  assert.equal(line('printf("%.9g %.9g %.9g %.17g", std::numeric_limits<float>::max(), std::numeric_limits<float>::min(), std::numeric_limits<float>::lowest(), std::numeric_limits<double>::lowest());'), '3.40282347e+38 1.17549435e-38 -3.40282347e+38 -1.7976931348623157e+308');
+  assert.equal(line('printf("%zu %zu %d %zu", sizeof(std::numeric_limits<char>::max()), std::numeric_limits<size_t>::min(), std::numeric_limits<bool>::max(), sizeof(std::numeric_limits<double>::min()));'), '1 0 1 8');
+  assert.equal(line('int least = std::numeric_limits<int>::max(); for (int n : {5, 3, 4}) if (n < std::numeric_limits<int>::max()) least = std::min(least, n); printf("%d", least);'), '3');
+});
+
+test('a limit that the page does not hold to its last digit is refused, and never rounded', () => {
+  for (const one of ['LONG_MIN', 'LONG_MAX', 'ULONG_MAX', 'LLONG_MIN', 'LLONG_MAX', 'ULLONG_MAX', 'std::numeric_limits<long>::max()', 'std::numeric_limits<long long>::lowest()', 'std::numeric_limits<size_t>::max()']) {
+    refused(`auto n = ${one};`, '', /^line 8: error: .*not run in the page yet: “.*”, a whole number of 64 bits that is past 2\^53/);
+    assert.equal(asks(`auto n = ${one};`), true, one);
+  }
+  for (const one of ['std::numeric_limits<float>::infinity()', 'std::numeric_limits<int>::digits', 'std::numeric_limits<int *>::max()']) assert.equal(asks(`auto n = ${one};`), true, one);
+});
+
+test('a limit is a constant, also outside every function, in a kernel, in a #define and as the length of a row', () => {
+  const outside = '#define LEAST INT_MIN\nconst int most = INT_MAX;\nfloat nearest = FLT_MAX;\nint counts[UCHAR_MAX + 1];';
+  assert.equal(line('constexpr int bits = sizeof(int) * CHAR_BIT; int row[bits] = {}; char all[std::numeric_limits<unsigned char>::max()]; printf("%d %d %g %zu %zu %zu", LEAST, most, nearest, sizeof counts, sizeof row, sizeof all);', outside), '-2147483648 2147483647 3.40282e+38 1024 128 255');
+  const [body, before] = kernel('a[threadIdx.x] = threadIdx.x == 0 ? INT_MIN : threadIdx.x == 1 ? INT_MAX : threadIdx.x == 2 ? FLT_MAX > 1e38f : std::numeric_limits<int>::lowest();', '1, 4');
+  assert.equal(line(`${body} printf("%d %d %d %d", h[0], h[1], h[2], h[3]);`, before), '-2147483648 2147483647 1 -2147483648');
+  refused('int row[FLT_MAX];', '', /line 8: error: The length of a row is a whole number, and this is float/);
+  // The program's own name comes before one of these, as before any other.
+  assert.equal(line('int INT_MIN = 3; printf("%d", INT_MIN);'), '3');
+});
+
+test('the largest of each block is found on the card, each block beginning at INT_MIN', () => {
+  // Every number is below 0, so a block that began at 0 would say 0. The largest of block b, of 256, is its first: -1 - 256 * b.
+  const code = `#include <cuda_runtime.h>
+#include <climits>
+#include <cstdio>
+#include <vector>
+__global__ void largest(const int *in, int *out, int n) {
+  __shared__ int best;
+  if (threadIdx.x == 0) best = INT_MIN;
+  __syncthreads();
+  int i = blockIdx.x * blockDim.x + threadIdx.x;
+  if (i < n) atomicMax(&best, in[i]);
+  __syncthreads();
+  if (threadIdx.x == 0) out[blockIdx.x] = best;
+}
+int main() {
+  const int n = 100'000, size = 256, blocks = (n + size - 1) / size;
+  std::vector<int> h(n), most(blocks);
+  for (int i = 0; i < n; i++) h[i] = -1 - i;
+  int *in, *out;
+  cudaMalloc(&in, n * sizeof(int));
+  cudaMalloc(&out, blocks * sizeof(int));
+  cudaMemcpy(in, h.data(), n * sizeof(int), cudaMemcpyHostToDevice);
+  largest<<<blocks, size>>>(in, out, n);
+  cudaMemcpy(most.data(), out, blocks * sizeof(int), cudaMemcpyDeviceToHost);
+  int all = INT_MIN;
+  for (int one : most) if (one > all) all = one;
+  printf("%d blocks: %d %d %d, and of all %d\\n", blocks, most[0], most[1], most[blocks - 1], all);
+}`;
+  for (const chance of CHANCES.slice(0, 5)) {
+    const came = run(code, { chance });
+    assert.deepEqual([came.output, came.errors], ['391 blocks: -1 -257 -99841, and of all -1\n', '']);
+  }
+});
+
+test('a name close to a limit is told which it is close to, and one that C++ has is not', () => {
+  for (const [slip, meant] of [['INT_MX', 'INT_MAX'], ['INT_MNI', 'INT_MIN'], ['FLT_MAXX', 'FLT_MAX'], ['UITN_MAX', 'UINT_MAX'], ['int_max', 'INT_MAX'], ['std::numeric_limit<int>::max()', 'std::numeric_limits']]) {
+    assert.equal(asks(`auto n = ${slip};`), false, slip);
+    refused(`auto n = ${slip};`, '', new RegExp(`Is it “${meant}”\\?`));
+  }
+  for (const real of ['UINT8_MAX', 'INT8_MIN', 'WCHAR_MAX', 'LDBL_MIN', 'WINT_MAX', 'LONG_BIT']) assert.equal(asks(`auto n = ${real};`), true, real);
 });
 
 test('a loop goes over a list in braces, whose numbers are all worked out before it begins', () => {

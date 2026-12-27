@@ -9,7 +9,7 @@
 // How it keeps to C++, and what it cannot see, is said in the notes and in docs/trials/translator.md.
 
 import { machine, NAMES } from './machine.ts';
-import { AUTO, BOOL, CHAR, DOUBLE, FLOAT, INT, LONG, MOMENT, NONE, UINT, ULONG, add, at, close, common, fixed, light, loose, number, recast, reckoned, said, same, sizeOf, struct, wholeOf, type Given, type Made, type Type, type Whole } from './types.ts';
+import { AUTO, BOOL, CHAR, DOUBLE, FLOAT, INT, LIMITS, LONG, MOMENT, NONE, UINT, ULONG, add, at, close, common, fixed, light, limitOf, loose, number, recast, reckoned, said, same, sizeOf, struct, wholeOf, type Given, type Made, type Type, type Whole } from './types.ts';
 import { slipOf, vectorSlip, type Stands } from './names.ts';
 import { Unread, notYet as no, wordsOf, type Token } from './words.ts';
 
@@ -73,7 +73,7 @@ const HEADERS: [RegExp, string[]][] = [
 const NOT_KNOWN = ['switch', 'case', 'goto', 'try', 'throw', 'using', 'namespace', 'template', 'class', 'enum', 'union', 'typedef', 'new', 'delete', 'operator', 'virtual', '__constant__', '__managed__', 'static_assert', 'static_cast', 'reinterpret_cast', 'std::cout', 'std::string', 'std::array'];
 /** Every name that is here for any program, for what is misspelled to be held to. */
 const HERE = [
-  ...Object.keys(NAMED), ...SIZES, ...MARKS, ...Object.keys(PLACES), ...Object.keys(NUMBERS), ...Object.keys(PLAIN), ...NOT_KNOWN, ...Object.keys(MATHS).flatMap((one) => [one, `${one}f`, `std::${one}`]),
+  ...Object.keys(NAMED), ...SIZES, ...MARKS, ...Object.keys(PLACES), ...Object.keys(NUMBERS), ...Object.keys(LIMITS), 'std::numeric_limits', ...Object.keys(PLAIN), ...NOT_KNOWN, ...Object.keys(MATHS).flatMap((one) => [one, `${one}f`, `std::${one}`]),
   ...['max', 'min', 'abs', 'swap', 'sort'].map((one) => `std::${one}`), 'max', 'min', 'abs', 'labs', 'llabs', 'printf', ...Object.keys(CARDS_OWN).filter((one) => /\d$/.test(one)).map((one) => `make_${one}`),
   ...['Add', 'Sub', 'Min', 'Max', 'Exch', 'CAS'].map((one) => `atomic${one}`), '__syncthreads', '__shfl_down_sync', '__shfl_up_sync',
   'if', 'else', 'for', 'while', 'do', 'return', 'break', 'continue', 'sizeof', 'true', 'false', 'nullptr', 'NULL',
@@ -517,6 +517,14 @@ function read(code: string, kept: Set<number>): { code: string; notes: string[] 
     if (symbol) return used(symbol, text, line);
     asked(text, line);
     if (Object.hasOwn(NUMBERS, text)) return num(NUMBERS[text]!, INT);
+    // No header is asked for: which others bring these too is not the same with every compiler.
+    if (Object.hasOwn(LIMITS, text)) return limit(text, ...LIMITS[text]!, line);
+    if (text === 'std::numeric_limits' && took('<')) {
+      const type = loose(pointers(typeName().type)), [, , which] = [want('>'), want('::'), named()], called = `std::numeric_limits<${said(type)}>::${which}`;
+      if ((which !== 'max' && which !== 'min' && which !== 'lowest') || !number(type)) return no(`“${called}”`, line);
+      want('('), want(')');
+      return limit(`${called}()`, limitOf(which, type), type, line);
+    }
     if (text === 'true' || text === 'false') return num(text === 'true' ? 1 : 0, BOOL);
     if (text === 'nullptr' || text === 'NULL') return { code: '0', type: ANY, value: 0 };
     if (Object.hasOwn(PLACES, text)) {
@@ -550,6 +558,7 @@ function read(code: string, kept: Set<number>): { code: string; notes: string[] 
     }
     return called(text, list(')'), line);
   };
+  const limit = (text: string, value: number | undefined, type: Type, line: number): Val => (value === undefined ? no(`“${text}”, a whole number of 64 bits that is past 2^53`, line) : num(value, type));
   /** A name that is not known and is no call: a value, or a type at the head of a line. What a goto goes to is no slip. */
   const unnamed = (text: string, line: number): never => {
     const isFirst = i < 2 || [';', '{', '}'].includes(words[i - 2]!.text), after = words[i + 2]?.text ?? '';
@@ -774,6 +783,7 @@ function read(code: string, kept: Set<number>): { code: string; notes: string[] 
     if (took(']')) return { k: 'row', n: 0, of: type };
     const n = expression();
     want(']');
+    if (n.type.k !== 'whole') return slip(`The length of a row is a whole number, and this is ${said(loose(n.type))}.`, next.line);
     if (n.value === undefined || !(n.value > 0)) return no('a row whose length is not known before it runs', next.line);
     return { k: 'row', n: n.value, of: rows(type), fixed: type.fixed };
   };
