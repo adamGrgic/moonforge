@@ -4,7 +4,7 @@ joins: running | Running models
 
 # Two clocks
 ## Read, then write
-A language model answers in two stages. It **reads** the whole prompt in one pass. Then it **writes** the answer one token at a time, each a pass of its own. Language models shows why, and this course needs it first.
+A language model answers in two stages. It **reads** the whole prompt in one pass. Then it **writes** the answer one token at a time, each a pass of its own. Making models fast and cheap counted both.
 
 Whoever waits watches two clocks:
 
@@ -20,7 +20,9 @@ Reading is fast, thousands of tokens a second. Writing is slow, tens. At 5000 an
 | 50 | 0.04 |
 | 1000 | 0.23 |
 | 5000 | 1.03 |
-| 20000 | 4.03 | A long prompt delays the start, and a long answer the end.
+| 20000 | 4.03 |
+
+A long prompt delays the start, a long answer the end.
 
 **In practice.** A chat service can show the first words while the model is still writing. That is why tests of language model servers measure time to first token separately from the time for the whole answer.
 
@@ -144,6 +146,7 @@ check('within 50 ms', lambda: largest(50, 20, 2), 15)
 check('within 84 ms, to the millisecond', lambda: largest(84, 20, 2), 32)
 check('within 83 ms', lambda: largest(83, 20, 2), 31)
 check('no batch is that fast', lambda: largest(21, 20, 2), 0)
+check('the fixed part alone takes longer than that', lambda: largest(10, 20, 2), 0)
 check('another card, within 40 ms', lambda: largest(40, 10, 5), 6)
 ```
 ```done
@@ -163,6 +166,30 @@ def largest(limit, fixed, each):
     while step(batch + 1, fixed, each) <= limit:
         batch += 1
     return batch
+```
+```python answer divided-at-once
+def step(batch, fixed, each):
+    return fixed + each * batch
+
+
+def throughput(batch, fixed, each):
+    return batch / step(batch, fixed, each) * 1000
+
+
+def largest(limit, fixed, each):
+    return max(0, (limit - fixed) // each)
+```
+```python fails below-nothing
+def step(batch, fixed, each):
+    return fixed + each * batch
+
+
+def throughput(batch, fixed, each):
+    return batch / step(batch, fixed, each) * 1000
+
+
+def largest(limit, fixed, each):
+    return (limit - fixed) // each
 ```
 
 ## Answers of different lengths
@@ -193,6 +220,7 @@ for batch in (1, 2, 4, 8):
 ```python tests
 check('together, in twos', lambda: static_passes([200, 10, 10, 10, 200, 10, 10, 10], 2), 420)
 check('letting new ones in, in twos', lambda: continuous_passes([200, 10, 10, 10, 200, 10, 10, 10], 2), 230)
+check('letting new ones in, in fours', lambda: continuous_passes([200, 10, 10, 10, 200, 10, 10, 10], 4), 210)
 check('one at a time, the same', lambda: (static_passes([3, 1, 1], 1), continuous_passes([3, 1, 1], 1)), (5, 5))
 check('a short batch at the end', lambda: static_passes([3, 1, 1, 1], 2), 4)
 check('one long, three short', lambda: continuous_passes([3, 1, 1, 1], 2), 3)
@@ -230,6 +258,32 @@ def continuous_passes(answers, batch):
         passes += 1
         places = [left - 1 for left in places if left > 1]
     return passes
+```
+```python answer when-each-place-is-free
+def static_passes(answers, batch):
+    passes = 0
+    for first in range(0, len(answers), batch):
+        passes += max(answers[first:first + batch])
+    return passes
+
+
+def continuous_passes(answers, batch):
+    free = [0] * batch
+    for answer in answers:
+        at = free.index(min(free))
+        free[at] += answer
+    return max(free)
+```
+```python fails no-place-ever-empty
+import math
+
+
+def static_passes(answers, batch):
+    return sum(max(answers[at:at + batch]) for at in range(0, len(answers), batch))
+
+
+def continuous_passes(answers, batch):
+    return max(max(answers), math.ceil(sum(answers) / batch))
 ```
 
 # The slowest in a hundred
@@ -347,7 +401,7 @@ Write three things:
 
 **In practice.** To choose a batch size, try requests like those the service receives, with short and long answers among them. Measure p95 at each size. A single request of average length cannot tell you how long the slow ones take.
 
-> **Try it.** Write them. Of twenty requests, one has an answer ten times as long as the others. Does p95 see it? Decide, then run.
+> **Try it.** Write them, and print `p95` of `[(100, 50)] * 19 + [(100, 500)]`. Does it see the one long answer? Decide, then run.
 
 ```python start promise.py
 # Nothing is given. Write seconds, p95 and largest, and try them out here.
