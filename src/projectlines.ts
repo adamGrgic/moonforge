@@ -86,11 +86,29 @@ export function openedIn(places: Places, bench: Bench): Opened {
   return { lesson: lineOf(here, open.id), under: [lineOf(here, open.id), lineOf(here), projectLine(places.project.id), ...round], all };
 }
 
+/** The simulation or the kept output that a panel of its own shows; null for any other panel, or where it has none. */
+export const aloneIn = ({ tree, artifact, simulation }: Bench, panel: string | null): Component | null => (panel === 'made' ? simulation : panel === 'artifacts' && artifact?.what === null ? tree.get(artifact.id) : null);
+
+/** The lesson that is open, by its part and its id, where nothing stands in front of it: none while a program of no lesson is open, nor
+ *  with a simulation's panel, a kept output or an empty Artifacts in front. */
+export function lessonInFront({ part }: Pick<Places, 'part'>, bench: Bench, panel: string | null): { part: string; lesson: string } | null {
+  const { lesson } = bench.folder;
+  return !lesson || panel === 'made' || (panel === 'artifacts' && !bench.artifact?.what) ? null : { part: part.id, lesson: lesson.id };
+}
+
+/** Where one stands, for the index: the lessons done, the one open, and those that the page's tabs show (tabbing.ts). Where no tab shows
+ *  the open one, something else is in front: it is not marked as here, nor is a cell of it as the one being read. */
+export function progressOf(done: ReadonlySet<string>, now: string | null, reading: number | null, shown: readonly { part: string; lesson: string }[]): Progress {
+  const held = new Set(shown.map((one) => lineOf(one.part, one.lesson)));
+  const behind = !!now && !held.has(now);
+  return { done, now, reading: behind ? null : reading, held, behind };
+}
+
 /** The line of what is in front on the page, `panel` being the one in front among its tabs: the simulation or the kept output that is seen
  *  in a panel of its own, where it has a line, else the lesson that is open, or the file where that is a cell of none. */
 export function frontLine({ part }: Pick<Places, 'part'>, bench: Bench, panel: string | null): string | null {
-  const { tree, artifact, simulation, code } = bench;
-  const seen = panel === 'made' ? simulation : panel === 'artifacts' && artifact?.what === null ? tree.get(artifact.id) : null;
+  const { tree, code } = bench;
+  const seen = aloneIn(bench, panel);
   if (seen && tree.shownIn(seen.in).some((one) => one.id === seen.id)) return lineOf(part.id, seen.id);
   const one = bench.folder.lesson ?? code;
   return one ? lineOf(part.id, one.id) : null;

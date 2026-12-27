@@ -13,6 +13,8 @@ import { bare, cellsOf, goesOn, PAGE_WAY, ranAll } from './notebook.ts';
 import { diagramWords, figuresIn, learnIn, simWords, visualsIn, withoutVisuals } from './visuals.ts';
 import { asData } from './hall/file.ts';
 import { titleOf } from './names.ts';
+import { isBlank } from './page.ts';
+import { aloneIn } from './projectlines.ts';
 import { ANSWER_AGAIN } from './steps.ts';
 import type { Code } from './tree.ts';
 import { labNamed } from './tree.ts';
@@ -175,11 +177,11 @@ function pageOf(bench: Bench, page: OnPage): string {
     }
     return said.filter(Boolean).join('\n\n');
   });
-  const into = focused === null ? 'No cell is in focus: the lesson has no code.' : `Cell ${focused + 1} is in focus: Run, Check my answer and the keys are about it, and act=step and act=point work in it. act=go piece=N puts another in focus.`;
+  const into = focused === null ? `No cell is in focus: ${lesson ? 'the lesson has no code' : 'there is no code here'}.` : `Cell ${focused + 1} is in focus: Run, Check my answer and the keys are about it, and act=step and act=point work in it. act=go piece=N puts another in focus.`;
   const title = lesson ? `${bench.tree.titleOf(lesson)} (id ${lesson.id})` : (folder?.name ?? pieces.find((one) => one.file)?.name ?? 'nothing yet');
   const recipe = pieces.some((one) => one.kind === 'recipe') && !bench.kitchen.none ? [`## What a line of a recipe may say\n\n${commandsOf(bench)}`] : [];
   const anew = pieces.some((one) => one.kind !== 'words' && !goesOn(one, PAGE_WAY)) ? ', but one that begins anew' : '';
-  return [`## The lesson on their page: ${title}\n\nIt is one page, its cells from top to bottom, numbered here as they stand. A cell of code runs when they run it, and goes on from the cells above it${anew}. ${into}`, ...cells, ...recipe].join('\n\n');
+  return [`## ${lesson ? 'The lesson on their page' : 'On their page, with no lesson open'}: ${title}\n\nIt is one page, its cells from top to bottom, numbered here as they stand. A cell of code runs when they run it, and goes on from the cells above it${anew}. ${into}`, ...cells, ...recipe].join('\n\n');
 }
 
 /** Everything that may be put in a line of a recipe, and how. */
@@ -200,13 +202,22 @@ function recipeOf(bench: Bench, id: string): string {
   ].join('\n\n');
 }
 
+/** What is in front on the page where that is no lesson and no code, `panel` being the one in front among its tabs: a simulation, a kept
+ *  output, or nothing, as in a tab opened by + that holds no lesson yet (`blank`). Null for anything else. */
+export function aheadSaid(bench: Bench, panel: string | null, blank: (tab: string) => boolean): string | null {
+  const one = aloneIn(bench, panel);
+  if (one) return `${one.kind === 'simulation' ? 'a simulation' : 'an output that was kept'}, **${one.name}** (\`${one.id}\`), in a tab of its own: no lesson is in sight`;
+  return (panel && isBlank(panel) && blank(panel)) || panel === 'made' || (panel === 'artifacts' && !bench.artifact) ? 'nothing yet: the tab in front is empty, and no lesson is in sight' : null;
+}
+
 /** The screen in Markdown: the project, the lesson, the code with the line that runs next, and every number beside it. `page` is the
- *  lesson as the page draws it, where it is drawn: the screen then tells it, and nothing of the panels' run. */
-export function screenOf(bench: Bench, { open, chosen, where, projects = '', also = '', page = null }: { open: readonly string[]; chosen: string; where: string; projects?: string; also?: string; page?: OnPage | null }): string {
+ *  lesson as the page draws it, where it is drawn: the screen then tells it, and nothing of the panels' run. `ahead` is what is in front of
+ *  the lesson instead (`aheadSaid`). */
+export function screenOf(bench: Bench, { open, chosen, where, projects = '', also = '', page = null, ahead = null }: { open: readonly string[]; chosen: string; where: string; projects?: string; also?: string; page?: OnPage | null; ahead?: string | null }): string {
   const { code, assembly, uses, now, before, program } = bench;
   const { lesson } = bench;
   const inFocus = page && page.focused !== null ? page.pieces[page.focused] : null;
-  const working = page ? `the lesson on one page, ${inFocus ? `with cell ${page.focused! + 1}, ${cellName(inFocus)}, in focus` : 'which has no code'}` : code ? `**${code.name}** (\`${code.id}\`)` : 'nothing yet';
+  const working = ahead ? ahead : page ? `${bench.folder.lesson ? 'the lesson on one page' : 'a page with no lesson open'}, ${inFocus ? `with cell ${page.focused! + 1}, ${cellName(inFocus)}, in focus` : 'which has no code'}` : code ? `**${code.name}** (\`${code.id}\`)` : 'nothing yet';
   const said = [`# What the person sees in Moonforge\n\n${where}\nThey work on ${working}.\nOpen panels: ${open.join(', ') || 'none'}.\n\n${treeOf(bench)}`];
   if (projects) said.push(projects);
   if (also) said.push(also);
@@ -218,7 +229,7 @@ export function screenOf(bench: Bench, { open, chosen, where, projects = '', als
     if (bench.answer) said.push(`The last Check my answer: ${bench.answer.right ? 'right' : 'not yet'}. It said: ${saidOf(bench.answer)}`);
     return said.join('\n\n');
   }
-  if (lesson) said.push(`## The lesson beside it: ${bench.tree.titleOf(lesson)}\n\n${bench.codeOf(lesson.id)}`);
+  if (lesson) said.push(`## ${ahead ? 'The lesson open behind it, which they do not see now' : 'The lesson beside it'}: ${bench.tree.titleOf(lesson)}\n\n${bench.codeOf(lesson.id)}`);
   if (open.includes('Notebook')) said.push(notebookOf(bench));
   if (open.includes('Artifacts') && bench.artifact) said.push(artifactOf(bench));
   if (bench.answer) said.push(`The last Check my answer: ${bench.answer.right ? 'right' : 'not yet'}. It said: ${saidOf(bench.answer)}`);

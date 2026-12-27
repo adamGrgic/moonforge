@@ -8,7 +8,7 @@ import { LEVEL, levelOf, pagesOf, readingAt } from './page.ts';
 import type { PageFocus } from './pageview.tsx';
 import type { Places } from './places.ts';
 import { DONE, doneIn, markDone } from './progress.ts';
-import { frontLine, openedIn } from './projectlines.ts';
+import { frontLine, openedIn, progressOf } from './projectlines.ts';
 import { lineOf, projectLine } from './projects.tsx';
 
 export interface IndexOn {
@@ -24,8 +24,8 @@ export interface IndexOn {
   pageNow: () => HTMLElement | null;
   /** Somewhere else gone to from the tree, which is still what is looked at. */
   staying: (go: () => void) => void;
-  /** The lessons the page's tabs hold. */
-  held: () => ReadonlyArray<{ part: string; lesson: string }>;
+  /** The lessons the page's tabs show (tabbing.ts). */
+  shown: () => ReadonlyArray<{ part: string; lesson: string }>;
 }
 
 export function pageIndex(on: IndexOn) {
@@ -57,6 +57,8 @@ export function pageIndex(on: IndexOn) {
   const readSoon = () => (cancelAnimationFrame(scrolled), (scrolled = requestAnimationFrame(readNow)));
   document.addEventListener('scroll', (event) => (event.target as Element).matches?.('.pg-main > .nb') && readSoon(), true);
   bench.listen(readSoon);
+  // The lesson's tab come back to the front changes nothing of the bench: the section being read is found again then too.
+  app.listen(readSoon);
   /** The keyboard, where it was in the tree, is given to a line of the level gone to, once it is drawn. */
   const keepKeys = (line: () => string | null) => {
     if (!document.activeElement?.closest('.mf-projects')) return;
@@ -80,7 +82,7 @@ export function pageIndex(on: IndexOn) {
     },
     reading: () => reading,
     front: () => frontLine(places, bench, pagesOf(app.dock)?.active ?? null),
-    progress: () => ({ done: doneIn(kept.read(DONE)), now: sectionsNow().lesson, reading, held: new Set(on.held().map((one) => lineOf(one.part, one.lesson))) }),
+    progress: () => progressOf(doneIn(kept.read(DONE)), sectionsNow().lesson, reading, on.shown()),
     listen: (heard: () => void) => (told.add(heard), () => void told.delete(heard)),
   };
   // No step of a lesson that is done waits, so that the page shows what the index says.

@@ -135,7 +135,9 @@ export function replaced(tabs: Tabs, instead: (part: string, lesson: string) => 
 /** The tabs of the page among those shown, in their order: the first tab and the blank ones. */
 export const pageTabsOf = (shown: readonly string[]): string[] => shown.filter(isPageTab);
 
-/** The lessons held, by part and id, for the index to mark the lessons open in a tab. */
-export const heldLessons = (tabs: Tabs): Array<Pick<Held, 'part' | 'lesson'>> => Object.values(tabs.held).map(({ part, lesson }) => ({ part, lesson }));
+/** The lessons the tabs show, by part and id, for the index to mark: each tab's own, but that of the tab in front (`tab`, or the one under
+ *  a widget there) only where it is the lesson in front (`now`). With something else there, the tab holds its lesson and does not show it. */
+export const shownLessons = (tabs: Tabs, tab: string | null, now: Pick<Open, 'part' | 'lesson'> | null): Array<Pick<Held, 'part' | 'lesson'>> =>
+  Object.entries(tabs.held).filter(([one]) => one !== tab || holds(tabs, one, now)).map(([, { part, lesson }]) => ({ part, lesson }));
 
 const without = <T,>(all: Readonly<Record<string, T>>, key: string): Record<string, T> => Object.fromEntries(Object.entries(all).filter(([one]) => one !== key));

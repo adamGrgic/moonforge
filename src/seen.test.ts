@@ -4,7 +4,7 @@ import { blocksOf, inShort } from './ask/helper.ts';
 import { Bench } from './bench.ts';
 import { PAGE_WAY, ranAll } from './notebook.ts';
 import type { OnPage } from './seen.ts';
-import { actsOn, cellsIn, screenOf, seenIn, seenPages, seenParts } from './seen.ts';
+import { actsOn, aheadSaid, cellsIn, screenOf, seenIn, seenPages, seenParts } from './seen.ts';
 
 const bench = () => {
   const held = new Map<string, string>();
@@ -75,6 +75,33 @@ test('a simulation the agent made is named with its id in the tree it is told, a
   const done: string[] = [];
   act(on, 'go', { id: made.id }, done);
   assert.deepEqual(done, [`go ${made.id}`]);
+});
+
+test('with a program, a simulation, a kept output or nothing in front, the agent is told that, and not that they are at a lesson', () => {
+  const on = bench();
+  on.open('l-loop');
+  const blank = () => true;
+  assert.equal(aheadSaid(on, 'notebook', blank), null);
+  assert.match(screenOf(on, { ...about, page: pageOf(on) }), /They work on the lesson on one page, with cell[\s\S]*## The lesson on their page: 1 · Add up with a loop/);
+  assert.match(screenOf(on, { ...about, ahead: aheadSaid(on, 'blank-1', blank) }), /They work on nothing yet: the tab in front is empty, and no lesson is in sight\.[\s\S]*## The lesson open behind it, which they do not see now: 1 · Add up/);
+  assert.equal(aheadSaid(on, 'blank-1', () => false), null, 'a tab opened by + with a lesson in it shows that');
+  const made = on.tree.add('simulation', 'Bouncing ball', null, { from: 'made', text: '<p>' });
+  on.open(made.id);
+  assert.ok(screenOf(on, { ...about, ahead: aheadSaid(on, 'made', blank) }).includes(`They work on a simulation, **Bouncing ball** (\`${made.id}\`), in a tab of its own: no lesson is in sight.`));
+  const output = on.tree.keep(on.code!, 'chart', 'Counting down', '{}');
+  on.open(output.id);
+  assert.ok(aheadSaid(on, 'artifacts', blank)!.startsWith(`an output that was kept, **Counting down** (\`${output.id}\`)`));
+  const mine = on.tree.add('program', 'mine.py', null, { text: 'print(1)' });
+  const folder = on.tree.add('folder', 'Tries', null);
+  const other = on.tree.add('program', 'other.py', folder.id, { text: 'print(1)' });
+  for (const [file, title] of [[other, 'Tries'], [mine, 'mine.py']] as const) {
+    on.open(file.id);
+    assert.equal(on.folder.lesson, null);
+    const said = screenOf(on, { ...about, page: pageOf(on) });
+    assert.match(said, /They work on a page with no lesson open, with cell 1/);
+    assert.ok(said.includes(`## On their page, with no lesson open: ${title}`), title);
+    assert.ok(!said.includes('The lesson on their page'));
+  }
 });
 
 test('it says what is wrong in the code, what is selected and how an answer went', () => {

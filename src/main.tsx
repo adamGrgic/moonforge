@@ -88,7 +88,7 @@ import { answerOf, LANGUAGES, languageNamed } from './program.ts';
 import { ToolPacks } from './toolpacks.ts';
 import { Output, ProgramCode } from './programview.tsx';
 import { Picture } from './shader.ts';
-import { actsOn, screenOf, seenPages } from './seen.ts';
+import { actsOn, aheadSaid, screenOf, seenPages } from './seen.ts';
 import { sharedHere } from './shared.ts';
 import { Artifacts } from './artifactsview.tsx';
 import { Graphics } from './graphicsview.tsx';
@@ -436,7 +436,7 @@ const app: Template = {
       const part = parts[parts.findIndex((one) => one.id === places.part.id) + 1];
       return part ? { label: 'Next part', go: () => app.run('lab.next') } : null;
     };
-    const { sectionsNow, index, tellIndex, toSection } = pageIndex({ app, bench, places, kept, focus, paged, frontTab, pageNow, staying: (go) => staying(go), held: () => tabbing.held() });
+    const { sectionsNow, index, tellIndex, toSection } = pageIndex({ app, bench, places, kept, focus, paged, frontTab, pageNow, staying: (go) => staying(go), shown: () => tabbing.shown() });
     for (const id of ['contents', 'context'] as const) {
       drawn.set(id, id === 'contents' ? () => tree({ of: sectionsNow, onSection: toSection, ...index }) : () => (
         <Context
@@ -550,7 +550,7 @@ const app: Template = {
       id: info.id,
       project: () => places.part.id,
       role: 'You are the guide in Moonforge, an app where somebody who is new to it learns assembly, GPUs, AI and maths by writing code, running it and watching what happens. You sit beside them and look at the same screen.',
-      screen: () => screenOf(bench, { open: openNow(), chosen, where: `Workspace ${places.workspace.name}, project ${places.project.name}, part ${places.part.name}.`, projects: projectsSaid(places, treeOf), also: simulationSaid(playingNow()), page: paged() ? focus.page : null }) + `\n\n${changesFreely(kept) ? 'What you do here is done at once, and they can undo it.' : 'They asked for what changes their work to be put to them first: it waits for their press.'}`,
+      screen: () => screenOf(bench, { open: openNow(), chosen, where: `Workspace ${places.workspace.name}, project ${places.project.name}, part ${places.part.name}.`, projects: projectsSaid(places, treeOf), also: simulationSaid(playingNow()), page: paged() ? focus.page : null, ahead: paged() ? aheadSaid(bench, pagesOf(app.dock)?.active ?? null, tabbing.blank) : null }) + `\n\n${changesFreely(kept) ? 'What you do here is done at once, and they can undo it.' : 'They asked for what changes their work to be put to them first: it waits for their press.'}`,
       makes: HOW,
       asks: () => !changesFreely(kept),
       seen: () => !document.hidden && groupOf(app.dock.root, 'ask')?.active === 'ask',

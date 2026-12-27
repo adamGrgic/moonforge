@@ -7,7 +7,8 @@ import { activate, groupOf } from '../../moonglass/src/core/dock.ts';
 import type { Bench } from './bench.ts';
 import { type Held, isPageTab, pagesOf } from './page.ts';
 import type { Places } from './places.ts';
-import { arriving, holderIn, holds, left, NOTHING, opened, started, TABBED, tabsSaid, titleOf, type Open, type Tabs } from './tabbed.ts';
+import { lessonInFront } from './projectlines.ts';
+import { arriving, holderIn, holds, left, NOTHING, opened, shownLessons, started, TABBED, tabsSaid, titleOf, type Open, type Tabs } from './tabbed.ts';
 
 export interface TabbingOn {
   app: Pick<MoonGlass, 'dock' | 'setDock' | 'listen'>;
@@ -35,6 +36,8 @@ export interface Tabbing {
   listen: (heard: () => void) => () => void;
   /** The tab of the page in front, where one is: none beside the panels, or with a widget in front among the page's tabs. */
   front: () => string | null;
+  /** The lessons the tabs show, by part and id: not that of the tab in front, or of the one under a widget, while something else is seen. */
+  shown: () => ReturnType<typeof shownLessons>;
   /** Brings the lesson that is open to the front, where a widget is: in the tab last in front, or the one that holds it. False where
    *  the page has no tab to show it in. */
   show: () => boolean;
@@ -168,15 +171,21 @@ export function tabbingOn(on: TabbingOn): Tabbing {
     retitle(tab);
   });
 
+  /** The tab under a widget in front: the one last in front, else the first there is. */
+  const under = (): string | null => {
+    const all = pagesOf(app.dock)?.tabs ?? [];
+    return all.find((one) => one === before) ?? all.find(isPageTab) ?? null;
+  };
+
   return {
     now: () => tabs,
     keep,
     listen: (one) => (heard.add(one), () => void heard.delete(one)),
     front,
+    shown: () => shownLessons(tabs, front() ?? under(), lessonInFront(places, bench, pagesOf(app.dock)?.active ?? null)),
     show: () => {
       if (front()) return true;
-      const shown = pagesOf(app.dock)?.tabs ?? [];
-      const tab = shown.find((one) => one === before) ?? shown.find(isPageTab);
+      const tab = under();
       if (!tab) return false;
       const now = openNow();
       // What was opened while the widget was in front is what is shown: only where nothing was does the tab show its own lesson again.

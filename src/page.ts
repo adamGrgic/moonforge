@@ -248,8 +248,10 @@ export interface Progress {
   done: ReadonlySet<string>;
   now: string | null;
   reading: number | null;
-  /** The lessons open in the page's other tabs, by their lines: each is marked as here as the open one is. */
+  /** The lessons the page's tabs show, by their lines: each is marked as here as the open one is. */
   held?: ReadonlySet<string>;
+  /** Whether no tab shows the open lesson, as something else is in front: it is then not marked as here. */
+  behind?: boolean;
   /** How each cell of a lesson stands (`cellStands`), by the lesson's line: null for a cell with no mark (an example). */
   cells?: (lesson: string) => readonly (Stand | null)[] | null;
   /** How a lesson's cells were done where that was in the lesson before it (before.ts), by the lesson's line. */
@@ -298,12 +300,13 @@ const cellMarked = (node: OutlineNode, stand: Stand | null, how: string | null =
 /**
  * The index of lessons and their plan alone: no file or conversation, a lesson that is all its folder or part holds taken into that line,
  * and each line marked as done, here or not started. A section is done once it is read past; a folder or part is done when every lesson
- * in it is, and here when it holds the lesson open. The open lesson is the line its sections stand under. A lesson that ships no longer
+ * in it is, and here when it holds a lesson that is shown. The open lesson is the line its sections stand under. A lesson that ships no longer
  * (`old`) keeps no folder or part from being done, and the line old ones are folded into has no mark of its own. A file that is a cell of
  * no lesson, a simulation and a kept output (`loose`) each have a line of their own with no mark, nor has a folder or part that holds such
  * things and no lesson.
  */
-export function indexed(nodes: readonly OutlineNode[], { done, now, reading, held = new Set(), cells, how }: Progress): OutlineNode[] {
+export function indexed(nodes: readonly OutlineNode[], { done, now, reading, held = new Set(), behind = false, cells, how }: Progress): OutlineNode[] {
+  const here = (line: string | null): boolean => line !== null && (line === now ? !behind : held.has(line));
   // Every cell is a step of the plan, a code cell by its file's name as well as a text cell.
   const openCell = (one: OutlineNode, section: number): OutlineNode => {
     const stands = now ? cells?.(now) : null;
@@ -333,7 +336,7 @@ export function indexed(nodes: readonly OutlineNode[], { done, now, reading, hel
       }
       if (!KEPT.has(one.kind ?? '')) continue;
       if (one.kind === 'lesson' || one.kind === 'notebook') {
-        const stand: Stand = done.has(one.id) ? 'done' : one.id === now || held.has(one.id) ? 'now' : 'later';
+        const stand: Stand = done.has(one.id) ? 'done' : here(one.id) ? 'now' : 'later';
         lessons.push(stand);
         // Its plan, each cell as it stands; with nothing said of its cells, all done where it is done, else not begun.
         const stands = cells?.(one.id);
@@ -353,11 +356,11 @@ export function indexed(nodes: readonly OutlineNode[], { done, now, reading, hel
       const opens = single ? (own.length === 1 ? own[0]!.id : now) : undefined;
       const stand: Stand = single
         ? opened
-          ? done.has(now ?? '') ? 'done' : 'now'
+          ? done.has(now ?? '') ? 'done' : here(now) ? 'now' : 'later'
           : (under.lessons[0] ?? 'later')
         : under.lessons.length && under.lessons.every((each) => each === 'done')
           ? 'done'
-          : under.lessons.includes('now') || opened
+          : under.lessons.includes('now') || (opened && here(now))
             ? 'now'
             : 'later';
       const count = single ? [stand] : under.lessons;
