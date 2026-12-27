@@ -719,8 +719,14 @@ def filled():
     for n in range(200):
         f.put(f'bad{n}')
     return f
-check('it never misses one', lambda: all(filled().maybe(f'bad{n}') for n in range(200)))
-check('and is seldom wrong', lambda: sum(filled().maybe(f'good{n}') for n in range(1000)) < 50)
+def none_missed():
+    f = filled()
+    return all(f.maybe(f'bad{n}') for n in range(200))
+check('it never misses one', none_missed)
+def seldom_wrong():
+    f = filled()
+    return sum(f.maybe(f'good{n}') for n in range(1000)) < 50
+check('and is seldom wrong', seldom_wrong)
 check('an empty one holds nothing', lambda: Filter(100).maybe('a'), False)
 ```
 ```done
@@ -861,8 +867,14 @@ def made():
     for n in range(100):
         f.remove(f'bad{n}')
     return f
-check('none of those left is missed', lambda: all(made().maybe(f'bad{n}') for n in range(100, 200)), True)
-check('those struck off are mostly gone', lambda: sum(made().maybe(f'bad{n}') for n in range(100)) < 10, True)
+def none_missed():
+    f = made()
+    return all(f.maybe(f'bad{n}') for n in range(100, 200))
+check('none of those left is missed', none_missed, True)
+def mostly_gone():
+    f = made()
+    return sum(f.maybe(f'bad{n}') for n in range(100)) < 10
+check('those struck off are mostly gone', mostly_gone, True)
 def emptied():
     f = Filter(50)
     f.put('a')
