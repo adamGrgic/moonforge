@@ -138,9 +138,10 @@ Assembly's three labs and the first two parts of GPUs are the app's own, in `src
 
 | | Where it is run today | What says so |
 |---|---|---|
-| WGSL | The page, on the graphics card | `bench.programs.here = { wgsl: … }` at `src/main.tsx:847` |
+| WGSL | The page, on the graphics card | `bench.programs.here = { … }` in `src/main.tsx` |
 | JavaScript | The page, in a frame that reaches nothing | `src/runner/` |
-| Python, C, C++, Rust, Go, CUDA | The Mythwright Moonforge carries, with the machine's own tools, behind its wall | `src/programs.ts` (`runner`), and the runners of Mythwright 0.5.3's package `run-blocks` (`extensions/run-blocks/extension.yaml`): `python3`, `gcc`, `g++`, `rustc`, `go build`, `nvcc` |
+| Python, where the build was given its files | The page, in the same frame | `src/runner/carried.ts`, by the list the build wrote |
+| Python without them, and C, C++, Rust, Go, CUDA | The Mythwright Moonforge carries, with the machine's own tools, behind its wall | `src/programs.ts` (`runner`), and the runners of Mythwright 0.5.3's package `run-blocks` (`extensions/run-blocks/extension.yaml`): `python3`, `gcc`, `g++`, `rustc`, `go build`, `nvcc` |
 | CUDA where `nvcc` is missing, and LLVM's language | Their stand-ins, as C++ and as Python | `courses/stands/cu.json` and `ll.json`, read by `stoodIn` in `src/program.ts` |
 | Anything else in the page alone | Not run: "Programs are run by the app, and this is its page alone." | `src/programs.ts` |
 
@@ -547,7 +548,8 @@ network, not even the app's own server. The server already serves a page under s
 The worker is ended after ten seconds, as the engine ends a program, so the page goes on. Where a browser makes no worker in such a
 frame, the frame runs the program itself and is removed after ten seconds: the first card proves which, with the test below.
 
-**A program that takes all the memory** ends the frame's own process, at about 2.7 GB in Chromium, and the page goes on. Where a browser
+**A program that takes all the memory** ends the frame's own process, at about 2.7 GB in Chromium, and the page goes on. It says that the browser
+ended the program, most likely for the memory it took: it has that from the frame's silence, some three seconds after. Where a browser
 keeps the page and the frame in one process, such a program closes the page too. What was written is kept.
 
 The JavaScript lessons need nothing of Node: none of the nine courses uses `require`, `import`, `process`, `Buffer`, `setTimeout` or

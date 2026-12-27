@@ -33,7 +33,7 @@ The page is built with [moonglass](https://github.com/MythwrightAI/moonglass), a
 
 ## Python in the page
 
-**Pyodide itself is not in this repository, and no build carries it yet.** The texts of its licences are here, in
+**Pyodide itself is not in this repository. A build carries it only where whoever builds hands it the files.** The texts of its licences are here, in
 [runners/python/licences/](runners/python/licences/README.md), for whoever builds Moonforge with it. They go with its files wherever those are
 given out.
 

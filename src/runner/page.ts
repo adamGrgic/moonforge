@@ -5,15 +5,19 @@
 //
 // A language of the page (`PageLanguage`) is given a program's whole text and hands back what its worker runs. One that is turned into
 // JavaScript gives that. One with a worker of its own brings that worker's script, and the bytes it begins with. No language is named here.
+//
+// A browser may end the frame whole, most often for the memory a program took, and tells nobody. So the frame is asked again and again
+// while a program runs, which it answers whatever its workers do, and its silence is what says that it is gone.
 
 import type { Came } from '../program.ts';
-import { STOPPED } from '../program.ts';
+import { GONE, GONE_TOO, lateSaid, STOPPED } from '../program.ts';
 import type { Here } from '../programs.ts';
 
 /** What a worker begins with: its script, a classic one, which is told and says what worker.js does (none: that very one), and the bytes it is
- *  given, by their names. */
+ *  given, by their names. With `starts` in place of a script, the one of those files that is the module starting.js takes in. */
 export interface Begins {
   script?: string;
+  starts?: string;
   files?: Readonly<Record<string, Uint8Array>>;
 }
 export interface PageLanguage {
@@ -39,8 +43,9 @@ export type OpensFrame = (hears: (said: unknown) => void, loaded: () => void) =>
 /** How long a program may run, as long as one on the computer may. */
 export const SECONDS = 10;
 /** In seconds: how long the frame may take to say it is ready, by itself and once its page is there; a worker, to be ready; and either to
- *  end a program that was stopped, before the frame is taken away. */
-const WITHIN = { opened: 20, loaded: 2, ready: 20, ended: 0.5 };
+ *  end a program that was stopped, before the frame is taken away. Then how often it is asked whether it is there, and how long it may say
+ *  nothing before it counts as gone. */
+const WITHIN = { opened: 20, loaded: 2, ready: 20, ended: 0.5, asked: 0.5, silent: 3 };
 export type Within = typeof WITHIN & { runs: number };
 
 const NOT_OPENED = 'What runs programs in the page did not open. Open Moonforge again, and where that does not help, build it again with ./moonforge build.';
@@ -98,10 +103,14 @@ interface Opened {
   kinds: Map<PageLanguage, Promise<number>>;
   /** What becomes of it where it does not open. */
   fails: (why: Error) => void;
+  /** Whoever wants to know that something was heard from it. */
+  hearing: Set<() => void>;
 }
 interface Held {
   n: number;
   of: Opened;
+  /** Whether a program runs in it. */
+  runs: boolean;
   ready: Promise<void>;
   hears: (said: Said) => void;
   /** The frame it was in is gone, and why, in a sentence. */
@@ -145,7 +154,7 @@ export class PageRunner {
       isSettled = true;
       clearTimeout(clock);
     };
-    const one: Opened = { frame: { post: () => {}, close: () => {} }, ready, isReady: () => (settled(), isReady()), workers: new Map(), kinds: new Map(), fails: (why) => (settled(), fails(why)) };
+    const one: Opened = { frame: { post: () => {}, close: () => {} }, ready, isReady: () => (settled(), isReady()), workers: new Map(), kinds: new Map(), fails: (why) => (settled(), fails(why)), hearing: new Set() };
     this.opened = one;
     late(this.within.opened);
     one.frame = this.opens(
@@ -157,21 +166,57 @@ export class PageRunner {
   }
   private hears(one: Opened, data: unknown): void {
     if (one !== this.opened || typeof data !== 'object' || data === null) return;
+    for (const each of [...one.hearing]) each();
     const said = data as Record<string, unknown>;
     if (said.is === 'ready') return one.isReady();
     const held = isNumber(said.of) ? one.workers.get(said.of) : undefined;
     const words = held && saidIn(said);
     if (words) held.hears(words);
   }
-  /** Takes a frame away whole. What ran in it ends, and a new one is opened for the languages that had a worker ready. */
-  private takeAway(one: Opened, why: Error | null = null): void {
+  /** Asks a frame again and again whether it is there. `gone` is called where nothing at all was heard from it for too long, and `heard` each
+   *  time something is. How long is counted in questions and not by the clock, so that a computer that slept is not taken for a frame that is
+   *  gone. What it gives back ends the asking. */
+  private watch(one: Opened, gone: () => void, heard: () => void = () => {}): () => void {
+    const most = Math.ceil(this.within.silent / this.within.asked);
+    let unanswered = 0;
+    let clock: ReturnType<typeof setTimeout> | undefined;
+    const hears = () => ((unanswered = 0), heard());
+    const end = () => {
+      clearTimeout(clock);
+      one.hearing.delete(hears);
+    };
+    const ask = () => {
+      if (unanswered >= most) return end(), gone();
+      unanswered += 1;
+      clock = setTimeout(ask, this.within.asked * 1000);
+      one.frame.post({ asks: true });
+    };
+    one.hearing.add(hears);
+    ask();
+    return end;
+  }
+  /** Whether a frame is there still: true as soon as it says so. */
+  private isThere(one: Opened): Promise<boolean> {
+    if (one !== this.opened) return Promise.resolve(false);
+    return new Promise((done) => {
+      const end = this.watch(one, () => done(false), () => (end(), done(true)));
+    });
+  }
+  /** Takes away a frame that the browser ended, and says so of what ran in it. */
+  private lose(one: Opened): void {
+    const running = [...one.workers.values()].filter(({ runs }) => runs).length;
+    this.takeAway(one, null, running > 1 ? GONE_TOO : GONE);
+  }
+  /** Takes a frame away whole. What ran in it ends, and a new one is opened for the languages that had a worker ready. `says` is why, for what
+   *  ran in it. */
+  private takeAway(one: Opened, why: Error | null = null, says = why?.message ?? WENT_WITH): void {
     if (one !== this.opened) return;
     this.opened = null;
     one.frame.close();
     const spares = [...this.spares.keys()];
     this.spares.clear();
     if (why) one.fails(why);
-    for (const held of [...one.workers.values()]) held.lost(why?.message ?? WENT_WITH);
+    for (const held of [...one.workers.values()]) held.lost(says);
     // One that did not open is tried again as a program is run, and not without end.
     if (!why) for (const language of spares) if (!this.spares.has(language)) this.spare(language);
   }
@@ -183,7 +228,7 @@ export class PageRunner {
     let kind = one.kinds.get(language);
     if (!kind) {
       const keep = (this.last += 1);
-      kind = Promise.resolve<Begins>(language.begins?.() ?? {}).then(({ script, files }) => (one.frame.post({ keep, script, files }), keep));
+      kind = Promise.resolve<Begins>(language.begins?.() ?? {}).then(({ script, starts, files }) => (one.frame.post({ keep, script, starts, files }), keep));
       one.kinds.set(language, kind);
       kind.catch(() => one.kinds.delete(language));
     }
@@ -197,6 +242,7 @@ export class PageRunner {
     const held: Held = {
       n,
       of,
+      runs: false,
       ready: said,
       hears: (one) => ('ready' in one ? isReady() : 'none' in one ? fails(new Error(`What runs it in the page could not start: ${one.none}`)) : undefined),
       lost: (why) => fails(new Error(why)),
@@ -239,14 +285,22 @@ export class PageRunner {
     const runs = (await language.runs?.(text)) ?? text;
     if (typeof runs !== 'string') return { ...runs, by: came.by };
     if (stop.aborted) return { ...came, stopped: STOPPED };
-    const held = this.take(language);
+    let held = this.take(language);
+    // The browser may have ended the frame while nothing ran in it. Another is opened then, before the program is handed to nobody.
+    const begun = (async () => {
+      await held.ready;
+      if (await this.isThere(held.of)) return;
+      this.lose(held.of);
+      held = this.take(language);
+      await held.ready;
+    })();
     let isEnded = () => {};
     const ended = new Promise<void>((done) => (isEnded = done));
     const stopped = new Promise<'stopped'>((done) => stop.addEventListener('abort', () => done('stopped'), { once: true }));
     // It may be stopped while what runs it is still beginning.
-    if ((await Promise.race([held.ready, stopped])) === 'stopped') {
+    if ((await Promise.race([begun, stopped])) === 'stopped') {
       // It is ended once it has begun: told before, the frame might not be there to hear it.
-      void held.ready.then(
+      void begun.then(
         () => {
           held.hears = (said) => void ('ended' in said && isEnded());
           void this.end(held, ended);
@@ -263,6 +317,7 @@ export class PageRunner {
         if (isOver) return;
         isOver = true;
         clearTimeout(clock);
+        unwatch();
         held.of.workers.delete(held.n);
         done({ ...came, ...more });
       };
@@ -277,14 +332,17 @@ export class PageRunner {
       };
       held.lost = (why) => (isEnded(), over({ ms: mine(), stopped: why }));
       // What was printed before is on its way still, and comes before the word that it is ended. One that ends by itself meanwhile has ended.
-      const ends = (why: string) => {
+      // `silent` is why where the frame does not answer that either, and is taken away.
+      const ends = (why: string, silent = why) => {
         const ms = mine();
         // The frame may be taken away for this one: it was stopped, whatever becomes of the frame.
-        held.lost = () => (isEnded(), over({ ms, stopped: why }));
+        held.lost = () => (isEnded(), over({ ms, stopped: silent }));
         void this.end(held, ended).then(() => over({ ms, stopped: why }));
       };
-      const clock = setTimeout(() => ends(`It ran longer than ${this.within.runs} seconds.`), this.within.runs * 1000);
+      const clock = setTimeout(() => ends(lateSaid(this.within.runs), lateSaid(this.within.runs, true)), this.within.runs * 1000);
       void stopped.then(() => isOver || ends(STOPPED));
+      const unwatch = this.watch(held.of, () => this.lose(held.of));
+      held.runs = true;
       held.of.frame.post({ run: held.n, text: runs });
     });
   }

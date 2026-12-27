@@ -1,52 +1,24 @@
 // Python as the page runs it (runners/python), in a worker of Node's with a stack as small as a browser's. The tests of Python itself need
 // the four files of Pyodide, which are in no repository: they are looked for in dist/pyodide/, and skipped where they are not there. What
 // is round them, one worker for each program, the clock, and the words for what breaks, is tried with a stand-in of our own that is started
-// the same way, and whose programs are JavaScript.
+// the same way, and whose programs are JavaScript (standin-python.mjs). What runs a program inside Python is tried in the computer's own.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { filesIn, pythons } from '../runners/python/node.mjs';
-import { FILES, gathering, STACK, TOO_DEEP } from '../runners/python/python.mjs';
+import { DRIVER, FILES, gathering, MEMORY, STACK, TOO_DEEP, TOO_MUCH } from '../runners/python/python.mjs';
 import { answerOf, prepared } from '../src/program.ts';
 import { partsIn } from './courses.mjs';
 import { runnerIn } from './runners.mjs';
+import { STAND_IN } from './standin-python.mjs';
 
 const ROOT = join(import.meta.dirname, '..');
 
-const STAND_IN = {
-  'pyodide.mjs': `export const version = '0.0.1';
-export async function loadPyodide({ indexURL, createPyodideModule }) {
-  const module = await createPyodideModule();
-  for (const name of ['pyodide.asm.wasm', 'python_stdlib.zip']) if ((await (await fetch(indexURL + name)).text()) !== 'of ' + name) throw new Error('it was given another ' + name);
-  const out = {};
-  const print = (to) => (text) => void out[to].write(new TextEncoder().encode(text + '\\n'));
-  const driver = (text) => {
-    try {
-      new Function('print', 'warn', 'told', text)(print('output'), print('errors'), module.told);
-      return 0;
-    } catch (error) {
-      if (error instanceof RangeError) throw error;
-      print('errors')(String(error));
-      return 1;
-    }
-  };
-  return { _module: module, toPy: (one) => one, setStdin() {}, setStdout: (one) => (out.output = one), setStderr: (one) => (out.errors = one), runPython: (code) => (code.includes('def _run') ? driver : '3.0.0') };
-}
-`,
-  'pyodide.asm.mjs': `export default async () => {
-  const module = { told: null, _PyThreadState_Get: () => 7, _emscripten_stack_get_base: () => 1000000 };
-  module._PyUnstable_ThreadState_SetStackProtection = (thread, from, size) => ((module.told = [thread, from, size]), 0);
-  return module;
-};
-`,
-  'pyodide.asm.wasm': 'of pyodide.asm.wasm',
-  'python_stdlib.zip': 'of python_stdlib.zip',
-};
 /** A folder with the stand-in's four files, less those left out, taken away after the test. */
 function standIn(t, without = []) {
   const at = mkdtempSync(join(tmpdir(), 'python-'));
@@ -107,6 +79,52 @@ test('a program that goes too deep for the page is told so in words, after what 
   assert.ok(fatal.errors.endsWith(`\n${TOO_DEEP}\n`));
   // Anything else that breaks it is not called deep.
   assert.match((await python.run('throw new RangeError("unreachable");')).errors, /^This broke Python itself, and not only the program: unreachable\n$/);
+});
+
+test('memory grows to the most there is and no further, which a program cannot change, and one that breaks Python so is told in words', async (t) => {
+  const python = pythons(filesIn(standIn(t), OURS));
+  const pages = MEMORY / 65536;
+  const grown = await python.run(`const one = new WebAssembly.Memory({ initial: 1 });
+print(one.grow(${pages - 1}));
+for (const more of [() => one.grow(1), () => (WebAssembly.Memory.prototype.grow = null), () => delete WebAssembly.Memory.prototype.grow]) try { more(); } catch (error) { print(error.name); }
+try { one.grow(1); } catch (error) { print(error.message); }
+print(one.buffer.byteLength);`);
+  // Not in strict mode, so that to write it is let go without a word, and what it is stays.
+  assert.deepEqual([grown.output, grown.errors, grown.exit], [`1\nRangeError\nWebAssembly's memory may not grow past ${MEMORY} bytes here\n${MEMORY}\n`, '', 0], 'one that goes on after it was refused is told nothing');
+  const broke = await python.run(`print("before"); new WebAssembly.Memory({ initial: 1 }).grow(${pages});`);
+  assert.deepEqual([broke.output, broke.errors, broke.exit, broke.stopped], ['before\n', `${TOO_MUCH}\n`, 1, null]);
+  assert.equal(TOO_MUCH, 'It asked for more than the 512 MB of memory a program may have here.');
+  assert.equal(answerOf({ expect: ['right'] }, broke).says, `It broke before it ended. ${TOO_MUCH}`);
+  assert.equal((await python.run('print("after")')).output, 'after\n');
+});
+
+/** A program run by the very words that run one in the page, in the computer's own Python, with 400 MB to have. */
+function driven(t, text) {
+  const at = mkdtempSync(join(tmpdir(), 'driven-'));
+  t.after(() => rmSync(at, { recursive: true, force: true }));
+  const held = `import json, resource, sys\nresource.setrlimit(resource.RLIMIT_AS, (400 << 20, 400 << 20))\n${DRIVER.replace(/\n_run\n$/, '\n')}\nended = _run(json.loads(sys.argv[1]), sys.argv[2])\n# Thrown away as a worker is, with nothing of it let go first.\n__import__('os')._exit(ended)\n`;
+  // -S: without what a system adds to its own Python, such as one that reports what breaks.
+  const { status, stdout, stderr } = spawnSync('python3', ['-S', '-c', held, JSON.stringify(text), TOO_MUCH], { cwd: at, encoding: 'utf8' });
+  return { exit: status, output: stdout, errors: stderr };
+}
+
+test('a program that takes memory without end is told so after its MemoryError, whether it takes it in large pieces or small', (t) => {
+  // In small pieces there may be no room left to write down the line it broke in, and then only that is missing.
+  for (const [takes, hasLine] of [['all.append(bytearray(1 << 20))', true], ['all += all or [0]', true], ['all = [all]', false], ['all.append(str(len(all)) * 9)', false]]) {
+    const { exit, output, errors } = driven(t, `all = []\nprint("before")\nwhile True:\n    ${takes}\n`);
+    assert.deepEqual([exit, output], [1, 'before\n'], `${takes}: ${errors}`);
+    if (hasLine) assert.match(errors, /^Traceback \(most recent call last\):\n  File "[^"]*main\.py", line 4, in <module>\n/, takes);
+    assert.ok(errors.endsWith(`MemoryError\n${TOO_MUCH}\n`), errors);
+    assert.doesNotMatch(errors, /_run|<string>/, 'with no line of what runs it');
+  }
+});
+
+test('a program that catches its MemoryError goes on, and one that raises it with words of its own is left with those', (t) => {
+  const caught = driven(t, 'try:\n    all = bytearray(1 << 30)\nexcept MemoryError:\n    print("too much")\nprint("on")\n');
+  assert.deepEqual(caught, { exit: 0, output: 'too much\non\n', errors: '' });
+  const own = driven(t, 'raise MemoryError("the pool is full")\n');
+  assert.equal(own.exit, 1);
+  assert.match(own.errors, /\nMemoryError: the pool is full\n$/);
 });
 
 test('a program without end is stopped once its time is over, with what it had printed, and the next one runs', async (t) => {
@@ -213,6 +231,22 @@ test('a program without end is stopped after ten seconds, and the next one runs'
   const came = await python.run('print("before")\nwhile True:\n    pass\n');
   assert.deepEqual([came.output, came.exit, came.stopped], ['before\n', null, 'It ran longer than 10 seconds.']);
   assert.ok(came.ms >= 10_000 && came.ms < 13_000, `${came.ms} ms`);
+  assert.equal((await python.run('print("fine")')).output, 'fine\n');
+});
+
+test('Python says MemoryError at the most it may take, with what that means, and the next program runs; one that catches it goes on', { skip }, async () => {
+  const python = real();
+  const [pieces, chain, caught] = await Promise.all([
+    python.run('all = []\nprint("before")\nwhile True:\n    all.append(bytearray(1 << 20))\n'),
+    python.run('class Node:\n    def __init__(self, next):\n        self.next = next\nfirst = None\nprint("before")\nwhile True:\n    first = Node(first)\n'),
+    python.run('all = []\ntry:\n    while True:\n        all.append(bytearray(1 << 20))\nexcept MemoryError:\n    print(300 < len(all) < 512)\nall = None\nprint("on")\n'),
+  ]);
+  for (const one of [pieces, chain]) {
+    assert.deepEqual([one.output, one.exit, one.stopped], ['before\n', 1, null], one.errors);
+    assert.ok(one.errors.endsWith(`${TOO_MUCH}\n`), one.errors);
+  }
+  assert.match(pieces.errors, /^MemoryError$/m);
+  assert.deepEqual([caught.output, caught.errors, caught.exit], ['True\non\n', '', 0]);
   assert.equal((await python.run('print("fine")')).output, 'fine\n');
 });
 

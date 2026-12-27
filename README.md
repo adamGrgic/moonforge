@@ -34,8 +34,8 @@ is right. Most go on past their first exercise, in 610 further steps, and 33 ope
 |---|---|---|
 | 20 | WGSL | in the page, on your own graphics card, through WebGPU |
 | 6 | shaders (GLSL) | in the page, drawn with WebGL2 |
-| 433 | Python | in the Mythwright Moonforge carries, behind a wall, with no network |
-| 1 | C | the same |
+| 433 | Python | in the Mythwright Moonforge carries, behind a wall, with no network; or in the page, [where the build was given Python's files](#python-in-the-page) |
+| 1 | C | in the Mythwright Moonforge carries, behind that wall |
 | 7 | LLVM's language | the same, step by step, by a small interpreter of Moonforge's in Python |
 | 17 | CUDA | the same: on your NVIDIA card once CUDA is installed, and on the processor until then |
 
@@ -145,6 +145,17 @@ cargo fetch --manifest-path server/Cargo.toml   # once
 ./moonforge open      # builds it, starts it, and prints a link that opens it once
 ./moonforge stop
 ```
+
+<a id="python-in-the-page"></a>**Python in the page.** A build that is given the four files of Pyodide runs Python in the page, in a frame that reaches
+nothing, and nobody is asked first. Fetch them yourself, put them in a folder `python`, and name the folder that one is in, once:
+
+```sh
+MOONFORGE_RUNNERS_FROM=/where/it/is ./moonforge open
+```
+
+[runner.toml](runners/python/runner.toml) says which files, from where, and their sizes and sums, which the build holds them to. It keeps them, so a
+later build needs no folder named. Without them Python runs as in the table above. A program in the page may take 512 MB of memory and ten
+seconds. This is new, and has not been tried in a browser yet ([docs/one-download.md](docs/one-download.md)).
 
 **The app** is its page and a small server of its own in Rust (`server/`), which keeps what you make and runs without any agent.
 

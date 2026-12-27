@@ -1,8 +1,8 @@
 # One download, and every lesson in the page
 
-**This is a design. Of it, five things are built: the CUDA pack, by another decision; how a lesson turned into Python takes the old one's
-place; the start of Python, `runners/python`, which only the check in Node uses so far; how a runner's files come into the build,
-`scripts/runners.mjs`; and the frame, with JavaScript in it and Stop.** The decision it goes with is
+**This is a design. Of it, six things are built: the CUDA pack, by another decision; how a lesson turned into Python takes the old one's
+place; the start of Python, `runners/python`; how a runner's files come into the build, `scripts/runners.mjs`; the frame, with JavaScript in it
+and Stop; and Python in that frame, in a build that was given its files. That last has not run in a browser yet.** The decision it goes with is
 [0032](decisions/0032-every-lesson-runs-in-the-page.md), proposed. The council has read both: [What the council asked of
 it](#what-the-council-asked-of-it-and-what-was-built-since) says what that changed, and holds where a later section says otherwise.
 
@@ -173,16 +173,21 @@ connect-src 'none'; frame-ancestors 'self'
 `runners/python/python.mjs` does what is inside the worker. It has run in Node alone so far. The trial did the same steps in Chromium 149,
 with code that was thrown away.
 
-1. **The page** fetches the four files that `runners/python/runner.toml` names, once, and posts their bytes to the frame, with the text of
-   `python.mjs` and of the worker. The page listens before it opens the frame. The frame listens, and then tells the page that it is ready.
+The page knows of Python by the build's list, `runners.json`, and by nothing else (`src/runner/carried.ts`): the list says the folder, the files and
+`starts`, the module that begins it, which is `python.mjs`. A build without Python's files has an empty list, and Python runs on the
+computer as before. The first file in Python that is looked at begins it, so whoever opens none waits for nothing and holds nothing.
+
+1. **The page** fetches the four files that `runners/python/runner.toml` names, once, and `python.mjs` with them, and posts their bytes to the
+   frame. It takes the bytes, so it does not matter what kind the server says they are. The worker's own text is in the frame's file. The page
+   listens before it opens the frame. The frame listens, and then tells the page that it is ready.
    Only then does the page send the files. The frame has no origin to name, so the page posts to `'*'`. The page checks that `event.source` is
    `frame.contentWindow`. The frame checks that `event.source` is `parent`, and the app's origin too where it is known. Both check the shape of
    each message.
 2. **The frame makes a classic worker from a blob:** `new Worker(URL.createObjectURL(new Blob([text], { type: 'text/javascript' })))`. It is
    not of the newer kind: every `type: 'module'` worker made from a blob was refused in a frame with no origin, with a policy and without, in
    Chromium 149.
-3. **The worker** has no `import` at its head, being classic, but it may `import()` a blob's address. It is given the text of `python.mjs`
-   beside the four files. It makes a blob of that text, imports it, calls `serving` once, and hands what that gives back the first message,
+3. **The worker** (`src/runner/starting.js`) has no `import` at its head, being classic, but it may `import()` a blob's address. It is given
+   the text of `python.mjs` beside the four files. It makes a blob of that text, imports it, calls `serving` once, and hands what that gives back the first message,
    `{ files }`, as well as the later one, `{ text }`.
 4. **`start` in `python.mjs`** then does this, with Pyodide's files unchanged:
    - It replaces `importScripts` with a function that throws. Pyodide refuses a classic worker, and knows one by trying `importScripts` on a
@@ -200,8 +205,9 @@ with code that was thrown away.
 The order in which the page, the frame and the worker first speak, what each checks of a message, and how the worker takes in `python.mjs` are this
 design's and not the trial's. They were not tried in a browser.
 
-**What a worker says is taken as words.** A program can reach the worker's `postMessage`, so it can say anything, such as that it is over.
-The frame and the page draw it as text, and never let it name another run.
+**What a worker says is taken as words.** The worker takes `postMessage` and `close` out of a program's reach before it runs one, since one that
+spoke past what it prints, without end, would swamp the frame. Should a program find a way all the same, it can say anything, such as that it is
+over. The frame and the page draw it as text, and never let it name another run.
 
 ### Each run, and how it ends
 
@@ -224,9 +230,18 @@ at most, and the worker says `{ cut: true }` once, when either goes past that (`
 worker was ended in under 1 ms, 5 times of 5, in the same browser. The price: of a program that printed more than 1,000 times and is then stopped,
 what was gathered and not yet sent is lost, up to 32,767 code units of each.
 
-**A program that takes memory without end** got 4 GB in Chromium 149 before Python said `MemoryError`. That is too much for many computers, so the
-worker is to refuse to let Python's memory grow past a most. 512 MB and 1 GB were tried there: Python said `MemoryError`, and the program could
-go on. moonforge-162 takes 512 MB, since no lesson's was over 90 MB. That is not built yet.
+**A program in Python that takes memory without end** got 4 GB in Chromium 149 before Python said `MemoryError`. That is too much for many
+computers. So `python.mjs` refuses to let Python's memory grow past 512 MB (`MEMORY`), in the page and in the check alike. No lesson's was over 90
+MB. Python then says its own `MemoryError`, and after it stands "It asked for more than the 512 MB of memory a program may have here." A program that
+catches the error goes on. 512 MB and 1 GB were tried in the trial. What is built now has run with a stand-in for Python in Node, and what it says
+with the computer's own Python. With Pyodide's files, and in a browser, it is still to be run.
+
+**A program in JavaScript that does** can be given no most. In Chromium its frame's process ends at about 2.7 GB, and nobody is told. So while a
+program runs the page asks the frame twice a second whether it is there, which it answers also while a loop goes round in its worker. Where
+nothing is heard from it for three seconds, the page says "The browser ended it, most likely for the memory it took." It opens another frame, with a
+worker for the next run. It says "most likely", since it cannot know. Where the ten seconds are over first and the frame does not answer then,
+both reasons are said. Before each run the frame is asked once as well, so that a program is never handed to one that is gone. These three
+seconds and half seconds were chosen, and not measured. Where the browser keeps the page and the frame in one process, the page ends too.
 
 ## The runners
 
@@ -596,7 +611,8 @@ Each is a card under moonforge-48, and useful if the next never comes.
    what this page could not: does Pyodide start under that policy, how long does it take, how large is it? **Done, on
    2026-12-26.** What came of them: [Python](trials/python.md) and [the translator](trials/translator.md).
 2. **The frame**, with JavaScript in it, Stop, and the line that says what ran. **Done.**
-3. **Python**, and the check with it. LLVM's lessons come with it.
+3. **Python**, and the check with it. LLVM's lessons come with it. **Python is built**, for a build that has its files, and is to be tried in a
+   browser. LLVM's lessons still run on the computer.
 4. **The translator**: C, and CUDA with no card. From here every lesson runs with nothing installed.
 5. **The nine courses**, a card each.
 6. **Windows**, and the download for each system.

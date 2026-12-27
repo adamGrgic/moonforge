@@ -7,7 +7,7 @@ import { Pointed } from './panels.tsx';
 import type { Drawing, Frames, Steps } from './program.ts';
 import { languageOf } from './colours.ts';
 import { RUN_BUTTON, STOP_BUTTON } from './page.ts';
-import { languageNamed, linesOf, placeSaid, seenOf, stepsOf } from './program.ts';
+import { languageNamed, linesOf, placeSaid, seenOf, stepsOf, stopSaid } from './program.ts';
 import type { Ran } from './programs.ts';
 import type { ToolPacks } from './toolpacks.ts';
 import { PackOffer } from './toolpackview.tsx';
@@ -20,7 +20,7 @@ export function went({ came, refused, busy }: Ran): string {
   if (refused) return refused;
   if (!came) return 'Not run yet.';
   if (came.stage === 'build') return 'It could not be built.';
-  if (came.stopped) return `Stopped after ${time(came.ms)}${came.by ? placeSaid(came) : ''}.`;
+  if (came.stopped) return `Stopped after ${time(came.ms)}${came.by ? placeSaid(came) : ''}.${stopSaid(came)}`;
   return `${came.exit === 0 ? 'Ran' : 'It broke'} in ${time(came.ms)}${came.built_ms ? `, after ${time(came.built_ms)} of building` : ''}${placeSaid(came)}.`;
 }
 /** Run, and while the program runs where it can be stopped, Stop in its place: the same button, so that the keyboard stays on it. */
