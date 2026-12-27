@@ -183,8 +183,8 @@ test('with --page the check runs a lesson in Python as the page does, and warns 
 
 const CORE = join(ROOT, 'dist/pyodide');
 const skip = FILES.every((name) => existsSync(join(CORE, name))) ? false : 'the four files of Pyodide are in no repository, and are not in dist/pyodide/ here';
-/** Python itself, told of `stack`: its own number unless another is said. */
-const real = (stack) => pythons(filesIn(CORE), { most: 4, ...(stack === undefined ? {} : { stack }) });
+/** Python itself, told of `stack`: its own number unless another is said. `seconds` is how long a program may take, where not the ten it has. */
+const real = (stack, seconds) => pythons(filesIn(CORE), { most: 4, ...(stack === undefined ? {} : { stack }), ...(seconds === undefined ? {} : { seconds }) });
 
 test('the answer that lets go of a chain of 20,000 breaks Python where it believes in its own 10 MB, and is right where it is told its stack', { skip }, async () => {
   const walkers = partsIn([join(ROOT, 'courses/1-dsa')]).flatMap(({ part }) => part.lessons).find((one) => one.id === 'dsa3-walkers').steps[1];
@@ -235,7 +235,8 @@ test('a program without end is stopped after ten seconds, and the next one runs'
 });
 
 test('Python says MemoryError at the most it may take, with what that means, and the next program runs; one that catches it goes on', { skip }, async () => {
-  const python = real();
+  // It is about memory, not time: filling it takes seconds, and on a busy computer more than the ten there are.
+  const python = real(undefined, 120);
   const [pieces, chain, caught] = await Promise.all([
     python.run('all = []\nprint("before")\nwhile True:\n    all.append(bytearray(1 << 20))\n'),
     python.run('class Node:\n    def __init__(self, next):\n        self.next = next\nfirst = None\nprint("before")\nwhile True:\n    first = Node(first)\n'),
