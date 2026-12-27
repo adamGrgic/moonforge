@@ -130,14 +130,14 @@ test('a done lesson that they moved stays where they put it, moved before the up
 test('a done lesson dragged out of the fold is put where it is dropped, and nothing is dropped into the fold', () => {
   const { kept, places } = turned('b6', { all: 4, did: ['a', 'b'] });
   const own = treeOf(kept, 'b6');
-  const drop = (id: string, parent: string, index: number) => dropIn(places, () => own, [id], parent, index, done(kept));
+  const drop = (id: string, parent: string, index: number) => dropIn(places, () => own, [id], parent, index, projectNodes(places, treesOf(kept), { done: done(kept), open: () => false }));
   // After the first two Python lines that are seen: those in the fold are not counted.
   assert.equal(typeof drop(lineOf('b6', 'f-b6-b'), lineOf('b6'), 2), 'object');
   assert.deepEqual(ids(drawn(kept, places, lineOf('b6'))), [...f('b6', 'a-py', 'b-py', 'b', 'c-py', 'd-py'), beforeLine('b6', null)]);
   assert.match(String(drop(lineOf('b6', 'f-b6-c-py'), beforeLine('b6', null), 0)), /nothing is put in it/);
   assert.match(String(drop(beforeLine('b6', null), lineOf('b6'), 0)), /only a line that lists old lessons/);
-  // One line and several are moved by one function, which is told the lessons done: without them a place is counted among the folded too.
-  assert.match(readFileSync(new URL('./projects.tsx', import.meta.url), 'utf8'), /dropIn\(places, treeOf, lines, parent, index, doneIn\(kept\.read\(DONE\)\)\)/);
+  // One line and several are moved by one function, which is told the lines as they are drawn: a place is counted among no others.
+  assert.match(readFileSync(new URL('./projects.tsx', import.meta.url), 'utf8'), /dropIn\(places, treeOf, lines, parent, index, drawnLines\.current\)/);
 });
 
 test('the fold is open with the lesson that is open in it, and no other lesson opens it', () => {

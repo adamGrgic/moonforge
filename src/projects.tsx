@@ -198,7 +198,7 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
 
   /** Each lesson as last read, by its line, with what it was read from. */
   const lessonsRead = useRef(new Map<string, { key: string; plan: Section[]; judged: Map<number, string> }>());
-  /** The lines last drawn, for the row a lesson is drawn as. */
+  /** The lines last drawn, for the row a lesson is drawn as, and for the place something is dropped at. */
   const drawnLines = useRef<readonly OutlineNode[]>([]);
   const source = useMemo((): OutlineSource => {
     // A drop into a folder or a part moves the things there; one between the parts of a project makes each a part of it. Where
@@ -206,7 +206,7 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
     const moved = (lines: readonly string[], parent: string | null, index: number): string | undefined => {
       if (lines.some((one) => sectionOf(one) !== null)) return 'A section moves with its lesson.';
       const treeOf = (part: Part) => (part.id === places.part.id ? bench.tree : treeIn(kept, part));
-      const came = dropIn(places, treeOf, lines, parent, index, doneIn(kept.read(DONE)));
+      const came = dropIn(places, treeOf, lines, parent, index, drawnLines.current);
       if (typeof came === 'string') return came;
       bench.tell();
       if (came.says) app.toasts.add(came.says, { ms: UNDO_MS, action: { label: 'Undo', run: () => (came.back(), bench.tell()) } });
@@ -217,7 +217,7 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
       nodes: () => {
         const all = projectNodes(places, (part) => (part.id === places.part.id ? bench.tree : treeIn(kept, part)), { done: doneIn(kept.read(DONE)), open: (line) => searching.current || openBefore.current.has(line) });
         const of = sections?.of();
-        if (!sections || !of) return all;
+        if (!sections || !of) return (drawnLines.current = all);
         // The plan of every other lesson of the open project, from its own words and files, as the open one's is read; and how each of
         // a lesson's cells stands (`cellStands`): its steps right or not as kept with its part, the rest by them and the lesson.
         const progress = sections.progress();
