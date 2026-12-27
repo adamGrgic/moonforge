@@ -7,7 +7,7 @@ import { activate, groupOf } from '../../moonglass/src/core/dock.ts';
 import type { Bench } from './bench.ts';
 import { type Held, isPageTab, pagesOf } from './page.ts';
 import type { Places } from './places.ts';
-import { arriving, holderIn, holds, left, opened, started, TABBED, tabsSaid, titleOf, type Open, type Tabs } from './tabbed.ts';
+import { arriving, holderIn, holds, left, NOTHING, opened, started, TABBED, tabsSaid, titleOf, type Open, type Tabs } from './tabbed.ts';
 
 export interface TabbingOn {
   app: Pick<MoonGlass, 'dock' | 'setDock' | 'listen'>;
@@ -64,21 +64,28 @@ export function tabbingOn(on: TabbingOn): Tabbing {
     const pages = paged() ? pagesOf(app.dock) : null;
     return pages?.active && isPageTab(pages.active) ? pages.active : null;
   };
+  /** What the page is headed by, as notebookview.tsx has it: what is open, also a file that no lesson goes with, or that nothing is. */
+  const headed = (): string => {
+    const { folder, lesson, files } = bench.folder;
+    return folder?.name ?? (lesson ? bench.tree.titleOf(lesson) : null) ?? files[0]?.name ?? NOTHING;
+  };
   /** The lesson the bench has open, by its part and its id: a lesson, or a folder seen as a notebook; with its name. */
   const openNow = (): Open | null => {
-    const { folder, lesson, files } = bench.folder;
+    const { folder, lesson } = bench.folder;
     const id = lesson?.id ?? folder?.id ?? null;
-    return id ? { part: places.part.id, lesson: id, name: folder?.name ?? (lesson ? bench.tree.titleOf(lesson) : null) ?? files[0]?.name ?? 'Lesson' } : null;
+    return id ? { part: places.part.id, lesson: id, name: headed() } : null;
   };
   /** Where the bench is, also in a part with no lesson in it. */
   const where = () => `${places.part.id} ${openNow()?.lesson ?? ''}`;
-  const retitle = (tab: string) => on.titled(tab, titleOf(tabs, tab, openNow()?.name ?? 'Lesson'));
+  const retitle = (tab: string) => on.titled(tab, titleOf(tabs, tab, headed(), front() === tab && !openNow()));
   const leave = (tab: string) => keep(left(tabs, tab, openNow(), on.standing(tab)));
 
   // Going to a tab's own lesson as it comes to the front is not opening one there: while it is opened, the bench's news is not heard.
   let opening = false;
   /** A tab brought to the front in a part with no lesson: it opens nothing, as its own lesson is somewhere else. */
   let bare: string | null = null;
+  /** Whether the tab in front, or the one last there, shows a place with no lesson open. It goes on holding its own lesson. */
+  let none = false;
   let back: { tab: string; scroll: number; cell: Held['cell'] } | null = null;
   const arrive = (tab: string) => {
     const asked = arriving(tabs, tab, openNow());
@@ -95,14 +102,17 @@ export function tabbingOn(on: TabbingOn): Tabbing {
         opening = false;
       }
     }
+    none = !openNow();
     retitle(tab);
   };
 
   /** The lesson that gave up its tab to one of another part, by its part, as it was left. */
   const aside = new Map<string, Held>();
   let returns = false;
-  /** The lesson that is open given to a tab, or to the one that holds it already: answers which has it. */
+  /** The lesson that is open given to a tab, or to the one that holds it already: answers which has it. The tab's own lesson, opened
+   *  from a place with none, is read from its top as any that is opened, unless its place is come back to. */
   const take = (tab: string, now: Open): string => {
+    if (none && !returns) keep(left(tabs, tab, now, { scroll: 0, cell: null }));
     const mine = tabs.held[tab];
     const { tabs: next, goTo } = opened(tabs, tab, now, returns ? aside.get(now.part) : null);
     if (goTo) return goTo;
@@ -120,8 +130,11 @@ export function tabbingOn(on: TabbingOn): Tabbing {
     if (!ready) return;
     const tab = front();
     if (tab === last) return;
-    if (last) leave(last);
+    const gone = last;
+    if (gone) leave(gone);
     last = tab;
+    // Behind another, a tab is named by the lesson it holds, as a press on it shows that one; a tab that was closed is let be.
+    if (gone && groupOf(app.dock.root, gone)) retitle(gone);
     if (!tab) return void (wasAt = where());
     before = tab;
     arrive(tab);
@@ -132,9 +145,14 @@ export function tabbingOn(on: TabbingOn): Tabbing {
   bench.listen(() => {
     const tab = front();
     const now = openNow();
-    if (!ready || !tab || !now || opening) return;
-    const fresh = !holds(tabs, tab, now);
+    if (!ready || !tab || opening) return;
+    if (!now) {
+      none = true;
+      return retitle(tab);
+    }
+    const fresh = none || !holds(tabs, tab, now);
     const to = take(tab, now);
+    none = false;
     if (to !== tab) {
       if (groupOf(app.dock.root, to))
         queueMicrotask(() => {
@@ -178,17 +196,20 @@ export function tabbingOn(on: TabbingOn): Tabbing {
     leaving: () => void (last && leave(last)),
     back: () => (back && front() === back.tab && holds(tabs, back.tab, openNow()) ? back : null),
     placed: () => void (back = null),
-    // The tab in front shows its own lesson; the first tab holds the lesson open where it holds none yet.
+    // The tab in front shows its own lesson, but in a place with none open, which is stayed in; the first tab holds the lesson open where
+    // it holds none yet.
     start: () => {
       ready = true;
       last = front();
       wasAt = where();
+      none = !openNow();
       if (!paged()) return;
       const shown = pagesOf(app.dock)?.tabs ?? [];
       keep(started(tabs, shown, openNow()));
       for (const tab of shown) if (isPageTab(tab)) retitle(tab);
       last = front();
       before = last ?? holderIn(tabs, openNow());
+      if (none) bare = last;
       if (last) arrive(last);
     },
   };

@@ -64,8 +64,15 @@ export const holds = (tabs: Tabs, tab: string, now: Pick<Open, 'part' | 'lesson'
 /** The tab that holds the lesson that is open, where one does. */
 export const holderIn = (tabs: Tabs, now: Pick<Open, 'part' | 'lesson'> | null): string | null => (now ? holderOf(tabs.held, now.part, now.lesson) : null);
 
-/** A tab's title: its lesson's name; the first tab with none yet, the name of what is open; a blank one says so. */
-export const titleOf = (tabs: Tabs, tab: string, openName: string): string => tabs.held[tab]?.name || (tab === 'notebook' ? openName : 'New tab');
+/** What the page is headed by where nothing is open in the place one is in (notebookview.tsx), and its tab is titled by. */
+export const NOTHING = 'Nothing here yet';
+
+/** A tab's title: its lesson's name; the first tab with none yet, what its page is headed by; a blank one says so. A tab in front in a
+ *  place with no lesson open (`bare`) shows that place and not the lesson it holds: it is titled as its page is headed. */
+export const titleOf = (tabs: Tabs, tab: string, headed: string, bare = false): string => {
+  const held = tabs.held[tab];
+  return held && bare ? headed : held?.name || (tab === 'notebook' ? headed : 'New tab');
+};
 
 /** A blank tab more, after every one there is and every view that is shown: its id, and the tabs with it. */
 export function added(tabs: Tabs, shown: readonly string[]): { tabs: Tabs; id: string } {

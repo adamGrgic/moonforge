@@ -10,8 +10,11 @@ import { Bench } from './bench.ts';
 import { openOnPage, pageDock, pagesOf } from './page.ts';
 import { keptIn, Places, shipped, treeIn, type Workspace } from './places.ts';
 import type { Shared } from './shared.ts';
-import { added, NONE, type Tabs } from './tabbed.ts';
+import { added, NONE, TABBED, type Tabs, tabsIn } from './tabbed.ts';
 import { tabbingOn } from './tabbing.ts';
+
+/** What the page is headed by where nothing is open. */
+const NOTHING = 'Nothing here yet';
 
 /** The page with two workspaces of two lessons each, Factory and Road, and one with nothing in it; Factory's first lesson is open. */
 function page() {
@@ -23,7 +26,8 @@ function page() {
   const ids = { orders: lesson(factory, 'Read one order'), check: lesson(factory, 'Check an order'), costs: lesson(road, 'What things cost'), chips: lesson(road, 'What a chip is') };
   const enter = () => bench.enter(keptIn(kept, places.part.id), places.part.begins, shipped(places.part));
   places.goWorkspace(factory.id);
-  const bench = new Bench(keptIn(kept, places.part.id), places.part.begins, { ships: shipped(places.part) });
+  const begun = () => new Bench(keptIn(kept, places.part.id), places.part.begins, { ships: shipped(places.part) });
+  let bench = begun();
   bench.open(ids.orders);
 
   let dock: Dock = pageDock();
@@ -62,7 +66,6 @@ function page() {
   return {
     ids,
     places,
-    bench,
     titles,
     spaces: { factory, road, empty },
     tabs: () => tabs,
@@ -78,6 +81,18 @@ function page() {
     },
     choose: (space: Workspace) => tabs.returning(() => places.goWorkspace(space.id)),
     reveal,
+    /** A lesson pressed in the tree, in whichever workspace it is. */
+    pressed: (space: Workspace, id: string) => {
+      places.goTo(space.projects[0]!.parts[0]!.id);
+      reveal(id);
+    },
+    /** The page loaded again: a bench and tabs of its own, from what was kept, in the layout there was. */
+    reload: () => {
+      heard.clear();
+      bench = begun();
+      tabs = make(tabsIn(kept.read(TABBED)));
+      tabs.start();
+    },
     scroll: (tab: string, to: number) => ((scrolled[tab] = to), tabs.leaving()),
     /** What is shown: the workspace, the lesson open, and the view in front. */
     shown: () => [places.workspace.name, bench.lesson && bench.tree.titleOf(bench.lesson), front()],
@@ -166,6 +181,116 @@ test('a workspace with nothing in it is gone to from the hall as well', () => {
   press('hall');
   choose(spaces.road);
   assert.deepEqual(shown(), ['Road', 'What things cost', 'notebook']);
+});
+
+test('in a workspace with nothing in it the tab in front says so, and has its lesson’s name and place again as that is back', () => {
+  for (const hall of [false, true]) {
+    const { press, choose, scroll, shown, titles, tabs, spaces } = page();
+    scroll('notebook', 300);
+    const was = structuredClone(tabs().now());
+    if (hall) press('hall');
+    choose(spaces.empty);
+    assert.deepEqual(shown(), ['Empty', null, 'notebook']);
+    assert.equal(titles.notebook, NOTHING);
+    assert.deepEqual(tabs().now(), was, 'and it holds its lesson all the while');
+    if (hall) press('hall');
+    choose(spaces.factory);
+    assert.deepEqual(shown(), ['Factory', 'Read one order', 'notebook']);
+    assert.equal(titles.notebook, 'Read one order');
+    assert.deepEqual(tabs().now(), was);
+    assert.deepEqual(tabs().back(), { tab: 'notebook', scroll: 300, cell: null }, 'its page is put back where it was left');
+  }
+});
+
+test('a lesson is come back to where it was left, from a workspace with nothing in it', () => {
+  const { choose, scroll, tabs, spaces } = page();
+  scroll('notebook', 300);
+  choose(spaces.empty);
+  choose(spaces.factory);
+  assert.deepEqual(tabs().back(), { tab: 'notebook', scroll: 300, cell: null });
+  // Once it is put there, choosing the workspace one is in already moves nothing.
+  tabs().placed();
+  choose(spaces.factory);
+  assert.equal(tabs().back(), null);
+});
+
+test('with two tabs, only the one in front says that nothing is here, and each has its own lesson and place after', () => {
+  for (const hall of [false, true]) {
+    const { press, add, reveal, choose, scroll, shown, titles, tabs, spaces, ids } = page();
+    scroll('notebook', 120);
+    const other = add();
+    reveal(ids.check);
+    scroll(other, 480);
+    const was = structuredClone(tabs().now());
+    if (hall) press('hall');
+    choose(spaces.empty);
+    assert.deepEqual(shown(), ['Empty', null, other]);
+    assert.deepEqual([titles.notebook, titles[other]], ['Read one order', NOTHING]);
+    if (hall) press('hall');
+    choose(spaces.factory);
+    assert.deepEqual(shown(), ['Factory', 'Check an order', other]);
+    assert.deepEqual([titles.notebook, titles[other]], ['Read one order', 'Check an order']);
+    assert.deepEqual(tabs().now(), was);
+    assert.deepEqual(tabs().back(), { tab: other, scroll: 480, cell: null });
+  }
+});
+
+test('a tab that said nothing is here is named by its lesson once another is in front, as a press on it shows that lesson', () => {
+  const { press, add, reveal, choose, scroll, shown, titles, tabs, spaces, ids } = page();
+  scroll('notebook', 120);
+  const other = add();
+  reveal(ids.check);
+  choose(spaces.empty);
+  press('hall');
+  assert.equal(titles[other], 'Check an order');
+  tabs().show();
+  assert.deepEqual([...shown(), titles[other]], ['Empty', null, other, NOTHING], 'with the hall put away the empty workspace is there still');
+  press('notebook');
+  assert.deepEqual(shown(), ['Factory', 'Read one order', 'notebook']);
+  assert.deepEqual([titles.notebook, titles[other]], ['Read one order', 'Check an order']);
+  assert.deepEqual(tabs().back(), { tab: 'notebook', scroll: 120, cell: null });
+});
+
+test('a blank tab in an empty workspace is still a new tab, as its page says to open a lesson in it', () => {
+  const { add, choose, titles, spaces } = page();
+  const other = add();
+  choose(spaces.empty);
+  assert.equal(titles.notebook, 'Read one order');
+  assert.equal(titles[other], 'New tab');
+});
+
+test('from an empty workspace, a lesson pressed in the tree begins at its top, also the one the tab holds', () => {
+  for (const hall of [false, true])
+    for (const which of ['orders', 'check'] as const) {
+      const { press, pressed, choose, scroll, shown, tabs, spaces, ids } = page();
+      scroll('notebook', 300);
+      choose(spaces.empty);
+      if (hall) press('hall');
+      pressed(spaces.factory, ids[which]);
+      assert.deepEqual(shown(), ['Factory', which === 'orders' ? 'Read one order' : 'Check an order', 'notebook']);
+      assert.equal(tabs().now().held.notebook?.scroll, 0);
+      assert.equal(tabs().back()?.scroll ?? 0, 0);
+    }
+});
+
+test('a reload in an empty workspace stays there and says so, and its lesson is come back to where it was left', () => {
+  for (const hall of [false, true]) {
+    const { press, reload, choose, scroll, shown, titles, tabs, spaces } = page();
+    scroll('notebook', 300);
+    choose(spaces.empty);
+    if (hall) press('hall');
+    reload();
+    assert.deepEqual(shown(), ['Empty', null, hall ? 'hall' : 'notebook']);
+    assert.equal(titles.notebook, hall ? 'Read one order' : NOTHING);
+    choose(spaces.factory);
+    assert.deepEqual(shown(), ['Factory', 'Read one order', 'notebook']);
+    assert.equal(titles.notebook, 'Read one order');
+    assert.deepEqual(tabs().back(), { tab: 'notebook', scroll: 300, cell: null });
+  }
+});
+
+test('the tab says that nothing is here in the words its page is headed by', () => {
+  assert.ok(readFileSync(new URL('./notebookview.tsx', import.meta.url), 'utf8').includes(`?? files[0]?.name ?? '${NOTHING}'}</h2>`));
 });
 
 test('a workspace whose lesson another tab holds is shown in that tab, and the hall opened over it stays in front', async () => {
