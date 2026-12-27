@@ -431,6 +431,7 @@ test('what the page does not know still goes on to the computer, also where its 
     ['printf("%d", alignof(int));'], ['printf("%zu", std::vector<int>(3).size());'], ['', '__global__ void k(int *a) { atomicAnd(a, 1); }'], ['', '__global__ void k(int *a) { a[0] = warpSize; }'], ['', 'template <class T> T *onto(T *a) { return a; }'],
     ['', 'extern "C" { int f(); }'], ['P p = P{.x = 1};', 'struct P { int x; };'], ['auto [a, b] = make_int2(1, 2);'], ['std::vector<int> v(3); std::fill(v.begin(), v.end(), 1);'], ['int counts = 1; std::vector<int> v(3); count(v.begin(), v.end(), 1);'],
     ['', 'enum Kind { one, two };'], ['int tim = 1; printf("%ld", (long)time(nullptr));'], ['std::string word = "one";'], ['auto up = std::less<int>();'], ['int n = 3; n = std::clamp(n, 0, 2);'], ['', 'struct P { int x; int twice() { return 2 * x; } };'],
+    ['float cost = 1; float x = cosf(cost);'], ['float pow2 = 2; float x = powf(pow2, 3);'], ['float logs = 8; float x = log2f(logs);'], ['float form = 1; float x = norm(3, &form);'], ['', '__global__ void k(int *a) { int popc = 3; a[0] = __popc(popc); }'],
     ['register int x = 1;'], ['wchar_t c = 1;'], ['cudaDeviceProp p; printf("%d", p.major);'],
   ]) assert.equal(asks(body, before), true, body || before);
   // Of a header the page knows nothing of, no name is said to be a slip.

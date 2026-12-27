@@ -13,7 +13,7 @@ const REAL = words(`
   extern final friend import module mutable noexcept not or override private protected public register requires this thread_local typeid typename typeof volatile wchar_t xor offsetof assert
   acos acosh asin asinh atan atan2 atanh cbrt copysign cos cosh erf erfc exp exp2 expm1 fdim fma fmod frexp hypot ilogb isfinite isinf isnan isnormal j0 j1 jn y0 y1 yn ldexp lerp lgamma
   llrint llround log log10 log1p log2 logb lrint lround midpoint modf nan nearbyint nextafter pow remainder remquo rint round scalbn signbit sin sincos sinh tan tanh tgamma trunc div ldiv
-  absl fabsl sqrtl floorl ceill fmaxl fminl saturate clamp rsqrt sinpi cospi mul24 mad24 umax umin umul24 fmaximum fminimum
+  absl fabsl sqrtl floorl ceill fmaxl fminl saturate clamp exp10 pow10 rsqrt rcbrt norm norm3d norm4d rnorm rhypot erfinv erfcinv erfcx normcdf normcdfinv sincospi sinpi cospi tanpi mul24 mad24 umax umin umul24 fmaximum fminimum
   fprintf sprintf snprintf vprintf vfprintf vsprintf vsnprintf dprintf wprintf scanf fscanf sscanf fputs fputc putc putw gets fgets getc fgetc getchar getline ungetc fopen fclose fflush fread
   fwrite fseek ftell rewind feof ferror perror remove rename tmpfile setbuf setvbuf stdin stdout stderr errno environ signgam timezone daylight
   realloc reallocarray valloc aligned_alloc memalign alloca cfree atexit _exit _Exit quick_exit abort atoi atol atoll atof strtol strtoul strtoll strtoull strtof strtod rand srand random
@@ -22,6 +22,7 @@ const REAL = words(`
   isalpha isdigit isalnum isspace isupper islower ispunct isprint iscntrl isxdigit tolower toupper time clock difftime mktime gmtime localtime strftime asctime ctime nanosleep tm
   uint ulong ushort uchar ssize_t half float16 float128
   cudaGetDevice cudaHostAlloc cudaMallocHost cudaFreeHost cudaFreeArray cudaMallocArray cudaMemset2D cudaMemset3D cudaMemcpy2D cudaMemcpy3D cudaMalloc3D cudaMallocPitch cudaEventQuery warpSize
+  __clz __clzll __ffs __ffsll __popc __popcll __brev __brevll __sad __usad __fdividef __saturatef __cosf __sinf __tanf __expf __exp10f __logf __log2f __log10f __powf
   laneMask texture surface atomicInc atomicDec atomicAnd atomicOr atomicXor __shfl_sync __shfl_xor_sync __noinline__ __constant__ __managed__ __restrict__ __inline__ __const__ __thread
 `);
 /** Those of C++ alone, which are so called only after `std::`, or where they are called with what is of `std`. */
@@ -32,6 +33,8 @@ const STANDARD = words(`
   mismatch merge unique partition stable_sort partial_sort nth_element is_sorted lower_bound upper_bound binary_search min_element max_element minmax minmax_element all_of any_of none_of
   exchange gcd lcm cout cin cerr clog endl flush setw setprecision to_string stoi stol stof stod ranges views numbers
 `);
+/** Whether a name is C++'s own. Its functions of numbers have an `f` at the end for float, and an `l` for long double: cosf, cosl. */
+const isReal = (name: string): boolean => REAL.has(name) || (/[fl]$/.test(name) && REAL.has(name.slice(0, -1)));
 /** The types of a few numbers that CUDA has, and what makes one. */
 const FEW = /^(make_)?(u?(char|short|int|long|longlong)|float|double)[1-4]$/;
 /** The headers whose names are thought of here. Of a program that asks for any other, no name is said to be a slip. */
@@ -60,7 +63,7 @@ export function isClose(a: string, b: string): boolean {
  *  `have` is every name there is where it stands, and `below` those the program makes further down. */
 export function slipOf(name: string, stands: Stands, { have, below, includes }: { have: Iterable<string>; below: ReadonlySet<string>; includes: ReadonlySet<string> }): string | null {
   const bare = name.replace(/^(std::|struct )/, ''), all = new Set(have);
-  if (all.has(bare) || all.has(name) || REAL.has(bare) || (STANDARD.has(bare) && (bare !== name || stands !== 'value')) || FEW.test(bare) || ![...includes].every((one) => HEADERS.has(one))) return null;
+  if (all.has(bare) || all.has(name) || isReal(bare) || (STANDARD.has(bare) && (bare !== name || stands !== 'value')) || FEW.test(bare) || ![...includes].every((one) => HEADERS.has(one))) return null;
   if (below.has(name)) return 'It stands further down, and C++ reads from the top: say it above, too.';
   const like = [...all].find((one) => isClose(name, one) || isClose(bare, one));
   if (like) return `Is it “${like}”?`;

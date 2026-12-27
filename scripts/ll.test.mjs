@@ -56,9 +56,9 @@ const python = (text, stop, heard = () => {}) =>
   new Promise((done) => {
     const at = mkdtempSync(join(tmpdir(), 'll-'));
     const began = performance.now();
+    writeFileSync(join(at, 'text'), text);
     const child = spawn('python3', ['-S', '-c', `import sys\n${DRIVER.replace(/\n_run\n$/, '\n')}\nsys.exit(_run(open('text', encoding='utf-8').read(), ''))\n`], { cwd: at, stdio: ['ignore', 'pipe', 'pipe'] });
     const came = { stage: 'run', output: '', errors: '', exit: null, ms: 0, stopped: null, by: { name: 'Python', where: 'page' } };
-    writeFileSync(join(at, 'text'), text);
     child.stdout.setEncoding('utf8').on('data', (one) => ((came.output += one), heard()));
     child.stderr.setEncoding('utf8').on('data', (one) => (came.errors += one));
     stop?.addEventListener('abort', () => ((came.stopped = STOPPED), child.kill('SIGKILL')));
