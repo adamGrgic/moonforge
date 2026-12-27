@@ -7,10 +7,12 @@ import { readFileSync } from 'node:fs';
 import type { Dock } from '../../moonglass/src/core/dock.ts';
 import { activate, groupOf } from '../../moonglass/src/core/dock.ts';
 import { Bench } from './bench.ts';
-import { openOnPage, pageDock, pagesOf } from './page.ts';
+import type { OutlineNode } from '../../moonglass/src/core/outline.ts';
+import { openOnPage, pageDock, pagesOf, sectionOf } from './page.ts';
 import { keptIn, Places, shipped, treeIn, type Workspace } from './places.ts';
+import { indexNodes, openedIn, progressOf } from './projectlines.ts';
 import type { Shared } from './shared.ts';
-import { added, NONE, TABBED, type Tabs, tabsIn } from './tabbed.ts';
+import { added, closed, NONE, TABBED, type Tabs, tabsIn } from './tabbed.ts';
 import { tabbingOn } from './tabbing.ts';
 
 /** What the page is headed by where nothing is open. */
@@ -97,6 +99,25 @@ function page() {
     /** What is shown: the workspace, the lesson open, and the view in front. */
     shown: () => [places.workspace.name, bench.lesson && bench.tree.titleOf(bench.lesson), front()],
     strip: () => pagesOf(app.dock)!.tabs.map((tab) => tabs.now().held[tab]?.name ?? tab),
+    bench: () => bench,
+    /** Something put in the part that is open, at its top, and opened as the page does: a program in the tab in front, a simulation or a
+     *  kept output in a panel of its own. */
+    puts: (kind: 'program' | 'simulation' | 'artifact') => {
+      const made = kind === 'artifact' ? bench.tree.keep(bench.code!, 'chart', 'Counting down', '{}') : bench.tree.add(kind, kind, null, { text: 'x' });
+      bench.open(made.id);
+      if (kind !== 'program') app.setDock((was) => activate(openOnPage(was, kind === 'simulation' ? 'made' : 'artifacts'), kind === 'simulation' ? 'made' : 'artifacts'));
+      return made;
+    },
+    /** The lines of the index marked "You are here", but for the cells of a lesson: those are counted at the end. */
+    here: () => {
+      const opened = openedIn(places, bench);
+      const progress = progressOf(new Set(), opened.lesson, 0, tabs.shown());
+      const nodes = indexNodes(places, (part) => (part.id === places.part.id ? bench.tree : treeIn(kept, part)), { opened, progress, level: 'project', open: () => false, right: () => new Set() });
+      const all = (some: readonly OutlineNode[]): OutlineNode[] => some.flatMap((one) => [one, ...all(one.children ?? [])]);
+      const marked = all(nodes).filter((one) => one.note === 'You are here');
+      const cells = marked.filter((one) => sectionOf(one.id) !== null);
+      return [...marked.filter((one) => !cells.includes(one)).map((one) => one.name), cells.length];
+    },
   };
 }
 const turn = () => new Promise<void>((done) => queueMicrotask(done));
@@ -314,6 +335,82 @@ test('a workspace whose lesson another tab holds is shown in that tab, and the h
   assert.deepEqual(shown(), ['Factory', 'Check an order', 'notebook']);
 });
 
+test('with a program, a simulation or a kept output in front of its one tab, no lesson, part or cell is marked as here, and the tab holds its lesson', () => {
+  for (const kind of ['program', 'simulation', 'artifact'] as const) {
+    const { puts, press, reveal, reload, scroll, here, shown, tabs, ids } = page();
+    assert.deepEqual(here(), ['Part 1', 'Read one order', 1], 'the lesson that is shown, with the cell being read');
+    scroll('notebook', 300);
+    const was = structuredClone(tabs().now());
+    puts(kind);
+    assert.deepEqual(here(), [0], kind);
+    assert.deepEqual(tabs().now(), was, `${kind}: the tab holds its lesson, its scroll and its cell`);
+    reload();
+    assert.deepEqual(here(), [0], `${kind}, after a reload`);
+    assert.deepEqual(tabs().now(), was);
+    if (kind === 'program') reveal(ids.orders);
+    else {
+      press('notebook');
+      assert.deepEqual(tabs().back(), { tab: 'notebook', scroll: 300, cell: null }, `${kind}: its page is put back where it was left`);
+    }
+    assert.deepEqual(shown(), ['Factory', 'Read one order', 'notebook']);
+    assert.deepEqual(here(), ['Part 1', 'Read one order', 1], `${kind}: back to the lesson`);
+  }
+});
+
+test('with two tabs, something else in front of one leaves the lesson of the other marked as here, and marks both again after', () => {
+  for (const kind of ['program', 'simulation', 'artifact'] as const) {
+    const { add, puts, press, reveal, here, shown, tabs, ids } = page();
+    const other = add();
+    reveal(ids.check);
+    assert.deepEqual(here(), ['Part 1', 'Read one order', 'Check an order', 1]);
+    const was = structuredClone(tabs().now());
+    puts(kind);
+    assert.deepEqual(here(), ['Part 1', 'Read one order', 0], kind);
+    assert.deepEqual(tabs().now(), was);
+    press('notebook');
+    assert.deepEqual(here(), ['Part 1', 'Read one order', 'Check an order', 1], `${kind}: the other tab, and the one behind it, show their own`);
+    press(other);
+    assert.deepEqual([shown(), here()], [['Factory', 'Check an order', other], ['Part 1', 'Read one order', 'Check an order', 1]]);
+  }
+});
+
+test('a program in a folder with no lesson marks nothing as here either', () => {
+  const { bench, reveal, here } = page();
+  const folder = bench().tree.add('folder', 'Tries', null);
+  reveal(bench().tree.add('program', 'mine.py', folder.id, { text: 'x' }).id);
+  assert.deepEqual(here(), [0]);
+});
+
+test('in a part with no lesson open, nothing is marked as here for the tab in front, and its lesson is again once it is back', () => {
+  const { places, reveal, here, tabs, spaces, ids, shown } = page();
+  const lessons = places.part.id;
+  const own = places.addPart('Mine', spaces.factory.projects[0]!.id, false);
+  const was = structuredClone(tabs().now());
+  places.goTo(own.id);
+  assert.deepEqual(shown(), ['Factory', null, 'notebook']);
+  assert.deepEqual(here(), [0], 'nor is the part that its lesson is in');
+  assert.deepEqual(tabs().now(), was);
+  places.goTo(lessons);
+  reveal(ids.orders);
+  assert.deepEqual(here(), ['Part 1', 'Read one order', 1]);
+});
+
+test('a new tab with nothing in it leaves the lesson of the tab it was opened from marked, and nothing once that tab is closed', () => {
+  const { add, here, tabs } = page();
+  add();
+  assert.deepEqual(here().slice(0, -1), ['Part 1', 'Read one order']);
+  tabs().keep(closed(tabs().now(), 'notebook'));
+  assert.deepEqual(here(), [0], 'the bench has it open still, and no tab shows it');
+});
+
+test('the hall or a lesson’s own file in front leaves its lesson marked, as its line is the one lit', () => {
+  for (const view of ['hall', 'markdown']) {
+    const { press, here } = page();
+    press(view);
+    assert.deepEqual(here(), ['Part 1', 'Read one order', 1], view);
+  }
+});
+
 test('the page does as these tests do: a part gone to shows its lesson, by the tabs, and a workspace is chosen as one come back to', () => {
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
   assert.match(read('./main.tsx'), /bench\.enter\(keptIn\(kept, open\), places\.part\.begins, shipped\(places\.part\)\);[\s\S]{0,400}if \(paged\(\)\) app\.openView\('notebook'\);/);
@@ -322,4 +419,7 @@ test('the page does as these tests do: a part gone to shows its lesson, by the t
   assert.match(read('./placecommands.ts'), /const staying = [\s\S]{0,140}on\.returning\(go\);/);
   assert.match(read('./placecommands.ts'), /staying\(\(\) => places\.goWorkspace\(id\)\)/);
   assert.match(read('./pagetabs.tsx'), /queueMicrotask\(work\.start\);/);
+  assert.match(read('./pageindex.ts'), /progress: \(\) => progressOf\(doneIn\(kept\.read\(DONE\)\), sectionsNow\(\)\.lesson, reading, on\.shown\(\)\)/);
+  assert.match(read('./main.tsx'), /shown: \(\) => tabbing\.shown\(\)/);
+  assert.match(read('./main.tsx'), /aheadSaid\(bench, pagesOf\(app\.dock\)\?\.active \?\? null, tabbing\.blank\)/);
 });

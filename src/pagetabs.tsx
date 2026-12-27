@@ -11,7 +11,7 @@ import type { Bench } from './bench.ts';
 import { pagesOf } from './page.ts';
 import type { PageFocus } from './pageview.tsx';
 import type { Places } from './places.ts';
-import { added, closed, heldLessons, type Tabs } from './tabbed.ts';
+import { added, closed, type Tabs } from './tabbed.ts';
 import { type Tabbing, tabbingOn } from './tabbing.ts';
 
 interface Kept {
@@ -41,11 +41,9 @@ export interface TabsOn {
   lessonPage: () => JSX.Element;
 }
 
-export interface PageTabs extends Pick<Tabbing, 'front' | 'show' | 'returning' | 'listen'> {
+export interface PageTabs extends Pick<Tabbing, 'front' | 'shown' | 'show' | 'returning' | 'listen'> {
   /** Whether the tab holds no lesson yet. */
   blank: (tab: string) => boolean;
-  /** The lessons held in the tabs, by part and id. */
-  held: () => ReturnType<typeof heldLessons>;
   /** A blank tab more, in front. */
   add: () => void;
   /** A tab closed: what it held is let go. */
@@ -126,11 +124,11 @@ export function pageTabs(on: TabsOn): PageTabs {
 
   return {
     front: work.front,
+    shown: work.shown,
     show: work.show,
     returning: work.returning,
     listen: work.listen,
     blank: (tab) => !work.now().held[tab],
-    held: () => heldLessons(work.now()),
     add: () => {
       const { tabs: next, id } = added(work.now(), shownIn(app.dock.root));
       view(id, 'New tab');
