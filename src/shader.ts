@@ -96,11 +96,12 @@ export class Picture {
   /** What `picture` reads: a black dot where there is nothing. */
   private read: ImageData | null = null;
   private texture: Texture | null = null;
-  private readonly told: (problems: CodeProblem[]) => void;
+  private readonly told: (problems: CodeProblem[], code: string) => void;
   private readonly light: () => Light;
   private code: string;
 
-  constructor(code: string, light: () => Light, told: (problems: CodeProblem[]) => void) {
+  /** `told` hears of every code that is tried, whoever had it tried: what is wrong in it, and where nothing is, that it is drawn. */
+  constructor(code: string, light: () => Light, told: (problems: CodeProblem[], code: string) => void) {
     this.code = code;
     this.light = light;
     this.told = told;
@@ -115,7 +116,7 @@ export class Picture {
     // Nothing written yet is no mistake: there is nothing to draw.
     if (!code.trim()) {
       this.good = null;
-      this.told([]);
+      this.told([], code);
       return;
     }
     const next = shaderOf(code);
@@ -123,10 +124,10 @@ export class Picture {
       await device.prepare(next);
       if (asked !== this.asked) return;
       this.good = next;
-      this.told([]);
+      this.told([], code);
       this.handle?.invalidate();
     } catch (error) {
-      if (asked === this.asked) this.told(mistakes((error as Error).message, code));
+      if (asked === this.asked) this.told(mistakes((error as Error).message, code), code);
     }
   }
 

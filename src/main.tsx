@@ -260,8 +260,10 @@ const app: Template = {
     const picture = new Picture(
       bench.shader ? bench.codeOf(bench.shader.id) : '',
       light,
-      (problems) => {
+      // Whoever has it drawn, what came of it is told here: so the line over the picture is true after each.
+      (problems, code) => {
         bench.shaderProblems = problems;
+        bench.tried(code, problems);
         bench.tell();
       },
     );
@@ -712,10 +714,7 @@ const app: Template = {
     };
     bench.onRun = (id) => {
       if (id !== bench.shader?.id) return;
-      bench.stale.delete(id);
-      const drawn = picture.write(bench.codeOf(id));
-      bench.tell();
-      return drawn;
+      return picture.write(bench.codeOf(id));
     };
 
     /** The widget each kind of component is itself in. What a file comes to is opened by whoever wants to see it, and not with the file. */

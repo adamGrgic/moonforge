@@ -10,6 +10,7 @@ import { RUN_BUTTON, STOP_BUTTON } from './page.ts';
 import { languageNamed, linesOf, seenOf, stepsOf } from './program.ts';
 import type { Ran } from './programs.ts';
 import { went } from './programs.ts';
+import { OwnFirst, useHeld } from './ranview.tsx';
 import type { ToolPacks } from './toolpacks.ts';
 import { PackOffer } from './toolpackview.tsx';
 
@@ -27,6 +28,7 @@ const failed = ({ came, refused, busy }: Ran): boolean => !busy && (refused !== 
 export function ProgramCode({ app, bench }: { app: MoonGlass; bench: Bench }) {
   useHeard(bench.listen);
   const { source, pointed, code, stepped } = bench;
+  const held = useHeld(source?.id ?? '', !!source && bench.programs.of(source.id).busy);
   if (!source) return <p class="mf-none">This part has no program. Add a file under Projects, from ⋯.</p>;
   const ran = bench.programs.of(source.id);
   const { name, colours } = languageNamed(source.name);
@@ -35,7 +37,7 @@ export function ProgramCode({ app, bench }: { app: MoonGlass; bench: Bench }) {
       <div class="mf-run">
         <div class="mf-go">
           <RunOrStop bench={bench} id={source.id} onRun={() => app.run('program.run')} />
-          <p class="mf-says" role="status" data-failed={failed(ran) ? '' : undefined}>
+          <p class="mf-says" role="status" {...held} data-failed={failed(ran) ? '' : undefined}>
             {went(ran)}
           </p>
           <span class="mf-lang">{name}</span>
@@ -139,8 +141,8 @@ function Printed({ text, isWrong = false }: { text: string; isWrong?: boolean })
   );
 }
 
-/** What came of a run: the checks that failed, the pictures and the words. */
-export function Outcome({ app, bench, ran }: { app: MoonGlass; bench: Bench; ran: Ran }) {
+/** What came of a run of a file: the checks that failed, the pictures and the words. */
+export function Outcome({ app, bench, file, ran }: { app: MoonGlass; bench: Bench; file: string; ran: Ran }) {
   const { came, read } = ran;
   if (!came || !read) return null;
   const steps = stepsOf(read.drawings);
@@ -161,7 +163,7 @@ export function Outcome({ app, bench, ran }: { app: MoonGlass; bench: Bench; ran
         </ul>
       )}
       {more.length > 0 && <p class="cp-note">There are {more.join(' and ')}, which are not drawn.</p>}
-      <Printed text={read.words} />
+      <OwnFirst key={file} text={read.words} above={bench.printedAbove(file)} draw={(text) => <Printed text={text} />} />
       <Printed text={came.errors.trim()} isWrong />
       {came.cut && <p class="cp-note">It printed more than is kept.</p>}
       {came.notes?.map((one) => (
@@ -177,20 +179,21 @@ export function Outcome({ app, bench, ran }: { app: MoonGlass; bench: Bench; ran
 export function Output({ app, bench, packs, offer = true }: { app: MoonGlass; bench: Bench; packs?: ToolPacks | null; offer?: boolean }) {
   useHeard(bench.listen);
   const { source } = bench;
+  const held = useHeld(source?.id ?? '', !!source && bench.programs.of(source.id).busy);
   if (!source) return <p class="mf-none">This part has no program to run.</p>;
   const ran = bench.programs.of(source.id);
   const old = ran.came !== null && ran.code !== bench.codeOf(source.id);
   const nothing = ran.came?.exit === 0 && ran.read && !ran.read.words && !ran.read.drawings.length && !ran.read.cases.length;
   return (
     <div class="mf-see mf-output" aria-busy={ran.busy}>
-      <p class="mf-says" role="status" data-failed={failed(ran) ? '' : undefined}>
+      <p class="mf-says" role="status" {...held} data-failed={failed(ran) ? '' : undefined}>
         {went(ran, true)}
         {old && !ran.busy && !ran.refused && ' The code was changed since.'}
         {nothing && !ran.busy && !ran.refused && ' It printed nothing.'}
       </p>
       {/* On the page a pack is offered at the top of its cell, and Output holds only how it ran and what it printed. */}
       {packs && offer && <PackOffer packs={packs} language={languageNamed(source.name).id} failed={(error) => app.toasts.add(error.message, { kind: 'error' })} />}
-      <Outcome app={app} bench={bench} ran={ran} />
+      <Outcome app={app} bench={bench} file={source.id} ran={ran} />
     </div>
   );
 }

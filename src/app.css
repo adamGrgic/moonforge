@@ -1859,6 +1859,28 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
   color: var(--mg-error);
 }
 
+/* While a program runs, the line on how it ran keeps the height it had, so that nothing under it moves. */
+.mf-says[data-held] {
+  overflow: hidden;
+}
+
+/* The lines a step printed as the step above did, in one line that opens them. */
+.mf-as-above {
+  align-self: flex-start;
+}
+
+.mf-as-above::before {
+  display: inline-block;
+  width: 1.2em;
+  content: '+';
+  content: '+' / '';
+}
+
+.mf-as-above[aria-expanded='true']::before {
+  content: '−';
+  content: '−' / '';
+}
+
 .mf-figure {
   margin: 0;
 }

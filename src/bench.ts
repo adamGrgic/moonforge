@@ -133,8 +133,21 @@ export class Bench {
   onWritten: (id: string, text: string) => void = () => {};
   /** A file run by the person (its ▶ or Ctrl+Enter): what it makes is drawn now, from the code as it is; done once it is drawn. */
   onRun: (id: string) => Promise<void> | void = () => {};
-  /** The shaders written since they were last drawn: their picture is the last one run until they are run again. */
+  /** The shaders written since they were last drawn: their picture is the last one run until they are drawn again. */
   readonly stale = new Set<string>();
+  /** The shader that was drawn last: its picture stands while a code that cannot be drawn is tried. */
+  private drawn: string | null = null;
+  /** The shader that is open was tried from this code, whoever had it tried. Drawn from its code as it is, its picture is no longer old. Where
+   *  nothing could be drawn of that, the last picture stays, and is old where it is this shader's. Of a code that is not its own any more
+   *  nothing is said: it was written since. */
+  tried(code: string, problems: readonly CodeProblem[]): void {
+    const id = this.shader?.id;
+    if (id === undefined || this.codeOf(id) !== code) return;
+    if (!problems.length && code.trim()) {
+      this.stale.delete(id);
+      this.drawn = id;
+    } else if (this.drawn === id) this.stale.add(id);
+  }
   private unheard = () => {};
   private asksDone: () => boolean = () => false;
   /** Whether the lesson that is open is among those done, which are kept for the whole app: said by whoever reads them (pageindex.ts). It
@@ -579,11 +592,13 @@ export class Bench {
     }
     const settled = this.tree.settle(lesson, take);
     wrote.push(...settled.wrote);
+    // What is not drawn from the bench, a shader's picture, is told, as of any text that was put in.
+    for (const [id] of wrote) this.onWritten(id, this.codeOf(id));
     this.answer = null;
     this.tell();
     return () => {
       settled.back();
-      for (const [id, was, made] of [...wrote].reverse()) if (this.tree.get(id)) this.takeBack(id, was, made);
+      for (const [id, was, made] of [...wrote].reverse()) if (this.tree.get(id) && this.takeBack(id, was, made).written) this.onWritten(id, this.codeOf(id));
       this.answer = null;
       if (this.assembly) this.read();
       if (this.recipe) this.cook();
@@ -788,6 +803,15 @@ export class Bench {
   get waiting(): Set<string> {
     if (this.isDone()) return new Set();
     return waitingOf(this.judged, (file) => goesOn(this.tree, file), rightIn(this.kept.read(RIGHT)));
+  }
+
+  /** What the step above printed when it was last run, for a step that goes on from it: its lines are printed again by this one. Null for any
+   *  other file, and where the step above was not run. */
+  printedAbove(file: string): string | null {
+    const { tree } = this;
+    if (!goesOn(tree, file)) return null;
+    const above = stepBefore(judgedIn(tree, folderOf(tree, tree.get(file))), file)?.file;
+    return above === undefined ? null : (this.programs.of(above).read?.words ?? null);
   }
 
   /** The steps of the lesson that is open, each a cell with a file of its own that a Check my answer judges, in their order. */
