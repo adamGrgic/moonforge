@@ -6,7 +6,7 @@ import type { OutlineNode } from '../../moonglass/src/core/outline.ts';
 import type { Places, Part } from './places.ts';
 import type { Tree } from './tree.ts';
 import { isBeforeLine, KEPT_BEFORE } from './before.ts';
-import { movable, moveIn, partsFrom } from './changing.ts';
+import { moveIn, partsFrom } from './changing.ts';
 import { sectionFor, sectionOf } from './page.ts';
 
 /**
@@ -86,19 +86,10 @@ export function dropIn(places: Places, treeOf: (part: Part) => Tree, lines: read
   if (!to) return 'That part is not here any more.';
   const there = treeOf(to);
   if (into.output || (into.component !== null && there.get(into.component)?.kind !== 'folder')) return 'Only a folder holds other things: drop it on a folder or a part, or between the parts of a project.';
-  const here = treeOf(from);
-  const chosen = movable(here, ids, to.id === from.id ? here : there, into.component);
-  if (typeof chosen === 'string') return chosen;
   const next = following(there, to.id, into.component, drawnUnder(drawn, parent), lines, index);
-  const backs: (() => void)[] = [];
-  const back = () => backs.splice(0).reverse().forEach((one) => one());
-  // Each goes right before the one that follows, whose place is another once one from above it was moved.
-  for (const one of chosen) {
-    const among = treeOf(to).children(into.component).filter((each) => each.id !== one.id);
-    const moved = moveIn(treeOf, from, one.id, to, into.component, (next === null ? among.length : among.findIndex((each) => each.id === next)) + 1);
-    if (typeof moved === 'string') return (back(), moved);
-    backs.push(moved);
-  }
+  const among = there.children(into.component).filter((one) => !ids.includes(one.id));
+  const back = moveIn(treeOf, from, ids, to, into.component, next === null ? null : among.findIndex((one) => one.id === next) + 1);
+  if (typeof back === 'string') return back;
   if (to.id === from.id) return { back, says: '' };
   const where = into.component === null ? to.name : `${there.get(into.component)!.name}, in ${to.name}`;
   return { back, says: `${what} ${ids.length === 1 ? 'was' : 'were'} moved to ${where}` };

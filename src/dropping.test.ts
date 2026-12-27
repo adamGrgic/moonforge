@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import type { Kept } from '../../moonglass/src/core/kept.ts';
 import type { OutlineNode } from '../../moonglass/src/core/outline.ts';
 import { doAct } from './ask/helper.ts';
@@ -255,55 +256,89 @@ for (const how of Object.keys(DRAWINGS)) {
   });
 }
 
-test('a program, where the index draws none, is still between the two it was dropped between in the full tree, and the conversation is not moved', () => {
+test('the conversation, which the index does not draw, is counted only where it is drawn, and is not moved', () => {
   const on = mine();
   const parent = lineOf(on.first.id);
+  const talk = lineOf(on.first.id, 'talk');
   const [one, notes, two, three, more, four] = on.things as [string, string, string, string, string, string];
-  assert.deepEqual(under(index(on), parent), [one, two, three, four], 'the index draws neither the conversation nor a program');
-  assert.equal(typeof dropIn(on.places, on.treeOf, [notes], parent, 4, full(on)), 'object');
-  assert.deepEqual(standing(on, parent), [lineOf(on.first.id, 'talk'), one, two, three, notes, more, four]);
-  assert.equal(typeof dropIn(on.places, on.treeOf, [four], parent, 1, index(on)), 'object');
-  assert.deepEqual(standing(on, parent), [lineOf(on.first.id, 'talk'), one, four, two, three, notes, more]);
+  assert.deepEqual([under(full(on), parent).includes(talk), under(index(on), parent).includes(talk)], [true, false]);
+  const lands = (drawing: Drawing, dragged: string, after: string): string[] => {
+    // The place right after a line, or the first there where that line is not drawn.
+    const at = under(drawing(on), parent).filter((each) => each !== dragged).indexOf(after) + 1;
+    const came = dropIn(on.places, on.treeOf, [dragged], parent, at, drawing(on));
+    assert.ok(typeof came !== 'string', String(came));
+    const now = standing(on, parent);
+    came.back();
+    return now;
+  };
+  for (const drawing of Object.values(DRAWINGS)) {
+    assert.deepEqual(lands(drawing, four, talk), [talk, four, one, notes, two, three, more]);
+    assert.deepEqual(lands(drawing, four, two), [talk, one, notes, two, four, three, more]);
+  }
+  assert.deepEqual(lands(full, notes, three), [talk, one, two, three, notes, more, four]);
 });
 
-test('the plan of the lesson that is open stands for the lesson: what is dropped above it goes before it, and what is dropped in it goes after it', () => {
+test('what is dropped above the lesson that is open goes before it, and what is dropped among its cells or below them goes after it', () => {
   const on = mine();
-  const parent = lineOf(on.first.id);
   const tree = on.bench.tree;
-  const read = tree.add('lesson', 'A long read', null, { text: 'First.\n\n<!-- cell -->\n\nSecond.\n\n<!-- cell -->\n\nThird.', book: true });
-  tree.move(read.id, null, 2);
   const [one, notes, two, three, more, four] = on.things as [string, string, string, string, string, string];
-  const line = lineOf(on.first.id, read.id);
   const talk = lineOf(on.first.id, 'talk');
-  assert.deepEqual(standing(on, parent), [talk, one, line, notes, two, three, more, four]);
-  const drawn = () => index(on, line);
-  assert.deepEqual(under(drawn(), parent), [one, sectionLine(0), sectionLine(1), sectionLine(2), two, three, four]);
-  const was = on.state();
-  const lands = (at: number): string[] => {
-    const came = dropIn(on.places, on.treeOf, [four], parent, at, drawn());
+  const long = { text: 'First.\n\n<!-- cell -->\n\nSecond.\n\n<!-- cell -->\n\nThird.', book: true };
+  const lands = (parent: string, at: number, lesson: string | null): string[] => {
+    const was = on.state();
+    const came = dropIn(on.places, on.treeOf, [four], parent, at, index(on, lesson));
     assert.ok(typeof came !== 'string', String(came));
     const now = standing(on, parent);
     came.back();
     assert.equal(on.state(), was);
     return now;
   };
-  assert.deepEqual(lands(0), [talk, four, one, line, notes, two, three, more]);
-  assert.deepEqual(lands(1), [talk, one, four, line, notes, two, three, more]);
-  for (const at of [2, 3, 4]) assert.deepEqual(lands(at), [talk, one, line, notes, four, two, three, more]);
-  assert.deepEqual(lands(5), [talk, one, line, notes, two, four, three, more]);
-
-  // A folder that is one lesson is drawn as that lesson, its plan under it, whether it is the one open or not.
+  // A folder that holds one lesson and nothing beside it is drawn as that lesson, its cells right under it: the open one's do not name it.
+  const folder = tree.add('folder', 'Reading', null);
+  const alone = lineOf(on.first.id, tree.add('lesson', 'A long read', folder.id, long).id);
   const inside = tree.children(one.split(':')[2]!).map((each) => lineOf(on.first.id, each.id));
-  for (const opened of [inside[0]!, null]) {
-    assert.deepEqual(under(index(on, opened), one), [0, 1].map((at) => sectionLine(at, opened ? undefined : inside[0])));
-    for (const [at, stands] of [[0, [four, ...inside]], [2, [...inside, four]]] as const) {
-      const came = dropIn(on.places, on.treeOf, [four], one, at, index(on, opened));
-      assert.ok(typeof came !== 'string', String(came));
-      assert.deepEqual(standing(on, one), stands);
-      came.back();
-      assert.equal(on.state(), was);
+  for (const [parent, holds, cells] of [[lineOf(on.first.id, folder.id), [alone], 3], [one, inside, 2]] as const) {
+    for (const opened of [holds[0]!, null]) {
+      assert.deepEqual(under(index(on, opened), parent), Array.from({ length: cells }, (_, at) => sectionLine(at, opened ? undefined : holds[0])));
+      assert.deepEqual(lands(parent, 0, opened), [four, ...holds]);
+      for (let at = 1; at <= cells; at += 1) assert.deepEqual(lands(parent, at, opened), [...holds, four]);
     }
   }
+  // Beside other things its cells stand in the place of its line, or its line stands there with them under it: either is the lesson.
+  tree.remove(folder.id);
+  const read = tree.add('lesson', 'A long read', null, long);
+  tree.move(read.id, null, 4);
+  const [parent, line] = [lineOf(on.first.id), lineOf(on.first.id, read.id)];
+  assert.deepEqual(standing(on, parent), [talk, one, notes, two, line, three, more, four]);
+  const rest = under(index(on, line), parent).filter((each) => each !== four);
+  const its = rest.flatMap((each, at) => (each === line || each.startsWith('section:') ? [at] : []));
+  assert.ok(its.length > 0);
+  assert.deepEqual(lands(parent, its[0]!, line), [talk, one, notes, two, four, line, three, more]);
+  for (const at of its) assert.deepEqual(lands(parent, at + 1, line), [talk, one, notes, two, line, four, three, more]);
+});
+
+test('in the index at the level of a project, what is dropped before, between or after its parts becomes parts of it there, and one undo puts it back', () => {
+  const on = mine();
+  const [one, , two] = on.things as [string, string, string];
+  const parts = index(on).map((each) => each.id);
+  assert.deepEqual(parts, [lineOf(on.first.id), lineOf(on.second.id)], 'no line is drawn above the parts');
+  const was = on.state();
+  for (const dragged of [[one], [one, two]]) {
+    for (let at = 0; at <= parts.length; at += 1) {
+      const came = dropIn(on.places, on.treeOf, dragged, projectLine(on.project.id), at, index(on));
+      assert.ok(typeof came !== 'string', String(came));
+      const now = index(on);
+      const made = now.slice(at, at + dragged.length);
+      assert.deepEqual(made.map((each) => each.name), ['One', 'Two'].slice(0, dragged.length).map((name, n) => `${at + n + 1} · ${name}`));
+      assert.deepEqual(now.filter((each) => !made.includes(each)).map((each) => each.id), parts);
+      came.back();
+      assert.equal(on.state(), was, 'Undo puts it back');
+    }
+  }
+  // A place among those lines comes with no parent: at that level it is the project that is open, and at the level of all projects none.
+  assert.match(String(dropIn(on.places, on.treeOf, [one], null, 1, index(on))), /^A thing of a part goes into a folder or a part/);
+  const projects = readFileSync(new URL('./projects.tsx', import.meta.url), 'utf8');
+  assert.match(projects, /const moved = \(lines: readonly string\[\], above: string \| null, index: number\)(?:[^\n]+\n){3}\s+const parent = above \?\? \(sections\?\.level\(\) === 'project' \? projectLine\(places\.project\.id\) : null\);/);
 });
 
 test('where old lessons are folded into "Kept from before", a line stands between the two it was dropped between, and none of the old ones is moved', () => {

@@ -203,8 +203,10 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
   const source = useMemo((): OutlineSource => {
     // A drop into a folder or a part moves the things there; one between the parts of a project makes each a part of it. Where
     // something left its part, it is said, with Undo, which puts back all of it at once. One line and several are moved alike.
-    const moved = (lines: readonly string[], parent: string | null, index: number): string | undefined => {
+    const moved = (lines: readonly string[], above: string | null, index: number): string | undefined => {
       if (lines.some((one) => sectionOf(one) !== null)) return 'A section moves with its lesson.';
+      // The index at the level of a project draws no line above its parts: what is dropped between them is dropped in the project.
+      const parent = above ?? (sections?.level() === 'project' ? projectLine(places.project.id) : null);
       const treeOf = (part: Part) => (part.id === places.part.id ? bench.tree : treeIn(kept, part));
       const came = dropIn(places, treeOf, lines, parent, index, drawnLines.current);
       if (typeof came === 'string') return came;
