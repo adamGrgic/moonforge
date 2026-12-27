@@ -489,7 +489,11 @@ simContract(
         c.fillStyle = view.look.dim;
         c.fillText('travel →', view.width - 90, y0 + 20);
         c.fillText('money ↑', 4, 24);
-        c.fillText('food is left out: bread points as the ticket does', 76, 24);
+        // In one line where there is room, else in two.
+        const left = 'food is left out:';
+        const so = 'bread points as the ticket does';
+        if (76 + c.measureText(`${left} ${so}`).width < view.width) c.fillText(`${left} ${so}`, 76, 24);
+        else (c.fillText(left, 76, 24), c.fillText(so, 4, 42));
       },
       says: (state) => `The question points at ${state.angle} degrees.`,
     },
