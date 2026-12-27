@@ -3,11 +3,11 @@ project: dsa5 | 5 · Sorting
 
 # Put each in its place
 ## Cards in your hand
-Sort as you sort cards in your hand. The cards on the left are in order. Take the next one, and move it left past every card that is larger.
+Sort as you sort cards in your hand. The cards on the left are in order. Take the next one, and move it left past every card that is larger. At the front it stops, with none before it. Python does not stop you there: `a[-1]` is the last one.
 
 Each card may have to pass all the others: **O(n²)** at worst. But in a list that is nearly in order each passes only a few, and nothing is quicker. So the great sorts use this one for their last few things.
 
-- Run it, then play it with Alt+P.
+- Once your program below works, run it, and step through its bars with Alt+. (Alt and a full stop).
 
 Step it: each card moves left past every larger one. On a list nearly in order, most cards stop at once.
 
@@ -262,6 +262,7 @@ print(sort([7, 3, 9, 1, 8, 2, 6, 4]))
 ```python tests
 check('two piles', lambda: merge([1, 4, 6], [2, 3, 9]), [1, 2, 3, 4, 6, 9])
 check('one is empty', lambda: merge([], [1, 2]), [1, 2])
+check('some equal', lambda: merge([1, 2, 2], [2, 3]), [1, 2, 2, 2, 3])
 check('one is longer', lambda: merge([5], [1, 2, 7, 8]), [1, 2, 5, 7, 8])
 check('the whole sort', lambda: sort([7, 3, 9, 1, 8, 2, 6, 4]), [1, 2, 3, 4, 6, 7, 8, 9])
 ```
@@ -337,7 +338,7 @@ How far from sorted is a list? Count its pairs out of order, as in the lesson be
 
 The merge sees them for free. When it takes from the **right** pile, that one is smaller than everything still left in the left pile. Every one of those is a pair out of order.
 
-So sort as before, and add up those counts on the way.
+So sort as before, and add up those counts on the way. Let a helper do it that gives back two things, the sorted list and its count. A half's count is then added to that of the whole.
 
 > **Then.** Write `out_of_order(a)` in O(n log n). It must count 50,000 within three seconds.
 
@@ -400,7 +401,7 @@ def out_of_order(a):
 ## Round a pivot
 Choose one number, the **pivot**. Put everything smaller to its left and everything larger to its right. Now the pivot is where it belongs for good. Do the same with both sides.
 
-It needs no second list, and walks through memory in order. That makes it the quickest on real machines, though at its worst it is O(n²). The worst comes with a bad pivot: the smallest of a sorted list, say. So the pivot is taken at random.
+It needs no second list, and walks through memory in order. That often makes it the quickest on real machines, though at its worst it is O(n²). The worst comes with a bad pivot: the smallest of a sorted list, say. So the pivot is taken at random.
 
 Step it: the smaller ones gather left of the lit pivot, which then lands in its place, in green. Then try a list in order, with the last as pivot.
 
@@ -616,9 +617,11 @@ A random pivot does not save you from one thing: **many equal numbers**. If all 
 
 So split three ways: those smaller than the pivot, those equal, and those larger. The equal ones are done, and neither side holds them.
 
-Keep three fingers. Before `lt` is smaller. From `lt` to `i` is equal. After `gt` is larger. Between `i` and `gt` is not looked at yet.
+Keep three fingers. Before `lt` (less than) is smaller. From `lt` up to just before `i` is equal. After `gt` (greater than) is larger. From `i` to `gt`, both of them too, is not looked at yet.
 
-> **Then.** Write `split3(a, low, high)`. It gives back where the equal ones begin and end.
+So a number swapped in from `gt` is new: look at it before `i` moves on.
+
+> **Then.** Write `split3(a, low, high)`. It gives back the places of the first and the last equal one.
 
 ```python start three_ways.py
 import random
@@ -801,6 +804,8 @@ def by_age(people):
 print(by_age([('ann', 34), ('bo', 7), ('cy', 34), ('di', 3), ('ed', 7)]))
 ```
 ```python tests
+def sorted(*_, **__):
+    raise RuntimeError('this one is to do without sorted')
 check('five people', lambda: by_age([('ann', 34), ('bo', 7), ('cy', 34), ('di', 3), ('ed', 7)]), [('di', 3), ('bo', 7), ('ed', 7), ('ann', 34), ('cy', 34)])
 check('the oldest and the youngest', lambda: by_age([('a', 120), ('b', 0)]), [('b', 0), ('a', 120)])
 check('nobody', lambda: by_age([]), [])
@@ -866,9 +871,9 @@ You want the third largest of a million numbers. Sorting them all is work nobody
 
 Split round a pivot, as quicksort does. Now you know how many are larger. So you know on which side the one you want must be, and **throw the other side away**.
 
-On the whole that is n + n/2 + n/4 and so on, which comes to 2n: **O(n)**.
+If each split halves what is left, that is n + n/2 + n/4 and so on, which comes to 2n: **O(n)**. A random pivot averages 2n near an end, over 3n in the middle.
 
-What is left to look at after each split of a million, if each split halves it, and how many were looked at in all. Press **Chart**: the total levels off at two million.
+What is left to look at after each halving of a million, and how many were looked at in all. Press **Chart**: the total levels off at two million.
 
 | Split | Still in play | Looked at in all |
 |---:|---:|---:|
@@ -903,6 +908,7 @@ print(largest([3, 2, 1, 5, 6, 4], 2))
 random.seed(2)
 check('the second of six', lambda: [largest([3, 2, 1, 5, 6, 4], 2) for _ in range(20)], [5] * 20)
 check('with some twice', lambda: [largest([3, 2, 3, 1, 2, 4, 5, 5, 6], 4) for _ in range(20)], [4] * 20)
+check('the third of four, three of them equal', lambda: [largest([5, 1, 5, 5], 3) for _ in range(20)], [5] * 20)
 some = [random.randrange(10 ** 6) for _ in range(5000)]
 check('the 100th of 5000', lambda: largest(some, 100), sorted(some)[-100])
 check('the only one', lambda: largest([7], 1), 7)
@@ -971,7 +977,7 @@ def room():
 check('the 500th of 100,000, in O(1) room', room)
 ```
 ```done
-The same 2n on the whole, and now no room at all. The list is left in a new order, which is the price.
+The same O(n) on the whole, and now no room at all. The list is left in a new order, which is the price.
 ```
 ```python answer
 import random
@@ -1125,11 +1131,14 @@ def free(meetings, begin, end):
 print(free([(9, 11), (13, 14), (10, 12), (14, 15)], 9, 17))
 ```
 ```python tests
-check('a working day', lambda: free([(9, 11), (13, 14), (10, 12), (14, 15)], 9, 17), [(12, 13), (15, 17)])
-check('nothing planned', lambda: free([], 9, 17), [(9, 17)])
-check('meetings over the edges', lambda: free([(8, 10), (16, 18)], 9, 17), [(10, 16)])
-check('no time at all', lambda: free([(9, 13), (12, 17)], 9, 17), [])
-check('one after the day', lambda: free([(9, 10), (18, 19)], 9, 17), [(10, 17)])
+def free_as_pairs(*asked):
+    return [tuple(one) for one in free(*asked)]
+check('a working day', lambda: free_as_pairs([(9, 11), (13, 14), (10, 12), (14, 15)], 9, 17), [(12, 13), (15, 17)])
+check('nothing planned', lambda: free_as_pairs([], 9, 17), [(9, 17)])
+check('meetings over the edges', lambda: free_as_pairs([(8, 10), (16, 18)], 9, 17), [(10, 16)])
+check('no time at all', lambda: free_as_pairs([(9, 13), (12, 17)], 9, 17), [])
+check('one after the day', lambda: free_as_pairs([(9, 10), (18, 19)], 9, 17), [(10, 17)])
+check('one over before the day', lambda: free_as_pairs([(6, 7), (10, 11)], 9, 17), [(9, 10), (11, 17)])
 ```
 ```done
 Sorted, joined, and then the gaps fall out of one walk.
@@ -1155,6 +1164,22 @@ def free(meetings, begin, end):
         gaps.append((now, end))
     return gaps
 ```
+```python answer lists
+def joined(meetings):
+    out = []
+    for begin, end in sorted(meetings):
+        if out and begin <= out[-1][1]:
+            out[-1][1] = max(out[-1][1], end)
+        else:
+            out.append([begin, end])
+    return out
+
+
+def free(meetings, begin, end):
+    edges = joined(list(meetings) + [(begin, begin), (end, end)])
+    gaps = [[one[1], two[0]] for one, two in zip(edges, edges[1:])]
+    return [gap for gap in gaps if begin <= gap[0] and gap[1] <= end]
+```
 
 ## When are both free?
 Two people send their free time, each a list in order with no overlaps. When are **both** free?
@@ -1177,16 +1202,19 @@ def both(a, b):
 print(both([(1, 3), (5, 9)], [(2, 6), (8, 10)]))
 ```
 ```python tests
-check('two and two', lambda: both([(1, 3), (5, 9)], [(2, 6), (8, 10)]), [(2, 3), (5, 6), (8, 9)])
-check('only touching', lambda: both([(1, 3)], [(3, 5)]), [])
-check('one within the other', lambda: both([(0, 10)], [(2, 3), (4, 5)]), [(2, 3), (4, 5)])
-check('one is empty', lambda: both([], [(1, 2)]), [])
+def both_as_pairs(a, b):
+    return [tuple(one) for one in both(a, b)]
+check('two and two', lambda: both_as_pairs([(1, 3), (5, 9)], [(2, 6), (8, 10)]), [(2, 3), (5, 6), (8, 9)])
+check('only touching', lambda: both_as_pairs([(1, 3)], [(3, 5)]), [])
+check('one within the other', lambda: both_as_pairs([(0, 10)], [(2, 3), (4, 5)]), [(2, 3), (4, 5)])
+check('one is empty', lambda: both_as_pairs([], [(1, 2)]), [])
 def quick():
     a = [(i * 4, i * 4 + 2) for i in range(100_000)]
     b = [(i * 4 + 1, i * 4 + 3) for i in range(100_000)]
     began = time.perf_counter()
     found = both(a, b)
-    return len(found) == 100_000 and found[-1] == (399_997, 399_998) and time.perf_counter() - began < 1.5
+    took = time.perf_counter() - began
+    return len(found) == 100_000 and tuple(found[-1]) == (399_997, 399_998) and took < 1.5
 check('100,000 each within a second and a half', quick)
 ```
 ```done
@@ -1209,13 +1237,30 @@ def both(a, b):
             j += 1
     return out
 ```
+```python answer lists
+import time
+
+
+def both(a, b):
+    out, i, j = [], 0, 0
+    while i < len(a) and j < len(b):
+        low = max(a[i][0], b[j][0])
+        high = min(a[i][1], b[j][1])
+        if low < high:
+            out.append([low, high])
+        if a[i][1] <= b[j][1]:
+            i += 1
+        else:
+            j += 1
+    return out
+```
 
 ## What this part gave you
 - Insertion sort is quick on what is nearly sorted, and stable.
 - Merge sort is n log n always, and its merge counts what is out of order.
-- Quicksort is quickest on real machines, with a random pivot and a split three ways.
+- Quicksort is often the quickest on real machines, with a random pivot and a split three ways.
 - Without comparing, counts and digits sort in O(n).
 - Selection finds one place without sorting the rest.
 - Once sorted, meetings join, and free time falls out of one walk.
 
-Python's `sorted` is merge sort and insertion sort together, stable, and very good. Write your own to learn, or for an order it cannot see.
+Python's `sorted` is merge sort and insertion sort together, stable, and very good. Write your own to learn.
