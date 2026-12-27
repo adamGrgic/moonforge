@@ -201,10 +201,40 @@
   position: relative;
   margin: 0 auto;
 }
+/* What is said of the box that was pressed, over the floor, and in no place of its own there: nothing moves as it comes. The floor's fade
+   does not reach it. Where it stands is worked out in note.ts. */
+.hall-view {
+  position: relative;
+}
+.hall-said {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+}
+.hall-said.is-here {
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(320px, 100%);
+  padding: 9px 12px;
+  border: 1px solid var(--mg-line-strong);
+  border-radius: var(--mg-radius);
+  background: var(--mg-panel-solid);
+  overflow-wrap: anywhere;
+}
+.hall-said p {
+  color: var(--mg-dim);
+}
+.hall-said button {
+  margin-top: 8px;
+}
+/* The keyboard's line, in the kit's own word for a part's own mark: the kit's ring is transparent in the looks that glow, and its glow would be
+   cut off here. One of the two is enough. */
 .hall-floor:focus-visible,
 .hall-press:focus-visible {
-  outline: 2px solid var(--mg-focus-ring, var(--mg-accent));
+  outline: 2px solid var(--mg-focus-ink, var(--mg-accent));
   outline-offset: 2px;
+  box-shadow: none;
 }
 /* Within its edge, which the box would cut off. */
 .hall-floor:focus-visible {
@@ -212,7 +242,7 @@
 }
 /* A floor that is cut has the line round what is seen of it, where the fade does not reach. */
 .hall-view:has(> :is([data-fade-left], [data-fade-right]) > .hall-floor:focus-visible) {
-  outline: 2px solid var(--mg-focus-ring, var(--mg-accent));
+  outline: 2px solid var(--mg-focus-ink, var(--mg-accent));
   outline-offset: 2px;
 }
 .hall-room:is([data-fade-left], [data-fade-right]) > .hall-floor:focus-visible {
@@ -237,6 +267,12 @@
 .hall-press[aria-pressed='true'] {
   outline: 2px solid var(--mg-accent);
   outline-offset: 1px;
+}
+/* Pressed and with the keyboard, it has both lines: the keyboard's round it, and that it is pressed within its edge. */
+.hall-press[aria-pressed='true']:focus-visible {
+  outline: 2px solid var(--mg-focus-ink, var(--mg-accent));
+  outline-offset: 2px;
+  box-shadow: inset 0 0 0 2px var(--mg-accent);
 }
 
 .hall-drawn {
@@ -359,6 +395,9 @@
   flex-direction: column;
   gap: 8px;
   min-width: 0;
+}
+.hall-part:focus:not(:focus-visible) {
+  outline: none;
 }
 .hall-part.is-wide {
   grid-column: 1 / -1;

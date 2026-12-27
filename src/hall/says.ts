@@ -13,7 +13,7 @@ import { FIGURES, measureOf, SHIFT } from './model.ts';
 import type { Result } from './results.ts';
 import type { Made } from './shift.ts';
 import type { HallLesson, HallNow } from './stand.ts';
-import { lessonFor } from './stand.ts';
+import { lessonFor, toMeasure } from './stand.ts';
 
 const figure = (one: number): string => String(one).replace(/\B(?=(\d{3})+$)/g, ',');
 const listed = (all: readonly string[]): string => (all.length < 2 ? all.join('') : `${all.slice(0, -1).join(', ')} and ${all.at(-1)}`);
@@ -57,12 +57,12 @@ export const measuredBy = (lesson: Pick<HallLesson, 'measured'>): string =>
 /** Whose a measure is in a shift made of these steps and results. */
 export function whose(now: HallNow, name: string, { lit, results }: Pick<Made, 'lit' | 'results'>): string {
   const acts = (does: RoleStep['does']) => lit.some((step) => results[step] && roleStep(now.roles, step)?.does === does);
-  const { products } = now.file.words;
+  const is = (id: string) => name === measureOf(id, now.file.words);
   const [reads, calls] = [acts('reads'), acts('calls')];
   const mine =
-    name === 'orders asked about' ? reads && acts('asks')
-    : name === `${products} called` ? calls
-    : name === measureOf('with a fault', products) ? false
+    is('orders asked about') ? reads && acts('asks')
+    : is('called') ? calls
+    : is('with a fault') ? false
     : ['held back', 'faults that left', 'good ones held back'].includes(name) ? calls && acts('holds')
     : reads;
   return mine ? BOTH : HALLS;
@@ -116,7 +116,7 @@ export const whoseSaid = (rows: readonly Row[]): string[] =>
  *  whatever else is another than it was. The rest is in the table of all of them. */
 export function cameTo(now: HallNow, made: Made, model: HallModel, ended: SimMeasures, last: { made: Made; model: HallModel; ended: SimMeasures } | null): Row[] {
   return rowsOf(now, made, model, ended, last)
-    .filter((one) => one.name === 'made' || one.name === 'orders waiting' || (last && one.now !== one.last))
+    .filter((one) => one.name === 'made' || one.name === measureOf('orders waiting', now.file.words) || (last && one.now !== one.last))
     .map((one) => (one.name === 'made' ? { ...one, name: `${now.file.words.products} made` } : one));
 }
 
@@ -140,7 +140,7 @@ function doesSaid(now: HallNow, step: string, lit: readonly string[]): string {
   if (does === 'asks') return `The ${orders} it stops go to the one person, who answers one in ${FIGURES.answers} minutes. That is a figure of the hall.`;
   if (does === 'calls') return `A ${product} your rule calls gets a mark at the ${areaName(now, roleOf(step))}.${!built('holds') && holds ? ` It leaves all the same: nothing is held back until ${stepName(now, holds[0])} is built.` : ''}`;
   if (does === 'holds') return `The ${products} that were called are held back as often as yours held them.`;
-  return `The hall counts ${listed(lights.map((one) => measureOf(one, products)))}.`;
+  return `The hall counts ${listed(lights.map((one) => measureOf(one, now.file.words)))}.`;
 }
 
 /** What tells this shift from the last, a step at a time: what is new in it, what was measured again, and what waits to be. */
@@ -174,9 +174,11 @@ export interface StepSaid {
   came: string | null;
   by: string | null;
 }
-/** What an area does, in a sentence, and whether that is still to come. */
+/** What a thing does, as a sentence under its name: no article before a name fits every name a file may have. */
+const doing = (does: string): string => `${capital(does.replace(/\.$/, ''))}.`;
+/** What an area does, in a sentence under its name, and whether that is still to come. */
 export function areaSaid(now: HallNow, role: string): string {
-  const does = `The ${areaName(now, role)} ${now.file.areas[role]!.does.replace(/\.$/, '')}.`;
+  const does = doing(now.file.areas[role]!.does);
   return comesLater(now, role) ? `${does} ${LATER}: it is only an outline here.` : does;
 }
 /** The steps of an area, each with its lesson, its result and what it does. */
@@ -197,13 +199,20 @@ export function stationSaid({ file }: HallNow, place: string): { name: string; s
   if (place === 'In') return { name: 'In', says: `What the ${products} are made of comes in here. Nothing on it is built by a lesson.` };
   if (place === 'Out') return { name: 'Out', says: `The ${products} leave here. Nothing on it is built by a lesson.` };
   const station = file.line.find((one) => one.id === place);
-  return station ? { name: station.name, says: `The ${station.name} ${station.does.replace(/\.$/, '')}. Nothing on it is built by a lesson.` } : null;
+  return station ? { name: station.name, says: `${doing(station.does)} Nothing on it is built by a lesson.` } : null;
+}
+/** What is said beside the box that was pressed, a machine of a role or a place on the line, and whether it has steps to show. Null where
+ *  nothing is pressed, or nothing that this factory has. */
+export function pressedSaid(now: HallNow, { role, place }: { role: string | null; place: string | null }): { name: string; says: string; steps: boolean } | null {
+  if (role !== null) return Object.hasOwn(now.file.areas, role) ? { name: areaName(now, role), says: areaSaid(now, role), steps: true } : null;
+  const station = place === null ? null : stationSaid(now, place);
+  return station && { ...station, steps: false };
 }
 
 /** What is said once every lesson there is is done: that this is all for now, that the rest comes later, and what can still be done. Null
- *  while one is not done, as when a new one ships. */
+ *  while one is not done, as when a new one ships, and while one waits to be measured again. */
 export function endSaid(now: HallNow): string | null {
-  if (!now.lessons.length || now.lessons.some((one) => !one.done)) return null;
+  if (!now.lessons.length || now.lessons.some((one) => !one.done) || toMeasure(now).length) return null;
   const all = stepsIn(now).map(([step]) => step);
   const built = all.filter((step) => now.lit.includes(step));
   const rest = built.length < all.length ? 'The other outlines come in a later version. Today you' : 'You';

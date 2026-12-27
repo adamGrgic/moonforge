@@ -77,15 +77,28 @@ export interface HallModel extends SimModel<Shift> {
 const ASKS_OF: Readonly<Record<string, Order['reading']>> = { 'orders.check': 'unlisted', 'orders.unsure': 'wrong' };
 
 /** What a step that counts lights, by the words `roles.json` has for it. */
-const COUNTED: Readonly<Record<string, { of: keyof Counts; name?: (products: string) => string }>> = {
-  'orders misread': { of: 'misread' },
-  'with a fault': { of: 'faulty', name: (products) => `${products} with a fault` },
-  'faults that left': { of: 'faultsLeft' },
-  'good ones held back': { of: 'goodHeld' },
+const COUNTED: Readonly<Record<string, keyof Counts>> = {
+  'orders misread': 'misread',
+  'with a fault': 'faulty',
+  'faults that left': 'faultsLeft',
+  'good ones held back': 'goodHeld',
 };
 
-/** What the measure is called that a step lights, by the words `roles.json` has for it. */
-export const measureOf = (light: string, products: string): string => COUNTED[light]?.name?.(products) ?? light;
+type Words = Pick<HallFile['words'], 'orders' | 'products'>;
+/** The setting of how many orders come in. It is kept by the name it has in its factory, which another factory knows by how it ends. */
+const HOURLY = 'orders an hour';
+export const isHourly = (name: string): boolean => name.endsWith(' an hour');
+/** The measures and the setting that are called by the factory's own words, by their ids: those of `roles.json`, and the hall's. */
+const NAMED: Readonly<Record<string, (words: Words) => string>> = {
+  [HOURLY]: ({ orders }) => `${orders} an hour`,
+  'orders waiting': ({ orders }) => `${orders} waiting`,
+  'orders asked about': ({ orders }) => `${orders} asked about`,
+  'orders misread': ({ orders }) => `${orders} misread`,
+  called: ({ products }) => `${products} called`,
+  'with a fault': ({ products }) => `${products} with a fault`,
+};
+/** What a measure is called in a factory of these words. One that has no word of a factory's in it is called by its id. */
+export const measureOf = (id: string, words: Words): string => NAMED[id]?.(words) ?? id;
 
 /** Whether a step acts on a thing with this number. */
 const acts = ({ bad, missed, good, stopped }: Sorting, isBad: boolean, number: number): boolean =>
@@ -104,6 +117,7 @@ export function hallModel(file: HallFile, roles: Roles, lit: readonly string[], 
     Object.entries(all).map(([id, step]) => ({ ...step, role, id: `${role}.${id}` })),
   );
   const { product, products, order } = file.words;
+  const named = (id: string) => measureOf(id, file.words);
 
   // What is built, by what it does.
   const built = (does: RoleStep['does']) => steps.filter((one) => one.does === does && lit.includes(one.id));
@@ -126,8 +140,8 @@ export function hallModel(file: HallFile, roles: Roles, lit: readonly string[], 
       const isLit = lit.includes(id);
       const lacks = steps.some((one) => one.does === 'counts' && needs.some((need) => one.id === `${role}.${need}`) && !lit.includes(one.id));
       return lights.flatMap((light) => {
-        const what = COUNTED[light];
-        return what ? [{ of: what.of, name: measureOf(light, products), known: isLit && !lacks, step: isLit ? null : id }] : [];
+        const of = COUNTED[light];
+        return of ? [{ of, name: measureOf(light, file.words), known: isLit && !lacks, step: isLit ? null : id }] : [];
       });
     });
   const known = counted.filter((one) => one.known);
@@ -204,17 +218,17 @@ export function hallModel(file: HallFile, roles: Roles, lit: readonly string[], 
 
   const measures = ({ desk, counts }: Shift): SimMeasures => ({
     made: counts.made,
-    'orders waiting': desk.length,
-    'orders asked about': counts.asked,
+    [named('orders waiting')]: desk.length,
+    [named('orders asked about')]: counts.asked,
     'tokens read': reader ? Math.round((counts.read * reader.result.tokens) / reader.result.orders) : 0,
-    [`${products} called`]: counts.called,
+    [named('called')]: counts.called,
     'held back': counts.held,
     ...Object.fromEntries(known.map(({ name, of }) => [name, counts[of]])),
   });
 
   const init: HallModel['init'] = (params, seed) => ({
     minute: 0,
-    hourly: Number(params['orders an hour']),
+    hourly: Number(params[named(HOURLY)]),
     faults: Number(params['fault rate']),
     product: String(params['product']),
     random: seed,
@@ -231,11 +245,11 @@ export function hallModel(file: HallFile, roles: Roles, lit: readonly string[], 
   return {
     meta: {
       params: [
-        { name: 'orders an hour', kind: 'number', default: 60, range: [10, 120, 10], says: 'How many come in, evenly through the hour.' },
+        { name: named(HOURLY), kind: 'number', default: 60, range: [10, 120, 10], says: 'How many come in, evenly through the hour.' },
         { name: 'fault rate', kind: 'number', default: 0.1, range: [0, 0.2, 0.01], says: `The share of ${products} made with a fault.` },
         { name: 'product', kind: 'choice', default: names[0]!, options: names, says: 'What is ordered. It changes no count.' },
       ],
-      measures: ['made', 'orders waiting', 'orders asked about', 'tokens read', `${products} called`, 'held back', ...known.map((one) => one.name)].map((name) => ({ name })),
+      measures: [...['made', 'orders waiting', 'orders asked about', 'tokens read', 'called', 'held back'].map(named), ...known.map((one) => one.name)].map((name) => ({ name })),
     },
     init,
     step,
@@ -247,7 +261,7 @@ export function hallModel(file: HallFile, roles: Roles, lit: readonly string[], 
       `Each ${order} takes a person ${minutes(FIGURES.reads)} to read, and each question ${minutes(FIGURES.answers)} to answer.`,
       'One person reads and answers, and misreads none.',
       `Each ${product} is at each station for ${minutes(FIGURES.station)}.`,
-      'The orders an hour and the fault rate are set by hand.',
+      `The ${named(HOURLY)} and the fault rate are set by hand.`,
       'The hall takes each step to do here what it did in its lesson, whatever the steps before it did. On what your own earlier steps hand it, yours might do otherwise.',
     ],
   };

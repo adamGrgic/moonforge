@@ -95,7 +95,7 @@ const seeds = (many: number) => Array.from({ length: many }, (_, i) => i + 1);
 const mean = (many: number, of: (seed: number) => number) => seeds(many).reduce((sum, seed) => sum + of(seed), 0) / many;
 /** A shift with none of these measures, to hold it to another with fewer. */
 const only = (all: Record<string, number>, names: readonly string[]) => Object.fromEntries(names.map((name) => [name, all[name]]));
-const ALWAYS = ['made', 'orders waiting', 'orders asked about', 'tokens read', 'cars called', 'held back'];
+const ALWAYS = ['made', 'work orders waiting', 'work orders asked about', 'tokens read', 'cars called', 'held back'];
 
 test('the factory file of these tests is right', () => {
   assert.deepEqual(hallProblems(JSON.stringify(FILE), ROLES), []);
@@ -125,7 +125,7 @@ test('every order that has come in is waiting, on the line or made, at every min
   for (const ids of [[], STEPS]) {
     const model = hall(withSteps(ids));
     for (const hourly of [10, 60, 70, 120]) {
-      let state = model.init(given(model, { 'orders an hour': hourly }), 5);
+      let state = model.init(given(model, { 'work orders an hour': hourly }), 5);
       for (let n = 0; n < SHIFT; n += 1) {
         state = model.step(state);
         assert.equal(state.came, state.desk.length + state.line.length + state.counts.made);
@@ -150,7 +150,7 @@ test('with nothing built a person reads an order in four minutes and misreads no
   assert.deepEqual(Object.keys(model.measures(end)), ALWAYS);
   assert.deepEqual(model.meta.measures.map((one) => one.name), ALWAYS);
   assert.deepEqual(model.notKnown, [
-    { name: 'orders misread', step: 'orders.sheet' },
+    { name: 'work orders misread', step: 'orders.sheet' },
     { name: 'cars with a fault', step: 'inspect.known' },
     { name: 'faults that left', step: 'inspect.score' },
     { name: 'good ones held back', step: 'inspect.score' },
@@ -160,9 +160,9 @@ test('with nothing built a person reads an order in four minutes and misreads no
 test('read alone has orders read as they come, as many misread as the reader misread, at what each cost to read', () => {
   const model = hall({ 'orders.read': readings(40, 36) });
   const end = ended(model, 1);
-  assert.deepEqual([end['orders waiting'], end['orders asked about'], end['tokens read']], [0, 0, 480 * 96]);
-  near(mean(200, (seed) => played(model, seed).counts.misread), (480 * 76) / 400, 3, 'orders misread');
-  assert.ok(!('orders misread' in end), 'and that count is not known until it is lit');
+  assert.deepEqual([end['work orders waiting'], end['work orders asked about'], end['tokens read']], [0, 0, 480 * 96]);
+  near(mean(200, (seed) => played(model, seed).counts.misread), (480 * 76) / 400, 3, 'work orders misread');
+  assert.ok(!('work orders misread' in end), 'and that count is not known until it is lit');
 });
 
 test('check, unsure and gate alone change nothing, and nor do check and unsure beside a person who reads', () => {
@@ -171,7 +171,7 @@ test('check, unsure and gate alone change nothing, and nor do check and unsure b
 });
 
 test('sheet alone counts the orders misread, and that is none while a person reads', () => {
-  assert.equal(ended(hall({ 'orders.sheet': true }), 1)['orders misread'], 0);
+  assert.equal(ended(hall({ 'orders.sheet': true }), 1)['work orders misread'], 0);
 });
 
 test('known alone counts the cars with a fault, and score alone can count nothing, which no step still to be built will count', () => {
@@ -198,10 +198,10 @@ test('check beside read sends to a person the readings that name no option, as o
   const read = readings(40, 36);
   const all = hall({ 'orders.read': read, 'orders.check': sorting(0, 0, 36, 324) });
   for (const one of cameIn(all, 1)) assert.equal(one.asked, one.reading === 'unlisted');
-  const some = cameIn(hall({ 'orders.read': read, 'orders.check': sorting(18, 81, 36, 324) }), 1, { 'orders an hour': 120 });
+  const some = cameIn(hall({ 'orders.read': read, 'orders.check': sorting(18, 81, 36, 324) }), 1, { 'work orders an hour': 120 });
   assert.ok(some.every((one) => one.reading !== 'wrong' || !one.asked), 'a reading of another option passes it');
   const asked = (seed: number) => played(hall({ 'orders.read': read, 'orders.check': sorting(18, 81, 36, 324) }), seed).counts.asked;
-  near(mean(200, asked), 480 * (0.09 * 0.5 + 0.81 * 0.25), 3, 'orders asked about');
+  near(mean(200, asked), 480 * (0.09 * 0.5 + 0.81 * 0.25), 3, 'work orders asked about');
 });
 
 test('unsure beside read asks of the readings of another option as often as it did, of the right ones it asked about for nothing, and of no others', () => {
@@ -209,14 +209,14 @@ test('unsure beside read asks of the readings of another option as often as it d
   for (const one of cameIn(hall({ 'orders.read': read, 'orders.unsure': sorting(0, 0, 40, 324) }), 1)) assert.equal(one.asked, one.reading === 'wrong');
   const model = hall({ 'orders.read': read, 'orders.unsure': sorting(10, 81, 40, 324) });
   assert.ok(cameIn(model, 1).every((one) => one.reading !== 'unlisted' || !one.asked));
-  near(mean(200, (seed) => played(model, seed).counts.asked), 480 * (0.1 * 0.75 + 0.81 * 0.25), 3, 'orders asked about');
+  near(mean(200, (seed) => played(model, seed).counts.asked), 480 * (0.1 * 0.75 + 0.81 * 0.25), 3, 'work orders asked about');
 });
 
 test('sheet beside read counts the misread orders that the line was sent, so what a person put right is none of them', () => {
   const read = { ...COUNTED, 'orders.read': readings(40, 36) };
   const right = { 'orders.check': sorting(0, 0, 36, 324), 'orders.unsure': sorting(0, 0, 40, 324) };
-  assert.ok(ended(hall(read), 1)['orders misread']! > 0);
-  assert.equal(ended(hall({ ...read, ...right }), 1)['orders misread'], 0);
+  assert.ok(ended(hall(read), 1)['work orders misread']! > 0);
+  assert.equal(ended(hall({ ...read, ...right }), 1)['work orders misread'], 0);
 });
 
 test('one person is just full once one order in ten is asked about', () => {
@@ -348,7 +348,7 @@ test('over 200 seeds of 480 cars at the gate, about 7 faults leave the careful a
   // At 120 an hour two cars come to the gate each minute, from the minute the first two are through the line.
   const minutes = 240 + FILE.line.length * FIGURES.station;
   for (const [answer, built, left, held] of [['careful', CAREFUL, 6.96, 69.12], ['easy-going', EASY, 17.76, 6.48]] as const) {
-    const ends = seeds(200).map((seed) => ended(hall(built), seed, { 'orders an hour': 120 }, minutes));
+    const ends = seeds(200).map((seed) => ended(hall(built), seed, { 'work orders an hour': 120 }, minutes));
     assert.ok(ends.every((end) => end.made === 480));
     const over = (name: string) => ends.reduce((sum, end) => sum + end[name]!, 0) / ends.length;
     t.diagnostic(`${answer}: ${over('faults that left')} faults that left, ${over('good ones held back')} good ones held back`);
@@ -376,8 +376,12 @@ test('the product is one of the file, its first at first, and changes no count',
 });
 
 test('in another factory only the names change', () => {
-  const pipes: HallFile = { ...FILE, words: { ...FILE.words, product: 'pipe', products: 'pipes' } };
+  const pipes: HallFile = { ...FILE, words: { ...FILE.words, product: 'pipe', products: 'pipes', order: 'job ticket', orders: 'job tickets' } };
   const [cars, others] = [hall(withSteps(STEPS)), hall(withSteps(STEPS), pipes)];
-  assert.deepEqual(others.meta.measures.map((one) => one.name), cars.meta.measures.map((one) => one.name.replace('cars', 'pipes')));
+  const renamed = (name: string) => name.replace('cars', 'pipes').replace('work orders', 'job tickets');
+  assert.deepEqual(others.meta.measures.map((one) => one.name), cars.meta.measures.map((one) => renamed(one.name)));
+  assert.deepEqual(others.meta.measures.map((one) => one.name).filter((one) => one.startsWith('job tickets')), ['job tickets waiting', 'job tickets asked about', 'job tickets misread']);
+  assert.deepEqual(others.meta.params.map((one) => one.name), ['job tickets an hour', 'fault rate', 'product']);
+  assert.ok(!others.own.some((one) => /orders/.test(one)));
   assert.deepEqual(Object.values(ended(others, 1)), Object.values(ended(cars, 1)));
 });
