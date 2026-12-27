@@ -386,7 +386,7 @@ How many numbers has a layer? One weight for every pair of input and neuron, and
 
 **In practice.** A model's size is given as this count of parameters, and every one of them has to be kept in memory. That is why the largest models need many graphics cards to hold them.
 
-> **Try it.** Write `layer(W, b, x)` and `size(sizes)`: how many parameters a network has whose layers are so large, such as `[784, 128, 10]`.
+> **Try it.** Write `layer(W, b, x)` and `size(sizes)`: how many parameters a network has whose sizes are given, the inputs first. `[784, 128, 10]` is 784 inputs, a layer of 128 neurons and a layer of 10.
 
 ```python start layer.py
 def layer(W, b, x):
