@@ -12,7 +12,7 @@ Here they are written by hand: how much a passage is about food, travel and mone
 
 - The dots: the passages and the question, from two sides.
 
-How alike are two lists? Multiply them place by place, and add: the **dot product**. The larger, the more alike. For the question and the ticket: 0.01 + 0.42 + 0.56 = 0.99.
+How alike are two lists? Multiply them place by place, and add: the **dot product**. Here, larger means more alike. For the question and the ticket: 0.01 + 0.42 + 0.56 = 0.99.
 
 **In practice.** A search program can keep an embedding of each passage in a handbook. When a question arrives, it makes an embedding of the question and looks for passages close to it in meaning.
 
@@ -374,7 +374,7 @@ check('zeros stay zeros', lambda: _six(unit([0, 0, 0])), [0, 0, 0])
 check('the list itself is left as it was', _left, [1, 2, 2])
 ```
 ```done
-The ticket wins again, by a dot product alone. Stores of embeddings keep them so, and many models give lists of length 1 from the start.
+The ticket wins again, by a dot product alone. Some stores of embeddings make each list length 1 for a cosine search. Some models give lists of length 1 from the start.
 ```
 ```python answer
 import math

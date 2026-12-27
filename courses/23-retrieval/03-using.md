@@ -555,7 +555,7 @@ check('one passage, and a floor of 0.5', lambda: _scores([_t([1, 1, 0], 'a', 're
 check('equal names and a claim of two words', lambda: _scores([_t([1, 0, 0], ''.join(['red', 'door']), 'red door')], 0.9, [{'name': 'reddoor', 'says': 'a red door here', 'at': [1, 0, 0]}]), _both(1, 1))
 ```
 ```done
-Five of six are found, and four of six answers are supported. The question about cheap food finds the bakery, with a cosine of 1: the wrong passage. Its answer, "cakes and pies are baked here", is supported, for the passage says so, and it does not answer the question. An answer can be true to its passage and beside the point. And the floor was set by looking at one of these questions, so its score flatters it: choose on some questions, and measure on others. Evaluating is the course on this.
+Five of six are found, and four of six answers are supported. The question about cheap food finds the bakery, with a cosine of 1: the wrong passage. Its answer, "cakes and pies are baked here", is supported, for the passage says so, and it does not answer the question. An answer can be true to its passage and beside the point. We tried the floor on two of these questions, the bus fare and the bank. So the score may flatter the search. Choose the floor on some questions, and measure on others. Evaluating is the course on this.
 ```
 ```python answer
 import math

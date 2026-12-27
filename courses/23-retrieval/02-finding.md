@@ -401,7 +401,7 @@ check('none is ahead by nothing', lambda: margin([]), 0.0)
 check('the bus is only a little ahead', lambda: _below(margin(rank(QUESTION['at'], PASSAGES)), 0.1))
 ```
 ```done
-A gap under a tenth is a close call. A program may bring both, or ask the person which they meant, where a wide gap lets it answer from the first alone.
+Here we call a gap under a tenth close. With another model or another handbook, try questions whose answers you know to find where to draw the line. A program may bring both, or ask the person which they meant, where a wide gap lets it answer from the first alone.
 ```
 ```python answer
 import math
