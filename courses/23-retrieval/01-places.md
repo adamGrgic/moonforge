@@ -12,7 +12,7 @@ Here they are written by hand: how much a passage is about food, travel and mone
 
 - The dots: the passages and the question, from two sides.
 
-How alike are two lists? Multiply them place by place, and add. That sum is the **dot product**. For the question and the ticket it is 0.01 + 0.42 + 0.56 = 0.99.
+How alike are two lists? Multiply them place by place, and add: the **dot product**. The larger, the more alike. For the question and the ticket: 0.01 + 0.42 + 0.56 = 0.99.
 
 **In practice.** A search program can keep an embedding of each passage in a handbook. When a question arrives, it makes an embedding of the question and looks for passages close to it in meaning.
 
@@ -143,6 +143,8 @@ check('all food', lambda: _six(placed('Bread is baked each morning.')), [1, 0, 0
 check('a word of each, in their order', lambda: _six(placed('cheap soup on the bus')), _six([1 / 3, 1 / 3, 1 / 3]))
 check('nothing it knows', lambda: _six(placed('Hello there.')), [0, 0, 0])
 check('capitals aside', lambda: _six(placed('BUS')), [0, 1, 0])
+check('a word said three times counts three times', lambda: _six(placed('Bus, bus, and soup on the bus.')), [0.25, 0.75, 0])
+check('it is whole words that count: business is not bus', lambda: _six(placed('Business costs.')), [0, 0, 1])
 ```
 ```done
 Counted, the ticket is still nearest the question. A count knows only the words it was given: "fare" or "price" would say nothing to it. A model that has read a great deal knows they are near "costs".
@@ -248,6 +250,7 @@ def length_of(a):
 
 # The dot product, divided by the length of each list. No list here is all zeros:
 # its length would be 0, and Python stops at a division by 0.
+# As it begins: the dot product still, so both lines and both rows of bars are the same.
 def cosine(a, b):
     return alike(a, b)
 
@@ -330,7 +333,7 @@ shown('by-the-cosine', cosine)
 ## Length one
 Divide every list by its own length once, when it is stored, and each has length 1. Then the dot product of two such lists is their cosine: the division is done once, not at every search.
 
-> **Then.** Write `unit(a)`: each number of `a` divided by its length; a list of zeros stays as it is.
+> **Then.** Write `unit(a)`: a new list, each number of `a` divided by the length of `a`, which itself is not changed; a list of zeros stays as it is.
 
 ```python start unit.py on
 # The list pointing the same way as a, with length 1.
@@ -486,6 +489,7 @@ simContract(
         c.fillStyle = view.look.dim;
         c.fillText('travel →', view.width - 90, y0 + 20);
         c.fillText('money ↑', 4, 24);
+        c.fillText('food is left out: bread points as the ticket does', 76, 24);
       },
       says: (state) => `The question points at ${state.angle} degrees.`,
     },
@@ -539,6 +543,7 @@ for one in QUESTIONS:
 _THREE = [{'name': 'a', 'at': [1, 0, 0]}, {'name': 'b', 'at': [0, 1, 0]}, {'name': 'c', 'at': [0, 0, 1]}]
 _SIZED = [{'name': 'large', 'at': [9, 1, 0]}, {'name': 'the same way', 'at': [0.1, 0.1, 0]}]
 _APART = [{'name': 'apart', 'at': [-5, -5, 0]}, {'name': 'aside', 'at': [0, 0, 1]}]
+_LONG = [{'name': 'long, the same way', 'at': [5, 0, 0]}, {'name': 'short, another way', 'at': [0.5, 0.5, 0]}]
 
 
 def _name(at, passages):
@@ -551,6 +556,7 @@ check('the first of the list is nearest', lambda: _name([0.9, 0.1, 0.2], _THREE)
 check('the one in the middle is nearest', lambda: _name([0.1, 0.9, 0.2], _THREE), 'b')
 check('the last of the list is nearest', lambda: _name([0.1, 0.2, 0.9], _THREE), 'c')
 check('a large list is no nearer for being large', lambda: _name([1, 1, 0], _SIZED), 'the same way')
+check('nor is it farther for being large: the way it points decides, and a length is a square root', lambda: _name([1, 0, 0], _LONG), 'long, the same way')
 check('one that points apart is the farthest', lambda: _name([1, 1, 0], _APART), 'aside')
 check('it gives back the passage itself', lambda: nearest([1, 0, 0], _THREE), {'name': 'a', 'at': [1, 0, 0]})
 ```
