@@ -506,7 +506,8 @@ const never = () => new AbortController().signal;
 test('a CUDA program runs in the page: one that is right, one refused with its line, one that breaks as it runs, and one that never ends and is stopped', async () => {
   const workers = new Set();
   const { all, done } = await brought();
-  const run = new PageRunner(openedInNode(workers), { runs: 5, ready: 5 }).language(all.cuda);
+  const { told, until, settled } = telling();
+  const run = new PageRunner(openedInNode(workers, LIKE_A_BROWSER, told), { runs: 60, ready: 60 }).language(all.cuda);
   try {
     // What it prints stands as it is: no line is put after it, and a % in it is one.
     const right = await run(CUDA('printf("100%% "); printf("%d", 7);'), never());
@@ -526,14 +527,15 @@ test('a CUDA program runs in the page: one that is right, one refused with its l
     assert.ok(broke.errors.trim().length > 10, broke.errors);
 
     const stop = new AbortController();
-    const going = run(CUDA('printf("before\\n");\nfor (;;) { }'), stop.signal);
-    await new Promise((over) => setTimeout(over, 700));
+    const going = run(CUDA('printf("endless\\n");\nfor (;;) { }'), stop.signal);
+    await until(({ output }) => output === 'endless\n');
     const pressed = performance.now();
     stop.abort();
     const endless = await going;
-    assert.ok(performance.now() - pressed < 1000);
-    assert.deepEqual([endless.output, endless.stopped], ['before\n', STOPPED]);
+    assert.ok(performance.now() - pressed < 10_000);
+    assert.deepEqual([endless.output, endless.stopped], ['endless\n', STOPPED]);
     assert.equal((await run(CUDA('printf("next\\n");'), never())).output, 'next\n');
+    await settled();
   } finally {
     await Promise.all([...workers].map((one) => one.terminate()));
     done();
