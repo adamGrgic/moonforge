@@ -170,7 +170,8 @@ function started() {
     choose: (...lines: string[]) => void (chosen = lines),
     draw,
     go: (line: string) => (draw(), rows.find((one) => one.line === line)!.focus()),
-    elsewhere: () => void (has = { closest: () => null }),
+    /** The keyboard on something that is in this of the page, by its role, and in no line of the tree; or nowhere. */
+    elsewhere: (role: string | null = 'main') => void (has = role === null ? body : { tagName: 'BUTTON', closest: (which: string) => (which.includes(`role="${role}"`) ? {} : null) }),
     at: () => (has as Row).line ?? null,
     lines: () => asItIs().map((one) => one.line),
     /** A key pressed where the keyboard is: the kit runs what it is bound to there, which is answered. */
@@ -310,18 +311,41 @@ test('with several lines chosen together the keys take none, and say so', async 
   assert.equal(on.bench.tree.get(ADDER), null, 'one that is chosen is deleted');
 });
 
-test('with the keyboard on no line the keys act on what is open, as the menu says of them', async () => {
+test('with the keyboard in the page, in a menu, in a question or nowhere, F2 and Delete do nothing', async () => {
+  for (const role of ['main', 'menu', 'dialog', null]) {
+    const on = started();
+    const was = on.everything();
+    answer = RENAME;
+    on.elsewhere(role);
+    assert.deepEqual([on.press('f2'), on.press('delete')], [null, null], String(role));
+    await on.settle();
+    assert.deepEqual([on.everything(), asked, on.notices, on.said, on.bench.chosen], [was, [], [], [], LOOP], String(role));
+  }
+});
+
+test('Rename and Delete of what is open work from the menu and the list of commands, wherever the keyboard is, and Copy and the notebook by their keys too', async () => {
   const on = started();
   answer = RENAME;
-  on.elsewhere();
-  assert.equal(on.press('f2'), 'component.rename');
+  // The keyboard goes back to where it was as the menu closes, which may be a line: the command is of what is open all the same.
+  on.go(on.line.adder);
+  on.app.run('component.rename');
   await on.settle();
   assert.deepEqual([asked, on.bench.tree.get(LOOP)?.name], [['Rename loop.py'], RENAME]);
-  assert.equal(on.press('alt+shift+d'), 'component.copy');
-  on.bench.open(LOOP);
-  assert.equal(on.press('delete'), 'component.remove');
-  assert.equal(on.bench.tree.get(LOOP), null);
-  assert.equal(on.at(), null, 'and the keyboard is not taken to the tree');
+  on.app.run('component.remove');
+  await on.settle();
+  assert.deepEqual([on.bench.tree.get(LOOP), on.bench.tree.get(ADDER)?.name, on.at()], [null, 'adder.py', on.line.adder]);
+  on.elsewhere();
+  assert.deepEqual([on.press('alt+shift+d'), on.press('alt+m')], ['component.copy', 'notebook.open']);
+});
+
+test('the keys the sheet is made of have F2 and Delete once each, by what they do on a line, and none for what is open', () => {
+  const { app } = started();
+  const bound = (keys: string) => app.bindings().filter((one) => one.keys === keys).map((one) => [app.commands.get(one.command!)!.name, app.contexts.get(one.context!)!.name]);
+  assert.deepEqual(bound('f2'), [['Rename the line the keyboard is on, under Projects…', 'On a line of Projects']]);
+  assert.deepEqual(bound('delete'), [['Delete the line the keyboard is on, under Projects', 'On a line of Projects']]);
+  assert.deepEqual(app.bindings().filter((one) => ['component.rename', 'component.remove'].includes(one.command!)), []);
+  // One that is for the palette alone is one that no key reaches, and these each have a key.
+  assert.deepEqual(app.commands.list().filter((one) => one.id.startsWith('line.')).map((one) => one.paletteOnly ?? false), Array(6).fill(false));
 });
 
 test('Copy, See as a notebook and the two keys of a project go by the line too, and by nothing else where it has none of them', async () => {
@@ -391,8 +415,8 @@ test('Delete pressed again before the keyboard is on the next line takes nothing
   assert.equal(on.press('f2'), null);
   assert.equal(on.everything(), was);
   await on.settle();
-  on.elsewhere();
-  assert.equal(on.press('delete'), 'component.remove', 'and once it is there, all is as it was');
+  assert.equal(on.press('delete'), 'line.remove', 'and once it is there, that line is what it takes');
+  await on.settle();
 });
 
 test('Undo puts a thing back in its own part, also where another part was gone to since', async () => {

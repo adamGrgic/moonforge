@@ -1,5 +1,5 @@
 // The keyboard and the lines of the tree: where it goes once what had it is gone, which menu a line has, and where a key acts on the line
-// it is pressed on and where on what is open. Nothing is drawn here, and the page is handed in, so that the tests can stand in for it.
+// it is pressed on. Nothing is drawn here, and the page is handed in, so that the tests can stand in for it.
 
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import { typesText } from '../../moonglass/src/core/keyboard.ts';
@@ -47,12 +47,6 @@ const LINES = `${TREE} [data-line]`;
 /** The line of the tree the keyboard is on, or null where it is anywhere else. */
 export const heldLine = (at: Element | null | undefined): string | null => at?.closest(LINES)?.getAttribute('data-line') ?? null;
 
-/** How many deletions, or Undos of one, have yet to give the keyboard to a line. */
-let landing = 0;
-/** Whether the person put the keyboard nowhere: it is on the page itself, or where the kit puts it, by a mark, as a view is opened. A part
- *  that is open is deleted, another is opened, and the kit gives the keyboard to that one's page before the tree is drawn again. */
-const isNobodys = (at: Element | null | undefined, body: Element | null = null): boolean => !at || at === body || at.tagName === 'BODY' || at.closest('[data-opened]') !== null;
-
 /** Read before a line is deleted: `gone`, called after, gives the keyboard to the line that took its place, the next one that was not
  *  under it, or the one before it at the end; `back`, called once it was put back, gives it to the line itself. Where something else
  *  keeps the keyboard, as code that is being written, it stays there. */
@@ -73,10 +67,11 @@ export function leaving(line: string, { page, frame, now }: Landing = here()): {
   }
   const land = (lines: readonly string[], isReady: (there: readonly string[]) => boolean) => {
     const until = now() + GOING_MS;
-    landing++;
+    // Free where the person did not put it: nowhere, or in the tree, or where the kit puts it, by a mark, as a view is opened. Where the
+    // part that is open is deleted another is opened, and its page is given the keyboard before the tree is drawn again.
     const isFree = () => {
       const at = page.activeElement;
-      return isNobodys(at, page.body) || (at!.closest(TREE) !== null && !typesText(at));
+      return !at || at === page.body || at.closest('[data-opened]') !== null || (at.closest(TREE) !== null && !typesText(at));
     };
     const look = () => {
       if (isFree()) {
@@ -86,27 +81,21 @@ export function leaving(line: string, { page, frame, now }: Landing = here()): {
         // The tree may be drawn twice, one of them folded away, and a line in that one takes no keyboard.
         for (const one of all.filter((each) => idOf(each) === to)) {
           one.focus();
-          if (page.activeElement === one) return void landing--;
+          if (page.activeElement === one) return;
         }
       }
       if (now() < until) frame(look);
-      else landing--;
     };
     frame(look);
   };
   return { gone: () => land(beside, (there) => !there.includes(line)), back: () => land([line], () => true) };
 }
 
-/** Where F2 and Delete act on what is open: wherever nothing is typed, but for a line of the tree, where they act on that line alone
- *  (`ON_LINE`). Nor do they while the keyboard is on its way to a line, so that Delete pressed twice in a row never takes what is open. */
-export const NAMED = 'not-typing-and-no-line';
-/** On a line of the tree: a key bound here comes before the same key bound for what is open. */
+/** On a line of the tree: a key bound here comes before the same key bound for what is open. F2 and Delete are bound here alone, so that
+ *  a stray key anywhere else neither renames nor takes away. */
 export const ON_LINE = 'on-a-line';
-export function lineContexts({ contexts }: Pick<MoonGlass, 'contexts'>): { named: string; onLine: string } {
+export function lineContext({ contexts }: Pick<MoonGlass, 'contexts'>): string {
   const plain = () => contexts.get('not-typing');
-  const isPlain = (at: Element | null, keys?: string) => plain()?.applies(at, keys) ?? !typesText(at);
-  const depth = plain()?.depth ?? 1;
-  contexts.add({ id: NAMED, name: 'While nothing is typed, and not on a line of Projects', depth, applies: (at, keys) => isPlain(at, keys) && heldLine(at) === null && !(landing > 0 && isNobodys(at)) });
-  contexts.add({ id: ON_LINE, name: 'On a line of Projects', depth: depth + 1, applies: (at, keys) => isPlain(at, keys) && heldLine(at) !== null });
-  return { named: NAMED, onLine: ON_LINE };
+  contexts.add({ id: ON_LINE, name: 'On a line of Projects', depth: (plain()?.depth ?? 1) + 1, applies: (at, keys) => (plain()?.applies(at, keys) ?? !typesText(at)) && heldLine(at) !== null });
+  return ON_LINE;
 }

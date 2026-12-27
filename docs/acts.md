@@ -62,12 +62,12 @@ only in the part before them. `./moonforge do` does the same acts from the comma
 | `component.copy` | Copy what is open | `alt+shift+d` | `copy` |
 | `component.remove` | Delete what is open |  | `remove` (id=ID) |
 | `component.move` | Move what is open… |  | `move` (id=ID into=ID, into=top, to=ID, to=project) |
-| `line.rename` | Rename the line the keyboard is on… | `f2` | `rename` (id=ID, part=ID, project=ID) |
-| `line.remove` | Delete the line the keyboard is on | `delete` | `remove` (id=ID, part=ID, project=ID) |
-| `line.copy` | Copy the line the keyboard is on | `alt+shift+d` | `copy` |
-| `line.notebook` | See the line the keyboard is on as a notebook | `alt+m` | `open` (panel=notebook) |
-| `line.project.rename` | Rename the project the keyboard is on… | `alt+shift+m` | `rename` (project=ID) |
-| `line.project.remove` | Delete the project the keyboard is on… | `alt+shift+delete` | `remove` (project=ID) |
+| `line.rename` | Rename the line the keyboard is on, under Projects… | `f2` | `rename` (id=ID, part=ID, project=ID) |
+| `line.remove` | Delete the line the keyboard is on, under Projects | `delete` | `remove` (id=ID, part=ID, project=ID) |
+| `line.copy` | Copy the line the keyboard is on, under Projects | `alt+shift+d` | `copy` |
+| `line.notebook` | See the line the keyboard is on, under Projects, as a notebook | `alt+m` | `open` (panel=notebook) |
+| `line.project.rename` | Rename the project the keyboard is on, under Projects… | `alt+shift+m` | `rename` (project=ID) |
+| `line.project.remove` | Delete the project the keyboard is on, under Projects… | `alt+shift+delete` | `remove` (project=ID) |
 | `layout.index` | Fold or unfold the index | `mod+\\` | none: How the panels lie is the person’s own; the agent opens what it shows (act=open). |
 | `transport.play` | Play or pause | `alt+p` | `play` |
 | `transport.step` | Step forward | `alt+.` | `step` (to=N) |
