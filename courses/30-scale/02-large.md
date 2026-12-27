@@ -87,7 +87,7 @@ simContract(
 );
 ```
 
-**In practice.** Memory in use rises on the way through the layers and falls on the way back. When training stops because a card is out of memory, a smaller batch is a common first thing to try.
+**In practice.** On the way through the layers a training program holds more and more, and on the way back it lets what it kept go. When training stops because a card is out of memory, a smaller batch is a common first thing to try.
 
 > **Try it.** Write `memory(model, batch)`, the four in bytes, and `fits(model, batch, room)`. The weights alone would go five times into this card of 24 GB. Does training with a batch of 8 fit? Decide, then run.
 
@@ -130,7 +130,7 @@ check('a batch of 4 fills 24 GB to the last byte, and fits', lambda: fits(_model
 check('the small one in 439 bytes', lambda: fits(_small, 5, 439), False)
 ```
 ```done
-It does not: 28.8 GB, six times the weights. The sum leaves out what the training program itself takes, and what is held for a moment while a layer works, so a real card needs some room to spare.
+It does not: 28.8 GB, six times the weights. The sum counts the gradient as there all through the step. A program that makes it anew on the way back, while what was kept is let go, is fullest at 24.2 GB here, which does not fit either. The sum also leaves out what the training program itself takes, and what is held for a moment while a layer works. So plan with the sum, and leave room to spare.
 ```
 ```python answer
 GB = 10 ** 9
@@ -727,7 +727,8 @@ def _sends(n):
 check('two workers', lambda: [list(one) for one in pair(rows_of(_first, 2), columns_of(_second, 2), [3, 2])], [[11, 8]] * 2)
 check('four workers', lambda: [list(one) for one in pair(rows_of(_first, 4), columns_of(_second, 4), [3, 2])], [[11, 8]] * 4)
 check('another x', lambda: [list(one) for one in pair(rows_of(_first, 2), columns_of(_second, 2), [-1, -2])], [[3, 4]] * 2)
-check('they send once, an all-reduce', lambda: _sends(2), ['all-reduce'])
+check('how many all-gathers it takes', lambda: _sends(2).count('all-gather'), 0)
+check('it sends no more than once', lambda: len(_sends(2)) <= 1)
 ```
 ```done
 Once, for two matrices. On the way back it is once more: the rows of the first matrix each give a part of every slope for x, and those are added up in a second all-reduce. Keep the two in mind for Which to use.
@@ -795,6 +796,49 @@ def pair(rows, columns, x):
         piece = [one if one > 0 else 0 for one in apply(mine, x)]
         made.append(apply(next_mine, piece))
     return all_reduce(made)
+```
+```python answer added-up-in-place
+def apply(m, v):
+    return [sum(a * b for a, b in zip(row, v)) for row in m]
+
+
+def all_gather(pieces):
+    return [[one for piece in pieces for one in piece] for _ in pieces]
+
+
+def rows_of(m, n):
+    size = len(m) // n
+    return [m[i * size:(i + 1) * size] for i in range(n)]
+
+
+def scatter(data, n):
+    size = len(data) // n
+    return [data[i * size:(i + 1) * size] for i in range(n)]
+
+
+def all_reduce(lists):
+    return [[sum(place) for place in zip(*lists)] for _ in lists]
+
+
+def columns_of(m, n):
+    cut = [scatter(row, n) for row in m]
+    return [[row[i] for row in cut] for i in range(n)]
+
+
+def layer_by_columns(parts, pieces):
+    total = [0] * len(parts[0])
+    for part, piece in zip(parts, pieces):
+        for at, one in enumerate(apply(part, piece)):
+            total[at] += one
+    return [list(total) for _ in parts]
+
+
+def bend(v):
+    return [max(0, one) for one in v]
+
+
+def pair(rows, columns, x):
+    return layer_by_columns(columns, [bend(apply(part, x)) for part in rows])
 ```
 ```python fails joined-in-between
 def apply(m, v):
@@ -930,7 +974,7 @@ simContract(
 
 **In practice.** Libraries that train this way call the small batches micro-batches. The places where workers stand idle at both ends have a name too: the bubble.
 
-> **Try it.** Write `who_when(workers, batches)`, and the program draws it. How many turns do four small batches take through four workers: 4, 7 or 16? Decide, then run.
+> **Try it.** Write `who_when(workers, batches)`, and the program draws it. How many turns do four small batches take through four workers: 4, 7 or 16? Decide, play the line above, then write it.
 
 ```python start line.py
 def who_when(workers, batches):
@@ -958,7 +1002,7 @@ check('one worker is never idle', lambda: _rows(1, 5), [[1, 2, 3, 4, 5]])
 check('three workers, five small batches', lambda: _rows(3, 5), [[1, 2, 3, 4, 5, 0, 0], [0, 1, 2, 3, 4, 5, 0], [0, 0, 1, 2, 3, 4, 5]])
 ```
 ```done
-Seven. The first small batch needs four turns to come through, and then one more comes out each turn. Each row of the drawing is the row above it, one turn later.
+Seven. The first small batch needs four turns to come through, and then one more comes out each turn. Each row of the drawing is the row above it, one turn later. The gradients of the small batches are put together as part 1 did for shares: each counted by its examples. So the step is that of the whole batch, as long as no layer looks across the examples of a batch.
 ```
 ```python answer
 def who_when(workers, batches):
@@ -1090,13 +1134,11 @@ def lost(workers, batches):
 ```
 
 ## What the turns leave out
-**The way back.** The slopes go up the line, from the last worker to the first. If that begins once the way there has ended, and its turns are as long as one another, it has the same drawing the other way round, and the same share is lost.
+**The way back.** The slopes go up the line, from the last worker to the first. If that begins once the way there has ended, and each of its turns takes as long as the others, it has the same drawing the other way round, and the same share is lost.
 
 **Layers that take longer than others.** Here every turn is as long. In a real line the slowest worker sets the pace, so the layers are shared out by the time they take, and not by their number.
 
-**The sending.** Handing on takes time too, and the next lesson counts its bytes.
-
-The gradients of the small batches are put together as part 1 did for shares: each counted by its examples. So the step is that of the whole batch.
+**The sending.** Handing on takes time too, and the next lesson counts it.
 
 # Which to use
 ## What goes over the links
@@ -1139,7 +1181,8 @@ def ring_link(n, size):
 
 def sends(model, batch, workers):
     """Bytes one link carries in a step: a list for data, tensor and pipeline."""
-    return [0, 0, 0]
+    gradient = BYTES * model['layers'] * model['weights']
+    return [ring_link(workers, gradient), 0, 0]
 
 
 for batch in (8, 32):
@@ -1322,7 +1365,11 @@ A step is computing and sending. Say one card alone would compute for `work` sec
 - With **data** or **tensor**, each worker computes for `work / workers`.
 - In a **pipeline** a share of the turns is lost, so it takes longer: `work / workers` times all the turns, over the turns at work.
 
-Then add the bytes of a link over its bytes a second. This leaves out the small wait each message begins with, and computing while something is sent.
+<!-- cell -->
+## A pipeline sends over every cut
+Then add the sending. For data and tensor it is one link's bytes over its speed. In a pipeline a small batch crosses `workers - 1` cuts, and each one after it arrives one sending later: `small + workers - 2` sendings each way, each of one small batch.
+
+This leaves out the small wait each message begins with, and computing while something is sent.
 
 Which way is fastest over a link of 1 GB a second, and which over one of 100? Decide, then run.
 
@@ -1334,7 +1381,9 @@ WORK = 1.0                     # seconds one card computes for one example, ther
 
 
 def seconds(model, batch, workers, small, link):
-    """Seconds for one step: a list for data, tensor and pipeline. link is bytes a second."""
+    """Seconds for one step: a list for data, tensor and pipeline. link is bytes a second.
+    A pipeline has workers + small - 1 turns in all, and small of them at work,
+    as in Idle at both ends."""
     work = WORK * batch
     return [work / workers, work / workers, work / workers]
 
@@ -1354,9 +1403,9 @@ for link in (1, 100):
 _model = {'layers': 24, 'weights': 50_000_000, 'kept': 12_500_000, 'passed': 2_500_000}
 _gb = 10 ** 9
 _times = lambda *given: [round(one, 4) for one in seconds(*given)]
-check('a slow link', lambda: _times(_model, 8, 4, 4, _gb), [9.2, 7.76, 3.66])
-check('a fast link', lambda: _times(_model, 8, 4, 4, 100 * _gb), [2.072, 2.0576, 3.5016])
-check('more small batches, less idle', lambda: _times(_model, 8, 4, 8, 100 * _gb), [2.072, 2.0576, 2.7516])
+check('a slow link', lambda: _times(_model, 8, 4, 4, _gb), [9.2, 7.76, 3.74])
+check('a fast link', lambda: _times(_model, 8, 4, 4, 100 * _gb), [2.072, 2.0576, 3.5024])
+check('more small batches, less idle', lambda: _times(_model, 8, 4, 8, 100 * _gb), [2.072, 2.0576, 2.752])
 check('16 GB and a slow link', lambda: choose(_model, 8, 4, 4, _gb, 16 * _gb), 'pipeline')
 check('16 GB and a fast link', lambda: choose(_model, 8, 4, 4, 100 * _gb, 16 * _gb), 'tensor')
 check('8 GB and a fast link: only one fits', lambda: choose(_model, 8, 4, 4, 100 * _gb, 8 * _gb), 'pipeline')
@@ -1364,7 +1413,7 @@ check('a batch of 32, a fast link and 32 GB', lambda: choose(_model, 32, 4, 4, 1
 check('nothing fits in 7 GB', lambda: choose(_model, 8, 4, 4, _gb, 7 * _gb), None)
 ```
 ```done
-Over the slow link the pipeline, though each worker is idle for three turns of seven. Over the fast one tensor parallelism, whose 5.76 GB then take 0.06 seconds. With a batch of 32 on cards where a copy fits, part 1's way is the fastest over that link.
+Over the slow link the pipeline, though each worker is idle for three turns of seven. Over the fast one tensor parallelism, whose 5.76 GB then take 0.06 seconds. With a batch of 32 on cards where a copy fits, part 1's way is the fastest over that link. Over the fast link tensor and data parallelism come within 2 parts in 100 of each other here, which is less than the sum leaves out: tensor parallelism sends 48 times a step, and data parallelism once. So where a copy fits, part 1's way is the usual choice.
 ```
 ```python answer
 GB = 10 ** 9
@@ -1412,7 +1461,9 @@ WORK = 1.0
 def seconds(model, batch, workers, small, link):
     each = WORK * batch / workers
     computing = [each, each, each * (small + workers - 1) / small]
-    return [one + sent / link for one, sent in zip(computing, sends(model, batch, workers))]
+    data, tensor, pipeline = sends(model, batch, workers)
+    sending = [data, tensor, pipeline * (small + workers - 2) / small]
+    return [one + sent / link for one, sent in zip(computing, sending)]
 
 
 def choose(model, batch, workers, small, link, room):
@@ -1428,7 +1479,8 @@ def seconds(model, batch, workers, small, link):
     turn = batch / workers / small
     data = batch / workers + ring * 4 * model['layers'] * model['weights'] / link
     tensor = batch / workers + 2 * model['layers'] * ring * passed / link
-    pipeline = turn * (small + workers - 1) + 2 * passed / link
+    one_sending = passed / small / link
+    pipeline = turn * (small + workers - 1) + 2 * (workers - 1 + small - 1) * one_sending
     return [data, tensor, pipeline]
 
 
@@ -1451,12 +1503,33 @@ def seconds(model, batch, workers, small, link):
     each = batch / workers
     return [each + ring * 4 * model['layers'] * model['weights'] / link,
             each + 2 * model['layers'] * ring * passed / link,
-            each * (small + workers - 1) / small + 2 * passed / link]
+            each * (small + workers - 1) / small
+            + 2 * passed * (small + workers - 2) / small / link]
 
 
 def choose(model, batch, workers, small, link, room):
     times = seconds(model, batch, workers, small, link)
     return ['data', 'tensor', 'pipeline'][times.index(min(times))]
+```
+```python fails one-cut-alone
+def seconds(model, batch, workers, small, link):
+    ring = 2 * (workers - 1) / workers
+    passed = 4 * model['passed'] * batch
+    each = batch / workers
+    return [each + ring * 4 * model['layers'] * model['weights'] / link,
+            each + 2 * model['layers'] * ring * passed / link,
+            each * (small + workers - 1) / small + 2 * passed / link]
+
+
+def choose(model, batch, workers, small, link, room):
+    three = 4 * model['weights']
+    held = [three + model['kept'] * batch / workers,
+            three / workers + (model['passed'] + (model['kept'] - model['passed']) / workers) * batch,
+            (three + model['kept'] * batch) / workers]
+    times = seconds(model, batch, workers, small, link)
+    fit = [(time, name) for time, name, numbers in zip(times, ('data', 'tensor', 'pipeline'), held)
+           if 4 * model['layers'] * numbers <= room]
+    return min(fit)[1] if fit else None
 ```
 ```python fails the-idle-turns-forgotten
 def seconds(model, batch, workers, small, link):
@@ -1465,7 +1538,7 @@ def seconds(model, batch, workers, small, link):
     each = batch / workers
     return [each + ring * 4 * model['layers'] * model['weights'] / link,
             each + 2 * model['layers'] * ring * passed / link,
-            each + 2 * passed / link]
+            each + 2 * passed * (small + workers - 2) / small / link]
 
 
 def choose(model, batch, workers, small, link, room):
@@ -1477,14 +1550,14 @@ def choose(model, batch, workers, small, link, room):
 ## Only the cards given
 This part ends with a model, some cards, and no program.
 
-Write `plan(model, batch, small, cards, room, link)`. Of data, tensor and pipeline parallelism, take those that fit in `room` bytes, and of those the one with the shortest step. Give four things, or `None` if none fits:
+Write `plan(model, batch, small, cards, room, link)`. Of the three ways, take those that fit in `room` bytes, and of those the one with the shortest step. Give four things, or `None` if none fits:
 
 - its name: `'data'`, `'tensor'` or `'pipeline'`,
 - the bytes each card holds,
 - the bytes one link carries in a step,
-- the turns each card stands idle on the way down the line, or 0 where there is no line.
+- the turns each card stands idle on the way down a line, or 0 without one.
 
-Count as the lessons did, with 4 bytes a number, Adam, and rings. `small` is how many small batches a pipeline makes, and `link` is bytes a second.
+Count as the lessons did: 4 bytes a number, Adam, rings, and for a pipeline's seconds the sending over every cut. `small` is the number of small batches, and `link` is bytes a second.
 
 **In practice.** A sum like this one says what to try first. Then run a few steps, and read how much memory they took and how long they lasted: what the sum left out shows there.
 
@@ -1525,6 +1598,7 @@ check('a batch of 16 on 40 GB, a fast link', lambda: _planned(16, 4, 4, 40, 100)
 check('two cards of 24 GB', lambda: _planned(8, 8, 2, 24, 100), ('tensor', 20_480_000_000, 5_120_000_000, 0))
 check('3 GB a second, four small batches', lambda: _planned(8, 4, 4, 16, 3)[0], 'pipeline')
 check('3 GB a second, the batch not cut', lambda: _planned(8, 1, 4, 16, 3)[0], 'tensor')
+check('5 GB a second, with the sending over every cut', lambda: _planned(8, 4, 4, 16, 5)[0], 'tensor')
 ```
 ```done
 A step that needs 38.4 GB, on four cards of 16: over the fast link by tensor parallelism, over the slow one by a pipeline. On cards of 10 GB only the pipeline is left, whatever the link. The same model has another best plan on other cards, and yours finds it.
@@ -1550,15 +1624,19 @@ def plan(model, batch, small, cards, room, link):
     ring = 2 * (cards - 1) / cards
     each = model['work'] * batch / cards
     ways = [
-        ('data', three + kept / cards, ring * layers * model['weights'], 0, each),
-        ('tensor', three / cards + whole + (kept - whole) / cards, 2 * ring * whole, 0, each),
-        ('pipeline', (three + kept) / cards, 2 * handed, cards - 1,
-         each * (small + cards - 1) / small),
+        ('data', three + kept / cards, ring * layers * model['weights'], 0),
+        ('tensor', three / cards + whole + (kept - whole) / cards, 2 * ring * whole, 0),
+        ('pipeline', (three + kept) / cards, 2 * handed, cards - 1),
     ]
+
+    def seconds(way):
+        name, _, sent, idle = way
+        if name == 'pipeline':
+            sent = sent * (small + cards - 2) / small         # over every cut
+        return each * (small + idle) / small + sent / link
+
     fit = [way for way in ways if way[1] <= room]
-    if not fit:
-        return None
-    return min(fit, key=lambda way: way[4] + way[2] / link)[:4]
+    return min(fit, key=seconds) if fit else None
 ```
 ```python answer one-way-at-a-time
 def held(way, model, batch, cards):
@@ -1581,7 +1659,10 @@ def plan(model, batch, small, cards, room, link):
         if held(way, model, batch, cards) > room:
             continue
         idle = cards - 1 if way == 'pipeline' else 0
-        time = model['work'] * batch / cards * (1 + idle / small) + sent(way, model, batch, cards) / link
+        sending = sent(way, model, batch, cards) / link
+        if way == 'pipeline':
+            sending += sending / small * (cards - 2)
+        time = model['work'] * batch / cards * (1 + idle / small) + sending
         if least is None or time < least:
             best, least = (way, held(way, model, batch, cards), sent(way, model, batch, cards), idle), time
     return best
@@ -1624,8 +1705,24 @@ def plan(model, batch, small, cards, room, link):
     ring = 2 * (cards - 1) / cards
     each = model['work'] * batch / cards
     ways = [
+        ('data', three + kept / cards, ring * layers * model['weights'], 0, each, 1),
+        ('tensor', (three + kept) / cards, 2 * ring * whole, 0, each, 1),
+        ('pipeline', (three + kept) / cards, 8 * model['passed'] * batch, cards - 1,
+         each * (small + cards - 1) / small, (small + cards - 2) / small),
+    ]
+    fit = [way for way in ways if way[1] <= room]
+    return min(fit, key=lambda way: way[4] + way[2] * way[5] / link)[:4] if fit else None
+```
+```python fails one-cut-alone
+def plan(model, batch, small, cards, room, link):
+    layers = 4 * model['layers']
+    three, kept = layers * 4 * model['weights'], layers * model['kept'] * batch
+    whole = layers * model['passed'] * batch
+    ring = 2 * (cards - 1) / cards
+    each = model['work'] * batch / cards
+    ways = [
         ('data', three + kept / cards, ring * layers * model['weights'], 0, each),
-        ('tensor', (three + kept) / cards, 2 * ring * whole, 0, each),
+        ('tensor', three / cards + whole + (kept - whole) / cards, 2 * ring * whole, 0, each),
         ('pipeline', (three + kept) / cards, 8 * model['passed'] * batch, cards - 1,
          each * (small + cards - 1) / small),
     ]
@@ -1648,20 +1745,20 @@ def border(model, batch, small, cards):
     return 1 * GB
 
 
-for small in (2, 4, 8, 16):
-    print(f'{small:2} small batches: {border(MODEL, 8, small, 4) / GB:5.2f} GB a second')
+for small in (1, 2, 4, 8):
+    print(f'small batches: {small}, the border: {border(MODEL, 8, small, 4) / GB:5.2f} GB a second')
 ```
 ```python tests
 _model = {'layers': 32, 'weights': 50_000_000, 'kept': 12_500_000, 'passed': 2_500_000, 'work': 1.0}
 _quick = {**_model, 'work': 0.5}
 _mb = lambda *given: round(border(*given) / 10 ** 6)
-check('four small batches, in MB a second', lambda: _mb(_model, 8, 4, 4), 5013)
-check('eight small batches', lambda: _mb(_model, 8, 8, 4), 10027)
+check('four small batches, in MB a second', lambda: _mb(_model, 8, 4, 4), 4960)
+check('eight small batches', lambda: _mb(_model, 8, 8, 4), 9973)
 check('two cards', lambda: _mb(_model, 8, 4, 2), 4960)
-check('cards that compute twice as fast', lambda: _mb(_quick, 8, 4, 4), 10027)
+check('cards that compute twice as fast', lambda: _mb(_quick, 8, 4, 4), 9920)
 ```
 ```done
-To a faster one: with fewer turns lost, the pipeline stays ahead for longer. Cards that compute twice as fast move the border the same way, since a lost turn then costs less. The next parts of this course are not written yet.
+To a faster one: with a smaller share of the turns lost, the pipeline stays ahead for longer. Cards that compute twice as fast move the border the same way, since a lost turn then costs less. The next parts of this course are not written yet.
 ```
 ```python answer
 GB = 10 ** 9
@@ -1678,7 +1775,7 @@ MODEL = {
 def border(model, batch, small, cards):
     handed = 4 * model['passed'] * batch
     tensor = 2 * model['layers'] * 2 * (cards - 1) / cards * handed
-    pipeline = 2 * handed
+    pipeline = 2 * handed * (small + cards - 2) / small
     idle = model['work'] * batch / cards * (cards - 1) / small
     return (tensor - pipeline) / idle
 ```
@@ -1689,7 +1786,8 @@ def border(model, batch, small, cards):
 
     def tensor_is_faster(link):
         tensor = each + 4 * model['layers'] * (cards - 1) / cards * handed / link
-        return tensor < each * (small + cards - 1) / small + 2 * handed / link
+        sendings = 2 * (small + cards - 2)
+        return tensor < each * (small + cards - 1) / small + sendings * handed / small / link
 
     slow, fast = 1.0, 1e15
     for _ in range(200):
@@ -1705,7 +1803,13 @@ def border(model, batch, small, cards):
     handed = 4 * model['passed'] * batch
     tensor = 4 * model['layers'] * (cards - 1) / cards * handed
     turns = model['work'] * batch / cards * (small + cards - 1) / small
-    return (tensor - 2 * handed) / turns
+    return (tensor - 2 * handed * (small + cards - 2) / small) / turns
+```
+```python fails one-cut-alone
+def border(model, batch, small, cards):
+    handed = 4 * model['passed'] * batch
+    tensor = 4 * model['layers'] * (cards - 1) / cards * handed
+    return (tensor - 2 * handed) / (model['work'] * batch / cards * (cards - 1) / small)
 ```
 ```python fails the-pipeline-sends-nothing
 def border(model, batch, small, cards):

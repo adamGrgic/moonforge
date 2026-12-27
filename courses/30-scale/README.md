@@ -34,7 +34,8 @@ surprise, the lesson asks first: "Decide, then run."
    workers stand idle. *To do:* draw who works when, and write `idle(workers, batches)`. It counts turns, all as long, on the way
    there, and says that it leaves out the way back and layers that take longer than others.
 4. **Which to use.** What each of the three sends, and how often. *To do:* count the bytes each sends in a step and what each worker
-   holds, and choose for a slow link and for a fast one.
+   holds, and choose for a slow link and for a fast one. The bytes are those of one link. The time of a pipeline counts its sending
+   over every cut, `small + workers - 2` sendings each way. The wait each message begins with is left out, and the lesson says so.
 5. **On your own: fit this model on these cards.** The lab of this part. *To do:* with only the cards' memory and links given, say
    how a model that does not fit on one is cut over several, what each holds, what is sent in a step, and how long workers stand
    idle; then find the link at which the choice turns.

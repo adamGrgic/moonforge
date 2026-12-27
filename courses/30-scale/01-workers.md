@@ -407,7 +407,7 @@ check('reduce-scatter, three workers', lambda: reduce_scatter(_three), [[6, 2], 
 check('one after the other is an all-reduce', lambda: all_gather(reduce_scatter(_three)), [[6, 2, 8, 4, 10, 6]] * 3)
 ```
 ```done
-Two halves, and each is of use alone. Tensor parallelism, later in this course, is written in all-gather and reduce-scatter.
+Two halves, and each is of use alone. Tensor parallelism, later in this course, is written in all-gather and all-reduce.
 ```
 ```python answer
 def all_gather(pieces):
