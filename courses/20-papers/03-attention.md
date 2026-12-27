@@ -109,7 +109,7 @@ add --> out(x + f of x):::3
 
 **The papers:** [*Adam: A Method for Stochastic Optimization*](https://arxiv.org/abs/1412.6980), 2014; [*Deep Residual Learning for Image Recognition*](https://arxiv.org/abs/1512.03385), 2015. **Rests on:** Neural networks, part 3.
 
-**In practice.** Adam, and **AdamW**, which keeps the pull of the weights towards 0 (weight decay) apart, are the usual choice for training language models. Every block of a Transformer, lesson 11, wraps its attention and its small network in a way round like `block`.
+**In practice.** Adam, and **AdamW**, which keeps the pull of the weights towards 0 (weight decay) apart, are the usual choice for training language models. Every block of the next lesson's Transformer wraps its attention and its small network in a way round like `block`.
 
 > **Try it.** Write `adam` and `block`. What is said over each tells how.
 

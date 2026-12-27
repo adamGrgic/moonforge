@@ -18,7 +18,7 @@ c -- the read gate --> out(What it shows):::2
 
 **The paper:** [*Long Short-Term Memory*](https://deeplearning.cs.cmu.edu/S20/document/readings/LSTM.pdf), 1997. **Rests on:** Neural networks, part 5.
 
-**In practice.** Networks of such cells, **LSTMs**, carried speech recognition and machine translation for years, until the Transformer of lesson 11. PyTorch and Keras each still have a layer called `LSTM`, used where readings come one step at a time.
+**In practice.** Networks of such cells, **LSTMs**, carried speech recognition and machine translation for years, until the Transformer, in part 3. PyTorch and Keras each still have a layer called `LSTM`, used where readings come one step at a time.
 
 > **Try it.** Write `cell`: add `x` times the write gate to what it holds, and show that times the read gate. Here the program sets the gates.
 
@@ -169,7 +169,7 @@ for t in range(STEPS):
 
 **The problem:** models that count which word follows which meet sentences they never read, and a count of nothing says nothing. "The cat is walking" teaches them nothing about "a dog was running".
 
-**What changed:** give each word a **place**, its **embedding**: a few numbers, learned (the paper says a *feature vector*). A network takes the last words' places and gives every next word a chance. The blame goes back into the places. Words used alike drift together, and what is learned of one holds for its neighbours.
+**What changed:** give each word a **place**, its **embedding**: a few numbers, learned (the paper says a *feature vector*). A network takes the last words' places and gives every next word a chance. The blame goes back into the places. Words used alike can drift together, and what is learned of one helps its neighbours.
 
 ```diagram
 across
@@ -265,7 +265,7 @@ check('"a dog runs" was never read, and has a fair chance', lambda: chances(AT['
 check('cat lies nearer to dog than to "the"', lambda: math.dist(C[AT['cat']], C[AT['dog']]) < math.dist(C[AT['cat']], C[AT['the']]))
 ```
 ```done
-A model that only counts, with nothing put by for what it never read, gives "a dog runs" no chance at all. A softmax gives every word some chance, so what matters is how large it is: here about a fifth. Before `slope` was written it was 0.17 already, since the scores learn too: this one number does not show what learning the places adds. What this shows: places and a network that were learned, from eleven made-up sentences. The paper's network also has a middle layer, and read millions of words.
+A model that only counts, with nothing put by for what it never read, gives "a dog runs" no chance at all. A softmax gives every word some chance, so what matters is how large it is: here about a fifth. Before `slope` was written it was 0.17 already, since the scores learn too: this one number does not show what learning the places adds. Nor did `cat` and `dog` drift together: they began close by chance, and so few sentences left them further apart. What this shows: places and a network that were learned, from eleven made-up sentences. The paper's network also has a middle layer, and read millions of words.
 ```
 ```python answer
 import math

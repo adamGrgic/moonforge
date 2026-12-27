@@ -3,7 +3,7 @@ project: paper1 | 1 · Information and the first networks
 
 # Shannon measures information
 ## Bits
-Sixteen papers, roughly by date. Before them you need Python, Neural networks, Language models, some Linear algebra and, for one lesson, CUDA.
+Twenty-two papers, roughly by date. Before them you need Python, Neural networks, Language models, some Linear algebra and, for one lesson, CUDA.
 
 **When and where:** 1948, Bell Telephone Laboratories. **Who:** Claude Shannon.
 
@@ -119,7 +119,7 @@ check('counted from the sentence itself, it scores the entropy', lambda: bits(TE
 check('counted from more text, it scores more', lambda: bits(TEXT, chances(TEXT + ' ' + OTHER)) > entropy(chances(TEXT)))
 ```
 ```done
-The same sum scores a language model today, on tokens in place of letters: the fewer its bits, the less real text surprises it. What this shows: models scored on one sentence. They were counted from a sentence or two, and none of them is a model of English.
+The same sum scores a language model today, on tokens in place of letters: the fewer its bits, the less real text surprises it. What this shows: models scored on one sentence. All but the first were counted from a sentence or two, and none of them is a model of English.
 ```
 ```python answer
 import math
@@ -531,7 +531,7 @@ rows = [[r] * 5 for r in range(5)]
 check('and both together', lambda: shrink(convolve(rows, [[1, 1], [1, 1]])), [[4.0, 4.0], [12.0, 12.0]])
 ```
 ```done
-The same nine weights found the bar wherever it lay. By 1998 a network of such windows was reading the amounts written on cheques. What this shows: what one window does to a picture. Its weights were written by hand here, and nothing was learned.
+The same nine weights are laid at every place, so a bar is found wherever it lies. By 1998 a network of such windows was reading the amounts written on cheques. What this shows: what one window does to a picture. Its weights were written by hand here, and nothing was learned.
 ```
 ```python answer
 SEVEN = ['........',
