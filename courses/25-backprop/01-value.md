@@ -466,7 +466,7 @@ check('the slopes of 2 / -4', lambda: _six(Value(2).div(Value(-4)).slopes), [-0.
 check('both keep the two values they were made from', _keep)
 ```
 ```done
-The slope of `a / b` for `b` is minus `a` over the square of `b`: a larger `b` makes the result smaller, and it matters less the larger `b` already is. Trying found it before you had to be sure.
+The slope of `a / b` for `b` is minus `a` over the square of `b`: with both above 0, a larger `b` makes the result smaller, and it matters less the larger `b` already is. Trying found it before you had to be sure.
 ```
 ```python answer
 class Value:
@@ -856,7 +856,7 @@ This time nothing is filled in. `add`, `mul` and `back` do nothing yet, and no c
 
 The sum is one step longer: `(a * b + c) * f`. So `back` is called three times by hand, the last value first.
 
-Before you run it, look at `a`. On its way to the end lie two slopes: first `b`, which is -3, and then `f`, which is -2. What will the grad of `a` be? Decide, then run.
+Before you run it, look at `a`. On its way to the end lie three slopes: `b`, which is -3, the 1 of the add, and `f`, which is -2. What will the grad of `a` be? Decide, then run.
 
 ```diagram
 across
@@ -969,7 +969,7 @@ check('(2 * -3 + 10) * -2 is -8, and the grads of a, b, c and f are 6, -4, -2 an
 check('(1 * 4 + -1) * 3 is 9, and the grads of a, b, c and f are 12, 3, 3 and 3', lambda: _play(1, 4, -1, 3), [9, 12, 3, 3, 3])
 ```
 ```done
-The grad of a is -3 times -2, which is 6: two slopes on the way, multiplied. You wrote a value that remembers, its slopes and the way back, with nothing to copy from.
+The grad of a is -3 times 1 times -2, which is 6: three slopes on the way, multiplied. You wrote a value that remembers, its slopes and the way back, with nothing to copy from.
 ```
 ```python answer
 class Value:

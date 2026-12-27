@@ -506,7 +506,7 @@ The loss is made of values too, the last of them. After `backward(loss)`, a weig
 
 Where the loss is lowest the grad is 0. Is it 0 anywhere else? Decide, then run.
 
-**In practice.** Squaring the miss is the usual loss for predicting a number, such as a price. Models that choose among answers, such as the next word, use another loss, called cross-entropy, but are trained the same way.
+**In practice.** Squaring the difference is the usual loss for predicting a number, such as a price. Models that choose among answers, such as the next word, use another loss, called cross-entropy, but are trained the same way.
 
 > **Try it.** Write `miss`, and look along the picture for every grad of 0.
 
@@ -983,7 +983,7 @@ print('you said', GUESS)
 check('the grad over six', lambda: GUESS, -56.0)
 ```
 ```done
-Twice the examples, twice the loss and twice the grad, though the neuron is no more wrong. A rate chosen for three examples would step twice as far over six. That is why the next labs take the mean.
+Twice the examples, twice the loss and twice the grad, though the neuron is no more wrong. A rate chosen for three examples would step twice as far over six. That is why the lesson after the next takes the mean.
 ```
 ```python answer
 GUESS = -56
@@ -1392,7 +1392,7 @@ check('a rate of 0.07', lambda: FATES.get(0.07), 'swings')
 check('a rate of 0.08', lambda: FATES.get(0.08), 'stuck')
 ```
 ```done
-At 0.08 the first step jumps to 3.86, and the next one far below 0. There every sum is below 0, the bend hands back nothing, and it is stuck for good. Too large a rate does not only swing: with a bend, it can kill.
+At 0.08 the first step jumps to 3.86, and the next one to -0.31, below 0. There every sum is below 0, the bend hands back nothing, and it is stuck for good. Too large a rate does not only swing: with a bend, it can kill.
 ```
 ```python answer
 FATES = {0.002: 'creeps', 0.03: 'settles', 0.07: 'swings', 0.08: 'stuck'}

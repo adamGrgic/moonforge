@@ -1396,7 +1396,7 @@ tx --> sum
 sum --> bend(bend):::2
 ```
 
-The picture is of `bend(x * x + -2 * x)`: `x` is used twice, and there is a bend. It draws the result, your engine's grad of `x`, and the grad found by trying.
+The picture is of `bend(x * x + -2 * x)`: `x` is used three times, with a bend. It draws the result, your engine's grad of `x`, and the grad found by trying.
 
 **In practice.** Libraries for deep learning do the same: each operation knows its slopes, and one call walks the record backwards. They work on whole tables of numbers at once rather than one number at a time, which is what makes them fast on a graphics card.
 
@@ -1432,7 +1432,7 @@ def backward(last):
     pass
 
 
-# bend(x * x + -2 * x): x is used twice, and there is a bend.
+# bend(x * x + -2 * x): x is used three times, and there is a bend.
 def bent(x):
     return x.mul(x).add(Value(-2).mul(x)).bend()
 
@@ -1552,7 +1552,7 @@ check('a grad left over from before does not count: backward starts each from 0'
 check('the grad of x in bend(x * x + -2 * x) is 4 at 3, 0 at 1 and -4 at -1', lambda: [_bent_grad(at) for at in [3, 1, -1]], [4, 0, -4])
 ```
 ```done
-That is the whole engine, and you wrote it with nothing to copy from. Every library that trains networks has these four things in it, under other names.
+That is the whole engine, and you wrote it with nothing to copy from. Libraries that train networks do these four jobs too, under other names.
 ```
 ```python answer
 class Value:
@@ -1607,7 +1607,7 @@ def backward(last):
         value.back()
 
 
-# bend(x * x + -2 * x): x is used twice, and there is a bend.
+# bend(x * x + -2 * x): x is used three times, and there is a bend.
 def bent(x):
     return x.mul(x).add(Value(-2).mul(x)).bend()
 
@@ -1768,7 +1768,7 @@ def _of_their_own():
     return [name for name, out in three.items() if not out.made_from or not all(_by_add_or_mul(one) for one in order(out))]
 
 
-check('-(4) is -4', lambda: Value(4).neg().data, -4)
+check('-(4) is -4, and its grad is -1', lambda: _grads(lambda p: p.neg(), 4), [-4, -1])
 check('6 - 2 is 4, and the grads are 1 and -1', lambda: _grads(lambda p, q: p.sub(q), 6, 2), [4, 1, -1])
 check('3 squared is 9, and its grad is 6', lambda: _grads(lambda p: p.square(), 3), [9, 6])
 check('(5 - 2) squared: the grads of a and b', lambda: _grads(lambda p, q: p.sub(q).square(), 5, 2)[1:], [6, -6])
