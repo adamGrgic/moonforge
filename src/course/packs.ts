@@ -46,7 +46,7 @@ type Raw = Partial<ProgramLab> & { id: string; title: string; lesson: string; st
 const runs = (one: Partial<Raw>): boolean => words(one?.start) && words(one.file) && (endingOf(one.file) in LANGUAGES || endingOf(one.file) in OWN) && (one.hall === undefined || isNeed(one.hall));
 /** A lesson or a step as a lab: a shader or a recipe by the ending of its file, else a program with its checks. */
 function labOf(one: Raw): ProgramLab | ShaderLab | RecipeLab {
-  const { group: _, steps: __, examples: ___, figures: ____, was: _____, earlier: ______, ...rest } = one;
+  const { group: _, steps: __, examples: ___, figures: ____, was: _____, earlier: ______, ever: _______, ...rest } = one;
   const on = one.on === true ? { on: true as const } : {};
   if (!(endingOf(one.file) in OWN)) return { ...(rest as ProgramLab), kind: 'program' as const, ...on };
   const lab = { kind: OWN[endingOf(one.file)]!, id: one.id, title: one.title, lesson: one.lesson, start: one.start, file: one.file, ...on };
@@ -93,7 +93,8 @@ export function packsOf(said: unknown): Pack[] {
                 // A figure is a picture it came with, whole: nothing is fetched for it.
                 const figures = Object.fromEntries(Object.entries(typeof one.figures === 'object' && one.figures ? (one.figures as Record<string, unknown>) : {}).filter(([src, at]) => isOwnFigure(src) && isFigureAddress(at)));
                 const earlier = lessonId(one.was) ? earlierOf(one.earlier) : undefined;
-                const lab = { ...labOf(one), ...(files.length ? { steps: files } : {}), ...(Object.keys(figures).length ? { figures: figures as Record<string, string> } : {}), ...(lessonId(one.was) ? { was: one.was } : {}), ...(earlier ? { earlier } : {}) };
+                const ever = earlierOf(one.ever);
+                const lab = { ...labOf(one), ...(files.length ? { steps: files } : {}), ...(Object.keys(figures).length ? { figures: figures as Record<string, string> } : {}), ...(lessonId(one.was) ? { was: one.was } : {}), ...(earlier ? { earlier } : {}), ...(ever ? { ever } : {}) };
                 return id(group?.id) && words(group.name) ? { ...lab, group: { id: group.id, name: group.name } } : lab;
               }),
             ...(Array.isArray(part.was) && part.was.length && part.was.every(id) ? { was: [...part.was] } : {}),

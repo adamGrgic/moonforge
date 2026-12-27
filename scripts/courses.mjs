@@ -5,9 +5,10 @@
 //                                             right. A name that strays from the convention (src/names.ts) is warned of, and fails
 //                                             nothing (docs/decisions/0037): a course's, and the app's own lessons' and their parts'
 // courses.mjs earlier <folder>                writes turned/earlier.json in that folder of courses, from git's history and the files as they
-//                                             are: every text that each lesson in JavaScript, or turned since, shipped with
-//                                             (scripts/earlier.mjs). Run from the repository's top, again where one of them changed before it
-//                                             is turned; it is committed, and pack reads it
+//                                             are: every text that each lesson, and each that was turned into another, shipped with
+//                                             (scripts/earlier.mjs), and src/course/ownearlier.ts for the app's own lessons. Run from the
+//                                             repository's top; both are committed, and pack reads the first. It is not run again as lessons
+//                                             change (docs/decisions/0040)
 //
 // A course is a folder of Markdown files, each a part of it:
 //
@@ -84,7 +85,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { availableParallelism, tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { dirname } from 'node:path';
-import { earlierFrom, earlierIn, versionsIn, writeEarlier } from './earlier.mjs';
+import { earlierFrom, earlierIn, ownEarlier, versionsIn, writeEarlier, writeOwnEarlier } from './earlier.mjs';
 import { dataLines, needIn } from '../src/hall/data.ts';
 import { hallProblems, rolesOf } from '../src/hall/file.ts';
 import { handedOver, roleStep } from '../src/hall/measured.ts';
@@ -346,7 +347,8 @@ const handed = ({ id, title, lesson, steps = [], examples = [], figures, hall, .
  *  before it there and those the app gives it itself (`gives`, by the project's id): named after the course, holding its lessons, and
  *  where it has several parts each is a numbered folder of them. That part's id is the course's, and it says the ids of the parts it was
  *  made of (`was`), so that whoever was given those is not given it again, and a part they have of one still finds its lessons. A lesson
- *  that takes another's place is given with what that one ever shipped with (`earlier`, by the old one's id), where that is known. */
+ *  is given with what it ever shipped with (`ever`), and one that takes another's place with what that one did (`earlier`), each by its
+ *  id in what is handed as `earlier`, where that is known. */
 export function packed(parts, gives = {}, earlier = {}) {
   const courses = new Map();
   for (const { workspace, part, in: space, joins } of parts) {
@@ -374,6 +376,7 @@ export function packed(parts, gives = {}, earlier = {}) {
   const packs = [...all.values()].map(({ joined: _, ...one }) => one);
   // A lesson turned into Python takes the place of one that ships no longer, and no other takes it.
   const lessons = packs.flatMap((one) => one.parts).flatMap((one) => one.lessons);
+  for (const one of lessons) if (earlier[one.id]) one.ever = earlier[one.id];
   for (const turned of lessons.filter((one) => one.was)) {
     const { id, was } = turned;
     if (earlier[was]) turned.earlier = earlier[was];
@@ -762,14 +765,21 @@ if (process.argv[1]?.endsWith('courses.mjs')) {
     await check(partsIn(folders), at < 0 ? '' : rest[at + 1]);
   } else if (way === 'earlier' && rest.length === 1) {
     const [folder] = rest;
-    const turned = new Set(partsIn([folder]).flatMap(({ part }) => part.lessons).flatMap((one) => placeOf(one.id) ?? []));
+    const now = partsIn([folder]).flatMap(({ part }) => part.lessons).map((one) => one.id);
+    const turned = new Set(now.flatMap((id) => placeOf(id) ?? []));
+    const wanted = new Set([...now, ...turned]);
     const unread = [];
     const versions = [...(await versionsIn(folder)), ...filesIn([folder]).map((file) => [file, readFileSync(file, 'utf8')])];
-    const all = earlierFrom(versions, partOf, (one) => !placeOf(one.id) && (one.file.endsWith('.js') || turned.has(one.id)), (_, why) => unread.push(why));
+    const all = earlierFrom(versions, partOf, (one) => wanted.has(one.id), (_, why) => unread.push(why));
+    // The app's own lessons are in no course's file: theirs are read from its modules, beside its own courses alone.
+    const { LABS } = await import('../src/labs.ts');
+    const { GPU_1, GPU_2 } = await import('../src/course/gpu.ts');
+    const own = resolve(folder) === join(import.meta.dirname, '..', 'courses') ? await ownEarlier(new Set([...LABS, ...GPU_1, ...GPU_2].map((one) => one.id)), (why) => unread.push(why)) : null;
     for (const why of unread) console.log(`left out, for it cannot be read: ${why}`);
     const missing = [...turned].filter((id) => !all[id]);
     for (const id of missing) console.log(`not found: no version of ${id} is in the history, so every text of it will count as the person's`);
     console.log(`${Object.keys(all).length} lessons, ${turned.size} of them turned, in ${writeEarlier(folder, all)}`);
+    if (own) console.log(`${Object.keys(own).length} of the app's own lessons, in ${writeOwnEarlier(own)}`);
     process.exitCode = missing.length ? 1 : 0;
   } else {
     console.error('courses.mjs pack <index.json> <folder…>, courses.mjs check <folder…> [--only words], or courses.mjs earlier <folder>');

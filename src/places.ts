@@ -14,7 +14,7 @@ import { wordsIn } from './before.ts';
 import { lineOf, ofLine } from './dropping.ts';
 import type { Open } from './tabbed.ts';
 import { replaced, TABBED, tabsKept, tabsSaid } from './tabbed.ts';
-import { carrySteps, STEPS_NAMED } from './restepped.ts';
+import { carryIn, carrySteps, STEPS_NAMED } from './restepped.ts';
 
 export interface Part {
   id: string;
@@ -56,8 +56,8 @@ function readShipped(text: string | null): Shipped | null {
   }
 }
 /** A part that comes with the app or a package: it begins with the lessons of its own id, or it is the first, of the labs. A part of
- *  somebody's own, or any copy of one that ships, has an id of its own, and what ships touches it only where another lesson took the place
- *  of one that stands in it (docs/decisions/0039). */
+ *  somebody's own, or any copy of one that ships, has an id of its own, and what ships comes to it only in the lessons that stand in it: to
+ *  one in which nothing is theirs (docs/decisions/0040), and to one whose place another took (0039). */
 export const shipped = (part: Part): boolean => (part.id === FIRST ? part.begins === undefined || part.begins === 'labs' : part.begins === part.id);
 /** How a project or a part that ships stands for a person. */
 export type PlaceMark = 'new' | 'update' | 'gone';
@@ -425,6 +425,7 @@ export class Places {
     // Every part that ships takes up its lessons now, so that what was taken is known of all of them, also of those not opened.
     const first = new Set(parts().filter((part) => shipped(part) && keptIn(this.kept, part.id).read('moonforge.taken') === null));
     const trees = new Map(parts().map((part) => [part, treeIn(this.kept, part)] as const));
+    this.followOwn(trees);
     const carried = [...this.turnOwn(trees, first), ...[...trees].flatMap(([part, tree]) => this.stillDone(part.id, tree))];
     if (carried.length) this.openInstead(carried);
     // A part that a course joined to a project was made of still ships, as that part: whoever has it so keeps it as it is.
@@ -447,6 +448,20 @@ export class Places {
     if (!said || JSON.stringify(this.now) !== start) this.kept.write(KEY, JSON.stringify(this.now));
   }
 
+  /** Each lesson that ships and stands in a part of the person's own brought up to what ships, where nothing in it is theirs, and followed
+   *  from then on (docs/decisions/0040). A step still named by its place there, as it was while a course's steps were, takes its new name
+   *  first, with what was run and right of it. */
+  private followOwn(trees: Map<Part, Tree>): void {
+    const all = [...trees];
+    for (const [part, had] of all) {
+      if (shipped(part)) continue;
+      const names = had.stepsNamed();
+      carryIn(keptIn(this.kept, part.id), names);
+      const tree = names.size ? treeIn(this.kept, part) : had;
+      trees.set(part, tree);
+      tree.follow((lesson) => all.map(([, each]) => each.fromOf(lesson)).find((one) => one !== undefined));
+    }
+  }
   /** Each old lesson that stands in a part of the person's own turned there, whenever the update comes (docs/decisions/0039). The one that
    *  took its place stands once: where the part it ships in has it too, it is taken out there, with its runs and its marks, as long as
    *  nothing in it is theirs; where something is, it stays there, and the old one stays as it is. One they took out themselves is not

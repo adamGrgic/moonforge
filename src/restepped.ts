@@ -51,27 +51,30 @@ const OWN = ['moonforge.code.', 'moonforge.draft.', 'moonforge.runs.', 'moonforg
 /** What is kept for every part that names their components. */
 const EVERYWHERE = ['moonforge.tabs'];
 
-/** Carries what was kept under each step's old name to its new one, in every part: `at` is where a part keeps its own. Nothing is
- *  written over what a step's new name has already, and what was under the old name stays, read no more. Answers how many were. */
+/** Carries what one part, `here`, kept under each step's old name to its new one. Nothing is written over what a step's new name has
+ *  already, and what was under the old name stays, read no more. */
+export function carryIn(here: Kept, names: ReadonlyMap<string, string>): void {
+  if (!names.size) return;
+  for (const [was, now] of names)
+    for (const key of OWN) {
+      const text = here.read(`${key}${was}`);
+      if (text !== null && here.read(`${key}${now}`) === null) here.write(`${key}${now}`, text);
+    }
+  for (const key of NAMING) {
+    const text = here.read(key);
+    if (text !== null && renamedIn(text, names) !== text) here.write(key, renamedIn(text, names));
+  }
+  // What was right is kept by progress.ts, its one writer.
+  progressRenamed(here, RIGHT, (one) => names.get(one) ?? one);
+}
+
+/** The same in every part, and in what is kept for them all: `at` is where a part keeps its own. Answers how many were carried. */
 export function carrySteps(kept: Kept, parts: readonly { id: string; begins?: Begins }[], at: (part: string) => Kept): number {
   const all = new Map<string, string>();
   for (const part of parts) {
-    const here = at(part.id);
-    const names = stepNames(part.begins ?? 'labs', here);
-    for (const [was, now] of names) {
-      all.set(was, now);
-      for (const key of OWN) {
-        const text = here.read(`${key}${was}`);
-        if (text !== null && here.read(`${key}${now}`) === null) here.write(`${key}${now}`, text);
-      }
-    }
-    if (!names.size) continue;
-    for (const key of NAMING) {
-      const text = here.read(key);
-      if (text !== null && renamedIn(text, names) !== text) here.write(key, renamedIn(text, names));
-    }
-    // What was right is kept by progress.ts, its one writer.
-    progressRenamed(here, RIGHT, (one) => names.get(one) ?? one);
+    const names = stepNames(part.begins ?? 'labs', at(part.id));
+    for (const [was, now] of names) all.set(was, now);
+    carryIn(at(part.id), names);
   }
   if (!all.size) return 0;
   for (const key of EVERYWHERE) {

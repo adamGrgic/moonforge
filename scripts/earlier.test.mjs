@@ -7,7 +7,8 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { packsOf } from '../src/course/packs.ts';
-import { digestOf, earlierOf, shippedAs, stepShippedAs } from '../src/earlier.ts';
+import { OWN_EARLIER } from '../src/course/ownearlier.ts';
+import { digestOf, earlierOf, shippedAs, stepShippedAs, together } from '../src/earlier.ts';
 import { packed, partOf, partsIn } from './courses.mjs';
 import { earlierFrom, earlierIn, writeEarlier } from './earlier.mjs';
 
@@ -49,6 +50,26 @@ test('it is written beside the courses, a line for each lesson, read again as it
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
+});
+
+test('a lesson is packed with what it ever shipped with itself, beside what the one before it did, and the names of its files among it', () => {
+  const python = (words) => ['x.md', `workspace: w | W\nproject: w1 | 1 · One\n\n# First\n${words}\n\n> **Try it.** Do.\n\`\`\`python start a.py id=w1-a-py\nx = 1\n\`\`\`\n\`\`\`python tests\ncheck("x", 1, 1)\n\`\`\`\n`];
+  const all = earlierFrom([FIRST, python('Words.'), python('Newer.')], partOf);
+  const [one] = packsOf(packed([partOf(...python('Newer.').toReversed())], {}, all))[0].parts[0].lessons;
+  assert.deepEqual([one.ever, one.earlier], [all['w1-a-py'], all['w1-a']]);
+  assert.deepEqual([one.ever.words.length, one.ever.names, one.earlier.names], [2, [], ['b.js']]);
+});
+
+test('what several versions shipped with is put together, each once, and a name is known only where each says its names', () => {
+  const one = { titles: ['A'], files: ['a.py'], words: ['1'], code: ['2'], steps: { 's-b': ['3'] }, names: ['b.py'] };
+  const other = { titles: ['A', 'B'], files: ['a.py'], words: ['4'], code: ['2'], steps: { 's-b': ['5'], 's-c': ['6'] }, names: ['c.py'] };
+  assert.deepEqual(together(one, undefined, other), { titles: ['A', 'B'], files: ['a.py'], words: ['1', '4'], code: ['2'], steps: { 's-b': ['3', '5'], 's-c': ['6'] }, names: ['b.py', 'c.py'] });
+  assert.equal(together(one, (({ names: _, ...rest }) => rest)(other)).names, undefined);
+  assert.deepEqual([together(), together(undefined, one)], [undefined, one]);
+});
+
+test('what the app’s own lessons ever shipped with is there for each that had more versions than one', () => {
+  for (const id of ['loop', 'list', 'dots', 'moon', 'gpu-one', 'gpu-ray']) assert.ok(earlierOf(OWN_EARLIER[id]).words.length > 1, id);
 });
 
 test('what is said of the old lesson and cannot be read is left out, so that every text of it counts as the person’s', () => {

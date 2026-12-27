@@ -84,7 +84,7 @@ function moveOne(treeOf: (part: Part) => Tree, from: Part, id: string, to: Part,
   return () => {
     const [back, again] = [treeOf(from), treeOf(to)];
     const all = again.carried(id);
-    if (!all || back.bring(all, was.in)) return;
+    if (!all || back.bring(all, was.in, true)) return;
     again.remove(id);
     back.move(id, was.in, was.at, was.moved);
   };
