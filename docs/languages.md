@@ -141,8 +141,9 @@ Assembly's three labs and the first two parts of GPUs are the app's own, in `src
 | WGSL | The page, on the graphics card | `bench.programs.here = { … }` in `src/main.tsx` |
 | JavaScript | The page, in a frame that reaches nothing | `src/runner/` |
 | Python, where the build was given its files | The page, in the same frame | `src/runner/carried.ts`, by the list the build wrote |
-| Python without them, and C, C++, Rust, Go, CUDA | The Mythwright Moonforge carries, with the machine's own tools, behind its wall | `src/programs.ts` (`runner`), and the runners of Mythwright 0.5.3's package `run-blocks` (`extensions/run-blocks/extension.yaml`): `python3`, `gcc`, `g++`, `rustc`, `go build`, `nvcc` |
-| CUDA where `nvcc` is missing, and LLVM's language | Their stand-ins, as C++ and as Python | `courses/stands/cu.json` and `ll.json`, read by `stoodIn` in `src/program.ts` |
+| CUDA, where `nvcc` is missing | The page, in the same frame, by a translator | `src/runner/turned.ts`, by the list the build wrote |
+| Python without its files, and C, C++, Rust, Go, and CUDA where `nvcc` is | The Mythwright Moonforge carries, with the machine's own tools, behind its wall | `src/programs.ts` (`runner`), and the runners of Mythwright 0.5.3's package `run-blocks` (`extensions/run-blocks/extension.yaml`): `python3`, `gcc`, `g++`, `rustc`, `go build`, `nvcc` |
+| LLVM's language, and a CUDA program the page does not know all of where `nvcc` is missing | Their stand-ins, as Python and as C++ | `courses/stands/ll.json` and `cu.json`, read by `stoodIn` in `src/program.ts` |
 | Anything else in the page alone | Not run: "Programs are run by the app, and this is its page alone." | `src/programs.ts` |
 
 **The course check builds a CUDA lesson for the card it finds** (`nvcc -O2 -arch=native`), where `nvcc` is on its path. Built for

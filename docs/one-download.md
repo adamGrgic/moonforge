@@ -1,9 +1,9 @@
 # One download, and every lesson in the page
 
-**This is a design. Of it, six things are built: the CUDA pack, by another decision; how a lesson turned into Python takes the old one's
+**This is a design. Of it, seven things are built: the CUDA pack, by another decision; how a lesson turned into Python takes the old one's
 place; the start of Python, `runners/python`; how a runner's files come into the build, `scripts/runners.mjs`; the frame, with JavaScript in it
-and Stop; and Python in that frame, in a build that was given its files. That last was tried in Chromium 149 on Linux, and in no other browser
-yet.** The decision it goes with is
+and Stop; Python in that frame, in a build that was given its files; and CUDA in the page, by the translator in `runners/c`. The last two
+were tried in Chromium 149 on Linux, and in no other browser yet.** The decision it goes with is
 [0032](decisions/0032-every-lesson-runs-in-the-page.md), proposed. The council has read both: [What the council asked of
 it](#what-the-council-asked-of-it-and-what-was-built-since) says what that changed, and holds where a later section says otherwise.
 
@@ -618,7 +618,9 @@ Each is a card under moonforge-48, and useful if the next never comes.
 2. **The frame**, with JavaScript in it, Stop, and the line that says what ran. **Done.**
 3. **Python**, and the check with it. LLVM's lessons come with it. **Python is built**, for a build that has its files, and was
    tried in Chromium 149. LLVM's lessons still run on the computer.
-4. **The translator**: C, and CUDA with no card. From here every lesson runs with nothing installed.
+4. **The translator**: C, and CUDA with no card. From here every lesson runs with nothing installed. **CUDA is built**, and was tried in
+   Chromium 149 with no compiler on the computer: all 17 lessons with their answers are right. The one lesson in C still needs a compiler,
+   since its times would be false in the page.
 5. **The nine courses**, a card each.
 6. **Windows**, and the download for each system.
 7. **Packs**, and LLVM's.
