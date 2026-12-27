@@ -385,9 +385,9 @@ for bits in range(8, 0, -1):
 ## Close calls
 Which answers change? A question is answered by the larger of two scores. Where they lie far apart, rounding moves them both a little and the larger stays larger. Where they lie close, a little is enough.
 
-The **margin** of a question is how far apart its two scores lie.
+The **margin** of a question is how far apart its two scores lie in the exact model, before any rounding.
 
-> **Then.** Write `margin(question)`. The program then prints, at 3 bits, the largest margin among the answers that changed, beside the median margin of all 200. Decide first how they compare.
+> **Then.** Write `margin(question)`. The program then prints, at 3 bits, the largest margin among the answers that changed. Beside it stands the **median** margin of all 200: the one in the middle, when they stand in order of size. Decide first how the two compare.
 
 ```python start margin.py on
 def margin(question):
@@ -415,6 +415,7 @@ def _close_calls():
 
 check('the first question', lambda: margin(questions[0]), abs(score(yes, questions[0]) - score(no, questions[0])))
 check('never below zero', lambda: all(margin(question) >= 0 for question in questions), True)
+check('scores of 1 and -1 lie 2 apart, and not 0: how many of the 200 questions have a wrong margin', lambda: sum(abs(margin(one) - abs(score(yes, one) - score(no, one))) > 1e-9 for one in questions), 0)
 check('those that changed were close calls', _close_calls)
 ```
 ```done
@@ -488,7 +489,7 @@ To run a model yourself you rent a **graphics card**, a part that does many mult
 
 Eight bits are a **byte**. A **GB**, a gigabyte, is a thousand million bytes. So a thousand million weights at 8 bits each take 1 GB, and at 32 bits, 4 GB.
 
-A model is named by its weights: "7B" has seven thousand million.
+A model is named by its weights: "7B" has seven billion (thousand million).
 
 The program lists three models at 32, 16, 8 and 4 bits. Each gets the smallest card that holds its weights and a fifth more: our allowance for the room a model works in.
 
@@ -561,11 +562,13 @@ print('@bars GB-for-7B-at-32-16-8-and-4-bits', sizes)
 ```
 
 ## The room it works in
-The fifth more for the room a model works in was a guess. Much of that room is the **cache** of the next part: for each token so far, each layer keeps two rows, a key and a value, as wide as the model.
+The fifth more for the room a model works in was a guess. Much of that room is the **cache** of the next part: what the model keeps of every token so far, so as not to work it out again.
 
-So the cache takes `2 · layers · width · tokens` numbers. A model of 7B has about 32 layers 4096 wide.
+A model works on a token in steps, one after another, called its **layers**. Each layer keeps two rows of numbers for each token, called its key and its value. A row is `width` numbers long.
 
-> **Then.** Write `cache_gb(layers, width, tokens, bits)`. How long a conversation fills 8 GB of cache at 16 bits, for the 7B model? Decide, then run.
+So the cache takes `2 · layers · width · tokens` numbers. A model of 7B has about 32 layers, and rows of 4096.
+
+> **Then.** Write `cache_gb(layers, width, tokens, bits)`: the GB those numbers take. The program tries four lengths of conversation, from 1,000 tokens to 128,000. Between which two does the 7B model's cache pass 8 GB, at 16 bits? Decide, then run.
 
 ```python start cache.py on
 def cache_gb(layers, width, tokens, bits):
@@ -623,9 +626,9 @@ The toy model of "What is lost" stands for a large one. You want the smallest ca
 
 - **Well** means: rounded to so many bits, at most `limit` of its 200 answers change.
 - Take the fewest bits, from 1 to 8, that answer well.
-- At those bits, so many thousand million weights take so many GB. Take the smallest card that holds them and a fifth more, or 0 where none does.
+- A model of `billions` thousand million weights takes some GB at those bits. Take the smallest card that holds them and a fifth more, or 0 where none does.
 
-Decide first: at 4 bits a 70B model fits a card of 48 GB. May it, where at most 3 answers may change? Then write it and run.
+Decide first: at 4 bits a 70B model fits a card of 48 GB. Does it still answer well there, where `limit` is 3? Then write it and run.
 
 **In practice.** A smaller model file is useful only if the model still answers well enough. Try several ways of rounding the weights on the same questions before choosing which to keep.
 
@@ -768,7 +771,7 @@ for billions in [7, 13, 70]:
 ```
 
 ## More than one card
-200B at 5 bits is 125 GB, and no one card holds it. Its weights can be split over several cards of 80 GB, each holding a part, as Training at scale does.
+200B at 5 bits is 125 GB, and no one card holds it. Its weights can be split over several cards of 80 GB, each holding a part, as a later course, Training at scale, shows.
 
 > **Then.** Write `fewest_cards(billions, limit)`: the fewest cards of 80 GB that hold the model, at the bits `cheapest` chooses, and a fifth more.
 
