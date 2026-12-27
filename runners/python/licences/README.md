@@ -3,29 +3,29 @@
 The licences of what is in Pyodide 314.0.8, which is Python 3.14.2 built with Emscripten 5.0.3. Pyodide's own files are not in this repository.
 These texts are here for whoever builds Moonforge with them, and go with them wherever they are given out.
 
-Each text is whole and unchanged, as it was fetched from its official source on 2026-12-26. The versions are those that Pyodide's own build
-files name, as whoever fetched the texts read them there. `sha256sum` shows whether a text is still the one that came.
+Each text is whole and unchanged, as it was fetched on 2026-12-26 from the address beside it. The versions were read from the build files of
+Pyodide 314.0.8 (`Makefile.envs` and `cpython/Makefile`) and from Emscripten 5.0.3's ports. `sha256sum` shows whether a text is still the one
+that came.
 
-**The address each was fetched from did not come with the texts, and is not written here yet.** "Where it belongs" is only what the texts
-themselves and [the trial](../../../docs/trials/python.md) say, and is empty where they say nothing.
-
-| Text | Whose | Version | Where it belongs |
+| Text | Whose | Version | Fetched from |
 |---|---|---|---|
-| [pyodide.txt](pyodide.txt) | Pyodide | 314.0.8 | <https://github.com/pyodide/pyodide> |
-| [hiwire.txt](hiwire.txt) | hiwire, which Pyodide is built with | not written down yet | |
-| [cpython.txt](cpython.txt) | CPython and its library | 3.14.2 | |
-| [cpython-incorporated.rst](cpython-incorporated.rst) | What CPython took in from others: the page "History and License" of its documentation. It calls its own list "incomplete, but growing" | 3.14.2 | |
-| [libffi.txt](libffi.txt) | libffi | not written down yet | |
-| [xz.txt](xz.txt) | XZ Utils, of which liblzma is used | 5.2.2 | <http://tukaani.org/xz/> |
-| [zstd.txt](zstd.txt) | Zstandard | 1.5.7 | |
-| [zlib.txt](zlib.txt) | zlib | 1.3.1 | |
-| [bzip2.txt](bzip2.txt) | bzip2 and libbzip2 | 1.0.6 | |
-| [sqlite.html](sqlite.html) | SQLite: the page "SQLite Copyright" of its site | not written down yet | `copyright.html` on <https://sqlite.org> |
-| [emscripten.txt](emscripten.txt) | Emscripten | 5.0.3 | |
-| [musl.txt](musl.txt) | musl, the C library inside Emscripten | the copy in Emscripten 5.0.3 | `system/lib/libc/musl/COPYRIGHT` in Emscripten's source |
-| [libcxx.txt](libcxx.txt) | libc++, of the LLVM Project | not written down yet | |
-| [libcxxabi.txt](libcxxabi.txt) | libc++abi, of the LLVM Project | not written down yet | |
-| [compiler-rt.txt](compiler-rt.txt) | compiler-rt, of the LLVM Project | not written down yet | |
+| [pyodide.txt](pyodide.txt) | Pyodide | 314.0.8 | <https://raw.githubusercontent.com/pyodide/pyodide/314.0.8/LICENSE> |
+| [hiwire.txt](hiwire.txt) | hiwire, which Pyodide is built with | commit `6a1e67280a15d929ebeceee54a6358c9c8d5f697` | <https://raw.githubusercontent.com/pyodide/hiwire/6a1e67280a15d929ebeceee54a6358c9c8d5f697/LICENSE> |
+| [cpython.txt](cpython.txt) | CPython and its library | 3.14.2 | <https://raw.githubusercontent.com/python/cpython/v3.14.2/LICENSE> |
+| [cpython-incorporated.rst](cpython-incorporated.rst) | What CPython took in from others: the page "History and License" of its documentation. It calls its own list "incomplete, but growing" | 3.14.2 | <https://raw.githubusercontent.com/python/cpython/v3.14.2/Doc/license.rst> |
+| [libffi.txt](libffi.txt) | libffi | commit `f08493d249d2067c8b3207ba46693dd858f95db3` | <https://raw.githubusercontent.com/libffi/libffi/f08493d249d2067c8b3207ba46693dd858f95db3/LICENSE> |
+| [xz.txt](xz.txt) | XZ Utils, of which liblzma is used | 5.2.2 | <https://raw.githubusercontent.com/xz-mirror/xz/v5.2.2/COPYING> |
+| [zstd.txt](zstd.txt) | Zstandard | 1.5.7 | <https://raw.githubusercontent.com/facebook/zstd/v1.5.7/LICENSE> |
+| [zlib.txt](zlib.txt) | zlib | 1.3.1 | <https://raw.githubusercontent.com/madler/zlib/v1.3.1/LICENSE> |
+| [bzip2.txt](bzip2.txt) | bzip2 and libbzip2 | 1.0.6 | <https://sourceware.org/git/?p=bzip2.git;a=blob_plain;f=LICENSE;hb=bzip2-1.0.6> |
+| [sqlite.html](sqlite.html) | SQLite: the page "SQLite Copyright" of its site, which has no version of its own | 3.39.0 | <https://www.sqlite.org/copyright.html> |
+| [emscripten.txt](emscripten.txt) | Emscripten | 5.0.3 | <https://raw.githubusercontent.com/emscripten-core/emscripten/5.0.3/LICENSE> |
+| [musl.txt](musl.txt) | musl, the C library inside Emscripten | as Emscripten 5.0.3 carries it | <https://raw.githubusercontent.com/emscripten-core/emscripten/5.0.3/system/lib/libc/musl/COPYRIGHT> |
+| [libcxx.txt](libcxx.txt) | libc++, of the LLVM Project | as Emscripten 5.0.3 carries it | <https://raw.githubusercontent.com/emscripten-core/emscripten/5.0.3/system/lib/libcxx/LICENSE.TXT> |
+| [libcxxabi.txt](libcxxabi.txt) | libc++abi, of the LLVM Project | as Emscripten 5.0.3 carries it | <https://raw.githubusercontent.com/emscripten-core/emscripten/5.0.3/system/lib/libcxxabi/LICENSE.TXT> |
+| [compiler-rt.txt](compiler-rt.txt) | compiler-rt, of the LLVM Project | as Emscripten 5.0.3 carries it | <https://raw.githubusercontent.com/emscripten-core/emscripten/5.0.3/system/lib/compiler-rt/LICENSE.TXT> |
+
+Which release of LLVM the last three are from is not known: only their licences were read.
 
 Their sums:
 

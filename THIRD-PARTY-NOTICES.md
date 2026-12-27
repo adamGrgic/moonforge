@@ -62,8 +62,8 @@ how they can obtain a copy of such Source Code Form by reasonable means in a tim
 the recipient". So:
 
 - **Pyodide's** source is at <https://github.com/pyodide/pyodide>, at version 314.0.8. Moonforge changes nothing in it.
-- **hiwire's** is not named here yet: its text came without its version and its address. Both are to be written here before Pyodide is given
-  out with Moonforge.
+- **hiwire's** source is at <https://github.com/pyodide/hiwire>, at commit `6a1e67280a15d929ebeceee54a6358c9c8d5f697`, the one that Pyodide
+  314.0.8 is built with. Moonforge changes nothing in it.
 
 ## In the window on Windows
 

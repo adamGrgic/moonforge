@@ -556,8 +556,7 @@ build does yet.
 What Moonforge does for it:
 
 - **The texts go with the files**, all fifteen, also those that ask for nothing. One rule is easier to keep than nine.
-- **It says where the source is.** The part "Python in the page" of [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md) does. hiwire's address is
-  still missing there.
+- **It says where the source is.** The part "Python in the page" of [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md) does.
 - **It changes nothing in Pyodide's files**, so there is no change of ours to publish or to sum up.
 - **Its own files stay MIT or Apache-2.0.** MPL-2.0 says so in 3.3: "You may create and distribute a Larger Work under terms of Your choice,
   provided that You also comply with the requirements of this License for the Covered Software."
