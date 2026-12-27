@@ -225,7 +225,7 @@ def spell(piece):
 ```
 
 ## Spell it out first
-Chat models count letters better when they first write the word out, letter by letter, with spaces between. Why that helps can be seen here.
+Chat models often count letters better when they first write the word out, letter by letter, with spaces between. Why that helps can be seen here.
 
 This tokenizer never joins a pair that holds a space. So in `s t r a w`, no letter can be joined to another: each one is a piece of its own, a single byte. Then even the count that only looks at pieces, as the start of this lesson did, comes out right.
 
@@ -596,7 +596,7 @@ check('signs are no digits', lambda: count_no_digits([47, 47, 58, 58]), {(47, 47
 check('every year is four pieces', lambda: [pieces_of(one, learn_with(TRAINING, 12, count_no_digits)) for one in _years], [4, 4, 4, 4])
 ```
 ```done
-Every year is four pieces now, and the line is flat. A model then sees the ones, tens and hundreds in the same places every time.
+Every year is four pieces now, and the line is flat. A model then sees the ones, tens and hundreds in the same places in every number of four digits.
 ```
 ```python answer
 SPACE = 32
@@ -701,7 +701,7 @@ check('more or fewer', lambda: MORE, True)
 check('MORE is True or False, and not 1 or 0', lambda: type(MORE) is bool)
 ```
 ```done
-More: 92 pieces against 80. The words gained less than the numbers lost. Tokenizers that keep digits apart pay that, for sums that come out right more often.
+More: 92 pieces against 80. The words gained less than the numbers lost. Tokenizers that keep digits apart pay that, in the hope of better sums.
 ```
 ```python answer
 SPACE = 32
@@ -1290,7 +1290,7 @@ check('nor has an empty text', lambda: _costs(''), [])
 check('with the training text as it came, the sentence', lambda: _costs('The strawberry cost 2001 in Raspberry town'), _whole)
 ```
 ```done
-`Raspberry`: rare, and with a capital. Each family of models has its own tokenizer, with a few pieces that no text can type, such as one that says the text has ended. Count with the tokenizer of the model you use.
+`Raspberry`: rare, and with a capital. Each family of models has its own tokenizer, with a few pieces put in by hand, which are not made of joins, such as one that says the text has ended. Count with the tokenizer of the model you use.
 ```
 ```python answer
 SPACE = 32
@@ -1419,7 +1419,7 @@ check('an empty text', lambda: fit_in('', 5), '')
 check('it always fits', lambda: all(len(encode(fit_in(_sentence, room))) <= room for room in [3, 5, 8, 11, 20]))
 ```
 ```done
-At 17 it stops after `in`: `Raspberry` alone is 5 pieces and its space one more. Programs that send long texts to a model cut them so, or sum the start up, and count with the model's own tokenizer.
+At 17 it stops after `in`: `Raspberry` alone is 5 pieces and its space one more. Some programs that send long texts to a model cut them so, or sum the start up, and count with the model's own tokenizer.
 ```
 ```python answer
 SPACE = 32

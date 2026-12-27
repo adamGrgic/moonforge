@@ -167,7 +167,7 @@ def join(row, a, b, new):
 ```
 
 ## When to stop
-Each join makes the row shorter, until one does not. Ask `learn` for a hundred joins, and it may give fewer: then there are no more to try. A longer text may have more than a hundred.
+Each join makes the row shorter, until no pair is left. Ask `learn` for a hundred joins, and it may give fewer: then there are no more to try. A longer text may have more than a hundred.
 
 The line shows how long the row is after each number of joins. How short can this text get? And why does it stop there? Decide, then run.
 
@@ -841,7 +841,7 @@ check('one text for each piece', lambda: len(shown(encode(_text))), len(encode(_
 check('nothing comes, nothing is shown', lambda: shown([]), [])
 ```
 ```done
-Each piece shows what it finished, and the half letters wait. Chat programs do just this, or they would print broken signs in the middle of every accented word.
+Each piece shows what it finished, and the half letters wait. Chat programs do just this, or they would print broken signs wherever a letter is split between two pieces.
 ```
 ```python answer
 import codecs

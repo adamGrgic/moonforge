@@ -350,7 +350,7 @@ check('at, as before', lambda: count_all(bytes_of(_text)).get((97, 116)), 9)
 check('how many of the seven hold a space', lambda: SPANNING, 4)
 ```
 ```done
-Four of the seven. Counted so, the first joins would go to the ends and starts of words, such as `e ` and ` t`. With the rule, every join goes to a piece of a word.
+Four of the seven. Counted so, the first three joins are the same, and the fourth is `the` with its space. With the rule, no piece holds a space.
 ```
 ```python answer
 TEXT = 'the cat sat on the mat. the cat ate the rat. then the cat sat on the hat.'
@@ -790,7 +790,7 @@ def one_round(text):
 ```
 
 ## In other writing
-The same round on other writing. In Russian most letters are two bytes, and in Hindi three, and the letters of one script share their first bytes.
+The same round on other writing. In Russian each letter is two bytes, and in Hindi three, and the letters of one script share their first bytes.
 
 So what will the first piece be? In `кот и кошка`, and in `मेरा नाम`, will it spell a letter, or something less? Decide, then run.
 
@@ -826,7 +826,7 @@ check('in Greek, a whole letter', lambda: _piece('γάτα και γατάκι')
 check('in Hindi, the first two bytes of one', lambda: _piece('मेरा नाम'), (224, 164))
 ```
 ```done
-In Russian and Greek a whole letter. In Hindi two bytes of three, which alone spell no letter at all: nearly every Devanagari letter begins 224 164. A piece is bytes that come together, and need not be a letter.
+In Russian and Greek a whole letter. In Hindi two bytes of three, which alone spell no letter at all: most Devanagari letters begin 224 164, and some of the signs on them 224 165. A piece is bytes that come together, and need not be a letter.
 ```
 ```python answer
 SPACE = 32
