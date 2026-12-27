@@ -222,8 +222,9 @@ to both.
 
 All 988 were not run at 48 KB in one go.
 
-*Since then, 2026-12-26:* they were, in Node 24.15, in workers with a stack of 1 MB (moonforge-160). All 988 were right, twice of two. In a
-browser they still were not.
+*Since then, 2026-12-26:* they were, in Node 24.15, in workers with a stack of 1 MB (moonforge-160). All 988 were right, twice of two.
+The two runs took 452 and 537 s, and the slowest answer, `evals3-verdict-py`, 4.1 and 4.8 s, as moonforge-160 measured them. In a browser they
+still were not run so.
 
 The price at 48 KB: `lru_cache` at 400 deep, a `__repr__` 400 deep and 150 brackets in each other are refused, each with a proper Python
 error. The computer's Python takes the first. The room between too much and too little is narrow, and it is this browser's. Another browser may

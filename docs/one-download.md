@@ -133,8 +133,8 @@ Read these first: they are where this design leaves the card's table, or where t
 A program of a lesson, of the person's own or of an agent runs in a **worker inside a frame that has no origin**.
 
 - The frame is one file, `runner.html`, in an `<iframe sandbox="allow-scripts">`. The server sends it with [a policy of its
-  own](#the-frames-policy). In a copy with no server, the `sandbox` attribute and a policy in the file are to say the same. That was not
-  tried.
+  own](#the-frames-policy). Without a server, the iframe's `sandbox="allow-scripts"` supplies the sandbox. The rest of the policy stands in the
+  file, before its first script, without `frame-ancestors`, which a policy in a file cannot enforce. That was not tried.
 - So a program cannot reach the network, the app's server, the sign-in, what the browser keeps, or the page around it. Programs were
   written that try each of these, and none got out, in Chromium 149.
 - The page fetches the runner's files and hands them to the frame as bytes. The frame fetches nothing.
@@ -153,13 +153,13 @@ connect-src 'none'; frame-ancestors 'self'
 | Part | Why it is there |
 |---|---|
 | `sandbox allow-scripts` | The frame runs scripts and has no origin, so nothing of the app's is its own |
-| `default-src 'none'` | What no other part names is refused |
-| `'sha256-…'` | The frame's one script, by the hash of its text, and no other script in the page. The build works it out |
+| `default-src 'none'` | Refuses whatever else would be loaded and has no rule of its own here |
+| `'sha256-…'` | Allows the frame's one script in the file, by the hash of its text. The build works it out |
 | `blob:` in `script-src` | The worker loads Pyodide's two scripts from blobs. Without it, the worker starts and cannot load them |
 | `'wasm-unsafe-eval'` | Lets WebAssembly be compiled. Without it, that is refused. `'unsafe-eval'` is not needed |
 | `worker-src blob:` | The worker is made from a blob. With `'none'` there is no worker. With this part left out `script-src` counts for workers, so it is there to be plain |
 | `connect-src 'none'` | Every connection is refused, the app's own server too |
-| `frame-ancestors 'self'` | Only the app's own page may hold the frame |
+| `frame-ancestors 'self'` | Only pages of the app's own origin may hold the frame |
 
 - **It is not `MADE_POLICY`** (`server/src/served.rs`), which the server sends with a simulation an agent wrote. That one refuses
   WebAssembly, and it allows no worker.
@@ -173,13 +173,16 @@ connect-src 'none'; frame-ancestors 'self'
 with code that was thrown away.
 
 1. **The page** fetches the four files that `runners/python/runner.toml` names, once, and posts their bytes to the frame, with the text of
-   `python.mjs` and of the worker. The frame has no origin to name, so the page posts to `'*'`, and each side checks that a message's
-   `source` is the other.
+   `python.mjs` and of the worker. The page listens before it opens the frame. The frame listens, and then tells the page that it is ready.
+   Only then does the page send the files. The frame has no origin to name, so the page posts to `'*'`. The page checks that `event.source` is
+   `frame.contentWindow`. The frame checks that `event.source` is `parent`, and the app's origin too where it is known. Both check the shape of
+   each message.
 2. **The frame makes a classic worker from a blob:** `new Worker(URL.createObjectURL(new Blob([text], { type: 'text/javascript' })))`. It is
    not of the newer kind: every `type: 'module'` worker made from a blob was refused in a frame with no origin, with a policy and without, in
    Chromium 149.
-3. **The worker** has no `import` at its head, being classic, but it may `import()` a blob's address. It takes `python.mjs` that way, and hands each
-   message it gets to what `serving` gives back.
+3. **The worker** has no `import` at its head, being classic, but it may `import()` a blob's address. It is given the text of `python.mjs`
+   beside the four files. It makes a blob of that text, imports it, calls `serving` once, and hands what that gives back the first message,
+   `{ files }`, as well as the later one, `{ text }`.
 4. **`start` in `python.mjs`** then does this, with Pyodide's files unchanged:
    - It replaces `importScripts` with a function that throws. Pyodide refuses a classic worker, and knows one by trying `importScripts` on a
      `data:` address. The policy refuses that address, so Pyodide would start without this too, but by luck.
@@ -192,6 +195,9 @@ with code that was thrown away.
 5. **What is said between them:** the worker is sent `{ files }`, the bytes by their names, and answers `{ ready }`, or `{ none }` with why Python did
    not start. Then it is sent `{ text }`, one program made ready by `prepared` (`src/program.ts`). It says `{ output }` and `{ errors }` as they
    come, and `{ over }` at the end, and is thrown away. The head of `python.mjs` has the whole of it.
+
+The order in which the page, the frame and the worker first speak, what each checks of a message, and how the worker takes in `python.mjs` are this
+design's and not the trial's. They were not tried in a browser.
 
 **What a worker says is taken as words.** A program can reach the worker's `postMessage`, so it can say anything, such as that it is over.
 The frame and the page draw it as text, and never let it name another run.
@@ -211,9 +217,11 @@ ready, the next program was over 2 to 6 ms after the stop. A stopped program goe
 browser ends a busy worker only then. The page does not wait for it.
 
 **A program that prints without end** swamps the frame where each print is a message of its own: in Chromium 149 it took 10 to 17 seconds to
-stop one. So the worker gathers what is printed (`gathering` in `python.mjs`): the first 1,000 pieces as they come, then 32 KB at a time, and
-none after 1 MB, which it says (`cut` in `src/program.ts`). Gathered so, a worker was ended in under 1 ms, 5 times of 5, in the same browser.
-The price: a program that prints more than 1,000 times and then hangs loses up to 32 KB of the last of it.
+stop one. So the worker gathers what is printed (`gathering` in `python.mjs`): the first 1,000 pieces of the two together go as they come. After
+that, output and errors are gathered apart, and both are sent as soon as one of them holds 32,768 UTF-16 code units. Of each, 1,048,576 are kept
+at most, and the worker says `{ cut: true }` once, when either goes past that (`cut` in `src/program.ts`). With the trial's own gathering, a
+worker was ended in under 1 ms, 5 times of 5, in the same browser. The price: of a program that printed more than 1,000 times and is then stopped,
+what was gathered and not yet sent is lost, up to 32,767 code units of each.
 
 **A program that takes memory without end** got 4 GB in Chromium 149 before Python said `MemoryError`. That is too much for many computers, so the
 worker is to refuse to let Python's memory grow past a most. 512 MB and 1 GB were tried there: Python said `MemoryError`, and the program could
@@ -230,8 +238,9 @@ Moonforge's own code reads that list and names none of them, as [0001](decisions
 **Pyodide** 314.0.8, which is CPython 3.14.2 built for WebAssembly, with its standard library. The four files of its core are carried, and none
 of its packages.
 
-- The lessons import only the standard library: `math`, `random`, `hashlib`, `collections`, `heapq`, `cmath`, `fractions`, `bisect`,
-  `time`, `ast`, `itertools` and `types`.
+- The lessons and their tests import only the standard library: `ast`, `bisect`, `cmath`, `codecs`, `collections`, `fractions`, `functools`,
+  `hashlib`, `heapq`, `itertools`, `math`, `random`, `re`, `statistics`, `sys`, `time`, `tracemalloc` and `types`. The interpreter of LLVM's
+  language (`courses/stands/ll.head`) imports `json`, `re`, `struct` and `sys`.
 - **How it comes into the build:** as Mythwright does. Whoever builds Moonforge fetches the release once, by their own word, and names its
   folder. The build checks each file against the hashes written down and copies it, with the licences' texts beside it. No binary goes into the
   repository.
@@ -245,7 +254,7 @@ was not measured. A range is the least and the most of the runs.
 
 | Browser | From making a worker to the first print | The same, with a worker kept ready | One idle worker | The clock's step | Right answers, of 988 |
 |---|---|---|---|---|---|
-| Chromium 149 | 1.1 to 2.8 s, 1.7 in the middle | 1.5 to 8.7 ms, 2.3 in the middle | 32 to 62 MB, 41 in the middle | 0.1 ms | 987 with Python's own stack of 10 MB. At 48 KB the one that failed is right too: 82 were run at it, and the other 906 were right at less |
+| Chromium 149 | Compiled anew by each worker, as `python.mjs` does: 1.3 to 2.5 s, 1.7 in the middle. With the compiled WebAssembly kept: 1.1 to 2.8 s, 1.7 in the middle | 1.5 to 8.7 ms, 2.3 in the middle | 32 to 62 MB, 41 in the middle | 0.1 ms | 987 with Python's own stack of 10 MB. At 48 KB the one that failed is right too: 82 were run at it, and the other 906 were right at less |
 | The Windows window (WebView2) | not measured yet | | | | |
 | A second browser, not chosen yet | not measured yet | | | | |
 
@@ -443,7 +452,7 @@ longer with what is on the machine.
   (`STACK` in `runners/python/python.mjs`). A program that still goes past that is told "This went deeper than the page can go". An answer
   that takes over five seconds is a warning. Without `--page` the check runs what is installed, as before. **Measured on
   2026-12-26, in Node 24.15 and in no browser:** with Pyodide 314.0.8 all 988 answers in Python and LLVM's language are right in one go at
-  48 KB, twice of two. It took 8 to 9 minutes, and the slowest answer, `evals3-verdict-py`, 4.1 and 4.8 s with others beside it. Lists nested 200,000 deep still
+  48 KB, twice of two. It took 7.5 to 9 minutes, and the slowest answer, `evals3-verdict-py`, 4.1 and 4.8 s with others beside it. Lists nested 200,000 deep still
   break Python as they are let go, and that is told in the sentence above. Shown or compared, they are a `RecursionError`.
 - `check --machine` runs them as today, with what is installed, and says each lesson whose answer or drawing differs. It is for whoever writes
   a course, and for the move itself.
