@@ -656,7 +656,7 @@ export const changesOn = ({ places, treeOf, bench, ask, wrote, undone, moved, re
         if (!take) {
           places.settleNew(chosen.map((one) => one.id), 'left');
           made();
-          return { done: `They are not offered again: ${names}. They are still to be had from the menu of ${part.name}, under New lessons….` };
+          return { done: `They are not offered again: ${names}. They are still to be had under New lessons… in the menu of ${part.name}.` };
         }
         return asked(`put ${howMany(chosen.length)} in ${part.name}`, { title: `Put ${howMany(chosen.length)} in ${part.name}?`, says: `The agent asks to put in ${names}. Nothing that is there changes but the numbers after them, and you can undo it right after.`, does: 'Put them in' }, () => {
           const came = putNew(places, treeOf, part.id, chosen.map((one) => one.id));

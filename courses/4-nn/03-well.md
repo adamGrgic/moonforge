@@ -750,7 +750,7 @@ step --> w[The weight]:::4
 
 The means begin at 0 and are too small at first. That is mended for the step alone: use `m / (1 - a^t)` and `v / (1 - b^t)`, with t the number of the step, and leave `m` and `v` themselves to run on. `a` and `b` are how much each mean keeps.
 
-**In practice.** Adam, or a close variant of it, is the usual first choice for training a network, language models among them. Its two `keep`s are 0.9 and 0.999 unless somebody changes them.
+**In practice.** Adam, or a close variant of it, is the usual first choice for training a network, language models among them. Its `a` and `b` are 0.9 and 0.999 unless somebody changes them.
 
 > **Try it.** Write the step: correct both means, then `w -= rate * m / (√v + 1e-8)` with the corrected two.
 

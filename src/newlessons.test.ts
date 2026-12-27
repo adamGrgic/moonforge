@@ -3,6 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import type { Kept } from '../../moonglass/src/core/kept.ts';
 import { Bench } from './bench.ts';
 import { changesOn, moveIn } from './changing.ts';
@@ -299,7 +300,9 @@ test('the agent is told what is offered, and does both by an act: put in with a 
   assert.equal(names(tree()).length, 6);
   backs[0]!();
   assert.equal(names(tree()).length, 4);
-  run({ take: false });
+  // Where they are still to be had is said by the act and by the list in the same words, which do not end on the menu's ellipsis.
+  assert.equal((run({ take: false }) as { done: string }).done, 'They are not offered again: Lesson e, Lesson f. They are still to be had under New lessons… in the menu of Mine.');
+  assert.match(readFileSync(new URL('./newlessonsview.tsx', import.meta.url), 'utf8'), /'they are'\} still to be had under New lessons… in the menu of \{into\}\.\n/);
   assert.deepEqual(offers(places), ['Mine: /ef']);
   assert.match(projectsSaid(places, treeOf), /chose Not now/);
   // Where the person is to be asked first, they are.
