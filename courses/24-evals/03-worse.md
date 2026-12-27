@@ -560,32 +560,38 @@ check('one of MUST that was wrong before and is wrong after, the last of them to
 check('one of MUST that the change put right does not close it', lambda: verdict(_NONE, _ALL), 'yes')
 check('the places are read from MUST: with 9 added to it, a wrong answer there is a no', _with_nine, 'no')
 check('13 to 5, where the chance is hard by the line', lambda: _lead(13, 5), 'yes')
-check('the same marks get the same verdict every time: 13 to 5, eight times over', lambda: list({_lead(13, 5) for _ in range(8)}), ['yes'])
-check('and so the other way round: 5 to 13, eight times over', lambda: list({_lead(5, 13) for _ in range(8)}), ['no'])
+check('and the other way round: 5 to 13', lambda: _lead(5, 13), 'no')
 
 _its = chance
-_tosses = 0
 
 
-def _rounds(won, lost):
-    """Whether the tosses made for one verdict are 50,000 or so many times that. A chance that counts stands in for its own."""
-    global chance, _tosses
-    _tosses = 0
+def _tosses(won, lost):
+    """How many tosses are made for one verdict, and what they add up to. A chance that counts stands in for its own."""
+    global chance
+    made = [0, 0]
 
     def counted():
-        global _tosses
-        _tosses += 1
-        return _its()
+        one = _its()
+        made[0] += 1
+        made[1] += one
+        return one
 
     chance = counted
     try:
         _lead(won, lost)
     finally:
         chance = _its
-    return _tosses > 0 and _tosses % 50000 == 0
+    return made
+
+
+def _rounds(won, lost):
+    """Whether the tosses made for one verdict are 50,000 or so many times that."""
+    many, _ = _tosses(won, lost)
+    return many > 0 and many % 50000 == 0
 
 
 check('luck is asked as it is given, 10,000 rounds of 5 tosses each time: the tosses made for 5 to 0 are 50,000, or twice that', lambda: _rounds(5, 0))
+check('the same marks get the same tosses every time, as luck begins from the same seed: 5 to 0 twice, and 0 to 1 twice', lambda: all(_tosses(*one) == _tosses(*one) for one in [(5, 0), (0, 1)]))
 ```
 ```done
 A whole gate from an empty page. It let one change out and refused two. Of the politer prompt it could not tell: 3 to 2 on twenty questions is no news, and the honest answer to it is more questions. Three things to know of this gate. Its line is drawn for each way apart, 1 time in 20 for a yes and 1 time in 20 for a no, so of changes that do nothing about 1 in 10 still get a verdict. Its rounds only come near the chance. For 13 to 5 they say 0.048 from this seed and 0.051 from another, on either side of the line, which is why every call begins from the same seed. And that chance can be worked out exactly, with no coin at all: for 13 to 5 it is 12,616 in 262,144. A real gate does that.
