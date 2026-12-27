@@ -7,10 +7,13 @@
 // that the page does not know all of goes on to the computer where something there can run it. Both ask as any other does, and where the answer
 // is no the page's own stands, and nothing more is asked of that language until the app is opened again. Where the computer cannot build such a
 // program either, what the page said of it stays: it is most likely a slip, and the page says it plainly and with its line.
+//
+// A language whose stand-in is a program in another that the page runs is run there by it, in the very same way, and stays there: such a
+// stand-in says what the language's own tools do not, such as the steps a lesson plays, so it goes first also where those are on the computer.
 
 import type { TransportModel } from '../../moonglass/src/core/transport.ts';
 import type { By, Came, Prepared, Read, Stand } from './program.ts';
-import { endingOf, isUnknown, LANGUAGES, languageNamed, placeSaid, readOutput, stepsOf, stoodIn, stopSaid, wrongLines } from './program.ts';
+import { endingOf, inPageOf, isUnknown, LANGUAGES, languageNamed, placeSaid, readOutput, stepsOf, stoodIn, stopSaid, wrongLines } from './program.ts';
 import { Playhead } from './playhead.ts';
 import type { Shared } from './shared.ts';
 
@@ -51,8 +54,8 @@ export interface Runner {
   ask: (what: 'first' | string, said: string) => Promise<boolean>;
 }
 /** A language the page runs itself: a program's whole text, and what ends it before its time. `ready` is told that one may soon be run, and
- *  `stands` says what it stands in for, where it is not the real thing. */
-export type Here = ((code: string, stop: AbortSignal) => Promise<Came>) & { ready?: () => void; stands?: string | undefined };
+ *  `stands` says what it stands in for, where it is not the real thing, and `stays` that nothing on the computer is to go before it or after. */
+export type Here = ((code: string, stop: AbortSignal) => Promise<Came>) & { ready?: () => void; stands?: string | undefined; stays?: true };
 /** What Mythwright asks before it lets a program use the graphics card. Whatever else it asks is to run one with no wall. */
 const CARD = 'gpu';
 const NOTHING: Ran = { busy: false, came: null, read: null, code: '', refused: null };
@@ -109,8 +112,14 @@ export class Programs {
   }
   /** What runs a file in the page, by its name; null where the computer runs it. */
   private hereFor(name: string): Here | null {
-    const { id } = languageNamed(name);
-    return Object.hasOwn(this.here, id) ? this.here[id]! : null;
+    const own = (id: string): Here | null => (Object.hasOwn(this.here, id) ? this.here[id]! : null);
+    const ours = own(languageNamed(name).id);
+    const stand = this.stands[endingOf(name)];
+    const inPage = !ours && stand ? inPageOf(stand) : null;
+    const by = inPage && own(LANGUAGES[inPage.as]!.id);
+    if (!inPage || !by) return ours;
+    const { says } = inPage;
+    return Object.assign(async (code: string, stop: AbortSignal) => ({ ...(await by(stoodIn(code, name, inPage), stop)), stood: says }), { ready: () => by.ready?.(), stands: says, stays: true as const });
   }
   /** Whether a file of this name is run in the page. */
   isHere = (name: string): boolean => this.hereFor(name) !== null && !this.real.has(languageNamed(name).id);
@@ -227,7 +236,7 @@ export class Programs {
       this.going.set(id, stop);
       this.set(id, { ...this.of(id), busy: true, refused: null });
       const ended = () => void (this.going.get(id) === stop && this.going.delete(id));
-      const isReal = ours.stands !== undefined && (await this.goesThere(own, called, [own]));
+      const isReal = ours.stands !== undefined && !ours.stays && (await this.goesThere(own, called, [own]));
       if (over()) return null;
       this.real[isReal ? 'add' : 'delete'](own);
       if (isReal && !stop.signal.aborted) ended();
@@ -238,7 +247,7 @@ export class Programs {
           const came = this.noted(said, kept);
           this.keep(id, code, came);
           // What the page could not do of it is there to be read while it is asked whether the computer may.
-          if (!isUnknown(came) || !(await this.goesThere(own, called, stand ? [own, LANGUAGES[stand.as]!.id] : [own], 'The page does not know a part of this program, and a compiler on this computer may. '))) return came;
+          if (ours.stays || !isUnknown(came) || !(await this.goesThere(own, called, stand ? [own, LANGUAGES[stand.as]!.id] : [own], 'The page does not know a part of this program, and a compiler on this computer may. '))) return came;
           unknown = came;
         } catch (error) {
           return refuse((error as Error).message);

@@ -112,7 +112,8 @@ export function packsOf(said: unknown): Pack[] {
 export function standsOf(said: unknown): Record<string, Stand> {
   for (const [ending, { language } = {}] of Object.entries((said ?? {}) as Record<string, { language?: Language } | undefined>).map(([ending, one]) => [ending, one ?? {}] as const))
     if (/^[a-z]{1,8}$/.test(ending) && words(language?.id) && words(language.name) && words(language.colours)) speak(ending, { id: language.id, name: language.name, colours: language.colours });
-  const good = (one: Stand): boolean => words(one?.says) && typeof one.before === 'string' && (one.after === undefined || typeof one.after === 'string') && one.as in LANGUAGES && Array.isArray(one.swap) && one.swap.every((pair) => Array.isArray(pair) && pair.length === 2 && pair.every((each) => typeof each === 'string'));
+  const isEnd = (after: unknown): boolean => after === undefined || typeof after === 'string';
+  const good = (one: Stand): boolean => words(one?.says) && typeof one.before === 'string' && isEnd(one.after) && (one.page === undefined || (words(one.page?.says) && isEnd(one.page.after))) && one.as in LANGUAGES && Array.isArray(one.swap) && one.swap.every((pair) => Array.isArray(pair) && pair.length === 2 && pair.every((each) => typeof each === 'string'));
   return Object.fromEntries(Object.entries((said ?? {}) as Record<string, Stand>).filter(([ending, one]) => ending in LANGUAGES && good(one)));
 }
 

@@ -86,7 +86,8 @@
 // ships, car.json. pack puts the two into the index as `hall`, and nothing where there is none.
 //
 // stands/<ending>.json and .head (and .foot) beside them say how a language whose own tool is not here is run by another, and what
-// language it is where the app does not know it (src/program.ts, Stand).
+// language it is where the app does not know it (src/program.ts, Stand). A `page` in the .json, and a .page.foot, say what is otherwise
+// where the page runs the language that does it.
 
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -337,7 +338,9 @@ export function standsIn(folders) {
   for (const folder of [...new Set(folders.map((one) => (basename(one) === 'stands' ? one : join(one, 'stands'))))].filter((one) => existsSync(one)))
     for (const file of readdirSync(folder).filter((one) => one.endsWith('.json'))) {
       const ending = file.slice(0, -5);
-      found[ending] = { ...JSON.parse(readFileSync(join(folder, file), 'utf8')), before: readFileSync(join(folder, `${ending}.head`), 'utf8'), ...(existsSync(join(folder, `${ending}.foot`)) ? { after: readFileSync(join(folder, `${ending}.foot`), 'utf8') } : {}) };
+      const said = JSON.parse(readFileSync(join(folder, file), 'utf8'));
+      const after = (foot) => (existsSync(join(folder, `${ending}.${foot}`)) ? { after: readFileSync(join(folder, `${ending}.${foot}`), 'utf8') } : {});
+      found[ending] = { ...said, before: readFileSync(join(folder, `${ending}.head`), 'utf8'), ...after('foot'), ...(said.page ? { page: { ...said.page, ...after('page.foot') } } : {}) };
     }
   return found;
 }
@@ -439,7 +442,7 @@ let page = null;
 const SLOW = (SECONDS * 1000) / 2;
 
 let stands = {};
-let stoodIn;
+let [stoodIn, inPageOf] = [];
 const isFound = (tool) => (process.env.PATH ?? '').split(':').some((one) => one && existsSync(join(one, tool)));
 /** Where a card and its compiler are here, they run it; else its stand-in does, which a compiler of C++ builds; and with neither, what runs it
  *  in the page (runners/c), as it does for a learner who has nothing installed. */
@@ -464,7 +467,7 @@ async function ran(file, code) {
     return runApart(code, { file, seconds: SECONDS }).finally(building.give);
   }
   const stand = RUN[ending] ? null : stands[ending];
-  if (stand) return ran(`main.${stand.as}`, stoodIn(code, file, stand));
+  if (stand) return ran(`main.${stand.as}`, stoodIn(code, file, (page && stand.as === 'py' && inPageOf(stand)) || stand));
   if (page && ending === 'py') return page.run(code);
   const how = RUN[ending];
   if (!how) return null;
@@ -685,7 +688,7 @@ function answersWrong(one, gives) {
 async function check(parts, only) {
   const { answerOf, prepared, readOutput, ...more } = await import('../src/program.ts');
   const { GIVEN } = await import('../src/places.ts');
-  stoodIn = more.stoodIn;
+  ({ stoodIn, inPageOf } = more);
   for (const [ending, { language }] of Object.entries(stands)) if (language) more.speak(ending, language);
   packed(parts, GIVEN);
   const lessons = parts.flatMap(({ part }) => part.lessons).filter((one) => !only || one.id.includes(only));
