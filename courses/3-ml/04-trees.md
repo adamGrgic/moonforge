@@ -411,7 +411,9 @@ print('@grid says', [[ask(tree, [x / 10, y / 10]) for x in range(-12, 23)]
                      for y in range(12, -9, -1)])
 ```
 ```python tests
-right = lambda deep: sum(ask(grow(rows, kinds, deep), row) == k for row, k in zip(rows, kinds)) / len(rows)
+def right(deep):
+    tree = grow(rows, kinds, deep)
+    return sum(ask(tree, row) == k for row, k in zip(rows, kinds)) / len(rows)
 check('with no questions it says what is most common', lambda: grow([[0, 0], [1, 1], [2, 2]], [0, 1, 1], 0), 1)
 check('one question', lambda: grow([[0, 0], [1, 1]], [0, 1], 3), (0, 0, 0, 1))
 check('five deep, over 93 in a hundred', lambda: right(5) > 0.93)
