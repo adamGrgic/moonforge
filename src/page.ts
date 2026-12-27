@@ -176,7 +176,8 @@ export const sectionOf = (line: string): number | null => (line.startsWith(SECTI
 /** The lesson a section's line is of, where it is not the open one's: its line; null for the open lesson's and for any other line. */
 export const sectionFor = (line: string): string | null => (line.startsWith(SECTION) && line.includes('@') ? line.slice(line.indexOf('@') + 1) : null);
 
-/** Whether a line is of a file that is a cell of no lesson, as `projectNodes` says: the index gives it a line of its own. */
+/** Whether a line is of a file that is a cell of no lesson, a simulation or a kept output, as `projectNodes` says: the index gives it a
+ *  line of its own. */
 const isLoose = (one: OutlineNode): boolean => (one as { loose?: true }).loose === true;
 
 /** The tree with the lesson's sections in the place of its line, among what stands beside it, and without the lines of the files they
@@ -299,7 +300,8 @@ const cellMarked = (node: OutlineNode, stand: Stand | null, how: string | null =
  * and each line marked as done, here or not started. A section is done once it is read past; a folder or part is done when every lesson
  * in it is, and here when it holds the lesson open. The open lesson is the line its sections stand under. A lesson that ships no longer
  * (`old`) keeps no folder or part from being done, and the line old ones are folded into has no mark of its own. A file that is a cell of
- * no lesson (`loose`) has a line of its own with no mark, nor has a folder or part that holds such files and no lesson.
+ * no lesson, a simulation and a kept output (`loose`) each have a line of their own with no mark, nor has a folder or part that holds such
+ * things and no lesson.
  */
 export function indexed(nodes: readonly OutlineNode[], { done, now, reading, held = new Set(), cells, how }: Progress): OutlineNode[] {
   // Every cell is a step of the plan, a code cell by its file's name as well as a text cell.

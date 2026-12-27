@@ -67,6 +67,16 @@ test('a program that is a cell of no lesson is named with its id, whichever less
   assert.deepEqual(done, [`go ${mine.id}`]);
 });
 
+test('a simulation the agent made is named with its id in the tree it is told, and act=go opens it', () => {
+  const on = bench();
+  const made = on.tree.add('simulation', 'Bouncing ball', null, { from: 'made', text: '<p>' });
+  on.open('l-loop');
+  for (const page of [null, pageOf(on)]) assert.ok(screenOf(on, { ...about, page }).includes(`- Bouncing ball (simulation, id ${made.id})`));
+  const done: string[] = [];
+  act(on, 'go', { id: made.id }, done);
+  assert.deepEqual(done, [`go ${made.id}`]);
+});
+
 test('it says what is wrong in the code, what is selected and how an answer went', () => {
   const on = bench();
   on.write('loop', 'ad t0, t0, t0');

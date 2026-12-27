@@ -269,9 +269,9 @@ A part is a tree: folders, lessons, code, simulations and its conversation. What
 
 **The page.** A lesson is one page. On the left is the index: the project's parts and lessons, with each lesson's cells folded
 under it. A cell turns green once it is done, and the one you are at has a yellow dot. A program that is a cell of no lesson, as one put
-in a part of your own, has a line of its own there, with no dot. In the middle is the notebook. On the right,
-flush with the page, is what the cell in focus comes to: the run's output, the registers and memory, or the picture, with Full
-screen under it. Ctrl+\\ folds the index away and back.
+in a part of your own, has a line of its own there, with no dot. So has a simulation the agent made, once you opened it, and an output
+you kept, where its file is not beside it. In the middle is the notebook. On the right, flush with the page, is what the cell in
+focus comes to: the run's output, the registers and memory, or the picture, with Full screen under it. Ctrl+\\ folds the index away and back.
 
 **Tabs** run along the top, as in a browser. Each holds a lesson of its own, kept with where it was scrolled across a reload, and +
 opens another. At the top right are the workspace, Ask, Open in another window, and the gear, with the menus under it: Project,

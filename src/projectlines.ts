@@ -31,7 +31,8 @@ export interface Known {
 /** Every project of the workspace that is open, with its parts and in each its folders, lessons and files, and under a file its outputs
  *  and what was kept of them. An old lesson that was done, and whose place another took, is drawn at the end of where it stands, in one
  *  line with the others there; where an old one and the one that took its place both have a line, each says its language. A file that is
- *  a cell of no lesson says so (`loose`), by which the index beside the page gives it a line. */
+ *  a cell of no lesson says so (`loose`), and so does a simulation, or an output that was kept and stands by itself: by that the index
+ *  beside the page gives it a line. */
 export function projectNodes(places: Places, treeOf: (part: Part) => Tree, { done, open }: Known = { done: new Set(), open: () => false }): OutlineNode[] {
   const trees = new Map(places.projects.flatMap((of) => of.parts).map((part) => [part.id, treeOf(part)]));
   const languages = languagesOf([...trees].map(([part, tree]) => ({ part, tree })), done, open);
@@ -54,7 +55,7 @@ export function projectNodes(places: Places, treeOf: (part: Part) => Tree, { don
     const loose = file && !isCell(tree, file) ? { loose: true } : {};
     return all.map((one) => {
       if (one.kind === 'folder') return { ...line(part, tree, one), children: lines(part, tree, one.id) };
-      if (!isCode(one)) return line(part, tree, one);
+      if (!isCode(one)) return { ...line(part, tree, one), ...(one.kind === 'simulation' || one.kind === 'artifact' ? { loose: true } : {}) };
       return { ...line(part, tree, one), ...loose, children: [...outputsOf(one).map(({ id, name, type }) => ({ id: lineOf(part, id), name, kind: type, small: true })), ...tree.keptOf(one).map((each) => ({ ...line(part, tree, each), small: true }))] };
     });
   };
@@ -83,6 +84,27 @@ export function openedIn(places: Places, bench: Bench): Opened {
   const round: string[] = [];
   for (let at = folder ?? null; at; at = bench.tree.get(at.in) ?? null) round.push(lineOf(here, at.id));
   return { lesson: lineOf(here, open.id), under: [lineOf(here, open.id), lineOf(here), projectLine(places.project.id), ...round], all };
+}
+
+/** The line of what is in front on the page, `panel` being the one in front among its tabs: the simulation or the kept output that is seen
+ *  in a panel of its own, where it has a line, else the lesson that is open, or the file where that is a cell of none. */
+export function frontLine({ part }: Pick<Places, 'part'>, bench: Bench, panel: string | null): string | null {
+  const { tree, artifact, simulation, code } = bench;
+  const seen = panel === 'made' ? simulation : panel === 'artifacts' && artifact?.what === null ? tree.get(artifact.id) : null;
+  if (seen && tree.shownIn(seen.in).some((one) => one.id === seen.id)) return lineOf(part.id, seen.id);
+  const one = bench.folder.lesson ?? code;
+  return one ? lineOf(part.id, one.id) : null;
+}
+
+/** The row something is drawn as: its own line, or the folder or part line a lesson is taken into (`opens`); null where it has none. */
+export function rowOf(nodes: readonly OutlineNode[], line: string | null): string | null {
+  if (!line) return null;
+  for (const one of nodes) {
+    if (one.id === line || (one as { opens?: string }).opens === line) return one.id;
+    const deeper = one.children ? rowOf(one.children, line) : null;
+    if (deeper) return deeper;
+  }
+  return null;
 }
 
 /** Each lesson as it was last read, by its line, with what it was read from: it is read again only where its words or its files changed,
