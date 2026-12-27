@@ -115,6 +115,22 @@ test('the sections stand in the place of the open lesson’s line, the file’s 
   assert.deepEqual(withSections(nodes, 'gone', sectionsOf(piecesOf(LESSON, files))), nodes);
 });
 
+test('the open lesson keeps its own line, its sections under it, where a program that is no cell of it stands beside it', () => {
+  const nodes = [{ id: 'p', name: 'Mine', kind: 'part', children: [{ id: 'l', name: 'Lesson', kind: 'lesson' }, { id: 'L/f1', name: 'loop.s', kind: 'assembly' }, { id: 'o', name: 'mine.py', kind: 'program', loose: true, children: [{ id: 'o:output', name: 'Output', kind: 'text' }] }] }];
+  const put = withSections(nodes, 'l', sectionsOf(piecesOf(LESSON, files)), (file) => `L/${file}`);
+  assert.deepEqual(put[0]!.children!.map((one) => [one.id, one.children?.map((each) => each.id)]), [['l', [sectionLine(0), sectionLine(1)]], ['o', ['o:output']]]);
+  // A program has no mark and nothing under it, and the part is done once its lesson is.
+  const [part] = indexed(put, { done: new Set(['l']), now: 'l', reading: 0 });
+  assert.deepEqual([part!.state, part!.children!.map((one) => [one.name, one.state, one.children?.length])], ['done', [['Lesson', 'done', 2], ['mine.py', undefined, undefined]]]);
+  const [none] = indexed([{ id: 'q', name: 'Tries', kind: 'folder', children: [nodes[0]!.children[2]!] }], { done: new Set(), now: null, reading: null });
+  assert.deepEqual([none!.mark, none!.children!.map((one) => one.name)], [undefined, ['mine.py']]);
+});
+
+test('a lesson whose one cell is a file is planned with it, since that file is listed nowhere else', () => {
+  assert.deepEqual(sectionsOf(piecesOf('', files)).map((one) => one.name), ['loop.s']);
+  assert.deepEqual(sectionsOf(piecesOf('```asm\nli t0, 9\n```\n', [])), []);
+});
+
 test('a section’s line is known by its number, and no other line is a section', () => {
   assert.equal(sectionOf(sectionLine(3)), 3);
   assert.equal(sectionOf('p1/abc'), null);

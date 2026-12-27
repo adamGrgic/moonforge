@@ -10,17 +10,14 @@ import { growIn, Outline, shrinkThen, tooltip, useHeard } from '../../moonglass/
 import type { Bench } from './bench.ts';
 import type { Part, Places } from './places.ts';
 import { keptIn, treeIn } from './places.ts';
-import { BEFORE, cellsOf, doneBefore, foldOf, isBeforeLine } from './before.ts';
+import { BEFORE, foldOf, isBeforeLine } from './before.ts';
 import { DONE, doneIn, RIGHT, rightIn } from './progress.ts';
-import { judgedOf } from './steps.ts';
 import { UNDO_MS } from './notices.ts';
 import { dropIn, lineOf, ofLine, projectLine, projectOf } from './dropping.ts';
-import { projectNodes } from './projectlines.ts';
-import type { Level, Progress, Section, Stand } from './page.ts';
-import { atLevel, bareBelow, cellStands, indexed, sectionFor, sectionOf, sectionsOf, withSections } from './page.ts';
-import { piecesOf } from './notebook.ts';
-import { isCode } from './tree.ts';
-import type { Code } from './tree.ts';
+import type { LessonsRead, Opened } from './projectlines.ts';
+import { indexNodes, projectNodes } from './projectlines.ts';
+import type { Level, Progress } from './page.ts';
+import { bareBelow, sectionFor, sectionOf } from './page.ts';
 
 export { lineOf, ofLine, projectLine, projectOf } from './dropping.ts';
 
@@ -76,7 +73,7 @@ export interface ProjectsProps {
   onAdd?: () => void;
   /** On the page: the open lesson's sections, drawn under its line, and what a press on one does. */
   sections?: {
-    of: () => { lesson: string | null; under: readonly string[]; all: readonly Section[] };
+    of: () => Opened;
     onSection: (at: number) => void;
     /** The level the tree is at, as one page's index: every project, or the open one's own lines; going up and down a level. */
     level: () => Level;
@@ -196,8 +193,7 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
   const openNow = [...openBefore.current].sort().join(' ');
   useEffect(() => retold.current.forEach((one) => one()), [openNow]);
 
-  /** Each lesson as last read, by its line, with what it was read from. */
-  const lessonsRead = useRef(new Map<string, { key: string; plan: Section[]; judged: Map<number, string> }>());
+  const lessonsRead = useRef<LessonsRead>(new Map());
   /** The lines last drawn, for the row a lesson is drawn as. */
   const drawnLines = useRef<readonly OutlineNode[]>([]);
   const source = useMemo((): OutlineSource => {
@@ -215,40 +211,11 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
     // The part that is open is drawn as it is now, any other as it is kept.
     return {
       nodes: () => {
-        const all = projectNodes(places, (part) => (part.id === places.part.id ? bench.tree : treeIn(kept, part)), { done: doneIn(kept.read(DONE)), open: (line) => searching.current || openBefore.current.has(line) });
-        const of = sections?.of();
-        if (!sections || !of) return all;
-        // The plan of every other lesson of the open project, from its own words and files, as the open one's is read; and how each of
-        // a lesson's cells stands (`cellStands`): its steps right or not as kept with its part, the rest by them and the lesson.
-        const progress = sections.progress();
-        const others = new Map<string, ReturnType<typeof sectionsOf>>();
-        const stands = new Map<string, readonly (Stand | null)[]>();
-        const hows = new Map<string, string>();
-        for (const part of places.project.parts) {
-          const tree = part.id === places.part.id ? bench.tree : treeIn(kept, part);
-          const right = rightIn(keptIn(kept, part.id).read(RIGHT));
-          for (const one of tree.listed().filter((each) => each.kind === 'lesson')) {
-            const files = tree.children(one.in).filter(isCode).map((each) => ({ id: each.id, kind: each.kind as Code, name: each.name, text: tree.words(each.id) }));
-            const line = lineOf(part.id, one.id);
-            // A lesson is read again only where its words or its files changed: a draw (as the section being read moves) reuses it.
-            const words = tree.words(one.id);
-            const key = JSON.stringify([words, files]);
-            let read = lessonsRead.current.get(line);
-            if (read?.key !== key) {
-              const pieces = piecesOf(words, files);
-              const judged = new Map(judgedOf(pieces, (file) => { const it = tree.get(file); return it?.lab ? tree.labOf(it) : null; }, tree.labOf(one)).map((step) => [step.at, step.file]));
-              read = { key, plan: sectionsOf(pieces, tree.isExample), judged };
-              lessonsRead.current.set(line, read);
-            }
-            const { plan, judged } = read;
-            others.set(line, plan);
-            const before = doneBefore(tree, part.id, one, [...judged.values()], progress.done);
-            if (before) hows.set(line, before.how);
-            stands.set(line, cellStands(cellsOf(plan, judged, right, before, tree.toAnswerAgain),progress.done.has(line), line === of.lesson ? progress.reading : null));
-          }
-        }
+        const treeOf = (part: Part) => (part.id === places.part.id ? bench.tree : treeIn(kept, part));
+        const open = (line: string) => searching.current || openBefore.current.has(line);
+        if (!sections) return projectNodes(places, treeOf, { done: doneIn(kept.read(DONE)), open });
         const level = sections.level();
-        const lines = atLevel(indexed(withSections(all, of.lesson, of.all, (file) => lineOf(places.part.id, file), others), { ...progress, cells: (line) => stands.get(line) ?? null, how: (line) => hows.get(line) ?? null }), level, projectLine(places.project.id));
+        const lines = indexNodes(places, treeOf, { opened: sections.of(), progress: sections.progress(), level, open, right: (part) => rightIn(keptIn(kept, part.id).read(RIGHT)), read: lessonsRead.current });
         drawnLines.current = level === 'project' && !searching.current ? bareBelow(lines) : lines;
         return drawnLines.current;
       },
@@ -273,12 +240,13 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
   const openLesson = sections?.of().lesson ?? null;
   if (lit.current && lit.current.lesson === null) lit.current.lesson = openLesson;
   const shownLit = lit.current && lit.current.lesson === openLesson ? lit.current.line : null;
-  /** The row a lesson is drawn as: its own line, or the folder or part line it is taken into (`opens`). */
-  const lessonRow = (lesson: string | null): string | null => {
-    if (!lesson) return null;
+  /** The row what is open is drawn as, a lesson or a file that is a cell of none: its own line, or the folder or part line a lesson is
+   *  taken into (`opens`). */
+  const openRow = (open: string | null): string | null => {
+    if (!open) return null;
     const find = (all: readonly OutlineNode[]): string | null => {
       for (const one of all) {
-        if (one.id === lesson || (one as { opens?: string }).opens === lesson) return one.id;
+        if (one.id === open || (one as { opens?: string }).opens === open) return one.id;
         const deeper = one.children ? find(one.children) : null;
         if (deeper) return deeper;
       }
@@ -291,7 +259,7 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onChosen, on
     const typing = (event.target as Element | null)?.closest('input, textarea, [contenteditable]');
     if ((event.key === 'Backspace' && !typing) || (event.key === 'ArrowUp' && event.altKey)) (event.preventDefault(), sections.up());
   };
-  const litLine = sections ? (shownLit ?? lessonRow(openLesson) ?? lineOf(here)) : bench.chosen === null ? lineOf(here) : lineOf(here, bench.chosenOutput ?? bench.chosen);
+  const litLine = sections ? (shownLit ?? openRow(openLesson ?? (bench.chosen === null ? null : lineOf(here, bench.chosen))) ?? lineOf(here)) : bench.chosen === null ? lineOf(here) : lineOf(here, bench.chosenOutput ?? bench.chosen);
   return (
     <div class="mf-projects" ref={box} onInput={typed} onKeyUp={typed} onKeyDown={goUp}>
       {/* On the page the index is headed by the level it is of, with a chevron up to the one above where there is one. */}

@@ -214,7 +214,7 @@ const stands = (kept: Kept, tree: Tree, part: string, lesson: Component) => {
   const judged = new Map(judgedOf(pieces, (file) => (tree.get(file)?.lab ? tree.labOf(tree.get(file)!) : null), tree.labOf(lesson)).map((one) => [one.at, one.file]));
   const before = doneBefore(tree, part, lesson, [...judged.values()], done(kept));
   const right = rightIn(keptIn(kept, part).read(RIGHT));
-  return { how: before?.how ?? null, cells: cellStands(cellsOf(sectionsOf(pieces, tree.isExample), judged, right, before, tree.toAnswerAgain),done(kept).has(lineOf(part, lesson.id)), null) };
+  return { how: before?.how ?? null, cells: cellStands(cellsOf(sectionsOf(pieces, tree.isExample), judged, right, before, tree.toAnswerAgain), done(kept).has(lineOf(part, lesson.id)), null) };
 };
 /** A lesson of so many steps, whose files end in `end`. */
 const stepped = (of: typeof js, part: string, end: string, names: readonly string[]): Said => {
@@ -282,7 +282,6 @@ test('the page and the Lesson panel say over such a step that it is to be answer
   const [says, folded] = [page.indexOf('{piece.file && <Again bench={bench} file={piece.file} />}'), page.indexOf('Finish the step above first')];
   assert.ok(says > 0 && says < folded, 'it is drawn before the cell is, folded or not');
   assert.ok(read('./panels.tsx').includes('{bench.code && <Again bench={bench} file={bench.code.id} />}'));
-  assert.ok(read('./projects.tsx').includes('cellsOf(plan, judged, right, before, tree.toAnswerAgain)'));
 });
 
 test('no step is called done that nobody did: not in a lesson that is not done, and not one the old lesson never had', () => {
