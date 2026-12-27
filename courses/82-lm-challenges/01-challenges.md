@@ -502,7 +502,7 @@ Only the pairs beside it changed. So the text need not be gone through again, if
 A heap of join numbers and places gives the earliest join first, and its leftmost place. By the time you come to one, its pair may be gone. How can you tell?
 ```
 ```hint
-Taking a piece out of a list moves all that come after it. Leave it where it is, marked as gone, and let each piece know which stands before it and which after.
+By the time you come to a place, its pair may be gone: look at the two pieces there again before you join. Leave a joined piece where it is, marked as gone, and let each piece know its neighbours.
 ```
 ```done
 Each join that is done changes only the two pieces beside it, so only there can a new join fit. Keep the places where a join fits, the earliest join first and then the leftmost, and a text is gone through once. Another way: for each pair, the places it stands, kept up to date as pieces are joined.

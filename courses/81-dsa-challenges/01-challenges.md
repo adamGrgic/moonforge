@@ -156,7 +156,7 @@ check('100,000 meetings, one after another', lambda: _plan([(i, i + 1) for i in 
 check('100,000 meetings, many at once', lambda: _plan(_many(100_000, 300_000)), 'a plan with 30006 rooms')
 ```
 ```hint
-Take the meetings in the order they begin. When the next one begins, what do you have to know of the rooms in use?
+If you gave out the rooms by hand, which meeting would you take first? When the next one begins, what do you have to know of the rooms in use?
 ```
 ```hint
 A room is free again once its meeting has ended. If the meeting that ends first still goes on, no room is free, and a new one is needed.
@@ -228,7 +228,7 @@ check('200,000 numbers, all above zero', lambda: stretches(_drawn(200_000, 1, 9,
 check('200,000 numbers up to a million', lambda: stretches(_drawn(200_000, -1_000_000, 1_000_000, 5), 0), 4)
 ```
 ```hint
-Add up as you go, and write down the sum so far after each number. What do two of those sums tell you about the numbers between them?
+Say you know what the first 3 numbers come to, and what the first 7 come to. What do those two sums tell you about numbers 4 to 7?
 ```
 ```hint
 A stretch that ends here comes to `k` where some earlier sum is the sum so far less `k`. How many earlier sums were that?

@@ -270,10 +270,10 @@ export function screenOf(bench: Bench, { open, chosen, where, projects = '', als
   if (lesson) said.push(`## ${ahead ? 'The lesson open behind it, which they do not see now' : 'The lesson beside it'}: ${bench.tree.titleOf(lesson)}\n\n${bench.codeOf(lesson.id)}`);
   if (open.includes('Notebook')) said.push(notebookOf(bench, !!ahead));
   if (open.includes('Artifacts') && bench.artifact) said.push(artifactOf(bench));
-  if (code) said.push(...hintsSaid(bench, code.id));
   if (bench.answer) said.push(`The last Check my answer: ${bench.answer.right ? 'right' : 'not yet'}. It said: ${saidOf(bench.answer)}`);
   if (!code) return said.join('\n\n');
   if (ahead) said.push(`## The file open behind it, which they do not see now: ${code.name} (${code.kind}, id ${code.id})`);
+  said.push(...hintsSaid(bench, code.id));
   if (code.kind === 'shader') {
     said.push(`## Their shader (GLSL; a function \`colour\`, with \`time\` given, and anything else it draws with, such as a size, a line of its own; \`picture(p)\` is the colour at p of what the recipe beside it made, and \`pixel\` how far one of its pixels is from the next)\n\n\`\`\`glsl\n${numbered(bench.codeOf(code.id), new Map())}\n\`\`\`\n${wrong(bench.shaderProblems)}`);
     return said.join('\n\n');
