@@ -39,5 +39,5 @@
 | [0036](0036-it-answers-at-names-the-person-lists.md) | It answers at names the person lists, beside this machine's own | proposed | 2026-12-24 |
 | [0037](0037-names-follow-a-guide-and-no-rule.md) | Names in a workspace's tree follow a guide, and no rule | proposed | 2026-12-26 |
 | [0038](0038-a-switch-asks-the-one-it-is-to.md) | A switch to another agent asks that one alone, and changes nothing until it is ready | proposed | 2026-12-26 |
-| [0039](0039-a-lesson-is-turned-where-the-person-put-it.md) | A lesson whose place another took is turned where the person put it, also in a part of their own | accepted, superseded in part by [0040](0040-a-lesson-is-brought-up-where-the-person-put-it.md) (proposed) | 2026-12-26 |
-| [0040](0040-a-lesson-is-brought-up-where-the-person-put-it.md) | A lesson with nothing of theirs in it is brought up to what ships, also in a part of a person's own | proposed | 2026-12-26 |
+| [0039](0039-a-lesson-is-turned-where-the-person-put-it.md) | A lesson whose place another took is turned where the person put it, also in a part of their own | accepted, superseded in part by [0040](0040-a-lesson-is-brought-up-where-the-person-put-it.md) (accepted) | 2026-12-26 |
+| [0040](0040-a-lesson-is-brought-up-where-the-person-put-it.md) | A lesson with nothing of theirs in it is brought up to what ships, also in a part of a person's own | accepted | 2026-12-26 |
