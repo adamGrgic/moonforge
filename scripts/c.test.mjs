@@ -214,7 +214,8 @@ test('a race is seen however it is written, and atomic adds lose none', () => {
 });
 
 test('the race of the lesson loses adds in every run, and not always as many', () => {
-  const counts = CHANCES.map((chance) => Number(/^(\d+) of 4096000$/m.exec(run(of('cu2-race/race.cu').start, { chance }).output)[1]));
+  // One that is stopped by the clock prints no count, and a computer out of memory can stand still for longer than the ten seconds.
+  const counts = CHANCES.map((chance) => Number(/^(\d+) of 4096000$/m.exec(run(of('cu2-race/race.cu').start, { chance, seconds: 120 }).output)[1]));
   assert.ok(counts.every((one) => one > 0 && one < 4096000), counts.join(' '));
   assert.ok(new Set(counts).size > 5, counts.join(' '));
 });
