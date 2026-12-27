@@ -6,7 +6,7 @@ joins: ai | Building with AI
 ## In the prompt
 A **language model** is a program that writes an answer to the text it is given, its **prompt**. It can get a fact wrong, and it knows nothing of your handbook.
 
-So the passages found are written into the prompt, before the question, with a line to answer from them. The model then has less need to guess. This is **retrieval-augmented generation**, or RAG.
+So the passages found are written into the prompt, before the question, with the instruction to answer from them. The model then has less need to guess. This is **retrieval-augmented generation**, or RAG.
 
 The passages are numbered, so an answer can name its source. Naming is not proof. Both answers printed here name passage 1, and one contradicts it. An answer is **supported** where its passage says what it claims.
 
@@ -362,6 +362,7 @@ def _name(at, floor):
 
 
 check('one that is near enough is found', lambda: _name([0.9, 0.1, 0], 0.9), 'a')
+check('and so is the last of the list, where the first is under the floor', lambda: _name([0, 1, 0], 0.9), 'b')
 check('a score of 0.71 is under a floor of 0.9', lambda: found([1, 1.01, 0], _BOTH, 0.9), None)
 check('and over a floor of 0.5', lambda: _name([1, 1.01, 0], 0.5), 'b')
 check('nothing shared, and any floor above 0', lambda: found([0, 0, 1], _BOTH, 0.1), None)
