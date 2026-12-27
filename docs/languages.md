@@ -273,6 +273,7 @@ simulation in Data structures' "Binary search", and a figure in Computer archite
 The checks are written in the lesson's language, against a small `check` that `src/program.ts` puts before them (`CHECKS`: one for
 Python and one for JavaScript). Each prints `@ok` or `@no` and the check's sentence. Before the first of them `@checks` is printed, which is
 never shown: it tells what the learner's program printed from what its checks do, so that the pictures after Check are the learner's own.
+After the last of them `@checked` is printed, which is never shown either: where the checks began and it did not come, the answer is not right.
 The answer is never given to the app: `packed()` leaves it out of what is packed.
 
 ## 1. One lesson, several programs
@@ -560,7 +561,7 @@ what is different on the real processor." The panel does that both ways:
 
 | Language | The page alone | The app | When it cannot run, it says |
 |---|---|---|---|
-| JavaScript | Yes, with nothing added (below) | In the page too | Only what any program says now, such as "It was stopped: it ran longer than 10 seconds. Is there a loop that never ends?" |
+| JavaScript | Yes, with nothing added (below) | In the page too | Only what any program says now, such as "It was stopped: it ran longer than 10 seconds. Is there a loop that never ends, or is it too slow for so much?" |
 | Python | Once moonforge-48 carries Python in WebAssembly | The engine, with the machine's `python3`, until then | Page alone, before that: "Python is run by the app, and this is its page alone. Open Moonforge itself, or choose JavaScript, which runs here." |
 | C | Once moonforge-48 carries its small C compiler | The engine, with `gcc` | As Python, of C |
 | C++, Rust, Go | No | The engine, with `g++`, `rustc` or `go` | Page alone: as Python, of each. In the app, where the tool is missing: "This computer has no Rust compiler, so this version cannot be run. Python runs here: choose it in the program's head. Moonforge installs nothing itself." |

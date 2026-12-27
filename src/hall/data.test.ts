@@ -172,7 +172,7 @@ test('Python reads back the very same data, whatever stands in the file, from on
     for (const line of [lines.first, lines.second]) assert.doesNotMatch(line, /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u, 'it is one line, with nothing in it that cannot be seen');
     const came = ran('x = 1\n', tests, true, lines);
     assert.equal(came.errors, '');
-    assert.deepEqual(JSON.parse(came.output.replace(/^@checks\n/, '')), setsOf(file, need));
+    assert.deepEqual(JSON.parse(came.output.replace(/^@checks\n/, '').replace(/@checked\n$/, '')), setsOf(file, need));
   }
 });
 

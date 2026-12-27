@@ -138,7 +138,8 @@ test('a check counts also where what was printed before it did not end its line'
   const answer = (output: string) => answerOf(lab, came({ output }));
   const wrong = { right: false, says: 'the first. It gave 1, and should give 2. 1 of 2 are right.' };
   assert.deepEqual(answer('1 2 3 @checks\n@no the first. It gave 1, and should give 2\n@ok the second\n'), wrong);
-  assert.equal(answer('1 2 3 @checks\n@ok the first\n').right, true);
+  assert.equal(answer('1 2 3 @checks\n@ok the first\n@checked\n').right, true);
+  assert.equal(answer('1 2 3 @checks\n@ok the first\n4 5 @checked\n').right, true, 'and so does the mark after the last');
   assert.deepEqual(answer('@checks\n4 5 @no the first. It gave 1, and should give 2\n@ok the second\n'), wrong);
   assert.deepEqual(answer('@checks\n4 5@no the first. It gave 1, and should give 2\n@ok the second\n'), wrong, 'also with no space between');
   assert.deepEqual(readOutput('@checks\n4 5 @no one\n6'), { words: '4 5 \n6', drawings: [], cases: [{ ok: false, says: 'one' }], results: [] });
@@ -164,6 +165,93 @@ test('a wrong answer in Python is told as wrong also where it, or what a check c
     assert.deepEqual(answerOf(lab, came({ output: stdout })), { right: false, says: 'the first. It gave 1, and should give 2. 1 of 2 are right.' }, code);
     assert.doesNotMatch(readOutput(stdout).words, /@/);
   }
+});
+
+test('the line that says all checks were looked at is seen nowhere, also at the end of a line that was not ended', () => {
+  const own = 'hello\n@bars a [1]\n@checks\n';
+  for (const theirs of ['@ok a\n@no b. Not yet.\n', '@ok a\nlooking\n', '@ok a\n4 5 ', '@bars b [2]\n@result {"bad":1}\n', '']) {
+    const read = readOutput(`${own}${theirs}`);
+    for (const end of ['@checked\n', '@checked', '@checked\r\n']) assert.deepEqual(readOutput(`${own}${theirs}${end}`), read, JSON.stringify(theirs + end));
+  }
+  assert.deepEqual(readOutput(`${own}@bars b [2]@checked\n`), readOutput(`${own}@bars b [2]\n`), 'a picture there is drawn');
+  assert.equal(readOutput(`${own}@ok a\n@checked\nbye\n`).words, 'hello\nbye', 'and what is printed after it is words');
+  const says = 'x. It gave 1, and should give @checked';
+  assert.deepEqual(readOutput(`@checks\n4 @no ${says}\n@checked`).cases, [{ ok: false, says }], 'the sentence of a check is whole');
+});
+
+/** What came of a program with its checks after it, run by the computer's own Python, or by the JavaScript that runs these tests. */
+const ranWith = (code: string, lab: Pick<ProgramLab, 'file' | 'tests'>): Came => {
+  const [by, how] = lab.file.endsWith('.py') ? ['python3', '-c'] : [process.execPath, '-e'];
+  const { status, stdout, stderr, error } = spawnSync(by, [how, joined(code, lab)], { encoding: 'utf8' });
+  assert.equal(error, undefined, 'python3 runs the Python checks: put it on the PATH and run the tests again');
+  return came({ output: stdout, errors: stderr, exit: status });
+};
+
+test('an answer that leaves the program before all its checks were looked at is not right, in Python and in JavaScript', () => {
+  const python = { file: 'x.py', tests: 'check("one", lambda: f(1), 1)\ncheck("two", lambda: f(2), 3)\ncheck("three", lambda: f(3), 4)', done: 'Well done.' };
+  const script = { file: 'x.js', tests: "check('one', () => f(1), 1);\ncheck('two', () => f(2), 3);\ncheck('three', () => f(3), 4);", done: 'Well done.' };
+  const asks = 'Does something in it leave the program, as exit() does?';
+  const first = { right: false, says: `It ended before the first check was looked at. ${asks}` };
+  for (const [lab, leavesAt] of [
+    [python, (n: number) => `import sys\ndef f(n):\n    if n == ${n}:\n        sys.exit(0)\n    return n\n`],
+    [python, (n: number) => `def f(n):\n    if n == ${n}:\n        exit()\n    return n\n`],
+    [script, (n: number) => `const f = (n) => (n === ${n} ? process.exit(0) : n);\n`],
+  ] as const) {
+    assert.deepEqual(answerOf(lab, ranWith(leavesAt(2), lab)), { right: false, says: `It ended before every check was looked at, after the check “one”. ${asks}` });
+    assert.deepEqual(answerOf(lab, ranWith(leavesAt(1), lab)), first);
+    assert.deepEqual(answerOf(lab, ranWith(leavesAt(3), lab)), { right: false, says: 'two. It gave 2, and should give 3. 1 of 2 are right.' }, 'a check that is wrong is told, however the run ended after it');
+  }
+  // These leave before their checks begin.
+  assert.deepEqual(answerOf(python, ranWith('def f(n):\n    return n\nexit()\n', python)), first);
+  assert.deepEqual(answerOf(script, ranWith('const f = (n) => n;\nprocess.exit(0);\n', script)), first);
+});
+
+test('checks that silence what prints and do not give it back are all counted, and still end with the mark', () => {
+  const python = { file: 'x.py', tests: 'def quiet():\n    global print\n    print = lambda *_, **__: None\n    return True\ncheck("one", quiet)\ncheck("two", lambda: f(2), 2)', done: 'Well done.' };
+  const script = { file: 'x.js', tests: "check('one', () => ((console.log = () => {}), true));\ncheck('two', () => f(2), 2);", done: 'Well done.' };
+  const right = { right: true, says: 'Well done.', markdown: true };
+  for (const [lab, answer, wrong] of [
+    [python, 'def f(n):\n    return n\n', 'def f(n):\n    return 0\n'],
+    [script, 'const f = (n) => n;\n', 'const f = (n) => 0;\n'],
+  ] as const) {
+    const all = ranWith(answer, lab);
+    assert.equal(all.output, '@checks\n@ok one\n@ok two\n@checked\n');
+    assert.deepEqual(answerOf(lab, all), right);
+    assert.deepEqual(answerOf(lab, ranWith(wrong, lab)), { right: false, says: 'two. It gave 0, and should give 2. 1 of 2 are right.' }, 'a wrong one that comes after it is not lost');
+  }
+  assert.deepEqual(answerOf(python, ranWith('def print(*all):\n    pass\ndef f(n):\n    print(n)\n    return n\n', python)), right, 'a `print` of the learner’s own is theirs alone');
+});
+
+test('an answer that printed more than is kept is not right where a check may be among what was cut, and is told to print less', () => {
+  const lab = { file: 'x.py', tests: 'check()', done: 'Well done.' };
+  const says = 'It printed more than is kept, so not every check could be looked at. Print less, and check it again.';
+  const much = '7\n'.repeat(500_000);
+  for (const output of [`@checks\n@ok one\n${much}`, `@checks\n${much}`, much]) assert.deepEqual(answerOf(lab, came({ output, cut: true })), { right: false, says });
+  assert.equal(answerOf({ file: 'x.c', tests: 'check()' }, came({ output: much, cut: true })).says, says, 'also in a language whose checks print no mark');
+  assert.equal(answerOf(lab, came({ output: `@checks\n@ok one\n@no two. Not yet.\n${much}`, cut: true })).says, 'two. 1 of 2 are right.', 'a check that is wrong is told before that');
+  assert.equal(answerOf(lab, came({ output: `@checks\n@ok one\n${much}@ok two\n@checked\n` })).right, true, 'much, and less than is kept');
+  assert.equal(answerOf(lab, came({ output: '@checks\n@ok one\n@checked\n', errors: much, cut: true })).right, true, 'only the errors were cut');
+});
+
+test('an answer whose time was over is asked whether it is too slow, and told how far its checks had come', () => {
+  const asks = 'Is there a loop that never ends, or is it too slow for so much?';
+  const said = (output: string, isSilent = false) => answerOf({ file: 'x.py', tests: 'check()' }, came({ output, stopped: lateSaid(10, isSilent), exit: null }));
+  assert.deepEqual(said('@checks\n@ok one\n@ok eight numbers\n'), { right: false, says: `It was stopped: it ran longer than 10 seconds, after the check “eight numbers”. ${asks}` });
+  assert.equal(said('@checks\nlooking\n').says, `It was stopped: it ran longer than 10 seconds, in the first check. ${asks}`);
+  assert.equal(said('looking\n').says, `It was stopped: it ran longer than 10 seconds. ${asks}`);
+  assert.equal(said('@checks\n@ok one\n@no eight numbers. It gave 1, and should give 2\n').says, 'eight numbers. It gave 1, and should give 2. 1 of 2 are right.');
+  assert.equal(said('@checks\n@ok one\n', true).says, `It was stopped: it ran longer than 10 seconds, after the check “one”, and what it ran in no longer answered: it may have taken more memory than the browser gives. ${asks}`);
+});
+
+test('a run with neither mark is judged by the checks that came, and a break, a hand and the browser are told as they were', () => {
+  const lab = { file: 'x.py', tests: 'check()', done: 'Well done.' };
+  for (const more of [{}, { cut: true }]) assert.equal(answerOf(lab, came({ output: '@ok one\n', ...more })).right, true, 'one kept from before');
+  assert.equal(answerOf({ file: 'x.c', tests: 'check()' }, came({ output: 'hello\n' })).says, 'Nothing in it could be looked at.');
+  assert.equal(answerOf(lab, came({ output: '@checks\n@ok one\n', exit: 1, errors: 'NameError: no\n' })).says, 'It broke before it ended. NameError: no');
+  for (const [stopped, says] of [
+    [STOPPED, /^It was stopped before it ended, so there is no answer/],
+    [GONE, /^The browser ended it/],
+  ] as const) assert.match(answerOf(lab, came({ output: '@checks\n@no one\n', stopped, exit: null })).says, says);
 });
 
 test('a program that breaks before its checks says what it said, and a run kept from before is shown as it was', () => {
@@ -207,7 +295,7 @@ test('in lessons whose checks call what draws, Check draws what Run draws, as th
         const [ran, read] = [readOutput(printed.split('@checks\n')[0]!), readOutput(printed)];
         assert.deepEqual(read.drawings, ran.drawings, `${file}: ${one.file}`);
         // As it was read before there was a mark.
-        const before = readOutput(printed.replace('@checks\n', ''));
+        const before = readOutput(printed.replace('@checks\n', '').replace(/@checked\n$/, ''));
         assert.deepEqual(read.cases, before.cases, `${file}: ${one.file}`);
         if (JSON.stringify(before.drawings) !== JSON.stringify(ran.drawings)) mended.add(one.file);
       }
@@ -231,7 +319,7 @@ test('an answer is right where every check is, and else the first that is not is
   assert.deepEqual(answerOf(lab, came({ output: '@ok a\n@ok b' })), { right: true, says: 'Well.', markdown: true });
   assert.deepEqual(answerOf(lab, came({ output: '@ok a\n@no b. It gave 2, and should give 3' })), { right: false, says: 'b. It gave 2, and should give 3. 1 of 2 are right.' });
   assert.match(answerOf(lab, came({ exit: 1, errors: 'Traceback:\n  File "main.py", line 2\nNameError: name \'x\' is not defined\n' })).says, /^It broke before it ended\. NameError: name 'x' is not defined$/);
-  assert.match(answerOf(lab, came({ stopped: 'It ran longer than 10 seconds.', exit: null })).says, /never ends\?$/);
+  assert.match(answerOf(lab, came({ stopped: 'It ran longer than 10 seconds.', exit: null })).says, /never ends, or is it too slow for so much\?$/);
   assert.equal(answerOf(lab, came()).right, false);
   assert.match(answerOf(lab, came({ stage: 'build', exit: 1, errors: 'main.c:3:5: error: expected a ;\n   3 | x\n' })).says, /^It could not be built\. main\.c:3:5: error: expected a ;$/);
 });
@@ -273,9 +361,9 @@ test('lines that have to be printed are looked for in their order', () => {
 test('what looks at an answer stands after it, so that its lines keep their numbers', () => {
   const whole = joined('a = 1\nb = 2\n', { file: 'x.py', tests: 'check("a", a, 1)' });
   assert.ok(whole.startsWith('a = 1\nb = 2\n\n'));
-  assert.ok(whole.trimEnd().endsWith('check("a", a, 1)'));
+  assert.match(whole, /\ncheck\("a", a, 1\)\n[^\n]*@checked[^\n]*\n$/, 'and one line more after the last check, which says that all were looked at');
   assert.equal(joined('a = 1', { file: 'x.py' }), 'a = 1');
-  assert.doesNotMatch(joined('int main() {}', { file: 'x.c', tests: 'more' }), /@checks/, 'where there is no check of ours, nothing says where they begin');
+  assert.doesNotMatch(joined('int main() {}', { file: 'x.c', tests: 'more' }), /@check/, 'where there is no check of ours, nothing says where they begin and end');
 });
 
 test('the checks of a JavaScript lesson say which are right, what one gave where it is not, and why one broke', () => {
@@ -284,7 +372,7 @@ test('the checks of a JavaScript lesson say which are right, what one gave where
   const whole = joined('const twice = (n) => n * 2;\n', { file: 'x.js', tests: tests.join('\n') });
   assert.ok(whole.startsWith('const twice = (n) => n * 2;\n\n'));
   runInNewContext(whole, { console: { log: (line: string) => said.push(line) } });
-  assert.deepEqual(said, ['@checks', '@ok four', '@no a list. It gave [2], and should give [3]', '@ok nearly', '@no breaks: ReferenceError: missing is not defined', '@ok true', '@no other names. It gave {"a":1}, and should give {"b":1}']);
+  assert.deepEqual(said, ['@checks', '@ok four', '@no a list. It gave [2], and should give [3]', '@ok nearly', '@no breaks: ReferenceError: missing is not defined', '@ok true', '@no other names. It gave {"a":1}, and should give {"b":1}', '@checked']);
   assert.deepEqual(readOutput(said.join('\n')).cases.map((one) => one.ok), [true, false, true, false, true, false]);
   assert.equal(joined('int main() {}', { file: 'x.c', tests: 'more' }), 'int main() {}\n\n\nmore\n', 'a language with no checks of its own is joined as it was');
 });
@@ -301,6 +389,7 @@ const saidBy = (language: 'py' | 'js', tests: readonly string[]): string[] => {
     said.push(...ran.stdout.trim().split('\n'));
   }
   assert.equal(said.shift(), '@checks', 'where the checks begin is said before the first of them');
+  assert.equal(said.pop(), '@checked', 'and that all were looked at after the last');
   return said;
 };
 /** Whether each check is right. */
@@ -367,6 +456,7 @@ const saidIn = (tests: readonly string[], code = 'const inf = Infinity;\n'): str
   const said: string[] = [];
   runInNewContext(joined(code, { file: 'x.js', tests: tests.join('\n') }), { console: { log: (line: string) => said.push(line) } });
   assert.equal(said.shift(), '@checks');
+  assert.equal(said.pop(), '@checked');
   return said;
 };
 
@@ -589,7 +679,7 @@ test('a program the browser ended is told of memory, and not sent to look for a 
     assert.equal(stopSaid({ stopped }), ` ${stopped}`);
   }
   // Where it may be either, both are said.
-  assert.match(answerOf({ tests: 'check()' }, came({ stopped: lateSaid(10, true), exit: null })).says, /^It was stopped: it ran longer than 10 seconds, and .+ more memory than the browser gives\. Is there a loop that never ends\?$/);
+  assert.match(answerOf({ tests: 'check()' }, came({ stopped: lateSaid(10, true), exit: null })).says, /^It was stopped: it ran longer than 10 seconds, and .+ more memory than the browser gives\. Is there a loop that never ends, or is it too slow for so much\?$/);
   assert.equal(stopSaid({ stopped: lateSaid(10, true) }), ` ${lateSaid(10, true)}`);
   // The line over the output says already how long it ran, and whoever stopped it knows that they did.
   assert.deepEqual([null, STOPPED, lateSaid(10)].map((stopped) => stopSaid({ stopped })), ['', '', '']);
