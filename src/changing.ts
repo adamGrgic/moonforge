@@ -189,8 +189,8 @@ export interface Changing {
   moved?: (name: string, to: string, back: () => void) => void;
   /** Says that something was renamed, with the way to have it back. */
   renamed?: (was: string, now: string, back: () => void) => void;
-  /** Says that new lessons were put in a part, with the way to have them out again. */
-  putIn?: (says: string, back: () => void) => void;
+  /** Says that new lessons were put in a part, by its id, with the way to have them out again. */
+  putIn?: (says: string, back: () => void, part: string) => void;
   /** Whether what the person is asked first in the page is done at once, as a setting says: on unless they turned it off, and not
    *  asked where nothing says. Undo is there either way. */
   free?: () => boolean;
@@ -662,7 +662,7 @@ export const changesOn = ({ places, treeOf, bench, ask, wrote, undone, moved, re
           const came = putNew(places, treeOf, part.id, chosen.map((one) => one.id));
           if (typeof came === 'string') return came;
           made();
-          putIn?.(`${howMany(came.lessons.length)} in ${part.name}`, () => (came.back(), made()));
+          putIn?.(`${howMany(came.lessons.length)} in ${part.name}`, () => (came.back(), made()), part.id);
           return { done: `${came.lessons.map((one) => `${one.title} (id=f-${one.id})`).join(', ')} ${came.lessons.length === 1 ? 'is' : 'are'} in ${part.name} now, and they can undo it.` };
         });
       },

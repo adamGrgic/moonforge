@@ -101,6 +101,8 @@ function page() {
       tabs = make(tabsIn(kept.read(TABBED)));
       tabs.start();
     },
+    /** What the part that is open keeps under a name, gone, as where it was never kept. */
+    forget: (key: string) => keptIn({ ...kept, write: (whole) => void held.delete(whole) }, places.part.id).write(key, ''),
     scroll: (tab: string, to: number) => ((scrolled[tab] = to), tabs.leaving()),
     /** What is shown: the workspace, the lesson open, and the view in front. */
     shown: () => [places.workspace.name, bench.lesson && bench.tree.titleOf(bench.lesson), front()],
@@ -499,16 +501,21 @@ test('after a reload the tab behind is named by what a press on it shows: the pr
   assert.deepEqual([hall.titles.notebook, askedBehind(hall)], ['loose.py', ['loose.py']]);
   hall.press('notebook');
   assert.deepEqual([hall.bench().code?.name, hall.titles.notebook], ['loose.py', 'loose.py']);
-  // With a simulation open the bench begins with the first file of the part, which here is one that nobody had opened.
-  const on = page();
-  const loose = on.bench().tree.add('assembly', 'loose', null, { text: 'li t0, 1' });
-  on.bench().tree.move(loose.id, null, 0);
-  on.puts('simulation');
-  on.reload();
-  assert.equal(on.bench().code?.id, loose.id);
-  assert.equal(on.titles.notebook, 'Read one order');
-  on.press('notebook');
-  assert.deepEqual([...on.shown(), on.titles.notebook], ['Factory', 'Read one order', 'notebook', 'Read one order']);
+  // With a simulation open the bench begins with the file that was open behind it; where none is kept, as before that was, with the first of
+  // the part, which here is one that nobody had opened.
+  for (const isKept of [true, false]) {
+    const on = page();
+    const loose = on.bench().tree.add('assembly', 'loose', null, { text: 'li t0, 1' });
+    on.bench().tree.move(loose.id, null, 0);
+    const was = on.bench().code!.id;
+    on.puts('simulation');
+    if (!isKept) on.forget('moonforge.where');
+    on.reload();
+    assert.equal(on.bench().code?.id, isKept ? was : loose.id);
+    assert.equal(on.titles.notebook, 'Read one order');
+    on.press('notebook');
+    assert.deepEqual([...on.shown(), on.titles.notebook], ['Factory', 'Read one order', 'notebook', 'Read one order']);
+  }
 });
 
 test('a tab behind is named by its lesson again, and shows it, once something else is opened than the program it showed', () => {

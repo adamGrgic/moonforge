@@ -92,6 +92,11 @@ test('new lessons put in, left, undone or put in by another window before leave 
   assert.match(newLessons, /bench\.tell\(\);\n    land\(\);$/);
 });
 
+test('Undo of new lessons that the agent put in leaves the keyboard on their part, or on what the page has in front', () => {
+  const main = readFileSync(new URL('./main.tsx', import.meta.url), 'utf8');
+  assert.match(main, /putIn: \(says, back, part\) => [^\n]*label: 'Undo', run: \(\) => \(staying\(back\), landOn\(part, inFront\)\)/);
+});
+
 test('a key of a line is of every line of Projects, before the same key of the whole app, and of nothing anywhere else', () => {
   const app = new MoonGlass(dock(group('only', ['lesson'])));
   app.contexts.add({ id: 'not-typing', name: 'While nothing is typed', depth: 1, applies: (at) => (at as unknown as { typed?: boolean } | null)?.typed !== true });

@@ -3,6 +3,7 @@
 // the part that is before them, since it is their screen that shows it. Pure but for what it is handed.
 
 import type { ImmediatePanel } from '../../moonglass/src/core/immediate.ts';
+import { typesText } from '../../moonglass/src/core/keyboard.ts';
 import type { SimParam } from '../../moonglass/src/core/simulation.ts';
 import type { SimDo, SimRunState } from '../../moonglass/src/core/simbridge.ts';
 import type { TransportModel } from '../../moonglass/src/core/transport.ts';
@@ -42,16 +43,41 @@ export interface Driving {
   simulation: () => Simulated | null;
   open: (panel: string) => void;
   /** Says to the person that a hint was opened for them, with the Undo that closes it again (`Bench.showHint`). */
-  hinted?: (says: string, back: () => string | null) => void;
+  hinted?: (says: string, back: () => string | null, file: string) => void;
+  /** Told once they undid what the agent was told it did (`was`): what is so `now` is what it is to read. */
+  undone?: (was: string, now: string) => void;
+  /** Whether the lesson that is open is in sight, and not behind something else (`lessonInSight`, seen.ts). */
+  inSight?: () => boolean;
 }
 
-/** Why no hint can be shown of the file that is worked on, in a sentence; null where one can. */
-export function noHint(bench: Bench): string | null {
+/** Why no hint can be shown of the file that is worked on, in a sentence; null where one can. None is opened unseen: not with something
+ *  else in front of its lesson (`isInSight` false), nor with another lesson open than the one the file is of, whose page has none of it. */
+export function noHint(bench: Bench, isInSight = true): string | null {
   const { code } = bench;
   if (!code) return 'There is no code open, so there is no hint to show.';
   const { open, of } = bench.hintsOf(code.id);
   if (!of) return `${code.name} has no hints.`;
+  if (!isInSight) return 'The hints are of the lesson behind this. Go back to it first.';
+  if (!bench.folder.files.some((one) => one.id === code.id)) return `${code.name} is of another lesson than the one that is open. Go back to that one first.`;
   return open.length < of ? null : `Every hint of ${code.name} is open.`;
+}
+
+export interface HintShown {
+  page: Pick<Document, 'activeElement' | 'querySelector'>;
+  frame: (then: () => void) => void;
+}
+const here = (): HintShown => ({ page: document, frame: (then) => void requestAnimationFrame(then) });
+
+/** Brings the hint of a file that was opened last into sight, once it is drawn; the keyboard stays where it is. Where the agent opened it and
+ *  they are writing on that very page, the page stays as well, so that what they write does not go from under them: the notice says that
+ *  the hint is there. */
+export function showsHint(file: string, by: 'person' | 'agent', { page, frame }: HintShown = here()): void {
+  frame(() => {
+    const hint = page.querySelector<HTMLElement>(`.mf-hints[data-file="${file}"] li:last-child`);
+    const at = page.activeElement;
+    if (by === 'agent' && at && typesText(at) && hint?.closest('.nb, .mf-lesson')?.contains(at)) return;
+    hint?.scrollIntoView({ block: 'nearest' });
+  });
 }
 
 /** A value as the agent said it, made what a control holds: a number in its range, a switch, or one of its words. */
@@ -115,7 +141,7 @@ function whole(given: unknown, name: string, most = Infinity): number {
 /** Said where a page is asked for what only a model of the contract has. */
 const PAGE_ONLY = 'This simulation is a page: it has no steps to go back to and no seed. One written to the contract (simContract) has both.';
 
-export const drivesOn = ({ bench, check, run, simulation, open, hinted }: Driving): Act[] => [
+export const drivesOn = ({ bench, check, run, simulation, open, hinted, undone, inSight }: Driving): Act[] => [
   {
     name: 'play',
     takes: 'on=true',
@@ -175,11 +201,19 @@ export const drivesOn = ({ bench, check, run, simulation, open, hinted }: Drivin
     shows: true,
     says: 'Opens the next hint of the program they work on, as Show a hint under Check my answer does; they can undo it. screen.md says how many are open of how many. Where they are stuck and a hint is left, offer it, and open it only once they say yes or ask for one.',
     run: () => {
-      const why = noHint(bench);
+      const why = noHint(bench, inSight?.());
       if (why) return why;
-      const { n, of, words, back } = bench.showHint(bench.code!.id)!;
-      hinted?.(`The agent opened hint ${n} of ${of}`, back);
-      return { done: `Hint ${n} of ${of} is open: ${words}` };
+      const { id } = bench.code!;
+      const { n, of, words, back } = bench.showHint(id)!;
+      const done = `Hint ${n} of ${of} is open: ${words}`;
+      // What it was told here is in what it reads until it does something else: once the hint is closed, that is what it is told.
+      const undo = () => {
+        const stays = back();
+        if (stays === null) undone?.(done, `They closed hint ${n} of ${of} again with Undo: it is not open now.`);
+        return stays;
+      };
+      hinted?.(`The agent opened hint ${n} of ${of}`, undo, id);
+      return { done };
     },
   },
   {

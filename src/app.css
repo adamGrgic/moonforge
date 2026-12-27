@@ -1710,9 +1710,9 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
   height: 100%;
 }
 
-/* In a panel too narrow for one line of it, nothing of what plays it is cut off: the line of time gives way first, down to its least, then
-   the speeds go under it, and what the page's own buttons leave no room for goes to a line of its own. It is told to begin at its least
-   (`min-content`) and grow, so that it stays on one line for as long as it can. */
+/* In a panel too narrow for one line of it, nothing of the bar is cut off. What plays the simulation, from Start again to the speeds, is kept
+   together: where it does not fit whole beside the simulation's own buttons, it goes to a line of its own. Only where that line is too
+   narrow as well do the speeds go under the rest. */
 .played-bar {
   display: flex;
   flex-wrap: wrap;
@@ -1720,10 +1720,24 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
   row-gap: 4px;
 }
 
-.played-bar > .mg-transport {
-  flex: 1 1 min-content;
+/* By the baseline, Start again stays level with the first of the buttons beside it, and not between two lines of them. */
+.played-run {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: baseline;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.played-run > .mg-tbtn {
+  flex: none;
+}
+
+.played-run > .mg-transport {
+  flex: 1 1 auto;
   flex-wrap: wrap;
   row-gap: 4px;
+  min-width: 0;
 }
 
 .played-bar .mg-speeds {
@@ -1740,7 +1754,7 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
 }
 
 /* The kit fills what stands on its play buttons; this one is a line. */
-.played-bar > .mg-tbtn svg {
+.played-run > .mg-tbtn svg {
   fill: none;
   stroke: currentcolor;
   stroke-width: 2px;
@@ -2550,10 +2564,11 @@ html:root {
 
 
 /* Nothing on the page scrolls sideways, Ask open or not: the column beside the notebook gives up room before the notebook does, and the
-   notebook's head wraps (a line's note for screen readers is held inside its line by the kit's Outline). */
+   notebook's head wraps (a line's note for screen readers is held inside its line by the kit's Outline). In a window too narrow for the
+   three, the column is what is left beside the index and the notebook's 300px, so that no line in it ends past the window's edge. */
 .pg-side {
   flex: 0 1 380px;
-  min-width: 280px;
+  min-width: min(280px, 100% - 300px);
 }
 .pg-main {
   min-width: 300px;

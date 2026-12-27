@@ -1,10 +1,12 @@
 import { test } from 'node:test';
 import type { OutlineNode } from '../../moonglass/src/core/outline.ts';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { groupOf, groups, views } from '../../moonglass/src/core/dock.ts';
 import { info } from './info.ts';
 import { hasRunBar, piecesOf, ranAll } from './notebook.ts';
 import { close, dock as docked, group } from '../../moonglass/src/core/dock.ts';
+import { NARROW } from './narrowed.ts';
 import { doneIn } from './progress.ts';
 import type { Cell } from './page.ts';
 import { atLevel, bareBelow, cellName, cellStands, sectionFor, shownName, indexed, levelOf, readingAt, besideFor, besideOf, laidOf, blanksIn, heldIn, holderOf, isPageTab, closable, fillBlank, focusOf, isBlank, isPage, nextBlank, notStepped, RUN_BUTTON, STALE_PICTURE, openOnPage, pageDock, sectionOf, sectionLine, sectionsOf, shownOf, withSections } from './page.ts';
@@ -152,6 +154,21 @@ test('the column beside follows the kind of piece: registers and output for asse
   assert.equal(shownOf('assembly', 'output'), 'output');
   assert.equal(shownOf('shader', 'output'), 'picture', 'a tab the piece has not falls back to its first');
   assert.equal(shownOf(null, 'output'), null);
+});
+
+test('the index, the lesson and what it comes to fit beside each other in any window wider than one column, so that no line of the output is cut off', () => {
+  const css = readFileSync(new URL('./app.css', import.meta.url), 'utf8');
+  /** What a rule says last of something, as a browser takes it. */
+  const said = (rule: string, what: RegExp) => [...css.matchAll(new RegExp(`^\\.${rule} \\{([^}]*)\\}`, 'gm'))].flatMap((one) => what.exec(one[1]!)?.[1] ?? []).at(-1) ?? '';
+  const index = Number(said('pg-left', /flex: 0 0 (\d+)px/));
+  const lesson = Number(said('pg-main', /min-width: (\d+)px/));
+  const least = said('pg-side', /min-width: ([^;]+);/);
+  const [most, rest] = [Number(/(\d+)px/.exec(least)![1]), Number(/100% - (\d+)px/.exec(least)?.[1])];
+  for (const wide of [NARROW + 1, 820, 879, 880, 1200]) {
+    const side = Math.min(most, Number.isNaN(rest) ? most : wide - index - rest);
+    assert.ok(side > 0 && index + lesson + side <= wide, `in ${wide}: ${index}, ${lesson} and ${side}`);
+  }
+  assert.match(css, /\.mf-printed \{[^}]*white-space: pre-wrap;[^}]*overflow-wrap: anywhere;/, 'and a long line is wrapped there, as where there is more room');
 });
 
 test('a panel opened by its key on the page is a tab of the column where it is one', () => {

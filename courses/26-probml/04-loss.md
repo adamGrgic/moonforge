@@ -751,6 +751,7 @@ def stable_loss(scores, right):
     return loss(scores, right)
 
 
+# Where this prints -0.0, it is 0, with the minus sign Python kept.
 print('sure and right:', stable_loss([1000, 0], 0))
 print('sure and wrong:', stable_loss([1000, 0], 1), ' where loss says', loss([1000, 0], 1))
 ```

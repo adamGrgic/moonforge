@@ -14,7 +14,7 @@ import { diagramWords, figuresIn, learnIn, simWords, visualsIn, withoutVisuals }
 import { asData } from './hall/file.ts';
 import { titleOf } from './names.ts';
 import { type Dock, groupOf } from '../../moonglass/src/core/dock.ts';
-import { isBlank, pagesOf } from './page.ts';
+import { isBlank, isPageTab, pagesOf } from './page.ts';
 import { aloneIn } from './projectlines.ts';
 import { ANSWER_AGAIN } from './steps.ts';
 import type { Code, Component } from './tree.ts';
@@ -220,6 +220,14 @@ export interface InSight {
 export function sightOf(state: Dock, paged: boolean): InSight {
   const front = paged ? (pagesOf(state)?.active ?? null) : null;
   return { front, beside: ['made', 'artifacts'].filter((one) => one !== front && groupOf(state.root, one)?.active === one) };
+}
+/** Whether the lesson that is open is in sight, with its checks and its hints: a tab of the page that shows one is in front, or the Lesson
+ *  panel is. `blank` says whether a tab opened by + holds none yet. With the panels chosen in View it is not asked: they lie as the person
+ *  laid them. */
+export function lessonInSight(state: Dock, paged: boolean, blank: (tab: string) => boolean): boolean {
+  if (!paged) return true;
+  const front = pagesOf(state)?.active ?? null;
+  return (isPageTab(front) && !(isBlank(front) && blank(front!))) || groupOf(state.root, 'lesson')?.active === 'lesson';
 }
 /** What the panels beside show by themselves (`aloneIn`, as the index's own line of what is in front goes by), each once. */
 const alongside = (bench: Bench, { front, beside }: InSight): Component[] => {

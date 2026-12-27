@@ -579,7 +579,7 @@ for tokens in [1000, 8000, 32000, 128000]:
     print(f'7B, {tokens} tokens: {cache_gb(32, 4096, tokens, 16):.2f} GB of cache')
 ```
 ```python tests
-check('one token, one layer', lambda: cache_gb(1, 1000, 1, 8), 2e-6)
+check('a million tokens, one layer, rows of 1000 at 8 bits', lambda: cache_gb(1, 1000, 1000000, 8), 2.0)
 check('7B, 8000 tokens at 16 bits', lambda: cache_gb(32, 4096, 8000, 16), (2 * 32 * 4096 * 8000 * 2) / 1e9)
 check('8 bits keep half', lambda: cache_gb(32, 4096, 8000, 8) * 2, cache_gb(32, 4096, 8000, 16))
 ```
