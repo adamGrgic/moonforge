@@ -116,9 +116,10 @@ test('a lesson marks a machine and presses nothing, a press is a person’s, and
   assert.match(panel, /useEffect\(\(\) => \(player \? picked\.follow\(player, \(\) => toBox\('\.hall-said'\)\) : undefined\), \[player\]\);/);
 });
 
-test('the sentence of the minute stands after the signs, clear of the tips that open under the bar, and not over the bar', () => {
+test('with signs or without, what comes after the bar leaves the room of a tip, and the sentence of the minute stands after the signs', () => {
   assert.match(code('./panel.tsx'), /<TransportBar [^\n]*\s*<\/div>\s*(\{\}\s*)?\{signs\.length > 0 && \(\s*<ul class="hall-signs"[\s\S]*?<\/ul>\s*\)\}\s*<MinuteSaid /);
-  assert.match(rule('.hall-transport + .hall-says'), /margin-top: calc\(41px \* var\(--mg-size\)\);/, 'where there are no signs their room is left free');
+  assert.match(rule('.hall-transport + :is(.hall-signs, .hall-says)'), /margin-top: calc\(41px \* var\(--mg-size\)\);/, 'the signs, or the sentence where there are none, stand clear of the tips');
+  assert.match(rule('.hall-signs'), /margin: 0;/, 'and the signs have no room over them of their own');
 });
 
 test('a box the keyboard reaches is brought in whole with the least scrolling, and under a mouse the floor stays where it is', () => {

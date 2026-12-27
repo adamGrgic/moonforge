@@ -394,13 +394,13 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px 18px;
-  margin: 12px 0 0;
+  margin: 0;
   padding: 0;
   color: var(--mg-dim);
   list-style: none;
 }
-/* With no signs between them, the sentence of the minute leaves the room of a row of them: the tips of the bar open there. */
-.hall-transport + .hall-says {
+/* What comes right after the bar, the signs or the sentence of the minute, leaves the room of a tip: the tips of the bar open there. */
+.hall-transport + :is(.hall-signs, .hall-says) {
   margin-top: calc(41px * var(--mg-size));
 }
 .hall-signs li {
