@@ -385,7 +385,7 @@ check('four bits, -1 + -1', lambda: tuple(add('1111', '1111')), ('1110', False))
 check('sixteen bits', lambda: tuple(add('0111111111111111', '0000000000000001')), ('1000000000000000', True))
 ```
 ```done
-It does not: -1 + 1 is 0, and the bit that fell off the top was no part of the answer. A bit carried out and an overflow are two things, and taking one for the other is an old mistake. The next parts of this course are not written yet.
+It does not: -1 + 1 is 0, and the bit that fell off the top was no part of the answer. A bit carried out and an overflow are two things, and taking one for the other is an old mistake. The next part, "Numbers with a point", is about the numbers a model's weights are.
 ```
 ```python answer
 def add(a, b):
