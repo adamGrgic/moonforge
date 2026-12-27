@@ -208,7 +208,7 @@ def cut_at(row, most):
 
 # Count the pairs
 ## Pairs of neighbours
-A text is a long row of bytes, and a longer row is more work for a model. To shorten it, look first for what comes again and again.
+In Pieces of words you joined letters: here you join bytes. The longer their row, the more work for a model. To shorten it, look for what comes again and again.
 
 Take two bytes that stand side by side: a **pair**. In `the` the pairs are `th` and `he`: each byte with the one after it.
 
@@ -314,7 +314,7 @@ With the rule, as the step before counted them, the commonest pairs of the text 
 | sa | 2 |
 | on | 2 |
 
-Count them all, spaces too. Before you run it, read the text again, and say in `SPANNING` how many of the seven commonest pairs will hold a space.
+Count them all, spaces too. Before you run it, read the text again, and say in `SPANNING` how many of the seven commonest pairs will hold a space. The seventh place is a tie: of pairs that come equally often, the one that comes first in the text has it.
 
 > **Then.** Write `count_all(row)`, which counts every pair, and say in `SPANNING` how many of the seven commonest hold a space.
 
@@ -567,7 +567,8 @@ _row = bytes_of('aaabaab')
 for _a, _b, _new in [(97, 97, 256), (97, 98, 257), (256, 98, 258)]:
     _row = join(_row, _a, _b, _new)
 check('written down', lambda: len(BY_HAND) > 0)
-check('as the three joins give it', lambda: BY_HAND, _row)
+# The row may stand in round brackets or in square ones.
+check('as the three joins give it', lambda: list(BY_HAND), _row)
 ```
 ```done
 256 257 258. After the first join the third 97 was left alone, and it joined the 98 after it. One join changes what the next one finds.
@@ -594,6 +595,26 @@ def join(row, a, b, new):
 
 
 BY_HAND = [256, 257, 258]
+```
+```python answer in-round-brackets
+def bytes_of(text):
+    return list(text.encode('utf-8'))
+
+
+def join(row, a, b, new):
+    out = []
+    i = 0
+    while i < len(row):
+        if i + 1 < len(row) and row[i] == a and row[i + 1] == b:
+            out.append(new)
+            i += 2
+        else:
+            out.append(row[i])
+            i += 1
+    return out
+
+
+BY_HAND = (256, 257, 258)
 ```
 
 ## From the left, or the right?
@@ -772,6 +793,8 @@ def one_round(text):
 The same round on other writing. In Russian most letters are two bytes, and in Hindi three, and the letters of one script share their first bytes.
 
 So what will the first piece be? In `кот и кошка`, and in `मेरा नाम`, will it spell a letter, or something less? Decide, then run.
+
+`one_round` gives back the new row, and not the pair. So take what you need of it, and write it again here.
 
 > **Then.** Write `first_piece(text)`: the two numbers the round joins into piece 256, or `None` where it joins none.
 
