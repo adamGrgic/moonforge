@@ -713,7 +713,7 @@ def turn_round(a):
 ## Room, measured
 Room can be measured. Python's `tracemalloc` says the most memory that was taken while it watched.
 
-`move_zeros(a)` moves every 0 to the end, and keeps the other numbers in their order. The way that comes first to mind builds a new list. Here the check watches, and allows a few thousand bytes: a new list of 100,000 takes 800,000.
+`move_zeros(a)` moves every 0 to the end, and keeps the other numbers in their order. The way that comes first to mind builds a new list. Here the check watches, and allows a few thousand bytes: a new list of 100,000 takes hundreds of thousands.
 
 Two fingers again, but both go the same way. One reads every number. The other says where the next one that is not 0 is to be written.
 

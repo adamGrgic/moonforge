@@ -7,7 +7,7 @@ Each problem from here on needs several parts of this project at once. They stan
 
 - **The words settle it.** They name the function to write, what it is given and what it gives, how large that can be, and one case worked through.
 - **Check my answer tries many cases.** Small ones that are easy to get wrong come first, then long ones. A program that knows only the example is found out.
-- **Some lists are long.** For those, n² steps is too slow: it runs past the ten seconds a run may take, and is stopped. One walk, or n log n, ends well within one.
+- **Some lists are long.** For those, n² steps is too slow: it runs past the ten seconds a run may take, and is stopped. One walk, or n log n, ends long before that.
 
 Where a case goes wrong, work it by hand before you change the code.
 

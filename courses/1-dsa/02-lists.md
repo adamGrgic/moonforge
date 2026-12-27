@@ -313,7 +313,7 @@ def pair(a, target):
 ```
 
 ## Three that add up
-Now three numbers that add up to the target. Three loops find them in O(n³), as `triple` does below. It is right, and on 800 numbers it takes a few seconds.
+Now three numbers that add up to the target. Three loops find them in O(n³), as `triple` does below. It is right, and on 800 numbers it tries 85 million threes.
 
 You have a way to find **two** that add up in one pass. So fix the first number, and look for the other two in what comes after it.
 
@@ -519,7 +519,7 @@ def averages(a, k):
 ## Count, do not look again
 The same window works for counting. Here is a string of 300,000 letters, the four letters of DNA. How many stretches of 30,000 letters hold at least 7,600 Gs?
 
-`rich` cuts out each window and counts it afresh. It is right, and takes about a second. The check gives it twice as much: 600,000 letters, and windows of 60,000.
+`rich` cuts out each window and counts it afresh. It is right, and reads eight thousand million letters to do it. The check gives it a string twice as long, 600,000 letters, and windows of 60,000.
 
 - What changes in the count when the window moves on by one?
 - Only two letters: the one that comes in and the one that goes out.
