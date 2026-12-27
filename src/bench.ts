@@ -68,6 +68,13 @@ function folderOf(tree: Tree, one: Component | null): Folder {
   const all = folder ? tree.children(folder.id) : one && one.in === null && wholeOf(tree) ? tree.children(null) : one ? [one] : [];
   return { folder, lesson: all.find((each) => each.kind === 'lesson' && !isOwn(each)) ?? null, files: all.filter(isCode) };
 }
+/** The files that are cells of a lesson on its page, whether it is open or not. Of two lessons in one folder they are the first one's. */
+export const filesOf = (tree: Tree, lesson: Component): Folder['files'] => {
+  const folder = folderOf(tree, lesson);
+  return folder.lesson?.id === lesson.id ? folder.files : [];
+};
+/** Whether a file is a cell of a lesson, by the same rule; the files beside it in its folder are if it is. */
+export const isCell = (tree: Tree, file: Component): boolean => folderOf(tree, file).lesson !== null;
 /** The lab a file is itself, where it is one: a step's own, and not that of the lesson it stands in. */
 const labFor = (tree: Tree, file: string): Lab | null => {
   const one = tree.get(file);

@@ -4,13 +4,12 @@
 import { groupOf } from '../../moonglass/src/core/dock.ts';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import type { Bench } from './bench.ts';
-import { piecesOf } from './notebook.ts';
-import { LEVEL, levelOf, readingAt, sectionsOf } from './page.ts';
+import { LEVEL, levelOf, readingAt } from './page.ts';
 import type { PageFocus } from './pageview.tsx';
 import type { Places } from './places.ts';
 import { DONE, doneIn, markDone } from './progress.ts';
+import { openedIn } from './projectlines.ts';
 import { lineOf, projectLine } from './projects.tsx';
-import type { Code } from './tree.ts';
 
 export interface IndexOn {
   app: MoonGlass;
@@ -32,16 +31,7 @@ export interface IndexOn {
 export function pageIndex(on: IndexOn) {
   const { app, bench, places, kept, focus, paged, frontTab, pageNow } = on;
   // The page's tree: the projects, with the open lesson's sections under its line, as a wiki's side tree runs into a page's headings.
-  const sectionsNow = () => {
-    const { folder, lesson: open, files } = bench.folder;
-    if (!open) return { lesson: null, under: [], all: [] };
-    const all = sectionsOf(piecesOf(bench.inWords(bench.codeOf(open.id), open, true), files.map(({ id, kind, name }) => ({ id, kind: kind as Code, name, text: bench.codeOf(id) }))), bench.tree.isExample);
-    const here = places.part.id;
-    // Every folder round it is open, however deep it lies: a course joined as one part holds its own parts as folders of lessons.
-    const round: string[] = [];
-    for (let at = folder ?? null; at; at = bench.tree.get(at.in) ?? null) round.push(lineOf(here, at.id));
-    return { lesson: lineOf(here, open.id), under: [lineOf(here, open.id), lineOf(here), projectLine(places.project.id), ...round], all };
-  };
+  const sectionsNow = () => openedIn(places, bench);
   /** Where a section begins on the page that is drawn: its cell. */
   const anchorOf = (section: ReturnType<typeof sectionsNow>['all'][number]): HTMLElement | null => (pageNow()?.querySelectorAll<HTMLElement>('.nb-piece') ?? [])[section.piece] ?? null;
   // The index of one big page: the level the tree is at, and the section being read, which it marks as the page is scrolled.
