@@ -4,13 +4,13 @@ project: reading2 | 2 · Is it true?
 # Beside what was it measured?
 A new method is measured beside an older one, its baseline. The gap between the two is the paper's result, so how the baseline was treated matters.
 
-Every method has **settings**: numbers that somebody chooses before it is run, such as how long it learns. A good one can be worth several points. Looking for it is called **tuning**.
+Every method has **settings**: numbers that somebody chooses before it is run, such as how long it learns. A good one can be worth several points. Looking for it is **tuning**.
 
-A note under the made-up paper's table says that Lantern was tried with six settings, and the best was kept. Plain was run once, at the setting it came with.
+A note under the made-up paper's table says that Lantern was tried with six settings, and the best was kept. Plain, Reed and Kite each had one setting, the one they came with.
 
-Run it. The lines are the scores of the two methods at the six settings, on Birds. The paper's gap is from the top of one to the left end of the other.
+Run it. The lines are the two methods’ scores at the six settings, on Birds. The paper's gap is from the top of Lantern's line to the left end of Plain's.
 
-**In practice.** Papers call settings **hyperparameters**. A careful paper chooses them on **validation** examples: some kept apart, never those its final scores come from. Here both lists are final scores, so even a fair best of six is chosen on the pictures it is judged on.
+**In practice.** Papers call settings **hyperparameters**. A careful paper chooses them on **validation** examples: some kept apart, never those its final scores come from. Here both lists are final scores, so even with both tuned, each best was picked on the pictures it is judged on.
 
 > **Try it.** Decide first how much of the 6.9 is left once both are tuned. Then write `fair`: our best score less their best.
 
@@ -47,7 +47,7 @@ check('the scores of Lantern stay in the order of the settings', lambda: (fair(L
 check('and so do those of Plain', lambda: (fair(LANTERN, PLAIN), PLAIN)[1], [71.2, 73.9, 76.0, 75.1, 72.4, 70.3])
 ```
 ```done
-6.9 became 2.1: over two thirds of the claim was the tuning. And Kite and Reed were run once too, so the 1.6 of part 1 is owed the same question: tuned Plain, at 76.0, is already within 0.5 of Kite. When you read a gap, ask whether the baseline was run with the same care, on the same data.
+6.9 became 2.1: over two thirds of the claim was the tuning. And Kite and Reed had one setting too, so the 1.6 of part 1 is owed the same question: tuned Plain, at 76.0, is already within 0.5 of Kite. When you read a gap, ask whether the baseline was run with the same care, on the same data.
 ```
 ```python answer
 SETTINGS = [1, 2, 3, 4, 5, 6]
@@ -136,9 +136,9 @@ print(f'The mean of Lantern less the mean of Kite: {gap:.1f} points.')
 ## How far apart the runs are
 Lantern's runs alone go from 68.1 to 70.2, 2.1 apart. So a gap between one run and another smaller than that says nothing: another seed could turn it round. That is a strict rule of thumb.
 
-A mean moves less than one run does, so for means the rule is too strict. Count instead. Take one run of Lantern and one of Kite, every way there is: 5 times 5 is 25 pairs. Count who is ahead in each. The 25 reuse the same ten runs, so they are not 25 new tries.
+A mean moves less than one run does, so for means the rule is too strict. Take each run of Lantern with each of Kite: 5 times 5 is 25 pairs. Count who is ahead in each. The 25 reuse the same ten runs, so they are not 25 new tries.
 
-The program also deals the ten scores into two fives, every way there is, as if the method made no difference.
+The program also deals the ten scores into two fives, every way there is, as if the method made no difference. If many deals put the means 0.4 apart, chance alone does that easily.
 
 **In practice.** A ± beside a score, or error bars on a figure, can show how much the runs differ or how uncertain their mean is. Look for which one the paper gives before comparing two methods.
 
@@ -149,6 +149,7 @@ from itertools import combinations
 
 
 # Of every pair of one run of ours and one run of theirs, how many have ours higher.
+# A level pair counts for neither, so the two counts need not come to 25.
 def ahead(ours, theirs):
     return 0
 
@@ -186,7 +187,7 @@ check('every run of ours beside every run of theirs', lambda: ahead([5, 6], [1, 
 check('one of two', lambda: ahead([3, 1], [2]), 1)
 ```
 ```done
-Kite is ahead in 16 pairs of 25, Lantern in 8, and one is level: the paper's table showed one of the 8. And 102 deals of 252 put the means 0.4 apart or more, with no method behind them at all. Five runs cannot say which is ahead. Look for how many runs a number is from, and whether it is their mean or their best.
+Kite is ahead in 16 pairs of 25, Lantern in 8, and one is level: the paper's table showed one of the 8. And 102 deals of 252 put the means 0.4 apart or more, with no method behind them at all. These runs cannot say which is ahead. Look for how many runs a number is from, and whether it is their mean or their best.
 ```
 ```python answer
 RUNS = {
@@ -392,7 +393,7 @@ Trying eight tasks and showing the best three is **picking**, in the papers' own
 
 Run it. The bars are the eight gaps, and the three in the paper's table are marked. Guess first how many of the eight Lantern won.
 
-> **Try it.** Write `top`: the `k` largest numbers of a list, the largest first. Are the three in the paper the top three?
+> **Try it.** Write `top`: the `k` largest numbers of a list, the largest first. The output shows whether those are the paper's three.
 
 ```python start shown.py id=reading2-shown-py
 # The gap on each task that Lantern was tried on: its score less the best of the others.
@@ -498,6 +499,7 @@ METHODS = [
 # The name of the best scorer whose time is no more than the deadline; None where none is.
 # Of one method, one['score'] is its score. Where none is in time there is no best to look at:
 # max of an empty list stops the program, and so does asking None for its score.
+# max by itself cannot compare two methods either. A loop can keep the best one so far.
 def pick(methods, deadline):
     return None
 
@@ -518,6 +520,7 @@ _two = [
 ]
 check('the best scorer, not the fastest', lambda: pick(_two, 3), 'B')
 check('the best scorer, wherever it stands', lambda: pick(_two[::-1], 3), 'B')
+check('the best scorer, not the slowest that is in time', lambda: pick([{'name': 'C', 'score': 7, 'time': 3}] + _two, 3), 'B')
 check('the list it was given stays as it was', lambda: (pick(_two, 3), [one['name'] for one in _two])[1], ['B', 'A'])
 check('and so does the list of the four', lambda: (pick(METHODS, 3), [one['name'] for one in METHODS])[1], ['Plain', 'Reed', 'Kite', 'Lantern'])
 ```
@@ -545,4 +548,30 @@ print('@bars time-for-one-picture', [one['time'] for one in METHODS])
 print('One picture by Lantern takes as long as', round(3.6 / 0.3), 'by Plain.')
 for deadline in [5, 2, 1, 0.1]:
     print('Within', deadline, 'thousandths of a second:', pick(METHODS, deadline))
+```
+```python answer max-with-a-key
+METHODS = [
+    {'name': 'Plain', 'score': 71.2, 'time': 0.3},
+    {'name': 'Reed', 'score': 74.8, 'time': 0.5},
+    {'name': 'Kite', 'score': 76.5, 'time': 1.4},
+    {'name': 'Lantern', 'score': 78.1, 'time': 3.6},
+]
+
+
+def pick(methods, deadline):
+    in_time = [one for one in methods if one['time'] <= deadline]
+    return max(in_time, key=lambda one: one['score'])['name'] if in_time else None
+```
+```python fails the-slowest-in-time
+METHODS = [
+    {'name': 'Plain', 'score': 71.2, 'time': 0.3},
+    {'name': 'Reed', 'score': 74.8, 'time': 0.5},
+    {'name': 'Kite', 'score': 76.5, 'time': 1.4},
+    {'name': 'Lantern', 'score': 78.1, 'time': 3.6},
+]
+
+
+def pick(methods, deadline):
+    in_time = [one for one in methods if one['time'] <= deadline]
+    return max(in_time, key=lambda one: one['time'])['name'] if in_time else None
 ```
