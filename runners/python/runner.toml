@@ -1,0 +1,30 @@
+# Python in the page: what it is, and the files it is started from by python.mjs. The files are in no repository. Whoever builds Moonforge
+# brings them by their own word, and each is held to its size and SHA-256 here (docs/one-download.md, "Python").
+# Another version is new files, new sums, and the line BUILT in python.mjs.
+
+name = "Pyodide"
+version = "314.0.8"
+language = "Python 3.14.2"
+endings = ["py"]
+source = "https://github.com/pyodide/pyodide"
+licence = "Its text has not been read yet, nor those of Python and of the libraries built into it. It is read and quoted before any of this is given out."
+
+[[files]]
+name = "pyodide.mjs"
+size = 17758
+sha256 = "1bb8cc14f9405aaa7cd4e00c12edd0a8539de9cc026618d6ee5a9663f367dc70"
+
+[[files]]
+name = "pyodide.asm.mjs"
+size = 1250259
+sha256 = "22514b8be6980e28a02c8b1d6387ce8dfe666fc4edf8d547cff5dce29ff4d972"
+
+[[files]]
+name = "pyodide.asm.wasm"
+size = 9597892
+sha256 = "e14d49ceca9b4a0e274ea918f3a898de2d3880b6e5573a6cfe1a2267ecc70329"
+
+[[files]]
+name = "python_stdlib.zip"
+size = 2545550
+sha256 = "2bd3394a145bfbbe5bbc9d9d6ab9136abbb986c6fef6c142b3a2962227aa5c28"

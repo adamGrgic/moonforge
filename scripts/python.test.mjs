@@ -1,12 +1,13 @@
 // Python as the page runs it (runners/python), in a worker of Node's with a stack as small as a browser's. The tests of Python itself need
-// the four files of Pyodide, which are in no repository: they are looked for in .bench/pyodide/, and skipped where they are not there. What
+// the four files of Pyodide, which are in no repository: they are looked for in dist/pyodide/, and skipped where they are not there. What
 // is round them, one worker for each program, the clock, and the words for what breaks, is tried with a stand-in of our own that is started
 // the same way, and whose programs are JavaScript.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { filesIn, pythons } from '../runners/python/node.mjs';
@@ -18,8 +19,8 @@ const ROOT = join(import.meta.dirname, '..');
 
 const STAND_IN = {
   'pyodide.mjs': `export const version = '0.0.1';
-export async function loadPyodide({ indexURL }) {
-  const module = await globalThis._createPyodideModule();
+export async function loadPyodide({ indexURL, createPyodideModule }) {
+  const module = await createPyodideModule();
   for (const name of ['pyodide.asm.wasm', 'python_stdlib.zip']) if ((await (await fetch(indexURL + name)).text()) !== 'of ' + name) throw new Error('it was given another ' + name);
   const out = {};
   const print = (to) => (text) => void out[to].write(new TextEncoder().encode(text + '\\n'));
@@ -137,8 +138,8 @@ test('with --page the check runs a lesson in Python as the page does, and warns 
   assert.match(without.lines[0], /^1 lessons in 1 parts, 0 wrong\. The slowest: /);
 });
 
-const CORE = join(ROOT, '.bench/pyodide');
-const skip = FILES.every((name) => existsSync(join(CORE, name))) ? false : 'the four files of Pyodide are in no repository, and are not in .bench/pyodide/ here';
+const CORE = join(ROOT, 'dist/pyodide');
+const skip = FILES.every((name) => existsSync(join(CORE, name))) ? false : 'the four files of Pyodide are in no repository, and are not in dist/pyodide/ here';
 /** Python itself, told of `stack`: its own number unless another is said. */
 const real = (stack) => pythons(filesIn(CORE), { most: 4, ...(stack === undefined ? {} : { stack }) });
 
@@ -168,12 +169,18 @@ test('a chain of 200,000 is let go, and lru_cache and __repr__ without end say R
   }
 });
 
-test('lists nested 200,000 deep go deeper than the page can, which is said, and the next program runs', { skip }, async () => {
+test('lists nested 200,000 deep go deeper than the page can where they are let go, which is said, and the next program runs; shown or compared they are a RecursionError', { skip }, async () => {
   const python = real();
-  const deep = await python.run('print("before")\nall = []\nfor _ in range(200_000):\n    all = [all]\nprint(all == [all])\nall = None\nprint("after")\n');
-  assert.deepEqual([deep.output.split('\n')[0], deep.exit, deep.stopped], ['before', 1, null]);
-  assert.ok(deep.errors.endsWith(`${TOO_DEEP}\n`), deep.errors);
-  assert.equal((await python.run('print("fine")')).output, 'fine\n');
+  const nested = (then) => python.run(`all = []\nfor _ in range(200_000):\n    all = [all]\nprint("before")\n${then}\nprint("after")\n`);
+  const [gone, shown, compared] = await Promise.all([nested('all = None'), nested('repr(all)'), nested('all == [all]')]);
+  // What it had printed is all there is of its output, and no word of Pyodide's own about where it broke.
+  assert.deepEqual([gone.output, gone.errors, gone.exit, gone.stopped], ['before\n', `${TOO_DEEP}\n`, 1, null]);
+  for (const one of [shown, compared]) {
+    assert.deepEqual([one.output, one.exit], ['before\n', 1]);
+    assert.match(one.errors, /^RecursionError: /m);
+  }
+  // A program that prints such words itself, and does not break, loses none of them.
+  assert.equal((await python.run('print("Stack (most recent call first):")\nprint("fine")')).output, 'Stack (most recent call first):\nfine\n');
 });
 
 test('a program without end is stopped after ten seconds, and the next one runs', { skip }, async () => {
@@ -182,6 +189,18 @@ test('a program without end is stopped after ten seconds, and the next one runs'
   assert.deepEqual([came.output, came.exit, came.stopped], ['before\n', null, 'It ran longer than 10 seconds.']);
   assert.ok(came.ms >= 10_000 && came.ms < 13_000, `${came.ms} ms`);
   assert.equal((await python.run('print("fine")')).output, 'fine\n');
+});
+
+/** The files runner.toml names, each with its size and sum. */
+const written = () => [...readFileSync(join(ROOT, 'runners/python/runner.toml'), 'utf8').matchAll(/^name = "(.+)"\nsize = (\d+)\nsha256 = "([0-9a-f]{64})"$/gm)].map(([, name, size, sum]) => [name, Number(size), sum]);
+
+test('the runner’s own page names the four files Python is started from', () => {
+  assert.deepEqual(written().map(([name]) => name), FILES);
+});
+
+test('the four files are those the runner’s page names, by their sizes and sums', { skip }, () => {
+  const files = filesIn(CORE);
+  assert.deepEqual(FILES.map((name) => [name, files[name].length, createHash('sha256').update(files[name]).digest('hex')]), written());
 });
 
 test('a program ends as python3 ends it: an error by its own lines, a number of its own, and nothing more to read', { skip }, async () => {

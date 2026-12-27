@@ -2,9 +2,8 @@
 // in Node (node.mjs beside this), so that a lesson is checked by the very start that runs it. There is nothing of Node in this file, and
 // nothing is fetched: whoever makes the worker hands the bytes in. Pyodide's files are used as they are (docs/trials/python.md).
 //
-// **Not yet run with Pyodide's own files.** They were not there as this was written, so `start`, `tellStack` and the driver are from what the
-// trial wrote down and from memory. scripts/python.test.mjs holds them to it where the files are in .bench/pyodide/; until it has passed there,
-// take none of the three as known to work.
+// It has been run in a worker of Node's alone, on 2026-12-26 with the files runner.toml names, and in no browser yet. scripts/python.test.mjs
+// holds it to them where they are in dist/pyodide/.
 //
 // A worker runs one program and is thrown away. What it is told, and what it says:
 //   { files, stack }     the four files by their names, and how much stack Python is told of. It answers { ready: { python, pyodide } }, or
@@ -27,6 +26,10 @@ export const MOST_PRINTED = 1 << 20;
 
 /** Where Pyodide believes its files are. Nothing is ever asked of it: no address can end in .invalid. */
 const PLACE = 'https://python.invalid/';
+
+/** What stands in place of Pyodide's lock file, which lists the packages it may add: none, for what this build is. Pyodide does not start
+ *  where `abi_version` is not its own, so another version of it brings another line here, from the head of its own lock file. */
+const BUILT = { abi_version: '2026_0', arch: 'wasm32', platform: 'emscripten_5_0_3', python: '3.14.2' };
 
 /** Runs a program as `python3 main.py` does: as `__main__`, from a file in the folder Python stands in, so that an error shows its lines; what
  *  went wrong is printed with no line of this in it, and what it ends with is given back. */
@@ -98,14 +101,13 @@ const isTooDeep = (says) => /maximum call stack|too much recursion|stack overflo
 
 /** What is said of a program that ended Python itself, by the error that came of it and the last of what Python printed: where Python sees
  *  for itself that its stack is over, it prints that it is fatal, and the error says nothing of it. */
-const brokeSays = (says, last) => (isTooDeep(says) || isTooDeep(/^Fatal Python error: .*$/m.exec(last)?.[0] ?? '') ? TOO_DEEP :`This broke Python itself, and not only the program: ${says.trim().split('\n')[0].slice(0, 200)}`);
+const brokeSays = (says, last) => (isTooDeep(says) || isTooDeep(/^Fatal Python error: .*$/m.exec(last)?.[0] ?? '') ? TOO_DEEP : `This broke Python itself, and not only the program: ${says.trim().split('\n')[0].slice(0, 200)}`);
 
-/** What answers Pyodide's `fetch` while it starts: the two files it asks for, from memory, and a list of packages that has none. */
-function answering(files, lock) {
+/** What answers Pyodide's `fetch` while it starts: the two files it asks for, from memory. */
+function answering(files) {
   const types = { 'pyodide.asm.wasm': 'application/wasm', 'python_stdlib.zip': 'application/zip' };
   return async (asked) => {
     const name = String(asked?.url ?? asked).split(/[?#]/)[0].split('/').at(-1);
-    if (name === 'pyodide-lock.json') return new Response(lock, { headers: { 'content-type': 'application/json' } });
     if (!Object.hasOwn(types, name)) throw new TypeError(`Python asked for ${name}, which is not carried.`);
     return new Response(files[name], { headers: { 'content-type': types[name] } });
   };
@@ -129,12 +131,12 @@ export async function start(files, { stack = STACK, address = (bytes) => URL.cre
     throw new TypeError('This worker takes no scripts.');
   };
   const { loadPyodide, version } = await import(address(files['pyodide.mjs']));
-  globalThis._createPyodideModule = (await import(address(files['pyodide.asm.mjs']))).default;
-  const lock = JSON.stringify({ info: { arch: 'wasm32', platform: 'emscripten', version, python: '' }, packages: {} });
+  const { default: createPyodideModule } = await import(address(files['pyodide.asm.mjs']));
+  const lockFileContents = { info: BUILT, packages: {} };
   const fetched = globalThis.fetch;
-  globalThis.fetch = answering(files, lock);
+  globalThis.fetch = answering(files);
   try {
-    const pyodide = await loadPyodide({ indexURL: PLACE, lockFileContents: lock });
+    const pyodide = await loadPyodide({ indexURL: PLACE, createPyodideModule, lockFileContents });
     if (stack !== null) tellStack(pyodide._module, stack);
     return { pyodide, says: { python: pyodide.runPython("__import__('platform').python_version()"), pyodide: version } };
   } finally {
@@ -147,12 +149,17 @@ export async function start(files, { stack = STACK, address = (bytes) => URL.cre
 export function run({ pyodide }, text, send) {
   const printed = gathering(send);
   let last = '';
+  // Where a program breaks Python, Pyodide prints where it stood among what the program printed, with lines of this file in it. So from a
+  // piece that begins as that does, output is held back, and is sent only where nothing broke: then the program printed it.
+  let held = null;
   const into = (which) => {
     const letters = new TextDecoder();
     const write = (bytes) => {
       const text = letters.decode(bytes, { stream: true });
       if (which === 'errors') last = (last + text).slice(-4000);
-      printed.write(which, text);
+      else if (held === null && text.startsWith('Stack (most recent call first):')) held = '';
+      if (which === 'output' && held !== null) held = (held + text).slice(0, MOST_PRINTED + 1);
+      else printed.write(which, text);
       return bytes.length;
     };
     return { write };
@@ -172,6 +179,7 @@ export function run({ pyodide }, text, send) {
     else broke = brokeSays(String(error?.message ?? error), last);
   }
   const ms = performance.now() - began;
+  if (held && !broke) printed.write('output', held);
   printed.flush();
   return { exit: broke ? 1 : exit, ms, broke };
 }

@@ -340,8 +340,10 @@ longer with what is on the machine.
   through `runners/python`, which is written to start Python in the frame too. `<folder>` holds the four files of Pyodide's core, which are
   in no repository. Each program has a worker of its own with a stack of 1 MB, as small as a browser's, and Python is told it has 48 KB
   (`STACK` in `runners/python/python.mjs`). A program that still goes past that is told "This went deeper than the page can go". An answer
-  that takes over five seconds is a warning. Without `--page` the check runs what is installed, as before. **It is written and not yet
-  tried with Pyodide's own files**: only with a stand-in for them.
+  that takes over five seconds is a warning. Without `--page` the check runs what is installed, as before. **Measured on
+  2026-12-26, in Node 24.15 and in no browser:** with Pyodide 314.0.8 all 988 answers in Python and LLVM's language are right in one go at
+  48 KB, twice of two. It took 8 to 9 minutes, and the slowest answer, `evals3-verdict-py`, 4.1 and 4.8 s with others beside it. Lists nested 200,000 deep still
+  break Python as they are let go, and that is told in the sentence above. Shown or compared, they are a `RecursionError`.
 - `check --machine` runs them as today, with what is installed, and says each lesson whose answer or drawing differs. It is for whoever writes
   a course, and for the move itself.
 - Node is not every browser. Before each release, all lessons are run once in the frame, in the Windows window and in one other browser.

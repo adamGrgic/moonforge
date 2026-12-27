@@ -39,15 +39,18 @@ export function pythons(files, { stack = STACK, stackSizeMb = 1, seconds = 10, m
   const turn = () => (free > 0 ? ((free -= 1), Promise.resolve()) : new Promise((go) => waiting.push(go)));
   const over = () => (waiting.length ? waiting.shift()() : (free += 1));
   let says = null;
-  const once = (text) =>
+  /** Runs a program in a worker of its own, and calls `gone` once that worker has ended, so that no more than `most` ever stand at once. */
+  const once = (text, gone) =>
     new Promise((done, failed) => {
       const worker = new Worker(HERE, { workerData: { runs: 'python' }, resourceLimits: { stackSizeMb } });
       const came = { stage: 'run', output: '', errors: '', exit: null, ms: 0, stopped: null };
-      let [began, clock] = [0, null];
+      let [began, clock, settled] = [0, null, false];
       const settle = (how, what) => {
+        if (settled) return;
+        settled = true;
         clearTimeout(clock);
         // Whatever became of it, it is not used again.
-        void worker.terminate();
+        worker.terminate().then(gone, gone);
         how(what);
       };
       const none = (why) => settle(failed, new Error(`Python did not start: ${why}`));
@@ -73,11 +76,7 @@ export function pythons(files, { stack = STACK, stackSizeMb = 1, seconds = 10, m
   return {
     async run(text) {
       await turn();
-      try {
-        return await once(text);
-      } finally {
-        over();
-      }
+      return once(text, over);
     },
     /** Which Python it is, and what it is told of its stack, once one was started. */
     named: () => `Python ${says?.python} of Pyodide ${says?.pyodide}, told of ${stack === null ? 'no stack of its own' : `${stack / 1024} KB of stack`}`,
@@ -100,5 +99,10 @@ if (workerData?.runs === 'python') {
   likeABrowser();
   // Node imports no blob's address, so a script is handed over in an address that holds it.
   const address = (bytes) => `data:text/javascript;base64,${Buffer.from(bytes).toString('base64')}`;
-  parentPort.on('message', serving((said) => parentPort.postMessage(said), { address }));
+  const serve = serving((said) => parentPort.postMessage(said), { address });
+  parentPort.on('message', (told) => {
+    // Pyodide writes a page about itself where a program breaks it. What came of the program is said in our own words instead.
+    if (told.text !== undefined) console.error = () => {};
+    return serve(told);
+  });
 }
