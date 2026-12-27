@@ -67,26 +67,28 @@ function speedOf(model: TransportModel, to: unknown): number {
   throw new Error(`The speed is faster, slower or one of ${model.speeds.join(', ')}, and not ${String(to)}.`);
 }
 
-/** What the agent is told of the simulation that plays: what it names that can be changed, and what can be pressed. */
-export function simulationSaid(one: Simulated | null): string {
+/** What the agent is told of the simulation that plays: which it is and whether it is in sight (`now`, seen.ts), what it names that can be
+ *  changed, and what can be pressed. */
+export function simulationSaid(one: Simulated | null, now: { name: string; id: string; seen: boolean } | null = null): string {
   if (!one) return '';
+  const head = (what: string) => `## The simulation that ${what}${now && !now.seen ? ', which they do not see now' : ''}${now ? `: ${now.name} (id ${now.id})` : ''}`;
   if (one.refused.length)
-    return `## The simulation that is open\n\nIt does not keep to the contract, and does not play: ${one.refused.join(' ')} Write it again to the contract, and attach it again.`;
-  const now = (each: SimParam) => (one.run ? one.run.values[each.name] : one.panel?.state.get(each.name, each.default)) ?? each.default;
-  const param = (each: SimParam) => `${each.name} (${each.kind === 'flag' ? 'on or off' : each.kind === 'choice' ? (each.options ?? []).join(' | ') : each.range ? `${each.range[0]} to ${each.range[1]}` : 'a number'}, now ${String(now(each))})`;
+    return `${head('is open')}\n\nIt does not keep to the contract, and does not play: ${one.refused.join(' ')} Write it again to the contract, and attach it again.`;
+  const valueOf = (each: SimParam) => (one.run ? one.run.values[each.name] : one.panel?.state.get(each.name, each.default)) ?? each.default;
+  const param = (each: SimParam) => `${each.name} (${each.kind === 'flag' ? 'on or off' : each.kind === 'choice' ? (each.options ?? []).join(' | ') : each.range ? `${each.range[0]} to ${each.range[1]}` : 'a number'}, now ${String(valueOf(each))})`;
   const named = one.params.length ? `What it names, for act=sim set=NAME value=…: ${one.params.map(param).join('; ')}.` : 'It names nothing that can be changed.';
   const { run } = one;
   if (run) {
     const measures = Object.entries(run.measures).map(([name, value]) => `${name} ${value}`).join(', ');
     return [
-      `## The simulation that plays\n\nIt is a model of the contract, ${one.model.playing() ? 'playing' : 'paused'} at step ${run.at} of ${run.length}, with seed ${run.seed}, at speed ${one.model.speed()}.`,
+      `${head('plays')}\n\nIt is a model of the contract, ${one.model.playing() ? 'playing' : 'paused'} at step ${run.at} of ${run.length}, with seed ${run.seed}, at speed ${one.model.speed()}.`,
       ...(measures ? [`Its measures now: ${measures}.`] : []),
       named,
       'act=sim do=back steps it back exactly, at=N goes to step N, and seed=N begins it again with that seed: the same seed plays the same run.',
     ].join(' ');
   }
   return [
-    `## The simulation that plays\n\nIt is ${one.model.playing() ? 'playing' : 'paused'}, at speed ${one.model.speed()}.`,
+    `${head('plays')}\n\nIt is ${one.model.playing() ? 'playing' : 'paused'}, at speed ${one.model.speed()}.`,
     named,
     ...(one.presses.length ? [`What it can be pressed for, by act=sim press=NAME: ${one.presses.join(', ')}.`] : []),
   ].join(' ');

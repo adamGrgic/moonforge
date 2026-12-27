@@ -88,7 +88,7 @@ import { answerOf, LANGUAGES, languageNamed } from './program.ts';
 import { ToolPacks } from './toolpacks.ts';
 import { Output, ProgramCode } from './programview.tsx';
 import { Picture } from './shader.ts';
-import { actsOn, aheadSaid, screenOf, seenPages } from './seen.ts';
+import { actsOn, aheadSaid, besideSaid, screenOf, seenPages, sightOf, simulationNow } from './seen.ts';
 import { sharedHere } from './shared.ts';
 import { Artifacts } from './artifactsview.tsx';
 import { Graphics } from './graphicsview.tsx';
@@ -521,6 +521,8 @@ const app: Template = {
         });
       },
     });
+    /** What is in front of the lesson or in sight beside it, for what Ask is told and lists. */
+    const sight = () => sightOf(app.dock, paged());
     const openNow = () => panels.filter((one) => shownIn(app.dock.root).includes(one.id)).map((one) => one.title);
     /** The tree of a part: the one that is open as it is drawn, any other as it is kept. */
     const treeOf = (part: Part) => (part.id === places.part.id ? bench.tree : treeIn(kept, part));
@@ -550,7 +552,7 @@ const app: Template = {
       id: info.id,
       project: () => places.part.id,
       role: 'You are the guide in Moonforge, an app where somebody who is new to it learns assembly, GPUs, AI and maths by writing code, running it and watching what happens. You sit beside them and look at the same screen.',
-      screen: () => screenOf(bench, { open: openNow(), chosen, where: `Workspace ${places.workspace.name}, project ${places.project.name}, part ${places.part.name}.`, projects: projectsSaid(places, treeOf), also: simulationSaid(playingNow()), page: paged() ? focus.page : null, ahead: paged() ? aheadSaid(bench, pagesOf(app.dock)?.active ?? null, tabbing.blank) : null }) + `\n\n${changesFreely(kept) ? 'What you do here is done at once, and they can undo it.' : 'They asked for what changes their work to be put to them first: it waits for their press.'}`,
+      screen: () => screenOf(bench, { open: openNow(), chosen, where: `Workspace ${places.workspace.name}, project ${places.project.name}, part ${places.part.name}.`, projects: projectsSaid(places, treeOf), also: simulationSaid(playingNow(), simulationNow(bench, sight())), page: paged() ? focus.page : null, ahead: aheadSaid(bench, sight().front, tabbing.blank), beside: besideSaid(bench, sight()) }) + `\n\n${changesFreely(kept) ? 'What you do here is done at once, and they can undo it.' : 'They asked for what changes their work to be put to them first: it waits for their press.'}`,
       makes: HOW,
       asks: () => !changesFreely(kept),
       seen: () => !document.hidden && groupOf(app.dock.root, 'ask')?.active === 'ask',
@@ -645,7 +647,7 @@ const app: Template = {
           { langs: ['rf', 'recipe', 'rocketfactory'], label: 'Put this in the recipe', put: put('recipe') },
           ...Object.entries(LANGUAGES).map(([ending, { id }]) => ({ langs: [id, ending, ...(ending === 'cpp' ? ['c++'] : [])], label: 'Put this in a program', put: put('program', ending) })),
         ]}
-        sees={() => seenPages(bench)}
+        sees={() => seenPages(bench, sight())}
         starters={() => {
           // What fits what is open: a blank tab in front, else the piece in focus and its line, else the lesson's words.
           const tab = frontTab();
@@ -691,13 +693,15 @@ const app: Template = {
     function AskSection({ children }: { children: ComponentChildren }) {
       useHeard(helper.listen);
       useHeard(bench.listen);
+      // Another tab in front is another thing seen.
+      useHeard((heard) => app.listen(heard));
       if (!paged()) return <>{children}</>;
       return (
         <div class="pg-ask">
           {/* What it sees heads it; its name is the top row's Ask, which opens and closes it. */}
           {helper.on && (
             <header class="pg-ask-head" aria-label="What Ask sees">
-              <Sees how={helper.how} title={helper.title} sees={seenPages(bench)} onSees={(id) => reveal(id)} />
+              <Sees how={helper.how} title={helper.title} sees={seenPages(bench, sight())} onSees={(id) => reveal(id)} />
             </header>
           )}
           <div class="pg-ask-body mg-quiet-scrolls">{children}</div>
@@ -706,12 +710,11 @@ const app: Template = {
     }
     panel('made', () => <Simulation app={app} bench={bench} />);
     if (!SEE || SEE === 'ask') helper.arrived(arrived);
-    // On the page nothing is drawn as it is typed: a shader written is marked changed, and drawn as it is run.
+    // On the page nothing is drawn as it is typed: a shader written is marked changed, and drawn as it is run. Written back to what is
+    // drawn it is not changed, and the picture is held to that text, over one that was tried or is being drawn since.
     bench.onWritten = (id, text) => {
       if (!paged()) return void (id === bench.shader?.id && picture.write(text));
-      if (id !== bench.shader?.id || bench.stale.has(id)) return;
-      bench.stale.add(id);
-      bench.tell();
+      if (bench.shaderWritten(id)) void picture.write(bench.codeOf(id));
     };
     bench.onRun = (id) => {
       if (id !== bench.shader?.id) return;
@@ -731,6 +734,8 @@ const app: Template = {
       if (!apart && inNotebook() && (isCode(one) || one.kind === 'lesson')) return;
       // On the page a lesson is its notebook, and nothing else opens with it.
       if (!apart && paged() && (one.kind === 'lesson' || one.kind === 'folder')) return app.openView('notebook');
+      // Nor does a file open in a panel of its own there, with a simulation in front: it would be in two tabs once it is run.
+      if (!apart && isCode(one) && tabbing.showsFile(SEEN[one.kind][0]!)) return app.openView('notebook');
       // A notebook is opened as what it is, and its line in the tree says which that is.
       if (!apart && bench.tree.isBook(one)) return app.openView('notebook');
       // A lesson opens with the code beside it, and one with none, such as one in a language nothing here runs, alone.

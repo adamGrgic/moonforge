@@ -32,7 +32,7 @@ const onPage = async () => {
     if (glsl.includes(BROKEN)) throw new Error("ERROR: 0:1: 'broken' : syntax error");
   };
   Object.assign(picture, { device: { prepare } });
-  bench.onWritten = (id) => void (id === bench.shader?.id && bench.stale.add(id));
+  bench.onWritten = (id) => void (bench.shaderWritten(id) && picture.write(bench.codeOf(id)));
   const draw = () => picture.write(bench.codeOf(bench.shader!.id));
   const type = (text: string) => (bench.write(one.id, text), bench.onWritten(one.id, text));
   await draw();
@@ -103,8 +103,67 @@ test('a shader with nothing left in it has no picture of its own, and the old on
   assert.equal(says(), true);
 });
 
+test('written back to exactly what is drawn, by Undo or by hand, a shader is not changed', async () => {
+  const { bench, type, says } = await onPage();
+  type(SECOND);
+  assert.equal(says(), true);
+  type(FIRST);
+  assert.equal(says(), false, 'at once, with nothing drawn again');
+  type(BROKEN);
+  type(FIRST);
+  assert.deepEqual([says(), bench.shaderProblems], [false, []]);
+});
+
+test('run and then undone to the text of before, a shader is changed, and is not once it is back to what was run', async () => {
+  const { type, draw, says } = await onPage();
+  type(SECOND);
+  await draw();
+  type(FIRST);
+  assert.equal(says(), true, 'the picture is of the second');
+  type(SECOND);
+  assert.equal(says(), false);
+});
+
+test('undone to a text that could not be drawn, the line stays; from there back to what is drawn, the line and what was wrong go', async () => {
+  const { bench, type, draw, says } = await onPage();
+  type(BROKEN);
+  await draw();
+  type(SECOND);
+  type(BROKEN);
+  assert.equal(says(), true, 'what was tried last is not what is drawn');
+  type(FIRST);
+  assert.deepEqual([says(), bench.shaderProblems], [false, []]);
+});
+
+test('a code run and taken back while it is being drawn leaves no old picture that is not called so', async () => {
+  const { type, draw, says, picture, waits } = await onPage();
+  let go = () => {};
+  waits.for = new Promise((done) => (go = done));
+  type(SECOND);
+  const drawing = draw();
+  type(FIRST);
+  go();
+  await drawing;
+  await new Promise((done) => setTimeout(done));
+  assert.equal(says(), false);
+  assert.ok((picture as unknown as { good: { glsl: string } }).good.glsl.includes(FIRST), 'the picture is of what is written');
+});
+
+test('of two shaders each is held to what was drawn of itself, also where one has the text drawn of the other', async () => {
+  const { bench, other, type, draw, says } = await onPage();
+  type(SECOND);
+  bench.open(other);
+  await draw();
+  const write = (one: string, text: string) => (bench.write(one, text), bench.onWritten(one, text));
+  write(other, FIRST);
+  assert.deepEqual([bench.stale.has(other), says()], [true, true], 'that text was drawn of the first shader, and not of this one');
+  write(other, colour('0.3'));
+  assert.deepEqual([bench.stale.has(other), says()], [false, true]);
+});
+
 test('the page has the picture tell the bench of every drawing, and takes the mark out nowhere else', () => {
   const main = readFileSync(new URL('./main.tsx', import.meta.url), 'utf8');
   assert.match(main, /new Picture\([^;]*\(problems, code\) => \{\s*bench\.shaderProblems = problems;\s*bench\.tried\(code, problems\);/);
-  assert.doesNotMatch(main, /stale\.delete/);
+  assert.doesNotMatch(main, /stale\.(delete|add)/);
+  assert.match(main, /if \(bench\.shaderWritten\(id\)\) void picture\.write\(bench\.codeOf\(id\)\);/);
 });

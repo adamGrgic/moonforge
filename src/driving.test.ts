@@ -198,6 +198,14 @@ test('a page cannot be stepped back or given a seed, and one of the contract tha
   assert.match(simulationSaid(refused), /It does not keep to the contract, and does not play: step\(state\) changed .* Write it again to the contract, and attach it again\./);
 });
 
+test('the agent is told which simulation it is that plays, and where it is not in sight', () => {
+  const now = { name: 'Bouncing ball', id: 'x1' };
+  assert.match(simulationSaid(simulation([]), { ...now, seen: true }), /^## The simulation that plays: Bouncing ball \(id x1\)\n/);
+  assert.match(simulationSaid(contracted([]), { ...now, seen: false }), /^## The simulation that plays, which they do not see now: Bouncing ball \(id x1\)\n/);
+  assert.match(simulationSaid(contracted([], ['No.']), { ...now, seen: true }), /^## The simulation that is open: Bouncing ball \(id x1\)\n/);
+  assert.equal(simulationSaid(null, { ...now, seen: true }), '', 'nothing of it plays yet, and what is in front names it');
+});
+
 test('with no simulation open, the agent is told so', () => {
   const { act } = driving();
   assert.equal(act('sim', { do: 'play' }), 'No simulation is open.');

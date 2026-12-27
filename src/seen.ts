@@ -13,10 +13,11 @@ import { bare, cellsOf, goesOn, PAGE_WAY, ranAll } from './notebook.ts';
 import { diagramWords, figuresIn, learnIn, simWords, visualsIn, withoutVisuals } from './visuals.ts';
 import { asData } from './hall/file.ts';
 import { titleOf } from './names.ts';
-import { isBlank } from './page.ts';
+import { type Dock, groupOf } from '../../moonglass/src/core/dock.ts';
+import { isBlank, pagesOf } from './page.ts';
 import { aloneIn } from './projectlines.ts';
 import { ANSWER_AGAIN } from './steps.ts';
-import type { Code } from './tree.ts';
+import type { Code, Component } from './tree.ts';
 import { labNamed } from './tree.ts';
 import { explained, MEMORY_FROM, REGISTERS, wordAt } from './riscv.ts';
 
@@ -67,7 +68,7 @@ export function cellsIn(bench: Bench): Piece[] {
 }
 
 /** The notebook as the agent reads it: its pieces in their order, and what came of those it can be told of. */
-function notebookOf(bench: Bench): string {
+function notebookOf(bench: Bench, isBehind: boolean): string {
   const rest = PAGE_WAY;
   const pieces = cellsIn(bench);
   const ran = ranAll(pieces, rest);
@@ -81,7 +82,7 @@ function notebookOf(bench: Bench): string {
     const shown = one.kind === 'words' ? shownIn(one.text, bench) : [];
     return `${at + 1}. ${one.kind === 'words' ? `words: ${withoutVisuals(one.text).replace(/\s+/g, ' ').trim().slice(0, 60)}${shown.map((each) => `\n   - ${each}`).join('')}` : `${one.kind}${one.file ? ` (${one.name})` : ''}, ${goesOn(one, rest) ? 'goes on from above' : 'begins anew'}${what ? `. ${what}` : ''}`}`;
   });
-  return `## They see it as a notebook\n\nThe lesson from top to bottom, its blocks \`asm\`, \`glsl\` and \`rf\` run where they stand, and the folder's files among them.\n\n${lines.join('\n')}`;
+  return `## ${isBehind ? 'It is a notebook, behind what they see now' : 'They see it as a notebook'}\n\nThe lesson from top to bottom, its blocks \`asm\`, \`glsl\` and \`rf\` run where they stand, and the folder's files among them.\n\n${lines.join('\n')}`;
 }
 
 /** The lesson as the page draws it, told by the notebook each time it is drawn (`PageFocus.page`): what the agent is told of a run and
@@ -202,23 +203,52 @@ function recipeOf(bench: Bench, id: string): string {
   ].join('\n\n');
 }
 
+/** The panels in sight that may show something by itself, a simulation or a kept output: the one in front among the page's tabs, over the
+ *  lesson, null with the panels chosen in View; and those beside it, or among those panels, each in front where it stands. */
+export interface InSight {
+  front: string | null;
+  beside: readonly string[];
+}
+export function sightOf(state: Dock, paged: boolean): InSight {
+  const front = paged ? (pagesOf(state)?.active ?? null) : null;
+  return { front, beside: ['made', 'artifacts'].filter((one) => one !== front && groupOf(state.root, one)?.active === one) };
+}
+/** What the panels beside show by themselves (`aloneIn`, as the index's own line of what is in front goes by), each once. */
+const alongside = (bench: Bench, { front, beside }: InSight): Component[] => {
+  const ahead = aloneIn(bench, front)?.id;
+  return beside.map((one) => aloneIn(bench, one)).filter((one, at, all): one is Component => !!one && one.id !== ahead && all.findIndex((each) => each?.id === one.id) === at);
+};
+const aloneNamed = (one: Component): string => `the ${one.kind === 'simulation' ? 'simulation' : 'kept output'} ${one.name} (id ${one.id})`;
+
 /** What is in front on the page where that is no lesson and no code, `panel` being the one in front among its tabs: a simulation, a kept
  *  output, or nothing, as in a tab opened by + that holds no lesson yet (`blank`). Null for anything else. */
 export function aheadSaid(bench: Bench, panel: string | null, blank: (tab: string) => boolean): string | null {
   const one = aloneIn(bench, panel);
-  if (one) return `${one.kind === 'simulation' ? 'a simulation' : 'an output that was kept'}, **${one.name}** (\`${one.id}\`), in a tab of its own: no lesson is in sight`;
-  return (panel && isBlank(panel) && blank(panel)) || panel === 'made' || (panel === 'artifacts' && !bench.artifact) ? 'nothing yet: the tab in front is empty, and no lesson is in sight' : null;
+  if (one) return `They look at ${aloneNamed(one)}, in a tab of its own: no lesson is in sight`;
+  return (panel && isBlank(panel) && blank(panel)) || panel === 'made' || (panel === 'artifacts' && !bench.artifact) ? 'They work on nothing yet: the tab in front is empty, and no lesson is in sight' : null;
+}
+/** A simulation or a kept output in sight beside what they work on; empty where there is none. */
+export const besideSaid = (bench: Bench, sight: InSight): string => {
+  const all = alongside(bench, sight);
+  return all.length ? `Beside it they see ${all.map(aloneNamed).join(' and ')}.` : '';
+};
+/** The simulation that is open, which is the one that plays, and whether it is in sight; null where none is. */
+export function simulationNow(bench: Bench, sight: InSight): { name: string; id: string; seen: boolean } | null {
+  const one = bench.simulation;
+  return one && { name: one.name, id: one.id, seen: [sight.front, ...sight.beside].some((panel) => aloneIn(bench, panel)?.id === one.id) };
 }
 
 /** The screen in Markdown: the project, the lesson, the code with the line that runs next, and every number beside it. `page` is the
  *  lesson as the page draws it, where it is drawn: the screen then tells it, and nothing of the panels' run. `ahead` is what is in front of
- *  the lesson instead (`aheadSaid`). */
-export function screenOf(bench: Bench, { open, chosen, where, projects = '', also = '', page = null, ahead = null }: { open: readonly string[]; chosen: string; where: string; projects?: string; also?: string; page?: OnPage | null; ahead?: string | null }): string {
+ *  the lesson instead (`aheadSaid`): the lesson and the file are then told as what is open behind it. `beside` is what is seen with them
+ *  (`besideSaid`). */
+export function screenOf(bench: Bench, { open, chosen, where, projects = '', also = '', page: drawn = null, ahead = null, beside = '' }: { open: readonly string[]; chosen: string; where: string; projects?: string; also?: string; page?: OnPage | null; ahead?: string | null; beside?: string }): string {
   const { code, assembly, uses, now, before, program } = bench;
   const { lesson } = bench;
+  const page = ahead ? null : drawn;
   const inFocus = page && page.focused !== null ? page.pieces[page.focused] : null;
-  const working = ahead ? ahead : page ? `${bench.folder.lesson ? 'the lesson on one page' : 'a page with no lesson open'}, ${inFocus ? `with cell ${page.focused! + 1}, ${cellName(inFocus)}, in focus` : 'which has no code'}` : code ? `**${code.name}** (\`${code.id}\`)` : 'nothing yet';
-  const said = [`# What the person sees in Moonforge\n\n${where}\nThey work on ${working}.\nOpen panels: ${open.join(', ') || 'none'}.\n\n${treeOf(bench)}`];
+  const working = page ? `${bench.folder.lesson ? 'the lesson on one page' : 'a page with no lesson open'}, ${inFocus ? `with cell ${page.focused! + 1}, ${cellName(inFocus)}, in focus` : 'which has no code'}` : code ? `**${code.name}** (\`${code.id}\`)` : 'nothing yet';
+  const said = [`# What the person sees in Moonforge\n\n${where}\n${ahead ?? `They work on ${working}`}.${beside && ` ${beside}`}\nOpen panels: ${open.join(', ') || 'none'}.\n\n${treeOf(bench)}`];
   if (projects) said.push(projects);
   if (also) said.push(also);
   if (chosen) said.push(`## What they have selected\n\nA question about "this" is about it.\n\n\`\`\`\n${chosen}\n\`\`\``);
@@ -230,10 +260,11 @@ export function screenOf(bench: Bench, { open, chosen, where, projects = '', als
     return said.join('\n\n');
   }
   if (lesson) said.push(`## ${ahead ? 'The lesson open behind it, which they do not see now' : 'The lesson beside it'}: ${bench.tree.titleOf(lesson)}\n\n${bench.codeOf(lesson.id)}`);
-  if (open.includes('Notebook')) said.push(notebookOf(bench));
+  if (open.includes('Notebook')) said.push(notebookOf(bench, !!ahead));
   if (open.includes('Artifacts') && bench.artifact) said.push(artifactOf(bench));
   if (bench.answer) said.push(`The last Check my answer: ${bench.answer.right ? 'right' : 'not yet'}. It said: ${saidOf(bench.answer)}`);
   if (!code) return said.join('\n\n');
+  if (ahead) said.push(`## The file open behind it, which they do not see now: ${code.name} (${code.kind}, id ${code.id})`);
   if (code.kind === 'shader') {
     said.push(`## Their shader (GLSL; a function \`colour\`, with \`time\` given, and anything else it draws with, such as a size, a line of its own; \`picture(p)\` is the colour at p of what the recipe beside it made, and \`pixel\` how far one of its pixels is from the next)\n\n\`\`\`glsl\n${numbered(bench.codeOf(code.id), new Map())}\n\`\`\`\n${wrong(bench.shaderProblems)}`);
     return said.join('\n\n');
@@ -277,13 +308,12 @@ export const seenParts = (bench: Bench, chosen: string): { name: string | null; 
   rest: [...(bench.code?.kind === 'assembly' && bench.program ? [`step ${bench.at} of ${bench.steps}`] : bench.code?.kind === 'recipe' ? [`step ${bench.kitchen.play.at} of ${bench.kitchen.done.length}`] : []), ...(chosen ? [`“${chosen.replace(/\s+/g, ' ').trim().slice(0, 24)}${chosen.trim().length > 24 ? '…' : ''}”`] : [])],
 });
 
-/** The pages the agent is shown now, by name and id, as the Ask panel lists them: the lesson open, then its file, each once. */
-export const seenPages = (bench: Bench): { name: string; id: string }[] => {
-  const pages: { name: string; id: string }[] = [];
-  const lesson = bench.lesson;
-  if (lesson) pages.push({ name: bench.tree.titleOf(lesson), id: lesson.id });
-  if (bench.code && !pages.some((one) => one.id === bench.code!.id)) pages.push({ name: bench.code.name, id: bench.code.id });
-  return pages;
+/** The pages the agent is shown now, by name and id, as the Ask panel lists them: a simulation or a kept output in front of the lesson, the
+ *  lesson open, its file, then such a one in sight beside them, each once. */
+export const seenPages = (bench: Bench, sight: InSight = { front: null, beside: [] }): { name: string; id: string }[] => {
+  const { lesson, code } = bench;
+  const all = [aloneIn(bench, sight.front), lesson && { name: bench.tree.titleOf(lesson), id: lesson.id }, code, ...alongside(bench, sight)];
+  return all.flatMap((one, at) => (one && all.findIndex((each) => each?.id === one.id) === at ? [{ name: one.name, id: one.id }] : []));
 };
 
 export const seenIn = (bench: Bench, chosen: string): string => {
