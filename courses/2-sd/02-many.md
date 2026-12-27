@@ -9,7 +9,7 @@ One server is not enough, so there are four, and a **load balancer** in front th
 - **The one with the least to do**: best, but the balancer must know how busy each is.
 - **Two at random, the better of them**: nearly as good, and it needs to ask only two.
 
-The last is a small wonder. Look at the chart of the longest queue.
+The last is a small wonder. Look at the three numbers the program prints: the longest queue by each rule.
 
 ```diagram
 down
@@ -58,7 +58,8 @@ print('two     ', round(longest(lambda load, n: two(load)), 1))
 ```python tests
 check('the least', lambda: least([3, 1, 2]), 1)
 random.seed(3)
-check('of two, never the busiest', lambda: 0 not in {two([9, 1, 2, 3]) for _ in range(300)})
+check('the better of two: hardly ever the busiest', lambda: [two([9, 1, 2, 3]) for _ in range(600)].count(0) < 90)
+check('it asks two and not all: now and then neither is the least', lambda: 2 in {two([9, 1, 2, 3]) for _ in range(300)})
 check('and not always the same', lambda: len({two([1, 1, 1, 1]) for _ in range(100)}) > 2)
 check('two are nearly as good as all', lambda: longest(lambda l, n: two(l)) < longest(in_turn))
 ```
@@ -91,6 +92,33 @@ def longest(way, servers=20, requests=4000):
         most = max(most, max(load))
     return most
 ```
+```python answer may-draw-the-same-twice
+import random
+
+
+def in_turn(load, n):
+    return n % len(load)
+
+
+def least(load):
+    return load.index(min(load))
+
+
+def two(load):
+    a, b = random.randrange(len(load)), random.randrange(len(load))
+    return a if load[a] <= load[b] else b
+
+
+def longest(way, servers=20, requests=4000):
+    random.seed(2)
+    load, most = [0.0] * servers, 0
+    for n in range(requests):
+        at = way(load, n)
+        load[at] += random.choice([1, 1, 1, 1, 10])
+        load = [max(0, one - 2.9 / servers) for one in load]
+        most = max(most, max(load))
+    return most
+```
 
 # Keep it close
 ## The popular few
@@ -98,7 +126,7 @@ Most requests ask for the same few things. So keep those close by, in memory: a 
 
 `time = hits · 1 + misses · 100`
 
-Read it well: from 98% hits to 99% **halves** the time, nearly. The last few matter most. And if the cache dies, the database gets fifty times its usual load at once.
+Read it well: from 98% hits to 99% **halves** the misses, and takes a third off the time. The last few matter most. And if the cache dies, the database gets fifty times its usual load at once.
 
 **In practice.** A browser can keep pictures it has already fetched. A content delivery network keeps copies of files near the people asking for them. Both can save a trip to the site's own server.
 
@@ -159,6 +187,7 @@ for wanted in (0.5, 0.8, 0.9):
 ```python tests
 check('half', lambda: rate(asked, room_for(asked, 0.5)) >= 0.5)
 check('and one fewer is not enough', lambda: rate(asked, room_for(asked, 0.5) - 1) < 0.5)
+check('in any order, and exactly enough is enough', lambda: room_for([2, 10, 3, 5], 0.75), 2)
 check('all of them for all', lambda: room_for([1, 1, 1], 1), 3)
 check('nothing for nothing', lambda: room_for([3, 2, 1], 0), 0)
 ```
@@ -233,13 +262,22 @@ print([s.get('price', t) for t in (0, 1, 2)], 'reads:', s.reads)
 def play():
     s = Store(60)
     s.set('p', 10, 0)
-    a = [s.get('p', 0), s.get('p', 30), s.reads]
+    a = [s.get('p', 0), s.get('p', 30)], s.reads
     s.set('p', 12, 31)
-    b = [s.get('p', 32), s.reads]
+    b = s.get('p', 32), s.reads
     s.database['p'] = 99                 # somebody changed it behind our back
-    c = [s.get('p', 40), s.get('p', 93), s.reads]
+    c = [s.get('p', 40), s.get('p', 93)], s.reads
     return a, b, c
-check('kept, thrown out, expired', play, ([10, 10, 1], [12, 2], [12, 99, 3]))
+def five():
+    s = Store(5)
+    s.set('p', 1, 0)
+    said = [s.get('p', 0)]
+    s.database['p'] = 2
+    return said + [s.get('p', 3), s.get('p', 9)]
+check('kept: asked at 0 and 30 seconds, and the database read once', lambda: play()[0], ([10, 10], 1))
+check('thrown out: set to 12, asked again, and read a second time', lambda: play()[1], (12, 2))
+check('expired: changed in the database alone, asked 8 and 61 seconds after it was read, and read a third time', lambda: play()[2], ([12, 99], 3))
+check('one that keeps things 5 seconds: asked at 0, 3 and 9', five, [1, 1, 2])
 check('what is not there', lambda: Store().get('x', 0), None)
 ```
 ```done
@@ -290,7 +328,7 @@ With one place each, the stretches are uneven. So give each server many places.
 
 **In practice.** When a server leaves a ring, its keys need new owners. With one place each, a single neighbour takes them all. With many places each, several servers can share the extra work.
 
-> **Try it.** Write `owner(ring, key)`. `ring` is a sorted list of `(place, server)`. After the last comes the first.
+> **Try it.** Write `owner(ring, key)`. `ring` is a sorted list of `(place, server)`, and the key's own place is `place(key)`. Among pairs `bisect_left` looks for a pair, such as `(place(key), '')`, and not for a number. After the last comes the first.
 
 ```python start ring.py
 import hashlib
@@ -316,12 +354,12 @@ print('moved by the rest:', sum(place(k) % 4 != place(k) % 5 for k in keys) / 50
 print('@bars keys-each', [sum(owner(five, k) == s for k in keys) for s in 'ABCDE'])
 ```
 ```python tests
-tiny = [(10, 'A'), (20, 'B')]
-import types
+spot = place('anything')
 check('only a fifth moves', lambda: 0.12 < sum(owner(four, k) != owner(five, k) for k in keys) / 5000 < 0.28)
 check('and all that move go to the new one', lambda: {owner(five, k) for k in keys if owner(four, k) != owner(five, k)}, {'E'})
 check('nobody gets far too much', lambda: max(sum(owner(five, k) == s for k in keys) for s in 'ABCDE') < 1600)
-check('after the last comes the first', lambda: owner([(0, 'A')], 'anything'), 'A')
+check('the next server, and not the one before', lambda: owner([(spot - 9, 'A'), (spot + 5, 'B'), (spot + 9, 'C')], 'anything'), 'B')
+check('after the last comes the first', lambda: owner([(spot - 9, 'A'), (spot - 5, 'B')], 'anything'), 'A')
 ```
 ```done
 Large stores of data, networks that deliver films, and chat systems all sit on such a ring.
@@ -405,7 +443,7 @@ for each in (1, 10, 100):
 ## A queue to wait in
 Somebody sends a photo. Making five sizes of it takes 3 seconds. Must they wait? No: put a note in a **queue**, say "got it", and let workers do it when they can.
 
-A queue also takes up a rush. For a minute 500 come each second, and the workers manage 200. The queue grows, and after the rush it is worked off. Nothing is lost, only later.
+A queue also takes up a rush. For ten seconds 500 come each second, and the workers manage 200. The queue grows, and after the rush it is worked off. Nothing is lost, only later.
 
 How much later? What waits, over what is done a second. And if more always comes than is done, it grows for ever. Watch its **length**.
 
@@ -460,6 +498,7 @@ print('done at 300 a second:', worst(rush, 300), 'seconds at most')
 check('the rush at 200', lambda: worst(rush, 200), max(lengths(rush, 200)) / 200)
 check('never more than can be done', lambda: worst([100, 100], 200), 0.0)
 check('a queue of 400 at 200 a second', lambda: worst([600], 200), 2.0)
+check('a queue of 300 at 200 a second', lambda: worst([500], 200), 1.5)
 ```
 ```done
 A queue that never waits more than a few seconds is a fine way through a rush. One whose worst wait grows every minute is a sign that there is too much, not too much at once.

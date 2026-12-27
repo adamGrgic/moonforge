@@ -43,6 +43,7 @@ check('without chance', lambda: [wait(n, False) for n in range(7)], [1, 2, 4, 8,
 random.seed(4)
 check('with chance: never above', lambda: all(0 <= wait(3) <= 8 for _ in range(500)))
 check('and all over', lambda: min(wait(3) for _ in range(500)) < 1 and max(wait(3) for _ in range(500)) > 7)
+check('the longest waits are spread as well, and not all 30', lambda: len({wait(12) for _ in range(200)}) > 10)
 check('the worst second is far lighter', lambda: max(arrivals(True)) < max(arrivals(False)) * 0.7)
 ```
 ```done
@@ -88,6 +89,7 @@ check('none fits in nothing', lambda: tries_within(0), 0)
 check('one second, one try', lambda: tries_within(1), 1)
 check('three seconds, two', lambda: tries_within(3), 2)
 check('a minute: 1, 2, 4, 8 and 16, then 30 would pass it', lambda: tries_within(60), 5)
+check('a second more, and that one fits', lambda: tries_within(61), 6)
 ```
 ```done
 Five tries in a minute, and the last of them waits sixteen seconds. Past that the caller has gone, and a sixth try only adds load to a service already struggling.
@@ -169,7 +171,11 @@ print(bank.pay('k2', 30))
 def play():
     b = Bank()
     return [b.pay('a', 30), b.pay('a', 30), b.pay('b', 30), b.pay('a', 30), b.pay('a', 99), b.balance]
+def after():
+    b = Bank()
+    return [b.pay('a', 30), b.pay('a', 99), b.pay('a', 30)]
 check('tried again and again', play, ['paid, 70 left', 'paid, 70 left', 'paid, 40 left', 'paid, 70 left', 'conflict', 40])
+check('a conflict does not change what the key was answered', after, ['paid, 70 left', 'conflict', 'paid, 70 left'])
 ```
 ```done
 Setting a value is harmless twice, adding to it is not. Wherever you can, set.
@@ -209,7 +215,7 @@ fails -.-> open
 
 **In practice.** A shop can keep selling while its recommendations are unavailable. This is called graceful degradation. If a payment request has already gone out and no answer comes back, the shop must find out whether it went through.
 
-> **Try it.** Write `call(work, now)`. While open it gives `'open'` and does no work.
+> **Try it.** Write `call(work, now)`. While open it gives `'open'` and does no work. It stays open for `rest` seconds after the last failure.
 
 ```python start breaker.py
 class Breaker:
@@ -239,13 +245,22 @@ def play():
     def down():
         asked[0] += 1
         raise OSError()
-    for now in (0, 1, 2, 3, 8, 12, 13):
+    for now in (0, 1, 2, 3, 8, 13, 14):
         said.append(b.call(down, now))
-    said.append(b.call(lambda: 'fine', 22))
-    said.append(b.call(down, 23))
     said.append(b.call(lambda: 'fine', 24))
+    said.append(b.call(down, 25))
+    said.append(b.call(lambda: 'fine', 26))
     return said, asked[0]
-check('it opens, looks, and closes', play, (['failed', 'failed', 'failed', 'open', 'open', 'failed', 'open', 'fine', 'failed', 'fine'], 5))
+def calls(b, *each):
+    def fails():
+        raise OSError()
+    return [b.call((lambda: 'fine') if works else fails, now) for now, works in each]
+check('three failures open it: called at 0, 1, 2, 3 and 8', lambda: play()[0][:5], ['failed', 'failed', 'failed', 'open', 'open'])
+check('at 13 one goes through and fails, and at 14 it is open again', lambda: play()[0][5:7], ['failed', 'open'])
+check('at 24 one goes through and works, and it is shut: one failure at 25 does not open it', lambda: play()[0][7:], ['fine', 'failed', 'fine'])
+check('while it is open the service is not asked: how often it was asked and failed', lambda: play()[1], 5)
+check('three in a row, and not three in all', lambda: calls(Breaker(3, 10), (0, False), (1, False), (2, True), (3, False), (4, False), (5, True)), ['failed', 'failed', 'fine', 'failed', 'failed', 'fine'])
+check('a limit of 1 and a rest of 5: called at 0, 3 and 7', lambda: calls(Breaker(1, 5), (0, False), (3, True), (7, True)), ['failed', 'open', 'fine'])
 ```
 ```done
 Failing quickly is kinder than failing slowly: to those who ask, and to the one who is trying to get up.
@@ -269,6 +284,25 @@ class Breaker:
         self.failed, self.opened = 0, None
         return said
 ```
+```python answer once-more-than-rest-has-passed
+class Breaker:
+    def __init__(self, limit=3, rest=10):
+        self.limit, self.rest = limit, rest
+        self.failed, self.opened = 0, None
+
+    def call(self, work, now):
+        if self.opened is not None and now - self.opened <= self.rest:
+            return 'open'
+        try:
+            said = work()
+        except Exception:
+            self.failed += 1
+            if self.failed >= self.limit:
+                self.opened = now
+            return 'failed'
+        self.failed, self.opened = 0, None
+        return said
+```
 
 # Not so fast
 ## Tokens drip in
@@ -280,7 +314,7 @@ No clock has to tick for it. When a request comes, work out how much has dripped
 
 **In practice.** If ten servers each keep a separate token bucket for the same caller, that caller can get ten times the intended limit. The servers can share one bucket per caller instead, at the cost of extra communication.
 
-> **Try it.** Write `allow(now)`.
+> **Try it.** Write `allow(now)`: `True` where there is a token to take, and `False` where the answer is "too many".
 
 ```python start bucket.py
 class Bucket:
@@ -315,6 +349,16 @@ def idle():
     b.allow(0.0)
     return sum(b.allow(1000.0) for _ in range(50))
 check('it never holds more than it has room for', idle, 10)
+def impatient():
+    b = Bucket(10, 5)
+    for _ in range(10):
+        b.allow(0.0)
+    return [b.allow(0.05), b.allow(0.1), b.allow(0.15)]
+check('what dripped in is counted once, however often it is asked: empty at 0, asked at 0.05, 0.1 and 0.15', impatient, [False, False, False])
+def small():
+    b = Bucket(3, 1)
+    return [sum(b.allow(0.0) for _ in range(8)), sum(b.allow(2.0) for _ in range(8))]
+check('room for 3, and 1 a second: how many go at 0, and at 2', small, [3, 2])
 ```
 ```done
 Say "429, try again in 2 seconds", and good clients will. The bad ones cost you almost nothing.
@@ -393,7 +437,7 @@ print('greedy got', greedy, 'of 20, and quiet', quiet, 'of 3')
 
 # How many nines?
 ## Count the nines
-"It is up 99.9% of the time." That is 8.8 hours down in a year. Each nine more is ten times less, and costs about ten times as much.
+"It is up 99.9% of the time." That is 8.8 hours down in a year. Each nine more is ten times less, and usually costs more than the last.
 
 - **One after another**: a request needs the web server, the service and the database. All must be up, so the chances **multiply**. Three of 99.9% give 99.7%.
 - **Side by side**: either of two will do. It is down only when both are. Two of 99% give 99.99%.
@@ -425,6 +469,7 @@ print('two databases:', round(hours(two), 1), 'hours')
 ```python tests
 check('three in a chain', lambda: round(chain([0.999] * 3), 6), 0.997003)
 check('either of two', lambda: round(either([0.99, 0.99]), 6), 0.9999)
+check('any of three, not alike', lambda: round(either([0.9, 0.8, 0.5]), 6), 0.99)
 check('three nines', lambda: round(hours(0.999), 2), 8.76)
 check('a chain of nothing', lambda: chain([]), 1.0)
 ```
@@ -451,7 +496,9 @@ def hours(up):
 ```
 
 ## Say it in nines
-0.999 is said as three nines. The number of nines is how many times ten the time down is smaller than all the time.
+0.999 is said as three nines. The time down is then 0.001: 1, divided by ten three times. How often you can divide by ten before you are below the time down is the number of nines.
+
+On a machine `1 - 0.999` comes out a hair more than 0.001, and then 0.999 seems to lack its third nine. Allow for a hair, such as `1e-9`.
 
 > **Then.** Write `nines(up)`: the whole number of nines, so 0.999 and 0.9995 are both 3.
 
@@ -470,7 +517,9 @@ print('one database:', nines(one), 'nines; two:', nines(two), 'nines')
 check('three nines', lambda: nines(0.999), 3)
 check('not yet four', lambda: nines(0.9995), 3)
 check('two', lambda: nines(0.99), 2)
-check('never up has none', lambda: nines(0.5), 0)
+check('0.998 is short of three', lambda: nines(0.998), 2)
+check('0.959: a 9 further on is none of them', lambda: nines(0.959), 1)
+check('up half the time has none', lambda: nines(0.5), 0)
 ```
 ```done
 The second database bought a nine. Each nine more is ten times less time down, and usually costs more than the one before it.
