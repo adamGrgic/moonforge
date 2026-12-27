@@ -118,6 +118,7 @@ print(write(model, 't', 60))
 ```
 ```python tests
 check('abab', lambda: learn('abab'), {'a': {'b': 2}, 'b': {'a': 1}})
+check('a letter keeps all that ever followed it', lambda: learn('abac'), {'a': {'b': 1, 'c': 1}, 'b': {'a': 1}})
 check('what follows h', lambda: max(learn(TEXT)['h'], key=learn(TEXT)['h'].get), 'e')
 check('nothing follows nothing', lambda: learn('a'), {})
 ```
@@ -136,9 +137,20 @@ def learn(text):
         row[next] = row.get(next, 0) + 1
     return after
 ```
+```python fails forgets-the-row
+TEXT = ('the cat sat on the mat and the rat sat on the hat that the cat had '
+        'then the rat ran and the cat ran after the rat to the tin of tea ')
+
+
+def learn(text):
+    after = {}
+    for one, next in zip(text, text[1:]):
+        after[one] = {next: after.get(one, {}).get(next, 0) + 1}
+    return after
+```
 
 ## From counts to chances
-Counts say how often. A model says how likely. Divide each count in a row by the total of that row: after `t` came 26 letters, and 11 of them were `h`. So the chance of `h` after `t` is 11 in 26.
+Counts say how often. A model says how likely. Divide each count in a row by the total of that row: after `t` came 26 letters, and 11 of them were `h`. So the chance of `h` after `t` is 11 in 26. After a letter that nothing followed, every chance is 0.
 
 A whole word is as likely as its steps, multiplied: `t` to `h`, then `h` to `e`. Its first letter is given.
 
@@ -265,7 +277,7 @@ def learn(text, n):
 ```
 
 ## The wall, counted
-How often is a past new? Train on the text, then go through a sentence it never saw. At each place, take the n letters before it, and ask whether the model ever saw that past.
+How often is a past new? Train on the text, then go through a sentence it never saw. At each place, take the n letters before it, and ask whether the model ever saw that past. The places are those of `learn`: every letter that has n letters before it. In a text too short to have one, the share is 0.
 
 The sentence is made of the same words, put together otherwise: `a fat cat sat on a hat and ate the tea`. Of its pasts of 6 letters, about how many will be new? Decide, then run.
 
@@ -551,7 +563,7 @@ print('the best share of doubt:', best_share(SURE))
 ```python tests
 SURE = [0.9, 0.8, 0.95, 0.9, 0.0, 0.85, 0.9, 0.9, 0.95, 0.9]
 check('no doubt changes nothing', lambda: mixed([1.0, 0.0], 0), [1.0, 0.0])
-check('all doubt is a blind guess', lambda: mixed([1.0, 0.0], 1), [1 / 27, 1 / 27])
+check('all doubt is a blind guess', lambda: [round(one, 9) for one in mixed([1.0, 0.0], 1)], [round(1 / 27, 9)] * 2)
 check('a little of each', lambda: round(mixed([0.0, 1.0], 0.27)[0], 6), 0.01)
 check('the best for the sure model', lambda: best_share(SURE), 0.1)
 check('a model never wrong needs none', lambda: best_share([1, 1, 1]), 0)
@@ -574,6 +586,25 @@ def perplexity(chances):
 
 def mixed(chances, share):
     return [(1 - share) * one + share / 27 for one in chances]
+
+
+def best_share(chances):
+    return min(SHARES, key=lambda share: perplexity(mixed(chances, share)))
+```
+```python answer moved-towards-the-guess
+import math
+
+SHARES = [0, 0.001, 0.01, 0.03, 0.1, 0.3, 0.5, 1]
+
+
+def perplexity(chances):
+    if any(one == 0 for one in chances):
+        return math.inf
+    return math.exp(sum(-math.log(one) for one in chances) / len(chances))
+
+
+def mixed(chances, share):
+    return [one + share * (1 / 27 - one) for one in chances]
 
 
 def best_share(chances):
@@ -884,9 +915,15 @@ for _ in range(8):
 print(tokens)
 ```
 ```python tests
-check('the commonest', lambda: commonest(list('ababc')), ('a', 'b'))
-check('made one', lambda: merge(list('ababc'), ('a', 'b')), ['ab', 'ab', 'c'])
-check('never twice from one letter', lambda: merge(list('aaa'), ('a', 'a')), ['aa', 'a'])
+def _pair(tokens):
+    pair = commonest(tokens)
+    return tuple(pair) if isinstance(pair, list) else pair
+def _yours(*pair):
+    return list(pair) if isinstance(commonest(list('ab')), list) else pair
+check('the commonest', lambda: _pair(list('ababc')), ('a', 'b'))
+check('of pairs as common, the first one found', lambda: _pair(list('abcd')), ('a', 'b'))
+check('made one', lambda: merge(list('ababc'), _yours('a', 'b')), ['ab', 'ab', 'c'])
+check('never twice from one letter', lambda: merge(list('aaa'), _yours('a', 'a')), ['aa', 'a'])
 check('only one piece is left', lambda: commonest(['the']), None)
 check('nothing is lost', lambda: ''.join(tokens) == TEXT and len(tokens) < 36)
 ```
@@ -902,6 +939,60 @@ def commonest(tokens):
     for pair in zip(tokens, tokens[1:]):
         counts[pair] = counts.get(pair, 0) + 1
     return max(counts, key=counts.get) if counts else None
+
+
+def merge(tokens, pair):
+    out, at = [], 0
+    while at < len(tokens):
+        if tuple(tokens[at:at + 2]) == pair:
+            out.append(tokens[at] + tokens[at + 1])
+            at += 2
+        else:
+            out.append(tokens[at])
+            at += 1
+    return out
+
+
+tokens = list(TEXT)
+for _ in range(8):
+    tokens = merge(tokens, commonest(tokens))
+```
+```python answer pair-as-a-list
+TEXT = 'the thin thing is the other thing that they think of'
+
+
+def commonest(tokens):
+    counts = {}
+    for pair in zip(tokens, tokens[1:]):
+        counts[pair] = counts.get(pair, 0) + 1
+    return list(max(counts, key=counts.get)) if counts else None
+
+
+def merge(tokens, pair):
+    out, at = [], 0
+    while at < len(tokens):
+        if tokens[at:at + 2] == pair:
+            out.append(tokens[at] + tokens[at + 1])
+            at += 2
+        else:
+            out.append(tokens[at])
+            at += 1
+    return out
+
+
+tokens = list(TEXT)
+for _ in range(8):
+    tokens = merge(tokens, commonest(tokens))
+```
+```python fails last-found
+TEXT = 'the thin thing is the other thing that they think of'
+
+
+def commonest(tokens):
+    counts = {}
+    for pair in zip(tokens, tokens[1:]):
+        counts[pair] = counts.get(pair, 0) + 1
+    return sorted(counts, key=counts.get)[-1] if counts else None
 
 
 def merge(tokens, pair):
@@ -1019,6 +1110,7 @@ print('king - man + woman =', nearest(there, ['king', 'man', 'woman']))
 check('the same way', lambda: alike([1, 2], [2, 4]), 1.0)
 check('nothing to do with each other', lambda: alike([1, 0], [0, 3]), 0.0)
 check('nearest to a cat', lambda: nearest(WORDS['cat'], ['cat']), 'dog')
+check('with nobody left out, a man is nearest to himself, and not to the longer king', lambda: nearest(WORDS['man']), 'man')
 check('king - man + woman', lambda: nearest([k - m + w for k, m, w in zip(WORDS['king'], WORDS['man'], WORDS['woman'])], ['king', 'man', 'woman']), 'queen')
 ```
 ```done
@@ -1038,6 +1130,21 @@ def alike(a, b):
 def nearest(place, leave_out=()):
     words = [word for word in WORDS if word not in leave_out]
     return max(words, key=lambda word: alike(place, WORDS[word]))
+```
+```python fails by-the-dot-product
+import math
+
+WORDS = {'king': [0.9, 0.9, 0.1, 0.0], 'queen': [0.9, 0.1, 0.9, 0.0], 'man': [0.1, 0.9, 0.1, 0.0],
+         'woman': [0.1, 0.1, 0.9, 0.0], 'cat': [0.0, 0.4, 0.5, 0.9], 'dog': [0.0, 0.6, 0.4, 0.9]}
+
+
+def alike(a, b):
+    return sum(x * y for x, y in zip(a, b)) / (math.hypot(*a) * math.hypot(*b))
+
+
+def nearest(place, leave_out=()):
+    words = [word for word in WORDS if word not in leave_out]
+    return max(words, key=lambda word: sum(x * y for x, y in zip(place, WORDS[word])))
 ```
 
 ## Near, or the same way?
