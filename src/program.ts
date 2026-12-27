@@ -1,8 +1,9 @@
 // A program in an ordinary language, as a file of a project: which language its name says, how its answer is looked at, and how what it
 // prints is read. Most of what it prints is words. A line that begins with one of these marks is drawn instead: `@line` and `@dot` put a
 // point in a chart, `@bars` and `@grid` are one picture of a row or a table of numbers, and several of one name are gone through like the
-// steps of a run. `@step` is a line of the program and the values after it. `@ok` and `@no` say how a check went, and `@result` hands over what
-// it counted (src/hall/measured.ts). Any language can print them, so nothing has to be brought in. Pure.
+// steps of a run; one too large to draw is told in a sentence among the words, and its numbers are not shown. `@step` is a line of the
+// program and the values after it. `@ok` and `@no` say how a check went, and `@result` hands over what it counted (src/hall/measured.ts).
+// Any language can print them, so nothing has to be brought in. Pure.
 
 import type { Answer, ProgramLab } from './labs.ts';
 
@@ -169,13 +170,25 @@ export interface Read {
 const MOST_POINTS = 4000;
 const MOST_FRAMES = 600;
 const LARGEST = 128;
-const isRow = (one: unknown): one is number[] => Array.isArray(one) && one.length > 0 && one.length <= 512 && one.every((n) => typeof n === 'number' && Number.isFinite(n));
+const MOST_ACROSS = 512;
+const isRow = (one: unknown): one is number[] => Array.isArray(one) && one.length > 0 && one.every((n) => typeof n === 'number' && Number.isFinite(n));
+/** Why a picture that is written right is not drawn: it is larger than is drawn, and by how much. Null where it can be. */
+function tooLarge(kind: Frames['kind'], name: string, rows: readonly number[][]): string | null {
+  // Not Math.max(...), which breaks on a table of very many rows.
+  const across = rows.reduce((most, row) => Math.max(most, row.length), 0);
+  if (rows.length <= LARGEST && across <= MOST_ACROSS) return null;
+  const [down, wide] = [rows.length, across].map((n) => n.toLocaleString('en'));
+  if (kind === 'bars') return `A row of ${wide} bars, "${name}", is too long to draw. The most is ${MOST_ACROSS}.`;
+  return `A grid "${name}" of ${down} ${rows.length === 1 ? 'row' : 'rows'} by ${wide} is too large to draw. The most is ${LARGEST} rows by ${MOST_ACROSS}.`;
+}
 
 export function readOutput(output: string): Read {
   const words: string[] = [];
   const cases: Case[] = [];
   const results: string[] = [];
   const drawings = new Map<string, Drawing>();
+  /** The pictures that were said to be too large. */
+  const told = new Set<string>();
   for (const line of output.split('\n')) {
     const [, mark, rest = ''] = /^@(ok|no|result|line|dot|bars|grid|step)\b[ \t]*(.*)$/.exec(line) ?? [];
     if (mark === 'ok' || mark === 'no') {
@@ -210,8 +223,15 @@ export function readOutput(output: string): Read {
       } catch {
         /* it is words after all */
       }
-      if (said && Array.isArray(rows) && rows.length > 0 && rows.length <= LARGEST && rows.every(isRow)) {
+      if (said && Array.isArray(rows) && rows.length > 0 && rows.every(isRow)) {
         const key = `${mark} ${said[1]}`;
+        const large = tooLarge(mark, said[1]!, rows);
+        if (large !== null) {
+          // Once for each name: a loop may print a hundred of them.
+          if (!told.has(key)) words.push(large);
+          told.add(key);
+          continue;
+        }
         const had = drawings.get(key);
         const all: Frames = had && (had.kind === 'bars' || had.kind === 'grid') ? had : { kind: mark, name: said[1]!, frames: [] };
         drawings.set(key, all);

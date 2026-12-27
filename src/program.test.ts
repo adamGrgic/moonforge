@@ -31,6 +31,51 @@ test('what cannot be drawn is words, and nothing it says is lost', () => {
   for (const line of ['@line loss nan 1', '@bars list [1, "a"]', '@bars list [', '@grid g [[], []]', '@dot', '@someone hello', '@liner a 1 2']) assert.equal(readOutput(line).words, line);
 });
 
+/** A table of so many rows and so many across, and a row of so many bars, as a program prints them. */
+const gridOf = (name: string, down: number, across: number): string => `@grid ${name} ${JSON.stringify(Array.from({ length: down }, () => Array.from({ length: across }, () => 1)))}`;
+const barsOf = (name: string, many: number): string => `@bars ${name} ${JSON.stringify(Array.from({ length: many }, (_, at) => at))}`;
+
+test('a picture too large to draw is told in a sentence where its line stood, and what is printed after it is seen', () => {
+  const grid = readOutput(`4 islands\n${gridOf('left', 200, 200)}\n1 island on the large map\n`);
+  assert.equal(grid.words, '4 islands\nA grid "left" of 200 rows by 200 is too large to draw. The most is 128 rows by 512.\n1 island on the large map');
+  assert.deepEqual(grid.drawings, []);
+  assert.deepEqual(seenOf(grid.words), { text: grid.words, of: null });
+  const bars = readOutput(`before\n${barsOf('list', 513)} 3 4\nafter`);
+  assert.equal(bars.words, 'before\nA row of 513 bars, "list", is too long to draw. The most is 512.\nafter');
+  assert.deepEqual(bars.drawings, []);
+  assert.deepEqual(seenOf(bars.words), { text: bars.words, of: null });
+});
+
+test('a picture too large says its own size, by its longest row where they differ', () => {
+  const said = (line: string) => readOutput(line).words;
+  assert.match(said(gridOf('g', 129, 2)), /^A grid "g" of 129 rows by 2 is too large/);
+  assert.match(said(gridOf('g', 3, 513)), /^A grid "g" of 3 rows by 513 is too large/);
+  assert.match(said(gridOf('g', 1, 513)), /^A grid "g" of 1 row by 513 is too large/);
+  assert.match(said(`@grid g ${JSON.stringify([[1], Array(600).fill(0), [1, 2]])}`), /^A grid "g" of 3 rows by 600 is too large/);
+  assert.match(said(gridOf('g', 200_000, 1)), /^A grid "g" of 200,000 rows by 1 is too large/);
+});
+
+test('a picture too large is told once for each name in a run, with the size of the first', () => {
+  const loop = (...names: string[]) => Array.from({ length: 100 }, (_, at) => names.map((name) => gridOf(name, 129 + at, 2)).join('\n')).join('\n');
+  const [a, b] = ['a', 'b'].map((name) => readOutput(gridOf(name, 129, 2)).words);
+  assert.equal(readOutput(loop('a')).words, a);
+  assert.equal(readOutput(loop('a', 'b')).words, `${a}\n${b}`);
+  assert.match(`${a}\n${b}`, /^A grid "a" of 129 rows .*\nA grid "b" of 129 rows .*$/);
+  const mixed = readOutput([gridOf('a', 2, 2), gridOf('a', 200, 200), gridOf('a', 3, 3)].join('\n'));
+  assert.equal(stepsOf(mixed.drawings), 1, 'those of the name that can be drawn still are');
+  assert.match(mixed.words, /^A grid "a" of 200 rows by 200 .*$/);
+});
+
+test('the largest picture there may be is drawn, and one too large still leaves words, by which the check of the courses finds it', () => {
+  for (const line of [gridOf('g', 128, 512), barsOf('b', 512)]) assert.deepEqual([readOutput(line).words, readOutput(line).drawings.length], ['', 1]);
+  for (const line of [gridOf('g', 129, 512), gridOf('g', 128, 513), barsOf('b', 513)]) assert.ok(readOutput(line).words && !readOutput(line).drawings.length);
+});
+
+test('a line that is written wrong stays words letter for letter, however large it is', () => {
+  const long = JSON.stringify(Array(600).fill(1));
+  for (const line of [`@bars list ${long.slice(0, -1)}`, `@bars list ${long.replace('1', '"a"')}`, `@bars list ${long} x`, `@grid g ${long}`, `@grid g [${long}, []]`, `@grid g [${long}, ["a"]]`, '@grid g []', '@bars list []']) assert.equal(readOutput(line).words, line);
+});
+
 test('lines of one chart share what is along the bottom, with a gap where one has nothing', () => {
   const [chart] = readOutput('@line c/a 1 10\n@line c/b 2 20\n@line c/a 3 30').drawings;
   assert.deepEqual(chart?.kind === 'chart' && linesOf(chart), { labels: ['1', '2', '3'], series: [{ name: 'a', values: [10, null, 30] }, { name: 'b', values: [null, 20, null] }] });
