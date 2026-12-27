@@ -567,7 +567,7 @@ def direction(points, rounds=50):
 ```
 
 ## How much it says
-A direction is worth keeping if much of the spread lies along it. Lay each point on the arrow: how far along it is, measured from the mean, is the dot product of the point, less the mean, with the arrow. The spread of those places, over all the spread there is, is its **share**. Spread here is the **variance**: the mean of the squared distances from the mean.
+A direction is worth keeping if much of the spread lies along it. Lay each point on the arrow: take the mean away from the point, and the dot product of what is left with the arrow says how far along it lies. The spread of those places, over all the spread there is, is its **share**. Spread here is the **variance**: the mean of the squared distances from the mean.
 
 First play the loop you wrote, on a cloud you can turn and stretch. The rounder the cloud, the slower the arrow finds its way.
 

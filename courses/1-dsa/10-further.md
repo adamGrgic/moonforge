@@ -116,7 +116,7 @@ def next_power(x):
 ## Two alone
 Now **two** numbers stand once, and every other twice. `^` over all of them leaves the two put together: a ^ b. How to part them?
 
-a and b differ, so a ^ b has a 1 somewhere. Take its lowest 1, with `x & -x`: in `-x` that 1 and the zeros after it are as in x, and every bit before it is the other way round. So `&` leaves that 1 alone. In that bit, one of the two has a 1 and the other a 0.
+a and b differ, so a ^ b has a 1 somewhere. Take its lowest 1, with `x & -x`: in `-x` that 1 and the zeros after it are as in x, and every bit before it is the other way round. So `&` leaves only that 1. In that bit, one of the two has a 1 and the other a 0.
 
 So split all the numbers by that bit. Each pile holds one of the two, and pairs. `^` each pile.
 

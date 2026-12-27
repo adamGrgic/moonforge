@@ -8,9 +8,9 @@ A list has to lie in one piece. A **linked list** does not: each thing says wher
 - Putting one in costs O(1), wherever it is: two links change, nothing moves.
 - Getting to the 5,000th takes 5,000 steps, with no address to work out.
 
-Real machines walk chains slowly: each step may go far in memory. Still, they are inside everything that has to change in the middle.
+Machines walk chains slowly: each step may go far in memory. Still, chains are inside everything that has to change in the middle.
 
-`Node(1)` makes a node: `self.value` is its own value, 1, and `self.next` the node after it, or `None`: an empty chain.
+`Node(1)` makes a node: `self.value` is its value, 1, and `self.next` the next node, or `None`. An empty chain is `None`.
 
 Putting 3 in after 2: the new node takes over the old link first. The dashed link is let go.
 
