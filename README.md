@@ -258,7 +258,7 @@ node scripts/courses.mjs check courses/*                   # courses: every less
 
 Among the others a step says the first 20 things it found and how many more; `--only` with its name says them all.
 
-Last checked with moonglass 0.274.0, and with the Mythwright `checked-with.toml` names.
+Last checked with moonglass 0.390.0, and with the Mythwright `checked-with.toml` names.
 
 ## How it is laid out
 
