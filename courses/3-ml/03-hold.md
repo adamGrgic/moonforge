@@ -371,6 +371,7 @@ check('with a patience of 3', lambda: stop_at(L, 3), 6)
 check('with no patience to speak of', lambda: stop_at(L, 1), 4)
 check('with a patience that outlasts it', lambda: stop_at(L, 10), 12)
 check('a loss that only falls', lambda: stop_at([3, 2, 1], 2), 2)
+check('a new best starts the count again', lambda: stop_at([5, 4, 4.5, 3, 3.5, 2], 2), 5)
 ```
 ```done
 With a patience of 3 it stops at step 9 and keeps step 6, and never sees the low at the end. Waiting longer costs time, and may find a little more. This is called early stopping.
@@ -389,7 +390,7 @@ def stop_at(losses, patience):
 ```
 
 ## More to learn from
-Twelve points were too few for a curve of degree 9: it had room to go through every one. What if it had a hundred to learn from?
+Twelve points were too few for a curve of degree 9: it has 10 numbers, nearly one for each point. What if it had a hundred to learn from?
 
 > **Then.** Write `best_degree(rows)`: the degree whose loss on the new points is least, when it learns from `rows`. Before you run it, write in `UP` whether you think it is higher with 100 points than with 12, `True` or `False`.
 
@@ -535,7 +536,7 @@ check('with no price it is as before', lambda: round(loss(learn(0), seen), 1) < 
 size = lambda w: sum(one * one for one in w)
 check('a price makes the weights smaller', lambda: size(learn(0.5)) < size(learn(0)) * 0.9)
 check('a little of it helps on new rows', lambda: min(loss(learn(0.05), fresh), loss(learn(0.1), fresh), loss(learn(0.2), fresh)) < loss(learn(0), fresh))
-check('a high one pulls them nearly to 0', lambda: size(learn(8)) < 0.6)
+check('a high one pulls them nearly to 0, the 2 of the pull with it', lambda: size(learn(8)) < 0.28)
 ```
 ```done
 It does worse on what it has seen, and better on what it has not. That is the trade you want.
@@ -663,6 +664,7 @@ for name, w in (('squares', learn(0.3)), ('sizes', learn_sizes(0.3))):
 near0 = lambda w: sum(abs(one) < 0.05 for one in w[1:])
 check('most of the useless ones are gone', lambda: near0(learn_sizes(0.3)) >= 15)
 check('the one that matters stays', lambda: learn_sizes(0.3)[0] > 2.5)
+check('the pull is the strength alone, with no 2 before it', lambda: round(learn_sizes(0.3)[0], 1), 2.8)
 check('better on new rows than squares', lambda: loss(learn_sizes(0.3), fresh) < loss(learn(0.3), fresh) / 2)
 ```
 ```done
@@ -737,6 +739,7 @@ print('chosen:', choose(STRENGTHS))
 check('the strength the checking rows choose', lambda: choose(STRENGTHS), 0.3)
 check('among strong ones, the weakest', lambda: choose([1, 2, 3]), 1)
 check('in any order', lambda: choose([5, 0, 1, 0.3, 0.1]), 0.3)
+check('the checking rows choose, and not the fresh ones', lambda: (lambda kept: (globals().update(checking=seen), choose([0, 0.3]), globals().update(checking=kept))[1])(checking), 0)
 ```
 ```done
 The rows it learned from always want less pull, and would have chosen none. The checking rows chose 0.3, and the test says the same. A number chosen on held-back rows is called a hyperparameter, and every model has a few.

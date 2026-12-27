@@ -46,8 +46,8 @@ for c in centres:
 print([(round(x, 1), round(y, 1)) for x, y in centres])
 ```
 ```python tests
-check('two pairs', lambda: step([(0, 0), (0, 2), (10, 0), (10, 2)], [(1, 1), (9, 1)]), [(0.0, 1.0), (10.0, 1.0)])
-check('one that nobody goes to', lambda: step([(0, 0), (2, 0)], [(1, 0), (99, 99)]), [(1.0, 0.0), (99, 99)])
+check('two pairs', lambda: [tuple(c) for c in step([(0, 0), (0, 2), (10, 0), (10, 2)], [(1, 1), (9, 1)])], [(0.0, 1.0), (10.0, 1.0)])
+check('one that nobody goes to', lambda: [tuple(c) for c in step([(0, 0), (2, 0)], [(1, 0), (99, 99)])], [(1.0, 0.0), (99, 99)])
 check('it finds all three', lambda: sorted((round(x), round(y)) for x, y in centres), [(1, 1), (3, 5), (5, 2)])
 ```
 ```done
@@ -68,6 +68,33 @@ def step(points, centres):
         groups[min(range(len(centres)), key=lambda i: math.dist(p, centres[i]))].append(p)
     return [tuple(sum(axis) / len(group) for axis in zip(*group)) if group else centre
             for group, centre in zip(groups, centres)]
+
+
+centres = [points[0], points[40], points[80]]
+for _ in range(10):
+    centres = step(points, centres)
+```
+```python answer centres-as-lists
+import math
+import random
+
+random.seed(4)
+points = [(random.gauss(x, 0.6), random.gauss(y, 0.6))
+          for x, y in [(1, 1), (5, 2), (3, 5)] for _ in range(40)]
+
+
+def step(points, centres):
+    groups = [[] for _ in centres]
+    for p in points:
+        far = [math.dist(p, c) for c in centres]
+        groups[far.index(min(far))].append(p)
+    new = []
+    for c, group in zip(centres, groups):
+        if group:
+            new.append([sum(p[0] for p in group) / len(group), sum(p[1] for p in group) / len(group)])
+        else:
+            new.append(c)
+    return new
 
 
 centres = [points[0], points[40], points[80]]
@@ -219,7 +246,7 @@ K = 3
 ```
 
 ## Four colours
-The same two steps work on anything with a distance. A picture is points too: each pixel is three numbers, red, green and blue. The points before had two: if your `step` adds up only two, let it take the middle of all there are.
+The same two steps work on anything with a distance. A picture is points too: each pixel is three numbers, red, green and blue. The points before had two: if your `step` adds up only two, let it take the middle of all there are. Let it give each centre as a tuple, too, not a list: the program counts the colours with `set`, which takes no lists.
 
 Group a picture's pixels into four, and paint each pixel the colour of its centre. It still looks like itself, and it needs only four colours.
 
@@ -422,6 +449,7 @@ check('four in a row', lambda: [robust([[1], [2], [3], [4]])(row) for row in ([2
 check('two columns', lambda: robust([[1, 10], [2, 10], [3, 10], [4, 10]])([3.5, 12]), [0.5, 2.0])
 check('the middle of the eight is 0', lambda: robust(pay)([39]), [0.0])
 check('the seven are told apart', lambda: robust(pay)([45])[0] - robust(pay)([30])[0] > 1)
+check('rows in no order: the halves are of the sorted values', lambda: robust([[4], [1], [3], [2]])([4]), [0.75])
 ```
 ```done
 On the standard scale the seven differ by 0.009, and on the robust one by more than 1.5. The rich man is still far out, as he should be, but he no longer decides for everybody.
@@ -466,7 +494,7 @@ Things are often described by a hundred numbers that mostly say the same. Can tw
 
 To find it, multiply any arrow by the table of how the columns vary together. It turns a little towards that direction. Again and again, and it points there. That is **power iteration**.
 
-An arrow is a list of numbers, one for each column. To multiply it by the table, take the dot product of each row with it. Its length is the root of the sum of its squares.
+An arrow is a list of numbers, one for each column. To multiply it by the table, take the dot product of each row with it. The arrow's length is the root of the sum of its squares.
 
 **In practice.** PCA is often the first look at a table with many columns: it draws the points as a picture in two. It is also used to shrink data before a slower model sees it.
 
@@ -873,6 +901,7 @@ check('the first film', lambda: set(alike(0)[:2]), {1, 2})
 check('the fourth', lambda: set(alike(3)[:2]), {4, 5})
 check('the fifth', lambda: set(alike(4)[:2]), {3, 5})
 check('the last', lambda: set(alike(5)[:2]), {3, 4})
+check('it goes by the way they point, and not by how long they are', lambda: (lambda kept: (globals().update(films=[[1, 0], [0.1, 0], [5, 5]]), alike(0), globals().update(films=kept))[1])(films), [1, 2])
 ```
 ```done
 Two families, the first three films and the last three, though nobody said so. That is all "people who liked this also liked" needs.

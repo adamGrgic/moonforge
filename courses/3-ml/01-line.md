@@ -551,7 +551,7 @@ check('the lower floor, wherever it is', lambda: round(lowest([-3, 1]), 3), 2.11
 check('in any order', lambda: round(lowest([1, -3, -1]), 3), 2.115)
 ```
 ```done
-The floor on the right is lower, and a walk from the left never finds it. Networks have valleys of millions of directions, and they are begun from many random places for this reason among others.
+The floor on the right is lower, and a walk from the left never finds it. The loss of a network has millions of directions, and where it begins matters there too. It is begun at random, and some people train several and keep the best.
 ```
 ```python answer
 def loss(w):
@@ -797,7 +797,7 @@ for step in range(1000):
 ```
 
 ## Which of three is right?
-Slopes from paper are easy to get wrong by a sign or a 2, and the model still learns, only badly. So hold them against slopes that were felt.
+Slopes from paper are easy to get wrong by a sign or a 2. With a 2 lost the model still learns, only at another pace; with a sign turned round it walks uphill. So hold them against slopes that were felt.
 
 Here are three that claim to be the slopes of the same loss. Two of them are wrong, and each in a different way.
 

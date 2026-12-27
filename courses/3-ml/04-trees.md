@@ -19,7 +19,7 @@ How mixed is a group? **Gini** says: take two at random, how likely are they of 
 
 **In practice.** Gini is a common default measure of mixing in tools for growing trees. Another, called entropy, is often offered beside it, and the two usually choose much the same questions.
 
-> **Try it.** Write `gini(kinds)`: 1 less the sum of each kind's share, squared.
+> **Try it.** Write `gini(kinds)`: 1 less the sum of each kind's share, squared. A group of nobody counts as 0.
 
 ```python start gini.py
 from collections import Counter
@@ -149,6 +149,7 @@ print(best(rows, ['small', 'small', 'small', 'large', 'large', 'large']))
 check('petals', lambda: best([[7, 1.4], [5, 1.5], [6, 1.3], [5, 4.5], [7, 4.1], [6, 5.0]], list('sssLLL')), (1, 1.5))
 check('nothing to ask where all are alike', lambda: best([[1], [2]], ['a', 'a']), None)
 check('one column', lambda: best([[1], [2], [3], [4]], list('abbb')), (0, 1))
+check('each side counts by how many are in it', lambda: best([[i] for i in range(1, 9)], list('aababbbb')), (0, 4))
 ```
 ```done
 It takes the best question now, and never looks ahead. Greedy, and good enough.
@@ -348,7 +349,7 @@ check('each border', lambda: [round(PAPER[b], 2) for b in (1, 2, 3, 4)], [round(
 check('the best', lambda: BEST, 4)
 ```
 ```done
-0.4, 0.47, 0.47 and 0.3: the fourth border is best, and it is worth asking, as 0.3 is below 0.48. Two of the four borders would have made it worse than not asking.
+0.4, 0.47, 0.47 and 0.3: the fourth border is best, and it is worth asking, as 0.3 is below 0.48. The other three help less, and two of them hardly at all: 0.47 against 0.48. No border can make it worse than not asking.
 ```
 ```python answer
 PAPER = {1: 0.4, 2: 0.47, 3: 0.47, 4: 0.3}
