@@ -1,9 +1,10 @@
 // The Tidy names list: each rename Moonforge would make of a person's names, with why, to be chosen or left. Nothing is chosen until they
-// choose it, and Leave them changes nothing. Drawn in the kit's dialog over the page until it is answered.
+// choose it, and Leave them changes nothing. Drawn in the kit's dialog over the page, and over the notices, until it is answered.
 
 import { render } from 'preact';
 import { useState } from 'preact/hooks';
 import { Dialog } from '../../moonglass/src/preact/index.ts';
+import { noticesBehind } from './notices.ts';
 import type { Rename } from './tidy.ts';
 import { whyOf } from './tidy.ts';
 
@@ -60,6 +61,7 @@ function Tidy({ open, renames, answer }: { open: boolean; renames: readonly Rena
 /** Asks which of these renames to make: those chosen, or null where none is to be made. */
 export function askTidy(renames: readonly Rename[]): Promise<Rename[] | null> {
   return new Promise((done) => {
+    const front = noticesBehind(document.documentElement);
     const box = document.createElement('div');
     box.className = 'mg-asked';
     document.body.append(box);
@@ -68,6 +70,7 @@ export function askTidy(renames: readonly Rename[]): Promise<Rename[] | null> {
     const answer = (chosen: Rename[] | null) => {
       if (over) return;
       over = true;
+      front();
       show(false);
       done(chosen?.length ? chosen : null);
       // It leaves softly, and is taken away after.

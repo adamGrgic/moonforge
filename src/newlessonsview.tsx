@@ -1,8 +1,10 @@
 // The list of the new lessons to be had in a part of the person's own, by name, with Put them in and Not now (docs/decisions/0041). Closed
-// any other way it answers neither, and the line that offers them stays. Drawn in the kit's dialog over the page until it is answered.
+// any other way it answers neither, and the line that offers them stays. Drawn in the kit's dialog over the page, and over the
+// notices, until it is answered.
 
 import { render } from 'preact';
 import { Dialog } from '../../moonglass/src/preact/index.ts';
+import { noticesBehind } from './notices.ts';
 import type { NewLesson } from './places.ts';
 
 export interface Offered {
@@ -49,6 +51,7 @@ function NewLessonsList({ open, offered: { title, into, lessons }, answer }: { o
 /** Asks whether to put these in: true for that, false for Not now, null where it was closed with neither. */
 export function askNewLessons(offered: Offered): Promise<boolean | null> {
   return new Promise((done) => {
+    const front = noticesBehind(document.documentElement);
     const box = document.createElement('div');
     box.className = 'mg-asked';
     document.body.append(box);
@@ -57,6 +60,7 @@ export function askNewLessons(offered: Offered): Promise<boolean | null> {
     const answer = (put: boolean | null) => {
       if (over) return;
       over = true;
+      front();
       show(false);
       done(put);
       // It leaves softly, and is taken away after.

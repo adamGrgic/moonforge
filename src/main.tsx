@@ -59,6 +59,7 @@ import { pageOpening } from './opening.ts';
 import { Context, PageFocus } from './pageview.tsx';
 import { HOW, lessonOf } from './lessons.ts';
 import { Notebook } from './notebookview.tsx';
+import { noticesStandClear } from './noticeplace.ts';
 import { savingSaid, UNDO_MS, wayBack } from './notices.ts';
 import { drawer, IndexButton, NarrowBar, narrowing } from './narrow.tsx';
 import { DraftSeen } from './draftview.tsx';
@@ -1131,6 +1132,7 @@ const app: Template = {
 if (SEE) document.documentElement.dataset.see = [SEE, ...(GRAPHIC.includes(SEE) ? ['graphic'] : []), ...(isDesktop() ? ['desktop'] : [])].join(' ');
 const { app: running } = mountTemplate(app, document.getElementById('root')!, { keep: !SEE });
 paintCode(document.body);
+noticesStandClear();
 nameWidgets(running, panels);
 // The page's own panels are not widgets to show or hide: the tree is in every tab, and a blank tab is closed by its ×.
 for (const { id } of pagePanels) {
