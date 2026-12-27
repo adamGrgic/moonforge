@@ -139,7 +139,7 @@ tools and CUDA on your card would be packs of one press each. It is a design, no
 
 | For | You need |
 |---|---|
-| Building it | Linux, or Windows with Linux beside it (WSL). [Node](https://nodejs.org) 24 and [Rust](https://www.rust-lang.org) 1.95 or newer. [moonglass](https://github.com/MythwrightAI/moonglass) in a folder `moonglass` beside this one, with `npm ci` run in it. |
+| Building it | Linux, or Windows with Linux beside it (WSL). [Node](https://nodejs.org) 24 and [Rust](https://www.rust-lang.org) 1.95 or newer. [moonglass](https://github.com/MythwrightAI/moonglass) 0.390.0 or newer in a folder `moonglass` beside this one, with `npm ci` run in it. |
 | The lessons that are programs, which is most of them | **bubblewrap** (`bwrap`), which holds the wall a program runs behind. **Python 3**, for the Python lessons and LLVM's. **A C and C++ compiler** (`gcc` and `g++`), for C's lessons, and for a CUDA program with C++ in it that the page does not know. And [Mythwright](https://github.com/MythwrightAI/mythwright) on the machine that builds it: the build puts a copy inside Moonforge, and nothing else ever looks for one. |
 | CUDA's lessons on your own graphics card | **An NVIDIA driver.** Then a CUDA lesson offers *Install CUDA for your graphics card*: one press fetches NVIDIA's compiler from NVIDIA, 82.8 MB, once you accept NVIDIA's licence ([decision 0029](docs/decisions/0029-packs-are-fetched-from-their-maker-at-a-press.md)). It needs `curl`, `tar` and `xz`. A `nvcc` of your own on the path is used too. Without either they run in the page, and say so. |
 
@@ -262,7 +262,7 @@ node scripts/courses.mjs check courses/*                   # courses: every less
 
 Among the others a step says the first 20 things it found and how many more; `--only` with its name says them all.
 
-Last checked with moonglass 0.274.0, and with the Mythwright `checked-with.toml` names.
+Last checked with moonglass 0.390.0, and with the Mythwright `checked-with.toml` names.
 
 ## How it is laid out
 

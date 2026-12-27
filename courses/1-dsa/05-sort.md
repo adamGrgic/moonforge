@@ -7,7 +7,7 @@ Sort as you sort cards in your hand. The cards on the left are in order. Take th
 
 Each card may have to pass all the others: **O(n²)** at worst. But in a list that is nearly in order each passes only a few, and nothing is quicker. So the great sorts use this one for their last few things.
 
-- Once your program below works, run it, and step through its bars with Alt+. (Alt and a full stop).
+- Once your program below works, run it. Alt+Home, then Alt+. (Alt and a full stop), steps through its bars.
 
 Step it: each card moves left past every larger one. On a list nearly in order, most cards stop at once.
 

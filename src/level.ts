@@ -16,6 +16,7 @@ const WHERE: Level = { not: 'Which workspace and part is open is the person’s:
 /** Downloading is the person's own word, never an agent's (AGENTS.md), and the licence it is fetched under is accepted by them alone. */
 const PRESSED: Level = { not: 'Only the person’s own press downloads a pack, accepting its maker’s licence; and only theirs removes what they installed.' };
 const FRAME: Level = { not: 'The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows.' };
+const BOARD: Level = { not: 'Moonforge shows no board, and these do nothing in it.' };
 
 /** Every command, by its id; one that ends in `.*` stands for all of a family, each made from a list (a panel, a background). */
 export const LEVEL: Readonly<Record<string, Level>> = {
@@ -115,6 +116,7 @@ export const LEVEL: Readonly<Record<string, Level>> = {
   'place.*': FRAME,
   'workspace.next': FRAME,
   'peek.*': FRAME,
+  'board.*': BOARD,
 };
 
 /** Every menu's lines that do something of their own, beside the commands it lists, by the menu's id and then the line's. */

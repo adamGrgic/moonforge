@@ -142,6 +142,12 @@ only in the part before them. `./moonforge do` does the same acts from the comma
 | `nav.down` | Nudge the selection or pan down |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
 | `nav.down.far` | Nudge the selection or pan down, ten times |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
 | `nav.pan.down` | Pan down |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
+| `board.enter` | Choose the page nearest the centre or enter the chosen page |  | none: Moonforge shows no board, and these do nothing in it. |
+| `board.back` | Return to the board from the page |  | none: Moonforge shows no board, and these do nothing in it. |
+| `board.clear` | Clear the chosen pages |  | none: Moonforge shows no board, and these do nothing in it. |
+| `board.next` | Choose the next page |  | none: Moonforge shows no board, and these do nothing in it. |
+| `board.previous` | Choose the previous page |  | none: Moonforge shows no board, and these do nothing in it. |
+| `board.leave` | Leave the board in one press |  | none: Moonforge shows no board, and these do nothing in it. |
 | `tabs.next` | Next tab |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
 | `tabs.previous` | Previous tab |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |
 | `tabs.close` | Close the tab showing |  | none: The frame’s own way about its tabs, panes and surfaces; the agent opens what it shows. |

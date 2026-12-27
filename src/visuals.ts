@@ -148,17 +148,24 @@ export function readDiagram(text: string): { diagram: Diagram | null; failed: st
 /** The size a diagram's words are drawn at before the look's `--mg-size`, as the kit's `DiagramView` draws them: it does not export it. */
 export const DIAGRAM_TEXT = 13;
 
-/** How wide a diagram is laid out across, by the kit with words of the size `measure` gives; 0 for one written downward. */
-export const acrossWidth = (diagram: Diagram, measure: (label: string) => { width: number; height: number }): number =>
-  diagram.direction === 'right' ? layDiagram(diagram, measure).width : 0;
+/** How wide a diagram written across is, laid out as it is written and turned downward. */
+export interface Widths {
+  across: number;
+  down: number;
+}
+/** Both widths of a diagram, by the kit with words of the size `measure` gives; 0 for one written downward, which is never turned. */
+export function widthsOf(diagram: Diagram, measure: (label: string) => { width: number; height: number }): Widths {
+  if (diagram.direction !== 'right') return { across: 0, down: 0 };
+  return { across: layDiagram(diagram, measure).width, down: layDiagram({ ...diagram, direction: 'down' }, measure).width };
+}
 
 /**
  * The diagram as a column so wide draws it. One written across stays across where the kit draws all of it, made smaller or
- * not (`diagramWidth`); where across would be cut off, scrolled sideways, it is turned downward, which is narrower. It goes by
- * the column alone, so one width always draws it the same way. `across` is its width laid out across (`acrossWidth`).
+ * not (`diagramWidth`). Where across would be cut off, scrolled sideways, it is turned downward if that is narrower; if it is
+ * not, it stays across and scrolls. It goes by the column alone, so one width always draws it the same way.
  */
-export const drawnIn = (diagram: Diagram, across: number, column: number, text: number): Diagram =>
-  diagram.direction === 'right' && diagramWidth(across, column, text).scrolls ? { ...diagram, direction: 'down' } : diagram;
+export const drawnIn = (diagram: Diagram, { across, down }: Widths, column: number, text: number): Diagram =>
+  diagram.direction === 'right' && down < across && diagramWidth(across, column, text).scrolls ? { ...diagram, direction: 'down' } : diagram;
 
 /** A diagram said in words, for Ask: its name and each link, as the kit says it to whoever hears it read. */
 export const diagramWords = (text: string): string => {

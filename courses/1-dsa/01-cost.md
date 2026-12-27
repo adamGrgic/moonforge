@@ -711,7 +711,7 @@ Often you can buy one with the other. `has_twice` was made quick by a set, which
 
 Here a list is turned round by building a second one: O(n) room. It can be done within the list itself, with two fingers that start at the ends and meet in the middle. That takes **O(1)** room.
 
-- Run it, and step through the bars with Alt+. once yours works.
+- Run it once yours works: its bars play by themselves. Alt+Home goes back to the start, and Alt+. (Alt and a full stop) goes on a step.
 
 **In practice.** Changing the list itself is called working in place. It matters where the data nearly fills the memory, and a second copy would not fit. The price is that the old order is gone, for everybody who uses that list.
 
