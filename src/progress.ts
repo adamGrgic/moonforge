@@ -1,9 +1,9 @@
 // Where somebody stands in their lessons, kept in one place: the lessons done, by their lines in the index (kept for the whole app),
 // the files whose answers were right, and those that were right until their code changed as it shipped (both kept with each part, as its
-// code is); and which lessons that ship they were given, or left as they were offered (docs/decisions/0041, for the whole app too).
-// Everything that reads or writes any of them goes through here, so that there is one writer of each. Each is written whole, and
-// what windows changed at once is put together where it is kept (`bothProgress`, by shared.ts): what each put in is in, and what each took
-// out is out. Pure but for the store it is given.
+// code is); how many hints of each file were opened (with each part too); and which lessons that ship they were given, or left as they were
+// offered (docs/decisions/0041, for the whole app too). Everything that reads or writes any of them goes through here, so that there is one
+// writer of each. Each list is written whole, and what windows changed at once is put together where it is kept (`bothProgress`, by
+// shared.ts): what each put in is in, and what each took out is out. Pure but for the store it is given.
 
 /** What a store keeps: text by name, as `Kept` and a part's own store both are. */
 export interface Store {
@@ -88,14 +88,28 @@ export function askAgain(store: Store, ...files: readonly string[]): void {
   added(store, AGAIN, files);
   unmarkRight(store, ...files);
 }
+/** How many hints of a file were opened, in a part's own store: a number under each file's id. */
+const HINTS = 'moonforge.hints.';
+/** Whether it is the name of one of those. */
+export const isHints = (key: string): boolean => key.startsWith(HINTS);
+/** How many hints of a file were opened; 0 where none was, or nothing that can be read. */
+export function hintsOpened(store: Pick<Store, 'read'>, file: string): number {
+  const n = Number(store.read(HINTS + file));
+  return Number.isInteger(n) && n > 0 ? n : 0;
+}
+/** That so many hints of a file are open, kept so. */
+export function noteHints(store: Store, file: string, n: number): void {
+  if (n !== hintsOpened(store, file)) store.write(HINTS + file, String(n));
+}
 /** Where what is done of lessons is marked in one part: its own store, and the line each lesson of it has among those done, by its words. */
 export interface Marked {
   store: Store;
   line: (lesson: string) => string;
 }
 /** What was done of things goes with them from one part to another: which lessons are done, which files are right and which are to be
- *  answered again. `ids` are all the components that go, and `whole` is where the lessons done are kept. A file to be answered again is so
- *  where it comes too, whatever was right there before. Each is written where it goes before it is taken from where it was. */
+ *  answered again, and how many hints of each were opened. `ids` are all the components that go, and `whole` is where the lessons done are
+ *  kept. A file to be answered again is so where it comes too, whatever was right there before. Each is written where it goes before it is
+ *  taken from where it was. */
 export function carryMarks(whole: Store, from: Marked, to: Marked, ids: readonly string[]): void {
   const [right, again] = [rightIn(from.store.read(RIGHT)), againOf(from.store)];
   markRight(to.store, ...ids.filter((one) => right.has(one)));
@@ -103,6 +117,10 @@ export function carryMarks(whole: Store, from: Marked, to: Marked, ids: readonly
   const lines = new Map(ids.map((one) => [from.line(one), to.line(one)]));
   renamedIn(whole, DONE, (one) => lines.get(one) ?? one);
   for (const key of [RIGHT, AGAIN]) taken(from.store, key, ids);
+  for (const one of ids) {
+    noteHints(to.store, one, Math.max(hintsOpened(to.store, one), hintsOpened(from.store, one)));
+    noteHints(from.store, one, 0);
+  }
 }
 /** What is kept of a list said under other names, each given its new one by `named`: as a step's old name is carried to its new one. */
 export function renamedIn(store: Store, key: typeof DONE | typeof RIGHT | typeof AGAIN, named: (one: string) => string): void {

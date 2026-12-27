@@ -43,6 +43,12 @@
 //                                  `at 0 0 colour 1 0.3 0.3` (src/course/looked.ts). A shader is read here by scripts/glsl.mjs and judged
 //                                  by those places, so its steps go `on` as any other
 //   ```done                        what is said once it is right
+//   ```hint                        what helps somebody who is stuck, in at most 40 words: two to four for a program, each a block of its
+//                                  own, opened one at a time in this order under Check my answer. The first asks a question that points at
+//                                  the idea, and the last still leaves the program to be written. Refused are one alone, more than four, one
+//                                  that is empty, one of a program with nothing to check or of an example, and one with a line of an
+//                                  `answer` in it. A line counts by its names and numbers, two or more: one that is only a bracket, a word
+//                                  of the language such as `return`, a remark, or in the program it begins with does not
 //   ```python answer               an answer, which the check runs and the app is never given
 //   ```python answer easy-going    another right answer, with a name, and
 //   ```python fails hold-all       one that must run and not be right, with a name. There may be several of both, and the app is given none
@@ -64,7 +70,7 @@
 //                                  Without `on` it begins anew. Each step is checked by itself, and the lesson is done once all are right.
 //                                  A step's id is the lesson's and its file's name (`<lesson>--s-more`), so a step put in before it moves
 //                                  nothing; a step whose file is renamed says the name it had, `start new.py id=more`, and no two are one
-//   ```python example walk.py      an example: a program that is run and not judged, with no tests, expect, done or answer. It may stand
+//   ```python example walk.py      an example: a program that is run and not judged, with no tests, expect, done, hint or answer. It may stand
 //                                  anywhere, first too; the lesson's id stays with its first judged program, and an example must run
 //                                  without an error
 //   <!-- cell -->                  a line that ends a text cell, so that two stand in a row. Words after the last program are a text
@@ -107,7 +113,7 @@ const stemOf = (file) => file.replace(/\.[a-z]+$/, '').toLowerCase().replace(/[^
 
 /** A line that ends a text cell, so that another may follow it. */
 const CELL = '<!-- cell -->';
-const OWN = /^(?:(\S+)[ \t]+(start|example|tests|answer|fails)(?:[ \t]+(?!id=|on$|anew$)(\S+))?(?:[ \t]+(on|anew)(?=$|[ \t]))?(?:[ \t]+id=(\S+))?|(expect|done|hall))$/;
+const OWN = /^(?:(\S+)[ \t]+(start|example|tests|answer|fails)(?:[ \t]+(?!id=|on$|anew$)(\S+))?(?:[ \t]+(on|anew)(?=$|[ \t]))?(?:[ \t]+id=(\S+))?|(expect|done|hint|hall))$/;
 
 export function partOf(text, named) {
   const wrong = (says) => {
@@ -167,6 +173,7 @@ export function partOf(text, named) {
         // A line that begins with `or ` is another way the line before it may read: one of them is printed.
         else if (way === 'expect') code.expect = lines.filter((one) => one.trim()).reduce((all, one) => (/^or /.test(one) && all.length ? [...all.slice(0, -1), `${all.at(-1)}\n${one.slice(3)}`] : [...all, one]), []);
         else if (way === 'done') code.done = lines.join(' ').trim();
+        else if (way === 'hint') (code.hints ??= []).push(body.trim());
         else if (way === 'fails' || (way === 'answer' && code.answer !== undefined)) {
           if (!file) wrong(`"${now.title}" has ${way === 'fails' ? 'an answer that must fail' : 'a second answer'} with no name: say one after "${way}"`);
           (code[way === 'fails' ? 'fails' : 'others'] ??= []).push({ name: file, code: body });
@@ -198,7 +205,7 @@ export function partOf(text, named) {
     // The lesson's id is its first judged program's: an example before it does not move what people wrote.
     one.id = first.fixed ?? `${project}-${first.file.replace(/\.[a-z]+$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`.slice(0, 38);
     if (one.hall && cells.some((cell) => cell.file && !cell.file.endsWith('.py'))) wrong(`"${one.title}" has a hall fence and a program that is not in Python: what a lesson of the factory works on is given to it as Python`);
-    for (const key of ['file', 'lang', 'start', 'tests', 'expect', 'done', 'answer', 'others', 'fails']) if (first[key] !== undefined) one[key] = first[key];
+    for (const key of ['file', 'lang', 'start', 'tests', 'expect', 'done', 'hints', 'answer', 'others', 'fails']) if (first[key] !== undefined) one[key] = first[key];
     const files = [];
     for (const each of cells.filter((cell) => cell.kind !== 'words')) {
       if (!each.file) wrong(`"${one.title}" has a${each.kind === 'example' ? 'n example' : ' program'} that does not say the name of its file`);
@@ -351,7 +358,7 @@ const placeOf = (id) => /^(.+)-py$/.exec(id)?.[1];
 /** A lesson as the app is given it: no answer, each step after its first with its own program and checks, and the folder it stands in
  *  where its part is one of several joined as one. A step that goes on from the one above is given as such (`on`), with its own code
  *  alone as its start, never the answer above it. */
-const program = ({ file, start, tests, expect, done }) => ({ file, start, ...(tests ? { tests } : {}), ...(expect ? { expect } : {}), ...(done ? { done } : {}) });
+const program = ({ file, start, tests, expect, done, hints }) => ({ file, start, ...(tests ? { tests } : {}), ...(expect ? { expect } : {}), ...(done ? { done } : {}), ...(hints ? { hints } : {}) });
 const handed = ({ id, title, lesson, steps = [], examples = [], figures, hall, ...first }, group) => ({ id, title, lesson, ...program(first), ...(hall ? { hall } : {}), ...(steps.length ? { steps: steps.map((step) => ({ id: step.id, ...program(step.on ? { ...step, start: step.own } : step), ...(step.on ? { on: true } : {}) })) } : {}), ...(examples.length ? { examples: examples.map(({ id: own, file, start }) => ({ id: own, file, start })) } : {}), ...(figures ? { figures } : {}), ...(group ? { group } : {}), ...(placeOf(id) ? { was: placeOf(id) } : {}) });
 
 /** The folder of the package a file of a course is in: the one its courses/ is in; null where it is in no folder of that name. */
@@ -505,13 +512,15 @@ export function visualsWrong(one) {
   return wrong;
 }
 
+/** How many words a text is read by: its marks are none. */
+const count = (text) => text.replace(/[`*>#|]/g, ' ').split(/\s+/).filter(Boolean).length;
+
 /** What is wrong with the words of a lesson, each said in a sentence. An "In practice" aside, where a lesson has one, is the textbook's
  *  box beside the lesson: counted on its own, apart from the 150 words a learner reads before they act. Each text cell of a lesson of
  *  several steps is held to them by itself, and each step's words end with the one more thing it asks. */
 export function wordsWrong(one) {
   const wrong = [];
   const say = (says) => wrong.push(says);
-  const count = (text) => text.replace(/[`*>#|]/g, ' ').split(/\s+/).filter(Boolean).length;
   const cells = one.cells ?? [one.lesson];
   const asks = one.asks ?? cells.map((_, at) => (at === 0 ? 'try' : 'then'));
   const asides = cells.flatMap((cell) => cell.match(/^\*\*In practice\.\*\* [^\n]+$/gm) ?? []);
@@ -526,8 +535,46 @@ export function wordsWrong(one) {
   if (!asks.includes('try')) say('has no words before its first program that end with "> **Try it.**" and one thing to do');
   if (asides.length > 1) say('has more than one "**In practice.**" paragraph');
   for (const aside of asides) if (count(aside) > 62) say(`an "In practice" paragraph of ${count(aside) - 2} words, and at most 60 are read`);
-  if (/[\u2014\t]/.test(cells.join('') + [one, ...(one.steps ?? [])].map((each) => each.start).join(''))) say('has a long dash or a tab');
+  if (/[\u2014\t]/.test(cells.join('') + [one, ...(one.steps ?? [])].map((each) => each.start + (each.hints ?? []).join('')).join(''))) say('has a long dash or a tab');
   return wrong;
+}
+
+/** The most words a hint has, and how many of them a program has where it has any. */
+const HINT_WORDS = 40;
+const [HINTS_LEAST, HINTS_MOST] = [2, 4];
+/** Words of the languages lessons are in, which say nothing of an answer by themselves. */
+const OF_LANGUAGE = new Set('return if elif else for while do in not and or is try except catch finally with as pass break continue def class import from const let var auto new end'.split(' '));
+/** A text as its names, numbers and signs, so that spaces and backticks make no difference. */
+const signsOf = (text) => text.replaceAll('`', ' ').match(/[\p{L}\p{N}_]+|[^\s]/gu) ?? [];
+/** The lines of a program that would give a part of it away, each as it is written, without its remark and what ends it: those of two or
+ *  more names and numbers. `file` says what begins a remark. */
+const tellingIn = (code, file) =>
+  code.split('\n').flatMap((line) => {
+    const bare = line.replace(file.endsWith('.py') ? /(^|\s)#.*$/ : /\/\/.*$/, '').trim().replace(/^return\b\s*/, '').replace(/[\s:;,{]+$/, '');
+    return signsOf(bare).filter((one) => /^[\p{L}\p{N}_]/u.test(one) && !OF_LANGUAGE.has(one)).length < 2 ? [] : [bare];
+  });
+/** What is wrong with the hints of a lesson's programs, each said in a sentence. */
+export function hintsWrong(one) {
+  return [one, ...(one.steps ?? [])].flatMap(({ file, start, tests, expect, hints, answer, others = [] }) => {
+    if (!hints) return [];
+    if (!tests && !expect) return [`${file} has hints and no tests or expect: a hint stands under Check my answer, and it has none`];
+    const wrong = [];
+    if (hints.length < HINTS_LEAST) wrong.push(`${file} has one hint alone: write two to four, the first a question that points at the idea`);
+    if (hints.length > HINTS_MOST) wrong.push(`${file} has ${hints.length} hints: write two to four`);
+    const had = new Set(tellingIn(start, file).map((line) => signsOf(line).join(' ')));
+    const lines = [answer ?? '', ...others.map(({ code }) => code)].flatMap((code) => tellingIn(code, file)).filter((line) => !had.has(signsOf(line).join(' ')));
+    hints.forEach((hint, at) => {
+      const which = `hint ${at + 1} of ${file}`;
+      const words = count(hint);
+      if (!words) wrong.push(`${which} is empty: write what it says, or take it out`);
+      if (words > HINT_WORDS) wrong.push(`${which} has ${words} words, and at most ${HINT_WORDS} are read`);
+      // Each name whole: the signs of the line stand in a row among those of the hint.
+      const said = ` ${signsOf(hint).join(' ')} `;
+      const given = lines.find((line) => said.includes(` ${signsOf(line).join(' ')} `));
+      if (given) wrong.push(`${which} has a line of its answer in it, "${given}": say what it does, and leave the line to be written`);
+    });
+    return wrong;
+  });
 }
 
 /** What is wrong with a shader of a lesson: one that does not compile, and one whose check is right as it begins or not right with its
@@ -654,7 +701,7 @@ export function namesWrong(one, roles, factories) {
   const wrong = [
     ...(/[{}]/.test(one.title) ? ['its title has braces: a title is the same in every factory, so write it in words'] : []),
     ...cells.flatMap((words, at) => refused(cells.length > 1 ? `text cell ${at + 1}` : 'its words', words)),
-    ...[one, ...(one.steps ?? [])].flatMap((each) => refused(`what is said once ${each.file} is right`, each.done ?? '')),
+    ...[one, ...(one.steps ?? [])].flatMap((each) => [...refused(`what is said once ${each.file} is right`, each.done ?? ''), ...(each.hints ?? []).flatMap((hint, at) => refused(`hint ${at + 1} of ${each.file}`, hint))]),
   ];
   const plain = wordsWrong(one);
   const put = factories.flatMap(({ name, file }) => wordsWrong({ ...one, cells: cells.map((words) => withNames(words, file, roles)) }).filter((says) => !plain.includes(says)).map((says) => `with ${name}: ${says}`));
@@ -697,7 +744,7 @@ async function check(parts, only) {
   // So is a name of the app's own lessons, and of the parts they stand in (src/labs.ts, src/course/gpu.ts, src/places.ts).
   const astray = only ? [] : [...namesAstray(parts, GIVEN), ...ownNamesAstray(await ownLessons(), GIVEN).astray];
   const known = await lessonsKnown(parts);
-  for (const one of lessons) for (const says of [...wordsWrong(one), ...visualsWrong(one), ...leansWrong(one, known)]) wrong.push(`${one.id}: ${says}`);
+  for (const one of lessons) for (const says of [...wordsWrong(one), ...hintsWrong(one), ...visualsWrong(one), ...leansWrong(one, known)]) wrong.push(`${one.id}: ${says}`);
   // Every program of every lesson is run: its first, and each step after it, by itself.
   const programs = lessons.flatMap((one) => [
     { ...one, says: one.id, of: one, cell: one },

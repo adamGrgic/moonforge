@@ -2,7 +2,8 @@
 
 An opening page and four problems, in `01-challenges.md`. The course joins Language models as its sixth part, by `joins:`
 ([0024](../../docs/decisions/0024-a-course-may-join-a-project-as-one-part.md)). Each problem needs several of its parts at once, and is
-checked by Check my answer, on fixed cases. The problems are those of the challenge design, in its order.
+checked by Check my answer, on fixed cases. Each has three or four hints, opened one at a time by Show a hint. The problems are those of the
+challenge design, in its order.
 
 | Problem | It needs | What it is checked on |
 |---|---|---|
@@ -28,6 +29,7 @@ Each was written and run against the checks: every one is refused at the case na
 
 - **One call of the library is not refused.** `str.replace` once for each join is within the limit of time, as the design says the
   quickest slow one is. Its limit waits for the three machines the design asks for.
-- Cases made new at each check, `wrong` and `slow` blocks in the lessons, hints, a lesson's level, and the agent held from giving the
-  answer: none is built yet.
-- The solver and the breaker of the design have not read it, and nobody who is learning has tried it. Until then it is not done.
+- Cases made new at each check, `wrong` and `slow` blocks in the lessons, a lesson's level, and the agent held from giving the answer: none
+  is built yet.
+- The solver and the breaker of the design have not read it, and nobody who is learning has tried it, nor its hints. Until then it is not
+  done.

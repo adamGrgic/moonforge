@@ -6,7 +6,7 @@ import { CodeView, Dialog, DiffView, FigureTable, MarkdownEditor, Plot, Prose, t
 import type { Bench } from './bench.ts';
 import { verdictOf } from './bench.ts';
 import { DraftLine } from './draftview.tsx';
-import { Again } from './pageview.tsx';
+import { Again, Hints } from './pageview.tsx';
 import type { Code, Component } from './tree.ts';
 import { KEPT_BEFORE, wordsIn } from './before.ts';
 import { goneSaid, settledNotice } from './notices.ts';
@@ -165,6 +165,7 @@ export function Lesson({ app, bench, leans, onOpen, onLesson }: { app: MoonGlass
           </>
         )}
       </div>
+      {!edits && bench.code && bench.folder.files.some((one) => one.id === bench.code!.id) && <Hints key={bench.code.id} app={app} bench={bench} file={bench.code.id} />}
     </div>
   );
 }

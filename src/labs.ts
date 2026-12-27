@@ -44,6 +44,8 @@ interface Common {
   figures?: Readonly<Record<string, string>>;
   /** Of a step after the first: it goes on from the step above, beginning as what the learner wrote there (steps.ts, `carried`). */
   on?: true;
+  /** What helps somebody who is stuck on it, in Markdown, in the order they are opened, one at a time (bench.ts, `showHint`). */
+  hints?: readonly string[];
   /** The code that answers it, as the course gives it. */
   answer?: string;
   /** Of a lesson: the id of the one whose place it takes, the same lesson as it was in another language (scripts/courses.mjs). */

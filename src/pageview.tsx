@@ -273,6 +273,42 @@ export function Again({ bench, file }: { bench: Bench; file: string }) {
   );
 }
 
+/** The hints of a step, under its check: the quiet button that opens the next one, which says how many are left and is gone with none, and
+ *  under it those that are open, in their order, drawn as the lesson's words are. Nothing where it has none. `onHint` is done before the
+ *  command, as a cell is gone into. */
+export function Hints({ app, bench, file, onHint }: { app: MoonGlass; bench: Bench; file: string; onHint?: () => void }) {
+  const { open, of } = bench.hintsOf(file);
+  const left = of - open.length;
+  const button = useRef<HTMLButtonElement>(null);
+  const all = useRef<HTMLDivElement>(null);
+  // Whoever opened the last one by the button is on it as it goes: the keyboard goes on from the hints, and not from the top of the page.
+  const isOn = button.current !== null && button.current === document.activeElement;
+  useEffect(() => {
+    if (isOn && !left) all.current?.focus();
+  }, [left]);
+  if (!of) return null;
+  return (
+    <div class="mf-hints" data-file={file}>
+      {left > 0 && (
+        <button ref={button} type="button" class="mg-control mg-button ghost mf-hint" aria-keyshortcuts="Alt+H" {...tooltip('Show the next hint', 'Alt+H')} onClick={() => (onHint?.(), app.run('lab.hint'))}>
+          Show a hint ({left} left)
+        </button>
+      )}
+      <div ref={all} tabIndex={-1} role="group" aria-label="Hints" aria-live="polite">
+        {open.length > 0 && (
+          <ol>
+            {open.map((one, at) => (
+              <li key={at}>
+                <Prose source={one} look="article" />
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /** `right` stands under a right answer, before the way on. */
 export function Check({ app, bench, onward, file, onCheck, onRun, onStop, right }: { app: MoonGlass; bench: Bench; onward?: () => Onward | null; file?: string; onCheck?: () => void; onRun?: () => void; onStop?: () => void; right?: ComponentChildren }) {
   useHeard(bench.listen);
@@ -303,6 +339,7 @@ export function Check({ app, bench, onward, file, onCheck, onRun, onStop, right 
           {next.label} {next.sign ?? '→'}
         </button>
       )}
+      {file !== undefined && <Hints app={app} bench={bench} file={file} onHint={onCheck} />}
     </div>
   );
 }

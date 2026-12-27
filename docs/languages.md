@@ -158,7 +158,7 @@ written in JavaScript"; it now says they run in the Mythwright Moonforge carries
 ### How a lesson is held today
 
 `scripts/courses.mjs` reads a lesson as its words, one `start` block whose head names its language and file, then a `tests` block, or
-an `expect` block, an optional `done` block, and an `answer` block. The lesson's id is its part and the file's name without its ending
+an `expect` block, an optional `done` block, hints where it has any, and an `answer` block. The lesson's id is its part and the file's name without its ending
 (`tokens1-join`). `check` runs every lesson as it begins (one with no checks must run), with its tests (it must not be right), and its
 answer with its tests (it must be right). That is 1,130 runs today: once for each of the 378 lessons whose language can be run, and
 twice more for the 376 of them that have checks or lines they must print.
@@ -173,13 +173,24 @@ moves nothing written in it. A step whose file is renamed keeps its name with `i
 a lesson may come to one name. A right step offers "Next step ↓", the last one "Next lesson
 →", and the lesson is done once every step has been right. Assembly's four labs have steps the same way, written in `src/labs.ts`.
 
+**Hints, one at a time.** Any program that is judged may have two to four `hint` blocks after it, each of at most 40 words, in the order
+they are opened. The first asks a question that points at the idea, and the last still leaves the program to be written. **Show a hint**
+stands under Check my answer (Alt+H, `lab.hint`), says how many are left, and is gone when none is. Those that were opened stay open under
+it: how many is kept with the part, by the program's id (`moonforge.hints.<id>`), so they are there at the next start, in another window,
+after the file is put back, and in a lesson that was moved. The agent opens the next one with `act=hint`, which the person can undo. It is
+told how many are open and the words of those, and never the words of one that is not. Nothing is counted against anybody, and the check is
+the same. The page holds the hints that are not open, so they are out of sight and not secret. The course check refuses one hint alone or
+more than four, one that is empty or over 40 words, one after an example or for a program with nothing to check, and one with a line of an
+`answer` in it. A line counts where it has two names or numbers or more, words of the language such as `return` left out, and where it is
+not in the program as it begins. A lesson without hints packs exactly as before.
+
 **A step that ships with other code.** A learner's done mark on a step stays where the new code is the same but for comments, empty
 lines and spaces at a line's end (`src/samecode.ts`). Spaces at the start of a line count, and so does all that is in a text, such as a
 line that begins with `#` between three quotes in Python. Where it is not certain, the two are different. A change in the step's checks
 alone keeps the mark. Where the code did change, the mark goes, and the step's line in the index, the step on the page and what the agent
 is told say so: "Done before. Its code changed since, so it is to be answered again." That is kept with the part (`moonforge.again`) and
 said until the step is right again. The lesson stays done, its first program keeps its mark, and what the learner wrote is not touched.
-All of these marks go with a lesson that is moved to another part, and its runs stay
+All of these marks go with a lesson that is moved to another part, as its opened hints do, and its runs stay
 ([0040](decisions/0040-a-lesson-is-brought-up-where-the-person-put-it.md)).
 
 **A shader's check, written down.** A GLSL step is judged by what its picture shows at a few places, each a line of its `expect`:
@@ -190,7 +201,7 @@ The words after `:` are said where the place is not so. The app draws the pictur
 and draws the places with JavaScript's numbers. So the start must be refused, the answer must pass, and a step may go `on`.
 
 **Examples, and text cells in a row.** `python example walk.py` is a program the learner runs and nobody judges: it has no `tests`,
-`expect`, `done` or `answer`, and the course check holds it to running without an error. It may stand anywhere, the first cell too.
+`expect`, `done`, `hint` or `answer`, and the course check holds it to running without an error. It may stand anywhere, the first cell too.
 The lesson's id stays with its first judged program, so an example put before it moves nobody's saved code. It is packed as
 `examples` (`<id>--e-<file>`), kept per lesson as any file, listed in the index with a quieter sign, and has no Check my answer.
 A line `<!-- cell -->` ends a text cell, so that two stand in a row, and words after the last program close the lesson. Each text

@@ -50,6 +50,7 @@ export const LEVEL: Readonly<Record<string, Level>> = {
   'lab.next': act('go', 'to=next'),
   'lab.back': act('go', 'to=back'),
   'lab.check': act('check'),
+  'lab.hint': act('hint'),
   'cell.run': act('run'),
   'lab.fresh': act('fresh'),
   // The Run menu.
