@@ -155,7 +155,7 @@ def play(rounds, seed=1, show=False):
 
 # Hope for the best
 ## Room for doubt
-Trying at random wastes tries on machines you already know to be bad. Better: be **hopeful about what you know little of**.
+Trying at random wastes tries on machines you already know to be bad. Better in the long run: be **hopeful about what you know little of**.
 
 For each machine take its average, plus a bonus that is large while it was tried seldom: `√(2 · ln(rounds) / tries)`. Play the one with the highest sum.
 
@@ -272,7 +272,7 @@ print('tried', tried, 'regret', round(regret(tried), 1))
 check('only the best: nothing lost', lambda: regret([0, 0, 100]), 0.0)
 check('ten of the worst', lambda: round(regret([10, 0, 0]), 6), 4.0)
 check('some of each', lambda: round(regret([10, 10, 80]), 6), 6.0)
-check('far less than a third of 3000 plays at random would lose', lambda: regret(play(3000)[1]) < 0.2 * 3000)
+check('less than 3000 plays at random would lose', lambda: regret(play(3000)[1]) < 0.2 * 3000)
 ```
 ```done
 Hoping for the best loses a little early and almost nothing later: its regret grows ever more slowly. Playing at random would lose a fifth of a win on every play, for ever.
@@ -360,7 +360,7 @@ check('the far corner', lambda: round(worth[2][0], 4), 0.6561)
 check('it has come to rest', lambda: improve(worth) == worth)
 ```
 ```done
-Now walking is easy: always to the neighbour that is worth most.
+Now walking is easy: always the step whose reward and what comes after it are the most.
 ```
 ```python answer
 MAP = ['...G',
@@ -415,7 +415,7 @@ _stuck = [[0.0] * 4, [0.0] * 4, [5.0, 0.0, 0.0, 0.0]]
 check('where the worths lead nowhere: the first place and 12 steps', lambda: len(walk(_stuck, (2, 0))), 13)
 ```
 ```done
-From the far corner it goes along the bottom, up past the wall and across to the goal, never into the pit. The worth said it all; walking only reads it.
+From the far corner it reaches the goal in five steps, never through the pit. The worth said it all; walking only reads it.
 ```
 ```python answer
 MAP = ['...G',
@@ -468,7 +468,7 @@ Value iteration needs the map. A robot in a new house has none. It only knows: I
 
 `Q += 0.5 · (reward + 0.9 · the best Q of the new place - Q)`
 
-At first it stumbles about. The chart shows how many steps it takes to the goal, try after try.
+At first it stumbles about. The chart shows how many steps each try takes until it is over.
 
 **In practice.** A real robot that stumbles about can break things, and each try takes time. So robots are often trained in a simulation first. What works there may still fail on a real floor, which is called the **sim-to-real gap**.
 
@@ -621,11 +621,11 @@ for row in arrows(Q):
 
 # Do more of what worked
 ## Make it likelier
-Another way learns no worths at all. It keeps the chances of what to do, and changes **them**: whatever was followed by a good reward becomes likelier. This is a **policy gradient**.
+Another way learns no worths. It keeps the chances of what to do, and changes **them**: whatever was followed by a good reward becomes likelier. This is a **policy gradient**.
 
-Each option has a score, and `chances` makes the scores into chances that add up to 1: a **softmax**. For a softmax, the slope for option i is `(1 if i was done, else 0) - its chance`: the way its score has to move for what was done to become likelier. So move each score by its slope, times a small `rate`, times the reward.
+Each option has a score, and `chances` makes the scores into chances that add up to 1: a **softmax**. The log of the chance of what was done has, for option i, the slope `(1 if i was done, else 0) - its chance`: how its score must move to make that likelier. So move each score by its slope, times a small `rate`, times the reward.
 
-Better still, times **reward less the usual reward**. Then a result that is only average changes nothing, and one below it makes the deed less likely.
+Better still, times **reward less the usual reward**. Then an average result changes nothing, and one below it makes the deed less likely.
 
 ```diagram
 across

@@ -121,7 +121,7 @@ def slope(f, x, h=1e-5):
 ```
 
 ## One side or both
-A simpler measure steps to one side only: `(f(x + h) - f(x)) / h`. It runs `f` once less. Is it as good?
+A simpler measure steps to one side only: `(f(x + h) - f(x)) / h`. With many inputs it runs `f` about half as often, since `f(x)` serves them all. Is it as good?
 
 Measure the misses. The slope of `x³` at 1 is exactly 3, so how far each measure lands from 3 is its error.
 
@@ -150,7 +150,7 @@ check('x squared at 3, a step of 1', lambda: forward(lambda x: x * x, 3, 1), 7.0
 check('a straight line', lambda: round(forward(lambda x: 5 * x + 1, 2, 0.5), 6), 5.0)
 check('x cubed at 1, a step of 0.1', lambda: round(forward(cube, 1, 0.1), 6), 3.31)
 check('which misses less', lambda: CLOSER, 'both sides')
-check('how many times smaller', lambda: TEN_TIMES, 100)
+check('how many times smaller', lambda: TEN_TIMES == 100)
 ```
 ```done
 Both sides: its miss falls with `h · h`, a hundred times for each tenth, where one side's falls ten times. The errors on the two sides cancel, which is why a slope is measured from both.
@@ -356,7 +356,7 @@ check('3x²', lambda: near(integral([0, 0, 3])), [0, 0, 0, 1])
 check('a number alone', lambda: near(integral([5])), [0, 5])
 check('1 + x + x²', lambda: near(integral([1, 1, 1])), [0, 1, 0.5, 0.333333])
 check('its slope is what it came from', lambda: near(derivative(integral([2, -6, 9, 4]))), [2, -6, 9, 4])
-check('what is lost', lambda: LOST, 0)
+check('what is lost', lambda: LOST == 0)
 ```
 ```done
 The number with no power has slope 0, so no slope remembers it, and going back gives a whole family, one for each number there. Going back is called integration, and it also measures the area under a curve.
@@ -662,7 +662,7 @@ check('as measured, at w = -1 and b = 4', lambda: _near(by_rule_two(-1, 4)), _ne
 check('where both slopes are 0', lambda: _near(by_rule_two(*FLAT)), (0, 0))
 ```
 ```done
-`w = 2.5` and `b = -0.5`: the line through both points, which is two equations in two unknowns. With many examples no line goes through them all. Then a walk downhill along the slopes finds the flattest place, which later parts of this course do.
+`w = 2.5` and `b = -0.5`: the line through both points, which is two equations in two unknowns. With many examples no line goes through them all. Then a walk downhill along the slopes finds the lowest place, where the slopes are 0, as Machine learning does.
 ```
 ```python answer
 def partial(f, point, i, h=1e-5):
@@ -817,7 +817,7 @@ check('and at -1 and 2', lambda: max(abs(a - b) for a, b in zip(cheaper(_g, [-1,
 check('a slope for each input', lambda: len(cheaper(lambda p: p[0] * p[1] * p[2], [2, 3, 4])), 3)
 ```
 ```done
-Three runs in place of four, and a few digits fewer. A million weights would still take a million runs. Finding every slope for about the cost of one run is done backwards, by machine, in the next parts of this course, which are not written yet.
+Three runs in place of four, and a few digits fewer. A million weights would still take a million runs. Finding every slope for about the cost of a few runs is done backwards, by machine. Backpropagation from scratch builds that.
 ```
 ```python answer
 def measured(f, point, h=1e-5):
