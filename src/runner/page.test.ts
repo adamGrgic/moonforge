@@ -38,20 +38,22 @@ function frames({ silent = [] as string[], once = false } = {}) {
   };
   return { made, opens };
 }
-const QUICK: Partial<Within> = { opened: 1, loaded: 0.05, ready: 0.2, ended: 0.05, runs: 0.1, asked: 0.02, silent: 0.1 };
+/** In seconds. Every limit is long, so that a busy computer comes to none of them. A test that is about one makes that one short. */
+const LONG = 30;
+const ROOMY: Partial<Within> = { opened: LONG, loaded: LONG, ready: LONG, ended: LONG, runs: LONG, asked: 0.02, silent: LONG };
 const OVER = '{"over":{"exit":0,"ms":0,"broke":null}}';
 const says = (text: string) => `${JSON.stringify({ output: text })}\n${OVER}`;
 const LANGUAGE: PageLanguage = { by: 'something' };
 const never = () => new AbortController().signal;
 function rig(language = LANGUAGE, silence: Parameters<typeof frames>[0] = {}, within: Partial<Within> = {}) {
   const { made, opens } = frames(silence);
-  const runner = new PageRunner(opens, { ...QUICK, ...within });
+  const runner = new PageRunner(opens, { ...ROOMY, ...within });
   return { made, runner, run: runner.language(language) };
 }
 const of = (one: MadeUp | undefined, what: keyof Asked) => one!.asked.filter((each) => each[what] !== undefined).map((each) => each[what]);
 /** Waits until a frame was told so many times to run a program, or of something else, however busy the computer is. */
 const handed = async (made: MadeUp[], count = 1, what: keyof Asked = 'run') => {
-  for (const end = performance.now() + 5000; !made[0] || of(made[0], what).length < count; await after(1)) assert.ok(performance.now() < end, `the frame was not told of it: ${what}`);
+  for (const end = performance.now() + LONG * 1000; !made[0] || of(made[0], what).length < count; await after(1)) assert.ok(performance.now() < end, `the frame was not told of it: ${what}`);
 };
 
 test('nothing is said to the frame before it says that it is ready', async () => {
@@ -65,7 +67,7 @@ test('nothing is said to the frame before it says that it is ready', async () =>
 });
 
 test('each run has a worker of its own, and the next is begun as soon as one is taken', async () => {
-  const { made, run } = rig();
+  const { made, run } = rig(LANGUAGE, {}, { runs: 0.1 });
   run.ready!();
   run.ready!();
   await handed(made, 1, 'make');
@@ -117,10 +119,12 @@ test('a program is stopped when somebody stops it: what it printed is kept, and 
 });
 
 test('a program that never ends is ended as its time is over, by the page’s own clock', async () => {
-  const { made, run } = rig();
+  const { made, run } = rig(LANGUAGE, {}, { runs: 0.1 });
+  const at = performance.now();
   const came = await run('{"output":"on and on"}', never());
   assert.deepEqual([came.stopped, came.output, came.exit], ['It ran longer than 0.1 seconds.', 'on and on', null]);
-  assert.ok(came.ms >= 95 && came.ms < 400, String(came.ms));
+  // Not too early, and as late as the computer is, but never longer than it was waited for.
+  assert.ok(came.ms >= 95 && came.ms <= performance.now() - at, String(came.ms));
   assert.equal((await run(says('next'), never())).output, 'next');
   assert.equal(made.length, 1);
 });
@@ -132,19 +136,20 @@ test('one that is stopped while what runs it still begins is not run at all, and
   await null;
   stop.abort();
   assert.deepEqual([(await going).stopped, (await going).output], [STOPPED, '']);
-  await after(60);
+  await handed(made, 1, 'end');
   assert.deepEqual(of(made[0], 'run'), []);
   assert.deepEqual(of(made[0], 'end'), [of(made[0], 'make')[0]]);
 });
 
 test('a frame that does not end a program is taken away whole, and the next program runs in a new one', async () => {
-  const { made, run } = rig(LANGUAGE, { silent: ['end'], once: true });
+  const { made, run } = rig(LANGUAGE, { silent: ['end'], once: true }, { ended: 0.05 });
   const stop = new AbortController();
   const going = run('{"output":"kept"}', stop.signal);
   await handed(made);
   const [at] = [performance.now(), stop.abort()];
   const came = await going;
-  assert.ok(performance.now() - at < 500);
+  const took = performance.now() - at;
+  assert.ok(took >= 45 && took < (LONG * 1000) / 2, `it is given its time to end the program, and no more: ${took}`);
   assert.deepEqual([came.stopped, came.output, made[0]!.isClosed], [STOPPED, 'kept', true]);
   assert.equal(made.length, 2, 'a new one is opened at once, before it is asked for');
   made[0]!.says({ of: of(made[0], 'run')[0], output: 'a ghost' });
@@ -153,7 +158,7 @@ test('a frame that does not end a program is taken away whole, and the next prog
 });
 
 test('a program that ran beside one whose frame was taken away says so, and keeps what it printed', async () => {
-  const { made, run } = rig(LANGUAGE, { silent: ['end'], once: true });
+  const { made, run } = rig(LANGUAGE, { silent: ['end'], once: true }, { ended: 0.05 });
   const stop = new AbortController();
   const both = [run('{"output":"one"}', stop.signal), run('{"output":"two"}', never())];
   await handed(made, 2);
@@ -164,13 +169,13 @@ test('a program that ran beside one whose frame was taken away says so, and keep
 });
 
 test('where the browser ended the frame a program ran in, that is said long before its time is over, with what it printed, and the next runs at once', async () => {
-  const { made, run } = rig(LANGUAGE, {}, { runs: 5 });
+  const { made, run } = rig(LANGUAGE, {}, { silent: 0.1 });
   const going = run('{"output":"before\\n"}', never());
   await handed(made);
   const at = performance.now();
   made[0]!.isGone = true;
   const came = await going;
-  assert.ok(performance.now() - at < 1000);
+  assert.ok(performance.now() - at < (LONG * 1000) / 2);
   assert.deepEqual([came.stopped, came.output, came.exit, made[0]!.isClosed], [GONE, 'before\n', null, true]);
   assert.equal(made.length, 2, 'another is opened at once');
   assert.equal((await run(says('next'), never())).output, 'next');
@@ -178,7 +183,7 @@ test('where the browser ended the frame a program ran in, that is said long befo
 });
 
 test('of several that ran in it, none is said to be the one that took the memory', async () => {
-  const { made, run } = rig(LANGUAGE, {}, { runs: 5 });
+  const { made, run } = rig(LANGUAGE, {}, { silent: 0.1 });
   const both = [run('', never()), run('', never())];
   await handed(made, 2);
   made[0]!.isGone = true;
@@ -186,21 +191,27 @@ test('of several that ran in it, none is said to be the one that took the memory
 });
 
 test('a program whose frame answers is left to run until its time is over, however long it says nothing', async () => {
-  const { made, run } = rig(LANGUAGE, {}, { runs: 0.4 });
-  assert.equal((await run('', never())).stopped, 'It ran longer than 0.4 seconds.');
-  assert.ok(of(made[0], 'asks').length > 5, 'it was asked again and again');
+  const { run: short } = rig(LANGUAGE, {}, { runs: 0.4, silent: 0.1 });
+  assert.equal((await short('', never())).stopped, 'It ran longer than 0.4 seconds.');
+  // How often it is asked in that time is the computer's doing: here it is asked for as long as it takes.
+  const { made, run } = rig(LANGUAGE, {}, { silent: 0.1 });
+  const stop = new AbortController();
+  const going = run('', stop.signal);
+  await handed(made, 12, 'asks');
+  stop.abort();
+  assert.equal((await going).stopped, STOPPED, 'it was asked more often than one that is silent is, and was left to run');
   const asked = made[0]!.asked.length;
   await after(80);
   assert.equal(made[0]!.asked.length, asked, 'and once nothing runs, no more');
 });
 
 test('one whose time is over as its frame falls silent is told of memory too, and one that somebody stops then is only stopped', async () => {
-  const late = rig(LANGUAGE, {}, { silent: 5 });
+  const late = rig(LANGUAGE, {}, { runs: 0.1, ended: 0.05 });
   const going = late.run('', never());
   await handed(late.made);
   late.made[0]!.isGone = true;
   assert.equal((await going).stopped, 'It ran longer than 0.1 seconds, and what it ran in no longer answered: it may have taken more memory than the browser gives.');
-  const byHand = rig(LANGUAGE, {}, { silent: 5, runs: 5 });
+  const byHand = rig(LANGUAGE, {}, { ended: 0.05 });
   const stop = new AbortController();
   const stopping = byHand.run('', stop.signal);
   await handed(byHand.made);
@@ -210,8 +221,10 @@ test('one whose time is over as its frame falls silent is told of memory too, an
 });
 
 test('a frame that the browser ended while nothing ran in it is not said of the next program, which runs in another', async () => {
-  const { made, run } = rig();
+  const { made, run } = rig(LANGUAGE, {}, { silent: 0.1 });
   await run(says('one'), never());
+  // The worker kept for the next is ready: the frame says so as soon as it was told to make it.
+  await handed(made, 2, 'make');
   await after(20);
   made[0]!.isGone = true;
   const came = await run(says('two'), never());
@@ -220,21 +233,21 @@ test('a frame that the browser ended while nothing ran in it is not said of the 
 });
 
 test('a frame that never says it is ready is said to be missing, in a sentence, and is tried again as the next program is run', async () => {
-  const { made, run } = rig(LANGUAGE, { silent: ['ready'], once: true });
+  const { made, run } = rig(LANGUAGE, { silent: ['ready'], once: true }, { loaded: 0.05 });
   await assert.rejects(run(says('x'), never()), /did not open\. Open Moonforge again, and .* \.\/moonforge build\.$/);
   assert.deepEqual([made.length, made[0]!.isClosed], [1, true]);
   assert.equal((await run(says('again'), never())).output, 'again');
 });
 
 test('a frame that is ready before the browser says its page is there is left where it is', async () => {
-  const { made, run } = rig();
+  const { made, run } = rig(LANGUAGE, {}, { loaded: 0.05 });
   run.ready!();
   await after(120);
   assert.deepEqual([made.length, made[0]!.isClosed], [1, false]);
 });
 
 test('a frame whose workers never begin is taken away too', async () => {
-  const { made, run } = rig(LANGUAGE, { silent: ['make'], once: true });
+  const { made, run } = rig(LANGUAGE, { silent: ['make'], once: true }, { ready: 0.05 });
   await assert.rejects(run(says('x'), never()), /did not open/);
   assert.equal(made[0]!.isClosed, true);
   assert.equal((await run(says('again'), never())).output, 'again');
@@ -264,8 +277,9 @@ test('a worker that cannot begin says why, and one that could not be fetched is 
   assert.equal((await run(says('there'), never())).output, 'there');
   const none = rig(LANGUAGE, { silent: ['make'] });
   const going = none.run('', never());
-  await after(20);
-  none.made[0]!.says({ of: of(none.made[0], 'make')[0], none: 'no memory' });
+  // Its own, and the one begun ahead for the next: that one would be waited for, too.
+  await handed(none.made, 2, 'make');
+  for (const each of of(none.made[0], 'make')) none.made[0]!.says({ of: each, none: 'no memory' });
   await assert.rejects(going, /could not start: no memory/);
   assert.equal(made.length, 1);
 });

@@ -49,6 +49,23 @@ test('the tests fail where a test fails, and the failing test is named', async (
   assert.equal(last, 'All is well: no. Failed: the tests.');
 });
 
+test('a file of tests that ends with no test in it having failed is said with the signal or the code it ended by', async (t) => {
+  const file = (last) => `import { test } from 'node:test';\ntest('nothing is wrong', () => {});\ntest('it ends in this one', ${last});\n`;
+  const root = standIn(t, {
+    'scripts/killed.test.mjs': file("async () => { setTimeout(() => process.kill(process.pid, 'SIGKILL'), 20); await new Promise((done) => setTimeout(done, 60_000)); }"),
+    'scripts/left.test.mjs': file('() => process.exit(7)'),
+    'scripts/wrong.test.mjs': file("() => { throw new Error('no'); }"),
+  });
+  const { of, code } = await checked(root, { only: 'tests' });
+  assert.deepEqual([...of('tests').details].sort(), [
+    '✖ it ends in this one',
+    '✖ scripts/killed.test.mjs: no test in it failed, and the file ended by SIGKILL, as where the memory it may take has run out',
+    '✖ scripts/left.test.mjs: no test in it failed, and the file ended with 7',
+  ]);
+  assert.match(of('tests').said, /^3 failed, /);
+  assert.equal(code, 1);
+});
+
 test('the tests pass where every test passes', async (t) => {
   const root = standIn(t, { 'scripts/fine.test.mjs': "import { test } from 'node:test';\ntest('nothing is wrong', () => {});\n" });
   const { of, code, last } = await checked(root, { only: 'tests' });

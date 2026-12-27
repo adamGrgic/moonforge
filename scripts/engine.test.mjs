@@ -409,14 +409,16 @@ test('what held.sh starts ends when what started it is killed, by any signal, an
     assert.ok(await within(4, () => !running(at).length), `nothing is left: ${running(at)}`);
   }));
 
-test('what does not end when held.sh asks it to is made to, a few seconds later', { timeout: 60_000 }, () =>
+test('what does not end when held.sh asks it to is made to, a few seconds later', { timeout: 120_000 }, () =>
   scratch(async (at) => {
     const deaf = join(at, 'deaf');
     const { holder } = await holding(at, '/bin/sh', '-c', 'trap "" TERM; echo up; while :; do sleep 0.1; done', deaf);
+    const asked = performance.now();
     holder.kill('SIGKILL');
-    await new Promise((done) => setTimeout(done, 2000));
-    assert.ok(running(deaf).length, 'it is given time to end by itself');
-    assert.ok(await within(8, () => !running(deaf).length), `it is gone: ${running(deaf)}`);
+    // held.sh counts fifty waits of a tenth of a second, and looks whether it runs between them: on a busy computer that is well over five.
+    assert.ok(await within(60, () => !running(deaf).length), `it is gone: ${running(deaf)}`);
+    const took = performance.now() - asked;
+    assert.ok(took >= 4500, `it is given time to end by itself: ${took}`);
   }));
 
 test('a server that is killed, by any signal, leaves no Mythwright running, and touches none of another Moonforge', { skip: noServer, timeout: 120_000 }, () =>

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { machine, NAMES } from '../runners/c/machine.ts';
-import { run } from '../runners/c/node.mjs';
+import { run as ran } from '../runners/c/node.mjs';
 import { RACES, TIMES, translated } from '../runners/c/translator.ts';
 import { judged } from './judged.mjs';
 import { CHANCE, chanceOf, differ, heatFrames, NUMBERS, programs } from './translated.mjs';
@@ -16,6 +16,8 @@ const CHANCES = Array.from({ length: 25 }, (_, n) => n * 7919 + 1);
 const all = programs();
 const of = (id) => all.find((one) => one.id === id);
 
+/** None of these is about time but the last, which says its own: a computer out of memory can stand still for longer than the ten seconds. */
+const run = (code, how) => ran(code, { seconds: 120, ...how });
 const says = (body, before = '') => run(`#include <cuda_runtime.h>\n#include <cstdio>\n#include <cstdlib>\n#include <vector>\n#include <algorithm>\n${before}\nint main() {\n${body}\n}`, { chance: 1 });
 const line = (body, before = '') => {
   const came = says(body, before);
@@ -67,6 +69,13 @@ test('the programs said to have chance or a clock in them are those whose lines 
       for (const text of printed) assert.deepEqual(differ(text, printed[0], how), [], called);
     }
   for (const id of Object.keys(CHANCE)) assert.ok(of(id.split(' ')[0]), `${id} is no program of a lesson`);
+});
+
+test('all of that together takes under 2 GB of memory, so that the other tests have room beside it', async (t) => {
+  await Promise.all(runs.values());
+  const most = process.resourceUsage().maxRSS / 1024;
+  t.diagnostic(`at most ${most.toFixed(0)} MB`);
+  assert.ok(most < 2048,`${most.toFixed(0)} MB`);
 });
 
 test('a line that differs from the compiler’s is said with both, and one that is missing too', () => {
@@ -214,8 +223,7 @@ test('a race is seen however it is written, and atomic adds lose none', () => {
 });
 
 test('the race of the lesson loses adds in every run, and not always as many', () => {
-  // One that is stopped by the clock prints no count, and a computer out of memory can stand still for longer than the ten seconds.
-  const counts = CHANCES.map((chance) => Number(/^(\d+) of 4096000$/m.exec(run(of('cu2-race/race.cu').start, { chance, seconds: 120 }).output)[1]));
+  const counts = CHANCES.map((chance) => Number(/^(\d+) of 4096000$/m.exec(run(of('cu2-race/race.cu').start, { chance }).output)[1]));
   assert.ok(counts.every((one) => one > 0 && one < 4096000), counts.join(' '));
   assert.ok(new Set(counts).size > 5, counts.join(' '));
 });

@@ -448,9 +448,10 @@ def _walk(text, joins):
 def _took(do, times):
     best = float('inf')
     for _ in range(times):
-        began = time.perf_counter()
+        # The time this program itself had of the processor: what else the computer does is not counted.
+        began = time.process_time()
         do()
-        best = min(best, time.perf_counter() - began)
+        best = min(best, time.process_time() - began)
     return best
 
 
