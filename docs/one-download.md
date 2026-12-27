@@ -66,7 +66,8 @@ stays this design's proposal for a computer with no wall, Windows first, and is 
 - **Clang for the page is measured early**, beside the translator's trial, so that the choice between them rests on a number. The other
   version's estimate is 8 to 20 MB compressed (not measured). Where the translator fails its gate, Clang is the way back, carried.
 - An error the translator gives for C++ beyond what it knows says so plainly: "This part of C++ is not run in the page yet", never a
-  sentence a learner could take for their own mistake.
+  sentence a learner could take for their own mistake. A name that is a slip is said to be one ("“cuont” is not known here. Is it
+  “count”?"), and nothing is asked about it. A name that may be C++'s own goes on to a compiler (`runners/c/names.ts`).
 
 **A run in the page.** It follows the shape of the worker there is, `src/engine/worker.ts`. `input()` is not offered at first: no lesson
 uses it, and a program that calls it is told so. Stop keeps what was printed before it.

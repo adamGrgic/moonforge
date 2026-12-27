@@ -78,4 +78,4 @@ export function adapterSaid(adapter: Adapter | null): { line: string; lines: Lin
 
 /** What a lesson in a language written for the card runs on, by whether its compiler is found. */
 export const compilerSaid = ({ language, found }: { language: string; found: boolean }): string =>
-  found ? `A ${language} compiler is found: ${language} lessons can run on the graphics card.` : `No ${language} compiler: ${language} lessons run on the processor.`;
+  found ? `A ${language} compiler is found: ${language} lessons can run on the graphics card.` : `No ${language} compiler: ${language} lessons run on what stands in for the graphics card.`;

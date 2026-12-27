@@ -579,19 +579,19 @@ test('a program the page does not know all of goes on to the computer where a co
   assert.deepEqual(no.programs.wrongIn('c', 'x').map(({ line }) => line), [1], 'and its line is marked');
   assert.deepEqual(no.programs.wrongIn('c', 'y'), [], 'until the code is another');
   const slip = stoodFor({ comes: { ...UNKNOWN, errors: 'line 1: error: “x” is const, and is not written again.' }, there: ['cpp'] });
-  assert.deepEqual([(await slip.run())?.stage, slip.sent], ['build', []], 'a mistake of the program’s own is not sent anywhere');
+  assert.deepEqual([(await slip.run())?.stage, slip.asked, slip.sent], ['build', [], []], 'a mistake of the program’s own is not sent anywhere, and nothing is asked');
 });
 
 test('where the computer cannot build it either, what the page said stays: its words, its line, and what is handed back', async () => {
-  const slip = { ...UNKNOWN, errors: 'line 1: error: “cuont” is not known here. It is missing above, or it is a part of C++ that is not run in the page yet.' };
-  const both = stoodFor({ comes: slip, there: ['cpp'], kept: yesTo('cuda'), onComputer: came({ stage: 'build', exit: 1, errors: 'main.cu:1:14: error: ‘cuont’ was not declared in this scope' }) });
+  const slip = { ...UNKNOWN, errors: 'line 1: error: “scaled” is not known here. It is missing above, or it is a part of C++ that is not run in the page yet.' };
+  const both = stoodFor({ comes: slip, there: ['cpp'], kept: yesTo('cuda'), onComputer: came({ stage: 'build', exit: 1, errors: 'main.cu:1:14: error: ‘scaled’ was not declared in this scope' }) });
   const said = await both.run();
   assert.deepEqual([both.asked, both.sent], [[], ['cpp']], 'the computer was tried, and nobody was asked again');
   assert.deepEqual([said?.errors, said?.by?.where], [slip.errors, 'page']);
   const { came: shown, busy } = both.programs.of('c');
   assert.deepEqual([shown, busy], [said, false]);
   assert.deepEqual(both.programs.wrongIn('c', 'x').map(({ line }) => line), [1]);
-  assert.match(answerOf({ expect: ['1'] }, said!).says, /“cuont” is not known here/, 'and Check my answer says it too');
+  assert.match(answerOf({ expect: ['1'] }, said!).says, /“scaled” is not known here/, 'and Check my answer says it too');
 });
 
 test('where the computer builds what the page does not know, its run is what is shown', async () => {

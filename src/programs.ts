@@ -5,8 +5,9 @@
 //
 // Where what the page has for a language only stands in for the real thing, the real thing goes first where it is on this computer. And a program
 // that the page does not know all of goes on to the computer where something there can run it. Both ask as any other does, and where the answer
-// is no the page's own stands, and nothing more is asked of that language until the app is opened again. Where the computer cannot build such a
-// program either, what the page said of it stays: it is most likely a slip, and the page says it plainly and with its line.
+// is no the page's own stands, and nothing more is asked of that language until the app is opened again. A slip that the page can tell to be one,
+// such as a misspelled name, goes nowhere and asks nothing (`isUnknown`). Where the computer cannot build such a program either, what the page
+// said of it stays: it is most likely a slip that could not be told, and the page says it plainly and with its line.
 //
 // A language whose stand-in is a program in another that the page runs is run there by it, in the very same way, and stays there: such a
 // stand-in says what the language's own tools do not, such as the steps a lesson plays, so it goes first also where those are on the computer.

@@ -47,6 +47,7 @@ export function said(one: Type): string {
       case 'does': return 'a function';
       case 'moment': return 'a moment of a clock';
       case 'span': return 'a time between two moments';
+      case 'auto': return 'auto';
       default: return 'void';
     }
   };

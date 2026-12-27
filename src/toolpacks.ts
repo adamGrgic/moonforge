@@ -130,7 +130,7 @@ export class ToolPacks {
   async remove(id: string): Promise<boolean> {
     const pack = this.all.find((one) => one.id === id);
     if (!pack) return false;
-    if (!(await this.sure({ title: `Remove ${pack.title}?`, says: `Its lessons run on the processor again. ${megabytes(pack.room ?? pack.size)} is freed, and it can be installed again with one press.`, does: 'Remove' }))) return false;
+    if (!(await this.sure({ title: `Remove ${pack.title}?`, says: `Its lessons run as they did before it was installed. ${megabytes(pack.room ?? pack.size)} is freed, and it can be installed again with one press.`, does: 'Remove' }))) return false;
     const now = await this.call<ToolPack>('POST', '/packs/remove', { id });
     this.all = this.all.map((one) => (one.id === id ? now : one));
     this.changed();
