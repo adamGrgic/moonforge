@@ -1,12 +1,13 @@
 // The list of what was deleted, the last first: what each is, where it stood and when it went, with Put back (docs/decisions/0042). It
 // stays open after a press, since several things are often wanted back, and says in itself what came of it. Drawn in the kit's dialog over
-// the page until it is closed.
+// the page until it is closed, and over the notices too, which would lie on its buttons.
 
 import { render } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Dialog } from '../../moonglass/src/preact/index.ts';
 import type { Deleted } from './deleted.ts';
 import { NEWER, NOTHING } from './deleted.ts';
+import { noticesBehind } from './notices.ts';
 
 /** When it went: the time alone for what was deleted today, else the day too. */
 const clock = (at: number) => {
@@ -88,6 +89,7 @@ let isOpen = false;
 export function showDeleted(deleted: Deleted, putBack: (id: string) => string): void {
   if (isOpen) return;
   isOpen = true;
+  const front = noticesBehind(document.documentElement);
   const box = document.createElement('div');
   box.className = 'mg-asked';
   document.body.append(box);
@@ -95,6 +97,7 @@ export function showDeleted(deleted: Deleted, putBack: (id: string) => string): 
   const close = () => {
     if (!isOpen) return;
     isOpen = false;
+    front();
     show(false);
     // It leaves softly, and is taken away after.
     setTimeout(() => (render(null, box), box.remove()), 600);

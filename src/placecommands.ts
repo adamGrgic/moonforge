@@ -92,13 +92,12 @@ export function placeCommands(on: PlacesOn): { staying: (go: () => void) => void
     return chosen.length;
   };
   app.commands.add({ id: 'names.tidy', name: 'Tidy names…', run: () => void tidyNow() });
-  /** Puts one of the list back, and says where it is now, or why it is not back. */
+  /** Puts one of the list back, and answers where it is now, or why it is not back. The list says it beside its Close, so no notice does:
+   *  it would lie over the list's buttons. */
   const putBack = (id: string): string => {
     const came = deleted.putBack(id);
     bench.tell();
-    const says = typeof came === 'string' ? came : cameSaid(came);
-    app.toasts.add(says, typeof came === 'string' ? { kind: 'error' } : { ms: UNDO_MS });
-    return says;
+    return typeof came === 'string' ? came : cameSaid(came);
   };
   app.commands.add({ id: 'deleted.list', name: 'Deleted…', run: () => showDeleted(deleted, putBack) });
   // Offered once, where a name the person or their agent gave strays, and for those alone: the command lists all of them.

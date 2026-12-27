@@ -12,6 +12,13 @@ export interface Notices {
   dismiss(id: number): boolean;
 }
 
+/** Has the notices stand behind a dialog, and not over its buttons, by a mark on the page that app.css reads. Their time runs on. Answers
+ *  how to bring them in front again. */
+export function noticesBehind(page: { dataset: DOMStringMap }): () => void {
+  page.dataset.noticesBehind = '';
+  return () => void delete page.dataset.noticesBehind;
+}
+
 /** What is said while something is not saved: one line, whatever it is of and however much. */
 export const NOT_SAVED = 'What you did last is not saved yet. It is tried again by itself: keep this window open until this line goes.';
 /** What is said of a change that will not be taken: `name` is that of the file or the lesson it is of, null where it is of something else. */

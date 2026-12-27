@@ -398,7 +398,8 @@ html {
   background: none;
 }
 
-.mg-workbench .mg-button:disabled {
+.mg-workbench .mg-button:disabled,
+.mf-deleted .mg-button:disabled {
   opacity: 0.35;
 }
 
@@ -2059,6 +2060,11 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
 
 .mf-tidy-gap {
   flex: 1;
+}
+
+/* While the list of what was deleted is open, the notices stand behind it: just under the shade of the kit's dialog, which is at 80. */
+:root[data-notices-behind] {
+  --mg-toast-z: 79;
 }
 
 /* What was deleted: a line for each, its name with Put back at its right, and under them what it is, where it stood and when it went. */

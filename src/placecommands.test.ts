@@ -620,9 +620,14 @@ test('Deleted… lists what the keys and the menus deleted, the last first, and 
   const [deleted, putBack] = (globalThis as unknown as { deletedShown: [Deleted, (id: string) => string] }).deletedShown;
   assert.deepEqual(deleted.list().map((one) => [one.name, one.what, one.waits !== null]), [['Mine', 'Project with one part', false], ['More', 'Part', true], ['sum.s', 'Assembly file', true], ['adder.py', 'Program', false]]);
   const open = [on.places.part.id, on.bench.chosen];
-  assert.match(putBack(deleted.list()[0]!.id), /^Mine is back in the workspace /);
-  assert.match(on.notices.at(-1)!.text, /^Mine is back in the workspace /);
+  // The list says beside its Close what is answered here, and a notice would lie over its buttons.
+  const notices = on.notices.map((one) => one.text);
+  const [mine, more] = deleted.list();
+  assert.equal(putBack(more!.id), more!.waits, 'what is not back is answered too');
+  assert.match(putBack(mine!.id), /^Mine is back in the workspace /);
+  assert.match(putBack(mine!.id), /^That is not in the list any more/);
   for (let n = 0; deleted.list().length; n++) (assert.ok(n < 3), putBack(deleted.list()[0]!.id));
+  assert.deepEqual(on.notices.map((one) => one.text), notices, 'no Put back from the list adds a notice');
   assert.equal(on.everything(), was);
   assert.deepEqual([on.places.part.id, on.bench.chosen], open, 'and what is open stays open');
 });

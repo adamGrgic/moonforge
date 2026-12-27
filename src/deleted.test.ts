@@ -3,6 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { doAct } from './ask/helper.ts';
 import { Bench } from './bench.ts';
 import { changesOn, moveIn, partsFrom } from './changing.ts';
@@ -407,9 +408,9 @@ test('a list a newer version wrote is empty here and is left as it is, and Undo 
   assert.deepEqual([everything(on), on.held.get(DELETED)], [was, newer]);
 });
 
-const actsOf = (on: On, undo: (() => void)[]) => {
+const actsOf = (on: On, undo: (() => void)[], cameBack?: (says: string) => void) => {
   const no = () => assert.fail('nothing is asked');
-  return changesOn({ places: on.places, treeOf: on.treeOf, bench: new Bench(keptIn(on.kept, on.places.part.id), on.places.part.begins), ask: { sure: no, change: no }, free: () => true, undone: (_, back) => void undo.push(back), moved: (_, __, back) => void undo.push(back), made: () => {}, tidy: async () => null });
+  return changesOn({ places: on.places, treeOf: on.treeOf, bench: new Bench(keptIn(on.kept, on.places.part.id), on.places.part.begins), ask: { sure: no, change: no }, free: () => true, undone: (_, back) => void undo.push(back), moved: (_, __, back) => void undo.push(back), made: () => {}, tidy: async () => null, ...(cameBack && { cameBack }) });
 };
 
 test('the agent’s deletions are in the list, and it lists them and puts one back by its id', () => {
@@ -424,6 +425,19 @@ test('the agent’s deletions are in the list, and it lists them and puts one ba
   assert.match(act({ act: 'deleted', id: file!.id }), /^Done: deleted\. sum\.py is back in Sums, in the part Mine of /);
   assert.deepEqual([on.treeOf(on.own).words(on.file.id), on.deleted.list().map((one) => one.name)], ['print(3)', ['Other']]);
   assert.match(act({ act: 'deleted', id: file!.id }), /^Not done: Nothing that was deleted has the id/);
+});
+
+test('what the agent puts back is told in a notice, since the person did not press for it', () => {
+  const on = begun('dv');
+  const told: string[] = [];
+  const act = (given: Record<string, string>) => doAct(actsOf(on, [], (says) => void told.push(says)), given, { project: on.own.id, open: false }).said;
+  act({ act: 'remove', id: on.file.id });
+  act({ act: 'deleted' });
+  assert.deepEqual(told, [], 'listing them tells nothing');
+  act({ act: 'deleted', id: on.deleted.list()[0]!.id });
+  assert.equal(told.length, 1);
+  assert.match(told[0]!, /^sum\.py is back in Sums, in the part Mine of /);
+  assert.match(readFileSync(new URL('./main.tsx', import.meta.url), 'utf8'), /cameBack: \(says\) => app\.toasts\.add\(`The agent put something back: \$\{says\}`/);
 });
 
 test('./moonforge do deletes and puts back in two goes, as the agent does', async () => {
