@@ -8,7 +8,7 @@ import { layHall } from './lay.ts';
 import { hallModel, SHIFT } from './model.ts';
 import type { Result } from './results.ts';
 import type { Made } from './shift.ts';
-import { AGAIN, areaSaid, BOTH, cameTo, charted, endSaid, HALLS, LATER, machineSaid, newsOf, order1Said, ownersSaid, placedSaid, pressedSaid, rowsOf, shiftSaid, signsSaid, stationSaid, underTitle, whose, whoseSaid } from './says.ts';
+import { AGAIN, areaSaid, betterSaid, BOTH, cameTo, charted, endSaid, HALLS, LATER, machineSaid, newsOf, order1Said, ownersSaid, placedSaid, pressedSaid, rowsOf, shiftSaid, signsSaid, stationSaid, underTitle, whose, whoseSaid } from './says.ts';
 import { CAR, COUNTS, JUDGE, OTHER, PIPE, READ, READINGS, ROLES, SORTED, works } from './small.ts';
 import { lessonFor } from './stand.ts';
 
@@ -157,6 +157,35 @@ test('beside the floor stands what the last shift and this one came to: what is 
   assert.ok(Number(two.ended['cars called']) > 0);
   assert.deepEqual(figures(came(nothing, null)), [['cars made', undefined, 119], ['work orders waiting', undefined, 360]]);
   assert.equal(came(one, nothing)[0]!.whose, 'Your code and the hall’s figures. In the last shift, the hall’s figures', 'and each says whose it is');
+});
+
+test('under what the shifts came to it is said which way is better, in the factory’s own words and only of what stands there', () => {
+  for (const [file, always, called] of [
+    [CAR, 'For the factory, more cars made and fewer work orders waiting is better.', ' More cars called is not better by itself: good ones may be among them.'],
+    [PIPE, 'For the factory, more pipes made and fewer site requests waiting is better.', ' More pipes called is not better by itself: good ones may be among them.'],
+  ] as const) {
+    const now = works([JUDGE], file).now()!;
+    const [none, read, both] = [played(file, NONE), played(file, made({ 'orders.read': READINGS })), played(file, made(BOTH_DONE))];
+    const under = (mine: typeof none, last: typeof none | null) => betterSaid(cameTo(now, mine.made, mine.model, mine.ended, last));
+    assert.equal(under(none, null), null, 'before the first lesson there is no last shift to compare with');
+    assert.equal(under(read, none), always, 'nothing is called yet, and nothing is said of it');
+    assert.equal(under(both, read), always + called);
+    assert.equal(under(both, both), always,'as many were called in both, and that is not in the result');
+  }
+});
+
+test('which way is better is said the same whatever the numbers did, and never that this shift is the better one', () => {
+  const now = works([JUDGE]).now()!;
+  const [none, both] = [played(CAR, NONE), played(CAR, made(BOTH_DONE))];
+  const under = (mine: typeof none, last: typeof none) => betterSaid(cameTo(now, mine.made, mine.model, mine.ended, last));
+  assert.ok(Number(both.ended['made']) > Number(none.ended['made']));
+  assert.equal(under(none, both), under(both, none), 'fewer made and more waiting');
+  assert.doesNotMatch(under(both, none)!, /shift|your|\d/i);
+});
+
+test('the panel draws which way is better straight under the numbers, and whose they are after it', () => {
+  const came = readFileSync(new URL('./panel.tsx', import.meta.url), 'utf8').match(/\nfunction CameTo\([\s\S]*?\n\}/)?.[0] ?? '';
+  assert.match(came, /const better = betterSaid\(rows\);[\s\S]*<\/dl>\s*<div class="hall-came-by">\s*\{better && <p class="hall-by">\{better\}<\/p>\}[\s\S]*whoseSaid\(rows\)/);
 });
 
 test('a machine shows each of its steps with its lesson, how it stands and what it came to', () => {

@@ -84,6 +84,8 @@ export interface Row {
   lastSaid: string | undefined;
   /** Whose the figure is. Where there is none it is nobody's, and this says which step will count it. */
   whose: string;
+  /** Which way is better for the factory, or that neither is by itself; undefined where nothing is said of it. */
+  better?: 'more' | 'fewer' | 'neither' | undefined;
 }
 /** An owner as it goes on within a sentence. */
 const within = (owner: string): string => owner.replace(/^The/, 'the').replace(/^Your/, 'your');
@@ -115,9 +117,22 @@ export const whoseSaid = (rows: readonly Row[]): string[] =>
 /** What the shift on show and the last came to, each at its end, as it stands beside the floor: what is made and what waits, always, and
  *  whatever else is another than it was. The rest is in the table of all of them. */
 export function cameTo(now: HallNow, made: Made, model: HallModel, ended: SimMeasures, last: { made: Made; model: HallModel; ended: SimMeasures } | null): Row[] {
+  const [waiting, called] = [measureOf('orders waiting', now.file.words), measureOf('called', now.file.words)];
   return rowsOf(now, made, model, ended, last)
-    .filter((one) => one.name === 'made' || one.name === measureOf('orders waiting', now.file.words) || (last && one.now !== one.last))
-    .map((one) => (one.name === 'made' ? { ...one, name: `${now.file.words.products} made` } : one));
+    .filter((one) => one.name === 'made' || one.name === waiting || (last && one.now !== one.last))
+    .map((one): Row => {
+      if (one.name === 'made') return { ...one, name: `${now.file.words.products} made`, better: 'more' };
+      return { ...one, better: one.name === waiting ? 'fewer' : one.name === called ? 'neither' : undefined };
+    });
+}
+/** Which way is better, under what the shifts came to, of those rows alone. It is of the factory and not of the learner's code, and says
+ *  nothing of how this shift did. What is made and what waits are said together: a quicker reader changes both. Null where there is no last
+ *  shift to compare with. */
+export function betterSaid(rows: readonly Row[]): string | null {
+  if (rows.every((one) => one.last === undefined)) return null;
+  const named = (better: Row['better']) => listed(rows.filter((one) => one.better === better).map((one) => one.name));
+  const neither = named('neither');
+  return `For the factory, more ${named('more')} and fewer ${named('fewer')} is better.${neither && ` More ${neither} is not better by itself: good ones may be among them.`}`;
 }
 
 /** One step of what is new: what happened to it, what that does in the hall, and what it came to now and before. */

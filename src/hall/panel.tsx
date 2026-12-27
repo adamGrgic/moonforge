@@ -21,7 +21,7 @@ import type { Measuring } from './measuring.ts';
 import { SHIFT } from './model.ts';
 import { meets, noteBy, seenFor } from './note.ts';
 import type { Order1, Row } from './says.ts';
-import { areaName, areaSaid, cameTo, charted, comesLater, ENDS, endSaid, LATER, machineSaid, newsOf, order1Said, ownersSaid, pressedSaid, rowsOf, shiftSaid, shipsName, signsSaid, stationSaid, stepName, whoseSaid, YOURS_SAID } from './says.ts';
+import { areaName, areaSaid, betterSaid, cameTo, charted, comesLater, ENDS, endSaid, LATER, machineSaid, newsOf, order1Said, ownersSaid, pressedSaid, rowsOf, shiftSaid, shipsName, signsSaid, stationSaid, stepName, whoseSaid, YOURS_SAID } from './says.ts';
 import type { HallPlayer, Made, Shifts } from './shift.ts';
 import { hallStage } from './stage.ts';
 import type { HallLesson, HallNow } from './stand.ts';
@@ -518,6 +518,7 @@ function Stage({ app, player, stage, now, made }: { app: MoonGlass; player: SimP
 /** What the last shift and this one come to at their ends, over the floor, whatever minute is played: a table of moonglass's has a row for
  *  each measure, and would put the floor out of sight. */
 function CameTo({ rows }: { rows: Row[] }) {
+  const better = betterSaid(rows);
   return (
     <div class="hall-desk">
       <Part title="At the end of the shift">
@@ -536,11 +537,16 @@ function CameTo({ rows }: { rows: Row[] }) {
             </div>
           ))}
         </dl>
-        {whoseSaid(rows).map((one) => (
-          <p key={one} class="hall-by">
-            {one}
-          </p>
-        ))}
+        <div class="hall-came-by">
+          {better && <p class="hall-by">{better}</p>}
+          <div>
+            {whoseSaid(rows).map((one) => (
+              <p key={one} class="hall-by">
+                {one}
+              </p>
+            ))}
+          </div>
+        </div>
       </Part>
     </div>
   );

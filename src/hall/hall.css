@@ -179,6 +179,20 @@
   color: var(--mg-text);
   font-weight: 600;
 }
+/* Which way is better, and whose the numbers are: side by side where there is room for both, else one under the other. The lines here are
+   closer than elsewhere, so that the floor and its bar stay in sight in a low window. */
+.hall-came-by {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  gap: 2px 20px;
+  line-height: 1.4;
+}
+.hall-came > div {
+  line-height: 1.25;
+}
+.hall-desk:has(.hall-came) {
+  margin-bottom: 8px;
+}
 
 /* The floor is as large as its tiles, and the buttons of its machines lie over their drawings. Where that is wider than the pane it scrolls
    in this box, and the pane stays where it is. */
