@@ -274,7 +274,8 @@ under it. A cell turns green once it is done, and the one you are at has a yello
 in a part of your own, has a line of its own there, with no dot. So has a simulation the agent made, once you opened it, and an output
 you kept, where its file is not beside it. While one of these is in front, the lesson its tab holds has no yellow dot. In the middle is
 the notebook. On the right, flush with the page, is what the cell in focus comes to: the run's output, the registers and memory, or the
-picture, with Full screen under it. Ctrl+\\ folds the index away and back.
+picture, with Full screen under it. Where the two do not fit side by side, as with Ask open in a small window, it is under the
+notebook, two fifths of the height at most, and scrolls by itself. Ctrl+\\ folds the index away and back.
 
 **Tabs** run along the top, as in a browser. Each holds a lesson of its own, kept with where it was scrolled across a reload, and +
 opens another. At the top right are the workspace, Ask, Open in another window, and the gear, with the menus under it: Project,

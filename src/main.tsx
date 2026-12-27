@@ -103,6 +103,7 @@ import { carryHere } from './renamed.ts';
 import { carried } from './runner/carried.ts';
 import { frameOn, PageRunner } from './runner/page.ts';
 import { turned } from './runner/turned.ts';
+import { byItsRoom } from './under.ts';
 
 // What is kept is the app's server's where there is one, the same for every page and window; else this browser's.
 // What this browser or window kept under the id Moonforge had before is under its own first, before anything reads it.
@@ -396,7 +397,7 @@ const app: Template = {
     // tab in front alone, as the bench has that tab's lesson open: the others are drawn again as they come to the front.
     const lessonPage = () =>
       paged() ? (
-        <div class="pg-page">
+        <div class="pg-page" ref={byItsRoom}>
           {/* The page scrolls in a column as wide as its words, so its bar stands beside them; a wheel turned in the room either
               side of it scrolls it too. */}
           <div

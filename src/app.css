@@ -2564,14 +2564,61 @@ html:root {
 
 
 /* Nothing on the page scrolls sideways, Ask open or not: the column beside the notebook gives up room before the notebook does, and the
-   notebook's head wraps (a line's note for screen readers is held inside its line by the kit's Outline). In a window too narrow for the
-   three, the column is what is left beside the index and the notebook's 300px, so that no line in it ends past the window's edge. */
+   notebook's head wraps (a line's note for screen readers is held inside its line by the kit's Outline). Where there is no room for the
+   notebook's 300px and the column's 280px, the column goes under the notebook (below); until it has, it is what the notebook leaves. */
 .pg-side {
   flex: 0 1 380px;
   min-width: min(280px, 100% - 300px);
 }
 .pg-main {
   min-width: 300px;
+}
+/* Where the two do not fit side by side (under.ts, `data-under`, by the room the page has), what the lesson comes to is under it: as tall as
+   it is, two fifths of the page at most, and scrolling by itself, with a line over it, as the lesson scrolls by under that line. The page
+   of one column has a view for each (narrow.css), and none of this. */
+:root:not([data-mf-narrow]) .pg-page[data-under] {
+  flex-direction: column;
+}
+:root:not([data-mf-narrow]) .pg-page[data-under] > .pg-main {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  /* Its width as Ask closes, until the room has settled (under.ts). */
+  max-width: var(--mf-lesson-most, none);
+}
+:root:not([data-mf-narrow]) .pg-page[data-under] > .pg-side {
+  flex: none;
+  min-width: 0;
+  max-height: 40%;
+  overflow: auto;
+  border-top: 1px solid var(--mg-line);
+}
+/* A lesson in which nothing runs has nothing to show there, and the lesson keeps the room. */
+:root:not([data-mf-narrow]) .pg-page[data-under] > .pg-side:not(:has(.pg-of)) {
+  display: none;
+}
+/* All of it is as tall as what is in it, so that one bar scrolls it, and not one in another. */
+:root:not([data-mf-narrow]) .pg-page[data-under] .pg-beside {
+  height: auto;
+}
+:root:not([data-mf-narrow]) .pg-page[data-under] :is(.pg-body, .pg-part, .pg-part-body) {
+  flex: none;
+  max-height: none;
+}
+/* A picture is as large as is seen whole there with its name over it and Full screen under it, and is never too small to see. */
+:root:not([data-mf-narrow]) .pg-page[data-under] .pg-beside .big-box:not(:fullscreen) .big-stage {
+  width: min(100%, max(160px, 40vh - 140px));
+}
+/* With the index and Ask both open in a window under 900px, the lesson and its output keep room for a line that can be read, and the
+   index gives up what that takes, its names cut short. */
+:root:not([data-mf-narrow]) .pg-right:has(> .pg-page) {
+  min-width: 220px;
+}
+:root:not([data-mf-narrow]) .pg-left {
+  flex-shrink: 1;
+}
+:root:not([data-mf-narrow], [data-index='folded']) .pg-frame:has(> .pg-right > .pg-page[data-under]) > .pg-left > .mf-projects {
+  min-width: 0;
 }
 [data-page] .nb-head {
   flex-wrap: wrap;

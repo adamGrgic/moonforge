@@ -156,7 +156,7 @@ test('the column beside follows the kind of piece: registers and output for asse
   assert.equal(shownOf(null, 'output'), null);
 });
 
-test('the index, the lesson and what it comes to fit beside each other in any window wider than one column, so that no line of the output is cut off', () => {
+test('until what the lesson comes to is put under it (under.ts), the index and the two still fit in any window wider than one column, so that no line of the output is cut off', () => {
   const css = readFileSync(new URL('./app.css', import.meta.url), 'utf8');
   /** What a rule says last of something, as a browser takes it. */
   const said = (rule: string, what: RegExp) => [...css.matchAll(new RegExp(`^\\.${rule} \\{([^}]*)\\}`, 'gm'))].flatMap((one) => what.exec(one[1]!)?.[1] ?? []).at(-1) ?? '';
