@@ -1,0 +1,200 @@
+// The page's tabs at work, with a real bench, real places and a real dock, and nothing drawn: what main.tsx, opening.ts and
+// placecommands.ts do as a place is gone to is done here by `page`, and the last test reads that they do it so.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import type { Dock } from '../../moonglass/src/core/dock.ts';
+import { activate, groupOf } from '../../moonglass/src/core/dock.ts';
+import { Bench } from './bench.ts';
+import { openOnPage, pageDock, pagesOf } from './page.ts';
+import { keptIn, Places, shipped, treeIn, type Workspace } from './places.ts';
+import type { Shared } from './shared.ts';
+import { added, NONE, type Tabs } from './tabbed.ts';
+import { tabbingOn } from './tabbing.ts';
+
+/** The page with two workspaces of two lessons each, Factory and Road, and one with nothing in it; Factory's first lesson is open. */
+function page() {
+  const held = new Map<string, string>();
+  const kept: Shared = { read: (key) => held.get(key) ?? null, write: (key, value) => void held.set(key, value), lasting: true };
+  const places = new Places(kept);
+  const lesson = (space: Workspace, title: string) => treeIn(kept, space.projects[0]!.parts[0]!).addLesson({ title, text: `# ${title}`, files: [{ kind: 'assembly', text: 'li t0, 1' }] }).id;
+  const [factory, road, empty] = ['Factory', 'Road', 'Empty'].map((name) => places.addWorkspace(name, false)) as [Workspace, Workspace, Workspace];
+  const ids = { orders: lesson(factory, 'Read one order'), check: lesson(factory, 'Check an order'), costs: lesson(road, 'What things cost'), chips: lesson(road, 'What a chip is') };
+  const enter = () => bench.enter(keptIn(kept, places.part.id), places.part.begins, shipped(places.part));
+  places.goWorkspace(factory.id);
+  const bench = new Bench(keptIn(kept, places.part.id), places.part.begins, { ships: shipped(places.part) });
+  bench.open(ids.orders);
+
+  let dock: Dock = pageDock();
+  const heard = new Set<() => void>();
+  const app = {
+    get dock() {
+      return dock;
+    },
+    setDock: (next: Dock | ((was: Dock) => Dock)) => {
+      dock = typeof next === 'function' ? next(dock) : next;
+      heard.forEach((one) => one());
+    },
+    listen: (one: () => void) => (heard.add(one), () => void heard.delete(one)),
+  } as unknown as Parameters<typeof tabbingOn>[0]['app'];
+  /** Where each tab's page is scrolled to: what the window would say of it. */
+  const scrolled: Record<string, number> = {};
+  let level: 'all' | 'project' = 'project';
+  const titles: Record<string, string> = {};
+  const reveal = (id: string) => {
+    bench.open(id);
+    if (!tabs.front()) tabs.show();
+  };
+  const make = (kept0: Tabs) => tabbingOn({ app, bench, places, kept, tabs: kept0, paged: () => true, reveal, level: () => level, toLevel: (to) => void (level = to), titled: (tab, name) => void (titles[tab] = name), standing: (tab) => ({ scroll: scrolled[tab] ?? 0, cell: null }) });
+  let tabs = make(NONE);
+  let open = places.part.id;
+  places.listen(() => {
+    if (places.part.id !== open) {
+      open = places.part.id;
+      enter();
+      tabs.show();
+    }
+    bench.tell();
+  });
+  tabs.start();
+  const front = () => pagesOf(app.dock)!.active;
+  return {
+    ids,
+    places,
+    bench,
+    titles,
+    spaces: { factory, road, empty },
+    tabs: () => tabs,
+    front,
+    /** A tab pressed in the strip, or a widget opened. */
+    press: (view: string) => app.setDock((was) => activate(groupOf(was.root, view) ? was : openOnPage(was, view), view)),
+    /** A tab more, by its +. */
+    add: () => {
+      const { tabs: next, id } = added(tabs.now(), pagesOf(app.dock)!.tabs);
+      tabs.keep(next);
+      app.setDock((was) => activate(openOnPage(was, id), id));
+      return id;
+    },
+    choose: (space: Workspace) => tabs.returning(() => places.goWorkspace(space.id)),
+    reveal,
+    scroll: (tab: string, to: number) => ((scrolled[tab] = to), tabs.leaving()),
+    /** What is shown: the workspace, the lesson open, and the view in front. */
+    shown: () => [places.workspace.name, bench.lesson && bench.tree.titleOf(bench.lesson), front()],
+    strip: () => pagesOf(app.dock)!.tabs.map((tab) => tabs.now().held[tab]?.name ?? tab),
+  };
+}
+const turn = () => new Promise<void>((done) => queueMicrotask(done));
+
+test('with the hall in front, a workspace chosen is the workspace shown, the first time, with its own lesson', () => {
+  const { press, choose, shown, spaces, titles, strip } = page();
+  press('hall');
+  choose(spaces.road);
+  assert.deepEqual(shown(), ['Road', 'What things cost', 'notebook']);
+  assert.equal(titles.notebook, 'What things cost');
+  assert.deepEqual(strip(), ['What things cost', 'hall'], 'and the hall is still a tab');
+  // From the hall opened in this workspace, the other one is gone to in the same way.
+  press('hall');
+  choose(spaces.factory);
+  assert.deepEqual(shown(), ['Factory', 'Read one order', 'notebook']);
+});
+
+test('a workspace chosen from a lesson’s tab, or from a page that is no lesson, is the workspace shown', () => {
+  for (const from of ['notebook', 'markdown', 'made']) {
+    const { press, choose, shown, spaces } = page();
+    press(from);
+    choose(spaces.road);
+    assert.deepEqual(shown(), ['Road', 'What things cost', 'notebook'], from);
+    press(from);
+    choose(spaces.factory);
+    assert.deepEqual(shown(), ['Factory', 'Read one order', 'notebook'], from);
+  }
+});
+
+test('from the hall, a lesson of its own workspace that is opened is the one shown, and not the one its tab had', () => {
+  const { press, reveal, shown, ids } = page();
+  press('hall');
+  reveal(ids.check);
+  assert.deepEqual(shown(), ['Factory', 'Check an order', 'notebook']);
+});
+
+test('a lesson’s tab pressed with the hall in front still shows that tab’s own lesson', () => {
+  const { press, add, reveal, shown, ids } = page();
+  const other = add();
+  reveal(ids.check);
+  press('hall');
+  press('notebook');
+  assert.deepEqual(shown(), ['Factory', 'Read one order', 'notebook']);
+  press('hall');
+  press(other);
+  assert.deepEqual(shown(), ['Factory', 'Check an order', other]);
+});
+
+test('coming back to a workspace finds the tabs as they were left, each with its lesson where it was scrolled', () => {
+  for (const hall of [true, false]) {
+    const { press, add, reveal, choose, scroll, shown, strip, tabs, spaces, ids } = page();
+    scroll('notebook', 120);
+    const other = add();
+    reveal(ids.check);
+    scroll(other, 480);
+    press('hall');
+    if (!hall) press(other);
+    const was = structuredClone(tabs().now());
+    choose(spaces.road);
+    assert.deepEqual(strip(), ['Read one order', 'What things cost', 'hall'], 'only the tab last in front gives up its lesson');
+    choose(spaces.factory);
+    assert.deepEqual(shown(), ['Factory', 'Check an order', other]);
+    assert.deepEqual(tabs().now(), was);
+    assert.deepEqual(tabs().back(), { tab: other, scroll: 480, cell: null }, 'its page is put back there');
+  }
+});
+
+test('a lesson opened again by itself is read from its top, also where it once gave up its tab', () => {
+  const { scroll, choose, places, tabs, spaces } = page();
+  scroll('notebook', 300);
+  choose(spaces.road);
+  places.goWorkspace(spaces.factory.id);
+  assert.equal(tabs().now().held.notebook?.scroll, 0);
+  assert.equal(tabs().back(), null);
+});
+
+test('a workspace with nothing in it is gone to from the hall as well', () => {
+  const { press, choose, shown, spaces } = page();
+  press('hall');
+  choose(spaces.empty);
+  assert.deepEqual(shown(), ['Empty', null, 'notebook']);
+  press('hall');
+  choose(spaces.road);
+  assert.deepEqual(shown(), ['Road', 'What things cost', 'notebook']);
+});
+
+test('a workspace whose lesson another tab holds is shown in that tab, and the hall opened over it stays in front', async () => {
+  const { press, add, reveal, choose, shown, tabs, spaces, ids } = page();
+  const other = add();
+  choose(spaces.road);
+  assert.deepEqual(shown(), ['Road', 'What things cost', other]);
+  choose(spaces.factory);
+  await turn();
+  assert.deepEqual(shown(), ['Factory', 'Read one order', 'notebook']);
+  press(other);
+  assert.deepEqual(shown(), ['Road', 'What things cost', other]);
+  // Factory opens on its hall until a factory is chosen: it is opened in the same turn, before that tab is gone to.
+  choose(spaces.factory);
+  press('hall');
+  await turn();
+  assert.deepEqual(shown(), ['Factory', 'Read one order', 'hall']);
+  tabs().show();
+  assert.deepEqual(shown(), ['Factory', 'Read one order', 'notebook']);
+  reveal(ids.check);
+  assert.deepEqual(shown(), ['Factory', 'Check an order', 'notebook']);
+});
+
+test('the page does as these tests do: a part gone to shows its lesson, by the tabs, and a workspace is chosen as one come back to', () => {
+  const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  assert.match(read('./main.tsx'), /bench\.enter\(keptIn\(kept, open\), places\.part\.begins, shipped\(places\.part\)\);[\s\S]{0,400}if \(paged\(\)\) app\.openView\('notebook'\);/);
+  assert.match(read('./main.tsx'), /returning: \(go\) => tabbing\.returning\(go\)/);
+  assert.match(read('./opening.ts'), /if \(id === 'notebook' && on\.tabbing\(\)\.show\(\)\) return;/);
+  assert.match(read('./placecommands.ts'), /const staying = [\s\S]{0,140}on\.returning\(go\);/);
+  assert.match(read('./placecommands.ts'), /staying\(\(\) => places\.goWorkspace\(id\)\)/);
+  assert.match(read('./pagetabs.tsx'), /queueMicrotask\(work\.start\);/);
+});

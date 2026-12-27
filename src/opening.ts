@@ -2,7 +2,7 @@
 // not tabs of their own, the lesson is shown in the tab in front, the last tab of the page stays, and Ask slides in from the right and
 // out again however it is opened or closed.
 
-import { activate, groupOf } from '../../moonglass/src/core/dock.ts';
+import { groupOf } from '../../moonglass/src/core/dock.ts';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import { durationsOf } from '../../moonglass/src/core/presence.ts';
 import { motionNow } from '../../moonglass/src/preact/index.ts';
@@ -10,7 +10,7 @@ import type { Bench } from './bench.ts';
 import { HALL_PANELS } from './hall/stand.ts';
 import { homed } from './homes.ts';
 import { info, places as homes } from './info.ts';
-import { besideFor, closable, isPageTab, openOnPage, PAGE_PANELS, pagesOf } from './page.ts';
+import { besideFor, closable, openOnPage, PAGE_PANELS } from './page.ts';
 import type { PageTabs } from './pagetabs.tsx';
 import type { PageFocus } from './pageview.tsx';
 
@@ -22,14 +22,13 @@ export interface OpeningOn {
   /** Whether one panel is seen alone, in a window of its own: then nothing is opened or closed there. */
   see: boolean;
   say: (words: string) => void;
-  frontTab: () => string | null;
   tabbing: () => PageTabs;
   /** The page of the lesson in front, where it is drawn. */
   pageNow: () => HTMLElement | null;
 }
 
 export function pageOpening(on: OpeningOn): { openAsk: () => void; closeAsk: () => void; askGoing: () => boolean } {
-  const { app, bench, focus, paged, say, frontTab, pageNow } = on;
+  const { app, bench, focus, paged, say, pageNow } = on;
   /** While Ask slides out, closing it again does nothing more; it goes at the end of its slide. Opening it again then (its button,
    *  its keys) takes the slide back, and Ask stays. */
   let askGoing = false;
@@ -49,13 +48,8 @@ export function pageOpening(on: OpeningOn): { openAsk: () => void; closeAsk: () 
       if (beside) return void (focus.pick(beside), app.openView('notebook'));
       // The tree is in every tab of the page.
       if (id === 'lesson' || id === 'projects' || id === 'contents') return;
-      // The lesson is shown in the tab in front, which holds it; with a widget in front, in the tab last in front.
-      if (id === 'notebook') {
-        if (frontTab()) return;
-        const pages = pagesOf(app.dock);
-        const to = pages?.tabs.find((one) => one === on.tabbing().last()) ?? pages?.tabs.find(isPageTab);
-        if (to) return void app.setDock((was) => activate(was, to));
-      }
+      // The lesson that is open is shown in the tab in front, which holds it; with a widget in front, in the tab last in front.
+      if (id === 'notebook' && on.tabbing().show()) return;
     }
     const place = [...info.panels, ...HALL_PANELS, ...PAGE_PANELS].find((one) => one.id === id)?.home;
     const back = paged() && id === 'ask' && !groupOf(app.dock.root, 'ask') ? keepPage() : null;

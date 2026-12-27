@@ -11,7 +11,8 @@
 //   projects.tsx that tree, drawn
 //   engine/    rocketfactory's engine: its recipes, the worker it runs in, and what is seen of it
 //   panels.tsx what each panel draws             shader.ts  the live shader       skies.ts  what is behind it all
-//   tabbed.ts  the page's tabs as plain values   pagetabs.tsx  those tabs put to work, each with a lesson of its own
+//   tabbed.ts  the page's tabs as plain values   tabbing.ts  those tabs at work, each with a lesson of its own
+//   pagetabs.tsx what those tabs draw
 //   pageindex.ts the index beside the page      placecommands.ts  workspaces, projects, parts and what is in them, by command
 //   opening.ts how a panel opens on the page, and Ask's slide   pagechrome.ts  the band, the index's fold, the window's drag
 // This file puts them together: the panels, every command with its key, the menus, and the look.
@@ -590,7 +591,7 @@ const app: Template = {
     document.addEventListener('visibilitychange', looked);
     const called = document.title;
     helper.listen(() => (document.title = helper.unread ? `(${helper.unread}) ${document.title.replace(/^\(\d+\) /, '')}` : document.title.replace(/^\(\d+\) /, '') || called));
-    const { staying, tidyNow } = placeCommands({ app, bench, places, kept, say, bind, acts: () => helper.app.acts, offerTidy: !SEE, treeOf, reveal, chosenLines: () => chosenLines, entered: () => hall?.entered() });
+    const { staying, tidyNow } = placeCommands({ app, bench, places, kept, say, bind, acts: () => helper.app.acts, offerTidy: !SEE, treeOf, reveal, chosenLines: () => chosenLines, returning: (go) => tabbing.returning(go), entered: () => hall?.entered() });
     // Code from an answer goes into the file of its kind that is open, or into a new one where there is none.
     const put = (kind: Code, ending?: string) => (code: string) => {
       const open = bench.shown[kind];
@@ -922,7 +923,7 @@ const app: Template = {
 
     pageChrome({ app, kept, bind, paged, see: !!SEE });
 
-    const { openAsk, closeAsk, askGoing } = pageOpening({ app, bench, focus, paged, see: !!SEE, say, frontTab, tabbing: () => tabbing, pageNow });
+    const { openAsk, closeAsk, askGoing } = pageOpening({ app, bench, focus, paged, see: !!SEE, say, tabbing: () => tabbing, pageNow });
     app.commands.add({
       id: 'layout.page',
       name: 'Lesson as one page',

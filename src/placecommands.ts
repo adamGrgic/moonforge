@@ -30,6 +30,8 @@ export interface PlacesOn {
   reveal: (id: string) => void;
   /** The lines of the tree chosen together, in the order they are drawn. */
   chosenLines: () => readonly string[];
+  /** Goes to another place, where it was left (tabbing.ts). */
+  returning: (go: () => void) => void;
   /** Told once a workspace was gone to by its name. */
   entered: () => void;
 }
@@ -43,7 +45,7 @@ export function placeCommands(on: PlacesOn): { staying: (go: () => void) => void
   /** Somewhere else, gone to from Projects: that is still what is looked at. */
   const staying = (go: () => void) => {
     const there = document.getElementById('view-projects')?.checkVisibility();
-    go();
+    on.returning(go);
     if (there) app.openView('projects');
   };
   const undone = (name: string, back: (() => void) | string) => {

@@ -1,17 +1,18 @@
-// The page's tabs put to work: each holds a lesson of its own (tabbed.ts says how every change of them goes), the bench has the one
-// of the tab in front open, and going to another tab opens its lesson as it was left. This file only does what tabbed.ts decides,
-// and draws what it holds; nothing here waits on a frame or a timer for the tabs to come right.
+// The page's tabs drawn: each holds a lesson of its own, the bench has the one of the tab in front open, and going to another tab opens
+// its lesson as it was left. tabbed.ts says how every change of them goes and tabbing.ts does it; this file draws what they hold, and
+// says where each page is scrolled.
 
 import type { ComponentChildren, ComponentType, JSX } from 'preact';
 import { useEffect } from 'preact/hooks';
-import { activate, groupOf, open as openIn, views as shownIn } from '../../moonglass/src/core/dock.ts';
+import { open as openIn, views as shownIn } from '../../moonglass/src/core/dock.ts';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import { useHeard } from '../../moonglass/src/preact/index.ts';
 import type { Bench } from './bench.ts';
-import { type Held, isPageTab, pagesOf } from './page.ts';
+import { pagesOf } from './page.ts';
 import type { PageFocus } from './pageview.tsx';
 import type { Places } from './places.ts';
-import { added, arriving, closed, heldLessons, holds, left, opened, started, TABBED, tabsSaid, titleOf, type Open, type Tabs } from './tabbed.ts';
+import { added, closed, heldLessons, type Tabs } from './tabbed.ts';
+import { type Tabbing, tabbingOn } from './tabbing.ts';
 
 interface Kept {
   read(key: string): string | null;
@@ -40,16 +41,11 @@ export interface TabsOn {
   lessonPage: () => JSX.Element;
 }
 
-export interface PageTabs {
-  /** The tab of the page in front, where one is: none beside the panels, or with a widget in front among the page's tabs. */
-  front: () => string | null;
-  /** The tab last in front, as it was gone from: where the lesson is shown again with a widget in front. */
-  last: () => string | null;
+export interface PageTabs extends Pick<Tabbing, 'front' | 'show' | 'returning' | 'listen'> {
   /** Whether the tab holds no lesson yet. */
   blank: (tab: string) => boolean;
   /** The lessons held in the tabs, by part and id. */
   held: () => ReturnType<typeof heldLessons>;
-  listen: (heard: () => void) => () => void;
   /** A blank tab more, in front. */
   add: () => void;
   /** A tab closed: what it held is let go. */
@@ -63,26 +59,7 @@ export interface PageTabs {
 }
 
 export function pageTabs(on: TabsOn): PageTabs {
-  const { app, bench, places, focus, kept, paged } = on;
-  let tabs = on.tabs;
-  const heard = new Set<() => void>();
-  const keep = (next: Tabs) => {
-    if (next === tabs) return;
-    tabs = next;
-    kept.write(TABBED, tabsSaid(tabs));
-    heard.forEach((one) => one());
-  };
-
-  const front = (): string | null => {
-    const pages = paged() ? pagesOf(app.dock) : null;
-    return pages?.active && isPageTab(pages.active) ? pages.active : null;
-  };
-  /** The lesson the bench has open, by its part and its id: a lesson, or a folder seen as a notebook; with its name. */
-  const openNow = (): Open | null => {
-    const { folder, lesson, files } = bench.folder;
-    const id = lesson?.id ?? folder?.id ?? null;
-    return id ? { part: places.part.id, lesson: id, name: folder?.name ?? (lesson ? bench.tree.titleOf(lesson) : null) ?? files[0]?.name ?? 'Lesson' } : null;
-  };
+  const { app, bench, places, focus, kept, paged, reveal, level, toLevel } = on;
   const scrollerOf = (tab: string) => document.getElementById(`view-${tab}`)?.querySelector<HTMLElement>('.pg-main > .nb') ?? null;
 
   // Each tab's drawing is made once and kept by its id: a new one each time would have Preact draw the whole notebook again, and the
@@ -96,7 +73,7 @@ export function pageTabs(on: TabsOn): PageTabs {
   const drawing = (tab: string): ComponentType => {
     let one = drawn.get(tab);
     if (!one) {
-      const draw = () => (tabs.held[tab] ? (front() === tab ? on.lessonPage() : null) : blankPage());
+      const draw = () => (work.now().held[tab] ? (work.front() === tab ? on.lessonPage() : null) : blankPage());
       const Paged = on.Paged;
       one = () => <Paged id={tab} draw={draw} />;
       drawn.set(tab, one);
@@ -104,68 +81,23 @@ export function pageTabs(on: TabsOn): PageTabs {
     return one;
   };
   const view = (tab: string, title: string) => app.views.add({ id: tab, title, home: 'code', body: { kind: 'custom', component: drawing(tab) } });
-  const retitle = (tab: string) => {
-    const name = titleOf(tabs, tab, openNow()?.name ?? 'Lesson');
+  const titled = (tab: string, name: string) => {
     if (tab === 'notebook') on.titled('notebook', name);
     else if (app.views.get(tab)?.title !== name) view(tab, name);
   };
-  for (const tab of tabs.blanks) view(tab, tabs.held[tab]?.name || 'New tab');
+  const standing = (tab: string) => ({ scroll: scrollerOf(tab)?.scrollTop ?? null, cell: focus.mark });
+  const work = tabbingOn({ app, bench, places, kept, tabs: on.tabs, paged, reveal, level, toLevel, titled, standing });
+  for (const tab of on.tabs.blanks) view(tab, on.tabs.held[tab]?.name || 'New tab');
 
-  const leave = (tab: string) => keep(left(tabs, tab, openNow(), { scroll: scrollerOf(tab)?.scrollTop ?? null, cell: focus.mark }));
-
-  // Going to a tab's own lesson as it comes to the front is not opening one there: while it is opened, the bench's news is not heard.
-  let opening = false;
-  /** Where the tab come to the front is to be put back to, once its lesson is drawn. */
-  let back: { tab: string; scroll: number; cell: Held['cell'] } | null = null;
-  const arrive = (tab: string) => {
-    const asked = arriving(tabs, tab, openNow());
-    back = asked.back ? { tab, ...asked.back } : null;
-    if (on.level() !== asked.level) on.toLevel(asked.level);
-    if (asked.open) {
-      opening = true;
-      try {
-        if (places.part.id !== asked.open.part) places.goTo(asked.open.part);
-        on.reveal(asked.open.lesson);
-      } finally {
-        opening = false;
-      }
-    }
-    retitle(tab);
-  };
-
-  // Until the page has started (below), the layout is not yet the one kept, and a lesson the bench opens of itself is no tab's choice.
-  let ready = false;
-  let last = front();
-  app.listen(() => {
-    if (!ready) return;
-    const tab = front();
-    if (tab === last) return;
-    if (last) leave(last);
-    last = tab;
-    if (tab) arrive(tab);
-  });
-  // A lesson opened in the tab in front is that tab's, unless another tab holds it already: then that one is gone to, once what
-  // opened it has been told to all who hear the bench.
-  bench.listen(() => {
-    const tab = front();
-    const now = openNow();
-    if (!ready || !tab || !now || opening) return;
-    const { tabs: next, goTo } = opened(tabs, tab, now);
-    if (goTo) return void (groupOf(app.dock.root, goTo) && queueMicrotask(() => app.setDock((was) => activate(was, goTo))));
-    const fresh = !holds(tabs, tab, now);
-    keep(next);
-    if (fresh) back = null;
-    retitle(tab);
-  });
   // Where the tab in front was left is kept as its cell in focus changes, as it is gone from, as its page stops scrolling and as the
   // page is let go of: a reload finds it there. Where the browser does not say a scroll has ended, it is kept a quarter of a second
   // after the last, so that a scroll is not written at every step of it.
-  focus.listen(() => last && leave(last));
-  const going = () => last && leave(last);
+  const going = work.leaving;
+  focus.listen(going);
   let settling: ReturnType<typeof setTimeout> | undefined;
   const ends = 'onscrollend' in window;
   document.addEventListener(ends ? 'scrollend' : 'scroll', (event) => {
-    if (!last || !(event.target as Element).matches?.('.pg-main > .nb')) return;
+    if (!work.front() || !(event.target as Element).matches?.('.pg-main > .nb')) return;
     if (ends) return going();
     clearTimeout(settling);
     settling = setTimeout(going, 250);
@@ -173,18 +105,8 @@ export function pageTabs(on: TabsOn): PageTabs {
   addEventListener('pagehide', going);
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && going());
 
-  // As it starts, once the template has put back the layout it kept (after its parts, in the same turn), the tab in front shows its
-  // own lesson; the first tab holds the lesson open where it holds none yet.
-  queueMicrotask(() => {
-    ready = true;
-    last = front();
-    if (!paged()) return;
-    const shown = pagesOf(app.dock)?.tabs ?? [];
-    keep(started(tabs, shown, openNow()));
-    for (const tab of shown) if (isPageTab(tab)) retitle(tab);
-    last = front();
-    if (last) arrive(last);
-  });
+  // As it starts, once the template has put back the layout it kept (after its parts, in the same turn).
+  queueMicrotask(work.start);
 
   /** Round the page of the tab in front: once its own lesson is drawn there, and after the notebook has done what it does as a lesson
    *  comes (its effects run before this one's, as a child's do), the page is put back where the tab was left. */
@@ -192,32 +114,32 @@ export function pageTabs(on: TabsOn): PageTabs {
     useHeard(bench.listen);
     useHeard((one) => app.listen(one));
     useEffect(() => {
-      if (!back || front() !== back.tab || !holds(tabs, back.tab, openNow())) return;
-      const { tab, scroll, cell } = back;
-      const page = scrollerOf(tab);
-      if (!page) return;
-      back = null;
-      page.scrollTo({ top: scroll });
-      if (cell !== null) focus.back(cell);
+      const back = work.back();
+      const page = back && scrollerOf(back.tab);
+      if (!back || !page) return;
+      work.placed();
+      page.scrollTo({ top: back.scroll });
+      if (back.cell !== null) focus.back(back.cell);
     });
     return <>{children}</>;
   }
 
   return {
-    front,
-    last: () => last,
-    blank: (tab) => !tabs.held[tab],
-    held: () => heldLessons(tabs),
-    listen: (one) => (heard.add(one), () => void heard.delete(one)),
+    front: work.front,
+    show: work.show,
+    returning: work.returning,
+    listen: work.listen,
+    blank: (tab) => !work.now().held[tab],
+    held: () => heldLessons(work.now()),
     add: () => {
-      const { tabs: next, id } = added(tabs, shownIn(app.dock.root));
+      const { tabs: next, id } = added(work.now(), shownIn(app.dock.root));
       view(id, 'New tab');
-      keep(next);
+      work.keep(next);
       app.setDock((was) => openIn(was, id, pagesOf(was)?.id));
     },
-    closed: (tab) => keep(closed(tabs, tab)),
+    closed: (tab) => work.keep(closed(work.now(), tab)),
     drawing,
     Placed,
-    now: () => tabs,
+    now: work.now,
   };
 }
