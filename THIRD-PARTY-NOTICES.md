@@ -5,8 +5,9 @@ else is in a Moonforge once somebody builds it, whose it is, and which names in 
 
 ## In this repository
 
-No file here is taken from another project. There is no code, font or picture of anybody else's in it. The lessons, the pictures
-and the icon were made for it.
+No file here is taken from another project, but for the texts of licences in `runners/python/licences/` ([Python in the
+page](#python-in-the-page)). There is no code, font or picture of anybody else's in it. The lessons, the pictures and the icon were made
+for it.
 
 ## In its server, once built
 
@@ -29,6 +30,40 @@ Some of them are only used while it is built, or only on another system, and are
 
 The page is built with [moonglass](https://github.com/MythwrightAI/moonglass), and has moonglass in it, and with that
 [Preact](https://preactjs.com) (MIT licence, copyright (c) 2015-present Jason Miller). moonglass says what else it brings.
+
+## Python in the page
+
+**Pyodide itself is not in this repository, and no build carries it yet.** The texts of its licences are here, in
+[runners/python/licences/](runners/python/licences/README.md), for whoever builds Moonforge with it. They go with its files wherever those are
+given out.
+
+It is [Pyodide](https://github.com/pyodide/pyodide) 314.0.8: four files, used unchanged, which
+[runner.toml](runners/python/runner.toml) names with their sizes and sums. It is Python 3.14.2 built with Emscripten 5.0.3, and has these in it:
+
+| What | Its licence | Its text |
+|---|---|---|
+| Pyodide 314.0.8 | Mozilla Public License 2.0 | [pyodide.txt](runners/python/licences/pyodide.txt) |
+| hiwire | Mozilla Public License 2.0 | [hiwire.txt](runners/python/licences/hiwire.txt) |
+| CPython 3.14.2 and its library, copyright (c) 2001 Python Software Foundation | Python Software Foundation License Version 2, and the older ones in the same text | [cpython.txt](runners/python/licences/cpython.txt) |
+| What CPython took in from others, such as expat, libmpdec and mimalloc | each its own, all in the one text | [cpython-incorporated.rst](runners/python/licences/cpython-incorporated.rst) |
+| libffi, copyright (c) 1996-2022 Anthony Green, Red Hat, Inc and others | MIT's words | [libffi.txt](runners/python/licences/libffi.txt) |
+| liblzma, of XZ Utils 5.2.2 | public domain | [xz.txt](runners/python/licences/xz.txt) |
+| Zstandard 1.5.7, copyright (c) Meta Platforms, Inc. and affiliates | BSD, three clauses | [zstd.txt](runners/python/licences/zstd.txt) |
+| zlib 1.3.1, (C) 1995-2022 Jean-loup Gailly and Mark Adler | zlib's own | [zlib.txt](runners/python/licences/zlib.txt) |
+| bzip2 1.0.6, copyright (C) 1996-2010 Julian R Seward | bzip2's own, like BSD | [bzip2.txt](runners/python/licences/bzip2.txt) |
+| SQLite | public domain | [sqlite.html](runners/python/licences/sqlite.html) |
+| Emscripten 5.0.3, copyright (c) 2010-2014 Emscripten authors | MIT, or University of Illinois/NCSA | [emscripten.txt](runners/python/licences/emscripten.txt) |
+| musl, copyright © 2005-2020 Rich Felker, et al. | MIT | [musl.txt](runners/python/licences/musl.txt) |
+| libc++, libc++abi and compiler-rt, of the LLVM Project | Apache License 2.0 with LLVM Exceptions | [libcxx.txt](runners/python/licences/libcxx.txt), [libcxxabi.txt](runners/python/licences/libcxxabi.txt), [compiler-rt.txt](runners/python/licences/compiler-rt.txt) |
+
+**Where the source is.** The Mozilla Public License asks, in its section 3.2 (a), of whoever gives out a program under it: "such Covered
+Software must also be made available in Source Code Form, as described in Section 3.1, and You must inform recipients of the Executable Form
+how they can obtain a copy of such Source Code Form by reasonable means in a timely manner, at a charge no more than the cost of distribution to
+the recipient". So:
+
+- **Pyodide's** source is at <https://github.com/pyodide/pyodide>, at version 314.0.8. Moonforge changes nothing in it.
+- **hiwire's** is not named here yet: its text came without its version and its address. Both are to be written here before Pyodide is given
+  out with Moonforge.
 
 ## In the window on Windows
 

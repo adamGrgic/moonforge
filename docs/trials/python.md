@@ -217,7 +217,16 @@ to both.
 | 40 KB | 35 of the 82 wrong | Nearly the same |
 | 32 KB | 82 of 988 wrong: Python has too little left to read its own library | None breaks |
 
-All 988 were not run at 48 KB in one go. The price at 48 KB: `lru_cache` at 400 deep, a `__repr__` 400 deep and 150 brackets in each other are refused, each with a proper Python
+*Corrected 2026-12-26:* at 48 KB, lists nested 200,000 deep break Python only as they are let go. Shown or compared, they give a proper
+`RecursionError`. This was seen in Node 24.15, in a worker with a stack of 1 MB (moonforge-160), and not in a browser.
+
+All 988 were not run at 48 KB in one go.
+
+*Since then, 2026-12-26:* they were, in Node 24.15, in workers with a stack of 1 MB (moonforge-160). All 988 were right, twice of two.
+The two runs took 452 and 537 s, and the slowest answer, `evals3-verdict-py`, 4.1 and 4.8 s, as moonforge-160 measured them. In a browser they
+still were not run so.
+
+The price at 48 KB: `lru_cache` at 400 deep, a `__repr__` 400 deep and 150 brackets in each other are refused, each with a proper Python
 error. The computer's Python takes the first. The room between too much and too little is narrow, and it is this browser's. Another browser may
 have none.
 
