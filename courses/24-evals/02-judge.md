@@ -71,6 +71,7 @@ check('the long one loses a line', lambda: _hundredths(ANSWERS[1]), 67)
 check('the wrong and long one loses two', lambda: _hundredths(ANSWERS[2]), 33)
 check('a short answer that says nothing of scattering loses a line', lambda: _hundredths('Light bounces off the water.'), 67)
 check('it is scatter that is looked for, and no shorter piece of it: scans is not scatters', lambda: _hundredths('Light scans the sky.'), 67)
+check('the line asks for scatter: with no s after it, that will do', lambda: _hundredths('Air makes light scatter.'), 100)
 check('light is still looked for', lambda: _hundredths('The air scatters blue most.'), 67)
 check('a short one that says both has every line, whatever else it says', lambda: _hundredths('Light scatters over the sea.'), 100)
 check('30 words are not too many', lambda: _hundredths(_filled(30)), 100)
@@ -287,7 +288,7 @@ So ask what matters. Of the answers people called **bad**, how many did the judg
 
 The stand-in judge says "good" when an answer has the known fact in it, and also when it is long: its habit.
 
-**Decide, then run.** What share of the bad ones does it catch? Put it in `GUESS` first.
+**Decide, then run.** What share of the bad ones will your `caught` give? Put it in `GUESS` first.
 
 **In practice.** A judge that accepts every answer agrees with most people’s grades when almost every answer is good. Count separately how many of the bad answers it catches.
 
@@ -330,7 +331,8 @@ def caught(answers):
     return 1
 
 
-# How many answers people called one thing and the judge another.
+# For the grid below: how many answers people called one thing and the judge another.
+# It counts in ANSWERS alone, and in no other list.
 def count(people, judged):
     return sum(one['people'] == people and judge(one) == judged for one in ANSWERS)
 
@@ -408,7 +410,8 @@ def caught(answers):
     return sum(judge(one) == 'bad' for one in bad) / len(bad)
 
 
-# How many answers people called one thing and the judge another.
+# For the grid below: how many answers people called one thing and the judge another.
+# It counts in ANSWERS alone, and in no other list.
 def count(people, judged):
     return sum(one['people'] == people and judge(one) == judged for one in ANSWERS)
 
@@ -490,7 +493,8 @@ def caught(answers):
     return sum(judge(one) == 'bad' for one in bad) / len(bad)
 
 
-# How many answers people called one thing and the judge another.
+# For the grid below: how many answers people called one thing and the judge another.
+# It counts in ANSWERS alone, and in no other list.
 def count(people, judged):
     return sum(one['people'] == people and judge(one) == judged for one in ANSWERS)
 

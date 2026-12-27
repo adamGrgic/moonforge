@@ -188,11 +188,11 @@ print(f'Mended: {len(mended(was, now))}, broken: {len(broken(was, now))}.')
 ## Luck or not
 A change **won** 9 questions: they were wrong, and are right. It **lost** 3 that were right. Is it better, or was that luck?
 
-Suppose it made no difference. Then each of those 12 questions fell one way or the other like a **coin**: heads for won. Toss 12 coins, and see whether heads come up 9 times or more: one **round**. Play 10,000 rounds, and count how often they do. If luck does it often, the lead proves nothing. Many call it real when luck does it under 1 time in 20, which is 0.05.
+Suppose it made no difference. Then these 9 + 3 questions (no others count) each fell one way or the other like a **coin**: heads for won. Toss 12 coins, and see whether heads come up 9 times or more: one **round**. Play 10,000 rounds, and count how often they do. If luck does it often, the lead proves nothing. Many call it real when luck does it under 1 time in 20, which is 0.05.
 
 `heads_in(n)` counts the heads in `n` tosses.
 
-**Decide, then run.** How often will luck give 9 to 3? Put it in `GUESS`.
+**Decide, then run.** How often will your `luck` give 9 to 3? Put it in `GUESS`.
 
 **In practice.** In a sign test, each question where the two versions differ counts as a win or a loss. The test asks how surprising the lead would be if either side were equally likely to win.
 
@@ -449,10 +449,10 @@ print('@bars score', scores, *refused)
 ## Three answers
 The last lab begins with an empty `verdict`. What it needs, you have written in this part. Only `luck(won, lost)` is given, as you made it in the lab before.
 
-A gate that refuses every fall of one question refuses chance. So this one has three answers:
+A fall of one question may be luck, and the last gate refuses it. So this one has three answers:
 
 - `'no'` where a question of `MUST` is wrong after the change.
-- Else count what the change won and what it lost. `'yes'` where luck alone gives a lead of won over lost less than 1 time in 20.
+- Else count the questions won (wrong, now right) and lost (right, now wrong). `'yes'` where luck alone gives a lead of won over lost less than 1 time in 20.
 - `'no'` where luck alone gives a lead of lost over won less than 1 time in 20.
 - Else `'cannot tell'`: it takes more questions.
 
