@@ -560,7 +560,7 @@ test('the Mythwright the build carried starts on a folder and port of its own, r
           const [whole, broken] = ['print(len(HALL["orders"]))', 'a = 1\n\nprint(b)'].map((code) => prepared(code, lab, true, lines));
           t.diagnostic(`a program of ${Buffer.byteLength(whole.text)} bytes is sent`);
           const came = whole.said(await outcomeOf(whole.text));
-          assert.equal(came.output.trim(), '400\n@ok both sets are here', JSON.stringify(came).slice(0, 2000));
+          assert.equal(came.output.trim(), '400\n@checks\n@ok both sets are here', JSON.stringify(came).slice(0, 2000));
           assert.match(broken.said(await outcomeOf(broken.text)).errors, /line 3, in <module>/);
         }
       }

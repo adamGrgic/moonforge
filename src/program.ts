@@ -3,6 +3,7 @@
 // point in a chart, `@bars` and `@grid` are one picture of a row or a table of numbers, and several of one name are gone through like the
 // steps of a run; one too large to draw is told in a sentence among the words, and its numbers are not shown. `@step` is a line of the
 // program and the values after it. `@ok` and `@no` say how a check went, and `@result` hands over what it counted (src/hall/measured.ts).
+// `@checks` stands between what the program printed and what its checks do, and is never shown: a picture the program drew ends there.
 // Any language can print them, so nothing has to be brought in. Pure.
 
 import type { Answer, ProgramLab } from './labs.ts';
@@ -182,14 +183,36 @@ function tooLarge(kind: Frames['kind'], name: string, rows: readonly number[][])
   return `A grid "${name}" of ${down} ${rows.length === 1 ? 'row' : 'rows'} by ${wide} is too large to draw. The most is ${LARGEST} rows by ${MOST_ACROSS}.`;
 }
 
+/** Where the checks begin, as `joined` has it printed. It is at the end of a line of words where the program did not end its last. */
+const BEGIN = /@checks(?:\r?\n|$)/;
+
+/** A line printed once the checks have begun, as two where a check speaks after other text: what a check calls may print with no line end, and
+ *  the check would be taken for words and not be counted. One that begins as a check does is whole, whatever its sentence holds. */
+function apart(line: string): string[] {
+  const at = /^@(?:ok|no|result)\b/.test(line) ? 0 : line.search(/@(?:ok|no|result) /);
+  return at > 0 ? [line.slice(0, at), line.slice(at)] : [line];
+}
+
+/** What was printed, read. The checks call the program with lists of their own, so once they begin, a picture the program printed gets
+ *  nothing more: what is seen is what the program drew, as after Run. Output with no such line, as of a run kept from before, is read as one. */
 export function readOutput(output: string): Read {
+  const begin = BEGIN.exec(output);
+  const lines = output.slice(0, begin?.index).split('\n');
+  // The mark is taken out whole where it is a line of its own. After other text its line end stays, and that text is a line.
+  if (begin && lines.at(-1) === '') lines.pop();
+  const checksAt = begin ? lines.length : Infinity;
+  // Not push(...), which breaks on very many lines.
+  if (begin) for (const line of output.slice(begin.index + begin[0].length).split('\n')) for (const one of apart(line)) lines.push(one);
+  /** The pictures the program itself printed, drawn or too large, once its checks have begun. */
+  let own: ReadonlySet<string> = new Set();
   const words: string[] = [];
   const cases: Case[] = [];
   const results: string[] = [];
   const drawings = new Map<string, Drawing>();
   /** The pictures that were said to be too large. */
   const told = new Set<string>();
-  for (const line of output.split('\n')) {
+  for (const [at, line] of lines.entries()) {
+    if (at === checksAt) own = new Set([...drawings.keys(), ...told]);
     const [, mark, rest = ''] = /^@(ok|no|result|line|dot|bars|grid|step)\b[ \t]*(.*)$/.exec(line) ?? [];
     if (mark === 'ok' || mark === 'no') {
       cases.push({ ok: mark === 'ok', says: rest.trim() });
@@ -204,6 +227,7 @@ export function readOutput(output: string): Read {
       const [x, y] = [Number(said?.[2]), Number(said?.[3])];
       if (said && Number.isFinite(x) && Number.isFinite(y)) {
         const [name, of = name] = said[1]!.split('/', 2) as [string, string?];
+        if (own.has(`chart ${name}`)) continue;
         const had = drawings.get(`chart ${name}`);
         const chart: Chart = had?.kind === 'chart' ? had : { kind: 'chart', name, dots: false, series: [] };
         drawings.set(`chart ${name}`, chart);
@@ -225,6 +249,7 @@ export function readOutput(output: string): Read {
       }
       if (said && Array.isArray(rows) && rows.length > 0 && rows.every(isRow)) {
         const key = `${mark} ${said[1]}`;
+        if (own.has(key)) continue;
         const large = tooLarge(mark, said[1]!, rows);
         if (large !== null) {
           // Once for each name: a loop may print a hundred of them.
@@ -248,6 +273,7 @@ export function readOutput(output: string): Read {
         /* it is words after all */
       }
       if (said && values && typeof values === 'object') {
+        if (own.has('steps')) continue;
         const had = drawings.get('steps');
         const all: Steps = had?.kind === 'steps' ? had : { kind: 'steps', name: 'steps', frames: [] };
         drawings.set('steps', all);
@@ -328,7 +354,10 @@ function check(says, got, want = true) {
   say(same(got, want) ? '@ok ' + says : named ? '@no ' + says + '. It gave ' + shown(got) + ', and should give ' + shown(want) : '@no ' + says + '. Not yet.');
 }
 `;
-const CHECKS: Readonly<Record<string, string>> = { py: PYTHON, js: JAVASCRIPT };
+/** `check`, and then the line that says where the checks begin (`BEGIN`). It stands after `check`, and not right after the program: of a
+ *  program that is not whole Python shows the line that comes next. It takes the place of an empty line, so the lines of the checks keep
+ *  their numbers. Python's own `print` does it, for what the learner called `print` is theirs. */
+const CHECKS: Readonly<Record<string, string>> = { py: `${PYTHON}__import__("builtins").print("@checks")`, js: `${JAVASCRIPT}console.log('@checks');` };
 /** What the tests of a lesson of the factory hand their counts over with, beside `check`: _result(bad=100, missed=12, good=300, stopped=31).
  *  It asks for `json` itself, for what the learner called `json` is theirs, and its own name is one a learner is not likely to use. What
  *  JSON cannot say is said in Python's words, so that a right answer never breaks on it. */
