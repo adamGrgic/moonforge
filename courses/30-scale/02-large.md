@@ -352,7 +352,7 @@ def each_holds(model, batch, workers):
 
 # Tensor parallelism: a layer cut in pieces
 ## Some rows for each worker
-The heart of a layer is a matrix times a vector, `m · x`. As in Linear algebra, `x` stands to the right, and **each row of the matrix makes one number of the answer**: multiply the row and `x` place by place, and add up. No row needs another.
+The heart of a layer is `m · x`: a **matrix**, its weights in rows, times a **vector**, the list of numbers that goes in. **Each row makes one number of the answer**: multiply the row and `x` place by place, and add up. No row needs another.
 
 So cut the matrix. Each worker holds some of the rows, and all of `x`. It makes its piece of the answer. Then an **all-gather** joins the pieces, and every worker has the whole.
 
@@ -1262,8 +1262,8 @@ def sends(model, batch, workers):
 A way is of use only if its share fits on a card.
 
 - **Data**: a copy of the model, and what is kept for its share of the batch.
-- **Pipeline**: a share of the layers, with all that belongs to them, and what they keep for the whole batch.
 - **Tensor**: a share of every weight, so of the first three things. But a cut by rows needs **all** of what goes into the layer. So of the numbers a layer keeps, `passed` are whole on every worker, and only the others are shared.
+- **Pipeline**: a share of the layers, with all that belongs to them, and what they keep for the whole batch.
 
 This step needs 28.8 GB. Four cards of 8 GB have 32 together. Which of the three ways fit on them? Decide, then run.
 
@@ -1367,7 +1367,7 @@ A step is computing and sending. Say one card alone would compute for `work` sec
 
 <!-- cell -->
 ## A pipeline sends over every cut
-Then add the sending. For data and tensor it is one link's bytes over its speed. In a pipeline a small batch crosses `workers - 1` cuts, and each one after it arrives one sending later: `small + workers - 2` sendings each way, each of one small batch.
+Then add the sending. For data and tensor it is one link's bytes over its speed. In a pipeline the first small batch crosses `workers - 1` cuts, one after another. Each of the `small - 1` behind it arrives one sending later. That makes `small + workers - 2` sendings each way, each of one small batch.
 
 This leaves out the small wait each message begins with, and computing while something is sent.
 
@@ -1548,9 +1548,9 @@ def choose(model, batch, workers, small, link, room):
 
 # On your own: fit this model on these cards
 ## Only the cards given
-This part ends with a model, some cards, and no program.
+A model, some cards, and no program.
 
-Write `plan(model, batch, small, cards, room, link)`. Of the three ways, take those that fit in `room` bytes, and of those the one with the shortest step. Give four things, or `None` if none fits:
+Write `plan(model, batch, small, cards, room, link)`. Of the ways that fit in `room` bytes, take the one with the shortest step. Give four things with commas between them, or `None` if none fits:
 
 - its name: `'data'`, `'tensor'` or `'pipeline'`,
 - the bytes each card holds,
@@ -1561,7 +1561,7 @@ Count as the lessons did: 4 bytes a number, Adam, rings, and for a pipeline's se
 
 **In practice.** A sum like this one says what to try first. Then run a few steps, and read how much memory they took and how long they lasted: what the sum left out shows there.
 
-> **Try it.** Write it, and try your plan on cards of 16 and 10 GB, over links of 1 and 100 GB a second.
+> **Try it.** Write it, and print `plan(MODEL, 8, 4, 4, room * GB, link * GB)` for cards of 16 and 10, and links of 1 and 100.
 
 ```python start plan.py
 GB = 10 ** 9

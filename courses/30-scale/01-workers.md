@@ -4,7 +4,7 @@ joins: running | Running models
 
 # Split the batch
 ## Data parallelism
-One step of training runs the model on a batch of examples and finds the **gradient**: the slope of the loss for each weight. Machine learning has it for a line, and you need that course first.
+**Training** moves a model's weights in small steps, to lower its **loss**: how wrong it is on examples. One step takes a **batch** of them and finds the **gradient**: the slope of the loss for each weight, which says which way to move it. Machine learning has it for a line.
 
 With a large batch that is slow, and the examples do not need each other. So give each of several **workers** a share of the batch and a copy of the model. Each finds the gradient of its share. Put together, they must be the gradient of the whole batch, as if one machine had found it. That is **data parallelism**.
 
@@ -298,7 +298,7 @@ def all_reduce(values):
 ## What each link carries
 Count the bytes. A gradient is `size` bytes. If every worker sends its gradient to one, that one takes in `(n - 1) · size` and sends as much back out: its link carries everything.
 
-In a ring, a gradient is cut into `n` pieces. A reduce-scatter round the ring and an all-gather after it each send `n - 1` pieces from every worker, so each link carries `2 · (n - 1) / n · size`, a little under twice the gradient, whatever `n` is.
+In a ring, a gradient is cut into `n` pieces, which go round twice, as the next lesson shows: a **reduce-scatter** adds them up, and an **all-gather** brings every sum to all. Each trip sends `n - 1` pieces from every worker, so each link carries `2 · (n - 1) / n · size`, a little under twice the gradient, whatever `n` is.
 
 > **Then.** Write `through_one(n, size)`, the bytes the one worker's link carries in and out, and `ring_link(n, size)`, the bytes each link of the ring carries. How do they compare for 64 workers and a gradient of 1 GB? Decide, then run.
 
@@ -448,7 +448,6 @@ print(scatter([1, 2, 3, 4, 5, 6], 3))
 check('broadcast', lambda: broadcast([1, 2, 3], 3), [[1, 2, 3]] * 3)
 check('scatter', lambda: scatter([1, 2, 3, 4, 5, 6], 3), [[1, 2], [3, 4], [5, 6]])
 check('scatter, then all-gather, is a broadcast', lambda: all_gather(scatter([1, 2, 3, 4], 2)), broadcast([1, 2, 3, 4], 2))
-check('each holds its own copy', lambda: (lambda all: all[0] is not all[1])(broadcast([1], 2)), True)
 ```
 ```done
 A scatter and an all-gather come to a broadcast, and cost each link less than sending the whole to every worker: the same trick as the ring's.
@@ -477,6 +476,20 @@ def broadcast(data, n):
 def scatter(data, n):
     size = len(data) // n
     return [data[i * size:(i + 1) * size] for i in range(n)]
+```
+```python answer the-same-list-for-all
+def all_gather(pieces):
+    whole = [one for piece in pieces for one in piece]
+    return [list(whole) for _ in pieces]
+
+
+def broadcast(data, n):
+    return [data] * n
+
+
+def scatter(data, n):
+    size = len(data) // n
+    return [data[at:at + size] for at in range(0, len(data), size)]
 ```
 
 # On your own: one step on four workers
@@ -516,6 +529,29 @@ _even = [_batch[0:2], _batch[2:4], _batch[4:6], _batch[6:8]]
 _uneven = [_batch[0:5], _batch[5:6], _batch[6:8]]
 _seen = []
 _found = gradient
+_sent = []
+_passed = pass_right
+
+
+def pass_right(letters):
+    _sent.extend(letters)
+    return _passed(letters)
+
+
+def _numbers(one):
+    """Every number in a letter, however it is packed."""
+    if isinstance(one, dict):
+        one = list(one.values())
+    if isinstance(one, (list, tuple)):
+        return [number for each in one for number in _numbers(each)]
+    return [one] if isinstance(one, (int, float)) else []
+
+
+def _counts_sent(shares):
+    """Whether a count of examples, of one share or of several, went round the ring."""
+    _sent.clear()
+    step(1.0, shares, 0.01)
+    return any(number in range(1, 9) for number in _numbers(_sent))
 
 
 def _one(w, rate, workers):
@@ -547,6 +583,7 @@ check('one worker', lambda: [round(one, 9) for one in step(0.0, [_batch], 0.05)]
 check('each worker sees its own share, once', lambda: _shares_seen(_uneven), [1, 2, 5])
 check('four workers pass round the ring, in 3 to 6 rounds', lambda: 3 <= _rounds(lambda: step(1.0, _even, 0.01)) <= 6)
 check('three workers, in 2 to 4 rounds', lambda: 2 <= _rounds(lambda: step(1.0, _uneven, 0.01)) <= 4)
+check('how many examples the others had, a worker learns from the ring and not from their shares', lambda: _counts_sent(_uneven))
 ```
 ```done
 The same w on every worker, and the same as on one machine: that is the whole of data parallelism. The rest of this course is doing it when the model does not fit on one card, which is the next part, and when the run takes weeks.
@@ -574,11 +611,62 @@ def step(w, shares, rate):
         total = [(have[0] + got[0], have[1] + got[1]) for have, got in zip(total, letters)]
     return [w - rate * summed / examples for summed, examples in total]
 ```
+```python answer two-trips-round
+ROUNDS = 0
+
+
+def gradient(w, examples):
+    return sum(2 * (w * x - y) * x for x, y in examples) / len(examples)
+
+
+def pass_right(letters):
+    global ROUNDS
+    ROUNDS += 1
+    return [letters[i - 1] for i in range(len(letters))]
+
+
+def all_reduce(values):
+    total, letters = list(values), list(values)
+    for _ in range(len(values) - 1):
+        letters = pass_right(letters)
+        total = [mine + got for mine, got in zip(total, letters)]
+    return total
+
+
+def step(w, shares, rate):
+    summed = all_reduce([gradient(w, share) * len(share) for share in shares])
+    examples = all_reduce([len(share) for share in shares])
+    return [w - rate * one / count for one, count in zip(summed, examples)]
+```
+```python fails the-count-looked-up
+ROUNDS = 0
+
+
+def gradient(w, examples):
+    return sum(2 * (w * x - y) * x for x, y in examples) / len(examples)
+
+
+def pass_right(letters):
+    global ROUNDS
+    ROUNDS += 1
+    return [letters[i - 1] for i in range(len(letters))]
+
+
+def step(w, shares, rate):
+    examples = sum(len(share) for share in shares)
+    total = letters = [gradient(w, share) * len(share) for share in shares]
+    for _ in range(len(shares) - 1):
+        letters = pass_right(letters)
+        total = [mine + got for mine, got in zip(total, letters)]
+    return [w - rate * one / examples for one in total]
+```
 
 ## Many steps
 One step is not training. Run step after step, each beginning from what the workers hold, and the line's slope should come to about 2, the slope the examples were made with.
 
-> **Then.** Write `train(w, shares, rate, steps)`: so many steps of `step`, each worker going on from its own `w`. Give the list every worker ends with.
+`step` is given one `w` for all the workers. After a step they all hold the same, so give it what any one of them holds.
+
+> **Then.** Write `train(w, shares, rate, steps)`: so many steps of `step`, each going on from what the workers held after the last. Give the list of what they hold at the end.
 
 ```python start train.py on
 def train(w, shares, rate, steps):
@@ -594,6 +682,15 @@ print(train(0.0, uneven, 0.01, 50))
 _batch = [(1, 2.1), (2, 3.9), (3, 6.2), (4, 7.8), (5, 10.1), (6, 12.0), (7, 13.8), (8, 16.1)]
 _even = [_batch[0:2], _batch[2:4], _batch[4:6], _batch[6:8]]
 _uneven = [_batch[0:5], _batch[5:6], _batch[6:8]]
+
+
+def _one_machine(w, rate, steps):
+    for _ in range(steps):
+        w -= rate * sum(2 * (w * x - y) * x for x, y in _batch) / len(_batch)
+    return round(w, 9)
+
+
+check('two steps, as one machine takes them', lambda: [round(one, 9) for one in train(0.0, _uneven, 0.005, 2)], [_one_machine(0.0, 0.005, 2)] * 3)
 check('every worker ends with the same w', lambda: len({round(one, 9) for one in train(0.0, _uneven, 0.01, 50)}), 1)
 check('the slope the examples were made with', lambda: round(train(0.0, _uneven, 0.01, 50)[0], 2), 2.0)
 check('no steps change nothing', lambda: train(1.5, _even, 0.01, 0), [1.5] * 4)
@@ -629,6 +726,31 @@ def step(w, shares, rate):
 def train(w, shares, rate, steps):
     ws = [w] * len(shares)
     for _ in range(steps):
+        ws = step(ws[0], shares, rate)
+    return ws
+```
+```python answer each-from-its-own
+def step(w, shares, rate):
+    batch = [one for share in shares for one in share]
+    return [w - rate * sum(2 * (w * x - y) * x for x, y in batch) / len(batch)] * len(shares)
+
+
+def train(w, shares, rate, steps):
+    ws = [w] * len(shares)
+    while steps > 0:
+        ws = [step(own, shares, rate)[i] for i, own in enumerate(ws)]
+        steps -= 1
+    return ws
+```
+```python fails one-step-short
+def step(w, shares, rate):
+    batch = [one for share in shares for one in share]
+    return [w - rate * sum(2 * (w * x - y) * x for x, y in batch) / len(batch)] * len(shares)
+
+
+def train(w, shares, rate, steps):
+    ws = [w] * len(shares)
+    for _ in range(1, steps):
         ws = step(ws[0], shares, rate)
     return ws
 ```
