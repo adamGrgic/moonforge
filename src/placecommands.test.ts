@@ -445,7 +445,13 @@ test('the key that deletes a project asks nothing while it is held', async () =>
   on.press('delete', true);
   await on.settle();
   assert.deepEqual(asked, []);
+  answer = false;
   on.press('alt+shift+delete');
+  await on.settle();
+  assert.deepEqual(asked, ['Delete Mine?']);
+  // The question has the keyboard now, where the same key is of the project that is open.
+  on.elsewhere('dialog');
+  assert.equal(on.press('alt+shift+delete', true), 'project.remove');
   await on.settle();
   assert.deepEqual(asked, ['Delete Mine?']);
 });

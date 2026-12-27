@@ -161,7 +161,11 @@ export function placeCommands(on: PlacesOn): { staying: (go: () => void) => void
   app.commands.add({ id: 'project.new', name: 'New project…', run: () => void newProject() });
   app.commands.add({ id: 'projects.search', name: 'Search projects', run: () => void (app.openView('projects'), requestAnimationFrame(() => focusOutlineSearch(PROJECTS))) });
   app.commands.add({ id: 'project.rename', name: 'Rename this project…', run: () => renameProject() });
-  app.commands.add({ id: 'project.remove', name: 'Delete this project…', run: () => void removeProject() });
+  // Once a line was deleted the keyboard is on the next, and once a project is asked of, in the question. So a key that is held would go on
+  // down the tree, or ask of the project that is open: it does its work once, and again for a press anew. The key is still taken, so that
+  // nothing else hears its repeats.
+  const once = (run: () => void) => () => (on.repeats() ? undefined : run());
+  app.commands.add({ id: 'project.remove', name: 'Delete this project…', run: once(() => void removeProject()) });
   /** With all its parts, to the end of another workspace, by its name: there is Undo after. */
   const moveProject = (of = places.project, to?: string) => {
     const others = places.workspaces.filter((one) => !one.projects.some((each) => each.id === of.id));
@@ -319,9 +323,6 @@ export function placeCommands(on: PlacesOn): { staying: (go: () => void) => void
     if (!menu || (only && menu !== only)) return;
     for (const one of app.menus.get(menu)!.items(line)) if ('run' in one && one.id === item) return void one.run?.();
   };
-  // The keyboard is on the next line once one was deleted, so a key that is held would go on down the tree: it takes one, and the next is
-  // for a press anew. The key is still taken, so that nothing else hears its repeats.
-  const once = (run: () => void) => () => (on.repeats() ? undefined : run());
   // The sheet of keys is made of these names, so each says what its key does and where. Each has a key, and none is for the palette alone.
   app.commands.add({ id: 'line.rename', name: 'Rename the line the keyboard is on, under Projects…', run: onLine('rename', 'Rename takes one line at a time.') });
   app.commands.add({ id: 'line.remove', name: 'Delete the line the keyboard is on, under Projects', run: once(onLine('remove', 'Delete takes one line at a time.')) });
