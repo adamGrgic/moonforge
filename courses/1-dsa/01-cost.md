@@ -107,6 +107,8 @@ Two loops inside each other are not always n². What counts is how often the ins
 
 Here are three functions. Read each and say its order, before you run anything. Write one of `'1'`, `'log n'`, `'n'`, `'n log n'` or `'n2'` for each.
 
+`n2` is n². Log n is how often n can be halved before 1 is left: 10 for 1,024. `n log n` is n times that: a little more than double when n doubles.
+
 - In `a`, how often does the outer loop go round?
 - In `b`, how long is the inner loop?
 - In `c`, add up the inner loops: n, then half of n, then a quarter...
@@ -146,9 +148,9 @@ for n in [1024, 2048, 4096]:
     print(n, a(n), b(n), c(n))
 ```
 ```python tests
-check('a', lambda: ORDERS['a'], 'n log n')
-check('b', lambda: ORDERS['b'], 'n')
-check('c', lambda: ORDERS['c'], 'n')
+check('the order of a', lambda: ORDERS['a'] == 'n log n')
+check('the order of b', lambda: ORDERS['b'] == 'n')
+check('the order of c', lambda: ORDERS['c'] == 'n')
 ```
 ```done
 `c` is the surprise: n + n/2 + n/4 + … never reaches 2n. A loop that shrinks by half each time costs no more than the first one twice.
@@ -193,6 +195,7 @@ How often you can halve n is the **logarithm** of n. Work that halves what is le
 
 - It is the best growth there is, short of none at all.
 - Look at the chart in **Output**: the line for halving hardly leaves the floor.
+- Rounding down keeps the smaller half each time, so a million gives 19 here. In the game the larger half may be left: hence twenty.
 
 **In practice.** A knockout tournament halves its players in every round. The singles at Wimbledon begin with 128 players, and seven rounds leave one winner. Twice as many players would need only one round more.
 
@@ -236,6 +239,7 @@ Keep the two ends of what is still possible. Each answer moves one of them to th
 - If it is above `middle`, it is from `middle + 1` on.
 - If not, it is at most `middle`.
 - When the two ends meet, that is the number.
+- The `break` only keeps the unfinished loop from running for ever. Take it out once yours moves an end, here and in the unfinished loops to come.
 
 > **Then.** Finish `ask`, so that it finds every secret from 1 to 1000 in at most ten questions.
 
@@ -347,7 +351,7 @@ How many looks the list takes in all, when no number is there twice, beside one 
 
 **In practice.** Databases hide loops too. Asked for one customer, a database may have to read every row, which is called a full table scan. With a hundred rows nobody notices, and with a hundred million everybody waits.
 
-> **Try it.** Change one line, so that `has_twice` is quick for 40,000 numbers. You need `set()` and `.add`.
+> **Try it.** Change two lines, so that `has_twice` is quick for 40,000 numbers. You need `set()` and `.add`.
 
 ```python start hidden.py
 import time
@@ -463,7 +467,7 @@ Say which is which, before you measure: `'1'` or `'n'` for each.
 
 The program times each line on 10,000 numbers and on 100,000. A line of order n takes about ten times as long on the second. One of order 1 stays near 1, give or take the noise of so short a time.
 
-> **Then.** Fill in `COST`. Then run it, and read the last column.
+> **Then.** Put your own dict in place of the one `COST` begins with: `{'a[-1]': '?', 'a.append(7)': '?', …}`, all eight, with `'1'` or `'n'` for each `'?'`. Then run it, and read the last column.
 
 ```python start lines.py
 import time
@@ -503,8 +507,9 @@ for line in LINES:
 ```
 ```python tests
 WALKS = {'a.insert(0, 7)', '-1 in a', 'a[1:]', 'max(a)'}
-check('the ones that walk the list', lambda: sorted(line for line in COST if COST[line] == 'n'), sorted(WALKS))
-check('the ones that do not', lambda: sorted(line for line in COST if COST[line] == '1'), sorted(set(LINES) - WALKS))
+check("'1' or 'n' for each of the eight", lambda: all(COST.get(line) in ('1', 'n') for line in LINES))
+check("none has 'n' that costs the same for any list", lambda: all(line in WALKS for line in LINES if COST.get(line) == 'n'))
+check("none has '1' that walks the list", lambda: all(line not in WALKS for line in LINES if COST.get(line) == '1'))
 ```
 ```done
 Four of each. Before you trust a line, ask what it has to touch.
@@ -521,6 +526,14 @@ COST = {
     'len(a)': '1',
     'max(a)': 'n',
 }
+```
+```python fails slice-is-free
+LINES = ['a[-1]', 'a.append(7)', 'a.insert(0, 7)', '-1 in s', '-1 in a', 'a[1:]', 'len(a)', 'max(a)']
+COST = {'a[-1]': '1', 'a.append(7)': '1', 'a.insert(0, 7)': 'n', '-1 in s': '1', '-1 in a': 'n', 'a[1:]': '1', 'len(a)': '1', 'max(a)': 'n'}
+```
+```python fails one-left-out
+LINES = ['a[-1]', 'a.append(7)', 'a.insert(0, 7)', '-1 in s', '-1 in a', 'a[1:]', 'len(a)', 'max(a)']
+COST = {'a[-1]': '1', 'a.append(7)': '1', 'a.insert(0, 7)': 'n', '-1 in s': '1', '-1 in a': 'n', 'a[1:]': 'n', 'len(a)': '1'}
 ```
 
 # See it grow
@@ -563,6 +576,7 @@ print(order(100, 100), order(100, 205), order(100, 390))
 ```python tests
 check('100 steps, then 100', lambda: order(100, 100), '1')
 check('100 steps, then 205', lambda: order(100, 205), 'n')
+check('100 steps, then 195', lambda: order(100, 195), 'n')
 check('100 steps, then 390', lambda: order(100, 390), 'n2')
 check('1000 steps, then 1010', lambda: order(1000, 1010), '1')
 ```
@@ -579,6 +593,18 @@ def order(before, after):
         return '1'
     return 'n' if times < 3 else 'n2'
 ```
+```python answer the-nearest
+def order(before, after):
+    times = after / before
+    return min([('1', 1), ('n', 2), ('n2', 4)], key=lambda one: abs(times - one[1]))[0]
+```
+```python fails whole-division
+def order(before, after):
+    times = after // before
+    if times == 1:
+        return '1'
+    return 'n' if times == 2 else 'n2'
+```
 
 ## Worse than n²
 Three loops inside each other, as when every three things are tried together, are **n³**: twice the things, eight times the steps.
@@ -593,7 +619,7 @@ print(order(1000, 8100), order(2 ** 20, 2 ** 40))
 ```python tests
 check('three loops', lambda: [order(1000, 8100), order(64, 500)], ['n3', 'n3'])
 check('every choice', lambda: [order(2 ** 20, 2 ** 40), order(1024, 1024 ** 2), order(10, 300)], ['2n', '2n', '2n'])
-check('what it said before', lambda: [order(100, 100), order(100, 205), order(100, 390)], ['1', 'n', 'n2'])
+check('what it said before', lambda: [order(100, 100), order(100, 195), order(100, 205), order(100, 390)], ['1', 'n', 'n', 'n2'])
 ```
 ```done
 Each step of the table is a gap between two numbers: 1, 2, 4, 8, and then everything after.
@@ -611,6 +637,22 @@ def order(before, after):
     if times < 6:
         return 'n2'
     return 'n3' if times < 16 else '2n'
+```
+```python answer the-nearest
+def order(before, after):
+    times = after / before
+    return min([('1', 1), ('n', 2), ('n2', 4), ('n3', 8), ('2n', 16)], key=lambda one: abs(times - one[1]))[0]
+```
+```python fails whole-division
+def order(before, after):
+    times = after // before
+    if times == 1:
+        return '1'
+    if times == 2:
+        return 'n'
+    if times <= 4:
+        return 'n2'
+    return 'n3' if times <= 8 else '2n'
 ```
 
 ## When the small parts win
@@ -643,6 +685,7 @@ for n in range(10, 101, 10):
 ```
 ```python tests
 check('decided', lambda: CROSS is not None, True)
+check('a whole number, since n counts things', lambda: CROSS == int(CROSS))
 check('it has taken over there', lambda: 3 * CROSS * CROSS > 100 * CROSS + 5000, True)
 check('and not one before', lambda: 3 * (CROSS - 1) ** 2 > 100 * (CROSS - 1) + 5000, False)
 ```
@@ -655,6 +698,9 @@ def cost(n):
 
 
 CROSS = 61
+```
+```python fails not-whole
+CROSS = 60.8
 ```
 
 # Room costs too
@@ -697,6 +743,22 @@ check('seven numbers', lambda: after([1, 2, 3, 4, 5, 6, 7]), [7, 6, 5, 4, 3, 2, 
 check('an even number of them', lambda: after([1, 2, 3, 4]), [4, 3, 2, 1])
 check('one', lambda: after([9]), [9])
 check('none', lambda: after([]), [])
+def within():
+    import tracemalloc
+    global print
+    a = list(range(100_000))
+    # Quietly: a list this long is not to be printed at each swap.
+    print = lambda *_, **__: None
+    tracemalloc.start()
+    try:
+        turn_round(a)
+        most = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+        del print
+    # Swapping takes under a thousand bytes, and half a new list 400,000.
+    return most < 100_000 and a[0] == 99_999
+check('within the list itself, with no new list', within)
 ```
 ```done
 Two fingers and no new list. You will meet those two fingers again.
@@ -708,6 +770,17 @@ def turn_round(a):
         a[i], a[j] = a[j], a[i]
         i += 1
         j -= 1
+```
+```python answer half-of-them
+def turn_round(a):
+    for i in range(len(a) // 2):
+        j = len(a) - 1 - i
+        print('@bars list', a, i, j)
+        a[i], a[j] = a[j], a[i]
+```
+```python fails new-list
+def turn_round(a):
+    a[:] = a[::-1]
 ```
 
 ## Room, measured
@@ -951,7 +1024,7 @@ simContract(
 
 **In practice.** A program that plays sound cannot live by what a step costs on the whole. One dear step at the wrong moment is heard as a gap. So such programs take all the room they need beforehand, which is called preallocation.
 
-> **Try it.** Run it: the room grows by 10 each time. Change `bigger` so that it doubles, and look how the moves go from thousands to hundreds.
+> **Try it.** Run it: the room grows by 10 each time. Change `bigger` so that it doubles, and the moves go from about 50,000 to about 1,000.
 
 ```python start amortised.py
 def bigger(room):
@@ -997,14 +1070,14 @@ def moves(n):
 ```
 
 ## Giving room back
-A stack that only grows keeps all the room it ever took. So this one also **gives room back**: when it is half empty, it moves what it holds to a piece half the size.
+A **stack** changes at one end alone: `push` puts one on, `pop` takes the last off. One that only grows keeps all the room it ever took. So this one also **gives room back**: when it is half empty, it moves what it holds to a piece half the size.
 
 That sounds fair, and it has a trap in it. Run it: a stack of 1,024 is pushed once and popped once, a thousand times over, and it moves two million things.
 
 - Follow one push and one pop on paper, from 1,024 held in a room of 1,024.
 - The cure is to wait longer before shrinking than before growing.
 
-> **Then.** Mend `pop`, so that the thousand pushes and pops move fewer than 5,000 things, and an empty stack still gives its room back.
+> **Then.** Mend `pop`, so that the thousand pushes and pops move fewer than 5,000 things, and an empty stack still gives its room back. The check also tries two up, two down, from 1,023.
 
 ```python start shrink.py
 class Stack:
@@ -1044,6 +1117,19 @@ def edge():
         s.pop()
     return s.moved - before < 5000
 check('pushing and popping at the edge', edge)
+def one_lower():
+    s = Stack()
+    for _ in range(1024):
+        s.push()
+    s.pop()
+    before = s.moved
+    for _ in range(500):
+        s.push()
+        s.push()
+        s.pop()
+        s.pop()
+    return s.moved - before < 5000
+check('two up and two down, from 1,023', one_lower)
 def given_back():
     s = Stack()
     for _ in range(1024):
@@ -1078,6 +1164,40 @@ class Stack:
     def pop(self):
         self.held -= 1
         if self.held <= self.room // 4 and self.room > 1:
+            self.moved += self.held
+            self.room //= 2
+```
+```python answer at-a-third
+class Stack:
+    def __init__(self):
+        self.room, self.held, self.moved = 1, 0, 0
+
+    def push(self):
+        if self.held == self.room:
+            self.moved += self.held
+            self.room *= 2
+        self.held += 1
+
+    def pop(self):
+        self.held -= 1
+        if self.held * 3 < self.room and self.room > 1:
+            self.moved += self.held
+            self.room //= 2
+```
+```python fails one-later
+class Stack:
+    def __init__(self):
+        self.room, self.held, self.moved = 1, 0, 0
+
+    def push(self):
+        if self.held == self.room:
+            self.moved += self.held
+            self.room *= 2
+        self.held += 1
+
+    def pop(self):
+        self.held -= 1
+        if self.held < self.room // 2 and self.room > 1:
             self.moved += self.held
             self.room //= 2
 ```
