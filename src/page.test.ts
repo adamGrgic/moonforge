@@ -277,6 +277,8 @@ test('a cell is green only once it is completed: a step once its answer is right
     ['closing words, the lesson done', [W, J(true), W], true, null, ['done', 'done', 'done']],
     ['code no check judges is done with the lesson', [W, C], true, null, ['done', 'done']],
     ['an example is never green and has no mark', [E], true, 0, [null]],
+    ['a step right until its code changed says so, also while it is read, and its words are not done', [W, { kind: 'judged', right: false, again: true }], false, 1, ['later', 'again']],
+    ['the same in a lesson that is done', [W, { kind: 'judged', right: false, again: true }, W], true, null, ['later', 'again', 'done']],
   ];
   for (const [said, cells, done, reading, stands] of cases) assert.deepEqual(cellStands(cells, done, reading), stands, said);
 });

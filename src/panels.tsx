@@ -6,6 +6,7 @@ import { CodeView, Dialog, DiffView, FigureTable, MarkdownEditor, Plot, Prose, t
 import type { Bench } from './bench.ts';
 import { verdictOf } from './bench.ts';
 import { DraftLine } from './draftview.tsx';
+import { Again } from './pageview.tsx';
 import type { Code, Component } from './tree.ts';
 import { KEPT_BEFORE, wordsIn } from './before.ts';
 import { goneSaid, settledNotice } from './notices.ts';
@@ -149,6 +150,7 @@ export function Lesson({ app, bench, leans, onOpen, onLesson }: { app: MoonGlass
       {bench.code && <DraftLine bench={bench} id={bench.code.id} />}
       <h2>{bench.tree.titleOf(lesson)}</h2>
       {edits ? <MarkdownEditor label="The lesson" value={text} onChange={(said) => (setWriting(lesson.id), bench.write(lesson.id, said))} groups={[]} kinds={[]} placeholder="What is it, why is it so, and what is there to try?" /> : <Prose source={bench.inWords(text, lesson)} look="article" fences={{ file: ({ text: name }) => <FileName bench={bench} lesson={lesson} name={name.trim()} onOpen={onOpen} />, learn: ({ text: ids }) => <LeansOn text={ids} leans={leans} /> }} />}
+      {bench.code && <Again bench={bench} file={bench.code.id} />}
       {!edits && lab && ('check' in lab || (lab.kind === 'program' && (lab.tests || lab.expect))) && (
         <button type="button" class="mg-control mg-button mf-check" onClick={() => app.run('lab.check')}>
           Check my answer

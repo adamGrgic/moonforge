@@ -20,7 +20,7 @@ import { titleOf } from './names.ts';
 import { checkable, lessonOf as cellOf } from './steps.ts';
 import type { Differs, From, Ships, Taken as Took, Theirs, Turning } from './updates.ts';
 import { asEarlier, differs, homeOf, laidOut, lessonOf, merge, putAfter, readTaken, settle, standing, TALK, tookOf, treeOf, turn, upToDate, weighing, withoutUntouched } from './updates.ts';
-import { RIGHT, rightIn, unmarkRight } from './progress.ts';
+import { againOf, askAgain, RIGHT, rightIn } from './progress.ts';
 
 export type Kind = 'folder' | 'lesson' | Code | 'simulation' | 'artifact' | 'conversation';
 /** What is written and run. */
@@ -229,8 +229,10 @@ export class Tree {
     const had = stored(this.kept.read(KEY));
     const { tree, taken: next, writes, unjudged = [] } = merge(taken, ships, this.layer(had ?? treeOf(taken)), this.of, this.own);
     for (const [id, text] of writes) this.write(id, text);
-    // A step whose code changed as it shipped is to be answered again: what was right of it was right of what it was.
-    unmarkRight(this.kept, ...unjudged);
+    // A step whose code changed as it shipped is to be answered again: what was right of it was right of what it was. One that was never
+    // right has no mark to lose, and nothing is said of it.
+    const { right } = this;
+    askAgain(this.kept, ...unjudged.filter((one) => right.has(one)));
     this.taken = next;
     if (JSON.stringify(next) !== JSON.stringify(taken)) this.kept.write(TAKEN, JSON.stringify(next));
     this.now = tree;
@@ -620,6 +622,10 @@ export class Tree {
   /** The files of this part whose answers were right. */
   get right(): ReadonlySet<string> {
     return rightIn(this.kept.read(RIGHT));
+  }
+  /** Those that were right until their code changed as it shipped, and are to be answered again. */
+  get toAnswerAgain(): ReadonlySet<string> {
+    return againOf(this.kept);
   }
 
   /** A name nothing beside it has: `program.s`, then `program 2.s`. */

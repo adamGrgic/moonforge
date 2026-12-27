@@ -11,6 +11,7 @@ import type { Earlier } from './earlier.ts';
 import { digestOf, shippedAs, stepShippedAs } from './earlier.ts';
 import { titleOf } from './names.ts';
 import { filesNamed } from './notebook.ts';
+import { sameCode } from './samecode.ts';
 import type { Code, Component } from './tree.ts';
 
 /** The folder a lesson ships in within its part, where the part is a course of several joined as one (docs/decisions/0024). */
@@ -94,7 +95,8 @@ export interface Merged {
   taken: Taken;
   /** Components whose words are to be written: theirs, where the newer version is taken over what they wrote. */
   writes: [string, string][];
-  /** Steps whose code shipped changed since it was taken: a right answer to what they were is not one to what they are. */
+  /** Steps whose code shipped changed since it was taken, in more than its comments (samecode.ts): a right answer to what they were is not
+   *  one to what they are. A step whose checks alone changed is not among them: a check that was mended is no fault of the learner's. */
   unjudged?: string[];
 }
 
@@ -451,7 +453,7 @@ class Look {
     for (const step of now) {
       const had = this.get(step.id);
       const before = was.find((each) => each.id === step.id);
-      if (before && before.code !== step.code) unjudged.push(step.id);
+      if (before && !sameCode(before, step)) unjudged.push(step.id);
       if (had) {
         if (before && had.name === before.file && before.file !== step.file) this.tree = this.tree.map((one) => (one.id === step.id ? { ...one, name: step.file, kind: step.kind } : one));
         const mine = wrote(step);

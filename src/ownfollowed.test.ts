@@ -14,7 +14,7 @@ import { digestOf } from './earlier.ts';
 import { LABS } from './labs.ts';
 import type { Part } from './places.ts';
 import { keptIn, Places, treeIn } from './places.ts';
-import { DONE, doneIn, markDone, markRight, RIGHT, rightIn } from './progress.ts';
+import { againOf, DONE, doneIn, markDone, markRight, RIGHT, rightIn } from './progress.ts';
 import type { Tree } from './tree.ts';
 import { SETS, teach } from './tree.ts';
 
@@ -171,9 +171,36 @@ for (const since of [false, true]) {
       },
       { since, version },
     );
-    update(version.map((one) => ({ ...one, steps: one.steps.map((step, at) => (at ? step : { ...step, start: '# asks more' })) })));
+    update(version.map((one) => ({ ...one, steps: one.steps.map((step, at) => (at ? step : { ...step, start: 'asks = "more"' })) })));
     assert.deepEqual([...doneIn(kept.read(DONE))], [lineOf(own.id, `l-${id}-a`)]);
     assert.deepEqual([...rightIn(keptIn(kept, own.id).read(RIGHT))], [`${id}-a`, `${id}-a--s-three`]);
+    assert.deepEqual([...againOf(keptIn(kept, own.id))], [`${id}-a--s-two`], 'and why is said');
+  });
+
+  test(`a step in a part of their own keeps its mark by the same rule as where it ships, moved ${when}`, () => {
+    const reads = 'ASK = """Read it.\n# Rules\n"""\nfor n in [3]:\n    # what it says\n    print(ASK, n)  # said\n';
+    const cases: [what: string, now: string, stays: boolean, tests?: string][] = [
+      ['another comment', reads.replace('# said', '# printed'), true],
+      ['a comment more', `# First of all.\n${reads}`, true],
+      ['an empty line more', reads.replace('for n', '\nfor n'), true],
+      ['only the checks', reads, true, 'check(4)'],
+      ['another number', reads.replace('[3]', '[4]'), false],
+      ['another name', reads.replace('ASK = ', 'TOLD = ').replace('print(ASK', 'print(TOLD'), false],
+      ['another indent', reads.replace('    print', 'print'), false],
+      ['a # line between three quotes', reads.replace('# Rules', '# The rules'), false],
+    ];
+    for (const [at, [what, now, stays, tests = 'check()']] of cases.entries()) {
+      const id = `fg${n}${at}`;
+      const version = (start: string, check: string, words = '') => py(id, words).map((one) => ({ ...one, steps: one.steps.map((step) => ({ ...step, start, tests: check })) }));
+      const step = `${id}-a--s-two`;
+      const { kept, own, tree, update } = mine(id, ({ kept, own }) => markRight(keptIn(kept, own.id), step), { since, version: version(reads, 'check()') });
+      const next = version(now, tests, ' newer');
+      update(next);
+      assert.deepEqual([tree().right.has(step), tree().toAnswerAgain.has(step), tree().words(step)], [stays, !stays, now], what);
+      markRight(keptIn(kept, own.id), step);
+      update(next);
+      assert.deepEqual([tree().right.has(step), [...tree().toAnswerAgain]], [true, []], `${what}, answered right again`);
+    }
   });
 }
 

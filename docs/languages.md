@@ -169,6 +169,13 @@ moves nothing written in it. A step whose file is renamed keeps its name with `i
 a lesson may come to one name. A right step offers "Next step ↓", the last one "Next lesson
 →", and the lesson is done once every step has been right. Assembly's four labs have steps the same way, written in `src/labs.ts`.
 
+**A step that ships with other code.** A learner's done mark on a step stays where the new code is the same but for comments, empty
+lines and spaces at a line's end (`src/samecode.ts`). Spaces at the start of a line count, and so does all that is in a text, such as a
+line that begins with `#` between three quotes in Python. Where it is not certain, the two are different. A change in the step's checks
+alone keeps the mark. Where the code did change, the mark goes, and the step's line in the index, the step on the page and what the agent
+is told say so: "Done before. Its code changed since, so it is to be answered again." That is kept with the part (`moonforge.again`) and
+said until the step is right again. The lesson stays done, its first program keeps its mark, and what the learner wrote is not touched.
+
 **A shader's check, written down.** A GLSL step is judged by what its picture shows at a few places, each a line of its `expect`:
 `at 0.3 -0.8 dark: The floor behind the ball is in its shadow.` A place is x and y from −1 to 1, with y up. It may be `lit`, `dark`,
 a `colour r g b`, `above` or `below` a brightness, or `brighter than` or `darker than` another place, and `time 2` looks two seconds on.

@@ -70,14 +70,16 @@ export function doneBefore(tree: Tree, part: string, lesson: Component, judged: 
   return { how: file ? `Done in the ${languageNamed(file).name} lesson` : 'Done in the lesson it took the place of', step };
 }
 
-/** The cells of a lesson as its index marks them: each step by whether its answer was right, or was in the lesson before it. */
-export const cellsOf = (plan: readonly Section[], judged: ReadonlyMap<number, string>, right: ReadonlySet<string>, before: DoneBefore | null): Cell[] =>
+/** The cells of a lesson as its index marks them: each step by whether its answer was right, was so until its code changed (`again`), or was
+ *  in the lesson before it. One that was right here since and whose code changed then is to be answered again, also where that one was done. */
+export const cellsOf = (plan: readonly Section[], judged: ReadonlyMap<number, string>, right: ReadonlySet<string>, before: DoneBefore | null, again: ReadonlySet<string> = new Set()): Cell[] =>
   plan.map((cell): Cell => {
     if (cell.kind === 'words') return { kind: 'words' };
     if (cell.example) return { kind: 'example' };
     const file = judged.get(cell.piece);
     if (file === undefined) return { kind: 'code' };
-    return { kind: 'judged', right: right.has(file), ...(!right.has(file) && before?.step(file) ? { before: true as const } : {}) };
+    if (right.has(file)) return { kind: 'judged', right: true };
+    return { kind: 'judged', right: false, ...(again.has(file) ? { again: true as const } : before?.step(file) ? { before: true as const } : {}) };
   });
 
 /** The part a lesson's folder stands in, by the folder's id, with that part's tree; null where it is in none. */
