@@ -1,14 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { packsOf, standsOf } from '../src/course/packs.ts';
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { GIVEN } from '../src/places.ts';
 import { INK, inked } from '../src/visuals.ts';
 import { execFileSync, spawnSync } from 'node:child_process';
+import { broughtOf } from '../src/hall/chosen.ts';
 import { largest, ROLES } from '../src/hall/largest.ts';
-import { namesAstray, ownLessons, ownNamesAstray, packed, partOf, partsIn, shaderWrong, standsIn, visualsWrong, wordsWrong } from './courses.mjs';
+import { namesAstray, namesWrong, ownLessons, ownNamesAstray, packed, partOf, partsIn, shaderWrong, standsIn, visualsWrong, wordsWrong } from './courses.mjs';
 
 test('a course is read from its Markdown, and a lesson of it keeps the code that is only words', () => {
   const { workspace, part } = partOf('workspace: w | W\nproject: w1 | 1 · One\n\n# First\nWords.\n```python\nshown\n```\n> **Try it.** Do.\n```python start a_b.py\n# not a title\nx = 1\n```\n```python tests\ncheck("x", x, 2)\n```\n```done\nWell.\n```\n```python answer\nx = 2\n```\n', 'x.md');
@@ -678,6 +679,94 @@ test('a lesson whose step acts brings two right answers that each hand over one 
     // One that only counts needs none of it.
     judge({ does: 'counts' });
     assert.deepEqual(checked(without(without(JUDGE(), 'answer easy-going'), 'fails hold-none')), []);
+  } finally {
+    rmSync(at, { recursive: true, force: true });
+  }
+});
+
+test('a lesson leans on lessons that are there: among those checked, the app’s own or its courses, and any other id is refused', async () => {
+  const at = mkdtempSync(join(tmpdir(), 'leans-'));
+  const folder = join(at, 'courses', '1-w');
+  const words = (ids) => `workspace: w | W\nproject: w1 | 1 · One\n\n# First\nWords.\n\n\`\`\`learn\n${ids.join('\n')}\n\`\`\`\n\n> **Try it.** Do.\n\n\`\`\`python start a.py\nx = 1\n\`\`\`\n\n# Second\nWords.\n\n> **Try it.** Do.\n\n\`\`\`python start b.py\nx = 1\n\`\`\`\n`;
+  const checked = (ids) => {
+    writeFileSync(join(folder, '01-a.md'), words(ids));
+    const { status, stdout, stderr } = spawnSync(process.execPath, [join(import.meta.dirname, 'courses.mjs'), 'check', folder], { encoding: 'utf8' });
+    assert.equal(stderr, '');
+    const wrong = stdout.split('\n').filter((line) => line.startsWith('wrong: ')).map((line) => line.slice('wrong: w1-a: '.length));
+    assert.equal(status, wrong.length ? 1 : 0);
+    return wrong;
+  };
+  try {
+    mkdirSync(folder, { recursive: true });
+    assert.deepEqual(checked(['w1-b', 'loop', 'talk1-tokens-py']), [], 'one beside it, one of the app’s first, and one of a course of the app');
+    assert.deepEqual(checked(['talk1-nothing', 'w1-a', 'w1-b', 'w1-b', 'Talk one']), [
+      'its learn fence has the line "Talk one", which is no id of a lesson: write one id a line, such as talk1-tokens-py',
+      'its learn fence names talk1-nothing, and no course has a lesson of that id',
+      'its learn fence names the lesson itself: name the lessons it leans on',
+      'its learn fence names w1-b twice: name each lesson once',
+    ]);
+    // The app is given the fence with the words, and none of it is counted among them.
+    const [part] = partsIn([folder]);
+    assert.match(packed([part])[0].parts[0].lessons[0].lesson, /```learn\ntalk1-nothing\n/);
+  } finally {
+    rmSync(at, { recursive: true, force: true });
+  }
+});
+
+test('the factory’s names stand in braces in a lesson’s words and in what is said once it is right, any other is refused, and the words are counted with the names of each factory in', () => {
+  const roles = { ...ROLES };
+  const [short, long] = [largest('plain', 1), largest('plain', 1)];
+  long.words = { ...long.words, product: 'car of many long names' };
+  short.words = { ...short.words, product: 'car' };
+  const factories = [{ name: 'car.json', file: short }, { name: 'pipe.json', file: long }];
+  const lesson = (words, done = 'Every {product}.') => partOf(JUDGE().replace('Words.', words).replace('```python answer\n', `\`\`\`done\n${done}\n\`\`\`\n\`\`\`python answer\n`), 'x.md').part.lessons[0];
+  assert.deepEqual(namesWrong(lesson('Words of a {product}, at {inspect} and {inspect.judge}, by the {arm.at}, and `{code}`.'), roles, factories), []);
+  const wrong = namesWrong(lesson('A {car}.', 'It has {wheels}.'), roles, factories);
+  assert.equal(wrong.length, 2);
+  assert.match(wrong[0], /^its words has \{car\}, which is no name of a factory: braces hold one of product, products, .+inspect\.judge.+\. Code with braces goes in backticks$/);
+  assert.match(wrong[1], /^what is said once judge\.py is right has \{wheels\}, which is no name/);
+  assert.match(namesWrong({ ...lesson('Words.'), title: '1 · A {product}' }, roles, factories)[0], /^its title has braces/);
+  // Forty of them are forty words in one factory, and two hundred in the other.
+  assert.deepEqual(namesWrong(lesson(Array.from({ length: 40 }, () => '{product}').join(' ')), roles, factories), ['with pipe.json: 203 words, and at most 150 are read']);
+});
+
+test('the build carries the factory of a package beside the app, its roles and the one that ships, and without a package the index is as it always was', () => {
+  const at = mkdtempSync(join(tmpdir(), 'package-'));
+  const part = (folder, id) => (mkdirSync(folder, { recursive: true }), writeFileSync(join(folder, '01-a.md'), `workspace: ${id} | ${id}\nproject: ${id}1 | 1 · One\n\n# First\n> **Try it.** Do.\n\n\`\`\`python start a.py\nx = 1\n\`\`\`\n`));
+  const pack = (...apart) => {
+    const { status, stderr } = spawnSync(process.execPath, [join(import.meta.dirname, 'courses.mjs'), 'pack', join(at, 'app', 'index.json'), join(at, 'ours'), '--apart', ...apart], { encoding: 'utf8' });
+    assert.equal(status, 0, stderr);
+    return { said: stderr.split('\n').filter(Boolean), index: JSON.parse(readFileSync(join(at, 'app', 'index.json'), 'utf8')) };
+  };
+  const [one, other] = ['works', 'more'].map((name) => join(at, `moonforge-${name}`));
+  const file = (from, name, what) => writeFileSync(join(from, 'hall', name), typeof what === 'string' ? what : JSON.stringify(what));
+  try {
+    part(join(at, 'ours', '1-own'), 'own');
+    part(join(one, 'courses', '1-a'), 'aa');
+    part(join(other, 'courses', '1-b'), 'bb');
+    assert.deepEqual(Object.keys(pack().index), ['courses', 'stands']);
+    const before = pack(join(one, 'courses'));
+    assert.deepEqual([Object.keys(before.index), before.said], [['courses', 'stands'], []], 'a package with no hall/ brings its courses alone');
+    // One that is not whole is said, and left out: the courses are packed all the same.
+    mkdirSync(join(one, 'hall'));
+    file(one, 'roles.json', ROLES);
+    let { index, said } = pack(join(one, 'courses'));
+    assert.deepEqual([index, said], [before.index, ['courses: the factory of moonforge-works is left out: there is no car.json in it']]);
+    file(one, 'car.json', { ...largest('plain', 1), makes: 12 });
+    ({ index, said } = pack(join(one, 'courses')));
+    assert.deepEqual([index, said.length], [before.index, 1]);
+    assert.match(said[0], /^courses: the factory of moonforge-works is left out: car\.json: makes is 12/);
+    const text = JSON.stringify(largest('plain', 1), null, 2);
+    file(one, 'car.json', text);
+    file(one, 'pipe.json', largest('wide', 3));
+    ({ index, said } = pack(join(one, 'courses')));
+    assert.deepEqual([index, said], [{ ...before.index, hall: { roles: ROLES, ships: { id: 'car', text } } }, []], 'the other factory file is for the check alone');
+    assert.equal(broughtOf(index.hall).ships.file.name, largest('plain', 1).name, 'and the app takes it as it is');
+    // Of two packages that bring one, the first is taken.
+    mkdirSync(join(other, 'hall'));
+    ({ index, said } = pack(join(one, 'courses'), join(other, 'courses')));
+    assert.equal(index.hall.ships.text, text);
+    assert.deepEqual(said, ['courses: the factory of moonforge-more is left out: an earlier package has brought one already.']);
   } finally {
     rmSync(at, { recursive: true, force: true });
   }

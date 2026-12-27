@@ -14,6 +14,7 @@ export type Mark = (typeof MARKS)[number];
 /** What the lessons speak of, each with a word that would do for it. */
 const SPOKEN = { product: 'car', products: 'cars', order: 'work order', orders: 'work orders', fault: 'fault', faults: 'faults', worker: 'line worker', workers: 'line workers' };
 export type Spoken = keyof typeof SPOKEN;
+export const WORDS = Object.keys(SPOKEN) as Spoken[];
 
 export interface Material {
   id: string;
@@ -131,7 +132,7 @@ const placeOf = (path: Path): string =>
   path.map((one, at) => (typeof one === 'number' ? `[${one}]` : /^[a-z][a-z0-9-]{0,23}$/i.test(one) ? `${at ? '.' : ''}${one}` : `[${quoted(one)}]`)).join('') || 'The file';
 
 const COUNTS = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
-const count = (n: number): string => COUNTS[n] ?? String(n);
+export const count = (n: number): string => COUNTS[n] ?? String(n);
 const listed = (all: readonly string[], or = 'and'): string => (all.length < 2 ? all.join('') : `${all.slice(0, -1).join(', ')} ${or} ${all.at(-1)}`);
 
 // ——— Whether it is JSON ———

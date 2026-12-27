@@ -103,15 +103,28 @@ test('a machine shows each of its steps with its lesson, how it stands and what 
   assert.match(areaSaid(now()!, 'arm'), /^The Windscreen robot learns .+\. Comes in a later version: it is only an outline here\.$/);
 });
 
-test('order 1 is told as what happened in the lesson, and never as what became of it in the shift', () => {
-  const { now, finishes } = works();
-  assert.equal(order1Said(now()!, 'orders'), null);
+test('order 1 lies unread on the desk until the lesson that reads it is done, and says who would read it and what does', () => {
+  const { now } = works();
+  const one = order1Said(now()!)!;
+  assert.equal(one.head, 'Work order 1, on the desk of the Order office');
+  assert.ok(one.words.length > 10);
+  assert.deepEqual(one.says, ['Nobody has read it yet. A person takes four minutes. Your first lesson reads it.']);
+  assert.equal(one.lesson.step, 'orders.read');
+  const alone = { ...now()!, lessons: now()!.lessons.filter((each) => each.step !== 'orders.read') };
+  assert.equal(order1Said(alone), null, 'with no lesson that reads orders there is none on the desk');
+});
+
+test('after the lesson the same order is told as what happened in the lesson, and never as what became of it in the shift', () => {
+  const { now, writes, finishes } = works();
+  const before = order1Said(now()!)!;
   finishes(READ, { ...READINGS, first: { colour: 'Purple', trim: 'Purple', roof: 'Purple' } });
-  const said = order1Said(now()!, 'orders')!;
-  assert.match(said, /^The first work order of that check was “.+” In your lesson, your reader read its \w+ as Purple, where .+ was ordered/);
-  assert.match(said, /none of them is this one\.$/);
-  assert.doesNotMatch(said, /painted/);
-  assert.equal(order1Said(now()!, 'inspect'), null);
+  const { words, says } = order1Said(now()!)!;
+  assert.equal(words, before.words);
+  assert.match(says[0]!, /^In your lesson, your reader read its \w+ as Purple, where .+ was ordered/);
+  assert.match(says[1]!, /none of them is this one\.$/);
+  assert.doesNotMatch(says.join(' '), /painted/);
+  writes(READ, 'a = 2');
+  assert.deepEqual(order1Said(now()!)!.says, ['Your reader is to be measured again. Then this says how it read it.']);
 });
 
 test('a minute is said in words, with how many your reader misread in either way, and names no order', () => {

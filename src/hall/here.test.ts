@@ -15,13 +15,15 @@ const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf
 const FILES = readdirSync(new URL('.', import.meta.url)).filter((one) => /\.tsx?$/.test(one) && !/\.test\.ts$|^(small|largest)\.ts$/.test(one));
 const code = (path: string) => read(path).replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '');
 
-test('with no factory here there is no hall: main makes no panel of it, and a lesson’s page has neither of its lines', () => {
+test('with no package beside the app there is no hall: main makes no panel of it, and a lesson’s page has neither of its lines', () => {
   const main = code('../main.tsx');
-  assert.match(main, /const brought: [^=]+= \{ factory: null, roles: null \}/, 'nothing brings a factory yet');
-  assert.match(main, /const panels = panelsWith\(info\.panels, brought\)/);
-  assert.match(main, /if \(hall\) panel\('hall', hall\.Panel\)/);
-  assert.doesNotMatch(main.replace('panelsWith(info.panels, brought)', ''), /info\.panels/, 'every list of the panels is the one with the hall in it, or without');
-  assert.match(code('./here.tsx'), /if \(!bench\.factory \|\| !bench\.roles\) return null;/);
+  assert.match(main, /hall: brought \} = arrived\.how === 'in' \? await packs\(\) : \{[^}]*\}, known: false, hall: null \}/, 'a factory comes with the courses, and from nowhere else');
+  assert.match(main, /const factory = brought \? new Chosen\(kept, brought\) : null;/);
+  assert.match(main, /const panels = panelsWith\(info\.panels, factory\?\.roles \?\? null\)/);
+  assert.match(main, /if \(hall\) \{\s*panel\('hall', hall\.Panel\);\s*panel\('factory', hall\.File\);\s*\}/);
+  assert.doesNotMatch(main.replace('panelsWith(info.panels, ', ''), /info\.panels/, 'every list of the panels is the one with the hall in it, or without');
+  assert.match(code('./here.tsx'), /if \(!chosen\) return null;/);
+  assert.doesNotMatch(main, /bench\.(factory|roles)/, 'and only the hall gives the lessons a factory');
   const notebook = code('../notebookview.tsx');
   assert.match(notebook, /\{focus && hall && lesson && <hall\.Under /);
   assert.match(notebook, /right=\{hall \? <hall\.After file=\{step\.file\} \/> : undefined\}/);
@@ -42,6 +44,22 @@ test('nothing of the hall runs on by itself: it sets no timer, asks for nothing 
   // The one frame asked for is for the keyboard, once a press opened the hall.
   assert.deepEqual(all.filter(([, text]) => /requestAnimationFrame/.test(text)).map(([file]) => file), ['here.tsx']);
   assert.equal(all.reduce((n, [, text]) => n + (text.match(/new HallPlayer\(/g)?.length ?? 0), 0), 1);
+});
+
+test('the empty hall asks one question and has one press that answers it, and says nothing of an agent; another factory is made as a file', () => {
+  const panel = code('./panel.tsx');
+  assert.match(panel, /const asks = !chosen\.made \|\| again;/);
+  assert.match(panel, /What should this factory make\?/);
+  assert.match(panel, /data-hall-build onClick=\{build\}>\s*Build \{shipsName\(chosen\)\}/);
+  assert.doesNotMatch(panel, /[Aa]gent/);
+  // Behind a press, never by itself: opening the workspace by its name shows the hall while nobody has chosen, and nothing else does.
+  assert.match(code('./here.tsx'), /if \(!chosen\.made && now\(\)\?\.lessons\.some/);
+  assert.match(code('../placecommands.ts'), /places\.goWorkspace\(id\)\), on\.entered\(\)/);
+});
+
+test('no mark, no line and no sign in the hall is called order 1: only the order on the desk is, and it says that it is of the lesson', () => {
+  for (const file of FILES.filter((one) => one !== 'says.ts' && one !== 'panel.tsx' && one !== 'results.ts')) assert.doesNotMatch(code(file), /[Oo]rder 1\b/, file);
+  assert.equal(code('./panel.tsx').match(/order1Said\(/g)?.length, 1);
 });
 
 test('a machine is a button with a name, an area not in this version among them, and the drawing says its minute in words', () => {

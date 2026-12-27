@@ -70,10 +70,16 @@ export const inkFor = (read: (name: string) => string, light: boolean): string =
 /** Whether a packed figure's address is one the app takes: a picture it came with, whole, an SVG as its words. */
 export const isFigureAddress = (at: unknown): at is string => typeof at === 'string' && (/^data:image\/(svg\+xml|png|jpeg|gif|webp);base64,/.test(at) || /^data:image\/svg\+xml,[^<>"]*$/.test(at));
 
-/** The words of a cell without what it shows: its visual blocks, its tables, its images. These are not counted among its words. */
+/** The lessons one leans on, as each `learn` block of its words has them: an id a line, in the order they stand. The page draws them as a
+ *  line of links by the lessons' names. */
+export const learnIn = (words: string): string[] => [...words.matchAll(/^(`{3,})learn[ \t]*\n([\s\S]*?)\n?^\1[ \t]*$/gm)].flatMap(([, , text]) => idsIn(text!));
+export const idsIn = (text: string): string[] => text.split('\n').map((one) => one.trim()).filter(Boolean);
+
+/** The words of a cell without what it shows: its visual blocks, its links to the lessons it leans on, its tables, its images. These are
+ *  not counted among its words. */
 export const withoutVisuals = (words: string): string =>
   words
-    .replace(/^(`{3,})(diagram|sim)[ \t]*\n[\s\S]*?\n?^\1[ \t]*$/gm, '')
+    .replace(/^(`{3,})(diagram|sim|learn)[ \t]*\n[\s\S]*?\n?^\1[ \t]*$/gm, '')
     .replace(/^\|.*$/gm, '')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, '');
 

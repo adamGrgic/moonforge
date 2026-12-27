@@ -37,7 +37,7 @@ import { standingAt } from './notebook.ts';
 import { AskButton } from './ask/button.tsx';
 import { Helper } from './ask/helper.ts';
 import { arrive, call } from './ask/link.ts';
-import { lessonAt, uncheckedSaid } from './before.ts';
+import { lessonAt, uncheckedSaid, wordsIn } from './before.ts';
 import { Bench } from './bench.ts';
 import { Big, enterBig } from './big.tsx';
 import { answering } from './fit.ts';
@@ -60,7 +60,7 @@ import { savingSaid, UNDO_MS } from './notices.ts';
 import { drawer, IndexButton, NarrowBar, narrowing } from './narrow.tsx';
 import { DraftSeen } from './draftview.tsx';
 import { AssemblyCode, Lesson, LessonFile, OverTime, Registers, ShaderCode } from './panels.tsx';
-import type { HallFile, Roles } from './hall/file.ts';
+import { Chosen } from './hall/chosen.ts';
 import { hallHere } from './hall/here.tsx';
 import { panelsWith } from './hall/stand.ts';
 import type { Part } from './places.ts';
@@ -72,7 +72,9 @@ import { drivesOn, simulationSaid } from './driving.ts';
 import { askChange } from './offerview.tsx';
 import { lessonNamed } from './tidy.ts';
 import type { Code, Component, Kind } from './tree.ts';
-import { CODES, isCode, isOwn, teach } from './tree.ts';
+import { CODES, isCode, isOwn, labNamed, teach } from './tree.ts';
+import { titleOf } from './names.ts';
+import type { Leans } from './visualsview.tsx';
 import { Projects } from './projects.tsx';
 import { REGISTERS } from './riscv.ts';
 import { card } from './card.ts';
@@ -99,19 +101,17 @@ import { carryHere } from './renamed.ts';
 carryHere(info.id);
 const arrived = await arrive();
 const kept = arrived.kept ?? sharedHere(keptStore());
-/** What a package brings of a factory, its file and its roles (docs/factory.md): nothing loads one yet, and until both are here there is no
- *  hall anywhere in the app. */
-const brought: { factory: HallFile | null; roles: Roles | null } = { factory: null, roles: null };
-const panels = panelsWith(info.panels, brought) as Template['panels'];
+// Courses that came as data are there before any project is opened, and with them what a package beside the app brought of a factory
+// (docs/factory.md): where none did there is no hall anywhere in the app.
+const { courses, stands, known, hall: brought } = arrived.how === 'in' ? await packs() : { courses: [], stands: {}, known: false, hall: null };
+const factory = brought ? new Chosen(kept, brought) : null;
+const panels = panelsWith(info.panels, factory?.roles ?? null) as Template['panels'];
 /** The one panel this window is of, where it is no whole one. */
 const SEE = seeing(panels);
-// Courses that came as data are there before any project is opened.
-const { courses, stands, known } = arrived.how === 'in' ? await packs() : { courses: [], stands: {}, known: false };
 teach(courses, known);
 // What ships now is merged with what was taken of it and what the person made (updates.ts); a window of one panel follows another's.
 const places = new Places(kept, courses, { known: known && SEE === null });
 const bench = new Bench(keptIn(kept, places.part.id), places.part.begins, { follows: SEE !== null, ships: shipped(places.part) });
-[bench.factory, bench.roles] = [brought.factory, brought.roles];
 places.seen(places.part.id);
 // What a lesson needs that Moonforge does not carry, fetched at a press (decision 0029): only where its own server is there to fetch it.
 const toolPacks = arrived.how === 'in' ? new ToolPacks(call, (asked) => askSure(asked)) : null;
@@ -322,7 +322,35 @@ const app: Template = {
       drawn.set(id, () => <Paged id={id} draw={draw} />);
       titled(id);
     };
-    panel('lesson', () => <Lesson app={app} bench={bench} onOpen={(id) => reveal(id, true)} onLesson={(id) => (toItsPart(), reveal(id, true))} />);
+    /** Opens a lesson of a part, by its words, read from its top. On the page the tab it opens in comes to the front first, with what it held:
+     *  only then is another part gone to in it. */
+    const openLesson = (part: string, lesson: string) => {
+      if (paged()) app.openView('notebook');
+      places.goTo(part);
+      reveal(lesson);
+      requestAnimationFrame(() => pageNow()?.querySelector('.pg-main > .nb')?.scrollTo({ top: 0 }));
+    };
+    /** The lessons that one leans on: where each is, is looked for as it is pressed. From another part than the one it was opened from, the way
+     *  back is offered. */
+    const leans: Leans = (id) => {
+      const lab = labNamed(id);
+      if (!lab) return null;
+      const name = titleOf(lab.title);
+      return {
+        name,
+        open: () => {
+          const found = bench.lessonAt(`f-${id}`) ?? bench.lessonAt(`l-${id}`);
+          const folder = found?.tree.get(`f-${id}`);
+          const words = found && (folder ? wordsIn(found.tree, folder) : found.tree.get(`l-${id}`));
+          if (!found || !words) return void app.toasts.add(`${name} is not among your projects any more.`, { kind: 'error' });
+          const [part, from] = [places.part.id, bench.lesson];
+          const was = from && bench.tree.titleOf(from);
+          openLesson(found.part, words.id);
+          if (from && found.part !== part) app.toasts.add(`${name} is in ${places.workspace.name}, ${places.project.name}`, { ms: 0, action: { label: `Back to ${was}`, run: () => openLesson(part, from.id) } });
+        },
+      };
+    };
+    panel('lesson', () => <Lesson app={app} bench={bench} leans={leans} onOpen={(id) => reveal(id, true)} onLesson={(id) => (toItsPart(), reveal(id, true))} />);
     panel('assembly', () => <AssemblyCode app={app} bench={bench} />);
     panel('shader', () => <ShaderCode bench={bench} onCode={onCode} />);
     panel('recipe', () => <RecipeCode app={app} bench={bench} />);
@@ -349,7 +377,7 @@ const app: Template = {
             }}
           >
             <tabbing.Placed>
-              <Notebook app={app} bench={bench} light={light} lightHeard={heardTime} onOpen={(id) => reveal(id, true)} onLesson={toLesson} onFile={() => app.openView('markdown')} focus={focus} onward={onward} packs={toolPacks} failed={(error) => app.toasts.add(error.message, { kind: 'error' })} show={showPage} hall={hall} />
+              <Notebook app={app} bench={bench} light={light} lightHeard={heardTime} onOpen={(id) => reveal(id, true)} onLesson={toLesson} onFile={() => app.openView('markdown')} focus={focus} onward={onward} packs={toolPacks} failed={(error) => app.toasts.add(error.message, { kind: 'error' })} show={showPage} hall={hall} leans={leans} />
             </tabbing.Placed>
           </div>
           <aside class="pg-side" aria-label="Beside the lesson">
@@ -360,7 +388,7 @@ const app: Template = {
           </aside>
         </div>
       ) : (
-        <Notebook app={app} bench={bench} light={light} lightHeard={heardTime} onOpen={(id) => reveal(id, true)} onFile={() => app.openView('markdown')} show={showPage} />
+        <Notebook app={app} bench={bench} light={light} lightHeard={heardTime} onOpen={(id) => reveal(id, true)} onFile={() => app.openView('markdown')} show={showPage} leans={leans} />
       );
     panel('notebook', () => (paged() && frontTab() !== 'notebook' ? null : lessonPage()));
     /** The page of the lesson in front: the tab in front's on the page, the notebook's beside the panels. */
@@ -468,8 +496,10 @@ const app: Template = {
     /** The tree of a part: the one that is open as it is drawn, any other as it is kept. */
     const treeOf = (part: Part) => (part.id === places.part.id ? bench.tree : treeIn(kept, part));
     bench.lessonAt = lessonAt(places, treeOf);
-    // The hall, where a package brought a factory: a panel, and the lines on the pages of the lessons that build it (hall/here.tsx).
+    // The hall, where a package brought a factory: its panel and its file's, and the lines on the pages of the lessons that build it
+    // (hall/here.tsx).
     hall = hallHere({
+      chosen: factory,
       app,
       bench,
       places,
@@ -477,16 +507,14 @@ const app: Template = {
       // While a part is gone to, the bench has the tree of the one before it for a moment still.
       treeOf: (part) => (part.id === open ? bench.tree : treeIn(kept, part)),
       see: !!SEE,
-      open: (part, lesson) => {
-        // On the page the tab the lesson opens in comes to the front first, with what it held: only then is another part gone to in it.
-        if (paged()) app.openView('notebook');
-        places.goTo(part);
-        reveal(lesson);
-        requestAnimationFrame(() => pageNow()?.querySelector('.pg-main > .nb')?.scrollTo({ top: 0 }));
-      },
+      open: openLesson,
       apart: (id) => apart(id, 'window'),
+      undo: (says, back) => void app.toasts.add(says, { ms: UNDO_MS, action: { label: 'Undo', run: back } }),
     });
-    if (hall) panel('hall', hall.Panel);
+    if (hall) {
+      panel('hall', hall.Panel);
+      panel('factory', hall.File);
+    }
     const helper = new Helper({
       id: info.id,
       project: () => places.part.id,
@@ -562,7 +590,7 @@ const app: Template = {
     document.addEventListener('visibilitychange', looked);
     const called = document.title;
     helper.listen(() => (document.title = helper.unread ? `(${helper.unread}) ${document.title.replace(/^\(\d+\) /, '')}` : document.title.replace(/^\(\d+\) /, '') || called));
-    const { staying, tidyNow } = placeCommands({ app, bench, places, kept, say, bind, acts: () => helper.app.acts, offerTidy: !SEE, treeOf, reveal, chosenLines: () => chosenLines });
+    const { staying, tidyNow } = placeCommands({ app, bench, places, kept, say, bind, acts: () => helper.app.acts, offerTidy: !SEE, treeOf, reveal, chosenLines: () => chosenLines, entered: () => hall?.entered() });
     // Code from an answer goes into the file of its kind that is open, or into a new one where there is none.
     const put = (kind: Code, ending?: string) => (code: string) => {
       const open = bench.shown[kind];

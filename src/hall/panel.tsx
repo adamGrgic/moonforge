@@ -12,13 +12,15 @@ import { FigureTable, SmallHeading, TransportBar, ViewTabs, useHeard } from '../
 import type { SimPlayer } from '../../../moonglass/src/templates/simulation/model.ts';
 import { MeasuresView, ParametersView } from '../../../moonglass/src/templates/simulation/panels.tsx';
 import { StageDrawn } from '../../../moonglass/src/templates/simulation/stage.tsx';
+import type { Chosen } from './chosen.ts';
 import { SIGN_PATHS, tileIn } from './draw.ts';
 import { hallKey, KEYS_SAID } from './keys.ts';
 import type { Hall } from './lay.ts';
 import { layHall } from './lay.ts';
 import type { Measuring } from './measuring.ts';
 import { SHIFT } from './model.ts';
-import { areaName, areaSaid, charted, comesLater, LATER, machineSaid, newsOf, order1Said, ownersSaid, rowsOf, shiftSaid, signsSaid, stepName, YOURS_SAID } from './says.ts';
+import type { Order1 } from './says.ts';
+import { areaName, areaSaid, charted, comesLater, LATER, machineSaid, newsOf, order1Said, ownersSaid, rowsOf, shiftSaid, shipsName, signsSaid, stepName, YOURS_SAID } from './says.ts';
 import type { HallPlayer, Made, Shifts } from './shift.ts';
 import { hallStage } from './stage.ts';
 import type { HallLesson, HallNow } from './stand.ts';
@@ -40,6 +42,8 @@ export class Picked {
 
 export interface HallOn {
   app: MoonGlass;
+  /** Which factory this is, and whether anybody chose it. */
+  chosen: Chosen;
   shifts: Shifts;
   now: () => HallNow | null;
   measuring: Measuring;
@@ -48,6 +52,8 @@ export interface HallOn {
   keyed: (transport: TransportModel | null) => void;
   /** Opens a lesson; null in a window of the hall alone, where none can be. */
   open: ((lesson: HallLesson) => void) | null;
+  /** Opens the factory file as text; null in a window of the hall alone. */
+  file: (() => void) | null;
   /** Opens the hall in a window of its own; null in one. */
   apart: (() => void) | null;
 }
@@ -55,8 +61,11 @@ export interface HallOn {
 const said = (value: SimValue | null): string => (value === null ? 'Not known' : typeof value === 'number' ? value.toLocaleString('en-US') : String(value));
 
 export function HallPanel(on: HallOn) {
-  const { shifts, measuring, picked } = on;
+  const { chosen, shifts, measuring, picked } = on;
   const box = useRef<HTMLDivElement>(null);
+  /** Whether the question is asked again, of whoever would make another factory. */
+  const [again, setAgain] = useState(false);
+  useHeard(chosen.listen);
   useHeard(shifts.listen);
   useHeard(measuring.listen);
   useHeard(picked.listen);
@@ -74,8 +83,18 @@ export function HallPanel(on: HallOn) {
       on.keyed(null);
     };
   }, []);
-  const now = on.now();
-  const { player, made } = shifts;
+  const asks = !chosen.made || again;
+  const { made } = shifts;
+  // Behind the question no shift is seen, and no key plays one.
+  const player = asks ? null : shifts.player;
+  // While what waits is measured no new shift begins: until then the hall is of the factory its shift is of.
+  const stands = on.now();
+  const now = stands && shifts.now && shifts.now.file !== stands.file ? shifts.now : stands;
+  /** The question is answered: the hall is drawn, and has the keyboard, which the button pressed had, unless something else is opened. */
+  const answered = (stays = true) => {
+    if (stays) picked.wanted = true;
+    setAgain(false);
+  };
   const within = (event: FocusEvent) => box.current!.contains(event.relatedTarget as Node | null);
   return (
     <div
@@ -90,13 +109,61 @@ export function HallPanel(on: HallOn) {
         event.stopPropagation();
       }}
     >
-      {!now ? <p class="mf-none">No lesson here builds anything of a hall.</p> : player && made && shifts.model ? <Inside on={on} now={now} made={made} player={player} box={box} /> : null}
+      {!now ? (
+        <p class="mf-none">No lesson here builds anything of a hall.</p>
+      ) : asks ? (
+        <Question on={on} answered={answered} />
+      ) : player && made && shifts.model ? (
+        <Inside on={on} now={now} made={made} player={player} box={box} another={() => (player.play(false), on.keyed(null), setAgain(true))} />
+      ) : null}
     </div>
   );
 }
 
-function Inside({ on, now, made, player, box }: { on: HallOn; now: HallNow; made: Made; player: HallPlayer; box: { readonly current: HTMLDivElement | null } }) {
-  const { app, shifts, measuring, picked } = on;
+/** What the empty hall asks, and asks again of whoever would make another. The factory that ships is one press; any other is written as a
+ *  file. */
+function Question({ on, answered }: { on: HallOn; answered: (stays?: boolean) => void }) {
+  const { chosen } = on;
+  const head = useRef<HTMLHeadingElement>(null);
+  // Asked again, the button that asked is gone: the question has the keyboard, and Tab goes to its first answer.
+  useEffect(() => {
+    if (chosen.made) head.current?.focus({ preventScroll: true });
+  }, []);
+  const build = () => {
+    answered();
+    chosen.take();
+  };
+  return (
+    <div class="hall-question">
+      <h2 ref={head} tabIndex={-1}>
+        What should this factory make?
+      </h2>
+      <p class="hall-says">{chosen.made ? 'What you build stays built: a lesson that is done stays done. Your own code is measured again on what the new factory makes.' : 'The lessons here build the AI that runs it, a step at a time. What your code does is seen in the hall.'}</p>
+      <div class="hall-does">
+        {(!chosen.made || !chosen.isShipped) && (
+          <button type="button" class="mg-control mg-button primary" data-hall-build onClick={build}>
+            Build {shipsName(chosen)}
+          </button>
+        )}
+        {chosen.made && (
+          <>
+            {on.file && (
+              <button type="button" class="mg-control mg-button" onClick={() => (answered(false), on.file!())}>
+                Write it as a file
+              </button>
+            )}
+            <button type="button" class="mg-control mg-button quiet" onClick={() => answered()}>
+              Keep the one there is
+            </button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Inside({ on, now, made, player, box, another }: { on: HallOn; now: HallNow; made: Made; player: HallPlayer; box: { readonly current: HTMLDivElement | null }; another: () => void }) {
+  const { app, chosen, shifts, measuring, picked } = on;
   const { file, roles, projects } = now;
   const hall = useMemo(() => layHall(file, roles, projects), [file, roles, projects]);
   const next = nextLesson(now);
@@ -129,6 +196,8 @@ function Inside({ on, now, made, player, box }: { on: HallOn; now: HallNow; made
   const { last } = shifts;
   const news = newsOf(now, made, last?.made ?? null);
   const signs = signsSaid(now, made);
+  const order1 = order1Said(now);
+  const unread = order1 !== null && !order1.lesson.done;
   const seen = player as unknown as SimPlayer;
   return (
     <>
@@ -138,7 +207,8 @@ function Inside({ on, now, made, player, box }: { on: HallOn; now: HallNow; made
           <Minute player={player} shifts={shifts} />
         </div>
         <div class="hall-does">
-          {next && on.open && (
+          {/* While order 1 is unread Continue stands under it, where its lesson is the next. */}
+          {next && on.open && !(unread && order1.lesson === next) && (
             <button type="button" class="mg-control mg-button primary" data-hall-continue onClick={() => on.open!(next)}>
               Continue: {stepName(now, next.step)}
             </button>
@@ -150,6 +220,12 @@ function Inside({ on, now, made, player, box }: { on: HallOn; now: HallNow; made
           )}
         </div>
       </header>
+      {now.lit.length === 0 && <p class="hall-says">{file.says}</p>}
+      {chosen.amiss.length > 0 && (
+        <p class="hall-says is-wrong" role="status">
+          The factory file you wrote no longer fits this version, so the one that ships stands in its place, {shipsName(chosen)}. Open it as a file to see what to mend. It is kept as you wrote it.
+        </p>
+      )}
       {waiting.length > 0 && !busy && (
         <p class="hall-says">
           To be measured again: {waiting.map((one) => stepName(now, one.step)).join(', ')}. Until then the shift goes as if {waiting.length === 1 ? 'it was' : 'they were'} not built. Measure again runs {waiting.length === 1 ? 'its check' : 'their checks'} on this computer.
@@ -163,6 +239,12 @@ function Inside({ on, now, made, player, box }: { on: HallOn; now: HallNow; made
         ))}
       </div>
 
+      {/* Unread, it stands over the floor, where nobody has to look for it; read, it is the first thing under it. */}
+      {unread && (
+        <div class="hall-desk">
+          <Desk on={on} now={now} one={order1} />
+        </div>
+      )}
       {stage && tile !== null ? (
         <div class="hall-floor" role="group" aria-label={`The hall. ${KEYS_SAID}`} tabIndex={0} style={{ width: `${hall.wide * tile}px`, height: `${hall.high * tile}px` }}>
           <Stage app={app} player={seen} stage={stage} now={now} made={made} />
@@ -199,6 +281,7 @@ function Inside({ on, now, made, player, box }: { on: HallOn; now: HallNow; made
       )}
 
       <div class="hall-under">
+        {order1 && !unread && <Desk on={on} now={now} one={order1} />}
         <Part title="What is new in this shift">
           {news.length === 0 && <p class="hall-says">{last ? 'Nothing: it is made of the same as the last one, and only the seed or what is set by hand may be another.' : 'Nothing of yours is built here yet. Your first lesson builds the first step.'}</p>}
           {news.map((one) => (
@@ -230,8 +313,42 @@ function Inside({ on, now, made, player, box }: { on: HallOn; now: HallNow; made
             ))}
           </ul>
         </Part>
+        {on.file && (
+          <Part title="The factory file">
+            <p class="hall-says">{chosen.isShipped ? 'This hall, and what its lessons work on, are made from one file. It is the one that came with the lessons.' : 'This hall, and what its lessons work on, are made from one file, which you wrote.'}</p>
+            <div class="hall-does">
+              <button type="button" class="mg-control mg-button" data-hall-file onClick={on.file}>
+                Open as a file
+              </button>
+              <button type="button" class="mg-control mg-button quiet" onClick={another}>
+                Make another factory
+              </button>
+            </div>
+          </Part>
+        )}
       </div>
     </>
+  );
+}
+
+/** Order 1, open on the desk: nobody has read it, until the lesson that reads it is done. */
+function Desk({ on, now, one }: { on: HallOn; now: HallNow; one: Order1 }) {
+  return (
+    <Part title={one.head}>
+      <blockquote class="hall-order">{one.words}</blockquote>
+      {one.says.map((each) => (
+        <p key={each} class="hall-says">
+          {each}
+        </p>
+      ))}
+      {!one.lesson.done && on.open && (
+        <div class="hall-does">
+          <button type="button" class="mg-control mg-button primary" data-hall-continue onClick={() => on.open!(one.lesson)}>
+            Continue: {stepName(now, one.lesson.step)}
+          </button>
+        </div>
+      )}
+    </Part>
   );
 }
 
@@ -292,7 +409,6 @@ function TooSmall({ on, now, hall }: { on: HallOn; now: HallNow; hall: Hall }) {
 function Machine({ on, now }: { on: HallOn; now: HallNow }) {
   const { role, step } = on.picked;
   if (role === null || !now.file.areas[role]) return <Part title="A machine’s steps"><p class="hall-says">Press a machine in the hall to see its steps.</p></Part>;
-  const order1 = order1Said(now, role);
   const all = machineSaid(now, role);
   return (
     <Part title={areaName(now, role)}>
@@ -318,7 +434,6 @@ function Machine({ on, now }: { on: HallOn; now: HallNow }) {
           </li>
         ))}
       </ol>
-      {order1 && <p class="hall-says">{order1}</p>}
       {!on.open && <p class="hall-by">Lessons open in Moonforge’s own window, and not in this one.</p>}
     </Part>
   );

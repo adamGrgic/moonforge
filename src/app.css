@@ -1280,6 +1280,17 @@ html[data-see~='graphic'] :is(.tpl-dock, .mg-workbench, .mg-group, .mg-group > .
   text-align: center;
 }
 
+/* The lessons one leans on, each by its name, which opens it: a quiet line, its names underlined as links are. */
+.nb-leans {
+  color: var(--mg-dim);
+}
+
+.nb-leans .mf-step {
+  color: var(--mg-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .nb-sim-frame {
   position: relative;
   border: 1px solid var(--mg-line);

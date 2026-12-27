@@ -130,6 +130,10 @@ export class Shifts {
   get made(): Made | null {
     return this.shows?.made ?? null;
   }
+  /** How the hall stood as the shift on show was made: its factory is the shift's own, where another was chosen since. */
+  get now(): HallNow | null {
+    return this.shows?.now ?? null;
+  }
   /** Whether a step of it is to be measured again: until then it goes as if that were not built, and is never kept as the last. */
   get waits(): boolean {
     return !!this.shows && toMeasure(this.shows.now).length > 0;

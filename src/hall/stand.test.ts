@@ -2,17 +2,20 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { info } from '../info.ts';
 import { CAR, COUNTS, JUDGE, READ, READINGS, ROLES, SORTED, works } from './small.ts';
-import { HALL_PANEL, lessonFor, nextLesson, panelsWith, toMeasure } from './stand.ts';
+import { FILE_PANEL, HALL_PANEL, lessonFor, nextLesson, panelsWith, toMeasure } from './stand.ts';
 
-test('until a factory and its roles are both here the app has the panels it has today, and the hall is nowhere', () => {
+test('without a package the app has the very panels it has today, and with one the hall and the factory file are after them, before any factory is chosen', () => {
   const { panels } = info;
+  assert.equal(panelsWith(panels, null), panels);
+  assert.deepEqual(panelsWith(panels, ROLES), [...panels, HALL_PANEL, FILE_PANEL]);
+});
+
+test('a hall stands only where a factory and its roles are both here', () => {
   for (const [factory, roles] of [[null, null], [CAR, null], [null, ROLES]] as const) {
-    assert.equal(panelsWith(panels, { factory, roles }), panels);
     const { on, now } = works();
     Object.assign(on, { factory, roles });
     assert.equal(now(), null);
   }
-  assert.deepEqual(panelsWith(panels, { factory: CAR, roles: ROLES }), [...panels, HALL_PANEL]);
   assert.ok(works().now());
 });
 

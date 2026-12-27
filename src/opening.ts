@@ -7,7 +7,7 @@ import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import { durationsOf } from '../../moonglass/src/core/presence.ts';
 import { motionNow } from '../../moonglass/src/preact/index.ts';
 import type { Bench } from './bench.ts';
-import { HALL_PANEL } from './hall/stand.ts';
+import { HALL_PANELS } from './hall/stand.ts';
 import { homed } from './homes.ts';
 import { info, places as homes } from './info.ts';
 import { besideFor, closable, isPageTab, openOnPage, PAGE_PANELS, pagesOf } from './page.ts';
@@ -57,7 +57,7 @@ export function pageOpening(on: OpeningOn): { openAsk: () => void; closeAsk: () 
         if (to) return void app.setDock((was) => activate(was, to));
       }
     }
-    const place = [...info.panels, HALL_PANEL, ...PAGE_PANELS].find((one) => one.id === id)?.home;
+    const place = [...info.panels, ...HALL_PANELS, ...PAGE_PANELS].find((one) => one.id === id)?.home;
     const back = paged() && id === 'ask' && !groupOf(app.dock.root, 'ask') ? keepPage() : null;
     if (paged()) app.setDock((was) => openOnPage(was, id));
     else if (place) app.setDock((was) => homed(was, id, place, homes(bench.code?.kind === 'recipe')));

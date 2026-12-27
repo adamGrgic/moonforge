@@ -96,6 +96,8 @@ const turnedNow = (): ReadonlyMap<string, string> => {
   return new Map(ALL.flatMap((one) => (one.was !== undefined && !ids.has(one.was) ? [[one.was, one.id] as const] : [])));
 };
 let TURNED = turnedNow();
+/** The lab with an id, of a lesson or of a step of one, in whichever part it ships; null where none has it. */
+export const labNamed = (id: string): Lab | null => NAMED.get(id) ?? null;
 /** The lesson that ships, in whichever part, in the place of the one with this id; null where that one ships, or none took its place. */
 export const turnedInto = (lesson: string | undefined): string | null => (lesson === undefined ? null : (TURNED.get(lesson) ?? null));
 /** Whether the courses that ship are known: where they could not be read, nothing is taken as no longer shipped. */

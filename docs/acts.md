@@ -203,6 +203,11 @@ only in the part before them. `./moonforge do` does the same acts from the comma
 | Show in the hall and See the new shift, on a lesson’s page | `open` (panel=hall) |
 | Continue, and a step of a machine, in the Hall | `go` (id=ID) |
 | Measure again, in the Hall | `go`, `check` (id=ID of each such lesson, then check) |
+| Continue, under order 1 in the Hall | `go` (id=ID) |
+| Open as a file, and Go to the hall, of a factory | `open` (panel=factory, panel=hall) |
+| Build a car factory, Make another factory, Write it as a file and Keep the one there is, in the Hall | none: The agent has no act that chooses the factory yet: `hall.car` and `hall.set` come with the agent’s part of the factory (docs/factory.md, part 6). A lesson it runs before one is chosen takes the factory that ships, as one the person runs does. |
+| Typing in the Factory file, and Use this file, Put back the one in use, Take a car factory as it ships and Take back the one before | none: The agent does not write the factory file yet: `hall.check` and `hall.set` come with the agent’s part of the factory (docs/factory.md, part 6). |
+| A lesson that one leans on, on its page | none: Which workspace and part is open is the person’s: another takes them away from this conversation. The agent works in any part by its id. |
 | A machine pressed, the shift played, and its seed and what is set by hand, in the Hall | none: The agent has no act for these yet: `hall.show` and playing the shift come with the agent’s part of the factory (docs/factory.md, part 6). |
 
 ## The acts

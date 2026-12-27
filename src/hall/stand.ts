@@ -18,11 +18,12 @@ import type { Bound, Measured } from './measured.ts';
 import { boundTo, givenFor, measuredOf, roleStep, standingOf } from './measured.ts';
 import type { Result } from './results.ts';
 
-/** The panel the hall is: among the app's panels where a factory and its roles are both here, and nowhere until then. */
+/** The panel the hall is, empty until a factory is chosen, and the one its file is open in as text. */
 export const HALL_PANEL = { id: 'hall', title: 'Hall', kind: 'canvas', home: 'see' } as const;
-/** The app's panels, with the hall among them where there is one to show. */
-export const panelsWith = <T extends { id: string }>(panels: readonly T[], { factory, roles }: { factory: HallFile | null; roles: Roles | null }): readonly (T | typeof HALL_PANEL)[] =>
-  factory && roles ? [...panels, HALL_PANEL] : panels;
+export const FILE_PANEL = { id: 'factory', title: 'Factory file', kind: 'text', home: 'code' } as const;
+export const HALL_PANELS = [HALL_PANEL, FILE_PANEL] as const;
+/** The app's panels, with the hall's two among them where a package beside the app brought the roles of a factory, and nowhere else. */
+export const panelsWith = <T extends { id: string }>(panels: readonly T[], roles: Roles | null): readonly (T | (typeof HALL_PANELS)[number])[] => (roles ? [...panels, ...HALL_PANELS] : panels);
 
 /** A lesson that builds a step of the hall. */
 export interface HallLesson {

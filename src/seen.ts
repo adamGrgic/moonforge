@@ -10,8 +10,11 @@ import type { Param } from './engine/recipe.ts';
 import { artifactsOf, contentOf, csvOf, taken } from './artifacts.ts';
 import type { Piece, Ran } from './notebook.ts';
 import { bare, cellsOf, goesOn, PAGE_WAY, ranAll } from './notebook.ts';
-import { diagramWords, figuresIn, simWords, visualsIn, withoutVisuals } from './visuals.ts';
+import { diagramWords, figuresIn, learnIn, simWords, visualsIn, withoutVisuals } from './visuals.ts';
+import { asData } from './hall/file.ts';
+import { titleOf } from './names.ts';
 import type { Code } from './tree.ts';
+import { labNamed } from './tree.ts';
 import { explained, MEMORY_FROM, REGISTERS, wordAt } from './riscv.ts';
 
 const numbered = (code: string, marks: ReadonlyMap<number, string>) => code.split('\n').map((line, at) => `${String(at + 1).padStart(2)} ${marks.get(at + 1) ?? ' '} ${line}`).join('\n');
@@ -31,13 +34,22 @@ function artifactOf(bench: Bench): string {
   return `## The artifact they look at: ${one.name} (${one.type}, id ${one.id}${one.of && one.of.id !== one.id ? `, of ${one.of.name}` : ''}${one.what ? ', as it is now' : one.type === 'page' ? '' : ', kept from before'})${csv ? `\n\n\`\`\`csv\n${csv.slice(0, 2000)}\`\`\`` : ''}`;
 }
 
-/** The diagrams and simulations a text cell draws, each as what it shows: a diagram by its links, a simulation as it says it is. */
-const drawnIn = (words: string): string[] => visualsIn(words).map(({ kind, text }) => (kind === 'diagram' ? `a diagram: ${diagramWords(text)} Its text: ${text.replace(/\s*\n\s*/g, '; ')}` : `a simulation that plays in place: ${simWords(text)}`));
+/** The diagrams and simulations a text cell draws, each as what it shows: a diagram by its links, a simulation as it says it is; then the
+ *  lessons it leans on, by their names, and what the factory's names in braces stand for: the page shows those, and the text has the braces. */
+const drawnIn = (words: string, bench: Bench): string[] => {
+  const leans = learnIn(words).flatMap((id) => (labNamed(id) ? [`${titleOf(labNamed(id)!.title)} (its lesson's id ${id})`] : []));
+  const names = bench.namesIn(words, bench.folder.lesson).map(([brace, name]) => `{${brace}} as ${asData(name)}`);
+  return [
+    ...visualsIn(words).map(({ kind, text }) => (kind === 'diagram' ? `a diagram: ${diagramWords(text)} Its text: ${text.replace(/\s*\n\s*/g, '; ')}` : `a simulation that plays in place: ${simWords(text)}`)),
+    ...(leans.length ? [`the lessons it leans on, as links: ${leans.join('; ')}`] : []),
+    ...(names.length ? [`the factory's own names, where the text has braces: ${names.join(', ')}`] : []),
+  ];
+};
 
 /** What a text cell shows besides its words, each in a line: a diagram's links, a simulation's title, what it shows and what it takes,
  *  a figure's caption, a table it has. */
-function shownIn(words: string): string[] {
-  const visuals = drawnIn(words);
+function shownIn(words: string, bench: Bench): string[] {
+  const visuals = drawnIn(words, bench);
   const figures = figuresIn(words).map(({ src, caption }) => `a figure (${src})${caption ? `: ${caption}` : ''}`);
   const tables = (words.match(/^\|.*\|[ \t]*$/gm) ?? []).length ? ['a table, which they may see as a chart'] : [];
   return [...visuals, ...figures, ...tables];
@@ -62,7 +74,7 @@ function notebookOf(bench: Bench): string {
     const came = ran[at];
     const what = came ? (came.wrong ?? (came.problems.length ? `wrong: ${came.problems.map((each) => `line ${each.line}: ${each.says}`).join(' ')}` : came.registers.map((each) => `${each.name} ${each.was} → ${each.now}`).join(', '))) : '';
     // What a text cell shows is told whole, so that the agent can explain it: a diagram as its links, a simulation as it says it is.
-    const shown = one.kind === 'words' ? shownIn(one.text) : [];
+    const shown = one.kind === 'words' ? shownIn(one.text, bench) : [];
     return `${at + 1}. ${one.kind === 'words' ? `words: ${withoutVisuals(one.text).replace(/\s+/g, ' ').trim().slice(0, 60)}${shown.map((each) => `\n   - ${each}`).join('')}` : `${one.kind}${one.file ? ` (${one.name})` : ''}, ${goesOn(one, rest) ? 'goes on from above' : 'begins anew'}${what ? `. ${what}` : ''}`}`;
   });
   return `## They see it as a notebook\n\nThe lesson from top to bottom, its blocks \`asm\`, \`glsl\` and \`rf\` run where they stand, and the folder's files among them.\n\n${lines.join('\n')}`;
@@ -131,7 +143,7 @@ function pageOf(bench: Bench, page: OnPage): string {
     const n = at + 1;
     if (piece.kind === 'words') {
       // Its words are told whole, once; what it draws is told as well, as it is not plain in its text.
-      const shown = drawnIn(piece.text);
+      const shown = drawnIn(piece.text, bench);
       return `### Cell ${n}: words\n\n${piece.text}${shown.length ? `\n\nWhat it shows:\n${shown.map((each) => `- ${each}`).join('\n')}` : ''}`;
     }
     const head = `### Cell ${n}: ${cellName(piece)}${at === focused ? ', in focus' : ''}${goesOn(piece, PAGE_WAY) ? '' : ', begins anew'}`;
