@@ -101,6 +101,8 @@ export interface OnPage {
 }
 
 const KINDS: Readonly<Record<Code, string>> = { assembly: 'assembly', shader: 'a shader', recipe: 'a recipe', program: 'a program' };
+/** Where a program of this name runs and what it has there, for the agent that writes one. */
+const runsWhere = (bench: Bench, name: string): string => (bench.programs.isHere(name) ? 'run in the page, with only what comes with the language: no network, no files, and nothing of their computer' : 'run on their computer behind a wall, with no network and only what comes with the language');
 const ABOUT: Readonly<Record<Exclude<Code, 'program'>, string>> = {
   assembly: 'RISC-V, 32 bits; a simulated processor with memory from 1000 to 1999',
   shader: 'GLSL; a function `colour`, with `time` given, and anything else it draws with, such as a size, a line of its own; `picture(p)` is the colour at p of what the cell above it made, and `pixel` how far one of its pixels is from the next',
@@ -152,7 +154,7 @@ function pageOf(bench: Bench, page: OnPage): string {
     const marks = new Map<number, string>([[stands.next, '>']]);
     if (marked?.at === at) marks.set(marked.line, '*');
     const lang = piece.kind === 'program' ? languageNamed(piece.name) : null;
-    const about = at === focused ? ` (${lang ? `${lang.name}; run on their computer behind a wall, with no network and only what comes with the language` : ABOUT[piece.kind as Exclude<Code, 'program'>]})` : '';
+    const about = at === focused ? ` (${lang ? `${lang.name}; ${runsWhere(bench, piece.name)}` : ABOUT[piece.kind as Exclude<Code, 'program'>]})` : '';
     const said = [
       `${head}\n\nIts code${about}.${stands.next ? ' The line marked > runs next.' : ''}${marked?.at === at ? ` The line marked * is the one you pointed at: ${marked.says}` : ''}\n\n\`\`\`${lang ? lang.id : FENCED[piece.kind as Exclude<Code, 'program'>]}\n${numbered(bare(piece.text), marks)}\n\`\`\``,
     ];
@@ -223,7 +225,7 @@ export function screenOf(bench: Bench, { open, chosen, where, projects = '', als
     const { name, id } = languageNamed(code.name);
     const { came, code: ran } = bench.programs.of(code.id);
     const cut = (text: string) => (text.length > 6000 ? `${text.slice(0, 3000)}\n…\n${text.slice(-3000)}` : text).trimEnd();
-    said.push(`## Their program (${name}; run on their computer behind a wall, with no network and only what comes with the language)\n\n\`\`\`${id}\n${numbered(bench.codeOf(code.id), new Map())}\n\`\`\``);
+    said.push(`## Their program (${name}; ${runsWhere(bench, code.name)})\n\n\`\`\`${id}\n${numbered(bench.codeOf(code.id), new Map())}\n\`\`\``);
     said.push(came ? `## Its last run${ran === bench.codeOf(code.id) ? '' : ', of the code before they changed it'}\n\n${came.stopped ?? `It ended with ${came.exit} after ${came.ms} ms.`}\n\n\`\`\`\n${cut(came.output)}\n\`\`\`${came.errors.trim() ? `\n\nErrors:\n\n\`\`\`\n${cut(came.errors)}\n\`\`\`` : ''}` : 'They have not run it yet.');
     return said.join('\n\n');
   }

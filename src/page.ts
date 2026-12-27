@@ -123,6 +123,8 @@ export const shownOf = (kind: Code | null, chosen: Beside | null): Beside | null
 export const notStepped = (ran: Ran): string => (hasRunBar(ran) ? 'Press ▶ to run it.' : 'Nothing is run yet.');
 /** The name on the button under a cell that runs as a whole, a shader's among them. */
 export const RUN_BUTTON = 'Run';
+/** What it says while a program that can be stopped runs: one that runs in the page. */
+export const STOP_BUTTON = 'Stop';
 /** What Picture says of a shader changed since it was drawn: the button under its cell is Run, and has no ▶. */
 export const STALE_PICTURE = `Changed; press ${RUN_BUTTON} to draw it again.`;
 /** A panel opened by its own key or command is, on the page, a tab of the column beside the lesson where it is one. */

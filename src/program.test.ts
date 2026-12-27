@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { lessonOf } from './lessons.ts';
 import type { Came } from './program.ts';
-import { answerOf, endingFor, joined, languageNamed, linesOf, readOutput, stepsOf, stoodIn } from './program.ts';
+import { answerOf, endingFor, joined, languageNamed, linesOf, MOST_SEEN, placeSaid, readOutput, seenOf, stepsOf, STOPPED, stoodIn } from './program.ts';
 import { standsOf } from './course/packs.ts';
 import { FIRST, keptIn } from './places.ts';
 import { Programs } from './programs.ts';
@@ -377,4 +377,107 @@ test('a language the page runs itself asks nobody, and needs no server', async (
   assert.equal((await programs.run({ id: 'f', name: 'f.wgsl' }, 'x'))?.output, 'x');
   assert.equal(await programs.run({ id: 'g', name: 'g.py' }, 'x'), null);
   assert.match(programs.of('g').refused ?? '', /run by the app/);
+});
+
+test('the line over the output says where a program ran and what ran it, and one kept from before is said as it was', () => {
+  assert.equal(placeSaid({ by: { name: 'a language 3.1', where: 'page' } }), ', in the page, by a language 3.1');
+  assert.equal(placeSaid({ by: { name: 'Python', where: 'machine' } }), ', on this computer, behind a wall, by Python');
+  assert.equal(placeSaid({ by: { name: 'Python', where: 'machine', open: true } }), ', on this computer, with no wall, by Python');
+  assert.equal(placeSaid({ by: { name: 'C++', where: 'machine' }, stood: 'on the processor' }), ', on this computer, behind a wall, on the processor');
+  assert.equal(placeSaid({ by: { name: 'A card 9', where: 'card' }, gpu: 'A card 9' }), ', on your graphics card (A card 9)');
+  assert.equal(placeSaid({ by: { name: 'the graphics card', where: 'card' }, gpu: 'the graphics card' }), ', on your graphics card');
+  assert.deepEqual([placeSaid({}), placeSaid({ gpu: 'A card 9' }), placeSaid({ stood: 'on the processor' })], ['', ', on A card 9', ', on the processor']);
+});
+
+test('a long text is drawn up to a whole line, and how long it is in all is said', () => {
+  assert.deepEqual(seenOf('short\n'), { text: 'short\n', of: null });
+  const long = 'a line\n'.repeat(20_000);
+  const { text, of } = seenOf(long);
+  assert.ok(text.length <= MOST_SEEN && text.length > MOST_SEEN - 10 && text.endsWith('a line'));
+  assert.equal(of, long.length);
+  assert.equal(seenOf('x'.repeat(MOST_SEEN + 1)).text.length, MOST_SEEN, 'one line without end is cut where it stands');
+});
+
+test('an answer that was stopped by hand is not judged, and nobody is asked about a loop', () => {
+  const said = answerOf({ tests: 'check()' }, came({ output: '@ok a', stopped: STOPPED, exit: null }));
+  assert.deepEqual([said.right, said.says], [false, 'It was stopped before it ended, so there is no answer to look at. Check it again.']);
+});
+
+/** Programs whose one language runs in the page, each until it is stopped, with how many times it was made ready. */
+const inPage = () => {
+  const programs = new Programs(() => {}, () => () => {});
+  const readied: number[] = [];
+  const asked: string[] = [];
+  programs.enter(store());
+  const until = (code: string, stop: AbortSignal) => new Promise<Came>((done) => stop.addEventListener('abort', () => done(came({ output: code, exit: null, stopped: STOPPED }))));
+  programs.here = { javascript: Object.assign(until, { ready: () => void readied.push(1) }) };
+  programs.runner = { ready: () => Promise.resolve(true), ask: (what) => (asked.push(what), Promise.resolve(true)), send: () => new Promise(() => {}) };
+  return { programs, readied, asked };
+};
+const JS = { id: 'j', name: 'j.js' };
+
+test('a program that runs in the page can be stopped, with what it printed kept, and nobody was asked', async () => {
+  const { programs, asked } = inPage();
+  assert.deepEqual([programs.stops('j'), programs.stop('j'), programs.stop()], [false, false, false]);
+  const going = programs.run(JS, 'x');
+  assert.deepEqual([programs.of('j').busy, programs.stops('j')], [true, true]);
+  assert.equal(programs.stop('j'), true);
+  assert.equal((await going)?.stopped, STOPPED);
+  assert.deepEqual([programs.of('j').busy, programs.of('j').came?.output, programs.stops('j'), asked], [false, 'x', false, []]);
+});
+
+test('a program that runs on the computer has no Stop', async () => {
+  const { programs } = inPage();
+  void programs.run(PY, '1');
+  await new Promise((done) => setImmediate(done));
+  assert.deepEqual([programs.of('f').busy, programs.stops('f'), programs.stop('f'), programs.isHere('f.py'), programs.isHere('j.js')], [true, false, false, false, true]);
+});
+
+test('run again, the run before is stopped and says nothing; and so is one whose project is left', async () => {
+  const { programs } = inPage();
+  const first = programs.run(JS, 'old');
+  const second = programs.run(JS, 'new');
+  assert.equal(await first, null);
+  assert.equal(programs.stops('j'), true, 'the new one still runs, and can be stopped');
+  programs.stop();
+  assert.equal((await second)?.output, 'new');
+  const third = programs.run(JS, 'left');
+  programs.enter(store());
+  assert.equal(await third, null);
+  assert.deepEqual([programs.stops('j'), programs.of('j').came], [false, null]);
+});
+
+test('what runs a file in the page is made ready as the file is looked at, and only then', () => {
+  const { programs, readied } = inPage();
+  programs.look('f', 'f.py');
+  assert.equal(readied.length, 0);
+  programs.look('j', 'j.js');
+  programs.look('j', 'j.js');
+  assert.equal(readied.length, 1);
+});
+
+test('where the page could not run it, that is said, and what came of it before is still there', async () => {
+  const programs = new Programs(() => {}, () => () => {});
+  programs.enter(store());
+  programs.here = { javascript: () => Promise.resolve(came({ output: 'before' })) };
+  await programs.run(JS, '1');
+  programs.here = { javascript: () => Promise.reject(new Error('It did not open.')) };
+  assert.equal(await programs.run(JS, '2'), null);
+  const { refused, busy, came: had } = programs.of('j');
+  assert.deepEqual([refused, busy, had?.output, programs.stops('j')], ['It did not open.', false, 'before', false]);
+});
+
+test('a run on the computer says what ran it: the language, what stood in for it, the card, and whether there was a wall', async () => {
+  const programs = new Programs(() => {}, () => () => {});
+  programs.enter(yesTo('python', 'cuda'));
+  programs.stands = { cu: STAND };
+  let [asks, gpu, isThere]: [string, string | null, boolean] = ['', null, true];
+  programs.runner = { ready: () => Promise.resolve(isThere), ask: () => Promise.resolve(true), send: ({ allow }) => Promise.resolve(asks && !allow.includes(asks) ? { asks } : { run: { outcome: came({ gpu }) } }) };
+  assert.deepEqual((await programs.run(PY, '1'))?.by, { name: 'Python', where: 'machine' });
+  asks = 'open';
+  assert.deepEqual((await programs.run(PY, '1'))?.by, { name: 'Python', where: 'machine', open: true });
+  [asks, gpu] = ['gpu', 'A card 9'];
+  assert.deepEqual((await programs.run({ id: 'c', name: 'c.cu' }, '1'))?.by, { name: 'CUDA', where: 'card' });
+  [asks, gpu, isThere] = ['', null, false];
+  assert.deepEqual((await programs.run({ id: 'c', name: 'c.cu' }, '1'))?.by, { name: 'C++', where: 'machine' });
 });

@@ -21,7 +21,7 @@ import type { Print } from './prints.ts';
 import { Prints, TALL, WIDE } from './prints.ts';
 import type { Light } from './shader.ts';
 import { languageNamed } from './program.ts';
-import { Outcome, went } from './programview.tsx';
+import { Outcome, RunOrStop, went } from './programview.tsx';
 import type { ToolPacks } from './toolpacks.ts';
 import { PackCell } from './toolpackview.tsx';
 import type { Code } from './tree.ts';
@@ -324,6 +324,8 @@ export function Notebook({ app, bench, light, lightHeard, onOpen, onLesson = onO
     const chain = chains.findIndex((one) => one.pieces.some((each) => each.at === at));
     if (chain >= 0) works.kitchen(chain).cook(chains[chain]!.text, true);
   };
+  /** What stops a cell's program, while it runs where it can be stopped. */
+  const stopOf = ({ kind, file }: Piece) => (kind === 'program' && file && bench.programs.stops(file) ? () => void bench.programs.stop(file) : undefined);
   // What Run and Ctrl+Enter run is told the page's focus once this is drawn, never while it is drawn.
   useEffect(() => {
     if (focus) focus.run = () => (focused === null ? false : (runPiece(focused), true));
@@ -455,12 +457,12 @@ export function Notebook({ app, bench, light, lightHeard, onOpen, onLesson = onO
                 {/* Under a cell on the page: Run, then Check my answer where the cell is judged; Run alone where it is not; an assembly cell
                     runs from its own playhead, so it has Check my answer alone where it is judged. */}
                 {judged.filter((step) => step.at === at && !waiting.has(step.file)).map((step) => (
-                  <Check key={step.file} app={app} bench={bench} file={step.file} onward={onwardFrom(step)} onCheck={() => (bench.code?.id !== step.file && bench.open(step.file), focus?.choose(at))} onRun={piece.kind === 'assembly' ? undefined : () => runPiece(at)} right={hall ? <hall.After file={step.file} /> : undefined} />
+                  <Check key={step.file} app={app} bench={bench} file={step.file} onward={onwardFrom(step)} onCheck={() => (bench.code?.id !== step.file && bench.open(step.file), focus?.choose(at))} onRun={piece.kind === 'assembly' ? undefined : () => runPiece(at)} onStop={stopOf(piece)} right={hall ? <hall.After file={step.file} /> : undefined} />
                 ))}
                 {focus && piece.kind !== 'assembly' && !judged.some((step) => step.at === at) && (
                   <div class="pg-check">
                     <div class="pg-check-row">
-                      <Run onRun={() => runPiece(at)} />
+                      <Run onRun={() => runPiece(at)} onStop={stopOf(piece)} />
                     </div>
                   </div>
                 )}
@@ -486,9 +488,7 @@ function Programmed({ app, bench, file, name, beside = false }: { app: MoonGlass
       {/* On the page a cell is run from ▶ by its name, and what it printed is in Output beside it alone; here only how it went. */}
       <div class="mf-go">
         {!beside && (
-          <button type="button" class="mg-control mg-button" disabled={ran.busy} onClick={() => void bench.runFile({ id: file, name })}>
-            Run
-          </button>
+          <RunOrStop bench={bench} id={file} onRun={() => void bench.runFile({ id: file, name })} />
         )}
         <p class="mf-says" role="status">
           {went(ran)}

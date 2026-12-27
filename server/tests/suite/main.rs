@@ -112,6 +112,44 @@ fn the_page_is_served_with_a_policy_that_reaches_nothing_else() {
     );
 }
 
+/// The policy an answer was sent with.
+fn policy(got: &Got) -> String {
+    got.head.lines().find_map(|line| line.strip_prefix("content-security-policy: ")).unwrap_or_default().to_string()
+}
+
+#[test]
+fn the_frame_programs_run_in_is_sent_with_a_policy_of_its_own_and_no_other_file_is() {
+    let rig = rig();
+    let hash = "a".repeat(43) + "=";
+    let page = format!("<meta content=\"script-src 'sha256-{hash}' blob:\"><script>x</script>");
+    fs::write(rig.folder.join("app/runner.html"), &page).unwrap();
+    fs::create_dir_all(rig.folder.join("app/courses")).unwrap();
+    fs::write(rig.folder.join("app/courses/runner.html"), &page).unwrap();
+    fs::write(rig.folder.join("app/player.html"), &page).unwrap();
+    let whole = format!(
+        "sandbox allow-scripts; default-src 'none'; script-src 'sha256-{hash}' blob: 'wasm-unsafe-eval'; worker-src blob:; connect-src 'none'; frame-ancestors 'self'"
+    );
+    for path in ["/runner.html", "/runner.html?again"] {
+        let got = rig.ask("GET", path, "", "");
+        assert_eq!((got.status, policy(&got)), (200, whole.clone()), "{path}");
+    }
+    for path in ["/", "/player.html", "/courses/runner.html"] {
+        let got = rig.ask("GET", path, "", "");
+        assert_eq!(got.status, 200, "{path}");
+        assert!(policy(&got).starts_with("default-src 'self';"), "{path}: {}", policy(&got));
+    }
+}
+
+#[test]
+fn a_frame_whose_file_names_no_hash_of_a_script_runs_nothing() {
+    let rig = rig();
+    for wrong in ["<script>x</script>", "'sha256-short'", "'sha256-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ;'"] {
+        fs::write(rig.folder.join("app/runner.html"), wrong).unwrap();
+        let said = policy(&rig.ask("GET", "/runner.html", "", ""));
+        assert!(said.contains("script-src 'none'; worker-src"), "{wrong}: {said}");
+    }
+}
+
 #[test]
 fn no_path_leads_out_of_the_apps_folder() {
     let rig = rig();

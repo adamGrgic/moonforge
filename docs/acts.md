@@ -21,6 +21,7 @@ only in the part before them. `./moonforge do` does the same acts from the comma
 | `pack.install` | Install what this lesson runs on |  | none: Only the person’s own press downloads a pack, accepting its maker’s licence; and only theirs removes what they installed. |
 | `pack.remove` | Remove what this lesson runs on |  | none: Only the person’s own press downloads a pack, accepting its maker’s licence; and only theirs removes what they installed. |
 | `program.run` | Run the program | `alt+r` | `run` |
+| `program.stop` | Stop the program | `alt+x` | `stop` |
 | `lab.fresh` | Put this file back as it came | `alt+shift+r` | `fresh` |
 | `ask.open` | Ask an agent | `alt+a` | none: The agent is in that conversation already. |
 | `ask.shown` | What the agent is shown |  | none: It reads what it is shown already: this lays it out for the person. |
@@ -239,6 +240,7 @@ Each is said by `mw emit` of the app's act topic, as the agent is told: `act=NAM
 | `tidy` | `only=KEY` | Puts Tidy names before them: each rename that would put their names into the convention, for them to choose or leave; with only=KEY (several apart by commas) those alone. |
 | `play` | `on=true` | Plays the run of the code being worked on (the assembly, the recipe or the program's steps), or pauses it with on=false, as Play or pause does. |
 | `speed` | `to=faster` | Makes the run of the code being worked on faster or slower (to=faster, to=slower, or one of its speeds by its number). |
-| `run` |  | Runs the cell in focus, as Run under it and Ctrl+Enter do: a program on their computer (its first run asks them first), a shader drawn again, a recipe cooked, assembly to its end. screen.md says what came of it. |
+| `run` |  | Runs the cell in focus, as Run under it and Ctrl+Enter do: a program in the page, where its language runs there, or on their computer (its first run asks them first), a shader drawn again, a recipe cooked, assembly to its end. screen.md says what came of it. |
+| `stop` |  | Stops the program that runs in the page, as Stop in place of Run does. What it printed is kept. One that runs on their computer ends by itself after ten seconds. |
 | `check` |  | Checks the answer of the lesson that is open, as Check my answer does. screen.md says what it found once it is done. |
 | `sim` | `do=play` | Plays the simulation that is open as its bar does: do=play, pause, step, back (one step back), again (start again), faster, slower, page (all of the room, or as its page was made) or controls (shows or hides them). set=NAME value=… sets what it names, and press=NAME presses what it can be pressed for; screen.md lists both. One written to the contract also takes seed=N (begun again with that seed) and at=N (goes to step N). |

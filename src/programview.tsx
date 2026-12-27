@@ -6,7 +6,8 @@ import type { Bench } from './bench.ts';
 import { Pointed } from './panels.tsx';
 import type { Drawing, Frames, Steps } from './program.ts';
 import { languageOf } from './colours.ts';
-import { languageNamed, linesOf, stepsOf } from './program.ts';
+import { RUN_BUTTON, STOP_BUTTON } from './page.ts';
+import { languageNamed, linesOf, placeSaid, seenOf, stepsOf } from './program.ts';
 import type { Ran } from './programs.ts';
 import type { ToolPacks } from './toolpacks.ts';
 import { PackOffer } from './toolpackview.tsx';
@@ -19,8 +20,17 @@ export function went({ came, refused, busy }: Ran): string {
   if (refused) return refused;
   if (!came) return 'Not run yet.';
   if (came.stage === 'build') return 'It could not be built.';
-  if (came.stopped) return `Stopped after ${time(came.ms)}.`;
-  return `${came.exit === 0 ? 'Ran' : 'It broke'} in ${time(came.ms)}${came.built_ms ? `, after ${time(came.built_ms)} of building` : ''}${came.gpu ? `, on ${came.gpu}` : came.stood ? `, ${came.stood}` : ''}.`;
+  if (came.stopped) return `Stopped after ${time(came.ms)}${came.by ? placeSaid(came) : ''}.`;
+  return `${came.exit === 0 ? 'Ran' : 'It broke'} in ${time(came.ms)}${came.built_ms ? `, after ${time(came.built_ms)} of building` : ''}${placeSaid(came)}.`;
+}
+/** Run, and while the program runs where it can be stopped, Stop in its place: the same button, so that the keyboard stays on it. */
+export function RunOrStop({ bench, id, onRun }: { bench: Bench; id: string; onRun: () => void }) {
+  const isStop = bench.programs.stops(id);
+  return (
+    <button type="button" class="mg-control mg-button" disabled={!isStop && bench.programs.of(id).busy} onClick={isStop ? () => void bench.programs.stop(id) : onRun}>
+      {isStop ? STOP_BUTTON : RUN_BUTTON}
+    </button>
+  );
 }
 const failed = ({ came, refused, busy }: Ran): boolean => !busy && (refused !== null || (came !== null && (came.exit !== 0 || came.stopped !== null || came.stage === 'build')));
 
@@ -34,9 +44,7 @@ export function ProgramCode({ app, bench }: { app: MoonGlass; bench: Bench }) {
     <div class="mf-code" data-mf-lang={languageOf(colours) ?? undefined}>
       <div class="mf-run">
         <div class="mf-go">
-          <button type="button" class="mg-control mg-button" disabled={ran.busy} onClick={() => app.run('program.run')}>
-            Run
-          </button>
+          <RunOrStop bench={bench} id={source.id} onRun={() => app.run('program.run')} />
           <p class="mf-says" role="status" data-failed={failed(ran) ? '' : undefined}>
             {went(ran)}
           </p>
@@ -126,28 +134,45 @@ function Draw({ one, at }: { one: Drawing; at: number }) {
   );
 }
 
+/** The most pictures, and the most checks, of one run that are drawn: a program that prints them without end would hold the page up. */
+const [MOST_DRAWN, MOST_CASES] = [60, 500];
+
+/** What was printed, or as much of its beginning as is drawn at once. */
+function Printed({ text, isWrong = false }: { text: string; isWrong?: boolean }) {
+  const { text: seen, of } = seenOf(text);
+  if (!seen) return null;
+  return (
+    <>
+      <pre class={isWrong ? 'mf-printed is-wrong' : 'mf-printed'}>{seen}</pre>
+      {of !== null && <p class="cp-note">These are the first {seen.length.toLocaleString('en')} letters, of {of.toLocaleString('en')}.</p>}
+    </>
+  );
+}
+
 /** What came of a run: the checks that failed, the pictures and the words. */
 export function Outcome({ app, bench, ran }: { app: MoonGlass; bench: Bench; ran: Ran }) {
   const { came, read } = ran;
   if (!came || !read) return null;
   const steps = stepsOf(read.drawings);
+  const more = [[read.drawings.length - MOST_DRAWN, 'pictures'], [read.cases.length - MOST_CASES, 'checks']].flatMap(([n, what]) => (Number(n) > 0 ? [`${Number(n).toLocaleString('en')} more ${what}`] : []));
   return (
     <>
       {steps > 0 && <TransportBar model={bench.programs.play.transport} app={app} label="The steps" />}
-      {read.drawings.map((one) => (
+      {read.drawings.slice(0, MOST_DRAWN).map((one) => (
         <Draw key={`${one.kind} ${one.name}`} one={one} at={bench.programs.play.at} />
       ))}
       {read.cases.length > 0 && (
         <ul class="mf-cases">
-          {read.cases.map((one, at) => (
+          {read.cases.slice(0, MOST_CASES).map((one, at) => (
             <li key={at} data-ok={String(one.ok)}>
               {one.says}
             </li>
           ))}
         </ul>
       )}
-      {read.words && <pre class="mf-printed">{read.words}</pre>}
-      {came.errors.trim() && <pre class="mf-printed is-wrong">{came.errors.trim()}</pre>}
+      {more.length > 0 && <p class="cp-note">There are {more.join(' and ')}, which are not drawn.</p>}
+      <Printed text={read.words} />
+      <Printed text={came.errors.trim()} isWrong />
       {came.cut && <p class="cp-note">It printed more than is kept.</p>}
     </>
   );

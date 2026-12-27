@@ -11,7 +11,7 @@ import { Cells } from './cells.ts';
 import type { Piece, Ran, Standing } from './notebook.ts';
 import { standingAt } from './notebook.ts';
 import type { Beside } from './page.ts';
-import { besideOf, laidOf, NAMES, notStepped, RUN_BUTTON, shownOf, STALE_PICTURE } from './page.ts';
+import { besideOf, laidOf, NAMES, notStepped, RUN_BUTTON, shownOf, STALE_PICTURE, STOP_BUTTON } from './page.ts';
 import { explained } from './riscv.ts';
 import type { OnPage } from './seen.ts';
 import type { Code } from './tree.ts';
@@ -250,17 +250,19 @@ export interface Onward {
 
 /** Check my answer, under the piece it judges, and what it says back under it; right, the one step on, which takes the keyboard. Of a
  *  lesson's step it is that step's file that is judged (`file`): what it said of it stays under it while another step is worked on. */
-/** Run, under a cell that runs: the kit's plain button, before Check my answer where the cell is judged, alone where it is not. */
-export function Run({ onRun }: { onRun: () => void }) {
+/** Run, under a cell that runs: the kit's plain button, before Check my answer where the cell is judged, alone where it is not. While its
+ *  program can be stopped it is Stop, the same button, so that whoever pressed it by the keyboard is on it still. */
+export function Run({ onRun, onStop }: { onRun: () => void; onStop?: () => void }) {
+  const [does, key] = onStop ? ['Stop this program', 'Alt+X'] : ['Run this cell', 'Ctrl+Enter'];
   return (
-    <button type="button" class="mg-control mg-button mf-run" aria-keyshortcuts="Control+Enter" {...tooltip('Run this cell', 'Ctrl+Enter')} onClick={onRun}>
-      {RUN_BUTTON}
+    <button type="button" class="mg-control mg-button mf-run" aria-keyshortcuts={key.replace('Ctrl', 'Control')} {...tooltip(does, key)} onClick={onStop ?? onRun}>
+      {onStop ? STOP_BUTTON : RUN_BUTTON}
     </button>
   );
 }
 
 /** `right` stands under a right answer, before the way on. */
-export function Check({ app, bench, onward, file, onCheck, onRun, right }: { app: MoonGlass; bench: Bench; onward?: () => Onward | null; file?: string; onCheck?: () => void; onRun?: () => void; right?: ComponentChildren }) {
+export function Check({ app, bench, onward, file, onCheck, onRun, onStop, right }: { app: MoonGlass; bench: Bench; onward?: () => Onward | null; file?: string; onCheck?: () => void; onRun?: () => void; onStop?: () => void; right?: ComponentChildren }) {
   useHeard(bench.listen);
   const answer = file === undefined ? bench.answer : (bench.answers.get(file) ?? null);
   const next = answer?.right ? (onward?.() ?? null) : null;
@@ -271,7 +273,7 @@ export function Check({ app, bench, onward, file, onCheck, onRun, right }: { app
   return (
     <div class="pg-check">
       <div class="pg-check-row">
-        {onRun && <Run onRun={onRun} />}
+        {onRun && <Run onRun={onRun} onStop={onStop} />}
         <button type="button" class="mg-control mg-button mf-check" aria-keyshortcuts="Control+Shift+Enter" {...tooltip("Check my answer", "Ctrl+Shift+Enter")} onClick={() => (onCheck?.(), app.run('lab.check'))}>
           Check my answer
         </button>
