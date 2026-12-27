@@ -284,7 +284,7 @@ check('where none is, it never comes', lambda: _told(0.9, 3, 1), 0)
 check('luck(9, 3) plays 10,000 rounds of 12 tosses: the tosses it makes', lambda: (_told(0.1, 9, 3), _tosses)[1], 120000)
 ```
 ```done
-Three to one on 4 questions proves nothing, and on 16 luck does it less than 1 time in 20. The same lead means more the more questions it is counted on. Read the number rightly: it is how often luck alone gives such a lead. It is not the chance that the change is no better. And 1 time in 20 is not never. Try twenty changes that do nothing, and more often than not one of them passes. A prompt changed until these questions pass has learned these questions. So keep some questions aside, and look at them once.
+Three to one on 4 questions proves nothing, and on 16 luck does it less than 1 time in 20. The same lead means more the more questions it is counted on. Read the number rightly: it is how often luck alone gives such a lead. It is not the chance that the change is no better. And 1 time in 20 is not never. Try twenty changes that do nothing, and one of them may well pass. A prompt changed until these questions pass has learned these questions. So keep some questions aside, and look at them once.
 ```
 ```python answer
 GUESS = 0.07
@@ -447,7 +447,7 @@ print('@bars score', scores, *refused)
 
 # Yes, no or cannot tell
 ## Three answers
-The last lab begins with an empty `verdict`. What it needs, you have written in this part. Only `luck(won, lost)` is given, as you made it in the lab before.
+The last lab begins with an empty `verdict`. What it needs, you have written in this part. Only `luck(won, lost)` is given, as you made it in "Is the difference real?".
 
 A fall of one question may be luck, and the last gate refuses it. So this one has three answers:
 
@@ -594,7 +594,7 @@ check('luck is asked as it is given, 10,000 rounds of 5 tosses each time: the to
 check('the same marks get the same tosses every time, as luck begins from the same seed: 5 to 0 twice, and 0 to 1 twice', lambda: all(_tosses(*one) == _tosses(*one) for one in [(5, 0), (0, 1)]))
 ```
 ```done
-A whole gate from an empty page. It let one change out and refused two. Of the politer prompt it could not tell: 3 to 2 on twenty questions is no news, and the honest answer to it is more questions. Three things to know of this gate. Its line is drawn for each way apart, 1 time in 20 for a yes and 1 time in 20 for a no, so of changes that do nothing about 1 in 10 still get a verdict. Its rounds only come near the chance. For 13 to 5 they say 0.048 from this seed and 0.051 from another, on either side of the line, which is why every call begins from the same seed. And that chance can be worked out exactly, with no coin at all: for 13 to 5 it is 12,616 in 262,144. A real gate does that.
+A whole gate from an empty page. It let one change out and refused two. Of the politer prompt it could not tell. Three wins against two losses are too few. Where `MUST` is satisfied, the gate tests each way apart. With exact chances, luck alone gives a yes or a no at most 1 time in 10 altogether. With only four questions changed it gives neither, even if all four go one way. The rounds only come near the chance. For 13 to 5 they give 0.048 from one seed and 0.051 from another, on either side of the line. That is why every call begins from the same seed. The chance can also be worked out exactly, with no coin at all. For 13 to 5 it is 12,616 in 262,144.
 ```
 ```python answer
 seed = 7

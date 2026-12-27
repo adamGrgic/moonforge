@@ -946,4 +946,4 @@ print('@bars does-of-the-three', does)
 
 <!-- cell -->
 
-That is how a program talks to a model: one text, the system prompt first, examples that show the shape, a reply drawn a piece at a time, and a window that decides what is remembered. The next course hands the model tools, and lets it act.
+That is how a program talks to a model: one text, the system prompt first, examples that show the shape, a reply drawn a piece at a time, and a window that decides what is remembered. The next course asks how good its answers are, and how you would know.

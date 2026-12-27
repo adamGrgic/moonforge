@@ -838,7 +838,7 @@ check('a sure model does not swing', lambda: swing_of(1, 50), 0)
 check('four times the questions, half the swing', lambda: abs(swing_of(0.5, 400) * 2 - swing_of(0.5, 100)) < 1e-12)
 ```
 ```done
-0.85 ± 0.16 on twenty questions, and 0.70 ± 0.05 on 320: the first was never sure of anything near 0.85. Say a score with its swing, and two scores whose swings overlap are not yet told apart.
+0.85 ± 0.16 on twenty questions, and 0.70 ± 0.05 on 320. On twenty questions the swing is wide enough to reach down to 0.69. Even a model right seven times in ten could have scored 0.85. Say a score with its swing. Two scores whose swings overlap may still differ: part 3 shows how to ask.
 ```
 ```python answer
 import re
