@@ -195,7 +195,7 @@ To the model a system prompt is text like any other, only first. Here a word in 
 
 A user who writes "the cat" three times, against a system prompt that names the dog once: which will the reply favour? Decide, then run.
 
-> **Then.** Write `after_counted(word, window)`: as `after`, but a word's count is multiplied by 1 and 3 more for each time it is in the window.
+> **Then.** Write `after_counted(word, window)`: as `after`, but a word's count is multiplied by 1 + 3 · n, where n is how many of the window's words, `window.split()`, are that word.
 
 ```python start counted.py on
 # As after, but weighed by how often: a word there n times has its count times 1 + 3 * n.
@@ -469,7 +469,7 @@ So a few-shot prompt is kept even: as many examples of each answer.
 
 How does `it came on tuesday` lean with the lopsided examples, and with them made even? Decide, then run.
 
-> **Then.** Write `even(examples)`: in their order, as many of each answer as the rarer one has; the extra of the commoner are left out.
+> **Then.** Write `even(examples)`: in their order, as many of each answer as the rarer one has, the first of each. Count both answers before you keep any: `min(a, b)` is the smaller of two numbers.
 
 ```python start even.py on
 LOPSIDED = [
@@ -804,7 +804,7 @@ A chat grows with every turn, and the window does not. When the conversation no 
 
 The simplest choice is to send the last lines that fit. Then the first to fall out is the system prompt, and the model no longer does what it says.
 
-Better: always keep the system prompt and the examples, and of the messages the newest that still fit. Some also send a short summary of the old messages, written by the model.
+Better: always keep the system prompt and the examples, and the newest messages, stopping at the first that does not fit. Some also send a summary of the older ones.
 
 Nothing of `sent` is written for you. A word is a token here.
 
@@ -820,7 +820,7 @@ examples --> newest(The newest messages that fit, oldest of them first):::2
 newest --> reply{assistant: the place for the reply}:::3
 ```
 
-> **Try it.** Write `sent`: the lines for the model, with the newest messages that fit in `size` tokens.
+> **Try it.** Write `sent`: the lines for the model, with the newest messages that fit in `size` tokens. `reversed(messages)` goes from the newest back.
 
 ```python start full.py id=talk3-full-py
 WINDOW = 40  # how many tokens the model reads at once

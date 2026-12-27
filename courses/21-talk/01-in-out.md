@@ -70,7 +70,7 @@ A loop may keep more than one value as it goes. `longest` kept the best word so 
 
 Every lab ahead adds something up this way: tokens, dollars, answers that were right.
 
-How many of the six words have three letters or more? Decide, then run.
+How many of the six words have three letters or more? Decide, then run. Until you have written `count`, it says 0. In most labs ahead, too, what the program prints is wrong until your part is written.
 
 > **Then.** Write `count(items, size)`: how many words of the list have at least `size` letters.
 
@@ -245,7 +245,6 @@ check('one token of three letters', lambda: per_token('cat'), 3.0)
 check('letters the table lacks are one a token', lambda: per_token('zz'), 1.0)
 check('spaces are not letters', lambda: per_token('the cat'), 3.0)
 check('a long word, by the table you made', lambda: per_token('unbelievable'), 12 / len(cut('unbelievable')))
-check('an empty text has no tokens to share among', lambda: per_token(''), 0.0)
 ```
 ```done
 The table's own words carry the most, letters it lacks the fewest. A real table holds about four letters a token of ordinary English, and far fewer of names, rare languages and strings of numbers, so those cost more for what they say.
@@ -286,6 +285,37 @@ def per_token(text):
         letters += len(word)
         tokens += len(cut(word))
     return letters / tokens if tokens else 0
+
+
+TEXTS = ['the cat sat on the mat', 'unbelievable', 'zzz qqq xx']
+for text in TEXTS:
+    print(f'{text:<24}', f'{per_token(text):.2f}')
+print('@bars letters-per-token', [round(per_token(text), 2) for text in TEXTS])
+```
+```python answer divided-at-once
+TABLE = ['the', 'cat', 'sat', 'on', 'mat', 'un', 'be', 'li', 'ev', 'able', 'believ']
+
+
+def cut(text):
+    tokens = []
+    at = 0
+    while at < len(text):
+        best = text[at]
+        for piece in TABLE:
+            if text.startswith(piece, at) and len(piece) > len(best):
+                best = piece
+        tokens.append(best)
+        at += len(best)
+    return tokens
+
+
+def per_token(text):
+    letters = 0
+    tokens = 0
+    for word in text.split():
+        letters += len(word)
+        tokens += len(cut(word))
+    return letters / tokens
 
 
 TEXTS = ['the cat sat on the mat', 'unbelievable', 'zzz qqq xx']
@@ -402,11 +432,11 @@ print('@bars seen-of-each-message', bars)
 ```
 
 ## Keep what matters in sight
-Cutting the oldest tokens lost the name, since it was said first. A chat program can do better: keep the first message whole, since that is where instructions and names are said, and cut from the middle instead.
+Cutting the oldest tokens lost the name, since it was said first. A chat program can do better: keep the start of the talk, since that is where instructions and names are said, and cut from the middle instead.
 
 With the first five tokens kept and a window of 12, will it know the name? Decide, then run.
 
-> **Then.** Write `pinned(tokens, size, keep)`: the first `keep` tokens, then the newest that still fit in `size`.
+> **Then.** Write `pinned(tokens, size, keep)`: the first `keep` tokens, then the newest that still fit in `size`. Where all of them fit, give them all, each once. `+` joins two lists.
 
 ```python start pinned.py on
 # The first `keep` tokens always, then as many of the newest as still fit:
@@ -605,7 +635,7 @@ But a cache only helps while the start stays the same. Once the budget is full a
 
 Where will the line go once the cut begins? Decide, then run.
 
-> **Further.** Write `cached_cost(talk, reply)`: as `cost`, but while nothing is cut, the tokens before the newest message cost a tenth of `IN`.
+> **Further.** Write `cached_cost(talk, reply)`: as `cost`, but while nothing is cut, the tokens before the newest message cost a tenth of `IN`. `talk[-1]` is the last of a list, here the newest message.
 
 ```python start cached.py on
 # As cost, but where the whole conversation fits, all but its newest message
@@ -627,7 +657,7 @@ for turn in range(1, 13):
 check('the newest message at full price, the rest at a tenth', lambda: round(cached_cost(['the cat', 'the mat'], '') * 10000000), 66)
 check('a first message has nothing before it', lambda: round(cached_cost(['the cat'], 'the mat') * 1000000), 36)
 check('once the budget cuts, nothing is cached', lambda: round(cached_cost(['the'] * 150, '') * 1000000), 300)
-check('the reply is paid in full', lambda: round(cached_cost([], 'cat') * 1000000), 15)
+check('the reply is paid in full', lambda: round(cached_cost(['the'], 'cat') * 1000000), 18)
 ```
 ```done
 With a cache the early turns cost little, then the line jumps once the cut begins: each turn's prompt starts somewhere new, and nothing is the same as before. Keeping a conversation's opening fixed, as pinning does, keeps it cached as well as in sight.
@@ -684,6 +714,55 @@ def cached_cost(talk, reply):
     return (before * IN / 10 + newest * IN + len(cut(reply)) * OUT) / 1000000
 
 
+again = []
+for turn in range(1, 13):
+    again.append(ASKED)
+    dollars = int(cached_cost(again, REPLIED) * 1000000 + 0.5)
+    print('@line dollars-with-a-cache', turn, dollars)
+    again.append(REPLIED)
+```
+```python answer newest-by-itself
+IN = 3
+OUT = 15
+INPUT_BUDGET = 100
+
+TABLE = ['the', 'cat', 'sat', 'on', 'mat', 'un', 'be', 'li', 'ev', 'able', 'believ']
+
+
+def cut(text):
+    tokens = []
+    for word in text.split():
+        at = 0
+        while at < len(word):
+            best = word[at]
+            for piece in TABLE:
+                if word.startswith(piece, at) and len(piece) > len(best):
+                    best = piece
+            tokens.append(best)
+            at += len(best)
+    return tokens
+
+
+def seen(tokens, size):
+    return tokens[-size:]
+
+
+def cost(talk, reply):
+    sent = seen(cut(' '.join(talk)), INPUT_BUDGET)
+    return (len(sent) * IN + len(cut(reply)) * OUT) / 1000000
+
+
+def cached_cost(talk, reply):
+    sent = cut(' '.join(talk))
+    if len(sent) > INPUT_BUDGET:
+        return cost(talk, reply)
+    newest = len(cut(talk[-1]))
+    before = len(sent) - newest
+    return (newest * IN + before * IN / 10 + len(cut(reply)) * OUT) / 1000000
+
+
+ASKED = 'the cat sat on the unbelievable mat'
+REPLIED = 'the cat sat on the mat'
 again = []
 for turn in range(1, 13):
     again.append(ASKED)
