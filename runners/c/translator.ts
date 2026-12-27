@@ -23,8 +23,9 @@ const PLAIN_C = 'This one needs a compiler. It is a program in C, and the page r
 
 /** An expression: its code, and where it can be written, the address (`at`) or JavaScript's own name (`name`) it is at. `value` is what it
  *  is where that is known already, `test` its code as true or false, `drop` its code where nobody takes what it gives, and `words` what is
- *  written where it is words of the program. `over`: nothing comes after it. */
-interface Val { code: string; type: Type; at?: string; name?: string; value?: number; test?: string; drop?: string; words?: string; over?: boolean; of?: Sym }
+ *  written where it is words of the program. `over`: nothing comes after it. `reach`: how many allocations' numbers an index may have led it
+ *  away, where nothing has looked at that yet (machine.ts, GAP). */
+interface Val { code: string; type: Type; at?: string; name?: string; value?: number; test?: string; drop?: string; words?: string; over?: boolean; of?: Sym; reach?: number }
 /** A name of the program. `from` is the word it was made at, `depth` which function in a function it is of. */
 interface Sym { type: Type; at?: string; name?: string; value?: number; outside?: boolean; from?: number; depth?: number; made?: Made_ }
 interface Made_ { gives: Type; takes: Given[]; kernel: boolean; host: boolean; device: boolean; written: boolean }
@@ -100,6 +101,8 @@ function read(code: string, kept: Set<number>): { code: string; notes: string[] 
   // Of the function that is being read: its own places to keep things by, whether it is on the card, what it gives back and whether it
   // does, whether the block it is in holds memory, whether the loop it is in is left by a break, and the tables its blocks share.
   let [temps, names, depth] = [0, 0, 0];
+  // Goes up with whatever may change something, so that what stands beside it can tell whether to be taken ahead.
+  let changes = 0;
   let [card, owns, broken, returns, takesIn] = [false, false, false, false, true];
   let gives: Type = NONE;
   let apart = false;
@@ -135,12 +138,17 @@ function read(code: string, kept: Set<number>): { code: string; notes: string[] 
   const rowOf = (type: Type): string => (type.k === 'at' ? 'F64' : type.k === 'real' ? `F${type.size * 8}` : `${(type as Whole).signed ? 'I' : 'U'}${sizeOf(type) * 8}`);
   const load = (where: string, type: Type): string => (type.k === 'whole' && type.size === 8 ? `L${type.signed ? 'L' : 'U'}(${held(where, type)})` : `${rowOf(type)}[${held(where, type)}]`);
   const store = (type: Type, where: string, what: string): string => {
+    // What makes a struct is done once, and not again for each of its fields.
+    if (type.k === 'made' && !/^\w+$/.test(what)) { const one = temp(); return `${one}=${what},${store(type, where, one)}`; }
     if (type.k === 'made') return [...type.fields.values()].map((one, n) => store(one.type, `${where}+${one.at}`, `${what}[${n}]`)).join();
     return type.k === 'whole' && type.size === 8 ? `SL(${held(where, type)},${what})` : `${rowOf(type)}[${held(where, type)}]=${what}`;
   };
   const place = (where: string, type: Type): Val => ({ at: where, type, code: number(type) || type.k === 'at' ? load(where, type) : where });
+  /** An address that is kept or handed on is looked at, where an index led to it. */
+  const near = (one: Val): string => (one.reach ? `NEAR(${one.at})` : one.at!);
   /** A row stands for the address of its first. */
-  const plain = (one: Val): Val => (one.type.k === 'row' ? { code: one.at!, type: at(one.type.fixed ? fixed(one.type.of) : one.type.of) } : one);
+  const first = (one: Val): Val => ({ code: one.at!, type: at(one.type.fixed ? fixed((one.type as { of: Type }).of) : (one.type as { of: Type }).of), reach: one.reach });
+  const plain = (one: Val): Val => (one.type.k === 'row' ? { ...first(one), code: near(one), reach: 0 } : one);
   /** What is to be kept as a value of its own, so that a change of the one is no change of the other. */
   const taken = (one: Val): string => {
     const { type } = one;
@@ -176,9 +184,15 @@ function read(code: string, kept: Set<number>): { code: string; notes: string[] 
     const four = was.k === 'real' ? `FI(${c})` : c;
     return known({ code: size === 4 ? (signed ? `(${four}|0)` : `(${was.k === 'real' ? `FL(${c})` : c}>>>0)`) : signed ? `(${four}<<${32 - size * 8}>>${32 - size * 8})` : `(${four}&${size === 1 ? 255 : 65535})`, type: to }, value);
   };
-  const moved = (p: Val, by: Val, sign: string, line: number): Val => {
-    const of = (p.type as { of: Type }).of, size = sizeOf(of) || no('counting on from an address of no type', line);
-    return { code: by.value === undefined ? `(${p.code}${sign}${by.code}*${size})` : by.value === 0 ? p.code : `(${p.code}${sign}${num(by.value * size, INT).code})`, type: p.type };
+  /** An address so many on. It is looked at here if it is to be kept, and not where it is used at once (`index`): a read or a write looks at it
+   *  anyway, and sees all that one index can do, but for one of 64 bits or on what is large. */
+  const moved = (p: Val, by: Val, sign: string, line: number, index = false): Val => {
+    const { type } = p, size = sizeOf((type as { of: Type }).of) || no('counting on from an address of no type', line), had = p.reach ?? 0;
+    const [far, how] = by.value === undefined ? [Infinity, `${by.code}*${size}`] : [Math.abs(by.value * size), num(by.value * size, INT).code];
+    if (far === 0) return { code: p.code, type, reach: had };
+    if (far <= (index ? 0x7fffffff : 64)) return { code: `(${p.code}${sign}${how})`, type, reach: had + (index ? 1 : 0) };
+    if (sizeOf(by.type) === 8 || had + size >= 16) return { code: `STEP(${p.code},${sign === '-' ? '-' : ''}${how})`, type };
+    return index ? { code: `(${p.code}${sign}${how})`, type, reach: had + size } : { code: `NEAR(${p.code}${sign}${how})`, type };
   };
   const truth = (code: string, value?: boolean): Val => known({ code: `(${code}?1:0)`, test: code, type: BOOL }, value === undefined ? undefined : Number(value));
   const worked = (left: Val, op: string, right: Val, line: number): Val => {
@@ -229,6 +243,7 @@ function read(code: string, kept: Set<number>): { code: string; notes: string[] 
    *  is written before it looks where: `first` is what is done ahead for that, and `whole` says that `make` asks nothing of what was there. */
   const change = (to: Val, make: (was: Val) => Val, line: number, { before = false, first = '', whole = false } = {}): Val => {
     const type = to.type;
+    changes++;
     if (type.fixed) return slip('This is const, and is not written again.', line);
     if (type.k === 'list' && to.name) return { code: `PUT(${to.name},${cast(make(to), type).code},${sizeOf(type.of)})`, type };
     if (type.k === 'row' || type.k === 'list') return no(`writing a whole ${said(type)} at once`, line);
@@ -250,7 +265,7 @@ function read(code: string, kept: Set<number>): { code: string; notes: string[] 
   };
   /** Where a variable is, as a number: one that is JavaScript's own lies in memory at the next reading. */
   const address = (one: Val, line: number, what: string): string => {
-    if (one.at) return one.at;
+    if (one.at) return near(one);
     if (one.of?.from === undefined) return no(what, line);
     kept.add(one.of.from);
     return '0';
@@ -259,17 +274,23 @@ function read(code: string, kept: Set<number>): { code: string; notes: string[] 
   // ---- Expressions, from what binds least to what binds most -----------------------------------------------------------------------------
   const expression = (): Val => {
     let one = assignment();
-    while (took(',')) { const then = assignment(); one = { code: `(${one.drop ?? one.code},${then.code})`, drop: `${one.drop ?? one.code},${then.drop ?? then.code}`, type: then.type }; }
+    while (took(',')) { const then = assignment(); one = { code: `(${one.drop ?? one.code},${then.type.k === 'made' && !light(then.type) ? then.code : taken(then)})`, drop: `${one.drop ?? one.code},${then.drop ?? then.code}`, type: then.type }; }
     return one;
   };
   const assignment = (): Val => {
-    const line = next.line, left = conditional();
-    if (took('=')) { const right = is('{') ? no('a list in braces that is written to a variable', line) : assignment(); return change(left, () => right, line, { whole: true }); }
+    const line = next.line, had = changes, left = conditional(), still = changes === had;
+    if (took('=')) {
+      const right = is('{') ? no('a list in braces that is written to a variable', line) : plain(assignment());
+      // A field of a variable is found before what is written there is worked out, and that may put another struct in its place.
+      if (!left.name?.endsWith(']') || right.value !== undefined || changes === had) return change(left, () => right, line, { whole: true });
+      const by = temp();
+      return change(left, () => ({ code: by, type: right.type }), line, { first: `${by}=${right.code},` });
+    }
     const right_ = is('>') && words[i + 1]?.text === '>=' && words[i + 1]!.glued;
     if (!right_ && (next.kind !== 'sign' || !/^([-+*/%&|^]|<<)=$/.test(next.text))) return left;
     const op = right_ ? (go(), go(), '>>') : go().text.slice(0, -1), right = plain(assignment());
-    // What is known already, or stands under a name, is the same whenever it is looked at.
-    if (right.value !== undefined || right.name) return change(left, (was) => worked(was, op, right, line), line);
+    // What is known already is the same whenever it is looked at, and so is a variable where nothing on the left changes one.
+    if (right.value !== undefined || (right.name && still)) return change(left, (was) => worked(was, op, right, line), line);
     const by = temp();
     return change(left, (was) => worked(was, op, { code: by, type: right.type }, line), line, { first: `${by}=${right.code},` });
   };
@@ -333,12 +354,16 @@ function read(code: string, kept: Set<number>): { code: string; notes: string[] 
     for (;;) {
       const line = next.line;
       if (took('[')) {
-        const which = expression();
+        const had = changes;
+        let which = expression(), ahead = '';
         want(']');
         if (which.type.k !== 'whole') return no(`a place counted by ${said(which.type)}`, line);
-        const from = one.type.k === 'list' ? begins(one) : plain(one);
+        const from = one.type.k === 'list' ? begins(one) : one.type.k === 'row' ? first(one) : one;
         if (from.type.k !== 'at') return no(`“[” after ${said(one.type)}`, line);
-        one = place(moved(from, which, '+', line).code, from.type.of);
+        // Where a vector's numbers lie is asked once the index is known: what works it out may have made the vector longer.
+        if (one.type.k === 'list' && one.name && changes !== had) { const by = temp(); ahead = `${by}=${which.code},`; which = { code: by, type: which.type }; }
+        const { code, reach } = moved(from, which, '+', line, true);
+        one = { ...place(ahead ? `(${ahead}${code})` : code, from.type.of), reach };
       } else if (is('.') || is('->')) {
         const arrow = go().text === '->', name = named();
         if (arrow && one.type.k !== 'at') return slip(`“->” is for an address, and this is ${said(one.type)}: write “.”.`, line);
@@ -348,7 +373,7 @@ function read(code: string, kept: Set<number>): { code: string; notes: string[] 
         const field = type.k === 'made' ? type.fields.get(name) : undefined;
         if (!field) return no(`“.${name}” of ${said(type)}`, line);
         const own = type.fixed ? fixed(field.type) : field.type, n = [...(type as Made).fields.keys()].indexOf(name);
-        if (arrow || one.at) one = place(`(${arrow ? one.code : one.at}+${field.at})`, own);
+        if (arrow || one.at) one = { ...place(`(${arrow ? one.code : one.at}+${field.at})`, own), reach: arrow ? 0 : one.reach };
         else one = { code: `${one.code}[${n}]`, type: own, ...(one.name ? { name: `${one.name}[${n}]`, of: one.of } : {}) };
       } else if (is('++') || is('--')) {
         const op = go().text[0]!;
@@ -360,9 +385,10 @@ function read(code: string, kept: Set<number>): { code: string; notes: string[] 
   /** What is asked of a std::vector by name. */
   const asksList = (one: Val, type: Extract<Type, { k: 'list' }>, name: string, line: number): Val => {
     want('(');
+    changes++;
     const all = list(')'), size = sizeOf(type.of), first = begins(one);
     const wants = (n: number) => { if (all.length !== n) slip(`“${name}” of a vector takes ${n}, and is given ${all.length}.`, line); };
-    const changes = () => { if (type.fixed || !one.name) slip('This vector is const, and is not changed.', line); };
+    const writes = () => { if (type.fixed || !one.name) slip('This vector is const, and is not changed.', line); };
     const [p, v] = [temp(), temp()];
     // These look at the vector twice, and what makes one is to be called once.
     if (!one.name && (name === 'end' || name === 'back')) return no(`“${name}” of a vector that has no name`, line);
@@ -374,11 +400,11 @@ function read(code: string, kept: Set<number>): { code: string; notes: string[] 
       case 'front': return wants(0), place(first.code, (first.type as { of: Type }).of);
       case 'back': return wants(0), place(`(${first.code}+(${one.code}.n-1)*${size})`, (first.type as { of: Type }).of);
       case 'at': return wants(1), place(`AT(${one.code},${cast(all[0]!, ULONG).code},${size})`, (first.type as { of: Type }).of);
-      case 'push_back': return wants(1), changes(), { code: `(${v}=${taken(cast(all[0]!, type.of))},${p}=PUSH(${one.code},${size}),${store(type.of, p, v)})`, type: NONE };
-      case 'pop_back': return wants(0), changes(), { code: `POP(${one.code},${size})`, type: NONE };
-      case 'clear': return wants(0), changes(), { code: `RESIZE(${one.code},0,${size})`, type: NONE };
+      case 'push_back': return wants(1), writes(), { code: `(${v}=${taken(cast(all[0]!, type.of))},${p}=PUSH(${one.code},${size}),${store(type.of, p, v)})`, type: NONE };
+      case 'pop_back': return wants(0), writes(), { code: `POP(${one.code},${size})`, type: NONE };
+      case 'clear': return wants(0), writes(), { code: `RESIZE(${one.code},0,${size})`, type: NONE };
       case 'resize':
-        changes();
+        writes();
         if (all.length !== 1 && all.length !== 2) wants(1);
         return { code: `RESIZE(${[one.code, cast(all[0]!, ULONG).code, size, ...filling(type.of, all[1])].join()})`, type: NONE };
       default: return no(`“${name}” of a vector`, line);
@@ -440,6 +466,7 @@ function read(code: string, kept: Set<number>): { code: string; notes: string[] 
       return type === DIM3 ? sizes(all, line) : all.length === 1 && number(type) ? cast(all[0]!, type, true) : no(`“${text}” made of ${all.length}`, line);
     }
     if (!took('(')) return unknown(text, line);
+    changes++;
     return called(text, list(')'), line);
   };
   const sizes = (all: Val[], line: number): Val => (all.length > 3 ? slip(`dim3 takes three at most, and is given ${all.length}.`, line) : { code: `[${[0, 1, 2].map((n) => (all[n] ? cast(all[n]!, UINT).code : 1)).join()}]`, type: DIM3 });
@@ -455,17 +482,18 @@ function read(code: string, kept: Set<number>): { code: string; notes: string[] 
       if (card && symbol.outside && symbol.value === undefined) return slip(`“${text}” is a variable of the host, and a kernel cannot reach it. Give it to the kernel as it is started.`, line);
       if (!takesIn && !symbol.outside && symbol.value === undefined && (symbol.depth ?? 0) < depth) return slip(`“${text}” is outside this function, which says with [] that it takes in nothing. Write [&], or give it.`, line);
       if (symbol.value !== undefined) return { ...num(symbol.value, symbol.type), of: symbol };
-      if (symbol.type.k === 'does') { want('('); return { code: `${symbol.name}(${handedOver(list(')'), symbol.type.takes, text, line).join()})`, type: symbol.type.gives }; }
+      if (symbol.type.k === 'does') { want('('), changes++; return { code: `${symbol.name}(${handedOver(list(')'), symbol.type.takes, text, line).join()})`, type: symbol.type.gives }; }
       return symbol.at ? { ...place(symbol.at, symbol.type), of: symbol } : { code: symbol.name!, name: symbol.name!, type: symbol.type, of: symbol };
     }
     const { kernel, takes, gives: back, host, device } = symbol.made;
+    changes++;
     let how = '';
     if (took('<<<')) {
       if (!kernel || card) return slip(kernel ? 'A kernel is started by the host, and not by a kernel.' : `“${text}” is no kernel: only one that is marked __global__ is started on a card.`, line);
       const [grid, , size] = [cast(conditional(), DIM3), want(','), cast(conditional(), DIM3)];
       if (is(',')) return no('starting a kernel with more than a grid and a block', line);
       want('>'), want('>'), want('>');
-      how = `${grid.code},${size.code}`;
+      how = `${taken(grid)},${taken(size)}`;
     } else if (kernel) return slip(`“${text}” is a kernel, and is started with <<<blocks, threads>>>.`, line);
     else if (card ? !device : !host) return slip(card ? `“${text}” is a function of the host, and a kernel cannot call it. Mark it __device__ for that.` : `“${text}” is marked __device__, and only a kernel can call it.`, line);
     want('(');
@@ -511,14 +539,21 @@ function read(code: string, kept: Set<number>): { code: string; notes: string[] 
       if (!number(a.type) || !same(a.type, b.type)) return slip(`“${text}” takes two of one type, and is given ${said(loose(a.type))} and ${said(loose(b.type))}.`, line);
       return { code: `${bare === 'max' ? 'MAX' : 'MIN'}(${a.code},${b.code})`, type: loose(a.type) };
     }
-    if (bare === 'abs' && all.length === 1 && all[0]!.type.k === 'whole' && sizeOf(all[0]!.type) <= 4) return { code: `(abs(${cast(all[0]!, INT).code})|0)`, type: INT };
-    if (bare === 'abs' && all[0]?.type.k === 'real' && text === 'abs') return slip('“abs” may be the one for whole numbers alone. Write fabsf for a float, and fabs for a double.', line);
+    // Those of std have one for each type, and so has the plain name where C's own header is asked for by its old name.
+    const each = text !== bare || includes.has('math.h') || (bare === 'abs' && includes.has('stdlib.h')), of = all[0]?.type;
+    if (/^(ll?)?abs$/.test(bare) && all.length === 1 && of?.k === 'whole') {
+      const long = bare !== 'abs' || of.size === 8;
+      if (bare === 'abs' && !of.signed && of.size >= 4) return slip(`“${text}” has none for ${said(loose(of))}, which is never below 0.`, line);
+      if (long && bare === 'abs' && !each) return slip('“abs” may be the one for int alone, which would cut a long short. Write std::abs.', line);
+      return long ? { code: `abs(${cast(all[0]!, LONG).code})`, type: LONG } : { code: `(abs(${cast(all[0]!, INT).code})|0)`, type: INT };
+    }
+    if (bare === 'abs' && of?.k === 'real' && !each) return slip('“abs” may be the one for whole numbers alone. Write fabsf for a float, and fabs for a double.', line);
     const single = bare.endsWith('f') && Object.hasOwn(MATHS, bare.slice(0, -1)), name = bare === 'abs' ? 'fabs' : single ? bare.slice(0, -1) : bare;
     const maths = Object.hasOwn(MATHS, name) ? MATHS[name] : undefined;
     if (maths) {
       wants(maths[0]);
       // sqrtf is of floats, sqrt of doubles, and std::sqrt of what it is given.
-      const type = single || (text !== bare && all.every((one) => one.type.k === 'real' && one.type.size === 4)) ? FLOAT : DOUBLE;
+      const type = single || (each && all.every((one) => one.type.k === 'real' && one.type.size === 4)) ? FLOAT : DOUBLE;
       const code = `${maths[1]}(${all.map((one) => cast(one, type).code).join()})`;
       return { code: type === FLOAT ? `fround(${code})` : code, type };
     }
@@ -619,7 +654,7 @@ function read(code: string, kept: Set<number>): { code: string; notes: string[] 
         want('<');
         const of = pointers(typeName().type);
         want('>');
-        if ((of.k === 'whole' && of.bool) || !(number(of) || of.k === 'at' || (of.k === 'made' && light(of)))) return no(`std::vector<${said(of)}>`, line);
+        if ((of.k === 'whole' && of.bool) || same(of, DIM3) || !(number(of) || of.k === 'at' || (of.k === 'made' && light(of)))) return no(`std::vector<${said(of)}>`, line);
         type = { k: 'list', of };
       } else if (took('struct')) {
         const name = named();
@@ -639,6 +674,8 @@ function read(code: string, kept: Set<number>): { code: string; notes: string[] 
   const pointers = (type: Type): Type => { let one = type; while (took('*')) { one = at(one); if (took('const')) one = fixed(one); } return one; };
   const rows = (type: Type): Type => {
     if (!took('[')) return type;
+    // Each would begin as 1, 1, 1, and here a row begins as nothing in particular.
+    if (same(type, DIM3)) return no('a row of dim3', next.line);
     // One whose length is not written has as many as it is given.
     if (took(']')) return { k: 'row', n: 0, of: type };
     const n = expression();
@@ -666,7 +703,7 @@ function read(code: string, kept: Set<number>): { code: string; notes: string[] 
         const each = pointers(base), field = named();
         if (is('(') || is('=') || is('{')) return no(is('(') ? 'a function inside a struct' : 'a field that is given something at once', line);
         const whole = rows(each);
-        if (Number.isNaN(sizeOf(whole)) || sizeOf(whole) === 0) return no(`${said(whole)} inside a struct`, line);
+        if (Number.isNaN(sizeOf(whole)) || sizeOf(whole) === 0 || same(whole, DIM3)) return no(`${said(whole)} inside a struct`, line);
         add(type, field, whole);
       } while (took(','));
       want(';');
@@ -680,6 +717,7 @@ function read(code: string, kept: Set<number>): { code: string; notes: string[] 
   const braces = (where: string, type: Type, into: string[]): void => {
     const { line } = next;
     want('{');
+    if (same(type, DIM3)) return void into.push(`${store(DIM3, where, sizes(list('}'), line).code)};`);
     into.push(`ZERO(${where},${sizeOf(type)},${card});`);
     const places = type.k === 'row' ? Array.from({ length: type.n }, (_, n) => ({ at: n * sizeOf(type.of), type: type.of })) : type.k === 'made' ? [...type.fields.values()] : [{ at: 0, type }];
     for (let n = 0; !took('}'); n++) {
@@ -785,7 +823,9 @@ function read(code: string, kept: Set<number>): { code: string; notes: string[] 
       if (is('{') || (is('=') && words[i + 1]?.text === '{')) {
         took('='), go();
         const all = list('}');
-        if (type.k !== 'made') first = all.length > 1 ? slip(`“${name}” takes one, and is given ${all.length}.`, line) : all[0] ?? num(0, INT);
+        if (same(type, DIM3)) first = sizes(all, line);
+        else if (type.k === 'made' && all.length > type.fields.size) return slip(`There is room for ${type.fields.size} here, and more are given.`, line);
+        else if (type.k !== 'made') first = all.length > 1 ? slip(`“${name}” takes one, and is given ${all.length}.`, line) : all[0] ?? num(0, INT);
         else first = { code: `[${[...type.fields.values()].map((field, n) => (all[n] ? cast(all[n]!, field.type).code : 0)).join()}]`, type };
       } else if (took('=')) first = assignment();
       else if (took('(')) {

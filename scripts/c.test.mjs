@@ -138,6 +138,21 @@ test('an access outside its own allocation is caught on both sides, also where a
   stopped('int *a; printf("%d", *a);', '', /points at nothing/);
 });
 
+test('an index of any size, and a pointer moved any way, leads into no other allocation', () => {
+  const two = 'int *a = (int *)malloc(1 << 20), *b = (int *)malloc(1 << 20); b[0] = 3;';
+  const far = /reached far past its memory|led far out of its memory/;
+  for (const wild of [
+    'a[262144 + (1 << 30)] = 5;', 'int i = 262144 + (1 << 30); a[i] = 5;', 'unsigned i = 262144u + (3u << 30); a[i] = 5;', 'b[-262144 - (1 << 30)] = 5;',
+    'long i = 262144 + 17179869184L; a[i] = 5;', 'size_t i = 1099511627776; a[i] = 5;', '*(a + 262144 + (1 << 30)) = 5;', 'int *p = &a[262144 + (1 << 30)]; *p = 5;',
+    'int *p = a + 262144; for (int i = 0; i < 64; i++) { p += 1 << 28; *b = 3; } *p = 5;', 'int *p = a; for (int i = 0; i < 64; i++) p = &p[1 << 28]; *p = 5;',
+    'double2 *p = (double2 *)a; p[65536 + (1 << 28)].x = 5;', 'int *none = nullptr; none[1 << 30] = 5;',
+  ]) stopped(`${two} ${wild} printf("%d", b[0]);`, 'struct double2 { double x, y; };', wild.includes('none') ? /points at nothing|far/ : far);
+  stopped(...kernel('int i = 256 + (1 << 30); a[i] = 1;'), far);
+  stopped(...kernel('int i = 256 + (1 << 30); atomicAdd(&a[i], 1);'), far);
+  // Whatever stays inside is as it was, from either end and by any type of number.
+  assert.equal(line(`${two} int *p = a + 262144; size_t last = 262143; a[last] = 4; p--; char i = 1; int t[2][3] = {{1, 2, 3}, {4, 5, 6}}; int *row = t[i]; printf("%d %d %d %d", *p, p[-0], row[i], *(&t[1][2] - 3));`), '4 4 5 3');
+});
+
 test('a whole number of 64 bits past 2^53, or an unsigned one below 0, stops the program and is never wrong in silence', () => {
   assert.equal(line('long a = 94906265; printf("%ld", a * a);'), '9007199136250225');
   stopped('long a = 3000000000; printf("%ld", a * a);', '', /not run in the page yet: a whole number of 64 bits that is past 2\^53/, 1);
@@ -259,6 +274,44 @@ test('what is written is worked out before where it goes, as C++ has had it sinc
   assert.equal(line('int n = 1; auto more = [&]() { n = 10; return 5; }; n += more(); printf("%d", n);'), '15');
   assert.equal(line('int a[4] = {}, i = 0; a[i] = ++i; a[i + 1] += i++; printf("%d %d %d %d", a[0], a[1], a[2], a[3]);'), '0 1 0 1');
   assert.equal(line('std::vector<int> v(1); auto grow = [&]() { v.push_back(3); return 4; }; v[0] = grow(); printf("%d %d", v[0], v[1]);'), '4 3');
+});
+
+test('what is written is looked at before anything on the left changes it', () => {
+  assert.equal(line('int a[4] = {}, i = 0; a[i++] += i; printf("%d %d %d", a[0], a[1], i);'), '0 0 1');
+  assert.equal(line('int2 p[2] = {}; int i = 0; p[i++].x += i; p[i--].y -= i; printf("%d %d %d", p[0].x, p[1].y, i);'), '0 -1 0');
+  assert.equal(line('int2 p = make_int2(1, 2), q = make_int2(3, 4); p.x = (p = q).y; printf("%d %d", p.x, p.y);'), '4 4');
+  assert.equal(line('std::vector<int> v(1, 7); auto grow = [&]() { v.push_back(8); return 1; }; printf("%d", v[grow()]);'), '8');
+  assert.equal(line('int2 a, b = make_int2(1, 2); int n = 0; a = (n++, b); a.x = 5; printf("%d %d", b.x, n);'), '1 1');
+});
+
+test('a function that gives a struct is called once, wherever the struct is put', () => {
+  const make = 'int2 make(int x) { printf("made "); return make_int2(x, 2); }\nvoid more(int2 *p) { p->x++; }';
+  assert.equal(line('int2 p = make(1); more(&p); int2 row[2] = {make(5), make(6)}; printf("%d %d %d", p.x, row[0].x, row[1].y);', make), 'made made made 2 5 2');
+});
+
+test('abs gives the type C++ gives, and so do the others when their header has one for each type', () => {
+  assert.equal(line('long a = -7; long b = std::abs(a) / 2 * 2; printf("%ld %ld %ld %ld", b, std::abs(a), labs(a), std::abs(-3000000000L));'), '6 7 7 3000000000');
+  assert.equal(line('short s = -7; printf("%d %d %.1f %.1f", std::abs(s) / 2, abs(-7) / 2, std::abs(-7.0f) / 2, std::fabs(-7) / 2);'), '3 3 3.5 3.5');
+  refused('unsigned a = 7; printf("%u", std::abs(a));', '', /“std::abs” has none for unsigned int/);
+  refused('size_t a = 7; printf("%zu", std::abs(a));', '', /“std::abs” has none for unsigned long/);
+  refused('long a = -7; printf("%ld", abs(a));', '', /may be the one for int alone.*std::abs/);
+  const root = (header) => run(`#include <cstdio>\n#include <${header}>\nint main() { printf("%.12f", sqrt(2.0f)); }`).output;
+  assert.deepEqual([root('cmath'), root('math.h')], ['1.414213562373', '1.414213538170']);
+});
+
+test('more in the braces of a struct than it has room for is refused, as in a row', () => {
+  refused('float2 p = {1, 2, 3};', '', /There is room for 2 here, and more are given/);
+  refused('float2 p{1, 2, 3}; float2 *q = &p;', '', /There is room for 2 here, and more are given/);
+  assert.equal(line('float2 p = {1}, q{}; printf("%g %g %g", p.x, p.y, q.x);'), '1 0 0');
+});
+
+test('a dim3 has 1 where nothing is given, and starts a kernel wherever it lies', () => {
+  const [, before] = kernel('atomicAdd(a, 1);');
+  const count = (grid, outside = '') => line(`int *a, h[1]; cudaMalloc(&a, 4); cudaMemset(a, 0, 4); ${grid} cudaMemcpy(h, a, 4, cudaMemcpyDeviceToHost); printf("%d", h[0]);`, `${outside}\n${before}`);
+  assert.equal(count('dim3 g = {2}; k<<<g, 4>>>(a);'), '8');
+  assert.equal(count('dim3 g{2, 3}, *p = &g; p->y = 2; k<<<g, 4>>>(a);'), '16');
+  assert.equal(count('k<<<g, 4>>>(a);', 'const dim3 g(3);'), '12');
+  for (const [body, outside] of [['dim3 g[2];'], ['std::vector<dim3> g(2);'], ['', 'struct both { dim3 grid; int n; };']]) refused(body, outside, /not run in the page yet: .*dim3/);
 });
 
 test('printf fills up a whole number to as many digits as it is asked for, in any base', () => {

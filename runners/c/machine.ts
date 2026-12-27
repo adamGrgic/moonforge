@@ -5,6 +5,8 @@
 //
 // A pointer is one number: which allocation it was made from, times 2^32, and the place in memory. So a read or a write is held to the very
 // allocation its pointer came from, and one that leaves it is caught even where another begins right there. What is given back is shut.
+// Only every sixteenth number is an allocation's (GAP). An index of 32 bits on what is 8 bytes or less leads less than 16 numbers away, and so
+// to a number that is nobody's, with nothing more to look at. What could lead further is looked at as it is worked out (NEAR and STEP).
 
 export type Print = (text: string) => void;
 /** What came of a program: what it ended with, and in words why, where it did not come to its end. */
@@ -13,7 +15,7 @@ export interface Ended { exit: number; errors: string }
 /** What a translated program calls the machine's own by: all that `given` below holds. */
 export const NAMES = [
   'I8', 'U8', 'I16', 'U16', 'I32', 'U32', 'F32', 'F64', 'H1', 'H2', 'H4', 'H8', 'D1', 'D2', 'D4', 'D8', 'L', 'UL', 'LL', 'LU', 'SL', 'DIV', 'REM', 'LDIV', 'LREM', 'BY', 'FI', 'FL',
-  'MAX', 'MIN', 'FMAX', 'FMIN', 'APART', 'own', 'back', 'ZERO', 'COPY', 'READ', 'PRINT', 'WORDS', 'VEC', 'LIKE', 'KEEP', 'RESIZE', 'PUSH', 'POP', 'PUT', 'SWAP', 'AT', 'SAME', 'SORT', 'LAUNCH', 'HANDED',
+  'MAX', 'MIN', 'FMAX', 'FMIN', 'APART', 'NEAR', 'STEP', 'own', 'back', 'ZERO', 'COPY', 'READ', 'PRINT', 'WORDS', 'VEC', 'LIKE', 'KEEP', 'RESIZE', 'PUSH', 'POP', 'PUT', 'SWAP', 'AT', 'SAME', 'SORT', 'LAUNCH', 'HANDED',
   'now', 'clock', 'calls', 'ends', 'stop', 'fround', 'imul', 'sqrt', 'abs', 'floor', 'ceil', 'DOWN', 'FROM', 'HOSTS', 'CARDS', 'refused',
 ];
 
@@ -42,7 +44,7 @@ export function machine(print: Print, chance: number) {
   const notYet = (what: string): never => stop(1, `This part of C++ is not run in the page yet: ${what}.`);
 
   // ---- Memory: the host's 64 MB, and the card's 64 MB after them -------------------------------------------------------------------------
-  const MB = 1 << 20, ROOM = 128 * MB, IDS = 1 << 20, UP = 4294967296, DOWN = 1 / UP;
+  const MB = 1 << 20, ROOM = 128 * MB, IDS = 1 << 21, GAP = 16, UP = 4294967296, DOWN = 1 / UP;
   const HOST = 1, CARD = 2, BOTH = 3, GONE = 4;
   const bytes = new ArrayBuffer(ROOM);
   const I8 = new Int8Array(bytes), U8 = new Uint8Array(bytes), I16 = new Int16Array(bytes), U16 = new Uint16Array(bytes);
@@ -51,7 +53,7 @@ export function machine(print: Print, chance: number) {
   const FROM = new Uint32Array(IDS), HOSTS = new Uint32Array(IDS), CARDS = new Uint32Array(IDS);
   const SIZE = new Uint32Array(IDS), WHOLE = new Uint32Array(IDS), KIND = new Uint8Array(IDS);
   const old = new Uint32Array(IDS);
-  let [fresh, oldest, olds] = [1, 0, 0];
+  let [fresh, oldest, olds] = [GAP, 0, 0];
   const next = [64, 64 * MB], end = [64 * MB, ROOM];
   const spared: Map<number, number[]>[] = [new Map(), new Map()];
   const idOf = (p: number) => (p * DOWN) | 0;
@@ -66,12 +68,12 @@ export function machine(print: Print, chance: number) {
     }
     // A number that was given back rests a while before it is used again, so that a pointer kept too long is seen to be one.
     let id = fresh;
-    if (olds > 4096 || fresh === IDS) {
-      if (!olds) notYet('more than a million pieces of memory at once');
+    if (olds > 4096 || fresh === IDS - GAP) {
+      if (!olds) notYet('more than 131,000 pieces of memory at once');
       id = old[oldest]!;
       oldest = (oldest + 1) % IDS;
       olds--;
-    } else fresh++;
+    } else fresh += GAP;
     FROM[id] = at;
     SIZE[id] = size;
     WHOLE[id] = whole;
@@ -94,6 +96,7 @@ export function machine(print: Print, chance: number) {
   };
   const refused = (p: number, size: number, card: boolean): never => {
     const at = p >>> 0, id = idOf(p), kind = KIND[id];
+    if (id % GAP) return stop(139, 'Something reached far past its memory, by billions of bytes.');
     if (!id || !kind) return stop(139, 'Something followed a pointer that points at nothing.');
     if (kind === GONE) return stop(139, 'Something used memory after it was given back.');
     if (!card && kind === CARD) return stop(139, 'The host touched memory of the card. Copy it with cudaMemcpy first.');
@@ -117,6 +120,11 @@ export function machine(print: Print, chance: number) {
   };
   /** How many of `size` bytes lie between two addresses. Of two pieces of memory C++ does not say, and it would lead from the one into the other. */
   const APART = (p: number, from: number, size: number): number => (idOf(p) === idOf(from) ? Math.trunc((p - from) / size) + 0 : stop(1, 'One address was taken from another, and the two lie in different pieces of memory. C++ does not say what comes of that.'));
+  const lost = (): never => stop(139, 'An address was led far out of its memory, by billions of bytes.');
+  /** An address that is kept or handed on, once it is seen to be still of an allocation, so that no two ways add up to another one. */
+  const NEAR = (p: number): number => (idOf(p) % GAP ? lost() : p);
+  /** An address moved by any number of bytes at all. */
+  const STEP = (p: number, by: number): number => (idOf(p + by) !== idOf(p) ? lost() : NEAR(p + by));
   /** What a block of the program holds of its own, given back as it ends. */
   const own = (held: Held[], size: number, card: boolean): number => { const p = room(size, card ? CARD : HOST); held.push(p); return p; };
   const back = (held: Held[], to: number): void => { while (held.length > to) { const one = held.pop()!; release(typeof one === 'number' ? one : one.at); } };
@@ -464,7 +472,7 @@ export function machine(print: Print, chance: number) {
     run,
     given: {
       I8, U8, I16, U16, I32, U32, F32, F64, H1, H2, H4, H8, D1, D2, D4, D8, L, UL, LL, LU, SL, DIV, REM, LDIV, LREM, BY, FI, FL, MAX, MIN, FMAX, FMIN,
-      APART, own, back, ZERO, COPY, READ, PRINT, WORDS, VEC, LIKE, KEEP, RESIZE, PUSH, POP, PUT, SWAP, AT, SAME, SORT, LAUNCH, HANDED, now, clock, calls, ends, stop,
+      APART, NEAR, STEP, own, back, ZERO, COPY, READ, PRINT, WORDS, VEC, LIKE, KEEP, RESIZE, PUSH, POP, PUT, SWAP, AT, SAME, SORT, LAUNCH, HANDED, now, clock, calls, ends, stop,
       fround, imul, sqrt, abs, floor, ceil, DOWN, FROM, HOSTS, CARDS, refused,
     },
   };
