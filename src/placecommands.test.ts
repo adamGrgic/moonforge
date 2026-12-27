@@ -132,6 +132,7 @@ function started() {
   app.contexts.add({ id: 'not-typing', name: 'While nothing is typed', depth: 1, applies: (at) => (at as unknown as { typed?: boolean } | null)?.typed !== true });
   const said: string[] = [];
   let chosen: readonly string[] = [];
+  let repeats = false;
   let maps = 0;
   const notices: { text: string; action?: { label: string; run: () => void } }[] = [];
   const add = app.toasts.add.bind(app.toasts);
@@ -148,6 +149,7 @@ function started() {
     treeOf,
     reveal: (id) => bench.open(id),
     chosenLines: () => chosen,
+    repeats: () => repeats,
     returning: (go) => go(),
     entered: () => {},
   });
@@ -174,8 +176,8 @@ function started() {
     elsewhere: (role: string | null = 'main') => void (has = role === null ? body : { tagName: 'BUTTON', closest: (which: string) => (which.includes(`role="${role}"`) ? {} : null) }),
     at: () => (has as Row).line ?? null,
     lines: () => asItIs().map((one) => one.line),
-    /** A key pressed where the keyboard is: the kit runs what it is bound to there, which is answered. */
-    press: (keys: string) => app.pressed(keys, has as Element)?.command ?? null,
+    /** A key pressed where the keyboard is, or one that is held and says so again: the kit runs what it is bound to there, which is answered. */
+    press: (keys: string, again = false) => ((repeats = again), app.pressed(keys, has as Element)?.command ?? null),
     menu: (line: string, item: string) => {
       const which = menuOf(line);
       const one = which && [...app.menus.get(which)!.items(line)].find((each) => 'id' in each && each.id === item);
@@ -417,6 +419,35 @@ test('Delete pressed again before the keyboard is on the next line takes nothing
   await on.settle();
   assert.equal(on.press('delete'), 'line.remove', 'and once it is there, that line is what it takes');
   await on.settle();
+});
+
+test('a key that is held deletes one thing, and pressed anew the next', async () => {
+  const on = started();
+  on.go(on.line.adderFolder);
+  on.press('delete');
+  await on.settle();
+  const [was, next] = [on.everything(), on.at()];
+  assert.equal(next, lineOf('loops', `f-${LIST}`));
+  for (let n = 0; n < 30; n++) {
+    assert.equal(on.press('delete', true), 'line.remove', 'the key is still taken, so that nothing else hears it');
+    await on.settle();
+  }
+  assert.deepEqual([on.everything(), on.at(), on.notices.length], [was, next, 1]);
+  on.press('delete');
+  await on.settle();
+  assert.deepEqual([on.lines().includes(next!), on.notices.length], [false, 2]);
+});
+
+test('the key that deletes a project asks nothing while it is held', async () => {
+  const on = started();
+  on.go(on.line.project);
+  on.press('alt+shift+delete', true);
+  on.press('delete', true);
+  await on.settle();
+  assert.deepEqual(asked, []);
+  on.press('alt+shift+delete');
+  await on.settle();
+  assert.deepEqual(asked, ['Delete Mine?']);
 });
 
 test('Undo puts a thing back in its own part, also where another part was gone to since', async () => {

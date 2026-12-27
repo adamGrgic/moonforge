@@ -99,3 +99,11 @@ export function lineContext({ contexts }: Pick<MoonGlass, 'contexts'>): string {
   contexts.add({ id: ON_LINE, name: 'On a line of Projects', depth: (plain()?.depth ?? 1) + 1, applies: (at, keys) => (plain()?.applies(at, keys) ?? !typesText(at)) && heldLine(at) !== null });
   return ON_LINE;
 }
+
+/** Whether the key that is heard now is one still held down. The kit hands a command no key, so this hears each before the kit does. An
+ *  event has no phase once it was heard by all, so what a pointer or a menu asks for while a key is held is never taken for its repeat. */
+export function repeatsOn(page: Pick<EventTarget, 'addEventListener'>): () => boolean {
+  let last: KeyboardEvent | null = null;
+  page.addEventListener('keydown', (event) => void (last = event as KeyboardEvent), { capture: true });
+  return () => last !== null && last.eventPhase !== 0 && last.repeat;
+}

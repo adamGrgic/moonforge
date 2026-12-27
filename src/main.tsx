@@ -51,6 +51,7 @@ import { classic, info } from './info.ts';
 import { isBlank, isPage, LEVEL, PAGE, PAGE_PANELS, pageDock, pagesOf } from './page.ts';
 import { pageTabs, type PageTabs } from './pagetabs.tsx';
 import { keptTabs } from './tabbed.ts';
+import { repeatsOn } from './keyboard.ts';
 import { placeCommands } from './placecommands.ts';
 import { pageIndex } from './pageindex.ts';
 import { pageChrome } from './pagechrome.ts';
@@ -629,7 +630,7 @@ const app: Template = {
     document.addEventListener('visibilitychange', looked);
     const called = document.title;
     helper.listen(() => (document.title = helper.unread ? `(${helper.unread}) ${document.title.replace(/^\(\d+\) /, '')}` : document.title.replace(/^\(\d+\) /, '') || called));
-    const { staying, tidyNow, newLessons } = placeCommands({ app, bench, places, kept, say, bind, acts: () => helper.app.acts, offerTidy: !SEE, treeOf, reveal, chosenLines: () => chosenLines, returning: (go) => tabbing.returning(go), entered: () => hall?.entered() });
+    const { staying, tidyNow, newLessons } = placeCommands({ app, bench, places, kept, say, bind, acts: () => helper.app.acts, offerTidy: !SEE, treeOf, reveal, chosenLines: () => chosenLines, repeats: repeatsOn(window), returning: (go) => tabbing.returning(go), entered: () => hall?.entered() });
     // Code from an answer goes into the file of its kind that is open, or into a new one where there is none.
     const put = (kind: Code, ending?: string) => (code: string) => {
       const open = bench.shown[kind];

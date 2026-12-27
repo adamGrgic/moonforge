@@ -36,6 +36,8 @@ export interface PlacesOn {
   reveal: (id: string) => void;
   /** The lines of the tree chosen together, in the order they are drawn. */
   chosenLines: () => readonly string[];
+  /** Whether the key that is heard is one still held down, which says itself again some thirty times a second. */
+  repeats: () => boolean;
   /** Goes to another place, where it was left (tabbing.ts). */
   returning: (go: () => void) => void;
   /** Told once a workspace was gone to by its name. */
@@ -317,13 +319,16 @@ export function placeCommands(on: PlacesOn): { staying: (go: () => void) => void
     if (!menu || (only && menu !== only)) return;
     for (const one of app.menus.get(menu)!.items(line)) if ('run' in one && one.id === item) return void one.run?.();
   };
+  // The keyboard is on the next line once one was deleted, so a key that is held would go on down the tree: it takes one, and the next is
+  // for a press anew. The key is still taken, so that nothing else hears its repeats.
+  const once = (run: () => void) => () => (on.repeats() ? undefined : run());
   // The sheet of keys is made of these names, so each says what its key does and where. Each has a key, and none is for the palette alone.
   app.commands.add({ id: 'line.rename', name: 'Rename the line the keyboard is on, under Projects…', run: onLine('rename', 'Rename takes one line at a time.') });
-  app.commands.add({ id: 'line.remove', name: 'Delete the line the keyboard is on, under Projects', run: onLine('remove', 'Delete takes one line at a time.') });
+  app.commands.add({ id: 'line.remove', name: 'Delete the line the keyboard is on, under Projects', run: once(onLine('remove', 'Delete takes one line at a time.')) });
   app.commands.add({ id: 'line.copy', name: 'Copy the line the keyboard is on, under Projects', run: onLine('copy', 'Copy takes one line at a time.') });
   app.commands.add({ id: 'line.notebook', name: 'See the line the keyboard is on, under Projects, as a notebook', run: onLine('notebook', 'A notebook is of one line at a time.') });
   app.commands.add({ id: 'line.project.rename', name: 'Rename the project the keyboard is on, under Projects…', run: onLine('rename', 'Rename takes one line at a time.', 'project') });
-  app.commands.add({ id: 'line.project.remove', name: 'Delete the project the keyboard is on, under Projects…', run: onLine('remove', 'Delete takes one line at a time.', 'project') });
+  app.commands.add({ id: 'line.project.remove', name: 'Delete the project the keyboard is on, under Projects…', run: once(onLine('remove', 'Delete takes one line at a time.', 'project')) });
   bind({ 'f2': 'line.rename', 'delete': 'line.remove', 'alt+shift+d': 'line.copy', 'alt+m': 'line.notebook', 'alt+shift+m': 'line.project.rename', 'alt+shift+delete': 'line.project.remove' }, lineContext(app));
   const NEW = { assembly: 'Assembly file…', shader: 'Shader…', recipe: 'Recipe…', program: 'Program…', folder: 'Folder…' } as const;
   const KINDS = ['assembly', 'shader', 'recipe', 'program', 'folder'] as const;

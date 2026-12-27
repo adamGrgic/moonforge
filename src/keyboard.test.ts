@@ -9,7 +9,7 @@ import { MoonGlass } from '../../moonglass/src/core/app.ts';
 import { dock, group } from '../../moonglass/src/core/dock.ts';
 import { beforeLine } from './before.ts';
 import { lineOf, projectLine } from './dropping.ts';
-import { landOn, type Landing, lineContext, menuOf, ON_LINE } from './keyboard.ts';
+import { landOn, type Landing, lineContext, menuOf, ON_LINE, repeatsOn } from './keyboard.ts';
 import { newLine } from './newlessons.ts';
 import { sectionLine } from './page.ts';
 
@@ -112,4 +112,24 @@ test('a line has the menu of what it is, and a section, an output, old lessons a
   assert.deepEqual([sectionLine(1), sectionLine(1, lineOf('p-1', 'l-loop')), `${lineOf('p-1', 'loop')}:registers`, beforeLine('p-1', null), beforeLine('p-1', 'f-1'), newLine('p-1', 'numbers'), '', null].map(menuOf), Array(8).fill(null));
   // The tree asks the same of a line as the keys do, so that no key does what the line's own menu has not.
   assert.match(readFileSync(new URL('./projects.tsx', import.meta.url), 'utf8'), /lineMenu=\{\(node\) => menuOf\(node\.id\)\}/);
+});
+
+test('a key repeats only while the press that says so is heard, and a press anew or a pointer after it does not', () => {
+  // A page's event has a phase for as long as it is being heard; node's own has none between two that hear it.
+  let first: ((event: unknown) => void) | null = null;
+  const repeats = repeatsOn({ addEventListener: (kind: string, hears: unknown, how?: unknown) => (assert.deepEqual([kind, how], ['keydown', { capture: true }], 'heard before the kit, which hears it last'), void (first = hears as typeof first)) });
+  assert.equal(repeats(), false, 'before any key');
+  const heard: boolean[] = [];
+  const press = (repeat: boolean) => {
+    const event = { repeat, eventPhase: 1 };
+    first!(event);
+    event.eventPhase = 3;
+    heard.push(repeats());
+    event.eventPhase = 0;
+  };
+  for (const repeat of [false, true, true]) press(repeat);
+  assert.equal(repeats(), false, 'and a command that is chosen by a pointer while the key is held is done');
+  press(false);
+  assert.deepEqual(heard, [false, true, true, false]);
+  assert.match(readFileSync(new URL('./main.tsx', import.meta.url), 'utf8'), /repeats: repeatsOn\(window\)/);
 });
