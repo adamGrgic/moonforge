@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import type { Notices } from './notices.ts';
-import { settledNotice, UNDO_MS } from './notices.ts';
+import { settledNotice, UNDO_MS, wayBack } from './notices.ts';
 
 type Shown = { text: string; ms: number; action: { label: string; run: () => void } };
 
@@ -47,6 +47,20 @@ test('settling a second update leaves one notice, the newer one, and its Undo is
   const there = notices();
   settledNotice(there, 'Sets is kept as you had it', () => {});
   assert.equal(here.shown.size, 1, 'another window’s notices are left alone');
+});
+
+test('the way back from a lesson that is leaned on is two short lines and a short button, a long name cut and whole in the tip', () => {
+  const near = wayBack('1 · Read one order', '3 · What a token is', 'AI Fundamentals, Talking to a model');
+  assert.deepEqual(near, { text: 'You came here from 1 · Read one order', label: 'Go back', tip: 'You came here from 1 · Read one order. This lesson, 3 · What a token is, is in AI Fundamentals, Talking to a model.' });
+  const long = '12 · What a model is asked before anybody trusts it with an order';
+  const far = wayBack(long, 'Tokens', 'AI Fundamentals, Talking to a model');
+  assert.equal(far.text, 'You came here from 12 · What a model is asked befo…');
+  assert.ok(far.tip.includes(long), 'the whole name is in the tip');
+  // A notice is 380 pixels wide, with its button and its cross in it: what is left holds some 35 letters a line.
+  for (const { text } of [near, far]) assert.ok(text.length <= 52, text);
+  const main = readFileSync(new URL('main.tsx', import.meta.url), 'utf8');
+  assert.match(main, /wayBack\(was, name, [^\n]*\n[^\n]*toasts\.add\(text, \{ ms: 0, action: \{ label, /);
+  assert.match(main, /setAttribute\('data-tip', tip\)/);
 });
 
 // Each call of the kit's notices in the app's source, from `toasts.add(` to the parenthesis that closes it.

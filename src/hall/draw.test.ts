@@ -1,13 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { floorOf, glides, MARK_PATHS, movingOf, SHAPE_PATHS, TILE, tileIn, typeAt, WAITING } from './draw.ts';
+import type { HallFile } from './file.ts';
 import { MARKS, SHAPES } from './file.ts';
 import { layHall, MOST } from './lay.ts';
 import type { Order, Shift } from './model.ts';
 import { hallModel, SHIFT } from './model.ts';
 import type { Result } from './results.ts';
 import { AGAIN, LATER } from './says.ts';
-import { CAR, READ, READINGS, ROLES, SORTED, works } from './small.ts';
+import { CAR, JUDGE, PIPE, READ, READINGS, ROLES, SORTED, works } from './small.ts';
 
 const HALL = layHall(CAR, ROLES, works().now()!.projects);
 const now = works().now()!;
@@ -125,6 +126,26 @@ test('every name of the file is in the hall as words, and all of it lies within 
       if (tag === 'path') continue;
       const [x, y] = [Number(one.x), Number(one.y)];
       assert.ok(x >= 0 && y >= 0 && x + Number(one.width ?? 0) <= HALL.wide * t && y + Number(one.height ?? 0) <= HALL.high * t);
+    }
+  }
+});
+
+/** A factory whose stations and gate have the longest names a file may have, of one word or of several. */
+const long = (name: string): HallFile => ({ ...CAR, line: CAR.line.map((one) => ({ ...one, name })), areas: { ...CAR.areas, inspect: { ...CAR.areas['inspect']!, name } } });
+
+test('no name of a station touches the gate, its name or its sign, at any tile, in either factory and with the longest names there may be', () => {
+  for (const file of [CAR, PIPE, ...['Abcdefghijklmnopqrstuvwx', 'Final assembly of it all', 'Mmmmmmmmmmm mmmmmmmmmmmm'].map(long)]) {
+    const here = works([JUDGE], file).now()!;
+    const hall = layHall(file, ROLES, here.projects);
+    const { machine, name } = hall.areas.find((one) => one.id === 'inspect')!;
+    for (let t = TILE.least; t <= TILE.most; t += 0.25) {
+      const [type, all] = [typeAt(t), floorOf(hall, here, t, null)];
+      // As large as letters can be: as wide as they are high, and with room for what hangs under a line and stands over it.
+      const wordsAt = (lines: readonly string[]) => all.filter((one) => one.tag === 'text' && lines.includes(one.text!)).map((one) => ({ y: Number(one.at.y) - type, foot: Number(one.at.y) + 0.3 * type }));
+      const gate = [machine.y * t - 3, ...wordsAt(name.lines).filter((one) => one.y > machine.y * t).map((one) => one.y)];
+      const names = hall.stations.flatMap((one) => wordsAt(one.name.lines)).filter((one) => one.y < machine.y * t);
+      assert.ok(names.length >= file.line.length);
+      for (const { foot } of names) assert.ok(foot + 2 < Math.min(...gate), `${file.name}, ${name.lines.join(' ')} at a tile of ${t}: a name ends at ${foot}, and the gate begins at ${Math.min(...gate)}`);
     }
   }
 });

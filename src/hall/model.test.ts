@@ -150,10 +150,10 @@ test('with nothing built a person reads an order in four minutes and misreads no
   assert.deepEqual(Object.keys(model.measures(end)), ALWAYS);
   assert.deepEqual(model.meta.measures.map((one) => one.name), ALWAYS);
   assert.deepEqual(model.notKnown, [
-    { name: 'orders misread', says: 'Not known until this is built: Build sheet count.' },
-    { name: 'cars with a fault', says: 'Not known until this is built: Cars of known answer.' },
-    { name: 'faults that left', says: 'Not known until this is built: Count of misses.' },
-    { name: 'good ones held back', says: 'Not known until this is built: Count of misses.' },
+    { name: 'orders misread', step: 'orders.sheet' },
+    { name: 'cars with a fault', step: 'inspect.known' },
+    { name: 'faults that left', step: 'inspect.score' },
+    { name: 'good ones held back', step: 'inspect.score' },
   ]);
 });
 
@@ -174,15 +174,14 @@ test('sheet alone counts the orders misread, and that is none while a person rea
   assert.equal(ended(hall({ 'orders.sheet': true }), 1)['orders misread'], 0);
 });
 
-test('known alone counts the cars with a fault, and score alone says why it can count nothing', () => {
+test('known alone counts the cars with a fault, and score alone can count nothing, which no step still to be built will count', () => {
   const known = hall({ 'inspect.known': true });
   const end = played(known, 1);
   assert.equal(known.measures(end)['cars with a fault'], end.counts.faulty);
   assert.ok(!('faults that left' in known.measures(end)));
   const score = hall({ 'inspect.score': true });
   assert.deepEqual(Object.keys(ended(score, 1)), ALWAYS);
-  const says = 'Not known: there is no car whose answer is known.';
-  assert.deepEqual(score.notKnown.filter((one) => one.says === says).map((one) => one.name), ['faults that left', 'good ones held back']);
+  assert.deepEqual(score.notKnown.filter((one) => one.step === null).map((one) => one.name), ['faults that left', 'good ones held back']);
 });
 
 test('judge alone calls cars, and each leaves all the same', () => {
@@ -381,5 +380,4 @@ test('in another factory only the names change', () => {
   const [cars, others] = [hall(withSteps(STEPS)), hall(withSteps(STEPS), pipes)];
   assert.deepEqual(others.meta.measures.map((one) => one.name), cars.meta.measures.map((one) => one.name.replace('cars', 'pipes')));
   assert.deepEqual(Object.values(ended(others, 1)), Object.values(ended(cars, 1)));
-  assert.equal(hall({ 'inspect.score': true }, pipes).notKnown.at(-1)!.says, 'Not known: there is no pipe whose answer is known.');
 });

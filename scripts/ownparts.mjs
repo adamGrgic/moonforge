@@ -1,6 +1,7 @@
 // ownparts.mjs <folder of data> [<index.json>]   says how the lessons in each part of somebody's own stand to what ships now: as they ship
-//                                                already, older and to be brought up as the app next starts, or kept as they are since
-//                                                something in them is theirs, and which kind of thing (docs/decisions/0040)
+//                                                already, older and to be brought up as the app next starts, to be turned then into the
+//                                                lesson that took their place (docs/decisions/0039), or kept as they are since something in
+//                                                them is theirs, and which kind of thing (docs/decisions/0040)
 //
 // The folder is the app's (MOONFORGE_DATA), or a copy of it: what is kept is in its folder kept/, a file for each name. It is read and
 // never written, and nothing else is asked, so it may be run while the app is. What ships is this repository's own courses, unless the
@@ -36,7 +37,9 @@ export function standingsOf(kept, courses) {
   // Each tree is read before what ships is known, for as it knows that it takes it up.
   const trees = parts.map((part) => [part.id, treeIn(store, part)]);
   teach(courses, true);
-  return trees.map(([part, tree]) => ({ part, lessons: tree.standings() })).filter((one) => one.lessons.length);
+  // An old lesson another took the place of is turned as the app starts, unless that one stands in a part of theirs already.
+  const turns = (tree, lesson) => tree.olds.some(({ old, into }) => old === lesson && !trees.some(([, each]) => each.hasLesson(into)));
+  return trees.map(([part, tree]) => ({ part, lessons: tree.standings().map((one) => (one.how === 'gone' && turns(tree, one.lesson) ? { ...one, how: 'turns' } : one)) })).filter((one) => one.lessons.length);
 }
 
 /** That, line by line. */
@@ -46,12 +49,14 @@ export function saidOf(all) {
   const many = (n, one, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
   const counted = (lessons) => {
     const of = (how) => lessons.filter((one) => one.how === how).length;
-    return `${many(lessons.length, 'lesson')}: ${of('ships')} as they ship, ${of('older')} to be brought up, ${of('theirs')} kept, ${of('gone')} that ship no longer`;
+    return `${many(lessons.length, 'lesson')}: ${of('ships')} as they ship, ${of('older')} to be brought up, ${of('turns')} to be turned, ${of('theirs')} kept, ${of('gone')} that ship no longer`;
   };
   for (const { part, lessons } of all) {
     lines.push(`${part}: ${counted(lessons)}`);
     const older = lessons.filter((one) => one.how === 'older').map((one) => one.lesson);
     if (older.length) lines.push(`  to be brought up: ${older.join(', ')}`);
+    const turned = lessons.filter((one) => one.how === 'turns').map((one) => one.lesson);
+    if (turned.length) lines.push(`  to be turned: ${turned.join(', ')}`);
     for (const one of lessons.filter((each) => each.how === 'theirs')) lines.push(`  kept: ${one.lesson} (${Object.keys(KINDS).filter((what) => one.theirs.includes(what)).map((what) => KINDS[what]).join(', ')})`);
     const gone = lessons.filter((one) => one.how === 'gone').map((one) => one.lesson);
     if (gone.length) lines.push(`  ship no longer: ${gone.join(', ')}`);
@@ -59,7 +64,8 @@ export function saidOf(all) {
   lines.push(`${many(all.length, 'part')} of their own, ${counted(every)}`);
   const kinds = Object.entries(KINDS).map(([what, says]) => [every.filter((one) => one.theirs.includes(what)).length, says]).filter(([n]) => n);
   if (kinds.length) lines.push(`Kept for: ${kinds.map(([n, says]) => `${says} (${n})`).join(', ')}`);
-  lines.push(every.some((one) => one.how === 'older') ? 'They are brought up as the app next starts.' : 'Nothing is left to bring up.');
+  const does = [['older', 'brought up'], ['turns', 'turned']].filter(([how]) => every.some((one) => one.how === how)).map(([, what]) => what);
+  lines.push(does.length ? `They are ${does.join(' or ')} as the app next starts.` : 'Nothing is left to bring up.');
   return lines;
 }
 

@@ -3,7 +3,7 @@
 // badly: every place is given here. Pure. The file is taken to be right: what is wrong with one is said before it comes here.
 //
 //   the top wall   the Order office, over the entrance, and the Compute room beside it
-//   the names      of the stations, each over its own, on two levels where they are too long to stand side by side
+//   the names      of the stations, each over its own, on two levels where they are too long to stand side by side, and a free row
 //   the line       entrance, stations, Quality gate, dock
 //   below it       three places: the arm has the one under its station, what comes in and the Floor assistant the others
 //   the end        a person's own projects, plain benches in rows of three
@@ -123,7 +123,8 @@ const BENCH = 2;
 const OWN_HIGH = 1 + BENCH + 1;
 
 /** The names of the stations, over the line from row `top` on, and the first row under them. Side by side where each has room on one line;
- *  else every second one a level higher, so that each has the room up to the middle of the stations beside its own. */
+ *  else every second one a level higher, so that each has the room up to the middle of the stations beside its own. The names of one level
+ *  all begin on its first row, whether they are one line long or more. */
 function over(line: LaidFile['line'], at: readonly number[], top: number): { names: Name[]; under: number } {
   const pitch = Math.min(...at.slice(1).map((x, i) => x - at[i]!));
   const beside = Math.min(LONGEST + 1, 2 * Math.floor((pitch - 1) / 2));
@@ -133,7 +134,7 @@ function over(line: LaidFile['line'], at: readonly number[], top: number): { nam
   const highest = (level: number) => Math.max(0, ...lines.filter((_, i) => single || i % 2 === level).map((one) => one.length));
   const [near, far] = [highest(0), single ? 0 : highest(1)];
   const under = top + far + near;
-  const names = lines.map((one, i) => named(one, held(at[i]! + STATION / 2 - w / 2, 1, MOST.wide - 1 - w), (single || i % 2 === 0 ? under : under - near) - one.length, w));
+  const names = lines.map((one, i) => named(one, held(at[i]! + STATION / 2 - w / 2, 1, MOST.wide - 1 - w), single || i % 2 === 0 ? under - near : top, w));
   return { names, under };
 }
 
@@ -152,8 +153,9 @@ export function layHall(file: LaidFile, roles: Roles, tree: readonly LaidProject
   const at = file.line.map((_, i) => FIRST + Math.round((i * (LAST - FIRST)) / (file.line.length - 1)));
   const { names, under } = over(file.line, at, wall + AREA_HIGH + 1);
 
-  // The gate stands a row higher and a row lower than a station, with the line between its fittings.
-  const row = under + 1;
+  // The gate stands a row higher and a row lower than a station, with the line between its fittings. A free row is over it: the name of the
+  // last station reaches across to it, and would run into it.
+  const row = under + 2;
   const station = (x: number, w = STATION): Box => ({ x, y: row, w, h: STATION });
   const gate: Box = { x: GATE.x, y: row - 1, w: GATE.w, h: STATION + 2 };
   const [above, below] = [{ ...gate, h: 2 }, { ...gate, y: gate.y + gate.h - 2, h: 2 }];

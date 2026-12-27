@@ -92,6 +92,19 @@ test('paused, hidden or behind another tab, ten seconds pass with no step, no fr
   rests(all, 'seen again, and paused still');
 });
 
+test('the transport bar says the minute, by the name it has all through the hall, and is sought and read as before', () => {
+  const all = hall();
+  all.shifts.look();
+  all.shifts.see(true);
+  const player = all.shifts.player!;
+  const line = player.timeline!;
+  assert.equal(line.label!(8), `Minute 8 of ${SHIFT}`);
+  line.seek(120);
+  assert.deepEqual([player.at(), line.at(), line.from(), line.to()], [120, 120, 0, SHIFT]);
+  player.restart();
+  assert.equal(line.at(), 0);
+});
+
 test('by the keys alone it plays, steps and pauses, and then rests', () => {
   const all = hall();
   all.shifts.look();

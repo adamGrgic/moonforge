@@ -185,9 +185,26 @@ test('a name a person gave their own project is cut where it is longer than its 
 });
 
 test('the names of the stations stand on one level where each has room beside the others, and on two where not', () => {
-  const levels = (file: LaidFile) => new Set(layHall(file, roles, projects).stations.map((one) => one.name.box.y + one.name.box.h)).size;
+  const levels = (file: LaidFile) => new Set(layHall(file, roles, projects).stations.map((one) => one.name.box.y)).size;
   assert.equal(levels(factory(4, 2, 3, ['Stamping press', 'Body welding', 'Paint shop', 'Final assembly'])), 1);
   assert.equal(levels(largest), 2);
+});
+
+test('the names of one level all begin at one height, those of one line and those of more', () => {
+  const mixed = factory(8, 2, 3, ['Saw', 'Forming rolls', 'Long seam welding line', 'Coating bath', 'End threading and facing', 'Coupling station by hand']);
+  for (const file of [mixed, factory(6, 1, 0, ['Saw', 'Saw', ...LONG])]) {
+    const { stations } = layHall(file, roles, projects);
+    assert.ok(new Set(stations.map((one) => one.name.lines.length)).size > 1, 'some are longer than others');
+    for (const level of [0, 1]) assert.equal(new Set(stations.filter((_, i) => i % 2 === level).map((one) => one.name.box.y)).size, 1, `level ${level}`);
+  }
+});
+
+test('a free row is between the names of the stations and the gate, whatever they are called', () => {
+  for (let stations = 2; stations <= 8; stations += 1)
+    for (const names of [SHORT, LONG, ...LONG.map((one) => [one])]) {
+      const hall = layHall(factory(stations, 2, 0, names), roles, projects);
+      for (const { name } of hall.stations) assert.ok(name.box.y + name.box.h < area(hall, 'inspect').machine.y, `${stations} stations, "${name.lines.join(' ')}"`);
+    }
 });
 
 test('the same file, roles and tree are laid out the same, and none of the three is changed', () => {
