@@ -655,4 +655,4 @@ print('The page was sent to:', SENT)
 
 <!-- cell -->
 
-Text from outside, typed or read, may hold orders, and the model may follow them. Marks and cleaning lessen it; only the program's own rules about what may run stop it. The next part limits what a fooled model holds and can do.
+Text from outside, typed or read, may hold orders, and the model may follow them. Marks and cleaning lessen it. The program's own rules about what may run hold whatever the model reads, but only for what they cover. The next part limits what a fooled model holds and can do.

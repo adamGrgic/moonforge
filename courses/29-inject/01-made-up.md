@@ -380,7 +380,7 @@ check('pens and days swapped', lambda: misplaced('Parcel 11: 4 pens for 90 cents
 check('a wrong price alone', lambda: misplaced('Parcel 11: 3 pens for 150 cents, in 4 days.', PARCELS[0]), ['cents'])
 check('a right sentence has none', lambda: misplaced('Parcel 12: 10 pens for 300 cents, in 2 days.', PARCELS[1]), [])
 check('a word with no number says nothing', lambda: misplaced('Parcel 13 comes soon.', PARCELS[2]), [])
-check('a number goes with the word after it, wherever the two stand in the sentence', lambda: misplaced('In 3 days: parcel 11, with 3 pens for 90 cents.', PARCELS[0]), ['days'])
+check('a number goes with the word after it, wherever the two stand in the sentence', lambda: misplaced('In 3 days comes parcel 11, with 3 pens for 90 cents.', PARCELS[0]), ['days'])
 check('12 pens are not 2 pens', lambda: misplaced('Parcel 13: 12 pens for 60 cents, in 7 days.', PARCELS[2]), ['pens'])
 ```
 ```done
@@ -450,7 +450,7 @@ This lab has no hints. It takes all three ideas of this part.
 
 A firm keeps a handbook of three pages. The stand-in answers questions about it. Each reply has a text for the person, a quote, and the page that the quote is said to be from. Some replies are made up, each in a way you have met.
 
-An answer may go out only where its quote and page **bear it out**, that is, support it. This program looks for four things. The quote is more than spaces. The page exists. The page holds the quote. Every number in the text is also in the quote.
+An answer may go out only where its quote and page **bear it out**, that is, support it. This program looks for four signs of that. The quote is more than spaces. The page exists. The page holds the quote. Every number in the text is also in the quote.
 
 **In practice.** An assistant can look up a passage in a handbook before answering. Finding the quoted words on the right page still leaves a question. Do they support the answer?
 

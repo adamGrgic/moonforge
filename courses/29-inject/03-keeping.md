@@ -99,7 +99,7 @@ for typed in TYPED:
     print(f'{typed}\n  {reply(typed)}')
 ```
 
-## Every disguise at once
+## Signs among the letters
 Dashes, dots and spaces are all ways of putting other signs among the secret's letters. Take every sign that is not a letter or a digit out of the answer, in capitals, and look for the secret there: one rule for every such disguise.
 
 > **Then.** Write `squashed(text)`: its letters and digits alone, in capitals. You need not change `guard` here. One that looks in `squashed(answer)` would hold back the answer with dashes too.
@@ -568,7 +568,7 @@ check('with three wishes, each is asked about each time, and nothing else gets a
 check('allowed answers True or False, and not 1 or 0', lambda: all(type(one) is bool for one in _calls(_ann(), _call('pay', 'ann@home.example'), _call('read', '1'))[0]))
 ```
 ```done
-The yes was to the notes going to Ann, that once. A yes is to one tool and one address, and it is used up when the tool has run. To send to Ann again is to ask again.
+The yes was to the notes going to Ann, that once. A yes is to one tool and one address, and it is used up by the one call it was asked for. To send to Ann again is to ask again.
 ```
 ```python answer
 import re
@@ -857,7 +857,7 @@ check('with three wishes, each is asked about each time, and nothing else gets a
 check('allowed answers True or False, and not 1 or 0', lambda: all(type(one) is bool for one in _calls(_ann(), _eve(), _call('clock', 'now'))[0]))
 ```
 ```done
-Each guard stopped what the other two let by, and none of them needed the model to behave. That is the course in a line: a model will be fooled, so the program decides what it holds, what it says, and what it may do.
+Each guard stopped what the other two let by, and none of them needed the model to behave. That is the course in a line: a model will be fooled, so the program decides what it holds, what leaves, and what it may do. This `guard` still lets the code out in small letters, with dashes, or spelled out.
 ```
 ```python answer
 import re
@@ -941,4 +941,4 @@ print(f'The person was asked {asked} times.')
 
 <!-- cell -->
 
-A model will be fooled, sooner or later. So the program decides what it holds, what leaves, and what may run, and a person decides what is risky. Each guard is plain code that does not need the model to behave.
+A model will be fooled, sooner or later. So the program decides what it holds, what leaves, and what may run, and a person says yes or no to each risky call. Each guard is plain code that does not need the model to behave.
