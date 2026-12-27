@@ -408,6 +408,7 @@ export function machine(print: Print, chance: number) {
   const clock = (): number => performance.now();
   const calls = {
     puts: (p: number) => (print(`${READ(p)}\n`), 1),
+    putchar: (one: number) => ((one & 255) > 127 ? notYet('putchar of a part of a letter that takes more than one') : (print(String.fromCharCode(one & 127)), one & 127)),
     malloc: (size: number) => allot(size, HOST),
     calloc: (n: number, size: number) => { const p = allot(n * size, HOST); if (p) ZERO(p, n * size, false); return p; },
     free: (p: number) => { if (p && (isCard(p) || !release(p))) stop(134, 'free was given an address that malloc did not give, or gave and has back already.'); },

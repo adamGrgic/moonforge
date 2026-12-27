@@ -10,6 +10,7 @@
 
 import { machine, NAMES } from './machine.ts';
 import { AUTO, BOOL, CHAR, DOUBLE, FLOAT, INT, LONG, MOMENT, NONE, UINT, ULONG, add, at, close, common, fixed, light, loose, number, recast, reckoned, said, same, sizeOf, struct, wholeOf, type Given, type Made, type Type, type Whole } from './types.ts';
+import { slipOf, vectorSlip, type Stands } from './names.ts';
 import { Unread, notYet as no, wordsOf, type Token } from './words.ts';
 
 export type Translated = { code: string; notes: string[] } | { says: string; line: number };
@@ -24,8 +25,9 @@ const PLAIN_C = 'This one needs a compiler. It is a program in C, and the page r
 /** An expression: its code, and where it can be written, the address (`at`) or JavaScript's own name (`name`) it is at. `value` is what it
  *  is where that is known already, `test` its code as true or false, `drop` its code where nobody takes what it gives, and `words` what is
  *  written where it is words of the program. `over`: nothing comes after it. `reach`: how many allocations' numbers an index may have led it
- *  away, where nothing has looked at that yet (machine.ts, GAP). */
-interface Val { code: string; type: Type; at?: string; name?: string; value?: number; test?: string; drop?: string; words?: string; over?: boolean; of?: Sym; reach?: number }
+ *  away, where nothing has looked at that yet (machine.ts, GAP). `braced`: what stands in a list in braces, which is no value until it is
+ *  known what is wanted there (`cast`). */
+interface Val { code: string; type: Type; at?: string; name?: string; value?: number; test?: string; drop?: string; words?: string; over?: boolean; of?: Sym; reach?: number; braced?: Val[] }
 /** A name of the program. `from` is the word it was made at, `depth` which function in a function it is of. */
 interface Sym { type: Type; at?: string; name?: string; value?: number; outside?: boolean; from?: number; depth?: number; made?: Made_ }
 interface Made_ { gives: Type; takes: Given[]; kernel: boolean; host: boolean; device: boolean; written: boolean }
@@ -46,13 +48,13 @@ const NAMED: Record<string, Type> = {
   int8_t: wholeOf(1, true), uint8_t: UCHAR, int16_t: wholeOf(2, true), uint16_t: wholeOf(2, false), int32_t: INT, uint32_t: UINT, int64_t: LONG, uint64_t: ULONG,
 };
 const SIZES = ['unsigned', 'signed', 'char', 'short', 'int', 'long'];
-const MARKS = ['const', 'constexpr', 'static', 'inline', '__forceinline__', 'struct', '__global__', '__device__', '__host__', '__shared__', 'std::vector'];
+const MARKS = ['const', 'constexpr', 'volatile', 'static', 'inline', '__forceinline__', 'struct', '__global__', '__device__', '__host__', '__shared__', 'std::vector'];
 const PLACES: Record<string, [string, string, string]> = { threadIdx: ['T.x', 'T.y', 'T.z'], blockIdx: ['T.bx', 'T.by', 'T.bz'], blockDim: ['now.size[0]', 'now.size[1]', 'now.size[2]'], gridDim: ['now.grid[0]', 'now.grid[1]', 'now.grid[2]'] };
 const NUMBERS: Record<string, number> = { cudaMemcpyHostToHost: 0, cudaMemcpyHostToDevice: 1, cudaMemcpyDeviceToHost: 2, cudaMemcpyDeviceToDevice: 3, cudaMemcpyDefault: 4, cudaSuccess: 0, cudaErrorInvalidValue: 1, cudaErrorMemoryAllocation: 2, cudaErrorInvalidConfiguration: 9 };
 const ANY = at(NONE), LOOK = at(fixed(NONE)), LETTERS = at(fixed(CHAR)), ANYS = at(ANY);
 /** Calls that are plain functions of the machine: what they take, and what they give. Only the host may make them. */
 const PLAIN: Record<string, [Type[], Type]> = {
-  puts: [[LETTERS], INT], malloc: [[ULONG], ANY], calloc: [[ULONG, ULONG], ANY], free: [[ANY], NONE], exit: [[INT], NONE],
+  puts: [[LETTERS], INT], putchar: [[INT], INT], malloc: [[ULONG], ANY], calloc: [[ULONG, ULONG], ANY], free: [[ANY], NONE], exit: [[INT], NONE],
   cudaMalloc: [[ANYS, ULONG], INT], cudaFree: [[ANY], INT], cudaMemcpy: [[ANY, LOOK, ULONG, INT], INT], cudaMemset: [[ANY, INT, ULONG], INT],
   cudaDeviceSynchronize: [[], INT], cudaGetLastError: [[], INT], cudaPeekAtLastError: [[], INT], cudaGetErrorString: [[INT], LETTERS],
   cudaGetDeviceCount: [[at(INT)], INT], cudaSetDevice: [[INT], INT], cudaGetDeviceProperties: [[at(PROP), INT], INT],
@@ -63,12 +65,21 @@ const MATHS: Record<string, [number, string]> = { sqrt: [1, 'sqrt'], fabs: [1, '
 /** Which header must be asked for before a name may be used. */
 const HEADERS: [RegExp, string[]][] = [
   [/^(cuda[A-Z]|make_|atomic[A-Z]|__(global|device|host|shared|syncthreads|shfl)|(threadIdx|blockIdx|blockDim|gridDim|dim3|u?int[23]|float[234]|uchar4)$)/, ['cuda_runtime.h']],
-  [/^(printf|puts)$/, ['cstdio', 'stdio.h', 'iostream']],
+  [/^(printf|puts|putchar)$/, ['cstdio', 'stdio.h', 'iostream']],
   [/^std::vector$/, ['vector']],
   [/^std::sort$/, ['algorithm', 'functional']],
   [/^std::chrono::/, ['chrono']],
 ];
 const NOT_KNOWN = ['switch', 'case', 'goto', 'try', 'throw', 'using', 'namespace', 'template', 'class', 'enum', 'union', 'typedef', 'new', 'delete', 'operator', 'virtual', '__constant__', '__managed__', 'static_assert', 'static_cast', 'reinterpret_cast', 'std::cout', 'std::string', 'std::array'];
+/** Every name that is here for any program, for what is misspelled to be held to. */
+const HERE = [
+  ...Object.keys(NAMED), ...SIZES, ...MARKS, ...Object.keys(PLACES), ...Object.keys(NUMBERS), ...Object.keys(PLAIN), ...NOT_KNOWN, ...Object.keys(MATHS).flatMap((one) => [one, `${one}f`, `std::${one}`]),
+  ...['max', 'min', 'abs', 'swap', 'sort'].map((one) => `std::${one}`), 'max', 'min', 'abs', 'labs', 'llabs', 'printf', ...Object.keys(CARDS_OWN).filter((one) => /\d$/.test(one)).map((one) => `make_${one}`),
+  ...['Add', 'Sub', 'Min', 'Max', 'Exch', 'CAS'].map((one) => `atomic${one}`), '__syncthreads', '__shfl_down_sync', '__shfl_up_sync',
+  'if', 'else', 'for', 'while', 'do', 'return', 'break', 'continue', 'sizeof', 'true', 'false', 'nullptr', 'NULL',
+];
+/** Whether a type is `auto`, or an address of one. */
+const guessed = (type: Type): boolean => type.k === 'auto' || (type.k === 'at' && guessed(type.of));
 
 /** The program as JavaScript, or why not. `file` is its name, where it has one. */
 export function translated(code: string, file = ''): Translated {
@@ -109,7 +120,23 @@ function read(code: string, kept: Set<number>): { code: string; notes: string[] 
   let shared: number[] | null = null;
 
   const slip = (what: string, line = next.line): never => { throw new Unread(what, line); };
-  const unknown = (what: string, line: number): never => (NOT_KNOWN.includes(what) ? no(`“${what}”`, line) : slip(`“${what}” is not known here. It is missing above, or it is a part of C++ that is not run in the page yet.`, line));
+  /** What the program makes outside every function, also further down than here. */
+  const below = (): Set<string> => {
+    let deep = 0;
+    const all = new Set<string>();
+    words.forEach(({ kind, text }, n) => {
+      const [before, after] = [words[n - 1], words[n + 1]];
+      if (kind === 'sign') deep += '({['.includes(text) ? 1 : ')}]'.includes(text) ? -1 : 0;
+      else if (!deep && kind === 'name' && after && '(=;[,{'.includes(after.text) && (before?.kind === 'name' || before?.text === '*' || before?.text === '&')) all.add(text);
+    });
+    return all;
+  };
+  /** Says of a name that is not known that it is a slip, where that can be told. */
+  const spelled = (what: string, stands: Stands, line: number): void => {
+    const why = slipOf(what, stands, { have: [...scopes.flatMap((one) => [...one.keys()]), ...structs.keys(), ...HERE], below: below(), includes });
+    if (why) slip(`“${what}” is not known here. ${why}`, line);
+  };
+  const unknown = (what: string, line: number, stands: Stands = 'type'): never => (NOT_KNOWN.includes(what) ? no(`“${what}”`, line) : spelled(what, stands, line), slip(`“${what}” is not known here. It is missing above, or it is a part of C++ that is not run in the page yet.`, line));
   const go = (): Token => { const one = next; next = words[++i] ?? next; return one; };
   const jump = (to: number): void => void ((i = to), (next = words[i]!));
   const is = (text: string): boolean => next.text === text && next.kind !== 'text';
@@ -161,7 +188,32 @@ function read(code: string, kept: Set<number>): { code: string; notes: string[] 
     return `(${where}=${one.at},[${[...type.fields.values()].map((field) => load(`${where}+${field.at}`, field.type)).join()}])`;
   };
   const test = (one: Val): string => one.test ?? (one.type.k === 'real' ? `(${one.code}!==0)` : number(one.type) || one.type.k === 'at' ? one.code : no(`${said(one.type)} as true or false`, next.line));
+  /** What stands in braces, as what is wanted there. The rest of a struct is 0, as in C++. */
+  const filled = (items: Val[], to: Type, line: number): Val => {
+    const room = (n: number) => { if (items.length > n) slip(`There is room for ${n} here, and more are given.`, line); };
+    // C++ takes no number in braces that would come out as another. One that only the run knows it lets pass with a warning.
+    const fits = (one: Val, type: Type): Val => {
+      if (one.value !== undefined && number(type) && (one.type.k === 'real' ? type.k !== 'real' : recast(one.value, type) !== one.value)) slip(`${one.value} does not fit in ${said(loose(type))}, and in braces C++ takes only what does.`, line);
+      return cast(one, type);
+    };
+    if (items.length === 1 && (to.k === 'made' || to.k === 'list') && !items[0]!.braced && same(items[0]!.type, to)) return cast(items[0]!, to);
+    if (same(to, DIM3)) return sizes(items, line);
+    if (to.k === 'list') {
+      const v = temp(), size = sizeOf(to.of);
+      changes++;
+      return { code: `(${[`${v}=VEC(${items.length},${size})`, ...items.map((one, n) => store(loose(to.of), `${v}.at+${n * size}`, taken(fits(one, to.of)))), v].join()})`, type: to };
+    }
+    if (to.k === 'made') {
+      if (!light(to)) return no(`a whole ${said(to)} made in place`, line);
+      room(to.fields.size);
+      return { code: `[${[...to.fields.values()].map((field, n) => (items[n] ? taken(fits(items[n]!, field.type)) : 0)).join()}]`, type: to };
+    }
+    if (!number(to) && to.k !== 'at') return no(`a list in braces where ${said(to)} is wanted`, line);
+    room(1);
+    return items[0] ? fits(items[0], to) : cast(num(0, INT), to);
+  };
   const cast = (from: Val, to: Type, byHand = false): Val => {
+    if (from.braced) return filled(from.braced, to, words[i - 1]!.line);
     const one = plain(from), was = one.type, line = words[i - 1]!.line;
     if (to.k === 'none') return { code: one.code, type: NONE };
     if (to.k === 'at') {
@@ -280,7 +332,7 @@ function read(code: string, kept: Set<number>): { code: string; notes: string[] 
   const assignment = (): Val => {
     const line = next.line, had = changes, left = conditional(), still = changes === had;
     if (took('=')) {
-      const right = is('{') ? no('a list in braces that is written to a variable', line) : plain(assignment());
+      const right = is('{') ? lent(cast(inBraces(), left.type)) : plain(assignment());
       // A field of a variable is found before what is written there is worked out, and that may put another struct in its place.
       if (!left.name?.endsWith(']') || right.value !== undefined || changes === had) return change(left, () => right, line, { whole: true });
       const by = temp();
@@ -330,7 +382,8 @@ function read(code: string, kept: Set<number>): { code: string; notes: string[] 
       return Number.isNaN(sizeOf(type)) || one?.words !== undefined ? no(`the size of ${one?.words === undefined ? said(type) : 'words'}`, line) : num(sizeOf(type), ULONG);
     }
     if (kind !== 'sign') return postfix();
-    if (text === '(' && isType(words[i + 1]!)) {
+    // What stands in brackets of its own may begin with something made in place: (V{1, 2}) and (float(n) / 2).
+    if (text === '(' && isType(words[i + 1]!) && !'({'.includes(words[i + 2]!.text)) {
       go();
       const type = pointers(typeName().type);
       want(')');
@@ -371,6 +424,8 @@ function read(code: string, kept: Set<number>): { code: string; notes: string[] 
         if (!arrow && type.k === 'list') { one = asksList(one, type, name, line); continue; }
         if (!arrow && type.k === 'span' && name === 'count') { want('('), want(')'); one = cast({ code: `(${one.code}*${type.per})`, type: DOUBLE }, type.of); continue; }
         const field = type.k === 'made' ? type.fields.get(name) : undefined;
+        // The program's own struct has what stands in it, and nothing more.
+        if (!field && type.k === 'made' && structs.has(type.name)) return slip(`“.${name}” is not in ${type.name}, which has ${[...type.fields.keys()].join(', ').replace(/, ([^,]*)$/, ' and $1') || 'nothing'}.`, line);
         if (!field) return no(`“.${name}” of ${said(type)}`, line);
         const own = type.fixed ? fixed(field.type) : field.type, n = [...(type as Made).fields.keys()].indexOf(name);
         if (arrow || one.at) one = { ...place(`(${arrow ? one.code : one.at}+${field.at})`, own), reach: arrow ? 0 : one.reach };
@@ -386,7 +441,7 @@ function read(code: string, kept: Set<number>): { code: string; notes: string[] 
   const asksList = (one: Val, type: Extract<Type, { k: 'list' }>, name: string, line: number): Val => {
     want('(');
     changes++;
-    const all = list(')'), size = sizeOf(type.of), first = begins(one);
+    const all = list(')', true), size = sizeOf(type.of), first = begins(one);
     const wants = (n: number) => { if (all.length !== n) slip(`“${name}” of a vector takes ${n}, and is given ${all.length}.`, line); };
     const writes = () => { if (type.fixed || !one.name) slip('This vector is const, and is not changed.', line); };
     const [p, v] = [temp(), temp()];
@@ -407,18 +462,32 @@ function read(code: string, kept: Set<number>): { code: string; notes: string[] 
         writes();
         if (all.length !== 1 && all.length !== 2) wants(1);
         return { code: `RESIZE(${[one.code, cast(all[0]!, ULONG).code, size, ...filling(type.of, all[1])].join()})`, type: NONE };
-      default: return no(`“${name}” of a vector`, line);
+      default: return slip(vectorSlip(name) ?? no(`“${name}” of a vector`, line), line);
     }
   };
   /** What a vector's new places are given: a value, and how one is written. */
   const filling = (of: Type, value: Val | undefined): string[] => (value ? [taken(cast(value, of)), `(p,v)=>{${far(() => store(of, 'p', 'v'))}}`] : []);
-  const list = (end: string): Val[] => {
+  /** What stands one after the other up to `end`; with `braces`, lists in braces among them. */
+  const list = (end: string, braces = false): Val[] => {
     const all: Val[] = [];
     if (took(end)) return all;
-    do all.push(assignment()); while (took(','));
+    do {
+      if (end === '}' && is(end)) break;
+      all.push(braces && is('{') ? inBraces() : assignment());
+    } while (took(','));
     want(end);
     return all;
   };
+  const inBraces = (): Val => { want('{'); return { code: '', type: NONE, braced: list('}', true) }; };
+  /** What stands in braces where nothing says of what type it is: that is told by what stands there. */
+  const alike = (line: number): { of: Type; all: Val[] } => {
+    want('{');
+    const all = list('}').map(plain), of = loose(all[0]?.type ?? slip('There is nothing in these braces, so C++ cannot tell of what type it would be.', line)), other = all.find((one) => !same(one.type, of));
+    if (other) return slip(`What stands in these braces has to be all of one type, and here are ${said(of)} and ${said(loose(other.type))}.`, line);
+    return { of, all };
+  };
+  /** A vector with no name that is only looked at, given back as the block round it ends. */
+  const lent = (one: Val): Val => (one.type.k === 'list' && !one.name ? ((owns = true), { ...one, code: `KEEP(O,${one.code})` }) : one);
   const written = (text: string, line: number): string => {
     const PLAINLY: Record<string, string> = { n: '\n', t: '\t', r: '\r', '0': '\0', '\\': '\\', '"': '"', "'": "'", a: '\x07', b: '\b', f: '\f', v: '\v' };
     return text.slice(1, -1).replace(/\\(.)(\d?)/gs, (all, after: string, digit: string) => (PLAINLY[after] === undefined || (after === '0' && digit) ? no(`“${all}” in words`, line) : PLAINLY[after] + digit));
@@ -459,15 +528,34 @@ function read(code: string, kept: Set<number>): { code: string; notes: string[] 
     // What the stand-in there is today counts, for the checks of a lesson: the atomic adds that were really done.
     if (text === 'here::adds') return { code: 'now.adds', type: ULONG };
     if (text === 'std::chrono::duration') return duration(line);
-    if ((Object.hasOwn(NAMED, text) || structs.has(text) || SIZES.includes(text)) && is('(')) {
-      const type = structs.get(text) ?? NAMED[text] ?? (text === 'unsigned' ? UINT : text === 'char' ? CHAR : text === 'long' ? LONG : text === 'int' ? INT : no(`“${text}(”`, line));
+    if (text === 'std::vector' && is('<')) {
+      jump(i - 1);
+      const { type } = typeName();
+      return is('{') ? cast(inBraces(), type) : no('a vector made in place by anything but a list in braces', line);
+    }
+    if ((Object.hasOwn(NAMED, text) || structs.has(text) || SIZES.includes(text)) && (is('(') || is('{'))) {
+      const type = structs.get(text) ?? NAMED[text] ?? (text === 'unsigned' ? UINT : text === 'char' ? CHAR : text === 'long' ? LONG : text === 'int' ? INT : no(`“${text}${next.text}”`, line));
+      if (is('{')) return cast(inBraces(), type);
       go();
       const all = list(')');
       return type === DIM3 ? sizes(all, line) : all.length === 1 && number(type) ? cast(all[0]!, type, true) : no(`“${text}” made of ${all.length}`, line);
     }
-    if (!took('(')) return unknown(text, line);
+    if (!took('(')) return unnamed(text, line);
     changes++;
+    if (/^std::(min|max)$/.test(text) && is('{')) {
+      const { of, all } = alike(line);
+      if (took(',') || !number(of)) return no(`“${text}” of a list in braces of ${said(of)}, or by a function of its own`, line);
+      want(')');
+      return { code: all.map((one) => one.code).reduce((was, one) => `${text === 'std::max' ? 'MAX' : 'MIN'}(${was},${one})`), type: of };
+    }
     return called(text, list(')'), line);
+  };
+  /** A name that is not known and is no call: a value, or a type at the head of a line. What a goto goes to is no slip. */
+  const unnamed = (text: string, line: number): never => {
+    const isFirst = i < 2 || [';', '{', '}'].includes(words[i - 2]!.text), after = words[i + 2]?.text ?? '';
+    const isType = next.kind === 'name' || (isFirst && (is('*') || is('&')) && words[i + 1]?.kind === 'name' && ['=', ';', ','].includes(after));
+    if (isFirst && is(':')) return no(`“${text}:”`, line);
+    return unknown(text, line, isType ? 'type' : 'value');
   };
   const sizes = (all: Val[], line: number): Val => (all.length > 3 ? slip(`dim3 takes three at most, and is given ${all.length}.`, line) : { code: `[${[0, 1, 2].map((n) => (all[n] ? cast(all[n]!, UINT).code : 1)).join()}]`, type: DIM3 });
   const duration = (line: number): Val => {
@@ -482,7 +570,7 @@ function read(code: string, kept: Set<number>): { code: string; notes: string[] 
       if (card && symbol.outside && symbol.value === undefined) return slip(`“${text}” is a variable of the host, and a kernel cannot reach it. Give it to the kernel as it is started.`, line);
       if (!takesIn && !symbol.outside && symbol.value === undefined && (symbol.depth ?? 0) < depth) return slip(`“${text}” is outside this function, which says with [] that it takes in nothing. Write [&], or give it.`, line);
       if (symbol.value !== undefined) return { ...num(symbol.value, symbol.type), of: symbol };
-      if (symbol.type.k === 'does') { want('('), changes++; return { code: `${symbol.name}(${handedOver(list(')'), symbol.type.takes, text, line).join()})`, type: symbol.type.gives }; }
+      if (symbol.type.k === 'does') { want('('), changes++; return { code: `${symbol.name}(${handedOver(list(')', true), symbol.type.takes, text, line).join()})`, type: symbol.type.gives }; }
       return symbol.at ? { ...place(symbol.at, symbol.type), of: symbol } : { code: symbol.name!, name: symbol.name!, type: symbol.type, of: symbol };
     }
     const { kernel, takes, gives: back, host, device } = symbol.made;
@@ -497,18 +585,20 @@ function read(code: string, kept: Set<number>): { code: string; notes: string[] 
     } else if (kernel) return slip(`“${text}” is a kernel, and is started with <<<blocks, threads>>>.`, line);
     else if (card ? !device : !host) return slip(card ? `“${text}” is a function of the host, and a kernel cannot call it. Mark it __device__ for that.` : `“${text}” is marked __device__, and only a kernel can call it.`, line);
     want('(');
-    const given = handedOver(list(')'), takes, text, line);
+    const given = handedOver(list(')', true), takes, text, line);
     if (kernel) return { code: `LAUNCH(${[`${text}_d`, `${text}_s`, how, ...given].join()})`, type: NONE };
     return card ? { code: `(yield* ${text}_d(${['T', ...given].join()}))`, type: back } : { code: `${text}_h(${given.join()})`, type: back };
   };
   /** What a function is given, as it takes it: a value of its own, or where the variable is. */
   const handedOver = (all: Val[], takes: Given[], text: string, line: number): string[] => {
     if (all.length !== takes.length) slip(`“${text}” takes ${takes.length}, and is given ${all.length}.`, line);
-    return all.map((one, n) => {
+    return all.map((given, n) => {
       const { type, ref } = takes[n]!;
-      if (!ref) return taken(cast(one, type));
+      if (!ref) return taken(cast(given, type));
+      if (!type.fixed && (given.braced || (type.k === 'list' && given.type.k === 'list' && !given.name))) return slip(`“${text}” wants a variable of the type ${said(type)} there, to give something back in.`, line);
+      const one = given.braced ? cast(given, type) : given;
       if (one.type.fixed && !type.fixed) return slip(`“${text}” may change what it is given there, and this is const.`, line);
-      if (type.k === 'list') return same(one.type, type) ? one.code : slip(`“${text}” takes ${said(type)}, and is given ${said(one.type)}.`, line);
+      if (type.k === 'list') return same(one.type, type) ? lent(one).code : slip(`“${text}” takes ${said(type)}, and is given ${said(one.type)}.`, line);
       if (same(one.type, type) && (one.at || (one.of && one.value === undefined))) return address(one, line, 'this given by another name');
       if (!type.fixed) return slip(`“${text}” wants a variable of the type ${said(type)} there, to give something back in.`, line);
       // A value with no name of its own is put down where it can be looked at.
@@ -575,7 +665,7 @@ function read(code: string, kept: Set<number>): { code: string; notes: string[] 
       clocked ||= line;
       return { code: 'clock()', type: MOMENT };
     }
-    const [takes, back] = (Object.hasOwn(PLAIN, bare) && !/^std::cuda/.test(text) ? PLAIN[bare] : undefined) ?? unknown(text, line);
+    const [takes, back] = (Object.hasOwn(PLAIN, bare) && !/^std::cuda/.test(text) ? PLAIN[bare] : undefined) ?? unknown(text, line, 'call');
     if (card) return slip(`“${text}” is a function of the host, and a kernel cannot call it.`, line);
     wants(takes.length);
     if (text === 'cudaEventRecord') clocked ||= line;
@@ -642,7 +732,8 @@ function read(code: string, kept: Set<number>): { code: string; notes: string[] 
       const { text } = next;
       if (took('const') || took('constexpr')) is_fixed = true;
       else if (took('static')) base.still = true;
-      else if (took('inline') || took('__forceinline__')) continue;
+      // Each read and each write is done here as it is written, which is all that volatile asks.
+      else if (took('inline') || took('__forceinline__') || took('volatile')) continue;
       else if (['__global__', '__device__', '__host__', '__shared__'].includes(text)) {
         asked(go().text, line);
         base[text === '__global__' ? 'kernel' : text === '__device__' ? 'device' : text === '__host__' ? 'host' : 'shared'] = true;
@@ -668,10 +759,13 @@ function read(code: string, kept: Set<number>): { code: string; notes: string[] 
       if (count('long') && next.text === 'double') return no('long double', line);
       type = wholeOf(count('char') ? 1 : count('short') ? 2 : count('long') ? 8 : 4, !count('unsigned'));
     }
+    if (!type && next.kind === 'name') spelled(next.text, 'type', line);
     type ??= NOT_KNOWN.includes(next.text) ? unknown(next.text, line) : slip(`A type should stand where “${next.text}” is, or this is a part of C++ that is not run in the page yet.`, line);
     return { ...base, type: is_fixed ? fixed(type) : type };
   };
   const pointers = (type: Type): Type => { let one = type; while (took('*')) { one = at(one); if (took('const')) one = fixed(one); } return one; };
+  /** `auto *` and its like as the type it is given: what `auto` stands for is what stands in its place there. */
+  const told = (type: Type, by: Type, line: number): Type => (type.k === 'auto' ? (type.fixed ? fixed(by) : by) : type.k !== 'at' ? type : by.k === 'at' ? { ...type, of: told(type.of, by.of, line) } : slip(`“${said(type)}” is an address, and is given ${said(by)}.`, line));
   const rows = (type: Type): Type => {
     if (!took('[')) return type;
     // Each would begin as 1, 1, 1, and here a row begins as nothing in particular.
@@ -759,10 +853,11 @@ function read(code: string, kept: Set<number>): { code: string; notes: string[] 
       if (type.k === 'none') return slip(`“${name}” cannot be void.`, line);
       if (scopes.at(-1)!.has(name)) return slip(`“${name}” is there already.`, line);
       const keep = (symbol: Omit<Sym, 'type'>) => void scopes.at(-1)!.set(name, { type, outside, from, depth, ...symbol });
-      if (type.k === 'auto' || ref) {
+      if (guessed(type) || ref) {
         if (!took('=')) return slip(`“${name}” has to be given something here.`, line);
-        const one = assignment();
-        if (type.k === 'auto') type = type.fixed ? fixed(ref ? one.type : plain(one).type) : ref ? one.type : loose(plain(one).type);
+        const one = ref || type.k === 'auto' ? assignment() : plain(assignment());
+        if (type.k !== 'auto' && guessed(type)) type = told(type, plain(one).type, line);
+        else if (type.k === 'auto') type = type.fixed ? fixed(ref ? one.type : plain(one).type) : ref ? one.type : loose(plain(one).type);
         else if (!same(one.type, type)) return no(`${said(one.type)} by another name, as ${said(type)}`, line);
         if (type.k === 'none' || type.k === 'auto') return slip(`“${name}” is given nothing.`, line);
         if (ref) {
@@ -821,12 +916,8 @@ function read(code: string, kept: Set<number>): { code: string; notes: string[] 
       }
       let first: Val | null = null;
       if (is('{') || (is('=') && words[i + 1]?.text === '{')) {
-        took('='), go();
-        const all = list('}');
-        if (same(type, DIM3)) first = sizes(all, line);
-        else if (type.k === 'made' && all.length > type.fields.size) return slip(`There is room for ${type.fields.size} here, and more are given.`, line);
-        else if (type.k !== 'made') first = all.length > 1 ? slip(`“${name}” takes one, and is given ${all.length}.`, line) : all[0] ?? num(0, INT);
-        else first = { code: `[${[...type.fields.values()].map((field, n) => (all[n] ? cast(all[n]!, field.type).code : 0)).join()}]`, type };
+        took('=');
+        first = cast(inBraces(), type);
       } else if (took('=')) first = assignment();
       else if (took('(')) {
         const all = list(')');
@@ -907,7 +998,7 @@ function read(code: string, kept: Set<number>): { code: string; notes: string[] 
       if (gives.k !== 'auto' && is(';') !== (gives.k === 'none')) return slip(gives.k === 'none' ? 'This function gives nothing back.' : `This function gives back ${said(gives)}.`, line);
       if (is(';')) gives = NONE, into.push('return;');
       else {
-        const one = plain(expression());
+        const one = !is('{') ? plain(expression()) : gives.k === 'auto' ? slip('C++ cannot tell from braces alone what is given back. Say it after the brackets: -> int.', line) : cast(inBraces(), gives);
         if (gives.k === 'auto') gives = loose(one.type);
         into.push(`return ${taken(cast(one, gives))};`);
       }
@@ -934,13 +1025,21 @@ function read(code: string, kept: Set<number>): { code: string; notes: string[] 
     if (isType(next) && words.slice(i, stops).some((one) => one.text === ':')) {
       const from = i, each = pointers(typeName().type), ref = took('&'), name = named();
       want(':');
-      let all = expression();
+      let all: Val;
+      if (is('{')) {
+        // A list in braces is a row of its own that nobody writes to, and all of it is there before the first round.
+        const { of, all: each } = alike(line), size = sizeOf(of);
+        if (!number(of) && of.k !== 'at' && !(of.k === 'made' && light(of))) return no(`“for” over a list in braces of ${said(of)}`, line);
+        const where = room('list', { k: 'row', of, n: each.length }, into);
+        into.push(...each.map((one, n) => `${store(of, `${where}+${n * size}`, taken(one))};`));
+        all = { at: where, code: where, type: { k: 'row', of: fixed(of), n: each.length } };
+      } else all = expression();
       want(')');
       // One that a function gives is made once, and kept for as long as the loop goes on.
       if (all.type.k === 'list' && !all.name) (owns = true), (all = { ...all, code: variable('all', `KEEP(O,${all.code})`, into) });
       if (all.type.k !== 'list' && all.type.k !== 'row') return no(`“for” over ${said(all.type)}`, line);
       const start = all.type.k === 'list' ? begins(all) : plain(all), of = (start.type as { of: Type }).of, size = sizeOf(of);
-      const type = each.k === 'auto' ? (each.fixed ? fixed(of) : ref ? of : loose(of)) : each;
+      const type = each.k === 'auto' ? (each.fixed ? fixed(of) : ref ? of : loose(of)) : guessed(each) ? told(each, of, line) : each;
       if (ref && (!same(type, of) || (of.fixed && !type.fixed))) return slip(`“${name}” cannot be another name for ${said(of)}.`, line);
       const p = js('p');
       into.push(`for(let ${p}=${start.code},e=${p}+${all.type.k === 'list' ? `${all.code}.n` : all.type.n}*${size};${p}<e;${p}+=${size})`);
@@ -983,7 +1082,7 @@ function read(code: string, kept: Set<number>): { code: string; notes: string[] 
         want(']');
         type = at(base);
       }
-      if (is('[') || is('=') || type.k === 'auto' || type.k === 'none') return no(is('=') ? 'a function that has something to go on where it is given nothing' : `a function that takes ${said(type)}`, line);
+      if (is('[') || is('=') || guessed(type) || type.k === 'none') return no(is('=') ? 'a function that has something to go on where it is given nothing' : `a function that takes ${said(type)}`, line);
       all.push({ type, ref, name, from, line });
     }
     return all;
@@ -1025,7 +1124,7 @@ function read(code: string, kept: Set<number>): { code: string; notes: string[] 
     const takes = parameters(), { kernel, device } = base, host = !kernel && (base.host || !device);
     if (kernel && type.k !== 'none') slip(`“${name}” is a kernel, and gives nothing back: it must be void.`, line);
     if (kernel && takes.some((one) => one.ref || one.type.k === 'list')) slip(`“${name}” is a kernel. It takes numbers and addresses of the card, and neither a vector nor another name for a variable.`, line);
-    if (type.k === 'auto' || type.k === 'row') no(`a function that gives back ${said(type)}`, line);
+    if (guessed(type) || type.k === 'row') no(`a function that gives back ${said(type)}`, line);
     const main = name === 'main';
     if (main && (takes.length || !same(type, INT))) no('a main that is given something, or gives back anything but int', line);
     const written = !took(';'), had = scopes[0]!.get(name);

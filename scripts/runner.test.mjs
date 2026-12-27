@@ -518,9 +518,11 @@ test('a CUDA program runs in the page: one that is right, one refused with its l
 
     const slip = CUDA('int x = 1;\nprintf("%d", y);');
     const refused = await run(slip, never());
-    assert.deepEqual([refused.stage, refused.output, refused.exit, refused.by.where, isUnknown(refused)], ['build', '', 1, 'page', true]);
+    assert.deepEqual([refused.stage, refused.output, refused.exit, refused.by.where, isUnknown(refused)], ['build', '', 1, 'page', false]);
     assert.deepEqual(wrongLines(refused, slip).map(({ line }) => line), [6]);
     assert.match(refused.errors, /^line 6: error: “y” is not known here/);
+    const more = await run(CUDA('switch (1) { default: printf("one"); }'), never());
+    assert.deepEqual([more.stage, isUnknown(more)], ['build', true], 'what the page does not know may go on to the computer');
 
     const broke = await run(CUDA('printf("before\\n");\nint *a; cudaMalloc(&a, 4);\nprintf("%d", a[0]);'), never());
     assert.deepEqual([broke.stage, broke.output, broke.exit === 0, broke.stopped, isUnknown(broke)], ['run', 'before\n', false, null, false]);

@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { machine, NAMES } from '../runners/c/machine.ts';
 import { run as ran } from '../runners/c/node.mjs';
 import { RACES, TIMES, translated } from '../runners/c/translator.ts';
+import { isUnknown } from '../src/program.ts';
 import { judged } from './judged.mjs';
 import { CHANCE, chanceOf, differ, heatFrames, NUMBERS, programs } from './translated.mjs';
 
@@ -387,6 +388,133 @@ test('what a compiler refuses is refused, with its line', () => {
 test('what is not known is said so, with its line, and never as the learner’s mistake', () => {
   for (const code of ['switch (1) { case 1: break; }', 'static int n = 0;', 'printf("%p", main);', 'std::vector<bool> v(3);', 'std::string s;', 'long a = 1; printf("%ld", a << 3);', 'goto end;', 'float x = expf(1.0f);', 'int n = 3; int row[n];'])
     refused(code, '', /^line 8: error: .*not run in the page yet/);
+});
+
+/** Whether a program that is refused goes on to the computer, after its question, by what is said of it. */
+const asks = (body, before = '') => {
+  const came = says(body, before);
+  assert.deepEqual([came.stage, came.output], ['build', ''], `${body} ${came.output} ${came.errors}`);
+  return isUnknown({ ...came, by: { name: 'CUDA', where: 'page' } });
+};
+
+test('a slip is explained, and asks nothing: a misspelled name, and one that was never made', () => {
+  for (const [body, before, wanted] of [
+    ['int count = 1; printf("%d", cuont);', '', /line 8: error: “cuont” is not known here\. Is it “count”\?/],
+    ['int count = 1; Count++;', '', /Is it “count”\?/],
+    ['int total = 1; totl += 2;', '', /Is it “total”\?/],
+    ['prinft("one");', '', /Is it “printf”\?/],
+    ['printf("%d", sqare(3));', 'int square(int x) { return x * x; }', /Is it “square”\?/],
+    ['int *a; cudaMaloc(&a, 4);', '', /Is it “cudaMalloc”\?/],
+    ['flaot x = 1;', '', /Is it “float”\?/],
+    ['const flaot x = 1;', '', /Is it “float”\?/],
+    ['Pont p;', 'struct Point { float x, y; };', /Is it “Point”\?/],
+    ['std::vectr<int> v;', '', /Is it “std::vector”\?/],
+    ['', 'viod f() {}', /Is it “void”\?/],
+    ['', '__global__ void k(int *a) { a[threadIdx.x + blokIdx.x] = 1; }', /Is it “blockIdx”\?/],
+    ['for (int i = 0; i < 3; i++) sum += i;', '', /“sum” is not known here\. It has to be made above/],
+    ['for (int i = 0; i < 3; i++) {} printf("%d", i);', '', /“i” is not known here\. It has to be made above/],
+    ['Point p = {1, 2}; printf("%g", p.z);', 'struct Point { float x, y; };', /“\.z” is not in Point, which has x and y/],
+    ['std::vector<int> v; v.push_bak(1);', '', /A vector has no “push_bak”\. Is it “push_back”\?/],
+  ]) {
+    assert.equal(asks(body, before), false, body || before);
+    refused(body, before, wanted);
+  }
+  const late = run('#include <cstdio>\nint main() {\n  printf("%d", scale_by_two(2));\n}\nint scale_by_two(int x) { return 2 * x; }');
+  assert.equal(late.errors, 'line 3: error: “scale_by_two” is not known here. It stands further down, and C++ reads from the top: say it above, too.');
+});
+
+test('what the page does not know still goes on to the computer, also where its name is close to one that is here', () => {
+  for (const [body, before] of [
+    ['switch (1) { case 1: break; }'], ['float x = expf(1.0f);'], ['printf("%d", helper(3));'], ['printf("%d", INT_MAX);'], ['printf("%p", stdout);'], ['fprintf(stderr, "one");'], ['char s[9]; sprintf(s, "one");'],
+    ['fputs("one", stdout);'], ['int pos = 1; printf("%g", pow(2.0, pos));'], ['uint n = 1;'], ['int4 v = make_int4(1, 2, 3, 4);'], ['std::map<int, int> m;'], ['std::pair<int, int> p;'], ['int x; cudaGetDevice(&x);'],
+    ['int block = 1; printf("%ld", (long)clock());'], ['Thing t;'], ['again: ;'], ['tm *now = nullptr;'], ['thing *t = nullptr;'], ['printf("%zu", offsetof(Large, x));', 'struct Large { int x; };'], ['std::vector<int> v; v.reserve(3);'],
+    ['printf("%d", alignof(int));'], ['printf("%zu", std::vector<int>(3).size());'], ['', '__global__ void k(int *a) { atomicAnd(a, 1); }'], ['', '__global__ void k(int *a) { a[0] = warpSize; }'], ['', 'template <class T> T *onto(T *a) { return a; }'],
+    ['', 'extern "C" { int f(); }'], ['P p = P{.x = 1};', 'struct P { int x; };'], ['auto [a, b] = make_int2(1, 2);'], ['std::vector<int> v(3); std::fill(v.begin(), v.end(), 1);'], ['int counts = 1; std::vector<int> v(3); count(v.begin(), v.end(), 1);'],
+    ['', 'enum Kind { one, two };'], ['int tim = 1; printf("%ld", (long)time(nullptr));'], ['std::string word = "one";'], ['auto up = std::less<int>();'], ['int n = 3; n = std::clamp(n, 0, 2);'], ['', 'struct P { int x; int twice() { return 2 * x; } };'],
+    ['register int x = 1;'], ['wchar_t c = 1;'], ['cudaDeviceProp p; printf("%d", p.major);'],
+  ]) assert.equal(asks(body, before), true, body || before);
+  // Of a header the page knows nothing of, no name is said to be a slip.
+  const from = (header) => run(`#include <cstdio>\n#include <${header}>\nint main() { printf("%d", optind); }`).errors;
+  assert.match(from('unistd.h'), /not run in the page yet/);
+  assert.match(from('cmath'), /It has to be made above/);
+});
+
+test('a loop goes over a list in braces, whose numbers are all worked out before it begins', () => {
+  // A third of each with the rest dropped: 0, 85, 333 and 33333. Their sum is 101257.
+  assert.equal(line('int sum = 0; for (int n : {1, 256, 1000, 100000}) { sum += n; printf("%d ", n / 3); } printf("%d", sum);'), '0 85 333 33333 101257');
+  assert.equal(line('for (auto x : {0.5f, 2.0f, 3.0f,}) printf("%g ", x * x); for (const char *word : {"one", "two"}) printf("%s ", word);'), '0.25 4 9 one two');
+  // 2, 4 and 3 are there before `a` is changed: 2 + 2 + 4 + 3.
+  assert.equal(line('int a = 2; for (int n : {a, a * a, a + 1}) a += n; printf("%d", a);'), '11');
+  assert.equal(line('for (int i : {1, 2, 3, 4}) { if (i == 2) continue; if (i == 4) break; for (long j : {10L, 20L}) printf("%ld ", i * j); }'), '10 20 30 60');
+  assert.equal(line('int least = 0; for (const int &n : {5, 7}) { const int *p = &n; least += *p; } printf("%d", least);'), '12');
+  const [body, before] = kernel('for (int by : {1, 10}) a[threadIdx.x] += by * threadIdx.x;', '1, 64');
+  assert.equal(line(`${body} printf("%d %d", h[2], h[63]);`, before), '22 693');
+  refused('for (double x : {1, 2.5}) {}', '', /all of one type.*int and double/);
+  refused('for (int n : {}) {}', '', /nothing in these braces/);
+  refused('for (int &n : {1, 2}) n = 3;', '', /cannot be another name for const int/);
+});
+
+test('a number may have marks between its digits, and a letter or a note beside it stays what it is', () => {
+  // 100000 / 7 is 14285 and 5 over; 0xffff is 65535, and 017 is 15.
+  assert.equal(line(`int a = 100'000; long b = 3'000'000'000; double d = 1'234.5; unsigned h = 0xff'ff; int o = 0'17; printf("%d %d %ld %.1f %u %d", a / 7, a % 7, b, d, h, o);`), '14285 5 3000000000 1234.5 65535 15');
+  assert.equal(line(`int n = 200'000; // it's a mark\nchar c = 'x'; /* 1'0 */ printf("%d %c %c 1'0", n, c, '\\'');`), "200000 x ' 1'0");
+  assert.equal(line(`std::vector<int> rising(100'000), last(1000, 3), below(500, -8); printf("%d %d %d", (int)rising.size(), last[999], below[0]);`), '100000 3 -8');
+  assert.equal(asks(`int n = 1''0;`), true);
+});
+
+test('a struct is made in place, and what is not given in it is 0', () => {
+  const outside = 'struct P { float x, y; };\nstruct V { float x, y, z; };\nfloat twice_area(P a, P b, P c) { return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x); }\nfloat sum(const V &v) { return v.x + 10 * v.y + 100 * v.z; }\nP moved(P p) { p.x += 1; return P{p.y, p.x}; }';
+  // A triangle with sides of 4 and 3: twice its area is 12. Then 1.5 + 10 * 2.5 + 0, and 1 + 10 + 500.
+  assert.equal(line('float x = 1; int y = 2; printf("%g %g %g", twice_area(P{0, 0}, P{4, 0}, P{0, 3}), sum(V{x + 0.5f, y + 0.5f}), sum(V{1, 1, 5}));', outside), '12 26.5 511');
+  assert.equal(line('P p = P{1, 2}, q = moved(p); p = P{7}; printf("%g %g %g %g %g", p.x, p.y, q.x, q.y, P{3, 4}.y);', outside), '7 0 2 2 4');
+  assert.equal(line('std::vector<P> all; all.push_back(P{1, 2}); all.push_back({3, 4}); P row[2] = {P{5, 6}, {7, 8}}; for (P p : {P{9, 1}, all[1], row[0]}) printf("%g ", p.x * p.y); printf("%g %d", all[0].y, int{3} + int{});', outside), '9 12 30 2 3');
+  assert.equal(line('int n = 0; auto next = [&]() { n++; return (float)n; }; P p = P{next(), next()}; printf("%g %g", p.x, p.y);', outside), '1 2');
+  assert.equal(line('float x = 2; printf("%g %g", (float(x) + 1) / 2, (P{x, 1}).x);', outside), '1.5 2');
+  const [body, before] = kernel('a[threadIdx.x] = dot(P{(float)threadIdx.x, 2}, P{3, 4});', 'dim3{1}, dim3{8, 8}');
+  assert.equal(line(`${body} printf("%d %d", h[0], h[7]);`, `struct P { float x, y; };\n__device__ float dot(P a, P b) { return a.x * b.x + a.y * b.y; }\n${before}`), '8 29');
+  assert.equal(line('char c{65}; unsigned char most{255}; unsigned all{0xffffffff}; float tenth{0.1}; size_t n{3}; bool is{true}; long far{3000000000}; const int four{4}; int row[four] = {}; float2 q = {1, 2.5}; printf("%c %d %u %.1f %zu %d %ld %d %g", c, most, all, tenth, n, is, far, (int)sizeof row, q.y);'), 'A 255 4294967295 0.1 3 1 3000000000 16 2.5');
+  refused('P p = P{1, 2, 3};', outside, /There is room for 2 here, and more are given/);
+  refused('int n = int{2.5};', '', /2\.5 does not fit in int/);
+  refused('unsigned n{-1};', '', /-1 does not fit in unsigned int/);
+  assert.equal(asks('G g = G{1};', 'struct G { int row[2]; };'), true);
+});
+
+test('a list in braces, and an empty one, stands where a vector is wanted', () => {
+  const outside = 'int total(const std::vector<int> &a) { int sum = 0; for (int one : a) sum += one; return sum + 1000 * (int)a.size(); }\nint own(std::vector<int> a) { a.push_back(4); return total(a); }\nstd::vector<int> upto(int n) { if (n < 0) return {}; if (n == 0) return {7, 8}; std::vector<int> v(n, 1); return v; }';
+  assert.equal(line('printf("%d %d %d %d", total({}), total({1, 2, 3}), own({}), own({5}));', outside), '0 3006 1004 2009');
+  assert.equal(line('printf("%d %d %d %d", total(upto(-1)), total(upto(0)), total(upto(3)), total(std::vector<int>{20, 1}));', outside), '0 2015 3003 2021');
+  assert.equal(line('std::vector<int> v = {1, 2}; v = {}; printf("%d ", (int)v.size()); v = {3, 4, 5}; printf("%d", total(v));', outside), '0 3012');
+  // Each is given back as its round ends, or the page would run out of pieces of memory.
+  assert.equal(line('long sum = 0; for (int i = 0; i < 200000; i++) sum += total({i % 2}); printf("%ld", sum);', outside), '200100000');
+  refused('fill({1});', 'void fill(std::vector<int> &a) { a[0] = 1; }', /wants a variable of the type std::vector<int>/);
+  refused('total({1.5});', outside, /1\.5 does not fit in int/);
+});
+
+test('putchar prints one letter and gives it back', () => {
+  assert.equal(line('for (int x = 0; x < 5; x++) putchar(x % 2 ? \'#\' : \'.\'); int was = putchar(65 + 256); putchar(\'\\n\'); printf("%d", was);'), '.#.#.A\n65');
+  stopped('putchar(200);', '', /not run in the page yet: putchar/, 1);
+  assert.match(run('int main() { putchar(65); }').errors, /“putchar” needs a line at the top: #include <cstdio>/);
+});
+
+test('std::min and std::max take a list in braces of one type', () => {
+  // The least of 2.5, -1.5 and 3 is -1.5, whose floor is -2.
+  assert.equal(line('float a = 2.5f, b = -1.5f, c = 3; int n = 4; printf("%d %g %d %d", std::max(0, (int)std::floor(std::max({a, b, c}))), std::floor(std::min({a, b, c})), std::min({n, 9, n - 1, 7}), std::max({n}));'), '3 -2 3 4');
+  refused('std::min({1, 2.5});', '', /all of one type.*int and double/);
+  refused('std::min({});', '', /nothing in these braces/);
+});
+
+test('auto * is the pointer it is given, and any pointer stands where void * is wanted', () => {
+  const outside = 'void copy(void *to, const void *from, size_t n) { auto *t = (unsigned char *)to; const auto *f = (const unsigned char *)from; for (size_t i = 0; i < n; i++) t[i] = f[i]; }';
+  assert.equal(line('int a[3] = {1, 258, -3}, b[3]; copy(b, a, sizeof a); void *any = b; auto *back = (int *)any; auto *second = &b[1]; printf("%d %d %d %d", b[0], b[1], back[2], *second);', outside), '1 258 -3 258');
+  refused('int n = 3; auto *p = n;', '', /“auto \*” is an address, and is given int/);
+  refused('const int row[2] = {1, 2}; auto *p = row; p[0] = 3;', '', /const, and is not written again/);
+  refused('int n = 1; const auto *p = &n; *p = 3;', '', /const, and is not written again/);
+  assert.equal(asks('', 'void f(auto *p) {}'), true);
+});
+
+test('volatile stands before a type, and changes nothing here: each read and write is done as it is written', () => {
+  // 3 + 0 + 1 + 2 + 3 is 9, and twice that is 18.
+  assert.equal(line('volatile int n = 3; for (volatile int i = 0; i < 4; i++) n = n + i; const volatile float f = 1.5f; volatile int *p = &n; *p = *p * 2; printf("%d %g %d", n, f, t.count);', 'struct Together { volatile long pad; volatile int count; };\nvolatile Together t;'), '18 1.5 0');
 });
 
 test('a program without end is stopped, with what it had printed', () => {

@@ -17,7 +17,7 @@ export interface Token { kind: 'name' | 'number' | 'text' | 'letter' | 'sign' | 
 export interface Read { words: Token[]; includes: Set<string> }
 type Macro = { takes: string[] | null; put: Token[] };
 
-const WORDS = /\s+|(?<name>[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*)|(?<number>0[xX][\da-fA-F]+[uUlL]*|(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?[uUlLfF]*)|(?<text>"(?:[^"\\]|\\.)*")|(?<letter>'(?:[^'\\]|\\.)+')|(?<sign><<<|<<=|\.\.\.|->|\+\+|--|<<|<=|>=|==|!=|&&|\|\||[-+*/%&|^]=|::|[-+*/%&|^~!<>=?:;,.(){}[\]])/y;
+const WORDS = /\s+|(?<name>[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*)|(?<number>0[xX][\da-fA-F]+(?:'[\da-fA-F]+)*[uUlL]*|(?:\d+(?:'\d+)*\.?(?:\d+(?:'\d+)*)?|\.\d+(?:'\d+)*)(?:[eE][-+]?\d+)?[uUlLfF]*)|(?<text>"(?:[^"\\]|\\.)*")|(?<letter>'(?:[^'\\]|\\.)+')|(?<sign><<<|<<=|\.\.\.|->|\+\+|--|<<|<=|>=|==|!=|&&|\|\||[-+*/%&|^]=|::|[-+*/%&|^~!<>=?:;,.(){}[\]])/y;
 
 function split(text: string, line: number): Token[] {
   const found: Token[] = [];
@@ -26,15 +26,16 @@ function split(text: string, line: number): Token[] {
     const at = WORDS.lastIndex, one = WORDS.exec(text);
     if (!one) return notYet(`“${text.slice(at).trim().slice(0, 12)}”`, line);
     const kind = Object.entries(one.groups!).find(([, said]) => said !== undefined)?.[0] as Token['kind'] | undefined;
-    if (kind) found.push({ kind, text: one[0], line, glued });
+    // The marks between the digits of a number say nothing.
+    if (kind) found.push({ kind, text: kind === 'number' ? one[0].replaceAll("'", '') : one[0], line, glued });
     glued = !!kind;
   }
   return found;
 }
 
 export function wordsOf(code: string): Read {
-  // Comments go, and every line keeps its place.
-  const plain = code.replace(/\r/g, '').replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (one) => (one.startsWith('/') ? ` ${one.replace(/[^\n]/g, '')}` : one));
+  // Comments go, and every line keeps its place. A mark between two digits begins no letter.
+  const plain = code.replace(/\r/g, '').replace(/\b\d(?:'?[\w.])*|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (one) => (one.startsWith('/') ? ` ${one.replace(/[^\n]/g, '')}` : one));
   const macros = new Map<string, Macro>();
   const includes = new Set<string>();
   const kept: boolean[] = [];

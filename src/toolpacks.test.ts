@@ -61,7 +61,8 @@ test('nothing is asked of the server to install until the person accepted, and w
     return Promise.resolve(cuda({ state: now }) as T);
   };
   let accept = false;
-  const packs = new ToolPacks(call, () => Promise.resolve(accept));
+  const said: string[] = [];
+  const packs = new ToolPacks(call, ({ says }) => (said.push(says), Promise.resolve(accept)));
   let changed = 0;
   packs.changed = () => void changed++;
   await packs.load();
@@ -75,5 +76,6 @@ test('nothing is asked of the server to install until the person accepted, and w
   await packs.load();
   assert.equal(changed, 1, 'once it is installed, whether a lesson can be run on the card is asked again');
   assert.equal(await packs.remove('cuda'), true);
+  assert.match(said.at(-1)!, /^Its lessons run as they did before it was installed\. .* is freed/, 'true of a language that runs in the page, and of one that does not');
   assert.equal(changed, 2);
 });
