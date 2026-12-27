@@ -77,7 +77,8 @@ import { drivesOn, noHint, showsHint, simulationSaid } from './driving.ts';
 import { askChange } from './offerview.tsx';
 import { lessonNamed } from './tidy.ts';
 import type { Code, Component, Kind } from './tree.ts';
-import { CODES, isCode, isOwn, labNamed, teach } from './tree.ts';
+import { CODES, isCode, isOwn, labNamed, noteTalk, teach } from './tree.ts';
+import { undoSaid } from './undoing.ts';
 import { titleOf } from './names.ts';
 import type { Leans } from './visualsview.tsx';
 import { Projects } from './projects.tsx';
@@ -255,6 +256,7 @@ const app: Template = {
   panels: [...panels, ...pagePanels] as Template['panels'],
   ...(SEE ? { dock: () => dock(group('only', [SEE])), chrome: { bar: true } } : { dock: () => (paged() ? pageDock() : classic()), main: 'notebook' }),
   parts(app, _options, { bind, say }) {
+    undoSaid.add((says) => say(says));
     // The window's tabs as a browser's, all one width and cut out of a darker band (the kit's own sizing and look), unless the person chose.
     if (!('tab-sizing' in app.tokens.set())) app.tokens.apply({ 'tab-sizing': 'even' });
     if (!('tab-look' in app.tokens.set())) app.tokens.apply({ 'tab-look': 'browser' });
@@ -564,6 +566,8 @@ const app: Template = {
       screen: () => screenOf(bench, { open: openNow(), chosen, where: `Workspace ${places.workspace.name}, project ${places.project.name}, part ${places.part.name}.`, projects: projectsSaid(places, treeOf), also: simulationSaid(playingNow(), simulationNow(bench, sight())), page: paged() ? focus.page : null, ahead: aheadSaid(bench, sight().front, tabbing.blank), beside: besideSaid(bench, sight()) }) + `\n\n${changesFreely(kept) ? 'What you do here is done at once, and they can undo it.' : 'They asked for what changes their work to be put to them first: it waits for their press.'}`,
       makes: HOW,
       asks: () => !changesFreely(kept),
+      // The conversation is kept by the server: the part itself says that there is one, for Undo of the part.
+      talks: (part) => noteTalk(keptIn(kept, part)),
       seen: () => !document.hidden && groupOf(app.dock.root, 'ask')?.active === 'ask',
       onAnswer: (text) => {
         const words = text.replace(/```[\s\S]*?```/g, '').replace(/[*_`#>]/g, '').replace(/\s+/g, ' ').trim();

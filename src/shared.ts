@@ -24,6 +24,8 @@ export interface Shared extends Kept {
   saving?: Saving;
   /** Where this is what one part sees (`keptIn`, places.ts): what is kept for the whole app, the same from every part. */
   whole?: Shared;
+  /** And the id of that part. */
+  part?: string;
 }
 
 const TEXT = /^(moonforge\.(?:p\.[a-z0-9]+\.)?)(?:code|draft)\./;

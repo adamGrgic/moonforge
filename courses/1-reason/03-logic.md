@@ -30,7 +30,7 @@ for sentence in ('rain', ('not', 'rain'), ('and', 'rain', 'cold'), ('or', 'rain'
 
 That surprises people. "If the moon is made of cheese, then I am a cat" is a true sentence of logic, because its first half is false.
 
-`('iff', a, b)` says that a and b are both true or both false.
+`('iff', a, b)` says a **exactly when** b: both are true, or both are false.
 
 | a | b | not a | a and b | a or b | if a then b | a iff b |
 |---|---|---|---|---|---|---|
@@ -99,7 +99,7 @@ both --> q[q]:::7
 top --> r[r]:::7
 ```
 
-`symbols` finds the symbols a sentence uses, and `models` makes every model of them, with `itertools.product`.
+`symbols` finds the symbols a sentence uses. `models` is written for you: `for model in models(names)` goes through every model of those names, one at a time. Until `symbols` is written, the program stops with a `KeyError`.
 
 > **Then.** Write `symbols(sentence)`. Before you run it, write in `GUESS` in how many of the 8 models `('if', ('and', 'p', 'q'), 'r')` holds.
 
@@ -189,10 +189,16 @@ print(ONE, TWO, THREE, sep='\n')
 ```python tests
 NAMES = ['rain', 'sprinkler', 'wet', 'cold', 'icy']
 def means(sentence, truth):
-    return all(holds(sentence, one) == truth(one) for one in models(NAMES))
-check('one', lambda: ONE is not None and means(ONE, lambda m: m['wet'] or not m['rain']), True)
-check('two', lambda: TWO is not None and means(TWO, lambda m: m['rain'] or m['sprinkler'] or not m['wet']), True)
-check('three', lambda: THREE is not None and means(THREE, lambda m: m['icy'] == (m['wet'] and m['cold'])), True)
+    if sentence is None:
+        return 'not written yet'
+    wrong = [one for one in models(NAMES) if holds(sentence, one) != truth(one)]
+    if not wrong:
+        return 'what the words say'
+    least = min(wrong, key=lambda one: sum(one.values()))
+    return 'not what the words say where these are true and no others: ' + (', '.join(name for name in NAMES if least[name]) or 'none')
+check('1. If it rained, the grass is wet', lambda: means(ONE, lambda m: m['wet'] or not m['rain']), 'what the words say')
+check('2. The grass is wet only if it rained or the sprinkler ran', lambda: means(TWO, lambda m: m['rain'] or m['sprinkler'] or not m['wet']), 'what the words say')
+check('3. The grass is icy exactly when it is wet and it is cold', lambda: means(THREE, lambda m: m['icy'] == (m['wet'] and m['cold'])), 'what the words say')
 ```
 ```done
 The check held each one to its meaning in all 32 models, so any sentence that means the same would pass.
@@ -239,11 +245,11 @@ THREE = ('iff', 'icy', ('and', 'wet', 'cold'))
 
 # What follows
 ## Entailment
-A **knowledge base** is a list of sentences taken as true. It **entails** a sentence when that sentence is true in every model where all of the knowledge base is true. Nothing else could be so, given what is known.
+A **knowledge base** is a list of sentences taken as true. It **entails** a sentence, the **query**, when the query is true in every model where all of the knowledge base is true. Nothing else could be so, given what is known.
 
 ![Entailment: the models where the knowledge base holds lie inside those where the query holds](figures/entails.svg)
 
-**Model checking** tests it the plain way: make every model of the symbols used, keep those where the knowledge base holds, and look at the query in each.
+**Model checking** tests it the plain way: make every model of the symbols in the knowledge base and in the query, keep those where the knowledge base holds, and look at the query in each.
 
 - Here is what we know of the garden this morning, from the last lesson: rain wets the grass, and the grass is icy exactly when it is wet and cold. It rained, and it is cold.
 
@@ -289,6 +295,7 @@ check('the grass is icy', lambda: entails(KB, 'icy'), True)
 check('nothing is known of the sprinkler', lambda: (entails(KB, 'sprinkler'), entails(KB, ('not', 'sprinkler'))), (False, False))
 check('what is said follows', lambda: entails(KB, 'rain'), True)
 check('wet and cold does not make rain', lambda: entails(['wet', 'cold'], 'rain'), False)
+check('where no model is left, none speaks against the query', lambda: entails(['wet', ('not', 'wet')], 'rain'), True)
 ```
 ```done
 Icy, and nothing either way about the sprinkler. A knowledge base can leave a question open, and model checking says so.
@@ -398,8 +405,9 @@ A puzzle, as knowledge. Three boxes stand in a row, and gold is in **exactly one
 Exactly one of the three signs tells the truth. Let `a`, `b` and `c` say that the gold is in that box. Each sign is then a sentence of them.
 
 - "Exactly one of x, y, z" is: at least one, `x or y or z`, and no two, `not (x and y)` for each pair.
+- `'or'` and `'and'` join **two** sentences. For three, put one inside another.
 
-> **Then.** Write `exactly_one(sentences)`, and the knowledge base `BOXES`. `entails` will find the gold.
+> **Then.** Write `exactly_one(sentences)`, a list of sentences, and the three signs in `SIGNS`. They make the knowledge base `BOXES`, and `entails` will find the gold.
 
 ```python start boxes.py on
 def exactly_one(sentences):
@@ -412,9 +420,12 @@ BOXES = exactly_one(['a', 'b', 'c']) + exactly_one(SIGNS)
 print([box for box in 'abc' if entails(BOXES, box)])
 ```
 ```python tests
-check('exactly one of two', lambda: [entails(exactly_one(['x', 'y']), q) for q in (('or', 'x', 'y'), ('not', ('and', 'x', 'y')))], [True, True])
-check('and not fewer', lambda: entails(exactly_one(['x', 'y', 'z']), 'x'), False)
-check('the three signs', lambda: None not in SIGNS and [entails([s], t) and entails([t], s) for s, t in zip(SIGNS, ['b', ('not', 'b'), ('not', 'a')])], [True, True, True])
+PAIRS = [('x', 'y'), ('x', 'z'), ('y', 'z')]
+ONE_BOX = [('or', 'a', ('or', 'b', 'c')), ('not', ('and', 'a', 'b')), ('not', ('and', 'a', 'c')), ('not', ('and', 'b', 'c'))]
+check('of x, y and z, at least one', lambda: entails(exactly_one(['x', 'y', 'z']), ('or', 'x', ('or', 'y', 'z'))), True)
+check('no two of them: x and y, x and z, y and z', lambda: [entails(exactly_one(['x', 'y', 'z']), ('not', ('and', p, q))) for p, q in PAIRS], [True, True, True])
+check('it may be x, it may be y, it may be z', lambda: [not entails(exactly_one(['x', 'y', 'z']), ('not', q)) for q in 'xyz'], [True, True, True])
+check('the three signs', lambda: None not in SIGNS and [entails(ONE_BOX + [s], t) and entails(ONE_BOX + [t], s) for s, t in zip(SIGNS, ['b', ('not', 'b'), ('not', 'a')])], [True, True, True])
 check('the gold is found', lambda: [box for box in 'abc' if entails(BOXES, box)], ['a'])
 ```
 ```done
@@ -467,11 +478,50 @@ def exactly_one(sentences):
 SIGNS = ['b', ('not', 'b'), ('not', 'a')]
 BOXES = exactly_one(['a', 'b', 'c']) + exactly_one(SIGNS)
 ```
+```python answer three-at-a-time
+import itertools
+
+
+def holds(sentence, model):
+    if isinstance(sentence, str):
+        return model[sentence]
+    if sentence[0] == 'not':
+        return not holds(sentence[1], model)
+    a, b = holds(sentence[1], model), holds(sentence[2], model)
+    return {'and': a and b, 'or': a or b, 'if': (not a) or b, 'iff': a == b}[sentence[0]]
+
+
+def symbols(sentence):
+    if isinstance(sentence, str):
+        return {sentence}
+    return set().union(*(symbols(part) for part in sentence[1:]))
+
+
+def models(names):
+    names = sorted(names)
+    for values in itertools.product((True, False), repeat=len(names)):
+        yield dict(zip(names, values))
+
+
+def entails(kb, query):
+    names = set().union(*(symbols(one) for one in kb + [query]))
+    allowed = (model for model in models(names) if all(holds(one, model) for one in kb))
+    return all(holds(query, model) for model in allowed)
+
+
+def exactly_one(sentences):
+    x, y, z = sentences
+    return [('or', x, ('or', y, z)), ('not', ('and', x, y)), ('not', ('and', x, z)), ('not', ('and', y, z))]
+
+
+SIGNS = ['b', ('or', 'a', 'c'), ('or', 'b', 'c')]
+BOXES = exactly_one(['a', 'b', 'c']) + exactly_one(SIGNS)
+```
 
 ## Stop at the first that fails
-Model checking is slow: with n symbols there are 2 to the n models. Forty symbols are a million million.
+Model checking is slow: with n symbols there are 2 to the n models. For forty symbols that is a million million.
 
-When the answer is **no**, it need not look at them all. One model where the knowledge base holds and the query does not is enough. This `entails` counts the models it looks at, and looks at every one.
+When the answer is **no**, it need not look at them all. One model where the knowledge base holds and the query does not is enough. `counted` is `entails` with a count of the models it looks at, and it looks at every one.
 
 - Here the knowledge base has 12 symbols, 4,096 models, and the answer is no.
 
@@ -556,7 +606,7 @@ check('yes still looks at them all', lambda: looked(CHAIN, ('if', 's0', 's11')),
 check('what entails says', lambda: [counted(kb, q) for kb, q in QUESTIONS], [True, False, True])
 ```
 ```done
-A no comes quickly, and a yes must look at every model. Proving that something follows is the hard half, and the next lessons find a way that needs no models at all.
+A no may come early, and a yes must look at every model. Proving that something follows is the hard half, and the next lessons find a way that needs no models at all.
 ```
 ```python answer
 import itertools
@@ -685,9 +735,9 @@ SENTENCE = ('iff', 'icy', ('and', 'wet', 'cold'))
 print(eliminate(SENTENCE))
 ```
 ```python tests
-TRIED = [('if', 'rain', 'wet'), ('iff', 'icy', ('and', 'wet', 'cold')), ('not', ('if', 'a', ('iff', 'b', 'c'))), 'a']
-check('no if and no iff is left', lambda: [connectives(eliminate(one)) & {'if', 'iff'} for one in TRIED], [set()] * 4)
-check('each means what it did', lambda: [same(one, eliminate(one)) for one in TRIED], [True] * 4)
+TRIED = [('if', 'rain', 'wet'), ('iff', 'icy', ('and', 'wet', 'cold')), ('not', ('if', 'a', ('iff', 'b', 'c'))), 'a', ('and', ('if', 'a', 'b'), ('or', 'c', ('iff', 'a', 'd')))]
+check('sentences with an if or an iff left in them', lambda: [one for one in TRIED if connectives(eliminate(one)) & {'if', 'iff'}], [])
+check('sentences that no longer mean what they did', lambda: [one for one in TRIED if not same(one, eliminate(one))], [])
 ```
 ```done
 Two connectives gone, and nothing said differently. Each step that follows is the same: a change of shape that keeps the meaning.
@@ -768,10 +818,9 @@ DEEP = ('not', ('and', 'a', ('or', ('not', 'b'), ('not', ('not', 'c')))))
 print(inward(DEEP))
 ```
 ```python tests
-TRIED = [DEEP, ('not', ('not', 'a')), ('not', ('or', 'a', 'b')), eliminate(('not', ('iff', 'a', 'b'))), 'a']
-check('every not stands on a symbol', lambda: [nots_on_symbols(inward(one)) for one in TRIED], [True] * 5)
-check('each means what it did', lambda: [same(one, inward(one)) for one in TRIED], [True] * 5)
-check('the deep one', lambda: inward(DEEP), ('or', ('not', 'a'), ('and', 'b', ('not', 'c'))))
+TRIED = [DEEP, ('not', ('not', 'a')), ('not', ('or', 'a', 'b')), eliminate(('not', ('iff', 'a', 'b'))), 'a', ('not', ('not', ('and', 'a', ('not', ('or', 'b', 'c')))))]
+check('sentences with a not left on something longer than a symbol', lambda: [one for one in TRIED if not nots_on_symbols(inward(one))], [])
+check('sentences that no longer mean what they did', lambda: [one for one in TRIED if not same(one, inward(one))], [])
 ```
 ```done
 The not's sit on symbols now. What is left is and's and or's, and one more step makes clauses of them.
@@ -849,11 +898,74 @@ def nots_on_symbols(sentence):
 
 DEEP = ('not', ('and', 'a', ('or', ('not', 'b'), ('not', ('not', 'c')))))
 ```
+```python answer halves-the-other-way
+import itertools
+
+
+def holds(sentence, model):
+    if isinstance(sentence, str):
+        return model[sentence]
+    if sentence[0] == 'not':
+        return not holds(sentence[1], model)
+    a, b = holds(sentence[1], model), holds(sentence[2], model)
+    return {'and': a and b, 'or': a or b, 'if': (not a) or b, 'iff': a == b}[sentence[0]]
+
+
+def symbols(sentence):
+    if isinstance(sentence, str):
+        return {sentence}
+    return set().union(*(symbols(part) for part in sentence[1:]))
+
+
+def models(names):
+    names = sorted(names)
+    for values in itertools.product((True, False), repeat=len(names)):
+        yield dict(zip(names, values))
+
+
+def same(one, other):
+    names = symbols(one) | symbols(other)
+    return all(holds(one, model) == holds(other, model) for model in models(names))
+
+
+def eliminate(sentence):
+    if isinstance(sentence, str):
+        return sentence
+    if sentence[0] == 'not':
+        return ('not', eliminate(sentence[1]))
+    a, b = eliminate(sentence[1]), eliminate(sentence[2])
+    if sentence[0] == 'if':
+        return ('or', b, ('not', a))
+    if sentence[0] == 'iff':
+        return ('or', ('and', a, b), ('and', ('not', a), ('not', b)))
+    return (sentence[0], a, b)
+
+
+def inward(sentence, denied=False):
+    if isinstance(sentence, str):
+        return ('not', sentence) if denied else sentence
+    if sentence[0] == 'not':
+        return inward(sentence[1], not denied)
+    word = {'and': 'or', 'or': 'and'}[sentence[0]] if denied else sentence[0]
+    return (word, inward(sentence[2], denied), inward(sentence[1], denied))
+
+
+def nots_on_symbols(sentence):
+    if isinstance(sentence, str):
+        return True
+    if sentence[0] == 'not':
+        return isinstance(sentence[1], str)
+    return nots_on_symbols(sentence[1]) and nots_on_symbols(sentence[2])
+
+
+DEEP = ('not', ('and', 'a', ('or', ('not', 'b'), ('not', ('not', 'c')))))
+```
 
 ## Or over and
 Last, make the clauses. A symbol, or a not on one, is one clause of one literal. An **and** of two sentences is all the clauses of both. An **or** is the hard one: or **spreads over** and, as times spreads over plus.
 
 - (p and q) or r is (p or r) and (q or r): every clause of one side joined with every clause of the other.
+- In Python a plain set cannot stand in a set. A `frozenset`, a set that never changes, can: `{frozenset({'a', '-b'})}` is a set of one clause.
 
 The check compares two ways of reading: the sentence by `holds`, and your clauses by `clause_holds`, in every model.
 
@@ -888,7 +1000,7 @@ print(cnf(('iff', 'icy', ('and', 'wet', 'cold'))))
 TRIED = [('if', 'rain', 'wet'), ('iff', 'icy', ('and', 'wet', 'cold')), DEEP, ('or', ('and', 'p', 'q'), ('and', 'r', 's')), 'a']
 check('one clause from an if', lambda: cnf(('if', 'rain', 'wet')), {frozenset({'-rain', 'wet'})})
 check('or spreads over and', lambda: clauses(('or', ('and', 'p', 'q'), 'r')), {frozenset({'p', 'r'}), frozenset({'q', 'r'})})
-check('each means what it did', lambda: [same_clauses(one, cnf(one)) for one in TRIED], [True] * 5)
+check('sentences whose clauses do not mean what they did', lambda: [one for one in TRIED if not same_clauses(one, cnf(one))], [])
 ```
 ```done
 Any sentence at all, as a set of clauses. The next lesson needs nothing else, and needs no models.
@@ -1131,9 +1243,9 @@ GUESS = 16
 ## Two clauses make a third
 **Resolution** is one rule, and it is enough. Take two clauses where a literal stands in one and its negation in the other: `{'p', 'q'}` and `{'-p', 'r'}`. Whichever way p goes, one of the others must hold, so `{'q', 'r'}` follows. That is their **resolvent**.
 
-Resolve on **one pair at a time**. `{'p', 'q'}` and `{'-p', '-q'}` have two pairs, and so two resolvents, `{'q', '-q'}` and `{'p', '-p'}`. Both are true in every model and say nothing. This `resolve` takes out both pairs at once, and gets the empty clause, which says that the two cannot both hold. That is false: p true and q false satisfies both.
+Resolve on **one pair at a time**. `{'p', 'q'}` and `{'-p', '-q'}` have two pairs, and so two resolvents, `{'q', '-q'}` and `{'p', '-p'}`. Both are true in every model and say nothing. This `resolve` takes out both pairs at once, and gets the **empty clause**. An *or* of nothing is never true, so this says that the two cannot both hold. That is false: p true and q false satisfies both.
 
-> **Try it.** Mend `resolve(one, other)`, so that it gives a list of resolvents, one for each pair.
+> **Try it.** Mend `resolve(one, other)`, so that it gives a list of resolvents, one for each pair, each a `frozenset`.
 
 ```python start resolve.py
 def negation(literal):
@@ -1157,6 +1269,8 @@ check('one pair', lambda: shown(resolve(frozenset({'p', 'q'}), frozenset({'-p', 
 check('two pairs, two resolvents', lambda: shown(resolve(frozenset({'p', 'q'}), frozenset({'-p', '-q'}))), [['-p', 'p'], ['-q', 'q']])
 check('a literal and its negation make the empty clause', lambda: resolve(frozenset({'p'}), frozenset({'-p'})), [frozenset()])
 check('nothing to resolve on', lambda: resolve(frozenset({'p'}), frozenset({'q'})), [])
+check('one literal goes from each clause, and what else is there stays', lambda: shown(resolve(frozenset({'p', '-p'}), frozenset({'p'}))), [['p']])
+check('each resolvent is a frozenset', lambda: [type(one).__name__ for one in resolve(frozenset({'p', 'q'}), frozenset({'-p', 'r'}))], ['frozenset'])
 ```
 ```done
 One pair, one resolvent. A rule applied too eagerly proves what is not so, and nothing downstream could tell.
@@ -1199,9 +1313,11 @@ check('the grass is icy', lambda: proves(GARDEN, 'icy'), True)
 check('nothing of the sprinkler', lambda: (proves(GARDEN, 'sprinkler'), proves(GARDEN, '-sprinkler')), (False, False))
 check('wet grass is not dry, once that is known', lambda: proves(GARDEN | {frozenset({'-wet', '-dry'})}, '-dry'), True)
 check('not icy is not proved', lambda: proves(GARDEN, '-icy'), False)
+check('from p or q, and not p or q: q, whichever way p goes', lambda: proves({frozenset({'p', 'q'}), frozenset({'-p', 'q'})}, 'q'), True)
+check('clauses that contradict each other prove anything', lambda: proves(GARDEN | {frozenset({'-rain'})}, 'moon'), True)
 ```
 ```done
-The same answers as model checking, and not one model was made. Resolution works on what is written, so a knowledge base of a thousand symbols costs no more for having them.
+The same answers as model checking, and not one model was made. Resolution works on what is written, so one symbol more need not double the work, as it doubles the models. At its worst it can still take very long.
 ```
 ```python answer
 def negation(literal):
@@ -1269,7 +1385,7 @@ check('it ends with the empty clause', lambda: bool(PROOF) and set(PROOF[-1][2])
 check('in four steps', lambda: len(PROOF), 4)
 ```
 ```done
-Wet from 1 and 3, then cold and icy from 2, then icy from 4, then nothing from 5. A program can write such a list as it proves, and then a person can check its work.
+One way: wet from 1 and 3, then "not cold, or icy" with 2, then icy with 4, then nothing with 5. A program can write such a list as it proves, and then a person can check its work.
 ```
 ```python answer
 def negation(literal):
@@ -1355,11 +1471,11 @@ for person in PEOPLE:
 ```
 
 ## For all, and there exists
-A sentence is built as before, with two more forms: `('forall', '?x', body)` and `('exists', '?x', body)`. `holds` carries a **binding**, a dictionary from variables to objects, down into the body. An atom such as `('parent', '?x', 'Sia')` holds when, with its variables put in, it is among the facts.
+A sentence is built as before, but for `'iff'`, which is left out here, and with two more forms: `('forall', '?x', body)` and `('exists', '?x', body)`. `holds` carries a **binding**, a dictionary from variables to objects, down into the body. An **atom** is one predicate with its objects or variables, such as `('parent', '?x', 'Sia')`. It holds when, with its variables put in, it is among the facts.
 
 **In practice.** A database answers questions of this kind over a finite world of rows: "who has a child?" is a there exists. Its languages for asking rest on first-order logic, through what is called the relational calculus.
 
-> **Try it.** Teach `holds` the two quantifiers. Give the body one binding more for each person, and ask all of them, or any.
+> **Try it.** Teach `holds` the two quantifiers. Ask the body once for each person, with the variable bound to them. Then it is all of them, or any.
 
 ```python start objects.py
 PEOPLE = ['Oona', 'Pim', 'Rafe', 'Sia', 'Tam', 'Uli']
@@ -1388,6 +1504,7 @@ check('someone is a parent of Uli', lambda: holds(('exists', '?p', ('parent', '?
 check('nobody is a parent of Oona', lambda: holds(('exists', '?p', ('parent', '?p', 'Oona')), {}), False)
 check('not everyone has a parent', lambda: holds(('forall', '?x', ('exists', '?p', ('parent', '?p', '?x'))), {}), False)
 check('not every child of Oona is a parent', lambda: holds(('forall', '?c', ('if', ('parent', 'Oona', '?c'), ('exists', '?g', ('parent', '?c', '?g')))), {}), False)
+check('for everyone, they are not their own parent', lambda: holds(('forall', '?x', ('not', ('parent', '?x', '?x'))), {}), True)
 check('Pim has a grandchild', lambda: holds(('exists', '?c', ('and', ('parent', 'Pim', '?c'), ('exists', '?g', ('parent', '?c', '?g')))), {}), True)
 ```
 ```done
@@ -1477,9 +1594,11 @@ GUESSES = [True, False]
 ## A rule with variables
 A rule says what follows for any objects at all: if ?x is a parent of ?y, and ?y of ?z, then ?x is a grandparent of ?z. One rule stands for every pair in the family.
 
+The parts after *if* are its **premises**, and the part after *then* is its **conclusion**. Here a rule is a list of its premises, and then its conclusion.
+
 To use it, **match** each premise against the facts. Matching `('parent', '?x', '?y')` against `('parent', 'Pim', 'Sia')` gives the binding `{'?x': 'Pim', '?y': 'Sia'}`. A variable already bound must match what it is bound to.
 
-> **Then.** Write `match(pattern, fact, binding)`: the binding made larger, or `None` where the two do not match. `apply` does the rest.
+> **Then.** Write `match(pattern, fact, binding)`: a new binding, the one given made larger, or `None` where the two do not match. Leave the one given as it was, since `apply` uses it again.
 
 ```python start rules.py
 FAMILY = {('parent', 'Oona', 'Pim'), ('parent', 'Oona', 'Rafe'), ('parent', 'Pim', 'Sia'),
@@ -1508,6 +1627,12 @@ check('another predicate does not', lambda: match(('parent', '?x', '?y'), ('like
 check('a bound variable must agree', lambda: match(('parent', '?y', '?z'), ('parent', 'Oona', 'Pim'), {'?y': 'Pim'}), None)
 check('and is kept where it does', lambda: match(('parent', '?y', '?z'), ('parent', 'Pim', 'Tam'), {'?y': 'Pim'}), {'?y': 'Pim', '?z': 'Tam'})
 check('an object must be itself', lambda: match(('parent', 'Oona', '?c'), ('parent', 'Pim', 'Sia'), {}), None)
+check('a variable that stands twice is one object', lambda: match(('likes', '?x', '?x'), ('likes', 'Pim', 'Sia'), {}), None)
+def left():
+    given = {'?x': 'Pim'}
+    match(('parent', '?x', '?y'), ('parent', 'Pim', 'Sia'), given)
+    return given
+check('the binding it was given is left as it was', left, {'?x': 'Pim'})
 check('the grandparents', lambda: apply(GRANDPARENT, FAMILY), {('grandparent', 'Oona', 'Sia'), ('grandparent', 'Oona', 'Tam'), ('grandparent', 'Pim', 'Uli')})
 ```
 ```done
@@ -1566,9 +1691,11 @@ check('Oona is an ancestor of Uli', lambda: ('ancestor', 'Oona', 'Uli') in ALL, 
 check('nine ancestors in all', lambda: len([one for one in ALL if one[0] == 'ancestor']), 9)
 check('Rafe is nobody\'s ancestor', lambda: [one for one in ALL if one[:2] == ('ancestor', 'Rafe')], [])
 check('the facts it was given are kept', lambda: FAMILY <= ALL, True)
+LINE = 'ABCDEFGH'
+check('eight in one line of descent, with the rules in the other order', lambda: len([one for one in chain({('parent', x, y) for x, y in zip(LINE, LINE[1:])}, ANCESTOR[::-1]) if one[0] == 'ancestor']), 28)
 ```
 ```done
-Nine, and a fourth pass finds nothing new. Programs that answer questions from rules, from family trees to which packages a program needs, work this way.
+Nine, and one more pass finds nothing new. Programs that answer questions from rules, from family trees to which packages a program needs, work this way.
 ```
 ```python answer
 FAMILY = {('parent', 'Oona', 'Pim'), ('parent', 'Oona', 'Rafe'), ('parent', 'Pim', 'Sia'),
@@ -1616,7 +1743,7 @@ def chain(facts, rules):
 ## The clues
 This lesson puts the part together: a small mystery, set down as knowledge and solved twice, by models and by proof.
 
-In the night someone left the orchard gate open, and the goats are in the cabbages. Four could have done it: Ash, Bryn, Cal and Dara. Seven things are known. The first is written for you.
+In the night someone left the orchard gate open, and the goats are in the cabbages. Four could have done it: Ash, Bryn, Cal and Dara. Seven things are known. The first is written for you: here `exactly_one` gives one sentence, where yours gave a list.
 
 - The symbols: `ash`, `bryn`, `cal`, `dara` for who did it, and `bark`, `key`, `mud`, `late`.
 - Read each clue twice before you write it. Clue 4 has an or inside an if.
@@ -1686,13 +1813,19 @@ for number, clue in enumerate(CLUES, start=1):
 ```python tests
 def means(sentence, truth):
     names = SUSPECTS + ['bark', 'key', 'mud', 'late']
-    return sentence is not None and all(holds(sentence, m) == truth(m) for m in models(names))
-check('2', lambda: means(CLUES[1], lambda m: m['bark'] or not m['ash']), True)
-check('3', lambda: means(CLUES[2], lambda m: not m['bark']), True)
-check('4', lambda: means(CLUES[3], lambda m: m['key'] or not (m['bryn'] or m['dara'])), True)
-check('5', lambda: means(CLUES[4], lambda m: m['mud'] or not m['key']), True)
-check('6', lambda: means(CLUES[5], lambda m: not m['mud']), True)
-check('7', lambda: means(CLUES[6], lambda m: m['late'] or not m['cal']), True)
+    if sentence is None:
+        return 'not written yet'
+    wrong = [one for one in models(names) if holds(sentence, one) != truth(one)]
+    if not wrong:
+        return 'what the words say'
+    least = min(wrong, key=lambda one: sum(one.values()))
+    return 'not what the words say where these are true and no others: ' + (', '.join(name for name in names if least[name]) or 'none')
+check('2. If Ash did it, the dog barked', lambda: means(CLUES[1], lambda m: m['bark'] or not m['ash']), 'what the words say')
+check('3. The dog did not bark', lambda: means(CLUES[2], lambda m: not m['bark']), 'what the words say')
+check('4. If Bryn or Dara did it, the key was used', lambda: means(CLUES[3], lambda m: m['key'] or not (m['bryn'] or m['dara'])), 'what the words say')
+check('5. If the key was used, there was mud on the boots', lambda: means(CLUES[4], lambda m: m['mud'] or not m['key']), 'what the words say')
+check('6. There was no mud on the boots', lambda: means(CLUES[5], lambda m: not m['mud']), 'what the words say')
+check('7. If Cal did it, it was done late', lambda: means(CLUES[6], lambda m: m['late'] or not m['cal']), 'what the words say')
 ```
 ```done
 Seven sentences, each held to its meaning in all 256 models. The thinking now belongs to the program.
@@ -1769,6 +1902,7 @@ print('it was', culprit(CLUES))
 check('the clues settle it', lambda: culprit(CLUES), 'cal')
 check('with no clues, nobody', lambda: culprit([exactly_one(SUSPECTS)]), None)
 check('a confession settles it too', lambda: culprit([exactly_one(SUSPECTS), 'dara']), 'dara')
+check('two confessions settle nothing', lambda: culprit([exactly_one(SUSPECTS), 'ash', 'bryn']), None)
 ```
 ```done
 Cal. Ash would have set the dog barking, and Bryn or Dara would have needed the key, and come in muddy.
@@ -1835,11 +1969,11 @@ def culprit(kb):
 ```
 
 ## The same, by proof
-Now solve it without a single model. `cnf` is the one you wrote. `proves` is yours, made quicker two ways. It pairs only the clauses new in each round with the others. And it drops a clause that holds all of one it has: the smaller says more. Make all the clues one set of clauses, and ask `proves` of each suspect.
+Now solve it without a single model. `cnf` is the one you wrote. `proves` is yours, made quicker two ways. It pairs only the clauses new in each round with the others. And it leaves out a new clause where one it has is a part of it: the smaller says more. Make all the clues one set of clauses, and ask `proves` of each suspect.
 
 Before trusting either answer, check that the clues do not **contradict** each other: knowledge that does, as you saw, entails anything. A neat way to ask: a symbol the clues never use, such as `nothing`, can be proved only from a contradiction.
 
-> **Then.** Write `all_clauses(kb)`, `by_proof(kb)` and `consistent(kb)`.
+> **Then.** Write `all_clauses(kb)`; `by_proof(kb)`, which gives one suspect or `None`, as `culprit` does; and `consistent(kb)`, true or false.
 
 ```python start proof.py on
 def eliminate(sentence):
@@ -1933,7 +2067,9 @@ print('consistent:', consistent(CLUES), '  by proof it was', by_proof(CLUES))
 check('the clauses of two clues', lambda: all_clauses([('if', 'key', 'mud'), ('not', 'mud')]), {frozenset({'-key', 'mud'}), frozenset({'-mud'})})
 check('proof agrees with the models', lambda: by_proof(CLUES), culprit(CLUES))
 check('the clues hold together', lambda: consistent(CLUES), True)
+check('two confessions settle nothing by proof either', lambda: by_proof([exactly_one(SUSPECTS), 'ash', 'bryn']), None)
 check('a barking dog would contradict them', lambda: consistent(CLUES + ['bark']), False)
+check('so would Bryn, by way of the key and the mud', lambda: consistent(CLUES + ['bryn']), False)
 ```
 ```done
 Cal again, and the clues hold together. Two ways that share nothing but the sentences agree, which is the best check of either.
@@ -2099,8 +2235,8 @@ for at in needed(CLUES):
     print('needed:', at + 1, CLUES[at])
 ```
 ```python tests
-check('the clues that did the work', lambda: needed(CLUES), [0, 1, 2, 3, 4, 5])
-check('a confession needs nothing else', lambda: needed([exactly_one(SUSPECTS), 'dara', ('not', 'ash')]), [1])
+check('the clues that did the work', lambda: sorted(needed(CLUES)), [0, 1, 2, 3, 4, 5])
+check('a confession needs nothing else', lambda: sorted(needed([exactly_one(SUSPECTS), 'dara', ('not', 'ash')])), [1])
 ```
 ```done
 All but the seventh: whether it was done late tells nothing of who. A knowledge base that says why it believes something can also say what it could do without.
@@ -2254,6 +2390,69 @@ def consistent(kb):
 
 def needed(clues):
     return [at for at in range(len(clues)) if culprit(clues[:at] + clues[at + 1:]) is None]
+```
+```python answer places-as-a-set
+import itertools
+
+
+def holds(sentence, model):
+    if isinstance(sentence, str):
+        return model[sentence]
+    if sentence[0] == 'not':
+        return not holds(sentence[1], model)
+    a, b = holds(sentence[1], model), holds(sentence[2], model)
+    return {'and': a and b, 'or': a or b, 'if': (not a) or b, 'iff': a == b}[sentence[0]]
+
+
+def symbols(sentence):
+    if isinstance(sentence, str):
+        return {sentence}
+    return set().union(*(symbols(part) for part in sentence[1:]))
+
+
+def models(names):
+    names = sorted(names)
+    for values in itertools.product((True, False), repeat=len(names)):
+        yield dict(zip(names, values))
+
+
+def entails(kb, query):
+    names = set().union(*(symbols(one) for one in kb + [query]))
+    allowed = (model for model in models(names) if all(holds(one, model) for one in kb))
+    return all(holds(query, model) for model in allowed)
+
+
+def every(sentences, joined='and'):
+    whole = sentences[0]
+    for one in sentences[1:]:
+        whole = (joined, whole, one)
+    return whole
+
+
+def exactly_one(names):
+    no_two = [('not', ('and', x, y)) for x, y in itertools.combinations(names, 2)]
+    return every([every(names, 'or')] + no_two)
+
+
+SUSPECTS = ['ash', 'bryn', 'cal', 'dara']
+CLUES = [
+    exactly_one(SUSPECTS),
+    ('or', 'bark', ('not', 'ash')),
+    ('not', 'bark'),
+    ('and', ('if', 'dara', 'key'), ('if', 'bryn', 'key')),
+    ('if', ('not', 'mud'), ('not', 'key')),
+    ('not', 'mud'),
+    ('not', ('and', 'cal', ('not', 'late'))),
+]
+
+
+def culprit(kb):
+    found = [one for one in SUSPECTS if entails(kb, one)]
+    return found[0] if len(found) == 1 else None
+
+
+def needed(clues):
+    return {at for at in range(len(clues)) if not culprit([one for n, one in enumerate(clues) if n != at])}
 ```
 
 ## What this part gave you

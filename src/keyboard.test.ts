@@ -9,7 +9,7 @@ import { MoonGlass } from '../../moonglass/src/core/app.ts';
 import { dock, group } from '../../moonglass/src/core/dock.ts';
 import { beforeLine } from './before.ts';
 import { lineOf, projectLine } from './dropping.ts';
-import { landOn, type Landing, lineContext, menuOf, ON_LINE, repeatsOn } from './keyboard.ts';
+import { landOn, type Landing, leaving, lineContext, menuOf, ON_LINE, repeatsOn } from './keyboard.ts';
 import { newLine } from './newlessons.ts';
 import { sectionLine } from './page.ts';
 
@@ -81,6 +81,42 @@ test('code that is being written keeps the keyboard, and after a second nothing 
   gone('code');
   frames(10);
   assert.equal(has(), 'body');
+});
+
+test('where the tree is drawn twice, the search box is that of the one that is seen and has no line left, and never of the one folded away', () => {
+  const body = { closest: () => null };
+  let has: unknown = body;
+  /** A tree with its lines and its search box: one folded away takes no keyboard. */
+  const treeOf = (lines: string[], folded: boolean) => {
+    const box = { value: 'loop', closest: () => null, setSelectionRange: () => {}, focus: () => void (folded || (has = box)) };
+    const tree: { box: typeof box; rows: object[]; querySelector: () => typeof box } = { box, rows: [], querySelector: () => box };
+    tree.rows = lines.map((line) => {
+      const row = { getAttribute: (name: string) => (name === 'data-line' ? line : '1'), closest: (which: string) => (which === '.mf-projects' ? tree : row), focus: () => void (folded || (has = row)) };
+      return row;
+    });
+    return tree;
+  };
+  // Folded away it is searched for the same, or for nothing, and has its other lines still.
+  for (const other of [['c:p-1:loop'], ['c:p-1:loop', 'c:p-1:list']]) {
+    for (const foldedFirst of [true, false]) {
+      const [seen, away] = [treeOf(['c:p-1:loop'], false), treeOf(other, true)];
+      const trees = foldedFirst ? [away, seen] : [seen, away];
+      let waiting: (() => void)[] = [];
+      let time = 0;
+      const page = { get activeElement() { return has; }, body, querySelectorAll: (which: string) => (which === '.mf-projects' ? trees : trees.flatMap((one) => one.rows)) };
+      has = seen.rows[0];
+      const keys = leaving('c:p-1:loop', { page, frame: (then: () => void) => void waiting.push(then), now: () => time } as unknown as Landing);
+      for (const one of trees) one.rows.shift();
+      has = body;
+      keys.gone();
+      for (let n = 0; waiting.length && n < 100; n++) {
+        const now = waiting;
+        [waiting, time] = [[], time + 16];
+        now.forEach((one) => one());
+      }
+      assert.ok(has === seen.box, `${other.length} lines, ${foldedFirst ? 'the folded one first' : 'the one seen first'}`);
+    }
+  }
 });
 
 test('new lessons put in, left, undone or put in by another window before leave the keyboard on their part', () => {

@@ -45,8 +45,8 @@ said = f'{method} beats {baseline} by up to {points} points on {tasks} tasks.'
 print('In one sentence:', said)
 ```
 ```python tests
-check('method: the name of what is new', lambda: method == 'Lantern')
-check('baseline: the name of what it is measured beside', lambda: baseline == 'Plain')
+check('method: the name of what is new', lambda: str(method).strip(' .').lower() == 'lantern')
+check('baseline: the name of what it is measured beside', lambda: str(baseline).strip(' .').lower() == 'plain')
 check('points: wanted as a number, so with no quotes round it' if isinstance(points, str) else 'points: by how much it is better', lambda: points == 6.9)
 check('tasks: wanted as a number, so with no quotes round it' if isinstance(tasks, str) else 'tasks: on how many tasks it was tried', lambda: tasks == 3)
 ```
@@ -76,6 +76,12 @@ print()
 said = f'{method} beats {baseline} by up to {points} points on {tasks} tasks.'
 print('In one sentence:', said)
 ```
+```python answer small-letters-and-a-full-stop
+method = 'lantern'
+baseline = 'Plain.'
+points = 6.9
+tasks = 3
+```
 
 # The figure that carries it
 Second, the **figure**: the picture of the results that carries the claim. Before its bars, read its **axis**: the line at the side with the numbers on it. What is counted there, and where does it begin?
@@ -84,7 +90,7 @@ A method's **score** is how many pictures of a hundred it sorts right. One of a 
 
 The made-up paper's figure has a bar for each of four methods on the task Birds. Its axis begins at 70, not at 0. So a bar is only as tall as its score is above 70.
 
-Run it. Both pictures are drawn from 0. Decide first how many times as tall Lantern's bar will look.
+Run it. Both pictures are drawn from 0. Decide first how many times as tall as Plain's bar Lantern's will look once the axis begins at 70.
 
 > **Try it.** Write `heights` so that each bar is as tall as its score is above `floor`, and look at both pictures again.
 
@@ -246,6 +252,8 @@ TABLE = {
 
 # On task number t, the best score of every method in the table but the one called `name`.
 # `for other in table` goes through the names of the methods, and table[other][t] is one score.
+# It must be right for any table, also for one whose scores are all below 0.
+# While it gives 0, each gap is the whole score, and Lantern seems to win all three.
 # With no `return` it gives None, and `compare` stops: None cannot be taken from a number.
 def best_of_others(table, name, t):
     return 0

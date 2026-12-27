@@ -93,10 +93,10 @@ function started() {
   const elements = new Map<string, Row>();
   let has: unknown = body;
   const asItIs = () => {
-    const all: { line: string; deep: number }[] = [];
+    const all: { line: string; deep: number; name?: string }[] = [];
     const walk = (nodes: readonly OutlineNode[], deep: number) => {
       for (const one of nodes) {
-        all.push({ line: one.id, deep });
+        all.push({ line: one.id, deep, name: one.name });
         for (const each of extra) if (each.after === one.id) all.push(each);
         walk(one.children ?? [], deep + 1);
       }
@@ -104,7 +104,10 @@ function started() {
     walk(projectNodes(places, treeOf, { done: new Set(), open: () => true }), 1);
     return all;
   };
-  const panel = { name: 'the panel' };
+  // The search box at its head: with words in it, only the lines whose names have them are drawn, one under another.
+  const box = { tagName: 'INPUT', type: 'search', value: '', caret: 0, matches: () => true, getAttribute: () => null, closest: (which: string) => (which === '.mf-projects' ? panel : which.includes('input') ? box : null), focus: () => void (has = box), setSelectionRange: (from: number) => void (box.caret = from) };
+  const panel: object = { name: 'the panel', querySelector: (which: string) => (which === '.mg-outline input' ? box : null) };
+  const found = () => (box.value ? asItIs().filter((one) => one.name?.includes(box.value)).map((one) => ({ ...one, deep: 1 })) : asItIs());
   const elementOf = ({ line, deep }: { line: string; deep: number }): Row => {
     const made: Row = elements.get(line) ?? ({ line, focus: () => void (has = made) } as Row);
     elements.set(line, made);
@@ -113,7 +116,7 @@ function started() {
   // It is drawn again once a frame, after what waited for that frame: until then a line that was deleted is there still.
   let rows: Row[] = [];
   const draw = () => {
-    rows = asItIs().map(elementOf);
+    rows = found().map(elementOf);
     if (elements.has((has as Row).line) && !rows.includes(has as Row)) has = body;
   };
   const frames: (() => void)[] = [];
@@ -124,7 +127,7 @@ function started() {
   const view = { contains: (one: unknown) => one === first, querySelectorAll: () => [first], querySelector: () => first, matches: () => false, checkVisibility: () => true, getAttribute: () => null, closest: () => null };
   Object.defineProperty(performance, 'now', { configurable: true, value: () => time });
   Object.assign(globalThis, {
-    document: { body, get activeElement() { return has; }, querySelectorAll: (which: string) => (which.startsWith('.mf-projects') ? rows : []), querySelector: (which: string) => (which.includes('notebook') ? view : null), getElementById: () => null },
+    document: { body, get activeElement() { return has; }, querySelectorAll: (which: string) => (which === '.mf-projects' ? [panel] : which.startsWith('.mf-projects') ? rows : []), querySelector: (which: string) => (which.includes('notebook') ? view : null), getElementById: () => null },
     CSS: { escape: (text: string) => text },
     requestAnimationFrame: (then: () => void) => frames.push(then),
   });
@@ -175,6 +178,12 @@ function started() {
     /** The keyboard on something that is in this of the page, by its role, and in no line of the tree; or nowhere. */
     elsewhere: (role: string | null = 'main') => void (has = role === null ? body : { tagName: 'BUTTON', closest: (which: string) => (which.includes(`role="${role}"`) ? {} : null) }),
     at: () => (has as Row).line ?? null,
+    /** Types this in the search box, as a person does, and the tree is narrowed to what is found. */
+    search: (words: string) => (box.focus(), (box.value = words), draw()),
+    /** What is in the search box and where the caret is in it, where the keyboard is there. */
+    inSearch: () => (has === box ? [box.value, box.caret] : null),
+    /** The lines that are drawn: those found, while something is searched for. */
+    shown: () => rows.map((one) => one.line),
     lines: () => asItIs().map((one) => one.line),
     /** A key pressed where the keyboard is, or one that is held and says so again: the kit runs what it is bound to there, which is answered. */
     press: (keys: string, again = false) => ((repeats = again), app.pressed(keys, has as Element)?.command ?? null),
@@ -298,19 +307,37 @@ test('on a line whose menu has no Rename or no Delete the key does nothing, and 
   }
 });
 
-test('with several lines chosen together the keys take none, and say so', async () => {
+test('with several lines chosen together each of the six commands of a line takes none, and says how to let the others go', async () => {
   const on = started();
   const was = on.everything();
   on.choose(on.line.adder, on.line.loop);
   answer = RENAME;
-  for (const key of ['delete', 'f2', 'alt+shift+d']) (on.go(on.line.adder), on.press(key));
+  const says = [
+    ['line.remove', 'Delete takes one line at a time.'],
+    ['line.rename', 'Rename takes one line at a time.'],
+    ['line.copy', 'Copy takes one line at a time.'],
+    ['line.notebook', 'A notebook is of one line at a time.'],
+    ['line.project.remove', 'Delete takes one line at a time.'],
+    ['line.project.rename', 'Rename takes one line at a time.'],
+  ] as const;
+  assert.deepEqual(says.map(([command]) => command).sort(), on.app.commands.list().map((one) => one.id).filter((id) => id.startsWith('line.')).sort(), 'and there are no others');
+  for (const [command] of says) (on.go(on.line.adder), on.app.run(command));
   await on.settle();
-  assert.deepEqual(on.said, ['Delete takes one line at a time. Choose one.', 'Rename takes one line at a time. Choose one.', 'Copy takes one line at a time. Choose one.']);
+  assert.deepEqual(on.said, says.map(([, words]) => `${words} Press Escape to let the others go.`));
   assert.deepEqual([on.everything(), asked], [was, []]);
-  on.choose(on.line.adder);
-  on.press('delete');
-  await on.settle();
-  assert.equal(on.bench.tree.get(ADDER), null, 'one that is chosen is deleted');
+});
+
+test('once the others are let go, a second Delete takes the line the keyboard is on, and no other that was chosen', async () => {
+  for (const left of [[], [lineOf('loops', ADDER)]]) {
+    const on = started();
+    on.choose(on.line.adder, on.line.loop);
+    on.go(on.line.adder);
+    on.press('delete');
+    on.choose(...left);
+    on.press('delete');
+    await on.settle();
+    assert.deepEqual([on.bench.tree.get(ADDER), on.bench.tree.get(LOOP)?.name, on.said.length], [null, 'loop.py', 1]);
+  }
 });
 
 test('with the keyboard in the page, in a menu, in a question or nowhere, F2 and Delete do nothing', async () => {
@@ -404,6 +431,68 @@ test('the last line of the tree gives the keyboard to the one before it', async 
   on.press('delete');
   await on.settle();
   assert.equal(on.at(), before[before.indexOf(line) - 1]);
+});
+
+test('where the only line found is deleted the keyboard is in the search box, with what was searched for in it, and after Undo on the line that came back', async () => {
+  // One of the part that is open, one of another part, and a project, which is asked of first.
+  for (const [words, lineIn] of [['adder.py', (on: On) => on.line.adder], ['sum.s', (on: On) => on.line.file], ['Mine', (on: On) => on.line.project]] as const) {
+    const on = started();
+    const line = lineIn(on);
+    answer = true;
+    on.search(words);
+    assert.deepEqual(on.shown(), [line], words);
+    on.go(line);
+    on.press('delete');
+    await on.settle();
+    assert.deepEqual([on.shown(), on.inSearch()], [[], [words, words.length]], `${words}: the caret is after the words, where a Delete that is held takes none of them`);
+    const was = on.everything();
+    assert.equal(on.press('delete'), null, 'and Delete there is of no line');
+    assert.equal(on.everything(), was);
+    on.notices.at(-1)!.action!.run();
+    await on.settle();
+    assert.deepEqual([on.shown(), on.at()], [[line], line], words);
+  }
+});
+
+test('after Undo the keyboard stays where somebody has put it since, and in the search box where something else is typed there', async () => {
+  for (const put of ['main', 'search'] as const) {
+    const on = started();
+    on.search('adder.py');
+    on.go(on.line.adder);
+    on.press('delete');
+    await on.settle();
+    if (put === 'main') on.elsewhere();
+    else on.search('add');
+    on.notices.at(-1)!.action!.run();
+    await on.settle();
+    assert.equal(on.at(), null);
+    assert.equal(on.inSearch()?.[0] ?? null, put === 'main' ? null : 'add');
+    assert.ok(on.lines().includes(on.line.adder));
+  }
+});
+
+test('where somebody goes elsewhere before the only line found is gone, the search box does not take the keyboard', async () => {
+  const on = started();
+  on.search('adder.py');
+  on.go(on.line.adder);
+  on.press('delete');
+  on.elsewhere();
+  await on.settle();
+  assert.deepEqual([on.shown(), on.at(), on.inSearch()], [[], null, null]);
+});
+
+test('of two lines found, where one is deleted the keyboard is on the other', async () => {
+  for (const [from, to] of [[0, 1], [1, 0]] as const) {
+    const on = started();
+    const two = [on.line.loop, lineOf('loops', LIST)];
+    on.bench.tree.rename(LIST, 'my loop.py');
+    on.search('loop.py');
+    assert.deepEqual(on.shown(), two);
+    on.go(two[from]!);
+    on.press('delete');
+    await on.settle();
+    assert.deepEqual([on.at(), on.inSearch()], [two[to], null]);
+  }
 });
 
 test('Delete pressed again before the keyboard is on the next line takes nothing, and what is open least of all', async () => {

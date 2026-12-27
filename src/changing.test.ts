@@ -4,10 +4,12 @@ import type { Kept } from '../../moonglass/src/core/kept.ts';
 import type { Asked, Done, Here, Outcome } from './ask/helper.ts';
 import { doAct, told } from './ask/helper.ts';
 import { Bench } from './bench.ts';
-import { changesOn } from './changing.ts';
+import { changesOn, moveIn, partsFrom } from './changing.ts';
 import { KEPT_IF_ASKED } from './names.ts';
 import type { Part } from './places.ts';
 import { keptIn, Places, treeIn } from './places.ts';
+import { noteTalk } from './tree.ts';
+import { undoSaid } from './undoing.ts';
 
 /** An install from before Assembly's first lessons were parts of their own: its first part, First steps, holds them, kept so where First
  *  steps gave way to its lessons (`series`), as one somebody added to is. */
@@ -15,13 +17,14 @@ const earlier = () => new Map([['moonforge.workspaces', JSON.stringify({ at: 'ho
 const store = (held: Map<string, string> = earlier()): Kept => ({ read: (key) => held.get(key) ?? null, write: (key, value) => void held.set(key, value), lasting: true });
 
 /** A workspace as the app holds it, the agent's acts that change things, and a person who answers each question as `answers` says. */
-function changing(answers: { sure?: boolean; change?: boolean } = {}) {
+function changing(answers: { sure?: boolean; change?: boolean } = {}, renames: (() => void)[] = []) {
   const kept = store();
   const places = new Places(kept);
   const bench = new Bench(keptIn(kept, places.part.id), places.part.begins);
   const treeOf = (part: Part) => (part.id === places.part.id ? bench.tree : treeIn(kept, part));
   const asked: { kind: string; title: string; older?: string; newer?: string }[] = [];
   const undone: string[] = [];
+  const backs: (() => void)[] = [];
   let tidied = 0;
   const acts = changesOn({
     places,
@@ -31,7 +34,8 @@ function changing(answers: { sure?: boolean; change?: boolean } = {}) {
       sure: async ({ title }) => (asked.push({ kind: 'sure', title }), answers.sure ?? true),
       change: async ({ title, older, newer }) => (asked.push({ kind: 'change', title, older, newer }), answers.change ?? true),
     },
-    undone: (name, back) => void (undone.push(name), back),
+    undone: (name, back) => void (undone.push(name), backs.push(back)),
+    renamed: (_, __, back) => void renames.push(back),
     made: () => {},
     tidy: async () => (tidied += 1, null),
   });
@@ -45,7 +49,7 @@ function changing(answers: { sure?: boolean; change?: boolean } = {}) {
   };
   /** What came of an act once the person answered. */
   const answered = async (came: Outcome) => (came as Asked).then;
-  return { kept, places, bench, treeOf, act, asked, undone, answered, tidied: () => tidied, acts };
+  return { kept, places, bench, treeOf, act, asked, undone, backs, answered, tidied: () => tidied, acts };
 }
 
 test('a change to a file is shown to the person as it is and as it would be, and goes in only once they press Put it in', async () => {
@@ -215,6 +219,283 @@ test('deleting asks the person first, is done once they press Delete, and can be
   await answered(came);
   assert.equal(bench.tree.get('f-loop'), null);
   assert.deepEqual(undone, ['1 · Add up with a loop']);
+});
+
+test('Undo of what the agent deleted leaves what the person made since, also where they left the part and came back', async () => {
+  for (const leaves of [false, true]) {
+    const { act, places, kept, bench, treeOf, answered, backs } = changing();
+    const first = places.part;
+    // Of a part that is not open, the tree is read anew each time it is asked for.
+    if (leaves) places.addPart('2 · More');
+    const was = treeOf(first).children('f-loop').map((one) => one.name);
+    await answered(act('remove', { id: 'loop' }, { project: first.id, open: !leaves }));
+    const made = treeOf(first).add('assembly', 'mine', 'f-loop', { text: 'nop' });
+    backs.at(-1)!();
+    assert.deepEqual(treeOf(first).children('f-loop').map((one) => one.name), [...was, 'mine.s']);
+    assert.equal(treeIn(kept, first).words(made.id), 'nop');
+    assert.equal(bench.tree === treeOf(first), !leaves);
+  }
+});
+
+test('Undo of a folder made a part leaves what was made since where it was made, and puts the folder back with what it held', () => {
+  const { places, treeOf } = changing();
+  const first = places.part;
+  const inside = () => treeOf(first).children('f-loop').map((one) => one.name);
+  const [was, top] = [inside(), treeOf(first).children(null).map((one) => one.name)];
+  const back = partsFrom(places, treeOf, first, ['f-loop', 'f-list'], places.project.id);
+  if (typeof back === 'string') assert.fail(back);
+  assert.equal(treeOf(first).get('f-loop'), null);
+  treeOf(first).add('assembly', 'mine', null);
+  treeOf(first).rename('f-dots', 'Dots');
+  back();
+  assert.deepEqual(inside(), was);
+  assert.deepEqual(treeOf(first).children(null).map((one) => one.name), [...top.map((one) => (one.startsWith('3 · ') ? 'Dots' : one)), 'mine.s']);
+});
+
+/** What is said of an Undo as `does` is done. */
+const saidOf = (does: () => void): string[] => {
+  const said: string[] = [];
+  const stop = undoSaid.add((one) => said.push(one));
+  does();
+  stop();
+  return said;
+};
+const did = (came: (() => void) | string): (() => void) => (typeof came === 'string' ? assert.fail(came) : came);
+/** The first part, with parts made of things of it: the parts, what undoes it, and the names at the top or in a folder of a part. */
+function made(ids: readonly string[], place: number | null = null) {
+  const on = changing();
+  const { places, treeOf, bench, kept } = on;
+  const first = places.part;
+  // As the page goes to a part.
+  let open = first.id;
+  places.listen(() => {
+    if (places.part.id !== open) bench.enter(keptIn(kept, (open = places.part.id)), places.part.begins);
+  });
+  const all = () => JSON.stringify([places.workspaces, treeOf(first).listed()]);
+  const [was, had] = [all(), new Set(places.project.parts.map((one) => one.id))];
+  const back = did(partsFrom(places, treeOf, first, ids, places.project.id, place));
+  const parts = places.project.parts.filter((one) => !had.has(one.id));
+  const names = (part: Part, into: string | null = null) => treeOf(part).children(into).filter((one) => one.kind !== 'conversation').map((one) => one.name);
+  return { ...on, first, back, parts, part: parts[0]!, names, all, was, isThere: (part: Part) => places.partOf(part.id) !== null };
+}
+
+test('Undo of a part made leaves a file made in it since, with what was written in it, in the part, and takes back what went into it', () => {
+  for (const opened of [false, true]) {
+    const { places, treeOf, kept, first, back, part, names, isThere } = made(['f-loop'], 0);
+    if (opened) places.goTo(part.id);
+    const mine = treeOf(part).add('assembly', 'mine', null, { text: 'nop' });
+    const said = saidOf(back);
+    assert.deepEqual([isThere(part), names(part), treeIn(kept, part).words(mine.id)], [true, ['mine.s'], 'nop']);
+    assert.deepEqual(names(first, 'f-loop'), ['Lesson', 'loop.s', 'countdown.s']);
+    assert.deepEqual([treeOf(first).children(null)[0]!.id, said], ['f-loop', ['The part Add up with a loop stays: something was done in it since.']]);
+  }
+});
+
+test('a part made and undone with nothing done since is gone, and all is as it was, of a folder, of a file and of several', () => {
+  for (const ids of [['f-loop'], ['loop'], ['f-list', 'loop', 'f-dots']]) {
+    const { back, all, was, parts, isThere } = made(ids, 0);
+    assert.notEqual(all(), was);
+    assert.deepEqual(saidOf(back), []);
+    assert.equal(all(), was);
+    assert.equal(parts.some(isThere), false);
+  }
+});
+
+test('of several made parts at once, the one with something new in it stays, and the others go', () => {
+  const { treeOf, first, back, parts, names, isThere } = made(['f-loop', 'f-list', 'dots']);
+  const top = ['f-loop', 'f-list', 'f-dots'];
+  treeOf(parts[1]!).add('folder', 'Tries', null);
+  assert.deepEqual(saidOf(back), ['The part A list in memory stays: something was done in it since.']);
+  assert.deepEqual([parts.map(isThere), names(parts[1]!)], [[false, true, false], ['Tries']]);
+  assert.deepEqual(treeOf(first).children(null).map((one) => one.id).filter((one) => top.includes(one)), top);
+  assert.ok(treeOf(first).children('f-dots').some((one) => one.id === 'dots'));
+});
+
+test('a part made of a file goes back into its folder with a free name, where another has its old one since, and nothing is lost', () => {
+  const { treeOf, kept, first, back, part, names, isThere } = made(['loop']);
+  treeOf(part).write('loop', 'li t0, 9');
+  const newer = treeOf(first).add('assembly', 'loop.s', 'f-loop', { text: 'nop' });
+  back();
+  assert.deepEqual([names(first, 'f-loop').sort(), isThere(part)], [['Lesson', 'countdown.s', 'loop 2.s', 'loop.s'], false]);
+  assert.deepEqual([treeOf(first).get('loop')!.name, treeIn(kept, first).words('loop'), treeOf(first).get(newer.id)!.name, treeIn(kept, first).words(newer.id)], ['loop 2.s', 'li t0, 9', 'loop.s', 'nop']);
+});
+
+test('a part made stays where it was named since, and where a conversation was begun in it', () => {
+  const named = made(['f-loop']);
+  named.places.renamePart('My loops', named.part.id);
+  assert.deepEqual(saidOf(named.back), ['The part My loops stays: something was done in it since.']);
+  assert.equal(named.places.partOf(named.part.id)?.name, 'My loops');
+  const talked = made(['f-loop']);
+  noteTalk(keptIn(talked.kept, talked.part.id));
+  talked.back();
+  assert.deepEqual([talked.isThere(talked.part), talked.names(talked.first, 'f-loop')], [true, ['Lesson', 'loop.s', 'countdown.s']]);
+});
+
+test('what was deleted from a part made, or moved out of it, still comes back once that is undone too, in either order', () => {
+  for (const deletes of [true, false]) for (const makingFirst of [true, false]) {
+    const { places, treeOf, back, part, isThere } = made(['f-loop']);
+    const other = places.addPart('Other', places.project.id, false);
+    const mine = treeOf(part).add('assembly', 'mine', null, { text: 'nop' });
+    const taken = deletes ? treeOf(part).remove(mine.id) : null;
+    if (typeof taken === 'string') assert.fail(taken);
+    const undone = taken ? () => treeOf(part).putBack(taken) : did(moveIn(treeOf, part, mine.id, other, null));
+    for (const one of makingFirst ? [back, undone] : [undone, back]) one();
+    assert.deepEqual([isThere(part), treeOf(part).get(mine.id)?.name, treeOf(part).words(mine.id)], [true, 'mine.s', 'nop']);
+  }
+});
+
+test('what went into a part made and was deleted or moved on since is left so, and it is said', () => {
+  const { places, treeOf, first, back, part, names } = made(['f-loop']);
+  const other = places.addPart('Other', places.project.id, false);
+  did(moveIn(treeOf, part, 'loop', other, null));
+  assert.deepEqual(saidOf(back), ['loop.s is left as it is: it was moved or deleted since. The part Add up with a loop stays: something was done in it since.']);
+  assert.deepEqual([names(first, 'f-loop'), names(other)], [['Lesson', 'countdown.s'], ['loop.s']]);
+});
+
+test('where the part it was made from is gone, a part made keeps what it holds, and it is said', () => {
+  const { places, back, part, names, first } = made(['f-loop']);
+  did(places.removePart(first.id));
+  assert.deepEqual(saidOf(back), ['The part First steps is not there any more, so what came from it stays where it is.']);
+  assert.deepEqual(names(part), ['Lesson', 'loop.s', 'countdown.s']);
+});
+
+test('Undo of a move gives a free name where another has the old one since, in the same part and from another, and the newer one keeps its own', () => {
+  for (const away of [false, true]) {
+    const { places, treeOf } = changing();
+    const first = places.part;
+    const to = away ? places.addPart('Other', places.project.id, false) : first;
+    const back = did(moveIn(treeOf, first, ['loop', 'l-loop'], to, null));
+    const newer = treeOf(first).add('assembly', 'LOOP.s', 'f-loop', { text: 'nop' });
+    assert.deepEqual(saidOf(back), []);
+    const tree = treeOf(first);
+    assert.deepEqual([tree.get('loop')?.in, tree.get('loop')?.name, tree.get('l-loop')?.in, tree.get(newer.id)?.name, tree.words(newer.id)], ['f-loop', 'loop 2.s', 'f-loop', 'LOOP.s', 'nop']);
+    assert.equal(away && treeOf(to).get('loop') !== null, false);
+  }
+});
+
+test('Undo of a move goes to the top where the old folder is gone, or was put in what was moved, and says so of what is gone itself', () => {
+  for (const away of [false, true]) {
+    const { places, treeOf } = changing();
+    const first = places.part;
+    const to = away ? places.addPart('Other', places.project.id, false) : first;
+    const back = did(moveIn(treeOf, first, 'loop', to, null));
+    treeOf(first).remove('f-loop');
+    back();
+    assert.deepEqual([treeOf(first).get('loop')?.in, treeOf(first).get('loop')?.name], [null, 'loop.s']);
+    const again = did(moveIn(treeOf, first, 'list', to, null));
+    treeOf(to).remove('list');
+    assert.deepEqual(saidOf(again), ['list.s is left as it is: it was moved or deleted since.']);
+  }
+  const { places, treeOf } = changing();
+  const tree = treeOf(places.part);
+  const inner = tree.add('folder', 'Inner', 'f-loop');
+  const back = did(moveIn(treeOf, places.part, inner.id, places.part, null));
+  tree.move('f-loop', inner.id, 0);
+  back();
+  assert.deepEqual([tree.get(inner.id)?.in, tree.get('f-loop')?.in], [null, inner.id]);
+});
+
+test('things made, moved, made parts, named, deleted and undone in any order: every file there is stands in one part, with its words and the name it was given by hand', () => {
+  for (let round = 1; round <= 150; round += 1) {
+    let seed = round;
+    const below = (n: number) => ((seed = (seed * 48271) % 2147483647), seed % n);
+    const any = <T>(all: readonly T[]): T => all[below(all.length)]!;
+    const kept = store(new Map());
+    const places = new Places(kept);
+    const project = places.addProject('Mine').id;
+    const treeOf = (part: Part) => treeIn(kept, part);
+    places.addPart('Other', project, false);
+    const parts = () => places.workspaces.flatMap((one) => one.projects).find((one) => one.id === project)!.parts;
+    const things = () => parts().flatMap((part) => treeOf(part).listed().filter((one) => one.kind !== 'conversation').map((one) => ({ part, one })));
+    /** The files there are, by hand named or not, and what undoes each change that was not undone yet. */
+    const [files, named, namedParts, undo] = [new Set<string>(), new Map<string, string>(), new Map<string, string>(), [] as (() => void)[]];
+    const steps: string[] = [];
+    const does: Record<string, () => void> = {
+      make: () => {
+        const part = any(parts());
+        const folders = treeOf(part).all.filter((one) => one.kind === 'folder');
+        const into = below(2) && folders.length ? any(folders).id : null;
+        if (!below(3)) return void treeOf(part).add('folder', 'Box', into);
+        const { id } = treeOf(part).add('assembly', 'same', into);
+        treeOf(part).write(id, id);
+        files.add(id);
+      },
+      move: () => {
+        const { part, one } = any(things());
+        const to = any(parts());
+        const folders = treeOf(to).all.filter((each) => each.kind === 'folder');
+        const back = moveIn(treeOf, part, one.id, to, below(2) && folders.length ? any(folders).id : null);
+        if (typeof back !== 'string') undo.push(back);
+      },
+      part: () => {
+        const { part } = any(things());
+        const back = partsFrom(places, treeOf, part, things().filter((each) => each.part === part && !below(3)).map(({ one }) => one.id), project, below(3));
+        if (typeof back !== 'string') undo.push(back);
+      },
+      name: () => {
+        const { part, one } = any(things());
+        treeOf(part).rename(one.id, `n${steps.length}`);
+        named.set(one.id, `n${steps.length}`);
+      },
+      namePart: () => {
+        const part = any(parts());
+        places.renamePart(`p${steps.length}`, part.id);
+        namedParts.set(part.id, `p${steps.length}`);
+      },
+      remove: () => {
+        const { part, one } = any(things());
+        const taken = treeOf(part).remove(one.id);
+        if (typeof taken === 'string') assert.fail(taken);
+        const gone = taken.gone.map((each) => each.id).filter((id) => files.delete(id));
+        undo.push(() => (treeOf(part).putBack(taken), gone.forEach((id) => files.add(id))));
+      },
+      undo: () => void undo.splice(below(undo.length || 1), 1)[0]?.(),
+    };
+    for (const first of ['make', 'make', 'make']) does[first]!();
+    for (let n = 0; n < 40; n += 1) {
+      const step = things().length ? any(['make', 'make', 'move', 'part', 'part', 'name', 'namePart', 'remove', 'undo', 'undo', 'undo']) : 'make';
+      steps.push(step);
+      does[step]!();
+      const where = `round ${round}: ${steps.join(', ')}`;
+      const now = things();
+      assert.deepEqual(now.filter(({ one }) => one.kind !== 'folder').map(({ one }) => one.id).sort(), [...files].sort(), where);
+      for (const { part, one } of now) {
+        if (one.kind !== 'folder') assert.equal(treeOf(part).words(one.id), one.id, where);
+        if (named.has(one.id)) assert.equal(one.name, named.get(one.id), where);
+      }
+      for (const [id, name] of namedParts) assert.equal(places.partOf(id)?.name, name, where);
+    }
+  }
+});
+
+test('Undo of the agent’s rename gives the old name back only where nobody named it since and the old name is free', async () => {
+  const undo: (() => void)[] = [];
+  const on = changing({}, undo);
+  const { act, bench, places, answered } = on;
+  await answered(act('rename', { id: 'f-loop', name: 'Loops', exact: true }));
+  undo[0]!();
+  assert.equal(bench.tree.get('f-loop')!.name, '1 · Add up with a loop');
+  await answered(act('rename', { id: 'f-loop', name: 'Loops', exact: true }));
+  bench.tree.rename('f-loop', 'My loops');
+  assert.deepEqual(saidOf(undo[1]!), ['My loops keeps its name: it was given that one since.']);
+  assert.equal(bench.tree.get('f-loop')!.name, 'My loops');
+  await answered(act('rename', { id: 'loop', name: 'sum.s' }));
+  bench.tree.add('assembly', 'loop.s', 'f-loop');
+  assert.deepEqual(saidOf(undo[2]!), ['sum.s keeps its name: another is called loop.s by now.']);
+  assert.equal(bench.tree.get('loop')!.name, 'sum.s');
+  const of = [
+    ['part', places.part, () => places.part.name, (name: string) => places.renamePart(name)],
+    ['project', places.project, () => places.project.name, (name: string) => places.renameProject(name)],
+    ['workspace', places.workspace, () => places.workspace.name, (name: string) => places.renameWorkspace(name)],
+  ] as const;
+  for (const [kind, { id, name: was }, name, rename] of of) {
+    await answered(act('rename', { [kind]: id, name: 'Given', exact: true }));
+    undo.at(-1)!();
+    assert.equal(name(), was, kind);
+    await answered(act('rename', { [kind]: id, name: 'Given', exact: true }));
+    rename('Mine');
+    assert.deepEqual([saidOf(undo.at(-1)!), name()], [['Mine keeps its name: it was given that one since.'], 'Mine'], kind);
+  }
 });
 
 test('what is not to be deleted is said, and nobody is asked: the conversation, the last part, project or workspace', () => {

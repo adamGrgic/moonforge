@@ -135,6 +135,21 @@ for (const [n, [way, move]] of WAYS.entries())
     assert.deepEqual([marked(kept, id), marked(kept, to)], [{ ...didA(id), right: [`${id}-b`, `${id}-a`] }, NONE]);
   });
 
+test('a done lesson in a folder made a part, with a file made and answered right there since, is done where it ships again after Undo, and the file stays', () => {
+  const on = begun('mz');
+  const { kept, treeOf, course, project, places } = on;
+  const group = treeOf(course).add('folder', 'Group', null);
+  treeOf(course).move('f-mz-a', group.id, 0);
+  const back = dropped(dropIn(places, treeOf, [lineOf('mz', group.id)], projectLine(project), 1, projectNodes(places, treeOf)));
+  const part = places.ownerOf('mz').parts[1]!;
+  const mine = treeOf(part).add('assembly', 'mine', null, { text: 'nop' });
+  markRight(keptIn(kept, part.id), mine.id);
+  back();
+  assert.deepEqual([treeOf(course).get('f-mz-a')?.in, treeOf(places.partOf(part.id)!).words(mine.id)], [group.id, 'nop']);
+  const { done, right, again } = marked(kept, 'mz');
+  assert.deepEqual([{ done, right: right.sort(), again }, marked(kept, part.id)], [{ ...didA('mz'), right: ['mz-a', 'mz-b'] }, { ...NONE, right: [mine.id] }]);
+});
+
 test('a done lesson moved by ./moonforge do is done where it went, and what is written back says so', async () => {
   const { kept, own, packs } = begun('mb');
   const came = await doIn(Object.fromEntries(kept.held), packs, true, 'move', ['id=f-mb-a', 'part=mb', `to=${own.id}`]);

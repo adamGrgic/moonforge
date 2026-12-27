@@ -44,12 +44,14 @@ export function menuOf(line: string | null): LineMenu | null {
 
 const TREE = '.mf-projects';
 const LINES = `${TREE} [data-line]`;
+/** The search box at the head of a tree. The kit's `focusOutlineSearch` finds one by the tree's label, which both trees of the page have. */
+const SEARCH = '.mg-outline input';
 /** The line of the tree the keyboard is on, or null where it is anywhere else. */
 export const heldLine = (at: Element | null | undefined): string | null => at?.closest(LINES)?.getAttribute('data-line') ?? null;
 
 /** Read before a line is deleted: `gone`, called after, gives the keyboard to the line that took its place, the next one that was not
- *  under it, or the one before it at the end; `back`, called once it was put back, gives it to the line itself. Where something else
- *  keeps the keyboard, as code that is being written, it stays there. */
+ *  under it, or the one before it at the end, and where a search found no other, to the search box; `back`, called once it was put back,
+ *  gives it to the line itself. Where something else keeps the keyboard, as code that is being written, it stays there. */
 export function leaving(line: string, { page, frame, now }: Landing = here()): { gone: () => void; back: () => void } {
   const idOf = (row: Element) => row.getAttribute('data-line')!;
   const rows = () => [...page.querySelectorAll<HTMLElement>(LINES)];
@@ -65,12 +67,27 @@ export function leaving(line: string, { page, frame, now }: Landing = here()): {
     while (tree[next] && deep(tree[next]!) > deep(row)) next++;
     beside.push(...[...tree.slice(next), ...tree.slice(0, at).reverse()].map(idOf));
   }
-  const land = (lines: readonly string[], isReady: (there: readonly string[]) => boolean) => {
+  /** The search box the keyboard was given here, and the words in it then. */
+  let given: { box: HTMLInputElement; words: string } | null = null;
+  /** Whether the search box of a tree that has none of these lines took the keyboard: one folded away does not. */
+  const toSearch = (all: readonly Element[]) =>
+    [...page.querySelectorAll<HTMLElement>(TREE)].some((tree) => {
+      const box = all.some((one) => one.closest(TREE) === tree) ? null : tree.querySelector<HTMLInputElement>(SEARCH);
+      box?.focus();
+      if (!box || page.activeElement !== box) return false;
+      // The key that deleted the line may be held still, and is the box's now: after the words it takes none of them.
+      box.setSelectionRange(box.value.length, box.value.length);
+      given = { box, words: box.value };
+      return true;
+    });
+  const land = (lines: readonly string[], isReady: (there: readonly string[]) => boolean, orSearch = false) => {
     const until = now() + GOING_MS;
     // Free where the person did not put it: nowhere, or in the tree, or where the kit puts it, by a mark, as a view is opened. Where the
     // part that is open is deleted another is opened, and its page is given the keyboard before the tree is drawn again.
     const isFree = () => {
       const at = page.activeElement;
+      // In the search box it was put here, for as long as nothing else is typed there.
+      if (given && at === given.box) return given.box.value === given.words;
       return !at || at === page.body || at.closest('[data-opened]') !== null || (at.closest(TREE) !== null && !typesText(at));
     };
     const look = () => {
@@ -83,12 +100,13 @@ export function leaving(line: string, { page, frame, now }: Landing = here()): {
           one.focus();
           if (page.activeElement === one) return;
         }
+        if (orSearch && isReady(there) && toSearch(all)) return;
       }
       if (now() < until) frame(look);
     };
     frame(look);
   };
-  return { gone: () => land(beside, (there) => !there.includes(line)), back: () => land([line], () => true) };
+  return { gone: () => land(beside, (there) => !there.includes(line), true), back: () => land([line], () => true) };
 }
 
 /** On a line of the tree: a key bound here comes before the same key bound for what is open. F2 and Delete are bound here alone, so that
