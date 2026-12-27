@@ -156,10 +156,12 @@ if w[1]:
 print('wrong now:', sum(y * score(w, b, x) <= 0 for x, y in MELONS))
 ```
 ```python tests
-check('right, so nothing changes', lambda: learn_one([1.0, 1.0], -3.0, (3, 3), 1), ([1.0, 1.0], -3.0))
-check('wrong about a ripe one: it is added', lambda: learn_one([1.0, 1.0], -3.0, (1, 1), 1), ([2.0, 2.0], -2.0))
-check('wrong about one not ripe: it is taken away', lambda: learn_one([1.0, 1.0], -3.0, (3, 3), -1), ([-2.0, -2.0], -4.0))
-check('a score of 0 is wrong', lambda: learn_one([0.0, 0.0], 0.0, (2, 1), -1), ([-2.0, -1.0], -1.0))
+_after = lambda *given: (lambda w, b: (list(w), b))(*learn_one(*given))
+check('right, so nothing changes', lambda: _after([1.0, 1.0], -3.0, (3, 3), 1), ([1.0, 1.0], -3.0))
+check('wrong about a ripe one: it is added', lambda: _after([1.0, 1.0], -3.0, (1, 1), 1), ([2.0, 2.0], -2.0))
+check('wrong about one not ripe: it is taken away', lambda: _after([1.0, 1.0], -3.0, (3, 3), -1), ([-2.0, -2.0], -4.0))
+check('a score of 0 is wrong', lambda: _after([0.0, 0.0], 0.0, (2, 1), -1), ([-2.0, -1.0], -1.0))
+check('and wrong about a ripe one too', lambda: _after([0.0, 0.0], 0.0, (2, 1), 1), ([2.0, 1.0], 1.0))
 check('after 20 passes every melon is sorted right', lambda: sum(y * score(w, b, x) <= 0 for x, y in MELONS), 0)
 ```
 ```done
@@ -178,6 +180,26 @@ def learn_one(w, b, x, y):
     if y * score(w, b, x) <= 0:
         return [w[0] + y * x[0], w[1] + y * x[1]], b + y
     return w, b
+
+
+w, b = [0.0, 0.0], 0.0
+for _ in range(20):
+    for x, y in MELONS:
+        w, b = learn_one(w, b, x, y)
+```
+```python answer weights-as-a-pair
+MELONS = [((1.2, 1.5), -1), ((1.8, 2.0), -1), ((2.5, 1.2), -1), ((1.5, 3.0), -1), ((2.2, 2.6), -1),
+          ((3.0, 3.8), 1), ((3.6, 2.9), 1), ((2.8, 4.5), 1), ((4.1, 3.5), 1), ((3.3, 4.2), 1)]
+
+
+def score(w, b, x):
+    return w[0] * x[0] + w[1] * x[1] + b
+
+
+def learn_one(w, b, x, y):
+    if (score(w, b, x) > 0 and y > 0) or (score(w, b, x) < 0 and y < 0):
+        return w, b
+    return (w[0] + y * x[0], w[1] + y * x[1]), b + y
 
 
 w, b = [0.0, 0.0], 0.0
@@ -347,7 +369,7 @@ for w, b in (((1, 0), 0), ((2, 0), 0)):
 ```
 
 ## The nearest house decides
-The scores doubled with the road, and the distances stayed. A road's **margin** is its distance from the nearest house, the smallest of them. One house on the wrong side, and it is below 0.
+The scores doubled with the road, and the distances stayed. A road's **margin** is its distance from the nearest house, the smallest of them. One house on the wrong side, and it is below 0. The widest road is the one with the largest margin.
 
 Room to spare keeps new houses, built a little off from the old ones, on their side too.
 
@@ -418,9 +440,11 @@ A **support vector machine** finds the widest road from a loss. Ask every house 
 | 1.5 | 0 |
 | 2 | 0 |
 
-A score's size is free, so 1 alone means nothing. Add a price, `price · (w₀² + w₁²)`, and it pays to keep `w` short. Every score at least 1 with a short `w` is a road `1 / |w|` from the nearest houses: a wide one.
+<!-- cell -->
 
-A house that falls short gives the hinge a slope of `-y · x`, and `-y` for the bias, which pays no price.
+A road that sorts every house can be written larger until all its scores pass 1, so 1 alone means nothing. Add a price, `price · (w₀² + w₁²)`, and it pays to keep `w` short. Every score at least 1 with a short `w` is a road `1 / |w|` from the nearest houses: a wide one.
+
+A house that falls short gives the hinge a slope of `-y · x`, and `-y` for the bias, which pays no price. Any other house gives 0, and counts in the mean too.
 
 > **Then.** Write `train(points, steps, rate, price)`. From 0, each step takes the mean of the hinge's slopes, adds `2 · price · w`, and steps against it.
 
@@ -443,6 +467,10 @@ for side in (-1, 0, 1):
 ```python tests
 _w, _b = train(HOUSES, 300, 0.1, 0.01)
 check('every house on its side', lambda: margin(_w, _b, HOUSES) > 0)
+_six = lambda numbers: [round(one, 6) for one in numbers]
+check('two steps on one house: the slope of the price has its 2', lambda: _six(train([((1, 0), 1)], 2, 0.25, 0.1)[0]), [0.4875, 0.0])
+check('and the bias pays no price', lambda: round(train([((1, 0), 1)], 2, 0.25, 0.1)[1], 6), 0.5)
+check('a house that pays nothing still counts in the mean', lambda: _six(train([((1, 0), 1), ((4, 0), 1)], 2, 0.25, 0.1)[0]), [0.71875, 0.0])
 check('as wide as D, near enough', lambda: margin(_w, _b, HOUSES) > 0.625)
 check('the bias learns too', lambda: round(_b, 2), 0.25)
 check('a high price makes w shorter', lambda: math.hypot(*train(HOUSES, 300, 0.1, 1)[0]) < math.hypot(*_w) / 2)
@@ -488,7 +516,7 @@ Look at the drawing: three houses stand on the edges of the road, and the rest a
 
 So a house that is not on the edge could be taken away, and the road would stay where it is. One on the edge could not.
 
-> **Then.** Write `edge(w, b, points)`, the houses within 0.01 of the margin, and `moves(points, house)`: how far the road moves when that house is left out, as the largest change in `w₀`, `w₁` or `b`. Train both as above: 300 steps, a rate of 0.1, a price of 0.01.
+> **Then.** Write `edge(w, b, points)`: where those houses stand whose distance is within 0.01 of the margin. Then `moves(points, house)`: how far the road moves when the house that stands at `house` is left out, as the size of the largest change in `w₀`, `w₁` or `b`. Train both as above: 300 steps, a rate of 0.1, a price of 0.01.
 
 ```python start edge.py on
 def edge(w, b, points):
@@ -508,7 +536,8 @@ for x, _ in HOUSES:
 ```
 ```python tests
 _w, _b = train(HOUSES, 300, 0.1, 0.01)
-check('the three on the edge', lambda: edge(_w, _b, HOUSES), [(-1, -0.5), (-0.5, 1), (0.5, 0)])
+_places = lambda found: [one[0] if isinstance(one[0], tuple) else one for one in found]
+check('the three on the edge', lambda: _places(edge(_w, _b, HOUSES)), [(-1, -0.5), (-0.5, 1), (0.5, 0)])
 check('a far house moves nothing', lambda: moves(HOUSES, (3, -0.5)) < 0.02)
 check('nor does any house off the edge', lambda: max(moves(HOUSES, x) for x, _ in HOUSES if x not in [(-1, -0.5), (-0.5, 1), (0.5, 0)]) < 0.02)
 check('without (-0.5, 1), w₁ moves most', lambda: round(moves(HOUSES, (-0.5, 1)), 2), 0.7)
@@ -556,6 +585,35 @@ def moves(points, house):
     w, b = train(points, 300, 0.1, 0.01)
     w2, b2 = train([one for one in points if one[0] != house], 300, 0.1, 0.01)
     return max(abs(w[0] - w2[0]), abs(w[1] - w2[1]), abs(b - b2))
+```
+```python answer houses-with-their-kinds
+import math
+
+WEST = [(-2, -1.5), (-2.5, 0.5), (-1, -0.5), (-3, -0.5), (-1.5, 1.5), (-0.5, 1)]
+EAST = [(1, -1.5), (2, 0.5), (1.5, 2), (3, -0.5), (0.5, 0), (2, -2)]
+HOUSES = [(x, -1) for x in WEST] + [(x, 1) for x in EAST]
+
+
+def margin(w, b, points):
+    return min(y * (w[0] * x[0] + w[1] * x[1] + b) for x, y in points) / math.hypot(*w)
+
+
+def train(points, steps, rate, price):
+    w, b, n = [0.0, 0.0], 0.0, len(points)
+    for _ in range(steps):
+        short = [(x, y) for x, y in points if y * (w[0] * x[0] + w[1] * x[1] + b) < 1]
+        w = [one - rate * (2 * price * one - sum(y * x[i] for x, y in short) / n) for i, one in enumerate(w)]
+        b += rate * sum(y for _, y in short) / n
+    return w, b
+
+
+def edge(w, b, points):
+    return [one for one in points if abs(margin(w, b, [one]) - margin(w, b, points)) <= 0.01]
+
+
+def moves(points, house):
+    (w, b), (v, c) = [train(some, 300, 0.1, 0.01) for some in (points, [one for one in points if one[0] != house])]
+    return max(abs(one - other) for one, other in zip([*w, b], [*v, c]))
 ```
 
 # Lift it, then cut it
@@ -620,8 +678,8 @@ for x, y in lifted:
     print('@dot cups/' + ('good' if y > 0 else 'bad'), x[0], x[-1])
 ```
 ```python tests
-check('a cup lifted', lambda: lift(2), [2, 4])
-check('a cup below 0', lambda: lift(-0.5), [-0.5, 0.25])
+check('a cup lifted', lambda: list(lift(2)), [2, 4])
+check('a cup below 0', lambda: list(lift(-0.5)), [-0.5, 0.25])
 check('on t alone it never settles', lambda: mistakes(*train(plain, 100), plain) > 0)
 check('lifted, a line cuts the good cups off', lambda: mistakes(*train([(lift(t), y) for t, y in CUPS], 100), [(lift(t), y) for t, y in CUPS]), 0)
 ```
@@ -659,6 +717,36 @@ def lift(t):
 
 plain = [([t], y) for t, y in CUPS]
 ```
+```python answer a-pair
+CUPS = [(t, 1 if abs(t) < 1 else -1) for t in [-2.5, -2, -1.6, -0.8, -0.3, 0, 0.5, 0.9, 1.5, 2.2]]
+
+
+def score(w, b, x):
+    return sum(a * c for a, c in zip(w, x)) + b
+
+
+def train(points, passes):
+    w, b = [0.0] * len(points[0][0]), 0.0
+    for _ in range(passes):
+        wrong = 0
+        for x, y in points:
+            if y * score(w, b, x) <= 0:
+                w, b, wrong = [a + y * c for a, c in zip(w, x)], b + y, wrong + 1
+        if wrong == 0:
+            break
+    return w, b
+
+
+def mistakes(w, b, points):
+    return sum(y * score(w, b, x) <= 0 for x, y in points)
+
+
+def lift(t):
+    return t, t ** 2
+
+
+plain = [([t], y) for t, y in CUPS]
+```
 
 ## A wet patch on the lawn
 The same trick, one size up. A sprinkler in the middle of a lawn wets a round patch. Points inside it are wet (+1), and those further out are dry (-1).
@@ -690,7 +778,7 @@ for i in range(-8, 9):
         print('@dot lawn/' + ('wet' if score(w, b, lift2(p)) > 0 else 'dry'), *p)
 ```
 ```python tests
-check('a point lifted', lambda: lift2((3, 4)), [3, 4, 25])
+check('a point lifted', lambda: list(lift2((3, 4))), [3, 4, 25])
 check('flat in the plane, it never settles', lambda: mistakes(*train(LAWN, 100), LAWN) > 0)
 _w, _b = train([(lift2(p), y) for p, y in LAWN], 1000)
 check('lifted, it sorts the lawn', lambda: mistakes(_w, _b, [(lift2(p), y) for p, y in LAWN]), 0)
@@ -736,6 +824,38 @@ def lift(t):
 def lift2(p):
     return [p[0], p[1], p[0] ** 2 + p[1] ** 2]
 ```
+```python answer in-round-brackets
+WET = [(0, 0), (0.5, 0.3), (-0.4, 0.5), (0.2, -0.6),
+       (-0.6, -0.3), (0.6, -0.2), (-0.2, -0.2), (0.1, 0.7)]
+DRY = [(1.5, 0), (-1.4, 0.3), (0, 1.5), (0.2, -1.6), (1.1, 1.1), (-1.0, -1.2),
+       (1.3, -0.9), (-1.2, 1.0), (1.6, 0.6), (-1.6, -0.4), (0.6, 1.4), (-0.5, -1.5)]
+LAWN = [(p, 1) for p in WET] + [(p, -1) for p in DRY]
+
+
+def score(w, b, x):
+    return sum(a * c for a, c in zip(w, x)) + b
+
+
+def train(points, passes):
+    w, b = [0.0] * len(points[0][0]), 0.0
+    for _ in range(passes):
+        wrong = 0
+        for x, y in points:
+            if y * score(w, b, x) <= 0:
+                w, b, wrong = [a + y * c for a, c in zip(w, x)], b + y, wrong + 1
+        if wrong == 0:
+            break
+    return w, b
+
+
+def mistakes(w, b, points):
+    return sum(y * score(w, b, x) <= 0 for x, y in points)
+
+
+def lift2(p):
+    x, y = p
+    return (x, y, x * x + y * y)
+```
 
 ## Compare, never lift
 The perceptron's `w` only ever grows by lifted points it got wrong, each added with its `y`. So its score for a new point `z` is a sum of products `lift2(p) · lift2(z)`.
@@ -751,7 +871,9 @@ z --> alike(How alike z is to each point added, by k):::2
 alike -- times count and y, added, plus b --> score
 ```
 
-That `k` is a **kernel**: how alike two points are, as the lift sees them. This one comes to `p · z + |p|² · |z|²`, with no lift made. (Not the small grid of a picture's filter: the word has many uses.)
+<!-- cell -->
+
+That `k` is a **kernel**: how alike two points are, as the lift sees them. This one comes to `p · z + |p|² · |z|²`, with no lift made, where `|p|²` is the `x² + y²` of `p`. (Not the small grid of a picture's filter: the word has many uses.)
 
 **In practice.** Kernels let a support vector machine draw curved borders while it trains as if they were straight. Comparing every pair is also why they grow slow on large data: a million rows make a million million pairs.
 
@@ -919,6 +1041,7 @@ check('a point is like itself', lambda: gauss((1, 2), (1, 2)), 1.0)
 check('one apart', lambda: gauss((0, 0), (1, 0)), math.exp(-1))
 check('far apart, nearly nothing', lambda: gauss((0, 0), (3, 4)) < 1e-10)
 check('the share right', lambda: share_right([1, 0], 0.0, [((1, 0), 1), ((-1, 0), -1)], kernel, [((2, 0), 1), ((-2, 0), -1)]), 0.5)
+check('a score of 0 does not say +1', lambda: share_right([0], 0.0, [((1, 0), 1)], kernel, [((2, 0), 1)]), 0.0)
 _k1 = train_with(kernel, CORNERS, 100)
 check('the lawn\'s kernel cannot sort the corners', lambda: share_right(*_k1, CORNERS, kernel, CORNERS) < 1)
 _k2 = train_with(gauss, CORNERS, 100)
@@ -992,7 +1115,7 @@ print('after 40 steps: squares', round(squares, 3), ' sizes', round(sizes, 3))
 ## One table, four ways
 The squares slow down as the weight shrinks, and never reach 0. The pull on sizes goes straight down to 0, and past it, which is for later. Which way is best? Put them side by side, on one data set.
 
-It has 15 inputs and only 20 rows to learn from. Three inputs matter, and twelve are noise. Each way's strength is chosen on 100 rows kept for checking, and only then measured on 1000 fresh rows. The pull is a move after each step: `clip(w, pull)`.
+It has 15 inputs and only 20 rows to learn from. Three inputs matter, and twelve are noise. Each way's strength is chosen on 100 rows kept for checking, and only then measured on 1000 fresh rows. The pull on sizes is no part of the slope here: after each step, `clip(w, pull)` moves a weight by `pull` towards 0.
 
 **In practice.** The price on squares is often called ridge, and the pull on sizes the lasso. Many tools offer the two mixed, called the elastic net, for data where nobody knows how many inputs matter.
 
@@ -1292,7 +1415,7 @@ Now the same rows with another truth: all 15 inputs matter, each by a little. Th
 
 The pull on sizes is built to say "this one is nothing", and here that is never so. The squares only shrink, and stopping early only holds back.
 
-> **Then.** Write `table(truth)`: the four ways' losses on the fresh rows, each with its strength chosen on the checks. Before you run it, write in `WORST` which of `'squares'`, `'sizes'` and `'early'` you think does worst now.
+> **Then.** Write `table(truth)`: make that truth's own rows with `rows_for`, and give the four ways' losses on the fresh ones, each with its strength chosen on the checks. Before you run it, write in `WORST` which of `'squares'`, `'sizes'` and `'early'` you think does worst now.
 
 ```python start dense.py on
 DENSE = [-0.55, 0.92, 0.63, -0.8, -1.0, 0.9, 0.77, 0.75,
@@ -1401,7 +1524,7 @@ Where every input mattered a little, the last step's table came out so:
 | Squares | 2.30 |
 | Sizes | 5.60 |
 
-> **Further.** Write `gain(truth, n)`: with `n` rows to learn from, the loss of no price on the fresh rows, less the loss of the better of squares and sizes, each chosen on the checks. Before you run it, decide: will a price still save more than 1 with 40 rows? Write `True` or `False` in `AT_40`.
+> **Further.** Write `gain(truth, n)`: with `n` rows to learn from, the loss of no price on the fresh rows, less the lower of the losses of squares and sizes there, each with its strength chosen on the checks. Before you run it, decide: where three inputs matter, will a price still save more than 1 with 40 rows? Write `True` or `False` in `AT_40`.
 
 ```python start rows.py on
 AT_40 = None
@@ -1419,6 +1542,8 @@ for n in (20, 25, 30, 40):
 _twenty, _forty = gain(SPARSE, 20), gain(SPARSE, 40)
 check('with 20 rows', lambda: round(_twenty, 2), 5.97)
 check('with 40 rows', lambda: round(_forty, 2), 0.46)
+_all_matter = [-0.55, 0.92, 0.63, -0.8, -1.0, 0.9, 0.77, 0.75, -0.94, 0.73, 0.95, 0.95, -0.78, -0.62, -0.66]
+check('where every input matters, with 12 rows: squares or sizes alone, each strength chosen on the checks', lambda: round(gain(_all_matter, 12), 2), 2.0)
 check('you decided before it ran', lambda: AT_40 in (True, False))
 check('and with 40 rows it saves more than 1:', lambda: AT_40, _forty > 1)
 ```
@@ -1508,13 +1633,19 @@ lifted -- the widest road --> road[w and b]:::2
 road -- written as a circle --> circle{The mast and its reach}:::3
 ```
 
-Write five:
+<!-- cell -->
+
+Write five. `points` are pairs, as before: a point, lifted already, and its +1 or -1.
 
 - `lift(p)`: a point as `[x, y, x² + y²]`.
 - `train(points, steps, rate, price)`: the widest road's training, for points of any length.
 - `share_right(w, b, points)`: the share on its side.
 - `mast(w)`: the patch's middle, from the cut `w · lift(p) + b = 0` written as a circle.
 - `reach(w, b)`: its radius.
+
+A circle round `(mx, my)` with radius `r` is `(x - mx)² + (y - my)² = r²`. Multiplied out, it is `x² + y² - 2·mx·x - 2·my·y + mx² + my² - r² = 0`. Divide the cut by `w[2]`, and the two match term by term.
+
+<!-- cell -->
 
 **In practice.** A learner that finds the smallest ball holding examples of one kind, with room for a few outside it, is called support vector data description. It is used to notice what is new, such as readings unlike any a healthy machine gave.
 
@@ -1540,10 +1671,12 @@ def _houses(n, seed):
 
 _seen = [(lift(p), y) for p, y in _houses(60, 1)]
 _fresh = [(lift(p), y) for p, y in _houses(400, 2)]
-check('a point lifted', lambda: lift((1, 2)), [1, 2, 5])
+check('a point lifted', lambda: list(lift((1, 2))), [1, 2, 5])
 _two = [((1, 0), 1), ((-1, 0), -1)]
 check('one step of training, by hand', lambda: [round(one, 6) for one in train(_two, 1, 0.5, 0.1)[0]], [0.5, 0.0])
 check('two steps: a score of 0.5 still falls short of 1', lambda: [round(one, 6) for one in train(_two, 2, 0.5, 0.1)[0]], [0.95, 0.0])
+check('the bias pays no price', lambda: round(train([((1, 0), 1)], 2, 0.25, 0.1)[1], 6), 0.5)
+check('a house that pays nothing still counts in the mean', lambda: [round(one, 6) for one in train([((1, 0), 1), ((4, 0), 1)], 2, 0.25, 0.1)[0]], [0.71875, 0.0])
 check('the share right', lambda: share_right([1, 0], 0, [((1, 0), 1), ((2, 0), -1), ((-1, 0), -1), ((0, 1), 1)]), 0.5)
 check('a circle written out: its middle', lambda: tuple(round(one, 6) for one in mast([2, -1, -1])), (1.0, -0.5))
 check('and its radius', lambda: round(reach([2, -1, -1], 1.99), 6), 1.8)
@@ -1592,13 +1725,43 @@ def reach(w, b):
     x, y = mast(w)
     return math.sqrt(x * x + y * y - b / w[2])
 ```
+```python answer in-round-brackets
+def lift(p):
+    x, y = p
+    return (x, y, x ** 2 + y ** 2)
+
+
+def score(w, b, x):
+    return sum(a * c for a, c in zip(w, x)) + b
+
+
+def train(points, steps, rate, price):
+    w, b = [0.0 for _ in points[0][0]], 0.0
+    for _ in range(steps):
+        short = [(x, y) for x, y in points if y * score(w, b, x) < 1]
+        w = [one - rate * (2 * price * one - sum(y * x[i] for x, y in short) / len(points)) for i, one in enumerate(w)]
+        b += rate * sum(y for _, y in short) / len(points)
+    return w, b
+
+
+def share_right(w, b, points):
+    return sum((score(w, b, x) > 0) == (y > 0) for x, y in points) / len(points)
+
+
+def mast(w):
+    return [-0.5 * w[0] / w[2], -0.5 * w[1] / w[2]]
+
+
+def reach(w, b):
+    return ((w[0] ** 2 + w[1] ** 2) / (4 * w[2] ** 2) - b / w[2]) ** 0.5
+```
 
 ## Three houses that say otherwise
 Three of the 60 houses reported wrongly: two said they had no signal, and one that it had. No cut puts every house on its side now. The perceptron would never settle.
 
 The hinge does not need every house on its side. A house that lies pays, but the price on `w` and the 57 houses that tell the truth outweigh it. The road stays near where it was, and the liars are left on the wrong side of it, for all to see.
 
-> **Further.** Write `liars(w, b, points)`: the places in `points`, from 0, of those on the wrong side of the road. Train on the houses with three answers turned round, and find which.
+> **Further.** Write `liars(w, b, points)`: the places in the list `points`, lifted as before and counted from 0, of those on the wrong side of the road. Train on the houses with three answers turned round, and find which.
 
 ```python start liars.py on
 # Write liars here, and try it on houses of your own with a few answers turned round.
