@@ -13,6 +13,8 @@ import { saying } from './engine/recipe.ts';
 import { lessonOf } from './lessons.ts';
 import { asGiven, exactly, KEPT_IF_ASKED, numberOf, tidied, titleOf } from './names.ts';
 import type { Part, Places } from './places.ts';
+import { bothIn } from './revision.ts';
+import { backSaid, waitsSaid } from './steps.ts';
 import type { Rename } from './tidy.ts';
 import { applyTidy, lessonNamed, lessonsAt, tidyNames } from './tidy.ts';
 import type { Code, Component, Tree } from './tree.ts';
@@ -144,6 +146,15 @@ export function partsFrom(places: Places, treeOf: (part: Part) => Tree, from: Pa
   return back;
 }
 
+/** Undo of a change to a text in a part that is not open: that change goes, and what was written since stays. False where what was written
+ *  since is in the same place: nothing is taken out, and the bench says so and keeps the older text (`Bench.takeBack`) once that part is
+ *  open. */
+export function takenBack(tree: Tree, id: string, was: string, wrote: string): boolean {
+  const without = bothIn(wrote, was, tree.words(id));
+  if (without !== null) tree.change(id, without);
+  return without !== null;
+}
+
 /** What the person is asked: whether they are sure, and whether a change is to go in, which they see first. True for its button. */
 export interface Asking {
   sure: (ask: { title: string; says: string; does: string }) => Promise<boolean>;
@@ -168,6 +179,8 @@ export interface Changing {
   /** Whether what the person is asked first in the page is done at once, as a setting says: on unless they turned it off, and not
    *  asked where nothing says. Undo is there either way. */
   free?: () => boolean;
+  /** Whether a lesson of a part, by its words, is done, so that no step of it waits; none is where nothing says. */
+  done?: (part: Part, lesson: Component) => boolean;
   /** Told once something is made or changed where nothing listens for it, so that it is drawn. */
   made: () => void;
   /** Tidy names put before the person, with only the renames of these keys where some are named: how many names they renamed, or null
@@ -196,7 +209,7 @@ const yes = (given: unknown): boolean | null => (given === true || given === 'tr
 const inSeries = (name: string, series: readonly string[], at: number): string => tidied(name, { at: at + 1, numbered: series.some((one, k) => k !== at && numberOf(one) !== null) || numberOf(name) !== null });
 const said = (given: string, name: string): Done | void => (given !== name ? { done: `"${given}" is called "${name}", as names are written here. ${KEPT_IF_ASKED}` } : undefined);
 
-export const changesOn = ({ places, treeOf, bench, ask, wrote, undone, moved, renamed, free = () => false, made, tidy, tidyDone, picture }: Changing): Act[] => {
+export const changesOn = ({ places, treeOf, bench, ask, wrote, undone, moved, renamed, free = () => false, done = () => false, made, tidy, tidyDone, picture }: Changing): Act[] => {
   /** The part it is done in: the one named, else the one whose screen the agent was last shown. */
   const partIn = (given: Readonly<Record<string, unknown>>, here: Here): { part: Part; tree: Tree } | string => {
     const id = String(given.part ?? here.project);
@@ -217,7 +230,7 @@ export const changesOn = ({ places, treeOf, bench, ask, wrote, undone, moved, re
     if (tree === bench.tree) {
       if (!bench.write(id, text, from, 'agent').written) return refused;
     } else if (tree.words(id) !== from) return refused;
-    else tree.write(id, text);
+    else tree.change(id, text);
     wrote?.(part, id, from, text);
   };
   /** Shown to them as a change, which is done once they press `does`; done at once where the agent changes things without asking. */
@@ -529,16 +542,18 @@ export const changesOn = ({ places, treeOf, bench, ask, wrote, undone, moved, re
     {
       name: 'fresh',
       takes: 'id=loop',
-      says: 'Puts a file back as it came, as Put this file back as it came does, and can be undone.',
+      says: 'Puts a file back as it came, as Put this file back as it came does, and can be undone. A step that goes on from the one above is put back as it began: with their own code from there, as it is now, and what the step came with after it.',
       run: (given, here): Outcome => {
         const at = partIn(given, here);
         if (typeof at === 'string') return at;
         const one = at.tree.get(String(given.id));
         if (!isCode(one)) return `There is no file in ${at.part.name} with the id ${String(given.id)}.`;
         const older = at.tree.words(one.id);
-        const came = at.tree.came(one.id);
-        if (older === came) return `${one.name} is as it came already.`;
-        return offered(`Putting ${one.name} back as it came`, { title: `Put ${one.name} back as it came?`, says: 'The agent asks to put it back as it came. What you wrote in it goes, and you can undo it after.', older, newer: came, does: 'Put it back' }, () => put(at.part, one.id, came, older));
+        const back = bench.backOf(one.id, at.tree, (lesson) => done(at.part, lesson));
+        if (!back) return waitsSaid(one.name);
+        const { text, above } = back;
+        if (older === text) return `${one.name} is ${backSaid(back, 'their')} already.`;
+        return offered(`Putting ${one.name} back ${backSaid(back, 'their')}${above ? ',' : ''}`, { title: `Put ${one.name} back as it ${above ? 'began' : 'came'}?`, says: `The agent asks to put it back ${backSaid(back)}. What you wrote in it goes, and you can undo it after.`, older, newer: text, does: 'Put it back' }, () => put(at.part, one.id, text, older));
       },
     },
     {

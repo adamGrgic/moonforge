@@ -21,7 +21,7 @@ import { named, namesUsed } from './hall/named.ts';
 import { Playhead, whichever } from './playhead.ts';
 import type { Folder } from './notebook.ts';
 import { piecesOf } from './notebook.ts';
-import type { Judged } from './steps.ts';
+import type { Back, Judged } from './steps.ts';
 import { allRight, carried, judgedOf, ownStart, stepAfter, stepBefore, waitingOf } from './steps.ts';
 import { markRight, RIGHT, rightIn } from './progress.ts';
 import type { Run } from './runs.ts';
@@ -55,6 +55,34 @@ export interface Wrote {
   written: boolean;
   text: string;
 }
+
+/** The lesson a part is, where it is one: the one lesson at its top, as Assembly's first lessons are, whose files stand beside it. */
+const wholeOf = (tree: Tree): Component | null => {
+  const top = tree.children(null).filter((one) => one.kind === 'lesson' && !isOwn(one));
+  return top.length === 1 ? top[0]! : null;
+};
+/** The folder something of a part is in, as it is read as a notebook. */
+function folderOf(tree: Tree, one: Component | null): Folder {
+  if (isOwn(one)) return { folder: null, lesson: one, files: [] };
+  const folder = one ? tree.get(one.in) : null;
+  const all = folder ? tree.children(folder.id) : one && one.in === null && wholeOf(tree) ? tree.children(null) : one ? [one] : [];
+  return { folder, lesson: all.find((each) => each.kind === 'lesson' && !isOwn(each)) ?? null, files: all.filter(isCode) };
+}
+/** The lab a file is itself, where it is one: a step's own, and not that of the lesson it stands in. */
+const labFor = (tree: Tree, file: string): Lab | null => {
+  const one = tree.get(file);
+  return one?.lab ? tree.labOf(one) : null;
+};
+/** Whether a step goes on from the one above, as its course says. */
+const goesOn = (tree: Tree, file: string): boolean => labFor(tree, file)?.on === true;
+/** The steps of a lesson, each a cell with a file of its own that a Check my answer judges, in their order. */
+function judgedIn(tree: Tree, { lesson, files }: Folder): Judged[] {
+  if (!lesson) return [];
+  const pieces = piecesOf(tree.words(lesson.id), files.map(({ id, kind, name }) => ({ id, kind: kind as Code, name, text: tree.words(id) })));
+  return judgedOf(pieces, (file) => labFor(tree, file), tree.labOf(lesson));
+}
+/** What a step that goes on begins as: the learner's own code in the one above, as it is now, with its own after it. */
+const begunFrom = (tree: Tree, file: string, above: string): string => carried(tree.words(above), ownStart(labFor(tree, file)?.start ?? '', labFor(tree, above)?.answer));
 
 export class Bench {
   /** The project that is open: all that is shown is something of it. */
@@ -284,25 +312,16 @@ export class Bench {
     return this.tree.listed().filter((one) => one.kind === 'lesson');
   }
   /** The folder of what is open, as it is read as a notebook. */
-  /** The lesson a part is, where it is one: the one lesson at its top, as Assembly's first lessons are, whose files stand beside it. */
-  private get whole(): Component | null {
-    const top = this.tree.children(null).filter((one) => one.kind === 'lesson' && !isOwn(one));
-    return top.length === 1 ? top[0]! : null;
-  }
   get folder(): Folder {
     const chosen = this.tree.get(this.chosen);
-    const one = chosen && (isCode(chosen) || chosen.kind === 'lesson') ? chosen : (this.code ?? this.lessons[0] ?? null);
-    if (isOwn(one)) return { folder: null, lesson: one, files: [] };
-    const folder = one ? this.tree.get(one.in) : null;
-    const all = folder ? this.tree.children(folder.id) : one && one.in === null && this.whole ? this.tree.children(null) : one ? [one] : [];
-    return { folder, lesson: all.find((each) => each.kind === 'lesson' && !isOwn(each)) ?? null, files: all.filter(isCode) };
+    return folderOf(this.tree, chosen && (isCode(chosen) || chosen.kind === 'lesson') ? chosen : (this.code ?? this.lessons[0] ?? null));
   }
   get lesson(): Component | null {
     const chosen = this.tree.get(this.chosen);
     if (chosen?.kind === 'lesson') return chosen;
     for (let at = this.code; at; at = this.tree.get(at.in)) {
       const one = this.tree.beside(at, ['lesson']);
-      if (one && (at.in !== null || one === this.whole)) return one;
+      if (one && (at.in !== null || one === wholeOf(this.tree))) return one;
     }
     return null;
   }
@@ -713,11 +732,25 @@ export class Bench {
     if (!answer.right) return;
     markRight(this.kept, code.id);
     const next = stepAfter(this.judged, code.id);
-    if (next && this.goesOn(next.file) && this.unwritten(next.file)) this.beginStep(next.file, code.id);
+    if (next && goesOn(this.tree, next.file) && this.unwritten(next.file)) this.beginStep(next.file, code.id);
   }
   /** Begins a step as the learner's own code in the one above, with its own after it. */
   private beginStep(file: string, above: string): void {
-    this.tree.write(file, carried(this.codeOf(above), ownStart(this.labFor(file)?.start ?? '', this.labFor(above)?.answer)));
+    this.tree.write(file, begunFrom(this.tree, file, above));
+  }
+  /**
+   * What a file of a part is put back to, whichever part is open: `tree` is that part's, and `done` says whether a lesson of it is done. A
+   * step that goes on from the one above is what it begins as, with the learner's code there as it is now. Where nothing there is theirs,
+   * and for any other file, it is what it came with. Null for a step that is folded and waits, which is left as it is.
+   */
+  backOf(id: string, tree: Tree, done: (lesson: Component) => boolean): Back | null {
+    const folder = folderOf(tree, tree.get(id));
+    const above = goesOn(tree, id) ? stepBefore(judgedIn(tree, folder), id)?.file : undefined;
+    const came = { text: tree.came(id), above: false };
+    if (above === undefined) return came;
+    if (!tree.right.has(above) && !done(folder.lesson!)) return null;
+    const theirs = tree.words(above);
+    return theirs.trim() && theirs !== tree.came(above) ? { text: begunFrom(tree, id, above), above: true } : came;
   }
   /** Whether nobody wrote in a file: nothing is kept of it, or only what it came with, as a lesson moved to another part has it. Whoever
    *  changed it, also back to that or to nothing, left what was there before among its runs (`write`). */
@@ -733,7 +766,7 @@ export class Bench {
     const right = rightIn(this.kept.read(RIGHT));
     const begun = steps.flatMap(({ file }) => {
       const above = stepBefore(steps, file)?.file;
-      if (above === undefined || !this.goesOn(file) || !this.unwritten(file)) return [];
+      if (above === undefined || !goesOn(this.tree, file) || !this.unwritten(file)) return [];
       if (!right.has(above) && (this.unwritten(above) || !this.isDone())) return [];
       this.beginStep(file, above);
       return [file];
@@ -743,31 +776,16 @@ export class Bench {
     if (this.recipe && begun.includes(this.recipe.id)) this.cook();
     this.tell();
   }
-  private labFor(file: string): Lab | null {
-    const one = this.tree.get(file);
-    return one?.lab ? this.tree.labOf(one) : null;
-  }
-  /** Whether a step goes on from the one above, as its course says. */
-  private goesOn(file: string): boolean {
-    return this.labFor(file)?.on === true;
-  }
   /** The steps of the lesson that is open that go on from the step above and wait for it to be right: folded on the page, their code
    *  neither shown nor told to the agent. In a lesson that is done none waits, also where a step of it is not answered as it is now. */
   get waiting(): Set<string> {
     if (this.isDone()) return new Set();
-    return waitingOf(this.judged, (file) => this.goesOn(file), rightIn(this.kept.read(RIGHT)));
+    return waitingOf(this.judged, (file) => goesOn(this.tree, file), rightIn(this.kept.read(RIGHT)));
   }
 
   /** The steps of the lesson that is open, each a cell with a file of its own that a Check my answer judges, in their order. */
   get judged(): Judged[] {
-    const { lesson, files } = this.folder;
-    if (!lesson) return [];
-    const pieces = piecesOf(this.codeOf(lesson.id), files.map(({ id, kind, name }) => ({ id, kind: kind as Code, name, text: this.codeOf(id) })));
-    const own = (file: string) => {
-      const one = this.tree.get(file);
-      return one?.lab ? this.tree.labOf(one) : null;
-    };
-    return judgedOf(pieces, own, this.tree.labOf(lesson));
+    return judgedIn(this.tree, this.folder);
   }
   /** Whether every step of the lesson that is open has been answered right, each at some time: then the lesson is done. */
   get lessonRight(): boolean {
