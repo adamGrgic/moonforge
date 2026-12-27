@@ -122,7 +122,12 @@ export interface Stand {
   before: string;
   /** What follows the program. Then it stands between the two as words that are read, and not as code of that language. */
   after?: string;
+  /** What is otherwise where the page runs the language that does it: then it goes first there, also where the language's own tool is on the
+   *  computer. One with none is run on the computer alone. */
+  page?: { says: string; after?: string };
 }
+/** A stand-in as the page runs it; null where it is none of the page's. */
+export const inPageOf = ({ page, ...stand }: Stand): Stand | null => (page ? { ...stand, ...page } : null);
 /** The program as its stand-in takes it. The lines keep their numbers in what a compiler says of them. */
 export function stoodIn(code: string, name: string, { swap, before, after }: Stand): string {
   const swapped = swap.reduce((now, [find, put]) => now.replace(new RegExp(find, 'gm'), put), code);

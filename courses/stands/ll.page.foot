@@ -1,0 +1,15 @@
+'''
+try:
+    go(SOURCE)
+except Exception as _wrong:
+    # The interpreter was not ready for something that was written. That is said of the line of the program it was at, the innermost there is,
+    # and never of a line in here.
+    _line, _at = 0, _wrong.__traceback__
+    while _at:
+        _had = _at.tb_frame.f_locals
+        _line = next((one for one in (_had.get('number'), _had.get('line')) if isinstance(one, int) and one), _line)
+        if _at.tb_frame.f_code.co_name == 'look':
+            # It looks at how a block ends before it goes through its lines, so the line is the one with nothing on it to do.
+            _line = next((number for number, _, does in _had.get('lines', []) if not does), _line)
+        _at = _at.tb_next
+    stop(_line, f'this cannot be run as it is written. Look at its types, its values and its commas. Python says: {str(_wrong) or type(_wrong).__name__}')

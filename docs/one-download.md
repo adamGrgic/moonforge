@@ -1,9 +1,10 @@
 # One download, and every lesson in the page
 
-**This is a design. Of it, seven things are built: the CUDA pack, by another decision; how a lesson turned into Python takes the old one's
+**This is a design. Of it, eight things are built: the CUDA pack, by another decision; how a lesson turned into Python takes the old one's
 place; the start of Python, `runners/python`; how a runner's files come into the build, `scripts/runners.mjs`; the frame, with JavaScript in it
-and Stop; Python in that frame, in a build that was given its files; and CUDA in the page, by the translator in `runners/c`. The last two
-were tried in Chromium 149 on Linux, and in no other browser yet.** The decision it goes with is
+and Stop; Python in that frame, in a build that was given its files; CUDA in the page, by the translator in `runners/c`; and LLVM's language in
+the page, on that Python. Python and CUDA were tried in Chromium 149 on Linux, and in no other browser yet. LLVM's language was tried in no
+browser yet.** The decision it goes with is
 [0032](decisions/0032-every-lesson-runs-in-the-page.md), proposed. The council has read both: [What the council asked of
 it](#what-the-council-asked-of-it-and-what-was-built-since) says what that changed, and holds where a later section says otherwise.
 
@@ -22,7 +23,7 @@ names it, and *Chromium 149* is that trial's: 149.0.7827.55 without a window, on
 | Assembly, shaders, WGSL, recipes | 26 of the courses, and the app's own labs | in the page, as today | nothing |
 | Python | 242 | in the page: Pyodide, carried | nothing |
 | JavaScript, until it is turned into Python | 112 | in the page: the browser's own | nothing |
-| LLVM's language | 7 | in the page: the interpreter there is, on the Python carried | nothing |
+| LLVM's language | 7 | in the page: the interpreter there is, on the Python carried. It is built | nothing |
 | C | 1 | in the page: a small translator of our own | nothing |
 | CUDA | 16 | in the page: the same translator, standing in for a card | nothing |
 | LLVM's language, with LLVM itself | the same 7 | in the page | the LLVM pack, one press |
@@ -321,7 +322,15 @@ and the council is asked again, since CUDA would then need a press.
 
 ### LLVM's language
 
-The interpreter there is, `courses/stands/ll.head`, is a Python program. It runs on the Python carried, with nothing changed.
+The interpreter there is, `courses/stands/ll.head`, is a Python program. It runs on the Python carried, with nothing changed. **It is built:**
+
+- **It is the one Python there is.** `hereFor` in `src/programs.ts` hands the program, made into one in Python by `stoodIn`, to what runs
+  Python in the page. The worker kept ready, Stop and the ten seconds are Python's.
+- **It goes first, also where LLVM's own tools are on the computer.** They print none of the steps the lesson plays. The line over the output
+  says that it stands in for them. `page` in `courses/stands/ll.json` turns this on, and has those words.
+- **A mistake is said with the line of the learner's program.** What the interpreter was not ready for would show as an error of its own, with
+  lines nobody wrote. In the page `courses/stands/ll.page.foot` says it of the line the interpreter was at.
+- **In a build without Python's files** it runs on the computer as before.
 
 ### JavaScript
 
@@ -617,7 +626,7 @@ Each is a card under moonforge-48, and useful if the next never comes.
    2026-12-26.** What came of them: [Python](trials/python.md) and [the translator](trials/translator.md).
 2. **The frame**, with JavaScript in it, Stop, and the line that says what ran. **Done.**
 3. **Python**, and the check with it. LLVM's lessons come with it. **Python is built**, for a build that has its files, and was
-   tried in Chromium 149. LLVM's lessons still run on the computer.
+   tried in Chromium 149. **LLVM's lessons are built on it**: in such a build all seven run in the page. They were tried in no browser yet.
 4. **The translator**: C, and CUDA with no card. From here every lesson runs with nothing installed. **CUDA is built**, and was tried in
    Chromium 149 with no compiler on the computer: all 17 lessons with their answers are right. The one lesson in C still needs a compiler,
    since its times would be false in the page.

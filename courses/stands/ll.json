@@ -2,5 +2,6 @@
   "language": { "id": "llvm-ir", "name": "LLVM", "colours": "ir" },
   "as": "py",
   "says": "step by step, by a small interpreter of Moonforge’s",
-  "swap": [["'''", "' ' '"]]
+  "swap": [["'''", "' ' '"]],
+  "page": { "says": "step by step, by a small interpreter of Moonforge’s in Python, which stands in for LLVM’s own tools" }
 }

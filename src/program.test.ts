@@ -607,6 +607,70 @@ test('where the computer builds it and it breaks as it runs, that run is what is
   assert.deepEqual([said?.output, said?.errors, said?.exit, said?.by?.where, breaks.programs.of('c').came], ['before', 'Segmentation fault', 139, 'machine', said]);
 });
 
+/** A language whose stand-in is a program in Python, with what the build brought and what the computer has, and what was asked and sent there. */
+const readBy = ({ inPage = true, there = [] as string[], runs = (code: string, _: AbortSignal): Promise<Came> => Promise.resolve(came({ output: code, by: { name: 'Python 3', where: 'page' } })) } = {}) => {
+  const stands = standsOf({ ll: { language: { id: 'llvm-ir', name: 'LLVM', colours: 'ir' }, as: 'py', says: 'by an interpreter', swap: [], before: "S = r'''", after: "'''\ngo(S)", page: { says: 'by an interpreter, which stands in for the tools', after: "'''\ncarefully(S)" } } });
+  const programs = new Programs(() => {}, () => () => {});
+  const [asked, sent, readied]: [string[], { code: string; language: string }[], number[]] = [[], [], []];
+  programs.enter(store());
+  programs.stands = stands;
+  if (inPage) programs.here = { python: Object.assign(runs, { ready: () => void readied.push(1) }) };
+  programs.runner = { ready: (one) => Promise.resolve(there.includes(one)), ask: (what) => (asked.push(what), Promise.resolve(true)), send: ({ code, language }) => (sent.push({ code, language }), Promise.resolve({ run: { outcome: came({ output: 'on the computer' }) } })) };
+  return { programs, asked, sent, readied, run: (code = 'x') => programs.run({ id: 'l', name: 'l.ll' }, code) };
+};
+
+test('where the page runs Python, a program whose stand-in is written in it runs there too: nobody is asked, and the line says what stands in for what', async () => {
+  const { programs, asked, sent, readied, run } = readBy();
+  programs.look('l', 'l.ll');
+  assert.equal(readied.length, 1, 'the one Python there is, made ready as the file is looked at');
+  const said = await run();
+  assert.deepEqual([said?.output, asked, sent], ["S = r'''\nx\n'''\ncarefully(S)", [], []]);
+  assert.equal(went(programs.of('l')), 'Ran in 12 ms, in the page, by an interpreter, which stands in for the tools.');
+  assert.deepEqual([programs.isHere('l.ll'), programs.standsFor('l.ll'), programs.standsFor('p.py')], [true, 'by an interpreter, which stands in for the tools', null]);
+  programs.runner = null;
+  assert.equal((await run('y'))?.exit, 0, 'and no server is needed');
+});
+
+test('such a stand-in goes first also where the language’s own tools are on the computer, and nothing it says sends a program there', async () => {
+  const both = readBy({ there: ['llvm-ir', 'python'] });
+  assert.deepEqual([(await both.run())?.by?.where, both.asked, both.sent], ['page', [], []]);
+  const says = readBy({ there: ['llvm-ir', 'python'], runs: () => Promise.resolve(came({ exit: 1, errors: 'line 1: "not run in the page yet" stands outside of any function', by: { name: 'Python 3', where: 'page' } })) });
+  assert.deepEqual([(await says.run())?.exit, says.asked, says.sent], [1, [], []]);
+});
+
+test('in a build with no Python such a program runs on the computer as it did: asked once, with no Stop, by its stand-in in its own words', async () => {
+  const { programs, asked, sent, run } = readBy({ inPage: false, there: ['python'] });
+  const going = run();
+  await new Promise((done) => setImmediate(done));
+  assert.equal(programs.stops('l'), false);
+  await going;
+  await run();
+  assert.deepEqual([asked, sent[0], sent.length], [['first'], { code: "S = r'''\nx\n'''\ngo(S)", language: 'python' }, 2]);
+  assert.equal(went(programs.of('l')), 'Ran in 12 ms, on this computer, behind a wall, by an interpreter.');
+  assert.deepEqual([programs.isHere('l.ll'), programs.standsFor('l.ll')], [false, null]);
+});
+
+test('a program run by its stand-in in the page is ended by Stop, with what it printed kept', async () => {
+  const { programs, run } = readBy({ runs: (_, stop) => new Promise((done) => stop.addEventListener('abort', () => done(came({ output: 'so far', exit: null, stopped: STOPPED, by: { name: 'Python 3', where: 'page' } })))) });
+  const going = run();
+  assert.equal(programs.stop('l'), true);
+  assert.deepEqual([(await going)?.stopped, programs.of('l').came?.output, programs.stops('l')], [STOPPED, 'so far', false]);
+});
+
+test('a mistake its stand-in finds is marked at the line that was written, until the code is another', async () => {
+  const { programs, run } = readBy({ runs: () => Promise.resolve(came({ exit: 1, errors: 'line 3: %y is never given a value\n', by: { name: 'Python 3', where: 'page' } })) });
+  await run('a\nb\nc\nd');
+  assert.deepEqual([programs.wrongIn('l', 'a\nb\nc\nd'), programs.wrongIn('l', 'a')], [[{ line: 3, says: '%y is never given a value' }], []]);
+});
+
+test('a stand-in with nothing to say of the page stays on the computer, and one that says it wrongly is left out', async () => {
+  const quiet = readBy({ there: ['python'] });
+  const { page: _, ...without } = quiet.programs.stands['ll']!;
+  quiet.programs.stands = { ll: without };
+  assert.deepEqual([(await quiet.run())?.by?.where, quiet.programs.isHere('l.ll')], ['machine', false]);
+  for (const page of [null, 'here', {}, { says: 'so', after: 1 }]) assert.deepEqual(standsOf({ ll: { ...without, page } }), {}, JSON.stringify(page));
+});
+
 test('what is to be known of what runs a language is said with the first run it is true of, and not again, in any part and after a reload', async () => {
   const kept = store();
   const noted = (...notes: string[]) => stoodFor({ kept, comes: came({ notes, by: { name: 'CUDA', where: 'page' } }) });

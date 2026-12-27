@@ -36,7 +36,7 @@ is right. Most go on past their first exercise, in 627 further steps, and 33 ope
 | 6 | shaders (GLSL) | in the page, drawn with WebGL2 |
 | 443 | Python | in the Mythwright Moonforge carries, behind a wall, with no network; or in the page, [where the build was given Python's files](#python-in-the-page) |
 | 1 | C | in the Mythwright Moonforge carries, behind that wall |
-| 7 | LLVM's language | the same, step by step, by a small interpreter of Moonforge's in Python |
+| 7 | LLVM's language | where Python runs, in the page or behind that wall, step by step, by a small interpreter of Moonforge's in Python |
 | 17 | CUDA | in the page, which stands in for a graphics card, with nothing installed; on your NVIDIA card once CUDA is installed |
 
 Beside the courses, the app's own 17 lessons run in the page: Assembly's two labs on a simulated processor, and GPUs' first four
@@ -213,7 +213,7 @@ It carries the Mythwright the build carried, so that Windows needs nothing more 
 |---|---|
 | The page alone | The app's own lessons, which are in the page itself: Assembly's two labs on the simulated processor, and GPUs' first four parts, its two lessons that draw and 13 lessons of shaders. No course comes with the page alone. What you write is kept by the browser. A JavaScript program of your own runs too, with `runner.html` beside the page. |
 | The app | All of the above, and every course to read. The other 26 lessons of GPUs run in the page too, on your own graphics card. What you make is kept on your disk. An agent beside you, on an agent program you have. |
-| The app, and what still needs installing | The 468 lessons that are programs: 443 in Python, and the rest in C, CUDA and LLVM's language. CUDA's run in the page with nothing installed, and so do Python's where the build was given its files. Each of the others is run behind the wall of the Mythwright Moonforge carries, with no network. A program whose language has no tool here is not run, and says why. |
+| The app, and what still needs installing | The 468 lessons that are programs: 443 in Python, and the rest in C, CUDA and LLVM's language. CUDA's run in the page with nothing installed, and so do Python's and LLVM's where the build was given Python's files. Each of the others is run behind the wall of the Mythwright Moonforge carries, with no network. A program whose language has no tool here is not run, and says why. |
 
 The Mythwright it carries is started only when a program is first run or an agent first asked for, with its data in Moonforge's own
 folder. It ends with Moonforge's server, however that ends
