@@ -492,7 +492,7 @@ check('a smaller cache', lambda: slower(32, 16), _slower(32, 16))
 check('a table of 24 by 24', lambda: slower(24, 16), _slower(24, 16))
 ```
 ```done
-Not 8 times but 6.8: a miss is not all that a fetch costs, and the work is the same both ways. And 40 by 40 costs the same both ways, though it does not fit the cache either. Down a column of 64 by 64, the lines fall on only 8 of the 64 slots and push each other out. Down a column of 40 by 40, each line has a slot of its own. Where addresses fall in the cache decides, so count before you say a walk is slow. The next parts of this course are not written yet.
+Not 8 times but 6.8: a miss is not all that a fetch costs, and the work is the same both ways. And 40 by 40 costs the same both ways, though it does not fit the cache either. Down a column of 64 by 64, the lines fall on only 8 of the 64 slots and push each other out. Down a column of 40 by 40, each line has a slot of its own. Where addresses fall in the cache decides, so count before you say a walk is slow.
 ```
 ```python answer
 def cycles(addresses, slots):
@@ -535,7 +535,7 @@ check('a pad of one', lambda: round(padded(64, 1, 64), 3), 1.247)
 check('a pad of eight', lambda: padded(64, 8, 64), 1.0)
 ```
 ```done
-A pad of 8, a whole line, makes the slow walk cost no more than the quick one: each line of a column falls on a slot of its own. That is an eighth more memory, for a loop more than six times as fast.
+A pad of 8, a whole line, makes the slow walk cost no more than the quick one: each line of a column falls on a slot of its own. That is an eighth more memory, for a loop more than six times as fast. The next parts of this course are not written yet.
 ```
 ```python answer
 def cycles(addresses, slots):

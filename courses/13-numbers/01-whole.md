@@ -128,7 +128,7 @@ In 8 bits the places are worth -128, 64, 32, 16, 8, 4, 2 and 1.
 - `10000000` is -128, the smallest.
 - `11111111` is -128 + 127 = -1.
 
-Every pattern of 4 bits, read both ways:
+Some patterns of 4 bits, read both ways:
 
 | Pattern | Without a sign | With one |
 |---|---:|---:|
