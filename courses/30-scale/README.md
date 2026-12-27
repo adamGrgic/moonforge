@@ -3,8 +3,8 @@
 Thirteen lessons and four labs in four parts, in the order they are done. Parts 1 and 2 are written, in `01-workers.md` and
 `02-large.md`. Parts 3 and 4 are outlined here and not written yet.
 
-**It needs Machine learning first**, for a model, its loss and its gradient, and Parallel patterns for reduce. Where a lesson needs
-another course, it says which. The workers are lists in one program: a lesson moves numbers between them by the rules of the
+**It needs no course first.** What a loss, a batch and a gradient are is said in a line each, and Machine learning has them in full.
+Where a lesson leans on another course, it says which. The workers are lists in one program: a lesson moves numbers between them by the rules of the
 collective it teaches, and the checks look at what each worker ends with and at how many rounds it took.
 
 Each part ends with a lab, "On your own", which gives the machine and no program, and mixes the part's ideas. Where a run should

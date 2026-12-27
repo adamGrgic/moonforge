@@ -1367,7 +1367,7 @@ A step is computing and sending. Say one card alone would compute for `work` sec
 
 <!-- cell -->
 ## A pipeline sends over every cut
-Then add the sending. For data and tensor it is one link's bytes over its speed. In a pipeline the first small batch crosses `workers - 1` cuts, one after another. Each of the `small - 1` behind it arrives one sending later. That makes `small + workers - 2` sendings each way, each of one small batch.
+Then add the sending. For data and tensor it is one link's bytes over its speed. In a pipeline of two workers or more, the first small batch crosses `workers - 1` cuts, one after another. Each of the `small - 1` behind it arrives one sending later. That makes `small + workers - 2` sendings each way, each of one small batch.
 
 This leaves out the small wait each message begins with, and computing while something is sent.
 

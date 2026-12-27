@@ -193,11 +193,11 @@ def largest(limit, fixed, each):
 ```
 
 ## Answers of different lengths
-A batch whose requests stay together until all are done waits for its longest answer: a request of 10 tokens beside one of 200 holds its place for 200 passes, writing nothing.
+A batch whose requests stay together until all are done waits for its longest answer: a request of 10 tokens beside one of 200 holds its place for 200 passes, and writes nothing in 190 of them.
 
 Better: let a new request into a place as soon as one finishes, between one pass and the next. Then no place stands empty while requests wait.
 
-This is called continuous batching, and servers for language models do it. With answers of very different lengths it serves several times the requests on the same card.
+This is called continuous batching, and servers for language models do it. With answers of very different lengths it can serve several times the requests on the same card. Here it is not quite twice.
 
 > **Then.** Write `static_passes(answers, batch)`: the passes to serve these answers in order, in groups of `batch` that stay together; and `continuous_passes(answers, batch)`: the same, where a waiting request takes a place as soon as one is free.
 

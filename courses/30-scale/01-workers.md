@@ -91,7 +91,7 @@ def combined(w, shares):
 ## A worker with nothing
 Eight examples over ten workers leave two with none. A worker with an empty share has no gradient at all: the mean of no examples divides by zero.
 
-It still takes part. It must count as having nothing, not as having a gradient of 0, or the mean would be pulled toward 0.
+It still takes part. It must count as no examples. Counted as a worker with a gradient of 0, it would pull the mean toward 0.
 
 > **Then.** Write `combined_safe(w, shares)`: as `combined`, but a worker whose share is empty adds nothing and counts no examples.
 
@@ -298,7 +298,7 @@ def all_reduce(values):
 ## What each link carries
 Count the bytes. A gradient is `size` bytes. If every worker sends its gradient to one, that one takes in `(n - 1) · size` and sends as much back out: its link carries everything.
 
-In a ring, a gradient is cut into `n` pieces, which go round twice, as the next lesson shows: a **reduce-scatter** adds them up, and an **all-gather** brings every sum to all. Each trip sends `n - 1` pieces from every worker, so each link carries `2 · (n - 1) / n · size`, a little under twice the gradient, whatever `n` is.
+In a ring, a gradient is cut into `n` pieces, which go round twice, as the next lesson shows: a **reduce-scatter** adds them up, and an **all-gather** brings every sum to all. Each trip sends `n - 1` pieces from every worker, so each link carries `2 · (n - 1) / n · size`, never as much as twice the gradient, however many workers there are.
 
 > **Then.** Write `through_one(n, size)`, the bytes the one worker's link carries in and out, and `ring_link(n, size)`, the bytes each link of the ring carries. How do they compare for 64 workers and a gradient of 1 GB? Decide, then run.
 
@@ -325,7 +325,7 @@ check('two workers', lambda: (through_one(2, 100), ring_link(2, 100)), (200, 100
 check('64 workers', lambda: ring_link(64, 64), 126)
 ```
 ```done
-126 GB through the one worker, and under 2 GB on each link of the ring. That is why a ring scales: adding workers hardly adds to what each link carries.
+126 GB in and out of the one worker. On the ring each link carries under 2 GB, so a worker takes in under 2 and sends on under 2. That is why a ring scales: adding workers hardly adds to what each link carries.
 ```
 ```python answer
 ROUNDS = 0
@@ -586,7 +586,7 @@ check('three workers, in 2 to 4 rounds', lambda: 2 <= _rounds(lambda: step(1.0, 
 check('how many examples the others had, a worker learns from the ring and not from their shares', lambda: _counts_sent(_uneven))
 ```
 ```done
-The same w on every worker, and the same as on one machine: that is the whole of data parallelism. The rest of this course is doing it when the model does not fit on one card, which is the next part, and when the run takes weeks.
+The same w on every worker, and the same as on one machine: that is the whole of data parallelism. The rest of this course is doing it when the model does not fit on one card, which is the next part, and when the run takes weeks, which is not written yet.
 ```
 ```python answer
 ROUNDS = 0
@@ -662,7 +662,7 @@ def step(w, shares, rate):
 ```
 
 ## Many steps
-One step is not training. Run step after step, each beginning from what the workers hold, and the line's slope should come to about 2, the slope the examples were made with.
+One step is not training. Run step after step, each beginning from what the workers hold, and `w` should come to about 2: in the examples, `y` is about `2 · x`.
 
 `step` is given one `w` for all the workers. After a step they all hold the same, so give it what any one of them holds.
 
@@ -692,7 +692,7 @@ def _one_machine(w, rate, steps):
 
 check('two steps, as one machine takes them', lambda: [round(one, 9) for one in train(0.0, _uneven, 0.005, 2)], [_one_machine(0.0, 0.005, 2)] * 3)
 check('every worker ends with the same w', lambda: len({round(one, 9) for one in train(0.0, _uneven, 0.01, 50)}), 1)
-check('the slope the examples were made with', lambda: round(train(0.0, _uneven, 0.01, 50)[0], 2), 2.0)
+check('w comes to 2, as the examples were made', lambda: round(train(0.0, _uneven, 0.01, 50)[0], 2), 2.0)
 check('no steps change nothing', lambda: train(1.5, _even, 0.01, 0), [1.5] * 4)
 ```
 ```done
