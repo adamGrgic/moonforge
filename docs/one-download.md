@@ -1,7 +1,8 @@
 # One download, and every lesson in the page
 
-**This is a design. Of it, three things are built: the CUDA pack, by another decision; how a lesson turned into Python takes the old one's
-place; and the start of Python, `runners/python`, which only the check in Node uses so far.** The decision it goes with is
+**This is a design. Of it, five things are built: the CUDA pack, by another decision; how a lesson turned into Python takes the old one's
+place; the start of Python, `runners/python`, which only the check in Node uses so far; how a runner's files come into the build,
+`scripts/runners.mjs`; and the frame, with JavaScript in it and Stop.** The decision it goes with is
 [0032](decisions/0032-every-lesson-runs-in-the-page.md), proposed. The council has read both: [What the council asked of
 it](#what-the-council-asked-of-it-and-what-was-built-since) says what that changed, and holds where a later section says otherwise.
 
@@ -134,7 +135,7 @@ A program of a lesson, of the person's own or of an agent runs in a **worker ins
 
 - The frame is one file, `runner.html`, in an `<iframe sandbox="allow-scripts">`. The server sends it with [a policy of its
   own](#the-frames-policy). Without a server, the iframe's `sandbox="allow-scripts"` supplies the sandbox. The rest of the policy stands in the
-  file, before its first script, without `frame-ancestors`, which a policy in a file cannot enforce. That was not tried.
+  file, before its first script, without `sandbox` and `frame-ancestors`, which count only where a server sends them. That was not tried.
 - So a program cannot reach the network, the app's server, the sign-in, what the browser keeps, or the page around it. Programs were
   written that try each of these, and none got out, in Chromium 149.
 - The page fetches the runner's files and hands them to the frame as bytes. The frame fetches nothing.
@@ -594,7 +595,7 @@ Each is a card under moonforge-48, and useful if the next never comes.
 1. **Two trials, thrown away after.** Pyodide in the frame, with every connection refused; and the translator on its four lessons. They answer
    what this page could not: does Pyodide start under that policy, how long does it take, how large is it? **Done, on
    2026-12-26.** What came of them: [Python](trials/python.md) and [the translator](trials/translator.md).
-2. **The frame**, with JavaScript in it, Stop, and the line that says what ran.
+2. **The frame**, with JavaScript in it, Stop, and the line that says what ran. **Done.**
 3. **Python**, and the check with it. LLVM's lessons come with it.
 4. **The translator**: C, and CUDA with no card. From here every lesson runs with nothing installed.
 5. **The nine courses**, a card each.

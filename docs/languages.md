@@ -138,8 +138,9 @@ Assembly's three labs and the first two parts of GPUs are the app's own, in `src
 
 | | Where it is run today | What says so |
 |---|---|---|
-| WGSL | The page, on the graphics card | `bench.programs.here = { wgsl: … }` at `src/main.tsx:789` |
-| Python, JavaScript, C, C++, Rust, Go, CUDA | The Mythwright Moonforge carries, with the machine's own tools, behind its wall | `src/programs.ts` (`runner`), and the runners of Mythwright 0.5.3's package `run-blocks` (`extensions/run-blocks/extension.yaml`): `python3`, `node`, `gcc`, `g++`, `rustc`, `go build`, `nvcc` |
+| WGSL | The page, on the graphics card | `bench.programs.here = { wgsl: … }` at `src/main.tsx:847` |
+| JavaScript | The page, in a frame that reaches nothing | `src/runner/` |
+| Python, C, C++, Rust, Go, CUDA | The Mythwright Moonforge carries, with the machine's own tools, behind its wall | `src/programs.ts` (`runner`), and the runners of Mythwright 0.5.3's package `run-blocks` (`extensions/run-blocks/extension.yaml`): `python3`, `gcc`, `g++`, `rustc`, `go build`, `nvcc` |
 | CUDA where `nvcc` is missing, and LLVM's language | Their stand-ins, as C++ and as Python | `courses/stands/cu.json` and `ll.json`, read by `stoodIn` in `src/program.ts` |
 | Anything else in the page alone | Not run: "Programs are run by the app, and this is its page alone." | `src/programs.ts` |
 
@@ -149,9 +150,7 @@ nvcc's default target, a program carries PTX that the driver compiles as it load
 itself, it needs no compiling at load. Every lesson of `10-cuda` and of the CUDA pack was run so on a real card on 2026-12-24.
 
 **The README said more than the code did**, until 2026-12-23. Its table *What runs with what* said the page alone runs "the 112 lessons
-written in JavaScript"; it now says they run in the Mythwright Moonforge carries. The code runs only WGSL in the page
-(`src/main.tsx:789`); a JavaScript lesson goes to the engine, and in the page alone says the sentence above. This design would run
-them in the page ([Running in the page](#4-running-in-the-page)).
+written in JavaScript"; it now says they run in the Mythwright Moonforge carries. The code runs WGSL and JavaScript in the page.
 
 ### How a lesson is held today
 

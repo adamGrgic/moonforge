@@ -52,7 +52,7 @@ A few words, used the same way all through:
 - **A check runs inside the learner's own program.** `joined` (`src/program.ts`) puts the lesson's tests after the code. They print `@ok`
   and `@no`, and in a lesson of the factory `@result`, which the app reads in what was printed.
 - **The runner is sent `{ code, language, allow }`** and no files (`src/programs.ts`). The app's server hands those on to its Mythwright.
-  Python and JavaScript both go this way: nothing in the page runs them yet.
+  Python goes this way. JavaScript does not: it runs in the page, in a frame that reaches nothing (`src/runner/`).
 - **A lesson is one page.** Its title is at the top, then its cells. The column beside it follows the cell in focus, and shows what a
   program printed. A cell runs when it is pressed ([0035](decisions/0035-a-cell-runs-when-it-is-run-and-goes-on-from-those-above.md)).
   What a check says stands under its cell, with the way on: the next cell, or the next lesson. The page has no foot.

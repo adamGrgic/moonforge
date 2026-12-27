@@ -134,7 +134,7 @@ tools and CUDA on your card would be packs of one press each. It is a design, no
 | For | You need |
 |---|---|
 | Building it | Linux, or Windows with Linux beside it (WSL). [Node](https://nodejs.org) 24 and [Rust](https://www.rust-lang.org) 1.95 or newer. [moonglass](https://github.com/MythwrightAI/moonglass) in a folder `moonglass` beside this one, with `npm ci` run in it. |
-| The lessons that are programs, which is most of them | **bubblewrap** (`bwrap`), which holds the wall a program runs behind. **Python 3**, for the Python lessons and LLVM's. **Node**, which building needs already, for the JavaScript lessons. **A C and C++ compiler** (`gcc` and `g++`), for C's lessons and CUDA's. And [Mythwright](https://github.com/MythwrightAI/mythwright) on the machine that builds it: the build puts a copy inside Moonforge, and nothing else ever looks for one. |
+| The lessons that are programs, which is most of them | **bubblewrap** (`bwrap`), which holds the wall a program runs behind. **Python 3**, for the Python lessons and LLVM's. **A C and C++ compiler** (`gcc` and `g++`), for C's lessons and CUDA's. And [Mythwright](https://github.com/MythwrightAI/mythwright) on the machine that builds it: the build puts a copy inside Moonforge, and nothing else ever looks for one. |
 | CUDA's lessons on your own graphics card | **An NVIDIA driver.** Then a CUDA lesson offers *Install CUDA for your graphics card*: one press fetches NVIDIA's compiler from NVIDIA, 82.8 MB, once you accept NVIDIA's licence ([decision 0029](docs/decisions/0029-packs-are-fetched-from-their-maker-at-a-press.md)). It needs `curl`, `tar` and `xz`. A `nvcc` of your own on the path is used too. Without either they run on the processor, and say so. |
 
 Each of these is the system's own, and Moonforge installs none of them. It downloads nothing by itself either: its server is built
@@ -179,10 +179,11 @@ The second prints a link that signs that device in once, within ten minutes. A p
 this machine's, make the link here and send it to the phone. `./moonforge reach list` says what is listed, and
 `./moonforge reach remove NAME` takes a name off.
 
-**The page alone** is one file, which opens in a browser by itself, with no server:
+**The page alone** is one file, which opens in a browser by itself, with no server. A second file beside it runs JavaScript programs:
 
 ```sh
 node ../moonglass/scripts/panel.mjs page src --out dist/index.html
+node scripts/runner.mjs dist/runner.html
 ```
 
 **As an app of its own on Windows**, from Linux beside it (WSL), once moonglass's window is built for Windows
@@ -198,7 +199,7 @@ It carries the Mythwright the build carried, so that Windows needs nothing more 
 
 | You have | What runs |
 |---|---|
-| The page alone | The app's own lessons, which are in the page itself: Assembly's two labs on the simulated processor, and GPUs' first four parts, its two lessons that draw and 13 lessons of shaders. No course comes with the page alone. What you write is kept by the browser. |
+| The page alone | The app's own lessons, which are in the page itself: Assembly's two labs on the simulated processor, and GPUs' first four parts, its two lessons that draw and 13 lessons of shaders. No course comes with the page alone. What you write is kept by the browser. A JavaScript program of your own runs too, with `runner.html` beside the page. |
 | The app | All of the above, and every course to read. The other 26 lessons of GPUs run in the page too, on your own graphics card. What you make is kept on your disk. An agent beside you, on an agent program you have. |
 | The app, and what still needs installing | The 458 lessons that are programs: 433 in Python, and the rest in C, CUDA and LLVM's language. Each is run behind the wall of the Mythwright Moonforge carries, with no network. A program whose language has no tool here is not run, and says why. |
 
