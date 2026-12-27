@@ -523,14 +523,14 @@ test('after a run that was refused, the reason is said, and then whose words sta
 });
 
 /** A language the page has a stand-in for, with what the computer has of it, and what was asked and sent there. */
-const stoodFor = ({ there = [] as string[], yes = true, comes = came({ output: 'in the page', by: { name: 'CUDA', where: 'page' } }), kept = store() } = {}) => {
+const stoodFor = ({ there = [] as string[], yes = true, comes = came({ output: 'in the page', by: { name: 'CUDA', where: 'page' } }), onComputer = came({ output: 'on the computer' }), kept = store() } = {}) => {
   standsOf({ cu: STAND });
   const programs = new Programs(() => {}, () => () => {});
   const [asked, sent]: [string[], string[]] = [[], []];
   programs.enter(kept);
   programs.stands = { cu: STAND };
   programs.here = { cuda: Object.assign(() => Promise.resolve(comes), { stands: 'which stands in for a card' }) };
-  programs.runner = { ready: (one) => Promise.resolve(there.includes(one)), ask: (_, says) => (asked.push(says), Promise.resolve(yes)), send: ({ language }) => (sent.push(language), Promise.resolve({ run: { outcome: came({ output: 'on the computer' }) } })) };
+  programs.runner = { ready: (one) => Promise.resolve(there.includes(one)), ask: (_, says) => (asked.push(says), Promise.resolve(yes)), send: ({ language }) => (sent.push(language), Promise.resolve({ run: { outcome: onComputer } })) };
   return { programs, asked, sent, there, run: () => programs.run({ id: 'c', name: 'c.cu' }, 'x') };
 };
 const UNKNOWN = came({ stage: 'build', exit: 1, errors: 'line 1: error: This part of C++ is not run in the page yet: “switch”.', by: { name: 'CUDA', where: 'page' } });
@@ -566,6 +566,31 @@ test('a program the page does not know all of goes on to the computer where a co
   assert.deepEqual(no.programs.wrongIn('c', 'y'), [], 'until the code is another');
   const slip = stoodFor({ comes: { ...UNKNOWN, errors: 'line 1: error: “x” is const, and is not written again.' }, there: ['cpp'] });
   assert.deepEqual([(await slip.run())?.stage, slip.sent], ['build', []], 'a mistake of the program’s own is not sent anywhere');
+});
+
+test('where the computer cannot build it either, what the page said stays: its words, its line, and what is handed back', async () => {
+  const slip = { ...UNKNOWN, errors: 'line 1: error: “cuont” is not known here. It is missing above, or it is a part of C++ that is not run in the page yet.' };
+  const both = stoodFor({ comes: slip, there: ['cpp'], kept: yesTo('cuda'), onComputer: came({ stage: 'build', exit: 1, errors: 'main.cu:1:14: error: ‘cuont’ was not declared in this scope' }) });
+  const said = await both.run();
+  assert.deepEqual([both.asked, both.sent], [[], ['cpp']], 'the computer was tried, and nobody was asked again');
+  assert.deepEqual([said?.errors, said?.by?.where], [slip.errors, 'page']);
+  const { came: shown, busy } = both.programs.of('c');
+  assert.deepEqual([shown, busy], [said, false]);
+  assert.deepEqual(both.programs.wrongIn('c', 'x').map(({ line }) => line), [1]);
+  assert.match(answerOf({ expect: ['1'] }, said!).says, /“cuont” is not known here/, 'and Check my answer says it too');
+});
+
+test('where the computer builds what the page does not know, its run is what is shown', async () => {
+  const built = stoodFor({ comes: UNKNOWN, there: ['cpp'], kept: yesTo('cuda') });
+  const said = await built.run();
+  assert.deepEqual([said?.output, said?.by?.where, built.programs.of('c').came], ['on the computer', 'machine', said]);
+  assert.deepEqual(built.programs.wrongIn('c', 'x'), []);
+});
+
+test('where the computer builds it and it breaks as it runs, that run is what is shown', async () => {
+  const breaks = stoodFor({ comes: UNKNOWN, there: ['cpp'], kept: yesTo('cuda'), onComputer: came({ output: 'before', errors: 'Segmentation fault', exit: 139 }) });
+  const said = await breaks.run();
+  assert.deepEqual([said?.output, said?.errors, said?.exit, said?.by?.where, breaks.programs.of('c').came], ['before', 'Segmentation fault', 139, 'machine', said]);
 });
 
 test('what is to be known of what runs a language is said with the first run it is true of, and not again, in any part and after a reload', async () => {

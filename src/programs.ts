@@ -5,7 +5,8 @@
 //
 // Where what the page has for a language only stands in for the real thing, the real thing goes first where it is on this computer. And a program
 // that the page does not know all of goes on to the computer where something there can run it. Both ask as any other does, and where the answer
-// is no the page's own stands, and nothing more is asked of that language until the app is opened again.
+// is no the page's own stands, and nothing more is asked of that language until the app is opened again. Where the computer cannot build such a
+// program either, what the page said of it stays: it is most likely a slip, and the page says it plainly and with its line.
 
 import type { TransportModel } from '../../moonglass/src/core/transport.ts';
 import type { By, Came, Prepared, Read, Stand } from './program.ts';
@@ -219,6 +220,8 @@ export class Programs {
     this.going.get(id)?.abort();
     this.going.delete(id);
     const ours = this.hereFor(name);
+    /** What the page said of a program it does not know all of, once that goes on to the computer. */
+    let unknown: Came | null = null;
     if (ours) {
       const stop = new AbortController();
       this.going.set(id, stop);
@@ -236,6 +239,7 @@ export class Programs {
           this.keep(id, code, came);
           // What the page could not do of it is there to be read while it is asked whether the computer may.
           if (!isUnknown(came) || !(await this.goesThere(own, called, stand ? [own, LANGUAGES[stand.as]!.id] : [own], 'The page does not know a part of this program, and a compiler on this computer may. '))) return came;
+          unknown = came;
         } catch (error) {
           return refuse((error as Error).message);
         }
@@ -261,8 +265,9 @@ export class Programs {
         if (!outcome) return refuse('Nothing came of it.');
         // A card is what ran it only where Mythwright says which one did.
         const by: By = { name: stood ? LANGUAGES[stood.as]!.name : called, where: outcome.gpu ? 'card' : 'machine', ...(allow.some((one) => one !== CARD) ? { open: true as const } : {}) };
-        const came = theirs({ ...outcome, ...(stood ? { stood: stood.says } : {}), by });
+        const there = theirs({ ...outcome, ...(stood ? { stood: stood.says } : {}), by });
         if (over()) return null;
+        const came = unknown && there.stage === 'build' && there.exit !== 0 ? unknown : there;
         this.keep(id, code, came);
         return came;
       }
