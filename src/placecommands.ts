@@ -8,6 +8,7 @@ import type { Bench } from './bench.ts';
 import { moveIn } from './changing.ts';
 import { UNDO_MS } from './notices.ts';
 import type { Part, Places } from './places.ts';
+import { openPlaces } from './placesmenu.ts';
 import { addProject } from './projectlines.ts';
 import { LABEL as PROJECTS, ofLine, projectLine, projectOf } from './projects.tsx';
 import { applyTidy, offerOnce, tidyNames } from './tidy.ts';
@@ -141,7 +142,9 @@ export function placeCommands(on: PlacesOn): { staying: (go: () => void) => void
   };
   app.commands.add({ id: 'workspace.remove', name: 'Delete this workspace…', paletteOnly: true, run: () => void removeWorkspace() });
   app.commands.add({ id: 'workspace.rename', name: 'Rename this workspace…', run: () => renameWorkspace() });
-  app.commands.add({ id: 'places.open', name: 'Workspaces', run: () => document.querySelector<HTMLElement>('.mf-places button')?.click() });
+  /** What has the keyboard: the page itself is nothing to go back to. */
+  const held = () => (document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null);
+  app.commands.add({ id: 'places.open', name: 'Workspaces', run: () => openPlaces(app.menus, document.querySelectorAll<HTMLElement>('.mf-places button'), held(), innerWidth) });
   bind({ 'alt+w': 'places.open', 'alt+shift+k': 'projects.search', 'alt+shift+n': 'project.new', 'alt+shift+m': 'project.rename', 'alt+shift+delete': 'project.remove', 'alt+shift+t': 'part.new', 'alt+shift+s': 'workspace.new', 'alt+shift+e': 'workspace.rename' });
   /** Where both the person and a newer version renamed a project or a part that ships: which of the two names it keeps. */
   const nameUpdate = (kind: 'part' | 'project', id: string) => {
