@@ -18,6 +18,37 @@ import { Standings } from './stand.ts';
 /** The car factory, as docs/factory.md has it whole. */
 export const CAR = JSON.parse(/### The car factory, whole\s+```json\n([\s\S]*?)\n```/.exec(readFileSync(new URL('../../docs/factory.md', import.meta.url), 'utf8'))![1]!) as HallFile;
 
+/** Another factory, which shares no name with the car one: some of its stations' names are one line long over the floor, and some two. */
+export const PIPE: HallFile = {
+  hall: 1,
+  name: 'A pipe factory',
+  makes: 'pipes',
+  says: 'Strip comes in at one end and pipes leave at the other.',
+  words: { product: 'pipe', products: 'pipes', order: 'site request', orders: 'site requests', fault: 'defect', faults: 'defects', worker: 'mill hand', workers: 'mill hands' },
+  materials: [{ id: 'strip', name: 'Steel strip', mark: 'bar', tint: 'grey' }, { id: 'rings', name: 'Box of couplings', mark: 'ring', tint: 'teal' }],
+  line: [
+    { id: 'roll', name: 'Forming rolls', does: 'bend the strip into a tube', shape: 'drum', tint: 'orange' },
+    { id: 'seam', name: 'Long seam welding line', does: 'closes the seam', shape: 'cell', tint: 'red' },
+    { id: 'cut', name: 'Saw', does: 'cuts the tube to its length', shape: 'press', tint: 'grey' },
+    { id: 'thread', name: 'End threading and facing', does: 'cuts a thread on both ends', shape: 'drum', tint: 'violet' },
+    { id: 'coat', name: 'Coating bath', does: 'coats the tube', shape: 'tank', tint: 'blue' },
+    { id: 'couple', name: 'Coupling station by hand', does: 'puts a coupling on one end', shape: 'belt', tint: 'green' },
+  ],
+  products: [
+    { id: 'water', name: 'Water main', mark: 'bar', tint: 'blue', options: { coat: ['Zinc', 'Epoxy', 'Bare'], end: ['Threaded', 'Plain'] } },
+    { id: 'gas', name: 'Gas riser', mark: 'bar', tint: 'yellow', options: { coat: ['Zinc', 'Epoxy'], end: ['Threaded', 'Welded'] } },
+  ],
+  faults: ['A pinhole in the seam', 'A thread cut too short'],
+  ordinary: ['Oil on the thread', 'Chalk on the tube'],
+  areas: {
+    orders: { name: 'Request desk', does: 'reads each site request', shape: 'desk', tint: 'blue', steps: { read: 'Request reading', check: 'Stock list check', unsure: 'Asking the site', sheet: 'Cut list count' } },
+    inspect: { name: 'Pressure test bay', does: 'fills every pipe with water before it leaves', shape: 'bay', tint: 'yellow', steps: { known: 'Pipes tested by hand', score: 'Count of leaks let by', judge: 'Leak finding', gate: 'Setting aside' } },
+    arm: { name: 'Coupling arm', does: 'learns by trying how a coupling sits', shape: 'arm', tint: 'teal', at: 'couple', places: 'the coupling', steps: { reward: 'Seat scoring', try: 'Turning and trying', explore: 'Trying another turn', learned: 'Turning on the line' } },
+    compute: { name: 'Machine cellar', does: 'runs every model of the mill', shape: 'cabinet', tint: 'violet', steps: { count: 'Counting the work', batch: 'Several together', small: 'Shorter numbers', share: 'Taking turns' } },
+    assistant: { name: 'Mill helper', does: 'answers the mill hands', shape: 'screen', tint: 'green', steps: { tools: 'Asking the stock list', handbook: 'Finding the rule', guard: 'Turning away tricks', ask: 'Asking before stopping' } },
+  },
+};
+
 const outline = (is: string, ...ids: string[]) => ({ is, steps: Object.fromEntries(ids.map((id) => [id, { is: `What ${id} is.` }])) });
 export const ROLES: Roles = {
   roles: 1,
@@ -66,14 +97,15 @@ export const SPACE: Workspace = {
   ],
 };
 
-/** The hall in a store of its own, with hands for what a learner does: `finishes` a lesson with what its code came to, and `writes`. */
-export function works(inspect: ProgramLab[] = [JUDGE]) {
+/** The hall of a factory in a store of its own, with hands for what a learner does: `finishes` a lesson with what its code came to, and
+ *  `writes`. */
+export function works(inspect: ProgramLab[] = [JUDGE], file: HallFile = CAR) {
   SETS['works1'] = [READ];
   SETS['works2'] = inspect;
   teach([], true);
   const held = new Map<string, string>();
   const kept: Shared = { read: (key) => held.get(key) ?? null, write: (key, value) => void held.set(key, value), lasting: true };
-  const on = { factory: CAR as HallFile | null, roles: ROLES as Roles | null, trees: 0 };
+  const on = { factory: file as HallFile | null, roles: ROLES as Roles | null, trees: 0 };
   const treeOf = (of: Part) => ((on.trees += 1), new Tree(keptIn(kept, of.id), of.begins, true));
   const standings = new Standings({ kept, factory: () => on.factory, roles: () => on.roles, workspaces: () => [SPACE], treeOf });
   const now = () => standings.now();

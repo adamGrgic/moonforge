@@ -78,6 +78,11 @@ export class HallPlayer extends SimPlayer<Shift> {
     this.toldOf = now;
     super.tell();
   }
+  constructor(...of: ConstructorParameters<typeof SimPlayer<Shift>>) {
+    super(...of);
+    // Where it is, as the transport bar says it: a step of this model is a minute, and is called that all through the hall.
+    Object.assign(this.timeline, { label: (at: number) => `Minute ${Math.round(at)} of ${this.length}` });
+  }
   /** Another shift in the place of this one, at its first minute and paused. */
   begin(params: SimParams, seed: number): void {
     this.run = begin(this.model, params, seed);

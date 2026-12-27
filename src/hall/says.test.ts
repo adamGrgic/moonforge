@@ -1,11 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { movingOf } from './draw.ts';
+import type { HallFile } from './file.ts';
+import { hallProblems } from './file.ts';
+import { layHall } from './lay.ts';
 import { hallModel, SHIFT } from './model.ts';
 import type { Result } from './results.ts';
 import type { Made } from './shift.ts';
-import { AGAIN, areaSaid, BOTH, cameTo, charted, HALLS, LATER, machineSaid, newsOf, order1Said, ownersSaid, placedSaid, rowsOf, shiftSaid, signsSaid, underTitle, whose } from './says.ts';
-import { CAR, COUNTS, JUDGE, OTHER, READ, READINGS, ROLES, SORTED, works } from './small.ts';
+import { AGAIN, areaSaid, BOTH, cameTo, charted, endSaid, HALLS, LATER, machineSaid, newsOf, order1Said, ownersSaid, placedSaid, rowsOf, shiftSaid, signsSaid, stationSaid, underTitle, whose, whoseSaid } from './says.ts';
+import { CAR, COUNTS, JUDGE, OTHER, PIPE, READ, READINGS, ROLES, SORTED, works } from './small.ts';
 import { lessonFor } from './stand.ts';
 
 const made = (results: Record<string, Result | null>): Made => ({ seed: 1, params: {}, lit: Object.keys(results), results: Object.fromEntries(Object.entries(results).filter((one): one is [string, Result] => one[1] !== null)), of: 'x' });
@@ -78,11 +82,63 @@ test('every measure says whose it is, in this shift and where it was another’s
   const row = (name: string) => rows.find((one) => one.name === name)!;
   assert.deepEqual([row('made').now, row('made').last, row('made').whose], [3, 119, 'Your code and the hall’s figures. In the last shift, the hall’s figures']);
   assert.equal(row('cars called').whose, HALLS);
-  assert.deepEqual([row('cars with a fault').now, row('faults that left').last], [null, null], 'what nobody has lit is not known');
+  assert.deepEqual([row('cars with a fault').now, row('faults that left').last], [null, null], 'what nobody has lit has no figure');
+  assert.deepEqual([row('tokens read').nowSaid, row('tokens read').lastSaid, row('made').lastSaid], ['960', '0', '119']);
   assert.deepEqual(rowsOf(now, mine, model, at, null).map((one) => one.last), rows.map(() => undefined));
   const judge = made({ 'inspect.judge': SORTED });
   assert.deepEqual(['cars called', 'held back', 'made', 'cars with a fault'].map((name) => whose(now, name, judge)), [BOTH, HALLS, HALLS, HALLS]);
   assert.equal(whose(now, 'made', made({ 'orders.read': null })), HALLS, 'one that waits to be measured does nothing');
+});
+
+/** A shift of a factory with these results, played to a minute or to its end. */
+const played = (file: HallFile, of: Made, seed = 1, minutes = SHIFT, hourly = 60) => {
+  const model = hallModel(file, ROLES, of.lit, of.results);
+  let state = model.init({ 'orders an hour': hourly, 'fault rate': 0.1, product: file.products[0]!.name }, seed);
+  const all = [state];
+  for (let n = 0; n < minutes; n += 1) all.push((state = model.step(state)));
+  return { made: of, model, all, ended: model.measures(state) };
+};
+const BOTH_DONE = { 'orders.read': READINGS, 'inspect.judge': SORTED };
+
+test('a measure that nothing counts yet says so, with the step that will count it and nobody’s name to a figure there is not, in either factory', () => {
+  for (const [file, sheet, faults, known, score] of [
+    [CAR, 'Build sheet count', 'cars with a fault', 'Cars of known answer', 'Count of misses'],
+    [PIPE, 'Cut list count', 'pipes with a fault', 'Pipes tested by hand', 'Count of leaks let by'],
+  ] as const) {
+    const now = works([JUDGE], file).now()!;
+    const [mine, last] = [played(file, made(BOTH_DONE)), played(file, NONE)];
+    const rows = rowsOf(now, mine.made, mine.model, mine.ended, last);
+    const uncounted = rows.filter((one) => one.now === null).map((one) => [one.name, one.lastSaid, one.nowSaid, one.whose]);
+    const later = (step: string) => ['Not counted yet', 'Not counted yet', `${step} will count it, in a later version`];
+    assert.deepEqual(uncounted, [['orders misread', ...later(sheet)], [faults, ...later(known)], ['faults that left', ...later(score)], ['good ones held back', ...later(score)]]);
+  }
+});
+
+test('a step that ships and is not built is said to count its measure once it is, one that counts now has a figure, and what cannot be known says that', () => {
+  const now = works([JUDGE, COUNTS]).now()!;
+  const said = (mine: Made, last: Made | null, name: string) => {
+    const at = played(CAR, mine);
+    const one = rowsOf(now, mine, at.model, at.ended, last && played(CAR, last)).find((each) => each.name === name)!;
+    return [one.lastSaid, one.nowSaid, one.whose];
+  };
+  assert.deepEqual(said(NONE, null, 'cars with a fault'), [undefined, 'Not counted yet', 'Cars of known answer will count it, once it is built']);
+  const [before, after, owner] = said(made({ 'inspect.known': null }), NONE, 'cars with a fault');
+  assert.deepEqual([before, owner], ['Not counted yet', HALLS], 'what was not counted was nobody’s');
+  assert.match(after!, /^\d+$/);
+  assert.deepEqual(said(made({ 'inspect.score': null }), NONE, 'faults that left'), ['Not counted yet', 'Not known', 'There is no car whose answer is known']);
+});
+
+test('under what the shifts came to each number has its owner, what is the same for several is said once, and another owner in the last shift is not lost', () => {
+  for (const file of [CAR, PIPE]) {
+    const now = works([JUDGE], file).now()!;
+    const { products } = file.words;
+    const [none, read, both] = [played(file, NONE), played(file, made({ 'orders.read': READINGS })), played(file, made(BOTH_DONE))];
+    const under = (mine: typeof none, last: typeof none | null) => whoseSaid(cameTo(now, mine.made, mine.model, mine.ended, last));
+    const capital = products.charAt(0).toUpperCase() + products.slice(1);
+    assert.deepEqual(under(read, none), [`${capital} made, orders waiting and tokens read: your code and the hall’s figures. In the last shift, the hall’s figures.`]);
+    assert.deepEqual(under(both, read), [`${capital} made and orders waiting: your code and the hall’s figures.`, `${capital} called: your code and the hall’s figures. In the last shift, the hall’s figures.`]);
+    assert.deepEqual(under(none, null), [`${capital} made and orders waiting: the hall’s figures.`]);
+  }
 });
 
 test('beside the floor stands what the last shift and this one came to: what is made, what waits, and whatever else the lesson changed', () => {
@@ -157,11 +213,92 @@ test('a minute is said in words, with how many your reader misread in either way
   }
   const all = [...said];
   assert.equal(all.length, SHIFT);
-  assert.ok(all.some((one) => /: 1 your reader read as another option than was ordered, and 0 as a word that is no option\./.test(one)));
-  assert.ok(all.some((one) => /Your rule called 1 at the gate\./.test(one)));
+  assert.ok(all.some((one) => /on the line\. Your reader misread 1 on the line as another option than was ordered\./.test(one)));
+  assert.ok(all.some((one) => /Your reader misread none of these\./.test(one)));
+  assert.ok(all.some((one) => /Your rule called 1 at the Quality gate\./.test(one)));
   assert.ok(all.every((one) => !/order \d/.test(one)));
   const empty = modelOf(NONE);
   assert.doesNotMatch(shiftSaid(now, NONE, empty.step(empty.init({ 'orders an hour': 120, 'fault rate': 0.1, product: 'Van' }, 1))), /your reader|Your rule/);
+});
+
+test('with both lessons done, every cross and question mark over the floor is counted in the sentence of its minute, and where it stands', () => {
+  /** How many the sentence says are misread in one way at one place. */
+  const counted = (says: string, how: string, place: string): number => {
+    const part = says.match(/Your reader misread (.*?)\.(?: |$)/)?.[1]?.split(/, and (?=\d)/).find((one) => one.endsWith(` ${how}`));
+    return Number(part?.match(new RegExp(`(\\d+) ${place}`))?.[1] ?? 0);
+  };
+  for (const file of [CAR, PIPE]) {
+    const now = works([JUDGE], file).now()!;
+    const hall = layHall(file, ROLES, now.projects);
+    const { machine: gate } = hall.areas.find((one) => one.id === 'inspect')!;
+    const placeOf = (x: number) => (x > hall.dock.x ? 'at Out' : x > gate.x ? `at the ${file.areas['inspect']!.name}` : 'on the line');
+    const seen = new Set<string>();
+    for (const [seed, hourly] of [[1, 60], [2, 120], [3, 90]] as const) {
+      const { all, made: of } = played(file, made(BOTH_DONE), seed, SHIFT, hourly);
+      for (const state of all.slice(1)) {
+        const says = shiftSaid(now, of, state);
+        const marks = movingOf(hall, now, of, state).all.filter((one) => one.misread);
+        for (const [sign, how] of [['wrong', 'as another option than was ordered'], ['unlisted', 'as a word that is no option']] as const)
+          for (const place of ['on the line', `at the ${file.areas['inspect']!.name}`, 'at Out']) {
+            const n = marks.filter((one) => one.misread === sign && placeOf(one.x) === place).length;
+            assert.equal(counted(says, how, place), n, `${file.name}, seed ${seed}, ${says}`);
+            if (n) seen.add(`${sign} ${place}`);
+          }
+        assert.equal(/misread none of these/.test(says), !marks.length && state.line.length + state.gate.length > 0, says);
+      }
+    }
+    assert.equal(seen.size, 6, `each sign was seen at each place: ${[...seen].join(', ')}`);
+  }
+});
+
+test('a station pressed says in a sentence what is done there and that no lesson builds it, and so do both ends of the line, in either factory', () => {
+  const [cars, pipes] = [works([JUDGE], CAR).now()!, works([JUDGE], PIPE).now()!];
+  assert.deepEqual(stationSaid(cars, 'press'), { name: 'Stamping press', says: 'The Stamping press presses steel into panels. Nothing on it is built by a lesson.' });
+  assert.deepEqual(stationSaid(pipes, 'cut'), { name: 'Saw', says: 'The Saw cuts the tube to its length. Nothing on it is built by a lesson.' });
+  assert.equal(stationSaid(pipes, 'In')!.says, 'What the pipes are made of comes in here. Nothing on it is built by a lesson.');
+  assert.equal(stationSaid(cars, 'Out')!.says, 'The cars leave here. Nothing on it is built by a lesson.');
+  for (const now of [cars, pipes]) for (const { id } of now.file.line) assert.match(stationSaid(now, id)!.says, /^The .+\. Nothing on it is built by a lesson\.$/);
+  assert.equal(stationSaid(pipes, 'press'), null, 'one of another factory is none here');
+});
+
+test('once every lesson there is is done it is said that this is all for now and what can still be done, and that goes when a new one ships', () => {
+  for (const [file, built] of [[CAR, 'Order reading and Fault finding'], [PIPE, 'Request reading and Leak finding']] as const) {
+    const { now, finishes, writes } = works([JUDGE], file);
+    assert.equal(endSaid(now()!), null, 'nothing is done');
+    finishes(READ, READINGS);
+    assert.equal(endSaid(now()!), null, 'one is still to do');
+    finishes(JUDGE, SORTED);
+    assert.equal(endSaid(now()!), `You have built all there is for now: ${built}. The other outlines come in a later version. Today you can still play another seed, set a figure by hand or write another factory.`);
+    writes(JUDGE, 'a = 2');
+    assert.ok(endSaid(now()!), 'a lesson that is done stays done');
+  }
+  const { now, finishes } = works([JUDGE, COUNTS]);
+  finishes(READ, READINGS);
+  finishes(JUDGE, SORTED);
+  assert.equal(endSaid(now()!), null, 'another lesson ships');
+  assert.equal(endSaid({ ...now()!, lessons: [] }), null);
+});
+
+test('what the hall says of one factory has no name of the other in it', () => {
+  assert.deepEqual(hallProblems(JSON.stringify(PIPE), ROLES), []);
+  const names = (file: HallFile) => [file.name, ...Object.values(file.words), ...[...file.materials, ...file.line, ...file.products].map((one) => one.name), ...Object.values(file.areas).flatMap((one) => [one.name, ...Object.values(one.steps)])];
+  const saidOf = (file: HallFile): string => {
+    const { now, finishes } = works([JUDGE], file);
+    finishes(READ, READINGS);
+    finishes(JUDGE, SORTED);
+    const [stands, mine, last] = [now()!, played(file, made(BOTH_DONE)), played(file, NONE)];
+    const rows = rowsOf(stands, mine.made, mine.model, mine.ended, last);
+    return [
+      ...rows.flatMap((one) => [one.name, one.whose]), ...whoseSaid(rows), endSaid(stands), ...mine.all.map((one) => shiftSaid(stands, mine.made, one)),
+      ...['In', 'Out', ...file.line.map((one) => one.id)].map((id) => stationSaid(stands, id)!.says), ...newsOf(stands, mine.made, last.made).flatMap((one) => [one.head, one.does, one.now]),
+      ...signsSaid(stands, mine.made).map((one) => one.says), ...Object.keys(file.areas).map((role) => areaSaid(stands, role)),
+    ].join('\n');
+  };
+  for (const [one, other] of [[CAR, PIPE], [PIPE, CAR]] as const) {
+    const said = saidOf(one);
+    // "Orders", "faults" and the words of the measures are the hall's own, in every factory.
+    for (const name of names(other).filter((each) => !['fault', 'faults'].includes(each))) assert.doesNotMatch(said, new RegExp(`\\b${name}\\b`), `${one.name} says "${name}"`);
+  }
 });
 
 test('the signs are told with whose doing each is, and only those there can be in the shift', () => {

@@ -66,8 +66,9 @@ interface Counts {
 }
 
 export interface HallModel extends SimModel<Shift> {
-  /** The measures nobody has lit, which `meta.measures` leaves out, each with why it is not known. */
-  notKnown: { name: string; says: string }[];
+  /** The measures that `meta.measures` leaves out, for there is no figure: each with the step that will count it once it is built, or null
+   *  where that is built, and there is no answer known to count by. */
+  notKnown: { name: string; step: string | null }[];
   /** The hall's own figures and choices, in sentences: none of them is the learner's. */
   own: string[];
 }
@@ -100,7 +101,7 @@ const count = <T>(all: readonly T[], is: (one: T) => boolean): number => all.fil
  *  within its role, such as `inspect.judge`. A step that acts and has no result goes as if it were not built. */
 export function hallModel(file: HallFile, roles: Roles, lit: readonly string[], results: Readonly<Record<string, Result>>): HallModel {
   const steps = rolesOf(roles).flatMap(([role, { steps: all }]) =>
-    Object.entries(all).map(([id, step]) => ({ ...step, role, id: `${role}.${id}`, name: file.areas[role]?.steps[id] ?? step.is })),
+    Object.entries(all).map(([id, step]) => ({ ...step, role, id: `${role}.${id}` })),
   );
   const { product, products, order } = file.words;
 
@@ -121,13 +122,12 @@ export function hallModel(file: HallFile, roles: Roles, lit: readonly string[], 
   // nothing to count, and that is none.
   const counted = steps
     .filter((one) => one.does === 'counts')
-    .flatMap(({ id, role, name, needs = [], lights = [] }) => {
+    .flatMap(({ id, role, needs = [], lights = [] }) => {
       const isLit = lit.includes(id);
       const lacks = steps.some((one) => one.does === 'counts' && needs.some((need) => one.id === `${role}.${need}`) && !lit.includes(one.id));
-      const says = isLit ? `Not known: there is no ${product} whose answer is known.` : `Not known until this is built: ${name.replace(/\.$/, '')}.`;
       return lights.flatMap((light) => {
         const what = COUNTED[light];
-        return what ? [{ of: what.of, name: measureOf(light, products), known: isLit && !lacks, says }] : [];
+        return what ? [{ of: what.of, name: measureOf(light, products), known: isLit && !lacks, step: isLit ? null : id }] : [];
       });
     });
   const known = counted.filter((one) => one.known);
@@ -240,7 +240,7 @@ export function hallModel(file: HallFile, roles: Roles, lit: readonly string[], 
     init,
     step,
     measures,
-    notKnown: counted.filter((one) => !one.known).map(({ name, says }) => ({ name, says })),
+    notKnown: counted.filter((one) => !one.known).map(({ name, step }) => ({ name, step })),
     own: [
       'How often the stand-in of a lesson misreads is written in that lesson.',
       `One ${order} in ${FIGURES.hard} is hard, as in the lessons' sets.`,

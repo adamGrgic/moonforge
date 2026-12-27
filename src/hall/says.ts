@@ -8,7 +8,7 @@ import { setsOf } from './data.ts';
 import type { Role, RoleStep } from './file.ts';
 import { count, rolesOf } from './file.ts';
 import { roleStep } from './measured.ts';
-import type { HallModel, Shift } from './model.ts';
+import type { HallModel, Order, Shift } from './model.ts';
 import { FIGURES, measureOf, SHIFT } from './model.ts';
 import type { Result } from './results.ts';
 import type { Made } from './shift.ts';
@@ -70,22 +70,47 @@ export function whose(now: HallNow, name: string, { lit, results }: Pick<Made, '
 
 // ——— This shift beside the last ———
 
+/** What stands in place of a figure: nothing built counts it yet, or it is counted and there is nothing to know it by. */
+export const NOT_COUNTED = 'Not counted yet';
+export const NOT_KNOWN = 'Not known';
+
 export interface Row {
   name: string;
-  /** In this shift so far, and at the end of the last; null where it is not known, and undefined where there is no last. */
+  /** In this shift so far, and at the end of the last; null where there is no figure, and undefined where there is no last. */
   now: SimValue | null;
   last: SimValue | null | undefined;
+  /** The same as they are written, a word where there is no figure. */
+  nowSaid: string;
+  lastSaid: string | undefined;
+  /** Whose the figure is. Where there is none it is nobody's, and this says which step will count it. */
   whose: string;
+}
+/** An owner as it goes on within a sentence. */
+const within = (owner: string): string => owner.replace(/^The/, 'the').replace(/^Your/, 'your');
+/** What stands in place of whose a figure is, where there is none: `step` is the one that will count it, null where it is counted already. */
+function uncountedSaid(now: HallNow, step: string | null): string {
+  if (step === null) return `There is no ${now.file.words.product} whose answer is known`;
+  return `${stepName(now, step)} will count it, ${lessonFor(now, step) ? 'once it is built' : 'in a later version'}`;
 }
 /** Every measure of either shift, in the order of the model's. */
 export function rowsOf(now: HallNow, made: Made, model: HallModel, at: SimMeasures, last: { made: Made; model: HallModel; ended: SimMeasures } | null): Row[] {
   const names = [...model.meta.measures, ...model.notKnown].map((one) => one.name);
-  const known = (one: SimMeasures, name: string): SimValue | null => one[name] ?? null;
+  /** A measure as one shift has it, and whose its figure is, where there is one. */
+  const inShift = (name: string, of: { made: Made; model: HallModel }, all: SimMeasures) => {
+    const value = all[name] ?? null;
+    const step = of.model.notKnown.find((one) => one.name === name)?.step ?? null;
+    return { value, step, said: value === null ? (step ? NOT_COUNTED : NOT_KNOWN) : typeof value === 'number' ? figure(value) : String(value), whose: value === null ? null : whose(now, name, of.made) };
+  };
   return names.map((name) => {
-    const [mine, theirs] = [whose(now, name, made), last && whose(now, name, last.made)];
-    return { name, now: known(at, name), last: last ? known(last.ended, name) : undefined, whose: theirs === null || theirs === mine ? mine : `${mine}. In the last shift, ${theirs.replace(/^The/, 'the').replace(/^Your/, 'your')}` };
+    const mine = inShift(name, { made, model }, at);
+    const theirs = last && inShift(name, last, last.ended);
+    const owner = mine.whose ?? uncountedSaid(now, mine.step);
+    return { name, now: mine.value, last: theirs?.value, nowSaid: mine.said, lastSaid: theirs?.said, whose: !theirs?.whose || theirs.whose === mine.whose ? owner : `${owner}. In the last shift, ${within(theirs.whose)}` };
   });
 }
+/** Whose the figures of these rows are, under them all: what is the same for several is said once, with the names of those it is said of. */
+export const whoseSaid = (rows: readonly Row[]): string[] =>
+  [...new Set(rows.map((one) => one.whose))].map((owner) => `${capital(listed(rows.filter((one) => one.whose === owner).map((one) => one.name)))}: ${within(owner)}.`);
 
 /** What the shift on show and the last came to, each at its end, as it stands beside the floor: what is made and what waits, always, and
  *  whatever else is another than it was. The rest is in the table of all of them. */
@@ -164,6 +189,27 @@ export const machineSaid = (now: HallNow, role: string): StepSaid[] =>
     return { step, name: stepName(now, step), is, how, stands, lesson, came: how === 'lit' && measured ? resultSaid(now, step, measured.result) : null, by: how === 'lit' && measured ? measuredBy(lesson!) : null };
   });
 
+/** The two ends of the line, by the words that stand on them. No station has one of these for its id, which is in small letters. */
+export const ENDS = ['In', 'Out'] as const;
+/** What is done at a place on the line that no lesson builds: a station, by its id, or an end of the line. Null where there is none such. */
+export function stationSaid({ file }: HallNow, place: string): { name: string; says: string } | null {
+  const { products } = file.words;
+  if (place === 'In') return { name: 'In', says: `What the ${products} are made of comes in here. Nothing on it is built by a lesson.` };
+  if (place === 'Out') return { name: 'Out', says: `The ${products} leave here. Nothing on it is built by a lesson.` };
+  const station = file.line.find((one) => one.id === place);
+  return station ? { name: station.name, says: `The ${station.name} ${station.does.replace(/\.$/, '')}. Nothing on it is built by a lesson.` } : null;
+}
+
+/** What is said once every lesson there is is done: that this is all for now, that the rest comes later, and what can still be done. Null
+ *  while one is not done, as when a new one ships. */
+export function endSaid(now: HallNow): string | null {
+  if (!now.lessons.length || now.lessons.some((one) => !one.done)) return null;
+  const all = stepsIn(now).map(([step]) => step);
+  const built = all.filter((step) => now.lit.includes(step));
+  const rest = built.length < all.length ? 'The other outlines come in a later version. Today you' : 'You';
+  return `You have built all there is for now: ${listed(built.map((step) => stepName(now, step)))}. ${rest} can still play another seed, set a figure by hand or write another factory.`;
+}
+
 /** The first order a reader's lesson is checked on, and what was ordered in it. It is made once for a factory and what the lesson works on. */
 const FIRSTS = new WeakMap<HallNow['file'], Map<string, { order: Orders['orders'][number]; ordered: string[] }>>();
 function firstOf({ file }: HallNow, need: HallLesson['need']) {
@@ -205,19 +251,37 @@ export function order1Said(now: HallNow): Order1 | null {
 
 // ——— The shift as it goes ———
 
-/** The shift at a minute, in words: for whoever cannot see it drawn, and under it for everybody. */
-export function shiftSaid({ file, roles }: HallNow, { lit, results }: Pick<Made, 'lit' | 'results'>, { minute, line, desk, gate, counts }: Shift): string {
-  const { product, products, order, orders } = file.words;
+/** How your reader misread an order, where it did and nobody put it right. */
+export const misreadOf = ({ reading, asked }: Order): 'wrong' | 'unlisted' | null => (asked || reading === 'right' ? null : reading);
+/** The mark over what has come to the gate: called, held back, or left with a fault, where that is counted. */
+export function tickOf({ roles }: HallNow, lit: readonly string[], one: Order): 'called' | 'held' | 'left' | null {
+  const lights = (light: string) => lit.some((step) => roleStep(roles, step)?.lights?.includes(light));
+  return one.held ? 'held' : one.faulty && lights('with a fault') && lights('faults that left') ? 'left' : one.called ? 'called' : null;
+}
+/** Whether a thing that came to the gate is seen there: what the gate did to it is seen in the minute it did it. All else has gone through
+ *  it by then, and is at Out. */
+export const atGate = (now: HallNow, lit: readonly string[], one: Order): boolean => ['held', 'called'].includes(tickOf(now, lit, one) ?? '');
+
+/** The shift at a minute, in words: for whoever cannot see it drawn, and under it for everybody. Whatever has a sign over the floor that it
+ *  was misread is counted here, with where it stands. */
+export function shiftSaid(now: HallNow, { lit, results }: Pick<Made, 'lit' | 'results'>, { minute, line, desk, gate, counts }: Shift): string {
+  const { product, products, order, orders } = now.file.words;
   const many = (n: number, one: string, more: string) => `${figure(n)} ${n === 1 ? one : more}`;
-  const reads = lit.some((step) => results[step] && roleStep(roles, step)?.does === 'reads');
-  const misread = (how: Shift['line'][number]['reading']) => line.filter((one) => !one.asked && one.reading === how).length;
-  const read = reads && line.length ? `: ${misread('wrong')} your reader read as another option than was ordered, and ${misread('unlisted')} as a word that is no option` : '';
+  const reads = lit.some((step) => results[step] && roleStep(now.roles, step)?.does === 'reads');
+  const place = `at the ${areaName(now, 'inspect')}`;
+  const stand: [string, readonly Order[]][] = [['on the line', line], [place, gate.filter((one) => atGate(now, lit, one))], ['at Out', gate.filter((one) => !atGate(now, lit, one))]];
+  const signs = [['wrong', 'as another option than was ordered'], ['unlisted', 'as a word that is no option']] as const;
+  const misread = signs.flatMap(([how, says]) => {
+    const where = stand.map(([at, all]) => [all.filter((one) => misreadOf(one) === how).length, at] as const).filter(([n]) => n);
+    return where.length ? [`${listed(where.map(([n, at]) => `${n} ${at}`))} ${says}`] : [];
+  });
   const called = gate.filter((one) => one.called).length;
   return [
     `Minute ${minute} of ${SHIFT}.`,
-    `${capital(many(counts.made, product, products))} made, ${line.length} on the line${read}.`,
+    `${capital(many(counts.made, product, products))} made, ${line.length} on the line.`,
+    reads && line.length + gate.length ? `Your reader misread ${misread.length ? misread.join(', and ') : 'none of these'}.` : '',
     desk.length ? `${capital(many(desk.length, order, orders))} ${desk.length === 1 ? 'waits' : 'wait'} for a person.` : '',
-    called ? `Your rule called ${called} at the gate.` : '',
+    called ? `Your rule called ${called} ${place}.` : '',
   ].filter(Boolean).join(' ');
 }
 

@@ -16,7 +16,7 @@ import { CHOSEN, WRITING } from './chosen.ts';
 import { FilePanel } from './filepanel.tsx';
 import { Measuring } from './measuring.ts';
 import { HallPanel, Picked } from './panel.tsx';
-import { placedSaid, stepName, underTitle } from './says.ts';
+import { endSaid, placedSaid, stepName, underTitle } from './says.ts';
 import { Shifts } from './shift.ts';
 import { FILE_PANEL, HALL_PANEL, Standings } from './stand.ts';
 
@@ -109,12 +109,13 @@ export function hallHere({ chosen, app, bench, places, kept, treeOf, see, open, 
     requestAnimationFrame(() => focusLater(() => document.querySelector<HTMLElement>('.hall-floor')));
   };
   /** `quiet` where it is beside the way: under a right answer it is the way on, and is seen to be a button. */
-  const Line = ({ children, step, label, quiet = false }: { children: ComponentChildren; step: string; label: string; quiet?: boolean }) => (
+  const Line = ({ children, step, label, quiet = false, end = null }: { children: ComponentChildren; step: string; label: string; quiet?: boolean; end?: string | null }) => (
     <div class="hall-on-page">
       <p>{children}</p>
       <button type="button" class={`mg-control mg-button${quiet ? ' quiet' : ''}`} onClick={() => show(step)}>
         {label}
       </button>
+      {end && <p class="hall-end">{end}</p>}
     </div>
   );
   const lessonWhere = (field: 'lesson' | 'file', id: string) => {
@@ -163,7 +164,7 @@ export function hallHere({ chosen, app, bench, places, kept, treeOf, see, open, 
       const said = found && placedSaid(found.stands, found.one);
       if (!said) return null;
       return (
-        <Line step={found.one.step} label="See the new shift">
+        <Line step={found.one.step} label="See the new shift" end={endSaid(found.stands)}>
           {said.says}
           {said.by && <span class="hall-by"> {said.by}</span>}
         </Line>

@@ -42,6 +42,16 @@ export function savingSaid(notices: Lines, saving: Pick<Saving, 'listen'>, nameO
   });
 }
 
+/** The most letters of a lesson's name in the way back: with it, the notice's words are two of its lines at most. */
+const MOST_NAMED = 32;
+/** The way back from a lesson that another leans on, as a notice: where one came from, its name cut where it is long; what the button says;
+ *  and as the notice's tip the whole of that, with where the lesson is. */
+export function wayBack(from: string, lesson: string, where: string): { text: string; label: string; tip: string } {
+  const letters = [...from];
+  const short = letters.length > MOST_NAMED ? `${letters.slice(0, MOST_NAMED - 1).join('').trimEnd()}…` : from;
+  return { text: `You came here from ${short}`, label: 'Go back', tip: `You came here from ${from}. This lesson, ${lesson}, is in ${where}.` };
+}
+
 /** What the head of a lesson no longer shipped says, in its parts: `took` where another took its place, its title between the two halves,
  *  which leads there. */
 export interface Gone {

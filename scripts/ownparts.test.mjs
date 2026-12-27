@@ -55,13 +55,28 @@ test('each lesson in a part of somebody’s own is counted by how it stands, bef
     };
     const kept2 = ['  kept: ow-b (code of theirs, a file of theirs)', '  kept: ow-d (a run of code of theirs)'];
     const why = 'Kept for: code of theirs (1), a file of theirs (1), a run of code of theirs (1)';
-    assert.deepEqual(count(), [`${own.id}: 5 lessons: 1 as they ship, 2 to be brought up, 2 kept, 0 that ship no longer`, '  to be brought up: ow-a, ow-c', ...kept2, '1 part of their own, 5 lessons: 1 as they ship, 2 to be brought up, 2 kept, 0 that ship no longer', why, 'They are brought up as the app next starts.']);
+    const says = (all) => [`${own.id}: ${all}`, `1 part of their own, ${all}`];
+    const [before, beforeAll] = says('5 lessons: 1 as they ship, 2 to be brought up, 0 to be turned, 2 kept, 0 that ship no longer');
+    assert.deepEqual(count(), [before, '  to be brought up: ow-a, ow-c', ...kept2, beforeAll, why, 'They are brought up as the app next starts.']);
     ships(packsOf(index.courses));
-    assert.deepEqual(count(), [`${own.id}: 5 lessons: 3 as they ship, 0 to be brought up, 2 kept, 0 that ship no longer`, ...kept2, '1 part of their own, 5 lessons: 3 as they ship, 0 to be brought up, 2 kept, 0 that ship no longer', why, 'Nothing is left to bring up.']);
+    const [after, afterAll] = says('5 lessons: 3 as they ship, 0 to be brought up, 0 to be turned, 2 kept, 0 that ship no longer');
+    assert.deepEqual(count(), [after, ...kept2, afterAll, why, 'Nothing is left to bring up.']);
     // A lesson that is followed and was mended since is counted before the app starts with it, too.
     index.courses[0].parts[0].lessons[0].lesson += ' More.';
     writeFileSync(join(folder, 'index.json'), JSON.stringify(index));
     assert.equal(count()[1], '  to be brought up: ow-a');
+
+    // One that another took the place of is to be turned, and is not among those that ship no longer, as one that is gone from the course is.
+    const { lessons } = index.courses[0].parts[0];
+    const [gone] = lessons.splice(2, 1);
+    assert.equal(gone.id, 'ow-c');
+    Object.assign(lessons.at(-1), { id: 'ow-e-py', was: 'ow-e' });
+    writeFileSync(join(folder, 'index.json'), JSON.stringify(index));
+    const [turning, turningAll] = says('5 lessons: 0 as they ship, 1 to be brought up, 1 to be turned, 2 kept, 1 that ship no longer');
+    const counted = count();
+    assert.deepEqual(counted.filter((line) => !line.startsWith('  kept')), [turning, '  to be brought up: ow-a', '  to be turned: ow-e', '  ship no longer: ow-c', turningAll, counted.at(-2), 'They are brought up or turned as the app next starts.']);
+    ships(packsOf(index.courses));
+    assert.ok(count().every((line) => !/turned: |, [1-9]\d* to be turned/.test(line)), 'once the app has started none is left to turn');
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }

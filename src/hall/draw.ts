@@ -4,10 +4,9 @@
 import type { Mark, Shape, Tint } from './file.ts';
 import type { Box, Hall } from './lay.ts';
 import { inBox, MOST } from './lay.ts';
-import { roleStep } from './measured.ts';
 import type { Order, Shift } from './model.ts';
 import { FIGURES } from './model.ts';
-import { AGAIN, comesLater, LATER, machineSaid } from './says.ts';
+import { AGAIN, atGate, comesLater, ENDS, LATER, machineSaid, misreadOf, tickOf } from './says.ts';
 import type { Made } from './shift.ts';
 import type { HallNow } from './stand.ts';
 
@@ -42,12 +41,10 @@ const middle = ({ x, w }: Box): number => x + w / 2;
 export const WAITING = 10;
 
 /** The marks of a minute, and how many more orders wait than are drawn. */
-export function movingOf(hall: Hall, { file, roles }: HallNow, { lit }: Pick<Made, 'lit'>, state: Shift): { all: Moving[]; more: number } {
+export function movingOf(hall: Hall, now: HallNow, { lit }: Pick<Made, 'lit'>, state: Shift): { all: Moving[]; more: number } {
+  const { file } = now;
   const product = file.products.find((one) => one.name === state.product) ?? file.products[0]!;
   const [material] = file.materials;
-  const lights = (light: string) => lit.some((id) => roleStep(roles, id)?.lights?.includes(light));
-  const countsFaults = lights('with a fault') && lights('faults that left');
-  const misreadOf = ({ reading, asked }: Order): Moving['misread'] => (asked || reading === 'right' ? null : reading);
   const { y } = hall.line;
 
   const waits = state.desk.slice(0, WAITING).map((one, at): Moving => ({ key: one.number, x: hall.desk.x + at + 0.5, y: hall.desk.y + 0.5, mark: 'square', tint: null, misread: null, tick: null }));
@@ -60,12 +57,10 @@ export function movingOf(hall: Hall, { file, roles }: HallNow, { lit }: Pick<Mad
     return here.map((one, k): Moving => ({ key: one.number, x: middle(box) + (k - (here.length - 1) / 2) * 1.2, y, mark: looks.mark, tint: looks.tint, misread: misreadOf(one), tick: null }));
   });
   const gate = hall.areas.find((one) => one.id === 'inspect')!.machine;
-  const tickOf = (one: Order): Moving['tick'] => (one.held ? 'held' : countsFaults && one.faulty ? 'left' : one.called ? 'called' : null);
-  // What the gate did to a thing is seen at the gate, in the minute it did it. All else has gone through it by then.
-  const atGate = (one: Order) => tickOf(one) === 'held' || tickOf(one) === 'called';
   const beside = (all: readonly Order[], box: Box) =>
-    all.map((one, k): Moving => ({ key: one.number, x: middle(box) + (k - (all.length - 1) / 2) * 1.2, y, mark: product.mark, tint: product.tint, misread: misreadOf(one), tick: tickOf(one) }));
-  const through = [...beside(state.gate.filter(atGate), gate), ...beside(state.gate.filter((one) => !atGate(one)), hall.dock)];
+    all.map((one, k): Moving => ({ key: one.number, x: middle(box) + (k - (all.length - 1) / 2) * 1.2, y, mark: product.mark, tint: product.tint, misread: misreadOf(one), tick: tickOf(now, lit, one) }));
+  // Where each is seen is where the sentence of the minute says it is (says.ts).
+  const through = [...beside(state.gate.filter((one) => atGate(now, lit, one)), gate), ...beside(state.gate.filter((one) => !atGate(now, lit, one)), hall.dock)];
   return { all: [...waits, ...line, ...through], more: Math.max(0, state.desk.length - WAITING) };
 }
 
@@ -136,7 +131,7 @@ export function floorOf(hall: Hall, now: HallNow, t: number, marked: string | nu
 
   rect({ x: 0, y: 0, w: hall.wide, h: hall.high }, 'hall-wall');
   all.push({ tag: 'path', at: { class: 'hall-line', d: `M${px(hall.line.from)} ${px(hall.line.y)}H${px(hall.line.to)}` } });
-  for (const [box, name] of [[hall.entrance, 'In'], [hall.dock, 'Out']] as const) {
+  for (const [box, name] of [[hall.entrance, ENDS[0]], [hall.dock, ENDS[1]]] as const) {
     rect(box, 'hall-box');
     words([name], box, 'hall-name is-quiet', true);
   }

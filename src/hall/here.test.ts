@@ -69,6 +69,18 @@ test('a machine is a button with a name, an area not in this version among them,
   assert.match(panel, /<StageDrawn [^>]*label=\{shiftSaid\(/);
 });
 
+test('a station, and either end of the line, is a button with its name too, and what is said of it is read out as it is pressed', () => {
+  const panel = code('./panel.tsx');
+  assert.match(panel, /const places = \[\{ id: ENDS\[0\], box: hall\.entrance \}, \.\.\.hall\.stations, \{ id: ENDS\[1\], box: hall\.dock \}\];/);
+  assert.match(panel, /places\.map\(\(\{ id, box: at \}\) => \(\s*<button[^>]*type="button"[^>]*aria-pressed=\{picked\.place === id\}\s*aria-label=\{stationSaid\(now, id\)\?\.name\}/);
+  assert.match(panel, /<p class="hall-says" role="status">\s*\{role !== null \? areaSaid\(now, role\) : \(station\?\.says \?\? 'Press a machine in the hall to see its steps, or a station/);
+});
+
+test('that this is all for now is said in the hall, and under the right answer of the last lesson', () => {
+  assert.match(code('./panel.tsx'), /const end = endSaid\(now\);[\s\S]*\{end && <p class="hall-says">\{end\}<\/p>\}/);
+  assert.match(code('./here.tsx'), /label="See the new shift" end=\{endSaid\(found\.stands\)\}>/);
+});
+
 /** What the stylesheet says of a selector, its own rule alone. */
 const rule = (selector: string): string => {
   const all = read('./hall.css').replace(/\/\*[\s\S]*?\*\//g, '');
@@ -80,13 +92,24 @@ const rule = (selector: string): string => {
 test('the floor is drawn in a pane of any width, and where it is wider than that it scrolls in a box of its own', () => {
   const panel = code('./panel.tsx');
   assert.doesNotMatch(panel, /too small|TooSmall/);
-  assert.match(panel, /\{stage && tile !== null && \(\s*<div class="hall-room" ref=\{room\}>\s*<div class="hall-floor"/, 'nothing else is asked for it');
+  assert.match(panel, /\{stage && tile !== null && \(\s*<Room box=\{room\}>\s*<div class="hall-floor"/, 'nothing else is asked for it');
   assert.match(rule('.hall-room'), /overflow-x: auto;/);
+});
+
+test('a floor that is cut fades at the edge it is cut at, found by moonglass from when its box is there, and what has the keyboard is seen whole', () => {
+  const room = code('./panel.tsx').match(/\nfunction Room\([\s\S]*?\n\}/)?.[0] ?? '';
+  assert.match(room, /useCutEdges\(box\);\s*return \(\s*<div class="hall-view">\s*<div class="hall-room" ref=\{box\}>/, 'the box is there as the part that asks first appears');
+  assert.match(rule('.hall-room[data-fade-right]'), /mask-image: linear-gradient\(90deg, #000 calc\(100% - 28px\), transparent 100%\);/);
+  assert.match(rule('.hall-room[data-fade-left]'), /mask-image: linear-gradient\(90deg, transparent 0, #000 28px\);/);
+  assert.match(rule('.hall-room[data-fade-left][data-fade-right]'), /mask-image: linear-gradient\(90deg, transparent 0, #000 28px, #000 calc\(100% - 28px\), transparent 100%\);/);
+  assert.doesNotMatch(rule('.hall-room'), /mask/, 'and one that is not cut does not fade');
+  assert.match(rule('.hall-room'), /scroll-padding-inline: 32px;/, 'a machine that has the keyboard stands clear of the fade');
+  assert.match(rule('.hall-view:has(> :is([data-fade-left], [data-fade-right]) > .hall-floor:focus-visible)'), /outline: 2px solid/, 'the line is round what is seen of the floor');
 });
 
 test('what the last shift and this one came to stands straight before the floor, and not under it', () => {
   const panel = code('./panel.tsx');
-  assert.match(panel, /<CameTo rows=\{cameTo\([^\n]*\)\} \/>\}\s*\{stage && tile !== null && \(\s*<div class="hall-room"/);
+  assert.match(panel, /<CameTo rows=\{cameTo\([^\n]*\)\} \/>\}\s*\{stage && tile !== null && \(\s*<Room /);
 });
 
 test('the chart has all the height of its box, whichever row the template would put it in', () => {
@@ -98,7 +121,7 @@ test('the chart has all the height of its box, whichever row the template would 
 
 test('the way from a right answer to its new shift is drawn as a button, and the line under the title is quiet', () => {
   const here = code('./here.tsx');
-  assert.match(here, /label="See the new shift">/);
+  assert.match(here, /<Line step=\{found\.one\.step\} label="See the new shift" end=/);
   assert.match(here, /label="Show in the hall" quiet>/);
   assert.match(here, /`mg-control mg-button\$\{quiet \? ' quiet' : ''\}`/);
 });

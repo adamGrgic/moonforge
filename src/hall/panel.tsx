@@ -2,39 +2,46 @@
 // the parameters and the chart are moonglass's Simulation template's, put together here part by part: the template whole is an app of its
 // own, with a title, a look and keys that would be Moonforge's.
 
-import type { ComponentChildren } from 'preact';
+import type { ComponentChildren, RefObject } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { MoonGlass } from '../../../moonglass/src/core/app.ts';
-import type { SimMeasures, SimValue } from '../../../moonglass/src/core/simulation.ts';
+import type { SimMeasures } from '../../../moonglass/src/core/simulation.ts';
 import type { SimStage } from '../../../moonglass/src/core/simstage.ts';
 import type { TransportModel } from '../../../moonglass/src/core/transport.ts';
-import { FigureTable, SmallHeading, TransportBar, ViewTabs, useHeard } from '../../../moonglass/src/preact/index.ts';
+import { FigureTable, SmallHeading, TransportBar, useCutEdges, useHeard, ViewTabs } from '../../../moonglass/src/preact/index.ts';
 import type { SimPlayer } from '../../../moonglass/src/templates/simulation/model.ts';
 import { MeasuresView, ParametersView } from '../../../moonglass/src/templates/simulation/panels.tsx';
 import { StageDrawn } from '../../../moonglass/src/templates/simulation/stage.tsx';
 import type { Chosen } from './chosen.ts';
 import { SIGN_PATHS, tileIn } from './draw.ts';
 import { hallKey, KEYS_SAID } from './keys.ts';
+import type { Box } from './lay.ts';
 import { layHall } from './lay.ts';
 import type { Measuring } from './measuring.ts';
 import { SHIFT } from './model.ts';
 import type { Order1, Row } from './says.ts';
-import { areaName, areaSaid, cameTo, charted, comesLater, LATER, machineSaid, newsOf, order1Said, ownersSaid, rowsOf, shiftSaid, shipsName, signsSaid, stepName, YOURS_SAID } from './says.ts';
+import { areaName, areaSaid, cameTo, charted, comesLater, ENDS, endSaid, LATER, machineSaid, newsOf, order1Said, ownersSaid, rowsOf, shiftSaid, shipsName, signsSaid, stationSaid, stepName, whoseSaid, YOURS_SAID } from './says.ts';
 import type { HallPlayer, Made, Shifts } from './shift.ts';
 import { hallStage } from './stage.ts';
 import type { HallLesson, HallNow } from './stand.ts';
 import { nextLesson, toMeasure } from './stand.ts';
 
-/** The machine whose steps are shown, and the step of it that was asked for. */
+/** The machine whose steps are shown, and the step of it that was asked for; or the place on the line that was pressed. */
 export class Picked {
   role: string | null = null;
   step: string | null = null;
+  /** A station by its id, or an end of the line. */
+  place: string | null = null;
   /** Whether the hall was opened for it, and is to have the keyboard once it is drawn. */
   wanted = false;
   private readonly heard = new Set<() => void>();
   listen = (heard: () => void): (() => void) => (this.heard.add(heard), () => void this.heard.delete(heard));
   pick(role: string | null, step: string | null = null): void {
-    [this.role, this.step] = [role, step];
+    [this.role, this.step, this.place] = [role, step, null];
+    for (const one of this.heard) one();
+  }
+  pickPlace(place: string | null): void {
+    [this.role, this.step, this.place] = [null, null, place];
     for (const one of this.heard) one();
   }
 }
@@ -56,8 +63,6 @@ export interface HallOn {
   /** Opens the hall in a window of its own; null in one. */
   apart: (() => void) | null;
 }
-
-const said = (value: SimValue | null): string => (value === null ? 'Not known' : typeof value === 'number' ? value.toLocaleString('en-US') : String(value));
 
 export function HallPanel(on: HallOn) {
   const { chosen, shifts, measuring, picked } = on;
@@ -205,7 +210,12 @@ function Inside({ on, now, made, player, box, another }: { on: HallOn; now: Hall
   const signs = signsSaid(now, made);
   const order1 = order1Said(now);
   const unread = order1 !== null && !order1.lesson.done;
+  const end = endSaid(now);
   const seen = player as unknown as SimPlayer;
+  /** Where a box of the hall is on the floor, for the button that lies over it. */
+  const over = (box: Box) => ({ left: `${box.x * tile!}px`, top: `${box.y * tile!}px`, width: `${box.w * tile!}px`, height: `${box.h * tile!}px` });
+  // What stands on the line and is no lesson's looks like a machine too, and says what it is.
+  const places = [{ id: ENDS[0], box: hall.entrance }, ...hall.stations, { id: ENDS[1], box: hall.dock }];
   return (
     <>
       <header class="hall-head">
@@ -233,6 +243,7 @@ function Inside({ on, now, made, player, box, another }: { on: HallOn; now: Hall
         </div>
       </header>
       {now.lit.length === 0 && <p class="hall-says">{file.says}</p>}
+      {end && <p class="hall-says">{end}</p>}
       {chosen.amiss.length > 0 && (
         <p class="hall-says is-wrong" role="status">
           The factory file you wrote no longer fits this version, so the one that ships stands in its place, {shipsName(chosen)}. Open it as a file to see what to mend. It is kept as you wrote it.
@@ -260,7 +271,7 @@ function Inside({ on, now, made, player, box, another }: { on: HallOn; now: Hall
       {/* Before the first shift that something was built for there is nothing to lay beside it, and order 1 has the room. */}
       {shifts.ended && (last || !unread) && <CameTo rows={cameTo(now, made, shifts.model!, shifts.ended, last)} />}
       {stage && tile !== null && (
-        <div class="hall-room" ref={room}>
+        <Room box={room}>
           <div class="hall-floor" role="group" aria-label={`The hall. ${KEYS_SAID}`} tabIndex={0} style={{ width: `${hall.wide * tile}px`, height: `${hall.high * tile}px` }}>
             <Stage app={app} player={seen} stage={stage} now={now} made={made} />
             {hall.areas.map(({ id, machine }) => (
@@ -270,12 +281,23 @@ function Inside({ on, now, made, player, box, another }: { on: HallOn; now: Hall
                 class="hall-press"
                 aria-pressed={picked.role === id}
                 aria-label={machineLabel(now, id)}
-                style={{ left: `${machine.x * tile}px`, top: `${machine.y * tile}px`, width: `${machine.w * tile}px`, height: `${machine.h * tile}px` }}
+                style={over(machine)}
                 onClick={() => picked.pick(picked.role === id ? null : id)}
               />
             ))}
+            {places.map(({ id, box: at }) => (
+              <button
+                key={`on the line: ${id}`}
+                type="button"
+                class="hall-press"
+                aria-pressed={picked.place === id}
+                aria-label={stationSaid(now, id)?.name}
+                style={over(at)}
+                onClick={() => picked.pickPlace(picked.place === id ? null : id)}
+              />
+            ))}
           </div>
-        </div>
+        </Room>
       )}
       <div class="hall-transport">
         <TransportBar model={player} app={app} label="The shift" />
@@ -345,6 +367,20 @@ function Inside({ on, now, made, player, box, another }: { on: HallOn; now: Hall
   );
 }
 
+/** The box the floor scrolls in, a part of its own: moonglass finds the edges it is cut at from when the part that asks for it first
+ *  appears, and the floor is there only once the size of its tiles is known. The box round it has the keyboard's line, which would fade
+ *  with the floor. */
+function Room({ box, children }: { box: RefObject<HTMLDivElement | null>; children: ComponentChildren }) {
+  useCutEdges(box);
+  return (
+    <div class="hall-view">
+      <div class="hall-room" ref={box}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
 /** Order 1, open on the desk: nobody has read it, until the lesson that reads it is done. */
 function Desk({ on, now, one }: { on: HallOn; now: HallNow; one: Order1 }) {
   return (
@@ -408,51 +444,61 @@ function CameTo({ rows }: { rows: Row[] }) {
               <dt>{one.name}</dt>
               {one.last !== undefined && (
                 <dd>
-                  Last shift <strong>{said(one.last)}</strong>
+                  Last shift <strong>{one.lastSaid}</strong>
                 </dd>
               )}
               <dd class="is-now">
-                This shift <strong>{said(one.now)}</strong>
+                This shift <strong>{one.nowSaid}</strong>
               </dd>
-              <dd class="hall-by">{one.whose}</dd>
             </div>
           ))}
         </dl>
+        {whoseSaid(rows).map((one) => (
+          <p key={one} class="hall-by">
+            {one}
+          </p>
+        ))}
       </Part>
     </div>
   );
 }
 
-/** The steps of the machine that was pressed, each with its lesson, what it came to and what it does. */
+/** The steps of the machine that was pressed, each with its lesson, what it came to and what it does; and of a place on the line what is
+ *  done there. The sentence is in the same place of the page whichever is pressed, so that it is read out as it changes. */
 function Machine({ on, now }: { on: HallOn; now: HallNow }) {
-  const { role, step } = on.picked;
-  if (role === null || !now.file.areas[role]) return <Part title="A machine’s steps"><p class="hall-says">Press a machine in the hall to see its steps.</p></Part>;
-  const all = machineSaid(now, role);
+  const { step, place } = on.picked;
+  const role = on.picked.role !== null && now.file.areas[on.picked.role] ? on.picked.role : null;
+  const station = place === null ? null : stationSaid(now, place);
+  const all = role === null ? [] : machineSaid(now, role);
   return (
-    <Part title={areaName(now, role)}>
-      <p class="hall-says">{areaSaid(now, role)}</p>
-      <ol class="hall-steps">
-        {all.map((one) => (
-          <li key={one.step} data-how={one.how} aria-current={one.step === step || undefined}>
-            <div>
-              <i class="hall-dot" aria-hidden="true" />
-              {one.lesson && on.open ? (
-                <button type="button" class="mf-step" onClick={() => on.open!(one.lesson!)}>
-                  {one.name}
-                </button>
-              ) : (
-                <strong>{one.name}</strong>
-              )}
-              <span>{one.stands}</span>
-            </div>
-            <p>{one.is}</p>
-            {one.lesson && <p>Its lesson: {one.lesson.name}</p>}
-            {one.came && <p>{one.came}</p>}
-            {one.by && <p class="hall-by">{one.by}</p>}
-          </li>
-        ))}
-      </ol>
-      {!on.open && <p class="hall-by">Lessons open in Moonforge’s own window, and not in this one.</p>}
+    <Part title={role !== null ? areaName(now, role) : (station?.name ?? 'A machine’s steps')}>
+      <p class="hall-says" role="status">
+        {role !== null ? areaSaid(now, role) : (station?.says ?? 'Press a machine in the hall to see its steps, or a station on the line to see what is done there.')}
+      </p>
+      {all.length > 0 && (
+        <ol class="hall-steps">
+          {all.map((one) => (
+            <li key={one.step} data-how={one.how} aria-current={one.step === step || undefined}>
+              <div>
+                <i class="hall-dot" aria-hidden="true" />
+                {one.lesson && on.open ? (
+                  <button type="button" class="mf-step" onClick={() => on.open!(one.lesson!)}>
+                    {one.name}
+                  </button>
+                ) : (
+                  <strong>{one.name}</strong>
+                )}
+                <span>{one.stands}</span>
+              </div>
+              <p>{one.is}</p>
+              {one.lesson && <p>Its lesson: {one.lesson.name}</p>}
+              {one.came && <p>{one.came}</p>}
+              {one.by && <p class="hall-by">{one.by}</p>}
+            </li>
+          ))}
+        </ol>
+      )}
+      {all.length > 0 && !on.open && <p class="hall-by">Lessons open in Moonforge’s own window, and not in this one.</p>}
     </Part>
   );
 }
@@ -496,11 +542,10 @@ function Shown({ shifts, player, now, made }: { shifts: Shifts; player: HallPlay
 
 function Both({ shifts, player, now, made }: { shifts: Shifts; player: HallPlayer; now: HallNow; made: Made }) {
   useHeard((heard) => player.listen(heard));
-  const model = shifts.model!;
   const { last } = shifts;
   const at = (player.run.history.at(-1) ?? {}) as SimMeasures;
   const ended = player.at() >= SHIFT;
-  const rows = rowsOf(now, made, model, at, last).map((one) => ({ ...one, now: said(one.now), last: one.last === undefined ? '' : said(one.last) }));
+  const rows = rowsOf(now, made, shifts.model!, at, last).map(({ name, nowSaid, lastSaid = '', whose }) => ({ name, now: nowSaid, last: lastSaid, whose }));
   return (
     <>
       <FigureTable
@@ -524,11 +569,6 @@ function Both({ shifts, player, now, made }: { shifts: Shifts; player: HallPlaye
           </button>
         </p>
       )}
-      {model.notKnown.map((one) => (
-        <p key={one.name} class="hall-by">
-          {one.name}: {one.says}
-        </p>
-      ))}
     </>
   );
 }

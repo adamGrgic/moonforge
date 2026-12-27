@@ -324,7 +324,7 @@ such a value. They look at the page, the program as it is run, and `screen.md`. 
 }
 ```
 
-**A step that counts** lights a measure, which reads "not known" until then. **A step that acts** changes the run, by its own result. Each
+**A step that counts** lights a measure, which reads "Not counted yet" until then. **A step that acts** changes the run, by its own result. Each
 does its part alone and in any order, and lights nothing for another:
 
 | Step | Alone | Beside what it needs |
@@ -335,7 +335,7 @@ does its part alone and in any order, and lights nothing for another:
 | `unsure` | Nothing: there is no reading to doubt | With `read`: a reading of another option goes to a person as often as yours asked. So do the right ones it asked about for nothing |
 | `sheet` | Counts "orders misread": none, while a person reads | With `read`: how many of the orders the line was sent were wrong, after a person's answers. One that a person put right is not counted |
 | `known` | Counts "cars with a fault" | It needs nothing |
-| `score` | "Not known: there is no car whose answer is known" | With `known`: counts "faults that left" and "good ones held back" |
+| `score` | "Not known", and beside it "There is no car whose answer is known" | With `known`: counts "faults that left" and "good ones held back" |
 | `judge` | A car it calls gets a mark, and leaves all the same | It needs nothing |
 | `gate` | Holds nothing back: nothing was called | With `judge`: holds what was called, as your gate did |
 
@@ -440,7 +440,8 @@ project of the person's own is an area of plain benches at the end. The look is 
 - **A step of the model is one minute.** A shift is 480 of them, and stops by itself. Its parameters are `orders an hour` (10 to 120, 60 at
   first), `fault rate` (0 to 0.2, 0.1 at first) and `product`.
 - **Measures**: made, orders waiting, orders asked about, tokens read, cars called, held back; and those a step lights: orders misread, cars with a fault,
-  faults that left, good ones held back. A measure of the contract is a number. One not known is left out of the model, and the hall says so.
+  faults that left, good ones held back. A measure of the contract is a number. One with no figure is left out of the model, and the hall
+  says "Not counted yet" of it, with the step that will count it, or "Not known" where that step is built and there is nothing to know it by.
 - **It knows five kinds of thing a step does**: `reads`, `asks`, `calls`, `holds` and `counts`. The later areas bring theirs.
 - **Each order and car is given one number from 0 to 1 for every step, lit or not, in a fixed order**, and a car one more for its fault. A step acts
   on it where that number is below the share its result gives. So from one seed the same cars have the same faults. A judge or a gate that is no worse in
@@ -477,7 +478,8 @@ playback. It is counted apart. While the hall is hidden it is put off until the 
 - **A last shift of another factory is not shown**: its names are not here to say it by.
 - **What is new is told a step at a time** (`newsOf` in `src/hall/says.ts`): what it does in the hall, and what it came to now and before. Orders read as
   another option and as a word that is no option are both said, since one can take from the other and leave the sum as it was.
-- **Every number says whose it is**: your code, the hall's figures, or both.
+- **Every number says whose it is**: your code, the hall's figures, or both. Over the floor what is the same for several is said once, under them all.
+- **The sentence of a minute counts every cross and question mark over the floor**, each where it stands: on the line, at the gate or at Out.
 
 ### Played, and at rest
 
@@ -492,12 +494,15 @@ size, the look, the file or a result changes.
 
 **Playing**, it draws once for each step. The target is under 4 ms for a whole frame at 1920 by 1080, chart and all, with 500 marks. That is a
 target, and not measured. It fits its pane, at most 64 by 36 tiles of 10.5 pixels or more, its names never under 11; a pane that is only low scrolls. In one too narrow for that the
-floor scrolls sideways in a box of its own, with the machine it was opened for in sight, and the hall's head offers a window
+floor scrolls sideways in a box of its own, fading at the edge it is cut at, with the machine it was opened for in sight, and the hall's head offers a window
 ([0007](decisions/0007-any-panel-has-a-window-of-its-own.md)). With reduced motion, marks jump and do not glide. Out of sight a shift that played is paused, and stays so until it is played again.
 
 **Continue** stands in the hall's head. It goes to the next lesson not done, in the order of the tree, and marks its step. A press on a
 machine shows its steps, each with its lesson, its result and what it does. A press on a step opens its lesson, done or not. In a window of the hall alone
-no lesson can be opened, and it says so.
+no lesson can be opened, and it says so. A press on a station, or on In or Out, says what is done there, and that no lesson builds it.
+
+**Once every lesson there is is done**, the hall's head and the line under the last right answer say that this is all for now, that the other outlines come in
+a later version, and what can still be done. It goes when a new lesson ships.
 
 **Order 1, on the Order office, is told as what happened in the lesson**, from `first` in the result: "In your lesson, your reader read its colour as White". No
 mark in the hall is that order, since the shift draws every order's reading by chance.

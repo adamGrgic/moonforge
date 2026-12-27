@@ -144,7 +144,7 @@
   padding-left: 18px;
 }
 
-/* What the shifts come to, over the floor: each measure with the last shift's number and this one's, and whose they are. */
+/* What the shifts come to, over the floor: each measure with the last shift's number and this one's. Whose they are stands under them all. */
 .hall-came {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
@@ -161,14 +161,13 @@
 .hall-came :is(dt, dd) {
   margin: 0;
 }
-.hall-came dt,
-.hall-came .hall-by {
+.hall-came dt {
   flex: 0 0 100%;
 }
 .hall-came dt::first-letter {
   text-transform: uppercase;
 }
-.hall-came dd:not(.hall-by) {
+.hall-came dd {
   color: var(--mg-dim);
 }
 .hall-came strong {
@@ -185,6 +184,18 @@
    in this box, and the pane stays where it is. */
 .hall-room {
   overflow-x: auto;
+  /* What has the keyboard is brought clear of the fade, and is seen whole. */
+  scroll-padding-inline: 32px;
+}
+/* The floor fades at the edge it is cut at, as moonglass's own rows do; which edge that is, moonglass finds. */
+.hall-room[data-fade-right] {
+  mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent 100%);
+}
+.hall-room[data-fade-left] {
+  mask-image: linear-gradient(90deg, transparent 0, #000 28px);
+}
+.hall-room[data-fade-left][data-fade-right] {
+  mask-image: linear-gradient(90deg, transparent 0, #000 28px, #000 calc(100% - 28px), transparent 100%);
 }
 .hall-floor {
   position: relative;
@@ -198,6 +209,14 @@
 /* Within its edge, which the box would cut off. */
 .hall-floor:focus-visible {
   outline-offset: -2px;
+}
+/* A floor that is cut has the line round what is seen of it, where the fade does not reach. */
+.hall-view:has(> :is([data-fade-left], [data-fade-right]) > .hall-floor:focus-visible) {
+  outline: 2px solid var(--mg-focus-ring, var(--mg-accent));
+  outline-offset: 2px;
+}
+.hall-room:is([data-fade-left], [data-fade-right]) > .hall-floor:focus-visible {
+  outline: none;
 }
 .hall-floor > .sim-drawn,
 .hall-floor .sim-drawn-surface {
@@ -446,6 +465,11 @@
 }
 .hall-on-page .mg-button {
   flex: none;
+}
+/* That this is all for now: on lines of its own, under what is in place and the way to it. */
+.hall-on-page .hall-end {
+  flex: 0 0 100%;
+  max-width: 100%;
 }
 
 /* On a screen of few colours each thing is told by its outline alone. */

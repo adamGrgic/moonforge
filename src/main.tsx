@@ -56,7 +56,7 @@ import { pageOpening } from './opening.ts';
 import { Context, PageFocus } from './pageview.tsx';
 import { HOW, lessonOf } from './lessons.ts';
 import { Notebook } from './notebookview.tsx';
-import { savingSaid, UNDO_MS } from './notices.ts';
+import { savingSaid, UNDO_MS, wayBack } from './notices.ts';
 import { drawer, IndexButton, NarrowBar, narrowing } from './narrow.tsx';
 import { DraftSeen } from './draftview.tsx';
 import { AssemblyCode, Lesson, LessonFile, OverTime, Registers, ShaderCode } from './panels.tsx';
@@ -346,7 +346,16 @@ const app: Template = {
           const [part, from] = [places.part.id, bench.lesson];
           const was = from && bench.tree.titleOf(from);
           openLesson(found.part, words.id);
-          if (from && found.part !== part) app.toasts.add(`${name} is in ${places.workspace.name}, ${places.project.name}`, { ms: 0, action: { label: `Back to ${was}`, run: () => openLesson(part, from.id) } });
+          if (!from || !was || found.part === part) return;
+          const { text, label, tip } = wayBack(was, name, `${places.workspace.name}, ${places.project.name}`);
+          const said = app.toasts.add(text, { ms: 0, action: { label, run: () => openLesson(part, from.id) } });
+          // The kit's notices take no tip: it is put on this one once it is drawn, which is a frame or two later.
+          const tipped = (tries: number) => {
+            const notice = document.querySelector(`[data-toast="${said}"]`);
+            if (notice) notice.setAttribute('data-tip', tip);
+            else if (tries) requestAnimationFrame(() => tipped(tries - 1));
+          };
+          tipped(10);
         },
       };
     };
