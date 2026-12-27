@@ -20,7 +20,7 @@ import { titleOf } from './names.ts';
 import { checkable, lessonOf as cellOf } from './steps.ts';
 import type { Differs, From, Ships, Taken as Took, Theirs, Turning } from './updates.ts';
 import { asEarlier, differs, homeOf, laidOut, lessonOf, merge, putAfter, readTaken, settle, standing, TALK, tookOf, treeOf, turn, upToDate, weighing, withoutUntouched } from './updates.ts';
-import { unmarkRight } from './progress.ts';
+import { RIGHT, rightIn, unmarkRight } from './progress.ts';
 
 export type Kind = 'folder' | 'lesson' | Code | 'simulation' | 'artifact' | 'conversation';
 /** What is written and run. */
@@ -607,6 +607,19 @@ export class Tree {
   write(id: string, text: string): void {
     this.kept.write(`moonforge.code.${id}`, text, this.words(id));
     this.marked = null;
+  }
+
+  /** Writes what was changed in a text of a part that is not open. As where it is open (`Bench.write`), what a file had before its first
+   *  change is noted as a run, which says that it was changed, also where it is put back since. */
+  change(id: string, text: string): void {
+    const runs = new Runs(this.kept);
+    const was = this.words(id);
+    if (isCode(this.get(id)) && !runs.of(id).length && text !== was) runs.note(id, { code: was });
+    this.write(id, text);
+  }
+  /** The files of this part whose answers were right. */
+  get right(): ReadonlySet<string> {
+    return rightIn(this.kept.read(RIGHT));
   }
 
   /** A name nothing beside it has: `program.s`, then `program 2.s`. */

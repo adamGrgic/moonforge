@@ -67,9 +67,11 @@ import { hallHere } from './hall/here.tsx';
 import { panelsWith } from './hall/stand.ts';
 import type { Part } from './places.ts';
 import { FIRST, keptIn, Places, shipped, treeIn } from './places.ts';
-import { isProgress } from './progress.ts';
+import { DONE, doneIn, isProgress } from './progress.ts';
+import { lineOf } from './dropping.ts';
+import { backSaid, waitsSaid } from './steps.ts';
 import { makesOn, placeOf, projectsSaid } from './making.ts';
-import { ASKS_FIRST, changesFreely, changesOn } from './changing.ts';
+import { ASKS_FIRST, changesFreely, changesOn, takenBack } from './changing.ts';
 import { drivesOn, simulationSaid } from './driving.ts';
 import { askChange } from './offerview.tsx';
 import { lessonNamed } from './tidy.ts';
@@ -266,8 +268,15 @@ const app: Template = {
       waiting = setTimeout(() => void picture.write(code), 120);
     };
 
-    /** Undo of a change to a text: that change goes, and what was written since stays. */
-    const takeBack = (id: string, was: string, wrote: string) => {
+    /** Undo of a change to a text of a part, whichever is open by then: that change goes, and what was written since stays. Where it cannot be
+     *  told apart from that, the part is gone to, where it is said. */
+    const takeBack = (part: Part, id: string, was: string, wrote: string) => {
+      const still = places.partOf(part.id);
+      if (!still || !treeOf(still).get(id)) return;
+      if (still.id !== places.part.id) {
+        if (takenBack(treeOf(still), id, was, wrote)) return bench.tell();
+        places.goTo(still.id);
+      }
       const { written, text } = bench.takeBack(id, was, wrote);
       if (written && id === bench.shader?.id) void picture.write(text);
     };
@@ -508,6 +517,8 @@ const app: Template = {
     /** The tree of a part: the one that is open as it is drawn, any other as it is kept. */
     const treeOf = (part: Part) => (part.id === places.part.id ? bench.tree : treeIn(kept, part));
     bench.lessonAt = lessonAt(places, treeOf);
+    /** Whether a lesson of a part is among those done, by its words. */
+    const isLessonDone = (part: Part, lesson: Component) => doneIn(kept.read(DONE)).has(lineOf(part.id, lesson.id));
     // The hall, where a package brought a factory: its panel and its file's, and the lines on the pages of the lessons that build it
     // (hall/here.tsx).
     hall = hallHere({
@@ -553,16 +564,17 @@ const app: Template = {
           bench,
           ask: { sure: ({ title, says, does }) => askSure({ title, says, does, danger: does === 'Delete' }), change: askChange },
           wrote: (part, id, was, wrote) => {
-            if (part.id !== places.part.id) return;
-            if (id === bench.shader?.id) void picture.write(bench.codeOf(id));
-            const one = bench.tree.get(id);
-            if (one) app.toasts.add(`The agent’s change is in ${one.name}`, { ms: UNDO_MS, action: { label: 'Undo', run: () => takeBack(id, was, wrote) } });
+            const here = part.id === places.part.id;
+            if (here && id === bench.shader?.id) void picture.write(bench.codeOf(id));
+            const one = treeOf(part).get(id);
+            if (one) app.toasts.add(`The agent’s change is in ${one.name}${here ? '' : `, in ${part.name}`}`, { ms: UNDO_MS, action: { label: 'Undo', run: () => takeBack(part, id, was, wrote) } });
           },
           undone: (name, back) => app.toasts.add(`${name} was deleted`, { ms: UNDO_MS, action: { label: 'Undo', run: () => staying(back) } }),
           moved: (name, to, back) => app.toasts.add(`The agent moved ${name} to ${to}`, { ms: UNDO_MS, action: { label: 'Undo', run: () => staying(back) } }),
           renamed: (was, now, back) => app.toasts.add(`The agent renamed ${was} to ${now}`, { ms: UNDO_MS, action: { label: 'Undo', run: () => staying(back) } }),
           tidyDone: (renames, back) => app.toasts.add(`The agent renamed ${renames.length === 1 ? 'one name' : `${renames.length} names`} by Tidy names`, { ms: UNDO_MS, action: { label: 'Undo', run: () => staying(back) } }),
           free: () => changesFreely(kept),
+          done: isLessonDone,
           made: () => bench.tell(),
           tidy: (only) => tidyNow(only),
           picture: () => {
@@ -607,11 +619,12 @@ const app: Template = {
     const put = (kind: Code, ending?: string) => (code: string) => {
       const open = bench.shown[kind];
       const into = open && (!ending || open.name.endsWith(`.${ending}`)) ? open : bench.tree.add(kind, ending ? `program.${ending}` : '', open?.in ?? null);
+      const { part } = places;
       const was = bench.codeOf(into.id);
       reveal(into.id);
       bench.write(into.id, code);
       if (bench.shader?.id === into.id) void picture.write(code);
-      app.toasts.add(`The code is in ${into.name}`, { ms: UNDO_MS, action: { label: 'Undo', run: () => takeBack(into.id, was, code) } });
+      app.toasts.add(`The code is in ${into.name}`, { ms: UNDO_MS, action: { label: 'Undo', run: () => takeBack(part, into.id, was, code) } });
     };
     panel('ask', () => (
       <AskSection>
@@ -829,11 +842,13 @@ const app: Template = {
     const fresh = () => {
       const { code } = bench;
       if (!code) return say('There is no code open.');
-      const put = (text: string) => (code.kind === 'shader' ? onCode(text) : bench.write(code.id, text));
+      const { part } = places;
+      const back = bench.backOf(code.id, bench.tree, (lesson) => isLessonDone(part, lesson));
+      if (!back) return say(waitsSaid(code.name));
       const was = bench.codeOf(code.id);
-      const came = bench.tree.came(code.id);
-      put(came);
-      app.toasts.add(`${code.name} is as it came`, { ms: UNDO_MS, action: { label: 'Undo', run: () => takeBack(code.id, was, came) } });
+      if (code.kind === 'shader') onCode(back.text);
+      else bench.write(code.id, back.text);
+      app.toasts.add(`${code.name} is ${backSaid(back)}`, { ms: UNDO_MS, action: { label: 'Undo', run: () => takeBack(part, code.id, was, back.text) } });
     };
 
     app.commands.add({ id: 'lab.next', name: 'Next lesson', run: () => go(1) });
