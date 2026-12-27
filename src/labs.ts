@@ -149,7 +149,9 @@ It keeps numbers in **registers**: a few small boxes inside it, with names such 
 
 This program adds 5 + 4 + 3 + 2 + 1.
 
-- Line 6 is the jump. \`bnez\` means "branch if not equal to zero": go back to \`loop\` as long as \`t0\` is not 0.
+- \`li\` puts a number in a register.
+- \`add t1, t1, t0\` puts \`t1\` + \`t0\` in the first one, \`t1\`. \`addi\` adds a number.
+- Line 6 is the jump. \`bnez\` means "branch if not equal to zero": go back to \`loop:\`, a name for that place, as long as \`t0\` is not 0.
 - Press **Step forward** and watch \`t1\` grow. Step back if you miss something.
 
 **In practice.** Multiplying two tables of numbers is called matrix multiplication. Each number of the answer is a sum like this one, with a multiplication for each term. Processors made for running models can work on many such sums at once.
@@ -243,7 +245,7 @@ bnez t1, next      # more to read? go round again`,
     if (end.failed) return { right: false, says: end.stopped! };
     const most = register(end, 't2');
     const read = walked(end);
-    if (read.length < 3) return { right: false, says: 'The program should walk over the whole list. Put back how many there are, in line 6.' };
+    if (read.length < 3) return { right: false, says: 'The walk stopped before the end of the list. Does line 6 still say how many there are? And skip: has to stand above the line that moves t0, or the jump leaves that line out.' };
     const top = Math.max(...read);
     if (most === read.reduce((all, one) => all + one, 0)) return { right: false, says: `t2 is ${most}, the sum. Line 10 still adds: keep t3 only where it is larger than t2.` };
     if (read.at(-1) === top && read.indexOf(top) === read.length - 1 && most === top) return { right: false, says: 'The largest is the last in the list, so keeping the last number found it too. Put the largest earlier, and run it again.' };
@@ -278,7 +280,7 @@ bnez t1, next      # more to read? go round again`,
 The list here begins at address 1000. Each number takes 4 bytes, so they are at 1000, 1004, 1008 and 1012.
 
 - \`la\` puts the **address** of the list in \`t0\`, not a number from it.
-- \`lw\` reads the number that is at that address.
+- \`lw\` reads the number that is at that address. The 0 in \`0(t0)\` says how many bytes past it to read: none.
 - Adding 4 to \`t0\` moves it to the next number.
 
 Step through it and watch \`t0\` move along the memory.
@@ -301,10 +303,10 @@ mend.s
 
 The same walk along memory can look for something instead of adding it up. Here \`t2\` should end as the **largest** number in the list.
 
-- \`bge t2, t3, skip\` jumps to a line \`skip:\` when \`t2\` is already as large as \`t3\`.
+- \`bge t2, t3, skip\` jumps to where you write \`skip:\`, when \`t2\` is already as large as \`t3\`.
 - \`mv t2, t3\` copies \`t3\` into \`t2\`.
 
-> **Further.** Change line 10 so that \`t2\` ends as 9, the largest, and not the sum.
+> **Further.** In place of line 10, write both, and \`skip:\` on a line of its own where the jump should land, so that \`t2\` ends as 9, the largest, and not the sum.
 
 \`\`\`file anew
 largest.s
