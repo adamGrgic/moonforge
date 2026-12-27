@@ -7,6 +7,7 @@ import { faultsOf, nextIn, seriesOf, tidied, titleOf } from './names.ts';
 import type { Part, Places } from './places.ts';
 import type { Component, Tree } from './tree.ts';
 import { isOwn } from './tree.ts';
+import { undoSaid } from './undoing.ts';
 
 /** What a rename is of: a workspace, a project or a part by its id, or a component of a part. */
 export type Named = { kind: 'workspace' | 'project' | 'part'; id: string } | { kind: 'component'; part: string; id: string };
@@ -82,20 +83,57 @@ export function tidyNames(places: Places, treeOf: (part: Part) => Tree): Rename[
   return all;
 }
 
+/** What has a name, as it is by now: its name, why another cannot be given to it, and how to give it one; null where it is not there any
+ *  more. */
+function namedNow(places: Places, treeOf: (part: Part) => Tree, of: Named): { name: string; refuses: (to: string) => string | null; rename: (to: string) => void } | null {
+  if (of.kind === 'component') {
+    const part = places.partOf(of.part);
+    const tree = part && treeOf(part);
+    const one = tree?.get(of.id);
+    return tree && one ? { name: one.name, refuses: (to) => tree.refuses(to, one.in, one.id), rename: (to) => tree.rename(one.id, to) } : null;
+  }
+  const among = <T extends { id: string; name: string }>(groups: readonly (readonly T[])[], rename: (to: string, id: string) => void) => {
+    const all = groups.find((group) => group.some((one) => one.id === of.id));
+    return all ? { name: all.find((one) => one.id === of.id)!.name, refuses: (to: string) => places.refuses(to, all, of.id), rename: (to: string) => rename(to, of.id) } : null;
+  };
+  const spaces = places.workspaces;
+  if (of.kind === 'workspace') return among([spaces], (to, id) => places.renameWorkspace(to, id));
+  if (of.kind === 'project') return among(spaces.map((one) => one.projects), (to, id) => places.renameProject(to, id));
+  return among(spaces.flatMap((one) => one.projects.map((each) => each.parts)), (to, id) => places.renamePart(to, id));
+}
+
+/** Gives things their old names back, each asked by itself: only where it still has the name it was given, and where nothing beside it has
+ *  the old one by now. The others keep theirs, and it is said why. */
+export function namesBack(places: Places, treeOf: (part: Part) => Tree, renames: readonly Pick<Rename, 'of' | 'was' | 'now'>[]): void {
+  const find = (of: Named) => namedNow(places, treeOf, of);
+  const left: { name: string; why: string }[] = [];
+  let going = renames.filter(({ of, now }) => {
+    const one = find(of);
+    if (one?.name === now.trim()) return true;
+    left.push(one ? { name: one.name, why: `${one.name} keeps its name: it was given that one since.` } : { name: now, why: `${now} is not there any more, so its name was not put back.` });
+    return false;
+  });
+  // All go back at once, so that two may each have the name the other has now. One whose old name is taken has the new one again, which may
+  // be the old name of another: they are asked until nothing changes.
+  for (const { of, was } of going) find(of)!.rename(was);
+  for (let asked = -1; asked !== going.length; ) {
+    asked = going.length;
+    going = going.filter(({ of, was, now }) => {
+      const one = find(of)!;
+      if (!one.refuses(was)) return true;
+      one.rename(now);
+      left.push({ name: now, why: `${now} keeps its name: another is called ${was} by now.` });
+      return false;
+    });
+  }
+  if (left.length === 1) undoSaid.tell(left[0]!.why);
+  else if (left.length) undoSaid.tell(`${left.length} names stay as they are: ${left.map((one) => one.name).join(', ')}. Each was changed since, or its old name is taken by now.`);
+}
+
 /** Makes the renames chosen, and answers what puts them back. */
 export function applyTidy(places: Places, treeOf: (part: Part) => Tree, chosen: readonly Rename[]): () => void {
-  const name = (renames: readonly Rename[], as: 'now' | 'was') => {
-    for (const { of, [as]: to } of renames) {
-      if (of.kind === 'component') {
-        const part = places.partOf(of.part);
-        if (part) treeOf(part).rename(of.id, to);
-      } else if (of.kind === 'workspace') places.renameWorkspace(to, of.id);
-      else if (of.kind === 'project') places.renameProject(to, of.id);
-      else places.renamePart(to, of.id);
-    }
-  };
-  name(chosen, 'now');
-  return () => name(chosen, 'was');
+  for (const { of, now } of chosen) namedNow(places, treeOf, of)?.rename(now);
+  return () => namesBack(places, treeOf, chosen);
 }
 
 /** Said once it was offered, so that it is offered once. */

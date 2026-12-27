@@ -77,6 +77,8 @@ export interface AskedApp {
   acts: readonly Act[];
   /** Whether the person has the conversation before them: an answer that comes meanwhile is no news. */
   seen?: () => boolean;
+  /** Told that something is said in the conversation of a part, by its id. */
+  talks?: (project: string) => void;
   /** Told an answer that came while they looked elsewhere. */
   onAnswer?: (text: string) => void;
   /** What else it may make here, as lines of their own. */
@@ -516,6 +518,7 @@ export class Helper {
       await this.switching;
       clearTimeout(this.later);
       await this.write();
+      this.app.talks?.(this.app.project());
       await call('POST', this.at('/say'), text);
       this.steps = [];
       this.began = Date.now();

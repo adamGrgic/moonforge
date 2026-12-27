@@ -17,10 +17,11 @@ import { howMany, putNew } from './newlessons.ts';
 import type { Part, Places } from './places.ts';
 import { bothIn } from './revision.ts';
 import { backSaid, waitsSaid } from './steps.ts';
-import type { Rename } from './tidy.ts';
-import { applyTidy, lessonNamed, lessonsAt, tidyNames } from './tidy.ts';
+import type { Named, Rename } from './tidy.ts';
+import { applyTidy, lessonNamed, lessonsAt, namesBack, tidyNames } from './tidy.ts';
 import type { Code, Component, Tree } from './tree.ts';
 import { CODES, isCode } from './tree.ts';
+import { undoSaid } from './undoing.ts';
 
 /** Where the setting is kept that has the agent ask first: "first" where it does. Unset, the agent changes things without asking. */
 export const ASKS_FIRST = 'moonforge.agent.asks';
@@ -51,18 +52,33 @@ export function movable(tree: Tree, ids: readonly string[], to: Tree, into: stri
   return chosen;
 }
 
+/** What puts back things that were moved, and answers the names of those it left where they are. */
+type Back = () => string[];
+/** What is said of those. */
+const leftSaid = (names: readonly string[]): string => (names.length === 1 ? `${names[0]!} is left as it is: it was moved or deleted since.` : `${names.length} things are left as they are: they were moved or deleted since.`);
+
 /** Things of a part, each with all that is in it, to a folder (null: the top) of that part or of another, in their order, from the
  *  `place`th there on, counted without them, or at the end: what puts them all back where they stood, or why they cannot go, in a
- *  sentence. Their words go with them; their runs stay where they were. */
+ *  sentence. Their words go with them; their runs stay where they were. Put back, one whose folder is gone goes to the top, and one whose
+ *  name another has by now gets a free one; one that was moved on or deleted since is left so, and that is said (undoing.ts). */
 export function moveIn(treeOf: (part: Part) => Tree, from: Part, ids: string | readonly string[], to: Part, into: string | null, place: number | null = null): (() => void) | string {
+  const back = moveAll(treeOf, from, ids, to, into, place);
+  if (typeof back === 'string') return back;
+  return () => {
+    const left = back();
+    if (left.length) undoSaid.tell(leftSaid(left));
+  };
+}
+
+function moveAll(treeOf: (part: Part) => Tree, from: Part, ids: string | readonly string[], to: Part, into: string | null, place: number | null = null): Back | string {
   const here = treeOf(from);
   const there = to.id === from.id ? here : treeOf(to);
   const chosen = movable(here, typeof ids === 'string' ? [ids] : ids, there, into);
   if (typeof chosen === 'string') return chosen;
   // Each goes right before the one that follows them all, whose place is another once one from above it was moved.
   const next = place === null ? null : (there.children(into).filter((one) => !chosen.some((each) => each.id === one.id))[place - 1]?.id ?? null);
-  const backs: (() => void)[] = [];
-  const back = () => backs.splice(0).reverse().forEach((one) => one());
+  const backs: Back[] = [];
+  const back = () => backs.splice(0).reverse().flatMap((one) => one());
   for (const one of chosen) {
     const why = moveOne(treeOf, from, one.id, to, into, next);
     if (typeof why === 'string') return (back(), why);
@@ -72,7 +88,7 @@ export function moveIn(treeOf: (part: Part) => Tree, from: Part, ids: string | r
 }
 
 /** One thing of a part, with all that is in it, as `moveIn` moves each: right before the thing `next`, or at the end where that is null. */
-function moveOne(treeOf: (part: Part) => Tree, from: Part, id: string, to: Part, into: string | null, next: string | null): (() => void) | string {
+function moveOne(treeOf: (part: Part) => Tree, from: Part, id: string, to: Part, into: string | null, next: string | null): Back | string {
   const here = treeOf(from);
   const one = here.get(id)!;
   const was = { in: one.in, at: here.children(one.in).indexOf(one), moved: here.hasMoved(one) };
@@ -82,7 +98,7 @@ function moveOne(treeOf: (part: Part) => Tree, from: Part, id: string, to: Part,
   };
   if (to.id === from.id) {
     const why = here.move(id, into, place(here));
-    return why ?? (() => void treeOf(from).move(id, was.in, was.at, was.moved));
+    return why ?? (() => (treeOf(from).moveBack(id, was.in, was.at, was.moved) ? [] : [one.name]));
   }
   const there = treeOf(to);
   const why = there.bring(here.carried(id)!, into) ?? (() => {
@@ -94,10 +110,11 @@ function moveOne(treeOf: (part: Part) => Tree, from: Part, id: string, to: Part,
   return () => {
     const [back, again] = [treeOf(from), treeOf(to)];
     const all = again.carried(id);
-    if (!all || back.bring(all, was.in, true)) return;
+    if (!all || back.bring(all, was.in, true)) return [one.name];
     again.remove(id);
     marksGo(id, again, to, back, from);
-    back.move(id, was.in, was.at, was.moved);
+    back.moveBack(id, was.in, was.at, was.moved);
+    return [];
   };
 }
 
@@ -118,7 +135,9 @@ const partNames = (tree: Tree, chosen: readonly Component[], parts: readonly Par
 
 /** Things of a part made parts of a project, each at its place among the parts from `place` (from 0; null: at the end), in their order:
  *  a folder becomes a part named as it is, holding what it held at its top, and is taken away once emptied; a lesson or a file alone
- *  becomes a part holding it. All of it is one change: what puts it all back, or why it cannot be done, in a sentence. */
+ *  becomes a part holding it. All of it is one change: what puts it all back, or why it cannot be done, in a sentence. Put back, a part goes
+ *  only where nothing was done in it since: what was made in it, said in its conversation or taken out of it, and a name it was given, keep
+ *  it, and that is said (undoing.ts). */
 export function partsFrom(places: Places, treeOf: (part: Part) => Tree, from: Part, ids: readonly string[], project: string, place: number | null = null): (() => void) | string {
   const here = treeOf(from);
   const owner = places.workspaces.flatMap((one) => one.projects).find((one) => one.id === project);
@@ -138,14 +157,23 @@ export function partsFrom(places: Places, treeOf: (part: Part) => Tree, from: Pa
     if (places.refuses(name, owner.parts)) return `There is a part called ${name} in ${owner.name} already. Rename ${chosen[n]!.name} first, or drop it into that part.`;
     if (names.slice(0, n).some((one) => one.toLowerCase() === name.toLowerCase())) return `Two of them would be parts called ${name}: rename one first.`;
   }
-  const backs: (() => void)[] = [];
-  const back = () => backs.splice(0).reverse().forEach((one) => one());
+  const backs: Back[] = [];
+  /** The parts something was done in since, which stay, by their names now. */
+  const stay: string[] = [];
+  const back = () => backs.splice(0).reverse().flatMap((one) => one());
   for (const [n, one] of chosen.entries()) {
     const part = places.addPart(names[n]!, owner.id, false, at + n);
-    backs.push(() => void places.removePart(part.id));
+    let used = false;
+    backs.push(() => {
+      const now = places.partOf(part.id);
+      if (now && (used || now.name !== part.name || treeOf(now).isUsed)) stay.unshift(now.name);
+      // The others of its project may have been deleted since: the only one there is stays.
+      else if (now) places.removePart(part.id);
+      return [];
+    });
     const inner = one.kind === 'folder' ? treeOf(from).children(one.id).map((each) => each.id) : [one.id];
     if (inner.length) {
-      const moved = moveIn(treeOf, from, inner, part, null);
+      const moved = moveAll(treeOf, from, inner, part, null);
       if (typeof moved === 'string') return (back(), moved);
       backs.push(moved);
     }
@@ -153,10 +181,21 @@ export function partsFrom(places: Places, treeOf: (part: Part) => Tree, from: Pa
       const tree = treeOf(from);
       const taken = tree.remove(one.id);
       if (typeof taken === 'string') return (back(), taken);
-      backs.push(() => treeOf(from).putBack(taken));
+      backs.push(() => (treeOf(from).putBack(taken), []));
     }
+    // Asked before anything goes back, which is taken out of the part too.
+    backs.push(() => ((used = treeOf(part).isMissing), []));
   }
-  return back;
+  return () => {
+    // What went back into a part that is gone would be nowhere.
+    if (!places.partOf(from.id)) return undoSaid.tell(`The part ${from.name} is not there any more, so what came from it stays where it is.`);
+    const left = back();
+    const says = [
+      ...(left.length ? [leftSaid(left)] : []),
+      ...(stay.length ? [`The ${stay.length === 1 ? `part ${stay[0]!} stays` : `parts ${stay.join(', ')} stay`}: something was done in ${stay.length === 1 ? 'it' : 'them'} since.`] : []),
+    ];
+    if (says.length) undoSaid.tell(says.join(' '));
+  };
 }
 
 /** Undo of a change to a text in a part that is not open: that change goes, and what was written since stays. False where what was written
@@ -465,13 +504,13 @@ export const changesOn = ({ places, treeOf, bench, ask, wrote, undone, moved, re
         // A name the person asked for in so many words is theirs, and kept as they said it (docs/decisions/0037).
         const exact = exactly(given.exact);
         const put = (name: () => string): string => (exact ? asGiven(to) : name());
-        const rename = (what: string, was: string, name: string, why: string | null, done: (to: string) => void) => {
+        const rename = (what: string, of: Named, was: string, name: string, why: string | null, done: (to: string) => void) => {
           if (why) return why;
           if (name === was) return `It is called ${was} already.`;
           return asked(`rename ${what} "${was}" to "${name}"`, { title: `Rename ${was} to ${name}?`, says: 'The agent asks to rename it. Nothing else of it changes.', does: 'Rename' }, () => {
             done(name);
             made();
-            renamed?.(was, name, () => (done(was), made()));
+            renamed?.(was, name, () => (namesBack(places, treeOf, [{ of, was, now: name }]), made()));
             return said(to, name) ?? (free() ? { done: `${was} is called ${name} now.` } : undefined);
           });
         };
@@ -482,26 +521,26 @@ export const changesOn = ({ places, treeOf, bench, ask, wrote, undone, moved, re
           if (!one) return `There is nothing in ${at.part.name} with the id ${String(given.id)}.`;
           if (one.kind === 'conversation') return 'A part\'s conversation keeps its name.';
           const name = put(() => nameFor(at.tree, one, to));
-          return rename(`the ${one.kind}`, one.name, name, at.tree.refuses(name, one.in, one.id), (to) => now(at.part)?.rename(one.id, to));
+          return rename(`the ${one.kind}`, { kind: 'component', part: at.part.id, id: one.id }, one.name, name, at.tree.refuses(name, one.in, one.id), (to) => now(at.part)?.rename(one.id, to));
         }
         if (given.workspace !== undefined) {
           const one = places.workspaces.find((each) => each.id === String(given.workspace));
           if (!one) return `There is no workspace with the id ${String(given.workspace)}.`;
           const name = put(() => tidied(to));
-          return rename('the workspace', one.name, name, places.refuses(name, places.workspaces, one.id), (to) => places.renameWorkspace(to, one.id));
+          return rename('the workspace', { kind: 'workspace', id: one.id }, one.name, name, places.refuses(name, places.workspaces, one.id), (to) => places.renameWorkspace(to, one.id));
         }
         if (given.project !== undefined) {
           const one = places.projects.find((each) => each.id === String(given.project));
           if (!one) return `There is no project with the id ${String(given.project)} in this workspace.`;
           const name = put(() => tidied(to));
-          return rename('the project', one.name, name, places.refuses(name, places.projects, one.id), (to) => places.renameProject(to, one.id));
+          return rename('the project', { kind: 'project', id: one.id }, one.name, name, places.refuses(name, places.projects, one.id), (to) => places.renameProject(to, one.id));
         }
         if (given.part !== undefined) {
           const part = places.partOf(String(given.part));
           if (!part) return `There is no part with the id ${String(given.part)}.`;
           const parts = places.ownerOf(part.id).parts;
           const name = put(() => inSeries(to, parts.map((one) => one.name), parts.findIndex((one) => one.id === part.id)));
-          return rename('the part', part.name, name, places.refuses(name, parts, part.id), (to) => places.renamePart(to, part.id));
+          return rename('the part', { kind: 'part', id: part.id }, part.name, name, places.refuses(name, parts, part.id), (to) => places.renamePart(to, part.id));
         }
         return 'Say what is renamed: id=ID, part=ID, project=ID or workspace=ID.';
       },

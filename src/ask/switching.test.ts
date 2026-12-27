@@ -33,7 +33,8 @@ async function rig() {
         }),
       ),
   });
-  const helper = new Helper({ id: 'app', project: () => 'first', role: '', screen: () => '', listen: () => () => {}, acts: [] });
+  const talked: string[] = [];
+  const helper = new Helper({ id: 'app', project: () => 'first', role: '', screen: () => '', listen: () => () => {}, acts: [], talks: (part) => void talked.push(part) });
   const waits = (what: string): Asked => {
     const at = asked.findIndex((one) => one.what === what);
     assert.ok(at >= 0, `${what} is asked, of ${asked.map((one) => one.what).join(', ')}`);
@@ -41,8 +42,18 @@ async function rig() {
   };
   helper.arrived({ how: 'in', agent: true, kept: null });
   await waits('GET /ask').answer(looked('standin', 'deep'));
-  return { helper, asked, waits };
+  return { helper, asked, waits, talked };
 }
+
+test('what is said in the conversation of a part is told to the app, by that part, and nothing is before it is said', async () => {
+  const { helper, waits, talked } = await rig();
+  assert.deepEqual(talked, []);
+  const sent = helper.send('What is this?');
+  await settled();
+  await waits('PUT /ask/screen').answer({});
+  await waits('POST /ask/say').answer({});
+  assert.deepEqual([await sent, talked], [true, ['first']]);
+});
 
 test('the one pressed is shown at once as on its way, and once it is ready all that is shown is the one answer it came with', async () => {
   const { helper, asked, waits } = await rig();

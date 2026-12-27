@@ -25,11 +25,7 @@ export function FilePanel({ chosen, hall, undo }: FileOn) {
     does();
     if (chosen.before !== null) undo(says, () => chosen.back());
   };
-  const putBack = () => {
-    const had = writing!;
-    chosen.write(chosen.text);
-    undo('The file is as it is in use', () => chosen.write(had));
-  };
+  const putBack = () => undo('The file is as it is in use', chosen.letGo());
   return (
     <div class="hall-file">
       <CodeView look="page" lang="json" label="The factory file" editable text={text} onChange={(now) => chosen.write(now)} />

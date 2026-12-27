@@ -4,6 +4,7 @@ import type { Kept } from '../../moonglass/src/core/kept.ts';
 import type { Part } from './places.ts';
 import { Places, treeIn } from './places.ts';
 import { applyTidy, offerOnce, tidyNames, whyOf } from './tidy.ts';
+import { undoSaid } from './undoing.ts';
 
 /** An install from before Assembly's first lessons were parts of their own: its first part, First steps, holds them, kept so where First
  *  steps gave way to its lessons (`series`), as one somebody added to is. */
@@ -60,6 +61,56 @@ test('only the renames accepted are made, those left stay as they were typed, an
   assert.equal(places.projects.at(-1)!.name, 'Data Structures', 'what was left is as it was');
   back();
   assert.deepEqual(names(), [['First steps', 'BeginnerLessons'], ['Add up with a loop', 'A list in memory', 'A picture from a few lines', '4 · The moon on the water', '00 · Why assembly exists (revised)', '01 · Registers (revised)', 'my_notes']]);
+});
+
+/** What is said of an Undo as `does` is done. */
+const saidOf = (does: () => void): string[] => {
+  const said: string[] = [];
+  const stop = undoSaid.add((one) => said.push(one));
+  does();
+  stop();
+  return said;
+};
+
+test('Undo of Tidy names leaves a name given since, and one whose old name another has by now, and puts the others back', () => {
+  const { places, treeOf } = before();
+  const tree = treeOf(places.part);
+  const id = (name: string) => tree.all.find((one) => one.name === name)!.id;
+  const [notes, why, registers] = [id('my_notes'), id('00 · Why assembly exists (revised)'), id('01 · Registers (revised)')];
+  const back = applyTidy(places, treeOf, tidyNames(places, treeOf));
+  treeOf(places.part).rename(notes, 'Things I tried');
+  treeOf(places.part).add('folder', '01 · registers (REVISED)', null);
+  const said = saidOf(back);
+  const name = (of: string) => treeOf(places.part).get(of)!.name;
+  assert.deepEqual([name(notes), name(registers), name(why)], ['Things I tried', '6 · Registers', '00 · Why assembly exists (revised)']);
+  assert.deepEqual([places.projects.at(-1)!.name, places.project.parts.at(-1)!.name], ['Data Structures', 'BeginnerLessons']);
+  assert.deepEqual(said, ['2 names stay as they are: Things I tried, 6 · Registers. Each was changed since, or its old name is taken by now.']);
+});
+
+test('Undo of one name alone says why it did nothing: it was named again, its old name is taken, or it is gone', () => {
+  const after = (does: (on: ReturnType<typeof before>) => void): string[] => {
+    const on = before();
+    const back = applyTidy(on.places, on.treeOf, tidyNames(on.places, on.treeOf).filter((one) => one.was === 'BeginnerLessons'));
+    does(on);
+    return saidOf(back);
+  };
+  const part = ({ places }: ReturnType<typeof before>) => places.project.parts.at(-1)!;
+  assert.deepEqual(after(() => {}), []);
+  assert.deepEqual(after((on) => on.places.renamePart('Mine', part(on).id)), ['Mine keeps its name: it was given that one since.']);
+  assert.deepEqual(after((on) => void on.places.addPart('beginnerlessons', on.places.project.id, false, 0)), ['Beginner lessons keeps its name: another is called BeginnerLessons by now.']);
+  assert.deepEqual(after((on) => void on.places.removePart(part(on).id)), ['Beginner lessons is not there any more, so its name was not put back.']);
+});
+
+test('two that took each other’s name by Tidy names both have their old one after Undo', () => {
+  const kept = store();
+  const places = new Places(kept);
+  const treeOf = (part: Part) => treeIn(kept, part);
+  const part = places.addPart('Practice', places.project.id, false);
+  const ids = ['2 · Loops', '1 · Loops'].map((name) => treeOf(part).add('lesson', name, null, { alone: true }).id);
+  const names = () => ids.map((id) => treeOf(part).get(id)!.name);
+  const back = applyTidy(places, treeOf, tidyNames(places, treeOf).filter((one) => one.of.kind === 'component' && one.of.part === part.id));
+  assert.deepEqual(names(), ['1 · Loops', '2 · Loops']);
+  assert.deepEqual([saidOf(back), names()], [[], ['2 · Loops', '1 · Loops']]);
 });
 
 test('it is offered once, and never where there is nothing to offer', () => {

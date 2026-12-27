@@ -3,6 +3,7 @@
 // was written is kept as its text, and is checked each time it is read. Pure but for the store it is handed.
 
 import type { Store } from '../progress.ts';
+import { undoSaid } from '../undoing.ts';
 import type { HallFile, Roles } from './file.ts';
 import { hallProblems } from './file.ts';
 
@@ -135,5 +136,15 @@ export class Chosen {
   write(text: string): void {
     this.kept.write(WRITING, text === this.text ? '' : text);
     this.tell();
+  }
+  /** Lets go of what is being written, so that the file is as it is in use: what gives it back, where nothing was written since. */
+  letGo(): () => void {
+    const had = this.writing;
+    this.write(this.text);
+    return () => {
+      const { writing } = this;
+      if (writing !== null && writing !== had) undoSaid.tell('The factory file stays as it is: you wrote in it since.');
+      else if (had !== null) this.write(had);
+    };
   }
 }
