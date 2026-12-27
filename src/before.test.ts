@@ -17,13 +17,13 @@ import { dropIn, lineOf } from './dropping.ts';
 import { projectsSaid } from './making.ts';
 import { piecesOf } from './notebook.ts';
 import { goneSaid } from './notices.ts';
-import { cellStands, indexed, sectionsOf } from './page.ts';
+import { cellStands, indexed, sectionLine, sectionsOf } from './page.ts';
 import type { Part } from './places.ts';
 import { keptIn, Places, treeIn } from './places.ts';
-import { DONE, doneIn, markDone, RIGHT, rightIn } from './progress.ts';
+import { DONE, doneIn, markDone, markRight, RIGHT, rightIn } from './progress.ts';
 import { projectNodes } from './projectlines.ts';
-import { screenOf } from './seen.ts';
-import { judgedOf } from './steps.ts';
+import { cellsIn, screenOf } from './seen.ts';
+import { ANSWER_AGAIN, judgedOf } from './steps.ts';
 import { TABBED, tabsKept, tabsSaid } from './tabbed.ts';
 import { lessonNamed, offerOnce, tidyNames } from './tidy.ts';
 import type { Code, Component, Tree } from './tree.ts';
@@ -214,7 +214,7 @@ const stands = (kept: Kept, tree: Tree, part: string, lesson: Component) => {
   const judged = new Map(judgedOf(pieces, (file) => (tree.get(file)?.lab ? tree.labOf(tree.get(file)!) : null), tree.labOf(lesson)).map((one) => [one.at, one.file]));
   const before = doneBefore(tree, part, lesson, [...judged.values()], done(kept));
   const right = rightIn(keptIn(kept, part).read(RIGHT));
-  return { how: before?.how ?? null, cells: cellStands(cellsOf(sectionsOf(pieces, tree.isExample), judged, right, before), done(kept).has(lineOf(part, lesson.id)), null) };
+  return { how: before?.how ?? null, cells: cellStands(cellsOf(sectionsOf(pieces, tree.isExample), judged, right, before, tree.toAnswerAgain), done(kept).has(lineOf(part, lesson.id)), null) };
 };
 /** A lesson of so many steps, whose files end in `end`. */
 const stepped = (of: typeof js, part: string, end: string, names: readonly string[]): Said => {
@@ -241,6 +241,47 @@ test('the steps of a lesson whose done mark was carried are done in the index, w
   // One done over in Python is simply done.
   keptIn(kept, 'b13').write(RIGHT, JSON.stringify(['b13-a-py']));
   assert.deepEqual(stands(kept, tree, 'b13', lesson).cells, ['done', 'done', 'before', 'before']);
+});
+
+test('a step whose code changed after it was right is no longer done, also where the lesson before this one was, and the index, the page and the agent say why', () => {
+  const { kept, lesson } = steps('b17', true, ['two']);
+  const part = keptIn(kept, 'b17');
+  const two = 'b17-a-py--s-two';
+  markRight(part, 'b17-a-py', two);
+  // It ships with other code: the lesson stays done, and so does its first step.
+  const newer = stepped(py, 'b17', 'py', ['two']);
+  starts(kept, ships('b17', [{ ...newer, steps: (newer['steps'] as Said[]).map((one) => ({ ...one, start: 'more(4)' })) }]));
+  const now = treeOf(kept, 'b17');
+  assert.deepEqual(stands(kept, now, 'b17', now.get(lesson.id)!).cells, ['done', 'done', 'later', 'again']);
+  assert.ok(done(kept).has(line('b17', 'b17-a-py')));
+  // Its line has a shape and words of its own, unlike one that is done and one never begun.
+  const row = lineOf('b17', lesson.id);
+  const plan = ['done', 'before', 'again', 'now', 'later'] as const;
+  const [drawn] = indexed([{ id: row, name: 'A', kind: 'lesson', children: plan.map((name, at) => ({ id: sectionLine(at, row), name, kind: 'program' })) }], { done: done(kept), now: null, reading: null, cells: () => plan, how: () => 'Done in the JavaScript lesson' });
+  const [whole, carried, again, , later] = drawn!.children!;
+  assert.deepEqual([again!.state, again!.mark, again!.note], ['again', '◐', ANSWER_AGAIN]);
+  for (const other of [whole!, carried!, later!]) assert.ok(other.mark !== again!.mark && other.note !== again!.note && other.state !== again!.state);
+  // The agent is told in the tree and at the cell, and no more once it is right again.
+  const bench = new Bench(part, 'b17', { ships: true });
+  bench.open(two);
+  const screen = () => {
+    const pieces = cellsIn(bench);
+    return screenOf(bench, { open: [], chosen: '', where: '', page: { pieces, ran: pieces.map(() => null), focused: null, stepOf: () => null, marked: null, focus: () => {}, seek: () => {}, point: () => {} } });
+  };
+  assert.match(screen(), new RegExp(`- two\\.py \\(program, id ${two}\\), open\\. ${ANSWER_AGAIN}`));
+  assert.ok(screen().includes(`The page says of this step: ${ANSWER_AGAIN}`));
+  assert.equal(screen().split(ANSWER_AGAIN).length, 3, 'of that step alone');
+  bench.said({ right: true, says: '' });
+  assert.ok(!screen().includes(ANSWER_AGAIN));
+  assert.deepEqual(stands(kept, treeOf(kept, 'b17'), 'b17', lesson).cells, ['done', 'done', 'done', 'done'], 'also as it is read anew');
+});
+
+test('the page and the Lesson panel say over such a step that it is to be answered again, also over one that is folded', () => {
+  const read = (file: string) => readFileSync(new URL(file, import.meta.url), 'utf8');
+  const page = read('./notebookview.tsx');
+  const [says, folded] = [page.indexOf('{piece.file && <Again bench={bench} file={piece.file} />}'), page.indexOf('Finish the step above first')];
+  assert.ok(says > 0 && says < folded, 'it is drawn before the cell is, folded or not');
+  assert.ok(read('./panels.tsx').includes('{bench.code && <Again bench={bench} file={bench.code.id} />}'));
 });
 
 test('no step is called done that nobody did: not in a lesson that is not done, and not one the old lesson never had', () => {

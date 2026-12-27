@@ -155,7 +155,8 @@ MOONFORGE_RUNNERS_FROM=/where/it/is ./moonforge open
 
 [runner.toml](runners/python/runner.toml) says which files, from where, and their sizes and sums, which the build holds them to. It keeps them, so a
 later build needs no folder named. Without them Python runs as in the table above. A program in the page may take 512 MB of memory and ten
-seconds. This is new, and has not been tried in a browser yet ([docs/one-download.md](docs/one-download.md)).
+seconds. This is new. It was tried in Chromium 149 on Linux, without a window on the desktop, and in no other browser yet
+([docs/one-download.md](docs/one-download.md#how-python-starts-in-it)).
 
 **The app** is its page and a small server of its own in Rust (`server/`), which keeps what you make and runs without any agent.
 
@@ -267,7 +268,8 @@ A part is a tree: folders, lessons, code, simulations and its conversation. What
 ([decision 0005](docs/decisions/0005-a-project-is-a-tree-and-all-that-is-seen-is-of-it.md)).
 
 **The page.** A lesson is one page. On the left is the index: the project's parts and lessons, with each lesson's cells folded
-under it. A cell turns green once it is done, and the one you are at has a yellow dot. In the middle is the notebook. On the right,
+under it. A cell turns green once it is done, and the one you are at has a yellow dot. A program that is a cell of no lesson, as one put
+in a part of your own, has a line of its own there, with no dot. In the middle is the notebook. On the right,
 flush with the page, is what the cell in focus comes to: the run's output, the registers and memory, or the picture, with Full
 screen under it. Ctrl+\\ folds the index away and back.
 

@@ -54,6 +54,19 @@ test('the screen says the lab, the step, the line that runs next and every regis
   assert.match(said, /\| t1 \| the sum so far \| 9 \| 12 \|/);
 });
 
+test('a program that is a cell of no lesson is named with its id, whichever lesson is open, and act=go opens it', () => {
+  const on = bench();
+  const mine = on.tree.add('program', 'mine.py', null, { text: 'print(1)' });
+  const wrote = on.tree.addLesson({ title: 'My lesson', text: 'Mine to read.', files: [] });
+  for (const lesson of ['l-loop', wrote.id]) {
+    on.open(lesson);
+    for (const page of [null, pageOf(on)]) assert.ok(screenOf(on, { ...about, page }).includes(`- mine.py (program, id ${mine.id})`), `with ${lesson} open`);
+  }
+  const done: string[] = [];
+  act(on, 'go', { id: mine.id }, done);
+  assert.deepEqual(done, [`go ${mine.id}`]);
+});
+
 test('it says what is wrong in the code, what is selected and how an answer went', () => {
   const on = bench();
   on.write('loop', 'ad t0, t0, t0');

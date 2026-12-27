@@ -49,6 +49,10 @@ function rig(language = LANGUAGE, silence: Parameters<typeof frames>[0] = {}, wi
   return { made, runner, run: runner.language(language) };
 }
 const of = (one: MadeUp | undefined, what: keyof Asked) => one!.asked.filter((each) => each[what] !== undefined).map((each) => each[what]);
+/** Waits until a frame was told so many times to run a program, or of something else, however busy the computer is. */
+const handed = async (made: MadeUp[], count = 1, what: keyof Asked = 'run') => {
+  for (const end = performance.now() + 5000; !made[0] || of(made[0], what).length < count; await after(1)) assert.ok(performance.now() < end, `the frame was not told of it: ${what}`);
+};
 
 test('nothing is said to the frame before it says that it is ready', async () => {
   const { made, run } = rig();
@@ -64,10 +68,10 @@ test('each run has a worker of its own, and the next is begun as soon as one is 
   const { made, run } = rig();
   run.ready!();
   run.ready!();
-  await after(20);
+  await handed(made, 1, 'make');
   assert.equal(of(made[0], 'make').length, 1, 'one is kept ready');
   const going = run('', never());
-  await after(20);
+  await handed(made);
   const begun = of(made[0], 'make');
   assert.equal(begun.length, 2, 'the next is begun while the first still runs');
   assert.deepEqual(of(made[0], 'run'), [begun[0]]);
@@ -81,7 +85,7 @@ test('a message that names another run, or none, or has the wrong shape is let g
   const { made, run } = rig();
   const stop = new AbortController();
   const [one, two] = [run('', stop.signal), run('', stop.signal)];
-  await after(20);
+  await handed(made, 2);
   const [first, second] = of(made[0], 'run') as number[];
   const say = made[0]!.says;
   say({ of: first, output: 'first' });
@@ -103,7 +107,7 @@ test('a program is stopped when somebody stops it: what it printed is kept, and 
   const { made, run } = rig();
   const stop = new AbortController();
   const going = run('{"output":"before\\n"}', stop.signal);
-  await after(20);
+  await handed(made);
   stop.abort();
   const came = await going;
   assert.deepEqual([came.stopped, came.output, came.exit], [STOPPED, 'before\n', null]);
@@ -137,7 +141,7 @@ test('a frame that does not end a program is taken away whole, and the next prog
   const { made, run } = rig(LANGUAGE, { silent: ['end'], once: true });
   const stop = new AbortController();
   const going = run('{"output":"kept"}', stop.signal);
-  await after(20);
+  await handed(made);
   const [at] = [performance.now(), stop.abort()];
   const came = await going;
   assert.ok(performance.now() - at < 500);
@@ -149,10 +153,10 @@ test('a frame that does not end a program is taken away whole, and the next prog
 });
 
 test('a program that ran beside one whose frame was taken away says so, and keeps what it printed', async () => {
-  const { run } = rig(LANGUAGE, { silent: ['end'], once: true });
+  const { made, run } = rig(LANGUAGE, { silent: ['end'], once: true });
   const stop = new AbortController();
   const both = [run('{"output":"one"}', stop.signal), run('{"output":"two"}', never())];
-  await after(20);
+  await handed(made, 2);
   stop.abort();
   const [one, two] = await Promise.all(both);
   assert.equal(one!.stopped, STOPPED);
@@ -162,7 +166,7 @@ test('a program that ran beside one whose frame was taken away says so, and keep
 test('where the browser ended the frame a program ran in, that is said long before its time is over, with what it printed, and the next runs at once', async () => {
   const { made, run } = rig(LANGUAGE, {}, { runs: 5 });
   const going = run('{"output":"before\\n"}', never());
-  await after(30);
+  await handed(made);
   const at = performance.now();
   made[0]!.isGone = true;
   const came = await going;
@@ -176,7 +180,7 @@ test('where the browser ended the frame a program ran in, that is said long befo
 test('of several that ran in it, none is said to be the one that took the memory', async () => {
   const { made, run } = rig(LANGUAGE, {}, { runs: 5 });
   const both = [run('', never()), run('', never())];
-  await after(30);
+  await handed(made, 2);
   made[0]!.isGone = true;
   assert.deepEqual((await Promise.all(both)).map((one) => one.stopped), [GONE_TOO, GONE_TOO]);
 });
@@ -193,13 +197,13 @@ test('a program whose frame answers is left to run until its time is over, howev
 test('one whose time is over as its frame falls silent is told of memory too, and one that somebody stops then is only stopped', async () => {
   const late = rig(LANGUAGE, {}, { silent: 5 });
   const going = late.run('', never());
-  await after(30);
+  await handed(late.made);
   late.made[0]!.isGone = true;
   assert.equal((await going).stopped, 'It ran longer than 0.1 seconds, and what it ran in no longer answered: it may have taken more memory than the browser gives.');
   const byHand = rig(LANGUAGE, {}, { silent: 5, runs: 5 });
   const stop = new AbortController();
   const stopping = byHand.run('', stop.signal);
-  await after(30);
+  await handed(byHand.made);
   byHand.made[0]!.isGone = true;
   stop.abort();
   assert.equal((await stopping).stopped, STOPPED);

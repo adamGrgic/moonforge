@@ -14,6 +14,7 @@ import type { Beside } from './page.ts';
 import { besideOf, laidOf, NAMES, notStepped, RUN_BUTTON, shownOf, STALE_PICTURE, STOP_BUTTON } from './page.ts';
 import { explained } from './riscv.ts';
 import type { OnPage } from './seen.ts';
+import { ANSWER_AGAIN } from './steps.ts';
 import type { Code } from './tree.ts';
 
 /** What the notebook says of the piece in focus. */
@@ -258,6 +259,17 @@ export function Run({ onRun, onStop }: { onRun: () => void; onStop?: () => void 
     <button type="button" class="mg-control mg-button mf-run" aria-keyshortcuts={key.replace('Ctrl', 'Control')} {...tooltip(does, key)} onClick={onStop ?? onRun}>
       {onStop ? STOP_BUTTON : RUN_BUTTON}
     </button>
+  );
+}
+
+/** Over a step that was right until its code changed as it shipped: why it is to be answered again, until it is right again. Nothing over any
+ *  other file. */
+export function Again({ bench, file }: { bench: Bench; file: string }) {
+  if (!bench.tree.toAnswerAgain.has(file)) return null;
+  return (
+    <p class="mf-again">
+      <span aria-hidden="true">◐</span> {ANSWER_AGAIN}
+    </p>
   );
 }
 

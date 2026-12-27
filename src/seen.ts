@@ -13,6 +13,7 @@ import { bare, cellsOf, goesOn, PAGE_WAY, ranAll } from './notebook.ts';
 import { diagramWords, figuresIn, learnIn, simWords, visualsIn, withoutVisuals } from './visuals.ts';
 import { asData } from './hall/file.ts';
 import { titleOf } from './names.ts';
+import { ANSWER_AGAIN } from './steps.ts';
 import type { Code } from './tree.ts';
 import { labNamed } from './tree.ts';
 import { explained, MEMORY_FROM, REGISTERS, wordAt } from './riscv.ts';
@@ -22,7 +23,8 @@ const wrong = (problems: readonly { line: number; says: string }[]) => (problems
 
 /** The project as its tree, each line with the id a component is opened by. */
 const treeOf = ({ tree, chosen, lessonAt }: Bench): string => {
-  const lines = (from: string | null, deep: number): string[] => tree.children(from).flatMap((one) => [`${'  '.repeat(deep)}- ${one.name} (${one.kind}, id ${one.id})${one.id === chosen ? ', open' : ''}${beforeSaid(tree, one, lessonAt)}`, ...lines(one.id, deep + 1)]);
+  const again = tree.toAnswerAgain;
+  const lines = (from: string | null, deep: number): string[] => tree.children(from).flatMap((one) => [`${'  '.repeat(deep)}- ${one.name} (${one.kind}, id ${one.id})${one.id === chosen ? ', open' : ''}${beforeSaid(tree, one, lessonAt)}${again.has(one.id) ? `. ${ANSWER_AGAIN}` : ''}`,...lines(one.id, deep + 1)]);
   return lines(null, 0).join('\n');
 };
 
@@ -151,7 +153,8 @@ function pageOf(bench: Bench, page: OnPage): string {
       return `### Cell ${n}: words\n\n${piece.text}${shown.length ? `\n\nWhat it shows:\n${shown.map((each) => `- ${each}`).join('\n')}` : ''}`;
     }
     const head = `### Cell ${n}: ${cellName(piece)}${at === focused ? ', in focus' : ''}${goesOn(piece, PAGE_WAY) ? '' : ', begins anew'}`;
-    if (piece.file && waiting.has(piece.file)) return `${head}, folded\n\nIt begins once the step above is right. Its code is not shown to them yet.`;
+    const again = piece.file && bench.tree.toAnswerAgain.has(piece.file) ? [`The page says of this step: ${ANSWER_AGAIN}`] : [];
+    if (piece.file && waiting.has(piece.file)) return [`${head}, folded`, ...again, 'It begins once the step above is right. Its code is not shown to them yet.'].join('\n\n');
     const stands = piece.kind === 'assembly' ? standsOnPage(bench, page, at) : { next: 0, said: '' };
     const marks = new Map<number, string>([[stands.next, '>']]);
     if (marked?.at === at) marks.set(marked.line, '*');
@@ -160,6 +163,7 @@ function pageOf(bench: Bench, page: OnPage): string {
     const said = [
       `${head}\n\nIts code${about}.${stands.next ? ' The line marked > runs next.' : ''}${marked?.at === at ? ` The line marked * is the one you pointed at: ${marked.says}` : ''}\n\n\`\`\`${lang ? lang.id : FENCED[piece.kind as Exclude<Code, 'program'>]}\n${numbered(bare(piece.text), marks)}\n\`\`\``,
     ];
+    said.push(...again);
     if (stands.said) said.push(stands.said);
     if (piece.kind === 'shader' && piece.file && piece.file === bench.shader?.id) said.push(wrong(bench.shaderProblems).trim());
     if (piece.kind === 'recipe') said.push('The picture under it is after its last line.');
