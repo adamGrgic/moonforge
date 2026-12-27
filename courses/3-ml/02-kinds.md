@@ -217,7 +217,7 @@ def price(size, k):
 
 # From a number to a chance
 ## Bending a line into a chance
-A line gives any number. For yes or no we want a **chance**, from 0 to 1. So bend the line with the **sigmoid**: `1 / (1 + e^-z)`.
+A line gives any number. For yes or no we want a **chance**, from 0 to 1. So bend the line with the **sigmoid**: `1 / (1 + e^-z)`. Here `e` is a number, about 2.718, and Python writes `e^-z` as `math.exp(-z)`.
 
 - At z = 0 it says 0.5: no idea.
 - A large z comes near 1, one far below 0 near 0. It never gets there.
@@ -377,7 +377,7 @@ def sigmoid(z):
 ## A loss for chances
 How wrong is a chance? If the model said 0.9 for what happened, that is good. If it said 0.01 for what happened, that is far worse than 0.4.
 
-So the loss is **-log(the chance given to what happened)**. It is called **cross-entropy**.
+So the loss is **-log(the chance given to what happened)**. It is called **cross-entropy**. The log is `math.log`. `chance` is the chance of a yes, a truth of 1: where the truth is 0, the chance given to what happened is `1 - chance`.
 
 - Said 1.0: the loss is 0.
 - Said 0.5: 0.69. That is a coin.
@@ -449,7 +449,7 @@ for _ in range(3001):
 ## Why not the squares again?
 The squares of part one would also say how wrong a chance is. They are not used here, and the slope shows why.
 
-Take a model that is sure and wrong: its score `z` is -6, so its chance is 0.0025, and the truth is 1. How hard does each loss pull `z` up? The slope of cross-entropy, by `z`, is `chance - truth`. The slope of the square is `2 · (chance - truth) · chance · (1 - chance)`.
+Take a model that is sure and wrong: its score `z` is -6, so its chance is 0.00247, and the truth is 1. How hard does each loss pull `z` up? The slope of cross-entropy, by `z`, is `chance - truth`. The slope of the square is `2 · (chance - truth) · chance · (1 - chance)`.
 
 First the losses themselves, for the chance given to what happened. See it as a chart: the square never costs more than 1, however sure and wrong.
 
