@@ -7,7 +7,7 @@ A list finds place 7 at once. It would be lovely to find `"apple"` at once too. 
 
 A **hash function** makes one. It stirs all the letters into one number, always the same for the same word. Then `number % places` says where it goes.
 
-A good one spreads similar words far apart. This one only adds up the letters, so `stop`, `pots` and `spot` land together.
+A good one spreads similar words far apart. The one below only adds up the letters, so `stop`, `pots` and `spot` land together. (`ord` gives the number a letter has: `ord('a')` is 97.)
 
 - The bars show how many words fall into each of 16 places.
 
@@ -97,6 +97,7 @@ Even a good hash has words that meet. If somebody can find them, they can send a
 Find one yourself, for the `stir` with 31 you wrote. For two letters it is the first times 31, and the second added: `'hi'` is 104 × 31 + 105.
 
 - Make the first letter one larger. How much smaller must the second be?
+- `chr` goes back from a number to its letter: `chr(97)` is `'a'`.
 
 > **Then.** Write in `FRIEND` another word of two letters with the same number as `'hi'`.
 
@@ -186,6 +187,11 @@ def words():
     t.put('a', 1); t.put('b', 2); t.put('a', 3)
     return [t.get('a'), t.get('b')]
 check('a key that is there is changed', words, [3, 2])
+def one_hash():
+    t = Table()
+    t.put(-1, 'less one'); t.put(-2, 'less two')
+    return [t.get(-1), t.get(-2)]
+check('-1 and -2, which have the same hash in Python', one_hash, ['less one', 'less two'])
 ```
 ```done
 You have built a dictionary.
@@ -219,6 +225,8 @@ Eight places are fine for twenty keys. For a million, each little list is 125,00
 So a table **grows**: when it holds twice as many keys as it has places, it doubles its places. Doubling, as in the first part, keeps that cheap on the whole.
 
 There is a catch. Where a key belongs depends on how many places there are. After growing, every key has to be **put in again**.
+
+`class Growing(Table)` begins with all that a `Table` can do. Inside it, `super().put` is the `put` you wrote for `Table`.
 
 > **Then.** Write `Growing`, a `Table` that counts its keys and grows. Putting a key that is there already does not count.
 
@@ -257,6 +265,12 @@ def again():
         t.put('a', 1)
     return t.held
 check('the same key three times is one', again, 1)
+def with_none():
+    t = Growing()
+    t.put('a', None)
+    t.put('a', None)
+    return t.held
+check('and so is one put in twice with the value None', with_none, 1)
 ```
 ```done
 Every key moves when the table doubles, and still each put is O(1) on the whole. Python's dictionary grows in the same way.
@@ -435,6 +449,7 @@ check('an empty row', lambda: walk([None] * 4, 2), 2)
 check('taken: the next', lambda: walk([None, None, 6, None], 2), 3)
 check('round the end', lambda: walk([None, None, None, 7], 3), 0)
 check('it is there already', lambda: walk([None, 9, 1, 5], 5), 3)
+check('taken by the key 0', lambda: walk([0, None, None, None], 4), 1)
 ```
 ```done
 So a table is made larger long before it is full, mostly at 70 in a hundred.
@@ -452,7 +467,7 @@ Taking a key out of such a row has a trap. Put 1, 9 and 17 into 8 places: all be
 
 Now take 9 out by writing `None` there. Look for 17: the walk starts at 1, meets the empty place 2, and stops. 17 is lost, though it is still there.
 
-The cure is a **gravestone**. A key taken out leaves `GONE` in its place. A walk goes past it, as past any other key, and `put` may use the first one it passes.
+The cure is a **gravestone**. A key taken out leaves `GONE` in its place. A walk goes past it, as past any other key, and `put` may use the first one it passes. But first it must walk on to an empty place, for the key may lie there already, further along.
 
 > **Then.** Mend `remove`, and let `put` use the first gravestone on its walk.
 
@@ -507,6 +522,11 @@ def reused():
     r.put(25)
     return r.row[2] == 25 and r.has(25)
 check('a new key takes the gravestone', reused)
+def again():
+    r = made()
+    r.put(17)
+    return r.row.count(17)
+check('how often 17 lies there, once it is put in again', again, 1)
 check('taking out what is not there', lambda: (made().remove(4), True)[1], True)
 ```
 ```done
@@ -622,10 +642,13 @@ def two_sum(a, target):
 print(two_sum([2, 11, 7, 15], 9))
 ```
 ```python tests
-check('2, 11, 7, 15 for 9', lambda: two_sum([2, 11, 7, 15], 9), (0, 2))
-check('the same number twice', lambda: two_sum([3, 3], 6), (0, 1))
-check('not one number with itself', lambda: two_sum([3, 4], 6), None)
-check('below nothing', lambda: two_sum([-1, 5, 4, -3], 1), (2, 3))
+def places(a, target):
+    got = two_sum(a, target)
+    return tuple(got) if isinstance(got, list) else got
+check('2, 11, 7, 15 for 9', lambda: places([2, 11, 7, 15], 9), (0, 2))
+check('the same number twice', lambda: places([3, 3], 6), (0, 1))
+check('not one number with itself', lambda: places([3, 4], 6), None)
+check('below nothing', lambda: places([-1, 5, 4, -3], 1), (2, 3))
 ```
 ```done
 Look first and remember after, or a number finds itself.
@@ -639,13 +662,22 @@ def two_sum(a, target):
         seen[one] = at
     return None
 ```
+```python answer as-a-list
+def two_sum(a, target):
+    seen = {}
+    for at, one in enumerate(a):
+        if target - one in seen:
+            return [seen[target - one], at]
+        seen[one] = at
+    return None
+```
 
 ## Count them, all of them
 Now count **every** pair of places that adds up to the target. In `[1, 5, 7, -1, 5]` for 6 there are three: 1 and 5, 1 and the other 5, and 7 and -1.
 
 A number can pair with each one seen before it that it fits. So the dictionary must say how many times each number was seen, not where.
 
-The check gives it 100,000 ones and asks for 2. Every two places make a pair, so the count is large: nearly five thousand million.
+The check gives it 100,000 ones, asks for 2, and waits half a second. Every two places make a pair, so the count is large: nearly five thousand million.
 
 > **Then.** Write `count_pairs(a, target)` with one pass.
 
@@ -668,9 +700,14 @@ check('three the same', lambda: count_pairs([3, 3, 3], 6), 3)
 check('none', lambda: count_pairs([1, 2], 5), 0)
 check('not a number with itself', lambda: count_pairs([3], 6), 0)
 def quick():
-    began = time.perf_counter()
-    found = count_pairs([1] * 100_000, 2)
-    return found == 4_999_950_000 and time.perf_counter() - began < 0.5
+    n = 3_125                    # doubled up to 100,000, so that a slow way is told so before its time is up
+    while n <= 100_000:
+        began = time.perf_counter()
+        found = count_pairs([1] * n, 2)
+        if found != n * (n - 1) // 2 or time.perf_counter() - began > 0.5:
+            return False
+        n *= 2
+    return True
 check('100,000 ones within half a second', quick)
 ```
 ```done
@@ -696,7 +733,7 @@ In `[100, 4, 200, 1, 3, 2]` the numbers 1, 2, 3 and 4 are all there: a run of fo
 
 Only one of them is worth counting from: the one with nothing just below it.
 
-> **Then.** Make `longest_run` answer for 6,000 numbers in a tenth of a second.
+> **Then.** Make `longest_run` answer for 6,000 numbers in a tenth of a second, and for eight times as many in eight times that.
 
 ```python start run.py
 import random
@@ -726,12 +763,15 @@ check('twice the same', lambda: longest_run([5, 5, 6]), 2)
 check('none', lambda: longest_run([]), 0)
 check('two runs', lambda: longest_run([10, 11, 1, 2, 3, 12, 13, 14]), 5)
 def quick():
-    numbers = list(range(6000))
-    random.Random(2).shuffle(numbers)
-    began = time.perf_counter()
-    found = longest_run(numbers)
-    return found == 6000 and time.perf_counter() - began < 0.1
-check('6,000 numbers within a tenth of a second', quick)
+    for times in (1, 2, 4, 8):
+        numbers = list(range(6000 * times))
+        random.Random(2).shuffle(numbers)
+        began = time.perf_counter()
+        found = longest_run(numbers)
+        if found != 6000 * times or time.perf_counter() - began > 0.1 * times:
+            return False
+    return True
+check('6,000 numbers within a tenth of a second, and 48,000 within eight', quick)
 ```
 ```done
 Each number is looked at a few times at most, so it is O(n), with no sorting at all.
@@ -760,7 +800,7 @@ Group the words that are made of the same letters: `eat`, `tea` and `ate`.
 
 Comparing every two is O(n²). Better: find a **key that is the same exactly for those that belong together**, and let a dictionary gather them.
 
-For these words, the letters in order will do: `aet`.
+For these words, the letters in order will do: `aet`. `all.setdefault(k, [])` gives the list kept under `k`, and first puts in an empty one where there is none.
 
 Much hard-looking work is only the search for the right key. Rows of a table by their month. Photos by what they show. Requests by who sent them.
 
@@ -777,7 +817,7 @@ bat[bat] --> abt(abt):::3
 
 **In practice.** In real data a good key can be hard to find. Two patients may share a name, and one patient's name may be spelled in two ways. Finding out which records belong to one person is called record linkage.
 
-> **Try it.** Write `key(word)`, and then `groups(words)`. The groups come in the order in which their first word came.
+> **Try it.** Write `key(word)`. `groups(words)` is written already: it gives the groups in the order in which their first word came.
 
 ```python start groups.py
 def key(word):
@@ -796,6 +836,7 @@ print(groups(['eat', 'tea', 'tan', 'ate', 'nat', 'bat']))
 ```python tests
 check('six words', lambda: groups(['eat', 'tea', 'tan', 'ate', 'nat', 'bat']), [['eat', 'tea', 'ate'], ['tan', 'nat'], ['bat']])
 check('how often a letter is there counts', lambda: groups(['aab', 'abb']), [['aab'], ['abb']])
+check('ad and bc share no letter', lambda: groups(['ad', 'bc']), [['ad'], ['bc']])
 check('none', lambda: groups([]), [])
 ```
 ```done
@@ -840,6 +881,8 @@ print(groups(['abc', 'bcd', 'acd', 'xyz', 'az', 'ba', 'a', 'z']))
 ```python tests
 check('eight words', lambda: groups(['abc', 'bcd', 'acd', 'xyz', 'az', 'ba', 'a', 'z']), [['abc', 'bcd', 'xyz'], ['acd'], ['az', 'ba'], ['a', 'z']])
 check('the length counts', lambda: groups(['ab', 'abc']), [['ab'], ['abc']])
+check('the order of the steps counts', lambda: groups(['acd', 'abd']), [['acd'], ['abd']])
+check('steps of 1 and 12 are not 11 and 2', lambda: groups(['abn', 'aln']), [['abn'], ['aln']])
 check('none', lambda: groups([]), [])
 ```
 ```done
@@ -943,6 +986,18 @@ def play():
     said += [c.get('c'), c.get('a'), c.get('d'), len(c.held)]
     return said
 check('used ones stay', play, [1, None, 1, 3, None, 9, 4, 2])
+def changed():
+    c = Cache(2)
+    c.put('a', 1); c.put('b', 2); c.put('b', 3)
+    return [c.get('a'), c.get('b')]
+check('a and b in room for 2, and b put in again', changed, [1, 3])
+def nought():
+    c = Cache(2)
+    c.put('a', 0); c.put('b', 1)
+    c.get('a')
+    c.put('c', 2)
+    return c.get('a')
+check('a holds 0, was just used, and stays', nought, 0)
 ```
 ```done
 Processors, browsers and databases all have one of these. You meet it again in the course on system design.
@@ -993,7 +1048,6 @@ SMALLEST = None
 ```python tests
 check('a b a c b a with room for 2', lambda: hit_rate('abacba', 2), 1 / 6)
 check('and with room for 3', lambda: hit_rate('abacba', 3), 0.5)
-check('nothing asked', lambda: hit_rate([], 2), 0.0)
 check('the smallest room for nine in ten', lambda: SMALLEST, min(room for room in ROOMS if hit_rate(pages, room) >= 0.9))
 ```
 ```done
@@ -1039,6 +1093,45 @@ r = random.Random(5)
 pages = [int(r.paretovariate(1.2)) for _ in range(20_000)]
 ROOMS = [1, 2, 4, 8, 16, 32, 64]
 SMALLEST = 16
+```
+```python answer with-no-word-for-no-requests
+import random
+
+
+class Cache:
+    def __init__(self, room):
+        self.room = room
+        self.held = {}
+
+    def get(self, key):
+        if key not in self.held:
+            return None
+        value = self.held.pop(key)
+        self.held[key] = value
+        return value
+
+    def put(self, key, value):
+        self.held.pop(key, None)
+        self.held[key] = value
+        if len(self.held) > self.room:
+            del self.held[next(iter(self.held))]
+
+
+def hit_rate(requests, room):
+    cache = Cache(room)
+    hits = 0
+    for one in requests:
+        if cache.get(one) is None:
+            cache.put(one, True)
+        else:
+            hits += 1
+    return hits / len(requests)
+
+
+r = random.Random(5)
+pages = [int(r.paretovariate(1.2)) for _ in range(20_000)]
+ROOMS = [1, 2, 4, 8, 16, 32, 64]
+SMALLEST = next(room for room in ROOMS if hit_rate(pages, room) >= 0.9)
 ```
 
 ## With your own chain
@@ -1128,6 +1221,11 @@ def order():
         node = node.before
     return c.order(), back
 check('the chain, both ways', order, (['a', 'b', 'd'], ['d', 'b', 'a']))
+def changed():
+    c = Cache(2)
+    c.put('a', 1); c.put('b', 2); c.put('b', 3)
+    return [c.get('a'), c.get('b')]
+check('a and b in room for 2, and b put in again', changed, [1, 3])
 ```
 ```done
 A dictionary of nodes, and a chain with two stand-ins: this is how most caches are built, in every language.
