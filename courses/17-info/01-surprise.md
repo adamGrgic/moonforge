@@ -18,7 +18,7 @@ Something with chance `p` is worth
 - A chance of 1 in 8: 3 bits.
 - A chance of 1: no bits. You knew already.
 
-Rare things say much, and common things little. And surprises **add**: two coins are 1 in 4, and 2 bits.
+Rare things say much, and common things little. And surprises **add**: two heads are 1 in 4, and 2 bits.
 
 A language model is scored by this number: how surprised it was by the word that came.
 
@@ -68,7 +68,7 @@ check('two sixes are two surprises', lambda: surprise(1 / 36), 2 * 2.58496250072
 check('one in a million', lambda: round(surprise(1e-6), 3), 19.932)
 ```
 ```done
-A bit is one honest yes or no. From here on, information is counted in them.
+A bit is one yes or no whose two answers are as likely. From here on, information is counted in them.
 ```
 ```python answer
 import math
@@ -138,7 +138,7 @@ Something with chance 0 never comes, and counts nothing.
 
 | Chance of heads | Entropy, in bits |
 |---:|---:|
-| 0 | -0.000 |
+| 0 | 0.000 |
 | 0.1 | 0.469 |
 | 0.2 | 0.722 |
 | 0.3 | 0.881 |
@@ -148,7 +148,7 @@ Something with chance 0 never comes, and counts nothing.
 | 0.7 | 0.881 |
 | 0.8 | 0.722 |
 | 0.9 | 0.469 |
-| 1 | -0.000 |
+| 1 | 0.000 |
 
 **In practice.** Some programs learn a decision tree from examples: questions to ask one after another, until an answer is reached. A common way to choose the next question is information gain. It takes the question expected to leave the least entropy in the answers.
 
@@ -263,7 +263,7 @@ LOST = 3.274 - 5.17
 
 # Short words for common things
 ## A short code for what is common
-Send letters down a wire as bits. There are four letters, so 2 bits each will do. But `a` comes half the time, and `c` and `d` hardly ever. Give the common letter a **short** code and the rare ones long codes, and the average falls.
+Send letters down a wire as bits. There are four letters, so 2 bits each will do. But `a` comes half the time, and `c` and `d` one time in eight each. Give the common letter a **short** code and the rare ones long codes, and the average falls.
 
 The best length for a letter is its surprise: a chance of 1 in 2, one bit; 1 in 8, three bits. Then the average length is the entropy.
 
@@ -483,7 +483,7 @@ Write three things:
 
 - `entropy_of(text)`: the bits a letter of this text is worth on average, from the chances of its own letters.
 - `length(text, code)`: how many bits the text takes when each letter is written with its code, a dictionary such as `{'a': '0', 'b': '10'}`.
-- `wasted(text, code)`: the bits that code takes over the whole text, less the bits the entropy asks for.
+- `wasted(text, code)`: the bits that code takes over the whole text, less the bits the entropy asks for over the same text.
 
 No code that writes each letter by itself wastes less than 0.
 

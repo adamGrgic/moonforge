@@ -128,7 +128,7 @@ A table of every world would need 32 chances. Since they add up to 1, the last o
 
 The saving comes from what is **not** drawn. There is no arrow from the heat to the wilting: once you know whether the soil is dry, the heat tells the plant nothing more. Each node needs one number for each way its parents can be: two to the power of how many parents it has.
 
-The saving grows fast. A chain of 20 nodes, each with one parent, needs 39 numbers. A table of all its worlds would need more than a million.
+The saving grows fast. A chain of 20 nodes, one parent each after the first, needs 39 numbers. A table of all its worlds would need more than a million.
 
 > **Then.** Write `numbers(net)`, how many numbers its tables hold, and `full(net)`, how many a table of every world would need.
 
@@ -299,7 +299,7 @@ BROKEN = {
 ## Add up the worlds that fit
 You saw somebody run for the train. How likely is it that the bus was late? That is a **conditional chance**: of all the chance in the worlds where somebody ran, the share in which the bus was late as well.
 
-So go through every world that fits what you know, and add up their joint chances. Add up separately those in which the question holds too. Divide the one by the other. That is **inference by enumeration**.
+So go through every world that fits what you know, and add up their joint chances. Add up separately those in which the question holds too. Divide this second sum by the first. That is **inference by enumeration**.
 
 ```diagram
 across
@@ -622,7 +622,7 @@ print('after 10,000 draws:', ran / 10000, '  exactly: 0.41')
 ```
 
 ## Drawing the plant's net
-The share wanders at first, then settles near 0.41. Near, not equal: a sample's answer is always a little off, and less so the more you draw.
+The share wanders at first, then settles near 0.41. Near, not equal: the share is seldom exactly right, and as a rule it comes nearer the more you draw.
 
 In the plant's net, make one draw for each node, in the net's order. Draw 20,000, and the share in which the plant wilted comes near 0.2533, the exact answer.
 
@@ -739,7 +739,7 @@ To ask with evidence, draw samples and keep only those that agree with all of it
 
 Divide by how many were **kept**, not by how many were drawn. And say how many were kept: it tells how far to trust the estimate. Thirty kept samples give an answer good to a tenth or so; five thousand, to a hundredth.
 
-Where none fit, there is nothing to say: give `None`.
+Where none fit, there is nothing to say: give `None` as the estimate.
 
 > **Then.** Write `rejection(query, evidence, n, rng)`: the estimate, and how many of the `n` samples were kept.
 
@@ -2140,9 +2140,9 @@ def path_chance(path, seen):
 ## Three thousand days
 Give `story` three thousand days: 1,500 in which the ferry mostly stopped, then 1,500 in which it mostly ran. Run it, and count.
 
-The first 740 days are right, and the next 760 wrong. After about 700 days, each chance the story keeps is a product of 700 numbers below 1, and it rounds to `0.0`. From there on every story ties at nothing, and `max` takes the first it meets, low. The second half is right only by that luck.
+The first 740 days are right, and the next 760 wrong. By then each chance the story keeps is a product of about 1,480 numbers below 1, and it rounds to `0.0`. From there on every story ties at nothing, and `max` takes the first it meets, low. The second half is right only by that luck.
 
-Filtering was spared by dividing each day. A story cannot divide that way, but it can keep **logarithms**: add `log` of each number where you multiplied. The largest sum belongs to the largest product, and a sum of a few thousand logs is a plain number.
+Filtering was spared by dividing each day. A story could do that too, but the usual way is **logarithms**: add `log` of each number where you multiplied. The largest sum belongs to the largest product, and a sum of a few thousand logs is a plain number.
 
 > **Further.** Mend `story` with logarithms, so that the long run comes out right.
 
@@ -2394,7 +2394,7 @@ check('it adds up to 1', lambda: round(sum(drawn(_C, _EAR, [True, False], 2000, 
 check('five shelves', lambda: _near(drawn(shelves(5, 0.7), {0: 0.9, 1: 0.6, 2: 0.3, 3: 0.1, 4: 0.05}, [True, False, False, True], 20000, _random.Random(6)), where(shelves(5, 0.7), {0: 0.9, 1: 0.6, 2: 0.3, 3: 0.1, 4: 0.05}, [True, False, False, True]), 0.03))
 ```
 ```done
-Two ways that share nothing but the model, and they agree to a hundredth or two. That is the best check there is of either. You have used every idea of this part: a chain, its long run, a hidden state, a filter, a story and weighted samples.
+Two ways that share little but the model, and they agree to a hundredth or two. That is the best check there is of either. You have used most ideas of this part: a chain, its long run, a hidden state, a filter, a story and weighted samples.
 ```
 ```python answer
 import math
