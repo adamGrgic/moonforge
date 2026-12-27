@@ -117,7 +117,7 @@ GROUPS = ['aaab', 'aabb', 'aaaa', 'abcd', 'aaaaab', 'aabbcc']
 
 # The best question
 ## Try every border
-Try every column, and every value in it as the border. After each, how mixed are the two sides? A side counts by how many are in it.
+Try every column, and every value in it as the border. After each, how mixed are the two sides? Each side counts by its share of the rows, and the two are added up.
 
 The best question is the one that leaves the least mixing.
 
@@ -479,6 +479,8 @@ Each rule is the questions on the way down, joined by `and`, then what it says. 
 - `x0 > 1 and x1 <= 2 -> b`
 - `x0 > 1 and x1 > 2 -> c`
 
+`asked` holds the questions on the way down so far. At the top there are none, `()`, and each call for a side hands on one more.
+
 > **Then.** Write `rules(tree)`, a list of such lines, left before right, each border to two places with `round`. A tree that is a single end says `always -> ` and its kind.
 
 ```python start rules.py on
@@ -675,7 +677,7 @@ function best(rows) {
 
 `ends(tree)` counts the ends of a tree.
 
-> **Then.** Give `grow` a fourth number, `least`: a group of fewer rows than that is an end, and asks nothing. With `least = 20`, how many ends are left, and how much is still right?
+> **Then.** Give `grow` a fourth number, `least`, which is 1 where none is given: a group of fewer rows than that is an end, and asks nothing. With `least = 20`, how many ends are left, and how much is still right?
 
 ```python start least.py on
 def ends(tree):
@@ -979,7 +981,7 @@ After a hundred tiny trees there is a fine curve. On tables of data, this still 
 
 **In practice.** Boosted trees are a usual choice for tables of data, such as payments, loans or sales, and often win contests on them. What is left is the slope of the loss turned round: this too is gradient descent.
 
-> **Try it.** `stump` is there: the best single question. Write the two lines that go round: what is left, and adding a share of the new stump.
+> **Try it.** `stump` is there: the best single question. It gives back a function, so `tree(x)` is what the stump says at `x`. Write the two lines that go round: what is left, and adding a share of the new stump.
 
 ```python start boost.py
 import math

@@ -24,7 +24,7 @@ total([3, 1, 4])
 ```
 
 ## The Towers of Hanoi
-In the Towers of Hanoi a pile of n discs goes from one pin to another, one disc at a time, never a larger on a smaller. It sounds hard. But: move n - 1 out of the way, move the largest, move the n - 1 on top of it.
+In the Towers of Hanoi a pile of n discs goes from one of three pins to another, one disc at a time, never a larger on a smaller. It sounds hard. But: move n - 1 out of the way, move the largest, move the n - 1 on top of it.
 
 Step it: a disc at a time, never a larger on a smaller. Watch the smallest disc move every other time, and the count double with each disc more.
 
@@ -326,6 +326,8 @@ def subsets(a):
 Which of the numbers add up to exactly the target? Walk the same tree of in or out, and keep only the choices whose sum is right.
 
 The numbers are all above 0. So once the sum is **past** the target, nothing below that branch can bring it back. Stop there.
+
+A number that is in `a` twice is two things to choose, so the same choice may come out twice.
 
 For 25 numbers there are 33 million choices. With the stop, and 10 as the target, about a thousand are looked at.
 

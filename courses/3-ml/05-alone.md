@@ -567,7 +567,7 @@ def direction(points, rounds=50):
 ```
 
 ## How much it says
-A direction is worth keeping if much of the spread lies along it. Lay each point on the arrow: how far along it is, measured from the mean. The spread of those places, over all the spread there is, is its **share**.
+A direction is worth keeping if much of the spread lies along it. Lay each point on the arrow: how far along it is, measured from the mean, is the dot product of the point, less the mean, with the arrow. The spread of those places, over all the spread there is, is its **share**. Spread here is the **variance**: the mean of the squared distances from the mean.
 
 First play the loop you wrote, on a cloud you can turn and stretch. The rounder the cloud, the slower the arrow finds its way.
 
@@ -1021,7 +1021,7 @@ Going by the **last few** values lets it follow slow changes, such as the warmth
 
 **In practice.** Checks like this watch servers, machines and payments, and raise an alarm when a number strays. They are easy to explain, which matters to whoever is woken by the alarm.
 
-> **Try it.** Write `alarms(values, window, limit)`: the places whose value strays more than `limit` deviations from the `window` values before it.
+> **Try it.** Write `alarms(values, window, limit)`: the places whose value strays more than `limit` deviations from the mean of the `window` values before it. The first `window` values have too few before them, and raise no alarm.
 
 ```python start odd.py
 import math

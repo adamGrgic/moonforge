@@ -19,7 +19,7 @@ print(f'and 13 ^ 13 is {13 ^ 13}')
 ```
 
 ## One that stands alone
-The last solves a riddle. In a list every number stands twice, but for one. Which? Put `^` between all of them: the pairs cancel out, in any order.
+The last of these tricks, `x ^ x` is 0, solves a riddle. In a list every number stands twice, but for one. Which? Put `^` between all of them: the pairs cancel out, in any order.
 
 ![Twelve in bits, beside x - 1, x & (x - 1) and x & -x: taking one away strikes out the lowest 1](figures/bits.svg)
 
@@ -83,7 +83,7 @@ The other way round: what is the smallest power of two that is at least x? Table
 - `x.bit_length()` is how many bits x needs.
 - `1 << k` is a 1 with k zeros after it: 2ᵏ.
 
-> **Further.** Write `power_of_two(x)` with no loop, and `next_power(x)` for x of 1 or more.
+> **Further.** Write `power_of_two(x)` with no loop, and `next_power(x)` for x of 1 or more, which may have one.
 
 ```python start powers.py
 def power_of_two(x):
@@ -116,7 +116,7 @@ def next_power(x):
 ## Two alone
 Now **two** numbers stand once, and every other twice. `^` over all of them leaves the two put together: a ^ b. How to part them?
 
-a and b differ, so a ^ b has a 1 somewhere. Take its lowest 1, with `x & -x`. In that bit, one of the two has a 1 and the other a 0.
+a and b differ, so a ^ b has a 1 somewhere. Take its lowest 1, with `x & -x`: in `-x` that 1 and the zeros after it are as in x, and every bit before it is the other way round. So `&` leaves that 1 alone. In that bit, one of the two has a 1 and the other a 0.
 
 So split all the numbers by that bit. Each pile holds one of the two, and pairs. `^` each pile.
 
@@ -326,7 +326,7 @@ The letters are compared only where the hashes agree. How often is that? It depe
 - It stops at the first place where the word is.
 - With `SIZE` large, two different pieces seldom agree.
 
-> **Then.** Write in `COMPARED` how often the letters are compared in each case. Then run it.
+> **Then.** Write in `COMPARED` at how many places the letters are compared in each case. Then run it.
 
 ```python start compared.py
 BASE = 257

@@ -151,7 +151,7 @@ p3[place 3]:::7 --> fig[fig: 2]:::0 --> kiwi[kiwi: 4]:::0 --> lime[lime: 1]:::0
 
 **In practice.** Python stirs a secret random number into the hash of every word, a new one each time it starts. So nobody outside can work out which words will meet. It is called hash randomisation.
 
-> **Try it.** Write `get` and `put`. `put` must change a key that is there already, and not add it twice.
+> **Try it.** Write `get` and `put`. `put` must change a key that is there already, and not add it twice. For a key that is not there, `get` gives None.
 
 ```python start table.py
 class Table:
@@ -333,7 +333,7 @@ The chance that two do share is 1 less that.
 
 Press **Chart**: the chance climbs fast, and is past a half long before there is one person for every ten days.
 
-> **Then.** Write `shared(people, days)`. Then find `FIRST`, the fewest keys at which two in one place is more likely than not, for a table of a million places.
+> **Then.** Write `shared(people, days)`. Then find `FIRST` with a loop: the fewest keys at which two in one place is more likely than not, for a table of a million places.
 
 ```python start birthdays.py
 def shared(people, days):
@@ -369,13 +369,13 @@ while shared(FIRST, 1_000_000) <= 0.5:
 
 # Walk on to the next
 ## Take the next free place
-There is another answer to two in one place: **take the next free one**. To find a key, start at its place and walk on until you meet it, or an empty place.
+Another answer to two in one place: **take the next free one**. To find a key, start at its place and walk on until you meet it, or an empty place.
 
-Everything lies in one row, side by side in memory. Real machines love that, and most fast tables work so. But they must not get too full: the walks grow.
+Everything lies in one row, side by side in memory. Real machines love that, and most fast tables work so. But they must not get too full: the walks grow, and in a full row a walk for a missing key never ends.
 
-- The chart shows how long a walk is as the table fills. Look what happens after 80 in a hundred.
+- The chart shows the walks as the table fills. Look what happens after 80 in a hundred.
 
-Step it: each step puts one key in a row of 40. Watch the taken places run into each other, and the walks grow long once the row is past three quarters full.
+Step it: each step puts one key in a row of 40. Taken places run together, and past three quarters full the walks grow long.
 
 ```sim
 // A row of 40 places filling with keys, each walking on from where it belongs to the next free place. Watch clusters form and join, and the walks lengthen as the row fills.
@@ -422,7 +422,7 @@ simContract(
 
 **In practice.** Python's own dictionary walks on to a free place too, but not to the next one. It jumps about, led by the whole of the key's hash, so that keys which begin at one place soon part, and do not pile up side by side.
 
-> **Try it.** Write `walk(row, key)`. It gives back the place of the key, or of the first empty one (`None`) from where it belongs.
+> **Try it.** Write `walk(row, key)`. It gives back the place of the key, or of the first empty one (`None`), beginning where it belongs.
 
 ```python start probe.py
 import random
@@ -629,7 +629,7 @@ keep --> take
 
 **In practice.** Databases bring orders and customers together like this. They put one table into a dictionary, then walk along the other once and look up each partner. It is called a hash join.
 
-> **Try it.** Write `two_sum(a, target)`. It gives back the two places, the earlier one first.
+> **Try it.** Write `two_sum(a, target)`. It gives back the two places, the earlier one first, or None where no two add up to the target.
 
 ```python start two_sum.py
 def two_sum(a, target):
@@ -675,7 +675,7 @@ def two_sum(a, target):
 ## Count them, all of them
 Now count **every** pair of places that adds up to the target. In `[1, 5, 7, -1, 5]` for 6 there are three: 1 and 5, 1 and the other 5, and 7 and -1.
 
-A number can pair with each one seen before it that it fits. So the dictionary must say how many times each number was seen, not where.
+A number can pair with each one seen before it that it fits. So the dictionary must say how many times each number was seen, not where. `seen.get(x, 0)` gives what is kept under `x`, or 0 where there is nothing.
 
 The check gives it 100,000 ones, asks for 2, and waits half a second. Every two places make a pair, so the count is large: nearly five thousand million.
 
@@ -905,6 +905,8 @@ A key must be the same for every two words that belong together, and **differ** 
 
 Here are five keys for words of the same letters. Read each, and decide which are sound, before you run anything.
 
+A `lambda` is a function in one line: `lambda word: len(word)` takes `word` and gives back `len(word)`. `frozenset(word)` is the set of its letters.
+
 - For each wrong one, can you think of two words it puts together that do not belong?
 
 > **Then.** Write `True` or `False` for each in `SOUND`. Then run it: it looks for two words each key gets wrong.
@@ -952,7 +954,7 @@ Python's dictionary keeps the order in which keys were put in. So taking a key o
 
 **In practice.** It fails when things are read round and round, and there is one too many for the room. Each is thrown out just before it is needed again. In databases this is called sequential flooding.
 
-> **Try it.** Write `get` and `put`. `next(iter(self.held))` is the oldest key.
+> **Try it.** Write `get` and `put`. A `put` of a key that is there counts as using it, too. `next(iter(self.held))` is the oldest key.
 
 ```python start lru.py
 class Cache:
@@ -1025,7 +1027,7 @@ class Cache:
 ## How much room is enough?
 A cache is only worth its room if it is **hit**: if what is asked for is in it. The share of requests that are found is its hit rate.
 
-Here are 20,000 requests for pages, a few of them very popular, as on a real site. Use your `Cache`. A request that misses is put in.
+Here are 20,000 requests for pages, a few of them very popular, as on a real site. Use your `Cache`. A request that misses is put in, with any value but None.
 
 > **Then.** Write `hit_rate(requests, room)`. Then find `SMALLEST`, the smallest of the rooms printed that finds at least nine requests in ten.
 

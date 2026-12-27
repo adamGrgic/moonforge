@@ -7,7 +7,7 @@ A **graph** is things with links between them: streets and crossings, people who
 
 The usual way to keep one is, for each thing, the list of its **neighbours**. Beside it stands the other way: a table with a 1 where two are linked. A list is smaller, and the table answers "are these two linked?" at once.
 
-- Look at the table in Output. Links that go both ways make it the same on both sides of the slanted line.
+- Look at the table in Output. Links that go both ways make it the same on both sides of the slanted line from top left to bottom right.
 
 ![The five links of the lesson, each a line, since each goes both ways: 2 has three neighbours, and 4 has one](figures/links.svg)
 
@@ -169,7 +169,7 @@ for ring in range(max(steps.values()) + 1):
 ## Now on a map
 A maze is a graph too. Each free place is linked to the free places above, below and beside it, and walls are linked to nothing.
 
-- Play the grid: the numbers are how far each place is. Walls are -1.
+- Play the grid: the numbers are how far each place is. Walls are -1, and 0 is the start and every place not reached yet.
 
 Step it: each step is one ring. Every place of a ring is one step further than the ring before, and none is reached twice.
 
@@ -882,7 +882,7 @@ Turn the lists round once, before you begin. For each task, note who waits for i
 
 Run it: 3,000 tasks, each waiting for the one before.
 
-> **Then.** Make `order` walk the tasks only a few times, giving the same answers as before. The check counts the walks over `needs`, and how often it is asked about a task.
+> **Then.** Make `order` walk over `needs` only a few times, giving the same answers as before. The check counts those walks, and how often it is asked about a task.
 
 ```python start waiting.py on
 import time
@@ -1008,9 +1008,9 @@ Each task now takes some minutes, and there are hands enough for everything that
 
 A task can begin once **the last** of what it needs is done. So its end is its own time after the latest end among those it needs. The whole is done at the latest end of all.
 
-Walk the tasks in an order where each comes after what it needs. Or ask of each task when it ends, and remember the answers. A task that needs nothing begins at 0: `max` of nothing is an error, but `max(ends, default=0)` gives 0.
+Walk the tasks in an order where each comes after what it needs. (`order` is not in this program: write it again.) Or ask of each task when it ends, and remember the answers. A task that needs nothing begins at 0: `max` of nothing is an error, but `max(ends, default=0)` gives 0.
 
-A dinner, with the minutes each task takes and when it can end at the earliest. The tasks on the longest way, in one hue, decide when it is all done.
+A dinner, with each task's minutes and its earliest end. The tasks on the longest way, in one hue, decide when it is all done.
 
 ```diagram
 across
@@ -1493,7 +1493,7 @@ ROADS = [(4, 0, 1), (1, 1, 2), (3, 0, 2), (2, 2, 3), (5, 1, 3), (7, 3, 4)]
 ## The smaller under the larger
 Here `head` does not shorten the way, so you can see what `join` alone does. Join everyone to person 0, one by one: each join puts the old group under a group of one. Person 0 ends a thousand arrows from the head.
 
-Keep the **size** of each group, at its head. Let the smaller group's head point to the larger's. Then a person is put one arrow further only when their group at least doubles, and that can happen only about ten times in a thousand.
+Keep the **size** of each group, at its head. Let the smaller group's head point to the larger's. Then a person is put one arrow further only when their group at least doubles, and in a group of a thousand that can happen only about ten times.
 
 > **Then.** Mend `join`, so no one is more than 10 arrows from their head.
 

@@ -753,6 +753,8 @@ With many words, multiply all their chances. That pretends that words do not go 
 
 Two tricks: add up logarithms, since a product of many small numbers becomes 0. And add 1 to each count, so that a word never seen before does not rule everything out.
 
+How common a kind is goes by the mails. "All words of the kind" counts repeats too, and `ALL` is how many different words there are.
+
 **In practice.** Naive Bayes was among the first spam filters in wide use. It is still a quick first model for sorting text.
 
 > **Try it.** Write `score(words, kind)`: the log of how common the kind is, plus the log of each word's chance.

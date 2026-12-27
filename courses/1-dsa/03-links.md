@@ -6,9 +6,11 @@ project: dsa3 | 3 · Links, stacks and queues
 A list has to lie in one piece. A **linked list** does not: each thing says where the next one is. It is a treasure hunt.
 
 - Putting one in costs O(1), wherever it is: two links change, nothing moves.
-- Getting to the 5,000th takes 5,000 steps. There is no address to work out.
+- Getting to the 5,000th takes 5,000 steps, with no address to work out.
 
-On a real machine chains are slow to walk, since every step may go to a far part of memory. Still, they are inside everything that has to change in the middle.
+Real machines walk chains slowly: each step may go far in memory. Still, they are inside everything that has to change in the middle.
+
+`Node(1)` makes a node: `self.value` is its own value, 1, and `self.next` the node after it, or `None`: an empty chain.
 
 Putting 3 in after 2: the new node takes over the old link first. The dashed link is let go.
 
@@ -171,7 +173,7 @@ def without(first, value):
 ## Read it before you run it
 Here is a short walk along a chain. It takes two links at each step, and counts its steps.
 
-Before you run it, read it and say what it gives back for chains of 1, 4 and 7 nodes. Then say in a few words what it counts.
+Before you run it, read it and say what it gives back for chains of 1, 4 and 7 nodes. Then say to yourself, in a few words, what it counts.
 
 - Where does it stop on a chain of 4?
 - And on a chain of 7, where one node is left over?
@@ -369,9 +371,9 @@ Now turn round only the first k nodes, and leave the rest where it is. `chain(1,
 The turning is what you just wrote, stopped after k. The new part is the join. After the loop, the node that was first is now last of the turned part, and it still points nowhere.
 
 - What should it point to?
-- What if the chain is shorter than k, or k is 0?
+- A chain shorter than k is turned round whole. With k = 0 it stays as it is.
 
-> **Then.** Write `reverse_first(first, k)`. It gives back the new first node.
+> **Then.** Write `reverse_first(first, k)`. It gives back the new first node. This time new nodes are allowed, though none are needed.
 
 ```python start some.py on
 def reverse_first(first, k):
@@ -679,7 +681,7 @@ The walkers met. Where does the ring **begin**? There is a way that sounds like 
 
 Put one walker back at the first node, and leave the other where they met. Now both take one step at a time. They meet again at the node where the ring begins.
 
-Why: say the tail before the ring is t long. When they met, the fast one had walked twice as far as the slow one, and the extra was whole times round the ring. So from where they met, t more steps go round to the start of the ring, just as t steps from the first node do.
+Why: say the tail before the ring is t long. When they met, the fast one had walked twice as far as the slow one, and the extra was whole times round the ring. So from where they met, t more steps go round to the start of the ring, just as t steps from the first node do. Draw it with a tail of 2 and a ring of 4, and walk it.
 
 > **Then.** Write `entrance(first)`: the node where the ring begins, or None if the chain ends.
 
@@ -974,6 +976,8 @@ Write the signs **after** the numbers, and a sum needs no brackets. `3 4 + 2 *` 
 - At the end the pile holds one number: the answer.
 
 Mind the order. The top of the pile is the **second** number, so `10 2 -` is 8, not -8.
+
+The program takes every word for a number, so the first Run stops with an error at `int('+')`. Your signs mend that.
 
 > **Then.** Write `worked_out(text)` for `+`, `-`, `*` and `/`. Let `/` keep whole numbers, with `//`.
 

@@ -199,7 +199,7 @@ SAYS = {'depths': 6, 'ends': [1, 6, 10]}
 In which order should the nodes be visited? Three ways go down one side whole before the other:
 
 - **before**: the node, left, right. To copy a tree.
-- **between**: left, the node, right. In a search tree this comes out sorted.
+- **between**: left, the node, right. In a search tree, the next lesson, this comes out sorted.
 - **after**: left, right, the node. To add up or delete from below.
 
 A fourth goes **level by level**, as you read a page. It needs a queue: take one out, put its children in.
@@ -432,7 +432,7 @@ In a **search tree** everything to the left of a node is smaller, and everything
 
 Unlike a sorted list, putting one in is as cheap as finding its place. Keep what `put` gives back for a side: it is the node's new side.
 
-There is a catch: put in 1, 2, 3, 4, 5 in that order, and it becomes a chain. The chart compares the height for numbers in order with the height for shuffled ones.
+There is a catch: put in 1, 2, 3, 4, 5 in that order, and it becomes a chain. The chart in Output compares the height for numbers in order with the height for shuffled ones.
 
 Step it: each value is put in where its way down ends. Shuffled, the tree stays low; in order, every value goes right, and it is a chain.
 
@@ -971,6 +971,8 @@ No parent is larger than its children, and nothing more is promised: 6, at the b
 - **Take**: the first. The last one comes in its place, then sinks while a child is smaller.
 
 Both take O(log n).
+
+In `take`, `min` is handed a function as its `key`, and goes by what that gives. So it finds the place that holds the smallest number, and not the smallest place.
 
 Step it: each new number goes in at the end, and swaps up past every parent that is larger. The smallest so far always comes to the top.
 

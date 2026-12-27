@@ -611,7 +611,7 @@ Three loops inside each other, as when every three things are tried together, ar
 
 And 2ⁿ, every choice of in or out, is worse than any of them. One thing more doubles it, so twice the things squares it. From 20 things to 40, a million steps become a million million.
 
-> **Then.** Teach `order` two more answers: `'n3'`, and `'2n'` for anything that grows far faster than that. Keep what it said before.
+> **Then.** Teach `order` two more answers: `'n3'`, and `'2n'`, which stands for 2ⁿ, for anything that grows far faster than that. Keep what it said before.
 
 ```python start worse.py on
 print(order(1000, 8100), order(2 ** 20, 2 ** 40))
@@ -1071,12 +1071,14 @@ def moves(n):
 ```
 
 ## Giving room back
-A **stack** changes at one end alone: `push` puts one on, `pop` takes the last off. One that only grows keeps all the room it ever took. So this one also **gives room back**: when it is half empty, it moves what it holds to a piece half the size.
+A **stack** changes at one end: `push` puts one on, `pop` takes the last off. One that only grows never **gives room back**. This one does: when half empty, it moves to a piece half the size.
 
-That sounds fair, and it has a trap in it. Run it: a stack of 1,024 is pushed once and popped once, a thousand times over, and it moves two million things.
+`class Stack` says what every stack holds and can do. `Stack()` makes one: Python runs `__init__`, and `self` is that stack, so `self.room` is its own room.
 
-- Follow one push and one pop on paper, from 1,024 held in a room of 1,024.
-- The cure is to wait longer before shrinking than before growing.
+There is a trap. Run it: one push and one pop at 1,024, done a thousand times, move two million things.
+
+- Follow one pair on paper, from 1,024 held in room for 1,024.
+- The cure: wait longer before shrinking than before growing.
 
 > **Then.** Mend `pop`, so that the thousand pushes and pops move fewer than 5,000 things, and an empty stack still gives its room back. The check also tries two up, two down, from 1,023.
 

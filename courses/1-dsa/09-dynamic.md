@@ -32,7 +32,7 @@ Calls with no memory, against calls with one. Press **Chart**: one line climbs a
 
 **In practice.** Remembering is only right where the same question always has the same answer. Remember a price or the weather, and you go on giving the old one. A function that is safe to remember is called a pure function.
 
-> **Try it.** Give `fib` a memory: the dictionary `known`. `calls` counts how often the work is done.
+> **Try it.** Give `fib` a memory: the dictionary `known`. `calls` counts how often the work is done, so a call that finds its answer in `known` does not count.
 
 ```python start memory.py
 calls = 0
@@ -364,7 +364,7 @@ def ways(coins, amount):
 ## A bag of 10 kilos
 A bag holds 10 kilos. Each thing has a weight and a worth. What is the most you can carry?
 
-Trying every bag works, for four things. Run the example, and see what forty would take.
+Trying every bag works, for four things. `combinations(THINGS, n)` gives every choice of n of them. Run the example, and see what forty would take.
 
 ```python example every_bag.py
 from itertools import combinations
@@ -597,7 +597,7 @@ kitten-
 sitting
 ```
 
-Walk back from the corner of the table. At each place, see which of the three cases, or the free one, its number came from. That says what to write in this column.
+`distance` gives back only the corner of its table, so build the table again and keep it. Then walk back from the corner. At each place, see which of the three cases, or the free one, its number came from. That says what to write in this column.
 
 > **Then.** Write `lined_up(a, b)`: the two words, lined up so, with as few changes as can be.
 
@@ -700,11 +700,11 @@ def shared(a, b):
 
 # The longest way up
 ## Runs that rise
-Strike out numbers from a list until what is left only rises. How long can it be? In 10, 9, 2, 5, 3, 7, 101, 18 it is 4: 2, 3, 7, 18.
+Strike out numbers from a list until what is left only rises. How long can it be? In 10, 9, 2, 5, 3, 7, 101, 18 it is 4: 2, 3, 7, 18. Two equal numbers do not rise.
 
 The plain way asks at each number: what is the longest that **ends here**? One more than the longest that ends at a smaller number before it. That is O(n²).
 
-Here is a finer one, O(n log n). `ends[k]` is the **smallest number a run of length k + 1 can end with**. A new number takes the place of the first one that is not smaller. Small ends leave the most room.
+Here is a finer one, O(n log n). `ends[k]` is the **smallest number a run of length k + 1 can end with**. A new number takes the place of the first one that is not smaller, or, with none, goes on the end. Small ends leave the most room.
 
 Step it, and watch `ends` grow by one or get smaller in one place.
 

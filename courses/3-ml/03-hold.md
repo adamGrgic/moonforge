@@ -165,6 +165,8 @@ HALVED_BY = 4
 ## Too many open numbers
 Ten points from a gentle curve, with a little noise. A curve with 10 open numbers can go **exactly** through all of them, and between them it swings wildly. It has learned the noise by heart. This is **overfitting**.
 
+The curves here are **polynomials**: powers of x, each times its own number, and a plain number. The highest power is the **degree**, so 10 numbers make degree 9. `fit` finds the best curve of a degree, and need not be read.
+
 ![Ten noisy points from a gentle curve: a curve of 4 numbers follows the trend, and a curve of 10 goes through every point and swings between them](figures/ml3-heart.svg)
 
 The chart shows both losses, as the curve is given more numbers:
@@ -176,7 +178,7 @@ Where they part is where learning turned into remembering.
 
 **In practice.** People training a network watch both losses as it learns, and often stop when the one on new data starts to rise. Large language models can learn passages of their training text by heart, and repeat them word for word.
 
-> **Try it.** Write `best_degree()`: the degree whose loss on the new points is the least.
+> **Try it.** Write `best_degree()`: the degree from 1 to 9 whose loss on the new points is the least.
 
 ```python start heart.py
 import math
@@ -835,6 +837,8 @@ def folds(n, k):
 Folds alone test nothing. Each pair says which rows a model learns from and which it is tested on.
 
 Here two models of the flats' prices are compared. One always says the mean price of what it learned from. The other draws the line of least squares through them.
+
+Each gives back a function, which is the model it learned: `line_model(xs, ys)(60)` is its price for a flat of 60.
 
 > **Then.** Write `scores(model, xs, ys, k)`: for each fold, learn a model from its rows, and give its mean squared error on the rows held back. Which model is better, and by how much?
 

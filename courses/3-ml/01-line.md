@@ -345,14 +345,14 @@ def search():
 
 # Feel which way is down
 ## Walking down in fog
-You stand in the valley in fog. You cannot see the floor, but your feet feel **which way it slopes**. So take a step down, and feel again. That is **gradient descent**.
+You stand in the valley in fog. You cannot see the floor, but you feel **which way it slopes**. So step down, and feel again. That is **gradient descent**.
 
 The slope can be felt by trying: how much does the loss change if `w` is a tiny bit larger?
 
 - A slope above 0: going right goes up. So step left.
 - The step is the slope times a small number, the **learning rate**. Steep slopes make long steps, and near the floor they get short by themselves.
 
-At a rate of 0.1 each step closes a fifth of the gap: see the table as a chart. Then play the valley below it.
+At a rate of 0.1 each step closes a fifth of the gap to 3, the floor: see the table as a chart, and play the valley below.
 
 | Step | w | Loss |
 |---:|---:|---:|
@@ -518,6 +518,8 @@ for step in range(40):
 Not every valley has one floor. This one has two, and a hill between them. Feeling the slope only ever takes you down the side you stand on, to the floor **nearest**, which need not be the lowest.
 
 One way out is simple: start from several places, walk from each, and keep the best place found.
+
+`slope` is not felt here: it is this valley's slope worked out on paper, as a later lesson does for the line. Use it as it stands.
 
 > **Then.** Write `lowest(starts)`: walk from each start with `walk`, and give back the place whose loss is the least. Is it the one farthest left?
 

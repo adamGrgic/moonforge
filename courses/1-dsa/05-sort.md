@@ -169,6 +169,8 @@ A quicker way to write it: hold the card, **shift** the larger ones one place ri
 
 This version sorts cards by their number, and it is not stable: two cards of the same number come out the other way round. One sign does it.
 
+`sort_by` is handed a function, and calls it `key`: `key(card)` asks it for the card's number. Here it is `lambda card: card[0]`, which takes a card and gives back the first thing in it.
+
 > **Then.** Mend `sort_by`, so that cards of one number keep the order they had.
 
 ```python start stable.py
@@ -237,7 +239,7 @@ Steps, as the list grows. Press **Chart**, and see n log n stay near the floor w
 
 **In practice.** Many databases write new data into small sorted files, and never change a file once it is written. Now and then they merge several into one larger file, as this lesson merges piles. It is called compaction.
 
-> **Try it.** Write `merge(a, b)`. `sort` is there already, and uses it.
+> **Try it.** Write `merge(a, b)`. Of two equal tops, take the one from `a` first. `sort` is there already, and uses it.
 
 ```python start merge.py
 def merge(a, b):
@@ -836,7 +838,7 @@ Take the same eight numbers. Sort them by the hundreds, then by the tens, then b
 - After the last round, which digit decides the order most?
 - Among those with the same last digit, what decides?
 
-> **Then.** Write the list as it comes out in `TOP_FIRST`. Then run it to see each round.
+> **Then.** Write in `TOP_FIRST` the list as it is after the last round, and only that one. Then run it to see each round.
 
 ```python start top_first.py
 NUMBERS = [170, 45, 75, 90, 802, 24, 2, 66]

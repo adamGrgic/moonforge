@@ -1545,7 +1545,7 @@ Binary search needs no list. It needs a question whose answers go **no, no, no, 
 Here a ship must carry boxes, in their order, within a number of days. How much must it be able to carry at least?
 
 - With too little room it takes too many days. From some room on it is always enough. That is no, no, yes, yes.
-- `days_for` says how many days a given room takes.
+- `days_for` says how many days a given room takes. The ship goes once a day, with as many boxes as fit.
 
 Days against room, for six other boxes, 5, 1, 4, 2, 7 and 3. Press **Chart**: the line only ever falls, so each question goes no, no, then yes from some room on.
 
