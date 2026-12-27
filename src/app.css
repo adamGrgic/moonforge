@@ -2402,6 +2402,10 @@ html:root {
 .mf-projects .mg-outline-line.is-later {
   opacity: 1;
 }
+/* Right before its code changed, and to be answered again: a dot half full, in the ink of the words, neither done's green nor here's yellow. */
+.mf-projects .mg-outline-line.is-again .mg-outline-mark {
+  color: var(--mg-text);
+}
 
 /* The workspace in the top row on the page: its tile, its name and its chevron, as tall as Ask beside it. */
 .mf-where-top {
@@ -2767,5 +2771,11 @@ html:root {
 .nb-waits {
   margin: 4px 0 0;
   color: var(--mg-faint);
+  font-size: 12.5px;
+}
+/* Over a step that was right until its code changed: why it is to be answered again, with the index's own mark for it. */
+.mf-again {
+  margin: 4px 0 8px;
+  color: var(--mg-text);
   font-size: 12.5px;
 }

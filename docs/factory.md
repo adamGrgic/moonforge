@@ -44,9 +44,10 @@ A few words, used the same way all through:
   its courses is a workspace, or in the one its files name with `in:` ([0014](decisions/0014-it-comes-with-learning-and-packages-are-workspaces.md)).
   Two packages that give one id two names are refused as they are packed. One that is taken away and put back has its workspace again.
 - **Progress is kept, for every lesson** (`src/progress.ts`). `moonforge.done` holds the lessons done, for the whole app, and one done
-  stays done. `moonforge.right` holds, with each part, the files whose answers were right. A file is taken out of it where an update
-  changed its code. A lesson is done once each of its cells with a check is right. What two windows change at once in either list is put
-  together, so neither loses what the other did.
+  stays done. `moonforge.right` holds, with each part, the files whose answers were right. A step after the first is
+  taken out of it where an update changed its code in more than its comments, and is put in `moonforge.again` beside it until it is right
+  again ([how that is told](languages.md#how-a-lesson-is-held-today)). A lesson is done once each of its cells with a check is right. What
+  two windows change at once in any of these lists is put together, so neither loses what the other did.
 - **A verdict belongs to what it checked** (`said` in `src/bench.ts`). Where the code, what the lesson works on or the check itself was changed
   meanwhile, it is thrown away, and the cell says which.
 - **A check runs inside the learner's own program.** `joined` (`src/program.ts`) puts the lesson's tests after the code. They print `@ok`

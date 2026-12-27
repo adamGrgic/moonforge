@@ -8,7 +8,7 @@ import type { Begins, Component } from './tree.ts';
 import { PICTURES, SETS, shippedIds, Tree } from './tree.ts';
 import { LABS } from './labs.ts';
 import { DOT, numberOf, titleOf } from './names.ts';
-import { DONE, doneIn, markDone, markRight, RIGHT, rightIn } from './progress.ts';
+import { againOf, askAgain, DONE, doneIn, markDone, markRight, RIGHT, rightIn } from './progress.ts';
 import { lessonOf } from './steps.ts';
 import { wordsIn } from './before.ts';
 import { lineOf, ofLine } from './dropping.ts';
@@ -161,8 +161,8 @@ function since(all: readonly Workspace[], offered: Offered, came: readonly strin
   return now;
 }
 /** What a lesson had in the part it stood in, which goes with it to the part it is now: the text kept of each of its pieces (its own
- *  words, its code and its steps') and the drafts beside each, their runs, which of them were right, whether it was open, and its line
- *  among the lessons done. What stays behind is not read again. `open` is false where what is open there stays. */
+ *  words, its code and its steps') and the drafts beside each, their runs, which of them were right or are to be answered again, whether it
+ *  was open, and its line among the lessons done. What stays behind is not read again. `open` is false where what is open there stays. */
 function carry(kept: Kept, from: string, to: string, pieces: readonly Component[], open = true): void {
   const [here, there] = [keptIn(kept, from), keptIn(kept, to)];
   const ids = new Set(pieces.map((one) => one.id));
@@ -173,6 +173,8 @@ function carry(kept: Kept, from: string, to: string, pieces: readonly Component[
     }
   const right = [...rightIn(here.read(RIGHT))].filter((one) => ids.has(one));
   markRight(there, ...right);
+  const held = rightIn(there.read(RIGHT));
+  askAgain(there, ...[...againOf(here)].filter((one) => ids.has(one) && !held.has(one)));
   // Its folder is not there now: the part is the lesson.
   const last = here.read('moonforge.open')?.replace(/^f-/, 'l-') ?? null;
   if (open && last !== null && ids.has(last)) there.write('moonforge.open', last);

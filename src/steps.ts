@@ -80,6 +80,10 @@ export const backSaid = ({ above }: Pick<Back, 'above'>, whose = 'your'): string
 /** Said where a step is not put back, since it is folded still. */
 export const waitsSaid = (name: string): string => `${name} waits for the step above to be right, and is left as it is until then.`;
 
+/** Said of a step that was right until its code changed as it shipped, wherever it is: its line in the index, the step on the page, and
+ *  what the agent is told. It is no longer done, as a step done in the lesson before it (before.ts) still is. */
+export const ANSWER_AGAIN = 'Done before. Its code changed since, so it is to be answered again.';
+
 /** The steps that go on from the one above and wait for it: folded, their code not shown, until the step above is right. */
 export const waitingOf = (steps: readonly Judged[], goesOn: (file: string) => boolean, right: ReadonlySet<string>): Set<string> =>
   new Set(steps.filter((one) => { const above = stepBefore(steps, one.file); return !!above && goesOn(one.file) && !right.has(above.file); }).map((one) => one.file));
