@@ -2,7 +2,8 @@
 
 **This is a design. Of it, six things are built: the CUDA pack, by another decision; how a lesson turned into Python takes the old one's
 place; the start of Python, `runners/python`; how a runner's files come into the build, `scripts/runners.mjs`; the frame, with JavaScript in it
-and Stop; and Python in that frame, in a build that was given its files. That last has not run in a browser yet.** The decision it goes with is
+and Stop; and Python in that frame, in a build that was given its files. That last was tried in Chromium 149 on Linux, and in no other browser
+yet.** The decision it goes with is
 [0032](decisions/0032-every-lesson-runs-in-the-page.md), proposed. The council has read both: [What the council asked of
 it](#what-the-council-asked-of-it-and-what-was-built-since) says what that changed, and holds where a later section says otherwise.
 
@@ -170,8 +171,9 @@ connect-src 'none'; frame-ancestors 'self'
 
 ### How Python starts in it
 
-`runners/python/python.mjs` does what is inside the worker. It has run in Node alone so far. The trial did the same steps in Chromium 149,
-with code that was thrown away.
+`runners/python/python.mjs` does what is inside the worker. The trial did the same steps in Chromium 149, with code that was thrown away. On
+2026-12-27 the app itself was played in Chromium 149, without a window, on Linux under WSL 2: programs that print, compute, break, go round
+without end and take memory without end, in Python and in JavaScript. It was not tried in another browser, nor in the desktop window.
 
 The page knows of Python by the build's list, `runners.json`, and by nothing else (`src/runner/carried.ts`): the list says the folder, the files and
 `starts`, the module that begins it, which is `python.mjs`. A build without Python's files has an empty list, and Python runs on the
@@ -233,15 +235,18 @@ what was gathered and not yet sent is lost, up to 32,767 code units of each.
 **A program in Python that takes memory without end** got 4 GB in Chromium 149 before Python said `MemoryError`. That is too much for many
 computers. So `python.mjs` refuses to let Python's memory grow past 512 MB (`MEMORY`), in the page and in the check alike. No lesson's was over 90
 MB. Python then says its own `MemoryError`, and after it stands "It asked for more than the 512 MB of memory a program may have here." A program that
-catches the error goes on. 512 MB and 1 GB were tried in the trial. What is built now has run with a stand-in for Python in Node, and what it says
-with the computer's own Python. With Pyodide's files, and in a browser, it is still to be run.
+catches the error goes on. 512 MB and 1 GB were tried in the trial. What is built now was run with Pyodide's files, in Node and in
+Chromium 149: the error comes with its line, and the next program runs at once.
 
 **A program in JavaScript that does** can be given no most. In Chromium its frame's process ends at about 2.7 GB, and nobody is told. So while a
 program runs the page asks the frame twice a second whether it is there, which it answers also while a loop goes round in its worker. Where
 nothing is heard from it for three seconds, the page says "The browser ended it, most likely for the memory it took." It opens another frame, with a
 worker for the next run. It says "most likely", since it cannot know. Where the ten seconds are over first and the frame does not answer then,
 both reasons are said. Before each run the frame is asked once as well, so that a program is never handed to one that is gone. These three
-seconds and half seconds were chosen, and not measured. Where the browser keeps the page and the frame in one process, the page ends too.
+seconds and half seconds were chosen, and then held against programs that are only busy: 25 that worked for about nine seconds, in Chromium 149,
+some with a load of 80 to 112 on 32 processors and some in a window that was hidden. The longest silence was 0.6 seconds in front and 1.3
+hidden, and none was told that the browser ended it. Two that did take the memory were told, after 6.5 and 7.0 seconds. Where the browser
+keeps the page and the frame in one process, the page ends too, as it does in Chromium's headless shell.
 
 ## The runners
 
@@ -611,8 +616,8 @@ Each is a card under moonforge-48, and useful if the next never comes.
    what this page could not: does Pyodide start under that policy, how long does it take, how large is it? **Done, on
    2026-12-26.** What came of them: [Python](trials/python.md) and [the translator](trials/translator.md).
 2. **The frame**, with JavaScript in it, Stop, and the line that says what ran. **Done.**
-3. **Python**, and the check with it. LLVM's lessons come with it. **Python is built**, for a build that has its files, and is to be tried in a
-   browser. LLVM's lessons still run on the computer.
+3. **Python**, and the check with it. LLVM's lessons come with it. **Python is built**, for a build that has its files, and was
+   tried in Chromium 149. LLVM's lessons still run on the computer.
 4. **The translator**: C, and CUDA with no card. From here every lesson runs with nothing installed.
 5. **The nine courses**, a card each.
 6. **Windows**, and the download for each system.

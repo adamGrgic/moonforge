@@ -155,7 +155,8 @@ MOONFORGE_RUNNERS_FROM=/where/it/is ./moonforge open
 
 [runner.toml](runners/python/runner.toml) says which files, from where, and their sizes and sums, which the build holds them to. It keeps them, so a
 later build needs no folder named. Without them Python runs as in the table above. A program in the page may take 512 MB of memory and ten
-seconds. This is new, and has not been tried in a browser yet ([docs/one-download.md](docs/one-download.md)).
+seconds. This is new. It was tried in Chromium 149 on Linux, without a window on the desktop, and in no other browser yet
+([docs/one-download.md](docs/one-download.md#how-python-starts-in-it)).
 
 **The app** is its page and a small server of its own in Rust (`server/`), which keeps what you make and runs without any agent.
 
