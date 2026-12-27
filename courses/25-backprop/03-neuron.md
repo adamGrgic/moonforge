@@ -490,9 +490,9 @@ GUESS = [1.5, -0.5]
 ## One number for how wrong
 To learn, a neuron needs one number that says how wrong it is: its **loss**. At 0 it is exactly right.
 
-An **example** is an input and the answer wanted for it. For one example, take what the neuron gave, take away what was wanted, and multiply that difference by itself. So a miss is never below 0, and a big one counts for far more. For many examples, add the losses up.
+An **example** is an input and the answer wanted for it. For one example, take what the neuron gave, take away what was wanted, and multiply that difference by itself. That is the **miss**: never below 0, and far more for a big difference. For many examples, add the misses up.
 
-| Miss | Loss |
+| Difference | Miss |
 |---:|---:|
 | -3 | 9 |
 | -2 | 4 |
@@ -1832,7 +1832,7 @@ Two neurons can. One bends upward to the right, the other upward to the left, an
 
 The engine does not care that there are two. It goes backward from the one loss, and every number of both neurons gets its grad.
 
-> **Then.** Write `model(numbers, x)`, the two neurons added, and `loss_of`, the mean of their misses. Then train all four numbers on the V.
+> **Then.** Write `model(numbers, x)`, the two neurons added, and `loss_of`, the mean of its misses. The loop that then trains all four numbers on the V is written.
 
 ```python start two.py
 # The engine, as parts 1 and 2 made it.
@@ -2330,7 +2330,7 @@ print(f'price = {weight.data:.3f} · size + {bias.data:.3f}')
 ## In square metres
 Here are the same flats as people say them: sizes in square metres, prices in thousands. The same 1000 rounds at a rate of 0.3 now fail. Run it and see how.
 
-A smaller rate keeps the weight from flying off. But then the bias, which is far less steep, needs many thousands of rounds. Machine learning had a way out: make the numbers small before learning, and turn the line back afterwards.
+A smaller rate keeps the weight from flying off. But then the bias, which is far less steep, needs many thousands of rounds. Machine learning had a way out: make the numbers small before learning, and turn the line back afterwards. The line you learn then says `price / 100 = w * (size / 100) + b`. Multiply both sides by 100: what becomes of `w`, and what of `b`?
 
 > **Then.** Write `fitted(flats)`: it trains on sizes and prices in hundreds, and gives back `w` and `b` of the line in square metres and thousands.
 

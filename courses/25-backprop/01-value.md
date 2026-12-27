@@ -4,11 +4,11 @@ joins: nn | Neural networks
 
 # A number and where it came from
 ## A value keeps its past
-In Machine learning you fitted a line to eight flats, `price = 2.976 · size + 0.268`. For that you worked out on paper how the error changes with each of its two numbers. A model with a million numbers needs a million of those.
+In Machine learning you fitted a line to eight flats, `price = 2.976 · size + 0.268`. On paper you worked out how the error changes with each of its two numbers. A million numbers need a million of those.
 
-This course builds an **engine**: a program that does them for any formula. It ends by fitting that same line.
+This course builds an **engine**: a program that does them for any formula. It ends by fitting that line. You wrote a small one in Neural networks, `Value`. Here it is built again, slower: `made_of` is now `made_from`.
 
-To work backwards from an answer, the engine keeps where every number came from. So each number is wrapped in a **value**: the number, the values it was made from, and what made it. `a.add(b)` gives a new value that holds `a` and `b`.
+To work backwards from an answer, it keeps where every number came from. Each number is wrapped in a **value**: the number, the values it was made from, and what made it. `a.add(b)` gives a new value that holds `a` and `b`.
 
 ```diagram
 across
@@ -18,8 +18,6 @@ b[b: -3]:::0 --> m
 m --> d(4, made by +):::2
 c[c: 10]:::0 --> d
 ```
-
-The program is Python, and its comments say how to read a class.
 
 **In practice.** Libraries for deep learning keep the same kind of record, often called a computation graph. Each result knows the operation that made it and what went in, so the library can work backwards from the loss by itself.
 
@@ -151,7 +149,7 @@ table(d)
 
 So two sums can print the same numbers and keep different records. In `shared`, the one value `a` is used three times. In `copies`, three values each hold 2.
 
-> **Then.** Before you run it, write how many rows each table will have. Then write `uses(last, one)`: how many times `one` is taken in, anywhere in the sum that ends in `last`.
+> **Then.** Before you run it, write how many rows each table will have. Then write `uses(last, one)`: how many times `one` is taken in, over all the rows of the table of `last`, where each value has one row.
 
 ```python start shared.py
 class Value:
@@ -399,7 +397,7 @@ for i in range(9):
 ## A step of your own
 Every new step brings its own two slopes, and nothing else changes. Here are two more: `a - b`, and `a / b`.
 
-Work their slopes out on paper first. Move `a` a little, and how far does the result move? Then move `b`. For `a / b`, the slope for `b` is the hard one: try it with numbers, such as 6 / 3 and 6 / 3.1, before you write it down.
+Work their slopes out on paper first. Move `a` a little, and how far does the result move? Then move `b`. For `a / b`, the slope for `b` is the hard one. Write the number `div` gives first. Then put `(36, 2)`, `(36, 3)` and `(36, 6)` among the pairs at the end, and run it. What does trying find for `b` each time, and how does that come from 36 and `b`?
 
 The program prints what you kept beside what trying finds, for both.
 
@@ -504,9 +502,9 @@ def tried(step, x, y):
 
 # The way back
 ## A grad for every value
-In `d = a * b + c`, how does `d` move when `a` moves a little? `a` is two steps away, and no value kept that slope.
+In `d = a * b + c`, how does `d` move when `a` moves a little? `a` is two steps away: no value kept that slope.
 
-So go back one step at a time. Each value gets a **grad**, short for gradient: how many times as far the last value moves as this one, for a small move.
+So go back step by step. Each value gets a **grad**, short for gradient (in Neural networks, its blame): move this value a little, and the last value moves that many times as far.
 
 ```diagram
 across
@@ -520,7 +518,7 @@ ab -- times a --> b[b]:::0
 - The last value's grad is 1: it moves as far as itself.
 - A value hands back, to each value it was made from, **its own grad times the slope it kept**.
 
-Why times? If one value moves the next 3 times as far, and that moves the last 2 times as far, the first moves the last 6 times as far: the **chain rule**.
+Why times? If one value moves the next 3 times as far, and that moves the last 2 times as far, the first moves it 6 times as far: the **chain rule**.
 
 **In practice.** Working the chain rule backwards from the result is called reverse-mode differentiation. It is how neural networks are trained: one pass backwards gives the grad of every weight, however many there are, for a small multiple of the cost of running the network once.
 
@@ -615,7 +613,7 @@ check('a grad of 2 is handed back as 2 times each slope', _of_two, [14, 6])
 check('a value made from nothing hands nothing back, and keeps its grad', _of_nothing, 5)
 ```
 ```done
-Two steps back, and every number knows how it moves the result. No value looked at the whole sum: each knew only its own slopes.
+Two steps back, and every number knows how it moves the result. No value looked at the whole sum: each knew only its own slopes. Each value was used once, so `=` and `+=` come to the same here. Part 2 shows where they do not.
 ```
 ```python answer
 class Value:
