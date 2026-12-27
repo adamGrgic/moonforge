@@ -83,6 +83,39 @@ test('the agent is told where a program runs: in the page, or on their computer 
   assert.match(screenOf(on, about), /## Their program \(Python; run on their computer behind a wall, with no network/);
 });
 
+test('the agent is told that a program is running now, before what the run before it gave, beside the panels and on the page', async () => {
+  const came = (output: string) => ({ stage: 'run', output, errors: '', exit: 0, ms: 12, stopped: null });
+  const now = 'It is running now, and what this run gives is not here yet.';
+  for (const before of [null, 'before', '']) {
+    const on = bench();
+    const file = on.tree.add('program', 'one.js', null, { text: 'x' });
+    on.open(file.id);
+    const told = () => {
+      const page = pageOf(on);
+      assert.ok(page.pieces.some((one) => one.file === file.id), 'its cell is on the page');
+      return [screenOf(on, about), screenOf(on, { ...about, page })];
+    };
+    on.programs.here = { javascript: () => Promise.resolve(came(before ?? '')) };
+    if (before !== null) await on.runProgram();
+    for (const said of told()) assert.ok(!said.includes('running now'), 'nothing runs yet');
+
+    on.programs.here = { javascript: () => Promise.reject(new Error('It did not open.')) };
+    await on.runProgram();
+    for (const said of told()) {
+      assert.ok(!said.includes('running now'), 'one that was refused does not run');
+      assert.match(said, before === null ? /They have not run it yet\./ : /Its last run/);
+    }
+
+    on.programs.here = { javascript: () => new Promise(() => {}) };
+    void on.runProgram();
+    for (const said of told()) {
+      assert.equal(said.split(now).length, 2, 'it is said once');
+      if (before === null) assert.doesNotMatch(said, /Its last run|have not run it/, 'there was no run before');
+      else assert.ok(said.indexOf(now) < said.indexOf('Its last run'), 'and before what the last run gave');
+    }
+  }
+});
+
 test('what it is shown is said to the person in a few words',() => assert.equal(seenIn(bench(), 'bnez t0, loop  # not zero yet? go round again'), 'loop.s · step 0 of 17 · “bnez t0, loop # not zero…”'));
 
 test('the file it is shown is named apart from the rest of the line, with the id that goes to it, and the step stays beside it', () => {

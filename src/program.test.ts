@@ -8,7 +8,7 @@ import type { Came } from './program.ts';
 import { answerOf, endingFor, joined, languageNamed, linesOf, MOST_SEEN, placeSaid, readOutput, seenOf, stepsOf, STOPPED, stoodIn } from './program.ts';
 import { standsOf } from './course/packs.ts';
 import { FIRST, keptIn } from './places.ts';
-import { Programs } from './programs.ts';
+import { Programs, went } from './programs.ts';
 import { verdictOf } from './bench.ts';
 import { partOf } from '../scripts/courses.mjs';
 
@@ -465,6 +465,61 @@ test('where the page could not run it, that is said, and what came of it before 
   assert.equal(await programs.run(JS, '2'), null);
   const { refused, busy, came: had } = programs.of('j');
   assert.deepEqual([refused, busy, had?.output, programs.stops('j')], ['It did not open.', false, 'before', false]);
+});
+
+/** A program in the page that was run once and came to this, with what makes its next run go on without end, or be refused. */
+const ranOnce = async (more: Partial<Came> | null) => {
+  const programs = new Programs(() => {}, () => () => {});
+  programs.enter(store());
+  programs.here = { javascript: () => Promise.resolve(came(more ?? {})) };
+  if (more) await programs.run(JS, '1');
+  return {
+    line: (isOver = true) => went(programs.of('j'), isOver),
+    runs: () => {
+      programs.here = { javascript: () => new Promise(() => {}) };
+      void programs.run(JS, '2');
+    },
+    isRefused: async (why = 'It did not open.') => {
+      programs.here = { javascript: () => Promise.reject(new Error(why)) };
+      await programs.run(JS, '2');
+    },
+  };
+};
+
+test('while a program runs, the line over what the run before it printed or drew says whose that is', async () => {
+  for (const more of [{ output: 'before' }, { output: '@line loss 1 2' }, { output: '@ok one' }, { exit: 1, errors: 'It broke' }, { cut: true }]) {
+    const { line, runs } = await ranOnce(more);
+    assert.match(line(), /^(Ran|It broke) in 12 ms\.$/, 'once it has ended, what stands below is its own');
+    runs();
+    assert.equal(line(), 'Running… Below is the run before.', JSON.stringify(more));
+  }
+});
+
+test('where nothing stands below, a program that runs is said to run and no more', async () => {
+  const first = await ranOnce(null);
+  first.runs();
+  assert.equal(first.line(), 'Running…', 'it is run for the first time');
+  for (const output of ['', '\n', '@result {"a": 1}']) {
+    const { line, runs } = await ranOnce({ output });
+    runs();
+    assert.equal(line(), 'Running…', `the run before printed ${JSON.stringify(output)}, of which nothing is shown`);
+  }
+  const elsewhere = await ranOnce({ output: 'before' });
+  elsewhere.runs();
+  assert.equal(elsewhere.line(false), 'Running…', 'its words are in the column, and not under this line');
+});
+
+test('after a run that was refused, the reason is said, and then whose words stand below, where any do', async () => {
+  const had = await ranOnce({ output: 'before' });
+  await had.isRefused();
+  assert.deepEqual([had.line(), had.line(false)], ['It did not open. Below is the run before.', 'It did not open.']);
+  await had.isRefused('Failed to fetch');
+  assert.equal(had.line(), 'Failed to fetch. Below is the run before.', 'a reason with no stop of its own is given one');
+  for (const more of [null, { output: '' }]) {
+    const none = await ranOnce(more);
+    await none.isRefused();
+    assert.equal(none.line(), 'It did not open.');
+  }
 });
 
 test('a run on the computer says what ran it: the language, what stood in for it, the card, and whether there was a wall', async () => {

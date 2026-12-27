@@ -21,7 +21,8 @@ import type { Print } from './prints.ts';
 import { Prints, TALL, WIDE } from './prints.ts';
 import type { Light } from './shader.ts';
 import { languageNamed } from './program.ts';
-import { Outcome, RunOrStop, went } from './programview.tsx';
+import { went } from './programs.ts';
+import { Outcome, RunOrStop } from './programview.tsx';
 import type { ToolPacks } from './toolpacks.ts';
 import { PackCell } from './toolpackview.tsx';
 import type { Code } from './tree.ts';
@@ -491,7 +492,7 @@ function Programmed({ app, bench, file, name, beside = false }: { app: MoonGlass
           <RunOrStop bench={bench} id={file} onRun={() => void bench.runFile({ id: file, name })} />
         )}
         <p class="mf-says" role="status">
-          {went(ran)}
+          {went(ran, !beside)}
         </p>
       </div>
       {!beside && <Outcome app={app} bench={bench} ran={ran} />}

@@ -5,7 +5,7 @@
 
 import type { TransportModel } from '../../moonglass/src/core/transport.ts';
 import type { By, Came, Prepared, Read, Stand } from './program.ts';
-import { endingOf, LANGUAGES, languageNamed, readOutput, stepsOf, stoodIn } from './program.ts';
+import { endingOf, LANGUAGES, languageNamed, placeSaid, readOutput, stepsOf, stoodIn } from './program.ts';
 import { Playhead } from './playhead.ts';
 import type { Shared } from './shared.ts';
 
@@ -18,6 +18,25 @@ export interface Ran {
   /** Why it was not run. */
   refused: string | null;
 }
+
+const time = (ms: number): string => (ms < 1000 ? `${Math.max(1, Math.round(ms))} ms` : `${(ms / 1000).toFixed(1)} s`);
+
+/** Whether anything is seen of what came of a run: what `Outcome` in programview.tsx draws. */
+const isSeen = ({ came, read }: Ran): boolean => !!came && !!read && (!!read.words || read.drawings.length > 0 || read.cases.length > 0 || !!came.errors.trim() || !!came.cut);
+
+/** How the last run went, in a line. `isOver`: what came of it stands right under the line, which then says so where that is of the run
+ *  before: while another runs, and after one that was refused. */
+export function went(ran: Ran, isOver = false): string {
+  const { came, refused, busy } = ran;
+  const isBefore = isOver && isSeen(ran);
+  if (busy) return isBefore ? 'Running… Below is the run before.' : 'Running…';
+  if (refused) return isBefore ? `${refused}${/[.!?…]$/.test(refused) ? '' : '.'} Below is the run before.` : refused;
+  if (!came) return 'Not run yet.';
+  if (came.stage === 'build') return 'It could not be built.';
+  if (came.stopped) return `Stopped after ${time(came.ms)}${came.by ? placeSaid(came) : ''}.`;
+  return `${came.exit === 0 ? 'Ran' : 'It broke'} in ${time(came.ms)}${came.built_ms ? `, after ${time(came.built_ms)} of building` : ''}${placeSaid(came)}.`;
+}
+
 type Answered = { asks?: string; said?: string; run?: { outcome: Came } };
 export interface Runner {
   send: (said: { code: string; language: string; allow: string[] }) => Promise<Answered>;

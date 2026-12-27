@@ -103,6 +103,8 @@ export interface OnPage {
 const KINDS: Readonly<Record<Code, string>> = { assembly: 'assembly', shader: 'a shader', recipe: 'a recipe', program: 'a program' };
 /** Where a program of this name runs and what it has there, for the agent that writes one. */
 const runsWhere = (bench: Bench, name: string): string => (bench.programs.isHere(name) ? 'run in the page, with only what comes with the language: no network, no files, and nothing of their computer' : 'run on their computer behind a wall, with no network and only what comes with the language');
+/** Said of a program that runs, before what the last run gave, so that the one is not read as the other. */
+const RUNS_NOW = 'It is running now, and what this run gives is not here yet.';
 const ABOUT: Readonly<Record<Exclude<Code, 'program'>, string>> = {
   assembly: 'RISC-V, 32 bits; a simulated processor with memory from 1000 to 1999',
   shader: 'GLSL; a function `colour`, with `time` given, and anything else it draws with, such as a size, a line of its own; `picture(p)` is the colour at p of what the cell above it made, and `pixel` how far one of its pixels is from the next',
@@ -162,9 +164,10 @@ function pageOf(bench: Bench, page: OnPage): string {
     if (piece.kind === 'shader' && piece.file && piece.file === bench.shader?.id) said.push(wrong(bench.shaderProblems).trim());
     if (piece.kind === 'recipe') said.push('The picture under it is after its last line.');
     if (piece.kind === 'program' && piece.file) {
-      const { came, code: ran } = bench.programs.of(piece.file);
+      const { came, code: ran, busy } = bench.programs.of(piece.file);
       const cut = (text: string) => (text.length > 6000 ? `${text.slice(0, 3000)}\n…\n${text.slice(-3000)}` : text).trimEnd();
-      said.push(came ? `Its last run${ran === bench.codeOf(piece.file) ? '' : ', of the code before they changed it'}: ${came.stopped ?? `it ended with ${came.exit} after ${came.ms} ms.`}\n\n\`\`\`\n${cut(came.output)}\n\`\`\`${came.errors.trim() ? `\n\nErrors:\n\n\`\`\`\n${cut(came.errors)}\n\`\`\`` : ''}` : 'They have not run it yet.');
+      if (busy) said.push(RUNS_NOW);
+      if (came || !busy) said.push(came ? `Its last run${ran === bench.codeOf(piece.file) ? '' : ', of the code before they changed it'}: ${came.stopped ?? `it ended with ${came.exit} after ${came.ms} ms.`}\n\n\`\`\`\n${cut(came.output)}\n\`\`\`${came.errors.trim() ? `\n\nErrors:\n\n\`\`\`\n${cut(came.errors)}\n\`\`\`` : ''}` : 'They have not run it yet.');
     }
     return said.filter(Boolean).join('\n\n');
   });
@@ -223,10 +226,11 @@ export function screenOf(bench: Bench, { open, chosen, where, projects = '', als
   if (code.kind === 'recipe') return [...said, recipeOf(bench, code.id)].join('\n\n');
   if (code.kind === 'program') {
     const { name, id } = languageNamed(code.name);
-    const { came, code: ran } = bench.programs.of(code.id);
+    const { came, code: ran, busy } = bench.programs.of(code.id);
     const cut = (text: string) => (text.length > 6000 ? `${text.slice(0, 3000)}\n…\n${text.slice(-3000)}` : text).trimEnd();
     said.push(`## Their program (${name}; ${runsWhere(bench, code.name)})\n\n\`\`\`${id}\n${numbered(bench.codeOf(code.id), new Map())}\n\`\`\``);
-    said.push(came ? `## Its last run${ran === bench.codeOf(code.id) ? '' : ', of the code before they changed it'}\n\n${came.stopped ?? `It ended with ${came.exit} after ${came.ms} ms.`}\n\n\`\`\`\n${cut(came.output)}\n\`\`\`${came.errors.trim() ? `\n\nErrors:\n\n\`\`\`\n${cut(came.errors)}\n\`\`\`` : ''}` : 'They have not run it yet.');
+    if (busy) said.push(RUNS_NOW);
+    if (came || !busy) said.push(came ? `## Its last run${ran === bench.codeOf(code.id) ? '' : ', of the code before they changed it'}\n\n${came.stopped ?? `It ended with ${came.exit} after ${came.ms} ms.`}\n\n\`\`\`\n${cut(came.output)}\n\`\`\`${came.errors.trim() ? `\n\nErrors:\n\n\`\`\`\n${cut(came.errors)}\n\`\`\`` : ''}` : 'They have not run it yet.');
     return said.join('\n\n');
   }
   const next = program && now && now.stopped === null ? program.instructions[now.pc / 4]!.line : 0;
