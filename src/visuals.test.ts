@@ -79,6 +79,28 @@ test('no shipped diagram is cut off in a column of 620 px', () => {
   assert.deepEqual(cut, [], 'each of these is cut off: shorten its words, or write it across where that is narrower');
 });
 
+/** The parts of a laid out diagram's height that no box and no link stands in, from and to, but for the kit's margin of 8 px. */
+const emptyIn = (laid: ReturnType<typeof layDiagram>): [number, number][] => {
+  const drawn = [...laid.nodes.map((one) => [one.y, one.y + one.height]), ...laid.edges.map((one) => one.points.map(([, y]) => y!)).map((ys) => [Math.min(...ys), Math.max(...ys)])];
+  const empty: [number, number][] = [];
+  let at = 0;
+  for (const [from, to] of [...drawn, [laid.height, laid.height]].sort((a, b) => a[0]! - b[0]!)) {
+    if (from! - at > 8.5) empty.push([Math.round(at), Math.round(from!)]);
+    at = Math.max(at, to!);
+  }
+  return empty;
+};
+const GRASS = () => readDiagram(visualsIn(course('1-reason/03-logic.md')).find((one) => one.kind === 'diagram' && /the grass is icy/.test(one.text))!.text).diagram!;
+
+test('no part of the height of the diagram that proves the grass is icy is empty, laid out downward', () => {
+  assert.deepEqual(emptyIn(layDiagram({ ...GRASS(), direction: 'down' }, estimated)), []);
+});
+
+// The kit makes it 433 px tall and stands its first box at 147 px: to be mended in the kit, and this is a plain test again once it is.
+test('no part of the height of the diagram that proves the grass is icy is empty, laid out across', { todo: 'the kit leaves the top of it empty' }, () => {
+  assert.deepEqual(emptyIn(layDiagram({ ...GRASS(), direction: 'right' }, estimated)), []);
+});
+
 test('a text cell’s visual blocks, tables and images are not among its words, and an image alone on its line is a figure with its caption', () => {
   const words = 'Read this.\n\n```diagram\na --> b\n```\n\n| n | cost |\n|---|---|\n| 1 | 2 |\n\n![A heap](figures/heap.svg)\n\n```sim\n// It plays.\nsimContract({})\n```\n\n> **Try it.** Do.';
   assert.deepEqual(visualsIn(words).map((one) => one.kind), ['diagram', 'sim']);
