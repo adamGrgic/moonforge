@@ -8,6 +8,7 @@ import { lineOf } from '../dropping.ts';
 import { keptIn, Places, treeIn } from '../places.ts';
 import { answerOf } from '../program.ts';
 import { markDone } from '../progress.ts';
+import type { Pack } from '../course/packs.ts';
 import { packsOf } from '../course/packs.ts';
 import { packed, partOf } from '../../scripts/courses.mjs';
 import { screenOf } from '../seen.ts';
@@ -174,7 +175,7 @@ test('from the empty hall through both lessons: an order nobody has read, the le
 // ——— The package beside the app, and not ———
 
 const course = (id: string, name: string, step: string, data: string) => partOf(`workspace: ${id} | ${name}
-in: factory | Factory
+in: factoryhall | Factory
 project: ${id}1 | 1 · First
 
 # A lesson of ${id}
@@ -236,6 +237,31 @@ test('an install with work in it is given Factory beside it, and the package tak
   // Back beside the app, it is there again, and so is the choice.
   assert.deepEqual(spaces(new Places(store(held), PACKAGE, { known: true })), ['AI Fundamentals', 'Factory']);
   assert.equal(chosenIn(store(held)).made, true);
+});
+
+test('beside a package whose workspace has the id factory, which people have already, Factory is another, and the hall is in it', () => {
+  const FACTORY = { id: 'factory', name: 'Computing, seen in a factory' };
+  const belts: Pack[] = [{ ...FACTORY, in: FACTORY, parts: [{ id: 'fbelt1', name: '1 · Belts', lessons: [] }] }];
+  teach([...belts, ...PACKAGE], true);
+  /** The workspace of each lesson that builds a step of the hall. */
+  const hallIn = (places: Places) => {
+    const now = new Standings({ kept: store(), factory: () => CAR, roles: () => ROLES, workspaces: () => places.workspaces, treeOf: (part) => treeIn(store(), part) }).now()!;
+    return now.lessons.map(({ part }) => places.workspaces.find((one) => one.projects.some((each) => each.parts.some(({ id }) => id === part)))!.name);
+  };
+  const held = new Map<string, string>();
+  const first = new Places(store(held), belts, { known: true });
+  first.goTo('fbelt1');
+  const before = structuredClone(first.workspaces);
+  const places = new Places(store(held), [...belts, ...PACKAGE], { known: true });
+  assert.deepEqual(spaces(places), ['AI Fundamentals', FACTORY.name, 'Factory']);
+  assert.deepEqual([places.workspaces.slice(0, 2), places.workspace.name], [before, FACTORY.name], 'what they have is as it was, and open');
+  assert.deepEqual(hallIn(places), ['Factory', 'Factory']);
+  // Whoever opened the app while both packages gave that id has the hall's projects in the other's workspace, until this one says its own.
+  const mixed = new Map<string, string>();
+  new Places(store(mixed), [...belts, ...PACKAGE.map((one) => ({ ...one, in: { id: 'factory', name: 'Factory' } }))], { known: true }).goTo('fread1');
+  const parted = new Places(store(mixed), [...belts, ...PACKAGE], { known: true });
+  assert.deepEqual([spaces(parted), parted.workspaces[1]], [spaces(places), { ...before[1]!, last: FACTORY.id }]);
+  assert.deepEqual([hallIn(parted), parted.workspace.name, parted.part.id], [['Factory', 'Factory'], 'Factory', 'fread1']);
 });
 
 test('a lesson run before a factory was chosen works on the one that ships, and that is then chosen', async () => {

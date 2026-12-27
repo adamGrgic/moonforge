@@ -109,26 +109,53 @@ const held = (came: readonly string[] = []): string[] => (came.includes(LESSONS_
  *  made of the parts it had while it was a project of its own (docs/decisions/0024). */
 const given = ({ part, was = [] }: Offered[number], came: readonly string[]): boolean => came.includes(part.id) || was.some((one) => came.includes(one));
 /** What somebody has been given, with what they had before: the parts' ids. */
-const cameWith = (offered: Offered, before: readonly string[] = []): string[] => [...new Set([APART, FUNDAMENTALS, ONE_SERIES, ...before, ...movesOf(offered).map(({ mark }) => mark), ...offered.map(({ part }) => part.id)])];
+const cameWith = (offered: Offered, before: readonly string[] = []): string[] => [...new Set([APART, FUNDAMENTALS, ONE_SERIES, ...before, ...movesOf(offered).flatMap(({ mark, into }) => [mark, spaceMark(into.id)]), ...offered.map(({ part }) => part.id)])];
+/** Said among what came, once a workspace of its own was given: what is of it goes there once, and never where somebody deleted it. */
+const spaceMark = (id: string): string => `space:${id}`;
+/** What went with a package that was taken away, and is offered again now: a part that was given and is not here, and that the record of
+ *  what ships has let go of. One the person deleted is in that record still, and does not come back (`takeUp`), nor does one they have
+ *  in the part it was made of. */
+const broughtBack = (offered: Offered, all: readonly Workspace[], came: readonly string[] = [], record: Shipped | null): ReadonlySet<string> => {
+  if (!record) return new Set();
+  const [here, had] = [new Set(all.flatMap((one) => one.projects).flatMap((one) => one.parts).map((one) => one.id)), held(came)];
+  return new Set(offered.filter(({ part: { id }, was = [] }) => came.includes(id) && !record.parts[id] && !here.has(id) && !was.some((one) => had.includes(one))).map(({ part }) => part.id));
+};
 const ofPacks = (packs: readonly Pack[]): Offered => packs.flatMap(({ id, name, parts, in: space }) => parts.map((part) => ({ project: { id, name }, part: { id: part.id, name: part.name, begins: part.id }, ...(space ? { in: space } : {}), ...(part.was ? { was: part.was } : {}) })));
-/** What came and was not given yet, put in: a part goes to the project it is of, wherever that is, and a new project to the workspace it
- *  says, made where it is not there, or else to Learning. */
+/** Something put before the first of these that ships after it, or at their end: `order` is the place of each in what ships, -1 for one of
+ *  the person's own. */
+const inPlace = <T extends { id: string }>(all: readonly T[], one: T, order: (id: string) => number): T[] => {
+  const at = all.findIndex((each) => order(each.id) > order(one.id));
+  return again(all, one, at < 0 ? all.length : at);
+};
 /** A part as it is given: one numbered as it ships is numbered by its place among the parts it joins, as where one before it in what
  *  ships, such as GPUs' first lessons, stands in the first part instead. */
 const placed = (part: Part, among: readonly Part[]): Part => (numberOf(part.name) ? { ...part, name: `${among.length + 1}${DOT}${titleOf(part.name)}` } : part);
-function since(all: readonly Workspace[], offered: Offered, came: readonly string[] = []): Workspace[] {
+/** What came and was not given yet, put in: a part goes to the project it is of, wherever that is, and a new project to the workspace it
+ *  says, made where it is not there, or else to Learning. What went with its package and is `back` is given again, at its place among
+ *  what ships. */
+function since(all: readonly Workspace[], offered: Offered, came: readonly string[] = [], back: ReadonlySet<string> = new Set()): Workspace[] {
   let now = [...all];
   const holding = (project: string) => now.find((one) => one.projects.some((each) => each.id === project));
+  const partAt = (id: string) => offered.findIndex((one) => one.part.id === id);
+  const projectAt = (id: string) => offered.findIndex((one) => one.project.id === id);
+  /** A part among those of its project: one that is back at its place, with the number of that place, and one that is new at the end. */
+  const joined = (parts: readonly Part[], part: Part): Part[] => {
+    if (!back.has(part.id)) return [...parts, placed(part, parts)];
+    const next = inPlace(parts, part, partAt);
+    return next.map((one, at) => (one === part ? placed(part, next.slice(0, at)) : one));
+  };
   for (const one of offered) {
     const { project, part, in: space } = one;
-    if (given(one, came)) continue;
+    if (!back.has(part.id) && given(one, came)) continue;
     const holder = holding(project.id);
-    if (holder) now = now.map((one) => (one === holder ? { ...one, projects: one.projects.map((each) => (each.id === project.id ? { ...each, parts: [...each.parts, placed(part, each.parts)] } : each)) } : one));
-    // A project that was deleted is not made again; first lessons that a person has in the first part say nothing of that.
-    else if (!offered.some((each) => each.project.id === project.id && given(each, came.filter((one) => one !== FIRST)))) {
+    const siblings = offered.filter((each) => each.project.id === project.id);
+    if (holder) now = now.map((one) => (one === holder ? { ...one, projects: one.projects.map((each) => (each.id === project.id ? { ...each, parts: joined(each.parts, part) } : each)) } : one));
+    // A project that was deleted is not made again, and one that went with its package is; first lessons that a person has in the first
+    // part say nothing of that.
+    else if (siblings.some((each) => back.has(each.part.id)) || !siblings.some((each) => given(each, came.filter((one) => one !== FIRST)))) {
       const made: Project = { ...project, parts: [placed(part, [])], last: part.id };
       const into = now.find((one) => one.id === (space ?? HOME).id) ?? (space ? null : now[0]);
-      now = into ? now.map((one) => (one === into ? { ...one, projects: [...one.projects, made] } : one)) : [...now, { ...space!, projects: [made], last: made.id }];
+      now = into ? now.map((one) => (one === into ? { ...one, projects: back.has(part.id) ? inPlace(one.projects, made, projectAt) : [...one.projects, made] } : one)) : [...now, { ...space!, projects: [made], last: made.id }];
     }
   }
   return now;
@@ -269,22 +296,35 @@ const movesOf = (offered: Offered): Move[] => [
   ...offered.flatMap(({ project, in: into }) => (into ? [{ project: project.id, into, mark: `in:${project.id}` }] : [])),
 ].filter((one, at, all) => all.findIndex((each) => each.project === one.project) === at);
 
+/** Whether what is of a workspace that was never given stands in the workspace of another package: both gave one id, and the first of them
+ *  named it. All that was given of it is there, beside what is that one's own. */
+function strayed(id: string, all: readonly Workspace[], moves: readonly Move[], came: readonly string[] = []): boolean {
+  if (came.includes(spaceMark(id)) || all.some((one) => one.id === id)) return false;
+  const given = moves.filter((one) => one.into.id === id && came.includes(one.mark));
+  return given.length > 0 && all.some((space) => {
+    const has = ({ project }: Move) => space.projects.some((one) => one.id === project);
+    return given.every(has) && moves.some((one) => one.into.id === space.id && has(one));
+  });
+}
+
 /** A project that is in a workspace with others, where it now has one of its own, goes there with all that was made in it: rocketfactory,
- *  and a course of a package that was given to Learning before packages were workspaces. Once each, and not where it was deleted or
- *  somebody has a workspace of that name already. Whoever was in it is in it still. */
+ *  a course of a package that was given to Learning before packages were workspaces, and one that was given to another package's
+ *  (`strayed`). Once each, and not where it was deleted or somebody has a workspace of that name already. Whoever was in it is in it
+ *  still. */
 function ownSpace({ at, all, came }: All, moves: readonly Move[]): All {
   let now = { at, all, came };
   for (const { project, into, mark } of moves) {
-    if (came?.includes(mark) || now.all.some((one) => one.id !== into.id && one.name.toLowerCase() === into.name.toLowerCase())) continue;
+    if ((came?.includes(mark) && !strayed(into.id, all, moves, came)) || now.all.some((one) => one.id !== into.id && one.name.toLowerCase() === into.name.toLowerCase())) continue;
     const from = now.all.find((one) => one.id !== into.id && one.projects.length > 1 && one.projects.some((each) => each.id === project));
     if (!from) continue;
     const moved = from.projects.find((one) => one.id === project)!;
     const rest = from.projects.filter((one) => one !== moved);
     const left = now.all.map((one) => (one === from ? { ...one, projects: rest, last: one.last === moved.id ? rest[0]!.id : one.last } : one));
     const there = left.find((one) => one.id === into.id);
+    const open = now.at === from.id && from.last === moved.id;
     now = {
-      at: now.at === from.id && from.last === moved.id ? into.id : now.at,
-      all: there ? left.map((one) => (one === there ? { ...one, projects: [...one.projects, moved] } : one)) : [...left, { ...into, projects: [moved], last: moved.id }],
+      at: open ? into.id : now.at,
+      all: there ? left.map((one) => (one === there ? { ...one, projects: [...one.projects, moved], last: open ? moved.id : one.last } : one)) : [...left, { ...into, projects: [moved], last: moved.id }],
       came,
     };
   }
@@ -328,13 +368,18 @@ function readBefore(kept: Kept, text: string | null, offered: Offered): All | nu
   }
 }
 
-function read(kept: Kept, offered: Offered): All {
+/** `record` is what shipped when it was last taken, where what ships now is known: what is back since is then given again, and written at
+ *  once, so that the record never has what the person has not. */
+function read(kept: Kept, offered: Offered, record: Shipped | null = null): All {
   try {
     const said = JSON.parse(kept.read(KEY) ?? '') as All;
     const all = said.all.filter((one) => isOne(one) && Array.isArray(one.projects)).map((one): Workspace => ({ ...one, projects: one.projects.filter(isProject) })).filter((one) => one.projects.length > 0);
     if (all.length) {
       const spaced = ownSpace({ at: all.some((one) => one.id === said.at) ? said.at : all[0]!.id, all: renamedHome(all, said.came), came: said.came }, movesOf(offered));
-      return unfolding(kept, { ...spaced, all: since(spaced.all, offered, held(said.came)), came: cameWith(offered, said.came) }, said.came, offered);
+      const back = broughtBack(offered, spaced.all, said.came, record);
+      const now = { ...spaced, all: since(spaced.all, offered, held(said.came), back), came: cameWith(offered, said.came) };
+      if (back.size) kept.write(KEY, JSON.stringify(now));
+      return unfolding(kept, now, said.came, offered);
     }
   } catch {
     /* nothing kept so yet, or nothing that can be read */
@@ -376,7 +421,7 @@ export class Places {
   constructor(kept: Kept, packs: readonly Pack[] = [], { known = false }: { known?: boolean } = {}) {
     this.kept = kept;
     this.offered = [...LESSONS, ...SINCE, ...ofPacks(packs)];
-    this.now = read(kept, this.offered);
+    this.now = read(kept, this.offered, known ? readShipped(kept.read(SHIPPED)) : null);
     if (known) this.stepsNamed();
     if (known) this.takeUp();
   }
@@ -432,6 +477,8 @@ export class Places {
     for (const [id, one] of Object.entries(record.parts)) {
       if (offered.has(id) || one.gone) continue;
       const part = parts().find((each) => each.id === id);
+      // One they were given and deleted stays in the record, so that it is not given again as its package is put back.
+      if (!part && this.now.came?.includes(id)) continue;
       const tree = part && treeIn(this.kept, part);
       if (part && (tree!.all.some((each) => each.kind !== 'conversation') || keptIn(this.kept, id).read('moonforge.open') !== null)) record.parts[id] = { ...one, gone: true };
       else {

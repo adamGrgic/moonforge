@@ -13,7 +13,8 @@
 //
 //   workspace: dsa | Data structures and algorithms
 //   project: dsa1 | 1 · What things cost
-//   in: road | Road to a job                        the workspace it is in, where that is not the one --apart or Learning gives
+//   in: road | Road to a job                        the workspace it is in, where that is not the one --apart or Learning gives. Two
+//                                                   packages that give one id two names are refused: one id is one workspace
 //   joins: prob | Probability and statistics        the project it is one part of, where it is not a project of its own: it is one
 //                                                   part there, named after the course and numbered after those before it, and its
 //                                                   own parts are numbered folders in it. A project no course of its own makes is
@@ -342,12 +343,35 @@ const placeOf = (id) => /^(.+)-py$/.exec(id)?.[1];
 const program = ({ file, start, tests, expect, done }) => ({ file, start, ...(tests ? { tests } : {}), ...(expect ? { expect } : {}), ...(done ? { done } : {}) });
 const handed = ({ id, title, lesson, steps = [], examples = [], figures, hall, ...first }, group) => ({ id, title, lesson, ...program(first), ...(hall ? { hall } : {}), ...(steps.length ? { steps: steps.map((step) => ({ id: step.id, ...program(step.on ? { ...step, start: step.own } : step), ...(step.on ? { on: true } : {}) })) } : {}), ...(examples.length ? { examples: examples.map(({ id: own, file, start }) => ({ id: own, file, start })) } : {}), ...(figures ? { figures } : {}), ...(group ? { group } : {}), ...(placeOf(id) ? { was: placeOf(id) } : {}) });
 
+/** The folder of the package a file of a course is in: the one its courses/ is in; null where it is in no folder of that name. */
+const packageOf = (file) => {
+  let at = dirname(resolve(file));
+  while (basename(at) !== 'courses' && dirname(at) !== at) at = dirname(at);
+  return basename(at) === 'courses' ? dirname(at) : null;
+};
+/** Where two packages give one workspace two names, why they cannot be packed, in a sentence; null where none do. The app finds a workspace
+ *  by its id, so the second would be put into the first, and its own name would be nowhere. */
+function twiceNamed(parts) {
+  const first = new Map();
+  for (const { file, in: space } of parts) {
+    const from = space && packageOf(file);
+    if (!from) continue;
+    const had = first.get(space.id);
+    if (!had) first.set(space.id, { from, name: space.name });
+    else if (had.from !== from && had.name !== space.name)
+      return `${basename(had.from)} and ${basename(from)} both give the workspace id ${space.id}, the first with the name "${had.name}" and the second with the name "${space.name}". One id is one workspace: give the one that people do not have yet another id, in the line "in: id | Name" of each of its files, or write the same name in both.`;
+  }
+  return null;
+}
+
 /** The courses as the app is given them, each a project with its parts. A course that joins a project is one part of it, after the parts
  *  before it there and those the app gives it itself (`gives`, by the project's id): named after the course, holding its lessons, and
  *  where it has several parts each is a numbered folder of them. That part's id is the course's, and it says the ids of the parts it was
  *  made of (`was`), so that whoever was given those is not given it again, and a part they have of one still finds its lessons. A lesson
  *  that takes another's place is given with what that one ever shipped with (`earlier`, by the old one's id), where that is known. */
 export function packed(parts, gives = {}, earlier = {}) {
+  const two = twiceNamed(parts);
+  if (two) throw new Error(two);
   const courses = new Map();
   for (const { workspace, part, in: space, joins } of parts) {
     if (!courses.has(workspace.id)) courses.set(workspace.id, { ...workspace, ...(space ? { in: space } : {}), ...(joins ? { joins } : {}), parts: [] });
@@ -751,10 +775,18 @@ if (process.argv[1]?.endsWith('courses.mjs')) {
     });
     const folders = [...here, ...apart];
     const { GIVEN } = await import('../src/places.ts');
+    let courses;
+    try {
+      courses = packed(kept, GIVEN, earlierIn(folders));
+    } catch (error) {
+      // What was packed before stays as it is.
+      console.error(`courses: ${error.message}`);
+      process.exit(1);
+    }
     mkdirSync(join(into, '..'), { recursive: true });
     // A factory comes with a package alone: without one the index says nothing of it.
     const hall = hallIn(apart);
-    writeFileSync(into, JSON.stringify({ courses: packed(kept, GIVEN, earlierIn(folders)), stands: standsIn(folders), ...(hall ? { hall } : {}) }));
+    writeFileSync(into, JSON.stringify({ courses, stands: standsIn(folders), ...(hall ? { hall } : {}) }));
   } else if (way === 'check') {
     const at = rest.indexOf('--only');
     const folders = at < 0 ? rest : rest.slice(0, at);
