@@ -364,6 +364,16 @@ test('taken, the earlier text can be gone back to; kept, the line goes and does 
   assert.deepEqual(open().update.map((one) => [one.field, one.mine, one.theirs]), [['words', 'My words.', 'Newest words.']], 'a newer version that changes the same again says so again');
 });
 
+test('each text an update puts in, and each its Undo puts back, is told to what is not drawn from the bench', () => {
+  const bench = bothChanged('u36').open();
+  const told: [string, string][] = [];
+  bench.onWritten = (id, text) => void told.push([id, text]);
+  const back = bench.settleUpdate(true)!;
+  assert.deepEqual(told.splice(0).filter(([id]) => id === 'u36-a'), [['u36-a', 'print("newer")']]);
+  back();
+  assert.deepEqual(told.filter(([id]) => id === 'u36-a'), [['u36-a', 'my code']]);
+});
+
 test('a lesson with nothing to settle has no line', () => {
   const [A, B] = abc('u32');
   ships('u32', A, B);
