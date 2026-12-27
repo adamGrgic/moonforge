@@ -1,5 +1,5 @@
 // What a text cell shows besides its words, drawn by moonglass in its place (visuals.ts says how each is read): a diagram laid out by
-// `DiagramView`, turned downward where across would be cut off in its column (`FittedDiagram`), a table its reader may see as a chart
+// `DiagramView`, turned downward where across would be cut off in its column and downward is narrower (`FittedDiagram`), a table its reader may see as a chart
 // (Prose's `charts`), a simulation of the contract played in a frame of no origin with the kit's transport and parameters (`PageFrame`,
 // in the player of decision 0027), and a figure of the course with its caption.
 
@@ -9,7 +9,7 @@ import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import type { ProseFence, ProseProps } from '../../moonglass/src/preact/index.ts';
 import { DiagramView, PageFrame } from '../../moonglass/src/preact/index.ts';
 import { refusedHeard } from './contract.ts';
-import { acrossWidth, asFigures, DIAGRAM_TEXT, drawnIn, idsIn, inked, inkFor, readDiagram, simSays } from './visuals.ts';
+import { asFigures, DIAGRAM_TEXT, drawnIn, idsIn, inked, inkFor, readDiagram, simSays, widthsOf } from './visuals.ts';
 
 /** A lesson that another leans on, by its id: its name, and what opens it; null where no course here has it. */
 export type Leans = (lesson: string) => { name: string; open: () => void } | null;
@@ -75,7 +75,7 @@ const measurer = (size: number, family: string) => (label: string) => {
 
 /**
  * A diagram of a lesson's words, drawn by the kit in its column. One written across that would be cut off there, scrolled
- * sideways, is turned downward (`drawnIn`), and across again as its column widens to hold it. Its column and its words' size
+ * sideways, is turned downward where that is narrower (`drawnIn`), and across again as its column widens to hold it. Its column and its words' size
  * are read where it stands, by a line of no height just before it, as the kit reads them. Its code and what Ask is told of it
  * are its text, as written.
  */
@@ -98,8 +98,8 @@ function FittedDiagram({ text, app }: { text: string; app: MoonGlass }) {
     sized.observe(element);
     return () => sized.disconnect();
   }, []);
-  const across = useMemo(() => (read ? acrossWidth(read, measurer(look.size, look.family)) : 0), [read, look]);
-  const shown = useMemo(() => (read ? drawnIn(read, across, column, look.size) : null), [read, across, column, look.size]);
+  const widths = useMemo(() => (read ? widthsOf(read, measurer(look.size, look.family)) : null), [read, look]);
+  const shown = useMemo(() => (read && widths ? drawnIn(read, widths, column, look.size) : null), [read, widths, column, look.size]);
   return (
     <>
       <div ref={line} aria-hidden="true" style={{ height: 0 }} />

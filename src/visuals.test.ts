@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { diagramSaid, diagramWidth, layDiagram } from '../../moonglass/src/core/diagram.ts';
-import { acrossWidth, asFigures, DIAGRAM_TEXT, diagramWords, drawnIn, FIGURE_INK, INK, inked, inkedSvg, inkFor, isFigureAddress, svgAddress, figuresIn, isOwnFigure, learnIn, readDiagram, simProblems, simSays, simWords, visualsIn, withoutVisuals } from './visuals.ts';
+import { asFigures, DIAGRAM_TEXT, diagramWords, drawnIn, FIGURE_INK, INK, inked, inkedSvg, inkFor, isFigureAddress, svgAddress, figuresIn, isOwnFigure, learnIn, readDiagram, simProblems, simSays, simWords, visualsIn, widthsOf, withoutVisuals } from './visuals.ts';
 
 const course = (file: string) => readFileSync(join(import.meta.dirname, '..', 'courses', file), 'utf8');
 /** The first block of a kind in a course's file, as a lesson writes it. */
@@ -36,47 +36,110 @@ const estimated = (label: string) => ({ width: label.length * DIAGRAM_TEXT * 0.5
 /** Whether all of a diagram is in sight in a column so wide: as the page turns it, the kit draws it without scrolling. */
 const whole = (text: string, column: number): boolean => {
   const { diagram } = readDiagram(text);
-  const shown = drawnIn(diagram!, acrossWidth(diagram!, estimated), column, DIAGRAM_TEXT);
+  const shown = drawnIn(diagram!, widthsOf(diagram!, estimated), column, DIAGRAM_TEXT);
   return !diagramWidth(layDiagram(shown, estimated).width, column, DIAGRAM_TEXT).scrolls;
 };
 const ACROSS = 'across\ntitle: A long row\na[The first of five steps] --> b[The second of five steps] --> c[The third of five steps] --> d[The fourth of five steps] --> e[The last of the five steps]';
 
 test('a diagram across that does not fit its column is laid out downward, and across again where it fits', () => {
   const { diagram } = readDiagram(ACROSS);
-  const across = acrossWidth(diagram!, estimated);
+  const widths = widthsOf(diagram!, estimated);
+  const { across } = widths;
   assert.ok(across > 1000, `it is ${across} px wide across`);
-  const at = (column: number) => drawnIn(diagram!, across, column, DIAGRAM_TEXT).direction;
+  const at = (column: number) => drawnIn(diagram!, widths, column, DIAGRAM_TEXT).direction;
   assert.deepEqual([at(1400), at(620), at(340), at(1400)], ['right', 'down', 'down', 'right'], 'it follows its column as that narrows and widens');
   // Exactly where the kit would begin to scroll it across, and at no other width, it turns: one width always draws it one way.
   const turns = [...Array(1600).keys()].filter((column) => column > 0 && at(column) !== at(column + 1));
   assert.equal(turns.length, 1, `it turns at ${turns.join(', ')} px`);
   assert.deepEqual([diagramWidth(across, turns[0]!, DIAGRAM_TEXT).scrolls, diagramWidth(across, turns[0]! + 1, DIAGRAM_TEXT).scrolls], [true, false]);
   // Turned, it is the same diagram: its things, its links and its name, said as they were.
-  const turned = drawnIn(diagram!, across, 340, DIAGRAM_TEXT);
+  const turned = drawnIn(diagram!, widths, 340, DIAGRAM_TEXT);
   assert.deepEqual({ ...turned, direction: 'right' }, diagram);
   assert.equal(diagramSaid(turned), diagramSaid(diagram!));
   assert.ok(layDiagram(turned, estimated).width < across);
   // One written downward is left as it is written, at any width.
   const down = readDiagram('a[One] --> b[Two]').diagram!;
-  assert.equal(drawnIn(down, acrossWidth(down, estimated), 10, DIAGRAM_TEXT), down);
+  assert.equal(drawnIn(down, widthsOf(down, estimated), 10, DIAGRAM_TEXT), down);
 });
 
 test('one that fits made smaller stays across', () => {
   const { diagram } = readDiagram('across\na[One step] --> b[Another step] --> c[A third step]');
-  const across = acrossWidth(diagram!, estimated);
+  const widths = widthsOf(diagram!, estimated);
+  const { across } = widths;
   const column = Math.ceil(across * 0.8);
   assert.deepEqual(diagramWidth(across, column, DIAGRAM_TEXT), { width: column, scrolls: false }, 'the kit draws it made smaller');
-  assert.equal(drawnIn(diagram!, across, column, DIAGRAM_TEXT).direction, 'right');
-  assert.equal(drawnIn(diagram!, across, across + 100, DIAGRAM_TEXT).direction, 'right', 'and as it is where it fits');
+  assert.equal(drawnIn(diagram!, widths, column, DIAGRAM_TEXT).direction, 'right');
+  assert.equal(drawnIn(diagram!, widths, across + 100, DIAGRAM_TEXT).direction, 'right', 'and as it is where it fits');
 });
 
-test('no shipped diagram is cut off in a column of 620 px', () => {
+test('one that would be as wide or wider turned downward stays across, and scrolls where it does not fit', () => {
+  const { diagram } = readDiagram(['across', ...['first', 'second', 'third', 'fourth', 'last'].map((one) => `root[Root] --> ${one}[The ${one} of the five things under it]`)].join('\n'));
+  const widths = widthsOf(diagram!, estimated);
+  assert.ok(widths.down > widths.across, `it is ${widths.across} px wide across, and ${widths.down} px downward`);
+  assert.equal(diagramWidth(widths.across, 200, DIAGRAM_TEXT).scrolls, true, 'it does not fit a narrow column');
+  for (let column = 1; column <= 1600; column += 1) assert.equal(drawnIn(diagram!, widths, column, DIAGRAM_TEXT), diagram, `in a column of ${column} px`);
+  // As wide either way, nothing is won by turning it; a pixel narrower downward, it turns.
+  assert.equal(drawnIn(diagram!, { across: 900, down: 900 }, 200, DIAGRAM_TEXT), diagram);
+  assert.equal(drawnIn(diagram!, { across: 900, down: 899 }, 200, DIAGRAM_TEXT).direction, 'down');
+});
+
+/** Every diagram in the courses' files: its text, and its file with its name. */
+const shipped = () => {
   const root = join(import.meta.dirname, '..', 'courses');
   const lessons = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((one) => (one.isDirectory() ? lessons(join(dir, one.name)) : one.name.endsWith('.md') ? [join(dir, one.name)] : []));
-  const diagrams = lessons(root).flatMap((file) => visualsIn(readFileSync(file, 'utf8')).filter((one) => one.kind === 'diagram').map((one) => ({ file: file.slice(root.length + 1), text: one.text })));
+  const diagrams = lessons(root).flatMap((file) => visualsIn(readFileSync(file, 'utf8')).filter((one) => one.kind === 'diagram').map(({ text }) => ({ text, name: `${file.slice(root.length + 1)}: ${readDiagram(text).diagram?.name ?? text.split('\n')[0]}` })));
   assert.ok(diagrams.length > 150, `${diagrams.length} diagrams were found`);
-  const cut = diagrams.filter((one) => !whole(one.text, 620)).map((one) => `${one.file}: ${readDiagram(one.text).diagram?.name ?? one.text.split('\n')[0]}`);
+  return diagrams;
+};
+
+test('no shipped diagram is cut off in a column of 620 px', () => {
+  const cut = shipped().filter((one) => !whole(one.text, 620)).map((one) => one.name);
   assert.deepEqual(cut, [], 'each of these is cut off: shorten its words, or write it across where that is narrower');
+});
+
+/** The parts of a laid out diagram's height that no box and no link stands in, from and to, but for the kit's margin of 8 px. */
+const emptyIn = (laid: ReturnType<typeof layDiagram>): [number, number][] => {
+  const drawn = [...laid.nodes.map((one) => [one.y, one.y + one.height]), ...laid.edges.map((one) => one.points.map(([, y]) => y!)).map((ys) => [Math.min(...ys), Math.max(...ys)])];
+  const empty: [number, number][] = [];
+  let at = 0;
+  for (const [from, to] of [...drawn, [laid.height, laid.height]].sort((a, b) => a[0]! - b[0]!)) {
+    if (from! - at > 8.5) empty.push([Math.round(at), Math.round(from!)]);
+    at = Math.max(at, to!);
+  }
+  return empty;
+};
+const GRASS = () => readDiagram(visualsIn(course('1-reason/03-logic.md')).find((one) => one.kind === 'diagram' && /the grass is icy/.test(one.text))!.text).diagram!;
+
+test('no part of the height of the diagram that proves the grass is icy is empty, laid out downward', () => {
+  assert.deepEqual(emptyIn(layDiagram({ ...GRASS(), direction: 'down' }, estimated)), []);
+});
+
+test('no part of the height of the diagram that proves the grass is icy is empty, laid out across', () => {
+  assert.deepEqual(emptyIn(layDiagram({ ...GRASS(), direction: 'right' }, estimated)), []);
+});
+
+test('every shipped diagram begins at the kit’s margin from its top and its left, laid out across and downward', (t) => {
+  const diagrams = shipped();
+  const late = diagrams.flatMap(({ text, name }) =>
+    (['right', 'down'] as const).flatMap((direction) => {
+      const laid = layDiagram({ ...readDiagram(text).diagram!, direction }, estimated);
+      // What is drawn: the boxes, the links, and the words of a link, which stand round its middle and may reach further than any box.
+      const words = (at: 0 | 1) => laid.edges.flatMap((one) => (one.label && one.at ? [one.at[at] - estimated(one.label)[at ? 'height' : 'width'] / 2] : []));
+      const first = (at: 0 | 1) => Math.min(...laid.nodes.map((one) => (at ? one.y : one.x)), ...laid.edges.flatMap((one) => one.points.map((point) => point[at]!)), ...words(at));
+      return first(0) > 8.5 || first(1) > 8.5 ? [`${name}, ${direction}: ${Math.round(first(0))} px from its left, ${Math.round(first(1))} px from its top`] : [];
+    }),
+  );
+  t.diagnostic(`${diagrams.length} diagrams, each laid out both ways: ${late.length} begin late`);
+  assert.deepEqual(late, []);
+});
+
+test('no shipped diagram is turned downward where that is not narrower, in a column of any width', (t) => {
+  const across = shipped().map(({ text, name }) => ({ name, diagram: readDiagram(text).diagram! })).filter((one) => one.diagram.direction === 'right').map((one) => ({ ...one, widths: widthsOf(one.diagram, estimated) }));
+  const wider = across.filter(({ widths }) => widths.down >= widths.across);
+  const columns = [...Array(100).keys()].map((at) => (at + 1) * 16);
+  const turned = wider.filter(({ diagram, widths }) => columns.some((column) => drawnIn(diagram, widths, column, DIAGRAM_TEXT).direction === 'down'));
+  t.diagnostic(`${across.length} are written across, ${wider.length} of them as wide or wider downward: ${turned.length} of those are turned`);
+  assert.deepEqual(turned.map((one) => one.name), []);
 });
 
 test('a text cell’s visual blocks, tables and images are not among its words, and an image alone on its line is a figure with its caption', () => {
