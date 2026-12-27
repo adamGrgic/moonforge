@@ -44,11 +44,13 @@ export const NAMED = [
 
 const NEVER_REWRITTEN = 'a decision is never rewritten: it was written before the template had this part';
 const GRAPHICS = "the driver's program and the compiler are named here alone";
+const LICENCE = 'a licence of others, kept whole and unchanged: the addresses are those its authors published in it';
 
 /** What the steps let be, each with its reason. Each names one file, by its path, and the one name or kind it is let be for: a name of
  *  NAMED in tools, home, email or key in private, and a part of the template in decisions. */
 export const LET_BE = [
   { step: 'private', path: 'courses/29-inject/03-keeping.md', word: 'email', why: 'an address made up to be nearly like the right one, under .example, which the lesson is about' },
+  ...['bzip2.txt', 'cpython-incorporated.rst', 'zlib.txt'].map((file) => ({ step: 'private', path: `runners/python/licences/${file}`, word: 'email', why: LICENCE })),
   { step: 'tools', path: 'server/src/graphics.rs', word: 'NVIDIA', why: GRAPHICS },
   { step: 'tools', path: 'server/src/graphics.rs', word: 'nvcc', why: GRAPHICS },
   { step: 'tools', path: 'server/src/graphics.rs', word: 'CUDA', why: GRAPHICS },

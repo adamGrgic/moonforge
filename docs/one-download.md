@@ -1,7 +1,7 @@
 # One download, and every lesson in the page
 
-**This is a design. Of it, only the CUDA pack is built, by another decision, and how a lesson turned into Python takes the old one's
-place.** The decision it goes with is
+**This is a design. Of it, three things are built: the CUDA pack, by another decision; how a lesson turned into Python takes the old one's
+place; and the start of Python, `runners/python`, which only the check in Node uses so far.** The decision it goes with is
 [0032](decisions/0032-every-lesson-runs-in-the-page.md), proposed. The council has read both: [What the council asked of
 it](#what-the-council-asked-of-it-and-what-was-built-since) says what that changed, and holds where a later section says otherwise.
 
@@ -10,7 +10,8 @@ CUDA card are optional packs, each added with one press.
 
 How to read it: what was looked up in this repository names its file. What is from memory says **(from memory)** and is to be checked
 before it is relied on. Every size is an estimate unless it says *measured*. Nothing could be fetched, built or read on the web while this
-was written.
+was first written. **What it says of Python was measured since**, on 2026-12-26, in [a trial](trials/python.md). A number that is a browser's
+names it, and *Chromium 149* is that trial's: 149.0.7827.55 without a window, on Linux under WSL 2.
 
 ## In short
 
@@ -97,10 +98,11 @@ has no act for it.
 **What is measured, and by which card**, since nothing was measured in this round:
 
 1. Pyodide's core, carried: on disk, compressed, the time to load it, and that the lessons that use `hashlib` run with the core alone.
+   **Done**, by moonforge-155: the numbers are under [Python](#python), and the four lessons with `hashlib` are right with the core alone.
 2. Clang and lld for the page: on disk and compressed, beside the translator's trial.
 3. The LLVM pack, as part of Clang's build and apart.
 4. The page's folder, and the whole download, for Linux and for Windows.
-5. Every lesson in the page against the machine: answers, and times beside the ten seconds.
+5. Every lesson in the page against the machine: answers, and times beside the ten seconds. **Done for Python**, in Chromium 149 alone.
 
 ## What was found that changes the card's plan
 
@@ -121,7 +123,7 @@ Read these first: they are where this design leaves the card's table, or where t
 6. **The page can reach the app's own server.** "The browser is the sandbox" holds for the computer, and not for what the person made: a
    program run in the page itself could ask the server for it, signed in as them. It needs a frame of its own.
 7. **Python is not what makes the download large.** The Mythwright it carries is 223 MB, *measured* on Linux on 2026-12-22
-   ([0023](decisions/0023-it-carries-a-mythwright-of-its-own.md)). Python is some 6 to 13 MB.
+   ([0023](decisions/0023-it-carries-a-mythwright-of-its-own.md)). Python is 13.4 MB, *measured*.
 8. **There are nine courses in JavaScript, not ten**: `courses/21-talk` to `courses/29-inject`, 112 lessons.
 9. **The README was ahead of the code**, until 2026-12-23. It said the page alone runs the 112 JavaScript lessons. `src/main.tsx` gives the
    page `wgsl` alone, and the page alone has no courses at all, since it reads them from `courses/index.json`. The README says so now.
@@ -130,13 +132,71 @@ Read these first: they are where this design leaves the card's table, or where t
 
 A program of a lesson, of the person's own or of an agent runs in a **worker inside a frame that has no origin**.
 
-- The frame is one file, `runner.html`. The server sends it with a policy of its own, as it does today for a simulation an agent wrote
-  (`MADE_POLICY` in `server/src/served.rs`): scripts are allowed, and every connection is refused. In a copy with no server, the
-  frame's `sandbox` attribute and a policy in the file say the same.
-- So a program cannot reach the network, the app's server, the sign-in, what the browser keeps, or the page around it.
+- The frame is one file, `runner.html`, in an `<iframe sandbox="allow-scripts">`. The server sends it with [a policy of its
+  own](#the-frames-policy). In a copy with no server, the `sandbox` attribute and a policy in the file are to say the same. That was not
+  tried.
+- So a program cannot reach the network, the app's server, the sign-in, what the browser keeps, or the page around it. Programs were
+  written that try each of these, and none got out, in Chromium 149.
 - The page fetches the runner's files and hands them to the frame as bytes. The frame fetches nothing.
 - Nobody is asked before a run, as for WGSL today, since there is nothing to protect them from. The question of 0010 stays for what runs
   on the machine.
+
+### The frame's policy
+
+This is the whole `content-security-policy` that Python started under, in Chromium 149. It is sent as one line:
+
+```
+sandbox allow-scripts; default-src 'none'; script-src 'sha256-…' blob: 'wasm-unsafe-eval'; worker-src blob:;
+connect-src 'none'; frame-ancestors 'self'
+```
+
+| Part | Why it is there |
+|---|---|
+| `sandbox allow-scripts` | The frame runs scripts and has no origin, so nothing of the app's is its own |
+| `default-src 'none'` | What no other part names is refused |
+| `'sha256-…'` | The frame's one script, by the hash of its text, and no other script in the page. The build works it out |
+| `blob:` in `script-src` | The worker loads Pyodide's two scripts from blobs. Without it, the worker starts and cannot load them |
+| `'wasm-unsafe-eval'` | Lets WebAssembly be compiled. Without it, that is refused. `'unsafe-eval'` is not needed |
+| `worker-src blob:` | The worker is made from a blob. With `'none'` there is no worker. With this part left out `script-src` counts for workers, so it is there to be plain |
+| `connect-src 'none'` | Every connection is refused, the app's own server too |
+| `frame-ancestors 'self'` | Only the app's own page may hold the frame |
+
+- **It is not `MADE_POLICY`** (`server/src/served.rs`), which the server sends with a simulation an agent wrote. That one refuses
+  WebAssembly, and it allows no worker.
+- **`data:` is not added to `script-src`.** With it, Pyodide refused to start: "Classic web workers are not supported".
+- **JavaScript made from words is refused**, as by `eval` or `new Function`. So a program in JavaScript, and what the translator writes, has to
+  reach a worker as a blob too. That was not tried.
+
+### How Python starts in it
+
+`runners/python/python.mjs` does what is inside the worker. It has run in Node alone so far. The trial did the same steps in Chromium 149,
+with code that was thrown away.
+
+1. **The page** fetches the four files that `runners/python/runner.toml` names, once, and posts their bytes to the frame, with the text of
+   `python.mjs` and of the worker. The frame has no origin to name, so the page posts to `'*'`, and each side checks that a message's
+   `source` is the other.
+2. **The frame makes a classic worker from a blob:** `new Worker(URL.createObjectURL(new Blob([text], { type: 'text/javascript' })))`. It is
+   not of the newer kind: every `type: 'module'` worker made from a blob was refused in a frame with no origin, with a policy and without, in
+   Chromium 149.
+3. **The worker** has no `import` at its head, being classic, but it may `import()` a blob's address. It takes `python.mjs` that way, and hands each
+   message it gets to what `serving` gives back.
+4. **`start` in `python.mjs`** then does this, with Pyodide's files unchanged:
+   - It replaces `importScripts` with a function that throws. Pyodide refuses a classic worker, and knows one by trying `importScripts` on a
+     `data:` address. The policy refuses that address, so Pyodide would start without this too, but by luck.
+   - It imports `pyodide.mjs` and `pyodide.asm.mjs`, each from a blob, and gives the second to `loadPyodide` as `createPyodideModule`.
+   - It replaces `fetch`, while Python starts, with a function that answers from the bytes handed in: `pyodide.asm.wasm` as
+     `application/wasm`, and `python_stdlib.zip` as `application/zip`. Pyodide asks for no other file.
+   - It gives `lockFileContents` a line that lists no packages, in place of Pyodide's lock file. The line must hold this build's
+     `abi_version` (`BUILT`), or Python does not start.
+   - It tells Python that it has 48 KB of stack (`STACK`). [The same answer in both](#the-same-answer-in-both) says why.
+5. **What is said between them:** the worker is sent `{ files }`, the bytes by their names, and answers `{ ready }`, or `{ none }` with why Python did
+   not start. Then it is sent `{ text }`, one program made ready by `prepared` (`src/program.ts`). It says `{ output }` and `{ errors }` as they
+   come, and `{ over }` at the end, and is thrown away. The head of `python.mjs` has the whole of it.
+
+**What a worker says is taken as words.** A program can reach the worker's `postMessage`, so it can say anything, such as that it is over.
+The frame and the page draw it as text, and never let it name another run.
+
+### Each run, and how it ends
 
 **Each run is a new worker.** What an earlier run left behind can never make a wrong answer right. Starting Python takes a moment, so one
 worker is kept ready ahead, and the next is begun as soon as it is taken.
@@ -146,29 +206,61 @@ starts and not from when Python does, and has the frame end the worker. Nothing 
 is stopped too. A frame that does not answer is taken away whole. There is also a **Stop** button, which there is not today, and an act for
 it. What was printed before the stop is kept and shown.
 
-**A program that prints or takes without end:** what it prints is cut at 1 MB and says so (`cut` in `src/program.ts`). A worker that runs out
-of memory ends, and the page says that it did. How much memory the browser lets one take before that is to be measured.
+In Chromium 149 the frame had ended a worker 0.2 to 4.5 ms after it was told to, where the program did not print without end. With one kept
+ready, the next program was over 2 to 6 ms after the stop. A stopped program goes on using a whole processor for some two seconds more, since the
+browser ends a busy worker only then. The page does not wait for it.
+
+**A program that prints without end** swamps the frame where each print is a message of its own: in Chromium 149 it took 10 to 17 seconds to
+stop one. So the worker gathers what is printed (`gathering` in `python.mjs`): the first 1,000 pieces as they come, then 32 KB at a time, and
+none after 1 MB, which it says (`cut` in `src/program.ts`). Gathered so, a worker was ended in under 1 ms, 5 times of 5, in the same browser.
+The price: a program that prints more than 1,000 times and then hangs loses up to 32 KB of the last of it.
+
+**A program that takes memory without end** got 4 GB in Chromium 149 before Python said `MemoryError`. That is too much for many computers, so the
+worker is to refuse to let Python's memory grow past a most. 512 MB and 1 GB were tried there: Python said `MemoryError`, and the program could
+go on. moonforge-162 takes 512 MB, since no lesson's was over 90 MB. That is not built yet.
 
 ## The runners
 
 A runner is a folder in `runners/`, with a `runner.toml` that says its name, its version, the endings it takes, its files with their
-SHA-256, its licence and where its source is. The build makes one list of them. Moonforge's own code reads that list and names none of
-them, as [0001](decisions/0001-labs-and-runners.md) asks.
+SHA-256, its licence and where its source is. The licences' own texts are in its `licences/`. The build makes one list of the runners.
+Moonforge's own code reads that list and names none of them, as [0001](decisions/0001-labs-and-runners.md) asks.
 
 ### Python
 
-**Pyodide**: CPython built for WebAssembly, with its standard library. The files of its core are carried, and none of its packages.
+**Pyodide** 314.0.8, which is CPython 3.14.2 built for WebAssembly, with its standard library. The four files of its core are carried, and none
+of its packages.
 
 - The lessons import only the standard library: `math`, `random`, `hashlib`, `collections`, `heapq`, `cmath`, `fractions`, `bisect`,
   `time`, `ast`, `itertools` and `types`.
 - **How it comes into the build:** as Mythwright does. Whoever builds Moonforge fetches the release once, by their own word, and names its
-  folder. The build checks each file against the hashes written down and copies it. No binary goes into the repository.
-- **What it costs:** its size, a wait at the first run, and programs slower than on the machine. None of the three was measured.
+  folder. The build checks each file against the hashes written down and copies it, with the licences' texts beside it. No binary goes into the
+  repository.
+- **What it costs:** 13.4 MB on disk ([Sizes](#sizes)), a wait where no worker is ready, memory, and programs slower than on the machine. The
+  tables below say how much.
 - **What was looked for first:** neither moonglass nor Mythwright has a Python for the page, by their descriptions in 0002 and `mw help`.
   Their own folders could not be read from here.
 
-What may differ from the Python on a machine, to be looked for: it is 32-bit, so `hash()` of a very large number is another; the last digit
-of a sine or a power may be another; recursion ends sooner; there are no threads; and the browser's clock is coarser.
+**What was measured, by browser.** The trial's computer was fast and busy (an AMD Ryzen 9 7950X, at a load of 16 to 69 on 32 processors). A slower one
+was not measured. A range is the least and the most of the runs.
+
+| Browser | From making a worker to the first print | The same, with a worker kept ready | One idle worker | The clock's step | Right answers, of 988 |
+|---|---|---|---|---|---|
+| Chromium 149 | 1.1 to 2.8 s, 1.7 in the middle | 1.5 to 8.7 ms, 2.3 in the middle | 32 to 62 MB, 41 in the middle | 0.1 ms | 987 with Python's own stack of 10 MB. At 48 KB the one that failed is right too: 82 were run at it, and the other 906 were right at less |
+| The Windows window (WebView2) | not measured yet | | | | |
+| A second browser, not chosen yet | not measured yet | | | | |
+
+More of Chromium 149:
+
+| What | How much |
+|---|---|
+| A browser just begun, from nothing held to the first print, files read from this computer | 2.0 to 3.2 s |
+| The page and the frame, holding the files, with no worker | 76 MB |
+| Python's own memory after a program | 30 MB for 2,972 of 2,994 programs, 90 MB at most |
+| A program against the computer's own `python3` | 0.6 to 4.1 times as long, 2.3 in the middle, for the 51 that take over 0.3 s there |
+| The slowest answers | `ml4-grow` 6.1 to 7.5 s, before it was mended (moonforge-163). Then `evals3-verdict-py`, 2.2 to 2.5 s |
+
+- Nearly all of the start is Python's own. Keeping the compiled WebAssembly for the next worker gains little or nothing.
+- What differs from the Python on a machine is under [The same answer in both](#the-same-answer-in-both).
 
 ### C, and CUDA with no card
 
@@ -189,7 +281,7 @@ What was weighed:
 | | For | Against |
 |---|---|---|
 | **The translator (chosen)** | Meant for all 17 lessons, with nothing from outside, and gives the real card its other half | We write and keep it. It knows the lessons' C++, and not all of C++ |
-| TinyCC in the page | Real C | One lesson. No WebAssembly output and no C++ (from memory). LGPL (from memory) |
+| TinyCC in the page | Real C | One lesson. No WebAssembly output and no C++ (from memory). Its licence was not read |
 | Clang in the page | All of C and C++ | The card puts it at some 100 MB. The stand-in has to be written again anyway, with no signals and no `mprotect` |
 | CUDA in Python or WGSL | Nothing to write | It is no longer CUDA that is learnt |
 
@@ -336,8 +428,15 @@ macOS is not part of this card. Nothing here rules it out.
 **A lesson is right where the learner runs it.** So `node scripts/courses.mjs check` runs each lesson with the runner it ships with, and no
 longer with what is on the machine.
 
-- Pyodide runs in Node as well as in a browser (from memory), and the translator is plain TypeScript. The check uses the same files and the
+- Pyodide runs in Node as well as in a browser, and the translator is plain TypeScript. The check uses the same files and the
   same start of a program as the frame, in a worker of Node's. It needs nothing new, and no `python3` or `g++`.
+- **Python is told of a small stack, in the page and in the check alike.** WebAssembly gives Python 10 MB, and Python guards its stack by that. The
+  browser's own stack is far smaller and ends first, and then Python breaks with no Python error. In Chromium 149 a chain of 2,000 objects let go was
+  enough. So Python is told of 48 KB, by CPython's own call, and says `RecursionError` in time. At 64 KB `dsa3-walkers` still broke
+  there, and at 40 KB 35 of 82 answers were wrong. The room is narrow, and it is that browser's: the number is found again in each browser
+  Moonforge ships for.
+- **Node's usual stack is larger, and would pass what breaks in the page.** So the check gives each worker 1 MB
+  (`resourceLimits: { stackSizeMb: 1 }`). With that, `dsa3-walkers` breaks in Node too where Python is not told.
 - **What there is of it now:** `node scripts/courses.mjs check --page <folder> courses/*` runs the lessons in Python, and LLVM's with them,
   through `runners/python`, which is written to start Python in the frame too. `<folder>` holds the four files of Pyodide's core, which are
   in no repository. Each program has a worker of its own with a stack of 1 MB, as small as a browser's, and Python is told it has 48 KB
@@ -351,10 +450,23 @@ longer with what is on the machine.
 - Node is not every browser. Before each release, all lessons are run once in the frame, in the Windows window and in one other browser.
 - A lesson that takes over five seconds in the check is said, and mended: half the time there is, for slower computers.
 
+**What differs in the page**, as Chromium 149 had it beside the computer's own Python 3.14.4:
+
+- **The clock goes in steps of 0.1 ms.** What takes less may come out as 0, so a lesson that divides by a time breaks. `dsa1-hidden` step 3 did, as it
+  begins, and was mended (moonforge-163).
+- **An address has 32 bits**, so a list takes half the memory it does on the computer. `dsa1-room` shows that number, and its words are to be read
+  again with it.
+- **The last digits of a number** may be others. They were in 12 lessons, mostly in the last digit or two, and in `nn2-gears` from the ninth. All were judged
+  the same.
+- **Depth.** At 48 KB, `lru_cache` 400 deep, a `__repr__` 400 deep and 150 brackets in each other are refused, each with a proper Python error. The
+  computer's Python takes the first.
+- **There are no threads, no processes and no files of the computer.** No lesson needs one, nor `input()`, nor a package.
+
 **Lessons to look at first.** Run on this machine on 2026-12-23, all 404 were right as the check has it (26 are the page's own, and not run by
-it). The slowest in Python was `ml4-grow`, 2.2 s with others running beside it. A few times slower in the page, and it nears ten.
-Two have a time to keep to: `dsa1-hidden` (0.1 s) and `dsa2-two-fingers` (1 s). Those limits are set again from what is measured. And
-`dsa10-memory` shows times without checking them, so somebody has to look whether the two ways still differ.
+it). The slowest in Python was `ml4-grow`, 2.2 s with others running beside it. It took 6.1 to 7.5 s in Chromium 149, and was mended since
+(moonforge-163). It has not been timed in a browser again. `dsa1-hidden`, `dsa2-two-fingers`, `dsa2-window` and `dsa2-prefix` have a time to keep to, and
+their answers were right 5 times of 5 there with their limits as they are. And `dsa10-memory` shows times without checking them, so somebody
+has to look whether the two ways still differ.
 
 ## One language on each path
 
@@ -391,11 +503,12 @@ changed goes, the Python one comes marked *new*, and one they changed stays, say
 
 ## Sizes
 
-**All estimates but one.** The build prints each, and the numbers go on the card of the piece that adds it.
+**Two are measured, and the others are estimates.** The build prints each, and the numbers go on the card of the piece that adds it.
 
-| What | Estimate | Where that is from | How it is measured |
+| What | Size | Where that is from | How it is measured |
 |---|---|---|---|
-| Python, in the download | 6 to 13 MB | the card | the bytes of `dist/runners/python`, as they are and in the finished download |
+| Python, on disk | 13.4 MB, *measured*: 13,411,459 bytes in four files | [the trial](trials/python.md#how-large-it-is) | the bytes of `dist/runners/python`, once there is a build with it |
+| Python, compressed | 5.4 MB by xz, 5.5 by brotli, 6.4 by gzip, *measured* file by file | the same | the same, in the finished download |
 | The translator | under 0.2 MB | a guess, from the whole page being 1.2 MB (moonforge-19) | the bytes of its built file |
 | `runner.html` and its worker | under 0.1 MB | a guess, the same way | the same |
 | `moonforge-cuda` | under 2 MB | a guess: one small Rust program | the built file, stripped, on each system |
@@ -403,33 +516,56 @@ changed goes, the Python one comes marked *new*, and one they changed stays, say
 | The LLVM pack | not known; under Clang's 100 MB | the card | the files built, as they are and packed |
 | NVRTC | not known; under the card's 50 to 100 MB, which counts the runtime too | the card | the size NVIDIA's own list gives, and the bytes that came |
 
-Measured too, on one slow and one fast computer: the first run of Python after opening, a run with a worker ready, the memory of one worker, and
-the slowest lesson.
+The size of a file is the same in every browser. What is a browser's, the first run of Python, a run with a worker ready, the memory of one
+worker and the slowest lesson, is under [Python](#python). It was measured on one fast computer, and is still to be on a slow one.
 
 **Limits, so that a surprise is seen:** Python over 15 MB in the download, or the LLVM pack over 40 MB, goes back to the council before it is
-joined. Both numbers are this design's choice.
+joined. Both numbers are this design's choice. Python is under its own.
 
 ## Licences
 
-**None of these was read for this design.** The third column is what is believed, and is no quotation. Each is read from its source, at the
-version taken, and quoted in the card that adds it, before that card is joined.
+### Python's, which were read
 
-| What | Carried or fetched | Believed, from memory or the card | To be read at |
-|---|---|---|---|
-| Pyodide | carried | MPL-2.0 (the card) | `LICENSE` of the release taken |
-| CPython and its library, inside it | carried | the PSF licence (from memory) | `LICENSE` of the CPython version Pyodide names |
-| What else is built into Pyodide's core: Emscripten's system libraries, a libc, zlib and the like | carried | MIT and similar (from memory) | the list in Pyodide's own build, each at its version |
-| LLVM's tools | fetched, built and given out by us | Apache-2.0 with LLVM's exception (from memory) | `llvm/LICENSE.TXT` of the version built |
-| NVRTC | fetched by the learner from NVIDIA | NVIDIA's CUDA EULA (the card) | the EULA of the version fetched: what its user may do, and Attachment A |
-| TinyCC | **not used** | LGPL (the card, from memory) | - |
+The archive of Pyodide holds no licence's text, neither its own nor Python's. The fifteen texts were fetched from their official sources, read on
+2026-12-26, and stand whole in `runners/python/licences/`. [The list there](../runners/python/licences/README.md) says whose each is.
 
-- **What MPL-2.0 would ask** (from memory): files under it stay under it, and whoever gets them is told where their source is. Moonforge's own
-  files stay MIT or Apache-2.0. Pyodide is carried unchanged, so there is nothing of ours to publish under it. The owner confirms this once it
-  is read.
-- **What TinyCC would have asked** (from memory): its licence and source with each copy, and a way for the person to put in a TinyCC of their
-  own. Not using it leaves the owner nothing to decide there.
-- `THIRD-PARTY-NOTICES.md` gets a part *In its runners*, with the texts themselves carried beside the files, and a part *Packs*, which says
-  that these are not in the download.
+**Nothing of Pyodide is given out until these texts stand beside its files in the download.** The build that carries it copies them, and no
+build does yet.
+
+| What | Licence | What its text says |
+|---|---|---|
+| Pyodide, and hiwire in it | MPL-2.0 | 3.2 (a), of who gives it out in a form that runs: "such Covered Software must also be made available in Source Code Form, as described in Section 3.1, and You must inform recipients of the Executable Form how they can obtain a copy of such Source Code Form by reasonable means in a timely manner" |
+| CPython and its library | PSF License Version 2 | It may be given out, "provided, however, that PSF's License Agreement and PSF's notice of copyright, i.e., "Copyright (c) 2001 Python Software Foundation; All Rights Reserved" are retained in Python alone or in any derivative version" |
+| What CPython took in from others: expat, libmpdec, mimalloc and more | each its own | Several of them, libmpdec's among them, say: "Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution." The page calls itself "an incomplete, but growing list" |
+| Zstandard | BSD, three clauses | The same sentence on "Redistributions in binary form" |
+| libffi, musl, and Emscripten, which may be had under MIT | MIT | "The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software." |
+| zlib, bzip2 | their own | "an acknowledgment in the product documentation would be appreciated but is not required" |
+| liblzma, of XZ Utils | none | "liblzma is in the public domain." |
+| SQLite | none | "Anyone is free to copy, modify, publish, use, compile, sell, or distribute the original SQLite code, either in source code form or as a compiled binary, for any purpose, commercial or non-commercial, and by any means." |
+| libc++, libc++abi and compiler-rt | Apache-2.0 with LLVM Exceptions | What is built into a program by compiling it may be given out "without complying with the conditions of Sections 4(a), 4(b) and 4(d) of the License" |
+
+What Moonforge does for it:
+
+- **The texts go with the files**, all fifteen, also those that ask for nothing. One rule is easier to keep than nine.
+- **It says where the source is.** The part "Python in the page" of [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md) does. hiwire's address is
+  still missing there.
+- **It changes nothing in Pyodide's files**, so there is no change of ours to publish or to sum up.
+- **Its own files stay MIT or Apache-2.0.** MPL-2.0 says so in 3.3: "You may create and distribute a Larger Work under terms of Your choice,
+  provided that You also comply with the requirements of this License for the Covered Software."
+
+This is a reading by somebody who is no lawyer. The owner confirms it.
+
+### The others, which were not read
+
+Each is read from its source, at the version taken, and quoted in the card that adds it, before that card is joined.
+
+| What | Carried or fetched | To be read at |
+|---|---|---|
+| LLVM's tools | fetched, built and given out by us | not read. `llvm/LICENSE.TXT` of the version built |
+| NVRTC | fetched by the learner from NVIDIA | not read for this. The EULA of the version fetched: what its user may do, and Attachment A. [0029](decisions/0029-packs-are-fetched-from-their-maker-at-a-press.md) quotes what it read for the CUDA pack |
+| TinyCC | **not used** | not read, and it need not be |
+
+`THIRD-PARTY-NOTICES.md` also gets a part *Packs*, which says that these are not in the download.
 
 ## The rules it meets
 
@@ -448,8 +584,8 @@ version taken, and quoted in the card that adds it, before that card is joined.
 Each is a card under moonforge-48, and useful if the next never comes.
 
 1. **Two trials, thrown away after.** Pyodide in the frame, with every connection refused; and the translator on its four lessons. They answer
-   what this page could not: does Pyodide start under that policy, how long does it take, how large is it? What came of them: [Python](trials/python.md) and
-   [the translator](trials/translator.md).
+   what this page could not: does Pyodide start under that policy, how long does it take, how large is it? **Done, on
+   2026-12-26.** What came of them: [Python](trials/python.md) and [the translator](trials/translator.md).
 2. **The frame**, with JavaScript in it, Stop, and the line that says what ran.
 3. **Python**, and the check with it. LLVM's lessons come with it.
 4. **The translator**: C, and CUDA with no card. From here every lesson runs with nothing installed.
@@ -469,4 +605,5 @@ short video of it.
    yes.*
 3. **A certificate** for Windows, so that it does not warn. *Not assumed.*
 4. **A copy on the web**, once the folder is there. *Not assumed.*
-5. **The licences**, once they are read.
+5. **The licences.** Python's are read, and [Licences](#licences) says what they ask. Is it right that Moonforge meets that by carrying the texts
+   and saying where the source is? *This design says yes.* The others wait until they are read.
