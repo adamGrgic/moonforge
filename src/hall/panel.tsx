@@ -313,7 +313,7 @@ function Inside({ on, now, made, player, box, another }: { on: HallOn; now: Hall
       <div class="hall-transport">
         <TransportBar model={player} app={app} label="The shift" />
       </div>
-      {/* The tips of the bar open right under it: the signs stand there, or nothing does, and the sentence of the minute stands clear of them. */}
+      {/* The tips of the bar open right under it, in empty room: the signs, or the sentence of the minute where there are none, stand clear of them. */}
       {signs.length > 0 && (
         <ul class="hall-signs" aria-label="The signs beside a mark">
           {signs.map(({ sign, says }) => (
