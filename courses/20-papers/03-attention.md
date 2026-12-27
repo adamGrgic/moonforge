@@ -65,6 +65,7 @@ check('they add up to 1', lambda: round(sum(weights([5, -1, 0.3])), 9), 1.0)
 check('large scores that are alike', lambda: weights([1000, 1000]), [0.5, 0.5])
 check('and large ones one apart', lambda: [round(one, 6) for one in weights([1000, 1001])], [0.268941, 0.731059])
 check('the mix', lambda: context([0.25, 0.75], [[4, 0], [0, 4]]), [1.0, 3.0])
+check('the mix of two states of three numbers each', lambda: context([0.25, 0.75], [[4, 0, 8], [0, 4, 4]]), [1.0, 3.0, 5.0])
 check('black looks at noir, which comes after chat', lambda: max(range(4), key=lambda j: weights(SCORES[1])[j]), 2)
 check('and is handed mostly noir', lambda: [round(one, 3) for one in context(weights(SCORES[1]), STATES)], [0.017, 0.046, 0.92, 0.017])
 ```
@@ -140,6 +141,7 @@ plain = [1.0, 1.0]
 ours = [1.0, 1.0]
 kept = [[0.0, 0.0], [0.0, 0.0]]
 for t in range(1, 2001):
+    # 0.009 is near the most the plain one can take: from 0.01 on, the steep way never settles
     plain = [w - 0.009 * slope for w, slope in zip(plain, slopes(*plain))]
     for i, slope in enumerate(slopes(*ours)):
         ours[i], kept[i][0], kept[i][1] = adam(ours[i], slope, kept[i][0], kept[i][1], t)
@@ -286,6 +288,10 @@ check('the shares', lambda: [[round(one, 4) for one in line] for line in shares(
       [[0.1999, 0.5434, 0.2567], [0.5593, 0.1414, 0.2993], [0.4669, 0.2499, 0.2832]])
 check('the block', lambda: [[round(one, 4) for one in row] for row in block(ROWS)],
       [[0.2443, -0.5344, 1.489, -1.1989], [-0.8714, 1.6726, -0.1535, -0.6477], [0.4994, 1.0715, 0.0418, -1.6127]])
+W1_WAS, W1 = W1, [[1.0, 0.5, 0.0, 0.0], [0.0, 1.0, 0.5, 0.0], [0.0, 0.0, 1.0, 0.5], [0.5, 0.0, 0.0, 1.0]]
+check('the block, with another table for thinking', lambda: [[round(one, 4) for one in row] for row in block(ROWS)],
+      [[0.6454, 0.1615, 0.8678, -1.6746], [-0.7457, 1.7175, -0.3811, -0.5906], [0.8842, 1.0137, -0.5074, -1.3904]])
+W1 = W1_WAS
 check('a row of numbers goes in for each word, and one comes out', lambda: [len(row) for row in block(ROWS)], [4, 4, 4])
 check('the words in another order: the same rows, in that order', lambda: [[round(one, 9) for one in row] for row in block(ROWS[::-1])], [[round(one, 9) for one in row] for row in block(ROWS)[::-1]])
 ```
@@ -540,7 +546,7 @@ both = learned([one for words in SENTENCES for at in range(len(words))
 ```
 
 ## Eight in ten
-The first program masks every place it hides. BERT chooses tokens, which can be pieces of words. Of those chosen, eight in ten get the mask, one in ten a random token, and one in ten stay unchanged. Here each word stands for one token. Each still asks the same question: what word was here?
+The first program masks every place it hides. BERT chooses tokens, which can be pieces of words. Of those chosen, eight in ten get the mask, one in ten a random token, and one in ten stay unchanged. Here each word stands for one token, and all the chosen places of a sentence are changed before the first question is asked. Each still asks the same question: what word was here?
 
 > **Then.** Write `fill_gap_bert`, from what is said over it.
 

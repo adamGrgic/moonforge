@@ -124,7 +124,8 @@ print('The cell with a keep gate shows', round(shown, 3))
 check('open, it keeps what it held', lambda: round(cell3(0.7, 0.0, -20, -20, 20)[0], 6), 0.7)
 check('shut, it empties', lambda: round(cell3(0.7, 0.0, -20, -20, -20)[0], 6), 0.0)
 check('shut, with the write gate open: the new in place of the old', lambda: round(cell3(0.7, 0.2, 20, -20, -20)[0], 6), 0.2)
-check('all three half open', lambda: cell3(1.0, 1.0, 0, 0, 0), (1.0, 0.5))
+check('all three half open', lambda: cell3(1.0, 3.0, 0, 0, 0), (2.0, 1.0))
+check('keep and write both open: the new is added to the old', lambda: round(cell3(0.5, 0.25, 20, -20, 20)[0], 6), 0.75)
 check('it shows what it holds through the read gate', lambda: round(cell3(0.5, 0.0, -20, 20, 20)[1], 6), 0.5)
 check('0.2 at the end, and not the two added', lambda: round(shown, 4), 0.2)
 ```
@@ -223,7 +224,7 @@ for turn in range(301):
     loss = 0.0
     for a, b, came in THREES:
         p = chances(a, b)
-        loss -= math.log(p[came])
+        loss -= math.log(p[came])        # an error here: slope sends the places the wrong way
         x = C[a] + C[b]
         move = slope(p, came)
         for j in range(len(WORDS)):
@@ -264,7 +265,7 @@ check('"a dog runs" was never read, and has a fair chance', lambda: chances(AT['
 check('cat lies nearer to dog than to "the"', lambda: math.dist(C[AT['cat']], C[AT['dog']]) < math.dist(C[AT['cat']], C[AT['the']]))
 ```
 ```done
-A model that only counts, with nothing put by for what it never read, gives "a dog runs" no chance at all. A softmax gives every word some chance, so what matters is how large it is: here about a fifth. What this shows: places and a network that were learned, from eleven made-up sentences. The paper's network also has a middle layer, and read millions of words.
+A model that only counts, with nothing put by for what it never read, gives "a dog runs" no chance at all. A softmax gives every word some chance, so what matters is how large it is: here about a fifth. Before `slope` was written it was 0.17 already, since the scores learn too: this one number does not show what learning the places adds. What this shows: places and a network that were learned, from eleven made-up sentences. The paper's network also has a middle layer, and read millions of words.
 ```
 ```python answer
 import math
@@ -329,7 +330,7 @@ t -- the sum of their products --> n[One number of c]:::2
 
 **In practice.** Libraries such as cuBLAS provide matrix multiplication. One way to speed it up is to bring small blocks of both matrices into fast shared memory, where many threads can reuse them. This is called tiled matrix multiplication.
 
-> **Try it.** Write the kernel's loop, and read the two times. With no CUDA compiler the page stands in, and they say nothing.
+> **Try it.** Write the kernel's loop, and read the two times. With no CUDA compiler the page stands in: its times mean nothing.
 
 ```cuda start product.cu
 #include <cuda_runtime.h>
@@ -622,7 +623,7 @@ check('the same word at two places is two pairs', lambda: pairs(['a', 'a'], 1), 
 check('king less man plus woman', lambda: analogy('man', 'king', 'woman'), 'queen')
 check('man less king plus queen', lambda: analogy('king', 'man', 'queen'), 'woman')
 PLACE = {'low': [1, 0], 'high': [1, 2], 'far': [4, 0], 'both': [4, 2], 'east': [3, 0.2], 'none': [-1, -1]}
-WORDS = list(PLACE)
+WORDS, D = list(PLACE), 2
 check('by hand: low is to high as far is to both', lambda: analogy('low', 'high', 'far'), 'both')
 check('and far is to both as low is to high', lambda: analogy('far', 'both', 'low'), 'high')
 check('the three are left out, also where one of them is nearest', lambda: analogy('low', 'both', 'low'), 'east')
