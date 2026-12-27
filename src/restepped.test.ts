@@ -30,6 +30,19 @@ test('a step put in before another leaves what a person wrote, and what was righ
   assert.deepEqual([...rightIn(kept.read(RIGHT))], ['r1-a--s-b', 'r1-a--s-c'], 'and nothing is right that was not answered');
 });
 
+test('a step that goes on and adds nothing is put into a part that ships, also beside code of theirs, and what was right and done stays', () => {
+  const kept = store();
+  const without = { ...lesson('r6-a'), lesson: 'Words.\n\n```file\na.py\n```\n\nThen.\n\n```file\nb.py\n```' };
+  ships('r6', without);
+  new Tree(kept, 'r6', true).write('r6-a', 'mine');
+  kept.write(RIGHT, JSON.stringify(['r6-a']));
+  kept.write(DONE, JSON.stringify(['c:r6:l-r6-a']));
+  ships('r6', { ...without, steps: [{ ...step('r6-a--s-b', 'b.py', ''), on: true }] });
+  const tree = new Tree(kept, 'r6', true);
+  assert.deepEqual(tree.children('f-r6-a').map((one) => one.id), ['l-r6-a', 'r6-a', 'r6-a--s-b']);
+  assert.deepEqual([tree.words('r6-a'), [...rightIn(kept.read(RIGHT))], [...doneIn(kept.read(DONE)!)]], ['mine', ['r6-a'], ['c:r6:l-r6-a']]);
+});
+
 test('a step whose code changed as it shipped is no longer marked right, and one that did not change still is', () => {
   const kept = store();
   ships('r2', lesson('r2-a', [step('r2-a--s-b', 'b.py'), step('r2-a--s-c', 'c.py')]));

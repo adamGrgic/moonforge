@@ -22,7 +22,7 @@ import { Playhead, whichever } from './playhead.ts';
 import type { Folder } from './notebook.ts';
 import { piecesOf } from './notebook.ts';
 import type { Judged } from './steps.ts';
-import { allRight, carried, judgedOf, ownStart, stepAfter, waitingOf } from './steps.ts';
+import { allRight, carried, judgedOf, ownStart, stepAfter, stepBefore, waitingOf } from './steps.ts';
 import { markRight, RIGHT, rightIn } from './progress.ts';
 import type { Run } from './runs.ts';
 import type { Came } from './program.ts';
@@ -101,8 +101,16 @@ export class Bench {
   /** The shaders written since they were last drawn: their picture is the last one run until they are run again. */
   readonly stale = new Set<string>();
   private unheard = () => {};
-  /** Whether the lesson that is open is among those done, which are kept for the whole app: said by whoever reads them (pageindex.ts). */
-  isDone: () => boolean = () => false;
+  private asksDone: () => boolean = () => false;
+  /** Whether the lesson that is open is among those done, which are kept for the whole app: said by whoever reads them (pageindex.ts). It
+   *  is said after a lesson is open, whose steps begin by it then. */
+  get isDone(): () => boolean {
+    return this.asksDone;
+  }
+  set isDone(asks: () => boolean) {
+    this.asksDone = asks;
+    this.beginSteps();
+  }
   /** Where a lesson stands that is not in the part that is open: said by whoever has all the parts (main.tsx). */
   lessonAt: LessonAt = () => null;
 
@@ -159,6 +167,7 @@ export class Bench {
     // Before there was a tree, the lab that was open was kept, whose code has the same id.
     const was = this.tree.get(kept.read('moonforge.open') ?? kept.read('moonforge.lab'));
     this.put(was && was.kind !== 'folder' ? was : (this.tree.listed().find(isCode) ?? null));
+    this.beginSteps();
     if (this.follows) this.goWhere(kept.read(WHERE));
     this.tell();
   }
@@ -390,6 +399,7 @@ export class Bench {
     if (!one || one.kind === 'folder') return;
     this.kept.write('moonforge.open', id);
     this.put(one);
+    this.beginSteps();
     this.tell();
   }
 
@@ -696,8 +706,35 @@ export class Bench {
     if (!answer.right) return;
     markRight(this.kept, code.id);
     const next = stepAfter(this.judged, code.id);
-    if (!next || !this.goesOn(next.file) || this.kept.read(`moonforge.code.${next.file}`) !== null) return;
-    this.tree.write(next.file, carried(this.codeOf(code.id), ownStart(this.labFor(next.file)?.start ?? '', this.labFor(code.id)?.answer)));
+    if (next && this.goesOn(next.file) && this.unwritten(next.file)) this.beginStep(next.file, code.id);
+  }
+  /** Begins a step as the learner's own code in the one above, with its own after it. */
+  private beginStep(file: string, above: string): void {
+    this.tree.write(file, carried(this.codeOf(above), ownStart(this.labFor(file)?.start ?? '', this.labFor(above)?.answer)));
+  }
+  /** Whether nobody wrote in a file: nothing is kept of it, or only what it came with, as a lesson moved to another part has it. Whoever
+   *  changed it, also back to that or to nothing, left what was there before among its runs (`write`). */
+  private unwritten(file: string): boolean {
+    const text = this.kept.read(`moonforge.code.${file}`);
+    return text === null || (text === this.tree.came(file) && !this.runs.of(file).length);
+  }
+  /** Begins the steps of the lesson that is open that go on from the one above and that nobody wrote in, where that one was right before
+   *  they could be begun, as before the step came with an update. In a lesson that is done each begins where something of theirs is above. */
+  private beginSteps(): void {
+    if (this.follows) return;
+    const steps = this.judged;
+    const right = rightIn(this.kept.read(RIGHT));
+    const begun = steps.flatMap(({ file }) => {
+      const above = stepBefore(steps, file)?.file;
+      if (above === undefined || !this.goesOn(file) || !this.unwritten(file)) return [];
+      if (!right.has(above) && (this.unwritten(above) || !this.isDone())) return [];
+      this.beginStep(file, above);
+      return [file];
+    });
+    if (!begun.length) return;
+    if (this.assembly && begun.includes(this.assembly.id)) this.read();
+    if (this.recipe && begun.includes(this.recipe.id)) this.cook();
+    this.tell();
   }
   private labFor(file: string): Lab | null {
     const one = this.tree.get(file);
