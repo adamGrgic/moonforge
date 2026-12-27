@@ -4,13 +4,22 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { runInNewContext, Script } from 'node:vm';
 import { Worker } from 'node:worker_threads';
 import { MOST_PRINTED } from '../runners/python/python.mjs';
 import { STOPPED } from '../src/program.ts';
 import { PageRunner } from '../src/runner/page.ts';
 import { frameText, runnerPage, workerText } from './runner.mjs';
+
+import { answerOf, isUnknown, joined, placeSaid, speak, wrongLines } from '../src/program.ts';
+import { turned } from '../src/runner/turned.ts';
+import { standsIn } from './courses.mjs';
+import { bring } from './runners.mjs';
+import { programs } from './translated.mjs';
 
 // ---- The file ----
 
@@ -382,4 +391,83 @@ test('a program finds none of the worker’s own names, and may take any for its
   const { output, errors } = await ran('console.log(typeof gathering, typeof printed, typeof WORKER, typeof say);\nconst wait = 1, end = 2, shown = 3, name = 4;\nlet say = wait + end + shown + name;\nconsole.log(say);');
   assert.deepEqual([output, errors], ['', 'line 1\nReferenceError: Cannot access \'say\' before initialization\n']);
   assert.equal((await ran('console.log(typeof gathering, typeof printed, typeof WORKER);\nconst say = 1, end = 2, name = 4;\nconsole.log(say + end + name);')).output, 'undefined undefined undefined\n7\n');
+});
+
+// ---- A program that was turned into JavaScript, with what the build brings for it ----
+
+/** The languages the build brings a translator for, out of an app's folder made as the build makes it, and what takes that away. */
+async function brought() {
+  const at = mkdtempSync(join(tmpdir(), 'turned-'));
+  const [ROOT, app] = [join(import.meta.dirname, '..'), join(at, 'app')];
+  bring(join(ROOT, 'runners'), join(at, 'kept'), app);
+  for (const [ending, { language }] of Object.entries(standsIn([join(ROOT, 'courses/stands')]))) if (language) speak(ending, language);
+  const all = await turned((one) => Promise.resolve(new Response(readFileSync(join(app, one)))), (one) => import(pathToFileURL(join(app, one)).href));
+  return { all, done: () => rmSync(at, { recursive: true, force: true }) };
+}
+const CUDA = (body, before = '') => `#include <cuda_runtime.h>\n#include <cstdio>\n${before}\nint main() {\n${body}\n}`;
+const never = () => new AbortController().signal;
+
+test('a CUDA program runs in the page: one that is right, one refused with its line, one that breaks as it runs, and one that never ends and is stopped', async () => {
+  const workers = new Set();
+  const { all, done } = await brought();
+  const run = new PageRunner(openedInNode(workers), { runs: 5, ready: 5 }).language(all.cuda);
+  try {
+    // What it prints stands as it is: no line is put after it, and a % in it is one.
+    const right = await run(CUDA('printf("100%% "); printf("%d", 7);'), never());
+    assert.deepEqual([right.output, right.errors, right.exit, right.stopped, right.stage], ['100% 7', '', 0, null, 'run']);
+    assert.deepEqual([placeSaid(right), right.notes], [', in the page, which stands in for a graphics card', undefined]);
+    const kernel = await run(CUDA('int *a; cudaMalloc(&a, 4); k<<<4, 64>>>(a);\nprintf("done\\n");', '__global__ void k(int *a) { a[0]++; }'), never());
+    assert.deepEqual([kernel.output, kernel.exit, kernel.notes?.length], ['done\n', 0, 1]);
+
+    const slip = CUDA('int x = 1;\nprintf("%d", y);');
+    const refused = await run(slip, never());
+    assert.deepEqual([refused.stage, refused.output, refused.exit, refused.by.where, isUnknown(refused)], ['build', '', 1, 'page', true]);
+    assert.deepEqual(wrongLines(refused, slip).map(({ line }) => line), [6]);
+    assert.match(refused.errors, /^line 6: error: “y” is not known here/);
+
+    const broke = await run(CUDA('printf("before\\n");\nint *a; cudaMalloc(&a, 4);\nprintf("%d", a[0]);'), never());
+    assert.deepEqual([broke.stage, broke.output, broke.exit === 0, broke.stopped, isUnknown(broke)], ['run', 'before\n', false, null, false]);
+    assert.ok(broke.errors.trim().length > 10, broke.errors);
+
+    const stop = new AbortController();
+    const going = run(CUDA('printf("before\\n");\nfor (;;) { }'), stop.signal);
+    await new Promise((over) => setTimeout(over, 700));
+    const pressed = performance.now();
+    stop.abort();
+    const endless = await going;
+    assert.ok(performance.now() - pressed < 1000);
+    assert.deepEqual([endless.output, endless.stopped], ['before\n', STOPPED]);
+    assert.equal((await run(CUDA('printf("next\\n");'), never())).output, 'next\n');
+  } finally {
+    await Promise.all([...workers].map((one) => one.terminate()));
+    done();
+  }
+});
+
+test('all 17 CUDA lessons run in the page, each program right with its answer and not as it begins, and within its ten seconds', async (t) => {
+  const workers = new Set();
+  const { all, done } = await brought();
+  const run = new PageRunner(openedInNode(workers), { ready: 10 }).language(all.cuda);
+  const lessons = programs();
+  let slowest = [0, ''];
+  try {
+    assert.equal(new Set(lessons.map((one) => one.lesson)).size, 17);
+    for (const one of lessons) {
+      const [begins, answer] = [await run(joined(one.start, one), never()), await run(joined(one.answer, one), never())];
+      assert.equal(begins.stage, 'run', `${one.id}: ${begins.errors}`);
+      assert.equal(answerOf(one, begins).right, false, `${one.id} is right as it begins`);
+      const said = answerOf(one, answer);
+      assert.ok(said.right, `${one.id}: ${said.says} ${answer.errors}`);
+      assert.equal(placeSaid(answer), ', in the page, which stands in for a graphics card');
+      if (answer.ms > slowest[0]) slowest = [answer.ms, one.id];
+    }
+    t.diagnostic(`the slowest: ${slowest[1]}, ${Math.round(slowest[0])} ms`);
+  } finally {
+    await Promise.all([...workers].map((one) => one.terminate()));
+    done();
+  }
+});
+
+test('what runs a turned program is under no name a JavaScript program would meet', async () => {
+  assert.equal((await ran('console.log(typeof print, Object.keys(self).filter((one) => /turned/.test(one)).length);')).output, 'undefined 0\n');
 });

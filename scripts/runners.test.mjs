@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { bring, held, runnerIn, runnersIn, tomlIn } from './runners.mjs';
 
 const ROOT = join(import.meta.dirname, '..');
@@ -258,6 +259,33 @@ test('no file that a runner.toml names is known to git, nor would be with the ne
   assert.ok(known.includes('moonforge'));
   const named = new Set(runnersIn(join(ROOT, 'runners')).runners.flatMap((one) => one.files.map(({ name }) => name)));
   assert.deepEqual(known.filter((one) => named.has(basename(one))), []);
+});
+
+test('a runner of our own that turns programs into JavaScript is in every build, as plain JavaScript with all it takes in, and nothing of it is fetched', async (t) => {
+  const { runners, kept, app, build, list } = place(t);
+  const at = join(runners, 'ours');
+  const about = 'language = "Ours"\nendings = ["our"]\nturns = "turns.ts"\nstands = "which stands in for a thing"\n';
+  put(at, {
+    'runner.toml': about,
+    'turns.ts': "import { twice, type Much } from './more.ts';\nimport type { Never } from './types.ts';\nexport const translated = (code: string): Much => ({ code: twice(code), notes: [] as string[] });\n",
+    'more.ts': 'export interface Much { code: string; notes: string[] }\nexport const twice = (one: string): string => one + one;\n',
+    'types.ts': 'export type Never = never;\n',
+    'node.mjs': 'not for the page',
+  });
+  assert.deepEqual(build().says, []);
+  assert.deepEqual(list(), { runners: [{ language: 'Ours', endings: ['our'], folder: 'runners/ours', turns: 'turns.js', stands: 'which stands in for a thing' }] });
+  assert.deepEqual([inside(join(app, 'runners/ours')), inside(kept)], [['more.js', 'turns.js'], []]);
+  const { translated } = await import(pathToFileURL(join(app, 'runners/ours/turns.js')).href);
+  assert.deepEqual(translated('ab'), { code: 'abab', notes: [] });
+  for (const [from_, to, why] of [
+    ['turns = "turns.ts"', 'turns = "../turns.ts"', '"../turns.ts" is no name for the module that turns its programs'],
+    ['turns = "turns.ts"', 'turns = "gone.ts"', 'gone.ts turns its programs, and is not there'],
+    ['language = "Ours"', '', 'it says no language'],
+    ['["our"]', '[".our"]', 'its endings are a list such as ["txt"], in small letters and digits, with no dot'],
+  ]) {
+    writeFileSync(join(at, 'runner.toml'), about.replace(from_, to));
+    assert.deepEqual([build().says, list()], [[`ours/runner.toml is wrong: ${why}.`], { runners: [] }]);
+  }
 });
 
 test('the bytes that are used are the very ones that were summed', (t) => {

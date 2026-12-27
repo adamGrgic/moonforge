@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { lessonOf } from './lessons.ts';
 import type { Came } from './program.ts';
-import { answerOf, endingFor, joined, languageNamed, linesOf, MOST_SEEN, placeSaid, readOutput, seenOf, stepsOf, STOPPED, stoodIn } from './program.ts';
+import { answerOf, endingFor, joined, languageNamed, linesOf, MOST_SEEN, placeSaid, readOutput, seenOf, stepsOf, STOPPED, stoodIn, wrongLines } from './program.ts';
 import { standsOf } from './course/packs.ts';
 import { FIRST, keptIn } from './places.ts';
 import { Programs, went } from './programs.ts';
@@ -520,6 +520,66 @@ test('after a run that was refused, the reason is said, and then whose words sta
     await none.isRefused();
     assert.equal(none.line(), 'It did not open.');
   }
+});
+
+/** A language the page has a stand-in for, with what the computer has of it, and what was asked and sent there. */
+const stoodFor = ({ there = [] as string[], yes = true, comes = came({ output: 'in the page', by: { name: 'CUDA', where: 'page' } }), kept = store() } = {}) => {
+  standsOf({ cu: STAND });
+  const programs = new Programs(() => {}, () => () => {});
+  const [asked, sent]: [string[], string[]] = [[], []];
+  programs.enter(kept);
+  programs.stands = { cu: STAND };
+  programs.here = { cuda: Object.assign(() => Promise.resolve(comes), { stands: 'which stands in for a card' }) };
+  programs.runner = { ready: (one) => Promise.resolve(there.includes(one)), ask: (_, says) => (asked.push(says), Promise.resolve(yes)), send: ({ language }) => (sent.push(language), Promise.resolve({ run: { outcome: came({ output: 'on the computer' }) } })) };
+  return { programs, asked, sent, there, run: () => programs.run({ id: 'c', name: 'c.cu' }, 'x') };
+};
+const UNKNOWN = came({ stage: 'build', exit: 1, errors: 'line 1: error: This part of C++ is not run in the page yet: “switch”.', by: { name: 'CUDA', where: 'page' } });
+
+test('what stands in for a language in the page asks nobody, also where the computer could stand in for it', async () => {
+  for (const there of [[], ['cpp']]) {
+    const { programs, asked, sent, run } = stoodFor({ there });
+    assert.deepEqual([(await run())?.output, asked, sent, programs.isHere('c.cu'), programs.standsFor('c.cu')], ['in the page', [], [], true, 'which stands in for a card']);
+  }
+});
+
+test('where the real thing is on the computer it goes first, once whoever is here said yes; with a no the page runs it, and nobody is asked again', async () => {
+  const real = stoodFor({ there: ['cuda'] });
+  assert.deepEqual([(await real.run())?.output, (await real.run())?.output, real.asked.length, real.sent], ['on the computer', 'on the computer', 1, ['cuda', 'cuda']]);
+  assert.deepEqual([real.programs.isHere('c.cu'), real.programs.standsFor('c.cu')], [false, null]);
+  real.there.length = 0;
+  assert.equal((await real.run())?.output, 'in the page', 'once it is taken away, the page does it again');
+  assert.ok(real.programs.isHere('c.cu'));
+  const no = stoodFor({ there: ['cuda'], yes: false });
+  assert.deepEqual([(await no.run())?.output, (await no.run())?.output, no.asked.length, no.sent], ['in the page', 'in the page', 1, []]);
+});
+
+test('a program the page does not know all of goes on to the computer where a compiler is there, after asking, and else says so in its own words', async () => {
+  const none = stoodFor({ comes: UNKNOWN });
+  assert.deepEqual([(await none.run())?.errors, none.asked], [UNKNOWN.errors, []]);
+  const some = stoodFor({ comes: UNKNOWN, there: ['cpp'] });
+  const said = await some.run();
+  assert.deepEqual([said?.output, said?.stood, some.sent], ['on the computer', 'on something else', ['cpp']]);
+  assert.match(some.asked[0]!, /^The page does not know a part of this program, and a compiler on this computer may\. It runs behind a wall/);
+  const no = stoodFor({ comes: UNKNOWN, there: ['cpp'], yes: false });
+  assert.deepEqual([(await no.run())?.errors, (await no.run())?.errors, no.asked.length, no.sent], [UNKNOWN.errors, UNKNOWN.errors, 1, []]);
+  assert.deepEqual(no.programs.wrongIn('c', 'x').map(({ line }) => line), [1], 'and its line is marked');
+  assert.deepEqual(no.programs.wrongIn('c', 'y'), [], 'until the code is another');
+  const slip = stoodFor({ comes: { ...UNKNOWN, errors: 'line 1: error: “x” is const, and is not written again.' }, there: ['cpp'] });
+  assert.deepEqual([(await slip.run())?.stage, slip.sent], ['build', []], 'a mistake of the program’s own is not sent anywhere');
+});
+
+test('what is to be known of what runs a language is said with the first run it is true of, and not again, in any part and after a reload', async () => {
+  const kept = store();
+  const noted = (...notes: string[]) => stoodFor({ kept, comes: came({ notes, by: { name: 'CUDA', where: 'page' } }) });
+  const first = noted('One.');
+  assert.deepEqual([(await first.run())?.notes, (await first.run())?.notes], [['One.'], undefined]);
+  assert.deepEqual((await noted('One.', 'Two.').run())?.notes, ['Two.']);
+});
+
+test('the lines a run says are wrong are marked once each, at the program’s last where they are past it, and none of one that ran', () => {
+  const errors = 'line 2: error: one\nline 2: error: two\nline 9: three\nline 1, letter 4: error: four\nline 3\nReferenceError: five';
+  assert.deepEqual(wrongLines(came({ exit: 1, errors }), 'a\nb\nc\n'), [{ line: 2, says: 'one' }, { line: 3, says: 'three' }, { line: 1, says: 'four' }]);
+  assert.deepEqual(wrongLines(came({ errors }), 'a\nb\nc'), []);
 });
 
 test('a run on the computer says what ran it: the language, what stood in for it, the card, and whether there was a wall', async () => {

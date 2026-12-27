@@ -13,9 +13,14 @@
 // and not in it, for the server reads each .json there as what a program needs to be told.
 //
 // A runner that is not there, or is wrong, is said and left out, and the build goes on without it.
+//
+// One whose runner.toml says `turns` is Moonforge's own and has no such files, so it is in every build. `turns` names the module beside it, in
+// TypeScript, that turns a program into JavaScript (src/runner/turned.ts). `stands` says what it stands in for, where it is not the real thing, as
+// the line over the output goes on. The build makes plain JavaScript of that module and of those it takes in from its folder.
 
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { stripTypeScriptTypes } from 'node:module';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -60,6 +65,34 @@ export function tomlIn(text) {
 /** Whether a folder holds a text: a file that is not empty, at any depth. */
 const holdsText = (folder) => existsSync(folder) && readdirSync(folder, { recursive: true }).some((one) => ((at) => at.isFile() && at.size > 0)(statSync(join(folder, one))));
 
+/** A module of a runner of our own as plain JavaScript, with those it takes in from beside it, each by the name it then has. */
+function plainFrom(folder, first) {
+  const made = {};
+  const { emitWarning } = process;
+  // Node says once that this of its own may change yet, which is nothing to whoever builds.
+  process.emitWarning = () => {};
+  try {
+    for (const waiting = [first]; waiting.length; ) {
+      const name = waiting.pop();
+      const plain = name.replace(/\.ts$/, '.js');
+      if (Object.hasOwn(made, plain)) continue;
+      made[plain] = stripTypeScriptTypes(readFileSync(join(folder, name), 'utf8')).replace(/^(import .*from '\.\/)(\w+)\.ts';/gm, (_, before, beside) => (waiting.push(`${beside}.ts`), `${before}${beside}.js';`));
+    }
+  } finally {
+    process.emitWarning = emitWarning;
+  }
+  return made;
+}
+/** A runner of our own that turns programs into JavaScript, by what its runner.toml says. */
+function turning(folder, id, { language, endings, turns, stands }, wrong) {
+  if (typeof language !== 'string' || !language.trim()) throw wrong('it says no language');
+  if (!Array.isArray(endings) || !endings.length || endings.some((one) => !/^[a-z0-9]+$/.test(one))) throw wrong('its endings are a list such as ["txt"], in small letters and digits, with no dot');
+  if (typeof turns !== 'string' || !/^\w+\.ts$/.test(turns)) throw wrong(`${JSON.stringify(turns)} is no name for the module that turns its programs`);
+  if (!existsSync(join(folder, turns))) throw wrong(`${turns} turns its programs, and is not there`);
+  if (stands !== undefined && (typeof stands !== 'string' || !stands.trim())) throw wrong('what it stands in for is said in words');
+  return { id, language, endings, turns, stands, files: [], at: folder };
+}
+
 /** A runner, as its folder says it: `id` is the folder's name, and `at` where it is. What is wrong with it is said in one sentence, thrown. */
 export function runnerIn(folder) {
   const id = basename(resolve(folder));
@@ -71,6 +104,7 @@ export function runnerIn(folder) {
     throw wrong(error.message);
   }
   if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) throw wrong('its folder is named in small letters, digits and -');
+  if (said.turns !== undefined) return turning(folder, id, said, wrong);
   for (const field of ['name', 'version', 'language', 'source', 'licence']) if (typeof said[field] !== 'string' || !said[field].trim()) throw wrong(`it says no ${field}`);
   const { name, version, language, endings, source, licence, files } = said;
   if (!Array.isArray(endings) || !endings.length || endings.some((one) => !/^[a-z0-9]+$/.test(one))) throw wrong('its endings are a list such as ["txt"], in small letters and digits, with no dot');
@@ -202,6 +236,13 @@ export function bring(folder, kept, app, from = '') {
   for (const one of readdirSync(within, { withFileTypes: true })) if (one.isDirectory()) rmSync(join(within, one.name), { recursive: true, force: true });
   for (const runner of runners) {
     try {
+      if (runner.turns) {
+        const { id, language, endings, turns, stands } = runner;
+        const made = plainFrom(runner.at, turns);
+        whole(join(within, id), (next) => write(made, next));
+        there.push({ language, endings, folder: `runners/${id}`, turns: turns.replace(/\.ts$/, '.js'), ...(stands ? { stands } : {}) });
+        continue;
+      }
       const { files, says: said } = carry(runner, kept, from);
       if (said) says.push(said);
       if (!files) continue;

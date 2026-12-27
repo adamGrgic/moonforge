@@ -2,10 +2,14 @@
 // and a run of it can be stopped. Any other the app's own server has Mythwright run, behind a wall with no network and held to a time; whoever
 // is here is asked once for each such language before anything in it is run on their computer at all, and their yes is kept for the whole
 // app. What came of the last run of each file is kept with it.
+//
+// Where what the page has for a language only stands in for the real thing, the real thing goes first where it is on this computer. And a program
+// that the page does not know all of goes on to the computer where something there can run it. Both ask as any other does, and where the answer
+// is no the page's own stands, and nothing more is asked of that language until the app is opened again.
 
 import type { TransportModel } from '../../moonglass/src/core/transport.ts';
 import type { By, Came, Prepared, Read, Stand } from './program.ts';
-import { endingOf, LANGUAGES, languageNamed, placeSaid, readOutput, stepsOf, stoodIn } from './program.ts';
+import { endingOf, isUnknown, LANGUAGES, languageNamed, placeSaid, readOutput, stepsOf, stoodIn, wrongLines } from './program.ts';
 import { Playhead } from './playhead.ts';
 import type { Shared } from './shared.ts';
 
@@ -45,13 +49,16 @@ export interface Runner {
   /** Asks whoever is here, in words, whether it may be done. */
   ask: (what: 'first' | string, said: string) => Promise<boolean>;
 }
-/** A language the page runs itself: a program's whole text, and what ends it before its time. `ready` is told that one may soon be run. */
-export type Here = ((code: string, stop: AbortSignal) => Promise<Came>) & { ready?: () => void };
+/** A language the page runs itself: a program's whole text, and what ends it before its time. `ready` is told that one may soon be run, and
+ *  `stands` says what it stands in for, where it is not the real thing. */
+export type Here = ((code: string, stop: AbortSignal) => Promise<Came>) & { ready?: () => void; stands?: string | undefined };
 /** What Mythwright asks before it lets a program use the graphics card. Whatever else it asks is to run one with no wall. */
 const CARD = 'gpu';
 const NOTHING: Ran = { busy: false, came: null, read: null, code: '', refused: null };
 /** Where a yes to a language is kept, for the whole app. One kept under `moonforge.programs` alone, a part's, named no language and is no yes here. */
 const mayRun = (language: string): string => `moonforge.programs.${language}`;
+/** Where the notes on what runs a language are kept once they were said, for the whole app: a list of them, as they were said. */
+const NOTED = 'moonforge.noted';
 /** What is kept of a run. A long one is seen until the app is closed. */
 const MOST = 200_000;
 
@@ -63,6 +70,9 @@ export class Programs {
   private runs = new Map<string, number>();
   /** What stops each file's run that goes on in the page. */
   private readonly going = new Map<string, AbortController>();
+  /** The languages the page has a stand-in for that were not to be run on the computer, as whoever is here said, and those that are run there. */
+  private readonly declined = new Set<string>();
+  private readonly real = new Set<string>();
   runner: Runner | null = null;
   /** Languages the page runs itself, where nothing can be reached but what is in it: nobody has to be asked. */
   here: Readonly<Record<string, Here>> = {};
@@ -102,7 +112,52 @@ export class Programs {
     return Object.hasOwn(this.here, id) ? this.here[id]! : null;
   }
   /** Whether a file of this name is run in the page. */
-  isHere = (name: string): boolean => this.hereFor(name) !== null;
+  isHere = (name: string): boolean => this.hereFor(name) !== null && !this.real.has(languageNamed(name).id);
+  /** What the page's own stands in for where a file of this name is run by it, in words; null where it is the real thing. */
+  standsFor = (name: string): string | null => (this.isHere(name) ? (this.hereFor(name)?.stands ?? null) : null);
+  /** The lines of a file that its last run says are wrong, while its code is still what was run. */
+  wrongIn(file: string, code: string): { line: number; says: string }[] {
+    const { came, busy, code: ran } = this.of(file);
+    return came && !busy && ran === code ? wrongLines(came, code) : [];
+  }
+
+  private hasYes = (own: string): boolean => (this.kept.whole ?? this.kept).read(mayRun(own)) === 'yes';
+  /** Whether programs of a language may be run on this computer: whoever is here is asked once, and their yes is kept. `why` comes first. */
+  private async isAllowed(own: string, called: string, why = ''): Promise<boolean> {
+    const { runner, kept } = this;
+    const app = kept.whole ?? kept;
+    if (this.hasYes(own)) return true;
+    if (!(await runner!.ask('first', `${why}It runs behind a wall: it sees a folder of its own and none of your files, it has no network, and it is stopped after ten seconds. You are asked once for ${called}.`))) return false;
+    app.write(mayRun(own), 'yes');
+    return true;
+  }
+  /** Whether a program in a language the page has something for goes to the computer instead: where one of `by` is there to run it, and
+   *  whoever is here says that it may. */
+  private async goesThere(own: string, called: string, by: string[], why = ''): Promise<boolean> {
+    const { runner } = this;
+    if (!runner || this.declined.has(own)) return false;
+    const isThere = await Promise.all(by.map((one) => runner.ready(one))).then((all) => all.some(Boolean), () => false);
+    if (!isThere) return false;
+    if (await this.isAllowed(own, called, why)) return true;
+    this.declined.add(own);
+    return false;
+  }
+  /** What came of a run with those of its notes that were never said before, which are said now. */
+  private noted({ notes, ...came }: Came, kept: Shared): Came {
+    if (!notes) return came;
+    const app = kept.whole ?? kept;
+    let had: unknown = [];
+    try {
+      had = JSON.parse(app.read(NOTED) ?? '[]');
+    } catch {
+      /* it is written anew */
+    }
+    const said = Array.isArray(had) ? (had as unknown[]) : [];
+    const fresh = notes.filter((one) => !said.includes(one));
+    if (!fresh.length) return came;
+    app.write(NOTED, JSON.stringify([...said, ...fresh]));
+    return { ...came, notes: fresh };
+  }
 
   /** Whether a file's program runs in the page now, and so can be stopped. */
   stops = (id: string): boolean => this.going.has(id);
@@ -155,13 +210,11 @@ export class Programs {
     const { held, kept, runner } = this;
     const turn = (this.runs.get(id) ?? 0) + 1;
     this.runs.set(id, turn);
-    const before = this.of(id);
     // Another project is open, or it was run again since: this one has nothing to say any more.
     const over = () => held !== this.held || this.runs.get(id) !== turn;
-    const refuse = (says: string): null => {
-      if (!over()) this.set(id, { ...before, busy: false, refused: says });
-      return null;
-    };
+    const refuse = (says: string): null => (over() ? null : this.refuse(id, says));
+    const { id: own, name: called } = languageNamed(name);
+    const stand = this.stands[endingOf(name)];
     // One of the same file that still runs in the page has nothing to say any more, and is not left to run on.
     this.going.get(id)?.abort();
     this.going.delete(id);
@@ -169,27 +222,31 @@ export class Programs {
     if (ours) {
       const stop = new AbortController();
       this.going.set(id, stop);
-      this.set(id, { ...before, busy: true, refused: null });
-      try {
-        const came = theirs(await ours(whole, stop.signal).finally(() => this.going.get(id) === stop && this.going.delete(id)));
-        if (over()) return null;
-        this.keep(id, code, came);
-        return came;
-      } catch (error) {
-        return refuse((error as Error).message);
+      this.set(id, { ...this.of(id), busy: true, refused: null });
+      const ended = () => void (this.going.get(id) === stop && this.going.delete(id));
+      const isReal = ours.stands !== undefined && (await this.goesThere(own, called, [own]));
+      if (over()) return null;
+      this.real[isReal ? 'add' : 'delete'](own);
+      if (isReal && !stop.signal.aborted) ended();
+      else {
+        try {
+          const said = theirs(await ours(whole, stop.signal).finally(ended));
+          if (over()) return null;
+          const came = this.noted(said, kept);
+          this.keep(id, code, came);
+          // What the page could not do of it is there to be read while it is asked whether the computer may.
+          if (!isUnknown(came) || !(await this.goesThere(own, called, stand ? [own, LANGUAGES[stand.as]!.id] : [own], 'The page does not know a part of this program, and a compiler on this computer may. '))) return came;
+        } catch (error) {
+          return refuse((error as Error).message);
+        }
       }
+    } else {
+      if (!runner) return refuse('Programs are run by the app, and this is its page alone.');
+      if (!this.hasYes(own) && !(await this.isAllowed(own, called))) return null;
     }
-    if (!runner) return refuse('Programs are run by the app, and this is its page alone.');
-    const { id: own, name: called } = languageNamed(name);
-    const app = kept.whole ?? kept;
-    if (app.read(mayRun(own)) !== 'yes') {
-      if (!(await runner.ask('first', `It runs behind a wall: it sees a folder of its own and none of your files, it has no network, and it is stopped after ten seconds. You are asked once for ${called}.`))) return null;
-      app.write(mayRun(own), 'yes');
-    }
-    if (over()) return null;
-    this.set(id, { ...before, busy: true, refused: null });
+    if (over() || !runner) return null;
+    this.set(id, { ...this.of(id), busy: true, refused: null });
     const allow: string[] = [];
-    const stand = this.stands[endingOf(name)];
     try {
       const stood = stand && !(await runner.ready(own)) ? stand : null;
       const sent = { code: stood ? stoodIn(whole, name, stood) : whole, language: stood ? LANGUAGES[stood.as]!.id : own };
