@@ -4,6 +4,9 @@
 // courses.mjs check <folder…> [--only words]  runs every lesson: as it begins it must run and not be right, and its answer must be
 //                                             right. A name that strays from the convention (src/names.ts) is warned of, and fails
 //                                             nothing (docs/decisions/0037): a course's, and the app's own lessons' and their parts'
+//               [--page <folder>]             runs the lessons in Python, and those Python stands in for, as the page will: by the Python of
+//                                             runners/python, whose four files are in that folder, and with a stack as small as a browser's.
+//                                             An answer that takes over five seconds there is warned of
 // courses.mjs earlier <folder>                writes turned/earlier.json in that folder of courses, from git's history and the files as they
 //                                             are: every text that each lesson in JavaScript, or turned since, shipped with
 //                                             (scripts/earlier.mjs). Run from the repository's top, again where one of them changed before it
@@ -399,6 +402,11 @@ const started = ([program, ...args], cwd, seconds) =>
     child.on('close', (exit, signal) => done({ stage: 'run', output, errors, exit, ms: performance.now() - began, stopped: signal === 'SIGKILL' ? `It ran longer than ${seconds} seconds.` : null }));
   });
 
+/** Python as the page runs it (runners/python/node.mjs), where --page names the folder of its files. */
+let page = null;
+/** An answer that takes longer in the page is warned of: half the time there is, for slower computers (docs/one-download.md). */
+const SLOW = (SECONDS * 1000) / 2;
+
 let stands = {};
 let stoodIn;
 /** Where a card and its compiler are here, they run it; else its stand-in does. */
@@ -418,6 +426,7 @@ async function ran(file, code) {
   const ending = /\.([a-z]+)$/.exec(file)?.[1];
   const stand = RUN[ending] ? null : stands[ending];
   if (stand) return ran(`main.${stand.as}`, stoodIn(code, file, stand));
+  if (page && ending === 'py') return page.run(code);
   const how = RUN[ending];
   if (!how) return null;
   const folder = mkdtempSync(join(tmpdir(), 'course-'));
@@ -675,6 +684,10 @@ async function check(parts, only) {
     return came && said(came);
   };
   let [unrun, slowest, waiting] = [0, [0, ''], 0];
+  /** Every answer the page's Python ran: which, whether it was right, and how long it took. */
+  const paged = [];
+  const began = performance.now();
+  const inPage = (file) => page && (/\.py$/.test(file) || stands[/\.([a-z]+)$/.exec(file)?.[1]]?.as === 'py');
   const next = async () => {
     while (waiting < all.length) {
       const one = all[waiting++];
@@ -708,6 +721,7 @@ async function check(parts, only) {
       /** Says what is wrong with a right answer, called `which`: that it is not right, or that it hands over no good result where it is to. */
       const held = (which, came) => {
         const said = answerOf(one, came);
+        if (inPage(one.file)) paged.push({ says: `${one.says}: ${which}`, right: said.right, ms: came.ms });
         if (!said.right) return say(`${which} is not right: ${said.says}`);
         const over = handing.has(one.cell) && handedOver(readOutput(came.output).results, one.of.hall, handing.get(one.cell));
         for (const says of (over && over.wrong) || []) say(`${which} is right, and hands over no good result: ${says}`);
@@ -726,8 +740,14 @@ async function check(parts, only) {
   // Half the processors: each lesson runs up to two at once.
   await Promise.all(Array.from({ length: Math.max(2, Math.floor(availableParallelism() / 2)) }, next));
   // A warning is said, and is not wrong: the lesson still reads.
-  for (const one of [...astray, ...lessons.flatMap((each) => (each.warned ?? []).map((says) => `${each.id}: ${says}`))].sort()) console.log(`warning: ${one}`);
+  const seconds = (ms) => `${(ms / 1000).toFixed(1)} s`;
+  const slow = paged.filter(({ ms }) => ms > SLOW).map(({ says, ms }) => `${says} took ${seconds(ms)} in the page, and over ${seconds(SLOW)} is too near the ${SECONDS} s there are: make it do less`);
+  for (const one of [...astray, ...slow, ...lessons.flatMap((each) => (each.warned ?? []).map((says) => `${each.id}: ${says}`))].sort()) console.log(`warning: ${one}`);
   for (const one of wrong.sort()) console.log(`wrong: ${one}`);
+  if (page) {
+    const five = [...paged].sort((one, other) => other.ms - one.ms).slice(0, 5).map(({ says, ms }) => `${says} ${seconds(ms)}`);
+    console.log(`In the page, by ${page.named()}: ${paged.filter(({ right }) => right).length} of ${paged.length} answers right, all of it in ${seconds(performance.now() - began)}.${five.length ? ` The slowest: ${five.join(', ')}.` : ''}`);
+  }
   const steps = programs.filter((one) => one.id !== undefined && !one.example).length - lessons.length;
   const examples = programs.filter((one) => one.example).length;
   console.log(`${lessons.length} lessons${steps || examples ? `, with ${[steps && `${steps} steps after their first`, examples && `${examples} examples`].filter(Boolean).join(' and ')},` : ''} in ${parts.length} parts, ${wrong.length} wrong${astray.length ? `, ${astray.length === 1 ? 'one name strays' : `${astray.length} names stray`} from the convention (a warning)` : ''}${unrun ? `, ${unrun} not run: nothing here runs their language` : ''}. The slowest: ${slowest[1]}, ${Math.round(slowest[0])} ms.`);
@@ -756,10 +776,25 @@ if (process.argv[1]?.endsWith('courses.mjs')) {
     const hall = hallIn(apart);
     writeFileSync(into, JSON.stringify({ courses: packed(kept, GIVEN, earlierIn(folders)), stands: standsIn(folders), ...(hall ? { hall } : {}) }));
   } else if (way === 'check') {
+    const asked = rest.indexOf('--page');
+    const [, from] = asked < 0 ? [] : rest.splice(asked, 2);
     const at = rest.indexOf('--only');
     const folders = at < 0 ? rest : rest.slice(0, at);
     stands = standsIn(folders);
-    await check(partsIn(folders), at < 0 ? '' : rest[at + 1]);
+    let ready = true;
+    if (asked >= 0) {
+      try {
+        if (!from) throw new Error('--page needs the folder that holds the four files of the page\'s Python: courses.mjs check --page <folder> <folder…>');
+        const { filesIn: pythonIn, pythons } = await import('../runners/python/node.mjs');
+        page = pythons(pythonIn(from), { seconds: SECONDS });
+        // It is started once before any lesson, so that a Python that does not start is said once, and not of every lesson.
+        await page.run('');
+      } catch (error) {
+        console.error(error.message);
+        [ready, process.exitCode] = [false, 2];
+      }
+    }
+    if (ready) await check(partsIn(folders), at < 0 ? '' : rest[at + 1]);
   } else if (way === 'earlier' && rest.length === 1) {
     const [folder] = rest;
     const turned = new Set(partsIn([folder]).flatMap(({ part }) => part.lessons).flatMap((one) => placeOf(one.id) ?? []));
@@ -772,7 +807,7 @@ if (process.argv[1]?.endsWith('courses.mjs')) {
     console.log(`${Object.keys(all).length} lessons, ${turned.size} of them turned, in ${writeEarlier(folder, all)}`);
     process.exitCode = missing.length ? 1 : 0;
   } else {
-    console.error('courses.mjs pack <index.json> <folder…>, courses.mjs check <folder…> [--only words], or courses.mjs earlier <folder>');
+    console.error('courses.mjs pack <index.json> <folder…>, courses.mjs check <folder…> [--only words] [--page folder], or courses.mjs earlier <folder>');
     process.exitCode = 2;
   }
 }

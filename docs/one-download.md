@@ -336,6 +336,12 @@ longer with what is on the machine.
 
 - Pyodide runs in Node as well as in a browser (from memory), and the translator is plain TypeScript. The check uses the same files and the
   same start of a program as the frame, in a worker of Node's. It needs nothing new, and no `python3` or `g++`.
+- **What there is of it now:** `node scripts/courses.mjs check --page <folder> courses/*` runs the lessons in Python, and LLVM's with them,
+  through `runners/python`, which is written to start Python in the frame too. `<folder>` holds the four files of Pyodide's core, which are
+  in no repository. Each program has a worker of its own with a stack of 1 MB, as small as a browser's, and Python is told it has 48 KB
+  (`STACK` in `runners/python/python.mjs`). A program that still goes past that is told "This went deeper than the page can go". An answer
+  that takes over five seconds is a warning. Without `--page` the check runs what is installed, as before. **It is written and not yet
+  tried with Pyodide's own files**: only with a stand-in for them.
 - `check --machine` runs them as today, with what is installed, and says each lesson whose answer or drawing differs. It is for whoever writes
   a course, and for the move itself.
 - Node is not every browser. Before each release, all lessons are run once in the frame, in the Windows window and in one other browser.
