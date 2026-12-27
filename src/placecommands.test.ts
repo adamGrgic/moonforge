@@ -1,0 +1,409 @@
+// What the keys do on a line of the Projects tree, beside what that line's own menu does: Delete, F2, Copy and the rest act on the line the
+// keyboard is on, and never on another thing that is open. The commands, the menus, the places and the kit's own keys are the real ones.
+// The questions asked are answered here, and a few elements stand in for the tree as it is drawn: one for each of its lines, which takes
+// the keyboard, and loses it once its line is gone. How a page draws them is seen in a page alone.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+import type { Kept } from '../../moonglass/src/core/kept.ts';
+import type { OutlineNode } from '../../moonglass/src/core/outline.ts';
+import { MoonGlass } from '../../moonglass/src/core/app.ts';
+import { dock, group } from '../../moonglass/src/core/dock.ts';
+import { beforeLine } from './before.ts';
+import { Bench } from './bench.ts';
+import type { Taught } from './course/packs.ts';
+import { packsOf } from './course/packs.ts';
+import { lineOf, projectLine } from './dropping.ts';
+import { menuOf } from './keyboard.ts';
+import { newLine } from './newlessons.ts';
+import { sectionLine } from './page.ts';
+import type { Part } from './places.ts';
+import { keptIn, Places, treeIn } from './places.ts';
+import { projectNodes } from './projectlines.ts';
+import { SETS, teach } from './tree.ts';
+
+/** What was asked, by its title, and what is answered: a name, or whether one is sure. */
+const asked: string[] = [];
+let answer: string | boolean | null = null;
+Object.assign(globalThis, { askedHere: ({ title }: { title: string }) => (asked.push(title), Promise.resolve(answer)) });
+// What is drawn is not loaded: node reads no .tsx. In its place stands only what placecommands.ts takes of each.
+const INSTEAD: readonly [RegExp, string][] = [
+  [/moonglass\/src\/preact\/index\.ts$/, 'export const askWords = globalThis.askedHere, askSure = globalThis.askedHere, focusOutlineSearch = () => {};'],
+  [/\/newlessonsview\.tsx$/, 'export const askNewLessons = () => Promise.resolve(null);'],
+  [/\/tidyview\.tsx$/, 'export const askTidy = () => Promise.resolve(null);'],
+  [/\/projects\.tsx$/, "export * from './dropping.ts'; export const LABEL = 'Projects';"],
+];
+registerHooks({
+  load: (url, context, next) => {
+    const source = INSTEAD.find(([which]) => which.test(url))?.[1];
+    return source === undefined ? next(url, context) : { format: 'module', source, shortCircuit: true };
+  },
+});
+const { placeCommands } = await import('./placecommands.ts');
+
+const [LOOP, ADDER, LIST] = ['mine-loop', 'mine-adder', 'mine-list'];
+const LESSONS = [[LOOP, 'Add up with a loop', 'loop.py'], [ADDER, 'On your own: an adder', 'adder.py'], [LIST, 'A list in memory', 'list.py']] as const;
+const taught = ([id, title, file]: readonly [string, string, string]) => ({ id, title, lesson: `Words.\n\n\`\`\`file\n${file}\n\`\`\``, file, start: `# ${id}`, tests: 'check()' });
+/** A course that ships, as the packer gives it: a part of three lessons, and one of one. */
+const packs = packsOf([{ id: 'asm', name: 'Assembly course', parts: [{ id: 'loops', name: '1 · Loops', lessons: LESSONS.map(taught) }, { id: 'calls', name: '2 · Calls', lessons: [taught(['mine-call', 'A call', 'call.py'])] }] }]);
+for (const part of packs[0]!.parts) SETS[part.id] = part.lessons as Taught[];
+teach([], true);
+
+interface Row {
+  line: string;
+  focus: () => void;
+}
+const wait = () => new Promise<void>((done) => setImmediate(done));
+
+/** The app with that course open at "Add up with a loop", and a project of one's own beside it, of two parts with things in them. */
+function started() {
+  // The kit's app is made with no page there, as in the other tests: it listens to one where it finds one.
+  Object.assign(globalThis, { document: undefined });
+  const app = new MoonGlass(dock(group('only', ['projects', 'notebook'])));
+  asked.length = 0;
+  answer = null;
+  const held = new Map<string, string>();
+  const kept: Kept = { read: (key) => held.get(key) ?? null, write: (key, value) => void held.set(key, value), lasting: true };
+  const places = new Places(kept, packs, { known: true });
+  places.goTo('loops');
+  const mine = places.addProject('Mine', { go: false, part: 'Notes' });
+  const [notes] = mine.parts;
+  const more = places.addPart('More', mine.id, false);
+  const bench = new Bench(keptIn(kept, 'loops'), 'loops', { ships: true });
+  const treeOf = (part: Part) => (part.id === places.part.id ? bench.tree : treeIn(kept, part));
+  const own = treeOf(notes!);
+  const folder = own.add('folder', 'Sums', null);
+  const file = own.add('assembly', 'sum.s', folder.id, { text: '# sum' });
+  own.add('program', 'tail.py', null);
+  bench.open(LOOP);
+  let open = places.part.id;
+  places.listen(() => {
+    // As main.tsx does: another part's things take the place of those of the one before, and its lesson is opened.
+    if (places.part.id !== open) {
+      bench.enter(keptIn(kept, (open = places.part.id)), places.part.begins, places.part.id === 'loops');
+      app.openView('notebook');
+    }
+    bench.tell();
+  });
+
+  // The page: each line of the tree is one element for as long as it is drawn.
+  const extra: { after: string; line: string; deep: number }[] = [];
+  const body = { tagName: 'BODY', closest: () => null };
+  const elements = new Map<string, Row>();
+  let has: unknown = body;
+  const asItIs = () => {
+    const all: { line: string; deep: number }[] = [];
+    const walk = (nodes: readonly OutlineNode[], deep: number) => {
+      for (const one of nodes) {
+        all.push({ line: one.id, deep });
+        for (const each of extra) if (each.after === one.id) all.push(each);
+        walk(one.children ?? [], deep + 1);
+      }
+    };
+    walk(projectNodes(places, treeOf, { done: new Set(), open: () => true }), 1);
+    return all;
+  };
+  const panel = { name: 'the panel' };
+  const elementOf = ({ line, deep }: { line: string; deep: number }): Row => {
+    const made: Row = elements.get(line) ?? ({ line, focus: () => void (has = made) } as Row);
+    elements.set(line, made);
+    return Object.assign(made, { getAttribute: (name: string) => (name === 'data-line' ? line : name === 'aria-level' ? String(deep) : null), closest: (which: string) => (which === '.mf-projects' ? panel : which.includes('[data-line]') ? made : null) });
+  };
+  // It is drawn again once a frame, after what waited for that frame: until then a line that was deleted is there still.
+  let rows: Row[] = [];
+  const draw = () => {
+    rows = asItIs().map(elementOf);
+    if (elements.has((has as Row).line) && !rows.includes(has as Row)) has = body;
+  };
+  const frames: (() => void)[] = [];
+  let time = 0;
+  // The page of the part that is open: as the kit opens it, it gives the keyboard to the first thing there to be pressed, with a mark.
+  const marks = new Set<string>();
+  const first: object = { checkVisibility: () => true, matches: () => true, setAttribute: (name: string) => marks.add(name), removeAttribute: (name: string) => marks.delete(name), addEventListener: () => {}, getAttribute: () => null, hasAttribute: () => false, closest: (which: string) => (which === '[data-opened]' && marks.has('data-opened') ? first : null), focus: () => void (has = first) };
+  const view = { contains: (one: unknown) => one === first, querySelectorAll: () => [first], querySelector: () => first, matches: () => false, checkVisibility: () => true, getAttribute: () => null, closest: () => null };
+  Object.defineProperty(performance, 'now', { configurable: true, value: () => time });
+  Object.assign(globalThis, {
+    document: { body, get activeElement() { return has; }, querySelectorAll: (which: string) => (which.startsWith('.mf-projects') ? rows : []), querySelector: (which: string) => (which.includes('notebook') ? view : null), getElementById: () => null },
+    CSS: { escape: (text: string) => text },
+    requestAnimationFrame: (then: () => void) => frames.push(then),
+  });
+
+  app.contexts.add({ id: 'not-typing', name: 'While nothing is typed', depth: 1, applies: (at) => (at as unknown as { typed?: boolean } | null)?.typed !== true });
+  const said: string[] = [];
+  let chosen: readonly string[] = [];
+  let maps = 0;
+  const notices: { text: string; action?: { label: string; run: () => void } }[] = [];
+  const add = app.toasts.add.bind(app.toasts);
+  app.toasts.add = ((text: string, more: { action?: { label: string; run: () => void } } = {}) => (notices.push({ text, ...more }), add(text, more as never))) as typeof app.toasts.add;
+  placeCommands({
+    app,
+    bench,
+    places,
+    kept,
+    say: (words) => void said.push(words),
+    bind: (map, context) => void app.keymaps.add({ id: `map-${maps++}`, bindings: Object.entries(map).map(([keys, command]) => ({ keys, command, context: context ?? 'anywhere', layer: 'builtin' })) } as Parameters<typeof app.keymaps.add>[0]),
+    acts: () => [],
+    offerTidy: false,
+    treeOf,
+    reveal: (id) => bench.open(id),
+    chosenLines: () => chosen,
+    returning: (go) => go(),
+    entered: () => {},
+  });
+  const settle = async () => {
+    for (let n = 0; n < 3; n++) await wait();
+    // Every frame there is to come, and so more than the second a line is waited for.
+    for (let n = 0; frames.length && n < 200; n++) {
+      time += 16;
+      frames.splice(0).forEach((one) => one());
+      draw();
+    }
+    draw();
+  };
+  /** What there is, by name, to see what went and what was renamed. */
+  const everything = () => JSON.stringify(places.projects.map((one) => [one.name, one.parts.map((part) => [part.name, treeOf(part).all.map((each) => [each.id, each.name])])]));
+  return {
+    app, places, bench, treeOf, said, notices, extra, more, mine, everything, settle,
+    line: { file: lineOf(notes!.id, file.id), folder: lineOf(notes!.id, folder.id), part: lineOf(notes!.id), lastPart: lineOf(more.id), project: projectLine(mine.id), adder: lineOf('loops', ADDER), adderFolder: lineOf('loops', `f-${ADDER}`), adderLesson: lineOf('loops', `l-${ADDER}`), loop: lineOf('loops', LOOP) },
+    talk: (part: string) => lineOf(part, treeOf(places.partOf(part)!).all.find((one) => one.kind === 'conversation')!.id),
+    choose: (...lines: string[]) => void (chosen = lines),
+    draw,
+    go: (line: string) => (draw(), rows.find((one) => one.line === line)!.focus()),
+    elsewhere: () => void (has = { closest: () => null }),
+    at: () => (has as Row).line ?? null,
+    lines: () => asItIs().map((one) => one.line),
+    /** A key pressed where the keyboard is: the kit runs what it is bound to there, which is answered. */
+    press: (keys: string) => app.pressed(keys, has as Element)?.command ?? null,
+    menu: (line: string, item: string) => {
+      const which = menuOf(line);
+      const one = which && [...app.menus.get(which)!.items(line)].find((each) => 'id' in each && each.id === item);
+      if (one && 'run' in one) void one.run?.();
+      return !!one;
+    },
+  };
+}
+type On = ReturnType<typeof started>;
+const RENAME = 'Another name';
+
+test('Delete on another line than the one that is open takes away what that line is, and what is open is there and open still', async () => {
+  const on = started();
+  assert.equal(on.bench.chosen, LOOP);
+  for (const line of [on.line.adder, on.line.adderFolder]) {
+    on.go(line);
+    on.press('delete');
+    await on.settle();
+    assert.equal(on.lines().includes(line), false);
+    assert.equal(on.bench.tree.get(LOOP)?.name, 'loop.py');
+    assert.equal(on.bench.chosen, LOOP);
+  }
+  assert.deepEqual(on.notices.map((one) => one.text), ['adder.py was deleted', 'On your own: an adder was deleted']);
+});
+
+test('F2 on that line names the line, and renames it', async () => {
+  const on = started();
+  on.go(on.line.adder);
+  answer = RENAME;
+  on.press('f2');
+  await on.settle();
+  assert.deepEqual(asked, ['Rename adder.py']);
+  assert.deepEqual([ADDER, LOOP].map((id) => on.bench.tree.get(id)?.name), [RENAME, 'loop.py']);
+});
+
+/** The lines that have a Rename and a Delete, of every kind: in the part that is open and in another, of one's own and as it ships, and
+ *  the one that is itself open. */
+const NAMED: readonly [string, (on: On) => string][] = [
+  ['a file', (on) => on.line.adder],
+  ['the file that is open', (on) => on.line.loop],
+  ['a lesson', (on) => on.line.adderLesson],
+  ['a folder that ships', (on) => on.line.adderFolder],
+  ['an output that was kept', (on) => lineOf('loops', on.bench.tree.keep(on.bench.tree.get(ADDER)!, 'picture', 'Kept', '').id)],
+  ['a file of another part', (on) => on.line.file],
+  ['a folder of another part', (on) => on.line.folder],
+  ['another part', (on) => on.line.part],
+  ['the part that is open', () => lineOf('loops')],
+  ['another project', (on) => on.line.project],
+  ['the project that is open', () => projectLine('asm')],
+];
+
+test('on a line of each kind the key does what the menu of the line does: the same is asked, the same goes, and the same Undo puts it back', async () => {
+  for (const [what, lineIn] of NAMED) {
+    for (const [key, item] of [['f2', 'rename'], ['delete', 'remove']] as const) {
+      const come = async (by: 'key' | 'menu') => {
+        const on = started();
+        const [line, was, open] = [lineIn(on), on.everything(), on.bench.chosen];
+        answer = item === 'rename' ? RENAME : true;
+        on.go(line);
+        if (by === 'key') on.press(key);
+        else assert.ok(on.menu(line, item), `${what} has ${item} in its menu`);
+        await on.settle();
+        const names = on.everything();
+        const at = on.at();
+        assert.notEqual(names, was, `${what}: ${key} changed it`);
+        if (item === 'remove') {
+          assert.equal(on.lines().includes(line), false, `${what} is gone`);
+          if (!/open/.test(what)) assert.deepEqual([on.bench.chosen, on.places.part.id], [open, 'loops'], `${what}: what is open is as it was`);
+          on.notices.at(-1)!.action!.run();
+          await on.settle();
+          assert.equal(on.everything(), was, `${what} is back`);
+          assert.equal(on.at(), line, `${what}: the keyboard is on the line that came back`);
+        }
+        // Ids are made anew each time: what is compared is what has a name.
+        return [[...asked], on.notices.map((one) => one.text), [...on.said], names.replace(/"[^"]*",("[^"]*"\])/g, '$1'), menuOf(at)];
+      };
+      const byKey = await come('key');
+      assert.deepEqual(byKey, await come('menu'), `${what}: ${key}`);
+    }
+  }
+});
+
+test('a project that is asked of first stays where the answer is no', async () => {
+  const on = started();
+  const was = on.everything();
+  answer = false;
+  on.go(on.line.project);
+  on.press('delete');
+  await on.settle();
+  assert.deepEqual(asked, ['Delete Mine?']);
+  assert.equal(on.everything(), was);
+});
+
+test('on a line whose menu has no Rename or no Delete the key does nothing, and never falls back to what is open', async () => {
+  const lines = (on: On): [string, string, readonly string[]][] => [
+    ['a section of the open lesson', sectionLine(1), ['f2', 'delete']],
+    ['a section of another lesson', sectionLine(1, on.line.adderLesson), ['f2', 'delete']],
+    ['an output of a file', `${on.line.loop}:registers`, ['f2', 'delete']],
+    ['the line of lessons from before', beforeLine('loops', null), ['f2', 'delete']],
+    ['new lessons that are offered', newLine('loops', 'asm'), ['f2', 'delete']],
+    ['the conversation', on.talk('loops'), ['delete']],
+    ['the conversation of another part', on.talk(on.more.id), ['delete']],
+  ];
+  for (const at of lines(started()).keys()) {
+    const on = started();
+    const [what, line, keys] = lines(on)[at]!;
+    if (!on.lines().includes(line)) on.extra.push({ after: on.line.loop, line, deep: 9 });
+    const was = on.everything();
+    answer = RENAME;
+    for (const key of keys) {
+      on.go(line);
+      on.press(key);
+      await on.settle();
+      assert.equal(on.everything(), was, `${what}: ${key}`);
+      assert.equal(on.menu(line, key === 'f2' ? 'rename' : 'remove'), false, `${what} has no such line in its menu`);
+    }
+    assert.deepEqual([asked, on.notices, on.at()], [[], [], line], what);
+  }
+});
+
+test('with several lines chosen together the keys take none, and say so', async () => {
+  const on = started();
+  const was = on.everything();
+  on.choose(on.line.adder, on.line.loop);
+  answer = RENAME;
+  for (const key of ['delete', 'f2', 'alt+shift+d']) (on.go(on.line.adder), on.press(key));
+  await on.settle();
+  assert.deepEqual(on.said, ['Delete takes one line at a time. Choose one.', 'Rename takes one line at a time. Choose one.', 'Copy takes one line at a time. Choose one.']);
+  assert.deepEqual([on.everything(), asked], [was, []]);
+  on.choose(on.line.adder);
+  on.press('delete');
+  await on.settle();
+  assert.equal(on.bench.tree.get(ADDER), null, 'one that is chosen is deleted');
+});
+
+test('with the keyboard on no line the keys act on what is open, as the menu says of them', async () => {
+  const on = started();
+  answer = RENAME;
+  on.elsewhere();
+  assert.equal(on.press('f2'), 'component.rename');
+  await on.settle();
+  assert.deepEqual([asked, on.bench.tree.get(LOOP)?.name], [['Rename loop.py'], RENAME]);
+  assert.equal(on.press('alt+shift+d'), 'component.copy');
+  on.bench.open(LOOP);
+  assert.equal(on.press('delete'), 'component.remove');
+  assert.equal(on.bench.tree.get(LOOP), null);
+  assert.equal(on.at(), null, 'and the keyboard is not taken to the tree');
+});
+
+test('Copy, See as a notebook and the two keys of a project go by the line too, and by nothing else where it has none of them', async () => {
+  const on = started();
+  const names = () => on.bench.tree.all.map((one) => one.name).filter((name) => /^(loop|adder)/.test(name));
+  on.go(on.line.adder);
+  assert.equal(on.press('alt+shift+d'), 'line.copy');
+  assert.deepEqual(names(), ['loop.py', 'adder.py', 'adder 2.py']);
+  on.bench.open(LOOP);
+  on.go(on.line.adder);
+  assert.equal(on.press('alt+m'), 'line.notebook');
+  assert.equal(on.bench.chosen, ADDER);
+
+  on.bench.open(LOOP);
+  const was = on.everything();
+  answer = true;
+  for (const [line, keys] of [[on.line.part, ['alt+shift+d', 'alt+m', 'alt+shift+m', 'alt+shift+delete']], [on.line.adder, ['alt+shift+m', 'alt+shift+delete']]] as const) for (const key of keys) (on.go(line), on.press(key));
+  await on.settle();
+  assert.deepEqual([on.everything(), asked, on.bench.chosen], [was, [], LOOP]);
+  on.go(on.line.project);
+  on.press('alt+shift+delete');
+  await on.settle();
+  assert.deepEqual([asked, on.places.projects.some((one) => one.id === on.mine.id), on.places.project.id], [['Delete Mine?'], false, 'asm']);
+});
+
+test('after Delete the keyboard is on the line that took the place of the one that went, and Delete again takes that one', async () => {
+  const on = started();
+  // What is under the folder goes with it, and the next line is the next lesson's.
+  const next = lineOf('loops', `f-${LIST}`);
+  on.go(on.line.adderFolder);
+  on.press('delete');
+  await on.settle();
+  assert.equal(on.at(), next);
+  on.press('delete');
+  await on.settle();
+  assert.deepEqual([on.lines().includes(next), on.bench.tree.get(LOOP)?.name], [false, 'loop.py']);
+});
+
+test('where the part that is open is deleted, the lesson that is opened in its place does not keep the keyboard', async () => {
+  const on = started();
+  on.go(lineOf('loops'));
+  on.press('delete');
+  await on.settle();
+  assert.deepEqual([on.places.part.id, on.at()], ['calls', lineOf('calls')]);
+});
+
+test('the last line of the tree gives the keyboard to the one before it', async () => {
+  const on = started();
+  on.places.addProject('Last', { go: false });
+  on.go(projectLine(on.places.projects.at(-1)!.id));
+  const before = on.lines();
+  const line = on.at()!;
+  answer = true;
+  on.press('delete');
+  await on.settle();
+  assert.equal(on.at(), before[before.indexOf(line) - 1]);
+});
+
+test('Delete pressed again before the keyboard is on the next line takes nothing, and what is open least of all', async () => {
+  const on = started();
+  on.go(on.line.adder);
+  on.press('delete');
+  const was = on.everything();
+  on.draw();
+  assert.equal(on.at(), null, 'the line is gone, and the keyboard is nowhere yet');
+  assert.equal(on.press('delete'), null);
+  assert.equal(on.press('f2'), null);
+  assert.equal(on.everything(), was);
+  await on.settle();
+  on.elsewhere();
+  assert.equal(on.press('delete'), 'component.remove', 'and once it is there, all is as it was');
+});
+
+test('Undo puts a thing back in its own part, also where another part was gone to since', async () => {
+  const on = started();
+  on.go(on.line.file);
+  on.press('delete');
+  await on.settle();
+  on.places.goTo(on.more.id);
+  on.places.goTo('loops');
+  on.notices.at(-1)!.action!.run();
+  await on.settle();
+  assert.ok(on.lines().includes(on.line.file));
+  assert.equal(on.at(), on.line.file);
+});

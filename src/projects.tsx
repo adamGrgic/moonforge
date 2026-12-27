@@ -15,6 +15,7 @@ import { BEFORE, foldOf, isBeforeLine } from './before.ts';
 import { DONE, doneIn, RIGHT, rightIn } from './progress.ts';
 import { UNDO_MS } from './notices.ts';
 import { dropIn, lineOf, ofLine, projectLine, projectOf } from './dropping.ts';
+import { menuOf } from './keyboard.ts';
 import type { LessonsRead, Opened } from './projectlines.ts';
 import { indexNodes, projectNodes, rowOf } from './projectlines.ts';
 import type { Level, Progress } from './page.ts';
@@ -293,7 +294,7 @@ export function Projects({ app, places, bench, kept, onOpen, onSee, onNew, onCho
         currentFill
         tagInk="accent"
         cursorMark="focus"
-        lineMenu={(node) => (node.kind === 'section' || node.kind === BEFORE || node.kind === OFFER ? null : node.kind === 'project' || node.kind === 'part' ? node.kind : ofLine(node.id).output ? null : 'component')}
+        lineMenu={(node) => menuOf(node.id)}
         onRefused={(why) => void app.toasts.add(why, { kind: 'error' })}
         {...((SEVERAL ? { several: true, onChosen: (ids: readonly string[]) => onChosen?.(ids) } : {}) as object)}
         onOpen={(node) => {
