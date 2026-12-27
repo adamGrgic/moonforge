@@ -413,8 +413,8 @@ function ownSpace({ at, all, came }: All, moves: readonly Move[]): All {
 /** An id nobody sees: letters and digits alone, since it names files and a channel. */
 const fresh = (): string => Array.from(crypto.getRandomValues(new Uint8Array(10)), (one) => (one % 36).toString(36)).join('');
 
-const isOne = (one: unknown): one is Part => typeof (one as Part)?.id === 'string' && /^[a-z0-9]{1,24}$/.test((one as Part).id) && typeof (one as Part).name === 'string';
-const isProject = (one: unknown): one is Project => isOne(one) && Array.isArray((one as unknown as Project).parts) && (one as unknown as Project).parts.length > 0 && (one as unknown as Project).parts.every(isOne);
+export const isOne = (one: unknown): one is Part => typeof (one as Part)?.id === 'string' && /^[a-z0-9]{1,24}$/.test((one as Part).id) && typeof (one as Part).name === 'string';
+export const isProject = (one: unknown): one is Project => isOne(one) && Array.isArray((one as unknown as Project).parts) && (one as unknown as Project).parts.length > 0 && (one as unknown as Project).parts.every(isOne);
 
 /** The one that held both, as two: the first is what it is of, and rocketfactory goes to its own with all that was made in it. Once, and
  *  only as far as they still are as they came: what somebody has named or moved stays so. */
@@ -492,18 +492,24 @@ const again = <T extends { id: string }>(all: readonly T[], one: T, at: number):
 export type Gone = ({ kind: 'part'; one: Part; of: string } | { kind: 'project'; one: Project; of: string } | { kind: 'workspace'; one: Workspace; of: null }) & { order: readonly string[]; open: boolean };
 /** Where one goes among those there are: right after the nearest that stood before it, else before the nearest that stood after it, else
  *  last. */
-const placeIn = (ids: readonly string[], id: string, order: readonly string[]): number => {
+export const placeIn = (ids: readonly string[], id: string, order: readonly string[]): number => {
   const stood = order.indexOf(id);
   const before = order.slice(0, stood).findLast((one) => ids.includes(one));
   if (before !== undefined) return ids.indexOf(before) + 1;
   const after = order.slice(stood + 1).find((one) => ids.includes(one));
   return after === undefined ? ids.length : ids.indexOf(after);
 };
-const backAmong = <T extends { id: string }>(all: readonly T[], one: T, order: readonly string[]): T[] => again(all, one, placeIn(all.map((each) => each.id), one.id, order));
+/** One put back among those there are, in its old order. Where another took its name since, that one keeps it, and this one gets a free one. */
+const backAmong = <T extends { id: string; name: string }>(all: readonly T[], one: T, order: readonly string[]): T[] => {
+  const names = new Set(all.map((each) => each.name.toLowerCase()));
+  let { name } = one;
+  for (let n = 2; names.has(name.toLowerCase()); n += 1) name = `${one.name} ${n}`;
+  return again(all, name === one.name ? one : { ...one, name }, placeIn(all.map((each) => each.id), one.id, order));
+};
 
 export class Places {
   private now: All;
-  private readonly kept: Kept;
+  readonly kept: Shared;
   private readonly heard = new Set<() => void>();
 
   private readonly offered: Offered;
@@ -938,8 +944,8 @@ export class Places {
     this.gone = [...this.gone, gone];
     return () => this.putBack(gone);
   }
-  /** Puts back what was deleted, and changes nothing else: in its old order among those that are there, and open where it was the open
-   *  one. What is here again already stays as it is, and where the project or workspace it was in is gone, nothing is put back. */
+  /** Puts back what was deleted, and changes nothing else: in its old order among those that are there, with a free name where another took
+   *  its own since, and open where it was the open one. What is here again already stays as it is, and where the project or workspace it was in is gone, nothing is put back. */
   putBack(gone: Gone): void {
     const { one, of, order, open } = gone;
     const isIn = (all: readonly { id: string }[], id: string | null) => all.some((each) => each.id === id);

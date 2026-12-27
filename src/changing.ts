@@ -9,6 +9,7 @@ import type { Act, Asked, Done, Here, Outcome } from './ask/helper.ts';
 import type { Content } from './artifacts.ts';
 import { artifactsOf, keptName, taken } from './artifacts.ts';
 import type { Bench } from './bench.ts';
+import { cameSaid, Deleted, NEWER, NOTHING } from './deleted.ts';
 import { lineOf } from './dropping.ts';
 import { saying } from './engine/recipe.ts';
 import { lessonOf } from './lessons.ts';
@@ -68,6 +69,16 @@ export function moveIn(treeOf: (part: Part) => Tree, from: Part, ids: string | r
     const left = back();
     if (left.length) undoSaid.tell(leftSaid(left));
   };
+}
+
+/** What is said where the part things came from was deleted since: what went back into it would be nowhere. */
+const goneSaid = (from: Part): string => `The part ${from.name} is not there any more, so what came from it stays where it is.`;
+
+/** The same for whoever moves things in the app, among its places: put back once the part they stood in was deleted, alone or with its
+ *  project or workspace, they stay where they were moved to, and that is said (undoing.ts). */
+export function moveAmong(places: Places, ...[treeOf, from, ...more]: Parameters<typeof moveIn>): (() => void) | string {
+  const back = moveIn(treeOf, from, ...more);
+  return typeof back === 'string' ? back : () => (places.partOf(from.id) ? back() : undoSaid.tell(goneSaid(from)));
 }
 
 function moveAll(treeOf: (part: Part) => Tree, from: Part, ids: string | readonly string[], to: Part, into: string | null, place: number | null = null): Back | string {
@@ -187,8 +198,7 @@ export function partsFrom(places: Places, treeOf: (part: Part) => Tree, from: Pa
     backs.push(() => ((used = treeOf(part).isMissing), []));
   }
   return () => {
-    // What went back into a part that is gone would be nowhere.
-    if (!places.partOf(from.id)) return undoSaid.tell(`The part ${from.name} is not there any more, so what came from it stays where it is.`);
+    if (!places.partOf(from.id)) return undoSaid.tell(goneSaid(from));
     const left = back();
     const says = [
       ...(left.length ? [leftSaid(left)] : []),
@@ -224,6 +234,8 @@ export interface Changing {
   wrote?: (part: Part, id: string, was: string, wrote: string) => void;
   /** Says that something was deleted, with the way to have it back. */
   undone: (name: string, back: () => void) => void;
+  /** Says that something deleted is back, and where, in a sentence with no stop at its end. */
+  cameBack?: (says: string) => void;
   /** Says that something was moved, a project to another workspace or a thing of a part elsewhere, with the way to have it back. */
   moved?: (name: string, to: string, back: () => void) => void;
   /** Says that something was renamed, with the way to have it back. */
@@ -263,7 +275,8 @@ const yes = (given: unknown): boolean | null => (given === true || given === 'tr
 const inSeries = (name: string, series: readonly string[], at: number): string => tidied(name, { at: at + 1, numbered: series.some((one, k) => k !== at && numberOf(one) !== null) || numberOf(name) !== null });
 const said = (given: string, name: string): Done | void => (given !== name ? { done: `"${given}" is called "${name}", as names are written here. ${KEPT_IF_ASKED}` } : undefined);
 
-export const changesOn = ({ places, treeOf, bench, ask, wrote, undone, moved, renamed, putIn, free = () => false, done = () => false, made, tidy, tidyDone, picture }: Changing): Act[] => {
+export const changesOn = ({ places, treeOf, bench, ask, wrote, undone, cameBack, moved, renamed, putIn, free = () => false, done = () => false, made, tidy, tidyDone, picture }: Changing): Act[] => {
+  const deleted = new Deleted(places, treeOf);
   /** The part it is done in: the one named, else the one whose screen the agent was last shown. */
   const partIn = (given: Readonly<Record<string, unknown>>, here: Here): { part: Part; tree: Tree } | string => {
     const id = String(given.part ?? here.project);
@@ -565,33 +578,48 @@ export const changesOn = ({ places, treeOf, bench, ask, wrote, undone, moved, re
           if (!one) return `There is nothing in ${at.part.name} with the id ${String(given.id)}.`;
           if (one.kind === 'conversation' || at.tree.listed(one.id).some((each) => each.kind === 'conversation')) return 'A part has its one conversation, which stays with it.';
           return remove(one.name, gone(at.tree.listed(one.id).length, 'thing'), () => {
-            const tree = now(at.part);
-            if (!tree) return 'Its part was deleted before they pressed.';
-            const was = tree.remove(one.id);
-            if (typeof was === 'string') return was;
-            // The tree is asked for again: the part may have been left, or gone to, since.
-            return () => treeOf(at.part).putBack(was);
+            if (!now(at.part)) return 'Its part was deleted before they pressed.';
+            return deleted.remove(at.part, one.id);
           });
         }
         if (given.workspace !== undefined) {
           const one = places.workspaces.find((each) => each.id === String(given.workspace));
           if (!one) return `There is no workspace with the id ${String(given.workspace)}.`;
           if (places.workspaces.length === 1) return 'There is always one workspace. Add another first.';
-          return remove(one.name, gone(one.projects.length, 'project'), () => places.removeWorkspace(one.id));
+          return remove(one.name, gone(one.projects.length, 'project'), () => deleted.removePlace('workspace', one.id));
         }
         if (given.project !== undefined) {
           const one = places.projects.find((each) => each.id === String(given.project));
           if (!one) return `There is no project with the id ${String(given.project)} in this workspace.`;
           if (places.projects.length === 1) return 'A workspace has at least one project. Add another first.';
-          return remove(one.name, gone(one.parts.length, 'part'), () => places.removeProject(one.id));
+          return remove(one.name, gone(one.parts.length, 'part'), () => deleted.removePlace('project', one.id));
         }
         if (given.part !== undefined) {
           const part = places.partOf(String(given.part));
           if (!part) return `There is no part with the id ${String(given.part)}.`;
           if (places.ownerOf(part.id).parts.length === 1) return 'A project has at least one part. Add another first.';
-          return remove(part.name, '', () => places.removePart(part.id));
+          return remove(part.name, '', () => deleted.removePlace('part', part.id));
         }
         return 'Say what is deleted: id=ID, part=ID, project=ID or workspace=ID.';
+      },
+    },
+    {
+      name: 'deleted',
+      takes: 'id=ID',
+      says: 'Lists the last things that were deleted, by them or by you, each with its id here, as Deleted… in the Project menu does; with id=ID it puts that one back where it was, with its words and its done marks. It goes over nothing made since: where its name was taken it gets a free one, and where its place is gone it goes to the end of its part.',
+      run: ({ id }): Outcome => {
+        const all = deleted.list();
+        if (id === undefined) return { done: all.length ? all.map((one) => `${one.name} (id=${one.id}): ${one.what}${one.where && `, in ${one.where}`}, deleted ${new Date(one.at).toISOString().slice(0, 16)}Z.${one.waits ? ` ${one.waits}` : ''}`).join('\n') : deleted.isNewer ? NEWER : NOTHING };
+        const one = all.find((each) => each.id === String(id));
+        if (!one) return `Nothing that was deleted has the id ${String(id)}: act=deleted with no id lists what can be put back.`;
+        if (one.waits) return one.waits;
+        return asked(`put ${one.name} back`, { title: `Put ${one.name} back?`, says: `The agent asks to put back what was deleted${one.where && ` from ${one.where}`}. Nothing made since is changed.`, does: 'Put it back' }, () => {
+          const came = deleted.putBack(one.id);
+          if (typeof came === 'string') return came;
+          made();
+          cameBack?.(cameSaid(came));
+          return { done: `${cameSaid(came)}.` };
+        });
       },
     },
     {
@@ -667,7 +695,7 @@ export const changesOn = ({ places, treeOf, bench, ask, wrote, undone, moved, re
         const other = toPart.id !== at.part.id;
         const what = chosen.length === 1 ? chosen[0]!.name : `${chosen.length} things, ${chosen.map((one) => one.name).join(', ')},`;
         return asked(`move ${what} to ${where}${other ? `, in ${toPart.name}` : ''}`, { title: `Move ${chosen.length === 1 ? chosen[0]!.name : `${chosen.length} things`} to ${other ? toPart.name : where}?`, says: 'The agent asks to move it, with all that is in it. Nothing in it changes, and you can undo it right after.', does: 'Move' }, () => {
-          const back = moveIn(treeOf, at.part, chosen.map((one) => one.id), toPart, into, place);
+          const back = moveAmong(places, treeOf, at.part, chosen.map((one) => one.id), toPart, into, place);
           if (typeof back === 'string') return back;
           made();
           moved?.(chosen.length === 1 ? chosen[0]!.name : `${chosen.length} things`, where, () => (back(), made()));

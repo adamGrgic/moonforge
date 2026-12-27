@@ -14,6 +14,7 @@ import { beforeLine } from './before.ts';
 import { Bench } from './bench.ts';
 import type { Taught } from './course/packs.ts';
 import { packsOf } from './course/packs.ts';
+import type { Deleted } from './deleted.ts';
 import { lineOf, projectLine } from './dropping.ts';
 import { menuOf, tellChosen, usedTree } from './keyboard.ts';
 import { newLine } from './newlessons.ts';
@@ -22,6 +23,7 @@ import type { Part } from './places.ts';
 import { keptIn, Places, treeIn } from './places.ts';
 import { projectNodes } from './projectlines.ts';
 import { SETS, teach } from './tree.ts';
+import { undoSaid } from './undoing.ts';
 
 /** What was asked, by its title, and what is answered: a name, or whether one is sure. */
 const asked: string[] = [];
@@ -31,6 +33,7 @@ Object.assign(globalThis, { askedHere: ({ title }: { title: string }) => (asked.
 const INSTEAD: readonly [RegExp, string][] = [
   [/moonglass\/src\/preact\/index\.ts$/, 'export const askWords = globalThis.askedHere, askSure = globalThis.askedHere, focusOutlineSearch = () => {};'],
   [/\/newlessonsview\.tsx$/, 'export const askNewLessons = () => Promise.resolve(null);'],
+  [/\/deletedview\.tsx$/, 'export const showDeleted = (...given) => void (globalThis.deletedShown = given);'],
   [/\/tidyview\.tsx$/, 'export const askTidy = () => Promise.resolve(null);'],
   [/\/projects\.tsx$/, "export * from './dropping.ts'; export const LABEL = 'Projects';"],
 ];
@@ -601,6 +604,50 @@ test('the key that deletes a project asks nothing while it is held', async () =>
   assert.equal(on.press('alt+shift+delete', true), 'project.remove');
   await on.settle();
   assert.deepEqual(asked, ['Delete Mine?']);
+});
+
+test('Deleted… lists what the keys and the menus deleted, the last first, and Put back puts one back and says where it is', async () => {
+  const on = started();
+  const was = on.everything();
+  answer = true;
+  for (const line of [on.line.adder, on.line.file, on.line.lastPart, on.line.project]) {
+    on.go(line);
+    on.press('delete');
+    await on.settle();
+  }
+  assert.equal(on.app.commands.get('deleted.list')!.name, 'Deleted…');
+  on.app.run('deleted.list');
+  const [deleted, putBack] = (globalThis as unknown as { deletedShown: [Deleted, (id: string) => string] }).deletedShown;
+  assert.deepEqual(deleted.list().map((one) => [one.name, one.what, one.waits !== null]), [['Mine', 'Project with one part', false], ['More', 'Part', true], ['sum.s', 'Assembly file', true], ['adder.py', 'Program', false]]);
+  const open = [on.places.part.id, on.bench.chosen];
+  assert.match(putBack(deleted.list()[0]!.id), /^Mine is back in the workspace /);
+  assert.match(on.notices.at(-1)!.text, /^Mine is back in the workspace /);
+  for (let n = 0; deleted.list().length; n++) (assert.ok(n < 3), putBack(deleted.list()[0]!.id));
+  assert.equal(on.everything(), was);
+  assert.deepEqual([on.places.part.id, on.bench.chosen], open, 'and what is open stays open');
+});
+
+test('Undo of a move from the menu leaves the thing where it is once the part it came from was deleted, and says so', async () => {
+  const on = started();
+  const said: string[] = [];
+  const stop = undoSaid.add((one) => said.push(one));
+  const [part] = on.mine.parts;
+  on.places.goTo(part!.id);
+  const id = on.line.file.split(':')[2]!;
+  const move = [...on.app.menus.get('component')!.items(on.line.file)].find((one) => 'id' in one && one.id === 'move') as unknown as { items: { label: string; run: () => void }[] };
+  move.items.find((one) => one.label === 'More')!.run();
+  const undo = on.notices.at(-1)!.action!.run;
+  on.menu(on.line.part, 'remove');
+  await on.settle();
+  undo();
+  stop();
+  assert.deepEqual(said, ['The part Notes is not there any more, so what came from it stays where it is.']);
+  const there = () => on.treeOf(on.places.partOf(on.more.id)!);
+  assert.deepEqual([there().get(id)?.name, there().words(id)], ['sum.s', '# sum']);
+  on.app.run('deleted.list');
+  const [deleted, putBack] = (globalThis as unknown as { deletedShown: [Deleted, (id: string) => string] }).deletedShown;
+  putBack(deleted.list()[0]!.id);
+  assert.deepEqual([on.treeOf(on.places.partOf(part!.id)!).get(id), there().get(id)?.name], [null, 'sum.s']);
 });
 
 test('Undo puts a thing back in its own part, also where another part was gone to since', async () => {

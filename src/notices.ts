@@ -63,7 +63,7 @@ export const goneSaid = (took: { title: string; language: string } | null): Gone
   first: 'This lesson is no longer shipped, and its check went with it.',
   // The quotes go with the title, so that no line ends in one.
   took: took && { before: `Its ${took.language} lesson, `, title: `“${took.title}”`, after: ', took its place.' },
-  last: 'You changed this one, so it is kept here as you left it.',
+  last: 'You changed this one or put it back, so it is kept here as you left it.',
 });
 
 // The notice of the last update settled, by the notices it is in: it outlives the part that drew the update.

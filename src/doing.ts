@@ -19,7 +19,7 @@ import { teach } from './tree.ts';
 
 /** The acts the command line does: those that make, write, rename, move and delete what is kept. One that shows something, plays or
  *  runs is done by the page before the person, and is not here. */
-export const DONE_HERE: readonly string[] = ['workspace', 'project', 'part', 'folder', 'lesson', 'file', 'write', 'copy', 'rename', 'move', 'remove', 'offer', 'tidy'];
+export const DONE_HERE: readonly string[] = ['workspace', 'project', 'part', 'folder', 'lesson', 'file', 'write', 'copy', 'rename', 'move', 'remove', 'deleted', 'offer', 'tidy'];
 /** What it says beside the acts, which changes nothing. */
 const READS = ['acts', 'tree'];
 
