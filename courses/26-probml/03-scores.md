@@ -10,7 +10,7 @@ Chances are never below 0, and add up to 1. Would dividing each score by their s
 
 **Softmax** does it in two steps:
 
-1. Put each score through `math.exp`. It gives a number above 0 for any score, and a larger one for a larger score: each 1 more of score makes it 2.718 times as large. That number is called **e**.
+1. Put each score through `math.exp`. It gives a number above 0 for any score, and a larger one for a larger score: each 1 more of score makes it 2.718 times as large. That 2.718 is called **e**.
 2. Divide each of these by their sum. Now they add up to 1.
 
 The order stays. The highest score gets the highest chance.

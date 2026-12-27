@@ -396,6 +396,7 @@ TRUST = None
 check('a die', lambda: short_variance({face: 1 / 6 for face in range(1, 7)}), 35 / 12)
 check('the risky job', lambda: short_variance({0: 0.9, 1000: 0.1}), 90000.0)
 check('what is sure', lambda: short_variance({7: 1.0}), 0.0)
+check('two values with one square', lambda: short_variance({-1: 0.5, 1: 0.5}), 1.0)
 check('the way to trust', lambda: TRUST, 'long')
 ```
 ```done
@@ -420,6 +421,28 @@ def deviation(chances):
 
 def short_variance(chances):
     return sum(chance * value * value for value, chance in chances.items()) - expect(chances) ** 2
+
+
+TRUST = 'long'
+```
+```python answer all-in-one-go
+def short_variance(chances):
+    mean = square = 0
+    for value, chance in chances.items():
+        mean += value * chance
+        square += value ** 2 * chance
+    return square - mean ** 2
+
+
+TRUST = 'long'
+```
+```python fails squares-as-keys
+def expect(chances):
+    return sum(value * chance for value, chance in chances.items())
+
+
+def short_variance(chances):
+    return expect({value ** 2: chance for value, chance in chances.items()}) - expect(chances) ** 2
 
 
 TRUST = 'long'
@@ -538,7 +561,7 @@ def fair(a, b):
 ```
 
 ## Three wheels
-A larger stall spins three wheels, or ten. Build the sum of any number of them one wheel at a time: what the wheels so far come to is a distribution, and the next wheel is added to it.
+A larger stall spins three wheels, or ten. Build the sum of any number of them one wheel at a time: what the wheels so far come to is a distribution, and the next wheel is added to it. `total` will not do for that: it takes every slot to be as likely as the others, and these sums are not.
 
 Then spin one wheel three times. What it pays on average triples. Does the give or take triple too?
 
@@ -566,7 +589,7 @@ check('two wheels, as total gives', lambda: total_of([[0, 0, 0, 10], [1, 2]]), t
 check('three coins', lambda: total_of([[0, 1]] * 3), {0: 0.125, 1: 0.375, 2: 0.375, 3: 0.125})
 check('three dice, what to expect', lambda: expect(total_of([_die] * 3)), 10.5)
 check('three dice, a 3', lambda: total_of([_die] * 3)[3], 1 / 216)
-check('the factor', lambda: abs(FACTOR - 3 ** 0.5) < 0.01, True)
+check('the factor', lambda: 3 ** 0.5 if abs(FACTOR - 3 ** 0.5) < 0.01 else FACTOR, 3 ** 0.5)
 ```
 ```done
 The root of 3, about 1.73, and not 3: highs and lows partly cancel. Spin a wheel n times, and the mean grows n times, the deviation only the root of n. The next parts of this course are not written yet.
