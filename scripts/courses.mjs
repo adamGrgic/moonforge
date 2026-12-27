@@ -5,7 +5,8 @@
 //                                             right. A name that strays from the convention (src/names.ts) is warned of, and fails
 //                                             nothing (docs/decisions/0037): a course's, and the app's own lessons' and their parts'
 //               [--page <folder>]             runs the lessons in Python, and those Python stands in for, as the page will: by the Python of
-//                                             runners/python, whose four files are in that folder, and with a stack as small as a browser's.
+//                                             runners/python, whose four files are in that folder, each held to its size and sum in
+//                                             runner.toml before any lesson runs, and with a stack as small as a browser's.
 //                                             An answer that takes over five seconds there is warned of
 // courses.mjs earlier <folder>                writes turned/earlier.json in that folder of courses, from git's history and the files as they
 //                                             are: every text that each lesson, and each that was turned into another, shipped with

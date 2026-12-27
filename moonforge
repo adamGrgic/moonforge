@@ -19,6 +19,7 @@
 # beside its server there, with its data in that folder too: nothing of another Mythwright on this machine is looked for or asked.
 # The build carries it, the version checked-with.toml names, from Mythwright's package (MOONFORGE_ENGINE_FROM) or from the copy a
 # Mythwright installed on this machine keeps. MOONFORGE_ENGINE names another program, for checks and developers.
+# What runs a language in the page comes from the folder MOONFORGE_RUNNERS_FROM names, once: it is checked and kept (scripts/runners.mjs).
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 shared=${XDG_DATA_HOME:-$HOME/.local/share}
@@ -111,6 +112,9 @@ build() {
   rm -rf "$data/app/runners"
   mkdir -p "$data/app/runners"
   cp "$here"/runners/*.json "$data/app/runners/"
+  # And what runs a language in the page: its files, each held to its size and sum, with its licences, and runners.json, the list of
+  # those that are there. What it says goes on, and the rest is whole without it.
+  node "$here/scripts/runners.mjs" carry "$here/runners" "$here/dist/runners" "$data/app" "${MOONFORGE_RUNNERS_FROM:-}" || true
   # rocketfactory's engine, where it is beside this: what a recipe is carried out by.
   "$here/src/engine/build.sh"
   if [ -f "$here/dist/engine/rocketfactory_wasm.js" ]; then

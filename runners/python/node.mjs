@@ -4,29 +4,23 @@
 //
 // It is no wall: a program here could reach the computer, as one that `python3` runs for the check can. It is for lessons of our own.
 
-import { readFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
-import { join } from 'node:path';
+import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parentPort, Worker, workerData } from 'node:worker_threads';
-import { FILES, serving, STACK } from './python.mjs';
+import { held, runnerIn } from '../../scripts/runners.mjs';
+import { serving, STACK } from './python.mjs';
 
 const HERE = fileURLToPath(import.meta.url);
 /** How long Python may take to start, on a busy computer, before it counts as one that does not. */
 const START_SECONDS = 120;
 
-/** The bytes of Python's four files in a folder; one that is not there is said by its name. */
-export function filesIn(folder) {
-  const missing = [];
-  const files = {};
-  for (const name of FILES) {
-    try {
-      files[name] = new Uint8Array(readFileSync(join(folder, name)));
-    } catch {
-      missing.push(name);
-    }
-  }
-  if (missing.length) throw new Error(`There is no ${missing.join(' and no ')} in ${folder}: Python in the page is started from ${FILES.join(', ')}, so put all four there.`);
+/** The bytes of Python's four files in a folder, each held to the size and sum runner.toml has of it, as the build holds them
+ *  (scripts/runners.mjs), so that no lesson is judged by another Python. Each that is missing or differs is said by its name. `runner` is
+ *  what runner.toml says, or a test's own. */
+export function filesIn(folder, runner = runnerIn(dirname(HERE))) {
+  const { files, wrong } = held(runner, folder);
+  if (wrong.length) throw new Error(`Python in the page is not started from ${folder}: ${wrong.join('; ')}. Put the files of ${runner.name} ${runner.version} there, all ${runner.files.length}.`);
   return files;
 }
 
