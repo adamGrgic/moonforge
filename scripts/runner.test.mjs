@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { runInNewContext } from 'node:vm';
+import { runInNewContext, Script } from 'node:vm';
 import { Worker } from 'node:worker_threads';
 import { MOST_PRINTED } from '../runners/python/python.mjs';
 import { STOPPED } from '../src/program.ts';
@@ -155,8 +155,11 @@ test('told to end one, the frame ends it whatever it does, and says so; one that
 
 // ---- The worker's half ----
 
+/** What Chromium puts ahead of why a script it loads into a worker cannot be read. */
+const LOADED = "Failed to execute 'importScripts' on 'WorkerGlobalScope': ";
 /** What a worker of a browser's has and one of Node's has not, and none of what Node's has besides: here an address holds its script. */
 const LIKE_A_BROWSER = `
+  const LOADED = ${JSON.stringify(LOADED)};
   const { parentPort } = require('node:worker_threads');
   const { runInThisContext } = require('node:vm');
   const own = process;
@@ -168,7 +171,15 @@ const LIKE_A_BROWSER = `
   const texts = new Map();
   URL.createObjectURL = (blob) => blob.at;
   self.Blob = class { constructor([text]) { this.at = 'data:text/javascript,' + encodeURIComponent(text); texts.set(this.at, text); } };
-  self.importScripts = (at) => void runInThisContext(texts.get(at), { filename: at });
+  // A script that cannot be read is told of as Chromium tells it, with how it was loaded ahead of why.
+  self.importScripts = (at) => {
+    try {
+      runInThisContext(texts.get(at), { filename: at });
+    } catch (error) {
+      if (error?.name === 'SyntaxError') error.message = LOADED + error.message;
+      throw error;
+    }
+  };
   self.fetch = () => new Promise((_, failed) => setImmediateOfNode(() => failed(new TypeError('Failed to fetch'))));
   const setImmediateOfNode = setImmediate;
   const event = (more) => ({ preventDefault() {}, ...more });
@@ -183,9 +194,9 @@ const LIKE_A_BROWSER = `
   for (const name of ['process', 'Buffer', 'setImmediate', 'clearImmediate', 'global', 'require', 'module', 'exports', '__dirname', '__filename']) delete globalThis[name];
 `;
 /** What came of a program in the frame's own worker; ended by us after `within` where it does not end by itself. */
-const ran = (text, { within = 8000 } = {}) =>
+const ran = (text, { within = 8000, browser = LIKE_A_BROWSER } = {}) =>
   new Promise((done, failed) => {
-    const worker = new Worker(`${LIKE_A_BROWSER}\n${workerText()}`, { eval: true });
+    const worker = new Worker(`${browser}\n${workerText()}`, { eval: true });
     const came = { output: '', errors: '', messages: 0, cut: 0, over: null };
     const end = () => (clearTimeout(clock), worker.terminate().then(() => done(came)));
     const clock = setTimeout(end, within);
@@ -272,9 +283,38 @@ test('a program that asks a network hears that it was refused before it is over'
   assert.equal((await ran('fetch("/api/kept");')).over.exit, 1, 'and one that does not look breaks');
 });
 
-test('a program written as a module runs as one', async () => {
-  const { output, errors, over } = await ran('const one = await Promise.resolve(41);\nconsole.log(one + 1);');
-  assert.deepEqual([output, errors, over.exit], ['42\n', '', 0]);
+/** What Chromium says of a script loaded into a worker, whole, and what the program does where it is run as it should be. */
+const AT_THE_TOP = [
+  ['const one = await Promise.resolve(41);\nconsole.log(one + 1);', "Failed to execute 'importScripts' on 'WorkerGlobalScope': await is only valid in async functions and the top level bodies of modules", '42\n'],
+  ['import * as one from "data:text/javascript,export default 41";\nconsole.log(one.default + 1);', "Failed to execute 'importScripts' on 'WorkerGlobalScope': Cannot use import statement outside a module", '42\n'],
+  ['export const one = 41;\nconsole.log(one + 1);', "Failed to execute 'importScripts' on 'WorkerGlobalScope': Unexpected token 'export'", '42\n'],
+];
+/** What the engine says of a script that cannot be read, which is Chromium's own, with what Chromium puts ahead of it. */
+const saidOf = (text) => {
+  try {
+    new Script(text);
+  } catch (error) {
+    return LOADED + error.message;
+  }
+  return null;
+};
+const SAYS_WHY_ALONE = LIKE_A_BROWSER.replace(JSON.stringify(LOADED), '""');
+
+test('a program with await, import or export at its top runs as a module, however the browser says that it is one', async () => {
+  assert.notEqual(SAYS_WHY_ALONE, LIKE_A_BROWSER);
+  for (const [text, says, printed] of AT_THE_TOP) {
+    assert.equal(saidOf(text), says);
+    for (const browser of [LIKE_A_BROWSER, SAYS_WHY_ALONE]) {
+      const { output, errors, over } = await ran(text, { browser });
+      assert.deepEqual([output, errors, over?.exit], [printed, '', 0], says);
+    }
+  }
+});
+
+test('one that cannot be read is told why in the language’s words alone, with nothing of how it was loaded', async () => {
+  const text = 'let b = 1;\nlet a = ;';
+  assert.equal(saidOf(text), "Failed to execute 'importScripts' on 'WorkerGlobalScope': Unexpected token ';'");
+  for (const browser of [LIKE_A_BROWSER, SAYS_WHY_ALONE]) assert.equal((await ran(text, { browser })).errors, "line 2\nSyntaxError: Unexpected token ';'\n");
 });
 
 test('prints without end are gathered and cut, and that is said once', async () => {

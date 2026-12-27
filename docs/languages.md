@@ -548,6 +548,9 @@ network, not even the app's own server. The server already serves a page under s
 The worker is ended after ten seconds, as the engine ends a program, so the page goes on. Where a browser makes no worker in such a
 frame, the frame runs the program itself and is removed after ten seconds: the first card proves which, with the test below.
 
+**A program that takes all the memory** ends the frame's own process, at about 2.7 GB in Chromium, and the page goes on. Where a browser
+keeps the page and the frame in one process, such a program closes the page too. What was written is kept.
+
 The JavaScript lessons need nothing of Node: none of the nine courses uses `require`, `import`, `process`, `Buffer`, `setTimeout` or
 `await` (searched), and the checks of `src/program.ts` already use the language's own alone, "so that it runs wherever the lesson does".
 It adds no outside package: a browser runs JavaScript. A test of the page holds it: a program that asks the network or the app's server

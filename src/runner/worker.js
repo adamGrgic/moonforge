@@ -197,9 +197,16 @@ function broke(error, message = '', line = 0) {
 /** What a browser says of a script that has what only a module may have, before anything of it has run. */
 const OF_A_MODULE = /^(?:Cannot use import statement|Cannot use 'import\.meta'|Unexpected token 'export'$|await is only valid|import declarations may only|export declarations may only)/;
 
+/** What a browser may put ahead of why a script cannot be read: how it was loaded, which is ours to know and no word of the program's. */
+const HOW_LOADED = /^(Uncaught SyntaxError: )?Failed to execute 'importScripts' on '\w+': /;
+const unloaded = (text) => String(text ?? '').replace(HOW_LOADED, '$1');
+
 self.addEventListener('error', (event) => {
   event.preventDefault();
-  const { error, message, lineno } = event;
+  const { error, lineno } = event;
+  const message = unloaded(event.message);
+  // Taken off the error itself, once, so that what is looked for and what is shown are the same words.
+  if (error?.name === 'SyntaxError' && HOW_LOADED.test(error.message)) error.message = unloaded(error.message);
   if (isModule || error?.name !== 'SyntaxError' || !OF_A_MODULE.test(error.message)) return broke(error, message, lineno);
   isModule = true;
   const whole = {};
