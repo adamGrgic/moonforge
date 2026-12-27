@@ -1,0 +1,79 @@
+// ownparts.mjs <folder of data> [<index.json>]   says how the lessons in each part of somebody's own stand to what ships now: as they ship
+//                                                already, older and to be brought up as the app next starts, or kept as they are since
+//                                                something in them is theirs, and which kind of thing (docs/decisions/0040)
+//
+// The folder is the app's (MOONFORGE_DATA), or a copy of it: what is kept is in its folder kept/, a file for each name. It is read and
+// never written, and nothing else is asked, so it may be run while the app is. What ships is this repository's own courses, unless the
+// index another build packed is named (node scripts/courses.mjs pack <index.json> courses --apart <the packages>): without the packages
+// their lessons are counted among those that ship no longer.
+//
+// Parts and lessons are named by their ids alone. No text, no name and no file of theirs is ever printed.
+
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { packsOf, standsOf } from '../src/course/packs.ts';
+import { GIVEN, Places, shipped, treeIn } from '../src/places.ts';
+import { teach } from '../src/tree.ts';
+import { packed, partsIn, standsIn } from './courses.mjs';
+import { earlierIn } from './earlier.mjs';
+
+/** What each kind of thing of theirs is called where they are counted. */
+const KINDS = { words: 'words of theirs', code: 'code of theirs', step: 'code of theirs in a step', name: "a file's name of theirs", file: 'a file of theirs', output: 'an output they kept', run: 'a run of code of theirs', waiting: 'words that wait to be put in', alone: 'a file alone, without its lesson', unknown: 'nothing known of the version it has' };
+
+/** What is kept in a folder of data, by name; null where it is none. */
+export function keptFrom(folder) {
+  const at = join(folder, 'kept');
+  if (!existsSync(at)) return null;
+  return new Map(readdirSync(at).filter((name) => name.startsWith('moonforge.')).map((name) => [name, readFileSync(join(at, name), 'utf8')]));
+}
+
+/** How the lessons stand in each part of somebody's own that has any: its id, and each lesson with how it stands. `courses` are the packs
+ *  that ship. What the app writes as it reads is kept here alone, and let go of. */
+export function standingsOf(kept, courses) {
+  const now = new Map(kept);
+  const store = { read: (key) => now.get(key) ?? null, write: (key, value) => void now.set(key, value), lasting: false };
+  const parts = new Places(store, []).workspaces.flatMap((one) => one.projects).flatMap((one) => one.parts).filter((one) => !shipped(one));
+  // Each tree is read before what ships is known, for as it knows that it takes it up.
+  const trees = parts.map((part) => [part.id, treeIn(store, part)]);
+  teach(courses, true);
+  return trees.map(([part, tree]) => ({ part, lessons: tree.standings() })).filter((one) => one.lessons.length);
+}
+
+/** That, line by line. */
+export function saidOf(all) {
+  const lines = [];
+  const every = all.flatMap((one) => one.lessons);
+  const many = (n, one, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
+  const counted = (lessons) => {
+    const of = (how) => lessons.filter((one) => one.how === how).length;
+    return `${many(lessons.length, 'lesson')}: ${of('ships')} as they ship, ${of('older')} to be brought up, ${of('theirs')} kept, ${of('gone')} that ship no longer`;
+  };
+  for (const { part, lessons } of all) {
+    lines.push(`${part}: ${counted(lessons)}`);
+    const older = lessons.filter((one) => one.how === 'older').map((one) => one.lesson);
+    if (older.length) lines.push(`  to be brought up: ${older.join(', ')}`);
+    for (const one of lessons.filter((each) => each.how === 'theirs')) lines.push(`  kept: ${one.lesson} (${Object.keys(KINDS).filter((what) => one.theirs.includes(what)).map((what) => KINDS[what]).join(', ')})`);
+    const gone = lessons.filter((one) => one.how === 'gone').map((one) => one.lesson);
+    if (gone.length) lines.push(`  ship no longer: ${gone.join(', ')}`);
+  }
+  lines.push(`${many(all.length, 'part')} of their own, ${counted(every)}`);
+  const kinds = Object.entries(KINDS).map(([what, says]) => [every.filter((one) => one.theirs.includes(what)).length, says]).filter(([n]) => n);
+  if (kinds.length) lines.push(`Kept for: ${kinds.map(([n, says]) => `${says} (${n})`).join(', ')}`);
+  lines.push(every.some((one) => one.how === 'older') ? 'They are brought up as the app next starts.' : 'Nothing is left to bring up.');
+  return lines;
+}
+
+if (process.argv[1]?.endsWith('ownparts.mjs')) {
+  const [folder, index] = process.argv.slice(2);
+  const kept = folder === undefined ? null : keptFrom(folder);
+  if (!kept) {
+    console.error(folder === undefined ? 'ownparts.mjs <folder of data> [<index.json>]: say which folder its data is in.' : `There is no folder kept/ in ${folder}: name the folder the app keeps its data in, or a copy of it.`);
+    process.exitCode = 2;
+  } else {
+    const courses = join(import.meta.dirname, '..', 'courses');
+    const said = index === undefined ? { courses: packed(partsIn([courses]), GIVEN, earlierIn([courses])), stands: standsIn([courses]) } : JSON.parse(readFileSync(index, 'utf8'));
+    // The languages first: a lesson in one nobody knows is left out.
+    standsOf(said.stands);
+    for (const line of saidOf(standingsOf(kept, packsOf(said.courses)))) console.log(line);
+  }
+}

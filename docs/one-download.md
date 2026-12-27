@@ -83,7 +83,9 @@ agent is told the same, with that lesson's id.
 All of this holds in a part of the person's own too ([0039](decisions/0039-a-lesson-is-turned-where-the-person-put-it.md)): the new one
 comes where they put the old one, and not where it ships as well. Whether they changed the old one is told by digests of every text it ever
 shipped with, since the texts there are of the day it was moved. They are in `courses/turned/earlier.json`, made from the repository's
-history by `node scripts/courses.mjs earlier courses`.
+history by `node scripts/courses.mjs earlier courses`. By the same digests a lesson that is not turned is brought up to what ships now
+where they put it, as long as nothing in it is theirs. One moved since then is recorded as it was taken, and needs no digests
+([0040](decisions/0040-a-lesson-is-brought-up-where-the-person-put-it.md)).
 
 Where the lesson open last was a done one, the app opens the one that took its place, once, as the update is taken. One that was only
 begun stays open, and so does an old one the person opens again themselves. Tidy names offers itself only for a name the person or their

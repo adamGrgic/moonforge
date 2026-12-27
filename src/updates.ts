@@ -3,12 +3,14 @@
 // and keyed to the lesson's id, which never changes. For each lesson the version they last took is recorded, and when a newer one comes
 // the three are merged, a lesson at a time and a field at a time: what only the newer one changed is taken, what only they changed stays,
 // and where both changed theirs stays and the lesson says an update is there. Pure: the tree, what was taken and what is to be written are
-// answered (docs/decisions/0015). A part of one's own is merged with nothing that ships, but for a lesson whose place another took, which
-// is turned there (docs/decisions/0039).
+// answered (docs/decisions/0015). In a part of one's own a lesson that ships is followed where nothing in it was theirs, as it was put
+// there or since: it is recorded as it was taken, and merged from then on where it stands (docs/decisions/0040). One whose place another
+// took is turned there (docs/decisions/0039).
 
 import type { Earlier } from './earlier.ts';
-import { shippedAs, stepShippedAs } from './earlier.ts';
+import { digestOf, shippedAs, stepShippedAs } from './earlier.ts';
 import { titleOf } from './names.ts';
+import { filesNamed } from './notebook.ts';
 import type { Code, Component } from './tree.ts';
 
 /** The folder a lesson ships in within its part, where the part is a course of several joined as one (docs/decisions/0024). */
@@ -165,6 +167,8 @@ export function piecesOf(one: Pick<Ships, 'id' | 'kind' | 'title' | 'file' | 'gr
 }
 /** A step's file, in the lesson's folder: its lab is its own, by its id. */
 const stepPiece = (step: Step, folder: string | null): Component => ({ id: step.id, kind: step.kind, name: step.file, in: folder, lab: step.id });
+/** A file's name as the id of a step is made of it: less its ending, in small letters, digits and dashes. */
+const stemOf = (file: string): string => file.replace(/\.[a-z]+$/i, '').toLowerCase().replace(/[^a-z0-9]+/g, '-');
 /** Whether a component is a step of a lesson after its first. */
 const isStepOf = (one: Component, lesson: string): boolean => one.id.startsWith(`${lesson}--`) && one.lab === one.id;
 
@@ -182,7 +186,7 @@ export const treeOf = (taken: Taken): Component[] => [...laidOut(taken.order.fil
 
 /** A lesson's name with the number another name has, or with none where that one has none. */
 const numberedAs = (name: string, title: string): string => name.slice(0, name.length - titleOf(name).length) + titleOf(title);
-/** What a part of one's own is merged with: each lesson that was turned there, as `ships` gives it now, with the number it has there, in
+/** What a part of one's own is merged with: each lesson that is followed there, as `ships` gives it now, with the number it has there, in
  *  the order it was taken. One that ships no longer is as it was taken: nothing of such a part goes by itself. */
 export const standing = (taken: Taken, ships: (id: string) => Ships | null): Ships[] =>
   taken.order.flatMap((id) => {
@@ -194,12 +198,26 @@ export const standing = (taken: Taken, ships: (id: string) => Ships | null): Shi
     return [{ ...rest, title: titleOf(now.title) === titleOf(was.title) ? was.title : numberedAs(was.title, now.title), ...(was.bare ? { bare: true as const } : {}) }];
   });
 
+/** What in a lesson that stands in a part of their own is theirs: a text or a name that never shipped (of its words, its code, a step's
+ *  code, or a file), a file they put in it, an output they kept, a run of code that never shipped, words that wait to be put in. `alone`
+ *  where only a file of it is there, which is no lesson, and `unknown` where nothing says what it ever shipped with. */
+export type Theirs = 'words' | 'code' | 'step' | 'name' | 'file' | 'output' | 'run' | 'waiting' | 'alone' | 'unknown';
+/** One version of a lesson as `Earlier` says it, so that its texts are weighed by it as by any other's. */
+export const asEarlier = (id: string, one: Pick<Ships, 'title' | 'file' | 'words' | 'code' | 'steps'>): Earlier => ({
+  titles: [titleOf(one.title)],
+  files: [one.file],
+  words: [digestOf(one.words)],
+  code: [digestOf(one.code)],
+  steps: Object.fromEntries((one.steps ?? []).map((step) => [step.id.slice(id.length + 2), [digestOf(step.code)]])),
+  names: (one.steps ?? []).map((step) => step.file),
+});
+
 /** An old lesson that stands in a part of one's own, to be turned there: the lesson that took its place (`was`, the old one's id), what the
- *  old one ever shipped with, and whether something of theirs is kept beside its texts, such as words that wait to be put in. */
+ *  old one ever shipped with, and whether it is kept, since something in it is theirs. */
 export interface Turning {
   into: Ships & { was: string };
   earlier?: Earlier | undefined;
-  theirs?: boolean;
+  kept: boolean;
   /** Whether the old one was done has been carried to the new one already. */
   carried?: boolean;
 }
@@ -303,8 +321,12 @@ class Look {
       mine: folder && !atHome ? where(folder.in) : said(mineAfter),
       theirs: home === shipsIn ? said(theirs) : `${where(shipsIn)}, ${said(theirs).toLowerCase()}`,
     };
+    // In a part of their own a lesson is numbered by where they put it: a number alone is no change of its name, and is never taken.
+    const name = folder?.name ?? was.title;
+    const [had, ships, mine] = [was.title, now.title, name].map(titleOf);
+    const title: Seen = this.own ? { field: 'title', up: ships !== had, own: mine !== had, same: mine === ships, mine: name, theirs: numberedAs(name, now.title) } : text('title', name);
     return [
-      text('title', folder?.name ?? was.title),
+      title,
       text('file', has.code?.name ?? was.file),
       text('words', (has.lesson && this.layer.mine(has.lesson.id)) ?? was.words),
       text('code', (has.code && this.layer.mine(has.code.id)) ?? was.code),
@@ -315,8 +337,8 @@ class Look {
     return this.pieces.get(id)?.folder?.name ?? this.now.get(id)?.title ?? this.taken.lessons[id]?.title ?? id;
   }
 
-  /** What is in a lesson that is theirs: anything in its folder but its words and its file, or what was kept of its file. */
-  private ownInside(id: string): boolean {
+  /** What is in a lesson that is theirs: anything in its folder but its words and its files, or what was kept of one of those. */
+  private inside(id: string): Component[] {
     const { folder, lesson, code } = this.pieces.get(id) ?? {};
     // A step's file is the lesson's, as its first is: what they wrote in one is theirs by what they wrote (untaken).
     const steps = new Set(this.tree.filter((one) => isStepOf(one, id)).map((one) => one.id));
@@ -325,7 +347,60 @@ class Look {
     // that holds one. A folder of lessons that ship was put there since.
     const made = (one: Component) => one.lab === undefined && one.kind !== 'folder' && one.kind !== 'conversation';
     const beside = (one: Component) => this.own && !folder && one.in === (lesson ?? code)?.in && (made(one) || (one.kind === 'folder' && one.lab === undefined && this.listed(one.id).some(made)));
-    return this.tree.some((one) => (folder && one.in === folder.id && !ours.has(one.id)) || beside(one) || (one.from !== undefined && (one.from === code?.id || steps.has(one.from))));
+    return this.tree.filter((one) => (folder && one.in === folder.id && !ours.has(one.id)) || beside(one) || (one.from !== undefined && (one.from === code?.id || steps.has(one.from))));
+  }
+  private ownInside = (id: string): boolean => this.inside(id).length > 0;
+  /**
+   * What in a lesson that stands in a part of their own is theirs, by what it ever shipped with; none where nothing is, and it may be
+   * brought up to what ships. Its place, its folder and its own name say nothing of it. `known` is false where only the version that
+   * ships now is known: then a text that is another is not known to be anybody's, and counts as theirs.
+   */
+  theirs(id: string, ever: Earlier | undefined, known = true): Theirs[] {
+    const has = this.pieces.get(id);
+    if (!has) return [];
+    if (!has.folder && !has.lesson) return ['alone'];
+    const found = new Set<Theirs>(this.inside(id).map((one) => (one.from !== undefined || one.kind === 'artifact' ? 'output' : 'file')));
+    if (!ever) return [...found.add('unknown')];
+    const never = (what: Theirs) => void found.add(known ? what : 'unknown');
+    const wrote = (one: Component | undefined, among: (text: string) => boolean) => ((said) => said !== null && !among(said))(one ? this.layer.mine(one.id) : null);
+    if (wrote(has.lesson, (said) => shippedAs(ever.words, said))) never('words');
+    if (wrote(has.code, (said) => shippedAs(ever.code, said))) never('code');
+    if (has.code && !ever.files.includes(has.code.name)) never('name');
+    // A file of the lesson that they put somewhere else.
+    if (has.code && has.code.in !== (has.folder?.id ?? has.lesson?.in)) found.add('file');
+    for (const step of this.tree.filter((one) => isStepOf(one, id))) {
+      if (wrote(step, (said) => stepShippedAs(ever, step.id.slice(id.length + 2), said))) never('step');
+      if (ever.names && !ever.names.includes(step.name)) never('name');
+    }
+    return [...found];
+  }
+  /**
+   * A lesson that stands in a part of their own, and in which nothing is theirs, as it was taken: its texts as they stand there, which are
+   * of the version it was put there with. Merged from there, it comes to what ships now. A name they gave is theirs, and is no update to
+   * be settled. A file of it that is not there is one they took out where the words that stand there give it a place, or where its words
+   * or its first file are not there either: it stays out. Any other came since.
+   */
+  asTaken(id: string, ever: Earlier | undefined): Took {
+    const [now, has] = [this.now.get(id)!, this.pieces.get(id)!];
+    const text = (one: Component | undefined) => (one ? this.layer.mine(one.id) : null);
+    const name = has.folder?.name;
+    const words = text(has.lesson) ?? now.words;
+    const named = new Set(filesNamed(words).flatMap((file) => (file ? [file.toLowerCase(), stemOf(file)] : [])));
+    const out = (step: Step) => !has.lesson || !has.code || named.has(step.file.toLowerCase()) || named.has(step.id.slice(id.length + 4));
+    const stands = this.tree.filter((one) => isStepOf(one, id));
+    const steps: Step[] = [
+      ...stands.map((one) => ({ id: one.id, kind: one.kind as Code, file: one.name, code: text(one) ?? now.steps?.find((step) => step.id === one.id)?.code ?? '' })),
+      ...(now.steps ?? []).filter((step) => !stands.some((one) => one.id === step.id) && out(step)),
+    ];
+    return {
+      kind: (has.code?.kind as Code | undefined) ?? now.kind,
+      title: name === undefined ? titleOf(now.title) : ever?.titles.includes(titleOf(name)) ? name : now.title,
+      file: has.code?.name ?? now.file,
+      words,
+      code: text(has.code) ?? now.code,
+      ...(steps.length ? { steps } : {}),
+      ...(has.folder ? {} : { bare: true as const }),
+    };
   }
   /** Its folder, its words and its file, and all that is in its folder. */
   private drop(id: string): void {
@@ -347,7 +422,7 @@ class Look {
       this.tree = this.tree.map((each) => (each.id === one.id ? made : each));
       this.pieces.set(id, Object.fromEntries(Object.entries(this.pieces.get(id) ?? {}).map(([key, each]) => [key, each?.id === one.id ? made : each])) as Pieces);
     };
-    if (field === 'title') set(has.folder, { name: now.title });
+    if (field === 'title') set(has.folder, { name: this.own && has.folder ? numberedAs(has.folder.name, now.title) : now.title });
     else if (field === 'file') set(has.code, { name: now.file, kind: now.kind });
     else if (field === 'place') this.place(id);
     else {
@@ -532,7 +607,7 @@ class Look {
         fresh.delete(id);
         continue;
       }
-      for (const [one, text] of [[has.lesson, was.words], [has.code, was.code], ...(was.steps ?? []).map((step) => [this.get(step.id) ?? undefined, step.code] as const)] as const) if (one && this.layer.mine(one.id) === null) writes.push([one.id, text]);
+      writes.push(...this.unwritten(id, was));
       lessons[id] = { ...was, gone: true, ...(moved.has(id) ? { moved: true as const } : {}) };
     }
     for (const id of this.order) if (placed.has(id)) this.place(id);
@@ -563,22 +638,16 @@ class Look {
    */
   turn(olds: readonly Turning[]): Merged {
     const lessons: Record<string, Took> = { ...this.taken.lessons };
-    const [order, fresh] = [[...this.taken.order], [...this.taken.fresh]];
+    const replaced = new Set(olds.map(({ into }) => into.was));
+    const [order, fresh] = [this.taken.order, this.taken.fresh].map((all) => all.filter((one) => !replaced.has(one))) as [string[], string[]];
     const carry = [...(this.taken.carry ?? [])];
-    for (const { into, earlier, theirs, carried } of olds) {
+    const writes: [string, string][] = [];
+    for (const { into, earlier, kept, carried } of olds) {
       const old = into.was;
       const has = this.pieces.get(old);
       const stands = has?.folder ?? has?.lesson ?? has?.code;
       if (!has || !stands) continue;
       const steps = this.tree.filter((one) => isStepOf(one, old));
-      const text = (one: Component | undefined) => (one ? this.layer.mine(one.id) : null);
-      const shipped = (one: Component | undefined, among: (text: string) => boolean) => ((said) => said === null || among(said))(text(one));
-      const kept =
-        !!theirs || !earlier || (!has.folder && !has.lesson) || this.ownInside(old) ||
-        !shipped(has.lesson, (said) => shippedAs(earlier.words, said)) ||
-        !shipped(has.code, (said) => shippedAs(earlier.code, said)) ||
-        !steps.every((one) => shipped(one, (said) => stepShippedAs(earlier, one.id.slice(old.length + 2), said))) ||
-        (!!has.code && (!earlier.files.includes(has.code.name) || has.code.in !== (has.folder?.id ?? has.lesson?.in)));
       // The name it has here is theirs: only where it is the one it shipped with, its number aside, is the new title taken.
       const name = has.folder?.name;
       const renamed = name !== undefined && !earlier?.titles.includes(titleOf(name));
@@ -596,11 +665,22 @@ class Look {
       order.push(id);
       fresh.push(id);
       if (!carried) carry.push([has.lesson?.id ?? wordsOf(old), wordsOf(id)]);
-      // What the old one was when they moved it here was never recorded: its texts stand in the part, and only its name is said.
-      if (kept) lessons[old] = { kind: (has.code?.kind as Code | undefined) ?? into.kind, title: name ?? earlier?.titles.at(-1) ?? titleOf(into.title), file, words: '', code: '', ...(has.folder ? {} : { bare: true as const }), gone: true };
-      else this.drop(old);
+      // One that was followed here is kept with its words as they were, also those that were read as they shipped. Of any other it was
+      // never recorded what it was when they moved it here: its texts stand in the part, and only its name is said.
+      const was = this.taken.lessons[old];
+      delete lessons[old];
+      if (kept) {
+        lessons[old] = was ? { ...was, gone: true } : { kind: (has.code?.kind as Code | undefined) ?? into.kind, title: name ?? earlier?.titles.at(-1) ?? titleOf(into.title), file, words: '', code: '', ...(has.folder ? {} : { bare: true as const }), gone: true };
+        if (was) writes.push(...this.unwritten(old, was));
+      } else this.drop(old);
     }
-    return { tree: this.tree, taken: { order, lessons, fresh, ...carrying(carry) }, writes: [] };
+    return { tree: this.tree, taken: { order, lessons, fresh, ...carrying(carry) }, writes };
+  }
+  /** The texts of a lesson that they never wrote, as they were taken: written down where it ships no longer and is kept. */
+  private unwritten(id: string, was: Took): [string, string][] {
+    const has = this.pieces.get(id) ?? {};
+    const all = [[has.lesson, was.words], [has.code, was.code], ...(was.steps ?? []).map((step) => [this.get(step.id) ?? undefined, step.code] as const)] as const;
+    return all.flatMap(([one, text]): [string, string][] => (one && this.layer.mine(one.id) === null ? [[one.id, text]] : []));
   }
   /** Whether a lesson is as it was taken, and in the folder it was put in: nothing in it is theirs. */
   untouched(id: string): boolean {
@@ -655,6 +735,9 @@ class Look {
 export const merge = (taken: Taken, ships: readonly Ships[], layer: Layer, of: string, own = false): Merged => new Look(taken, ships, layer, of, own).merge();
 /** The old lessons that stand in a part of a person's own, turned where they stand; `taken` is what was turned there before. */
 export const turn = (taken: Taken, olds: readonly Turning[], layer: Layer, of: string): Merged => new Look(taken, olds.map((one) => one.into), layer, of, true).turn(olds);
+/** Lessons that stand in a part of a person's own, `ships` as they ship now, to be weighed and recorded there: what in each is theirs, and
+ *  each as it was taken. One that ships no longer is weighed by the one that took its place, whose `was` it is. */
+export const weighing = (ships: readonly Ships[], layer: Layer, of: string): Pick<Look, 'theirs' | 'asTaken'> => new Look({ order: [], lessons: {}, fresh: [] }, ships, layer, of, true);
 /** The tree of a part that ships without a lesson of it, where nothing in that is theirs; null where something is. */
 export const withoutUntouched = (taken: Taken, ships: readonly Ships[], layer: Layer, of: string, id: string): Component[] | null => {
   const look = new Look(taken, ships, layer, of);

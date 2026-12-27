@@ -38,6 +38,9 @@ export const isNotebook = (text: string): boolean => new RegExp(FENCE.source, 'm
  *  steps stands, and is a lesson still. */
 export const writesCode = (text: string): boolean => /^```(asm|glsl|rf)(?:[ \t]+(on|anew))?[ \t]*\n/m.test(text);
 
+/** The names of the files a lesson's words give a place to, in their order. */
+export const filesNamed = (text: string): string[] => [...text.matchAll(FENCE)].flatMap(([, lang, , body]) => (lang === 'file' ? [body!.trim()] : []));
+
 export interface File {
   id: string;
   kind: Code;

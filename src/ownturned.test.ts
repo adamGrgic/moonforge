@@ -36,6 +36,7 @@ interface Said {
   steps: { id: string; file: string; start: string; tests: string }[];
   was?: string;
   earlier?: Earlier;
+  ever?: Earlier;
 }
 const LETTERS = ['a', 'b', 'c'];
 const words = (end: string, version: string) => ['one', 'two'].map((one) => `Words of ${one}${version}.\n\n\`\`\`file\n${one}.${end}\n\`\`\``).join('\n\n');
@@ -69,6 +70,8 @@ const done = (kept: Kept) => doneIn(kept.read(DONE));
 const moves = (did: (() => void) | string): (() => void) => (typeof did === 'string' ? assert.fail(did) : did);
 /** All that is kept in a part of what is written in it, to say that nothing of it changed. */
 const written = (kept: Shelf, part: Part, lesson: string) => [...kept.held].filter(([key]) => key.startsWith(`moonforge.p.${part.id}.`) && key.includes(`.${lesson}`) && !key.includes(`${lesson}-py`));
+/** The lessons in a part as an app before docs/decisions/0040 moved them there: it wrote down nothing of what was taken of them. */
+const movedBefore = (kept: Kept, part: Part) => keptIn(kept, part.id).write('moonforge.taken', '');
 
 /** Somebody who moved all three lessons of a course to a part of their own, in the order c, a, b, and then did `first`; the part they ship
  *  in is still there. `update` starts the app with them turned. */
@@ -78,6 +81,7 @@ const mine = (part: string, first: (on: { kept: Shelf; places: Places; own: Part
   const own = places.addPart('Mine', places.ownerOf(part).id, false);
   moves(moveIn(treesOf(kept), places.partOf(part)!, f(part, 'c', 'a', 'b'), own, null));
   const tree = () => treeIn(kept, own);
+  movedBefore(kept, own);
   first({ kept, places, own, tree });
   const now = () => ships(part, py(part, js(part)));
   return { kept, own, tree, now, update: () => starts(kept, now()), shipping: () => treeIn(kept, { id: part, name: 'x', begins: part }) };
@@ -224,6 +228,7 @@ test('a lesson moved on an early version, with two versions shipped since, and n
   const places = starts(kept, ships('o7', first));
   const own = places.addPart('Mine', places.ownerOf('o7').id, false);
   moves(moveIn(treesOf(kept), places.partOf('o7')!, f('o7', 'a', 'b'), own, null));
+  movedBefore(kept, own);
   starts(kept, ships('o7', second));
   starts(kept, ships('o7', third));
   assert.equal(treeIn(kept, own).words('o7-a'), '// o7-a one', 'no update reached it there');
@@ -368,10 +373,12 @@ test('where the courses cannot be read nothing is turned, and nothing is lost', 
   assert.deepEqual([...kept.held].filter(([key]) => key.startsWith('moonforge.p.')), was);
 });
 
-test('a lesson that is not turned is left as it is in a part of their own, also where what ships of it is newer', () => {
-  const { kept, own, tree } = mine('o18');
-  starts(kept, ships('o18', js('o18', ' two')));
-  assert.deepEqual([folders(tree()), tree().words('o18-a'), keptIn(kept, own.id).read('moonforge.taken')], [f('o18', 'c', 'a', 'b'), '// o18-a', null]);
+test('a lesson that is not turned is brought up to what ships in a part of their own, where it stands, and stays as it is where nothing says it ever shipped so', () => {
+  const { kept, tree } = mine('o18');
+  const [a, b, c] = js('o18', ' two') as [Said, Said, Said];
+  const ever = py('o18', js('o18'))[0]!.earlier!;
+  starts(kept, ships('o18', [{ ...a, ever }, b, c]));
+  assert.deepEqual([folders(tree()), ['a', 'b', 'c'].map((one) => tree().words(`o18-${one}`))], [f('o18', 'c', 'a', 'b'), ['// o18-a two', '// o18-b', '// o18-c']]);
 });
 
 test('the part opens after the update on the lesson that took the place of the one that was open, in the page’s tab too', () => {

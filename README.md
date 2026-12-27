@@ -111,7 +111,9 @@ whose language is not on the machine is not run, and the check says how many tho
 AI Fundamentals keeps changing, and what you change of it stays yours. When a newer version comes, a lesson only it changed is taken as it
 is, and one only you changed stays as you left it. One you both changed keeps yours, and says an update is available, with Compare,
 Keep mine and Take theirs. A new lesson is marked new, and one that ships no longer goes, unless you changed it
-([decision 0015](docs/decisions/0015-what-ships-and-what-a-person-changed-are-two-layers.md)).
+([decision 0015](docs/decisions/0015-what-ships-and-what-a-person-changed-are-two-layers.md)). A lesson you moved to a part of your own is
+brought up to date there too, as long as nothing in it is yours
+([decision 0040](docs/decisions/0040-a-lesson-is-brought-up-where-the-person-put-it.md)).
 
 You can make workspaces of your own and switch between them at the top right. A folder `moonforge-…` beside this one, with a `courses/`
 folder in it, is a package: each of its courses comes as a workspace of its own

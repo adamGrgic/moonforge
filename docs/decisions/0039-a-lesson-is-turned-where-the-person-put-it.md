@@ -4,6 +4,8 @@
 
 accepted
 
+Superseded in part by [0040](0040-a-lesson-is-brought-up-where-the-person-put-it.md) (proposed): newer words reach a lesson that is not turned.
+
 ## Date
 
 2026-12-26

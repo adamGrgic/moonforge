@@ -50,6 +50,8 @@ interface Common {
   was?: string;
   /** What that one ever shipped with, by which its texts are told from the person's in a part of their own (earlier.ts). */
   earlier?: Earlier;
+  /** Of a lesson: what it ever shipped with itself, as far as that was made from the history (docs/decisions/0040). */
+  ever?: Earlier;
 }
 
 export interface AssemblyLab extends Common {
