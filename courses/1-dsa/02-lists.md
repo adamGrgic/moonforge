@@ -10,7 +10,7 @@ A list lies in memory **in one piece**, one thing after another. That is its str
 
 `list.insert(0, x)` looks harmless, and moves the whole list each time.
 
-Run it and watch the bars: every marked one had to move to make room at the front.
+Run it and watch the bars: everything from the new one’s place on has to move one along.
 
 Step it: a place is added at the end, then each one from the back moves one along, until the place for the new one is free.
 
@@ -72,7 +72,7 @@ simContract(
 
 **In practice.** A text editor that kept its text so would move all of it for each letter typed at the beginning. Emacs avoids it with a gap buffer: it keeps the free room where you are typing, and not at the end.
 
-> **Try it.** Write `insert(a, at, x)` with no help from Python's own. Add a place at the end with `a.append(None)`, then move things along, **from the back**.
+> **Try it.** Write `insert(a, at, x)` with no help from Python's own. Its first line adds the place at the end. Move things along, **from the back**, then put x in.
 
 ```python start insert.py
 def insert(a, at, x):
@@ -177,7 +177,8 @@ def went():
     seen.append(list(a))
     return seen
 check('as many lists as it went through', lambda: len(STATES), len(went()))
-check('each one as it was', lambda: STATES, went())
+for n in range(5):
+    check(f'list {n + 1}, as it was after that line', lambda: STATES[n:n + 1] == went()[n:n + 1])
 ```
 ```done
 Three moves for a list of four, at place 1. Each move copies one place into the next, so for a moment one number is there twice.
@@ -284,16 +285,40 @@ def pair(a, target):
 print(pair([1, 3, 4, 6, 8, 11], 10))
 ```
 ```python tests
-check('1, 3, 4, 6, 8, 11 for 10', lambda: pair([1, 3, 4, 6, 8, 11], 10), (2, 3))
-check('the two at the ends', lambda: pair([1, 5, 9], 10), (0, 2))
-check('where there is none', lambda: pair([1, 2, 4], 100), None)
-check('a number is not used twice', lambda: pair([5, 6], 10), None)
-import time
+def places(a, target):
+    # The two places may be given as a list too.
+    found = pair(a, target)
+    return tuple(found) if isinstance(found, list) else found
+check('1, 3, 4, 6, 8, 11 for 10', lambda: places([1, 3, 4, 6, 8, 11], 10), (2, 3))
+check('the two at the ends', lambda: places([1, 5, 9], 10), (0, 2))
+check('where there is none', lambda: places([1, 2, 4], 100), None)
+check('a number is not used twice', lambda: places([5, 6], 10), None)
+class Looked(list):
+    """A list that counts how many of its numbers were looked at."""
+    looks = 0
+    def __getitem__(self, at):
+        got = list.__getitem__(self, at)
+        self.looks += len(got) if isinstance(at, slice) else 1
+        return got
+    def __iter__(self):
+        for one in list.__iter__(self):
+            self.looks += 1
+            yield one
+    def __contains__(self, x):
+        self.looks += len(self)
+        return list.__contains__(self, x)
 def quick():
-    began = time.perf_counter()
-    pair(list(range(0, 400)), 100000)
-    return time.perf_counter() - began < 1
-check('and it is quick', quick)
+    global print
+    a = Looked(range(1000))
+    # Quietly: a list this long is not to be printed at each step.
+    print = lambda *_, **__: None
+    try:
+        pair(a, 100_000)
+    finally:
+        del print
+    # Two fingers look some 2,000 to 6,000 times, halving up to some 80,000, and every pair half a million or more.
+    return a.looks <= 200_000
+check('1,000 numbers, without trying every pair', quick)
 ```
 ```done
 Because the list is in order, one look tells you about many pairs at once. Order is worth something.
@@ -309,6 +334,40 @@ def pair(a, target):
             left += 1
         else:
             right -= 1
+    return None
+```
+```python answer as-a-list
+def pair(a, target):
+    left, right = 0, len(a) - 1
+    while left < right:
+        print('@bars list', a, left, right)
+        if a[left] + a[right] == target:
+            return [left, right]
+        elif a[left] + a[right] < target:
+            left += 1
+        elif a[left] + a[right] > target:
+            right -= 1
+```
+```python answer halving-for-the-other
+def pair(a, target):
+    for i in range(len(a)):
+        low, high = i + 1, len(a)
+        while low < high:
+            middle = (low + high) // 2
+            if a[i] + a[middle] == target:
+                return i, middle
+            if a[i] + a[middle] < target:
+                low = middle + 1
+            else:
+                high = middle
+    return None
+```
+```python fails every-pair
+def pair(a, target):
+    for i in range(len(a)):
+        for j in range(i + 1, len(a)):
+            if a[i] + a[j] == target:
+                return i, j
     return None
 ```
 
@@ -347,6 +406,7 @@ check('1, 2, 4 for 7', lambda: triple([1, 2, 4], 7), True)
 check('1, 2, 4 for 8', lambda: triple([1, 2, 4], 8), False)
 check('no number twice', lambda: triple([2, 5, 9], 15), False)
 check('two numbers are not three', lambda: triple([5, 10], 15), False)
+check('1, 2, 4 for no target but 7', lambda: [target for target in range(14) if triple([1, 2, 4], target)], [7])
 def quick():
     # Half of them first, a quarter of the work in a quarter of the time: one that is far too slow is found out there.
     for n, most in ((400, 0.15), (800, 0.6)):
@@ -370,6 +430,37 @@ def triple(a, target):
     for i in range(n):
         left, right = i + 1, n - 1
         while left < right:
+            now = a[i] + a[left] + a[right]
+            if now == target:
+                return True
+            if now < target:
+                left += 1
+            else:
+                right -= 1
+    return False
+```
+```python answer with-a-set
+import time
+
+
+def triple(a, target):
+    for i in range(len(a)):
+        seen = set()
+        for x in a[i + 1:]:
+            if target - a[i] - x in seen:
+                return True
+            seen.add(x)
+    return False
+```
+```python fails one-place-twice
+import time
+
+
+def triple(a, target):
+    n = len(a)
+    for i in range(n):
+        left, right = i + 1, n - 1
+        while left <= right:
             now = a[i] + a[left] + a[right]
             if now == target:
                 return True
@@ -459,6 +550,30 @@ check('three of eight', lambda: best([2, 1, 5, 1, 3, 2, 9, 1], 3), 14)
 check('one', lambda: best([4, 7, 2], 1), 7)
 check('all of them', lambda: best([4, 7, 2], 3), 13)
 check('below nothing', lambda: best([-4, -1, -7], 2), -5)
+check('the largest at the very end', lambda: best([1, 2, 3, 4], 2), 7)
+class Looked(list):
+    """A list that counts how many of its numbers were looked at."""
+    looks = 0
+    def __getitem__(self, at):
+        got = list.__getitem__(self, at)
+        self.looks += len(got) if isinstance(at, slice) else 1
+        return got
+    def __iter__(self):
+        for one in list.__iter__(self):
+            self.looks += 1
+            yield one
+def slides():
+    global print
+    a = Looked(range(1000))
+    # Quietly: a list this long is not to be printed at each step.
+    print = lambda *_, **__: None
+    try:
+        most = best(a, 200)
+    finally:
+        del print
+    # One in and one out looks some 2,000 to 4,000 times, and adding up each window 160,000.
+    return most == sum(range(800, 1000)) and a.looks <= 20_000
+check('a window of 200, not added up afresh at each place', slides)
 ```
 ```done
 One in, one out. The window may even grow and shrink as it goes: that is the next lesson.
@@ -470,6 +585,35 @@ def best(a, k):
     for i in range(k, len(a)):
         now += a[i] - a[i - k]
         most = max(most, now)
+    return most
+```
+```python answer step-by-step
+def best(a, k):
+    now = 0
+    for i in range(k):
+        now = now + a[i]
+    most = now
+    for start in range(1, len(a) - k + 1):
+        now = now - a[start - 1]
+        now = now + a[start + k - 1]
+        if now > most:
+            most = now
+    return most
+```
+```python fails last-forgotten
+def best(a, k):
+    now = sum(a[:k])
+    most = now
+    for i in range(k, len(a) - 1):
+        now += a[i] - a[i - k]
+        most = max(most, now)
+    return most
+```
+```python fails added-up-afresh
+def best(a, k):
+    most = sum(a[:k])
+    for i in range(k, len(a)):
+        most = max(most, sum(a[i - k + 1:i + 1]))
     return most
 ```
 
@@ -549,6 +693,7 @@ print(rich(dna, 30_000, 7_600), 'windows, in', round(time.perf_counter() - began
 check('a short one', lambda: rich('GAGGTA', 3, 2), 3)
 check('none rich enough', lambda: rich('ACTA', 2, 1), 0)
 check('the whole', lambda: rich('GGG', 3, 3), 1)
+check('only the last window', lambda: rich('AATG', 2, 1), 1)
 def quick():
     # A sixth of the letters first, in a sixth of the time: one that is far too slow is found out there.
     began = time.perf_counter()
@@ -574,6 +719,20 @@ def rich(text, k, need):
     now = text[:k].count('G')
     count = 1 if now >= need else 0
     for i in range(k, len(text)):
+        now += (text[i] == 'G') - (text[i - k] == 'G')
+        if now >= need:
+            count += 1
+    return count
+```
+```python fails last-forgotten
+import random
+import time
+
+
+def rich(text, k, need):
+    now = text[:k].count('G')
+    count = 1 if now >= need else 0
+    for i in range(k, len(text) - 1):
         now += (text[i] == 'G') - (text[i - k] == 'G')
         if now >= need:
             count += 1
@@ -658,6 +817,8 @@ check('all the same', lambda: longest('bbbbb'), 1)
 check('pwwkew', lambda: longest('pwwkew'), 3)
 check('nothing', lambda: longest(''), 0)
 check('all different', lambda: longest('algorithms'), 10)
+check('dvdf, where the v may stay', lambda: longest('dvdf'), 3)
+check('abccde, where more than one has to go', lambda: longest('abccde'), 3)
 ```
 ```done
 Ask a nested loop how often the inside runs in all, and not how deep it looks.
@@ -673,6 +834,30 @@ def longest(word):
             left += 1
         inside.add(letter)
         most = max(most, right - left + 1)
+    return most
+```
+```python fails emptied
+def longest(word):
+    inside = set()
+    most = 0
+    for letter in word:
+        if letter in inside:
+            inside = set()
+        inside.add(letter)
+        most = max(most, len(inside))
+    return most
+```
+```python fails only-one-goes
+def longest(word):
+    inside = set()
+    left = 0
+    most = 0
+    for right, letter in enumerate(word):
+        if letter in inside:
+            inside.remove(word[left])
+            left += 1
+        inside.add(letter)
+        most = max(most, len(inside))
     return most
 ```
 
@@ -705,8 +890,11 @@ WINDOWS = []
 print(windows('abba'))
 ```
 ```python tests
-check('the windows of abba, on paper', lambda: WINDOWS, [(0, 0), (0, 1), (2, 2), (2, 3)])
-check('and as it gives them', lambda: windows('abba'), [(0, 0), (0, 1), (2, 2), (2, 3)])
+ABBA = [(0, 0), (0, 1), (2, 2), (2, 3)]
+check('four windows on paper', lambda: len(WINDOWS), 4)
+for n in range(4):
+    check(f'window {n + 1} of abba, on paper', lambda: [tuple(one) for one in WINDOWS[n:n + 1]] == ABBA[n:n + 1])
+check('and windows gives the same four', lambda: [tuple(one) for one in windows('abba')] == ABBA)
 check('abcabcbb is still 3 at most', lambda: max(r - l + 1 for l, r in windows('abcabcbb')), 3)
 check('tmmzuxt is 5', lambda: max(r - l + 1 for l, r in windows('tmmzuxt')), 5)
 ```
@@ -727,6 +915,21 @@ def windows(word):
 
 
 WINDOWS = [(0, 0), (0, 1), (2, 2), (2, 3)]
+```
+```python answer as-lists
+def windows(word):
+    last = {}
+    left = 0
+    out = []
+    for right, letter in enumerate(word):
+        if last.get(letter, -1) >= left:
+            left = last[letter] + 1
+        last[letter] = right
+        out.append([left, right])
+    return out
+
+
+WINDOWS = [[0, 0], [0, 1], [2, 2], [2, 3]]
 ```
 
 ## The shortest that is enough
@@ -752,10 +955,14 @@ check('one alone is enough', lambda: shortest([1, 4, 4], 4), 1)
 check('nothing is', lambda: shortest([1, 1, 1], 5), 0)
 check('all of it', lambda: shortest([1, 2, 3], 6), 3)
 def quick():
-    a = [1] * 200_000
-    began = time.perf_counter()
-    found = shortest(a, 1000)
-    return found == 1000 and time.perf_counter() - began < 0.6
+    # A tenth of them first: one that is far too slow is found out there, before the time a program has is over.
+    for n, most in ((20_000, 0.15), (200_000, 0.6)):
+        a = [1] * n
+        began = time.perf_counter()
+        found = shortest(a, 1000)
+        if found != 1000 or time.perf_counter() - began >= most:
+            return False
+    return True
 check('200,000 numbers within 0.6 seconds', quick)
 ```
 ```done
@@ -774,6 +981,22 @@ def shortest(a, target):
                 best = right - left + 1
             now -= a[left]
             left += 1
+    return best
+```
+```python fails from-every-place
+import time
+
+
+def shortest(a, target):
+    best = 0
+    for left in range(len(a)):
+        now = 0
+        for right in range(left, len(a)):
+            now += a[right]
+            if now >= target:
+                if not best or right - left + 1 < best:
+                    best = right - left + 1
+                break
     return best
 ```
 
@@ -1082,6 +1305,37 @@ check('one that is not there', lambda: find(A, 8), -1)
 check('smaller than all', lambda: find(A, 0), -1)
 check('larger than all', lambda: find(A, 99), -1)
 check('in an empty list', lambda: find([], 1), -1)
+class Looked(list):
+    """A list that counts how many of its numbers were looked at."""
+    looks = 0
+    def __getitem__(self, at):
+        got = list.__getitem__(self, at)
+        self.looks += len(got) if isinstance(at, slice) else 1
+        return got
+    def __iter__(self):
+        for one in list.__iter__(self):
+            self.looks += 1
+            yield one
+    def __contains__(self, x):
+        self.looks += len(self)
+        return list.__contains__(self, x)
+    def index(self, x, *rest):
+        self.looks += len(self)
+        return list.index(self, x, *rest)
+def few():
+    global print
+    # Quietly: a list this long is not to be printed at each look.
+    print = lambda *_, **__: None
+    try:
+        for x, place in ((99_999, 99_999), (60_001, 60_001), (100_000, -1)):
+            a = Looked(range(100_000))
+            # Halving goes round 17 times, with one to three looks in each. Walking looks at them all.
+            if find(a, x) != place or a.looks > 200:
+                return False
+    finally:
+        del print
+    return True
+check('a hundred thousand, without walking along them', few)
 ```
 ```done
 A billion things, thirty looks.
@@ -1097,6 +1351,27 @@ def find(a, x):
             low = middle + 1
         else:
             high = middle
+    return -1
+```
+```python answer three-looks-a-round
+def find(a, x):
+    low, high = 0, len(a)
+    while low < high:
+        middle = (low + high) // 2
+        print('@bars list', a, middle)
+        if a[middle] < x:
+            low = middle + 1
+        elif a[middle] > x:
+            high = middle
+        elif a[middle] == x:
+            return middle
+    return -1
+```
+```python fails walking
+def find(a, x):
+    for i in range(len(a)):
+        if a[i] == x:
+            return i
     return -1
 ```
 
@@ -1156,9 +1431,9 @@ When a number is there several times, which place does `find` give? Whichever it
 
 So ask a question that goes no, no, yes, yes: "is `a[middle]` at least x?". Never stop when you see x. Narrow on until low and high meet. There is the first place that is at least x, and if x is not there, where it would go.
 
-With two of those, you can count how often x is there, in two halvings.
+With two of those, you can count how often x is there, in two halvings. The numbers here are whole, so whatever comes after the last x is at least x + 1.
 
-> **Then.** Write `first(a, x)` and `how_many(a, x)`. The check counts every look at the list, and allows 25 for a million.
+> **Then.** Write `first(a, x)` and `how_many(a, x)`. The check counts every look at the list. For a million it allows `first` 80, and `how_many` five times that.
 
 ```python start first.py
 def first(a, x):
@@ -1184,12 +1459,28 @@ class Counted:
     def __len__(self):
         return len(self.a)
     def __getitem__(self, i):
-        self.looks += 1
-        return self.a[i]
+        got = self.a[i]
+        self.looks += len(got) if isinstance(i, slice) else 1
+        return got
+    def count(self, x):
+        self.looks += len(self.a)
+        return self.a.count(x)
+    def index(self, x):
+        self.looks += len(self.a)
+        return self.a.index(x)
 def few():
-    big = Counted([i // 3 for i in range(1_000_000)])
-    return how_many(big, 1234) == 3 and big.looks <= 50 and first(big, 300_000) == 900_000
-check('a million, in at most 25 looks each', few)
+    threes = [i // 3 for i in range(1_000_000)]
+    alike = [1] * 300_000 + [2] * 400_000 + [3] * 300_000
+    # Halving goes round 20 times, with one to three looks in each. Walking along the alike looks at 400,000.
+    for a, x, place, many in ((threes, 300_000, 900_000, 3), (alike, 2, 300_000, 400_000)):
+        big = Counted(a)
+        if first(big, x) != place or big.looks > 80:
+            return False
+        big = Counted(a)
+        if how_many(big, x) != many or big.looks > 400:
+            return False
+    return True
+check('a million, 400,000 of them alike, in few looks', few)
 ```
 ```done
 Python has these two as `bisect_left` and `bisect_right`. Halving to an edge, and not to a thing, is how most real searches go.
@@ -1208,6 +1499,43 @@ def first(a, x):
 
 def how_many(a, x):
     return first(a, x + 1) - first(a, x)
+```
+```python answer two-looks-a-round
+def first(a, x):
+    low, high = 0, len(a)
+    while low < high:
+        middle = (low + high) // 2
+        if a[middle] < x:
+            low = middle + 1
+        elif a[middle] >= x:
+            high = middle
+    return low
+
+
+def how_many(a, x):
+    start = first(a, x)
+    if start == len(a) or a[start] != x:
+        return 0
+    return first(a, x + 1) - start
+```
+```python fails walks-on
+def first(a, x):
+    low, high = 0, len(a)
+    while low < high:
+        middle = (low + high) // 2
+        if a[middle] < x:
+            low = middle + 1
+        else:
+            high = middle
+    return low
+
+
+def how_many(a, x):
+    start = first(a, x)
+    many = 0
+    while start + many < len(a) and a[start + many] == x:
+        many += 1
+    return many
 ```
 
 # Search where there is no list
@@ -1263,6 +1591,21 @@ check('ten boxes in five days', lambda: least([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 5
 check('six boxes in three', lambda: least([3, 2, 2, 4, 1, 4], 3), 6)
 check('all in one day', lambda: least([3, 1, 2], 1), 6)
 check('a day for each', lambda: least([3, 1, 2], 3), 3)
+class Looked(list):
+    """Boxes that count how often one of them was looked at."""
+    looks = 0
+    def __iter__(self):
+        self.looks += len(self)
+        return list.__iter__(self)
+    def __getitem__(self, at):
+        got = list.__getitem__(self, at)
+        self.looks += len(got) if isinstance(at, slice) else 1
+        return got
+def few():
+    boxes = Looked(range(1000, 10_001, 1000))
+    # Halving asks some 16 to 50 times, of ten boxes each, and trying every room 5,000 times.
+    return least(boxes, 5) == 15_000 and boxes.looks <= 2_000
+check('boxes a thousand times as heavy, without trying every room', few)
 ```
 ```done
 "What is the least that is enough?" Whenever you hear that, think of halving.
@@ -1286,6 +1629,42 @@ def least(boxes, days):
         else:
             low = middle + 1
     return low
+```
+```python answer asked-twice
+def days_for(boxes, room):
+    days, held = 1, 0
+    for box in boxes:
+        if held + box > room:
+            days, held = days + 1, 0
+        held += box
+    return days
+
+
+def least(boxes, days):
+    low, high = max(boxes), sum(boxes)
+    while low < high:
+        middle = (low + high) // 2
+        if days_for(boxes, middle) > days:
+            low = middle + 1
+        elif days_for(boxes, middle) <= days:
+            high = middle
+    return high
+```
+```python fails every-room
+def days_for(boxes, room):
+    days, held = 1, 0
+    for box in boxes:
+        if held + box > room:
+            days, held = days + 1, 0
+        held += box
+    return days
+
+
+def least(boxes, days):
+    room = max(boxes)
+    while days_for(boxes, room) > days:
+        room += 1
+    return room
 ```
 
 ## Count the days by hand
@@ -1328,9 +1707,9 @@ DAYS = {15: 5, 14: 6}
 ```
 
 ## A root by halving
-The square root of n, rounded down, is the largest r with r × r at most n. Is r × r ≤ n? Yes, yes, yes, then no: one more question to halve.
+The square root of n, rounded down, is the largest r with r × r at most n. Is r × r ≤ n? Yes, yes, yes, then no: one more question to halve. It turns the other way round, so look for the first r that says no. The root is the one before it.
 
-`root` below asks the floats instead, and is right for every small number. Run it on the last line: one more than 10¹⁵, squared, less one. A float holds about 16 digits, and this has 31.
+`root` below uses floats instead, Python's numbers with a point, and is right for every small number. Run it on the last line: one more than 10¹⁵, squared, less one. A float holds about 16 digits, and this has 31.
 
 > **Then.** Write `root` by halving, with whole numbers alone and without `math.isqrt`.
 
@@ -1351,7 +1730,7 @@ check('just below a square', lambda: root((10 ** 15 + 1) ** 2 - 1), 10 ** 15)
 check('2 to the 200th, less one', lambda: root(2 ** 200 - 1), 2 ** 100 - 1)
 ```
 ```done
-About a hundred halvings for a number of 60 digits, and every one exact. Halving needs no list and no floats: only a question that turns once.
+About two hundred halvings for a number of 61 digits, and every one exact. Halving needs no list and no floats: only a question that turns once.
 ```
 ```python answer
 def root(n):
