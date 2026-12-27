@@ -394,7 +394,7 @@ def _below(one, most):
     return one is not None and one < most
 
 
-check('first less second', lambda: margin([{'score': 0.9}, {'score': 0.6}, {'score': 0.1}]), 0.9 - 0.6)
+check('first less second', lambda: margin([{'score': 0.75}, {'score': 0.5}, {'score': 0.1}]), 0.25)
 check('one alone is ahead by all it has', lambda: margin([{'score': 0.4}]), 0.4)
 check('a small gap is given as it is, and not rounded', lambda: margin([{'score': 0.75}, {'score': 0.6875}]), 0.0625)
 check('none is ahead by nothing', lambda: margin([]), 0.0)
