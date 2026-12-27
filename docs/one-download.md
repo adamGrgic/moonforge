@@ -3,8 +3,8 @@
 **This is a design. Of it, eight things are built: the CUDA pack, by another decision; how a lesson turned into Python takes the old one's
 place; the start of Python, `runners/python`; how a runner's files come into the build, `scripts/runners.mjs`; the frame, with JavaScript in it
 and Stop; Python in that frame, in a build that was given its files; CUDA in the page, by the translator in `runners/c`; and LLVM's language in
-the page, on that Python. Python and CUDA were tried in Chromium 149 on Linux, and in no other browser yet. LLVM's language was tried in no
-browser yet.** The decision it goes with is
+the page, on that Python. Python, CUDA and LLVM's language were tried in Chromium 149 on Linux, and in no other browser yet.** The decision it
+goes with is
 [0032](decisions/0032-every-lesson-runs-in-the-page.md), proposed. The council has read both: [What the council asked of
 it](#what-the-council-asked-of-it-and-what-was-built-since) says what that changed, and holds where a later section says otherwise.
 
@@ -331,6 +331,8 @@ The interpreter there is, `courses/stands/ll.head`, is a Python program. It runs
 - **A mistake is said with the line of the learner's program.** What the interpreter was not ready for would show as an error of its own, with
   lines nobody wrote. In the page `courses/stands/ll.page.foot` says it of the line the interpreter was at.
 - **In a build without Python's files** it runs on the computer as before.
+- **It was played on 2026-12-27** in Chromium 149, without a window, on Linux under WSL 2. All 14 programs of the seven lessons, as they begin
+  and with their answers, printed what the same interpreter prints on the computer, and nobody was asked. The slowest took 0.09 s.
 
 ### JavaScript
 
@@ -626,7 +628,7 @@ Each is a card under moonforge-48, and useful if the next never comes.
    2026-12-26.** What came of them: [Python](trials/python.md) and [the translator](trials/translator.md).
 2. **The frame**, with JavaScript in it, Stop, and the line that says what ran. **Done.**
 3. **Python**, and the check with it. LLVM's lessons come with it. **Python is built**, for a build that has its files, and was
-   tried in Chromium 149. **LLVM's lessons are built on it**: in such a build all seven run in the page. They were tried in no browser yet.
+   tried in Chromium 149. **LLVM's lessons are built on it**: in such a build all seven run in the page, and were tried in Chromium 149.
 4. **The translator**: C, and CUDA with no card. From here every lesson runs with nothing installed. **CUDA is built**, and was tried in
    Chromium 149 with no compiler on the computer: all 17 lessons with their answers are right. The one lesson in C still needs a compiler,
    since its times would be false in the page.
