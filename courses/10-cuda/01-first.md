@@ -20,7 +20,7 @@ b0 --> t0(threads 0 to 3: me is 0 to 3):::2
 b1 --> t1(threads 0 to 3: me is 4 to 7):::3
 ```
 
-Press Run twice. The blocks may come in another order: they all run at once, and nobody promises which is first. With no CUDA compiler on this computer, the processor stands in for the card, and the line over the output says which ran it.
+Press Run twice. The blocks may come in another order: they all run at once, and nobody promises which is first. With no CUDA compiler on this computer, the page stands in for the card, and the line over the output says which ran it.
 
 **In practice.** A CUDA kernel can print while you look for a mistake. The card keeps the messages in a space of limited size. If too many threads print, the newest messages can overwrite the oldest.
 

@@ -329,7 +329,7 @@ t -- the sum of their products --> n[One number of c]:::2
 
 **In practice.** Libraries such as cuBLAS provide matrix multiplication. One way to speed it up is to bring small blocks of both matrices into fast shared memory, where many threads can reuse them. This is called tiled matrix multiplication.
 
-> **Try it.** Write the kernel's loop, and read the two times. With no CUDA compiler the processor stands in, and they say nothing.
+> **Try it.** Write the kernel's loop, and read the two times. With no CUDA compiler the page stands in for the card, and they say nothing of one.
 
 ```cuda start product.cu
 #include <cuda_runtime.h>
@@ -436,7 +436,7 @@ int main() {
 0 of 777 numbers are wrong, with a of 37 by 50 and b of 50 by 21
 ```
 ```done
-Nothing in the sum changed, only how many are done at once. The paper puts another change first: the neuron `max(0, x)`, ReLU, from Neural networks part 1. Networks with it "train several times faster". What this shows: one matrix product worked out in parallel, and the time of the kernel alone. It does not show how much faster their network trained. And where the processor stood in for the card, the two times say nothing about a card.
+Nothing in the sum changed, only how many are done at once. The paper puts another change first: the neuron `max(0, x)`, ReLU, from Neural networks part 1. Networks with it "train several times faster". What this shows: one matrix product worked out in parallel, and the time of the kernel alone. It does not show how much faster their network trained. And where something stood in for the card, the two times say nothing about a card.
 ```
 ```cuda answer
 #include <cuda_runtime.h>
