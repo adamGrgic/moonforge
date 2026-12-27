@@ -159,6 +159,8 @@ export function tabbingOn(on: TabbingOn): Tabbing {
     if (to !== tab) {
       if (groupOf(app.dock.root, to))
         queueMicrotask(() => {
+          // Another was opened since, as in a new tab: it has a tab of its own by now, and that one stays in front.
+          if (!holds(tabs, to, openNow())) return;
           if (front()) app.setDock((was) => activate(was, to));
           else before = to;
         });

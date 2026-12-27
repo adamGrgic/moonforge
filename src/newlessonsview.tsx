@@ -35,7 +35,7 @@ function NewLessonsList({ open, offered: { title, into, lessons }, answer }: { o
       }
     >
       <p class="mg-asked-says">
-        {one ? 'It goes' : 'Each goes'} into {into}, after the lesson of its course that comes before it. After Not now {one ? 'it is' : 'they are'} still to be had from the menu of {into}, under New lessons….
+        {one ? 'It goes' : 'Each goes'} into {into}, after the lesson of its course that comes before it. After Not now {one ? 'it is' : 'they are'} still to be had under New lessons… in the menu of {into}.
       </p>
       <ul class="mf-new-lessons">
         {lessons.map(({ id, title }) => (

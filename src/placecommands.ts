@@ -4,15 +4,18 @@
 
 import { askSure, askWords, focusOutlineSearch } from '../../moonglass/src/preact/index.ts';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
+import { firstShownStop } from '../../moonglass/src/core/keyboard.ts';
 import type { Bench } from './bench.ts';
 import { moveIn } from './changing.ts';
+import { landOn, namedContext } from './keyboard.ts';
 import { howMany, offerSaid, putNew } from './newlessons.ts';
 import { askNewLessons } from './newlessonsview.tsx';
 import { UNDO_MS } from './notices.ts';
+import { pagesOf } from './page.ts';
 import type { Part, Places } from './places.ts';
 import { hintOf, openPlaces } from './placesmenu.ts';
 import { addProject } from './projectlines.ts';
-import { LABEL as PROJECTS, lineOf, ofLine, projectLine, projectOf } from './projects.tsx';
+import { LABEL as PROJECTS, ofLine, projectLine, projectOf } from './projects.tsx';
 import { applyTidy, offerOnce, tidyNames } from './tidy.ts';
 import { askTidy } from './tidyview.tsx';
 import type { Component, Kind } from './tree.ts';
@@ -86,6 +89,11 @@ export function placeCommands(on: PlacesOn): { staying: (go: () => void) => void
     const renames = tidyNames(places, treeOf).filter((one) => one.offered);
     if (offerOnce(kept, renames)) app.toasts.add(`${renames.length === 1 ? 'A name here is' : `${renames.length} names here are`} written another way than Moonforge writes names now`, { ms: 0, action: { label: 'Tidy names…', run: () => void tidyNow(renames.map((one) => one.key)) } });
   }
+  /** The first thing to be pressed in what the page has in front. */
+  const inFront = () => {
+    const view = document.getElementById(`view-${pagesOf(app.dock)?.active ?? 'notebook'}`);
+    return view && firstShownStop(view, 'button, a[href], textarea, [tabindex]');
+  };
   /** The new lessons of one course that a line of a part offers, or with none named all that are to be had there, those they left too:
    *  listed, and put in or left as the person answers. Closed with neither, nothing changes. */
   const newLessons = async (part: string, course?: string) => {
@@ -95,21 +103,20 @@ export function placeCommands(on: PlacesOn): { staying: (go: () => void) => void
     const into = all[0].part.name;
     const put = await askNewLessons({ title: all.length === 1 ? offerSaid({ lessons, course: all[0].course }) : howMany(lessons.length), into, lessons });
     if (put === null) return;
+    // What was pressed goes, the line, the list's button or Undo: where the keyboard was on it, it is on the part then.
+    const land = () => landOn(part, inFront);
     const ids = lessons.map((one) => one.id);
     if (put) {
       const came = putNew(places, treeOf, part, ids);
-      if (typeof came === 'string') return void app.toasts.add(came, { kind: 'error' });
-      app.toasts.add(`${came.lessons.length === 1 ? 'One lesson was' : `${came.lessons.length} lessons were`} put in ${into}`, { ms: UNDO_MS, action: { label: 'Undo', run: () => (came.back(), bench.tell()) } });
+      if (typeof came === 'string') return (app.toasts.add(came, { kind: 'error' }), land());
+      app.toasts.add(`${came.lessons.length === 1 ? 'One lesson was' : `${came.lessons.length} lessons were`} put in ${into}`, { ms: UNDO_MS, action: { label: 'Undo', run: () => (came.back(), bench.tell(), land()) } });
     } else {
       // What another window put in while this was open is not left.
       const still = places.newLessons().flatMap((one) => one.lessons.map(({ id }) => id));
       places.settleNew(ids.filter((id) => still.includes(id)), 'left');
     }
     bench.tell();
-    // The line that was pressed is gone: where the keyboard was on it, it is on the part now.
-    requestAnimationFrame(() => {
-      if (!document.activeElement || document.activeElement === document.body) document.querySelector<HTMLElement>(`.mf-projects [data-line="${CSS.escape(lineOf(part))}"]`)?.focus();
-    });
+    land();
   };
   app.commands.add({ id: 'part.new', name: 'New part…', run: () => void named(`A new part of ${places.project.name}`, 'Create', '', places.project.parts, '', (name) => staying(() => places.addPart(name))) });
   app.commands.add({ id: 'part.rename', name: 'Rename this part…', paletteOnly: true, run: () => renamePart() });
@@ -290,7 +297,7 @@ export function placeCommands(on: PlacesOn): { staying: (go: () => void) => void
   app.commands.add({ id: 'component.remove', name: 'Delete what is open', run: () => remove(chosenNow()) });
   app.commands.add({ id: 'component.move', name: 'Move what is open…', paletteOnly: true, run: () => void moveThing(chosenNow()) });
   bind({ 'alt+shift+1': 'new.assembly', 'alt+shift+2': 'new.shader', 'alt+shift+3': 'new.folder', 'alt+shift+4': 'new.recipe', 'alt+shift+x': 'new.program', 'alt+shift+9': 'new.lesson', 'alt+shift+0': 'new.notebook', 'alt+m': 'notebook.open', 'alt+shift+h': 'panel.notebook', 'alt+shift+i': 'panel.artifacts', 'alt+shift+d': 'component.copy' });
-  bind({ f2: 'component.rename', delete: 'component.remove' }, 'not-typing');
+  bind({ f2: 'component.rename', delete: 'component.remove' }, namedContext(app));
   const NEW = { assembly: 'Assembly file…', shader: 'Shader…', recipe: 'Recipe…', program: 'Program…', folder: 'Folder…' } as const;
   const KINDS = ['assembly', 'shader', 'recipe', 'program', 'folder'] as const;
   const newIn = (into?: string | null) => KINDS.map((kind) => ({ id: `new-${kind}`, label: NEW[kind], run: () => void create(kind, into) }));

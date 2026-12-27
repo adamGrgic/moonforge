@@ -396,7 +396,7 @@ def _below(one, most):
 
 check('first less second', lambda: margin([{'score': 0.9}, {'score': 0.6}, {'score': 0.1}]), 0.9 - 0.6)
 check('one alone is ahead by all it has', lambda: margin([{'score': 0.4}]), 0.4)
-check('a small gap is given as it is, and not rounded', lambda: margin([{'score': 0.9948}, {'score': 0.9907}]), 0.9948 - 0.9907)
+check('a small gap is given as it is, and not rounded', lambda: margin([{'score': 0.75}, {'score': 0.6875}]), 0.0625)
 check('none is ahead by nothing', lambda: margin([]), 0.0)
 check('the bus is only a little ahead', lambda: _below(margin(rank(QUESTION['at'], PASSAGES)), 0.1))
 ```

@@ -335,6 +335,32 @@ test('a workspace whose lesson another tab holds is shown in that tab, and the h
   assert.deepEqual(shown(), ['Factory', 'Check an order', 'notebook']);
 });
 
+test('a lesson opened in a new tab stays in front, while another tab holds the one that was open before it', async () => {
+  // In the same part: the lesson of the first tab is open still as the new tab comes, and is told of once more before the other is opened.
+  const one = page();
+  const other = one.add();
+  one.bench().tell();
+  one.reveal(one.ids.check);
+  await turn();
+  assert.deepEqual(one.shown(), ['Factory', 'Check an order', other]);
+  assert.deepEqual(one.strip().slice(0, 2), ['Read one order', 'Check an order']);
+  // In another part, which opens on the lesson that the first tab holds.
+  const two = page();
+  two.choose(two.spaces.road);
+  const second = two.add();
+  two.pressed(two.spaces.factory, two.ids.check);
+  await turn();
+  const third = two.add();
+  two.pressed(two.spaces.road, two.ids.chips);
+  await turn();
+  assert.deepEqual(two.shown(), ['Road', 'What a chip is', third]);
+  assert.deepEqual([two.tabs().now().held.notebook?.name, two.tabs().now().held[second]?.name], ['What things cost', 'Check an order']);
+  // The one that another tab holds is still gone to there, where nothing else was opened since.
+  two.pressed(two.spaces.factory, two.ids.check);
+  await turn();
+  assert.deepEqual(two.shown(), ['Factory', 'Check an order', second]);
+});
+
 test('with a program, a simulation or a kept output in front of its one tab, no lesson, part or cell is marked as here, and the tab holds its lesson', () => {
   for (const kind of ['program', 'simulation', 'artifact'] as const) {
     const { puts, press, reveal, reload, scroll, here, shown, tabs, ids } = page();
