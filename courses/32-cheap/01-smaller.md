@@ -117,7 +117,7 @@ print(f'the worst one moved {worst(weights, back):.5f}')
 ## One far weight
 One weight far from the others stretches the levels for all of them. Here the first of the sixteen is made 8, and the gap between levels grows with it, for every weight.
 
-Give each group of a few weights levels of its own, from its own smallest to its own largest. A far weight then stretches only its own group's levels. Each group keeps two numbers more, a small price for four or more weights.
+Give each group of a few weights levels of its own, from its own smallest to its own largest. A far weight then stretches only its own group's levels. Each group keeps two numbers more. At 32 bits each they take twice the room of four weights at 8 bits, so real groups are larger, often 32 to 128 weights.
 
 > **Then.** Write `round_in_groups(numbers, size)`: each run of `size` numbers rounded to 256 levels of its own, and turned back, as the whole row was above.
 
@@ -584,7 +584,7 @@ check('7B, 8000 tokens at 16 bits', lambda: cache_gb(32, 4096, 8000, 16), (2 * 3
 check('8 bits keep half', lambda: cache_gb(32, 4096, 8000, 8) * 2, cache_gb(32, 4096, 8000, 16))
 ```
 ```done
-About 15 000 tokens fill 8 GB. At 128 000 tokens the cache alone is 67 GB, nine times the weights at 8 bits: for long conversations the cache, not the model, decides the card.
+About 15 000 tokens fill 8 GB. At 128 000 tokens the cache alone is 67 GB, nine times the weights at 8 bits: for long conversations the cache, not the model, decides the card. Many newer models keep shorter rows, and their cache is smaller.
 ```
 ```python answer
 def gigabytes(billions, bits):
@@ -795,7 +795,7 @@ check('107B: 66.875 GB and a fifth more is 80.25, just over one card', lambda: f
 check('320B: 200 GB and a fifth more is 240, three cards exactly', lambda: fewest_cards(320, 3), 3)
 ```
 ```done
-Two cards for 200B, and four for 400B. Each card then holds a part of every layer, and the cards must pass numbers to each other at every token: the links between them start to matter as much as the cards.
+Two cards for 200B, and four for 400B. Each card then holds a part of the model, and the cards must pass numbers to each other at every token: the links between them start to matter as much as the cards.
 ```
 ```python answer
 seed = 9

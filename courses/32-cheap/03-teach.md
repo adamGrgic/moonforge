@@ -106,7 +106,7 @@ check('no requests', lambda: bill_kept(5, 0), 0.0)
 check('a month of them', lambda: _whole(bill_kept(20, 30000)), round(bill(20, 1) + 29999 * (83 + 20 + 40)))
 ```
 ```done
-With the prompt kept, a request of 20 examples costs 143 in place of 890, and the examples are nearly free. It changes the next two lessons' sum: telling stays cheap far longer.
+With the prompt kept, a request of 20 examples costs 143 in place of 890, and its examples cost 80 in place of 800. It changes the next two lessons' sum: telling stays cheap far longer. With 20 examples or fewer a told request then costs 143 or less, below a taught one at 180, and teaching never pays.
 ```
 ```python answer
 READ = 1
@@ -377,7 +377,7 @@ for examples in [0, 2, 3, 5, 10, 20, 40]:
 ```
 
 ## When prices fall
-Prices for reading tokens fall year by year. Each fall makes telling cheaper, and the crossing moves away.
+Prices for reading tokens have fallen over the years, and may again. Each fall makes telling cheaper, and the crossing moves away.
 
 > **Then.** Write `crossing_at(examples, read)`: as `crossing`, where a token read for a told request costs `read` in place of 1. The taught bill stays as it is.
 

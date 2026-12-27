@@ -491,7 +491,7 @@ for size in [1, 2, 4, 8, 16]:
 ## Do not wait to be full
 A batch need not wait to be full. Let it start as soon as the card is free and its first request has come, taking every request that has come by then, up to its size. While the card works, the next batch gathers.
 
-Servers do much the same: a batch starts when the card comes free, and never waits for a set number.
+Some servers do much the same: a batch starts when the card comes free, full or not.
 
 > **Then.** Write `serve_free(size)`: the average wait, where each batch starts as soon as the card is free and its first request has come, and holds every request that came by then, up to `size`.
 
