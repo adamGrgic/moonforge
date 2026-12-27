@@ -12,13 +12,15 @@ Something with chance `p` is worth
 
 `surprise = log2(1 / p)` bits.
 
+`log2` counts doublings: three make 8 from 1, so `math.log2(8)` is 3.
+
 - A chance of 1 in 2: 1 bit. A coin.
 - A chance of 1 in 8: 3 bits.
 - A chance of 1: no bits. You knew already.
 
 Rare things say much, and common things little. And surprises **add**: two coins are 1 in 4, and 2 bits.
 
-A language model is scored by this number: how surprised it was by the word that came. This course needs Probability and statistics first.
+A language model is scored by this number: how surprised it was by the word that came.
 
 ```diagram
 title: Finding one of 8 with three questions, each halving what is left
@@ -218,9 +220,9 @@ print('the pair:', round(entropy(pair), 3), 'bits')
 print('the sum: ', round(entropy(total), 3), 'bits')
 ```
 ```python tests
-check('the pair', lambda: abs(PAIR - 2 * math.log2(6)) < 0.01, True)
+check('the pair, as a number of bits, to two places', lambda: PAIR is not None and abs(PAIR - 2 * math.log2(6)) < 0.01)
 check('the sum, against the pair', lambda: SUM, 'fewer')
-check('the bits it throws away', lambda: round(LOST, 4), 1.8955)
+check('the bits it throws away: what the pair has more than the sum, to two places', lambda: LOST is not None and abs(LOST - 1.8955) < 0.01)
 ```
 ```done
 5.17 bits for the pair, and 3.27 for the sum: adding threw away 1.90 bits of which way the dice fell. Working something out from data can keep its information or lose it. It can never add to it.
@@ -243,6 +245,20 @@ total = [ways / 36 for ways in (1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1)]
 PAIR = 2 * math.log2(6)
 SUM = 'fewer'
 LOST = entropy(pair) - entropy(total)
+```
+```python answer from-what-is-printed
+import math
+
+PAIR = 5.17
+SUM = 'fewer'
+LOST = 1.896
+```
+```python fails the-sum-less-the-pair
+import math
+
+PAIR = 5.17
+SUM = 'fewer'
+LOST = 3.274 - 5.17
 ```
 
 # Short words for common things
@@ -397,7 +413,7 @@ Where no code is the start of another, not every letter can have a short one. A 
 
 So lengths can be had only where `2 ** -length`, added up over the letters, comes to 1 or less.
 
-> **Further.** Write `fits(lengths)`, and `code_for(lengths)`: a code with these lengths, where they fit. Give the shortest the first codes.
+> **Further.** Write `fits(lengths)`, and `code_for(lengths)`: a code with these lengths, where they fit. Go from the shortest to the longest, and give each letter the first string of bits of its length that begins with no code already given. `format(k, f'0{n}b')` is the number `k` in `n` bits.
 
 ```python start lengths.py on
 def fits(lengths):
@@ -544,12 +560,12 @@ check('mississippi, in 21 bits', lambda: length('mississippi', best_code('missis
 check('abacabad, in 14', lambda: length('abacabad', best_code('abacabad')), 14)
 check('the cat sat on the mat, in 67', lambda: length('the cat sat on the mat', best_code('the cat sat on the mat')), 67)
 check('eight letters once each, 3 bits each', lambda: length('abcdefgh', best_code('abcdefgh')), 24)
-check('one letter alone', lambda: best_code('aaaa'), {'a': '0'})
+check('one letter alone: a code for it, of one bit', lambda: list(best_code('aaaa')) == ['a'] and best_code('aaaa')['a'] in ('0', '1'))
 check('no code the start of another', lambda: [_free(best_code(one)) for one in ('mississippi', 'the cat sat on the mat')], [True, True])
 check('a code for every letter', lambda: sorted(best_code('the cat sat on the mat')), sorted(set('the cat sat on the mat')))
 ```
 ```done
-67 bits against the 66.13 the entropy asks: never under it, and always within a bit a letter of it. Codes made this way are inside the files that pictures and archives are kept in. The next parts of this course are not written yet.
+67 bits against the 66.13 the entropy asks: never under it, and always within a bit a letter of it. Codes made this way are inside the files that pictures and archives are kept in. Probability for ML comes next, and goes on from here.
 ```
 ```python answer
 import math
@@ -584,6 +600,44 @@ def best_code(text):
         joined.update({letter: '1' + bits for letter, bits in second.items()})
         groups = [(one + other, joined)] + groups[2:]
     return groups[0][1]
+```
+```python answer a-1-for-one-letter
+def length(text, code):
+    return sum(len(code[letter]) for letter in text)
+
+
+def best_code(text):
+    groups = [(text.count(letter), letter) for letter in set(text)]
+    if len(groups) == 1:
+        return {groups[0][1]: '1'}
+    code = {letter: '' for letter in set(text)}
+    while len(groups) > 1:
+        groups.sort()
+        (one, first), (other, second) = groups[:2]
+        for letter in first:
+            code[letter] = '1' + code[letter]
+        for letter in second:
+            code[letter] = '0' + code[letter]
+        groups = groups[2:] + [(one + other, first + second)]
+    return code
+```
+```python fails one-letter-forgotten
+def length(text, code):
+    return sum(len(code[letter]) for letter in text)
+
+
+def best_code(text):
+    groups = [(text.count(letter), letter) for letter in set(text)]
+    code = {letter: '' for letter in set(text)}
+    while len(groups) > 1:
+        groups.sort()
+        (one, first), (other, second) = groups[:2]
+        for letter in first:
+            code[letter] = '0' + code[letter]
+        for letter in second:
+            code[letter] = '1' + code[letter]
+        groups = groups[2:] + [(one + other, first + second)]
+    return code
 ```
 
 ## Joining the two rarest, step by step
