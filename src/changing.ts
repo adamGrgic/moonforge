@@ -9,6 +9,7 @@ import type { Act, Asked, Done, Here, Outcome } from './ask/helper.ts';
 import type { Content } from './artifacts.ts';
 import { artifactsOf, keptName, taken } from './artifacts.ts';
 import type { Bench } from './bench.ts';
+import { lineOf } from './dropping.ts';
 import { saying } from './engine/recipe.ts';
 import { lessonOf } from './lessons.ts';
 import { asGiven, exactly, KEPT_IF_ASKED, numberOf, tidied, titleOf } from './names.ts';
@@ -85,7 +86,7 @@ function moveOne(treeOf: (part: Part) => Tree, from: Part, id: string, to: Part,
   const there = treeOf(to);
   const why = there.bring(here.carried(id)!, into) ?? (() => {
     const taken = here.remove(id);
-    return typeof taken === 'string' ? taken : undefined;
+    return typeof taken === 'string' ? taken : marksGo(id, here, from, there, to);
   })();
   if (why) return why;
   if (next !== null) there.move(id, into, place(there));
@@ -94,9 +95,14 @@ function moveOne(treeOf: (part: Part) => Tree, from: Part, id: string, to: Part,
     const all = again.carried(id);
     if (!all || back.bring(all, was.in, true)) return;
     again.remove(id);
+    marksGo(id, again, to, back, from);
     back.move(id, was.in, was.at, was.moved);
   };
 }
+
+/** What was done of one thing, and of all that is in it, goes with it from the part it stood in to the one it stands in now. */
+const marksGo = (id: string, here: Tree, from: Part, there: Tree, to: Part): void =>
+  there.takeMarks(here, [id, ...there.listed(id).map((one) => one.id)], (one) => lineOf(from.id, one), (one) => lineOf(to.id, one));
 
 /** What each thing chosen of a part is called as a part of its own: a folder as it is, a file without its ending, each put into the
  *  convention. Where the parts of the project are numbered it is numbered by the place it would have among them; where they are not,

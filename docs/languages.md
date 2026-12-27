@@ -178,6 +178,8 @@ line that begins with `#` between three quotes in Python. Where it is not certai
 alone keeps the mark. Where the code did change, the mark goes, and the step's line in the index, the step on the page and what the agent
 is told say so: "Done before. Its code changed since, so it is to be answered again." That is kept with the part (`moonforge.again`) and
 said until the step is right again. The lesson stays done, its first program keeps its mark, and what the learner wrote is not touched.
+All of these marks go with a lesson that is moved to another part, and its runs stay
+([0040](decisions/0040-a-lesson-is-brought-up-where-the-person-put-it.md)).
 
 **A shader's check, written down.** A GLSL step is judged by what its picture shows at a few places, each a line of its `expect`:
 `at 0.3 -0.8 dark: The floor behind the ball is in its shadow.` A place is x and y from −1 to 1, with y up. It may be `lit`, `dark`,

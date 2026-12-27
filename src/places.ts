@@ -5,10 +5,11 @@ import type { Kept } from '../../moonglass/src/core/kept.ts';
 import type { Shared } from './shared.ts';
 import type { Pack } from './course/packs.ts';
 import type { Begins, Component } from './tree.ts';
-import { PICTURES, SETS, shippedIds, Tree } from './tree.ts';
+import { isCode, PICTURES, SETS, shippedIds, Tree } from './tree.ts';
 import { LABS } from './labs.ts';
 import { DOT, numberOf, titleOf } from './names.ts';
-import { againOf, askAgain, DONE, doneIn, markDone, markRight, RIGHT, rightIn } from './progress.ts';
+import { againOf, askAgain, carryMarks, DONE, doneIn, markDone, markRight, RIGHT, rightIn } from './progress.ts';
+import { sameCode } from './samecode.ts';
 import { lessonOf } from './steps.ts';
 import { wordsIn } from './before.ts';
 import { lineOf, ofLine } from './dropping.ts';
@@ -103,6 +104,8 @@ const LESSONS: Offered = [
 ];
 /** Said among what came where Assembly began with its first lessons as parts: there, a lesson that comes later is a part too. */
 const LESSONS_APART = 'lessons';
+/** Said among what came once the marks that older moves left behind were given back (`leftBehind`). */
+const MARKS_BACK = 'marks';
 /** What came, as `since` reads it: whoever began before the first lessons were parts has them in the first part. */
 const held = (came: readonly string[] = []): string[] => (came.includes(LESSONS_APART) ? [...came] : [FIRST, ...came]);
 /** Whether somebody was given a part already: it, or any of the parts it was made of, as a course joined to a project as one part was
@@ -162,7 +165,8 @@ function since(all: readonly Workspace[], offered: Offered, came: readonly strin
 }
 /** What a lesson had in the part it stood in, which goes with it to the part it is now: the text kept of each of its pieces (its own
  *  words, its code and its steps') and the drafts beside each, their runs, which of them were right or are to be answered again, whether it
- *  was open, and its line among the lessons done. What stays behind is not read again. `open` is false where what is open there stays. */
+ *  was open, and its line among the lessons done. The marks are taken from where they were, as in a person's own move (`carryMarks`); all
+ *  else stays behind and is not read again. `open` is false where what is open there stays. */
 function carry(kept: Kept, from: string, to: string, pieces: readonly Component[], open = true): void {
   const [here, there] = [keptIn(kept, from), keptIn(kept, to)];
   const ids = new Set(pieces.map((one) => one.id));
@@ -171,16 +175,60 @@ function carry(kept: Kept, from: string, to: string, pieces: readonly Component[
       const text = here.read(key);
       if (text !== null) there.write(key, text);
     }
-  const right = [...rightIn(here.read(RIGHT))].filter((one) => ids.has(one));
-  markRight(there, ...right);
-  const held = rightIn(there.read(RIGHT));
-  askAgain(there, ...[...againOf(here)].filter((one) => ids.has(one) && !held.has(one)));
+  carryMarks(kept, { store: here, line: (one) => lineOf(from, one) }, { store: there, line: (one) => lineOf(to, one) }, [...ids]);
   // Its folder is not there now: the part is the lesson.
   const last = here.read('moonforge.open')?.replace(/^f-/, 'l-') ?? null;
   if (open && last !== null && ids.has(last)) there.write('moonforge.open', last);
+}
+
+/** A mark an older move left behind, and where it is given back: that a lesson is done, by its words, or that a file is right or is to be
+ *  answered again. */
+export interface GivenBack {
+  what: 'done' | 'right' | 'again';
+  id: string;
+  from: string;
+  to: string;
+}
+/** The marks that name a part which no longer holds what they are of, where exactly one part does and says nothing of it itself. An app
+ *  before this took a lesson's words along as a person moved it, and not what was done of it. `others` are parts that may be gone by now,
+ *  and `made` says which parts one was made of: what was done in those the app itself carried to it. */
+function leftBehind(kept: Shared, parts: readonly Part[], others: readonly string[], made: (part: string) => readonly string[]): GivenBack[] {
+  const trees = new Map(parts.map((part) => [part.id, treeIn(kept, part)]));
+  const holders = new Map<string, Part[]>();
+  for (const part of parts) for (const { id } of trees.get(part.id)!.all) holders.set(id, [...(holders.get(id) ?? []), part]);
+  /** The one part that holds something, where that is not the part the mark names. */
+  const now = (id: string, from: string): Part | null => {
+    const [to, ...more] = holders.get(id) ?? [];
+    return to && !more.length && to.id !== from && !made(to.id).includes(from) ? to : null;
+  };
+  const found = new Map<string, GivenBack>();
+  const give = (one: GivenBack) => void (found.has(one.id) || found.set(one.id, one));
   const done = doneIn(kept.read(DONE));
-  const more = [...done].map(ofLine).filter(({ part, component }) => part === from && component !== null && ids.has(component)).map(({ component }) => lineOf(to, component!));
-  markDone(kept, ...more);
+  const lines = [...done].map(ofLine);
+  for (const { part, component } of lines) {
+    const to = component === null ? null : now(component, part);
+    if (to && !done.has(lineOf(to.id, component!))) give({ what: 'done', id: component!, from: part, to: to.id });
+  }
+  /** Whether a step has other code where it stands than it was moved with, though nothing in its lesson was the person's: newer code came
+   *  with an update since, when nothing said there that it had been right. */
+  const changed = (id: string, from: string, to: Part): boolean => {
+    const [tree, code] = [trees.get(to.id)!, keptIn(kept, from).read(`moonforge.code.${id}`)];
+    const one = tree.get(id);
+    if (code === null || !isCode(one) || one.lab !== id || lessonOf(id) === id || shipped(to) || !tree.hasTaken(lessonOf(id))) return false;
+    return !sameCode({ kind: one.kind, file: one.name, code }, { kind: one.kind, file: one.name, code: tree.came(id) });
+  };
+  const froms = new Set([...parts.map((one) => one.id), ...lines.map((one) => one.part), ...others]);
+  // What is to be answered again is looked for first: it was right before it was that.
+  for (const what of ['again', 'right'] as const)
+    for (const from of froms) {
+      const own = keptIn(kept, from);
+      for (const id of what === 'again' ? againOf(own) : rightIn(own.read(RIGHT))) {
+        const to = now(id, from);
+        if (!to || trees.get(to.id)!.right.has(id) || trees.get(to.id)!.toAnswerAgain.has(id)) continue;
+        give({ what: what === 'right' && changed(id, from, to) ? 'again' : what, id, from, to: to.id });
+      }
+    }
+  return [...found.values()];
 }
 
 /** The lessons that ship, in the part they stood in, that is a part of its own now: each, which it is by the lab's id. */
@@ -284,7 +332,7 @@ const FIRSTS: Project = { id: 'learning', name: 'Assembly', parts: [], last: LES
 export const GIVEN: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
   [...new Set([...LESSONS, ...SINCE].map(({ project }) => project.id))].map((id) => [id, [...LESSONS, ...SINCE].filter(({ project }) => project.id === id).map(({ part }) => part.name)]),
 );
-const beginsWith = (offered: Offered): All => ({ at: HOME.id, all: since([{ ...HOME, projects: [FIRSTS], last: FIRSTS.id }], offered), came: cameWith(offered, [LESSONS_APART, STEPS_NAMED]) });
+const beginsWith = (offered: Offered): All => ({ at: HOME.id, all: since([{ ...HOME, projects: [FIRSTS], last: FIRSTS.id }], offered), came: cameWith(offered, [LESSONS_APART, STEPS_NAMED, MARKS_BACK]) });
 
 interface Move {
   project: string;
@@ -426,6 +474,23 @@ export class Places {
     this.now = read(kept, this.offered, known ? readShipped(kept.read(SHIPPED)) : null);
     if (known) this.stepsNamed();
     if (known) this.takeUp();
+    if (known) this.marksBack();
+  }
+
+  /** The marks that were given back as this began (scripts/ownparts.mjs counts them). */
+  givenBack: readonly GivenBack[] = [];
+  /** What was done of lessons, and stayed behind as an app before this moved them to another part, marked where they stand now: once, after
+   *  what ships was taken up. Nothing is taken from where it was. */
+  private marksBack(): void {
+    if (this.now.came?.includes(MARKS_BACK)) return;
+    const others = this.offered.flatMap(({ part, was = [] }) => [part.id, ...was]);
+    this.givenBack = leftBehind(this.kept, this.now.all.flatMap((one) => one.projects).flatMap((one) => one.parts), others, (part) => this.offered.find((one) => one.part.id === part)?.was ?? []);
+    for (const { what, id, to } of this.givenBack) {
+      if (what === 'done') markDone(this.kept, lineOf(to, id));
+      else (what === 'right' ? markRight : askAgain)(keptIn(this.kept, to), id);
+    }
+    this.now = { ...this.now, came: [...(this.now.came ?? []), MARKS_BACK] };
+    this.kept.write(KEY, JSON.stringify(this.now));
   }
 
   /** What was kept under the old names of a course's steps, by their place, carried to the names of their files, once: where the

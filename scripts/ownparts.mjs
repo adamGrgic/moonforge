@@ -1,7 +1,8 @@
 // ownparts.mjs <folder of data> [<index.json>]   says how the lessons in each part of somebody's own stand to what ships now: as they ship
 //                                                already, older and to be brought up as the app next starts, to be turned then into the
 //                                                lesson that took their place (docs/decisions/0039), or kept as they are since something in
-//                                                them is theirs, and which kind of thing (docs/decisions/0040)
+//                                                them is theirs, and which kind of thing (docs/decisions/0040); and which marks of what
+//                                                was done an older move left behind, that are given back as the app next starts
 //
 // The folder is the app's (MOONFORGE_DATA), or a copy of it: what is kept is in its folder kept/, a file for each name. It is read and
 // never written, and nothing else is asked, so it may be run while the app is. What ships is this repository's own courses, unless the
@@ -42,7 +43,25 @@ export function standingsOf(kept, courses) {
   return trees.map(([part, tree]) => ({ part, lessons: tree.standings().map((one) => (one.how === 'gone' && turns(tree, one.lesson) ? { ...one, how: 'turns' } : one)) })).filter((one) => one.lessons.length);
 }
 
-/** That, line by line. */
+/** The marks an older move left behind, each with the part it is given back in as the app next starts: the app is started on what is kept,
+ *  held here alone. None once it has started with them. */
+export function givenBackOf(kept, courses) {
+  const now = new Map(kept);
+  teach(courses, true);
+  return new Places({ read: (key) => now.get(key) ?? null, write: (key, value) => void now.set(key, value), lasting: false }, courses, { known: true }).givenBack;
+}
+const MARKS = { done: 'done', right: 'right', again: 'to be answered again' };
+/** That, line by line: each part they are given back in with what they are of, and how many there are. */
+export function marksSaid(all) {
+  if (!all.length) return ['No mark was left behind by an older move.'];
+  const of = (what, some = all) => some.filter((one) => one.what === what);
+  return [
+    ...[...new Set(all.map((one) => one.to))].map((to) => `${to}, marks to be given back: ${all.filter((one) => one.to === to).map((one) => `${one.id} (${MARKS[one.what]}, from ${one.from})`).join(', ')}`),
+    `${all.length} ${all.length === 1 ? 'mark was' : 'marks were'} left behind by an older move: ${of('done').length} of a lesson done, ${of('right').length} of a step right, ${of('again').length} of a step to be answered again. The app gives them back as it next starts.`,
+  ];
+}
+
+/** How the lessons stand, line by line. */
 export function saidOf(all) {
   const lines = [];
   const every = all.flatMap((one) => one.lessons);
@@ -80,6 +99,7 @@ if (process.argv[1]?.endsWith('ownparts.mjs')) {
     const said = index === undefined ? { courses: packed(partsIn([courses]), GIVEN, earlierIn([courses])), stands: standsIn([courses]) } : JSON.parse(readFileSync(index, 'utf8'));
     // The languages first: a lesson in one nobody knows is left out.
     standsOf(said.stands);
-    for (const line of saidOf(standingsOf(kept, packsOf(said.courses)))) console.log(line);
+    const packs = packsOf(said.courses);
+    for (const line of [...saidOf(standingsOf(kept, packs)), ...marksSaid(givenBackOf(kept, packs))]) console.log(line);
   }
 }
