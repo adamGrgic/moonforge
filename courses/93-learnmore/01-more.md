@@ -125,7 +125,7 @@ Where the line is right, nothing is done. A score of exactly 0 counts as wrong, 
 
 **In practice.** It was among the first machines that learned, in the 1950s. Each neuron of a network today descends from it.
 
-> **Try it.** Write `learn_one(w, b, x, y)`: the new weights and bias after one melon.
+> **Try it.** Write `learn_one(w, b, x, y)`: the new `w` and `b` after one melon. (`b` is called the bias.)
 
 ```python start perceptron.py
 # (weight in kg, how hollow it sounds from 1 to 5), and +1 for ripe, -1 for not
@@ -268,7 +268,7 @@ def train(points, passes):
 ## A melon that lies
 Somebody marks a small, dull melon as ripe. Now no line can sort them all, and the perceptron never has a pass with no mistake. It goes on tipping the line back and forth for ever, and where it is when the passes run out is luck. Play the drawing of the first step again with the liar added, and watch it.
 
-The mend is to keep the best line seen so far in your **pocket**. After every change, count the mistakes of the new line on all the points. Where it makes fewer than the one in the pocket, it goes in the pocket. At the end, give the pocket's line.
+The mend is to keep the best line seen so far in your **pocket**. After every change, count the mistakes of the new line on all the points. Where it makes fewer than the one in the pocket, it goes in the pocket: a copy of it, if your `learn_one` changes `w` in place. At the end, give the pocket's line.
 
 > **Then.** Write `pocket(points, passes)`. Run it beside `train` on the melons with the liar: how many does each get wrong?
 
@@ -632,7 +632,7 @@ for t in (-1.8, -0.6, 0.2, 0.7, 1.4):
 ```
 
 ## Let it find the cut
-One cut, "t² below 1", sorted every cup, where no cut on `t` alone could. Nothing new was measured. A feature made from the old one made the problem easy.
+One cut, "t² below 1", sorted every cup, where no cut on `t` alone could. Nothing new was measured. A new input, made from the old one, made the problem easy.
 
 Here the cut was written by hand. Give the lifted cups to the perceptron, and it finds a cut by itself.
 
@@ -751,7 +751,7 @@ plain = [([t], y) for t, y in CUPS]
 ## A wet patch on the lawn
 The same trick, one size up. A sprinkler in the middle of a lawn wets a round patch. Points inside it are wet (+1), and those further out are dry (-1).
 
-No straight line in the plane puts a ring of dry points on one side and the wet middle on the other. Lift each point `(x, y)` to three numbers, `(x, y, x² + y²)`. The third is the square of its distance from the middle. Now a flat cut in three numbers, "the third below 1", is the round patch.
+No straight line in the plane puts a ring of dry points on one side and the wet middle on the other. Lift each point `(x, y)` to three numbers, `(x, y, x² + y²)`. (Here `y` is a place on the lawn, and not a kind.) The third is the square of its distance from the middle. Now a flat cut in three numbers, "the third below 1", is the round patch.
 
 ![The lawn seen from above: the flat cut on the third number, x squared plus y squared below 1, is a circle](figures/lawn.svg)
 
@@ -873,7 +873,7 @@ alike -- times count and y, added, plus b --> score
 
 <!-- cell -->
 
-That `k` is a **kernel**: how alike two points are, as the lift sees them. This one comes to `p · z + |p|² · |z|²`, with no lift made, where `|p|²` is the `x² + y²` of `p`. (Not the small grid of a picture's filter: the word has many uses.)
+That `k` is a **kernel**: how alike two points are, as the dot product of their lifts measures it. This one comes to `p · z + |p|² · |z|²`, with no lift made, where `|p|²` is the `x² + y²` of `p`. (Not the small grid of a picture's filter: the word has many uses.)
 
 **In practice.** Kernels let a support vector machine draw curved borders while it trains as if they were straight. Comparing every pair is also why they grow slow on large data: a million rows make a million million pairs.
 
@@ -988,9 +988,11 @@ A kernel can be anything that says how alike two points are, as long as some lif
 
 The lift behind it has endlessly many numbers, and nobody could make it. The kernel perceptron never needs to.
 
+<!-- cell -->
+
 Here are points of two kinds in four corners: one kind where `x` and `y` have the same sign, the other where they differ. The lift to `x² + y²` cannot see that.
 
-> **Further.** Write `gauss(p, z)`, and `share_right(counts, b, points, k, tests)`: the share of `tests`, each a point and its kind, that the kernel `k` gets right. Decide first whether the lawn's kernel will sort the corners.
+> **Further.** Write `gauss(p, z)`, and `share_right(counts, b, points, k, tests)`: the share of `tests`, each a point and its kind, that the kernel `k` gets right, where only a score above 0 says +1. Decide first whether the lawn's kernel will sort the corners.
 
 ```python start corners.py on
 import math
@@ -1096,9 +1098,9 @@ def share_right(counts, b, points, k, tests):
 
 # Four ways to hold back
 ## One weight, three pulls
-Three common ways keep a model from learning by heart: a price on the squares of its weights, a pull of one size on every weight towards 0, and stopping early.
+You have met three ways to keep a model from learning by heart: a price on the squares of its weights, a pull of one size on every weight towards 0, and stopping early. Here they are held side by side.
 
-Each acts on a weight its own way. Take one weight of 0.5, on an input that is only noise, so the data no longer moves it. The squares shrink it by a share each step. The pull on sizes takes the same small amount each step. Stopping early leaves it wherever it stood when learning stopped.
+Each acts on a weight its own way. Take one weight of 0.5, and suppose the data does not move it. The squares shrink it by a share each step. The pull on sizes takes the same small amount each step. Stopping early leaves it wherever it stood when learning stopped.
 
 Run the example, and watch the two lines.
 
@@ -1348,7 +1350,7 @@ check('the three that matter do not', lambda: zeros(learn(_seen, 'sizes', 0.3)[0
 check('the squares leave none at 0', lambda: zeros(learn(_seen, 'squares', 0.1)[0]), 0)
 ```
 ```done
-Eight inputs are now plainly nothing, and could be left out of the model, and out of what is measured. The squares only make weights small, never 0.
+Eight inputs are now plainly nothing, and could be left out of the model, and out of what is measured. The other four are noise too, but in these 20 rows they happen to look useful. The squares only make weights small, never 0.
 ```
 ```python answer
 import random
@@ -1511,7 +1513,7 @@ def table(truth):
 ```
 
 ## More rows, less to hold back
-Every table so far had 20 rows for 15 weights. That is barely more rows than numbers to find, and with no price the line bends to fit every row's noise.
+Every table so far had 20 rows for 15 weights. That is barely more rows than numbers to find, and with no price the weights come to fit the noise of these rows too.
 
 Give it more rows, and the noise starts to cancel out by itself. How much does a price still buy then?
 
@@ -1617,7 +1619,7 @@ What holding back saves, with more and more rows to learn from, where three inpu
 | 60 | 0.28 |
 | 80 | 0.26 |
 
-Most of what it buys is gone by the time there are a few more rows than weights.
+Most of what it buys is gone by the time there are ten more rows than weights.
 
 # On your own: how far the signal reaches
 ## A mast nobody wrote down
