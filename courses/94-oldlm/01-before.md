@@ -384,11 +384,11 @@ The perplexity of the two sets of sentences for each `k`. On what it learnt from
 
 # Mix the long and the short
 ## Two words back
-A model that looks two words back knows more. The old men of the harbour sell, and the young men mend. After `man` alone, it could be either.
+A model that looks two words back knows more. The old men of the harbour mostly sell, and the young mostly mend. After `man` alone, it could be either.
 
 Run the example. It counts three ways: what came after the last **two** words, after the last **one**, and how common each word is by **itself**. That last one has one added to each count, so it is never 0. Each sentence now begins with two `<s>`: every word needs two before.
 
-After `old man`, the long count is sure of `sold`. After `man` alone, the count hedges. After `young girl`, which no sentence had, the long count knows nothing at all.
+After `old man`, the long count mostly says `sold`. After `man` alone, the count hedges. After `young girl`, which no sentence had, the long count knows nothing at all.
 
 The first part of this course fell back from the long count to a shorter one where the long one had nothing. A better way listens to all three at once.
 
@@ -638,7 +638,7 @@ print('held back:', perplexity(HELD, (0.4, 0.5, 0.1)))
 ```
 ```python tests
 check('guessed before it ran', lambda: GUESS is not None)
-check('what was lost, guessed', lambda: abs(GUESS - 0.6) < 0.01)
+check('what the row adds up to, guessed', lambda: abs(GUESS - 0.6) < 0.01)
 check('after a past never seen', lambda: round(sum(mixed((0.4, 0.5, 0.1), 'young', 'girl', c) for c in NEXT), 9), 1.0)
 check('after a word never seen', lambda: round(sum(mixed((0.4, 0.5, 0.1), 'the', 'zebra', c) for c in NEXT), 9), 1.0)
 check('after a past it saw, as before', lambda: mixed((0.4, 0.5, 0.1), 'old', 'man', 'sold'), 0.4 * 2 / 3 + 0.5 * 3 / 8 + 0.1 * 7 / 169)
@@ -753,7 +753,7 @@ check('better than every other', lambda: all(perplexity(HELD, search(HELD)) <= p
 check('for other sentences, other weights', lambda: search(TRAIN), (0.9, 0.0, 0.1))
 ```
 ```done
-2.979, against 3.125 for the best count of pairs: two words back pays, once the mix is mended. Half the weight on the long count, as much again on the short, and a tenth on the word alone, so that nothing is ever impossible.
+2.979, against 3.125 for the best count of pairs: two words back pays, once the mix is mended. Half the weight on the long count, nearly as much on the short, and a tenth on the word alone, so that nothing is ever impossible.
 ```
 ```python answer
 TRAIN = [
@@ -837,7 +837,7 @@ def search(sentences):
 ```
 
 ## Some weights side by side
-Held-back perplexity, with the mix mended, for a few of the grid's weights. The word alone is poor, the long count with no short one is worse than the short one alone, and the best lies between.
+Held-back perplexity, with the mix mended, for a few weights, all but the even thirds from the grid. The word alone is poor, the long count with no short one is worse than the short one alone, and the best lies between.
 
 | Weights (three, two, one) | Held back | Learnt from |
 |---|---:|---:|
@@ -860,7 +860,7 @@ Give every word a place in a list, the **vocabulary**. Then a text is a row of n
 across
 title: From a review to its bag
 text[Good fish. Good price.]:::7 -- small letters, no stops --> words(good fish good price):::0
-words -- count each word of the vocabulary --> bag[a 0, fish 1, good 2, price 1, ...]:::2
+words -- count each word of the vocabulary --> bag[fish 1, good 2, price 1, and 0 for every other word]:::2
 ```
  Any two texts are rows of the same length, and rows can be compared, added and learnt from.
 
@@ -1100,9 +1100,9 @@ SAME = True
 ```
 
 ## Mostly zeros
-A review has six or eight words. The vocabulary has 55, and that of a real pile of text has fifty thousand. So nearly every number in a bag is 0.
+A review here has from five to eleven words. The vocabulary has 55, and that of a real pile of text has fifty thousand. So nearly every number in a bag is 0.
 
-Nobody keeps those zeros. A bag is kept as the places that are not 0, each with its count. A text of ten words is then ten numbers, however large the vocabulary grows.
+Nobody keeps those zeros. A bag is kept as the places that are not 0, each with its count. A text of ten words is then ten entries at most, however large the vocabulary grows.
 
 > **Then.** Write `sparse(counts)`: `{place: count}` for the places that are not 0. And write `zero_share(bags)`: of all the numbers in all the bags, the share that are 0.
 
@@ -1130,7 +1130,7 @@ check('the first review', lambda: sparse(bag(REVIEWS[0][0], _vocab)), {_vocab.in
 check('the reviews', lambda: round(zero_share([bag(text, _vocab) for text, _ in REVIEWS]), 3), 0.887)
 ```
 ```done
-Nine numbers in ten are 0, and in real text more than 999 in 1,000. Bags are kept sparse, and so are the tables learnt from them.
+Nine numbers in ten are 0 here. With fifty thousand places and a text of a few hundred words, it is more than 99 in 100. Bags are kept sparse, and so are the tables learnt from them.
 ```
 ```python answer
 import re
@@ -1196,7 +1196,7 @@ def zero_share(bags):
 
 # Sorting by bags
 ## Read it before you change it
-The course Machine learning sorts spam with **naive Bayes**: the chance of each kind, times the chance of each word in that kind, one added to every count. The program adds the logs of the chances in place of multiplying them: the kind with the larger product has the larger sum too. Here the sorter is given whole, on bags of the reviews of the stalls.
+The course Machine learning sorts spam with **naive Bayes**: the chance of each kind, times the chance of each word in that kind, one added to every count. The program adds the logs of the chances, as a product of many small ones can round to 0. The kind with the larger product has the larger sum too. Here the sorter is given whole, on bags of the reviews of the stalls.
 
 Read it before you run it. `train` counts the words of each kind. `judge` adds up a review's log chances under each kind, and takes the larger. `share_right` says how many of the ten held-back reviews it sorts right.
 
@@ -1303,7 +1303,7 @@ print('right:', share_right(model, HELD))
 ```
 
 ## Once is enough
-One good review says `Good fish. Good price. Good people.` Its three `good`s count three times, and make `good` look like a word of good reviews, where `not good` is a bad one.
+One good review says `Good fish. Good price. Good people.` Its three `good`s count three times, and make `good` look like a word of good reviews, though bad ones say `not good`.
 
 For short reviews it often works better to ask only **whether** each word is there: a word counts once in each review, however often it came. Each bag is then 0s and 1s.
 
@@ -1519,7 +1519,7 @@ check('the other four marks end it too', lambda: [negated(f'Not old{mark} cheap'
 check('all ten held-back reviews', lambda: share_right(train(REVIEWS, True, negated), HELD, True, negated), 1.0)
 ```
 ```done
-All ten. `never slow` is now `not_slow`, a word nobody used in a bad review. A small change to the words did more than any change to the sorter.
+All ten. `slow` after `never` is now `not_slow`, a word no review used, so it is left out, and `fresh` decides. A small change to the words did more than any change to the sorter.
 ```
 ```python answer
 import math
@@ -1616,7 +1616,7 @@ def negated(text):
 ```
 
 ## The words that decide
-A model of bags can be read. For each word, how much likelier is it in a good review than in a bad one? That is the difference of its two log chances. The words with the largest differences are what the sorter goes by.
+A model of bags can be read. For each word, how much likelier is it in a good review than in a bad one? The log of that is the difference of its two log chances. The words with the largest differences are what the sorter goes by.
 
 Without the trick, `fresh` is not among the six most telling words of good reviews: bad reviews used it too, as in `not fresh`. With it, will `fresh` be among the six? Write `True` or `False` in `FRESH` before you run it.
 
@@ -1859,7 +1859,7 @@ check('a piece in the middle', lambda: chart('the girl saw a boat'.split())[2, 5
 check('a piece that is nothing', lambda: chart('the girl saw a boat'.split()).get((1, 3), set()), set())
 ```
 ```done
-Every piece is cut at every place, with every rule: for n words the work grows as n³, whatever the sentence. Twice the words is eight times the work.
+Every piece is cut at every place, with every rule: for n words the work grows as n³, whatever the sentence. For long sentences, twice the words is about eight times the work.
 ```
 ```python answer
 RULES = [                      # each: what it makes, from two that stand side by side
@@ -2030,7 +2030,7 @@ check('every piece that is something', lambda: BY_HAND, {piece: what for piece, 
 check('girl saw is nothing', lambda: (1, 3) not in BY_HAND)
 ```
 ```done
-Four pieces of fifteen are something: two noun phrases, a verb phrase, and the sentence. The rest stay empty, and the empty ones are most of the work.
+Of the ten pieces of two words or more, four are something: two noun phrases, a verb phrase, and the sentence. The other six stay empty, and they are cut at every place all the same.
 ```
 ```python answer
 RULES = [                      # each: what it makes, from two that stand side by side
