@@ -4,6 +4,10 @@
 
 accepted
 
+Since 2026-12-28, one thing in a program both changed is taken all the same: the lines that say what it is run with, where the person's still
+stand as they shipped. They belong to what the lesson has to print, and a right answer was refused without them
+([languages.md](../languages.md#how-a-lesson-is-held-today), `src/runlines.ts`).
+
 ## Date
 
 2026-12-21

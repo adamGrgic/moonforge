@@ -76,6 +76,17 @@ export interface Taken extends Out {
 const KEY = 'moonforge.tree';
 /** What was taken of the lessons that ship, kept beside the tree (updates.ts). */
 const TAKEN = 'moonforge.taken';
+/** The programs of a part of one's own that were given their lines as they shipped, each by its id with the digest of what shipped then
+ *  (`reline`). */
+const LINED = 'moonforge.lined';
+const linedIn = (text: string | null): Record<string, unknown> => {
+  try {
+    const said = JSON.parse(text ?? '') as unknown;
+    return typeof said === 'object' && said !== null ? (said as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+};
 /** Said in a part's own store once something was said in its conversation, which is kept elsewhere. */
 const TALKED = 'moonforge.talked';
 export const noteTalk = (kept: Shared): void => void (kept.read(TALKED) ?? kept.write(TALKED, '1'));
@@ -334,12 +345,25 @@ export class Tree {
   follow(from?: (lesson: string) => From | undefined): void {
     // A part that was never written reads what it begins with as it ships.
     if (stored(this.kept.read(KEY)) === null) return;
+    this.reline();
     const taken = this.recorded(undefined, from);
     if (!taken || JSON.stringify(taken) === JSON.stringify(this.taken)) return;
     this.taken = taken;
     this.kept.write(TAKEN, JSON.stringify(taken));
     this.mergeWith(taken, standing(taken, shipsNow));
     this.marked = null;
+  }
+  /** Gives the programs of the lessons here that are not followed the lines that say what they are run with as they ship now, where theirs
+   *  are known to have shipped (updates.ts, `lined`). Once for each version, so that lines the person puts back themselves stay. */
+  private reline(): void {
+    const ships = TAUGHT ? this.lessonsHere.filter((one) => !this.taken?.lessons[one.id]) : [];
+    if (!ships.length) return;
+    const look = weighing(ships, this.layer(), this.of);
+    const noted = linedIn(this.kept.read(LINED));
+    const writes = ships.flatMap((one) => look.lined(one.id, everOf(one).ever)).filter(([id]) => noted[id] !== digestOf(this.came(id)));
+    if (!writes.length) return;
+    for (const [id, text] of writes) this.write(id, text);
+    this.kept.write(LINED, JSON.stringify({ ...noted, ...Object.fromEntries(writes.map(([id]) => [id, digestOf(this.came(id))])) }));
   }
   /** What a lesson that took another's place was before, where it was taken here. */
   fromOf = (lesson: string): From | undefined => this.taken?.lessons[lesson]?.from;

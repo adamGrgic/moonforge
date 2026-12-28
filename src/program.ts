@@ -8,6 +8,7 @@
 // Any language can print them, so nothing has to be brought in. Pure.
 
 import type { Answer, ProgramLab } from './labs.ts';
+import { unlike } from './runlines.ts';
 
 export interface Language {
   /** What whoever runs it knows it by. */
@@ -58,6 +59,8 @@ export interface Came {
   by?: By;
   /** What is to be known of what ran it, each in a sentence or two. A run that is kept has only those that were said with no run before it. */
   notes?: string[];
+  /** Of a check: in what the program was not run as its lesson runs it, in a sentence with the line to look at (runlines.ts). */
+  unlike?: string;
 }
 /** What ran a program: its name, with its version where it has one, and where it ran: in the page, on the graphics card, or on the computer
  *  by a tool that is installed there. */
@@ -481,8 +484,12 @@ const ASKS_ITSELF = /^\uFEFF|__(?:future|doc|file)__|lineno|^\s*(?:import|from)\
 /** A program made ready for Run, for Check and for the check of the courses, so that the three cannot differ: with what looks at its answer
  *  after it where it is `checked`, and with what its lesson works on where that is `given`, and then with `_result` beside `check`. The
  *  second line stands after the checks' own code, and not right after the program: of a program that is not whole Python shows the line
- *  that comes next. For Python on the computer HANDED stands before it too, on the line of what is given where there is one. */
-export function prepared(code: string, lab: Pick<ProgramLab, 'file' | 'tests'>, checked: boolean, given: Given | null = null): Prepared {
+ *  that comes next. For Python on the computer HANDED stands before it too, on the line of what is given where there is one. Where the
+ *  lines of a checked program that say what it is run with are not the lesson's, what came of it says so (`answerOf`). */
+export function prepared(code: string, lab: Pick<ProgramLab, 'file' | 'tests'> & Partial<Pick<ProgramLab, 'start' | 'on'>>, checked: boolean, given: Given | null = null): Prepared {
+  const other = checked ? unlike(endingOf(lab.file), lab.start ?? '', code, lab.on) : null;
+  // No language with such lines is handed over line by line, or is given anything to work on.
+  if (other !== null) return { text: joined(code, lab), said: (came) => ({ ...came, unlike: other }) };
   const whole = checked ? joined(code, given && lab.tests ? { ...lab, tests: `${HANDS_OVER}\n${given.second}\n${lab.tests}` } : lab) : code;
   const isHanded = languageNamed(lab.file).id === 'python' && !ASKS_ITSELF.test(code);
   if (!given) {
@@ -544,9 +551,18 @@ function amissIn(lines: readonly string[], listed: readonly string[]): string | 
   return often ? `It prints “${often.line}” ${timesSaid(often.had)}, and should print it ${timesSaid(often.n)}.` : null;
 }
 
-/** Whether what came of a run is the lesson's answer, and what to look at where it is not. It is never right where its checks began and did not
- *  come to their end. A run with neither mark, in another language or kept from before, is judged by the checks that came. */
-export function answerOf(lab: Pick<ProgramLab, 'tests' | 'expect' | 'anyOrder' | 'done'> & Partial<Pick<ProgramLab, 'file'>>, came: Came): Answer {
+/** Whether what came of a run is the lesson's answer, and what to look at where it is not. One that is refused, and was not run with the
+ *  lesson's own lines, says that too after its own sentence. */
+export function answerOf(lab: Judging, came: Came): Answer {
+  const answer = judged(lab, came);
+  const isAnswer = ![STOPPED, GONE, GONE_TOO].includes(came.stopped ?? '');
+  if (answer.right || !came.unlike || !isAnswer) return answer;
+  return { ...answer, says: `${answer.says}${/[.!?…]$/.test(answer.says) ? '' : '.'} ${came.unlike}` };
+}
+type Judging = Pick<ProgramLab, 'tests' | 'expect' | 'anyOrder' | 'done'> & Partial<Pick<ProgramLab, 'file'>>;
+/** The same of what it printed alone. It is never right where its checks began and did not come to their end. A run with neither mark, in
+ *  another language or kept from before, is judged by the checks that came. */
+function judged(lab: Judging, came: Came): Answer {
   const no = (says: string): Answer => ({ right: false, says });
   if (came.stage === 'build') return no(`It could not be built. ${why(came.errors.replace(/\n\s*\|.*$/gm, '').split('\n').filter((line) => /error/i.test(line)).slice(0, 1).join('')) || 'Output says why.'}`);
   if (came.stopped === STOPPED) return no('It was stopped before it ended, so there is no answer to look at. Check it again.');
