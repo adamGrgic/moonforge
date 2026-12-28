@@ -60,8 +60,10 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
+        // On a phone a long list goes in two lines, and the picture leaves room for both.
+        const foot = view.width < 400 ? 17 : 0;
         const columns = state.terms * 2, wide = (view.width - 40) / Math.max(columns, 2);
-        const place = (one) => [20 + wide / 2 + one.x * wide, 30 + one.row * ((view.height - 110) / 3)];
+        const place = (one) => [20 + wide / 2 + one.x * wide, 30 + one.row * ((view.height - 110 - foot) / 3)];
         c.strokeStyle = view.look.line;
         for (const one of state.nodes) for (const each of one.from) {
           const [x1, y1] = place(one), [x2, y2] = place(state.nodes[each]);
@@ -76,8 +78,12 @@ simContract(
           c.fillText(one.name, x - c.measureText(one.name).width / 2, y + 4);
         });
         c.fillStyle = view.look.ink;
-        const names = state.list.map((one) => state.nodes[one].name).join('  ');
-        c.fillText(`The list: ${names || '(empty)'}`, 20, view.height - 34);
+        const lines = ['The list: '];
+        for (const name of state.list.length ? state.list.map((one) => state.nodes[one].name) : ['(empty)']) {
+          if (c.measureText(lines.at(-1) + name).width > view.width - 20) lines.push('');
+          lines[lines.length - 1] += `${name}  `;
+        }
+        lines.forEach((line, at) => c.fillText(line.trimEnd(), 20, view.height - 34 - foot + 17 * at));
         c.fillStyle = view.look.dim;
         c.fillText(`${state.waiting.length} waiting, ${state.list.length} of ${state.nodes.length} listed`, 20, view.height - 12);
       },

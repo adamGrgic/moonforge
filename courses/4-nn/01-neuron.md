@@ -543,12 +543,14 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
+        // On a phone the line under the picture goes in two, and the picture leaves room for both.
+        const foot = view.width < 400 ? 17 : 0;
         const names = ['cat, 2.0', 'dog, 1.0', 'bird, 0.1'];
         const scores = [2.0, 1.0, 0.1].map((one) => one / state.t);
         const top = Math.max(...scores);
         const raised = scores.map((one) => Math.exp(one - top));
         const total = raised.reduce((a, b) => a + b, 0);
-        const floor = view.height - 60;
+        const floor = view.height - 60 - foot;
         const wide = (view.width - 48) / 3;
         c.font = '13px sans-serif';
         raised.forEach((one, at) => {
@@ -560,7 +562,8 @@ simContract(
           c.fillText(`${names[at]}: ${chance.toFixed(2)}`, 24 + at * wide + 16, floor + 20);
         });
         c.fillStyle = view.look.dim;
-        c.fillText(`Temperature ${state.t.toFixed(2)}: softmax of each score divided by it.`, 24, view.height - 14);
+        const said = `Temperature ${state.t.toFixed(2)}: softmax\nof each score divided by it.`;
+        (foot ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 24, view.height - 14 - foot + 17 * at));
       },
       says: (state) => `At a temperature of ${state.t.toFixed(2)}.`,
     },

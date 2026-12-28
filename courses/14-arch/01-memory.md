@@ -165,14 +165,15 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
-        // Many slots stand in two rows.
-        const across = state.slots.length > 8 ? 8 : state.slots.length;
+        // Many slots stand in two rows, and on a phone in three.
+        const across = Math.min(state.slots.length, view.width < 400 ? 6 : 8);
+        const down = Math.min(76, (view.height - 78) / Math.ceil(state.slots.length / across));
         const wide = Math.min(80, (view.width - 24) / across);
         c.font = '13px sans-serif';
         state.slots.forEach((line, slot) => {
           const now = state.last && state.last.slot === slot;
           const x = 12 + (slot % across) * wide;
-          const y = 30 + Math.floor(slot / across) * 76;
+          const y = 30 + Math.floor(slot / across) * down;
           c.fillStyle = now ? (state.last.hit ? view.look.accent : view.look.tints.orange) : view.look.faint;
           c.fillRect(x, y, wide - 6, 40);
           c.fillStyle = view.look.ink;

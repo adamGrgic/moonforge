@@ -63,7 +63,7 @@ simContract(
             c.fillText(word, 96 + step * 60, y);
           });
           c.fillStyle = view.look.dim;
-          if (!state.atomic && one.stage > 0) c.fillText(`holds ${one.held}`, 280, y);
+          if (!state.atomic && one.stage > 0) c.fillText(`holds ${one.held}`, Math.min(280, view.width - 62), y);
         });
         c.fillStyle = view.look.ink;
         c.fillText(`adds done: ${state.adds}   the number says: ${state.count}   lost: ${state.adds - state.count}`, 12, view.height - 14);

@@ -403,6 +403,8 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
+        // On a phone the last line goes in two.
+        const foot = view.width < 400 ? 17 : 0;
         const size = Math.min(26, (view.width - 40) / state.row.length);
         c.font = '15px sans-serif';
         c.fillStyle = view.look.dim;
@@ -438,7 +440,8 @@ simContract(
           c.textAlign = 'left';
           x += wide;
         });
-        c.fillText(state.at >= state.row.length ? `Done: ${state.row.length} letters went in, ${state.out.length} pieces came out.` : state.joined ? 'The pair: one piece out, and two stepped over.' : 'No pair here: the letter goes out as it is.', 20, view.height - 20);
+        const said = state.at >= state.row.length ? `Done: ${state.row.length} letters went in,\n${state.out.length} pieces came out.` : state.joined ? 'The pair: one piece out,\nand two stepped over.' : 'No pair here: the letter\ngoes out as it is.';
+        (foot ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 20, view.height - 20 - foot + 17 * at));
       },
       says: (state) => `${state.out.length} pieces out, at place ${state.at}.`,
     },

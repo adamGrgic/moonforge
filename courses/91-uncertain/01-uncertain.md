@@ -1194,8 +1194,10 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
+        // On a phone the line under the picture goes in two, and the picture leaves room for both.
+        const foot = view.width < 400 ? 17 : 0;
         const across = 12;
-        const size = Math.min((view.width - 24) / across, (view.height - 48) / 5);
+        const size = Math.min((view.width - 24) / across, (view.height - 48 - foot) / 5);
         state.lamps.forEach((on, at) => {
           c.fillStyle = on ? view.look.tints.yellow : view.look.faint;
           c.beginPath();
@@ -1206,7 +1208,8 @@ simContract(
         const long = state.turn / (1 - state.stay + state.turn);
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        c.fillText(`Hour ${state.hour}: ${on} of 60 on. The chain's long run: ${(long * 100).toFixed(0)} in 100.`, 12, view.height - 12);
+        const said = `Hour ${state.hour}: ${on} of 60 on.\nThe chain's long run: ${(long * 100).toFixed(0)} in 100.`;
+        (foot ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 12, view.height - 12 - foot + 17 * at));
       },
       says: (state) => `${state.lamps.filter(Boolean).length} of 60 lamps on after ${state.hour} hours.`,
     },
@@ -1569,7 +1572,8 @@ simContract(
           c.fill();
           c.fillStyle = view.look.ink;
           c.font = '13px sans-serif';
-          c.fillText(`${name} ${(share * 100).toFixed(0)}%`, x + 14, y - 14);
+          const said = `${name} ${(share * 100).toFixed(0)}%`;
+          c.fillText(said, Math.min(x + 14, view.width - 6 - c.measureText(said).width), y - 14);
         });
         c.fillText(`Step ${state.step}: ${state.at.length} surfers.`, 12, view.height - 12);
       },

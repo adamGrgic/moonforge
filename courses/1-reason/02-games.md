@@ -634,11 +634,13 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
+        // On a phone the line under the picture goes in two, and the picture leaves room for both.
+        const foot = view.width < 400 ? 17 : 0;
         const done = state.trace.slice(0, state.at);
         const looked = new Set(done.filter((one) => one.looked !== undefined).map((one) => one.looked));
         const cut = done.filter((one) => one.cut !== undefined).map((one) => one.cut);
         const isCut = (path) => cut.some((one) => path.startsWith(one));
-        const floor = view.height - 56;
+        const floor = view.height - 56 - foot;
         const place = (path) => {
           let index = 0;
           for (const one of path) index = index * 3 + Number(one);
@@ -678,8 +680,8 @@ simContract(
         c.font = '13px sans-serif';
         const last = done.at(-1);
         const shown = (n) => (n === Infinity ? 'none yet' : n === -Infinity ? 'none yet' : n);
-        const said = state.at >= state.trace.length ? `Worth ${state.root}, from ${looked.size} of the 27 ends.` : last ? `${looked.size} ends looked at. Max is sure of ${shown(last.alpha)}, Min of ${shown(last.beta)}.` : 'Blue chooses as Max, orange as Min.';
-        c.fillText(said, 12, view.height - 14);
+        const said = state.at >= state.trace.length ? `Worth ${state.root}, from ${looked.size} of the 27 ends.` : last ? `${looked.size} ends looked at.\nMax is sure of ${shown(last.alpha)}, Min of ${shown(last.beta)}.` : 'Blue chooses as Max, orange as Min.';
+        (foot ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 12, view.height - 14 - foot + 17 * at));
       },
       says: (state) => `${state.trace.slice(0, state.at).filter((one) => one.looked !== undefined).length} ends looked at.`,
     },

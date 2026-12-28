@@ -530,6 +530,8 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
+        // On a phone the line under the picture goes in two.
+        const foot = view.width < 400 ? 17 : 0;
         const n = state.list.length;
         const wide = (view.width - 24) / n;
         const from = state.end - state.k;
@@ -542,7 +544,8 @@ simContract(
         c.strokeRect(12 + from * wide, view.height - 60 - (view.height - 100) - 6, state.k * wide, view.height - 100 + 12);
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        c.fillText(`The window holds ${state.sum}; the best so far, in green, ${state.best}`, 12, view.height - 20);
+        const said = `The window holds ${state.sum};\nthe best so far, in green, ${state.best}`;
+        (foot ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 12, view.height - 20 - foot + 17 * at));
       },
       says: (state) => `The window from ${state.end - state.k} holds ${state.sum}; the best is ${state.best}.`,
     },

@@ -281,7 +281,9 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
-        const cell = Math.min((view.width - 24) / 10, (view.height - 44) / 10);
+        // On a phone the line under the picture goes in two, and the picture leaves room for both.
+        const foot = view.width < 400 ? 17 : 0;
+        const cell = Math.min((view.width - 24) / 10, (view.height - 44 - foot) / 10);
         const left = (view.width - cell * 10) / 2;
         const top = 8;
         c.strokeStyle = view.look.line;
@@ -304,7 +306,8 @@ simContract(
         const walking = state.houses.reduce((sum, [x, y]) => sum + Math.min(...state.wells.map(([a, b]) => Math.abs(x - a) + Math.abs(y - b))), 0);
         c.fillStyle = state.stuck ? view.look.tints.green : view.look.ink;
         c.font = '13px sans-serif';
-        c.fillText(state.stuck ? `Stuck after ${state.steps} moves: no neighbour walks less than ${walking}.` : `Move ${state.steps}: the houses walk ${walking}.`, 12, view.height - 12);
+        const said = state.stuck ? `Stuck after ${state.steps} moves:\nno neighbour walks less than ${walking}.` : `Move ${state.steps}: the houses walk ${walking}.`;
+        (foot ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 12, view.height - 12 - foot + 17 * at));
       },
       says: (state) => (state.stuck ? `Stopped after ${state.steps} moves.` : `${state.steps} moves so far.`),
     },
@@ -480,10 +483,12 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
+        // On a phone the line under the picture goes in two, and the picture leaves room for both.
+        const foot = view.width < 400 ? 17 : 0;
         const top = Math.max(...state.height);
         const low = Math.min(...state.height);
         const across = (x) => 16 + (x * (view.width - 32)) / 59;
-        const up = (h) => view.height - 40 - ((h - low) * (view.height - 90)) / (top - low);
+        const up = (h) => view.height - 40 - foot - ((h - low) * (view.height - 90 - foot)) / (top - low);
         c.strokeStyle = view.look.dim;
         c.lineWidth = 2;
         c.beginPath();
@@ -500,7 +505,8 @@ simContract(
         c.fillRect(16, 12, Math.min(1, state.t / 40) * (view.width - 32), 6);
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        c.fillText(`step ${state.walked}   temperature ${state.t.toFixed(2)}   post ${state.x}, height ${state.height[state.x]}`, 16, view.height - 12);
+        const said = [`step ${state.walked}   temperature ${state.t.toFixed(2)}`, `post ${state.x}, height ${state.height[state.x]}`];
+        (foot ? said : [said.join('   ')]).forEach((line, at) => c.fillText(line, 16, view.height - 12 - foot + 17 * at));
       },
       says: (state) => `At post ${state.x}, temperature ${state.t.toFixed(2)}.`,
     },
@@ -2161,8 +2167,10 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
+        // On a phone the line under the picture goes in two, and the picture leaves room for both.
+        const foot = view.width < 400 ? 17 : 0;
         const left = 80;
-        const cell = Math.min((view.width - left - 16) / state.hours, (view.height - 60) / state.tasks.length);
+        const cell = Math.min((view.width - left - 16) / state.hours, (view.height - 60 - foot) / state.tasks.length);
         c.font = '13px sans-serif';
         c.fillStyle = view.look.ink;
         c.fillText('hour', 12, 10);
@@ -2199,11 +2207,11 @@ simContract(
         const said = state.dry
           ? `${state.dry} has no hour left: there is no plan.`
           : state.now
-            ? `Revised ${state.now[0]} by ${state.now[1]}: ${state.now[2].length ? `struck ${state.now[2].join(', ')}` : 'nothing to strike'}. ${state.queue.length} arcs wait.`
+            ? `Revised ${state.now[0]} by ${state.now[1]}:\n${state.now[2].length ? `struck ${state.now[2].join(', ')}` : 'nothing to strike'}. ${state.queue.length} arcs wait.`
             : state.queue.length
               ? `${state.queue.length} arcs wait to be revised.`
               : 'The queue is empty: every arc holds.';
-        c.fillText(said, 12, view.height - 12);
+        (foot ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 12, view.height - 12 - foot + 17 * at));
       },
       says: (state) => (state.dry ? `${state.dry} ran dry.` : `${state.queue.length} arcs in the queue.`),
     },

@@ -54,7 +54,9 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
-        const floor = view.height - 36;
+        // On a phone the line under the picture goes in two, and the picture leaves room for both.
+        const foot = view.width < 400 ? 17 : 0;
+        const floor = view.height - 36 - foot;
         const tall = floor - 16;
         const wide = (view.width - 24) / 31;
         const at = (size) => floor - ((Math.max(-3, Math.min(3, Math.log10(Math.max(size, 1e-9)))) + 3) / 6) * tall;
@@ -70,7 +72,8 @@ simContract(
         });
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        c.fillText(`After ${state.layer} layers: size ${state.sizes.at(-1).toPrecision(3)}. The line is a size of 1.`, 12, view.height - 12);
+        const said = `After ${state.layer} layers: size ${state.sizes.at(-1).toPrecision(3)}.\nThe line is a size of 1.`;
+        (foot ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 12, view.height - 12 - foot + 17 * at));
       },
       says: (state) => `After ${state.layer} layers the size is ${state.sizes.at(-1).toPrecision(3)}.`,
     },
@@ -1243,10 +1246,12 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
+        // On a phone the words under the picture go in three lines, and the picture leaves room for them.
+        const foot = view.width < 400 ? 17 : 0;
         const n = state.says.length;
         const wide = (view.width - 24) / n;
         // The bars and the words under them keep to the foot of the stage; the team has what is left.
-        const floor = view.height - 120;
+        const floor = view.height - 120 - foot;
         const unit = (floor - 10) / 3.5;
         state.says.forEach((one, at) => {
           c.fillStyle = state.on[at] ? view.look.accent : view.look.faint;
@@ -1272,8 +1277,8 @@ simContract(
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
         const [team, mean, all] = told(state).split(', ');
-        c.fillText(`${team}, ${mean},`, 12, view.height - 27);
-        c.fillText(all, 12, view.height - 10);
+        const lines = foot ? [`${team},`, `${mean},`, all] : [`${team}, ${mean},`, all];
+        lines.forEach((line, at) => c.fillText(line, 12, view.height - 27 - foot + 17 * at));
       },
       says: told,
     },

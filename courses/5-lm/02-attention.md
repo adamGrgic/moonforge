@@ -50,7 +50,8 @@ simContract(
         const shares = raised.map((one) => one / total);
         const cx = view.width * 0.28;
         const cy = view.height / 2;
-        const r = Math.min(view.height, view.width) * 0.32;
+        // On a phone the circle is smaller, so that its names keep off the edge and the numbers.
+        const r = Math.min(view.height, view.width) * (view.width < 400 ? 0.2 : 0.32);
         c.strokeStyle = view.look.line;
         c.beginPath();
         c.arc(cx, cy, r, 0, 2 * Math.PI);
@@ -367,13 +368,15 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
+        // On a phone the line under the picture goes in two, and the picture leaves room for both.
+        const foot = view.width < 400 ? 17 : 0;
         const wide = view.width / state.pairs;
-        const r = Math.min(wide * 0.36, view.height * 0.28);
+        const r = Math.min(wide * 0.36, (view.height - foot) * 0.28);
         c.font = '13px sans-serif';
         for (let i = 0; i < state.pairs; i += 1) {
           const speed = 1 / state.base ** (i / state.pairs);
           const cx = wide * i + wide / 2;
-          const cy = view.height * 0.4;
+          const cy = (view.height - foot) * 0.4;
           c.strokeStyle = view.look.line;
           c.lineWidth = 1;
           c.beginPath();
@@ -392,12 +395,14 @@ simContract(
           c.fillStyle = view.look.dim;
           c.textAlign = 'center';
           c.fillText(`pair ${i + 1}:`, cx, cy + r + 20);
-          c.fillText(`${speed.toFixed(3)} a place`, cx, cy + r + 37);
+          const each = `${speed.toFixed(3)} a place`;
+          (c.measureText(each).width > wide ? [speed.toFixed(3), 'a place'] : [each]).forEach((line, at) => c.fillText(line, cx, cy + r + 37 + 17 * at));
           c.textAlign = 'left';
         }
         c.lineWidth = 1;
         c.fillStyle = view.look.ink;
-        c.fillText(`query at ${state.place.toFixed(2)}, key at ${(state.place - state.distance).toFixed(2)}: the angles between stay`, 12, view.height - 16);
+        const said = `query at ${state.place.toFixed(2)}, key at ${(state.place - state.distance).toFixed(2)}:\nthe angles between stay`;
+        (foot ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 12, view.height - 16 - foot + 17 * at));
       },
       says: (state) => `The query stands at ${state.place.toFixed(2)}, the key ${state.distance} back.`,
     },

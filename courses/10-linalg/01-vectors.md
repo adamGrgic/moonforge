@@ -192,7 +192,9 @@ simContract(
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
         c.fillText('a', ox + 2 * unit + 8, oy - 6);
-        c.fillText('b', ox + bx * unit + 8, oy - by * unit - 6);
+        // Where b lies along a and is as long, its letter stands behind the other.
+        const along = Math.abs(bx - 2) * unit < 9 && Math.abs(by) * unit < 12;
+        c.fillText('b', along ? ox + 2 * unit + 20 : ox + bx * unit + 8, oy - by * unit - 6);
         c.fillText(`angle ${Math.round(state.angle)}°   a · b = ${dot.toFixed(2)}`, 12, view.height - 12);
         c.fillText('a · b', barX - 2, 18);
       },

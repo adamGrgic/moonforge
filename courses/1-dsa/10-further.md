@@ -218,10 +218,12 @@ simContract(
       draw(c, state, view) {
         const m = state.word.length;
         const was = state.was ?? -1;
+        // The letters stand closer where the stage is narrow.
+        const wide = Math.min(30, (view.width - 40) / state.text.length);
         c.font = '24px sans-serif';
         [...state.text].forEach((letter, at) => {
           c.fillStyle = at >= was && at < was + m ? (state.said.endsWith('letters') ? view.look.tints.green : state.said.includes('but') ? view.look.tints.orange : view.look.accent) : view.look.ink;
-          c.fillText(letter, 20 + at * 30, 70);
+          c.fillText(letter, 20 + at * wide, 70);
         });
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
@@ -728,17 +730,20 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
+        // On a phone the line under the picture goes in two, and the picture leaves room for both.
+        const foot = view.width < 400 ? 17 : 0;
         const n = state.bits.length;
         const across = 32;
-        const size = Math.min((view.width - 24) / across, (view.height - 70) / Math.ceil(n / across));
+        const size = Math.min((view.width - 24) / across, (view.height - 70 - foot) / Math.ceil(n / across));
         state.bits.forEach((bit, at) => {
           c.fillStyle = bit ? view.look.accent : view.look.faint;
           c.fillRect(12 + (at % across) * size + 1, 8 + Math.floor(at / across) * size + 1, size - 2, size - 2);
         });
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        c.fillText(`${state.words} words put in.`, 12, view.height - 30);
-        c.fillText(`${Math.round(state.wrong * 100)} in a hundred never put in are wrongly "probably there".`, 12, view.height - 12);
+        c.fillText(`${state.words} words put in.`, 12, view.height - 30 - foot);
+        const said = `${Math.round(state.wrong * 100)} in a hundred never put in\nare wrongly "probably there".`;
+        (foot ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 12, view.height - 12 - foot + 17 * at));
       },
       says: (state) => `${state.words} words in, ${Math.round(state.wrong * 100)} in a hundred wrong.`,
     },

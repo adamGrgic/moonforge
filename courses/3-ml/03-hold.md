@@ -322,7 +322,9 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
-        const at = (x, y) => [24 + ((view.width - 48) * x) / 2, (view.height - 30) / 2 - ((view.height - 30) / 5) * Math.max(-2.2, Math.min(2.2, y))];
+        // On a phone the line under the picture goes in two, and the picture leaves room for both.
+        const foot = view.width < 400 ? 17 : 0;
+        const at = (x, y) => [24 + ((view.width - 48) * x) / 2, (view.height - 30 - foot) / 2 - ((view.height - 30 - foot) / 5) * Math.max(-2.2, Math.min(2.2, y))];
         c.strokeStyle = view.look.faint;
         c.lineWidth = 6;
         c.beginPath();
@@ -344,8 +346,9 @@ simContract(
           c.fillRect(x - 3, y - 3, 6, 6);
         }
         c.font = '13px sans-serif';
-        c.fillText(`${state.rounds} rounds of learning:`, 12, view.height - 27);
-        c.fillText('the wide pale line is the curve the points came from', 12, view.height - 10);
+        c.fillText(`${state.rounds} rounds of learning:`, 12, view.height - 27 - foot);
+        const said = 'the wide pale line is the curve\nthe points came from';
+        (foot ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 12, view.height - 10 - foot + 17 * at));
       },
       says: (state) => `${state.rounds} rounds of learning.`,
     },

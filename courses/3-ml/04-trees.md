@@ -273,6 +273,8 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
+        // On a phone the line under the picture goes in two, and the picture leaves room for both.
+        const foot = view.width < 400 ? 17 : 0;
         const left = 30;
         const wide = view.width - 60;
         const top = Math.max(...state.dots.map((one) => one.x));
@@ -295,7 +297,7 @@ simContract(
           c.setLineDash([4, 4]);
           c.beginPath();
           c.moveTo(border(state.best.at), 30);
-          c.lineTo(border(state.best.at), view.height - 40);
+          c.lineTo(border(state.best.at), view.height - 40 - foot);
           c.stroke();
           c.setLineDash([]);
         }
@@ -303,13 +305,14 @@ simContract(
         c.lineWidth = 2;
         c.beginPath();
         c.moveTo(border(state.at), 30);
-        c.lineTo(border(state.at), view.height - 40);
+        c.lineTo(border(state.at), view.height - 40 - foot);
         c.stroke();
         c.lineWidth = 1;
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
         const now = mixing(state.dots, state.at);
-        c.fillText(`${state.at} left, ${state.dots.length - state.at} right: weighed Gini ${now.toFixed(3)}. Dashed: best so far.`, 12, view.height - 12);
+        const said = `${state.at} left, ${state.dots.length - state.at} right: weighed Gini ${now.toFixed(3)}.\nDashed: best so far.`;
+        (foot ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 12, view.height - 12 - foot + 17 * at));
       },
       says: (state) => `The border has ${state.at} dots on its left.`,
     },
@@ -802,7 +805,9 @@ simContract(
       kind: '2d',
       draw(c, state, view) {
         const per = Math.ceil(Math.sqrt(state.voters));
-        const size = Math.min(22, (view.height - 70) / per);
+        // The words stand beside the voters, or under them where many voters leave no room: on a phone.
+        const beside = view.width - 50 - per * Math.min(22, (view.height - 70) / per) >= 162;
+        const size = Math.min(22, (view.height - (beside ? 70 : 104)) / per);
         state.last.forEach((right, i) => {
           c.fillStyle = right ? view.look.tints.green : view.look.tints.red;
           c.beginPath();
@@ -812,14 +817,16 @@ simContract(
         const yes = state.last.filter(Boolean).length;
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        const x = 50 + per * size;
-        const said = state.asked ? ['Last question:', `${yes} of ${state.voters} right,`, `so the majority is ${yes * 2 > state.voters ? 'right' : 'wrong'}.`] : ['Play it to ask.'];
-        said.forEach((line, at) => c.fillText(line, x, 34 + 18 * at));
+        const [x, y] = beside ? [50 + per * size, 34] : [12, view.height - 64];
+        const [x2, y2] = beside ? [x, 98] : [150, view.height - 64];
+        const vote = yes * 2 > state.voters ? 'right' : 'wrong';
+        const said = state.asked ? ['Last question:', `${yes} of ${state.voters} right,`, ...(beside ? [`so the majority is ${vote}.`] : ['so the majority', `is ${vote}.`])] : ['Play it to ask.'];
+        said.forEach((line, at) => c.fillText(line, x, y + 18 * at));
         if (state.asked) {
-          c.fillText(`After ${state.asked} questions:`, x, 98);
-          c.fillText('the majority right', x, 116);
-          c.fillText(`${Math.round((100 * state.crowd) / state.asked)} times in a hundred,`, x, 134);
-          c.fillText(`the first voter alone ${Math.round((100 * state.alone) / state.asked)}.`, x, 152);
+          c.fillText(`After ${state.asked} questions:`, x2, y2);
+          c.fillText('the majority right', x2, y2 + 18);
+          c.fillText(`${Math.round((100 * state.crowd) / state.asked)} times in a hundred,`, x2, y2 + 36);
+          c.fillText(`the first voter alone ${Math.round((100 * state.alone) / state.asked)}.`, x2, y2 + 54);
         }
       },
       says: (state) => `${state.asked} questions asked.`,

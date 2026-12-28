@@ -1003,10 +1003,12 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
+        // On a phone a long list takes one more line, and the tree leaves room for it.
+        const under = view.width < 400 ? 113 : 98;
         const spot = (i) => {
           const level = Math.floor(Math.log2(i + 1));
           const across = i + 1 - 2 ** level;
-          return [((across + 0.5) * view.width) / 2 ** level, 30 + level * ((view.height - 98) / 4)];
+          return [((across + 0.5) * view.width) / 2 ** level, 30 + level * ((view.height - under) / 4)];
         };
         c.strokeStyle = view.look.dim;
         for (let i = 1; i < state.heap.length; i += 1) {

@@ -1979,9 +1979,11 @@ simContract(
       draw(c, state, view) {
         const n = state.words.length;
         const wide = (view.width - 24) / n;
-        const tall = Math.min(34, (view.height - 60) / n);
-        const floor = view.height - 30;
         c.font = '12px sans-serif';
+        // Where a word is longer than its place, every second one stands lower.
+        const lower = state.words.slice(0, -1).some((word) => c.measureText(word).width + 4 > wide) ? 14 : 0;
+        const tall = Math.min(34, (view.height - 60 - lower) / n);
+        const floor = view.height - 30 - lower;
         for (let length = 1; length <= n; length += 1)
           for (let i = 0; i + length <= n; i += 1) {
             const made = state.table[`${i},${i + length}`];
@@ -1997,7 +1999,7 @@ simContract(
             }
           }
         c.fillStyle = view.look.dim;
-        state.words.forEach((word, i) => c.fillText(word, 12 + i * wide + 4, floor + 16));
+        state.words.forEach((word, i) => c.fillText(word, Math.min(12 + i * wide + 4, view.width - 3 - c.measureText(word).width), floor + 16 + lower * (i % 2)));
         const whole = state.table[`0,${n}`];
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';

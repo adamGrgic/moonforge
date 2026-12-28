@@ -412,7 +412,9 @@ simContract(
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
         c.fillText(`${state.held} of 40 taken.`, 12, 160);
-        c.fillText(`The last key belonged at ${state.from} and walked ${state.walk} places.`, 12, 178);
+        const said = `The last key belonged at ${state.from}\nand walked ${state.walk} places.`;
+        // On a phone it goes in two lines.
+        (view.width < 400 ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 12, 178 + 17 * at));
       },
       says: (state) => `${state.held} of 40 taken; the last walk was ${state.walk} long.`,
     },

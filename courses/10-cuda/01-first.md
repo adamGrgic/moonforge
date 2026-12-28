@@ -626,7 +626,9 @@ simContract(
     stage: {
       kind: '2d',
       draw(c, state, view) {
-        const dot = Math.min((view.width - 24) / state.width, (view.height - 40) / state.height);
+        // On a phone the line under the picture goes in two, and the picture leaves room for both.
+        const foot = view.width < 400 ? 17 : 0;
+        const dot = Math.min((view.width - 24) / state.width, (view.height - 40 - foot) / state.height);
         for (let y = 0; y < state.height; y += 1)
           for (let x = 0; x < state.width; x += 1) {
             const n = state.counts[y * state.width + x];
@@ -644,7 +646,8 @@ simContract(
         c.fillStyle = view.look.dim;
         c.font = '13px sans-serif';
         const waiting = state.spent ? Math.round(100 - (100 * state.worked) / state.spent) : 0;
-        c.fillText(`${state.done} of ${state.blocks} blocks done: ${waiting}% of their time was waiting`, 12, view.height - 12);
+        const said = `${state.done} of ${state.blocks} blocks done:\n${waiting}% of their time was waiting`;
+        (foot ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 12, view.height - 12 - foot + 17 * at));
       },
       says: (state) => `${state.done} of ${state.blocks} blocks done.`,
     },
