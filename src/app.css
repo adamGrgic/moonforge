@@ -822,9 +822,14 @@ html {
   color: inherit;
 }
 
-/* The agent's line, and "connecting…" at its left end while one is on its way, where the kit's line says "working…". */
+/* The agent's line, and "connecting…" at its left end while one is on its way. */
 .ask-line {
   position: relative;
+}
+
+/* The kit's "working…" is left out: the line over the box (`.ask-at`) says who is at work, on what and for how long. */
+.ask-line .mg-agent-line-state {
+  display: none;
 }
 
 .ask-line.is-pressed .mg-popup:has([data-picker='agent']) {
