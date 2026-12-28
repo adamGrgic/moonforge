@@ -499,6 +499,11 @@ export const placeIn = (ids: readonly string[], id: string, order: readonly stri
   const after = order.slice(stood + 1).find((one) => ids.includes(one));
   return after === undefined ? ids.length : ids.indexOf(after);
 };
+/** The one beside `id`, which is gone from among them, by how they stood with it: the same one as where it is deleted here (`without`). */
+const besideGone = <T extends { id: string }>(all: readonly T[], id: string, stood: readonly T[]): T => all[Math.max(0, placeIn(all.map((one) => one.id), id, stood.map((one) => one.id)) - 1)]!;
+/** The project that is open in a workspace, and the part that is open in a project. */
+const projectIn = ({ projects, last }: Workspace): Project => projects.find((one) => one.id === last) ?? projects[0]!;
+const openIn = ({ parts, last }: Project): Part => parts.find((one) => one.id === last) ?? parts[0]!;
 /** One put back among those there are, in its old order. Where another took its name since, that one keeps it, and this one gets a free one. */
 const backAmong = <T extends { id: string; name: string }>(all: readonly T[], one: T, order: readonly string[]): T[] => {
   const names = new Set(all.map((each) => each.name.toLowerCase()));
@@ -513,13 +518,16 @@ export class Places {
   private readonly heard = new Set<() => void>();
 
   private readonly offered: Offered;
+  private readonly follows: boolean;
 
   private record: Shipped | null = null;
 
   /** `packs` are the courses that came as data: each a project, given once. `known` where they could be read: then what ships now is
-   *  merged with what the person has, names and lessons both, and what ships no longer is taken out where they never changed it. */
-  constructor(kept: Kept, packs: readonly Pack[] = [], { known = false }: { known?: boolean } = {}) {
+   *  merged with what the person has, names and lessons both, and what ships no longer is taken out where they never changed it. `follows`
+   *  in a window of one panel, which goes wherever another window goes. */
+  constructor(kept: Kept, packs: readonly Pack[] = [], { known = false, follows = false }: { known?: boolean; follows?: boolean } = {}) {
     this.kept = kept;
+    this.follows = follows;
     this.offered = [...LESSONS, ...SINCE, ...ofPacks(packs)];
     this.now = read(kept, this.offered, known ? readShipped(kept.read(SHIPPED)) : null);
     if (known) this.stepsNamed();
@@ -851,21 +859,36 @@ export class Places {
     return this.workspace.projects;
   }
   get project(): Project {
-    const { projects, last } = this.workspace;
-    return projects.find((one) => one.id === last) ?? projects[0]!;
+    return projectIn(this.workspace);
   }
   get part(): Part {
-    const { parts, last } = this.project;
-    return parts.find((one) => one.id === last) ?? parts[0]!;
+    return openIn(this.project);
   }
 
-  /** What another window made of it. */
+  /** What another window made of it: all of that is taken up, but which part is open, which is each whole window's own (docs/decisions/0007).
+   *  Only a window of one panel goes along. Nothing is written by it, or two windows in two parts would answer each other for ever. */
   again(): void {
-    this.now = read(this.kept, this.offered);
+    const now = read(this.kept, this.offered);
+    this.now = this.follows ? now : goneTo(now, this.stillOpen(now));
     if (this.record) this.record = readShipped(this.kept.read(SHIPPED)) ?? this.record;
     for (const one of this.heard) one();
   }
 
+  /** The part that is open here, by its id, in what another window made of it: this one wherever it is now, and where it was deleted the
+   *  one beside it, or what was left open in the project or the workspace beside its own where that went too. */
+  private stillOpen({ all }: All): string {
+    const { workspace, project, part } = this;
+    const projects = all.flatMap((one) => one.projects);
+    if (projects.some((one) => one.parts.some(({ id }) => id === part.id))) return part.id;
+    const its = projects.find((one) => one.id === project.id);
+    if (its) return besideGone(its.parts, part.id, project.parts).id;
+    const space = all.find((one) => one.id === workspace.id);
+    if (space) return openIn(besideGone(space.projects, project.id, workspace.projects)).id;
+    return openIn(projectIn(besideGone(all, workspace.id, this.now.all))).id;
+  }
+
+  /** What this window writes says where it is, as everything else: so a window opened later, and a reload, begin where somebody last went
+   *  or changed something, whichever window that was in. */
   private become(next: All): void {
     this.now = next;
     this.kept.write(KEY, JSON.stringify(next));

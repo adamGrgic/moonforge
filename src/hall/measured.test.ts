@@ -115,6 +115,7 @@ test('a result that is kept is good for the very code, data and check it came fr
     ['what it works on, which is not here', boundTo('a = 1', lab, null)],
     ['the check', boundTo('a = 1', { ...lab, tests: 'check("a", a, 2)' }, dataLines(CAR, CARS))],
     ['the lines it has to print', boundTo('a = 1', { ...lab, expect: ['1'] }, dataLines(CAR, CARS))],
+    ['the lines it has to print in any order', boundTo('a = 1', { ...lab, anyOrder: ['1'] }, dataLines(CAR, CARS))],
     ['the step', boundTo('a = 1', { ...lab, hall: { ...CARS, step: 'inspect.gate' } }, dataLines(CAR, CARS))],
   ] as const) assert.deepEqual(standingOf(JSON.stringify(kept), other), { is: 'again' }, what);
   // The old factory taken back makes it good again.

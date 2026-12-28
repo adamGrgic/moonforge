@@ -158,10 +158,28 @@ written in JavaScript"; it now says they run in the Mythwright Moonforge carries
 ### How a lesson is held today
 
 `scripts/courses.mjs` reads a lesson as its words, one `start` block whose head names its language and file, then a `tests` block, or
-an `expect` block, an optional `done` block, hints where it has any, and an `answer` block. The lesson's id is its part and the file's name without its ending
+an `expect` block or an `expect any order` block, an optional `done` block, hints where it has any, and an `answer` block. The lesson's id is its part and the file's name without its ending
 (`tokens1-join`). `check` runs every lesson as it begins (one with no checks must run), with its tests (it must not be right), and its
 answer with its tests (it must be right). That is 1,130 runs today: once for each of the 378 lessons whose language can be run, and
 twice more for the 376 of them that have checks or lines they must print.
+
+**Lines in any order.** The lines of an `expect` block have to come in their order. Where threads print, nobody promises one, so such
+lines stand in an `expect any order` block: each has to be printed exactly as often as it is listed, and other lines beside them do no
+harm. What is said names the line that is missing, or the one that came too often: "It prints “15 threads in all” 15 times, and should
+print it once." A program may have both blocks, where some of its lines have an order. A shader has none: its `expect` is places.
+
+**Tests in C, C++ and CUDA** stand after the program and print `@ok` or `@no` and a sentence themselves. Where their last line begins
+`int main() {`, they stand right before the program's own `main` instead, and what follows that `{` is done as `main` begins. So a check
+can start the learner's kernel on a few numbers of its own while `main` runs, which on a real card is the only time it may. The lines of
+what the learner wrote keep their numbers. Such a check has to hold in three places: in the page, behind `courses/stands/cu.head` with
+`g++`, and on a card, where `__CUDACC__` is defined. The first two count what a card does not tell: `here::adds` and `here::maxes` are the
+`atomicAdd` and `atomicMax` that were done, and `here::block_size.x` the threads in a block of the last launch. `here::twice`, the launches
+that were given one address twice, is there in the page alone.
+
+**What learners may answer in CUDA** is kept in `scripts/answers.mjs`: for each program at least three wrong answers, as somebody makes them
+who tries, and two that are right in another way than the lesson's. `node --test scripts/answers.test.mjs` runs each with three chances
+and holds the lesson's check to them: none that is wrong is called right, and none that is right is refused. A lesson that is added or
+changed brings its own there.
 
 **A lesson of several steps.** After the first program's blocks, more words and another `start` begin a step: its own file, tests,
 `expect`, `done` and `answer`, in the lesson's language. Its words end with "> **Then.**" or "> **Further.**" and one more thing to

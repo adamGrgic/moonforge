@@ -40,7 +40,14 @@ int main() {
   cudaDeviceSynchronize();      // wait until the card is done
 }
 ```
-```expect
+```expect any order
+block 0, thread 0: I am 0
+block 0, thread 1: I am 1
+block 0, thread 2: I am 2
+block 0, thread 3: I am 3
+block 1, thread 0: I am 4
+block 1, thread 1: I am 5
+block 1, thread 2: I am 6
 block 1, thread 3: I am 7
 ```
 ```done
@@ -69,6 +76,24 @@ Nothing in the kernel says 2 or 4. Start it with other numbers, and every thread
 > **Then.** Start 3 blocks of 5 instead. Let the very last thread, and only that one, print one line more after its own: `15 threads in all`, worked out from `gridDim.x` and `blockDim.x`.
 
 ```cuda start count.cu on
+```
+```expect any order
+block 0, thread 0: I am 0
+block 0, thread 1: I am 1
+block 0, thread 2: I am 2
+block 0, thread 3: I am 3
+block 0, thread 4: I am 4
+block 1, thread 0: I am 5
+block 1, thread 1: I am 6
+block 1, thread 2: I am 7
+block 1, thread 3: I am 8
+block 1, thread 4: I am 9
+block 2, thread 0: I am 10
+block 2, thread 1: I am 11
+block 2, thread 2: I am 12
+block 2, thread 3: I am 13
+block 2, thread 4: I am 14
+15 threads in all
 ```
 ```expect
 block 2, thread 4: I am 14
@@ -537,6 +562,26 @@ int main() {
 ```expect
 2400 dots drawn, and the set is there
 ```
+```cuda tests
+// `draw` with one block on a picture of 5 by 5: 25 of the 64 threads have a dot, and nothing may be written behind those.
+static void check_draw() {
+  const int dots = 25, room = 128;
+  std::vector<int> a(room, -1);
+  int *on_card;
+  cudaMalloc(&on_card, room * sizeof(int));
+  cudaMemcpy(on_card, a.data(), room * sizeof(int), cudaMemcpyHostToDevice);
+  draw<<<dim3(1, 1), dim3(8, 8)>>>(on_card, 5, 5);
+  cudaMemcpy(a.data(), on_card, room * sizeof(int), cudaMemcpyDeviceToHost);
+  cudaFree(on_card);
+  int drawn = 0, behind = 0;
+  for (int i = 0; i < dots; i++) drawn += a[i] != -1;
+  for (int i = dots; i < room; i++) behind += a[i] != -1;
+  if (behind) printf("@no In a picture of 5 by 5, threads past its edge write too, behind its end. Those have to return first.\n");
+  else if (drawn < dots) printf("@no In a picture of 5 by 5, %d of the 25 dots are drawn.\n", drawn);
+  else printf("@ok A picture whose sides are no whole number of blocks is drawn, and nothing behind it.\n");
+}
+int main() { check_draw();
+```
 ```done
 Dots in the set take 40 rounds and others take 2, side by side in one block. Keep that in mind for later.
 ```
@@ -764,9 +809,19 @@ int main() {
 }
 ```
 ```expect
+Where nothing went wrong, CHECK prints nothing.
 line 100: invalid configuration argument
 or line 100: invalid argument
 done
+```
+```cuda tests
+// Whatever CHECK prints for a call that went well comes in between these two.
+static void check_quiet() {
+  printf("Where nothing went wrong, CHECK prints ");
+  CHECK(cudaSuccess);
+  printf("nothing.\n@ok CHECK was tried with a call that went well too.\n");
+}
+int main() { check_quiet();
 ```
 ```done
 Half of all hours lost to CUDA would have been saved by these six lines.
@@ -805,12 +860,36 @@ Better than hearing a mistake is not making it. The card says what it allows: `c
 
 ```cuda start asked.cu on
 ```
-```expect
-line 100: invalid configuration argument
-or line 100: invalid argument
+```expect any order
 a block may have 1024 threads
 a warp is 32 threads
+```
+```expect
+Where nothing went wrong, CHECK prints nothing.
+line 100: invalid configuration argument
+or line 100: invalid argument
 done
+```
+```cuda tests
+// Whatever CHECK prints for a call that went well comes in between these two.
+static void check_quiet() {
+  printf("Where nothing went wrong, CHECK prints ");
+  CHECK(cudaSuccess);
+  printf("nothing.\n");
+}
+// What stands in for a card knows how many threads a block of the last launch had. A card does not say.
+#ifdef __CUDACC__
+static struct Looked { ~Looked() { printf("@ok It ran on a card.\n"); } } looked;
+#else
+static struct Looked {
+  ~Looked() {
+    int threads = here::block_size.x;
+    if (threads == 1024) printf("@ok The second launch has as many threads in its block as the card allows.\n");
+    else printf("@no The second launch has a block of %d, and the card allows 1024. Start it with as many threads as the card says.\n", threads);
+  }
+} looked;
+#endif
+int main() { check_quiet();
 ```
 ```done
 A program that asks first runs on a card it has never seen. And `CHECK` still catches what slips past.

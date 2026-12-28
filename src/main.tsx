@@ -71,7 +71,7 @@ import type { Part } from './places.ts';
 import { FIRST, keptIn, Places, shipped, treeIn } from './places.ts';
 import { DONE, doneIn, isProgress } from './progress.ts';
 import { lineOf } from './dropping.ts';
-import { backSaid, waitsSaid } from './steps.ts';
+import { backSaid, checkable, waitsSaid } from './steps.ts';
 import { makesOn, placeOf, projectsSaid } from './making.ts';
 import { ASKS_FIRST, changesFreely, changesOn, takenBack } from './changing.ts';
 import { drivesOn, noHint, showsHint, simulationSaid } from './driving.ts';
@@ -125,7 +125,7 @@ const inBuild = arrived.how === 'in' ? await carried() : {};
 /** The languages the build brought a translator for, which the page then runs itself. Without one they run on the computer. */
 const translators = arrived.how === 'in' ? await turned() : {};
 // What ships now is merged with what was taken of it and what the person made (updates.ts); a window of one panel follows another's.
-const places = new Places(kept, courses, { known: known && SEE === null });
+const places = new Places(kept, courses, { known: known && SEE === null, follows: SEE !== null });
 const bench = new Bench(keptIn(kept, places.part.id), places.part.begins, { follows: SEE !== null, ships: shipped(places.part) });
 places.seen(places.part.id);
 // What a lesson needs that Moonforge does not carry, fetched at a press (decision 0029): only where its own server is there to fetch it.
@@ -854,7 +854,7 @@ const app: Template = {
       // of the picture drawn where it is seen, which is another's once another cell is opened.
       const of = code && { file: code.id, text: bench.codeOf(code.id), open: lab.kind === 'shader' };
       if (lab.kind === 'program') {
-        if (!lab.tests && !lab.expect) return say('There is nothing to get right here: run it and look.');
+        if (!checkable(lab)) return say('There is nothing to get right here: run it and look.');
         const came = await bench.runProgram(true);
         return came ? bench.said(answerOf(lab, came), of) : undefined;
       }

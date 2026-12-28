@@ -110,8 +110,10 @@ test('a step that was never right is not said to have been, however its code cha
 });
 
 test('a step whose checks alone changed as it shipped stays right: a check that was mended is no fault of the learner’s', () => {
-  const { one, two, tree } = shipsAgain('r10', READS, { more: { tests: 'check(4)' } });
-  assert.deepEqual([[...tree.right], [...tree.toAnswerAgain]], [[one, two], []]);
+  for (const [of, more] of [['r10', { tests: 'check(4)' }], ['r14', { expect: ['4'] }], ['r15', { tests: undefined, anyOrder: ['4', '5'] }]] as const) {
+    const { one, two, tree } = shipsAgain(of, READS, { more: more as Partial<ProgramLab> });
+    assert.deepEqual([[...tree.right], [...tree.toAnswerAgain]], [[one, two], []], JSON.stringify(more));
+  }
 });
 
 test('the first program of a lesson stays right where its code changed, as it was', () => {

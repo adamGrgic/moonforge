@@ -25,6 +25,7 @@ test('each file of a lesson whose own lab can be checked is a step, in the order
   assert.deepEqual(judgedOf(pieces, own, program), [{ at: 1, file: 'a' }, { at: 3, file: 'b' }]);
   assert.deepEqual(judgedOf(pieces, () => null, program), [{ at: 1, file: 'a' }], 'a lesson somebody made from one keeps its one check');
   assert.deepEqual(judgedOf(pieces, () => null, { kind: 'program' }), [], 'nothing to get right, nothing judged');
+  assert.equal(checkable({ kind: 'program', anyOrder: ['x'] }), true, 'also by lines in any order alone');
   assert.deepEqual([checkable({ kind: 'program', expect: ['x'] }), checkable({ kind: 'shader', check: () => null }), checkable({ kind: 'recipe' }), checkable(null)], [true, true, false, false]);
 });
 

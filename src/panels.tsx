@@ -15,6 +15,7 @@ import type { Differs } from './updates.ts';
 import { fieldName } from './updates.ts';
 import { isCode } from './tree.ts';
 import { explained, MEMORY_FROM, MEMORY_SIZE, REGISTERS, wordAt } from './riscv.ts';
+import { checkable } from './steps.ts';
 import type { Leans } from './visualsview.tsx';
 import { LeansOn } from './visualsview.tsx';
 
@@ -152,7 +153,7 @@ export function Lesson({ app, bench, leans, onOpen, onLesson }: { app: MoonGlass
       <h2>{bench.tree.titleOf(lesson)}</h2>
       {edits ? <MarkdownEditor label="The lesson" value={text} onChange={(said) => (setWriting(lesson.id), bench.write(lesson.id, said))} groups={[]} kinds={[]} prose={{ hideComments: true }} placeholder="What is it, why is it so, and what is there to try?" /> : <Prose source={unmarked(bench.inWords(text, lesson))} look="article" fences={{ file: ({ text: name }) => <FileName bench={bench} lesson={lesson} name={name.trim()} onOpen={onOpen} />, learn: ({ text: ids }) => <LeansOn text={ids} leans={leans} /> }} />}
       {bench.code && <Again bench={bench} file={bench.code.id} />}
-      {!edits && lab && ('check' in lab || (lab.kind === 'program' && (lab.tests || lab.expect))) && (
+      {!edits && checkable(lab) && (
         <button type="button" class="mg-control mg-button mf-check" onClick={() => app.run('lab.check')}>
           Check my answer
         </button>
