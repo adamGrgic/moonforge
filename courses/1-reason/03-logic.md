@@ -565,8 +565,10 @@ simContract(
         const done = state.at >= state.marks.length || (state.stop && seen.includes('no'));
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        const said = !done ? [`${state.at} of 32 models looked at.`] : seen.includes('no') ? ['No: a model where all that is known holds, and', `"${state.question}" does not. ${state.at} looked at.`] : [`Yes: "${state.question}" holds in every model`, 'where what is known does.'];
-        said.forEach((line, at) => c.fillText(line, left, view.height - 30 + 18 * at));
+        // On a narrow phone the no goes in three lines, the first of them higher.
+        const no = view.width < 332 ? ['No: a model where all that is known', `holds, and "${state.question}" does not.`, `${state.at} looked at.`] : ['No: a model where all that is known holds, and', `"${state.question}" does not. ${state.at} looked at.`];
+        const said = !done ? [`${state.at} of 32 models looked at.`] : seen.includes('no') ? no : [`Yes: "${state.question}" holds in every model`, 'where what is known does.'];
+        said.forEach((line, at) => c.fillText(line, left, view.height - 30 + 18 * (at - Math.max(0, said.length - 2))));
       },
       says: (state) => `${state.at} of 32 models looked at.`,
     },

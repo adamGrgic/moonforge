@@ -228,7 +228,9 @@ simContract(
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
         c.fillText(state.said, 20, 120);
-        c.fillText(`Letters compared ${state.compared} times; abra found ${state.found} times`, 20, 150);
+        const said = `Letters compared ${state.compared} times;\nabra found ${state.found} times`;
+        // On a narrow phone it goes in two lines.
+        (view.width < 332 ? said.split('\n') : [said.replace('\n', ' ')]).forEach((line, at) => c.fillText(line, 20, 150 + 17 * at));
       },
       says: (state) => `${state.compared} comparisons, ${state.found} found.`,
     },

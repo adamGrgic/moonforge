@@ -1022,8 +1022,11 @@ simContract(
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
         c.fillText(`${state.held} held in room for ${state.room}`, 12, 40);
-        c.fillText(`${state.moved} moved in all: ${(state.held ? state.moved / state.held : 0).toFixed(2)} for each thing added`, 12, 130);
-        if (state.moving) c.fillText('Full: everything moved to a larger room', 12, 160);
+        // On a narrow phone this goes in two lines, and what is under it goes one lower.
+        const said = `${state.moved} moved in all:\n${(state.held ? state.moved / state.held : 0).toFixed(2)} for each thing added`;
+        const lines = view.width < 332 ? said.split('\n') : [said.replace('\n', ' ')];
+        lines.forEach((line, at) => c.fillText(line, 12, 130 + 17 * at));
+        if (state.moving) c.fillText('Full: everything moved to a larger room', 12, 143 + 17 * lines.length);
       },
       says: (state) => `${state.held} held, ${state.moved} moved.`,
     },

@@ -352,8 +352,9 @@ simContract(
         });
         c.fillStyle = view.look.dim;
         c.font = '14px sans-serif';
-        c.fillText('a square a round:', 20, 20);
-        c.fillText('a new call, the same call again, the answer', 20, 38);
+        // On a narrow phone the two lines part where both have room.
+        const lines = view.width < 332 ? ['a square a round: a new call,', 'the same call again, the answer'] : ['a square a round:', 'a new call, the same call again, the answer'];
+        lines.forEach((line, at) => c.fillText(line, 20, 20 + 18 * at));
       },
       says: (state) => `${state.squares.length} rounds, ${state.squares.filter((one) => one === 'again').length} of them the same call again.`,
     },

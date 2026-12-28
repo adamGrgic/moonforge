@@ -1275,7 +1275,7 @@ simContract(
         c.fillStyle = view.look.dim;
         c.font = '12px sans-serif';
         c.fillText('this step', 12, floor + 16);
-        c.fillText('the mean of all steps; the line is the whole team', 12, floor + 70);
+        c.fillText(`${view.width < 332 ? '' : 'the '}mean of all steps; the line is the whole team`, 12, floor + 70);
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
         const [team, mean, all] = told(state).split(', ');

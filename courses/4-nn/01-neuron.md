@@ -241,8 +241,9 @@ simContract(
         for (let k = 1; k < state.bends; k += 1) c.fillRect(X(k / state.bends) - 3, Y(curve(k / state.bends)) - 3, 6, 6);
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        c.fillText(`${state.bends - 1} bends: a straight piece between each two,`, 24, view.height - 30);
-        c.fillText('joined where it bends.', 24, view.height - 12);
+        // On a narrow phone the two lines part where both have room.
+        const lines = view.width < 332 ? [`${state.bends - 1} bends: a straight piece between`, 'each two, joined where it bends.'] : [`${state.bends - 1} bends: a straight piece between each two,`, 'joined where it bends.'];
+        lines.forEach((line, at) => c.fillText(line, 24, view.height - 30 + 18 * at));
       },
       says: (state) => `${state.bends - 1} bends follow the curve.`,
     },
@@ -552,15 +553,16 @@ simContract(
         const raised = scores.map((one) => Math.exp(one - top));
         const total = raised.reduce((a, b) => a + b, 0);
         const floor = view.height - 60 - foot;
-        const wide = (view.width - 48) / 3;
+        // On a narrow phone the bars begin further left and stand wider apart, so that the words under them keep off each other.
+        const [left, wide] = view.width < 332 ? [8, (view.width - 11) / 3] : [40, (view.width - 48) / 3];
         c.font = '13px sans-serif';
         raised.forEach((one, at) => {
           const chance = one / total;
           const tall = chance * (floor - 30);
           c.fillStyle = view.look.inks[at];
-          c.fillRect(24 + at * wide + 16, floor - tall, wide - 32, tall);
+          c.fillRect(left + at * wide, floor - tall, wide - 32, tall);
           c.fillStyle = view.look.ink;
-          c.fillText(`${names[at]}: ${chance.toFixed(2)}`, 24 + at * wide + 16, floor + 20);
+          c.fillText(`${names[at]}: ${chance.toFixed(2)}`, left + at * wide, floor + 20);
         });
         c.fillStyle = view.look.dim;
         const said = `Temperature ${state.t.toFixed(2)}: softmax\nof each score divided by it.`;

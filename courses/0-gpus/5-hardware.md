@@ -65,7 +65,8 @@ simContract(
             // A lane that is done while its group still works only waits.
             if (g === state.group && did >= need && state.done > 0) {
               c.fillStyle = view.look.ink;
-              c.fillText('waits', w < 31 ? x : x + 4, y + tall / 2 + 4);
+              // A narrow phone has a shorter word, clear of the next lane's.
+              c.fillText(view.width < 332 ? 'wait' : 'waits', w < 31 ? x : x + 4, y + tall / 2 + 4);
             }
           }
         }

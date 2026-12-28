@@ -778,7 +778,11 @@ simContract(
         c.fillText(`held back: ${state.held.length ? state.held.join(' ') : 'nothing'}`, 20, 110 + down);
         c.font = '30px sans-serif';
         c.fillStyle = view.look.ink;
-        c.fillText(state.shown || ' ', 20, 170 + down);
+        // On a narrow phone a sign for each byte is too long for one line: it goes in two, parted at the second space.
+        if (view.width < 332 && !state.hold) {
+          const [first, second, ...rest] = state.shown.split(' ');
+          [`${first} ${second ?? ''}`, rest.join(' ')].forEach((line, at) => c.fillText(line, 20, 149 + down + 31 * at));
+        } else c.fillText(state.shown || ' ', 20, 170 + down);
         c.font = '13px sans-serif';
         c.fillStyle = view.look.dim;
         c.fillText('what is shown', 20, 200 + down);

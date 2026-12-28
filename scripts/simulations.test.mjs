@@ -14,8 +14,8 @@ import { deep, high, SLACK, wide } from './widths.mjs';
 
 const COURSES = fileURLToPath(new URL('../courses/', import.meta.url));
 
-/** What a stage has at 1280 wide, at the least beside its output, and on a phone 390 wide. */
-const SIZES = [[540, 240], [400, 240], [332, 264]];
+/** What a stage has at 1280 wide, at the least beside its output, and on a phone 390 wide and one 360 wide. */
+const SIZES = [[540, 240], [400, 240], [332, 264], [302, 264]];
 const LOOK = lookOf(() => '');
 /** The steps it is drawn at as it begins: each of the first, where most changes, and then every tenth through a long run. With a parameter
  *  turned, it is every tenth from the start. */
@@ -55,9 +55,10 @@ function noting(words, boxes = []) {
   return new Proxy(kept, { get: (_, name) => does[name] ?? (name in kept ? kept[name] : () => quiet), set: (_, name, value) => ((kept[name] = value), true) });
 }
 
-/** What a simulation is played with: what it begins with, and then each parameter by itself at each end of its range, or at each choice. */
+/** What a simulation is played with: what it begins with, and then each parameter by itself at each end of its range, at each choice, or
+ *  on and off. */
 function plays({ meta }, given) {
-  const others = (one) => (one.kind === 'number' ? (one.range ?? []).slice(0, 2) : (one.options ?? []));
+  const others = (one) => (one.kind === 'number' ? (one.range ?? []).slice(0, 2) : one.kind === 'flag' ? [true, false] : (one.options ?? []));
   return [{ params: given, said: '' }, ...meta.params.flatMap((one) => others(one).filter((value) => value !== given[one.name]).map((value) => ({ params: { ...given, [one.name]: value }, said: ` with ${one.name} at ${value}` })))];
 }
 
@@ -129,7 +130,7 @@ for (const size of SIZES) {
 
 test('nothing of "A window sliding over a picture", its squares too, goes past the edge of a narrow stage, and where there is room its squares are as large as its height lets them be', () => {
   const { stage, moments } = played(simulations.find(({ code }) => code.includes("title: 'A window sliding over a picture'")).code);
-  for (const [width, height, square] of [[402, 264], [332, 264], [522, 264, (264 - 52) / 10], [540, 240, (240 - 52) / 10], [900, 400, 24]])
+  for (const [width, height, square] of [[402, 264], [332, 264], [302, 264], [522, 264, (264 - 52) / 10], [540, 240, (240 - 52) / 10], [900, 400, 24]])
     for (const { state, step, how } of moments) {
       const [words, boxes] = [[], []];
       stage.draw(noting(words, boxes), state, { width, height, ratio: 1, step, look: LOOK });

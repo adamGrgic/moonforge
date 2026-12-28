@@ -873,7 +873,8 @@ simContract(
         const words = ['the', 'cat', 'sat', 'mat'];
         const all = state.counts.reduce((a, b) => a + b, 0) || 1;
         const bottom = view.height - 50;
-        const wide = Math.min(80, view.width / 7);
+        // On a narrow phone the bars take more of the stage, so that a word and a count of four figures keep off the next.
+        const wide = Math.min(80, view.width / (view.width < 332 ? 6 : 7));
         state.counts.forEach((count, at) => {
           const x = view.width / 2 + (at - 2) * wide * 1.3;
           const share = count / all;
