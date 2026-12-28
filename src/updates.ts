@@ -27,10 +27,10 @@ export interface Step {
   file: string;
   code: string;
 }
-/** A lesson as it ships. */
+/** A lesson as it ships. One to read is of the kind `lesson`: it has no file, and so no name of one and no code. */
 export interface Ships {
   id: string;
-  kind: Code;
+  kind: Code | 'lesson';
   title: string;
   file: string;
   words: string;
@@ -155,15 +155,13 @@ const groupFolder = (group: Group): Component => ({ id: homeOf(group)!, kind: 'f
 /** The components a lesson begins as: its folder, in its group's where it has one, its words, its file, and a file for each step
  *  after its first. Where the part is the one lesson, its words and its files stand at the top with no folder. */
 export function piecesOf(one: Pick<Ships, 'id' | 'kind' | 'title' | 'file' | 'group' | 'bare' | 'steps'>): Component[] {
+  const file = (folder: string | null): Component[] => (one.kind === 'lesson' ? [] : [{ id: one.id, kind: one.kind, name: one.file, in: folder, lab: one.id }]);
   const own: Component[] = one.bare
-    ? [
-        { id: `l-${one.id}`, kind: 'lesson', name: 'Lesson', in: null, lab: one.id },
-        { id: one.id, kind: one.kind, name: one.file, in: null, lab: one.id },
-      ]
+    ? [{ id: `l-${one.id}`, kind: 'lesson', name: 'Lesson', in: null, lab: one.id }, ...file(null)]
     : [
         { id: `f-${one.id}`, kind: 'folder', name: one.title, in: homeOf(one.group), lab: one.id },
         { id: `l-${one.id}`, kind: 'lesson', name: 'Lesson', in: `f-${one.id}`, lab: one.id },
-        { id: one.id, kind: one.kind, name: one.file, in: `f-${one.id}`, lab: one.id },
+        ...file(`f-${one.id}`),
       ];
   return [...own, ...(one.steps ?? []).map((step) => stepPiece(step, one.bare ? null : `f-${one.id}`))];
 }
@@ -779,7 +777,7 @@ export function readTaken(text: string | null): Taken | null {
   try {
     const said = JSON.parse(text ?? '') as Taken;
     if (!Array.isArray(said.order) || typeof said.lessons !== 'object' || said.lessons === null) return null;
-    const good = (one: Took) => typeof one?.title === 'string' && typeof one.file === 'string' && typeof one.words === 'string' && typeof one.code === 'string' && CODE.has(one.kind);
+    const good = (one: Took) => typeof one?.title === 'string' && typeof one.file === 'string' && typeof one.words === 'string' && typeof one.code === 'string' && (CODE.has(one.kind) || one.kind === 'lesson');
     const grouped = (one: Took): Took => (one.group === undefined || (typeof one.group?.id === 'string' && typeof one.group.name === 'string') ? one : (({ group: _, ...rest }) => rest)(one));
     const step = (one: Held) => typeof one?.id === 'string' && typeof one.file === 'string' && typeof one.code === 'string' && CODE.has(one.kind) && (one.was === undefined || typeof one.was === 'string');
     const stepped = (one: Took): Took => (one.steps === undefined || (Array.isArray(one.steps) && one.steps.every(step)) ? one : (({ steps: _, ...rest }) => rest)(one));

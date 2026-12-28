@@ -7,7 +7,7 @@ import type { Group, Pack } from './course/packs.ts';
 import type { Begins, Component } from './tree.ts';
 import { isCode, isKnownOf, PICTURES, SETS, shippedIds, Tree } from './tree.ts';
 import { LABS } from './labs.ts';
-import { DOT, numberOf, titleOf } from './names.ts';
+import { DOT, numberOf, opens, titleOf } from './names.ts';
 import { againOf, askAgain, carryMarks, DONE, doneIn, HAD, LEFT, lessonsKept, markDone, markRight, noteHad, noteLeft, RIGHT, rightIn } from './progress.ts';
 import { sameCode } from './samecode.ts';
 import { lessonOf } from './steps.ts';
@@ -134,6 +134,13 @@ const inPlace = <T extends { id: string }>(all: readonly T[], one: T, order: (id
 /** A part as it is given: one numbered as it ships is numbered by its place among the parts it joins, as where one before it in what
  *  ships, such as GPUs' first lessons, stands in the first part instead. */
 const placed = (part: Part, among: readonly Part[]): Part => (numberOf(part.name) ? { ...part, name: `${among.length + 1}${DOT}${titleOf(part.name)}` } : part);
+/** The parts that open their project: the first that ships of it, with no number, before one numbered 1 (docs/decisions/0047). Such a part is
+ *  given at its place, also to whoever has the others, and is not counted by the numbers of those after it. */
+const openingsOf = (offered: Offered): ReadonlySet<string> =>
+  new Set([...new Set(offered.map((one) => one.project.id))].flatMap((project) => {
+    const parts = offered.filter((one) => one.project.id === project).map((one) => one.part);
+    return opens(parts.map((one) => one.name)) ? [parts[0]!.id] : [];
+  }));
 /** What came and was not given yet, put in: a part goes to the project it is of, wherever that is, and a new project to the workspace it
  *  says, made where it is not there, or else to Learning. What went with its package and is `back` is given again, at its place among
  *  what ships. */
@@ -142,11 +149,14 @@ function since(all: readonly Workspace[], offered: Offered, came: readonly strin
   const holding = (project: string) => now.find((one) => one.projects.some((each) => each.id === project));
   const partAt = (id: string) => offered.findIndex((one) => one.part.id === id);
   const projectAt = (id: string) => offered.findIndex((one) => one.project.id === id);
-  /** A part among those of its project: one that is back at its place, with the number of that place, and one that is new at the end. */
+  const openings = openingsOf(offered);
+  const counted = (parts: readonly Part[]) => parts.filter((one) => !openings.has(one.id));
+  /** A part among those of its project: one that is back at its place, with the number of that place, an opening at its place too, and any
+   *  other that is new at the end. */
   const joined = (parts: readonly Part[], part: Part): Part[] => {
-    if (!back.has(part.id)) return [...parts, placed(part, parts)];
+    if (!back.has(part.id) && !openings.has(part.id)) return [...parts, placed(part, counted(parts))];
     const next = inPlace(parts, part, partAt);
-    return next.map((one, at) => (one === part ? placed(part, next.slice(0, at)) : one));
+    return next.map((one, at) => (one === part ? placed(part, counted(next.slice(0, at))) : one));
   };
   for (const one of offered) {
     const { project, part, in: space } = one;
@@ -584,7 +594,14 @@ export class Places {
       const left = lessonsKept(saidLeft);
       const trees = parts.map((part) => ({ part, tree: treeIn(this.kept, part) }));
       const stands = (tree: Tree, { id, was }: Lesson) => tree.hasLesson(id) || (was !== undefined && tree.hasLesson(was));
-      return asked.flatMap(({ part: course, lessons, fresh }): NewLessons[] => {
+      const openings = openingsOf(this.offered);
+      /** A course's lessons, by which the part that holds it is found. An opening nobody has yet goes with the rest of its project. */
+      const besides = (id: string, own: readonly Lesson[]): readonly Lesson[] => {
+        const project = openings.has(id) ? this.offered.find((one) => one.part.id === id)!.project.id : null;
+        return project === null ? own : this.offered.flatMap((one) => (one.project.id === project ? (SETS[one.part.begins ?? one.part.id] ?? []) : []));
+      };
+      return asked.flatMap(({ part: course, lessons: own, fresh }): NewLessons[] => {
+        const lessons = besides(course.id, own);
         const still = fresh.filter((one) => !trees.some(({ tree }) => stands(tree, one)));
         const holds = trees.filter(({ part }) => !shipped(part)).map(({ part, tree }) => ({ part, count: lessons.filter((one) => stands(tree, one)).length }));
         const most = Math.max(0, ...holds.map((one) => one.count));

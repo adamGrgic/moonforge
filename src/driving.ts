@@ -11,7 +11,7 @@ import { nextSpeed } from '../../moonglass/src/core/transport.ts';
 import type { Act } from './ask/helper.ts';
 import { uncheckedSaid } from './before.ts';
 import type { Bench } from './bench.ts';
-import { saidOf, verdictOf } from './bench.ts';
+import { saidOf, TO_READ, verdictOf } from './bench.ts';
 import type { Answer } from './labs.ts';
 
 /** A simulation that plays, as `played.tsx` holds it. */
@@ -54,6 +54,7 @@ export interface Driving {
  *  else in front of its lesson (`isInSight` false), nor with another lesson open than the one the file is of, whose page has none of it. */
 export function noHint(bench: Bench, isInSight = true): string | null {
   const { code } = bench;
+  if (bench.toRead) return 'This lesson is one to read: it has no hints.';
   if (!code) return 'There is no code open, so there is no hint to show.';
   const { open, of } = bench.hintsOf(code.id);
   if (!of) return `${code.name} has no hints.`;
@@ -187,6 +188,7 @@ export const drivesOn = ({ bench, check, run, simulation, open, hinted, undone, 
     shows: true,
     says: 'Checks the answer of the lesson that is open, as Check my answer does. screen.md says what it found once it is done.',
     run: () => {
+      if (bench.toRead) return TO_READ;
       if (!bench.lab && bench.gone) return uncheckedSaid(bench.tookPlace, true);
       if (!bench.lab) return 'There is nothing to check: the file that is open has no lesson beside it.';
       // Told what its own check found, and never the last answer there is: another cell may have been checked or gone into meanwhile.

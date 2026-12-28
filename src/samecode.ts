@@ -10,7 +10,7 @@ import type { Code } from './tree.ts';
 
 /** A version of a step's code: what kind it is, the name of its file, which says a program's language, and its text. */
 export interface Version {
-  kind: Code;
+  kind: Code | 'lesson';
   file: string;
   code: string;
 }

@@ -163,7 +163,7 @@ test('the lessons one leans on are read an id a line, in their order, and are no
 test('the page draws them as links by the lessons’ names, in the notebook and in the Lesson panel, and leaves out one that is not there', () => {
   const view = readFileSync(new URL('./visualsview.tsx', import.meta.url), 'utf8');
   assert.match(view, /idsIn\(text\)\.flatMap\(\(id\) => leans\(id\) \?\? \[\]\)/);
-  assert.match(view, /fences: \{ diagram, sim, figure, learn \}/);
+  assert.match(view, /fences: \{ diagram, sim, figure, learn, gadget \}/);
   assert.match(readFileSync(new URL('./panels.tsx', import.meta.url), 'utf8'), /learn: \(\{ text: ids \}\) => <LeansOn text=\{ids\} leans=\{leans\} \/>/);
   const main = readFileSync(new URL('./main.tsx', import.meta.url), 'utf8');
   assert.equal(main.match(/leans=\{leans\}/g)?.length, 3);

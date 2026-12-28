@@ -30,7 +30,12 @@
 //                                                   own parts are numbered folders in it. A project no course of its own makes is
 //                                                   made of those that join it (docs/decisions/0024)
 //
+//   A first part with no number, before "1 · Title", opens the course: it stands first, and is not counted (docs/decisions/0047)
+//
 //   # The title of a lesson                     in words, with no number: it is numbered "1 · The title of a lesson" in its part
+//   <!-- read: la0-what -->        right under the title: a lesson to read, with nothing to write or check, and its id. It has its words
+//                                  and what they show. A program, an example, tests, expect, a hint, an answer, done, and a "Try it.",
+//                                  "Then." or "Further." are refused in it. Any other lesson needs a program
 //   Its words, at most 150, and last "> **Try it.**" with one thing to do.
 //   ```python start pairs.py       the program it begins with, and the name of its file; its part and that name are the lesson's id,
 //                                  which never changes: a lesson whose file is renamed says the id it had, `start new.py id=dsa1-pairs`
@@ -101,6 +106,8 @@
 //   ```sim                         a simulation in JavaScript to moonglass's contract, simContract({ model, stage }, options): its
 //                                  first comment lines say what it shows, each number it takes has a range, and its stage is 2D. It
 //                                  must play 50 steps without an error from its defaults and from each end of each range
+//   ```sim gadget                  the same, to be played with: a slider or a list of choices for each thing it takes stands right under its
+//                                  stage, and it goes on playing as one is moved. Its measures are not shown: its stage says them
 //   ![Caption](figures/heap.svg)   a figure, a file in the course's folder (SVG best), its caption under it. It must be there
 //   ```learn                       the lessons it leans on, an id a line: drawn as "Leans on: …", each by its name, which opens it. Each
 //                                  must be a lesson of the folders checked or of the app
@@ -122,7 +129,7 @@ import { dataLines, needIn } from '../src/hall/data.ts';
 import { hallProblems, rolesOf } from '../src/hall/file.ts';
 import { handedOver, roleStep } from '../src/hall/measured.ts';
 import { bracedIn, bracesOf, named as withNames } from '../src/hall/named.ts';
-import { faultsOf, numberOf, seriesFaults } from '../src/names.ts';
+import { faultsOf, numberOf, opens, seriesFaults } from '../src/names.ts';
 import { exceptionIn, placeholdersIn } from './placeholders.mjs';
 import { diagramProblem, FIGURE_MOST, FIGURE_TYPES, figuresIn, inkedSvg, learnIn, simProblems, svgAddress, visualsIn, withoutVisuals } from '../src/visuals.ts';
 
@@ -131,6 +138,9 @@ const stemOf = (file) => file.replace(/\.[a-z]+$/, '').toLowerCase().replace(/[^
 
 /** A line that ends a text cell, so that another may follow it. */
 const CELL = '<!-- cell -->';
+/** The line that says a lesson is one to read, with its id, and a line that asks for something, which such a lesson has none of. */
+const READ = /^<!--\s*read:\s*(\S+)\s*-->$/;
+const ASKS = /^>?\s*\*\*(?:Try it|Then|Further)\.\*\*/;
 const OWN = /^(?:(\S+)[ \t]+(start|example|tests|answer|fails)(?:[ \t]+(?!id=|on$|anew$)(\S+))?(?:[ \t]+(on|anew)(?=$|[ \t]))?(?:[ \t]+id=(\S+))?|(expect any order|expect|done|hint|hall))$/;
 
 export function partOf(text, named) {
@@ -206,8 +216,14 @@ export function partOf(text, named) {
       continue;
     }
     const fence = /^(`{3,})(.*)$/.exec(line);
-    if (fence && now) {
+    const read = now && READ.exec(line.trim());
+    if (read) {
+      if (now.read || now.cells.length || now.words.trim()) wrong(`"${now.title}" says read: ${read[1]} after its first words: put the line once, right under the title`);
+      now.read = read[1];
+    } else if (now?.read && ASKS.test(line)) wrong(`"${now.title}" is a lesson to read, and has "${line.slice(0, 40)}": it asks nothing to be done`);
+    else if (fence && now) {
       const own = OWN.exec(fence[2].trim());
+      if (own && now.read) wrong(`"${now.title}" is a lesson to read, and has a fence "${fence[2].trim()}": it has no program, and nothing of one. Take that out, or the line "read:"`);
       block = { ends: fence[1], head: line, lines: [], way: own ? (own[2] ?? own[6]) : 'words', lang: own?.[1], file: own?.[3], goes: own?.[4], fixed: own?.[5] };
     } else if (line.startsWith('# ')) {
       if (now) close();
@@ -223,6 +239,14 @@ export function partOf(text, named) {
   for (const one of lessons) {
     const { cells } = one;
     if (one.begins) wrong(`"${one.title}" says "as it begins: ${one.begins[0].name}" with no program to be written after it: put the line before the cell it is of`);
+    if (one.read) {
+      if (!/^[a-z0-9-]{1,38}$/.test(one.read)) wrong(`"${one.title}" says read: ${one.read}, and an id is small letters, digits and dashes, at most 38`);
+      if (!cells.length) wrong(`"${one.title}" is a lesson to read, and has no words`);
+      // Its words are all there is of it (docs/decisions/0047): `start` is empty for what counts a lesson's text, and nothing is packed of it.
+      const texts = cells.map((cell) => tidy(cell.text));
+      Object.assign(one, { id: one.read, read: true, start: '', steps: [], examples: [], cells: texts, asks: texts.map(() => null), lesson: texts.join(`\n\n${CELL}\n\n`) });
+      continue;
+    }
     const judged = cells.filter((each) => each.kind === 'program');
     const [first] = judged;
     if (!first?.start || !first.file) wrong(`"${one.title}" has no program that says the name of its file`);
@@ -287,7 +311,9 @@ export function namesAstray(parts, given = {}) {
       for (const says of faultsOf(one.name)) said(file, one.name, says);
     }
     for (const says of faultsOf(part.name)) said(file, part.name, says);
-    if (!numberOf(part.name)) said(file, part.name, 'has no number: the parts of a course are numbered, "1 · Title"');
+    // The part that opens a course has none, before one numbered 1 (docs/decisions/0047).
+    const opening = !given[workspace.id]?.length && opens(parts.filter((one) => one.workspace.id === workspace.id).map((one) => one.part.name)) && parts.find((one) => one.workspace.id === workspace.id).part === part;
+    if (!numberOf(part.name) && !opening) said(file, part.name, 'has no number: the parts of a course are numbered, "1 · Title"');
     for (const { heading } of part.lessons) {
       for (const says of faultsOf(heading)) said(file, heading, says);
       if (numberOf(heading)) said(file, heading, 'has a number of its own: a lesson is numbered by its place in its part, so its title has none');
@@ -297,7 +323,7 @@ export function namesAstray(parts, given = {}) {
   for (const course of courses) {
     const of = parts.filter(({ workspace }) => workspace.id === course);
     const files = new Map(of.map(({ part, file }) => [part.name, file]));
-    for (const { name, says } of seriesFaults(of.map(({ part }) => part.name), (given[course]?.length ?? 0) + 1)) said(files.get(name), name, says);
+    for (const { name, says } of seriesFaults(of.map(({ part }) => part.name), (given[course]?.length ?? 0) + 1, true)) said(files.get(name), name, says);
   }
   return wrong;
 }
@@ -384,7 +410,7 @@ const placeOf = (id) => /^(.+)-py$/.exec(id)?.[1];
  *  where its part is one of several joined as one. A step that goes on from the one above is given as such (`on`), with its own code
  *  alone as its start, never the answer above it. */
 const program = ({ file, start, tests, expect, anyOrder, done, hints }) => ({ file, start, ...(tests ? { tests } : {}), ...(expect ? { expect } : {}), ...(anyOrder ? { anyOrder } : {}), ...(done ? { done } : {}), ...(hints ? { hints } : {}) });
-const handed = ({ id, title, lesson, steps = [], examples = [], figures, hall, ...first }, group) => ({ id, title, lesson, ...program(first), ...(hall ? { hall } : {}), ...(steps.length ? { steps: steps.map((step) => ({ id: step.id, ...program(step.on ? { ...step, start: step.own } : step), ...(step.on ? { on: true } : {}) })) } : {}), ...(examples.length ? { examples: examples.map(({ id: own, file, start }) => ({ id: own, file, start })) } : {}), ...(figures ? { figures } : {}), ...(group ? { group } : {}), ...(placeOf(id) ? { was: placeOf(id) } : {}) });
+const handed = ({ id, title, lesson, read, steps = [], examples = [], figures, hall, ...first }, group) => ({ id, title, lesson, ...(read ? { read } : program(first)), ...(hall ? { hall } : {}), ...(steps.length ? { steps: steps.map((step) => ({ id: step.id, ...program(step.on ? { ...step, start: step.own } : step), ...(step.on ? { on: true } : {}) })) } : {}), ...(examples.length ? { examples: examples.map(({ id: own, file, start }) => ({ id: own, file, start })) } : {}), ...(figures ? { figures } : {}), ...(group ? { group } : {}), ...(placeOf(id) ? { was: placeOf(id) } : {}) });
 
 /** The folder of the package a file of a course is in: the one its courses/ is in; null where it is in no folder of that name. */
 const packageOf = (file) => {
@@ -575,7 +601,7 @@ export function wordsWrong(one) {
     if (asks[at] === 'try' && !/\n\n> \*\*Try it\.\*\* [^\n]+$/.test(cell)) say(`${of}does not end with "> **Try it.**" and one thing to do`);
     if (asks[at] === 'then' && !/(?:^|\n\n)> \*\*(?:Then|Further|Try it)\.\*\* [^\n]+$/.test(cell)) say(`${of}does not end with "> **Then.**", "> **Further.**" or "> **Try it.**" and one more thing to do`);
   });
-  if (!asks.includes('try')) say('has no words before its first program that end with "> **Try it.**" and one thing to do');
+  if (!one.read && !asks.includes('try')) say('has no words before its first program that end with "> **Try it.**" and one thing to do');
   if (asides.length > 1) say('has more than one "**In practice.**" paragraph');
   for (const aside of asides) if (count(aside) > 62) say(`an "In practice" paragraph of ${count(aside) - 2} words, and at most 60 are read`);
   if (/[\u2014\t]/.test(cells.join('') + [one, ...(one.steps ?? [])].map((each) => each.start + (each.hints ?? []).join('')).join(''))) say('has a long dash or a tab');
@@ -792,8 +818,9 @@ async function check(parts, only) {
   for (const one of lessons) for (const says of [...wordsWrong(one), ...hintsWrong(one), ...visualsWrong(one), ...leansWrong(one, known)]) wrong.push(`${one.id}: ${says}`);
   const placeholders = placeholdersIn(lessons);
   wrong.push(...placeholders.wrong);
-  // Every program of every lesson is run: its first, and each step after it, by itself.
-  const programs = lessons.flatMap((one) => [
+  // Every program of every lesson is run: its first, and each step after it, by itself. A lesson to read has none.
+  const worked = lessons.filter((one) => !one.read);
+  const programs = worked.flatMap((one) => [
     { ...one, says: one.id, of: one, cell: one },
     ...(one.steps ?? []).map((step, at) => ({ ...step, says: `${one.id}: step ${at + 2}`, of: one, cell: step })),
     ...(one.examples ?? []).map((example) => ({ ...example, example: true, says: `${one.id}: the example ${example.file}`, of: one })),
@@ -895,7 +922,7 @@ async function check(parts, only) {
     const five = [...paged].sort((one, other) => other.ms - one.ms).slice(0, 5).map(({ says, ms }) => `${says} ${seconds(ms)}`);
     console.log(`In the page, by ${page.named()}: ${paged.filter(({ right }) => right).length} of ${paged.length} answers right, all of it in ${seconds(performance.now() - began)}.${five.length ? ` The slowest: ${five.join(', ')}.` : ''}`);
   }
-  const steps = programs.filter((one) => one.id !== undefined && !one.example).length - lessons.length;
+  const steps = programs.filter((one) => one.id !== undefined && !one.example).length - worked.length;
   const examples = programs.filter((one) => one.example).length;
   console.log(`${lessons.length} lessons${steps || examples ? `, with ${[steps && `${steps} steps after their first`, examples && `${examples} examples`].filter(Boolean).join(' and ')},` : ''} in ${parts.length} parts, ${wrong.length} wrong${astray.length ? `, ${astray.length === 1 ? 'one name strays' : `${astray.length} names stray`} from the convention (a warning)` : ''}${unrun ? `, ${unrun} not run: nothing here runs their language` : ''}. The slowest: ${slowest[1]}, ${Math.round(slowest[0])} ms.`);
   process.exitCode = wrong.length ? 1 : 0;

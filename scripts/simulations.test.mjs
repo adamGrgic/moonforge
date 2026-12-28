@@ -108,7 +108,7 @@ function wordsAstray(code, [width, height]) {
 /** Every simulation in the courses: its lesson's file, the heading it stands under, and its code. */
 const simulations = readdirSync(COURSES, { recursive: true }).map((one) => one.replaceAll('\\', '/')).filter((one) => one.endsWith('.md')).sort().flatMap((file) => {
   let heading = '';
-  return [...readFileSync(COURSES + file, 'utf8').matchAll(/^#{1,3} (.+)$|^```sim[ \t]*\n([\s\S]*?)\n?^```[ \t]*$/gm)].flatMap(([, title, code]) => {
+  return [...readFileSync(COURSES + file, 'utf8').matchAll(/^#{1,3} (.+)$|^```sim(?:[ \t]+gadget)?[ \t]*\n([\s\S]*?)\n?^```[ \t]*$/gm)].flatMap(([, title, code]) => {
     if (title) heading = title;
     return title ? [] : [{ where: `courses/${file}, "${heading}"`, code }];
   });

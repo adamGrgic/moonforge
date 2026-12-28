@@ -92,7 +92,8 @@ test('every lesson of the courses, put in a part of one’s own in any version i
       const not = [
         ...(tree.words(`l-${one.id}`) === one.lesson ? [] : ['its words']),
         ...(tree.words(one.id) === one.start ? [] : ['its code']),
-        ...(tree.get(one.id).name === one.file ? [] : ['its file’s name']),
+        // A lesson to read has no file, and none may stand in the tree for it.
+        ...((one.kind === 'lesson' ? tree.get(one.id) === null : tree.get(one.id).name === one.file) ? [] : ['its file’s name']),
         ...(JSON.stringify(tree.all.filter((each) => each.id.startsWith(`${one.id}--`)).map((each) => [each.id, each.name, tree.words(each.id)]).sort()) === JSON.stringify(steps(one).sort()) ? [] : ['its steps']),
         ...(!folder || titleOf(folder.name) === titleOf(one.title) ? [] : ['its title']),
         ...(one.id === was.id && tree.markOf(folder ?? tree.get(`l-${one.id}`)) ? ['a mark'] : []),
