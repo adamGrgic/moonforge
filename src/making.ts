@@ -89,7 +89,7 @@ export const makesOn = ({ places, treeOf, made }: Making): Act[] => [
       const to = places.projects.find((one) => one.id === String(project));
       if (!to) return `There is no project with the id ${String(project)} in this workspace.`;
       // A part is one of a series: numbered where the others are, by its place at their end.
-      const part = named(name, 'part', putting(exact, (one) => nextIn(one, to.parts.map((each) => each.name))));
+      const part = named(name, 'part', putting(exact, (one) => nextIn(one, to.parts.map((each) => each.name), true)));
       if (typeof part !== 'string') return part.why;
       const why = places.refuses(part, to.parts);
       if (why) return why;

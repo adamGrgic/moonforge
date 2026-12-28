@@ -6,7 +6,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import { FigureTable, Prose, SmallHeading, tooltip, ViewTabs, useChanged, useHeard } from '../../moonglass/src/preact/index.ts';
 import type { Bench } from './bench.ts';
-import { verdictOf } from './bench.ts';
+import { besideNone, verdictOf } from './bench.ts';
 import { Cells } from './cells.ts';
 import type { Piece, Ran, Standing } from './notebook.ts';
 import { standingAt } from './notebook.ts';
@@ -210,8 +210,9 @@ export function Context({ bench, focus, picture, canvas, output }: ContextProps)
     return canvas();
   };
   const stacked = laidOf(kind) === 'stacked' && tabs.length > 1;
+  const none = besideNone(bench);
   let body: ComponentChildren;
-  if (!now || !shown) body = <p class="mf-none">Nothing in this lesson runs. What a piece of code comes to is shown here, beside it.</p>;
+  if (!now || !shown) body = none && <p class="mf-none">{none}</p>;
   else if (stacked)
     body = tabs.map((one) => (
       <section key={one} class="pg-part" data-part={one}>

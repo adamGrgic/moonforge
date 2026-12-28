@@ -15,6 +15,7 @@ import { filesNamed } from './notebook.ts';
 import { endingOf } from './program.ts';
 import type { Shipped } from './runlines.ts';
 import { relined, shippedWith } from './runlines.ts';
+import type { Version } from './samecode.ts';
 import { alreadyReplaced, placeholdersPut, sameCode } from './samecode.ts';
 import type { Code, Component } from './tree.ts';
 
@@ -31,10 +32,10 @@ export interface Step {
   file: string;
   code: string;
 }
-/** A lesson as it ships. */
+/** A lesson as it ships. One to read is of the kind `lesson`: it has no file, and so no name of one and no code. */
 export interface Ships {
   id: string;
-  kind: Code;
+  kind: Code | 'lesson';
   title: string;
   file: string;
   words: string;
@@ -100,11 +101,16 @@ export interface Merged {
   /** Components whose words are to be written: theirs, where the newer version is taken over what they wrote. */
   writes: [string, string][];
   /** Steps whose code shipped changed since it was taken, in more than its comments and the lines that only stand in (samecode.ts): a right
-   *  answer to what they were is not one to what they are. A step whose checks alone changed is not among them: a check that was mended is no fault of the learner's. */
+   *  answer to what they were is not one to what they are. A step whose checks alone changed is not among them: a check that was mended is
+   *  no fault of the learner's. */
   unjudged?: string[];
 }
 
 const CODE = new Set<string>(['assembly', 'shader', 'recipe', 'program']);
+/** Whether a newer version of a program has nothing for whoever wrote `mine`: all it changed are placeholders they replaced already
+ *  (samecode.ts), and the lines that say what it is run with, which are comments there, are the same in both (runlines.ts). */
+const hasNothingFor = (was: Version, now: Version, mine: string): boolean =>
+  !relined(endingOf(was.file), { was: was.code, now: now.code }, was.code) && alreadyReplaced(was, now, mine);
 /** What was taken of a lesson, said to ship in a group now, or in none. */
 const grouped = (took: Took, group: Group | undefined): void => {
   if (group) took.group = group;
@@ -159,15 +165,13 @@ const groupFolder = (group: Group): Component => ({ id: homeOf(group)!, kind: 'f
 /** The components a lesson begins as: its folder, in its group's where it has one, its words, its file, and a file for each step
  *  after its first. Where the part is the one lesson, its words and its files stand at the top with no folder. */
 export function piecesOf(one: Pick<Ships, 'id' | 'kind' | 'title' | 'file' | 'group' | 'bare' | 'steps'>): Component[] {
+  const file = (folder: string | null): Component[] => (one.kind === 'lesson' ? [] : [{ id: one.id, kind: one.kind, name: one.file, in: folder, lab: one.id }]);
   const own: Component[] = one.bare
-    ? [
-        { id: `l-${one.id}`, kind: 'lesson', name: 'Lesson', in: null, lab: one.id },
-        { id: one.id, kind: one.kind, name: one.file, in: null, lab: one.id },
-      ]
+    ? [{ id: `l-${one.id}`, kind: 'lesson', name: 'Lesson', in: null, lab: one.id }, ...file(null)]
     : [
         { id: `f-${one.id}`, kind: 'folder', name: one.title, in: homeOf(one.group), lab: one.id },
         { id: `l-${one.id}`, kind: 'lesson', name: 'Lesson', in: `f-${one.id}`, lab: one.id },
-        { id: one.id, kind: one.kind, name: one.file, in: `f-${one.id}`, lab: one.id },
+        ...file(`f-${one.id}`),
       ];
   return [...own, ...(one.steps ?? []).map((step) => stepPiece(step, one.bare ? null : `f-${one.id}`))];
 }
@@ -331,7 +335,7 @@ class Look {
     };
     const code = text('code', (has.code && this.layer.mine(has.code.id)) ?? was.code);
     // Where the newer version put a placeholder where they wrote their own already, there is nothing in it for them.
-    if (code.up && code.own && alreadyReplaced(was, now, code.mine)) code.same = true;
+    if (code.up && code.own && hasNothingFor(was, now, code.mine)) code.same = true;
     // In a part of their own a lesson is numbered by where they put it: a number alone is no change of its name, and is never taken.
     const name = folder?.name ?? was.title;
     const [had, ships, mine] = [was.title, now.title, name].map(titleOf);
@@ -504,7 +508,7 @@ class Look {
           if (lined) ({ mine, base } = lined);
         }
         // Both changed its code since it was last settled: theirs stays, and it is said.
-        if (base !== undefined && mine !== null && mine !== base && mine !== step.code && base !== step.code && !alreadyReplaced({ ...before!, code: base }, step, mine)) held.set(step.id, base);
+        if (base !== undefined && mine !== null && mine !== base && mine !== step.code && base !== step.code && !hasNothingFor({ ...before!, code: base }, step, mine)) held.set(step.id, base);
         continue;
       }
       if (before) continue;
@@ -827,7 +831,7 @@ export function readTaken(text: string | null): Taken | null {
   try {
     const said = JSON.parse(text ?? '') as Taken;
     if (!Array.isArray(said.order) || typeof said.lessons !== 'object' || said.lessons === null) return null;
-    const good = (one: Took) => typeof one?.title === 'string' && typeof one.file === 'string' && typeof one.words === 'string' && typeof one.code === 'string' && CODE.has(one.kind);
+    const good = (one: Took) => typeof one?.title === 'string' && typeof one.file === 'string' && typeof one.words === 'string' && typeof one.code === 'string' && (CODE.has(one.kind) || one.kind === 'lesson');
     const grouped = (one: Took): Took => (one.group === undefined || (typeof one.group?.id === 'string' && typeof one.group.name === 'string') ? one : (({ group: _, ...rest }) => rest)(one));
     const step = (one: Held) => typeof one?.id === 'string' && typeof one.file === 'string' && typeof one.code === 'string' && CODE.has(one.kind) && (one.was === undefined || typeof one.was === 'string');
     const stepped = (one: Took): Took => (one.steps === undefined || (Array.isArray(one.steps) && one.steps.every(step)) ? one : (({ steps: _, ...rest }) => rest)(one));

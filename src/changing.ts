@@ -13,7 +13,7 @@ import { cameSaid, Deleted, NEWER, NOTHING } from './deleted.ts';
 import { lineOf } from './dropping.ts';
 import { saying } from './engine/recipe.ts';
 import { lessonOf } from './lessons.ts';
-import { asGiven, exactly, KEPT_IF_ASKED, numberOf, tidied, titleOf } from './names.ts';
+import { asGiven, exactly, KEPT_IF_ASKED, numberOf, opens, tidied, titleOf } from './names.ts';
 import { howMany, putNew } from './newlessons.ts';
 import type { Part, Places } from './places.ts';
 import { bothIn } from './revision.ts';
@@ -139,9 +139,10 @@ const marksGo = (id: string, here: Tree, from: Part, there: Tree, to: Part): voi
  *  the number it had among lessons goes, since a series is numbered all through or not at all. */
 const partNames = (tree: Tree, chosen: readonly Component[], parts: readonly Part[], place: number): string[] => {
   const numbered = parts.some((one) => numberOf(one.name) !== null);
+  const opening = opens(parts.map((one) => one.name));
   return chosen.map((one, n) => {
     const name = (one.kind === 'lesson' ? tree.titleOf(one) : isCode(one) ? one.name.replace(/\.[a-z0-9]+$/i, '') : one.name).trim();
-    return numbered ? tidied(name, { at: place + n + 1, numbered }) : tidied(titleOf(name));
+    return numbered ? tidied(name, { at: place + n + (opening && place > 0 ? 0 : 1), numbered }) : tidied(titleOf(name));
   });
 };
 
@@ -273,7 +274,11 @@ const wordsOf = (given: unknown, what: string): string | { why: string } => {
 const yes = (given: unknown): boolean | null => (given === true || given === 'true' || given === 'yes' ? true : given === false || given === 'false' || given === 'no' ? false : null);
 
 /** A name it gave, in the convention: one of a series is numbered by its place in it, where the series is numbered. */
-const inSeries = (name: string, series: readonly string[], at: number): string => tidied(name, { at: at + 1, numbered: series.some((one, k) => k !== at && numberOf(one) !== null) || numberOf(name) !== null });
+const inSeries = (name: string, series: readonly string[], at: number, parts = false): string => {
+  // An opening keeps no number, and the parts after it are numbered as if it were not there.
+  if (parts && opens(series)) return at === 0 ? tidied(titleOf(name)) : inSeries(name, series.slice(1), at - 1);
+  return tidied(name, { at: at + 1, numbered: series.some((one, k) => k !== at && numberOf(one) !== null) || numberOf(name) !== null });
+};
 const said = (given: string, name: string): Done | void => (given !== name ? { done: `"${given}" is called "${name}", as names are written here. ${KEPT_IF_ASKED}` } : undefined);
 
 export const changesOn = ({ places, treeOf, bench, ask, wrote, undone, cameBack, moved, renamed, putIn, free = () => false, done = () => false, made, tidy, tidyDone, picture }: Changing): Act[] => {
@@ -553,7 +558,7 @@ export const changesOn = ({ places, treeOf, bench, ask, wrote, undone, cameBack,
           const part = places.partOf(String(given.part));
           if (!part) return `There is no part with the id ${String(given.part)}.`;
           const parts = places.ownerOf(part.id).parts;
-          const name = put(() => inSeries(to, parts.map((one) => one.name), parts.findIndex((one) => one.id === part.id)));
+          const name = put(() => inSeries(to, parts.map((one) => one.name), parts.findIndex((one) => one.id === part.id), true));
           return rename('the part', { kind: 'part', id: part.id }, part.name, name, places.refuses(name, parts, part.id), (to) => places.renamePart(to, part.id));
         }
         return 'Say what is renamed: id=ID, part=ID, project=ID or workspace=ID.';

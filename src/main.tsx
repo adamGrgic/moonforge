@@ -41,7 +41,7 @@ import { AskButton } from './ask/button.tsx';
 import { Helper } from './ask/helper.ts';
 import { arrive, call } from './ask/link.ts';
 import { lessonAt, uncheckedSaid, wordsIn } from './before.ts';
-import { Bench } from './bench.ts';
+import { Bench, TO_READ } from './bench.ts';
 import { Big, enterBig } from './big.tsx';
 import { answering } from './fit.ts';
 import { contracted, isContract } from './contract.ts';
@@ -442,7 +442,7 @@ const app: Template = {
       const part = parts[parts.findIndex((one) => one.id === places.part.id) + 1];
       return part ? { label: 'Next part', go: () => app.run('lab.next') } : null;
     };
-    const { sectionsNow, index, tellIndex, toSection, toLevel } = pageIndex({ app, bench, places, kept, focus, paged, frontTab, pageNow, staying: (go) => staying(go), shown: () => tabbing.shown() });
+    const { sectionsNow, index, tellIndex, toSection, toLevel, readOn } = pageIndex({ app, bench, places, kept, focus, paged, frontTab, pageNow, staying: (go) => staying(go), shown: () => tabbing.shown() });
     for (const id of ['contents', 'context'] as const) {
       drawn.set(id, id === 'contents' ? () => tree({ of: sectionsNow, onSection: (at) => seeLesson(() => toSection(at)), ...index }) : () => (
         <Context
@@ -820,6 +820,7 @@ const app: Template = {
     /** Runs the cell in focus on the page; beside the panels, the program, or the run to its end. False where nothing runs. */
     function runCell(): boolean {
       if (paged() && focus.run()) return true;
+      if (paged() && bench.toRead) return false;
       if (bench.source) return (app.run('program.run'), true);
       if (bench.code?.kind === 'assembly' && bench.run.timeline) return (bench.run.timeline.seek(bench.steps, true), true);
       return false;
@@ -859,6 +860,7 @@ const app: Template = {
     });
     bench.tell();
     const go = (by: number) => {
+      if (by > 0) readOn();
       // On the page, at the end of a part's lessons, on is the next part's first, and back the part before's.
       const parts = places.project.parts;
       const part = parts[parts.findIndex((one) => one.id === places.part.id) + by];
@@ -873,6 +875,7 @@ const app: Template = {
     // What a check found is answered, for the agent; nothing where there is nothing to get right.
     const check = async () => {
       const { lab, code } = bench;
+      if (bench.toRead) return say(TO_READ);
       if (!lab && bench.gone) return say(uncheckedSaid(bench.tookPlace));
       if (!lab) return say('There is nothing to check: this file has no lesson beside it.');
       // Assembly is checked at once, so what the bench answers is its own.
@@ -901,7 +904,7 @@ const app: Template = {
     };
     const fresh = () => {
       const { code } = bench;
-      if (!code) return say('There is no code open.');
+      if (!code || (paged() && bench.toRead)) return say('There is no code open.');
       const { part } = places;
       const back = bench.backOf(code.id, bench.tree, (lesson) => isLessonDone(part, lesson));
       if (!back) return say(waitsSaid(code.name));
@@ -955,6 +958,7 @@ const app: Template = {
       void toolPacks!.remove(pack.id).catch(packFailed);
     } });
     app.commands.add({ id: 'program.run', name: 'Run the program', run: () => {
+      if (paged() && bench.toRead) return say('This lesson is one to read: there is nothing in it to run.');
       if (!bench.source) return say('This part has no program to run.');
       app.openView('output');
       void bench.runProgram();

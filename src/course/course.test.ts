@@ -379,10 +379,11 @@ test('rings from a wave: five between the middle and the edge take sin round fiv
 
 test('no shader that ships leans on the size or glow given to older shaders: each that uses them makes its own, as a line to change', () => {
   const folder = new URL('../../courses/', import.meta.url).pathname;
-  type Read = { id: string; file: string; start: string; steps?: Read[] };
+  // A lesson to read has no file.
+  type Read = { id: string; file?: string; start: string; steps?: Read[] };
   const parts = partsIn(readdirSync(folder).map((one) => folder + one)) as { part: { lessons: Read[] } }[];
   const courses = parts.flatMap(({ part }) => part.lessons).flatMap((one) => [one, ...(one.steps ?? [])]);
-  const shaders = [...[...LABS, ...GPU_1, ...GPU_2].filter((one) => one.kind === 'shader').flatMap((one) => [one, ...(one.steps ?? [])]), ...courses.filter((one) => one.file.endsWith('.glsl'))];
+  const shaders = [...[...LABS, ...GPU_1, ...GPU_2].filter((one) => one.kind === 'shader').flatMap((one) => [one, ...(one.steps ?? [])]), ...courses.filter((one) => one.file?.endsWith('.glsl'))];
   assert.ok(shaders.length > 40, String(shaders.length));
   for (const { id, start } of shaders) {
     const code = start.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');

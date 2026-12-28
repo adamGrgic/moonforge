@@ -86,6 +86,12 @@ export const filesOf = (tree: Tree, lesson: Component): Folder['files'] => {
 };
 /** Whether a file is a cell of a lesson, by the same rule; the files beside it in its folder are if it is. */
 export const isCell = (tree: Tree, file: Component): boolean => folderOf(tree, file).lesson !== null;
+/** Whether something is the words of a lesson to read, as it ships. One of their own in its folder is not. */
+const isToRead = (tree: Tree, one: Component | null): boolean => one?.kind === 'lesson' && one.lab !== undefined && !isOwn(one) && tree.labOf(one)?.kind === 'lesson';
+/** What is said where somebody asks to check a lesson to read. */
+export const TO_READ = 'This lesson is one to read: there is nothing in it to check.';
+/** What the column beside a lesson says where no piece of it is in focus: nothing for one to read, whose gadgets play in it. */
+export const besideNone = (bench: Pick<Bench, 'toRead'>): string | null => (bench.toRead ? null : 'Nothing in this lesson runs. What a piece of code comes to is shown here, beside it.');
 /** The lab a file is itself, where it is one: a step's own, and not that of the lesson it stands in. */
 const labFor = (tree: Tree, file: string): Lab | null => {
   const one = tree.get(file);
@@ -249,7 +255,7 @@ export class Bench {
     // What is seen by itself was opened over a file, which is open behind it still.
     const under = was && isAlone(was) ? this.tree.get(underIn(kept.read(WHERE))) : null;
     if (isCode(under)) this.code = this.shown[under.kind] = under;
-    this.put(was && was.kind !== 'folder' ? was : (this.tree.listed().find(isCode) ?? null));
+    this.put(was && was.kind !== 'folder' ? was : (this.tree.listed().find((one) => isCode(one) || isToRead(this.tree, one)) ?? null));
     this.beginSteps();
     if (this.follows) this.goWhere(kept.read(WHERE));
     this.tell();
@@ -393,6 +399,11 @@ export class Bench {
   get folder(): Folder {
     const chosen = this.tree.get(this.chosen);
     return folderOf(this.tree, chosen && (isCode(chosen) || chosen.kind === 'lesson') ? chosen : (this.code ?? this.lessons[0] ?? null));
+  }
+  /** Whether the lesson that is open is one to read, with nothing in it to write or check (docs/decisions/0047). */
+  get toRead(): boolean {
+    const { lesson } = this.folder;
+    return isToRead(this.tree, lesson);
   }
   get lesson(): Component | null {
     const chosen = this.tree.get(this.chosen);

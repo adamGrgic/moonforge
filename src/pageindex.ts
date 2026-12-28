@@ -49,6 +49,14 @@ export function drawing(read: () => Drawn, hear: readonly Listen[]): { now: () =
   };
 }
 
+/** Marks the lesson that is open as done where it is one to read, since its reader goes on from it (docs/decisions/0047). Any other lesson is
+ *  done by a right answer, and is left as it is. Says whether it marked one. */
+export function doneByReading(bench: Pick<Bench, 'toRead'>, kept: Parameters<typeof markDone>[0], lesson: string | null): boolean {
+  if (!lesson || !bench.toRead) return false;
+  markDone(kept, lesson);
+  return true;
+}
+
 export interface IndexOn {
   app: MoonGlass;
   bench: Bench;
@@ -136,12 +144,14 @@ export function pageIndex(on: IndexOn) {
   };
   // A lesson is done once its answer is right, and stays so: its line in the index is marked with it.
   bench.listen(() => {
-    // A lesson of several steps is done once each of them is right.
-    const lesson = bench.answer?.right && bench.lessonRight ? sectionsNow().lesson : null;
+    // A lesson of several steps is done once each of them is right. The answer may be of a file that is open behind a lesson to read.
+    const lesson = !bench.toRead && bench.answer?.right && bench.lessonRight ? sectionsNow().lesson : null;
     if (!lesson || doneIn(kept.read(DONE)).has(lesson)) return;
     markDone(kept, lesson);
     tellIndex();
   });
+  /** Said as somebody goes on from the lesson that is open, by its button or by Next lesson. */
+  const readOn = () => void (doneByReading(bench, kept, sectionsNow().lesson) && tellIndex());
   const toSection = (at: number) => {
     const section = sectionsNow().all[at];
     if (!section) return;
@@ -169,5 +179,5 @@ export function pageIndex(on: IndexOn) {
       if (piece?.dataset.mfLang) focus.choose(section.piece);
     });
   };
-  return { sectionsNow, index, tellIndex, toSection, toLevel };
+  return { sectionsNow, index, tellIndex, toSection, toLevel, readOn };
 }

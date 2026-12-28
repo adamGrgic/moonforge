@@ -6,7 +6,7 @@ import { earlierOf } from '../earlier.ts';
 import type { Brought } from '../hall/chosen.ts';
 import { broughtOf } from '../hall/chosen.ts';
 import { isNeed } from '../hall/data.ts';
-import type { ProgramLab, RecipeLab, ShaderLab } from '../labs.ts';
+import type { ProgramLab, ReadLab, RecipeLab, ShaderLab } from '../labs.ts';
 import type { Language, Stand } from '../program.ts';
 import { endingOf, LANGUAGES, speak } from '../program.ts';
 import { lookedCheck, lookedOf, timesOf } from './looked.ts';
@@ -17,7 +17,7 @@ export interface Group {
   id: string;
   name: string;
 }
-export type Taught = (ProgramLab | ShaderLab | RecipeLab) & { group?: Group };
+export type Taught = (ProgramLab | ShaderLab | RecipeLab | ReadLab) & { group?: Group };
 export interface Part {
   id: string;
   name: string;
@@ -41,7 +41,9 @@ const id = (one: unknown): one is string => words(one) && /^[a-z0-9]{1,24}$/.tes
 const lessonId = (one: unknown): one is string => words(one) && /^[a-z0-9-]{1,38}$/.test(one);
 
 /** A lesson or a step as it was packed, before it is read. */
-type Raw = Partial<ProgramLab> & { id: string; title: string; lesson: string; start: string; file: string; group?: Group; steps?: unknown; examples?: unknown; figures?: unknown };
+type Raw = Partial<ProgramLab> & { id: string; title: string; lesson: string; start: string; file: string; group?: Group; steps?: unknown; examples?: unknown; figures?: unknown; read?: unknown };
+/** Whether a lesson is one to read: it says so, and has no program. One with neither is one whose program was forgotten, and is left out. */
+const isRead = (one: Partial<Raw>): boolean => one?.read === true && !one.start && !one.file;
 /** Whether a step goes on from the one above and adds nothing of its own: it begins as the learner's code there, so its start is empty. */
 const addsNothing = (step: Partial<Raw>): boolean => step?.on === true && step.start === '';
 /** Whether a lesson or a step has a program in a language that is known here, and works on nothing that is not. `bare` where it may have no
@@ -82,9 +84,10 @@ export function packsOf(said: unknown): Pack[] {
             id: part.id,
             name: part.name,
             lessons: (part.lessons as unknown as Raw[])
-              .filter((one) => lessonId(one?.id) && words(one.title) && words(one.lesson) && runs(one))
+              .filter((one) => lessonId(one?.id) && words(one.title) && words(one.lesson) && (isRead(one) || runs(one)))
               .map((one): Taught => {
                 const { group } = one;
+                const read: ReadLab = { kind: 'lesson', id: one.id, title: one.title, lesson: one.lesson, start: '', file: '' };
                 // What a lesson of the factory works on is given to every program of it.
                 const hall = one.hall ? { hall: one.hall } : {};
                 // A step after the first is a lab of its own, with the lesson's words: one that cannot be read is left out, not the lesson.
@@ -97,7 +100,7 @@ export function packsOf(said: unknown): Pack[] {
                 const figures = Object.fromEntries(Object.entries(typeof one.figures === 'object' && one.figures ? (one.figures as Record<string, unknown>) : {}).filter(([src, at]) => isOwnFigure(src) && isFigureAddress(at)));
                 const earlier = lessonId(one.was) ? earlierOf(one.earlier) : undefined;
                 const ever = earlierOf(one.ever);
-                const lab = { ...labOf(one), ...(files.length ? { steps: files } : {}), ...(Object.keys(figures).length ? { figures: figures as Record<string, string> } : {}), ...(lessonId(one.was) ? { was: one.was } : {}), ...(earlier ? { earlier } : {}), ...(ever ? { ever } : {}) };
+                const lab = { ...(isRead(one) ? read : labOf(one)), ...(files.length ? { steps: files } : {}), ...(Object.keys(figures).length ? { figures: figures as Record<string, string> } : {}), ...(lessonId(one.was) ? { was: one.was } : {}), ...(earlier ? { earlier } : {}), ...(ever ? { ever } : {}) };
                 return id(group?.id) && words(group.name) ? { ...lab, group: { id: group.id, name: group.name } } : lab;
               }),
             ...(Array.isArray(part.was) && part.was.length && part.was.every(id) ? { was: [...part.was] } : {}),

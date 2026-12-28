@@ -241,6 +241,13 @@ A line `<!-- cell -->` ends a text cell, so that two stand in a row, and words a
 cell keeps its own 150 words; the last one before each judged program ends with "> **Try it.**", or "> **Then.**" or "> **Further.**"
 for a step after the first, and the others end as they like. A lesson with neither packs exactly as before.
 
+**A lesson to read.** A line `<!-- read: la0-what -->` right under a lesson's `# ` title says that it has words, and what they show, and
+nothing to write or check. The line gives its id. It has no code cell, no file in the tree, no Run, no Check my answer and no hint. At its
+foot stands one button, Next lesson, or Next part after the last. It is done once its reader goes on by that button or by Alt+N, and by
+nothing else. The course check refuses a program in it, or anything of one, and a "Try it.", "Then." or "Further." line. A lesson with
+neither the line nor a program is refused as before
+([0047](decisions/0047-a-lesson-may-be-one-to-read-and-an-opening-part-stands-first.md)).
+
 **What a text cell shows.** As a textbook does, a text cell may show a diagram, a chart, a simulation or a figure among its words.
 None is counted among its 150 words, and none is a cell of its own in the index. Each is drawn by moonglass, and the course check
 holds each to working. What reads them is `src/visuals.ts`, and what draws them `src/visualsview.tsx`. Ask is told each: a diagram's
@@ -292,6 +299,14 @@ simContract(
 );
 ```
 ````
+
+A **gadget** is a simulation to be played with, written `sim gadget` in place of `sim` and held to all the same. A slider or a list of
+choices for each thing it takes stands right under its stage, always in sight, with what it `says`. It goes on playing as one is moved, and
+stays still if it was paused. One that has come to its end plays again. Its measures are not shown, so its stage says what they are. The controls are the kit's, drawn by the page
+round the frame ([0047](decisions/0047-a-lesson-may-be-one-to-read-and-an-opening-part-stands-first.md)).
+
+Round a gadget's picture there is no bar of menus, no tab and no count of steps over it: only what plays it, under it. The picture and all
+its controls are in sight at once, one line to a control, which `node --test scripts/opening.test.mjs` holds for those of Linear algebra.
 
 A **figure**: an image file in the course's folder, SVG best, alone on its line, its caption under it. It is packed with the
 lesson as a picture whole (`figures`, at most 512 KB each), so nothing is fetched for it, and the check finds its file. An SVG's

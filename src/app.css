@@ -1333,6 +1333,111 @@ html[data-see~='graphic'] :is(.tpl-dock, .mg-workbench, .mg-group, .mg-group > .
   opacity: 0.999;
 }
 
+/* A gadget's controls, right under its stage: the kit's sliders and choices across the column, then what each does. Each is as tall as a
+   finger where a finger works it, and nothing is wider than the column. */
+.nb-gadget {
+  margin-top: 8px;
+  min-width: 0;
+}
+
+.nb-gadget .mg-immediate,
+.nb-gadget :is(input, select) {
+  max-width: 100%;
+}
+
+.nb-gadget :is(input, select, button) {
+  min-height: 32px;
+}
+
+/* One line to a control, as tall as what is worked in it, so that the picture and all of them are in sight at once: its name, the track or
+   the choice, and the number, each beginning where the line above has it. Two stand side by side where there is room for them. */
+.nb-sim .nb-gadget .mg-immediate {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 4px 16px;
+  padding: 0;
+}
+
+.nb-sim .nb-gadget .mg-immediate :is(.mg-control, .mg-control-choice) {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: 0 8px;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+}
+
+.nb-sim .nb-gadget .mg-immediate .mg-control.mg-slider {
+  grid-template-columns: 56px minmax(0, 1fr) 48px;
+}
+
+.nb-sim .nb-gadget .mg-immediate .mg-slider > :first-child {
+  grid-area: 1 / 1;
+}
+
+.nb-sim .nb-gadget .mg-immediate .mg-slider > :nth-child(2) {
+  grid-area: 1 / 3;
+  justify-self: end;
+}
+
+.nb-sim .nb-gadget .mg-immediate .mg-slider > input {
+  grid-area: 1 / 2;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+
+/* The words of a choice are read whole: each as wide as it is, and on a second line where they do not fit beside its name. */
+.nb-sim .nb-gadget .mg-immediate .mg-segments {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  padding: 0;
+}
+
+.nb-sim .nb-gadget .mg-immediate .mg-segments > * {
+  flex: 1 1 auto;
+  padding: 0 6px;
+  white-space: nowrap;
+}
+
+.nb-gadget dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 2px 16px;
+  margin: 8px 0 0;
+  color: var(--mg-dim);
+  font-size: max(var(--mg-least, 12px), 0.9em);
+}
+
+.nb-gadget dl > div {
+  display: flex;
+  gap: 8px;
+}
+
+.nb-gadget dt {
+  flex: none;
+  color: var(--mg-text);
+  font-weight: 600;
+}
+
+.nb-gadget dd {
+  margin: 0;
+  min-width: 0;
+}
+
+@media (pointer: coarse), (max-width: 600px) {
+  .nb-gadget :is(input, select, button) {
+    min-height: 44px;
+  }
+}
+
+/* The way on from a lesson to read, at its foot. */
+.nb-onward {
+  margin: 20px 0 8px;
+  min-height: 44px;
+}
+
 .mf-file {
   font-family: var(--mg-mono, ui-monospace, monospace);
   text-decoration: underline;

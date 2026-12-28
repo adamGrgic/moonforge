@@ -3,7 +3,7 @@
 // the places and trees it is handed.
 
 import type { Kept } from '../../moonglass/src/core/kept.ts';
-import { faultsOf, nextIn, seriesOf, tidied, titleOf } from './names.ts';
+import { faultsOf, nextIn, opens, seriesOf, tidied, titleOf } from './names.ts';
 import type { Part, Places } from './places.ts';
 import type { Component, Tree } from './tree.ts';
 import { isOwn } from './tree.ts';
@@ -39,7 +39,8 @@ export const lessonNamed = (tree: Tree, into: string | null, title: string): str
 const isGiven = (name: string, came: readonly string[] | null): boolean => came === null || (came.length > 0 && !came.some((one) => titleOf(one) === titleOf(name)));
 /** Which of a series are offered by themselves: those they named, where the name strays from the series as it is without the numbers of
  *  what ships. `came` is what each came with; null for what they made. */
-function offeredIn(all: readonly { name: string; came: readonly string[] | null }[]): boolean[] {
+function offeredIn(all: readonly { name: string; came: readonly string[] | null }[], parts = false): boolean[] {
+  if (parts && opens(all.map((one) => one.name))) return [...offeredIn(all.slice(0, 1)), ...offeredIn(all.slice(1))];
   const given = all.map(({ name, came }) => isGiven(name, came));
   const series = seriesOf(all.map(({ name }, n) => (given[n] ? name : titleOf(name))));
   return all.map(({ name }, n) => given[n]! && series[n] !== name);
@@ -59,8 +60,8 @@ export function tidyNames(places: Places, treeOf: (part: Part) => Tree): Rename[
   for (const space of places.workspaces) {
     all.push(...among(space.projects.map((one) => alone('project', one)), tidied(space.name)));
     for (const project of space.projects) {
-      const parts = seriesOf(project.parts.map((one) => one.name));
-      const offered = offeredIn(project.parts.map((one) => ({ name: one.name, came: places.cameAs('part', one.id) })));
+      const parts = seriesOf(project.parts.map((one) => one.name), true);
+      const offered = offeredIn(project.parts.map((one) => ({ name: one.name, came: places.cameAs('part', one.id) })), true);
       const at = `${tidied(space.name)} › ${tidied(project.name)}`;
       all.push(...among(project.parts.map((one, n) => ({ of: { kind: 'part' as const, id: one.id }, name: one.name, now: parts[n]!, offered: offered[n]! })), at));
       for (const [n, part] of project.parts.entries()) {

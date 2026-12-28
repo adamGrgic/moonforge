@@ -83,7 +83,7 @@ test('each lesson that still ships in JavaScript is among them with the texts it
   const all = earlierIn([folder]);
   const without = partsIn([folder])
     .flatMap(({ part }) => part.lessons)
-    .filter((one) => one.file.endsWith('.js') && !one.id.endsWith('-py'))
+    .filter((one) => one.file?.endsWith('.js') && !one.id.endsWith('-py'))
     .filter((one) => {
       const had = all[one.id];
       return !had || !had.files.includes(one.file) || !shippedAs(had.words, one.lesson) || !shippedAs(had.code, one.start) || ![...one.steps, ...one.examples].every((step) => stepShippedAs(had, step.id.slice(one.id.length + 2), step.start));

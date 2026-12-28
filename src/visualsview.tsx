@@ -7,9 +7,10 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import type { ProseFence, ProseProps } from '../../moonglass/src/preact/index.ts';
-import { DiagramView, PageFrame } from '../../moonglass/src/preact/index.ts';
-import { refusedHeard } from './contract.ts';
-import { asFigures, DIAGRAM_TEXT, drawnIn, idsIn, inked, inkFor, readDiagram, simSays, widthsOf } from './visuals.ts';
+import { DiagramView, ImmediateView, PageFrame, useHeard } from '../../moonglass/src/preact/index.ts';
+import { GADGET, refusedHeard } from './contract.ts';
+import { Playing } from './playing.ts';
+import { asFigures, asGadgets, DIAGRAM_TEXT, drawnIn, idsIn, inked, inkFor, readDiagram, simSays, widthsOf } from './visuals.ts';
 
 /** A lesson that another leans on, by its id: its name, and what opens it; null where no course here has it. */
 export type Leans = (lesson: string) => { name: string; open: () => void } | null;
@@ -111,18 +112,47 @@ function FittedDiagram({ text, app }: { text: string; app: MoonGlass }) {
 /** How tall a simulation stands in its cell: room for its stage, its transport and its controls. The template keeps 320 px below the
  *  stage for its measures and parameters, so the stage itself has about 240 px of this. */
 const SIM_TALL = 700;
+/** How tall the frame of a gadget is: its stage and its transport alone, so that its controls under it are in sight with it. How tall they
+ *  come to together is held in scripts/opening.test.mjs. */
+const GADGET_TALL = 380;
 
-/** A simulation written in a cell, played where it stands: its page made from its script, shown, and any refusal said under it. */
-function Sim({ code, show }: { code: string; show: Visuals['show'] }) {
+/** The controls of a gadget, under its stage: the kit's own, made from what its run says (`Playing`), and what each does in its words. */
+function Controls({ one, name }: { one: Playing; name: string }) {
+  useHeard((heard) => one.listen(heard));
+  if (!one.panel) return null;
+  const said = one.params.filter((each) => each.says);
+  return (
+    <div class="nb-gadget" role="group" aria-label={`${name}: what you can change`}>
+      <ImmediateView panel={one.panel} />
+      {said.length > 0 && (
+        <dl>
+          {said.map((each) => (
+            <div key={each.name}>
+              <dt>{each.name}</dt>
+              <dd>{each.says}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </div>
+  );
+}
+
+const inScript = (code: string): string => `<script>\n${code.replace(/<\/(script)/gi, '<\\/$1')}\n</script>`;
+
+/** A simulation written in a cell, played where it stands: its page made from its script, shown, and any refusal said under it. A gadget
+ *  has its controls under its stage (docs/decisions/0047). */
+function Sim({ code, show, gadget = false }: { code: string; show: Visuals['show']; gadget?: boolean }) {
   const { title, says } = simSays(code);
   const [at, setAt] = useState<string | null | 'failed'>(null);
   const [refused, setRefused] = useState<string[]>([]);
   const id = useMemo(() => `sim-${Math.random().toString(36).slice(2, 10)}`, []);
   const box = useRef<HTMLElement>(null);
+  const playing = useMemo(() => (gadget ? new Playing({ gadget }) : null), []);
   useEffect(() => {
     let gone = false;
     setAt(null);
-    show(`<script>\n${code.replace(/<\/(script)/gi, '<\\/$1')}\n</script>`).then(
+    show(gadget ? `${inScript(GADGET)}${inScript(code)}` : inScript(code)).then(
       (where) => !gone && setAt(where),
       () => !gone && setAt('failed'),
     );
@@ -134,11 +164,15 @@ function Sim({ code, show }: { code: string; show: Visuals['show'] }) {
       if (!frame || event.source !== frame.contentWindow) return;
       const said = refusedHeard(event.data);
       if (said) setRefused(said);
+      playing?.hear(event);
     };
     addEventListener('message', heard);
+    // It may have loaded, and said how it stands, before this listened.
+    playing?.hello();
     return () => removeEventListener('message', heard);
   }, []);
   const name = title ?? 'A simulation';
+  const tall = gadget ? GADGET_TALL : SIM_TALL;
   return (
     <figure class="nb-sim" ref={box} aria-label={says ? `${name}: ${says}` : name}>
       {at === 'failed' ? (
@@ -146,10 +180,11 @@ function Sim({ code, show }: { code: string; show: Visuals['show'] }) {
       ) : at === null ? (
         <p class="mf-none">Opening…</p>
       ) : (
-        <div class="nb-sim-frame" style={{ height: `${SIM_TALL}px` }}>
-          <PageFrame id={id} src={at} label={name} tallest={SIM_TALL} fill />
+        <div class="nb-sim-frame" style={{ height: `${tall}px` }}>
+          <PageFrame id={id} src={at} label={name} tallest={tall} fill {...(playing ? { frameRef: playing.frame, onLoad: () => playing.hello() } : {})} />
         </div>
       )}
+      {playing && at !== null && at !== 'failed' && <Controls one={playing} name={name} />}
       {refused.length > 0 && <p class="nb-wrong">It does not play: {refused.join(' ')}</p>}
       {says && <figcaption>{says}</figcaption>}
     </figure>
@@ -163,6 +198,7 @@ export function visualProse({ app, figures = {}, leans, show, ink = inkOfPage() 
   const image = (src: string): string | null => (figures[src] ? inked(figures[src], ink) : null);
   const diagram: ProseFence = ({ text }) => <FittedDiagram text={text} app={app} />;
   const sim: ProseFence = ({ text }) => <Sim code={text} show={show} />;
+  const gadget: ProseFence = ({ text }) => <Sim code={text} show={show} gadget />;
   const figure: ProseFence = ({ text }) => {
     const [src = '', ...caption] = text.split('\n');
     const at = image(src.trim());
@@ -176,5 +212,5 @@ export function visualProse({ app, figures = {}, leans, show, ink = inkOfPage() 
     );
   };
   const learn: ProseFence = ({ text }) => <LeansOn text={text} leans={leans} />;
-  return { source: asFigures(words), fences: { diagram, sim, figure, learn }, charts: true, resolveImage: image };
+  return { source: asGadgets(asFigures(words)), fences: { diagram, sim, figure, learn, gadget }, charts: true, resolveImage: image };
 }

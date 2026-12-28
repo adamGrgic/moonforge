@@ -57,7 +57,7 @@ function shipped() {
   for (const { part } of partsIn([new URL('../courses', import.meta.url).pathname]))
     for (const lesson of part.lessons)
       for (const one of [lesson, ...(lesson.steps ?? []), ...(lesson.examples ?? [])])
-        if (one.file.endsWith('.glsl')) all.push([one.id ?? lesson.id, one.start], ...(one.answer ? [[`${one.id ?? lesson.id}, its answer`, one.answer]] : []));
+        if (one.file?.endsWith('.glsl')) all.push([one.id ?? lesson.id, one.start], ...(one.answer ? [[`${one.id ?? lesson.id}, its answer`, one.answer]] : []));
   return all;
 }
 
