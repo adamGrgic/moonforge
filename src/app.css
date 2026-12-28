@@ -1132,6 +1132,17 @@ html[data-see~='graphic'] :is(.tpl-dock, .mg-workbench, .mg-group, .mg-group > .
   color: var(--mg-text);
 }
 
+/* A table in a lesson. The kit's words may break anywhere, which would let a column be narrower than its longest number: in a cell a number
+   or a word is whole, and a table wider than the lesson scrolls in the kit's own box round it, which the keyboard reaches. */
+:is(.nb, .mf-lesson) .mg-prose-table {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+:is(.nb, .mf-lesson) .mg-prose-table :is(th, td, code) {
+  overflow-wrap: break-word;
+}
+
 /* In the empty row over the words, at its right end: it takes none of their width, and lies over none of them. */
 .nb-words .nb-edit {
   position: absolute;
@@ -2633,13 +2644,13 @@ html:root {
 
 /* Nothing on the page scrolls sideways, Ask open or not: the column beside the notebook gives up room before the notebook does, and the
    notebook's head wraps (a line's note for screen readers is held inside its line by the kit's Outline). Where there is no room for the
-   notebook's 300px and the column's 280px, the column goes under the notebook (below); until it has, it is what the notebook leaves. */
+   notebook's 460px and the column's 280px, the column goes under the notebook (below); until it has, it is what the notebook leaves. */
 .pg-side {
   flex: 0 1 380px;
-  min-width: min(280px, 100% - 300px);
+  min-width: min(280px, 100% - 460px);
 }
 .pg-main {
-  min-width: 300px;
+  min-width: 460px;
 }
 /* Where the two do not fit side by side (under.ts, `data-under`, by the room the page has), what the lesson comes to is under it: as tall as
    it is, two fifths of the page at most, and scrolling by itself, with a line over it, as the lesson scrolls by under that line. The page
