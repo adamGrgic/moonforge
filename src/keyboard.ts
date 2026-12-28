@@ -4,6 +4,7 @@
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import { typesText } from '../../moonglass/src/core/keyboard.ts';
 import { lineOf, ofLine, projectOf } from './dropping.ts';
+import { bare } from './notebook.ts';
 
 /** How long what was pressed may take to go: a notice and a list leave softly, and the keyboard is nowhere only once they are gone. */
 const GOING_MS = 1000;
@@ -18,6 +19,7 @@ const here = (): Landing => ({ page: document, frame: (then) => void requestAnim
 /** The keyboard is given to the line of a part in the tree, or where that is not drawn to what the page has in front, as soon as nothing
  *  has it. Where something keeps it, as code that was being written, it stays there. */
 export function landOn(part: string, front: () => HTMLElement | null, { page, frame, now }: Landing = here()): void {
+  pressed();
   const until = now() + GOING_MS;
   const isNowhere = () => !page.activeElement || page.activeElement === page.body;
   const look = () => {
@@ -39,10 +41,62 @@ const ownerOf = (at: Element | null | undefined): string | null => at?.closest(`
 /** The file or the lesson somebody writes in, by its id: null where the keyboard is in no box of one. */
 export const writtenAt = (at: Element | null): string | null => (at && typesText(at) ? ownerOf(at) : null);
 
+/** A box as it was left: whose it is, what is in it, where the caret or what was chosen is, and the view it was in. */
+export interface Left {
+  id: string;
+  text: string;
+  start: number;
+  end: number;
+  view: string | null;
+}
+const isBox = (at: Element): at is HTMLTextAreaElement => at.tagName === 'TEXTAREA' && typeof (at as HTMLTextAreaElement).value === 'string';
+const leftIn = (at: HTMLTextAreaElement, id: string): Left => ({ id, text: at.value, start: at.selectionStart, end: at.selectionEnd, view: at.closest('[id^="view-"]')?.id?.slice('view-'.length) ?? null });
+
+/** A box that was let go of. What is typed goes on into `left` for as long as `onTyped`, told after each key, is there: `seen` takes that
+ *  away once what is added to the page now is drawn. */
+export interface Held {
+  left: Left;
+  onTyped: (() => void) | null;
+  seen: () => void;
+}
+
+/** Does in a box that was left what a key would have done in it: whether it did anything. Enter is a new line and no more. A letter that is
+ *  composed of several keys is not known by its keys, and is not here. */
+function typeIn(left: Left, key: string): boolean {
+  const { text } = left;
+  const put = key === 'Enter' ? '\n' : [...key].length === 1 ? key : '';
+  if (!put && key !== 'Backspace' && key !== 'Delete') return false;
+  let { start, end } = left;
+  // A sign of two halves goes whole.
+  if (!put && start === end) {
+    if (key === 'Backspace') start -= [...text.slice(Math.max(0, start - 2), start)].at(-1)?.length ?? 0;
+    else end += [...text.slice(end, end + 2)][0]?.length ?? 0;
+  }
+  left.text = text.slice(0, start) + put + text.slice(end);
+  left.start = left.end = start + put.length;
+  return true;
+}
+
+/** What a key pressed is: one that writes, one that is only held with others, or any other, as Tab or one of the app's own. The signs a
+ *  keyboard has under AltGr are written, though they come with Ctrl and Alt. */
+function kindOf(event: KeyboardEvent): 'typed' | 'held' | 'other' {
+  const { key, ctrlKey, altKey, metaKey } = event;
+  if (['Shift', 'CapsLock', 'Control', 'Alt', 'AltGraph', 'Meta'].includes(key)) return 'held';
+  const isPlain = (!ctrlKey && !altKey && !metaKey) || (event.getModifierState?.('AltGraph') ?? false);
+  return isPlain && ([...key].length === 1 || ['Enter', 'Backspace', 'Delete', 'Dead', 'Process', 'Unidentified'].includes(key)) ? 'typed' : 'other';
+}
+
+/** What ends each letting go that is still on, and the landing in a box that is. */
+const lettings = new Set<() => void>();
+let landing: (() => void) | null = null;
+/** The person pressed something that puts the keyboard somewhere: nothing takes it away from there any more. */
+const pressed = (): void => [...lettings].forEach((end) => end());
+
 export interface Letting {
   page: Pick<Document, 'activeElement' | 'body'>;
   /** What hears the keys, the pointer and where the keyboard goes, before the page does. */
   hears: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>;
+  frame: (then: () => void) => void;
   now: () => number;
 }
 /**
@@ -51,37 +105,104 @@ export interface Letting {
  * there. Whoever types on without looking types into nothing: a key pressed so does nothing either, whether a letter, a space or Enter. That
  * is over a second after their last such key, and at once with any other key, as Tab or one of the app's own, and with the pointer. Where
  * the keyboard is in something that stays, as Ask's box or a question, it is kept there. `gone` says whose boxes are gone, by their ids;
- * null for all of them.
+ * null for all of them. Answers the box that was let go of, for whoever keeps what is typed until the person can see that it is gone; null
+ * where the keyboard was in no such box.
  */
-export function letGo(gone: readonly string[] | null, { page, hears, now }: Letting = { page: document, hears: window, now: () => performance.now() }): void {
+export function letGo(gone: readonly string[] | null, { page, hears, frame, now }: Letting = { ...here(), hears: window }): Held | null {
+  landing?.();
   const at = page.activeElement as HTMLElement | null;
   const owner = ownerOf(at);
   const stays = at && at !== page.body && (owner === null || (gone !== null && !gone.includes(owner))) ? at : null;
   // Out of the box a word half composed is written in it first, and so is kept with the rest.
   if (at && !stays && at !== page.body) at.blur();
+  const held: Held | null = at && !stays && owner !== null && isBox(at) ? { left: leftIn(at, owner), onTyped: null, seen: () => frame(() => frame(() => void (held!.onTyped = null))) } : null;
   let until = now() + GOING_MS;
+  // While what is typed is kept nobody can see yet why it does not show, however long they stop to think.
+  const isOver = () => now() > until && !held?.onTyped;
   const all: readonly [string, (event: Event) => void][] = [
     ['focusin', ({ target }) => {
-      if (now() > until) return end();
+      if (isOver()) return end();
       if (target === stays) return;
       if (stays?.isConnected) stays.focus();
       if (page.activeElement === target) (target as HTMLElement).blur();
     }],
     ['keydown', (event) => {
-      if (now() > until) return end();
-      const { key, ctrlKey, altKey, metaKey } = event as KeyboardEvent;
-      if (key === 'Shift' || key === 'CapsLock') return;
-      const isTyped = !ctrlKey && !altKey && !metaKey && ([...key].length === 1 || ['Enter', 'Backspace', 'Delete', 'Dead', 'Process', 'Unidentified'].includes(key));
-      if (!isTyped) return end();
+      if (isOver()) return end();
+      const kind = kindOf(event as KeyboardEvent);
+      if (kind === 'held') return;
+      if (kind === 'other') return end();
       if (stays) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       until = now() + GOING_MS;
+      if (held?.onTyped && typeIn(held.left, (event as KeyboardEvent).key)) held.onTyped();
     }],
     ['pointerdown', () => end()],
   ];
-  const end = () => all.forEach(([what, heard]) => hears.removeEventListener(what, heard, true));
+  const end = (): void => (all.forEach(([what, heard]) => hears.removeEventListener(what, heard, true)), void lettings.delete(end));
+  lettings.add(end);
   for (const [what, heard] of all) hears.addEventListener(what, heard, true);
+  return held;
+}
+
+/**
+ * The keyboard is given to the box of a file or a lesson, by its id, as soon as that is drawn: with `left` to the one that has what was left
+ * in it, with the caret where it was. As a view is opened the kit gives the keyboard to the first thing in it, some frames later: for a
+ * second it is taken back from there, and no other file's box has it meanwhile. The person puts it elsewhere at once, by the pointer or by
+ * a key that writes nothing. Where there is no such box after that second, any of that file or lesson has it, or what the page has in front.
+ */
+export function landIn(id: string, left: Left | null, front: () => HTMLElement | null, { page, hears, frame, now }: Landing & Letting = { ...here(), hears: window }): void {
+  pressed();
+  landing?.();
+  const until = now() + GOING_MS;
+  let [was, box, isOver] = [left, null as HTMLTextAreaElement | null, false];
+  const boxes = () => [...page.querySelectorAll<HTMLTextAreaElement>('textarea')].filter((one) => ownerOf(one) === id);
+  /** The very same first: a file may be in a panel and on the page at once, where its box has some empty lines more at its end. */
+  const same = () => {
+    const all = boxes();
+    return was ? [...all.filter((one) => one.value === was!.text), ...all.filter((one) => one.value !== was!.text && bare(one.value) === bare(was!.text))] : all;
+  };
+  const isTaken = (all: readonly HTMLTextAreaElement[]) =>
+    all.some((one) => {
+      // Before it has the keyboard, so that the caret is brought into sight as it takes it.
+      if (was) one.setSelectionRange(was.start, was.end);
+      one.focus();
+      if (page.activeElement !== one) return false;
+      box = one;
+      return true;
+    });
+  const look = () => {
+    if (isOver) return;
+    if (box?.isConnected) {
+      if (page.activeElement !== box) box.focus();
+      // Drawn anew, it is found by what was written in it since.
+      was = leftIn(box, id);
+    } else isTaken(same());
+    if (now() < until) return frame(look);
+    if (!box?.isConnected) {
+      // Another text has no place of the caret in this one.
+      was = null;
+      if (!isTaken(boxes()) && (!page.activeElement || page.activeElement === page.body)) front()?.focus();
+    }
+    end();
+  };
+  const all: readonly [string, (event: Event) => void][] = [
+    ['focusin', ({ target }) => {
+      if (box?.isConnected) return void (target !== box && box.focus());
+      const owner = ownerOf(target as Element);
+      if (owner !== null && owner !== id) (target as HTMLElement).blur();
+    }],
+    ['keydown', (event) => void (box && kindOf(event as KeyboardEvent) === 'other' && end())],
+    ['pointerdown', () => end()],
+  ];
+  const end = (): void => {
+    isOver = true;
+    for (const [what, heard] of all) hears.removeEventListener(what, heard, true);
+    if (landing === end) landing = null;
+  };
+  landing = end;
+  for (const [what, heard] of all) hears.addEventListener(what, heard, true);
+  frame(look);
 }
 
 /** The menu a line of the tree has, by the line alone: the tree opens it, and the keys do what stands in it. A section of a lesson, an

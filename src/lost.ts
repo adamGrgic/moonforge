@@ -3,11 +3,18 @@
 // placecommands.ts, and nothing here hears of it. Nothing is drawn here, and what the page does is handed in.
 
 import type { Bench } from './bench.ts';
+import { filesOf } from './bench.ts';
 import type { Deleted } from './deleted.ts';
 import { cameSaid } from './deleted.ts';
+import type { Held, Left } from './keyboard.ts';
+import { bare, keptOf, piecesOf, written } from './notebook.ts';
 import { UNDO_MS } from './notices.ts';
 import type { Places } from './places.ts';
-import { treeIn } from './places.ts';
+import { keptIn, treeIn } from './places.ts';
+import { draftOf, swapped } from './shared.ts';
+import type { Code } from './tree.ts';
+import type { Writing } from './writing.ts';
+import { lineOf } from './writing.ts';
 
 /** The part of the kit's notices used here (`ms: 0` stays until it is closed or pressed). */
 export interface LostNotices {
@@ -30,10 +37,10 @@ export interface LostOn {
   deleted: Deleted;
   notices: LostNotices;
   /** Takes the keyboard out of what is gone, before anything is drawn in its place: the files and lessons, by their ids, or with null all
-   *  that is of the part. */
-  letGo: (gone: readonly string[] | null) => void;
-  /** Goes to a part, and opens a file or a lesson of it. */
-  open: (part: string, at: string | null) => void;
+   *  that is of the part. Answers the box it was in, where it was in one that is gone (keyboard.ts). */
+  letGo: (gone: readonly string[] | null) => Held | null | void;
+  /** Goes to a part, and opens a file or a lesson of it, which takes the keyboard: `left` is its box as it was left, where it was written in. */
+  open: (part: string, at: string | null, left: Left | null) => void;
   listedWithin?: number;
 }
 
@@ -49,7 +56,35 @@ interface Loss {
   /** Its line in the list of what was deleted, once that is there. */
   line: string | null;
   notice: number | null;
+  /** The box that was written in as it went. */
+  held: Held | null;
   late?: ReturnType<typeof setTimeout>;
+}
+
+/** How what a box holds is kept, by the text of the file or the lesson it is of: whole, as a code cell of the page or a block of the lesson's
+ *  own is, or as words that are not in the lesson until Done. Read while that is still here. Null where the box does not say which of these
+ *  it is, as one of new words with nothing in it yet, or one of two cells that are the same. */
+function keeperOf(bench: Bench, kept: ReturnType<typeof keptIn>, { id, text: box }: Left): ((now: string) => void) | null {
+  const key = `moonforge.code.${id}`;
+  const text = bench.codeOf(id);
+  const one = bench.tree.get(id);
+  if (!one) return null;
+  const words = (was: Writing | null, first: Writing) => (now: string) => {
+    const next = { ...first, words: now };
+    kept.write(draftOf(key), swapped(kept.read(draftOf(key)), was && lineOf(was), lineOf(next)));
+    was = next;
+  };
+  if (one.kind !== 'folder' && box === text) return (now) => kept.write(key, now, text);
+  if (one.kind !== 'folder' && box.trim() && bare(box) === bare(text)) return (now) => kept.write(key, keptOf(now, text), text);
+  const writing = bench.writingsOf(id).findLast((each) => each.words === box);
+  if (writing) return words(writing, writing);
+  if (one.kind !== 'lesson' || !box.trim()) return null;
+  const pieces = piecesOf(text, filesOf(bench.tree, one).map((file) => ({ id: file.id, kind: file.kind as Code, name: file.name, text: bench.codeOf(file.id) })));
+  const [at, ...others] = pieces.flatMap((piece, n) => (piece.inside && !piece.file && bare(piece.text) === bare(box) ? [n] : []));
+  if (at === undefined || others.length) return null;
+  const piece = pieces[at]!;
+  if (piece.kind === 'words') return words(null, { from: text, at, add: false, words: box });
+  return (now) => kept.write(key, written(text, piece, keptOf(now, piece.text)), text);
 }
 
 /** Has the losses of this window said, from now on. */
@@ -63,9 +98,11 @@ export function sayLost({ places, bench, deleted, notices, letGo, open, listedWi
   const say = (one: Loss, text: string, action?: { label: string; run: () => void }) => {
     if (one.notice !== null) notices.dismiss(one.notice);
     one.notice = notices.add(text, { ms: 0, ...(action ? { action } : {}) });
+    one.held?.seen();
   };
   const drop = (one: Loss) => {
     clearTimeout(one.late);
+    one.held?.seen();
     if (one.notice !== null) notices.dismiss(one.notice);
     all.delete(one);
   };
@@ -75,7 +112,8 @@ export function sayLost({ places, bench, deleted, notices, letGo, open, listedWi
     one.notice = null;
     const came = deleted.putBack(one.line!);
     if (typeof came !== 'string') {
-      open(one.part, one.at !== null && isIn(one.part, one.at) ? one.at : one.thing);
+      const at = one.at !== null && isIn(one.part, one.at) ? one.at : one.thing;
+      open(one.part, at, one.held?.left.id === at ? one.held.left : null);
       if (came.note) notices.add(cameSaid(came), { ms: UNDO_MS });
     } else if (deleted.list().some(({ id }) => id === one.line)) {
       // It waits for what it was in: the way back stays.
@@ -105,10 +143,19 @@ export function sayLost({ places, bench, deleted, notices, letGo, open, listedWi
     if (one.thing !== null && (one.first || parts.some((each) => isIn(each.id, one.thing)))) return drop(one);
     say(one, takenSaid(one.name));
   };
-  const lost = (part: string, things: readonly { id: string | null; name: string }[], at: string | null) => {
+  /** Lets go of what is gone. What is typed from then on, until the notice is drawn, is of the text that was written in: it is kept there,
+   *  as all that was typed before, and nowhere else. */
+  const letting = (part: string, gone: readonly string[] | null): Held | null => {
+    const held = letGo(gone) ?? null;
+    const keeps = held && keeperOf(bench, keptIn(places.kept, part), held.left);
+    // Once it is back by another window's Undo, what is there is no more to be written over from here.
+    if (held && keeps) held.onTyped = () => (isIn(part, held.left.id) ? void (held.onTyped = null) : keeps(held.left.text));
+    return held;
+  };
+  const lost = (part: string, things: readonly { id: string | null; name: string }[], at: string | null, held: Held | null) => {
     let first: Loss | null = null;
     for (const { id, name } of things) {
-      const one: Loss = { part, thing: id, name, at, first, line: null, notice: null };
+      const one: Loss = { part, thing: id, name, at, first, line: null, notice: null, held };
       one.late = setTimeout(() => unlisted(one), listedWithin);
       all.add(one);
       first ??= one;
@@ -116,13 +163,14 @@ export function sayLost({ places, bench, deleted, notices, letGo, open, listedWi
   };
 
   places.onGone = (part, name) => {
-    letGo(null);
+    // Read before the box lets go: after that nothing is written in.
+    const at = bench.writes() ?? bench.chosen;
     // It is looked at as the places tell that they are others: until then the part is still here.
-    lost(part.id, [{ id: null, name }], bench.writes() ?? bench.chosen);
+    lost(part.id, [{ id: null, name }], at, letting(part.id, null));
   };
   bench.onGone = (gone, at) => {
-    letGo(gone.map((one) => one.id));
-    lost(places.part.id, gone.map(({ id }) => ({ id, name: bench.nameOf(id) })), at);
+    const held = letting(places.part.id, gone.map((one) => one.id));
+    lost(places.part.id, gone.map(({ id }) => ({ id, name: bench.nameOf(id) })), at, held);
     look();
   };
   deleted.listen(look);

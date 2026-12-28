@@ -9,7 +9,7 @@ import { MoonGlass } from '../../moonglass/src/core/app.ts';
 import { dock, group } from '../../moonglass/src/core/dock.ts';
 import { beforeLine } from './before.ts';
 import { lineOf, projectLine } from './dropping.ts';
-import { chosenLines, landOn, type Landing, leaving, letGo, type Letting, lineContext, menuOf, ON_LINE, repeatsOn, tellChosen, usedTree, writtenAt } from './keyboard.ts';
+import { chosenLines, landIn, landOn, type Landing, leaving, letGo, type Letting, lineContext, menuOf, ON_LINE, repeatsOn, tellChosen, usedTree, writtenAt } from './keyboard.ts';
 import { newLine } from './newlessons.ts';
 import { sectionLine } from './page.ts';
 
@@ -164,6 +164,178 @@ test('Ask’s box, and a box of another file that is there still, keep the keybo
   composed.focus();
   letGo(null);
   assert.deepEqual([has(), wrote], ['body', 'a word']);
+});
+
+/** A page whose boxes have text and a caret, and are drawn when the test says so; a button of a notice; and its frames, by hand. */
+function drawnBoxes() {
+  const body = { closest: () => null };
+  let [has, time, waiting] = [body as object, 0, [] as (() => void)[]];
+  const heard = new Map<string, Set<(event: object) => void>>();
+  const tell = (what: string, event: object) => [...(heard.get(what) ?? [])].forEach((one) => one(event));
+  const drawn: object[] = [];
+  const element = (tagName: string, owner: string | null, value: string, folded = false) => {
+    const one = {
+      tagName, value, folded, isConnected: false, selectionStart: 0, selectionEnd: 0,
+      matches: () => tagName === 'TEXTAREA', getAttribute: () => null,
+      closest: (which: string) => (which === '[data-writes]' && owner !== null ? { getAttribute: () => owner } : null),
+      setSelectionRange: (from: number, to: number) => void ([one.selectionStart, one.selectionEnd] = [from, to]),
+      focus: () => void (one.isConnected && !one.folded && has !== one && ((has = one), tell('focusin', { target: one }))),
+      blur: () => void (has === one && (has = body)),
+    };
+    return one;
+  };
+  type One = ReturnType<typeof element>;
+  const on = {
+    page: { get activeElement() { return has; }, body, querySelector: () => null, querySelectorAll: () => drawn },
+    hears: { addEventListener: (what: string, one: (event: object) => void) => void heard.set(what, (heard.get(what) ?? new Set()).add(one)), removeEventListener: (what: string, one: (event: object) => void) => void heard.get(what)?.delete(one) },
+    frame: (then: () => void) => void waiting.push(then),
+    now: () => time,
+  } as unknown as Landing & Letting;
+  return {
+    on, element,
+    draw: (...all: One[]) => all.forEach((one) => ((one.isConnected = true), drawn.push(one))),
+    gone: (one: One) => ((one.isConnected = false), drawn.splice(drawn.indexOf(one), 1), one.blur()),
+    has: (one: One | null) => has === (one ?? body),
+    pointer: () => tell('pointerdown', {}),
+    /** A key pressed: what is written by it goes into the box that has the keyboard, at its caret. */
+    key: (key: string, more: object = {}) => {
+      let does = true;
+      tell('keydown', { key, ...more, preventDefault: () => void (does = false), stopImmediatePropagation: () => {} });
+      const at = has as One;
+      if (!does || at.tagName !== 'TEXTAREA' || key.length !== 1) return does;
+      at.value = at.value.slice(0, at.selectionStart) + key + at.value.slice(at.selectionEnd);
+      at.setSelectionRange(at.selectionStart + 1, at.selectionStart + 1);
+      return does;
+    },
+    frames: (count: number) => {
+      for (let n = 0; n < count; n += 1) {
+        const now = waiting;
+        [waiting, time] = [[], time + 16];
+        now.forEach((one) => one());
+      }
+      return waiting.length;
+    },
+    hears: () => [...heard.values()].reduce((sum, one) => sum + one.size, 0),
+  };
+}
+
+test('after Put it back the keyboard is in the box that came back, with the caret where it was, whether the button was pressed by the pointer or by a key', () => {
+  for (const how of ['pointer', 'Enter', 'Space']) {
+    const { on, element, draw, gone, has, pointer, key, frames, hears } = drawnBoxes();
+    const [two, one, button] = [element('TEXTAREA', 'two', 'print(2)\n'), element('TEXTAREA', 'one', 'print(1)\n'), element('BUTTON', null, '')];
+    draw(two);
+    two.setSelectionRange(5, 5);
+    two.focus();
+    const held = letGo(['two'], on)!;
+    assert.deepEqual(held.left, { id: 'two', text: 'print(2)\n', start: 5, end: 5, view: null });
+    gone(two);
+    draw(one, button);
+    // The button is pressed within the second in which nothing is given the keyboard.
+    if (how === 'pointer') pointer();
+    else assert.equal(key('Tab'), true);
+    button.focus();
+    if (how !== 'pointer') key(how === 'Space' ? ' ' : how);
+    landIn('two', held.left, () => null, on);
+    gone(button);
+    // The page is drawn a few frames later, and the kit gives the keyboard to the first thing there meanwhile and after.
+    one.focus();
+    assert.ok(!has(one), 'another file does not have it meanwhile');
+    frames(3);
+    const back = element('TEXTAREA', 'two', 'print(2)\n');
+    draw(back);
+    frames(1);
+    assert.ok(has(back), how);
+    assert.deepEqual([back.selectionStart, back.selectionEnd], [5, 5]);
+    one.focus();
+    assert.ok(has(back), 'nor after');
+    for (const letter of 'ed ') assert.equal(key(letter), true);
+    frames(100);
+    assert.deepEqual([back.value, one.value], ['printed (2)\n', 'print(1)\n']);
+    assert.deepEqual([frames(1), hears()], [0, 0], 'and after a second nothing is waited for');
+  }
+});
+
+test('it takes the keyboard also where the letters are still swallowed as the button is pressed, as by a reader of the screen', () => {
+  const { on, element, draw, gone, has, key, frames } = drawnBoxes();
+  const [two, back] = [element('TEXTAREA', 'two', 'a'), element('TEXTAREA', 'two', 'a')];
+  draw(two);
+  two.focus();
+  const { left } = letGo(['two'], on)!;
+  gone(two);
+  assert.equal(key('x'), false);
+  landIn('two', left, () => null, on);
+  draw(back);
+  frames(1);
+  assert.ok(has(back));
+  assert.equal(key('b'), true);
+  assert.equal(back.value, 'ba');
+});
+
+test('of several boxes of one lesson it is the one with the text that was left, also with other empty lines at its end or drawn anew, and never one that is folded away', () => {
+  const { on, element, draw, gone, has, key, frames } = drawnBoxes();
+  const [cell, folded, words] = [element('TEXTAREA', 'loops', 'li t0, 5\n\n\n'), element('TEXTAREA', 'loops', 'More', true), element('TEXTAREA', 'loops', 'More\n')];
+  draw(cell, folded, words);
+  landIn('loops', { id: 'loops', text: 'More', start: 4, end: 4, view: null }, () => null, on);
+  frames(1);
+  assert.ok(has(words));
+  key('!');
+  frames(1);
+  gone(words);
+  const anew = element('TEXTAREA', 'loops', 'More!\n');
+  draw(anew);
+  frames(1);
+  assert.ok(has(anew));
+  assert.equal(anew.selectionStart, 5);
+});
+
+test('the person puts it elsewhere at once, another deletion ends it, and where no box comes it is on what the page has in front', () => {
+  for (const how of ['pointer', 'Tab', 'deletion']) {
+    const { on, element, draw, gone, has, pointer, key, frames } = drawnBoxes();
+    const [two, one] = [element('TEXTAREA', 'two', 'a'), element('TEXTAREA', 'one', 'b')];
+    draw(two, one);
+    landIn('two', null, () => null, on);
+    frames(1);
+    assert.ok(has(two));
+    if (how === 'deletion') {
+      letGo(['two'], on);
+      frames(3);
+      assert.ok(has(null), 'it is not given back to what is gone');
+      gone(two);
+      continue;
+    }
+    if (how === 'pointer') pointer();
+    else key('Tab');
+    one.focus();
+    frames(100);
+    assert.ok(has(one), how);
+  }
+  const { on, element, draw, has, frames } = drawnBoxes();
+  const front = element('BUTTON', null, '');
+  draw(front);
+  landIn('two', null, () => front as unknown as HTMLElement, on);
+  frames(100);
+  assert.ok(has(front));
+});
+
+test('what is typed until the notice is drawn goes on in the box that was left as it would have in it, however long one stops, and nothing of it after', () => {
+  const { on, element, draw, key, frames } = drawnBoxes();
+  const two = element('TEXTAREA', 'two', 'one 🌙 two');
+  draw(two);
+  two.setSelectionRange(0, 3);
+  two.focus();
+  const held = letGo(null, on)!;
+  const said: string[] = [];
+  held.onTyped = () => void said.push(held.left.text);
+  for (const [one, more] of [['1'], ['Shift'], ['Delete'], ['Delete'], ['{', { ctrlKey: true, altKey: true, getModifierState: () => true }], ['Dead'], ['Enter'], ['Backspace']] as [string, object?][]) key(one, more);
+  assert.deepEqual(said, ['1 🌙 two', '1🌙 two', '1 two', '1{ two', '1{\n two', '1{ two']);
+  frames(200);
+  assert.equal(key('+'), false, 'three seconds later too');
+  held.seen();
+  frames(1);
+  key('-');
+  frames(1);
+  assert.equal(key('z'), false, 'it is swallowed still');
+  assert.deepEqual([held.left.text, held.left.start, said.at(-1)], ['1{+- two', 4, '1{+- two']);
 });
 
 test('what is written in is said by the box that has the keyboard, and by nothing that takes no letters', () => {

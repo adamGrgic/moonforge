@@ -53,7 +53,7 @@ import { isBlank, isPage, PAGE, PAGE_PANELS, pageDock, pagesOf } from './page.ts
 import { pageTabs, type PageTabs } from './pagetabs.tsx';
 import { keptTabs } from './tabbed.ts';
 import { Deleted } from './deleted.ts';
-import { landOn, letGo, repeatsOn, writtenAt } from './keyboard.ts';
+import { landIn, landOn, letGo, repeatsOn, writtenAt } from './keyboard.ts';
 import { sayLost } from './lost.ts';
 import { placeCommands } from './placecommands.ts';
 import { pageIndex } from './pageindex.ts';
@@ -660,10 +660,16 @@ const app: Template = {
         deleted: new Deleted(places, treeOf),
         notices: app.toasts,
         letGo,
-        // The part first, as one gone back to, so that its tab stands where it was left; then the file, which takes the keyboard.
-        open: (part, at) => {
+        // The part first, as one gone back to, so that its tab stands where it was left; then the file, which takes the keyboard where it
+        // was written in. A lesson that was only read has no box to write in: its line in the tree has the keyboard, or what is in front.
+        open: (part, at, left) => {
           staying(() => (part !== places.part.id && places.goTo(part), at !== null && bench.open(at)));
-          if (at !== null && bench.tree.get(at)) reveal(at);
+          const one = bench.tree.get(at);
+          if (one) reveal(one.id);
+          // The lesson's text as a file is in a tab of its own, which the lesson does not open.
+          if (one && left?.view === 'markdown') app.openView('markdown');
+          if (one && (left || isCode(one))) landIn(one.id, left, inFront);
+          else landOn(part, inFront);
         },
       });
     }

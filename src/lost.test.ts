@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { Bench } from './bench.ts';
 import { moveIn } from './changing.ts';
 import { Deleted } from './deleted.ts';
+import { type Held, type Left, letGo as lets, type Letting } from './keyboard.ts';
 import { BACK, lostSaid, sayLost, takenSaid } from './lost.ts';
 import type { Part } from './places.ts';
 import { keptIn, Places, shipped, treeIn } from './places.ts';
@@ -35,7 +36,7 @@ function served() {
   } as unknown as typeof EventSource;
   globalThis.fetch = (async (path: string, { headers, body }: { headers: Record<string, string>; body: string }) => {
     // What one page sends is let through only later: the others' news is heard before it.
-    if (held && headers['x-page'] === slow) await new Promise<void>((then) => held!.push(then));
+    if (held && headers['x-page'] === slow && (!only || path.endsWith(only))) await new Promise<void>((then) => held!.push(then));
     await tick();
     const key = path.slice('/api/kept/'.length);
     files.set(key, body);
@@ -44,8 +45,9 @@ function served() {
     return { ok: true, status: 200, json: async () => ({ written: true }) };
   }) as unknown as typeof fetch;
   let slow = '';
+  let only: string | null = null;
   /** A window as main.tsx has it: `see`, one of one panel. */
-  const window = ({ see = false } = {}) => {
+  const window = ({ see = false, listedWithin = 1 } = {}) => {
     const kept = PAGES[streams.length]!.keptThere(Object.fromEntries(files));
     const places = new Places(kept, [], { follows: see });
     const bench = new Bench(keptIn(kept, places.part.id), places.part.begins, { follows: see, ships: shipped(places.part) });
@@ -61,7 +63,7 @@ function served() {
     const shown = new Map<number, { text: string; ms: number; kind?: string; action?: { label: string; run: () => void } }>();
     const letGo: (readonly string[] | null)[] = [];
     let last = 0;
-    const box = { writes: null as string | null };
+    const box = { writes: null as string | null, keys: null as ((gone: readonly string[] | null) => Held | null) | null };
     if (!see) {
       bench.writes = () => box.writes;
       sayLost({
@@ -69,17 +71,19 @@ function served() {
         bench,
         deleted,
         notices: { add: (text, options) => (shown.set((last += 1), { text, ...options }), last), dismiss: (id) => shown.delete(id) },
-        letGo: (gone) => void (letGo.push(gone), typing?.()),
-        open: (part, at) => {
+        letGo: (gone) => (letGo.push(gone), typing?.(), box.keys ? box.keys(gone) : undefined),
+        open: (part, at, left) => {
           if (part !== places.part.id) places.goTo(part);
           if (at !== null) bench.open(at);
+          lefts.push(left);
         },
-        listedWithin: 1,
+        listedWithin,
       });
     }
     let typing: (() => void) | undefined;
+    const lefts: (Left | null)[] = [];
     return {
-      kept, places, bench, deleted, treeOf, letGo, box,
+      kept, places, bench, deleted, treeOf, letGo, box, lefts,
       said: () => [...shown.values()].map((one) => one.text),
       notices: () => [...shown.values()],
       /** Presses the button of the only notice, which takes it away. */
@@ -97,8 +101,9 @@ function served() {
   };
   return {
     window,
-    /** From now on what a window sends is not there yet as the others are told of things. */
-    holds: async (from: ReturnType<typeof window>) => {
+    /** From now on what a window sends, or of that only what is kept by one name, is not there yet as the others are told of things. */
+    holds: async (from: ReturnType<typeof window>, name: string | null = null) => {
+      only = name;
       const was = globalThis.fetch;
       // Its page is known by what it sends next.
       globalThis.fetch = ((path: string, asked: { headers: Record<string, string>; body: string }) => ((slow = asked.headers['x-page']!), was(path, asked as RequestInit))) as typeof fetch;
@@ -119,9 +124,9 @@ function served() {
 const LAST = 'print("before")\nprint("after")\n';
 /** A workspace of one's own with a project of two parts, the first with two files, a folder and a lesson in it. The first window writes in
  *  two.py, the second is in the same part, and the third has another part open. */
-async function three() {
+async function three(listedWithin?: number) {
   const server = served();
-  const first = server.window();
+  const first = server.window({ listedWithin });
   await quiet();
   const space = first.places.addWorkspace('Space');
   const project = first.places.addProject('Mine');
@@ -336,10 +341,131 @@ test('what is gone with no line in the list, as by the Undo of what made it, is 
   assert.deepEqual(first.said(), [], 'and it goes as the part is back');
 });
 
+/** The box a window writes in, with the keyboard in it and the caret at a place, and the keys that come in, heard by the app's own `letGo`.
+ *  What the page draws is drawn frame by frame, by hand. */
+function writesIn(on: ReturnType<ReturnType<typeof served>['window']>, id: string, text: string, caret: number) {
+  const body = {};
+  const box = {
+    tagName: 'TEXTAREA', value: text, selectionStart: caret, selectionEnd: caret,
+    matches: () => true, getAttribute: () => null,
+    closest: (which: string) => (which === '[data-writes]' ? { getAttribute: () => id } : null),
+    blur: () => void (has = body),
+  };
+  let has: object = box;
+  const heard = new Set<(event: object) => void>();
+  let waiting: (() => void)[] = [];
+  const letting = {
+    page: { get activeElement() { return has; }, body },
+    hears: { addEventListener: (what: string, one: (event: object) => void) => void (what === 'keydown' && heard.add(one)), removeEventListener: (_: string, one: (event: object) => void) => void heard.delete(one) },
+    frame: (then: () => void) => void waiting.push(then),
+    now: () => 0,
+  } as unknown as Letting;
+  on.box.writes = id;
+  on.box.keys = (gone) => ((on.box.writes = null), lets(gone, letting));
+  return {
+    /** Keys pressed one after another; none of them does anything on the page. */
+    types: (...keys: string[]) => {
+      for (const key of keys) {
+        let does = true;
+        for (const one of [...heard]) one({ key, preventDefault: () => void (does = false), stopImmediatePropagation: () => {} });
+        assert.equal(does, false, key);
+      }
+    },
+    draws: () => {
+      for (let n = 0; n < 2; n += 1) {
+        const now = waiting;
+        waiting = [];
+        now.forEach((then) => then());
+      }
+    },
+  };
+}
+
+test('what is typed from the deletion on until its notice is drawn is there after Put it back, in its order and at the caret, and nowhere else', async () => {
+  for (const { what, name, goes } of KINDS) {
+    if (what === 'the lesson one reads') continue;
+    const on = await three(60_000);
+    const { first, second, server, part, one, two, beside } = on;
+    const keys = writesIn(first, two.id, 'print("before")\n', 'print("bef'.length);
+    await server.holds(second, 'moonforge.deleted');
+    gone(goes(on));
+    await quiet();
+    assert.deepEqual([first.said(), first.letGo.length], [[], 1], 'it is gone, and the list of what was deleted is not here yet');
+    keys.types('a', ' ', 'x', 'Backspace', 'Enter', 'b');
+    await quiet();
+    server.lets();
+    await quiet();
+    assert.deepEqual(first.said(), [lostSaid(name)]);
+    keys.types('c');
+    keys.draws();
+    keys.types('n', 'o', ' ', 'Enter');
+    const now = 'print("befa \nbcore")\n';
+    await quiet();
+    first.press();
+    await quiet();
+    assert.equal(first.bench.code!.id, two.id);
+    for (const each of [first, second]) {
+      assert.equal(each.treeOf(part).words(two.id), now, what);
+      assert.equal(each.treeOf(part).words(one.id), 'print(1)\n', what);
+    }
+    const others = first.places.workspaces.flatMap((space) => space.projects.flatMap((each) => each.parts)).flatMap((each) => first.treeOf(each).all.filter(({ id }) => id !== two.id).map(({ id }) => first.treeOf(each).words(id)));
+    assert.ok(first.places.partOf(beside.id) && others.length > 3 && !others.some((text) => /befa|bcore/.test(text)), what);
+    assert.deepEqual(first.lefts, [{ id: two.id, text: now, start: 'print("befa \nbc'.length, end: 'print("befa \nbc'.length, view: null }], 'and the caret is after the last of it');
+  }
+});
+
+test('so it is with a code cell of the page and its empty lines, a lesson’s words in their editor or on the page, and a block of code in the lesson', async () => {
+  const LESSON = 'What a loop is.\n\n```asm\nli t0, 5\n```\n\nAnd its end.\n';
+  type Way = { what: string; id: (on: On) => string; before?: (on: On) => void; box: string; caret: number; came: string; words?: string };
+  const ways: Way[] = [
+    { what: 'a code cell', id: (on) => on.two.id, box: 'print("before")\n\n\n', caret: 15, came: 'print("before")!?\n' },
+    { what: 'the lesson as a file', id: (on) => on.words.id, box: LESSON, caret: 4, came: LESSON.replace('What', 'What!?') },
+    { what: 'a block of the lesson', id: (on) => on.words.id, box: 'li t0, 5\n\n\n', caret: 8, came: LESSON.replace('5', '5!?') },
+    { what: 'words typed in before', id: (on) => on.words.id, before: (on) => void on.first.bench.keepWriting(on.words.id, null, { from: LESSON, at: 0, add: true, words: 'More' }), box: 'More', caret: 4, came: LESSON, words: 'More!?' },
+    { what: 'words just opened', id: (on) => on.words.id, box: 'And its end.', caret: 12, came: LESSON, words: 'And its end.!?' },
+  ];
+  for (const { what, id, before, box, caret, came, words } of ways) {
+    const on = await three(60_000);
+    const { first, second, server, part } = on;
+    first.bench.write(on.words.id, LESSON);
+    before?.(on);
+    const keys = writesIn(first, id(on), box, caret);
+    await quiet();
+    await server.holds(second, 'moonforge.deleted');
+    gone(second.deleted.removePlace('part', part.id));
+    await quiet();
+    keys.types('!', '?');
+    server.lets();
+    await quiet();
+    first.press();
+    await quiet();
+    assert.equal(first.treeOf(part).words(id(on)), came, what);
+    assert.deepEqual(first.bench.writingsOf(on.words.id).map((one) => one.words), words === undefined ? [] : [words], what);
+    assert.deepEqual([first.lefts[0]?.id, first.lefts[0]?.start], [id(on), caret + 2], what);
+  }
+});
+
+test('where the other window puts it back before the notice is here, what was typed until then is in it, and nothing is said', async () => {
+  const on = await three(60_000);
+  const { first, second, server, part, two } = on;
+  const keys = writesIn(first, two.id, 'print("before")\n', 0);
+  await server.holds(second, 'moonforge.deleted');
+  const undo = gone(second.deleted.remove(part, two.id));
+  await quiet();
+  keys.types('#');
+  server.lets();
+  undo();
+  await quiet();
+  keys.types('?');
+  assert.deepEqual(first.said(), []);
+  for (const each of [first, second]) assert.equal(each.treeOf(part).words(two.id), '#print("before")\n');
+});
+
 test('the page has it said in every whole window, and each box of a file, a lesson or a step says whose it is', () => {
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
   assert.match(read('./main.tsx'), /if \(!SEE\) \{\n {6}bench\.writes = \(\) => writtenAt\(document\.activeElement\);\n {6}sayLost\(\{/);
   assert.match(read('./main.tsx'), /notices: app\.toasts,\n {8}letGo,/);
+  assert.match(read('./main.tsx'), /if \(one && \(left \|\| isCode\(one\)\)\) landIn\(one\.id, left, inFront\);\n {10}else landOn\(part, inFront\);/, 'and what is put back takes the keyboard');
   const marked: readonly [string, readonly string[]][] = [
     ['./panels.tsx', ['assembly.id', 'shader.id', 'lesson.id', 'lesson.id']],
     ['./programview.tsx', ['source.id']],
