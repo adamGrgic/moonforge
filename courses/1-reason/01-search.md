@@ -1385,7 +1385,7 @@ simContract(
           }
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        const said = state.way.length ? `Weight ${state.weight}: a way of ${state.way.length - 1} steps, after taking out ${state.taken.length} squares.` : `Weight ${state.weight}: ${state.taken.length} squares taken out so far.`;
+        const said = state.way.length ? `Weight ${state.weight}: a way of ${state.way.length - 1} steps, ${state.taken.length} squares taken out.` : `Weight ${state.weight}: ${state.taken.length} squares taken out so far.`;
         c.fillText(said, left, view.height - 12);
       },
       says: (state) => `${state.taken.length} squares taken out.`,

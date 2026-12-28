@@ -94,6 +94,12 @@ test('none of it is in force in the page of one column, nor goes by the width of
   assert.match(text('./main.tsx'), /class="pg-page" ref=\{byItsRoom\}/);
 });
 
+test('in the page of one column the lesson is as narrow as the screen: the least it takes beside its output is not in force there', () => {
+  const narrow = [...text('./narrow.css').replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+  const says = narrow.filter(([, on]) => on!.trim() === ':root[data-mf-narrow] .pg-main').map(([, , what]) => what).join();
+  assert.match(says, /min-width: 0;/, `or a screen of 390 has a lesson of ${LESSON_LEAST}`);
+});
+
 test('no rule hides what a lesson comes to: only a lesson in which nothing runs, which has nothing to show, has no room under it', () => {
   const hides = rules.filter(({ on, says }) => /\.pg-(side|beside|body|part)\b/.test(on) && /display: none|visibility: hidden/.test(says));
   assert.deepEqual(hides.map(({ on }) => on), [':root:not([data-mf-narrow]) .pg-page[data-under] > .pg-side:not(:has(.pg-of))']);

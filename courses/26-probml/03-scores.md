@@ -883,7 +883,7 @@ simContract(
           c.font = '13px sans-serif';
           c.fillText(`${words[at]} ${count}`, x, bottom + 18);
         });
-        c.fillText(`temperature ${state.t}, top ${state.k}: ${state.counts.reduce((a, b) => a + b, 0)} words drawn`, 12, view.height - 12);
+        c.fillText(`temperature ${Number(state.t.toFixed(2))}, top ${state.k}: ${state.counts.reduce((a, b) => a + b, 0)} words drawn`, 12, view.height - 12);
       },
       says: (state) => `${state.counts.reduce((a, b) => a + b, 0)} words drawn.`,
     },

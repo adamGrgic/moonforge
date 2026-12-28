@@ -113,6 +113,10 @@
   overflow: auto;
   padding: 8px 12px 16px;
 }
+/* The least a lesson takes beside its output (app.css) is for a page of two: here it is as narrow as the screen. */
+:root[data-mf-narrow] .pg-main {
+  min-width: 0;
+}
 :root[data-mf-narrow] .pg-main > .nb {
   width: 100%;
   padding: 8px 14px 40px;

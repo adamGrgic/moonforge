@@ -74,7 +74,8 @@ simContract(
         }
         c.fillStyle = view.look.ink;
         c.font = '13px sans-serif';
-        c.fillText(`h = ${state.h.toPrecision(3)}: measured ${slope.toFixed(4)}; slope at x = ${state.x}: ${((3 * state.x * state.x) / 4 - 1).toFixed(4)}`, 12, view.height - 14);
+        c.fillText(`h = ${state.h.toPrecision(3)}: measured slope ${slope.toFixed(4)};`, 12, view.height - 28);
+        c.fillText(`at x = ${state.x} it is ${((3 * state.x * state.x) / 4 - 1).toFixed(4)}`, 12, view.height - 10);
       },
       says: (state) => `A step of ${state.h} to each side of ${state.x}.`,
     },
