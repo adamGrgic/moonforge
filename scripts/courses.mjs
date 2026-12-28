@@ -784,9 +784,11 @@ async function check(parts, only) {
     }
   }
   const all = programs.flatMap((one) => (given.has(one.of) ? given.get(one.of).map(({ name, lines }) => ({ ...one, given: lines, says: `${one.says}, with ${name}` })) : [one]));
-  /** What came of a program of a lesson: made ready just as the page does it, for Run or for Check. */
+  /** What came of a program of a lesson: made ready just as the app does it, for Run or for Check, and for the page with --page, else for the
+   *  computer, whose own Python is sent a line before the program (`there`). */
   const tried = async (one, code, checked) => {
-    const { text, said } = prepared(code, one, checked, one.given ?? null);
+    const ready = prepared(code, one, checked, one.given ?? null);
+    const { text, said } = (page ? null : ready.there) ?? ready;
     const came = await ran(one.file, text);
     return came && said(came);
   };
