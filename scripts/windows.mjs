@@ -1,8 +1,16 @@
-// A measure in a browser of many windows of Moonforge open at once: 1 to 7 of them, with the chat never opened and then with it opened
+// A measure in a browser of many windows of Moonforge open at once: 1 to 8 of them, with the chat never opened and then with it opened
 // in each. For each number it prints whether the last one opened, the connections held, how long until a change made in the first is
 // saved and until each other shows it, and how long until /api/app is answered. Where something waited it closes windows, one at a
-// time, until what waited to be saved is saved, and says whether anything written was lost. Then it breaks the news of one of two
-// windows, by the browser's own offline switch for that window, changes the text in the other, and says whether the first ever shows it.
+// time, until what waited to be saved is saved, and says whether anything written was lost. Then it closes the window that came first,
+// changes the text in the next, and says whether the others still hear. Last it breaks the news of two windows, changes the text in one,
+// and says whether the other ever shows it.
+//
+// It runs on a Moonforge from before the shared worker (decision 0043) and on one with it, and says which it found:
+//   - A stream the worker holds is not among what a window asks, so the connections are counted by the system's own list of them
+//     (/proc/net/tcp, on Linux), which has those of every program on this address. Where there is no such list that is said.
+//   - Without the worker the news is broken by the browser's offline switch for one window. That may not reach the worker, so with it the
+//     worker itself is ended, as a crash would end it. Where the browser does not end it, that is said, and nothing is told by it.
+//   - A server that stops and starts again is not tried here: `./moonforge stop` and `open`, on the copy, while windows are open.
 //
 //   node scripts/windows.mjs LINK    LINK as `MOONFORGE_COPY=windows ./moonforge open` prints it, on a copy that is new
 //                                    (`MOONFORGE_COPY=windows ./moonforge reset` first, where there is one)
@@ -19,9 +27,10 @@
 //
 // The browser is moonglass's headless Chromium (../moonglass/src/check/browser.mjs); nothing is fetched.
 
+import { readFileSync } from 'node:fs';
 import { launch } from '../../moonglass/src/check/browser.mjs';
 
-const MOST = 7;
+const MOST = 8;
 /** How long anything is waited for before it is said to wait, in thousandths of a second. */
 const WITHIN = 10_000;
 /** How long the server may say nothing on a stream (server/src/served.rs), and a little more: a broken one is noticed by then. */
@@ -56,7 +65,8 @@ const many = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 async function open(context, address, before = async () => {}) {
   const page = await context.newPage();
   page.setDefaultTimeout(WITHIN);
-  const one = { page, asked: new Set(), held: new Set(), opened: null, lesson: false, chat: null };
+  const one = { page, asked: new Set(), held: new Set(), opened: null, lesson: false, chat: null, chatRead: false };
+  page.on('requestfinished', (request) => (one.chatRead ||= /\/api\/ask(\?|$)/.test(request.url())));
   page.on('request', (request) => request.url().startsWith(origin) && one.asked.add(request));
   page.on('response', (response) => {
     const request = response.request();
@@ -86,10 +96,11 @@ async function toLesson(one) {
   one.lesson = true;
 }
 
-/** The chat opened, and how long until its news is followed. */
+/** The chat opened, and how long until its news is followed; with the worker, whose stream is not seen here, until it was read. */
 async function openChat(one) {
+  const isShared = (await workers()).length > 0;
   if (!(await one.page.$('.pg-ask'))) await one.page.click('.ask-button');
-  one.chat = await until(() => streams(one, 'ask') > 0, WITHIN);
+  one.chat = await until(() => streams(one, 'ask') > 0 || (isShared && one.chatRead), WITHIN);
 }
 
 /** Words no other run writes, so that what an earlier one left is not taken for this one's. */
@@ -153,12 +164,29 @@ const askApp = (one) =>
   }, WITHIN);
 
 const browser = await launch();
+const session = await browser.newBrowserCDPSession();
+/** The workers that windows share and that hold the news: none on a Moonforge from before them. */
+const workers = async () => (await session.send('Target.getTargets')).targetInfos.filter((one) => one.type === 'shared_worker' && new URL(one.url).pathname === '/news.js');
+/** The connections there are to the server now, by the system's list; null where it has none. A line of it has the address and port it is
+ *  of, then the other end, then how it stands: 01 is one that is open. */
+function connections() {
+  try {
+    const at = `:${Number(port).toString(16).toUpperCase().padStart(4, '0')}`;
+    return readFileSync('/proc/net/tcp', 'utf8').split('\n').filter((line) => {
+      const [, of, , how] = line.trim().split(/\s+/);
+      return of?.endsWith(at) && how === '01';
+    }).length;
+  } catch {
+    return null;
+  }
+}
 /** Who the first window was let in as: the link lets in once, and the windows of the later rounds are the same person's. */
 let state;
-// Still, so that what is measured is not seven windows drawing.
+// Still, so that what is measured is not eight windows drawing.
 const newContext = () => browser.newContext({ viewport: { width: 1600, height: 1000 }, reducedMotion: 'reduce', storageState: state });
 
-/** One to seven windows: from how many on something waits, null where nothing does; and what was lost of what was written. */
+/** One to eight windows: from how many on something waits, null where nothing does; what was lost of what was written; and whether the
+ *  others go on once the first is closed. */
 async function round(chat) {
   const context = await newContext();
   try {
@@ -185,11 +213,12 @@ async function round(chat) {
       const app = await askApp(windows[0]);
       const [ofKept, ofAsk] = ['kept', 'ask'].map((of) => windows.reduce((sum, one) => sum + streams(one, of), 0));
       const asked = windows.reduce((sum, one) => sum + one.asked.size, 0);
+      const [there, isShared] = [connections(), (await workers()).length > 0];
       if (last.opened === null || !last.lesson || (chat && last.chat === null) || saved === null || app === null || shown.includes(null)) from ??= count;
       const parts = [
         `the last opened ${said(last.opened)}`,
         ...(chat && last.opened !== null ? [`its chat was followed ${said(last.chat)}`] : []),
-        `${many(ofKept + ofAsk, 'connection')} held (${ofKept} for what is kept, ${ofAsk} for the chat) and ${many(asked, 'request')} waiting`,
+        `${many(ofKept + ofAsk, 'connection')} held by the windows themselves (${ofKept} for what is kept, ${ofAsk} for the chat), ${isShared ? 'the rest by the worker they share' : 'and there is no shared worker'}; ${there === null ? 'how many there are in all is not known here' : `${there} in all`}; ${many(asked, 'request')} waiting`,
         `a change was saved ${said(saved)}`,
         others.length ? `shown in the others: ${shown.map((ms) => said(ms)).join(', ')}` : 'no other window to show it',
         `/api/app answered ${said(app)}`,
@@ -200,7 +229,7 @@ async function round(chat) {
     if (from === null) console.log('Nothing waited, so no window was closed.');
     let waits = (await unsaved(context)).length;
     for (let closed = 1; from !== null; closed++) {
-      const at = windows.findIndex((one, k) => k > 0 && one.held.size);
+      const at = windows.findIndex((one, k) => k > 0 && (one.held.size || one.opened !== null));
       if (at < 0) break;
       const [gone] = windows.splice(at, 1);
       const shut = windows.filter((one) => one.opened === null);
@@ -223,11 +252,38 @@ async function round(chat) {
     const still = windows.slice(1).filter((one) => one.lesson);
     const seen = await Promise.all(still.map((one) => took(Date.now(), shows(one, marks.at(-1), WITHIN))));
     if (still.length) console.log(`Of the ${many(still.length, 'other window')} still open with the lesson, ${seen.filter((ms) => ms !== null).length} ${seen.filter((ms) => ms !== null).length === 1 ? 'shows' : 'show'} the last change`);
-    return { from, lost };
+    // The window that came first is closed: the next one writes, and the others are to hear it.
+    let goesOn = still.length > 1;
+    if (goesOn) {
+      await windows[0].page.close();
+      const { saved, shown } = await change(still[0], still.slice(1));
+      goesOn = saved !== null && !shown.includes(null);
+      console.log(`The first window closed: a change in the next was saved ${said(saved)}; shown in the others: ${shown.map((ms) => said(ms)).join(', ')}`);
+    } else console.log('The first window was not closed: too few others are open with the lesson to hear of one another');
+    return { from, lost, goesOn };
   } finally {
     await putBack(context).catch((error) => console.log(`The text was not put back: ${error.message}`));
     await context.close();
   }
+}
+
+/** With the worker: whether a window hears while it is switched offline, which is only said; then the worker ended, with a change made in
+ *  one window at once after, and whether the other showed it. Null where it could not be told. */
+async function ended(first, other, offline) {
+  await offline(true);
+  const apart = await change(other, [first]);
+  await offline(false);
+  console.log(`The first switched offline, which may not reach the worker: a change in the other was shown in it ${said(apart.shown[0])}`);
+  const were = (await workers()).map((one) => one.targetId);
+  for (const targetId of were) await session.send('Target.closeTarget', { targetId }).catch(() => {});
+  const gone = await until(async () => !(await workers()).some((one) => were.includes(one.targetId)), WITHIN);
+  if (gone === null) return (console.log('The browser did not end the worker when it was asked to: this says nothing of a worker that ends'), null);
+  const { mark, saved } = await change(other, []);
+  const shown = await took(Date.now(), shows(first, mark, EVER));
+  console.log(`The worker ended: a change made in the other after it was saved ${said(saved)}, and shown in the first ${said(shown, EVER)}`);
+  const again = await until(async () => (await workers()).length > 0, WITHIN);
+  console.log(again === null ? 'No worker is there again: each window holds its own connections now' : `A worker was there again ${said(again)}`);
+  return saved !== null && shown !== null;
 }
 
 /** The news of one window broken and let back, with a change made in another meanwhile: whether the first showed it, null where that
@@ -248,6 +304,7 @@ async function missed() {
     for (const one of [first, other]) await toLesson(one);
     const whole = await change(other, [first]);
     console.log(`Before: a change in the other was saved ${said(whole.saved)} and shown in the first ${said(whole.shown[0])}`);
+    if ((await workers()).length) return await ended(first, other, offline);
     await offline(true);
     const broke = await until(() => !streams(first, 'kept'), NOTICED);
     if (broke === null) return (console.log(`The browser's offline switch did not break its news within ${NOTICED / 1000} s: this says nothing of what is missed`), null);
@@ -276,7 +333,7 @@ try {
   const heard = await missed();
   const from = (count) => (count === null ? `not with ${MOST} or fewer` : `from ${many(count, 'window')} on`);
   console.log(`\nSomething waits: with the chat never opened, ${from(without.from)}; with it opened in each, ${from(withChat.from)}.`);
-  process.exitCode = without.from !== null || withChat.from !== null || without.lost || withChat.lost || heard !== true ? 1 : 0;
+  process.exitCode = without.from !== null || withChat.from !== null || without.lost || withChat.lost || !without.goesOn || !withChat.goesOn || heard !== true ? 1 : 0;
 } finally {
   await browser.close();
 }
