@@ -12,7 +12,7 @@ To work backwards from an answer, it keeps where every number came from. Each nu
 
 ```diagram
 across
-title: What the engine keeps of 2 * -3 + 10: each value, and the values it was made from
+title: The values of 2 * -3 + 10: each arrow runs from a value to the one made from it
 a[a: 2]:::0 --> m(-6, made by *):::1
 b[b: -3]:::0 --> m
 m --> d(4, made by +):::2
@@ -144,7 +144,7 @@ d = a.mul(b).add(c)  # 2 * -3 + 10
 table(d)
 ```
 
-## Known by which, not by what
+## The same value, or only the same number
 `every_value` lists a value once, however often it is used. It asks `last not in found`, and for a value of a class like this one that asks whether it is **the same value**. Two values that hold the same number are still two.
 
 So two sums can print the same numbers and keep different records. In `shared`, the one value `a` is used three times. In `copies`, three values each hold 2.
@@ -268,16 +268,16 @@ def uses(last, one):
 
 # Add and multiply
 ## How far it moves
-Move `a` a little, and the result moves too. Its **slope** says how many times as far: the move of the result, divided by the small move of `a`. Another name for it is the **derivative**.
+Move `a` a little, and the result moves too. Its **slope**, or **derivative**, says how many times as far: the move of the result, divided by the small move of `a`.
 
 ![A slope: how far the result moves, over how far a moved](figures/bp1-slope.svg)
 
 - `a + b`: move `a` and the sum moves just as far. For `b` too: both slopes are 1.
-- `a * b`: move `a` and the result moves `b` times as far. So the slope for `a` is `b`, and the slope for `b` is `a`.
+- `a * b`: move `a` and the result moves `b` times as far, the other way where `b` is below 0. So the slope for `a` is `b`, and the slope for `b` is `a`.
 
 A value now keeps its `slopes` as well, one for each value it was made from, in the same order.
 
-A slope can also be found by trying: move a number a little, and measure. The program does both.
+The program also finds each slope by trying (felt, in Neural networks): move a number a little, and measure.
 
 **In practice.** Comparing a slope with one found by trying is called a gradient check. Library authors use it to test the slopes they wrote for a new operation: trying is too slow for training, but simple enough to trust.
 
@@ -852,7 +852,7 @@ def guess(moves):
 
 # A longer sum by yourself
 ## Nothing filled in
-This time nothing is filled in. `add`, `mul` and `back` do nothing yet, and no comment says what goes in them. Everything they need is in the three labs before this one.
+This time nothing is filled in. `add`, `mul` and `back` do nothing yet, and no comment says what goes in them. Everything they need is in the three lessons before this one.
 
 The sum is one step longer: `(a * b + c) * f`. So `back` is called three times by hand, the last value first.
 

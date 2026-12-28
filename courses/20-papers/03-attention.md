@@ -96,7 +96,7 @@ def context(shares, states):
 
 **The problem:** no one step size suits every weight. And with more layers, even the training error got worse.
 
-**What changed:** **Adam** keeps, for each weight, a running mean of its slope and of its square, and steps by the first over the root of the second: each gets a step of its own size. A **residual** block gives `x + f(x)`: a layer learns only what to add, and an idle one does no harm. Networks went from 20 layers to 152.
+**What changed:** **Adam** keeps, for each weight, a running mean of its slope and of its square, and steps by the first over the root of the second: each gets its own step size. A **residual** block gives `x + f(x)`: a layer learns only what to add, and an idle one does no harm. Networks went from 20 layers to 152.
 
 ```diagram
 across
@@ -111,7 +111,7 @@ add --> out(x + f of x):::3
 
 **In practice.** Adam, and **AdamW**, which keeps the pull of the weights towards 0 (weight decay) apart, are the usual choice for training language models. Every block of the next lesson's Transformer wraps its attention and its small network in a way round like `block`.
 
-> **Try it.** Write `adam` and `block`. What is said over each tells how.
+> **Try it.** Write `adam` and `block`, as each says. Give `m` and `v` back uncorrected.
 
 ```python start step.py
 import math

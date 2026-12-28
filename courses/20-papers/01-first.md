@@ -457,7 +457,7 @@ learn(4000)
 
 **The problem:** reading handwritten postal codes. A network with a weight for every dot of the picture has too many to learn, and a digit one dot aside looks new to it.
 
-**What changed:** one small **window** of weights slides over the picture, the same weights at every place: a **convolution**. A stroke is found wherever it lies, with a few weights. The map it makes is shrunk, and more windows look at that. All is learned by backpropagation.
+**What changed:** one small **window** of weights, or **kernel**, slides over the picture, the same weights at every place: a **convolution**. A stroke is found wherever it lies, with a few weights. The map it makes is shrunk, and more windows look at that. All is learned by backpropagation.
 
 ```diagram
 across

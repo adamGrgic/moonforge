@@ -8,7 +8,7 @@ Last time `back` was called by hand, the last value first. Call it the other way
 
 So the rule is: **a value hands back only after every value made from it has.**
 
-The engine must find such an order by itself. It walks from the last value. At each value it first walks the values that one was made from, and only then puts it on a list. `backward` sets every grad on the list to 0, so that a second run starts afresh, and then reads the list from its end.
+The engine must find such an order by itself. It walks from the last value. At each value it first walks everything in that value's `made_from`, and only then puts the value itself on a list. `backward` sets every grad on the list to 0, so that a second run starts afresh, and then reads the list from its end.
 
 Play it, and watch the list grow.
 
@@ -983,11 +983,11 @@ def power(x, n):
 ## A step that is not straight
 Add, and multiply by a fixed number, as often as you like: what comes out is still a straight line. Most things worth learning are not straight.
 
-The simplest thing that is not is a **bend**. Below 0 it gives 0. From 0 up it gives the number as it is. Its usual name is ReLU.
+The simplest thing that is not is a **bend**. Below 0 it gives 0. From 0 up it gives the number as it is. Its usual name is ReLU: your `relu` in Neural networks.
 
 ![The bend and its slope: 0 where the line lies flat, 1 where it rises, and a corner at 0](figures/bp2-bend.svg)
 
-Its slope needs no working out. Where the line lies flat, the slope is 0. Where it rises, the result moves as far as the number: the slope is 1. Right at 0 the line has a corner. This engine takes a slope of 1 there; others take 0.
+Where the line lies flat, its slope is 0. Where it rises, the result moves as far as the number: the slope is 1. Right at 0 the line has a corner. This engine takes a slope of 1 there; others take 0.
 
 A new step is only its number, what it was made from, and its slopes. Nothing else changes.
 
@@ -1201,7 +1201,7 @@ check('to the left', lambda: _number(LEFT), 0.0)
 check('both sides', lambda: BOTH, 0.5)
 ```
 ```done
-Three answers, and each is fair: at a corner there is no slope, and an engine has to choose one. It seldom matters, since a number is hardly ever exactly 0. When it is, as the last lab of part 3 shows, the choice decides whether anything learns.
+Three answers, and each is fair: at a corner there is no slope, and an engine has to choose one. It seldom matters, since a number is hardly ever exactly 0. When it is, as the last lesson of part 3 shows, the choice decides whether anything learns.
 ```
 ```python answer
 def bend(x):
@@ -1381,7 +1381,7 @@ def backward(last):
 
 # The whole engine by yourself
 ## All four, from nothing
-This time you write the engine whole: `bend`, `back`, `order` and `backward`. Only `add` and `mul` are given, and no comment says what goes where. All of it is in the three labs before this one. Handing grads back like this is **backpropagation**.
+This time you write the engine whole: `bend`, `back`, `order` and `backward`. Only `add` and `mul` are given, and no comment says what goes where. All of it is in the three lessons before this one. Handing grads back like this is **backpropagation**.
 
 `backward` starts every grad from 0, so that a second run gives the same. And `order` must tell values apart by which they are, not by the numbers they hold: in `2 * 3 + 1 * 6` two different values hold 6, and both must be on the list.
 

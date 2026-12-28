@@ -213,7 +213,7 @@ Twenty passes was a guess. Better: stop after the first pass in which it was nev
 
 Which line it finds depends on the order the melons come in. Before you run it, decide: will the melons in the reverse order give the same line, and take as many passes?
 
-> **Then.** Write `train(points, passes)`. It begins at 0, goes through the points at most `passes` times, and stops after a pass with no mistake. It gives `w`, `b` and a list: how many times it was wrong in each pass.
+> **Then.** Write `train(points, passes)`. It begins at 0, goes through the points at most `passes` times, and stops after a pass with no mistake. It gives `w`, `b` and a list: how many times it was wrong in each pass, a pass with no mistake as 0.
 
 ```python start order.py on
 def train(points, passes):
@@ -355,7 +355,7 @@ How far is a house from a road `w · x + b = 0`? Its score `w · x + b`, divided
 
 ![How far a house is from a road: its score, divided by the length of w](figures/distance.svg)
 
-Without dividing, the same road written twice as large would seem twice as far. Run the example: one road, written two ways, and three houses.
+Without dividing, the same road written twice as large would seem twice as far. Run the example: one road, written two ways, and three houses. In it `math.hypot(*w)` is `|w|`: the star hands over the numbers of `w` one by one.
 
 ```python example far.py
 import math
@@ -1262,7 +1262,7 @@ The last step's table, each way on the fresh rows:
 
 The floor is 1, the noise in the rows. Now run this before you mend anything, and look at the weights the pull on sizes leaves. Twelve inputs are noise, so twelve weights ought to be 0. Not one is.
 
-Each step the pull moves a small weight by `pull`, and where it was nearer 0 than that, it jumps over to the other side. Next step it is pulled back. It hops around 0 for ever, and never lands there. The line chart follows one such weight.
+Each step the pull moves a small weight by `pull`, and where it was nearer 0 than that, it jumps over to the other side. Next step it is pulled back. It hops around 0 for ever. The line chart follows one such weight.
 
 ```sim
 // One weight of noise under two pulls: the price on squares shrinks it by a tenth of itself each step and never reaches 0; the pull on sizes takes the same amount each step, and without the clip it jumps past 0 and hops around it for ever. Turn the clip on, and it lands on 0 and stays.
@@ -1325,7 +1325,7 @@ simContract(
 );
 ```
 
-The mend: a pull may bring a weight to 0, never past it. Where a weight is within `pull` of 0, it becomes 0.
+The mend is the drawing's `clip`: a pull may bring a weight to 0, never past it. Where a weight is within `pull` of 0, it becomes 0.
 
 > **Then.** Mend `clip(w, pull)`, and write `zeros(w)`: how many weights are exactly 0. Run it again after the mend.
 
@@ -1413,7 +1413,7 @@ seen, checks, fresh = rows_for(SPARSE)
 ```
 
 ## When every input matters a little
-Now the same rows with another truth: all 15 inputs matter, each by a little. There is nothing to throw out.
+Now the same inputs with another truth, the weights the answers are made from: all 15 inputs matter, each by a little. There is nothing to throw out.
 
 The pull on sizes is built to say "this one is nothing", and here that is never so. The squares only shrink, and stopping early only holds back.
 
@@ -1641,8 +1641,8 @@ Write five. `points` are pairs, as before: a point, lifted already, and its +1 o
 
 - `lift(p)`: a point as `[x, y, x² + y²]`.
 - `train(points, steps, rate, price)`: the widest road's training, for points of any length.
-- `share_right(w, b, points)`: the share on its side.
-- `mast(w)`: the patch's middle, from the cut `w · lift(p) + b = 0` written as a circle.
+- `share_right(w, b, points)`: the share on its side. A score of 0 is on neither.
+- `mast(w)`: the patch's middle, as a pair, from the cut `w · lift(p) + b = 0` written as a circle.
 - `reach(w, b)`: its radius.
 
 A circle round `(mx, my)` with radius `r` is `(x - mx)² + (y - my)² = r²`. Multiplied out, it is `x² + y² - 2·mx·x - 2·my·y + mx² + my² - r² = 0`. Divide the cut by `w[2]`, and the two match term by term.
@@ -1763,7 +1763,7 @@ Three of the 60 houses reported wrongly: two said they had no signal, and one th
 
 The hinge does not need every house on its side. A house that lies pays, but the price on `w` and the 57 houses that tell the truth outweigh it. The road stays near where it was, and the liars are left on the wrong side of it, for all to see.
 
-> **Further.** Write `liars(w, b, points)`: the places in the list `points`, lifted as before and counted from 0, of those on the wrong side of the road. Train on the houses with three answers turned round, and find which.
+> **Further.** Write `liars(w, b, points)`: the places in the list `points`, lifted as before and counted from 0, of those on the wrong side of the road. The check trains on the 60 houses with three answers turned round, and asks which.
 
 ```python start liars.py on
 # Write liars here, and try it on houses of your own with a few answers turned round.

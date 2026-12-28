@@ -320,7 +320,7 @@ for turn in range(301):
 
 ```diagram
 across
-title: One thread for each number of c, walking along a row of a and down a column of b. The threads are arranged in blocks of 16 by 16
+title: One thread for each number of c, walking along a row of a and down a column of b. The threads are arranged in blocks, groups of 16 by 16
 row[A row of a]:::0 --> t(One thread):::1
 col[A column of b]:::0 --> t
 t -- the sum of their products --> n[One number of c]:::2
@@ -537,7 +537,7 @@ int main() {
 ## Only the places
 **When and where:** 2013, at Google in California. **Who:** Tomas Mikolov, Kai Chen, Greg Corrado and Jeffrey Dean.
 
-**The problem:** Bengio's places for words were good, and dear. The network over them was slow, so the texts it read stayed small.
+**The problem:** Bengio's places for words were good, but costly. The network over them was slow, so the texts it read stayed small.
 
 **What changed:** throw the network away. **Skip-gram** keeps only the places, and each word's place learns to predict the words around it. That is cheap enough to read 1.6 thousand million words in a day. And the places turned out to have directions that mean something: king less man plus woman lands nearest queen.
 

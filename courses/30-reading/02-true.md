@@ -4,11 +4,11 @@ project: reading2 | 2 · Is it true?
 # Beside what was it measured?
 A new method is measured beside an older one, its baseline. The gap between the two is the paper's result, so how the baseline was treated matters.
 
-Every method has **settings**: numbers that somebody chooses before it is run, such as how long it learns. A good one can be worth several points. Looking for it is **tuning**.
+Every method has **settings**: numbers chosen before it is run, such as how long it learns. A good one can be worth several points. Looking for it is **tuning**.
 
-A note under the made-up paper's table says that Lantern was tried with six settings, and the best was kept. Plain, Reed and Kite each had one setting, the one they came with.
+A note under the made-up paper's table says that Lantern was tried with six settings, and the best was kept. Plain, Reed and Kite each had only the one they came with.
 
-Run it. The lines are the two methods’ scores at the six settings, on Birds. The paper's gap is from the top of Lantern's line to the left end of Plain's.
+Run it. The lines are the two methods’ scores on Birds for six choices of settings, 1 to 6. The paper's gap is from the top of Lantern's line to the left end of Plain's.
 
 **In practice.** Papers call settings **hyperparameters**. A careful paper chooses them on **validation** examples: some kept apart, never those its final scores come from. Here both lists are final scores, so even with both tuned, each best was picked on the pictures it is judged on.
 
@@ -77,7 +77,7 @@ So a score in a table is one of many it could have been. A careful paper runs ea
 
 The made-up paper has an **appendix**: pages at the end for what did not fit. It lists five runs of Lantern and five of Kite on the task Leaves. The table gave the best run of Lantern, 70.2, and the first run of Kite, 69.9.
 
-Run it. Each dot is a run: say which method looks ahead.
+Run it. Each dot is a run: which method looks ahead to you?
 
 > **Try it.** Write `mean`, and see whether the means agree with you.
 
@@ -134,7 +134,7 @@ print(f'The mean of Lantern less the mean of Kite: {gap:.1f} points.')
 ```
 
 ## How far apart the runs are
-Lantern's runs alone go from 68.1 to 70.2, 2.1 apart. So a gap between one run and another smaller than that says nothing: another seed could turn it round. That is a strict rule of thumb.
+Lantern's runs alone go from 68.1 to 70.2, 2.1 apart. So a gap between two runs smaller than that says nothing: another seed could turn it round. That rule of thumb lets only large gaps pass.
 
 A mean moves less than one run does, so for means the rule is too strict. Take each run of Lantern with each of Kite: 5 times 5 is 25 pairs. Count who is ahead in each. The 25 reuse the same ten runs, so they are not 25 new tries.
 
@@ -246,7 +246,7 @@ print(f'put the means {apart:.1f} or more apart.')
 # Reading a formula
 A formula is a loop written short. The mean you wrote is x̄ = (1/n) Σ xᵢ.
 
-**Σ**, sigma, says: add up what follows, once for each i. Below it stands where i begins, above it where i ends, or to its right: Σᵢ₌₁ⁿ, said "the sum for i from 1 to n". With none, i goes over the whole list.
+**Σ**, sigma, says: add up what follows, once for each i. Below it stands where i begins, above it where i ends, or both to its right: Σᵢ₌₁ⁿ, said "the sum for i from 1 to n". With none, i goes over the whole list.
 
 **xᵢ**, said "x i", is the i-th number of x. Most papers count from 1 and programs from 0: x₁ is `x[0]`, xₙ is `x[n - 1]`.
 

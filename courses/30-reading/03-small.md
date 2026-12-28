@@ -2,7 +2,7 @@ workspace: reading | Reading an ML paper
 project: reading3 | 3 · Try it small
 
 # The claim in ten lines
-The surest way to read a paper is to try its idea yourself, small, on data you make. Many sound ideas show there too; some show only when large.
+The surest way to read a paper is to try its idea yourself, small, on data you make. Many sound ideas show even when small; some only when large.
 
 Here a thing to sort is a number from -1 to 1, and its kind is whether it is above 0. A method never sees the number. It sees a **look**: the number with **noise**, an amount above or below 0 added by chance, drawn from a seed as in part 2.
 
@@ -154,7 +154,7 @@ A paper should say, and many do not. You can find out. Take one part away, leave
 
 Here `parts` says what is switched on: `parts['clip']` for the clipping, and `parts['twice']` for the second look. So far `lantern` takes no notice of them. Without the second look, the first is all there is.
 
-First say which part you think earned the gap, and which row will fall furthest.
+First say: without which part will the score fall furthest?
 
 > **Try it.** Change `lantern` so that it clips only where `parts['clip']` is true, and takes the second look only where `parts['twice']` is true.
 
@@ -471,7 +471,7 @@ Here `roll` is a fresh draw of chance, from 0 up to 1, made for each look. A rol
 
 Decide first whether the clipping will help now.
 
-> **Try it.** Write `wild(noise, roll)`: the noise eight times as large where `roll` is below 0.1, and as it is elsewhere.
+> **Try it.** Write `wild(noise, roll)`: the noise eight times as large where `roll` is below 0.1, and unchanged at any other roll.
 
 ```python start wild.py id=reading3-wild-py
 # Chance from a seed: the same seed gives the same numbers on every run.
