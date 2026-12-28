@@ -176,7 +176,7 @@ export function Outcome({ app, bench, file, ran }: { app: MoonGlass; bench: Benc
       {shows ? (
         <section class="mf-log" aria-label="Printed">
           <h3>Printed</h3>
-          {read.words || wrong ? printed : <p class="cp-note">No text was printed.</p>}
+          {read.words || wrong || came.cut ? printed : <p class="cp-note">No text was printed.</p>}
         </section>
       ) : (
         printed
