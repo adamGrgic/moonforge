@@ -80,6 +80,23 @@ test('what the lesson comes to can be nothing wide while the page waits, and wha
   assert.doesNotMatch(side, /padding|border/);
 });
 
+test('beside the lesson, what is in the output’s column is as wide as its least and is cut off by the column while that is squeezed, so that its words do not wrap anew nor get a bar', () => {
+  const least = rules.filter(({ on, says }) => /\.pg-beside$/.test(on) && /min-width/.test(says));
+  assert.deepEqual(least, [{ on: ':root:not([data-mf-narrow]) .pg-page:not([data-under]) .pg-beside', says: `min-width: ${OUTPUT_LEAST}px;` }], 'side by side alone: not under the lesson, nor in the page of one column');
+  // It is the column's own child, with nothing between the two that would be squeezed or scroll.
+  assert.match(text('./main.tsx'), /<aside class="pg-side"[^>]*>\s*\{\(\(\) => \{\s*const Beside = drawn\.get\('context'\)!;\s*return <Beside \/>;/);
+  assert.match(text('./pageview.tsx'), /return \(\s*<div class="pg-beside"/);
+});
+
+test('Ask is not laid over the page beside it, and the tabs’ band runs on over Ask from its very edge, with Ask’s one line under it', () => {
+  const part = rules.find(({ on }) => on === "[data-page] .mg-part:has(> .mg-group[data-group='ask'])")?.says ?? '';
+  assert.match(part, /margin-left: 0;/);
+  const ask = rules.find(({ on }) => on === "[data-page] .mg-workbench .mg-group[data-group='ask']")?.says ?? '';
+  assert.match(ask, /border-left: 0;/);
+  assert.match(ask, /linear-gradient\(var\(--mf-row-tint\), var\(--mf-row-tint\)\) 0 0 \/ 100% calc\(40px/, 'or the band has a gap of 1 px where the page ends');
+  assert.equal(ask.match(/var\(--mg-line\), var\(--mg-line\)\) left calc\(40px \* var\(--mg-tall\)\) \/ 1px 100%/g)?.length, 1);
+});
+
 test('under the lesson it has two fifths of the height at most and scrolls by itself, and the lesson has the rest', () => {
   const said = (end: string) => under.find(({ on }) => on.endsWith(end))?.says ?? '';
   assert.match(said('[data-under]'), /flex-direction: column/);

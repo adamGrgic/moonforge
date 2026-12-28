@@ -4,6 +4,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import type { Dock } from '../../moonglass/src/core/dock.ts';
 import { close as closeIn, groupOf } from '../../moonglass/src/core/dock.ts';
@@ -18,6 +19,17 @@ registerHooks({
 const { pageOpening } = await import('./opening.ts');
 
 const [INDEX, ASK, TALL, PAD] = [300, 380, 640, 24];
+/** How far the kit lays Ask's part over the page beside it, which has that much more room for as long as Ask's column is there, also while that
+ *  is nothing wide: `min(clamp(0px, 1px - var(--mg-dock-edge), 1px), var(--mg-dock-rim))`, by what app.css gives the two, unless app.css
+ *  takes it away. */
+const OVER = (() => {
+  const css = readFileSync(new URL('./app.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const said = (what: RegExp) => Number(what.exec(css)?.[1]);
+  const [edge, rim] = [said(/\[data-page\] \.tpl \{[^}]*--mg-dock-edge: (\d+)px;/), said(/--mg-dock-rim: (\d+)px;/)];
+  assert.deepEqual([edge, rim], [0, 1], 'as the page has them: else what is modelled here is to be looked at again');
+  const away = /\[data-page\] \.mg-part:has\(> \.mg-group\[data-group='ask'\]\) \{[^}]*margin-left: 0;/.test(css);
+  return away ? 0 : Math.min(Math.max(0, 1 - edge), rim);
+})();
 /** The lesson: each cell its paragraphs, by how many letters each has, or a block of code, by its height. */
 const LESSON: readonly (readonly { letters?: number; high?: number }[])[] = [
   [{ letters: 24 }, { letters: 210 }, { letters: 340 }, { letters: 95 }],
@@ -60,7 +72,7 @@ function page({ wide, index = true, calm = false, anchors = false }: World) {
   let [now, ask, drawnAt] = [0, 0, 0];
   let slide: { from: number; begun: number; done: () => void } | null = null;
   const narrow = wide <= 760;
-  const room = () => (narrow ? wide : Math.max(220, wide - (index ? INDEX : 0) - ask));
+  const room = () => (narrow ? wide : Math.max(220, wide - (index ? INDEX : 0) - ask + (groupOf(dock.root, 'ask') ? OVER : 0)));
 
   // The time, by hand: a frame is 16 ms.
   let [frames, timers, nth]: [(() => void)[], Map<number, { at: number; run: () => void }>, number] = [[], new Map(), 0];
@@ -129,8 +141,8 @@ function page({ wide, index = true, calm = false, anchors = false }: World) {
     return { root, nb, sheet, lays, first: () => (lays(), first()), under: isUnder, most, gone: () => (connected = false) };
   }
 
-  let front = draws();
   let dock: Dock = pageDock();
+  let front = draws();
   const app = {
     get dock() { return dock; },
     setDock(next: Dock | ((was: Dock) => Dock)) {
@@ -271,6 +283,30 @@ test('at no moment as Ask opens or closes is the lesson wider than its room, nor
             assert.ok(w <= room && w <= Math.max(before, after), `${wide} px, the index ${index ? 'open' : 'folded'}, ${JSON.stringify(way)}, ${name}, frame ${k}: ${w} in a room of ${room}, from ${before} to ${after}`);
         }
       }
+});
+
+test('where the two just do not fit side by side with Ask closed, the output stays under the lesson at every frame of Ask’s opening and closing, and what is at the top stays', async () => {
+  const wrong: string[] = [];
+  for (const room of [758, 759])
+    for (const way of WAYS)
+      for (const [name, share] of PLACES) {
+        const one = page({ wide: room + INDEX, ...way });
+        await one.goes(300);
+        one.scroll(share * one.most());
+        await one.goes(300);
+        const before = one.at();
+        assert.deepEqual([before.room, before.under], [room, true]);
+        for (const [does, act] of [['opening', one.openAsk], ['closing', one.closeAsk]] as const) {
+          act();
+          for (let k = 0; k < 60; k++) {
+            await one.goes(16);
+            const { under, paragraph } = one.at();
+            if (!under || paragraph !== before.paragraph) wrong.push(`a room of ${room}, ${name}, ${JSON.stringify(way)}, ${does}, frame ${k}: ${under ? 'under' : 'beside'}, paragraph ${before.paragraph}, then ${paragraph}`);
+          }
+        }
+        assert.equal(one.at().room, room);
+      }
+  assert.deepEqual(wrong, []);
 });
 
 test('opened and closed many times, or closed while it still slides in, the lesson does not creep', async () => {

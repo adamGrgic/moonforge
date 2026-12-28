@@ -2458,7 +2458,7 @@ html:root {
 [data-page] .mg-workbench .mg-group[data-group='ask'] {
   border-left: 0;
   background:
-    linear-gradient(var(--mf-row-tint), var(--mf-row-tint)) 1px 0 / calc(100% - 1px) calc(40px * var(--mg-tall)) no-repeat,
+    linear-gradient(var(--mf-row-tint), var(--mf-row-tint)) 0 0 / 100% calc(40px * var(--mg-tall)) no-repeat,
     linear-gradient(var(--mg-line), var(--mg-line)) left calc(40px * var(--mg-tall)) / 1px 100% no-repeat;
 }
 /* On the page the dock keeps no room at the window's right and foot: the tabs' band and Ask reach its edge. */
@@ -2655,6 +2655,11 @@ html:root {
 .pg-main {
   min-width: min(480px, 100%);
 }
+/* What is in the column is never narrower than the column's least while the two are side by side: the column cuts it off for as long as
+   it is squeezed, and its words do not wrap anew, nor does it get a bar. */
+:root:not([data-mf-narrow]) .pg-page:not([data-under]) .pg-beside {
+  min-width: 280px;
+}
 /* Where the two do not fit side by side (under.ts, `data-under`, by the room the page has), what the lesson comes to is under it: as tall as
    it is, two fifths of the page at most, and scrolling by itself, with a line over it, as the lesson scrolls by under that line. The page
    of one column has a view for each (narrow.css), and none of this. */
@@ -2801,8 +2806,11 @@ html:root {
 }
 /* Ask comes in from the right as a drawer does: its column grows from nothing, the page giving up its room as it does, and Ask itself,
    as wide as it ends, is drawn from its right edge, so it slides in; as it closes, the same the other way (main.tsx, `closeAsk`, by an
-   animation of its own that what the dock draws again cannot take away). */
+   animation of its own that what the dock draws again cannot take away). The kit lays the second of two panels 1 px over the first, so
+   that their rims are one line; here only Ask has a line, and the page would have 1 px more room for as long as Ask's column is there,
+   enough at one width for the output to go beside the lesson and back. */
 [data-page] .mg-part:has(> .mg-group[data-group='ask']) {
+  margin-left: 0;
   overflow: hidden;
   animation: mf-ask-in var(--mg-motion-enter) var(--mg-motion-ease-enter);
 }
