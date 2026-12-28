@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { lessonOf } from './lessons.ts';
@@ -351,11 +351,20 @@ test('a time that was over is said with its number, whatever it is, and a stop f
   }
 });
 
-test('a Python program that is ended for its time has handed over what it printed and which checks had come', () => {
+test('a Python program that is ended for its time has handed over what it printed and which checks had come', async () => {
   const lab = { file: 'x.py', tests: 'check("the first", lambda: f(1), 1)\ncheck("the second", lambda: f(2), 2)' };
   const code = 'def f(n):\n    while n > 1:\n        pass\n    return n\nprint("hello")\n';
   // Nothing here has Python hand over each line by itself, as nothing does where a lesson is run.
-  const { stdout, signal } = spawnSync('python3', ['-c', joined(code, lab)], { encoding: 'utf8', env: { ...process.env, PYTHONUNBUFFERED: '' }, timeout: 2000, killSignal: 'SIGKILL' });
+  // It is ended once its first check has come, and not by the clock: a busy machine may take seconds to begin it.
+  const python = spawn('python3', ['-c', joined(code, lab)], { env: { ...process.env, PYTHONUNBUFFERED: '' }, stdio: ['ignore', 'pipe', 'inherit'] });
+  const late = setTimeout(() => python.kill('SIGKILL'), 30_000);
+  let stdout = '';
+  python.stdout.setEncoding('utf8').on('data', (more: string) => {
+    stdout += more;
+    if (stdout.includes('@ok the first\n')) python.kill('SIGKILL');
+  });
+  const signal = await new Promise((end) => python.on('close', (_, by) => end(by)));
+  clearTimeout(late);
   assert.equal(signal, 'SIGKILL', 'its second check never ends');
   assert.equal(stdout, 'hello\n@checks\n@ok the first\n');
   assert.match(answerOf(lab, timeSaid(came({ output: stdout, stopped: overOnComputer('2 seconds'), exit: null }))).says, /^It was stopped: it ran longer than 2 seconds, after the check “the first”\. /);
