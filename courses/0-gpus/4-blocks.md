@@ -135,7 +135,7 @@ There are three 9s here, at 4, 8 and 15. Which one wins depends on what a round 
 > **Then.** Make each round keep the larger, and carry its place, so that the first 9 wins: `at` ends with 4 in front.
 
 ```wgsl start largest.wgsl
-//! a = 5 1 4 0 9 1 3 1 9 7 0 4 8 1 1 9
+//! a = 5 1 4 0 9 1 5 1 9 7 5 4 8 1 1 9
 //! at = 0..15
 //! run main 1 times 4
 //! show a
@@ -154,14 +154,14 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 }
 ```
 ```expect
-a: 9 9 4 9 9 1 3 9 9 7 0 4 8 1 1 9
-at: 4 15 2 15 4 5 6 15 8 9 10 11 12 13 14 15
+a: 9 9 5 9 9 1 5 9 9 7 5 4 8 1 1 9
+at: 4 15 6 15 4 5 6 15 8 9 10 11 12 13 14 15
 ```
 ```done
 A tie is where parallel programs differ from what you meant. Saying which one wins makes the answer the same on every card, however its rounds fall.
 ```
 ```wgsl answer
-//! a = 5 1 4 0 9 1 3 1 9 7 0 4 8 1 1 9
+//! a = 5 1 4 0 9 1 5 1 9 7 5 4 8 1 1 9
 //! at = 0..15
 //! run main 1 times 4
 //! show a
@@ -175,6 +175,26 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   if (id.x >= half) { return; }
   let other = id.x + half;
   if (a[other] > a[id.x] || (a[other] == a[id.x] && at[other] < at[id.x])) {
+    a[id.x] = a[other];
+    at[id.x] = at[other];
+  }
+}
+```
+```wgsl fails tie-at-the-front-alone
+//! a = 5 1 4 0 9 1 5 1 9 7 5 4 8 1 1 9
+//! at = 0..15
+//! run main 1 times 4
+//! show a
+//! show at
+@group(0) @binding(0) var<storage, read_write> a: array<u32>;
+@group(0) @binding(1) var<storage, read_write> at: array<u32>;
+@group(0) @binding(2) var<uniform> round: u32;
+@compute @workgroup_size(16)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+  let half = 8u >> round;
+  if (id.x >= half) { return; }
+  let other = id.x + half;
+  if (a[other] > a[id.x] || (a[half] == a[id.x] && at[other] < at[id.x])) {
     a[id.x] = a[other];
     at[id.x] = at[other];
   }
@@ -922,7 +942,7 @@ What of the edge? A dot there has neighbours outside. The usual way: take the ne
 > **Try it.** Write the line inside the two loops.
 
 ```wgsl start blur.wgsl
-//! a = 27 * 0, 9, 36 * 0
+//! a = 26 * 0, 9, 37 * 0
 //! b = 64 * 0
 //! run main 1
 //! grid a 8
@@ -945,13 +965,13 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 }
 ```
 ```expect
-b: 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 0 0 0 0 0 1 1 1 0 0 0 0 0 1 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+b: 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 0 0 0 0 0 1 1 1 0 0 0 0 0 1 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
 ```
 ```done
 Other weights, other effects: edges, sharpening. You have met them as the first layer of networks that see.
 ```
 ```wgsl answer
-//! a = 27 * 0, 9, 36 * 0
+//! a = 26 * 0, 9, 37 * 0
 //! b = 64 * 0
 //! run main 1
 //! grid a 8
@@ -967,6 +987,28 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     for (var dx = -1; dx <= 1; dx++) {
       let one = clamp(at + vec2i(dx, dy), vec2i(0), vec2i(7));
       sum += a[one.y * 8 + one.x];
+    }
+  }
+  b[id.y * 8 + id.x] = sum / 9.0;
+}
+```
+```wgsl fails turned-over
+//! a = 26 * 0, 9, 37 * 0
+//! b = 64 * 0
+//! run main 1
+//! grid a 8
+//! grid b 8
+//! show b
+@group(0) @binding(0) var<storage, read> a: array<f32>;
+@group(0) @binding(1) var<storage, read_write> b: array<f32>;
+@compute @workgroup_size(8, 8)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+  let at = vec2i(id.xy);
+  var sum = 0.0;
+  for (var dy = -1; dy <= 1; dy++) {
+    for (var dx = -1; dx <= 1; dx++) {
+      let one = clamp(at + vec2i(dx, dy), vec2i(0), vec2i(7));
+      sum += a[one.x * 8 + one.y];
     }
   }
   b[id.y * 8 + id.x] = sum / 9.0;
@@ -989,7 +1031,7 @@ mid -- 3 reads a dot --> b2[Picture b]:::2
 > **Then.** Write `down`, and count its reads as `across` does. How many reads did the blur above take?
 
 ```wgsl start passes.wgsl
-//! a = 27 * 0, 9, 36 * 0
+//! a = 26 * 0, 9, 37 * 0
 //! mid = 64 * 0
 //! b = 64 * 0
 //! reads = 1 * 0
@@ -1029,14 +1071,14 @@ fn down(@builtin(global_invocation_id) id: vec3u) {
 }
 ```
 ```expect
-b: 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 0 0 0 0 0 1 1 1 0 0 0 0 0 1 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+b: 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 0 0 0 0 0 1 1 1 0 0 0 0 0 1 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
 reads: 384
 ```
 ```done
 384 reads where the blur above took 576. For a blur 11 dots wide it is 22 a dot against 121, and that is why wide blurs that can be split this way often use two passes.
 ```
 ```wgsl answer
-//! a = 27 * 0, 9, 36 * 0
+//! a = 26 * 0, 9, 37 * 0
 //! mid = 64 * 0
 //! b = 64 * 0
 //! reads = 1 * 0
@@ -1073,6 +1115,46 @@ fn down(@builtin(global_invocation_id) id: vec3u) {
     atomicAdd(&reads[0], 1u);
   }
   b[place(x, y)] = sum / 3.0;
+}
+```
+```wgsl fails turned-over
+//! a = 26 * 0, 9, 37 * 0
+//! mid = 64 * 0
+//! b = 64 * 0
+//! reads = 1 * 0
+//! run across 1
+//! run down 1
+//! grid b 8
+//! show b
+//! show reads
+@group(0) @binding(0) var<storage, read> a: array<f32>;
+@group(0) @binding(1) var<storage, read_write> mid: array<f32>;
+@group(0) @binding(2) var<storage, read_write> b: array<f32>;
+@group(0) @binding(3) var<storage, read_write> reads: array<atomic<u32>, 1>;
+fn place(x: i32, y: i32) -> u32 {
+  return u32(clamp(y, 0, 7) * 8 + clamp(x, 0, 7));
+}
+@compute @workgroup_size(8, 8)
+fn across(@builtin(global_invocation_id) id: vec3u) {
+  let x = i32(id.x);
+  let y = i32(id.y);
+  var sum = 0.0;
+  for (var dx = -1; dx <= 1; dx++) {
+    sum += a[place(x + dx, y)];
+    atomicAdd(&reads[0], 1u);
+  }
+  mid[place(x, y)] = sum / 3.0;
+}
+@compute @workgroup_size(8, 8)
+fn down(@builtin(global_invocation_id) id: vec3u) {
+  let x = i32(id.x);
+  let y = i32(id.y);
+  var sum = 0.0;
+  for (var dy = -1; dy <= 1; dy++) {
+    sum += mid[place(x, y + dy)];
+    atomicAdd(&reads[0], 1u);
+  }
+  b[place(y, x)] = sum / 3.0;
 }
 ```
 
@@ -1164,7 +1246,7 @@ Each result stands by itself, so there is a thread for each. For tables of 4096 
 
 ```wgsl start matmul.wgsl
 //! a = 1..16
-//! b = 1..16
+//! b = 2..17
 //! c = 16 * 0
 //! run main 1
 //! grid c 4
@@ -1185,14 +1267,14 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 }
 ```
 ```expect
-c: 90 100 110 120 202 228 254 280 314 356 398 440 426 484 542 600
+c: 100 110 120 130 228 254 280 306 356 398 440 482 484 542 600 658
 ```
 ```done
 Cards now have special parts that do nothing but this.
 ```
 ```wgsl answer
 //! a = 1..16
-//! b = 1..16
+//! b = 2..17
 //! c = 16 * 0
 //! run main 1
 //! grid c 4
@@ -1207,6 +1289,27 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   var sum = 0.0;
   for (var k = 0u; k < 4; k++) {
     sum += a[row * 4 + k] * b[k * 4 + column];
+  }
+  c[row * 4 + column] = sum;
+}
+```
+```wgsl fails a-with-itself
+//! a = 1..16
+//! b = 2..17
+//! c = 16 * 0
+//! run main 1
+//! grid c 4
+//! show c
+@group(0) @binding(0) var<storage, read> a: array<f32>;
+@group(0) @binding(1) var<storage, read> b: array<f32>;
+@group(0) @binding(2) var<storage, read_write> c: array<f32>;
+@compute @workgroup_size(4, 4)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+  let row = id.y;
+  let column = id.x;
+  var sum = 0.0;
+  for (var k = 0u; k < 4; k++) {
+    sum += a[row * 4 + k] * a[k * 4 + column];
   }
   c[row * 4 + column] = sum;
 }

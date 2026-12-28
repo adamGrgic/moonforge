@@ -75,3 +75,28 @@ test('what is sure to break or to mean the same is not tried, and no program has
   assert.ok(!kinds('x = min(a, b)').includes('order'));
   assert.equal(kinds('x = f(1, 2) + 3 < 4 and not 5 - 6 > min(7, 8)').length, 6);
 });
+
+const LISTS = '@group(0) @binding(0) var<storage, read_write> out: array<u32, 4>;\n@group(0) @binding(1) var<storage, read_write> two: array<u32, 4>;\n';
+test('an answer in WGSL is changed in its own ways, in its //! lines too, and never in a remark or in what it begins with', () => {
+  const made = (line) => new Set(['a', 'b', 'c', 'd', 'e', 'f'].flatMap((id) => changesOf({ id, start: LISTS, answer: LISTS + line, file: 'a.wgsl' }, 99)).map(({ kind, after }) => `${kind}: ${after}`));
+  const has = (line, ...wanted) => wanted.forEach((one) => assert.ok(made(line).has(one), `${one} is not among ${[...made(line)].join('; ')}`));
+  has('if (a < b && c == d) { }', 'bound: if (a <= b && c == d) { }', 'logic: if (a < b || c == d) { }', 'equal: if (a < b && c != d) { }');
+  has('out[id.x] = f(a, 4u);', 'seat: out[id.y] = f(a, 4u);', 'name: two[id.x] = f(a, 4u);', 'order: out[id.x] = f(4u, a);', 'number: out[id.x] = f(a, 5u);', 'left out: (left out)');
+  has('let x = 0.3 - y;', 'number: let x = 0.45 - y;', 'sign: let x = 0.3 + y;');
+  has('atomicMin(&a, b);', 'least: atomicMax(&a, b);');
+  has('//! a = 7', 'number: //! a = 8', 'number: //! a = 6');
+  assert.deepEqual([...made('// 1 < 2')], []);
+  assert.ok(![...made('let x = a;')].some((one) => one.startsWith('left out')), 'nothing runs without a name that is used');
+});
+
+test('a change that a check of WGSL lets through is named as one of Python is, and --most says how many are tried', () => {
+  const small = (threads) => {
+    const start = `//! run main ${threads}\n//! show out\n//! out = 4 * 0\n@group(0) @binding(0) var<storage, read_write> out: array<u32, 4>;\n@compute @workgroup_size(1)\nfn main(@builtin(global_invocation_id) id: vec3u) {\n}`;
+    const answer = start.replace(/\}$/, '  if (id.x < 2u) { out[id.x] = 7u; }\n}');
+    return `# Small\n\nWords.\n\n> **Try it.** Write it.\n\n${fence('wgsl start small.wgsl', start)}${fence('expect', 'out: 7 7 0 0')}${fence('wgsl answer', answer)}\n`;
+  };
+  // With two threads there is none that `<=` would let in.
+  const said = weakly({ '1.md': course('lets', 'Lets', small(2)), '2.md': course('catches', 'Catches', small(4)) }, '--most', '99');
+  assert.match(said, /^lets1-small, line 7 of its answer, bound:\n {2}- if \(id\.x < 2u\).*\n {2}\+ if \(id\.x <= 2u\)/m);
+  assert.match(said, /^catches \| Catches: 1 programs, \d+ changes tried, 0 called right$/m);
+});

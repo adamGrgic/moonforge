@@ -11,8 +11,13 @@
 //                                             A lesson in CUDA is run by its compiler where that is here, else by its stand-in in C++, and
 //                                             where there is no compiler at all as the page runs it (runners/c/node.mjs), which the last
 //                                             lines say. An answer that takes over five seconds so is warned of too
-// courses.mjs weak <folder…> [--only words]   tries slightly wrong answers of the lessons in Python, and says which their checks call right
-//                                             (scripts/weak.mjs): a measure, which fails nothing
+//                                             A lesson in WGSL is run by a reader of it (scripts/wgsl.mjs) and not on a card, once with its
+//                                             threads first to last and once last to first: an answer is right only where it is both ways.
+//                                             What is more than the reader takes is counted as not run, and why is said
+// courses.mjs weak <folder…> [--only words] [--most n]
+//                                             tries slightly wrong answers of the lessons in Python and in WGSL, six of a program or as many
+//                                             as --most says, and says which their checks call right (scripts/weak.mjs): a measure, which
+//                                             fails nothing
 // courses.mjs earlier <folder>                writes turned/earlier.json in that folder of courses, from git's history and the files as they
 //                                             are: every text that each lesson, and each that was turned into another, shipped with
 //                                             (scripts/earlier.mjs), and src/course/ownearlier.ts for the app's own lessons. Run from the
@@ -122,6 +127,7 @@ import { dataLines, needIn } from '../src/hall/data.ts';
 import { hallProblems, rolesOf } from '../src/hall/file.ts';
 import { handedOver, roleStep } from '../src/hall/measured.ts';
 import { bracedIn, bracesOf, named as withNames } from '../src/hall/named.ts';
+import { eitherWay, runApart as readApart } from './wgsl.mjs';
 import { faultsOf, numberOf, seriesFaults } from '../src/names.ts';
 import { exceptionIn, placeholdersIn } from './placeholders.mjs';
 import { diagramProblem, FIGURE_MOST, FIGURE_TYPES, figuresIn, inkedSvg, learnIn, simProblems, svgAddress, visualsIn, withoutVisuals } from '../src/visuals.ts';
@@ -509,8 +515,14 @@ const building = (() => {
     give: () => (waiting.length ? waiting.shift()() : (free += 1)),
   };
 })();
+/** What came of each program in WGSL, by its words: the reader does the same each time, so none is run twice. */
+const readOnce = new Map();
 async function ran(file, code) {
   const ending = /\.([a-z]+)$/.exec(file)?.[1];
+  if (ending === 'wgsl') {
+    if (!readOnce.has(code)) readOnce.set(code, building.take().then(() => readApart(code, { seconds: SECONDS }).finally(building.give)));
+    return readOnce.get(code);
+  }
   if (isTurned(ending)) {
     const { runApart } = await import('../runners/c/node.mjs');
     await building.take();
@@ -620,8 +632,8 @@ export function hintsWrong(one) {
   });
 }
 
-/** What is wrong with a shader of a lesson: one that does not compile, and one whose check is right as it begins or not right with its
- *  answer. Each is drawn only at the dots its check looks at, at each time it asks for. */
+/** What is wrong with a shader of a lesson: one that does not compile, and one whose check is right as it begins, not right with its
+ *  answer, or right with one that must fail. Each is drawn only at the dots its check looks at, at each time it asks for. */
 export async function shaderWrong(one) {
   const { shaderOf, dotsOf } = await import('./glsl.mjs');
   const { givenFor } = await import('../src/shader.ts');
@@ -656,6 +668,11 @@ export async function shaderWrong(one) {
   if (judge(seen(start)).right) out.push('is right as it begins');
   const said = judge(seen(answer));
   if (!said.right) out.push(`its answer is not right: ${said.says}`);
+  for (const { name, code } of one.fails ?? []) {
+    const [drawn, breaks] = read(code, `"${name}"`);
+    if (breaks) out.push(`"${name}" must be drawn and not be right, and it breaks: ${breaks}`);
+    else if (judge(seen(drawn)).right) out.push(`"${name}" is right, and must fail`);
+  }
   return out;
 }
 
@@ -822,6 +839,10 @@ async function check(parts, only) {
     return came && said(came);
   };
   let [unrun, slowest, waiting] = [0, [0, ''], 0];
+  /** Whether what came is the answer: of a program in WGSL, whether it is in both the ways it was run. */
+  const judgedOf = (one, came) => eitherWay((each) => answerOf(one, each), came);
+  /** The programs in WGSL that the reader ran, whether the answer of each was right, and why each that it could not run was not. */
+  const [byReader, beyond] = [[], []];
   /** Every answer the page's Python ran: which, whether it was right, and how long it took. */
   const paged = [];
   const began = performance.now();
@@ -846,6 +867,16 @@ async function check(parts, only) {
         if (!one.example) unrun += 1;
         continue;
       }
+      if (endingOf(one.file) === 'wgsl') {
+        // Where its beginning or its answer is more than the reader takes, nothing is said of the lesson but that.
+        const why = first.beyond ?? (one.answer && (await tried(one, one.answer, true)).beyond);
+        if (why) {
+          if (isJudged(one) && !one.answer) say('has checks and no answer to hold them to');
+          beyond.push(`${one.says}: ${why}`);
+          continue;
+        }
+        byReader.push({ isJudged: isJudged(one) });
+      }
       if (first.ms > slowest[0]) slowest = [first.ms, one.says];
       const hopes = isJudged(one);
       // Where the fault is the lesson, it may break as it begins; an example is shown to be run, and never breaks.
@@ -859,10 +890,10 @@ async function check(parts, only) {
         continue;
       }
       const [before, after] = await Promise.all([tried(one, one.start, true), tried(one, one.answer, true)]);
-      if (answerOf(one, before).right) say('is right as it begins');
+      if (judgedOf(one, before).right) say('is right as it begins');
       /** Says what is wrong with a right answer, called `which`: that it is not right, or that it hands over no good result where it is to. */
       const held = (which, came) => {
-        const said = answerOf(one, came);
+        const said = judgedOf(one, came);
         if (inPage(one.file)) paged.push({ says: `${one.says}: ${which}`, right: said.right, ms: came.ms });
         if (isTurned(endingOf(one.file))) byTurning.push({ says: `${one.says}: ${which}`, right: said.right, ms: came.ms });
         if (!said.right) return say(`${which} is not right: ${said.says}`);
@@ -874,7 +905,7 @@ async function check(parts, only) {
       for (const { name, code } of one.others ?? []) held(`its answer "${name}"`, await tried(one, code, true));
       for (const { name, code } of one.fails ?? []) {
         const came = await tried(one, code, true);
-        if (answerOf(one, came).right) say(`"${name}" is right, and must fail`);
+        if (judgedOf(one, came).right) say(`"${name}" is right, and must fail`);
         // One that breaks is turned away for that, and shows nothing of what the check lets through.
         else if (came.exit !== 0) say(`"${name}" must run and not be right, and it breaks: ${came.stopped ?? came.errors.trim().split('\n').at(-1)}`);
       }
@@ -895,9 +926,14 @@ async function check(parts, only) {
     const five = [...paged].sort((one, other) => other.ms - one.ms).slice(0, 5).map(({ says, ms }) => `${says} ${seconds(ms)}`);
     console.log(`In the page, by ${page.named()}: ${paged.filter(({ right }) => right).length} of ${paged.length} answers right, all of it in ${seconds(performance.now() - began)}.${five.length ? ` The slowest: ${five.join(', ')}.` : ''}`);
   }
+  for (const one of beyond.sort()) console.log(`not run here: ${one}`);
+  if (byReader.length || beyond.length) {
+    const judged = byReader.filter((one) => one.isJudged).length;
+    console.log(`The WGSL was run by a reader of it (scripts/wgsl.mjs), with its threads first to last and last to first, and not on a card: ${byReader.length} programs, ${judged} of them with an answer to hold.`);
+  }
   const steps = programs.filter((one) => one.id !== undefined && !one.example).length - lessons.length;
   const examples = programs.filter((one) => one.example).length;
-  console.log(`${lessons.length} lessons${steps || examples ? `, with ${[steps && `${steps} steps after their first`, examples && `${examples} examples`].filter(Boolean).join(' and ')},` : ''} in ${parts.length} parts, ${wrong.length} wrong${astray.length ? `, ${astray.length === 1 ? 'one name strays' : `${astray.length} names stray`} from the convention (a warning)` : ''}${unrun ? `, ${unrun} not run: nothing here runs their language` : ''}. The slowest: ${slowest[1]}, ${Math.round(slowest[0])} ms.`);
+  console.log(`${lessons.length} lessons${steps || examples ? `, with ${[steps && `${steps} steps after their first`, examples && `${examples} examples`].filter(Boolean).join(' and ')},` : ''} in ${parts.length} parts, ${wrong.length} wrong${astray.length ? `, ${astray.length === 1 ? 'one name strays' : `${astray.length} names stray`} from the convention (a warning)` : ''}${unrun ? `, ${unrun} not run: nothing here runs their language` : ''}${beyond.length ? `, ${beyond.length} in WGSL not run: more than its reader takes` : ''}. The slowest: ${slowest[1]}, ${Math.round(slowest[0])} ms.`);
   process.exitCode = wrong.length ? 1 : 0;
 }
 
@@ -951,8 +987,13 @@ if (process.argv[1]?.endsWith('courses.mjs')) {
     }
     if (ready) await check(partsIn(folders), at < 0 ? '' : rest[at + 1]);
   } else if (way === 'weak') {
+    const asked = rest.indexOf('--most');
+    const [, most] = asked < 0 ? [] : rest.splice(asked, 2);
     const at = rest.indexOf('--only');
-    await (await import('./weak.mjs')).weak(partsIn(at < 0 ? rest : rest.slice(0, at)), at < 0 ? '' : rest[at + 1], { ran, factoriesOf });
+    if (asked >= 0 && !(Number(most) >= 1)) {
+      console.error('--most needs how many changes of a program are tried: courses.mjs weak <folder…> --most 20');
+      process.exitCode = 2;
+    } else await (await import('./weak.mjs')).weak(partsIn(at < 0 ? rest : rest.slice(0, at)), at < 0 ? '' : rest[at + 1], { ran, factoriesOf, ...(most ? { most: Number(most) } : {}) });
   } else if (way === 'earlier' && rest.length === 1) {
     const [folder] = rest;
     const now = partsIn([folder]).flatMap(({ part }) => part.lessons).map((one) => one.id);
@@ -972,7 +1013,7 @@ if (process.argv[1]?.endsWith('courses.mjs')) {
     if (own) console.log(`${Object.keys(own).length} of the app's own lessons, in ${writeOwnEarlier(own)}`);
     process.exitCode = missing.length ? 1 : 0;
   } else {
-    console.error('courses.mjs pack <index.json> <folder…>, courses.mjs check <folder…> [--only words] [--page folder], courses.mjs weak <folder…> [--only words], or courses.mjs earlier <folder>');
+    console.error('courses.mjs pack <index.json> <folder…>, courses.mjs check <folder…> [--only words] [--page folder], courses.mjs weak <folder…> [--only words] [--most n], or courses.mjs earlier <folder>');
     process.exitCode = 2;
   }
 }
