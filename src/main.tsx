@@ -1056,8 +1056,8 @@ const app: Template = {
       if (!plus) return;
       const pages = groups(app.dock.root).find((one) => one.tabs.some((tab) => tab === 'notebook' || isBlank(tab)));
       if (paged() && pages && plus.closest<HTMLElement>('[data-group]')?.dataset.group === pages.id) return tabbing.add();
-      const { left, bottom } = plus.getBoundingClientRect();
-      app.menus.show('panels', { x: left, y: bottom + 2 }, plus.closest<HTMLElement>('[data-group]')?.dataset.group ?? null, plus.matches(':focus-visible'), { from: plus });
+      const { left, top, width, height } = plus.getBoundingClientRect();
+      app.menus.show('panels', { left, top, width, height }, plus.closest<HTMLElement>('[data-group]')?.dataset.group ?? null, plus.matches(':focus-visible'), { from: plus });
     } });
     const choose = (id: typeof sky) => {
       sky = id;
@@ -1123,8 +1123,8 @@ const app: Template = {
             Ask
           </AskButton>
           <button type="button" class="mg-control mg-button quiet" aria-label="Open in another window" aria-haspopup="menu" {...tooltip('Open in another window')} onClick={(event) => {
-            const { left, bottom } = event.currentTarget.getBoundingClientRect();
-            app.menus.show('apart', { x: left, y: bottom + 2 }, null, event.currentTarget.matches(':focus-visible'), { from: event.currentTarget });
+            const { left, top, width, height } = event.currentTarget.getBoundingClientRect();
+            app.menus.show('apart', { left, top, width, height }, null, event.currentTarget.matches(':focus-visible'), { from: event.currentTarget });
           }}>
             <Sign of="M6.5 3.5h-4v10h10v-4M9 2.5h4.5v4.5M13.5 2.5l-6 6" />
           </button>
