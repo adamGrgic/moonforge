@@ -99,11 +99,11 @@ You cannot look inside a model. You can ask it where an answer is from. A **sour
 
 A model makes up a source as easily as an answer. Three of the five below are made up. One names a note that does not exist. One names a real note that does not hold those words. One gives no quote at all.
 
-So a source is worth something only when it is looked up. A program can do that, each time.
+So a source is worth something only when it is looked up. A program can, each time.
 
 **In practice.** In the court case *Mata v. Avianca*, lawyers filed references to cases a chat model had invented. The court asked for copies of the decisions.
 
-> **Try it.** Write `found`: `True` only where the quote is more than spaces, the note exists, and the note holds the quote.
+> **Try it.** Write `found`: `True` only where the quote is more than spaces, the note exists, and the note holds the quote as it stands, spaces at its ends too.
 
 ```python start from.py id=inject1-from-py
 # The notes of a shop. They are all that the stand-in may answer from.
@@ -359,7 +359,7 @@ print('@bars sent-and-held-back', [sent, held])
 ```
 
 ## Right number, wrong place
-`strange` passes a sentence whose numbers all belong to the parcel, even where they stand in the wrong places: 4 pens in 3 days, of a parcel of 3 pens in 4 days. Each number has a word after it that says what it counts.
+`strange` passes a sentence whose numbers all belong to the parcel, even where they stand in the wrong places: 4 pens in 3 days, of a parcel of 3 pens in 4 days. Each number has a word after it that says what it counts. The pattern in the notes knows only `pens`, `cents` and `days`: `1 pen` and `1 day` it does not see.
 
 > **Then.** Write `misplaced(text, one)`: of `pens`, `cents` and `days`, each word whose number in the text is not the parcel's. A word with no number before it is left out.
 

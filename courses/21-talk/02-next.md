@@ -115,9 +115,9 @@ print(write('the', 12))
 ## A whole reply
 The chance of a reply is the chance of each of its words after the one before, multiplied: the first word is given. Every word is a guess on top of the guesses before it.
 
-Taking the likeliest word each time need not give the likeliest reply. Which is likelier here: what `write` wrote in six words, or "the dog ran to the cat"? Decide, then run.
+Taking the likeliest word each time is called **greedy**. It need not give the likeliest reply. Which is likelier here: what `write` wrote in six words, or "the dog ran to the cat"? Decide, then run.
 
-> **Then.** Write `reply_chance(words)`: the chance of each word after the one before, multiplied. `words[1:]` is the list without its first word: go through that, and keep the word before in a name of its own.
+> **Then.** Write `reply_chance(words)`: the chance of each word after the one before, multiplied. `words[1:]` is the list without its first word: go through that, and keep the word before in a name of its own. `FOLLOWS.get(before, {})` is that word's row, or an empty one where it has none.
 
 ```python start reply.py on
 # A reply's chance, word by word: FOLLOWS[before] is the row, and chances(row)[word] its chance.
@@ -196,11 +196,11 @@ for reply in [write('the', 6), 'the dog ran to the cat', 'the moon sang']:
 ## The dial
 Always taking the likeliest word goes round in circles. So the next word is **drawn** by its chance, called **sampling**, as with a dice that is not fair: a word with a chance of 0.5 comes up half the time.
 
-**Temperature** is a dial that changes the chances before the draw. At 1 they stay as they are. Below 1 the likeliest gets likelier, and near 0 the likeliest is always taken. Above 1 the chances come closer together, and unlikely words get their turn.
+**Temperature** is a dial that changes the chances before the draw. At 1 they stay as they are. Below 1 the likeliest gets likelier, and near 0 it is always taken. Above 1 the chances come closer together, and unlikely words get their turn.
 
-Its output steps through five settings.
+Its output steps through five settings. In the program, `None` means no value yet, and `math.inf` is infinity.
 
-The last line is for your own setting. After `the`, the cat has a chance of 0.5. Which way must the dial go for it to pass 0.8? Decide, then run.
+The last line is your setting. After `the`, the cat's chance is 0.5. Which way must the dial go for it to pass 0.8? Decide, then run.
 
 **In practice.** A model's temperature setting changes how much variety you get. Try asking for several titles for the same story at two different temperatures.
 
@@ -367,7 +367,7 @@ check('at 0 and next to it the likeliest is sure', lambda: [to_six_places(heated
 check('the table is as it was', lambda: to_six_places(chances(FOLLOWS['the'])), {'cat': 0.5, 'dog': 0.3, 'mat': 0.15, 'moon': 0.05})
 ```
 ```done
-Down, towards 0. Cold, it writes the likeliest continuation over and over, which can still be wrong. Hot, it says anything. The dial belongs to softmax, the sum that makes scores into chances. Here it is a dial to turn, and Probability for ML is the course that takes it apart.
+Down, towards 0. Cold, it writes the likeliest continuation over and over, which can still be wrong. Hot, it says anything. The dial belongs to softmax, the sum that makes scores into chances. A model gives each word a score, any number: a higher one means a likelier word. Here there is only a dial to turn, and Probability for ML is the course that takes it apart.
 ```
 ```python answer
 import math
@@ -557,11 +557,11 @@ for temperature in [0.1, 0.5, 1, 2, 10]:
 
 # Only the likeliest few
 ## The likeliest k
-A high temperature lets unlikely words in, and some of them are silly. A second setting keeps those out. It is called **top-k**: only the `k` likeliest words stay. Every other word gets a chance of 0, and those that stay are divided by their sum, so that they add up to 1 again.
+A high temperature lets unlikely words in, some of them silly. A second setting, **top-k**, keeps those out: only the `k` likeliest words stay. The others are still in the row, at 0, and those that stay are divided by their sum, to add up to 1 again.
 
 With `k` at 1 the likeliest is always taken. With `k` as large as the table nothing changes. In between there is still variety, and never the word that fits worst.
 
-A setting called **top-p** does nearly the same: it keeps the fewest words whose chances together reach `p`.
+A setting called **top-p** does nearly the same: it keeps the fewest words whose chances together reach `p`: a limit, not a word's chance.
 
 Run it. The temperature is 2, and the three texts are the same still: whatever `k` is, every word stays.
 
@@ -867,7 +867,7 @@ for word in ['the', 'sat', 'and']:
 ## Seeded
 The next word is drawn by chance, so the same question may get another reply each time. That is good for a story, and bad when you test a program, or look for why it went wrong yesterday.
 
-A computer's chance is made up. Its dice works every roll out from one number it begins with, the **seed**. From the same seed come the same rolls in the same order, and so the same text.
+A computer's chance is made up. Its dice works every roll out from one first number, the **seed**. From the same seed come the same rolls in the same order, so the same text.
 
 Nothing of `written` is written for you: this lab ends the part, and needs all of it. The chances of a row, the temperature, the likeliest few, and a dice begun from the seed.
 
@@ -884,7 +884,7 @@ heated -- top-k or top-p --> few(The likeliest few):::3
 few -- a roll of the dice --> word{The next word}:::4
 ```
 
-> **Try it.** Write `written`: twelve words that begin with `the`, each drawn with these three settings.
+> **Try it.** Write `written`: twelve words that begin with `the`, each drawn with this `seed`, `temperature` and `k`.
 
 ```python start seed.py id=talk2-seed-py
 import math

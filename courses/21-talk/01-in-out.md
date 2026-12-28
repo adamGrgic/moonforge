@@ -4,11 +4,11 @@ joins: ai | Building with AI
 
 # Reading a program
 ## Read it from the top
-Every lab of this course is a short program in Python, a language much used for work with models. You change a little of it and run it, and a check says whether it is right. It helps to have written a little code before. This lab shows how these programs read.
+Every lab here is a short program in Python, a language much used with models. You change a little and run it, and a check says whether it is right. It helps to have written a little code. This lab shows how it reads.
 
-A program is read from the top. What stands after `#` is a note for you, which the computer skips. The notes in this one say what each kind of line does.
+A program is read from the top. After `#` stand notes for you, which the computer skips. Here they say what each kind of line does. A line **set in**, or indented, begins with spaces, and belongs to a line above it that ends with `:`. `len` of a text counts its letters, and `''` is a text with nothing in it.
 
-The six words of its sentence are all as long as each other. Which will it call the longest? Decide, then run.
+The sentence has six words, equally long. Which will it call the longest? Decide, then run.
 
 **In practice.** Code is read far more often than written. Notes tell whoever reads it next why a line is there.
 
@@ -70,6 +70,8 @@ A loop may keep more than one value as it goes. `longest` kept the best word so 
 
 Every lab ahead adds something up this way: tokens, dollars, answers that were right.
 
+Keep `return` as far in as `for`. Set in further, it would end the loop at its first round.
+
 How many of the six words have three letters or more? Decide, then run. Until you have written `count`, it says 0. In most labs ahead, too, what the program prints is wrong until your part is written.
 
 > **Then.** Write `count(items, size)`: how many words of the list have at least `size` letters.
@@ -125,13 +127,15 @@ print('Words of four letters or more:', count(words, 4))
 
 <!-- cell -->
 
-That is nearly all the Python this course asks for: names, lists, functions, loops and `if`. Where a lab uses something new, its notes say so beside it.
+That is nearly all the Python this course asks for: names, lists, functions, loops and `if`. Where a task needs something new, the lab's words or its notes say so.
+
+Two things stand in the next lab already. `while` does the lines set in under it again and again, as long as what it asks is true. And a printed line that begins with `@bars` is drawn, as bars. So are `@line`, as a line, and `@grid`, as a grid.
 
 # Tokens, not letters
 ## Cut by a table
 A language model is a program that writes text: the kind you chat with. It reads neither letters nor words. First your text is cut into **tokens**: pieces from a table that never changes.
 
-A word that is written often is often one token. A rare word is cut into smaller pieces that are in the table, or into letters where none fits. A real table has about a hundred thousand pieces, spaces among them. This one has ten, and no spaces.
+A common word is often one token. A rare word is cut into smaller pieces of the table, or into letters where none fits. A real table has about a hundred thousand pieces, spaces among them. This one has ten, and no spaces.
 
 Everything about a model is counted in tokens: how much it can read, and what you pay.
 
@@ -149,7 +153,7 @@ li --> ev(ev):::2
 ev --> able(able):::3
 ```
 
-> **Try it.** Add one piece to `TABLE` so that `unbelievable` is cut into fewer tokens, and run it again.
+> **Try it.** Add one piece to `TABLE` so that `unbelievable` is cut into fewer tokens. Without a comma between them, two texts become one.
 
 ```python start tokens.py id=talk1-tokens-py
 # The pieces this model knows. Add yours at the end, after a comma.
@@ -512,11 +516,11 @@ print('It says:', model(kept))
 
 # What a reply costs
 ## Pay by the token
-A model reached over the internet is usually paid for by the token. Here there are two prices, each for a million tokens: one for the tokens you send, the **input**, and a higher one for the tokens it writes, the **output**. These prices are made up.
+A model reached over the internet is usually paid for by the token. Here there are two prices, both made up, each for a million tokens: one for the tokens you send, the **input**, and a higher one for those it writes, the **output**.
 
-This chat sends the whole conversation again with every question, as far as it fits in `INPUT_BUDGET`: the window, less the room kept for the reply. So a turn pays for the turns before it once more.
+This chat sends the whole conversation again with every question, as far as it fits `INPUT_BUDGET`: the window, less the room kept for the reply. So each turn pays for those before it again.
 
-Nothing of `cost` is written for you. It needs `cut` and `seen` from the two labs before.
+Nothing of `cost` is written for you. It needs `cut` and `seen` from the two labs before. Give dollars: the check shows millionths of one.
 
 Once `cost` is right, will the line climb through all twelve turns? Decide, then run.
 

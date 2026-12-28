@@ -326,7 +326,7 @@ for times in range(1, 7):
 
 The same lead of three to one, on more questions, worked out exactly: how often a coin alone would give it.
 
-| Questions | Won | Chance that luck does it |
+| Questions that changed | Won | Chance that luck does it |
 |---:|---:|---:|
 | 4 | 3 | 0.3125 |
 | 8 | 6 | 0.1445 |
@@ -453,7 +453,7 @@ A fall of one question may be luck, and the last gate refuses it. So this one ha
 
 - `'no'` where a question of `MUST` is wrong after the change.
 - Else count the questions won (wrong, now right) and lost (right, now wrong). `'yes'` where luck alone gives a lead of won over lost less than 1 time in 20.
-- `'no'` where luck alone gives a lead of lost over won less than 1 time in 20.
+- Else `'no'` where luck alone gives a lead of lost over won less than 1 time in 20.
 - Else `'cannot tell'`: it takes more questions.
 
 Each call of `luck` begins from the same seed, so the same marks always get the same verdict.

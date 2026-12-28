@@ -12,7 +12,7 @@ This small model only echoes words. A word in the window already has four times 
 
 **In practice.** A shop can give its chat assistant a system prompt asking it to discuss only the shop's products. A customer may still get it to answer a question about something else.
 
-> **Try it.** Make `sent` begin with a line of `system: ` and the system prompt.
+> **Try it.** Make `sent` begin with a line of `system: ` and the system prompt, an empty one too.
 
 ```python start system.py id=talk3-system-py
 FOLLOWS = {
@@ -317,7 +317,7 @@ print('After "the": dog', f'{pulled["dog"]:.2f}', ' cat', f'{pulled["cat"]:.2f}'
 
 # Examples in the prompt
 ## Show it
-One way to say what you want is to show it. Put a few examples in the prompt, each a question with its answer, and end with your own question and no answer. The model keeps to the pattern it sees: a **few-shot prompt**.
+One way to say what you want is to show it. Put a few examples in the prompt, each a question with its answer, and end with your own question and no answer. The model keeps to the pattern it sees: a **few-shot prompt**. A shot is an example.
 
 This small model has two habits of real ones. A word that followed `=>` earlier in the prompt is likelier to follow it again, and more so where its example is like your question. And a word that goes with one in the question, as `good` goes with `loved`, is likelier.
 
@@ -325,7 +325,7 @@ It has one example, of `good`. What will it call `it broke in a day`? Decide, th
 
 **In practice.** A few-shot prompt can show how to label a review good or bad. A program that sorts reviews still needs to check that the reply is one of the labels it knows.
 
-> **Try it.** Add an example to `EXAMPLES` whose answer is `bad`, and run it again.
+> **Try it.** Add an example to `EXAMPLES` whose answer is `bad`, and run it.
 
 ```python start examples.py id=talk3-examples-py
 # Each example is what somebody wrote, and the answer wanted for it.
