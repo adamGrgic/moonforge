@@ -89,6 +89,8 @@ export interface ProgramLab extends Common {
   hall?: Need;
   /** Lines it has to print, in this order. */
   expect?: string[];
+  /** Lines it has to print in any order, each exactly as often as it stands here. */
+  anyOrder?: string[];
   /** What is said once it is right, in Markdown: a line, as one of the lesson. */
   done?: string;
 }

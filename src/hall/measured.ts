@@ -42,10 +42,11 @@ export const measuredOf = (lesson: string): string => `moonforge.measured.${less
  *  lesson's, is run as it is. */
 export const givenFor = (factory: HallFile | null, name: string, hall: Need | undefined): Given | null => (factory && hall && endingOf(name) === 'py' ? dataLines(factory, hall) : null);
 /** What a check of this code is of: `given` is what the lesson works on (`dataLines`), null where that is nothing. */
-export const boundTo = (code: string, { tests, expect, hall }: Pick<ProgramLab, 'tests' | 'expect' | 'hall'>, given: Given | null): Bound => ({
+export const boundTo = (code: string, { tests, expect, anyOrder, hall }: Pick<ProgramLab, 'tests' | 'expect' | 'anyOrder' | 'hall'>, given: Given | null): Bound => ({
   code: revisionOf(code),
   data: revisionOf(given ? `${given.first}\n${given.second}` : ''),
-  check: revisionOf(JSON.stringify([hall?.step, tests, expect])),
+  // A check with no lines in any order is the one it was before there were such.
+  check: revisionOf(JSON.stringify([hall?.step, tests, expect, ...(anyOrder ? [anyOrder] : [])])),
 });
 export const sameBound = (one: Bound, other: Bound): boolean => one.code === other.code && one.data === other.data && one.check === other.check;
 

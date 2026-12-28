@@ -465,6 +465,16 @@ A reduction needs only that the order does not matter. `max` is such a sum: the 
 the sum is 4950955
 the largest is 1000
 ```
+```cuda tests
+// Two blocks that hand over at once can lose the larger, and seldom do. What stands in for a card counts the atomicMax there were.
+#ifdef __CUDACC__
+static struct Looked { ~Looked() { printf("@ok The largest was found on a card.\n"); } } looked;
+#else
+static struct Looked {
+  ~Looked() { printf(here::maxes ? "@ok Each block hands over its largest in one step.\n" : "@no Two blocks could hand over at once, and the larger be lost. Hand over in one step, with atomicMax.\n"); }
+} looked;
+#endif
+```
 ```done
 The same tournament with another sign. A place past the end is given `a[0]`, not 0: for a largest, 0 could be wrong if every number were below it.
 ```
@@ -633,6 +643,20 @@ int main() {
 ```expect
 the sum is 4950000, with one barrier in each block
 ```
+```cuda tests
+// 391 blocks, and one atomic add from each: what stands in for a card counts them, and a card does not say.
+#ifdef __CUDACC__
+static struct Looked { ~Looked() { printf("@ok It was summed on a card.\n"); } } looked;
+#else
+static struct Looked {
+  ~Looked() {
+    int adds = here::adds;
+    if (adds == 391) printf("@ok Each block adds to the total once.\n");
+    else printf("@no The 391 blocks make %d atomic adds. Let thread 0 of each block alone add to the total, once, when the table's 8 are summed.\n", adds);
+  }
+} looked;
+#endif
+```
 ```done
 Shuffles inside the warp, one table between warps, one atomic add between blocks: three levels, each with the tool that suits it.
 ```
@@ -720,6 +744,45 @@ int main() {
 ```
 ```expect
 200000 counted, 0 boxes wrong
+```
+```cuda tests
+// `histogram` on 10,000 numbers of its own, which fall into all sixteen boxes.
+static void check_boxes() {
+  const int n = 10000, size = 16 * sizeof(int);
+  std::vector<unsigned char> a(n);
+  std::vector<int> want(16, 0), boxes(16, 0);
+  for (int i = 0; i < n; i++) a[i] = i * 7 % 251, want[a[i] / 16]++;
+  unsigned char *on_a;
+  int *on_boxes;
+  cudaMalloc(&on_a, n), cudaMalloc(&on_boxes, size);
+  cudaMemcpy(on_a, a.data(), n, cudaMemcpyHostToDevice);
+  cudaMemset(on_boxes, 0, size);
+#ifndef __CUDACC__
+  long before = here::adds;
+#endif
+  histogram<<<4, 256>>>(on_a, n, on_boxes);
+  cudaMemcpy(boxes.data(), on_boxes, size, cudaMemcpyDeviceToHost);
+  cudaFree(on_a), cudaFree(on_boxes);
+#ifndef __CUDACC__
+  // What stands in for a card counts the atomic adds. A card does not say.
+  long adds = (long)here::adds - before;
+  if (adds < 1024) {
+    printf("@no Two of the 1024 threads can add to one box at once, and a card would lose some. Count with atomicAdd.\n");
+    return;
+  }
+  if (adds == n) {
+    printf("@no There is one atomicAdd for each number, and no other. Count on the block's own table, and then hand each box over with an atomicAdd too.\n");
+    return;
+  }
+#endif
+  for (int i = 0; i < 16; i++)
+    if (boxes[i] != want[i]) {
+      printf("@no Of 10,000 other numbers, %d belong in box %d, and it has %d.\n", want[i], i, boxes[i]);
+      return;
+    }
+  printf("@ok Other numbers are counted right too, in all sixteen boxes.\n");
+}
+int main() { check_boxes();
 ```
 ```done
 Look at the loop too: 32 blocks go through all 200,000, each thread taking every 8192nd number.
@@ -850,6 +913,75 @@ int main() {
 ```expect
 in the middle: 23
 ```
+```cuda tests
+// `spread` once, on a small plate of its own: what it writes, and that the sheet it reads is as it was.
+static void check_spread() {
+  const int wide = 24, all = wide * wide, bytes = all * sizeof(float);
+  std::vector<float> plate(all), left(all), came(all);
+  for (int i = 0; i < all; i++) plate[i] = i * 37 % 101;
+  float *from, *to;
+  cudaMalloc(&from, bytes), cudaMalloc(&to, bytes);
+  cudaMemcpy(from, plate.data(), bytes, cudaMemcpyHostToDevice);
+  cudaMemset(to, 0, bytes);
+  spread<<<dim3(3, 3), dim3(8, 8)>>>(from, to);
+  cudaMemcpy(left.data(), from, bytes, cudaMemcpyDeviceToHost);
+  cudaMemcpy(came.data(), to, bytes, cudaMemcpyDeviceToHost);
+  cudaFree(from), cudaFree(to);
+  for (int i = 0; i < all; i++) {
+    int x = i % wide, y = i / wide;
+    if (left[i] != plate[i]) {
+      printf("@no The kernel changes the sheet it reads. Read from one, and write to the other alone.\n");
+      return;
+    }
+    if (x == 0 || y == 0 || x == wide - 1 || y == wide - 1) {
+      if (came[i] == plate[i]) continue;
+      printf("@no The edge changes, and it has to stay as it is.\n");
+      return;
+    }
+    float mean = (plate[i - 1] + plate[i + 1] + plate[i - wide] + plate[i + wide]) / 4;
+    if (fabsf(came[i] - mean) < 0.001f) continue;
+    printf("@no Left, right, above and below of one place are %.0f, %.0f, %.0f and %.0f. Their mean is %.2f, and the kernel writes %.2f.\n", plate[i - 1], plate[i + 1], plate[i - wide], plate[i + wide], mean, came[i]);
+    return;
+  }
+  printf("@ok Each place takes on the mean of its four neighbours, and the sheet that is read stays as it was.\n");
+}
+// Whether `main` works with two sheets. What stands in for a card in the page counts the launches that were given one sheet twice. With
+// a compiler, each sheet there is room for is kept in mind, and as the plate comes back, one more has to have become warm in the middle.
+#ifdef __GNUC__
+static std::vector<float *> check_sheets;
+static bool check_two = true;
+static cudaError_t cudaMalloc(float **at, size_t size) {
+  const size_t places = 24 * 24;
+  cudaError_t said = cudaMalloc((void **)at, size);
+  if (said != cudaSuccess) return said;
+  cudaMemset(*at, 0, size);
+  for (size_t one = places; one * sizeof(float) <= size; one += places) check_sheets.push_back(*at + one - places);
+  return said;
+}
+static cudaError_t cudaMemcpy(float *to, float *from, size_t size, cudaMemcpyKind kind) {
+  if (kind == cudaMemcpyDeviceToHost && !check_sheets.empty()) {
+    check_two = false;
+    for (float *other : check_sheets) {
+      if (other == from) continue;
+      float middle = 0;
+      // One that was given back by now cannot be looked at, and is not held against anybody.
+      if (cudaMemcpy((void *)&middle, (const void *)(other + 12 * 24 + 12), sizeof(float), kind) != cudaSuccess || middle > 1) check_two = true;
+    }
+  }
+  return cudaMemcpy((void *)to, (const void *)from, size, kind);
+}
+#else
+#ifdef __CUDACC__
+static bool check_two = true;
+#else
+#define check_two (here::twice == 0)
+#endif
+#endif
+static struct Looked {
+  ~Looked() { printf(check_two ? "@ok The program reads one sheet and writes the other.\n" : "@no In main one sheet is both read and written. Give the kernel two, and swap the two pointers after each step.\n"); }
+} looked;
+int main() { check_spread();
+```
 ```done
 Swapping two pointers is free. Copying a sheet every step would cost more than the work itself.
 ```
@@ -882,6 +1014,69 @@ int main() {
   printf("in the middle: %.0f\n", plate[N / 2 * N + N / 2]);
 }
 ```
+```cuda answer with-the-frames
+#include <cuda_runtime.h>
+#include <cstdio>
+#include <utility>
+#include <vector>
+const int N = 24;
+
+__global__ void spread(const float *from, float *to) {
+  int x = blockIdx.x * 8 + threadIdx.x, y = blockIdx.y * 8 + threadIdx.y;
+  int i = y * N + x;
+  if (x == 0 || y == 0 || x == N - 1 || y == N - 1) { to[i] = from[i]; return; }
+  to[i] = (from[i - 1] + from[i + 1] + from[i - N] + from[i + N]) / 4;
+}
+
+int main() {
+  std::vector<float> plate(N * N, 0);
+  for (int x = 0; x < N; x++) plate[x] = 100;
+  float *a, *b;
+  cudaMalloc(&a, N * N * sizeof(float));
+  cudaMalloc(&b, N * N * sizeof(float));
+  cudaMemcpy(a, plate.data(), N * N * sizeof(float), cudaMemcpyHostToDevice);
+  for (int step = 1; step <= 600; step++) {
+    spread<<<dim3(N / 8, N / 8), dim3(8, 8)>>>(a, b);
+    std::swap(a, b);
+    if (step % 30) continue;
+    cudaMemcpy(plate.data(), a, N * N * sizeof(float), cudaMemcpyDeviceToHost);
+    printf("@grid plate [");
+    for (int i = 0; i < N * N; i++)
+      printf("%s%.0f%s", i % N ? "," : i ? ",[" : "[", plate[i], i % N == N - 1 ? "]" : "");
+    printf("]\n");
+  }
+  cudaMemcpy(plate.data(), a, N * N * sizeof(float), cudaMemcpyDeviceToHost);
+  printf("in the middle: %.0f\n", plate[N / 2 * N + N / 2]);
+}
+```
+```cuda fails one-sheet
+#include <cuda_runtime.h>
+#include <cstdio>
+#include <utility>
+#include <vector>
+const int N = 24;
+
+__global__ void spread(const float *from, float *to) {
+  int x = blockIdx.x * 8 + threadIdx.x, y = blockIdx.y * 8 + threadIdx.y;
+  int i = y * N + x;
+  if (x == 0 || y == 0 || x == N - 1 || y == N - 1) { to[i] = from[i]; return; }
+  to[i] = (from[i - 1] + from[i + 1] + from[i - N] + from[i + N]) / 4;
+}
+
+int main() {
+  std::vector<float> plate(N * N, 0);
+  for (int x = 0; x < N; x++) plate[x] = 100;
+  float *a, *b;
+  cudaMalloc(&a, N * N * sizeof(float));
+  cudaMalloc(&b, N * N * sizeof(float));
+  cudaMemcpy(a, plate.data(), N * N * sizeof(float), cudaMemcpyHostToDevice);
+  for (int step = 1; step <= 600; step++) {
+    spread<<<dim3(N / 8, N / 8), dim3(8, 8)>>>(a, a);
+  }
+  cudaMemcpy(plate.data(), a, N * N * sizeof(float), cudaMemcpyDeviceToHost);
+  printf("in the middle: %.0f\n", plate[N / 2 * N + N / 2]);
+}
+```
 
 ## When has it settled?
 600 steps was a guess. A real program goes on until the plate stops changing: until no place moves by more than a little between one look and the next.
@@ -896,8 +1091,6 @@ Copying back every step would cost more than the work, so look every 10.
 ```
 ```expect
 settled after 640 steps
-or settled after 630 steps
-or settled after 650 steps
 in the middle: 23
 ```
 ```done

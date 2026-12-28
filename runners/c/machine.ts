@@ -327,8 +327,9 @@ export function machine(print: Print, chance: number) {
     drawing ^= drawing << 5;
     return (((drawing >>> 0) * under) / UP) | 0;
   };
-  /** What the running launch is, how many more writes until a thread pauses, and how many atomic adds were really done. */
-  const now = { left: 0, adds: 0, size: [1, 1, 1], grid: [1, 1, 1] };
+  /** What the running launch is, how many more writes until a thread pauses, how many atomic adds and maxes were really done, and how many
+   *  launches were given one address twice. */
+  const now = { left: 0, adds: 0, maxes: 0, twice: 0, size: [1, 1, 1], grid: [1, 1, 1] };
   let last = 0;
   const STUCK = 'Some threads of a block wait at a barrier that others never come to. On a card this hangs, or worse.';
 
@@ -342,6 +343,8 @@ export function machine(print: Print, chance: number) {
     if (!(threads > 0 && threads <= 1024 && blocks > 0)) return void (last = 9);
     now.size = [...size];
     now.grid = [...grid];
+    // An address is a number larger than any of 32 bits.
+    if (given.some((one, n) => typeof one === 'number' && one >= UP && given.indexOf(one) < n)) now.twice++;
     const many = Math.min(8, blocks);
     // What a block finds on its table is what the one before it there left behind, or anything at all.
     const tables = Array.from({ length: many }, () => shared.map((one) => room(one, CARD)));

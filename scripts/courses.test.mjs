@@ -386,6 +386,25 @@ test('hints stand after the program they are of, are packed with it in their ord
   assert.deepEqual(packsOf([{ id: 'w', name: 'W', parts: [{ id: 'w1', name: 'P', lessons: [shader] }] }])[0].parts[0].lessons[0].hints, ['One?', 'Two?']);
 });
 
+test('lines that may come in any order stand in a block of their own, beside those that have one, and the app is given both', () => {
+  const both = STEPPED.replace('```expect\nit\n```', '```expect any order\none\ntwo\n\ntwo\n```\n```expect\ntwo\nor 2\nit\n```').replace("```python tests\ncheck('x', lambda: x, 2)\n```", '```expect any order\nx\n```');
+  const read = partOf(both, 'x.md');
+  const [one] = read.part.lessons;
+  assert.deepEqual([one.tests, one.expect, one.anyOrder], [undefined, undefined, ['x']]);
+  assert.deepEqual([one.steps[1].anyOrder, one.steps[1].expect], [['one', 'two', 'two'], ['two\n2', 'it']]);
+  const [pack] = packed([read]);
+  const [lab] = packsOf([pack])[0].parts[0].lessons;
+  assert.deepEqual([lab.anyOrder, lab.steps[0].anyOrder, lab.steps[1].anyOrder, lab.steps[1].expect], [['x'], undefined, ['one', 'two', 'two'], ['two\n2', 'it']]);
+  // A program judged by them alone is judged, so it may have hints.
+  assert.deepEqual(hintsWrong({ file: 'a.py', start: 'x = 1', anyOrder: ['x'], hints: ['One?', 'Two?'] }), []);
+});
+
+test('lines in any order are refused where there are none, and for a shader, whose places are no lines', () => {
+  assert.throws(() => partOf(STEPPED.replace('```expect\nit\n```', '```expect any order\n\n```'), 'x.md'), /x\.md: "1 · First" has an expect any order with no line in it: write each line that has to be printed/);
+  const shader = 'workspace: w | W\nproject: w1 | 1 · One\n\n# First\nWords.\n\n> **Try it.** Do.\n```glsl start a.glsl\nx\n```\n```expect any order\nat 0 0 lit\n```\n';
+  assert.throws(() => partOf(shader, 'x.md'), /expect any order for a shader, whose expect is the places its picture is looked at/);
+});
+
 test('a lesson without hints is packed as it was, letter for letter', () => {
   const read = partOf(STEPPED, 'x.md');
   const [plain] = packed([read]);
@@ -464,7 +483,7 @@ test('the course check keeps the first 65,536 bytes of what a program prints, as
 test('every challenge that ships has hints for each program that is judged, the first of them a question', () => {
   for (const [course, count] of [['81-dsa-challenges', 5], ['82-lm-challenges', 4]]) {
     const lessons = partsIn([join(import.meta.dirname, '..', 'courses', course)]).flatMap(({ part }) => part.lessons);
-    const judged = lessons.flatMap((one) => [one, ...one.steps]).filter((one) => one.tests || one.expect);
+    const judged = lessons.flatMap((one) => [one, ...one.steps]).filter((one) => one.tests || one.expect || one.anyOrder);
     assert.equal(judged.length, count);
     for (const one of judged) {
       assert.ok(one.hints?.length >= 2, `${one.file} has hints`);

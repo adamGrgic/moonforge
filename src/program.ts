@@ -419,9 +419,28 @@ const CHECKED: Readonly<Record<string, string>> = { py: '__import__("builtins").
 const HANDS_OVER = `def _result(**counts):
     print("@result " + __import__("json").dumps(counts, default=repr))
 `;
-/** The program with what looks at its answer after it: the lines of what was written keep their numbers. */
-export const joined = (code: string, { file, tests }: Pick<ProgramLab, 'file' | 'tests'>): string =>
-  tests ? `${code.trimEnd()}\n\n${CHECKS[endingOf(file)] ?? ''}\n${tests.trimEnd()}\n${CHECKED[endingOf(file)] ?? ''}` : code;
+/** Where `main` begins in a program in C or C++, and what stands before the `{` of its body. */
+const MAIN = /\b(?:int|auto)\s+main\s*\([^)]*\)[^{;]*\{/;
+/** The last line of tests that stand before `main`: what follows its `{` is done as `main` begins. */
+const AS_MAIN_BEGINS = /(?:^|\n)int main\(\) \{([^\n]*)$/;
+/** The program with its tests right before its `main`, and what is done as that begins put in after its `{`: a check that has something done on
+ *  a graphics card has to do it while `main` runs, neither before nor after. The lines of what was written keep their numbers. What looks
+ *  like a `main` in a comment or a text is none, and a program with no `main` stays as it is. */
+function beforeMain(code: string, tests: string, does: string): string {
+  const bare = code.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:[^"\\\n]|\\.)*"/g, (one) => one.replace(/[^\n]/g, ' '));
+  const at = MAIN.exec(bare);
+  if (!at) return code;
+  const inside = at.index + at[0].length;
+  return `${code.slice(0, at.index)}\n${tests}\n#line ${code.slice(0, at.index).split('\n').length}\n${code.slice(at.index, inside)}${does}${code.slice(inside)}`;
+}
+/** The program with what looks at its answer after it: the lines of what was written keep their numbers. Tests in C or C++ whose last line
+ *  begins `main` stand before the program's own (`beforeMain`). */
+export function joined(code: string, { file, tests }: Pick<ProgramLab, 'file' | 'tests'>): string {
+  if (!tests) return code;
+  const begins = AS_MAIN_BEGINS.exec(tests.trimEnd());
+  if (begins) return beforeMain(code, tests.slice(0, begins.index), begins[1]!);
+  return `${code.trimEnd()}\n\n${CHECKS[endingOf(file)] ?? ''}\n${tests.trimEnd()}\n${CHECKED[endingOf(file)] ?? ''}`;
+}
 
 /** The most bytes a program may be as it is sent, whole: what runs it refuses a larger one. */
 export const MOST_SENT = 262_144;
@@ -510,9 +529,24 @@ function linesTheirs(text: string, last: number, { first, second }: Given): stri
 /** The last line that says why a program broke, without where it was: `IndexError: list index out of range`. */
 const why = (errors: string): string => errors.trim().split('\n').findLast((line) => /\S/.test(line) && !/^\s*[\^~|]/.test(line))?.trim().slice(0, 300) ?? '';
 
+/** A line as it is held to another: how many spaces there are says nothing. */
+const evened = (line: string): string => line.trim().replace(/\s+/g, ' ');
+const timesSaid = (n: number): string => (n === 1 ? 'once' : `${n} times`);
+/** What is wrong with the lines a program has to print in any order, each exactly as often as it is listed: the first that is missing, else
+ *  the first that came too often; null where all came. Other lines beside them do no harm. */
+function amissIn(lines: readonly string[], listed: readonly string[]): string | null {
+  const [wanted, came] = [new Map<string, number>(), new Map<string, number>()];
+  for (const one of listed.map(evened)) wanted.set(one, (wanted.get(one) ?? 0) + 1);
+  for (const one of lines) if (wanted.has(one)) came.set(one, (came.get(one) ?? 0) + 1);
+  const counts = [...wanted].map(([line, n]) => ({ line, n, had: came.get(line) ?? 0 }));
+  const missing = counts.find(({ n, had }) => had < n), often = counts.find(({ n, had }) => had > n);
+  if (missing) return `It should print “${missing.line}”${missing.n > 1 ? ` ${timesSaid(missing.n)}` : ''}, and ${missing.had ? `prints it ${timesSaid(missing.had)}` : 'does not yet'}.`;
+  return often ? `It prints “${often.line}” ${timesSaid(often.had)}, and should print it ${timesSaid(often.n)}.` : null;
+}
+
 /** Whether what came of a run is the lesson's answer, and what to look at where it is not. It is never right where its checks began and did not
  *  come to their end. A run with neither mark, in another language or kept from before, is judged by the checks that came. */
-export function answerOf(lab: Pick<ProgramLab, 'tests' | 'expect' | 'done'> & Partial<Pick<ProgramLab, 'file'>>, came: Came): Answer {
+export function answerOf(lab: Pick<ProgramLab, 'tests' | 'expect' | 'anyOrder' | 'done'> & Partial<Pick<ProgramLab, 'file'>>, came: Came): Answer {
   const no = (says: string): Answer => ({ right: false, says });
   if (came.stage === 'build') return no(`It could not be built. ${why(came.errors.replace(/\n\s*\|.*$/gm, '').split('\n').filter((line) => /error/i.test(line)).slice(0, 1).join('')) || 'Output says why.'}`);
   if (came.stopped === STOPPED) return no('It was stopped before it ended, so there is no answer to look at. Check it again.');
@@ -539,10 +573,12 @@ export function answerOf(lab: Pick<ProgramLab, 'tests' | 'expect' | 'done'> & Pa
   }
   if (isNone) return no('Nothing in it could be looked at.');
   let from = 0;
-  const lines = words.split('\n').map((line) => line.trim().replace(/\s+/g, ' '));
+  const lines = words.split('\n').map(evened);
+  const amiss = amissIn(lines, lab.anyOrder ?? []);
+  if (amiss) return no(amiss);
   // A line may be said several ways, one under the other (what one version of a tool says and what another does): any one will do.
   for (const one of lab.expect ?? []) {
-    const ways = one.split('\n').map((way) => way.trim().replace(/\s+/g, ' '));
+    const ways = one.split('\n').map(evened);
     const at = Math.min(...ways.map((way) => lines.indexOf(way, from)).filter((at) => at >= 0));
     const [wanted] = ways as [string];
     if (!Number.isFinite(at)) return no(ways.some((way) => lines.includes(way)) ? `It prints “${wanted}” too early.` : `It should print “${wanted}”${ways.length > 1 ? ` (or ${ways.slice(1).map((way) => `“${way}”`).join(', or ')})` : ''}, and does not yet.`);

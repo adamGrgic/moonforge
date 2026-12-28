@@ -14,8 +14,9 @@ export interface Checks {
   check?: unknown;
   tests?: unknown;
   expect?: unknown;
+  anyOrder?: unknown;
 }
-export const checkable = (lab: Checks | null | undefined): boolean => !!lab && (!!lab.check || (lab.kind === 'program' && !!(lab.tests || lab.expect)));
+export const checkable = (lab: Checks | null | undefined): boolean => !!lab && (!!lab.check || (lab.kind === 'program' && !!(lab.tests || lab.expect || lab.anyOrder)));
 
 /** A step: the cell it is, by its place among the lesson's pieces, and the file of that cell. */
 export interface Judged {

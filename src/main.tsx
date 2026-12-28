@@ -71,7 +71,7 @@ import type { Part } from './places.ts';
 import { FIRST, keptIn, Places, shipped, treeIn } from './places.ts';
 import { DONE, doneIn, isProgress } from './progress.ts';
 import { lineOf } from './dropping.ts';
-import { backSaid, waitsSaid } from './steps.ts';
+import { backSaid, checkable, waitsSaid } from './steps.ts';
 import { makesOn, placeOf, projectsSaid } from './making.ts';
 import { ASKS_FIRST, changesFreely, changesOn, takenBack } from './changing.ts';
 import { drivesOn, noHint, showsHint, simulationSaid } from './driving.ts';
@@ -854,7 +854,7 @@ const app: Template = {
       // of the picture drawn where it is seen, which is another's once another cell is opened.
       const of = code && { file: code.id, text: bench.codeOf(code.id), open: lab.kind === 'shader' };
       if (lab.kind === 'program') {
-        if (!lab.tests && !lab.expect) return say('There is nothing to get right here: run it and look.');
+        if (!checkable(lab)) return say('There is nothing to get right here: run it and look.');
         const came = await bench.runProgram(true);
         return came ? bench.said(answerOf(lab, came), of) : undefined;
       }

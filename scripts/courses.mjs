@@ -42,6 +42,11 @@
 //                                  For a shader, the places it must show something at: `at 0.3 -0.8 dark: why`, `at 0 0 time 2 lit`,
 //                                  `at 0 0 colour 1 0.3 0.3` (src/course/looked.ts). A shader is read here by scripts/glsl.mjs and judged
 //                                  by those places, so its steps go `on` as any other
+//   ```expect any order             or lines it has to print in any order, as threads do: each exactly as often as it is listed, and other
+//                                  lines beside them do no harm. A program may have both, where some of them have an order
+//   ```cuda tests                  in C, C++ or CUDA they are put after the program too, and print `@ok what it says` or `@no what is wrong`
+//                                  themselves. Where their last line begins `int main() {`, they are put right before the program's own
+//                                  `main`, and what follows that `{` is done as it begins: so a check starts a kernel while main runs
 //   ```done                        what is said once it is right
 //   ```hint                        what helps somebody who is stuck, in at most 40 words: two to four for a program, each a block of its
 //                                  own, opened one at a time in this order under Check my answer. The first asks a question that points at
@@ -113,7 +118,7 @@ const stemOf = (file) => file.replace(/\.[a-z]+$/, '').toLowerCase().replace(/[^
 
 /** A line that ends a text cell, so that another may follow it. */
 const CELL = '<!-- cell -->';
-const OWN = /^(?:(\S+)[ \t]+(start|example|tests|answer|fails)(?:[ \t]+(?!id=|on$|anew$)(\S+))?(?:[ \t]+(on|anew)(?=$|[ \t]))?(?:[ \t]+id=(\S+))?|(expect|done|hint|hall))$/;
+const OWN = /^(?:(\S+)[ \t]+(start|example|tests|answer|fails)(?:[ \t]+(?!id=|on$|anew$)(\S+))?(?:[ \t]+(on|anew)(?=$|[ \t]))?(?:[ \t]+id=(\S+))?|(expect any order|expect|done|hint|hall))$/;
 
 export function partOf(text, named) {
   const wrong = (says) => {
@@ -172,7 +177,11 @@ export function partOf(text, named) {
         else if (code.kind === 'example') wrong(`"${now.title}" has ${way} after the example ${code.file}: an example is run and not judged, so it has no ${way}`);
         // A line that begins with `or ` is another way the line before it may read: one of them is printed.
         else if (way === 'expect') code.expect = lines.filter((one) => one.trim()).reduce((all, one) => (/^or /.test(one) && all.length ? [...all.slice(0, -1), `${all.at(-1)}\n${one.slice(3)}`] : [...all, one]), []);
-        else if (way === 'done') code.done = lines.join(' ').trim();
+        else if (way === 'expect any order') {
+          if (code.file?.endsWith('.glsl')) wrong(`"${now.title}" has an expect any order for a shader, whose expect is the places its picture is looked at`);
+          code.anyOrder = lines.filter((one) => one.trim());
+          if (!code.anyOrder.length) wrong(`"${now.title}" has an expect any order with no line in it: write each line that has to be printed`);
+        } else if (way === 'done') code.done = lines.join(' ').trim();
         else if (way === 'hint') (code.hints ??= []).push(body.trim());
         else if (way === 'fails' || (way === 'answer' && code.answer !== undefined)) {
           if (!file) wrong(`"${now.title}" has ${way === 'fails' ? 'an answer that must fail' : 'a second answer'} with no name: say one after "${way}"`);
@@ -205,7 +214,7 @@ export function partOf(text, named) {
     // The lesson's id is its first judged program's: an example before it does not move what people wrote.
     one.id = first.fixed ?? `${project}-${first.file.replace(/\.[a-z]+$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`.slice(0, 38);
     if (one.hall && cells.some((cell) => cell.file && !cell.file.endsWith('.py'))) wrong(`"${one.title}" has a hall fence and a program that is not in Python: what a lesson of the factory works on is given to it as Python`);
-    for (const key of ['file', 'lang', 'start', 'tests', 'expect', 'done', 'hints', 'answer', 'others', 'fails']) if (first[key] !== undefined) one[key] = first[key];
+    for (const key of ['file', 'lang', 'start', 'tests', 'expect', 'anyOrder', 'done', 'hints', 'answer', 'others', 'fails']) if (first[key] !== undefined) one[key] = first[key];
     const files = [];
     for (const each of cells.filter((cell) => cell.kind !== 'words')) {
       if (!each.file) wrong(`"${one.title}" has a${each.kind === 'example' ? 'n example' : ' program'} that does not say the name of its file`);
@@ -358,7 +367,7 @@ const placeOf = (id) => /^(.+)-py$/.exec(id)?.[1];
 /** A lesson as the app is given it: no answer, each step after its first with its own program and checks, and the folder it stands in
  *  where its part is one of several joined as one. A step that goes on from the one above is given as such (`on`), with its own code
  *  alone as its start, never the answer above it. */
-const program = ({ file, start, tests, expect, done, hints }) => ({ file, start, ...(tests ? { tests } : {}), ...(expect ? { expect } : {}), ...(done ? { done } : {}), ...(hints ? { hints } : {}) });
+const program = ({ file, start, tests, expect, anyOrder, done, hints }) => ({ file, start, ...(tests ? { tests } : {}), ...(expect ? { expect } : {}), ...(anyOrder ? { anyOrder } : {}), ...(done ? { done } : {}), ...(hints ? { hints } : {}) });
 const handed = ({ id, title, lesson, steps = [], examples = [], figures, hall, ...first }, group) => ({ id, title, lesson, ...program(first), ...(hall ? { hall } : {}), ...(steps.length ? { steps: steps.map((step) => ({ id: step.id, ...program(step.on ? { ...step, start: step.own } : step), ...(step.on ? { on: true } : {}) })) } : {}), ...(examples.length ? { examples: examples.map(({ id: own, file, start }) => ({ id: own, file, start })) } : {}), ...(figures ? { figures } : {}), ...(group ? { group } : {}), ...(placeOf(id) ? { was: placeOf(id) } : {}) });
 
 /** The folder of the package a file of a course is in: the one its courses/ is in; null where it is in no folder of that name. */
@@ -573,9 +582,9 @@ const tellingIn = (code, file) =>
   });
 /** What is wrong with the hints of a lesson's programs, each said in a sentence. */
 export function hintsWrong(one) {
-  return [one, ...(one.steps ?? [])].flatMap(({ file, start, tests, expect, hints, answer, others = [] }) => {
+  return [one, ...(one.steps ?? [])].flatMap(({ file, start, tests, expect, anyOrder, hints, answer, others = [] }) => {
     if (!hints) return [];
-    if (!tests && !expect) return [`${file} has hints and no tests or expect: a hint stands under Check my answer, and it has none`];
+    if (!tests && !expect && !anyOrder) return [`${file} has hints and no tests or expect: a hint stands under Check my answer, and it has none`];
     const wrong = [];
     if (hints.length < HINTS_LEAST) wrong.push(`${file} has one hint alone: write two to four, the first a question that points at the idea`);
     if (hints.length > HINTS_MOST) wrong.push(`${file} has ${hints.length} hints: write two to four`);
@@ -735,8 +744,10 @@ function stepWrong({ step }, roles) {
   return Object.hasOwn(steps, name) ? null : `its hall fence names the step ${step}, and the role "${role}" has no such step: its steps are ${Object.keys(steps).join(', ')}`;
 }
 
+/** Whether a program has anything that looks at its answer. */
+const isJudged = (one) => !!(one.tests || one.expect || one.anyOrder);
 /** The cell a lesson hands its result over from: the last of its programs that is judged; undefined where none is. */
-const lastCell = (one) => [one, ...(one.steps ?? [])].findLast((each) => each.tests || each.expect);
+const lastCell = (one) => [one, ...(one.steps ?? [])].findLast(isJudged);
 /** What is wrong with the answers of a lesson whose step acts, by the form of result it `gives`: with one right answer there is no trade-off
  *  to see, and a check that sorts must turn away whoever holds everything, and whoever holds nothing. */
 function answersWrong(one, gives) {
@@ -813,12 +824,12 @@ async function check(parts, only) {
       // What a page runs is played in one (the browser checks), and not here.
       const first = await tried(one, one.start, false);
       if (!first) {
-        if ((one.tests || one.expect) && !one.answer) say('has checks and no answer to hold them to');
+        if (isJudged(one) && !one.answer) say('has checks and no answer to hold them to');
         if (!one.example) unrun += 1;
         continue;
       }
       if (first.ms > slowest[0]) slowest = [first.ms, one.says];
-      const hopes = one.tests || one.expect;
+      const hopes = isJudged(one);
       // Where the fault is the lesson, it may break as it begins; an example is shown to be run, and never breaks.
       if (one.example && first.exit !== 0) say(`does not run without an error: ${first.errors.trim().split('\n').at(-1) || `it ended with ${first.exit}`}`);
       else if (!hopes && first.exit !== 0) say(`does not run as it begins: ${first.errors.trim().split('\n').at(-1)}`);

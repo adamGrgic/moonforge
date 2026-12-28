@@ -41,7 +41,7 @@ const kernel = (inside, grid = '4, 64', size = 256) => [`int *a, h[${size}]; cud
 
 test('there are 17 lessons in CUDA, and every program of each has an answer to hold it to', () => {
   assert.equal(new Set(all.map((one) => one.lesson)).size, 17);
-  for (const one of all) assert.ok(one.answer && (one.expect || one.tests), one.id);
+  for (const one of all) assert.ok(one.answer && (one.expect || one.anyOrder || one.tests), one.id);
 });
 
 const runs = judged(all, CHANCES);
@@ -105,7 +105,7 @@ test('no lesson is known to the translator: neither its id, nor a kernel or a li
   const code = readdirSync(HERE).map((one) => readFileSync(join(HERE, one), 'utf8')).join('\n');
   for (const one of all) {
     assert.ok(!code.includes(one.lesson) && !code.includes(one.file), one.id);
-    for (const wanted of (one.expect ?? []).flatMap((each) => each.split('\n'))) for (const mark of `'"\``) assert.ok(!code.includes(`${mark}${wanted}`), wanted);
+    for (const wanted of [...(one.expect ?? []), ...(one.anyOrder ?? [])].flatMap((each) => each.split('\n'))) for (const mark of `'"\``) assert.ok(!code.includes(`${mark}${wanted}`), wanted);
   }
 });
 
@@ -221,6 +221,15 @@ test('a race is seen however it is written, and atomic adds lose none', () => {
     assert.equal(count('atomicAdd(a, 1);', chance), 4096);
     assert.equal(count('atomicSub(&a[0], -1);', chance), 4096);
   }
+});
+
+test('a check may ask what the stand-in counted: atomic adds and maxes, the last block’s threads, and the launches given one address twice', () => {
+  const before = '__global__ void k(int *a, int *b) { if (threadIdx.x < 3) atomicAdd(a, 1); atomicMax(b, 7); }';
+  const asked = 'printf("%d %d %d %d,", (int)here::adds, (int)here::maxes, (int)here::block_size.x, (int)here::twice);';
+  const room = 'int *a, *b; cudaMalloc(&a, 8); cudaMalloc(&b, 8); cudaMemset(a, 0, 8); cudaMemset(b, 0, 8);';
+  assert.equal(line(`${room} ${asked} k<<<2, 16>>>(a, b); ${asked} k<<<1, 8>>>(a, a); ${asked} k<<<1, 4>>>(a, a + 1); ${asked}`, before), '0 0 1 0,6 32 16 0,9 40 8 1,12 44 4 1,');
+  // One that never started changes none of them.
+  assert.equal(line(`${room} k<<<1, 5000>>>(a, a); ${asked}`, before), '0 0 1 0,');
 });
 
 test('the race of the lesson loses adds in every run, and not always as many', () => {

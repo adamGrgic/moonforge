@@ -533,8 +533,13 @@ function read(code: string, kept: Set<number>): { code: string; notes: string[] 
       if (!card || which < 0) return slip(`${text}.x, .y and .z are for a kernel to ask.`, line);
       return { code: PLACES[text]![which]!, type: fixed(UINT) };
     }
-    // What the stand-in there is today counts, for the checks of a lesson: the atomic adds that were really done.
+    // What the stand-in there is today counts, for the checks of a lesson: the atomic adds that were really done, and the atomic maxes.
     if (text === 'here::adds') return { code: 'now.adds', type: ULONG };
+    if (text === 'here::maxes') return { code: 'now.maxes', type: ULONG };
+    // The threads in a block of the last kernel that was started, which the stand-in there has by the same name.
+    if (text === 'here::block_size') { want('.'), want('x'); return { code: 'now.size[0]', type: UINT }; }
+    // And what a check with a compiler finds out by itself: how many times a kernel was given one address twice.
+    if (text === 'here::twice') return { code: 'now.twice', type: ULONG };
     if (text === 'std::chrono::duration') return duration(line);
     if (text === 'std::vector' && is('<')) {
       jump(i - 1);
@@ -693,7 +698,7 @@ function read(code: string, kept: Set<number>): { code: string; notes: string[] 
     if (type.fixed) return slip('This is const, and is not written again.', line);
     const [to, by, other, was] = [temp(), temp(), how === 'CAS' ? temp() : '', temp()], [a, b] = [{ code: was, type }, { code: by, type }];
     const put = how === 'Add' || how === 'Sub' ? cast(worked(a, how === 'Add' ? '+' : '-', b, line), type).code : how === 'Min' ? `MIN(${was},${by})` : how === 'Max' ? `MAX(${was},${by})` : how === 'CAS' ? `(${was}===${by}?${other}:${was})` : by;
-    return { code: `(${to}=${where.code},${by}=${cast(all[1]!, type).code},${other ? `${other}=${cast(all[2]!, type).code},` : ''}${PAUSE},${was}=${load(to, type)},${store(type, to, put)},${how === 'Add' ? 'now.adds++,' : ''}${was})`, type };
+    return { code: `(${to}=${where.code},${by}=${cast(all[1]!, type).code},${other ? `${other}=${cast(all[2]!, type).code},` : ''}${PAUSE},${was}=${load(to, type)},${store(type, to, put)},${how === 'Add' ? 'now.adds++,' : how === 'Max' ? 'now.maxes++,' : ''}${was})`, type };
   };
   const swapped = (all: Val[], line: number): Val => {
     const [a, b] = all;

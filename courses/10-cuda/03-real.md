@@ -265,6 +265,31 @@ int main() {
 ```expect
 they have come closer, and the middle stays
 ```
+```cuda tests
+// `pull` once, on stars of its own: one at (0, 0), and the other 511 all at (3, 4), so that every pull is known.
+static void check_pull() {
+  const int n = 512, bytes = n * sizeof(float2);
+  std::vector<float2> place(n, make_float2(3, 4)), speed(n, make_float2(0, 0));
+  place[0] = make_float2(0, 0);
+  float2 *on_place, *on_speed;
+  cudaMalloc(&on_place, bytes), cudaMalloc(&on_speed, bytes);
+  cudaMemcpy(on_place, place.data(), bytes, cudaMemcpyHostToDevice);
+  cudaMemcpy(on_speed, speed.data(), bytes, cudaMemcpyHostToDevice);
+  pull<<<4, 128>>>(on_place, on_speed);
+  cudaMemcpy(speed.data(), on_speed, bytes, cudaMemcpyDeviceToHost);
+  cudaFree(on_place), cudaFree(on_speed);
+  double d = sqrt(3.0 * 3 + 4 * 4 + 0.02), one = 0.01 / 512 / (d * d * d);
+  for (int i = 0; i < n; i++) {
+    // The one is pulled by 511, and each of the others by the one alone, the other way.
+    double times = i ? -one : 511 * one, x = 3 * times, y = 4 * times;
+    if (fabs(speed[i].x - x) < 0.01 * fabs(x) && fabs(speed[i].y - y) < 0.01 * fabs(y)) continue;
+    printf("@no A star at (%d, %d) that is pulled by %d at (%d, %d) should get the speed (%.2g, %.2g) in one step, and gets (%.2g, %.2g). Add dx and dy, each over d three times.\n", i ? 3 : 0, i ? 4 : 0, i ? 1 : 511, i ? 0 : 3, i ? 0 : 4, x, y, speed[i].x, speed[i].y);
+    return;
+  }
+  printf("@ok Each pull is dx and dy over d³.\n");
+}
+int main() { check_pull();
+```
 ```done
 Two kernels, and not one: if places moved while others still read them, every star would see another sky.
 ```
@@ -283,6 +308,51 @@ __global__ void pull(const float2 *place, float2 *speed) {
     float d = sqrtf(dx * dx + dy * dy + SOFT);
     ax += dx / (d * d * d);
     ay += dy / (d * d * d);
+  }
+  speed[i].x += ax / N * DT;
+  speed[i].y += ay / N * DT;
+}
+
+__global__ void move(float2 *place, const float2 *speed) {
+  int i = blockIdx.x * blockDim.x + threadIdx.x;
+  place[i].x += speed[i].x * DT;
+  place[i].y += speed[i].y * DT;
+}
+
+int main() {
+  std::vector<float2> p(N), v(N, make_float2(0, 0));
+  auto spread = [](int i, int by) { return (i * by % N) * 2.0f / N - 1; };
+  for (int i = 0; i < N; i++) p[i] = make_float2(spread(i, 37), spread(i, 101));
+  float2 *on_p, *on_v;
+  cudaMalloc(&on_p, N * sizeof(float2)), cudaMalloc(&on_v, N * sizeof(float2));
+  cudaMemcpy(on_p, p.data(), N * sizeof(float2), cudaMemcpyHostToDevice);
+  cudaMemcpy(on_v, v.data(), N * sizeof(float2), cudaMemcpyHostToDevice);
+  for (int step = 0; step <= 150; step++) {
+    if (step % 5 == 0) cudaMemcpy(p.data(), on_p, N * sizeof(float2), cudaMemcpyDeviceToHost);
+    pull<<<N / 128, 128>>>(on_p, on_v);
+    move<<<N / 128, 128>>>(on_p, on_v);
+  }
+  float far = 0, x = 0;
+  for (auto one : p) far += sqrtf(one.x * one.x + one.y * one.y) / N, x += one.x / N;
+  printf("%s, ", far < 0.6f ? "they have come closer" : "they stay apart");
+  printf("%s\n", fabsf(x) < 0.02f ? "and the middle stays" : "and the middle moves");
+}
+```
+```cuda fails over-d-squared
+#include <cuda_runtime.h>
+#include <cstdio>
+#include <vector>
+const int N = 512;
+const float SOFT = 0.02f, DT = 0.01f;
+
+__global__ void pull(const float2 *place, float2 *speed) {
+  int i = blockIdx.x * blockDim.x + threadIdx.x;
+  float ax = 0, ay = 0;
+  for (int j = 0; j < N; j++) {
+    float dx = place[j].x - place[i].x, dy = place[j].y - place[i].y;
+    float d = sqrtf(dx * dx + dy * dy + SOFT);
+    ax += dx / (d * d);
+    ay += dy / (d * d);
   }
   speed[i].x += ax / N * DT;
   speed[i].y += ay / N * DT;
@@ -484,6 +554,35 @@ int main() {
 ```expect
 252 kept, all in their order
 ```
+```cuda tests
+// `place` on 128 numbers of its own, of which every other one stays and the last 28 do not: nothing may be written behind the last that stays.
+static void check_place() {
+  const int n = 128, bytes = n * sizeof(int);
+  std::vector<int> a(n), stays(n), before(n), out(n, -1);
+  int kept = 0, wrong = 0, behind = 0;
+  for (int i = 0; i < n; i++) {
+    stays[i] = i < 100 && i % 2;
+    a[i] = stays[i] ? i : -i - 2;
+    before[i] = kept, kept += stays[i];
+  }
+  int *on_a, *on_stays, *on_before, *on_out;
+  cudaMalloc(&on_a, bytes), cudaMalloc(&on_stays, bytes);
+  cudaMalloc(&on_before, bytes), cudaMalloc(&on_out, bytes);
+  cudaMemcpy(on_a, a.data(), bytes, cudaMemcpyHostToDevice);
+  cudaMemcpy(on_stays, stays.data(), bytes, cudaMemcpyHostToDevice);
+  cudaMemcpy(on_before, before.data(), bytes, cudaMemcpyHostToDevice);
+  cudaMemcpy(on_out, out.data(), bytes, cudaMemcpyHostToDevice);
+  place<<<1, 128>>>(on_a, on_stays, on_before, on_out);
+  cudaMemcpy(out.data(), on_out, bytes, cudaMemcpyDeviceToHost);
+  cudaFree(on_a), cudaFree(on_stays), cudaFree(on_before), cudaFree(on_out);
+  for (int i = 0; i < kept; i++) wrong += out[i] != 2 * i + 1;
+  for (int i = kept; i < n; i++) behind += out[i] != -1;
+  if (behind) printf("@no Something is written behind the last number that stays. Only a thread whose number stays may write.\n");
+  else if (wrong) printf("@no Of %d other numbers that stay, %d are not in their place. How many that stay stand before a number says where it goes.\n", kept, wrong);
+  else printf("@ok Those that stay go to their places, and the others write nothing.\n");
+}
+int main() { check_place();
+```
 ```done
 "Where do I go?" answered by a running sum: you will find it in sorting, in trees and in particle systems.
 ```
@@ -656,6 +755,51 @@ int main() {
 ```expect
 y = 3.0 x + 2.0
 ```
+```cuda tests
+// `slopes` once on 4096 examples of its own, with w = 1 and b = 1: what it adds up for w and for b.
+static void check_give(const std::vector<float> &x, const std::vector<float> &y, float *out) {
+  const int n = 4096, bytes = n * sizeof(float);
+  float *on_x, *on_y, *on_out;
+  cudaMalloc(&on_x, bytes), cudaMalloc(&on_y, bytes), cudaMalloc(&on_out, 3 * sizeof(float));
+  cudaMemcpy(on_x, x.data(), bytes, cudaMemcpyHostToDevice);
+  cudaMemcpy(on_y, y.data(), bytes, cudaMemcpyHostToDevice);
+  cudaMemset(on_out, 0, 3 * sizeof(float));
+  slopes<<<16, 256>>>(on_x, on_y, n, 1, 1, on_out);
+  cudaMemcpy(out, on_out, 3 * sizeof(float), cudaMemcpyDeviceToHost);
+  cudaFree(on_x), cudaFree(on_y), cudaFree(on_out);
+}
+static void check_slopes() {
+  const int n = 4096;
+  std::vector<float> x(n), y(n);
+  float out[3];
+  // One example alone is off its line, by 2048 at x = 3, so the two slopes are whole numbers.
+  for (int i = 0; i < n; i++) x[i] = i % 4, y[i] = x[i] + 1;
+  x[0] = 3, y[0] = 4 - 2048;
+  check_give(x, y, out);
+  if (fabsf(out[0] - 3) > 0.001f || fabsf(out[1] - 1) > 0.001f) {
+    printf("@no Of 4096 examples one is off, by 2048 at x = 3. The slope for w should be 3 and the one for b 1, and they are %g and %g. Add 2 * error * x / n for w and 2 * error / n for b, each with atomicAdd.\n", out[0], out[1]);
+    return;
+  }
+  // Now all are off, each by 1 to 7, so that all have something to add.
+  double w = 0, b = 0;
+  for (int i = 0; i < n; i++) {
+    int error = i % 7 + 1;
+    x[i] = i % 4, y[i] = x[i] + 1 - error;
+    w += 2.0 * error * x[i] / n, b += 2.0 * error / n;
+  }
+#ifndef __CUDACC__
+  long before = here::adds;
+#endif
+  check_give(x, y, out);
+  bool lost = fabs(out[0] - w) > 0.001 * w || fabs(out[1] - b) > 0.001 * b;
+#ifndef __CUDACC__
+  // What stands in for a card counts the atomic adds, and one for each example is the loss's. A card does not say.
+  if ((long)here::adds - before <= n) lost = true;
+#endif
+  printf(lost ? "@no Some of what the threads add is lost, since many add to one number at once. Add with atomicAdd.\n" : "@ok Both slopes are right, and nothing that is added is lost.\n");
+}
+int main() { check_slopes();
+```
 ```done
 Data on the card, kernels over it, and a small loop outside: every training run you ever read about looks like this.
 ```
@@ -670,6 +814,38 @@ __global__ void slopes(const float *x, const float *y, int n, float w, float b, 
   float error = w * x[i] + b - y[i];
   atomicAdd(&out[0], 2 * error * x[i] / n);
   atomicAdd(&out[1], 2 * error / n);
+  atomicAdd(&out[2], error * error / n);
+}
+
+int main() {
+  const int n = 4096, bytes = n * sizeof(float);
+  std::vector<float> x(n), y(n);
+  for (int i = 0; i < n; i++) x[i] = (i * 619 % n) / (float)n, y[i] = 3 * x[i] + 2;
+  float *on_x, *on_y, *on_out, out[3], w = 0, b = 0;
+  cudaMalloc(&on_x, bytes), cudaMalloc(&on_y, bytes), cudaMalloc(&on_out, sizeof out);
+  cudaMemcpy(on_x, x.data(), bytes, cudaMemcpyHostToDevice);
+  cudaMemcpy(on_y, y.data(), bytes, cudaMemcpyHostToDevice);
+  for (int step = 0; step < 300; step++) {
+    cudaMemset(on_out, 0, sizeof out);
+    slopes<<<n / 256, 256>>>(on_x, on_y, n, w, b, on_out);
+    cudaMemcpy(out, on_out, sizeof out, cudaMemcpyDeviceToHost);
+    w -= 0.5f * out[0];
+    b -= 0.5f * out[1];
+  }
+  printf("y = %.1f x + %.1f\n", w, b);
+}
+```
+```cuda fails without-the-2
+#include <cuda_runtime.h>
+#include <cstdio>
+#include <vector>
+
+__global__ void slopes(const float *x, const float *y, int n, float w, float b, float *out) {
+  int i = blockIdx.x * blockDim.x + threadIdx.x;
+  if (i >= n) return;
+  float error = w * x[i] + b - y[i];
+  atomicAdd(&out[0], error * x[i] / n);
+  atomicAdd(&out[1], error / n);
   atomicAdd(&out[2], error * error / n);
 }
 

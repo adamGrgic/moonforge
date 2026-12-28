@@ -201,9 +201,9 @@ template <class T> T changed(T *at, T with, T (*how)(T, T)) {
   while (!__atomic_compare_exchange(at, &was, &next, true, __ATOMIC_RELAXED, __ATOMIC_RELAXED));
   return was;
 }
-// How many atomic adds were done, which a lesson's check may look at: a race that the threads of a block taking turns hide here is
-// still seen to be mended.
-inline std::atomic<unsigned long long> adds{0};
+// How many atomic adds were done, and how many atomic maxes, which a lesson's check may look at: a race that the threads of a block taking
+// turns hide here is still seen to be mended.
+inline std::atomic<unsigned long long> adds{0}, maxes{0};
 inline thread_local unsigned long long slots[1024];
 inline unsigned flat() { return thread_at.x + block_size.x * (thread_at.y + block_size.y * thread_at.z); }
 template <class T> T from(T value, int by) {
@@ -227,7 +227,7 @@ inline void __threadfence() { std::atomic_thread_fence(std::memory_order_seq_cst
 template <class T> T atomicAdd(T *at, typename here::Same<T>::Is by) { here::adds++; return here::changed<T>(at, by, [](T a, T b) { return (T)(a + b); }); }
 template <class T> T atomicSub(T *at, typename here::Same<T>::Is by) { return here::changed<T>(at, by, [](T a, T b) { return (T)(a - b); }); }
 template <class T> T atomicMin(T *at, typename here::Same<T>::Is by) { return here::changed<T>(at, by, [](T a, T b) { return b < a ? b : a; }); }
-template <class T> T atomicMax(T *at, typename here::Same<T>::Is by) { return here::changed<T>(at, by, [](T a, T b) { return a < b ? b : a; }); }
+template <class T> T atomicMax(T *at, typename here::Same<T>::Is by) { here::maxes++; return here::changed<T>(at, by, [](T a, T b) { return a < b ? b : a; }); }
 template <class T> T atomicExch(T *at, typename here::Same<T>::Is by) { return here::changed<T>(at, by, [](T, T b) { return b; }); }
 template <class T> T atomicCAS(T *at, typename here::Same<T>::Is was, typename here::Same<T>::Is next) { __atomic_compare_exchange(at, &was, &next, false, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST); return was; }
 template <class T> T __shfl_down_sync(unsigned, T value, unsigned by) { return here::from(value, (int)by); }

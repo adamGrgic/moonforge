@@ -584,6 +584,40 @@ test('lines that have to be printed are looked for in their order', () => {
   assert.match(answerOf(lab, came({ output: 'one two\n' })).says, /“three”, and does not yet/);
 });
 
+test('lines that may come in any order are each printed exactly as often as they are listed, and other lines beside them do no harm', () => {
+  const lab = { anyOrder: ['one  two', 'three', 'four', 'four'] };
+  const says = (output: string) => answerOf(lab, came({ output })).says;
+  assert.equal(answerOf(lab, came({ output: 'one two\nthree\nfour\nfour\n' })).right, true);
+  assert.equal(answerOf(lab, came({ output: 'four\n three\nfour\none   two\n' })).right, true, 'in another order');
+  assert.equal(answerOf(lab, came({ output: 'x\nfour\nthree\n\nthree and more\nfour\none two\n' })).right, true, 'with others beside');
+  assert.equal(says('four\nfour\none two\n'), 'It should print “three”, and does not yet.');
+  assert.equal(says('three\nfour\none two\n'), 'It should print “four” 2 times, and prints it once.');
+  assert.equal(says('three\none two\n'), 'It should print “four” 2 times, and does not yet.');
+  assert.equal(says('three\nfour\nfour\nthree\none two\nthree\n'), 'It prints “three” 3 times, and should print it once.');
+  assert.equal(says('three\nfour\nfour\nfour\none two\n'), 'It prints “four” 3 times, and should print it 2 times.');
+});
+
+test('lines in any order and lines in their order may both be asked for, and each is held to its own', () => {
+  const lab = { anyOrder: ['a', 'b', 'last'], expect: ['a', 'last'] };
+  const answer = (output: string) => answerOf(lab, came({ output }));
+  assert.equal(answer('b\na\nlast\n').right, true);
+  assert.equal(answer('last\nb\na\n').says, 'It prints “last” too early.');
+  assert.equal(answer('a\nlast\n').says, 'It should print “b”, and does not yet.');
+  assert.equal(answer('@no a check. Not yet.\n').says, 'a check.', 'a check that is wrong is told before either');
+});
+
+test('tests whose last line begins `main` stand right before the program’s own, whose lines keep their numbers', () => {
+  const tests = 'void look() {\n  puts("looked");\n}\nint main() { look();\n';
+  const whole = (code: string) => joined(code, { file: 'x.cpp', tests });
+  assert.equal(whole('int a;\n\nint main() {\n  return a;\n}\n'), 'int a;\n\n\nvoid look() {\n  puts("looked");\n}\n#line 3\nint main() { look();\n  return a;\n}\n');
+  // However it is written, its own words stay, and one in a comment or in a text is none.
+  assert.match(whole('int main(int n, char **all)\n{ return n; }'), /\n#line 1\nint main\(int n, char \*\*all\)\n\{ look\(\); return n; \}$/);
+  assert.match(whole('// int main() {\n/* int main() {\n} */\nconst char *a = "int main() {";\nint main() { }'), /^\/\/ int main\(\) \{\n[^]*"int main\(\) \{";\n\nvoid look[^]*\n#line 5\nint main\(\) \{ look\(\); \}$/);
+  assert.match(whole('int main();\nint main() {}'), /\n#line 2\nint main\(\) \{ look\(\);\}$/);
+  assert.equal(whole('int a;'), 'int a;', 'and one with none is left to whoever builds it to refuse');
+  assert.equal(joined('int main() {}', { file: 'x.cpp', tests: 'void more() {}' }), 'int main() {}\n\n\nvoid more() {}\n');
+});
+
 test('what looks at an answer stands after it, so that its lines keep their numbers', () => {
   const whole = joined('a = 1\nb = 2\n', { file: 'x.py', tests: 'check("a", a, 1)' });
   assert.ok(whole.startsWith('a = 1\nb = 2\n\n'));
