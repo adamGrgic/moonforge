@@ -1108,6 +1108,12 @@ html[data-see~='graphic'] :is(.tpl-dock, .mg-workbench, .mg-group, .mg-group > .
   background: none;
 }
 
+/* Its corner is cut, and not only drawn: a box of code that scrolls is a layer of its own, and a browser that draws with no
+   graphics card leaves out the sky under it at the wrong height (as for a picture, above). */
+.nb .mg-code-box {
+  clip-path: inset(0 round 2px);
+}
+
 /* A notebook's code block has the room of three more lines under its last, as empty lines of its own box (notebook.ts, `roomed`),
    numbered faintly: they are never part of the code. */
 .nb .mg-code-line:nth-last-child(-n + 3 of .mg-code-line) .mg-code-num {
