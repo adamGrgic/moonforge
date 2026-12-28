@@ -23,9 +23,14 @@
   justify-content: flex-start;
   padding: 0 4px;
 }
+/* Its row is as wide as the window and lies over the tabs': what stands in it takes its presses, and the row lets the rest through. */
 :root[data-mf-narrow][data-page] .mf-top {
   flex: 1;
   min-width: 0;
+  pointer-events: none;
+}
+:root[data-mf-narrow][data-page] .mf-top > * {
+  pointer-events: auto;
 }
 :root[data-mf-narrow] .mf-index-button {
   margin-right: auto;
