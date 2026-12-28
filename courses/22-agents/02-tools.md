@@ -682,7 +682,7 @@ Here `price` stays as it is. The lines at the end put the two together.
 # What was typed, made into a name of PRICES where it plainly is one.
 # thing.endswith('s') says whether its last letter is an s, and thing[:-1] is all but its last.
 def plain(thing):
-    return thing
+    return ''  # placeholder: replace this line
 
 
 for typed in ['Pencils', 'pen', 'RULERS', 'glass']:

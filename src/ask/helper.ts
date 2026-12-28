@@ -8,6 +8,7 @@
 import type { DoingStep } from '../../../moonglass/src/core/doing.ts';
 import type { Message, MessageSource } from '../../../moonglass/src/core/messages.ts';
 import type { Stands } from '../../../moonglass/src/core/stands.ts';
+import { STANDS_IN } from '../lessons.ts';
 import type { Door } from './connecting.ts';
 import { call, follow, PAGE, PANEL, Refused } from './link.ts';
 import type { Arrived, Heard, Said } from './link.ts';
@@ -187,6 +188,9 @@ export function told(app: AskedApp, own: boolean): string {
 HOW YOU SEE
 ${own ? `${mw} file read ${app.id} screen.md says` : 'The file screen.md in your working directory says'} what the person is looking at right now. Read it before every answer, since it
 changes as they work. Never ask them to describe or paste what it already says.
+
+WHAT ONLY STANDS IN
+${STANDS_IN}
 
 WHAT YOU MAY DO IN THE APP
 You may do in the app whatever the person can: make, write, rename, move and delete workspaces, projects, parts, folders, lessons

@@ -140,7 +140,7 @@ def score(w, b, x):
 
 def learn_one(w, b, x, y):
     """The weights and bias after one melon: the melon added where the line was wrong."""
-    return w, b
+    return [0.0, 0.0], 0.0  # placeholder: replace this line
 
 
 w, b = [0.0, 0.0], 0.0
@@ -885,12 +885,12 @@ That `k` is a **kernel**: how alike two points are, as the dot product of their 
 ```python start kernel.py on
 def kernel(p, z):
     """lift2(p) · lift2(z), worked out without making either."""
-    return 0.0
+    return 0.0  # placeholder: replace this line
 
 
 def kernel_score(counts, b, points, z):
     """Each point's count, times its y, times how alike it is to z, added up, and b."""
-    return b
+    return 0.0  # placeholder: replace this line
 
 
 def kernel_train(points, passes):

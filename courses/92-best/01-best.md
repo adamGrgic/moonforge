@@ -61,12 +61,12 @@ def walking(wells):
 
 def neighbours(wells):
     """Each placement with one well moved a square east, west, north or south, on the map."""
-    return []
+    return []  # placeholder: replace this line
 
 
 def climb(wells):
     """Move to the best neighbour while it walks less, and give back where it stops."""
-    return wells
+    return ((0, 0),)  # placeholder: replace this line
 
 
 def draw(wells):

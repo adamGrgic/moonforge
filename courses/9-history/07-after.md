@@ -332,7 +332,7 @@ def identity(x):
 
 def lift(f):
     """A function on things made into a function on lists of them."""
-    return lambda items: items
+    return lambda items: []  # placeholder: replace this line
 
 
 double = lambda x: 2 * x
@@ -378,7 +378,7 @@ An answer that may be missing is `None` or a value. Lifting `f` to it: missing s
 ```python start maybe.py on
 def lift_maybe(f):
     """f, over an answer that is None or a value."""
-    return f
+    return lambda value: None  # placeholder: replace this line
 
 
 print(lift_maybe(double)(4), lift_maybe(double)(None))
@@ -472,7 +472,7 @@ Before it comes down, a number may climb far. 27 rises above nine thousand befor
 ```python start peak.py on
 def peak(n):
     """The highest number reached on the way from n to 1."""
-    return n
+    return 0  # placeholder: replace this line
 
 
 print('27 climbs to', peak(27))

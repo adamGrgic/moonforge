@@ -39,6 +39,16 @@
 //                                  and is packed with that id as `was`, so that it is done for whoever had done the old one. The ending
 //                                  is all a course writes for it. The check refuses it while the old lesson still ships, and where two
 //                                  lessons would take one's place
+//                                  A function that is to be written begins with a line that only stands in, so that the program runs, and
+//                                  says so at its end: `return [0, 0]  # placeholder: replace this line`, in any language after its own sign
+//                                  for a comment. The value is a fixed one of the right kind and shape, plainly no answer and no first step
+//                                  of one, and never what the function was given. In one cell every such line has the mark, or none. Real
+//                                  code has none: a slow way to be made quicker, a fault to be found, a guard that lets all through so that
+//                                  the attack is seen. A comment over it says what it does now. (scripts/placeholders.mjs holds this for
+//                                  Python: a parameter handed back is wrong, and a fixed value with no mark is counted in a warning)
+//   <!-- as it begins: guard, since the leak has to be seen first -->
+//                                  a line before the program it is of: this function hands back what it was given, or a fixed value, and is
+//                                  to stand so, with the reason. No reader is shown it. One for each such function; it must be there
 //   ```python tests                put after it to look at the answer: check('what it says', lambda: f(1), 2)
 //   ```expect                      or lines it has to print, in their order; a line `or …` is another way the one before may read.
 //                                  For a shader, the places it must show something at: `at 0.3 -0.8 dark: why`, `at 0 0 time 2 lit`,
@@ -113,6 +123,7 @@ import { hallProblems, rolesOf } from '../src/hall/file.ts';
 import { handedOver, roleStep } from '../src/hall/measured.ts';
 import { bracedIn, bracesOf, named as withNames } from '../src/hall/named.ts';
 import { faultsOf, numberOf, seriesFaults } from '../src/names.ts';
+import { exceptionIn, placeholdersIn } from './placeholders.mjs';
 import { diagramProblem, FIGURE_MOST, FIGURE_TYPES, figuresIn, inkedSvg, learnIn, simProblems, svgAddress, visualsIn, withoutVisuals } from '../src/visuals.ts';
 
 /** A file's name as an id is made of it: less its ending, in small letters, digits and dashes. */
@@ -164,7 +175,8 @@ export function partOf(text, named) {
           } else {
             if (!first && fixed && !/^[a-z0-9-]{1,22}$/.test(fixed)) wrong(`"${now.title}" says id=${fixed} on a step, and a step's id is small letters, digits and dashes, at most 22`);
             if (first && goes === 'on') wrong(`"${now.title}" begins with a program that goes on: only a step after the first goes on from the one above`);
-            now.cells.push({ kind: 'program', file, lang, start: body, ...(goes === 'on' ? { on: true } : {}), ...(fixed ? { fixed } : {}) });
+            now.cells.push({ kind: 'program', file, lang, start: body, ...(goes === 'on' ? { on: true } : {}), ...(fixed ? { fixed } : {}), ...(now.begins ? { begins: now.begins } : {}) });
+            delete now.begins;
           }
           const langs = new Set(now.cells.filter((one) => one.kind !== 'words').map((one) => one.lang));
           if (langs.size > 1) wrong(`"${now.title}" has a${way === 'example' ? 'n example' : ' step'} in ${lang}, and begins in ${now.cells.find((one) => one.kind !== 'words').lang}: the programs of a lesson are in one language`);
@@ -202,6 +214,7 @@ export function partOf(text, named) {
       const heading = line.slice(2).trim();
       lessons.push((now = { title: `${lessons.length + 1} · ${heading}`, heading, words: '', cells: [] }));
     } else if (now && line.trim() === CELL) close();
+    else if (now && exceptionIn(line)) (now.begins ??= []).push(exceptionIn(line));
     else if (now) said(`${line}\n`);
   }
   if (block) wrong('a block that does not end');
@@ -209,6 +222,7 @@ export function partOf(text, named) {
   const tidy = (words) => words.replace(/\n{3,}/g, '\n\n').trim();
   for (const one of lessons) {
     const { cells } = one;
+    if (one.begins) wrong(`"${one.title}" says "as it begins: ${one.begins[0].name}" with no program to be written after it: put the line before the cell it is of`);
     const judged = cells.filter((each) => each.kind === 'program');
     const [first] = judged;
     if (!first?.start || !first.file) wrong(`"${one.title}" has no program that says the name of its file`);
@@ -216,7 +230,7 @@ export function partOf(text, named) {
     // The lesson's id is its first judged program's: an example before it does not move what people wrote.
     one.id = first.fixed ?? `${project}-${first.file.replace(/\.[a-z]+$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`.slice(0, 38);
     if (one.hall && cells.some((cell) => cell.file && !cell.file.endsWith('.py'))) wrong(`"${one.title}" has a hall fence and a program that is not in Python: what a lesson of the factory works on is given to it as Python`);
-    for (const key of ['file', 'lang', 'start', 'tests', 'expect', 'anyOrder', 'done', 'hints', 'answer', 'others', 'fails']) if (first[key] !== undefined) one[key] = first[key];
+    for (const key of ['file', 'lang', 'start', 'begins', 'tests', 'expect', 'anyOrder', 'done', 'hints', 'answer', 'others', 'fails']) if (first[key] !== undefined) one[key] = first[key];
     const files = [];
     for (const each of cells.filter((cell) => cell.kind !== 'words')) {
       if (!each.file) wrong(`"${one.title}" has a${each.kind === 'example' ? 'n example' : ' program'} that does not say the name of its file`);
@@ -776,6 +790,8 @@ async function check(parts, only) {
   const astray = only ? [] : [...namesAstray(parts, GIVEN), ...ownNamesAstray(await ownLessons(), GIVEN).astray];
   const known = await lessonsKnown(parts);
   for (const one of lessons) for (const says of [...wordsWrong(one), ...hintsWrong(one), ...visualsWrong(one), ...leansWrong(one, known)]) wrong.push(`${one.id}: ${says}`);
+  const placeholders = placeholdersIn(lessons);
+  wrong.push(...placeholders.wrong);
   // Every program of every lesson is run: its first, and each step after it, by itself.
   const programs = lessons.flatMap((one) => [
     { ...one, says: one.id, of: one, cell: one },
@@ -869,7 +885,7 @@ async function check(parts, only) {
   // A warning is said, and is not wrong: the lesson still reads.
   const seconds = (ms) => `${(ms / 1000).toFixed(1)} s`;
   const slow = [...paged, ...byTurning].filter(({ ms }) => ms > SLOW).map(({ says, ms }) => `${says} took ${seconds(ms)} in the page, and over ${seconds(SLOW)} is too near the ${SECONDS} s there are: make it do less`);
-  for (const one of [...astray, ...slow, ...lessons.flatMap((each) => (each.warned ?? []).map((says) => `${each.id}: ${says}`))].sort()) console.log(`warning: ${one}`);
+  for (const one of [...astray, ...slow, ...placeholders.warned, ...lessons.flatMap((each) => (each.warned ?? []).map((says) => `${each.id}: ${says}`))].sort()) console.log(`warning: ${one}`);
   for (const one of wrong.sort()) console.log(`wrong: ${one}`);
   if (byTurning.length) {
     const [most] = [...byTurning].sort((one, other) => other.ms - one.ms);

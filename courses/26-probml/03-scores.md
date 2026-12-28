@@ -112,7 +112,7 @@ But softmax also divides by a sum, so the scores it came from are not the only o
 ```python start back.py on
 # Scores that softmax makes into these chances. Many lists would do: give any one of them.
 def scores_for(chances):
-    return chances
+    return [0, 0, 0]  # placeholder: replace this line
 
 
 wanted = [0.7, 0.2, 0.1]
@@ -376,7 +376,7 @@ Is that really the same as dividing the scores by `t`? Write it, and see whether
 ```python start sharpen.py on
 # The chances at the temperature t, from the chances alone.
 def sharpen(chances, t):
-    return chances
+    return [0, 0, 0, 0]  # placeholder: replace this line
 
 
 def said(chances):

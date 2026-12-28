@@ -826,7 +826,7 @@ bat[bat] --> abt(abt):::3
 
 ```python start groups.py
 def key(word):
-    return word
+    return ''  # placeholder: replace this line
 
 
 def groups(words):
@@ -871,7 +871,7 @@ What stays the same when a word is moved? Not its letters. The **steps** between
 
 ```python start shifted.py
 def key(word):
-    return word
+    return ()  # placeholder: replace this line
 
 
 def groups(words):

@@ -135,6 +135,59 @@ test('what a learner wrote in a step is never touched, and the newer version is 
   }
 });
 
+const STANDS = 'def add(a, b):\n    return a\n\n\ndef twice(a):\n    return add(a, a)\n\n\nprint(twice(2))  # four\n';
+const SAYS = STANDS.replace('return a\n', 'return 0  # placeholder: replace this line\n').replace('# four', '# it should say 4');
+const WROTE = STANDS.replace('return a\n', 'return a + b\n');
+/** Someone who has a lesson's first program and its step `b.py`, each begun as STANDS, wrote `mine` in both and was right in both. Then both
+ *  ship as `now`. */
+const marksCame = (of: string, mine: string | null, now = SAYS) => {
+  const kept = store();
+  const [one, two] = [`${of}-a`, `${of}-a--s-b`];
+  ships(of, { ...lesson(one, [step(two, 'b.py', STANDS)]), start: STANDS });
+  const first = new Tree(kept, of, true);
+  if (mine !== null) for (const id of [one, two]) first.write(id, mine);
+  markRight(kept, one, two);
+  ships(of, { ...lesson(one, [step(two, 'b.py', now)]), start: now });
+  new Tree(kept, of, true);
+  const tree = new Tree(kept, of, true);
+  return { one, two, tree, marks: [[...tree.right], [...tree.toAnswerAgain]], said: tree.update(one).map((each) => [each.step ?? each.field, each.theirs]), mark: tree.markOf(tree.get(`f-${one}`)!) };
+};
+
+test('a step and a first program that were right stay so where a line that stood in was replaced by one that says so, and nothing is said to who wrote there', () => {
+  const { one, two, tree, marks, said, mark } = marksCame('r16', WROTE);
+  assert.deepEqual([marks, said, mark], [[[one, two], []], [], null]);
+  assert.deepEqual([tree.words(one), tree.words(two)], [WROTE, WROTE], 'and what they wrote is as it was');
+});
+
+test('where the line that stood in is there still, they are offered the newer version, and what was right stays right', () => {
+  const mine = `${STANDS}print(add(1, 2))\n`;
+  const { one, two, tree, marks, said, mark } = marksCame('r17', mine);
+  assert.deepEqual([marks, said, mark], [[[one, two], []], [['code', SAYS], [two, SAYS]], 'update']);
+  assert.deepEqual([tree.words(one), tree.words(two)], [mine, mine]);
+});
+
+test('a cell never written in begins with the new line, and one that was right stays so', () => {
+  const { one, two, tree, marks, said } = marksCame('r18', null);
+  assert.deepEqual([tree.words(one), tree.words(two), marks, said], [SAYS, SAYS, [[one, two], []], []]);
+});
+
+test('a step whose other code changed with the line that stood in is to be answered again, and its newer version is offered', () => {
+  const now = SAYS.replace('twice(2)', 'twice(3)');
+  const { one, two, marks, said } = marksCame('r19', WROTE, now);
+  assert.deepEqual([marks, said], [[[one], [two]], [['code', now], [two, now]]]);
+});
+
+test('a version that came after says what it changed, though they had replaced what stood in before the one between', () => {
+  const kept = store();
+  const [one, two] = ['r20-a', 'r20-a--s-b'];
+  const comes = (now: string) => (ships('r20', { ...lesson(one, [step(two, 'b.py', now)]), start: now }), new Tree(kept, 'r20', true));
+  const tree = comes(STANDS);
+  for (const id of [one, two]) tree.write(id, WROTE);
+  assert.deepEqual(comes(SAYS).update(one), []);
+  const later = SAYS.replace('twice(2)', 'twice(3)');
+  assert.deepEqual(comes(later).update(one).map((each) => each.theirs), [later, later]);
+});
+
 test('a step that is to be answered again under its old name is so under its new one', () => {
   const kept = store();
   askAgain(kept, 'x-a--2');

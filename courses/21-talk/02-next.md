@@ -570,6 +570,7 @@ Run it. The temperature is 2, and the three texts are the same still: whatever `
 
 > **Try it.** Write `kept` so that only the `k` likeliest words stay. What will `k` at 1 write? Decide, then run.
 
+<!-- as it begins: kept, since the words have the learner see that every word stays first -->
 ```python start few.py id=talk2-few-py
 import math
 
@@ -632,7 +633,7 @@ def likeliest(row):
 
 # The chances with only the k likeliest words left: the others are 0, and what stays adds up to 1.
 # `likeliest(row)[:k]` is the list of those that stay, `word in stay` asks whether a word is one
-# of them, and `chances` divides by the sum.
+# of them, and `chances` divides by the sum. Now the row is handed on as it is: every word stays.
 def kept(row, k):
     return row
 
@@ -751,7 +752,7 @@ At p = 0.75, how many words stay after `the`, after `sat`, after `and`? Decide, 
 # The fewest of the likeliest words whose chances reach p stay; the others are 0,
 # and what stays adds up to 1 again.
 def nucleus(row, p):
-    return row
+    return {}  # placeholder: replace this line
 
 
 for word in ['the', 'sat', 'and']:

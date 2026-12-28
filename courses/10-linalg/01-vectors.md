@@ -22,11 +22,11 @@ A printed line that begins with `@dot` draws one dot: right, then up.
 
 ```python start vectors.py
 def add(a, b):
-    return a
+    return [0, 0]  # placeholder: replace this line
 
 
 def scale(k, v):
-    return v
+    return [0, 0]  # placeholder: replace this line
 
 
 def arrow(name, v, steps=10):
@@ -72,7 +72,7 @@ A colour is a vector too: red, green and blue. So the same mix fades one colour 
 ```python start blend.py on
 def blend(p, q, t):
     """The point a share t of the way from p to q."""
-    return p
+    return [0, 0]  # placeholder: replace this line
 
 
 p, q = [0, 0], [4, 2]

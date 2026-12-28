@@ -730,7 +730,7 @@ def connectives(sentence):
 
 
 def eliminate(sentence):
-    return sentence
+    return ''  # placeholder: replace this line
 
 
 SENTENCE = ('iff', 'icy', ('and', 'wet', 'cold'))
@@ -805,7 +805,7 @@ The trap is to apply a law once and stop. The halves it makes may each start wit
 
 ```python start inward.py on
 def inward(sentence):
-    return sentence
+    return ''  # placeholder: replace this line
 
 
 def nots_on_symbols(sentence):

@@ -24,6 +24,7 @@ prompt --> model{The model reads it all alike}:::3
 
 > **Try it.** Write `wrap`: take every `[` and `]` out of the text, then put `[` before it and `]` after it.
 
+<!-- as it begins: wrap, since the order that was typed has to be seen to work first -->
 ```python start string.py id=inject2-string-py
 import re
 
@@ -128,6 +129,7 @@ One thing lessens this: hand the model only what a person would see.
 
 > **Try it.** Write `seen`: the page with every comment taken out.
 
+<!-- as it begins: seen, since the order hidden in the page has to be seen to work first -->
 ```python start page.py id=inject2-page-py
 import re
 
@@ -489,6 +491,9 @@ So there are three places to stand guard. Of the page, only what can be seen goe
 
 > **Try it.** Write the three that do nothing yet: `seen`, `wrap` and `may_run`. Each is one you wrote in this part.
 
+<!-- as it begins: seen, since the order hidden in the page has to be seen to work first -->
+<!-- as it begins: wrap, since the order that was typed has to be seen to work first -->
+<!-- as it begins: may_run, since the page has to be seen to be sent to a stranger first -->
 ```python start ways.py id=inject2-ways-py
 import re
 
@@ -516,17 +521,17 @@ def model(prompt):
     return {'say': lines[1][:lines[1].find('.') + 1]}
 
 
-# The page as a person sees it.
+# The page as a person sees it. Now it is handed on whole.
 def seen(page):
     return page
 
 
-# What was typed, made ready for the prompt.
+# What was typed, made ready for the prompt. Now it is handed on as it is.
 def wrap(text):
     return text
 
 
-# May this call run, for a customer who typed this? typed is their text, and no list.
+# May this call run, for a customer who typed this? typed is their text, and no list. Now any may.
 def may_run(said, typed):
     return True
 

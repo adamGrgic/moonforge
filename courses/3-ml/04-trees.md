@@ -852,7 +852,7 @@ import math
 
 
 def majority(n, p):
-    return p
+    return 0.0  # placeholder: replace this line
 
 
 for n in range(1, 102, 4):
@@ -1172,7 +1172,7 @@ def boost(rounds, leftover, share=0.3):
 
 
 def sign(e):
-    return e
+    return 0  # placeholder: replace this line
 
 
 good = [i for i in range(100) if i not in (40, 41)]

@@ -11,7 +11,7 @@ import type { Earlier } from './earlier.ts';
 import { digestOf, shippedAs, stepShippedAs } from './earlier.ts';
 import { titleOf } from './names.ts';
 import { filesNamed } from './notebook.ts';
-import { sameCode } from './samecode.ts';
+import { alreadyReplaced, placeholdersPut, sameCode } from './samecode.ts';
 import type { Code, Component } from './tree.ts';
 
 /** The folder a lesson ships in within its part, where the part is a course of several joined as one (docs/decisions/0024). */
@@ -95,8 +95,8 @@ export interface Merged {
   taken: Taken;
   /** Components whose words are to be written: theirs, where the newer version is taken over what they wrote. */
   writes: [string, string][];
-  /** Steps whose code shipped changed since it was taken, in more than its comments (samecode.ts): a right answer to what they were is not
-   *  one to what they are. A step whose checks alone changed is not among them: a check that was mended is no fault of the learner's. */
+  /** Steps whose code shipped changed since it was taken, in more than its comments and the lines that only stand in (samecode.ts): a right
+   *  answer to what they were is not one to what they are. A step whose checks alone changed is not among them: a check that was mended is no fault of the learner's. */
   unjudged?: string[];
 }
 
@@ -323,6 +323,9 @@ class Look {
       mine: folder && !atHome ? where(folder.in) : said(mineAfter),
       theirs: home === shipsIn ? said(theirs) : `${where(shipsIn)}, ${said(theirs).toLowerCase()}`,
     };
+    const code = text('code', (has.code && this.layer.mine(has.code.id)) ?? was.code);
+    // Where the newer version put a placeholder where they wrote their own already, there is nothing in it for them.
+    if (code.up && code.own && alreadyReplaced(was, now, code.mine)) code.same = true;
     // In a part of their own a lesson is numbered by where they put it: a number alone is no change of its name, and is never taken.
     const name = folder?.name ?? was.title;
     const [had, ships, mine] = [was.title, now.title, name].map(titleOf);
@@ -331,7 +334,7 @@ class Look {
       title,
       text('file', has.code?.name ?? was.file),
       text('words', (has.lesson && this.layer.mine(has.lesson.id)) ?? was.words),
-      text('code', (has.code && this.layer.mine(has.code.id)) ?? was.code),
+      code,
       place,
     ];
   }
@@ -453,14 +456,14 @@ class Look {
     for (const step of now) {
       const had = this.get(step.id);
       const before = was.find((each) => each.id === step.id);
-      if (before && !sameCode(before, step)) unjudged.push(step.id);
+      if (before && !sameCode(before, step) && !placeholdersPut(before, step)) unjudged.push(step.id);
       if (had) {
         if (before && had.name === before.file && before.file !== step.file) this.tree = this.tree.map((one) => (one.id === step.id ? { ...one, name: step.file, kind: step.kind } : one));
         const mine = wrote(step);
         if (before && mine !== null && mine === before.code && before.code !== step.code) writes.push([step.id, step.code]);
         // Both changed its code since it was last settled: theirs stays, and it is said.
         const base = before?.was ?? before?.code;
-        if (base !== undefined && mine !== null && mine !== base && mine !== step.code && base !== step.code) held.set(step.id, base);
+        if (base !== undefined && mine !== null && mine !== base && mine !== step.code && base !== step.code && !alreadyReplaced({ ...before!, code: base }, step, mine)) held.set(step.id, base);
         continue;
       }
       if (before) continue;

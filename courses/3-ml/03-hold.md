@@ -29,7 +29,7 @@ import random
 
 
 def split(rows, part=0.2, seed=0):
-    return rows, rows
+    return [], []  # placeholder: replace this line
 
 
 train, test = split(list(range(20)))
@@ -588,7 +588,7 @@ HALF = None
 
 
 def decayed(w, strength, steps):
-    return w
+    return 0.0  # placeholder: replace this line
 
 
 def walked(w, strength, steps):
@@ -1055,7 +1055,7 @@ def share(some):
 
 
 def apart(train, test):
-    return test
+    return [((0, 0), 1)]  # placeholder: replace this line
 
 
 print('on the whole test set:', share(test))

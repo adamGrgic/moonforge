@@ -314,7 +314,7 @@ import math
 
 
 def clip(g, most):
-    return g
+    return [0, 0]  # placeholder: replace this line
 
 
 blame = [left(1.5, 30) * one for one in (0.6, -0.8)]
@@ -845,7 +845,7 @@ FIRST = None
 
 def first(rate, a, b):
     """The length of Adam's first step, with its means not corrected."""
-    return rate
+    return 0.0  # placeholder: replace this line
 ```
 ```python tests
 import math
@@ -1000,7 +1000,7 @@ Here the loss of one example `s` is `(w - s)² / 2`, so its slope is `w - s`, an
 
 ```python start budget.py on
 def train(size, budget=640, start=10.0, rate=0.1):
-    return start
+    return 0.0  # placeholder: replace this line
 
 
 def error(size, runs=200):
@@ -1067,7 +1067,7 @@ import math
 
 
 def norm(x, scale=1.0, shift=0.0):
-    return x
+    return [0, 0, 0, 0]  # placeholder: replace this line
 
 
 print([round(one, 2) for one in norm([1, 2, 3, 4])])
@@ -1104,7 +1104,7 @@ A batch is a table: a row for each example, a column for each number. Layer norm
 
 ```python start across.py on
 def batch_norm(rows):
-    return rows
+    return [[0, 0, 0], [0, 0, 0], [0, 0, 0]]  # placeholder: replace this line
 
 
 BATCH = [[1, 10, 0], [3, 30, 0], [2, 20, 6]]
@@ -1150,7 +1150,7 @@ That is one pass over the numbers in place of two. It is called RMS normalisatio
 
 ```python start rms.py on
 def rms_norm(x, scale=1.0):
-    return x
+    return [0, 0]  # placeholder: replace this line
 
 
 for x in ([3, 4], [2, 2], [-1, 1]):
@@ -1299,7 +1299,7 @@ import random
 
 
 def dropout(x, away, training=True):
-    return x
+    return [0.0] * 10  # placeholder: replace this line
 
 
 random.seed(1)

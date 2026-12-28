@@ -484,7 +484,7 @@ LOPSIDED = [
 
 # As many examples of good as of bad, the first of each kept, in the order they came.
 def even(examples):
-    return examples
+    return []  # placeholder: replace this line
 
 
 for examples in [LOPSIDED, even(LOPSIDED)]:

@@ -1257,12 +1257,12 @@ CAT = {
 
 def step(dist, chain):
     """The distribution an hour later."""
-    return dist
+    return {'asleep': 0.0, 'eating': 0.0, 'out': 0.0}  # placeholder: replace this line
 
 
 def after(dist, chain, n):
     """The distribution n hours later."""
-    return dist
+    return {'asleep': 0.0, 'eating': 0.0, 'out': 0.0}  # placeholder: replace this line
 
 
 now = {'asleep': 1.0, 'eating': 0.0, 'out': 0.0}

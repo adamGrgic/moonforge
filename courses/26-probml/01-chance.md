@@ -121,12 +121,12 @@ Work it out once instead: the **running total** of the chances, which says where
 # `ends = []` begins an empty list, and `ends.append(x)` puts x at the end of it. Add as you go:
 # the next step has 50000 chances, and to add them all up anew at each place would take too long.
 def edges(chances):
-    return chances
+    return []  # placeholder: replace this line
 
 
 # The place of the first end that u is below. == asks whether two things are equal.
 def pick_by_edges(ends, u):
-    return 0
+    return 0  # placeholder: replace this line
 
 
 ends = edges(chances)

@@ -150,11 +150,11 @@ FLOORS = 12
 
 
 def actions(floor):
-    return ['up', 'down']
+    return []  # placeholder: replace this line
 
 
 def result(floor, button):
-    return floor
+    return 0  # placeholder: replace this line
 
 
 PLAN = []
@@ -533,11 +533,11 @@ START = (1, 0, 0, 1, 0, 1, 1)
 
 
 def lamp_actions(state):
-    return []
+    return []  # placeholder: replace this line
 
 
 def lamp_result(state, press):
-    return state
+    return (0, 0, 0)  # placeholder: replace this line
 
 
 FEWEST, taken = search(START, all, lamp_actions, lamp_result)

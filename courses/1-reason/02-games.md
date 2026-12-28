@@ -694,7 +694,7 @@ simContract(
 
 ```python start order.py on
 def sort_tree(tree, maxing):
-    return tree
+    return [0]  # placeholder: replace this line
 
 
 for name, tree in (('as it is', BIG), ('best first', sort_tree(BIG, True))):
@@ -783,7 +783,7 @@ def moves(state):
 
 
 def result(state, end):
-    return state
+    return (0,), 0, True  # placeholder: replace this line
 
 
 def evaluate(state):
