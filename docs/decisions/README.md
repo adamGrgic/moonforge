@@ -44,3 +44,4 @@
 | [0041](0041-a-new-lesson-is-offered-where-the-person-put-its-course.md) | A new lesson of a course is offered in the part of a person's own where the course stands, and goes in at a press | accepted | 2026-12-27 |
 | [0042](0042-the-last-fifty-things-deleted-can-be-put-back.md) | The last fifty things deleted can be put back, also after a reload | accepted | 2026-12-27 |
 | [0043](0043-one-shared-worker-holds-the-news-for-all-windows.md) | One shared worker holds the news for all windows of a browser | accepted | 2026-12-28 |
+| [0044](0044-one-window-does-what-the-agent-asks.md) | One window does what the agent asks, and the server says which | proposed | 2026-12-28 |

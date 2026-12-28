@@ -18,6 +18,7 @@ use crate::code::Code;
 use crate::engine::{Engine, Way, keep, theirs_to_do};
 use crate::found::{Ready, judged};
 use crate::runners::{self, Runner};
+use crate::windows::{Window, Windows};
 
 /// Its channel there, where each project of the app has one; the name of one started for the person, and of one they brought themselves.
 const ROOM: &str = "ask";
@@ -39,8 +40,10 @@ pub struct Agent {
     runners: PathBuf,
     /// The channel of each project of the app, by the channel's id.
     rooms: Mutex<HashMap<String, String>>,
-    /// The project whose screen was written last: what the agent does in the app is done there.
-    seen: Mutex<String>,
+    /// The windows of the app: whose screen was written last, and which does what the agent asks.
+    windows: Windows,
+    /// Held while a screen is written, so that the one that stands is of the window known to have written last.
+    screens: Mutex<()>,
     following: Mutex<bool>,
     /// Whether programs can be run there: looked at before the first.
     runs: Mutex<bool>,
@@ -91,7 +94,8 @@ impl Agent {
             title: title.into(),
             runners,
             rooms: Mutex::default(),
-            seen: Mutex::default(),
+            windows: Windows::default(),
+            screens: Mutex::default(),
             following: Mutex::new(false),
             runs: Mutex::new(false),
             hearers: Mutex::default(),
@@ -740,16 +744,25 @@ impl Agent {
         self.send(&way, "POST", "/api/code/run", &asked)
     }
 
-    /// What the person sees, written where the agent works: it looks by reading it.
-    pub fn screen(self: &Arc<Self>, project: &str, text: &str) -> Result<Value, Refused> {
+    /// What the person sees in a window, written where the agent works: it looks by reading it. A window that `yields` leaves the
+    /// screen of another that was written since its own.
+    pub fn screen(self: &Arc<Self>, project: &str, text: &str, window: Window, yields: bool) -> Result<Value, Refused> {
         let way = self.open()?;
-        *self.seen.lock().expect("seen lock") = project.into();
+        let _held = self.screens.lock().expect("screens lock");
+        if !self.windows.shows(project, window, yields) {
+            return Ok(json!({ "shown": false }));
+        }
         self.send(
             &way,
             "PUT",
             &format!("/api/projects/{}/file", self.id),
             &json!({ "path": "screen.md", "content": text }),
         )
+    }
+
+    /// Whether an act the agent asked for, by its id, is this window's to do.
+    pub fn takes(&self, act: &str, window: Window) -> bool {
+        self.windows.takes(act, window)
     }
 
     /// An address for a page it attached, which shows that page and is good for nothing else.
@@ -827,8 +840,11 @@ impl Agent {
                     },
                     |event| {
                         let rooms = this.rooms.lock().expect("rooms lock").clone();
-                        let seen = this.seen.lock().expect("seen lock").clone();
-                        if let Some(said) = passed(&event, &rooms, &seen, &act) {
+                        if let Some(mut said) = passed(&event, &rooms, &this.windows.project(), &act) {
+                            // What it says it is at is no act: every window shows it.
+                            if said["kind"] == "act" && said["given"]["act"] != "doing" {
+                                this.windows.offers(&mut said);
+                            }
                             this.tell(&said);
                         }
                     },

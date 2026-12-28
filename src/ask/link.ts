@@ -280,7 +280,9 @@ export function keptThere(all: Record<string, string>, news: { stream: Stream; e
     saving,
   };
 }
-const PAGE = crypto.randomUUID();
+/** Who this window is, as every message of it says (`x-page`), and whether it is one panel of the app alone (`?see=…`, apart.ts). */
+export const PAGE = crypto.randomUUID();
+export const PANEL = new URLSearchParams(globalThis.location?.search ?? '').has('see');
 
 /** What happens, and in which of the app's projects; in none where it is of them all. */
 export type Heard = { in?: string | null } & Happened;
@@ -289,7 +291,8 @@ type Happened =
   | { kind: 'again' }
   | { kind: 'asked' }
   | { kind: 'message'; message: Said }
-  | { kind: 'act'; given: Record<string, unknown> }
+  /** With what it is asked for by (`/ask/act`), and the window it is for, or '' where none is known. An older server says neither. */
+  | { kind: 'act'; given: Record<string, unknown>; id?: string; page?: string }
   | { kind: 'doing'; text: string }
   | { kind: 'planned'; tasks: { words: string; state: string }[] }
   | { kind: 'over'; ok: boolean; says: string | null; code?: number };

@@ -23,6 +23,7 @@ use crate::http::{self, Answer, Request};
 use crate::kept::Kept;
 use crate::packs::Packs;
 use crate::runners;
+use crate::windows::Window;
 use crate::{page, reach, same, secret};
 
 /// How long a link may wait to be opened, and how many pages are kept signed in. One at a name of the person's own (`reach`) is
@@ -280,6 +281,10 @@ impl Server {
         }
         // The app's project a chat is of, said after the path.
         let project = request.path.split_once("?in=").map_or("", |(_, one)| one);
+        let window = Window {
+            page: request.header("x-page").unwrap_or_default(),
+            is_panel: request.header("x-panel").is_some(),
+        };
         let failed = |error: io::Error| {
             let code = if error.kind() == io::ErrorKind::InvalidInput { Code::AskedWrongly } else { Code::NotKept };
             Refused::new(code, error.to_string())
@@ -336,7 +341,10 @@ impl Server {
                 self.agent.leave()?
             }
             ("POST", "/api/ask/say") => self.agent.say(project, &request.text())?,
-            ("PUT", "/api/ask/screen") => self.agent.screen(project, &request.text())?,
+            ("PUT", "/api/ask/screen") => {
+                self.agent.screen(project, &request.text(), window, request.header("x-yields").is_some())?
+            }
+            ("POST", "/api/ask/act") => json!({ "yours": self.agent.takes(&request.text(), window) }),
             ("POST", _) if path.starts_with("/api/ask/show/") => self.agent.show(&path["/api/ask/show/".len()..])?,
             ("GET", _) if path.starts_with("/api/ask/read/") => self.agent.read(&path["/api/ask/read/".len()..])?,
             _ => return Ok(Answer::refused(404, Code::NotThere, "There is nothing here by that name.")),
