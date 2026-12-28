@@ -140,6 +140,14 @@ export class Texts {
     one.late = value;
     this.settle(key, one);
   }
+  /** What is kept of a text, read again where some of what others wrote may not have been heard: heard now where it is another than was
+   *  known to be kept. One this window sent and had no answer to is no other's: it was written, and what is here was made after it. */
+  missed(key: string, value: string): void {
+    const one = this.all.get(key);
+    if (value === (one ? one.base : this.first(key))) return;
+    if (one?.sent.has(value)) one.base = value;
+    else this.heard(key, value);
+  }
   /** What was heard of a text until now was written before this window's own last write of it, which stands. */
   passed(key: string): void {
     const one = this.all.get(key);

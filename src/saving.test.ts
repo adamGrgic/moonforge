@@ -51,7 +51,13 @@ async function served(t: TestContext, begun: Record<string, string> = {}): Promi
   }
   globalThis.EventSource = Stream as unknown as typeof EventSource;
   const tells = (key: string, value: string, by: string) => stream.readyState === 1 && stream.onmessage?.({ data: JSON.stringify({ key, value, by }) });
-  globalThis.fetch = (async (path: string, { headers, body }: { headers: Record<string, string>; body: string }) => {
+  globalThis.fetch = (async (path: string, { method, headers, body }: { method: string; headers: Record<string, string>; body: string }) => {
+    if (method === 'GET') {
+      const [all, away] = [Object.fromEntries(files), does === 'away'];
+      await new Promise((then) => setImmediate(then));
+      if (away) throw new TypeError('no answer');
+      return { ok: true, status: 200, json: async () => all };
+    }
     const [key, now] = [path.slice('/api/kept/'.length), does];
     sent.push([key, body]);
     await new Promise((then) => setImmediate(then));
@@ -305,6 +311,31 @@ test('what another window wrote is written over by what waits here, and taken up
   other(SKY, 'before it');
   await quiet();
   assert.deepEqual([kept.read(SKY), files.get(SKY)], ['mine too', 'mine too']);
+});
+
+test('what the server refused of a window is not written over by what is read as its news comes back', async (t) => {
+  const SKY = 'moonforge.sky';
+  const { kept, files, does, opens } = await served(t, { [SKY]: 'as it was', [CODE]: 'as it was' });
+  // Of the text one change was written, and the answer to it lost, before the next was refused.
+  does('loses');
+  kept.write(CODE, 'mine');
+  await quiet();
+  does('refuses');
+  kept.write(SKY, 'mine');
+  kept.write(CODE, 'mine too');
+  await quiet();
+  const told: string[] = [];
+  kept.listen!((key) => told.push(key));
+  opens();
+  await quiet();
+  assert.equal(files.get(CODE), 'mine');
+  assert.deepEqual([kept.read(SKY), kept.read(CODE), new Bench(kept).draftsOf('loop'), told], ['mine', 'mine too', [], []]);
+  // What is written after it is sent as ever.
+  does('answers');
+  kept.write(SKY, 'mine again');
+  kept.write(CODE, 'mine again');
+  await quiet();
+  assert.deepEqual([files.get(SKY), files.get(CODE), new Bench(kept).draftsOf('loop')], ['mine again', 'mine again', []]);
 });
 
 test('with no server a text that could not be written is tried again too, and one there is no room for is said', async (t) => {

@@ -50,7 +50,31 @@ export async function arrive(): Promise<Arrived> {
   const said = await call<{ in?: boolean; agent?: boolean }>('GET', '/app').catch(() => null);
   if (typeof said?.in !== 'boolean') return none;
   if (!said.in) return { how: 'out', agent: false, kept: null };
-  return { how: 'in', agent: said.agent === true, kept: keptThere(await call<Record<string, string>>('GET', '/kept')) };
+  return { how: 'in', agent: said.agent === true, kept: await keptNow() };
+}
+
+/** Where the server tells of each change, to a page that listens. */
+const NEWS = '/api/kept/events';
+const readAll = () => call<Record<string, string>>('GET', '/kept');
+/** How long a page that opens waits for its news before it reads without, in thousandths of a second. */
+const NEWS_WITHIN = 1000;
+
+/** What is kept, read once the news of it is there, so that nothing written between the two is missed. What is told until the answer has
+ *  come is handed on with it. Where the news does not open, the page opens without, and reads again once it does. */
+async function keptNow(): Promise<Shared> {
+  const stream = new EventSource(NEWS);
+  const early: MessageEvent[] = [];
+  let opened = 0;
+  stream.onmessage = (one) => void early.push(one);
+  await new Promise<void>((then) => {
+    const late = setTimeout(then, NEWS_WITHIN);
+    const go = () => (clearTimeout(late), then());
+    stream.onopen = () => ((opened += 1), go());
+    stream.onerror = go;
+  });
+  const before = opened;
+  const all = await readAll();
+  return keptThere(all, { stream, early, missed: opened !== before });
 }
 
 /** How long a write that was answered waits to be told of among all there are, in thousandths of a second. */
@@ -82,8 +106,15 @@ async function sent(key: string, text: string, heads?: Readonly<Record<string, s
 /** What a person makes, kept by the server for every page of theirs: read once, and each change sent on in its turn, until it is
  *  answered (saving.ts). A text, or a list of progress.ts, is sent with the revision it was made from, which the server compares
  *  (shared.ts). All else is written whole, one name at a time and as it is when it is sent, so that an older value never comes after a
- *  newer one. */
-export function keptThere(all: Record<string, string>): Shared {
+ *  newer one.
+ *
+ *  Each time the news opens all is read again, for what was written while it was not heard. That is asked first, and what waits here is
+ *  sent at once after it, without waiting for the answer: a reading that hangs holds up nothing. The result is the same in either order,
+ *  since a name that was sent while all was read is not taken from the reading. What another wrote there before is compared by the
+ *  server, or written over as ever; and what another writes after is told, now that the news is open.
+ *
+ *  `news` is a stream that was opened before `all` was read, with what it told since, and whether some was `missed` all the same. */
+export function keptThere(all: Record<string, string>, news: { stream: EventSource; early: readonly MessageEvent[]; missed: boolean } = { stream: new EventSource(NEWS), early: [], missed: false }): Shared {
   const held = new Map(Object.entries(all));
   /** The names whose value is not sent yet, or was sent and not answered. */
   const waiting = new Set<string>();
@@ -92,12 +123,28 @@ export function keptThere(all: Record<string, string>): Shared {
   let meanwhile: string | null = null;
   const heard = hearers<[string, string]>();
   const refused = hearers<[string]>();
-  const stream = new EventSource('/api/kept/events');
+  const { stream } = news;
+  /** What was refused as it is here, by its name: another value is kept, and the one here is this page's own. */
+  const untaken = new Set<string>();
+  /** What was sent and is not answered yet, by its name. */
+  const flying = new Map<string, Promise<unknown>>();
+  /** While all is read again: the names that were sent or told of meanwhile, of which the answer may be older than what is here. */
+  let unsure: Set<string> | null = null;
+  const sends: typeof sent = async (key, text, heads) => {
+    unsure?.add(key);
+    const answer = sent(key, text, heads);
+    flying.set(key, answer);
+    try {
+      return await answer;
+    } finally {
+      flying.delete(key);
+    }
+  };
   /** What waits until this page's own write of a text is told of. */
   const own = new Map<string, () => void>();
   const put: Put = async (key, text, from) => {
     const told = new Promise<void>((then) => own.set(key, then));
-    const said = await sent(key, text, { 'x-from': from === null ? 'none' : revisionOf(from) });
+    const said = await sends(key, text, { 'x-from': from === null ? 'none' : revisionOf(from) });
     if (said.written === false) return said.there ?? '';
     // Each write is told of in its turn, so all that is heard before this page's own is older than it.
     if (stream.readyState === EventSource.OPEN) {
@@ -110,13 +157,44 @@ export function keptThere(all: Record<string, string>): Shared {
   const saving = new Saving(() => (texts.again(), push()));
   const texts: Texts = new Texts((key) => held.get(key) ?? null, put, heard.tell, refused.tell, saving);
   const take = (key: string, value: string) => {
+    untaken.delete(key);
     if (held.get(key) === value) return;
     held.set(key, value);
     heard.tell(key, value);
   };
+  /** Reads all again, and takes up what differs from what was known here, but for what this page wrote itself and is not known to be
+   *  kept. A reading that fails changes nothing; one that is overtaken by the next is let go. */
+  const look = async () => {
+    const mine = (unsure = new Set(flying.keys()));
+    const now = await readAll().catch(() => null);
+    if (unsure !== mine) return;
+    unsure = null;
+    const differ: [string, string][] = [];
+    for (const [key, value] of Object.entries(now ?? {})) {
+      if (mine.has(key)) continue;
+      if (isCompared(key)) texts.missed(key, value);
+      else if (held.get(key) !== value && !waiting.has(key) && !untaken.has(key)) {
+        held.set(key, value);
+        differ.push([key, value]);
+      }
+    }
+    // Told once all of it is here: whoever hears of a new part finds its tree. What was written as it was told stands.
+    for (const [key, value] of differ) if (held.get(key) === value) heard.tell(key, value);
+  };
+  let openings = 0;
+  const catchUp = async () => {
+    const [mine, before] = [(openings += 1), [...flying.values()]];
+    await look();
+    if (!before.length) return;
+    // What was on its way already may have been written before the news was back, and another's after it: of those names nothing is known
+    // until they are answered, and all is read once more.
+    await Promise.allSettled(before);
+    if (mine === openings) await look();
+  };
   // Another page of the same app that changes something is heard; what this one wrote is not heard again.
   stream.onmessage = ({ data }) => {
     const { key, value, by } = JSON.parse(data as string) as { key: string; value: string; by: string };
+    unsure?.add(key);
     if (isCompared(key)) {
       if (by !== PAGE) return texts.heard(key, value);
       texts.told(key, value);
@@ -129,8 +207,11 @@ export function keptThere(all: Record<string, string>): Shared {
     if (key === going) return void (meanwhile = value);
     take(key, value);
   };
-  // The server answers, maybe again: what was not answered is sent to it.
-  stream.onopen = () => saving.now();
+  // The server answers, maybe again: what was missed is read, and what was not answered is sent to it.
+  stream.onopen = () => {
+    void catchUp();
+    saving.now();
+  };
   let sending: Promise<void> | null = null;
   const push = () => void (sending ??= Promise.resolve().then(send));
   const send = async () => {
@@ -138,7 +219,8 @@ export function keptThere(all: Record<string, string>): Shared {
       waiting.delete(key);
       [going, meanwhile] = [key, null];
       try {
-        await sent(key, held.get(key) ?? '');
+        await sends(key, held.get(key) ?? '');
+        untaken.delete(key);
         saving.taken(key, waiting.has(key));
       } catch (error) {
         if (!(error instanceof NotTaken)) {
@@ -148,6 +230,7 @@ export function keptThere(all: Record<string, string>): Shared {
           saving.unanswered();
           break;
         }
+        untaken.add(key);
         saving.refused(key, error.message, waiting.has(key));
       }
       going = null;
@@ -155,6 +238,8 @@ export function keptThere(all: Record<string, string>): Shared {
     }
     sending = null;
   };
+  for (const one of news.early) stream.onmessage(one);
+  if (news.missed) void catchUp();
   return {
     read: (key) => (isCompared(key) ? texts.read(key) : (held.get(key) ?? null)),
     write: (key, value, from) => {
