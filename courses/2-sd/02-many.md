@@ -3,7 +3,7 @@ project: sd2 | 2 · From one machine to many
 
 # Who takes the next one?
 ## Choose a server
-One server is not enough, so there are four, and a **load balancer** in front that hands out the requests. By which rule?
+One server is not enough, so there are several, and a **load balancer** in front that hands out the requests. By which rule?
 
 - **In turn**: simple, and fair by count. But one long request blocks a server, and others queue behind it.
 - **The one with the least to do**: best, but the balancer must know how busy each is.
@@ -22,7 +22,7 @@ a -- the lighter --> takes{Server 7 takes it}:::3
 
 **In practice.** The last rule is known as the power of two choices. It also helps where several balancers work side by side: if each sent its next request to the least busy server, they could all pick the same one, and flood it.
 
-> **Try it.** Write `least(load)` and `two(load)`: the place of the server chosen. `load` says how much each has to do.
+> **Try it.** Write `least(load)` and `two(load)`: the place of the server chosen. `load` says how much each has to do. Whether `two` may draw the same server twice is up to you.
 
 ```python start balance.py
 import random
@@ -122,7 +122,7 @@ def longest(way, servers=20, requests=4000):
 
 # Keep it close
 ## The popular few
-Most requests ask for the same few things. So keep those close by, in memory: a **cache**. Asked for and there is a **hit**, 1 ms. Not there is a miss, and it takes the long way, 100 ms.
+Most requests ask for the same few things. So keep those close by, in memory: a **cache**. What is asked for and found there is a **hit**, 1 ms. What is not found is a miss, and takes the long way, 100 ms.
 
 `time = hits · 1 + misses · 100`
 
@@ -234,7 +234,7 @@ And when a popular thing expires, a thousand requests miss at once, and all run 
 
 **In practice.** A website can tell a browser how long a saved file stays fresh. This is part of HTTP caching. Giving a changed file a new name lets the page ask for the new copy straight away.
 
-> **Try it.** Write `get` and `set` of this store. `self.reads` counts how often the database was read.
+> **Try it.** Write `get` and `set` of this store. `self.reads` counts how often the database was read. What is exactly `keeps` seconds old may count as still good or as too old.
 
 ```python start stale.py
 class Store:

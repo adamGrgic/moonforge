@@ -294,7 +294,7 @@ print('a year at 1000 a day: taught', taught_for(1000, 365), 'and told', told(36
 # Where the two lines cross
 Telling costs nothing to begin with, and much for each request. Teaching costs much to begin with, and little for each request.
 
-Drawn against the number of requests, each bill is a straight line. Where the two **cross**, teaching becomes the cheaper. Where both pass the same test of their answers, take the lower bill for the requests you expect.
+Drawn against the number of requests, each bill is a straight line. Where the two **cross**, teaching becomes the cheaper. Where both answer well enough, take the lower bill for the requests you expect.
 
 A short prompt changes it. With few examples, a request that is told can cost less than one that was taught. Then the lines never cross.
 
@@ -460,13 +460,13 @@ for read in [1, 0.5, 0.25]:
 # Good enough, in time, then cheapest
 Nothing is written for you here, and it takes the whole course.
 
-Your assistant answers questions from a staff handbook. Four ways of running it were each tried on 100 questions with known answers, and timed. Each has its `name`, how many it got `right`, its ticks in the `queue` and in the `pass`, what is paid `once`, and what `each` request costs.
+Your assistant answers questions from a staff handbook. Four ways of running it were tried on 100 questions with known answers, and timed. Each has its `name`, how many it got `right`, its ticks in the `queue` and the `pass`, what is paid `once`, and for `each` request.
 
-The rule has three steps, in this order:
+The rule has three steps, in order:
 
 1. It gets at least `least` of the 100 right.
 2. Its answer comes within `limit` ticks of the asking, queue and pass together.
-3. Of the ways left, take the lowest bill for the requests you expect.
+3. Of the ways left, take the lowest bill for the requests you expect. Of equal bills, take either.
 
 Decide first: the small model is the cheapest by far. Is it chosen? Then write it and run.
 

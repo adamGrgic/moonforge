@@ -68,7 +68,7 @@ def whole(prompt, answer, reads, writes):
 ## A prompt read before
 Many requests begin the same way: the same long instructions, the same document asked about again. What reading them made can be kept, and a prompt that begins with something already read reads only the rest.
 
-Serving software keeps what was read of recent prompts, and services charge less for the part of a prompt found there. For a long document asked about many times, it is most of the first token's wait.
+Serving software keeps what was read of recent prompts, and services charge less for the part of a prompt found there. For a long document asked about many times, that saves most of the wait for the first token.
 
 > **Then.** Write `first_token_cached(prompt, cached, reads, writes)`: as `first_token`, where the first `cached` tokens of the prompt were read before and are not read again.
 
@@ -343,7 +343,7 @@ def percentile(times, p):
 ```
 
 ## A page of many requests
-A page that waits for many requests is as slow as the slowest of them. If each is beyond p99 one time in a hundred, a page of `n` such requests meets at least one of them with a chance of `1 - 0.99ⁿ`.
+A page that waits for many requests is as slow as the slowest of them. One request stays within p99 with a chance of 0.99. Where none depends on another, the chance that all `n` on a page stay within it is `0.99ⁿ`: a 0.99 for each, multiplied together. So the chance that at least one is beyond it is `1 - 0.99ⁿ`.
 
 | Requests on the page | Chance that one is beyond p99 |
 |---:|---:|

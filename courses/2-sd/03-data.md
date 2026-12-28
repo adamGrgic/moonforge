@@ -353,7 +353,7 @@ Each value has a number that says how new it is. Of the answers, take the newest
 
 **In practice.** etcd, a store for settings that many machines share, needs more than half of its copies to confirm a write. So it is usually run with 3 or 5 copies, not 4: four can lose only one, just like three.
 
-> **Try it.** Write `sure(n, w, r)`, `may_fail(n, w, r)`: how many can be down with reads and writes both still possible, and `newest(answers)`.
+> **Try it.** Write `sure(n, w, r)`, `may_fail(n, w, r)`: how many can be down with reads and writes both still possible, and `newest(answers)`: the newest value alone, without its number.
 
 ```python start quorum.py
 import random

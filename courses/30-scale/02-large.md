@@ -21,7 +21,7 @@ nn3-adam
 ```
 <!-- cell -->
 ## Kept for the way back
-Why must a layer keep what went into it? The slopes are found from the last layer back to the first. On this **way back** each layer finds the slopes for its weights, and the slopes for what it took in, which it hands to the layer before.
+Why must a layer keep what went into it? The slopes that make up the gradient are found from the last layer back to the first. On this **way back** each layer finds the slopes for its weights, and the slopes for what it took in, which it hands to the layer before.
 
 The slope for a weight is made with the number that weight was multiplied by. So that number must still be there. A model that only runs has no way back, and keeps none of them.
 
@@ -86,6 +86,8 @@ simContract(
   { title: 'What the layers keep in one step', steps: 24, rate: 2, charts: ['held'] },
 );
 ```
+
+In the program, `50_000_000` is fifty million.
 
 **In practice.** On the way through the layers a training program holds more and more, and on the way back it lets what it kept go. When training stops because a card is out of memory, a smaller batch is a common first thing to try.
 
@@ -290,7 +292,7 @@ def largest_batch(model, room):
 ## A copy on every worker
 In data parallelism, part 1's way, every worker has a copy of the model and a share of the batch. Which of the four things does that make smaller?
 
-Take a model twice as deep, 48 such layers, and a batch of 48. How many workers does it take until each needs no more than 24 GB? Decide, then run.
+Take a model twice as deep, 48 such layers, and a batch of 48. The program writes that model `{**MODEL, 'layers': 48}`: all that is in `MODEL`, but with 48 layers. How many workers does it take until each needs no more than 24 GB? Decide, then run.
 
 > **Then.** Mend `each_holds(model, batch, workers)`: the bytes each worker holds in data parallelism. The batch divides evenly over the workers.
 
@@ -731,7 +733,7 @@ check('how many all-gathers it takes', lambda: _sends(2).count('all-gather'), 0)
 check('it sends no more than once', lambda: len(_sends(2)) <= 1)
 ```
 ```done
-Once, for two matrices. On the way back it is once more: the rows of the first matrix each give a part of every slope for x, and those are added up in a second all-reduce. Keep the two in mind for Which to use.
+Once, for two matrices. On the way back it is once more: from its rows of the first matrix, each worker finds only a part of each slope for x. A second all-reduce adds the parts up. Keep the two in mind for Which to use.
 ```
 ```python answer
 def apply(m, v):
@@ -1363,7 +1365,7 @@ def holds(model, batch, workers):
 A step is computing and sending. Say one card alone would compute for `work` seconds.
 
 - With **data** or **tensor**, each worker computes for `work / workers`.
-- In a **pipeline** a share of the turns is lost, so it takes longer: `work / workers` times all the turns, over the turns at work.
+- In a **pipeline** a share of the turns is lost, so it takes longer: `work / workers`, multiplied by all the turns and divided by the turns at work.
 
 <!-- cell -->
 ## A pipeline sends over every cut
@@ -1373,7 +1375,7 @@ This leaves out the small wait each message begins with, and computing while som
 
 Which way is fastest over a link of 1 GB a second, and which over one of 100? Decide, then run.
 
-> **Further.** Write `seconds(model, batch, workers, small, link)` for the three, with `small` small batches, and `choose(...)`: the name of the fastest of those that fit in `room` bytes, or `None`.
+> **Further.** Write `seconds(model, batch, workers, small, link)` for the three, with `small` small batches, and `choose(model, batch, workers, small, link, room)`: the name of the fastest of those that fit in `room` bytes, or `None`.
 
 ```python start choose.py on
 NAMES = ['data', 'tensor', 'pipeline']

@@ -115,7 +115,7 @@ Without a cache, the work for each token grows with all that came before it. So 
 | 200 | 29900 |
 | 400 | 99800 |
 
-> **Then.** Write `growth(before, n)`: how many times the work of an answer of `2n` tokens is that of one of `n`, after a prompt of `before`.
+> **Then.** Write `growth(before, n)`: the work of an answer of `2n` tokens divided by the work of one of `n`, after a prompt of `before`.
 
 ```python start growth.py on
 def growth(before, n):

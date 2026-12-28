@@ -110,7 +110,7 @@ print(round(at_once(GROUPS), 1), 'ms')
 - A day has 86,400 seconds. Call it **100,000**.
 - 10 million people × 20 requests = 200 million a day = **2,000 a second**.
 - They do not come evenly. Take **three times** that for the busiest hour.
-- 2 million new photos a day × 1 MB = 2 TB a day, 700 TB a year, and three copies of each.
+- A **megabyte** (MB) is a million bytes, and a **terabyte** (TB) a million MB. 2 million new photos a day × 1 MB = 2 TB a day, 700 TB a year, and three copies of each.
 
 Right within a factor of two is enough. It tells you whether this is one machine or a thousand.
 
@@ -264,7 +264,7 @@ A page that asks many servers waits for the slowest of them. With one answer in 
 | 50 | 0.395 |
 | 100 | 0.634 |
 
-So the slowest hundredth of one server is most pages' time. That is why the 99th percentile, not the mean, is what is promised.
+So of pages that ask 100 servers, most wait for a slow answer. That is why the 99th percentile, not the mean, is what is promised.
 
 # Why queues explode
 ## Busy, and waiting
