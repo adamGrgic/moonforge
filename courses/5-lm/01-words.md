@@ -217,7 +217,7 @@ def word_chance(after, word):
 ## A longer past
 What comes after `e`? Hard to say. After `the`? Much easier: a space. The more the model sees of what came before, the better it guesses.
 
-Look back over **n letters** instead of one, and the text gets better quickly. But with 27 signs there are 27ⁿ possible pasts. For n = 10 that is more than any library holds. Nearly every past is **new**, and counting has nothing to say.
+Look back over **n letters** instead of one, and the text gets better quickly. But with 27 signs, the 26 letters and the space (this small text has 14 of them), there are 27ⁿ possible pasts. For n = 10 that is more than any library holds. Nearly every past is **new**, and counting has nothing to say.
 
 That wall is why language models do not count any more. They have to see that a new past is *like* an old one.
 
@@ -398,7 +398,7 @@ def guess(models, past):
 ## Perplexity
 Which of two models is better? Give both a text they have not seen, and look how surprised they are.
 
-At each place take the chance the model gave to what really came. The mean of `-log(chance)` is the loss. Raised again, `e^loss`, it is the **perplexity**: among how many equally likely pieces did it feel it was choosing?
+At each place take the chance the model gave to what really came. The mean of `-log(chance)` is the loss. `e^loss` undoes the logarithm, and is the **perplexity**: among how many equally likely pieces did it feel it was choosing?
 
 - Always sure and right: 1.
 - A blind guess among 27 signs: 27.

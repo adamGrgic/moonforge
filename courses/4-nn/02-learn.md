@@ -398,6 +398,8 @@ Adding, and multiplying by fixed weights, make only straight lines. A neuron nee
 
 The slope of `tanh` you have met: `1 - t²`, where `t` is what it gave.
 
+`tanh` is written outside the class here. The line `Value.tanh = tanh` puts it in, so that every value can do `s.tanh()`.
+
 See the table as a chart: the slope is 1 at 0, and nearly gone by 3, where the curve has flattened.
 
 | z | tanh(z) | Its slope, 1 - t² |
@@ -1060,7 +1062,7 @@ def batch_train(rounds, rate):
 
 # It finds XOR by itself
 ## Let the weights be found
-Earlier you set the weights for XOR by hand. Now let them be found.
+You set the weights for XOR by hand. Now let them be found.
 
 ```diagram
 across
@@ -1081,15 +1083,13 @@ h3(tanh):::2 --> out
 h4(tanh):::2 --> out
 ```
 
-Two inputs, four neurons that bend, one that answers. The way back is written out here, as it is for a whole layer at a time:
+Two inputs, four neurons that bend, one that answers. The way back, a whole layer at a time:
 
-1. `error` at the end: what was said, less what is true.
+1. `error` at the end: what was said, less what is true. The 2 of the square is left out: it only makes every step twice as long, and the rate can do that.
 2. To each neuron of the middle goes the error, times the weight that led there, times its own slope.
 3. Each weight is corrected by the blame of its neuron, times its input.
 
-The grid shows what the network says between the corners, as it learns. Play it.
-
-This one plays now, before you write anything: the same network, learning XOR from a random beginning, a few rounds a step.
+Play it first: the same network learns XOR from a random beginning, a few rounds a step. The grid shows what it says between the corners.
 
 ```sim
 // A network of four bending neurons finding XOR by itself, from weights drawn at random. Each step is some rounds of learning.
@@ -1544,7 +1544,7 @@ The check nudges each weight by `e` and looks at the change. A large nudge feels
 
 Here the slope is known exactly: `x³` at 1 has slope 3.
 
-> **Then.** Write `error(h)`, how far the slope felt with a nudge of `h` is from 3. Before you run it, guess which nudge of the list is best, and write it in `BEST`. Then look.
+> **Then.** Write `error(h)`, how far the slope felt with a nudge of `h` is from 3. The program tries nudges from 0.1 down to 1e-13, each a tenth of the one before. Before you run it, guess which is best, and write the nudge itself in `BEST`, as in `BEST = 1e-3`. Then look.
 
 ```python start nudge.py
 import math
@@ -1616,7 +1616,7 @@ BEST = 1e-6
 ## The slope of a right answer
 A network that chooses ends in two steps. A softmax turns its scores into chances, and the loss is `-log` of the chance it gave to the right one. Through both, the slope of the loss for each score comes out plain: **`p - y`**.
 
-`p` is the chance that score got, and `y` is 1 for the right one and 0 for the others. A wrong one's slope is the chance it took. The right one's is below 0, by what it lacks to 1: raising it lowers the loss.
+`p` is the chance that score got, and `y` is 1 for the right one and 0 for the others. A wrong one's slope is the chance it took. The right one's is its chance less 1, so it is below 0: raising that score lowers the loss.
 
 Why it comes out so is the chain rule, through the `log` and the softmax, and Calculus has the rules for it. Here, state it, and feel it by trying.
 
