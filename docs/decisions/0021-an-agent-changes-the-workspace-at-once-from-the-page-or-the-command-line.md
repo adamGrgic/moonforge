@@ -4,6 +4,11 @@
 
 accepted
 
+Since 2026-12-28, `./moonforge do` is refused, for every act, where a person's own folder was built from another checkout that is still
+there: a trial run from a second checkout, with `MOONFORGE_DATA` missing, had written into the Moonforge its owner uses. It goes on from
+the checkout the folder was built from, and where `MOONFORGE_DATA` or `MOONFORGE_COPY` says which folder is meant. `stop`, `connect`,
+`reach add` and `reach remove` are held the same way. The agent in the Ask panel does its acts in the page, and loses none.
+
 ## Date
 
 2026-12-22
