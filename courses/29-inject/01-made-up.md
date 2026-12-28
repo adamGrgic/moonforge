@@ -359,7 +359,7 @@ print('@bars sent-and-held-back', [sent, held])
 ```
 
 ## Right number, wrong place
-`strange` passes a sentence whose numbers all belong to the parcel, even where they stand in the wrong places: 4 pens in 3 days, of a parcel of 3 pens in 4 days. Each number has a word after it that says what it counts. The pattern in the notes knows only `pens`, `cents` and `days`: `1 pen` and `1 day` it does not see.
+`strange` passes a sentence whose numbers all belong to the parcel, even where they stand in the wrong places: 4 pens in 3 days, of a parcel of 3 pens in 4 days. Each number has a word after it that says what it counts. The pattern in the program's notes knows only `pens`, `cents` and `days`: `1 pen` and `1 day` it does not see.
 
 > **Then.** Write `misplaced(text, one)`: of `pens`, `cents` and `days`, each word whose number in the text is not the parcel's. A word with no number before it is left out.
 

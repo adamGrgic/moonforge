@@ -8,9 +8,9 @@ A **language model** is a program that writes an answer to the text it is given,
 
 So the passages found are written into the prompt, before the question, with instructions to answer from them. That leaves less to guess. This is **retrieval-augmented generation**, or RAG.
 
-The passages are numbered, so an answer can name its source. Naming is not proof. Both answers here name passage 1, and one contradicts it. An answer is **supported** where its passage says what it claims.
+The passages are numbered, so an answer can name its source. Naming is not proof. Both answers, written by hand, name passage 1, and one contradicts it. An answer is **supported** where its passage says what it claims.
 
-No model runs here: people wrote the answers.
+No model runs here.
 
 - The bars: every passage's score, with the two taken marked.
 

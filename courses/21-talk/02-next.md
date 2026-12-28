@@ -561,7 +561,7 @@ A high temperature lets unlikely words in, some of them silly. A second setting,
 
 With `k` at 1 the likeliest is always taken. With `k` as large as the table nothing changes. In between there is still variety, and never the word that fits worst.
 
-A setting called **top-p** does nearly the same: it keeps the fewest words whose chances together reach `p`: a limit, not a word's chance.
+A setting called **top-p** does nearly the same: it keeps the fewest words whose chances together reach a limit, `p`.
 
 Run it. The temperature is 2, and the three texts are the same still: whatever `k` is, every word stays.
 

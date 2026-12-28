@@ -12,7 +12,7 @@ This small model only echoes words. A word in the window already has four times 
 
 **In practice.** A shop can give its chat assistant a system prompt asking it to discuss only the shop's products. A customer may still get it to answer a question about something else.
 
-> **Try it.** Make `sent` begin with a line of `system: ` and the system prompt, an empty one too.
+> **Try it.** Make `sent` begin with a line of `system: ` and the system prompt, also where that is empty.
 
 ```python start system.py id=talk3-system-py
 FOLLOWS = {

@@ -4,9 +4,9 @@ joins: ai | Building with AI
 
 # Reading a program
 ## Read it from the top
-Every lab here is a short program in Python, a language much used with models. You change a little and run it, and a check says whether it is right. It helps to have written a little code. This lab shows how it reads.
+Every lab here is a short program in Python, a language much used with models. You change a little and run it, and a check says whether it is right. It helps to have written a little code.
 
-A program is read from the top. After `#` stand notes for you, which the computer skips. Here they say what each kind of line does. A line **set in**, or indented, begins with spaces, and belongs to a line above it that ends with `:`. `len` of a text counts its letters, and `''` is a text with nothing in it.
+A program is read from the top. What stands after `#` is a note for you, which the computer skips. The notes here say what each kind of line does. A line **set in**, or indented, begins with spaces, and belongs to a line above it that ends with `:`. `len` of a text counts its letters, and `''` is a text with nothing in it.
 
 The sentence has six words, equally long. Which will it call the longest? Decide, then run.
 
