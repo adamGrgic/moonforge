@@ -272,6 +272,27 @@ for (const [n, kind] of KINDS.entries()) {
     assert.equal(unknown.tree().words(id), kind.one(kind.half));
   });
 
+  test(`${file}: in a part of one's own a lesson nobody wrote in comes whole to what ships, also from a version before the last one with its lines`, () => {
+    const [part, id] = [`rk${n}`, `rk${n}-a`];
+    // Three versions: the code below the lines changed first, and then the lines. The new lines in the first are a text that never shipped.
+    const [first, second, third] = [`${kind.one().trimEnd()}\n\n${file === 'a.ll' ? ';' : '//'} as it was at first\n`, kind.one(), kind.two()];
+    const ever = { titles: ['A'], files: [file], words: [digestOf('Words.')], code: [first, second].map(digestOf), steps: {}, names: [] };
+    const version = (lesson: string, start: string): Pack[] => {
+      const packs = packsOf([{ id: `${part}c`, name: 'Course', parts: [{ id: part, name: '1 · Part', lessons: [{ ...lab(id, file, start, ONE), lesson, ever }] }] }]);
+      SETS[part] = packs[0]!.parts[0]!.lessons as Taught[];
+      teach([], true);
+      return packs;
+    };
+    const kept = store();
+    const places = new Places(kept, version('Words.', first), { known: true });
+    const own = places.addPart('Mine', places.ownerOf(part).id, false);
+    assert.ok(typeof moveIn((one) => treeIn(kept, one), places.partOf(part)!, [`f-${id}`], own, null) !== 'string');
+    keptIn(kept, own.id).write('moonforge.taken', '');
+    new Places(kept, version('Newer words.', third), { known: true });
+    const tree = treeIn(kept, own);
+    assert.deepEqual([tree.words(`l-${id}`), tree.words(id), tree.update(id)], ['Newer words.', third, []]);
+  });
+
   test(`${file}: an update taken in one window while the other has the program open loses nothing that is typed there`, async (t) => {
     t.mock.timers.enable({ apis: ['setTimeout'] });
     const [part, id] = [`rh${n}`, `rh${n}-a`];

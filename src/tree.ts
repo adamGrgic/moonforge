@@ -345,13 +345,14 @@ export class Tree {
   follow(from?: (lesson: string) => From | undefined): void {
     // A part that was never written reads what it begins with as it ships.
     if (stored(this.kept.read(KEY)) === null) return;
-    this.reline();
+    // Weighed before any line is written: new lines in an older version nobody wrote in make a text that never shipped, which would be theirs.
     const taken = this.recorded(undefined, from);
-    if (!taken || JSON.stringify(taken) === JSON.stringify(this.taken)) return;
+    if (!taken || JSON.stringify(taken) === JSON.stringify(this.taken)) return this.reline();
     this.taken = taken;
     this.kept.write(TAKEN, JSON.stringify(taken));
     this.mergeWith(taken, standing(taken, shipsNow));
     this.marked = null;
+    this.reline();
   }
   /** Gives the programs of the lessons here that are not followed the lines that say what they are run with as they ship now, where theirs
    *  are known to have shipped (updates.ts, `lined`). Once for each version, so that lines the person puts back themselves stay. */
