@@ -1910,6 +1910,29 @@ html[data-motion='calm'] :is(.ask-dots i, .ask-button::after) {
   flex: none;
 }
 
+/* What was printed, under a run's pictures: a box of its own with its name over it. */
+.mf-log {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--mg-line);
+  background: var(--mg-bg);
+}
+
+.mf-log > h3 {
+  margin: 0;
+  color: var(--mg-dim);
+  font-size: calc(12px * var(--mg-size));
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.mf-log > .cp-note {
+  margin: 0;
+}
+
 .mf-printed {
   margin: 0;
   color: var(--mg-text);
