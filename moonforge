@@ -2,6 +2,7 @@
 # Moonforge from a checkout: its page, its own server (server/, Rust), and an agent beside you where you ask for one.
 #
 #   ./moonforge open     start it where it is not running, and print a link that opens it (once, within two minutes)
+#   ./moonforge build [--replace]   build it alone; your folder, built from another checkout, is replaced only with --replace (open too)
 #   ./moonforge open --link --at NAME   a link at a name of your own listed with reach, for a device of yours (once, ten minutes)
 #   ./moonforge reach [list | add NAME | remove NAME]   names of your own it answers at, such as your private network's (machine:port)
 #   ./moonforge window   in its own window on Windows, as desktop/windows.sh last built it; ends as the window closes
@@ -80,7 +81,45 @@ moved() {
 }
 moved
 
+# Which checkout the folder was built from is kept in it, in the file built: the checkout's whole path, its commit where git says one, and
+# when. A person's own folder, which is the one used where neither MOONFORGE_DATA nor MOONFORGE_COPY is said, is replaced from another
+# checkout that is still there only with --replace: a build made to try something is not to become the Moonforge they use.
+root=$(cd -P "$here" && pwd)
+own=yes
+[ -z "${MOONFORGE_DATA:-}" ] && [ -z "$copy" ] || own=""
+replace=""
+noted() { [ ! -f "$data/built" ] || sed -n "s/^$1 = //p" "$data/built"; }
+commit() {
+  # Only a checkout's own: a folder inside a repository of something else has none.
+  [ -e "$root/.git" ] && head=$(git -C "$root" rev-parse --short --verify HEAD 2>/dev/null) || return 0
+  [ -z "$(git --no-optional-locks -C "$root" status --porcelain 2>/dev/null)" ] || head="$head, with changes since"
+  printf '%s\n' "$head"
+}
+# note [COMMIT]: this checkout is the one the folder is from.
+note() {
+  {
+    printf 'checkout = %s\n' "$root"
+    [ -z "${1:-}" ] || printf 'commit = %s\n' "$1"
+    printf 'when = %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  } >"$data/built.new"
+  mv "$data/built.new" "$data/built"
+}
+# Asked before anything is written: it ends here, with 2, where the folder is another checkout's.
+ours() {
+  [ -n "$own" ] && [ -z "$replace" ] || return 0
+  theirs=$(noted checkout)
+  [ -n "$theirs" ] && [ -e "$theirs/moonforge" ] && [ "$(cd -P "$theirs" && pwd)" != "$root" ] || return 0
+  of=$(noted commit)
+  cat >&2 <<END
+moonforge: nothing was changed. The Moonforge in $data is from another checkout, $theirs${of:+ (commit $of)}, and this would have replaced it with the one in $root.
+To try this one beside it: MOONFORGE_COPY=trial ./moonforge open
+Where it is meant to be this one from now on: ./moonforge build --replace, or ./moonforge open --replace
+END
+  exit 2
+}
+
 build() {
+  ours
   mkdir -p "$data/app"
   [ -n "${MOONFORGE_SERVER:-}" ] || (cd "$here/server" && CARGO_NET_OFFLINE=true cargo build --offline --release --quiet)
   # Built again each time, so that what is served is what is here.
@@ -129,6 +168,9 @@ build() {
   node "$here/scripts/engine.mjs" carry "$from" "$carried" || true
   # Where an agent's programs are found here: opened from Windows, nothing of this shell's is known.
   printf '%s' "$PATH" >"$data/path"
+  of=$(commit)
+  note "$of"
+  [ -z "$own" ] || echo "moonforge: built into $data${of:+, from commit $of}." >&2
 }
 
 # The Mythwright it carries, put beside the server as it starts, where that is not the very one already: a link to each file where the
@@ -148,7 +190,9 @@ place() {
 # storage, the cookie). It was pluto from decision 0017 to 0019: `--was` has the server carry what was kept under that id to this one.
 start() {
   if "$server" open --data "$data" >/dev/null 2>&1; then
+    # One that runs already is used as it is, whichever checkout it is from: nothing is written.
     [ "$(cat "$data/id" 2>/dev/null)" != moonforge ] || return 0
+    ours
     # One started under the id it had before carried nothing of what it kept to this one: it is stopped, and started again here.
     "$server" stop --data "$data" >/dev/null 2>&1 || true
     tries=0
@@ -158,9 +202,12 @@ start() {
       sleep 0.05
     done
   fi
+  ours
   # The program is run from a copy, so that building a newer one does not touch the one that runs.
   cp "$server" "$data/server.new" && mv "$data/server.new" "$data/server"
   place
+  # Noted here too where a build has not: with no commit, since which one the page there was built from is not known.
+  [ -z "$own" ] || [ "$(noted checkout)" = "$root" ] || note
   # shellcheck disable=SC2086
   setsid nohup "$data/server" serve --id moonforge --was "$was" --title Moonforge --app "$data/app" --data "$data" --port "$port" --engine "$engine" --opens "$here/moonforge" -- ${MOONFORGE_SERVE:-} >"$data/server.log" 2>&1 </dev/null &
   tries=0
@@ -172,7 +219,15 @@ start() {
 }
 
 case ${1:-} in
-  build) build ;;
+  build)
+    shift
+    while [ $# -gt 0 ]; do
+      [ "$1" = --replace ] || { echo "moonforge: build takes --replace, not $1." >&2; exit 2; }
+      replace=yes
+      shift
+    done
+    build
+    ;;
   open)
     shift
     at=""
@@ -180,7 +235,8 @@ case ${1:-} in
       case $1 in
         --link) ;;
         --at) at=${2:?say the name after --at, as listed by ./moonforge reach}; shift ;;
-        *) echo "moonforge: open takes --link and --at NAME, not $1." >&2; exit 2 ;;
+        --replace) replace=yes ;;
+        *) echo "moonforge: open takes --link, --at NAME and --replace, not $1." >&2; exit 2 ;;
       esac
       shift
     done
@@ -275,5 +331,5 @@ case ${1:-} in
     { "$server" open --data "$data" >/dev/null 2>&1 && [ "$(cat "$data/id" 2>/dev/null)" = moonforge ]; } || { build; start; }
     exec node "$here/scripts/do.mjs" --data "$data" "$@"
     ;;
-  *) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
