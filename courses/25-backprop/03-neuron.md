@@ -4,7 +4,7 @@ joins: nn | Neural networks
 
 # A neuron made of values
 ## Weights, a bias and a bend
-A **neuron** is a small sum with numbers of its own. It takes some numbers in, its **inputs**. It multiplies each by a **weight**, adds the products up, adds one more number, its **bias**, and bends what comes out. With two inputs: `bend(w1 * x1 + w2 * x2 + b)`.
+A **neuron** is a small sum with numbers of its own. It takes numbers in, its **inputs**, multiplies each by a **weight**, adds up the products and one more number, its **bias**, and bends what comes out. With two inputs: `bend(w1 * x1 + w2 * x2 + b)`. The first neurons of Neural networks said 1 or 0. This one says 0 or the sum.
 
 ```diagram
 across
@@ -15,7 +15,7 @@ b[Bias b]:::4 --> sum
 sum --> out(bend):::2
 ```
 
-A weight says how much its input counts. The bias moves the whole sum up or down. Learning will change these numbers, and nothing else.
+A weight says how much its input counts. The bias moves the sum up or down. Learning will change these numbers alone.
 
 Made of values, a neuron remembers how its answer came about. Call `backward` on the answer, and every weight has a grad: how many times as far the answer moves as that weight, for a small move.
 
@@ -216,7 +216,7 @@ x2 --> n3
 
 Nothing new is needed for it: a layer is only the neurons, one after the other, and their answers in a list.
 
-> **Then.** Write `layer(neurons, inputs)`, which gives what each neuron of the list says. Which of the three is silent here, and why?
+> **Then.** Write `layer(neurons, inputs)`, which gives what each neuron of the list says. Which of the three is silent here, giving 0, and why?
 
 ```python start layer.py
 # The engine, as parts 1 and 2 made it.
@@ -1712,7 +1712,7 @@ print('the points were made with a weight of 1.5 and a bias of 0.75')
 ## A shape one bend cannot make
 Now the points lie on a V: they go down to 0, and up again. One neuron has one bend, and can follow only one arm of it.
 
-Which will it choose? The left arm, the right arm, or something else? Its weight and bias start at 0.2 each, and it trains as before.
+Which will it choose? The left arm, the right arm, or something else? Its weight and bias start at 0.2 each, and it trains as before, but for 2000 rounds.
 
 > **Then.** Before you run it, write in `ENDS` what you think the neuron's line ends as: `'the left arm'`, `'the right arm'` or `'a flat line'`.
 
@@ -2051,9 +2051,9 @@ The eight flats of Machine learning are back: a size and a price each. There the
 | 0.95 | 3.10 |
 | 1.10 | 3.55 |
 
-The engine is given. The rest does nothing yet, and no comment says how: `neuron`, `miss`, `loss_of`, `step` and `train`. All of it is in the four labs before this one.
+The engine is given. The rest does nothing yet, and no comment says how: `neuron`, `miss`, `loss_of`, `step` and `train`. All of it is in the four lessons before this one.
 
-`loss_of` gives the mean of the misses, as in the last lab. `train` gives back the loss of every round.
+`loss_of` gives the mean of the misses, as in the last lesson. `train` gives back the loss of every round, as it was before that round's step.
 
 It runs 1000 rounds at a rate of 0.3, from a weight and a bias of 0, as Machine learning did. That found `price = 2.976 · size + 0.268`.
 

@@ -137,7 +137,7 @@ def best_move(tree):
 ## Who moves first
 The same tree, played by the same rules, can be worth something else if the other player chooses first. Then Min picks a list, and Max picks the number in it.
 
-> **Further.** Before you run it, write in `GUESS` what the first tree is worth when Min chooses first. Then run it.
+> **Further.** Before you run it, write in `GUESS` what the first tree is worth when Min chooses first. Then run it, and change a wrong guess to what the run shows.
 
 ```python start first.py on
 GUESS = None
@@ -869,7 +869,7 @@ A search that stops at a depth cannot see past it. A trap just beyond is invisib
 
 Here is a row of six coins, with Max to move: `1, 3, 8, 6, 9, 7`. The 7 on the right looks like a gift. A search to the end, of depth 6, takes the 1 on the left instead: with the 1 Max wins by 2, and with the 7 it loses by 2.
 
-> **Then.** Before you run it, write in `DEPTH` the smallest depth from which `choose` takes the left coin, as the search to the end does, at that depth and every depth after it.
+> **Then.** Before you run it, guess the smallest depth from which `choose` takes the left coin, as the search to the end does, at that depth and every depth after it. Write your guess in `DEPTH`, and change it after the run if it was wrong.
 
 ```python start horizon.py on
 ROW = ((1, 3, 8, 6, 9, 7), 0, True)
@@ -935,9 +935,10 @@ DEPTH = 4
 ## A better guess
 Seeing deeper costs time. A better guess at the horizon can buy the same. `ahead` says only what is taken; a good guess also says something of what is left.
 
-There is a fact about this game to use. With an **even** number of coins left, the player to move can take every coin in an odd place, or every coin in an even place, whichever sum is larger: the other player is always left both ends of the other kind. So that player will end at least the difference between the two sums further ahead.
+One fact helps. With an **even** number of coins left, the player to move can take every coin in an odd place, or every coin in an even place, whichever sum is larger: the other player is always left both ends of the other kind. So that player ends at least the difference between the two sums further ahead.
 
-- Max and Min both search to depth 2 here, over 100 rows.
+- `coins[::2]` takes every second coin, from the first, and `coins[1::2]` the others.
+- Both players search to depth 2 here.
 
 | Max searches to depth | Max ahead over 100 rows, by `ahead` alone |
 |---:|---:|
@@ -1279,7 +1280,7 @@ def choose(board, who, depth, evaluate=nothing):
 ## A guess for the middle of the game
 With `nothing` at the horizon, every board short of a win looks the same, and the player drops into the first column it may. A guess that tells boards apart makes it a player.
 
-One guess: look at every line. A line that holds no O is still open to X. Count +1 for each X in it, or +10 where it holds two. Count the same for O, taken away.
+One guess: look at every line. A line that holds no O is still open to X. Count +1 where it holds one X, and +10 where it holds two. Count the same for O, taken away.
 
 - Here X plays with your guess and O with `nothing`, both at depth 2, from 40 openings.
 

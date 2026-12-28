@@ -23,7 +23,7 @@ project: paper4 | 4 · Scale
 
 **In practice.** For a Transformer that uses all its weights on each token, a rough estimate of training work is six times the number of weights times the number of tokens, in floating-point operations. Long sequences can add appreciably to that work.
 
-> **Try it.** Write `fit(sizes, losses)`, a straight line through the logarithms. The seven losses here are made up.
+> **Try it.** Write `fit(sizes, losses)`, the line through the natural logarithms, `math.log`. The drawing uses `log10`.
 
 ```python start law.py
 import math

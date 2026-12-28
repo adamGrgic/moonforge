@@ -5,7 +5,7 @@ project: reason3 | 3 · Knowledge and logic
 ## Knowledge as sentences
 A program that reasons keeps what it knows as **sentences**, and works out from them what else must be so.
 
-The simplest sentences are **symbols**, each true or false: `rain` for "it rained", `wet` for "the grass is wet". Longer ones are joined by **connectives**: not, and, or, if, if and only if. Here a sentence is a symbol, or a tuple: `('not', 'rain')`, `('and', 'rain', 'cold')`.
+The simplest sentences are **symbols**, each true or false: `rain` for "it rained", `wet` for "the grass is wet". Longer ones are joined by **connectives**: not, and, or, if, if and only if. Here a sentence is a symbol, or a tuple: `('not', 'rain')`, `('and', 'rain', 'cold')`. *And* and *or* join two sentences, never three.
 
 A **model** says of each symbol whether it is true: `{'rain': True, 'cold': False}`. Whether a sentence holds depends on the model.
 
@@ -30,7 +30,7 @@ for sentence in ('rain', ('not', 'rain'), ('and', 'rain', 'cold'), ('or', 'rain'
 
 That surprises people. "If the moon is made of cheese, then I am a cat" is a true sentence of logic, because its first half is false.
 
-`('iff', a, b)` says a **exactly when** b: both are true, or both are false.
+`('iff', a, b)`, *if and only if*, says a **exactly when** b: both are true, or both are false.
 
 | a | b | not a | a and b | a or b | if a then b | a iff b |
 |---|---|---|---|---|---|---|
@@ -673,7 +673,7 @@ CHAIN = [('if', f's{i}', f's{i + 1}') for i in range(11)]
 
 # One shape for every sentence
 ## Clauses
-Sentences can be written in many shapes. One shape suits a machine best: **conjunctive normal form**, an *and* of **clauses**, where each clause is an *or* of **literals**, and a literal is a symbol or its negation.
+Sentences can be written in many shapes. One shape suits a machine best: **conjunctive normal form**, an *and* of **clauses**, where each clause is an *or* of **literals**, and a literal is a symbol or its **negation**, the symbol with *not* before it.
 
 `('if', 'rain', 'wet')` becomes one clause: not rain, or wet. Here a clause is a set of literals, with `-` for not: `{'-rain', 'wet'}`. A sentence becomes a set of clauses.
 
@@ -969,7 +969,7 @@ Last, make the clauses. A symbol, or a not on one, is one clause of one literal.
 
 The check compares two ways of reading: the sentence by `holds`, and your clauses by `clause_holds`, in every model.
 
-> **Then.** Write `clauses(sentence)`, for sentences whose not's stand on symbols, and see `cnf` put the three steps together.
+> **Then.** Write `clauses(sentence)`, for sentences whose not's stand on symbols. `cnf`, which is written, then puts the three steps together.
 
 ```python start clauses.py on
 
@@ -1291,10 +1291,11 @@ def resolve(one, other):
 ## Proof by contradiction
 To prove a literal from what is known, add its **negation**, and resolve pairs of clauses again and again. If the empty clause turns up, the negation cannot hold with what is known, so the literal follows. If nothing new can be made, it does not follow.
 
+- `itertools.combinations(clauses, 2)` gives each pair of clauses once.
 - Leave out a resolvent that holds a literal and its negation: it says nothing.
 - Here are the garden's clauses: rain wets, wet and cold make icy, it rained, it is cold.
 
-> **Then.** Write `proves(clauses, literal)`.
+> **Then.** Write `proves(clauses, literal)`. It is asked for one literal at a time, such as `'icy'` or `'-icy'`.
 
 ```python start proves.py on
 import itertools

@@ -222,7 +222,7 @@ Before searching it helps to know how many states can be reached at all. Keep a 
 
 Four lamps can be on and off in 16 ways, and all 16 can be reached from all off. Five lamps have 32 ways.
 
-> **Then.** Before you run it, write in `GUESS` how many of the 32 you think can be reached. Then finish `reachable(start)` and run it.
+> **Then.** Before you run it, write in `GUESS` how many of the 32 you think can be reached. Then finish `reachable(start)` and run it. If you guessed wrong, change `GUESS` to what the run shows.
 
 ```python start reach.py
 def result(state, press):
@@ -288,6 +288,7 @@ A search keeps a **frontier**: the states it has reached, and whose actions it h
 Taken out **first in, first out**, the frontier is a queue, and the search is breadth-first. Data structures and algorithms uses it on a maze, and you need not have read that. Here nothing is drawn beforehand: the states are made by `result` as they are reached.
 
 - Run it on the lift. It prints each floor it takes out, and what waits in the frontier after it.
+- In the picture, yellow is the start, orange the goal, and green the way it found. The grey squares there before it plays are walls.
 
 ```sim
 // One frontier on a field with walls: blue squares wait in the frontier, grey ones are taken out. Watch a queue spread in rings, and a stack run off down one corridor first.
@@ -523,7 +524,7 @@ So the same search solves the lamps. Here seven lamps start as `(1, 0, 0, 1, 0, 
 - The lamps' functions need names of their own, as the lift's are still there above.
 - Breadth-first gives the fewest presses. Guessing gives a way, and seldom the shortest.
 
-> **Then.** Write `lamp_actions` and `lamp_result`, and set `FEWEST` to what `search` finds for the seven lamps.
+> **Then.** Write `lamp_actions` and `lamp_result`. The program then sets `FEWEST` to what `search` finds for the seven lamps.
 
 ```python start fewest.py on
 START = (1, 0, 0, 1, 0, 1, 1)
@@ -1002,7 +1003,7 @@ simContract(
 );
 ```
 
-> **Then.** `limited` is depth-first that stops at `limit`. Write `deepening(start, most)`, which tries every limit from 0 to `most`.
+> **Then.** `limited` is depth-first that stops at `limit`. Its `way` holds the presses so far, and `states` the states on that way, from the start on. Write `deepening(start, most)`, which tries every limit from 0 to `most`.
 
 ```python start deepen.py
 def lamp_result(state, press):
@@ -2126,7 +2127,7 @@ def errand_guess(state):
 
 ## What this part gave you
 - A problem is four parts: states, actions, a result and a goal test. A good state holds what the future depends on.
-- One frontier, taken out in different orders: a queue goes wide, a pile goes deep, a heap goes where the guess points.
+- One frontier, taken out in different orders: a queue goes wide, a stack goes deep, a heap goes where the guess points.
 - Breadth-first gives the fewest moves; iterative deepening gives the same and holds only one way.
 - Greedy follows the guess alone, and is quick and often wrong.
 - A* adds the road behind to the guess ahead. With a guess that never says too much, it finds the cheapest way, and a larger such guess finds it sooner.

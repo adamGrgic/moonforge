@@ -2,17 +2,17 @@ workspace: reading | Reading an ML paper
 project: reading1 | 1 · Twenty minutes
 
 # The abstract in one sentence
-**Machine learning** (ML) is making programs that learn a job from examples. A **paper** is how the people who study it tell what they found. Twenty minutes and three things are enough for its point. Basic Python is taken as known.
+**Machine learning** (ML) is making programs that learn a job from examples. A **paper** tells what the people who study it found. Twenty minutes and three things are enough for its point. You need basic Python.
 
-The first is the **abstract**: the paragraph at the top. One of its sentences is the **claim**. It says four things: the **method**, a way of doing a job; the **baseline**, the older method it is measured beside; by how much it is better; and on how many **tasks**, the sets of examples it was tried on.
+The first is the **abstract**: the paragraph at the top. One of its sentences, the **claim**, says four things: the **method**, a way of doing a job; the **baseline**, the older method it is measured beside; by how much it is better; and on how many **tasks**, the sets of examples it was tried on.
 
-This paper is made up, and every number in it. Its method, Lantern, sorts pictures into kinds.
+This paper and its numbers are made up. Its method, Lantern, sorts pictures into kinds. One in a hundred sorted right is a **point**.
 
 Run it. Sentences with a number are marked: a clue, not proof.
 
 **In practice.** Read the title, the abstract and the introduction, then the headings, then the conclusions at the end. That is enough to know what a paper says it found, and whether to read on.
 
-> **Try it.** Fill the four blanks from the claim, so the last line says it in one sentence.
+> **Try it.** Fill the four blanks from the claim, so the last line sums it up.
 
 ```python start abstract.py id=reading1-abstract-py
 # The abstract of a made-up paper, a sentence on each line.
@@ -86,11 +86,11 @@ tasks = 3
 # The figure that carries it
 Second, the **figure**: the picture of the results that carries the claim. Before its bars, read its **axis**: the line at the side with the numbers on it. What is counted there, and where does it begin?
 
-A method's **score** is how many pictures of a hundred it sorts right. One of a hundred is a **point**.
+A method's **score** is how many pictures of a hundred it sorts right: its points.
 
 The made-up paper's figure has a bar for each of four methods on the task Birds. Its axis begins at 70, not at 0. So a bar is only as tall as its score is above 70.
 
-Run it. Both pictures are drawn from 0. Decide first how many times as tall as Plain's bar Lantern's will look once the axis begins at 70.
+Run it. Each `print` with `@bars` draws a picture, and both begin at 0. Decide first how many times as tall as Plain's bar Lantern's will look once the axis begins at 70.
 
 > **Try it.** Write `heights` so that each bar is as tall as its score is above `floor`, and look at both pictures again.
 
@@ -156,15 +156,15 @@ print(f'Read off the axis, {METHODS[-1]} is {ahead:.1f} points above Plain.')
 ```
 
 # Where the lines cross
-Many figures are lines, not bars. Read them in this order. First the axes: what runs along the bottom, what runs up the side, and **which way is better**. Here the side is the score, and higher is better. Many papers give an **error** or a **loss** instead, and there lower is better.
+Many figures are lines, not bars. Read them in this order. First the axes: what runs along the bottom and up the side, and **which way is better**. Here the side is the score, and higher is better. Many papers give an **error** or a **loss** instead, how wrong a method is: there lower is better.
 
-Then the lines: which is the new method, and which the others. Then where they **cross**. That is the news.
+Then the lines: which is the new method? Then where they **cross**. That is the news.
 
-In this made-up figure, the bottom is how many pictures each method was given to learn from, from 100 to 5000. A figure often shows what an abstract leaves out: where the new method is behind.
+In this made-up figure, the bottom is how many pictures each method learned from, 100 to 5000. A figure often shows what an abstract leaves out: where the new method is behind.
 
 Run it. Each line is a method.
 
-> **Try it.** Write `first_ahead`: the fewest pictures at which the scores `ours` are above the scores `theirs`, or `None` where they never are. Level is not above.
+> **Try it.** Write `first_ahead`: the fewest pictures at which the scores `ours` are above the scores `theirs`, even if they fall behind later, or `None` where they never are. Level is not above.
 
 ```python start cross.py id=reading1-cross-py
 # The figure of a made-up paper: the score on Birds, by how many pictures a method learned from.
