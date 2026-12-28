@@ -106,7 +106,19 @@ test('a gadget’s page says it is one before its own script, and its player the
   const page = contracted('<body><script type="module">play()</script>', `<script>${GADGET}</script><script>simContract({})</script>`, {});
   assert.ok(page.indexOf(GADGET) > 0 && page.indexOf(GADGET) < page.indexOf('simContract({})'));
   const player = readFileSync(new URL('./player/main.tsx', import.meta.url), 'utf8');
-  assert.match(player, /heard\?\.gadget\s*\? dock\(group\('main', \['stage'\]\)\)/);
+  assert.match(player, /heard\?\.gadget\s*\? dock\(\{ \.\.\.group\('main', \['stage'\]\), strip: false \}\)/);
+});
+
+test('a gadget’s player has no bar, tab or head round its picture, and says so before it is put up; any other simulation’s has them', () => {
+  const player = readFileSync(new URL('./player/main.tsx', import.meta.url), 'utf8');
+  const says = player.indexOf("if (heard?.gadget) document.documentElement.dataset.gadget = '';");
+  assert.ok(says > 0 && says < player.indexOf('mountTemplate(simulation'));
+  assert.equal(player.match(/strip: false/g)?.length, 1);
+  assert.match(player, /: innerWidth < NARROW\s*\? dock\(split\('s-mid', 'column', \{ secondPx: 260 \}, group\('main', \['stage'\]\), group\('below', \['measures', 'parameters'\]\)\)\)\s*: null;/);
+  const css = readFileSync(new URL('./player/app.css', import.meta.url), 'utf8');
+  assert.match(css, /:root\[data-gadget\] \.tpl \.mg-topbar,\s*:root\[data-gadget\] \.sim-stage-head \{\s*display: none;/);
+  assert.match(css, /:root\[data-gadget\] \.sim-stage \{\s*grid-template-rows: minmax\(0, 1fr\) auto;/);
+  for (const line of css.split('\n').filter((one) => /\.(tpl|mg-|sim-)/.test(one) && !one.startsWith('@import'))) assert.match(line, /^:root\[data-gadget\] /, 'nothing of the kit is changed for any other');
 });
 
 test('a gadget’s controls are as tall as a finger on a phone, and never wider than their column', () => {

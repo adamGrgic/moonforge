@@ -2,6 +2,16 @@
 @import '../../../moonglass/src/templates/templates.css';
 @import '../../../moonglass/src/templates/simulation/simulation.css';
 
+/* A gadget is a toy and no program (docs/decisions/0047): its picture, and what plays it. With the head gone, the picture has the first row. */
+:root[data-gadget] .tpl .mg-topbar,
+:root[data-gadget] .sim-stage-head {
+  display: none;
+}
+
+:root[data-gadget] .sim-stage {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
 .refused {
   box-sizing: border-box;
   height: 100%;

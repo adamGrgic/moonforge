@@ -90,6 +90,8 @@ export const isCell = (tree: Tree, file: Component): boolean => folderOf(tree, f
 const isToRead = (tree: Tree, one: Component | null): boolean => one?.kind === 'lesson' && one.lab !== undefined && !isOwn(one) && tree.labOf(one)?.kind === 'lesson';
 /** What is said where somebody asks to check a lesson to read. */
 export const TO_READ = 'This lesson is one to read: there is nothing in it to check.';
+/** What the column beside a lesson says where no piece of it is in focus: nothing for one to read, whose gadgets play in it. */
+export const besideNone = (bench: Pick<Bench, 'toRead'>): string | null => (bench.toRead ? null : 'Nothing in this lesson runs. What a piece of code comes to is shown here, beside it.');
 /** The lab a file is itself, where it is one: a step's own, and not that of the lesson it stands in. */
 const labFor = (tree: Tree, file: string): Lab | null => {
   const one = tree.get(file);
