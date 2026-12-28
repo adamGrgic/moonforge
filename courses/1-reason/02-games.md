@@ -822,6 +822,7 @@ for turn in range(6):
 check('Max takes the left', lambda: result(((4, 9, 2), 0, True), 'left'), ((9, 2), 4, False))
 check('Min takes the right', lambda: result(((9, 2), 4, False), 'right'), ((9,), 2, True))
 check('the last coin', lambda: result(((5,), -1, True), 'left'), ((), 4, False))
+check('Min takes the right of three: the last one goes, and two are left', lambda: result(((9, 2, 5), 4, False), 'right'), ((9, 2), -1, True))
 ```
 ```done
 Each move makes a new state and leaves the old one as it was, as every search in the first part needed.
@@ -1317,6 +1318,7 @@ check('an empty board is even', lambda: open_lines(EMPTY), 0)
 check('one X in the corner', lambda: open_lines(('X', '', '', '', '')), 3)
 check('two X side by side, one O on top', lambda: open_lines(('X', 'XO', '', '', '')), 8)
 check('the same board with X and O changed over', lambda: open_lines(('O', 'OX', '', '', '')), -8)
+check('one X at the bottom of the middle: 3 lines along, 1 up and 2 slanted', lambda: open_lines(('', '', 'X', '', '')), 6)
 check('X wins at least 30 of 40', lambda: match(open_lines, nothing)['X'] >= 30, True)
 ```
 ```done

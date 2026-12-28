@@ -101,6 +101,7 @@ check('none', lambda: sorted_by([]), [])
 check('some twice', lambda: sorted_by([2, 1, 2, 1]), [1, 1, 2, 2])
 some = [random.randrange(100) for _ in range(40)]
 check('forty numbers', lambda: sorted_by(list(some)), sorted(some))
+check('only past larger ones: 2 and 2.0 are equal, and stay in the order they came', lambda: [str(one) for one in sorted_by([2, 1, 2.0])], ['1', '2', '2.0'])
 ```
 ```done
 Equal cards never pass each other. Such a sort is called stable.
@@ -274,6 +275,7 @@ print(sort([7, 3, 9, 1, 8, 2, 6, 4]))
 check('two piles', lambda: merge([1, 4, 6], [2, 3, 9]), [1, 2, 3, 4, 6, 9])
 check('one is empty', lambda: merge([], [1, 2]), [1, 2])
 check('some equal', lambda: merge([1, 2, 2], [2, 3]), [1, 2, 2, 2, 3])
+check('of two equal tops, 2 and 2.0, the one from a comes first', lambda: [str(one) for one in merge([2], [2.0])], ['2', '2.0'])
 check('one is longer', lambda: merge([5], [1, 2, 7, 8]), [1, 2, 5, 7, 8])
 check('the whole sort', lambda: sort([7, 3, 9, 1, 8, 2, 6, 4]), [1, 2, 3, 4, 6, 7, 8, 9])
 ```

@@ -301,6 +301,7 @@ check('in tiles, by compute', lambda: held_by({'seconds': 0.016, 'flops': 1.4e11
 check('too small to fill the card', lambda: held_by({'seconds': 0.00002, 'flops': 2e3, 'bytes': 12e3}), 'neither')
 check('both over a half: the larger', lambda: held_by({'seconds': 1.0, 'flops': 6e12, 'bytes': 450e9}), 'memory')
 check('both just under a half', lambda: held_by({'seconds': 1.0, 'flops': 4.9e12, 'bytes': 200e9}), 'neither')
+check('just a half of the peak is not under a half', lambda: held_by({'seconds': 1.0, 'flops': 5e12, 'bytes': 200e9}), 'compute')
 ```
 ```done
 Plain matrix multiply should be held by compute, and its profile says memory: it fetches the same numbers again and again. Tiling, next in this course, is the cure.

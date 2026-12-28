@@ -217,6 +217,7 @@ check('calc is the calculator', lambda: nearest('calc'), 'calculator')
 check('capitals aside', lambda: nearest('Letter'), 'letters')
 check('a name that begins like none', lambda: nearest('add'), None)
 check('more letters than the tool has still begin as it does', lambda: nearest('calculate'), 'calculator')
+check('letterset goes on past the end of letters, and is still nearest to it', lambda: nearest('letterset'), 'letters')
 check('with a calendar there too, calend is the calendar and calc the calculator: the first letter is not enough', lambda: [_with_calendar('calend'), _with_calendar('calc')], ['calendar', 'calculator'])
 check('letters that are the same only further on do not count: better is not letters', lambda: nearest('better'), None)
 ```

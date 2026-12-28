@@ -439,6 +439,7 @@ close = lambda a, b: all(abs(x - y) < 1e-9 for x, y in zip(a, b))
 check('place 0 turns nothing', lambda: close(turn([1, 2, 3, 4], 0), [1, 2, 3, 4]))
 check('place 1, the first pair', lambda: close(turn([1, 0], 1), [math.cos(1), math.sin(1)]))
 check('place 100, the second pair of two: 100 times slower', lambda: [round(one, 4) for one in turn([0, 0, 1, 0], 100)], [0, 0, round(math.cos(1), 4), round(math.sin(1), 4)])
+check('place 10,000, the second pair of two: still 100 times slower', lambda: [round(one, 4) for one in turn([0, 0, 1, 0], 10000)], [0, 0, round(math.cos(100), 4), round(math.sin(100), 4)])
 check('it gets no longer', lambda: abs(math.hypot(*turn([1, 2, 3, 4], 7)) - math.hypot(1, 2, 3, 4)) < 1e-9)
 a, b = [1, 2, 3, 4], [2, 0, 1, 1]
 check('only how far apart they are counts', lambda: abs(dot(turn(a, 3), turn(b, 5)) - dot(turn(a, 103), turn(b, 105))) < 1e-9)
@@ -575,6 +576,7 @@ rows = [[1, 2, 3, 4, 5, 6], [7, 8, 9, 10, 11, 12]]
 check('three heads', lambda: split(rows, 3), [[[1, 2], [7, 8]], [[3, 4], [9, 10]], [[5, 6], [11, 12]]])
 check('two', lambda: split(rows, 2), [[[1, 2, 3], [7, 8, 9]], [[4, 5, 6], [10, 11, 12]]])
 check('and together again', lambda: join(split(rows, 3)), rows)
+check('one word and one head: cut and joined, it is as before', lambda: join(split([[1, 2]], 1)), [[1, 2]])
 ```
 ```done
 Much of the work in real ones is this: the same numbers, cut another way.

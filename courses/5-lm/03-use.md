@@ -302,6 +302,7 @@ check('the canteen', lambda: 'canteen' in prompt('when does the canteen close', 
 check('"who founded mars" scores 0 with every piece', lambda: [score('who founded mars', piece) for piece in PIECES], [0.0, 0.0, 0.0, 0.0])
 check('so nothing fits, and it declines', lambda: prompt('who founded mars'), NOTHING)
 check('a piece that scores 0 is left out', lambda: prompt('when does the canteen close').count('\n- '), 1)
+check('"pump" weighs less than 1, and the two pieces that have it are still kept', lambda: prompt('pump').count('\n- '), 2)
 ```
 ```done
 Without the branch, `who founded mars` was handed two pieces about a pump and a canteen. Real ones compare meanings by embeddings as well, so that "car" finds "vehicle". Good ones do both, and decline where nothing comes near.
@@ -459,6 +460,7 @@ print('found first:', found(QUESTIONS, 1))
 ```python tests
 check('closes is close', lambda: stem('closes'), 'close')
 check('a short word keeps its s', lambda: (stem('is'), stem('was')), ('is', 'was'))
+check('four letters are more than three', lambda: stem('cars'), 'car')
 check('a word with no s stays', lambda: stem('pump'), 'pump')
 check('it loses one s, and no more', lambda: stem('glass'), 'glas')
 check('the stems of a text', lambda: words('the visitors park'), {'the', 'visitor', 'park'})
@@ -1311,6 +1313,7 @@ check('a tenth', lambda: enough(0.1), 400)
 check('six in a hundred', lambda: enough(0.06), 800)
 check('four and a half', lambda: enough(0.045), 1600)
 check('too narrow for any of them', lambda: enough(0.01), None)
+check('a swing just as wide as `most` is no wider', lambda: enough(width(50)), 50)
 ```
 ```done
 Four times the questions for half the swing: it narrows by the square root. To show a gain of 2 in a hundred from the two swings alone takes thousands of questions. Asking both models the same ones, and counting where they differ, can take far fewer.

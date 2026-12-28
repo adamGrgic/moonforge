@@ -576,6 +576,7 @@ _plain = lambda parts: [[list(row) for row in part] for part in parts]
 _ends = lambda all: [list(one) for one in all]
 check('the columns in two parts', lambda: _plain(columns_of(_m, 2)), [[[1, 2], [0, 1], [2, 0], [1, 1]], [[3, 4], [0, 1], [2, 0], [1, 1]]])
 check('six columns over three workers', lambda: _plain(columns_of(_wide, 3)), [[[1, 0], [0, 1]], [[2, 0], [0, 1]], [[3, 0], [0, 1]]])
+check('a matrix of one row has columns too', lambda: _plain(columns_of([[1, 2, 3, 4]], 2)), [[[1, 2]], [[3, 4]]])
 check('each of two ends with the whole answer', lambda: _ends(layer_by_columns(columns_of(_m, 2), [[1, 2], [3, 4]])), [[30, 6, 8, 10]] * 2)
 check('each of three, too', lambda: _ends(layer_by_columns(columns_of(_wide, 3), [[1, 2], [3, 4], [5, 6]])), [[22, 12]] * 3)
 ```
@@ -1417,6 +1418,7 @@ check('16 GB and a fast link', lambda: choose(_model, 8, 4, 4, 100 * _gb, 16 * _
 check('8 GB and a fast link: only one fits', lambda: choose(_model, 8, 4, 4, 100 * _gb, 8 * _gb), 'pipeline')
 check('a batch of 32, a fast link and 32 GB', lambda: choose(_model, 32, 4, 4, 100 * _gb, 32 * _gb), 'data')
 check('nothing fits in 7 GB', lambda: choose(_model, 8, 4, 4, _gb, 7 * _gb), None)
+check('a pipeline holds 7.2 GB on each, and just fits in 7.2', lambda: choose(_model, 8, 4, 4, _gb, 7_200_000_000), 'pipeline')
 ```
 ```done
 Over the slow link the pipeline, though each worker is idle for three turns of seven. Over the fast one tensor parallelism, whose 5.76 GB then take 0.06 seconds. With a batch of 32 on cards where a copy fits, part 1's way is the fastest over that link. Over the fast link tensor and data parallelism come within 2 parts in 100 of each other here, which is less than the sum leaves out: tensor parallelism sends 48 times a step, and data parallelism once. So where a copy fits, part 1's way is the usual choice.
@@ -1605,6 +1607,8 @@ check('two cards of 24 GB', lambda: _planned(8, 8, 2, 24, 100), ('tensor', 20_48
 check('3 GB a second, four small batches', lambda: _planned(8, 4, 4, 16, 3)[0], 'pipeline')
 check('3 GB a second, the batch not cut', lambda: _planned(8, 1, 4, 16, 3)[0], 'tensor')
 check('5 GB a second, with the sending over every cut', lambda: _planned(8, 4, 4, 16, 5)[0], 'tensor')
+check('a little under 5, where one cut left out would turn it round', lambda: _planned(8, 4, 4, 16, 4.97)[0], 'tensor')
+check('9.6 GB on each card just fit in 9.6', lambda: plan(_model, 8, 4, 4, 9_600_000_000, 100 * _gb) is not None)
 ```
 ```done
 A step that needs 38.4 GB, on four cards of 16: over the fast link by tensor parallelism, over the slow one by a pipeline. On cards of 10 GB only the pipeline is left, whatever the link. The same model has another best plan on other cards, and yours finds it.

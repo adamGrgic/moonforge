@@ -564,6 +564,7 @@ check('a large list is no nearer for being large', lambda: _name([1, 1, 0], _SIZ
 check('nor is it farther for being large: the way it points decides, and a length is a square root', lambda: _name([1, 0, 0], _LONG), 'long, the same way')
 check('one that points apart is the farthest', lambda: _name([1, 1, 0], _APART), 'aside')
 check('it gives back the passage itself', lambda: nearest([1, 0, 0], _THREE), {'name': 'a', 'at': [1, 0, 0]})
+check('a list of one passage: that one', lambda: _name([1, 0, 0], _THREE[:1]), 'a')
 ```
 ```done
 Three questions, and each found its passage. You wrote the whole search. What follows is what to search in, and what to do with what is found.

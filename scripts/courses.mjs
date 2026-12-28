@@ -11,6 +11,8 @@
 //                                             A lesson in CUDA is run by its compiler where that is here, else by its stand-in in C++, and
 //                                             where there is no compiler at all as the page runs it (runners/c/node.mjs), which the last
 //                                             lines say. An answer that takes over five seconds so is warned of too
+// courses.mjs weak <folder…> [--only words]   tries slightly wrong answers of the lessons in Python, and says which their checks call right
+//                                             (scripts/weak.mjs): a measure, which fails nothing
 // courses.mjs earlier <folder>                writes turned/earlier.json in that folder of courses, from git's history and the files as they
 //                                             are: every text that each lesson, and each that was turned into another, shipped with
 //                                             (scripts/earlier.mjs), and src/course/ownearlier.ts for the app's own lessons. Run from the
@@ -932,6 +934,9 @@ if (process.argv[1]?.endsWith('courses.mjs')) {
       }
     }
     if (ready) await check(partsIn(folders), at < 0 ? '' : rest[at + 1]);
+  } else if (way === 'weak') {
+    const at = rest.indexOf('--only');
+    await (await import('./weak.mjs')).weak(partsIn(at < 0 ? rest : rest.slice(0, at)), at < 0 ? '' : rest[at + 1], { ran, factoriesOf });
   } else if (way === 'earlier' && rest.length === 1) {
     const [folder] = rest;
     const now = partsIn([folder]).flatMap(({ part }) => part.lessons).map((one) => one.id);
@@ -951,7 +956,7 @@ if (process.argv[1]?.endsWith('courses.mjs')) {
     if (own) console.log(`${Object.keys(own).length} of the app's own lessons, in ${writeOwnEarlier(own)}`);
     process.exitCode = missing.length ? 1 : 0;
   } else {
-    console.error('courses.mjs pack <index.json> <folder…>, courses.mjs check <folder…> [--only words] [--page folder], or courses.mjs earlier <folder>');
+    console.error('courses.mjs pack <index.json> <folder…>, courses.mjs check <folder…> [--only words] [--page folder], courses.mjs weak <folder…> [--only words], or courses.mjs earlier <folder>');
     process.exitCode = 2;
   }
 }

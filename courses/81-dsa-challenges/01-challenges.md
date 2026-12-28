@@ -150,6 +150,7 @@ check('one inside another', lambda: _plan([(1, 10), (2, 3), (4, 5), (6, 9)]), 'a
 check('all at once', lambda: _plan([(0, 5)] * 4), 'a plan with 4 rooms')
 check('the first ends while the second goes on', lambda: _plan([(1, 5), (2, 10), (6, 7)]), 'a plan with 2 rooms')
 check('four that need two rooms', lambda: _plan([(0, 3), (2, 4), (4, 5), (3, 6)]), 'a plan with 2 rooms')
+check('a long meeting that ends last but begins early', lambda: _plan([(0, 3), (0, 3), (4, 5), (1, 6)]), 'a plan with 3 rooms')
 check('late in the day', lambda: _plan([(999_999_000, 1_000_000_000), (999_999_500, 999_999_600)]), 'a plan with 2 rooms')
 check('100,000 meetings, a few at once', lambda: _plan(_many(100_000, 40)), 'a plan with 6 rooms')
 check('100,000 meetings, one after another', lambda: _plan([(i, i + 1) for i in reversed(range(100_000))]), 'a plan with 1 room')

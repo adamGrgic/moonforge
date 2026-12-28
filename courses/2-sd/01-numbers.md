@@ -236,6 +236,7 @@ check('p50 of four', lambda: percentile([4, 1, 3, 2], 50), 2)
 check('p50 of five', lambda: percentile([50, 10, 40, 20, 30], 50), 30)
 check('p99 of a hundred', lambda: percentile(list(range(1, 101)), 99), 99)
 check('p100', lambda: percentile([5, 9, 7], 100), 9)
+check('p50 of a thousand', lambda: percentile(list(range(1, 1001)), 50), 500)
 check('a page that asks 100', lambda: round(page_slow(0.01, 100), 3), 0.634)
 ```
 ```done

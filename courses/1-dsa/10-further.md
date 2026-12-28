@@ -416,6 +416,7 @@ check('the cat sat, a sat mat', lambda: shared_piece('the cat sat', 'a sat mat',
 check('nothing shared', lambda: shared_piece('abc', 'xyz', 2), False)
 check('longer than a text', lambda: shared_piece('ab', 'ab', 3), False)
 check('the last piece of both', lambda: shared_piece('abxy', 'cdxy', 2), True)
+check('a piece as long as the whole first text', lambda: shared_piece('abc', 'xabc', 3), True)
 def alike():
     global SIZE
     kept, SIZE = SIZE, 1
@@ -522,6 +523,12 @@ def places():
         s.add(i, one)
     return s.held[3], s.held[6], s.held[4]
 check('place 3 holds one number, place 6 two, place 4 four', places, (4, 14, 9))
+def seven():
+    s = Sums(7)
+    for i in range(1, 8):
+        s.add(i, i)
+    return s.first(7)
+check('seven numbers, 1 to 7: no step goes past the last place', seven, 28)
 ```
 ```done
 Two lines each, and one of the cleverest uses of how numbers are written.

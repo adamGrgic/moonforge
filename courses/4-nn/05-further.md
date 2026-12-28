@@ -286,7 +286,7 @@ check('all eight come back', lambda: [run(x)[1].index(max(run(x)[1])) for x in I
 check('and surely', lambda: min(run(x)[1][k] for k, x in enumerate(INPUTS)) > 0.8)
 # The last blame worked out again, from V as it was before that last correction.
 led = [sum(e * (row[j] + 0.5 * e * h[j]) for e, row in zip(error, V)) * h[j] * (1 - h[j]) for j in range(3)]
-check('each blame is the errors, back through V, times the slope', lambda: max(abs(got - one) for got, one in zip(blame, led)) < 1e-9)
+check('each blame is the errors, back through V, times the slope', lambda: all(abs(got - one) <= 1e-6 * abs(one) for got, one in zip(blame, led)))
 ```
 ```done
 Squeezed through a needle, it had to understand. Round its codes to 0 and 1, though, and there are seven, not eight: two inputs share one, told apart by a number near a half. Pictures are made small this way before others are made from them.

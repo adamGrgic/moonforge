@@ -498,6 +498,7 @@ check('cat, dog, bird', lambda: [round(one, 3) for one in softmax([2.0, 1.0, 0.1
 check('they add up to 1', lambda: sum(softmax([3, 1, 4, 1, 5])), 1.0)
 check('all alike', lambda: softmax([7, 7]), [0.5, 0.5])
 check('very large scores', lambda: softmax([1000, 1000]), [0.5, 0.5])
+check('one very large, one 0: take the largest away, and nothing is too large for e to the', lambda: softmax([1000, 0]), [1.0, 0.0])
 ```
 ```done
 It stands at the end of nearly every network, and, as you will see, in the heart of the language models.

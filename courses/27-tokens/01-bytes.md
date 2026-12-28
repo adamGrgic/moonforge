@@ -109,6 +109,7 @@ def _lengths(row):
 _letters = ['a', 'é', 'я', '€', 'ह', '🙂']
 check('a plain letter', lambda: _lengths([97, 32, 127]), [1, 1, 1])
 check('two bytes', lambda: _lengths([195, 208, 223]), [2, 2, 2])
+check('from 192 on, and 192 is one of them', lambda: _lengths([192]), [2])
 check('three', lambda: _lengths([224, 226, 239]), [3, 3, 3])
 check('four', lambda: _lengths([240, 244]), [4, 4])
 check('a byte that comes after the first begins nothing', lambda: _lengths([128, 169, 191]), [0, 0, 0])

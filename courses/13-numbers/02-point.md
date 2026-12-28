@@ -988,6 +988,8 @@ check('and so has the fixed amount: 0.5 and 2 thousand-millionths from 0', lambd
 check('a number is close to itself, with no share and no fixed amount', lambda: [close(3.0, 3.0, 0, 0), close(0.0, 0.0, 0, 0)], [True, True])
 check('a larger share is used', lambda: close(100.0, 101.0, 0.05), True)
 check('a larger fixed amount is used', lambda: close(0.001, 0.0, 0.000001, 0.01), True)
+check('50 and 100 are 50 apart: just half of the larger, and no further', lambda: close(50.0, 100.0, 0.5, 0), True)
+check('1 and 1.5 are half apart: just the fixed amount, and no further', lambda: close(1.0, 1.5, 0, 0.5), True)
 ```
 ```done
 The first three are close, and the last two are not. Python has `math.isclose` for this. Unless you give it a fixed amount, that is 0, so there nothing is close to 0 but 0. What counts as nothing depends on your numbers, so you have to say it.

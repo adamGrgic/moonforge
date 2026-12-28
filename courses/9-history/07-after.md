@@ -266,6 +266,7 @@ check('two by two', lambda: round(determinant([[2, 1], [1, 3]]), 9), 5.0)
 check('one swap', lambda: round(determinant([[0, 1], [1, 0]]), 9), -1.0)
 check('no single answer', lambda: round(determinant([[1, 2], [2, 4]]), 9), 0.0)
 check('three by three', lambda: round(determinant([[1, 2, 3], [0, 1, 4], [5, 6, 0]]), 9), 1.0)
+check('a first column of zeros: no single answer, and nothing to divide by', lambda: round(determinant([[0, 1], [0, 2]]), 9), 0.0)
 ```
 ```done
 Worked out from its definition, the determinant of 20 equations takes more than two million million million products. On the way through elimination it takes some three thousand.

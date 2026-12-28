@@ -40,6 +40,7 @@ for eps in [0.1, 0.01, 0.001]:
 check('within 0.1', lambda: first_n(0.1), 13)
 check('within 0.01', lambda: first_n(0.01), 135)
 check('within 0.001', lambda: first_n(0.001), 1359)
+check('a(1) is 2, just e - 2 away from e: that is not closer, so the next', lambda: first_n(math.e - 2), 2)
 ```
 ```done
 Ten times closer takes about ten times as many terms. With such a definition every theorem of the calculus could be proved, and was.
@@ -159,6 +160,7 @@ for name, tri in [('an eighth of the sphere', EIGHTH), ('a small one', SMALL)]:
 check('an eighth of the sphere has three right angles', lambda: [round(x, 6) for x in angles(EIGHTH)], [90.0, 90.0, 90.0])
 check('a small triangle is nearly flat', lambda: abs(sum(angles(SMALL)) - 180) < 0.01)
 check('a long thin one', lambda: round(sum(angles([(0, 0, 1), (1, 0, 0), (0.6, 0.8, 0)])), 6), 233.130102)
+check('an angle can be wider than a right angle', lambda: round(angles([(0, 0, 1), (1, 0, 0), (-0.6, 0.8, 0)])[0], 6), 126.869898)
 ```
 ```done
 What is over 180 degrees, in radians, is the triangle's area. The eighth has 90 degrees over: π/2, an eighth of the sphere's 4π.

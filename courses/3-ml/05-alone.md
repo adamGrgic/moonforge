@@ -1052,6 +1052,7 @@ print(found)
 check('both are found, and nothing else', lambda: alarms(values), [90, 150])
 check('nothing before there are enough', lambda: alarms([1, 99, 1], 5), [])
 check('a lower limit cries wolf', lambda: len(alarms(values, 20, 2)) > 5)
+check('just at the limit is not more: 0, 2, 0, 2 have the mean 1 and the deviation 1, so 3 strays by 2', lambda: alarms([0, 2, 0, 2, 3], 4, 2), [])
 ```
 ```done
 After an alarm, the odd value is itself in the window for a while, and makes it deaf. Good ones leave it out.
@@ -1187,6 +1188,7 @@ check('the first way misses the second glitch', lambda: alarms(values), [90, 150
 check('kept finds all three', lambda: kept(values), [90, 100, 150])
 check('nothing before there are enough', lambda: kept([1, 99, 1], 5), [])
 check('three glitches in a row', lambda: kept([0, 1] * 15 + [9, 9, 9] + [0, 1] * 5, 20, 5), [30, 31, 32])
+check('just at the limit is not more: 0, 2, 0, 2 have the mean 1 and the deviation 1, so 3 strays by 2', lambda: kept([0, 2, 0, 2, 3], 4, 2), [])
 ```
 ```done
 Now it hears every glitch. It has a fault of its own: if the pump truly changes, every new value raises an alarm and none is let in, so it never learns the new ordinary. Somebody has to say so.

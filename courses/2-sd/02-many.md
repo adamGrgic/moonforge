@@ -62,6 +62,7 @@ check('the better of two: hardly ever the busiest', lambda: [two([9, 1, 2, 3]) f
 check('it asks two and not all: now and then neither is the least', lambda: 2 in {two([9, 1, 2, 3]) for _ in range(300)})
 check('and not always the same', lambda: len({two([1, 1, 1, 1]) for _ in range(100)}) > 2)
 check('two are nearly as good as all', lambda: longest(lambda l, n: two(l)) < longest(in_turn))
+check('of three servers it asks two, not all three: now and then it misses the least', lambda: len({two([1, 2, 3]) for _ in range(200)}) > 1)
 ```
 ```done
 A little knowledge goes a long way. You will meet "ask two" in caches and storage too.

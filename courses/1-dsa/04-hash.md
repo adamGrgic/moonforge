@@ -271,6 +271,7 @@ def with_none():
     t.put('a', None)
     return t.held
 check('and so is one put in twice with the value None', with_none, 1)
+check('16 keys in 8 places are just twice as many, not more: it has not grown yet', lambda: len(filled(16).places), 8)
 ```
 ```done
 Every key moves when the table doubles, and still each put is O(1) on the whole. Python's dictionary grows in the same way.
@@ -765,6 +766,7 @@ check('100, 4, 200, 1, 3, 2', lambda: longest_run([100, 4, 200, 1, 3, 2]), 4)
 check('twice the same', lambda: longest_run([5, 5, 6]), 2)
 check('none', lambda: longest_run([]), 0)
 check('two runs', lambda: longest_run([10, 11, 1, 2, 3, 12, 13, 14]), 5)
+check('one number missing between two runs: 3, 4, 5 is a run of its own', lambda: longest_run([1, 3, 4, 5]), 3)
 def quick():
     for times in (1, 2, 4, 8):
         numbers = list(range(6000 * times))

@@ -34,6 +34,7 @@ check('7 at 16 bits', lambda: round(needs(7, 16), 2), 16.8)
 check('7 at 4 bits', lambda: round(needs(7, 4), 2), 4.2)
 check('on 12 GB', lambda: [fits(b, 12) for b in (3, 8, 14, 70)], [16, 8, 4, None])
 check('7 on 15 GB: at 16 bits only without the fifth, so 8', lambda: fits(7, 15), 8)
+check('10 at 8 bits need 12 GB, and fit on a card of just 12', lambda: fits(10, 12), 8)
 ```
 ```done
 The first question in every talk about running models. Now you can answer it in your head.

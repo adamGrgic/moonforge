@@ -662,6 +662,7 @@ check('the newest message at full price, the rest at a tenth', lambda: round(cac
 check('a first message has nothing before it', lambda: round(cached_cost(['the cat'], 'the mat') * 1000000), 36)
 check('once the budget cuts, nothing is cached', lambda: round(cached_cost(['the'] * 150, '') * 1000000), 300)
 check('the reply is paid in full', lambda: round(cached_cost(['the'], 'cat') * 1000000), 18)
+check('100 messages of one token just fill the budget: nothing is cut, so 99 of them cost a tenth', lambda: round(cached_cost(['the'] * 100, '') * 10000000), 327)
 ```
 ```done
 With a cache the early turns cost little, then the line jumps once the cut begins: each turn's prompt starts somewhere new, and nothing is the same as before. Keeping a conversation's opening fixed, as pinning does, keeps it cached as well as in sight. One thing is kinder here than in a real service: the model's own last reply counts as kept. A service wrote it and has not yet read it as a prompt, so it is charged in full the first time it comes back.

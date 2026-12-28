@@ -766,6 +766,7 @@ def to_six_places(row):
 check('the two that reach 0.7', lambda: to_six_places(nucleus({'a': 0.125, 'b': 0.5, 'c': 0.25, 'd': 0.125}, 0.7)), to_six_places({'a': 0, 'b': 0.5 / 0.75, 'c': 0.25 / 0.75, 'd': 0}))
 check('a sure word stays alone', lambda: to_six_places(nucleus({'a': 0.9, 'b': 0.1}, 0.8)), {'a': 1.0, 'b': 0})
 check('p of 1 keeps them all', lambda: to_six_places(nucleus({'a': 0.75, 'b': 0.25}, 1)), {'a': 0.75, 'b': 0.25})
+check('two that come to just 0.75 are enough for 0.75', lambda: nucleus({'a': 0.5, 'b': 0.25, 'c': 0.125, 'd': 0.125}, 0.75)['c'], 0)
 check('after "sat", only "on"', lambda: nucleus(chances(FOLLOWS['sat']), 0.75)['and'], 0)
 ```
 ```done

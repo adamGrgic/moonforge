@@ -884,10 +884,10 @@ def telling(n):
 print(telling(5))
 ```
 ```python tests
-words = sorted({w for one in counts.values() for w in one})
+_every_word = sorted({w for one in counts.values() for w in one})
 ratio = lambda w: chance(w, 'spam') / chance(w, 'good')
 check('the two most telling', lambda: telling(2), ['money', 'win'])
-check('the first five', lambda: telling(5), sorted(words, key=lambda w: (-ratio(w), w))[:5])
+check('the first five', lambda: telling(5), sorted(_every_word, key=lambda w: (-ratio(w), w))[:5])
 check('free is not among them', lambda: 'free' not in telling(5))
 ```
 ```done

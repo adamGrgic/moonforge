@@ -2281,6 +2281,7 @@ check('three shelves, half the time staying', lambda: {s: {t: round(p, 6) for t,
 check('every row adds up to 1', lambda: all(abs(sum(row.values()) - 1) < 1e-9 for row in shelves(6, 0.3).values()))
 check('the long run of three shelves', lambda: _round(long_run(shelves(3, 0.5))), {0: 0.25, 1: 0.5, 2: 0.25})
 check('the long run of four', lambda: _round(long_run(shelves(4, 0.6))), {0: round(1 / 6, 6), 1: round(1 / 3, 6), 2: round(1 / 3, 6), 3: round(1 / 6, 6)})
+check('the long run of five: the middle shelf stands still at once, and the others do not', lambda: _round(long_run(shelves(5, 0.6))), {0: 0.125, 1: 0.25, 2: 0.25, 3: 0.25, 4: 0.125})
 check('one purr', lambda: _round(where(shelves(4, 0.6), _EAR, [True])), {0: 0.382979, 1: 0.425532, 2: 0.170213, 3: 0.021277})
 check('two hours of quiet', lambda: _round(where(shelves(4, 0.6), _EAR, [False, False])), {0: 0.010064, 1: 0.185794, 2: 0.476872, 3: 0.327269})
 check('six hours', lambda: _round(where(shelves(4, 0.6), _EAR, [True, True, False, False, False, True])), {0: 0.196224, 1: 0.456401, 2: 0.305419, 3: 0.041955})
@@ -2395,6 +2396,7 @@ check('six hours', lambda: _near(drawn(_C, _EAR, [True, True, False, False, Fals
 check('two hours of quiet', lambda: _near(drawn(_C, _EAR, [False, False], 20000, _random.Random(3)), where(_C, _EAR, [False, False]), 0.03))
 check('one purr', lambda: _near(drawn(_C, _EAR, [True], 20000, _random.Random(4)), where(_C, _EAR, [True]), 0.03))
 check('it adds up to 1', lambda: round(sum(drawn(_C, _EAR, [True, False], 2000, _random.Random(5)).values()), 6), 1.0)
+check('one sample alone: all the weight is on the shelf it finished on', lambda: round(max(drawn(_C, _EAR, [True], 1, _random.Random(1)).values()), 6), 1.0)
 check('five shelves', lambda: _near(drawn(shelves(5, 0.7), {0: 0.9, 1: 0.6, 2: 0.3, 3: 0.1, 4: 0.05}, [True, False, False, True], 20000, _random.Random(6)), where(shelves(5, 0.7), {0: 0.9, 1: 0.6, 2: 0.3, 3: 0.1, 4: 0.05}, [True, False, False, True]), 0.03))
 ```
 ```done

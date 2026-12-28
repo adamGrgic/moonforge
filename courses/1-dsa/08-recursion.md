@@ -214,6 +214,7 @@ def made():
     power(Number(3), 1000)
     return Number.made
 check('at most 20 are really made, counted from outside', lambda: made() <= 20)
+check('it counts them all: one multiplication can at most double the power, so 1,000 takes 10 or more', lambda: power(3, 1000)[1] >= 10)
 ```
 ```done
 About 16 instead of 1,000: O(log n). Many secure connections begin with powers of numbers hundreds of digits long, worked out just so.

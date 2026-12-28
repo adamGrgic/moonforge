@@ -118,6 +118,7 @@ print('@grid edges', convolve(PICTURE, EDGES))
 check('nothing changes it', lambda: convolve([[1, 2], [3, 4]], [[1]]), [[1, 2], [3, 4]])
 check('two by two', lambda: convolve([[1, 2, 3], [4, 5, 6]], [[1, 0], [0, 1]]), [[6, 8]])
 check('left edge, right edge', lambda: convolve([[0, 0, 5, 5, 5, 0, 0]] * 3, EDGES), [[15, 15, 0, -15, -15]])
+check('the window reads downward from its place: 1 + 2, then 2 + 3', lambda: convolve([[1, 0], [2, 0], [3, 0]], [[1, 0], [1, 0]]), [[3], [5]])
 ```
 ```done
 Turn the kernel on its side and it finds edges that lie flat. Make each of its nine numbers 1/9, and it blurs.
@@ -940,6 +941,7 @@ def on(n=200):
     dots = [dot for _ in range(n) for dot in drawn('other')]
     return sum(dots) / len(dots)
 check('and 4 dots in 10 are on, as the task says', lambda: 0.35 < on() < 0.45)
+check('an other has 25 dots, as a letter has', lambda: len(drawn('other')), 25)
 ```
 ```done
 With blank pictures, or noise alone, as its "other", the O is an L again: they are too unlike any letter to teach the border. Examples of "none of these" have to come near the things it knows.

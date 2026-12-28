@@ -341,6 +341,7 @@ check('with 40 examples', lambda: crossing(40), 795)
 check('with 3 the two bills are equal at 40000, so teaching is the lower from the next', lambda: crossing(3), 40001)
 check('with 2 examples a told request costs 170 and a taught one 180', lambda: crossing(2), 'never')
 check('with no examples', lambda: crossing(0), 'never')
+check('with 40,000 examples one told request costs 1,600,090, more than all the teaching: from the first', lambda: crossing(40000), 1)
 ```
 ```done
 With 20 examples teaching is the cheaper from 1,691 requests, with 3 from 40,001, and with 2 never. Where a seller charges less for a prompt that repeats, telling costs less than was counted here, and the crossing comes later or never. And some of what teaching costs is on no bill: the examples have to be gathered, and it is done again when a better model comes. The bill is the last thing to compare, as the next lesson says.
@@ -408,6 +409,8 @@ check('at half', lambda: crossing_at(20, 0.5), _from(20, 0.5))
 check('at a quarter', lambda: crossing_at(20, 0.25), _from(20, 0.25))
 check('cheap enough, never', lambda: crossing_at(2, 0.25), 'never')
 check('with 20 examples and reading at a tenth, a told request costs 125 and a taught one 180', lambda: crossing_at(20, 0.1), 'never')
+from fractions import Fraction
+check('with 5 examples at 0.56 a told request costs 180, as a taught one does: never', lambda: crossing_at(5, Fraction(56, 100)), 'never')
 ```
 ```done
 Halve the price of reading, and teaching must wait for more than twice as many requests; at a quarter, nearly ten times as many. A sum made once is made again when prices change.
