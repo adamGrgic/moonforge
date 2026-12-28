@@ -1130,8 +1130,8 @@ const app: Template = {
           </button>
           {/* On the page the menus are under one gear, in place of the bar of them. */}
           <button type="button" class="mg-control mg-button quiet mf-gear" aria-label="Menu" aria-haspopup="menu" {...tooltip('Menu')} onClick={(event) => {
-            const { right, bottom } = event.currentTarget.getBoundingClientRect();
-            app.menus.show('gear', { x: right - 240, y: bottom + 2 }, null, event.currentTarget.matches(':focus-visible'), { from: event.currentTarget });
+            const { left, top, width, height } = event.currentTarget.getBoundingClientRect();
+            app.menus.show('gear', { left, top, width, height }, null, event.currentTarget.matches(':focus-visible'), { from: event.currentTarget });
           }}>
             <Glyph name="gear" />
           </button>
