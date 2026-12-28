@@ -713,10 +713,16 @@ html {
   min-height: 0;
 }
 
-/* The kit's writing box makes its height `auto` for a moment to measure its words, which is one line, and the conversation over it, at
-   its end, jumped down and back at every Backspace. Sized by its words, `auto` is the height it has. Goes once moonglass measures without it. */
+/* The kit's writing box makes its height `auto` for a moment to measure its words, which is one line. A conversation over it that stood a
+   little above its end was thrown to its end at a Backspace. Sized by its words, `auto` is the height it has. Goes once moonglass measures without it. */
 .ask-write textarea {
   field-sizing: content;
+}
+
+/* The moving sky is drawn in one pass with the page. On a graphics card a browser may show a whole canvas on a layer of its own, which
+   then moves out of step with the words over it: a tear as one types. moonglass does this itself from 0.412.0. */
+.mg-backdrop-layer {
+  filter: opacity(1);
 }
 
 /* An agent beside the person (ask/chat.tsx). */
