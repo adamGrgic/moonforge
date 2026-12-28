@@ -38,7 +38,7 @@ print('it stops at', well, 'by the middle house')
 ## Three wells on a map
 Now three wells, for the houses of three villages on a map of 10 by 10. Each house walks to its nearest well along the streets: the steps east and west, plus the steps north and south.
 
-A step moves one well one square, one way. So a placement of three wells has up to 12 neighbours, fewer at the edge of the map.
+A step moves one well one square, one way. So a placement of three wells has up to 12 neighbours, fewer at the edge of the map. Two wells may stand on one square. Where two neighbours are equally good, take either.
 
 A placement is a tuple of squares: `((5, 5), (0, 2))` is two wells. `neighbours` gives a list of such tuples. A placement written as a list will not do, since `walking` remembers what it has worked out, and `@cache` can remember a tuple but not a list.
 
@@ -228,9 +228,9 @@ def draw(wells):
 ```
 
 ## Start again, somewhere else
-There is a cheaper cure than looking further: keep the small steps, and **climb again from somewhere else**. Throw the three wells on the map at random, climb, and do it again. Keep the best of the ends.
+There is a cheaper cure than looking further: keep the small steps, and **climb again from somewhere else**. Throw three wells on the map at random, climb, and do it again. Keep the best of the ends.
 
-Every placement on this map was tried once, off the page: none walks less than 19. So we can count how often climbs find it. Each climb is another ticket in a lottery, and the chance that all of them miss falls fast.
+Every placement was tried once, off the page: none walks less than 19. So we can count how often climbs find it. Each climb is another ticket in a lottery, and the chance that all of them miss falls fast.
 
 Play the climb: from the far corners, from the west, or thrown anew by each seed, as a restart is.
 
@@ -313,7 +313,7 @@ simContract(
 );
 ```
 
-> **Further.** Write `restarts(n, seed)`, the best end of `n` climbs from `random_wells`, all with one `rng = random.Random(seed)`: made anew, it repeats its throws. Then write `found(n)`: of the seeds 0 to 99, the share where `n` climbs find 19.
+> **Further.** Write `restarts(n, seed)`, the best end of `n` climbs from `random_wells`, all with one `rng = random.Random(seed)`: made anew, it repeats its throws. Then write `found(n)`: of the seeds 0 to 99, the share, from 0 to 1, where `n` climbs find 19.
 
 ```python start again.py on
 import random
@@ -413,7 +413,7 @@ The counts sit a little under the rule. A hundred seeds are few, so a count stra
 
 # A walk on a ridge in fog
 ## Sometimes step down
-A hill climber never takes a step down, so the first bump stops it. **Simulated annealing** sometimes does. Pick a neighbour at random. If it is higher, go. If it is lower by `worse`, go with the chance `exp(-worse / t)`.
+With the wells, less was better. Here higher is better. A hill climber never takes a step down, so the first bump stops it. **Simulated annealing** sometimes does. Pick a neighbour at random. If it is higher, go. If it is lower by `worse`, go with the chance `exp(-worse / t)`. `exp(x)` is e to the power of `x`, where e is about 2.718; in Python, `math.exp(x)`.
 
 The **temperature** `t` says how much it minds. Hot, a step down is nearly as good as a step up. Cold, it is nearly never taken. After each step `t` is multiplied by a **cooling** a little below 1, so the walk wanders at first and grows careful.
 
@@ -436,11 +436,11 @@ for cooling in (0.999, 0.99):
 ```
 
 ## A ridge in fog
-A walker on a ridge in fog can feel only the posts on either side. The ridge has 60 posts, and many small bumps on the way to its top. A hill climber from post 0 stops on the first bump, at post 1.
+A walker on a ridge in fog feels only the posts on either side. The ridge has 60 posts, and many small bumps before its top. A hill climber from post 0 stops on the first bump, at post 1.
 
-The walk is given its start, a seed, a temperature, a cooling and a number of steps. Each step picks the left or the right post. `accept` gives the chance of going there: go if `rng.random()`, between 0 and 1, is below it. Then `t` cools, step taken or not.
+The walk is given its start, a seed, a temperature, a cooling and a number of steps. Each step picks the left or the right post. Where there is none, stay or take the other. `accept` gives the chance of going there: go if `rng.random()`, between 0 and 1, is below it. Then `t` cools, step taken or not.
 
-Play it first. The orange bar along the top is the temperature. Hot, the dot crosses bumps both ways. Cool it faster, and watch it freeze sooner, wherever it happens to be.
+Play it first. The orange bar is the temperature. Hot, the dot crosses bumps both ways. Cool it faster, and it freezes sooner, wherever it is.
 
 ```sim
 // Simulated annealing on a ridge with many small bumps: a walker steps left or right, always taking a step up and a step down only by chance.
@@ -790,13 +790,13 @@ print('it is where x + y = 5 meets y = 3')
 ```
 
 ## Cross the lines
-Trying a grid is slow, and only as fine as its grid. Since the best is at a corner, try the corners alone: cross the limit lines two at a time, keep the crossings that break no limit, and take the best.
+A grid is slow and coarse. Since the best is at a corner, try the corners alone: cross the lines two at a time, keep the crossings that break no limit, and take the best.
 
-Two lines `a1 · x + b1 · y = c1` and `a2 · x + b2 · y = c2` cross where both hold. `b2` times the first, less `b1` times the second, loses `y`: `(a1·b2 - a2·b1)·x = c1·b2 - c2·b1`. Lose `x` likewise. Lines side by side never cross: there the number before `x` is 0.
+Two lines `a1·x + b1·y = c1` and `a2·x + b2·y = c2` cross where both hold. `b2` times the first, less `b1` times the second, loses `y`: `(a1·b2 - a2·b1)·x = c1·b2 - c2·b1`. Lose `x` likewise. Lines side by side never cross: there the number before `x` is 0.
 
-`bowls ≥ 0` is a limit too, written `-1 · bowls ≤ 0`; so for vases. Until `corners` finds a point, `best` breaks.
+`bowls ≥ 0` is a limit too, written `-1·bowls ≤ 0`; so for vases. Until `corners` finds a point, `best` breaks. `allowed` adds `1e-9`, since sums can miss by a last digit.
 
-> **Try it.** Write `cross(one, other)`, the point where two limit lines meet or `None`, and `corners(limits)`.
+> **Try it.** Write `cross(one, other)`, the point where two limit lines meet or `None`, and `corners(limits)`, each corner once, to six decimals.
 
 ```python start potter.py
 LIMITS = {'clay': (2, 3, 60), 'kiln': (1, 4, 60), 'glaze': (1, 1, 25),
@@ -1065,7 +1065,7 @@ Corners alone can mislead. Two shapes break the method.
 - **Nothing is allowed.** An order for at least 30 bowls, with glaze for only 25 pots: no plan keeps both. There is no corner, and `best` breaks on an empty list.
 - **There is no end.** Say clay and glaze are plenty, and bowls are fired outside, so the kiln is for vases alone. Then nothing limits bowls, and more always earns more. Yet the corners give a best, as if there were one.
 
-One mend: put the shape in a box far larger than any plan, with sides of `10⁶`, and then in a box twice as large. If the best grows with the box, there is no end.
+One mend: put the shape in a box far larger than any plan. That is two more limits: at most `10⁶` bowls, at most `10⁶` vases. Then double the box. If the best grows with the box, there is no end.
 
 > **Further.** Write `plan(limits, profit)`: `'nothing allowed'`, `'no end'`, or the best, as `best` gives it.
 
@@ -1545,7 +1545,7 @@ What the orders cost, as you counted them:
 | The fewest days left first | 27 |
 | Both | 24 |
 
-> **Further.** Write `impossible(a, b)` with the two tricks, and `breakers()`. Which new pairs should the school refuse?
+> **Further.** Write `impossible(a, b)` with the two tricks, and `breakers()`, a list of pairs such as `('art', 'music')`. Which new pairs should the school refuse?
 
 ```python start breaks.py on
 def impossible(a, b):
@@ -2002,7 +2002,7 @@ Three cooks share two stoves, and no two of them may share one. Every value has 
 
 So pruning goes inside a search. Choose a value, prune with AC-3, go on, and go back where a domain runs empty. This is called **maintaining arc consistency**.
 
-> **Further.** Finish `solve`: for each value, a copy of the domains with that value alone, `ac3` on the copy, and on to the next task if it holds.
+> **Further.** Finish `solve`: for each value, a copy of the domains with that value alone, and `ac3` on the copy. If it holds, `solve` calls itself with the copy, for the next task.
 
 ```python start solve.py on
 TRIES = [0]

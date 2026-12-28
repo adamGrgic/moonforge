@@ -201,7 +201,7 @@ Two dice that do not depend on each other: their surprises add, so their entropi
 
 Now keep only the sum. A seven can come six ways, and the sum no longer says which. Does the sum carry more bits than the pair, as many, or fewer?
 
-> **Then.** Decide `PAIR` and `SUM` before you run it. Then work out `LOST`: how many bits the sum throws away.
+> **Then.** Decide `PAIR`, a number of bits right to two places, and `SUM` before you run it. Then work out `LOST`, as exactly: how many bits the sum throws away.
 
 ```python start dice.py on
 pair = [1 / 36] * 36
@@ -263,15 +263,15 @@ LOST = 3.274 - 5.17
 
 # Short words for common things
 ## A short code for what is common
-Send letters down a wire as bits. There are four letters, so 2 bits each will do. But `a` comes half the time, and `c` and `d` one time in eight each. Give the common letter a **short** code and the rare ones long codes, and the average falls.
+Send letters down a wire as bits. There are four, so 2 bits each will do. A letter's bits are its **code**, and the whole table is one too. But `a` comes half the time, and `c` and `d` one time in eight each. Give the common letter a **short** code and the rare ones long codes, and the average falls.
 
-The best length for a letter is its surprise: a chance of 1 in 2, one bit; 1 in 8, three bits. Then the average length is the entropy.
+The best length for a letter is its surprise: a chance of 1 in 2, one bit; 1 in 8, three bits. Then the average is the entropy.
 
-One rule here: no code may be the start of another. The reader below takes a letter as soon as its bits are a code, so `0` and `01` cannot both be codes.
+One rule: no code may be the start of another. The reader below takes a letter as soon as its bits are a code, so `0` and `01` cannot both be codes.
 
 **In practice.** Morse code gives common letters short codes: E is a single dot. But that is also how other letters begin, such as A, a dot and a dash. So a short pause has to mark where each letter ends.
 
-> **Try it.** Change `code` so that a letter takes 1.75 bits on average, which is the entropy, and the bits still read back.
+> **Try it.** Change `code` so that a letter takes 1.75 bits on average, the entropy, and the bits still read back.
 
 ```python start code.py
 import math
@@ -409,7 +409,7 @@ BROKEN = 'c'
 ```
 
 ## Which lengths can be had
-Where no code is the start of another, not every letter can have a short one. A code of length 1 takes up half of all the strings of bits, since every string that begins with it is lost. One of length 2 takes a quarter, one of length 3 an eighth. Together they can take no more than all.
+Where no code is the start of another, not every letter can have a short one. A code of length 1 takes up half of all the strings of bits, since no other letter can have a string that begins with it. One of length 2 takes a quarter, one of length 3 an eighth. Together they can take no more than all.
 
 So lengths can be had only where `2 ** -length`, added up over the letters, comes to 1 or less.
 

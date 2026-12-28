@@ -7,7 +7,7 @@ Nobody tells you what is right. You do something, and get a **reward** or none. 
 
 Three slot machines pay with different chances, which you do not know. If you always take the one that looks best, you may never find out that another is better. If you always try around, you waste your money. **Explore or exploit?**
 
-A simple way: one time in ten take any machine, and otherwise the best so far. It is called epsilon-greedy.
+A simple way: one time in ten take any machine, and otherwise the best so far. It is called epsilon-greedy. Epsilon is the one in ten, `EXPLORE` in the program.
 
 ```sim
 // Three machines that pay with different chances, unknown to the player. Each step is a play:
@@ -157,7 +157,7 @@ def play(rounds, seed=1, show=False):
 ## Room for doubt
 Trying at random wastes tries on machines you already know to be bad. Better in the long run: be **hopeful about what you know little of**.
 
-For each machine take its average, plus a bonus that is large while it was tried seldom: `√(2 · ln(rounds) / tries)`. Play the one with the highest sum.
+For each machine take its average, plus a bonus that is large while it was tried seldom: `√(2 · ln(rounds) / tries)`. `ln` is the natural logarithm, `math.log` in Python. Play the one with the highest sum.
 
 Either it is good, and you win. Or it is not, and you learn so, and its bonus shrinks. No dice are needed.
 
@@ -257,7 +257,7 @@ def play(rounds, seed=1):
 ## What it cost to learn
 Every play of a machine that is not the best costs, on average, the difference between what the best pays and what it pays. Added up, that is the **regret**: what learning cost against knowing from the start.
 
-> **Then.** Write `regret(tried)`: for each machine, its plays times what it pays less than the best, added up.
+> **Then.** Write `regret(tried)`: for each machine, its plays times what it pays less than the best, added up. It may read `PAYS`, which `choose` might not.
 
 ```python start regret.py on
 def regret(tried):
@@ -468,6 +468,8 @@ Value iteration needs the map. A robot in a new house has none. It only knows: I
 
 `Q += 0.5 · (reward + 0.9 · the best Q of the new place - Q)`
 
+The 0.5 is how far it moves: half the way. Here each step costs 0.01, unless it ends at the goal or in the pit.
+
 At first it stumbles about. The chart shows how many steps each try takes until it is over.
 
 **In practice.** A real robot that stumbles about can break things, and each try takes time. So robots are often trained in a simulation first. What works there may still fail on a real floor, which is called the **sim-to-real gap**.
@@ -621,9 +623,9 @@ for row in arrows(Q):
 
 # Do more of what worked
 ## Make it likelier
-Another way learns no worths. It keeps the chances of what to do, and changes **them**: whatever was followed by a good reward becomes likelier. This is a **policy gradient**.
+Another way learns no worths. It keeps the chances of what to do, and changes **them**: whatever paid well becomes likelier. This is a **policy gradient**: the policy is the chances, the gradient the slopes below.
 
-Each option has a score, and `chances` makes the scores into chances that add up to 1: a **softmax**. The log of the chance of what was done has, for option i, the slope `(1 if i was done, else 0) - its chance`: how its score must move to make that likelier. So move each score by its slope, times a small `rate`, times the reward.
+Each option has a score, and `chances` makes these into chances that add up to 1: a **softmax**. The log of the chance of what was done has, for option i, the slope `(1 if i was done, else 0) - its chance`: how its score must move to make that likelier. So move each score by its slope, times a small `rate`, times the reward.
 
 Better still, times **reward less the usual reward**. Then an average result changes nothing, and one below it makes the deed less likely.
 
@@ -735,7 +737,7 @@ def learn(rounds, rate=0.05, seed=1, show=False):
 ## Paid for steps
 A cleaning robot gets a point for each bit of dirt it picks up. It learns to tip its bin out, and pick it up again. It does just what it was paid for. This is called **reward hacking**, and it happens to the best.
 
-Here you pay a robot on a line of places. The goal is at place 5. To help it, you give a point for every step to the right. Look what it makes of that.
+Here you pay a robot on a line of places. The goal is at place 5, and reaching it pays 2 points. To help it, you give one point more for every step to the right. Look what it makes of that.
 
 What is paid should be **getting nearer**, with the same taken back for going away. Then going to and fro comes to nothing.
 

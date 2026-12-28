@@ -279,7 +279,7 @@ fitted = solve(matmul(Dt, D), [row[0] for row in matmul(Dt, [[y] for y in bent])
 A layer of a neural network is a matrix times a vector, and then a bend: every number below 0 is made 0. That bend is called **ReLU**. Without it, layer after layer would be only one matrix, a product of the others.
 
 - Each row of the matrix is one neuron: its weights, in a dot product with the input.
-- Many inputs at once are put side by side, as the **columns** of a matrix. Then the whole batch is one matrix times matrix.
+- Many inputs worked out together are a **batch**. They are put side by side, as the **columns** of a matrix. Then the whole batch is one matrix times matrix.
 
 So running and training a network is mostly matrix multiply, which is why it is done on graphics cards. The weights here are chosen by hand to say whether one of two inputs is 1, but not both.
 
@@ -399,7 +399,7 @@ ONE = [[-1, -1, 2]]
 ## Fetch less, reuse more
 On a graphics card, arithmetic is cheap. What is slow is fetching numbers from its large memory. The plain way fetches two numbers for every multiply-add: `2 · n³` fetches.
 
-So cut the matrices into **tiles** of `t` by `t`. A group of threads loads one tile of `A` and one of `B` into a small fast memory they share, and does all `t³` multiply-adds there before it loads the next.
+So cut the matrices into **tiles** of `t` by `t`. The card runs thousands of small workers at once, called **threads**. A group of them loads one tile of `A` and one of `B` into a small fast memory they share, and does all `t³` multiply-adds there before it loads the next.
 
 - Each number is now fetched `n / t` times, and not `n` times.
 - Tiles of 16 fetch 16 times less.

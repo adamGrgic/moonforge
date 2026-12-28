@@ -343,7 +343,7 @@ both = matmul(TURN, STRETCH)
 ## When the order does not matter
 Turning and then stretching is not stretching and then turning. But a few pairs of moves can be done either way round, and come to the same.
 
-See each as a picture before you count. Two stretches along the same rulers? A quarter turn and a half turn? A shear and a stretch?
+See each as a picture before you count. Two stretches, one across and one up? A quarter turn and a half turn? A shear and a stretch?
 
 > **Then.** Before you run it, put in `SAME` the names of the pairs whose order does not matter. Then run it, and see which you had wrong.
 
@@ -370,7 +370,7 @@ check('the pairs whose order does not matter', lambda: set(SAME) == {'two stretc
 check('and the program agrees', lambda: {name for name, (a, b) in pairs.items() if matmul(a, b) == matmul(b, a)} == set(SAME))
 ```
 ```done
-Stretches along the same rulers, and turns about the same point, may be done in either order. Most pairs may not, so it matters which comes first: in a product, the one on the right.
+Stretches along the same two directions, and turns about the same point, may be done in either order. Most pairs may not, so it matters which comes first: in a product, the one on the right.
 ```
 ```python answer
 def matmul(a, b):
@@ -426,9 +426,9 @@ Two matrices of `n` rows and `n` columns. Their product has `n · n` numbers, an
 - Twice the size, eight times the work.
 - A matrix of 4,096 by 4,096 takes about 69 billion multiply-adds.
 
-But look at the `n · n` numbers of the answer: none of them needs any other. All of them could be worked out at the same moment.
+But look at the `n · n` numbers of the answer: none needs any other. All could be worked out at the same moment.
 
-That is why a graphics card is good at this. It has thousands of small cores, and each can work on its own numbers of the answer. Training a neural network is mostly this one job.
+That is why a graphics card is good at this. It has thousands of small cores, each working on its own numbers of the answer. Training a neural network is mostly this job.
 
 | n | Multiplications | Numbers in the answer |
 |---:|---:|---:|
@@ -440,7 +440,9 @@ That is why a graphics card is good at this. It has thousands of small cores, an
 
 **In practice.** There are ways with fewer multiplications. Strassen's algorithm cuts each matrix into four blocks and needs 7 products of blocks, not 8, and does the same inside each block. It pays only for large matrices, so the plain way is still common.
 
-> **Try it.** Put `steps[0] += 1` where a multiplication is done, and see how the count grows each time `n` doubles.
+`steps` is a list, because a function can change what a list holds.
+
+> **Try it.** Put `steps[0] += 1` where a multiplication is done, and see how the count grows as `n` doubles.
 
 ```python start cost.py
 steps = [0]

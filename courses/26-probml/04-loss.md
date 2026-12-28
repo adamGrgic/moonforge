@@ -171,13 +171,13 @@ def guarded(p):
 ## The surprise of a whole hat
 Surprise is for one word that came. How surprising is a whole hat, before anything is drawn?
 
-Take the average. A word's surprise counts as often as the word comes, so multiply it by the word's chance, and add these up. Such an average is an **expected value**. This one is the **entropy** of the hat, in bits.
+Take the average. A word's surprise counts as often as the word comes, so multiply it by the word's chance, and add up. Such an average is an expected value, as in Chance in numbers. This one is the **entropy** of the hat, in bits.
 
 - A coin, 0.5 and 0.5: 1 bit.
 - Four words alike: 2 bits. No word is a better guess than another.
 - One word sure: 0 bits. Nothing is left to learn.
 
-Flat chances have a high entropy, and sharp ones a low one.
+Flat chances have a high entropy, sharp ones a low one.
 
 A word with chance 0 never comes, so it adds nothing. Leave it out: the computer cannot multiply 0 by its endless surprise.
 
