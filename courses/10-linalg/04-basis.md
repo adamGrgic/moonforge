@@ -147,13 +147,13 @@ Most vectors are turned by a matrix. A few are only stretched:
 Such a `v` is an **eigenvector** of `A`, and `λ`, how much it is stretched, its **eigenvalue**.
 
 - Run it: `[1, 1]` and `[1, -1]` keep their way, and `[1, 0]` is turned.
-- In a basis of its eigenvectors a matrix only stretches, along each of them. It is the simplest a matrix can be.
+- In a basis of its eigenvectors a matrix only stretches, along each of them: the simplest it can be.
 
-They are the `λ` that make the matrix flat once `λ` is taken from `a` and from `d`. For two by two, those are the two roots of
+`A · v = λ · v` says: with `λ` taken from `a` and `d`, `A` sends `v` to `[0, 0]`, though `v` is not. Only a flat matrix does so, which gives
 
 `λ² - (a + d) · λ + (a·d - b·c) = 0`
 
-`a + d` is called the **trace**, and the last part is the determinant again.
+`a + d` is the **trace**, and the last part is the determinant again.
 
 ```sim
 // An arrow v goes round the circle, and A · v is drawn from the same point. Watch the gap between their ways: for most v

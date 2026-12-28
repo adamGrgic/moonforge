@@ -7,7 +7,7 @@ A **vector** is a list of numbers. With two of them it is an arrow: `[3, 2]` goe
 
 Two things are done with vectors, and nearly all linear algebra is built from them.
 
-- **Adding**: put one arrow on the end of the other. In numbers, add those in the same place: `[3, 2] + [-1, 2] = [2, 4]`.
+- **Adding**: put one arrow on the end of the other. In numbers, add the numbers in the same place: `[3, 2] + [-1, 2] = [2, 4]`.
 - **Scaling**: multiply every number by one number, a **scalar**. The arrow gets longer or shorter, and a negative scalar turns it round.
 
 A colour, a point of a picture and a word in a language model are all vectors. Only the list's length changes.

@@ -201,7 +201,7 @@ Two dice that do not depend on each other: their surprises add, so their entropi
 
 Now keep only the sum. A seven can come six ways, and the sum no longer says which. Does the sum carry more bits than the pair, as many, or fewer?
 
-> **Then.** Decide `PAIR`, a number of bits right to two places, and `SUM` before you run it. Then work out `LOST`, as exactly: how many bits the sum throws away.
+> **Then.** Decide `PAIR`, a number of bits right to two places, and `SUM` before you run it. Then work out `LOST`, to two places too: how many bits the sum throws away.
 
 ```python start dice.py on
 pair = [1 / 36] * 36
@@ -263,7 +263,7 @@ LOST = 3.274 - 5.17
 
 # Short words for common things
 ## A short code for what is common
-Send letters down a wire as bits. There are four, so 2 bits each will do. A letter's bits are its **code**, and the whole table is one too. But `a` comes half the time, and `c` and `d` one time in eight each. Give the common letter a **short** code and the rare ones long codes, and the average falls.
+Send letters down a wire as bits. There are four, so 2 bits each will do. But `a` comes half the time, and `c` and `d` one time in eight each. A letter's bits are its **code**, and the whole table is one too. Give the common letter a **short** code and the rare ones long codes, and the average falls.
 
 The best length for a letter is its surprise: a chance of 1 in 2, one bit; 1 in 8, three bits. Then the average is the entropy.
 

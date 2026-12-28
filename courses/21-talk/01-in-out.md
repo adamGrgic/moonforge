@@ -153,7 +153,7 @@ li --> ev(ev):::2
 ev --> able(able):::3
 ```
 
-> **Try it.** Add one piece to `TABLE` so that `unbelievable` is cut into fewer tokens. Without a comma between them, two texts become one.
+> **Try it.** Add one piece to `TABLE` so that `unbelievable` is cut into fewer tokens. Without a comma before your piece, two texts become one.
 
 ```python start tokens.py id=talk1-tokens-py
 # The pieces this model knows. Add yours at the end, after a comma.
@@ -520,7 +520,7 @@ A model reached over the internet is usually paid for by the token. Here there a
 
 This chat sends the whole conversation again with every question, as far as it fits `INPUT_BUDGET`: the window, less the room kept for the reply. So each turn pays for those before it again.
 
-Nothing of `cost` is written for you. It needs `cut` and `seen` from the two labs before. Give dollars: the check shows millionths of one.
+Nothing of `cost` is written for you. It needs `cut` and `seen` from the two labs before. Give dollars: the check shows them in millionths.
 
 Once `cost` is right, will the line climb through all twelve turns? Decide, then run.
 

@@ -7,7 +7,7 @@ Six points lie nearly on a line, but not quite. A line is `y = w · x + c`: `w` 
 
 <!-- cell -->
 
-**Least squares** takes the `w` and `c` that make the sum of the squared misses smallest. At that line the misses are at a right angle to both columns of `A`. That gives a small square system, the **normal equations**:
+**Least squares** takes the `w` and `c` that make the sum of the squared misses smallest. At that line the misses, taken as one list, are at a right angle to both columns of `A`: their dot product with each is 0. Were one not 0, a small change of `w` or `c` would make the sum smaller. That gives a small square system, the **normal equations**:
 
 `Aᵀ · A · [w, c] = Aᵀ · y`
 

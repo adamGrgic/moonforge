@@ -2209,7 +2209,7 @@ Nothing else is given. Everything in it is yours.
 - `model(lines)`: the counts of word pairs, each line between `<s>` and `</s>`, in any form.
 - `perplexity(m, line)`: under the model `m`, one added to every count, over each word and the `</s>`.
 - `by_pairs(line)`: `'A'` or `'B'`, whose model is less surprised.
-- `by_bag(line)`: naive Bayes on bags, each word once in a line, one added, over both logs' words. Other words are left out, and the keepers equally likely. As in `by_pairs`, a tie goes to `'A'`.
+- `by_bag(line)`: naive Bayes on bags, each word once in a line, one added, over both logs' words. Other words are left out; the keepers are equally likely. As in `by_pairs`, a tie goes to `'A'`.
 - `share_right(judge, lines)`: the share of `(line, keeper)` that `judge` gets right.
 - `muddled(lines)`: the text of each line the bags sort wrong and the pairs right.
 
