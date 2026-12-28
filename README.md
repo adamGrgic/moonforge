@@ -120,7 +120,7 @@ under New lessons… ([decision 0041](docs/decisions/0041-a-new-lesson-is-offere
 What you or the agent deleted can be put back later too: **Deleted…** in the Project menu lists the last fifty things, and each goes back
 where it was, with its words. Nothing you made since is changed
 ([decision 0042](docs/decisions/0042-the-last-fifty-things-deleted-can-be-put-back.md)). Where another window, or a command, deletes what
-you have open, a notice says so and stays, and its **Put it back** opens it again as you left it.
+you have open, a notice says so and stays, and its **Put it back** opens it again as you left it, with the keyboard where you were writing.
 
 You can make workspaces of your own and switch between them at the top right. A folder `moonforge-…` beside this one, with a `courses/`
 folder in it, is a package: each of its courses comes as a workspace of its own
