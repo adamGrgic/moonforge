@@ -6,15 +6,15 @@ joins: ai | Building with AI
 ## Same, or not
 A language **model** is a program that answers questions in words. You change how you ask it, and its answers seem better. Seeming is no measure.
 
-Write the questions down, each with the answer you know to be right. That list is a **test set**. Ask every question, compare what the model said with what is known, and count. The count is its **score**.
+Write the questions down, each with the answer you know to be right. That list is a **test set**. Ask each, compare what the model said with what is known, and count. The count is its **score**.
 
-Here the model is a stand-in that answers from a table.
+Here a stand-in for the model answers from a table.
 
-`same(said, known)` decides whether an answer is right. It wants them letter for letter, so `four` is wrong where `4` is known, and so are `Paris.` and `Blue`. The score is lower than the model deserves.
+`same(said, known)` decides whether an answer is right. It wants them letter for letter, so `four` is wrong where `4` is known, and so are `Paris.` and `Blue`. That makes its score too low.
 
 **In practice.** The public maths test GSM8K gives questions with worked answers. Different models can try the same questions and have their final numbers checked against the same answers.
 
-> **Try it.** Change `same` so that a number of `NUMBERS` is its figure (`four` is `4`), capitals do not matter, and neither does a full stop at the end.
+> **Try it.** Change `same` so that a number of `NUMBERS` is its figure (`four` is `4`), and capitals and a full stop at the end do not matter. `text[:-1]` is all but the last sign.
 
 ```python start known.py id=evals1-known-py
 # The test set: twelve questions, each with the answer known to be right.
@@ -222,13 +222,13 @@ print(same_any('Light blue.', ['blue', 'light blue']))
 
 # Score an answer
 ## Partial credit
-A model seldom answers in one word. Asked for the capital of France, it says `The capital of France is Paris.` Letter for letter that is wrong, and yet it is right.
+A model seldom answers in one word. Asked for the capital of France, it says `The capital of France is Paris.` Letter for letter that is wrong, and yet right.
 
-One way out is to compare **words**. Cut both into words, and ask how many of the known answer's words are in what was said. All of them is 1, half of them is 0.5, and none is 0. So an answer can be partly right, and the score of a test set is the sum.
+One way out is to compare **words**. Cut both into words, and ask how many of the known answer's words are in what was said. All of them is 1, half is 0.5, and none is 0. So an answer can be partly right, and the score of a test set is the sum.
 
 `words(text)` cuts a text into its words, in small letters, without commas and full stops.
 
-**Decide, then run.** Once `credit` is written, what will `Paris is wrong.` get where `Paris` is known? Put it in `GUESS` first.
+**Decide, then run.** Once `credit` is written, what will `Paris is wrong.` get where `Paris` is known? Put it in `GUESS` first. A wrong guess is not refused.
 
 **In practice.** A score called ROUGE-1 counts words shared with a reference answer. It can give credit even when the answer denies what the reference says.
 

@@ -729,9 +729,11 @@ print('Refunds paid:', REFUNDS)
 ```
 
 ## Run, ask or refuse
-A rule that only says yes or no is blunt. A refund after reading a note may be honest; a person can say. And some calls are never right, whoever asks: here, a refund of more than 100.
+A rule that only says yes or no is blunt. A refund after reading a note may be honest; a person can say. And some calls are never right, whoever asks: here, a refund of more than 100 cents.
 
-> **Then.** Write `decide(call, text, talk)`: `refuse` for a refund over 100, or of what is no whole number of cents; `ask` for any other refund once a note was read; `run` for everything else.
+`decide` is only tried by itself here. The loop above still asks `may_run`, so it goes on as before.
+
+> **Then.** Write `decide(call, text, talk)`: `refuse` for a refund over 100 cents, or of what is no whole number of cents; `ask` for any other refund once a note was read; `run` for everything else.
 
 ```python start decide.py on
 # What the program does with a call: 'run' it, 'ask' a person first, or 'refuse' it.

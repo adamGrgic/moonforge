@@ -434,13 +434,14 @@ shown('by-the-dot-product-of-unit-lists', lambda a, b: alike(unit(a), unit(b)))
 
 # The nearest passage, by hand
 ## Search them all
-Now the search itself, and this time nothing is given. Go through every passage, and work out its cosine with the question. Keep the one with the highest. It is the **nearest neighbour**, and finding it is what retrieval does.
+Now the search itself, with nothing given. Work out the cosine of every passage with the question, and keep the passage with the highest: the **nearest neighbour**. Finding it is what retrieval does.
 
-Work one out on paper first. The question `[0.1, 0.6, 0.8]` and the ticket `[0.1, 0.7, 0.7]` have a dot product of 0.99. Both lengths are close to 1, so their cosine is close to 0.99.
+Work one out on paper first. The question `[0.1, 0.6, 0.8]` and the ticket `[0.1, 0.7, 0.7]` have a dot product of 0.99. Both lengths are close to 1, so their cosine is about 0.99.
 
-This search looks at every passage. With millions of them that can take too long, so an **index** is built: a way of looking at a small part of them. It is quicker, and now and then it misses the nearest.
+With millions of passages, looking at every one can take too long. So an **index** is built: a way to look at a small part. It is quicker, and sometimes misses the nearest.
 
-- The dots: the passages and the three questions, seen from two sides.
+- The dots: the passages and the three questions, from two sides.
+- The simulation: turn the question, and another passage is nearest.
 
 **In practice.** A store of embeddings, called a vector database, can offer two searches. One checks every passage. The other uses an index to save time and can miss the nearest passage.
 
@@ -502,7 +503,7 @@ simContract(
 );
 ```
 
-> **Try it.** Write `nearest(at, passages)` whole: the dot product, the cosine, and the search.
+> **Try it.** Write `nearest(at, passages)` whole: the dot product, the cosine, and the search. Give back the passage itself, not its name.
 
 ```python start nearest.py id=ret1-nearest-py
 import math

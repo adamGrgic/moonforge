@@ -459,7 +459,7 @@ print(f'The bus is ahead of the train by {rounded(margin(ranked)):.2f}.')
 ## The top k
 Only the first few of a ranking are put in front of the model: the top **k**, a number you choose.
 
-**Decide, then run.** Each question here is answered by one sentence of the handbook. Once your answer works: with k = 1, does the nearest chunk hold that sentence for all four?
+One sentence of the handbook answers each question here. **Decide now:** with k = 1, does the nearest chunk hold that sentence for all four? You see it once your `bring` works.
 
 A small k misses answers. A large k finds them, and brings much that has nothing to do with the question. All of it is read, which takes time and can mislead. The share of answers found among the first k is called **recall at k**.
 

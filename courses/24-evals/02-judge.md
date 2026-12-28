@@ -124,7 +124,7 @@ A judge can also be shown two answers and asked which is better. That is how two
 
 But a judge is a model, and models have habits. Shown two answers that are as good as each other, many pick the **first**. Many take the **longer** one for the better one. The stand-in here has both habits.
 
-A habit of place can be caught. Ask twice, the second time with the two changed round. An answer that wins in both places has won. Where the judge only picks whatever stands first, or second, nobody has won: that is a tie.
+A habit of place can be caught. Ask twice, the second time with the two changed round. An answer that wins in both places has won. Where the judge says the same word twice, `first` or `second`, it only picks a place, and nobody has won: that is a tie.
 
 **In practice.** Model judges are known to favour an answer for its place or length. Careful comparisons swap the order.
 
@@ -280,9 +280,9 @@ print('@bars fair', list(won.values()))
 
 # Check the judge against people
 ## Against people
-A judge is a model too, so it is tested as one. Have **people** grade some answers by hand. Let the judge grade the same ones, and compare.
+A judge is a model too, so it is tested as one. Have **people** grade some answers by hand, and the judge the same ones. Compare.
 
-The first number to look at is **agreement**: the share of answers that both called the same. It can fool you. Where most answers are good, a judge that says "good" to everything agrees most of the time.
+Look first at **agreement**: the share of answers that both called the same. It can fool you. Where most answers are good, a judge that says "good" to everything agrees most of the time.
 
 So ask what matters. Of the answers people called **bad**, how many did the judge catch? It is there to find those.
 
@@ -292,7 +292,7 @@ The stand-in judge says "good" when an answer has the known fact in it, and also
 
 **In practice.** A judge that accepts every answer agrees with most people’s grades when almost every answer is good. Count separately how many of the bad answers it catches.
 
-> **Try it.** Write `caught(answers)`: of the answers people called bad, the share the judge called bad too.
+> **Try it.** Write `caught(answers)`: of the answers people called bad, the share the judge called bad too. There is always a bad one.
 
 ```python start people.py id=evals2-people-py
 # Decide before you run: of the answers people called bad, the share that the judge caught.
@@ -536,7 +536,7 @@ A list **catches** an answer when the judge says no to any of its lines. Three l
 
 **In practice.** To improve a judge's checklist, try it on answers people have graded. Count good answers it refuses as well as bad ones it accepts.
 
-> **Try it.** Write `caught(lines, answers)`: of the answers people called bad, the share that the list `lines` catches.
+> **Try it.** Write `caught(lines, answers)`: of the answers people called bad, the share that the list `lines` catches. Here too there is always a bad one.
 
 ```python start catches.py id=evals2-catches-py
 # Twelve answers of a model to "Why is the sky blue?". People called each good or bad.

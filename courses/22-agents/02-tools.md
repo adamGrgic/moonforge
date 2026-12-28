@@ -1006,12 +1006,12 @@ Six rounds read seven times what two do. A tool that saves rounds saves more tha
 
 # A tool of your own
 ## Your own
-People keep asking when the shop is open, and no tool can say. Write one, whole. Nothing is filled in.
+People keep asking when the shop is open, and no tool can say. Write one, whole, from nothing.
 
-You know what it needs:
+It needs:
 
 - A name, a sentence for `does` and a `takes` that say what it is. The stand-in still matches whole words, and finds a `day` where `takes` has that word.
-- The size of the question: one call says when the shop opens and closes that day, or `closed`.
+- The size of the question: one call says when the shop opens and closes that day, as in `HOURS` (17, not 5), or `closed`.
 - An error for whatever is no day in `HOURS`. It begins `error`, names what was asked for and lists the days there are, so that the model, and not the tool, can mend `Sundays`.
 
 The stand-in, as before, reads an error for a word like the one it asked for.
