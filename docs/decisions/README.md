@@ -46,3 +46,4 @@
 | [0043](0043-one-shared-worker-holds-the-news-for-all-windows.md) | One shared worker holds the news for all windows of a browser | accepted | 2026-12-28 |
 | [0044](0044-one-window-does-what-the-agent-asks.md) | One window does what the agent asks, and the server says which | accepted | 2026-12-28 |
 | [0045](0045-lists-changed-in-two-windows-at-once-are-put-together.md) | The workspaces and a part's tree, changed in two places at once, are put together | proposed | 2026-12-28 |
+| [0047](0047-a-lesson-may-be-one-to-read-and-an-opening-part-stands-first.md) | A lesson may be one to read, and a part that opens a course stands first, with no number | accepted | 2026-12-28 |

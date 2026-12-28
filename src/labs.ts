@@ -37,7 +37,7 @@ interface Common {
   /** The files of the lesson after its first, each a lab of its own: each step, with the code it begins with and what is true once it
    *  is answered, and each example, which is run and not judged. Their words stand in the lesson's, each file where it is named
    *  (notebook.ts), and the lesson is done once every step is right. */
-  steps?: readonly Lab[];
+  steps?: readonly Worked[];
   /** Of a lesson's file: it is an example, run to be looked at, with no Check my answer under it. */
   example?: true;
   /** The figures its words show, by the address they give each, as pictures it came with (data addresses). */
@@ -95,7 +95,14 @@ export interface ProgramLab extends Common {
   done?: string;
 }
 
-export type Lab = AssemblyLab | ShaderLab | RecipeLab | ProgramLab;
+/** A lesson to read: its words and what they show, with nothing to write or check, and so no file (docs/decisions/0047). */
+export interface ReadLab extends Common {
+  kind: 'lesson';
+}
+
+/** A lesson with something to write, or a step of one. */
+export type Worked = AssemblyLab | ShaderLab | RecipeLab | ProgramLab;
+export type Lab = Worked | ReadLab;
 
 const register = (end: Machine, name: string) => end.registers[(REGISTERS as readonly string[]).indexOf(name)]!;
 
@@ -604,4 +611,4 @@ mirror.glsl
   },
 };
 
-export const LABS: readonly Lab[] = [loop, list, dots, moon];
+export const LABS: readonly Worked[] = [loop, list, dots, moon];

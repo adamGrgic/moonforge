@@ -16,10 +16,13 @@ import { refusalOf } from './contract.ts';
 export const VISUALS = ['diagram', 'sim'] as const;
 export type Visual = (typeof VISUALS)[number];
 
-/** Each visual block of a text cell: its kind and its text, in the order they stand. */
-export function visualsIn(words: string): { kind: Visual; text: string }[] {
-  return [...words.matchAll(/^(`{3,})(diagram|sim)[ \t]*\n([\s\S]*?)\n?^\1[ \t]*$/gm)].map(([, , kind, text]) => ({ kind: kind as Visual, text: text! }));
+/** Each visual block of a text cell: its kind and its text, in the order they stand. A simulation to be played with is written `sim gadget`
+ *  (docs/decisions/0047), and is one like any other but for its controls. */
+export function visualsIn(words: string): { kind: Visual; text: string; gadget?: true }[] {
+  return [...words.matchAll(/^(`{3,})(diagram|sim(?:[ \t]+(gadget))?)[ \t]*\n([\s\S]*?)\n?^\1[ \t]*$/gm)].map(([, , kind, gadget, text]) => ({ kind: (gadget ? 'sim' : kind) as Visual, text: text!, ...(gadget ? { gadget: true as const } : {}) }));
 }
+/** The words with each `sim gadget` under a name of its own, `gadget`, by which the page draws it: Prose goes by a fence's first word. */
+export const asGadgets = (words: string): string => words.replace(/^(`{3,})sim[ \t]+gadget[ \t]*$/gm, '$1gadget');
 
 /** The images a text cell shows from the course's own folder, by the address they are written with: none from elsewhere. */
 export function figuresIn(words: string): { src: string; caption: string }[] {
@@ -79,7 +82,7 @@ export const idsIn = (text: string): string[] => text.split('\n').map((one) => o
  *  not counted among its words. */
 export const withoutVisuals = (words: string): string =>
   words
-    .replace(/^(`{3,})(diagram|sim|learn)[ \t]*\n[\s\S]*?\n?^\1[ \t]*$/gm, '')
+    .replace(/^(`{3,})(diagram|sim(?:[ \t]+gadget)?|learn)[ \t]*\n[\s\S]*?\n?^\1[ \t]*$/gm, '')
     .replace(/^\|.*$/gm, '')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, '');
 

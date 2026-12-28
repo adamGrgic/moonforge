@@ -41,7 +41,7 @@ import { AskButton } from './ask/button.tsx';
 import { Helper } from './ask/helper.ts';
 import { arrive, call } from './ask/link.ts';
 import { lessonAt, uncheckedSaid, wordsIn } from './before.ts';
-import { Bench } from './bench.ts';
+import { Bench, TO_READ } from './bench.ts';
 import { Big, enterBig } from './big.tsx';
 import { answering } from './fit.ts';
 import { contracted, isContract } from './contract.ts';
@@ -442,7 +442,7 @@ const app: Template = {
       const part = parts[parts.findIndex((one) => one.id === places.part.id) + 1];
       return part ? { label: 'Next part', go: () => app.run('lab.next') } : null;
     };
-    const { sectionsNow, index, tellIndex, toSection, toLevel } = pageIndex({ app, bench, places, kept, focus, paged, frontTab, pageNow, staying: (go) => staying(go), shown: () => tabbing.shown() });
+    const { sectionsNow, index, tellIndex, toSection, toLevel, readOn } = pageIndex({ app, bench, places, kept, focus, paged, frontTab, pageNow, staying: (go) => staying(go), shown: () => tabbing.shown() });
     for (const id of ['contents', 'context'] as const) {
       drawn.set(id, id === 'contents' ? () => tree({ of: sectionsNow, onSection: (at) => seeLesson(() => toSection(at)), ...index }) : () => (
         <Context
@@ -851,6 +851,7 @@ const app: Template = {
     });
     bench.tell();
     const go = (by: number) => {
+      if (by > 0) readOn();
       // On the page, at the end of a part's lessons, on is the next part's first, and back the part before's.
       const parts = places.project.parts;
       const part = parts[parts.findIndex((one) => one.id === places.part.id) + by];
@@ -865,6 +866,7 @@ const app: Template = {
     // What a check found is answered, for the agent; nothing where there is nothing to get right.
     const check = async () => {
       const { lab, code } = bench;
+      if (bench.toRead) return say(TO_READ);
       if (!lab && bench.gone) return say(uncheckedSaid(bench.tookPlace));
       if (!lab) return say('There is nothing to check: this file has no lesson beside it.');
       // Assembly is checked at once, so what the bench answers is its own.

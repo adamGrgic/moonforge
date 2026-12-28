@@ -154,18 +154,24 @@ export const asGiven = (name: string): string => name.trim();
 /** What the agent is told where its act put a name into the convention. */
 export const KEPT_IF_ASKED = 'Where the person asked for that name in so many words, rename it with act=rename and exact=true, and it is kept as they said it; give exact=true from the start next time.';
 
-/** A series as it should be named, in the order it stands: each numbered from 1 where any of it is, else none. */
-export function seriesOf(names: readonly string[]): string[] {
+/** Whether the parts of a project begin with an opening: a first name with no number, before one numbered 1 (docs/decisions/0047). It is
+ *  right so, and is not counted: the one after it is the first. Only parts have one, so whoever asks of a series says `parts`. */
+export const opens = (names: readonly string[]): boolean => names.length > 1 && numberOf(names[0]!.trim()) === null && numberOf(names[1]!.trim())?.n === 1;
+
+/** A series as it should be named, in the order it stands: each numbered from 1 where any of it is, else none. An opening has no number. */
+export function seriesOf(names: readonly string[], parts = false): string[] {
+  if (parts && opens(names)) return [tidied(names[0]!), ...seriesOf(names.slice(1))];
   const numbered = names.some((one) => numberOf(one.trim()) !== null);
   return names.map((one, at) => tidied(one, { at: at + 1, numbered }));
 }
 
 /** What the name of one more at the end of a series is: numbered where the series is or it is. */
-export const nextIn = (name: string, series: readonly string[]): string => tidied(name, { at: series.length + 1, numbered: series.some((one) => numberOf(one) !== null) });
+export const nextIn = (name: string, series: readonly string[], parts = false): string => tidied(name, { at: series.length + (parts && opens(series) ? 0 : 1), numbered: series.some((one) => numberOf(one) !== null) });
 
 /** What is wrong with a series, each said of one name: a number out of its place, or none where the others have one. */
-export function seriesFaults(names: readonly string[], from = 1): { name: string; says: string }[] {
+export function seriesFaults(names: readonly string[], from = 1, parts = false): { name: string; says: string }[] {
   if (!names.some((one) => numberOf(one) !== null)) return [];
+  if (parts && from === 1 && opens(names)) return seriesFaults(names.slice(1));
   return names.flatMap((name, at) => {
     const numbered = numberOf(name);
     const want = from + at;

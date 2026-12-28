@@ -38,7 +38,8 @@ work: nothing fails for a name ([0037](docs/decisions/0037-names-follow-a-guide-
 - **Plain words in sentence case**: a capital at the start and for names alone, never joined or in code style ("Beginner lessons",
   not "BeginnerLessons" or "beginner_lessons").
 - **Numbered `N · Title`**, from 1, with no zero before it ("1 · What things cost", not "01 · " or "00 · "). The parts of a project
-  and the lessons of a part or a folder are a series: each is numbered by its place in it, or none of them is.
+  and the lessons of a part or a folder are a series: each is numbered by its place in it, or none of them is. A first part with no number,
+  before one numbered 1, opens the project: it is right as it is, and is not counted ([0047](docs/decisions/0047-a-lesson-may-be-one-to-read-and-an-opening-part-stands-first.md)).
 - **No state in a name** ("revised", "new", "draft"): what changed goes in the lesson's history or a note.
 - **A lab among lessons is numbered in their series**, or kept in a part of its own.
 

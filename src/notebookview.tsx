@@ -289,6 +289,7 @@ export function Notebook({ app, bench, light, lightHeard, onOpen, onLesson = onO
   useEffect(() => {
     if (focusedFile && bench.code?.id !== focusedFile && tree.get(focusedFile)) bench.open(focusedFile);
   }, [focusedFile]);
+  const on = focus && bench.toRead ? (onward?.() ?? null) : null;
   /** Where a right answer of a step goes on to: the next step, down the page; after the last, on as the lesson goes. */
   const onwardFrom = (step: Judged) => (): Onward | null => {
     const next = stepAfter(judged, step.file);
@@ -480,6 +481,12 @@ export function Notebook({ app, bench, light, lightHeard, onOpen, onLesson = onO
           </div>
         ))}
         {pieces.length === 0 && <Add after={-1} />}
+        {/* A lesson to read has no answer to go on from: its one way on stands at its foot, and going by it marks the lesson done. */}
+        {on && (
+          <button type="button" class="mg-control mg-button primary pg-onward nb-onward" aria-keyshortcuts="Alt+N" {...tooltip(on.label, 'Alt+N')} onClick={on.go}>
+            {on.label} →
+          </button>
+        )}
       </div>
     </div>
   );

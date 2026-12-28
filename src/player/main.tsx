@@ -42,12 +42,18 @@ if (problems.length) {
   addEventListener('message', ({ source, data }) => source === window.parent && data?.[WORD] === 'sim' && !('state' in data) && say());
   say();
 } else {
+  // A gadget's controls are under its frame, drawn by the page round it, and its stage says its measures (docs/decisions/0047). In a narrow
+  // pane the parameters are a tab beside the measures, under the stage, which keeps the room across; wider, the template's own.
+  const laid = heard?.gadget
+    ? dock(group('main', ['stage']))
+    : innerWidth < NARROW
+      ? dock(split('s-mid', 'column', { secondPx: 260 }, group('main', ['stage']), group('below', ['measures', 'parameters'])))
+      : null;
   const handle = mountTemplate(simulation, root, {
     options: { title: 'Simulation', at: 0, label: '', ...options, word: WORD, ...(look.theme ? { theme: look.theme } : {}), ...(look.tier ? { tier: look.tier } : {}) },
     keep: false,
     code,
-    // In a narrow pane the parameters are a tab beside the measures, under the stage, which keeps the room across; wider, the template's own.
-    ...(innerWidth < NARROW ? { layout: { dock: dock(split('s-mid', 'column', { secondPx: 260 }, group('main', ['stage']), group('below', ['measures', 'parameters']))) } } : {}),
+    ...(laid ? { layout: { dock: laid } } : {}),
   });
   // Light or dark as the app is, whatever the system says.
   handle.app.settingValues.set(APPEARANCE_SETTING, look.light ? 'light' : 'dark');

@@ -150,6 +150,9 @@ function standsOnPage(bench: Bench, page: OnPage, at: number): { next: number; s
   return { next, said: lines.join('\n\n') };
 }
 
+/** What the agent is told of a lesson to read (docs/decisions/0047). */
+const READ_SAID = 'It is a lesson to read and to play with: it has no code, no exercise and nothing to check. Make no exercise of it unless they ask for one. It is done once they go on from it, by the button at its foot or Next lesson.';
+
 /** The lesson on the page: its cells by number, the one in focus marked, each with its words or code once, and each run as it stands on
  *  the screen. */
 function pageOf(bench: Bench, page: OnPage): string {
@@ -187,7 +190,7 @@ function pageOf(bench: Bench, page: OnPage): string {
     if (piece.file) said.push(...hintsSaid(bench, piece.file));
     return said.filter(Boolean).join('\n\n');
   });
-  const into = focused === null ? `No cell is in focus: ${lesson ? 'the lesson has no code' : 'there is no code here'}.` : `Cell ${focused + 1} is in focus: Run, Check my answer and the keys are about it, and act=step and act=point work in it. act=go piece=N puts another in focus.`;
+  const into = bench.toRead ? READ_SAID : focused === null ? `No cell is in focus: ${lesson ? 'the lesson has no code' : 'there is no code here'}.` : `Cell ${focused + 1} is in focus: Run, Check my answer and the keys are about it, and act=step and act=point work in it. act=go piece=N puts another in focus.`;
   const title = lesson ? `${bench.tree.titleOf(lesson)} (id ${lesson.id})` : (folder?.name ?? pieces.find((one) => one.file)?.name ?? 'nothing yet');
   const recipe = pieces.some((one) => one.kind === 'recipe') && !bench.kitchen.none ? [`## What a line of a recipe may say\n\n${commandsOf(bench)}`] : [];
   const anew = pieces.some((one) => one.kind !== 'words' && !goesOn(one, PAGE_WAY)) ? ', but one that begins anew' : '';
@@ -274,13 +277,13 @@ export function screenOf(bench: Bench, { open, chosen, where, projects = '', als
     // The lesson is told once, as its cells, with each run as it stands on the page.
     said.push(pageOf(bench, page));
     if (open.includes('Artifacts') && bench.artifact) said.push(artifactOf(bench));
-    if (bench.answer) said.push(`The last Check my answer: ${bench.answer.right ? 'right' : 'not yet'}. It said: ${saidOf(bench.answer)}`);
+    if (bench.answer && !bench.toRead) said.push(`The last Check my answer: ${bench.answer.right ? 'right' : 'not yet'}. It said: ${saidOf(bench.answer)}`);
     return said.join('\n\n');
   }
-  if (lesson) said.push(`## ${ahead ? 'The lesson open behind it, which they do not see now' : 'The lesson beside it'}: ${bench.tree.titleOf(lesson)}\n\n${bench.codeOf(lesson.id)}`);
+  if (lesson) said.push(`## ${ahead ? 'The lesson open behind it, which they do not see now' : 'The lesson beside it'}: ${bench.tree.titleOf(lesson)}\n\n${bench.toRead ? `${READ_SAID}\n\n` : ''}${bench.codeOf(lesson.id)}`);
   if (open.includes('Notebook')) said.push(notebookOf(bench, !!ahead));
   if (open.includes('Artifacts') && bench.artifact) said.push(artifactOf(bench));
-  if (bench.answer) said.push(`The last Check my answer: ${bench.answer.right ? 'right' : 'not yet'}. It said: ${saidOf(bench.answer)}`);
+  if (bench.answer && !bench.toRead) said.push(`The last Check my answer: ${bench.answer.right ? 'right' : 'not yet'}. It said: ${saidOf(bench.answer)}`);
   if (!code) return said.join('\n\n');
   if (ahead) said.push(`## The file open behind it, which they do not see now: ${code.name} (${code.kind}, id ${code.id})`);
   said.push(...hintsSaid(bench, code.id));

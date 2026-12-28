@@ -29,7 +29,12 @@ export interface Heard {
   calls: unknown[][];
   errors: string[];
   look: Look;
+  /** Whether its controls are drawn by the page round it, so that it has its stage and its transport alone (`GADGET`). */
+  gadget?: boolean;
 }
+
+/** What says so, in a script of its own before the gadget's. */
+export const GADGET = 'simContract.heard.gadget = true;';
 
 /**
  * Run in the page, as its first script: it is sent there as it is written, so it uses nothing outside it. `simContract`
